@@ -1,0 +1,31 @@
+=== RUN   TestResidentDrafter_blockParity
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7111 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7111 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7111 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (292 MiB of scratch; 2341 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    drafter_test.go:344: row  0: cosine 0.998299
+    drafter_test.go:344: row  1: cosine 0.998422
+    drafter_test.go:344: row  2: cosine 0.998363
+    drafter_test.go:344: row  3: cosine 0.998656
+    drafter_test.go:344: row  4: cosine 0.998657
+    drafter_test.go:344: row  5: cosine 0.998392
+    drafter_test.go:344: row  6: cosine 0.998381
+    drafter_test.go:344: row  7: cosine 0.997858
+    drafter_test.go:344: row  8: cosine 0.997839
+    drafter_test.go:344: row  9: cosine 0.998039
+    drafter_test.go:344: row 10: cosine 0.997463
+    drafter_test.go:344: row 11: cosine 0.997717
+    drafter_test.go:344: row 12: cosine 0.997758
+    drafter_test.go:344: row 13: cosine 0.997278
+    drafter_test.go:344: row 14: cosine 0.998087
+    drafter_test.go:344: row 15: cosine 0.998247
+    drafter_test.go:346: worst row cosine 0.997278 over 16 rows, ctx=24, 5 layers
+--- PASS: TestResidentDrafter_blockParity (20.68s)
+PASS
+ledger: 5 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/cuda	20.757s
+rc=0
+2026-11-28 21:47:09 PST

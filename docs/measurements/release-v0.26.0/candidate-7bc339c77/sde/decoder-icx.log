@@ -1,0 +1,720 @@
+=== RUN   TestActQuantGroup_perModel
+--- PASS: TestActQuantGroup_perModel (1.39s)
+=== RUN   TestActivationQuantHazard_declinesGPUResidency
+--- PASS: TestActivationQuantHazard_declinesGPUResidency (0.03s)
+=== RUN   TestActivationQuantHazard_metalQ4KLane
+--- PASS: TestActivationQuantHazard_metalQ4KLane (0.01s)
+=== RUN   TestB27_bundleHoldsInt8MambaProjections
+    b27_mamba_int8_test.go:146: the bundle spends 31680 bytes on the Mamba projections; their int8 size is 29696..31808
+    b27_mamba_int8_test.go:152: planted (f32 kept): 118784 bytes against 29696..31808
+--- PASS: TestB27_bundleHoldsInt8MambaProjections (0.33s)
+=== RUN   TestBackendModelView_FlintTinyParity
+--- PASS: TestBackendModelView_FlintTinyParity (0.13s)
+=== RUN   TestMatmulW4A8Batch_routesThroughQuantBatchBackend4
+=== RUN   TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_accepts:_CPU_kernel_must_NOT_also_run
+=== RUN   TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_declines:_CPU_kernel_must_run
+=== RUN   TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_does_not_implement_QuantBatchBackend4:_CPU_kernel_must_run
+--- PASS: TestMatmulW4A8Batch_routesThroughQuantBatchBackend4 (0.02s)
+    --- PASS: TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_accepts:_CPU_kernel_must_NOT_also_run (0.00s)
+    --- PASS: TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_declines:_CPU_kernel_must_run (0.00s)
+    --- PASS: TestMatmulW4A8Batch_routesThroughQuantBatchBackend4/backend_does_not_implement_QuantBatchBackend4:_CPU_kernel_must_run (0.00s)
+=== RUN   TestBailingHybrid_forwardParity
+    bailing_hybrid_test.go:121: bailing_hybrid: argmax=3 (want 3) | maxSampleΔ=0.00000 | cosine=0.9999999999999226
+--- PASS: TestBailingHybrid_forwardParity (0.13s)
+=== RUN   TestCohere2_forwardParity
+    cohere2_test.go:84: argmax: got 164 | want 164
+    cohere2_test.go:100: last-logit parity: cosine=1.00000000 maxAbs=5.215e-08 over 256 vocab
+    cohere2_test.go:125: continuation: got [164 164 164 164 164 164] | want [164 164 164 164 164 164]
+--- PASS: TestCohere2_forwardParity (0.14s)
+=== RUN   TestCohere_forwardParity
+    cohere_test.go:75: argmax: got 240 (logit 0.1016) | want 240 (golden logit 0.1016)
+    cohere_test.go:93: last-logit parity: cosine=1.00000000 maxAbs=2.235e-08 over 256 vocab
+    cohere_test.go:119: continuation: got [240 240 240 240 240 240] | want [240 240 240 240 240 240]
+--- PASS: TestCohere_forwardParity (0.15s)
+=== RUN   TestCPUInt4Bench
+    cpuint4_bench_test.go:27: set GOINFER_CPUINT4_GGUF, GOINFER_CPUINT4_INT4, GOINFER_CPUINT4_LABEL
+--- SKIP: TestCPUInt4Bench (0.01s)
+=== RUN   TestD8a_cpuLoadKeepsOneInt4Copy
+    d8a_single_copy_test.go:109: the row4 layout is arm64 with DotProd only; D8a changes nothing elsewhere
+--- SKIP: TestD8a_cpuLoadKeepsOneInt4Copy (0.00s)
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/q4k
+decoder: --stream-weights ignored (model fits the budget, or no mmap-backed layer weights)
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/f32
+decoder: --stream-weights ignored (model fits the budget, or no mmap-backed layer weights)
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int8
+decoder: dense weight streaming: 8 layers, window 3 resident
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int8int8
+decoder: dense weight streaming: 8 layers, window 3 resident
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int4
+decoder: dense weight streaming: 8 layers, window 3 resident
+=== RUN   TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int4mix
+decoder: dense weight streaming: 8 layers, window 3 resident
+--- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers (4.19s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/q4k (0.76s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/f32 (1.37s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int8 (0.61s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int8int8 (0.47s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int4 (0.44s)
+    --- PASS: TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers/int4mix (0.37s)
+=== RUN   TestGIWWeightsQuant
+=== RUN   TestGIWWeightsQuant/kind_1
+--- PASS: TestGIWWeightsQuant (3.89s)
+    --- PASS: TestGIWWeightsQuant/kind_1 (2.28s)
+=== RUN   TestGIWWeightsQuant_copiesNoWeights
+    d8b_q4k_giw_test.go:570: reading the quant: 78832 bytes of heap for a 19033347-byte bundle: 0.41% (file-backed mapping: true)
+--- PASS: TestGIWWeightsQuant_copiesNoWeights (2.49s)
+=== RUN   TestDecodeParity
+--- PASS: TestDecodeParity (7.66s)
+=== RUN   TestDecode_greedyContinuationParity
+    decode_test.go:105: greedy continuation (48 tok) matches HF: " Paris. It is the most visited city in the world. It is the most visited city in the world. It is the most visited city in the world. It is the most visited city in the world. It is the most visited city"
+--- PASS: TestDecode_greedyContinuationParity (7.60s)
+=== RUN   TestGenerate_streamMatchesGolden
+--- PASS: TestGenerate_streamMatchesGolden (5.32s)
+=== RUN   TestDeepseek_textParity
+    deepseek_test.go:127: deepseek text parity: argmax got=115 want=115 | logit cosine=1.000000
+--- PASS: TestDeepseek_textParity (0.04s)
+=== RUN   TestDFlash_referenceParity
+=== RUN   TestDFlash_referenceParity/raw
+    dflash_test.go:125: layer_out.0: cosine 1.00000000 maxAbs 4.883e-04
+    dflash_test.go:125: layer_out.1: cosine 1.00000000 maxAbs 9.766e-04
+    dflash_test.go:125: layer_out.2: cosine 1.00000000 maxAbs 9.766e-04
+    dflash_test.go:125: layer_out.3: cosine 1.00000000 maxAbs 1.465e-03
+    dflash_test.go:125: layer_out.4: cosine 1.00000000 maxAbs 2.930e-03
+    dflash_test.go:139: trunk_out: cosine 1.00000000 maxAbs 5.150e-05 (ctx=5 block=16)
+=== RUN   TestDFlash_referenceParity/chat
+    dflash_test.go:125: layer_out.0: cosine 1.00000000 maxAbs 3.662e-04
+    dflash_test.go:125: layer_out.1: cosine 1.00000000 maxAbs 1.709e-03
+    dflash_test.go:125: layer_out.2: cosine 1.00000000 maxAbs 1.221e-03
+    dflash_test.go:125: layer_out.3: cosine 1.00000000 maxAbs 9.766e-04
+    dflash_test.go:125: layer_out.4: cosine 1.00000000 maxAbs 2.930e-03
+    dflash_test.go:139: trunk_out: cosine 1.00000000 maxAbs 3.052e-05 (ctx=23 block=16)
+--- PASS: TestDFlash_referenceParity (7.57s)
+    --- PASS: TestDFlash_referenceParity/raw (3.59s)
+    --- PASS: TestDFlash_referenceParity/chat (3.90s)
+=== RUN   TestDSpark_referenceParity
+=== RUN   TestDSpark_referenceParity/raw
+    dspark_test.go:119: layer_out.0: cosine 1.00000000 maxAbs 6.104e-05
+    dspark_test.go:119: layer_out.1: cosine 1.00000000 maxAbs 1.221e-04
+    dspark_test.go:119: layer_out.2: cosine 1.00000000 maxAbs 1.831e-04
+    dspark_test.go:119: layer_out.3: cosine 1.00000000 maxAbs 4.883e-04
+    dspark_test.go:119: layer_out.4: cosine 1.00000000 maxAbs 8.545e-04
+    dspark_test.go:131: trunk_out: cosine 1.00000000 maxAbs 3.815e-05 (ctx=5 block=7)
+    dspark_test.go:144: markov_logits[pos0]: cosine 1.00000000 maxAbs 2.074e-05
+    dspark_test.go:148: drafted got  = [13 576 6722 315 279 3070 59604]
+    dspark_test.go:149: drafted want = [13 576 6722 315 279 3070 59604]
+    dspark_test.go:165: confidence got  = [0.4751528 -0.35897404 0.29218185 -0.7315626 -1.2808691 -1.4823396 -1.5907209]
+    dspark_test.go:166: confidence want = [0.47515374 -0.3589743 0.29218298 -0.7315606 -1.2808692 -1.4823388 -1.5907199]
+=== RUN   TestDSpark_referenceParity/chat
+    dspark_test.go:119: layer_out.0: cosine 1.00000000 maxAbs 6.104e-05
+    dspark_test.go:119: layer_out.1: cosine 1.00000000 maxAbs 6.104e-05
+    dspark_test.go:119: layer_out.2: cosine 1.00000000 maxAbs 1.221e-04
+    dspark_test.go:119: layer_out.3: cosine 1.00000000 maxAbs 2.441e-04
+    dspark_test.go:119: layer_out.4: cosine 1.00000000 maxAbs 7.019e-04
+    dspark_test.go:131: trunk_out: cosine 1.00000000 maxAbs 3.624e-05 (ctx=23 block=7)
+    dspark_test.go:144: markov_logits[pos0]: cosine 1.00000000 maxAbs 1.335e-05
+    dspark_test.go:148: drafted got  = [0 5692 594 264 13027 729 429]
+    dspark_test.go:149: drafted want = [0 5692 594 264 13027 729 429]
+    dspark_test.go:165: confidence got  = [11.420493 5.958566 8.342214 8.71747 6.1519895 6.3614974 2.4713767]
+    dspark_test.go:166: confidence want = [11.420502 5.9585648 8.342215 8.71747 6.151985 6.361499 2.4713798]
+--- PASS: TestDSpark_referenceParity (4.42s)
+    --- PASS: TestDSpark_referenceParity/raw (2.08s)
+    --- PASS: TestDSpark_referenceParity/chat (2.24s)
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/gpt2
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/granitemoehybrid
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/granite_(dense)
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/nemotron_h
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/nemotron_h_(nano)
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/phi3
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/glm_ocr
+=== RUN   TestEmbedInt4_reachesEveryFamilyLoader/llama4_text
+--- PASS: TestEmbedInt4_reachesEveryFamilyLoader (5.24s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/gpt2 (4.81s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/granitemoehybrid (0.12s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/granite_(dense) (0.04s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/nemotron_h (0.03s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/nemotron_h_(nano) (0.05s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/phi3 (0.02s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/glm_ocr (0.06s)
+    --- PASS: TestEmbedInt4_reachesEveryFamilyLoader/llama4_text (0.10s)
+=== RUN   TestEmbedInt4_noLoaderPinsTheHeadItself
+--- PASS: TestEmbedInt4_noLoaderPinsTheHeadItself (0.11s)
+=== RUN   TestEmbedInt4For_defaultBySize
+--- PASS: TestEmbedInt4For_defaultBySize (0.02s)
+=== RUN   TestLoad_resolvesEmbedInt4Default
+--- PASS: TestLoad_resolvesEmbedInt4Default (0.03s)
+=== RUN   TestEmbedInt4Knob
+    embedint4_test.go:10: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestEmbedInt4Knob (0.00s)
+=== RUN   TestFakeQuantSymMatchesRuntimeInt4
+--- PASS: TestFakeQuantSymMatchesRuntimeInt4 (0.01s)
+=== RUN   TestFakeQuantOffBitIdentical
+--- PASS: TestFakeQuantOffBitIdentical (0.01s)
+=== RUN   TestFitEstimate_otherQuantsUnchanged
+--- PASS: TestFitEstimate_otherQuantsUnchanged (0.54s)
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible/f32
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible/int8
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible/int8int8
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible/int4
+    fitguard_test.go:631: int4: 0.5625 bytes/elem (encoding only)
+=== RUN   TestQuantBytesPerElem_everyModeIsPlausible/int4mix
+    fitguard_test.go:631: int4mix: 0.5625 bytes/elem (encoding only)
+--- PASS: TestQuantBytesPerElem_everyModeIsPlausible (0.00s)
+    --- PASS: TestQuantBytesPerElem_everyModeIsPlausible/f32 (0.00s)
+    --- PASS: TestQuantBytesPerElem_everyModeIsPlausible/int8 (0.00s)
+    --- PASS: TestQuantBytesPerElem_everyModeIsPlausible/int8int8 (0.00s)
+    --- PASS: TestQuantBytesPerElem_everyModeIsPlausible/int4 (0.00s)
+    --- PASS: TestQuantBytesPerElem_everyModeIsPlausible/int4mix (0.00s)
+=== RUN   TestFlint_tinyForwardParity
+    flint_parity_test.go:130: flint-tiny sequential parity: argmax=201 (want 201) cosine=1.00000000 maxAbs=2.831e-07
+    flint_parity_test.go:153: flint-tiny batched prefill parity: argmax=201 cosine=1.00000000 maxAbs=2.831e-07
+--- PASS: TestFlint_tinyForwardParity (0.24s)
+=== RUN   TestFlint_windowBoundaryParity
+    flint_parity_test.go:285: window_513 sequential len=512 (pos=511): argmax=13 (want 13) cosine=1.00000000 maxAbs=2.757e-07
+    flint_parity_test.go:285: window_513 sequential len=513 (pos=512): argmax=94 (want 94) cosine=1.00000000 maxAbs=2.086e-07
+    flint_parity_test.go:285: window_513 sequential len=514 (pos=513): argmax=120 (want 120) cosine=1.00000000 maxAbs=2.682e-07
+    flint_parity_test.go:285: window_513 sequential len=1100 (pos=1099): argmax=139 (want 139) cosine=1.00000000 maxAbs=7.302e-07
+    flint_parity_test.go:311: window_513 batched len=512 (pos=511): argmax=13 (want 13) cosine=1.00000000 maxAbs=2.757e-07
+    flint_parity_test.go:311: window_513 batched len=513 (pos=512): argmax=94 (want 94) cosine=1.00000000 maxAbs=2.086e-07
+    flint_parity_test.go:311: window_513 batched len=514 (pos=513): argmax=120 (want 120) cosine=1.00000000 maxAbs=2.682e-07
+    flint_parity_test.go:311: window_513 batched len=1100 (pos=1099): argmax=139 (want 139) cosine=1.00000000 maxAbs=7.302e-07
+--- PASS: TestFlint_windowBoundaryParity (3.47s)
+=== RUN   TestFlint_realCheckpointParity
+    flint_parity_test.go:465: GOINFER_FLINT_DIR not set — skipping real-checkpoint Flint parity check
+--- SKIP: TestFlint_realCheckpointParity (0.00s)
+=== RUN   TestForward_logitParity
+    forward_test.go:124: argmax=9079 (want 9079) | maxSampleΔ=0.00001 | sum rel=8.83e-07 | cosine=NaN
+--- PASS: TestForward_logitParity (1.05s)
+=== RUN   TestGemma12_forwardParity
+=== RUN   TestGemma12_forwardParity/gemma1
+    gemma12_test.go:100: gemma1 per-token: max |Δlogit| 9.54e-07, cosine 1.00000000
+    gemma12_test.go:108: gemma1 batched: max |Δlogit| 9.54e-07, cosine 1.00000000
+=== RUN   TestGemma12_forwardParity/gemma2
+    gemma12_test.go:100: gemma2 per-token: max |Δlogit| 2.15e-06, cosine 1.00000000
+    gemma12_test.go:108: gemma2 batched: max |Δlogit| 2.15e-06, cosine 1.00000000
+=== RUN   TestGemma12_forwardParity/gemma1.gguf
+    gemma12_test.go:100: gemma1 per-token: max |Δlogit| 9.54e-07, cosine 1.00000000
+    gemma12_test.go:108: gemma1 batched: max |Δlogit| 9.54e-07, cosine 1.00000000
+=== RUN   TestGemma12_forwardParity/gemma2-hd.gguf
+    gemma12_test.go:100: gemma2-hd per-token: max |Δlogit| 2.38e-06, cosine 1.00000000
+    gemma12_test.go:108: gemma2-hd batched: max |Δlogit| 2.38e-06, cosine 1.00000000
+--- PASS: TestGemma12_forwardParity (0.07s)
+    --- PASS: TestGemma12_forwardParity/gemma1 (0.02s)
+    --- PASS: TestGemma12_forwardParity/gemma2 (0.02s)
+    --- PASS: TestGemma12_forwardParity/gemma1.gguf (0.01s)
+    --- PASS: TestGemma12_forwardParity/gemma2-hd.gguf (0.02s)
+=== RUN   TestGemma3VL_textParity
+    gemma3_vl_test.go:58: gemma3-VL text parity: argmax got=246 want=246 | logit cosine=1.000000
+--- PASS: TestGemma3VL_textParity (0.02s)
+=== RUN   TestGemma3VL_imageParity
+    gemma3_vl_test.go:123: gemma3-VL image parity: argmax got=179 want=179 | logit cosine=0.994641
+--- PASS: TestGemma3VL_imageParity (0.02s)
+=== RUN   TestGemma4_12B_logitParity
+    gemma4_12b_parity_test.go:22: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestGemma4_12B_logitParity (0.00s)
+=== RUN   TestGemma4EModel_safetensorsParity
+    gemma4_emodel_test.go:99: all 12 positions: worst cosine 1.00000000
+--- PASS: TestGemma4EModel_safetensorsParity (0.10s)
+=== RUN   TestGemma4MoE_forwardParity
+    gemma4_moe_forward_test.go:125: argmax: got 88 (logit 1.1106) | want 88 (golden logit 1.1106)
+    gemma4_moe_forward_test.go:125: last-logit parity: cosine=1.00000000 maxAbs=3.219e-06 over 256 vocab
+    gemma4_moe_forward_test.go:125: continuation: got [88 88 88 161 161 161] | want [88 88 88 161 161 161]
+--- PASS: TestGemma4MoE_forwardParity (0.12s)
+=== RUN   TestGemma4MoEUnified_forwardParity
+    gemma4_moe_forward_test.go:139: argmax: got 88 (logit 1.1106) | want 88 (golden logit 1.1106)
+    gemma4_moe_forward_test.go:139: last-logit parity: cosine=1.00000000 maxAbs=3.219e-06 over 256 vocab
+    gemma4_moe_forward_test.go:139: continuation: got [88 88 88 161 161 161] | want [88 88 88 161 161 161]
+--- PASS: TestGemma4MoEUnified_forwardParity (0.08s)
+=== RUN   TestGemma4DenseTwoGeom_forwardParity
+    gemma4_moe_forward_test.go:152: argmax: got 67 (logit 1.1321) | want 67 (golden logit 1.1321)
+    gemma4_moe_forward_test.go:152: last-logit parity: cosine=1.00000000 maxAbs=1.032e-06 over 256 vocab
+    gemma4_moe_forward_test.go:152: continuation: got [67 67 67 67 67 67] | want [67 67 67 67 67 67]
+--- PASS: TestGemma4DenseTwoGeom_forwardParity (0.07s)
+=== RUN   TestGemma4DenseScaled_forwardParity
+    gemma4_moe_forward_test.go:164: argmax: got 200 (logit 3.3384) | want 200 (golden logit 3.3384)
+    gemma4_moe_forward_test.go:164: last-logit parity: cosine=1.00000000 maxAbs=1.518e-04 over 256 vocab
+    gemma4_moe_forward_test.go:164: continuation: got [200 200 200 200 200 200] | want [200 200 200 200 200 200]
+--- PASS: TestGemma4DenseScaled_forwardParity (6.96s)
+=== RUN   TestGemma4MoEKV_forwardParity
+    gemma4_moe_forward_test.go:176: argmax: got 14 (logit 0.4197) | want 14 (golden logit 0.4197)
+    gemma4_moe_forward_test.go:176: last-logit parity: cosine=1.00000000 maxAbs=2.161e-06 over 256 vocab
+    gemma4_moe_forward_test.go:176: continuation: got [14 209 26 26 26 171] | want [14 209 26 26 26 171]
+--- PASS: TestGemma4MoEKV_forwardParity (0.05s)
+=== RUN   TestGemma4_logitParity
+    gemma4_parity_test.go:19: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestGemma4_logitParity (0.00s)
+=== RUN   TestGemma4VLBidir_textParity
+    gemma4_vl_bidir_test.go:67: sequential: argmax got=115 want=115 | logit cosine=1.000000
+    gemma4_vl_bidir_test.go:85: batched:    argmax got=115 want=115 | logit cosine=1.000000
+    gemma4_vl_bidir_test.go:97: sequential vs batched: logit cosine=1.00000000
+--- PASS: TestGemma4VLBidir_textParity (0.06s)
+=== RUN   TestGemma4VLBidir_imageParity
+    gemma4_vl_bidir_test.go:164: bidirectional: argmax got=142 want=142 | logit cosine=1.000000
+    gemma4_vl_bidir_test.go:183: causal-only:   argmax got=115 want=115 | logit cosine=1.000000
+    gemma4_vl_bidir_test.go:192: bidirectional vs causal-only: logit cosine=0.953037 (must be well below 1.0 — fixture must be non-vacuous)
+--- PASS: TestGemma4VLBidir_imageParity (0.04s)
+=== RUN   TestGemma4VL_textParity
+    gemma4_vl_test.go:66: gemma4-VL text parity: argmax got=8 want=8 | logit cosine=1.000000
+--- PASS: TestGemma4VL_textParity (0.02s)
+=== RUN   TestGemma4VL_imageParity
+    gemma4_vl_test.go:131: gemma4-VL image parity: argmax got=207 want=207 | logit cosine=1.000000
+--- PASS: TestGemma4VL_imageParity (0.02s)
+=== RUN   TestGGUFRouter_staysF32AtQuant
+=== RUN   TestGGUFRouter_staysF32AtQuant/quant=int8
+=== RUN   TestGGUFRouter_staysF32AtQuant/quant=int8int8
+=== RUN   TestGGUFRouter_staysF32AtQuant/quant=int4
+=== RUN   TestGGUFRouter_staysF32AtQuant/quant=int4mix
+--- PASS: TestGGUFRouter_staysF32AtQuant (0.07s)
+    --- PASS: TestGGUFRouter_staysF32AtQuant/quant=int8 (0.05s)
+    --- PASS: TestGGUFRouter_staysF32AtQuant/quant=int8int8 (0.01s)
+    --- PASS: TestGGUFRouter_staysF32AtQuant/quant=int4 (0.01s)
+    --- PASS: TestGGUFRouter_staysF32AtQuant/quant=int4mix (0.01s)
+=== RUN   TestCheckGiwQuantMatch
+    giwquant_test.go:18: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestCheckGiwQuantMatch (0.00s)
+=== RUN   TestGlm4Moe_biasParity
+    glm4moe_test.go:73: glm4_moe bias parity: argmax got=207 want=207 | logit cosine=1.000000
+--- PASS: TestGlm4Moe_biasParity (0.02s)
+=== RUN   TestGlm4Moe_textParity
+    glm4moe_test.go:90: glm4_moe text parity: argmax got=200 want=200 | logit cosine=1.000000
+--- PASS: TestGlm4Moe_textParity (0.01s)
+=== RUN   TestGlmOcr_forwardParity
+    glm_ocr_test.go:686: sequential last-logit parity vs HF: cosine=1.000000000 max|diff|=1.931e-05 over 160 vocab, argmax 124
+    glm_ocr_test.go:700: batched last-logit parity vs HF: cosine=1.000000000 max|diff|=1.931e-05
+    glm_ocr_test.go:723: continuation: got [124 144 69 31 54 101 122 75] | want [124 144 69 31 54 101 122 75]
+--- PASS: TestGlmOcr_forwardParity (0.23s)
+=== RUN   TestGlmOcr_mropeParity
+    glm_ocr_test.go:786: m-RoPE prefill last-logit parity vs HF: cosine=1.000000000 max|diff|=9.596e-06, argmax 122 (want 122); scalar-position cosine would be 0.138
+    glm_ocr_test.go:812: continuation past the image: got [122 50 13 46 150 0] | want [122 50 13 46 150 0]
+--- PASS: TestGlmOcr_mropeParity (0.05s)
+=== RUN   TestGoldenNames_matchTheFileOnDisk
+    golden_names_test.go:73: checked 262 golden names (48 .gz)
+--- PASS: TestGoldenNames_matchTheFileOnDisk (0.50s)
+=== RUN   TestGPT2_forwardParity
+    gpt2_test.go:121: gpt2: argmax=262 (want 262) | maxSampleΔ=0.00014 | cosine=0.9999999999999403
+--- PASS: TestGPT2_forwardParity (1.03s)
+=== RUN   TestParseQuantConfig
+--- PASS: TestParseQuantConfig (0.01s)
+=== RUN   TestGraniteDense_forwardParity
+    granite_dense_test.go:111: granite (dense): argmax=194 (want 194) | maxSampleΔ=0.00000 | cosine=0.999999999999992
+--- PASS: TestGraniteDense_forwardParity (0.01s)
+=== RUN   TestGranite_textParity
+    granite_test.go:57: granite text parity: argmax got=96 want=96 | logit cosine=1.000000
+--- PASS: TestGranite_textParity (0.04s)
+=== RUN   TestInt4_forwardParity
+=== RUN   TestInt4_forwardParity/cohere-tiny
+=== RUN   TestInt4_forwardParity/cohere2-tiny
+=== RUN   TestInt4_forwardParity/deepseek-tiny
+=== RUN   TestInt4_forwardParity/gemma3-vl-tiny
+=== RUN   TestInt4_forwardParity/gemma4-dense-scaled
+=== RUN   TestInt4_forwardParity/gemma4-dense-twogeom-tiny
+=== RUN   TestInt4_forwardParity/gemma4-moe-kv-tiny
+=== RUN   TestInt4_forwardParity/gemma4-moe-tiny
+=== RUN   TestInt4_forwardParity/gemma4-moe-unified-tiny
+=== RUN   TestInt4_forwardParity/glm-tiny
+=== RUN   TestInt4_forwardParity/glm-tiny-bias
+=== RUN   TestInt4_forwardParity/gpt2
+=== RUN   TestInt4_forwardParity/granite-tiny
+=== RUN   TestInt4_forwardParity/kimi-tiny
+=== RUN   TestInt4_forwardParity/llama4-tiny
+=== RUN   TestInt4_forwardParity/mixtral-tiny
+=== RUN   TestInt4_forwardParity/nemotron-tiny
+=== RUN   TestInt4_forwardParity/nemotron3nano-tiny
+=== RUN   TestInt4_forwardParity/phi3-tiny
+=== RUN   TestInt4_forwardParity/qwen25vl-tiny
+=== RUN   TestInt4_forwardParity/qwen35-tiny
+=== RUN   TestInt4_forwardParity/qwen3next-tiny
+=== NAME  TestInt4_forwardParity
+    int4_golden_test.go:291: int4 goldens: 22 fixtures compared against recorded int4 output
+--- PASS: TestInt4_forwardParity (4.16s)
+    --- PASS: TestInt4_forwardParity/cohere-tiny (0.03s)
+    --- PASS: TestInt4_forwardParity/cohere2-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/deepseek-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/gemma3-vl-tiny (0.01s)
+    --- PASS: TestInt4_forwardParity/gemma4-dense-scaled (0.79s)
+    --- PASS: TestInt4_forwardParity/gemma4-dense-twogeom-tiny (0.05s)
+    --- PASS: TestInt4_forwardParity/gemma4-moe-kv-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/gemma4-moe-tiny (0.11s)
+    --- PASS: TestInt4_forwardParity/gemma4-moe-unified-tiny (0.11s)
+    --- PASS: TestInt4_forwardParity/glm-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/glm-tiny-bias (0.02s)
+    --- PASS: TestInt4_forwardParity/gpt2 (2.64s)
+    --- PASS: TestInt4_forwardParity/granite-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/kimi-tiny (0.04s)
+    --- PASS: TestInt4_forwardParity/llama4-tiny (0.02s)
+    --- PASS: TestInt4_forwardParity/mixtral-tiny (0.03s)
+    --- PASS: TestInt4_forwardParity/nemotron-tiny (0.01s)
+    --- PASS: TestInt4_forwardParity/nemotron3nano-tiny (0.01s)
+    --- PASS: TestInt4_forwardParity/phi3-tiny (0.01s)
+    --- PASS: TestInt4_forwardParity/qwen25vl-tiny (0.01s)
+    --- PASS: TestInt4_forwardParity/qwen35-tiny (0.08s)
+    --- PASS: TestInt4_forwardParity/qwen3next-tiny (0.04s)
+=== RUN   TestInt4MixMode
+    int4mix_test.go:10: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestInt4MixMode (0.00s)
+=== RUN   TestInternLM2_textParity
+    internlm2_test.go:85: internlm2 text parity (groups=4): argmax got=113 want=113 | logit cosine=1.000000
+--- PASS: TestInternLM2_textParity (0.06s)
+=== RUN   TestInternLM3_textParity
+    internlm3_test.go:82: internlm3 text parity: argmax got=105 want=105 | logit cosine=1.000000
+--- PASS: TestInternLM3_textParity (0.04s)
+=== RUN   TestKimi_textParity
+    kimi_test.go:112: kimi text parity: argmax got=100 want=100 | logit cosine=1.000000
+--- PASS: TestKimi_textParity (0.08s)
+=== RUN   TestKVQuant_reservesNoF32
+    kv_f32res_test.go:79: llama-tiny f32: NewCache(512) allocates 524624 bytes over NewCache(0); the global layers' reservation 524288 (0 of 4 layers ring)
+    kv_f32res_test.go:79: llama-tiny f16: NewCache(512) allocates 262504 bytes over NewCache(0); the global layers' reservation 262144 (0 of 4 layers ring)
+    kv_f32res_test.go:79: llama-tiny int8: NewCache(512) allocates 164584 bytes over NewCache(0); the global layers' reservation 163840 (0 of 4 layers ring)
+    kv_f32res_test.go:79: gemma2-tiny f32: NewCache(512) allocates 524432 bytes over NewCache(0); the global layers' reservation 524288 (2 of 4 layers ring)
+    kv_f32res_test.go:79: gemma2-tiny f16: NewCache(512) allocates 262312 bytes over NewCache(0); the global layers' reservation 262144 (2 of 4 layers ring)
+    kv_f32res_test.go:79: gemma2-tiny int8: NewCache(512) allocates 147816 bytes over NewCache(0); the global layers' reservation 147456 (2 of 4 layers ring)
+--- PASS: TestKVQuant_reservesNoF32 (0.04s)
+=== RUN   TestKVQuant_setQuantHonoursSkip
+--- PASS: TestKVQuant_setQuantHonoursSkip (0.01s)
+=== RUN   TestKVI8_genParity
+    kvi8_test.go:219: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestKVI8_genParity (0.00s)
+=== RUN   TestLaguna_textParity
+=== RUN   TestLaguna_textParity/xs21
+    laguna_test.go:104: laguna/xs21 text parity: argmax got=1 want=1 | logit cosine=1.000000 | gate=per-head
+=== RUN   TestLaguna_textParity/xs2
+    laguna_test.go:104: laguna/xs2 text parity: argmax got=1 want=1 | logit cosine=1.000000 | gate=per-head
+=== RUN   TestLaguna_textParity/m1
+    laguna_test.go:104: laguna/m1 text parity: argmax got=111 want=111 | logit cosine=1.000000 | gate=per-element
+--- PASS: TestLaguna_textParity (0.19s)
+    --- PASS: TestLaguna_textParity/xs21 (0.09s)
+    --- PASS: TestLaguna_textParity/xs2 (0.05s)
+    --- PASS: TestLaguna_textParity/m1 (0.05s)
+=== RUN   TestLFM2_kvQuantI8_isRefusedOnTheCPU
+--- PASS: TestLFM2_kvQuantI8_isRefusedOnTheCPU (0.03s)
+=== RUN   TestLFM2_textParity
+    lfm2_test.go:149: lfm2 text parity: argmax got=88 want=88 | logit cosine=1.000000
+--- PASS: TestLFM2_textParity (0.02s)
+=== RUN   TestLlama32_forwardParity
+    llama32_forward_test.go:115: llama3.2: argmax=12366 (want 12366) | maxSampleΔ=0.00001 | cosine=NaN
+--- PASS: TestLlama32_forwardParity (2.84s)
+=== RUN   TestLlama4_textParity
+    llama4_test.go:99: llama4 text parity: argmax got=18 want=18 | logit cosine=1.000000
+--- PASS: TestLlama4_textParity (0.02s)
+=== RUN   TestLlama_forwardParity
+    llama_forward_test.go:103: llama: argmax=3681 (want 3681) | maxSampleΔ=0.00001 | cosine=NaN
+--- PASS: TestLlama_forwardParity (4.39s)
+=== RUN   TestLlamaTiny_textParity
+    llama_tiny_test.go:86: llama-tiny parity: argmax=45 cosine=1.00000000 maxAbs=1.453e-07 over 256 vocab
+--- PASS: TestLlamaTiny_textParity (0.02s)
+=== RUN   TestLoRACompute_forwardParity
+--- PASS: TestLoRACompute_forwardParity (0.10s)
+=== RUN   TestMellum2_logitParity
+    mellum2_parity_test.go:95: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestMellum2_logitParity (0.00s)
+=== RUN   TestMellum2_windowParity
+    mellum2_parity_test.go:103: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestMellum2_windowParity (0.00s)
+=== RUN   TestMEM11_mlaInt8Holding
+[I8M-G1] deepseek-tiny at int4: 4 MLA layers int8 (kv-B f32); ResidentWeightBytes 318048 -> 207712 (the projections save 110336)
+[I8M-G1] deepseek-tiny at int8int8: 4 MLA layers int8 (kv-B f32); ResidentWeightBytes 416480 -> 306144 (the projections save 110336)
+--- PASS: TestMEM11_mlaInt8Holding (0.24s)
+=== RUN   TestMEM11_mlaInt8FidelityTiny
+[I8M-G3] deepseek-tiny at int4, int8 MLA against f32: min cosine 0.999887, argmax 31/32
+--- PASS: TestMEM11_mlaInt8FidelityTiny (0.13s)
+=== RUN   TestMEM11_mlaInt8FidelitySlice
+    mem11_int8_mla_test.go:143: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestMEM11_mlaInt8FidelitySlice (0.00s)
+=== RUN   TestMinistral3_forwardParity
+    ministral3_test.go:122: mistral3: argmax=371 (want 371) | maxSampleΔ=0.00000 | cosine=0.9999999999999654
+--- PASS: TestMinistral3_forwardParity (0.02s)
+=== RUN   TestMistral_forwardParity
+    mistral_test.go:106: mistral: 67-token prompt (window 32) | argmax=13 (want 13) | maxSampleΔ=0.00000 | cosine=NaN
+--- PASS: TestMistral_forwardParity (7.68s)
+=== RUN   TestMixtral_forwardParity
+    mixtral_test.go:111: mixtral: 8x top-2 | argmax=131 (want 131) | maxSampleΔ=0.00000 | cosine=0.9999999999999634
+--- PASS: TestMixtral_forwardParity (0.02s)
+=== RUN   TestCensusGolden_roundTripAndClassGuard
+--- PASS: TestCensusGolden_roundTripAndClassGuard (0.08s)
+=== RUN   TestMXFP4_bitExactGolden
+    mxfp4_test.go:136: bit-exact vs gguf on "blk.0.ffn_down_exps.weight": 128 blocks / 4096 values, 0 mismatches
+--- PASS: TestMXFP4_bitExactGolden (0.01s)
+=== RUN   TestParseQuantConfig_gptqCheckpointFormat
+=== RUN   TestParseQuantConfig_gptqCheckpointFormat/absent_(older_exports_omit_it)
+=== RUN   TestParseQuantConfig_gptqCheckpointFormat/explicit_v1
+=== RUN   TestParseQuantConfig_gptqCheckpointFormat/gptq_v2_is_refused
+=== RUN   TestParseQuantConfig_gptqCheckpointFormat/an_unknown_format_is_refused
+--- PASS: TestParseQuantConfig_gptqCheckpointFormat (0.00s)
+    --- PASS: TestParseQuantConfig_gptqCheckpointFormat/absent_(older_exports_omit_it) (0.00s)
+    --- PASS: TestParseQuantConfig_gptqCheckpointFormat/explicit_v1 (0.00s)
+    --- PASS: TestParseQuantConfig_gptqCheckpointFormat/gptq_v2_is_refused (0.00s)
+    --- PASS: TestParseQuantConfig_gptqCheckpointFormat/an_unknown_format_is_refused (0.00s)
+=== RUN   TestNemotron3NanoMoE_textParity
+    nemotron_moe_test.go:195: nemotron3nano-moe text parity: argmax got=151 want=151 | logit cosine=1.000000
+--- PASS: TestNemotron3NanoMoE_textParity (0.02s)
+=== RUN   TestNemotron_textParity
+    nemotron_test.go:94: nemotron text parity: argmax got=177 want=177 | logit cosine=1.000000
+--- PASS: TestNemotron_textParity (0.02s)
+=== RUN   TestCheckGiwQuantMatch_f32IsNative
+--- PASS: TestCheckGiwQuantMatch_f32IsNative (0.03s)
+=== RUN   TestOlmo3_forwardParity
+    olmo3_test.go:113: olmo3: argmax=366 (want 366) | maxSampleΔ=0.00000 | cosine=0.9999999999994874
+--- PASS: TestOlmo3_forwardParity (0.03s)
+=== RUN   TestOlmoHybrid_forwardParity
+    olmo_hybrid_test.go:143: olmo_hybrid: argmax=57 (want 57) | maxSampleΔ=0.00000 | cosine=0.9999999999998593
+--- PASS: TestOlmoHybrid_forwardParity (0.04s)
+=== RUN   TestParityManifest_adapterFilesOwned
+--- PASS: TestParityManifest_adapterFilesOwned (0.23s)
+=== RUN   TestParityEmit_methodVocabulary
+    parity_emit_b15_test.go:37: checked 41 emitParityRow call sites against the vocabulary
+--- PASS: TestParityEmit_methodVocabulary (0.85s)
+=== RUN   TestParityMerge_noPromotionWithoutMethod
+--- PASS: TestParityMerge_noPromotionWithoutMethod (0.02s)
+=== RUN   TestDecodeParityInt4
+--- PASS: TestDecodeParityInt4 (7.34s)
+=== RUN   TestParityManifest_merge
+    parity_manifest_test.go:167: set -merge-rows <file> to merge collected PARITY_ROW lines
+--- SKIP: TestParityManifest_merge (0.00s)
+=== RUN   TestParityManifest_fresh
+    parity_manifest_test.go:468: staleness: 45/45 families enforced (the rest are validated_at:null and carry no hash to check)
+--- PASS: TestParityManifest_fresh (10.51s)
+=== RUN   TestParityManifest_methodTier
+--- PASS: TestParityManifest_methodTier (0.01s)
+=== RUN   TestParityKey_matchesFreshDepsHash
+--- PASS: TestParityKey_matchesFreshDepsHash (20.37s)
+=== RUN   TestParityKey_shadowMatchesDecoder
+    paritykey_test.go:215: 45 families, 32 with programs, 31 under the loader rule
+--- PASS: TestParityKey_shadowMatchesDecoder (27.34s)
+=== RUN   TestParityLoaders_mapping
+--- PASS: TestParityLoaders_mapping (0.01s)
+=== RUN   TestParityPrograms_mapping
+    paritykey_test.go:394: 38 fixtures mapped to families
+--- PASS: TestParityPrograms_mapping (0.04s)
+=== RUN   TestInt4ParThreshold_qwen05bShapesFanOut
+--- PASS: TestInt4ParThreshold_qwen05bShapesFanOut (0.04s)
+=== RUN   TestPhi3_textParity
+    phi3_test.go:85: phi3 text parity: argmax got=60 want=60 | logit cosine=1.000000
+--- PASS: TestPhi3_textParity (0.02s)
+=== RUN   TestGiwRecordsResolvedQuant
+    quant_label_test.go:16: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestGiwRecordsResolvedQuant (0.00s)
+=== RUN   TestGiwInt4LabelNotMix
+    quant_label_test.go:66: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestGiwInt4LabelNotMix (0.00s)
+=== RUN   TestQuantLabel_float32BesideInt4IsNotAMix
+--- PASS: TestQuantLabel_float32BesideInt4IsNotAMix (0.08s)
+=== RUN   TestQuantLabel_int8BesideInt4IsAMix
+--- PASS: TestQuantLabel_int8BesideInt4IsAMix (0.08s)
+=== RUN   TestQuantInt8_accuracy
+    quant_test.go:52: matmul weight memory: int8 270 MB vs f32 1072 MB (3.98x smaller)
+--- PASS: TestQuantInt8_accuracy (1.52s)
+=== RUN   TestQuantInt4_accuracy
+    quant_test.go:137: matmul weight memory: quant 231 MB vs f32 1072 MB (4.63x smaller)
+--- PASS: TestQuantInt4_accuracy (1.66s)
+=== RUN   TestQuantInt8I8_accuracy
+--- PASS: TestQuantInt8I8_accuracy (1.57s)
+=== RUN   TestQwen25VL_imageParity
+    qwen25vl_test.go:224: qwen2.5-VL image parity: argmax got=174 want=174 | logit cosine=0.999981
+    qwen25vl_test.go:242: qwen2.5-VL decode continuation: got=[174 144 249 267] want=[174 144 249 267]
+--- PASS: TestQwen25VL_imageParity (0.01s)
+=== RUN   TestQwen25VL_textParity
+    qwen25vl_test.go:319: qwen2.5-VL text parity: argmax got=147 want=147 | logit cosine=1.000000
+--- PASS: TestQwen25VL_textParity (0.00s)
+=== RUN   TestQwen2_forwardParity
+    qwen2_test.go:117: qwen2: argmax=12095 (want 12095) | maxSampleΔ=0.00002 | cosine=NaN
+--- PASS: TestQwen2_forwardParity (2.03s)
+=== RUN   TestQwen2Moe_forwardParity
+    qwen2moe_test.go:102: qwen2_moe: argmax=97936 (want 97936) | maxSampleΔ=0.00000 | cosine=0.9999999999999133
+--- PASS: TestQwen2Moe_forwardParity (0.06s)
+=== RUN   TestQwen35_forwardParity
+    qwen35_forward_test.go:73: qwen3_5_moe prefill: argmax=162 cosine=1.00000000
+    qwen35_forward_test.go:94: greedy continuation matches HF: [162 127 171 212 161 226]
+--- PASS: TestQwen35_forwardParity (0.01s)
+=== RUN   TestQwen35VL_imageParity
+    qwen35vl_test.go:165: last-logit cosine 1.000000000, argmax 174 (HF 174), continuation [174 179 26 59 179 26 59 7] (HF [174 179 26 59 179 26 59 7])
+--- PASS: TestQwen35VL_imageParity (0.06s)
+=== RUN   TestQwen3_5_textParity
+=== RUN   TestQwen3_5_textParity/dense
+    qwen3_5_test.go:110: qwen3_5 text parity (3 linear / 1 full): argmax got=159 want=159 | logit cosine=1.000000
+=== RUN   TestQwen3_5_textParity/moe
+    qwen3_5_test.go:110: qwen3_5_moe text parity (3 linear / 1 full): argmax got=190 want=190 | logit cosine=1.000000
+--- PASS: TestQwen3_5_textParity (0.08s)
+    --- PASS: TestQwen3_5_textParity/dense (0.04s)
+    --- PASS: TestQwen3_5_textParity/moe (0.04s)
+=== RUN   TestQwen3_forwardParity
+    qwen3_test.go:96: qwen3: argmax=12095 (want 12095) | maxSampleΔ=0.00002 | cosine=NaN
+--- PASS: TestQwen3_forwardParity (10.84s)
+=== RUN   TestQwen3ASR_tinyTextParity
+    qwen3asr_test.go:112: text path: last-row cosine 1.000000000, argmax 145 (want 145), continuation [145 78 78 78 78 78 78 78] (want [145 78 78 78 78 78 78 78])
+--- PASS: TestQwen3ASR_tinyTextParity (0.18s)
+=== RUN   TestQwen3ASR_tinyCompositionParity
+    qwen3asr_test.go:176: clip2s   composition: last-position cosine 1.000000000, argmax 80 (want 80), continuation [80 80 80 80 80 80 80 80] (want [80 80 80 80 80 80 80 80])
+    qwen3asr_test.go:176: clip5s3  composition: last-position cosine 1.000000000, argmax 13 (want 13), continuation [13 13 13 13 13 13 13 13] (want [13 13 13 13 13 13 13 13])
+    qwen3asr_test.go:176: clip7s   composition: last-position cosine 1.000000000, argmax 80 (want 80), continuation [80 80 80 80 80 80 80 80] (want [80 80 80 80 80 80 80 80])
+--- PASS: TestQwen3ASR_tinyCompositionParity (0.41s)
+=== RUN   TestQwen3Moe_forwardParity
+    qwen3moe_test.go:115: qwen3_moe: 8x top-2 | argmax=485 (want 485) | maxSampleΔ=0.00000 | cosine=0.99999999999992
+--- PASS: TestQwen3Moe_forwardParity (0.01s)
+=== RUN   TestQwen3Next_textParity
+    qwen3next_real_test.go:24: qwen3next text parity: argmax got=88 want=88 | logit cosine=1.000000
+--- PASS: TestQwen3Next_textParity (0.02s)
+=== RUN   TestQwen3VL_textParity
+    qwen3vl_test.go:35: qwen3-VL text parity: argmax got=217 want=217 | logit cosine=1.000000
+--- PASS: TestQwen3VL_textParity (0.02s)
+=== RUN   TestRequantBar_DoubleQuantCost
+    requant_test.go:33: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestRequantBar_DoubleQuantCost (0.00s)
+=== RUN   TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant
+=== RUN   TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant/reports_int4
+=== RUN   TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant/reports_int8int8
+[resident] startup self-test declined this backend: qwen35vl-tiny decode, 264 positions: worst cosine -0.2154 (floor 0.995, at position 93), worst relative L2 1.007 (ceiling 0.10); llama-tiny decode, 100 positions: worst cosine -0.1404 (floor 0.995, at position 25), worst relative L2 1.127 (ceiling 0.10); gemma3-vl-tiny decode, 48 positions: worst cosine -0.1283 (floor 0.995, at position 20), worst relative L2 1.126 (ceiling 0.10); qwen35-tiny decode, 48 positions: worst cosine -0.1217 (floor 0.995, at position 38), worst relative L2 1.113 (ceiling 0.10) — continuing on the CPU/staged path
+--- PASS: TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant (1.98s)
+    --- PASS: TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant/reports_int4 (0.39s)
+    --- PASS: TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant/reports_int8int8 (1.58s)
+=== RUN   TestSequenceState_CPUAndResidentParity
+--- PASS: TestSequenceState_CPUAndResidentParity (0.07s)
+=== RUN   TestSession_reuseParity
+--- PASS: TestSession_reuseParity (4.92s)
+=== RUN   TestGiwQuantLabel_headerAsymmetry
+=== RUN   TestGiwQuantLabel_headerAsymmetry/quant=int4
+=== RUN   TestGiwQuantLabel_headerAsymmetry/quant=int8int8
+=== RUN   TestGiwQuantLabel_headerAsymmetry/quant=
+--- PASS: TestGiwQuantLabel_headerAsymmetry (0.43s)
+    --- PASS: TestGiwQuantLabel_headerAsymmetry/quant=int4 (0.05s)
+    --- PASS: TestGiwQuantLabel_headerAsymmetry/quant=int8int8 (0.10s)
+    --- PASS: TestGiwQuantLabel_headerAsymmetry/quant= (0.28s)
+=== RUN   TestTranscode_embedInt4Threaded
+--- PASS: TestTranscode_embedInt4Threaded (0.05s)
+=== RUN   TestTranscode_embedInt4ThreadedThroughRealGGUF
+    sidecar_stream_test.go:312: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a real GGUF)
+--- SKIP: TestTranscode_embedInt4ThreadedThroughRealGGUF (0.00s)
+=== RUN   TestSmolLM3_forwardParity
+    smollm3_test.go:103: smollm3: argmax=5 (want 5) | maxSampleΔ=0.00000 | cosine=0.9999999999999784
+--- PASS: TestSmolLM3_forwardParity (0.01s)
+=== RUN   TestSpark25Tiny_textParity
+    spark25_test.go:99: spark2-5-tiny parity: argmax=154 cosine=1.00000000 maxAbs=2.086e-07 over 256 vocab
+--- PASS: TestSpark25Tiny_textParity (0.07s)
+=== RUN   TestNgramSpeculativeGreedyParity
+--- PASS: TestNgramSpeculativeGreedyParity (101.26s)
+=== RUN   TestNgramAdaptiveGreedyParity
+--- PASS: TestNgramAdaptiveGreedyParity (71.57s)
+=== RUN   TestSessionNgramSpecParity
+--- PASS: TestSessionNgramSpecParity (138.17s)
+=== RUN   TestSpecDecodeConflict_refusesStagedWebGPUInt4
+--- PASS: TestSpecDecodeConflict_refusesStagedWebGPUInt4 (0.06s)
+=== RUN   TestSpeculativeGreedyParity
+--- PASS: TestSpeculativeGreedyParity (170.96s)
+=== RUN   TestSpeculativeGreedyParity_draftTarget
+    speculative_test.go:117: set GOINFER_SPEC_TARGET to the 1.5B gguf to run the draft≠target gate
+--- SKIP: TestSpeculativeGreedyParity_draftTarget (0.00s)
+=== RUN   TestResidentQuantLabel
+--- PASS: TestResidentQuantLabel (0.00s)
+=== RUN   TestDecodePath_residentReportsItsQuant
+--- PASS: TestDecodePath_residentReportsItsQuant (0.01s)
+=== RUN   TestStreamQuantizedEmbed_rangesGiveTheSequentialTable
+--- PASS: TestStreamQuantizedEmbed_rangesGiveTheSequentialTable (0.68s)
+=== RUN   TestTextParity_hashedWithItsUsers
+--- PASS: TestTextParity_hashedWithItsUsers (0.06s)
+=== RUN   TestTreeMaskLinearParity
+    tree_verify_test.go:21: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestTreeMaskLinearParity (0.00s)
+=== RUN   TestVoxtral_tinyTextParity
+    voxtral_test.go:90: text path: last-row cosine 1.000000000, argmax 103 (want 103), continuation [103 83 127 108 86 122 13 103] (want [103 83 127 108 86 122 13 103])
+--- PASS: TestVoxtral_tinyTextParity (0.17s)
+=== RUN   TestVoxtral_tinyCompositionParity
+    voxtral_test.go:188: clip6s   375 audio rows: worst per-row cosine 0.999999999, max |diff| 4.120e-04; last-position logit cosine 0.999999999, argmax 114 (want 114), continuation [114 86 156 93 1 122 148 18] (want [114 86 156 93 1 122 148 18])
+    voxtral_test.go:188: clip35s  750 audio rows: worst per-row cosine 0.999999998, max |diff| 6.638e-04; last-position logit cosine 0.999999999, argmax 39 (want 39), continuation [39 23 37 134 49 114 97 134] (want [39 23 37 134 49 114 97 134])
+--- PASS: TestVoxtral_tinyCompositionParity (1.91s)
+=== RUN   TestW4A8DecodeParity
+    w4a8_parity_test.go:65: int4 W4A8 decode (16 tok): "Recursion is a programming technique where a function calls itself to solve a problem."
+    w4a8_parity_test.go:66: int8 W8A8 ref    (16 tok): "Recursion is a programming technique where a function calls itself to solve a problem."
+    w4a8_parity_test.go:67: int4 tokens: [3820 34280 374 264 15473 14762 1380 264 729 6738 5086 311 11625 264 3491 13]
+    w4a8_parity_test.go:68: ref  tokens: [3820 34280 374 264 15473 14762 1380 264 729 6738 5086 311 11625 264 3491 13]
+    w4a8_parity_test.go:92: === W4A8 parity: int4(W4A8) vs int8(W8A8) greedy agreement 16/16 ===
+--- PASS: TestW4A8DecodeParity (27.10s)
+=== RUN   TestW4A8Pre_decodeBitIdenticalAndTaken
+    w4a8_pre_test.go:57: ../testdata/llama-attnfa-tiny group 0: 32 steps bit-identical; 128 matmuls on a shared block (2.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/llama-attnfa-tiny group 32: 32 steps bit-identical; 128 matmuls on a shared block (2.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/mixtral-tiny group 0: 32 steps bit-identical; 512 matmuls on a shared block (4.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/mixtral-tiny group 32: 32 steps bit-identical; 512 matmuls on a shared block (4.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/llama4-tiny group 0: 32 steps bit-identical; 384 matmuls on a shared block (3.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/llama4-tiny group 32: 32 steps bit-identical; 384 matmuls on a shared block (3.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/deepseek-tiny group 0: 32 steps bit-identical; 640 matmuls on a shared block (5.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/deepseek-tiny group 32: 32 steps bit-identical; 640 matmuls on a shared block (5.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/qwen35-tiny group 0: 32 steps bit-identical; 1056 matmuls on a shared block (8.2 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/qwen35-tiny group 32: 32 steps bit-identical; 1056 matmuls on a shared block (8.2 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/qwen3next-tiny group 0: 32 steps bit-identical; 1568 matmuls on a shared block (8.2 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/qwen3next-tiny group 32: 32 steps bit-identical; 1568 matmuls on a shared block (8.2 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/kimi-tiny group 0: 32 steps bit-identical; 1024 matmuls on a shared block (8.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/kimi-tiny group 32: 32 steps bit-identical; 1024 matmuls on a shared block (8.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/gemma4-dense-twogeom-tiny group 0: 32 steps bit-identical; 288 matmuls on a shared block (4.5 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/gemma4-dense-twogeom-tiny group 32: 32 steps bit-identical; 288 matmuls on a shared block (4.5 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/gemma4-moe-tiny group 0: 32 steps bit-identical; 192 matmuls on a shared block (3.0 a layer a token)
+    w4a8_pre_test.go:57: ../testdata/gemma4-moe-tiny group 32: 32 steps bit-identical; 192 matmuls on a shared block (3.0 a layer a token)
+--- PASS: TestW4A8Pre_decodeBitIdenticalAndTaken (6.89s)
+=== RUN   TestW4A8Pre_prefillBitIdenticalAndTaken
+    w4a8_pre_test.go:104: ../testdata/llama-attnfa-tiny group 0: 40 rows bit-identical; 10 matmuls on a shared block
+    w4a8_pre_test.go:104: ../testdata/llama-attnfa-tiny group 32: 40 rows bit-identical; 10 matmuls on a shared block
+    w4a8_pre_test.go:104: ../testdata/qwen35-tiny group 0: 40 rows bit-identical; 1320 matmuls on a shared block
+    w4a8_pre_test.go:104: ../testdata/qwen35-tiny group 32: 40 rows bit-identical; 1320 matmuls on a shared block
+    w4a8_pre_test.go:104: ../testdata/gemma4-dense-twogeom-tiny group 0: 40 rows bit-identical; 360 matmuls on a shared block
+    w4a8_pre_test.go:104: ../testdata/gemma4-dense-twogeom-tiny group 32: 40 rows bit-identical; 360 matmuls on a shared block
+--- PASS: TestW4A8Pre_prefillBitIdenticalAndTaken (2.11s)
+=== RUN   TestMatmulInt4_MConsistent
+--- PASS: TestMatmulInt4_MConsistent (0.01s)
+=== RUN   TestSerializedInt4Weights_kind5RepackedOnly_matchesCanonical
+    w4a8_row4_giwkind5_test.go:26: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestSerializedInt4Weights_kind5RepackedOnly_matchesCanonical (0.00s)
+=== RUN   TestW4A8Row4_loadTimeAndMemoryDelta
+    w4a8_row4_loadcost_test.go:19: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestW4A8Row4_loadTimeAndMemoryDelta (0.00s)
+=== RUN   TestW4A8Row4_skippedForMetalBackend
+    w4a8_row4_metalskip_test.go:46: row4 layout is arm64 dotprod only; non-arm64 builds never build row4
+--- SKIP: TestW4A8Row4_skippedForMetalBackend (0.00s)
+=== RUN   TestW4A8Row4_skippedForMetalBackend_MoE
+    w4a8_row4_metalskip_test.go:133: row4 layout is arm64 dotprod only; non-arm64 builds never build row4
+--- SKIP: TestW4A8Row4_skippedForMetalBackend_MoE (0.00s)
+=== RUN   TestSerializedInt4Weights_neverRepacked_pagedFallback
+    w4a8_row4_pagedfallback_test.go:21: SKIP-HEAVY: heavy-checkpoint test: set GOINFER_HEAVY_TESTS=1 to opt in (loads a multi-GB model from ~/models)
+--- SKIP: TestSerializedInt4Weights_neverRepacked_pagedFallback (0.00s)
+=== RUN   TestW4A8SplitHalfFires_onBenchModel
+    w4a8_splithalf_fires_test.go:21: set GOINFER_BENCH_QUANT=int4 (and GOINFER_PREQUANT_GGUF) — this checks the int4 load path the A/B measures
+--- SKIP: TestW4A8SplitHalfFires_onBenchModel (0.00s)
+=== RUN   TestW4A8SplitHalfWiring_matchesCanonical
+    w4a8_splithalf_wiring_test.go:41: split-half repack not eligible here (needs amd64 + AVX2 and NO AVX-512 VNNI, group=32, cols%32==0) — on a VNNI host aikit declines on purpose, because canonical uses the VNNI tier there and this layout is AVX2-only
+--- SKIP: TestW4A8SplitHalfWiring_matchesCanonical (0.01s)
+=== RUN   TestWantsCanonicalInt4_onlyExplicitCPUUnlocksRepackedOnly
+--- PASS: TestWantsCanonicalInt4_onlyExplicitCPUUnlocksRepackedOnly (0.00s)
+=== RUN   TestQuantizeEmbedWM_repackedOnlyWhenEligible
+    weightmat_repacked_only_test.go:73: this core cannot build row4 at all (non-arm64, or no dotprod) — nothing to test here
+--- SKIP: TestQuantizeEmbedWM_repackedOnlyWhenEligible (0.00s)
+=== RUN   TestQuantizeEmbedWM_repackedOnlyMatchesCanonical
+    weightmat_repacked_only_test.go:109: this core cannot build row4 at all (non-arm64, or no dotprod)
+--- SKIP: TestQuantizeEmbedWM_repackedOnlyMatchesCanonical (0.00s)
+=== RUN   TestQuantizeEmbedWM_ineligibleShapeFallsBackToCanonical
+--- PASS: TestQuantizeEmbedWM_ineligibleShapeFallsBackToCanonical (0.00s)
+=== RUN   TestLoad_embedInt4RepackedOnlyEndToEnd
+    weightmat_repacked_only_test.go:200: this core cannot build row4 at all (non-arm64, or no dotprod)
+--- SKIP: TestLoad_embedInt4RepackedOnlyEndToEnd (0.00s)
+=== RUN   TestIsW4A8_trueForRepackedOnly
+    weightmat_repacked_only_test.go:223: this core cannot build row4 at all (non-arm64, or no dotprod)
+--- SKIP: TestIsW4A8_trueForRepackedOnly (0.00s)
+=== RUN   TestQuantizeBatchedProjWM_repackedOnlyWhenEligible
+    weightmat_repacked_only_test.go:242: this core cannot build row4 at all (non-arm64, or no dotprod)
+--- SKIP: TestQuantizeBatchedProjWM_repackedOnlyWhenEligible (0.00s)
+=== RUN   TestMatmulW4A8Batch_repackedOnlyMatchesCanonical
+    weightmat_repacked_only_test.go:289: this core cannot build row4 at all (non-arm64, or no dotprod)
+--- SKIP: TestMatmulW4A8Batch_repackedOnlyMatchesCanonical (0.00s)
+=== RUN   TestMatmulQuant_routerStaysInt8UnderInt4Mix
+--- PASS: TestMatmulQuant_routerStaysInt8UnderInt4Mix (0.00s)
+=== RUN   TestForward_slidingWindowParity
+    window_test.go:102: 748 tokens (window 512) | argmax=562 (want 562) | maxSampleΔ=0.00003 | cosine=NaN
+--- PASS: TestForward_slidingWindowParity (56.62s)
+=== RUN   FuzzParseQuantConfig
+=== RUN   FuzzParseQuantConfig/seed#0
+=== RUN   FuzzParseQuantConfig/seed#1
+=== RUN   FuzzParseQuantConfig/seed#2
+=== RUN   FuzzParseQuantConfig/seed#3
+--- PASS: FuzzParseQuantConfig (0.03s)
+    --- PASS: FuzzParseQuantConfig/seed#0 (0.01s)
+    --- PASS: FuzzParseQuantConfig/seed#1 (0.00s)
+    --- PASS: FuzzParseQuantConfig/seed#2 (0.00s)
+    --- PASS: FuzzParseQuantConfig/seed#3 (0.00s)
+PASS

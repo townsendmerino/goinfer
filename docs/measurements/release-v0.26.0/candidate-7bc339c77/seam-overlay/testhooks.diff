@@ -1,0 +1,20 @@
+--- decoder/testhooks.go	2026-11-28 11:42:31.631939928 -0800
++++ overlay/testhooks.go	2026-11-28 21:23:36.691423053 -0800
+@@ -368,7 +368,7 @@
+ // it must match without this. A seam for gates, not API.
+ func DraftBlockCPUForTest(d BlockDrafterWeights, fused, blockIn [][]float32) ([][]float32, error) {
+ 	t, ok := d.(interface {
+-		DraftBlock(Backend, [][]float32, [][]float32) ([][]float32, error)
++		DraftBlock(cpuengine.Backend, [][]float32, [][]float32) ([][]float32, error)
+ 	})
+ 	if !ok {
+ 		return nil, fmt.Errorf("decoder: %T has no DraftBlock", d)
+@@ -379,7 +379,7 @@
+ // FuseContextCPUForTest is the same seam for the fusion step.
+ func FuseContextCPUForTest(d BlockDrafterWeights, ctxCat [][]float32) ([][]float32, error) {
+ 	t, ok := d.(interface {
+-		FuseContext(Backend, [][]float32) ([][]float32, error)
++		FuseContext(cpuengine.Backend, [][]float32) ([][]float32, error)
+ 	})
+ 	if !ok {
+ 		return nil, fmt.Errorf("decoder: %T has no FuseContext", d)

@@ -1,0 +1,280 @@
+=== RUN   TestAudioGeluErf_bitsMatchContract
+--- PASS: TestAudioGeluErf_bitsMatchContract (0.36s)
+=== RUN   TestAudioIm2col_bothStems
+--- PASS: TestAudioIm2col_bothStems (0.21s)
+=== RUN   TestAudioEncoder_tinyMatchesCPUAndDefectsAreRed
+    audio_encoder_test.go:190: clean: min cosine 1.000000000
+    audio_encoder_test.go:204: defect 1: min cosine 0.219684
+    audio_encoder_test.go:204: defect 2: min cosine 0.227019
+    audio_encoder_test.go:204: defect 3: min cosine 0.812882
+    audio_encoder_test.go:204: defect 4: min cosine 0.999762
+    audio_encoder_test.go:204: defect 5: min cosine 0.781000
+    audio_encoder_test.go:204: defect 7: min cosine -0.404782
+--- PASS: TestAudioEncoder_tinyMatchesCPUAndDefectsAreRed (0.60s)
+=== RUN   TestAudioEncoder_streamedIsBitIdenticalToResident
+--- PASS: TestAudioEncoder_streamedIsBitIdenticalToResident (0.27s)
+=== RUN   TestG4VCUDA_matchesCPU
+    gemma4_vision_test.go:142: tiny tower: hidden 32, 2 layers, 4 heads of 8, MLP 64, pool 3
+    gemma4_vision_test.go:147:  18 patches (shuffled false): worst soft-token cosine 1.000000000 over 2
+    gemma4_vision_test.go:147:  54 patches (shuffled true): worst soft-token cosine 1.000000000 over 6
+    gemma4_vision_test.go:147: 135 patches (shuffled false): worst soft-token cosine 1.000000000 over 15
+    gemma4_vision_test.go:147: 135 patches (shuffled true): worst soft-token cosine 1.000000000 over 15
+--- PASS: TestG4VCUDA_matchesCPU (0.25s)
+=== RUN   TestG4VCUDA_scratchAcrossSizesAndDeterminism
+--- PASS: TestG4VCUDA_scratchAcrossSizesAndDeterminism (0.24s)
+=== RUN   TestG4VCUDA_plantedDefects
+    gemma4_vision_test.go:208: planted defect clamps skipped               worst soft-token cosine 0.937679420
+    gemma4_vision_test.go:208: planted defect position x and y swapped     worst soft-token cosine 0.147396345
+    gemma4_vision_test.go:208: planted defect v norm weighted              worst soft-token cosine 0.829414531
+    gemma4_vision_test.go:208: planted defect attention scale 1/sqrt(hd)   worst soft-token cosine 0.533246779
+    gemma4_vision_test.go:208: planted defect position tables skipped      worst soft-token cosine -0.528504812
+    gemma4_vision_test.go:208: planted defect RoPE skipped                 worst soft-token cosine 0.291581446
+--- PASS: TestG4VCUDA_plantedDefects (0.31s)
+=== RUN   TestG4VCUDA_rebuildAfterCloseBitIdentical
+--- PASS: TestG4VCUDA_rebuildAfterCloseBitIdentical (0.65s)
+=== RUN   TestG4VCUDA_closeAndErrors
+--- PASS: TestG4VCUDA_closeAndErrors (0.22s)
+=== RUN   TestG4VCUDA_gemma4E2B
+    gemma4_vision_test.go:297: E2B tower: hidden 768, 16 layers, clipped true, standardize false, text width 1536
+    gemma4_vision_test.go:324: gemma3_preprocess_image.png      2304 patches: worst soft-token cosine 1.000000000; tower CUDA 478ms, CPU 4.177s (exploratory)
+    gemma4_vision_test.go:324: qwen25vl_preprocess_image.png    2340 patches: worst soft-token cosine 1.000000000; tower CUDA 465ms, CPU 4.267s (exploratory)
+    gemma4_vision_test.go:324: glm_ocr/formula.png              2430 patches: worst soft-token cosine 1.000000000; tower CUDA 501ms, CPU 4.54s (exploratory)
+    gemma4_vision_test.go:324: glm_ocr/table.png                2394 patches: worst soft-token cosine 1.000000000; tower CUDA 477ms, CPU 4.414s (exploratory)
+--- PASS: TestG4VCUDA_gemma4E2B (20.44s)
+=== RUN   TestG4TowerWalkBlock_refusesMisroutedOps
+--- PASS: TestG4TowerWalkBlock_refusesMisroutedOps (0.00s)
+=== RUN   TestGridVisionCUDA_deepstackTiny
+[G-S10f] tiny [[1 4 6]]: merged 1.000000000, deep0 1.000000000, deep1 1.000000000
+[G-S10f] tiny [[1 6 4] [1 4 4]]: merged 1.000000000, deep0 1.000000000, deep1 1.000000000
+[G-S10f] tiny, taps one block late: merged 1.000000000, deep0 0.995029228, deep1 0.995938593
+[G-S10f] planted taps one block late: worst 0.995029, red
+[G-S10f] tiny, taps in reverse order: merged 1.000000000, deep0 0.995029228, deep1 0.991888181
+[G-S10f] planted taps in reverse order: worst 0.991888, red
+--- PASS: TestGridVisionCUDA_deepstackTiny (0.22s)
+=== RUN   TestGridVisionCUDA_deepstackReal
+[G-S10f] gemma3_preprocess_image.png grid [1 56 56]: CUDA tower with host tails 1.559s (device blocks alone 1.08s), CPU tower 12.289s (exploratory, single samples)
+[G-S10f] gemma3_preprocess_image.png grid [1 56 56]: merged 0.999999935, deep0 1.000000000, deep1 0.999999913, deep2 0.999999915
+[G-S10f] qwen25vl_preprocess_image.png grid [1 14 20]: CUDA tower with host tails 121ms (device blocks alone 75ms), CPU tower 635ms (exploratory, single samples)
+[G-S10f] qwen25vl_preprocess_image.png grid [1 14 20]: merged 0.999999998, deep0 1.000000000, deep1 0.999999999, deep2 0.999999991
+[G-S10f] qwen25vl_preprocess_image.png, taps one block late: merged 0.999999998, deep0 0.573800566, deep1 0.293395229, deep2 0.660990830
+[G-S10f] glm_ocr/formula.png grid [1 70 58]: CUDA tower with host tails 2.076s (device blocks alone 1.579s), CPU tower 18.331s (exploratory, single samples)
+[G-S10f] glm_ocr/formula.png grid [1 70 58]: merged 0.999999977, deep0 1.000000000, deep1 0.999999219, deep2 0.999999793
+[G-S10f] glm_ocr/table.png grid [1 54 72]: CUDA tower with host tails 1.941s (device blocks alone 1.517s), CPU tower 17.208s (exploratory, single samples)
+[G-S10f] glm_ocr/table.png grid [1 54 72]: merged 0.999999984, deep0 1.000000000, deep1 0.999999976, deep2 0.999999932
+--- PASS: TestGridVisionCUDA_deepstackReal (114.78s)
+=== RUN   TestGridVisionCUDA_matchesCPU
+=== RUN   TestGridVisionCUDA_matchesCPU/qwen3
+    grid_vision_test.go:178: Qwen3.5: worst merged-token cosine 1.000000000 over 4 grid sets
+    grid_vision_test.go:186: Qwen3.5 planted noScale: worst 0.974966
+    grid_vision_test.go:186: Qwen3.5 planted swapRope: worst 0.996732
+    grid_vision_test.go:186: Qwen3.5 planted transposePos: worst 0.994887
+    grid_vision_test.go:186: Qwen3.5 planted noPatchBias: worst 0.993714
+    grid_vision_test.go:186: Qwen3.5 planted oneSegment: worst 0.986906
+=== RUN   TestGridVisionCUDA_matchesCPU/glm-ocr
+    grid_vision_test.go:178: GLM-OCR: worst merged-token cosine 1.000000000 over 4 grid sets
+    grid_vision_test.go:186: GLM-OCR planted noScale: worst 0.126404
+    grid_vision_test.go:186: GLM-OCR planted swapRope: worst 0.698253
+    grid_vision_test.go:186: GLM-OCR planted noQKNorm: worst 0.118984
+    grid_vision_test.go:186: GLM-OCR planted noPatchBias: worst 0.531329
+    grid_vision_test.go:186: GLM-OCR planted oneSegment: worst 0.457777
+--- PASS: TestGridVisionCUDA_matchesCPU (0.65s)
+    --- PASS: TestGridVisionCUDA_matchesCPU/qwen3 (0.34s)
+    --- PASS: TestGridVisionCUDA_matchesCPU/glm-ocr (0.30s)
+=== RUN   TestGridVisionCUDA_scratchDeterminismClose
+=== RUN   TestGridVisionCUDA_scratchDeterminismClose/qwen3
+=== RUN   TestGridVisionCUDA_scratchDeterminismClose/glm-ocr
+--- PASS: TestGridVisionCUDA_scratchDeterminismClose (0.44s)
+    --- PASS: TestGridVisionCUDA_scratchDeterminismClose/qwen3 (0.23s)
+    --- PASS: TestGridVisionCUDA_scratchDeterminismClose/glm-ocr (0.21s)
+=== RUN   TestGridVisionCUDA_real
+=== RUN   TestGridVisionCUDA_real/qwen3
+[S4 real qwen3] gemma3_preprocess_image.png    grid [1 56 56] (784 merged): worst token cosine 0.999999528; tower CUDA 445ms, CPU 4.086s (exploratory)
+[S4 real qwen3] glm_ocr/formula.png            grid [1 70 58] (1015 merged): worst token cosine 0.999999958; tower CUDA 639ms, CPU 6.205s (exploratory)
+=== RUN   TestGridVisionCUDA_real/glm-ocr
+[S4 real glm-ocr] gemma3_preprocess_image.png    grid [1 64 64] (1024 merged): worst token cosine 0.999999551; tower CUDA 2.007s, CPU 20.411s (exploratory)
+[S4 real glm-ocr] glm_ocr/formula.png            grid [1 86 72] (1548 merged): worst token cosine 0.999996830; tower CUDA 3.504s, CPU 38.905s (exploratory)
+=== RUN   TestGridVisionCUDA_real/qwen3.6-35b-a3b
+[S4 real qwen3.6-35b-a3b] gemma3_preprocess_image.png    grid [1 56 56] (784 merged): worst token cosine 0.999999995; tower CUDA 1.52s, CPU 13.956s (exploratory)
+[S4 real qwen3.6-35b-a3b] glm_ocr/formula.png            grid [1 70 58] (1015 merged): worst token cosine 0.999999999; tower CUDA 2.155s, CPU 20.706s (exploratory)
+--- PASS: TestGridVisionCUDA_real (118.94s)
+    --- PASS: TestGridVisionCUDA_real/qwen3 (12.13s)
+    --- PASS: TestGridVisionCUDA_real/glm-ocr (66.75s)
+    --- PASS: TestGridVisionCUDA_real/qwen3.6-35b-a3b (40.06s)
+=== RUN   TestGridVisionCUDA_fusedAttentionKernelDefects
+[S17 lever A] GLM-OCR tiny tower, kernel defect (3) V tile read one key late: worst token cosine 0.323574
+[S17 lever A] GLM-OCR tiny tower, kernel defect (1) no rescale when the running max moves: worst token cosine 0.937176
+[S17 lever A] GLM-OCR tiny tower, kernel defect (2) key mask one past the segment: worst token cosine 0.997835
+--- PASS: TestGridVisionCUDA_fusedAttentionKernelDefects (0.33s)
+=== RUN   TestQwen25CUDA_tiny
+[S7 CUDA G-S3a] qwen25vl-tiny over grids [[[1 8 8]] [[1 12 16]] [[1 16 12] [1 8 8]]]: worst token cosine 1.000000000
+[S7 CUDA G-S3a] qwen25vl-tiny planted (1) attention scale dropped: worst 0.629849
+[S7 CUDA G-S3a] qwen25vl-tiny planted (2) RoPE halves swapped: worst 0.750730
+[S7 CUDA G-S3a] qwen25vl-tiny planted (3) every block attends its whole frame: worst 0.789727
+[S7 CUDA G-S3a] qwen25vl-tiny planted (4) window reordering skipped: worst 0.726768
+--- PASS: TestQwen25CUDA_tiny (0.26s)
+=== RUN   TestQwen25CUDA_int8Declines
+--- PASS: TestQwen25CUDA_int8Declines (0.23s)
+=== RUN   TestQwen25CUDA_real
+[S7 CUDA G-S3a real] gemma3_preprocess_image.png    grid [1 64 64]: worst token cosine 0.999997532; tower CUDA 2.02s, CPU 15.525s (exploratory)
+[S7 CUDA G-S3a real] qwen25vl_preprocess_image.png  grid [1 4 6]: worst token cosine 0.999999995; tower CUDA 43ms, CPU 116ms (exploratory)
+[S7 CUDA G-S3a real] glm_ocr/formula.png            grid [1 86 72]: worst token cosine 0.999999803; tower CUDA 3.262s, CPU 25.952s (exploratory)
+[S7 CUDA G-S3a real] glm_ocr/table.png              grid [1 64 86]: worst token cosine 0.999999762; tower CUDA 2.775s, CPU 21.905s (exploratory)
+--- PASS: TestQwen25CUDA_real (74.60s)
+=== RUN   TestS17ProfileCUDA
+=== RUN   TestS17ProfileCUDA/siglip-f32
+[S17 CUDA step 0] siglip-f32 (4096 patches): unprofiled wall 1.959s, profiled wall 1.971s (+0.6%), class sum 1.957s; bit-identical true; worst class spread 0.3%
+[S17 CUDA step 0] siglip-f32 (4096 patches):   gemm          0.940s   48.0%, 3.59 TFLOPS (39% of the fp32 peak)
+[S17 CUDA step 0] siglip-f32 (4096 patches):   attention     0.825s   42.1%, 2.53 TFLOPS (28% of the fp32 peak)
+[S17 CUDA step 0] siglip-f32 (4096 patches):   norm          0.039s    2.0%
+[S17 CUDA step 0] siglip-f32 (4096 patches):   elementwise   0.153s    7.8%
+=== RUN   TestS17ProfileCUDA/qwen3.5-0.8b
+[S17 CUDA step 0] qwen3.5-0.8b gemma3_preprocess_image.png (grid [1 56 56]): unprofiled wall 0.366s, profiled wall 0.370s (+0.9%), class sum 0.344s; bit-identical true; worst class spread 1.1%
+[S17 CUDA step 0] qwen3.5-0.8b gemma3_preprocess_image.png (grid [1 56 56]):   gemm          0.153s   44.6%, 3.52 TFLOPS (39% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b gemma3_preprocess_image.png (grid [1 56 56]):   attention     0.139s   40.3%, 2.61 TFLOPS (29% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b gemma3_preprocess_image.png (grid [1 56 56]):   norm          0.012s    3.3%
+[S17 CUDA step 0] qwen3.5-0.8b gemma3_preprocess_image.png (grid [1 56 56]):   elementwise   0.040s   11.7%
+[S17 CUDA step 0] qwen3.5-0.8b qwen25vl_preprocess_image.png (grid [1 14 20]): unprofiled wall 0.027s, profiled wall 0.029s (+7.9%), class sum 0.025s; bit-identical true; worst class spread 3.6%
+[S17 CUDA step 0] qwen3.5-0.8b qwen25vl_preprocess_image.png (grid [1 14 20]):   gemm          0.018s   70.2%, 2.70 TFLOPS (30% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b qwen25vl_preprocess_image.png (grid [1 14 20]):   attention     0.002s    7.9%, 1.44 TFLOPS (16% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b qwen25vl_preprocess_image.png (grid [1 14 20]):   norm          0.001s    5.5%
+[S17 CUDA step 0] qwen3.5-0.8b qwen25vl_preprocess_image.png (grid [1 14 20]):   elementwise   0.004s   16.4%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/formula.png (grid [1 70 58]): unprofiled wall 0.528s, profiled wall 0.541s (+2.6%), class sum 0.508s; bit-identical true; worst class spread 0.3%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/formula.png (grid [1 70 58]):   gemm          0.201s   39.7%, 3.47 TFLOPS (38% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/formula.png (grid [1 70 58]):   attention     0.240s   47.3%, 2.53 TFLOPS (28% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/formula.png (grid [1 70 58]):   norm          0.015s    2.9%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/formula.png (grid [1 70 58]):   elementwise   0.051s   10.1%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/table.png (grid [1 54 72]): unprofiled wall 0.502s, profiled wall 0.502s (-0.1%), class sum 0.474s; bit-identical true; worst class spread 0.6%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/table.png (grid [1 54 72]):   gemm          0.192s   40.5%, 3.48 TFLOPS (38% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/table.png (grid [1 54 72]):   attention     0.219s   46.1%, 2.55 TFLOPS (28% of the fp32 peak)
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/table.png (grid [1 54 72]):   norm          0.014s    3.0%
+[S17 CUDA step 0] qwen3.5-0.8b glm_ocr/table.png (grid [1 54 72]):   elementwise   0.049s   10.4%
+=== RUN   TestS17ProfileCUDA/glm-ocr
+[S17 CUDA step 0] glm-ocr gemma3_preprocess_image.png (grid [1 64 64]): unprofiled wall 1.780s, profiled wall 1.792s (+0.6%), class sum 1.772s; bit-identical true; worst class spread 0.1%
+[S17 CUDA step 0] glm-ocr gemma3_preprocess_image.png (grid [1 64 64]):   gemm          0.937s   52.8%, 3.53 TFLOPS (39% of the fp32 peak)
+[S17 CUDA step 0] glm-ocr gemma3_preprocess_image.png (grid [1 64 64]):   attention     0.629s   35.5%, 2.62 TFLOPS (29% of the fp32 peak)
+[S17 CUDA step 0] glm-ocr gemma3_preprocess_image.png (grid [1 64 64]):   norm          0.118s    6.7%
+[S17 CUDA step 0] glm-ocr gemma3_preprocess_image.png (grid [1 64 64]):   elementwise   0.088s    5.0%
+--- PASS: TestS17ProfileCUDA (39.01s)
+    --- PASS: TestS17ProfileCUDA/siglip-f32 (15.20s)
+    --- PASS: TestS17ProfileCUDA/qwen3.5-0.8b (10.35s)
+    --- PASS: TestS17ProfileCUDA/glm-ocr (13.23s)
+=== RUN   TestS17LeverA_wholeTower
+    s17_profile_test.go:218: SKIP-MEASURE: a measurement, not a guard: set GOINFER_MEASURE_TESTS=1 to run it (on demand; no gate runs it)
+--- SKIP: TestS17LeverA_wholeTower (0.00s)
+=== RUN   TestS17ProfileQwen25CUDA
+[S17 CUDA step 0] qwen2.5-vl 896x896 [1 64 64]: unprofiled wall 1.807s, profiled wall 1.823s (+0.9%), class sum 1.785s; bit-identical true; worst class spread 0.5%
+[S17 CUDA step 0] qwen2.5-vl 896x896 [1 64 64]:   gemm          1.480s   82.9%, 3.52 TFLOPS (39% of the fp32 peak)
+[S17 CUDA step 0] qwen2.5-vl 896x896 [1 64 64]:   attention     0.170s    9.5%, 2.24 TFLOPS (25% of the fp32 peak)
+[S17 CUDA step 0] qwen2.5-vl 896x896 [1 64 64]:   norm          0.031s    1.7%
+[S17 CUDA step 0] qwen2.5-vl 896x896 [1 64 64]:   elementwise   0.104s    5.8%
+--- PASS: TestS17ProfileQwen25CUDA (14.34s)
+=== RUN   TestSiglipCUDA_tiny
+[S4 G-S3a siglip] siglip-tiny: worst token cosine 1.000000000
+[S4 G-S3a siglip] siglip-tiny planted (1) attention scale dropped: worst 0.998501
+[S4 G-S3a siglip] siglip-tiny planted (5) position table dropped: worst 0.745354
+[S4 G-S3a siglip] siglip-tiny planted (6) patch-embed bias dropped: worst 0.762383
+--- PASS: TestSiglipCUDA_tiny (0.23s)
+=== RUN   TestSiglipCUDA_int8StaysTheInt8Tower
+--- PASS: TestSiglipCUDA_int8StaysTheInt8Tower (0.36s)
+=== RUN   TestSiglipCUDA_real
+[S4 G-S3a siglip real] gemma3_preprocess_image.png    tower CUDA 2.033s, CPU 20.514s (exploratory)
+[S4 G-S3a siglip] gemma-3-4b-it gemma3_preprocess_image.png: worst token cosine 0.999999969
+[S4 G-S3a siglip real] qwen25vl_preprocess_image.png  tower CUDA 2.03s, CPU 20.426s (exploratory)
+[S4 G-S3a siglip] gemma-3-4b-it qwen25vl_preprocess_image.png: worst token cosine 0.999999973
+[S4 G-S3a siglip real] glm_ocr/formula.png            tower CUDA 2.051s, CPU 20.607s (exploratory)
+[S4 G-S3a siglip] gemma-3-4b-it glm_ocr/formula.png: worst token cosine 0.999999848
+[S4 G-S3a siglip real] glm_ocr/table.png              tower CUDA 2.051s, CPU 20.642s (exploratory)
+[S4 G-S3a siglip] gemma-3-4b-it glm_ocr/table.png: worst token cosine 0.999999977
+--- PASS: TestSiglipCUDA_real (91.84s)
+=== RUN   TestSiglipCUDA_int8VsFloat32
+[S4 G-S3d] gemma3_preprocess_image.png    int8 CUDA tower vs float32 CPU: relative L2 0.5238, worst token cosine -0.0209, mean token cosine 0.9294 (int8 tower 4.155s)
+[S4 G-S3d] qwen25vl_preprocess_image.png  int8 CUDA tower vs float32 CPU: relative L2 0.5395, worst token cosine 0.0016, mean token cosine 0.9291 (int8 tower 4.139s)
+[S4 G-S3d] glm_ocr/formula.png            int8 CUDA tower vs float32 CPU: relative L2 0.2330, worst token cosine 0.1856, mean token cosine 0.9787 (int8 tower 4.14s)
+[S4 G-S3d] glm_ocr/table.png              int8 CUDA tower vs float32 CPU: relative L2 0.1679, worst token cosine 0.1410, mean token cosine 0.9868 (int8 tower 4.14s)
+--- PASS: TestSiglipCUDA_int8VsFloat32 (100.65s)
+=== RUN   TestSiglipCUDA_speed
+    siglip_vision_test.go:326: SKIP-MEASURE: a measurement, not a guard: set GOINFER_MEASURE_TESTS=1 to run it (on demand; no gate runs it)
+--- SKIP: TestSiglipCUDA_speed (0.00s)
+=== RUN   TestSiglipCUDA_fusedAttentionKernelDefectsReal
+[S17 lever A] real SigLIP, kernel defect (1) no rescale when the running max moves: worst token cosine -0.125105 (visible at real size: true)
+[S17 lever A] real SigLIP, kernel defect (2) key mask one past the segment: worst token cosine 1.000000 (visible at real size: false)
+[S17 lever A] real SigLIP, kernel defect (3) V tile read one key late: worst token cosine -0.146376 (visible at real size: true)
+--- PASS: TestSiglipCUDA_fusedAttentionKernelDefectsReal (29.87s)
+=== RUN   TestTowerAttn_matchesFloat64
+=== RUN   TestTowerAttn_matchesFloat64/siglip_4096_x_16_x_72
+[S17 lever A] siglip 4096 x 16 x 72              max |err| vs float64 3.47e-06
+=== RUN   TestTowerAttn_matchesFloat64/qwen3.5/glm_3136_x_12_x_64
+[S17 lever A] qwen3.5/glm 3136 x 12 x 64         max |err| vs float64 4.86e-06
+=== RUN   TestTowerAttn_matchesFloat64/80_ragged_1000_x_16
+[S17 lever A] 80 ragged 1000 x 16                max |err| vs float64 2.77e-06
+=== RUN   TestTowerAttn_matchesFloat64/ragged_4093_x_4_x_72,_last_rows
+[S17 lever A] ragged 4093 x 4 x 72, last rows    max |err| vs float64 6.96e-06
+=== RUN   TestTowerAttn_matchesFloat64/one_key
+[S17 lever A] one key                            max |err| vs float64 0.00e+00
+=== RUN   TestTowerAttn_matchesFloat64/7
+[S17 lever A] 7                                  max |err| vs float64 4.67e-07
+=== RUN   TestTowerAttn_matchesFloat64/33
+[S17 lever A] 33                                 max |err| vs float64 3.61e-06
+=== RUN   TestTowerAttn_matchesFloat64/65
+[S17 lever A] 65                                 max |err| vs float64 3.70e-06
+=== RUN   TestTowerAttn_matchesFloat64/two_segments_120+180
+[S17 lever A] two segments 120+180               max |err| vs float64 5.18e-06
+--- PASS: TestTowerAttn_matchesFloat64 (1.46s)
+    --- PASS: TestTowerAttn_matchesFloat64/siglip_4096_x_16_x_72 (0.61s)
+    --- PASS: TestTowerAttn_matchesFloat64/qwen3.5/glm_3136_x_12_x_64 (0.29s)
+    --- PASS: TestTowerAttn_matchesFloat64/80_ragged_1000_x_16 (0.13s)
+    --- PASS: TestTowerAttn_matchesFloat64/ragged_4093_x_4_x_72,_last_rows (0.07s)
+    --- PASS: TestTowerAttn_matchesFloat64/one_key (0.00s)
+    --- PASS: TestTowerAttn_matchesFloat64/7 (0.00s)
+    --- PASS: TestTowerAttn_matchesFloat64/33 (0.00s)
+    --- PASS: TestTowerAttn_matchesFloat64/65 (0.00s)
+    --- PASS: TestTowerAttn_matchesFloat64/two_segments_120+180 (0.05s)
+=== RUN   TestTowerAttn_plantedDefects
+[S17 lever A] planted (1) no rescale when the running max moves: max |err| 2.687e+00 (unplanted 5.4e-06)
+[S17 lever A] planted (2) key mask one past the segment: max |err| 1.441e-02 (unplanted 1.1e-07)
+[S17 lever A] planted (3) V tile read one key late: max |err| 2.018e+00 (unplanted 1.4e-06)
+--- PASS: TestTowerAttn_plantedDefects (0.25s)
+=== RUN   TestTowerAttn_speed
+[S17 lever A] SigLIP layer attention: fused 43.1 ms (1.79 TFLOPS), aikit 631.7 ms (0.12 TFLOPS), 14.6x (includes the upload and download; exploratory)
+--- PASS: TestTowerAttn_speed (3.05s)
+=== RUN   TestTowerBase_gemmBranches
+    tower_base_test.go:157: M=128 N=128 K=64: gemm, gemmBias and gemmBiasAdd match float64
+    tower_base_test.go:157: M=100 N=70 K=48: gemm, gemmBias and gemmBiasAdd match float64
+    tower_base_test.go:157: M=37 N=50 K=1176: gemm, gemmBias and gemmBiasAdd match float64
+    tower_base_test.go:157: M=5 N=9 K=20: gemm, gemmBias and gemmBiasAdd match float64
+    tower_base_test.go:157: M=2520 N=192 K=768: gemm, gemmBias and gemmBiasAdd match float64
+--- PASS: TestTowerBase_gemmBranches (0.86s)
+=== RUN   TestTowerBase_normsAndActivations
+--- PASS: TestTowerBase_normsAndActivations (0.20s)
+=== RUN   TestTowerBase_kernels
+=== RUN   TestTowerBase_kernels/clamp
+=== RUN   TestTowerBase_kernels/posAdd
+=== RUN   TestTowerBase_kernels/ropeAxial
+=== RUN   TestTowerBase_kernels/ropeHalf
+=== RUN   TestTowerBase_kernels/mulAndScale
+--- PASS: TestTowerBase_kernels (0.21s)
+    --- PASS: TestTowerBase_kernels/clamp (0.00s)
+    --- PASS: TestTowerBase_kernels/posAdd (0.00s)
+    --- PASS: TestTowerBase_kernels/ropeAxial (0.00s)
+    --- PASS: TestTowerBase_kernels/ropeHalf (0.00s)
+    --- PASS: TestTowerBase_kernels/mulAndScale (0.00s)
+=== RUN   TestTowerBase_attention
+--- PASS: TestTowerBase_attention (8.21s)
+=== RUN   TestTowerOps_contextVRAM
+[S7 CUDA tower base VRAM] free before 7288 MiB, after newTowerOps (context + ViT module + tower_base module) 7286 MiB: the base holds 2 MiB before any weight
+--- PASS: TestTowerOps_contextVRAM (0.45s)
+=== RUN   TestGridTowerWalkBlock_refusesMisroutedOps
+--- PASS: TestGridTowerWalkBlock_refusesMisroutedOps (0.00s)
+=== RUN   TestInt8SiglipWalkBlock_refusesMisroutedOps
+--- PASS: TestInt8SiglipWalkBlock_refusesMisroutedOps (0.00s)
+=== RUN   TestInt8SiglipWalkBlock_refusesInvalidBlocks
+--- PASS: TestInt8SiglipWalkBlock_refusesInvalidBlocks (0.00s)
+=== RUN   TestInt8SiglipPlanBlock_productionProgram
+--- PASS: TestInt8SiglipPlanBlock_productionProgram (0.00s)
+=== RUN   TestVisionEncoder_forwardPatchesReleasesDeviceScratch
+    vision_encoder_leak_test.go:87: free VRAM before 10 more calls: 7054426112 bytes, after: 7054426112 bytes (delta 0 bytes)
+--- PASS: TestVisionEncoder_forwardPatchesReleasesDeviceScratch (46.30s)
+=== RUN   TestMakeWritable_heapSlicesUnderGC
+--- PASS: TestMakeWritable_heapSlicesUnderGC (0.31s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/cuda/internal/towers	671.923s

@@ -1,0 +1,9 @@
+goinfer rev: 7bc339c77a652dfc06ff2fd0283544413209f7cc
+aikit (go.mod): 	github.com/townsendmerino/aikit v1.82.0
+aikit linalg rev: 1945a061b55cc8d0d76cb8e60357ff93a6f0052f (v1.82.0)
+go: go version go1.27.4 linux/amd64
+sde: Intel(R) Software Development Emulator.  Version:  10.13.1 external (0)
+started: 2026-11-28 20:45:19 PST
+built: 2026-11-28 20:45:22 PST
+registered recipe done: 2026-11-28 21:18:14 PST rc=0
+finished: 2026-11-28 21:23:02 PST rc=0

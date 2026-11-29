@@ -1,0 +1,731 @@
+
+[1m== provenance ==[0m
+  repo        7bc339c77
+  date (UTC)  2026-11-28T21:33:21Z
+  host        Linux x86_64
+  backend     cuda
+  models      /home/francis/models
+  webgpu      adapter present (backend=vulkan)
+  gpu         NVIDIA GeForce RTX 2070 SUPER, 595.112.07, 8192 MiB
+
+[1m== 0. clean GPU ==[0m
+  processes holding the GPU:
+    1888, 16 MiB, /usr/bin/kwin_wayland
+  [32mPASS[0m  no stray goinfer processes (392 MiB in use by others)
+
+[1m== 1. seam (runs anywhere — no GPU, no model download) ==[0m
+  [32mPASS[0m  serve↔decoder↔backend seam: residency is actually reached, backend names validate
+
+[1m== 2a. CUDA kernel-level suite (no testhooks: kernels, admission, lint) ==[0m
+   ... cuda-suite: 1m0s elapsed, 132 tests finished, last: TestTowerIdentity_cuda | in flight: TestTowerGolden_cuda (14s)
+   ... cuda-suite: 2m0s elapsed, 134 tests finished, last: TestRecordUpload_capturesFirstError | in flight: TestWeightPackers_bitIdentity (2s)
+   ... cuda-suite: 3m0s elapsed, 148 tests finished, last: TestAttnKernelDigests_tableCoversTheSource | in flight: TestAttnKernelDigests (26s)
+  [32mPASS[0m  cuda kernel-level suite
+      ok  	github.com/townsendmerino/goinfer/backend/cuda	151.239s
+      ok  	github.com/townsendmerino/goinfer/backend/cuda/kernels	79.637s
+      skipped within it: 11 (all GOINFER_HEAVY_TESTS=1 — bandwidth benchmarks,
+      TestRealWeightGemvParity (real q4_K_M weights), TestResidentSpecServe (loads a 1.5B model))
+        · TestClefFidelityCUDA_run
+        · TestResidentSpecServe
+        · TestSiglipCUDA_int8VRAM
+        · TestA13_SingleFailedAllocPoisons
+        · TestAttnBatchedBandwidth
+        · TestGemvRNBandwidth
+        · TestKSA1_gemvTiming
+        · TestKSO1C_untouchedKernelsBitIdentical
+        · TestLead3_pinOrderMicrobench
+        · TestMoERouteFirstLaunchReservation
+        · TestRouteGptOssGrowsPoolPastMoERoute
+
+[1m== 2b. resident PARITY gates (-tags goinfer_testhooks — the forward is asserted here) ==[0m
+   ... cuda-parity: 1m0s elapsed, 220 tests finished, last: TestGemma2ResidentParityCUDA/gemma2-tiny/int8int8 | in flight: TestGemma2ResidentParityCUDA (2s)
+   ... cuda-parity: 2m0s elapsed, 363 tests finished, last: TestKV0_prefillInvariance_tiny/f32 | in flight: TestKV0_prefillInvariance_tiny (1s)
+   ... cuda-parity: 3m0s elapsed, 377 tests finished, last: TestKV16_exactInputIdentity_prefillReaders/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf | in flight: TestKV16_exactInputIdentity_prefillReaders (16s)
+   ... cuda-parity: 4m0s elapsed, 394 tests finished, last: TestKV16_everyAttentionPathStaysCloseToF32/qwen2.5-coder-1.5b/decode_split-KV | in flight: TestKV16_everyAttentionPathStaysCloseToF32 (47s)
+   ... cuda-parity: 5m0s elapsed, 409 tests finished, last: TestKV8_layer0StoreIsTheQuantizedF32Store | in flight: TestKV8_everyAttentionPathStaysCloseToF32 (11s)
+   ... cuda-parity: 6m0s elapsed, 418 tests finished, last: TestKV8_verifyIsSequentialDecode/llama-attnfa-tiny/lane=0 | in flight: TestKV8_verifyIsSequentialDecode (2s)
+   ... cuda-parity: 7m0s elapsed, 502 tests finished, last: TestKV3Families_forcedRouteEqualsAttnBatched | in flight: TestKV3Families_pastBoundBatchedEqualsPerToken (0s)
+   ... cuda-parity: 8m0s elapsed, 508 tests finished, last: TestKV3_shmemGuardEquivalence | in flight: TestKV3_batchedPrefillPastTheSpanBound_tiny (41s)
+   ... cuda-parity: 9m0s elapsed, 509 tests finished, last: TestKV3_batchedPrefillPastTheSpanBound_tiny/f32 | in flight: TestKV3_batchedPrefillPastTheSpanBound_tiny (1m41s)
+   ... cuda-parity: 10m0s elapsed, 527 tests finished, last: TestKV3Tiled_forcedRouteEqualsAttnBatched_tiny | in flight: TestKV3Tiled_batchedEqualsPerToken_tiny (22s)
+   ... cuda-parity: 11m0s elapsed, 563 tests finished, last: TestKV7_answersOnlyForValidRows | in flight: TestKV7_noEvictionBesideAnInFlightReservation (0s)
+   ... cuda-parity: 12m0s elapsed, 688 tests finished, last: TestKV4_scrambledTables/llama-tiny/kv=f16 | in flight: TestKV4_scrambledTables (1s)
+   ... cuda-parity: 13m0s elapsed, 827 tests finished, last: TestCUDAKVSlots_clampedBuild | in flight: TestCUDAKVSlots_pricedAgainstWhatIsLeft (0s)
+   ... cuda-parity: 14m0s elapsed, 856 tests finished, last: TestPlanSlack_pricesThePacking/qwen2.5-7b-instruct-q4_k_m.gguf | in flight: TestPlanSlack_pricesThePacking (20s)
+   ... cuda-parity: 15m0s elapsed, 1170 tests finished, last: TestPrefillMoE_bitIdentical/gemma4-moe-kv-tiny | in flight: TestPrefillMoE_bitIdentical (1s)
+   ... cuda-parity: 16m0s elapsed, 1282 tests finished, last: TestCheckKVFits_explicitFailsHard_defaultDeclines | in flight: TestBuildDemand_matchesDecoderDefault (11s)
+   ... cuda-parity: 17m0s elapsed, 1319 tests finished, last: TestResident_holdsTheModelsProgram | in flight: TestWalk_equalsLegacy (20s)
+   ... cuda-parity: 18m0s elapsed, 1331 tests finished, last: TestCUDATable_equalsTheWalker | in flight: TestCUDAStep_tableEqualsTheFlagList (30s)
+   ... cuda-parity: 19m0s elapsed, 1334 tests finished, last: TestPrefillSteps_buildDeclinesAStepLessLayer | in flight: TestPrefillWalk_plantsGoRed (17s)
+  [32mPASS[0m  resident parity gates (gemma4 dense/two-geom/MoE+router, GLM partial-rotary, mixtral MoE, sliding-window, rope-partial)
+      ok  	github.com/townsendmerino/goinfer/backend/cuda	1193.140s
+
+[1m== 2c. heavy tier (GOINFER_HEAVY_TESTS=1 — real models; main group one process per model family) ==[0m
+      partition (drain group from drainsDevice() in cuda/drain_marker_test.go; main group by model family, heavyFamilies):
+        package total     746 test(s)   [go test -list '.*'], plus 87 in ./backend/cuda/kernels/
+        drain group        4 test(s)   TestA10FloorIsPerProcessOrPerDevice TestA10ReportingGap TestAllocFloor TestMoERouteDemandThreshold
+        parity cell only   509 test(s)   [no heavy check: the parity cell runs them]
+        main group         233 test(s)   [complement, by construction], 21 process(es):
+          gemma4-26b     17 test(s)
+          qwen3.6-35b    3 test(s)
+          gpt-oss-20b    1 test(s)
+          qwen1.5-moe    1 test(s)
+          deepseek-v2-lite 1 test(s)
+          qwen3.5-9b     4 test(s)
+          flint          1 test(s)
+          7b-8b          30 test(s)
+          nemotron-h     2 test(s)
+          mellum2.1      1 test(s)
+          gemma4-e4b     4 test(s)
+          gemma3-4b      20 test(s)
+          qwen3-4b       29 test(s)
+          qwen3-vl-2b    6 test(s)
+          qwen25vl-3b    6 test(s)
+          glm-ocr        6 test(s)
+          gemma2-2b      1 test(s)
+          gemma4-e2b     2 test(s)
+          kv10           1 test(s)
+          small          101 test(s)
+          kernels        87 test(s)
+      main group, gemma4-26b (17 test(s)), streaming (one line per test):
+   ... cuda-heavy-gemma4-26b: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4_26B_1bBound (59s)
+        · PASS: TestGemma4_26B_1bBound
+        · SKIP: TestGemma4_26B_cache_B
+   ... cuda-heavy-gemma4-26b: 2m0s elapsed, 2 tests finished, last: TestGemma4_26B_cache_B | in flight: TestGemma4BidirSpanPrefill_real26B (58s)
+   ... cuda-heavy-gemma4-26b: 3m0s elapsed, 2 tests finished, last: TestGemma4_26B_cache_B | in flight: TestGemma4BidirSpanPrefill_real26B (1m58s)
+        · PASS: TestGemma4BidirSpanPrefill_real26B
+        · SKIP: TestGemma4BidirSpanPrefill_real26BDecode
+   ... cuda-heavy-gemma4-26b: 4m0s elapsed, 4 tests finished, last: TestGemma4BidirSpanPrefill_real26BDecode | in flight: TestGemma4_26BDecodeLocalize (32s)
+   ... cuda-heavy-gemma4-26b: 5m0s elapsed, 4 tests finished, last: TestGemma4BidirSpanPrefill_real26BDecode | in flight: TestGemma4_26BDecodeLocalize (1m32s)
+   ... cuda-heavy-gemma4-26b: 6m0s elapsed, 4 tests finished, last: TestGemma4BidirSpanPrefill_real26BDecode | in flight: TestGemma4_26BDecodeLocalize (2m32s)
+        · PASS: TestGemma4_26BDecodeLocalize
+        · SKIP: TestGemma4_26BActQuantSensitivity
+   ... cuda-heavy-gemma4-26b: 7m0s elapsed, 6 tests finished, last: TestGemma4_26BActQuantSensitivity | in flight: TestGraphsDecode26B (31s)
+        · PASS: TestGraphsDecode26B
+        · SKIP: TestKSH6_marginParts26B
+        · SKIP: TestKSH6C_marginPriced26B
+   ... cuda-heavy-gemma4-26b: 8m0s elapsed, 9 tests finished, last: TestKSH6C_marginPriced26B | in flight: TestLead3_realLoadTime (5s)
+        · PASS: TestLead3_realLoadTime
+        · PASS: TestMoEDMAOverlapAB
+   ... cuda-heavy-gemma4-26b: 9m0s elapsed, 11 tests finished, last: TestMoEDMAOverlapAB | in flight: TestMoEPerLayerHitRate (7s)
+        · PASS: TestMoEPerLayerHitRate
+        · SKIP: TestKV11TradeCurve
+        · PASS: TestMoEStreamingDecodeProfile
+        · SKIP: TestP20ExpertLocality
+        · PASS: TestPrefillMoE_real26B
+   ... cuda-heavy-gemma4-26b: 10m0s elapsed, 16 tests finished, last: TestPrefillMoE_real26B | in flight: TestResidentLaunchVRAMProbe (7s)
+        · PASS: TestResidentLaunchVRAMProbe
+      gemma4-26b memory: VmHWM 59847 MB, peak VmSwap 41 MB, wall 654s (pid 2873303, 1307 samples); largest RSS in flight: TestResidentLaunchVRAMProbe 59833 MB, TestGemma4_26B_1bBound 52980 MB, TestGemma4BidirSpanPrefill_real26B 40768 MB
+      main group, qwen3.6-35b (3 test(s)), streaming (one line per test):
+   ... cuda-heavy-qwen3.6-35b: 1m0s elapsed, 1 tests finished, last: TestPagerDeterminism/reuse-on | in flight: TestPagerDeterminism (58s)
+        · PASS: TestPagerDeterminism
+        · PASS: TestQwen36_35B_cache
+        · SKIP: TestSpecPagerInteraction
+      qwen3.6-35b memory: VmHWM 36880 MB, peak VmSwap 0 MB, wall 102s (pid 2874956, 201 samples); largest RSS in flight: TestPagerDeterminism 36814 MB, TestQwen36_35B_cache 36323 MB
+      main group, gpt-oss-20b (1 test(s)), streaming (one line per test):
+        · PASS: TestGptOssResidentParityCUDA
+      gpt-oss-20b memory: VmHWM 34972 MB, peak VmSwap 0 MB, wall 35s (pid 2875290, 70 samples); largest RSS in flight: TestGptOssResidentParityCUDA 34377 MB
+      main group, qwen1.5-moe (1 test(s)), streaming (one line per test):
+        · SKIP: TestKV4bGate_QMOE
+      qwen1.5-moe memory: NOT SAMPLED (no test binary found under /proc)
+      qwen1.5-moe: all 1 test(s) SKIPPED — its checkpoints are likely absent (census below)
+      main group, deepseek-v2-lite (1 test(s)), streaming (one line per test):
+        · SKIP: TestKV4bGate_DSV2L
+      deepseek-v2-lite memory: NOT SAMPLED (no test binary found under /proc)
+      deepseek-v2-lite: all 1 test(s) SKIPPED — its checkpoints are likely absent (census below)
+      main group, qwen3.5-9b (4 test(s)), streaming (one line per test):
+        · SKIP: TestKV4bGate_Q359
+        · SKIP: TestSP2_identity
+        · SKIP: TestSP2_foldCost
+        · SKIP: TestSP2_speed
+      qwen3.5-9b memory: NOT SAMPLED (no test binary found under /proc)
+      qwen3.5-9b: all 4 test(s) SKIPPED — its checkpoints are likely absent (census below)
+      main group, flint (1 test(s)), streaming (one line per test):
+        · SKIP: TestFlint_rangeSurvey
+      flint memory: NOT SAMPLED (no test binary found under /proc)
+      flint: all 1 test(s) SKIPPED — its checkpoints are likely absent (census below)
+      main group, 7b-8b (30 test(s)), streaming (one line per test):
+        · SKIP: TestA13_MultiModelUnloadPoisons
+        · PASS: TestB2DenseFlagship
+   ... cuda-heavy-7b-8b: 1m0s elapsed, 5 tests finished, last: TestBuildScratchAccounting/qwen2.5-7b-instruct-q4_k_m.gguf | in flight: TestBuildScratchAccounting (32s)
+        · PASS: TestBuildScratchAccounting
+   ... cuda-heavy-7b-8b: 2m0s elapsed, 10 tests finished, last: TestBuildScratchAccounting | in flight: TestBuildScratchAccounting_plantedDefect (20s)
+   ... cuda-heavy-7b-8b: 3m0s elapsed, 10 tests finished, last: TestBuildScratchAccounting | in flight: TestBuildScratchAccounting_plantedDefect (1m20s)
+        · PASS: TestBuildScratchAccounting_plantedDefect
+        · PASS: TestBuildScratchAccounting_serveShape
+        · SKIP: TestConcurrentMinFree_7BServe
+   ... cuda-heavy-7b-8b: 4m0s elapsed, 13 tests finished, last: TestConcurrentMinFree_7BServe | in flight: TestResidentCloseSettleTime (0s)
+        · PASS: TestResidentCloseSettleTime
+   ... cuda-heavy-7b-8b: 5m0s elapsed, 15 tests finished, last: TestCohereRealResidentParityCUDA/aya-expanse-8b | in flight: TestCohereRealResidentParityCUDA (50s)
+        · PASS: TestCohereRealResidentParityCUDA
+        · SKIP: TestFlashDecodeOracleRealKV
+        · SKIP: TestFlashDecodeGateVsReference
+   ... cuda-heavy-7b-8b: 6m0s elapsed, 21 tests finished, last: TestFlashDecodeRowsBitIdentical/hd128-G6 | in flight: TestFlashDecodeRowsBitIdentical (11s)
+        · PASS: TestFlashDecodeRowsBitIdentical
+        · SKIP: TestFusedQKVRowsBench
+        · PASS: TestFusedGURowsBitIdentical
+        · SKIP: TestFusedGUBench
+        · PASS: TestKSH6_marginPartsQwen3
+   ... cuda-heavy-7b-8b: 7m0s elapsed, 28 tests finished, last: TestKSH6_marginPartsQwen3 | in flight: TestKSH6C_headroomQwen3 (7s)
+        · PASS: TestKSH6C_headroomQwen3
+        · SKIP: TestKSH6C_marginPriced7B8B
+        · SKIP: TestKV16GateVsReference
+        · SKIP: TestKV8GateVsReference
+        · PASS: TestKV2_copyCost_real
+        · SKIP: TestKV4bGate_CR7B
+        · PASS: TestResidentDenseBytes_matchesCUDADevice
+   ... cuda-heavy-7b-8b: 8m0s elapsed, 41 tests finished, last: TestResidentDenseBytes_matchesCUDADevice | in flight: TestPlanSlack_realSizeDiff (5s)
+        · PASS: TestPlanSlack_realSizeDiff
+        · PASS: TestPlanSlack_pricesThePacking
+   ... cuda-heavy-7b-8b: 9m0s elapsed, 51 tests finished, last: TestPlanSlack_pricesThePacking | in flight: TestResidentCloseFreesVRAM_7B (26s)
+        · PASS: TestResidentCloseFreesVRAM_7B
+   ... cuda-heavy-7b-8b: 10m0s elapsed, 52 tests finished, last: TestResidentCloseFreesVRAM_7B | in flight: TestPrefillGateVsReferenceCUDA (55s)
+   ... cuda-heavy-7b-8b: 11m0s elapsed, 52 tests finished, last: TestResidentCloseFreesVRAM_7B | in flight: TestPrefillGateVsReferenceCUDA (1m55s)
+   ... cuda-heavy-7b-8b: 12m0s elapsed, 53 tests finished, last: TestPrefillGateVsReferenceCUDA/S | in flight: TestPrefillGateVsReferenceCUDA (2m55s)
+   ... cuda-heavy-7b-8b: 13m0s elapsed, 53 tests finished, last: TestPrefillGateVsReferenceCUDA/S | in flight: TestPrefillGateVsReferenceCUDA (3m55s)
+   ... cuda-heavy-7b-8b: 14m0s elapsed, 53 tests finished, last: TestPrefillGateVsReferenceCUDA/S | in flight: TestPrefillGateVsReferenceCUDA (4m55s)
+        · PASS: TestPrefillGateVsReferenceCUDA
+        · SKIP: TestPrefillLongPrompt
+        · SKIP: TestVsumMechanism
+        · SKIP: TestVsumSplitFidelity
+        · SKIP: TestVsumSplitGateVsReference
+      7b-8b memory: VmHWM 37341 MB, peak VmSwap 87 MB, wall 859s (pid 2875757, 1717 samples); largest RSS in flight: TestCohereRealResidentParityCUDA 36755 MB, TestFlashDecodeRowsBitIdentical 22146 MB, TestBuildScratchAccounting_plantedDefect 16010 MB
+      main group, nemotron-h (2 test(s)), streaming (one line per test):
+   ... cuda-heavy-nemotron-h: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestP1r_nemotronRangeSurvey (59s)
+   ... cuda-heavy-nemotron-h: 2m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestP1r_nemotronRangeSurvey (1m59s)
+        · PASS: TestP1r_nemotronRangeSurvey
+   ... cuda-heavy-nemotron-h: 3m0s elapsed, 1 tests finished, last: TestP1r_nemotronRangeSurvey | in flight: TestNemotronResidentCUDA_tier1 (2s)
+        · PASS: TestNemotronResidentCUDA_tier1
+      nemotron-h memory: VmHWM 27572 MB, peak VmSwap 0 MB, wall 209s (pid 2877886, 418 samples); largest RSS in flight: TestNemotronResidentCUDA_tier1 27283 MB, TestP1r_nemotronRangeSurvey 17064 MB
+      main group, mellum2.1 (1 test(s)), streaming (one line per test):
+   ... cuda-heavy-mellum2.1: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestMoERows_realMellumIdentityAndAB (58s)
+        · PASS: TestMoERows_realMellumIdentityAndAB
+      mellum2.1 memory: VmHWM 12910 MB, peak VmSwap 0 MB, wall 74s (pid 2878490, 144 samples); largest RSS in flight: TestMoERows_realMellumIdentityAndAB 12910 MB
+      main group, gemma4-e4b (4 test(s)), streaming (one line per test):
+   ... cuda-heavy-gemma4-e4b: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4EModel_realE4BNonInferiority (59s)
+   ... cuda-heavy-gemma4-e4b: 2m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4EModel_realE4BNonInferiority (1m59s)
+   ... cuda-heavy-gemma4-e4b: 3m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4EModel_realE4BNonInferiority (2m59s)
+        · PASS: TestGemma4EModel_realE4BNonInferiority
+        · SKIP: TestGemma4EModel_realE4BAnchorDump
+        · SKIP: TestGemma4EModel_realE4BF32Dump
+        · SKIP: TestKV3Tiled_batchedEqualsPerToken_real
+      gemma4-e4b memory: VmHWM 11153 MB, peak VmSwap 0 MB, wall 205s (pid 2878763, 410 samples); largest RSS in flight: TestGemma4EModel_realE4BNonInferiority 11153 MB
+      main group, gemma3-4b (20 test(s)), streaming (one line per test):
+   ... cuda-heavy-gemma3-4b: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestG2R_cuda (59s)
+        · PASS: TestG2R_cuda
+   ... cuda-heavy-gemma3-4b: 2m0s elapsed, 1 tests finished, last: TestG2R_cuda | in flight: TestG2R_fitCheck (8s)
+        · PASS: TestG2R_fitCheck
+   ... cuda-heavy-gemma3-4b: 3m0s elapsed, 2 tests finished, last: TestG2R_fitCheck | in flight: TestGemma3ImgPrefillResidentReal_gate (36s)
+        · PASS: TestGemma3ImgPrefillResidentReal_gate
+        · PASS: TestGemma3ResidentReal_gate
+   ... cuda-heavy-gemma3-4b: 4m0s elapsed, 4 tests finished, last: TestGemma3ResidentReal_gate | in flight: TestGemma3VisionResidentReal_gate (15s)
+        · PASS: TestGemma3VisionResidentReal_gate
+        · PASS: TestGemmaBOSBuild
+        · PASS: TestGemmaOutlierTrace
+   ... cuda-heavy-gemma3-4b: 5m0s elapsed, 7 tests finished, last: TestGemmaOutlierTrace | in flight: TestGemma3ResidentParity (6s)
+        · PASS: TestGemma3ResidentParity
+        · PASS: TestGemmaSublayerCUDA
+        · PASS: TestGemmaContextCUDA
+        · SKIP: TestKSH6C_marginPriced
+        · SKIP: TestKV3Tiled_forcedRouteOnGemma3
+        · SKIP: TestG46_gemma3GEMMFidelityLadder
+        · SKIP: TestKV4bGate_G34B
+        · PASS: TestPrefillLast_gemma3
+   ... cuda-heavy-gemma3-4b: 6m0s elapsed, 15 tests finished, last: TestPrefillLast_gemma3 | in flight: TestGemma3ResidentReal_imageBlockAtomicity (0s)
+   ... cuda-heavy-gemma3-4b: 7m0s elapsed, 15 tests finished, last: TestPrefillLast_gemma3 | in flight: TestGemma3ResidentReal_imageBlockAtomicity (1m0s)
+        · PASS: TestGemma3ResidentReal_imageBlockAtomicity
+        · PASS: TestSiglipCUDA_int8VRAM
+        · PASS: TestSplitKV_bitIdentical_gemma3
+   ... cuda-heavy-gemma3-4b: 8m0s elapsed, 19 tests finished, last: TestUploadKV_matchesSequentialForward/base0_unwrapped | in flight: TestUploadKV_matchesSequentialForward (32s)
+        · PASS: TestUploadKV_matchesSequentialForward
+   ... cuda-heavy-gemma3-4b: 9m0s elapsed, 21 tests finished, last: TestUploadKV_matchesSequentialForward | in flight: TestVisionTowerTiming (16s)
+        · PASS: TestVisionTowerTiming
+      gemma3-4b memory: VmHWM 41192 MB, peak VmSwap 23 MB, wall 549s (pid 2879334, 1098 samples); largest RSS in flight: TestGemma3ResidentParity 41099 MB, TestGemmaOutlierTrace 31176 MB, TestGemmaSublayerCUDA 23678 MB
+      main group, qwen3-4b (29 test(s)), streaming (one line per test):
+        · PASS: TestAttnBlockFull_nonCausal
+        · PASS: TestAttnBlockFull_cost
+        · PASS: TestAttnImgBatched_blockBidirectionalAndOutsideMatchesCausal
+        · PASS: TestAttnImgBatched_windowDecoupled
+   ... cuda-heavy-qwen3-4b: 1m0s elapsed, 4 tests finished, last: TestAttnImgBatched_windowDecoupled | in flight: TestGenerateBlockSpec_production (0s)
+        · PASS: TestGenerateBlockSpec_production
+        · PASS: TestBlockSpecStream
+        · SKIP: TestDefaultVerifyWidth_sweep
+        · PASS: TestDFlashDispatchAmortization
+        · PASS: TestDFlashCaptureSeamCost
+   ... cuda-heavy-qwen3-4b: 2m0s elapsed, 9 tests finished, last: TestDFlashCaptureSeamCost | in flight: TestDFlashRoundComposition (1s)
+        · PASS: TestDFlashRoundComposition
+        · PASS: TestDFlashCompositionResidual
+        · PASS: TestDFlashVerifyHeadCost
+   ... cuda-heavy-qwen3-4b: 3m0s elapsed, 12 tests finished, last: TestDFlashVerifyHeadCost | in flight: TestPrefillLastNArgmax_matchesPerRow (3s)
+        · PASS: TestPrefillLastNArgmax_matchesPerRow
+        · PASS: TestDFlashDraftCostProbe
+        · PASS: TestResidentDrafter_fuseContextReleasesScratch
+        · PASS: TestDFlashLoop_lossless
+   ... cuda-heavy-qwen3-4b: 4m0s elapsed, 16 tests finished, last: TestDFlashLoop_lossless | in flight: TestDFlashLoop_gate3 (6s)
+        · PASS: TestDFlashLoop_gate3
+        · PASS: TestResidentDrafter_fuseParity
+        · SKIP: TestResidentDrafter_extendContext
+        · FAIL: TestResidentDrafter_blockParity
+        · PASS: TestBatchedCapture_matchesPerToken
+   ... cuda-heavy-qwen3-4b: 5m0s elapsed, 21 tests finished, last: TestBatchedCapture_matchesPerToken | in flight: TestResidentDrafter_streamedAttachMatchesHeld (2s)
+        · PASS: TestResidentDrafter_streamedAttachMatchesHeld
+        · PASS: TestResidentDrafter_bf16AttachMatchesF32
+   ... cuda-heavy-qwen3-4b: 6m0s elapsed, 26 tests finished, last: TestDrafterVsOff_perSuite/chat | in flight: TestDrafterVsOff_perSuite (30s)
+        · PASS: TestDrafterVsOff_perSuite
+   ... cuda-heavy-qwen3-4b: 7m0s elapsed, 30 tests finished, last: TestDrafterVsOff_perSuite | in flight: TestFlashDecodeBlockSpecLane (12s)
+        · PASS: TestFlashDecodeBlockSpecLane
+        · SKIP: TestR14DrafterArgmaxAB
+        · SKIP: TestR14DrafterArgmaxProfile
+   ... cuda-heavy-qwen3-4b: 8m0s elapsed, 36 tests finished, last: TestBlockSpec_twoTurnsMatchPlain/N=1/turn2-via-Generate | in flight: TestBlockSpec_twoTurnsMatchPlain (41s)
+   ... cuda-heavy-qwen3-4b: 9m0s elapsed, 41 tests finished, last: TestBlockSpec_twoTurnsMatchPlain/N=17 | in flight: TestBlockSpec_twoTurnsMatchPlain (1m41s)
+        · PASS: TestBlockSpec_twoTurnsMatchPlain
+   ... cuda-heavy-qwen3-4b: 10m0s elapsed, 45 tests finished, last: TestBlockSpec_twoTurnsMatchPlain | in flight: TestNgramSpec_twoTurnsMatchPlain (28s)
+        · PASS: TestNgramSpec_twoTurnsMatchPlain
+      qwen3-4b memory: VmHWM 15589 MB, peak VmSwap 0 MB, wall 659s (pid 2880936, 1315 samples); largest RSS in flight: TestNgramSpec_twoTurnsMatchPlain 14805 MB, TestResidentDrafter_blockParity 14768 MB, TestBlockSpec_twoTurnsMatchPlain 14612 MB
+      qwen3-4b full output: /home/francis/goinfer-logs/relgate-2026-11-28/gate-gpu/gate_gpu_cuda-heavy-qwen3-4b.json
+      main group, qwen3-vl-2b (6 test(s)), streaming (one line per test):
+   ... cuda-heavy-qwen3-vl-2b: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestS10DeepstackPrefillCUDA_anchorDump (59s)
+        · PASS: TestS10DeepstackPrefillCUDA_anchorDump
+   ... cuda-heavy-qwen3-vl-2b: 2m0s elapsed, 1 tests finished, last: TestS10DeepstackPrefillCUDA_anchorDump | in flight: TestS10DeepstackPrefillCUDA_real (22s)
+   ... cuda-heavy-qwen3-vl-2b: 3m0s elapsed, 2 tests finished, last: TestS10DeepstackPrefillCUDA_real/gemma3_preprocess_image.png | in flight: TestS10DeepstackPrefillCUDA_real (1m22s)
+   ... cuda-heavy-qwen3-vl-2b: 4m0s elapsed, 3 tests finished, last: TestS10DeepstackPrefillCUDA_real/qwen25vl_preprocess_image.png | in flight: TestS10DeepstackPrefillCUDA_real (2m22s)
+   ... cuda-heavy-qwen3-vl-2b: 5m0s elapsed, 4 tests finished, last: TestS10DeepstackPrefillCUDA_real/glm_ocr/formula.png | in flight: TestS10DeepstackPrefillCUDA_real (3m22s)
+        · PASS: TestS10DeepstackPrefillCUDA_real
+   ... cuda-heavy-qwen3-vl-2b: 6m0s elapsed, 6 tests finished, last: TestS10DeepstackPrefillCUDA_real | in flight: TestS10DeepstackPrefillCUDA_diag (17s)
+        · PASS: TestS10DeepstackPrefillCUDA_diag
+   ... cuda-heavy-qwen3-vl-2b: 7m0s elapsed, 7 tests finished, last: TestS10DeepstackPrefillCUDA_diag | in flight: TestS10DeepstackPrefillCUDA_speed (11s)
+        · PASS: TestS10DeepstackPrefillCUDA_speed
+        · SKIP: TestS896_gateDump
+   ... cuda-heavy-qwen3-vl-2b: 8m0s elapsed, 9 tests finished, last: TestS896_gateDump | in flight: TestS896_layerDump (21s)
+        · PASS: TestS896_layerDump
+      qwen3-vl-2b memory: VmHWM 9393 MB, peak VmSwap 0 MB, wall 481s (pid 2883162, 961 samples); largest RSS in flight: TestS896_layerDump 9328 MB, TestS10DeepstackPrefillCUDA_speed 8417 MB, TestS10DeepstackPrefillCUDA_diag 7769 MB
+      main group, qwen25vl-3b (6 test(s)), streaming (one line per test):
+        · SKIP: TestKV4bGate_QVL3
+        · PASS: TestQwen25VLMRoPEPrefillResidentReal_gate
+        · PASS: TestQwen25VLResidentReal_gate
+        · PASS: TestRopeKVMRoPEBatched_degenerateMatchesScalarKernel
+        · PASS: TestRopeKVMRoPEBatched_matchesCPUReference
+   ... cuda-heavy-qwen25vl-3b: 1m0s elapsed, 5 tests finished, last: TestRopeKVMRoPEBatched_matchesCPUReference | in flight: TestS4Towers_real (9s)
+   ... cuda-heavy-qwen25vl-3b: 2m0s elapsed, 5 tests finished, last: TestRopeKVMRoPEBatched_matchesCPUReference | in flight: TestS4Towers_real (1m9s)
+        · PASS: TestS4Towers_real
+      qwen25vl-3b memory: VmHWM 14270 MB, peak VmSwap 0 MB, wall 124s (pid 2884395, 247 samples); largest RSS in flight: TestRopeKVMRoPEBatched_matchesCPUReference 13427 MB, TestQwen25VLResidentReal_gate 13401 MB, TestRopeKVMRoPEBatched_degenerateMatchesScalarKernel 12928 MB
+      main group, glm-ocr (6 test(s)), streaming (one line per test):
+        · PASS: TestEmbedInt4_residentDecisionDoesNotChange
+        · PASS: TestGlmOcrCUDAContextFit
+   ... cuda-heavy-glm-ocr: 1m0s elapsed, 11 tests finished, last: TestGlmOcrCUDAContextFit | in flight: TestGlmOcrCUDAResidentRealImage (31s)
+        · PASS: TestGlmOcrCUDAResidentRealImage
+   ... cuda-heavy-glm-ocr: 2m0s elapsed, 13 tests finished, last: TestGlmOcrCUDAResidentRealImage | in flight: TestGlmOcrCUDAResidentFullBudget (24s)
+   ... cuda-heavy-glm-ocr: 3m0s elapsed, 13 tests finished, last: TestGlmOcrCUDAResidentRealImage | in flight: TestGlmOcrCUDAResidentFullBudget (1m24s)
+   ... cuda-heavy-glm-ocr: 4m0s elapsed, 13 tests finished, last: TestGlmOcrCUDAResidentRealImage | in flight: TestGlmOcrCUDAResidentFullBudget (2m24s)
+        · PASS: TestGlmOcrCUDAResidentFullBudget
+        · PASS: TestKV16_pairwiseMRoPENeverF16
+   ... cuda-heavy-glm-ocr: 5m0s elapsed, 15 tests finished, last: TestKV16_pairwiseMRoPENeverF16 | in flight: TestTowerGolden_cuda (52s)
+        · PASS: TestTowerGolden_cuda
+      glm-ocr memory: VmHWM 5722 MB, peak VmSwap 0 MB, wall 321s (pid 2884805, 642 samples); largest RSS in flight: TestGlmOcrCUDAResidentFullBudget 5115 MB, TestKV16_pairwiseMRoPENeverF16 5094 MB, TestGlmOcrCUDAResidentRealImage 4071 MB
+      main group, gemma2-2b (1 test(s)), streaming (one line per test):
+        · PASS: TestFlashDecodeEndToEnd
+      gemma2-2b memory: VmHWM 2560 MB, peak VmSwap 0 MB, wall 55s (pid 2886674, 109 samples); largest RSS in flight: TestFlashDecodeEndToEnd 2407 MB
+      main group, gemma4-e2b (2 test(s)), streaming (one line per test):
+   ... cuda-heavy-gemma4-e2b: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4EModel_realE2BNonInferiority (59s)
+   ... cuda-heavy-gemma4-e2b: 2m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4EModel_realE2BNonInferiority (1m59s)
+        · PASS: TestGemma4EModel_realE2BNonInferiority
+        · PASS: TestGemma4EModel_realE2BPLEHostCost
+      gemma4-e2b memory: VmHWM 11459 MB, peak VmSwap 0 MB, wall 156s (pid 2886928, 311 samples); largest RSS in flight: TestGemma4EModel_realE2BPLEHostCost 11419 MB, TestGemma4EModel_realE2BNonInferiority 7701 MB
+      main group, kv10 (1 test(s)), streaming (one line per test):
+   ... cuda-heavy-kv10: 1m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (59s)
+   ... cuda-heavy-kv10: 2m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (1m59s)
+   ... cuda-heavy-kv10: 3m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (2m59s)
+   ... cuda-heavy-kv10: 4m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (3m59s)
+   ... cuda-heavy-kv10: 5m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (4m59s)
+   ... cuda-heavy-kv10: 6m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (5m59s)
+   ... cuda-heavy-kv10: 7m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (6m59s)
+   ... cuda-heavy-kv10: 8m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (7m59s)
+   ... cuda-heavy-kv10: 9m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (8m59s)
+   ... cuda-heavy-kv10: 10m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (9m59s)
+   ... cuda-heavy-kv10: 11m0s elapsed, 1 tests finished, last: TestKV10_longContextFidelity/depth3900 | in flight: TestKV10_longContextFidelity (10m59s)
+        · PASS: TestKV10_longContextFidelity
+      kv10 memory: VmHWM 3527 MB, peak VmSwap 0 MB, wall 714s (pid 2887372, 1427 samples); largest RSS in flight: TestKV10_longContextFidelity 3474 MB
+      kv10 reading: KV10 depth 3900: min cosine 0.993464, argmax agrees on 15 of 16 rows (14 of 14 with a margin of 0.5+), mean KL 1.491e-02 nats (control 1.491e-02), NaN/Inf false: DEGRADES; 14 s
+      kv10 reading: KV10 depth 65536: min cosine 0.985323, argmax agrees on 16 of 16 rows (12 of 12 with a margin of 0.5+), mean KL 1.241e-02 nats (control 1.491e-02), NaN/Inf false: FAILS; 699 s
+      main group, small (101 test(s)), streaming (one line per test):
+   ... cuda-heavy-small: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestOP6C_q4kPassBitIdentity (59s)
+   ... cuda-heavy-small: 2m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestOP6C_q4kPassBitIdentity (1m59s)
+   ... cuda-heavy-small: 3m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestOP6C_q4kPassBitIdentity (2m59s)
+        · PASS: TestOP6C_q4kPassBitIdentity
+   ... cuda-heavy-small: 4m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (15s)
+   ... cuda-heavy-small: 5m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (1m15s)
+   ... cuda-heavy-small: 6m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (2m15s)
+   ... cuda-heavy-small: 7m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (3m15s)
+   ... cuda-heavy-small: 8m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (4m15s)
+   ... cuda-heavy-small: 9m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (5m15s)
+   ... cuda-heavy-small: 10m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (6m15s)
+   ... cuda-heavy-small: 11m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (7m15s)
+   ... cuda-heavy-small: 12m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (8m15s)
+   ... cuda-heavy-small: 13m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (9m15s)
+   ... cuda-heavy-small: 14m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (10m15s)
+   ... cuda-heavy-small: 15m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (11m15s)
+   ... cuda-heavy-small: 16m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (12m15s)
+   ... cuda-heavy-small: 17m0s elapsed, 1 tests finished, last: TestOP6C_q4kPassBitIdentity | in flight: TestOP6C_q4kPassSpeed (13m15s)
+        · PASS: TestOP6C_q4kPassSpeed
+        · SKIP: TestAllocFloor
+        · SKIP: TestA10ReportingGap
+        · SKIP: TestA10FloorIsPerProcessOrPerDevice
+        · PASS: TestArgmaxTieBreak
+        · PASS: TestAttnFused_vsExact
+        · PASS: TestAttnFused_attendsKeysBeforeStartPos
+        · PASS: TestAttnFused_vsF16Reference
+        · PASS: TestAttnFusedTile_defaultBitIdenticalWholeModel
+   ... cuda-heavy-small: 18m0s elapsed, 184 tests finished, last: TestAttnFusedTile_defaultBitIdenticalWholeModel | in flight: TestAttnFusedTile_smallMSweep (13s)
+        · PASS: TestAttnFusedTile_smallMSweep
+        · PASS: TestAttnFusedTile_32x64BitIdentical
+   ... cuda-heavy-small: 19m0s elapsed, 188 tests finished, last: TestAttnFusedTile_32x64BitIdentical | in flight: TestKV8Real_cutEqualsUninterrupted (34s)
+        · PASS: TestKV8Real_cutEqualsUninterrupted
+        · PASS: TestBackendResidentWired
+        · PASS: TestProdThroughput
+        · PASS: TestGreedyFastPathIdentical
+        · PASS: TestBatchedVsDecodeGap
+   ... cuda-heavy-small: 20m0s elapsed, 193 tests finished, last: TestBatchedVsDecodeGap | in flight: TestDecodeAttn2048Probe (3s)
+        · PASS: TestDecodeAttn2048Probe
+        · PASS: TestDecodeDepthThroughput
+        · PASS: TestFlashDecode_defaultOnRealResident
+        · SKIP: TestFlashDecodeOracleRealKVGemma
+        · PASS: TestFlashDecodeKernelLadder
+        · PASS: TestFlashDecodeSpeculativeScope
+   ... cuda-heavy-small: 21m0s elapsed, 204 tests finished, last: TestFlashDecodeSpecVerifyLane/crossesFloor | in flight: TestFlashDecodeSpecVerifyLane (15s)
+        · PASS: TestFlashDecodeSpecVerifyLane
+        · PASS: TestFlashDecodeForwardNBitIdentical
+        · PASS: TestFlashDecodeTwoModelSpecLane
+        · PASS: TestFlashDecodeVsF64
+   ... cuda-heavy-small: 22m0s elapsed, 214 tests finished, last: TestFlashDecodeVsF64 | in flight: TestForwardMRoPE_constantShiftInvariance (2s)
+        · PASS: TestForwardMRoPE_constantShiftInvariance
+        · PASS: TestForwardMRoPE_equalArgsMatchesForward
+        · PASS: TestFusedQKVRowsBitIdentical
+        · SKIP: TestGemma4_26B_s10DumpCUDA
+        · PASS: TestDenseResidentParity
+        · PASS: TestGeometryPortIsLive
+        · PASS: TestGluQuantBlockSizeInvariant
+        · PASS: TestGraphsDecodeSpeedup
+        · PASS: TestResidentHiddenCapture
+   ... cuda-heavy-small: 23m0s elapsed, 225 tests finished, last: TestResidentHiddenCapture | in flight: TestKSB8_bitsAcrossWidths (1s)
+        · PASS: TestKSB8_bitsAcrossWidths
+        · PASS: TestKSB8_buildPricesThePass
+        · SKIP: TestKSB8_speed
+   ... cuda-heavy-small: 24m0s elapsed, 228 tests finished, last: TestKSB8_speed | in flight: TestKSB8_admissionPricesTheChosenPass (33s)
+   ... cuda-heavy-small: 25m0s elapsed, 228 tests finished, last: TestKSB8_speed | in flight: TestKSB8_admissionPricesTheChosenPass (1m33s)
+        · PASS: TestKSB8_admissionPricesTheChosenPass
+   ... cuda-heavy-small: 26m0s elapsed, 229 tests finished, last: TestKSB8_admissionPricesTheChosenPass | in flight: TestKSO1C_towardTheFile (29s)
+   ... cuda-heavy-small: 27m0s elapsed, 229 tests finished, last: TestKSB8_admissionPricesTheChosenPass | in flight: TestKSO1C_towardTheFile (1m29s)
+   ... cuda-heavy-small: 28m0s elapsed, 229 tests finished, last: TestKSB8_admissionPricesTheChosenPass | in flight: TestKSO1C_towardTheFile (2m29s)
+        · PASS: TestKSO1C_towardTheFile
+   ... cuda-heavy-small: 29m0s elapsed, 230 tests finished, last: TestKSO1C_towardTheFile | in flight: TestKSO1C_realPhi3NonInferiority (45s)
+   ... cuda-heavy-small: 30m0s elapsed, 230 tests finished, last: TestKSO1C_towardTheFile | in flight: TestKSO1C_realPhi3NonInferiority (1m45s)
+        · PASS: TestKSO1C_realPhi3NonInferiority
+   ... cuda-heavy-small: 31m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (7s)
+   ... cuda-heavy-small: 32m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (1m7s)
+   ... cuda-heavy-small: 33m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (2m7s)
+   ... cuda-heavy-small: 34m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (3m7s)
+   ... cuda-heavy-small: 35m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (4m7s)
+   ... cuda-heavy-small: 36m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (5m7s)
+   ... cuda-heavy-small: 37m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (6m7s)
+   ... cuda-heavy-small: 38m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (7m7s)
+   ... cuda-heavy-small: 39m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (8m7s)
+   ... cuda-heavy-small: 40m0s elapsed, 231 tests finished, last: TestKSO1C_realPhi3NonInferiority | in flight: TestKSO1C_longContextQuality (9m7s)
+        · PASS: TestKSO1C_longContextQuality
+   ... cuda-heavy-small: 41m0s elapsed, 232 tests finished, last: TestKSO1C_longContextQuality | in flight: TestKSO1C_fillerDiagnostic (15s)
+   ... cuda-heavy-small: 42m0s elapsed, 232 tests finished, last: TestKSO1C_longContextQuality | in flight: TestKSO1C_fillerDiagnostic (1m15s)
+        · PASS: TestKSO1C_fillerDiagnostic
+        · PASS: TestKSO1C_laneBytes
+        · PASS: TestKSO1C_sidecarCarriesNative
+   ... cuda-heavy-small: 43m0s elapsed, 235 tests finished, last: TestKSO1C_sidecarCarriesNative | in flight: TestKV0_prefillInvariance_real1p5B (1s)
+        · PASS: TestKV0_prefillInvariance_real1p5B
+        · SKIP: TestKV0_continuationEffect_real1p5B
+        · PASS: TestKV2_recordedClass_real1p5B
+        · PASS: TestKV2_hitCap_real1p5B
+        · PASS: TestKV2_exactPrefillIsDecode_real1p5B
+   ... cuda-heavy-small: 44m0s elapsed, 244 tests finished, last: TestKV2_exactPrefillIsDecode_real1p5B | in flight: TestKV2_copyExact_real1p5B (4s)
+        · PASS: TestKV2_copyExact_real1p5B
+        · SKIP: TestKV2_scheduleIndependence_real1p5B
+        · SKIP: TestKV3_prefillDigest
+   ... cuda-heavy-small: 45m0s elapsed, 249 tests finished, last: TestKV3_prefillDigest | in flight: TestKV3_batchedPrefillPastTheSpanBound_real1p5B (48s)
+   ... cuda-heavy-small: 46m0s elapsed, 249 tests finished, last: TestKV3_prefillDigest | in flight: TestKV3_batchedPrefillPastTheSpanBound_real1p5B (1m48s)
+        · PASS: TestKV3_batchedPrefillPastTheSpanBound_real1p5B
+        · PASS: TestKV3_admissionPricesTheChunk
+        · PASS: TestCost_cudaOffShare
+        · PASS: TestWindowedKV_offsetsFastClass_real1p5B
+        · PASS: TestResidentCloseFreesVRAM
+        · SKIP: TestNemotronResidentCUDA_fitPlan
+        · PASS: TestMC3CUDAS0_batchedRowsVsDecode
+   ... cuda-heavy-small: 47m0s elapsed, 257 tests finished, last: TestMC3CUDAS0_batchedRowsVsDecode | in flight: TestRF3CUDA_rideIdentity (7s)
+        · PASS: TestRF3CUDA_rideIdentity
+        · PASS: TestMellumResidentParityCUDA
+        · SKIP: TestMoERouteDemandThreshold
+        · PASS: TestOptFwd_bitIdenticalStream
+        · PASS: TestOptFwd_lowTempHighHitRate
+        · PASS: TestOptFwd_hitRateLadder
+        · SKIP: TestParityFloorControl
+        · PASS: TestPrefillChunked_fastKernelsOnEveryChunk
+        · PASS: TestPrefillChunked_bitIdentical
+   ... cuda-heavy-small: 48m0s elapsed, 266 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestPrefillCrossover (7s)
+        · PASS: TestPrefillCrossover
+        · PASS: TestPrefillDecomp
+   ... cuda-heavy-small: 49m0s elapsed, 268 tests finished, last: TestPrefillDecomp | in flight: TestPrefillDivergenceRate (47s)
+        · PASS: TestPrefillDivergenceRate
+        · PASS: TestPrefillLast_qwen3
+        · PASS: TestPrefillStartOffset
+   ... cuda-heavy-small: 50m0s elapsed, 271 tests finished, last: TestPrefillStartOffset | in flight: TestPrefillTTFT (25s)
+   ... cuda-heavy-small: 51m0s elapsed, 272 tests finished, last: TestPrefillTTFT/int4 | in flight: TestPrefillTTFT (1m25s)
+        · PASS: TestPrefillTTFT
+        · PASS: TestQwen35VLReal_residentImagePrefillMatchesCPU
+        · SKIP: TestQwen3VLMoe_cudaLogits
+        · PASS: TestRealForwardParity
+   ... cuda-heavy-small: 52m0s elapsed, 282 tests finished, last: TestRecurrentSpec_verifyFoldMatchesPrefill/qwen3next-tiny | in flight: TestRecurrentSpec_verifyFoldMatchesPrefill (15s)
+        · PASS: TestRecurrentSpec_verifyFoldMatchesPrefill
+        · PASS: TestRecurrentSpec_scriptedLoop
+        · PASS: TestRecurrentSpec_commitAgreesWithKVManager
+        · PASS: TestRecurrentSpec_arenaPriced
+        · PASS: TestRecurrentSpec_seedChunksKeepTheCapture
+        · PASS: TestRecurrentSpec_earlyExitLeavesNothingToFold
+        · PASS: TestResidentSpecServe
+   ... cuda-heavy-small: 53m0s elapsed, 302 tests finished, last: TestResidentSpecServe | in flight: TestSampledDecodeLadder (13s)
+        · PASS: TestSampledDecodeLadder
+   ... cuda-heavy-small: 54m0s elapsed, 303 tests finished, last: TestSampledDecodeLadder | in flight: TestSampledGumbelStreamIdentity (21s)
+        · PASS: TestSampledGumbelStreamIdentity
+   ... cuda-heavy-small: 55m0s elapsed, 304 tests finished, last: TestSampledGumbelStreamIdentity | in flight: TestGumbelPick_residentWiring (1s)
+        · PASS: TestGumbelPick_residentWiring
+   ... cuda-heavy-small: 56m0s elapsed, 305 tests finished, last: TestGumbelPick_residentWiring | in flight: TestSampledTopKStreamIdentity (58s)
+        · PASS: TestSampledTopKStreamIdentity
+        · SKIP: TestSP0_prize
+        · PASS: TestSpecDecodeCurve
+   ... cuda-heavy-small: 57m0s elapsed, 308 tests finished, last: TestSpecDecodeCurve | in flight: TestSpecNonCopyLane (20s)
+        · PASS: TestSpecNonCopyLane
+        · SKIP: TestSpecResidentPrefillRegression
+        · PASS: TestSpecVerifyCeiling
+        · PASS: TestSpecDecode
+        · PASS: TestSplitKV_bitIdentical
+   ... cuda-heavy-small: 58m0s elapsed, 313 tests finished, last: TestSplitKV_bitIdentical | in flight: TestSplitKVCrossover (5s)
+        · PASS: TestSplitKVCrossover
+        · SKIP: TestThetaAB
+        · SKIP: TestThetaProbe_CUDA
+        · PASS: TestTopKSelect_matchesReference
+      small memory: VmHWM 23041 MB, peak VmSwap 0 MB, wall 3507s (pid 2889125, 7013 samples); largest RSS in flight: TestKSO1C_fillerDiagnostic 22810 MB, TestKSO1C_longContextQuality 19345 MB, TestKSO1C_towardTheFile 18394 MB
+      main group, kernels (87 test(s)), streaming (one line per test):
+        · SKIP: TestA13_SingleFailedAllocPoisons
+        · PASS: TestActGroupKernels_quantizers
+        · PASS: TestActGroupKernels_warpQuantizersEqualSerial
+        · PASS: TestActGroupKernels_gemv
+        · PASS: TestActGroupKernels_gemvQ4K
+        · PASS: TestActGroupKernels_fusedG32BitIdentical
+        · PASS: TestAllocFailedPanic_isWhatMemReads
+        · PASS: TestAllocGranularity
+        · PASS: TestSmallAllocPool
+        · PASS: TestSmallAllocPool_sharedAcrossDevices
+        · PASS: TestAttnBatched_bitIdentical
+        · PASS: TestAttnBatchedBandwidth
+        · PASS: TestAttnKernelDigests_tableCoversTheSource
+        · PASS: TestAttnKernelDigests
+        · PASS: TestAttnDigestRig_uploadsSynchronize
+        · PASS: TestKernels_uploadsSynchronize
+        · PASS: TestAttnVit_logicAndBMIdentity
+        · PASS: TestAttention_TailPoison
+        · PASS: TestAttention_HeadDimWidths
+        · PASS: TestAttnSink_matchesReference
+        · PASS: TestAttnSoftcap_kernelsAgainstFloat64
+        · PASS: TestAttnSoftcap_flashDecodeAgainstFloat64
+        · PASS: TestDecodeTokProjection
+        · PASS: TestDeltaNetKernels_cpuParity
+        · PASS: TestDeltaNetKernels_cpuParity_olmoHybrid
+        · PASS: TestDeltaNorm_zeroHead
+        · PASS: TestE2EDecodeThroughput_synthetic
+        · PASS: TestFlashDecodeHD96_againstFloat64
+        · PASS: TestGeluQuantBatched_matchesCPUReference
+        · PASS: TestGemmMMA_vsExact
+        · PASS: TestGemvW8A8Bandwidth
+        · PASS: TestGemvRN_bitIdentical
+        · PASS: TestGemvRNBandwidth
+        · PASS: TestGemvW4F32_matchesCPUFloat
+        · PASS: TestGluF32_matchesReference
+        · PASS: TestGemvW8A8Batched_bitIdentical
+        · PASS: TestGluQuantBatched_inPlaceIsBitIdentical
+        · PASS: TestGocudrvLayerA
+        · PASS: TestGptOssAct_matchesReference
+        · PASS: TestRouteGptOss_matchesReference
+        · PASS: TestRouteGptOss_neverEmitsAnOutOfRangeExpert
+   ... cuda-heavy-kernels: 1m0s elapsed, 60 tests finished, last: TestRouteGptOss_neverEmitsAnOutOfRangeExpert | in flight: TestGumbelDeviceAgreesWithHost (0s)
+        · PASS: TestGumbelDeviceAgreesWithHost
+        · PASS: TestKernelFMALint
+        · PASS: TestKernelFMALint_coversEmbeddedPTX
+        · SKIP: TestKSA1_gemvTiming
+        · PASS: TestKSO1C_nativeKernels
+        · PASS: TestKSO1C_fusedEqualsUnfused
+        · SKIP: TestKSO1C_untouchedKernelsBitIdentical
+        · PASS: TestKSO1C_referenceMatchesAikit
+        · PASS: TestKV8_exactInputIdentity_glueAttention
+        · PASS: TestKV8_exactInputIdentity_plant
+        · PASS: TestKV8_exactInputIdentity_attnBatched
+        · PASS: TestKV8_store_matchesTheCPUQuantizer
+        · PASS: TestKV8_exactInputIdentity_flashDecode
+        · PASS: TestKV8_exactInputIdentity_flashDecodeRows
+        · PASS: TestKV8_exactInputIdentity_splitKV
+        · PASS: TestKV8_exactInputIdentity_splitKVRows
+        · PASS: TestLayerNormQuantBatched_matchesCPUReference
+        · PASS: TestLayerNormF32Batched_matchesCPUReference
+        · PASS: TestLayerNormQuant
+   ... cuda-heavy-kernels: 2m0s elapsed, 79 tests finished, last: TestLayerNormQuant | in flight: TestLead3_pinOrderMicrobench (42s)
+        · PASS: TestLead3_pinOrderMicrobench
+        · PASS: TestMambaGNorm_groups
+        · PASS: TestRelu2Quant_exact
+        · PASS: TestMLALatentReuse_prototype
+        · PASS: TestMLALatentStore_cuda
+        · PASS: TestMLAHeadMatvec_cuda
+        · PASS: TestMLAAttn_cuda
+        · PASS: TestMoEIndexedGemv
+        · SKIP: TestMoERouteFirstLaunchReservation
+        · PASS: TestMoERoute
+        · PASS: TestPrefillSplitKV_rowsEqualAttnImgBatched
+        · PASS: TestPrefillSplitKV_rowsEqualAttnBatched
+        · PASS: TestQuantVec_scaleIsExactMaxabs
+        · PASS: TestGluQuant_scaleIsExactMaxabs
+        · PASS: TestQuantVecBatched_scaleIsExactMaxabs
+        · PASS: TestRmsnormBatched_bitIdentical
+        · PASS: TestRopeMscale
+        · PASS: TestRopePairwiseKernels_decode
+        · PASS: TestRopePairwiseKernels_batched
+        · PASS: TestRopePairwiseKernels_mrope
+        · PASS: TestRopePartial
+        · SKIP: TestRouteGptOssGrowsPoolPastMoERoute
+        · PASS: TestGemvShapeSweep
+        · PASS: TestGemvShapeSweep_coversTheOOBGeometry
+        · PASS: TestQKNorm_widths
+        · PASS: TestVNorm_scaleless
+        · PASS: TestSlidingWindowAttention
+      kernels memory: VmHWM 44104 MB, peak VmSwap 939 MB, wall 137s (pid 2897704, 272 samples); largest RSS in flight: TestLead3_pinOrderMicrobench 44104 MB, TestMoERouteFirstLaunchReservation 43197 MB, TestPrefillSplitKV_rowsEqualAttnBatched 42735 MB
+      split reconciliation: listed=324  missing=0  in-two=0
+      drain group, separate process:
+        · SKIP: TestAllocFloor
+        · PASS: TestA10ReportingGap
+        · PASS: TestA10FloorIsPerProcessOrPerDevice
+        · SKIP: TestMoERouteDemandThreshold
+      reconciliation: marked=4  skipped-in-main=4  ran-in-drain=4
+  [32mPASS[0m  drain group (4 test(s), separate process)
+      fresh-process tests (6, derived from needsFreshProcess() in cuda/isolated_marker_test.go), one process each:
+   ... cuda-iso-TestGemma4_26B_cache_B: 1m0s elapsed, 0 tests finished, last: (no test has finished yet) | in flight: TestGemma4_26B_cache_B (59s)
+        · PASS: TestGemma4_26B_cache_B
+        · PASS: TestP20ExpertLocality
+        · PASS: TestPrefillLongPrompt
+        · PASS: TestR14DrafterArgmaxAB
+        · PASS: TestR14DrafterArgmaxProfile
+        · PASS: TestResidentDrafter_extendContext
+      reconciliation: marked=6  skipped-in-main=6  ran-alone=6
+  [32mPASS[0m  fresh-process tests (6, one process each)
+  [31mFAIL[0m  heavy tier (real models) — 9066s
+      --- FAIL: TestResidentDrafter_blockParity (13.77s)
+      ran 692 tests, skipped 64
+        · TestGemma4_26B_cache_B
+        · TestGemma4BidirSpanPrefill_real26BDecode
+        · TestGemma4_26BActQuantSensitivity
+        · TestKSH6_marginParts26B
+        · TestKSH6C_marginPriced26B
+        · TestKV11TradeCurve
+        · TestP20ExpertLocality
+        · TestSpecPagerInteraction
+        · TestKV4bGate_QMOE
+        · TestKV4bGate_DSV2L
+        · TestKV4bGate_Q359
+        · TestSP2_identity
+        · TestSP2_foldCost
+        · TestSP2_speed
+        · TestFlint_rangeSurvey
+        · TestA13_MultiModelUnloadPoisons
+        · TestConcurrentMinFree_7BServe
+        · TestFlashDecodeOracleRealKV
+        · TestFlashDecodeGateVsReference
+        · TestFusedQKVRowsBench
+        · TestFusedGUBench
+        · TestKSH6C_marginPriced7B8B
+        · TestKV16GateVsReference
+        · TestKV8GateVsReference
+        · TestKV4bGate_CR7B
+        · TestPrefillLongPrompt
+        · TestVsumMechanism
+        · TestVsumSplitFidelity
+        · TestVsumSplitGateVsReference
+        · TestGemma4EModel_realE4BAnchorDump
+        · TestGemma4EModel_realE4BF32Dump
+        · TestKV3Tiled_batchedEqualsPerToken_real
+        · TestKSH6C_marginPriced
+        · TestKV3Tiled_forcedRouteOnGemma3
+        · TestG46_gemma3GEMMFidelityLadder
+        · TestKV4bGate_G34B
+        · TestDefaultVerifyWidth_sweep
+        · TestResidentDrafter_extendContext
+        · TestR14DrafterArgmaxAB
+        · TestR14DrafterArgmaxProfile
+        · TestS896_gateDump
+        · TestKV4bGate_QVL3
+        · TestAllocFloor
+        · TestA10ReportingGap
+        · TestA10FloorIsPerProcessOrPerDevice
+        · TestFlashDecodeOracleRealKVGemma
+        · TestGemma4_26B_s10DumpCUDA
+        · TestKSB8_speed
+        · TestKV0_continuationEffect_real1p5B
+        · TestKV2_scheduleIndependence_real1p5B
+        · TestKV3_prefillDigest
+        · TestNemotronResidentCUDA_fitPlan
+        · TestMoERouteDemandThreshold
+        · TestParityFloorControl
+        · TestQwen3VLMoe_cudaLogits
+        · TestSP0_prize
+        · TestSpecResidentPrefillRegression
+        · TestThetaAB
+        · TestThetaProbe_CUDA
+        · TestA13_SingleFailedAllocPoisons
+        · TestKSA1_gemvTiming
+        · TestKSO1C_untouchedKernelsBitIdentical
+        · TestMoERouteFirstLaunchReservation
+        · TestRouteGptOssGrowsPoolPastMoERoute
+
+[1m== 2d. CUDA graphs bit-exactness, FORCED (GOINFER_CUDA_GRAPHS_UNSAFE=1) ==[0m
+  [32mPASS[0m  graphs replay == live launches, FORCED capture (8 tests, 0 skipped)
+
+[1m== 3. cgo-free (the whole premise — verify, never assume) ==[0m
+  [32mPASS[0m  serve builds CGO_ENABLED=0 and links no CUDA toolkit (driver is dlopen'd at runtime)
+
+[1m== 4. PTX reproduces from source, each at the NVRTC it records ==[0m
+  toolchains available: 12.6.85 12.9.86
+  [32mPASS[0m  71/71 PTX regenerate byte-identically at their recorded NVRTC
+
+[1m== W. WebGPU suite + resident parity (adapter-detected, -tags 'gpu goinfer_testhooks') ==[0m
+   ... webgpu-suite: 1m0s elapsed, 23 tests finished, last: TestMLAResidency_matchesCPU | in flight: TestResidentQKNorm_parity (4s)
+   ... webgpu-suite: 2m0s elapsed, 65 tests finished, last: TestTrack_registersAtCreation | in flight: TestContextClose_lateWrapperClose (48s)
+   ... webgpu-suite: 3m0s elapsed, 67 tests finished, last: TestContextClose_lateWrapperClose_plantedDefect | in flight: TestContextClose_finalizerRace (52s)
+  [32mPASS[0m  webgpu suite (backend=vulkan)
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu	59.111s
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels	160.166s
+   ... webgpu-parity: 1m0s elapsed, 132 tests finished, last: TestW8A8_parity | in flight: TestNemotronRelu2FFN_parity (0s)
+  [32mPASS[0m  webgpu resident parity gates (qwen3.5 DeltaNet dense; MoE/granite/nemotron opt-in fixtures)
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu	37.812s
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels	18.491s
+
+[1m== 5. repo hygiene (derived from .github/workflows/ci.yml) ==[0m
+  [32mPASS[0m  VERDICT: PASS — citation lint: every citation resolves
+  [33mSKIP[0m  26 darwin-only CI hygiene step(s) — wrong platform for this host
+  [32mPASS[0m  15 CI hygiene check(s) reproduced locally, derived from ci.yml
+
+[1m== verdict ==[0m
+  check groups: 10 declared -> 10 reported   |   verdicts within them: 13 pass, 1 skip, 1 fail
+  of which: kernel-level suite = reported   |   resident PARITY gates (forward asserted) = reported
+
+  [33mSkipped — a skip is not a pass; this gate does NOT cover:[0m
+    - heavy group qwen1.5-moe: all 1 test(s) skipped
+    - heavy group deepseek-v2-lite: all 1 test(s) skipped
+    - heavy group qwen3.5-9b: all 4 test(s) skipped
+    - heavy group flint: all 1 test(s) skipped
+    - heavy tier skipped 64 test(s) — see the 2c census for which
+    - graphs are FORCED in 2d (GOINFER_CUDA_GRAPHS_UNSAFE): this proves the capture/replay CODE, not that graphs are admitted in production — admitGraphs still declines here (DEFAULT compute mode, no MPS).
+    - SKIPPED: 26 darwin-only CI hygiene step(s) — wrong platform for this host
+
+  [31mFAIL[0m — cuda on Linux @ 7bc339c77. Do not tag.
+
+  record: /home/francis/goinfer-logs/relgate-2026-11-28/gate-gpu/records/cuda-20261129T003454Z-7bc339c7.json (commit it with the release; `gate gpu-records` reads it)
+exit status 1

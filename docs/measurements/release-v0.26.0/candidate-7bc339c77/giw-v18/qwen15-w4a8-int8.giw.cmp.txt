@@ -1,0 +1,4 @@
+old v17 size 1787284334 payload@2928; new v18 size 1787284446 payload@3040; payload sizes 1787281406 vs 1787281406 SAME
+id same: True; quant label same: True
+config keys differing: ['router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 4; first payload offsets: [1781330870, 1781330871, 1781330872, 1781330873] (payload length 1787281406)

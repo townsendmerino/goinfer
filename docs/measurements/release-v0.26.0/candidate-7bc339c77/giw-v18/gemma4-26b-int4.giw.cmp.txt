@@ -1,0 +1,4 @@
+old v17 size 14589787280 payload@3664; new v18 size 14589787536 payload@3920; payload sizes 14589783616 vs 14589783616 SAME
+id same: True; quant label same: True
+config keys differing: ['attention_head_dim', 'goinfer_recommended_sampling', 'router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 1001 (over 1000; stopped); first payload offsets: [768839157, 768839172, 768839173, 768839177, 768839178, 768839181, 768839182, 768839185] (payload length 14589783616)
