@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "release": "v0.26.0",
+  "accepted": [
+    {
+      "record": "cuda-20261129T003454Z-7bc339c7.json",
+      "item": "heavy tier, group qwen3-4b: TestResidentDrafter_blockParity (the test seam decoder.DraftBlockCPUForTest asserts an interface the drafter no longer has, so the CPU reference cannot be called; the CUDA block drafter's parity against the CPU is unchecked at this candidate; with the seam corrected in an overlay the test passes)",
+      "class": "test-bug",
+      "evidence": "docs/measurements/release-v0.26.0/candidate-7bc339c77/seam-overlay/overlay-run.log",
+      "accepted_by": "Francis",
+      "accepted_on": "2026-11-28"
+    }
+  ]
+}
