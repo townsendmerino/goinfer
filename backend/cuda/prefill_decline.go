@@ -220,8 +220,11 @@ func (r *cudaResident) fusedAttnNote() string {
 		return "; exact kernels (the fast levers are not fidelity-gated on per-32 activations)"
 	}
 	if !r.fastAttn {
-		return "; weight term: gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows) +
-			"; attention: attn_batched (exact)"
+		gemm := "gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
+		if r.bGemmTC64 != (Pipeline{}) {
+			gemm = "gemm_w4a8_tc80 (L3, sm_80+) where M>=" + strconv.Itoa(gemmMMAMinRows)
+		}
+		return "; weight term: " + gemm + "; attention: attn_batched (exact)"
 	}
 	if r.bAttnFused64 == (Pipeline{}) && r.bAttnFused128 == (Pipeline{}) {
 		return "; fused attention REQUESTED but its module did not load — attn_batched (exact) throughout"

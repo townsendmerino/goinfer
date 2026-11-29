@@ -85,7 +85,13 @@ mkdir -p testdata
 for k in "${targets[@]}"; do
 	src="./${k%.cu}.cu"
 	[ -f "$src" ] || { echo "build_ptx: no such kernel source: $src" >&2; exit 1; }
-	nvrtc "$src" "out/${k%.cu}.ptx" "$ARCH" "$CUDA_INC"
+	# A kernel that needs a newer PTX target than the directory's builds at it alone; the resident loads it only where the device can
+	# run it (an older device's JIT refuses the module) and keeps the compute_75 kernel it replaces.
+	karch="$ARCH"
+	case "${k%.cu}" in
+	gemm_w4a8_tc80) karch=compute_80 ;; # mma.sync m16n8k32 s8
+	esac
+	nvrtc "$src" "out/${k%.cu}.ptx" "$karch" "$CUDA_INC"
 	# A source that includes kvtype.cuh is also built with the KV cache as f16: <name>_kv16.ptx, the twin module the resident loads
 	# for an f16 KV build (docs/completed/task-cuda-f16-kv-2026-10.md). The module above is built WITHOUT the define and must not change.
 	if grep -q 'kvtype.cuh' "$src"; then

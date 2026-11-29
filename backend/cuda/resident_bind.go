@@ -367,6 +367,24 @@ func (s *buildState) bindFastPrefill(r *cudaResident, m *decoder.Model) {
 			}
 			loadG(&r.bGemmMMA, "gemm_w4a8_mma")
 		}
+		// Its sm_80 successor, own module: compute_80 PTX, which the driver refuses to JIT for an older device, leaving the four
+		// pipelines zero and gemm_w4a8_mma in charge. All four or none: a pass of any width must find its tile.
+		if tmod, e8 := r.dev.CompileLibrary(gemmTC80PTX); r.fastGemm && e8 == nil {
+			var tiles [4]Pipeline
+			ok := true
+			for i, name := range []string{"gemm_w4a8_tc80_bm16", "gemm_w4a8_tc80_bm32", "gemm_w4a8_tc80_bm48", "gemm_w4a8_tc80_bm64"} {
+				pl, pe := r.dev.NewComputePipeline(tmod, name)
+				ok = ok && pe == nil
+				tiles[i] = pl
+			}
+			if ok {
+				loadT := func(dst *Pipeline, pl Pipeline) { *dst = pl }
+				loadT(&r.bGemmTC16, tiles[0])
+				loadT(&r.bGemmTC32, tiles[1])
+				loadT(&r.bGemmTC48, tiles[2])
+				loadT(&r.bGemmTC64, tiles[3])
+			}
+		}
 	}
 }
 

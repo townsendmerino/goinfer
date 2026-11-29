@@ -315,9 +315,11 @@ const gemmMMAMinRows = 16
 // The K constraint is not defensive padding: the kernel contracts 32 elements per group scale and 8 per packed weight
 // word, so a K that is not a multiple of 32 would misalign the group-scale fold. The exact path serves such a shape
 // correctly.
+//
+// The pipeline is gemm_w4a8_tc80 where it loaded (sm_80+), else gemm_w4a8_mma: bGemvRows picks; the rule is the same for both.
 func (r *cudaResident) useGemmMMA(kind string, K, M int) bool {
 	return !r.forceExactKernels && r.fastGemm && kind == "int4" && M >= gemmMMAMinRows &&
-		r.aboveFastPrefillFloor() && r.bGemmMMA != (Pipeline{}) && K%32 == 0
+		r.aboveFastPrefillFloor() && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{})) && K%32 == 0
 }
 
 // bGemvB launches the batched GEMV for a projection. int4 uses gemm_w4a8_mma when useGemmMMA selects it, else the
@@ -347,6 +349,25 @@ func (r *cudaResident) bGemvRows(wt cudaWQ, a, as Buffer, bias KernelArg, dst Bu
 	}
 	switch wt.kind {
 	case "int4":
+		if r.useGemmMMA(wt.kind, wt.K, M) && r.bGemmTC64 != (Pipeline{}) {
+			// L3 on sm_80+: gemm_w4a8_tc80 at the token tile this pass's width takes (launchgeom.GemmTC80Tile).
+			bm := launchgeom.GemmTC80Tile(M)
+			gx, gy := launchgeom.GemmTC80Grid(wt.N, M, bm)
+			cfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1, BlockX: launchgeom.GemmTC80Threads, BlockY: 1, BlockZ: 1}
+			args := []KernelArg{Arg(wt.W), Arg(a), Arg(wt.ws16), Arg(as), bias,
+				gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K / 8)), gpu.ArgValue(int32(wt.K / 32)),
+				gpu.ArgValue(int32(M)), Arg(dst), gpu.ArgValue(accum)}
+			r.fastGemmLaunches++
+			switch bm {
+			case 16:
+				return r.launch(r.bGemmTC16, cfg, args...)
+			case 32:
+				return r.launch(r.bGemmTC32, cfg, args...)
+			case 48:
+				return r.launch(r.bGemmTC48, cfg, args...)
+			}
+			return r.launch(r.bGemmTC64, cfg, args...)
+		}
 		if r.useGemmMMA(wt.kind, wt.K, M) {
 			// L3: block tile 64(M) x 64(N), 4 warps, activation panel staged in shared.
 			gx, gy := launchgeom.GemmMMAGrid(wt.N, M)

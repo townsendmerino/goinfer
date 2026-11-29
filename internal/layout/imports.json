@@ -1875,7 +1875,8 @@
       "internal/runtime/hybridattn",
       "internal/runtime/mamba2",
       "internal/runtime/mem",
-      "internal/runtime/sampling"
+      "internal/runtime/sampling",
+      "internal/testgate"
     ],
     "backend/metal": [
       "backend/metal/internal/gpudev",
