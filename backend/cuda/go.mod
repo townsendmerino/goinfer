@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/eitamring/gocudrv v0.3.2
 	github.com/townsendmerino/aikit v1.82.0
-	github.com/townsendmerino/goinfer v0.25.0
+	github.com/townsendmerino/goinfer v0.26.0
 )
 
 require (
