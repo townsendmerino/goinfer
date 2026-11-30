@@ -164,6 +164,19 @@ type AttnScoreStats struct {
 	MaxBits atomic.Uint64
 }
 
+// Seams are one stream's planted-defect and reference test seams, carried on the Cache the forward is given (Cache.Seams)
+// so the per-token and per-row loops read a field of a struct already in hand. decoder stamps its Model's seams on the cache at
+// every call; the zero value is production.
+type Seams struct {
+	KVRoundF16      bool            // round every stored K and V row to f16 on the f32 path: the f16 cache's exactness reference
+	KVF16NewRowsF32 bool            // planted: an f16 ring's prefill attends its new rows at f32
+	KVF16RingOffset bool            // planted: an f16 ring's window is read one slot late
+	ConvWinSlice    bool            // a batched DeltaNet pass leaves its conv window as slices of the pass slab
+	AttnScoreStats  *AttnScoreStats // non-nil: every softcapped attention score is counted here before the cap
+	SeamPlant       SeamPlant
+	WalkBatchPlant  WalkBatchPlant
+}
+
 // DecodeTimingStats mirrors decoder's per-component decode timing counters (ns).
 type DecodeTimingStats struct {
 	Attn, MLP, Head, GU, Act, ActDown, QKV, O, AttnAll *int64
@@ -178,20 +191,12 @@ func (s *DecodeTimingStats) add(dst *int64, d int64) {
 // Hooks carries diagnostic flags and test seams injected by decoder so cpuengine holds zero *ForTest globals
 // and zero package-init env reads. Its zero value is safe; decoder syncs live hook values before each top-level call.
 type Hooks struct {
-	KVRoundF16        bool
-	KVF16NewRowsF32   bool
-	KVF16RingOffset   bool
-	ConvWinSlice      bool
-	Int4FloatAct      bool
 	CPUFusedGateUp    bool
 	DeltaNetTiming    bool
 	DecodeTiming      bool
 	W4A8BatchEnabled  bool
 	W4A8PreOff        bool
 	W4A8PreCalls      *atomic.Int64
-	AttnScoreStats    *atomic.Pointer[AttnScoreStats]
-	SeamPlant         SeamPlant
-	WalkBatchPlant    WalkBatchPlant
 	SSMStopEnabled    bool
 	SSMStopLayer      int
 	G4TraceHidden     func(layer int, h []float32)
@@ -246,6 +251,7 @@ type Engine struct {
 	ExactPrefill      bool
 	Pager             ExpertPager
 	LayerPager        LayerPager
+	Seams             Seams // the calling model's test seams; the forward reads them from the Cache it is given (Cache.Seams)
 	Hooks             *Hooks
 	BuildProgramCalls *atomic.Int64
 }

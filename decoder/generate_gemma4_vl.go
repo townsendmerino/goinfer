@@ -15,7 +15,7 @@ func (m *Model) prefillLogitsGemma4VL(ctx context.Context, ids []int, imageEmbed
 
 func (m *Model) prefillLogitsGemma4VLSpans(ctx context.Context, ids []int, imageEmbeds []float32, spans []ImageSpan, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillGemma4VLSpans(ctx, &e, ids, imageEmbeds, spans, unwrapCache(cache))
+	return vlprep.PrefillGemma4VLSpans(ctx, &e, ids, imageEmbeds, spans, m.cpuCache(cache))
 }
 
 func (m *Model) prefillLogitsGemma4VLBidirectional(ctx context.Context, ids []int, imageEmbeds []float32, imgPos, imgLen int, cache *KVCache) ([]float32, error) {
@@ -24,7 +24,7 @@ func (m *Model) prefillLogitsGemma4VLBidirectional(ctx context.Context, ids []in
 
 func (m *Model) prefillLogitsGemma4VLBidirectionalSpans(ctx context.Context, ids []int, imageEmbeds []float32, spans []ImageSpan, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillGemma4VLBidirectionalSpans(ctx, &e, ids, imageEmbeds, spans, unwrapCache(cache))
+	return vlprep.PrefillGemma4VLBidirectionalSpans(ctx, &e, ids, imageEmbeds, spans, m.cpuCache(cache))
 }
 
 // GenerateGemma4VL streams a continuation for a Gemma 4 multimodal prompt, in the shape of GenerateVL and

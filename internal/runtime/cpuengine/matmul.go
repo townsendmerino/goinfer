@@ -20,7 +20,7 @@ func MatmulW8A8Batch(be Backend, ws *linalg.Workspace, a []float32, M, K int, op
 }
 
 func MatmulW4A8Batch(be Backend, ws *linalg.Workspace, a []float32, M, K, group int, ops []linalg.BatchOp, actGroup int) {
-	if activeHooks().Int4FloatAct {
+	if int4FloatAct(be) {
 		Int4FloatActMissed.Add(1)
 	}
 	if qb, ok := be.(QuantBatchBackend4); ok && actGroup == 0 && qb.MatmulW4A8Batch(a, M, K, group, ops) {
@@ -117,7 +117,7 @@ func MatmulPre(be Backend, w *linalg.WeightMat, p *W4A8Act, a, dst []float32, M 
 
 // MatmulPreWS is MatmulPre through own, a caller-held Workspace (a batched pass's), or a pooled one when own is nil.
 func MatmulPreWS(be Backend, own *linalg.Workspace, w *linalg.WeightMat, p *W4A8Act, a, dst []float32, M int) {
-	if activeHooks().Int4FloatAct && w.IsInt4() {
+	if w.IsInt4() && int4FloatAct(be) {
 		matmulInt4Float(w, a, dst, M)
 		return
 	}
@@ -147,7 +147,7 @@ func Matmul(be Backend, w *linalg.WeightMat, a, dst []float32, M int) {
 // MatmulWS is Matmul through own, a caller-held Workspace (a batched pass's, which a chunked prefill keeps across its
 // chunks), or a pooled one when own is nil.
 func MatmulWS(be Backend, own *linalg.Workspace, w *linalg.WeightMat, a, dst []float32, M int) {
-	if activeHooks().Int4FloatAct && w.IsInt4() {
+	if w.IsInt4() && int4FloatAct(be) {
 		matmulInt4Float(w, a, dst, M)
 		return
 	}
@@ -238,7 +238,7 @@ func MatmulWS(be Backend, own *linalg.Workspace, w *linalg.WeightMat, a, dst []f
 // MatmulIntoPre is MatmulInto(ws, be, w, a, dst, M), using p's block when it was quantized for an input w can take (see
 // W4A8Act).
 func MatmulIntoPre(ws *linalg.Workspace, be Backend, w *linalg.WeightMat, p *W4A8Act, a, dst []float32, M int) {
-	if activeHooks().Int4FloatAct && w.IsInt4() {
+	if w.IsInt4() && int4FloatAct(be) {
 		matmulInt4Float(w, a, dst, M)
 		return
 	}
@@ -262,7 +262,7 @@ func MatmulIntoPre(ws *linalg.Workspace, be Backend, w *linalg.WeightMat, p *W4A
 // Race-freedom: ws is the per-stream Workspace on decodeScratch, and a cache is one generation stream, so the buffers are
 // never shared concurrently (decoder/scratch.go). Matmul's per-call Workspace stays for callers with no scratch at all.
 func MatmulInto(ws *linalg.Workspace, be Backend, w *linalg.WeightMat, a, dst []float32, M int) {
-	if activeHooks().Int4FloatAct && w.IsInt4() {
+	if w.IsInt4() && int4FloatAct(be) {
 		matmulInt4Float(w, a, dst, M)
 		return
 	}

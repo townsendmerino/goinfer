@@ -43,17 +43,17 @@ func (m *Model) embedN(ids []int) []float32 {
 
 func (m *Model) prefillLogits(ctx context.Context, prompt []int, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.PrefillLogits(ctx, prompt, unwrapCache(cache))
+	return e.PrefillLogits(ctx, prompt, m.cpuCache(cache))
 }
 
 func (m *Model) qwen35BatchN(K int, cache *KVCache) bool {
 	e := m.cpuEngine()
-	return e.Qwen35BatchN(K, unwrapCache(cache))
+	return e.Qwen35BatchN(K, m.cpuCache(cache))
 }
 
 func (m *Model) runLayersQwen35N(reqCtx context.Context, h []float32, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.RunLayersQwen35N(reqCtx, h, unwrapCache(cache))
+	return e.RunLayersQwen35N(reqCtx, h, m.cpuCache(cache))
 }
 
 func (m *Model) prefillLogitsVL(ctx context.Context, ids []int, imageEmbeds []float32, imgPos, imgLen int, cache *KVCache) ([]float32, error) {
@@ -62,12 +62,12 @@ func (m *Model) prefillLogitsVL(ctx context.Context, ids []int, imageEmbeds []fl
 
 func (m *Model) prefillLogitsVLSpans(ctx context.Context, ids []int, spans []ImageSpan, imageEmbeds []float32, cache *KVCache, causal bool) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillLogitsVLSpans(ctx, &e, ids, spans, imageEmbeds, unwrapCache(cache), causal)
+	return vlprep.PrefillLogitsVLSpans(ctx, &e, ids, spans, imageEmbeds, m.cpuCache(cache), causal)
 }
 
 func (m *Model) prefillHiddenVLSpans(ctx context.Context, ids []int, spans []ImageSpan, imageEmbeds []float32, cache *KVCache, causal bool) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillHiddenVLSpans(ctx, &e, ids, spans, imageEmbeds, unwrapCache(cache), causal)
+	return vlprep.PrefillHiddenVLSpans(ctx, &e, ids, spans, imageEmbeds, m.cpuCache(cache), causal)
 }
 
 func (m *Model) prefillLogitsQwenVL(ctx context.Context, ids []int, imageFeats []float32, imgPos, imgLen int, mropePos [][3]int, cache *KVCache) ([]float32, error) {
@@ -76,5 +76,5 @@ func (m *Model) prefillLogitsQwenVL(ctx context.Context, ids []int, imageFeats [
 
 func (m *Model) prefillLogitsQwenVLSpans(ctx context.Context, ids []int, spans []ImageSpan, imageFeats []float32, mropePos [][3]int, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillLogitsQwenVLSpans(ctx, &e, qwen35VLPerToken, ids, spans, imageFeats, mropePos, unwrapCache(cache))
+	return vlprep.PrefillLogitsQwenVLSpans(ctx, &e, qwen35VLPerToken, ids, spans, imageFeats, mropePos, m.cpuCache(cache))
 }

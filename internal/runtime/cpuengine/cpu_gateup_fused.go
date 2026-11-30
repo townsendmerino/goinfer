@@ -49,9 +49,6 @@ func GatedMLPFusedGateUp(h []float32, lw *darch.LayerWeights, arch *darch.Archit
 
 // gatedMLPFusedGateUpAct is GatedMLPFusedGateUp with the activation given: the program walker's form.
 func gatedMLPFusedGateUpAct(h []float32, lw *darch.LayerWeights, act darch.ActKind, scr *DecodeScratch) bool {
-	if activeHooks().Int4FloatAct {
-		return false
-	}
 	if act != darch.ActSiLU || !IsW4A8(&lw.GateProj) || !IsW4A8(&lw.UpProj) {
 		return false
 	}

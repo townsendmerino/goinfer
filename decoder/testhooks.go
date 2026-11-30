@@ -466,9 +466,9 @@ func SetProbeGPUConfigMutatorForTest(mutate func(name string, cfg []byte) []byte
 	return func() { probeGPUConfigMutator = prev }
 }
 
-// SetGemma4PLEDropTokenForTest plants a defect: the resident embedding row's PLE inputs lose their token-identity term,
+// SetGemma4PLEDropTokenForTest plants a defect in m: its resident embedding row's PLE inputs lose their token-identity term,
 // so a gate can be shown to go red. The CPU forward is unaffected.
-func SetGemma4PLEDropTokenForTest(on bool) { gemma4PLEDropTokenForTest = on }
+func SetGemma4PLEDropTokenForTest(m *Model, on bool) { m.seams.gemma4PLEDropToken = on }
 
 // SetGemma4VLRowsDefectForTest selects a planted defect in m's Gemma 4 image-row builders: 0 none, 1 the PLE tail built from
 // the placeholder id, 2 the feature scaled by the embed scale, 3 a zero PLE tail, 4 image positions built as text rows.
@@ -480,10 +480,11 @@ func (m *Model) Gemma4EModelImageRowsForTest(ids []int, imageEmbeds []float32, i
 	return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, m.seams.vlRowsDefect)
 }
 
-// SetInt4FloatActForTest turns int4FloatActForTest on or off; on, it also turns the fused W4A8 batches off, and off restores
-// them. Int4FloatActMissedForTest is the count of W4A8 kernel calls made while it was on.
-func SetInt4FloatActForTest(on bool) {
-	int4FloatActForTest = on
+// SetInt4FloatActForTest makes m's CPU forward run its int4 projections on f32 activations (cpuengine.FloatActBackend). On, it
+// also turns the process's fused W4A8 batches off, and off restores them, so a test that sets it runs alone.
+// Int4FloatActMissedForTest is the count of W4A8 kernel calls made while it was on.
+func SetInt4FloatActForTest(m *Model, on bool) {
+	m.seams.int4FloatAct = on
 	if on {
 		cpuengine.Int4FloatActMissed.Store(0)
 		w4a8BatchEnabled, cpuengine.CPUBatchFusedW4A8 = false, false
@@ -499,7 +500,7 @@ func Int4FloatActMissedForTest() int64 { return cpuengine.Int4FloatActMissed.Loa
 // head and softcap, for a gate that runs a resident's residual through the CPU head.
 func (m *Model) LogitsFromHiddenForTest(h []float32) []float32 {
 	e := m.cpuEngine()
-	return slices.Clone(e.LogitsFromHidden(slices.Clone(h), unwrapCache(m.NewCache(1))))
+	return slices.Clone(e.LogitsFromHidden(slices.Clone(h), m.cpuCache(m.NewCache(1))))
 }
 
 // Gemma4BidirImageRowsForTest exposes the bidirectional image-row builder; a gate builds the rows, then hands them to the
@@ -581,13 +582,14 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 // and on a resident alike (attnSoftcapOffForTest). It returns the previous setting.
 func SetAttnSoftcapOffForTest(on bool) (was bool) { return attnSoftcapOffForTest.Swap(on) }
 
-// StartAttnScoreStatsForTest counts every attention score the CPU caps from now until the returned stop is called, and
-// stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap (attnScoreStatsForTest).
-func StartAttnScoreStatsForTest() (stop func() (n, over15 int64, maxAbs float64)) {
+// StartAttnScoreStatsForTest counts every attention score m's CPU forward caps from now until the returned stop is called,
+// and stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap. Start and stop outside
+// a forward: the forward reads the setting once per call.
+func StartAttnScoreStatsForTest(m *Model) (stop func() (n, over15 int64, maxAbs float64)) {
 	st := &attnScoreStats{}
-	attnScoreStatsForTest.Store(st)
+	m.seams.cpu.AttnScoreStats = st
 	return func() (int64, int64, float64) {
-		attnScoreStatsForTest.Store(nil)
+		m.seams.cpu.AttnScoreStats = nil
 		return st.Total.Load(), st.Over15.Load(), math.Float64frombits(st.MaxBits.Load())
 	}
 }
