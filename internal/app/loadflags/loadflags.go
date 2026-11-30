@@ -40,6 +40,7 @@ type Flags struct {
 	StreamWeights      bool                // --stream-weights
 	WeightCacheGB      float64             // --weight-cache
 	MoECacheExperts    bool                // --moe-cache-experts
+	MoECacheExpertsSet bool                // --moe-cache-experts was given on the command line, not left at its default
 	MoEExpertsUnpinned bool                // --moe-experts-unpinned
 	MoECacheSlots      int                 // --moe-cache-slots
 	MoEPager           string              // --moe-pager
@@ -86,7 +87,8 @@ func register(fs *flag.FlagSet, app App, goos string, ggufDirect bool) *Flags {
 	fs.IntVar(&f.Ctx, "ctx", intDef("ctx"), use("ctx"))
 	fs.BoolVar(&f.StreamWeights, "stream-weights", boolDef("stream-weights"), use("stream-weights"))
 	fs.Float64Var(&f.WeightCacheGB, "weight-cache", floatDef("weight-cache"), use("weight-cache"))
-	fs.BoolVar(&f.MoECacheExperts, "moe-cache-experts", boolDef("moe-cache-experts"), use("moe-cache-experts"))
+	f.MoECacheExperts = boolDef("moe-cache-experts")
+	fs.Var(givenBool{&f.MoECacheExperts, &f.MoECacheExpertsSet}, "moe-cache-experts", use("moe-cache-experts"))
 	fs.BoolVar(&f.MoEExpertsUnpinned, "moe-experts-unpinned", boolDef("moe-experts-unpinned"), use("moe-experts-unpinned"))
 	fs.IntVar(&f.MoECacheSlots, "moe-cache-slots", intDef("moe-cache-slots"), use("moe-cache-slots"))
 	fs.StringVar(&f.MoEPager, "moe-pager", def("moe-pager"), use("moe-pager"))
@@ -164,31 +166,32 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		cpuKV = ov.Serve.KVQuant
 	}
 	o := decoder.Options{
-		Backend:               f.Backend,
-		BackendAuto:           f.Auto != nil,
-		Quant:                 or(ov.Quant, f.Quant),
-		LoRA:                  or(ov.LoRA, f.LoRA),
-		KVPrecision:           kv,
-		KVQuant:               CPUKV(or(ov.KVQuant, cpuKV), kv),
-		ResidentContext:       or(ov.Ctx, f.Ctx),
-		StreamWeights:         or(ov.Stream, f.StreamWeights),
-		WeightCacheBytes:      int64(or(ov.WeightCacheGB, f.WeightCacheGB) * 1e9),
-		MoECacheExperts:       f.MoECacheExperts,
-		MoEExpertsUnpinned:    f.MoEExpertsUnpinned,
-		MoECacheSlots:         f.MoECacheSlots,
-		MoEPager:              f.MoEPager,
-		AcceptSlowMoE:         f.AcceptSlow,
-		EmbedInt4:             or(ov.EmbedInt4, f.embedInt4()),
-		EmbedInt4Default:      ov.EmbedInt4 == nil && !f.EmbedInt4Set,
-		DisableFit:            !f.Fit,
-		ExactPrefill:          f.ExactPrefill,
-		ResidentWindowedKV:    f.WindowedKV,
-		ResidentMoEStep:       f.MoEStep,
-		ResidentRecurrentStep: f.RecurrentStep,
-		ResidentGemma4Step:    f.Gemma4Step,
-		FlashDecodeSoftcap:    f.FlashDecodeSoftcap,
-		FlashDecodeHD96:       f.FlashDecodeHD96,
-		Knobs:                 f.Knobs(),
+		Backend:                f.Backend,
+		BackendAuto:            f.Auto != nil,
+		Quant:                  or(ov.Quant, f.Quant),
+		LoRA:                   or(ov.LoRA, f.LoRA),
+		KVPrecision:            kv,
+		KVQuant:                CPUKV(or(ov.KVQuant, cpuKV), kv),
+		ResidentContext:        or(ov.Ctx, f.Ctx),
+		StreamWeights:          or(ov.Stream, f.StreamWeights),
+		WeightCacheBytes:       int64(or(ov.WeightCacheGB, f.WeightCacheGB) * 1e9),
+		MoECacheExperts:        f.MoECacheExperts,
+		MoECacheExpertsDefault: !f.MoECacheExpertsSet,
+		MoEExpertsUnpinned:     f.MoEExpertsUnpinned,
+		MoECacheSlots:          f.MoECacheSlots,
+		MoEPager:               f.MoEPager,
+		AcceptSlowMoE:          f.AcceptSlow,
+		EmbedInt4:              or(ov.EmbedInt4, f.embedInt4()),
+		EmbedInt4Default:       ov.EmbedInt4 == nil && !f.EmbedInt4Set,
+		DisableFit:             !f.Fit,
+		ExactPrefill:           f.ExactPrefill,
+		ResidentWindowedKV:     f.WindowedKV,
+		ResidentMoEStep:        f.MoEStep,
+		ResidentRecurrentStep:  f.RecurrentStep,
+		ResidentGemma4Step:     f.Gemma4Step,
+		FlashDecodeSoftcap:     f.FlashDecodeSoftcap,
+		FlashDecodeHD96:        f.FlashDecodeHD96,
+		Knobs:                  f.Knobs(),
 	}
 	// Left unset, the hd-96 flash-decode lane is on as the caller's default, which CUDA applies only at a context of at most 4096
 	// (decoder.Options.FlashDecodeHD96Default); given, it is that choice at any context.

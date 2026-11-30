@@ -71,7 +71,7 @@ func (b *metalBackend) BuildResident(m *decoder.Model) (rf dresident.Forward, ok
 	if e != nil {
 		return nil, false, decoder.DeclineResident("metal: %v", e)
 	}
-	res.ctxCeil = plan.ceil
+	res.built = metalCtxPlan{ceil: plan.ceil, pageMoE: plan.pageMoE}
 	b.resident = &metalResident{r: res, hidden: res.H, exact: m.ExactPrefill(), need: func() int64 { return residentNeedBytes(m, res.ctxPlan()) }}
 	share := res.ctxCap // the note prices the context the plan sized each slot for, not the cap one conversation may borrow up to
 	if res.kvShareCtx > 0 {
@@ -89,20 +89,25 @@ func (b *metalBackend) BuildResident(m *decoder.Model) (rf dresident.Forward, ok
 	if ctx, _ := resolveMetalCtxCap(m, plan); ctx < from || m.ExtraResidentBytes() > 0 {
 		logs.InfoText(metalKVPlanLine(res.kvSlotCount(), ctx, from, m.ExtraResidentBytes()))
 	}
+	if line := expertCacheLine(m, plan, res); line != "" {
+		logs.InfoText(line)
+	}
 	return b.resident, true, nil
 }
 
 // metalCtxPlan is the context one resident build decides, handed to every reader that sizes from it: the unpinned
-// context's fit choice, made once per build (fitSet; a plan without one asks metalFitNow at each read), and the context
-// shrinkCtxToFit lowered an unpinned resident to (ceil, 0 for none). The zero value is no build: each reader decides now.
+// context's fit choice, made once per build (fitSet; a plan without one asks metalFitNow at each read), the context
+// shrinkCtxToFit lowered an unpinned resident to (ceil, 0 for none), and whether the build pages its routed experts because
+// they do not fit resident (pageMoE, pageMoEByDefault). The zero value is no build: each reader decides now.
 type metalCtxPlan struct {
-	fit    decoder.MetalFit
-	fitSet bool
-	ceil   int
+	fit     decoder.MetalFit
+	fitSet  bool
+	ceil    int
+	pageMoE bool
 }
 
-// ctxPlan is the plan a built resident's readers size from: its build's ceiling, with the fit choice asked again at each read.
-func (r *resident) ctxPlan() metalCtxPlan { return metalCtxPlan{ceil: r.ctxCeil} }
+// ctxPlan is the plan a built resident's readers size from: its build's, with the fit choice asked again at each read.
+func (r *resident) ctxPlan() metalCtxPlan { return r.built }
 
 // residentPreBuild is BuildResident's decisions before buildResident allocates anything, which PriceResident asks too: the
 // plan the build sizes from, and the context before the memory guard lowered it (from). err is BuildResident's own return
@@ -129,14 +134,59 @@ func residentPreBuild(m residentModel) (plan metalCtxPlan, from int, err error) 
 	}
 	// The unpinned context is chosen once, here: its budget is live, and every later reader in this build (the guard, the
 	// slot count, the KV sizing) must see one number.
-	plan.fit, plan.fitSet = metalFitNow(m), true
+	plan.fit, plan.fitSet = metalFitNow(m, plan), true
 	from, _ = resolveMetalCtxCap(m, plan)
-	if why := residentMemoryDecline(m, plan); why != "" {
-		if !shrinkCtxToFit(m, &plan) {
+	if why := residentMemoryDecline(m, plan); why != "" && !shrinkCtxToFit(m, &plan) {
+		if !pageMoEByDefault(m) {
+			return plan, from, decoder.DeclineResident("%s", why)
+		}
+		// The experts page instead, as --moe-cache-experts would: the context a paged load takes, then the guard again.
+		plan = metalCtxPlan{pageMoE: true}
+		plan.fit, plan.fitSet = metalFitNow(m, plan), true
+		from, _ = resolveMetalCtxCap(m, plan)
+		if why := residentMemoryDecline(m, plan); why != "" && !shrinkCtxToFit(m, &plan) {
 			return plan, from, decoder.DeclineResident("%s", why)
 		}
 	}
 	return plan, from, nil
+}
+
+// expertCacheLine is the load's line for a build that pages its routed experts: the slots a layer and why it pages. "" when
+// every expert is resident.
+func expertCacheLine(m residentModel, plan metalCtxPlan, r *resident) string {
+	slots := 0
+	switch {
+	case r.moe != nil && r.moe.paged:
+		slots = r.moe.slots
+	case r.g4moe != nil && r.g4moe.paged:
+		slots = r.g4moe.slots
+	default:
+		return ""
+	}
+	why := "--moe-cache-experts"
+	switch {
+	case m.MoECacheSlotsRequest() > 0:
+		why = "--moe-cache-slots"
+	case plan.pageMoE:
+		why = "every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead"
+	}
+	return fmt.Sprintf("metal: expert cache: %d slots a layer, the misses staged in per token (%s)\n", slots, why)
+}
+
+// pageMoEByDefault reports whether a load whose resident does not fit pages its routed experts instead of declining: the model
+// routes experts the expert cache can stage (int4), nothing asked for paging or against it (--moe-cache-experts was left at its
+// default, decoder.Model.MoECacheExpertsDefault), and so the trigger is the model not fitting, never its being a MoE.
+func pageMoEByDefault(m residentModel) bool {
+	return m.MoECacheExpertsDefault() && !metalPagesMoE(m, metalCtxPlan{}) && routesExperts(m) && pagedExpertsInt4(m)
+}
+
+// routesExperts reports whether m has routed experts the Metal expert cache can page: Gemma 4's MoE or the generic MoE.
+func routesExperts(m residentModel) bool {
+	if m.BackendView().HasGemma4MoE() {
+		return true
+	}
+	_, ok := m.BackendView().MoE()
+	return ok
 }
 
 // PriceResident (decoder.ResidencyPricer) is BuildResident's answer before it allocates: residentPreBuild, with the
@@ -164,14 +214,14 @@ func metalFitFor(m residentModel, plan metalCtxPlan) decoder.MetalFit {
 	if plan.fitSet {
 		return plan.fit
 	}
-	return metalFitNow(m)
+	return metalFitNow(m, plan)
 }
 
 // metalFitNow asks decoder.Model.MetalFitCtx with this load's facts: the memory guard's own budget (the registered "metal"
 // probe), the KV slots the build will ask for, whether it pages MoE experts, and a guard pin as the limit it is.
-func metalFitNow(m residentModel) decoder.MetalFit {
+func metalFitNow(m residentModel, plan metalCtxPlan) decoder.MetalFit {
 	free, known := decoder.FreeBytesFor("metal")
-	in := decoder.MetalFitInput{FreeBytes: free, FreeKnown: known && !metalFitFreeUnknownForTest, KVSlots: metalKVSlotsWanted(m), PagedMoE: metalPagesMoE(m)}
+	in := decoder.MetalFitInput{FreeBytes: free, FreeKnown: known && !metalFitFreeUnknownForTest, KVSlots: metalKVSlotsWanted(m), PagedMoE: metalPagesMoE(m, plan)}
 	if req := m.ResidentContextRequest(); req > 0 && !m.ResidentContextPinned() {
 		in.Lower = req
 	}
@@ -182,10 +232,11 @@ func metalFitNow(m residentModel) decoder.MetalFit {
 // exactly the lines whose context the fit choice raised go red. False in production.
 var metalFitFreeUnknownForTest bool
 
-// metalPagesMoE reports whether the load asked to page its routed experts, by any of the three ways metalMoESlotsRequest
-// reads. It reads the requests and not the resolved slot count, which is sized from the KV this decides.
-func metalPagesMoE(m residentModel) bool {
-	return m.MoECacheSlotsRequest() > 0 || m.MoECacheExperts() || modelKnob(m, "GOINFER_METAL_MOE_SLOTS") != ""
+// metalPagesMoE reports whether the load pages its routed experts, by any of the ways metalMoESlotsRequest reads: the plan's
+// own decision (pageMoEByDefault) or a request. It reads those and not the resolved slot count, which is sized from the KV this
+// decides.
+func metalPagesMoE(m residentModel, plan metalCtxPlan) bool {
+	return plan.pageMoE || m.MoECacheSlotsRequest() > 0 || m.MoECacheExperts() || modelKnob(m, "GOINFER_METAL_MOE_SLOTS") != ""
 }
 
 // metalContextNote is the resident's ContextNote: fit's reason, restated for what the build really holds when the guard
@@ -322,8 +373,9 @@ func metalMoESlotsRequest(m residentModel, plan metalCtxPlan) string {
 	if n := m.MoECacheSlotsRequest(); n > 0 {
 		return strconv.Itoa(n)
 	}
-	// --moe-cache-experts without --moe-cache-slots auto-sizes the slots from memory (autoMoESlots), as CUDA does against free VRAM.
-	if m.MoECacheExperts() {
+	// --moe-cache-experts without --moe-cache-slots, or a plan that pages because the experts do not fit, auto-sizes the slots
+	// from memory (autoMoESlots), as CUDA does against free VRAM.
+	if m.MoECacheExperts() || plan.pageMoE {
 		return strconv.Itoa(autoMoESlots(m, plan))
 	}
 	return modelKnob(m, "GOINFER_METAL_MOE_SLOTS")
@@ -346,14 +398,14 @@ func moeTopK(m residentModel) int {
 	return 1
 }
 
-// autoMoESlotsMax is the per-layer slot ceiling the auto-sizer requests even when memory allows more; N=64 is the default
-// the expert-streaming measurements recommend. Raise it only if a later measurement moves that.
-const autoMoESlotsMax = 64
+// autoMoESlotsMax is the per-layer slot ceiling the auto-sizer requests even when memory allows more (memprice.MetalAutoMoESlotsMax,
+// which fit's planner caps at too).
+const autoMoESlotsMax = memprice.MetalAutoMoESlotsMax
 
 // autoMoESlotsFor is autoMoESlots' formula against the static ceiling, split out so a test can drive it with a small ram value.
 // It solves the guard's inequality (ceiling >= needFixed + N*perSlot) for N: needFixed is everything that does not scale with the
-// slot count (dense weights doubled by Metal's host copy plus device buffer, and KV), perSlot one expert slot's marginal bytes.
-// Clamped to [topK, autoMoESlotsMax]: below topK a token's routed set cannot fit.
+// slot count, perSlot one expert slot's marginal bytes. Clamped to [topK, autoMoESlotsMax]: below topK a token's routed set
+// cannot fit.
 func autoMoESlotsFor(topK int, perSlot, needFixed int64, ram uint64) int {
 	return autoMoESlotsForBudget(topK, perSlot, needFixed, metalStaticCeiling(ram))
 }
@@ -374,19 +426,19 @@ func autoMoESlotsForBudget(topK int, perSlot, needFixed, budget int64) int {
 	return max(topK, min(n, autoMoESlotsMax))
 }
 
-// autoMoESlots derives a per-layer expert-slot count from live memory for a model that asked to stream MoE experts
-// (MoECacheExperts) with no slot count. perSlot is the marginal bytes of one more slot (ResidentWeightBytesPaged(2) - (1)): a
-// layer's experts are uniform, so it is exact and follows any change to the byte accounting. An unreadable hw.memsize falls back
-// to autoMoESlotsMax.
+// autoMoESlots derives a per-layer expert-slot count from live memory for a load that pages its MoE experts with no slot count
+// (MoECacheExperts, or pageMoEByDefault). It solves the memory guard's own inequality: the guard's price (residentNeedBytesAt) is
+// affine in the slot count once the experts page, since a layer's experts are uniform, so two points of it give needFixed and
+// perSlot exactly and the guard accepts the count chosen. An unreadable hw.memsize falls back to autoMoESlotsMax.
 func autoMoESlots(m residentModel, plan metalCtxPlan) int {
 	topK := moeTopK(m)
-	perSlot := m.ResidentWeightBytesPaged(2) - m.ResidentWeightBytesPaged(1)
 	ram, err := physicalRAM()
 	if err != nil || ram == 0 {
 		return max(topK, autoMoESlotsMax)
 	}
-	needFixed := m.ResidentWeightBytesPaged(1) - perSlot + m.ResidentHostCopyBytes(1) + residentKVBytes(m, plan) // ResidentHostCopyBytes(>0) leaves paged experts out
-	return autoMoESlotsForBudget(topK, perSlot, needFixed, metalMemoryCeiling(ram))
+	at := residentNeedBytesAt(m, plan, topK)
+	perSlot := residentNeedBytesAt(m, plan, topK+1) - at
+	return autoMoESlotsForBudget(topK, perSlot, at-int64(topK)*perSlot, metalMemoryCeiling(ram))
 }
 
 // metalMoESlotsFromEnv is the guard's reader of metalMoESlotsRequest: an int, where an invalid or unset value means "assume
@@ -420,6 +472,11 @@ func residentKVBytes(m residentModel, plan metalCtxPlan) int64 {
 // and adds Metal's host copy (the quantized host WeightMat stays beside the re-packed device buffer; genuinely paged experts have
 // none, so the host-copy addend is asked at the same slot count) and KV (residentKVBytes).
 func residentNeedBytes(m residentModel, plan metalCtxPlan) int64 {
+	return residentNeedBytesAt(m, plan, metalMoESlotsFromEnv(m, plan))
+}
+
+// residentNeedBytesAt is residentNeedBytes at slots expert slots a layer (0: every expert resident).
+func residentNeedBytesAt(m residentModel, plan metalCtxPlan, slots int) int64 {
 	ctxCap, err := resolveMetalCtxCap(m, plan)
 	if err != nil {
 		ctxCap = metalCtxCapMax
@@ -427,7 +484,7 @@ func residentNeedBytes(m residentModel, plan metalCtxPlan) int64 {
 	// decoder.Model.ResidentNeedBytes is also what Plan("metal").NeedBytes() is built from, so `fit` and this guard are the same
 	// number by construction. The rest is what a companion claims beside the resident (a vision tower priced by serve's
 	// towerReserve, a drafter): Metal's device memory is the same RAM.
-	return m.ResidentNeedBytes("metal", metalMoESlotsFromEnv(m, plan), ctxCap, false, false) +
+	return m.ResidentNeedBytes("metal", slots, ctxCap, false, false) +
 		m.ExtraResidentBytes() + m.ExtraResidentKVPerPosition()*int64(ctxCap)
 }
 
@@ -550,11 +607,10 @@ func residentMemoryDecline(m residentModel, plan metalCtxPlan) string {
 	if need <= budget {
 		return ""
 	}
-	// A model with routed experts that does not fit resident may still fit paged: the decline names how to reach it.
+	// A model with routed experts that does not fit resident may still fit paged: a decline of a load that does not page names
+	// how to reach it.
 	moeHint := ""
-	if m.BackendView().HasGemma4MoE() {
-		moeHint = " This model routes MoE experts — try --moe-cache-experts (Metal pages them; auto-sizes the slot count from free RAM) or --moe-cache-slots N to pick one yourself."
-	} else if _, ok := m.BackendView().MoE(); ok {
+	if routesExperts(m) && metalMoESlotsFromEnv(m, plan) == 0 {
 		moeHint = " This model routes MoE experts — try --moe-cache-experts (Metal pages them; auto-sizes the slot count from free RAM) or --moe-cache-slots N to pick one yourself."
 	}
 	tightened := ""

@@ -162,17 +162,8 @@ func buildGemma4MoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(str
 			g.paged, g.slots = true, n
 			sc.u32s(&g.slotIdx, make([]uint32, b.TopK))
 			g.fence = newPagedFence(d, nL, b.TopK, sc)
-			for l := range nL {
-				if skipPagedInt4CheckForTest {
-					break
-				}
-				if bl, ok := m.BackendView().Layer(l).Gemma4MoEBundle(); ok && len(bl.ExpertsGateUp) > 0 {
-					_, _, ok1 := int4DirectWords(bl.ExpertsGateUp[0])
-					_, _, ok2 := int4DirectWords(bl.ExpertsDown[0])
-					if !ok1 || !ok2 {
-						return nil, errPagedExpertsNotInt4
-					}
-				}
+			if !pagedExpertsInt4(m) {
+				return nil, errPagedExpertsNotInt4
 			}
 		}
 	}

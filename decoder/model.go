@@ -374,6 +374,10 @@ func (m *Model) MoECacheExperts() bool {
 	return m.opts.MoECacheExperts || m.knobs.get(knobMoECacheExperts) != ""
 }
 
+// MoECacheExpertsDefault reports Options.MoECacheExpertsDefault: MoECacheExperts is the caller's default, so a Metal load whose
+// routed experts do not fit resident takes the expert cache instead of declining to the CPU.
+func (m *Model) MoECacheExpertsDefault() bool { return m.opts.MoECacheExpertsDefault }
+
 // MoEExpertsUnpinned reports whether a CUDA expert cache (MoECacheExperts) uploads its slots from pageable pages of a file holding the packed
 // experts, instead of a pinned host copy (Options.MoEExpertsUnpinned, `--moe-experts-unpinned`): about 12 GiB less host memory on Gemma 4 26B, at
 // 0.82x decode at short context and 0.75x at long (docs/measurements/mem10-2026-11/ab-registration.md). Off by default.
