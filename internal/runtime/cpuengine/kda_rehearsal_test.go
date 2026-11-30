@@ -1,4 +1,4 @@
-package decoder
+package cpuengine
 
 import (
 	"encoding/json"
@@ -16,7 +16,7 @@ import (
 //
 // Regenerate: python3 scripts/pin_kda_rehearsal.py -> testdata/kda_rehearsal_golden.json
 func TestKDARehearsal_matchesReference(t *testing.T) {
-	raw, err := os.ReadFile("../testdata/kda_rehearsal_golden.json")
+	raw, err := os.ReadFile("../../../testdata/kda_rehearsal_golden.json")
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestKDARehearsal_matchesReference(t *testing.T) {
 	// one passing final-output comparison.
 	for h := range H {
 		for ti := range T {
-			got := kdaLowerBoundGate(g.RawGateIn[0][ti][h], g.DtBias[h], g.ALog[h], g.LowerBound)
+			got := KDALowerBoundGate(g.RawGateIn[0][ti][h], g.DtBias[h], g.ALog[h], g.LowerBound)
 			want := g.Gate[0][ti][h]
 			for i := range got {
 				if d := math.Abs(float64(got[i] - want[i])); d > 1e-5 {
@@ -68,14 +68,14 @@ func TestKDARehearsal_matchesReference(t *testing.T) {
 			q := hybridattn.L2NormScaled(g.Q[0][ti][h], qScale)
 			k := hybridattn.L2NormScaled(g.K[0][ti][h], 1)
 			v := g.V[0][ti][h]
-			gateLog := kdaLowerBoundGate(g.RawGateIn[0][ti][h], g.DtBias[h], g.ALog[h], g.LowerBound)
+			gateLog := KDALowerBoundGate(g.RawGateIn[0][ti][h], g.DtBias[h], g.ALog[h], g.LowerBound)
 			decay := make([]float32, K)
 			for i, x := range gateLog {
 				decay[i] = float32(math.Exp(float64(x)))
 			}
 			beta := hybridattn.Sigmoidf(g.BetaLogits[0][ti][h])
 
-			out := kdaRecurrentStep(q, k, v, decay, beta, S[h])
+			out := KDARecurrentStep(q, k, v, decay, beta, S[h])
 			want := g.Output[0][ti][h]
 			if ti == T-1 {
 				t.Logf("t=%d h=%d out=%v want=%v", ti, h, out, want)

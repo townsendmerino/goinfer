@@ -173,19 +173,14 @@ func gemma4MoEFFN(be Backend, arch *darch.Architecture, h []float32, w *archpart
 }
 
 func swiglu(gate, up []float32)               { cpuengine.Swiglu(gate, up) }
-func softmaxF32(x []float32) []float32        { return cpuengine.SoftmaxF32(x) }
 func addScaled(dst, src []float32, s float32) { cpuengine.AddScaled(dst, src, s) }
 func addResidual(h, sub []float32)            { cpuengine.AddResidual(h, sub) }
 func addResidual2(h, sub, sub2 []float32)     { cpuengine.AddResidual2(h, sub, sub2) }
-func addBias(x, b []float32)                  { cpuengine.AddBias(x, b) }
 func applyNorm(p normParams, dst, src, w, b []float32, dim int) {
 	cpuengine.ApplyNorm(p, dst, src, w, b, dim)
 }
 func normalize(arch *darch.Architecture, x, w, b []float32, dim int) {
 	cpuengine.Normalize(arch, x, w, b, dim)
-}
-func mlaRope(vec []float32, heads, ropeDim, pos int, invFreq []float64, scale float64, interleave bool) {
-	cpuengine.MLARope(vec, heads, ropeDim, pos, invFreq, scale, interleave)
 }
 func applyLoRA(d *loraDelta, x, y []float32, scr *decodeScratch) {
 	cpuengine.ApplyLoRA(d, x, y, scr)
@@ -207,9 +202,6 @@ func deltaNetCoreN(core, mixed, bt, at, z []float32, K int, w *archparts.DeltaNe
 	syncCPUHooks()
 	cpuengine.DeltaNetCoreN(core, mixed, bt, at, z, K, w, p, eps, st)
 }
-func deltaNetRecurrence(core, conv, at, bt []float32, w *archparts.DeltaNetWeights, p archparts.Qwen35Params, st *deltaState) {
-	cpuengine.DeltaNetRecurrence(core, conv, at, bt, w, p, st)
-}
 func gatedDeltaNet(be Backend, h [][]float32, w *archparts.DeltaNetWeights, p archparts.Qwen35Params, hidden int, eps float64) [][]float32 {
 	syncCPUHooks()
 	return cpuengine.GatedDeltaNet(be, h, w, p, hidden, eps)
@@ -218,21 +210,7 @@ func mamba2Seq(h [][]float32, w *archparts.Mamba2Weights, p archparts.Mamba2Para
 	syncCPUHooks()
 	return cpuengine.Mamba2Seq(h, w, p, eps)
 }
-func kdaRecurrence(core, q, k, v, gDecayRaw, betaLogits []float32, w *archparts.KDAWeights, p archparts.KDAParams, st *kdaState) {
-	cpuengine.KDARecurrence(core, q, k, v, gDecayRaw, betaLogits, w, p, st)
-}
-func kdaLowerBoundGate(rawGate, dtBias []float32, aLog, lowerBound float32) []float32 {
-	return cpuengine.KDALowerBoundGate(rawGate, dtBias, aLog, lowerBound)
-}
-func kdaRecurrentStep(q, k, v, decay []float32, beta float32, S []float32) []float32 {
-	return cpuengine.KDARecurrentStep(q, k, v, decay, beta, S)
-}
-func dequantKVRows(dstK, dstV []float32, kq, vq []int8, ksc, vsc []float32, rows, cols int) {
-	cpuengine.DequantKVRows(dstK, dstV, kq, vq, ksc, vsc, rows, cols)
-}
 func costStart(cache *KVCache) time.Time     { return cpuengine.CostStart(unwrapCache(cache)) }
-func routerCaptureReset()                    { cpuengine.RouterCaptureReset() }
-func routerCaptureDo(fn func())              { cpuengine.RouterCaptureDo(fn) }
 func cpuBatchCacheEligible(c *KVCache) error { return cpuengine.CPUBatchCacheEligible(unwrapCache(c)) }
 
 func gatedDeltaNetStep(be Backend, h []float32, w *archparts.DeltaNetWeights, p archparts.Qwen35Params, hidden int, eps float64, st *deltaState) []float32 {

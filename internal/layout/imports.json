@@ -2206,7 +2206,10 @@
     "internal/runtime/cpuengine": [
       "decoder/arch",
       "decoder/config",
+      "internal/runtime/archparts",
       "internal/runtime/families",
+      "internal/runtime/hybridattn",
+      "internal/runtime/rope",
       "internal/runtime/wbuild"
     ],
     "internal/runtime/families": [
