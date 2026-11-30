@@ -47,7 +47,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 	afterWalk := func() {}
 	w, lerr := loadSerializedWeightsAbortable(weightsBlob, crcDone, func(a *darch.Architecture) {
 		afterWalk = prepareColdLoad(dir, data, a, opts, be)
-	}, opts.LoadAbort)
+	}, opts.LoadAbort, opts.seams)
 	afterWalk()
 	if lerr != nil {
 		_ = unmapGIW(data)

@@ -50,6 +50,8 @@ type LoadSeams struct {
 	StreamDirSwap bool
 	// GIWIslandsF32 writes bf16 island matrices as standalone f32 arrays, the form before kind 9.
 	GIWIslandsF32 bool
+	// GIWF32Kind1 writes f32 weight matrices as kind 1 (copied f32), and a .giw load accepts a bundle that opens with one.
+	GIWF32Kind1 bool
 }
 
 type loadSeamsKey struct{}
@@ -77,7 +79,6 @@ type Hooks struct {
 	StreamTableBlockBytes  int
 	DisableRow4Repack      bool
 	GGUFRowFilter          func(name string, row []float32)
-	GIWF32Kind1            bool
 	SplitHalfRepackEnabled bool
 	SplitHalfRepacked      *atomic.Int64
 	SplitHalfSkipped       *atomic.Int64

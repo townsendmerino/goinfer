@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19512 -- lowered by nine per-token test seams leaving decoder's package globals for Model.seams and the cache (MOD8 group C)
+lines 19508 -- lowered by the eleven test seams leaving decoder's package globals (MOD8 groups C and D)
 model_methods 337 -- raised by one: Model.cpuCache, the one place every CPU forward entry stamps the model's seams on its cache
-model_knot_lines 7703 -- raised by fourteen: Model.cpuCache, the seams' fields on modelSeams, and two exported setters that now take the model they set
+model_knot_lines 7706 -- raised by seventeen: Model.cpuCache, the seams' fields on modelSeams, two exported setters that now take the model they set, and Options.attnSoftcapOff and giwF32Kind1, which replace two package-global test seams

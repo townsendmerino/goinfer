@@ -168,7 +168,7 @@ func TestGIWFused_ineligibleGroupFallsBack(t *testing.T) {
 	}
 	// Scan mode reads the records without the arch check: a llama layer with no V is not a loadable bundle, but the absent
 	// member must still round-trip through the writer's fallback.
-	got, err := giwcodec.WalkSerializedWeights(blob, false, nil, nil, true, giwF32Kind1ForTest, ErrLoadAborted)
+	got, err := giwcodec.WalkSerializedWeights(blob, false, nil, nil, true, false, ErrLoadAborted)
 	if err != nil {
 		t.Fatalf("walkSerializedWeights: %v", err)
 	}

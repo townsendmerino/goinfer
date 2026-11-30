@@ -59,8 +59,8 @@ func Transcode(ops Ops, ctx context.Context, in, out, quant string, embedInt4 bo
 type Ops struct {
 	StreamGGUF       func(ctx context.Context, in string, w io.Writer, quant string, embedInt4 bool, target giwcodec.Target, id string) (int64, error)
 	StreamDir        func(ctx context.Context, dir string, w io.Writer, quant string, embedInt4 bool, target giwcodec.Target, id string) (int64, error)
-	ResidentDirBody  func(w io.Writer, dir, lora, quant string, embedInt4 bool, target giwcodec.Target, id string) (int64, error)
-	SelfCheck        func(path string) error
+	ResidentDirBody  func(ctx context.Context, w io.Writer, dir, lora, quant string, embedInt4 bool, target giwcodec.Target, id string) (int64, error)
+	SelfCheck        func(ctx context.Context, path string) error
 	HostRAM          func() int64
 	VerifyMarkerPath func(path string) string
 	IsDirNoStream    func(error) bool
@@ -150,7 +150,7 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 		hooks.AfterWrite(tmp)
 	}
 	t1 := time.Now()
-	if err := ops.SelfCheck(tmp); err != nil {
+	if err := ops.SelfCheck(ctx, tmp); err != nil {
 		RemoveTempGIW(ops, tmp)
 		return ph, fmt.Errorf("self-check: %w", err)
 	}
@@ -210,14 +210,14 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 	// one layer, byte-identical to the resident transcode. A LoRA merge, and a family whose loader does not stream yet, take
 	// the resident transcode instead.
 	body := func(w io.Writer) (int64, error) {
-		return ops.ResidentDirBody(w, dir, lora, quant, embedInt4, target, id)
+		return ops.ResidentDirBody(ctx, w, dir, lora, quant, embedInt4, target, id)
 	}
 	if lora == "" {
 		body = func(w io.Writer) (int64, error) {
 			n, serr := ops.StreamDir(ctx, dir, w, quant, embedInt4, target, id)
 			if ops.IsDirNoStream(serr) && n == 0 {
 				logs.Infof("prequant: streams: no (%v); building it resident", serr)
-				return ops.ResidentDirBody(w, dir, lora, quant, embedInt4, target, id)
+				return ops.ResidentDirBody(ctx, w, dir, lora, quant, embedInt4, target, id)
 			}
 			return n, serr
 		}
@@ -237,7 +237,7 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 		hooks.AfterWrite(tmp)
 	}
 	t1 := time.Now()
-	if err := ops.SelfCheck(tmp); err != nil {
+	if err := ops.SelfCheck(ctx, tmp); err != nil {
 		RemoveTempGIW(ops, tmp)
 		return ph, fmt.Errorf("self-check: %w", err)
 	}
@@ -468,7 +468,7 @@ func adoptLegacy(ops Ops, cache, legacy, src string) bool {
 	if _, err := os.Stat(cache); err == nil {
 		return false // a versioned file exists and was refused: it is rebuilt, not replaced by an older name
 	}
-	if !CacheNewer(ops, legacy, src) || ops.SelfCheck(legacy) != nil {
+	if !CacheNewer(ops, legacy, src) || ops.SelfCheck(context.Background(), legacy) != nil {
 		return false
 	}
 	if err := os.Link(legacy, cache); err != nil {
@@ -496,7 +496,7 @@ func CacheFresh(ops Ops, cache, src string) bool {
 	if !CacheNewer(ops, cache, src) {
 		return false
 	}
-	if err := ops.SelfCheck(cache); err != nil {
+	if err := ops.SelfCheck(context.Background(), cache); err != nil {
 		logs.Warnf("stream-weights: cache %s is newer than the source but does not "+
 			"load (%v) — rebuilding", filepath.Base(cache), err)
 		return false
