@@ -2213,6 +2213,12 @@
     "internal/runtime/families": [
       "decoder/config"
     ],
+    "internal/runtime/giwcodec": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/program"
+    ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
     ],

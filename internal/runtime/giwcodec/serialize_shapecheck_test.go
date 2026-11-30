@@ -1,4 +1,4 @@
-package decoder
+package giwcodec
 
 import (
 	"strings"
@@ -7,7 +7,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
-	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // TestValidateShapes_catchesArchMismatch is the break-it-first gate for audit C-06:
@@ -23,7 +23,7 @@ func TestValidateShapes_catchesArchMismatch(t *testing.T) {
 		VocabSize: vocab, HiddenDim: hidden, NumHeads: nH, NumKVHeads: nKV, HeadDim: hd,
 		IntermediateDim: inter,
 		NumLayers:       1, // one layer in the bundle below; the C-06 layer-count check needs them to agree
-		MoE:             &MoEConfig{NumExperts: nE, TopK: 2, IntermediateDim: moeInter},
+		MoE:             &program.MoEConfig{NumExperts: nE, TopK: 2, IntermediateDim: moeInter},
 	}
 	f := func(rows, cols int) linalg.WeightMat {
 		return linalg.WrapF32(make([]float32, rows*cols), rows, cols)
@@ -40,7 +40,7 @@ func TestValidateShapes_catchesArchMismatch(t *testing.T) {
 		}
 	}
 	// The honest bundle passes.
-	if e := giwcodec.ValidateShapes(good(), arch); e != nil {
+	if e := ValidateShapes(good(), arch); e != nil {
 		t.Fatalf("valid bundle rejected: %v", e)
 	}
 	// Each tampered dimension must be caught.
@@ -73,7 +73,7 @@ func TestValidateShapes_catchesArchMismatch(t *testing.T) {
 	} {
 		w := good()
 		tc.mutate(w)
-		e := giwcodec.ValidateShapes(w, arch)
+		e := ValidateShapes(w, arch)
 		if e == nil {
 			t.Errorf("%s: not rejected", tc.name)
 			continue
@@ -114,7 +114,7 @@ func TestValidateShapes_gemma4PLE(t *testing.T) {
 			PerLayerProjNorm:   make([]float32, pleDim),
 		}
 	}
-	if e := giwcodec.ValidateShapes(good(), arch); e != nil {
+	if e := ValidateShapes(good(), arch); e != nil {
 		t.Fatalf("valid gemma4 PLE bundle rejected: %v", e)
 	}
 	for _, tc := range []struct {
@@ -128,7 +128,7 @@ func TestValidateShapes_gemma4PLE(t *testing.T) {
 	} {
 		w := good()
 		tc.mutate(w)
-		e := giwcodec.ValidateShapes(w, arch)
+		e := ValidateShapes(w, arch)
 		if e == nil {
 			t.Errorf("%s: not rejected", tc.name)
 			continue
@@ -156,16 +156,16 @@ type shapeCase struct {
 	want   string
 }
 
-// requireRefused checks good passes validateShapes and each case fails it with a *SerializeError naming its tensor.
+// requireRefused checks good passes ValidateShapes and each case fails it with a *SerializeError naming its tensor.
 func requireRefused(t *testing.T, arch *darch.Architecture, good func() *darch.Weights, cases []shapeCase) {
 	t.Helper()
-	if e := giwcodec.ValidateShapes(good(), arch); e != nil {
+	if e := ValidateShapes(good(), arch); e != nil {
 		t.Fatalf("valid bundle rejected: %v", e)
 	}
 	for _, tc := range cases {
 		w := good()
 		tc.mutate(w)
-		e := giwcodec.ValidateShapes(w, arch)
+		e := ValidateShapes(w, arch)
 		if e == nil {
 			t.Errorf("%s: not rejected", tc.name)
 			continue
@@ -181,7 +181,7 @@ func requireRefused(t *testing.T, arch *darch.Architecture, good func() *darch.W
 func TestValidateShapes_colsAndMandatoryProjections(t *testing.T) {
 	arch := &darch.Architecture{
 		VocabSize: 32, HiddenDim: 8, NumHeads: 2, NumKVHeads: 1, HeadDim: 4, IntermediateDim: 16, NumLayers: 1,
-		MoE: &MoEConfig{NumExperts: 4, TopK: 2, IntermediateDim: 12, SharedIntermediateDim: 12},
+		MoE: &program.MoEConfig{NumExperts: 4, TopK: 2, IntermediateDim: 12, SharedIntermediateDim: 12},
 	}
 	h, q, kv, ffn, moeI := 8, 8, 4, 16, 12
 	good := func() *darch.Weights {
@@ -326,7 +326,7 @@ func TestValidateShapes_gemma4MoEAndPLEComplete(t *testing.T) {
 	vec := func() []float32 { return make([]float32, h) }
 	moeArch := &darch.Architecture{
 		VocabSize: 32, HiddenDim: h, NumHeads: 2, NumKVHeads: 1, HeadDim: 4, IntermediateDim: ffn, NumLayers: 1,
-		MoE:    &MoEConfig{NumExperts: nE, TopK: 2, IntermediateDim: moeI},
+		MoE:    &program.MoEConfig{NumExperts: nE, TopK: 2, IntermediateDim: moeI},
 		Gemma4: &archparts.Gemma4Params{GlobalHeadDim: 4, GlobalRotaryDim: 4},
 	}
 	moeGood := func() *darch.Weights {
