@@ -25,10 +25,6 @@ func wmBytes(w *linalg.WeightMat) int64 { return wbuild.WMBytes(w) }
 
 func matmulQuant(base quantMode, name string) quantMode { return wbuild.MatmulQuant(base, name) }
 
-func forRowRanges(rows, stride, minChunk, workers int, newReader func() rowReader, work func(lo, hi int, read rowReader) error) error {
-	return wbuild.ForRowRanges(rows, stride, minChunk, workers, newReader, work)
-}
-
 func parseQuantConfig(raw json.RawMessage) (*quant.Config, error) { return quant.ParseConfig(raw) }
 
 func loadFusedExperts(st *embed.SafetensorsFile, gateUpName, downName string, nExpert, inter, hidden int, quant quantMode, needCanonical, skipRow4 bool, sink *giwWriter) ([]archparts.ExpertWeights, error) {
@@ -56,10 +52,6 @@ func forExperts(n int, sink *giwWriter, one func(e int) error) error {
 func streamLayers(w *darch.Weights, arch *darch.Architecture, sink *giwWriter, load func(i int) error) error {
 	return wbuild.StreamLayers(w, arch, &sink.StreamWriter, load)
 }
-
-func wantsRow4Fallback(backendName string) bool { return wbuild.WantsRow4Fallback(backendName) }
-
-func isBatchedProjTensor(name string) bool { return wbuild.IsBatchedProjTensor(name) }
 
 func repackForDecode(sink *giwWriter) bool {
 	if sink == nil {
