@@ -11,9 +11,9 @@ import (
 )
 
 // residentModel is what BuildResident and its helpers read of a model: exactly the methods they call, the slot pricing's
-// (slotModel) among them. *decoder.Model satisfies it; BuildResident takes the registry's *decoder.Model and passes it on as
-// this. TestResidentModel_everyMethodIsCalled fails on a method no production code calls through it, so a method goes when
-// its last call does. A new read the build needs is added here, not by taking *decoder.Model again.
+// (slotModel) among them. *decoder.Model satisfies it. BuildResident takes the registry's *decoder.Model, calls nothing on
+// it and passes it on as this, so a new read the build needs is added here. TestResidentModel_everyMethodIsCalled holds
+// both halves: a method no production code calls through the interface, or a call BuildResident makes on m itself, is red.
 type residentModel interface {
 	slotModel
 

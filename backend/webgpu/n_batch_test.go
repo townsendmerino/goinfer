@@ -175,6 +175,38 @@ func TestResidentModel_everyMethodIsCalled(t *testing.T) {
 	for _, m := range uncalled {
 		t.Errorf("%s is declared on a model interface but no production code calls it through one: drop it", m)
 	}
+	if direct := directModelCalls(files, "BuildResident"); len(direct) > 0 {
+		t.Errorf("BuildResident calls %v on its *decoder.Model directly: read it through residentModel (add the method there)", direct)
+	}
+}
+
+// directModelCalls lists the methods the named function calls on its parameter m.
+func directModelCalls(files []*ast.File, fn string) []string {
+	var out []string
+	found := false
+	for _, af := range files {
+		for _, d := range af.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Name.Name != fn || fd.Body == nil {
+				continue
+			}
+			found = true
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if ce, ok := n.(*ast.CallExpr); ok {
+					if se, ok := ce.Fun.(*ast.SelectorExpr); ok {
+						if id, ok := se.X.(*ast.Ident); ok && id.Name == "m" {
+							out = append(out, se.Sel.Name)
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	if !found {
+		return []string{"(" + fn + " not found: this guard is watching nothing)"}
+	}
+	return out
 }
 
 // TestResidentModel_scanGoesRed is the scan's plant: a declared method nobody calls is reported, and one called through each
@@ -204,6 +236,12 @@ func k(o other) int { return o.Unused() }
 	_, uncalled := uncalledModelMethods([]*ast.File{af})
 	if !slices.Equal(uncalled, []string{"residentModel.Unused"}) {
 		t.Fatalf("plant: uncalled = %v, want [residentModel.Unused]", uncalled)
+	}
+	if got := directModelCalls([]*ast.File{af}, "k"); got != nil {
+		t.Fatalf("plant: k calls nothing on an m, got %v", got)
+	}
+	if got := directModelCalls([]*ast.File{af}, "f"); !slices.Equal(got, []string{"A"}) {
+		t.Fatalf("plant: f calls A on m, got %v", got)
 	}
 }
 

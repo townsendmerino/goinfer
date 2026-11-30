@@ -275,11 +275,6 @@ func deltaNetOpParams(m residentModel) (betaScale, oNormEps float32, err error) 
 // BuildResident builds a resident DecodeRunner from m, or (nil,false,nil) when
 // the arch is ineligible / a projection is f32 (caller uses the staged path).
 func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool, error) {
-	return b.buildResident(m)
-}
-
-// buildResident is BuildResident over the methods it reads (residentModel).
-func (b *webgpuBackend) buildResident(m residentModel) (resident.Forward, bool, error) {
 	if err := staticResidentDecline(m); err != nil {
 		return nil, false, err
 	}
