@@ -303,6 +303,106 @@ func TestMetalBuildResident_nonFittingMoEPagesByDefault(t *testing.T) {
 	}
 }
 
+// TestMetalBuildResident_aCacheOfEveryExpertIsTheResident: a Metal build whose expert slots reach the expert count does not page;
+// it stacks every expert, which is the resident load, and on a heap load (not a mapped .giw) that holds the experts' host copy
+// too. So the guard prices a slot count at or above the expert count as the unpaged load, and the auto-sizer stops one under the
+// expert count when that load does not fit. A heap-loaded tiny MoE (8 experts), its context pinned, at a budget between the
+// paged price at 8 slots and the resident price: the default and --moe-cache-experts page at 7 slots, an explicit
+// --moe-cache-slots 8 declines on the memory guard, and 7 pages at 7; every load built is within the budget at the guard's
+// price of what it built. fit's plan of the same heap load (decoder.Model.MetalLoadPlan) caps the cache at 7 too. With room
+// for every expert, --moe-cache-experts still stacks them, unpaged, as it always has.
+func TestMetalBuildResident_aCacheOfEveryExpertIsTheResident(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	dir := t.TempDir()
+	writeMoEIdentical(t, dir, genTinyWeights(rand.New(rand.NewSource(5))))
+	const ctx, roomy = 256, int64(1) << 40
+	load := func(o decoder.Options, budget int64) *decoder.Model {
+		t.Helper()
+		defer func(was int64) { metalMemoryCeilingForTest = was }(metalMemoryCeilingForTest)
+		metalMemoryCeilingForTest = budget
+		defer decoder.SetMemoryProbeForTest("metal", budget, true)()
+		o.Quant, o.Backend, o.ResidentContext = "int4", "metal", ctx
+		m, err := decoder.Load(dir, o) // a test binary loads a directory onto the heap
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { m.Close() })
+		return m
+	}
+	// built is m's expert slots a layer (0: unpaged; -1: not on Metal) and the guard's price of what was built.
+	built := func(m *decoder.Model) (int, int64) {
+		a, ok := m.ResidentForwardForTest().(*metalResident)
+		if !ok {
+			return -1, 0
+		}
+		if a.r.moe != nil && a.r.moe.paged {
+			return a.r.moe.slots, residentNeedBytesAt(m, metalCtxPlan{}, a.r.moe.slots)
+		}
+		return 0, residentNeedBytesAt(m, metalCtxPlan{}, 0)
+	}
+	full := load(decoder.Options{}, roomy)
+	resident, pagedAll := residentNeedBytesAt(full, metalCtxPlan{}, 0), residentNeedBytesAt(full, metalCtxPlan{}, tmExperts)
+	if pagedAll >= resident {
+		t.Fatalf("the heap fixture's price at %d paged slots (%d B) is not under its resident price (%d B): the cases prove nothing",
+			tmExperts, pagedAll, resident)
+	}
+	budget := pagedAll + (resident-pagedAll)/2
+	for _, c := range []struct {
+		name string
+		o    decoder.Options
+		want int
+	}{
+		{"the default", decoder.Options{MoECacheExpertsDefault: true}, tmExperts - 1},
+		{"--moe-cache-experts", decoder.Options{MoECacheExperts: true}, tmExperts - 1},
+		{"--moe-cache-slots 8", decoder.Options{MoECacheSlots: tmExperts}, -1},
+		{"--moe-cache-slots 7", decoder.Options{MoECacheSlots: tmExperts - 1}, tmExperts - 1},
+	} {
+		m := load(c.o, budget)
+		got, price := built(m)
+		if got != c.want {
+			t.Errorf("%s at %d B: built %d slots (0 unpaged, -1 not on Metal: %s), want %d", c.name, budget, got, m.ResidentDecline(), c.want)
+		}
+		if got >= 0 && price > budget {
+			t.Errorf("%s at %d B: built a load the guard prices at %d B", c.name, budget, price)
+		}
+		if got < 0 && !strings.Contains(m.ResidentDecline(), residentMemoryDeclinePrefix) {
+			t.Errorf("%s: declined on %q, want the memory guard's reason", c.name, m.ResidentDecline())
+		}
+	}
+	pm := load(decoder.Options{MoECacheExpertsDefault: true}, roomy) // the heap load in Metal's layout, which the plan reads
+	if pl := pm.MetalLoadPlan(budget, fit.PlanRequest{Ctx: ctx, CtxPinned: true}).Plan; pl.Placement != fit.PlacementExpertCached || pl.Slots != tmExperts-1 {
+		t.Errorf("fit's plan of the heap load at %d B: %s at %d slots; want expert-cached at %d (%s)", budget, pl.Placement, pl.Slots, tmExperts-1, pl.Reason)
+	}
+	if got, _ := built(load(decoder.Options{MoECacheExperts: true}, roomy)); got != 0 {
+		t.Errorf("with room for every expert, --moe-cache-experts built %d slots; want every expert stacked, unpaged", got)
+	}
+	// The same weights as a mapped metal .giw (how a Metal load opens a model by default, and how fit prices one) hold no host copy
+	// of the experts, so the resident never costs more than every expert paged: the stop one under the expert count cannot bind.
+	src, err := decoder.Load(dir, decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, err := decoder.SerializeWeightsForTarget(src.Weights(), "moe-tiny", decoder.GIWTargetMetal)
+	src.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "moe-tiny.int4.metal.giw")
+	if err := os.WriteFile(path, giw.Write(blob, nil), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gm, err := decoder.Load(path, decoder.Options{Quant: "int4", ResidentContext: ctx})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gm.Close()
+	if r, p := residentNeedBytesAt(gm, metalCtxPlan{}, 0), residentNeedBytesAt(gm, metalCtxPlan{}, tmExperts); r > p {
+		t.Errorf("the .giw's resident price %d B is over its price with every expert paged, %d B", r, p)
+	}
+}
+
 // TestMetalLoadPlan_followsTheBuild: fit's Metal line (decoder.Model.MetalLoadPlan) for a routed MoE is the load the build makes,
 // on the path serve takes: an unpinned context, the default KV slots (two asked, so their block tables raise the guard's price) and
 // --moe-cache-experts left at its default or given as =false. A tiny MoE with a wide window, as a metal .giw. At each budget the

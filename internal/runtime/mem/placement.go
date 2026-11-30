@@ -44,6 +44,10 @@ type DeviceLoad struct {
 	// AutoSlotsMax is the most expert slots a layer the backend's cache takes when it sizes itself (Metal's,
 	// memprice.MetalAutoMoESlotsMax), so a plan that chooses the count stops there too; 0 for none. PlanRequest.Slots is not capped.
 	AutoSlotsMax int
+	// CacheBelowExperts says a cache of every expert is the backend's resident load (Metal's: its build stacks every expert when the
+	// slots reach the count, host copy and all), so a cache that pages holds at most NExperts-1 and an explicit request for every
+	// expert is the resident, which the plan has already found does not fit.
+	CacheBelowExperts bool
 
 	CtxCeiling int // a fixed context cap past which the backend allocates nothing more (0 for none)
 	// CtxStep is the grid a shrunk context stays on (Metal allocates KV in 8-position steps; 1 elsewhere). CtxSearch makes the
@@ -247,6 +251,13 @@ func solvePlacement(l DeviceLoad, req PlanRequest, m Machine, pol Policy, withRe
 	perExpert := l.ExpertBytesFull / int64(l.NExperts) // at least 1: unpriced experts declined above
 	room := free - (fixed - paged) - l.StateBytes - l.FixedSlack - l.HostFixed - kv - req.ExtraBytes
 	most, capNote := l.NExperts, "" // the slots taken when the room holds more: every expert, an explicit request, or the backend's own cap
+	if l.CacheBelowExperts {
+		if req.Slots >= l.NExperts {
+			return decline("%d expert slots a layer hold all %d experts, which on %s is the resident load, and it does not fit %s free",
+				req.Slots, l.NExperts, l.Backend, GiB(free))
+		}
+		most = l.NExperts - 1
+	}
 	switch {
 	case req.Slots > 0:
 		most = min(most, req.Slots) // an explicit, smaller request is honoured even if more would fit
