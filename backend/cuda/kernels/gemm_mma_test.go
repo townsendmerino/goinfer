@@ -4,6 +4,7 @@ package kernels
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"strconv"
@@ -272,8 +273,16 @@ func tc80Kernels(t *testing.T) (cx *gc.Context, fnRN, fnMMA *gc.Function, mod *g
 		t.Skipf("primary ctx: %v", err)
 	}
 	t.Cleanup(func() { cx.Close() })
+	major, minor, err := dev.ComputeCapability()
+	if err != nil {
+		t.Fatalf("compute capability: %v", err)
+	}
+	if major < 8 {
+		t.Skipf("gemm_w4a8_tc80 targets compute_80; this device is %d.%d", major, minor)
+	}
+	// From 8.0 the module must load: a failure here is a broken module, not a device that cannot take it.
 	if mod, err = cx.LoadModule(gemmTC80PTX); err != nil {
-		t.Skipf("gemm_w4a8_tc80 does not load on this device (compute_80 PTX): %v", err)
+		t.Fatalf("gemm_w4a8_tc80 does not load on a compute %d.%d device: %v", major, minor, err)
 	}
 	load := func(ptx []byte, name string) *gc.Function {
 		m, err := cx.LoadModule(ptx)
@@ -343,9 +352,16 @@ func checkTC80(t *testing.T, bg context.Context, cx *gc.Context, st *gc.Stream, 
 	for i := range init {
 		init[i] = float32(i%97)/97 - 0.5
 	}
-	dRN, dTC, dMMA := mustAlloc[float32](t, cx, M*N), mustAlloc[float32](t, cx, M*N), mustAlloc[float32](t, cx, M*N)
-	defer func() { dRN.Close(); dTC.Close(); dMMA.Close() }()
-	for _, d := range []*gc.Buffer[float32]{dRN, dTC, dMMA} {
+	dRN, dTC := mustAlloc[float32](t, cx, M*N), mustAlloc[float32](t, cx, M*N)
+	defer func() { dRN.Close(); dTC.Close() }()
+	outs := []*gc.Buffer[float32]{dRN, dTC}
+	var dMMA *gc.Buffer[float32]
+	if M >= 16 { // gemm_w4a8_mma serves from 16 rows
+		dMMA = mustAlloc[float32](t, cx, M*N)
+		defer dMMA.Close()
+		outs = append(outs, dMMA)
+	}
+	for _, d := range outs {
 		if e := copyHtoD(bg, d, init); e != nil {
 			t.Fatalf("%s M=%d: upload: %v", name, M, e)
 		}
@@ -365,10 +381,13 @@ func checkTC80(t *testing.T, bg context.Context, cx *gc.Context, st *gc.Stream, 
 		t.Fatalf("sync: %v", e)
 	}
 	ref, got, old := make([]float32, M*N), make([]float32, M*N), make([]float32, M*N)
-	for _, cp := range []struct {
+	for i, cp := range []struct {
 		h []float32
 		d *gc.Buffer[float32]
 	}{{ref, dRN}, {got, dTC}, {old, dMMA}} {
+		if i == 2 && dMMA == nil {
+			break
+		}
 		if e := gc.CopyDtoH(bg, cp.h, cp.d); e != nil {
 			t.Fatalf("%s M=%d: download: %v", name, M, e)
 		}
@@ -443,7 +462,7 @@ func TestGemmTC80_speed(t *testing.T) {
 			{"attn q+gate", 12288, 5120},
 			{"attn k / v", 1024, 5120},
 		} {
-			load := benchBoxState()
+			load := benchBoxState(cx)
 			copies := max(2, (gemmBenchColdBytes+sh.N*sh.K/2-1)/(sh.N*sh.K/2))
 			cases := make([]*tc80Case, copies)
 			for i := range cases {
@@ -488,8 +507,13 @@ func TestGemmTC80_speed(t *testing.T) {
 // kernels run beside, so no timed launch finds its weights cached.
 const gemmBenchColdBytes = 256 << 20
 
-// benchBoxState is the load average and free memory a timed cell starts under, for its record ("" parts where /proc has none).
-func benchBoxState() string {
+// benchBoxState is the load average, free host memory and free device memory a timed cell starts under, for its record (""
+// parts where /proc or the driver has none).
+func benchBoxState(cx *gc.Context) string {
+	gpu := ""
+	if free, total, err := cx.MemInfo(); err == nil {
+		gpu = fmt.Sprintf(", device %.1f of %.1f GiB free", float64(free)/(1<<30), float64(total)/(1<<30))
+	}
 	la, _ := os.ReadFile("/proc/loadavg")
 	free := ""
 	if mi, err := os.ReadFile("/proc/meminfo"); err == nil {
@@ -501,7 +525,7 @@ func benchBoxState() string {
 	}
 	f := strings.Fields(string(la))
 	if len(f) > 0 {
-		return "load " + f[0] + ", " + free + " available"
+		return "load " + f[0] + ", " + free + " available" + gpu
 	}
-	return free + " available"
+	return free + " available" + gpu
 }

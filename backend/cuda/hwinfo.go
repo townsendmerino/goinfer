@@ -45,3 +45,21 @@ func cudaHardwareInfo() []string {
 	}
 	return out
 }
+
+// computeAtLeast reports whether r's device is of compute capability major.minor or newer; false when the driver cannot say.
+func (r *cudaResident) computeAtLeast(major, minor int) bool {
+	d := r.dev.Context().Device()
+	maj, e1 := d.Attribute(gc.DeviceAttributeComputeCapabilityMajor)
+	min, e2 := d.Attribute(gc.DeviceAttributeComputeCapabilityMinor)
+	return e1 == nil && e2 == nil && (maj > major || maj == major && min >= minor)
+}
+
+// tc80Module compiles gemm_w4a8_tc80's module on a device of compute capability 8.0 or newer. Its PTX targets compute_80, so an
+// older device is not asked to JIT it at all; false there, and where the module does not compile.
+func (r *cudaResident) tc80Module() (Library, bool) {
+	if !r.computeAtLeast(8, 0) {
+		return Library{}, false
+	}
+	m, err := r.dev.CompileLibrary(gemmTC80PTX)
+	return m, err == nil
+}

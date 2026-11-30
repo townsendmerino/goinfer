@@ -104,8 +104,11 @@ func TestGemmTC80_dispatchThroughPrefill(t *testing.T) {
 	if !ok {
 		t.Skipf("not CUDA-resident (%T)", m.ResidentForwardForTest())
 	}
-	if rf.bGemmTC64 == (Pipeline{}) {
-		t.Skip("gemm_w4a8_tc80 is not bound on this device (below sm_80, or the fast GEMM is off)")
+	if !rf.computeAtLeast(8, 0) {
+		t.Skip("gemm_w4a8_tc80 targets compute_80; this device is older")
+	}
+	if rf.bGemmTC64 == (Pipeline{}) { // from 8.0 the tiles must bind: a failure is a broken module, not a device that cannot take it
+		t.Fatalf("gemm_w4a8_tc80 is not bound on a compute 8.0+ device (fast GEMM %v)", rf.fastGemm)
 	}
 	if rf.bGemmMMA != (Pipeline{}) {
 		t.Error("gemm_w4a8_mma is bound beside gemm_w4a8_tc80, which replaces it")

@@ -360,9 +360,9 @@ func (s *buildState) bindFastPrefill(r *cudaResident, m *decoder.Model) {
 		// loader closure, like every pipeline here: TestPipelineLint_boundKernelsAreLaunched reads a plain `r.F = pl` as a launch
 		// with no binding, i.e. a nil-pipeline dispatch.
 		if r.fastGemm {
-			// gemm_w4a8_tc80 first: compute_80 PTX, which the driver refuses to JIT for an older device, leaving its four pipelines
-			// zero. All four or none: a pass of any width must find its tile.
-			if tmod, e8 := r.dev.CompileLibrary(gemmTC80PTX); e8 == nil {
+			// gemm_w4a8_tc80 first, where its module compiles (tc80Module). All four tiles or none: a pass of any width must find
+			// its tile.
+			if tmod, ok := r.tc80Module(); ok {
 				var tiles [4]Pipeline
 				ok := true
 				for i, name := range []string{"gemm_w4a8_tc80_bm16", "gemm_w4a8_tc80_bm32", "gemm_w4a8_tc80_bm48", "gemm_w4a8_tc80_bm64"} {
