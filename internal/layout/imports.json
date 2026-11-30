@@ -2230,6 +2230,7 @@
     ],
     "internal/runtime/memprice": [
       "decoder/arch",
+      "internal/runtime/archparts",
       "internal/runtime/mem",
       "internal/runtime/program"
     ],
