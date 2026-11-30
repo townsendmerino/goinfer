@@ -42,16 +42,6 @@ func ggufConfig(g *embed.GGUFFile) (*Config, error) {
 	return cfg, err
 }
 
-// The metadata ceilings, ggufconfig's, which validateConfigBounds also holds a config.json to.
-const (
-	maxGGUFLayers       = ggufconfig.MaxLayers
-	maxGGUFHidden       = ggufconfig.MaxHidden
-	maxGGUFHeads        = ggufconfig.MaxHeads
-	maxGGUFVocabSize    = ggufconfig.MaxVocabSize
-	maxGGUFExperts      = ggufconfig.MaxExperts
-	maxGGUFIntermediate = ggufconfig.MaxIntermediate
-)
-
 // loadGGUFWeights parses a .gguf file and builds the weight bundle, mapping
 // llama.cpp tensor names to the descriptor and un-permuting q/k.
 func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, skipRow4 bool, abort <-chan struct{}) (*darch.Weights, error) {

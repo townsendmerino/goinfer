@@ -242,11 +242,11 @@ SCANS = [
     # decoder's config tests exercise decoder/config through decoder's wrappers (loadConfig, resolveEOSIDs) and real fixtures, so an
     # edit in decoder/config runs them; touched.py alone would run only decoder/config's own tests (where Config's validator tests live).
     *[Scan("decoder", n, NT("decoder/config")) for n in (
-        "TestValidateConfigBounds_hostileCountsAreRefusedBeforeAllocation", "FuzzLoadConfig",
-        "TestConfigSnapshot_M23", "TestLagunaArchitecture_realConfigs",
+        "FuzzLoadConfig", "TestConfigSnapshot_M23",
         "TestRecommendedSampling_sources", "TestQwen3ASR_loadedModelDoesNotStopOnIDZero")],
     # The family adapters' config tests read real fixtures through decoder/config.Load.
     *[Scan("internal/runtime/families", n, NT("decoder/config")) for n in (
+        "TestValidateConfigBounds_hostileCountsAreRefusedBeforeAllocation", "TestLagunaArchitecture_realConfigs",
         "TestMellum21_configResolves", "TestNemotronH_attentionHeadDim")],
     # The parity key's and the program fingerprints' guards: Config and the program's types, methods and constants are builders or
     # core files of every family, in packages whose own tests touched.py would run alone.

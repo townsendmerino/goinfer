@@ -1,7 +1,6 @@
-package decoder
+package families
 
 import (
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"testing"
 )
 
@@ -24,12 +23,12 @@ func TestQwen3Next_descriptor(t *testing.T) {
 	tp := true
 	cfg.NormTopKProb = &tp
 
-	arch, schema, err := resolveArchitecture(cfg)
+	arch, schema, err := Resolve(cfg)
 	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
-	if schema != &families.Qwen35TensorSchema {
-		t.Errorf("schema = %p, want &families.Qwen35TensorSchema (rides the existing qwen3_5_moe loader, no new schema)", schema)
+	if schema != &Qwen35TensorSchema {
+		t.Errorf("schema = %p, want &Qwen35TensorSchema (rides the existing qwen3_5_moe loader, no new schema)", schema)
 	}
 	if arch.Qwen35 == nil {
 		t.Fatal("arch.qwen35 is nil — DeltaNet params not populated")
@@ -116,7 +115,7 @@ func TestQwen3Next_flatRopeNoRopeParameters(t *testing.T) {
 	if len(cfg.RopeParameters) != 0 {
 		t.Fatalf("test setup: RopeParameters should be empty, got %d bytes", len(cfg.RopeParameters))
 	}
-	if _, _, err := resolveArchitecture(cfg); err != nil {
-		t.Fatalf("resolveArchitecture with no rope_parameters (the real config's shape) should succeed via the flat path, got: %v", err)
+	if _, _, err := Resolve(cfg); err != nil {
+		t.Fatalf("Resolve with no rope_parameters (the real config's shape) should succeed via the flat path, got: %v", err)
 	}
 }
