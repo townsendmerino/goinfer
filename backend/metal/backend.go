@@ -89,6 +89,9 @@ func (b *metalBackend) BuildResident(m *decoder.Model) (rf dresident.Forward, ok
 	if ctx, _ := resolveMetalCtxCap(m, plan); ctx < from || m.ExtraResidentBytes() > 0 {
 		logs.InfoText(metalKVPlanLine(res.kvSlotCount(), ctx, from, m.ExtraResidentBytes()))
 	}
+	if line := expertCacheLine(m, plan, res); line != "" {
+		logs.InfoText(line)
+	}
 	return b.resident, true, nil
 }
 
@@ -144,10 +147,30 @@ func residentPreBuild(m *decoder.Model) (plan metalCtxPlan, from int, err error)
 		if why := residentMemoryDecline(m, plan); why != "" && !shrinkCtxToFit(m, &plan) {
 			return plan, from, decoder.DeclineResident("%s", why)
 		}
-		logs.Infof("metal: this model's routed experts do not fit resident, so the expert cache pages them at %d slots a layer "+
-			"(--moe-cache-experts=false declines to the CPU instead)", metalMoESlotsFromEnv(m, plan))
 	}
 	return plan, from, nil
+}
+
+// expertCacheLine is the load's line for a build that pages its routed experts: the slots a layer and why it pages. "" when
+// every expert is resident.
+func expertCacheLine(m *decoder.Model, plan metalCtxPlan, r *resident) string {
+	slots := 0
+	switch {
+	case r.moe != nil && r.moe.paged:
+		slots = r.moe.slots
+	case r.g4moe != nil && r.g4moe.paged:
+		slots = r.g4moe.slots
+	default:
+		return ""
+	}
+	why := "--moe-cache-experts"
+	switch {
+	case m.MoECacheSlotsRequest() > 0:
+		why = "--moe-cache-slots"
+	case plan.pageMoE:
+		why = "every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead"
+	}
+	return fmt.Sprintf("metal: expert cache: %d slots a layer, the misses staged in per token (%s)\n", slots, why)
 }
 
 // pageMoEByDefault reports whether a load whose resident does not fit pages its routed experts instead of declining: the model
