@@ -24,7 +24,7 @@ func gbWriteGIW(t *testing.T, m *Model, path string, f32Form bool) {
 		t.Fatal(err)
 	}
 	werr := giw.WriteStream(f, nil, func(w io.Writer) (int64, error) {
-		return giwcodec.SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone, giwF32Kind1ForTest, f32Form)
+		return giwcodec.SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone, false, f32Form)
 	})
 	if cerr := f.Close(); werr == nil {
 		werr = cerr

@@ -27,10 +27,11 @@ var gemma2Tiny = []string{"gemma2-tiny", "gemma2-hd-tiny"}
 // logit cosine over 16 positions and the resident's reported cap. capOff removes the attention softcap from BOTH sides.
 func gemma2TinyCosine(t *testing.T, fx, quant string, capOff bool) (worst float64, capReported float32) {
 	t.Helper()
-	was := decoder.SetAttnSoftcapOffForTest(capOff)
-	defer decoder.SetAttnSoftcapOffForTest(was)
 	ckpt := filepath.Join("../../testdata", fx)
-	mRes, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: quant})
+	resOpts, cpuOpts := decoder.Options{Backend: "cuda", Quant: quant}, decoder.Options{Backend: "cpu", Quant: quant}
+	decoder.SetAttnSoftcapOffForTest(&resOpts, capOff)
+	decoder.SetAttnSoftcapOffForTest(&cpuOpts, capOff)
+	mRes, err := decoder.Load(ckpt, resOpts)
 	if err != nil {
 		t.Fatalf("load cuda: %v", err)
 	}
@@ -39,7 +40,7 @@ func gemma2TinyCosine(t *testing.T, fx, quant string, capOff bool) (worst float6
 	if rf == nil {
 		t.Fatalf("%s at %s did not go resident: decode path %q; decline: %s", fx, quant, mRes.DecodePath(), mRes.ResidentDecline())
 	}
-	mCPU, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+	mCPU, err := decoder.Load(ckpt, cpuOpts)
 	if err != nil {
 		t.Fatalf("load cpu: %v", err)
 	}

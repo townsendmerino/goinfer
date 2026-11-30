@@ -27,9 +27,6 @@ type SerializeError = giwcodec.SerializeError
 
 var errCopiedF32Bundle = giwcodec.ErrCopiedF32Bundle
 
-// giwF32Kind1ForTest forces f32 weight matrices to be written and accepted as kind 1 (copied f32).
-var giwF32Kind1ForTest bool
-
 // giwWriter wraps wbuild.StreamWriter so decoder/session_giwkv.go can attach snapshot helpers.
 type giwWriter struct {
 	wbuild.StreamWriter
@@ -48,32 +45,35 @@ type giwReader struct {
 
 // SerializeWeights writes the resident weight bundle to a flat little-endian blob.
 func SerializeWeights(w *darch.Weights, id string) ([]byte, error) {
-	return giwcodec.SerializeWeights(w, id, giwF32Kind1ForTest, false)
+	return giwcodec.SerializeWeights(w, id, false, false)
 }
 
 // SerializeWeightsTo streams the weight bundle directly to out.
 func SerializeWeightsTo(out io.Writer, w *darch.Weights, id string) (int64, error) {
-	return giwcodec.SerializeWeightsTo(out, w, id, giwF32Kind1ForTest, false)
+	return giwcodec.SerializeWeightsTo(out, w, id, false, false)
 }
 
 // SerializeWeightsForTarget is SerializeWeights for a single target consumer.
 func SerializeWeightsForTarget(w *darch.Weights, id string, target GIWTarget) ([]byte, error) {
-	return giwcodec.SerializeWeightsForTarget(w, id, target, giwF32Kind1ForTest, false)
+	return giwcodec.SerializeWeightsForTarget(w, id, target, false, false)
 }
 
 // SerializeWeightsToForTarget streams a target-aware weight bundle directly to out.
 func SerializeWeightsToForTarget(out io.Writer, w *darch.Weights, id string, target GIWTarget) (int64, error) {
-	return giwcodec.SerializeWeightsToForTarget(out, w, id, target, giwF32Kind1ForTest, false)
+	return giwcodec.SerializeWeightsToForTarget(out, w, id, target, false, false)
 }
 
 // LoadSerializedWeights reconstructs a *Weights from a SerializeWeights blob.
 func LoadSerializedWeights(data []byte) (*darch.Weights, error) {
-	return giwcodec.LoadSerializedWeights(data, giwF32Kind1ForTest)
+	return giwcodec.LoadSerializedWeights(data, false)
 }
 
-func loadSerializedWeightsAbortable(data []byte, crcAlreadyVerified bool, beforeWalk func(*darch.Architecture), abort <-chan struct{}) (*darch.Weights, error) {
-	return giwcodec.LoadSerializedWeightsAbortable(data, crcAlreadyVerified, beforeWalk, abort, giwF32Kind1ForTest, ErrLoadAborted)
+func loadSerializedWeightsAbortable(data []byte, crcAlreadyVerified bool, beforeWalk func(*darch.Architecture), abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
+	return giwcodec.LoadSerializedWeightsAbortable(data, crcAlreadyVerified, beforeWalk, abort, giwF32Kind1(seams), ErrLoadAborted)
 }
+
+// giwF32Kind1 reports whether seams ask for f32 matrices in kind 1 (LoadSeams.GIWF32Kind1); seams may be nil.
+func giwF32Kind1(seams *loadSeams) bool { return seams != nil && seams.GIWF32Kind1 }
 
 func readGIWHeadReader(data []byte) (*giwReader, []byte, string, error) {
 	r, cfgJSON, baked, err := giwcodec.ReadHeadReader(data)

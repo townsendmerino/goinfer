@@ -8,7 +8,6 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
-	"sync/atomic"
 
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -563,15 +562,9 @@ func (m *Model) NormEps() float32 {
 // withResidency builds the GPU resident decoder if the backend supports it and
 // the arch is eligible, then returns m. A no-op for the CPU backend / ineligible
 // archs (m.resident stays nil → staged/CPU path). Called at every model-load site.
-// attnSoftcapOffForTest removes the attention-score softcap from every model loaded while it is set, on the CPU and on
-// a resident alike, before the resident is built: the real Gemma 2 gate (TestG2R_registered) measures its
-// softcap-off arm with it. Set only through SetAttnSoftcapOffForTest
-// (goinfer_testhooks).
-var attnSoftcapOffForTest atomic.Bool
-
 func (m *Model) withResidency() *Model {
 	defer m.releaseKQuantFile() // the q4k load's GGUF mapping is read by this build only (KQuantReader)
-	if attnSoftcapOffForTest.Load() {
+	if m.opts.attnSoftcapOff {
 		m.w.Arch.AttnLogitSoftcap = 0
 		m.prog = buildProgram(m.w.Arch, m.w.HasExperts) // the CPU reads the softcap from the program
 	}

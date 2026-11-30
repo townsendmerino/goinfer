@@ -61,13 +61,11 @@ func TestG2R_cuda(t *testing.T) {
 
 	quants := []string{"int8int8", "int4"}
 	for _, q := range quants {
-		was := decoder.SetAttnSoftcapOffForTest(true)
-		st := g2rLockstep(t, g2, q, seed2, 24, 0)
-		decoder.SetAttnSoftcapOffForTest(was)
+		st := g2rLockstep(t, g2, q, seed2, 24, 0, true)
 		say("B  %-8s softcap removed on both sides: min cosine %.6f, argmax %d/%d, NaN %d", q, st.minCos, st.exact, st.steps, st.nan)
 	}
 
-	ctrl := g2rLockstep(t, dense, "int8int8", g2rSeed(t, dense), 24, -1)
+	ctrl := g2rLockstep(t, dense, "int8int8", g2rSeed(t, dense), 24, -1, false)
 	say("control (dense 1.5B, int8int8): min cosine %.6f, argmax %d/%d", ctrl.minCos, ctrl.exact, ctrl.steps)
 	if ctrl.nan > 0 || ctrl.minCos < 0.95 || ctrl.exact*2 < ctrl.steps {
 		say("VOID: the control failed its 0.95 bar")
@@ -75,13 +73,13 @@ func TestG2R_cuda(t *testing.T) {
 	}
 	g3ref := map[string]g2rStats{}
 	for _, q := range quants {
-		g3ref[q] = g2rLockstep(t, g3path, q, g2rSeed(t, g3path), 24, -1)
+		g3ref[q] = g2rLockstep(t, g3path, q, g2rSeed(t, g3path), 24, -1, false)
 		say("Gemma 3 4B (%s): min cosine %.6f, argmax %d/%d", q, g3ref[q].minCos, g3ref[q].exact, g3ref[q].steps)
 	}
 
 	gPass, parked := true, false
 	for _, q := range quants {
-		st := g2rLockstep(t, g2, q, seed2, 24, 50)
+		st := g2rLockstep(t, g2, q, seed2, 24, 50, false)
 		pass := st.nan == 0 && st.minCos >= bar && st.exact*2 >= st.steps
 		say("G  %-8s softcap on both sides: min cosine %.6f, argmax %d/%d, NaN %d, worst near-tie %.3f%% -> %s", q, st.minCos, st.exact, st.steps, st.nan, st.worstTie*100, map[bool]string{true: "pass", false: "FAIL"}[pass])
 		gPass = gPass && pass
@@ -94,7 +92,7 @@ func TestG2R_cuda(t *testing.T) {
 	for _, q := range quants {
 		attnSoftcapDropForTest = true
 		stop := decoder.StartAttnScoreStatsForTest()
-		st := g2rLockstep(t, g2, q, seed2, 24, 0)
+		st := g2rLockstep(t, g2, q, seed2, 24, 0, false)
 		n, over, maxAbs := stop()
 		attnSoftcapDropForTest = false
 		fails := st.nan > 0 || st.minCos < bar || st.exact*2 < st.steps
@@ -137,10 +135,13 @@ func g2rSeed(t *testing.T, path string) []int {
 
 // g2rLockstep drives the CUDA resident and the CPU over the same tokens: the seed, then the CPU's greedy continuation, steps in all. The
 // CUDA side must be resident (a silent CPU fallback would pass every bar). wantCap is the cap the resident must carry for the arm, or
-// negative for no check.
-func g2rLockstep(t *testing.T, path, quant string, seed []int, steps int, wantCap float32) g2rStats {
+// negative for no check. softcapOff loads both sides without the attention softcap.
+func g2rLockstep(t *testing.T, path, quant string, seed []int, steps int, wantCap float32, softcapOff bool) g2rStats {
 	t.Helper()
-	mg, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: quant})
+	gOpts, cOpts := decoder.Options{Backend: "cuda", Quant: quant}, decoder.Options{Quant: quant}
+	decoder.SetAttnSoftcapOffForTest(&gOpts, softcapOff)
+	decoder.SetAttnSoftcapOffForTest(&cOpts, softcapOff)
+	mg, err := decoder.Load(path, gOpts)
 	if err != nil {
 		t.Fatalf("load (cuda) %s at %s: %v", path, quant, err)
 	}
@@ -154,7 +155,7 @@ func g2rLockstep(t *testing.T, path, quant string, seed []int, steps int, wantCa
 			t.Fatalf("VOID: the CUDA resident carries an attention cap of %v, this arm's is %v", got, wantCap)
 		}
 	}
-	mc, err := decoder.Load(path, decoder.Options{Quant: quant})
+	mc, err := decoder.Load(path, cOpts)
 	if err != nil {
 		t.Fatalf("load (cpu): %v", err)
 	}
@@ -211,9 +212,9 @@ func g2rLockstep(t *testing.T, path, quant string, seed []int, steps int, wantCa
 func g2rHookChanged(t *testing.T, path string, seed []int) bool {
 	t.Helper()
 	run := func(off bool) []float32 {
-		was := decoder.SetAttnSoftcapOffForTest(off)
-		defer decoder.SetAttnSoftcapOffForTest(was)
-		mc, err := decoder.Load(path, decoder.Options{Quant: "int4"})
+		opts := decoder.Options{Quant: "int4"}
+		decoder.SetAttnSoftcapOffForTest(&opts, off)
+		mc, err := decoder.Load(path, opts)
 		if err != nil {
 			t.Fatalf("load (cpu): %v", err)
 		}

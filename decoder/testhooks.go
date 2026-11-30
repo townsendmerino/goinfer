@@ -577,9 +577,9 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 	return out, nil
 }
 
-// SetAttnSoftcapOffForTest makes every model loaded while it is on load without its attention-score softcap, on the CPU
-// and on a resident alike (attnSoftcapOffForTest). It returns the previous setting.
-func SetAttnSoftcapOffForTest(on bool) (was bool) { return attnSoftcapOffForTest.Swap(on) }
+// SetAttnSoftcapOffForTest makes a load with o drop the model's attention-score softcap, on the CPU and on a resident
+// alike (Options.attnSoftcapOff).
+func SetAttnSoftcapOffForTest(o *Options, on bool) { o.attnSoftcapOff = on }
 
 // StartAttnScoreStatsForTest counts every attention score the CPU caps from now until the returned stop is called, and
 // stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap (attnScoreStatsForTest).
