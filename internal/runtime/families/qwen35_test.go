@@ -1,10 +1,10 @@
-package decoder
+package families
 
 import (
 	"encoding/json"
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // qwen35TestConfig builds the tiny-random qwen3_5_moe config that
@@ -41,11 +41,11 @@ func qwen35TestConfig() *Config {
 // geometry (GVA), the routed + shared MoE, QK-norm softmax layers, and partial
 // RoPE (rotary_dim = 0.25·head_dim).
 func TestResolveQwen35(t *testing.T) {
-	arch, schema, err := resolveArchitecture(qwen35TestConfig())
+	arch, schema, err := Resolve(qwen35TestConfig())
 	if err != nil {
-		t.Fatalf("resolveArchitecture(qwen3_5_moe): %v", err)
+		t.Fatalf("Resolve(qwen3_5_moe): %v", err)
 	}
-	if arch.Name != "qwen3_5_moe" || schema != &families.Qwen35TensorSchema {
+	if arch.Name != "qwen3_5_moe" || schema != &Qwen35TensorSchema {
 		t.Fatalf("wrong adapter: name=%q", arch.Name)
 	}
 
@@ -101,7 +101,7 @@ func TestResolveQwen35_rejectsBadConfig(t *testing.T) {
 	for name, mut := range cases {
 		cfg := qwen35TestConfig()
 		mut(cfg)
-		if _, _, err := resolveArchitecture(cfg); err == nil {
+		if _, _, err := Resolve(cfg); err == nil {
 			t.Errorf("%s: expected error, got nil", name)
 		}
 	}

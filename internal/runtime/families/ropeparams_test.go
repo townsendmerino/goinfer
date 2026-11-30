@@ -1,4 +1,4 @@
-package decoder
+package families
 
 import (
 	"encoding/json"
@@ -51,7 +51,7 @@ func TestRopeParameters_singleBaseArchs(t *testing.T) {
 			cfg.RoPEGlobalBase = 0
 			cfg.RopeParameters = ropeParams
 
-			a, _, err := resolveArchitecture(cfg)
+			a, _, err := Resolve(cfg)
 			if err != nil {
 				t.Fatalf("%s config with rope_parameters (transformers >=5.10 format) failed to load: %v\n"+
 					"Any %s checkpoint saved by a current transformers is unloadable.", c.arch, err, c.arch)
@@ -75,9 +75,9 @@ func TestRopeParameters_flatStillWins(t *testing.T) {
 	// A rope_parameters that disagrees: the flat field is already set, so it must win.
 	cfg.RopeParameters = json.RawMessage(`{"rope_theta": 10000.0, "rope_type": "default"}`)
 
-	a, _, err := resolveArchitecture(cfg)
+	a, _, err := Resolve(cfg)
 	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	if a.RoPEGlobalBase != 500000 {
 		t.Errorf("rope base = %v, want 500000 — the backfill clobbered an explicit flat rope_theta; "+
@@ -92,7 +92,7 @@ func TestRopeParameters_noneIsNoop(t *testing.T) {
 	cfg.ModelType = "llama"
 	cfg.RoPEGlobalBase = 0
 	cfg.RopeParameters = nil
-	if _, _, err := resolveArchitecture(cfg); err == nil {
+	if _, _, err := Resolve(cfg); err == nil {
 		t.Error("a config with NO rope config at all resolved successfully — the backfill has started " +
 			"inventing a base rather than filling in a declared one")
 	}

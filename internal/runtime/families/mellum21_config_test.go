@@ -1,4 +1,4 @@
-package decoder
+package families
 
 import (
 	"os"
@@ -13,14 +13,14 @@ import (
 // 2.1 differs from 2.0's config in two keys: eos_token_id 0 -> 28 and a new use_sliding_window:true (which mellum ignores; windowing comes
 // from layer_types). The architecture must resolve as before and the stop id must be <|im_end|>.
 func TestMellum21_configResolves(t *testing.T) {
-	dir := filepath.Join("..", "testdata", "mellum21-config")
-	cfg, err := loadConfig(os.DirFS(dir), "config.json")
+	dir := filepath.Join("..", "..", "..", "testdata", "mellum21-config")
+	cfg, err := config.Load(os.DirFS(dir), "config.json")
 	if err != nil {
-		t.Fatalf("loadConfig: %v", err)
+		t.Fatalf("config.Load: %v", err)
 	}
-	arch, _, err := resolveArchitecture(cfg)
+	arch, _, err := Resolve(cfg)
 	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	global := 0
 	for l := 0; l < arch.NumLayers; l++ {

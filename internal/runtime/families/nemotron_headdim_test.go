@@ -1,10 +1,11 @@
-package decoder
+package families
 
 import (
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"os"
 	"testing"
 	"testing/fstest"
+
+	"github.com/townsendmerino/goinfer/decoder/config"
 )
 
 // nemotronHeadDim builds the architecture from a config.json the way the loader does and returns its attention head dimension.
@@ -14,11 +15,11 @@ func nemotronHeadDim(t *testing.T, path string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := loadConfig(fstest.MapFS{"config.json": {Data: raw}}, "config.json")
+	cfg, err := config.Load(fstest.MapFS{"config.json": {Data: raw}}, "config.json")
 	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
-	arch, _, err := families.NemotronHArchitecture(cfg)
+	arch, _, err := NemotronHArchitecture(cfg)
 	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
@@ -32,10 +33,10 @@ func TestNemotronH_attentionHeadDim(t *testing.T) {
 		path string
 		want int
 	}{
-		{"../testdata/nemotron-tiny/config.json", 16},
-		{"../testdata/nemotron3nano-tiny/config.json", 16},
-		{"../testdata/nemotron-h-configs/nano-9b-v2.config.json", 128}, // hidden/heads is 112: head_dim is load-bearing here
-		{"../testdata/nemotron-h-configs/h-4b-instruct-128k.config.json", 128},
+		{"../../../testdata/nemotron-tiny/config.json", 16},
+		{"../../../testdata/nemotron3nano-tiny/config.json", 16},
+		{"../../../testdata/nemotron-h-configs/nano-9b-v2.config.json", 128}, // hidden/heads is 112: head_dim is load-bearing here
+		{"../../../testdata/nemotron-h-configs/h-4b-instruct-128k.config.json", 128},
 	} {
 		if got := nemotronHeadDim(t, c.path); got != c.want {
 			t.Errorf("%s: head dimension %d, want %d", c.path, got, c.want)

@@ -1,9 +1,9 @@
-package decoder
+package families
 
 import (
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // GPT-2's activation_function must select the function it NAMES. ValidateGPT2 accepts both "gelu_new" and "gelu", so
@@ -20,8 +20,8 @@ func TestGPT2_activationSelectsTheNamedFunction(t *testing.T) {
 		{"gelu_new", darch.ActGeluTanh}, // tanh approximation
 		{"gelu", darch.ActGelu},         // exact erf — the case that was wrong
 	} {
-		if got := families.GPT2Act(c.name); got != c.want {
-			t.Errorf("families.GPT2Act(%q) = %v, want %v", c.name, got, c.want)
+		if got := GPT2Act(c.name); got != c.want {
+			t.Errorf("GPT2Act(%q) = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

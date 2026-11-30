@@ -1,8 +1,9 @@
-package decoder
+package families
 
 import (
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // validGPT2Config is a tiny ValidateGPT2-clean GPT-2 config (no checkpoint).
@@ -14,9 +15,9 @@ func validGPT2Config() *Config {
 }
 
 func TestResolveArchitecture_gpt2(t *testing.T) {
-	a, _, err := resolveArchitecture(validGPT2Config())
+	a, _, err := Resolve(validGPT2Config())
 	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	checks := []struct {
 		name string
