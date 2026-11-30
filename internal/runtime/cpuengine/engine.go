@@ -16,27 +16,35 @@ var ErrNotImplemented = errors.New("not implemented")
 // DefaultDecodeParallelThreshold is the per-row work threshold below which single-token decode stays serial.
 const DefaultDecodeParallelThreshold = 2048
 
-// Backend abstracts the weight Matmul primitive the CPU forward calls (matching decoder.Backend).
+// Backend is the weight matmul the CPU forward calls; decoder.Backend embeds it. MatmulBT computes
+// dst[M,N] = a[M,K] · b[N,K]ᵀ, the PyTorch [out,in] weight layout the safetensors checkpoints store.
 type Backend interface {
 	MatmulBT(a, b, dst []float32, M, K, N int)
 }
 
-// QuantBackend is the optional W8A8 Matmul extension (matching decoder.QuantBackend).
+// QuantBackend is an optional Backend extension: a backend that can run the int8xint8 (W8A8) weight matmul on-device.
+// linalg.WeightMat type-asserts for it and routes the W8A8 path through it, keeping the weight resident keyed by the q8
+// slice's backing pointer, and falls back to the CPU kernel when the backend does not implement it or a call declines
+// (false on any GPU error, so results stay correct). The shared-activation batches go through QuantBatchBackend.
 type QuantBackend interface {
 	MatmulW8A8(a []float32, bQ []int8, bScales []float32, dst []float32, M, K, N int) bool
 }
 
-// QuantBackend4 is the optional W4A8 Matmul extension (matching decoder.QuantBackend4).
+// QuantBackend4 is QuantBackend's int4 (W4A8) counterpart for the staged (non-resident) path, keyed by the
+// packed-nibble slice's backing pointer. A decline (false) falls back to linalg.WeightMat's CPU W4A8 kernel.
 type QuantBackend4 interface {
 	MatmulW4A8(a []float32, bQ4 []byte, bScales16 []uint16, group int, dst []float32, M, K, N int) bool
 }
 
-// QuantBatchBackend is the optional shared-activation W8A8 batch extension (matching decoder.QuantBatchBackend).
+// QuantBatchBackend runs a set of W8A8 matmuls that share one activation a[M,K] (the fused qkv and gate/up
+// projections) as a single submit: quantize once, dispatch all ops, sync once. The backend keeps each op's weight
+// resident keyed by &op.BQ[0]. Returns false to decline (the caller uses the CPU batch kernel).
 type QuantBatchBackend interface {
 	MatmulW8A8Batch(a []float32, M, K int, ops []linalg.BatchOp) bool
 }
 
-// QuantBatchBackend4 is the optional shared-activation W4A8 batch extension (matching decoder.QuantBatchBackend4).
+// QuantBatchBackend4 is QuantBatchBackend's int4 (W4A8) counterpart, with the same decline contract: false falls back
+// to the CPU batch kernel.
 type QuantBatchBackend4 interface {
 	MatmulW4A8Batch(a []float32, M, K, group int, ops []linalg.BatchOp) bool
 }
