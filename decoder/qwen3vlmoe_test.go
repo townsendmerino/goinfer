@@ -177,9 +177,7 @@ func TestQwen3VLMoe_tinyPlantedDefects(t *testing.T) {
 	}
 
 	// 1. The experts read in the row layout whatever their shape (the element-count load).
-	fusedExpertsTransposedForTest = true
-	bad, err := Load(qwen3vlmoeTiny, Options{})
-	fusedExpertsTransposedForTest = false
+	bad, err := Load(qwen3vlmoeTiny, Options{seams: &loadSeams{FusedExpertsTransp: true}})
 	if err != nil {
 		t.Fatalf("Load with the row layout forced: %v", err)
 	}

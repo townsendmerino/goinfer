@@ -59,7 +59,7 @@ func TestGGUFDirectLoad_releasesTheSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	if _, err := buildGGUFWeights(g, quantInt8, false, false, false, nil); err != nil {
+	if _, err := buildGGUFWeights(g, quantInt8, false, false, false, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held := mappedRSSOf(t, path)

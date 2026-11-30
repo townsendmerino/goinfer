@@ -25,10 +25,7 @@ const mlaMainF32Hash uint64 = 0xbd704d523f8878ff
 // mlaLoad loads path at quant, with MLA's f32 projections kept when keepF32 (the f32 arm, and the plant's control).
 func mlaLoad(t *testing.T, path, quant string, keepF32 bool) *Model {
 	t.Helper()
-	prev := mlaInt8ForTest
-	mlaInt8ForTest = !keepF32
-	defer func() { mlaInt8ForTest = prev }()
-	m, err := Load(path, Options{Quant: quant, ResidentContext: 64})
+	m, err := Load(path, Options{Quant: quant, ResidentContext: 64, seams: &loadSeams{MLAInt8: !keepF32}})
 	if err != nil {
 		t.Fatalf("load %s at %q (f32 MLA %v): %v", path, quant, keepF32, err)
 	}
@@ -54,6 +51,7 @@ func mlaPairs(ref, got *archparts.MLAWeights) []struct {
 // logits unchanged from main's, ResidentWeightBytes falls by exactly the difference, and the int8 codes and scales, and a bundle
 // round trip's, equal linalg.QuantizeInt8 of the f32 arm's projections.
 func TestMEM11_mlaInt8Holding(t *testing.T) {
+	t.Parallel()
 	const dir = "../testdata/deepseek-tiny"
 	f32 := mlaLoad(t, dir, "", false)
 	_, _, _, _, _, _, vocab := f32.Dims()
@@ -125,6 +123,7 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 // TestMEM11_mlaInt8FidelityTiny is I8M-G3: deepseek-tiny at int4, the int8-MLA CPU against the f32-MLA CPU, 32 steps of greedy
 // lockstep (B27's instrument), min logit cosine >= 0.999 from position 2 and argmax agreement >= 30/32.
 func TestMEM11_mlaInt8FidelityTiny(t *testing.T) {
+	t.Parallel()
 	ref := mlaLoad(t, "../testdata/deepseek-tiny", "int4", true)
 	got := mlaLoad(t, "../testdata/deepseek-tiny", "int4", false)
 	_, _, _, _, _, _, vocab := ref.Dims()

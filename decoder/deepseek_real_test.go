@@ -40,7 +40,7 @@ import (
 // HF bf16 golden (argmax + greedy continuation + cosine). wantSigmoid asserts the resolved
 // routing flavor (V3 sigmoid/noaux_tc vs V2 softmax); reference names the oracle for the
 // emitted manifest row.
-func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wantSigmoid bool) {
+func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wantSigmoid bool, seams *loadSeams) {
 	if _, err := os.Stat(ckpt); err != nil {
 		t.Skipf("no checkpoint at %s: %v", ckpt, err)
 	}
@@ -59,7 +59,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 		t.Fatalf("parse golden: %v", err)
 	}
 
-	m, err := Load(ckpt, Options{Quant: "int8int8"})
+	m, err := Load(ckpt, Options{Quant: "int8int8", seams: seams})
 	if err != nil {
 		t.Fatalf("Load(%s): %v", ckpt, err)
 	}
@@ -117,7 +117,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 func TestDeepseekV2LiteReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_V2LITE")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json", "deepseek_v2", "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)", false)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json", "deepseek_v2", "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)", false, nil)
 }
 
 // TestMLAAbsorb_speed quantifies the absorb perf win on real V2-Lite (kv_lora_rank 512,
@@ -178,7 +178,7 @@ func TestMLAAbsorb_speed(t *testing.T) {
 func TestDeepseekMoonlightReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_MOONLIGHT")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)", true)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)", true, nil)
 }
 
 // TestDeepseekGGUFReal_gate exercises the llama.cpp deepseek2 GGUF loader on a real

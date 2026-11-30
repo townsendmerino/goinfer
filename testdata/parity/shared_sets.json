@@ -125,7 +125,6 @@
     "internal/runtime/archparts/weights_schemas.go"
   ],
   "mamba2": [
-    "decoder/mamba2.go",
     "internal/runtime/cpuengine/mamba2.go",
     "internal/runtime/archparts/mamba2.go"
   ],
