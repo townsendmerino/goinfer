@@ -256,7 +256,7 @@ func (r *cudaResident) FastPrefillFloor() int {
 		return 0 // choosePassKernels keeps every per-32 pass on the exact kernels
 	}
 	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
-	gemm := r.fastGemm && r.bGemmMMA != (Pipeline{})
+	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}))
 	if !attn && !gemm {
 		return 0
 	}

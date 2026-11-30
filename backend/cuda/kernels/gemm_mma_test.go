@@ -190,6 +190,8 @@ type tc80Case struct {
 	dW, dA       *gc.Buffer[uint32]
 	dGs          *gc.Buffer[uint16]
 	dBias, dAs   *gc.Buffer[float32]
+	noBias       bool  // launch with a null bias pointer
+	accum        int32 // launch's accum argument: 1 adds the result to what dst holds
 	closeBuffers func()
 }
 
@@ -223,20 +225,25 @@ func newTC80Case(t testing.TB, cx *gc.Context, N, K, M int, seed uint32) *tc80Ca
 	c.dBias = mustAlloc[float32](t, cx, N)
 	c.dA = mustAlloc[uint32](t, cx, len(apk))
 	c.dAs = mustAlloc[float32](t, cx, M)
-	_ = copyHtoD(bg, c.dW, hw.Wpk)
-	_ = copyHtoD(bg, c.dGs, hw.Ws16)
-	_ = copyHtoD(bg, c.dBias, bias)
-	_ = copyHtoD(bg, c.dA, apk)
-	_ = copyHtoD(bg, c.dAs, sc)
+	for _, e := range []error{copyHtoD(bg, c.dW, hw.Wpk), copyHtoD(bg, c.dGs, hw.Ws16), copyHtoD(bg, c.dBias, bias), copyHtoD(bg, c.dA, apk),
+		copyHtoD(bg, c.dAs, sc)} {
+		if e != nil {
+			t.Fatalf("upload: %v", e)
+		}
+	}
 	c.closeBuffers = func() { c.dW.Close(); c.dGs.Close(); c.dBias.Close(); c.dA.Close(); c.dAs.Close() }
 	return c
 }
 
 // launch runs a w4a8 kernel with gemv_w4a8_rn's argument list (gemv_w4a8_rn, gemm_w4a8_mma, gemm_w4a8_tc80_bm*) into dst.
 func (c *tc80Case) launch(bg context.Context, fn *gc.Function, st *gc.Stream, cfg gc.LaunchConfig, dst *gc.Buffer[float32]) error {
-	return fn.LaunchOn(bg, st, cfg, gc.Arg(c.dW), gc.Arg(c.dA), gc.Arg(c.dGs), gc.Arg(c.dAs), gc.Arg(c.dBias),
+	bias := gc.Arg(c.dBias)
+	if c.noBias {
+		bias = gc.ArgDevicePtr(0)
+	}
+	return fn.LaunchOn(bg, st, cfg, gc.Arg(c.dW), gc.Arg(c.dA), gc.Arg(c.dGs), gc.Arg(c.dAs), bias,
 		gc.ArgValue(int32(c.N)), gc.ArgValue(int32(c.K/8)), gc.ArgValue(int32(c.K/32)), gc.ArgValue(int32(c.M)),
-		gc.Arg(dst), gc.ArgValue(int32(0)))
+		gc.Arg(dst), gc.ArgValue(c.accum))
 }
 
 func tc80Cfg(N, M int) gc.LaunchConfig {
@@ -285,74 +292,117 @@ func tc80Kernels(t *testing.T) (cx *gc.Context, fnRN, fnMMA *gc.Function, mod *g
 // TestGemmTC80_vsExact gates gemm_w4a8_tc80, gemm_w4a8_mma's sm_80 successor. Against gemv_w4a8_rn, the exact path, at
 // TestGemmMMA_vsExact's bar; and against gemm_w4a8_mma BIT FOR BIT: the same int32 group dots folded by the same fmas in the
 // same order, so the evidence the fast path already has is this kernel's too. Every token tile launchgeom.GemmTC80Tile picks
-// is reached, at widths that fill a tile, leave one ragged (17, 49, 100) and span several (130), and at an N that is not a
-// multiple of the 64-row block. Skipped below sm_80.
+// is reached, at widths that fill a tile, leave one ragged (17, 49, 100) and span several (130), at an N that is not a
+// multiple of the 64-row block, and at each K that leaves the kernel's 128-element k-tile partly filled (K%128 = 32, 64, 96),
+// with and without a bias and with accum. Skipped below sm_80.
 func TestGemmTC80_vsExact(t *testing.T) {
 	cx, fnRN, fnMMA, mod := tc80Kernels(t)
 	bg := context.Background()
 	st := mustStream(t, cx)
-	for _, sh := range []struct {
+	type shape struct {
 		name string
 		N, K int
-	}{
-		{"gate-up", 17408, 5120},
-		{"down", 5120, 17408},
-		{"odd-N", 1543, 1536},
-	} {
-		for _, M := range []int{1, 16, 17, 32, 48, 49, 64, 100, 130} {
-			bm := launchgeom.GemmTC80Tile(M)
-			fn, err := mod.Function("gemm_w4a8_tc80_bm" + itoa(bm))
-			if err != nil {
-				t.Fatalf("bm%d: %v", bm, err)
-			}
-			c := newTC80Case(t, cx, sh.N, sh.K, M, 11)
-			dRN, dTC, dMMA := mustAlloc[float32](t, cx, M*sh.N), mustAlloc[float32](t, cx, M*sh.N), mustAlloc[float32](t, cx, M*sh.N)
-			if e := c.launch(bg, fnRN, st, rnCfg(sh.N), dRN); e != nil {
-				t.Fatalf("rn: %v", e)
-			}
-			if e := c.launch(bg, fn, st, tc80Cfg(sh.N, M), dTC); e != nil {
-				t.Fatalf("tc80: %v", e)
-			}
-			if M >= 16 {
-				if e := c.launch(bg, fnMMA, st, mmaCfg(sh.N, M), dMMA); e != nil {
-					t.Fatalf("mma: %v", e)
-				}
-			}
-			if e := st.Synchronize(bg); e != nil {
-				t.Fatalf("sync: %v", e)
-			}
-			ref, got, old := make([]float32, M*sh.N), make([]float32, M*sh.N), make([]float32, M*sh.N)
-			_ = gc.CopyDtoH(bg, ref, dRN)
-			_ = gc.CopyDtoH(bg, got, dTC)
-			_ = gc.CopyDtoH(bg, old, dMMA)
-			var maxAbs, maxDiff float64
-			bits := 0
-			for i := range ref {
-				maxAbs = math.Max(maxAbs, math.Abs(float64(ref[i])))
-				maxDiff = math.Max(maxDiff, math.Abs(float64(ref[i])-float64(got[i])))
-				if M >= 16 && math.Float32bits(old[i]) != math.Float32bits(got[i]) {
-					bits++
-				}
-			}
-			if rel := maxDiff / maxAbs; rel > gemmMMAMaxRelDelta {
-				t.Errorf("%s M=%d: %.3e of the output scale from gemv_w4a8_rn, over the %.0e bar", sh.name, M, rel, gemmMMAMaxRelDelta)
-			}
-			if bits != 0 {
-				t.Errorf("%s M=%d: %d of %d outputs differ from gemm_w4a8_mma's bits", sh.name, M, bits, len(got))
-			}
-			dRN.Close()
-			dTC.Close()
-			dMMA.Close()
-			c.closeBuffers()
+	}
+	all := []int{1, 16, 17, 32, 48, 49, 64, 100, 130}
+	for _, sh := range []shape{{"gate-up", 17408, 5120}, {"down", 5120, 17408}, {"odd-N", 1543, 1536},
+		{"k-tail 32", 1543, 1568}, {"k-tail 64", 1543, 1600}, {"k-tail 96", 1543, 1632}} {
+		for _, M := range all {
+			checkTC80(t, bg, cx, st, fnRN, fnMMA, mod, sh.name, sh.N, sh.K, M, false, 0)
 		}
 		t.Logf("%s N=%d K=%d: within %.0e of gemv_w4a8_rn at every tile, and gemm_w4a8_mma's bits from 16 rows", sh.name, sh.N, sh.K,
 			gemmMMAMaxRelDelta)
 	}
+	for _, v := range []struct {
+		name   string
+		noBias bool
+		accum  int32
+	}{{"no bias", true, 0}, {"accum", false, 1}, {"no bias, accum", true, 1}} {
+		for _, M := range []int{1, 17, 64, 130} {
+			checkTC80(t, bg, cx, st, fnRN, fnMMA, mod, v.name, 1543, 1600, M, v.noBias, v.accum)
+		}
+		t.Logf("%s: within the bar of gemv_w4a8_rn and gemm_w4a8_mma's bits", v.name)
+	}
+}
+
+// checkTC80 runs gemv_w4a8_rn, gemm_w4a8_tc80 at the tile launchgeom.GemmTC80Tile picks and (from 16 rows) gemm_w4a8_mma on one
+// case, into outputs that start from the same values (they matter under accum), and holds tc80 to the exact path's bar and to
+// gemm_w4a8_mma's bits. A copy that fails, an output that is not finite, or an all-zero reference fails the test: none may let the
+// comparison pass by comparing nothing.
+func checkTC80(t *testing.T, bg context.Context, cx *gc.Context, st *gc.Stream, fnRN, fnMMA *gc.Function, mod *gc.Module, name string,
+	N, K, M int, noBias bool, accum int32) {
+	t.Helper()
+	bm := launchgeom.GemmTC80Tile(M)
+	fn, err := mod.Function("gemm_w4a8_tc80_bm" + itoa(bm))
+	if err != nil {
+		t.Fatalf("bm%d: %v", bm, err)
+	}
+	c := newTC80Case(t, cx, N, K, M, 11)
+	defer c.closeBuffers()
+	c.noBias, c.accum = noBias, accum
+	init := make([]float32, M*N)
+	for i := range init {
+		init[i] = float32(i%97)/97 - 0.5
+	}
+	dRN, dTC, dMMA := mustAlloc[float32](t, cx, M*N), mustAlloc[float32](t, cx, M*N), mustAlloc[float32](t, cx, M*N)
+	defer func() { dRN.Close(); dTC.Close(); dMMA.Close() }()
+	for _, d := range []*gc.Buffer[float32]{dRN, dTC, dMMA} {
+		if e := copyHtoD(bg, d, init); e != nil {
+			t.Fatalf("%s M=%d: upload: %v", name, M, e)
+		}
+	}
+	if e := c.launch(bg, fnRN, st, rnCfg(N), dRN); e != nil {
+		t.Fatalf("rn: %v", e)
+	}
+	if e := c.launch(bg, fn, st, tc80Cfg(N, M), dTC); e != nil {
+		t.Fatalf("tc80: %v", e)
+	}
+	if M >= 16 {
+		if e := c.launch(bg, fnMMA, st, mmaCfg(N, M), dMMA); e != nil {
+			t.Fatalf("mma: %v", e)
+		}
+	}
+	if e := st.Synchronize(bg); e != nil {
+		t.Fatalf("sync: %v", e)
+	}
+	ref, got, old := make([]float32, M*N), make([]float32, M*N), make([]float32, M*N)
+	for _, cp := range []struct {
+		h []float32
+		d *gc.Buffer[float32]
+	}{{ref, dRN}, {got, dTC}, {old, dMMA}} {
+		if e := gc.CopyDtoH(bg, cp.h, cp.d); e != nil {
+			t.Fatalf("%s M=%d: download: %v", name, M, e)
+		}
+	}
+	var maxAbs, maxDiff float64
+	bits := 0
+	for i := range ref {
+		r, g := float64(ref[i]), float64(got[i])
+		if math.IsNaN(r) || math.IsInf(r, 0) || math.IsNaN(g) || math.IsInf(g, 0) {
+			t.Fatalf("%s M=%d: output %d is not finite (gemv_w4a8_rn %v, tc80 %v)", name, M, i, ref[i], got[i])
+		}
+		maxAbs = math.Max(maxAbs, math.Abs(r))
+		maxDiff = math.Max(maxDiff, math.Abs(r-g))
+		if M >= 16 && math.Float32bits(old[i]) != math.Float32bits(got[i]) {
+			bits++
+		}
+	}
+	if maxAbs == 0 {
+		t.Fatalf("%s M=%d: the exact path's output is all zero; the comparison would hold nothing", name, M)
+	}
+	if rel := maxDiff / maxAbs; !(rel <= gemmMMAMaxRelDelta) {
+		t.Errorf("%s M=%d K=%d: %.3e of the output scale from gemv_w4a8_rn, over the %.0e bar", name, M, K, rel, gemmMMAMaxRelDelta)
+	}
+	if bits != 0 {
+		t.Errorf("%s M=%d K=%d: %d of %d outputs differ from gemm_w4a8_mma's bits", name, M, K, bits, len(got))
+	}
 }
 
 // TestGemmTC80_speed times gemv_w4a8_rn, gemm_w4a8_mma and gemm_w4a8_tc80 at a 27B hybrid model's projection shapes, a prefill pass
-// of GOINFER_GEMM_BENCH_M rows each (a comma list; default 48,128,256), and reports int8 TOPS (2 ops a MAC), the unit llama.cpp's
-// test-backend-ops reports MUL_MAT in. A measurement, not a guard.
+// of M rows each (GOINFER_GEMM_BENCH_M, default 48,128,256), in TOPS: 2*N*K*M over the kernel's time. A measurement, not a guard:
+// run it under the timing lock on an otherwise idle device. Each timed launch reads its own copy of the weights, rotating through at
+// least gemmBenchColdBytes of them, so the weights stream from memory as a prefill's do layer after layer instead of sitting in L2.
+// The arms run interleaved, rn mma tc80 tc80 mma rn, and each shape's line records the box's load average and free memory at its
+// start (a cell started under load is void, and re-run).
 func TestGemmTC80_speed(t *testing.T) {
 	testgate.RequireMeasure(t)
 	cx, fnRN, fnMMA, mod := tc80Kernels(t)
@@ -367,6 +417,11 @@ func TestGemmTC80_speed(t *testing.T) {
 				t.Fatalf("GOINFER_GEMM_BENCH_M=%q", v)
 			}
 			Ms = append(Ms, m)
+		}
+	}
+	sync := func() {
+		if e := st.Synchronize(bg); e != nil {
+			t.Fatalf("sync: %v", e)
 		}
 	}
 	for _, M := range Ms {
@@ -388,31 +443,65 @@ func TestGemmTC80_speed(t *testing.T) {
 			{"attn q+gate", 12288, 5120},
 			{"attn k / v", 1024, 5120},
 		} {
-			c := newTC80Case(t, cx, sh.N, sh.K, M, 7)
+			load := benchBoxState()
+			copies := max(2, (gemmBenchColdBytes+sh.N*sh.K/2-1)/(sh.N*sh.K/2))
+			cases := make([]*tc80Case, copies)
+			for i := range cases {
+				cases[i] = newTC80Case(t, cx, sh.N, sh.K, M, uint32(7+i))
+			}
 			dst := mustAlloc[float32](t, cx, M*sh.N)
 			time1 := func(fn *gc.Function, cfg gc.LaunchConfig) time.Duration {
-				for range 3 {
-					_ = c.launch(bg, fn, st, cfg, dst)
+				for i := range copies {
+					if e := cases[i].launch(bg, fn, st, cfg, dst); e != nil {
+						t.Fatalf("warm-up launch: %v", e)
+					}
 				}
-				_ = st.Synchronize(bg)
-				const reps = 20
+				sync()
+				reps := max(20, 2*copies)
 				t0 := time.Now()
-				for range reps {
-					if e := c.launch(bg, fn, st, cfg, dst); e != nil {
+				for i := range reps {
+					if e := cases[i%copies].launch(bg, fn, st, cfg, dst); e != nil {
 						t.Fatalf("launch: %v", e)
 					}
 				}
-				_ = st.Synchronize(bg)
-				return time.Since(t0) / reps
+				sync()
+				return time.Since(t0) / time.Duration(reps)
 			}
-			rn, mma, tc := time1(fnRN, rnCfg(sh.N)), time1(fnMMA, mmaCfg(sh.N, M)), time1(fnTC, tc80Cfg(sh.N, M))
+			rnA, mmaA, tcA := time1(fnRN, rnCfg(sh.N)), time1(fnMMA, mmaCfg(sh.N, M)), time1(fnTC, tc80Cfg(sh.N, M))
+			tcB, mmaB, rnB := time1(fnTC, tc80Cfg(sh.N, M)), time1(fnMMA, mmaCfg(sh.N, M)), time1(fnRN, rnCfg(sh.N))
+			rn, mma, tc := (rnA+rnB)/2, (mmaA+mmaB)/2, (tcA+tcB)/2
 			o := 2 * float64(sh.N) * float64(sh.K) * float64(M)
 			tops := func(d time.Duration) float64 { return o / d.Seconds() / 1e12 }
-			t.Logf("%-14s N=%5d K=%5d M=%3d: rn %5.1f  mma %5.1f  tc80 %5.1f TOPS", sh.name, sh.N, sh.K, M, tops(rn), tops(mma), tops(tc))
+			t.Logf("%-14s N=%5d K=%5d M=%3d: rn %5.1f  mma %5.1f  tc80 %5.1f TOPS (tc80 passes %5.1f/%5.1f; %d weight copies; %s)", sh.name,
+				sh.N, sh.K, M, tops(rn), tops(mma), tops(tc), tops(tcA), tops(tcB), copies, load)
 			tRN, tMMA, tTC, ops = tRN+rn, tMMA+mma, tTC+tc, ops+o
 			dst.Close()
-			c.closeBuffers()
+			for _, c := range cases {
+				c.closeBuffers()
+			}
 		}
 		t.Logf("all seven, M=%d: rn %.1f  mma %.1f  tc80 %.1f TOPS", M, ops/tRN.Seconds()/1e12, ops/tMMA.Seconds()/1e12, ops/tTC.Seconds()/1e12)
 	}
+}
+
+// gemmBenchColdBytes is how many bytes of weight copies TestGemmTC80_speed rotates through per shape: several times any L2 these
+// kernels run beside, so no timed launch finds its weights cached.
+const gemmBenchColdBytes = 256 << 20
+
+// benchBoxState is the load average and free memory a timed cell starts under, for its record ("" parts where /proc has none).
+func benchBoxState() string {
+	la, _ := os.ReadFile("/proc/loadavg")
+	free := ""
+	if mi, err := os.ReadFile("/proc/meminfo"); err == nil {
+		for _, line := range strings.Split(string(mi), "\n") {
+			if strings.HasPrefix(line, "MemAvailable:") {
+				free = strings.Join(strings.Fields(line)[1:], " ")
+			}
+		}
+	}
+	f := strings.Fields(string(la))
+	if len(f) > 0 {
+		return "load " + f[0] + ", " + free + " available"
+	}
+	return free + " available"
 }

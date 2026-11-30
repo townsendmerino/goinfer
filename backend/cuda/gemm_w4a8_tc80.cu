@@ -26,7 +26,7 @@
 // SHARED LAYOUT. Both tiles are int8 rows of TC_KT bytes plus 16 bytes of pad: a row stride of TC_KT+16 = 144 bytes is 36
 // words, so the 8 rows an ldmatrix phase reads start in banks 4r (r = 0..7) and the 16-byte rows never collide.
 //
-// Regenerate (sm_80 PTX, not the directory's compute_75): ARCH=compute_80 ./build_ptx.sh gemm_w4a8_tc80
+// Regenerate: ./build_ptx.sh gemm_w4a8_tc80 (the script builds this one as compute_80 PTX, not the directory's compute_75)
 
 #ifndef TC_WARPS
 #define TC_WARPS 4  // 64 weight rows a block: enough blocks to fill the SMs on a short pass
