@@ -302,6 +302,8 @@ func planFor(m *decoder.Model, backend string, free int64, req fit.PlanRequest) 
 	}
 	switch {
 	case req.CtxPinned:
+	case p.Placement != fit.PlacementDecline && p.Ctx < l.Fit.Ctx: // the build halved the context before anything else gave
+		p.Reason += fmt.Sprintf(" — an unpinned load takes %d positions (reduced to fit this machine's memory)", p.Ctx)
 	case l.KVSlots < want: // the context is the floor, and MetalFitCtx's reason speaks of every slot asked
 		p.Reason += fmt.Sprintf(" — an unpinned load takes %d positions (the default)", l.Fit.Ctx)
 	default:
