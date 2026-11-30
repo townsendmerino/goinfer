@@ -1913,6 +1913,7 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/modelload",
+      "internal/runtime/moecache",
       "internal/runtime/prequant",
       "internal/runtime/program",
       "internal/testgate",
