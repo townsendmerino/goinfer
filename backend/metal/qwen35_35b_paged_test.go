@@ -672,12 +672,16 @@ func TestMX7HitsFirstAB(t *testing.T) {
 	ids := g.depthPrompt(t, depth)
 	sum := sha256.Sum256(fmt.Appendf(nil, "%v", ids))
 	fmt.Fprintf(os.Stderr, "[mx7a] depth %d: prompt of %d tokens, ids sha256 %x; %d decode tokens a cell\n", depth, len(ids), sum[:8], decodeN)
+	// settle starts the next cell at once when the load is under the void line. Over it, it waits for the load, reading one word
+	// of every page of the expert pools between checks: an idle process's pool pages are what macOS compresses under other
+	// memory load, and a cell would page them back in on the clock.
 	settle := func() (string, bool) {
-		for range 18 {
+		for w := time.Now(); time.Since(w) < 90*time.Second; {
 			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
 				break
 			}
-			time.Sleep(5 * time.Second)
+			mxWarmPools(r)
+			time.Sleep(250 * time.Millisecond)
 		}
 		box, l1, recl := mxMacBox()
 		return box, l1 > mxMetalVoidLoad || recl < 2<<30
@@ -720,6 +724,8 @@ func TestMX7HitsFirstAB(t *testing.T) {
 				arm, pfw.Round(time.Millisecond), decodeN, c.wall.Round(time.Millisecond), float64(c.wall.Microseconds())/1000/float64(decodeN),
 				c.misses, p1.p2EarlyBufs-p0.p2EarlyBufs, c.early, vt[void])
 			fmt.Fprintf(os.Stderr, "[mx7a] PROF arm=%s ms/tok: %s\n", arm, mxMetalProfLine(p0, p1, decodeN, c.wall))
+			endBox, _, _ := mxMacBox()
+			fmt.Fprintf(os.Stderr, "[mx7a] %s cell arm=%s end: %s\n", time.Now().Format("15:04:05"), arm, endBox)
 			if !void || try >= 1 {
 				return c
 			}
@@ -757,4 +763,30 @@ func TestMX7HitsFirstAB(t *testing.T) {
 		rs = append(rs, fmt.Sprintf("%.4f", x))
 	}
 	fmt.Fprintf(os.Stderr, "[mx7a] depth %d: off/on per pair %s; on faster in %d of %d pairs; median %.4f\n", depth, strings.Join(rs, " "), faster, len(ratios), (sorted[4]+sorted[5])/2)
+}
+
+// mxWarmSink keeps mxWarmPools' reads from being optimized away.
+var mxWarmSink uint32
+
+// mxWarmPools reads one word of every 16 KiB page of each paged layer's expert pool, so the pages stay active while a harness waits.
+func mxWarmPools(r *resident) {
+	var x uint32
+	for l := range r.layers {
+		ml := r.layers[l].moe
+		if ml == nil || ml.pool == nil {
+			continue
+		}
+		p := ml.pool
+		for _, w := range [][]uint32{p.guW.U32s(), p.dW.U32s()} {
+			for i := 0; i < len(w); i += 4096 {
+				x += w[i]
+			}
+		}
+		for _, h := range [][]uint16{p.guS.U16s(), p.dS.U16s()} {
+			for i := 0; i < len(h); i += 8192 {
+				x += uint32(h[i])
+			}
+		}
+	}
+	mxWarmSink += x
 }
