@@ -7,7 +7,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/decoder"
 )
 
 // MLA, DeepSeek and Kimi's multi-head latent attention, on the resident decode path, in gpu/mla.go's absorbed form: kernels/mla_kernels_msl.go has the four kernels. A layer's KV cache is
@@ -40,7 +39,7 @@ type mlaLayer struct {
 }
 
 // buildMLA returns the model's MLA geometry, (nil, nil) for a model without MLA, or the reason this resident cannot run it.
-func buildMLA(m *decoder.Model, nH, H int) (*mlaParams, error) {
+func buildMLA(m residentModel, nH, H int) (*mlaParams, error) {
 	spec, ok := m.BackendView().MLA()
 	if !ok {
 		return nil, nil
@@ -74,7 +73,7 @@ func int8Proj(d *Device, f []float32, rows, cols int, name string, l int) (Buffe
 }
 
 // buildMLALayer uploads layer l's MLA weights.
-func buildMLALayer(d *Device, m *decoder.Model, l, H int, p *mlaParams) (*mlaLayer, error) {
+func buildMLALayer(d *Device, m residentModel, l, H int, p *mlaParams) (*mlaLayer, error) {
 	qA, qANorm, qB, qProj, kvA, kvANorm, kvB, oProj := m.BackendView().Layer(l).MLAWeights()
 	qAQ, qBQ, qQ, kvAQ, oQ := m.MLALayerInt8(l)
 	// proj uploads a projection's int8 form when the load holds one (the codes int8Proj would make from the f32), else quantizes the f32.
@@ -143,7 +142,7 @@ type mlaScratch struct {
 
 // buildMLAScratch holds the latent rope table, on the dense line. The rows and uniforms of mlaScratch are decode's scratch: the decode
 // list allocates them (decodeShape.buffers).
-func buildMLAScratch(d *Device, m *decoder.Model) *mlaScratch {
+func buildMLAScratch(d *Device, m residentModel) *mlaScratch {
 	return &mlaScratch{invf: NewBufferFloatsOn(mem.LineDense, d, m.BackendView().RopeInvFreq())}
 }
 

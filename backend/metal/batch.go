@@ -146,7 +146,7 @@ func (r *resident) stepInputs() *stepInputs {
 
 // metalStepInputs reads m before any build, as buildResident will decide each of them. The slots it reads are those the load asks for, since
 // the granted count depends on this price: a defaulted step on a load memory then holds to one slot is priced here and not built.
-func metalStepInputs(m *decoder.Model, plan metalCtxPlan) *stepInputs {
+func metalStepInputs(m residentModel, plan metalCtxPlan) *stepInputs {
 	shape := m.Shape()
 	H, nL, nH, I, V := shape.Hidden, shape.Layers, shape.Heads, shape.Inter, shape.Vocab
 	p := m.Program()
@@ -825,7 +825,7 @@ func attnFAPartialFloats(hd, nH, nKV int, hd96 bool) int {
 
 // metalStepScratchReserve is what the step's scratch takes on m, read before a build: the price the build will set, or 0 where the
 // step cannot build.
-func metalStepScratchReserve(m *decoder.Model, plan metalCtxPlan) int64 {
+func metalStepScratchReserve(m residentModel, plan metalCtxPlan) int64 {
 	return metalStepInputs(m, plan).reserve()
 }
 

@@ -127,7 +127,7 @@ type kvSlotState struct {
 
 // kvRaise is the cap one conversation may reach on a load of slots slots whose planned per-slot context is share
 // (decoder.Model.MetalKVCap, the rule the plan prices).
-func kvRaise(m *decoder.Model, slots, share int) int { return m.MetalKVCap(slots, share) }
+func kvRaise(m residentModel, slots, share int) int { return m.MetalKVCap(slots, share) }
 
 // kvBlockOrder is the order kvFreeBlock scans the pool's blocks: ascending, or with kvScrambleForTest, alternately from the two ends,
 // so a sequence's consecutive blocks are physically far apart and out of order.
