@@ -668,6 +668,64 @@ class TestsLeftBehind(unittest.TestCase):
             self.assertNotIn(("", "slow"), tests, changed)
 
 
+class TestsThatNameALeaf(unittest.TestCase):
+    """plan() selects, for a changed leaf/x.go with no same-named test, the tests of each slow package's test files that name the
+    leaf: they import it, or use a forwarder (zz_*_test.go) or alias (*_alias.go) declared over it. NAMING_CAP bounds them, by whole
+    files, the files naming the fewest packages first, and each cut is reported. On a scratch tree."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self._td = tempfile.TemporaryDirectory()
+        self.root = self._td.name
+        imp = lambda *paths: "".join(f'import "example.com/m/{p}"\n' for p in paths)
+        test = lambda body, *names: "package slow\n\n" + body + "import \"testing\"\n\n" + "".join(f"func {n}(t *testing.T) {{ {n[4:].lower()}() }}\n" for n in names)
+        _scratch(self.root, {
+            "go.mod": "module example.com/m\n\ngo 1.21\n",
+            "slow/slow.go": "package slow\n\n" + imp("leaf", "other") + "\nfunc F() { leaf.F(); other.F() }\n",
+            "slow/zz_leaf_test.go": "package slow\n\n" + imp("leaf", "other") + "\nfunc leafF() { leaf.F() }\n\nfunc otherF() { other.F() }\n",
+            "slow/thing_alias.go": "package slow\n\n" + imp("leaf") + "\ntype (\n\tThing = leaf.Thing\n)\n",
+            "slow/imports_test.go": test(imp("leaf", "other"), "TestImports") + "func imports() { leaf.F(); other.F() }\n",
+            "slow/forwarder_test.go": test("", "TestForwarder") + "func forwarder() { leafF() }\n",
+            "slow/alias_test.go": test("", "TestAlias", "TestAliasToo") + "func alias() { var _ Thing }\nfunc aliastoo() {}\n",
+            "slow/unrelated_test.go": test("", "TestUnrelated") + "func unrelated() { otherF() }\n",
+            "leaf/x.go": "package leaf\n\ntype Thing int\n\nfunc F() {}\n",
+            "other/y.go": "package other\n\nfunc F() {}\n",
+            "stranger/z.go": "package stranger\n",
+        })
+        self._patches = [mock.patch.object(touched, "ROOT", self.root), mock.patch.object(touched, "SLOW", {"slow"}),
+                         mock.patch.object(touched_scans, "SCANS", [])]
+        for p in self._patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self._patches:
+            p.stop()
+        self._td.cleanup()
+
+    def test_a_leaf_change_selects_the_slow_tests_that_import_it_or_its_forwarders(self):
+        tests, skipped = touched.plan({"leaf/x.go"})
+        self.assertEqual(tests[("", "slow")], "^(TestAlias|TestAliasToo|TestForwarder|TestImports)$")
+        self.assertIsNone(tests[("", "leaf")], "and the leaf's own package runs whole, as before")
+        self.assertEqual(skipped, [])
+
+    def test_only_the_files_that_name_the_changed_leaf(self):
+        tests, _ = touched.plan({"other/y.go"})
+        self.assertEqual(tests[("", "slow")], "^(TestImports|TestUnrelated)$")
+        for changed in ({"stranger/z.go"}, {"leaf/x_test.go"}):
+            tests, _ = touched.plan(changed)
+            self.assertNotIn(("", "slow"), tests, changed)
+
+    def test_the_cap_keeps_whole_files_the_most_specific_first_and_reports_the_cut(self):
+        from unittest import mock
+        cuts = []
+        with mock.patch.object(touched, "NAMING_CAP", 3):
+            tests, _ = touched.plan({"leaf/x.go"}, None, cuts)
+        # alias_test.go and forwarder_test.go name one package each; imports_test.go names two, so it is the one cut.
+        self.assertEqual(tests[("", "slow")], "^(TestAlias|TestAliasToo|TestForwarder)$")
+        self.assertEqual(cuts, [("slow", 3, 4, ["slow/imports_test.go"])])
+
+
 class PackageTags(_KeepsRAN):
     """A package in touched.PKG_TAGS is listed and tested under its own tag, in place of its module's. Spies touched.sh."""
 

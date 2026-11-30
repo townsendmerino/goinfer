@@ -10,7 +10,8 @@ For each touched .go file: gofmt -l; per touched module: build and vet (the tagg
 tag sets); per touched package: go test. A package whose
 cold test run is over a minute (SLOW) runs only the tests declared in the touched test files and in the test file beside each touched source file (foo.go -> foo_test.go),
 or the -run you name. A file that was split out of a slow package leaves its test behind: a change to leaf/foo.go also runs slow/foo_test.go, in each slow package
-of the module that imports the leaf. A source-scan test (scripts/touched_scans.py: a census, a switch's case labels, every route's guard) runs
+of the module that imports the leaf, and the tests of every slow test file that names the leaf (imports it, or uses a forwarder in a zz_*_test.go file or
+an alias in a *_alias.go file declared over it), at most NAMING_CAP per slow package; the line `cut test <package>` names the files the cap left out. A source-scan test (scripts/touched_scans.py: a census, a switch's case labels, every route's guard) runs
 whenever a file it reads changes, from any package or module and for any kind of file, .cu and docs included. An entry of that table the tree has moved away from
 (touched_scans.problems) fails the run. The site module's tests are in that table: they run for a path site.yml runs for and for a path a site page or data file names.
 A script test a workflow runs (scripts/test_*.py) runs when it changed, or when it names a changed file under scripts/ or .github/workflows/, by the file's
@@ -280,10 +281,117 @@ def left_behind(gofiles):
     return out
 
 
-def plan(changed, run_for=None):
+# The most tests per slow package that a leaf change selects by naming it (named_by_tests): uncapped, a change to the widest leaves
+# selects several hundred decoder tests and the day loop takes minutes. The measurement is in the commit that set it.
+NAMING_CAP = 150
+
+
+def _root_module():
+    with open(os.path.join(ROOT, "go.mod")) as fh:
+        return re.search(r"^module\s+(\S+)", fh.read(), re.M).group(1)
+
+
+def _go_imports(text, root_mod):
+    """{local name: repo-relative dir} for each import of this repository's root module in Go source text."""
+    head = re.split(r"^(?:func|type|var|const)\b", text, maxsplit=1, flags=re.M)[0]
+    out = {}
+    for alias, path in re.findall(r'^\s*(?:import\s+)?(\w+\s+)?"' + re.escape(root_mod) + r'/([^"]+)"', head, re.M):
+        out[alias.strip() or path.rsplit("/", 1)[-1]] = path
+    return out
+
+
+def _decls(text):
+    """(names, body) for each top-level declaration of Go source text; a grouped type, var or const block gives one per spec."""
+    body = re.split(r"^(?=(?:func|type|var|const)\b)", text, flags=re.M)[1:]
+    out = []
+    for chunk in body:
+        m = re.match(r"(type|var|const)\s*\(\n", chunk)
+        if m:
+            for spec in re.split(r"^(?=\t\w)", chunk[m.end():], flags=re.M):
+                names = re.match(r"\t(\w+(?:\s*,\s*\w+)*)", spec)
+                if names:
+                    out.append((set(re.findall(r"\w+", names.group(1))), spec))
+            continue
+        m = re.match(r"func\s+(?:\([^)]*\)\s*)?(\w+)|(?:type|var|const)\s+(\w+)", chunk)
+        if m:
+            out.append(({m.group(1) or m.group(2)}, chunk))
+    return out
+
+
+def forwarders(slow, root_mod):
+    """{leaf dir: the names a forwarder or alias in slow declares over it}: each top-level declaration of slow's zz_*_test.go and
+    *_alias.go files whose body calls into an imported package of this module's root (pkg.X)."""
+    out = {}
+    d = os.path.join(ROOT, slow)
+    for base in sorted(os.listdir(d)):
+        if not (re.fullmatch(r"zz_\w+_test\.go", base) or base.endswith("_alias.go")):
+            continue
+        text = _read(os.path.join(slow, base))
+        imports = _go_imports(text, root_mod)
+        for names, body in _decls(text):
+            for ident, leaf in imports.items():
+                if re.search(r"(?<![\w.])" + re.escape(ident) + r"\.", body):
+                    out.setdefault(leaf, set()).update(names)
+    return out
+
+
+def test_file_leaves(slow, root_mod):
+    """{test file of slow: (the dirs of this repository it names, its Test names)}. A test file names a dir when it imports it, or
+    uses a name a forwarder or alias of slow declares over it (forwarders). Files that declare no Test are left out."""
+    fwd = forwarders(slow, root_mod)
+    out = {}
+    for base in sorted(os.listdir(os.path.join(ROOT, slow))):
+        if not base.endswith("_test.go"):
+            continue
+        rel = os.path.join(slow, base)
+        text = _read(rel)
+        names = set(re.findall(r"^func (Test\w+)\(", text, re.M))
+        if not names:
+            continue
+        words = set(re.findall(r"\w+", text))
+        dirs = set(_go_imports(text, root_mod).values()) | {leaf for leaf, via in fwd.items() if via & words}
+        out[rel] = (dirs, names)
+    return out
+
+
+def named_by_tests(gofiles, cuts=None):
+    """{slow package: test names} for the tests in each slow package of a changed leaf's module whose file names that leaf
+    (test_file_leaves): a leaf change runs them by day, since the tests that need a loaded Model stay in the slow package. At most
+    NAMING_CAP tests per slow package, taken by whole files, the files naming the fewest dirs first; each cut is appended to cuts
+    as (slow package, tests kept, tests named, cut files)."""
+    out = {}
+    moved = [f for f in gofiles if not f.endswith("_test.go") and os.path.dirname(f) not in SLOW]
+    if not moved:
+        return out
+    root_mod = _root_module()
+    for slow in sorted(SLOW):
+        if not os.path.isdir(os.path.join(ROOT, slow)):
+            continue
+        leaves = {os.path.dirname(f) for f in moved if module_of(os.path.dirname(f)) == module_of(slow)}
+        if not leaves:
+            continue
+        hits = sorted(((len(dirs), f, names) for f, (dirs, names) in test_file_leaves(slow, root_mod).items() if dirs & leaves))
+        if not hits:
+            continue
+        keep, cut = set(), []
+        for _, f, names in hits:
+            if cut or len(keep | names) > NAMING_CAP:
+                cut.append(f)
+            else:
+                keep |= names
+        total = len(set().union(*(names for _, _, names in hits)))
+        if cut and cuts is not None:
+            cuts.append((slow, len(keep), total, cut))
+        if keep:
+            out[slow] = keep
+    return out
+
+
+def plan(changed, run_for=None, cuts=None):
     """What to test for a set of changed paths: {(module, package dir): -run regex, or None for the whole package}, and the
-    packages skipped with why. A package in SLOW runs the tests beside its touched files and the ones a split-out file left
-    behind in it (left_behind); every package also runs the source-scan tests (touched_scans.select) that read any changed path."""
+    packages skipped with why. A package in SLOW runs the tests beside its touched files, the ones a split-out file left behind in
+    it (left_behind) and the ones whose file names a changed leaf (named_by_tests, which appends what its cap cuts to cuts); every
+    package also runs the source-scan tests (touched_scans.select) that read any changed path."""
     run_for = run_for or {}
     tests, skipped = {}, []
     gofiles = sorted(f for f in changed if f.endswith(".go") and os.path.exists(os.path.join(ROOT, f)))
@@ -293,6 +401,8 @@ def plan(changed, run_for=None):
         bydir.setdefault(os.path.dirname(f), []).append(f)
     scans = touched_scans.select(changed, ROOT)
     behind = left_behind(gofiles)
+    for slow, names in named_by_tests(gofiles, cuts).items():
+        behind.setdefault(slow, set()).update(names)
     for d in sorted(set(bydir) | set(scans) | set(behind)):
         name = d or "."
         key = (module_of(d), d)
@@ -432,7 +542,8 @@ def run(args, run_for):
     changed = set(sh("git", "diff", "--name-only", base).stdout.split()) | set(sh("git", "ls-files", "--others", "--exclude-standard").stdout.split())
     changed |= touched_scans.notes_changes(ROOT)  # the notes checkout's docs, as the docs/ paths the scans read
     gofiles = sorted(f for f in changed if f.endswith(".go") and os.path.exists(f))
-    tests, skipped = plan(changed, run_for)
+    cuts = []
+    tests, skipped = plan(changed, run_for, cuts)
     stale = touched_scans.problems(ROOT)
     scripts = {} if os.environ.get(NESTED) else script_tests(changed)
     unrun = tests_no_workflow_runs(changed)
@@ -453,6 +564,13 @@ def run(args, run_for):
         bad += 1
     if stale:  # counted only when it fails: a clean table judges nothing about the diff
         bad += not step("scan table (scripts/touched_scans.py names what the tree no longer has)", lambda: (False, "\n".join(stale)))
+    for slow, kept, named, files in cuts:
+        if slow in run_for:
+            continue
+        print(f"  cut test {slow}: {kept} of the {named} tests that name a changed leaf run (cap {NAMING_CAP}); {len(files)} file(s) cut: "
+              + ", ".join(os.path.basename(f) for f in files[:8]) + (", …" if len(files) > 8 else "")
+              + f" (name tests: touched.py -run REGEX {slow})")
+        skips.append(f"{named - kept} tests in {slow} (cap)")
     for name in skipped:
         print(f"  skip test {name}: slow package, no test file beside the change (name tests: touched.py -run REGEX {name})")
         skips.append(f"test {name}")
