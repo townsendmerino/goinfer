@@ -308,8 +308,13 @@ func TestProgram_P_plants(t *testing.T) {
 	for mi := range tallies {
 		tallies[mi] = make([]tally, len(plants))
 	}
-	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) {
+	type cell struct {
+		mi, pi int
+		res    string
+	}
+	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
 		ids := programPrompt(f.m)
+		var cells []cell
 		for mi, mode := range walkerModes {
 			if !mode.eligible(f.m, len(ids)) {
 				continue
@@ -338,14 +343,18 @@ func TestProgram_P_plants(t *testing.T) {
 				if !ok {
 					continue
 				}
-				tl := &tallies[mi][pi]
-				tl.ran++
 				got, err := runProgram(f.m, c, ids, mode)
-				res := outcome(ref, got, err)
-				if res != "same" {
+				cells = append(cells, cell{mi, pi, outcome(ref, got, err)})
+			}
+		}
+		return func() {
+			for _, c := range cells {
+				tl := &tallies[c.mi][c.pi]
+				tl.ran++
+				if c.res != "same" {
 					tl.changed++
 				}
-				tl.cells = append(tl.cells, f.name+"="+res)
+				tl.cells = append(tl.cells, f.name+"="+c.res)
 			}
 		}
 	})
@@ -367,17 +376,32 @@ func TestProgram_P_plants(t *testing.T) {
 	}
 }
 
-// eachFixture runs body as one subtest per fixture, in order, so each fixture's time is its own in a -json stream and -run
-// can name one. It reports whether every fixture's subtest ran: a sweep's checks across fixtures read only a whole sweep,
-// and when -run named a subset it logs that they are NOT RUN.
-func eachFixture(t *testing.T, fx []programFixture, body func(t *testing.T, f programFixture)) bool {
+// eachFixture runs body as one parallel subtest per fixture (<test>/fixtures/<name>), so each fixture's time is its own in a
+// -json stream and -run can name one. A body touches only its own fixture's model, test seams included; what it adds to the
+// sweep's shared tallies it returns as apply, which eachFixture runs after every subtest has finished, in fixture order, so
+// the tallies read as a serial sweep's. It reports whether every fixture's subtest ran: a sweep's checks across fixtures read
+// only a whole sweep, and when -run named a subset it logs that they are NOT RUN.
+func eachFixture(t *testing.T, fx []programFixture, body func(t *testing.T, f programFixture) (apply func())) bool {
 	t.Helper()
+	ranAt := make([]bool, len(fx))
+	applies := make([]func(), len(fx))
+	t.Run("fixtures", func(t *testing.T) {
+		for i, f := range fx {
+			t.Run(f.name, func(t *testing.T) {
+				t.Parallel()
+				ranAt[i] = true
+				applies[i] = body(t, f)
+			})
+		}
+	})
 	ran := 0
-	for _, f := range fx {
-		t.Run(f.name, func(t *testing.T) {
+	for i := range fx {
+		if ranAt[i] {
 			ran++
-			body(t, f)
-		})
+		}
+		if applies[i] != nil {
+			applies[i]()
+		}
 	}
 	if ran < len(fx) {
 		t.Logf("the checks across fixtures NOT RUN: -run named %d of the %d fixtures", ran, len(fx))
@@ -433,8 +457,14 @@ func TestProgram_L_everyParameterIsLive(t *testing.T) {
 	for _, mode := range walkerModes {
 		res[mode] = map[string]map[string]string{}
 	}
-	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) {
+	type outcomeAt struct {
+		mode     walkerMode
+		key, r   string
+		errFirst string
+	}
+	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
 		ids := programPrompt(f.m)
+		var outs []outcomeAt
 		for _, mode := range walkerModes {
 			if !mode.eligible(f.m, len(ids)) {
 				continue
@@ -447,24 +477,32 @@ func TestProgram_L_everyParameterIsLive(t *testing.T) {
 				c := cloneProgram(f.m.prog)
 				programPerturb(c, key)
 				got, err := runProgram(f.m, c, ids, mode)
-				r := outcome(ref, got, err)
-				if res[mode][key] == nil {
-					res[mode][key] = map[string]string{}
+				o := outcomeAt{mode: mode, key: key, r: outcome(ref, got, err)}
+				if o.r == "error" {
+					o.errFirst = firstLine(err.Error())
 				}
-				res[mode][key][f.name] = r
-				if mode != modeToken {
+				outs = append(outs, o)
+			}
+		}
+		return func() {
+			for _, o := range outs {
+				if res[o.mode][o.key] == nil {
+					res[o.mode][o.key] = map[string]string{}
+				}
+				res[o.mode][o.key][f.name] = o.r
+				if o.mode != modeToken {
 					continue
 				}
-				tl := pairs[key]
+				tl := pairs[o.key]
 				if tl == nil {
 					tl = &tally{}
-					pairs[key] = tl
+					pairs[o.key] = tl
 				}
-				switch r {
+				switch o.r {
 				case "changed":
 					tl.changed = append(tl.changed, f.name)
 				case "error":
-					tl.errored = append(tl.errored, f.name+" ("+firstLine(err.Error())+")")
+					tl.errored = append(tl.errored, f.name+" ("+o.errFirst+")")
 				default:
 					tl.same = append(tl.same, f.name)
 				}

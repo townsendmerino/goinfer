@@ -223,6 +223,9 @@ type Cache struct {
 	CacheRecurrent
 	CacheVision
 	CacheDiag
+
+	// Seams are the stream's test seams, stamped from the owning model at each call; zero in production.
+	Seams Seams
 }
 
 // NewCache allocates an empty cache for a model with the given geometry. capHint pre-sizes the per-layer slices to avoid
@@ -835,7 +838,7 @@ func (c *Cache) BatchReadLocal(layer, startPos, K int, newK, newV, dstK, dstV []
 	if r.Quant == KVQF16 {
 		// f16 ring: widen the resident window, and round-trip the K new rows through f16 so prefill attends the values decode
 		// will read back (commitBatch stores the same f16).
-		if activeHooks().KVF16RingOffset {
+		if c.Seams.KVF16RingOffset {
 			slot0 = (slot0 + 1) % r.W
 			seg1 = min(hist, r.W-slot0)
 		}
@@ -855,7 +858,7 @@ func (c *Cache) BatchReadLocal(layer, startPos, K int, newK, newV, dstK, dstV []
 		th := r.th[:stride]
 		for i := range K {
 			d := (hist + i) * stride
-			if activeHooks().KVF16NewRowsF32 {
+			if c.Seams.KVF16NewRowsF32 {
 				copy(dstK[d:d+stride], newK[i*stride:(i+1)*stride])
 				copy(dstV[d:d+stride], newV[i*stride:(i+1)*stride])
 				continue

@@ -249,8 +249,8 @@ var cpuCacheLines = map[string]mem.LineID{"KeysBuf": mem.LineKV, "ValsBuf": mem.
 // so its K/V line is the arrays alone.
 var cpuRingBookkeeping = map[string]bool{"Rings.W": true, "Rings.Stride": true, "Rings.Count": true, "Rings.Quant": true, "Rings.HeadDim": true}
 
-// cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, and a predicate.
-var cpuCacheIgnored = map[string]bool{"Cost": true, "CostPhase": true, "LoRALayers": true, "SkipAppend": true, "Knobs": true}
+// cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, a predicate, and the model's test seams.
+var cpuCacheIgnored = map[string]bool{"Cost": true, "CostPhase": true, "LoRALayers": true, "SkipAppend": true, "Knobs": true, "Seams": true}
 
 // PricedDenseVectorBytesForTest is what the plan's dense figure now holds of what a backend's gap table once bounded as vectors, so a table can
 // bound only what is left.

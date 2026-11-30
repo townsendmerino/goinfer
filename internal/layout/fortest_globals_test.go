@@ -23,7 +23,7 @@ var forTestGlobalsRatchet = map[string]int{
 	"backend/metal/internal/gpudev":   4,
 	"backend/webgpu":                  9,
 	"backend/webgpu/internal/kernels": 23,
-	"decoder":                         11,
+	"decoder":                         2,
 	"internal/diag/towerid":           1,
 	"internal/vision":                 3,
 }

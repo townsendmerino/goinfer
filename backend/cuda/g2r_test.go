@@ -93,8 +93,10 @@ func TestG2R_cuda(t *testing.T) {
 
 	for _, q := range quants {
 		attnSoftcapDropForTest = true
-		stop := decoder.StartAttnScoreStatsForTest()
+		var stop func() (n, over15 int64, maxAbs float64)
+		g2rCPUHook = func(m *decoder.Model) { stop = decoder.StartAttnScoreStatsForTest(m) }
 		st := g2rLockstep(t, g2, q, seed2, 24, 0)
+		g2rCPUHook = nil
 		n, over, maxAbs := stop()
 		attnSoftcapDropForTest = false
 		fails := st.nan > 0 || st.minCos < bar || st.exact*2 < st.steps
@@ -135,6 +137,9 @@ func g2rSeed(t *testing.T, path string) []int {
 	return ids
 }
 
+// g2rCPUHook, when set, is called on the CPU model g2rLockstep loads, before it runs.
+var g2rCPUHook func(*decoder.Model)
+
 // g2rLockstep drives the CUDA resident and the CPU over the same tokens: the seed, then the CPU's greedy continuation, steps in all. The
 // CUDA side must be resident (a silent CPU fallback would pass every bar). wantCap is the cap the resident must carry for the arm, or
 // negative for no check.
@@ -159,6 +164,9 @@ func g2rLockstep(t *testing.T, path, quant string, seed []int, steps int, wantCa
 		t.Fatalf("load (cpu): %v", err)
 	}
 	defer mc.Close()
+	if g2rCPUHook != nil {
+		g2rCPUHook(mc)
+	}
 	cache := mc.NewCache(steps + 2)
 	rf.Reset()
 	st := g2rStats{steps: steps, minCos: 1}

@@ -144,6 +144,9 @@ func g2rCPULogits(t *testing.T, path, quant string, toks []int, softcapOff bool)
 	return g2rRun(t, path, quant, nil, len(toks), softcapOff, toks)
 }
 
+// g2rCPUHook, when set, is called on the CPU model g2rRun loads, before it runs.
+var g2rCPUHook func(*decoder.Model)
+
 // g2rRun runs the CPU model: on toks when given, else the seed and its greedy continuation.
 func g2rRun(t *testing.T, path, quant string, seed []int, steps int, softcapOff bool, toks []int) [][]float32 {
 	t.Helper()
@@ -154,6 +157,9 @@ func g2rRun(t *testing.T, path, quant string, seed []int, steps int, softcapOff 
 		t.Fatalf("load (cpu): %v", err)
 	}
 	defer m.Close()
+	if g2rCPUHook != nil {
+		g2rCPUHook(m)
+	}
 	if got := m.BackendView().AttnLogitSoftcap(); (got == 0) != softcapOff {
 		t.Fatalf("VOID: the CPU model's cap is %v with the softcap removed = %v", got, softcapOff)
 	}
