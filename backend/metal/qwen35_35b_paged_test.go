@@ -1299,3 +1299,104 @@ func TestMX7RoutePredict(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "[mx7] wrote %s (%d bytes)\n", out, len(b))
 	}
 }
+
+// TestMX8WaitSplit prices MX8 (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, § MX8): each paged layer's waited phase 1,
+// split with the command buffers' GPU timestamps against the host clock they report in (CLOCK_UPTIME_RAW): launch (the host
+// committing the previous layer's phase 2 to the GPU starting it), gap (that phase 2's GPU end to phase 1's GPU start) and tail
+// (phase 1's GPU end to the host back from the wait), with phase 1's encode between the two commits. W, the wait less both
+// buffers' GPU time, is launch + gap + tail less that encode. The cost map's prompt at depth 128, GOINFER_MX7_DECODE (default 64)
+// tokens a cell, four cells; every cell must generate the same tokens.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 30m -tags goinfer_testhooks -run '^TestMX8WaitSplit$' -v ./backend/metal/
+func TestMX8WaitSplit(t *testing.T) {
+	g := mxMetalLoad(t)
+	r := g.r
+	defer func() { r.moe.waitProbe = nil }()
+	decodeN, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_DECODE", "64"))
+	ids := g.depthPrompt(t, 128)
+	var ts unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_UPTIME_RAW, &ts); err != nil {
+		t.Fatal(err)
+	}
+	go0, raw0 := time.Now(), ts.Nano()
+	raw := func(x time.Time) float64 { return float64(raw0+x.Sub(go0).Nanoseconds()) / 1e6 } // ms on CLOCK_UPTIME_RAW
+	type agg struct {
+		n                              int
+		launch, gap, tail, enc, w, gpu float64
+	}
+	var afterStage, afterNone, first agg
+	var gen0 []int
+	for c := range 4 {
+		box, _, _ := mxMacBox()
+		fmt.Fprintf(os.Stderr, "[mx8] %s cell %d start: %s\n", time.Now().Format("15:04:05"), c, box)
+		r.moe.waitProbe = nil
+		tok := g.prefill(t, ids)
+		var waits []moeWait
+		r.moe.waitProbe = func(ws []moeWait) { waits = append(waits, ws...) }
+		gen := []int{tok}
+		pos := len(ids)
+		w0 := time.Now()
+		for range decodeN {
+			lg := r.ForwardEmb(slices.Clone(g.m.EmbedResidentForTest(tok)), pos)
+			if lg == nil {
+				t.Fatalf("decode at %d: %v", pos, r.takeExecErr())
+			}
+			tok = argmaxF(lg)
+			pos++
+			gen = append(gen, tok)
+		}
+		wall := time.Since(w0)
+		r.moe.waitProbe = nil
+		if gen0 == nil {
+			gen0 = gen
+		} else if !slices.Equal(gen, gen0) {
+			t.Fatalf("cell %d generated a different sequence", c)
+		}
+		var cs agg
+		for _, w := range waits {
+			g1s, g1e := w.p1.GPUStart()*1e3, w.p1.GPUEnd()*1e3
+			tail := raw(w.p1Wake) - g1e
+			if w.p2 == nil {
+				first.n++
+				first.launch += g1s - raw(w.p1Commit)
+				first.tail += tail
+				continue
+			}
+			g2s, g2e := w.p2.GPUStart()*1e3, w.p2.GPUEnd()*1e3
+			a := agg{n: 1, launch: g2s - raw(w.p2Commit), gap: g1s - g2e, tail: tail, enc: raw(w.p1Commit) - raw(w.p2Commit),
+				gpu: (g1e - g1s) + (g2e - g2s)}
+			a.w = raw(w.p1Wake) - raw(w.p1Commit) - a.gpu
+			dst := &afterNone
+			if w.prevMisses > 0 {
+				dst = &afterStage
+			}
+			for _, d := range []*agg{dst, &cs} {
+				d.n++
+				d.launch += a.launch
+				d.gap += a.gap
+				d.tail += a.tail
+				d.enc += a.enc
+				d.w += a.w
+				d.gpu += a.gpu
+			}
+		}
+		n := float64(cs.n)
+		fmt.Fprintf(os.Stderr, "[mx8] cell %d: %.3f ms/tok; %d waits after a phase 2, a wait: launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f, GPU %.4f ms\n",
+			c, float64(wall.Microseconds())/1e3/float64(decodeN), cs.n, cs.launch/n, cs.gap/n, cs.tail/n, cs.enc/n, cs.w/n, cs.gpu/n)
+	}
+	cells := 4 * float64(decodeN)
+	for _, x := range []struct {
+		name string
+		a    agg
+	}{{"after staging", afterStage}, {"after a layer with no miss", afterNone}} {
+		n := float64(x.a.n)
+		fmt.Fprintf(os.Stderr, "[mx8] waits %s: %.2f a token; launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f, GPU %.4f ms a wait\n",
+			x.name, n/cells, x.a.launch/n, x.a.gap/n, x.a.tail/n, x.a.enc/n, x.a.w/n, x.a.gpu/n)
+	}
+	all := agg{n: afterStage.n + afterNone.n, launch: afterStage.launch + afterNone.launch, gap: afterStage.gap + afterNone.gap,
+		tail: afterStage.tail + afterNone.tail, enc: afterStage.enc + afterNone.enc, w: afterStage.w + afterNone.w}
+	n := float64(all.n)
+	fmt.Fprintf(os.Stderr, "[mx8] all waits after a phase 2: %.2f a token; launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f ms a wait; W a token %.3f ms\n",
+		n/cells, all.launch/n, all.gap/n, all.tail/n, all.enc/n, all.w/n, all.w/cells)
+	fmt.Fprintf(os.Stderr, "[mx8] the first paged layer's wait: %.2f a token; launch %.4f, tail %.4f ms\n", float64(first.n)/cells, first.launch/float64(max(1, first.n)), first.tail/float64(max(1, first.n)))
+}

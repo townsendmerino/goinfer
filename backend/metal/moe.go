@@ -119,8 +119,18 @@ type moeResident struct {
 	// alias is the weight aliaser (nil when GOINFER_METAL_ALIAS=0 or the model is not .giw-mapped); buildResident sets it before the layer loop.
 	alias *weightAlias
 
-	// routeProbe is a test seam on the paged decode; nil in production.
+	// routeProbe and waitProbe are test seams on the paged decode; nil in production.
 	routeProbe *moeRouteProbe
+	waitProbe  func([]moeWait)
+}
+
+// moeWait is one paged layer's waited phase 1 as the paged decode ran it: the host times it committed the previous layer's phase
+// 2 (zero at the first paged layer) and its own phase 1 and came back from the wait, both buffers (their GPU times read once the
+// token's buffers are done), and how many misses the previous layer staged. waitProbe receives a token's waits at its end.
+type moeWait struct {
+	layer, prevMisses          int
+	p2Commit, p1Commit, p1Wake time.Time
+	p2, p1                     *Encoder
 }
 
 // moeRouteProbe makes the paged decode run each paged layer's own router a second time, on the residual the layer before it
@@ -669,6 +679,10 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	var pending []*Encoder
 	var dense *Encoder
+	var waits []moeWait
+	var lastP2 *Encoder
+	var lastP2Commit time.Time
+	prevMisses := 0
 	var w0 time.Time
 	closeDense := func() {
 		if dense == nil {
@@ -701,6 +715,9 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			r.encodeMoERouter(e, L)
 			encDone := time.Now()
 			e.End()
+			if mo.waitProbe != nil {
+				waits = append(waits, moeWait{layer: l, prevMisses: prevMisses, p2Commit: lastP2Commit, p1Commit: encDone, p1Wake: time.Now(), p2: lastP2, p1: e})
+			}
 			r.recordExecErr(e.Err())
 			p.p1GpuNanos += int64((e.GPUEnd() - e.GPUStart()) * 1e9)
 			p.p1EncNanos += encDone.Sub(w1).Nanoseconds()
@@ -719,8 +736,10 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			s0 := time.Now()
 			// Stage every miss in this token's top-k concurrently instead of one pread at queue depth 1 per expert
 			// (ensureResidentBatch's comment says why that is safe).
+			st0 := L.moe.pool.stages
 			slots := L.moe.pool.ensureResidentBatch(ids)
 			p.stageWallNanos += time.Since(s0).Nanoseconds()
+			prevMisses = L.moe.pool.stages - st0
 			// Tell the GPU which pool row holds each routed expert: a small host-to-device write, not a re-encode
 			// (moeResident.slotIdx).
 			moIdx := mo.slotIdx.U32s()
@@ -746,6 +765,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			if async {
 				e2.FinishEncoding()
 				e2.Commit()
+				lastP2, lastP2Commit = e2, time.Now()
 				pending = append(pending, e2)
 			} else {
 				e2.End()
@@ -771,6 +791,9 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	if async {
 		arp.Drain()
+	}
+	if mo.waitProbe != nil {
+		mo.waitProbe(waits)
 	}
 	if pr := mo.routeProbe; pr != nil {
 		pu := pr.pred.U32s()
