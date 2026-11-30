@@ -199,6 +199,9 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 			return e
 		}
 	}
+	if r.cacheExperts {
+		r.profMark(&r.profSegC)
+	}
 	if Ly.walk.FFN.FFN.MoE.SharedIntermediateDim > 0 {
 		return r.sharedExpert(Ly, r.mq, r.mSc, x)
 	}
