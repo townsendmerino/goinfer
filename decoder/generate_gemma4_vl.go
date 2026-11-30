@@ -147,7 +147,7 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 	var prefill func(rows [][]float32) ([]float32, error)
 	build := func(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
 		e := m.cpuEngine()
-		return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, feats, spans, gemma4VLRowsDefectForTest)
+		return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, feats, spans, m.seams.vlRowsDefect)
 	}
 	if m.w.Cfg.UseBidirectionalAttention != "" {
 		if !canStep(m.resident, stepBatch{Pass: passRows, In: inSpans, Emb: stepProbe}) || gemma4IsEModel(m.w.Arch) {
@@ -159,7 +159,7 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 			return sr.Logits, err
 		}
 		build = func(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
-			return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, feats, spans, gemma4VLRowsDefectForTest)
+			return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, feats, spans, m.seams.vlRowsDefect)
 		}
 	} else {
 		if !canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) {
@@ -210,8 +210,3 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 	atomic.StoreInt32(&m.resBusy, 0)
 	return true
 }
-
-// gemma4VLRowsDefectForTest is a planted-defect selector for Gemma 4 resident row builders (0 = none; 1: placeholder ID
-// for PLE, 2: feature scaled by embed scale, 3: zero PLE tail, 4: image positions built as text rows). Set only through
-// SetGemma4VLRowsDefectForTest (goinfer_testhooks).
-var gemma4VLRowsDefectForTest int

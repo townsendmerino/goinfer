@@ -470,13 +470,14 @@ func SetProbeGPUConfigMutatorForTest(mutate func(name string, cfg []byte) []byte
 // so a gate can be shown to go red. The CPU forward is unaffected.
 func SetGemma4PLEDropTokenForTest(on bool) { gemma4PLEDropTokenForTest = on }
 
-// SetGemma4VLRowsDefectForTest selects a planted defect in the E-model image-row builder (0 clears it; see gemma4VLRowsDefectForTest).
-func SetGemma4VLRowsDefectForTest(d int) { gemma4VLRowsDefectForTest = d }
+// SetGemma4VLRowsDefectForTest selects a planted defect in m's Gemma 4 image-row builders: 0 none, 1 the PLE tail built from
+// the placeholder id, 2 the feature scaled by the embed scale, 3 a zero PLE tail, 4 image positions built as text rows.
+func SetGemma4VLRowsDefectForTest(m *Model, d int) { m.seams.vlRowsDefect = d }
 
 // Gemma4EModelImageRowsForTest exposes the E-model image-row builder; a gate builds the rows, then hands them to the resident's PrefillLast.
 func (m *Model) Gemma4EModelImageRowsForTest(ids []int, imageEmbeds []float32, imgPos, imgLen int) ([][]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, gemma4VLRowsDefectForTest)
+	return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, m.seams.vlRowsDefect)
 }
 
 // SetInt4FloatActForTest turns int4FloatActForTest on or off; on, it also turns the fused W4A8 batches off, and off restores
@@ -504,7 +505,7 @@ func (m *Model) LogitsFromHiddenForTest(h []float32) []float32 {
 // Gemma4BidirImageRowsForTest exposes the bidirectional image-row builder; a gate builds the rows, then hands them to the
 // resident's PrefillSpansLast.
 func (m *Model) Gemma4BidirImageRowsForTest(ids []int, imageEmbeds []float32, spans []ImageSpan) ([][]float32, error) {
-	return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, imageEmbeds, spans, gemma4VLRowsDefectForTest)
+	return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, imageEmbeds, spans, m.seams.vlRowsDefect)
 }
 
 // SetCaptureLayersForTest arms the batched hidden-state capture (the seam forwardn.go's layer loop fills after layer l's residual
@@ -521,14 +522,6 @@ func (c *KVCache) SetCaptureLayersForTest(layers []int) {
 
 // CapturedForTest returns the rows SetCaptureLayersForTest armed the cache to record, one slice per requested layer.
 func (c *KVCache) CapturedForTest() [][]float32 { return c.c.Captured }
-
-// SetStreamDirSwapForTest turns on StreamTranscodeDir's planted defect (layers 0 and 1 written in each other's place) and
-// returns the restore.
-func SetStreamDirSwapForTest(on bool) func() {
-	prev := streamDirSwapForTest
-	streamDirSwapForTest = on
-	return func() { streamDirSwapForTest = prev }
-}
 
 // QwenVLTeacherForcedLogitsForTest runs one Qwen3-VL image turn along the route GenerateQwenVLDeepstackSpans takes when the
 // resident cannot prefill it (a MoE decoder): the CPU prefill, the UploadKV bridge, then the resident's m-RoPE decode, with
@@ -726,11 +719,11 @@ func (m *Model) NewBlockSpecForTest(rd ResidentBlockDrafter, dw BlockDrafterWeig
 	return &BlockSpec{m: m, host: host, rd: rd, dw: dw, taps: taps}, nil
 }
 
-// TripBlockSpecGuardForTest makes every BlockSpec generation's acceptance guard stop speculating after its window, whatever
-// the acceptance, so a test reaches the plain-step fallback after folded rounds. Returns the restore.
-func TripBlockSpecGuardForTest() (restore func()) {
-	blockSpecGuardTripForTest = true
-	return func() { blockSpecGuardTripForTest = false }
+// TripBlockSpecGuardForTest makes every BlockSpec generation on m stop speculating after its guard window, whatever the
+// acceptance, so a test reaches the plain-step fallback after folded rounds. Returns the restore.
+func TripBlockSpecGuardForTest(m *Model) (restore func()) {
+	m.seams.blockSpecGuardTrip = true
+	return func() { m.seams.blockSpecGuardTrip = false }
 }
 
 // ForgetResidentForTest clears the resident's record of committed ids, so the next generation prefills cold.
