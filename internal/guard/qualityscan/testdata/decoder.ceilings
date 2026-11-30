@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19546 -- raised by 3: MetalLoadPlan halves an unpinned context before it pages a MoE, in the build's order (shrinkCtxToFit)
+lines 19536 -- lowered by the recurrent image resume's checkpoint cut living in residency.Host.CheckpointCut and vlprep.PrefillCut
 model_methods 338 -- raised by one: Model.MoECacheExpertsDefault, which the Metal build reads to page a MoE that does not fit resident
-model_knot_lines 7731 -- raised by 3: MetalLoadPlan halves an unpinned context before it pages a MoE, in the build's order (shrinkCtxToFit)
+model_knot_lines 7719 -- lowered by the recurrent image resume's checkpoint cut living in residency.Host.CheckpointCut and vlprep.PrefillCut

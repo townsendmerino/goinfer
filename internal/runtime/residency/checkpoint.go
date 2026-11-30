@@ -1,6 +1,7 @@
 package residency
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -65,6 +66,7 @@ func (h *Host) CheckpointSave(prompt []int) (time.Duration, bool) {
 	}
 	t0 := time.Now()
 	if err := rc.SaveRecurrentCheckpoint(); err != nil {
+		fmt.Fprintf(h.stderr(), "recurrent checkpoint: save at row %d failed: %v\n", len(prompt), err)
 		return 0, false
 	}
 	(*h.CkptPrompt) = slices.Clone(prompt)
