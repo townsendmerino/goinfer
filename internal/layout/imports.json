@@ -1325,7 +1325,6 @@
       "internal/runtime/kvsnap",
       "internal/runtime/logs",
       "internal/runtime/loraload",
-      "internal/runtime/mamba2",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
