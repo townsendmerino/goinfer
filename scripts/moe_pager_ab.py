@@ -115,6 +115,8 @@ def main():
     ap.add_argument("--decode-box-s", type=int, default=900)
     ap.add_argument("--sample-s", type=float, default=2.0)
     ap.add_argument("--load-only", action="store_true", help="start, print the banner facts, stop (no request)")
+    ap.add_argument("--require-decode-path", default="", help="stop without a request unless the banner's decode path starts "
+                    "with this (e.g. 'metal-resident'), so an arm whose load fell back to another path is never timed as this one")
     a = ap.parse_args()
 
     if a.model.startswith(("/Volumes", "/srv/models")):
@@ -214,6 +216,8 @@ def main():
     m = re.search(r"predicted paged-MoE decode rate ~([0-9.]+) tok/s", banner)
     if m:
         result["predicted_tok_s"] = float(m.group(1))
+    if a.require_decode_path and not result.get("decode_path", "").startswith(a.require_decode_path):
+        finish(f"decode path {result.get('decode_path')!r} is not {a.require_decode_path!r}: no request sent"); return
     if a.load_only:
         finish("load-only"); return
 

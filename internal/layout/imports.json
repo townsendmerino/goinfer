@@ -1907,6 +1907,7 @@
       "internal/diag/towerid",
       "internal/fidelity",
       "internal/guard/memgate",
+      "internal/guard/swapguard",
       "internal/runtime/f16",
       "internal/runtime/giw",
       "internal/runtime/mem",
