@@ -8,7 +8,9 @@
   "own": [
     "internal/runtime/families/arch_flint.go",
     "decoder/flint_parity_test.go",
-    "scripts/pin_flint_tiny.py"
+    "scripts/pin_flint_tiny.py",
+    "decoder/config/config_flint.go",
+    "decoder/config/config_laguna.go"
   ],
   "programs": [
     "testdata/flint-tiny"

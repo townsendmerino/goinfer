@@ -8,7 +8,8 @@
     "internal/runtime/wbuild/internlm2.go",
     "decoder/internlm2_test.go",
     "scripts/pin_internlm2_tiny.py",
-    "internal/runtime/families/arch_internlm2.go"
+    "internal/runtime/families/arch_internlm2.go",
+    "decoder/config/config_llama.go"
   ],
   "deps_hash": "sha256:cac65266ff45f77842061c45bb3ff78b0d24a7028aed0750c803b41c570667b9",
   "status": "validated",

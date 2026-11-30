@@ -14,7 +14,8 @@
     "scripts/pin_laguna_tiny.py",
     "scripts/pin_slice_oracle.py",
     "internal/runtime/families/arch_laguna.go",
-    "internal/runtime/wbuild/gguf_build_laguna.go"
+    "internal/runtime/wbuild/gguf_build_laguna.go",
+    "decoder/config/config_laguna.go"
   ],
   "deps_hash": "sha256:6730d524a7f7fd36e1401aa339e005ef5ed03fdafcd612f1bc583ab2bb41dd9b",
   "status": "validated",

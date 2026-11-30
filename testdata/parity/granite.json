@@ -6,7 +6,8 @@
     "moe"
   ],
   "own": [
-    "internal/runtime/families/arch_granite.go"
+    "internal/runtime/families/arch_granite.go",
+    "decoder/config/config_granite.go"
   ],
   "programs": [
     "testdata/granite-dense-tiny"

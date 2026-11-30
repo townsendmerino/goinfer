@@ -5,7 +5,8 @@
     "quant"
   ],
   "own": [
-    "internal/runtime/families/arch_cohere.go"
+    "internal/runtime/families/arch_cohere.go",
+    "decoder/config/config_cohere.go"
   ],
   "programs": [
     "testdata/cohere-tiny"

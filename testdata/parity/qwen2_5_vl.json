@@ -6,7 +6,9 @@
   ],
   "own": [
     "internal/runtime/families/arch_qwen2_5_vl.go",
-    "internal/runtime/families/arch_qwen2.go"
+    "internal/runtime/families/arch_qwen2.go",
+    "decoder/config/config_llama.go",
+    "decoder/config/config_qwen2.go"
   ],
   "programs": [
     "testdata/qwen25vl-tiny"
