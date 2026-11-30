@@ -20,7 +20,7 @@ import (
 // runs in build order and returns the error that declines the build; buildResident calls them in sequence, and the device's
 // ledgers (buildResident's deferred release) own whatever a phase allocated when a later one fails.
 type residentBuild struct {
-	m                *decoder.Model
+	m                residentModel
 	bv               decoder.BackendModelView
 	d                *Device
 	r                *resident

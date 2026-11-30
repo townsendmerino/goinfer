@@ -10,7 +10,6 @@ import (
 	"strconv"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/decoder"
 )
 
 // Gated-DeltaNet mixer (Qwen3.5/3.6-MoE, Qwen3-Next, Qwen3.8) — the resident-runner wiring on top
@@ -55,7 +54,7 @@ type dnetParams struct {
 }
 
 // deltaNetOpParams is the parameters every OpDeltaNet layer of m's program shares, or an error if two layers disagree.
-func deltaNetOpParams(m *decoder.Model) (program.DeltaNetOpParams, error) {
+func deltaNetOpParams(m residentModel) (program.DeltaNetOpParams, error) {
 	var p program.DeltaNetOpParams
 	seen := false
 	for l, ops := range m.Program().Layers {
@@ -95,7 +94,7 @@ type deltaNetLayer struct {
 // allocRecurrentSlots gives every recurrent layer, Gated-DeltaNet and Mamba-2, its own conv window and state for each of n KV
 // slots, zeroed. Slot 0's are the pair the layer was built with. The decoder asks for more than one slot only where
 // program.Metal.RecurrentSlots lists every recurrent kind the model has, and metalSlotBytes prices each further slot's pairs.
-func (r *resident) allocRecurrentSlots(m *decoder.Model, n int) error {
+func (r *resident) allocRecurrentSlots(m residentModel, n int) error {
 	if err := r.allocDeltaNetSlots(m, n); err != nil {
 		return err
 	}
@@ -103,7 +102,7 @@ func (r *resident) allocRecurrentSlots(m *decoder.Model, n int) error {
 }
 
 // allocDeltaNetSlots is allocRecurrentSlots for the Gated-DeltaNet layers.
-func (r *resident) allocDeltaNetSlots(m *decoder.Model, n int) error {
+func (r *resident) allocDeltaNetSlots(m residentModel, n int) error {
 	if r.dnet == nil || n < 2 {
 		return nil
 	}
@@ -146,10 +145,10 @@ func (r *resident) resetDeltaNetSlot(s int) {
 
 // stateSpecsOf is the list every recurrent buffer on Metal is sized from and priced from. A variable so a test can move the list and
 // see which buffers follow it.
-var stateSpecsOf = (*decoder.Model).StateSpecs
+var stateSpecsOf = residentModel.StateSpecs
 
 // metalRecurrentSlotBytes is one KV slot's recurrent state on m, from the list its layers allocate from.
-func metalRecurrentSlotBytes(m *decoder.Model) int64 {
+func metalRecurrentSlotBytes(m residentModel) int64 {
 	nL := m.Shape().Layers
 	var n int64
 	for l := range nL {
@@ -161,7 +160,7 @@ func metalRecurrentSlotBytes(m *decoder.Model) int64 {
 }
 
 // stateBuffersOn allocates layer l's state from its specs, zeroed: its window and its matrix state.
-func stateBuffersOn(d *Device, m *decoder.Model, l int) (win, state Buffer, err error) {
+func stateBuffersOn(d *Device, m residentModel, l int) (win, state Buffer, err error) {
 	specs := stateSpecsOf(m, l)
 	if len(specs) != 2 || specs[0].Name != "window" || specs[1].Name != "state" {
 		return Buffer{}, Buffer{}, fmt.Errorf("metal: layer %d's recurrent state is %v, and the block holds a window and a state", l, specs)
@@ -172,7 +171,7 @@ func stateBuffersOn(d *Device, m *decoder.Model, l int) (win, state Buffer, err 
 // buildDeltaNet compiles the mixer's pipelines and derives its model-level geometry. Returns
 // (nil, nil) for a dense model (no qwen35 family) — the same "ok=false -> not this family" shape
 // buildMoE uses, so buildResident's caller can no-op it uniformly.
-func buildDeltaNet(d *Device, m *decoder.Model, pipe func(string) Pipeline) (*dnetParams, error) {
+func buildDeltaNet(d *Device, m residentModel, pipe func(string) Pipeline) (*dnetParams, error) {
 	q, ok := m.BackendView().Qwen35()
 	convKernel, keyHeadDim, valueHeadDim, numKeyHeads, numValueHeads := q.ConvKernel, q.KeyHeadDim, q.ValueHeadDim, q.NumKeyHeads, q.NumValueHeads
 	if !ok {
@@ -206,7 +205,7 @@ func buildDeltaNet(d *Device, m *decoder.Model, pipe func(string) Pipeline) (*dn
 
 // recurrentInt8Load reports whether m was loaded with int8 projections (int8, int8int8, or int4mix's attention), which a
 // recurrent family's build would re-quantize to int4: Metal's native int8 path covers no recurrent family (w8Eligible).
-func recurrentInt8Load(m *decoder.Model) bool {
+func recurrentInt8Load(m residentModel) bool {
 	switch m.Quant() {
 	case "int8", "int8int8", "int4mix":
 		return true
@@ -228,7 +227,7 @@ var dnetNegEigvalOffForTest, dnetONormEpsOffForTest = false, false
 // reference," recorded there, not re-litigated here. They are TINY relative to the model (a few
 // dozen rows), so this rides Metal's existing int8 GEMV path (pGemvW8) rather than adding a
 // dedicated f32 GEMV kernel for two small projections.
-func buildDeltaNetLayer(d *Device, m *decoder.Model, l int, dnet *dnetParams, mk func(*linalg.WeightMat) (Buffer, Buffer)) (*deltaNetLayer, error) {
+func buildDeltaNetLayer(d *Device, m residentModel, l int, dnet *dnetParams, mk func(*linalg.WeightMat) (Buffer, Buffer)) (*deltaNetLayer, error) {
 	inQKV, inZ, outProj, inB, inA, convW, dtBias, negExpA, normW := m.BackendView().Layer(l).Qwen35DeltaWeights()
 	// Name the missing tensor (as cuda/backend.go's identical check does): an empty slice becomes a 0-byte device upload that
 	// fails as "invalid length" with no hint which of the four small tensors was missing.

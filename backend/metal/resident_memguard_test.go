@@ -12,6 +12,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"math/rand"
 	"os"
 	"slices"
@@ -1070,4 +1071,83 @@ func TestLedger_everyMetalAllocationNamesALine(t *testing.T) {
 		t.Fatalf("read %d source files", read)
 	}
 	t.Logf("read %d non-test files", read)
+}
+
+// TestResidentModel_everyMethodIsCalled holds residentModel to the methods the package's production code calls through it:
+// a method nothing calls fails, so the interface stays the exact list of what the resident builder reads from a Model. A call
+// counts when its receiver is a parameter, variable or struct field declared residentModel, or it is a method expression on
+// the interface itself.
+func TestResidentModel_everyMethodIsCalled(t *testing.T) {
+	fset := token.NewFileSet()
+	isRM := func(e ast.Expr) bool { id, ok := e.(*ast.Ident); return ok && id.Name == "residentModel" }
+	declared := map[string]bool{}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := map[string]bool{}
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(f.Comments[0].Text(), "goinfer_testhooks") {
+			continue // test-only builds; a call there does not justify a method
+		}
+		names := map[string]bool{} // identifiers declared residentModel anywhere in this file, fields included
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.TypeSpec:
+				if n.Name.Name == "residentModel" {
+					for _, m := range n.Type.(*ast.InterfaceType).Methods.List {
+						for _, id := range m.Names {
+							declared[id.Name] = true
+						}
+					}
+				}
+			case *ast.Field:
+				if isRM(n.Type) {
+					for _, id := range n.Names {
+						names[id.Name] = true
+					}
+				}
+			case *ast.ValueSpec:
+				if isRM(n.Type) {
+					for _, id := range n.Names {
+						names[id.Name] = true
+					}
+				}
+			}
+			return true
+		})
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch x := sel.X.(type) {
+			case *ast.Ident:
+				if names[x.Name] || x.Name == "residentModel" {
+					called[sel.Sel.Name] = true
+				}
+			case *ast.SelectorExpr:
+				if names[x.Sel.Name] {
+					called[sel.Sel.Name] = true
+				}
+			}
+			return true
+		})
+	}
+	if len(declared) == 0 {
+		t.Fatal("found no residentModel interface; the scan is broken")
+	}
+	for _, m := range slices.Sorted(maps.Keys(declared)) {
+		if !called[m] {
+			t.Errorf("residentModel.%s is called nowhere in the package's production code; drop it from the interface", m)
+		}
+	}
+	t.Logf("residentModel: %d methods, all called", len(declared))
 }
