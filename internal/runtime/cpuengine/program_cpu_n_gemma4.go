@@ -66,7 +66,7 @@ func (m *Engine) newGemma4Pass(prog *layerProgram, h []float32, rows *BatchRows,
 	inv2 := float32(1.0 / math.Sqrt2)
 	for row := range K {
 		tid := rows.IDs[row]
-		if _, in := imageSpanRow(rows.spans, startPos+row); in && activeHooks().WalkBatchPlant != PlantBatchImagePLEToken {
+		if _, in := imageSpanRow(rows.spans, startPos+row); in && m.Seams.WalkBatchPlant != PlantBatchImagePLEToken {
 			tid = g4.PadTokenID
 		}
 		rowPL := gp.perLayer[row*rowStride : (row+1)*rowStride]
@@ -90,8 +90,9 @@ func (m *Engine) newGemma4Pass(prog *layerProgram, h []float32, rows *BatchRows,
 // gemma4BatchRange is the inclusive key range [lo, hi] a query at pos may attend: the causal range from the window's start
 // (window 0 is global), widened to the whole block when pos is inside a bidirectional span. The union is one interval, since pos
 // is in both. This is transformers' or_masks(windowed_causal, blockwise_overlay) (masking_utils.py), which applies to global and
-// sliding layers alike (docs/multimodal.md, the Gemma 4 vision entry); a query outside every span gets the plain range.
-func gemma4BatchRange(pos, window int, spans []ImageSpan) (lo, hi int) {
+// sliding layers alike (docs/multimodal.md, the Gemma 4 vision entry); a query outside every span gets the plain range. bidir
+// false (PlantBatchNoBidirectional) leaves a span's later positions out.
+func gemma4BatchRange(pos, window int, spans []ImageSpan, bidir bool) (lo, hi int) {
 	hi = pos
 	if window > 0 {
 		lo = max(pos-window+1, 0)
@@ -99,7 +100,7 @@ func gemma4BatchRange(pos, window int, spans []ImageSpan) (lo, hi int) {
 	for _, s := range spans {
 		if pos >= s.Pos && pos < s.Pos+s.Len {
 			lo = min(lo, s.Pos)
-			if activeHooks().WalkBatchPlant != PlantBatchNoBidirectional {
+			if bidir {
 				hi = max(hi, s.Pos+s.Len-1)
 			}
 			break
@@ -140,8 +141,9 @@ func (m *Engine) gemma4AttnBatch(p *gemma4AttnParams, x, out []float32, lw *darc
 	}
 	keys, vals := cache.Keys(p.KVSrc), cache.Vals(p.KVSrc)
 	ctx := make([]float32, K*nH*hd)
+	bidir := cache.Seams.WalkBatchPlant != PlantBatchNoBidirectional
 	for row := range K {
-		lo, hi := gemma4BatchRange(startPos+row, p.Window, gp.rows.spans)
+		lo, hi := gemma4BatchRange(startPos+row, p.Window, gp.rows.spans, bidir)
 		gemma4Attend(q[row*nH*hd:(row+1)*nH*hd], ctx[row*nH*hd:(row+1)*nH*hd], keys, vals, nH, nKV, hd, lo, hi+1, p.Scale, &gp.sc)
 	}
 	Matmul(be, &lw.OProj, ctx, out, K)

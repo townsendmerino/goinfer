@@ -145,12 +145,13 @@ func (r *cudaResident) layerTail(Ly *cudaLayer, l int, gC bool, x Buffer) error 
 		r.profMark(&r.profClear)
 	}
 	if routed && r.cacheExperts {
+		if !g4moe {
+			r.profMark(&r.profPre)
+		}
 		if e := r.loadRoutedExperts(Ly); e != nil {
 			return e
 		}
-		if g4moe {
-			r.profMark(&r.profRT)
-		}
+		r.profMark(&r.profRT)
 	}
 	// segC: the post-readback MoE half (expert loop + join). Dense layers have none.
 	if routed {
@@ -168,6 +169,8 @@ func (r *cudaResident) layerTail(Ly *cudaLayer, l int, gC bool, x Buffer) error 
 		}
 		if g4moe {
 			r.profMark(&r.profSegC)
+		} else if r.cacheExperts {
+			r.profMark(&r.profShared) // moeMLPPost marked the routed experts into profSegC
 		}
 	}
 	// hidden-state seam: this layer's OUTPUT residual, for a drafter that taps it.

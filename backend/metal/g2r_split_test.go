@@ -175,8 +175,10 @@ func TestG2R_cpuReference(t *testing.T) {
 		g := g2rCPUArm(t, g2, q, seed, 24, false, true)
 		ref.Arms["G/"+q] = g
 		// P feeds G's tokens: the seed, then the capped CPU's greedy continuation.
-		stopStats := decoder.StartAttnScoreStatsForTest()
+		var stopStats func() (n, over15 int64, maxAbs float64)
+		g2rCPUHook = func(m *decoder.Model) { stopStats = decoder.StartAttnScoreStatsForTest(m) }
 		capped := g2rCPULogits(t, g2, q, g.Inputs, false)
+		g2rCPUHook = nil
 		n, over, maxAbs := stopStats()
 		uncapped := g2rCPULogits(t, g2, q, g.Inputs, true)
 		worst := 1.0

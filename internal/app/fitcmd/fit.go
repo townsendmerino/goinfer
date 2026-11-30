@@ -278,11 +278,13 @@ func sameSource(a, b fitSource) bool {
 }
 
 // fitLoadOptions is what `fit` opens src with: its quant and activation group, the backend it is read on, the sidecar it stands in
-// for, a pinned -ctx as the load's own pin (residentCtx, 0 for none), and the KV slot request of a serve load without --kv-sessions
-// (the caller's default, which Metal keeps to decoder.MetalDefaultKVSlots), which planFor's Metal line prices.
+// for, a pinned -ctx as the load's own pin (residentCtx, 0 for none), and the defaults of a serve load without --kv-sessions or
+// --moe-cache-experts (the KV slot request Metal keeps to decoder.MetalDefaultKVSlots, and an expert cache for a MoE that does not
+// fit resident), which planFor's Metal line prices.
 func fitLoadOptions(src fitSource, residentCtx int) decoder.Options {
 	return decoder.Options{Quant: src.quant, ActQuantGroup: src.group, Backend: src.loadBackend, SidecarFor: src.sidecarFor, DirectLoad: true,
-		ResidentContext: residentCtx, ResidentKVSlots: decoder.MetalDefaultKVSlots, ResidentKVSlotsDefault: true, ResidentWindowedKV: true}
+		ResidentContext: residentCtx, ResidentKVSlots: decoder.MetalDefaultKVSlots, ResidentKVSlotsDefault: true, ResidentWindowedKV: true,
+		MoECacheExpertsDefault: true}
 }
 
 // planFor is the plan `fit` prints for one backend. On Metal it is decoder.Model.MetalLoadPlan's, the load a serve without
@@ -300,6 +302,8 @@ func planFor(m *decoder.Model, backend string, free int64, req fit.PlanRequest) 
 	}
 	switch {
 	case req.CtxPinned:
+	case p.Placement != fit.PlacementDecline && p.Ctx < l.Fit.Ctx: // the build halved the context before anything else gave
+		p.Reason += fmt.Sprintf(" — an unpinned load takes %d positions (reduced to fit this machine's memory)", p.Ctx)
 	case l.KVSlots < want: // the context is the floor, and MetalFitCtx's reason speaks of every slot asked
 		p.Reason += fmt.Sprintf(" — an unpinned load takes %d positions (the default)", l.Fit.Ctx)
 	default:

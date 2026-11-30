@@ -8,13 +8,14 @@
   "own": [
     "internal/runtime/cpuengine/forward_nemotron.go",
     "internal/runtime/families/arch_nemotron_h.go",
-    "internal/runtime/wbuild/gguf_build_nemotron.go"
+    "internal/runtime/wbuild/gguf_build_nemotron.go",
+    "decoder/config/config_nemotron.go"
   ],
   "programs": [
     "testdata/nemotron-tiny",
     "testdata/nemotron3nano-tiny"
   ],
-  "deps_hash": "sha256:54cf95743a082069a1339a979c35c77c3095448137965eb713d22b6f99ade374",
+  "deps_hash": "sha256:f55051cc894fe16cd3216e04195d979205d53fc75e0ba5cd008e2805116c6a12",
   "status": "validated",
   "validated_at": "0b74e671",
   "date": "2026-09-18",

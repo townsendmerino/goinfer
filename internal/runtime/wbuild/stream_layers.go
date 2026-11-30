@@ -67,7 +67,7 @@ func ForExperts(n int, sink *StreamWriter, one func(e int) error) error {
 	return nil
 }
 
-// streamLayerAt is the layer written at position pos of n: pos itself, unless streamDirSwapForTest plants its defect
+// streamLayerAt is the layer written at position pos of n: pos itself, unless LoadSeams.StreamDirSwap plants its defect
 // (layers 0 and 1 in each other's place).
 func streamLayerAt(pos, n int, swap bool) int {
 	if swap && n > 1 && pos < 2 {

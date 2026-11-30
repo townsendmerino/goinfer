@@ -142,7 +142,7 @@ func kvBytesPerSlot(rm *kernels.RunModel) int64 {
 // already 1 for a family with recurrent state), and 1 whenever the runModel carries Mamba or DeltaNet state, which is
 // mutated in place and is not part of a slot — the same refusal cudaKVSlotsRequest makes, held here as well so the
 // runner never depends on the decoder's check alone.
-func kvSlotsRequest(m *decoder.Model, rm *kernels.RunModel) int {
+func kvSlotsRequest(m residentModel, rm *kernels.RunModel) int {
 	if rm.Mamba != nil || rm.Dnet != nil {
 		return 1
 	}
@@ -242,7 +242,7 @@ func kvBytesPerPosition(m slotModel, kvF16, kvI8 bool) int64 {
 // discrete GPU has no free-memory query on this backend, so what fits is learned only by allocating, and no context
 // shrinking is done there. KV is linear in the context, so "fits" is monotone and a binary search finds the edge.
 // History and the open Vulkan question: docs/code-notes/gpu.md#slotsBeforeContext.
-func slotsBeforeContext(m *decoder.Model, ctxCap int, kvF16, kvI8 bool, avail0 int64) int {
+func slotsBeforeContext(m residentModel, ctxCap int, kvF16, kvI8 bool, avail0 int64) int {
 	return slotsBeforeContextOn(runtime.GOOS == "darwin", hostRAMBytes, m, ctxCap, kvF16, kvI8, avail0)
 }
 
@@ -328,7 +328,7 @@ func residentRAMTerms(m slotModel) (weights, hostCopy int64) {
 
 // availBeforeBuild is the memory available before BuildResident's first upload, for darwinKVSlots — read only on
 // darwin and only when more than one slot is requested or a companion is priced (slotsBeforeContextOn), else 0.
-func availBeforeBuild(m *decoder.Model) int64 {
+func availBeforeBuild(m residentModel) int64 {
 	if runtime.GOOS != "darwin" || (m.ResidentKVSlotsRequest() <= 1 && m.ExtraResidentBytes() == 0) {
 		return 0
 	}
@@ -339,7 +339,7 @@ func availBeforeBuild(m *decoder.Model) int64 {
 // first priced against memory (darwinKVSlots, from the decoder's weight figures, slot 0's exact KV bytes, and avail0
 // from availBeforeBuild); everywhere, a slot whose allocation fails stops the build at the slots already made. Either
 // clamp logs the count it granted. A clamp never fails the build: slot 0 is the resident the build already had.
-func (rd *residentDecoder) buildKVSlots(m *decoder.Model, want int, avail0 int64) {
+func (rd *residentDecoder) buildKVSlots(m residentModel, want int, avail0 int64) {
 	if want <= 1 {
 		return
 	}

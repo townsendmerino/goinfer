@@ -9,12 +9,13 @@
     "scripts/pin_qwen3vlmoe_tiny.py",
     "internal/runtime/families/arch_qwen3_vl_moe.go",
     "internal/runtime/families/arch_qwen3_moe.go",
-    "internal/runtime/families/arch_qwen3_vl.go"
+    "internal/runtime/families/arch_qwen3_vl.go",
+    "decoder/config/config_qwen3.go"
   ],
   "programs": [
     "testdata/qwen3vlmoe-tiny"
   ],
-  "deps_hash": "sha256:625b2d1d4c4e966cb0b468d128f8204843b4aeb84e5702436c437b240c27d49b",
+  "deps_hash": "sha256:a375d57d34edb4e34a065125324a17f9372c762af0127ea218a64b5ca2defcd2",
   "status": "experimental",
   "validated_at": "936d2f49",
   "date": "2026-10-09",

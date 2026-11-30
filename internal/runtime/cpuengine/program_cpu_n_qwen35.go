@@ -35,7 +35,7 @@ func (m *Engine) deltaNetBatch(p deltaNetOpParams, x, out []float32, lw *darch.L
 	row := func(b []float32, i, w int) []float32 { return b[i*w : i*w+w] }
 
 	d := lw.Delta
-	if activeHooks().WalkBatchPlant == PlantBatchDropConvWindow {
+	if m.Seams.WalkBatchPlant == PlantBatchDropConvWindow {
 		st.ConvWin = nil
 	}
 	mixed := make([]float32, K*convDim)
@@ -53,7 +53,7 @@ func (m *Engine) deltaNetBatch(p deltaNetOpParams, x, out []float32, lw *darch.L
 				copy(ats[i*nv:(i+1)*nv], hybridattn.Matvec(d.InProjA, nv, hidden, n))
 			}
 		})
-		DeltaNetCoreN(s.dnCore, mixed, bts, ats, s.dnZ, K, d, g, p.Eps, st)
+		DeltaNetCoreN(s.dnCore, mixed, bts, ats, s.dnZ, K, d, g, p.Eps, st, m.Seams.ConvWinSlice)
 	} else {
 		for i := range K {
 			n := row(x, i, hidden)
@@ -97,7 +97,7 @@ func (m *Engine) gatedAttnBatch(p *gatedAttnParams, x, out []float32, lw *darch.
 	} else {
 		AttendBatchedHeads(q, ctx, cache.Keys(l), cache.Vals(l), 0, cache, l, startPos, K, true, arch, true, pool)
 	}
-	if activeHooks().WalkBatchPlant != PlantBatchNoAttnGate || l != firstNonLinearLayer(arch) {
+	if cache.Seams.WalkBatchPlant != PlantBatchNoAttnGate || l != firstNonLinearLayer(arch) {
 		hybridattn.QGateContext(ctx, s.gate)
 	}
 	Matmul(be, &a.OProj, ctx, out, K)

@@ -5,9 +5,10 @@
     "quant"
   ],
   "own": [
-    "internal/runtime/families/arch_qwen3.go"
+    "internal/runtime/families/arch_qwen3.go",
+    "decoder/config/config_qwen3.go"
   ],
-  "deps_hash": "sha256:b4ee77c114beeab69a4db67cf96366c9115e4b5bffd8af36a51863def2875a11",
+  "deps_hash": "sha256:b32ac795531539e5c482c38ccfa2f17a581d6b4859813454533fc222220bc83a",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

@@ -3,13 +3,14 @@ package decoder
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
 // Gates H, C and S, on every tiny fixture whose family
-// walks a program, each with its planted defect (seamPlantForTest). A gate returns the fixtures it found wrong; one it cannot
+// walks a program, each with its planted defect (Seams.SeamPlant). A gate returns the fixtures it found wrong; one it cannot
 // reach is reported, never passed.
 
 func sameBits(a, b []float32) bool {
@@ -202,8 +203,8 @@ layers:
 func TestSeams_gates(t *testing.T) {
 	fx := programFixtures(t)
 	ran := 0
-	eachFixture(t, fx, func(t *testing.T, f programFixture) {
-		ran++
+	eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
+		count := func() { ran++ }
 		ids := programPrompt(f.m)
 		if err := gateH(t, f.m, ids); err != nil {
 			t.Errorf("H %s: %v", f.name, err)
@@ -213,7 +214,7 @@ func TestSeams_gates(t *testing.T) {
 		}
 		if f.m.program().SubCaptureUncovered() {
 			t.Logf("S %s NOT RUN: ForwardSubCapture refuses it (a PLE branch or MoE block; TestSeams_subCaptureRefusedWhereGateSCannotRun)", f.name)
-			return
+			return count
 		}
 		checked, skipped, err := gateS(t, f.m, ids)
 		switch {
@@ -224,6 +225,7 @@ func TestSeams_gates(t *testing.T) {
 		default:
 			t.Logf("S %s: %d layers rebuilt, %d skipped", f.name, checked, skipped)
 		}
+		return count
 	})
 	t.Logf("H, C, S over %d of %d fixtures", ran, len(fx))
 }
@@ -233,8 +235,7 @@ func TestSeams_gates(t *testing.T) {
 // block), and serve every other one. HiddenLast and ForwardCapture serve all of them (TestSeams_gates).
 func TestSeams_subCaptureRefusedWhereGateSCannotRun(t *testing.T) {
 	refused, present := map[string]bool{}, map[string]bool{}
-	if !eachFixture(t, programFixtures(t), func(t *testing.T, f programFixture) {
-		present[f.name] = true
+	if !eachFixture(t, programFixtures(t), func(t *testing.T, f programFixture) func() {
 		ids := programPrompt(f.m)
 		cache := f.m.NewCache(len(ids))
 		_, _, _, _, err := f.m.ForwardSubCapture(ids[0], cache)
@@ -242,8 +243,7 @@ func TestSeams_subCaptureRefusedWhereGateSCannotRun(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "do not cover") {
 				t.Errorf("%s: ForwardSubCapture did not refuse (%v)", f.name, err)
 			}
-			refused[f.name] = true
-			return
+			return func() { present[f.name], refused[f.name] = true, true }
 		}
 		if err != nil {
 			t.Errorf("%s: ForwardSubCapture refused a fixture gate S covers: %v", f.name, err)
@@ -252,6 +252,7 @@ func TestSeams_subCaptureRefusedWhereGateSCannotRun(t *testing.T) {
 		if checked, _, err := gateS(t, f.m, ids); err != nil || checked == 0 {
 			t.Errorf("%s: served, but gate S rebuilt %d layers (%v)", f.name, checked, err)
 		}
+		return func() { present[f.name] = true }
 	}) {
 		return
 	}
@@ -276,15 +277,14 @@ func TestSeams_subCaptureRefusedWhereGateSCannotRun(t *testing.T) {
 
 // plantedGate runs gate on f with plant set, and clears the plant however the gate returns, a FailNow included.
 func plantedGate(t *testing.T, f programFixture, plant seamPlant, gate func(*testing.T, programFixture, []int) error) error {
-	seamPlantForTest = plant
-	defer func() { seamPlantForTest = plantNone }()
+	f.m.seams.cpu.SeamPlant = plant
+	defer func() { f.m.seams.cpu.SeamPlant = plantNone }()
 	return gate(t, f, programPrompt(f.m))
 }
 
 // TestSeams_plantsGoRed: each planted defect turns its gate red on at least one fixture.
 func TestSeams_plantsGoRed(t *testing.T) {
 	fx := programFixtures(t)
-	t.Cleanup(func() { seamPlantForTest = plantNone })
 	plants := []struct {
 		name  string
 		plant seamPlant
@@ -299,14 +299,23 @@ func TestSeams_plantsGoRed(t *testing.T) {
 	}
 	red := make([][]string, len(plants))
 	ran := make([]int, len(plants))
-	if !eachFixture(t, fx, func(t *testing.T, f programFixture) {
+	if !eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
+		ranHere, redHere := make([]bool, len(plants)), make([]bool, len(plants))
 		for i, pl := range plants {
 			if pl.plant == plantSubPrePostNorm && f.m.program().SubCaptureUncovered() {
 				continue // refused, not run: its error is not the plant being seen
 			}
-			ran[i]++
-			if err := plantedGate(t, f, pl.plant, pl.gate); err != nil {
-				red[i] = append(red[i], f.name)
+			ranHere[i] = true
+			redHere[i] = plantedGate(t, f, pl.plant, pl.gate) != nil
+		}
+		return func() {
+			for i := range plants {
+				if ranHere[i] {
+					ran[i]++
+				}
+				if redHere[i] {
+					red[i] = append(red[i], f.name)
+				}
 			}
 		}
 	}) {
@@ -317,5 +326,59 @@ func TestSeams_plantsGoRed(t *testing.T) {
 		if len(red[i]) == 0 {
 			t.Errorf("plant %q turned no fixture red: its gate does not see the defect", pl.name)
 		}
+	}
+}
+
+// TestSeams_perModel: a CPU test seam belongs to the model it is set on. Serially, a counter armed on one copy of gemma2-tiny
+// counts nothing while the other copy runs, then exactly its own forward's capped scores. In parallel, two copies with the f16
+// rounding reference on and off each give their own serial logits, bit for bit.
+func TestSeams_perModel(t *testing.T) {
+	m := f1Load(t, filepath.Join("..", "testdata", "gemma2-tiny"))
+	ids := []int{1, 2, 3, 4, 5, 6}
+	run := func(t *testing.T, mm *Model) [][]float32 {
+		c := mm.NewCache(len(ids))
+		var out [][]float32
+		for _, id := range ids {
+			lg, err := mm.forward(id, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, slices.Clone(lg))
+		}
+		return out
+	}
+
+	a, b := *m, *m
+	st := &attnScoreStats{}
+	a.seams.cpu.AttnScoreStats = st
+	run(t, &b)
+	if n := st.Total.Load(); n != 0 {
+		t.Errorf("a counter armed on one copy counted %d scores from the other copy's forward", n)
+	}
+	run(t, &a)
+	if st.Total.Load() == 0 {
+		t.Fatal("the armed copy counted no capped score: the fixture does not reach the softcap")
+	}
+
+	refs := map[bool][][]float32{}
+	for _, on := range []bool{false, true} {
+		mm := *m
+		mm.seams.cpu.KVRoundF16 = on
+		refs[on] = run(t, &mm)
+	}
+	if f1Diff(refs[false], refs[true]) == 0 {
+		t.Fatal("the f16 rounding does not change gemma2-tiny's logits: the parallel pair could not tell the seams apart")
+	}
+	for _, on := range []bool{false, true} {
+		t.Run(fmt.Sprintf("KVRoundF16=%v", on), func(t *testing.T) {
+			t.Parallel()
+			mm := *m
+			mm.seams.cpu.KVRoundF16 = on
+			for range 4 {
+				if d := f1Diff(run(t, &mm), refs[on]); d != 0 {
+					t.Fatalf("%d logits differ from this seam's serial run: another model's seam reached this one", d)
+				}
+			}
+		})
 	}
 }

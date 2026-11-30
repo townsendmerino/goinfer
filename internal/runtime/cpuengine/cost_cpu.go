@@ -67,7 +67,7 @@ func (m *Engine) CountOp(cache *Cache, o *op, lw *darch.LayerWeights, l int, t0 
 // attention, kvRows stored K and V rows read in all (the decode row's stored rows, or a prefill pass's causal triangle) and K rows
 // written. kvRows < 0 leaves attention's bytes unmeasured.
 func (m *Engine) countOpN(cache *Cache, o *op, lw *darch.LayerWeights, l, K int, kvRows int64, t0 time.Time) {
-	if activeHooks().SeamPlant == PlantCostDoubleCount && o.Kind == opProjO {
+	if cache.Seams.SeamPlant == PlantCostDoubleCount && o.Kind == opProjO {
 		m.countOpN1(cache, o, lw, l, K, kvRows, t0)
 	}
 	m.countOpN1(cache, o, lw, l, K, kvRows, t0)

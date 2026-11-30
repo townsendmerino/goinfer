@@ -30,16 +30,13 @@ var errCopiedF32Bundle = giwcodec.ErrCopiedF32Bundle
 // giwF32Kind1ForTest forces f32 weight matrices to be written and accepted as kind 1 (copied f32).
 var giwF32Kind1ForTest bool
 
-// giwIslandsF32ForTest writes bf16 island matrices as standalone f32 arrays for round-trip tests.
-var giwIslandsF32ForTest bool
-
 // giwWriter wraps wbuild.StreamWriter so decoder/session_giwkv.go can attach snapshot helpers.
 type giwWriter struct {
 	wbuild.StreamWriter
 }
 
-func newGIWWriter(sink io.Writer, target GIWTarget, layerBudget int64, hooks wbuild.StreamTestHooks) *giwWriter {
-	w := &giwWriter{StreamWriter: *wbuild.NewStreamWriter(sink, target, layerBudget, hooks, wbuildHooks())}
+func newGIWWriter(sink io.Writer, target GIWTarget, layerBudget int64, hooks wbuild.StreamTestHooks, h wbuild.Hooks) *giwWriter {
+	w := &giwWriter{StreamWriter: *wbuild.NewStreamWriter(sink, target, layerBudget, hooks, h)}
 	w.InitHeadTable()
 	return w
 }
@@ -51,22 +48,22 @@ type giwReader struct {
 
 // SerializeWeights writes the resident weight bundle to a flat little-endian blob.
 func SerializeWeights(w *darch.Weights, id string) ([]byte, error) {
-	return giwcodec.SerializeWeights(w, id, giwF32Kind1ForTest, giwIslandsF32ForTest)
+	return giwcodec.SerializeWeights(w, id, giwF32Kind1ForTest, false)
 }
 
 // SerializeWeightsTo streams the weight bundle directly to out.
 func SerializeWeightsTo(out io.Writer, w *darch.Weights, id string) (int64, error) {
-	return giwcodec.SerializeWeightsTo(out, w, id, giwF32Kind1ForTest, giwIslandsF32ForTest)
+	return giwcodec.SerializeWeightsTo(out, w, id, giwF32Kind1ForTest, false)
 }
 
 // SerializeWeightsForTarget is SerializeWeights for a single target consumer.
 func SerializeWeightsForTarget(w *darch.Weights, id string, target GIWTarget) ([]byte, error) {
-	return giwcodec.SerializeWeightsForTarget(w, id, target, giwF32Kind1ForTest, giwIslandsF32ForTest)
+	return giwcodec.SerializeWeightsForTarget(w, id, target, giwF32Kind1ForTest, false)
 }
 
 // SerializeWeightsToForTarget streams a target-aware weight bundle directly to out.
 func SerializeWeightsToForTarget(out io.Writer, w *darch.Weights, id string, target GIWTarget) (int64, error) {
-	return giwcodec.SerializeWeightsToForTarget(out, w, id, target, giwF32Kind1ForTest, giwIslandsF32ForTest)
+	return giwcodec.SerializeWeightsToForTarget(out, w, id, target, giwF32Kind1ForTest, false)
 }
 
 // LoadSerializedWeights reconstructs a *Weights from a SerializeWeights blob.

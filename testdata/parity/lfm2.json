@@ -7,12 +7,13 @@
     "internal/runtime/cpuengine/lfm2.go",
     "internal/runtime/cpuengine/forward_lfm2.go",
     "internal/runtime/families/arch_lfm2.go",
-    "internal/runtime/giwcodec/island.go"
+    "internal/runtime/giwcodec/island.go",
+    "decoder/config/config_lfm2.go"
   ],
   "programs": [
     "testdata/lfm2-tiny"
   ],
-  "deps_hash": "sha256:470ae92b4b52204e2a61a13885e3f327cda52b7d6e7f1e07f747e73e699ec268",
+  "deps_hash": "sha256:134aeb5032f8282e9d32fb3f913ca241516ce3115339cd6c632ce80e6ef54bdf",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

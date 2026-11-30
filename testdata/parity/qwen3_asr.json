@@ -6,12 +6,13 @@
   ],
   "own": [
     "internal/runtime/families/arch_qwen3_asr.go",
-    "internal/runtime/families/arch_qwen3.go"
+    "internal/runtime/families/arch_qwen3.go",
+    "decoder/config/config_qwen3.go"
   ],
   "programs": [
     "testdata/qwen3asr-tiny"
   ],
-  "deps_hash": "sha256:e92a63f31cce7e22222f121aecb4ea5a3e41d42bd48477cb8c4a0a5371c60914",
+  "deps_hash": "sha256:d00a80dcf446498982ebd6266b95e3c8c8e430d38f0e2a7df2d3cad01a738c08",
   "status": "validated",
   "validated_at": "4f84f2c1",
   "date": "2026-10-08",

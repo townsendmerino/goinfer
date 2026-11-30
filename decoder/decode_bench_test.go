@@ -47,11 +47,10 @@ func loadBenchModel() (*Model, error) {
 		// GOINFER_BENCH_BACKEND names the load's Backend ("" by default, as before). A q4k load keeps the file's Q5_K/Q6_K
 		// natively only under Backend "cpu" (q4kNative56); GOINFER_BENCH_WIDEN56=1 then widens them to int8 as before the
 		// native kinds, so one binary times both arms of that A/B.
-		q4kWiden56ForTest = os.Getenv("GOINFER_BENCH_WIDEN56") == "1"
 		// GOINFER_BENCH_KV names the load's KVQuant ("" is auto's f32 on the CPU; "f16" the half-width cache), for the CPU KV A/B
 		// (docs/measurements/cpu-kv-f16-2026-11-23/README.md).
-		benchModel, benchErr = Load(path, Options{Quant: quant, Backend: os.Getenv("GOINFER_BENCH_BACKEND"), KVQuant: os.Getenv("GOINFER_BENCH_KV")})
-		q4kWiden56ForTest = false
+		benchModel, benchErr = Load(path, Options{Quant: quant, Backend: os.Getenv("GOINFER_BENCH_BACKEND"), KVQuant: os.Getenv("GOINFER_BENCH_KV"),
+			seams: &loadSeams{Q4KWiden56: os.Getenv("GOINFER_BENCH_WIDEN56") == "1"}})
 	})
 	return benchModel, benchErr
 }

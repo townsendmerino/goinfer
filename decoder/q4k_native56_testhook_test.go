@@ -13,7 +13,6 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
-	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // TestQ4K_native56: a Backend "cpu" q4k load of a file with Phi-3's type mix (qkv Q5_K, down Q6_K) keeps those projections as
@@ -24,15 +23,15 @@ func TestQ4K_native56(t *testing.T) {
 	if err := WritePhi3KMixTinyGGUFForTest(src); err != nil {
 		t.Fatal(err)
 	}
-	load := func(quant string) *Model {
-		m, err := Load(src, Options{Backend: "cpu", Quant: quant, DirectLoad: true})
+	load := func(quant string, seams *loadSeams) *Model {
+		m, err := Load(src, Options{Backend: "cpu", Quant: quant, DirectLoad: true, seams: seams})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { m.Close() })
 		return m
 	}
-	native := load("q4k")
+	native := load("q4k", nil)
 	wantQKV, wantDown := "q5k", "q6k"
 	if !linalg.KQuantNative() {
 		wantQKV, wantDown = "int8", "int8"
@@ -57,10 +56,9 @@ func TestQ4K_native56(t *testing.T) {
 	if !linalg.KQuantNative() {
 		return
 	}
-	ref := d8bLogits(t, load("f32"))
+	ref := d8bLogits(t, load("f32", nil))
 	got := d8bLogits(t, native)
-	testgate.SetForTest(t, &q4kWiden56ForTest, true) // the last load in this test: restored when it ends
-	widened := d8bLogits(t, load("q4k"))
+	widened := d8bLogits(t, load("q4k", &loadSeams{Q4KWiden56: true}))
 	eN, eW := relL2(got, ref), relL2(widened, ref)
 	t.Logf("logits rel L2 vs f32: native %.3g, int8-widened %.3g", eN, eW)
 	if !(eN < eW) {

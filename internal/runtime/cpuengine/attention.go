@@ -97,6 +97,8 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 	scale := p.Scale  // query_pre_attn_scalar^-0.5 (Gemma) or 1/sqrt(headDim)
 	group := nH / nKV // GQA: query heads per KV head
 
+	stats := cache.Seams.AttnScoreStats
+
 	clear(ctx) // accumulated into below
 	head := func(qh int, scores []float32) {
 		kvh := qh / group
@@ -112,7 +114,7 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 			}
 			dotsF64x8(qHead, keys, &base, &dots)
 			for j, dot := range dots {
-				sc := SoftcapScore(dot*scale, p.Softcap)
+				sc := softcapScore(dot*scale, p.Softcap, stats)
 				scores[s+j] = float32(sc)
 				if sc > maxS {
 					maxS = sc
@@ -125,7 +127,7 @@ func AttendQueryP(p attentionParams, q, ctx, scores []float32, cache *Cache, lay
 			for d := range hd {
 				dot += float64(qHead[d]) * float64(kHead[d])
 			}
-			sc := SoftcapScore(dot*scale, p.Softcap)
+			sc := softcapScore(dot*scale, p.Softcap, stats)
 			scores[s] = float32(sc)
 			if sc > maxS {
 				maxS = sc
@@ -193,6 +195,7 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 	start := max(cache.WindowStart(pos, global), arch.AttnChunkStart(layer, pos))
 	scale := arch.AttnScale
 	group := nH / nKV
+	stats := cache.Seams.AttnScoreStats
 	var qqBuf [256]int8
 	var qq []int8
 	if hd <= len(qqBuf) {
@@ -210,7 +213,7 @@ func AttendQueryI8(q, ctx, scores []float32, cache *Cache, layer, pos int, globa
 		for s := start; s < nKeys; s++ {
 			row, srow := phys(s)*kvDim+kvh*hd, phys(s)*nKV+kvh
 			dot := linalg.DotI8(qq, kQ[row:row+hd])
-			sc := SoftcapScore(float64(dot)*qScale*float64(kSc[srow])*scale, arch.AttnLogitSoftcap)
+			sc := softcapScore(float64(dot)*qScale*float64(kSc[srow])*scale, arch.AttnLogitSoftcap, stats)
 			scores[s] = float32(sc)
 			if sc > maxS {
 				maxS = sc
@@ -304,15 +307,18 @@ func softplus32(x float32) float32 {
 
 // SoftcapScore is Gemma 2's attention-score soft-capping (attn_logit_softcapping): cap·tanh(s/cap), applied to the
 // scaled q·k score before the mask and softmax, as HF's Gemma2Attention does. cap 0 leaves the score unchanged, so every
-// other family takes the plain path. Every CPU scoring site calls it: AttendQuery, AttendQueryI8 and AttendBatchedHeads.
-func SoftcapScore(s, c float64) float64 {
+// other family takes the plain path. Every CPU scoring site calls it through softcapScore: AttendQuery, AttendQueryI8 and
+// AttendBatchedHeads.
+func SoftcapScore(s, c float64) float64 { return softcapScore(s, c, nil) }
+
+// softcapScore is SoftcapScore that first counts s into st when st is non-nil (Seams.AttnScoreStats, which a scoring site reads
+// once per call).
+func softcapScore(s, c float64, st *AttnScoreStats) float64 {
 	if c == 0 {
 		return s
 	}
-	if p := activeHooks().AttnScoreStats; p != nil {
-		if st := p.Load(); st != nil {
-			st.observe(s)
-		}
+	if st != nil {
+		st.observe(s)
 	}
 	return c * math.Tanh(s/c)
 }

@@ -128,6 +128,18 @@ type Model struct {
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
 	// same reason). nil until the first LoadAdapter. The mutex inside guards concurrent LoadAdapter vs UseAdapter/HasAdapter.
 	adapters *adapterRegistry
+	seams    modelSeams // planted-defect test seams; zero in production
+}
+
+// modelSeams are a Model's planted-defect test seams, set through testhooks.go.
+type modelSeams struct {
+	vlRowsDefect       int  // a Gemma 4 image-row builder defect (vlprep): 0 none; SetGemma4VLRowsDefectForTest lists 1-4
+	scratchSlotPlant   bool // residentForgetScratch writes the bound slot (TestHiddenLast_scratchSlotPlantIsRed)
+	blockSpecGuardTrip bool // every BlockSpec acceptance guard stops speculating after its window
+
+	cpu                cpuengine.Seams // the CPU forward's seams, stamped on each call's Engine and cache (cpuCache)
+	int4FloatAct       bool            // the CPU forward runs int4 projections on f32 activations (cpuengine.FloatActBackend)
+	gemma4PLEDropToken bool            // planted: the resident embedding row's PLE inputs lose their token-identity term
 }
 
 // adapterRegistry is the compute-time LoRA state, heap-held so *Model has no lock value.
@@ -362,6 +374,10 @@ func (m *Model) MoECacheExperts() bool {
 	return m.opts.MoECacheExperts || m.knobs.get(knobMoECacheExperts) != ""
 }
 
+// MoECacheExpertsDefault reports Options.MoECacheExpertsDefault: MoECacheExperts is the caller's default, so a Metal load whose
+// routed experts do not fit resident takes the expert cache instead of declining to the CPU.
+func (m *Model) MoECacheExpertsDefault() bool { return m.opts.MoECacheExpertsDefault }
+
 // MoEExpertsUnpinned reports whether a CUDA expert cache (MoECacheExperts) uploads its slots from pageable pages of a file holding the packed
 // experts, instead of a pinned host copy (Options.MoEExpertsUnpinned, `--moe-experts-unpinned`): about 12 GiB less host memory on Gemma 4 26B, at
 // 0.82x decode at short context and 0.75x at long (docs/measurements/mem10-2026-11/ab-registration.md). Off by default.
@@ -527,7 +543,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		opts.ResidentContext = pinnedCtx
 	}
 
-	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort})
+	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort, seams: opts.seams})
 	if err != nil {
 		closeBackend(be)
 		return nil, err
@@ -1053,7 +1069,7 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 	// batcher, which joins them with other generations' into one batched step; alone, a token runs m.forward as always.
 	// A generation that counts its cost decodes alone: a batched step's work is not attributed per generation.
 
-	if !r.useGPU && m.cpuBatch != nil && cpuengine.CPUBatchCacheEligible(unwrapCache(r.cache)) == nil && r.cache.c.Cost == nil {
+	if !r.useGPU && m.cpuBatch != nil && cpuengine.CPUBatchCacheEligible(m.cpuCache(r.cache)) == nil && r.cache.c.Cost == nil {
 		r.cb = m.cpuBatch
 		r.cb.EnterDecode()
 		defer r.cb.ExitDecode()

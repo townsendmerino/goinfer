@@ -99,13 +99,13 @@ func (m *Engine) gemma4AttnToken(p *gemma4AttnParams, x, out []float32, lw *darc
 	if p.Window > 0 {
 		start = max(pos-p.Window+1, 0)
 	}
-	if cache.SubCapture && activeHooks().SeamPlant == PlantCtxBeforeAttend && l == 1 {
+	if cache.SubCapture && cache.Seams.SeamPlant == PlantCtxBeforeAttend && l == 1 {
 		cache.SubCtx[l] = append(cache.SubCtx[l][:0], ctx...)
 	}
 	gemma4Attend(q, ctx, keys, vals, nH, nKV, hd, start, nKeys, p.Scale, &t.sc)
-	if cache.SubCapture && !(activeHooks().SeamPlant == PlantCtxBeforeAttend && l == 1) { // the pre-o-proj context
+	if cache.SubCapture && !(cache.Seams.SeamPlant == PlantCtxBeforeAttend && l == 1) { // the pre-o-proj context
 		c := ctx
-		if activeHooks().SeamPlant == PlantCtxNarrow && arch.IsGlobalLayer(l) {
+		if cache.Seams.SeamPlant == PlantCtxNarrow && arch.IsGlobalLayer(l) {
 			c = ctx[:min(len(ctx), nH*arch.HeadDim)]
 		}
 		cache.SubCtx[l] = append(cache.SubCtx[l][:0], c...)

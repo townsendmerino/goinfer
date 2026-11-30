@@ -96,7 +96,7 @@ func (m *Model) hiddenLastBatched(ctx context.Context, ids []int) ([]float32, er
 	a := m.w.Arch
 	cache := m.NewCache(len(ids))
 	e := m.cpuEngine()
-	hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(ids), unwrapCache(cache), false) // never fast: exact HF parity is the point
+	hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(ids), m.cpuCache(cache), false) // never fast: exact HF parity is the point
 	if err != nil {
 		return nil, err
 	}

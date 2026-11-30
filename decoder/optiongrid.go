@@ -106,6 +106,7 @@ func ogMerge(ms ...map[ogPath]ogCell) map[ogPath]ogCell {
 var ogLoadOnly = map[string]string{
 	"noSelfTest":                   "the resident self-test's own fixture loads; read by the self-test at load",
 	"planResidency":                "FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything",
+	"seams":                        "test seams read while the weights are built and priced; a loaded model runs whatever was built",
 	"DirectLoad":                   "chooses the file Load opens (the source or its sidecar .giw); the paths run whatever was opened",
 	"LoRA":                         "merged into the base weights at load (\"merged into the base at load\"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid",
 	"AcceptSlowMoE":                "an acknowledgement checked when a paged-MoE load is planned; a no-op afterwards",
@@ -122,6 +123,7 @@ var ogLoadOnly = map[string]string{
 	"ResidentGemma4StepDefault":    "tells the backend at load that ResidentGemma4Step is the caller's default, not a choice",
 	"EmbedInt4Default":             "resolved into EmbedInt4 at the top of Load (EmbedInt4For) and cleared, so no path reads it",
 	"FlashDecodeHD96Default":       "tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096",
+	"MoECacheExpertsDefault":       "tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built",
 }
 
 // ogGrid is the declaration for every Options field that reaches a path.

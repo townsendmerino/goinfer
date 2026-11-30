@@ -5,12 +5,13 @@
     "quant"
   ],
   "own": [
-    "internal/runtime/families/arch_mistral.go"
+    "internal/runtime/families/arch_mistral.go",
+    "decoder/config/config_llama.go"
   ],
   "programs": [
     "testdata/mistral-tiny-window"
   ],
-  "deps_hash": "sha256:0ed417405a1229ff126140c5b68c668b8d71f82a7f0330d3908d417da7185a11",
+  "deps_hash": "sha256:be18e73139789ac5d1481dc31d1fbf3cbbd8bedc3c07f271958f1a3398d619b3",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

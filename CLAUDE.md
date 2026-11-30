@@ -157,7 +157,8 @@ compositor's CUDA context and `cuMemAlloc`'s 2 MiB rounding: the timed-run skill
 source-scan test that reads a changed file (a new one goes in `scripts/touched_scans.py`, or `scripts/test_touched.py`
 fails), and ends with a VERDICT line. No `go run ./cmd/gate quick` (the pre-tag tier), whole-package `go test` or CUDA suite
 by day. Once, right before a push and after the last merge of `main`: the citation lint, and the parity refresh
-(`scripts/refresh_parity_hashes.sh`) when a non-test `decoder/*.go` file's code changed. Fix a red CI run by its one test.
+(`scripts/refresh_parity_hashes.sh`) when the code of a non-test file in a `testdata/parity/shared_sets.json` set or in a
+family's `own` list changed. Fix a red CI run by its one test.
 A change that forces a long run by day is a modularity bug: say so, naming the edge.
 
 ## Run budget

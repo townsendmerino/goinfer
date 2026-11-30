@@ -8,7 +8,7 @@ import (
 
 func (m *Model) prefillLogitsAudio(ctx context.Context, ids []int, feats []float32, pos, n int, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return vlprep.PrefillLogitsAudio(ctx, &e, ids, feats, pos, n, unwrapCache(cache))
+	return vlprep.PrefillLogitsAudio(ctx, &e, ids, feats, pos, n, m.cpuCache(cache))
 }
 
 // GenerateAudio streams a continuation for a prompt whose ids hold a run of audioLen placeholders at audioPos, replaced by

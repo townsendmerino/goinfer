@@ -80,7 +80,8 @@ if [ "$pstatus" -ne 0 ]; then
     echo "" >&2
     printf '%s\n' "$parity" | head -20 >&2
     echo "" >&2
-    echo "  A code edit to a shared decoder/ file re-stales every family that uses it. Comments and" >&2
+    echo "  A code edit to a file in a testdata/parity/shared_sets.json set re-stales every family" >&2
+    echo "  that uses the set; one in a family's own list re-stales that family. Comments and" >&2
     echo "  layout are not hashed (goCodeTokens), so this is a code change: the gate working." >&2
     echo "  Numeric change:      re-run T3 (go run ./cmd/gate parity), then -update." >&2
     echo "  Provably non-numeric: scripts/refresh_parity_hashes.sh — it runs the forward goldens" >&2

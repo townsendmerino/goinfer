@@ -6,7 +6,7 @@
     "moe"
   ],
   "own": [
-    "decoder/laguna_config_test.go",
+    "internal/runtime/families/laguna_config_test.go",
     "decoder/config/validators_test.go",
     "decoder/laguna_test.go",
     "decoder/laguna_slice_test.go",
@@ -14,9 +14,10 @@
     "scripts/pin_laguna_tiny.py",
     "scripts/pin_slice_oracle.py",
     "internal/runtime/families/arch_laguna.go",
-    "internal/runtime/wbuild/gguf_build_laguna.go"
+    "internal/runtime/wbuild/gguf_build_laguna.go",
+    "decoder/config/config_laguna.go"
   ],
-  "deps_hash": "sha256:6730d524a7f7fd36e1401aa339e005ef5ed03fdafcd612f1bc583ab2bb41dd9b",
+  "deps_hash": "sha256:6a1f1e9ef1fe987debca1fa731f5ac2624e231c4af396c997efefa563705dda5",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

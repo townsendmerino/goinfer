@@ -30,7 +30,7 @@ func (f cpuForward) Prefill(ctx context.Context, ids []int) ([]float32, error) {
 
 func (f cpuForward) Verify(ctx context.Context, ids []int) ([][]float32, error) {
 	e := f.m.cpuEngine()
-	return e.ForwardN(ctx, ids, unwrapCache(f.cache))
+	return e.ForwardN(ctx, ids, f.m.cpuCache(f.cache))
 }
 
 func (f cpuForward) Step(_ context.Context, id int) ([]float32, error) {

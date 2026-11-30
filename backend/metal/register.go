@@ -27,7 +27,7 @@ func init() {
 	})
 	decoder.RegisterBuildDemand("metal", buildDemand)
 	decoder.RegisterHardwareInfo("metal", metalHardwareInfo)
-	decoder.RegisterMetalWindowPool(windowPoolBlocks)
+	decoder.RegisterMetalWindowPool(func(m *decoder.Model) int { return windowPoolBlocks(m) })
 
 	gpu.NewLeaser = func() gpu.Leaser { return &deviceLedger{} }
 

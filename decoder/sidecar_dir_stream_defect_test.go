@@ -1,5 +1,3 @@
-//go:build goinfer_testhooks
-
 package decoder
 
 import (
@@ -8,8 +6,7 @@ import (
 
 // G-DS1's planted defect: with layers 0 and 1 written in each other's place, the byte-identity comparison must fail.
 func TestDirStream_plantedLayerSwapIsCaught(t *testing.T) {
-	defer SetStreamDirSwapForTest(true)()
-	res, str, skip, ns := dirStreamCompare(t, "../testdata/llama-tiny", "int4", false, GIWTargetForBackend("cpu"))
+	res, str, skip, ns := dirStreamCompare(t, "../testdata/llama-tiny", "int4", false, GIWTargetForBackend("cpu"), &loadSeams{StreamDirSwap: true})
 	if skip != "" || ns {
 		t.Fatalf("llama-tiny must stream for this control (skip %q, noStream %v)", skip, ns)
 	}

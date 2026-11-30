@@ -10,7 +10,11 @@ import (
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // The KV block pool's capacity. Each layer's pool
@@ -123,7 +127,7 @@ type kvSlotState struct {
 
 // kvRaise is the cap one conversation may reach on a load of slots slots whose planned per-slot context is share
 // (decoder.Model.MetalKVCap, the rule the plan prices).
-func kvRaise(m *decoder.Model, slots, share int) int { return m.MetalKVCap(slots, share) }
+func kvRaise(m residentModel, slots, share int) int { return m.MetalKVCap(slots, share) }
 
 // kvBlockOrder is the order kvFreeBlock scans the pool's blocks: ascending, or with kvScrambleForTest, alternately from the two ends,
 // so a sequence's consecutive blocks are physically far apart and out of order.
@@ -211,11 +215,11 @@ func (g *kvGroup) kvFreeBlock() (uint32, bool) {
 
 // kvWindowLayers is the set of layers that read the window group: the layers KVGeometry puts in a window-retention group, when the model
 // also has layers in another group. A model whose every layer slides has one group, the primary, and the set is empty. Never nil.
-func kvWindowLayers(g decoder.KVGeometry) map[int]bool {
+func kvWindowLayers(g darch.KVGeometry) map[int]bool {
 	set := map[int]bool{}
 	other := false
 	for _, grp := range g.Groups {
-		if grp.Retention == decoder.KVRetainWindow {
+		if grp.Retention == darch.KVRetainWindow {
 			for _, l := range grp.Layers {
 				set[l] = true
 			}
@@ -231,11 +235,11 @@ func kvWindowLayers(g decoder.KVGeometry) map[int]bool {
 
 // kvWindowSpan is the window length KVGeometry gives the window-retention layers, 0 when they differ (a group keeps one length); allWindow
 // is whether every K/V layer of the model slides, so the primary group is the window group.
-func kvWindowSpan(g decoder.KVGeometry) (span int, allWindow bool) {
+func kvWindowSpan(g darch.KVGeometry) (span int, allWindow bool) {
 	win, other := false, false
 	for _, grp := range g.Groups {
 		switch {
-		case grp.Retention != decoder.KVRetainWindow:
+		case grp.Retention != darch.KVRetainWindow:
 			other = true
 		case !win:
 			win, span = true, grp.Span
@@ -299,7 +303,7 @@ var kvWindowReadPlantForTest bool
 // kvWindowKeep is how many positions a window group keeps behind the start of the window a write reads: the rollback budget, the floor
 // kvmgr.WindowNextBase's callers use, so an edit late in a prompt still finds its
 // window held.
-const kvWindowKeep = decoder.MetalKVWindowKeep
+const kvWindowKeep = memprice.MetalKVWindowKeep
 
 // kvRetainOffForTest keeps every position in the window group: the arm the retiring window's identity readings
 // compare against.
@@ -326,7 +330,7 @@ func kvWindowFloor(win, base, lo, hi int) int {
 	if kvRetainEarlyPlantForTest {
 		f = hi - 1 // keeps nothing behind the block being written: a window that straddles a block edge reads released rows
 	}
-	return max(base, f/decoder.KVBlockRows*decoder.KVBlockRows)
+	return max(base, f/kvmgr.BlockRows*kvmgr.BlockRows)
 }
 
 // kvRetainEarlyPlantForTest releases the window group's blocks up to the end of the write, the window's own rows included: the plant
@@ -347,14 +351,14 @@ func (r *resident) kvRetain(s, lo, hi int) {
 		if lo == 0 {
 			g.kvBase[s] = 0
 		}
-		g.dropRetired(s, lo/decoder.KVBlockRows, g.kvTabBlocks)
+		g.dropRetired(s, lo/kvmgr.BlockRows, g.kvTabBlocks)
 		from := g.kvBase[s]
 		to := kvWindowFloor(g.win, from, lo, hi)
 		if to <= from {
 			continue
 		}
 		submits, _ := r.kvActivity()
-		for b := from / decoder.KVBlockRows; b < to/decoder.KVBlockRows && b < g.kvTabBlocks; b++ {
+		for b := from / kvmgr.BlockRows; b < to/kvmgr.BlockRows && b < g.kvTabBlocks; b++ {
 			if e := *g.kvRow(s, b); e != 0 {
 				g.retired = append(g.retired, kvRetired{s: s, b: b, id: e, tag: submits})
 			}
@@ -401,7 +405,7 @@ func (r *resident) kvClearBlock(g *kvGroup, id uint32) {
 			clear(r.vc[l].Int8s()[int(id)*n : (int(id)+1)*n])
 		}
 		if r.kvI8 && r.ks[l] != (Buffer{}) {
-			s := r.layers[l].geom.nKV * decoder.KVBlockRows
+			s := r.layers[l].geom.nKV * kvmgr.BlockRows
 			clear(r.ks[l].Floats()[int(id)*s : (int(id)+1)*s])
 			clear(r.vs[l].Floats()[int(id)*s : (int(id)+1)*s])
 		}
@@ -482,7 +486,7 @@ func (r *resident) kvTake(g *kvGroup, s, b int, cow bool) (uint32, error) {
 					continue
 				}
 			}
-			return 0, fmt.Errorf("metal: KV slot %d's window group holds %d blocks and its pool has none free: %w", s, g.kvHeld(s), decoder.ErrKVPoolFull)
+			return 0, fmt.Errorf("metal: KV slot %d's window group holds %d blocks and its pool has none free: %w", s, g.kvHeld(s), residency.ErrKVPoolFull)
 		}
 		if r.kvEvictIdle(s) {
 			continue
@@ -490,7 +494,7 @@ func (r *resident) kvTake(g *kvGroup, s, b int, cow bool) (uint32, error) {
 		if kvmgr.WithinShare(g.kvHeld(s), g.kvShareBlocks, cow) && r.kvReclaim(g, s) {
 			continue
 		}
-		return 0, fmt.Errorf("metal: KV slot %d holds %d blocks and the pool has none free: %w", s, g.kvHeld(s), decoder.ErrKVPoolFull)
+		return 0, fmt.Errorf("metal: KV slot %d holds %d blocks and the pool has none free: %w", s, g.kvHeld(s), residency.ErrKVPoolFull)
 	}
 }
 
@@ -614,7 +618,7 @@ func (r *resident) kvReclaim(g *kvGroup, s int) bool {
 		}
 	}
 	st := &r.kvSlotSt[t]
-	st.stopped, st.valid = true, min(st.valid, r.kvShareBlocks*decoder.KVBlockRows)
+	st.stopped, st.valid = true, min(st.valid, r.kvShareBlocks*kvmgr.BlockRows)
 	st.lost++
 	r.kvReclaimed = append(r.kvReclaimed, t)
 	return true
@@ -661,7 +665,7 @@ func (r *resident) kvWriteUpload(s, end int) error {
 	tail := map[*kvGroup]int{}
 	for _, g := range r.kvGs {
 		if g.bounded && g.win > 0 && !kvRetainOffForTest {
-			if from := max(0, end-(g.kvShareBlocks-decoder.MetalKVWindowSlack)*decoder.KVBlockRows) / decoder.KVBlockRows * decoder.KVBlockRows; from > 0 {
+			if from := max(0, end-(g.kvShareBlocks-memprice.MetalKVWindowSlack)*kvmgr.BlockRows) / kvmgr.BlockRows * kvmgr.BlockRows; from > 0 {
 				tail[g] = from
 			}
 		}
@@ -708,7 +712,7 @@ func (r *resident) kvWriteInPlace(s, lo, hi int) bool {
 		return false
 	}
 	for _, g := range r.kvGs {
-		for b := lo / decoder.KVBlockRows; b < g.kvTabBlocks; b++ {
+		for b := lo / kvmgr.BlockRows; b < g.kvTabBlocks; b++ {
 			e := *g.kvRow(s, b)
 			if past := b >= kvBlocksFor(hi); (past && e != 0) || (!past && (e == 0 || (g.kvRefs[e] > 1 && !kvOwnOffForTest))) {
 				return false
@@ -798,16 +802,16 @@ func (tx *kvTx) write(s, lo, hi int) error {
 	p := tx.standing(s)
 	switch {
 	case lo > 0 && p.stopped:
-		return fmt.Errorf("metal: KV slot %d was stopped to give its blocks past its share back: %w", s, decoder.ErrKVPoolFull)
+		return fmt.Errorf("metal: KV slot %d was stopped to give its blocks past its share back: %w", s, residency.ErrKVPoolFull)
 	case lo > 0 && p.released:
 		return fmt.Errorf("metal: KV slot %d's blocks were released to make room; its sequence starts again at position 0, not %d", s, lo)
 	case lo > p.valid:
 		return fmt.Errorf("metal: KV slot %d holds rows to %d; a write from %d would leave the rows between unmapped", s, p.valid, lo)
 	}
 	tx.trim(s, hi)
-	for b := lo / decoder.KVBlockRows; b < kvBlocksFor(hi); b++ {
+	for b := lo / kvmgr.BlockRows; b < kvBlocksFor(hi); b++ {
 		for gi, g := range r.kvGs {
-			if b >= g.kvTabBlocks || b*decoder.KVBlockRows < tx.tail[g] {
+			if b >= g.kvTabBlocks || b*kvmgr.BlockRows < tx.tail[g] {
 				continue
 			}
 			old := *g.kvRow(s, b)
@@ -824,7 +828,7 @@ func (tx *kvTx) write(s, lo, hi int) error {
 				// The entry's reference goes now, so a later row of the mapping finds the block as running the rows alone would: another slot's
 				// alone, which that slot writes in place. A shared block keeps a reference, so its rows stay as they are until the copy at commit.
 				g.kvUnref(old)
-				keep := max(lo-b*decoder.KVBlockRows, 0)
+				keep := max(lo-b*kvmgr.BlockRows, 0)
 				if kvKeepShortForTest && keep > 0 {
 					keep--
 				}
@@ -859,7 +863,7 @@ func (tx *kvTx) abort() {
 		}
 		*g.kvRow(e.s, e.b) = e.prev
 	}
-	share := r.kvShareBlocks * decoder.KVBlockRows
+	share := r.kvShareBlocks * kvmgr.BlockRows
 	for s, p := range tx.saved {
 		st := &r.kvSlotSt[s]
 		switch lost := st.lost != p.lost; {
@@ -884,7 +888,7 @@ func (tx *kvTx) commit() error {
 	for s, p := range tx.saved {
 		if r.kvSlotSt[s].lost != p.lost {
 			tx.abort()
-			return fmt.Errorf("metal: KV slot %d was released or reclaimed while its blocks were mapped: %w", s, decoder.ErrKVPoolFull)
+			return fmt.Errorf("metal: KV slot %d was released or reclaimed while its blocks were mapped: %w", s, residency.ErrKVPoolFull)
 		}
 	}
 	for i, c := range tx.cows {
@@ -902,7 +906,7 @@ func (tx *kvTx) commit() error {
 			for _, d := range tx.cows[:i+1] {
 				for _, e := range tx.log {
 					if d.keep > 0 && (!e.take || e.cow) && e.prev == d.to && e.g == d.g {
-						r.kvEndAt(e.s, e.b*decoder.KVBlockRows)
+						r.kvEndAt(e.s, e.b*kvmgr.BlockRows)
 					}
 				}
 			}
@@ -933,7 +937,7 @@ func (r *resident) kvMapStep(seqs []batchSeq) error {
 		}
 	}
 	tx := r.kvBegin()
-	share := r.kvShareBlocks * decoder.KVBlockRows
+	share := r.kvShareBlocks * kvmgr.BlockRows
 	last := map[int]int{} // one past each slot's last row in the step
 	for _, q := range seqs {
 		last[q.slot] = max(last[q.slot], q.pos+1)
@@ -957,7 +961,7 @@ func (r *resident) kvMapStep(seqs []batchSeq) error {
 	for _, t := range r.kvReclaimed {
 		if _, ok := last[t]; ok {
 			tx.abort()
-			return fmt.Errorf("metal: batched step: slot %d's blocks were reclaimed while the step mapped its rows: %w", t, decoder.ErrKVPoolFull)
+			return fmt.Errorf("metal: batched step: slot %d's blocks were reclaimed while the step mapped its rows: %w", t, residency.ErrKVPoolFull)
 		}
 	}
 	if err := tx.commit(); err != nil {
@@ -1033,10 +1037,10 @@ func (a *metalResident) SetKVSlotBusy(slot int, busy bool) {
 
 // KVPool implements decoder.ResidentKVSubsystem: the positions every slot's blocks hold together, each slot's guaranteed share, and the
 // bytes the pools and tables take.
-func (a *metalResident) KVPool() decoder.KVPoolDetail {
+func (a *metalResident) KVPool() dresident.KVPoolDetail {
 	r := a.r
 	if len(r.kvRefs) == 0 {
-		return decoder.KVPoolDetail{}
+		return dresident.KVPoolDetail{}
 	}
 	var bytes int64 // kc/vc are byte buffers, ks/vs f32 and kvTab u32 ones (Len counts elements)
 	for l := range r.layers {
@@ -1063,6 +1067,6 @@ func (a *metalResident) KVPool() decoder.KVPoolDetail {
 	case r.kvF32 || r.mla != nil:
 		prec = "f32"
 	}
-	return decoder.KVPoolDetail{Positions: (len(r.kvRefs) - 1) * decoder.KVBlockRows, Guaranteed: r.kvShareCtx, BlockRows: decoder.KVBlockRows,
+	return dresident.KVPoolDetail{Positions: (len(r.kvRefs) - 1) * kvmgr.BlockRows, Guaranteed: r.kvShareCtx, BlockRows: kvmgr.BlockRows,
 		Groups: groups, Precision: prec, Bytes: bytes}
 }

@@ -121,6 +121,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `FlashDecodeHD96Default`: tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096
 - `LoRA`: merged into the base weights at load ("merged into the base at load"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid
 - `LoadAbort`: checked between layers during a GGUF weight build, a .giw load and a backend's resident build; nil afterwards in effect
+- `MoECacheExpertsDefault`: tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built
 - `RequireBackend`: turns a backend's decline at load into Load's error; a loaded model runs whatever was built
 - `ResidentGemma4StepDefault`: tells the backend at load that ResidentGemma4Step is the caller's default, not a choice
 - `ResidentKVSlotsDefault`: tells the backend at load that ResidentKVSlots is the caller's default, not a chosen count
@@ -128,6 +129,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `SidecarFor`: a planner's stand-in for the sidecar a load would build first: the weights in that sidecar's layout, the host copy as it maps them
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
 - `planResidency`: FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything
+- `seams`: test seams read while the weights are built and priced; a loaded model runs whatever was built
 
 ## Kinds of cache state × lifecycle paths
 

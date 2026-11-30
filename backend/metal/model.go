@@ -16,19 +16,20 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/metal/kernels"
-	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // metalCtxCapDefault is the resident KV capacity in positions an unpinned load never goes under of its own accord (4096), and
 // what it takes when fit-by-default does not apply (metalFitFor). An explicit decoder.Options.ResidentContext asks for more.
-const metalCtxCapDefault = decoder.MetalCtxDefault
+const metalCtxCapDefault = memprice.MetalCtxDefault
 
 // metalCtxCapMax is the ceiling on resident KV positions for this backend (32768). The decode attention
 // kernels that keep scores in a 4096-key threadgroup buffer (attention, attention_f32 and attention_i8;
 // attnScoreTileBound) tile past it with online softmax, which TestAttentionKernelsPastTileBound checks
 // against a float64 reference. The exact prefill kernel does not tile; PrefillLast declines it past
 // prefillExactAttnMaxKeys.
-const metalCtxCapMax = decoder.MetalCtxCeiling
+const metalCtxCapMax = memprice.MetalCtxCeiling
 
 // attnScoreTileBound is the attention kernel's threadgroup score-buffer tile capacity:
 // `threadgroup float sc[4096]` in kernels.go holds one score per key in the active tile.
@@ -41,7 +42,7 @@ const attnScoreTileBound = 4096
 // A context the load-time fit guard auto-pinned (the caller did not choose it) is a ceiling, not a request: metalFitFor
 // takes it as a limit that lowers the choice and never raises it. Read as a request it allocated several times the
 // default KV on a tight machine, or was refused, which moved the whole forward to the CPU.
-func resolveMetalCtxCap(m *decoder.Model, plan metalCtxPlan) (cap int, err error) {
+func resolveMetalCtxCap(m residentModel, plan metalCtxPlan) (cap int, err error) {
 	req := m.ResidentContextRequest()
 	if req <= 0 || !m.ResidentContextPinned() {
 		ctx := metalFitFor(m, plan).Ctx
@@ -94,33 +95,33 @@ var preciseMathCompile bool
 // top-k over all rows, host grouping, then each active expert over its rows); GOINFER_MOE_EXPERT_MAJOR=0 keeps the
 // row-by-row loop through the per-token decode MoE chain (PrefillLast's L.moe != nil branch). A paged MoE declines
 // batched prefill. FeatMoEGatedShared comes along: it is the same encodeMoESharedExpert dispatch decode uses.
-var prefillFeatures = map[decoder.ResidentFeature]bool{
-	decoder.FeatQKNorm:            true,
-	decoder.FeatSlidingWindow:     true,
-	decoder.FeatPartialRotary:     true,
-	decoder.FeatSandwichNorm:      true,
-	decoder.FeatGatedGELU:         true,
-	decoder.FeatAttnLogitSoftcap:  true, // compiled into attention_prefill; a capped model takes no fused or steel kernel (prefillFusedOn)
-	decoder.FeatRMSAddOne:         true,
-	decoder.FeatEmbedScale:        true,
-	decoder.FeatFinalLogitSoftcap: true,
-	decoder.FeatMoE:               true,
-	decoder.FeatMoEGatedShared:    true,
-	decoder.FeatPerLayerRoPE:      true,
-	decoder.FeatRopeMscale:        true, // YaRN attention_factor (Mellum, Olmo 3) — threaded via L.mscale to rope_f16
-	decoder.FeatNoPE:              true, // SmolLM3 NoPE layers — invFreq is zero, exact identity in rope_f16
-	decoder.FeatPostOnlyNorm:      true, // Olmo 3 / Olmo Hybrid — no pre-norm; sublayer outputs normed before residual
-	decoder.FeatQKNormWhole:       true, // Olmo 3 / Olmo Hybrid — single QK reduction over the whole projected width
+var prefillFeatures = map[darch.ResidentFeature]bool{
+	darch.FeatQKNorm:            true,
+	darch.FeatSlidingWindow:     true,
+	darch.FeatPartialRotary:     true,
+	darch.FeatSandwichNorm:      true,
+	darch.FeatGatedGELU:         true,
+	darch.FeatAttnLogitSoftcap:  true, // compiled into attention_prefill; a capped model takes no fused or steel kernel (prefillFusedOn)
+	darch.FeatRMSAddOne:         true,
+	darch.FeatEmbedScale:        true,
+	darch.FeatFinalLogitSoftcap: true,
+	darch.FeatMoE:               true,
+	darch.FeatMoEGatedShared:    true,
+	darch.FeatPerLayerRoPE:      true,
+	darch.FeatRopeMscale:        true, // YaRN attention_factor (Mellum, Olmo 3) — threaded via L.mscale to rope_f16
+	darch.FeatNoPE:              true, // SmolLM3 NoPE layers — invFreq is zero, exact identity in rope_f16
+	darch.FeatPostOnlyNorm:      true, // Olmo 3 / Olmo Hybrid — no pre-norm; sublayer outputs normed before residual
+	darch.FeatQKNormWhole:       true, // Olmo 3 / Olmo Hybrid — single QK reduction over the whole projected width
 	// GPT-J pairwise rotation: rope_f16_pw and
 	// rope_mrope_f16_pw, bound in place of the NeoX prefill kernels for a pairwise model (ropeF16Name).
-	decoder.FeatPairwiseRoPE:  true,
-	decoder.FeatPairwiseMRoPE: true,
+	darch.FeatPairwiseRoPE:  true,
+	darch.FeatPairwiseMRoPE: true,
 	// Cohere / Command-R7B (Part B): a bias-free LayerNorm (layernorm_f16, layernorm_quant_f16), the parallel block (the
 	// MLP reads the attention's shared input norm) and the host-side logit scale. A biased LayerNorm, or LayerNorm with
 	// QK-norm, is declined in batchedPrefill.
-	decoder.FeatLayerNorm:     true,
-	decoder.FeatParallelBlock: true,
-	decoder.FeatLogitScale:    true,
+	darch.FeatLayerNorm:     true,
+	darch.FeatParallelBlock: true,
+	darch.FeatLogitScale:    true,
 }
 
 type residLayer struct {
@@ -231,7 +232,7 @@ func (r *resident) q4kLaneShapeOK() bool {
 
 // modelKnob is one of m's operator knobs (decoder.Model.Knob): the Load-time snapshot with Options.Knobs applied,
 // never the live environment. "" when unset.
-func modelKnob(m *decoder.Model, name string) string { v, _ := m.Knob(name); return v }
+func modelKnob(m residentModel, name string) string { v, _ := m.Knob(name); return v }
 
 // knobValue reads one operator knob from the model this resident was built from. A resident built by hand in a
 // test, with no model behind it, reads the live environment instead — decoder's nil-snapshot rule.
@@ -300,8 +301,8 @@ type resident struct {
 
 	// Model geometry and feature flags.
 	H, nL, nH, I, V    int
-	ctxCap             int // resolved resident KV capacity in positions (resolveMetalCtxCap)
-	ctxCeil            int // build plan ceil (metalCtxPlan), 0 for none
+	ctxCap             int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
+	built              metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
 	g4VNorm            bool
 	qkNorm             bool
 	qkNormWhole        bool
@@ -520,7 +521,7 @@ func int4Concat(d *Device, wms ...*linalg.WeightMat) (Buffer, Buffer) {
 // allocates the KV slots. It returns an error, which the caller treats as a decline to the CPU path, when the model's
 // shape or the device cannot run it resident. The work is residentBuild's phases (resident_build.go), run in the order the
 // calls below list; the order is the order of the allocations the memory gate and the lease census read.
-func buildResident(m *decoder.Model, plan metalCtxPlan) (res *resident, err error) {
+func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error) {
 	// Entry point: convert the build-time panics (pipeline-compile failure, non-int4 expert weights, buffer OOM in
 	// model.go, moe.go and gemma4_moe.go) into the error this signature promises, so a direct caller gets a decline,
 	// not a process-killing panic. Registered first, so it runs last, after the cleanup defer below has released the

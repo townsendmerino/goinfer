@@ -58,7 +58,7 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	// infer it from an error string (a guard that fires after the allocation still looks correct that way).
 	weightAllocs.Add(1)
 	if strings.HasSuffix(dir, ".gguf") {
-		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, abort) // quantized llama.cpp checkpoint; LoRA guarded in Load
+		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
 	}
 	if quant == quantInt4Mix {
 		return nil, fmt.Errorf("decoder: int4mix is GGUF-only (got safetensors %s)", dir)
@@ -231,7 +231,7 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 	if o.lora != nil {
 		lm = o.lora
 	}
-	return wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, s, st, o.quant, o.embedInt4, o.needCanonical, o.skipRow4, lm, nil, "", o.abort, wbuildHooks())
+	return wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, s, st, o.quant, o.embedInt4, o.needCanonical, o.skipRow4, lm, nil, "", o.abort, wbuildHooks(o.seams))
 }
 
 // weightLoadOpts is how loadWeights and buildWeightsFromSafetensors build a checkpoint's weights: the quantization,
@@ -242,13 +242,11 @@ type weightLoadOpts struct {
 	embedInt4, needCanonical, skipRow4 bool
 	lora                               *loraAdapter
 	abort                              <-chan struct{}
+	seams                              *loadSeams
 }
 
 // errLoadAborted aliases wbuild.ErrLoadAborted so errors.Is(err, ErrLoadAborted) matches across packages.
 var errLoadAborted = wbuild.ErrLoadAborted
-
-// fusedExpertsTransposedForTest, when set, reads every fused expert tensor in the row layout whatever its shape.
-var fusedExpertsTransposedForTest bool
 
 // streamTablesOn routes a streaming transcode's embedding-shaped tables through streamedTable. Tests turn it off to compare
 // against the whole-table write.
@@ -275,26 +273,25 @@ func streamLayerBudget() int64 {
 	return streamLayerBudgetFallback
 }
 
-// wbuildHooks snapshots decoder's diagnostic and test hook globals into a wbuild.Hooks value.
-func wbuildHooks() wbuild.Hooks {
+// loadSeams are one weight build's test seams (wbuild.LoadSeams); nil in production.
+type loadSeams = wbuild.LoadSeams
+
+// wbuildHooks snapshots decoder's diagnostic hook globals and s's seams into a wbuild.Hooks value; s may be nil.
+func wbuildHooks(s *loadSeams) wbuild.Hooks {
+	if s == nil {
+		s = &loadSeams{}
+	}
 	return wbuild.Hooks{
+		LoadSeams:              *s,
 		FakeQuantScheme:        fakeQuantScheme,
 		FakeQuantF32Act:        fakeQuantF32Act,
 		FakeQuantExpertsOnly:   fakeQuantExpertsOnly,
 		FakeQuantPerRow:        fakeQuantPerRow,
 		DisableStreamTables:    !streamTablesOn,
 		StreamTableBlockBytes:  streamTableBlockBytes,
-		StreamDirSwap:          streamDirSwapForTest,
-		Q4KWiden56:             q4kWiden56ForTest,
-		FusedExpertsTransp:     fusedExpertsTransposedForTest,
-		MambaKeepF32:           mambaKeepF32ForTest,
-		MLAInt8:                mlaInt8ForTest,
-		MLAProjF32:             mlaProjF32ForTest,
 		DisableRow4Repack:      !w4a8Row4RepackEnabled,
-		Row4RepackCalls:        row4RepackCallsForTest,
 		GGUFRowFilter:          ggufRowFilter,
 		GIWF32Kind1:            giwF32Kind1ForTest,
-		GIWIslandsF32:          giwIslandsF32ForTest,
 		SplitHalfRepackEnabled: w4a8SplitHalfRepackEnabled,
 		SplitHalfRepacked:      &w4a8SplitHalfRepacked,
 		SplitHalfSkipped:       &w4a8SplitHalfSkipped,

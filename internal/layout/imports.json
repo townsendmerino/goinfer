@@ -1168,15 +1168,20 @@
       "backend/cuda/internal/towers",
       "backend/cuda/internal/wpack",
       "decoder",
+      "decoder/arch",
       "decoder/fit",
+      "decoder/resident",
       "internal/audio",
       "internal/cost",
+      "internal/runtime/adapter",
       "internal/runtime/batchplan",
+      "internal/runtime/blockdraft",
       "internal/runtime/kvmgr",
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/moecache",
       "internal/runtime/program",
+      "internal/runtime/residency",
       "internal/runtime/sampling",
       "internal/vision",
       "multimodal"
@@ -1204,17 +1209,23 @@
       "backend/metal/internal/towers",
       "backend/metal/kernels",
       "decoder",
+      "decoder/arch",
+      "decoder/resident",
       "embeddinggemma2",
       "internal/audio",
       "internal/cost",
+      "internal/runtime/adapter",
       "internal/runtime/batchplan",
       "internal/runtime/f16",
       "internal/runtime/kvmgr",
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
+      "internal/runtime/memprice",
       "internal/runtime/moecache",
       "internal/runtime/program",
+      "internal/runtime/residency",
+      "internal/runtime/specdecode",
       "internal/vision",
       "multimodal"
     ],
@@ -1243,10 +1254,15 @@
       "backend/webgpu/internal/kvdecl",
       "backend/webgpu/internal/towers",
       "decoder",
+      "decoder/arch",
+      "decoder/resident",
       "internal/cost",
+      "internal/runtime/adapter",
+      "internal/runtime/cpuengine",
       "internal/runtime/logs",
       "internal/runtime/mem",
-      "internal/runtime/program"
+      "internal/runtime/program",
+      "internal/runtime/residency"
     ],
     "backend/webgpu/cmd/chat": [
       "backend/webgpu",
@@ -1325,7 +1341,6 @@
       "internal/runtime/kvsnap",
       "internal/runtime/logs",
       "internal/runtime/loraload",
-      "internal/runtime/mamba2",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
@@ -1892,6 +1907,7 @@
       "internal/diag/towerid",
       "internal/fidelity",
       "internal/guard/memgate",
+      "internal/guard/swapguard",
       "internal/runtime/f16",
       "internal/runtime/giw",
       "internal/runtime/mem",
@@ -2207,11 +2223,23 @@
     "internal/runtime/cpuengine": [
       "decoder/arch",
       "decoder/config",
+      "internal/runtime/archparts",
       "internal/runtime/families",
+      "internal/runtime/hybridattn",
+      "internal/runtime/rope",
       "internal/runtime/wbuild"
     ],
     "internal/runtime/families": [
-      "decoder/config"
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
+    ],
+    "internal/runtime/giwcodec": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/program"
     ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
@@ -2221,6 +2249,7 @@
     ],
     "internal/runtime/memprice": [
       "decoder/arch",
+      "internal/runtime/archparts",
       "internal/runtime/mem",
       "internal/runtime/program"
     ],

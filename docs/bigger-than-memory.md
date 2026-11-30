@@ -71,6 +71,18 @@ goinfer-chat pull gemma-4-26b-a4b
 goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf
 ```
 
+**On a Mac (Metal) the expert cache is the default for a MoE that does not fit.** A routed MoE whose
+experts do not fit in unified memory pages them through Metal's expert cache with no flag, its slot
+count sized from free memory up to 64 a layer; a MoE that fits stays fully resident, and
+`goinfer-chat fit` prices the paged load the server will make. Each miss is read from the model file
+straight into its slot, so no host copy of the experts is held. `-moe-cache-experts=false` declines
+such a model to the CPU path instead, and `-moe-cache-slots N` picks the count yourself:
+
+```bash
+# Qwen3.6-35B-A3B at int4 (20 GB) on a 16 GB Mac: 64 slots a layer, about 4.2 GiB of them
+goinfer-serve -backend metal -model ~/models/qwen3.6-35b-a3b-int4.giw
+```
+
 **Host memory for the expert cache: `-moe-experts-unpinned`.**
 - `-moe-cache-experts` keeps a page-locked host copy of every routed expert, about 12 GiB on gemma-4-26b, so that the per-token DMA reads
   pinned memory.

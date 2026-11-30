@@ -13,10 +13,10 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// withBatchPlant runs f with plant p set, and clears it after.
-func withBatchPlant(p walkBatchPlant, f func()) {
-	walkBatchPlantForTest = p
-	defer func() { walkBatchPlantForTest = plantBatchNone }()
+// withBatchPlant runs f with plant p set on m, and clears it after.
+func withBatchPlant(m *Model, p walkBatchPlant, f func()) {
+	m.seams.cpu.WalkBatchPlant = p
+	defer func() { m.seams.cpu.WalkBatchPlant = plantBatchNone }()
 	f()
 }
 
@@ -46,7 +46,7 @@ func TestWalkBatchPlant_qwen35GateSkipped(t *testing.T) {
 	}
 	clean := rel()
 	var planted float64
-	withBatchPlant(plantBatchNoAttnGate, func() { planted = rel() })
+	withBatchPlant(m, plantBatchNoAttnGate, func() { planted = rel() })
 	t.Logf("relative L2 against the per-token forward: clean %.3g, gate skipped %.3g (bar %.0e)", clean, planted, bar)
 	if clean > bar {
 		t.Fatalf("clean walker already past the bar: %.3g", clean)
@@ -97,7 +97,7 @@ func TestWalkBatchPlant_qwen35ConvWindowDropped(t *testing.T) {
 		t.Fatal("clean walker: the split prefill already differs from one pass")
 	}
 	var split []float32
-	withBatchPlant(plantBatchDropConvWindow, func() { split = last(b) })
+	withBatchPlant(m, plantBatchDropConvWindow, func() { split = last(b) })
 	if same(one, split) {
 		t.Error("BLIND: the dropped conv window leaves the split prefill identical to one pass")
 	}
@@ -144,7 +144,7 @@ func TestWalkBatchPlant_gemma4BidirectionalDropped(t *testing.T) {
 	ca, cc := run()
 	var pa int
 	var pc float64
-	withBatchPlant(plantBatchNoBidirectional, func() { pa, pc = run() })
+	withBatchPlant(m, plantBatchNoBidirectional, func() { pa, pc = run() })
 	t.Logf("against the golden: clean argmax %d cosine %.6f; causal block argmax %d cosine %.6f (want %d, bar 0.999)", ca, cc, pa, pc, g.Argmax)
 	if ca != g.Argmax || cc < 0.999 {
 		t.Fatalf("clean walker already fails the golden")
@@ -193,7 +193,7 @@ func TestWalkBatchPlant_gemma4ImagePLE(t *testing.T) {
 	}
 	clean := rel()
 	var planted float64
-	withBatchPlant(plantBatchImagePLEToken, func() { planted = rel() })
+	withBatchPlant(m, plantBatchImagePLEToken, func() { planted = rel() })
 	t.Logf("relative L2 of the last logits, batched against per-token: clean %.3g, image PLE from its token id %.3g (bar %.0e)", clean, planted, bar)
 	if clean > bar {
 		t.Fatalf("clean walker already past the bar: %.3g", clean)

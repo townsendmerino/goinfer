@@ -8,7 +8,6 @@ import (
 	"math"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/decoder"
 )
 
 // The Mamba-2 mixer (Nemotron-H) on the resident runner, on top of mamba_kernels_msl.go's conv → SSM → gated-norm chain:
@@ -57,7 +56,7 @@ type mambaLayer struct {
 
 // buildMamba returns the model's Mamba-2 geometry, or nil for a model with no Mamba layer. Granite-4.0-H declines: its
 // embedding and residual multipliers are not folded on Metal.
-func buildMamba(m *decoder.Model) (*mambaParams, error) {
+func buildMamba(m residentModel) (*mambaParams, error) {
 	if _, ok := m.BackendView().Granite(); ok {
 		return nil, fmt.Errorf("metal: Granite-4.0-H's embedding and residual multipliers are not folded on Metal; it runs on the CPU")
 	}
@@ -83,7 +82,7 @@ func buildMamba(m *decoder.Model) (*mambaParams, error) {
 }
 
 // buildMambaLayer uploads layer l's Mamba-2 weights and allocates its state, zeroed.
-func buildMambaLayer(d *Device, m *decoder.Model, l, hidden int, p *mambaParams) (*mambaLayer, error) {
+func buildMambaLayer(d *Device, m residentModel, l, hidden int, p *mambaParams) (*mambaLayer, error) {
 	inProj, convW, convB, aLog, dW, dtBias, normW, outProj := m.BackendView().Layer(l).GraniteMambaWeights()
 	// The projections as the load holds them: int8 already on a quantized load, else quantized here from the f32, the same
 	// codes either way.
@@ -178,7 +177,7 @@ func (r *resident) resetMamba() {
 
 // allocMambaSlots is allocRecurrentSlots for the Mamba-2 layers: each gets its own conv window and SSM state for each of n KV
 // slots, zeroed, slot 0's the pair it was built with.
-func (r *resident) allocMambaSlots(m *decoder.Model, n int) error {
+func (r *resident) allocMambaSlots(m residentModel, n int) error {
 	if r.mamba == nil || n < 2 {
 		return nil
 	}

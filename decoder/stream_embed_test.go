@@ -8,59 +8,10 @@ import (
 	"math"
 	"math/rand"
 	"slices"
-	"sync"
 	"testing"
 
 	"github.com/townsendmerino/aikit/linalg"
 )
-
-// TestForRowRanges: the ranges cover every row once, each starts on a multiple of align, each gets a reader of its own,
-// and the lowest failing range's error is the one returned.
-func TestForRowRanges(t *testing.T) {
-	for _, c := range []struct{ rows, align, workers int }{{37, 1, 4}, {37, 4, 3}, {4096, 1024, 8}, {5, 1, 16}, {1, 1, 4}, {2500, 1024, 4}} {
-		var mu sync.Mutex
-		seen := make([]int, c.rows)
-		readers := 0
-		err := forRowRanges(c.rows, 8, c.align, c.workers, func() rowReader {
-			mu.Lock()
-			readers++
-			mu.Unlock()
-			return nil
-		}, func(lo, hi int, _ rowReader) error {
-			if lo%c.align != 0 {
-				t.Errorf("%+v: a range starts at row %d, not a multiple of %d", c, lo, c.align)
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			for r := lo; r < hi; r++ {
-				seen[r]++
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if slices.Min(seen) != 1 || slices.Max(seen) != 1 {
-			t.Errorf("%+v: rows covered %d to %d times, want exactly once each", c, slices.Min(seen), slices.Max(seen))
-		}
-		if readers < 1 || readers > c.workers {
-			t.Errorf("%+v: %d readers made, want one per range and at most %d", c, readers, c.workers)
-		}
-	}
-	first, second := errors.New("range at row 10"), errors.New("range at row 30")
-	err := forRowRanges(40, 8, 1, 4, func() rowReader { return nil }, func(lo, hi int, _ rowReader) error {
-		switch lo {
-		case 10:
-			return first
-		case 30:
-			return second
-		}
-		return nil
-	})
-	if err != first {
-		t.Errorf("got %v, want the lowest failing range's error", err)
-	}
-}
 
 // embedTableBytes flattens a logit table's storage, whatever its layout, for a byte comparison.
 func embedTableBytes(t *testing.T, w linalg.WeightMat) []byte {

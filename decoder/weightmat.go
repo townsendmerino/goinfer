@@ -60,9 +60,6 @@ var w4a8SplitHalfRepackEnabled = os.Getenv("GOINFER_W4A8_SPLITHALF") != ""
 // opts out and =1 forces it on. Why the defaults differ: docs/code-notes/decoder.md#w4a8BatchEnabled.
 var w4a8BatchEnabled = envBoolDefault("GOINFER_W4A8_BATCH", cpuengine.W4A8BatchDefault)
 
-// row4RepackCallsForTest, when set, counts the tensors offered to the in-RAM row4 repack.
-var row4RepackCallsForTest *atomic.Int64
-
 // w4a8Row4RepackEnabled is a load-time-measurement toggle only: production never sets it, so it stays true in a real
 // build. A test measuring the repack's load-time and resident-memory delta flips it off to get a baseline from the same
 // load path.

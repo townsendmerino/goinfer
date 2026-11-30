@@ -13,12 +13,13 @@
     "decoder/generate_vl_qwen35.go",
     "internal/runtime/vlprep/guards.go",
     "internal/runtime/vlprep/qwen35.go",
-    "internal/runtime/wbuild/gguf_build_qwen35.go"
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_qwen35.go"
   ],
   "programs": [
     "testdata/qwen35-tiny"
   ],
-  "deps_hash": "sha256:62e5a0a900266e9cdbe5447b13ec4b9ba10c5e7ce45ebca338d7d102dbc746e9",
+  "deps_hash": "sha256:6f3123b7e6441c35117e2e113bd7eee6b998177ea531c181330f57eb3ac60e72",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

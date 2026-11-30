@@ -69,8 +69,9 @@ func deltaNetCoreNOK(K int) bool {
 }
 
 // DeltaNetCoreN is deltaNetCore over K rows. core [K*valueDim] receives the result; mixed [K*convDim], z [K*valueDim] and the raw gate projections bt, at
-// [K*nv] are K-row slabs. st's conv window keeps copies of the rows it needs, so the slab is the caller's again on return.
-func DeltaNetCoreN(core, mixed, bt, at, z []float32, K int, w *archparts.DeltaNetWeights, p archparts.Qwen35Params, eps float64, st *DeltaState) {
+// [K*nv] are K-row slabs. st's conv window keeps copies of the rows it needs, so the slab is the caller's again on return;
+// sliceWin (Seams.ConvWinSlice) keeps slices of the slab instead, for the copy-vs-slice regression test.
+func DeltaNetCoreN(core, mixed, bt, at, z []float32, K int, w *archparts.DeltaNetWeights, p archparts.Qwen35Params, eps float64, st *DeltaState, sliceWin bool) {
 	nk, nv := p.NumKeyHeads, p.NumValueHeads
 	hk, hv := p.KeyHeadDim, p.ValueHeadDim
 	keyDim, valueDim := hk*nk, hv*nv
@@ -231,7 +232,7 @@ func DeltaNetCoreN(core, mixed, bt, at, z []float32, K int, w *archparts.DeltaNe
 		} else {
 			r := pos - len(prior)
 			row := mixed[r*convDim : (r+1)*convDim]
-			if !activeHooks().ConvWinSlice {
+			if !sliceWin {
 				row = slices.Clone(row)
 			}
 			tail = append(tail, row)

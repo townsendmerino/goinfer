@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // moeLayer holds one MoE layer's device weights: the f32 router (+bias), the stacked all-E
@@ -127,6 +129,37 @@ var errPagedExpertsNotInt4 = errors.New("the expert cache (--moe-cache-experts /
 // skipPagedInt4CheckForTest drops the errPagedExpertsNotInt4 check, so a test can show the gate goes red without it.
 var skipPagedInt4CheckForTest bool
 
+// pagedExpertsInt4 reports whether every routed layer's experts are stored as the group-32 int4 the expert cache stages, Gemma 4's
+// bundles and the generic MoE's experts alike: false is errPagedExpertsNotInt4.
+func pagedExpertsInt4(m residentModel) bool {
+	if skipPagedInt4CheckForTest {
+		return true
+	}
+	int4 := func(wms ...*linalg.WeightMat) bool {
+		for _, wm := range wms {
+			if _, _, ok := int4DirectWords(wm); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	bv := m.BackendView()
+	if bv.HasGemma4MoE() {
+		for l := range bv.NumLayers() {
+			if bl, ok := bv.Layer(l).Gemma4MoEBundle(); ok && len(bl.ExpertsGateUp) > 0 && !int4(bl.ExpertsGateUp[0], bl.ExpertsDown[0]) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, lw := range m.Weights().Layers {
+		if ex := lw.Experts; len(ex) > 0 && !int4(&ex[0].Gate, &ex[0].Up, &ex[0].Down) {
+			return false
+		}
+	}
+	return true
+}
+
 // moePagedAllSlotsForTest pages a model even when its slot request holds every expert, so a test can run the paged
 // forward with no eviction possible (the option-path admission doc's finding 2, step 0). False in production.
 var moePagedAllSlotsForTest bool
@@ -134,7 +167,7 @@ var moePagedAllSlotsForTest bool
 // buildMoE builds the resident-level MoE state (pipelines, config, uniforms, scratch) from a dense-shaped model that
 // declares an MoE FFN. It returns nil when the model is not MoE, and an error for an MoE variant this path does not
 // implement, so BuildResident declines to the CPU rather than running wrong.
-func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) Pipeline, H int) (*moeResident, error) {
+func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) Pipeline, H int) (*moeResident, error) {
 	spec, ok := m.BackendView().MoE()
 	if !ok {
 		return nil, nil // dense model — no MoE
@@ -226,19 +259,8 @@ func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) 
 		if n < nE || moePagedAllSlotsForTest { // n>=nE would hold every expert — no paging, just build the stacked path
 			mo.paged, mo.slots = true, n
 			sc.u32s(&mo.slotIdx, make([]uint32, k))
-			w := m.Weights()
-			for l := range w.Layers {
-				if skipPagedInt4CheckForTest {
-					break
-				}
-				if ex := w.Layers[l].Experts; len(ex) > 0 {
-					_, _, okg := int4DirectWords(&ex[0].Gate)
-					_, _, oku := int4DirectWords(&ex[0].Up)
-					_, _, okd := int4DirectWords(&ex[0].Down)
-					if !okg || !oku || !okd {
-						return nil, errPagedExpertsNotInt4
-					}
-				}
+			if !pagedExpertsInt4(m) {
+				return nil, errPagedExpertsNotInt4
 			}
 		}
 	}
@@ -267,7 +289,7 @@ func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) 
 // projection via the existing int4Concat (all-E gate|up interleaved gate_e,up_e; all-E down),
 // so expert e lives at weight row e*2*inter (gate|up) / e*H (down). The router (+bias) stays
 // f32; the shared expert is packed like the dense FFN.
-func buildMoELayer(d *Device, m *decoder.Model, l int, lw *decoder.LayerWeights, mo *moeResident) *moeLayer {
+func buildMoELayer(d *Device, m residentModel, l int, lw *darch.LayerWeights, mo *moeResident) *moeLayer {
 	ml := &moeLayer{}
 	ml.routerW = f32MatOn(mem.LineDense, d, &lw.Router)
 	if len(lw.RouterBias) > 0 {
@@ -621,7 +643,8 @@ func (r *resident) encodeMoESharedExpert(e *Encoder, L *residLayer, dst Buffer) 
 // existing encodeLayer; a paged MoE layer is torn at the router — the value-dependent seam —
 // [mixer/attention + router] -> submit+wait -> read rIdx -> stage the routed top-k into the
 // layer's LRU slot pool -> [experts-from-slots] -> submit+wait. Assumes the caller filled r.x with
-// the embedding and holds the OS thread (ForwardEmb does both).
+// the embedding and holds the OS thread (ForwardEmb does both). It accumulates r.prof (pagedProfile) as
+// forwardLogitsPaged does.
 func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []float32) {
 	// Same abort discipline as forwardLogitsPaged: a transient staging error or
 	// OOM deep inside expertPool.ensureResident at decode time must not crash the process.
@@ -641,6 +664,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	r.setPos(pos, rp)
 	mo := r.moe
+	p := &r.prof
 	// Consecutive dense layers share one command buffer instead of a submit and wait each: only a paged MoE
 	// layer's router readback is a value-dependent seam (idx/rWgt must land host-side before staging). dense is
 	// opened on first use and closed at the next MoE layer or the loop's end, as encodeTrunkInto does for the
@@ -652,18 +676,22 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	var pending []*Encoder
 	var dense *Encoder
+	var w0 time.Time
 	closeDense := func() {
 		if dense == nil {
 			return
 		}
 		dense.End()
 		r.recordExecErr(dense.Err())
+		p.denseWallNanos += time.Since(w0).Nanoseconds()
+		p.denseGpuNanos += int64((dense.GPUEnd() - dense.GPUStart()) * 1e9)
 		dense = nil
 	}
 	for l := 0; l < r.nL; l++ {
 		L := &r.layers[l]
 		if L.moe != nil && L.moe.pool != nil {
 			closeDense()
+			w1 := time.Now()
 			e := r.q.Begin() // phase 1: mixer/attention + router -> rIdx/rWgt
 			switch {
 			case L.delta != nil:
@@ -674,22 +702,32 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				r.encodeAttention(e, l)
 			}
 			r.encodeMoERouter(e, L)
+			encDone := time.Now()
 			e.End()
 			r.recordExecErr(e.Err())
+			p.p1GpuNanos += int64((e.GPUEnd() - e.GPUStart()) * 1e9)
+			p.p1EncNanos += encDone.Sub(w1).Nanoseconds()
+			p.p1SubNanos += time.Since(encDone).Nanoseconds()
+			p.p1WallNanos += time.Since(w1).Nanoseconds()
+			c0 := time.Now()
 			idx := mo.rIdx.U32s()
 			ids := make([]int, mo.k)
 			for j := 0; j < mo.k; j++ {
 				ids[j] = int(idx[j])
 			}
+			p.idxCoordNanos += time.Since(c0).Nanoseconds()
+			s0 := time.Now()
 			// Stage every miss in this token's top-k concurrently instead of one pread at queue depth 1 per expert
 			// (ensureResidentBatch's comment says why that is safe).
 			slots := L.moe.pool.ensureResidentBatch(ids)
+			p.stageWallNanos += time.Since(s0).Nanoseconds()
 			// Tell the GPU which pool row holds each routed expert: a small host-to-device write, not a re-encode
 			// (moeResident.slotIdx).
 			moIdx := mo.slotIdx.U32s()
 			for j, s := range slots {
 				moIdx[j] = uint32(expertPoolSlotForTest(s.slot, len(L.moe.pool.slotExpert)))
 			}
+			w2 := time.Now()
 			var e2 *Encoder // phase 2: experts from slots (+ shared expert)
 			if async {
 				e2 = r.q.BeginNP()
@@ -700,6 +738,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				e2.UseResidencySet(r.residency)
 			}
 			r.encodeMoEExpertsPaged(e2, L, L.moe.pool)
+			enc2 := time.Now()
 			if async {
 				e2.FinishEncoding()
 				e2.Commit()
@@ -707,18 +746,24 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			} else {
 				e2.End()
 				r.recordExecErr(e2.Err())
+				p.p2GpuNanos += int64((e2.GPUEnd() - e2.GPUStart()) * 1e9)
 			}
+			p.p2EncNanos += enc2.Sub(w2).Nanoseconds()
+			p.p2SubNanos += time.Since(enc2).Nanoseconds()
+			p.p2WallNanos += time.Since(w2).Nanoseconds()
 			continue
 		}
 		if dense == nil {
+			w0 = time.Now()
 			dense = r.q.Begin()
 		}
 		r.encodeLayer(dense, l)
 	}
 	closeDense()
-	for _, pe := range pending {
+	for _, pe := range pending { // already complete or nearly: the queue ran them before the phase 1s that followed
 		pe.WaitDone()
 		r.recordExecErr(pe.Err())
+		p.p2GpuNanos += int64((pe.GPUEnd() - pe.GPUStart()) * 1e9)
 	}
 	if async {
 		arp.Drain()

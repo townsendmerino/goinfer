@@ -22,6 +22,16 @@ const (
 	MetalScratchBatchRows = 16
 )
 
+// MetalAutoMoESlotsMax is the most expert slots a layer the Metal expert cache takes when it sizes itself, however much memory
+// allows: N=64 was the fastest point of the slot sweep, and N=128 fell 27.7% below it with room to spare, from page-cache
+// pressure (docs/completed/task-metal-expert-streaming-at-scale.md, "Slot-count sweep — RESULT"). An explicit slot count is not
+// capped by it. Raise it only on a measurement that moves the cliff.
+const MetalAutoMoESlotsMax = 64
+
+// MetalCtxShrinkFloor is the shortest context a Metal build halves an unpinned context to before its memory guard declines the
+// load: an image turn (Gemma 3's 256 soft tokens, a few hundred of text) and some conversation fit.
+const MetalCtxShrinkFloor = 2048
+
 // MetalWindowBlocksFor returns the 64-row blocks one slot's window group holds when bounded.
 func MetalWindowBlocksFor(window int) int {
 	return (window-1+max(MetalKVWindowKeep, MetalKVWindowPass)+kvmgr.BlockRows-1)/kvmgr.BlockRows + MetalKVWindowSlack

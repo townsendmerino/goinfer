@@ -7,6 +7,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -71,7 +72,7 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 
 // planLayerProjs lists layer l's projections for its mixer kind, with the dense feed-forward and per-layer-embedding ones, and
 // plans each into hl, filling the per-family fields that come with them and declining a shape or a quant CUDA cannot run.
-func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *decoder.LayerWeights, g4b decoder.Gemma4MoEResidentBundle) error {
+func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g4b decoder.Gemma4MoEResidentBundle) error {
 	m, planProj := s.m, s.planProj
 	bv := m.BackendView()
 	H, nH, pleP := s.H, s.nH, s.pleP
@@ -243,7 +244,7 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *decoder.LayerWeights,
 
 // planLayerExperts plans a routed layer's expert stacks, router and shared expert, or Gemma 4's parallel MoE block, checking each
 // against the arch's geometry.
-func (s *buildState) planLayerExperts(l int, hl *hlayer, lw *decoder.LayerWeights, g4b decoder.Gemma4MoEResidentBundle, expertStack, sharedStack func(ws ...*linalg.WeightMat) (hostW, error), sharedOne func(w *linalg.WeightMat) (hostW, error)) error {
+func (s *buildState) planLayerExperts(l int, hl *hlayer, lw *darch.LayerWeights, g4b decoder.Gemma4MoEResidentBundle, expertStack, sharedStack func(ws ...*linalg.WeightMat) (hostW, error), sharedOne func(w *linalg.WeightMat) (hostW, error)) error {
 	H := s.H
 	nE, moeInter, sharedInter := s.nE, s.moeInter, s.sharedInter
 	sharedUngated := s.sharedUngated
@@ -358,7 +359,7 @@ func (s *buildState) planLayerExperts(l int, hl *hlayer, lw *decoder.LayerWeight
 }
 
 // planLayerNorms takes layer l's norms, rope table and window, and checks the norms and geometry its mixer needs.
-func (s *buildState) planLayerNorms(l int, hl *hlayer, lw *decoder.LayerWeights) error {
+func (s *buildState) planLayerNorms(l int, hl *hlayer, lw *darch.LayerWeights) error {
 	m := s.m
 	bv := m.BackendView()
 	H, nH := s.H, s.nH

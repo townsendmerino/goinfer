@@ -6,13 +6,14 @@
     "moe"
   ],
   "own": [
-    "internal/runtime/families/arch_glm4_moe.go"
+    "internal/runtime/families/arch_glm4_moe.go",
+    "decoder/config/config_glm4moe.go"
   ],
   "programs": [
     "testdata/glm-tiny",
     "testdata/glm-tiny-bias"
   ],
-  "deps_hash": "sha256:14c9719c6d485e274b05685cb103ec3c66747b3be96e40249d4ae80d06ea5276",
+  "deps_hash": "sha256:e4951c92d229c0ed1c2e6f76950df3f22dcf38cb8c8ec72a98057060917f1572",
   "status": "experimental",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

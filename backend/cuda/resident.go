@@ -19,13 +19,14 @@ import (
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // cudaResident implements the decoder's resident-decode interfaces; the compile-time checks below keep that true.
 var (
-	_ decoder.ResidentForward    = (*cudaResident)(nil)
+	_ resident.Forward           = (*cudaResident)(nil)
 	_ decoder.VerifyPathReporter = (*cudaResident)(nil)
 )
 
@@ -604,7 +605,7 @@ func packedAllocSlack(v any) int64 {
 // experts have their own elastic sizing (capSlots), a bisection against LIVE free VRAM that runs after the dense
 // weights are uploaded. Pricing experts at their full unpaged size here would decline a model whose experts are
 // about to be capped down to something that fits.
-func (r *cudaResident) checkWeightsFit(m *decoder.Model) error {
+func (r *cudaResident) checkWeightsFit(m residentModel) error {
 	free, _, err := r.dev.Context().MemInfo()
 	site := "weights"
 	if r.planning {
@@ -635,8 +636,8 @@ func (r *cudaResident) checkCap(pos, n int) error {
 func (r *cudaResident) ContextCap() int { return r.ctxCap }
 
 // ResidentCaps is decoder.ResidentRuntimeSubsystem's. The batched prefill always reports a fast-kernel floor, 0 when the fast kernels are off.
-func (r *cudaResident) ResidentCaps() decoder.ResidentCaps {
-	return decoder.ResidentCaps{
+func (r *cudaResident) ResidentCaps() resident.Caps {
+	return resident.Caps{
 		ContextCap:       r.ContextCap(),
 		HasFastPrefill:   true,
 		FastPrefillFloor: r.FastPrefillFloor(),

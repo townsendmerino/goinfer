@@ -1015,7 +1015,7 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 		tail := row[hidden:]
 		e := m.cpuEngine()
 		e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
-		if gemma4PLEDropTokenForTest {
+		if m.seams.gemma4PLEDropToken {
 			// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
 			tok := make([]float32, len(tail))
 			m.w.PerLayerTokenEmbed.Row(id, tok)
@@ -1027,11 +1027,6 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	}
 	return row
 }
-
-// gemma4PLEDropTokenForTest is planted defect (2) of TestGemma4EModel_plantedDefects: the token-identity term
-// missing from the resident row's PLE inputs, which the resident-against-CPU parity gate must catch.
-// Set only through SetGemma4PLEDropTokenForTest (goinfer_testhooks).
-var gemma4PLEDropTokenForTest bool
 
 // ResidentMixer is the sequence-mixing operation of one layer in a resident's layer walk.
 type ResidentMixer uint8
