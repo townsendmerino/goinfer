@@ -95,7 +95,7 @@ type gemma4MoeLayer struct {
 // from a model that declares enable_moe_block. Returns nil when the model has no gemma4 MoE layer,
 // and an error for a shape this path cannot express (so BuildResident declines → CPU fallback rather
 // than mis-running). Mirrors cuda/backend.go's isG4MoE build and its int4-width shape checks.
-func buildGemma4MoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) Pipeline, H, nL int) (*gemma4MoeResident, error) {
+func buildGemma4MoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) Pipeline, H, nL int) (*gemma4MoeResident, error) {
 	if !m.BackendView().HasGemma4MoE() {
 		return nil, nil
 	}
@@ -195,7 +195,7 @@ func buildGemma4MoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(st
 // gate@0/up@inter split); the router (RouterProjScaled, f32) has routerScale·hidden^-0.5 folded into
 // its columns at build (decoder Layer(l).Gemma4MoEBundle), so the resident router is rmsnorm_nw(h) →
 // gemv_f32_f32(RouterProjScaled) — the algebraic dual of the CPU's scaled-rn · raw-proj.
-func buildGemma4MoELayer(d *Device, m *decoder.Model, b *decoder.Gemma4MoEResidentBundle, g *gemma4MoeResident) *gemma4MoeLayer {
+func buildGemma4MoELayer(d *Device, m residentModel, b *decoder.Gemma4MoEResidentBundle, g *gemma4MoeResident) *gemma4MoeLayer {
 	ml := &gemma4MoeLayer{}
 	ml.routerW = NewBufferFloatsOn(mem.LineDense, d, b.RouterProjScaled)
 	ml.routerBias = NewBufferFloatsOn(mem.LineDense, d, make([]float32, b.NE)) // zeros → sel = score (no e_score_correction_bias)

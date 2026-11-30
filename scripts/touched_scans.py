@@ -413,6 +413,7 @@ SCANS = [
     Scan("backend/metal", "TestAttnFABlkIsTheGradedKernel", F("backend/metal/kernels/decode_attention_fa_blk.metal")),
     Scan("backend/metal", "TestGptOssBiasDispatches_alwaysIndexedByRealExpert", F("backend/metal/moe.go")),
     Scan("backend/metal", "TestLedger_everyMetalAllocationNamesALine", NT("backend/metal", "backend/metal/internal/gpudev")),
+    Scan("backend/metal", "TestResidentModel_everyMethodIsCalled", NT("backend/metal")),
     Scan("backend/metal", "TestSwitchGuard_coversEveryAssignedSwitch", NT("backend/metal") + T("backend/metal")),
     Scan("backend/metal/internal/gpudev", "TestOutputContract_newBufferDocsAgreeWithBackends",
          F("backend/cuda/internal/gpudev/cuda.go", "backend/metal/internal/gpudev/metal.go")),
