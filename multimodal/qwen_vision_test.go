@@ -57,3 +57,33 @@ func TestQwenVision_missingFile(t *testing.T) {
 		t.Fatal("loaded a tower from a file that does not exist")
 	}
 }
+
+// SetMaxPixels takes a cap from the family's minimum to its budget, both included, and refuses one outside them, leaving the cap
+// as it was; the cap is what Preprocess resizes to.
+func TestQwenVision_setMaxPixels(t *testing.T) {
+	v := &QwenVision{pp: Qwen35FamilyPreprocessConfig()}
+	lo, hi := v.pp.MinPixels, v.pp.MaxPixels
+	for _, n := range []int{lo, 1 << 20, hi} {
+		if err := v.SetMaxPixels(n); err != nil || v.pp.MaxPixels != n {
+			t.Errorf("SetMaxPixels(%d): err %v, cap %d", n, err, v.pp.MaxPixels)
+		}
+	}
+	for _, n := range []int{lo - 1, hi + 1, 0} {
+		if err := v.SetMaxPixels(n); err == nil || v.pp.MaxPixels != hi {
+			t.Errorf("SetMaxPixels(%d): err %v, cap %d; want an error and the cap left at %d", n, err, v.pp.MaxPixels, hi)
+		}
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 1600, 1200))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.SetMaxPixels(1 << 18); err != nil {
+		t.Fatal(err)
+	}
+	if _, grid, err := v.Preprocess(buf.Bytes()); err != nil {
+		t.Fatal(err)
+	} else if px := grid[1] * grid[2] * v.pp.PatchSize * v.pp.PatchSize; px > 1<<18 {
+		t.Errorf("a 1600x1200 image under a %d-pixel cap became a %v grid, %d pixels", 1<<18, grid, px)
+	}
+}

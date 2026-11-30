@@ -69,6 +69,27 @@ func TestScoreRecurrent_checkpoint(t *testing.T) {
 			}
 		})
 	}
+	// A strict extension of the whole sequence continues the live state when its images are the sequence's; when one past c is
+	// another picture it falls back to the checkpoint, whose images still agree.
+	ext := append(slices.Clone(held), 80, 81)
+	for _, tc := range []struct {
+		name   string
+		held   []ImageSpan
+		claims []ImageSpan
+		want   int
+	}{
+		{"a strict extension with the same image", before, before, len(held)},
+		{"a strict extension with another picture before c", before, []ImageSpan{{Start: 1, Len: 2, Hash: 8}}, 0},
+		{"a strict extension with another picture past c: the checkpoint", append(slices.Clone(before), ImageSpan{Start: 7, Len: 1, Hash: 3}),
+			append(slices.Clone(before), ImageSpan{Start: 7, Len: 1, Hash: 4}), c},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newSlots(c, tc.held)
+			if got := a.Score(0, Request{Root: root, Tokens: ext, Images: tc.claims, Checkpoint: true}, true); got != tc.want {
+				t.Errorf("Score = %d, want %d", got, tc.want)
+			}
+		})
+	}
 	t.Run("another root", func(t *testing.T) {
 		a := newSlots(c, nil)
 		if got := a.Score(0, Request{Root: Root{Model: "other"}, Tokens: []int{1, 2, 3, 4, 5, 6, 99}, Checkpoint: true}, true); got != 0 {

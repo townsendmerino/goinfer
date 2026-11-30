@@ -171,12 +171,6 @@ func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
 	if !r.HybridMRoPEPrefill() || r.RecurrentCheckpointBytes() <= 0 {
 		t.Skip("the resident has no hybrid m-RoPE prefill or keeps no recurrent checkpoint on this build")
 	}
-	cpuM, err := decoder.Load(path, decoder.Options{Quant: "int4"})
-	if err != nil {
-		t.Fatalf("load (cpu): %v", err)
-	}
-	defer cpuM.Close()
-
 	text := func(seed, n int) []int { // ids clear of the image and vision-start tokens
 		ids := make([]int, n)
 		for i := range ids {
@@ -217,7 +211,7 @@ func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
 	}
 	// Each turn runs twice on the resident: as the conversation's next turn (resumed where it can be), then sent again, which is
 	// shorter than what the slot then holds and so prefills whole. The two continuations must be the same tokens.
-	turn := func(name string, ids []int, imgs []image, wantReused, wantTower int) {
+	turn := func(name string, ids []int, imgs []image, wantReused, wantTower int) []int {
 		t.Helper()
 		towerCalls = 0
 		got, gen := run(gpuM, ids, imgs)
@@ -235,16 +229,19 @@ func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
 		if !slices.Equal(got, cold) {
 			t.Errorf("%s: resumed continuation %v, whole-prompt prefill's %v", name, got, cold)
 		}
-		cpu, _ := run(cpuM, ids, imgs)
-		t.Logf("%s: %d rows, reused %d; resident %v, CPU %v", name, len(ids), gen.PrefillReused, got, cpu)
+		t.Logf("%s: %d rows, reused %d, %d tower calls; %v", name, len(ids), gen.PrefillReused, wantTower, got)
+		return got
 	}
 
 	img1 := image{pos: g.ImageStart, hash: 0xfeed}
-	p1 := slices.Concat(g.InputIDs, text(1, 120))
+	p1 := slices.Concat(g.InputIDs, text(1, 64))
 	turn("turn 1", p1, []image{img1}, 0, 1)
-	p2 := slices.Concat(p1, text(2, 2), text(3, 120)) // a reply other than the one generated, then a new message
+	p2 := slices.Concat(p1, text(2, 2), text(3, 64)) // a reply other than the one generated, then a new message
 	turn("turn 2", p2, []image{img1}, len(p1), 0)
 	img2 := image{pos: len(p2) + 40, hash: 0xbeef}
-	p3 := slices.Concat(p2, text(4, 40), slices.Repeat([]int{g.ImageToken}, g.NImageTokens), text(5, 120))
-	turn("turn 3, a second image", p3, []image{img1, img2}, len(p2), 1)
+	p3 := slices.Concat(p2, text(4, 40), slices.Repeat([]int{g.ImageToken}, g.NImageTokens), text(5, 64))
+	gen3 := turn("turn 3, a second image", p3, []image{img1, img2}, len(p2), 1)
+	// A strict extension: turn 3's prompt, the reply exactly as generated, and more text. The live state goes on, with no restore.
+	p4 := slices.Concat(p3, gen3, text(6, 64)) // all four turns within the fixture's 512 positions
+	turn("turn 4, a strict extension", p4, []image{img1, img2}, len(p3)+len(gen3), 0)
 }

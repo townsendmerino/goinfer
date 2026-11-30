@@ -182,21 +182,19 @@ func scoreSeqTokens(tokens []int, images []ImageSpan, ckpt int, req Request, rec
 }
 
 // scoreRecurrentTokens is scoreSeqTokens for a recurrent sequence: the full sequence length on a strict extension with
-// identical image spans over the reused prefix, else the checkpoint position when Request.Checkpoint is set, the prompt
-// extends past the checkpoint, and the image spans before it are identical on both sides (an image after it is the suffix's).
+// identical image spans over the reused prefix, else (no extension, or one whose images differ past the checkpoint) the
+// checkpoint position when Request.Checkpoint is set, the prompt extends past the checkpoint, and the image spans before it are
+// identical on both sides (an image after it is the suffix's).
 func scoreRecurrentTokens(tokens []int, images []ImageSpan, ckpt int, req Request) int {
 	n := len(tokens)
-	if len(req.Tokens) <= n || !slices.Equal(tokens, req.Tokens[:n]) {
-		if !req.Checkpoint || ckpt <= 0 || len(req.Tokens) <= ckpt || !slices.Equal(tokens[:ckpt], req.Tokens[:ckpt]) ||
-			!imagesAgreeThrough(images, req.Images, ckpt) {
-			return 0
-		}
-		return ckpt
+	if len(req.Tokens) > n && slices.Equal(tokens, req.Tokens[:n]) && imagesAgreeThrough(images, req.Images, n) {
+		return n
 	}
-	if !imagesAgreeThrough(images, req.Images, n) {
+	if !req.Checkpoint || ckpt <= 0 || len(req.Tokens) <= ckpt || !slices.Equal(tokens[:ckpt], req.Tokens[:ckpt]) ||
+		!imagesAgreeThrough(images, req.Images, ckpt) {
 		return 0
 	}
-	return n
+	return ckpt
 }
 
 // imagesAgreeThrough reports whether a sequence's image spans and a request's image claims are the same images over the first n

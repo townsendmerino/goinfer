@@ -20,11 +20,36 @@ func OnceFeatures(features func() ([]float32, [][]float32, error)) func() ([]flo
 	}
 }
 
+// TowerAhead runs the tower ahead of a resume that would start at row from, before the resident is claimed or the slot changes,
+// when an image span lies past from; with none past it the tower does not run and feats is nil. ok false means the resume is not
+// taken: the tower returned DeepStack sets, whose injection is over the whole prompt. An error is the caller's (the tower failed, or
+// its rows do not fit the spans) and ends the turn, as it would on any path.
+func TowerAhead(spans []ImageSpan, from, n, hidden int, tower func() ([]float32, [][]float32, error)) (feats []float32, ok bool, err error) {
+	past := false
+	for _, s := range spans {
+		past = past || s.Pos+s.Len > from
+	}
+	if !past {
+		return nil, true, nil
+	}
+	feats, deep, err := tower()
+	switch {
+	case err != nil:
+		return nil, false, err
+	case deep != nil:
+		return nil, false, nil
+	}
+	if err := CheckSpans(spans, n, feats, hidden); err != nil {
+		return nil, false, err
+	}
+	return feats, true, nil
+}
+
 // ResumeRows builds the embedding rows of ids[from:] for a prefill that resumes at row from, the rows before it being held already.
-// The image spans that end by from are held; one that starts at or after it is spliced in from tower's rows, which are every
-// span's in order (the held spans' rows are skipped). The tower runs only when a span lies past from. A span across from, and a
-// tower that returns DeepStack sets (whose injection is over the whole prompt), are errors.
-func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from, hidden int, tower func() ([]float32, [][]float32, error)) ([][]float32, error) {
+// The image spans that end by from are held; one that starts at or after it is spliced in from feats, every span's rows in order
+// (the held spans' rows are skipped), which TowerAhead returned. A span across from, or one past it with no feats to splice (the
+// slot settled below the rows TowerAhead was run for), is an error, returned before anything is prefilled.
+func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from, hidden int, feats []float32) ([][]float32, error) {
 	if from < 0 || from >= len(ids) {
 		return nil, fmt.Errorf("decoder: resume from row %d of a %d-row prompt", from, len(ids))
 	}
@@ -49,13 +74,10 @@ func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from
 		}
 		return rows, nil
 	}
-	feats, deep, err := tower()
-	switch {
-	case err != nil:
-		return nil, err
-	case deep != nil:
-		return nil, fmt.Errorf("decoder: an image turn with DeepStack sets prefills whole")
-	case held*hidden > len(feats):
+	if feats == nil {
+		return nil, fmt.Errorf("decoder: the resume at row %d needs image rows the tower was not run for", from)
+	}
+	if held*hidden > len(feats) {
 		return nil, fmt.Errorf("decoder: %d image feature values for %d held image rows", len(feats), held)
 	}
 	return SplicedRows(embedN, sub, tail, feats[held*hidden:], hidden)

@@ -43,8 +43,8 @@ func (v *QwenVision) Preprocess(image []byte) ([]float32, [3]int, error) {
 }
 
 // SetMaxPixels caps the area an image is resized to before the tower (the family's own budget is far larger than most callers
-// want: a phone photo at full size is thousands of image tokens). n at or above the family's budget, or below its minimum, is an
-// error and leaves the cap as it was.
+// want: a phone photo at full size is thousands of image tokens). n above the family's budget, or below its minimum, is an error
+// and leaves the cap as it was; the budget itself is allowed, as is the minimum.
 func (v *QwenVision) SetMaxPixels(n int) error {
 	if n < v.pp.MinPixels {
 		return fmt.Errorf("multimodal: a pixel cap of %d is below the family's minimum of %d", n, v.pp.MinPixels)

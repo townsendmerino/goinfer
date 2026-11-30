@@ -158,9 +158,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			// prefill + re-claim).
 			if reuseFrom := m.resHost().ReuseLenIn(ids, claim, 0, kvScopeOf(ctx)); reuseFrom >= lastEnd {
 				if ctxCap := m.ResidentContextCap(); ctxCap <= 0 || len(ids) <= ctxCap {
-					// FULL reuse: the image, and everything before it, is already resident.
-					// Stay inside THIS claim (no release/reclaim) — reseed via the ordinary
-					// ResidentForward.Forward path (no CPU prefill, no tower call at all).
+					// FULL reuse: the image and all before it are resident; reseed inside this claim, with no CPU prefill or tower.
 					g.PrefillReused = reuseFrom             // observable proof the fast path actually fired
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx)) // forget first: from here the cache is mid-write
 					var err error
@@ -311,14 +309,11 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 		// never the tower's output — so it's available up front, before any reuse decision.
 		mropeDelta := rope.MRoPEDelta(mropePos, len(ids))
 
-		// A recurrent family (the Gated DeltaNet hybrids) takes neither the positional reuse start nor the CPU-prefill-then-UploadKV
-		// bridge, and must be refused them, not merely not engaged: every resident executor implements MRoPEDecodeAvailable, so the
-		// type assertions below succeed on a CUDA-resident qwen3.5, and the bridge copies only layers that have KV. A DeltaNet layer
-		// has none, so resident decode would start from a zeroed recurrent state, with no error and wrong tokens. Its resident
-		// routes are the m-RoPE prefill, taken only when the resident says it builds the recurrent state itself
-		// (ResidentHybridMRoPEPrefill): resumed from what its slot holds when the resident keeps a recurrent checkpoint, else over
-		// the whole prompt. Otherwise an image turn on a recurrent family is CPU prefill + CPU decode. See the docs/multimodal.md,
-		// the Qwen3.x-VL image path record, item 5.
+		// A recurrent family (the Gated DeltaNet hybrids) must be refused the positional reuse start and the UploadKV bridge, not
+		// merely not engage them: every resident passes their capability checks, and the bridge copies only layers with KV, so a
+		// DeltaNet layer would decode from a zeroed state, with no error and wrong tokens. Its resident routes are the m-RoPE
+		// prefill where the resident builds the recurrent state itself (ResidentHybridMRoPEPrefill), resumed or over the whole
+		// prompt; otherwise it is CPU prefill + CPU decode (docs/multimodal.md, the Qwen3.x-VL image path record, item 5).
 		recurrent := m.hasRecurrentState()
 
 		// Each resident start ends holding the claim with the last row's logits, for the decode they share; a decline releases it.
@@ -347,27 +342,39 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			}
 		}
 
-		// A recurrent family with a recurrent checkpoint resumes from its slot: the live state on a strict extension, else the state
-		// saved at the end of the last prompt (kvmgr's recurrent scoring; its images match by hash, so no tower or prefill runs over
-		// them again). A cold turn starts here at row 0 to save that state; a decline forgets the slot (its state may be half-written).
+		// A recurrent family with a recurrent checkpoint resumes from its slot (kvmgr's recurrent scoring), from row 0 on a cold turn.
+		// The tower runs before the claim, only for an image past what the slot would serve (TowerAhead). A decline forgets the slot;
+		// one before the prefill leaves the whole-prompt prefill below to try, a failed prefill goes to the CPU path.
+		resumed := false
 		if !onRes && recurrent && m.resHost().RecurrentCheckpointer() != nil &&
 			canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: true}) &&
 			canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
-			acq := m.resHost().AcquireIn(ids, residentImageClaimsOf(spans), 0, nil, residency.ScopeWithCheckpoint(kvScopeOf(ctx), true))
-			m.resHost().ForgetIDs()
-			rows, ferr := vlprep.ResumeRows(m.embedN, ids, spans, acq.Reuse, m.w.Arch.HiddenDim, tower)
-			var sr stepResult
-			if ferr == nil {
-				sr, ferr = stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: rows, Pos: acq.Reuse, MRoPE: mropePos, Recurrent: true})
+			claims, scope := residentImageClaimsOf(spans), residency.ScopeWithCheckpoint(kvScopeOf(ctx), true)
+			peek := m.resHost().ReuseLenOf(m.resHost().KVSlots().Bound(), ids, claims, 0, scope.Namespace, true)
+			atomic.StoreInt32(&m.resBusy, 0)
+			feats, ok, terr := vlprep.TowerAhead(spans, peek, len(ids), m.w.Arch.HiddenDim, tower)
+			if terr != nil {
+				g.err = terr
+				return
 			}
-			if ferr == nil {
-				logits, onRes = sr.Logits, true
-				g.ImgPrefillResident, g.PrefillReused, g.CheckpointRestored = true, acq.Reuse, acq.CkptRestored
-				g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids) // the state at the prompt's end, before decode moves it
-			} else {
-				g.ImgPrefillDecline = ferr.Error()
-				m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-				atomic.StoreInt32(&m.resBusy, 0)
+			if ok && m.tryClaimResident() {
+				acq := m.resHost().AcquireIn(ids, claims, 0, nil, scope)
+				m.resHost().ForgetIDs()
+				rows, ferr := vlprep.ResumeRows(m.embedN, ids, spans, acq.Reuse, m.w.Arch.HiddenDim, feats)
+				var sr stepResult
+				if ferr == nil {
+					resumed = true
+					sr, ferr = stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: rows, Pos: acq.Reuse, MRoPE: mropePos, Recurrent: true})
+				}
+				if ferr == nil {
+					logits, onRes = sr.Logits, true
+					g.ImgPrefillResident, g.PrefillReused, g.CheckpointRestored = true, acq.Reuse, acq.CkptRestored
+					g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids) // the state at the prompt's end, before decode moves it
+				} else {
+					g.ImgPrefillDecline = ferr.Error()
+					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
+					atomic.StoreInt32(&m.resBusy, 0)
+				}
 			}
 		}
 
@@ -381,28 +388,21 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				g.err = err
 				return
 			}
-			// Resident m-RoPE prefill fast path (Qwen2.5-VL's twin of GenerateVL's resident image-prefill branch), tried before the
-			// CPU prefillLogitsQwenVL call: a cold image turn's prefill, not only its decode, runs on the resident GPU when the
-			// backend implements MRoPEPrefillAvailable. It needs that and MRoPEDecodeAvailable (this path's decode continuation via
-			// ForwardMRoPE): a resident that can prefill but not decode m-RoPE would strand the turn right after prefill. Any
-			// decline (no capability, prompt too large for one chunk, resident busy) falls through unchanged to the CPU-prefill +
-			// UploadKV bridge; the claim is released first so the CPU prefill never runs while holding it.
-			//
-			// A recurrent family joins this branch only if the resident says its prefill builds the recurrent state itself
-			// (ResidentHybridMRoPEPrefill). It has no UploadKV bridge below, and the resident's recorded ids are forgotten before
-			// the attempt: a prefill that fails partway has already overwritten the recurrent state, and a stale record of the
-			// previous conversation would let a later strict-extension reuse (residentReuseLen) continue from that garbage.
-			// canStep asks HybridMRoPEPrefill of a recurrent model's m-RoPE prefill; a turn with DeepStack sets needs a resident that
-			// injects them.
+			// Resident m-RoPE prefill over the whole prompt (GenerateVL's resident image-prefill twin), before the CPU prefill: it
+			// needs MRoPEPrefillAvailable and MRoPEDecodeAvailable (a resident that could prefill but not decode m-RoPE would strand
+			// the turn). A decline (no capability, too large for one chunk, busy) releases the claim and falls through to the CPU.
+			// A recurrent family joins only where the resident builds the recurrent state itself (canStep asks HybridMRoPEPrefill),
+			// and forgets the recorded ids first: a prefill failing partway has overwritten the state, and a stale record would let
+			// a later strict-extension reuse continue from it. A turn with DeepStack sets needs a resident that injects them.
 			mropeOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: recurrent})
 			deepOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPEDeepstack, Emb: stepProbe, Spans: stepProbeSpan})
-			if mropeOK && (deep == nil || deepOK) && canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
+			if !resumed && mropeOK && (deep == nil || deepOK) && canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
 				if recurrent {
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 				}
 				var ferr error
 				if logits, _, ferr = m.residentMRoPEPrefillDeep(ctx, m.resident, ids, feats, spans, mropePos, deep); ferr == nil {
-					g.ImgPrefillResident, onRes = true, true
+					g.ImgPrefillResident, g.ImgPrefillDecline, onRes = true, "", true
 				} else {
 					g.ImgPrefillDecline = ferr.Error()
 					atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
