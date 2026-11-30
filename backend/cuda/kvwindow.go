@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -275,9 +276,9 @@ func (r *cudaResident) kvEnsureSlot(s, p0, n int) error {
 func kvWindowNextBase(base, p0, n, window, capN, rollback int) (from, to int, err error) {
 	from, newBase, low, st := decoder.KVWindowNextBase(base, p0, n, window, capN, rollback)
 	switch st {
-	case decoder.KVWindowStepBelowBase:
+	case kvmgr.WindowStepBelowBase:
 		return from, from, fmt.Errorf("cuda: windowed KV: position %d needs history from position %d but this slot holds only from %d (a reuse or rollback past the window slack; the caller must prefill from the reusable prefix, ReusableKV)", p0, low, from)
-	case decoder.KVWindowStepOverCap:
+	case kvmgr.WindowStepOverCap:
 		return from, from, fmt.Errorf("cuda: windowed KV: %d rows at position %d need %d positions, past the %d the layers hold (window %d + slack %d): write fewer rows per pass", n, p0, p0+n-newBase, capN, window, capN-window)
 	}
 	return from, newBase, nil

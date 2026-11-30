@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -39,7 +40,7 @@ func freeVRAM() (int64, bool) {
 var (
 	_ decoder.Backend          = (*cudaBackend)(nil)
 	_ decoder.ResidencyBackend = (*cudaBackend)(nil)
-	_ decoder.ResidentForward  = (*cudaResident)(nil)
+	_ resident.Forward         = (*cudaResident)(nil)
 )
 
 // cudaBackend implements decoder.Backend + decoder.ResidencyBackend.
@@ -128,7 +129,7 @@ type hlayer struct {
 // LockOSThread-pinned CUDA executor, and uploads weights and KV scratch once, returning a *cudaResident. It declines
 // (ok=false, no crash) when the driver is absent or a projection shape is not residency-compatible; the decoder then
 // uses the staged/CPU path.
-func (b *cudaBackend) BuildResident(m *decoder.Model) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) BuildResident(m *decoder.Model) (rf resident.Forward, ok bool, err error) {
 	return b.buildResident(m, false)
 }
 
@@ -144,13 +145,13 @@ func (planOnlySlack) Error() string { return "cuda: plan only" }
 
 // buildResident is BuildResident; with planOnly it plans the weights, validating every expert instead of packing it, and returns
 // planOnlySlack before it allocates anything.
-func (b *cudaBackend) buildResident(m *decoder.Model, planOnly bool) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) buildResident(m *decoder.Model, planOnly bool) (rf resident.Forward, ok bool, err error) {
 	return b.buildResidentMode(m, planOnly, nil)
 }
 
 // buildResidentMode is buildResident, or with mp non-nil the memory plan (cudaBackend.planMemory): the build's planning past
 // plan-only's stop, its memory decisions taken over mp's readings and written to mp, and a return before any device is opened.
-func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *memPlanRun) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *memPlanRun) (rf resident.Forward, ok bool, err error) {
 	plans := planOnly || mp != nil
 	// Never crash the process on a missing/broken driver: recover → decline → fallback.
 	defer func() {
@@ -163,7 +164,7 @@ func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *mem
 	// The decline reason is printed unconditionally, not behind a debug flag: declining moves the whole forward to CPU, and
 	// the runtime must name why it is off the fast path. It travels as a typed decline (decoder.DeclineResident): decoder's
 	// load path prints it once and records it as the model's ResidentDecline, which DecodePath and `serve check` report.
-	declined := func(e error) (decoder.ResidentForward, bool, error) {
+	declined := func(e error) (resident.Forward, bool, error) {
 		// The reason names the cause and what to try; a recovered panic's stack goes to stderr beside it.
 		reason, detail := declineAdvice(e.Error(), m.MoECacheExperts())
 		if detail != "" {
@@ -173,7 +174,7 @@ func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *mem
 	}
 
 	// stopped turns a build phase's error into the build's return: a decline goes through declined, anything else is returned as it is.
-	stopped := func(err error) (decoder.ResidentForward, bool, error) {
+	stopped := func(err error) (resident.Forward, bool, error) {
 		if d, ok := errors.AsType[buildDecline](err); ok {
 			return declined(d.error)
 		}

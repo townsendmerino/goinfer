@@ -14,6 +14,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // exactAttnNote is PrefillPath's account of the exact attention kernel's key bound, "" when every attention layer has a
@@ -581,7 +582,7 @@ func (a *metalResident) PrefillBlockRows() int {
 		B -= 64
 	}
 	if r.kvWin != nil && r.kvWin.bounded { // a bounded window group takes a pass of at most decoder.MetalKVWindowPass rows
-		B = min(B, decoder.MetalKVWindowPass)
+		B = min(B, memprice.MetalKVWindowPass)
 	}
 	return B
 }

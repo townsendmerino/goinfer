@@ -7,7 +7,7 @@ import (
 	"math"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
 // topkMaxK is the largest K the top-K returns (TK_KMAX in topk.cu); topkCap is the fast path's candidate capacity (TK_CAP)
@@ -31,17 +31,17 @@ func (r *cudaResident) TopKAvailable() bool {
 // (decoder.ResidentDecodeSubsystem). Same kernel chain as Forward; only the readback differs — ~2 KB instead of
 // vocab*4 bytes. The returned Full closure reads the whole row for the token where k is not enough and
 // is valid only until the next forward.
-func (r *cudaResident) ForwardTopK(embedding []float32, pos, k int, temperature float64, wantZ bool) (decoder.TopKRow, error) {
+func (r *cudaResident) ForwardTopK(embedding []float32, pos, k int, temperature float64, wantZ bool) (resident.TopKRow, error) {
 	if k < 1 || k > topkMaxK {
-		return decoder.TopKRow{}, fmt.Errorf("cuda: ForwardTopK k=%d outside [1,%d]", k, topkMaxK)
+		return resident.TopKRow{}, fmt.Errorf("cuda: ForwardTopK k=%d outside [1,%d]", k, topkMaxK)
 	}
 	if k > r.vocab {
 		k = r.vocab
 	}
 	if e := r.checkCap(pos, 1); e != nil {
-		return decoder.TopKRow{}, e
+		return resident.TopKRow{}, e
 	}
-	var row decoder.TopKRow
+	var row resident.TopKRow
 	err := r.do(func() error {
 		if e := r.launchToken(embedding, pos, pos, true); e != nil {
 			return e
@@ -51,7 +51,7 @@ func (r *cudaResident) ForwardTopK(embedding []float32, pos, k int, temperature 
 		return err
 	})
 	if err != nil {
-		return decoder.TopKRow{}, err
+		return resident.TopKRow{}, err
 	}
 	row.Full = func() ([]float32, error) {
 		var out []float32
@@ -70,7 +70,7 @@ func (r *cudaResident) ForwardTopK(embedding []float32, pos, k int, temperature 
 // topkReadback runs the top-K over r.logits (topk_compact on the fast path, topk_finish, then topk_z when Z is wanted;
 // cuda/topk.cu), syncs, and decodes the packed output. Executor thread only. Shared by ForwardTopK and the test hook so
 // the tests exercise the decode path's kernel launches and unpacking exactly.
-func (r *cudaResident) topkReadback(v, k int, temperature float64, wantZ bool) (decoder.TopKRow, error) {
+func (r *cudaResident) topkReadback(v, k int, temperature float64, wantZ bool) (resident.TopKRow, error) {
 	invT := float32(1)
 	if temperature > 0 {
 		invT = float32(1 / temperature)
@@ -78,28 +78,28 @@ func (r *cudaResident) topkReadback(v, k int, temperature float64, wantZ bool) (
 	if kk := min(k, v, topkMaxK); v >= 8192 && kk*8 <= v { // tk_fast in topk.cu, on the kernels' clamped K
 		if e := r.launch(r.fTopKCompact, LaunchConfig{GridX: topkCompactBlocks, GridY: 1, GridZ: 1, BlockX: topkThreads, BlockY: 1, BlockZ: 1},
 			Arg(r.logits), gpu.ArgValue(int32(v)), gpu.ArgValue(int32(k)), Arg(r.topkCV), Arg(r.topkCI), Arg(r.topkCnt)); e != nil {
-			return decoder.TopKRow{}, e
+			return resident.TopKRow{}, e
 		}
 	}
 	if e := r.launch(r.fTopKFinish, onecfg(topkThreads, 0), Arg(r.logits), gpu.ArgValue(int32(v)), gpu.ArgValue(int32(k)),
 		Arg(r.topkCV), Arg(r.topkCI), Arg(r.topkCnt), Arg(r.topkOut), Arg(r.topkMx)); e != nil {
-		return decoder.TopKRow{}, e
+		return resident.TopKRow{}, e
 	}
 	if wantZ {
 		if e := r.launch(r.fTopKZ, LaunchConfig{GridX: topkThreads / 32, GridY: 1, GridZ: 1, BlockX: 32, BlockY: 1, BlockZ: 1},
 			Arg(r.logits), gpu.ArgValue(int32(v)), gpu.ArgValue(int32(k)), gpu.ArgValue(invT), Arg(r.topkMx),
 			Arg(r.topkPart), Arg(r.topkDone), Arg(r.topkOut)); e != nil {
-			return decoder.TopKRow{}, e
+			return resident.TopKRow{}, e
 		}
 	}
 	if e := r.stream.Sync(); e != nil {
-		return decoder.TopKRow{}, e
+		return resident.TopKRow{}, e
 	}
 	buf := make([]int32, 2*k+2)
 	if e := gpu.Download(r.topkOut, buf); e != nil {
-		return decoder.TopKRow{}, e
+		return resident.TopKRow{}, e
 	}
-	row := decoder.TopKRow{IDs: buf[:k], Logits: make([]float32, k)}
+	row := resident.TopKRow{IDs: buf[:k], Logits: make([]float32, k)}
 	for i := range k {
 		row.Logits[i] = math.Float32frombits(uint32(buf[k+i]))
 	}

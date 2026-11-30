@@ -16,6 +16,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	dresident "github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/specdecode"
 )
 
 // Batched decode: one decode token for up to batchMaxSeqs sequences in ONE
@@ -83,7 +85,7 @@ type batchState struct {
 type batchSeq struct {
 	slot, pos int
 	emb       []float32
-	draw      *decoder.ResidentBatchDraw // non-nil: draw this row's next token on-device (ForwardSample's draw)
+	draw      *dresident.BatchDraw // non-nil: draw this row's next token on-device (ForwardSample's draw)
 }
 
 // batchIneligible is why this resident cannot run a batched step ("" if it can): the step covers the plain dense W4A8 decode
@@ -1095,7 +1097,7 @@ func (a *metalResident) BatchStepRange() (lo, hi int) {
 }
 
 // StepBatch is decoder.ResidentDecodeSubsystem's: one decode token for each sequence, each on its own KV slot.
-func (a *metalResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.ResidentBatchOut, error) {
+func (a *metalResident) StepBatch(seqs []dresident.BatchSeq) ([]dresident.BatchOut, error) {
 	bs := make([]batchSeq, len(seqs))
 	for i, q := range seqs {
 		bs[i] = batchSeq{slot: q.Slot, pos: q.Pos, emb: q.Emb, draw: q.Draw}
@@ -1104,9 +1106,9 @@ func (a *metalResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.Re
 	if err != nil {
 		return nil, err
 	}
-	out := make([]decoder.ResidentBatchOut, len(seqs))
+	out := make([]dresident.BatchOut, len(seqs))
 	for i := range out {
-		out[i] = decoder.ResidentBatchOut{Logits: logits[i], ID: ids[i]}
+		out[i] = dresident.BatchOut{Logits: logits[i], ID: ids[i]}
 	}
 	return out, nil
 }
@@ -1117,7 +1119,7 @@ func (a *metalResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.Re
 var stepVerifyCost = []float64{0, 1, 1.79, 1.95, 2.11, 2.25, 2.38, 2.52, 2.65, 3.65}
 
 var (
-	_ decoder.VerifyCostReporter = (*metalResident)(nil)
+	_ specdecode.VerifyCostReporter = (*metalResident)(nil)
 )
 
 // stepPrefill reports whether a prompt can prefill on the step kernels: the step exists and no logit transform separates

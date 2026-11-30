@@ -11,7 +11,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/fitdecide"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -98,11 +98,11 @@ func (r *cudaResident) allocSlotStacks(moeLayers []int, record bool) {
 
 // ExpertCacheStats implements decoder.ResidentRuntimeSubsystem: the granted slots per layer and the C′ cache's lookups summed over
 // the MoE layers.
-func (r *cudaResident) ExpertCacheStats() (decoder.ExpertCacheStats, bool) {
+func (r *cudaResident) ExpertCacheStats() (resident.ExpertCacheStats, bool) {
 	if !r.cacheExperts {
-		return decoder.ExpertCacheStats{}, false
+		return resident.ExpertCacheStats{}, false
 	}
-	st := decoder.ExpertCacheStats{Slots: r.cacheSlots}
+	st := resident.ExpertCacheStats{Slots: r.cacheSlots}
 	for i := range r.layers {
 		if c := r.layers[i].expCache; c != nil {
 			st.Hits += c.Hits()

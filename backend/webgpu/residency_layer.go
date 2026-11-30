@@ -14,6 +14,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kvdecl"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // newRunLayer is layer i's RunLayer before any upload: its sliding-window flag, RoPE scale, scalar, and the per-layer attention
@@ -45,7 +46,7 @@ func (bs *webgpuBuild) newRunLayer(i int) kernels.RunLayer {
 
 // nemotronLayer uploads Nemotron-H layer i: one pre-norm and exactly one op (Mamba-2 mixer, NoPE attention, relu² MLP or MoE),
 // selected by the block kind. A kind this runner does not implement is an error, not a layer of nil weights.
-func (bs *webgpuBuild) nemotronLayer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) nemotronLayer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -231,7 +232,7 @@ func (bs *webgpuBuild) deltaNetMixer(i int, rl *kernels.RunLayer) error {
 }
 
 // gatedAttnMixer uploads layer i's gated softmax attention (qwen3_5, qwen3_5_moe, qwen3_next) into rl.
-func (bs *webgpuBuild) gatedAttnMixer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) gatedAttnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	var e error
 	// Gated SOFTMAX attention layer of the same family (qwen3_5, qwen3_5_moe, qwen3_next): ordinary GQA + per-head QK-norm
@@ -391,7 +392,7 @@ func (bs *webgpuBuild) mlaMixer(i int, rl *kernels.RunLayer) error {
 
 // attnMixer uploads layer i's generic GQA attention into rl: its K and V caches, or the source layer's when the layer shares K/V,
 // and the q/k/v/o projections.
-func (bs *webgpuBuild) attnMixer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) attnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -548,7 +549,7 @@ func (bs *webgpuBuild) g4MoEFFN(i int, g4b decoder.Gemma4MoEResidentBundle, rl *
 
 // sparseMoEFFN uploads a Mixtral-class sparse MoE feed-forward for layer i (the stacked experts, the router, gpt-oss's bias tables
 // and the shared expert when the model has one) into rl.
-func (bs *webgpuBuild) sparseMoEFFN(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) sparseMoEFFN(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -602,7 +603,7 @@ func (bs *webgpuBuild) sparseMoEFFN(i int, lw *decoder.LayerWeights, rl *kernels
 }
 
 // denseFFN uploads a dense gate/up/down feed-forward, and a Gemma 4 E-model's per-layer-embedding branch, into rl.
-func (bs *webgpuBuild) denseFFN(lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) denseFFN(lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	rd := bs.rd
 	var e error
 	if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
@@ -631,7 +632,7 @@ func (bs *webgpuBuild) denseFFN(lw *decoder.LayerWeights, rl *kernels.RunLayer) 
 
 // layerTail uploads what every layer carries after its mixer and feed-forward: q/k/v and output biases, QK-norms, sandwich or
 // post-only norms and the attention sinks. isG4MoE and postOnlyHere are the layer's norm placement, decided by the caller.
-func (bs *webgpuBuild) layerTail(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer, isG4MoE, postOnlyHere bool) error {
+func (bs *webgpuBuild) layerTail(i int, lw *darch.LayerWeights, rl *kernels.RunLayer, isG4MoE, postOnlyHere bool) error {
 	m := bs.m
 	lhd, lnKV := m.BackendView().Layer(i).HeadDim(), m.BackendView().Layer(i).KVHeads() // the layer's own head dim and KV heads, for the QK-norm width check
 	var e error

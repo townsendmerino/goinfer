@@ -7,7 +7,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // CopyKV (decoder.ResidentKVSubsystem) copies rows [start, end) of every per-sequence buffer (slotKVBuffers) from slot src
@@ -22,11 +22,11 @@ func (rd *residentDecoder) CopyKV(src, dst, start, end int) error {
 	case start < 0 || start > end || start%64 != 0 || end%64 != 0:
 		return fmt.Errorf("gpu: CopyKV rows [%d, %d) are not whole 64-row blocks", start, end)
 	case end > rd.ctxCap:
-		return &decoder.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, rd.ctxCap)}
+		return &residency.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, rd.ctxCap)}
 	case len(rd.slots) < 2:
-		return &decoder.KVCopyDecline{Reason: "one KV slot"}
+		return &residency.KVCopyDecline{Reason: "one KV slot"}
 	case rd.rm.Mamba != nil || rd.rm.Dnet != nil:
-		return &decoder.KVCopyDecline{Reason: "recurrent state is not part of a KV slot"}
+		return &residency.KVCopyDecline{Reason: "recurrent state is not part of a KV slot"}
 	}
 	if start == end {
 		return nil
@@ -48,12 +48,12 @@ func (rd *residentDecoder) CopyKV(src, dst, start, end int) error {
 			seen[s] = true
 			size := s.GetSize()
 			if d == nil || d.GetSize() != size || size%uint64(rd.ctxCap) != 0 {
-				return &decoder.KVCopyDecline{Reason: fmt.Sprintf("layer %d: a per-sequence buffer is not whole rows of the cache", l)}
+				return &residency.KVCopyDecline{Reason: fmt.Sprintf("layer %d: a per-sequence buffer is not whole rows of the cache", l)}
 			}
 			row := size / uint64(rd.ctxCap)
 			c := cp{s, d, uint64(start) * row, uint64(end-start) * row}
 			if c.off%4 != 0 || c.len%4 != 0 {
-				return &decoder.KVCopyDecline{Reason: fmt.Sprintf("layer %d: a %d-byte row range is not 4-byte aligned", l, row)}
+				return &residency.KVCopyDecline{Reason: fmt.Sprintf("layer %d: a %d-byte row range is not 4-byte aligned", l, row)}
 			}
 			copies = append(copies, c)
 		}
