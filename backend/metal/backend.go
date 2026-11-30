@@ -107,7 +107,7 @@ func (r *resident) ctxPlan() metalCtxPlan { return metalCtxPlan{ceil: r.ctxCeil}
 // residentPreBuild is BuildResident's decisions before buildResident allocates anything, which PriceResident asks too: the
 // plan the build sizes from, and the context before the memory guard lowered it (from). err is BuildResident's own return
 // for a refusal.
-func residentPreBuild(m *decoder.Model) (plan metalCtxPlan, from int, err error) {
+func residentPreBuild(m residentModel) (plan metalCtxPlan, from int, err error) {
 	// The Metal kernels implement what Metal's operation table lists (program.Metal). A model that needs anything outside it
 	// must DECLINE (CPU fallback), never run with an operation or parameter silently dropped.
 	if err := program.Metal.Check(m.Program()); err != nil {
@@ -160,7 +160,7 @@ func (b *metalBackend) PriceResident(m *decoder.Model) (decoder.ResidentPrice, e
 
 // metalFitFor is the context an unpinned load takes (decoder.Model.MetalFitCtx): the plan's choice when its build made one,
 // otherwise the choice a build would make now. docs/code-notes/metal.md#metalFitFor.
-func metalFitFor(m *decoder.Model, plan metalCtxPlan) decoder.MetalFit {
+func metalFitFor(m residentModel, plan metalCtxPlan) decoder.MetalFit {
 	if plan.fitSet {
 		return plan.fit
 	}
@@ -169,7 +169,7 @@ func metalFitFor(m *decoder.Model, plan metalCtxPlan) decoder.MetalFit {
 
 // metalFitNow asks decoder.Model.MetalFitCtx with this load's facts: the memory guard's own budget (the registered "metal"
 // probe), the KV slots the build will ask for, whether it pages MoE experts, and a guard pin as the limit it is.
-func metalFitNow(m *decoder.Model) decoder.MetalFit {
+func metalFitNow(m residentModel) decoder.MetalFit {
 	free, known := decoder.FreeBytesFor("metal")
 	in := decoder.MetalFitInput{FreeBytes: free, FreeKnown: known && !metalFitFreeUnknownForTest, KVSlots: metalKVSlotsWanted(m), PagedMoE: metalPagesMoE(m)}
 	if req := m.ResidentContextRequest(); req > 0 && !m.ResidentContextPinned() {
@@ -184,13 +184,13 @@ var metalFitFreeUnknownForTest bool
 
 // metalPagesMoE reports whether the load asked to page its routed experts, by any of the three ways metalMoESlotsRequest
 // reads. It reads the requests and not the resolved slot count, which is sized from the KV this decides.
-func metalPagesMoE(m *decoder.Model) bool {
+func metalPagesMoE(m residentModel) bool {
 	return m.MoECacheSlotsRequest() > 0 || m.MoECacheExperts() || modelKnob(m, "GOINFER_METAL_MOE_SLOTS") != ""
 }
 
 // metalContextNote is the resident's ContextNote: fit's reason, restated for what the build really holds when the guard
 // lowered the context after the choice or granted fewer slots. "" for an explicit -ctx.
-func metalContextNote(m *decoder.Model, fit decoder.MetalFit, ctx, slots int) string {
+func metalContextNote(m residentModel, fit decoder.MetalFit, ctx, slots int) string {
 	switch {
 	case m.ResidentContextRequest() > 0 && m.ResidentContextPinned():
 		return ""
@@ -209,7 +209,7 @@ const metalCtxFloor = 2048
 // shrinkCtxToFit halves an unpinned resident context, down to metalCtxFloor, until the memory guard passes (the
 // context gives way before the resident declines; an explicit -ctx never does), recording it as plan.ceil. It reports
 // whether one passed; when none does the plan is left as it was.
-func shrinkCtxToFit(m *decoder.Model, plan *metalCtxPlan) bool {
+func shrinkCtxToFit(m residentModel, plan *metalCtxPlan) bool {
 	if m.ResidentContextPinned() {
 		return false
 	}
@@ -304,7 +304,7 @@ var metalMemoryCeilingForTest int64
 // metalStepHeadroom is the bytes the memory guard leaves beside a build of `slots` KV slots, read before any buffer exists for
 // metalKVSlots' reason. The batched step's scratch must fit in it, or buildBatch declines the step for this load and the load
 // goes ahead. The guard's override leaves it unlimited; an unreadable RAM size leaves -1, which declines the step.
-func metalStepHeadroom(m *decoder.Model, plan metalCtxPlan, slots int) int64 {
+func metalStepHeadroom(m residentModel, plan metalCtxPlan, slots int) int64 {
 	if modelKnob(m, "GOINFER_NO_RESIDENT_MEM_GUARD") != "" {
 		return math.MaxInt64
 	}
@@ -318,7 +318,7 @@ func metalStepHeadroom(m *decoder.Model, plan metalCtxPlan, slots int) int64 {
 // metalMoESlotsRequest is the resolved expert-slot request as a string, ready for the strconv.Atoi and validation that moe.go and
 // gemma4_moe.go do at their dispatch-building call sites. `--moe-cache-slots` (Model.MoECacheSlotsRequest, the flag CUDA's
 // auto-cap also reads) wins; GOINFER_METAL_MOE_SLOTS is a deprecated fallback. "" means unset: every expert resident.
-func metalMoESlotsRequest(m *decoder.Model, plan metalCtxPlan) string {
+func metalMoESlotsRequest(m residentModel, plan metalCtxPlan) string {
 	if n := m.MoECacheSlotsRequest(); n > 0 {
 		return strconv.Itoa(n)
 	}
@@ -333,7 +333,7 @@ func metalMoESlotsRequest(m *decoder.Model, plan metalCtxPlan) string {
 // one token's routed set (buildResident enforces the same on an explicit --moe-cache-slots,
 // TestMoESlotsViaOptions_belowTopKRefusesWithNumbers). Gemma 4's MoE and the generic MoE families keep top-k in different Config
 // fields, so it branches on the shape.
-func moeTopK(m *decoder.Model) int {
+func moeTopK(m residentModel) int {
 	if m.BackendView().HasGemma4MoE() {
 		if k := m.Config().TopKExperts; k > 0 {
 			return k
@@ -378,7 +378,7 @@ func autoMoESlotsForBudget(topK int, perSlot, needFixed, budget int64) int {
 // (MoECacheExperts) with no slot count. perSlot is the marginal bytes of one more slot (ResidentWeightBytesPaged(2) - (1)): a
 // layer's experts are uniform, so it is exact and follows any change to the byte accounting. An unreadable hw.memsize falls back
 // to autoMoESlotsMax.
-func autoMoESlots(m *decoder.Model, plan metalCtxPlan) int {
+func autoMoESlots(m residentModel, plan metalCtxPlan) int {
 	topK := moeTopK(m)
 	perSlot := m.ResidentWeightBytesPaged(2) - m.ResidentWeightBytesPaged(1)
 	ram, err := physicalRAM()
@@ -392,7 +392,7 @@ func autoMoESlots(m *decoder.Model, plan metalCtxPlan) int {
 // metalMoESlotsFromEnv is the guard's reader of metalMoESlotsRequest: an int, where an invalid or unset value means "assume
 // unpaged" rather than an error (buildResident still validates and declines a bad one). The name predates the option; it reads
 // the same resolved request.
-func metalMoESlotsFromEnv(m *decoder.Model, plan metalCtxPlan) int {
+func metalMoESlotsFromEnv(m residentModel, plan metalCtxPlan) int {
 	n, err := strconv.Atoi(metalMoESlotsRequest(m, plan))
 	if err != nil || n <= 0 {
 		return 0
@@ -404,7 +404,7 @@ func metalMoESlotsFromEnv(m *decoder.Model, plan metalCtxPlan) int {
 // cap itself; on an error (an explicit ctx above metalCtxCapMax) it takes metalCtxCapMax, a safe over-estimate for a guard whose
 // job is not to under-count, since BuildResident reports that error on its own, earlier. The small per-model buffers (mq, gu,
 // logits, ...) are a few hundred KB each and round to nothing beside KV.
-func residentKVBytes(m *decoder.Model, plan metalCtxPlan) int64 {
+func residentKVBytes(m residentModel, plan metalCtxPlan) int64 {
 	ctxCap, err := resolveMetalCtxCap(m, plan)
 	if err != nil {
 		ctxCap = metalCtxCapMax
@@ -419,7 +419,7 @@ func residentKVBytes(m *decoder.Model, plan metalCtxPlan) int64 {
 // prices the paged weight estimate when a slot count is requested (metalMoESlotsFromEnv), not the every-expert-resident figure,
 // and adds Metal's host copy (the quantized host WeightMat stays beside the re-packed device buffer; genuinely paged experts have
 // none, so the host-copy addend is asked at the same slot count) and KV (residentKVBytes).
-func residentNeedBytes(m *decoder.Model, plan metalCtxPlan) int64 {
+func residentNeedBytes(m residentModel, plan metalCtxPlan) int64 {
 	ctxCap, err := resolveMetalCtxCap(m, plan)
 	if err != nil {
 		ctxCap = metalCtxCapMax
@@ -434,7 +434,7 @@ func residentNeedBytes(m *decoder.Model, plan metalCtxPlan) int64 {
 // residentFitsMemory reports whether this model's weights fit the machine, declining loudly when
 // they do not. True (proceed) whenever the answer is unknown — an unreadable hw.memsize or a
 // model reporting zero bytes must not silently disable residency for everyone.
-func residentFitsMemory(m *decoder.Model, plan metalCtxPlan) bool {
+func residentFitsMemory(m residentModel, plan metalCtxPlan) bool {
 	return residentMemoryDecline(m, plan) == ""
 }
 
@@ -443,7 +443,7 @@ func residentFitsMemory(m *decoder.Model, plan metalCtxPlan) bool {
 // program.Metal does not keep per slot), reduced while the extra slots would take the build over the memory guard's budget.
 // The first slot is the build's own KV, which residentMemoryDecline prices; each further one costs metalSlotBytes. The guard's own override
 // (GOINFER_NO_RESIDENT_MEM_GUARD) allocates the request as asked; an unreadable RAM size allocates one.
-func metalKVSlots(m *decoder.Model, plan metalCtxPlan) int {
+func metalKVSlots(m residentModel, plan metalCtxPlan) int {
 	n := metalKVSlotsWanted(m)
 	if asked := m.ResidentKVSlotsRequestFor("metal"); n < asked {
 		logs.Infof("metal: %d resident KV slots (Metal's default; %d asked by default, -kv-sessions N keeps N if memory allows)",
@@ -479,7 +479,7 @@ func metalKVSlots(m *decoder.Model, plan metalCtxPlan) int {
 
 // metalRaisedTableBytes is what n slots' block tables add at one conversation's raised cap (decoder.Model.MetalKVTableRaiseBytes), priced
 // for the most slots asked: fewer raise the cap less.
-func metalRaisedTableBytes(m *decoder.Model, plan metalCtxPlan, n int) int64 {
+func metalRaisedTableBytes(m residentModel, plan metalCtxPlan, n int) int64 {
 	ctxCap, err := resolveMetalCtxCap(m, plan)
 	if err != nil {
 		ctxCap = metalCtxCapMax
@@ -489,7 +489,7 @@ func metalRaisedTableBytes(m *decoder.Model, plan metalCtxPlan, n int) int64 {
 
 // metalSlotBytes is what each KV slot after the first costs: its KV at the resident context, and its own recurrent state
 // (metalRecurrentSlotBytes, 0 for a model without a recurrent mixer).
-func metalSlotBytes(m *decoder.Model, plan metalCtxPlan) int64 {
+func metalSlotBytes(m residentModel, plan metalCtxPlan) int64 {
 	ctxCap, err := resolveMetalCtxCap(m, plan)
 	if err != nil {
 		ctxCap = metalCtxCapMax
@@ -499,7 +499,7 @@ func metalSlotBytes(m *decoder.Model, plan metalCtxPlan) int64 {
 
 // metalKVSlotsWanted is the slot count the build asks memory for (decoder.Model.MetalKVSlotsWanted). metalKVSlots grants as
 // many of them as fit.
-func metalKVSlotsWanted(m *decoder.Model) int { return m.MetalKVSlotsWanted() }
+func metalKVSlotsWanted(m residentModel) int { return m.MetalKVSlotsWanted() }
 
 // metalDefaultKVSlots is how many resident KV slots Metal keeps when the count asked is the caller's default
 // (decoder.Options.ResidentKVSlotsDefault: serve without -kv-sessions). Every slot's KV is resident from the first token, so
@@ -524,7 +524,7 @@ func residentBudget() (int64, bool) {
 	return metalMemoryCeiling(ram), true
 }
 
-func residentMemoryDecline(m *decoder.Model, plan metalCtxPlan) string {
+func residentMemoryDecline(m residentModel, plan metalCtxPlan) string {
 	if modelKnob(m, "GOINFER_NO_RESIDENT_MEM_GUARD") != "" {
 		return ""
 	}

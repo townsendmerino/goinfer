@@ -136,7 +136,7 @@ var moePagedAllSlotsForTest bool
 // buildMoE builds the resident-level MoE state (pipelines, config, uniforms, scratch) from a dense-shaped model that
 // declares an MoE FFN. It returns nil when the model is not MoE, and an error for an MoE variant this path does not
 // implement, so BuildResident declines to the CPU rather than running wrong.
-func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) Pipeline, H int) (*moeResident, error) {
+func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) Pipeline, H int) (*moeResident, error) {
 	spec, ok := m.BackendView().MoE()
 	if !ok {
 		return nil, nil // dense model — no MoE
@@ -269,7 +269,7 @@ func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) 
 // projection via the existing int4Concat (all-E gate|up interleaved gate_e,up_e; all-E down),
 // so expert e lives at weight row e*2*inter (gate|up) / e*H (down). The router (+bias) stays
 // f32; the shared expert is packed like the dense FFN.
-func buildMoELayer(d *Device, m *decoder.Model, l int, lw *darch.LayerWeights, mo *moeResident) *moeLayer {
+func buildMoELayer(d *Device, m residentModel, l int, lw *darch.LayerWeights, mo *moeResident) *moeLayer {
 	ml := &moeLayer{}
 	ml.routerW = f32MatOn(mem.LineDense, d, &lw.Router)
 	if len(lw.RouterBias) > 0 {
