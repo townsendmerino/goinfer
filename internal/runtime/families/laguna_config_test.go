@@ -1,8 +1,7 @@
-package decoder
+package families
 
 import (
 	"encoding/json"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"os"
 	"path/filepath"
 	"testing"
@@ -70,7 +69,7 @@ func TestLagunaArchitecture_realConfigs(t *testing.T) {
 		rotaryDim: 0, rotaryLoc: 0, yarnFactor: 64,
 	}} {
 		t.Run(tc.file, func(t *testing.T) {
-			raw, err := os.ReadFile(filepath.Join("testdata", "laguna_configs", tc.file))
+			raw, err := os.ReadFile(filepath.Join("..", "..", "..", "decoder", "testdata", "laguna_configs", tc.file))
 			if err != nil {
 				t.Fatalf("read: %v", err)
 			}
@@ -81,9 +80,9 @@ func TestLagunaArchitecture_realConfigs(t *testing.T) {
 			if cfg.ModelType != "laguna" {
 				t.Fatalf("model_type = %q, want laguna", cfg.ModelType)
 			}
-			arch, schema, err := families.LagunaArchitecture(&cfg)
+			arch, schema, err := LagunaArchitecture(&cfg)
 			if err != nil {
-				t.Fatalf("families.LagunaArchitecture(%s): %v", tc.repo, err)
+				t.Fatalf("LagunaArchitecture(%s): %v", tc.repo, err)
 			}
 			arch.FinalizeRoPE()
 

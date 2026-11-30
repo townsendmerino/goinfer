@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"github.com/townsendmerino/goinfer/internal/runtime/paging"
-	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 	"hash/crc32"
 	"os"
 	"path/filepath"
@@ -17,10 +15,12 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/paging"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
+
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
@@ -265,19 +265,6 @@ func TestRunGen_recoversPanicIntoGenerationErr(t *testing.T) {
 	}
 	if g.Err() == nil || !strings.Contains(g.Err().Error(), "corrupt weights panic") {
 		t.Fatalf("g.Err() = %v, want recovered panic error", g.Err())
-	}
-}
-
-func TestValidateConfigBounds_catchesGPT2Oversized(t *testing.T) {
-	cfg := &Config{ModelType: "gpt2", NLayer: maxGGUFLayers + 1}
-	if err := families.ValidateConfigBounds(cfg); err == nil {
-		t.Fatal("expected oversized GPT-2 n_layer to be rejected")
-	}
-	if err := families.ValidateConfigBounds(&Config{ModelType: "gpt2", NEmbd: maxGGUFHidden + 1}); err == nil {
-		t.Fatal("expected oversized GPT-2 n_embd to be rejected")
-	}
-	if err := families.ValidateConfigBounds(&Config{ModelType: "gpt2", NLayer: 12, NEmbd: 768, NHead: 12}); err != nil {
-		t.Fatalf("valid GPT-2 rejected: %v", err)
 	}
 }
 

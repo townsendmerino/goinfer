@@ -11,7 +11,7 @@
     "internal/runtime/wbuild/qwen3next.go",
     "decoder/qwen3next_real_test.go",
     "decoder/qwen3next_slice_test.go",
-    "decoder/qwen3next_test.go",
+    "internal/runtime/families/qwen3next_test.go",
     "decoder/text_parity_test.go",
     "scripts/pin_qwen3next_tiny.py",
     "scripts/pin_slice_oracle.py",
