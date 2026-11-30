@@ -605,7 +605,7 @@ func packedAllocSlack(v any) int64 {
 // experts have their own elastic sizing (capSlots), a bisection against LIVE free VRAM that runs after the dense
 // weights are uploaded. Pricing experts at their full unpaged size here would decline a model whose experts are
 // about to be capped down to something that fits.
-func (r *cudaResident) checkWeightsFit(m *decoder.Model) error {
+func (r *cudaResident) checkWeightsFit(m residentModel) error {
 	free, _, err := r.dev.Context().MemInfo()
 	site := "weights"
 	if r.planning {

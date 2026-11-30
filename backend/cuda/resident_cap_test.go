@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -694,4 +695,162 @@ func TestLedger_everyAllocationNamesALine(t *testing.T) {
 		t.Fatalf("read %d source files", read)
 	}
 	t.Logf("read %d non-test files", read)
+}
+
+// TestResidentModel_methodsAllCalled holds residentModel to the methods this package's production code calls through it, so the
+// interface stays the honest list of what the resident build reads of a model. It finds every value typed residentModel (a
+// parameter, a struct field, a variable assigned from either) in the non-test files and records each method selected on one, or
+// named in a method expression; a method of the interface that none of them selects fails.
+func TestResidentModel_methodsAllCalled(t *testing.T) {
+	const iface, declFile = "residentModel", "residentmodel.go"
+	files := map[string]*ast.File{}
+	ents, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		n := e.Name()
+		if !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), n, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[n] = f
+	}
+	isIface := func(e ast.Expr) bool {
+		id, ok := e.(*ast.Ident)
+		return ok && id.Name == iface
+	}
+
+	var methods []string
+	fields := map[string]bool{} // struct fields typed residentModel, by name
+	for name, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.TypeSpec:
+				if it, ok := x.Type.(*ast.InterfaceType); ok && x.Name.Name == iface {
+					if name != declFile {
+						t.Errorf("%s is declared in %s, not %s", iface, name, declFile)
+					}
+					for _, m := range it.Methods.List {
+						for _, id := range m.Names {
+							methods = append(methods, id.Name)
+						}
+						if len(m.Names) == 0 {
+							t.Errorf("%s embeds %s: list its methods, so this test can hold each one", iface, exprName(m.Type))
+						}
+					}
+				}
+			case *ast.StructType:
+				for _, fl := range x.Fields.List {
+					if isIface(fl.Type) {
+						for _, id := range fl.Names {
+							fields[id.Name] = true
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+	if len(methods) == 0 {
+		t.Fatalf("no interface %s found in %s", iface, declFile)
+	}
+
+	called := map[string]int{}
+	for name, f := range files {
+		if name == declFile {
+			continue
+		}
+		// vars holds the identifiers typed residentModel in the function being read: its parameters and the variables it assigns
+		// from a field or another such identifier. Names are per function, which is what this package's code needs; shadowing a
+		// model parameter with another type would over-count, never under-count, a call.
+		var walk func(params *ast.FieldList, body *ast.BlockStmt, outer map[string]bool)
+		walk = func(params *ast.FieldList, body *ast.BlockStmt, outer map[string]bool) {
+			if body == nil {
+				return
+			}
+			vars := map[string]bool{}
+			for k := range outer {
+				vars[k] = true
+			}
+			if params != nil {
+				for _, p := range params.List {
+					if isIface(p.Type) {
+						for _, id := range p.Names {
+							vars[id.Name] = true
+						}
+					}
+				}
+			}
+			isModel := func(e ast.Expr) bool {
+				switch x := e.(type) {
+				case *ast.Ident:
+					return vars[x.Name]
+				case *ast.SelectorExpr:
+					return fields[x.Sel.Name]
+				}
+				return false
+			}
+			ast.Inspect(body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.FuncLit:
+					walk(x.Type.Params, x.Body, vars)
+					return false
+				case *ast.AssignStmt:
+					if len(x.Lhs) == len(x.Rhs) {
+						for i, r := range x.Rhs {
+							if id, ok := x.Lhs[i].(*ast.Ident); ok && isModel(r) {
+								vars[id.Name] = true
+							}
+						}
+					}
+				case *ast.SelectorExpr:
+					if isModel(x.X) {
+						called[x.Sel.Name]++
+					}
+				}
+				return true
+			})
+		}
+		for _, d := range f.Decls {
+			switch x := d.(type) {
+			case *ast.FuncDecl:
+				walk(x.Type.Params, x.Body, nil)
+			case *ast.GenDecl:
+				ast.Inspect(x, func(n ast.Node) bool {
+					if se, ok := n.(*ast.SelectorExpr); ok && isIface(se.X) {
+						called[se.Sel.Name]++ // a method expression, residentModel.StateSpecs
+					}
+					return true
+				})
+			}
+		}
+	}
+
+	var unused []string
+	for _, m := range methods {
+		if called[m] == 0 {
+			unused = append(unused, m)
+		}
+	}
+	slices.Sort(unused)
+	if len(unused) > 0 {
+		t.Errorf("%s carries %d methods no production code in this package calls through it: %s. Drop them from %s",
+			iface, len(unused), strings.Join(unused, ", "), declFile)
+		return
+	}
+	t.Logf("%s: %d methods, each called (%d files read)", iface, len(methods), len(files))
+}
+
+func exprName(e ast.Expr) string {
+	if id, ok := e.(*ast.Ident); ok {
+		return id.Name
+	}
+	if se, ok := e.(*ast.SelectorExpr); ok {
+		return exprName(se.X) + "." + se.Sel.Name
+	}
+	return "an interface"
 }

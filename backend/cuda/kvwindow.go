@@ -39,7 +39,7 @@ var kvWindowRollbackMax = 1024
 // that use it. It engages only when the option is on, some layer is a windowed attention layer, and the context is longer than a
 // window plus its slack (below that a layer would hold the whole context anyway). Every windowed layer shares one window
 // (SlidingWindow), so one base per slot serves them all.
-func (r *cudaResident) kvWindowSetup(m *decoder.Model) {
+func (r *cudaResident) kvWindowSetup(m residentModel) {
 	r.kvWin, r.kvWindow = false, 0
 	if !m.ResidentWindowedKV() {
 		return
