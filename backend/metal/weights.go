@@ -278,7 +278,7 @@ var w8FastMath = false
 // and the model is one slice 1 covers: no MoE, no Gemma-4 MoE, no DeltaNet
 // (whose families also carry the gated-softmax layers). Anything else keeps the int4 re-quantization. A K=V layer
 // has no v_proj and fails the check, so it is never fused as int8.
-func w8Eligible(m *decoder.Model, r *resident) bool {
+func w8Eligible(m residentModel, r *resident) bool {
 	if !nativeInt8 || r.g4moe != nil || r.recurrentModel() {
 		return false
 	}
@@ -291,7 +291,7 @@ func w8Eligible(m *decoder.Model, r *resident) bool {
 
 // w8Weights is w8Eligible's weight half, which needs only the model: every dense body projection int8-kind with K a
 // multiple of 4. An MoE or DeltaNet layer has empty dense projections and fails it.
-func w8Weights(m *decoder.Model) bool {
+func w8Weights(m residentModel) bool {
 	w := m.Weights()
 	if len(w.Layers) == 0 {
 		return false
@@ -331,7 +331,7 @@ func w8Weights(m *decoder.Model) bool {
 // dense path whose qkv and o-proj run pSABias and pSAResid alone. Sandwich, post-only and parallel-block layers run the
 // o-proj on pSA, which the FFN shares; non-gated MLPs and output biases run other handles; MoE, DeltaNet and K=V layers
 // are not slice 1's shapes. Any of those keeps the int4 re-quantization.
-func w8AttnEligible(m *decoder.Model, r *resident) bool {
+func w8AttnEligible(m residentModel, r *resident) bool {
 	if !nativeInt8 || !nativeInt4Mix || r.moe != nil || r.g4moe != nil || r.recurrentModel() || r.sandwich || r.postOnly || r.parallelBlock ||
 		r.nonGatedMLP || r.outBias || r.layerNorm {
 		return false
@@ -340,7 +340,7 @@ func w8AttnEligible(m *decoder.Model, r *resident) bool {
 }
 
 // w8AttnWeights is w8AttnEligible's weight half: attention int8 (K a multiple of 4), gate, up and down int4.
-func w8AttnWeights(m *decoder.Model) bool {
+func w8AttnWeights(m residentModel) bool {
 	w := m.Weights()
 	if len(w.Layers) == 0 {
 		return false
@@ -363,7 +363,7 @@ func w8AttnWeights(m *decoder.Model) bool {
 
 // f32Projection names the first dense body projection still at f32, "" when there is none (every projection int4 or
 // int8). A model's router and other f32-kept tensors are not body projections and do not count.
-func f32Projection(m *decoder.Model) string {
+func f32Projection(m residentModel) string {
 	w := m.Weights()
 	for l := range w.Layers {
 		lw := &w.Layers[l]
@@ -388,7 +388,7 @@ var attnSoftcapDropForTest bool
 // difference from the CPU is amplified by the activation quantization, and fast math widens it.
 // It is decided before the build from the model alone, so a model that passes
 // w8Weights but is MoE (Gemma 4's parallel dense||MoE) is excluded here too.
-func w8PreciseMath(m *decoder.Model, plan metalCtxPlan) bool {
+func w8PreciseMath(m residentModel, plan metalCtxPlan) bool {
 	if !nativeInt8 || w8FastMath || m.BackendView().HasGemma4MoE() {
 		return false
 	}

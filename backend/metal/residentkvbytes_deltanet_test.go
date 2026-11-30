@@ -301,14 +301,14 @@ func recurrentSlotPrice(t *testing.T, dir string) {
 // both of its entries moves every buffer of each copy, and the state line then holds exactly those three copies.
 func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 	const extra = 8
-	stateSpecsOf = func(m *decoder.Model, l int) []decoder.StateSpec {
+	stateSpecsOf = func(m residentModel, l int) []decoder.StateSpec {
 		specs := slices.Clone(m.StateSpecs(l))
 		for i := range specs {
 			specs[i].Floats += extra * (i + 1) // unequal, so a window sized as a state would show
 		}
 		return specs
 	}
-	t.Cleanup(func() { stateSpecsOf = (*decoder.Model).StateSpecs })
+	t.Cleanup(func() { stateSpecsOf = residentModel.StateSpecs })
 	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			m := recurrentSlotsLoad(t, dir, decoder.Options{ResidentKVSlots: 2})

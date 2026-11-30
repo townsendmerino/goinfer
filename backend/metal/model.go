@@ -16,7 +16,6 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/metal/kernels"
-	"github.com/townsendmerino/goinfer/decoder"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
@@ -43,7 +42,7 @@ const attnScoreTileBound = 4096
 // A context the load-time fit guard auto-pinned (the caller did not choose it) is a ceiling, not a request: metalFitFor
 // takes it as a limit that lowers the choice and never raises it. Read as a request it allocated several times the
 // default KV on a tight machine, or was refused, which moved the whole forward to the CPU.
-func resolveMetalCtxCap(m *decoder.Model, plan metalCtxPlan) (cap int, err error) {
+func resolveMetalCtxCap(m residentModel, plan metalCtxPlan) (cap int, err error) {
 	req := m.ResidentContextRequest()
 	if req <= 0 || !m.ResidentContextPinned() {
 		ctx := metalFitFor(m, plan).Ctx
@@ -233,7 +232,7 @@ func (r *resident) q4kLaneShapeOK() bool {
 
 // modelKnob is one of m's operator knobs (decoder.Model.Knob): the Load-time snapshot with Options.Knobs applied,
 // never the live environment. "" when unset.
-func modelKnob(m *decoder.Model, name string) string { v, _ := m.Knob(name); return v }
+func modelKnob(m residentModel, name string) string { v, _ := m.Knob(name); return v }
 
 // knobValue reads one operator knob from the model this resident was built from. A resident built by hand in a
 // test, with no model behind it, reads the live environment instead — decoder's nil-snapshot rule.
@@ -522,7 +521,7 @@ func int4Concat(d *Device, wms ...*linalg.WeightMat) (Buffer, Buffer) {
 // allocates the KV slots. It returns an error, which the caller treats as a decline to the CPU path, when the model's
 // shape or the device cannot run it resident. The work is residentBuild's phases (resident_build.go), run in the order the
 // calls below list; the order is the order of the allocations the memory gate and the lease census read.
-func buildResident(m *decoder.Model, plan metalCtxPlan) (res *resident, err error) {
+func buildResident(m residentModel, plan metalCtxPlan) (res *resident, err error) {
 	// Entry point: convert the build-time panics (pipeline-compile failure, non-int4 expert weights, buffer OOM in
 	// model.go, moe.go and gemma4_moe.go) into the error this signature promises, so a direct caller gets a decline,
 	// not a process-killing panic. Registered first, so it runs last, after the cleanup defer below has released the

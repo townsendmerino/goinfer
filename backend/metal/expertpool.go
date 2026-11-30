@@ -13,7 +13,6 @@ import (
 	"unsafe"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -182,7 +181,7 @@ func preadFull(fd int, db []byte, off int64) error {
 
 // scaleFileOffset returns where an f16 scale slice lies in m's .giw mapping, if it does. It views the slice's
 // bytes without copying; MmapByteOffset is pointer arithmetic and touches no page.
-func scaleFileOffset(m *decoder.Model, s []uint16) (int64, bool) {
+func scaleFileOffset(m residentModel, s []uint16) (int64, bool) {
 	if len(s) == 0 {
 		return 0, false
 	}

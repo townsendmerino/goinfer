@@ -7,7 +7,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 )
 
@@ -29,7 +28,7 @@ type recurrentCkpt struct {
 
 // ckptFits reports whether the guard's budget holds the load's need plus the checkpoint's bytes (residentMemoryDecline's quantities,
 // not the OS's account of free memory), and why not. A variable so a test can stand in a machine with no room.
-var ckptFits = func(m *decoder.Model, plan metalCtxPlan, bytes int64) (bool, string) {
+var ckptFits = func(m residentModel, plan metalCtxPlan, bytes int64) (bool, string) {
 	need := residentNeedBytes(m, plan)
 	budget, ok := residentBudget()
 	if need <= 0 || !ok {
@@ -43,7 +42,7 @@ var ckptFits = func(m *decoder.Model, plan metalCtxPlan, bytes int64) (bool, str
 
 // allocRecurrentCheckpoint allocates the checkpoint once the resident is built. It keeps none, and says why on stderr, when the
 // memory guard's budget cannot also hold it.
-func (r *resident) allocRecurrentCheckpoint(m *decoder.Model, plan metalCtxPlan) {
+func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan) {
 	if !r.recurrentModel() {
 		return
 	}
