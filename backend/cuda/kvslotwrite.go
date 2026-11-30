@@ -5,8 +5,8 @@ package cuda
 import (
 	"fmt"
 
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // Every path that writes a slot's rows (a prefill or decode step, an upload, a copy, a restore or promotion) goes through kvWriteBegin and ends in
@@ -68,7 +68,7 @@ func (r *cudaResident) kvWriteRefused(s, p0 int) error {
 		return fmt.Errorf("cuda: KV slot %d's blocks were released to make room; a write at %d must start from position 0 (ReusableKV answers 0)", s, p0)
 	}
 	if r.kvStopped[s] {
-		return fmt.Errorf("cuda: KV slot %d was stopped: its blocks past its share were taken back for a conversation within its share: %w", s, decoder.ErrKVPoolFull)
+		return fmt.Errorf("cuda: KV slot %d was stopped: its blocks past its share were taken back for a conversation within its share: %w", s, residency.ErrKVPoolFull)
 	}
 	return nil
 }

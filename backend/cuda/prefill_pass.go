@@ -11,8 +11,8 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 )
@@ -915,7 +915,7 @@ func (p *prefillPass) mapKV() error {
 		}
 		if r.kvStepAbort {
 			// a row took back blocks from a borrower that may be another row of this step: run nothing, so each row can go alone
-			return fmt.Errorf("cuda step: a borrower was stopped while the rows were mapped: %w", decoder.ErrKVPoolFull)
+			return fmt.Errorf("cuda step: a borrower was stopped while the rows were mapped: %w", residency.ErrKVPoolFull)
 		}
 		if c := r.stepChunk; c.rows > 0 {
 			// The chunk's attention is an ordinary pass's without the row-batched exact kernels: a chunk that would need them declines.

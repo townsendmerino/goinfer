@@ -17,9 +17,11 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	dresident "github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -28,7 +30,7 @@ var (
 	_ decoder.Backend             = (*metalBackend)(nil)
 	_ decoder.ResidencyBackend    = (*metalBackend)(nil)
 	_ decoder.ResidencyPricer     = (*metalBackend)(nil)
-	_ decoder.ResidentForward     = (*metalResident)(nil)
+	_ dresident.Forward           = (*metalResident)(nil)
 	_ decoder.Prefiller           = (*metalResident)(nil)
 	_ decoder.PrefillPathReporter = (*metalResident)(nil)
 	_ decoder.VerifyPathReporter  = (*metalResident)(nil)
@@ -54,7 +56,7 @@ func (b *metalBackend) MatmulBT(a, bmat, dst []float32, M, K, N int) {
 // (f32Projection). A dense int8 model runs natively on W8A8 kernels; one native
 // int8 does not cover (MoE, DeltaNet, int4mix) is re-quantized to int4 through the W4A8 packer an int4 load uses, and
 // decoder.Model.DecodePath() names that re-quantization rather than repeating the requested quant.
-func (b *metalBackend) BuildResident(m *decoder.Model) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *metalBackend) BuildResident(m *decoder.Model) (rf dresident.Forward, ok bool, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			mem.RepanicBug(p)
@@ -504,7 +506,7 @@ func metalKVSlotsWanted(m *decoder.Model) int { return m.MetalKVSlotsWanted() }
 // the default 4 costs memory on every load. Two keep the batched step (it needs 2 slots) and a second conversation's prefix; a
 // third and fourth concurrent client lose their own slot and their batching. -kv-sessions N still asks for N
 // (docs/audit-metal-2026-09-30.md).
-const metalDefaultKVSlots = decoder.MetalDefaultKVSlots
+const metalDefaultKVSlots = memprice.MetalDefaultKVSlots
 
 // residentMemoryDeclinePrefix opens every memory-guard decline, so a caller can tell "this machine does not have the
 // memory right now" from a feature or admission decline (the resident parity tests skip on the first and fail on the

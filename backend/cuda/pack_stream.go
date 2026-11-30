@@ -16,6 +16,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -82,7 +83,7 @@ func planWeight(w *linalg.WeightMat) (hostW, error) {
 
 // planRows is planWeight for an f32 matrix that is not held: read widens a block of its rows (decoder.DrafterRows). It is
 // quantized to int8 row by row at upload as a held f32 or bf16 weight is, so the device bytes are packWeight's for the same values.
-func planRows(m decoder.DrafterRows) (hostW, error) {
+func planRows(m blockdraft.DrafterRows) (hostW, error) {
 	N, K := m.Rows, m.Cols
 	if K <= 0 || K%4 != 0 {
 		return hostW{}, fmt.Errorf("cuda: K=%d not a positive multiple of 4", K)

@@ -8,7 +8,10 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/goinfer/decoder"
+	dresident "github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // metalResident adapts *resident (whose Forward takes a token id and returns logits, no error)
@@ -65,8 +68,8 @@ func (a *metalResident) checkPass(pos, n int) error {
 	if e := a.checkCap(pos, n); e != nil {
 		return e
 	}
-	if g := a.r.kvWin; g != nil && g.bounded && n > decoder.MetalKVWindowPass {
-		return fmt.Errorf("metal: a pass of %d rows exceeds the %d a bounded window group takes: run it in blocks or sequentially", n, decoder.MetalKVWindowPass)
+	if g := a.r.kvWin; g != nil && g.bounded && n > memprice.MetalKVWindowPass {
+		return fmt.Errorf("metal: a pass of %d rows exceeds the %d a bounded window group takes: run it in blocks or sequentially", n, memprice.MetalKVWindowPass)
 	}
 	return nil
 }
@@ -77,8 +80,8 @@ func (a *metalResident) ContextCap() int { return a.ctxCap() }
 
 // ResidentCaps is decoder.ResidentRuntimeSubsystem's. The batched prefill always reports a kernel-class floor, 0 when one class runs
 // at every length.
-func (a *metalResident) ResidentCaps() decoder.ResidentCaps {
-	return decoder.ResidentCaps{
+func (a *metalResident) ResidentCaps() dresident.Caps {
+	return dresident.Caps{
 		ContextCap:      a.ContextCap(),
 		HasKernelFloor:  true,
 		KernelFloor:     a.PrefillKernelFloor(),
@@ -226,7 +229,7 @@ func (a *metalResident) VerifyPath() (bool, string) {
 
 // SetAdapter implements decoder.ResidentRuntimeSubsystem —
 // generateInto calls this to bind/clear a compute-time LoRA adapter for an admitted session.
-func (a *metalResident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (a *metalResident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	return a.r.SetAdapter(layers)
 }
 
@@ -320,7 +323,7 @@ func (a *metalResident) UploadKV(layer, base int, keys, vals []float32) error {
 	} else {
 		// A run of positions inside one block is consecutive rows, so each block's run is one copy.
 		for p := max(0, lowest-base); p < n; {
-			run := min(n-p, decoder.KVBlockRows-(base+p)%decoder.KVBlockRows)
+			run := min(n-p, kvmgr.BlockRows-(base+p)%kvmgr.BlockRows)
 			at, src := a.r.kvHostRow(layer, base+p)*kvDim, p*kvDim
 			if a.r.kvF32 {
 				copy(a.r.kc[layer].Floats()[at:at+run*kvDim], keys[src:src+run*kvDim])

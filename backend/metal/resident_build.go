@@ -9,6 +9,8 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -31,7 +33,7 @@ type residentBuild struct {
 	addOne           uint32
 	win              int
 	kq               *decoder.KQuantReader // the file's Q5_K and Q6_K blocks for the q4k lane (q4kLaneProj); nil uploads their int8 copies
-	w                *decoder.Weights
+	w                *darch.Weights
 	alias            *weightAlias
 	maxNHhd          int // the widest layer's attention sizes, which the shared per-token scratch is cut to
 	maxKvDim         int
@@ -328,16 +330,16 @@ func (b *residentBuild) selectLanes() error {
 	missing := m.MissingResidentFeatures(prefillFeatures)
 	dnetOK := r.recurrentPrefillOK()
 	if r.dnet != nil && dnetOK {
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool { return f == decoder.FeatDeltaNet })
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool { return f == darch.FeatDeltaNet })
 	}
 	if r.mamba != nil && dnetOK {
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool { return f == decoder.FeatSSM })
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool { return f == darch.FeatSSM })
 	}
-	if r.nonGatedMLP && !slices.ContainsFunc(m.Weights().Layers, func(lw decoder.LayerWeights) bool { return len(lw.DownBias) > 0 }) {
+	if r.nonGatedMLP && !slices.ContainsFunc(m.Weights().Layers, func(lw darch.LayerWeights) bool { return len(lw.DownBias) > 0 }) {
 		// The pass's non-gated MLP takes a relu² activation and no down-projection bias (another activation stays
 		// missing on its own feature). This runs before r.layers is built, so it reads the weights, not residLayer.downBiasSet.
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool {
-			return f == decoder.FeatNonGatedMLP || f == decoder.FeatNonGatedReLU2
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool {
+			return f == darch.FeatNonGatedMLP || f == darch.FeatNonGatedReLU2
 		})
 	}
 	if r.q4kLane && !r.q4kLaneShapeOK() {
@@ -460,7 +462,7 @@ func (b *residentBuild) buildLayer(l int) error {
 // mixer phase decides for the geometry phase.
 type layerBuild struct {
 	l              int
-	lw             *decoder.LayerWeights
+	lw             *darch.LayerWeights
 	lv             decoder.ResidentLayerView
 	L              residLayer
 	mixer          decoder.ResidentMixer
@@ -510,7 +512,7 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		if e != nil {
 			return e
 		}
-		r.kvNullBytes[l] = decoder.KVBlockRows * lat * 4
+		r.kvNullBytes[l] = kvmgr.BlockRows * lat * 4
 		kvBytes := kvBlocksFor(r.ctxCap) * r.kvNullBytes[l]
 		r.kvContig = true
 		r.kvSlotBytes[l] = kvBytes
@@ -803,7 +805,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		if e != nil {
 			return e
 		}
-		r.kvNullBytes[l] = decoder.KVBlockRows * kw * r.kvElemBytes()
+		r.kvNullBytes[l] = kvmgr.BlockRows * kw * r.kvElemBytes()
 		if L.kvShared {
 			r.kvNullBytes[l] = r.kvNullBytes[L.kvSrc]
 		}
@@ -826,7 +828,7 @@ func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
 		r.kc[l] = byteBufOn(mem.LineKV, d, r.kvNullBytes[l]+kvBytes*allocSlots)
 		r.vc[l] = byteBufOn(mem.LineKV, d, r.kvNullBytes[l]+kvBytes*allocSlots)
 		if r.kvI8 {
-			scaleFloats := (1 + blocks*allocSlots) * decoder.KVBlockRows * L.geom.nKV
+			scaleFloats := (1 + blocks*allocSlots) * kvmgr.BlockRows * L.geom.nKV
 			r.ks[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 			r.vs[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 		}

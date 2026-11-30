@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -44,8 +44,8 @@ type cudaLoraLayer struct {
 	q, k, v, o, gate, up, down *cudaLoraProj
 }
 
-func projForCUDA(l *decoder.ResidentAdapterLayer) [7]*decoder.ResidentAdapterProj {
-	return [7]*decoder.ResidentAdapterProj{l.Q, l.K, l.V, l.O, l.Gate, l.Up, l.Down}
+func projForCUDA(l *adapter.ResidentAdapterLayer) [7]*adapter.ResidentAdapterProj {
+	return [7]*adapter.ResidentAdapterProj{l.Q, l.K, l.V, l.O, l.Gate, l.Up, l.Down}
 }
 
 // releaseLoraLayers frees an explicit set of adapter buffers. This backend's Device ledger
@@ -84,7 +84,7 @@ func (r *cudaResident) upLora(v []float32) Buffer {
 func (r *cudaResident) loraCacheDisabled() bool { return r.knobValue("GOINFER_NO_LORA_CACHE") != "" }
 
 // loraKeyOf records what a bind would upload, projection by projection.
-func loraKeyOf(layers []decoder.ResidentAdapterLayer) [][7]loraProjKey {
+func loraKeyOf(layers []adapter.ResidentAdapterLayer) [][7]loraProjKey {
 	key := make([][7]loraProjKey, len(layers))
 	for i := range layers {
 		for j, p := range projForCUDA(&layers[i]) {
@@ -123,7 +123,7 @@ func sameLoraKey(x, y [][7]loraProjKey) bool {
 // Clearing unbinds but keeps the uploaded buffers, so the next bind of the same adapter is a pointer swap rather than a
 // re-upload; a different adapter evicts them. The cache holds one adapter, the most recently uploaded, so it adds no
 // VRAM beyond what a bound adapter already costs.
-func (r *cudaResident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (r *cudaResident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	if r.actG32 && layers != nil {
 		return fmt.Errorf("cuda: compute-time LoRA reads per-vector activation scales; not implemented for a per-32 activation model")
 	}
@@ -180,7 +180,7 @@ func (r *cudaResident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
 // uploadLoraLayers uploads every projection of layers into built. Each projection is stored in built before its buffers are
 // allocated, so on any error the caller's releaseLoraLayers(built) returns every buffer allocated so far. A device allocation
 // failure, which the allocator reports by panicking, is returned as an error; any other panic propagates.
-func (r *cudaResident) uploadLoraLayers(built []cudaLoraLayer, layers []decoder.ResidentAdapterLayer) (err error) {
+func (r *cudaResident) uploadLoraLayers(built []cudaLoraLayer, layers []adapter.ResidentAdapterLayer) (err error) {
 	defer func() {
 		if v := recover(); v != nil {
 			if !mem.DeviceAllocFailed(v) {

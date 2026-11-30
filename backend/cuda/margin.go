@@ -184,7 +184,7 @@ func (r *cudaResident) postPoolBytes() int64 {
 // planLayerGeometry is the per-layer geometry the margin reads, planned from the same accessors and host plans the setup job
 // builds its layers from (the mixer, head dims and widths, the window, the dense FFN width, KV sharing, K=V, v_norm and the KV
 // precision), so the margin exists before the context is planned. The setup job replaces r.layers with the built layers.
-func planLayerGeometry(m *decoder.Model, hls []hlayer, nH int, r *cudaResident) []cudaLayer {
+func planLayerGeometry(m residentModel, hls []hlayer, nH int, r *cudaResident) []cudaLayer {
 	ls := make([]cudaLayer, len(hls))
 	for l := range hls {
 		h := &hls[l]

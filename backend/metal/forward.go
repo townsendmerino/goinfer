@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -547,7 +546,7 @@ var kvScrambleForTest = false
 // Positions pos to the end of its block are the consecutive rows after it.
 func (r *resident) kvHostRow(l, pos int) int {
 	g := r.kvGroupOf(l)
-	return int(g.kvTabU32[r.kvSlot*g.kvTabBlocks+pos/decoder.KVBlockRows])*decoder.KVBlockRows + pos%decoder.KVBlockRows
+	return int(g.kvTabU32[r.kvSlot*g.kvTabBlocks+pos/kvmgr.BlockRows])*kvmgr.BlockRows + pos%kvmgr.BlockRows
 }
 
 // kvElemBytes is one element of the K/V cache: 1 for int8, 4 for f32, 2 for f16.
