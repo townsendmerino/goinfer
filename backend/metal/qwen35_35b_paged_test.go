@@ -790,7 +790,7 @@ func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int, dst *mx7Dest) []mx7Read 
 
 // TestMX7ReadBench prices MX7's (c). A miss stream gives each decode token's misses per layer, and each layer's misses are read
 // and waited for before the next layer's, as ensureResidentBatch does, with no decode; each layer is preceded by the decode's own
-// gap, GOINFER_MX7_GAP_US (default 1463 us: the cost map's token less its staging, over 40 layers), so the reads keep a decode's
+// gap, GOINFER_MX7_GAP_US (by default the MX4 cost map's token less its staging, over its 40 layers), so the reads keep a decode's
 // duty cycle. The stream is MX1's routes through this box's cache (GOINFER_MX_TRACE; the pool's own LRU carried across prompts,
 // GOINFER_MX7_PROMPTS of them after a warm-up prompt), or, with GOINFER_MX7_ROUTES, the routes TestMX7RoutePredict recorded
 // here, replayed GOINFER_MX7_REPS times (one a warm-up) from the pool as that decode began, as the cost map's cells repeat one
