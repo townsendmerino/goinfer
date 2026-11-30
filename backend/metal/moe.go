@@ -22,6 +22,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // moeLayer holds one MoE layer's device weights: the f32 router (+bias), the stacked all-E
@@ -267,7 +268,7 @@ func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) 
 // projection via the existing int4Concat (all-E gate|up interleaved gate_e,up_e; all-E down),
 // so expert e lives at weight row e*2*inter (gate|up) / e*H (down). The router (+bias) stays
 // f32; the shared expert is packed like the dense FFN.
-func buildMoELayer(d *Device, m *decoder.Model, l int, lw *decoder.LayerWeights, mo *moeResident) *moeLayer {
+func buildMoELayer(d *Device, m *decoder.Model, l int, lw *darch.LayerWeights, mo *moeResident) *moeLayer {
 	ml := &moeLayer{}
 	ml.routerW = f32MatOn(mem.LineDense, d, &lw.Router)
 	if len(lw.RouterBias) > 0 {

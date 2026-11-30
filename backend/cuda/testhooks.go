@@ -10,7 +10,7 @@ import (
 	"fmt"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -158,8 +158,8 @@ func (r *cudaResident) LoraCacheStatsForTest() (uploads, hits uint64) {
 // returns the decoded row — the seam the kernel gates use to feed exact-tie, ±0 and short-vocab rows a
 // real forward would (almost) never produce. It goes through topkReadback, the same launch-and-unpack
 // ForwardTopK runs.
-func (r *cudaResident) TopKForTest(logits []float32, k int, temperature float64, wantZ bool) (decoder.TopKRow, error) {
-	var row decoder.TopKRow
+func (r *cudaResident) TopKForTest(logits []float32, k int, temperature float64, wantZ bool) (resident.TopKRow, error) {
+	var row resident.TopKRow
 	err := r.do(func() error {
 		if e := gpu.Upload(r.logits, logits); e != nil {
 			return e

@@ -7,11 +7,12 @@ import (
 	"fmt"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // Paged KV storage. Every layer that keeps K/V holds them in a pool of
@@ -28,7 +29,7 @@ import (
 // sharing only ever frees blocks. All of it runs on the executor thread.
 
 // kvBlock is the rows of one block: decoder.KVBlockRows, which the kernels' KV_ROW hard-codes as 64.
-const kvBlock = decoder.KVBlockRows
+const kvBlock = kvmgr.BlockRows
 
 // The groups a layer's K/V can belong to.
 const (
@@ -116,7 +117,7 @@ func (r *cudaResident) kvWithinShare(s int, cow bool) bool {
 // cap. The window group's pool holds every slot's most, so it never runs short.
 func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 	if kvTakeFailForTest != nil && kvTakeFailForTest(s) {
-		return 0, fmt.Errorf("cuda: KV pool: test seam: %w", decoder.ErrKVPoolFull)
+		return 0, fmt.Errorf("cuda: KV pool: test seam: %w", residency.ErrKVPoolFull)
 	}
 	for {
 		if id, ok := r.kvPools[g].Take(); ok {
@@ -129,7 +130,7 @@ func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 			continue
 		}
 		return 0, fmt.Errorf("cuda: KV pool: slot %d holds %d blocks, its share is %d, and no block is free for it (%d slots, %d blocks): %w",
-			s, r.kvHeld(s), r.kvShareBlocks, len(r.kvTabs), r.kvPools[g].Blocks()-1, decoder.ErrKVPoolFull)
+			s, r.kvHeld(s), r.kvShareBlocks, len(r.kvTabs), r.kvPools[g].Blocks()-1, residency.ErrKVPoolFull)
 	}
 }
 
@@ -680,8 +681,8 @@ func (r *cudaResident) kvPoolLine() string {
 // windowed layer serving them from fewer rows), each slot's guaranteed share, the groups the owning layers use, the rows a window
 // group keeps per conversation, the pools' precision and their device bytes (each owning layer's K and V pools and the block tables,
 // at the driver's charge).
-func (r *cudaResident) KVPool() decoder.KVPoolDetail {
-	d := decoder.KVPoolDetail{Positions: r.KVSlots() * r.kvShareBlocks * kvBlock, Guaranteed: r.kvShareCtx, BlockRows: kvBlock}
+func (r *cudaResident) KVPool() resident.KVPoolDetail {
+	d := resident.KVPoolDetail{Positions: r.KVSlots() * r.kvShareBlocks * kvBlock, Guaranteed: r.kvShareCtx, BlockRows: kvBlock}
 	half, single, i8 := false, false, false
 	var inGroup [kvGroups]bool
 	for l := range r.layers {
@@ -760,7 +761,7 @@ type kvState struct {
 	// demotion is off. kvValid is, per slot, the end of its sequence's written rows: its table can name blocks past that, from a longer
 	// sequence before.
 	kvDemoted   []*cudaKVSnapshot
-	kvHost      decoder.KVHostBudget
+	kvHost      resident.KVHostBudget
 	kvValid     []int
 	kvFloor     []int         // per slot, the shortest prefix it answers for: a wrapped upload holds no sliding-layer rows below its base, so a shorter prefix's window has none (0: any)
 	kvCopySrc   int           // the slot a copy is reading, out of a reclaim's reach and its host copy not droppable; -1 when none

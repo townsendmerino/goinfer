@@ -15,6 +15,8 @@ import (
 	"github.com/oliverbestmann/webgpu/wgpu"
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 )
 
 // GPU full-residency bridge: builds a resident DecodeRunner from a loaded decoder.Model so decoder.Generate's per-token
@@ -73,7 +75,7 @@ func uploadProj(c *Context, w *linalg.WeightMat) (kernels.DecodeWeight, error) {
 }
 
 var (
-	_ decoder.ResidentForward = (*residentDecoder)(nil)
+	_ resident.Forward = (*residentDecoder)(nil)
 )
 
 // residentDecoder is the gpu side of decoder.ResidentForward: a persistent
@@ -106,7 +108,7 @@ type residentDecoder struct {
 	// move it to the new runner.
 	slots   []webgpuKVSlot
 	kvSlot  int
-	adapter []decoder.ResidentAdapterLayer
+	adapter []adapter.ResidentAdapterLayer
 
 	// prefillLast is decoder.Prefiller's batched-M forward, a closure over BuildResident's hidden/nH/inter/eps/scale/addOne
 	// locals like newRunner. It reads rd.rm lazily, at call time (not a snapshot), and converts it with runModelToPrefill to the
@@ -272,7 +274,7 @@ func deltaNetOpParams(m *decoder.Model) (betaScale, oNormEps float32, err error)
 
 // BuildResident builds a resident DecodeRunner from m, or (nil,false,nil) when
 // the arch is ineligible / a projection is f32 (caller uses the staged path).
-func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward, bool, error) {
+func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool, error) {
 	if err := staticResidentDecline(m); err != nil {
 		return nil, false, err
 	}
@@ -291,7 +293,7 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward
 
 	bs := b.newBuild(m, avail0)
 	rd := bs.rd
-	fail := func(err error) (decoder.ResidentForward, bool, error) { rd.release(); return nil, false, err }
+	fail := func(err error) (resident.Forward, bool, error) { rd.release(); return nil, false, err }
 
 	if err := bs.uploadModelLevel(); err != nil {
 		return fail(err)
@@ -313,8 +315,8 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward
 func (rd *residentDecoder) ContextCap() int { return rd.ctxCap }
 
 // ResidentCaps is decoder.ResidentRuntimeSubsystem's: the context cap, and nothing else.
-func (rd *residentDecoder) ResidentCaps() decoder.ResidentCaps {
-	return decoder.ResidentCaps{ContextCap: rd.ContextCap()}
+func (rd *residentDecoder) ResidentCaps() resident.Caps {
+	return resident.Caps{ContextCap: rd.ContextCap()}
 }
 
 // checkCap refuses a write that would land at/past the resident cap. Every KV buffer is
@@ -571,7 +573,7 @@ func (rd *residentDecoder) TruncateTo(pos int) {}
 // verify runners (rd.batch) are speculative-decode-only, a path this backend's LoRA support does not cover (see the file
 // comment of gpu/lora.go). The adapter is recorded too, because generateInto binds it BEFORE acquiring a KV slot and
 // UseKVSlot must move it onto the new slot's runner. A failed bind leaves none bound.
-func (rd *residentDecoder) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (rd *residentDecoder) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	rd.adapter = nil
 	if err := rd.runner.SetAdapter(layers); err != nil {
 		return err

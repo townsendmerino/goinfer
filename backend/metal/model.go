@@ -17,18 +17,20 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // metalCtxCapDefault is the resident KV capacity in positions an unpinned load never goes under of its own accord (4096), and
 // what it takes when fit-by-default does not apply (metalFitFor). An explicit decoder.Options.ResidentContext asks for more.
-const metalCtxCapDefault = decoder.MetalCtxDefault
+const metalCtxCapDefault = memprice.MetalCtxDefault
 
 // metalCtxCapMax is the ceiling on resident KV positions for this backend (32768). The decode attention
 // kernels that keep scores in a 4096-key threadgroup buffer (attention, attention_f32 and attention_i8;
 // attnScoreTileBound) tile past it with online softmax, which TestAttentionKernelsPastTileBound checks
 // against a float64 reference. The exact prefill kernel does not tile; PrefillLast declines it past
 // prefillExactAttnMaxKeys.
-const metalCtxCapMax = decoder.MetalCtxCeiling
+const metalCtxCapMax = memprice.MetalCtxCeiling
 
 // attnScoreTileBound is the attention kernel's threadgroup score-buffer tile capacity:
 // `threadgroup float sc[4096]` in kernels.go holds one score per key in the active tile.
@@ -94,33 +96,33 @@ var preciseMathCompile bool
 // top-k over all rows, host grouping, then each active expert over its rows); GOINFER_MOE_EXPERT_MAJOR=0 keeps the
 // row-by-row loop through the per-token decode MoE chain (PrefillLast's L.moe != nil branch). A paged MoE declines
 // batched prefill. FeatMoEGatedShared comes along: it is the same encodeMoESharedExpert dispatch decode uses.
-var prefillFeatures = map[decoder.ResidentFeature]bool{
-	decoder.FeatQKNorm:            true,
-	decoder.FeatSlidingWindow:     true,
-	decoder.FeatPartialRotary:     true,
-	decoder.FeatSandwichNorm:      true,
-	decoder.FeatGatedGELU:         true,
-	decoder.FeatAttnLogitSoftcap:  true, // compiled into attention_prefill; a capped model takes no fused or steel kernel (prefillFusedOn)
-	decoder.FeatRMSAddOne:         true,
-	decoder.FeatEmbedScale:        true,
-	decoder.FeatFinalLogitSoftcap: true,
-	decoder.FeatMoE:               true,
-	decoder.FeatMoEGatedShared:    true,
-	decoder.FeatPerLayerRoPE:      true,
-	decoder.FeatRopeMscale:        true, // YaRN attention_factor (Mellum, Olmo 3) — threaded via L.mscale to rope_f16
-	decoder.FeatNoPE:              true, // SmolLM3 NoPE layers — invFreq is zero, exact identity in rope_f16
-	decoder.FeatPostOnlyNorm:      true, // Olmo 3 / Olmo Hybrid — no pre-norm; sublayer outputs normed before residual
-	decoder.FeatQKNormWhole:       true, // Olmo 3 / Olmo Hybrid — single QK reduction over the whole projected width
+var prefillFeatures = map[darch.ResidentFeature]bool{
+	darch.FeatQKNorm:            true,
+	darch.FeatSlidingWindow:     true,
+	darch.FeatPartialRotary:     true,
+	darch.FeatSandwichNorm:      true,
+	darch.FeatGatedGELU:         true,
+	darch.FeatAttnLogitSoftcap:  true, // compiled into attention_prefill; a capped model takes no fused or steel kernel (prefillFusedOn)
+	darch.FeatRMSAddOne:         true,
+	darch.FeatEmbedScale:        true,
+	darch.FeatFinalLogitSoftcap: true,
+	darch.FeatMoE:               true,
+	darch.FeatMoEGatedShared:    true,
+	darch.FeatPerLayerRoPE:      true,
+	darch.FeatRopeMscale:        true, // YaRN attention_factor (Mellum, Olmo 3) — threaded via L.mscale to rope_f16
+	darch.FeatNoPE:              true, // SmolLM3 NoPE layers — invFreq is zero, exact identity in rope_f16
+	darch.FeatPostOnlyNorm:      true, // Olmo 3 / Olmo Hybrid — no pre-norm; sublayer outputs normed before residual
+	darch.FeatQKNormWhole:       true, // Olmo 3 / Olmo Hybrid — single QK reduction over the whole projected width
 	// GPT-J pairwise rotation: rope_f16_pw and
 	// rope_mrope_f16_pw, bound in place of the NeoX prefill kernels for a pairwise model (ropeF16Name).
-	decoder.FeatPairwiseRoPE:  true,
-	decoder.FeatPairwiseMRoPE: true,
+	darch.FeatPairwiseRoPE:  true,
+	darch.FeatPairwiseMRoPE: true,
 	// Cohere / Command-R7B (Part B): a bias-free LayerNorm (layernorm_f16, layernorm_quant_f16), the parallel block (the
 	// MLP reads the attention's shared input norm) and the host-side logit scale. A biased LayerNorm, or LayerNorm with
 	// QK-norm, is declined in batchedPrefill.
-	decoder.FeatLayerNorm:     true,
-	decoder.FeatParallelBlock: true,
-	decoder.FeatLogitScale:    true,
+	darch.FeatLayerNorm:     true,
+	darch.FeatParallelBlock: true,
+	darch.FeatLogitScale:    true,
 }
 
 type residLayer struct {

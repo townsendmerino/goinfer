@@ -5,21 +5,23 @@ package webgpu
 import (
 	"context"
 
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // Compile-time pins for the WebGPU resident runner's four subsystem interfaces.
 var (
-	_ decoder.ResidentSubsystemProvider = (*residentDecoder)(nil)
-	_ decoder.ResidentDecodeSubsystem   = webgpuDecodeSub{}
-	_ decoder.ResidentPrefillSubsystem  = webgpuPrefillSub{}
-	_ decoder.ResidentKVSubsystem       = webgpuKVSub{}
-	_ decoder.ResidentRuntimeSubsystem  = webgpuRuntimeSub{}
+	_ resident.SubsystemProvider = (*residentDecoder)(nil)
+	_ resident.DecodeSubsystem   = webgpuDecodeSub{}
+	_ resident.PrefillSubsystem  = webgpuPrefillSub{}
+	_ resident.KVSubsystem       = webgpuKVSub{}
+	_ resident.RuntimeSubsystem  = webgpuRuntimeSub{}
 )
 
 // ResidentSubsystems returns the WebGPU resident runner's four subsystem views with zero heap allocations.
-func (rd *residentDecoder) ResidentSubsystems() decoder.ResidentSubsystems {
-	return decoder.ResidentSubsystems{
+func (rd *residentDecoder) ResidentSubsystems() resident.Subsystems {
+	return resident.Subsystems{
 		Decode:  webgpuDecodeSub{d: rd},
 		Prefill: webgpuPrefillSub{d: rd},
 		KV:      webgpuKVSub{d: rd},
@@ -28,7 +30,7 @@ func (rd *residentDecoder) ResidentSubsystems() decoder.ResidentSubsystems {
 }
 
 type webgpuDecodeSub struct {
-	decoder.NoopResidentDecode
+	residency.NoopDecode
 	d *residentDecoder
 }
 
@@ -46,7 +48,7 @@ func (s webgpuDecodeSub) ForwardNoLogits(e []float32, pos int) error {
 }
 
 type webgpuPrefillSub struct {
-	decoder.NoopResidentPrefill
+	residency.NoopPrefill
 	d *residentDecoder
 }
 
@@ -63,7 +65,7 @@ func (s webgpuPrefillSub) PrefillMRoPELast(ctx context.Context, embeddings [][]f
 }
 
 type webgpuKVSub struct {
-	decoder.NoopResidentKV
+	residency.NoopKV
 	d *residentDecoder
 }
 
@@ -76,13 +78,13 @@ func (s webgpuKVSub) CopyKV(src, dst, start, end int) error {
 }
 
 type webgpuRuntimeSub struct {
-	decoder.NoopResidentRuntime
+	residency.NoopRuntime
 	d *residentDecoder
 }
 
-func (s webgpuRuntimeSub) ResidentCaps() decoder.ResidentCaps { return s.d.ResidentCaps() }
-func (s webgpuRuntimeSub) AdapterAvailable() bool             { return true }
-func (s webgpuRuntimeSub) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (s webgpuRuntimeSub) ResidentCaps() resident.Caps { return s.d.ResidentCaps() }
+func (s webgpuRuntimeSub) AdapterAvailable() bool      { return true }
+func (s webgpuRuntimeSub) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	return s.d.SetAdapter(layers)
 }
 func (s webgpuRuntimeSub) VerifyPathInfo() (bool, string, bool) {
