@@ -133,7 +133,7 @@ var quantKVDeclineOffForTest bool
 // MoE FFN, the layouts without a quantized KV cache and the routed experts' weight kind. It returns a typed decline
 // (decoder.DeclineResident) or nil. The webgpu memory census (gpu/sb2_census_test.go) records it per fixture and option
 // cell, and Plan's webgpu check (decoder.Model.Plan) mirrors the last two.
-func staticResidentDecline(m *decoder.Model) error {
+func staticResidentDecline(m residentModel) error {
 	// The Granite-4.0-H and Nemotron-H SSM hybrids are buildable independent of DecodeRunnerEligible (Granite's admission
 	// there is knob-gated), so they can be parity-gated first. Production routing still goes through withResidency()'s
 	// admission.
@@ -201,7 +201,7 @@ func staticResidentDecline(m *decoder.Model) error {
 // actG32Decline is why a per-32 activation load (decoder.Options.ActQuantGroup 32) cannot run resident, "" when it can. The
 // runner's per-32 twins (kernels.ensureActG32) cover the dense decode path over W8A8 projections whose widths are whole
 // 32-wide groups; every other path's kernels read one activation scale per vector.
-func actG32Decline(m *decoder.Model, ssm bool) string {
+func actG32Decline(m residentModel, ssm bool) string {
 	spec := m.BackendView().Spec()
 	_, _, _, _, _, _, _, _, _, _, moeOK := moeParams(spec)
 	_, _, _, _, _, _, _, _, mlaOK := mlaParams(spec)
@@ -247,7 +247,7 @@ var (
 // deltaNetOpParams reads the DeltaNet recurrence parameters from m's compiled program.
 // The runner's DeltaNet block holds one set of uniforms (BetaScale, Eps), so if two
 // OpDeltaNet layers in the program disagree, the build declines naming the layer.
-func deltaNetOpParams(m *decoder.Model) (betaScale, oNormEps float32, err error) {
+func deltaNetOpParams(m residentModel) (betaScale, oNormEps float32, err error) {
 	var p program.DeltaNetOpParams
 	seen := false
 	for l, ops := range m.Program().Layers {
@@ -704,7 +704,7 @@ func (rd *residentDecoder) release() {
 
 // webgpuCtxBeforeSlots is the resident context before the KV slots are priced (slotsBeforeContext): the per-precision ceiling,
 // lowered to the model's window and to a context the caller asked for.
-func webgpuCtxBeforeSlots(m *decoder.Model, kvF16, kvI8 bool) int {
+func webgpuCtxBeforeSlots(m residentModel, kvF16, kvI8 bool) int {
 	// decoder.WebGPUCtxCeiling is the single source for the per-precision ceilings; the planner (Model.Plan) calls the same
 	// function, so a plan's promised ctx and this allocation cannot drift apart.
 	ctxCap := decoder.WebGPUCtxCeiling(kvF16, kvI8)

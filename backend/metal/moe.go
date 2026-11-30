@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -622,7 +623,8 @@ func (r *resident) encodeMoESharedExpert(e *Encoder, L *residLayer, dst Buffer) 
 // existing encodeLayer; a paged MoE layer is torn at the router — the value-dependent seam —
 // [mixer/attention + router] -> submit+wait -> read rIdx -> stage the routed top-k into the
 // layer's LRU slot pool -> [experts-from-slots] -> submit+wait. Assumes the caller filled r.x with
-// the embedding and holds the OS thread (ForwardEmb does both).
+// the embedding and holds the OS thread (ForwardEmb does both). It accumulates r.prof (pagedProfile) as
+// forwardLogitsPaged does.
 func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []float32) {
 	// Same abort discipline as forwardLogitsPaged: a transient staging error or
 	// OOM deep inside expertPool.ensureResident at decode time must not crash the process.
@@ -642,6 +644,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	r.setPos(pos, rp)
 	mo := r.moe
+	p := &r.prof
 	// Consecutive dense layers share one command buffer instead of a submit and wait each: only a paged MoE
 	// layer's router readback is a value-dependent seam (idx/rWgt must land host-side before staging). dense is
 	// opened on first use and closed at the next MoE layer or the loop's end, as encodeTrunkInto does for the
@@ -653,18 +656,22 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	var pending []*Encoder
 	var dense *Encoder
+	var w0 time.Time
 	closeDense := func() {
 		if dense == nil {
 			return
 		}
 		dense.End()
 		r.recordExecErr(dense.Err())
+		p.denseWallNanos += time.Since(w0).Nanoseconds()
+		p.denseGpuNanos += int64((dense.GPUEnd() - dense.GPUStart()) * 1e9)
 		dense = nil
 	}
 	for l := 0; l < r.nL; l++ {
 		L := &r.layers[l]
 		if L.moe != nil && L.moe.pool != nil {
 			closeDense()
+			w1 := time.Now()
 			e := r.q.Begin() // phase 1: mixer/attention + router -> rIdx/rWgt
 			switch {
 			case L.delta != nil:
@@ -675,22 +682,32 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				r.encodeAttention(e, l)
 			}
 			r.encodeMoERouter(e, L)
+			encDone := time.Now()
 			e.End()
 			r.recordExecErr(e.Err())
+			p.p1GpuNanos += int64((e.GPUEnd() - e.GPUStart()) * 1e9)
+			p.p1EncNanos += encDone.Sub(w1).Nanoseconds()
+			p.p1SubNanos += time.Since(encDone).Nanoseconds()
+			p.p1WallNanos += time.Since(w1).Nanoseconds()
+			c0 := time.Now()
 			idx := mo.rIdx.U32s()
 			ids := make([]int, mo.k)
 			for j := 0; j < mo.k; j++ {
 				ids[j] = int(idx[j])
 			}
+			p.idxCoordNanos += time.Since(c0).Nanoseconds()
+			s0 := time.Now()
 			// Stage every miss in this token's top-k concurrently instead of one pread at queue depth 1 per expert
 			// (ensureResidentBatch's comment says why that is safe).
 			slots := L.moe.pool.ensureResidentBatch(ids)
+			p.stageWallNanos += time.Since(s0).Nanoseconds()
 			// Tell the GPU which pool row holds each routed expert: a small host-to-device write, not a re-encode
 			// (moeResident.slotIdx).
 			moIdx := mo.slotIdx.U32s()
 			for j, s := range slots {
 				moIdx[j] = uint32(expertPoolSlotForTest(s.slot, len(L.moe.pool.slotExpert)))
 			}
+			w2 := time.Now()
 			var e2 *Encoder // phase 2: experts from slots (+ shared expert)
 			if async {
 				e2 = r.q.BeginNP()
@@ -701,6 +718,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				e2.UseResidencySet(r.residency)
 			}
 			r.encodeMoEExpertsPaged(e2, L, L.moe.pool)
+			enc2 := time.Now()
 			if async {
 				e2.FinishEncoding()
 				e2.Commit()
@@ -708,18 +726,24 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			} else {
 				e2.End()
 				r.recordExecErr(e2.Err())
+				p.p2GpuNanos += int64((e2.GPUEnd() - e2.GPUStart()) * 1e9)
 			}
+			p.p2EncNanos += enc2.Sub(w2).Nanoseconds()
+			p.p2SubNanos += time.Since(enc2).Nanoseconds()
+			p.p2WallNanos += time.Since(w2).Nanoseconds()
 			continue
 		}
 		if dense == nil {
+			w0 = time.Now()
 			dense = r.q.Begin()
 		}
 		r.encodeLayer(dense, l)
 	}
 	closeDense()
-	for _, pe := range pending {
+	for _, pe := range pending { // already complete or nearly: the queue ran them before the phase 1s that followed
 		pe.WaitDone()
 		r.recordExecErr(pe.Err())
+		p.p2GpuNanos += int64((pe.GPUEnd() - pe.GPUStart()) * 1e9)
 	}
 	if async {
 		arp.Drain()

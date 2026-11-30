@@ -344,6 +344,9 @@ type expertStream struct {
 	// the token is slower with the profiler on; the numbers are upper bounds on class cost.
 	profT0                                                                 time.Time
 	profAttn, profDense, profRouter, profClear, profRT, profSegC, profHead time.Duration
+	// The same split for every other routed layer: profPre is everything from the previous mark to the routing readback (the
+	// mixer, its projections and the router), profRT the round trip, profSegC the routed experts, profShared the shared expert.
+	profPre, profShared time.Duration
 
 	cacheSlots int      // C′ step 2: device slots per layer (≥ topK; = topK ⇒ step-1 fresh-load, no reuse)
 	slotIdx    Buffer   // C′: per-token slot ids for the routed experts, bound as the GEMV's idx
