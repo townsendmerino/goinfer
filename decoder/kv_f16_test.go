@@ -9,25 +9,21 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // Gate F1: an f16 CPU cache gives the logits, bit for
-// bit, of the f32 path with every stored K and V row rounded to f16 by hand (kvRoundF16ForTest), on every path that stores
+// bit, of the f32 path with every stored K and V row rounded to f16 by hand (Seams.KVRoundF16), on every path that stores
 // or reads the cache. Zero differing bits in every cell; no tolerance.
 
-// f1Arms returns m's two arms: the f16 cache, and the f32 reference with the hand rounding. The reference hook is global,
-// so the caller runs the arms one after the other through f1Run.
+// f1Arms returns m's two arms: the f16 cache, and the f32 reference with the hand rounding (Seams.KVRoundF16, on the
+// reference arm's own copy of m).
 func f1Arms(m *Model) (f16, ref *Model) {
 	a, b := *m, *m
 	a.kvH, b.kvH = true, false
+	a.seams.cpu.KVRoundF16, b.seams.cpu.KVRoundF16 = false, true
 	return &a, &b
-}
-
-// f1Run runs fn with the hand rounding on when ref is set.
-func f1Run[T any](ref bool, fn func() T) T {
-	kvRoundF16ForTest = ref
-	defer func() { kvRoundF16ForTest = false }()
-	return fn()
 }
 
 // f1Diff counts differing bits between two logit sets.
@@ -97,13 +93,14 @@ func f1Cells(t *testing.T, m *Model, n int, setup func(*KVCache)) map[string]int
 	_, _, _, _, _, _, vocab := m.Dims()
 	ids := f1IDs(n, vocab)
 	got := map[string]int{}
-	got["decode"] = f1Diff(f1Run(false, func() [][]float32 { return f1Decode(t, f16, ids) }), f1Run(true, func() [][]float32 { return f1Decode(t, ref, ids) }))
+	got["decode"] = f1Diff(f1Decode(t, f16, ids), f1Decode(t, ref, ids))
 	type pf struct {
 		lg [][]float32
 		c  *KVCache
 	}
-	pa := f1Run(false, func() pf { lg, c := f1Prefill(t, f16, ids, setup); return pf{lg, c} })
-	pb := f1Run(true, func() pf { lg, c := f1Prefill(t, ref, ids, setup); return pf{lg, c} })
+	var pa, pb pf
+	pa.lg, pa.c = f1Prefill(t, f16, ids, setup)
+	pb.lg, pb.c = f1Prefill(t, ref, ids, setup)
 	if pa.c.c.Quant != kvqF16 || pb.c.c.Quant != kvqF32 {
 		t.Fatalf("arms' caches are %d and %d, want f16 and f32", pa.c.c.Quant, pb.c.c.Quant)
 	}
@@ -129,7 +126,7 @@ func f1Cells(t *testing.T, m *Model, n int, setup func(*KVCache)) map[string]int
 		}
 		return out
 	}
-	got["rewind"] = f1Diff(f1Run(false, func() [][]float32 { return rewind(f16, pa.c) }), f1Run(true, func() [][]float32 { return rewind(ref, pb.c) }))
+	got["rewind"] = f1Diff(rewind(f16, pa.c), rewind(ref, pb.c))
 	return got
 }
 
@@ -260,8 +257,8 @@ func TestKVF16_F1Fast512(t *testing.T) {
 	}
 	f16, ref := f1Arms(m)
 	ids := f1IDs(600, 20000)
-	a := f1Run(false, func() [][]float32 { lg, _ := f1Prefill(t, f16, ids, nil); return lg })
-	b := f1Run(true, func() [][]float32 { lg, _ := f1Prefill(t, ref, ids, nil); return lg })
+	a, _ := f1Prefill(t, f16, ids, nil)
+	b, _ := f1Prefill(t, ref, ids, nil)
 	d := f1Diff(a, b)
 	t.Logf("600-row prefill: %d differing values", d)
 	if d != 0 {
@@ -274,12 +271,15 @@ func TestKVF16_F1Fast512(t *testing.T) {
 func TestKVF16_F1Plants(t *testing.T) {
 	m := f1Load(t, filepath.Join("..", "testdata", "gemma2-tiny"))
 	for _, p := range []struct {
-		name string
-		on   *bool
-	}{{"new prefill rows at f32", &kvF16NewRowsF32ForTest}, {"ring read one slot late", &kvF16RingOffsetForTest}} {
-		*p.on = true
-		cells := f1Cells(t, m, 30, nil)
-		*p.on = false
+		name  string
+		plant func(*cpuengine.Seams)
+	}{
+		{"new prefill rows at f32", func(s *cpuengine.Seams) { s.KVF16NewRowsF32 = true }},
+		{"ring read one slot late", func(s *cpuengine.Seams) { s.KVF16RingOffset = true }},
+	} {
+		pm := *m
+		p.plant(&pm.seams.cpu)
+		cells := f1Cells(t, &pm, 30, nil)
 		red := cells["prefill"] + cells["decode"] + cells["rewind"]
 		t.Logf("plant %q: %d differing values (prefill %d, decode %d, rewind %d)", p.name, red, cells["prefill"], cells["decode"], cells["rewind"])
 		if red == 0 {
@@ -337,7 +337,7 @@ func TestKVF16_decodeReadsInPlace(t *testing.T) {
 	if want := int64(len(ids) * m.w.Arch.NumLayers); c.c.F16InPlaceReads != want {
 		t.Fatalf("decode over the f16 cache read its rows in place %d times, want %d (every layer of every token)", c.c.F16InPlaceReads, want)
 	}
-	if d := f1Diff(inPlace, f1Run(true, func() [][]float32 { return f1Decode(t, ref, ids) })); d != 0 {
+	if d := f1Diff(inPlace, f1Decode(t, ref, ids)); d != 0 {
 		t.Errorf("the in-place f16 read differs from the f16-rounded f32 path in %d logits", d)
 	}
 }

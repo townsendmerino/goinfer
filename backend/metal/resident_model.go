@@ -42,6 +42,7 @@ type residentModel interface {
 	MmapAliasWindow(b []byte, pageSize int) (base unsafe.Pointer, n, off int, ok bool)
 	MmapByteOffset(b []byte) (int64, bool)
 	MoECacheExperts() bool
+	MoECacheExpertsDefault() bool
 	MoECacheSlotsRequest() int
 	NormEps() float32
 	OpenKQuant() (*decoder.KQuantReader, error)
@@ -58,7 +59,6 @@ type residentModel interface {
 	ResidentNeedBytes(backend string, slots, ctx int, kvF16, kvI8 bool) int64
 	ResidentProjsInt4() bool
 	ResidentRecurrentStepOn(slots int) bool
-	ResidentWeightBytesPaged(slots int) int64
 	Shape() decoder.ResidentDims
 	StateSpecs(l int) []decoder.StateSpec
 	Weights() *darch.Weights

@@ -10,7 +10,7 @@ import (
 // residentUploadPrefill pushes a CPU-computed prefill's KV (every non-shared layer) into the resident GPU cache.
 func (m *Model) residentUploadPrefill(cache *KVCache) error {
 	h := m.resHost()
-	return vlprep.UploadPrefillKV(m.w.Arch, unwrapCache(cache), m.resKV(), h.KVSlots(), h.ForgetIDs, m.resident.UploadKV)
+	return vlprep.UploadPrefillKV(m.w.Arch, m.cpuCache(cache), m.resKV(), h.KVSlots(), h.ForgetIDs, m.resident.UploadKV)
 }
 
 // residentImagePrefill builds the same spliced embedding rows prefillLogitsVL's CPU path would

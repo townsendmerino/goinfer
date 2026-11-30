@@ -122,7 +122,7 @@ func (m *Model) decodeMultiStep(ids []int, caches []*KVCache) ([][]float32, erro
 	}
 	cs := make([]*cpuengine.Cache, len(caches))
 	for i, c := range caches {
-		cs[i] = unwrapCache(c)
+		cs[i] = m.cpuCache(c)
 	}
 	e := m.cpuEngine()
 	return e.DecodeMultiStep(ids, cs)

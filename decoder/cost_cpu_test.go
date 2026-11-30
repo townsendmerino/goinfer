@@ -174,9 +174,9 @@ func TestCost_cpuDecodePlants(t *testing.T) {
 	if got, want := r.Decode.Ops["norm"].Calls, int64(0); got == want {
 		t.Fatal("no norm counted")
 	}
-	seamPlantForTest = plantCostDoubleCount
+	m.seams.cpu.SeamPlant = plantCostDoubleCount
 	_, r = decodeCounted(t, m, warm, 5, cost.New())
-	seamPlantForTest = plantNone
+	m.seams.cpu.SeamPlant = plantNone
 	errs = costDecodeErrors(m, r, len(warm))
 	if !slices.ContainsFunc(errs, func(e string) bool { return strings.HasPrefix(e, "matrix bytes read") }) {
 		t.Errorf("a planted second count of proj_o was not seen: %v", errs)

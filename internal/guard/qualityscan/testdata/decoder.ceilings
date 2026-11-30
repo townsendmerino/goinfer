@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19524 -- lowered by five more test seams leaving decoder's package globals (stream-dir swap, giw islands, three Model seams)
-model_methods 336 -- lowered by deleting two Model test hooks no test called (PrefillLogitsAudioForTest, PrefillLogitsVLCausalSpansForTest)
-model_knot_lines 7689 -- raised by one: Model.seams, the field that replaces three package-global planted-defect seams
+lines 19543 -- raised by 31 over the seams moved to fields: Options.MoECacheExpertsDefault and its accessor, and MetalLoadPlan pricing the paged load a Metal build takes for a MoE that does not fit
+model_methods 338 -- raised by one: Model.MoECacheExpertsDefault, which the Metal build reads to page a MoE that does not fit resident
+model_knot_lines 7728 -- raised by 25: Model.MoECacheExpertsDefault and MetalLoadPlan planning the paged load the Metal build takes by default
