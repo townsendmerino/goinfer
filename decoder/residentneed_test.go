@@ -107,8 +107,9 @@ func TestPlan_metalNeedCountsDecodeScratch(t *testing.T) {
 
 // TestPlan_metalScratchFollowsTheSlots: Metal's decode scratch holds the routed experts' slot indices, 4 bytes for each of the top k,
 // exactly when the experts page (slots above 0 and under the expert count). The resident guard's figure counts them at a paged slot
-// count and not at an unpaged one, and Plan("metal") counts them on an expert cache that pages and not on a resident placement or a
-// cache that holds every expert; written as arithmetic on each fixture's top k, on a generic MoE and on Gemma 4's.
+// count and not at an unpaged one, and Plan("metal") counts them on an expert cache, which on Metal always pages (a cache of every
+// expert is the resident load), and not on a resident placement; written as arithmetic on each fixture's top k, on a generic MoE and
+// on Gemma 4's.
 func TestPlan_metalScratchFollowsTheSlots(t *testing.T) {
 	const ctx = 64
 	for _, name := range []string{"mixtral-tiny", "gemma4-moe-kv-tiny32"} {
@@ -140,12 +141,12 @@ func TestPlan_metalScratchFollowsTheSlots(t *testing.T) {
 			if p.Placement != PlacementResident || p.ScratchBytes != resident {
 				t.Errorf("%s: resident plan: placement %v, scratch %d; want resident at %d", name, p.Placement, p.ScratchBytes, resident)
 			}
-			// One byte short of resident, the cache holds every expert, which does not page; asked for top-k slots, it pages.
+			// One byte short of resident, the cache stops one under the expert count and pages; asked for top-k slots, it pages.
 			short := m.ResidentNeedBytes("metal", 0, ctx, false, false) - 1
 			for _, c := range []struct {
 				asked, slots int
 				want         int64
-			}{{0, nE, resident}, {k, k, resident + index}} {
+			}{{0, nE - 1, resident + index}, {k, k, resident + index}} {
 				pc := m.Plan("metal", short, PlanRequest{Ctx: ctx, CtxPinned: true, Slots: c.asked})
 				if pc.Placement != PlacementExpertCached || pc.Slots != c.slots || pc.ScratchBytes != c.want {
 					t.Errorf("%s: one byte short of resident, %d slots asked: placement %v at %d slots (%s), scratch %d; want expert-cached at %d slots, %d",
