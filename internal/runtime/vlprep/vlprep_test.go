@@ -95,3 +95,54 @@ func TestUploadPrefillKVSetsFloor(t *testing.T) {
 		t.Fatalf("UploadPrefillKV err=%v uploaded=%d floor=%d, want nil, 1, 2", err, uploaded, slots.State(0).Floor())
 	}
 }
+
+// ResumeRows embeds only the rows past from, splices only the images past it (skipping the held ones' feature rows), and runs the
+// tower only when an image lies past it.
+func TestResumeRows(t *testing.T) {
+	const hidden = 2
+	embedN := func(ids []int) []float32 {
+		h := make([]float32, len(ids)*hidden)
+		for i, id := range ids {
+			h[i*hidden], h[i*hidden+1] = float32(id), float32(id)
+		}
+		return h
+	}
+	ids := []int{1, 9, 9, 2, 3, 9, 4}
+	spans := []ImageSpan{{Pos: 1, Len: 2, Hash: 7}, {Pos: 5, Len: 1, Hash: 8}}
+	calls := 0
+	tower := func() ([]float32, [][]float32, error) {
+		calls++
+		return []float32{-1, -1, -2, -2, -3, -3}, nil, nil
+	}
+	rows, err := ResumeRows(embedN, ids, spans, 3, hidden, tower)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]float32{{2, 2}, {3, 3}, {-3, -3}, {4, 4}}
+	if len(rows) != len(want) || calls != 1 {
+		t.Fatalf("%d rows and %d tower calls, want %d and 1", len(rows), calls, len(want))
+	}
+	for i := range want {
+		if rows[i][0] != want[i][0] || rows[i][1] != want[i][1] {
+			t.Errorf("row %d = %v, want %v", i, rows[i], want[i])
+		}
+	}
+	calls = 0
+	if rows, err = ResumeRows(embedN, ids, spans, 6, hidden, tower); err != nil || len(rows) != 1 || rows[0][0] != 4 || calls != 0 {
+		t.Errorf("past every image: rows %v, err %v, %d tower calls; want [[4 4]], nil, 0", rows, err, calls)
+	}
+	if _, err := ResumeRows(embedN, ids, spans, 2, hidden, tower); err == nil {
+		t.Error("a resume inside an image block was accepted")
+	}
+	deep := func() ([]float32, [][]float32, error) { return []float32{0, 0, 0, 0, 0, 0}, [][]float32{{0}}, nil }
+	if _, err := ResumeRows(embedN, ids, spans, 3, hidden, deep); err == nil {
+		t.Error("DeepStack sets were accepted for a resume")
+	}
+	n := 0
+	once := OnceFeatures(func() ([]float32, [][]float32, error) { n++; return nil, nil, nil })
+	once()
+	once()
+	if n != 1 {
+		t.Errorf("OnceFeatures ran the tower %d times", n)
+	}
+}

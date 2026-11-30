@@ -132,3 +132,119 @@ func logitCos(a, b []float32) float64 {
 	}
 	return dot / (math.Sqrt(na)*math.Sqrt(nb) + 1e-30)
 }
+
+// A hybrid's image conversation on the resident resumes from its recurrent checkpoint: a turn that repeats the last prompt (the
+// image included) with a different reply and more text prefills only from the last prompt's end and runs no tower, a turn that adds
+// a second image after that point runs the tower once and still resumes, and each turn's greedy continuation is the same prompt's
+// prefilled whole on the resident.
+func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
+	requireCUDADevice(t)
+	path := filepath.Join("../../testdata/qwen35vl-tiny")
+	rawG, err := os.ReadFile(filepath.Join("../../testdata/qwen35vl_tiny_image_golden.json"))
+	if err != nil {
+		t.Skipf("no golden: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(path, "model.safetensors")); err != nil {
+		t.Skipf("no fixture at %s", path)
+	}
+	var g struct {
+		InputIDs      []int     `json:"input_ids"`
+		ImageToken    int       `json:"image_token_id"`
+		ImageStart    int       `json:"image_token_start"`
+		NImageTokens  int       `json:"n_image_tokens"`
+		GridTHW       [][3]int  `json:"grid_thw"`
+		ImageFeatures []float32 `json:"image_features"`
+	}
+	if err := json.Unmarshal(rawG, &g); err != nil {
+		t.Fatal(err)
+	}
+	const merge = 2
+	gpuM, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: 4096})
+	if err != nil {
+		t.Fatalf("load (cuda): %v", err)
+	}
+	defer gpuM.Close()
+	r, ok := gpuM.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Skipf("not CUDA-resident (%T)", gpuM.ResidentForwardForTest())
+	}
+	if !r.HybridMRoPEPrefill() || r.RecurrentCheckpointBytes() <= 0 {
+		t.Skip("the resident has no hybrid m-RoPE prefill or keeps no recurrent checkpoint on this build")
+	}
+	cpuM, err := decoder.Load(path, decoder.Options{Quant: "int4"})
+	if err != nil {
+		t.Fatalf("load (cpu): %v", err)
+	}
+	defer cpuM.Close()
+
+	text := func(seed, n int) []int { // ids clear of the image and vision-start tokens
+		ids := make([]int, n)
+		for i := range ids {
+			ids[i] = (seed + i*37 + 3) % 200
+		}
+		return ids
+	}
+	type image struct {
+		pos  int
+		hash uint64
+	}
+	towerCalls := 0
+	run := func(m *decoder.Model, ids []int, imgs []image) ([]int, *decoder.Generation) {
+		t.Helper()
+		var spans []decoder.ImageSpan
+		var grids [][3]int
+		for _, im := range imgs {
+			spans = append(spans, decoder.ImageSpan{Pos: im.pos, Len: g.NImageTokens, Hash: im.hash})
+			grids = append(grids, g.GridTHW[0])
+		}
+		features := func() ([]float32, [][]float32, error) {
+			towerCalls++
+			var all []float32
+			for range imgs {
+				all = append(all, g.ImageFeatures...)
+			}
+			return all, nil, nil
+		}
+		stream, gen := m.GenerateQwenVLDeepstackSpans(context.Background(), ids, spans, features, grids, merge, g.ImageToken, 8, decoder.SamplingParams{})
+		var out []int
+		for id := range stream {
+			out = append(out, id)
+		}
+		if e := gen.Err(); e != nil {
+			t.Fatalf("generation: %v", e)
+		}
+		return out, gen
+	}
+	// Each turn runs twice on the resident: as the conversation's next turn (resumed where it can be), then sent again, which is
+	// shorter than what the slot then holds and so prefills whole. The two continuations must be the same tokens.
+	turn := func(name string, ids []int, imgs []image, wantReused, wantTower int) {
+		t.Helper()
+		towerCalls = 0
+		got, gen := run(gpuM, ids, imgs)
+		if !gen.ImgPrefillResident {
+			t.Fatalf("%s: not the resident prefill (%s)", name, gen.ImgPrefillDecline)
+		}
+		if gen.PrefillReused != wantReused || towerCalls != wantTower {
+			t.Errorf("%s: reused %d rows with %d tower calls, want %d with %d (checkpoint restored at %d, declined %q)", name,
+				gen.PrefillReused, towerCalls, wantReused, wantTower, gen.CheckpointRestored, gen.CheckpointDeclined)
+		}
+		cold, cg := run(gpuM, ids, imgs)
+		if cg.PrefillReused != 0 {
+			t.Fatalf("%s: sent again, it reused %d rows; the comparison needs a whole-prompt prefill", name, cg.PrefillReused)
+		}
+		if !slices.Equal(got, cold) {
+			t.Errorf("%s: resumed continuation %v, whole-prompt prefill's %v", name, got, cold)
+		}
+		cpu, _ := run(cpuM, ids, imgs)
+		t.Logf("%s: %d rows, reused %d; resident %v, CPU %v", name, len(ids), gen.PrefillReused, got, cpu)
+	}
+
+	img1 := image{pos: g.ImageStart, hash: 0xfeed}
+	p1 := slices.Concat(g.InputIDs, text(1, 120))
+	turn("turn 1", p1, []image{img1}, 0, 1)
+	p2 := slices.Concat(p1, text(2, 2), text(3, 120)) // a reply other than the one generated, then a new message
+	turn("turn 2", p2, []image{img1}, len(p1), 0)
+	img2 := image{pos: len(p2) + 40, hash: 0xbeef}
+	p3 := slices.Concat(p2, text(4, 40), slices.Repeat([]int{g.ImageToken}, g.NImageTokens), text(5, 120))
+	turn("turn 3, a second image", p3, []image{img1, img2}, len(p2), 1)
+}

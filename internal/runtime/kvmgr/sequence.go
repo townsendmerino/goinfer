@@ -182,42 +182,48 @@ func scoreSeqTokens(tokens []int, images []ImageSpan, ckpt int, req Request, rec
 }
 
 // scoreRecurrentTokens is scoreSeqTokens for a recurrent sequence: the full sequence length on a strict extension with
-// identical image spans over the reused prefix, else the checkpoint position when Request.Checkpoint is set and the
-// prompt extends past the checkpoint with no image spans on either side.
+// identical image spans over the reused prefix, else the checkpoint position when Request.Checkpoint is set, the prompt
+// extends past the checkpoint, and the image spans before it are identical on both sides (an image after it is the suffix's).
 func scoreRecurrentTokens(tokens []int, images []ImageSpan, ckpt int, req Request) int {
 	n := len(tokens)
 	if len(req.Tokens) <= n || !slices.Equal(tokens, req.Tokens[:n]) {
-		if !req.Checkpoint || ckpt <= 0 || len(req.Tokens) <= ckpt || len(images) > 0 || len(req.Images) > 0 ||
-			!slices.Equal(tokens[:ckpt], req.Tokens[:ckpt]) {
+		if !req.Checkpoint || ckpt <= 0 || len(req.Tokens) <= ckpt || !slices.Equal(tokens[:ckpt], req.Tokens[:ckpt]) ||
+			!imagesAgreeThrough(images, req.Images, ckpt) {
 			return 0
 		}
 		return ckpt
 	}
+	if !imagesAgreeThrough(images, req.Images, n) {
+		return 0
+	}
+	return n
+}
+
+// imagesAgreeThrough reports whether a sequence's image spans and a request's image claims are the same images over the first n
+// positions: each span or claim that starts before n ends by n, and the other side has one at the same place, of the same
+// length and content hash (a zero hash claims nothing).
+func imagesAgreeThrough(images, claims []ImageSpan, n int) bool {
 	for _, sp := range images {
-		c, ok := claimAt(req.Images, sp.Start)
-		if !ok || sp.Hash == 0 || c.Hash != sp.Hash || c.Len != sp.Len {
-			return 0
+		if sp.Start >= n {
+			continue
+		}
+		c, ok := claimAt(claims, sp.Start)
+		if !ok || sp.end() > n || sp.Hash == 0 || c.Hash != sp.Hash || c.Len != sp.Len {
+			return false
 		}
 	}
-	for _, c := range req.Images {
+	for _, c := range claims {
 		if c.Start >= n {
 			continue
 		}
 		if c.end() > n {
-			return 0
+			return false
 		}
-		held := false
-		for _, sp := range images {
-			if sp.Start == c.Start && sp.Len == c.Len {
-				held = true
-				break
-			}
-		}
-		if !held {
-			return 0
+		if _, ok := claimAt(images, c.Start); !ok {
+			return false
 		}
 	}
-	return n
+	return true
 }
 
 // SharedPrefixHit returns how many leading tokens of prompt another sequence can copy from seq: whole blocks of a

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync/atomic"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
@@ -52,6 +53,40 @@ func (m *Model) vlDecodeLoop(ctx context.Context, out chan<- int, g *Generation,
 		}
 	}
 	return generated
+}
+
+// residentVLDecode is m's decode of an image turn once a resident start has prefilled its prompt and holds the claim: it streams up to
+// maxTokens from logits, commits the prompt and its image blocks to the resident slot when the decode ends cleanly (forgets them
+// otherwise), and releases the claim. mropeDelta is nil for 1-D positions, else the m-RoPE offset of every position past the prompt.
+func residentVLDecode(ctx context.Context, m *Model, out chan<- int, g *Generation, ids []int, spans []ImageSpan, logits []float32, maxTokens int, sp SamplingParams, mropeDelta *int) {
+	committed := false
+	defer func() {
+		if !committed {
+			m.resHost().ForgetIDsIn(kvScopeOf(ctx))
+		}
+		atomic.StoreInt32(&m.resBusy, 0)
+	}()
+	gpuPos := len(ids)
+	if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
+		maxTokens, g.BudgetClamped = c, true
+	}
+	g.Budget = maxTokens // publish the effective (possibly clamped) budget so a cap-truncated turn reports finish_reason "length"
+	sampler := NewSampler(sp)
+	sampler.Observe(ids...)
+	var row [1][]float32
+	generated := m.vlDecodeLoop(ctx, out, g, sampler, maxTokens, sp, logits, func(next int) ([]float32, error) {
+		defer func() { gpuPos++ }()
+		if mropeDelta == nil {
+			return m.resident.Forward(m.embedResident(next), gpuPos)
+		}
+		row[0] = m.embedResident(next)
+		sr, err := m.step(stepBatch{Pass: passToken, In: inMRoPE, Emb: row[:], Pos: gpuPos, RopePos: gpuPos + *mropeDelta})
+		return sr.Logits, err
+	})
+	if g.err == nil {
+		m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
+		committed = true
+	}
 }
 
 // GenerateVL streams a continuation for a multimodal (vision-language) prompt. ids are the text token ids with a run of
@@ -113,6 +148,8 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 
 		// Reuse fast path: peek the resident KV for a full-image reuse before touching the tower or the CPU prefill. Held only
 		// long enough to check and use; released either way.
+		var logits []float32
+		onRes := false
 		if m.tryClaimResident() {
 			claim := residentImageClaimsOf(spans)
 			// A prompt in (ResidentContextCap, MaxPositions) has passed prepare's MaxPositions check, so residentPrefillSeed
@@ -124,38 +161,24 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 					// FULL reuse: the image, and everything before it, is already resident.
 					// Stay inside THIS claim (no release/reclaim) — reseed via the ordinary
 					// ResidentForward.Forward path (no CPU prefill, no tower call at all).
-					g.PrefillReused = reuseFrom                                      // observable proof the fast path actually fired
-					m.resHost().ForgetIDsIn(kvScopeOf(ctx))                          // forget first: from here the cache is mid-write
-					logits, err := m.residentPrefillSeed(ctx, ids, reuseFrom, false) // no adapter path here yet
-					if err != nil {
+					g.PrefillReused = reuseFrom             // observable proof the fast path actually fired
+					m.resHost().ForgetIDsIn(kvScopeOf(ctx)) // forget first: from here the cache is mid-write
+					var err error
+					if logits, err = m.residentPrefillSeed(ctx, ids, reuseFrom, false); err != nil { // no adapter path here yet
 						atomic.StoreInt32(&m.resBusy, 0)
 						g.err = err
 						return
 					}
-					gpuPos := len(ids)
-					if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
-						maxTokens, g.BudgetClamped = c, true
-					}
-					g.Budget = maxTokens // publish the effective (possibly clamped) budget so a cap-truncated turn reports finish_reason "length"
-					sampler := NewSampler(sp)
-					sampler.Observe(ids...)
-					generated := m.vlDecodeLoop(ctx, out, g, sampler, maxTokens, sp, logits, func(next int) ([]float32, error) {
-						l, err := m.resident.Forward(m.embedResident(next), gpuPos)
-						gpuPos++
-						return l, err
-					})
-					if g.err == nil {
-						m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
-					} else {
-						m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-					}
-					atomic.StoreInt32(&m.resBusy, 0)
-					return
+					onRes = true
 				}
 			}
-			// Not fully reused, or declined by the cap check above: release immediately; do not hold the claim across the tower
-			// call below.
-			atomic.StoreInt32(&m.resBusy, 0)
+			if !onRes { // not fully reused, or declined by the cap check above: do not hold the claim across the tower call below
+				atomic.StoreInt32(&m.resBusy, 0)
+			}
+		}
+		if onRes {
+			residentVLDecode(ctx, m, out, g, ids, spans, logits, maxTokens, sp, nil)
+			return
 		}
 
 		// Ordinary path: the tower runs outside any claim, then a full CPU prefill (always from=0; this branch never partially
@@ -181,30 +204,9 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			resPrefill = func() ([]float32, int, error) { return m.residentImagePrefill(ctx, m.resident, ids, feats, spans) }
 		}
 		if resPrefill != nil && m.tryClaimResident() {
-			if logits, gpuPos, ferr := resPrefill(); ferr == nil {
+			if logits, _, ferr := resPrefill(); ferr == nil {
 				g.ImgPrefillResident = true
-				if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
-					maxTokens, g.BudgetClamped = c, true
-				}
-				g.Budget = maxTokens // publish the effective (possibly clamped) budget so a cap-truncated turn reports finish_reason "length"
-				sampler := NewSampler(sp)
-				sampler.Observe(ids...)
-				committed := false
-				defer func() {
-					if !committed {
-						m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-					}
-					atomic.StoreInt32(&m.resBusy, 0)
-				}()
-				generated := m.vlDecodeLoop(ctx, out, g, sampler, maxTokens, sp, logits, func(next int) ([]float32, error) {
-					l, err := m.resident.Forward(m.embedResident(next), gpuPos)
-					gpuPos++
-					return l, err
-				})
-				if g.err == nil {
-					m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
-					committed = true
-				}
+				residentVLDecode(ctx, m, out, g, ids, spans, logits, maxTokens, sp, nil)
 				return
 			} else {
 				g.ImgPrefillDecline = ferr.Error()
@@ -213,7 +215,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 		}
 
 		cache := m.NewCache(len(ids) + maxTokens)
-		logits, err := m.prefillLogitsVLSpans(ctx, ids, spans, feats, cache, causal)
+		logits, err = m.prefillLogitsVLSpans(ctx, ids, spans, feats, cache, causal)
 		if err != nil {
 			g.err = err
 			return
@@ -309,15 +311,20 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 		// never the tower's output — so it's available up front, before any reuse decision.
 		mropeDelta := rope.MRoPEDelta(mropePos, len(ids))
 
-		// A recurrent family (the Gated DeltaNet hybrids) takes no resident reuse branch and no CPU-prefill-then-UploadKV bridge
-		// here, and must be refused them, not merely not engaged: every resident executor implements MRoPEDecodeAvailable, so the type
-		// assertions below succeed on a CUDA-resident qwen3.5, and the bridge copies only layers that have KV. A DeltaNet layer
-		// has none, so resident decode would start from a zeroed recurrent state, with no error and wrong tokens. Its one
-		// resident route is the resident m-RoPE prefill, taken only when the resident says it builds the recurrent state itself
-		// (ResidentHybridMRoPEPrefill); otherwise an image turn on a recurrent family is CPU prefill + CPU decode. See the
-		// docs/multimodal.md, the Qwen3.x-VL image path record, item 5.
+		// A recurrent family (the Gated DeltaNet hybrids) takes neither the positional reuse start nor the CPU-prefill-then-UploadKV
+		// bridge, and must be refused them, not merely not engaged: every resident executor implements MRoPEDecodeAvailable, so the
+		// type assertions below succeed on a CUDA-resident qwen3.5, and the bridge copies only layers that have KV. A DeltaNet layer
+		// has none, so resident decode would start from a zeroed recurrent state, with no error and wrong tokens. Its resident
+		// routes are the m-RoPE prefill, taken only when the resident says it builds the recurrent state itself
+		// (ResidentHybridMRoPEPrefill): resumed from what its slot holds when the resident keeps a recurrent checkpoint, else over
+		// the whole prompt. Otherwise an image turn on a recurrent family is CPU prefill + CPU decode. See the docs/multimodal.md,
+		// the Qwen3.x-VL image path record, item 5.
 		recurrent := m.hasRecurrentState()
 
+		// Each resident start ends holding the claim with the last row's logits, for the decode they share; a decline releases it.
+		tower := vlprep.OnceFeatures(features)
+		var logits []float32
+		onRes := false
 		if canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && !recurrent && m.tryClaimResident() {
 			claim := residentImageClaimsOf(spans)
 			// Same cap decline as GenerateVL's reuse site: a prompt in (ResidentContextCap, MaxPositions) already passed prepare's
@@ -327,107 +334,91 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				if ctxCap := m.ResidentContextCap(); ctxCap <= 0 || len(ids) <= ctxCap {
 					g.PrefillReused = reuseFrom // observable proof the fast path actually fired
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-					logits, err := m.residentPrefillSeedMRoPE(ctx, ids, reuseFrom, mropeDelta)
-					if err != nil {
+					if logits, err = m.residentPrefillSeedMRoPE(ctx, ids, reuseFrom, mropeDelta); err != nil {
 						atomic.StoreInt32(&m.resBusy, 0)
 						g.err = err
 						return
 					}
-					gpuPos := len(ids)
-					if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
-						maxTokens, g.BudgetClamped = c, true
-					}
-					g.Budget = maxTokens // publish the effective (possibly clamped) budget so a cap-truncated turn reports finish_reason "length"
-					sampler := NewSampler(sp)
-					sampler.Observe(ids...)
-					var row [1][]float32
-					generated := m.vlDecodeLoop(ctx, out, g, sampler, maxTokens, sp, logits, func(next int) ([]float32, error) {
-						row[0] = m.embedResident(next)
-						sr, err := m.step(stepBatch{Pass: passToken, In: inMRoPE, Emb: row[:], Pos: gpuPos, RopePos: gpuPos + mropeDelta})
-						gpuPos++
-						return sr.Logits, err
-					})
-					if g.err == nil {
-						m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
-					} else {
-						m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-					}
-					atomic.StoreInt32(&m.resBusy, 0)
-					return
+					onRes = true
 				}
 			}
-			atomic.StoreInt32(&m.resBusy, 0)
+			if !onRes {
+				atomic.StoreInt32(&m.resBusy, 0)
+			}
 		}
 
-		feats, deep, err := features()
-		if err == nil {
-			err = vlprep.CheckDeepstack(m.w.Arch.NumLayers, m.w.Arch.HiddenDim, deep, imageSpansTotal(spans))
-		}
-		if err != nil {
-			g.err = err
-			return
+		// A recurrent family with a recurrent checkpoint resumes from its slot: the live state on a strict extension, else the state
+		// saved at the end of the last prompt (kvmgr's recurrent scoring; its images match by hash, so no tower or prefill runs over
+		// them again). A cold turn starts here at row 0 to save that state; a decline forgets the slot (its state may be half-written).
+		if !onRes && recurrent && m.resHost().RecurrentCheckpointer() != nil &&
+			canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: true}) &&
+			canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
+			acq := m.resHost().AcquireIn(ids, residentImageClaimsOf(spans), 0, nil, residency.ScopeWithCheckpoint(kvScopeOf(ctx), true))
+			m.resHost().ForgetIDs()
+			rows, ferr := vlprep.ResumeRows(m.embedN, ids, spans, acq.Reuse, m.w.Arch.HiddenDim, tower)
+			var sr stepResult
+			if ferr == nil {
+				sr, ferr = stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: rows, Pos: acq.Reuse, MRoPE: mropePos, Recurrent: true})
+			}
+			if ferr == nil {
+				logits, onRes = sr.Logits, true
+				g.ImgPrefillResident, g.PrefillReused, g.CheckpointRestored = true, acq.Reuse, acq.CkptRestored
+				g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids) // the state at the prompt's end, before decode moves it
+			} else {
+				g.ImgPrefillDecline = ferr.Error()
+				m.resHost().ForgetIDsIn(kvScopeOf(ctx))
+				atomic.StoreInt32(&m.resBusy, 0)
+			}
 		}
 
-		// Resident m-RoPE prefill fast path (Qwen2.5-VL's twin of GenerateVL's resident image-prefill branch), tried before the
-		// CPU prefillLogitsQwenVL call: a cold image turn's prefill, not only its decode, runs on the resident GPU when the
-		// backend implements MRoPEPrefillAvailable. It needs that and MRoPEDecodeAvailable (this path's decode continuation via
-		// ForwardMRoPE): a resident that can prefill but not decode m-RoPE would strand the turn right after prefill. Any
-		// decline (no capability, prompt too large for one chunk, resident busy) falls through unchanged to the CPU-prefill +
-		// UploadKV bridge; the claim is released first so the CPU prefill never runs while holding it.
-		//
-		// A recurrent family joins this branch only if the resident says its prefill builds the recurrent state itself
-		// (ResidentHybridMRoPEPrefill). It has no reuse fast path above and no UploadKV bridge below, and the resident's
-		// recorded ids are forgotten before the attempt: a prefill that fails partway has already overwritten the recurrent
-		// state, and a stale record of the previous conversation would let a later strict-extension reuse (residentReuseLen)
-		// continue from that garbage.
-		// canStep asks HybridMRoPEPrefill of a recurrent model's m-RoPE prefill; a turn with DeepStack sets needs a resident that
-		// injects them.
-		mropeOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: recurrent})
-		deepOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPEDeepstack, Emb: stepProbe, Spans: stepProbeSpan})
-		if mropeOK && (deep == nil || deepOK) {
-			if canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
+		var feats []float32
+		var deep [][]float32
+		if !onRes {
+			if feats, deep, err = tower(); err == nil {
+				err = vlprep.CheckDeepstack(m.w.Arch.NumLayers, m.w.Arch.HiddenDim, deep, imageSpansTotal(spans))
+			}
+			if err != nil {
+				g.err = err
+				return
+			}
+			// Resident m-RoPE prefill fast path (Qwen2.5-VL's twin of GenerateVL's resident image-prefill branch), tried before the
+			// CPU prefillLogitsQwenVL call: a cold image turn's prefill, not only its decode, runs on the resident GPU when the
+			// backend implements MRoPEPrefillAvailable. It needs that and MRoPEDecodeAvailable (this path's decode continuation via
+			// ForwardMRoPE): a resident that can prefill but not decode m-RoPE would strand the turn right after prefill. Any
+			// decline (no capability, prompt too large for one chunk, resident busy) falls through unchanged to the CPU-prefill +
+			// UploadKV bridge; the claim is released first so the CPU prefill never runs while holding it.
+			//
+			// A recurrent family joins this branch only if the resident says its prefill builds the recurrent state itself
+			// (ResidentHybridMRoPEPrefill). It has no UploadKV bridge below, and the resident's recorded ids are forgotten before
+			// the attempt: a prefill that fails partway has already overwritten the recurrent state, and a stale record of the
+			// previous conversation would let a later strict-extension reuse (residentReuseLen) continue from that garbage.
+			// canStep asks HybridMRoPEPrefill of a recurrent model's m-RoPE prefill; a turn with DeepStack sets needs a resident that
+			// injects them.
+			mropeOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: recurrent})
+			deepOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPEDeepstack, Emb: stepProbe, Spans: stepProbeSpan})
+			if mropeOK && (deep == nil || deepOK) && canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
 				if recurrent {
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 				}
-				if logits, gpuPos, ferr := m.residentMRoPEPrefillDeep(ctx, m.resident, ids, feats, spans, mropePos, deep); ferr == nil {
-					g.ImgPrefillResident = true
-					if c, clamped := m.clampToResidentCap(gpuPos, maxTokens); clamped {
-						maxTokens, g.BudgetClamped = c, true
-					}
-					g.Budget = maxTokens // publish the effective (possibly clamped) budget so a cap-truncated turn reports finish_reason "length"
-					sampler := NewSampler(sp)
-					sampler.Observe(ids...)
-					committed := false
-					defer func() {
-						if !committed {
-							m.resHost().ForgetIDsIn(kvScopeOf(ctx))
-						}
-						atomic.StoreInt32(&m.resBusy, 0)
-					}()
-					var row [1][]float32
-					generated := m.vlDecodeLoop(ctx, out, g, sampler, maxTokens, sp, logits, func(next int) ([]float32, error) {
-						row[0] = m.embedResident(next)
-						sr, err := m.step(stepBatch{Pass: passToken, In: inMRoPE, Emb: row[:], Pos: gpuPos, RopePos: gpuPos + mropeDelta})
-						gpuPos++
-						return sr.Logits, err
-					})
-					if g.err == nil {
-						m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
-						committed = true
-					}
-					return
+				var ferr error
+				if logits, _, ferr = m.residentMRoPEPrefillDeep(ctx, m.resident, ids, feats, spans, mropePos, deep); ferr == nil {
+					g.ImgPrefillResident, onRes = true, true
 				} else {
 					g.ImgPrefillDecline = ferr.Error()
+					atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
 				}
-				atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
 			}
+		}
+		if onRes {
+			residentVLDecode(ctx, m, out, g, ids, spans, logits, maxTokens, sp, &mropeDelta)
+			return
 		}
 
 		cache := m.NewCache(len(ids) + maxTokens)
 		if deep != nil {
 			cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 		}
-		logits, err := m.prefillLogitsQwenVLSpans(ctx, ids, spans, feats, mropePos, cache)
+		logits, err = m.prefillLogitsQwenVLSpans(ctx, ids, spans, feats, mropePos, cache)
 		cache.c.Deepstack = nil // the prefill's alone; nothing after it may see the sets
 		if err != nil {
 			g.err = err

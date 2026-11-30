@@ -46,7 +46,16 @@ func (r *ckptResident) RestoreRecurrentCheckpoint() error {
 // ckptTurn plays one generation's bookkeeping on m as generateInto does on the resident path: acquire under a checkpoint scope,
 // forget, (prefill), save, commit. It returns the acquire.
 func ckptTurn(m *Model, prompt, reply []int, lora *loraRuntime) kvAcquired {
-	acq := m.residentAcquireIn(prompt, nil, lora, nil, func() KVScope {
+	return ckptImageTurn(m, prompt, reply, nil, lora)
+}
+
+// ckptImageTurn is ckptTurn for a prompt with image blocks, claimed by its acquire and committed with it, as an image turn does.
+func ckptImageTurn(m *Model, prompt, reply []int, blocks []residentImageBlock, lora *loraRuntime) kvAcquired {
+	var claims []residentImageClaim
+	for _, b := range blocks {
+		claims = append(claims, residentImageClaim{Start: b.Start, Len: b.End - b.Start, Hash: b.Hash})
+	}
+	acq := m.residentAcquireIn(prompt, claims, lora, nil, func() KVScope {
 		var sc KVScope
 		if m.recurrentCheckpointer() != nil {
 			sc = residency.ScopeWithCheckpoint(sc, true)
@@ -55,7 +64,7 @@ func ckptTurn(m *Model, prompt, reply []int, lora *loraRuntime) kvAcquired {
 	}())
 	m.residentForgetIDs()
 	m.residentCheckpointSave(prompt)
-	m.residentCommitIDs(prompt, reply, nil, lora)
+	m.residentCommitIDs(prompt, reply, blocks, lora)
 	return acq
 }
 
@@ -101,6 +110,13 @@ func TestCacheStateGrid_checkpointCells(t *testing.T) {
 			},
 			hKept: func(t *testing.T, s cacheState) {
 				switch s {
+				case stateImageBlocks, stateMRoPE: // an image prompt's checkpoint: the state is copied, the blocks stay in the record
+					m := recurrent(newCkptResident())
+					ckptImageTurn(m, prompt, reply, []residentImageBlock{{Start: 10, End: 14, Hash: 5}}, nil)
+					seq := m.kv.Seq(m.kv.Bound())
+					if c, _ := seq.Checkpoint(); c != len(prompt) || len(seq.Images()) != 1 || seq.Images()[0].Hash != 5 {
+						t.Errorf("after an image prompt's checkpoint: checkpoint at %d, images %v; want %d and the one block", c, seq.Images(), len(prompt))
+					}
 				case stateAdapter:
 					lora := &loraRuntime{name: "a"}
 					m := recurrent(newCkptResident())
@@ -170,26 +186,42 @@ func TestCacheStateGrid_checkpointCells(t *testing.T) {
 				}
 			},
 			hColdOnMismatch: func(t *testing.T, s cacheState) {
-				if s != stateAdapter {
+				switch s {
+				case stateAdapter:
+					r := newCkptResident()
+					m := recurrent(r)
+					ckptTurn(m, prompt, reply, &loraRuntime{name: "a"})
+					if acq := ckptTurn(m, rerender, nil, &loraRuntime{name: "a"}); acq.Reuse != 0 || r.restores != 0 {
+						t.Errorf("another adapter runtime: reuse %d with %d restores, want 0", acq.Reuse, r.restores)
+					}
+				case stateImageBlocks, stateMRoPE:
+					// The same image before c restores there, an image after c is the suffix's, and another picture before c, or an
+					// image across c, is a cold prefill (kvmgr's imagesAgreeThrough).
+					held := residentImageBlock{Start: 10, End: 14, Hash: 5}
+					after := residentImageBlock{Start: len(prompt) + 20, End: len(prompt) + 24, Hash: 6}
+					for _, tc := range []struct {
+						name   string
+						blocks []residentImageBlock
+						want   int
+					}{
+						{"the same image before c", []residentImageBlock{held}, len(prompt)},
+						{"the same image and a new one after c", []residentImageBlock{held, after}, len(prompt)},
+						{"another picture before c", []residentImageBlock{{Start: 10, End: 14, Hash: 7}}, 0},
+						{"an image across c", []residentImageBlock{held, {Start: len(prompt) - 2, End: len(prompt) + 2, Hash: 8}}, 0},
+					} {
+						r := newCkptResident()
+						m := recurrent(r)
+						ckptImageTurn(m, prompt, reply, []residentImageBlock{held}, nil)
+						wantRestores := 0
+						if tc.want > 0 {
+							wantRestores = 1
+						}
+						if acq := ckptImageTurn(m, rerender, nil, tc.blocks, nil); acq.Reuse != tc.want || r.restores != wantRestores {
+							t.Errorf("%s: reuse %d with %d restores, want %d with %d", tc.name, acq.Reuse, r.restores, tc.want, wantRestores)
+						}
+					}
+				default:
 					t.Fatalf("%q is declared cold-on-mismatch on restore and this test has no mismatch to try for it", s)
-				}
-				r := newCkptResident()
-				m := recurrent(r)
-				ckptTurn(m, prompt, reply, &loraRuntime{name: "a"})
-				if acq := ckptTurn(m, rerender, nil, &loraRuntime{name: "a"}); acq.Reuse != 0 || r.restores != 0 {
-					t.Errorf("another adapter runtime: reuse %d with %d restores, want 0", acq.Reuse, r.restores)
-				}
-			},
-			hRefused: func(t *testing.T, s cacheState) {
-				// An image span on either side refuses the checkpoint (kvmgr's scoreRecurrentTokens); checked here through the manager, since
-				// the restoring path takes text prompts only.
-				r := newCkptResident()
-				m := recurrent(r)
-				ckptTurn(m, prompt, reply, nil)
-				claims := []residentImageClaim{{Start: len(prompt) + 2, Len: 4, Hash: 5}}
-				acq := m.residentAcquireIn(rerender, claims, nil, nil, residency.ScopeWithCheckpoint(KVScope{}, true))
-				if acq.Reuse != 0 || r.restores != 0 {
-					t.Errorf("a request with an image span: reuse %d with %d restores, want 0", acq.Reuse, r.restores)
 				}
 			},
 		},
