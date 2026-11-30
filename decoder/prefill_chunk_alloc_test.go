@@ -106,6 +106,7 @@ func TestG40T0a_noAllocsAfterFirstChunk(t *testing.T) {
 
 func load0p5B(t *testing.T) *Model {
 	t.Helper()
+	slowTest(t)
 	home, _ := os.UserHomeDir()
 	p := filepath.Join(home, "models", "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf")
 	if _, err := os.Stat(p); err != nil {
