@@ -129,6 +129,37 @@ var errPagedExpertsNotInt4 = errors.New("the expert cache (--moe-cache-experts /
 // skipPagedInt4CheckForTest drops the errPagedExpertsNotInt4 check, so a test can show the gate goes red without it.
 var skipPagedInt4CheckForTest bool
 
+// pagedExpertsInt4 reports whether every routed layer's experts are stored as the group-32 int4 the expert cache stages, Gemma 4's
+// bundles and the generic MoE's experts alike: false is errPagedExpertsNotInt4.
+func pagedExpertsInt4(m *decoder.Model) bool {
+	if skipPagedInt4CheckForTest {
+		return true
+	}
+	int4 := func(wms ...*linalg.WeightMat) bool {
+		for _, wm := range wms {
+			if _, _, ok := int4DirectWords(wm); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	bv := m.BackendView()
+	if bv.HasGemma4MoE() {
+		for l := range bv.NumLayers() {
+			if bl, ok := bv.Layer(l).Gemma4MoEBundle(); ok && len(bl.ExpertsGateUp) > 0 && !int4(bl.ExpertsGateUp[0], bl.ExpertsDown[0]) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, lw := range m.Weights().Layers {
+		if ex := lw.Experts; len(ex) > 0 && !int4(&ex[0].Gate, &ex[0].Up, &ex[0].Down) {
+			return false
+		}
+	}
+	return true
+}
+
 // moePagedAllSlotsForTest pages a model even when its slot request holds every expert, so a test can run the paged
 // forward with no eviction possible (the option-path admission doc's finding 2, step 0). False in production.
 var moePagedAllSlotsForTest bool
@@ -228,19 +259,8 @@ func buildMoE(d *Device, m *decoder.Model, plan metalCtxPlan, pipe func(string) 
 		if n < nE || moePagedAllSlotsForTest { // n>=nE would hold every expert — no paging, just build the stacked path
 			mo.paged, mo.slots = true, n
 			sc.u32s(&mo.slotIdx, make([]uint32, k))
-			w := m.Weights()
-			for l := range w.Layers {
-				if skipPagedInt4CheckForTest {
-					break
-				}
-				if ex := w.Layers[l].Experts; len(ex) > 0 {
-					_, _, okg := int4DirectWords(&ex[0].Gate)
-					_, _, oku := int4DirectWords(&ex[0].Up)
-					_, _, okd := int4DirectWords(&ex[0].Down)
-					if !okg || !oku || !okd {
-						return nil, errPagedExpertsNotInt4
-					}
-				}
+			if !pagedExpertsInt4(m) {
+				return nil, errPagedExpertsNotInt4
 			}
 		}
 	}

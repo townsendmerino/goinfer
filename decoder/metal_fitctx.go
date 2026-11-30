@@ -79,19 +79,36 @@ type MetalLoad struct {
 
 // MetalLoadPlan is what a Metal load of m costs on free bytes, priced as the build's guard prices it (backend/metal's
 // resolveMetalCtxCap and metalKVSlots). An unpinned context is MetalFitCtx's; a pinned one past the model's window is the window.
+// A routed MoE whose experts do not fit resident is planned as the build takes it: paged, at the context a paged load takes, when
+// the load asks for the cache or leaves --moe-cache-experts at its default (MoECacheExpertsDefault), and declined otherwise.
 // The guard's fixed need adds the raised block tables of every slot asked, and each slot kept after the first costs its KV at the
 // context and its recurrent state; the build keeps the most slots, up to MetalKVSlotsWanted, that fit. Plan prices one slot, so
-// the rest are ExtraBytes, as fit.PlanRequest.KVSlots' contract asks of a multi-slot caller.
+// the rest are ExtraBytes, as fit.PlanRequest.KVSlots' contract asks of a multi-slot caller. An expert cache the build sizes
+// itself is sized beside one KV slot, and the further slots take what is left, so its slot count stands and they are priced
+// beside it.
 func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 	want := m.MetalKVSlotsWanted()
-	var f MetalFit
-	if !req.CtxPinned {
-		f = m.MetalFitCtx(MetalFitInput{FreeBytes: free, FreeKnown: true, KVSlots: want, PagedMoE: req.Slots > 0})
-		req.Ctx, req.CtxPinned = f.Ctx, true
-	} else if w := m.Config().MaxPositions; w > 0 && req.Ctx > w {
-		req.Ctx = w
+	planAt := func(paged bool) (MetalFit, PlanRequest, Plan) {
+		r := req
+		var f MetalFit
+		if !r.CtxPinned {
+			f = m.MetalFitCtx(MetalFitInput{FreeBytes: free, FreeKnown: true, KVSlots: want, PagedMoE: paged})
+			r.Ctx, r.CtxPinned = f.Ctx, true
+		} else if w := m.Config().MaxPositions; w > 0 && r.Ctx > w {
+			r.Ctx = w
+		}
+		return f, r, m.Plan("metal", free, r)
 	}
-	p := m.Plan("metal", free, req)
+	asked := req.Slots > 0 || m.MoECacheExperts()
+	f, at, p := planAt(asked)
+	if p.Placement == PlacementExpertCached && !asked {
+		if !m.MoECacheExpertsDefault() {
+			p = Plan{Backend: "metal", FreeBytes: free, Placement: PlacementDecline, Reason: "every expert resident does not fit, and " +
+				"--moe-cache-experts=false keeps the load from paging them, so it declines to the CPU (paged: " + p.Reason + ")"}
+			return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
+		}
+		f, at, p = planAt(true)
+	}
 	if p.Placement == PlacementDecline {
 		return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
 	}
@@ -101,9 +118,13 @@ func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 		n--
 	}
 	further := raise + int64(n-1)*perSlot
-	if further > 0 {
-		req.ExtraBytes += further
-		p = m.Plan("metal", free, req)
+	switch {
+	case further <= 0:
+	case p.Placement == PlacementExpertCached && req.Slots == 0:
+		p.ExtraBytes += further
+	default:
+		at.ExtraBytes += further
+		p = m.Plan("metal", free, at)
 	}
 	return MetalLoad{Plan: p, KVSlots: n, Further: further, Fit: f}
 }

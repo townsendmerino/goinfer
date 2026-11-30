@@ -302,8 +302,8 @@ type resident struct {
 
 	// Model geometry and feature flags.
 	H, nL, nH, I, V    int
-	ctxCap             int // resolved resident KV capacity in positions (resolveMetalCtxCap)
-	ctxCeil            int // build plan ceil (metalCtxPlan), 0 for none
+	ctxCap             int          // resolved resident KV capacity in positions (resolveMetalCtxCap)
+	built              metalCtxPlan // the build's plan (residentPreBuild's) less its fit choice, which ctxPlan's readers ask again
 	g4VNorm            bool
 	qkNorm             bool
 	qkNormWhole        bool

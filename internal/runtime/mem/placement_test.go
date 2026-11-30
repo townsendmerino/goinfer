@@ -404,3 +404,34 @@ func TestSolvePlacement_aCacheHoldingEveryExpertPaysNoPaging(t *testing.T) {
 		}
 	}
 }
+
+// TestSolvePlacement_autoSlotsStopAtTheCachesCap: a plan that chooses the slot count itself stops at the load's own cap
+// (DeviceLoad.AutoSlotsMax, which Metal's expert cache sizes itself to), however much room there is, and holds the paged slot
+// indices, since a cache under the expert count pages; the reason names the cap. An explicit request past the cap is the count
+// taken, and a room under the cap is what decides.
+func TestSolvePlacement_autoSlotsStopAtTheCachesCap(t *testing.T) {
+	const mib = int64(1) << 20
+	kv := func(c int) int64 { return int64(c) << 10 }
+	l := DeviceLoad{Backend: "metal", Tier: Unified, DenseBytes: 1 << 30, ScratchBytes: mib, ScratchPagedExtra: 64, CtxStep: 8,
+		CtxCeiling: 32768, KV: kv, NExperts: 256, TopK: 8, ExpertBytesFull: 256 * mib, AutoSlotsMax: 64,
+		HostAll: func() int64 { return 100 << 30 }} // the experts' host copy keeps them from a resident placement
+	fixed := l.DenseBytes + l.ScratchBytes + 64 + kv(4096)
+	for _, c := range []struct {
+		name  string
+		slots int // the request; 0 lets the plan choose
+		free  int64
+		want  int
+	}{
+		{"room for 138, chosen", 0, fixed + 138*mib, 64},
+		{"room for 138, asked for 100", 100, fixed + 138*mib, 100},
+		{"room for 40, chosen", 0, fixed + 40*mib, 40},
+	} {
+		d := SolvePlacement(l, PlanRequest{Ctx: 4096, CtxPinned: true, Slots: c.slots}, Machine{Free: map[Tier]int64{Unified: c.free}}, DefaultPolicy())
+		if d.Placement != ExpertCached || d.Slots != c.want || d.ScratchBytes != l.ScratchBytes+64 {
+			t.Errorf("%s: %s, scratch %d; want expert-cached at %d slots, scratch %d", c.name, planAnswer(d), d.ScratchBytes, c.want, l.ScratchBytes+64)
+		}
+		if capped := strings.Contains(d.Reason, "own cap of 64"); capped != (c.want == 64 && c.slots == 0) {
+			t.Errorf("%s: reason %q names the cap %v", c.name, d.Reason, capped)
+		}
+	}
+}

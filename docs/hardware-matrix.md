@@ -61,7 +61,9 @@ Resident acceleration above is CAPABILITY (does the backend implement the family
 features). Two load-time notes the taxonomy does not encode:
 
 - **Memory fit:** Metal Mistral-7B needs > 16 GB unified memory (int8 + int4); MoE
-  residency is unified-memory-bound.
+  residency is unified-memory-bound. A routed MoE whose experts do not fit resident on Metal
+  pages them through the expert cache by default, up to 64 slots a layer (`--moe-cache-experts=false`
+  sends it to the CPU instead); a MoE that fits stays resident.
 - **Precision policy:** Nemotron-H resident is int4-only by default (int8 is opt-in via
   `GOINFER_SSM_RESIDENT`) — a precision choice applied at load, not a capability. Metal runs it at
   int4 only: an int8 Nemotron-H declines to the CPU there rather than re-quantize its projections.

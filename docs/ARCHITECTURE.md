@@ -804,7 +804,9 @@ The `backend/metal/` module, darwin only, with no build tag.
 - **Verify:** `ForwardN` encodes the whole batch layer-major into one command buffer
   (`ForwardBatch`, since 2026-09-16). It falls back to one token at a time only for paged MoE.
 - **MoE** runs resident, or with expert streaming for Gemma 4's MoE and the generic MoE families.
-  Use `--moe-cache-slots`, or `--moe-cache-experts` for an automatic slot count.
+  A routed MoE whose experts do not fit resident streams them by default, its slot count sized from
+  memory up to 64 a layer; `--moe-cache-experts=false` sends it to the CPU instead. Use
+  `--moe-cache-slots` to choose the count, or `--moe-cache-experts` to stream a MoE that would fit.
 - **Memory is unified**, so the guard counts what a discrete card would not.
   - It checks `ResidentNeedBytes("metal")` (weights, their host copy, and KV) against the smaller
     of 0.70 × RAM and what is available right now.
