@@ -253,9 +253,9 @@ func metalContextNote(m residentModel, fit decoder.MetalFit, ctx, slots int) str
 	return fit.Why
 }
 
-// metalCtxFloor is the shortest context shrinkCtxToFit gives a model before the guard declines: an image turn (Gemma 3's
-// 256 soft tokens, a few hundred of text) and some conversation fit.
-const metalCtxFloor = 2048
+// metalCtxFloor is the shortest context shrinkCtxToFit gives a model before the guard declines (memprice.MetalCtxShrinkFloor,
+// which fit's plan of the load shrinks to too).
+const metalCtxFloor = memprice.MetalCtxShrinkFloor
 
 // shrinkCtxToFit halves an unpinned resident context, down to metalCtxFloor, until the memory guard passes (the
 // context gives way before the resident declines; an explicit -ctx never does), recording it as plan.ceil. It reports
@@ -438,7 +438,32 @@ func autoMoESlots(m residentModel, plan metalCtxPlan) int {
 	}
 	at := residentNeedBytesAt(m, plan, topK)
 	perSlot := residentNeedBytesAt(m, plan, topK+1) - at
-	return autoMoESlotsForBudget(topK, perSlot, at-int64(topK)*perSlot, metalMemoryCeiling(ram))
+	budget := metalMemoryCeiling(ram)
+	n := autoMoESlotsForBudget(topK, perSlot, at-int64(topK)*perSlot, budget)
+	// At the expert count or above, the build stacks every expert unpaged: the resident load, host copy and all. When that does
+	// not fit, the count one under it still pages, and fits, since the paged price is lower still.
+	if nE := moeExperts(m); nE > topK && n >= nE && residentNeedBytesAt(m, plan, 0) > budget {
+		n = nE - 1
+	}
+	return n
+}
+
+// moeExperts is the model's routed experts a layer, 0 for a model without them: Gemma 4's MoE keeps the count in its layer
+// bundles, the generic MoE in its spec.
+func moeExperts(m residentModel) int {
+	bv := m.BackendView()
+	if bv.HasGemma4MoE() {
+		for l := range bv.NumLayers() {
+			if b, ok := bv.Layer(l).Gemma4MoEBundle(); ok {
+				return b.NE
+			}
+		}
+		return 0
+	}
+	if mo, ok := bv.MoE(); ok {
+		return mo.NumExperts
+	}
+	return 0
 }
 
 // metalMoESlotsFromEnv is the guard's reader of metalMoESlotsRequest: an int, where an invalid or unset value means "assume
@@ -448,6 +473,9 @@ func metalMoESlotsFromEnv(m residentModel, plan metalCtxPlan) int {
 	n, err := strconv.Atoi(metalMoESlotsRequest(m, plan))
 	if err != nil || n <= 0 {
 		return 0
+	}
+	if nE := moeExperts(m); nE > 0 && n >= nE && !moePagedAllSlotsForTest {
+		return 0 // the build stacks every expert, unpaged (buildMoE, buildGemma4MoE), so it is priced as the resident
 	}
 	return n
 }

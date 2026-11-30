@@ -220,6 +220,29 @@ func (h *Host) KVPreambleMark(slot int, prompt []int, from int, adapterID uint64
 	}}
 }
 
+// CheckpointCut is the row at which a recurrent model's prompt, prefilled from row from, saves its checkpoint so that the next turn
+// finds it: Keep, where the next turn parts from this prompt (KVBoundaryPlan's conditions on the prompt and Keep), less what keeps
+// the prompt's last pass at the final-pass minimum; unlike a snapshot, a checkpoint needs no whole block. A cut inside an image block
+// would hold half of it, which no next turn can restore (kvmgr's imagesAgreeThrough), so it moves to the block's start. With no cut
+// that fits after from, the checkpoint goes at the prompt's end.
+func (h *Host) CheckpointCut(prompt []int, from int, sc KVScope, imgs []ImageClaim) int {
+	n := len(prompt)
+	align, _ := h.stepMarkAlign()
+	_, ok := h.KVBoundaryPlan(prompt, sc, 0)
+	q := min(sc.Keep, n-h.PrefillTailMin)
+	for _, c := range imgs {
+		if c.Start < q && q < c.Start+c.Len {
+			q = c.Start
+		}
+	}
+	if !ok || q <= from || q >= n || !kvsnap.CutSegmentOK(q-from, align, h.PrefillTailMin) {
+		fmt.Fprintf(h.stderr(), "recurrent checkpoint: keep %d gives no cut (at %d %v, from %d, %d rows): saved at the end\n", sc.Keep, q, ok, from, n)
+		return n
+	}
+	fmt.Fprintf(h.stderr(), "recurrent checkpoint: keep %d, cut at row %d of %d (from %d)\n", sc.Keep, q, n, from)
+	return q
+}
+
 // KVKeepMark is the boundary snapshot's mark: Keep's for a recurrent model, the prefix boundary's otherwise.
 func (h *Host) KVKeepMark(slot int, prompt []int, from int, adapterID uint64, sc KVScope, acq *KVAcquired) *PrefillMark {
 	q, ok := h.KVBoundaryPlan(prompt, sc, adapterID)

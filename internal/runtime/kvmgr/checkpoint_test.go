@@ -35,7 +35,7 @@ func TestScoreRecurrent_checkpoint(t *testing.T) {
 		{"a divergence before c", c, nil, []int{1, 2, 3, 4, 9, 6, 70, 71}, true, 0},
 		{"no checkpoint held", 0, nil, []int{1, 2, 3, 4, 5, 6, 70, 99}, true, 0},
 		{"the caller does not restore", c, nil, []int{1, 2, 3, 4, 5, 6, 70, 99}, false, 0},
-		{"an image span in the sequence", c, img, []int{1, 2, 3, 4, 5, 6, 70, 99}, true, 0},
+		{"an image span in the sequence the request does not claim", c, img, []int{1, 2, 3, 4, 5, 6, 70, 99}, true, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newSlots(tc.ckpt, tc.imgs)
@@ -44,13 +44,52 @@ func TestScoreRecurrent_checkpoint(t *testing.T) {
 			}
 		})
 	}
-	t.Run("an image claim in the request", func(t *testing.T) {
-		a := newSlots(c, nil)
-		req := Request{Root: root, Tokens: []int{1, 2, 3, 4, 5, 6, 70, 99}, Images: []ImageSpan{{Start: 7, Len: 1, Hash: 3}}, Checkpoint: true}
-		if got := a.Score(0, req, true); got != 0 {
-			t.Errorf("Score = %d, want 0", got)
-		}
-	})
+	// The images before c are the sequence's own, the same content: the restore keeps them. An image after c is the suffix's.
+	before := []ImageSpan{{Start: 1, Len: 2, Hash: 9}}
+	for _, tc := range []struct {
+		name   string
+		held   []ImageSpan
+		claims []ImageSpan
+		want   int
+	}{
+		{"an image before c, the same one", before, before, c},
+		{"an image before c, another picture", before, []ImageSpan{{Start: 1, Len: 2, Hash: 8}}, 0},
+		{"an image before c the request does not claim", before, nil, 0},
+		{"a claim before c the sequence does not hold", nil, before, 0},
+		{"a claim across c", nil, []ImageSpan{{Start: 5, Len: 2, Hash: 3}}, 0},
+		{"an image after c, the suffix's", nil, []ImageSpan{{Start: 7, Len: 1, Hash: 3}}, c},
+		{"the same image before c and a new one after", before, append(slices.Clone(before), ImageSpan{Start: 7, Len: 1, Hash: 3}), c},
+		{"a held image with no hash", []ImageSpan{{Start: 1, Len: 2}}, []ImageSpan{{Start: 1, Len: 2}}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newSlots(c, tc.held)
+			req := Request{Root: root, Tokens: []int{1, 2, 3, 4, 5, 6, 70, 99}, Images: tc.claims, Checkpoint: true}
+			if got := a.Score(0, req, true); got != tc.want {
+				t.Errorf("Score = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	// A strict extension of the whole sequence continues the live state when its images are the sequence's; when one past c is
+	// another picture it falls back to the checkpoint, whose images still agree.
+	ext := append(slices.Clone(held), 80, 81)
+	for _, tc := range []struct {
+		name   string
+		held   []ImageSpan
+		claims []ImageSpan
+		want   int
+	}{
+		{"a strict extension with the same image", before, before, len(held)},
+		{"a strict extension with another picture before c", before, []ImageSpan{{Start: 1, Len: 2, Hash: 8}}, 0},
+		{"a strict extension with another picture past c: the checkpoint", append(slices.Clone(before), ImageSpan{Start: 7, Len: 1, Hash: 3}),
+			append(slices.Clone(before), ImageSpan{Start: 7, Len: 1, Hash: 4}), c},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newSlots(c, tc.held)
+			if got := a.Score(0, Request{Root: root, Tokens: ext, Images: tc.claims, Checkpoint: true}, true); got != tc.want {
+				t.Errorf("Score = %d, want %d", got, tc.want)
+			}
+		})
+	}
 	t.Run("another root", func(t *testing.T) {
 		a := newSlots(c, nil)
 		if got := a.Score(0, Request{Root: Root{Model: "other"}, Tokens: []int{1, 2, 3, 4, 5, 6, 99}, Checkpoint: true}, true); got != 0 {
