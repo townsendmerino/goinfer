@@ -28,7 +28,7 @@ var recoverExempt = map[string]string{
 	"decoder/cpu_batch.go:runStep":                                  "a panic fails that batched step's tokens with its value; nothing falls back",
 	"backend/cuda/resident.go:pipeName":                             "an error path's name lookup must not panic: a failure reads as \"?\"",
 	"backend/metal/workingset.go:deviceWorkingSet":                  "a probe: a missing Metal symbol reads as an unknown working set (0)",
-	"backend/metal/expertpool.go:ensureResidentBatch":               "forwards a child staging goroutine's panic unchanged to the caller goroutine, where forwardLogitsPaged's RepanicBug classifies it",
+	"backend/metal/expertpool.go:stageClaimed":                      "forwards a child staging goroutine's panic unchanged to the caller goroutine, where forwardLogitsPaged's RepanicBug classifies it",
 	"backend/metal/expertpool.go:prefetchAsync":                     "forwards a background prefetch goroutine's panic unchanged to finishPrefetch on the caller goroutine, where RepanicBug classifies it",
 }
 

@@ -688,7 +688,6 @@ func TestMX7HitsFirstAB(t *testing.T) {
 		wall   time.Duration
 		gen    []int
 		misses int
-		prof   string
 		early  int64
 	}
 	run := func(arm string) cell {
