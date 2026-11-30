@@ -19,10 +19,8 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/chat"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
-	"github.com/townsendmerino/goinfer/internal/runtime/mamba2"
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -155,17 +153,6 @@ func (m *Model) DecodeRowsForTest() []map[string]int {
 func (m *Model) ResidentPrefillSeedForTest(ctx context.Context, prompt []int) ([]float32, error) {
 	return m.residentPrefillSeed(ctx, prompt, 0, false)
 }
-
-// SplitQGateForTest and QGateContextForTest are the CPU's attn_output_gate split and output gate
-// (decoder/forward_qwen35.go), so the resident kernels that mirror them can be checked against the code the CPU runs.
-func SplitQGateForTest(qg []float32, nH, hd int) (q, gate []float32) {
-	q, gate = make([]float32, nH*hd), make([]float32, nH*hd)
-	hybridattn.SplitQGate(qg, q, gate, nH, hd)
-	return q, gate
-}
-
-// QGateContextForTest applies the output gate to ctx in place (see SplitQGateForTest).
-func QGateContextForTest(ctx, gate []float32) { hybridattn.QGateContext(ctx, gate) }
 
 // AutoPinResidentContextForTest makes the model's resident context request ctx without the caller having chosen it: the
 // state the load-time fit guard's auto-pin leaves, which only a load under memory pressure produces.
@@ -356,35 +343,18 @@ func SetSSMForceF32(v bool) { cpuengine.SSMForceF32 = v }
 // state directly, so it drives this via the export, like SetSSMQ8CPU).
 func SetMambaCapHook(f func(proj, gated []float32)) { cpuengine.MambaCapHook = f }
 
-// GatedRMSNormGroupedForTest is the Mamba-2 mixer's grouped RMSNorm (mamba2.GatedRMSNormGrouped, under SetSSMForceF32's
-// setting): x, already y·silu(z), normalized in place per group, times weight. A backend's gated-norm kernel is gated against
-// it at group counts the tiny fixtures lack.
-func GatedRMSNormGroupedForTest(x, weight []float32, nGroups int, eps float64) {
-	mamba2.GatedRMSNormGrouped(x, weight, nGroups, eps, cpuengine.SSMForceF32)
-}
-
 // DraftBlockCPUForTest runs a block drafter's trunk on the CPU backend, for a GPU backend's parity gate. The trunk's own
-// DraftBlock takes a Backend and cpuBackend is unexported, so a backend package (cuda/metal/gpu) cannot drive the reference
-// it must match without this. A seam for gates, not API.
+// DraftBlock takes a cpuengine.Backend and cpuBackend is unexported, so a backend package (cuda/metal/gpu) cannot drive the
+// reference it must match without this. The asserted signature must name cpuengine.Backend exactly: an assertion on any
+// other interface type compiles and never matches. A seam for gates, not API.
 func DraftBlockCPUForTest(d BlockDrafterWeights, fused, blockIn [][]float32) ([][]float32, error) {
 	t, ok := d.(interface {
-		DraftBlock(Backend, [][]float32, [][]float32) ([][]float32, error)
+		DraftBlock(cpuengine.Backend, [][]float32, [][]float32) ([][]float32, error)
 	})
 	if !ok {
 		return nil, fmt.Errorf("decoder: %T has no DraftBlock", d)
 	}
 	return t.DraftBlock(&cpuBackend{}, fused, blockIn)
-}
-
-// FuseContextCPUForTest is the same seam for the fusion step.
-func FuseContextCPUForTest(d BlockDrafterWeights, ctxCat [][]float32) ([][]float32, error) {
-	t, ok := d.(interface {
-		FuseContext(Backend, [][]float32) ([][]float32, error)
-	})
-	if !ok {
-		return nil, fmt.Errorf("decoder: %T has no FuseContext", d)
-	}
-	return t.FuseContext(&cpuBackend{}, ctxCat)
 }
 
 // LoadTokenizerForTest and EncodeChatForTest give a backend package the same chat-templated token ids the CPU acceptance
@@ -416,71 +386,12 @@ func EncodeChatForTest(tk *tokenizer.Tokenizer, prompt string) ([]int, error) {
 	return ids, nil
 }
 
-// DeltaNetStepForTest runs one Gated-DeltaNet decode step on the CPU reference and returns the layer output: the parity target
-// for a backend's DeltaNet kernel (gpu/deltanet_test.go).
-//
-// It is a hook rather than a reimplementation in the backend's test because the CPU recurrence is already gated against HF
-// (TestGatedDeltaNet_parity, against transformers' torch_recurrent_gated_delta_rule), so a kernel compared with this one is
-// kernel ≡ CPU ≡ HF; a reference rewritten inside package gpu would be a second unvalidated implementation
-// (docs/parity-coverage-policy.md).
-//
-// The caller supplies the weights and the state; st is mutated in place across calls, so a multi-token drift test calls this in
-// a loop. A nil backend means the CPU one, which is unexported, as in DraftBlockCPUForTest; matmul dereferences it
-// unconditionally.
-func DeltaNetStepForTest(be Backend, h []float32, w *DeltaNetWeightsForTest, hidden int, eps float64, st *DeltaStateForTest) []float32 {
-	if be == nil {
-		be = &cpuBackend{}
-	}
-	return cpuengine.GatedDeltaNetStep(be, h, w.w, w.p, hidden, eps, st.s)
-}
-
-// DeltaNetWeightsForTest builds the CPU weight struct from plain slices, so a backend test can
-// construct one without the decoder package's unexported types.
-type DeltaNetWeightsForTest struct {
-	w *archparts.DeltaNetWeights
-	p archparts.Qwen35Params
-}
-
-// DeltaStateForTest wraps the per-layer recurrent state (conv window + delta state).
-type DeltaStateForTest struct{ s *deltaState }
-
-// NewDeltaNetForTest assembles the CPU DeltaNet layer + a zeroed state at the given geometry.
-// convW/dtBias/negExpA/normW and the projections are caller-supplied so the test controls every
-// value the kernel will see.
-func NewDeltaNetForTest(convKernel, keyHeadDim, valueHeadDim, numKeyHeads, numValueHeads, hidden int,
-	inProjQKV, inProjZ, inProjB, inProjA, convW, dtBias, negExpA, normW, outProj []float32,
-) (*DeltaNetWeightsForTest, *DeltaStateForTest) {
-	p := archparts.Qwen35Params{
-		ConvKernel: convKernel, KeyHeadDim: keyHeadDim, ValueHeadDim: valueHeadDim,
-		NumKeyHeads: numKeyHeads, NumValueHeads: numValueHeads,
-	}
-	keyDim, valueDim := keyHeadDim*numKeyHeads, valueHeadDim*numValueHeads
-	convDim := 2*keyDim + valueDim
-	w := &archparts.DeltaNetWeights{
-		InProjQKV: linalg.WrapF32(inProjQKV, convDim, hidden),
-		InProjZ:   linalg.WrapF32(inProjZ, valueDim, hidden),
-		InProjB:   inProjB,
-		InProjA:   inProjA,
-		ConvW:     convW,
-		DtBias:    dtBias,
-		NegExpA:   negExpA,
-		NormW:     normW,
-		OutProj:   linalg.WrapF32(outProj, hidden, valueDim),
-	}
-	return &DeltaNetWeightsForTest{w: w, p: p}, &DeltaStateForTest{s: cpuengine.NewDeltaState(p)}
-}
-
 // SetDeltaCapHook installs/clears the DeltaNet step-3 capture seam. A backend package cannot
 // reach deltaCapHook directly (it is decoder-internal), so it drives it through here — the same
 // arrangement SetMambaCapHook has for the Mamba-2 kernel gate.
 func SetDeltaCapHook(f func(mixed, conv, gateIn, betaGate, corePre, gated, z []float32)) {
 	hybridattn.SetDeltaCapHook(f)
 }
-
-// L2NormScaledForTest exposes the DeltaNet q/k normalizer (FLA's l2norm, eps 1e-6) so a backend's
-// norm kernel is gated against the reference rather than against a five-line reimplementation of
-// it. The epsilon is load-bearing for a zero-magnitude head, which is the case worth gating.
-func L2NormScaledForTest(x []float32, s float32) []float32 { return hybridattn.L2NormScaled(x, s) }
 
 // GumbelDrawForTest is internal/sampling.GumbelDraw: the host's temperature-only draw for an explicit (seed, draw), which
 // every backend's Gumbel kernel is held to.
@@ -554,9 +465,6 @@ func SetProbeGPUConfigMutatorForTest(mutate func(name string, cfg []byte) []byte
 	probeGPUConfigMutator = mutate
 	return func() { probeGPUConfigMutator = prev }
 }
-
-// ResetSelfTestCachesForTest clears the per-(backend, quant) probe cache and the recorded results, so a test sees a first-use probe.
-func ResetSelfTestCachesForTest() { resetSelfTestCaches() }
 
 // SetGemma4PLEDropTokenForTest plants a defect: the resident embedding row's PLE inputs lose their token-identity term,
 // so a gate can be shown to go red. The CPU forward is unaffected.
@@ -736,31 +644,6 @@ func TakeMoESelTraceForTest() ([][]int, [][]float32) {
 
 // StopMoESelTraceForTest stops the recording.
 func StopMoESelTraceForTest() { cpuengine.MoESelTrace, cpuengine.MoEWtsTrace = nil, nil }
-
-// SetResidentFeaturesForTest adds the given features to backend's declared set and returns a function that restores it. A backend's build
-// seam that is gated but not yet declared is reachable from its own
-// tests only through this: production admission reads the unexported map and never sees a feature a test added after restore. It is not
-// safe for parallel tests, and it panics on a backend that declares no set, so a typo cannot pass as a no-op.
-func SetResidentFeaturesForTest(backend string, add ...darch.ResidentFeature) (restore func()) {
-	set, ok := residentBackendFeatures[backend]
-	if !ok {
-		panic("decoder.SetResidentFeaturesForTest: no feature set declared for backend " + backend)
-	}
-	prev := make(map[darch.ResidentFeature]bool, len(add))
-	for _, f := range add {
-		prev[f] = set[f]
-		set[f] = true
-	}
-	return func() {
-		for f, was := range prev {
-			if was {
-				set[f] = true
-			} else {
-				delete(set, f)
-			}
-		}
-	}
-}
 
 // WeightAllocsForTest is how many times a load has entered loadWeights (weightAllocs), for a test outside the package that
 // asserts a call loaded no weights.

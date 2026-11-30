@@ -81,11 +81,6 @@ func (m *Model) PrefillLogitsVLSpansForTest(ctx context.Context, ids []int, span
 	return m.prefillLogitsVLSpans(ctx, ids, spans, imageFeats, cache, false)
 }
 
-// PrefillLogitsVLCausalSpansForTest is PrefillLogitsVLSpansForTest with the image tokens causal (Pixtral).
-func (m *Model) PrefillLogitsVLCausalSpansForTest(ctx context.Context, ids []int, spans []ImageSpan, imageFeats []float32, cache *KVCache) ([]float32, error) {
-	return m.prefillLogitsVLSpans(ctx, ids, spans, imageFeats, cache, true)
-}
-
 // PrefillLogitsQwenVLForTest exposes prefillLogitsQwenVL, the bidirectional-image-block CPU prefill GenerateQwenVL
 // drives, so a cross-package gate can build a real image's CPU KVCache and read per-step logits (GenerateQwenVL's
 // channel API exposes only sampled tokens).
@@ -393,9 +388,4 @@ type W8F3Ref struct {
 	Prompts, Toks  [][]int
 	Logits         [][][]float32 // [prompt][position][vocab]
 	PromptLen, Pos int
-}
-
-// PrefillLogitsAudioForTest exposes prefillLogitsAudio (Qwen3-ASR's soft-token prefill) for cross-package gates that need the logits and the cache, not GenerateAudio's token channel.
-func (m *Model) PrefillLogitsAudioForTest(ctx context.Context, ids []int, feats []float32, pos, n int, cache *KVCache) ([]float32, error) {
-	return m.prefillLogitsAudio(ctx, ids, feats, pos, n, cache)
 }
