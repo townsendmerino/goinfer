@@ -3,9 +3,15 @@
 package metal
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,8 +19,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/tokenizer"
 
+	"github.com/townsendmerino/goinfer/internal/app/loadflags"
+	"github.com/townsendmerino/goinfer/internal/guard/swapguard"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
+	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -274,4 +286,371 @@ func TestQwen35_35B_cpuPagedBaseline(t *testing.T) {
 		med, 1/med, p10, p90, len(tail), len(times))
 	say("whole run %.1fs for %d tokens = %.3f tok/s", runSecs, ntok, float64(ntok)/runSecs)
 	t.Logf("35B CPU-paged steady-state %.3f tok/s (median), budget %.1f GB", 1/med, budgetGB)
+}
+
+// The MX harness on Metal (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, MX4) is backend/cuda's TestMXCostMap for this
+// backend's expert cache: the 35B loaded the way serve loads it with -backend metal -moe-cache-experts, its decode token split
+// into phases from pagedProfile, and a speculative round's cost read from the layer-major prefill, the only multi-row pass a
+// paged MoE has here. Every cell prints its box state as it starts, and an in-process tripwire ends the process when swap grows
+// past the swap guard's threshold.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 40m -tags goinfer_testhooks -run '^TestMXCostMapMetal$' -v ./backend/metal/
+//
+// GOINFER_MX_MODEL names the .giw under the models directory (default qwen3.6-35b-a3b-int4.giw), GOINFER_MX_CTX the context
+// (default 4096).
+
+// mxMetalVoidLoad is the void rule's load term on an 8-core Mac: half its cores (docs/measurements/noise-registry.md §8).
+const mxMetalVoidLoad = 4.0
+
+func mxMetalEnv(name, def string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return def
+}
+
+type mxMetalRig struct {
+	m    *decoder.Model
+	a    *metalResident
+	r    *resident
+	tk   *tokenizer.Tokenizer
+	tmpl *chat.Template
+}
+
+// mxLoad1 is the 1-minute load average from the vm.loadavg sysctl (three fixpt_t, then the long fscale at byte 16). It does
+// not fork: a fork while the GPU holds wired pages can copy them (docs/measurements/m26-alias-fork-collapse-2026-09-24.md).
+func mxLoad1() float64 {
+	v, err := syscall.Sysctl("vm.loadavg")
+	if err != nil {
+		return -1
+	}
+	b := append([]byte(v), make([]byte, 24)...) // syscall.Sysctl drops one trailing NUL
+	fscale := binary.LittleEndian.Uint64(b[16:24])
+	if fscale == 0 {
+		return -1
+	}
+	return float64(binary.LittleEndian.Uint32(b[0:4])) / float64(fscale)
+}
+
+// mxMacBox is a cell's box state at its start: the load average, goinfer's reclaimable and available readings, system swap,
+// and this process's compressed pages and footprint.
+func mxMacBox() (desc string, load1 float64, reclaimable int64) {
+	load1 = mxLoad1()
+	rd, _ := probe.Read()
+	sw, _ := probe.SwapUsed()
+	tv, _ := probe.ReadTask(os.Getpid())
+	gib := func(b int64) float64 { return float64(b) / (1 << 30) }
+	return fmt.Sprintf("load1 %.2f, reclaimable %.2f GiB, available %.2f GiB, swap used %d MB, this process compressed %d MB, footprint %.2f GiB",
+		load1, gib(rd.Reclaimable), gib(rd.Available), sw>>20, tv.Compressed>>20, gib(tv.PhysFootprint)), load1, rd.Reclaimable
+}
+
+// mxArmSwapTripwire ends the process with status 3 when system swap, or this process's compressed pages (the per-process figure
+// serve's swap guard watches on macOS), grow past swapguard.ThresholdBytes over their values at arming. It polls once a second;
+// os.Exit rather than t.Fatal because the trip lands outside the test's goroutine. The returned func disarms it.
+func mxArmSwapTripwire(t *testing.T) (stop func()) {
+	t.Helper()
+	limit, mb, on := swapguard.ThresholdBytes()
+	if !on {
+		t.Fatal("GOINFER_SWAP_GUARD=off: this harness does not run without its tripwire")
+	}
+	sys0, ok := probe.SwapUsed()
+	if !ok {
+		t.Fatal("system swap is unreadable: the tripwire cannot arm")
+	}
+	own0, ok := probe.ReadTask(os.Getpid())
+	if !ok {
+		t.Fatal("this process's task_vm_info is unreadable: the tripwire cannot arm")
+	}
+	fmt.Fprintf(os.Stderr, "[mx4] swap tripwire armed: system swap %d MB, this process compressed %d MB; trips at +%d MB on either\n",
+		sys0>>20, own0.Compressed>>20, mb)
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+			sys, _ := probe.SwapUsed()
+			own, _ := probe.ReadTask(os.Getpid())
+			for _, c := range []struct {
+				what  string
+				delta int64
+			}{{"system swap", sys - sys0}, {"this process's compressed pages", own.Compressed - own0.Compressed}} {
+				if c.delta > limit {
+					fmt.Fprintf(os.Stderr, "[mx4] SWAP TRIPWIRE at %s: %s grew %d MB over its baseline (limit %d MB); exiting\n",
+						time.Now().Format("15:04:05"), c.what, c.delta>>20, mb)
+					os.Exit(3)
+				}
+			}
+		}
+	}()
+	return func() { close(done) }
+}
+
+// mxMetalLoad loads the MX model as serve does for -backend metal -moe-cache-experts (loadflags and modelload.Plan, serve's
+// four KV sessions), its swap tripwire armed first, and fails unless the load took the paged generic-MoE Metal resident.
+func mxMetalLoad(t *testing.T) *mxMetalRig {
+	t.Helper()
+	testgate.RequireHeavy(t)
+	path := modelPath(mxMetalEnv("GOINFER_MX_MODEL", "qwen3.6-35b-a3b-int4.giw"))
+	if strings.HasPrefix(path, "/Volumes/") || strings.HasPrefix(path, "/srv/models") {
+		t.Fatalf("VOID: %s is an archive path, not local disk (docs/benchmarks.md, \"Model storage\")", path)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Skipf("no model at %s", path)
+	}
+	tk, err := modelload.Tokenizer(path)
+	if err != nil {
+		t.Fatalf("tokenizer from %s: %v", path, err)
+	}
+	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	if err != nil {
+		t.Fatalf("chat template: %v", err)
+	}
+	tmpl = tmpl.WithThinking(chat.ThinkOff)
+	t.Cleanup(mxArmSwapTripwire(t))
+	flags := []string{"-backend", "metal", "-moe-cache-experts", "-ctx", mxMetalEnv("GOINFER_MX_CTX", "4096")}
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := loadflags.Register(fs, loadflags.Serve)
+	if err := fs.Parse(flags); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	opts := loadflags.Resolve(*f, loadflags.Machine{Auto: decoder.AutoBackend()}, loadflags.Overrides{Serve: &loadflags.ServeLoad{KVSessions: 4}})
+	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pl.Build != "" {
+		t.Fatalf("the load would build %s first; this harness loads the .giw as it stands", pl.Build)
+	}
+	box, _, _ := mxMacBox()
+	fmt.Fprintf(os.Stderr, "[mx4] %s loading %s with %v (%s)\n", time.Now().Format("15:04:05"), pl.LoadPath, flags, box)
+	t0 := time.Now()
+	m, err := decoder.Load(pl.LoadPath, pl.Opts)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	t.Cleanup(func() { m.Close() })
+	dp := m.DecodePath()
+	if !strings.HasPrefix(dp, "metal-resident") {
+		t.Fatalf("the load declined the Metal expert cache: decode path %q (%s)", dp, m.ResidentDecline())
+	}
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || a.r.moe == nil || !a.r.moe.paged {
+		t.Fatalf("decode path %q, but no paged generic-MoE Metal resident", dp)
+	}
+	r := a.r
+	box, _, _ = mxMacBox()
+	fmt.Fprintf(os.Stderr, "[mx4] loaded in %v: decode path %s, %d expert slots per layer, %d layers, top-%d of %d, pread %v (%s)\n",
+		time.Since(t0).Round(time.Millisecond), dp, r.moe.slots, r.nL, r.moe.k, r.moe.nE, r.moe.giwFile != nil, box)
+	return &mxMetalRig{m: m, a: a, r: r, tk: tk, tmpl: tmpl}
+}
+
+func (g *mxMetalRig) embs(ids []int) [][]float32 {
+	e := make([][]float32, len(ids))
+	for i, id := range ids {
+		e[i] = slices.Clone(g.m.EmbedResidentForTest(id))
+	}
+	return e
+}
+
+// prefill runs the prompt from position 0 through the adapter's PrefillLast (a paged MoE's layer-major pass, which resets the
+// recurrent state at position 0) and returns the first generated token.
+func (g *mxMetalRig) prefill(t *testing.T, ids []int) int {
+	t.Helper()
+	lg, err := g.a.PrefillLast(context.Background(), g.embs(ids), 0)
+	if err != nil {
+		t.Fatalf("prefill: %v", err)
+	}
+	return argmaxF(lg)
+}
+
+// depthPrompt is backend/cuda's mxDepthPrompt: a chat prompt of about want tokens, an instruction over a prefix of a fixed repo
+// document, so both boxes decode from the same token ids.
+func (g *mxMetalRig) depthPrompt(t *testing.T, want int) []int {
+	t.Helper()
+	src, err := os.ReadFile(filepath.Join("..", "..", "docs", "completed", "task-moe-streaming.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(src)
+	n := len(text)
+	for range 12 {
+		ids, err := g.tk.Encode(g.tmpl.Render("", []chat.Turn{{Role: "user", Content: "Summarize the following engineering notes as a numbered list of findings.\n\n" + text[:n]}}), false)
+		if err != nil {
+			t.Fatalf("encode: %v", err)
+		}
+		if len(ids) <= want && len(ids) >= want-8 {
+			return ids
+		}
+		n = min(int(float64(n)*float64(want-4)/float64(len(ids))), len(text))
+	}
+	t.Fatalf("no prompt of about %d tokens", want)
+	return nil
+}
+
+// poolTotals sums the paged layers' expert-pool counters.
+func (g *mxMetalRig) poolTotals() (stages, hits, preads int) {
+	for l := range g.r.layers {
+		if ml := g.r.layers[l].moe; ml != nil && ml.pool != nil {
+			stages += ml.pool.stages
+			hits += ml.pool.hits
+			preads += ml.pool.preads
+		}
+	}
+	return
+}
+
+// mxMetalProfLine is a cell's per-token phase split in ms, from pagedProfile's deltas over n tokens: phase 1 (mixer or attention
+// plus the router, its wall including the wait for the previous layer's phase 2 when that is asynchronous), the route readback,
+// staging the misses, phase 2 (the routed and shared experts), and the rest of the token's wall (the head, the embedding upload).
+func mxMetalProfLine(p0, p1 pagedProfile, n int, wall time.Duration) string {
+	ms := func(ns int64) float64 { return float64(ns) / 1e6 / float64(n) }
+	d := func(a, b int64) int64 { return b - a }
+	p1w, p1g := d(p0.p1WallNanos, p1.p1WallNanos), d(p0.p1GpuNanos, p1.p1GpuNanos)
+	p1e, p1s := d(p0.p1EncNanos, p1.p1EncNanos), d(p0.p1SubNanos, p1.p1SubNanos)
+	idx, st := d(p0.idxCoordNanos, p1.idxCoordNanos), d(p0.stageWallNanos, p1.stageWallNanos)
+	p2w, p2g := d(p0.p2WallNanos, p1.p2WallNanos), d(p0.p2GpuNanos, p1.p2GpuNanos)
+	p2e, p2s := d(p0.p2EncNanos, p1.p2EncNanos), d(p0.p2SubNanos, p1.p2SubNanos)
+	dw := d(p0.denseWallNanos, p1.denseWallNanos)
+	rest := wall.Nanoseconds() - p1w - idx - st - p2w - dw
+	return fmt.Sprintf("p1 wall %.3f (gpu %.3f, encode %.3f, submit+wait %.3f) | idx %.3f | stage %.3f | p2 wall %.3f (gpu %.3f, encode %.3f, submit+wait %.3f) | dense %.3f | rest %.3f | token %.3f",
+		ms(p1w), ms(p1g), ms(p1e), ms(p1s), ms(idx), ms(st), ms(p2w), ms(p2g), ms(p2e), ms(p2s), ms(dw), ms(rest), ms(wall.Nanoseconds()))
+}
+
+// TestMXCostMapMetal is MX4's cost map on this backend: at depth 128, a decode of 64 greedy tokens in two arms on one loaded
+// model, "on" (shipped: phase 2 committed and not waited) and "sync" (phase 2 waited, so each phase's GPU time is its own),
+// order on (warm-up, discarded), then on sync sync on twice. Every arm must generate the same tokens. Then the verify cost:
+// speculative rounds of M = K+1 rows drafted by an oracle (the greedy continuation, so every row is accepted) through
+// PrefillLast, K in 1, 3, 5 and back. That pass keeps no state to roll back a rejected draft with, so a verify here would
+// cost at least what it reads.
+func TestMXCostMapMetal(t *testing.T) {
+	g := mxMetalLoad(t)
+	r := g.r
+	const decodeN = 64
+	defer func(v bool) { pagedAsyncPhase2On = v }(pagedAsyncPhase2On)
+	ids := g.depthPrompt(t, 128)
+	sum := sha256.Sum256(fmt.Appendf(nil, "%v", ids))
+	fmt.Fprintf(os.Stderr, "[mx4] depth 128: prompt of %d tokens, ids sha256 %x\n", len(ids), sum[:8])
+	// settle waits up to 90 s for the load average to fall to the void line, then reports the box and whether the cell is void
+	// (the load term, or under 2 GiB reclaimable with this load's memory already taken).
+	settle := func() (string, bool) {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		box, l1, recl := mxMacBox()
+		return box, l1 > mxMetalVoidLoad || recl < 2<<30
+	}
+	voidTag := map[bool]string{true: " VOID", false: ""}
+	type cell struct {
+		arm  string
+		wall time.Duration
+		gen  []int
+	}
+	run := func(arm string) cell {
+		for try := 0; ; try++ {
+			box, void := settle()
+			fmt.Fprintf(os.Stderr, "[mx4] %s cell arm=%s start: %s%s\n", time.Now().Format("15:04:05"), arm, box, voidTag[void])
+			pagedAsyncPhase2On = arm == "on"
+			tok := g.prefill(t, ids)
+			s0, h0, pr0 := g.poolTotals()
+			p0 := r.PagedProfile()
+			c := cell{arm: arm, gen: []int{tok}}
+			pos := len(ids)
+			w := time.Now()
+			for range decodeN {
+				lg := r.ForwardEmb(slices.Clone(g.m.EmbedResidentForTest(tok)), pos)
+				if lg == nil {
+					t.Fatalf("decode at %d: %v", pos, r.takeExecErr())
+				}
+				tok = argmaxF(lg)
+				pos++
+				c.gen = append(c.gen, tok)
+			}
+			c.wall = time.Since(w)
+			p1 := r.PagedProfile()
+			s1, h1, pr1 := g.poolTotals()
+			miss, hit := s1-s0, h1-h0
+			fmt.Fprintf(os.Stderr, "[mx4] cell arm=%s: %d tokens %v, %.3f ms/tok (%.3f tok/s), hits %d misses %d (%.2f%% hit, %.2f misses/tok), %d preads%s\n",
+				arm, decodeN, c.wall.Round(time.Millisecond), float64(c.wall.Microseconds())/1000/decodeN, decodeN/c.wall.Seconds(),
+				hit, miss, 100*float64(hit)/float64(max(1, hit+miss)), float64(miss)/decodeN, pr1-pr0, voidTag[void])
+			fmt.Fprintf(os.Stderr, "[mx4] PROF arm=%s ms/tok: %s\n", arm, mxMetalProfLine(p0, p1, decodeN, c.wall))
+			if !void || try >= 1 {
+				return c
+			}
+			fmt.Fprintf(os.Stderr, "[mx4] VOID cell arm=%s: listed above, re-run once\n", arm)
+		}
+	}
+	run("on") // warm-up, discarded
+	var cells []cell
+	for _, arm := range []string{"on", "sync", "sync", "on", "on", "sync", "sync", "on"} {
+		cells = append(cells, run(arm))
+	}
+	for _, c := range cells[1:] {
+		if !slices.Equal(c.gen, cells[0].gen) {
+			t.Errorf("arm %s generated a different sequence than arm %s", c.arm, cells[0].arm)
+		}
+	}
+	var on, sync []time.Duration
+	for _, c := range cells {
+		if c.arm == "on" {
+			on = append(on, c.wall)
+		} else {
+			sync = append(sync, c.wall)
+		}
+	}
+	var ratios []string
+	for i := range min(len(on), len(sync)) {
+		ratios = append(ratios, fmt.Sprintf("%.3f", sync[i].Seconds()/on[i].Seconds()))
+	}
+	fmt.Fprintf(os.Stderr, "[mx4] sync/on per pair %v\n", ratios)
+
+	ref := cells[0].gen
+	pagedAsyncPhase2On = true
+	verifyCell := func(K int) {
+		box, void := settle()
+		fmt.Fprintf(os.Stderr, "[mx4] %s verify K=%d start: %s%s\n", time.Now().Format("15:04:05"), K, box, voidTag[void])
+		if first := g.prefill(t, ids); first != ref[0] {
+			t.Fatalf("verify K=%d: prefill token %d, reference %d", K, first, ref[0])
+		}
+		pos, i := len(ids), 0 // ref[i] is the token at pos
+		var wall time.Duration
+		rounds, rows, off := 0, 0, 0
+		s0, h0, _ := g.poolTotals()
+		for i+K+1 < len(ref) {
+			vin := g.embs(ref[i : i+K+1])
+			w := time.Now()
+			lg, err := g.a.PrefillLast(context.Background(), vin, pos)
+			wall += time.Since(w)
+			if err != nil {
+				t.Fatalf("verify K=%d at %d: %v", K, pos, err)
+			}
+			if argmaxF(lg) != ref[i+K+1] {
+				off++
+			}
+			rounds++
+			rows += K + 1
+			pos += K + 1
+			i += K + 1
+		}
+		s1, h1, _ := g.poolTotals()
+		miss, hit := s1-s0, h1-h0
+		fmt.Fprintf(os.Stderr, "[mx4] VERIFY K=%d M=%d: %d rounds, %d rows, %.3f ms/round, %.3f ms/row, %.2f misses/round (%.2f%% hit), last row off the reference in %d rounds%s\n",
+			K, K+1, rounds, rows, float64(wall.Microseconds())/1000/float64(rounds), float64(wall.Microseconds())/1000/float64(rows),
+			float64(miss)/float64(rounds), 100*float64(hit)/float64(max(1, hit+miss)), off, voidTag[void])
+	}
+	for _, K := range []int{1, 3, 5, 5, 3, 1} {
+		verifyCell(K)
+	}
+	run("on")
 }
