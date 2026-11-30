@@ -1,7 +1,9 @@
 package vlprep
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -159,5 +161,37 @@ func TestResumeRows(t *testing.T) {
 	once()
 	if n != 1 {
 		t.Errorf("OnceFeatures ran the tower %d times", n)
+	}
+}
+
+// PrefillCut prefills in two segments around q, saving between them, and in one segment saving after it when q is not inside the
+// rows; a failing segment saves nothing after it.
+func TestPrefillCut(t *testing.T) {
+	rows := make([][]float32, 10)
+	var log []string
+	step := func(r [][]float32, pos int) ([]float32, error) {
+		log = append(log, fmt.Sprintf("step %d+%d", pos, len(r)))
+		return []float32{float32(pos)}, nil
+	}
+	save := func(q int) { log = append(log, fmt.Sprintf("save %d", q)) }
+	if lg, err := PrefillCut(rows, 100, 104, step, save); err != nil || lg[0] != 104 {
+		t.Fatalf("logits %v, err %v", lg, err)
+	}
+	if got := strings.Join(log, ", "); got != "step 100+4, save 104, step 104+6" {
+		t.Errorf("a cut inside: %s", got)
+	}
+	for _, q := range []int{100, 110, 0} {
+		log = nil
+		if _, err := PrefillCut(rows, 100, q, step, save); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(log, ", "); got != "step 100+10, save 110" {
+			t.Errorf("q %d: %s", q, got)
+		}
+	}
+	log = nil
+	fail := func(r [][]float32, pos int) ([]float32, error) { return nil, fmt.Errorf("no") }
+	if _, err := PrefillCut(rows, 100, 110, fail, save); err == nil || len(log) != 0 {
+		t.Errorf("a failed prefill: err %v, %v", err, log)
 	}
 }

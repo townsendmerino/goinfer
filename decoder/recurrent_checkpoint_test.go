@@ -256,3 +256,33 @@ func (w *ckptWindowResident) ReusableKV(prefix int) int {
 	}
 	return prefix
 }
+
+// A checkpoint saved at a cut inside the prompt (an image turn saves at Keep's cut) is recorded at the cut by the commit, and a
+// next turn that matches the prompt through the cut but not beyond it restores there; a saved prompt that is not a prefix of the
+// committed one records nothing.
+func TestCheckpoint_savedAtACut(t *testing.T) {
+	prompt, reply := kvSeq(200, 1), kvSeq(30, 2)
+	const cut = 128
+	turn := func(saved []int) (*ckptResident, *Model) {
+		r := newCkptResident()
+		m := recurrentTestModel(nil)
+		m.resident = r
+		m.residentAcquireIn(prompt, nil, nil, nil, residency.ScopeWithCheckpoint(KVScope{}, true))
+		m.residentForgetIDs()
+		m.residentCheckpointSave(saved)
+		m.residentCommitIDs(prompt, reply, nil, nil)
+		return r, m
+	}
+	r, m := turn(prompt[:cut])
+	if c, _ := m.kv.Seq(m.kv.Bound()).Checkpoint(); c != cut {
+		t.Fatalf("checkpoint recorded at %d, want the cut %d", c, cut)
+	}
+	next := append(slices.Clone(prompt[:cut]), kvSeq(90, 7)...) // parts from the prompt right after the cut
+	if acq := ckptTurn(m, next, nil, nil); acq.Reuse != cut || r.restores != 1 {
+		t.Errorf("a turn parting right after the cut: reuse %d with %d restores, want %d with 1", acq.Reuse, r.restores, cut)
+	}
+	_, m = turn(kvSeq(cut, 9))
+	if c, _ := m.kv.Seq(m.kv.Bound()).Checkpoint(); c != 0 {
+		t.Errorf("a saved prompt that is not the committed one's prefix recorded a checkpoint at %d", c)
+	}
+}

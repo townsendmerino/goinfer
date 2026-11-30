@@ -159,7 +159,7 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcPublish:      {hExact, "each span's content hash, offset and length are in the key of every block it touches"},
 		lcShare:        {hColdOnMismatch, "a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start"},
 		lcEvict:        {hCleared, "residentForgetIDs drops the bound sequence's image blocks with its ids, always"},
-		lcCkptSave:     {hKept, "the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at an image prompt's end)"},
+		lcCkptSave:     {hKept, "the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)"},
 		lcCkptRestore:  {hColdOnMismatch, "a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's"},
 	},
 	stateMRoPE: {

@@ -234,7 +234,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - image blocks × publish: each span's content hash, offset and length are in the key of every block it touches
 - image blocks × share: a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start
 - image blocks × evict: residentForgetIDs drops the bound sequence's image blocks with its ids, always
-- image blocks × checkpoint save: the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at an image prompt's end)
+- image blocks × checkpoint save: the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)
 - image blocks × checkpoint restore: a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's
 - m-RoPE positions × partial rewind: positions and the decode delta are set by the image prefill and have no per-position rewind
 - m-RoPE positions × full reset: resetMultimodal (audit M-25)

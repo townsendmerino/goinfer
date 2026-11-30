@@ -342,11 +342,10 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			}
 		}
 
-		// A recurrent family with a recurrent checkpoint resumes from its slot (kvmgr's recurrent scoring), from row 0 on a cold turn.
-		// The tower runs before the claim, only for an image past what the slot would serve (TowerAhead). A decline forgets the slot;
-		// one before the prefill leaves the whole-prompt prefill below to try, a failed prefill goes to the CPU path.
+		// A recurrent family with a checkpoint resumes from its slot (row 0 when cold), the tower run first for images past it
+		// (TowerAhead). A decline before the prefill leaves the whole-prompt prefill to try; a failed prefill goes to the CPU.
 		resumed := false
-		if !onRes && recurrent && m.resHost().RecurrentCheckpointer() != nil &&
+		if !onRes && recurrent && m.resHost().RecurrentCheckpointer() != nil && (m.ResidentContextCap() <= 0 || len(ids) <= m.ResidentContextCap()) &&
 			canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: true}) &&
 			canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
 			claims, scope := residentImageClaimsOf(spans), residency.ScopeWithCheckpoint(kvScopeOf(ctx), true)
@@ -361,15 +360,16 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				acq := m.resHost().AcquireIn(ids, claims, 0, nil, scope)
 				m.resHost().ForgetIDs()
 				rows, ferr := vlprep.ResumeRows(m.embedN, ids, spans, acq.Reuse, m.w.Arch.HiddenDim, feats)
-				var sr stepResult
-				if ferr == nil {
+				if ferr == nil { // the checkpoint goes where the next turn will find it (CheckpointCut)
 					resumed = true
-					sr, ferr = stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: rows, Pos: acq.Reuse, MRoPE: mropePos, Recurrent: true})
+					logits, ferr = vlprep.PrefillCut(rows, acq.Reuse, m.resHost().CheckpointCut(ids, acq.Reuse, scope, claims), func(r [][]float32, pos int) ([]float32, error) {
+						sr, err := stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: r, Pos: pos, MRoPE: mropePos[:pos+len(r)], Recurrent: true})
+						return sr.Logits, err
+					}, func(q int) { g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids[:q]) })
 				}
 				if ferr == nil {
-					logits, onRes = sr.Logits, true
-					g.ImgPrefillResident, g.PrefillReused, g.CheckpointRestored = true, acq.Reuse, acq.CkptRestored
-					g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids) // the state at the prompt's end, before decode moves it
+					onRes = true
+					g.ImgPrefillResident, g.PrefillReused, g.CheckpointRestored, g.CheckpointDeclined, g.PrefillSlot, g.PrefillMatch = true, acq.Reuse, acq.CkptRestored, acq.CkptDeclined, acq.SlotLen, acq.Match
 				} else {
 					g.ImgPrefillDecline = ferr.Error()
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
@@ -378,8 +378,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			}
 		}
 
-		var feats []float32
-		var deep [][]float32
+		feats, deep := []float32(nil), [][]float32(nil)
 		if !onRes {
 			if feats, deep, err = tower(); err == nil {
 				err = vlprep.CheckDeepstack(m.w.Arch.NumLayers, m.w.Arch.HiddenDim, deep, imageSpansTotal(spans))
@@ -388,14 +387,11 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				g.err = err
 				return
 			}
-			// Resident m-RoPE prefill over the whole prompt (GenerateVL's resident image-prefill twin), before the CPU prefill: it
-			// needs MRoPEPrefillAvailable and MRoPEDecodeAvailable (a resident that could prefill but not decode m-RoPE would strand
-			// the turn). A decline (no capability, too large for one chunk, busy) releases the claim and falls through to the CPU.
-			// A recurrent family joins only where the resident builds the recurrent state itself (canStep asks HybridMRoPEPrefill),
-			// and forgets the recorded ids first: a prefill failing partway has overwritten the state, and a stale record would let
-			// a later strict-extension reuse continue from it. A turn with DeepStack sets needs a resident that injects them.
+			// Resident m-RoPE prefill over the whole prompt, before the CPU's: it needs m-RoPE prefill and decode, HybridMRoPEPrefill for
+			// a recurrent family (which forgets its ids first: a failed prefill has overwritten the state), and for DeepStack sets a
+			// resident that injects them. A decline releases the claim for the CPU; a recurrent success saves its checkpoint.
 			mropeOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPE, Emb: stepProbe, Recurrent: recurrent})
-			deepOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPEDeepstack, Emb: stepProbe, Spans: stepProbeSpan})
+			deepOK := canStep(m.resident, stepBatch{Pass: passRows, In: inMRoPEDeepstack, Emb: stepProbe, Spans: stepProbeSpan, Recurrent: recurrent})
 			if !resumed && mropeOK && (deep == nil || deepOK) && canStep(m.resident, stepBatch{Pass: passToken, In: inMRoPE, Emb: stepProbe}) && m.tryClaimResident() {
 				if recurrent {
 					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
@@ -403,6 +399,9 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				var ferr error
 				if logits, _, ferr = m.residentMRoPEPrefillDeep(ctx, m.resident, ids, feats, spans, mropePos, deep); ferr == nil {
 					g.ImgPrefillResident, g.ImgPrefillDecline, onRes = true, "", true
+					if recurrent {
+						g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids)
+					}
 				} else {
 					g.ImgPrefillDecline = ferr.Error()
 					atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through

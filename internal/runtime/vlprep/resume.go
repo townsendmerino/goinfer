@@ -82,3 +82,20 @@ func ResumeRows(embedN func([]int) []float32, ids []int, spans []ImageSpan, from
 	}
 	return SplicedRows(embedN, sub, tail, feats[held*hidden:], hidden)
 }
+
+// PrefillCut prefills rows, the prompt's rows from row from on, through step, and calls save with q on the state at row q: between
+// two segments when from < q < the prompt's end, else after the one. It returns the last segment's logits.
+func PrefillCut(rows [][]float32, from, q int, step func(rows [][]float32, pos int) ([]float32, error), save func(q int)) ([]float32, error) {
+	if q > from && q < from+len(rows) {
+		if _, err := step(rows[:q-from], from); err != nil {
+			return nil, err
+		}
+		save(q)
+		return step(rows[q-from:], q)
+	}
+	logits, err := step(rows, from)
+	if err == nil {
+		save(from + len(rows))
+	}
+	return logits, err
+}
