@@ -61,9 +61,10 @@ func (g eModelImageGrade) pass() (bool, string) {
 	return true, ""
 }
 
-func runEModelImageG1q(t *testing.T) []eModelImageGrade {
+func runEModelImageG1q(t *testing.T, defect int) []eModelImageGrade {
 	t.Helper()
 	mg, r := loadEModelResident(t)
+	decoder.SetGemma4VLRowsDefectForTest(mg, defect)
 	mc4, err := decoder.Load(eModelDir, decoder.Options{Quant: "int4"})
 	if err != nil {
 		t.Fatalf("load (cpu int4): %v", err)
@@ -121,7 +122,7 @@ func runEModelImageG1q(t *testing.T) []eModelImageGrade {
 // TestGemma4EModelImage_batchedPrefillMatchesCPU is G1q: for each layout the image turn's batched resident logits against the CPU forward under G1c's rule and the row bar,
 // and bit-identical to the same rows run sequentially on the resident.
 func TestGemma4EModelImage_batchedPrefillMatchesCPU(t *testing.T) {
-	for _, g := range runEModelImageG1q(t) {
+	for _, g := range runEModelImageG1q(t, 0) {
 		if !g.nonVacuous {
 			t.Errorf("%s: passPromptLen was not set: the batched pass did not run (vacuous)", g.name)
 		}
@@ -147,10 +148,8 @@ func TestGemma4EModelImage_plantedDefects(t *testing.T) {
 	}
 	for _, d := range defects {
 		t.Run(d.name, func(t *testing.T) {
-			decoder.SetGemma4VLRowsDefectForTest(d.id)
-			defer decoder.SetGemma4VLRowsDefectForTest(0)
 			red := 0
-			for _, g := range runEModelImageG1q(t) {
+			for _, g := range runEModelImageG1q(t, d.id) {
 				if ok, why := g.pass(); !ok {
 					red++
 					t.Logf("G2q %s: %s RED (%s)", d.name, g.name, why)

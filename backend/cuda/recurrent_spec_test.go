@@ -73,9 +73,9 @@ func withSpecPlant(r *cudaResident, plant int, fn func()) {
 	fn()
 }
 
-// withGuardTripped runs fn with every BlockSpec acceptance guard stopping at its window, restored however fn ends.
-func withGuardTripped(fn func()) {
-	defer decoder.TripBlockSpecGuardForTest()()
+// withGuardTripped runs fn with every BlockSpec acceptance guard on m stopping at its window, restored however fn ends.
+func withGuardTripped(m *decoder.Model, fn func()) {
+	defer decoder.TripBlockSpecGuardForTest(m)()
 	fn()
 }
 
@@ -385,7 +385,7 @@ func TestRecurrentSpec_scriptedLoop(t *testing.T) {
 				t.Fatalf("%d failures; first: %s", len(fails), fails[0])
 			}
 			var fails []string
-			withGuardTripped(func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
+			withGuardTripped(mc, func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
 			if len(fails) > 0 {
 				t.Fatalf("guard tripped: %d failures; first: %s", len(fails), fails[0])
 			}

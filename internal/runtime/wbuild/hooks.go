@@ -45,6 +45,11 @@ type LoadSeams struct {
 	MLAProjF32 map[string]bool
 	// Row4RepackCalls, when set, counts the tensors offered to the in-RAM row4 repack.
 	Row4RepackCalls *atomic.Int64
+	// StreamDirSwap writes layers 0 and 1 of a streamed directory transcode in each other's place: the planted defect
+	// TestDirStream_plantedLayerSwapIsCaught must catch.
+	StreamDirSwap bool
+	// GIWIslandsF32 writes bf16 island matrices as standalone f32 arrays, the form before kind 9.
+	GIWIslandsF32 bool
 }
 
 type loadSeamsKey struct{}
@@ -70,11 +75,9 @@ type Hooks struct {
 	FakeQuantPerRow        bool
 	DisableStreamTables    bool
 	StreamTableBlockBytes  int
-	StreamDirSwap          bool
 	DisableRow4Repack      bool
 	GGUFRowFilter          func(name string, row []float32)
 	GIWF32Kind1            bool
-	GIWIslandsF32          bool
 	SplitHalfRepackEnabled bool
 	SplitHalfRepacked      *atomic.Int64
 	SplitHalfSkipped       *atomic.Int64

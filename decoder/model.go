@@ -128,6 +128,14 @@ type Model struct {
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
 	// same reason). nil until the first LoadAdapter. The mutex inside guards concurrent LoadAdapter vs UseAdapter/HasAdapter.
 	adapters *adapterRegistry
+	seams    modelSeams // planted-defect test seams; zero in production
+}
+
+// modelSeams are a Model's planted-defect test seams, set through testhooks.go.
+type modelSeams struct {
+	vlRowsDefect       int  // a Gemma 4 image-row builder defect (vlprep): 0 none; SetGemma4VLRowsDefectForTest lists 1-4
+	scratchSlotPlant   bool // residentForgetScratch writes the bound slot (TestHiddenLast_scratchSlotPlantIsRed)
+	blockSpecGuardTrip bool // every BlockSpec acceptance guard stops speculating after its window
 }
 
 // adapterRegistry is the compute-time LoRA state, heap-held so *Model has no lock value.
