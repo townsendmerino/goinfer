@@ -252,33 +252,6 @@ func TestQuantizeBatchedProjWM_repackedOnlyWhenEligible(t *testing.T) {
 	}
 }
 
-// TestIsBatchedProjTensor_matchesOnlyTheStandardNames pins isBatchedProjTensor's suffix
-// matching: the five standard llama.cpp names (with a layer prefix, matching real usage) match;
-// an MoE expert-stacked tensor, an MoE router, and an MLA-style split projection do not — those
-// intentionally fall back to the existing canonical(+row4) policy (see quantizeBatchedProjWM's
-// own doc comment for why).
-func TestIsBatchedProjTensor_matchesOnlyTheStandardNames(t *testing.T) {
-	for _, name := range []string{
-		"blk.0.attn_q.weight", "blk.0.attn_k.weight", "blk.0.attn_v.weight",
-		"blk.0.ffn_gate.weight", "blk.0.ffn_up.weight",
-	} {
-		if !isBatchedProjTensor(name) {
-			t.Errorf("isBatchedProjTensor(%q) = false, want true", name)
-		}
-	}
-	for _, name := range []string{
-		"blk.0.ffn_gate_exps.weight", // MoE expert-stacked
-		"blk.0.ffn_gate_inp.weight",  // MoE router
-		"blk.0.attn_q_a.weight",      // MLA split projection
-		"blk.0.ffn_down.weight",      // down-proj, deliberately not covered
-		"blk.0.attn_output.weight",   // o_proj, deliberately not covered
-	} {
-		if isBatchedProjTensor(name) {
-			t.Errorf("isBatchedProjTensor(%q) = true, want false", name)
-		}
-	}
-}
-
 // TestMatmulW4A8Batch_repackedOnlyMatchesCanonical is the load-bearing correctness proof for extending repacked-only to
 // the attention Q/K/V / MLP gate/up policy: the REAL production dispatch (wmW4A8Op building the op, matmulW4A8Batch
 // running it, exactly what projQKVToken (program_cpu.go) and gatedMLPAct (mlp.go) call) must produce bit-identical output

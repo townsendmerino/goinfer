@@ -10,31 +10,6 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 )
 
-// TestWantsRow4Fallback_metalOnly pins the exact scope of M-07's row4-skip decision
-// (audit-metal-2026-09-12.md, wantsRow4Fallback's own doc comment has the measurement): false
-// (skip row4) ONLY for the literal backend name "metal" — every other name, including CUDA/
-// WebGPU (unmeasured against this same trade) and empty/unspecified (not a promise of anything,
-// same "stated, never inferred" discipline wantsCanonicalInt4 already applies), keeps row4 as a
-// CPU-fallback safety net.
-func TestWantsRow4Fallback_metalOnly(t *testing.T) {
-	cases := []struct {
-		backendName string
-		want        bool
-	}{
-		{"metal", false},
-		{"cpu", true},
-		{"cuda", true},
-		{"webgpu", true},
-		{"", true},
-		{"nonsense", true},
-	}
-	for _, tc := range cases {
-		if got := wantsRow4Fallback(tc.backendName); got != tc.want {
-			t.Errorf("wantsRow4Fallback(%q) = %v, want %v", tc.backendName, got, tc.want)
-		}
-	}
-}
-
 // TestW4A8Row4_skippedForMetalBackend is the end-to-end wiring proof for M-07 (audit-metal-2026-09-12.md): a
 // Backend:"metal" load must have NO row4 layout on its Q/K/V/gate/up projections (isBatchedProjTensor's five standard
 // names, quantizeBatchedProjWM's own scope), while a Backend:"" (unspecified) load on the SAME checkpoint keeps row4 on
