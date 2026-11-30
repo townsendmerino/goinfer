@@ -145,13 +145,13 @@ func (planOnlySlack) Error() string { return "cuda: plan only" }
 
 // buildResident is BuildResident; with planOnly it plans the weights, validating every expert instead of packing it, and returns
 // planOnlySlack before it allocates anything.
-func (b *cudaBackend) buildResident(m *decoder.Model, planOnly bool) (rf resident.Forward, ok bool, err error) {
+func (b *cudaBackend) buildResident(m residentModel, planOnly bool) (rf resident.Forward, ok bool, err error) {
 	return b.buildResidentMode(m, planOnly, nil)
 }
 
 // buildResidentMode is buildResident, or with mp non-nil the memory plan (cudaBackend.planMemory): the build's planning past
 // plan-only's stop, its memory decisions taken over mp's readings and written to mp, and a return before any device is opened.
-func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *memPlanRun) (rf resident.Forward, ok bool, err error) {
+func (b *cudaBackend) buildResidentMode(m residentModel, planOnly bool, mp *memPlanRun) (rf resident.Forward, ok bool, err error) {
 	plans := planOnly || mp != nil
 	// Never crash the process on a missing/broken driver: recover → decline → fallback.
 	defer func() {
@@ -308,7 +308,7 @@ func (r *cudaResident) payRoutePool() error {
 // weights fit (checkWeightsFit, against the margin set before it), binds moe_route (and route_gptoss on gpt-oss) from their own
 // modules, and pays the local-memory pool (payRoutePool), so the plan's free reading is net of it. The setup job compiles those
 // modules again with the rest of their kernels.
-func (r *cudaResident) openForPlan(m *decoder.Model) error {
+func (r *cudaResident) openForPlan(m residentModel) error {
 	var e error
 	if r.dev, e = CreateSystemDefaultDevice(); e != nil {
 		return e
@@ -349,7 +349,7 @@ var prePlanPoolOffForTest bool
 // cudaKVSlotsRequest is how many resident KV slots a build asks checkKVFits for: the model's request on this backend
 // (decoder.Model.ResidentKVSlotsRequestFor), forced to 1 on expert streaming (MoECacheExperts), which takes whatever VRAM is
 // left, so every extra KV slot is an expert-cache slot lost.
-func cudaKVSlotsRequest(m *decoder.Model) int {
+func cudaKVSlotsRequest(m residentModel) int {
 	if m.MoECacheExperts() {
 		return 1
 	}
@@ -408,6 +408,6 @@ func modelDir(path string) string {
 // ctxExplicitFor reports whether m's resident context is the caller's own -ctx, which the build never trims and whose VRAM miss
 // is errKVWontFit. A context the load-time fit guard pinned for an unrequested load is a ceiling (decoder.Model's
 // ResidentContextPinned), so the build trims it to what is free, never below cudaCtxCapDefault, as it trims an unpinned one.
-func ctxExplicitFor(m *decoder.Model) bool {
+func ctxExplicitFor(m residentModel) bool {
 	return m.ResidentContextRequest() > 0 && m.ResidentContextPinned()
 }

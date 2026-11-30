@@ -12,13 +12,13 @@ import (
 
 // stateSpecsOf is the list every recurrent buffer on this backend is sized from and priced from. A variable so a test can move the
 // list and see which buffers follow it.
-var stateSpecsOf = (*decoder.Model).StateSpecs
+var stateSpecsOf = residentModel.StateSpecs
 
 // recurrentFloats is one recurrent layer's conv window and state, in floats, as the list gives them.
 type recurrentFloats struct{ win, state int }
 
 // recurrentFloatsOf reads layer l's window and state from stateSpecsOf. Gated-DeltaNet and Mamba-2 both keep exactly those two.
-func recurrentFloatsOf(m *decoder.Model, l int) (recurrentFloats, error) {
+func recurrentFloatsOf(m residentModel, l int) (recurrentFloats, error) {
 	specs := stateSpecsOf(m, l)
 	if len(specs) != 2 || specs[0].Name != "window" || specs[1].Name != "state" {
 		return recurrentFloats{}, fmt.Errorf("cuda: layer %d's recurrent state is %v, and the block holds a window and a state", l, specs)
@@ -28,7 +28,7 @@ func recurrentFloatsOf(m *decoder.Model, l int) (recurrentFloats, error) {
 
 // readRecurrentFloats records every recurrent layer's window and state sizes from the list. It runs where the planned layer geometry is
 // made, before the context is planned, because the plan prices the state (recurrentStateCharged) before any layer is uploaded.
-func (r *cudaResident) readRecurrentFloats(m *decoder.Model) error {
+func (r *cudaResident) readRecurrentFloats(m residentModel) error {
 	r.recFloats = make([]recurrentFloats, len(r.layers))
 	for l := range r.layers {
 		if !r.layers[l].isRecurrent() {
