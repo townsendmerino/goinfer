@@ -654,3 +654,108 @@ func TestMXCostMapMetal(t *testing.T) {
 	}
 	run("on")
 }
+
+// TestMX7HitsFirstAB times MX7 (a) (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, § MX7): a layer's routed experts
+// ahead of its first miss, and the gated shared expert's own compute, committed before the misses are read ("on", the shipped
+// decode) against every miss read first ("off", moeResident.stageBeforeHits). At GOINFER_MX7_DEPTH (default 128) tokens of the
+// cost map's prompt, GOINFER_MX7_DECODE (default 64) greedy tokens a cell, one warm-up cell, then 10 pairs in the order on off
+// off on, repeated. Each cell prefills afresh, so every cell starts from the same pool. Every cell must generate the same tokens
+// and stage the same misses; a cell that starts over the void line is listed and re-run once.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 60m -tags goinfer_testhooks -run '^TestMX7HitsFirstAB$' -v ./backend/metal/
+func TestMX7HitsFirstAB(t *testing.T) {
+	g := mxMetalLoad(t)
+	r := g.r
+	defer func() { r.moe.stageBeforeHits = false }()
+	depth, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_DEPTH", "128"))
+	decodeN, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_DECODE", "64"))
+	ids := g.depthPrompt(t, depth)
+	sum := sha256.Sum256(fmt.Appendf(nil, "%v", ids))
+	fmt.Fprintf(os.Stderr, "[mx7a] depth %d: prompt of %d tokens, ids sha256 %x; %d decode tokens a cell\n", depth, len(ids), sum[:8], decodeN)
+	settle := func() (string, bool) {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		box, l1, recl := mxMacBox()
+		return box, l1 > mxMetalVoidLoad || recl < 2<<30
+	}
+	vt := map[bool]string{true: " VOID", false: ""}
+	type cell struct {
+		arm    string
+		wall   time.Duration
+		gen    []int
+		misses int
+		prof   string
+		early  int64
+	}
+	run := func(arm string) cell {
+		for try := 0; ; try++ {
+			box, void := settle()
+			fmt.Fprintf(os.Stderr, "[mx7a] %s cell arm=%s start: %s%s\n", time.Now().Format("15:04:05"), arm, box, vt[void])
+			r.moe.stageBeforeHits = arm == "off"
+			pf := time.Now()
+			tok := g.prefill(t, ids)
+			pfw := time.Since(pf)
+			s0, _, _ := g.poolTotals()
+			p0 := r.PagedProfile()
+			c := cell{arm: arm, gen: []int{tok}}
+			pos := len(ids)
+			w := time.Now()
+			for range decodeN {
+				lg := r.ForwardEmb(slices.Clone(g.m.EmbedResidentForTest(tok)), pos)
+				if lg == nil {
+					t.Fatalf("decode at %d: %v", pos, r.takeExecErr())
+				}
+				tok = argmaxF(lg)
+				pos++
+				c.gen = append(c.gen, tok)
+			}
+			c.wall = time.Since(w)
+			p1 := r.PagedProfile()
+			s1, _, _ := g.poolTotals()
+			c.misses, c.early = s1-s0, p1.p2EarlyExps-p0.p2EarlyExps
+			fmt.Fprintf(os.Stderr, "[mx7a] cell arm=%s: prefill %v; %d tokens %v, %.3f ms/tok, %d misses, %d early buffers with %d routed experts%s\n",
+				arm, pfw.Round(time.Millisecond), decodeN, c.wall.Round(time.Millisecond), float64(c.wall.Microseconds())/1000/float64(decodeN),
+				c.misses, p1.p2EarlyBufs-p0.p2EarlyBufs, c.early, vt[void])
+			fmt.Fprintf(os.Stderr, "[mx7a] PROF arm=%s ms/tok: %s\n", arm, mxMetalProfLine(p0, p1, decodeN, c.wall))
+			if !void || try >= 1 {
+				return c
+			}
+			fmt.Fprintf(os.Stderr, "[mx7a] VOID cell arm=%s: listed above, re-run once\n", arm)
+		}
+	}
+	run("on") // warm-up, discarded
+	order := []string{"on", "off", "off", "on"}
+	var cells []cell
+	for i := range 20 {
+		cells = append(cells, run(order[i%4]))
+	}
+	for _, c := range cells[1:] {
+		if !slices.Equal(c.gen, cells[0].gen) || c.misses != cells[0].misses {
+			t.Fatalf("arm %s generated or staged differently from arm %s (misses %d vs %d)", c.arm, cells[0].arm, c.misses, cells[0].misses)
+		}
+	}
+	var ratios []float64
+	faster := 0
+	for i := 0; i+1 < len(cells); i += 2 {
+		on, off := cells[i], cells[i+1]
+		if on.arm != "on" {
+			on, off = off, on
+		}
+		ratio := off.wall.Seconds() / on.wall.Seconds()
+		ratios = append(ratios, ratio)
+		if ratio > 1 {
+			faster++
+		}
+	}
+	sorted := slices.Clone(ratios)
+	slices.Sort(sorted)
+	var rs []string
+	for _, x := range ratios {
+		rs = append(rs, fmt.Sprintf("%.4f", x))
+	}
+	fmt.Fprintf(os.Stderr, "[mx7a] depth %d: off/on per pair %s; on faster in %d of %d pairs; median %.4f\n", depth, strings.Join(rs, " "), faster, len(ratios), (sorted[4]+sorted[5])/2)
+}
