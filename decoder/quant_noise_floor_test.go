@@ -4,12 +4,13 @@ package decoder
 
 import (
 	"errors"
-	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"io/fs"
 	"math"
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // TestQuantNoiseFloor_gemma4MoE is the Split-B pre-flight: it measures, on CPU, the two things that predict whether a
@@ -54,7 +55,7 @@ func TestQuantNoiseFloor_gemma4MoE(t *testing.T) {
 	defer func() { cpuengine.RouterCapture = false }()
 
 	run := func(m *Model) (logits [][]float32, routes [][]int, margins []float32) {
-		routerCaptureReset() // N-27: clears every buffer AND re-arms the cap
+		cpuengine.RouterCaptureReset() // N-27: clears every buffer AND re-arms the cap
 		cpuengine.RouterMarginBuf = nil
 		cache := m.NewCache(len(prompt))
 		for i, tok := range prompt {
