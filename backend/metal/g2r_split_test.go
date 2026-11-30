@@ -109,9 +109,7 @@ func g2rCPUArm(t *testing.T, path, quant string, seed []int, steps int, softcapO
 // g2rCPUArmFrom is g2rCPUArm loading exactly load (a .giw, or the .gguf itself for the identity precondition).
 func g2rCPUArmFrom(t *testing.T, load, quant string, seed []int, steps int, softcapOff, wantCap bool) g2rArm {
 	t.Helper()
-	was := decoder.SetAttnSoftcapOffForTest(softcapOff)
-	m := g2rLoad(t, load, "", quant)
-	decoder.SetAttnSoftcapOffForTest(was)
+	m := g2rLoad(t, load, "", quant, softcapOff)
 	defer m.Close()
 	if got := m.BackendView().AttnLogitSoftcap(); wantCap && (got == 0) != softcapOff {
 		t.Fatalf("VOID: the CPU model's cap is %v with the softcap removed = %v", got, softcapOff)
@@ -245,13 +243,14 @@ func g2rLoadRef(t *testing.T) g2rRef {
 }
 
 // g2rMetalAgainst is residentParityAt's measurement with the CPU side read from the reference: the Metal resident is fed
-// the arm's inputs in lockstep and its logits are compared with the saved CPU logits, step for step.
-func g2rMetalAgainst(t *testing.T, path, quant string, arm g2rArm) parityStats {
+// the arm's inputs in lockstep and its logits are compared with the saved CPU logits, step for step. softcapOff loads the
+// Metal model without its attention softcap.
+func g2rMetalAgainst(t *testing.T, path, quant string, arm g2rArm, softcapOff bool) parityStats {
 	t.Helper()
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
 	}
-	mg := g2rLoad(t, g2rMetalPath(t, path, quant), "metal", quant) // amendment 3: Metal loads .giw too
+	mg := g2rLoad(t, g2rMetalPath(t, path, quant), "metal", quant, softcapOff) // amendment 3: Metal loads .giw too
 	defer mg.Close()
 	rf := g2rResident(t, mg, filepath.Base(path))
 	st := parityStats{steps: len(arm.Inputs), minCos: 1}

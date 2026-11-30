@@ -37,11 +37,13 @@ func g2rMetalPath(t *testing.T, gguf, quant string) string {
 	return p
 }
 
-// g2rLoad loads load on backend ("" is the CPU). A load the fit guard refuses, or one that fails, measures nothing, so it
-// voids the run rather than failing G2-R.
-func g2rLoad(t *testing.T, load, backend, quant string) *decoder.Model {
+// g2rLoad loads load on backend ("" is the CPU), without the attention softcap when softcapOff. A load the fit guard
+// refuses, or one that fails, measures nothing, so it voids the run rather than failing G2-R.
+func g2rLoad(t *testing.T, load, backend, quant string, softcapOff bool) *decoder.Model {
 	t.Helper()
-	m, err := decoder.Load(load, decoder.Options{Backend: backend, Quant: quant})
+	opts := decoder.Options{Backend: backend, Quant: quant}
+	decoder.SetAttnSoftcapOffForTest(&opts, softcapOff)
+	m, err := decoder.Load(load, opts)
 	if err != nil {
 		t.Fatalf("VOID: the %s load of %s at %s was refused or failed: %v", g2rBackendName(backend), filepath.Base(load), quant, err)
 	}
@@ -73,7 +75,7 @@ func g2rResident(t *testing.T, m *decoder.Model, what string) decoder.ResidentFo
 // continuation to steps tokens. It returns the inputs fed and the logits at each step.
 func g2rMetalRun(t *testing.T, load, quant string, seed, inputs []int, steps int) ([]int, [][]float32) {
 	t.Helper()
-	m := g2rLoad(t, load, "metal", quant)
+	m := g2rLoad(t, load, "metal", quant, false)
 	defer m.Close()
 	rf := g2rResident(t, m, filepath.Base(load))
 	if inputs != nil {
