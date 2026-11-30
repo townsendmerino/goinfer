@@ -785,6 +785,9 @@ func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int) []mx7Read {
 // next layer's, as ensureResidentBatch does, with no decode. Arm "now" is the shipped read (pool.stageInto, one goroutine a miss,
 // six preads each); arm "cN" reads the same bytes into the same slots with every span split into N concurrent pieces. Arms
 // alternate by token, A B C D D C B A, after one warm-up prompt in arm now. GOINFER_MX7_PROMPTS (default 8) prompts are read.
+// Each layer is followed by the decode's own gap, GOINFER_MX7_GAP_US (default 1463 us: the cost map's token less its staging, over
+// 40 layers), so the reads keep a decode's duty cycle: unpaced, the cold prompt filled the pools faster than any decode does and
+// tripped the tripwire on this process's compressed pages.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_MX_TRACE=<route-trace.json.gz> go test -count=1 -timeout 30m -tags goinfer_testhooks -run '^TestMX7ReadBench$' -v ./backend/metal/
 func TestMX7ReadBench(t *testing.T) {
@@ -792,6 +795,8 @@ func TestMX7ReadBench(t *testing.T) {
 	g := mxMetalLoad(t)
 	r := g.r
 	nP, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_PROMPTS", "8"))
+	gapUS, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_GAP_US", "1463"))
+	gap := time.Duration(gapUS) * time.Microsecond
 	if nP+1 > len(routes) {
 		t.Fatalf("%d prompts asked, the trace has %d", nP, len(routes))
 	}
@@ -861,7 +866,7 @@ func TestMX7ReadBench(t *testing.T) {
 		box, l1, recl := mxMacBox()
 		void := l1 > mxMetalVoidLoad || recl < 2<<30
 		warm := p == 0
-		fmt.Fprintf(os.Stderr, "[mx7] %s prompt %d/%d start%s: %s%s\n", time.Now().Format("15:04:05"), p, nP,
+		fmt.Fprintf(os.Stderr, "[mx7] %s prompt %d/%d (gap %v a layer) start%s: %s%s\n", time.Now().Format("15:04:05"), p, nP, gap,
 			map[bool]string{true: " (warm-up, arm now)", false: ""}[warm], box, voidTag(void))
 		pt := make([]acc, len(arms))
 		for tk, tok := range routes[p] {
@@ -874,6 +879,7 @@ func TestMX7ReadBench(t *testing.T) {
 				if !warm && !void {
 					hist[len(ms)]++
 				}
+				time.Sleep(gap)
 				if len(ms) == 0 {
 					continue
 				}
