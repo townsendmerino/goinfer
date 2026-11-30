@@ -1326,9 +1326,16 @@ func TestMX8WaitSplit(t *testing.T) {
 	}
 	var afterStage, afterNone, first agg
 	var gen0 []int
-	for c := range 4 {
-		box, _, _ := mxMacBox()
-		fmt.Fprintf(os.Stderr, "[mx8] %s cell %d start: %s\n", time.Now().Format("15:04:05"), c, box)
+	for c, tries := 0, 0; c < 4 && tries < 8; tries++ {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		box, l1, recl := mxMacBox()
+		void := l1 > mxMetalVoidLoad || recl < 2<<30
+		fmt.Fprintf(os.Stderr, "[mx8] %s cell %d start: %s%s\n", time.Now().Format("15:04:05"), c, box, voidTag(void))
 		r.moe.waitProbe = nil
 		tok := g.prefill(t, ids)
 		var waits []moeWait
@@ -1352,6 +1359,11 @@ func TestMX8WaitSplit(t *testing.T) {
 		} else if !slices.Equal(gen, gen0) {
 			t.Fatalf("cell %d generated a different sequence", c)
 		}
+		if void {
+			fmt.Fprintf(os.Stderr, "[mx8] VOID cell %d: listed, not counted, re-run\n", c)
+			continue
+		}
+		c++
 		var cs agg
 		for _, w := range waits {
 			g1s, g1e := w.p1.GPUStart()*1e3, w.p1.GPUEnd()*1e3
@@ -1382,7 +1394,7 @@ func TestMX8WaitSplit(t *testing.T) {
 		}
 		n := float64(cs.n)
 		fmt.Fprintf(os.Stderr, "[mx8] cell %d: %.3f ms/tok; %d waits after a phase 2, a wait: launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f, GPU %.4f ms\n",
-			c, float64(wall.Microseconds())/1e3/float64(decodeN), cs.n, cs.launch/n, cs.gap/n, cs.tail/n, cs.enc/n, cs.w/n, cs.gpu/n)
+			c-1, float64(wall.Microseconds())/1e3/float64(decodeN), cs.n, cs.launch/n, cs.gap/n, cs.tail/n, cs.enc/n, cs.w/n, cs.gpu/n)
 	}
 	cells := 4 * float64(decodeN)
 	for _, x := range []struct {
