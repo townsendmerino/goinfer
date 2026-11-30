@@ -11,7 +11,8 @@
     "internal/runtime/cpuengine/kda_rehearsal.go",
     "internal/runtime/cpuengine/forward_deepseek.go",
     "decoder/mla_int8.go",
-    "internal/runtime/cpuengine/mla_int8.go"
+    "internal/runtime/cpuengine/mla_int8.go",
+    "decoder/config/config_bailing.go"
   ],
   "programs": [
     "testdata/bailing_hybrid-tiny"

@@ -7,7 +7,8 @@
     "internal/runtime/cpuengine/lfm2.go",
     "internal/runtime/cpuengine/forward_lfm2.go",
     "internal/runtime/families/arch_lfm2.go",
-    "internal/runtime/giwcodec/island.go"
+    "internal/runtime/giwcodec/island.go",
+    "decoder/config/config_lfm2.go"
   ],
   "programs": [
     "testdata/lfm2-tiny"

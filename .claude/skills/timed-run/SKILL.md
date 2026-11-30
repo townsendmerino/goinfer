@@ -77,8 +77,8 @@ the CUDA suite twice, and most of it re-checked what the previous run had alread
 - **Do not run `go run ./cmd/gate quick`, a whole-module or whole-package `go test`, or the CUDA suite by day.** CI runs them on every push, and the heavy tier is
   its own run with a stated wall time (see "Run budget"). `gate quick` is the pre-tag tier (RELEASING.md): run it when cutting a release or when the owner asks.
 - **One run of each thing a push requires, once, immediately before the push, after the last merge of `main`.** The parity refresh
-  (`scripts/refresh_parity_hashes.sh`, only when the code of a non-test `decoder/*.go` file changed: the hash reads Go files as tokens, so a
-  comment or formatting edit does not stale it) and the citation lint are the two; `main` moving under you is a reason
+  (`scripts/refresh_parity_hashes.sh`, only when the code of a non-test file in a `testdata/parity/shared_sets.json` set or in a family's
+  `own` list changed: the hash reads Go files as tokens, so a comment or formatting edit does not stale it) and the citation lint are the two; `main` moving under you is a reason
   to merge and re-run those two, not to re-run everything.
 - **A red CI run is fixed by the one failing test**, run by name, not by re-running the gate that was green.
 - **A change that forces a long run on the day loop is a modularity bug.** Say so in the report, with the edge that caused it (a CUDA edit that lands in

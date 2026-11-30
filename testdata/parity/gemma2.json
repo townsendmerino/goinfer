@@ -5,7 +5,8 @@
     "quant"
   ],
   "own": [
-    "internal/runtime/families/gemma12.go"
+    "internal/runtime/families/gemma12.go",
+    "decoder/config/config_gemma12.go"
   ],
   "programs": [
     "testdata/gemma2-hd-tiny",

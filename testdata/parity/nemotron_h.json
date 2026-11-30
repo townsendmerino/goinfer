@@ -8,7 +8,8 @@
   "own": [
     "internal/runtime/cpuengine/forward_nemotron.go",
     "internal/runtime/families/arch_nemotron_h.go",
-    "internal/runtime/wbuild/gguf_build_nemotron.go"
+    "internal/runtime/wbuild/gguf_build_nemotron.go",
+    "decoder/config/config_nemotron.go"
   ],
   "programs": [
     "testdata/nemotron-tiny",

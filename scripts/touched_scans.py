@@ -205,6 +205,8 @@ SCANS = [
                                                                 "decoder/selftestdata/*", "internal/vision/testdata/*")),
     # VK2's census: each family's own list covers its registry adapter's file and the arch_*.go files it reaches.
     Scan("decoder", "TestParityManifest_adapterFilesOwned", NT("decoder", "internal/runtime/families") + F("testdata/parity/*.json")),
+    # Each family's key covers the decoder/config/config_<family>.go files its adapter reaches; no shared set holds one that only some reach.
+    Scan("decoder", "TestParityManifest_configFilesOwned", NT("decoder", "decoder/config", "internal/runtime/families") + F("testdata/parity/*.json")),
     # VK2's forward census: every file the forward reaches is in a hash set or an own list.
     Scan("decoder", "TestParityManifest_coreClosed", NT("decoder", "internal/runtime/cpuengine") + F("testdata/parity/*.json")),
     Scan("decoder", "TestParityManifest_loadersClosed", NT("decoder", "decoder/quant", "decoder/config", "internal/runtime/families", "internal/runtime/wbuild") + F("testdata/parity/*.json")),
