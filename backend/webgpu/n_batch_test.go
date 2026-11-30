@@ -8,6 +8,7 @@ import (
 	"go/printer"
 	"go/token"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -134,4 +135,190 @@ func TestGPU_deviceBoundaryErrorsAreNotDropped(t *testing.T) {
 	if strings.Count(rs, "return nil, rd.resetErr") < 2 {
 		t.Error("resetErr is recorded but not surfaced by both Forward and ForwardN")
 	}
+}
+
+// modelInterfaces are the narrow model interfaces this package declares; every method of each must be called, in production
+// code, on a value of one of them.
+var modelInterfaces = []string{"residentModel", "slotModel"}
+
+// TestResidentModel_everyMethodIsCalled holds residentModel (and slotModel, which it embeds) to the honest list: it fails on a
+// method that no production code in this package calls on a value of either interface. Such a value is a parameter typed as
+// one, the build's field (bs.m, a *webgpuBuild's m), or a local assigned from that field.
+func TestResidentModel_everyMethodIsCalled(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var files []*ast.File
+	for _, e := range entries {
+		n := e.Name()
+		if !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+			continue
+		}
+		af, err := parser.ParseFile(fset, n, nil, 0)
+		if err != nil {
+			t.Fatalf("parse %s: %v", n, err)
+		}
+		files = append(files, af)
+	}
+	declared, uncalled := uncalledModelMethods(files)
+	for _, name := range modelInterfaces {
+		if len(declared[name]) == 0 {
+			t.Fatalf("no methods found for interface %s: this guard is watching nothing", name)
+		}
+	}
+	if len(declared["residentModel"]) <= len(declared["slotModel"]) {
+		t.Fatalf("residentModel has %d methods, slotModel %d: residentModel should embed slotModel and add its own",
+			len(declared["residentModel"]), len(declared["slotModel"]))
+	}
+	for _, m := range uncalled {
+		t.Errorf("%s is declared on a model interface but no production code calls it through one: drop it", m)
+	}
+}
+
+// TestResidentModel_scanGoesRed is the scan's plant: a declared method nobody calls is reported, and one called through each
+// kind of value (a parameter, bs.m, a local from bs.m) is not.
+func TestResidentModel_scanGoesRed(t *testing.T) {
+	const src = `package webgpu
+type slotModel interface { A() int }
+type residentModel interface {
+	slotModel
+	B() int
+	C() int
+	D() int
+	Unused() int
+}
+type webgpuBuild struct{ m residentModel }
+func f(m slotModel) int { return m.A() }
+func (bs *webgpuBuild) g() int { x := bs.m; return x.B() + bs.m.C() }
+func h(m residentModel) { _ = func() int { return m.D() } }
+type other struct{}
+func (other) Unused() int { return 0 }
+func k(o other) int { return o.Unused() }
+`
+	af, err := parser.ParseFile(token.NewFileSet(), "plant.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, uncalled := uncalledModelMethods([]*ast.File{af})
+	if !slices.Equal(uncalled, []string{"residentModel.Unused"}) {
+		t.Fatalf("plant: uncalled = %v, want [residentModel.Unused]", uncalled)
+	}
+}
+
+// uncalledModelMethods returns each model interface's method set (embedded interfaces expanded) and the methods, as
+// "Interface.Method", that no call in files makes on a model-interface value.
+func uncalledModelMethods(files []*ast.File) (declared map[string][]string, uncalled []string) {
+	own := map[string][]string{}
+	embeds := map[string][]string{}
+	for _, af := range files {
+		ast.Inspect(af, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok || !slices.Contains(modelInterfaces, ts.Name.Name) {
+				return true
+			}
+			it, ok := ts.Type.(*ast.InterfaceType)
+			if !ok {
+				return true
+			}
+			for _, f := range it.Methods.List {
+				if len(f.Names) == 0 {
+					if id, ok := f.Type.(*ast.Ident); ok {
+						embeds[ts.Name.Name] = append(embeds[ts.Name.Name], id.Name)
+					}
+					continue
+				}
+				for _, nm := range f.Names {
+					own[ts.Name.Name] = append(own[ts.Name.Name], nm.Name)
+				}
+			}
+			return false
+		})
+	}
+	declared = map[string][]string{}
+	for _, name := range modelInterfaces {
+		declared[name] = append(declared[name], own[name]...)
+		for _, e := range embeds[name] {
+			declared[name] = append(declared[name], own[e]...)
+		}
+	}
+
+	isModelType := func(e ast.Expr) bool {
+		id, ok := e.(*ast.Ident)
+		return ok && slices.Contains(modelInterfaces, id.Name)
+	}
+	isBuildType := func(e ast.Expr) bool {
+		if st, ok := e.(*ast.StarExpr); ok {
+			e = st.X
+		}
+		id, ok := e.(*ast.Ident)
+		return ok && id.Name == "webgpuBuild"
+	}
+	called := map[string]bool{}
+	for _, af := range files {
+		for _, d := range af.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			models, builds := map[string]bool{}, map[string]bool{}
+			addParams := func(fl *ast.FieldList) {
+				if fl == nil {
+					return
+				}
+				for _, f := range fl.List {
+					for _, nm := range f.Names {
+						if isModelType(f.Type) {
+							models[nm.Name] = true
+						}
+						if isBuildType(f.Type) {
+							builds[nm.Name] = true
+						}
+					}
+				}
+			}
+			addParams(fd.Recv)
+			addParams(fd.Type.Params)
+			isBuildField := func(e ast.Expr) bool {
+				se, ok := e.(*ast.SelectorExpr)
+				if !ok || se.Sel.Name != "m" {
+					return false
+				}
+				id, ok := se.X.(*ast.Ident)
+				return ok && builds[id.Name]
+			}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.FuncLit:
+					addParams(n.Type.Params)
+				case *ast.AssignStmt:
+					if len(n.Lhs) == len(n.Rhs) {
+						for i, r := range n.Rhs {
+							if id, ok := n.Lhs[i].(*ast.Ident); ok && isBuildField(r) {
+								models[id.Name] = true
+							}
+						}
+					}
+				case *ast.CallExpr:
+					se, ok := n.Fun.(*ast.SelectorExpr)
+					if !ok {
+						return true
+					}
+					if id, ok := se.X.(*ast.Ident); (ok && models[id.Name]) || isBuildField(se.X) {
+						called[se.Sel.Name] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for _, name := range modelInterfaces {
+		for _, m := range own[name] {
+			if !called[m] {
+				uncalled = append(uncalled, name+"."+m)
+			}
+		}
+	}
+	return declared, uncalled
 }
