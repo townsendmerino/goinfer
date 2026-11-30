@@ -62,8 +62,9 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	defer st.Close()
 	// needCanonical=true: the writer chooses what to emit from canonical bytes in RAM, per layer, exactly as
 	// StreamTranscodeGGUF builds them. With a sink the build keeps nothing else in RAM (repackForDecode).
-	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx))
-	if _, err := wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, &wr.StreamWriter, id, nil, wbuildHooks()); err != nil {
+	h := wbuildHooks(wbuild.LoadSeamsOf(ctx))
+	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx), h)
+	if _, err := wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, &wr.StreamWriter, id, nil, h); err != nil {
 		return wr.N, err
 	}
 	var crc [4]byte

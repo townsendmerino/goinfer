@@ -128,6 +128,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `SidecarFor`: a planner's stand-in for the sidecar a load would build first: the weights in that sidecar's layout, the host copy as it maps them
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
 - `planResidency`: FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything
+- `seams`: test seams read while the weights are built and priced; a loaded model runs whatever was built
 
 ## Kinds of cache state × lifecycle paths
 

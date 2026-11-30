@@ -2,6 +2,7 @@ package decoder
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -26,10 +27,7 @@ const b27Tiny = "../testdata/nemotron-tiny"
 // b27Load loads nemotron-tiny at quant, with the f32 projections kept when keepF32 (the f32 arm, and the plant).
 func b27Load(t *testing.T, quant string, keepF32 bool) *Model {
 	t.Helper()
-	prev := mambaKeepF32ForTest
-	mambaKeepF32ForTest = keepF32
-	defer func() { mambaKeepF32ForTest = prev }()
-	m, err := Load(b27Tiny, Options{Quant: quant})
+	m, err := Load(b27Tiny, Options{Quant: quant, seams: &loadSeams{MambaKeepF32: keepF32}})
 	if err != nil {
 		t.Fatalf("load %s at %s: %v", b27Tiny, quant, err)
 	}
@@ -113,10 +111,29 @@ func b27SizeCheck(t *testing.T, m *Model) (got, lo, hi int, ok bool) {
 	return got, lo, hi, got >= lo && got <= hi
 }
 
+// TestB27_loadSeamsArePerLoad: two loads running at once, one keeping the Mamba projections f32 and one not, each hold what
+// their own Options asked for. The seam rides on the load, so concurrent tests that differ in it cannot see each other's.
+func TestB27_loadSeamsArePerLoad(t *testing.T) {
+	t.Parallel()
+	for _, keepF32 := range []bool{true, false, true, false} {
+		t.Run(fmt.Sprintf("keepF32=%v", keepF32), func(t *testing.T) {
+			t.Parallel()
+			m := b27Load(t, "int4", keepF32)
+			for _, l := range b27MambaLayers(t, m) {
+				mw := m.w.Layers[l].Mamba
+				if _, _, _, isInt8 := mw.InQ.Int8(); isInt8 == keepF32 || (mw.InProj == nil) != isInt8 {
+					t.Fatalf("layer %d: asked keepF32=%v, holds int8 in_proj %v and an f32 copy %v", l, keepF32, isInt8, mw.InProj != nil)
+				}
+			}
+		})
+	}
+}
+
 // TestB27_bundleHoldsInt8MambaProjections: an int4 nemotron-tiny holds both projections of every Mamba layer as int8 (and
 // no f32 copy), its .giw round-trips them so, and the bundle spends their int8 size on them. With the f32 copies kept (the
 // planted defect) the size check is red.
 func TestB27_bundleHoldsInt8MambaProjections(t *testing.T) {
+	t.Parallel()
 	m := b27Load(t, "int4", false)
 	for _, l := range b27MambaLayers(t, m) {
 		mw := m.w.Layers[l].Mamba
@@ -158,6 +175,7 @@ func TestB27_bundleHoldsInt8MambaProjections(t *testing.T) {
 // TestB27_int8MatchesTheUploadBefore: the int8 codes and row scales an int4 load holds, and its bundle round-trip, equal
 // linalg.QuantizeRowsInt8 of the f32 load's weights byte for byte: what metal/mamba.go and gpu/residency.go uploaded before.
 func TestB27_int8MatchesTheUploadBefore(t *testing.T) {
+	t.Parallel()
 	f := b27Load(t, "", false)
 	q := b27Load(t, "int4", false)
 	blob, err := SerializeWeights(q.w, "b27")
@@ -251,6 +269,7 @@ func b27Lockstep(t *testing.T, ref, got *Model, seed []int, steps int) (minCos f
 // TestB27_cpuFidelityTiny is B27's CPU fidelity bar on nemotron-tiny at int4: the int8-Mamba CPU against the f32-Mamba CPU,
 // 32 steps of greedy lockstep, min logit cosine >= 0.999 from position 2 and argmax agreement >= 30/32.
 func TestB27_cpuFidelityTiny(t *testing.T) {
+	t.Parallel()
 	ref := b27Load(t, "int4", true)
 	got := b27Load(t, "int4", false)
 	_, _, _, _, _, _, vocab := ref.Dims()
@@ -277,10 +296,7 @@ func TestB27_cpuFidelitySlice(t *testing.T) {
 		t.Skipf("no slice at %s", path)
 	}
 	load := func(keepF32 bool) *Model {
-		prev := mambaKeepF32ForTest
-		mambaKeepF32ForTest = keepF32
-		defer func() { mambaKeepF32ForTest = prev }()
-		m, err := Load(path, Options{Quant: "int4", ResidentContext: 64})
+		m, err := Load(path, Options{Quant: "int4", ResidentContext: 64, seams: &loadSeams{MambaKeepF32: keepF32}})
 		if err != nil {
 			t.Fatalf("load the slice (f32 Mamba %v): %v", keepF32, err)
 		}

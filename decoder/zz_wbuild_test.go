@@ -32,12 +32,12 @@ func loadFusedExperts(st *embed.SafetensorsFile, gateUpName, downName string, nE
 	if sink != nil {
 		sw = &sink.StreamWriter
 	}
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return wbuild.LoadFusedExperts(st, gateUpName, downName, nExpert, inter, hidden, quant, needCanonical, skipRow4, sw, &h)
 }
 
 func fusedLayout(name string, shape []int, nExpert, a, b int) (bool, error) {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return wbuild.FusedLayout(name, shape, nExpert, a, b, &h)
 }
 
@@ -61,32 +61,32 @@ func repackForDecode(sink *giwWriter) bool {
 }
 
 func quantizeWM(w linalg.WeightMat, mode quantMode) linalg.WeightMat {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.QuantizeWM(w, mode)
 }
 
 func quantizeEmbedWM(w linalg.WeightMat, mode quantMode, needCanonical bool) linalg.WeightMat {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.QuantizeEmbedWM(w, mode, needCanonical)
 }
 
 func quantizeBatchedProjWM(w linalg.WeightMat, mode quantMode, needCanonical, skipRow4 bool) linalg.WeightMat {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.QuantizeBatchedProjWM(w, mode, needCanonical, skipRow4)
 }
 
 func quantizeLayerWM(w linalg.WeightMat, mode quantMode, needCanonical, skipRow4 bool) linalg.WeightMat {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.QuantizeLayerWM(w, mode, needCanonical, skipRow4)
 }
 
 func streamQuantized(rows, cols int, mode quantMode, rowInto func(r int, dst []float32) error) (linalg.WeightMat, error) {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.StreamQuantized(rows, cols, mode, rowInto)
 }
 
 func streamQuantizedEmbed(rows, cols int, mode quantMode, needCanonical, skipRow4 bool, stride, workers int, newReader func() rowReader) (linalg.WeightMat, error) {
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	return h.StreamQuantizedEmbed(rows, cols, mode, needCanonical, skipRow4, stride, workers, newReader)
 }
 
@@ -99,7 +99,7 @@ func buildWeightsFromGGUF(cfg *Config, arch *darch.Architecture, g *embed.GGUFFi
 	if sink != nil {
 		sw = &sink.StreamWriter
 	}
-	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, sw, id, abort, wbuildHooks())
+	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, sw, id, abort, wbuildHooks(nil))
 }
 
 func tensorName(layer int, suffix string) string { return wbuild.TensorName(layer, suffix) }

@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19543 -- lowered by the matmul backend extensions becoming aliases of cpuengine's (decoder/backend.go)
+lines 19539 -- lowered by the weight build's test seams moving onto wbuild.LoadSeams (decoder/weights.go)
 model_methods 336 -- lowered by deleting two Model test hooks no test called (PrefillLogitsAudioForTest, PrefillLogitsVLCausalSpansForTest)
 model_knot_lines 7688 -- lowered by the same two Model test hooks

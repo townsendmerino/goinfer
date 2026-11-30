@@ -368,7 +368,7 @@ func measureBytesPerElem(q quantMode) float64 {
 		// q4k: Q4_K tensors are 4.5 bpw like int4, the rest int8 — int4 is its lower bound too.
 		probe = quantInt4
 	}
-	h := wbuildHooks()
+	h := wbuildHooks(nil)
 	wm := h.QuantizeWM(linalg.WrapF32(f32, n, n), probe)
 	if b := wbuild.WMBytes(&wm); b > 0 {
 		return float64(b) / float64(n*n)
@@ -390,10 +390,10 @@ func estimateGGUFWeightBytes(path string, q quantMode) int64 {
 // estimateGGUFWeightBreakdown is estimateGGUFWeightBytes plus the share of it that is routed-expert
 // weight (GGUF names carry "_exps"; the small per-expert bias tables are left out).
 func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64) {
-	return estimateGGUFWeightBreakdownWith(path, q, false)
+	return estimateGGUFWeightBreakdownWith(path, q, false, nil)
 }
 
-func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool) (total, experts int64) {
+func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool, seams *loadSeams) (total, experts int64) {
 	g, err := OpenGGUFMmap(path)
 	if err != nil {
 		return 0, 0 // unknown ⇒ proceed
@@ -401,7 +401,7 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool) (
 	defer g.Close()
 	// q4k prices each tensor at what its load keeps: a dense projection stored as Q4_K at its own super-blocks
 	// (q4kKeptBytes), every other matrix at int8 W8A8, which q4k makes of them (streamQuantizedRow4).
-	r := fitRates(q)
+	r := fitRates(q, seams)
 	price := q
 	if q == quantQ4K && !q4kAsInt4 {
 		price = quantInt8I8
@@ -412,9 +412,11 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool) (
 	return fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
 }
 
-// fitRates are the per-element prices of q's load, measured through the loader's quantizer. Matrix is left for the caller to set.
-func fitRates(q quantMode) fit.Rates {
-	r := fit.Rates{MambaProjInt8: func() bool { h := wbuildHooks(); return h.MambaProjInt8(q) }(), MLAProjInt8: func() bool { h := wbuildHooks(); return h.MLAProjInt8(q) }()}
+// fitRates are the per-element prices of q's load under seams (nil in production), measured through the loader's quantizer.
+// Matrix is left for the caller to set.
+func fitRates(q quantMode, seams *loadSeams) fit.Rates {
+	h := wbuildHooks(seams)
+	r := fit.Rates{MambaProjInt8: h.MambaProjInt8(q), MLAProjInt8: h.MLAProjInt8(q)}
 	if r.MambaProjInt8 || r.MLAProjInt8 {
 		r.Int8 = quantBytesPerElem(quantInt8I8)
 	}
@@ -447,12 +449,17 @@ func q4kKeptBytes(g *embed.GGUFFile, name string, dims []int) (float64, bool) {
 // design treats as worse than not pricing at all. Element counts do not depend on the on-disk dtype, and are priced at the REQUESTED load
 // quant, as estimateGGUFWeightBytes does.
 func estimateSafetensorsWeightBytes(dir string, q quantMode) int64 {
+	return estimateSafetensorsWeightBytesWith(dir, q, nil)
+}
+
+// estimateSafetensorsWeightBytesWith is estimateSafetensorsWeightBytes priced under a load's seams.
+func estimateSafetensorsWeightBytesWith(dir string, q quantMode, seams *loadSeams) int64 {
 	st, err := openCheckpointMmap(dir)
 	if err != nil {
 		return 0 // unknown ⇒ proceed
 	}
 	defer st.Close()
-	r := fitRates(q)
+	r := fitRates(q, seams)
 	r.Matrix = quantBytesPerElem(q)
 	// The token embedding and LM head are held at q.Embedding() (int8 under int4), not at q.
 	r.Embedding = quantBytesPerElem(q.Embedding())
@@ -524,7 +531,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	if strings.HasSuffix(path, ".gguf") {
 		f.isGGUF = true
 		var expertBytes int64
-		f.weightBytes, expertBytes = estimateGGUFWeightBreakdown(path, quant)
+		f.weightBytes, expertBytes = estimateGGUFWeightBreakdownWith(path, quant, false, opts.seams)
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
 			f.cudaBuildBytes = peak
@@ -555,7 +562,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	// A safetensors directory (or any other non-.gguf path — .giw streamed-weights included):
 	// openCheckpointMmap/loadConfig fail cleanly on anything that is not a plain safetensors
 	// checkpoint, which is "unknown ⇒ proceed", same as every other unreadable source here.
-	f.weightBytes = estimateSafetensorsWeightBytes(path, quant)
+	f.weightBytes = estimateSafetensorsWeightBytesWith(path, quant, opts.seams)
 	cfg, cerr := loadConfig(os.DirFS(path), "config.json")
 	if cerr != nil {
 		return f

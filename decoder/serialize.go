@@ -38,8 +38,8 @@ type giwWriter struct {
 	wbuild.StreamWriter
 }
 
-func newGIWWriter(sink io.Writer, target GIWTarget, layerBudget int64, hooks wbuild.StreamTestHooks) *giwWriter {
-	w := &giwWriter{StreamWriter: *wbuild.NewStreamWriter(sink, target, layerBudget, hooks, wbuildHooks())}
+func newGIWWriter(sink io.Writer, target GIWTarget, layerBudget int64, hooks wbuild.StreamTestHooks, h wbuild.Hooks) *giwWriter {
+	w := &giwWriter{StreamWriter: *wbuild.NewStreamWriter(sink, target, layerBudget, hooks, h)}
 	w.InitHeadTable()
 	return w
 }

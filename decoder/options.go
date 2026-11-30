@@ -220,6 +220,9 @@ type Options struct {
 	// planResidency is set only by FitQuery's open of a .giw and by PlanResidentLoad: withResidency builds nothing, so the caller
 	// can ask the backend what its build would decide (ResidencyPricer).
 	planResidency bool
+
+	// seams are the weight build's test seams (loadSeams), nil in every production load.
+	seams *loadSeams
 }
 
 // Validate checks the stringly-typed knobs against their allowed values, so an
