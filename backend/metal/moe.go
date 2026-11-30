@@ -118,6 +118,10 @@ type moeResident struct {
 
 	// alias is the weight aliaser (nil when GOINFER_METAL_ALIAS=0 or the model is not .giw-mapped); buildResident sets it before the layer loop.
 	alias *weightAlias
+
+	// stageBeforeHits is a test seam, false in production: true reads a layer's misses before any of its experts is committed,
+	// phase 2 in one command buffer (forwardLogitsMoEPaged).
+	stageBeforeHits bool
 }
 
 // errPagedExpertsNotInt4 is the expert cache's decline for experts it cannot stage. Paging copies each expert's int4
@@ -595,9 +599,18 @@ func (mo *moeResident) biasIdx() Buffer { return mo.rIdx }
 // pool row's bytes equal the stacked buffer's rows for that expert (see buildMoELayer's stage fn). Mirrors
 // gemma4_moe.go's encodeG4Phase2Paged.
 func (r *resident) encodeMoEExpertsPaged(e *Encoder, L *residLayer, pool *expertPool) {
+	r.encodeMoERoutedPaged(e, L, pool, 0, r.moe.k)
+	// Paging is never used by prefill (its own tiny/simple scope), so this stays hardcoded to
+	// r.x — unlike encodeMoEExperts' non-paged twin, there is no second caller to parameterize for.
+	r.encodeMoESharedExpert(e, L, r.x)
+}
+
+// encodeMoERoutedPaged encodes the routed experts in selection slots [from, to) out of the layer's pool, each adding into r.x
+// in slot order; a caller that splits a layer's experts across command buffers keeps that order.
+func (r *resident) encodeMoERoutedPaged(e *Encoder, L *residLayer, pool *expertPool, from, to int) {
 	mo := r.moe
 	ml := L.moe
-	for j := 0; j < mo.k; j++ {
+	for j := from; j < to; j++ {
 		e.DispatchTG(mo.pGU, rowsGrid(2*mo.inter, mo.guR), 256, r.H*2, pool.guW, pool.guS, r.mq, r.mSc, r.gu, r.uH, mo.slotIdx, mo.uSlot[j], mo.uInter2)
 		if mo.isGptOss {
 			// mo.rIdx, not slotIdx: this kernel's idx feeds ONLY biasOff, and the gate/up bias
@@ -610,9 +623,6 @@ func (r *resident) encodeMoEExpertsPaged(e *Encoder, L *residLayer, pool *expert
 			e.DispatchTG(mo.pDownWacc, rowsGrid(r.H, mo.downR), 256, mo.inter*2, pool.dW, pool.dS, r.dq, r.dSc, r.x, mo.uInter, mo.slotIdx, mo.rWgt, mo.uSlot[j], r.uH)
 		}
 	}
-	// Paging is never used by prefill (its own tiny/simple scope), so this stays hardcoded to
-	// r.x — unlike encodeMoEExperts' non-paged twin, there is no second caller to parameterize for.
-	r.encodeMoESharedExpert(e, L, r.x)
 }
 
 // encodeMoESharedExpert is the always-on shared expert (Qwen2-MoE gated / GLM ungated) — never
@@ -628,11 +638,29 @@ func (r *resident) encodeMoESharedExpert(e *Encoder, L *residLayer, dst Buffer) 
 		if mo.sharedUngated {
 			r.gemvExt(e, gemvExtKResid, r.H, mo.sharedInter, ml.shDW, ml.shDS, r.dq, r.dSc, dst, mo.uSharedInter) // dst += down
 		} else {
-			r.gemvExt(e, gemvExtKCoal, r.H, mo.sharedInter, ml.shDW, ml.shDS, r.dq, r.dSc, mo.shDown, mo.uSharedInter) // down → scratch
-			e.Dispatch(mo.pRouter, 32, 32, ml.shGateW, r.mq, r.mSc, mo.shGl, r.uH)                                     // gate logit (1 row)
-			e.Dispatch(mo.pSharedGate, r.H, 256, dst, mo.shDown, mo.shGl)                                              // dst += sigmoid(gl)*down
+			r.encodeMoESharedGated(e, L)
+			e.Dispatch(mo.pSharedGate, r.H, 256, dst, mo.shDown, mo.shGl) // dst += sigmoid(gl)*down
 		}
 	}
+}
+
+// encodeMoESharedGated is a gated shared expert's own compute from its SwiGLU on: the down projection into mo.shDown and the
+// gate logit into mo.shGl, neither touching the residual; mo.pSharedGate adds the two into it.
+func (r *resident) encodeMoESharedGated(e *Encoder, L *residLayer) {
+	mo := r.moe
+	ml := L.moe
+	r.gemvExt(e, gemvExtKCoal, r.H, mo.sharedInter, ml.shDW, ml.shDS, r.dq, r.dSc, mo.shDown, mo.uSharedInter) // down → scratch
+	e.Dispatch(mo.pRouter, 32, 32, ml.shGateW, r.mq, r.mSc, mo.shGl, r.uH)                                     // gate logit (1 row)
+}
+
+// encodeMoESharedPre is a gated shared expert up to the residual add: gate|up, SwiGLU, down into mo.shDown, the gate logit into
+// mo.shGl. It reads only the layer's normed input, so it may run before the routed experts; mo.pSharedGate then adds it.
+func (r *resident) encodeMoESharedPre(e *Encoder, L *residLayer) {
+	mo := r.moe
+	ml := L.moe
+	r.gemvExt(e, gemvExtKSA, 2*mo.sharedInter, r.H, ml.shGuW, ml.shGuS, r.mq, r.mSc, r.gu, r.uH)
+	e.Dispatch(r.pSw, 256, 256, r.gu, r.gu.At(mo.sharedInter*4), r.dq, r.dSc, mo.uSharedInter, r.uAct)
+	r.encodeMoESharedGated(e, L)
 }
 
 // forwardLogitsMoEPaged is the SYNCHRONOUS expert-paging decode for the generic MoE shape (the
@@ -716,17 +744,45 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				ids[j] = int(idx[j])
 			}
 			p.idxCoordNanos += time.Since(c0).Nanoseconds()
+			pool := L.moe.pool
+			// Every routed expert's slot, before any read (claimBatch), so the GPU can be told where each one is: a small
+			// host-to-device write, not a re-encode (moeResident.slotIdx).
+			claim := pool.claimBatch(ids)
+			moIdx := mo.slotIdx.U32s()
+			for j, s := range claim.Slots {
+				moIdx[j] = uint32(expertPoolSlotForTest(s, len(pool.slotExpert)))
+			}
+			// The experts ahead of the layer's first miss in slot order, and a gated shared expert's own compute, run while the
+			// misses are read: they read only slots this batch hits, and every addition into r.x keeps the order a single
+			// phase 2 has, so the output is the same bits.
+			from, split := 0, false
+			if async && len(claim.Misses) > 0 && !mo.stageBeforeHits {
+				from = claim.Misses[0].Index
+				shared := mo.sharedInter > 0 && !mo.sharedUngated
+				if from > 0 || shared {
+					w := time.Now()
+					ea := r.q.BeginNP()
+					if r.residency != (ResidencySet{}) {
+						ea.UseResidencySet(r.residency)
+					}
+					if shared {
+						r.encodeMoESharedPre(ea, L)
+					}
+					r.encodeMoERoutedPaged(ea, L, pool, 0, from)
+					ea.FinishEncoding()
+					ea.Commit()
+					pending = append(pending, ea)
+					split = true
+					p.p2EarlyExps += int64(from)
+					p.p2EarlyBufs++
+					p.p2WallNanos += time.Since(w).Nanoseconds()
+				}
+			}
 			s0 := time.Now()
 			// Stage every miss in this token's top-k concurrently instead of one pread at queue depth 1 per expert
-			// (ensureResidentBatch's comment says why that is safe).
-			slots := L.moe.pool.ensureResidentBatch(ids)
+			// (stageClaimed's comment says why that is safe).
+			pool.stageClaimed(claim)
 			p.stageWallNanos += time.Since(s0).Nanoseconds()
-			// Tell the GPU which pool row holds each routed expert: a small host-to-device write, not a re-encode
-			// (moeResident.slotIdx).
-			moIdx := mo.slotIdx.U32s()
-			for j, s := range slots {
-				moIdx[j] = uint32(expertPoolSlotForTest(s.slot, len(L.moe.pool.slotExpert)))
-			}
 			w2 := time.Now()
 			var e2 *Encoder // phase 2: experts from slots (+ shared expert)
 			if async {
@@ -737,7 +793,16 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			if r.residency != (ResidencySet{}) { // per-encoder attach, phase 2 only
 				e2.UseResidencySet(r.residency)
 			}
-			r.encodeMoEExpertsPaged(e2, L, L.moe.pool)
+			if split {
+				r.encodeMoERoutedPaged(e2, L, pool, from, mo.k)
+				if mo.sharedInter > 0 && !mo.sharedUngated {
+					e2.Dispatch(mo.pSharedGate, r.H, 256, r.x, mo.shDown, mo.shGl) // r.x += sigmoid(gl)*down
+				} else {
+					r.encodeMoESharedExpert(e2, L, r.x)
+				}
+			} else {
+				r.encodeMoEExpertsPaged(e2, L, pool)
+			}
 			enc2 := time.Now()
 			if async {
 				e2.FinishEncoding()
