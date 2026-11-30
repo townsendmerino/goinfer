@@ -1,4 +1,4 @@
-package decoder
+package cpuengine
 
 import (
 	"math"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestSoftmaxF32(t *testing.T) {
-	got := softmaxF32([]float32{1, 2, 3})
+	got := SoftmaxF32([]float32{1, 2, 3})
 	// Reference softmax.
 	var sum float64
 	exp := make([]float64, 3)
@@ -29,17 +29,17 @@ func TestSoftmaxF32(t *testing.T) {
 
 func TestTopK(t *testing.T) {
 	// Descending by value; indices track the original positions.
-	idx, val := topK([]float32{0.1, 0.5, 0.2, 0.9, 0.3}, 2)
+	idx, val := TopK([]float32{0.1, 0.5, 0.2, 0.9, 0.3}, 2)
 	if len(idx) != 2 || idx[0] != 3 || idx[1] != 1 {
-		t.Errorf("topK idx = %v, want [3 1]", idx)
+		t.Errorf("TopK idx = %v, want [3 1]", idx)
 	}
 	if val[0] != 0.9 || val[1] != 0.5 {
-		t.Errorf("topK val = %v, want [0.9 0.5]", val)
+		t.Errorf("TopK val = %v, want [0.9 0.5]", val)
 	}
 
 	// k == n returns every index, still sorted descending.
-	idx2, _ := topK([]float32{0.3, 0.1, 0.2}, 3)
+	idx2, _ := TopK([]float32{0.3, 0.1, 0.2}, 3)
 	if len(idx2) != 3 || idx2[0] != 0 || idx2[1] != 2 || idx2[2] != 1 {
-		t.Errorf("topK(all) idx = %v, want [0 2 1]", idx2)
+		t.Errorf("TopK(all) idx = %v, want [0 2 1]", idx2)
 	}
 }
