@@ -253,9 +253,9 @@ func metalContextNote(m residentModel, fit decoder.MetalFit, ctx, slots int) str
 	return fit.Why
 }
 
-// metalCtxFloor is the shortest context shrinkCtxToFit gives a model before the guard declines: an image turn (Gemma 3's
-// 256 soft tokens, a few hundred of text) and some conversation fit.
-const metalCtxFloor = 2048
+// metalCtxFloor is the shortest context shrinkCtxToFit gives a model before the guard declines (memprice.MetalCtxShrinkFloor,
+// which fit's plan of the load shrinks to too).
+const metalCtxFloor = memprice.MetalCtxShrinkFloor
 
 // shrinkCtxToFit halves an unpinned resident context, down to metalCtxFloor, until the memory guard passes (the
 // context gives way before the resident declines; an explicit -ctx never does), recording it as plan.ceil. It reports

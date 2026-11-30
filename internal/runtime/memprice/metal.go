@@ -28,6 +28,10 @@ const (
 // capped by it. Raise it only on a measurement that moves the cliff.
 const MetalAutoMoESlotsMax = 64
 
+// MetalCtxShrinkFloor is the shortest context a Metal build halves an unpinned context to before its memory guard declines the
+// load: an image turn (Gemma 3's 256 soft tokens, a few hundred of text) and some conversation fit.
+const MetalCtxShrinkFloor = 2048
+
 // MetalWindowBlocksFor returns the 64-row blocks one slot's window group holds when bounded.
 func MetalWindowBlocksFor(window int) int {
 	return (window-1+max(MetalKVWindowKeep, MetalKVWindowPass)+kvmgr.BlockRows-1)/kvmgr.BlockRows + MetalKVWindowSlack

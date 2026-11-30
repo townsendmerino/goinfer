@@ -77,18 +77,16 @@ type MetalLoad struct {
 	Fit     MetalFit // MetalFitCtx's answer for an unpinned context; the zero value for a pinned one
 }
 
-// MetalLoadPlan is what a Metal load of m costs on free bytes, priced as the build's guard prices it (backend/metal's
-// resolveMetalCtxCap and metalKVSlots). An unpinned context is MetalFitCtx's; a pinned one past the model's window is the window.
-// A routed MoE whose experts do not fit resident is planned as the build takes it: paged, at the context a paged load takes, when
-// the load asks for the cache or leaves --moe-cache-experts at its default (MoECacheExpertsDefault), and declined otherwise.
-// The guard's fixed need adds the raised block tables of every slot asked, and each slot kept after the first costs its KV at the
-// context and its recurrent state; the build keeps the most slots, up to MetalKVSlotsWanted, that fit. Plan prices one slot, so
-// the rest are ExtraBytes, as fit.PlanRequest.KVSlots' contract asks of a multi-slot caller. An expert cache the build sizes
-// itself is sized beside one KV slot, and the further slots take what is left, so its slot count stands and they are priced
-// beside it.
+// MetalLoadPlan is what a Metal load of m costs on free bytes, planned in the build's order (backend/metal's residentPreBuild and
+// metalKVSlots) and priced as its guard prices it. The context is MetalFitCtx's, or a pinned one clamped to the model's window; an
+// unpinned one the guard refuses is halved, down to memprice.MetalCtxShrinkFloor, before anything else gives. A routed MoE whose
+// experts still do not fit resident pages them, with the same shrink, when the load asks for the cache or leaves
+// --moe-cache-experts at its default (MoECacheExpertsDefault), and declines otherwise. All of that is decided beside one KV slot;
+// then the build keeps the most slots, up to MetalKVSlotsWanted, whose KV and recurrent state fit beside it with the raised block
+// tables of every slot asked, and never revisits the placement, so those bytes are priced beside it (Further) rather than planned.
 func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 	want := m.MetalKVSlotsWanted()
-	planAt := func(paged bool) (MetalFit, PlanRequest, Plan) {
+	planAt := func(paged bool) (MetalFit, Plan, bool) {
 		r := req
 		var f MetalFit
 		if !r.CtxPinned {
@@ -97,19 +95,31 @@ func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 		} else if w := m.Config().MaxPositions; w > 0 && r.Ctx > w {
 			r.Ctx = w
 		}
-		return f, r, m.Plan("metal", free, r)
+		fits := func(p Plan) bool {
+			return p.Placement == PlacementResident || paged && p.Placement == PlacementExpertCached
+		}
+		p := m.Plan("metal", free, r)
+		for c := r.Ctx; !fits(p) && !req.CtxPinned && c > memprice.MetalCtxShrinkFloor; {
+			c = max(c/2, memprice.MetalCtxShrinkFloor)
+			s := r
+			s.Ctx = c
+			if q := m.Plan("metal", free, s); fits(q) {
+				p = q
+			}
+		}
+		return f, p, fits(p)
 	}
 	asked := req.Slots > 0 || m.MoECacheExperts()
-	f, at, p := planAt(asked)
-	if p.Placement == PlacementExpertCached && !asked {
+	f, p, ok := planAt(asked)
+	if _, _, isMoE := m.moeGeometry(); !ok && !asked && isMoE {
 		if !m.MoECacheExpertsDefault() {
 			p = Plan{Backend: "metal", FreeBytes: free, Placement: PlacementDecline, Reason: "every expert resident does not fit, and " +
-				"--moe-cache-experts=false keeps the load from paging them, so it declines to the CPU (paged: " + p.Reason + ")"}
+				"--moe-cache-experts=false keeps the load from paging them, so it declines to the CPU"}
 			return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
 		}
-		f, at, p = planAt(true)
+		f, p, ok = planAt(true)
 	}
-	if p.Placement == PlacementDecline {
+	if !ok {
 		return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
 	}
 	raise, perSlot := m.MetalKVTableRaiseBytes(want, p.Ctx), m.MetalKVSlotBytes(p.Ctx)+p.StateBytes
@@ -118,13 +128,6 @@ func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 		n--
 	}
 	further := raise + int64(n-1)*perSlot
-	switch {
-	case further <= 0:
-	case p.Placement == PlacementExpertCached && req.Slots == 0:
-		p.ExtraBytes += further
-	default:
-		at.ExtraBytes += further
-		p = m.Plan("metal", free, at)
-	}
+	p.ExtraBytes += further
 	return MetalLoad{Plan: p, KVSlots: n, Further: further, Fit: f}
 }
