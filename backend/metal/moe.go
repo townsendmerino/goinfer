@@ -118,6 +118,29 @@ type moeResident struct {
 
 	// alias is the weight aliaser (nil when GOINFER_METAL_ALIAS=0 or the model is not .giw-mapped); buildResident sets it before the layer loop.
 	alias *weightAlias
+
+	// routeProbe and waitProbe are test seams on the paged decode; nil in production.
+	routeProbe *moeRouteProbe
+	waitProbe  func([]moeWait)
+}
+
+// moeWait is one paged layer's waited phase 1 as the paged decode ran it: the host times it committed the previous layer's phase
+// 2 (zero at the first paged layer) and its own phase 1 and came back from the wait, both buffers (their GPU times read once the
+// token's buffers are done), and how many misses the previous layer staged. waitProbe receives a token's waits at its end.
+type moeWait struct {
+	layer, prevMisses          int
+	p2Commit, p1Commit, p1Wake time.Time
+	p2, p1                     *Encoder
+}
+
+// moeRouteProbe makes the paged decode run each paged layer's own router a second time, on the residual the layer before it
+// left (layer 0's, on the embedding ahead of its phase 1), and hands that predicted route and the route the layer staged to rec
+// once the token's command buffers are done. The extra dispatches write only router scratch that the next phase 1 rewrites
+// before reading it, so the outputs are unchanged.
+type moeRouteProbe struct {
+	pred Buffer // nL*k u32: layer l's route from the residual before its phase 1
+	real []int  // nL*k: layer l's route, as staged
+	rec  func(real, pred []int)
 }
 
 // errPagedExpertsNotInt4 is the expert cache's decline for experts it cannot stage. Paging copies each expert's int4
@@ -676,6 +699,10 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	var pending []*Encoder
 	var dense *Encoder
+	var waits []moeWait
+	var lastP2 *Encoder
+	var lastP2Commit time.Time
+	prevMisses := 0
 	var w0 time.Time
 	closeDense := func() {
 		if dense == nil {
@@ -693,6 +720,10 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			closeDense()
 			w1 := time.Now()
 			e := r.q.Begin() // phase 1: mixer/attention + router -> rIdx/rWgt
+			if pr := mo.routeProbe; pr != nil && l == 0 {
+				r.encodeMoERouterWithX(e, L, r.x)
+				e.Dispatch(r.pCopyU32, mo.k, 32, mo.rIdx, pr.pred, mo.uK)
+			}
 			switch {
 			case L.delta != nil:
 				r.encodeDeltaNetMixer(e, L)
@@ -704,6 +735,9 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 			r.encodeMoERouter(e, L)
 			encDone := time.Now()
 			e.End()
+			if mo.waitProbe != nil {
+				waits = append(waits, moeWait{layer: l, prevMisses: prevMisses, p2Commit: lastP2Commit, p1Commit: encDone, p1Wake: time.Now(), p2: lastP2, p1: e})
+			}
 			r.recordExecErr(e.Err())
 			p.p1GpuNanos += int64((e.GPUEnd() - e.GPUStart()) * 1e9)
 			p.p1EncNanos += encDone.Sub(w1).Nanoseconds()
@@ -716,11 +750,16 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				ids[j] = int(idx[j])
 			}
 			p.idxCoordNanos += time.Since(c0).Nanoseconds()
+			if pr := mo.routeProbe; pr != nil {
+				copy(pr.real[l*mo.k:], ids)
+			}
 			s0 := time.Now()
 			// Stage every miss in this token's top-k concurrently instead of one pread at queue depth 1 per expert
 			// (ensureResidentBatch's comment says why that is safe).
+			st0 := L.moe.pool.stages
 			slots := L.moe.pool.ensureResidentBatch(ids)
 			p.stageWallNanos += time.Since(s0).Nanoseconds()
+			prevMisses = L.moe.pool.stages - st0
 			// Tell the GPU which pool row holds each routed expert: a small host-to-device write, not a re-encode
 			// (moeResident.slotIdx).
 			moIdx := mo.slotIdx.U32s()
@@ -738,10 +777,15 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 				e2.UseResidencySet(r.residency)
 			}
 			r.encodeMoEExpertsPaged(e2, L, L.moe.pool)
+			if pr := mo.routeProbe; pr != nil && l+1 < r.nL && r.layers[l+1].moe != nil && r.layers[l+1].moe.pool != nil {
+				r.encodeMoERouterWithX(e2, &r.layers[l+1], r.x)
+				e2.Dispatch(r.pCopyU32, mo.k, 32, mo.rIdx, pr.pred.At((l+1)*mo.k*4), mo.uK)
+			}
 			enc2 := time.Now()
 			if async {
 				e2.FinishEncoding()
 				e2.Commit()
+				lastP2, lastP2Commit = e2, time.Now()
 				pending = append(pending, e2)
 			} else {
 				e2.End()
@@ -767,6 +811,17 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 	}
 	if async {
 		arp.Drain()
+	}
+	if mo.waitProbe != nil {
+		mo.waitProbe(waits)
+	}
+	if pr := mo.routeProbe; pr != nil {
+		pu := pr.pred.U32s()
+		pred := make([]int, len(pr.real))
+		for i := range pred {
+			pred[i] = int(pu[i])
+		}
+		pr.rec(slices.Clone(pr.real), pred)
 	}
 	if r.pagedNoHead { // a prompt token: no logits wanted (ForwardEmbNoLogitsPipe)
 		return nil
