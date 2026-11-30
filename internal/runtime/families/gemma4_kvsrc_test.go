@@ -1,13 +1,12 @@
-package decoder
+package families
 
 import (
+	"testing"
+
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 )
 
-import "testing"
-
-// TestGemma4KVSrcAt_handDerived pins gemma4KVSrcAt (decoder/arch.go) — the shared cross-layer-KV
+// TestGemma4KVSrcAt_handDerived pins Architecture.Gemma4KVSrcAt (decoder/arch) — the shared cross-layer-KV
 // redirect the resident CUDA bridge (KVSrcAtResident) reads, and the same algorithm
 // forward_gemma4.go's own runLayersFromEmbedPLE closure computes independently — against
 // hand-traced expected values on a small, explicit layer_types config, not just "agrees with
@@ -35,9 +34,9 @@ func TestGemma4KVSrcAt_handDerived(t *testing.T) {
 		LayerTypes:       []string{"sliding_attention", "full_attention", "sliding_attention", "full_attention"},
 		SharedKVLayers:   2,
 	}
-	arch, _, err := families.Gemma4Architecture(cfg)
+	arch, _, err := Gemma4Architecture(cfg)
 	if err != nil {
-		t.Fatalf("families.Gemma4Architecture: %v", err)
+		t.Fatalf("Gemma4Architecture: %v", err)
 	}
 	want := []int{0, 1, 0, 1}
 	for i, w := range want {
@@ -69,9 +68,9 @@ func TestGemma4KVSrcAt_noSharing(t *testing.T) {
 		LayerTypes:       []string{"sliding_attention", "full_attention", "sliding_attention", "full_attention"},
 		SharedKVLayers:   0,
 	}
-	arch, _, err := families.Gemma4Architecture(cfg)
+	arch, _, err := Gemma4Architecture(cfg)
 	if err != nil {
-		t.Fatalf("families.Gemma4Architecture: %v", err)
+		t.Fatalf("Gemma4Architecture: %v", err)
 	}
 	for i := range 4 {
 		if got := arch.Gemma4KVSrcAt(i); got != i {

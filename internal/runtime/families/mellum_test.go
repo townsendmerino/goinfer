@@ -1,14 +1,14 @@
-package decoder
+package families
 
 import (
 	"encoding/json"
 	"errors"
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"io/fs"
 	"math"
 	"os"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // mellumConfigJSON is the architecture-relevant subset of
@@ -56,11 +56,11 @@ func mellumTestConfig(t *testing.T) *Config {
 // tables are checked against the HF-pinned golden.
 func TestResolveMellum(t *testing.T) {
 	cfg := mellumTestConfig(t)
-	arch, schema, err := resolveArchitecture(cfg)
+	arch, schema, err := Resolve(cfg)
 	if err != nil {
-		t.Fatalf("resolveArchitecture(mellum): %v", err)
+		t.Fatalf("Resolve(mellum): %v", err)
 	}
-	if arch.Name != "mellum" || schema != &families.MellumTensorSchema {
+	if arch.Name != "mellum" || schema != &MellumTensorSchema {
 		t.Fatalf("wrong adapter: name=%q", arch.Name)
 	}
 
@@ -124,7 +124,7 @@ func TestResolveMellum_rejectsBadConfig(t *testing.T) {
 	} {
 		cfg := mellumTestConfig(t)
 		mutate(cfg)
-		if _, _, err := resolveArchitecture(cfg); err == nil {
+		if _, _, err := Resolve(cfg); err == nil {
 			t.Errorf("%s: expected error, got nil", name)
 		}
 	}
@@ -142,7 +142,7 @@ type mellumRopeGolden struct {
 
 func loadMellumRopeGolden(t *testing.T) *mellumRopeGolden {
 	t.Helper()
-	raw, err := os.ReadFile("../testdata/mellum_rope_golden.json")
+	raw, err := os.ReadFile("../../../testdata/mellum_rope_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Log("no mellum_rope_golden.json — skipping RoPE-table check")
 		return nil

@@ -2211,7 +2211,10 @@
       "internal/runtime/wbuild"
     ],
     "internal/runtime/families": [
-      "decoder/config"
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
     ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
