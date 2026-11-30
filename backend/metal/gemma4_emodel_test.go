@@ -48,6 +48,9 @@ type eModelG1 struct {
 	metal                  [][]float32 // Metal's logits per position, for the bit-identity check on defect (5)
 }
 
+// eModelPLEDropToken plants defect (2) on the device model runEModelG1 loads (decoder.SetGemma4PLEDropTokenForTest).
+var eModelPLEDropToken bool
+
 func runEModelG1(t *testing.T) eModelG1 {
 	t.Helper()
 	if _, err := os.Stat(eModelDir); err != nil {
@@ -59,6 +62,7 @@ func runEModelG1(t *testing.T) eModelG1 {
 		t.Fatalf("load (metal int4): %v", err)
 	}
 	defer mg.Close()
+	decoder.SetGemma4PLEDropTokenForTest(mg, eModelPLEDropToken)
 	if err := program.Metal.Check(mg.Program()); err != nil || len(mg.FeaturesOutsideProgram()) > 0 {
 		t.Fatalf("metal declines the tiny E-model: %v, outside the program %v", err, mg.FeaturesOutsideProgram())
 	}
@@ -172,7 +176,7 @@ func TestGemma4EModel_plantedDefects(t *testing.T) {
 		set  func(bool)
 	}{
 		{"(1) PLE branch skipped", func(on bool) { g4SkipPLEForTest = on }},
-		{"(2) PLE token-identity term zeroed", decoder.SetGemma4PLEDropTokenForTest},
+		{"(2) PLE token-identity term zeroed", func(on bool) { eModelPLEDropToken = on }},
 		{"(3) shared-KV source one owning layer off", func(on bool) { g4KVSrcOffForTest = on }},
 		{"(4) one FFN width for the model", g4OneFFNWidth},
 		{"(6) layer scalar dropped", func(on bool) { g4DropLayerScalarForTest = on }},

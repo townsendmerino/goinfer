@@ -59,9 +59,9 @@ func TestConvWin_noSlabRetained(t *testing.T) {
 // (runLayersQwen35N) and 8 greedy decode steps after give the same logits with the window's rows copied as with the old slices.
 func TestConvWin_qwen35BitIdentical(t *testing.T) {
 	run := func(m *Model, sliceWin bool) [][]float32 {
-		prev := convWinSliceForTest
-		convWinSliceForTest = sliceWin
-		defer func() { convWinSliceForTest = prev }()
+		prev := m.seams.cpu.ConvWinSlice
+		m.seams.cpu.ConvWinSlice = sliceWin
+		defer func() { m.seams.cpu.ConvWinSlice = prev }()
 		_, _, _, _, _, _, vocab := m.Dims()
 		ids := make([]int, 40)
 		for i := range ids {

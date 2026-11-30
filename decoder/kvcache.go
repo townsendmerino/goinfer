@@ -1,8 +1,6 @@
 package decoder
 
 import (
-	"sync/atomic"
-
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
@@ -46,12 +44,8 @@ const (
 )
 
 var (
-	kvRoundF16ForTest, kvF16NewRowsF32ForTest, kvF16RingOffsetForTest bool
-	attnScoreStatsForTest                                             atomic.Pointer[attnScoreStats]
-	seamPlantForTest                                                  seamPlant
-	walkBatchPlantForTest                                             walkBatchPlant
-	g4traceHidden                                                     func(layer int, h []float32)
-	g4traceQKV                                                        func(layer int, q, k, v []float32)
+	g4traceHidden func(layer int, h []float32)
+	g4traceQKV    func(layer int, q, k, v []float32)
 )
 
 // KVCache holds the per-sequence CPU attention KV cache and recurrent mixer states.
@@ -71,6 +65,16 @@ func unwrapCache(c *KVCache) *cpuengine.Cache {
 		c.c.LoRALayers = nil
 	}
 	return &c.c
+}
+
+// cpuCache is unwrapCache with m's test seams stamped on the cache, so the forward reads them from the cache it is given.
+// Every CPU forward entry passes its cache through here.
+func (m *Model) cpuCache(c *KVCache) *cpuengine.Cache {
+	cc := unwrapCache(c)
+	if cc != nil {
+		cc.Seams = m.seams.cpu
+	}
+	return cc
 }
 
 // NewKVCache allocates an empty cache for a model with the given geometry.

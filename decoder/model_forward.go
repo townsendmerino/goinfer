@@ -24,20 +24,12 @@ func syncCPUHooks() {
 	cur := cpuengine.ActiveHooks()
 	ssmOn := ssmStopLayer >= 0
 	if cur != nil &&
-		cur.KVRoundF16 == kvRoundF16ForTest &&
-		cur.KVF16NewRowsF32 == kvF16NewRowsF32ForTest &&
-		cur.KVF16RingOffset == kvF16RingOffsetForTest &&
-		cur.ConvWinSlice == convWinSliceForTest &&
-		cur.Int4FloatAct == int4FloatActForTest &&
 		cur.CPUFusedGateUp == cpuFusedGateUp &&
 		cur.DeltaNetTiming == deltaNetTiming &&
 		cur.DecodeTiming == decodeTiming &&
 		cur.W4A8BatchEnabled == w4a8BatchEnabled &&
 		cur.W4A8PreOff == w4a8PreOff &&
 		cur.W4A8PreCalls == &w4a8PreCalls &&
-		cur.AttnScoreStats == &attnScoreStatsForTest &&
-		cur.SeamPlant == seamPlantForTest &&
-		cur.WalkBatchPlant == walkBatchPlantForTest &&
 		cur.SSMStopEnabled == ssmOn &&
 		cur.SSMStopLayer == ssmStopLayer &&
 		(cur.G4TraceHidden != nil) == (g4traceHidden != nil) &&
@@ -49,20 +41,12 @@ func syncCPUHooks() {
 	cpuHooksMu.Lock()
 	defer cpuHooksMu.Unlock()
 	h := &cpuengine.Hooks{
-		KVRoundF16:        kvRoundF16ForTest,
-		KVF16NewRowsF32:   kvF16NewRowsF32ForTest,
-		KVF16RingOffset:   kvF16RingOffsetForTest,
-		ConvWinSlice:      convWinSliceForTest,
-		Int4FloatAct:      int4FloatActForTest,
 		CPUFusedGateUp:    cpuFusedGateUp,
 		DeltaNetTiming:    deltaNetTiming,
 		DecodeTiming:      decodeTiming,
 		W4A8BatchEnabled:  w4a8BatchEnabled,
 		W4A8PreOff:        w4a8PreOff,
 		W4A8PreCalls:      &w4a8PreCalls,
-		AttnScoreStats:    &attnScoreStatsForTest,
-		SeamPlant:         seamPlantForTest,
-		WalkBatchPlant:    walkBatchPlantForTest,
 		SSMStopEnabled:    ssmOn,
 		SSMStopLayer:      ssmStopLayer,
 		G4TraceHidden:     g4traceHidden,
@@ -88,10 +72,15 @@ func (m *Model) cpuEngine() cpuengine.Engine {
 	if m.knobs != nil {
 		ks = m.knobs
 	}
+	var be cpuengine.Backend = m.be
+	if m.seams.int4FloatAct {
+		be = cpuengine.FloatActBackend{Backend: be}
+	}
 	return cpuengine.Engine{
 		W:                 m.w,
 		Prog:              m.prog,
-		Be:                m.be,
+		Be:                be,
+		Seams:             m.seams.cpu,
 		Knobs:             ks,
 		ActQuantGroup:     m.opts.ActQuantGroup,
 		ExactPrefill:      m.opts.ExactPrefill,
@@ -108,12 +97,12 @@ func (m *Model) program() *layerProgram {
 
 func (m *Model) runLayers(id int, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.RunLayers(id, unwrapCache(cache))
+	return e.RunLayers(id, m.cpuCache(cache))
 }
 
 func (m *Model) forward(id int, cache *KVCache) ([]float32, error) {
 	e := m.cpuEngine()
-	return e.Forward(id, unwrapCache(cache))
+	return e.Forward(id, m.cpuCache(cache))
 }
 
 func (m *Model) finalNorm(h []float32) {
@@ -135,7 +124,7 @@ func (m *Model) ForwardCapture(id int, cache *KVCache, layers []int) (logits []f
 	}
 	defer done()
 	e := m.cpuEngine()
-	logits, hidden, err = e.ForwardCapture(id, unwrapCache(cache), layers)
+	logits, hidden, err = e.ForwardCapture(id, m.cpuCache(cache), layers)
 	return logits, hidden, m.closeErr(context.Background(), err)
 }
 

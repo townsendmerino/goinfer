@@ -14,7 +14,7 @@
   "programs": [
     "testdata/mellum21-config"
   ],
-  "deps_hash": "sha256:7e51c422d35668a27f51008f5be24f59c807072f372c06f68e1750e66d2e420c",
+  "deps_hash": "sha256:7563f743805563d3dd11c5eacd1428846cccd7577de0f0eec233431fe619028c",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

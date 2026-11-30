@@ -62,7 +62,7 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 	if m.canBatchN(len(prompt)) {
 		cache := m.NewCache(len(prompt))
 		e := m.cpuEngine()
-		hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(prompt), unwrapCache(cache), false) // never fast: exact HF parity is the point
+		hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(prompt), m.cpuCache(cache), false) // never fast: exact HF parity is the point
 		if err != nil {
 			return nil, err
 		}
