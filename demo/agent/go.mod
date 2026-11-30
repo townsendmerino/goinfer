@@ -8,8 +8,8 @@ go 1.27.0
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.6.1
-	github.com/townsendmerino/goinfer v0.25.0
-	github.com/townsendmerino/goinfer/backend/webgpu v0.25.0
+	github.com/townsendmerino/goinfer v0.26.0
+	github.com/townsendmerino/goinfer/backend/webgpu v0.26.0
 )
 
 require (

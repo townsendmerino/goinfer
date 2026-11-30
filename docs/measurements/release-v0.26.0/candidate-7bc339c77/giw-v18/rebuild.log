@@ -1,0 +1,63 @@
+prequant built at 7bc339c77 with go version go1.27.4 linux/amd64 2026-11-28 13:03:43 PST
+== glm-air/GLM-4.5-Air-Q2_K.int4.giw from /home/francis/models/glm-air/GLM-4.5-Air-Q2_K.gguf quant=int4: start 2026-11-28 13:03:43 PST (need 62G, free 85G)
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 21:24.15
+	Maximum resident set size (kbytes): 31765468
+sizes: old 60743762744 new 60743762856 DIFFER
+over 100000 differing bytes; stopped
+differing bytes: 100001; first offsets: [9, 10, 69, 98, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1094]
+   replaced /home/francis/models/glm-air/GLM-4.5-Air-Q2_K.int4.giw 2026-11-28 13:25:09 PST; header:   v18 id=GLM-4.5-Air-Q2_K.gguf quant='' embedKind=2 rows/cols=(151552, 4096)
+== qwen3.6-35b-a3b-int4.giw from /home/francis/models/qwen3.6-35b-a3b-Q8_0.gguf quant=int4: start 2026-11-28 13:25:09 PST (need 24G, free 85G)
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:09.85
+	Maximum resident set size (kbytes): 4060596
+old v17 size 20046085520 payload@3776; new v18 size 20046086416 payload@4032; payload sizes 20046081744 vs 20046082384 DIFFER
+id same: True; quant label same: True
+config keys differing: ['attention_head_dim', 'goinfer_recommended_sampling', 'router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 1001 (over 1000; stopped); first payload offsets: [1019130044, 1019130060, 1019130062, 1019130064, 1019130065, 1019130066, 1019130067, 1019130068] (payload length 20046081744)
+   replaced /home/francis/models/qwen3.6-35b-a3b-int4.giw 2026-11-28 13:29:22 PST; header:   v18 id=qwen3.6-35b-a3b-Q8_0.gguf quant='' embedKind=2 rows/cols=(248320, 2048)
+== gemma4-26b-int4.giw from /home/francis/models/gemma-4-26b-a4b-it quant=int4: start 2026-11-28 13:29:22 PST (need 19G, free 84G)
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:11.71
+	Maximum resident set size (kbytes): 50772148
+old v17 size 14589787280 payload@3664; new v18 size 14589787536 payload@3920; payload sizes 14589783616 vs 14589783616 SAME
+id same: True; quant label same: True
+config keys differing: ['attention_head_dim', 'goinfer_recommended_sampling', 'router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 1001 (over 1000; stopped); first payload offsets: [768839157, 768839172, 768839173, 768839177, 768839178, 768839181, 768839182, 768839185] (payload length 14589783616)
+   replaced /home/francis/models/gemma4-26b-int4.giw 2026-11-28 13:31:38 PST; header:   v18 id=gemma-4-26b-a4b-it quant='' embedKind=2 rows/cols=(262144, 2816)
+== qwen15-w4a8-int4.giw from /home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf quant=int4: start 2026-11-28 13:31:38 PST (need 7G, free 83G)
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.68
+	Maximum resident set size (kbytes): 1064500
+old v17 size 1211493230 payload@2928; new v18 size 1211493342 payload@3040; payload sizes 1211490302 vs 1211490302 SAME
+id same: True; quant label same: True
+config keys differing: ['router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 4; first payload offsets: [1205539766, 1205539767, 1205539768, 1205539769] (payload length 1211490302)
+   replaced /home/francis/models/qwen15-w4a8-int4.giw 2026-11-28 13:31:50 PST; header:   v18 id=qwen2.5-coder-1.5b-instruct-q4_k_m.gguf quant='' embedKind=2 rows/cols=(151936, 1536)
+== qwen15-w4a8-int8.giw from /home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf quant=int8int8: start 2026-11-28 13:31:50 PST (need 7G, free 84G)
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.06
+	Maximum resident set size (kbytes): 1686996
+old v17 size 1787284334 payload@2928; new v18 size 1787284446 payload@3040; payload sizes 1787281406 vs 1787281406 SAME
+id same: True; quant label same: True
+config keys differing: ['router_expert_bias', 'router_score_function', 'softmax_type']
+payload differing bytes: 4; first payload offsets: [1781330870, 1781330871, 1781330872, 1781330873] (payload length 1787281406)
+   replaced /home/francis/models/qwen15-w4a8-int8.giw 2026-11-28 13:32:06 PST; header:   v18 id=qwen2.5-coder-1.5b-instruct-q4_k_m.gguf quant='' embedKind=2 rows/cols=(151936, 1536)
+== mellum2.1-thinking.int4.e4h.cuda.v18.giw from /home/francis/models/mellum2.1-thinking: start 2026-11-28 13:32:06 PST
+	Page size (bytes): 4096
+	Exit status: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:51.50
+	Maximum resident set size (kbytes): 24501156
+  v18 id=mellum2.1-thinking quant='' embedKind=3 rows/cols=(98304, 2304)
+  v17 id=mellum2.1-thinking quant='' embedKind=3 rows/cols=(98304, 2304)
+ALL DONE 2026-11-28 13:32:57 PST bad=0

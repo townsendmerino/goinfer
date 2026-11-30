@@ -1,0 +1,11 @@
+SDE goldens 2026-11-28T21:18:14-08:00; decoder bin /home/francis/goinfer-logs/relgate-2026-11-28/sde/bin/decoder-sde-7bc339c77.test; linalg bin /home/francis/goinfer-logs/relgate-2026-11-28/sde/bin/linalg-sde-v1.82.0.test; run=^TestGGUF_ skip=LongPrompt|^TestParityManifest_(coreClosed|loadersClosed)$
+hsw linalg: pass=172 skip=12 fail=0 timeout=0
+hsw decoder: pass=17 skip=0 fail=0 timeout=0
+hsw exit codes: linalg=0 decoder=0
+icx linalg: pass=163 skip=21 fail=0 timeout=0
+icx decoder: pass=17 skip=0 fail=0 timeout=0
+icx exit codes: linalg=0 decoder=0
+spr linalg: pass=163 skip=21 fail=0 timeout=0
+spr decoder: pass=17 skip=0 fail=0 timeout=0
+spr exit codes: linalg=0 decoder=0
+overall: no unexpected failure

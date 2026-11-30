@@ -1,0 +1,6 @@
+rev:      7bc339c77a652dfc06ff2fd0283544413209f7cc (7bc339c77a652dfc06ff2fd0283544413209f7cc)
+started:  2026-11-28 11:43:21 PST
+fixtures: fixtures from /home/francis/goinfer-bench/relgate-v026/wt: 218 copied (263 MB, entries <= 64 MB), 28 cloned (74615 MB, larger), 0 linked (larger, could not clone), 6 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.4 linux/amd64
+gpu:      NVIDIA GeForce RTX 2070 SUPER, 595.112.07, 392 MiB
+heavy:    on

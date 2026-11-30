@@ -17,6 +17,95 @@ any surface may still change.
 
 Each unreleased change is a file in [`changelog.d/`](changelog.d/), collected into the release's section when it is tagged (`scripts/changelog.py release`).
 
+## [v0.26.0] — 2026-11-29
+
+- **Structured output: three fixes at the edges.** A recursive `json_schema` in which some schema lies more than 64
+  levels from the root by every path (two definitions of 40 levels each that refer to each other, entered through the
+  first) is now a 400: the grammar never reached that schema, so a keyword it does not enforce there went unreported.
+  `constrain.TemplateFromSchema` writes `[]`, not `{}`, where a recursive array leads back into itself through a `$ref`
+  or a union. And `goinfer_confidence` no longer reports the first item of an array whose items have one option (a
+  `const`, or an `enum` of one value): it was reported as an enum at confidence 1.0, against the rule that a value the
+  schema forces is not reported.
+- **Structured output takes `$ref`, nullable values and unions.** A `json_schema` (`response_format`, `/v1/responses`'
+  `text.format`, `/v1/messages`' `output_config.format`, and `constrain.JSONSchema` in Go) now compiles `$defs` or
+  `definitions` with a `$ref` into the same document, recursive ones included; `type` given as a list; and `anyOf` and
+  `oneOf`, between alternatives a value's first character tells apart or between objects, with a `discriminator` or
+  without. Those are the shapes Pydantic gives a nested model, an `Optional` field, a recursive model and a discriminated
+  union, each of which was a 400 before. What the grammar cannot enforce is still an error that names it: `allOf`, `not`,
+  `pattern`, `maxLength`, `maximum`, a `$ref` out of the document, a union it cannot split (two arrays with different
+  `items`), and a `oneOf` whose alternatives are not shown to exclude each other. A schema that compiled before accepts
+  the documents it did, with one exception: a `type` list beside `properties` was read as an object alone and is now read
+  as written. **Tool calls are held tighter:** in a tool's parameters these keywords left a value free to be any JSON
+  value and are now followed (`oneOf` as `anyOf`), so a parameter declared `["array", "null"]` takes an array or `null`
+  and nothing else. `constrain.TemplateFromSchema` follows `$ref` and unions too, so a GLM-OCR extraction schema may use
+  them. `docs/server.md` lists the subset under "What a `json_schema` may contain".
+- **`GET /health` no longer says `"status": "ok"` while the server refuses work.** `status` is `halted` while the
+  generation routes answer 503 `{"error":"halted"}`: after an admin halt, or while the swap guard is tripped. A tripped
+  swap guard now shows in `/health` and `/admin/status` as `swap_guard_tripped`; before, only the log and the 503s said
+  so. `/health` still answers 200 in every state, so a probe reads `status`, not the status code.
+- **Fix: on a Linux host whose transparent huge pages are set to `always`, a large CPU load no longer swaps when its KV cache is
+  reserved.** The CPU KV reservation is now taken on ordinary pages, while the weights keep their huge pages. A burst of huge-page
+  faults for a multi-GiB reservation beside 25 GiB of resident weights woke the kernel's high-order reclaim, which swapped the
+  process even with tens of GiB free: Inkling-2-Mini through `goinfer-chat` at its default context crossed 512 MB of its own swap
+  in 7 of 8 runs, and in 0 of 8 with the change, at the same decode speed (paired ratio 0.994–1.003 over four rounds). Hosts in
+  `madvise` or `never` mode are unchanged.
+- **aikit pin is v1.82.0** in every goinfer module that requires it (the root, `backend/cuda`, `backend/metal`, `backend/webgpu` and
+  `demo/agent`), from v1.78.0. v1.79.0 adds `MatmulQKAcc64F16` and `MatmulAVAcc64F16` (the 16-key QK kernel and its stride guard).
+  v1.80.0 reworks the `linalg` surface: names moved or were removed, so a program that imports `aikit/linalg` beside goinfer builds
+  against the new names; goinfer's recorded kernel fingerprints did not change. v1.81.0 adds `GGUFFile.ReleaseTensors` and
+  `TensorBytes`, and v1.82.0 makes `ReleaseTensors` drop each converted tensor's bytes from the page cache, so a direct `.gguf` build
+  of a file larger than free memory no longer fills the page cache with the source while it allocates the converted weights.
+- **Mellum 2.1** (JetBrains/Mellum2.1-12B-A2.5B-Instruct and -Thinking, and their GGUFs) runs as Mellum 2 does: same
+  architecture, tokenizer and chat template. The `-MTP` variants load as the plain model; their multi-token-prediction block
+  is not used.
+- **Fix: Mellum `.gguf` files now decode correctly.** goinfer un-permuted a Mellum GGUF's q/k projections as if llama.cpp had
+  converted it llama-style, but llama.cpp converts Mellum as a NEOX-rope architecture and leaves them in Hugging Face order. Every
+  Mellum GGUF therefore gave fluent-looking but wrong output, in every release that read them: JetBrains' own Mellum 2.1 files
+  (Q4_K_M, Q8_0) and the community Mellum 2 files alike. The safetensors checkpoints were never affected. Fixing it bumps the
+  `.giw` sidecar format to v18, so each cached model of any family transcodes once on its first load after upgrading
+  (`<model>.<quant>[.e4h].<target>.v18.giw` beside the old `.v17.giw`, which you can delete to free its disk space).
+- **New family (experimental, CPU only): Inkling-2-Mini (`inkling2_loop`), text only, from llama.cpp's GGUF.** Thinking Machines'
+  26B mixture-of-experts runs its 24 layers as 48 layer visits a token (layers 6 to 17 three times), with attention-residual blocks,
+  a relative-position bias and a per-token sink in attention, short convolutions, SITU experts and cross-pass message controllers.
+  Its forward matches transformers at every visit on a tiny checkpoint converted by llama.cpp's own converter (cosine 1.00000).
+  The tokenizer (`tokenizer.ggml.pre` `inkling2`) and the chat template (its effort levels, the thinking message and JSON tool
+  calls) are new too, each held to the release's own files. Load the `.gguf` directly (`-direct-load`); there is no `.giw` sidecar
+  for this family yet. No GPU backend runs it.
+- **Changes behavior: on Metal, Phi-3 mini (head dimension 96) decodes on the split-KV flash-decode lane by default, at a context of at
+  most 4,096,** the rule CUDA took the same day. `--flash-decode-hd96` now applies on Metal: its hd-96 kernel runs once a layer attends
+  1,024 keys or more. Its readings, on Phi-3-mini-4k at q4k on an M1 Pro:
+  - served decode 1.29× faster at depth 3,900 (28.5 against 22.1 tok/s), and level at 128;
+  - about 3.6 MB of attention scratch when the lane is set (401 KB partial buffer, up to 3.2 MB for the batched step), priced in the fit
+    check; the longest context that fits does not change;
+  - outputs differ from the exact path's, inside the lane's fidelity gate: agreement equal to exact's (99.84%), no hard flips.
+
+  A longer context keeps the exact path unless `--flash-decode-hd96` is given. `--flash-decode-hd96=false` turns the lane off. Decided
+  by Francis, 2026-11-23.
+- **Changes behavior: on CUDA, Phi-3 mini (head dimension 96) decodes on the flash-decode lane by default, at a context of at most
+  4,096.** `--flash-decode-hd96` (new) is on by default for such a load and runs the lane's new hd-96 kernels once a layer attends
+  2,048 keys or more. Its readings, on Phi-3-mini-4k at q4k:
+  - served decode 1.15× faster at depth 3,900 (67.9 against 59.1 tok/s), and level at 128;
+  - no change in device or host memory, or in the longest context that fits;
+  - outputs differ from the exact path's, inside the lane's fidelity gate: agreement 0.78 pt below exact, no hard flips.
+
+  A longer context keeps the exact path unless `--flash-decode-hd96` is given, because the gates read only a 4,096 context.
+  `--flash-decode-hd96=false` turns the lane off. Decided by Francis, 2026-11-22 and 2026-11-23.
+- **CUDA: a `--quant q4k` load prefills in batched passes, bit-identical to the one-token-at-a-time route it replaces.** Phi-3 and
+  Phi-4's default CUDA load used to read every prompt token through a full decode forward ("prefill path: sequential"). Row-batched
+  twins of the per-32 kernels now run the q4k lane's `Q4_K`, `Q5_K`, `Q6_K` and `int8` projections over a pass of up to 2,048 rows,
+  with output unchanged to the bit. On Phi-3 mini (RTX 2070 SUPER) time to first token falls 2.81× at 128 prompt tokens (953 to
+  340 ms) and 1.57× at 3,900 (44.7 to 28.5 s). A pass holds up to 290 MiB of scratch on the card while it runs; the standing memory
+  and the longest context that fits are unchanged.
+- **Fix: on CUDA, `serve` now runs a `--quant q4k` `.gguf`'s `Q5_K` and `Q6_K` tensors natively, as v0.25.0 said it did.** v0.25.0's
+  native `Q5_K`/`Q6_K` reached CUDA only on a direct load. `serve` loads a q4k `.gguf` through its `.giw` sidecar, and the CUDA sidecar
+  still widened those tensors to `int8`. So from a file's second load on, serve decoded them from `int8` copies. On Phi-3 mini the fix
+  makes served decode 1.10× faster at depth 128 (126.3 against 114.6 tok/s) and holds 375 MB less of the card (342 MiB less for the
+  whole server). The CUDA sidecar now carries
+  the native blocks, under a new name: `<model>.q4k.k56.cuda.v17.giw` beside the `.gguf`. Served outputs change to the direct load's,
+  bit for bit. A sidecar written before this fix, `<model>.q4k.cuda.v17.giw` in the same directory (with `.e4h` after `q4k` for an
+  `--embed-int4` load), is no longer read: the first load after upgrading writes the new file beside it. You can delete the old file to
+  free its disk space, about the model's size.
+
 ## [v0.25.0] — 2026-11-22
 
 - **Prebuilt WebGPU binaries.** Each release now carries `goinfer-serve-webgpu-linux-amd64`, `-linux-arm64` and

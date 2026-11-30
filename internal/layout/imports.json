@@ -1325,7 +1325,6 @@
       "internal/runtime/kvsnap",
       "internal/runtime/logs",
       "internal/runtime/loraload",
-      "internal/runtime/mamba2",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
@@ -2211,7 +2210,16 @@
       "internal/runtime/wbuild"
     ],
     "internal/runtime/families": [
-      "decoder/config"
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
+    ],
+    "internal/runtime/giwcodec": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/program"
     ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
@@ -2221,6 +2229,7 @@
     ],
     "internal/runtime/memprice": [
       "decoder/arch",
+      "internal/runtime/archparts",
       "internal/runtime/mem",
       "internal/runtime/program"
     ],
