@@ -742,9 +742,12 @@ type mx7Read struct {
 	off int64
 }
 
+// mx7Dest is where the bench's reads land: nil, the pool's own buffers at the claimed slot; else these 8 slots, reused.
+type mx7Dest struct{ guW, dW, guS, dS []byte }
+
 // mx7Spans returns the six reads that stage expert e of layer l into slot s, resolved as buildMoELayer's pread path resolves
-// them (the nibbles of gate, up and down; their f16 scales), into the pool's own buffers.
-func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int) []mx7Read {
+// them (the nibbles of gate, up and down; their f16 scales), into the pool's own buffers, or into dst's slot s%8.
+func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int, dst *mx7Dest) []mx7Read {
 	pool := g.r.layers[l].moe.pool
 	ex := &g.m.Weights().Layers[l].Experts[e]
 	b32 := func(b Buffer) []byte {
@@ -768,6 +771,9 @@ func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int) []mx7Read {
 	dq, _, _, _ := ex.Down.Int4F16()
 	gs, us, ds := ex.Gate.Int4ScalesF16(), ex.Up.Int4ScalesF16(), ex.Down.Int4ScalesF16()
 	guW, dW, guS, dS := b32(pool.guW), b32(pool.dW), b16(pool.guS), b16(pool.dS)
+	if dst != nil {
+		guW, dW, guS, dS, s = dst.guW, dst.dW, dst.guS, dst.dS, s%8
+	}
 	gu0, d0 := s*pool.nGuW*4, s*pool.nDW*4
 	gus0, ds0 := s*pool.nGuS*2, s*pool.nDS*2
 	return []mx7Read{
@@ -797,6 +803,18 @@ func TestMX7ReadBench(t *testing.T) {
 	nP, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_PROMPTS", "8"))
 	gapUS, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_GAP_US", "1463"))
 	gap := time.Duration(gapUS) * time.Microsecond
+	// GOINFER_MX7_DEST=scratch reads into 8 reused slots of Go memory instead of the pool (arm now then preads as stagePread
+	// does, six concurrent spans a miss), to tell the pool's pages from the reads themselves.
+	var dst *mx7Dest
+	if mxMetalEnv("GOINFER_MX7_DEST", "pool") == "scratch" {
+		p0 := r.layers[0].moe.pool
+		dst = &mx7Dest{make([]byte, 8*p0.nGuW*4), make([]byte, 8*p0.nDW*4), make([]byte, 8*p0.nGuS*2), make([]byte, 8*p0.nDS*2)}
+		for _, b := range [][]byte{dst.guW, dst.dW, dst.guS, dst.dS} {
+			for i := range b {
+				b[i] = 1
+			}
+		}
+	}
 	if nP+1 > len(routes) {
 		t.Fatalf("%d prompts asked, the trace has %d", nP, len(routes))
 	}
@@ -826,12 +844,21 @@ func TestMX7ReadBench(t *testing.T) {
 		var bytes int64
 		var reads []mx7Read
 		for _, m := range ms {
-			for _, sp := range mx7Spans(t, g, l, m.Expert, m.Slot) {
+			slot := m.Slot
+			if dst != nil {
+				slot = m.Index
+			}
+			for _, sp := range mx7Spans(t, g, l, m.Expert, slot, dst) {
 				bytes += int64(len(sp.dst))
-				if a.split == 0 {
+				if a.split == 0 && dst == nil {
 					continue
 				}
-				piece := (len(sp.dst) + a.split - 1) / a.split
+				split := max(a.split, 1)
+				if a.split == 0 { // arm now into scratch: one goroutine a span, as stagePread issues them
+					reads = append(reads, mx7Read{sp.dst, sp.off})
+					continue
+				}
+				piece := (len(sp.dst) + split - 1) / split
 				piece = (piece + 16383) &^ 16383
 				for o := 0; o < len(sp.dst); o += piece {
 					n := min(piece, len(sp.dst)-o)
@@ -842,7 +869,7 @@ func TestMX7ReadBench(t *testing.T) {
 		var wg sync.WaitGroup
 		var errs atomic.Int64
 		w := time.Now()
-		if a.split == 0 {
+		if a.split == 0 && dst == nil {
 			for _, m := range ms {
 				wg.Go(func() { pool.stageInto(m.Expert, m.Slot) })
 			}
@@ -870,6 +897,10 @@ func TestMX7ReadBench(t *testing.T) {
 			map[bool]string{true: " (warm-up, arm now)", false: ""}[warm], box, voidTag(void))
 		pt := make([]acc, len(arms))
 		for tk, tok := range routes[p] {
+			if tk%16 == 0 {
+				box, _, _ := mxMacBox()
+				fmt.Fprintf(os.Stderr, "[mx7]   %s prompt %d token %d: %s\n", time.Now().Format("15:04:05"), p, tk, box)
+			}
 			ai := order[tk%len(order)]
 			if warm {
 				ai = 0
