@@ -91,7 +91,7 @@ func mxLoad(t *testing.T) *mxRig {
 	}
 	fmt.Fprintf(os.Stderr, "[mx] loading %s (%s)\n", path, boxState())
 	t0 := time.Now()
-	mc, err := loadLikeServe(t, path, "-backend", "cuda", "-moe-cache-experts", "-thinking", "off", "-ctx", mxEnv("GOINFER_MX_CTX", "32768"))
+	mc, err := loadLikeServe(t, path, "-backend", "cuda", "-moe-cache-experts", "-ctx", mxEnv("GOINFER_MX_CTX", "32768"))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
