@@ -251,6 +251,12 @@ var towerBasePTX []byte
 //go:embed testdata/gemm_w4a8_mma.ptx
 var gemmMMAPTX []byte
 
+// gemmTC80PTX: gemm_w4a8_tc80, gemm_w4a8_mma's sm_80 successor (m16n8k32, staged weights, ldmatrix), in token tiles of 16, 32,
+// 48 and 64 rows. compute_80 PTX, unlike the rest of this directory: an older device fails to load it and keeps gemm_w4a8_mma.
+//
+//go:embed testdata/gemm_w4a8_tc80.ptx
+var gemmTC80PTX []byte
+
 // moePTX: sparse mixture-of-experts — moe_route (on-GPU router), gemv_f32_a8 (the f32 router
 // projection), gemv_w4a8_moe / _wacc (indexed stacked-expert GEMVs), shared_gate_combine.
 //

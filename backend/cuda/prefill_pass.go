@@ -1032,6 +1032,9 @@ type prefillKernels struct {
 	// L3: the tensor-core int4 GEMM. Zero-valued unless selected AND loaded; bGemvB
 	// treats the zero Pipeline as "use gemv_w4a8_rn", which is the exact path.
 	bGemmMMA Pipeline
+	// gemm_w4a8_tc80's token tiles (launchgeom.GemmTC80Tile): sm_80 and newer only, the module does not compile below. Zero
+	// unless fastGemm and loaded; when they are, they take useGemmMMA's passes in place of bGemmMMA (bit-identical to it).
+	bGemmTC16, bGemmTC32, bGemmTC48, bGemmTC64 Pipeline
 	// Per-lever selection: fastAttn drives L2, fastGemm drives L3.
 	fastAttn, fastGemm bool
 	prefillReady       bool // batched kernels loaded; PrefillLast usable

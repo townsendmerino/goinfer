@@ -5,6 +5,7 @@ package cuda
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -34,7 +35,7 @@ func TestPrefillChunked_fastKernelsOnEveryChunk(t *testing.T) {
 	}
 	defer m.Close()
 	rf, ok := m.ResidentForwardForTest().(*cudaResident)
-	if !ok || (rf.bAttnFused128 == (Pipeline{}) && rf.bAttnFused64 == (Pipeline{})) || rf.bGemmMMA == (Pipeline{}) {
+	if !ok || (rf.bAttnFused128 == (Pipeline{}) && rf.bAttnFused64 == (Pipeline{})) || (rf.bGemmMMA == (Pipeline{}) && rf.bGemmTC64 == (Pipeline{})) {
 		t.Skip("resident path declined or the fast prefill kernels are not loaded")
 	}
 	_, _, _, _, _, _, vocab := m.Dims()
@@ -79,4 +80,77 @@ func TestPrefillChunked_fastKernelsOnEveryChunk(t *testing.T) {
 		t.Errorf("HiddenLast (tailHiddenLast) launched fast kernels (attn_fused %d, gemm_w4a8_mma %d): its decode-identical contract requires the exact path in every chunk", hAttn, hGemm)
 	}
 	t.Logf("layers=%d: single pass attn=%d gemm=%d | 3 chunks attn=%d gemm=%d | HiddenLast 3 chunks attn=%d gemm=%d", layers, singleAttn, singleGemm, chunkAttn, chunkGemm, hAttn, hGemm)
+}
+
+// TestGemmTC80_dispatchThroughPrefill reaches gemm_w4a8_tc80 through its caller, a batched prefill, at prompt widths that pick each
+// of its four token tiles (16, 32, 48, 64 rows, ragged and several tiles wide), on a model whose K leaves the kernel's k-tile partly
+// filled. Each prefill runs twice: with the tiles bound, and with them cleared and gemm_w4a8_mma bound in their place, the fallback
+// an older device takes. Both must launch the fast GEMM the same number of times and give the same logits bit for bit, since the two
+// kernels compute the same bits: a width sent to a tile whose grid does not cover it, or no fast GEMM at all, would differ. On a
+// device that binds the tiles, gemm_w4a8_mma, which they replace, must not be bound beside them. Skipped below sm_80.
+func TestGemmTC80_dispatchThroughPrefill(t *testing.T) {
+	requireCUDADevice(t)
+	path := filepath.Join("../../testdata/llama-tiny")
+	if _, err := os.Stat(filepath.Join(path, "config.json")); err != nil {
+		t.Skipf("no fixture at %s", path)
+	}
+	knobs := decoder.Knobs{"GOINFER_CUDA_FAST_PREFILL_FLOOR": "0"}
+	m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "int4", Knobs: &knobs})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	rf, ok := m.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Skipf("not CUDA-resident (%T)", m.ResidentForwardForTest())
+	}
+	if !rf.computeAtLeast(8, 0) {
+		t.Skip("gemm_w4a8_tc80 targets compute_80; this device is older")
+	}
+	if rf.bGemmTC64 == (Pipeline{}) { // from 8.0 the tiles must bind: a failure is a broken module, not a device that cannot take it
+		t.Fatalf("gemm_w4a8_tc80 is not bound on a compute 8.0+ device (fast GEMM %v)", rf.fastGemm)
+	}
+	if rf.bGemmMMA != (Pipeline{}) {
+		t.Error("gemm_w4a8_mma is bound beside gemm_w4a8_tc80, which replaces it")
+	}
+	mmod, err := rf.dev.CompileLibrary(gemmMMAPTX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mma, err := rf.dev.NewComputePipeline(mmod, "gemm_w4a8_mma")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiles := [4]Pipeline{rf.bGemmTC16, rf.bGemmTC32, rf.bGemmTC48, rf.bGemmTC64}
+	setTiles := func(p [4]Pipeline) { rf.bGemmTC16, rf.bGemmTC32, rf.bGemmTC48, rf.bGemmTC64 = p[0], p[1], p[2], p[3] }
+	defer func() { setTiles(tiles); rf.bGemmMMA = Pipeline{} }()
+
+	_, _, _, _, _, _, vocab := m.Dims()
+	for _, n := range []int{16, 17, 32, 48, 49, 64, 100, 130} {
+		embs := make([][]float32, n)
+		for i := range embs {
+			embs[i] = slices.Clone(m.EmbedResidentForTest((i*31 + 7) % vocab))
+		}
+		run := func() ([]float32, int) {
+			t.Helper()
+			rf.fastGemmLaunches = 0
+			lg, e := rf.PrefillLast(context.Background(), embs, 0)
+			if e != nil {
+				t.Fatalf("prefill of %d rows: %v", n, e)
+			}
+			return slices.Clone(lg), rf.fastGemmLaunches
+		}
+		setTiles(tiles)
+		rf.bGemmMMA = Pipeline{}
+		got, nTC := run()
+		setTiles([4]Pipeline{})
+		rf.bGemmMMA = mma
+		want, nMMA := run()
+		if nTC == 0 || nTC != nMMA {
+			t.Errorf("%d rows: %d fast GEMM launches with the tiles, %d with gemm_w4a8_mma; want the same, and some", n, nTC, nMMA)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%d rows: the logits through gemm_w4a8_tc80's tile differ from gemm_w4a8_mma's", n)
+		}
+	}
 }

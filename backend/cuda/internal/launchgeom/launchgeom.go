@@ -146,6 +146,33 @@ func GemmMMAGrid(n, m int) (x, y uint32) {
 	return uint32((n + GemmMMABN - 1) / GemmMMABN), uint32((m + GemmMMABM - 1) / GemmMMABM)
 }
 
+// GemmTC80Threads is TC_WARPS*32 in gemm_w4a8_tc80.cu, and GemmTC80BN its 16*TC_WARPS weight rows a block. The kernel comes in
+// token tiles of 16, 32, 48 and 64 rows (gemm_w4a8_tc80_bm16 .. _bm64); TestGemmTC80_matchesCuDefines holds both to the .cu.
+const (
+	GemmTC80Threads = 128
+	GemmTC80BN      = 64
+)
+
+// GemmTC80Tile is the token tile gemm_w4a8_tc80 runs an m-row pass at: the smallest of 16, 32 and 48 that holds it, else 64,
+// with a pass wider than 64 rows run as several 64-row tiles: a 96- or 128-row tile needs ~150 registers a thread, which leaves
+// room for one block on an SM.
+func GemmTC80Tile(m int) int {
+	switch {
+	case m <= 16:
+		return 16
+	case m <= 32:
+		return 32
+	case m <= 48:
+		return 48
+	}
+	return 64
+}
+
+// GemmTC80Grid is gemm_w4a8_tc80's grid for an n-column, m-row output at token tile bm: x over weight rows, y over tokens.
+func GemmTC80Grid(n, m, bm int) (x, y uint32) {
+	return uint32((n + GemmTC80BN - 1) / GemmTC80BN), uint32((m + bm - 1) / bm)
+}
+
 // GumbelThreads is GB_THREADS in gumbel.cu, the block size of gumbel_stage1 and gumbel_stage2; each stage-1 thread covers 4
 // vocabulary entries. TestGumbel_matchesCuDefine holds it to the .cu.
 const GumbelThreads = 256
