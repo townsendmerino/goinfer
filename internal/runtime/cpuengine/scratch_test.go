@@ -2,6 +2,7 @@ package cpuengine
 
 import (
 	"os"
+	"runtime"
 	"testing"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -59,5 +60,32 @@ func TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64(t *testing.T) {
 	}
 	if len(matPool[0].VT) != nKeys*hd {
 		t.Errorf("vt = %d floats, want %d — the materialized (non-acc64) path needs it", len(matPool[0].VT), nKeys*hd)
+	}
+}
+
+// Decode's head fan-out follows decodeAttnWorkerCap: one worker per head up to GOMAXPROCS where DecodeAttnOneHeadPerWorker is
+// on, MaxAttnWorkers where it is off, and a test override when one is set. The grouped scratch exists only where the grouped
+// kernels run.
+func TestDecodeScratch_headWorkerPool_decodeCap(t *testing.T) {
+	const nH, nKeys, hd = 14, 100, 64
+	want := MaxAttnWorkers
+	if DecodeAttnOneHeadPerWorker {
+		want = min(nH, max(runtime.GOMAXPROCS(0), attnWorkerCap))
+	}
+	var s DecodeScratch
+	pool := s.HeadWorkerPool(nH, 1, nKeys, hd, false, true)
+	if len(pool) != want {
+		t.Fatalf("HeadWorkerPool(%d heads) = %d slots, want %d (DecodeAttnOneHeadPerWorker=%v, GOMAXPROCS=%d)",
+			nH, len(pool), want, DecodeAttnOneHeadPerWorker, runtime.GOMAXPROCS(0))
+	}
+	for i, p := range pool {
+		if (p.GroupScores != nil) != AttnGroupedKernels {
+			t.Fatalf("slot %d: GroupScores allocated=%v with AttnGroupedKernels=%v", i, p.GroupScores != nil, AttnGroupedKernels)
+		}
+	}
+	decodeAttnCapOverride.Store(3)
+	t.Cleanup(func() { decodeAttnCapOverride.Store(0) })
+	if n := len(s.HeadWorkerPool(nH, 1, nKeys, hd, false, true)); n != 3 {
+		t.Fatalf("with the override at 3: %d slots", n)
 	}
 }
