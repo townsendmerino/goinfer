@@ -1,0 +1,177 @@
+W1 start 09:09:36 PST / 17:09:36 UTC
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+GATE a1 09:09:48 PASS busy=9.4% waited=12s ac=True thermwarn=False loadavg={ 4.56 9.56 7.41 }
+readbw_arm64: Apple M1 Pro, 6 P + 2 E cores, buffer 2048 MiB, median of 7
+default (P first, then E)    1:49.3 2:88.8 3:98.0 4:90.9 5:92.4 6:95.2 7:108.9 8:100.9  GB/s
+E only (background QoS)      1:47.7 2:44.5  GB/s
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+GATE c 09:10:12 PASS busy=9.6% waited=20s ac=True thermwarn=False loadavg={ 3.90 9.00 7.27 }
+1945a06 Merge pull request #88 from townsendmerino/release-1-82-0
+roofline census — 1945a06 — Darwin/arm64 — 3 passes at 300ms
+measuring the roofs…
+  fma 101.1 GFLOP/s (implies 3.16 GHz)   int8 204.8 GMAC/s   stream 59.3 GB/s (resident 64.8, cross-check FAILED)
+  [pass 1/3, row 1, 2s] f32/MatmulBT_M1/resident  1919 ns/op
+  [pass 1/3, row 2, 2s] f32/MatmulBT_M1/streamed  7.394e+06 ns/op
+  [pass 1/3, row 3, 2s] f32/MatmulBT_M32/resident  3.013e+04 ns/op
+  [pass 1/3, row 4, 3s] f32/MatmulBT_M32/streamed  3.252e+07 ns/op
+  [pass 1/3, row 5, 3s] f32/MatmulBTQ8Into_M1/resident  1.715e+04 ns/op
+  [pass 1/3, row 6, 4s] f32/MatmulBTQ8Into_M1/streamed  1.941e+07 ns/op
+  [pass 1/3, row 7, 4s] int8/MatmulBTW8A8Into_M1/resident  5190 ns/op
+  [pass 1/3, row 8, 5s] int8/MatmulBTW8A8Into_M1/streamed  3.194e+06 ns/op
+  [pass 1/3, row 9, 5s] int8/MatmulBTW8A8Into_M32/resident  4.205e+04 ns/op
+  [pass 1/3, row 10, 6s] int8/MatmulBTW8A8Into_M32/streamed  2.804e+07 ns/op
+  [pass 1/3, row 11, 6s] int8/MatmulBTW4A8F16Into_M1/resident  1.129e+04 ns/op
+  [pass 1/3, row 12, 6s] int8/MatmulBTW4A8F16Into_M1/streamed  1.089e+07 ns/op
+  [pass 1/3, row 13, 7s] int8/WeightMat.int4_M1/resident  4286 ns/op
+  [pass 1/3, row 14, 7s] int8/WeightMat.int4_M1/streamed  4.02e+06 ns/op
+  [pass 1/3, row 15, 8s] int8/WeightMat.int4_M32/resident  1.144e+05 ns/op
+  [pass 1/3, row 16, 8s] int8/WeightMat.int4_M32/streamed  1.087e+08 ns/op
+  [pass 1/3, row 17, 9s] int8/WeightMat.q4k_M1/resident  9.171e+04 ns/op
+  [pass 1/3, row 18, 9s] int8/WeightMat.q4k_M1/streamed  8.905e+07 ns/op
+  [pass 1/3, row 19, 10s] int8/WeightMat.q5k_M1/resident  1.103e+05 ns/op
+  [pass 1/3, row 20, 11s] int8/WeightMat.q5k_M1/streamed  1.976e+08 ns/op
+  [pass 1/3, row 21, 11s] int8/WeightMat.q6k_M1/resident  1.784e+05 ns/op
+  [pass 1/3, row 22, 12s] int8/WeightMat.q6k_M1/streamed  2.156e+08 ns/op
+  [pass 1/3, row 23, 13s] f64/MatmulQKAcc64/resident  3433 ns/op
+  [pass 1/3, row 24, 13s] f64/MatmulQKAcc64/streamed  6.738e+06 ns/op
+  [pass 1/3, row 25, 14s] f64/MatmulAVAcc64/resident  3035 ns/op
+  [pass 1/3, row 26, 14s] f64/MatmulAVAcc64/streamed  1.261e+07 ns/op
+  [pass 1/3, row 27, 14s] f64/MatmulQKAcc64F16/resident  8215 ns/op
+  [pass 1/3, row 28, 15s] f64/MatmulQKAcc64F16/streamed  8.53e+06 ns/op
+  [pass 1/3, row 29, 16s] f64/MatmulAVAcc64F16/resident  6815 ns/op
+  [pass 1/3, row 30, 17s] f64/MatmulAVAcc64F16/streamed  2.722e+07 ns/op
+  [pass 1/3, row 31, 17s] f64/MatmulQKAcc64Group_G4/resident  2.258e+05 ns/op
+  [pass 1/3, row 32, 18s] f64/MatmulQKAcc64Group_G4/streamed  2.366e+08 ns/op
+  [pass 1/3, row 33, 18s] f64/MatmulAVAcc64Group_G4/resident  9.625e+04 ns/op
+  [pass 1/3, row 34, 19s] f64/MatmulAVAcc64Group_G4/streamed  9.798e+07 ns/op
+  [pass 1/3, row 35, 19s] f32/AttendTileFused/resident  3.059e+05 ns/op
+  [pass 1/3, row 36, 19s] f32/AttendTileFusedContractExp/resident  2.182e+05 ns/op
+  [pass 1/3, row 37, 20s] stream/SoftmaxRowContractInto/resident  5.849e+04 ns/op
+  [pass 1/3, row 38, 20s] stream/SoftmaxRowContractInto/streamed  6.016e+07 ns/op
+  [pass 1/3, row 39, 21s] stream/SiLUContractInto/resident  2.363e+04 ns/op
+  [pass 1/3, row 40, 21s] stream/SiLUContractInto/streamed  2.419e+07 ns/op
+  [pass 1/3, row 41, 22s] stream/GELUContractInto/resident  8.853e+04 ns/op
+  [pass 1/3, row 42, 22s] stream/GELUContractInto/streamed  9.093e+07 ns/op
+  [pass 1/3, row 43, 23s] stream/QuantizeRowInt8/resident  4982 ns/op
+  [pass 1/3, row 44, 23s] stream/QuantizeRowInt8/streamed  6.129e+06 ns/op
+  [pass 1/3, row 45, 23s] stream/F16ToF32Slice/resident  2944 ns/op
+  [pass 1/3, row 46, 24s] stream/F16ToF32Slice/streamed  6.748e+06 ns/op
+  [pass 1/3, row 47, 25s] stream/F32ToF16Slice/resident  7.705e+04 ns/op
+  [pass 1/3, row 48, 25s] stream/F32ToF16Slice/streamed  7.833e+07 ns/op
+  [pass 1/3, row 49, 26s] stream/DequantizeRowsInt8Into/resident  9669 ns/op
+  [pass 1/3, row 50, 26s] stream/DequantizeRowsInt8Into/streamed  2.176e+07 ns/op
+  [pass 1/3, row 51, 27s] stream/HammingRows/resident  2358 ns/op
+  [pass 1/3, row 52, 27s] stream/HammingRows/streamed  2.564e+06 ns/op
+  [pass 2/3, row 1/52, 28s] f32/MatmulBT_M1/resident  1930 ns/op
+  [pass 2/3, row 2/52, 28s] f32/MatmulBT_M1/streamed  7.014e+06 ns/op
+  [pass 2/3, row 3/52, 29s] f32/MatmulBT_M32/resident  2.915e+04 ns/op
+  [pass 2/3, row 4/52, 29s] f32/MatmulBT_M32/streamed  3.312e+07 ns/op
+  [pass 2/3, row 5/52, 30s] f32/MatmulBTQ8Into_M1/resident  1.704e+04 ns/op
+  [pass 2/3, row 6/52, 30s] f32/MatmulBTQ8Into_M1/streamed  1.955e+07 ns/op
+  [pass 2/3, row 7/52, 30s] int8/MatmulBTW8A8Into_M1/resident  5211 ns/op
+  [pass 2/3, row 8/52, 31s] int8/MatmulBTW8A8Into_M1/streamed  3.225e+06 ns/op
+  [pass 2/3, row 9/52, 31s] int8/MatmulBTW8A8Into_M32/resident  4.15e+04 ns/op
+  [pass 2/3, row 10/52, 32s] int8/MatmulBTW8A8Into_M32/streamed  2.868e+07 ns/op
+  [pass 2/3, row 11/52, 32s] int8/MatmulBTW4A8F16Into_M1/resident  1.125e+04 ns/op
+  [pass 2/3, row 12/52, 33s] int8/MatmulBTW4A8F16Into_M1/streamed  1.086e+07 ns/op
+  [pass 2/3, row 13/52, 33s] int8/WeightMat.int4_M1/resident  4266 ns/op
+  [pass 2/3, row 14/52, 34s] int8/WeightMat.int4_M1/streamed  3.983e+06 ns/op
+  [pass 2/3, row 15/52, 34s] int8/WeightMat.int4_M32/resident  1.144e+05 ns/op
+  [pass 2/3, row 16/52, 34s] int8/WeightMat.int4_M32/streamed  1.074e+08 ns/op
+  [pass 2/3, row 17/52, 35s] int8/WeightMat.q4k_M1/resident  9.107e+04 ns/op
+  [pass 2/3, row 18/52, 36s] int8/WeightMat.q4k_M1/streamed  8.835e+07 ns/op
+  [pass 2/3, row 19/52, 36s] int8/WeightMat.q5k_M1/resident  1.093e+05 ns/op
+  [pass 2/3, row 20/52, 37s] int8/WeightMat.q5k_M1/streamed  1.259e+08 ns/op
+  [pass 2/3, row 21/52, 37s] int8/WeightMat.q6k_M1/resident  1.745e+05 ns/op
+  [pass 2/3, row 22/52, 38s] int8/WeightMat.q6k_M1/streamed  2.152e+08 ns/op
+  [pass 2/3, row 23/52, 39s] f64/MatmulQKAcc64/resident  3422 ns/op
+  [pass 2/3, row 24/52, 39s] f64/MatmulQKAcc64/streamed  6.656e+06 ns/op
+  [pass 2/3, row 25/52, 40s] f64/MatmulAVAcc64/resident  2993 ns/op
+  [pass 2/3, row 26/52, 40s] f64/MatmulAVAcc64/streamed  1.265e+07 ns/op
+  [pass 2/3, row 27/52, 41s] f64/MatmulQKAcc64F16/resident  8207 ns/op
+  [pass 2/3, row 28/52, 42s] f64/MatmulQKAcc64F16/streamed  8.52e+06 ns/op
+  [pass 2/3, row 29/52, 42s] f64/MatmulAVAcc64F16/resident  6804 ns/op
+  [pass 2/3, row 30/52, 43s] f64/MatmulAVAcc64F16/streamed  2.734e+07 ns/op
+  [pass 2/3, row 31/52, 43s] f64/MatmulQKAcc64Group_G4/resident  2.254e+05 ns/op
+  [pass 2/3, row 32/52, 44s] f64/MatmulQKAcc64Group_G4/streamed  2.304e+08 ns/op
+  [pass 2/3, row 33/52, 44s] f64/MatmulAVAcc64Group_G4/resident  9.775e+04 ns/op
+  [pass 2/3, row 34/52, 45s] f64/MatmulAVAcc64Group_G4/streamed  9.957e+07 ns/op
+  [pass 2/3, row 35/52, 45s] f32/AttendTileFused/resident  3.054e+05 ns/op
+  [pass 2/3, row 36/52, 46s] f32/AttendTileFusedContractExp/resident  2.156e+05 ns/op
+  [pass 2/3, row 37/52, 46s] stream/SoftmaxRowContractInto/resident  5.835e+04 ns/op
+  [pass 2/3, row 38/52, 47s] stream/SoftmaxRowContractInto/streamed  6.007e+07 ns/op
+  [pass 2/3, row 39/52, 47s] stream/SiLUContractInto/resident  2.363e+04 ns/op
+  [pass 2/3, row 40/52, 47s] stream/SiLUContractInto/streamed  2.418e+07 ns/op
+  [pass 2/3, row 41/52, 48s] stream/GELUContractInto/resident  8.856e+04 ns/op
+  [pass 2/3, row 42/52, 48s] stream/GELUContractInto/streamed  9.07e+07 ns/op
+  [pass 2/3, row 43/52, 49s] stream/QuantizeRowInt8/resident  4970 ns/op
+  [pass 2/3, row 44/52, 49s] stream/QuantizeRowInt8/streamed  6.052e+06 ns/op
+  [pass 2/3, row 45/52, 50s] stream/F16ToF32Slice/resident  3041 ns/op
+  [pass 2/3, row 46/52, 51s] stream/F16ToF32Slice/streamed  6.715e+06 ns/op
+  [pass 2/3, row 47/52, 51s] stream/F32ToF16Slice/resident  7.622e+04 ns/op
+  [pass 2/3, row 48/52, 51s] stream/F32ToF16Slice/streamed  7.887e+07 ns/op
+  [pass 2/3, row 49/52, 52s] stream/DequantizeRowsInt8Into/resident  9633 ns/op
+  [pass 2/3, row 50/52, 52s] stream/DequantizeRowsInt8Into/streamed  2.107e+07 ns/op
+  [pass 2/3, row 51/52, 53s] stream/HammingRows/resident  2347 ns/op
+  [pass 2/3, row 52/52, 54s] stream/HammingRows/streamed  2.548e+06 ns/op
+  [pass 3/3, row 1/52, 54s] f32/MatmulBT_M1/resident  1892 ns/op
+  [pass 3/3, row 2/52, 54s] f32/MatmulBT_M1/streamed  6.882e+06 ns/op
+  [pass 3/3, row 3/52, 55s] f32/MatmulBT_M32/resident  2.911e+04 ns/op
+  [pass 3/3, row 4/52, 55s] f32/MatmulBT_M32/streamed  3.22e+07 ns/op
+  [pass 3/3, row 5/52, 56s] f32/MatmulBTQ8Into_M1/resident  1.71e+04 ns/op
+  [pass 3/3, row 6/52, 56s] f32/MatmulBTQ8Into_M1/streamed  1.926e+07 ns/op
+  [pass 3/3, row 7/52, 57s] int8/MatmulBTW8A8Into_M1/resident  5228 ns/op
+  [pass 3/3, row 8/52, 57s] int8/MatmulBTW8A8Into_M1/streamed  3.211e+06 ns/op
+  [pass 3/3, row 9/52, 57s] int8/MatmulBTW8A8Into_M32/resident  4.156e+04 ns/op
+  [pass 3/3, row 10/52, 58s] int8/MatmulBTW8A8Into_M32/streamed  2.786e+07 ns/op
+  [pass 3/3, row 11/52, 58s] int8/MatmulBTW4A8F16Into_M1/resident  1.128e+04 ns/op
+  [pass 3/3, row 12/52, 59s] int8/MatmulBTW4A8F16Into_M1/streamed  1.082e+07 ns/op
+  [pass 3/3, row 13/52, 59s] int8/WeightMat.int4_M1/resident  4238 ns/op
+  [pass 3/3, row 14/52, 1m0s] int8/WeightMat.int4_M1/streamed  4.028e+06 ns/op
+  [pass 3/3, row 15/52, 1m0s] int8/WeightMat.int4_M32/resident  1.146e+05 ns/op
+  [pass 3/3, row 16/52, 1m1s] int8/WeightMat.int4_M32/streamed  1.085e+08 ns/op
+  [pass 3/3, row 17/52, 1m1s] int8/WeightMat.q4k_M1/resident  9.103e+04 ns/op
+  [pass 3/3, row 18/52, 1m2s] int8/WeightMat.q4k_M1/streamed  8.947e+07 ns/op
+  [pass 3/3, row 19/52, 1m2s] int8/WeightMat.q5k_M1/resident  1.103e+05 ns/op
+  [pass 3/3, row 20/52, 1m3s] int8/WeightMat.q5k_M1/streamed  1.259e+08 ns/op
+  [pass 3/3, row 21/52, 1m4s] int8/WeightMat.q6k_M1/resident  1.744e+05 ns/op
+  [pass 3/3, row 22/52, 1m5s] int8/WeightMat.q6k_M1/streamed  2.134e+08 ns/op
+  [pass 3/3, row 23/52, 1m5s] f64/MatmulQKAcc64/resident  3421 ns/op
+  [pass 3/3, row 24/52, 1m5s] f64/MatmulQKAcc64/streamed  6.729e+06 ns/op
+  [pass 3/3, row 25/52, 1m6s] f64/MatmulAVAcc64/resident  2992 ns/op
+  [pass 3/3, row 26/52, 1m6s] f64/MatmulAVAcc64/streamed  1.246e+07 ns/op
+  [pass 3/3, row 27/52, 1m7s] f64/MatmulQKAcc64F16/resident  8193 ns/op
+  [pass 3/3, row 28/52, 1m8s] f64/MatmulQKAcc64F16/streamed  8.512e+06 ns/op
+  [pass 3/3, row 29/52, 1m8s] f64/MatmulAVAcc64F16/resident  6788 ns/op
+  [pass 3/3, row 30/52, 1m9s] f64/MatmulAVAcc64F16/streamed  2.742e+07 ns/op
+  [pass 3/3, row 31/52, 1m9s] f64/MatmulQKAcc64Group_G4/resident  2.244e+05 ns/op
+  [pass 3/3, row 32/52, 1m10s] f64/MatmulQKAcc64Group_G4/streamed  2.308e+08 ns/op
+  [pass 3/3, row 33/52, 1m10s] f64/MatmulAVAcc64Group_G4/resident  9.579e+04 ns/op
+  [pass 3/3, row 34/52, 1m11s] f64/MatmulAVAcc64Group_G4/streamed  9.781e+07 ns/op
+  [pass 3/3, row 35/52, 1m11s] f32/AttendTileFused/resident  3.043e+05 ns/op
+  [pass 3/3, row 36/52, 1m12s] f32/AttendTileFusedContractExp/resident  2.179e+05 ns/op
+  [pass 3/3, row 37/52, 1m12s] stream/SoftmaxRowContractInto/resident  5.855e+04 ns/op
+  [pass 3/3, row 38/52, 1m13s] stream/SoftmaxRowContractInto/streamed  5.993e+07 ns/op
+  [pass 3/3, row 39/52, 1m13s] stream/SiLUContractInto/resident  2.359e+04 ns/op
+  [pass 3/3, row 40/52, 1m14s] stream/SiLUContractInto/streamed  2.415e+07 ns/op
+  [pass 3/3, row 41/52, 1m14s] stream/GELUContractInto/resident  8.844e+04 ns/op
+  [pass 3/3, row 42/52, 1m14s] stream/GELUContractInto/streamed  9.065e+07 ns/op
+  [pass 3/3, row 43/52, 1m15s] stream/QuantizeRowInt8/resident  4976 ns/op
+  [pass 3/3, row 44/52, 1m15s] stream/QuantizeRowInt8/streamed  6.148e+06 ns/op
+  [pass 3/3, row 45/52, 1m16s] stream/F16ToF32Slice/resident  3025 ns/op
+  [pass 3/3, row 46/52, 1m17s] stream/F16ToF32Slice/streamed  6.728e+06 ns/op
+  [pass 3/3, row 47/52, 1m17s] stream/F32ToF16Slice/resident  7.645e+04 ns/op
+  [pass 3/3, row 48/52, 1m18s] stream/F32ToF16Slice/streamed  7.808e+07 ns/op
+  [pass 3/3, row 49/52, 1m18s] stream/DequantizeRowsInt8Into/resident  9695 ns/op
+  [pass 3/3, row 50/52, 1m18s] stream/DequantizeRowsInt8Into/streamed  2.152e+07 ns/op
+  [pass 3/3, row 51/52, 1m19s] stream/HammingRows/resident  2329 ns/op
+  [pass 3/3, row 52/52, 1m20s] stream/HammingRows/streamed  2.554e+06 ns/op
+wrote ~/goinfer-work/aikit-wt/ks-mac-km0/docs/bench-records/roofline-apple-m1-pro-2026-12-01.md (1m20s)
+VERDICT: INCONCLUSIVE — the streaming probe failed its cross-check (resident 64.8 GB/s, streamed 59.3: resident must be at least twice streamed)
+exit status 3
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+W1 end 09:11:32 PST rc=1
