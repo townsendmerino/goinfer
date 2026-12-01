@@ -103,3 +103,32 @@ registered, and it is reported that way.
 - 0.5B and 1.5B pass both bars.
 - Phi-3 is 1.109× faster, bit-identical, and fails memory by 0.7 points while that is diagnosed.
 - Adoption across every K reader is his call.
+
+## T3's memory: diagnosis, and T3b registered, 2026-12-01 12:30 PST, before any T3b cell
+
+**Read from the box (no timing).** T3's extra RSS is systematic: every B cell sits above every A cell (B 8.14–8.39 GB, A 7.86–8.13
+GB). The B cell read about 24,600 more minor faults than the A cell beside it, about 96 MB at 4 KiB.
+
+**Diagnosis.** It is not more memory held.
+1. **Same allocation (cache only).** A Phi-3-shaped cache (4 layers, the benchmark's 3,909-row reservation, 3,933 appends)
+   allocates the same 1,253.6 MB in both layouts, with the same regrow count and capacities. That scratch test was not committed.
+2. **Same live heap (full decode).** One A and one B cell of the real benchmark on a second amd64 box (an Intel i5-8257U, memory
+   only, not timing) end with the same live heap, 6,027 MB after GC. Peak RSS there went the other way: A 8.36 GB, B 7.76 GB.
+3. **The transient.** The benchmark reserves depth + b.N + 8 rows with b.N read before `b.Loop`, which is 3,909, and decodes to
+   3,933, so every layer regrows once near the end. Peak RSS is then set by old and new arrays both resident until the forced
+   release.
+4. **The layout difference.** A tiled K opens whole 16-row tiles, so with an unrounded reservation it ran out at the tile opening at
+   3,904, five positions before V. The two arms therefore regrew at different moments, which shifts that transient.
+
+**The fix.** It is in `Cache.SetKeyTile`: K is reserved in whole tiles, at most 15 rows a layer, reserved and not touched.
+`TestKVKeyTile_regrowsWithRows` holds the regrow positions equal in both layouts. It fails without the fix (16 tiled against 21 in
+rows) and passes with it.
+
+**T3b, registered now.** It is T3 again with `run_ab.py` unchanged, on the binary at this commit, into `<out>/T3b`:
+- Phi-3 mini at 3,900, tiled ÷ rows, 10 pairs.
+- **The same bars as T3:** ≥ 9/10 pairs faster, median ≥ 1.02, peak RSS median of B not above A's by more than 1%.
+- **What it decides.** It decides T3's memory condition only. T3's speed reading above stands as read.
+- **Outcomes.** If T3b passes, Phi-3 joins T1 and T2 as a pass. If it fails, Phi-3 is reported to Francis as failing memory,
+  with this diagnosis.
+- **Stopping rule:** fixed N.
+- **Cost:** 20 cells, about 15 minutes with load settling.

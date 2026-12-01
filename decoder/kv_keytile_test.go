@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // keyTileFixtures are the tiny fixtures the key-tile cells run on, and whether the tiled K applies: dense f32 caches take it; a
@@ -107,4 +109,39 @@ func TestKVKeyTile_otherReadersRefuse(t *testing.T) {
 		}
 		return struct{}{}
 	})
+}
+
+// TestKVKeyTile_regrowsWithRows checks that a key-tiled cache regrows at the same positions as a row cache: K is reserved in whole
+// tiles, so it never runs out before V. The reservation (21 rows) is not a multiple of the tile width, so an unrounded K would run
+// out at the tile opening at position 16, five positions before V.
+func TestKVKeyTile_regrowsWithRows(t *testing.T) {
+	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
+	_, _, _, _, _, _, vocab := m.Dims()
+	ids := f1IDs(40, vocab)
+	regrowAt := func(on bool) (at []int, tiled bool) {
+		at = keyTileArm(m, on, func() []int {
+			c := m.NewCache(21)
+			var at []int
+			for i, id := range ids {
+				before := cpuengine.KVRegrows.Load()
+				if _, err := m.forward(id, c); err != nil {
+					t.Fatal(err)
+				}
+				if cpuengine.KVRegrows.Load() != before {
+					at = append(at, i)
+				}
+				tiled = c.c.KeyTile
+			}
+			return at
+		})
+		return at, tiled
+	}
+	rows, _ := regrowAt(false)
+	tiles, tiled := regrowAt(true)
+	if !tiled {
+		t.Fatal("llama-tiny's cache is not key-tiled with the seam on")
+	}
+	if len(rows) == 0 || !slices.Equal(tiles, rows) {
+		t.Fatalf("regrow positions: %v with K tiled, %v in rows; want equal and nonempty", tiles, rows)
+	}
 }
