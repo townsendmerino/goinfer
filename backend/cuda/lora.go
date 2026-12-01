@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -16,7 +16,7 @@ import (
 // Go-side `if r.loraLayers != nil` at each of the 7 projection sites, with no fixed dispatch plan to rebuild (contrast
 // gpu/lora_resident.go's rebuildSteps). CUDA graphs are the exception: a captured graph replays the launches recorded
 // with r.loraLayers == nil and would silently skip every LoRA dispatch, so SetAdapter refuses under graphs (see the
-// loraLayers field in resident.go).
+// loraLayers field of loraBind).
 //
 // The delta and its two-kernel down/up split mirror metal/lora.go and gpu/lora.go: y[o] += scale * sum_r
 // B[o,r]*(A.x)[r], applied after the base projection's matmul on the same quantized activation the base projection
@@ -44,8 +44,8 @@ type cudaLoraLayer struct {
 	q, k, v, o, gate, up, down *cudaLoraProj
 }
 
-func projForCUDA(l *decoder.ResidentAdapterLayer) [7]*decoder.ResidentAdapterProj {
-	return [7]*decoder.ResidentAdapterProj{l.Q, l.K, l.V, l.O, l.Gate, l.Up, l.Down}
+func projForCUDA(l *adapter.ResidentAdapterLayer) [7]*adapter.ResidentAdapterProj {
+	return [7]*adapter.ResidentAdapterProj{l.Q, l.K, l.V, l.O, l.Gate, l.Up, l.Down}
 }
 
 // releaseLoraLayers frees an explicit set of adapter buffers. This backend's Device ledger
@@ -64,23 +64,15 @@ func (r *cudaResident) releaseLoraLayers(layers []cudaLoraLayer) {
 	}
 }
 
-// loraAllocFailAfterForTest, when > 0, makes the Nth LoRA buffer allocation of a bind fail as a device OOM (test seam; zero in
-// production). It counts down as buffers are allocated.
-var loraAllocFailAfterForTest int
-
-// loraPanicAfterForTest, when > 0, makes the Nth LoRA buffer allocation of a bind panic with a value that is not a device allocation
-// failure (test seam; zero in production).
-var loraPanicAfterForTest int
-
 // upLora uploads one LoRA matrix.
 func (r *cudaResident) upLora(v []float32) Buffer {
-	if loraAllocFailAfterForTest > 0 {
-		if loraAllocFailAfterForTest--; loraAllocFailAfterForTest == 0 {
+	if r.loraAllocFailAfterForTest > 0 {
+		if r.loraAllocFailAfterForTest--; r.loraAllocFailAfterForTest == 0 {
 			panic(allocFailureForTest())
 		}
 	}
-	if loraPanicAfterForTest > 0 {
-		if loraPanicAfterForTest--; loraPanicAfterForTest == 0 {
+	if r.loraPanicAfterForTest > 0 {
+		if r.loraPanicAfterForTest--; r.loraPanicAfterForTest == 0 {
 			panic("lora: test seam panic that is not an allocation failure")
 		}
 	}
@@ -92,7 +84,7 @@ func (r *cudaResident) upLora(v []float32) Buffer {
 func (r *cudaResident) loraCacheDisabled() bool { return r.knobValue("GOINFER_NO_LORA_CACHE") != "" }
 
 // loraKeyOf records what a bind would upload, projection by projection.
-func loraKeyOf(layers []decoder.ResidentAdapterLayer) [][7]loraProjKey {
+func loraKeyOf(layers []adapter.ResidentAdapterLayer) [][7]loraProjKey {
 	key := make([][7]loraProjKey, len(layers))
 	for i := range layers {
 		for j, p := range projForCUDA(&layers[i]) {
@@ -131,7 +123,7 @@ func sameLoraKey(x, y [][7]loraProjKey) bool {
 // Clearing unbinds but keeps the uploaded buffers, so the next bind of the same adapter is a pointer swap rather than a
 // re-upload; a different adapter evicts them. The cache holds one adapter, the most recently uploaded, so it adds no
 // VRAM beyond what a bound adapter already costs.
-func (r *cudaResident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (r *cudaResident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	if r.actG32 && layers != nil {
 		return fmt.Errorf("cuda: compute-time LoRA reads per-vector activation scales; not implemented for a per-32 activation model")
 	}
@@ -188,7 +180,7 @@ func (r *cudaResident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
 // uploadLoraLayers uploads every projection of layers into built. Each projection is stored in built before its buffers are
 // allocated, so on any error the caller's releaseLoraLayers(built) returns every buffer allocated so far. A device allocation
 // failure, which the allocator reports by panicking, is returned as an error; any other panic propagates.
-func (r *cudaResident) uploadLoraLayers(built []cudaLoraLayer, layers []decoder.ResidentAdapterLayer) (err error) {
+func (r *cudaResident) uploadLoraLayers(built []cudaLoraLayer, layers []adapter.ResidentAdapterLayer) (err error) {
 	defer func() {
 		if v := recover(); v != nil {
 			if !mem.DeviceAllocFailed(v) {
@@ -275,3 +267,19 @@ func loraDownCfg(rank int) LaunchConfig {
 // loraDownSerial is test-only. Tests set it between Forward calls, which reach the executor
 // through r.do's channel, so the write happens-before the launch that reads it.
 var loraDownSerial bool
+
+// loraBind is cudaResident's compute-time LoRA state: the bound adapter's layers and cache, the shared scratch and the two
+// kernels.
+type loraBind struct {
+	// loraLayers is nil until SetAdapter binds a compute-time LoRA adapter, then non-nil for the life of that bind.
+	// segA/segB check it directly (cuda/lora.go's applyLora), so it must never be bound while r.graphs replays a
+	// captured segment: the graph was captured with this nil, so replay would silently skip every LoRA dispatch.
+	// SetAdapter refuses (returns an error) rather than bind under graphs; graphs are opt-in (GOINFER_CUDA_GRAPHS).
+	loraLayers []cudaLoraLayer
+	loraT      Buffer         // [loraRMax]f32 scratch, shared by every projection/layer's down→up pair
+	lora       loraCacheState // the bound adapter's device cache + bind counters (cuda/lora.go)
+	// Compute-time LoRA ( cuda/lora.go). Own module (lora.ptx), loaded
+	// unconditionally like every other glue pipeline: cheap, and whether a model will ever receive an adapter is not
+	// known at BuildResident time.
+	fLoraDown, fLoraUp Pipeline
+}

@@ -8,7 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // useProbe installs r behind every machine reading the decoder takes (the fit guard's, the prefill budget's, the cold
@@ -17,6 +19,8 @@ func useProbe(t *testing.T, r probe.Reader) {
 	t.Helper()
 	savedRAM, savedAvail, savedColdAvail, savedColdRAM, savedColdRes, savedSidecar, savedFaults :=
 		hostRAM, hostRAMAvailable, coldAvailBytes, coldRAMBytes, coldResidentFraction, sidecarHostRAM, processFaultCounts
+	testgate.SetForTest(t, &buildWorkers, r.BuildWorkers)
+	testgate.SetForTest(t, &reclaimsReleasedPages, r.ReclaimsReleasedPages)
 	hostRAM, hostRAMAvailable = r.Physical, r.Available
 	coldAvailBytes, coldRAMBytes, coldResidentFraction = r.Available, r.Physical, r.ResidentFraction
 	sidecarHostRAM, processFaultCounts = r.Physical, r.FaultCounts
@@ -66,6 +70,9 @@ func TestMemProbe_seamsReadTheProbe(t *testing.T) {
 		if !ok {
 			t.Errorf("%s = %d, outside the probe's %d..%d on five tries", name, got, lo, hi)
 		}
+	}
+	if buildWorkers() != probe.BuildWorkers() || reclaimsReleasedPages() != probe.ReclaimsReleasedPages() {
+		t.Error("buildWorkers or reclaimsReleasedPages does not read the probe")
 	}
 	if _, ok := SwapUsedBytes(); func() bool { _, pok := probe.SwapUsed(); return pok }() != ok {
 		t.Error("SwapUsedBytes and probe.SwapUsed disagree on whether swap is known")
@@ -173,11 +180,12 @@ func TestFitGuard_fakeProbeReachesEveryOutcome(t *testing.T) {
 		if ctx, err := run(loadsAt, Options{}); err != nil || ctx < ctxFloor || ctx >= maxCtx {
 			t.Errorf("auto-pin: (%d, %v) at %d, want a context in [%d, %d)", ctx, err, loadsAt, ctxFloor, maxCtx)
 		}
-		var decline *FitDeclineError
-		if _, err := run(loadsAt-1, Options{}); !errors.As(err, &decline) {
+		_, err := run(loadsAt-1, Options{})
+		if _, ok := errors.AsType[*FitDeclineError](err); !ok {
 			t.Errorf("refuse at the floor: %v at %d, want a *FitDeclineError", err, loadsAt-1)
 		}
-		if _, err := run(loadsAt, Options{ResidentContext: maxCtx}); !errors.As(err, &decline) {
+		_, err = run(loadsAt, Options{ResidentContext: maxCtx})
+		if _, ok := errors.AsType[*FitDeclineError](err); !ok {
 			t.Errorf("refuse a pin: %v at %d with -ctx %d, want a *FitDeclineError", err, loadsAt, maxCtx)
 		}
 	})
@@ -223,7 +231,7 @@ func TestFitGuard_fakeProbeReachesEveryOutcome(t *testing.T) {
 			t.Fatal(err)
 		}
 		// An MoE of small expert matrices, which the Linux policy covers.
-		arch := &Architecture{NumLayers: 2, MoE: &MoEConfig{NumExperts: 8}}
+		arch := &darch.Architecture{NumLayers: 2, MoE: &MoEConfig{NumExperts: 8}}
 		mapping := make([]byte, 1<<20)
 		for _, c := range []struct {
 			name       string

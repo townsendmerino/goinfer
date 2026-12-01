@@ -27,7 +27,7 @@
 |---|---|---|---|
 | J0 | done | — | `scripts/queue_citation_lint.py:untracked_live_docs` |
 | J1 | done | — | `internal/runtime/scheduler/admission.go:Admission`; `internal/app/serveapp/admission_test.go:TestAdmission_waiterLeavesOnContextCancelWithoutWaitingForHolder` |
-| J2 | done | — | `internal/app/serveapp/jobs/jobjournal.go:Journal`; `-job-dir` in `internal/app/serveapp/main.go:registerFlags` |
+| J2 | done | — | `internal/app/serveapp/jobs/jobjournal.go:Journal`; `-job-dir` in `internal/app/serveapp/flags.go:registerFlags` |
 | J3 | done | unbuilt: vision and tool bodies, the `user` key (needs K4), `-job-cap` | `internal/app/serveapp/jobs_http_test.go:TestJobs_submitPollReattachMatchesSyncRun` |
 | J4 | done | unbuilt: vision and tool lines, non-chat endpoints | `internal/app/serveapp/batches_http_test.go:TestBatches_openAIRoundTrip` |
 | J5 | done | — | `internal/app/chatapp/batch.go:planBatch`; `internal/app/serveapp/batch_cli_parity_test.go:TestBatch_cliAndServeAgree` |
@@ -106,21 +106,21 @@ reported rather than reddening the lint.
 Not rebuilt below; this is the floor J1–J9 build on.
 
 - **One decode worker per model.** `tryEnter` claims a queue slot and then takes its turn
-  (`internal/app/serveapp/openai.go:loadedModel.tryEnter`), and that turn is what serialises decode. The cap is
-  literally `1 running + --max-queue` (`internal/app/serveapp/openai.go:loadedModel`).
+  (`internal/app/serveapp/openai_generate.go:loadedModel.tryEnter`), and that turn is what serialises decode. The cap is
+  literally `1 running + --max-queue` (`internal/app/serveapp/openai_generate.go:loadedModel`).
 - **The wait is not fair and not context-aware by itself.** `sync.Mutex.Lock()` has no context, so
   a second check exists purely so a halt can cut a waiter loose
-  (`internal/app/serveapp/openai.go:loadedModel.tryEnter`). Waiters are woken in whatever order the mutex chooses: a
+  (`internal/app/serveapp/openai_generate.go:loadedModel.tryEnter`). Waiters are woken in whatever order the mutex chooses: a
   20-token request that arrived last can go after a 4,000-token one that arrived first, and
   nothing in the system knows the difference.
 - **Backpressure is a number, not a plan.** `-max-queue` defaults to 8
-  (`internal/app/serveapp/main.go:registerFlags`); a full queue is a 429 on the OpenAI routes and a 529
+  (`internal/app/serveapp/flags.go:registerFlags`); a full queue is a 429 on the OpenAI routes and a 529
   `overloaded_error` on the Anthropic one (`internal/app/serveapp/anthropic.go:server.serveMessagesWith`). A global
   `-max-inflight` (default 128) bounds the pre-queue stage — JSON and image decode, tokenisation,
   template render — and is deliberately distinct from the per-model 429
   (`internal/app/serveapp/helpers.go:limitInflight`).
 - **Nothing is durable.** `drive` runs the generation for the life of the request
-  (`internal/app/serveapp/openai.go:loadedModel.drive`). The client's connection *is* the job: close it and the  work is cancelled and unrecoverable. There is no id to ask about afterwards.
+  (`internal/app/serveapp/openai_generate.go:loadedModel.drive`). The client's connection *is* the job: close it and the  work is cancelled and unrecoverable. There is no id to ask about afterwards.
 - **There is warm state worth scheduling around.** The session LRU keeps prefilled KV and hands a
   request the session that already holds its prompt as a prefix
   (`internal/app/serveapp/sessions.go:sessionLRU`), `-kv-sessions` 4 by default
@@ -144,7 +144,7 @@ Not rebuilt below; this is the floor J1–J9 build on.
    own, against the roadmap's kill-or-earn rule. Everything else here is about *which* request the
    one worker takes next, and about surviving a disconnect.
    > **Note 2026-11-09:** superseded by MC3c (`parked/task-concurrency-2026-09.md`): `serve -max-concurrent` (default 4,
-   > registered in `internal/app/serveapp/main.go:registerFlags`) runs several generations on a CPU model, through
+   > registered in `internal/app/serveapp/flags.go:registerFlags`) runs several generations on a CPU model, through
    > `internal/runtime/scheduler`. The "What exists today" section below describes the tree before J1.
 2. **Compatibility is the promise for `serve`** (`docs/api-tiers.md`). J4 implements the two batch
    APIs as specified, including their quirks; it does not invent a third.
@@ -162,7 +162,7 @@ Replace the bare mutex wait with an explicit queue the server can reason about.
 
 - A per-model FIFO of waiting requests with a real `context.Context` per waiter, so a cancelled or
   halted waiter leaves immediately and the second halt check in
-  `internal/app/serveapp/openai.go:loadedModel.tryEnter` stops being load-bearing.
+  `internal/app/serveapp/openai_generate.go:loadedModel.tryEnter` stops being load-bearing.
 - **Context-aware**, in both senses: the admission record carries the request's prompt-token count
   and its session/prefix key, so J6 and J7 have something to schedule on. J1 itself keeps strict
   FIFO — it establishes the structure and changes no order.
@@ -259,7 +259,7 @@ to `runJob` to defer over the job's whole life instead of the handler's. Everyth
 admission (`lm.tryEnter`, no `http.ResponseWriter` required), cancel-by-id (`drive`/`driveVL`
 already register `gr.id` in K1's registry once running) — was already reusable as-is.
 
-`jobStore` (J2) gained a `responseStore`-style FIFO cap (`internal/app/serveapp/responses.go:responseStore`'s pattern), skipping
+`jobStore` (J2) gained a `ResponseStore`-style FIFO cap (`internal/app/serveapp/stores/responses.go:ResponseStore`'s pattern), skipping
 over any still-pending/running job rather than evicting it; and two creation paths — `create`
 (unchanged, both transitions at once, for every synchronous handler) and `createPending` +
 `getOrCreate` (the async path: pre-create pending BEFORE admission is even attempted, so
@@ -328,12 +328,11 @@ The existing J3/J4 real-checkpoint tests pass unchanged. Six mutations, each red
   knowledge, and the result file's `custom_id` ordering matches the input.
 
 **Status: DONE 2026-09-15** (`main`), text-only scope — see "not built" below. Both dialects reduce
-to the same three parts, all new: `internal/app/serveapp/files.go` (OpenAI's file store — write-once,
-so unlike `job` it needs no `snapshot`-style copy to read race-free), `internal/app/serveapp/batches.go`
-(`batchStore`/`batchRecord`, mirroring `jobStore`'s own FIFO-skip-a-live-one eviction shape almost
-verbatim), `internal/app/serveapp/batches_run.go` (`runBatchChatLine`/`runBatchMessageLine`, one
-goroutine per line), `internal/app/serveapp/batches_finalize.go` (`finalizeBatch`, assembling the
-output once every line is terminal), `internal/app/serveapp/batches_http.go` (the ten new routes).
+to the same three parts, all new: `internal/app/serveapp/stores/files.go` (OpenAI's file store — write-once,
+so unlike `job` it needs no `snapshot`-style copy to read race-free), `internal/app/serveapp/stores/batches.go`
+(`BatchStore`/`BatchRecord`, mirroring `jobStore`'s own FIFO-skip-a-live-one eviction shape almost
+verbatim, plus `Finalize` assembling the output once every line is terminal), `internal/app/serveapp/batches_run.go` (`runBatchChatLine`/`runBatchMessageLine`, one
+goroutine per line), `internal/app/serveapp/batches_http.go` (the ten new routes).
 
 **No second execution path, literally**: every line calls the exact same `lm.tryEnter`/`lm.drive`
 pair every other surface calls, with the SAME `jobStore.createPending`/`setCancel`/`finish`
@@ -543,8 +542,8 @@ The only throughput item, and it is deliberately last.
 
 ## Sources
 
-`internal/app/serveapp/openai.go:loadedModel`, `:209`, `:220`, `:1087` (the queue cap, `tryEnter`, the halt
-check, `drive`) · `internal/app/serveapp/helpers.go:limitInflight` (`-max-inflight`, distinct from the per-model
+`internal/app/serveapp/openai_generate.go:loadedModel`, `internal/app/serveapp/openai_generate.go:loadedModel.tryEnter`,
+`internal/app/serveapp/openai_generate.go:loadedModel.drive` (the queue cap, `tryEnter` with its halt check, `drive`) · `internal/app/serveapp/helpers.go:limitInflight` (`-max-inflight`, distinct from the per-model
 429) · `internal/app/loadflags/loadflags.go:Register`, `:508` (`-kv-sessions`, `-max-queue`) ·
 `internal/app/serveapp/anthropic.go:server.serveMessagesWith` (529 on a full queue) · `internal/app/serveapp/sessions.go:sessionLRU`
 (the session LRU J6 schedules around) · `internal/app/serveapp/embeddings.go:maxEmbedInputs` (the one existing bulk

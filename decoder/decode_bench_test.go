@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 // benchModel loads the 0.5B once and caches it — the go test harness calls a
@@ -24,7 +25,7 @@ func loadBenchModel() (*Model, error) {
 		// lookupAsset, not assetPath: this runs inside a sync.Once with no testing.TB to skip
 		// on. The error carries the predicate's reason, so a caller reporting benchErr says
 		// WHICH candidate failed and why, instead of a bare stat error.
-		path, err := lookupAsset("GOINFER_PREQUANT_GGUF")
+		path, err := testassets.Lookup("GOINFER_PREQUANT_GGUF")
 		if err != nil {
 			benchErr = err
 			return
@@ -46,9 +47,10 @@ func loadBenchModel() (*Model, error) {
 		// GOINFER_BENCH_BACKEND names the load's Backend ("" by default, as before). A q4k load keeps the file's Q5_K/Q6_K
 		// natively only under Backend "cpu" (q4kNative56); GOINFER_BENCH_WIDEN56=1 then widens them to int8 as before the
 		// native kinds, so one binary times both arms of that A/B.
-		q4kWiden56ForTest = os.Getenv("GOINFER_BENCH_WIDEN56") == "1"
-		benchModel, benchErr = Load(path, Options{Quant: quant, Backend: os.Getenv("GOINFER_BENCH_BACKEND")})
-		q4kWiden56ForTest = false
+		// GOINFER_BENCH_KV names the load's KVQuant ("" is auto's f32 on the CPU; "f16" the half-width cache), for the CPU KV A/B
+		// (docs/measurements/cpu-kv-f16-2026-11-23/README.md).
+		benchModel, benchErr = Load(path, Options{Quant: quant, Backend: os.Getenv("GOINFER_BENCH_BACKEND"), KVQuant: os.Getenv("GOINFER_BENCH_KV"),
+			seams: &loadSeams{Q4KWiden56: os.Getenv("GOINFER_BENCH_WIDEN56") == "1"}})
 	})
 	return benchModel, benchErr
 }
@@ -115,8 +117,7 @@ func BenchmarkDecode(b *testing.B) {
 		b.Fatalf("seed sample: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logits, err := m.forward(next, cache)
 		if err != nil {
 			b.Fatalf("forward: %v", err)

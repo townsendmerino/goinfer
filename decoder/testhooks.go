@@ -9,18 +9,24 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"math"
 	"os"
+	"slices"
 	"sync/atomic"
 	"time"
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/chat"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
-	"github.com/townsendmerino/goinfer/internal/runtime/mamba2"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -28,31 +34,78 @@ import (
 // per-layer resident-vs-CPU parity gate needs both, and running the token twice would append it to the KV cache twice. Same
 // arch guard and byte-identical-output contract as ForwardSubCapture.
 func (m *Model) ForwardSubCaptureLogitsForTest(id int, cache *KVCache) (logits []float32, attn, mlp, ctx, mlpPre [][]float32, err error) {
-	a := m.w.arch
+	a := m.w.Arch
 	if m.program().SubCaptureUncovered() {
 		return nil, nil, nil, nil, nil, fmt.Errorf("decoder.ForwardSubCaptureLogitsForTest: not wired for arch %q: a layer has an operation its contributions do not cover", a.Name)
 	}
 	nL := a.NumLayers
-	cache.subCapture = true
-	cache.subAttn = make([][]float32, nL)
-	cache.subMLP = make([][]float32, nL)
-	cache.subMLPpre = make([][]float32, nL)
-	cache.subCtx = make([][]float32, nL)
+	cache.c.SubCapture = true
+	cache.c.SubAttn = make([][]float32, nL)
+	cache.c.SubMLP = make([][]float32, nL)
+	cache.c.SubMLPPre = make([][]float32, nL)
+	cache.c.SubCtx = make([][]float32, nL)
 	defer func() {
-		cache.subCapture = false
-		cache.subAttn, cache.subMLP, cache.subMLPpre, cache.subCtx = nil, nil, nil, nil
+		cache.c.SubCapture = false
+		cache.c.SubAttn, cache.c.SubMLP, cache.c.SubMLPPre, cache.c.SubCtx = nil, nil, nil, nil
 	}()
 	lg, ferr := m.forward(id, cache)
 	if ferr != nil {
 		return nil, nil, nil, nil, nil, ferr
 	}
-	return append([]float32(nil), lg...), cache.subAttn, cache.subMLP, cache.subCtx, cache.subMLPpre, nil
+	return slices.Clone(lg), cache.c.SubAttn, cache.c.SubMLP, cache.c.SubCtx, cache.c.SubMLPPre, nil
+}
+
+// LayerCaptureForTest is one token's per-layer CPU intermediates from ForwardLayerCaptureLogitsForTest, each [layer][width]:
+// the pre-o-proj attention context, the attention, MLP (before and after its post-norm) and PLE contributions, and the residual
+// after the layer completes. A row the layer has no operation for is nil (PLE outside a Gemma 4 E-model). Scalar is each
+// layer's learned output scalar (0: none); with it a Gemma 4 E-model's Out[l] is (input + Attn + MLP + PLE) × Scalar[l].
+type LayerCaptureForTest struct {
+	Ctx, Attn, MLPPre, MLP, PLE, Out [][]float32
+	Scalar                           []float32
+}
+
+// ForwardLayerCaptureLogitsForTest runs one token and returns its logits with LayerCaptureForTest's captures, the CPU side of a
+// per-layer resident parity diff. Unlike ForwardSubCapture it serves Gemma 4's E-models: their PLE branch and layer scalar
+// change the residual past the two contributions, so a diff compares Out, not a sum of contributions. It refuses Gemma 4's
+// MoE block, which replaces the residual with no captured part. The forward's output is byte-identical to forward(id).
+func (m *Model) ForwardLayerCaptureLogitsForTest(id int, cache *KVCache) ([]float32, LayerCaptureForTest, error) {
+	a := m.w.Arch
+	if m.program().AnyOp(func(o *op) bool { return o.Kind == opGemma4MoE }) {
+		return nil, LayerCaptureForTest{}, fmt.Errorf("decoder.ForwardLayerCaptureLogitsForTest: not wired for arch %q: Gemma 4's MoE block replaces the residual with no captured contribution", a.Name)
+	}
+	nL := a.NumLayers
+	all := make([]int, nL)
+	for l := range all {
+		all[l] = l
+	}
+	cache.c.SubCapture = true
+	cache.c.SubAttn, cache.c.SubMLP, cache.c.SubMLPPre = make([][]float32, nL), make([][]float32, nL), make([][]float32, nL)
+	cache.c.SubCtx, cache.c.SubPLE = make([][]float32, nL), make([][]float32, nL)
+	cache.c.CaptureLayers, cache.c.Captured = all, make([][]float32, nL)
+	defer func() {
+		cache.c.SubCapture = false
+		cache.c.SubAttn, cache.c.SubMLP, cache.c.SubMLPPre, cache.c.SubCtx, cache.c.SubPLE = nil, nil, nil, nil, nil
+		cache.c.CaptureLayers, cache.c.Captured = nil, nil
+	}()
+	lg, err := m.forward(id, cache)
+	if err != nil {
+		return nil, LayerCaptureForTest{}, err
+	}
+	c := LayerCaptureForTest{Ctx: cache.c.SubCtx, Attn: cache.c.SubAttn, MLPPre: cache.c.SubMLPPre, MLP: cache.c.SubMLP, Out: cache.c.Captured,
+		Scalar: make([]float32, nL)}
+	for l := range c.Scalar {
+		c.Scalar[l] = m.w.Layers[l].LayerScalar
+	}
+	if a.Gemma4 != nil && a.Gemma4.HiddenSizePerLayerInput > 0 {
+		c.PLE = cache.c.SubPLE
+	}
+	return slices.Clone(lg), c, nil
 }
 
 // FinalNormForTest applies the model's final normalization to a copy of h: the CPU reference for the seam between the trunk
 // and the LM head in a resident bisect. It does not project to logits; that is the head.
 func (m *Model) FinalNormForTest(h []float32) []float32 {
-	out := append([]float32(nil), h...)
+	out := slices.Clone(h)
 	m.finalNorm(out)
 	return out
 }
@@ -61,10 +114,10 @@ func (m *Model) FinalNormForTest(h []float32) []float32 {
 // resident parity gates.
 func (m *Model) EmbedResidentForTest(id int) []float32 { return m.embedResident(id) }
 
-// Gemma4ResidentMediaRowForTest is gemma4ResidentMediaRow: the resident row GenerateGemma4VL's E-model resident prefill
-// builds for an image or audio position.
+// Gemma4ResidentMediaRowForTest exposes vlprep.Gemma4MediaRow for resident parity gates.
 func (m *Model) Gemma4ResidentMediaRowForTest(feature []float32) []float32 {
-	return m.gemma4ResidentMediaRow(feature)
+	e := m.cpuEngine()
+	return vlprep.Gemma4MediaRow(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, feature)
 }
 
 // ForwardForTest is the CPU per-token logits: a reference seam for the gpu-package resident parity gates, which cannot live
@@ -92,8 +145,7 @@ func (m *Model) KQuantSavingsForTest(backend string) int64 { return m.kquantSavi
 // name at the widest operation of the layer that declares it: the input the WebGPU decode-scratch figure is priced from.
 func (m *Model) DecodeRowsForTest() []map[string]int {
 	shape := m.Shape()
-	H, V := shape.Hidden, shape.Vocab
-	return m.metalDecodeRows(H, V).layers
+	return memprice.ComputeMetalDecodeRows(m.w.Arch, m.Program(), shape.Hidden, shape.Vocab).Layers
 }
 
 // ResidentPrefillSeedForTest is residentPrefillSeed from position 0 with no adapter: the prompt into the resident KV
@@ -101,17 +153,6 @@ func (m *Model) DecodeRowsForTest() []map[string]int {
 func (m *Model) ResidentPrefillSeedForTest(ctx context.Context, prompt []int) ([]float32, error) {
 	return m.residentPrefillSeed(ctx, prompt, 0, false)
 }
-
-// SplitQGateForTest and QGateContextForTest are the CPU's attn_output_gate split and output gate
-// (decoder/forward_qwen35.go), so the resident kernels that mirror them can be checked against the code the CPU runs.
-func SplitQGateForTest(qg []float32, nH, hd int) (q, gate []float32) {
-	q, gate = make([]float32, nH*hd), make([]float32, nH*hd)
-	hybridattn.SplitQGate(qg, q, gate, nH, hd)
-	return q, gate
-}
-
-// QGateContextForTest applies the output gate to ctx in place (see SplitQGateForTest).
-func QGateContextForTest(ctx, gate []float32) { hybridattn.QGateContext(ctx, gate) }
 
 // AutoPinResidentContextForTest makes the model's resident context request ctx without the caller having chosen it: the
 // state the load-time fit guard's auto-pin leaves, which only a load under memory pressure produces.
@@ -146,14 +187,14 @@ func (m *Model) ResidentMRoPEDeepstackPrefillForTest(ctx context.Context, res Re
 // own setting), so a cross-package gate can run the CPU prefill with them; nil clears them.
 func (c *KVCache) SetDeepstackForTest(start, n int, rows [][]float32) {
 	if rows == nil {
-		c.deepstack = nil
+		c.c.Deepstack = nil
 		return
 	}
-	c.deepstack = &deepstackRows{spans: []ImageSpan{{Pos: start, Len: n}}, rows: rows}
+	c.c.Deepstack = &deepstackRows{Spans: []ImageSpan{{Pos: start, Len: n}}, Rows: rows}
 }
 
 // ResidentCommitIDsForTest records ids as the bound slot's sequence, as the upload bridge does when its decode ends.
-func (m *Model) ResidentCommitIDsForTest(ids []int) { m.residentCommitIDs(ids, nil, nil, nil) }
+func (m *Model) ResidentCommitIDsForTest(ids []int) { m.resHost().CommitIDs(ids, nil, nil, 0) }
 
 // ResidentUploadPrefillForTest wraps residentUploadPrefill, the generic per-layer KVCache.LayerKV -> ResidentForward.UploadKV
 // bridge GenerateGemma4VL's resident branch uses after a CPU bidirectional prefill, so a real-hardware gate (cuda/) can upload
@@ -172,11 +213,11 @@ func (m *Model) SetLayerBuffersForTest(l int, bufs []program.Buf) {
 	m.fitOf.bufs[l] = bufs
 }
 
-// ApplyMRoPEForTest wraps applyMRoPE, the CPU m-RoPE reference a resident kernel's own rotation must match bit-for-bit.
-// Production always reaches applyMRoPE through ropeAt, never directly. interleaved selects Qwen3-VL's per-index component
-// layout (mropeComponentInterleaved) over Qwen2.5-VL's contiguous-block one (mropeComponent); pass false for Qwen2.5-VL.
+// ApplyMRoPEForTest wraps rope.ApplyMRoPE, the CPU m-RoPE reference a resident kernel's own rotation must match bit-for-bit.
+// Production always reaches rope.ApplyMRoPE through rope.At, never directly. interleaved selects Qwen3-VL's per-index component
+// layout (rope.MRoPEComponentInterleaved) over Qwen2.5-VL's contiguous-block one (rope.MRoPEComponent); pass false for Qwen2.5-VL.
 func ApplyMRoPEForTest(vec []float32, heads, headDim int, pos [3]int, section []int, invFreq []float64, scale float64, interleaved bool) {
-	applyMRoPE(vec, heads, headDim, pos, section, invFreq, scale, interleaved)
+	rope.ApplyMRoPE(vec, heads, headDim, pos, section, invFreq, scale, interleaved)
 }
 
 // Gemma4MoEExpertForTest computes one gemma4 MoE expert's output on a caller-supplied input xe ([hidden]): edown = Down ·
@@ -186,43 +227,43 @@ func ApplyMRoPEForTest(vec []float32, heads, headDim int, pos [3]int, section []
 // GLM are indexed but SiLU), so it is verified directly, not argued by composition. ok=false for a non-gemma4 model, a dense
 // layer, an e out of range, or len(xe) != hidden.
 func (m *Model) Gemma4MoEExpertForTest(layer, e int, xe []float32) (edown []float32, gateUp, down *linalg.WeightMat, moeInter, hidden int, ok bool) {
-	if m.w.arch.gemma4 == nil || layer < 0 || layer >= len(m.w.Layers) {
+	if m.w.Arch.Gemma4 == nil || layer < 0 || layer >= len(m.w.Layers) {
 		return nil, nil, nil, 0, 0, false
 	}
-	gm := m.w.Layers[layer].gemma4moe
-	if gm == nil || e < 0 || e >= len(gm.expertsGateUp) || len(xe) != m.w.arch.HiddenDim {
+	gm := m.w.Layers[layer].Gemma4MoE
+	if gm == nil || e < 0 || e >= len(gm.ExpertsGateUp) || len(xe) != m.w.Arch.HiddenDim {
 		return nil, nil, nil, 0, 0, false
 	}
 	be := &cpuBackend{}
-	gu := make([]float32, 2*gm.moeInter)
-	matmul(be, &gm.expertsGateUp[e], xe, gu, 1)
-	mid := make([]float32, gm.moeInter)
-	for i := 0; i < gm.moeInter; i++ {
-		mid[i] = geluTanh(gu[i]) * gu[gm.moeInter+i]
+	gu := make([]float32, 2*gm.MoeInter)
+	cpuengine.Matmul(be, &gm.ExpertsGateUp[e], xe, gu, 1)
+	mid := make([]float32, gm.MoeInter)
+	for i := 0; i < gm.MoeInter; i++ {
+		mid[i] = normact.GELUTanh(gu[i]) * gu[gm.MoeInter+i]
 	}
-	out := make([]float32, m.w.arch.HiddenDim)
-	matmul(be, &gm.expertsDown[e], mid, out, 1)
-	return out, &gm.expertsGateUp[e], &gm.expertsDown[e], gm.moeInter, m.w.arch.HiddenDim, true
+	out := make([]float32, m.w.Arch.HiddenDim)
+	cpuengine.Matmul(be, &gm.ExpertsDown[e], mid, out, 1)
+	return out, &gm.ExpertsGateUp[e], &gm.ExpertsDown[e], gm.MoeInter, m.w.Arch.HiddenDim, true
 }
 
 // Gemma4MoERouterForTest exposes a gemma4 MoE layer's f32 router projection (row-major [nE, hidden]) and its selection bias
 // (zeros: gemma4 has no router bias) for the cuda resident-router idx-equality test. That test replays captured router inputs
-// (routerRnBuf) through the CUDA selection kernels and compares resident idx[] with the CPU idx[], which isolates a routing flip
+// (cpuengine.RouterRnBuf) through the CUDA selection kernels and compares resident idx[] with the CPU idx[], which isolates a routing flip
 // from any expert-GEMV numeric difference. ok=false for a non-gemma4 model, a dense (non-MoE) layer, an out-of-range layer, or a
 // router not held as f32.
 func (m *Model) Gemma4MoERouterForTest(layer int) (proj, bias []float32, nE, topK, hidden int, ok bool) {
-	if m.w.arch.gemma4 == nil || layer < 0 || layer >= len(m.w.Layers) {
+	if m.w.Arch.Gemma4 == nil || layer < 0 || layer >= len(m.w.Layers) {
 		return nil, nil, 0, 0, 0, false
 	}
-	gm := m.w.Layers[layer].gemma4moe
+	gm := m.w.Layers[layer].Gemma4MoE
 	if gm == nil {
 		return nil, nil, 0, 0, 0, false
 	}
-	f, has := gm.routerProj.F32()
+	f, has := gm.RouterProj.F32()
 	if !has {
 		return nil, nil, 0, 0, 0, false
 	}
-	return f, make([]float32, gm.nE), gm.nE, gm.topK, m.w.arch.HiddenDim, true
+	return f, make([]float32, gm.NE), gm.NE, gm.TopK, m.w.Arch.HiddenDim, true
 }
 
 // gemma4HiddenBuf accumulates a copy of the residual stream after each layer (index 0 = post-embedding, from g4traceHidden's
@@ -245,7 +286,7 @@ func SetGemma4HiddenCaptureForTest(on bool) {
 	if on {
 		gemma4HiddenBuf = nil
 		g4traceHidden = func(_ int, h []float32) {
-			gemma4HiddenBuf = append(gemma4HiddenBuf, append([]float32(nil), h...))
+			gemma4HiddenBuf = append(gemma4HiddenBuf, slices.Clone(h))
 		}
 	} else {
 		g4traceHidden = nil
@@ -257,25 +298,27 @@ func SetGemma4HiddenCaptureForTest(on bool) {
 // largest rejected expert's), in RouterCaptureForTest's order and index. It is the MoE robustness signal a noise-floor check
 // reads: a fixture whose margin sits below the int4-vs-f32 routing perturbation can flip top-k under quant and cannot gate a
 // resident router, however correct the port.
-func RouterMarginForTest() []float32 { return routerMarginBuf }
+func RouterMarginForTest() []float32 { return cpuengine.RouterMarginBuf }
 
 // Gemma4MoECaptureForTest returns the CPU per-decision wts / x1 / x2 (same order as RouterCaptureForTest).
 func Gemma4MoECaptureForTest() (wts, x1, x2 [][]float32) {
-	return routerWtsBuf, routerX1Buf, routerX2Buf
+	return cpuengine.RouterWtsBuf, cpuengine.RouterX1Buf, cpuengine.RouterX2Buf
 }
 
 // RouterCaptureForTest returns the captured per-decision selected experts and router inputs (same
 // order/index). Sibling to SetRouterCaptureForTest for the cross-package (cuda) router-first gate.
-func RouterCaptureForTest() (idx [][]int, rn [][]float32) { return routerCaptureBuf, routerRnBuf }
+func RouterCaptureForTest() (idx [][]int, rn [][]float32) {
+	return cpuengine.RouterCaptureBuf, cpuengine.RouterRnBuf
+}
 
 // SetRouterCaptureForTest toggles router capture and (when enabling) clears the buffers. Exported so
 // the CUDA resident-router unit test (package cuda) can drive a CPU forward, capture idx/rn, and
 // replay rn through the device kernels — it cannot touch these unexported vars directly.
 func SetRouterCaptureForTest(on bool) {
-	routerCapture = on
+	cpuengine.RouterCapture = on
 	if on {
-		routerCaptureBuf, routerRnBuf, routerMarginBuf = nil, nil, nil
-		routerWtsBuf, routerX1Buf, routerX2Buf = nil, nil, nil
+		cpuengine.RouterCaptureBuf, cpuengine.RouterRnBuf, cpuengine.RouterMarginBuf = nil, nil, nil
+		cpuengine.RouterWtsBuf, cpuengine.RouterX1Buf, cpuengine.RouterX2Buf = nil, nil, nil
 	}
 }
 
@@ -283,48 +326,35 @@ func SetRouterCaptureForTest(on bool) {
 // attention confirmer injects goinfer's exact K/V into another engine.
 func (c *KVCache) LayerKVForTest(layer int) (k, v []float32, base int) { return c.LayerKV(layer) }
 
+// SetLayerInputsForTest makes the next single-token forwards on c start layer l from in[l] wherever in[l] is non-nil (each row
+// [hidden]); nil clears it. c holds the slice until it is cleared, so the caller sets it before each token it isolates.
+func (c *KVCache) SetLayerInputsForTest(in [][]float32) { c.c.LayerInputs = in }
+
 // SetSSMQ8CPU makes the CPU Mamba reference round-trip its projections through int8, so it carries the same quantization error as
 // the resident W8A8 path.
-func SetSSMQ8CPU(v bool) { ssmQ8CPU = v }
+func SetSSMQ8CPU(v bool) { cpuengine.SSMQ8CPU = v }
 
 // SetSSMForceF32 toggles the CPU reference's f32 SSM accumulation (the gated-norm precision-localization seam). It and
 // SetSSMQ8CPU are exports because gpu/ssm_kernel_control_test.go needs the staged webgpu backend and so lives in package gpu,
 // which cannot reach decoder's unexported variables.
-func SetSSMForceF32(v bool) { ssmForceF32 = v }
+func SetSSMForceF32(v bool) { cpuengine.SSMForceF32 = v }
 
 // SetMambaCapHook installs/clears the capture hook (the gpu package can't import decoder-internal
 // state directly, so it drives this via the export, like SetSSMQ8CPU).
-func SetMambaCapHook(f func(proj, gated []float32)) { mambaCapHook = f }
-
-// GatedRMSNormGroupedForTest is the Mamba-2 mixer's grouped RMSNorm (mamba2.GatedRMSNormGrouped, under SetSSMForceF32's
-// setting): x, already y·silu(z), normalized in place per group, times weight. A backend's gated-norm kernel is gated against
-// it at group counts the tiny fixtures lack.
-func GatedRMSNormGroupedForTest(x, weight []float32, nGroups int, eps float64) {
-	mamba2.GatedRMSNormGrouped(x, weight, nGroups, eps, ssmForceF32)
-}
+func SetMambaCapHook(f func(proj, gated []float32)) { cpuengine.MambaCapHook = f }
 
 // DraftBlockCPUForTest runs a block drafter's trunk on the CPU backend, for a GPU backend's parity gate. The trunk's own
-// DraftBlock takes a Backend and cpuBackend is unexported, so a backend package (cuda/metal/gpu) cannot drive the reference
-// it must match without this. A seam for gates, not API.
+// DraftBlock takes a cpuengine.Backend and cpuBackend is unexported, so a backend package (cuda/metal/gpu) cannot drive the
+// reference it must match without this. The asserted signature must name cpuengine.Backend exactly: an assertion on any
+// other interface type compiles and never matches. A seam for gates, not API.
 func DraftBlockCPUForTest(d BlockDrafterWeights, fused, blockIn [][]float32) ([][]float32, error) {
 	t, ok := d.(interface {
-		DraftBlock(Backend, [][]float32, [][]float32) ([][]float32, error)
+		DraftBlock(cpuengine.Backend, [][]float32, [][]float32) ([][]float32, error)
 	})
 	if !ok {
 		return nil, fmt.Errorf("decoder: %T has no DraftBlock", d)
 	}
 	return t.DraftBlock(&cpuBackend{}, fused, blockIn)
-}
-
-// FuseContextCPUForTest is the same seam for the fusion step.
-func FuseContextCPUForTest(d BlockDrafterWeights, ctxCat [][]float32) ([][]float32, error) {
-	t, ok := d.(interface {
-		FuseContext(Backend, [][]float32) ([][]float32, error)
-	})
-	if !ok {
-		return nil, fmt.Errorf("decoder: %T has no FuseContext", d)
-	}
-	return t.FuseContext(&cpuBackend{}, ctxCat)
 }
 
 // LoadTokenizerForTest and EncodeChatForTest give a backend package the same chat-templated token ids the CPU acceptance
@@ -356,71 +386,12 @@ func EncodeChatForTest(tk *tokenizer.Tokenizer, prompt string) ([]int, error) {
 	return ids, nil
 }
 
-// DeltaNetStepForTest runs one Gated-DeltaNet decode step on the CPU reference and returns the layer output: the parity target
-// for a backend's DeltaNet kernel (gpu/deltanet_test.go).
-//
-// It is a hook rather than a reimplementation in the backend's test because the CPU recurrence is already gated against HF
-// (TestGatedDeltaNet_parity, against transformers' torch_recurrent_gated_delta_rule), so a kernel compared with this one is
-// kernel ≡ CPU ≡ HF; a reference rewritten inside package gpu would be a second unvalidated implementation
-// (docs/parity-coverage-policy.md).
-//
-// The caller supplies the weights and the state; st is mutated in place across calls, so a multi-token drift test calls this in
-// a loop. A nil backend means the CPU one, which is unexported, as in DraftBlockCPUForTest; matmul dereferences it
-// unconditionally.
-func DeltaNetStepForTest(be Backend, h []float32, w *DeltaNetWeightsForTest, hidden int, eps float64, st *DeltaStateForTest) []float32 {
-	if be == nil {
-		be = &cpuBackend{}
-	}
-	return gatedDeltaNetStep(be, h, w.w, w.p, hidden, eps, st.s)
-}
-
-// DeltaNetWeightsForTest builds the CPU weight struct from plain slices, so a backend test can
-// construct one without the decoder package's unexported types.
-type DeltaNetWeightsForTest struct {
-	w *deltaNetWeights
-	p qwen35Params
-}
-
-// DeltaStateForTest wraps the per-layer recurrent state (conv window + delta state).
-type DeltaStateForTest struct{ s *deltaState }
-
-// NewDeltaNetForTest assembles the CPU DeltaNet layer + a zeroed state at the given geometry.
-// convW/dtBias/negExpA/normW and the projections are caller-supplied so the test controls every
-// value the kernel will see.
-func NewDeltaNetForTest(convKernel, keyHeadDim, valueHeadDim, numKeyHeads, numValueHeads, hidden int,
-	inProjQKV, inProjZ, inProjB, inProjA, convW, dtBias, negExpA, normW, outProj []float32,
-) (*DeltaNetWeightsForTest, *DeltaStateForTest) {
-	p := qwen35Params{
-		ConvKernel: convKernel, KeyHeadDim: keyHeadDim, ValueHeadDim: valueHeadDim,
-		NumKeyHeads: numKeyHeads, NumValueHeads: numValueHeads,
-	}
-	keyDim, valueDim := keyHeadDim*numKeyHeads, valueHeadDim*numValueHeads
-	convDim := 2*keyDim + valueDim
-	w := &deltaNetWeights{
-		inProjQKV: linalg.WrapF32(inProjQKV, convDim, hidden),
-		inProjZ:   linalg.WrapF32(inProjZ, valueDim, hidden),
-		inProjB:   inProjB,
-		inProjA:   inProjA,
-		convW:     convW,
-		dtBias:    dtBias,
-		negExpA:   negExpA,
-		normW:     normW,
-		outProj:   linalg.WrapF32(outProj, hidden, valueDim),
-	}
-	return &DeltaNetWeightsForTest{w: w, p: p}, &DeltaStateForTest{s: newDeltaState(p)}
-}
-
 // SetDeltaCapHook installs/clears the DeltaNet step-3 capture seam. A backend package cannot
 // reach deltaCapHook directly (it is decoder-internal), so it drives it through here — the same
 // arrangement SetMambaCapHook has for the Mamba-2 kernel gate.
 func SetDeltaCapHook(f func(mixed, conv, gateIn, betaGate, corePre, gated, z []float32)) {
 	hybridattn.SetDeltaCapHook(f)
 }
-
-// L2NormScaledForTest exposes the DeltaNet q/k normalizer (FLA's l2norm, eps 1e-6) so a backend's
-// norm kernel is gated against the reference rather than against a five-line reimplementation of
-// it. The epsilon is load-bearing for a zero-magnitude head, which is the case worth gating.
-func L2NormScaledForTest(x []float32, s float32) []float32 { return hybridattn.L2NormScaled(x, s) }
 
 // GumbelDrawForTest is internal/sampling.GumbelDraw: the host's temperature-only draw for an explicit (seed, draw), which
 // every backend's Gumbel kernel is held to.
@@ -495,46 +466,47 @@ func SetProbeGPUConfigMutatorForTest(mutate func(name string, cfg []byte) []byte
 	return func() { probeGPUConfigMutator = prev }
 }
 
-// ResetSelfTestCachesForTest clears the per-(backend, quant) probe cache and the recorded results, so a test sees a first-use probe.
-func ResetSelfTestCachesForTest() { resetSelfTestCaches() }
-
-// SetGemma4PLEDropTokenForTest plants a defect: the resident embedding row's PLE inputs lose their token-identity term,
+// SetGemma4PLEDropTokenForTest plants a defect in m: its resident embedding row's PLE inputs lose their token-identity term,
 // so a gate can be shown to go red. The CPU forward is unaffected.
-func SetGemma4PLEDropTokenForTest(on bool) { gemma4PLEDropTokenForTest = on }
+func SetGemma4PLEDropTokenForTest(m *Model, on bool) { m.seams.gemma4PLEDropToken = on }
 
-// SetGemma4VLRowsDefectForTest selects a planted defect in the E-model image-row builder (0 clears it; see gemma4VLRowsDefectForTest).
-func SetGemma4VLRowsDefectForTest(d int) { gemma4VLRowsDefectForTest = d }
+// SetGemma4VLRowsDefectForTest selects a planted defect in m's Gemma 4 image-row builders: 0 none, 1 the PLE tail built from
+// the placeholder id, 2 the feature scaled by the embed scale, 3 a zero PLE tail, 4 image positions built as text rows.
+func SetGemma4VLRowsDefectForTest(m *Model, d int) { m.seams.vlRowsDefect = d }
 
 // Gemma4EModelImageRowsForTest exposes the E-model image-row builder; a gate builds the rows, then hands them to the resident's PrefillLast.
 func (m *Model) Gemma4EModelImageRowsForTest(ids []int, imageEmbeds []float32, imgPos, imgLen int) ([][]float32, error) {
-	return m.gemma4EModelImageRowsSpans(ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}})
+	e := m.cpuEngine()
+	return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, m.seams.vlRowsDefect)
 }
 
-// SetInt4FloatActForTest turns int4FloatActForTest on or off; on, it also turns the fused W4A8 batches off, and off restores
-// them. Int4FloatActMissedForTest is the count of W4A8 kernel calls made while it was on.
-func SetInt4FloatActForTest(on bool) {
-	int4FloatActForTest = on
+// SetInt4FloatActForTest makes m's CPU forward run its int4 projections on f32 activations (cpuengine.FloatActBackend). On, it
+// also turns the process's fused W4A8 batches off, and off restores them, so a test that sets it runs alone.
+// Int4FloatActMissedForTest is the count of W4A8 kernel calls made while it was on.
+func SetInt4FloatActForTest(m *Model, on bool) {
+	m.seams.int4FloatAct = on
 	if on {
-		int4FloatActMissed.Store(0)
-		w4a8BatchEnabled, cpuBatchFusedW4A8 = false, false
+		cpuengine.Int4FloatActMissed.Store(0)
+		w4a8BatchEnabled, cpuengine.CPUBatchFusedW4A8 = false, false
 		return
 	}
-	w4a8BatchEnabled, cpuBatchFusedW4A8 = envBoolDefault("GOINFER_W4A8_BATCH", w4a8BatchDefault), true
+	w4a8BatchEnabled, cpuengine.CPUBatchFusedW4A8 = envBoolDefault("GOINFER_W4A8_BATCH", cpuengine.W4A8BatchDefault), true
 }
 
-// Int4FloatActMissedForTest reports int4FloatActMissed.
-func Int4FloatActMissedForTest() int64 { return int4FloatActMissed.Load() }
+// Int4FloatActMissedForTest reports cpuengine.Int4FloatActMissed.
+func Int4FloatActMissedForTest() int64 { return cpuengine.Int4FloatActMissed.Load() }
 
 // LogitsFromHiddenForTest is logitsFromHidden on a copy of h (a residual before the final norm): the CPU's final norm, LM
 // head and softcap, for a gate that runs a resident's residual through the CPU head.
 func (m *Model) LogitsFromHiddenForTest(h []float32) []float32 {
-	return append([]float32(nil), m.logitsFromHidden(append([]float32(nil), h...), m.NewCache(1))...)
+	e := m.cpuEngine()
+	return slices.Clone(e.LogitsFromHidden(slices.Clone(h), m.cpuCache(m.NewCache(1))))
 }
 
 // Gemma4BidirImageRowsForTest exposes the bidirectional image-row builder; a gate builds the rows, then hands them to the
 // resident's PrefillSpansLast.
 func (m *Model) Gemma4BidirImageRowsForTest(ids []int, imageEmbeds []float32, spans []ImageSpan) ([][]float32, error) {
-	return m.gemma4BidirImageRowsSpans(ids, imageEmbeds, spans)
+	return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, imageEmbeds, spans, m.seams.vlRowsDefect)
 }
 
 // SetCaptureLayersForTest arms the batched hidden-state capture (the seam forwardn.go's layer loop fills after layer l's residual
@@ -542,23 +514,15 @@ func (m *Model) Gemma4BidirImageRowsForTest(ids []int, imageEmbeds []float32, sp
 // layer, the residual after that layer, as HF's hidden_states[l+1] is. nil disarms.
 func (c *KVCache) SetCaptureLayersForTest(layers []int) {
 	if layers == nil {
-		c.captureLayers, c.captured = nil, nil
+		c.c.CaptureLayers, c.c.Captured = nil, nil
 		return
 	}
-	c.captureLayers = append([]int(nil), layers...)
-	c.captured = make([][]float32, len(layers))
+	c.c.CaptureLayers = slices.Clone(layers)
+	c.c.Captured = make([][]float32, len(layers))
 }
 
 // CapturedForTest returns the rows SetCaptureLayersForTest armed the cache to record, one slice per requested layer.
-func (c *KVCache) CapturedForTest() [][]float32 { return c.captured }
-
-// SetStreamDirSwapForTest turns on StreamTranscodeDir's planted defect (layers 0 and 1 written in each other's place) and
-// returns the restore.
-func SetStreamDirSwapForTest(on bool) func() {
-	prev := streamDirSwapForTest
-	streamDirSwapForTest = on
-	return func() { streamDirSwapForTest = prev }
-}
+func (c *KVCache) CapturedForTest() [][]float32 { return c.c.Captured }
 
 // QwenVLTeacherForcedLogitsForTest runs one Qwen3-VL image turn along the route GenerateQwenVLDeepstackSpans takes when the
 // resident cannot prefill it (a MoE decoder): the CPU prefill, the UploadKV bridge, then the resident's m-RoPE decode, with
@@ -573,20 +537,20 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 	if len(path) == 0 {
 		return nil, fmt.Errorf("decoder: an empty path")
 	}
-	mropePos, err := mropePositions(ids, imageToken, gridTHW, merge)
+	mropePos, err := rope.MRoPEPositions(ids, imageToken, gridTHW, merge)
 	if err != nil {
 		return nil, err
 	}
-	delta := mropeDelta(mropePos, len(ids))
-	if err := m.checkDeepstack(deep, imageSpansTotal(spans)); err != nil {
+	delta := rope.MRoPEDelta(mropePos, len(ids))
+	if err := vlprep.CheckDeepstack(m.w.Arch.NumLayers, m.w.Arch.HiddenDim, deep, imageSpansTotal(spans)); err != nil {
 		return nil, err
 	}
 	cache := m.NewCache(len(ids) + len(path))
 	if deep != nil {
-		cache.deepstack = &deepstackRows{spans: spans, rows: deep}
+		cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 	}
 	logits, err := m.prefillLogitsQwenVLSpans(ctx, ids, spans, feats, mropePos, cache)
-	cache.deepstack = nil
+	cache.c.Deepstack = nil
 	if err != nil {
 		return nil, err
 	}
@@ -594,7 +558,7 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 		return nil, fmt.Errorf("decoder: the resident is claimed or absent")
 	}
 	defer func() {
-		m.residentForgetIDs()
+		m.resHost().ForgetIDs()
 		atomic.StoreInt32(&m.resBusy, 0)
 	}()
 	if err := m.residentUploadPrefill(cache); err != nil {
@@ -614,25 +578,26 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 	return out, nil
 }
 
-// SetAttnSoftcapOffForTest makes every model loaded while it is on load without its attention-score softcap, on the CPU
-// and on a resident alike (attnSoftcapOffForTest). It returns the previous setting.
-func SetAttnSoftcapOffForTest(on bool) (was bool) { return attnSoftcapOffForTest.Swap(on) }
+// SetAttnSoftcapOffForTest makes a load with o drop the model's attention-score softcap, on the CPU and on a resident
+// alike (Options.attnSoftcapOff).
+func SetAttnSoftcapOffForTest(o *Options, on bool) { o.attnSoftcapOff = on }
 
-// StartAttnScoreStatsForTest counts every attention score the CPU caps from now until the returned stop is called, and
-// stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap (attnScoreStatsForTest).
-func StartAttnScoreStatsForTest() (stop func() (n, over15 int64, maxAbs float64)) {
+// StartAttnScoreStatsForTest counts every attention score m's CPU forward caps from now until the returned stop is called,
+// and stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap. Start and stop outside
+// a forward: the forward reads the setting once per call.
+func StartAttnScoreStatsForTest(m *Model) (stop func() (n, over15 int64, maxAbs float64)) {
 	st := &attnScoreStats{}
-	attnScoreStatsForTest.Store(st)
+	m.seams.cpu.AttnScoreStats = st
 	return func() (int64, int64, float64) {
-		attnScoreStatsForTest.Store(nil)
-		return st.n.Load(), st.over15.Load(), math.Float64frombits(st.maxAbsBits.Load())
+		m.seams.cpu.AttnScoreStats = nil
+		return st.Total.Load(), st.Over15.Load(), math.Float64frombits(st.MaxBits.Load())
 	}
 }
 
 // KVBoundClassesForTest is the bound resident KV slot and the kernel class the KV manager recorded for each row of its
 // sequence: "fast", "exact" or "unknown" (nil when the slot holds nothing known).
 func (m *Model) KVBoundClassesForTest() (slot int, rows []string) {
-	a := m.kvSlots()
+	a := m.resHost().KVSlots()
 	slot = a.Bound()
 	s := a.Seq(slot)
 	if s == nil {
@@ -643,7 +608,7 @@ func (m *Model) KVBoundClassesForTest() (slot int, rows []string) {
 		rows[i] = "unknown"
 	}
 	for _, r := range s.Classes() {
-		name := map[KVClass]string{kvmgr.ClassFast: "fast", kvmgr.ClassExact: "exact"}[r.Class]
+		name := map[darch.KVClass]string{kvmgr.ClassFast: "fast", kvmgr.ClassExact: "exact"}[r.Class]
 		for p := r.Start; p < r.Start+r.Len && p < len(rows); p++ {
 			if name != "" {
 				rows[p] = name
@@ -661,42 +626,19 @@ func (m *Model) WholePromptScratchBytesForTest(promptTokens int) int64 {
 
 // StartMoESelTraceForTest records every moeMLP call's routing (top-k indices and weights) in forward order until
 // TakeMoESelTraceForTest; StopMoESelTraceForTest turns it off.
-func StartMoESelTraceForTest() { moeSelTrace, moeWtsTrace = [][]int{}, [][]float32{} }
+func StartMoESelTraceForTest() {
+	cpuengine.MoESelTrace, cpuengine.MoEWtsTrace = [][]int{}, [][]float32{}
+}
 
 // TakeMoESelTraceForTest returns the routing recorded since the last call, and keeps recording.
 func TakeMoESelTraceForTest() ([][]int, [][]float32) {
-	s, w := moeSelTrace, moeWtsTrace
-	moeSelTrace, moeWtsTrace = [][]int{}, [][]float32{}
+	s, w := cpuengine.MoESelTrace, cpuengine.MoEWtsTrace
+	cpuengine.MoESelTrace, cpuengine.MoEWtsTrace = [][]int{}, [][]float32{}
 	return s, w
 }
 
 // StopMoESelTraceForTest stops the recording.
-func StopMoESelTraceForTest() { moeSelTrace, moeWtsTrace = nil, nil }
-
-// SetResidentFeaturesForTest adds the given features to backend's declared set and returns a function that restores it. A backend's build
-// seam that is gated but not yet declared is reachable from its own
-// tests only through this: production admission reads the unexported map and never sees a feature a test added after restore. It is not
-// safe for parallel tests, and it panics on a backend that declares no set, so a typo cannot pass as a no-op.
-func SetResidentFeaturesForTest(backend string, add ...ResidentFeature) (restore func()) {
-	set, ok := residentBackendFeatures[backend]
-	if !ok {
-		panic("decoder.SetResidentFeaturesForTest: no feature set declared for backend " + backend)
-	}
-	prev := make(map[ResidentFeature]bool, len(add))
-	for _, f := range add {
-		prev[f] = set[f]
-		set[f] = true
-	}
-	return func() {
-		for f, was := range prev {
-			if was {
-				set[f] = true
-			} else {
-				delete(set, f)
-			}
-		}
-	}
-}
+func StopMoESelTraceForTest() { cpuengine.MoESelTrace, cpuengine.MoEWtsTrace = nil, nil }
 
 // WeightAllocsForTest is how many times a load has entered loadWeights (weightAllocs), for a test outside the package that
 // asserts a call loaded no weights.
@@ -719,23 +661,23 @@ func SetResolveKVHookForTest(f func(backend string, opts Options) (delivered, re
 type kvReadback struct{ n32, n16, n8, nScale int64 }
 
 func readbackCPUKV(c *KVCache) (r kvReadback) {
-	for l := range c.numLayers {
-		r.n32 += int64(len(c.keys[l]) + len(c.vals[l]))
-		if c.keysH != nil {
-			r.n16 += int64(len(c.keysH[l]) + len(c.valsH[l]))
+	for l := range c.c.NumLayers {
+		r.n32 += int64(len(c.c.KeysBuf[l]) + len(c.c.ValsBuf[l]))
+		if c.c.KeysH != nil {
+			r.n16 += int64(len(c.c.KeysH[l]) + len(c.c.ValsH[l]))
 		}
-		if c.keysQ != nil {
-			r.n8 += int64(len(c.keysQ[l]) + len(c.valsQ[l]))
-			r.nScale += int64(len(c.keyScale[l]) + len(c.valScale[l]))
+		if c.c.KeysQ != nil {
+			r.n8 += int64(len(c.c.KeysQ[l]) + len(c.c.ValsQ[l]))
+			r.nScale += int64(len(c.c.KeyScale[l]) + len(c.c.ValScale[l]))
 		}
-		if c.mlaLatent != nil {
-			r.n32 += int64(len(c.mlaLatent[l]))
+		if c.c.MLALatent != nil {
+			r.n32 += int64(len(c.c.MLALatent[l]))
 		}
-		if rg := c.rings[l]; rg != nil {
-			r.n32 += int64(len(rg.k) + len(rg.v))
-			r.n16 += int64(len(rg.kh) + len(rg.vh))
-			r.n8 += int64(len(rg.kq) + len(rg.vq))
-			r.nScale += int64(len(rg.ksc) + len(rg.vsc))
+		if rg := c.c.Rings[l]; rg != nil {
+			r.n32 += int64(len(rg.K) + len(rg.V))
+			r.n16 += int64(len(rg.KH) + len(rg.VH))
+			r.n8 += int64(len(rg.KQ) + len(rg.VQ))
+			r.nScale += int64(len(rg.KSC) + len(rg.VSC))
 		}
 	}
 	return r
@@ -779,15 +721,15 @@ func (m *Model) NewBlockSpecForTest(rd ResidentBlockDrafter, dw BlockDrafterWeig
 	return &BlockSpec{m: m, host: host, rd: rd, dw: dw, taps: taps}, nil
 }
 
-// TripBlockSpecGuardForTest makes every BlockSpec generation's acceptance guard stop speculating after its window, whatever
-// the acceptance, so a test reaches the plain-step fallback after folded rounds. Returns the restore.
-func TripBlockSpecGuardForTest() (restore func()) {
-	blockSpecGuardTripForTest = true
-	return func() { blockSpecGuardTripForTest = false }
+// TripBlockSpecGuardForTest makes every BlockSpec generation on m stop speculating after its guard window, whatever the
+// acceptance, so a test reaches the plain-step fallback after folded rounds. Returns the restore.
+func TripBlockSpecGuardForTest(m *Model) (restore func()) {
+	m.seams.blockSpecGuardTrip = true
+	return func() { m.seams.blockSpecGuardTrip = false }
 }
 
 // ForgetResidentForTest clears the resident's record of committed ids, so the next generation prefills cold.
-func (m *Model) ForgetResidentForTest() { m.residentForgetIDs() }
+func (m *Model) ForgetResidentForTest() { m.resHost().ForgetIDs() }
 
 // GenerateFirstTokenForTest is BlockSpec.Generate that also returns when its first token was emitted, so a speed gate can time
 // decode apart from the prompt's prefill.
@@ -828,30 +770,33 @@ func UnregisterBackendForTest(name string) {
 	delete(backendRegistry, name)
 }
 
-// WebGPUDeviceBuffersForTest is webgpuDeviceBuffers: the WebGPU slot census predicts newKVSlot's outcome over the list the planner
+// WebGPUDeviceBuffersForTest is WebGPUDeviceBuffers: the WebGPU slot census predicts newKVSlot's outcome over the list the planner
 // prices.
 func (m *Model) WebGPUDeviceBuffersForTest(ctx int, kvF16, kvI8 bool) (slot0, slotKV []int64) {
-	slot0, slotKV, _ = m.webgpuDeviceBuffers(ctx, kvF16, kvI8)
+	if m == nil {
+		return nil, nil
+	}
+	slot0, slotKV, _ = memprice.WebGPUDeviceBuffers(m.w, m.LayerBuffers, ctx, kvF16, kvI8)
 	return slot0, slotKV
 }
 
-// WebGPUVkBlocksForTest is webgpuVkBlocks, and WebGPUVkFixed the device and kept host block beside it.
-func WebGPUVkBlocksForTest(sizes []int64) int64 { return webgpuVkBlocks(sizes) }
+// WebGPUVkBlocksForTest is memprice.WebGPUVkBlocks, and WebGPUVkFixed the device and kept host block beside it.
+func WebGPUVkBlocksForTest(sizes []int64) int64 { return memprice.WebGPUVkBlocks(sizes) }
 
-// WebGPUVkFixed is webgpuVkFixed.
-const WebGPUVkFixed = webgpuVkFixed
+// WebGPUVkFixed is memprice.WebGPUVkFixed.
+const WebGPUVkFixed = memprice.WebGPUVkFixed
 
 // AttendInt8ForTest is the CPU's production int8 decode attention (attendToken's widened-cache branch: the layer dequantized, then
 // attendBatchedHeadsP with float64 accumulation) for query q at position pos of layer, over an int8 cache holding exactly the given rows:
 // kQ and vQ are [pos+1][kvDim] int8, kSc and vSc [pos+1][nKV] f32 scales. m must hold an int8 CPU cache (Options.KVQuant "i8"). It is the
 // CPU half of the exact-input identity gate: both backends' readers fed one cache.
 func (m *Model) AttendInt8ForTest(layer, pos int, q []float32, kQ, vQ []int8, kSc, vSc []float32) ([]float32, error) {
-	a := m.w.arch
+	a := m.w.Arch
 	cache := m.NewCache(pos + 1)
-	if cache.quant != kvI8 {
-		return nil, fmt.Errorf("decoder: AttendInt8ForTest needs an int8 CPU cache (Options.KVQuant \"i8\"), this one is quant %v", cache.quant)
+	if cache.c.Quant != kvI8 {
+		return nil, fmt.Errorf("decoder: AttendInt8ForTest needs an int8 CPU cache (Options.KVQuant \"i8\"), this one is quant %v", cache.c.Quant)
 	}
-	nH, hd := a.headsAt(layer), a.HeadDim
+	nH, hd := a.HeadsAt(layer), a.HeadDim
 	kvDim, nKV := a.NumKVHeads*hd, a.NumKVHeads
 	if len(kQ) != (pos+1)*kvDim || len(vQ) != len(kQ) || len(kSc) != (pos+1)*nKV || len(vSc) != len(kSc) || len(q) != nH*hd {
 		return nil, fmt.Errorf("decoder: AttendInt8ForTest: %d K, %d V, %d K scales, %d V scales, %d query for %d rows of %d (%d heads)",
@@ -859,7 +804,7 @@ func (m *Model) AttendInt8ForTest(layer, pos int, q []float32, kQ, vQ []int8, kS
 	}
 	var p attentionParams
 	found := false
-	for _, o := range a.attentionOps(layer) {
+	for _, o := range a.AttentionOps(layer) {
 		if o.Kind == opAttention {
 			p, found = o.Attn, true
 		}
@@ -867,12 +812,12 @@ func (m *Model) AttendInt8ForTest(layer, pos int, q []float32, kQ, vQ []int8, kS
 	if !found || p.Order != attnBatchedAcc64 {
 		return nil, fmt.Errorf("decoder: AttendInt8ForTest: layer %d's attention is not the per-token batched order", layer)
 	}
-	cache.keysQ[layer], cache.valsQ[layer] = append([]int8(nil), kQ...), append([]int8(nil), vQ...)
-	cache.keyScale[layer], cache.valScale[layer] = append([]float32(nil), kSc...), append([]float32(nil), vSc...)
-	lk, lv := cache.scr.localBufs((pos + 1) * kvDim)
-	nKeys := cache.dequantGlobalLayer(layer, kvDim, lk, lv)
+	cache.c.KeysQ[layer], cache.c.ValsQ[layer] = slices.Clone(kQ), slices.Clone(vQ)
+	cache.c.KeyScale[layer], cache.c.ValScale[layer] = slices.Clone(kSc), slices.Clone(vSc)
+	lk, lv := cache.c.Scr.LocalBufs((pos + 1) * kvDim)
+	nKeys := cache.c.DequantGlobalLayer(layer, kvDim, lk, lv)
 	ctx := make([]float32, nH*hd)
-	pool := cache.scr.headWorkerPool(nH, 1, nKeys, hd, false, true)
-	attendBatchedHeadsP(append([]float32(nil), q...), ctx, lk[:nKeys*kvDim], lv[:nKeys*kvDim], 0, cache, layer, pos, 1, p, a, true, pool)
+	pool := cache.c.Scr.HeadWorkerPool(nH, 1, nKeys, hd, false, true)
+	cpuengine.AttendBatchedHeadsP(slices.Clone(q), ctx, lk[:nKeys*kvDim], lv[:nKeys*kvDim], 0, &cache.c, layer, pos, 1, p, a, true, pool)
 	return ctx, nil
 }

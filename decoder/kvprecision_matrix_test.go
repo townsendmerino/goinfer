@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,7 +83,7 @@ func (c kvMatrixCell) text() string {
 	return c.delivered
 }
 
-func kvMatrixArch(t *testing.T, dir string) *Architecture {
+func kvMatrixArch(t *testing.T, dir string) *darch.Architecture {
 	t.Helper()
 	cfg, err := loadConfig(os.DirFS(filepath.Join("..", "testdata", dir)), "config.json")
 	if err != nil {
@@ -137,10 +138,9 @@ func TestKVPrecisionDelivered(t *testing.T) {
 			for _, v := range kvMatrixValues {
 				c := cells[[3]string{p.name, f.group, v}]
 				m, err := Load(filepath.Join("..", "testdata", f.dir), kvMatrixOpts(p, v))
-				var r *KVRefusal
 				switch {
 				case c.refused:
-					if !errors.As(err, &r) {
+					if _, ok := errors.AsType[*KVRefusal](err); !ok {
 						t.Errorf("%s / %s / --kv %s: refused in the table, but Load returned %v", p.name, f.group, v, err)
 					}
 				case err != nil:
@@ -150,7 +150,7 @@ func TestKVPrecisionDelivered(t *testing.T) {
 						t.Errorf("%s / %s / --kv %s: CPUKVPrecision %q, the table says %q", p.name, f.group, v, got, c.delivered)
 					}
 					if c.delivered != kvPrecNone {
-						if got := kvQuantName(m.NewCache(1).quant); got != c.delivered {
+						if got := kvQuantName(m.NewCache(1).c.Quant); got != c.delivered {
 							t.Errorf("%s / %s / --kv %s: the cache is built %s, the table says %s", p.name, f.group, v, got, c.delivered)
 						}
 					}
@@ -252,9 +252,9 @@ var kvMatrixRow = regexp.MustCompile(`^\| (.+) \(` + "`" + `[^` + "`" + `]+` + "
 func parseKVMatrix(md []byte) map[[3]string]string {
 	out := map[[3]string]string{}
 	path := ""
-	for _, ln := range strings.Split(string(md), "\n") {
-		if strings.HasPrefix(ln, "## ") {
-			path = strings.TrimPrefix(ln, "## ")
+	for ln := range strings.SplitSeq(string(md), "\n") {
+		if after, ok := strings.CutPrefix(ln, "## "); ok {
+			path = after
 			continue
 		}
 		m := kvMatrixRow.FindStringSubmatch(ln)

@@ -190,6 +190,15 @@ jobs:
       - name: vet
         run: go vet -tags goinfer_testhooks ./...
 
+      # The source ratchets (function length, receiver unpacking, test-switch assignments, raw heavy-gate reads, ...): each
+      # allowlist in internal/guard/qualityscan/testdata may only shrink, so a new site fails here, on the PR.
+      - name: quality scan
+        run: go test -count=1 -tags quality_scan ./internal/guard/qualityscan/
+      # Tracker ids in exported declarations' doc comments, held per file to testdata/comment_trackers.ratchet. A file
+      # that moves takes its ids to a path the ratchet does not list, so the move fails here, on the PR.
+      - name: comment census (tree)
+        run: python3 -B scripts/comment_census.py tree
+
       # The release parity sweep builds with `-tags realckpt`, and CI never did — so a
       # realckpt-only compile error reached main and broke the sweep before it could run a
       # single gate (f49be07: two incompatible `envOr` in one package, untagged vet clean).
@@ -198,6 +207,22 @@ jobs:
       # RELEASING.md — a configuration nothing builds is a configuration that breaks silently.
       - name: vet (realckpt — the release sweep's build)
         run: go vet -tags 'realckpt goinfer_testhooks' ./...
+
+      # internal/vision/rope_simd.go is gated on goexperiment.simd; compile-check it here so a signature or API drift
+      # fails on the PR rather than silently breaking SIMD builds.
+      - name: compile internal/vision (GOEXPERIMENT=simd)
+        run: GOEXPERIMENT=simd go test -c -o /dev/null ./internal/vision
+
+      # The site's tests read the rest of the repository: a page under apps/site/different lists the files it rests on,
+      # links into the tree and names the record each of its figures comes from, and the build refuses a page whose file
+      # is gone or whose record no longer holds the figure. site.yml runs only for the paths it lists, and those cannot
+      # name every file a page cites, so a change that moves one would not run them: they run here, on every pull
+      # request and push. -v, so the log shows each test ran: the ones that read the tree skip when they cannot find it.
+      - name: site tests (the files the pages cite)
+        working-directory: apps/site
+        env:
+          GOWORK: "off"
+        run: go test -count=1 -v ./...
 
       # staticcheck (incl. the unused/U1000 check) — mirrors the go vet tag matrix
       # across the three module jobs (no-tag / gpu / cuda). Pinned like fin/ken.
@@ -301,6 +326,27 @@ jobs:
       - name: bench_peer archive check
         run: python3 -B scripts/test_bench_peer_benchdisk.py
 
+      # bench_peer.py's other tests (the A B B A order, the decode-path check, the preflight, the swap void), the host-memory
+      # and power readers, the book's colour and font tokens against the site's mockups, the comment and citation rewriting
+      # tools, and the citation lint's own tests. Every line runs and the step fails if any failed, so one red does not hide
+      # the rest. scripts/test_touched.py fails on a script test that neither a workflow nor touched.LOCAL_ONLY names. The
+      # vision cell's test is the one in LOCAL_ONLY: it needs Pillow, which this runner does not have, so the day loop runs
+      # it on a machine that has Pillow and no workflow does. Stdlib; about 30 s, 25 s of it the citation lint's.
+      - name: bench_peer, host readers, book tokens, comment tools and citation lint tests
+        run: |
+          rc=0
+          python3 -B scripts/test_bench_peer_abba.py || rc=1
+          python3 -B scripts/test_bench_peer_decodepath.py || rc=1
+          python3 -B scripts/test_bench_peer_preflight.py || rc=1
+          python3 -B scripts/test_bench_peer_swap.py || rc=1
+          python3 -B scripts/test_hostmem.py || rc=1
+          python3 -B scripts/test_power.py || rc=1
+          python3 -B scripts/test_book_tokens.py || rc=1
+          python3 -B scripts/test_comment_diet.py || rc=1
+          python3 -B scripts/test_migrate_citations_to_symbols.py || rc=1
+          python3 -B scripts/test_queue_citation_lint.py || rc=1
+          exit "$rc"
+
       # touched.py runs each source-scan test when a file it reads changes (scripts/touched_scans.py), and the table must name
       # every test that reads Go source: a scanner missing from it is the day loop going green on a change CI then fails.
       - name: touched.py scan selection
@@ -328,6 +374,7 @@ jobs:
           python3 -B scripts/test_device_suite_heartbeat.py
           python3 -B scripts/test_ci_test_summary.py
           python3 -B scripts/test_ci_skip_count.py
+          python3 -B scripts/test_ci_fail_summary.py
           python3 -B scripts/test_metal_device_suite.py
 
       # The Mac memory instrument (mem_darwin.py): its parsers on real macOS output, and whole cells against a fake serve and a fake
@@ -837,6 +884,13 @@ jobs:
       - name: build -tags gpu (wired serve + demo entrypoints)
         run: go build -tags 'gpu goinfer_testhooks' ./backend/webgpu/cmd/serve ./backend/webgpu/cmd/chat
 
+      # Compile the remaining -tags gpu files outside ./backend/webgpu: demo/agent/cmd/agent-web/gpu.go (wired WebGPU
+      # vision tower) and decoder/granite_resident_test.go.
+      - name: build -tags gpu (agent-web and decoder gpu tests)
+        run: |
+          go build -o /dev/null -tags gpu ./demo/agent/cmd/agent-web
+          go test -c -o /dev/null -tags 'gpu goinfer_testhooks' ./decoder
+
       - name: vet -tags gpu
         run: go vet -tags 'gpu goinfer_testhooks' ./backend/webgpu/...
 
@@ -1073,8 +1127,8 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci_skip_count.sh test.json
-          # -json hides go test's plain output: print what a red lane needs (failure lines, panics, build output)
-          grep -E '"Action":"(output|build-output)".*(--- FAIL|FAIL|panic|fatal error|_test.go:[0-9]+|\.go:[0-9]+:[0-9]+:)' test.json | head -300 || true
+          # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
+          bash scripts/ci_fail_summary.sh test.json
       # MM10: when anything above is red, take this host class's decision census golden as the job's artifact, so a class can be
       # taken from CI instead of from a person's machine. The file is rewritten only in this runner's checkout and only the changed
       # one is uploaded; nothing is committed. Download it into testdata/census/ and review the diff.
@@ -1125,6 +1179,26 @@ jobs:
         run: |
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
           go version; go env GOARCH
+      # A diagnostic for issue 1078 (this lane's intermittent crash after a recovered nil dereference, seen only on two
+      # Xeon models). It prints, to read beside the CPU above: the processor state Windows saves in a thread context
+      # (the enabled XSTATE mask and the full context's size), then how deep a recovered nil dereference writes into
+      # its goroutine's stack, after the instrument's own check (internal/diag/winfault). It runs before the test step
+      # so a red job has a reading too, and it cannot fail the job. Remove it with that package once the issue is closed.
+      - name: fault frame probe (issue 1078)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try {
+            $def = '[DllImport("kernel32.dll")] public static extern ulong GetEnabledXStateFeatures(); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool InitializeContext(IntPtr buffer, uint flags, out IntPtr context, ref uint length);'
+            $k = Add-Type -Namespace WinFault -Name XState -PassThru -MemberDefinition $def
+            $len = [uint32]0; $ctx = [IntPtr]::Zero
+            # CONTEXT_ALL | CONTEXT_XSTATE for amd64; with no buffer the call fails and reports the size it needs
+            [void]$k::InitializeContext([IntPtr]::Zero, 0x0010005F, [ref]$ctx, [ref]$len)
+            "xstate: enabled=0x{0:X} context_bytes={1}" -f $k::GetEnabledXStateFeatures(), $len
+          } catch { "xstate: probe failed: $_" }
+          go test -count=1 -v ./internal/diag/winfault/ -args -probe
+          "fault frame probe: go test exit code $LASTEXITCODE"
+          exit 0
       - name: build
         run: go build ./...
       - name: test
@@ -1138,8 +1212,8 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci_skip_count.sh test.json
-          # -json hides go test's plain output: print what a red lane needs (failure lines, panics, build output)
-          grep -E '"Action":"(output|build-output)".*(--- FAIL|FAIL|panic|fatal error|_test.go:[0-9]+|\.go:[0-9]+:[0-9]+:)' test.json | head -300 || true
+          # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
+          bash scripts/ci_fail_summary.sh test.json
       - name: save the build and test cache (pushes to main only)
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -1148,7 +1222,7 @@ jobs:
             ~\AppData\Local\go-build
             ~\go\pkg\mod
           key: go-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-      # The grep above cuts at 300 lines, before a runtime fatal error on a crashed serveapp binary: keep the whole stream (issue 1078).
+      # The summary above keeps a bounded part of each failure: keep the whole stream too (issue 1078).
       - name: keep test.json of a red run
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
@@ -1202,9 +1276,9 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci_skip_count.sh test.json
-          # -json hides go test's plain output: print what a red lane needs (failure lines, panics, build output)
-          grep -E '"Action":"(output|build-output)".*(--- FAIL|FAIL|panic|fatal error|_test.go:[0-9]+|\.go:[0-9]+:[0-9]+:)' test.json | head -300 || true
-      # The grep above cuts at 300 lines, before a runtime fatal error on a crashed serveapp binary: keep the whole stream (issue 1078).
+          # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
+          bash scripts/ci_fail_summary.sh test.json
+      # The summary above keeps a bounded part of each failure: keep the whole stream too (issue 1078).
       - name: keep test.json of a red run
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
@@ -1259,8 +1333,8 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci_skip_count.sh test.json
-          # -json hides go test's plain output: print what a red lane needs (failure lines, panics, build output)
-          grep -E '"Action":"(output|build-output)".*(--- FAIL|FAIL|panic|fatal error|_test.go:[0-9]+|\.go:[0-9]+:[0-9]+:)' test.json | head -300 || true
+          # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
+          bash scripts/ci_fail_summary.sh test.json
       # MM10: when anything above is red, take this host class's decision census golden as the job's artifact, so a class can be
       # taken from CI instead of from a person's machine. The file is rewritten only in this runner's checkout and only the changed
       # one is uploaded; nothing is committed. Download it into testdata/census/ and review the diff.
@@ -1431,6 +1505,15 @@ jobs:
       - name: vet (metal module, testhooks-tagged — compiles the 59 device-test files)
         if: ${{ !cancelled() }}
         run: go vet -tags goinfer_testhooks ./backend/metal/...
+
+      # The tagged device-test files and the metal packages, which the Linux staticcheck steps never analyse. Metal is
+      # cgo-free, so this runs on the runner's own darwin/arm64.
+      - uses: ./.github/actions/staticcheck
+        with:
+          version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
+      - name: staticcheck -tags goinfer_testhooks (metal module)
+        if: ${{ !cancelled() }}
+        run: staticcheck -tags goinfer_testhooks ./backend/metal/...
 
       # DEVICE TESTS CANNOT RUN HERE. The macos-latest runner's paravirtual Metal/objc layer
       # SIGSEGVs inside purego's objc_msgSend the moment a test touches the device (measured: a

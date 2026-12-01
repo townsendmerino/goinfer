@@ -21,7 +21,7 @@ func (lm *loadedModel) genEngine() engine.Engine {
 	if lm.fakeEngine != nil {
 		return lm.fakeEngine
 	}
-	return engine.Local{Model: asDecoder(lm.model), Pool: sessionPool{lm}, Drafter: asBlockSpec(lm.blockSpec), Speculative: lm.spec, AdapterBound: lm.adapter != "",
+	return engine.Local{Model: lm.model, Pool: sessionPool{lm}, Drafter: asBlockSpec(lm.blockSpec), Speculative: lm.spec, AdapterBound: lm.adapter != "",
 		Encode: func(s string) []int { ids, _ := lm.tk.Encode(s, false); return ids }}
 }
 
@@ -32,11 +32,11 @@ type sessionPool struct{ lm *loadedModel }
 func (p sessionPool) Acquire(prompt []int) *decoder.Session {
 	p.lm.sessMu.Lock()
 	defer p.lm.sessMu.Unlock()
-	return p.lm.sessions.acquire(prompt)
+	return p.lm.sessions.Acquire(prompt)
 }
 
 func (p sessionPool) Checkin(s *decoder.Session) {
 	p.lm.sessMu.Lock()
 	defer p.lm.sessMu.Unlock()
-	p.lm.sessions.checkin(s)
+	p.lm.sessions.Checkin(s)
 }

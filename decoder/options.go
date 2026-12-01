@@ -36,6 +36,10 @@ type Options struct {
 	// differs exactly as ExactPrefill does). The experts must be int4: Metal declines int8 experts by
 	// name. CUDA and Metal residency; the CPU's expert paging is StreamWeights.
 	MoECacheExperts bool
+	// MoECacheExpertsDefault says MoECacheExperts is the caller's default, not a choice (goinfer-chat and serve set it when
+	// --moe-cache-experts was not given): a Metal load of a routed MoE whose experts do not fit resident then takes the expert
+	// cache, its slots auto-sized, instead of declining to the CPU. A MoE that fits stays resident. No effect on CUDA or WebGPU.
+	MoECacheExpertsDefault bool
 	// MoEExpertsUnpinned makes a CUDA expert cache (MoECacheExperts) upload its slots from pageable pages of a file holding the packed experts,
 	// written once beside the model and unlinked while mapped, instead of a pinned host copy: the copy's host memory (about 12 GiB on Gemma 4 26B)
 	// is not held, at a measured decode cost of 0.82x at short context and 0.75x at long (docs/measurements/mem10-2026-11/ab-registration.md).
@@ -46,6 +50,15 @@ type Options struct {
 	// outputs differ from it; whether it becomes the default is the owner's call (docs/measurements/op1o2-fa-softcap-2026-11/README.md). No
 	// effect on an uncapped model, which takes the lane by default, or off CUDA.
 	FlashDecodeSoftcap bool
+	// FlashDecodeHD96 lets a model with head dimension 96 (Phi-3 mini) take the split-KV flash-decode lane, on its hd-96 kernels, on CUDA
+	// and Metal, for decode and verify rows past the lane's key floor; the lane's outputs differ from the exact path's, inside its gates
+	// (docs/measurements/fa-hd96-phi3-2026-11-22/README.md, docs/measurements/metal-fa-hd96-phi3-2026-11-23/README.md). The zero value is
+	// off. No effect at another head dim or on the CPU or WebGPU.
+	FlashDecodeHD96 bool
+	// FlashDecodeHD96Default says FlashDecodeHD96 is the caller's default, not a choice (goinfer-chat and serve set it when
+	// --flash-decode-hd96 was not given): CUDA then takes the lane only at a resident context of at most 4096, the context its gates
+	// read, and keeps a longer one on the exact path; Metal applies the same rule.
+	FlashDecodeHD96Default bool
 	// MoECacheSlots is the per-layer expert-slot count for MoECacheExperts (0 = ask for all and
 	// auto-cap to measured free VRAM). More slots ⇒ higher LRU hit rate ⇒ fewer per-token DMAs,
 	// at VRAM cost. Only meaningful with MoECacheExperts.
@@ -211,6 +224,11 @@ type Options struct {
 	// planResidency is set only by FitQuery's open of a .giw and by PlanResidentLoad: withResidency builds nothing, so the caller
 	// can ask the backend what its build would decide (ResidencyPricer).
 	planResidency bool
+
+	// seams are the weight build's test seams (loadSeams), nil in every production load.
+	seams *loadSeams
+	// attnSoftcapOff drops the attention-score softcap, CPU and resident alike (SetAttnSoftcapOffForTest).
+	attnSoftcapOff bool
 }
 
 // Validate checks the stringly-typed knobs against their allowed values, so an

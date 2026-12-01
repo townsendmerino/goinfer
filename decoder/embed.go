@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync/atomic"
 )
 
@@ -13,7 +14,7 @@ import (
 
 // HiddenLast runs ids causally through the layer stack in one fresh KV cache and returns the final hidden state of the
 // last token after the model's final norm: HF's `last_hidden_state[:, -1, :]`, which sentence-transformers' last-token
-// pooling reads. It stops before the LM head, which an embedder never needs and which is the most expensive matmul in a
+// pooling reads. It stops before the LM head, which an embedder never needs and which is the most expensive cpuengine.Matmul in a
 // forward.
 //
 // It takes one sequence, so the last token is always the last real token; there is no padded batch whose last slot
@@ -22,17 +23,24 @@ import (
 // Every family: its layers run through the program walker. TestSeams_gates
 // (gateH) holds the row to the forward's final hidden state, bit for bit.
 func (m *Model) HiddenLast(ids []int) ([]float32, error) {
-	_, done, err := m.enterCall(context.Background())
+	return m.HiddenLastContext(context.Background(), ids)
+}
+
+// HiddenLastContext is HiddenLast under ctx: a cancelled ctx returns its error, checked before each token on the
+// per-token path, per layer on the batched path, and at the backend's own granularity on a resident one.
+func (m *Model) HiddenLastContext(ctx context.Context, ids []int) ([]float32, error) {
+	parent := ctx
+	ctx, done, err := m.enterCall(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer done()
-	out, err := m.hiddenLast(ids)
-	return out, m.closeErr(context.Background(), err)
+	out, err := m.hiddenLast(ctx, ids)
+	return out, m.closeErr(parent, err)
 }
 
-// hiddenLast is HiddenLast without the lifecycle guard (lifecycle.go).
-func (m *Model) hiddenLast(ids []int) ([]float32, error) {
+// hiddenLast is HiddenLastContext without the lifecycle guard (lifecycle.go).
+func (m *Model) hiddenLast(ctx context.Context, ids []int) ([]float32, error) {
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("decoder.HiddenLast: empty token sequence")
 	}
@@ -45,10 +53,13 @@ func (m *Model) hiddenLast(ids []int) ([]float32, error) {
 	// Generate call.
 	if m.resident != nil {
 		if canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe, Out: outHidden}) && m.tryClaimResident() {
-			out, err := m.hiddenLastResident(context.Background(), ids)
+			out, err := m.hiddenLastResident(ctx, ids)
 			atomic.StoreInt32(&m.resBusy, 0)
 			if err == nil {
 				return out, nil
+			}
+			if ctx.Err() != nil {
+				return nil, err
 			}
 			// A resident decline (OOM, cap, backend-specific refusal) is not a request failure —
 			// fall through to the CPU path exactly as if this arch had no resident backend at all.
@@ -58,9 +69,9 @@ func (m *Model) hiddenLast(ids []int) ([]float32, error) {
 	// runLayersFromEmbedN does not implement; those keep the per-token loop (hiddenLastSequential). Everything else runs
 	// the whole sequence through the same batched prefill path plain generation's prompt phase uses.
 	if m.canBatchN(len(ids)) {
-		return m.hiddenLastBatched(ids)
+		return m.hiddenLastBatched(ctx, ids)
 	}
-	return m.hiddenLastSequential(ids)
+	return m.hiddenLastSequential(ctx, ids)
 }
 
 // hiddenLastResident runs the resident twin of hiddenLastBatched: embed ids on the host (the
@@ -68,7 +79,7 @@ func (m *Model) hiddenLast(ids []int) ([]float32, error) {
 // backend's HiddenLastAvailable in one call, starting at position 0 — HiddenLast never reuses a
 // previous resident KV (each call is a fresh sequence), unlike Generate's prefix reuse.
 func (m *Model) hiddenLastResident(ctx context.Context, ids []int) ([]float32, error) {
-	m.residentForgetScratch()
+	m.resHost().ForgetScratch()
 	embs := make([][]float32, len(ids))
 	for i, id := range ids {
 		embs[i] = m.embedResident(id)
@@ -79,42 +90,46 @@ func (m *Model) hiddenLastResident(ctx context.Context, ids []int) ([]float32, e
 
 // hiddenLastBatched is HiddenLast's fast path: one batched forward over the whole
 // sequence via runLayersFromEmbedN, which returns rows already past the final
-// norm (its own doc: "post-final-norm hidden states") — this must NOT normalize
+// norm (its own doc: "post-final-norm hidden states") — this must NOT cpuengine.Normalize
 // again, unlike hiddenLastSequential.
-func (m *Model) hiddenLastBatched(ids []int) ([]float32, error) {
-	a := m.w.arch
+func (m *Model) hiddenLastBatched(ctx context.Context, ids []int) ([]float32, error) {
+	a := m.w.Arch
 	cache := m.NewCache(len(ids))
-	hN, err := m.runLayersFromEmbedN(context.TODO(), m.embedN(ids), cache, false) // never fast: exact HF parity is the point
+	e := m.cpuEngine()
+	hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(ids), m.cpuCache(cache), false) // never fast: exact HF parity is the point
 	if err != nil {
 		return nil, err
 	}
 	last := hN[(len(ids)-1)*a.HiddenDim : len(ids)*a.HiddenDim]
-	return append([]float32(nil), last...), nil
+	return slices.Clone(last), nil
 }
 
 // hiddenLastSequential is HiddenLast's original path: one runLayers call per
 // token. Kept as the fallback for K==1 and the families canBatchN excludes, and
 // callable directly so a test can compare it against hiddenLastBatched.
-func (m *Model) hiddenLastSequential(ids []int) ([]float32, error) {
-	a := m.w.arch
+func (m *Model) hiddenLastSequential(ctx context.Context, ids []int) ([]float32, error) {
+	a := m.w.Arch
 	cache := m.NewCache(len(ids))
 	var h []float32
 	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var err error
 		if h, err = m.runLayers(id, cache); err != nil {
 			return nil, err
 		}
 	}
-	// Copy before normalizing: h aliases the decode scratch and normalize mutates in place (the
+	// Copy before normalizing: h aliases the decode scratch and cpuengine.Normalize mutates in place (the
 	// same in-place norm logitsFromHidden does on its way to the head).
-	out := append([]float32(nil), h[:a.HiddenDim]...)
+	out := slices.Clone(h[:a.HiddenDim])
 	m.finalNorm(out)
 	return out, nil
 }
 
 // checkHiddenIDs is HiddenLast's and PromptHidden's input check: a length bound and a vocab bound. who prefixes the error.
 func (m *Model) checkHiddenIDs(who string, ids []int) error {
-	a := m.w.arch
+	a := m.w.Arch
 	// A length bound, not just a vocab one. This preallocates KV for len(ids) positions and runs one sequential forward per
 	// token with no context to cancel it, so an over-long input is a huge allocation (hundreds of GB at 500k positions) plus
 	// attention over up to len(ids) keys per token, holding the caller's mutex until the process is OOM-killed. Positions
@@ -183,16 +198,16 @@ func (m *Model) promptHidden(ctx context.Context, prompt []int) ([]float32, erro
 		}
 	}
 	if m.canBatchN(len(prompt)) {
-		return m.hiddenLastBatched(prompt)
+		return m.hiddenLastBatched(ctx, prompt)
 	}
-	a := m.w.arch
+	a := m.w.Arch
 	cache := m.NewCache(len(prompt))
 	if m.qwen35BatchN(len(prompt), cache) {
 		hN, err := m.runLayersQwen35N(ctx, m.embedN(prompt), cache)
 		if err != nil {
 			return nil, err
 		}
-		return append([]float32(nil), hN[(len(prompt)-1)*a.HiddenDim:]...), nil
+		return slices.Clone(hN[(len(prompt)-1)*a.HiddenDim:]), nil
 	}
 	var h []float32
 	for _, id := range prompt {
@@ -204,8 +219,8 @@ func (m *Model) promptHidden(ctx context.Context, prompt []int) ([]float32, erro
 			return nil, err
 		}
 	}
-	// Copy before normalizing: h aliases the decode scratch and normalize mutates in place.
-	out := append([]float32(nil), h[:a.HiddenDim]...)
+	// Copy before normalizing: h aliases the decode scratch and cpuengine.Normalize mutates in place.
+	out := slices.Clone(h[:a.HiddenDim])
 	m.finalNorm(out)
 	return out, nil
 }

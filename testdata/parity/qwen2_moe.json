@@ -6,9 +6,11 @@
     "moe"
   ],
   "own": [
-    "decoder/arch_qwen2_moe.go"
+    "internal/runtime/families/arch_qwen2_moe.go",
+    "decoder/config/config_llama.go",
+    "decoder/config/config_qwen2.go"
   ],
-  "deps_hash": "sha256:c66246f2f075c6bf1f84ad8d32ec8a4c4b666ebdfcfae8e63f71d8f5d74d3f1d",
+  "deps_hash": "sha256:1b12d966bc2eccefda19acbc8f71153907dc0bed6734ac098cc4c108903d4ecd",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

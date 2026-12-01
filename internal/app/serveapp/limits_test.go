@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,7 +58,7 @@ func TestPrepare_rejectsUnboundedTopLogprobs(t *testing.T) {
 // clean end, and the client would read truncated text as complete. "length" is truthful in both cases and a
 // signal clients already act on. Audit M-23.
 func TestStreamTokens_externallyCancelledIsTruncatedNotClean(t *testing.T) {
-	lm := &loadedModel{tk: &tokenizer.Tokenizer{}}
+	lm := &loadedModel{modelIdentity: modelIdentity{tk: &tokenizer.Tokenizer{}}}
 	gr := genRequest{maxTokens: 64}
 
 	// A stream that ends without the budget being reached: the "clean stop" shape.
@@ -109,7 +109,7 @@ func TestServe_everyTokenizingRouteGuardsItsInputSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sort.Strings(files)
+	slices.Sort(files)
 	fnRe := regexp.MustCompile(`(?ms)^func (?:\([^)]*\) )?(\w+)\(([^\n]*)\{\n(.*?)\n\}`)
 	routes, unguarded := 0, []string{}
 	for _, f := range files {
@@ -170,25 +170,15 @@ func TestServe_everyTokenizingRouteGuardsItsInputSize(t *testing.T) {
 // C-07, C-21.
 func TestDecoderEmbedder_truncatesToTheContextWindow(t *testing.T) {
 	const window = 16
-	e := &decoderEmbedder{
-		maxTokens: window, // what loadDecoderEmbedder now sets from m.Config().MaxPositions
-		appendID:  -1,
-	}
-	if e.maxTokens == 0 {
-		t.Fatal("premise broke: maxTokens 0 is the unbounded state this test is about")
-	}
-	// truncateForContext is the exact function tokenize() calls (docs/review-2026-09-04.md, V-21): the test calls
-	// it rather than re-deriving the arithmetic, so a bug in the real code cannot pass unnoticed.
-	ids := truncateForContext(make([]int, window*4), e.maxTokens, e.appendID)
+	ids := truncateForContext(make([]int, window*4), window, -1)
 	if len(ids) != window {
 		t.Fatalf("truncated to %d, want %d", len(ids), window)
 	}
 
 	// With an appended pooling token, the slot must be RESERVED — the appended token has to stay
 	// last because it is the pooled position, so truncation must not be what drops it.
-	e2 := &decoderEmbedder{maxTokens: window, appendID: 7}
-	ids2 := truncateForContext(make([]int, window*4), e2.maxTokens, e2.appendID)
-	ids2 = append(ids2, e2.appendID)
+	ids2 := truncateForContext(make([]int, window*4), window, 7)
+	ids2 = append(ids2, 7)
 	if len(ids2) != window {
 		t.Errorf("with an appended token the total is %d, want %d", len(ids2), window)
 	}
@@ -259,35 +249,6 @@ func TestAnthropic_decodeUsesTheSharedShaping(t *testing.T) {
 		want, _ := jsonDecodeMessage(json.NewDecoder(strings.NewReader(body)).Decode(&again))
 		if got.Error.Message != want {
 			t.Errorf("%s: the client read %q, the shared shaping says %q; the raw decoder error re-leaks the Go struct, field and type names the OpenAI surface hides (N-16)", name, got.Error.Message, want)
-		}
-	}
-}
-
-// Session persistence is the conversation: a .giw-kv blob replays what the user said and the model answered,
-// so the blobs and their directory (whose listing exposes the session ids) must be owner-only, not
-// world-readable. Audit N-21.
-func TestSessions_persistedStateIsOwnerOnly(t *testing.T) {
-	if sessionFilePerm != 0o600 {
-		t.Errorf("session blobs are written %#o, want 0o600", sessionFilePerm)
-	}
-	if sessionDirPerm != 0o700 {
-		t.Errorf("the session directory is created %#o, want 0o700", sessionDirPerm)
-	}
-	b, err := os.ReadFile("sessions.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Code lines only: the comment above the constants names the old modes, and a substring scan over the whole
-	// file would match its own explanation.
-	for line := range strings.SplitSeq(string(b), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "//") {
-			continue
-		}
-		for _, world := range []string{"0o644", "0o755", "0o666", "0o777"} {
-			if strings.Contains(line, world) {
-				t.Errorf("sessions.go still writes something %s — a KV blob is the conversation: %s",
-					world, strings.TrimSpace(line))
-			}
 		}
 	}
 }
@@ -442,7 +403,7 @@ func TestStartDrain_savesSessionsUnderTheLRULock(t *testing.T) {
 	lines := strings.Split(string(src), "\n")
 	var found bool
 	for i, ln := range lines {
-		if !strings.Contains(ln, "lm.sessions.save(") {
+		if !strings.Contains(ln, "lm.sessions.Save(") {
 			continue
 		}
 		found = true
@@ -460,7 +421,7 @@ func TestStartDrain_savesSessionsUnderTheLRULock(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Error("no lm.sessions.save( in liveness.go — this guard is watching the wrong file")
+		t.Error("no lm.sessions.Save( in liveness.go — this guard is watching the wrong file")
 	}
 }
 
@@ -492,7 +453,7 @@ func TestAdminLoad_requestQuantIsTheExplicitOne(t *testing.T) {
 			} else {
 				c.load.QuantSet = false
 			}
-			if got := (modelSpec{}).explicitQuant(c); got != tc.want {
+			if got := (&modelSpec{}).explicitQuant(&c); got != tc.want {
 				t.Errorf("explicitQuant = %q, want %q — the .giw mismatch check keys on this, so "+
 					"a wrong answer either loads a differently-baked bundle silently or rejects "+
 					"a request that named nothing (N-19)", got, tc.want)
@@ -516,7 +477,7 @@ func TestAdminLoad_requestQuantIsTheExplicitOne(t *testing.T) {
 // N-18.
 func TestConstrainForcedTool_namedButNonexistentIs400(t *testing.T) {
 	tools := []chat.Tool{{Name: "get_weather"}, {Name: "get_time"}}
-	lm := &loadedModel{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}
+	lm := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}}
 
 	err := constrainForcedTool(lm, &genRequest{}, nil, true, "", tools)
 	if err == nil {

@@ -600,7 +600,7 @@ packages that know how to ask (the same "register from init(), decoder stays cle
 RegisterBackend already uses, for the same reason). backend/metal/backend.go registers "metal" with
 70% of `hw.memsize` — NOT a live query, matching its OWN resident guard's existing budget
 exactly (darwin's UBC makes "available" memory unreliable, so the guard never asks for it —
-see backend/metal/backend.go's residentMemFraction comment); backend/cuda/backend.go registers "cuda" with
+see backend/metal/backend.go's metalStaticCeiling comment); backend/cuda/backend.go registers "cuda" with
 the CUDA driver's live MemInfo(). ok=false means "unknown" (no device, no driver, a query
 error) — Plan's own contract treats an unknown freeBytes as "cannot judge, proceed", so a
 probe should never fabricate a number to avoid returning ok=false.
@@ -832,7 +832,7 @@ picks which, the SAME hook qwen35's Gated-DeltaNet hybrid uses. Structurally a d
 recurrence like Gated DeltaNet, but with a PER-CHANNEL decay (one value per row of the state
 matrix) where Gated DeltaNet's is one scalar per head — verified against fla-org/
 flash-linear-attention's actual source, not the HF modeling file's opaque Triton-kernel
-call. Its layers are opKDA (decoder/program.go:Architecture.layerOps). nil for every other family.
+call. Its layers are opKDA (decoder/arch/program.go:Architecture.LayerOps). nil for every other family.
 ```
 
 ## llama4Params.chunkSize
@@ -1822,7 +1822,7 @@ config.json-only value (EOSIDs() is its only consumer anywhere in the tree), so
 overwriting it here is safe.
 resolveEOSIDs looks for generation_config.json via os.DirFS(eosDir) — a real DIRECTORY.
 For a .gguf load, dir is the FILE path, so os.DirFS(dir) can never open anything inside it
-(the fallback decoder/gguf.go:ggufEOS's own comment claims); generation_config.json for a
+(the fallback internal/runtime/ggufconfig/metadata.go:ggufEOS's own comment claims); generation_config.json for a
 GGUF conversion lives beside the file, in its parent directory, same as M-04 found.
 ```
 
@@ -4108,7 +4108,7 @@ Moved from `decoder/fitguard.go` (the comment above `fitMemFraction`) on 2026-10
 
 ```text
 fitMemFraction is the share of the fit check's base memory figure the WEIGHTS alone may occupy.
-Same figure and same provenance as backend/metal/backend.go's residentMemFraction: ONE measured failure
+Same figure and same provenance as backend/metal/backend.go's metalStaticCeiling: ONE measured failure
 (11.28 GB of 16 GB = 70.5% thrashed to swap exhaustion), so a threshold rather than a swept
 curve. The rest is not slack — KV, scratch, the tokenizer, and the operating system live there
 too. Originally fractioned against TOTAL physical RAM; fitCheckFor now fractions it against
@@ -5547,6 +5547,8 @@ floats at ctx[t0*qDim+qhead*hd] are contiguous, so the scratch `ch` and the scat
 
 ## attendGroupedLayer
 
+This code is now `kvAttend.groupedLayer` in `decoder/forwardn.go`; the heading keeps the earlier name, which comments link to.
+
 Moved from `decoder/forwardn.go` (the comment above `attendGroupedLayer`) on 2026-10-09.
 
 ```text
@@ -5601,6 +5603,8 @@ docs/measurements/r13-served-decode-2026-09-20.md.
 ```
 
 ## attendGroupedLayer.softmax
+
+This code is now `the softmax step of kvAttend.groupedLayer` in `decoder/forwardn.go`; the heading keeps the earlier name, which comments link to.
 
 Moved from `decoder/forwardn.go` (the comment above `attendGroupedLayer.softmax`) on 2026-10-09.
 
@@ -6681,6 +6685,8 @@ record captured[ci], or a capture against a sparse-MoE target (the since-removed
 
 ## attendBatchedHeads.attendOneHead
 
+This code is now `kvAttend.oneHead` in `decoder/forwardn.go`; the heading keeps the earlier name, which comments link to.
+
 Moved from `decoder/forwardn.go` (the comment the comment above `attendOneHead` in `attendBatchedHeads`) on 2026-10-09.
 
 ```text
@@ -6700,6 +6706,8 @@ ws.fused — never a shared one, since each gathers a different kv head's V.
 ```
 
 ## attendGroupedHeads
+
+This code is now `kvAttend.groupedHeads` in `decoder/forwardn.go`; the heading keeps the earlier name, which comments link to.
 
 Moved from `decoder/forwardn.go` (the comment above `attendGroupedHeads`) on 2026-10-09.
 
@@ -6735,6 +6743,8 @@ excludes prefill/batched M>1 (not wired yet).
 ```
 
 ## attendBatchedHeads.runHeadRange
+
+This code is now `kvAttend.runHeadRange` in `decoder/forwardn.go`; the heading keeps the earlier name, which comments link to.
 
 Moved from `decoder/forwardn.go` (the comment the comment above `runHeadRange` in `attendBatchedHeads`) on 2026-10-09.
 
@@ -11868,7 +11878,7 @@ production GenerateQwenVL path computes, for the same reason as PrefillLogitsQwe
 Moved from `decoder/fidelity_testhook.go` (a comment block rewritten to the rule; it carried tracker ids, dates or a provenance note) on 2026-10-09.
 
 ```text
-MRopeDeltaForTest exposes a KVCache's m-RoPE decode-position delta (rope.go's mropeDelta —
+MRopeDeltaForTest exposes a KVCache's m-RoPE decode-position delta (internal/runtime/rope's MRoPEDelta —
 scalar decode past the prefill rotates at seqPos+delta), set by prefillLogitsQwenVL. A
 cross-package resident-decode test needs this to compute the same ropePos GenerateQwenVL's
 production decode loop does (gap 0, docs/multimodal.md).
@@ -12353,27 +12363,6 @@ LoadTokenizerForTest / EncodeChatForTest give a backend package the same chat-te
 ids the CPU acceptance sweep used, so a GPU wall-clock number is comparable to it. Without
 them a backend test would have to re-implement the template, and the non-thinking suffix in
 particular has already cost this program one wrong measurement.
-```
-
-## DeltaNetStepForTest
-
-Moved from `decoder/testhooks.go` (the comment above `DeltaNetStepForTest`) on 2026-10-09.
-
-```text
-DeltaNetStepForTest runs ONE Gated-DeltaNet decode step on the CPU reference and returns the
-layer output — the parity target for a backend's DeltaNet kernel (backend/webgpu/deltanet_test.go).
-
-Why a hook rather than a reimplementation in the backend's test: the CPU recurrence is already
-gated against HF (TestGatedDeltaNet_parity, against transformers'
-torch_recurrent_gated_delta_rule), so comparing a kernel to THIS makes the chain
-kernel ≡ CPU ≡ HF. A reference re-written inside the gpu package would be a second unvalidated
-implementation, which is the shape that let a hand-rolled forward drift for months
-(docs/parity-coverage-policy.md).
-
-The caller supplies the weights and the state; `st` is mutated in place across calls, so a
-multi-token drift test just calls this in a loop.
-A nil backend means the CPU one, which is unexported — the same accommodation
-DraftBlockCPUForTest makes, and necessary because matmul dereferences it unconditionally.
 ```
 
 ## SetSSMStopLayerForTest
@@ -13292,7 +13281,7 @@ WHAT IS BEING PRICED, and it is not the thing docs/qwen3_5_moe.md deferred. That
 "state checkpoints" for cross-call PREFIX REUSE — restore to an arbitrary earlier position,
 later, possibly across requests. Speculation needs something much weaker: snapshot immediately
 before a verify, restore on rejection, discard. One buffer, one round deep, lifetime of
-milliseconds. The two were bundled because they share a root cause (decoder/deltanet.go:deltaState: the
+milliseconds. The two were bundled because they share a root cause (internal/runtime/cpuengine/deltanet.go:DeltaState: the
 state is fixed-size and NOT position-truncatable), not because they are the same size of
 problem.
 
@@ -19134,7 +19123,7 @@ LoadSerializedWeights, which would additionally require a resolvable arch.
 Moved from `decoder/session_fastattn_test.go` (the comment above the test) on 2026-10-09.
 
 ```text
-TestSessionFastAttnDivergence — THE TEST decoder/forwardn.go:cpuFastAttention HAS BEEN CITING ALL ALONG.
+TestSessionFastAttnDivergence — THE TEST internal/runtime/cpuengine/forwardn.go:CPUFastAttention HAS BEEN CITING ALL ALONG.
 
 It did not exist anywhere in the tree. The doc comment above cpuFastAttention says
 "TestSessionFastAttnDivergence pins the new behaviour", which is the exact "a doc comment

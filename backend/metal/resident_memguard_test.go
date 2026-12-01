@@ -12,6 +12,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"math/rand"
 	"os"
 	"slices"
@@ -37,7 +38,7 @@ func TestResidentMemGuard(t *testing.T) {
 		ram  uint64
 		want bool
 	}{
-		// The measured failure behind residentMemFraction: gpt-oss-20b's weights on a 16 GB MacBook. It must be refused.
+		// The measured failure behind metalStaticCeiling's share: gpt-oss-20b's weights on a 16 GB MacBook. It must be refused.
 		{"gptoss20b_on_16gb", 11280 * gb / 1000, 16 * uint64(gb), false},
 		// Ordinary models on the same machine (qwen2.5-coder 0.5B and 1.5B int4) must still go resident; a guard that refused these would
 		// be worse than none.
@@ -62,7 +63,7 @@ func TestResidentMemGuard(t *testing.T) {
 	}
 }
 
-// TestMetalMemoryCeiling_takesTheStricterBound pins that the combined ceiling equals the static ram*residentMemFraction figure
+// TestMetalMemoryCeiling_takesTheStricterBound pins that the combined ceiling equals the static metalStaticCeiling figure
 // whenever the live probe is unknown or looser, and the live figure whenever that is tighter, never wider: a live figure allowed to
 // widen the ceiling would reopen the darwin-UBC "guard that inverts under pressure" failure metalMemoryCeiling's doc comment
 // explains.
@@ -111,7 +112,7 @@ func TestResidentFitsMemory_honorsLiveCeiling(t *testing.T) {
 		t.Skip("GOINFER_NO_RESIDENT_MEM_GUARD is set in the environment — the guard is disabled, nothing to exercise")
 	}
 	m := tinyDenseModelWithMoESlots(t, 0)
-	need := residentNeedBytes(m)
+	need := residentNeedBytes(m, metalCtxPlan{})
 	if need <= 0 {
 		t.Skip("tiny fixture reports zero resident bytes — nothing to price")
 	}
@@ -121,7 +122,7 @@ func TestResidentFitsMemory_honorsLiveCeiling(t *testing.T) {
 	// being consulted.
 	metalLiveAvailable = func() int64 { return 1 }
 	t.Cleanup(func() { metalLiveAvailable = orig })
-	if residentFitsMemory(m) {
+	if residentFitsMemory(m, metalCtxPlan{}) {
 		t.Fatalf("residentFitsMemory() = true with metalLiveAvailable() = 1 byte (need=%d bytes) — "+
 			"the guard is not reading the live-tightened ceiling", need)
 	}
@@ -135,7 +136,7 @@ func TestResidentFitsMemory_refusesExactlyBelowTheReading(t *testing.T) {
 		t.Skip("GOINFER_NO_RESIDENT_MEM_GUARD is set in the environment: the guard is disabled, nothing to exercise")
 	}
 	m := tinyDenseModelWithMoESlots(t, 0)
-	need := residentNeedBytes(m)
+	need := residentNeedBytes(m, metalCtxPlan{})
 	if need <= 0 {
 		t.Skip("tiny fixture reports zero resident bytes: nothing to price")
 	}
@@ -146,7 +147,7 @@ func TestResidentFitsMemory_refusesExactlyBelowTheReading(t *testing.T) {
 		fits  bool
 	}{{need - 1, false}, {need, true}, {2 * need, true}} {
 		metalLiveAvailable = func() int64 { return c.avail }
-		if got := residentFitsMemory(m); got != c.fits {
+		if got := residentFitsMemory(m, metalCtxPlan{}); got != c.fits {
 			t.Errorf("reading %d for a need of %d: fits %v, want %v", c.avail, need, got, c.fits)
 		}
 	}
@@ -160,20 +161,20 @@ func TestResidentMemoryDecline_workingSetCap(t *testing.T) {
 		t.Skip("GOINFER_NO_RESIDENT_MEM_GUARD is set in the environment: the guard is disabled, nothing to exercise")
 	}
 	m := tinyDenseModelWithMoESlots(t, 0)
-	need := residentNeedBytes(m)
+	need := residentNeedBytes(m, metalCtxPlan{})
 	if need <= 0 {
 		t.Skip("tiny fixture reports zero resident bytes: nothing to price")
 	}
-	alloc := need - m.ResidentHostCopyBytes(metalMoESlotsFromEnv(m))
+	alloc := need - m.ResidentHostCopyBytes(metalMoESlotsFromEnv(m, metalCtxPlan{}))
 	origCap, origLive := metalWorkingSetCap, metalLiveAvailable
 	t.Cleanup(func() { metalWorkingSetCap, metalLiveAvailable = origCap, origLive })
 	metalLiveAvailable = func() int64 { return 1 << 40 }
 	metalWorkingSetCap = func() int64 { return alloc - 1 }
-	if why := residentMemoryDecline(m); !strings.Contains(why, "recommendedMaxWorkingSetSize") {
+	if why := residentMemoryDecline(m, metalCtxPlan{}); !strings.Contains(why, "recommendedMaxWorkingSetSize") {
 		t.Errorf("an allocation of %d over a cap of %d: decline %q, want one naming recommendedMaxWorkingSetSize", alloc, alloc-1, why)
 	}
 	metalWorkingSetCap = func() int64 { return alloc }
-	if why := residentMemoryDecline(m); why != "" {
+	if why := residentMemoryDecline(m, metalCtxPlan{}); why != "" {
 		t.Errorf("an allocation of %d at a cap of %d: declined %q", alloc, alloc, why)
 	}
 }
@@ -236,7 +237,7 @@ func TestMetalMoESlotsFromEnv(t *testing.T) {
 				t.Setenv("GOINFER_METAL_MOE_SLOTS", tc.val)
 			}
 			m := tinyDenseModelWithMoESlots(t, tc.optSlots)
-			if got := metalMoESlotsFromEnv(m); got != tc.want {
+			if got := metalMoESlotsFromEnv(m, metalCtxPlan{}); got != tc.want {
 				t.Errorf("metalMoESlotsFromEnv() with env=%q Options.MoECacheSlots=%d = %d, want %d", tc.val, tc.optSlots, got, tc.want)
 			}
 		})
@@ -263,7 +264,7 @@ func TestResidentNeedBytes_honorsPagingSlots(t *testing.T) {
 	defer m.Close()
 
 	unpaged := m.ResidentWeightBytes()
-	kv := residentKVBytes(m)
+	kv := residentKVBytes(m, metalCtxPlan{})
 	// The buffers Metal's build derives beside the tensors: the excess of its dense figure over the tensors' sum, which on this f32
 	// load, with no q4k lane or Mamba layer to take anything off, is that term alone.
 	derived := m.ResidentDenseWeightBytesFor("metal") - m.ResidentDenseWeightBytes()
@@ -279,7 +280,7 @@ func TestResidentNeedBytes_honorsPagingSlots(t *testing.T) {
 			t.Fatalf("Load (slots %q): %v", slots, err)
 		}
 		defer mk.Close()
-		return residentNeedBytes(mk) - mk.MetalDecodeScratchBytes(0)
+		return residentNeedBytes(mk, metalCtxPlan{}) - mk.MetalDecodeScratchBytes(0)
 	}
 	index := int64(4 * moeTopK(m)) // the paged experts' slot indices, 4 bytes for each of the top k
 
@@ -408,7 +409,7 @@ func TestResident_holdsTheModelsProgram(t *testing.T) {
 				t.Fatalf("load: %v", err)
 			}
 			defer m.Close()
-			r, err := buildResident(m)
+			r, err := buildResident(m, metalCtxPlan{})
 			if err != nil {
 				t.Fatalf("build resident: %v", err)
 			}
@@ -636,7 +637,7 @@ func TestBuildLayerSteps_matchesTheLoadedBlocks(t *testing.T) {
 	parallel := append(slices.Clone(dense[:4]), dense[6], program.Op{Kind: program.OpResidual, Res: program.ResidualParams{Two: true}})
 	build := func(ops []program.Op, L residLayer, q4k bool) error {
 		parallel := slices.ContainsFunc(ops, func(o program.Op) bool { return o.Kind == program.OpResidual && o.Res.Two })
-		r := &resident{layers: []residLayer{L}, q4kLane: q4k, parallelBlock: parallel, decode: decodeShape{act: uint32(program.ActSiLU)}}
+		r := &resident{layers: []residLayer{L}, q4kState: q4kState{q4kLane: q4k}, parallelBlock: parallel, decode: decodeShape{act: uint32(program.ActSiLU)}}
 		return r.buildLayerSteps(&program.Program{Layers: [][]program.Op{ops}})
 	}
 	nonEmpty := (Buffer{}).At(1)
@@ -735,7 +736,6 @@ func testSwitches() []leakSwitch {
 		sw("dnSeqOldForTest", &dnSeqOldForTest),
 		sw("dnetInt8DeclineOffForTest", &dnetInt8DeclineOffForTest),
 		sw("dnetPrefillOn", &dnetPrefillOn),
-		sw("eg2Block", &eg2Block),
 		sw("emodelBatchDefect", &emodelBatchDefect),
 		sw("emodelBatchedOn", &emodelBatchedOn),
 		sw("exactAttnTileForTest", &exactAttnTileForTest),
@@ -754,11 +754,6 @@ func testSwitches() []leakSwitch {
 		sw("gemma4FFNSplitOffForTest", &gemma4FFNSplitOffForTest),
 		sw("gemvExtOn", &gemvExtOn),
 		sw("greedyChainOff", &greedyChainOff),
-		sw("gridIdleRelease", &gridIdleRelease),
-		sw("gridReleaseCeiling", &gridReleaseCeiling),
-		sw("gridReleaseOffForTest", &gridReleaseOffForTest),
-		sw("gridScratchAllForTest", &gridScratchAllForTest),
-		sw("gvKeepF32ForAB", &gvKeepF32ForAB),
 		sw("ksc2OldDownForTest", &ksc2OldDownForTest),
 		sw("ksd7OldDequantForTest", &ksd7OldDequantForTest),
 		sw("kvCopyFailAfterForTest", &kvCopyFailAfterForTest),
@@ -813,7 +808,6 @@ func testSwitches() []leakSwitch {
 		sw("prefillSteelAttnOff", &prefillSteelAttnOff),
 		sw("promptStepAboveFloor", &promptStepAboveFloor),
 		sw("q4kNativeOffForTest", &q4kNativeOffForTest),
-		sw("siglipForceInt8", &siglipForceInt8),
 		sw("skipPagedInt4CheckForTest", &skipPagedInt4CheckForTest),
 		sw("stepNonGatedRow0PlantForTest", &stepNonGatedRow0PlantForTest),
 		sw("stepPrefillAllHeads", &stepPrefillAllHeads),
@@ -863,33 +857,37 @@ func TestSwitchGuard_namesALeak(t *testing.T) {
 // _test.go file in this directory assigns is in testSwitches, so a new switch cannot be left out of the guard.
 func TestSwitchGuard_coversEveryAssignedSwitch(t *testing.T) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", nil, 0)
+	names, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	files := map[string]*ast.File{} // every .go file, whatever its build tags
+	for _, fn := range names {
+		if files[fn], err = parser.ParseFile(fset, fn, nil, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
 	scalar := map[string]bool{"bool": true, "int": true, "int64": true, "float32": true, "string": true}
 	vars := map[string]bool{}
-	for _, p := range pkgs {
-		for fn, f := range p.Files {
-			if strings.HasSuffix(fn, "_test.go") {
+	for fn, f := range files {
+		if strings.HasSuffix(fn, "_test.go") {
+			continue
+		}
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.VAR {
 				continue
 			}
-			for _, d := range f.Decls {
-				g, ok := d.(*ast.GenDecl)
-				if !ok || g.Tok != token.VAR {
-					continue
-				}
-				for _, sp := range g.Specs {
-					vs := sp.(*ast.ValueSpec)
-					for i, n := range vs.Names {
-						if id, ok := vs.Type.(*ast.Ident); ok && scalar[id.Name] {
+			for _, sp := range g.Specs {
+				vs := sp.(*ast.ValueSpec)
+				for i, n := range vs.Names {
+					if id, ok := vs.Type.(*ast.Ident); ok && scalar[id.Name] {
+						vars[n.Name] = true
+					} else if vs.Type == nil && i < len(vs.Values) {
+						if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind != token.IMAG {
 							vars[n.Name] = true
-						} else if vs.Type == nil && i < len(vs.Values) {
-							if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind != token.IMAG {
-								vars[n.Name] = true
-							} else if id, ok := vs.Values[i].(*ast.Ident); ok && (id.Name == "true" || id.Name == "false") {
-								vars[n.Name] = true
-							}
+						} else if id, ok := vs.Values[i].(*ast.Ident); ok && (id.Name == "true" || id.Name == "false") {
+							vars[n.Name] = true
 						}
 					}
 				}
@@ -901,22 +899,20 @@ func TestSwitchGuard_coversEveryAssignedSwitch(t *testing.T) {
 		listed[s.name] = true
 	}
 	var missing []string
-	for _, p := range pkgs {
-		for fn, f := range p.Files {
-			if !strings.HasSuffix(fn, "_test.go") {
-				continue
-			}
-			ast.Inspect(f, func(n ast.Node) bool {
-				if a, ok := n.(*ast.AssignStmt); ok {
-					for _, l := range a.Lhs {
-						if id, ok := l.(*ast.Ident); ok && vars[id.Name] && !listed[id.Name] && !slices.Contains(missing, id.Name) {
-							missing = append(missing, id.Name)
-						}
+	for fn, f := range files {
+		if !strings.HasSuffix(fn, "_test.go") {
+			continue
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			if a, ok := n.(*ast.AssignStmt); ok {
+				for _, l := range a.Lhs {
+					if id, ok := l.(*ast.Ident); ok && vars[id.Name] && !listed[id.Name] && !slices.Contains(missing, id.Name) {
+						missing = append(missing, id.Name)
 					}
 				}
-				return true
-			})
-		}
+			}
+			return true
+		})
 	}
 	slices.Sort(missing)
 	if len(missing) > 0 {
@@ -1075,4 +1071,83 @@ func TestLedger_everyMetalAllocationNamesALine(t *testing.T) {
 		t.Fatalf("read %d source files", read)
 	}
 	t.Logf("read %d non-test files", read)
+}
+
+// TestResidentModel_everyMethodIsCalled holds residentModel to the methods the package's production code calls through it:
+// a method nothing calls fails, so the interface stays the exact list of what the resident builder reads from a Model. A call
+// counts when its receiver is a parameter, variable or struct field declared residentModel, or it is a method expression on
+// the interface itself.
+func TestResidentModel_everyMethodIsCalled(t *testing.T) {
+	fset := token.NewFileSet()
+	isRM := func(e ast.Expr) bool { id, ok := e.(*ast.Ident); return ok && id.Name == "residentModel" }
+	declared := map[string]bool{}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := map[string]bool{}
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(f.Comments[0].Text(), "goinfer_testhooks") {
+			continue // test-only builds; a call there does not justify a method
+		}
+		names := map[string]bool{} // identifiers declared residentModel anywhere in this file, fields included
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.TypeSpec:
+				if n.Name.Name == "residentModel" {
+					for _, m := range n.Type.(*ast.InterfaceType).Methods.List {
+						for _, id := range m.Names {
+							declared[id.Name] = true
+						}
+					}
+				}
+			case *ast.Field:
+				if isRM(n.Type) {
+					for _, id := range n.Names {
+						names[id.Name] = true
+					}
+				}
+			case *ast.ValueSpec:
+				if isRM(n.Type) {
+					for _, id := range n.Names {
+						names[id.Name] = true
+					}
+				}
+			}
+			return true
+		})
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch x := sel.X.(type) {
+			case *ast.Ident:
+				if names[x.Name] || x.Name == "residentModel" {
+					called[sel.Sel.Name] = true
+				}
+			case *ast.SelectorExpr:
+				if names[x.Sel.Name] {
+					called[sel.Sel.Name] = true
+				}
+			}
+			return true
+		})
+	}
+	if len(declared) == 0 {
+		t.Fatal("found no residentModel interface; the scan is broken")
+	}
+	for _, m := range slices.Sorted(maps.Keys(declared)) {
+		if !called[m] {
+			t.Errorf("residentModel.%s is called nowhere in the package's production code; drop it from the interface", m)
+		}
+	}
+	t.Logf("residentModel: %d methods, all called", len(declared))
 }

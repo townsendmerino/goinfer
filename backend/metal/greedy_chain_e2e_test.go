@@ -97,7 +97,7 @@ func greedyChainGenerate(t *testing.T, tied, noRoom bool, sp decoder.SamplingPar
 		}
 		o.one = gen(prompt, 90)
 		o.turn1 = gen(prompt, 30)
-		ext := append(append(append([]int(nil), prompt...), o.turn1...), 777, 778, 779)
+		ext := append(append(slices.Clone(prompt), o.turn1...), 777, 778, 779)
 		o.turn2 = gen(ext, 30)
 		o.served = a.r.chainServed
 		return o
@@ -157,7 +157,7 @@ func TestHLR_gatedChainMatchesTodaysPath(t *testing.T) {
 	}{
 		{"fixture", mc3ChainFixture, mc3ChainPrompt(5, 24)},
 		{"0.5b", filepath.Join(home, "models", "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"), text(48)},
-		{"1.5b", filepath.Join(home, "models", "qwen2.5-coder-1.5b-instruct-q4_k_m.int4.metal.v17.giw"), text(48)},
+		{"1.5b", filepath.Join(home, "models", "qwen2.5-coder-1.5b-instruct-q4_k_m.int4.metal.v18.giw"), text(48)},
 	} {
 		t.Run(c.name, func(t *testing.T) { hlrCell(t, c.path, c.prompt) })
 	}

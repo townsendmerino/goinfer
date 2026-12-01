@@ -6,15 +6,16 @@
     "mamba2"
   ],
   "own": [
-    "decoder/forward_nemotron.go",
-    "decoder/arch_nemotron_h.go",
-    "decoder/gguf_build_nemotron.go"
+    "internal/runtime/cpuengine/forward_nemotron.go",
+    "internal/runtime/families/arch_nemotron_h.go",
+    "internal/runtime/wbuild/gguf_build_nemotron.go",
+    "decoder/config/config_nemotron.go"
   ],
   "programs": [
     "testdata/nemotron-tiny",
     "testdata/nemotron3nano-tiny"
   ],
-  "deps_hash": "sha256:f42581d7c927ae6e667e87419b893c373b54555402567c148c82e6f5a4b291f7",
+  "deps_hash": "sha256:b4069dc8a76c2017ae3af130dca1f8f2fcb930907f3dc3bfebc6798b2497edf4",
   "status": "validated",
   "validated_at": "0b74e671",
   "date": "2026-09-18",

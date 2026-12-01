@@ -100,9 +100,9 @@ func (u *uploadFailResident) UploadKV(layer, base int, keys, vals []float32) err
 // GenerateGemma4VL/prefillLogitsGemma4VLBidirectional instead.
 func TestGenerateGemma4VL_residentDecodeEngagesOnBidirectional(t *testing.T) {
 	m, g := loadGemma4VLBidirTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
-	m.resIDs = []int{9, 9, 9} // stale — must not be mistaken for a reusable prefix
+	m.setBoundSeqForTest([]int{9, 9, 9}, nil, nil) // stale — must not be mistaken for a reusable prefix
 
 	const maxNew = 4
 	const testImgHash = 0xC0FFEE // nonzero — a real hash, so the M-07 block-commit assertion below is meaningful
@@ -121,14 +121,14 @@ func TestGenerateGemma4VL_residentDecodeEngagesOnBidirectional(t *testing.T) {
 	// M-07 (docs/audit-2026-09-10.md): the commit must record an image block, or a later turn's
 	// residentReuseLen has nothing to key a reuse check on and can walk straight through this
 	// image's K/V for any prompt sharing Gemma4's content-independent soft-token ids.
-	if len(m.resImgBlocks) != 1 {
-		t.Fatalf("resImgBlocks = %v, want exactly 1 entry after a resident-committed image turn", m.resImgBlocks)
+	if len(m.boundBlocksForTest()) != 1 {
+		t.Fatalf("resImgBlocks = %v, want exactly 1 entry after a resident-committed image turn", m.boundBlocksForTest())
 	}
-	if got := m.resImgBlocks[0]; got.start != g.ImageTokenStart || got.end != g.ImageTokenStart+g.NImageTokens || got.hash != testImgHash {
-		t.Errorf("resImgBlocks[0] = %+v, want {start:%d end:%d hash:%d}",
+	if got := m.boundBlocksForTest()[0]; got.Start != g.ImageTokenStart || got.End != g.ImageTokenStart+g.NImageTokens || got.Hash != testImgHash {
+		t.Errorf("resImgBlocks[0] = %+v, want {Start:%d end:%d hash:%d}",
 			got, g.ImageTokenStart, g.ImageTokenStart+g.NImageTokens, uint64(testImgHash))
 	}
-	if nLayers := m.w.arch.NumLayers; len(rf.uploadKVs) != nLayers {
+	if nLayers := m.w.Arch.NumLayers; len(rf.uploadKVs) != nLayers {
 		t.Errorf("UploadKV called %d times, want %d (once per layer)", len(rf.uploadKVs), nLayers)
 	}
 	for l, c := range rf.uploadKVs {
@@ -146,8 +146,8 @@ func TestGenerateGemma4VL_residentDecodeEngagesOnBidirectional(t *testing.T) {
 		t.Error("resident Forward was never called — decode silently ran on CPU despite a resident being present")
 	}
 	want := append(append([]int{}, g.InputIDs...), got...)
-	if !equalIntSlices(m.resIDs, want) {
-		t.Errorf("resIDs = %v after a resident-touching GenerateGemma4VL, want prompt+generated %v", m.resIDs, want)
+	if !equalIntSlices(m.boundIDsForTest(), want) {
+		t.Errorf("resIDs = %v after a resident-touching GenerateGemma4VL, want prompt+generated %v", m.boundIDsForTest(), want)
 	}
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 0 {
 		t.Errorf("resBusy = %d after GenerateGemma4VL returned, want 0 (released)", busy)
@@ -173,9 +173,9 @@ func TestGenerateGemma4VL_residentContextCapPublishesBudgetClamped(t *testing.T)
 // released.
 func TestGenerateGemma4VL_residentUploadFailureFallsBackToCPU(t *testing.T) {
 	m, g := loadGemma4VLBidirTiny(t)
-	rf := &uploadFailResident{fakeResident: &fakeResident{vocab: m.w.arch.VocabSize}}
+	rf := &uploadFailResident{fakeResident: &fakeResident{vocab: m.w.Arch.VocabSize}}
 	m.resident = rf
-	m.resIDs = []int{1, 2, 3}
+	m.setBoundSeqForTest([]int{1, 2, 3}, nil, nil)
 
 	const maxNew = 4
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
@@ -193,8 +193,8 @@ func TestGenerateGemma4VL_residentUploadFailureFallsBackToCPU(t *testing.T) {
 	if rf.fakeResident.forwards != 0 {
 		t.Errorf("resident Forward called %d times after a declined upload — decode must run entirely on CPU", rf.fakeResident.forwards)
 	}
-	if m.resIDs != nil {
-		t.Errorf("resIDs = %v after a declined upload, want nil (forgotten) — the resident cache was never actually seeded this turn", m.resIDs)
+	if m.boundIDsForTest() != nil {
+		t.Errorf("resIDs = %v after a declined upload, want nil (forgotten) — the resident cache was never actually seeded this turn", m.boundIDsForTest())
 	}
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 0 {
 		t.Errorf("resBusy = %d after GenerateGemma4VL returned, want 0 (released)", busy)
@@ -208,7 +208,7 @@ func TestGenerateGemma4VL_residentUploadFailureFallsBackToCPU(t *testing.T) {
 // TestGenerateGemma4VL_eModelDecodesResident.
 func TestGenerateGemma4VL_sequentialEModelUploadsOwningLayers(t *testing.T) {
 	m, g := loadGemma4VLTinySequential(t)
-	if m.w.arch.gemma4.SharedKVLayers == 0 && m.w.arch.gemma4.HiddenSizePerLayerInput == 0 {
+	if m.w.Arch.Gemma4.SharedKVLayers == 0 && m.w.Arch.Gemma4.HiddenSizePerLayerInput == 0 {
 		t.Fatal("gemma4-vl-tiny is no longer E-model-shaped; this test's premise needs re-reading")
 	}
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
@@ -244,10 +244,10 @@ func TestGenerateGemma4VL_causalNonEModelStaysOnCPU(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	if g4 := m.w.arch.gemma4; g4.SharedKVLayers != 0 || g4.HiddenSizePerLayerInput != 0 || m.w.Cfg.UseBidirectionalAttention != "" {
+	if g4 := m.w.Arch.Gemma4; g4.SharedKVLayers != 0 || g4.HiddenSizePerLayerInput != 0 || m.w.Cfg.UseBidirectionalAttention != "" {
 		t.Fatal("the two-geometry fixture is no longer a causal non-E Gemma 4")
 	}
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 	ids, pos, n, features := syntheticGemma4Image(m)
 	stream, gen := m.GenerateGemma4VL(context.Background(), ids, pos, n, 0, features, 4, SamplingParams{Temperature: 0})
@@ -269,7 +269,7 @@ func TestGenerateGemma4VL_causalNonEModelStaysOnCPU(t *testing.T) {
 // syntheticGemma4Image is a small prompt with a 4-token image block of deterministic features, for the resident-bridge
 // contract tests (which check where K/V goes and where decode runs, not what the image says).
 func syntheticGemma4Image(m *Model) (ids []int, pos, n int, features func() ([]float32, error)) {
-	H := m.w.arch.HiddenDim
+	H := m.w.Arch.HiddenDim
 	ids = []int{2, 10, 11, 0, 0, 0, 0, 12, 13}
 	pos, n = 3, 4
 	feats := make([]float32, n*H)
@@ -281,7 +281,7 @@ func syntheticGemma4Image(m *Model) (ids []int, pos, n int, features func() ([]f
 
 func assertEModelResidentDecode(t *testing.T, m *Model, ids []int, imgPos, imgLen int, features func() ([]float32, error)) {
 	t.Helper()
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 	stream, gen := m.GenerateGemma4VL(context.Background(), ids, imgPos, imgLen, 0, features, 4, SamplingParams{Temperature: 0})
 	var got []int
@@ -298,8 +298,8 @@ func assertEModelResidentDecode(t *testing.T, m *Model, ids []int, imgPos, imgLe
 		t.Errorf("an E-model image turn did not decode resident: DecodeResident=%v, %d resident forwards", gen.DecodeResident, rf.forwards)
 	}
 	var owning, uploaded []int
-	for l := range m.w.arch.NumLayers {
-		if m.w.arch.gemma4KVSrcAt(l) == l {
+	for l := range m.w.Arch.NumLayers {
+		if m.w.Arch.Gemma4KVSrcAt(l) == l {
 			owning = append(owning, l)
 		}
 	}
@@ -328,13 +328,13 @@ func TestResidentCommitIDs_gemma4ImageBlockPreventsCrossImageReuse(t *testing.T)
 	// [text 100,101] [image: 3 soft-tokens, all id 900 — content-independent] [text 200,201]
 	prompt := []int{100, 101, 900, 900, 900, 200, 201}
 	generated := []int{300, 301}
-	m.residentCommitIDs(prompt, generated, []residentImageBlock{{start: 2, end: 5, hash: 0xC0FFEE}}, nil)
+	m.residentCommitIDs(prompt, generated, []residentImageBlock{{Start: 2, End: 5, Hash: 0xC0FFEE}}, nil)
 
-	if len(m.resImgBlocks) != 1 {
-		t.Fatalf("resImgBlocks = %v, want exactly 1 entry", m.resImgBlocks)
+	if len(m.boundBlocksForTest()) != 1 {
+		t.Fatalf("resImgBlocks = %v, want exactly 1 entry", m.boundBlocksForTest())
 	}
-	if got := m.resImgBlocks[0]; got.start != 2 || got.end != 5 || got.hash != 0xC0FFEE {
-		t.Errorf("resImgBlocks[0] = %+v, want {start:2 end:5 hash:0xC0FFEE}", got)
+	if got := m.boundBlocksForTest()[0]; got.Start != 2 || got.End != 5 || got.Hash != 0xC0FFEE {
+		t.Errorf("resImgBlocks[0] = %+v, want {Start:2 end:5 hash:0xC0FFEE}", got)
 	}
 
 	// A SECOND, DIFFERENT image (different hash) at the identical span, same placeholder ids —

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
@@ -21,7 +22,7 @@ func TestAttendBatchedHeads_vsNaive(t *testing.T) {
 	if err != nil {
 		t.Skipf("no model (%v); set GOINFER_PREQUANT_GGUF", err)
 	}
-	arch := m.w.arch
+	arch := m.w.Arch
 	nH, nKV, hd := arch.NumHeads, arch.NumKVHeads, arch.HeadDim
 	qDim, kvDim := nH*hd, nKV*hd
 	group := nH / nKV
@@ -78,8 +79,8 @@ func TestAttendBatchedHeads_vsNaive(t *testing.T) {
 
 	ctx := make([]float32, K*qDim)
 	pool := []headWorkerScratch{{
-		qh: make([]float32, K*hd), kh: make([]float32, K*hd), vt: make([]float32, K*hd),
-		scores: make([]float32, K*K), ch: make([]float32, K*hd),
+		QH: make([]float32, K*hd), KH: make([]float32, K*hd), VT: make([]float32, K*hd),
+		Scores: make([]float32, K*K), CH: make([]float32, K*hd),
 	}}
 	attendBatchedHeads(q, ctx, keys, vals, 0, cache, 0, 0, K, true, arch, false, pool) // useAcc64=false: validate the f32 (dense) kernel vs the f64 naive ref
 
@@ -127,7 +128,7 @@ func TestForwardN_matchesSequential(t *testing.T) {
 				if err != nil {
 					t.Fatalf("seq forward %d: %v", i, err)
 				}
-				seq[i] = append([]float32(nil), l...)
+				seq[i] = slices.Clone(l)
 			}
 
 			cbat := m.NewCache(K)

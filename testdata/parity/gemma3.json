@@ -5,12 +5,12 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_gemma3.go"
+    "internal/runtime/families/arch_gemma3.go"
   ],
   "programs": [
     "testdata/gemma3-vl-tiny"
   ],
-  "deps_hash": "sha256:26c184758ec7912f86db7fd090dfec5ac04c5560817d26de718d592cec89b2e3",
+  "deps_hash": "sha256:16e8660c5c44fa0b85582773f3f5f198148d1d2e12a73158a562ff4249fc2bed",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

@@ -6,14 +6,16 @@
     "moe"
   ],
   "own": [
-    "decoder/arch_flint.go",
+    "internal/runtime/families/arch_flint.go",
     "decoder/flint_parity_test.go",
-    "scripts/pin_flint_tiny.py"
+    "scripts/pin_flint_tiny.py",
+    "decoder/config/config_flint.go",
+    "decoder/config/config_laguna.go"
   ],
   "programs": [
     "testdata/flint-tiny"
   ],
-  "deps_hash": "sha256:f09c0535d143d9332e3e5aba477f30dcce66cfca4b608ed970242d2ab1859339",
+  "deps_hash": "sha256:21faa4b744b5dad1a91ef359ce35fcf28229c8c20968d8b4e9f0b89781355dfb",
   "status": "experimental",
   "validated_at": "d29d1ba4",
   "date": "2026-11-11",

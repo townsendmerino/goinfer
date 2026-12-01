@@ -1,11 +1,12 @@
 // Package qualityscan holds the scans that keep a code-quality pattern from coming back once it has been fixed, and the
-// ratchets that keep one from growing. They run nightly and by hand, never per push or in the day loop:
+// ratchets that keep one from growing. CI's lint lane runs them on every pull request, the day loop (scripts/touched.py)
+// whenever a Go file changes, and .github/workflows/quality-scans.yml nightly:
 //
 //	go test -tags quality_scan -v ./internal/guard/qualityscan/
 //
-// (.github/workflows/quality-scans.yml). Each scan is a test in a quality_scan-tagged file. A deliberate exception is a line
+// Each scan is a test in a quality_scan-tagged file. A deliberate exception is a line
 // in the scan's allowlist under testdata/, with its reason; a ratchet's line also carries the ceiling the site may not
-// exceed, so the scan fails on growth and only reports shrinkage.
+// exceed, so the scan fails on growth and only reports shrinkage (the file-length ratchet fails on both).
 package qualityscan
 
 import (
@@ -16,10 +17,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -65,7 +67,7 @@ func Load(root string) (*Tree, error) {
 		return nil, fmt.Errorf("qualityscan: git ls-files: %w", err)
 	}
 	t := &Tree{Root: root, Fset: token.NewFileSet()}
-	for _, p := range strings.Split(string(out), "\x00") {
+	for p := range strings.SplitSeq(string(out), "\x00") {
 		if p == "" || skipped(p) {
 			continue
 		}
@@ -86,7 +88,7 @@ func Load(root string) (*Tree, error) {
 }
 
 func skipped(p string) bool {
-	for _, seg := range strings.Split(p, "/") {
+	for seg := range strings.SplitSeq(p, "/") {
 		if seg == "testdata" || seg == "node_modules" || strings.HasPrefix(seg, ".") {
 			return true
 		}
@@ -196,7 +198,49 @@ func Compare(found map[string]int, allow map[string]Entry) (grown, shrunk []stri
 			shrunk = append(shrunk, k+" (gone)")
 		}
 	}
-	sort.Strings(grown)
-	sort.Strings(shrunk)
+	slices.Sort(grown)
+	slices.Sort(shrunk)
 	return grown, shrunk
+}
+
+// FileLines counts src's lines as wc -l does, plus one for a last line with no newline.
+func FileLines(src []byte) int {
+	n := bytes.Count(src, []byte("\n"))
+	if len(src) > 0 && src[len(src)-1] != '\n' {
+		n++
+	}
+	return n
+}
+
+// FileLengths maps each non-test file over ceiling lines to its length.
+func FileLengths(files []*File, ceiling int) map[string]int {
+	out := map[string]int{}
+	for _, f := range files {
+		if f.Test {
+			continue
+		}
+		if n := FileLines(f.Src); n > ceiling {
+			out[f.Path] = n
+		}
+	}
+	return out
+}
+
+// CompareExact checks found against an allowlist that holds every site at exactly its count. grown is as Compare's. stale
+// lists each line that no longer matches: a site under its ceiling or gone, or a line with no ceiling. The scan fails on
+// both, so the line moves down in the change that shrinks the site.
+func CompareExact(found map[string]int, allow map[string]Entry) (grown, stale []string) {
+	held, unheld := map[string]Entry{}, maps.Clone(found)
+	for k, e := range allow {
+		if e.Ceiling == 0 {
+			stale = append(stale, k+" (no ceiling)") // once, whether or not the site is found
+			delete(unheld, k)
+			continue
+		}
+		held[k] = e
+	}
+	grown, shrunk := Compare(unheld, held)
+	stale = append(stale, shrunk...)
+	slices.Sort(stale)
+	return grown, stale
 }

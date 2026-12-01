@@ -29,7 +29,7 @@ Metal-resident dense projection is W4A8 regardless of the checkpoint's own quant
 
 A family is eligible on a backend only if every layer collapses onto that block, or a shape the
 backend has separately declared it can express (`ResidentFeature`s below). The eligibility
-predicate (`Architecture.decodeRunnerEligible`, `decoder/residency.go`) is arch-level and
+predicate (`decodeRunnerEligible`, `decoder/residency.go`) is arch-level and
 backend-agnostic; `residentBackendFeatures` (`decoder/features.go`) is where each backend
 declares which of those shapes it actually implements — and that declared set is exactly what
 `hardware-matrix.md` is generated from.
@@ -43,7 +43,7 @@ one feature or geometry seam). For each, the predicate that declines it and one 
 ### CPU on every backend
 
 - **Llama 4** (`llama4_text`, `decoder/forward_llama4.go`) — declines at the arch-shape gate
-  before any feature is even checked (`decoder/residency.go:Architecture.decodeRunnerEligible`, `case a.llama4 != nil: return
+  before any feature is even checked (`decoder/residency.go:decodeRunnerEligible`, `case a.llama4 != nil: return
   false // own forward, not yet bridged`). Needs: **iRoPE** (per-layer RoPE/NoPE interleave —
   RoPE layers use interleaved complex-pair RoPE + a parameter-free L2 QK-norm applied after
   rope; NoPE layers skip rope and apply an attention-temperature tweak to the query), and
@@ -51,23 +51,23 @@ one feature or geometry seam). For each, the predicate that declines it and one 
   scale the expert *input* by the gate rather than the output — a variant of the existing MoE
   router kernel, not the current one). All three are new kernels, individually small, medium in
   aggregate; no recurrence involved.
-- **LFM2.5** — also an arch-shape decline (`decoder/residency.go:Architecture.decodeRunnerEligible`, `case a.lfm2 != nil:
+- **LFM2.5** — also an arch-shape decline (`decoder/residency.go:decodeRunnerEligible`, `case a.lfm2 != nil:
   ... return false`), same discipline as Llama 4: 22 of 30 layers run a gated short convolution
   with a rolling window no uniform-layer runner can express. Even past that gate, no backend
-  declares `FeatShortConv` (`decoder/features.go:FeatGemma4EModel`) — "no resident backend implements the conv
+  declares `FeatShortConv` (`decoder/arch/features.go:FeatGemma4EModel`) — "no resident backend implements the conv
   OR its recurrent state."
-- **Laguna** — needs `FeatAttnOutputGate` (`decoder/features.go:FeatGemma4EModel`): `ctx *=
+- **Laguna** — needs `FeatAttnOutputGate` (`decoder/arch/features.go:FeatGemma4EModel`): `ctx *=
   softplus(g_proj·h)` applied before `o_proj`, plus a per-layer query head count. "No resident
   backend implements either." WebGPU's Gated-DeltaNet output gate is a similar shape (fused
   double-width q-proj + sigmoid) but not interchangeable — Laguna's is a separate `g_proj`
-  through softplus, spelled differently on purpose (`decoder/features.go:FeatDeltaNet` explains why the
+  through softplus, spelled differently on purpose (`decoder/arch/features.go:FeatDeltaNet` explains why the
   two must not be conflated).
-- **Ling 3.0** — needs `FeatKDA` (`decoder/features.go:FeatKDA`), Kimi Delta Attention: a delta-rule
+- **Ling 3.0** — needs `FeatKDA` (`decoder/arch/features.go:FeatKDA`), Kimi Delta Attention: a delta-rule
   recurrence structurally close to Gated DeltaNet but with a per-channel decay (one value per
   state-matrix row) where DeltaNet's is a single scalar per head. "No resident backend
   implements it."
 - **Granite-4.0-H** — genuinely different from the other four: it is **opt-in, not unimplemented**.
-  `decoder/residency.go:Architecture.decodeRunnerEligible` declines it unless `GOINFER_SSM_RESIDENT` is set
+  `decoder/residency.go:decodeRunnerEligible` declines it unless `GOINFER_SSM_RESIDENT` is set
   (`if a.granite != nil { return os.Getenv("GOINFER_SSM_RESIDENT") != "" }`), and the
   hardware-matrix generator explicitly runs with that variable forced empty
   (`decoder/hardware_matrix_test.go:buildHardwareRows`, `t.Setenv("GOINFER_SSM_RESIDENT", "")`) — the same
@@ -109,7 +109,7 @@ one feature or geometry seam). For each, the predicate that declines it and one 
   the original N-04 record, kept for the reasoning.** — the "resident on CUDA and Metal" above described
   only the dense 12B/26B shape. E2B/E4B add per-layer embeddings (PLE, `hidden_size_per_layer_input
   > 0`), a cross-layer shared-KV pattern, and variable per-layer FFN width; `FeatGemma4EModel`
-  (`decoder/features.go:FeatGemma4EModel`) is declared by NO resident backend, so `decodeRunnerEligible` declines
+  (`decoder/arch/features.go:FeatGemma4EModel`) is declared by NO resident backend, so `decodeRunnerEligible` declines
   all three uniformly until an E-model bridge lands (the dense bridges were built PLE-free and
   would silently skip the PLE branch if admitted). `hardware-matrix.md`'s single "Gemma 4" row
   cannot distinguish E2B/E4B from the dense shape it actually measures.

@@ -169,7 +169,8 @@ func (d *Device) allocID(alloc func() objc.ID) objc.ID {
 	return id
 }
 
-// NewLeaser, when set, gives every device CreateSystemDefaultDevice creates its leaser: the backend sets it at init.
+// NewLeaser is the constructor of the leaser every device CreateSystemDefaultDevice creates gets, when set; the backend sets
+// it at init.
 var NewLeaser func() Leaser
 
 // UnlinedLine is the plan line an allocation through an unlined constructor (MustBuf, NewBufferLen, NewBufferLenOf, …) leases on:
@@ -177,8 +178,8 @@ var NewLeaser func() Leaser
 // package may set it to its test line for its own buffers.
 var UnlinedLine string
 
-// ReleasedForTest, when set, is called by ReleaseObjects after everything the device tracked is released, so a test can read the
-// leaser's account then (I1, I2). A test seam, nil in production.
+// ReleasedForTest is called by ReleaseObjects, when set, after everything the device tracked is released, so a test can read
+// the leaser's account then. A test seam, nil in production.
 var ReleasedForTest func(*Device)
 
 // Leaser is the attached leaser, or nil.
@@ -481,9 +482,22 @@ func (d *Device) MustBufOn(line string, id objc.ID, n int, what string) Buffer {
 	return d.mustBuf(line, false, id, n, what)
 }
 
+// AllocFailure is the typed panic value raised when Metal refuses a buffer allocation (out of memory).
+// It satisfies internal/runtime/mem.AllocFailure so device fallback and error classifiers recognise it.
+type AllocFailure struct {
+	What  string
+	Bytes int
+}
+
+func (e AllocFailure) Error() string {
+	return fmt.Sprintf("metal: MTLBuffer allocation failed (%s, %d bytes) — out of memory", e.What, e.Bytes)
+}
+
+func (AllocFailure) DeviceAllocFailure() {}
+
 func (d *Device) mustBuf(line string, fileMapped bool, id objc.ID, n int, what string) Buffer {
 	if id == 0 {
-		panic(fmt.Sprintf("metal: MTLBuffer allocation failed (%s, %d bytes) — out of memory", what, n))
+		panic(AllocFailure{What: what, Bytes: n})
 	}
 	release := func() {}
 	length, allocated := int64(objc.Send[uintptr](id, selLength)), int64(objc.Send[uintptr](id, selAllocatedSize))
@@ -894,6 +908,7 @@ func (q Queue) Begin() *Encoder {
 	runtime.LockOSThread()
 	pool := objc.ID(objc.GetClass("NSAutoreleasePool")).Send(selAlloc).Send(selInit)
 	cb := q.id.Send(selCommandBuffer)
+	traceOp(TraceBegin)
 	return &Encoder{pool: pool, pinned: true, cb: cb, enc: cb.Send(selComputeEncoder), act: q.act, tracked: q.act.dispatchHook() != nil}
 }
 
@@ -913,13 +928,14 @@ func (p ARPool) Drain() { p.id.Send(selDrain) }
 // command buffer without the LIFO pool-nesting a per-call pool would cause).
 func (q Queue) BeginNP() *Encoder {
 	cb := q.id.Send(selCommandBuffer)
+	traceOp(TraceBegin)
 	return &Encoder{cb: cb, enc: cb.Send(selComputeEncoder), act: q.act, tracked: q.act.dispatchHook() != nil}
 }
 
 // FinishEncoding closes the encoder (ready to commit) without committing — the split that lets
 // the executor encode token t+1 while token t's command buffer runs.
 func (e *Encoder) FinishEncoding() { e.enc.Send(selEndEncoding) }
-func (e *Encoder) Commit()         { e.cb.Send(selCommit); e.act.committed(e) }
+func (e *Encoder) Commit()         { e.cb.Send(selCommit); e.act.committed(e); traceOp(TraceCommit) }
 
 // WaitDone blocks until the committed command buffer completes, then captures any abort and reads
 // its GPU timestamps. Both reads are valid only post-completion and are taken here, while the cb is
@@ -927,6 +943,7 @@ func (e *Encoder) Commit()         { e.cb.Send(selCommit); e.act.committed(e) }
 func (e *Encoder) WaitDone() {
 	e.cb.Send(selWaitCompleted)
 	e.act.waited()
+	traceOp(TraceWait)
 	e.captureErr()
 	e.ReadTimes()
 }
@@ -1032,6 +1049,7 @@ func (e *Encoder) Dispatch(p Pipeline, n, tg int, bufs ...Buffer) {
 	perTG := mtlSize{w: uint64(tg), h: 1, d: 1}
 	e.enc.Send(selDispatchThreads, unsafe.Pointer(&total), unsafe.Pointer(&perTG))
 	e.counted(p)
+	traceDispatch(p, false, n, 1, tg, 1, 0, bufs)
 	runtime.KeepAlive(&total)
 	runtime.KeepAlive(&perTG)
 }
@@ -1055,6 +1073,7 @@ func (e *Encoder) Dispatch2D(p Pipeline, gx, gy, tgx, tgy int, bufs ...Buffer) {
 	perTG := mtlSize{w: uint64(tgx), h: uint64(tgy), d: 1}
 	e.enc.Send(selDispatchTG, unsafe.Pointer(&grid), unsafe.Pointer(&perTG))
 	e.counted(p)
+	traceDispatch(p, true, gx, gy, tgx, tgy, 0, bufs)
 	runtime.KeepAlive(&grid)
 	runtime.KeepAlive(&perTG)
 }
@@ -1076,6 +1095,7 @@ func (e *Encoder) DispatchTG(p Pipeline, n, tg, tgBytes int, bufs ...Buffer) {
 	perTG := mtlSize{w: uint64(tg), h: 1, d: 1}
 	e.enc.Send(selDispatchThreads, unsafe.Pointer(&total), unsafe.Pointer(&perTG))
 	e.counted(p)
+	traceDispatch(p, false, n, 1, tg, 1, tgBytes, bufs)
 	runtime.KeepAlive(&total)
 	runtime.KeepAlive(&perTG)
 }
@@ -1084,8 +1104,10 @@ func (e *Encoder) End() {
 	e.enc.Send(selEndEncoding)
 	e.cb.Send(selCommit)
 	e.act.committed(e)
+	traceOp(TraceCommit)
 	e.cb.Send(selWaitCompleted)
 	e.act.waited()
+	traceOp(TraceWait)
 	e.captureErr() // BEFORE the drain frees the cb
 	e.ReadTimes()
 	e.pool.Send(selDrain)
@@ -1122,6 +1144,7 @@ func (e *Encoder) EventBoundary(ev SharedEvent, sig, wait uint64) {
 	e.cb.Send(selEncodeWaitForEvent, ev.id, uintptr(wait))
 	e.enc = e.cb.Send(selComputeEncoder)
 	e.curPipe = 0
+	traceOp(TraceBoundary)
 }
 
 // DrainPool drains the Encoder's autorelease pool — the tail of a hand-built command buffer (e.g.

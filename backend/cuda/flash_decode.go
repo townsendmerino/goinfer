@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -53,7 +53,7 @@ func flashDecodeSplit(v string, set bool) int {
 // (docs/measurements/moe-streaming-decode-overlap-ceiling-2026-09-22.md), the lane's partial buffer
 // (faMaxRows*nH*S*faWarps*(hd+4) f32) would come out of that budget, and none of the lane's fidelity evidence covers a
 // MoE. Setting the variable explicitly still turns it on there.
-func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
+func (r *cudaResident) loadFlashDecode(m residentModel, nLayers int) {
 	defer r.onLine(mem.LineScratch)()
 	v, explicit := r.lookupKnob("GOINFER_CUDA_FLASH_DECODE")
 	s := flashDecodeSplit(v, explicit)
@@ -79,8 +79,8 @@ func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
 		logs.Warnf("[cuda] flash-decode lane unavailable (exact decode attention used): %v", e)
 		return
 	}
-	var pipes [3]Pipeline
-	for i, name := range []string{"fa_partial_64", "fa_partial_128", "fa_partial_256"} {
+	var pipes [faHDs]Pipeline
+	for i, name := range []string{"fa_partial_64", "fa_partial_96", "fa_partial_128", "fa_partial_256"} {
 		if pipes[i], e = r.dev.NewComputePipeline(mod, name); e != nil {
 			logs.Warnf("[cuda] flash-decode lane unavailable (exact decode attention used): %v", e)
 			return
@@ -93,10 +93,10 @@ func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
 	r.faPartial = pipes
 	r.faModule = map[*byte]string{&decodeFAPTX[0]: "decode_fa", &decodeFAKV16PTX[0]: "decode_fa_kv16", &decodeFAKV8PTX[0]: "decode_fa_kv8",
 		&decodeFACapPTX[0]: "decode_fa_cap", &decodeFAKV16CapPTX[0]: "decode_fa_kv16_cap"}[&ptx[0]]
-	// Multi-row (speculative verify) variant: 24 kernels + the row combine. A load failure leaves them zero, which only disables
+	// Multi-row (speculative verify) variant: 32 kernels + the row combine. A load failure leaves them zero, which only disables
 	// the verify lane (speculation then falls back to the exact-attention scope), never the M=1 lane.
 	rowsOK := true
-	for hi, hd := range []int{64, 128, 256} {
+	for hi, hd := range faHDList {
 		for g := 1; g <= 8 && rowsOK; g++ {
 			p, le := r.dev.NewComputePipeline(mod, fmt.Sprintf("fa_partial_rows_%d_g%d", hd, g))
 			if le != nil {
@@ -114,11 +114,11 @@ func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
 		}
 	}
 	if !rowsOK {
-		r.faRows, r.faCombineRows = [3][9]Pipeline{}, Pipeline{}
+		r.faRows, r.faCombineRows = [faHDs][9]Pipeline{}, Pipeline{}
 	}
 	// A ragged step's twins (fa_partial_ragged_*, fa_combine_ragged). A load failure leaves them zero, so the step's lane rows take
 	// the M=1 lane row by row.
-	for i, name := range []string{"fa_partial_ragged_64", "fa_partial_ragged_128", "fa_partial_ragged_256"} {
+	for i, name := range []string{"fa_partial_ragged_64", "fa_partial_ragged_96", "fa_partial_ragged_128", "fa_partial_ragged_256"} {
 		if r.faRagged[i], e = r.dev.NewComputePipeline(mod, name); e != nil {
 			break
 		}
@@ -128,7 +128,7 @@ func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
 	}
 	if e != nil {
 		logs.Warnf("[cuda] flash-decode ragged kernels not loaded (a step's lane rows go one by one): %v", e)
-		r.faRagged, r.faCombineRagged, e = [3]Pipeline{}, Pipeline{}, nil
+		r.faRagged, r.faCombineRagged, e = [faHDs]Pipeline{}, Pipeline{}, nil
 	}
 	// The partial buffer holds faMaxRows rows so a verify batch fits; row 0 of the rows layout is the M=1 layout.
 	r.faBuf = r.af(faMaxRows * r.nH * s * faWarps * (maxHd + 4))
@@ -140,16 +140,44 @@ func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
 	r.faSplit = s
 }
 
+// flashDecodeHD96DefaultMaxCtx is the resident context up to which the hd-96 lane is on by default: its fidelity gate read Phi-3 mini at
+// K = 3,900 within a 4,096 context, and nothing past it (docs/measurements/fa-hd96-phi3-2026-11-22/README.md, "Default"). A longer context
+// takes the lane only when it is asked for.
+const flashDecodeHD96DefaultMaxCtx = 4096
+
+// faHD96On reports whether a head-dim-96 layer may take the lane now: asked for, or on by default at a context cap the gates cover.
+func (r *cudaResident) faHD96On() bool {
+	return r.faHD96 && (!r.faHD96Default || r.ctxCap <= flashDecodeHD96DefaultMaxCtx)
+}
+
+// faHDList is the head dims the lane's kernels are built for, in the order of the faPartial, faRows and faRagged tables.
+var faHDList = [faHDs]int{64, 96, 128, 256}
+
+const faHDs = 4
+
+// faHDIndex is hd's row in the lane's pipeline tables, or false for a head dim the lane has no kernel for. Every launch picks its
+// pipeline through it, so a head dim without a kernel can never fall through to another width's.
+func faHDIndex(hd int) (int, bool) {
+	for i, h := range faHDList {
+		if h == hd {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // faEligible reports whether layer l can take the lane: a supported head dim, a GQA group of at most 8, and no
 // attention sink (gpt-oss folds the sink into the softmax max and denominator, which fa_combine does not). A model with an attention
 // softcap takes it, in the capped variant (decodeFACapPTX), only when the load asked (faSoftcap): the lane's outputs differ from the
 // exact split-KV lane's, and no fidelity gate has read a capped model on it (docs/measurements/op1o2-fa-softcap-2026-11/README.md).
+// Head dim 96 takes it only when faHD96 is set and, when that is the caller's default (faHD96Default), only while the resident's context
+// cap is at most flashDecodeHD96DefaultMaxCtx (docs/measurements/fa-hd96-phi3-2026-11-22/README.md).
 func (r *cudaResident) faEligible(l int) bool {
 	if r.faSplit < 1 || r.faCombine == (Pipeline{}) || (r.attnCap != 0 && !r.faSoftcap) {
 		return false
 	}
 	Ly := &r.layers[l]
-	if (Ly.hd != 64 && Ly.hd != 128 && Ly.hd != 256) || Ly.nKV < 1 || r.nH%Ly.nKV != 0 || r.nH/Ly.nKV > 8 {
+	if _, ok := faHDIndex(Ly.hd); !ok || (Ly.hd == 96 && !r.faHD96On()) || Ly.nKV < 1 || r.nH%Ly.nKV != 0 || r.nH/Ly.nKV > 8 {
 		return false
 	}
 	return r.sinkArg(l) == ArgNull()
@@ -171,7 +199,10 @@ func (r *cudaResident) flashDecodeAttn(l, pos int) error {
 // K and V scale pools (kvScaled), none otherwise.
 func (r *cudaResident) flashDecodeLaunch(q, kc, vc, kvt, ctx Buffer, hd, nKV, winStart, nKeys int, scales ...gpu.KernelArg) error {
 	G := r.nH / nKV
-	which := map[int]int{64: 0, 128: 1, 256: 2}[hd]
+	which, ok := faHDIndex(hd)
+	if !ok {
+		return fmt.Errorf("cuda: flash-decode lane has no kernel for head dim %d", hd)
+	}
 	shm := uint32((G*hd + faWarps*64) * 4)
 	if e := r.launch(r.faPartial[which], LaunchConfig{GridX: uint32(nKV), GridY: uint32(r.faSplit), GridZ: 1, BlockX: faWarps * 32, BlockY: 1, BlockZ: 1, SharedMemBytes: shm},
 		r.withCap(append([]gpu.KernelArg{Arg(q), Arg(kc), Arg(vc), Arg(kvt), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(nKV)), gpu.ArgValue(int32(winStart)),
@@ -190,7 +221,10 @@ type faRun = launchgeom.FaRun
 // batch's buffers; q and ctx rows are [row][nH*hd]. Output row (run.Row0+i) equals the M=1 lane's output at nKeys = run.NKeys0+i.
 func (r *cudaResident) flashDecodeRowsLaunch(q, kc, vc, kvt, ctx Buffer, hd, nKV int, run faRun, scales ...gpu.KernelArg) error {
 	G := r.nH / nKV
-	which := map[int]int{64: 0, 128: 1, 256: 2}[hd]
+	which, ok := faHDIndex(hd)
+	if !ok {
+		return fmt.Errorf("cuda: flash-decode lane has no kernel for head dim %d", hd)
+	}
 	R := launchgeom.FaRowsPerCTA(hd, G)
 	shm := uint32((R*G*hd + faWarps*R*64) * 4)
 	grid := uint32((run.N + R - 1) / R)
@@ -245,4 +279,28 @@ func (r *cudaResident) flashVerifyAttn(l, startPos, from, m int, q, ctx Buffer) 
 		}
 	}
 	return nil
+}
+
+// flashDecodeState is the flash-decode lane (decode_fa.cu): its per-head-dim kernels and their multi-row and ragged twins, the
+// split and floor it runs at, its partials, and the counters a test reads to prove it ran.
+type flashDecodeState struct {
+	faSoftcap     bool // a capped layer may take the flash-decode lane's capped variant (decoder.Options.FlashDecodeSoftcap); off, it decodes on split-KV
+	faHD96        bool // a head-dim-96 layer may take the flash-decode lane (fa_partial_96); off, it decodes on the exact path
+	faHD96Default bool // faHD96 is the caller's default: it applies only while ctxCap is at most flashDecodeHD96DefaultMaxCtx
+	// Flash-decode lane (decode_fa.cu): default on (GOINFER_CUDA_FLASH_DECODE=0 turns it off), NOT bit-identical.
+	faPartial     [faHDs]Pipeline // fa_partial_<hd> for each of faHDList
+	faCombine     Pipeline
+	faSplit       int                // S key splits per kv head; 0 = lane off (the exact path)
+	faMinKeys     int                // attended-span floor below which the exact path runs (GOINFER_CUDA_FLASH_DECODE_MIN_KEYS)
+	faBuf         Buffer             // partials [nH][S*8][hd+4]
+	faLaunches    int                // launches of fa_partial, so a test can prove the lane ran
+	faModule      string             // the build of decode_fa the lane was compiled from (decode_fa, _kv16 or _kv8), so a test can prove the precision's twin ran
+	faExactScope  atomic.Int32       // >0: a speculative generation holds the exact-attention scope, so the lane is bypassed
+	faRows        [faHDs][9]Pipeline // fa_partial_rows_<hd>_g{1..8} (multi-row verify variant) for each of faHDList; zero when not loaded
+	faCombineRows Pipeline
+	faVerify      bool // the multi-row lane serves speculative verify rows (loaded, and not disabled by GOINFER_CUDA_FLASH_DECODE_VERIFY=0)
+	faRowLaunches int  // launches of fa_partial_rows, so a test can prove verify rows ran on the multi-row lane
+	// faRagged and faCombineRagged are the flash-decode lane's ragged twins (decode_fa.cu); zero when not loaded.
+	faRagged        [faHDs]Pipeline
+	faCombineRagged Pipeline
 }

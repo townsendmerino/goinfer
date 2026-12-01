@@ -15,6 +15,8 @@ import (
 	"github.com/oliverbestmann/webgpu/wgpu"
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 )
 
 // GPU full-residency bridge: builds a resident DecodeRunner from a loaded decoder.Model so decoder.Generate's per-token
@@ -73,7 +75,7 @@ func uploadProj(c *Context, w *linalg.WeightMat) (kernels.DecodeWeight, error) {
 }
 
 var (
-	_ decoder.ResidentForward = (*residentDecoder)(nil)
+	_ resident.Forward = (*residentDecoder)(nil)
 )
 
 // residentDecoder is the gpu side of decoder.ResidentForward: a persistent
@@ -106,7 +108,7 @@ type residentDecoder struct {
 	// move it to the new runner.
 	slots   []webgpuKVSlot
 	kvSlot  int
-	adapter []decoder.ResidentAdapterLayer
+	adapter []adapter.ResidentAdapterLayer
 
 	// prefillLast is decoder.Prefiller's batched-M forward, a closure over BuildResident's hidden/nH/inter/eps/scale/addOne
 	// locals like newRunner. It reads rd.rm lazily, at call time (not a snapshot), and converts it with runModelToPrefill to the
@@ -131,7 +133,7 @@ var quantKVDeclineOffForTest bool
 // MoE FFN, the layouts without a quantized KV cache and the routed experts' weight kind. It returns a typed decline
 // (decoder.DeclineResident) or nil. The webgpu memory census (gpu/sb2_census_test.go) records it per fixture and option
 // cell, and Plan's webgpu check (decoder.Model.Plan) mirrors the last two.
-func staticResidentDecline(m *decoder.Model) error {
+func staticResidentDecline(m residentModel) error {
 	// The Granite-4.0-H and Nemotron-H SSM hybrids are buildable independent of DecodeRunnerEligible (Granite's admission
 	// there is knob-gated), so they can be parity-gated first. Production routing still goes through withResidency()'s
 	// admission.
@@ -188,7 +190,49 @@ func staticResidentDecline(m *decoder.Model) error {
 	if k := m.BackendView().MoEExpertKind(); k != "" && k != "int8" && k != "int4" {
 		return decoder.DeclineResident("the routed experts are %s, and webgpu's MoE kernels take int8 or int4 (load with Quant int4 or int8int8)", k)
 	}
+	if m.ActQuantGroup() == 32 {
+		if why := actG32Decline(m, granOK || nemoOK); why != "" {
+			return decoder.DeclineResident("per-32 activations: %s", why)
+		}
+	}
 	return nil
+}
+
+// actG32Decline is why a per-32 activation load (decoder.Options.ActQuantGroup 32) cannot run resident, "" when it can. The
+// runner's per-32 twins (kernels.ensureActG32) cover the dense decode path over W8A8 projections whose widths are whole
+// 32-wide groups; every other path's kernels read one activation scale per vector.
+func actG32Decline(m residentModel, ssm bool) string {
+	spec := m.BackendView().Spec()
+	_, _, _, _, _, _, _, _, _, _, moeOK := moeParams(spec)
+	_, _, _, _, _, _, _, _, mlaOK := mlaParams(spec)
+	_, _, _, _, _, _, dnetOK := qwen35Params(spec)
+	switch {
+	case moeOK || m.BackendView().HasGemma4MoE():
+		return "the MoE kernels read per-vector activation scales"
+	case mlaOK || ssm || dnetOK:
+		return "the MLA, SSM and DeltaNet paths are not implemented"
+	case m.BackendView().LayerNorm():
+		return "LayerNorm has no per-32 quantize twin"
+	}
+	d := m.BackendView().Dims()
+	if d.Hidden%32 != 0 || d.Inter%32 != 0 || d.Heads*d.HeadDim%32 != 0 {
+		return fmt.Sprintf("hidden (%d), FFN width (%d) and attention width (%d) must be multiples of 32", d.Hidden, d.Inter, d.Heads*d.HeadDim)
+	}
+	w := m.Weights()
+	ws := []*linalg.WeightMat{&w.LMHead}
+	if w.LMHead.Rows() == 0 {
+		ws[0] = &w.Embed
+	}
+	for i := range w.Layers {
+		l := &w.Layers[i]
+		ws = append(ws, &l.QProj, &l.KProj, &l.VProj, &l.OProj, &l.GateProj, &l.UpProj, &l.DownProj)
+	}
+	for _, pw := range ws {
+		if pw.Rows() > 0 && pw.Kind() == "int4" {
+			return "the per-32 GEMV takes int8 weights, and this model has int4 projections (load with Quant int8int8)"
+		}
+	}
+	return ""
 }
 
 // The plants of the Olmo and SmolLM3 parity tests: each drops one setting at the build while the CPU reference keeps the true
@@ -203,7 +247,7 @@ var (
 // deltaNetOpParams reads the DeltaNet recurrence parameters from m's compiled program.
 // The runner's DeltaNet block holds one set of uniforms (BetaScale, Eps), so if two
 // OpDeltaNet layers in the program disagree, the build declines naming the layer.
-func deltaNetOpParams(m *decoder.Model) (betaScale, oNormEps float32, err error) {
+func deltaNetOpParams(m residentModel) (betaScale, oNormEps float32, err error) {
 	var p program.DeltaNetOpParams
 	seen := false
 	for l, ops := range m.Program().Layers {
@@ -230,7 +274,7 @@ func deltaNetOpParams(m *decoder.Model) (betaScale, oNormEps float32, err error)
 
 // BuildResident builds a resident DecodeRunner from m, or (nil,false,nil) when
 // the arch is ineligible / a projection is f32 (caller uses the staged path).
-func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward, bool, error) {
+func (b *webgpuBackend) BuildResident(m *decoder.Model) (resident.Forward, bool, error) {
 	if err := staticResidentDecline(m); err != nil {
 		return nil, false, err
 	}
@@ -249,7 +293,7 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward
 
 	bs := b.newBuild(m, avail0)
 	rd := bs.rd
-	fail := func(err error) (decoder.ResidentForward, bool, error) { rd.release(); return nil, false, err }
+	fail := func(err error) (resident.Forward, bool, error) { rd.release(); return nil, false, err }
 
 	if err := bs.uploadModelLevel(); err != nil {
 		return fail(err)
@@ -271,8 +315,8 @@ func (b *webgpuBackend) BuildResident(m *decoder.Model) (decoder.ResidentForward
 func (rd *residentDecoder) ContextCap() int { return rd.ctxCap }
 
 // ResidentCaps is decoder.ResidentRuntimeSubsystem's: the context cap, and nothing else.
-func (rd *residentDecoder) ResidentCaps() decoder.ResidentCaps {
-	return decoder.ResidentCaps{ContextCap: rd.ContextCap()}
+func (rd *residentDecoder) ResidentCaps() resident.Caps {
+	return resident.Caps{ContextCap: rd.ContextCap()}
 }
 
 // checkCap refuses a write that would land at/past the resident cap. Every KV buffer is
@@ -529,7 +573,7 @@ func (rd *residentDecoder) TruncateTo(pos int) {}
 // verify runners (rd.batch) are speculative-decode-only, a path this backend's LoRA support does not cover (see the file
 // comment of gpu/lora.go). The adapter is recorded too, because generateInto binds it BEFORE acquiring a KV slot and
 // UseKVSlot must move it onto the new slot's runner. A failed bind leaves none bound.
-func (rd *residentDecoder) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (rd *residentDecoder) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	rd.adapter = nil
 	if err := rd.runner.SetAdapter(layers); err != nil {
 		return err
@@ -660,7 +704,7 @@ func (rd *residentDecoder) release() {
 
 // webgpuCtxBeforeSlots is the resident context before the KV slots are priced (slotsBeforeContext): the per-precision ceiling,
 // lowered to the model's window and to a context the caller asked for.
-func webgpuCtxBeforeSlots(m *decoder.Model, kvF16, kvI8 bool) int {
+func webgpuCtxBeforeSlots(m residentModel, kvF16, kvI8 bool) int {
 	// decoder.WebGPUCtxCeiling is the single source for the per-precision ceilings; the planner (Model.Plan) calls the same
 	// function, so a plan's promised ctx and this allocation cannot drift apart.
 	ctxCap := decoder.WebGPUCtxCeiling(kvF16, kvI8)

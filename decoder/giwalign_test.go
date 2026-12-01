@@ -9,7 +9,9 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/aikit/mmap"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 )
 
 // A .giw's int4/int8 group SCALES must alias the mapping, not be copied to the Go heap on every load (giwReader.f32
@@ -44,13 +46,12 @@ func synthInt8(rows, cols int, seed float32) linalg.WeightMat {
 
 // alignFixtureWeights is the tiny f32 fixture with one int4 (kind 3), one int8 (kind 2) and — where
 // the arch can emit it — one row4-eligible int4 matrix swapped into layer 0.
-func alignFixtureWeights(t *testing.T) *Weights {
+func alignFixtureWeights(t *testing.T) *darch.Weights {
 	t.Helper()
-	raw, _, _, _ := tinyNormRopeGGUF("llama")
-	w := loadTinyGGUFWeights(t, raw, "llama")
+	w := wideTinyLlama(t)
 	l := &w.Layers[0]
 	l.QProj = synthInt4(8, 64, 32, 3)
-	l.KProj = synthInt8(4, 16, 5)
+	l.KProj = synthInt8(4, 64, 5)
 	l.GateProj = synthInt4(16, 64, 32, 9) // rows%4==0, cols%32==0: kind 5 under an arm64 target
 	return w
 }
@@ -121,7 +122,7 @@ func TestGIWAligned_scalesAliasTheMapping(t *testing.T) {
 		t    GIWTarget
 	}{{"canonical", GIWTargetNone}, {"cpu-arm64 (kind 5 where eligible)", GIWTargetCPUArm64}} {
 		t.Run(target.name, func(t *testing.T) {
-			if target.t == GIWTargetCPUArm64 && runtime.GOARCH == "arm64" && !linalg.Int4Row4Usable(4, 32, 32) {
+			if target.t == GIWTargetCPUArm64 && runtime.GOARCH == "arm64" && linalg.PreferredInt4Layout(4, 32, 32) != linalg.LayoutRow4 {
 				// A kind-5 file is a promise to a core that can read it; this arm64 core (no DotProd: a Pi 4, Windows on ARM) cannot, and refusing it is the right behaviour
 				// (TestGIWTargetForBackend_cpuArm64NeedsDotProd pins that it is never the default here).
 				t.Skip("this arm64 core has no DotProd, so it cannot load a cpu-arm64 (row4-only) bundle")
@@ -149,7 +150,7 @@ func TestGIWAligned_scalesAliasTheMapping(t *testing.T) {
 					// repackRow4ForEmit is the writer's own cross-arch entry point; this branch is only
 					// reachable where it is real (arm64), because elsewhere the writer emits kind 3.
 					q4, q4s, group, _ := pair[0].Int4F16()
-					_, rs, ok := repackRow4ForEmit(q4, q4s, pair[0].Rows(), pair[0].Cols(), group)
+					_, rs, ok := giwcodec.RepackRow4ForEmit(q4, q4s, pair[0].Rows(), pair[0].Cols(), group)
 					if !ok {
 						t.Fatalf("%s: stored as row4 but the source shape is not row4-eligible", name)
 					}
@@ -222,13 +223,13 @@ func TestGIWAligned_paddingIsCoveredByTheCRC(t *testing.T) {
 	}
 	// Find a pad byte: the header pad sits right after the quant label; locate the first zero run
 	// that is provably padding by re-deriving the header end the way the reader does.
-	r := &giwReader{data: blob}
-	r.rawN(len(giwMagic))
-	r.u32() // version
-	r.str()
-	r.bytesField()
-	r.str()
-	end := r.off
+	r := &giwReader{Reader: giwcodec.Reader{Data: blob}}
+	r.RawN(len(giwMagic))
+	r.U32() // version
+	r.Str()
+	r.BytesField()
+	r.Str()
+	end := r.Off
 	if pad := int((-int64(end)) & 15); pad > 0 {
 		blob[end] ^= 0xFF
 		if _, err := LoadSerializedWeights(blob); err == nil {
@@ -253,11 +254,11 @@ func TestGIWTargetForBackend_cpuArm64NeedsDotProd(t *testing.T) {
 	switch runtime.GOARCH {
 	case "arm64":
 		want := GIWTargetNone
-		if linalg.Int4Row4Usable(4, 32, 32) {
+		if linalg.PreferredInt4Layout(4, 32, 32) == linalg.LayoutRow4 {
 			want = GIWTargetCPUArm64
 		}
 		if got != want {
-			t.Errorf("GIWTargetForBackend(cpu) = %q on an arm64 core with Int4Row4Usable=%v, want %q", got, linalg.Int4Row4Usable(4, 32, 32), want)
+			t.Errorf("GIWTargetForBackend(cpu) = %q on an arm64 core with Int4Row4Usable=%v, want %q", got, linalg.PreferredInt4Layout(4, 32, 32) == linalg.LayoutRow4, want)
 		}
 		// And what it returns is something this core can load back: the round trip the bug broke.
 		src := alignFixtureWeights(t)

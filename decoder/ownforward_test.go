@@ -2,10 +2,11 @@ package decoder
 
 import (
 	"context"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,7 +23,7 @@ func TestProgram_noFamilyLoopAndEveryFamilyWalks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sort.Strings(files)
+	slices.Sort(files)
 	re := regexp.MustCompile(`(?m)^func \(m \*Model\) (runLayers[A-Z][A-Za-z0-9]*)\(id int, cache \*KVCache\) \(\[\]float32, error\) \{`)
 	scanned := 0
 	for _, f := range files {
@@ -44,7 +45,7 @@ func TestProgram_noFamilyLoopAndEveryFamilyWalks(t *testing.T) {
 
 	walked := map[opKind]bool{opNorm: true, opProjQKV: true, opQKNorm: true, opRope: true, opAttnTemp: true, opAttention: true,
 		opOutGate: true, opProjO: true, opFFN: true, opResidual: true, opMLA: true, opKDA: true, opShortConv: true, opMamba2: true,
-		opDeltaNet: true, opGatedAttn: true, opGemma4Attn: true, opGemma4MoE: true, opPLE: true, opLayerScale: true}
+		opDeltaNet: true, opGatedAttn: true, opGemma4Attn: true, opGemma4MoE: true, opPLE: true, opLayerScale: true, opInkling2: true}
 	for _, mt := range modelTypes(t) {
 		arch, _, err := resolveArchitecture(representativeConfig(mt))
 		if err != nil {
@@ -84,8 +85,8 @@ func TestLFM2_multiTokenPrefillMatchesSequential(t *testing.T) {
 		t.Fatalf("Load(%s): %v", ckpt, err)
 	}
 	defer m.Close()
-	if m.w.arch.lfm2 == nil {
-		t.Fatalf("fixture resolved to arch %q, not lfm2", m.w.arch.Name)
+	if m.w.Arch.LFM2 == nil {
+		t.Fatalf("fixture resolved to arch %q, not lfm2", m.w.Arch.Name)
 	}
 	if m.canBatchN(4) {
 		t.Error("canBatchN(4) = true for LFM2 — the batched stack has no conv mixer")
@@ -119,9 +120,9 @@ func TestLFM2_multiTokenPrefillMatchesSequential(t *testing.T) {
 				"documents itself as bit-identical)", i, got[i], want[i])
 		}
 	}
-	if batchCache.pos != seqCache.pos {
+	if batchCache.c.PosN != seqCache.c.PosN {
 		t.Errorf("cache position %d after prefill, %d after sequential — the whole prompt must be "+
-			"in the cache either way", batchCache.pos, seqCache.pos)
+			"in the cache either way", batchCache.c.PosN, seqCache.c.PosN)
 	}
 }
 
@@ -156,10 +157,10 @@ func TestProgram_pagerStaysOffNonGenericFamilies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", mt, err)
 		}
-		if arch.genericKindsOnly() || arch.MoE != nil {
+		if arch.GenericKindsOnly() || arch.MoE != nil {
 			continue
 		}
-		if p := newLayerPager(&Weights{arch: arch}, []byte{0}, 1<<20); p != nil {
+		if p := newLayerPager(&darch.Weights{Arch: arch}, []byte{0}, 1<<20); p != nil {
 			t.Errorf("%s: newLayerPager built a pager for a family with a layer outside the generic operations", mt)
 		}
 		declined++
@@ -184,8 +185,8 @@ func TestOwnForward_recurrentBitMatchesTheCacheKinds(t *testing.T) {
 			m, c := realCacheForType(t, mt)
 			names, _ := recurrentKinds(c)
 			allocated := len(names) > 0
-			if m.w.arch.recurrent() != allocated {
-				t.Errorf("Architecture.recurrent()=%v, but NewCache allocates recurrent kinds %v", m.w.arch.recurrent(), names)
+			if m.w.Arch.Recurrent() != allocated {
+				t.Errorf("Architecture.recurrent()=%v, but NewCache allocates recurrent kinds %v", m.w.Arch.Recurrent(), names)
 			}
 			if got := c.hasRecurrentState(); got != allocated {
 				t.Errorf("KVCache.hasRecurrentState()=%v, but the cache holds recurrent kinds %v — every "+

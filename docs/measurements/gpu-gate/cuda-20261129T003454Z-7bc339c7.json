@@ -1,0 +1,211 @@
+{
+ "schema": 1,
+ "backend": "cuda",
+ "commit": "7bc339c77a652dfc06ff2fd0283544413209f7cc",
+ "date": "2026-11-29T00:34:54Z",
+ "host": "Linux x86_64",
+ "gpu": "NVIDIA GeForce RTX 2070 SUPER, 595.112.07, 8192 MiB",
+ "verdict": "FAIL",
+ "dirty": false,
+ "heavy_skipped": false,
+ "groups": {
+  "declared": 10,
+  "reported": 10,
+  "pass": 13,
+  "skip": 1,
+  "fail": 1,
+  "ran": 10
+ },
+ "trees": {
+  "backend/cuda": "7c160eab2c7abcfac45cb82236a88872df59e272",
+  "backend/metal": "1bbc8e6ab1e5121888c1e204f66df153e5e458a7",
+  "backend/webgpu": "6553219dd5e02dbe4a571ddf8955909afb413b1e",
+  "decoder": "8d91e81e7cb5a7c4e866e43d9d91f41ad390aabc"
+ },
+ "heavy_processes": [
+  {
+   "group": "gemma4-26b",
+   "tests": 17,
+   "wall_s": 654,
+   "samples": 1307,
+   "vmhwm_mb": 59847,
+   "vmswap_peak_mb": 41
+  },
+  {
+   "group": "qwen3.6-35b",
+   "tests": 3,
+   "wall_s": 102,
+   "samples": 201,
+   "vmhwm_mb": 36880
+  },
+  {
+   "group": "gpt-oss-20b",
+   "tests": 1,
+   "wall_s": 35,
+   "samples": 70,
+   "vmhwm_mb": 34972
+  },
+  {
+   "group": "qwen1.5-moe",
+   "tests": 1,
+   "wall_s": 2,
+   "samples": 0
+  },
+  {
+   "group": "deepseek-v2-lite",
+   "tests": 1,
+   "wall_s": 0,
+   "samples": 0
+  },
+  {
+   "group": "qwen3.5-9b",
+   "tests": 4,
+   "wall_s": 0,
+   "samples": 0
+  },
+  {
+   "group": "flint",
+   "tests": 1,
+   "wall_s": 0,
+   "samples": 0
+  },
+  {
+   "group": "7b-8b",
+   "tests": 30,
+   "wall_s": 859,
+   "samples": 1717,
+   "vmhwm_mb": 37341,
+   "vmswap_peak_mb": 87
+  },
+  {
+   "group": "nemotron-h",
+   "tests": 2,
+   "wall_s": 209,
+   "samples": 418,
+   "vmhwm_mb": 27572
+  },
+  {
+   "group": "mellum2.1",
+   "tests": 1,
+   "wall_s": 74,
+   "samples": 144,
+   "vmhwm_mb": 12910
+  },
+  {
+   "group": "gemma4-e4b",
+   "tests": 4,
+   "wall_s": 205,
+   "samples": 410,
+   "vmhwm_mb": 11153
+  },
+  {
+   "group": "gemma3-4b",
+   "tests": 20,
+   "wall_s": 549,
+   "samples": 1098,
+   "vmhwm_mb": 41192,
+   "vmswap_peak_mb": 23
+  },
+  {
+   "group": "qwen3-4b",
+   "tests": 29,
+   "wall_s": 659,
+   "samples": 1315,
+   "vmhwm_mb": 15589
+  },
+  {
+   "group": "qwen3-vl-2b",
+   "tests": 6,
+   "wall_s": 481,
+   "samples": 961,
+   "vmhwm_mb": 9393
+  },
+  {
+   "group": "qwen25vl-3b",
+   "tests": 6,
+   "wall_s": 124,
+   "samples": 247,
+   "vmhwm_mb": 14270
+  },
+  {
+   "group": "glm-ocr",
+   "tests": 6,
+   "wall_s": 321,
+   "samples": 642,
+   "vmhwm_mb": 5722
+  },
+  {
+   "group": "gemma2-2b",
+   "tests": 1,
+   "wall_s": 55,
+   "samples": 109,
+   "vmhwm_mb": 2560
+  },
+  {
+   "group": "gemma4-e2b",
+   "tests": 2,
+   "wall_s": 156,
+   "samples": 311,
+   "vmhwm_mb": 11459
+  },
+  {
+   "group": "kv10",
+   "tests": 1,
+   "wall_s": 714,
+   "samples": 1427,
+   "vmhwm_mb": 3527,
+   "readings": [
+    "KV10 depth 3900: min cosine 0.993464, argmax agrees on 15 of 16 rows (14 of 14 with a margin of 0.5+), mean KL 1.491e-02 nats (control 1.491e-02), NaN/Inf false: DEGRADES; 14 s",
+    "KV10 depth 65536: min cosine 0.985323, argmax agrees on 16 of 16 rows (12 of 12 with a margin of 0.5+), mean KL 1.241e-02 nats (control 1.491e-02), NaN/Inf false: FAILS; 699 s"
+   ]
+  },
+  {
+   "group": "small",
+   "tests": 101,
+   "wall_s": 3507,
+   "samples": 7013,
+   "vmhwm_mb": 23041
+  },
+  {
+   "group": "kernels",
+   "tests": 87,
+   "wall_s": 137,
+   "samples": 272,
+   "vmhwm_mb": 44104,
+   "vmswap_peak_mb": 939
+  }
+ ],
+ "expect": [
+  "cleangpu",
+  "seam",
+  "suite",
+  "parity",
+  "heavy",
+  "graphsforced",
+  "cgofree",
+  "ptx",
+  "webgpu",
+  "repo"
+ ],
+ "emitted": [
+  "cgofree",
+  "cleangpu",
+  "graphsforced",
+  "heavy",
+  "parity",
+  "ptx",
+  "repo",
+  "seam",
+  "suite",
+  "webgpu"
+ ],
+ "notes": [
+  "heavy group qwen1.5-moe: all 1 test(s) skipped",
+  "heavy group deepseek-v2-lite: all 1 test(s) skipped",
+  "heavy group qwen3.5-9b: all 4 test(s) skipped",
+  "heavy group flint: all 1 test(s) skipped",
+  "heavy tier skipped 64 test(s) — see the 2c census for which",
+  "graphs are FORCED in 2d (GOINFER_CUDA_GRAPHS_UNSAFE): this proves the capture/replay CODE, not that graphs are admitted in production — admitGraphs still declines here (DEFAULT compute mode, no MPS).",
+  "SKIPPED: 26 darwin-only CI hygiene step(s) — wrong platform for this host"
+ ]
+}

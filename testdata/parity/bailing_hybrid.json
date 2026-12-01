@@ -6,16 +6,18 @@
     "moe"
   ],
   "own": [
-    "decoder/arch_bailing_hybrid.go",
-    "decoder/kda.go",
-    "decoder/kda_rehearsal.go",
-    "decoder/forward_deepseek.go",
-    "decoder/mla_int8.go"
+    "internal/runtime/families/arch_bailing_hybrid.go",
+    "internal/runtime/cpuengine/kda.go",
+    "internal/runtime/cpuengine/kda_rehearsal.go",
+    "internal/runtime/cpuengine/forward_deepseek.go",
+    "decoder/mla_int8.go",
+    "internal/runtime/cpuengine/mla_int8.go",
+    "decoder/config/config_bailing.go"
   ],
   "programs": [
     "testdata/bailing_hybrid-tiny"
   ],
-  "deps_hash": "sha256:62578c3d06c5d6080fe24ee29aaffd4ca2957fabc6eecc56616fcfea77cff070",
+  "deps_hash": "sha256:4f57d543931331be549cf36ec587f4686462da5264ecab43977f80b5b1ff4014",
   "status": "experimental",
   "validated_at": "7b50947a",
   "date": "2026-10-05",
@@ -24,7 +26,7 @@
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

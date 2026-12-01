@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"hash/crc32"
 	"os"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -50,53 +50,6 @@ func TestParseQuantConfig_gptqCheckpointFormat(t *testing.T) {
 	}
 }
 
-// N-27: the router-capture buffers are package-level, were appended from inside the forward with
-// NO LOCK, and had no bound. Under the documented concurrent-sequence contract two goroutines
-// can be in a forward at once, so the appends raced on a slice header — a crash, not a wrong
-// number — and on a long-running serve process the buffers grew without limit.
-func TestRouterCapture_isBoundedAndRaceFree(t *testing.T) {
-	prev := routerCapture
-	routerCapture = true
-	defer func() { routerCapture = prev; routerCaptureReset() }()
-	routerCaptureReset()
-
-	// Concurrent appends: under -race this is the assertion. Without the mutex it is a racing
-	// slice append.
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
-			for range 256 {
-				routerCaptureDo(func() {
-					routerCaptureBuf = append(routerCaptureBuf, []int{1, 2})
-				})
-			}
-		})
-	}
-	wg.Wait()
-	if got := len(routerCaptureBuf); got != 8*256 {
-		t.Errorf("captured %d entries, want %d — appends were lost", got, 8*256)
-	}
-
-	// The bound: past routerCaptureMax nothing more is appended, so a forgotten env var on a
-	// serving process costs bounded memory rather than the process.
-	routerCaptureReset()
-	for range routerCaptureMax + 100 {
-		routerCaptureDo(func() { routerCaptureBuf = append(routerCaptureBuf, []int{1}) })
-	}
-	if got := len(routerCaptureBuf); got != routerCaptureMax {
-		t.Errorf("buffer holds %d entries, cap is %d — the bound does not hold (N-27)",
-			got, routerCaptureMax)
-	}
-
-	// And capture OFF must stay a no-op, or the diagnostic costs something when unused.
-	routerCapture = false
-	routerCaptureReset()
-	routerCaptureDo(func() { routerCaptureBuf = append(routerCaptureBuf, []int{9}) })
-	if len(routerCaptureBuf) != 0 {
-		t.Error("captured with the env unset")
-	}
-}
-
 // N-07: the .giw reader allocated layer and expert structs BEFORE comparing the counts with the
 // arch it had already resolved. validateShapes catches a mismatch, but only once every struct
 // exists — and maxSerializedLayers is ~40x a real model, on an EXPORTED entry point.
@@ -136,7 +89,7 @@ func TestGiw_layerCountCheckedBeforeAllocation(t *testing.T) {
 	if idx < 0 {
 		t.Skipf("could not locate the layer-count word for %d layers", real32)
 	}
-	bad := append([]byte(nil), blob...)
+	bad := slices.Clone(blob)
 	huge := uint32(maxSerializedLayers - 1) // in range for the old guard, wrong for the arch
 	bad[idx], bad[idx+1] = byte(huge), byte(huge>>8)
 	bad[idx+2], bad[idx+3] = byte(huge>>16), byte(huge>>24)

@@ -19,11 +19,11 @@ import (
 // The batched prefill is not in the list: it runs Mamba-2 (prefill_mamba.go, TestKSD8_tinyFidelity).
 func TestRecurrentGuards_declineMamba(t *testing.T) {
 	mambaRes := func() *resident {
-		return &resident{V: 1024, H: 64, mamba: &mambaParams{}, layers: []residLayer{{mamba: &mambaLayer{}}},
-			decodeLaneW4F16: true, kvSlotBufs: make([]kvSlotBuf, 2), ctxCap: 4096}
+		return &resident{V: 1024, H: 64, mambaState: mambaState{mamba: &mambaParams{}}, layers: []residLayer{{mamba: &mambaLayer{}}},
+			w4f16Lane: w4f16Lane{decodeLaneW4F16: true}, kvPoolState: kvPoolState{kvSlotBufs: make([]kvSlotBuf, 2)}, ctxCap: 4096}
 	}
 	plainRes := func() *resident {
-		return &resident{V: 1024, H: 64, layers: []residLayer{{ffn: true}}, decodeLaneW4F16: true}
+		return &resident{V: 1024, H: 64, layers: []residLayer{{ffn: true}}, w4f16Lane: w4f16Lane{decodeLaneW4F16: true}}
 	}
 	declines := func(f func() bool) (d bool) {
 		defer func() {
@@ -44,9 +44,9 @@ func TestRecurrentGuards_declineMamba(t *testing.T) {
 	}{
 		{"greedy chain", func(r *resident) bool { return strings.Contains(r.greedyChainWhyNot(), "recurrent") }, true},
 		{"KV copy", func(r *resident) bool {
-			var d *decoder.KVCopyDecline
 			err := (&metalResident{r: r}).CopyKV(0, 1, 0, 64)
-			return errors.As(err, &d) && strings.Contains(d.Reason, "recurrent")
+			d, ok := errors.AsType[*decoder.KVCopyDecline](err)
+			return ok && strings.Contains(d.Reason, "recurrent")
 		}, false},
 		{"batched step", func(r *resident) bool { return r.batchIneligible() != "" }, false},
 		{"batched step attention-FA", func(r *resident) bool { return !r.canUseAttnFAAt(0, 4096) }, false},

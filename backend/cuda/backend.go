@@ -12,17 +12,11 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
-
-func init() {
-	decoder.RegisterBackend("cuda", func() (decoder.Backend, error) {
-		return &cudaBackend{}, nil
-	})
-	decoder.RegisterMemoryProbe("cuda", freeVRAM)
-}
 
 // freeVRAM is the CUDA memory probe: the driver's free VRAM, in bytes. A live query, unlike Metal's registered probe: CUDA
 // VRAM is a separate pool from host RAM, so the driver's free figure is reliable. It creates a throwaway device with no
@@ -46,7 +40,7 @@ func freeVRAM() (int64, bool) {
 var (
 	_ decoder.Backend          = (*cudaBackend)(nil)
 	_ decoder.ResidencyBackend = (*cudaBackend)(nil)
-	_ decoder.ResidentForward  = (*cudaResident)(nil)
+	_ resident.Forward         = (*cudaResident)(nil)
 )
 
 // cudaBackend implements decoder.Backend + decoder.ResidencyBackend.
@@ -135,7 +129,7 @@ type hlayer struct {
 // LockOSThread-pinned CUDA executor, and uploads weights and KV scratch once, returning a *cudaResident. It declines
 // (ok=false, no crash) when the driver is absent or a projection shape is not residency-compatible; the decoder then
 // uses the staged/CPU path.
-func (b *cudaBackend) BuildResident(m *decoder.Model) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) BuildResident(m *decoder.Model) (rf resident.Forward, ok bool, err error) {
 	return b.buildResident(m, false)
 }
 
@@ -151,13 +145,13 @@ func (planOnlySlack) Error() string { return "cuda: plan only" }
 
 // buildResident is BuildResident; with planOnly it plans the weights, validating every expert instead of packing it, and returns
 // planOnlySlack before it allocates anything.
-func (b *cudaBackend) buildResident(m *decoder.Model, planOnly bool) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) buildResident(m residentModel, planOnly bool) (rf resident.Forward, ok bool, err error) {
 	return b.buildResidentMode(m, planOnly, nil)
 }
 
 // buildResidentMode is buildResident, or with mp non-nil the memory plan (cudaBackend.planMemory): the build's planning past
 // plan-only's stop, its memory decisions taken over mp's readings and written to mp, and a return before any device is opened.
-func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *memPlanRun) (rf decoder.ResidentForward, ok bool, err error) {
+func (b *cudaBackend) buildResidentMode(m residentModel, planOnly bool, mp *memPlanRun) (rf resident.Forward, ok bool, err error) {
 	plans := planOnly || mp != nil
 	// Never crash the process on a missing/broken driver: recover → decline → fallback.
 	defer func() {
@@ -170,7 +164,7 @@ func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *mem
 	// The decline reason is printed unconditionally, not behind a debug flag: declining moves the whole forward to CPU, and
 	// the runtime must name why it is off the fast path. It travels as a typed decline (decoder.DeclineResident): decoder's
 	// load path prints it once and records it as the model's ResidentDecline, which DecodePath and `serve check` report.
-	declined := func(e error) (decoder.ResidentForward, bool, error) {
+	declined := func(e error) (resident.Forward, bool, error) {
 		// The reason names the cause and what to try; a recovered panic's stack goes to stderr beside it.
 		reason, detail := declineAdvice(e.Error(), m.MoECacheExperts())
 		if detail != "" {
@@ -180,9 +174,8 @@ func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *mem
 	}
 
 	// stopped turns a build phase's error into the build's return: a decline goes through declined, anything else is returned as it is.
-	stopped := func(err error) (decoder.ResidentForward, bool, error) {
-		var d buildDecline
-		if errors.As(err, &d) {
+	stopped := func(err error) (resident.Forward, bool, error) {
+		if d, ok := errors.AsType[buildDecline](err); ok {
 			return declined(d.error)
 		}
 		return nil, false, err
@@ -209,6 +202,7 @@ func (b *cudaBackend) buildResidentMode(m *decoder.Model, planOnly bool, mp *mem
 		if e = s.bindKernels(r); e != nil {
 			return e
 		}
+		r.bindPrefillG32()
 		if !r.openedForPlan {
 			r.stream = r.dev.NewCommandQueue()
 		}
@@ -314,7 +308,7 @@ func (r *cudaResident) payRoutePool() error {
 // weights fit (checkWeightsFit, against the margin set before it), binds moe_route (and route_gptoss on gpt-oss) from their own
 // modules, and pays the local-memory pool (payRoutePool), so the plan's free reading is net of it. The setup job compiles those
 // modules again with the rest of their kernels.
-func (r *cudaResident) openForPlan(m *decoder.Model) error {
+func (r *cudaResident) openForPlan(m residentModel) error {
 	var e error
 	if r.dev, e = CreateSystemDefaultDevice(); e != nil {
 		return e
@@ -355,7 +349,7 @@ var prePlanPoolOffForTest bool
 // cudaKVSlotsRequest is how many resident KV slots a build asks checkKVFits for: the model's request on this backend
 // (decoder.Model.ResidentKVSlotsRequestFor), forced to 1 on expert streaming (MoECacheExperts), which takes whatever VRAM is
 // left, so every extra KV slot is an expert-cache slot lost.
-func cudaKVSlotsRequest(m *decoder.Model) int {
+func cudaKVSlotsRequest(m residentModel) int {
 	if m.MoECacheExperts() {
 		return 1
 	}
@@ -372,8 +366,9 @@ var (
 // Close releases the resident backend's GPU resources. Propagates the resident's Close error (best-
 // effort teardown returns nil today, but the contract is honored so a future failing release surfaces).
 func (b *cudaBackend) Close() error {
-	if b.resident != nil {
-		return b.resident.Close()
+	if r := b.resident; r != nil {
+		b.resident = nil
+		return r.Close()
 	}
 	return nil
 }
@@ -413,6 +408,6 @@ func modelDir(path string) string {
 // ctxExplicitFor reports whether m's resident context is the caller's own -ctx, which the build never trims and whose VRAM miss
 // is errKVWontFit. A context the load-time fit guard pinned for an unrequested load is a ceiling (decoder.Model's
 // ResidentContextPinned), so the build trims it to what is free, never below cudaCtxCapDefault, as it trims an unpinned one.
-func ctxExplicitFor(m *decoder.Model) bool {
+func ctxExplicitFor(m residentModel) bool {
 	return m.ResidentContextRequest() > 0 && m.ResidentContextPinned()
 }

@@ -35,14 +35,13 @@ func BenchmarkPrefillLong(b *testing.B) {
 	b.Logf("canBatchN(%d)=%v", L, m.canBatchN(L))
 	// Synthetic but valid token ids — this benchmarks prefill SHAPE/cost, not
 	// output correctness (bit-exactness is gated by the parity tests).
-	vocab := m.w.arch.VocabSize
+	vocab := m.w.Arch.VocabSize
 	prompt := make([]int, L)
 	for i := range prompt {
 		prompt[i] = (i*131 + 7) % vocab
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		cache := m.NewCache(L + 4)
 		if _, err := m.prefillLogits(context.Background(), prompt, cache); err != nil {
 			b.Fatalf("prefill: %v", err)

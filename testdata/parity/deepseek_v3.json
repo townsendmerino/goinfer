@@ -6,14 +6,16 @@
     "moe"
   ],
   "own": [
-    "decoder/forward_deepseek.go",
-    "decoder/arch_deepseek.go",
-    "decoder/mla_int8.go"
+    "internal/runtime/cpuengine/forward_deepseek.go",
+    "internal/runtime/families/arch_deepseek.go",
+    "decoder/mla_int8.go",
+    "internal/runtime/cpuengine/mla_int8.go",
+    "decoder/config/config_deepseek.go"
   ],
   "programs": [
     "testdata/deepseek-tiny"
   ],
-  "deps_hash": "sha256:e73e30c65b806179e2d9cf0d5b431b2dcc00c90381d1d45d52d55b22b5c0105d",
+  "deps_hash": "sha256:48152e6c5443f92a72fae85256749e28aeebc979cb7a0568c9eb719f25c56b7d",
   "status": "validated",
   "validated_at": "d5c5a1d53",
   "date": "2026-10-23",

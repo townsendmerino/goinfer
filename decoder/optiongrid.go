@@ -106,6 +106,7 @@ func ogMerge(ms ...map[ogPath]ogCell) map[ogPath]ogCell {
 var ogLoadOnly = map[string]string{
 	"noSelfTest":                   "the resident self-test's own fixture loads; read by the self-test at load",
 	"planResidency":                "FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything",
+	"seams":                        "test seams read while the weights are built and priced; a loaded model runs whatever was built",
 	"DirectLoad":                   "chooses the file Load opens (the source or its sidecar .giw); the paths run whatever was opened",
 	"LoRA":                         "merged into the base weights at load (\"merged into the base at load\"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid",
 	"AcceptSlowMoE":                "an acknowledgement checked when a paged-MoE load is planned; a no-op afterwards",
@@ -121,6 +122,9 @@ var ogLoadOnly = map[string]string{
 	"ResidentRecurrentStepDefault": "tells the backend at load that ResidentRecurrentStep is the caller's default, not a choice",
 	"ResidentGemma4StepDefault":    "tells the backend at load that ResidentGemma4Step is the caller's default, not a choice",
 	"EmbedInt4Default":             "resolved into EmbedInt4 at the top of Load (EmbedInt4For) and cleared, so no path reads it",
+	"FlashDecodeHD96Default":       "tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096",
+	"attnSoftcapOff":               "a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built",
+	"MoECacheExpertsDefault":       "tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built",
 }
 
 // ogGrid is the declaration for every Options field that reaches a path.
@@ -152,8 +156,8 @@ var ogGrid = map[string]map[ogPath]ogCell{
 	}, ogUntestedCell()),
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{
 		pathCPUDecode: ogTestedBy("TestActQuantGroup_perModel"),
-		// Tested on CUDA, the one resident with per-group activation scales. Metal and WebGPU decline the load to the CPU
-		// (actGroupResidentDecline).
+		// Tested on CUDA and WebGPU, the residents with per-group activation scales (WebGPU's twin:
+		// TestActG32_phi3TinyResidentMatchesCPU). Metal declines the load to the CPU (actGroupResidentDecline).
 		pathResidentDecode:   ogTestedBy("TestActGroup_phi3ResidentMatchesCPU"),
 		pathResidentPrefill:  ogDeclinedAt("actGroupResidentDecline", "TestOptionPathMetal_actQuantGroupDeclines"),
 		pathCPUBatchDecode:   ogTestedBy("TestOptionPath_cpuBatchedDecode"),
@@ -223,6 +227,17 @@ var ogGrid = map[string]map[ogPath]ogCell{
 			pathResidentDecode:   ogTestedBy("TestGemma2Softcap_lanesCUDA"),
 			pathResidentPrefill:  ogNACell("the flash-decode lane serves decode and verify rows; a prompt's prefill keeps its kernels"),
 			pathSpecVerify:       ogTestedBy("TestGemma2Softcap_lanesCUDA"),
+			pathSessionLifecycle: ogNACell("it changes which kernel attends a decode row; a session's prefix, KV and snapshot are the same"),
+		},
+	),
+	// A head-dim-96 model on CUDA's flash-decode lane (docs/measurements/fa-hd96-phi3-2026-11-22/README.md): the option changes only the
+	// lane's eligibility, as FlashDecodeSoftcap does.
+	"FlashDecodeHD96": ogMerge(
+		ogCPUNA("a CUDA flash-decode lane option; the CPU has no flash-decode lane"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogTestedBy("TestFlashDecodeHD96_laneCUDA"),
+			pathResidentPrefill:  ogNACell("the flash-decode lane serves decode and verify rows; a prompt's prefill keeps its kernels"),
+			pathSpecVerify:       ogTestedBy("TestFlashDecodeHD96_laneCUDA"),
 			pathSessionLifecycle: ogNACell("it changes which kernel attends a decode row; a session's prefix, KV and snapshot are the same"),
 		},
 	),

@@ -4,9 +4,8 @@ package kernels
 
 import (
 	"math"
+	"slices"
 	"testing"
-
-	"github.com/townsendmerino/aikit/linalg"
 )
 
 // TestDecodeRunnerMoE_parity pins the integrated resident MoE forward (router top-k → indexed
@@ -92,7 +91,7 @@ func TestDecodeRunnerMoE_parity(t *testing.T) {
 		for i := range probs {
 			probs[i] /= sum
 		}
-		sel := append([]float32(nil), probs...)
+		sel := slices.Clone(probs)
 		idx = make([]int, topK)
 		wts = make([]float32, topK)
 		var wsum float32
@@ -115,42 +114,42 @@ func TestDecodeRunnerMoE_parity(t *testing.T) {
 	}
 
 	// --- CPU oracle (same math as the GPU MoE forward) ---
-	x := append([]float32(nil), x0...)
+	x := slices.Clone(x0)
 	for l := range layers {
 		L := &layers[l]
 		xn := refRMSNorm(x, L.an, hidden, eps, false)
 		q := make([]float32, qDim)
-		linalg.MatmulBTW8A8(xn, L.qBQ, L.qS, q, 1, hidden, qDim)
+		aikitMatmulW8A8(xn, L.qBQ, L.qS, q, 1, hidden, qDim)
 		k := make([]float32, kvDim)
-		linalg.MatmulBTW8A8(xn, L.kBQ, L.kS, k, 1, hidden, kvDim)
+		aikitMatmulW8A8(xn, L.kBQ, L.kS, k, 1, hidden, kvDim)
 		v := make([]float32, kvDim)
-		linalg.MatmulBTW8A8(xn, L.vBQ, L.vS, v, 1, hidden, kvDim)
+		aikitMatmulW8A8(xn, L.vBQ, L.vS, v, 1, hidden, kvDim)
 		refRoPE(q, nH, hd, pos, invFreq)
 		refRoPE(k, nKV, hd, pos, invFreq)
-		kFull := append(append([]float32(nil), L.priorK...), k...)
-		vFull := append(append([]float32(nil), L.priorV...), v...)
+		kFull := slices.Concat(L.priorK, k)
+		vFull := slices.Concat(L.priorV, v)
 		cv := refAttn(q, kFull, vFull, nH, nKV, hd, pos+1, scale)
 		ao := make([]float32, hidden)
-		linalg.MatmulBTW8A8(cv, L.oBQ, L.oS, ao, 1, qDim, hidden)
+		aikitMatmulW8A8(cv, L.oBQ, L.oS, ao, 1, qDim, hidden)
 		for i := range x {
 			x[i] += ao[i]
 		}
 		// MoE FFN.
 		xn2 := refRMSNorm(x, L.mn, hidden, eps, false)
 		logits := make([]float32, nE)
-		linalg.MatmulBTW8A8(xn2, L.rBQ, L.rS, logits, 1, hidden, nE)
+		aikitMatmulW8A8(xn2, L.rBQ, L.rS, logits, 1, hidden, nE)
 		idx, wts := routeRef(logits)
 		for j, e := range idx {
 			gate := make([]float32, inter)
-			linalg.MatmulBTW8A8(xn2, L.gBQ[e], L.gS[e], gate, 1, hidden, inter)
+			aikitMatmulW8A8(xn2, L.gBQ[e], L.gS[e], gate, 1, hidden, inter)
 			up := make([]float32, inter)
-			linalg.MatmulBTW8A8(xn2, L.uBQ[e], L.uS[e], up, 1, hidden, inter)
+			aikitMatmulW8A8(xn2, L.uBQ[e], L.uS[e], up, 1, hidden, inter)
 			mid := make([]float32, inter)
 			for i := range mid {
 				mid[i] = silu(gate[i]) * up[i]
 			}
 			down := make([]float32, hidden)
-			linalg.MatmulBTW8A8(mid, L.dBQ[e], L.dS[e], down, 1, inter, hidden)
+			aikitMatmulW8A8(mid, L.dBQ[e], L.dS[e], down, 1, inter, hidden)
 			w := wts[j]
 			for i := range x {
 				x[i] += w * down[i]
@@ -159,7 +158,7 @@ func TestDecodeRunnerMoE_parity(t *testing.T) {
 	}
 	xnf := refRMSNorm(x, fnorm, hidden, eps, false)
 	refLogits := make([]float32, vocab)
-	linalg.MatmulBTW8A8(xnf, lmBQ, lmS, refLogits, 1, hidden, vocab)
+	aikitMatmulW8A8(xnf, lmBQ, lmS, refLogits, 1, hidden, vocab)
 
 	// --- GPU MoE DecodeRunner ---
 	var own closers

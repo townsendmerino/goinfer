@@ -53,18 +53,6 @@ var (
 // without exhausting a device.
 var slotAllocHook func(slot, layer int) error
 
-// kvSlotsWithin is the unified-memory clamp arithmetic (metal/backend.go's, restated because the gpu module cannot
-// import metal): the largest slot count up to want whose build — base bytes for the first slot plus perSlot for each
-// further one — fits budget, and never below 1 (nothing on this backend prices the first slot; that is the load-time
-// fit guard's job).
-func kvSlotsWithin(want int, budget, base, perSlot int64) int {
-	n := max(1, want)
-	for n > 1 && base+int64(n-1)*perSlot > budget {
-		n--
-	}
-	return n
-}
-
 // darwinKVSlots prices slots where the device's buffers ARE host RAM (darwin), against the same two ceilings Metal's guard
 // takes the smaller of (metalMemoryCeiling):
 //   - the fit guard's share of physical RAM, against everything the build holds: the device weights, the host copy a
@@ -78,15 +66,12 @@ func darwinKVSlots(want int, ram, avail0, weights, hostCopy, perSlot int64) int 
 	if ram <= 0 {
 		return 1
 	}
-	n := kvSlotsWithin(want, ramShare(ram), weights+hostCopy+perSlot, perSlot)
+	n := mem.KVSlotsWithin(want, mem.RAMShare(ram), weights+hostCopy+perSlot, perSlot)
 	if avail0 > 0 {
-		n = min(n, kvSlotsWithin(want, avail0, weights+perSlot, perSlot))
+		n = min(n, mem.KVSlotsWithin(want, avail0, weights+perSlot, perSlot))
 	}
 	return n
 }
-
-// ramShare is the fit guard's share of physical RAM, the one ceiling both darwin slot functions read.
-func ramShare(ram int64) int64 { return int64(decoder.WeightsMemFraction * float64(ram)) }
 
 // darwinSlotsFit says whether want slots fit RAM without clamping: darwinKVSlots would grant all of them. Unlike darwinKVSlots, which
 // never grants fewer than one, it can say that a single slot does not fit, which is how a priced companion shortens a one-slot
@@ -96,7 +81,7 @@ func darwinSlotsFit(want int, ram, avail0, weights, hostCopy, perSlot int64) boo
 		return true
 	}
 	n := int64(max(1, want))
-	if weights+hostCopy+n*perSlot > ramShare(ram) {
+	if weights+hostCopy+n*perSlot > mem.RAMShare(ram) {
 		return false
 	}
 	return avail0 <= 0 || weights+n*perSlot <= avail0
@@ -109,7 +94,7 @@ func discreteKVSlots(want int, free, perSlot int64) int {
 	if slotHeadroomPlantForTest > 0 {
 		headroom = slotHeadroomPlantForTest
 	}
-	return kvSlotsWithin(want, free-headroom, 0, perSlot)
+	return mem.KVSlotsWithin(want, free-headroom, 0, perSlot)
 }
 
 // slotHeadroomPlantForTest, when positive (tests only), replaces webgpuSlotHeadroom in discreteKVSlots: the slot census's plant.
@@ -157,7 +142,7 @@ func kvBytesPerSlot(rm *kernels.RunModel) int64 {
 // already 1 for a family with recurrent state), and 1 whenever the runModel carries Mamba or DeltaNet state, which is
 // mutated in place and is not part of a slot — the same refusal cudaKVSlotsRequest makes, held here as well so the
 // runner never depends on the decoder's check alone.
-func kvSlotsRequest(m *decoder.Model, rm *kernels.RunModel) int {
+func kvSlotsRequest(m residentModel, rm *kernels.RunModel) int {
 	if rm.Mamba != nil || rm.Dnet != nil {
 		return 1
 	}
@@ -213,14 +198,11 @@ func (rd *residentDecoder) newKVSlot(slot int) (webgpuKVSlot, []func(), error) {
 		// A discrete GPU has no free-memory query on this backend, so the room left after this slot is measured by
 		// asking for it. (On darwin the device's memory is host RAM, which webgpuKVSlotsWithin priced up front; an
 		// allocation there proves nothing.)
-		probe, err := kernels.CreateBufferOn(rd.c, mem.LineScratch, &wgpu.BufferDescriptor{Label: "kvslot-headroom", Size: webgpuSlotHeadroom,
-			Usage: wgpu.BufferUsageStorage})
-		if err != nil {
+		if !probeHeadroom(rd.c) {
 			r.Release()
 			undo()
 			return webgpuKVSlot{}, nil, fmt.Errorf("less than %d MiB left after it", webgpuSlotHeadroom>>20)
 		}
-		kernels.ReleaseBuffer(probe)
 	}
 	return webgpuKVSlot{rm: rm, runner: r}, frees, nil
 }
@@ -260,7 +242,7 @@ func kvBytesPerPosition(m slotModel, kvF16, kvI8 bool) int64 {
 // discrete GPU has no free-memory query on this backend, so what fits is learned only by allocating, and no context
 // shrinking is done there. KV is linear in the context, so "fits" is monotone and a binary search finds the edge.
 // History and the open Vulkan question: docs/code-notes/gpu.md#slotsBeforeContext.
-func slotsBeforeContext(m *decoder.Model, ctxCap int, kvF16, kvI8 bool, avail0 int64) int {
+func slotsBeforeContext(m residentModel, ctxCap int, kvF16, kvI8 bool, avail0 int64) int {
 	return slotsBeforeContextOn(runtime.GOOS == "darwin", hostRAMBytes, m, ctxCap, kvF16, kvI8, avail0)
 }
 
@@ -346,7 +328,7 @@ func residentRAMTerms(m slotModel) (weights, hostCopy int64) {
 
 // availBeforeBuild is the memory available before BuildResident's first upload, for darwinKVSlots — read only on
 // darwin and only when more than one slot is requested or a companion is priced (slotsBeforeContextOn), else 0.
-func availBeforeBuild(m *decoder.Model) int64 {
+func availBeforeBuild(m residentModel) int64 {
 	if runtime.GOOS != "darwin" || (m.ResidentKVSlotsRequest() <= 1 && m.ExtraResidentBytes() == 0) {
 		return 0
 	}
@@ -357,7 +339,7 @@ func availBeforeBuild(m *decoder.Model) int64 {
 // first priced against memory (darwinKVSlots, from the decoder's weight figures, slot 0's exact KV bytes, and avail0
 // from availBeforeBuild); everywhere, a slot whose allocation fails stops the build at the slots already made. Either
 // clamp logs the count it granted. A clamp never fails the build: slot 0 is the resident the build already had.
-func (rd *residentDecoder) buildKVSlots(m *decoder.Model, want int, avail0 int64) {
+func (rd *residentDecoder) buildKVSlots(m residentModel, want int, avail0 int64) {
 	if want <= 1 {
 		return
 	}
@@ -369,7 +351,7 @@ func (rd *residentDecoder) buildKVSlots(m *decoder.Model, want int, avail0 int64
 		logs.Infof("webgpu: %d resident KV slots of %d requested — each costs %.0f MB of KV at the resident context (%d positions); "+
 			"with %.0f MB of weights and reserved companions (+%.0f MB host copy), %.0f%% of %.0f MB RAM and %.0f MB available before the build allow %d",
 			n, want, float64(perSlot)/(1<<20), rd.ctxCap, float64(weights)/(1<<20), float64(hostCopy)/(1<<20),
-			100*decoder.WeightsMemFraction, float64(hostRAMBytes())/(1<<20), float64(avail0)/(1<<20), n)
+			mem.WeightsPercent(), float64(hostRAMBytes())/(1<<20), float64(avail0)/(1<<20), n)
 	}
 	rd.slots = []webgpuKVSlot{{rm: rd.rm, runner: rd.runner}}
 	for s := 1; s < n; s++ {
@@ -413,4 +395,38 @@ func (rd *residentDecoder) UseKVSlot(i int) error {
 	rd.rm, rd.runner, rd.batch = next.rm, next.runner, next.batch
 	rd.kvSlot = i
 	return nil
+}
+
+// headroomChunks splits a headroom probe of total bytes into buffers of at most maxBuf, the device's largest single buffer
+// (0: unknown, one buffer). A single buffer over maxBuf is refused whatever memory is free, so an unsplit probe would
+// measure the buffer limit instead of the room left.
+func headroomChunks(total, maxBuf uint64) []uint64 {
+	if maxBuf == 0 || total <= maxBuf {
+		return []uint64{total}
+	}
+	var out []uint64
+	for left := total; left > 0; left -= min(left, maxBuf) {
+		out = append(out, min(left, maxBuf))
+	}
+	return out
+}
+
+// probeHeadroom says whether c can still allocate webgpuSlotHeadroom bytes, by allocating them in buffers the device
+// accepts (headroomChunks) and releasing them all.
+func probeHeadroom(c *kernels.Context) bool {
+	var held []*wgpu.Buffer
+	defer func() {
+		for _, b := range held {
+			kernels.ReleaseBuffer(b)
+		}
+	}()
+	for _, size := range headroomChunks(webgpuSlotHeadroom, kernels.MaxBufferSize(c)) {
+		b, err := kernels.CreateBufferOn(c, mem.LineScratch, &wgpu.BufferDescriptor{Label: "kvslot-headroom", Size: size,
+			Usage: wgpu.BufferUsageStorage})
+		if err != nil {
+			return false
+		}
+		held = append(held, b)
+	}
+	return true
 }

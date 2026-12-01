@@ -13,11 +13,13 @@ package decoder
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"os"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -37,9 +39,9 @@ type hwRow struct {
 }
 
 // hwDeclineReasons is every reason backend declines arch in the default configuration, as one table cell: the runner-shape gate
-// (Architecture.runnerShapeDecline), then every later gate that also refuses (residentGateReasons). "" when the cell is resident. It
+// (runnerShapeDecline), then every later gate that also refuses (residentGateReasons). "" when the cell is resident. It
 // reads both checks whatever the first says, because a reason the first refusal hides is still in the way once the first is lifted.
-func hwDeclineReasons(arch *Architecture, backend string) string {
+func hwDeclineReasons(arch *darch.Architecture, backend string) string {
 	var parts []string
 	ad := Admit(archAdmitFacts(arch, backend))
 	if ad.Shape != "" {
@@ -80,7 +82,7 @@ func buildHardwareRows(t *testing.T) ([]hwRow, error) {
 	for k := range registry {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 
 	rows := map[string]*hwRow{}
 	for _, mt := range keys {
@@ -115,7 +117,7 @@ func buildHardwareRows(t *testing.T) ([]hwRow, error) {
 	for _, r := range rows {
 		out = append(out, *r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Display < out[j].Display })
+	slices.SortFunc(out, func(a, b hwRow) int { return cmp.Compare(a.Display, b.Display) })
 	return out, nil
 }
 
@@ -148,13 +150,15 @@ func renderHardwareMD(rows []hwRow, verified string) []byte {
 	b.WriteString("\nResident acceleration above is CAPABILITY (does the backend implement the family's\n")
 	b.WriteString("features). Two load-time notes the taxonomy does not encode:\n\n")
 	b.WriteString("- **Memory fit:** Metal Mistral-7B needs > 16 GB unified memory (int8 + int4); MoE\n")
-	b.WriteString("  residency is unified-memory-bound.\n")
+	b.WriteString("  residency is unified-memory-bound. A routed MoE whose experts do not fit resident on Metal\n")
+	b.WriteString("  pages them through the expert cache by default, up to 64 slots a layer (`--moe-cache-experts=false`\n")
+	b.WriteString("  sends it to the CPU instead); a MoE that fits stays resident.\n")
 	b.WriteString("- **Precision policy:** Nemotron-H resident is int4-only by default (int8 is opt-in via\n")
 	b.WriteString("  `GOINFER_SSM_RESIDENT`) — a precision choice applied at load, not a capability. Metal runs it at\n")
 	b.WriteString("  int4 only: an int8 Nemotron-H declines to the CPU there rather than re-quantize its projections.\n")
 	b.WriteString("- **Granite-4.0-H's CPU row is the SAME env var, a DIFFERENT gate (N-94, docs/audit-2026-09-10.md).**\n")
 	b.WriteString("  `GOINFER_SSM_RESIDENT` is Nemotron-H's precision knob above, but for Granite-4.0-H it is an\n")
-	b.WriteString("  ELIGIBILITY gate inside `Architecture.decodeRunnerEligible()` itself, still parity-bring-up-guarded\n")
+	b.WriteString("  ELIGIBILITY gate inside `decodeRunnerEligible` itself, still parity-bring-up-guarded\n")
 	b.WriteString("  off by default — this table's generator pins it empty, so every column reads CPU regardless of\n")
 	b.WriteString("  backend capability. WebGPU and Metal already declare `FeatSSM`; the gap here is the gate not yet being\n")
 	b.WriteString("  lifted, not a missing kernel. Set the env var non-empty to see what each backend actually admits\n")
@@ -167,21 +171,42 @@ func renderHardwareMD(rows []hwRow, verified string) []byte {
 	b.WriteString("  rows are one per architecture, not per checkpoint.\n")
 	b.WriteString("- **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models\n")
 	b.WriteString("  (E2B, E4B: per-layer embeddings, cross-layer shared KV, variable FFN width) carry the\n")
-	b.WriteString("  `gemma4-e-model` feature, which Metal (S1, 2026-10-06) and CUDA (S1 on CUDA, 2026-10-07) declare and\n")
-	b.WriteString("  WebGPU does not, so they run resident on Metal and CUDA and on the CPU under WebGPU (a WebGPU run\n")
-	b.WriteString("  prints `webgpu does not implement [gemma4-e-model]`). The dense models and the 26B-A4B are\n")
-	b.WriteString("  resident as the row says. `DecodePath()` names the gap for a loaded model.\n")
-	b.WriteString("- **Command-R, Command-R7B (Aya) and GLM-OCR run on the CPU under WebGPU for a stated reason.** Their\n")
-	b.WriteString("  rotary embedding is GPT-J PAIRWISE (dims 2d, 2d+1); WebGPU's rope kernels are the NeoX half-split\n")
-	b.WriteString("  (d, d+half), so it does not declare `pairwise-rope` / `pairwise-mrope`. Running them on the NeoX\n")
-	b.WriteString("  kernels is exact at position 0 and wrong from position 1 with no error (measured 2026-10-01 on the\n")
-	b.WriteString("  CUDA resident before its pairwise kernels existed: real Command-R7B and Aya-expanse-8B at int4, worst\n")
-	b.WriteString("  per-position cosine -0.075 / -0.041 against the CPU). CUDA has `backend/cuda/rope_pairwise.cu` and Metal its\n")
-	b.WriteString("  twins since 2026-10-09; a WebGPU row returns once it\n")
-	b.WriteString("  has pairwise rope kernels and a resident-vs-CPU gate on peaked attention.\n")
+	b.WriteString("  `gemma4-e-model` feature. " + emodelBackendsNote() + " The dense models and the 26B-A4B are\n")
+	b.WriteString("  resident as the row says. `DecodePath()` names any gap for a loaded model.\n")
+	b.WriteString("- **Command-R, Command-R7B (Aya) and GLM-OCR rotate GPT-J PAIRWISE** (dims 2d, 2d+1), where the NeoX kernels\n")
+	b.WriteString("  rotate (d, d+half). On NeoX kernels such a model is exact at position 0 and wrong from position 1 with no error\n")
+	b.WriteString("  (measured 2026-10-01 on the CUDA resident before its pairwise kernels existed: real Command-R7B and Aya-expanse-8B\n")
+	b.WriteString("  at int4, worst per-position cosine -0.075 / -0.041 against the CPU). Every resident backend binds pairwise twins\n")
+	b.WriteString("  (`backend/cuda/rope_pairwise.cu`, Metal's, `backend/webgpu/internal/kernels/pairwise.go`), each gated against the\n")
+	b.WriteString("  CPU with a NeoX control that must read far below (on peaked tiny fixtures or real checkpoints).\n")
 	b.WriteString(renderHardwareWhy(rows))
 	b.WriteString(verified)
 	return []byte(b.String())
+}
+
+// emodelBackendsNote names, from admission, the GPU backends that run a Gemma 4 E-model resident and those that leave it on
+// the CPU: the dense representative turned into an E-model shape (per-layer inputs), as gemma4_admission_test.go builds it,
+// so the note cannot go stale when a backend's admission changes.
+func emodelBackendsNote() string {
+	names := map[string]string{"webgpu": "WebGPU", "cuda": "CUDA", "metal": "Metal"}
+	e, _, err := resolveArchitecture(representativeConfig("gemma4"))
+	if err != nil {
+		return "(the E-model representative did not resolve: " + err.Error() + ")"
+	}
+	e.Gemma4.HiddenSizePerLayerInput = 256
+	var on, off []string
+	for _, be := range residentBackends {
+		if ResidentEligible(e, be) {
+			on = append(on, names[be])
+		} else {
+			off = append(off, names[be])
+		}
+	}
+	note := "They run resident on " + strings.Join(on, ", ")
+	if len(off) > 0 {
+		note += " and on the CPU under " + strings.Join(off, ", ")
+	}
+	return note + "."
 }
 
 // renderHardwareWhy is the decline section: for each family with a CPU cell, one line per distinct set of reasons with the
@@ -195,7 +220,7 @@ func renderHardwareWhy(rows []hwRow) string {
 	b.WriteString("every later gate that also refuses is listed after it: the features the backend does not implement, an activation\n")
 	b.WriteString("hazard, the MoE router's capacity. A family is resident on a backend only when nothing is listed for it, so lifting\n")
 	b.WriteString("the first reason is not enough while another remains. Generated from\n")
-	b.WriteString("`decoder/residency.go:Architecture.runnerShapeDecline` and `decoder/features.go:residentGateReasons`, the checks\n")
+	b.WriteString("`decoder/residency.go:runnerShapeDecline` and `decoder/features.go:residentGateReasons`, the checks\n")
 	b.WriteString("admission runs.\n\n")
 	b.WriteString("| Family | CPU on | Why |\n")
 	b.WriteString("|---|---|---|\n")
@@ -221,7 +246,7 @@ func renderHardwareWhy(rows []hwRow) string {
 	}
 	b.WriteString("\nThe runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no\n")
 	b.WriteString("GPU runner reproduces. **Local and global RoPE tables differ in length** is\n")
-	b.WriteString("`decoder/residency.go:Architecture.ropeResidentCompatible` refusing a family whose local and global layers rotate a\n")
+	b.WriteString("`decoder/arch/residency.go:Architecture.ropeResidentCompatible` refusing a family whose local and global layers rotate a\n")
 	b.WriteString("different number of dimensions. **Bring-up gate** is Granite-4.0-H's parity bring-up, described in the notes above.\n")
 	if len(hazard) > 0 {
 		b.WriteString("\n**" + strings.Join(hazard, ", ") + ": the table reads one configuration, and a default load picks another.** The activation\n")
@@ -233,7 +258,8 @@ func renderHardwareWhy(rows []hwRow) string {
 		b.WriteString("- **Metal:** a GGUF loads at `--quant q4k` by default and runs resident on the q4k lane, which quantizes no\n")
 		b.WriteString("  activation. Any other source loads at int8int8 with per-32 activation scales, which Metal's resident projections do\n")
 		b.WriteString("  not implement, so it runs on the CPU.\n")
-		b.WriteString("- **WebGPU:** neither; the CPU.\n")
+		b.WriteString("- **WebGPU:** every source loads at int8int8 with per-32 activation scales (WebGPU has no q4k kernel) and runs\n")
+		b.WriteString("  resident; the batched prefill does not take per-32 scales, so the prompt runs token by token.\n")
 	}
 	return b.String()
 }
@@ -326,9 +352,9 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		{modelType: "lfm2", backend: "cuda", want: []string{"runner shape: own forward, not bridged", "(short-conv): cuda has no step for it"}},
 		{modelType: "laguna", backend: "metal", want: []string{"runner shape: local and global RoPE tables differ in length", "(out-gate): metal has no step for it", "`per-layer-query-heads`"}},
 		{modelType: "spark2_5", backend: "webgpu", want: []string{"runner shape: local and global RoPE tables differ in length", "`attn-output-gate-sigmoid`", "`gated-gelu-erf`"}},
-		{modelType: "granitemoehybrid", backend: "cuda", want: []string{"runner shape: " + runnerShapeBringUp, "cuda does not implement a residual scale"}}, // CUDA has ssm since OP2b; Granite stays on the bring-up gate, and its residual multiplier is outside CUDA's table (OP4cu-c2)
-		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + runnerShapeBringUp},
-		{modelType: "llama4_text", backend: "cuda", want: []string{"runner shape: " + runnerShapeOwnForward, "cuda does not implement the de-interleaving (mlaRope) rotation"}},
+		{modelType: "granitemoehybrid", backend: "cuda", want: []string{"runner shape: " + archparts.RunnerShapeBringUp, "cuda does not implement a residual scale"}}, // CUDA has ssm since OP2b; Granite stays on the bring-up gate, and its residual multiplier is outside CUDA's table (OP4cu-c2)
+		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + archparts.RunnerShapeBringUp},
+		{modelType: "llama4_text", backend: "cuda", want: []string{"runner shape: " + archparts.RunnerShapeOwnForward, "cuda does not implement the de-interleaving (mlaRope) rotation"}},
 		{modelType: "kimi_k2", backend: "metal", exact: "router capacity: 384 experts, the kernel routes 256"}, // Metal has mla since OP2a
 		{modelType: "phi3", backend: "metal", want: []string{"activation hazard"}},
 	} {
@@ -433,7 +459,7 @@ func renderVerifiedOn(c censusFile) string {
 		for h := range m.hows {
 			hows = append(hows, h)
 		}
-		sort.Strings(hows)
+		slices.Sort(hows)
 		b.WriteString(fmt.Sprintf("| %s | %s | %d | %s |\n", strings.ReplaceAll(name, "|", "/"), strings.Join(hows, ", "), len(m.ids), m.latest))
 	}
 	b.WriteString(fmt.Sprintf("\n**%d of %d hardware-selected paths have no record of ever executing:**\n\n", len(never), len(c.Entries)))

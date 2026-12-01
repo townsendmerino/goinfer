@@ -7,7 +7,10 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"slices"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // TestQuantNoiseFloor_gemma4MoE is the Split-B pre-flight: it measures, on CPU, the two things that predict whether a
@@ -48,21 +51,21 @@ func TestQuantNoiseFloor_gemma4MoE(t *testing.T) {
 	// router tie flips the top-k, and a flipped expert is a DIFFERENT computation, not a small
 	// numerical error. If routing already disagrees CPU-f32 vs CPU-int4, NO resident kernel can
 	// ever match — the divergence is a fixture property, not a kernel bug.
-	routerCapture = true
-	defer func() { routerCapture = false }()
+	cpuengine.RouterCapture = true
+	defer func() { cpuengine.RouterCapture = false }()
 
 	run := func(m *Model) (logits [][]float32, routes [][]int, margins []float32) {
-		routerCaptureReset() // N-27: clears every buffer AND re-arms the cap
-		routerMarginBuf = nil
+		cpuengine.RouterCaptureReset() // N-27: clears every buffer AND re-arms the cap
+		cpuengine.RouterMarginBuf = nil
 		cache := m.NewCache(len(prompt))
 		for i, tok := range prompt {
 			l, err := m.ForwardForTest(tok, cache)
 			if err != nil {
 				t.Fatalf("forward pos %d: %v", i, err)
 			}
-			logits = append(logits, append([]float32(nil), l...))
+			logits = append(logits, slices.Clone(l))
 		}
-		return logits, routerCaptureBuf, routerMarginBuf
+		return logits, cpuengine.RouterCaptureBuf, cpuengine.RouterMarginBuf
 	}
 	lfAll, rf, mgf := run(mf)
 	l4All, r4, mg4 := run(m4)

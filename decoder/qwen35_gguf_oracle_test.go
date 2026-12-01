@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -58,8 +59,8 @@ func TestQwen35GGUF_vsSafetensors(t *testing.T) {
 			m.Close()
 			debug.FreeOSMemory() // return the ~39 GB before the next model loads
 		}()
-		if m.w.arch.qwen35 == nil {
-			t.Fatalf("%s arch = %q, want qwen3_5_moe", label, m.w.arch.Name)
+		if m.w.Arch.Qwen35 == nil {
+			t.Fatalf("%s arch = %q, want qwen3_5_moe", label, m.w.Arch.Name)
 		}
 		var out [][]float32
 		for pi := range man.Prompts {
@@ -76,7 +77,7 @@ func TestQwen35GGUF_vsSafetensors(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s prompt %d step %d: %v", label, pi, s, err)
 				}
-				out = append(out, append([]float32(nil), logits...))
+				out = append(out, slices.Clone(logits))
 				cur = p.GenIDs[s] // teacher force with the golden token
 			}
 		}

@@ -10,10 +10,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
-// Every device created in a process that links this package leases its MTLBuffers to a mem.Ledger, whichever package
-// creates it.
-func init() { gpu.NewLeaser = func() gpu.Leaser { return &deviceLedger{} } }
-
 // deviceLedger is a device's mem.Ledger: MTLBuffers on Unified, a no-copy alias of caller memory on FileMapped.
 type deviceLedger struct {
 	mem.Ledger
@@ -58,9 +54,8 @@ var (
 	ResidencySetsSupported    = gpu.ResidencySetsSupported
 )
 
-// Thin re-wraps of aikit gpu's generic NewBufferOf[T]. Go has no generic methods, so it is a free function taking the
-// device first; these keep this package's many call sites at their original shape. History:
-// docs/code-notes/metal.md#NewBufferFloats.
+// NewBufferFloatsOn wraps aikit gpu's generic NewBufferOf[T] as a free function taking the device first, since Go has no
+// generic methods. See docs/code-notes/metal.md#NewBufferFloats.
 func NewBufferFloatsOn(line string, d *Device, data []float32) Buffer {
 	return gpu.NewBufferOfOn(d, line, data)
 }

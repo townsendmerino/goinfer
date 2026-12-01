@@ -1,16 +1,21 @@
 package serveapp
 
 import (
-	"github.com/townsendmerino/goinfer/internal/app/loadflags"
+	"context"
+	"errors"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/aikit/encoder"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/loadflags"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
-
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -53,11 +58,11 @@ func TestDecoderEmbedder_queryPrefix(t *testing.T) {
 	e := newTestDecoderEmbedder(t)
 	const text = "what is the capital of France"
 
-	docIDs, err := e.tokenize(text, false)
+	docIDs, err := e.Tokenize(text, false)
 	if err != nil {
 		t.Fatalf("tokenize doc: %v", err)
 	}
-	queryIDs, err := e.tokenize(text, true)
+	queryIDs, err := e.Tokenize(text, true)
 	if err != nil {
 		t.Fatalf("tokenize query: %v", err)
 	}
@@ -67,19 +72,19 @@ func TestDecoderEmbedder_queryPrefix(t *testing.T) {
 	}
 	// Every sequence ends with the appended EOD — that is the position last-token pooling reads,
 	// and sentence-transformers appends it even though no config file mentions it.
-	if e.appendID < 0 {
+	if e.AppendID() < 0 {
 		t.Fatal("no EOD token resolved — pooling would land on the final content token")
 	}
 	for _, c := range []struct {
 		name string
 		ids  []int
 	}{{"document", docIDs}, {"query", queryIDs}} {
-		if got := c.ids[len(c.ids)-1]; got != e.appendID {
-			t.Errorf("%s form ends with id %d, want the appended EOD %d", c.name, got, e.appendID)
+		if got := c.ids[len(c.ids)-1]; got != e.AppendID() {
+			t.Errorf("%s form ends with id %d, want the appended EOD %d", c.name, got, e.AppendID())
 		}
 	}
 	// The document form is the bare text + EOD (Qwen3-Embedding's document prompt is "").
-	bare, err := e.tk.Encode(text, false)
+	bare, err := e.Tokenizer().Encode(text, false)
 	if err != nil {
 		t.Fatalf("encode bare: %v", err)
 	}
@@ -87,7 +92,7 @@ func TestDecoderEmbedder_queryPrefix(t *testing.T) {
 		t.Errorf("document form is not bare text + EOD: %d ids vs %d+1", len(docIDs), len(bare))
 	}
 	// And the query form is exactly prefix+text + EOD.
-	want, err := e.tk.Encode(qwen3EmbedQueryPrompt+text, false)
+	want, err := e.Tokenizer().Encode(qwen3EmbedQueryPrompt+text, false)
 	if err != nil {
 		t.Fatalf("encode prefixed: %v", err)
 	}
@@ -208,11 +213,9 @@ func TestDecoderEmbedder_concurrentEncode(t *testing.T) {
 	errs := make([]error, workers)
 	got := make([][]float32, workers)
 	for i := range workers {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+		wg.Go(func() {
 			got[i], errs[i] = e.Encode(text, false)
-		}(i)
+		})
 	}
 	wg.Wait()
 	for i := range workers {
@@ -234,7 +237,7 @@ func TestDecoderEmbedder_concurrentEncode(t *testing.T) {
 // instruction prefix a query actually pays for.
 func TestDecoderEmbedder_usageTokens(t *testing.T) {
 	e := newTestDecoderEmbedder(t)
-	s := &server{embed: e, embedDim: e.HiddenDim(), embedID: "qwen3-embed"}
+	s := &server{embedService: embedService{embed: e, embedDim: e.HiddenDim(), embedID: "qwen3-embed"}}
 
 	got := s.countEmbedTokens([]string{"hello world"}, false)
 	if got <= 0 {
@@ -283,8 +286,8 @@ func TestLoadDecoderEmbedder_requestedBackendReachesTheLoad(t *testing.T) {
 	if !ok {
 		t.Fatalf("s.embed is %T, want *decoderEmbedder", s.embed)
 	}
-	defer de.m.Close()
-	if got := de.m.RequestedBackend(); got != "metal" {
+	defer de.Model().Close()
+	if got := de.Model().RequestedBackend(); got != "metal" {
 		t.Errorf("RequestedBackend() = %q, want %q — loadDecoderEmbedder is not passing -backend "+
 			"through to decoder.Load (M-17: Options{} was left zero-valued)", got, "metal")
 	}
@@ -303,8 +306,8 @@ func TestLoadDecoderEmbedder_noBackendConfiguredStaysCPU(t *testing.T) {
 		t.Fatalf("loadDecoderEmbedder: %v", err)
 	}
 	de := s.embed.(*decoderEmbedder)
-	defer de.m.Close()
-	if got := de.m.RequestedBackend(); got != "cpu" {
+	defer de.Model().Close()
+	if got := de.Model().RequestedBackend(); got != "cpu" {
 		t.Errorf("RequestedBackend() = %q, want %q with no -backend configured", got, "cpu")
 	}
 }
@@ -324,8 +327,8 @@ func TestLoadDecoderEmbedder_embedQuantQ8MapsToInt8(t *testing.T) {
 		t.Fatalf("loadDecoderEmbedder with -embed-quant q8: %v", err)
 	}
 	de := s.embed.(*decoderEmbedder)
-	defer de.m.Close()
-	if got := de.m.Quant(); got != "int8" {
+	defer de.Model().Close()
+	if got := de.Model().Quant(); got != "int8" {
 		t.Errorf("Quant() = %q, want %q — -embed-quant q8 must map to decoder.Options.Quant's "+
 			"own \"int8\" (weight-only), not pass through literally", got, "int8")
 	}
@@ -361,9 +364,100 @@ func TestDecoderEmbedder_boundComesFromTheModelNotZero(t *testing.T) {
 	if want <= 0 {
 		t.Fatalf("the fixture's MaxPositions is %d: this test proves nothing", want)
 	}
-	if got := newDecoderEmbedder(m, tk, "", "").maxTokens; got != want {
+	if got := newDecoderEmbedder(m, tk, "", "").MaxTokens(); got != want {
 		t.Errorf("maxTokens %d, want the model's max_position_embeddings %d: 0 leaves only the request's byte cap between a request "+
 			"and about 500k positions of sequential forward under the embed mutex (audit-2026-09-02 C-07), and Architecture.MaxPositions "+
 			"is the GPT-2 learned-position table, 0 for every RoPE family", got, want)
+	}
+}
+
+func TestDecoderEmbedder_closedReturnsErrClosed(t *testing.T) {
+	de := &decoderEmbedder{}
+	if _, err := de.Encode("hello", false); !errors.Is(err, decoder.ErrClosed) {
+		t.Fatalf("closed decoderEmbedder.Encode err = %v, want decoder.ErrClosed", err)
+	}
+}
+
+// tinyDecoderEmbedder is a decoder-backed embedder over the committed tiny llama fixture, cheap enough for the day loop.
+func tinyDecoderEmbedder(t *testing.T) *decoderEmbedder {
+	t.Helper()
+	p := tinyChatCheckpoint(t)
+	tk, err := modelload.Tokenizer(p)
+	if err != nil {
+		t.Fatalf("tokenizer: %v", err)
+	}
+	m, err := decoder.Load(p, decoder.Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	e := newDecoderEmbedder(m, tk, "", "")
+	t.Cleanup(func() { e.Close() })
+	return e
+}
+
+// TestHandleEmbeddings_cancelledRequestRunsNoForward: /v1/embeddings hands the request's context to the decoder-backed
+// embedder, so a request whose client is gone returns without embedding and without writing a reply.
+func TestHandleEmbeddings_cancelledRequestRunsNoForward(t *testing.T) {
+	e := tinyDecoderEmbedder(t)
+	s := &server{embedService: embedService{embed: e, embedID: "tiny", embedDim: e.HiddenDim()}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest(http.MethodPost, "/v1/embeddings", strings.NewReader(`{"model":"tiny","input":["hello world","again"]}`)).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	s.handleEmbeddings(rec, req)
+	if strings.Contains(rec.Body.String(), `"embedding"`) {
+		t.Fatalf("a cancelled request was embedded anyway (status %d, %d-byte body): the forward ignored the request context", rec.Code, rec.Body.Len())
+	}
+}
+
+// doneProbeCtx is a context that closes reached the first time its Done channel is asked for.
+type doneProbeCtx struct {
+	context.Context
+	once    sync.Once
+	reached chan struct{}
+}
+
+func (c *doneProbeCtx) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.reached) })
+	return c.Context.Done()
+}
+
+// TestDecoderEmbedder_cancelledWaiterStopsWaiting: a call whose context ends while another call holds the embedder
+// returns the context's error at once instead of queueing behind the holder. The context is cancelled only once the waiter
+// has asked for its Done channel, which nothing before acquire's wait does, so the waiter has passed acquire's ctx.Err()
+// check with a live context and can only leave through the wait itself.
+func TestDecoderEmbedder_cancelledWaiterStopsWaiting(t *testing.T) {
+	e := tinyDecoderEmbedder(t)
+	if err := e.Acquire(context.Background()); err != nil { // stands in for a long call in flight
+		t.Fatal(err)
+	}
+	inner, cancel := context.WithCancel(context.Background())
+	ctx := &doneProbeCtx{Context: inner, reached: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := e.EncodeBatchCountedContext(ctx, []string{"hello"}, []bool{false}, 0)
+		done <- err
+	}()
+	select {
+	case <-ctx.reached:
+	case err := <-done:
+		t.Fatalf("the waiter returned %v before waiting on the held slot", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiter never reached acquire's wait")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("cancelled waiter returned %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		e.Release()
+		<-done
+		t.Fatal("a cancelled waiter stayed queued behind the call holding the embedder")
+	}
+	e.Release()
+	if _, _, err := e.EncodeBatchCountedContext(context.Background(), []string{"hello"}, []bool{false}, 0); err != nil {
+		t.Fatalf("the slot was not usable after the cancelled waiter left: %v", err)
 	}
 }

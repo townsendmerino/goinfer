@@ -8,10 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -19,27 +22,32 @@ import (
 // state lists read the operations' declarations, so none of them names a mixer, a family or a family's parameters.
 func TestMM5_noFamilySwitchInPricing(t *testing.T) {
 	banned := []string{"ResidentLayerOps", "Mixer", "KVSrcAtResident", "MLAResidentParams", "HeadDimAtResident", "KVHeadsAtResident",
-		".qwen35", ".lfm2", ".kda", ".granite", ".nemotron", ".gemma4", ".mla", "isLinearLayer", "isConvLayer", "isMambaLayer"}
+		".qwen35", ".lfm2", ".kda", ".granite", ".nemotron", ".gemma4", ".mla", "isLinearLayer", "isConvLayer", "isMambaLayer",
+		".Qwen35", ".LFM2", ".KDA", ".Granite", ".Nemotron", ".Gemma4", ".MLA", "IsLinearLayer", "IsConvLayer", "IsMambaLayer"}
 	scanPricingBodies(t, map[string][]string{
-		"residentneed.go":  {"metalKVParts", "MetalKVRowBytes", "cudaKVParts", "cudaKVRowBytes"},
-		"statebytes.go":    {"stateSpecs", "stateBuffers", "recurrentCheckpointBuffers"},
-		"arch.go":          {"kvBytesForCtx", "kvBytesForRows"},                          // the CPU's K/V price (MM5's CPU half)
-		"fitplan.go":       {"kvBytesPerPositionAllLayers"},                              // WebGPU's K/V rate (MM5's WebGPU half)
-		"webgpu_vulkan.go": {"webgpuKVRowBytes", "webgpuKVBuffers", "webgpuKVBuffersOf"}, // and its per-layer cache buffers
+		"../internal/runtime/memprice/metal.go":  {"MetalKVPartsFor", "MetalRowBytesFor"},
+		"../internal/runtime/memprice/cuda.go":   {"CUDAKVParts", "CUDAKVRowBytes"},
+		"../internal/runtime/memprice/state.go":  {"StateSpecs", "StateBuffers", "RecurrentCheckpointBuffers"},
+		"../internal/runtime/memprice/cpu.go":    {"CPUKVBytesForCtx", "CPUKVBytesForRows"},
+		"../internal/runtime/memprice/webgpu.go": {"WebGPUKVRowBytes", "WebGPUKVBuffersOf", "WebGPUKVBytesPerPos"},
+		"residentneed.go":                        {"MetalKVRowBytes", "cudaKVParts"},
+		"fitplan.go":                             {"kvBytesPerPositionAllLayers"},
 	}, banned, "KV and state pricing reads the operations' declarations (LayerBuffers), not the family")
 }
 
 // TestMM5b_decodeScratchNamesNoFamily is G-MS4: Metal's decode scratch is
 // priced from the operations' per-row declarations and the head's (program.Buffers, program.HeadBuffers), so its pricing function
 // names no mixer, operation kind of one, FFN form, family or family parameter. Metal's own terms are read by a row's name
-// (metalRowTerms), which the scan reads too. An operation's parameters are read from the operation; a layer whose V is its K (no
+// (MetalRowTerms), which the scan reads too. An operation's parameters are read from the operation; a layer whose V is its K (no
 // v projection, a shape the weights fix) is read from the weights.
 func TestMM5b_decodeScratchNamesNoFamily(t *testing.T) {
 	banned := []string{"ResidentLayerOps", "Mixer", "KVSrcAtResident", "HeadDimAtResident", "KVHeadsAtResident",
 		"Qwen35", "Nemotron", "MLA", "Gemma4", "GptOss", "DeltaNet", "Mamba", "KDA", "ShortConv", "PLE", "MoEResident", "QKNormWhole",
 		"NonGatedMLP", "OpAttention", "OpGatedAttn", "Ffn", ".qwen35", ".lfm2", ".kda", ".granite", ".nemotron", ".gemma4", ".mla"}
-	scanPricingBodies(t, map[string][]string{"metal_scratch.go": {"MetalDecodeScratchBytes", "metalDecodeRows", "metalRowTerms", "metalMoETerms"}}, banned,
-		"decode's scratch is priced from the operations' per-row declarations and the head's, not the family")
+	scanPricingBodies(t, map[string][]string{
+		"../internal/runtime/memprice/metal.go": {"MetalDecodeScratchBytes", "ComputeMetalDecodeRows", "MetalRowTerms", "MetalMoETerms"},
+		"metal_scratch.go":                      {"MetalDecodeScratchBytes"},
+	}, banned, "decode's scratch is priced from the operations' per-row declarations and the head's, not the family")
 }
 
 // scanPricingBodies reports every function or variable in funcs (file to names) whose body or value names one of banned, and every
@@ -99,34 +107,38 @@ func scanPricingBodies(t *testing.T, funcs map[string][]string, banned []string,
 
 // stateSpecsByFamily is the family-keyed state list the operations' declarations replace: the oracle TestStateSpecs_fromTheOperations
 // holds them to.
-func stateSpecsByFamily(a *Architecture, l int) []StateSpec {
-	mamba := func(p mamba2Params) []StateSpec {
-		return []StateSpec{{"window", (p.DConv - 1) * p.mixer().ConvDim()}, {"state", p.NHeads * p.HeadDim * p.DState}}
+func stateSpecsByFamily(a *darch.Architecture, l int) []StateSpec {
+	mamba := func(p archparts.Mamba2Params) []StateSpec {
+		return []StateSpec{{Name: "window", Floats: (p.DConv - 1) * p.Mixer().ConvDim()}, {Name: "state", Floats: p.NHeads * p.HeadDim * p.DState}}
 	}
 	switch {
-	case a.qwen35 != nil && a.isLinearLayer(l):
-		p := a.qwen35
+	case a.Qwen35 != nil && a.IsLinearLayer(l):
+		p := a.Qwen35
 		keyDim, valueDim := p.NumKeyHeads*p.KeyHeadDim, p.NumValueHeads*p.ValueHeadDim
-		return []StateSpec{{"window", (p.ConvKernel - 1) * (2*keyDim + valueDim)}, {"state", p.NumValueHeads * p.KeyHeadDim * p.ValueHeadDim}}
-	case a.lfm2 != nil && a.isConvLayer(l):
-		return []StateSpec{{"window", (a.lfm2.ConvLCache - 1) * a.lfm2.ConvDim}}
-	case a.kda != nil && a.isLinearLayer(l):
-		p := a.kda
+		return []StateSpec{{Name: "window", Floats: (p.ConvKernel - 1) * (2*keyDim + valueDim)}, {Name: "state", Floats: p.NumValueHeads * p.KeyHeadDim * p.ValueHeadDim}}
+	case a.LFM2 != nil && a.IsConvLayer(l):
+		return []StateSpec{{Name: "window", Floats: (a.LFM2.ConvLCache - 1) * a.LFM2.ConvDim}}
+	case a.KDA != nil && a.IsLinearLayer(l):
+		p := a.KDA
 		win := (p.ConvKernel - 1) * p.NumHeads * p.HeadDim
-		return []StateSpec{{"window-q", win}, {"window-k", win}, {"window-v", win}, {"state", p.NumHeads * p.HeadDim * p.HeadDim}}
-	case a.granite != nil && a.isMambaLayer(l):
-		g := a.granite
-		return mamba(mamba2Params{NHeads: g.NHeads, HeadDim: g.HeadDim, DState: g.DState, NGroups: g.NGroups, DConv: g.DConv})
-	case a.nemotron != nil && a.nemotron.blockKind[l] == nemoMamba:
-		n := a.nemotron
-		return mamba(mamba2Params{NHeads: n.NHeads, HeadDim: n.HeadDim, DState: n.DState, NGroups: n.NGroups, DConv: n.DConv})
+		return []StateSpec{{Name: "window-q", Floats: win}, {Name: "window-k", Floats: win}, {Name: "window-v", Floats: win}, {Name: "state", Floats: p.NumHeads * p.HeadDim * p.HeadDim}}
+	case a.Granite != nil && a.IsMambaLayer(l):
+		g := a.Granite
+		return mamba(archparts.Mamba2Params{NHeads: g.NHeads, HeadDim: g.HeadDim, DState: g.DState, NGroups: g.NGroups, DConv: g.DConv})
+	case a.Inkling2 != nil:
+		kv := a.NumKVHeads * a.HeadDim
+		return []StateSpec{{Name: "window", Floats: (a.Inkling2.ConvK - 1) * (2*kv + 2*a.HiddenDim)}}
+	case a.Nemotron != nil && a.Nemotron.BlockKind[l] == archparts.NemoMamba:
+		n := a.Nemotron
+		return mamba(archparts.Mamba2Params{NHeads: n.NHeads, HeadDim: n.HeadDim, DState: n.DState, NGroups: n.NGroups, DConv: n.DConv})
 	}
 	return nil
 }
 
-// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA or short-conv model, which keeps none.
-func checkpointByFamily(a *Architecture) []int64 {
-	if a.kda != nil || a.lfm2 != nil {
+// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA, short-conv or Inkling 2 model, which
+// keeps none.
+func checkpointByFamily(a *darch.Architecture) []int64 {
+	if a.KDA != nil || a.LFM2 != nil || a.Inkling2 != nil {
 		return nil
 	}
 	var out []int64
@@ -146,11 +158,11 @@ func checkpointByFamily(a *Architecture) []int64 {
 // resolves (the others are named). Each of the five families with state is compared, by name.
 func TestStateSpecs_fromTheOperations(t *testing.T) {
 	families := map[string]bool{}
-	check := func(name string, a *Architecture) {
+	check := func(name string, a *darch.Architecture) {
 		t.Helper()
 		layers := 0
 		for l := range a.NumLayers {
-			got, want := stateSpecs(a, l), stateSpecsByFamily(a, l)
+			got, want := memprice.StateSpecs(a, l), stateSpecsByFamily(a, l)
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s layer %d: the operations declare %v, the family switch %v", name, l, got, want)
 			}
@@ -158,14 +170,14 @@ func TestStateSpecs_fromTheOperations(t *testing.T) {
 				layers++
 			}
 		}
-		if got, want := recurrentCheckpointBuffers(a), checkpointByFamily(a); !reflect.DeepEqual(got, want) {
+		if got, want := memprice.RecurrentCheckpointBuffers(a), checkpointByFamily(a); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: the checkpoint from the operations is %v, the family switch's %v", name, got, want)
 		}
 		if layers == 0 {
 			return
 		}
-		for fam, on := range map[string]bool{"DeltaNet": a.qwen35 != nil, "short conv": a.lfm2 != nil, "KDA": a.kda != nil, "Granite Mamba-2": a.granite != nil,
-			"Nemotron-H Mamba-2": a.nemotron != nil} {
+		for fam, on := range map[string]bool{"DeltaNet": a.Qwen35 != nil, "short conv": a.LFM2 != nil, "KDA": a.KDA != nil, "Granite Mamba-2": a.Granite != nil,
+			"Nemotron-H Mamba-2": a.Nemotron != nil, "Inkling 2": a.Inkling2 != nil} {
 			if on {
 				families[fam] = true
 			}
@@ -175,7 +187,7 @@ func TestStateSpecs_fromTheOperations(t *testing.T) {
 	for k := range registry {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	for _, mt := range keys {
 		cfg := representativeConfig(mt)
 		if cfg == nil {
@@ -199,7 +211,7 @@ func TestStateSpecs_fromTheOperations(t *testing.T) {
 	for _, p := range dirs {
 		dir := filepath.Dir(p)
 		cfg, err := loadConfig(os.DirFS(dir), "config.json")
-		var a *Architecture
+		var a *darch.Architecture
 		if err == nil {
 			a, _, err = resolveArchitecture(cfg)
 		}
@@ -210,7 +222,7 @@ func TestStateSpecs_fromTheOperations(t *testing.T) {
 		check(filepath.Base(dir), a)
 	}
 	// The towers, encoders and speech models under testdata: a decoder config that stops resolving is red, not a longer list.
-	sort.Strings(unresolved)
+	slices.Sort(unresolved)
 	if want := []string{"embeddinggemma2-tiny", "gemma4-audio-tiny", "gemma4-vision-tiny", "glm-ocr-vision-tiny", "pixtral-projector-tiny",
 		"qwen3vl-vision-tiny", "siglip-tiny", "whisper-tiny-rand", "whisper-tiny-ts"}; !reflect.DeepEqual(unresolved, want) {
 		t.Errorf("the testdata configs that do not resolve are %v, want exactly %v", unresolved, want)
@@ -239,13 +251,13 @@ func TestLayerShape_kvRowsAreWhatTheCPUCacheHolds(t *testing.T) {
 	}
 	for l := range a4.NumLayers {
 		rows := 0
-		for _, b := range layerBuffers(a4, l) {
+		for _, b := range memprice.LayerBuffers(a4, l) {
 			if b.Unit == program.PerPosition {
 				rows++
 			}
 		}
-		if owns := a4.gemma4KVSrcAt(l) == l; owns != (l < 2) || (owns && rows != 2) || (!owns && rows != 0) {
-			t.Errorf("Gemma 4 layer %d (reads layer %d's KV): declares %d rows; want K and V on layers 0 and 1, none on 2 and 3", l, a4.gemma4KVSrcAt(l), rows)
+		if owns := a4.Gemma4KVSrcAt(l) == l; owns != (l < 2) || (owns && rows != 2) || (!owns && rows != 0) {
+			t.Errorf("Gemma 4 layer %d (reads layer %d's KV): declares %d rows; want K and V on layers 0 and 1, none on 2 and 3", l, a4.Gemma4KVSrcAt(l), rows)
 		}
 	}
 	const n = 6 // past every fixture's conv window (at most 3 rows) and gemma2-tiny's 4-position sliding window
@@ -263,7 +275,7 @@ func TestLayerShape_kvRowsAreWhatTheCPUCacheHolds(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
 		}
-		a := m.w.arch
+		a := m.w.Arch
 		ids := make([]int, n)
 		for i := range ids {
 			ids[i] = (i*7 + 1) % m.Config().VocabSize
@@ -275,7 +287,7 @@ func TestLayerShape_kvRowsAreWhatTheCPUCacheHolds(t *testing.T) {
 		}
 		for l := range a.NumLayers {
 			declared, held := map[string]int{}, map[string]int{}
-			for _, b := range layerBuffers(a, l) {
+			for _, b := range memprice.LayerBuffers(a, l) {
 				if b.Unit == program.PerRow { // a step's activations, which the cache does not hold
 					continue
 				}
@@ -286,12 +298,12 @@ func TestLayerShape_kvRowsAreWhatTheCPUCacheHolds(t *testing.T) {
 				switch {
 				case b.Unit == program.PerPosition && (b.Name == "k" || b.Name == "v"):
 					win := 0
-					if l < len(cache.rings) && cache.rings[l] != nil {
-						win = cache.rings[l].w
+					if l < len(cache.c.Rings) && cache.c.Rings[l] != nil {
+						win = cache.c.Rings[l].W
 					}
-					if b.Prec != program.PrecKV || b.Heads != a.kvHeadsAt(l) || b.Window != win {
+					if b.Prec != program.PrecKV || b.Heads != a.KVHeadsAt(l) || b.Window != win {
 						t.Errorf("%s layer %d: %q is at precision %d with %d heads and window %d; want the KV precision, %d heads and the ring's %d", dir, l,
-							b.Name, b.Prec, b.Heads, b.Window, a.kvHeadsAt(l), win)
+							b.Name, b.Prec, b.Heads, b.Window, a.KVHeadsAt(l), win)
 					}
 				case b.Unit == program.PerPosition && b.Name == "latent":
 					if b.Prec != program.PrecF32 {
@@ -304,24 +316,24 @@ func TestLayerShape_kvRowsAreWhatTheCPUCacheHolds(t *testing.T) {
 			if ck, cv, base := cache.LayerKV(l); len(ck) > 0 && n > base {
 				held["k"], held["v"] = len(ck)/(n-base), len(cv)/(n-base)
 			}
-			if l < len(cache.mlaLatent) && len(cache.mlaLatent[l]) > 0 {
-				held["latent"] = len(cache.mlaLatent[l]) / n
+			if l < len(cache.c.MLALatent) && len(cache.c.MLALatent[l]) > 0 {
+				held["latent"] = len(cache.c.MLALatent[l]) / n
 			}
-			if l < len(cache.delta) && cache.delta[l] != nil {
-				held["window"], held["state"] = rowsOf(cache.delta[l].convWin), len(cache.delta[l].s)
+			if l < len(cache.c.Delta) && cache.c.Delta[l] != nil {
+				held["window"], held["state"] = rowsOf(cache.c.Delta[l].ConvWin), len(cache.c.Delta[l].S)
 				kinds["DeltaNet"]++
 			}
-			if l < len(cache.mamba) && cache.mamba[l] != nil {
-				held["window"], held["state"] = rowsOf(cache.mamba[l].ConvWin), len(cache.mamba[l].SSM)
+			if l < len(cache.c.Mamba) && cache.c.Mamba[l] != nil {
+				held["window"], held["state"] = rowsOf(cache.c.Mamba[l].ConvWin), len(cache.c.Mamba[l].SSM)
 				kinds["Mamba-2"]++
 			}
-			if l < len(cache.conv) && cache.conv[l] != nil {
-				held["window"] = rowsOf(cache.conv[l].convWin)
+			if l < len(cache.c.Conv) && cache.c.Conv[l] != nil {
+				held["window"] = rowsOf(cache.c.Conv[l].ConvWin)
 				kinds["short conv"]++
 			}
-			if l < len(cache.kda) && cache.kda[l] != nil {
-				k := cache.kda[l]
-				held["window-q"], held["window-k"], held["window-v"], held["state"] = rowsOf(k.convWinQ), rowsOf(k.convWinK), rowsOf(k.convWinV), len(k.s)
+			if l < len(cache.c.KDA) && cache.c.KDA[l] != nil {
+				k := cache.c.KDA[l]
+				held["window-q"], held["window-k"], held["window-v"], held["state"] = rowsOf(k.ConvWinQ), rowsOf(k.ConvWinK), rowsOf(k.ConvWinV), len(k.S)
 				kinds["KDA"]++
 			}
 			if !reflect.DeepEqual(declared, held) {
@@ -456,7 +468,7 @@ func TestMM5_handTable(t *testing.T) {
 		if d := m.KVDeliveredFor("metal"); d != c.kv {
 			t.Errorf("%s: Metal delivers %s, the table is %s", c.dir, d, c.kv)
 		}
-		if _, perBlock := m.metalKVParts(4096); perBlock != c.perBlock {
+		if _, perBlock := memprice.MetalKVPartsFor(m.w.Arch, 4096, m.KVDeliveredFor("metal"), m.LayerBuffers, m.MetalWindowBlocks()); perBlock != c.perBlock {
 			t.Errorf("%s: the plan prices %d B of KV a block; the hand table %d", c.dir, perBlock, c.perBlock)
 		}
 		sum := func(bs []int64) (n int64) {
@@ -465,7 +477,7 @@ func TestMM5_handTable(t *testing.T) {
 			}
 			return n
 		}
-		if state, ckpt := sum(stateBuffers(m.w.arch)), sum(recurrentCheckpointBuffers(m.w.arch)); state != c.state || ckpt != c.checkpoint {
+		if state, ckpt := sum(memprice.StateBuffers(m.w.Arch)), sum(memprice.RecurrentCheckpointBuffers(m.w.Arch)); state != c.state || ckpt != c.checkpoint {
 			t.Errorf("%s: the plan prices %d B of state and %d B of checkpoint a slot; the hand table %d and %d", c.dir, state, ckpt, c.state, c.checkpoint)
 		}
 		m.Close()

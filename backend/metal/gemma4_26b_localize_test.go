@@ -5,6 +5,7 @@ package metal
 import (
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -42,7 +43,7 @@ func (r *resident) forwardPagedCaptureForTest(pos int) [][]float32 {
 			r.encodeLayer(e, l)
 			e.End()
 		}
-		cap = append(cap, append([]float32(nil), r.x.Floats()...))
+		cap = append(cap, slices.Clone(r.x.Floats()))
 	}
 	return cap
 }
@@ -87,7 +88,7 @@ func TestGemma4_26B_localize(t *testing.T) {
 		t.Logf("  {hd=%d nKV=%d half=%d kEqV=%d} → layers %v", k.hd, k.nKV, k.half, k.kEqV, ls)
 	}
 
-	r, err := buildResident(m)
+	r, err := buildResident(m, metalCtxPlan{})
 	if err != nil {
 		t.Fatalf("BuildResident: %v", err)
 	}

@@ -2,6 +2,7 @@ package vision
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/aikit/linalg"
@@ -45,9 +46,9 @@ func TestQMat_migrationIsBitIdentical(t *testing.T) {
 			want := make([]float32, sh.M*sh.rows)
 			if quant {
 				q, s := linalg.QuantizeRowsInt8(w, sh.rows, sh.cols)
-				linalg.MatmulBTW8A8(a, q, s, want, sh.M, sh.cols, sh.rows)
+				aikitMatmulW8A8(a, q, s, want, sh.M, sh.cols, sh.rows)
 			} else {
-				f := append([]float32(nil), w...)
+				f := slices.Clone(w)
 				linalg.MatmulBT(a, f, want, sh.M, sh.cols, sh.rows)
 			}
 

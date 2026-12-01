@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
@@ -46,10 +47,10 @@ func TestLlamaTiny_textParity(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	defer m.Close()
-	if m.w.arch.Name != "llama" {
-		t.Fatalf("arch = %q, want llama — the fixture is meant to pin the BASELINE arch", m.w.arch.Name)
+	if m.w.Arch.Name != "llama" {
+		t.Fatalf("arch = %q, want llama — the fixture is meant to pin the BASELINE arch", m.w.Arch.Name)
 	}
-	if m.w.arch.TiedLMHead {
+	if m.w.Arch.TiedLMHead {
 		t.Fatal("fixture resolved as tied; it is built untied on purpose, so a tied read here " +
 			"means the config was misparsed and the LMHead path is not being exercised")
 	}
@@ -93,7 +94,7 @@ func TestLlamaTiny_textParity(t *testing.T) {
 
 	// A MATCHING ARGMAX MEANS LITTLE ON ITS OWN — both LFM2 bugs held argmax while the logit
 	// cosine was 0.897. The greedy continuation is the part that compounds.
-	cur := append([]int(nil), g.PromptIDs...)
+	cur := slices.Clone(g.PromptIDs)
 	cont := make([]int, 0, g.NNew)
 	c2 := m.NewCache(len(cur) + g.NNew)
 	var lg []float32

@@ -9,7 +9,7 @@ cross-compile it like anything else. No Python, no llama.cpp, no C toolchain, no
 - **Output your types guarantee** — constrain generation to a Go struct or a JSON Schema; an
   invalid token is unreachable, not retried.
 - **One static binary** — and, if you want, the model baked into it.
-- **44 model families**, each behind a HuggingFace logit-parity gate.
+- **45 model families**, each behind a HuggingFace logit-parity gate.
 - **CPU, CUDA and Metal**, cgo-free; **WebGPU** as an opt-in cgo build.
 - **Runs offline** — no telemetry, no update check, no account. The one thing that reaches the network is fetching a
   model when you ask for one, from HuggingFace: `pull`, an `hf:` or `demo:` model reference, or the web UI's search and
@@ -55,9 +55,13 @@ It works from any JSON Schema too (`constrain.JSONSchema(bytes)`), and from the 
 
 Supported subset: objects (required and optional, `additionalProperties:false`), arrays
 (`items`/`minItems`/`maxItems`), `string`/`number`/`integer`/`boolean`/`null`, `enum`/`const`,
-a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`, and arbitrary
-nesting. A property-based test asserts that every constrained generation validates
-against its schema.
+a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`, `$defs` with a
+local `$ref` (recursive ones included), nullable values and unions (`type` lists, `anyOf`,
+`oneOf`, objects with or without a discriminator), and nesting to 64 levels. Those are the
+shapes Pydantic gives a nested model, an optional field, a recursive model and a discriminated
+union. A keyword outside the subset is a compile error; [docs/server.md](docs/server.md) lists
+what is still refused, under "What a `json_schema` may contain". A property-based test asserts
+that every constrained generation validates against its schema.
 
 **Tool calls get the same treatment.** On the Qwen families (Qwen2 through Qwen3.8),
 Nemotron-3-Nano, Mellum2 and Granite 4.2, a tool call cannot be malformed or name a tool you did
@@ -285,10 +289,10 @@ goinfer-serve -stream-weights -weight-cache 6 -model ~/models/gpt-oss-20b-MXFP4.
 This applies to `goinfer-serve`; `goinfer-chat` holds all weights resident.
 
 **GPU — `-moe-cache-experts`.** The non-expert core stays in VRAM and experts stream host→VRAM on
-demand: 39.3 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-09-29, median
-of three; [docs/benchmarks.md](docs/benchmarks.md) §B4/§B4.1,
-[peer sweep](docs/measurements/peer-sweep-2026-09-29.md) cell c). That figure is bound by PCIe
-transfer. A dense model bigger than your card has no partial-GPU path here.
+demand: 50.2 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-11-20;
+[docs/benchmarks.md](docs/benchmarks.md) §B4,
+[peer re-anchor](docs/measurements/peer-reanchor-2026-11-19/README.md) cell c; 39.3 on 2026-09-29).
+That figure is bound by PCIe transfer. A dense model bigger than your card has no partial-GPU path here.
 
 ```bash
 # <!-- smoke-model --> the checkpoint this project has the most measurements on at this size
@@ -299,6 +303,10 @@ goinfer-chat pull gemma-4-26b-a4b
 # <!-- smoke-help --> off by default; a model that does not fit then declines to the CPU path and says why
 goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf
 ```
+
+On a Mac (Metal) this is the default for a MoE whose experts do not fit in memory: the experts page
+through Metal's expert cache with no flag, and a MoE that fits stays resident.
+`-moe-cache-experts=false` sends such a model to the CPU instead.
 
 Evidence and caveats: [docs/bigger-than-memory.md](docs/bigger-than-memory.md).
 
@@ -315,7 +323,7 @@ Every row is a dated record on one machine, not a promise for yours.
 | Greedy decode, Apple Metal (M1 Pro), depth 128, like for like | 1.37× / 1.10× / 1.20× Ollama on the 0.5B / 1.5B / 7B | 2026-10-17 | [benchmarks §B11](docs/benchmarks.md#b11--peer-decode-like-for-like-2026-10-1718) |
 
 Where it is behind: Phi-3 mini decode on CUDA (0.79–0.91× Ollama, 0.88× llama.cpp at depth 128), the 7B against llama.cpp on CUDA from
-3,900 tokens (0.97× / 0.91×), and x86 CPU decode on the 0.5B and 1.5B (0.87× / 0.93× Ollama) and on two vetted checkpoints (phi3-mini 0.76×, gpt-oss 20B 0.92×; 2026-11-19/20). On Metal it is behind mlx-lm's single-request path, 0.67× on the 1.5B and 0.75× on the 7B
+3,900 tokens (0.97× / 0.91×), and x86 CPU decode on the 1.5B (0.93× Ollama) and on two vetted checkpoints (phi3-mini 0.83×, gpt-oss 20B 0.96×). The x86 CPU 0.5B is level with Ollama (1.02×). The CPU figures are v0.25.0's, 2026-11-22. On Metal it is behind mlx-lm's single-request path, 0.67× on the 1.5B and 0.75× on the 7B
 (2026-10-18). CPU decode on a Mac against llama.cpp was 0.84× on the 0.5B (2026-09-25). Long-prompt prefill on Metal read level with Ollama at a
 3,900-token prompt on 2026-10-06 (0.98×, 1.5B, [peer refresh](docs/measurements/peer-refresh-2026-10-06.md)) and 0.90× behind mlx-lm there. The Metal decode figures are for the resident GPU path. `--embed-int4` defaults off on
 Metal, because that path does not take an int4 embedding table yet
@@ -335,7 +343,7 @@ narrower path, or emulation), and which have never executed at all.
 
 What stands between you and a wrong answer on a machine we have not seen is a check goinfer runs at start: it runs the compute kernels it is about to use against a reference on a small fixed input, and if one disagrees
 it steps down to a slower path, or declines that backend, rather than giving wrong numbers. Today that covers the CPU kernels, CUDA, WebGPU on a real GPU (not on a software renderer), and Metal; each GPU backend's margins were
-measured on one device so far ([docs/server.md](docs/server.md)). `goinfer-serve check --hardware` prints what it found on your machine and sends nothing anywhere. If something is wrong, paste it into
+measured on a few devices so far (WebGPU's on an RTX 2070 SUPER, an M1 Pro and an Intel Iris Plus 645; AMD and DX12 have not been run) ([docs/server.md](docs/server.md)). `goinfer-serve check --hardware` prints what it found on your machine and sends nothing anywhere. If something is wrong, paste it into
 [a bug report](https://github.com/townsendmerino/goinfer/issues/new?template=bug.yml); that is the most useful thing you can send.
 
 ## What it is, and isn't
@@ -352,9 +360,9 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
 
 ## What it runs
 
-- **44 model families** — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen2.5-VL,
+- **45 model families** — Gemma 1/2/3/4 (and CodeGemma), the Qwen line (Qwen2, Qwen2.5, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5-MoE, Qwen3.8, Qwen2.5-VL,
   Qwen3-VL and its MoE, Qwen3-ASR), Llama, Mistral, Mixtral, Phi-3, DeepSeek/MLA,
-  GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint and more; one page each at
+  GLM, Kimi, Granite, Nemotron, Mellum, Olmo 3, Olmo Hybrid (on Metal at `int4` only; on WebGPU read only on the M1 Pro's adapter), Flint, Inkling-2-Mini (CPU only) and more; one page each at
   [goinfer.dev/models](https://goinfer.dev/models/), generated from the `decoder` registry
   ([capability-matrix.md](docs/capability-matrix.md)).
 - **All four sequence-mixing families** — softmax·GQA, gated-linear (DeltaNet), state-space
@@ -368,8 +376,8 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
   (`libcuda.so.1`, Metal.framework) and run kernels shipped in the binary, so there is no CUDA
   toolkit to build against, and without the driver the load declines to the CPU path. WebGPU
   (opt-in, `-tags gpu`) is the one cgo build: it links the prebuilt wgpu-native library, which
-  drives the system's Vulkan, Metal or DX12 driver, so it needs a C toolchain and is not in the
-  release binaries. Nothing that performs inference is loaded from outside the binary: no
+  drives the system's Vulkan, Metal or DX12 driver, so building it needs a C toolchain. The main release binaries do not include it; since v0.25.0 prebuilt WebGPU
+  binaries for Linux (amd64, arm64) and Windows (amd64) are separate release assets (the Windows one has not been run on a GPU). Nothing that performs inference is loaded from outside the binary: no
   llama.cpp, no libllama, no Python runtime. The library's `go.mod` has two direct requirements,
   `github.com/townsendmerino/aikit` and `golang.org/x/text`; each GPU backend is its own module.
   Dense and MoE models; anything unsupported declines at load and falls back to CPU. See [docs/cuda-backend.md](docs/cuda-backend.md)
@@ -402,9 +410,9 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | Qwen3.5+ MoE (`qwen3_5_moe`) | CPU / CPU | GPU / CPU | GPU / CPU | GPU / CPU |
 | Qwen3-VL (`qwen3_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | Qwen3-VL MoE (`qwen3_vl_moe`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
-| GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / CPU |
+| GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / CPU | CPU / CPU | CPU / CPU |
-| Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / CPU |
+| Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU |
 
 <!-- END images-and-audio support table -->
 

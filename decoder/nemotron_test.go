@@ -11,40 +11,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// TestNemotron_descriptor checks the nemotron_h adapter resolves the single-op-block
-// seams from config alone: per-layer kind (mamba | attention | mlp), no RoPE, relu²
-// non-gated MLP, plain RMSNorm, no multipliers.
-func TestNemotron_descriptor(t *testing.T) {
-	cfg := &Config{
-		ModelType: "nemotron_h", HiddenDim: 64, NumLayers: 5, NumHeads: 4, NumKVHeads: 2, HeadDim: 16,
-		VocabSize: 256, IntermediateDim: 128, LayerNormEpsilon: 1e-5,
-		MambaNumHeads: 8, MambaHeadDim: 8, SSMStateSize: 16, NGroups: 1, ConvKernel: 4,
-		LayersBlockType: []string{"mamba", "attention", "mlp", "mamba", "attention"},
-	}
-	arch, schema, err := resolveArchitecture(cfg)
-	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
-	}
-	if schema != &nemotronTensorSchema || arch.nemotron == nil {
-		t.Fatalf("schema/nemotron mismatch")
-	}
-	want := []uint8{nemoMamba, nemoAttn, nemoMLP, nemoMamba, nemoAttn}
-	for i, k := range want {
-		if arch.nemotron.blockKind[i] != k {
-			t.Errorf("blockKind[%d]=%d, want %d", i, arch.nemotron.blockKind[i], k)
-		}
-	}
-	if arch.Act != ActReLU2 || !arch.NonGatedMLP {
-		t.Errorf("Act=%v NonGatedMLP=%v, want ReLU2/true", arch.Act, arch.NonGatedMLP)
-	}
-	if arch.RotaryDim != 0 || arch.QKNorm || arch.QKVBias {
-		t.Errorf("NoPE/plain attention expected: RotaryDim=%d QKNorm=%v QKVBias=%v", arch.RotaryDim, arch.QKNorm, arch.QKVBias)
-	}
-	if arch.LogitScale != 0 {
-		t.Errorf("Nemotron has no logit scaling, got %v", arch.LogitScale)
-	}
-}
-
 // TestNemotron_textParity loads the tiny-random NemotronH checkpoint and gates the
 // full single-op-block forward (last-logit cosine + greedy continuation, both
 // m.forward and Generate) against the HF golden. Exercises all three block kinds

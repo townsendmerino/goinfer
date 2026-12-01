@@ -30,8 +30,8 @@ func loadLfm2Tiny(t *testing.T) *Model {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { m.Close() })
-	if m.w.arch.lfm2 == nil {
-		t.Fatalf("lfm2-tiny resolved to %q, not lfm2", m.w.arch.Name)
+	if m.w.Arch.LFM2 == nil {
+		t.Fatalf("lfm2-tiny resolved to %q, not lfm2", m.w.Arch.Name)
 	}
 	return m
 }
@@ -39,7 +39,7 @@ func loadLfm2Tiny(t *testing.T) *Model {
 func TestLfm2VLCausalSpans_tiny(t *testing.T) {
 	m := loadLfm2Tiny(t)
 	ctx := context.Background()
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 	// start, a marker, a 3-token tile, a marker, a 2-token thumbnail, end, text.
 	const img, start, mark, thumb, end = 40, 41, 42, 43, 44
 	ids := []int{1, 5, start, mark, img, img, img, thumb, img, img, end, 20, 21, 22}
@@ -62,7 +62,7 @@ func TestLfm2VLCausalSpans_tiny(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		normalize(m.w.arch, h, m.w.FinalNorm, m.w.FinalNormBias, hidden)
+		normalize(m.w.Arch, h, m.w.FinalNorm, m.w.FinalNormBias, hidden)
 		plain = append(plain, h...)
 	}
 	if !slices.Equal(got, plain) {
@@ -90,7 +90,7 @@ func TestLfm2VLCausalSpans_tiny(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			normalize(m.w.arch, out, m.w.FinalNorm, m.w.FinalNormBias, hidden)
+			normalize(m.w.Arch, out, m.w.FinalNorm, m.w.FinalNormBias, hidden)
 		}
 		return h
 	}
@@ -113,27 +113,5 @@ func TestLfm2VLCausalSpans_tiny(t *testing.T) {
 	}
 	if want := argmaxF32(logits); len(toks) == 0 || toks[0] != want {
 		t.Errorf("GenerateVLCausalSpans produced %v, want first %d (the prefill's argmax)", toks, want)
-	}
-}
-
-// TestLfm2FFNDim pins HF's Lfm2MLP width rule (S10: LFM2-VL-1.6B's text_config has block_auto_adjust_ff_dim, 12288 ->
-// 8192, and a load at the stated width was refused by the checkpoint's own shapes).
-func TestLfm2FFNDim(t *testing.T) {
-	one := 1.0
-	for _, c := range []struct {
-		inter, multipleOf int
-		auto              bool
-		mult              *float64
-		want              int
-	}{
-		{10752, 256, false, &one, 10752}, // LFM2.5-2.6B: stated
-		{12288, 256, true, &one, 8192},   // LFM2-1.2B (LFM2.5-VL-1.6B's text_config)
-		{1000, 256, true, &one, 768},     // rounded up to the multiple
-		{1000, 256, true, nil, 666},      // no multiplier: HF does not round
-	} {
-		cfg := &Config{IntermediateDim: c.inter, BlockAutoAdjustFFDim: c.auto, BlockFFNDimMultiplier: c.mult, BlockMultipleOf: c.multipleOf}
-		if got := lfm2FFNDim(cfg); got != c.want {
-			t.Errorf("intermediate %d auto %v mult %v multiple_of %d: %d, want %d", c.inter, c.auto, c.mult, c.multipleOf, got, c.want)
-		}
 	}
 }

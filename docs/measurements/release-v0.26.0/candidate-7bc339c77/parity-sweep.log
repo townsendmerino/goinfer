@@ -1,0 +1,486 @@
+== asset preflight — 59 registered asset(s), models root /home/francis/models ==
+   predicate: testdata/assets.json (kind/members/min_bytes) — the SAME one the gates apply
+   GOINFER_PREQUANT_GGUF        resolved  /home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+   GOINFER_QWEN35_GGUF          resolved  /home/francis/models/qwen3.6-35b-a3b-Q8_0.gguf
+   GOINFER_QWEN35_GOLDEN        resolved  /home/francis/models/qwen35_real_golden
+   GOINFER_QWEN35_REAL          resolved  /home/francis/models/qwen3.6-35b-a3b
+   GOINFER_DEEPSEEK_V2LITE      resolved  /home/francis/models/deepseek-v2-lite
+   GOINFER_DEEPSEEK_MOONLIGHT   resolved  /home/francis/models/moonlight-16b
+   GOINFER_DEEPSEEK_GGUF        resolved  /home/francis/models/deepseek-v2-lite-gguf/DeepSeek-V2-Lite-Chat-Q4_K_M.gguf
+   GOINFER_PHI3_MINI            resolved  /home/francis/models/phi3-mini-4k
+   GOINFER_PHI3_GGUF            resolved  /home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+   GOINFER_LLAMA4_GGUF          resolved  /home/francis/models/llama4-scout-gguf/Llama-4-Scout-17B-16E-Instruct-Q2_K.gguf
+   GOINFER_GRANITE_HF           resolved  /home/francis/models/granite-hf
+   GOINFER_NEMOTRON_HF          NOT FOUND —
+                                            ^ /home/francis/models/nemotron-hf (does not exist)
+   GOINFER_NEMOTRON_GGUF        resolved  /home/francis/models/nemotron/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf
+   GOINFER_DFLASH_35B           resolved  /home/francis/models/qwen36-35b-dflash
+   GOINFER_DSPARK_F32           resolved  /home/francis/models/dspark-qwen3-4b-f32
+   GOINFER_QWEN3_4B             resolved  /home/francis/models/qwen3-4b
+   GOINFER_DFLASH_F32           resolved  /home/francis/models/qwen3-4b-dflash-f32
+   GOINFER_DFLASH_BF16          resolved  /home/francis/models/qwen3-4b-dflash
+   GOINFER_DFLASH_GPTOSS        resolved  /home/francis/models/gptoss-20b-dflash
+   GOINFER_DFLASH_GEMMA4        resolved  /home/francis/models/gemma4-26b-dflash
+   GOINFER_QWEN3NEXT_HF         NOT FOUND —
+                                            ^ /home/francis/models/qwen3next-80b-partial (does not exist)
+   GOINFER_QWEN3MOE_HF          resolved  /home/francis/models/qwen3moe-30b-a3b-bf16
+   GOINFER_QWEN2MOE_HF          resolved  /home/francis/models/qwen15-moe-a27b
+   GOINFER_NEMOTRON3NANO_HF     NOT FOUND —
+                                            ^ /home/francis/models/nemotron3nano-30b-bf16 (does not exist)
+   GOINFER_NEMOTRON35LIGHTNING_HF NOT FOUND —
+                                            ^ /home/francis/models/nemotron35lightning-30b-bf16 (does not exist)
+   GOINFER_NEMOTRON3NANO_GGUF   NOT FOUND —
+                                            ^ /home/francis/models/nemotron3nano-gguf/nvidia_Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf (does not exist)
+   GOINFER_LAGUNA_XS2           resolved  /home/francis/models/laguna-xs2
+   GOINFER_LAGUNA_GGUF          resolved  /home/francis/models/laguna-xs21-gguf/Laguna-XS-2.1-Q4_K_M.gguf
+   GOINFER_LAGUNA_DFLASH        resolved  /home/francis/models/laguna-xs2-dflash
+   GOINFER_GPTOSS_ST            resolved  /home/francis/models/gpt-oss-20b-hf
+   GOINFER_GPTOSS_GGUF          resolved  /home/francis/models/gpt-oss-20b-MXFP4.gguf
+   GOINFER_QWEN38               resolved  /home/francis/models/qwen3.8-27b
+   GOINFER_W4A8_INT4            resolved  /home/francis/models/qwen15-w4a8-int4.giw
+   GOINFER_W4A8_INT8            resolved  /home/francis/models/qwen15-w4a8-int8.giw
+   GOINFER_QWEN38_GGUF          resolved  /home/francis/models/qwen38-gguf/Qwen3.8-27B-UD-Q4_K_M.gguf
+   GOINFER_QWEN3_FP8            resolved  /home/francis/models/qwen3-0.6b-fp8
+   GOINFER_QWEN3_BF16           resolved  /home/francis/models/qwen3-0.6b-bf16
+   GOINFER_COHERE_AYA           resolved  /home/francis/models/aya-expanse-8b
+   GOINFER_COHERE2_R7B          resolved  /home/francis/models/command-r7b
+   GOINFER_SMOLLM3_3B           resolved  /home/francis/models/smollm3-3b
+   GOINFER_SPARK25_1_7B         resolved  /home/francis/models/spark25-1.7b
+   GOINFER_LFM2_2_6B            resolved  /home/francis/models/lfm25-2.6b
+   GOINFER_MINISTRAL3_3B        resolved  /home/francis/models/ministral3-3b-bf16
+   GOINFER_GRANITE_DENSE_3B     resolved  /home/francis/models/granite-4.2-3b
+   GOINFER_OLMO3_7B             resolved  /home/francis/models/olmo3-7b-think
+   GOINFER_OLMO_HYBRID_7B       resolved  /home/francis/models/olmo-hybrid-7b
+   GOINFER_INTERNLM2_1_8B       resolved  /home/francis/models/internlm2-1_8b
+   GOINFER_QWEN25VL_3B          resolved  /home/francis/models/qwen25vl-3b-instruct
+   GOINFER_QWEN3VL_2B           resolved  /home/francis/models/qwen3-vl-2b-instruct
+   GOINFER_GRANITE_GGUF         resolved  /home/francis/models/granite/granite-4.0-h-tiny-Q8_0.gguf
+   GOINFER_GLM_GGUF             resolved  /home/francis/models/glm-air/GLM-4.5-Air-Q2_K.gguf
+   GOINFER_GLM_GIW              resolved  /home/francis/models/glm-air/GLM-4.5-Air-Q2_K.int4.giw
+   GOINFER_MELLUM_CKPT          resolved  /home/francis/models/mellum2-unq
+   GOINFER_QWEN35VL_08B         resolved  /home/francis/models/qwen3.5-0.8b
+   GOINFER_QWEN35VL_G2          resolved  /home/francis/models/qwen35vl_g2
+   GOINFER_QWEN35VL_9B          resolved  /home/francis/models/qwen3.5-9b
+   GOINFER_QWEN35VL_G2_9B       resolved  /home/francis/models/qwen35vl_g2_9b
+   GOINFER_GLM_OCR              resolved  /home/francis/models/glm-ocr
+   GOINFER_GLM_OCR_E2E          resolved  /home/francis/models/glm-ocr-e2e
+   ^^ 5 of 59 UNRESOLVED — the gates needing them will skip, and a skip is
+      reported as a blocker. Fix the path above rather than reading the blocker list as a
+      tree defect.
+   GOINFER_HEAVY_TESTS=1 set by this gate — the release sweep loads real checkpoints
+
+[1m== parity sweep provenance ==[0m
+  repo        7bc339c77
+  date (UTC)  2026-11-29T01:49:50Z
+  host        Linux x86_64
+  realckpt    true
+  timeout     180m
+  emit        false
+  COMPOSITION of the release gate — 57 gates over 57 family labels
+    quant :  f32=40  int4=1  int4/int8=11  int8int8=5
+    loader:  gguf=12  safetensors=45
+
+  CROSS-GATE quant coverage (release gate vs the freeze-exception goldens):
+    gate parity       : f32 int4 int8 int8int8
+    forward goldens   : f32 int4 int8 int8int8
+    -> the two gates span the same quantizations.
+
+  CROSS-GATE loader coverage:
+    gate parity       : gguf safetensors
+    forward goldens   : gguf safetensors
+    -> the two gates span the same loaders.
+   realckpt -run derived from the //go:build realckpt files: 48 gate-shaped test(s) scanned, 52 carried from the legacy pattern, 58 selected after the union with parityRealckptGates
+-- running ./decoder/ ./tokenizer/ ...
+   ... ./decoder/ ./tokenizer/: 1m0s elapsed, 242 tests finished, last: FuzzEncode | in flight: TestA3FastAttentionDivergence (52s)
+   ... ./decoder/ ./tokenizer/: 2m0s elapsed, 610 tests finished, last: TestCPUBatch_everyEligibleFixtureBitIdentical/llama3-tokenizer/int8int8/kv | in flight: TestCPUBatch_everyEligibleFixtureBitIdentical (34s)
+   ... ./decoder/ ./tokenizer/: 3m0s elapsed, 618 tests finished, last: TestCPUBatch_everyEligibleFixtureBitIdentical/llama3.2-1b/int8int8/kvi8 | in flight: TestCPUBatch_everyEligibleFixtureBitIdentical (1m34s)
+   ... ./decoder/ ./tokenizer/: 4m0s elapsed, 644 tests finished, last: TestCPUBatch_everyEligibleFixtureBitIdentical/qwen3-1.7b//kvf16 | in flight: TestCPUBatch_everyEligibleFixtureBitIdentical (2m34s)
+   ... ./decoder/ ./tokenizer/: 5m0s elapsed, 670 tests finished, last: TestCPUBatch_everyEligibleFixtureBitIdentical/tinyllama-1.1b/int8int8/kv | in flight: TestCPUBatch_everyEligibleFixtureBitIdentical (3m34s)
+   ... ./decoder/ ./tokenizer/: 6m0s elapsed, 678 tests finished, last: TestCPUBatch_everyEligibleFixtureBitIdentical/tinyllama-awq/int8int8/kvi8 | in flight: TestCPUBatch_everyEligibleFixtureBitIdentical (4m34s)
+   ... ./decoder/ ./tokenizer/: 7m0s elapsed, 848 tests finished, last: TestDequantHeads_bitIdenticalToAikit | in flight: TestDFlash_pairingDialects (2s)
+   ... ./decoder/ ./tokenizer/: 8m0s elapsed, 871 tests finished, last: TestDSpark_targetEndToEnd/raw | in flight: TestDSpark_targetEndToEnd (9s)
+   ... ./decoder/ ./tokenizer/: 9m0s elapsed, 1107 tests finished, last: TestGemma4Admission_unconditional | in flight: TestGemma4RunLayersFromEmbed_matchesTokenPath (1s)
+   ... ./decoder/ ./tokenizer/: 10m0s elapsed, 1386 tests finished, last: TestKV2FU1_ownRollbackScheduleIndependence/slots1/random_seed_20 | in flight: TestKSF2_scratchReuseAcrossSteps (8s)
+   ... ./decoder/ ./tokenizer/: 11m0s elapsed, 1537 tests finished, last: TestKVI8_truncateReappend | in flight: TestKSF2_scratchReuseAcrossSteps (1m8s)
+   ... ./decoder/ ./tokenizer/: 12m0s elapsed, 1602 tests finished, last: TestClose_duringPromptStateCalls | in flight: TestKSF2_scratchReuseAcrossSteps (2m8s)
+   ... ./decoder/ ./tokenizer/: 13m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (3m8s)
+   ... ./decoder/ ./tokenizer/: 14m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (4m8s)
+   ... ./decoder/ ./tokenizer/: 15m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (5m8s)
+   ... ./decoder/ ./tokenizer/: 16m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (6m8s)
+   ... ./decoder/ ./tokenizer/: 17m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (7m8s)
+   ... ./decoder/ ./tokenizer/: 18m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (8m8s)
+   ... ./decoder/ ./tokenizer/: 19m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (9m8s)
+   ... ./decoder/ ./tokenizer/: 20m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (10m8s)
+   ... ./decoder/ ./tokenizer/: 21m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (11m8s)
+   ... ./decoder/ ./tokenizer/: 22m0s elapsed, 1705 tests finished, last: TestMellum2_logitParity | in flight: TestKSF2_scratchReuseAcrossSteps (12m8s)
+   ... ./decoder/ ./tokenizer/: 23m0s elapsed, 1753 tests finished, last: TestMetalCoverageFlags/phi3 | in flight: TestKSF2_scratchReuseAcrossSteps (13m8s)
+   ... ./decoder/ ./tokenizer/: 24m0s elapsed, 1776 tests finished, last: TestCensusFixtures_areTheCommittedOnes | in flight: TestKSF2_scratchReuseAcrossSteps (14m8s)
+   ... ./decoder/ ./tokenizer/: 25m0s elapsed, 1776 tests finished, last: TestCensusFixtures_areTheCommittedOnes | in flight: TestKSF2_scratchReuseAcrossSteps (15m8s)
+   ... ./decoder/ ./tokenizer/: 26m0s elapsed, 1777 tests finished, last: TestDecisionCensus | in flight: TestKSF2_scratchReuseAcrossSteps (16m8s)
+   ... ./decoder/ ./tokenizer/: 27m0s elapsed, 1778 tests finished, last: TestDecisionCensus_twoRunsAgree | in flight: TestKSF2_scratchReuseAcrossSteps (17m8s)
+   ... ./decoder/ ./tokenizer/: 28m0s elapsed, 1778 tests finished, last: TestDecisionCensus_twoRunsAgree | in flight: TestKSF2_scratchReuseAcrossSteps (18m8s)
+   ... ./decoder/ ./tokenizer/: 29m0s elapsed, 1798 tests finished, last: TestMoEExpertBatching_M1vsMN | in flight: TestKSF2_scratchReuseAcrossSteps (19m8s)
+   ... ./decoder/ ./tokenizer/: 30m0s elapsed, 2011 tests finished, last: TestPixtralCausalSpans_tiny | in flight: TestKSF2_scratchReuseAcrossSteps (20m8s)
+   ... ./decoder/ ./tokenizer/: 31m0s elapsed, 2066 tests finished, last: TestG40T0a_noAllocsAfterFirstChunk | in flight: TestKSF2_scratchReuseAcrossSteps (21m8s)
+   ... ./decoder/ ./tokenizer/: 32m0s elapsed, 2067 tests finished, last: TestG40T0a_noAllocsAfterFirstChunkReal0p5B | in flight: TestKSF2_scratchReuseAcrossSteps (22m8s)
+   ... ./decoder/ ./tokenizer/: 33m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (23m8s)
+   ... ./decoder/ ./tokenizer/: 34m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (24m8s)
+   ... ./decoder/ ./tokenizer/: 35m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (25m8s)
+   ... ./decoder/ ./tokenizer/: 36m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (26m8s)
+   ... ./decoder/ ./tokenizer/: 37m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (27m8s)
+   ... ./decoder/ ./tokenizer/: 38m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (28m8s)
+   ... ./decoder/ ./tokenizer/: 39m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (29m8s)
+   ... ./decoder/ ./tokenizer/: 40m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (30m8s)
+   ... ./decoder/ ./tokenizer/: 41m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (31m8s)
+   ... ./decoder/ ./tokenizer/: 42m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (32m8s)
+   ... ./decoder/ ./tokenizer/: 43m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (33m8s)
+   ... ./decoder/ ./tokenizer/: 44m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (34m8s)
+   ... ./decoder/ ./tokenizer/: 45m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (35m8s)
+   ... ./decoder/ ./tokenizer/: 46m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (36m8s)
+   ... ./decoder/ ./tokenizer/: 47m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (37m8s)
+   ... ./decoder/ ./tokenizer/: 48m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (38m8s)
+   ... ./decoder/ ./tokenizer/: 49m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (39m8s)
+   ... ./decoder/ ./tokenizer/: 50m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (40m8s)
+   ... ./decoder/ ./tokenizer/: 51m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (41m8s)
+   ... ./decoder/ ./tokenizer/: 52m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (42m8s)
+   ... ./decoder/ ./tokenizer/: 53m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (43m8s)
+   ... ./decoder/ ./tokenizer/: 54m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (44m8s)
+   ... ./decoder/ ./tokenizer/: 55m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (45m8s)
+   ... ./decoder/ ./tokenizer/: 56m0s elapsed, 2074 tests finished, last: TestPrefillChunked_bitIdentical | in flight: TestKSF2_scratchReuseAcrossSteps (46m8s)
+   ... ./decoder/ ./tokenizer/: 57m0s elapsed, 2083 tests finished, last: TestPrefillReport_declinedPassIsNoted | in flight: TestKSF2_scratchReuseAcrossSteps (47m8s)
+   ... ./decoder/ ./tokenizer/: 58m0s elapsed, 2085 tests finished, last: TestPrefillAttnWorkerBudget | in flight: TestKSF2_scratchReuseAcrossSteps (48m8s)
+   ... ./decoder/ ./tokenizer/: 59m0s elapsed, 2085 tests finished, last: TestPrefillAttnWorkerBudget | in flight: TestKSF2_scratchReuseAcrossSteps (49m8s)
+   ... ./decoder/ ./tokenizer/: 1h0m0s elapsed, 2331 tests finished, last: TestSeam_ResidentReuseNeverCrossesAdapters | in flight: TestKSF2_scratchReuseAcrossSteps (50m8s)
+   ... ./decoder/ ./tokenizer/: 1h1m0s elapsed, 2765 tests finished, last: TestConfig_giwRoundTrip_nilRawMessage | in flight: TestKSF2_scratchReuseAcrossSteps (51m8s)
+   ... ./decoder/ ./tokenizer/: 1h2m0s elapsed, 2884 tests finished, last: TestDirSidecar_matchesDirectLoad/tinyllama-awq | in flight: TestKSF2_scratchReuseAcrossSteps (52m8s)
+   ... ./decoder/ ./tokenizer/: 1h3m0s elapsed, 2893 tests finished, last: TestDirSidecar_keepsMRopeSection | in flight: TestKSF2_scratchReuseAcrossSteps (53m8s)
+   ... ./decoder/ ./tokenizer/: 1h4m0s elapsed, 2956 tests finished, last: TestNgramAlphaTable | in flight: TestKSF2_scratchReuseAcrossSteps (54m8s)
+   ... ./decoder/ ./tokenizer/: 1h5m0s elapsed, 2966 tests finished, last: TestForwardCaptureSeam | in flight: TestKSF2_scratchReuseAcrossSteps (55m8s)
+   ... ./decoder/ ./tokenizer/: 1h6m0s elapsed, 2966 tests finished, last: TestForwardCaptureSeam | in flight: TestKSF2_scratchReuseAcrossSteps (56m8s)
+   ... ./decoder/ ./tokenizer/: 1h7m0s elapsed, 3007 tests finished, last: TestSpecDecodeConflict_sessionNgramIsNotRefused | in flight: TestKSF2_scratchReuseAcrossSteps (57m8s)
+   ... ./decoder/ ./tokenizer/: 1h8m0s elapsed, 3176 tests finished, last: TestGoroutineLeakCheck | in flight: TestKSF2_scratchReuseAcrossSteps (58m8s)
+   1359 pass / 72 skip / 0 fail (go rc 0, 1h8m44s)  log: /home/francis/goinfer-logs/relgate-2026-11-28/parity/gate_parity___decoder____tokenizer.json
+-- running realckpt real-model gates ...
+   ... realckpt real-model gates: 1m0s elapsed, 3311 tests finished, last: TestCohere2R7bReal_gate | in flight: TestCohereAyaReal_gate (17s)
+   ... realckpt real-model gates: 2m0s elapsed, 3312 tests finished, last: TestCohereAyaReal_gate | in flight: TestDeepseekV2LiteReal_gate (45s)
+   ... realckpt real-model gates: 3m0s elapsed, 3312 tests finished, last: TestCohereAyaReal_gate | in flight: TestDeepseekV2LiteReal_gate (1m45s)
+   ... realckpt real-model gates: 4m0s elapsed, 3312 tests finished, last: TestCohereAyaReal_gate | in flight: TestDeepseekV2LiteReal_gate (2m45s)
+   ... realckpt real-model gates: 5m0s elapsed, 3312 tests finished, last: TestCohereAyaReal_gate | in flight: TestDeepseekV2LiteReal_gate (3m45s)
+   ... realckpt real-model gates: 6m0s elapsed, 3313 tests finished, last: TestDeepseekV2LiteReal_gate | in flight: TestDeepseekMoonlightReal_gate (37s)
+   ... realckpt real-model gates: 7m0s elapsed, 3313 tests finished, last: TestDeepseekV2LiteReal_gate | in flight: TestDeepseekMoonlightReal_gate (1m37s)
+   ... realckpt real-model gates: 8m0s elapsed, 3313 tests finished, last: TestDeepseekV2LiteReal_gate | in flight: TestDeepseekMoonlightReal_gate (2m37s)
+   ... realckpt real-model gates: 9m0s elapsed, 3313 tests finished, last: TestDeepseekV2LiteReal_gate | in flight: TestDeepseekMoonlightReal_gate (3m37s)
+   ... realckpt real-model gates: 10m0s elapsed, 3314 tests finished, last: TestDeepseekMoonlightReal_gate | in flight: TestDeepseekGGUFReal_gate (20s)
+   ... realckpt real-model gates: 11m0s elapsed, 3317 tests finished, last: TestGemma12Real_gate/codegemma-2b | in flight: TestGemma12Real_gate (55s)
+   ... realckpt real-model gates: 12m0s elapsed, 3320 tests finished, last: TestGemma3Real_gate | in flight: TestGemma4_26B_gate (36s)
+   ... realckpt real-model gates: 13m0s elapsed, 3320 tests finished, last: TestGemma3Real_gate | in flight: TestGemma4_26B_gate (1m36s)
+   ... realckpt real-model gates: 14m0s elapsed, 3321 tests finished, last: TestGemma4_26B_gate/int4 | in flight: TestGemma4_26B_gate (2m36s)
+   ... realckpt real-model gates: 15m0s elapsed, 3321 tests finished, last: TestGemma4_26B_gate/int4 | in flight: TestGemma4_26B_gate (3m36s)
+   ... realckpt real-model gates: 16m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (47s)
+   ... realckpt real-model gates: 17m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (1m47s)
+   ... realckpt real-model gates: 18m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (2m47s)
+   ... realckpt real-model gates: 19m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (3m47s)
+   ... realckpt real-model gates: 20m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (4m47s)
+   ... realckpt real-model gates: 21m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (5m47s)
+   ... realckpt real-model gates: 22m0s elapsed, 3323 tests finished, last: TestGemma4_26B_gate | in flight: TestGlm4MoeAir_gate (6m47s)
+   ... realckpt real-model gates: 23m0s elapsed, 3324 tests finished, last: TestGlm4MoeAir_gate | in flight: TestGptOssReal_gate (13s)
+   ... realckpt real-model gates: 24m0s elapsed, 3327 tests finished, last: TestGraniteDenseReal_gate | in flight: TestGraniteReal_gate (32s)
+   ... realckpt real-model gates: 25m0s elapsed, 3328 tests finished, last: TestGraniteReal_gate | in flight: TestGraniteReal_oracle (1m0s)
+   ... realckpt real-model gates: 26m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (11s)
+   ... realckpt real-model gates: 27m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (1m11s)
+   ... realckpt real-model gates: 28m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (2m11s)
+   ... realckpt real-model gates: 29m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (3m11s)
+   ... realckpt real-model gates: 30m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (4m11s)
+   ... realckpt real-model gates: 31m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (5m11s)
+   ... realckpt real-model gates: 32m0s elapsed, 3330 tests finished, last: TestInternLM2_1_8bReal_gate | in flight: TestLagunaGGUF_gate (6m11s)
+   ... realckpt real-model gates: 33m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (39s)
+   ... realckpt real-model gates: 34m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (1m39s)
+   ... realckpt real-model gates: 35m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (2m39s)
+   ... realckpt real-model gates: 36m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (3m39s)
+   ... realckpt real-model gates: 37m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (4m39s)
+   ... realckpt real-model gates: 38m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (5m39s)
+   ... realckpt real-model gates: 39m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (6m39s)
+   ... realckpt real-model gates: 40m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (7m39s)
+   ... realckpt real-model gates: 41m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (8m39s)
+   ... realckpt real-model gates: 42m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (9m39s)
+   ... realckpt real-model gates: 43m0s elapsed, 3331 tests finished, last: TestLagunaGGUF_gate | in flight: TestLagunaReal_gate (10m39s)
+   ... realckpt real-model gates: 44m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (52s)
+   ... realckpt real-model gates: 45m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (1m52s)
+   ... realckpt real-model gates: 46m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (2m52s)
+   ... realckpt real-model gates: 47m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (3m52s)
+   ... realckpt real-model gates: 48m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (4m52s)
+   ... realckpt real-model gates: 49m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (5m52s)
+   ... realckpt real-model gates: 50m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (6m52s)
+   ... realckpt real-model gates: 51m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (7m52s)
+   ... realckpt real-model gates: 52m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (8m52s)
+   ... realckpt real-model gates: 53m0s elapsed, 3332 tests finished, last: TestLagunaReal_gate | in flight: TestLagunaReal_oracle (9m52s)
+   ... realckpt real-model gates: 54m0s elapsed, 3334 tests finished, last: TestLFM2Real_gate | in flight: TestLlama4Real_gate (30s)
+   ... realckpt real-model gates: 55m0s elapsed, 3341 tests finished, last: TestNemotron3NanoMoEReal_gate | in flight: TestNemotronReal_gate (4s)
+   ... realckpt real-model gates: 56m0s elapsed, 3344 tests finished, last: TestOlmo3Real_gate | in flight: TestOlmoHybridReal_gate (15s)
+   ... realckpt real-model gates: 57m0s elapsed, 3345 tests finished, last: TestOlmoHybridReal_gate | in flight: TestPhi3MiniReal_gate (48s)
+   ... realckpt real-model gates: 58m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (4s)
+   ... realckpt real-model gates: 59m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (1m4s)
+   ... realckpt real-model gates: 1h0m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (2m4s)
+   ... realckpt real-model gates: 1h1m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (3m4s)
+   ... realckpt real-model gates: 1h2m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (4m4s)
+   ... realckpt real-model gates: 1h3m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (5m4s)
+   ... realckpt real-model gates: 1h4m0s elapsed, 3350 tests finished, last: TestQwen2MoeReal_oracle | in flight: TestQwen35Real_gate2FullModel (6m4s)
+   ... realckpt real-model gates: 1h5m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (40s)
+   ... realckpt real-model gates: 1h6m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (1m40s)
+   ... realckpt real-model gates: 1h7m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (2m40s)
+   ... realckpt real-model gates: 1h8m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (3m40s)
+   ... realckpt real-model gates: 1h9m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (4m40s)
+   ... realckpt real-model gates: 1h10m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (5m40s)
+   ... realckpt real-model gates: 1h11m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (6m40s)
+   ... realckpt real-model gates: 1h12m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (7m40s)
+   ... realckpt real-model gates: 1h13m0s elapsed, 3351 tests finished, last: TestQwen35Real_gate2FullModel | in flight: TestQwen35GGUF_gate (8m40s)
+   ... realckpt real-model gates: 1h14m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (21s)
+   ... realckpt real-model gates: 1h15m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (1m21s)
+   ... realckpt real-model gates: 1h16m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (2m21s)
+   ... realckpt real-model gates: 1h17m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (3m21s)
+   ... realckpt real-model gates: 1h18m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (4m21s)
+   ... realckpt real-model gates: 1h19m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (5m21s)
+   ... realckpt real-model gates: 1h20m0s elapsed, 3353 tests finished, last: TestQwen35GGUF_locateDivergence | in flight: TestQwen35GGUF_vsSafetensors (6m21s)
+   ... realckpt real-model gates: 1h21m0s elapsed, 3357 tests finished, last: TestQwen35Real_loaderSlice | in flight: TestQwen35Real_gate1SliceParity (11s)
+   ... realckpt real-model gates: 1h22m0s elapsed, 3361 tests finished, last: TestQwen35VLReal_G2/B | in flight: TestQwen35VLReal_G2 (15s)
+   ... realckpt real-model gates: 1h23m0s elapsed, 3363 tests finished, last: TestQwen35VLReal_G2 | in flight: TestQwen35VLReal_G2_9B (57s)
+   ... realckpt real-model gates: 1h24m0s elapsed, 3364 tests finished, last: TestQwen35VLReal_G2_9B/A | in flight: TestQwen35VLReal_G2_9B (1m57s)
+   ... realckpt real-model gates: 1h25m0s elapsed, 3367 tests finished, last: TestQwen35VLReal_G2_9B
+   ... realckpt real-model gates: 1h26m0s elapsed, 3367 tests finished, last: TestQwen35VLReal_G2_9B | in flight: TestQwen38GGUF_gate (1m0s)
+   ... realckpt real-model gates: 1h27m0s elapsed, 3367 tests finished, last: TestQwen35VLReal_G2_9B | in flight: TestQwen38GGUF_gate (2m0s)
+   ... realckpt real-model gates: 1h28m0s elapsed, 3367 tests finished, last: TestQwen35VLReal_G2_9B | in flight: TestQwen38GGUF_gate (3m0s)
+   ... realckpt real-model gates: 1h29m0s elapsed, 3368 tests finished, last: TestQwen38GGUF_gate | in flight: TestQwen38GGUF_weightDiff (42s)
+   ... realckpt real-model gates: 1h30m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (12s)
+   ... realckpt real-model gates: 1h31m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (1m12s)
+   ... realckpt real-model gates: 1h32m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (2m12s)
+   ... realckpt real-model gates: 1h33m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (3m12s)
+   ... realckpt real-model gates: 1h34m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (4m12s)
+   ... realckpt real-model gates: 1h35m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (5m12s)
+   ... realckpt real-model gates: 1h36m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (6m12s)
+   ... realckpt real-model gates: 1h37m0s elapsed, 3369 tests finished, last: TestQwen38GGUF_weightDiff | in flight: TestQwen38Real_gate (7m12s)
+   ... realckpt real-model gates: 1h38m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (7s)
+   ... realckpt real-model gates: 1h39m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (1m7s)
+   ... realckpt real-model gates: 1h40m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (2m7s)
+   ... realckpt real-model gates: 1h41m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (3m7s)
+   ... realckpt real-model gates: 1h42m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (4m7s)
+   ... realckpt real-model gates: 1h43m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (5m7s)
+   ... realckpt real-model gates: 1h44m0s elapsed, 3370 tests finished, last: TestQwen38Real_gate | in flight: TestQwen38Real_oracle (6m7s)
+   ... realckpt real-model gates: 1h45m0s elapsed, 3373 tests finished, last: TestQwen3ASRReal_gate | in flight: TestQwen3MoeReal_oracle (4s)
+   ... realckpt real-model gates: 1h46m0s elapsed, 3373 tests finished, last: TestQwen3ASRReal_gate | in flight: TestQwen3MoeReal_oracle (1m4s)
+   48 pass / 10 skip / 0 fail (go rc 0, 1h46m27s)  log: /home/francis/goinfer-logs/relgate-2026-11-28/parity/gate_parity_realckpt_real-model_gates.json
+
+FAMILY               GATE                               RESULT
+------------------------------------------------------------------------
+gemma3               TestGGUF_gemma3_parity             ✅ pass
+gemma3-forward       TestForward_logitParity            ✅ pass
+gemma3-sliding       TestForward_slidingWindowParity    ✅ pass
+gemma4-E2B/E4B       TestGemma4_logitParity             ✅ pass
+gemma4-12B           TestGemma4_12B_logitParity         ✅ pass
+qwen2                TestQwen2_forwardParity            ✅ pass
+qwen2-gguf           TestGGUF_qwen2_parity              ✅ pass
+qwen3                TestQwen3_forwardParity            ✅ pass
+qwen3_asr-text       TestQwen3ASR_tinyTextParity        ✅ pass
+qwen3_asr-composition TestQwen3ASR_tinyCompositionParity ✅ pass
+voxtral-text         TestVoxtral_tinyTextParity         ✅ pass
+voxtral-composition  TestVoxtral_tinyCompositionParity  ✅ pass
+qwen3-gguf           TestGGUF_qwen3_parity              ✅ pass
+qwen2moe             TestQwen2Moe_forwardParity         ✅ pass
+qwen3moe             TestQwen3Moe_forwardParity         ✅ pass
+granite-dense        TestGraniteDense_forwardParity     ✅ pass
+mistral3             TestMinistral3_forwardParity       ✅ pass
+smollm3              TestSmolLM3_forwardParity          ✅ pass
+olmo3                TestOlmo3_forwardParity            ✅ pass
+gemma+gemma2         TestGemma12_forwardParity          ✅ pass
+olmo_hybrid          TestOlmoHybrid_forwardParity       ✅ pass
+bailing_hybrid       TestBailingHybrid_forwardParity    ✅ pass
+flint-tiny           TestFlint_tinyForwardParity        ✅ pass
+flint-window         TestFlint_windowBoundaryParity     ✅ pass
+mistral3-batched     TestMinistral3_batchedMatchesSequential ✅ pass
+llama                TestLlama_forwardParity            ✅ pass
+llama3.2             TestLlama32_forwardParity          ✅ pass
+mistral              TestMistral_forwardParity          ✅ pass
+mixtral              TestMixtral_forwardParity          ✅ pass
+mellum2              TestMellum2_logitParity            ✅ pass
+mellum2-window       TestMellum2_windowParity           ✅ pass
+gpt2                 TestGPT2_forwardParity             ✅ pass
+qwen3_5_moe-tiny     TestQwen35_forwardParity           ✅ pass
+deltanet             TestGatedDeltaNet_parity           ✅ pass
+deepseek-tiny        TestDeepseek_textParity            ✅ pass
+kimi-tiny            TestKimi_textParity                ✅ pass
+phi3-tiny            TestPhi3_textParity                ✅ pass
+llama4-tiny          TestLlama4_textParity              ✅ pass
+nemotron-tiny        TestNemotron_textParity            ✅ pass
+nemotron3nano-tiny   TestNemotron3NanoMoE_textParity    ✅ pass
+gguf-Q8_0            TestGGUF_Q8_0_parity               ✅ pass
+gguf-Q4_0            TestGGUF_Q4_0_parity               ✅ pass
+gguf-Q4_K_M          TestGGUF_Q4_K_M_parity             ✅ pass
+gguf-Q4_K_S          TestGGUF_Q4_K_S_parity             ✅ pass
+gguf-Q5_K_M          TestGGUF_Q5_K_M_parity             ✅ pass
+gguf-Q6_K            TestGGUF_Q6_K_parity               ✅ pass
+gguf-Q3_K_M          TestGGUF_Q3_K_M_parity             ✅ pass
+gguf-Q2_K            TestGGUF_Q2_K_parity               ✅ pass
+gptq                 TestGPTQ_parity                    ✅ pass
+awq                  TestAWQ_parity                     ✅ pass
+w4a8-int4            TestW4A8DecodeParity               ✅ pass
+int4-forward         TestInt4_forwardParity             ✅ pass
+tok-gemma            TestEncodeDecode_goldenParity      ✅ pass
+tok-qwen3            TestByteLevel_qwen3GoldenParity    ✅ pass
+tok-llama3           TestByteLevel_llama3GoldenParity   ✅ pass
+tok-mellum2          TestByteLevel_mellum2GoldenParity  ✅ pass
+tok-tinyllama        TestLoadGGUF_tinyllamaParity       ✅ pass
+qwen3.6-gguf-gate    TestQwen35GGUF_gate                ✅ pass
+qwen3.6-weightdiff   TestQwen35GGUF_weightDiff          ✅ pass
+qwen3.6-gate2        TestQwen35Real_gate2FullModel      ✅ pass
+deepseek-v2lite      TestDeepseekV2LiteReal_gate        ✅ pass
+deepseek-moonlight   TestDeepseekMoonlightReal_gate     ✅ pass
+deepseek-gguf        TestDeepseekGGUFReal_gate          ✅ pass
+phi3-mini-oracle     TestPhi3MiniReal_gate              ✅ pass
+phi3-gguf            TestPhi3GGUFReal_gate              ✅ pass
+llama4-scout-gguf    TestLlama4Real_gate                ✅ pass
+qwen3next-oracle     TestQwen3NextReal_oracle           SKIP - asset missing, but in neverConfirmed (NOT a blocker): 2026-09-18 — needs ~59.3GB (47.3GB int4 weights + 12.0GB KV) against this box's ~43.4GB fit-guard ceiling. It passed on this box at bd085de/2026-08-27; between then and now dfd4bfe9 (2026-09-15, M-28) priced KV from real per-layer geometry (zero for a DeltaNet/mamba/conv mixer layer, the family's actual head_dim otherwise), which moved the estimate up. This one is not a close call either way (59.3GB vs a 43.4GB ceiling, not a few GB over). The gate's own doc comment's "int4 is ~40GB and fits" only ever estimated weights and omitted KV entirely. Needs a bigger box.
+nemotron35lightning-oracle TestNemotron35LightningReal_oracle SKIP - asset missing, but in neverConfirmed (NOT a blocker): 2026-09-13 — deferred for v0.18.0; needs the ~60GB bf16 checkpoint on the Linux box, not run this release. STILL TRUE 2026-09-18: the asset has still not been pulled to this box (its SKIP was, until today, incorrectly counting as a blocker regardless of this entry — see classifyChecks' neverConfirmed check in the SKIP branch, fixed the same day this was re-confirmed).
+qwen3moe-oracle      TestQwen3MoeReal_oracle            ✅ pass
+gpt_oss              TestGptOssReal_gate                ✅ pass
+gpt_oss-logits       TestGptOssReal_logitParity         ✅ pass
+granite-gguf         TestGraniteReal_gate               ✅ pass
+granite-oracle       TestGraniteReal_oracle             ✅ pass
+laguna               TestLagunaReal_gate                ✅ pass
+laguna-oracle        TestLagunaReal_oracle              ✅ pass
+qwen25vl-real        TestQwen25VLReal_gate              ✅ pass
+qwen3vl-real         TestQwen3VLReal_gate               ✅ pass
+laguna-gguf          TestLagunaGGUF_gate                ✅ pass
+glm4moe-air          TestGlm4MoeAir_gate                ✅ pass
+cohere               TestCohereAyaReal_gate             ✅ pass
+cohere2              TestCohere2R7bReal_gate            ✅ pass
+qwen3.8-dense        TestQwen38Real_gate                ✅ pass
+qwen3.8-dense-oracle TestQwen38Real_oracle              ✅ pass
+qwen3.8-gguf         TestQwen38GGUF_gate                ✅ pass
+qwen3.8-gguf-weightdiff TestQwen38GGUF_weightDiff          ✅ pass
+smollm3-3b           TestSmolLM3_3bReal_gate            ✅ pass
+lfm2-2.6b            TestLFM2Real_gate                  ✅ pass
+mistral3-real        TestMinistral3Real_gate            ✅ pass
+spark2_5-1.7b        TestSpark25Real_gate               ✅ pass
+granite-dense-real   TestGraniteDenseReal_gate          ✅ pass
+olmo3-oracle         TestOlmo3Real_gate                 ✅ pass
+gemma12-oracle       TestGemma12Real_gate               ✅ pass
+olmo-hybrid-oracle   TestOlmoHybridReal_gate            ✅ pass
+internlm2-real       TestInternLM2_1_8bReal_gate        ✅ pass
+qwen2moe-oracle      TestQwen2MoeReal_oracle            ✅ pass
+
+-- catch-all: other *Parity / *gate tests that SKIPPED (review) --
+   skipped: TestDeltaNetTiming_gate0Split
+   skipped: TestFlint_realCheckpointParity
+   skipped: TestLoad_qkvGateUpRepackedOnlyEndToEnd
+   skipped: TestNemotron3NanoMoEReal_gate
+   skipped: TestParityManifest_merge
+   skipped: TestQwen3ASRReal_gate
+   skipped: TestSpeculativeGreedyParity_draftTarget
+   skipped: TestVoxtralReal_gate
+
+-- realckpt gates that run but are NOT required (13) --
+   TestGemma3Real_gate              pass      unregistered asset (GEMMA3_4B, not even GOINFER_-prefixed); gemma3 is required through TestGGUF_gemma3_parity + TestForward_logitParity
+   TestGemma4_26B_gate              pass      unregistered asset (GOINFER_GEMMA4_26B); gemma4 is required through TestGemma4_logitParity + TestGemma4_12B_logitParity
+   TestLlamaReal_gate               pass      unregistered asset (GOINFER_QWEN3_REAL); llama is required through TestLlama_forwardParity + TestLlama32_forwardParity
+   TestMistralReal_gate             pass      unregistered asset (GOINFER_QWEN3_REAL); mistral is required through TestMistral_forwardParity
+   TestNemotron3NanoMoEReal_gate    skip      nemotron3nano is required through TestNemotron3NanoMoE_textParity; this adds the real GGUF checkpoint
+   TestNemotron3NanoReal_oracle     skip      nemotron3nano is required through TestNemotron3NanoMoE_textParity; this adds the real bf16 checkpoint
+   TestNemotronReal_gate            pass      nemotron is required through TestNemotron_textParity; this adds the real Q8_0 GGUF checkpoint (GOINFER_NEMOTRON_GGUF)
+   TestNemotronReal_oracle          skip      nemotron is required through TestNemotron_textParity; this adds the real HF checkpoint
+   TestQwen2Real_gate               pass      unregistered asset (GOINFER_QWEN3_REAL); qwen2 is required through TestQwen2_forwardParity + TestGGUF_qwen2_parity
+   TestQwen35Real_gate1SliceParity  pass      unregistered asset (GOINFER_QWEN35_SLICE_REF); the full-model gate TestQwen35Real_gate2FullModel is required
+   TestQwen3ASRReal_gate            skip      qwen3_asr is required through the tiny gates (decoder TestQwen3ASR_tinyTextParity and TestQwen3ASR_tinyCompositionParity); this adds the real Qwen3-ASR-0.6B, whose reference needs scripts/pin_qwen3asr_real.py's output directory (GOINFER_QWEN3ASR_REF), not a plain registered asset
+   TestQwen3Real_gate               pass      unregistered asset (GOINFER_QWEN3_REAL); qwen3 is required through TestQwen3_forwardParity + TestGGUF_qwen3_parity
+   TestVoxtralReal_gate             skip      voxtral is required through the tiny gates (decoder TestVoxtral_tinyTextParity and TestVoxtral_tinyCompositionParity); this adds the real Voxtral Mini 3B, whose reference needs scripts/pin_voxtral_real.py's output directory (GOINFER_VOXTRAL_REF), not a plain registered asset
+
+  gate ledger: 93 confirmed entr(ies) — testdata/gate_ledger.json
+    FIRST-RUN (2): no confirmed prior result, so a failure here has no delta to compute — reported, never a blocker
+      TestNemotron35LightningReal_oracle
+      TestQwen3NextReal_oracle
+    CONFIRMED BEFORE THE GATE LAST CHANGED (78) — WARNING, does not block.
+      The assertion moved since the confirming commit, so the recorded value may be a confirmation of different semantics.
+      TestAWQ_parity  (confirmed at 679c9e5)
+      TestBailingHybrid_forwardParity  (confirmed at b7726cd)
+      TestCohere2R7bReal_gate  (confirmed at bcf50a49)
+      TestCohereAyaReal_gate  (confirmed at bcf50a49)
+      TestDeepseekGGUFReal_gate  (confirmed at 70be7081)
+      TestDeepseekMoonlightReal_gate  (confirmed at bcf50a49)
+      TestDeepseekV2LiteReal_gate  (confirmed at bcf50a49)
+      TestDeepseek_textParity  (confirmed at 679c9e5)
+      TestFlint_tinyForwardParity  (confirmed at 90e4d44f8)
+      TestFlint_windowBoundaryParity  (confirmed at 90e4d44f8)
+      TestForward_logitParity  (confirmed at 679c9e5)
+      TestForward_slidingWindowParity  (confirmed at 679c9e5)
+      TestGGUF_gemma3_parity  (confirmed at 679c9e5)
+      TestGGUF_qwen2_parity  (confirmed at 679c9e5)
+      TestGGUF_qwen3_parity  (confirmed at 679c9e5)
+      TestGPT2_forwardParity  (confirmed at 70be7081)
+      TestGPTQ_parity  (confirmed at 679c9e5)
+      TestGatedDeltaNet_parity  (confirmed at 70be7081)
+      TestGemma12Real_gate  (confirmed at 13c19bf7)
+      TestGemma12_forwardParity  (confirmed at 93722530)
+      TestGemma4_12B_logitParity  (confirmed at 679c9e5)
+      TestGemma4_logitParity  (confirmed at 679c9e5)
+      TestGlm4MoeAir_gate  (confirmed at eaa8bb23)
+      TestGptOssReal_gate  (confirmed at eaa8bb23)
+      TestGptOssReal_logitParity  (confirmed at eaa8bb23)
+      TestGraniteDenseReal_gate  (confirmed at bcf50a49)
+      TestGraniteDense_forwardParity  (confirmed at b7726cd)
+      TestGraniteReal_gate  (confirmed at eaa8bb23)
+      TestGraniteReal_oracle  (confirmed at 70be7081)
+      TestInt4_forwardParity  (confirmed at 7b50947a)
+      TestInternLM2_1_8bReal_gate  (confirmed at bcf50a49)
+      TestKimi_textParity  (confirmed at 679c9e5)
+      TestLFM2Real_gate  (confirmed at bcf50a49)
+      TestLagunaGGUF_gate  (confirmed at 70be7081)
+      TestLagunaReal_gate  (confirmed at eaa8bb23)
+      TestLagunaReal_oracle  (confirmed at 9ddde345)
+      TestLlama32_forwardParity  (confirmed at 679c9e5)
+      TestLlama4Real_gate  (confirmed at 70be7081)
+      TestLlama4_textParity  (confirmed at 679c9e5)
+      TestLlama_forwardParity  (confirmed at 679c9e5)
+      TestMellum2_logitParity  (confirmed at 679c9e5)
+      TestMellum2_windowParity  (confirmed at 679c9e5)
+      TestMinistral3Real_gate  (confirmed at bcf50a49)
+      TestMinistral3_forwardParity  (confirmed at b7726cd)
+      TestMistral_forwardParity  (confirmed at 679c9e5)
+      TestMixtral_forwardParity  (confirmed at 679c9e5)
+      TestNemotron3NanoMoE_textParity  (confirmed at bd085de)
+      TestNemotron_textParity  (confirmed at bd085de)
+      TestOlmo3Real_gate  (confirmed at f00fdf43)
+      TestOlmo3_forwardParity  (confirmed at b7726cd)
+      TestOlmoHybridReal_gate  (confirmed at bcf50a49)
+      TestOlmoHybrid_forwardParity  (confirmed at b7726cd)
+      TestPhi3GGUFReal_gate  (confirmed at 70be7081)
+      TestPhi3MiniReal_gate  (confirmed at bcf50a49)
+      TestPhi3_textParity  (confirmed at 679c9e5)
+      TestQwen25VLReal_gate  (confirmed at bcf50a49)
+      TestQwen2MoeReal_oracle  (confirmed at 70be7081)
+      TestQwen2Moe_forwardParity  (confirmed at 679c9e5)
+      TestQwen2_forwardParity  (confirmed at 679c9e5)
+      TestQwen35GGUF_gate  (confirmed at 70be7081)
+      TestQwen35GGUF_weightDiff  (confirmed at 70be7081)
+      TestQwen35Real_gate2FullModel  (confirmed at 70be7081)
+      TestQwen35_forwardParity  (confirmed at 679c9e5)
+      TestQwen38GGUF_gate  (confirmed at 1de75952)
+      TestQwen38GGUF_weightDiff  (confirmed at 2732e75b)
+      TestQwen38Real_gate  (confirmed at eaa8bb23)
+      TestQwen38Real_oracle  (confirmed at 70be7081)
+      TestQwen3ASR_tinyCompositionParity  (confirmed at 2083e745)
+      TestQwen3ASR_tinyTextParity  (confirmed at 2083e745)
+      TestQwen3MoeReal_oracle  (confirmed at 70be7081)
+      TestQwen3Moe_forwardParity  (confirmed at b7726cd)
+      TestQwen3VLReal_gate  (confirmed at 7ee05f0a)
+      TestQwen3_forwardParity  (confirmed at 679c9e5)
+      TestSmolLM3_3bReal_gate  (confirmed at bcf50a49)
+      TestSmolLM3_forwardParity  (confirmed at b7726cd)
+      TestSpark25Real_gate  (confirmed at bcf50a49)
+      TestVoxtral_tinyCompositionParity  (confirmed at 93f4ab0e)
+      TestVoxtral_tinyTextParity  (confirmed at 93f4ab0e)
+== 2 COVERAGE GAP(S): required gates whose asset has never been built ==
+   Reported, not counted as blockers. No invocation can clear them -- only building the
+   asset can. A permanent blocker is not a gate, it is an override habit.
+== 7bc339c77: ALL REQUIRED GATES GREEN (+2 coverage gap) ==
+full log: /home/francis/goinfer-logs/relgate-2026-11-28/parity/gate_parity___decoder____tokenizer.json
+full log: /home/francis/goinfer-logs/relgate-2026-11-28/parity/gate_parity_realckpt_real-model_gates.json
+
+  record: /home/francis/goinfer-logs/relgate-2026-11-28/records/parity-20261129T044518Z-7bc339c7.json (commit it with the release; `gate release` reads it)

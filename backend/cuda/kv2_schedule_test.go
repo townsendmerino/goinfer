@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // G3-C, schedule independence on a CUDA resident through Generate (docs/measurements/kv2-cuda-2026-10-15.md): three
@@ -216,13 +217,11 @@ func kv2Schedules(t *testing.T, s *kv2Sched) {
 				idsA = append(idsA, <-chA)
 			}
 			var wg sync.WaitGroup
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for id := range chA {
 					idsA = append(idsA, id)
 				}
-			}()
+			})
 			chB, gB := g.m.Generate(context.Background(), s.first(1), s.maxTok, s.sp)
 			var idsB []int
 			for id := range chB {
@@ -277,6 +276,7 @@ func TestKV2_scheduleIndependence_tiny(t *testing.T) {
 }
 
 func TestKV2_scheduleIndependence_real1p5B(t *testing.T) {
+	testgate.RequireMeasure(t)
 	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
 		t.Skip("set GOINFER_HEAVY_TESTS=1 (loads the 1.5B)")
 	}

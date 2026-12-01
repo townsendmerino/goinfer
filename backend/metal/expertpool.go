@@ -4,8 +4,8 @@ package metal
 
 import (
 	"fmt"
-	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"io"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -13,7 +13,9 @@ import (
 	"unsafe"
 
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
 )
 
 // expertSlot is a view of one slot of an expertPool: .At()-offset Buffers onto the pool's contiguous per-field buffers,
@@ -101,6 +103,9 @@ type expertPool struct {
 	// thread and read in the background (prefetchAsync); finishPrefetch, which ensureResidentBatch runs first, waits for
 	// the reads and only then marks them resident, so the GPU never reads a slot still being written.
 	prefetchWG      sync.WaitGroup
+	prefetchMu      sync.Mutex
+	prefetchPanic   any
+	prefetchStack   []byte
 	prefetchPending []prefetchSlot
 	prefetchLive    map[int]bool // prefetched experts not yet asked for: a later hit on one counts in prefetchHits
 	prefetched      int          // experts prefetched
@@ -176,7 +181,7 @@ func preadFull(fd int, db []byte, off int64) error {
 
 // scaleFileOffset returns where an f16 scale slice lies in m's .giw mapping, if it does. It views the slice's
 // bytes without copying; MmapByteOffset is pointer arithmetic and touches no page.
-func scaleFileOffset(m *decoder.Model, s []uint16) (int64, bool) {
+func scaleFileOffset(m residentModel, s []uint16) (int64, bool) {
 	if len(s) == 0 {
 		return 0, false
 	}
@@ -265,10 +270,7 @@ func (p *expertPool) ensureResident(e int) expertSlot {
 	return sv
 }
 
-// ensureResidentBatch is ensureResident over a whole layer's routed top-k at once: slot selection and eviction
-// bookkeeping run SEQUENTIALLY first (the LRU/where/slotExpert state is not safe for concurrent mutation, and two misses
-// in one batch must never get the same slot), then the staging I/O for every miss runs CONCURRENTLY (pread on a shared fd
-// is positional and the mmap byte-copy spans are disjoint, so nothing needs serializing).
+// ensureResidentBatch is ensureResident over a whole layer's routed top-k at once: claimBatch, then stageClaimed.
 //
 // A duplicate id within one call resolves to the SAME already-picked slot rather than staging twice or racing two
 // goroutines over one slot's buffers.
@@ -277,6 +279,20 @@ func (p *expertPool) ensureResident(e int) expertSlot {
 // the I/O within one call is parallel, on the single host goroutine that owns this pool.
 // History: docs/code-notes/metal.md#ensureResidentBatch.
 func (p *expertPool) ensureResidentBatch(ids []int) []expertSlot {
+	claim := p.claimBatch(ids)
+	p.stageClaimed(claim)
+	out := make([]expertSlot, len(ids))
+	for i, s := range claim.Slots {
+		out[i] = p.slotView(s)
+	}
+	return out
+}
+
+// claimBatch is ensureResidentBatch's bookkeeping, with no I/O: it waits for any prefetch, then resolves every id to a slot
+// SEQUENTIALLY (the LRU/where/slotExpert state is not safe for concurrent mutation, and two misses in one batch must never
+// get the same slot), a miss evicting the least recent. A hit's slot holds its expert already; a miss's slot holds stale
+// bytes, and is not in where, until stageClaimed reads it in. claim.Misses are in route order.
+func (p *expertPool) claimBatch(ids []int) moecache.BatchClaim {
 	p.finishPrefetch()
 	for _, e := range ids {
 		if p.prefetchLive[e] {
@@ -284,93 +300,75 @@ func (p *expertPool) ensureResidentBatch(ids []int) []expertSlot {
 			delete(p.prefetchLive, e)
 		}
 	}
-	out := make([]expertSlot, len(ids))
-	type miss struct{ idx, expert, slot int }
-	var misses []miss
-	seen := make(map[int]int, len(ids))     // expert id -> slot, for a duplicate id within this call
-	claimed := make(map[int]bool, len(ids)) // slot -> claimed by a miss earlier in THIS batch
-	for i, e := range ids {
-		if s, ok := seen[e]; ok {
-			// A repeat of an id already resolved earlier in this batch counts as a hit even if its first occurrence was a miss (two
-			// sequential ensureResident calls would see the second find it resident). Never double-stage: the first occurrence's miss
-			// entry is what the WaitGroup below waits on.
-			p.hits++
-			out[i] = p.slotView(s)
-			continue
+	claim, nextLRU := moecache.ClaimBatch(ids, p.slotExpert, p.where, p.lru)
+	p.lru = nextLRU
+	p.hits += claim.Hits
+	p.coldStarts += claim.ColdStarts
+	p.evictions += claim.Evictions
+	if expertPoolDefect == 1 {
+		for _, s := range claim.EvictedSlots {
+			p.markEvicted(s)
 		}
-		if s, ok := p.where[e]; ok {
-			p.hits++
-			p.touch(s)
-			out[i] = p.slotView(s)
-			seen[e] = s
-			continue
-		}
-		s := p.pickSlot()
-		if claimed[s] {
-			// Out of contract: more DISTINCT misses in one batch than the pool has slots, so pickSlot's eviction fallback landed on a
-			// slot a miss earlier in this batch already claimed; staging both would race two goroutines over one buffer and leave
-			// p.where pointing two experts at one slot. newExpertPool requires N >= the router's top-k to make this unreachable (ids is
-			// one layer's top-k); a caller that violates it gets a loud panic, not silent corruption.
-			panic(fmt.Sprintf("metal expertpool: batch of %d distinct experts exceeds this pool's "+
-				"%d slots (id %d re-picked slot %d) — the caller must ensure N >= top-k", len(ids), len(p.slotExpert), e, s))
-		}
-		claimed[s] = true
-		if old := p.slotExpert[s]; old >= 0 {
-			delete(p.where, old)
-			p.evictions++
-			if expertPoolDefect == 1 {
-				p.markEvicted(s)
-			}
-		} else {
-			p.coldStarts++
-		}
-		if p.distinctExperts == nil {
-			p.distinctExperts = make(map[int]bool)
-		}
-		p.distinctExperts[e] = true
-		// Claim AND touch the slot now, not after staging: pickSlot's eviction fallback reads p.lru's tail, so deferring touch()
-		// would leave p.lru at the pre-batch ordering while slotExpert shows every claimed slot occupied, and a later miss in this
-		// batch could evict a slot another miss already claimed or index p.lru out of range. touch() depends only on the slot
-		// index, not on staged content, so doing it early changes no eviction order.
-		p.slotExpert[s] = e
-		p.touch(s)
-		seen[e] = s
-		misses = append(misses, miss{i, e, s})
 	}
+	return claim
+}
 
-	if len(misses) > 0 {
-		var wg sync.WaitGroup
-		var mu sync.Mutex
-		var fetchNanos int64
-		wg.Add(len(misses))
-		for _, ms := range misses {
-			go func(ms miss) {
-				defer wg.Done()
-				t0 := time.Now()
-				p.stageInto(ms.expert, ms.slot)
-				d := time.Since(t0).Nanoseconds()
-				mu.Lock()
-				fetchNanos += d
-				mu.Unlock()
-			}(ms)
-		}
-		wg.Wait()
-		p.fetchNanos += fetchNanos
-		// stageNanos is the wall-clock paging-traffic penalty term (ensureResident's own comment); under concurrent staging the sum
-		// of fetchNanos is an upper bound on the WaitGroup's span and keeps the unit consistent with the sequential path.
-		p.stageNanos += fetchNanos
-		if p.stagePread != nil {
-			p.preads += len(misses)
-		}
-		p.stages += len(misses)
-		for _, ms := range misses {
-			// where[] is populated only after staging completes, so "resident" means "holds the right bytes", not "claimed" (this pool
-			// has one caller, per ensureResident). touch() already ran in the claiming loop above.
-			p.where[ms.expert] = ms.slot
-			out[ms.idx] = p.slotView(ms.slot)
-		}
+// stageClaimed reads claim's misses into their slots CONCURRENTLY (pread on a shared fd is positional and the mmap byte-copy
+// spans are disjoint, so nothing needs serializing) and marks them resident. The GPU may be reading other slots of this pool
+// meanwhile, never a missed one: claimBatch gave each miss a slot no hit of the batch holds.
+func (p *expertPool) stageClaimed(claim moecache.BatchClaim) {
+	if len(claim.Misses) == 0 {
+		return
 	}
-	return out
+	if p.distinctExperts == nil {
+		p.distinctExperts = make(map[int]bool)
+	}
+	for _, ms := range claim.Misses {
+		p.distinctExperts[ms.Expert] = true
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var fetchNanos int64
+	var stagePanic any
+	var stageStack []byte
+	for _, ms := range claim.Misses {
+		wg.Go(func() {
+			defer func() {
+				if r := recover(); r != nil {
+					st := debug.Stack()
+					mu.Lock()
+					if stagePanic == nil {
+						stagePanic = r
+						stageStack = st
+					}
+					mu.Unlock()
+				}
+			}()
+			t0 := time.Now()
+			p.stageInto(ms.Expert, ms.Slot)
+			d := time.Since(t0).Nanoseconds()
+			mu.Lock()
+			fetchNanos += d
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	if stagePanic != nil {
+		for _, ms := range claim.Misses {
+			p.slotExpert[ms.Slot] = -1
+		}
+		logs.Warnf("metal expertpool: staging worker panicked: %v\n%s", stagePanic, stageStack)
+		panic(stagePanic)
+	}
+	p.fetchNanos += fetchNanos
+	p.stageNanos += fetchNanos
+	if p.stagePread != nil {
+		p.preads += len(claim.Misses)
+	}
+	p.stages += len(claim.Misses)
+	for _, ms := range claim.Misses {
+		p.where[ms.Expert] = ms.Slot
+	}
 }
 
 // expertPoolDefect plants the expert pool's defects; 0 in
@@ -446,11 +444,40 @@ func (p *expertPool) prefetchAsync(ids []int) {
 		p.prefetchPending = append(p.prefetchPending, prefetchSlot{e, s})
 	}
 	for _, ps := range p.prefetchPending {
-		p.prefetchWG.Add(1)
-		go func(ps prefetchSlot) {
-			defer p.prefetchWG.Done()
+		p.prefetchWG.Go(func() {
+			defer func() {
+				if r := recover(); r != nil {
+					st := debug.Stack()
+					p.prefetchMu.Lock()
+					if p.prefetchPanic == nil {
+						p.prefetchPanic = r
+						p.prefetchStack = st
+					}
+					p.prefetchMu.Unlock()
+				}
+			}()
 			p.stageInto(ps.expert, ps.slot)
-		}(ps)
+		})
+	}
+}
+
+// drainPrefetch waits for any in-flight background prefetch reads without marking slots resident.
+// Close and abort recovery call it before releasing pool buffers or closing the pread fd; a programming bug
+// (runtime.Error) from a prefetch worker is still re-panicked rather than silently discarded.
+func (p *expertPool) drainPrefetch() {
+	if len(p.prefetchPending) == 0 {
+		return
+	}
+	p.prefetchWG.Wait()
+	for _, ps := range p.prefetchPending {
+		p.slotExpert[ps.slot] = -1
+	}
+	p.prefetchPending = p.prefetchPending[:0]
+	pan, stack := p.prefetchPanic, p.prefetchStack
+	p.prefetchPanic, p.prefetchStack = nil, nil
+	if pan != nil {
+		logs.Warnf("metal expertpool: prefetch worker panicked: %v\n%s", pan, stack)
+		mem.RepanicBug(pan)
 	}
 }
 
@@ -462,6 +489,16 @@ func (p *expertPool) finishPrefetch() {
 	t0 := time.Now()
 	p.prefetchWG.Wait()
 	p.stageNanos += time.Since(t0).Nanoseconds() // the part of the reads the caller still waited for
+	if pan := p.prefetchPanic; pan != nil {
+		stack := p.prefetchStack
+		p.prefetchPanic, p.prefetchStack = nil, nil
+		for _, ps := range p.prefetchPending {
+			p.slotExpert[ps.slot] = -1
+		}
+		p.prefetchPending = p.prefetchPending[:0]
+		logs.Warnf("metal expertpool: prefetch worker panicked: %v\n%s", pan, stack)
+		panic(pan)
+	}
 	if p.prefetchLive == nil {
 		p.prefetchLive = map[int]bool{}
 	}
@@ -482,23 +519,10 @@ func (p *expertPool) finishPrefetch() {
 
 // pickSlot returns a free slot if one exists, else the least-recently-used slot (lru tail).
 func (p *expertPool) pickSlot() int {
-	for s, e := range p.slotExpert {
-		if e < 0 {
-			return s
-		}
-	}
-	return p.lru[len(p.lru)-1]
+	return moecache.PickSlot(p.slotExpert, p.lru)
 }
 
-// touch moves slot s to the MRU front of the LRU list (fresh slice — an in-place p.lru[:0] filter
-// would overwrite lru[0] before the loop reads it).
+// touch moves slot s to the MRU front of the LRU list.
 func (p *expertPool) touch(s int) {
-	out := make([]int, 0, len(p.lru)+1)
-	out = append(out, s)
-	for _, x := range p.lru {
-		if x != s {
-			out = append(out, x)
-		}
-	}
-	p.lru = out
+	p.lru = moecache.TouchSlot(p.lru, s)
 }

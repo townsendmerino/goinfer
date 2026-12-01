@@ -120,14 +120,13 @@ func BenchmarkPrefillInt4(b *testing.B) {
 	}
 	b.Logf("canBatchN(%d)=%v", L, m.canBatchN(L))
 
-	vocab := m.w.arch.VocabSize
+	vocab := m.w.Arch.VocabSize
 	prompt := make([]int, L)
 	for i := range prompt {
 		prompt[i] = (i*131 + 7) % vocab
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		cache := m.NewCache(L + 4)
 		if _, err := m.prefillLogits(context.Background(), prompt, cache); err != nil {
 			b.Fatalf("prefill: %v", err)

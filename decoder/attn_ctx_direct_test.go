@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"math"
 	"os"
 	"testing"
@@ -59,22 +60,22 @@ func runCtxCase(t *testing.T, c ctxCase) string {
 	} else {
 		t.Setenv("GOINFER_ATTN_GROUPED", "0")
 	}
-	arch := &Architecture{NumHeads: c.nH, NumKVHeads: c.nKV, HeadDim: c.hd, AttnScale: 1 / math.Sqrt(float64(c.hd))}
+	arch := &darch.Architecture{NumHeads: c.nH, NumKVHeads: c.nKV, HeadDim: c.hd, AttnScale: 1 / math.Sqrt(float64(c.hd))}
 	cache, q := syntheticDecodeCache(t, arch, c.nKeys, int64(c.nH*1000+c.hd))
 	hd := c.hd
 	group := c.nH / c.nKV
 	pool := make([]headWorkerScratch, c.workers)
 	for i := range pool {
 		pool[i] = headWorkerScratch{
-			qh: make([]float32, hd), ch: make([]float32, hd),
-			scores:      make([]float32, c.nKeys),
-			avAcc:       make([]float64, hd),
-			groupScores: make([]float32, c.nKeys*group),
-			groupCtx:    make([]float32, hd*group),
-			groupAvAcc:  make([]float64, hd*group),
+			QH: make([]float32, hd), CH: make([]float32, hd),
+			Scores:      make([]float32, c.nKeys),
+			AvAcc:       make([]float64, hd),
+			GroupScores: make([]float32, c.nKeys*group),
+			GroupCtx:    make([]float32, hd*group),
+			GroupAvAcc:  make([]float64, hd*group),
 		}
 	}
-	pool[0].groupScoresCombined = make([]float32, c.nKeys*c.nKV*group)
+	pool[0].GroupScoresCombined = make([]float32, c.nKeys*c.nKV*group)
 	ctx := make([]float32, c.nH*hd)
 	for i := range ctx { // poison: every element must be written by the kernel, whichever path wrote it
 		ctx[i] = float32(math.NaN())

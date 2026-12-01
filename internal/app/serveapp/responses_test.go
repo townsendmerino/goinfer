@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -201,7 +202,7 @@ func TestServe_responses(t *testing.T) {
 // M-18) would answer a call the reconstructed conversation never shows: user → assistant("") → tool(result).
 // No model or HTTP server needed: maybeStore and its store are plain Go values.
 func TestMaybeStore_preservesToolCallsForPreviousResponseID(t *testing.T) {
-	s := &server{responses: newResponseStore(8)}
+	s := &server{serverStores: serverStores{responses: newResponseStore(8)}}
 	tc := apiToolCall{ID: "call_1", Type: "function"}
 	tc.Function.Name = "get_weather"
 	tc.Function.Arguments = `{"city":"nyc"}`
@@ -209,11 +210,11 @@ func TestMaybeStore_preservesToolCallsForPreviousResponseID(t *testing.T) {
 	s.maybeStore(true, "resp_1", "m", []chatMessage{{Role: "user", Content: rawStr("weather in nyc?")}},
 		"", "", []apiToolCall{tc})
 
-	entry := s.responses.get("resp_1")
+	entry := s.responses.Get("resp_1")
 	if entry == nil {
 		t.Fatal("maybeStore did not store an entry")
 	}
-	last := entry.messages[len(entry.messages)-1]
+	last := entry.Messages[len(entry.Messages)-1]
 	if last.Role != "assistant" {
 		t.Fatalf("stored last message role = %q, want assistant", last.Role)
 	}
@@ -229,7 +230,7 @@ func TestMaybeStore_preservesToolCallsForPreviousResponseID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := append(append([]chatMessage(nil), entry.messages...), contMsgs...)
+	full := slices.Concat(entry.Messages, contMsgs)
 	if len(full) < 2 {
 		t.Fatal("reconstructed conversation is too short to check")
 	}
@@ -262,7 +263,7 @@ func TestRespondTools_callsMaybeStoreWithTheToolCalls(t *testing.T) {
 		j = len(body) - i
 	}
 	fn := body[i : i+j]
-	if !strings.Contains(fn, "s.maybeStore(store, id, lm.name, messages, lead, gr.think.reasoningText(), toolCalls)") {
+	if !strings.Contains(fn, "s.maybeStore(store, id, lm.name, messages, lead, gr.think.ReasoningText(), toolCalls)") {
 		t.Error("respondTools no longer calls maybeStore with toolCalls — a tool-calling turn " +
 			"would again store no ToolCalls, breaking previous_response_id continuity (V-18)")
 	}

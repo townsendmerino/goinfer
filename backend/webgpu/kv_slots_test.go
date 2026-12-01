@@ -475,6 +475,38 @@ func TestDarwinKVSlots(t *testing.T) {
 	}
 }
 
+// TestHeadroomChunks: the headroom probe asks for webgpuSlotHeadroom in buffers no larger than the device's largest single
+// buffer, so an adapter whose maxBufferSize is below the headroom (llvmpipe's 128 MiB) measures free memory rather than
+// refusing every further slot, and the chunks always add up to the headroom asked for.
+func TestHeadroomChunks(t *testing.T) {
+	const mib = uint64(1 << 20)
+	for _, tc := range []struct {
+		total, maxBuf uint64
+		want          []uint64
+	}{
+		{384 * mib, 128 * mib, []uint64{128 * mib, 128 * mib, 128 * mib}},
+		{384 * mib, 100 * mib, []uint64{100 * mib, 100 * mib, 100 * mib, 84 * mib}},
+		{384 * mib, 2048 * mib, []uint64{384 * mib}},
+		{384 * mib, 384 * mib, []uint64{384 * mib}},
+		{384 * mib, 0, []uint64{384 * mib}}, // no limit read: one buffer, as before
+	} {
+		got := headroomChunks(tc.total, tc.maxBuf)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("headroomChunks(%d MiB, %d MiB) = %v, want %v", tc.total/mib, tc.maxBuf/mib, got, tc.want)
+		}
+		var sum uint64
+		for _, c := range got {
+			if tc.maxBuf > 0 && c > tc.maxBuf {
+				t.Errorf("headroomChunks(%d MiB, %d MiB): chunk %d over the device's largest buffer", tc.total/mib, tc.maxBuf/mib, c)
+			}
+			sum += c
+		}
+		if sum != tc.total {
+			t.Errorf("headroomChunks(%d MiB, %d MiB) sums to %d, want %d", tc.total/mib, tc.maxBuf/mib, sum, tc.total)
+		}
+	}
+}
+
 // TestSlotsGranted is G-WS1's table: slotsGranted is
 // darwinKVSlots on darwin, every slot on a discrete GPU with no figure, and the headroom rule with one; slotsBeforeContextOn leaves a
 // discrete GPU's context alone and prices darwin's as ctxWhereSlotsFit over darwinKVSlots does.
@@ -916,7 +948,7 @@ func TestLedger_webgpuAgreesWithRegistry(t *testing.T) {
 	u, held := rd.c.Ledger().Usage(), rd.c.BuffersHeld()
 	vram := "unread"
 	if out, err := exec.Command("nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits").Output(); err == nil {
-		for _, ln := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		for ln := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 			if f := strings.Split(ln, ", "); len(f) == 2 && f[0] == strconv.Itoa(os.Getpid()) {
 				vram = f[1] + " MiB"
 			}
@@ -965,7 +997,7 @@ func countedDecode(t *testing.T, m *decoder.Model, rd *residentDecoder, id, pos 
 		lg, e = rd.Forward(m.EmbedResidentForTest(id), pos)
 		return e
 	})
-	return r, append([]float32(nil), lg...)
+	return r, slices.Clone(lg)
 }
 
 // countedWork runs work on rd counted into a fresh counter, as one token of the decode phase.
@@ -1036,7 +1068,7 @@ func TestCost_webgpuDecodeExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	off = append([]float32(nil), off...)
+	off = slices.Clone(off)
 	_, on := countedDecode(t, m, rd, 9, 4)
 	for i := range on {
 		if math.Float32bits(on[i]) != math.Float32bits(off[i]) {

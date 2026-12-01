@@ -5,117 +5,26 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
 
-// prefillLogitsGemma4VL sequentially prefills a Gemma 4 multimodal prompt (ids with a run of imgLen image-placeholder
-// ids at [imgPos, imgPos+imgLen)) and returns the last-position logits.
-//
-// Unlike prefillLogitsVL and prefillLogitsQwenVL, this walks ids one token at a time via the Gemma 4 program walk and
-// runLayersFromEmbedPLE: Gemma 4's program has no batched causal walk (the batched walker declines its operations, and its
-// batched twin serves only the bidirectional spans). That is exact for a checkpoint that ships
-// use_bidirectional_attention="" (the E-models, docs/multimodal.md, the Gemma 4 vision entry): the reference attends to the image block
-// strictly causally too, so a sequential per-position walk is that forward. A checkpoint with
-// use_bidirectional_attention="vision" needs the batched, blockwise-masked forward
-// (prefillLogitsGemma4VLBidirectional); GenerateGemma4VL dispatches, and this function is never called for a
-// "vision"-mode checkpoint.
 func (m *Model) prefillLogitsGemma4VL(ctx context.Context, ids []int, imageEmbeds []float32, imgPos, imgLen int, cache *KVCache) ([]float32, error) {
 	return m.prefillLogitsGemma4VLSpans(ctx, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, cache)
 }
 
-// prefillLogitsGemma4VLSpans is prefillLogitsGemma4VL for several images: every span's rows, concatenated in span
-// order in imageEmbeds, replace that span's placeholders.
 func (m *Model) prefillLogitsGemma4VLSpans(ctx context.Context, ids []int, imageEmbeds []float32, spans []ImageSpan, cache *KVCache) ([]float32, error) {
-	arch := m.w.arch
-	if arch.gemma4 == nil {
-		return nil, fmt.Errorf("decoder: prefillLogitsGemma4VL called on a non-gemma4 model")
-	}
-	hidden := arch.HiddenDim
-	if err := checkImageSpans(spans, len(ids), imageEmbeds, hidden); err != nil {
-		return nil, err
-	}
-	padID := arch.gemma4.PadTokenID
-	var h []float32
-	var err error
-	for i, id := range ids {
-		if err = ctx.Err(); err != nil {
-			return nil, err
-		}
-		if r, in := imageSpanRow(spans, i); in {
-			off := r * hidden
-			// runLayersFromEmbedPLE names this case: a multimodal caller substitutes a projected embedding for the token-id
-			// lookup, and pleTokenID must be the checkpoint's pad_token_id, not the placeholder's own id, because the reference
-			// substitutes the PAD token's embedding at every image position before computing PLE's token-identity term. The feature
-			// row is used as is, with no embed_scale: that scaling is the Gemma 4 program walk's job for a real token embedding, and a
-			// tower's projected output is already in the target embedding space.
-			row := append([]float32(nil), imageEmbeds[off:off+hidden]...)
-			h, err = m.runLayersFromEmbedPLE(row, padID, cache)
-		} else {
-			h, err = m.runLayers(id, cache)
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	return m.logitsFromHidden(h, cache), nil
+	e := m.cpuEngine()
+	return vlprep.PrefillGemma4VLSpans(ctx, &e, ids, imageEmbeds, spans, m.cpuCache(cache))
 }
 
-// prefillLogitsGemma4VLBidirectional is prefillLogitsGemma4VL's batched twin for checkpoints with
-// use_bidirectional_attention: "vision": a query position inside the image or audio block must see later block
-// positions too, which a sequential per-token walk can never provide (their K/V do not exist yet when an earlier
-// position is processed). See runLayersGemma4FromEmbedN (forward_gemma4_batched.go) for the batched forward and
-// gemma4BatchRange for the masking primitive and its correctness proof.
 func (m *Model) prefillLogitsGemma4VLBidirectional(ctx context.Context, ids []int, imageEmbeds []float32, imgPos, imgLen int, cache *KVCache) ([]float32, error) {
 	return m.prefillLogitsGemma4VLBidirectionalSpans(ctx, ids, imageEmbeds, []ImageSpan{{Pos: imgPos, Len: imgLen}}, cache)
 }
 
-// prefillLogitsGemma4VLBidirectionalSpans is prefillLogitsGemma4VLBidirectional for several images: each span is its
-// own bidirectional block (gemma4BatchRange).
 func (m *Model) prefillLogitsGemma4VLBidirectionalSpans(ctx context.Context, ids []int, imageEmbeds []float32, spans []ImageSpan, cache *KVCache) ([]float32, error) {
-	arch := m.w.arch
-	if arch.gemma4 == nil {
-		return nil, fmt.Errorf("decoder: prefillLogitsGemma4VLBidirectional called on a non-gemma4 model")
-	}
-	hidden := arch.HiddenDim
-	if err := checkImageSpans(spans, len(ids), imageEmbeds, hidden); err != nil {
-		return nil, err
-	}
-	// Passes of prefillChunkRows rows, cut outside the image blocks: each pass embeds its own rows, with the raw projected
-	// features (no embed scale) spliced in. A capture or a speculative tree keeps one pass.
-	n, C := len(ids), len(ids)
-	if cache.captureLayers == nil && !cache.subCapture && cache.treeRowPos == nil && cache.treeMask == nil {
-		C = prefillChunkRows
-	}
-	blocks, start := imageSpanBlocks(spans), cache.Pos()
-	var buf, hLast []float32
-	for c0, i := 0, 0; c0 < n; i++ {
-		c1 := cutOutsideBlocks(blocks, start, c0, min(c0+C, n))
-		if i == 1 {
-			cache.reserveRows(max(start+n, cache.planRows) - cache.Pos()) // the first pass taught the cache each layer's width
-			if prefillChunkDone != nil {
-				prefillChunkDone(-1)
-			}
-		}
-		if cap(buf) < (c1-c0)*hidden {
-			buf = make([]float32, (c1-c0)*hidden)
-		}
-		h := m.embedNInto(buf[:(c1-c0)*hidden], ids[c0:c1])
-		spliceImageSpansRange(h, spans, imageEmbeds, hidden, c0, c1)
-		atomic.AddInt64(&prefillPasses, 1)
-		var err error
-		if hLast, err = m.runLayersGemma4FromEmbedN(ctx, h, ids[c0:c1], spans, cache); err != nil {
-			return nil, err
-		}
-		if prefillChunkDone != nil {
-			prefillChunkDone(i)
-		}
-		c0 = c1
-	}
-	t0 := costStart(cache)
-	lg := m.logitsFromNormed(hLast, cache) // the walker applied the head's norm
-	if cache.cost != nil {
-		m.countHead(cache, 1, t0)
-	}
-	return lg, nil
+	e := m.cpuEngine()
+	return vlprep.PrefillGemma4VLBidirectionalSpans(ctx, &e, ids, imageEmbeds, spans, m.cpuCache(cache))
 }
 
 // GenerateGemma4VL streams a continuation for a Gemma 4 multimodal prompt, in the shape of GenerateVL and
@@ -157,7 +66,7 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 			return
 		}
 		bidirectional := m.w.Cfg.UseBidirectionalAttention != ""
-		eModel := gemma4IsEModel(m.w.arch)
+		eModel := gemma4IsEModel(m.w.Arch)
 		// An E-model's or a bidirectional checkpoint's image turn prefills on the resident when the backend takes it, from the
 		// rows the CPU path would run (gemma4VLResidentPrefill). A decline falls through to the CPU prefill and upload below,
 		// unchanged.
@@ -187,7 +96,7 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 			// engaging) forgets unconditionally, as in GenerateVL's upload bridge.
 			defer func() {
 				if !committed {
-					m.residentForgetIDsIn(kvScopeOf(ctx))
+					m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 				}
 				atomic.StoreInt32(&m.resBusy, 0)
 			}()
@@ -219,7 +128,7 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 			// Commit the image block the way GenerateVL and GenerateQwenVL do, so residentReuseLen's prefix scan has something to
 			// key a later turn's reuse check on, instead of a plain id comparison that Gemma 4's content-independent soft-token ids
 			// can satisfy by coincidence.
-			m.residentCommitIDs(ids, generated, residentImageBlocksOf(spans), nil)
+			m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
 			committed = true
 		}
 	})
@@ -236,9 +145,12 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 		return false
 	}
 	var prefill func(rows [][]float32) ([]float32, error)
-	build := m.gemma4EModelImageRowsSpans
+	build := func(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
+		e := m.cpuEngine()
+		return vlprep.Gemma4EModelImageRows(m.w.Arch, m.BackendView().EmbedLen(), e.Gemma4PLEInputs, m.embedResident, ids, feats, spans, m.seams.vlRowsDefect)
+	}
 	if m.w.Cfg.UseBidirectionalAttention != "" {
-		if !canStep(m.resident, stepBatch{Pass: passRows, In: inSpans, Emb: stepProbe}) || gemma4IsEModel(m.w.arch) {
+		if !canStep(m.resident, stepBatch{Pass: passRows, In: inSpans, Emb: stepProbe}) || gemma4IsEModel(m.w.Arch) {
 			return false
 		}
 		blocks := imageSpanBlocks(spans)
@@ -246,7 +158,9 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 			sr, err := m.step(stepBatch{Pass: passRows, Ctx: ctx, In: inSpans, Emb: rows, Spans: blocks})
 			return sr.Logits, err
 		}
-		build = m.gemma4BidirImageRowsSpans
+		build = func(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
+			return vlprep.Gemma4BidirImageRows(m.w.Arch, m.program().Embed.Scale, m.embedN, ids, feats, spans, m.seams.vlRowsDefect)
+		}
 	} else {
 		if !canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) {
 			return false
@@ -264,8 +178,8 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 		atomic.StoreInt32(&m.resBusy, 0)
 		return false
 	}
-	m.residentForgetIDsIn(kvScopeOf(ctx)) // the prefill overwrites the resident cache from position 0
-	m.residentWritesFromZero()
+	m.resHost().ForgetIDsIn(kvScopeOf(ctx)) // the prefill overwrites the resident cache from position 0
+	m.resHost().WritesFromZero()
 	logits, err := prefill(rows)
 	if err != nil {
 		atomic.StoreInt32(&m.resBusy, 0)
@@ -289,107 +203,10 @@ func (m *Model) gemma4VLResidentPrefill(ctx context.Context, out chan<- int, g *
 		return l, err
 	})
 	if g.err == nil {
-		m.residentCommitIDs(ids, generated, residentImageBlocksOf(spans), nil)
+		m.resHost().CommitIDs(ids, generated, residentImageBlocksOf(spans), 0)
 	} else {
-		m.residentForgetIDsIn(kvScopeOf(ctx))
+		m.resHost().ForgetIDsIn(kvScopeOf(ctx))
 	}
 	atomic.StoreInt32(&m.resBusy, 0)
 	return true
 }
-
-// gemma4ResidentMediaRow is the resident row for one image or audio position of a Gemma 4 E-model: the projected
-// feature, unscaled (as the CPU's prefillLogitsGemma4VL splices it), then for an E-model the PLE inputs from PAD's token
-// identity (as runLayersFromEmbedPLE computes them).
-func (m *Model) gemma4ResidentMediaRow(feature []float32) []float32 {
-	hidden := m.w.arch.HiddenDim
-	row := make([]float32, m.BackendView().EmbedLen())
-	copy(row[:hidden], feature)
-	if len(row) > hidden {
-		m.gemma4PLEInputs(row[:hidden], m.w.arch.gemma4.PadTokenID, row[hidden:])
-	}
-	return row
-}
-
-// gemma4EModelImageRowsSpans builds the resident rows of an E-model image prompt (any number of images): a text
-// position's row is embedResident's ([h || PLE]); an image position's is gemma4ResidentMediaRow of its projected
-// feature. It checks the image run against the prompt and the feature count, and returns an error (a decline) rather
-// than slice out of range. gemma4VLRowsDefectForTest plants defects here for the tests that prove the gate can fail.
-func (m *Model) gemma4EModelImageRowsSpans(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
-	arch := m.w.arch
-	if arch.gemma4 == nil {
-		return nil, fmt.Errorf("decoder: gemma4EModelImageRows on a non-gemma4 model")
-	}
-	hidden := arch.HiddenDim
-	if err := checkImageSpans(spans, len(ids), feats, hidden); err != nil {
-		return nil, err
-	}
-	rows := make([][]float32, len(ids))
-	for i, id := range ids {
-		r, in := imageSpanRow(spans, i)
-		if !in || gemma4VLRowsDefectForTest == 4 {
-			rows[i] = m.embedResident(id)
-			continue
-		}
-		f := feats[r*hidden : (r+1)*hidden]
-		switch gemma4VLRowsDefectForTest {
-		case 1: // planted: the placeholder's own id instead of the pad id
-			row := make([]float32, m.BackendView().EmbedLen())
-			copy(row[:hidden], f)
-			m.gemma4PLEInputs(row[:hidden], id, row[hidden:])
-			rows[i] = row
-		case 2: // planted: the feature scaled like a token embedding
-			sc := float32(1)
-			if e := arch.EmbedScale; e != 0 && e != 1 {
-				sc = float32(e)
-			}
-			g := make([]float32, hidden)
-			for k := range g {
-				g[k] = f[k] * sc
-			}
-			rows[i] = m.gemma4ResidentMediaRow(g)
-		case 3: // planted: the PLE tail left zero
-			row := m.gemma4ResidentMediaRow(f)
-			clear(row[hidden:])
-			rows[i] = row
-		default:
-			rows[i] = m.gemma4ResidentMediaRow(f)
-		}
-	}
-	return rows, nil
-}
-
-// gemma4BidirImageRowsSpans builds the resident rows of a bidirectional (non-E) Gemma 4 image prompt, exactly as
-// prefillLogitsGemma4VLBidirectionalSpans embeds them: embedN of the ids (the program's embed scale applied), with each
-// span's projected features spliced in unscaled. gemma4VLRowsDefectForTest 2 scales the features by the embed scale.
-func (m *Model) gemma4BidirImageRowsSpans(ids []int, feats []float32, spans []ImageSpan) ([][]float32, error) {
-	arch := m.w.arch
-	if arch.gemma4 == nil {
-		return nil, fmt.Errorf("decoder: gemma4BidirImageRows on a non-gemma4 model")
-	}
-	hidden := arch.HiddenDim
-	if err := checkImageSpans(spans, len(ids), feats, hidden); err != nil {
-		return nil, err
-	}
-	h := m.embedN(ids)
-	spliceImageSpans(h, spans, feats, hidden)
-	if gemma4VLRowsDefectForTest == 2 {
-		if e := m.program().Embed.Scale; e != 0 && e != 1 {
-			for _, s := range spans {
-				for i := s.Pos * hidden; i < (s.Pos+s.Len)*hidden; i++ {
-					h[i] *= float32(e)
-				}
-			}
-		}
-	}
-	rows := make([][]float32, len(ids))
-	for i := range rows {
-		rows[i] = h[i*hidden : (i+1)*hidden : (i+1)*hidden]
-	}
-	return rows, nil
-}
-
-// gemma4VLRowsDefectForTest is a planted-defect selector for gemma4EModelImageRowsSpans (0 = none; 2 also in
-// gemma4BidirImageRowsSpans): 1 pad id replaced
-// by the placeholder's id, 2 the feature scaled by the embed scale, 3 the PLE tail zero, 4 image positions built as
-// text rows. Set only through SetGemma4VLRowsDefectForTest (goinfer_testhooks).
-var gemma4VLRowsDefectForTest int

@@ -96,7 +96,6 @@ func devBytes(t *testing.T, w cudaWQ, h hostW) map[string][]byte {
 func TestPackStream_deviceBytesIdenticalToPackWeight(t *testing.T) {
 	r := streamRig(t)
 	for name, wm := range streamWeights() {
-		wm := wm
 		plan, err := planWeight(&wm)
 		if err != nil {
 			t.Fatalf("%s: planWeight: %v", name, err)
@@ -175,7 +174,6 @@ func TestPackStream_hostBytesAreTheStagingBlockNotTheTensor(t *testing.T) {
 // G-S2b: planning packs nothing, and the allocation slack priced from planned layers is the slack of the same layers packed.
 func TestPackStream_planningPacksNothing(t *testing.T) {
 	for name, wm := range streamWeights() {
-		wm := wm
 		plan, _ := planWeight(&wm)
 		if len(plan.wpk) != 0 || len(plan.ws) != 0 || len(plan.ws16) != 0 || plan.src == nil {
 			t.Errorf("%s: a planned weight holds packed data (%d/%d/%d words) or no source", name, len(plan.wpk), len(plan.ws), len(plan.ws16))
@@ -199,7 +197,6 @@ func TestPackStream_aDeclineAllocatesNothing(t *testing.T) {
 	allocSeenForTest = func(int) { allocs++ }
 	defer func() { allocSeenForTest = nil }()
 	for name, wm := range cases {
-		wm := wm
 		_, perr := planWeight(&wm)
 		_, kerr := packWeight(&wm)
 		if perr == nil || kerr == nil || perr.Error() != kerr.Error() {
@@ -260,7 +257,7 @@ func TestPackStream_rowSourceBytesIdenticalToPackWeight(t *testing.T) {
 		if k := wm.Kind(); k != "f32" && k != "bf16" {
 			continue
 		}
-		kinds[wm.Kind()] = true
+		kinds[wm.Kind().String()] = true
 		wm := wm
 		N, K := wm.Rows(), wm.Cols()
 		eager, err := packWeight(&wm)
@@ -312,5 +309,48 @@ func TestPackStream_rowSourceBytesIdenticalToPackWeight(t *testing.T) {
 			t.Errorf("staging %d words, a reader failing from row 4: setupErr %v, want the reader's error", words, r.setupErr)
 		}
 		r.setupErr = nil
+	}
+}
+
+// TestPlanHeldKQuant_onlyThroughPlanProj: a weight the load holds as Q5_K or Q6_K (a cuda .giw carries them) is planned natively only
+// as a projection or the head (buildState.planProj), from its own blocks and only under per-32 activations; planWeight, which the
+// drafter, the Mamba projections and the expert stacks call, refuses it by name rather than plan it without that check. No device.
+func TestPlanHeldKQuant_onlyThroughPlanProj(t *testing.T) {
+	const rows, cols = 3, 512
+	for _, c := range []struct {
+		kind string
+		wrap func([]byte, int, int) (linalg.WeightMat, error)
+		rb   int
+	}{{"q5k", linalg.WrapQ5K, linalg.Q5KRowBytes(cols)}, {"q6k", linalg.WrapQ6K, linalg.Q6KRowBytes(cols)}} {
+		raw := make([]byte, rows*c.rb)
+		for i := range raw {
+			raw[i] = byte(i * 7)
+		}
+		wm, err := c.wrap(raw, rows, cols)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := planWeight(&wm); err == nil || !strings.Contains(err.Error(), c.kind) {
+			t.Errorf("%s: planWeight planned a held native weight (err %v); only planProj may, under per-32 activations", c.kind, err)
+		}
+		s := &buildState{actG32: false}
+		if _, err := s.planProj(&wm); err == nil {
+			t.Errorf("%s: planProj without per-32 activations succeeded, want a decline", c.kind)
+		} else if _, ok := errors.AsType[buildDecline](err); !ok {
+			t.Errorf("%s: planProj without per-32 activations: err %v, want a decline", c.kind, err)
+		}
+		s.actG32 = true
+		h, err := s.planProj(&wm)
+		if err != nil {
+			t.Fatalf("%s: planProj: %v", c.kind, err)
+		}
+		if h.kind != c.kind || h.N != rows || h.K != cols || h.nBytes != len(raw) {
+			t.Errorf("%s: planned kind %q %dx%d, %d bytes; want %q %dx%d, %d", c.kind, h.kind, h.N, h.K, h.nBytes, c.kind, rows, cols, len(raw))
+		}
+		for r := range rows {
+			if !bytes.Equal(h.row(r), raw[r*c.rb:(r+1)*c.rb]) {
+				t.Errorf("%s: row %d is not the weight's own row %d blocks", c.kind, r, r)
+			}
+		}
 	}
 }

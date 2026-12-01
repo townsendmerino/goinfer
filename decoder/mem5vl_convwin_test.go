@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"slices"
 	"testing"
 	"unsafe"
 )
@@ -18,15 +19,15 @@ func TestConvWin_noSlabRetained(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	arch := m.w.arch
+	arch := m.w.Arch
 	layer := -1
 	for l := range arch.NumLayers {
-		if arch.isLinearLayer(l) {
+		if arch.IsLinearLayer(l) {
 			layer = l
 			break
 		}
 	}
-	p := *arch.qwen35
+	p := *arch.Qwen35
 	nv, hk, hv, nk := p.NumValueHeads, p.KeyHeadDim, p.ValueHeadDim, p.NumKeyHeads
 	valueDim, convDim := hv*nv, 2*hk*nk+hv*nv
 	rnd := rand.New(rand.NewSource(3))
@@ -42,11 +43,11 @@ func TestConvWin_noSlabRetained(t *testing.T) {
 		lo := uintptr(unsafe.Pointer(&mixed[0]))
 		hi := lo + uintptr(4*len(mixed))
 		st := newDeltaState(p)
-		deltaNetCoreN(make([]float32, K*valueDim), mixed, vec(K*nv), vec(K*nv), vec(K*valueDim), K, m.w.Layers[layer].delta, p, arch.NormEps, st)
-		if len(st.convWin) != min(K, p.ConvKernel-1) {
-			t.Fatalf("K=%d: the window holds %d rows", K, len(st.convWin))
+		deltaNetCoreN(make([]float32, K*valueDim), mixed, vec(K*nv), vec(K*nv), vec(K*valueDim), K, m.w.Layers[layer].Delta, p, arch.NormEps, st)
+		if len(st.ConvWin) != min(K, p.ConvKernel-1) {
+			t.Fatalf("K=%d: the window holds %d rows", K, len(st.ConvWin))
 		}
-		for i, row := range st.convWin {
+		for i, row := range st.ConvWin {
 			if a := uintptr(unsafe.Pointer(&row[0])); a >= lo && a < hi {
 				t.Errorf("K=%d: window row %d is a slice of the pass's slab", K, i)
 			}
@@ -57,10 +58,10 @@ func TestConvWin_noSlabRetained(t *testing.T) {
 // TestConvWin_qwen35BitIdentical is CW-G1's model half: on each Qwen3.5 fixture, a batched 40-token prefill
 // (runLayersQwen35N) and 8 greedy decode steps after give the same logits with the window's rows copied as with the old slices.
 func TestConvWin_qwen35BitIdentical(t *testing.T) {
-	run := func(m *Model, slices bool) [][]float32 {
-		prev := convWinSliceForTest
-		convWinSliceForTest = slices
-		defer func() { convWinSliceForTest = prev }()
+	run := func(m *Model, sliceWin bool) [][]float32 {
+		prev := m.seams.cpu.ConvWinSlice
+		m.seams.cpu.ConvWinSlice = sliceWin
+		defer func() { m.seams.cpu.ConvWinSlice = prev }()
 		_, _, _, _, _, _, vocab := m.Dims()
 		ids := make([]int, 40)
 		for i := range ids {
@@ -70,15 +71,15 @@ func TestConvWin_qwen35BitIdentical(t *testing.T) {
 		if !m.qwen35BatchN(len(ids), cache) {
 			t.Fatal("the fixture does not take the batched Qwen3.5 pass")
 		}
-		if cache.scr == nil {
-			cache.scr = newDecodeScratch(m.w.arch)
+		if cache.c.Scr == nil {
+			cache.c.Scr = newDecodeScratch(m.w.Arch, cache.c.Knobs)
 		}
 		hn, err := m.runLayersQwen35N(context.Background(), m.embedN(ids), cache)
 		if err != nil {
 			t.Fatal(err)
 		}
-		hidden := m.w.arch.HiddenDim
-		lg := append([]float32(nil), m.logitsFromNormed(hn[len(hn)-hidden:], cache)...)
+		hidden := m.w.Arch.HiddenDim
+		lg := slices.Clone(m.logitsFromNormed(hn[len(hn)-hidden:], cache))
 		out := [][]float32{lg}
 		for range 8 {
 			best := 0
@@ -90,7 +91,7 @@ func TestConvWin_qwen35BitIdentical(t *testing.T) {
 			if lg, err = m.forward(best, cache); err != nil {
 				t.Fatal(err)
 			}
-			out = append(out, append([]float32(nil), lg...))
+			out = append(out, slices.Clone(lg))
 		}
 		return out
 	}

@@ -44,7 +44,7 @@ func TestQ4K_modePlumbing(t *testing.T) {
 	if got := matmulQuant(quantQ4K, "blk.0.attn_q.weight"); got != quantQ4K {
 		t.Errorf("attn_q under q4k resolves to %v, want q4k", got)
 	}
-	if got := quantQ4K.embedding(); got != quantInt8I8 {
+	if got := quantQ4K.Embedding(); got != quantInt8I8 {
 		t.Errorf("q4k embedding policy = %v, want int8int8", got)
 	}
 	// A site with no raw Q4_K bytes gets int8 W8A8, not an empty or f32 matrix.
@@ -65,9 +65,9 @@ func TestQ4K_modePlumbing(t *testing.T) {
 	r := rand.New(rand.NewPCG(61, 62))
 	q4 := q4kTestMat(t, r, 3, 256)
 	gw := &giwWriter{}
-	gw.weightMatKind(&q4, false)
-	if gw.err != nil {
-		t.Errorf(".giw writer on a q4k tensor: %v, want kind 8 written", gw.err)
+	gw.WeightMatKind(&q4, false)
+	if gw.Err != nil {
+		t.Errorf(".giw writer on a q4k tensor: %v, want kind 8 written", gw.Err)
 	}
 	if got, want := wmBytes(&q4), int64(3*144); got != want {
 		t.Errorf("wmBytes(q4k 3x256) = %d, want %d", got, want)

@@ -1,5 +1,7 @@
 package decoder
 
+import "github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+
 // The cache-state grid: every kind of per-sequence state a
 // KVCache can hold, against every lifecycle path that has to know about it, with what that path does with it. It
 // guards against a kind of state a lifecycle path never accounted for (Mamba-2 and DeltaNet state across a reset,
@@ -22,27 +24,28 @@ package decoder
 type cacheState string
 
 const (
-	statePositional  cacheState = "positional KV"        // keys/vals per position on global (append-forever) layers
-	stateRing        cacheState = "sliding-window ring"  // local layers' physical rings (rings, localAny)
-	stateInt8KV      cacheState = "int8 KV + scales"     // keysQ/valsQ/keyScale/valScale under KVQuant i8
-	stateMLALatent   cacheState = "MLA latent"           // DeepSeek/Kimi compressed-KV latent per position
-	stateDeltaNet    cacheState = "DeltaNet state"       // Gated DeltaNet conv window + matrix state (recurrent)
-	stateShortConv   cacheState = "short-conv window"    // LFM2's rolling conv window (recurrent)
-	stateMamba2      cacheState = "Mamba-2 state"        // conv window + SSM state (recurrent)
-	stateKDA         cacheState = "KDA state"            // Bailing Hybrid's three conv windows + matrix state (recurrent)
-	stateImageBlocks cacheState = "image blocks"         // VL position ranges that attend bidirectionally
-	stateMRoPE       cacheState = "m-RoPE positions"     // Qwen2.5-VL per-position (t,h,w) rotary positions + delta
-	stateDeepstack   cacheState = "deepstack rows"       // Qwen3-VL visual rows added after early layers during the image prefill
-	stateCapture     cacheState = "capture rows"         // per-forward hidden-state capture (EAGLE, sub-layer test hooks)
-	stateTree        cacheState = "tree-verify mask"     // tree attention mask and row positions (tested plumbing; unset in production)
-	stateAdapter     cacheState = "LoRA adapter binding" // the compute-time adapter this stream projects through
+	statePositional  cacheState = "positional KV"          // keys/vals per position on global (append-forever) layers
+	stateRing        cacheState = "sliding-window ring"    // local layers' physical rings (rings, localAny)
+	stateInt8KV      cacheState = "int8 KV + scales"       // keysQ/valsQ/keyScale/valScale under KVQuant i8
+	stateMLALatent   cacheState = "MLA latent"             // DeepSeek/Kimi compressed-KV latent per position
+	stateDeltaNet    cacheState = "DeltaNet state"         // Gated DeltaNet conv window + matrix state (recurrent)
+	stateShortConv   cacheState = "short-conv window"      // LFM2's rolling conv window (recurrent)
+	stateMamba2      cacheState = "Mamba-2 state"          // conv window + SSM state (recurrent)
+	stateKDA         cacheState = "KDA state"              // Bailing Hybrid's three conv windows + matrix state (recurrent)
+	stateInkling2    cacheState = "Inkling 2 conv windows" // each visit's four short-convolution windows (recurrent)
+	stateImageBlocks cacheState = "image blocks"           // VL position ranges that attend bidirectionally
+	stateMRoPE       cacheState = "m-RoPE positions"       // Qwen2.5-VL per-position (t,h,w) rotary positions + delta
+	stateDeepstack   cacheState = "deepstack rows"         // Qwen3-VL visual rows added after early layers during the image prefill
+	stateCapture     cacheState = "capture rows"           // per-forward hidden-state capture (EAGLE, sub-layer test hooks)
+	stateTree        cacheState = "tree-verify mask"       // tree attention mask and row positions (tested plumbing; unset in production)
+	stateAdapter     cacheState = "LoRA adapter binding"   // the compute-time adapter this stream projects through
 )
 
 // cacheStates is every kind, in the grid's display order. TestCacheStateGrid_everyCellDeclared
 // fails a kind that is declared in the grid but missing here, or the reverse.
 var cacheStates = []cacheState{
 	statePositional, stateRing, stateInt8KV, stateMLALatent,
-	stateDeltaNet, stateShortConv, stateMamba2, stateKDA,
+	stateDeltaNet, stateShortConv, stateMamba2, stateKDA, stateInkling2,
 	stateImageBlocks, stateMRoPE, stateDeepstack,
 	stateCapture, stateTree, stateAdapter,
 }
@@ -146,6 +149,7 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 	stateShortConv: recurrentCells,
 	stateMamba2:    recurrentCells,
 	stateKDA:       recurrentCells,
+	stateInkling2:  recurrentCells,
 	stateImageBlocks: {
 		lcRewind:       {hInexact, "the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally"},
 		lcReset:        {hCleared, "resetMultimodal (audit M-25)"},
@@ -154,9 +158,9 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcSpecRollback: {hTransient, "the speculative loops take text prompts; nothing they run puts an image block in their cache"},
 		lcPublish:      {hExact, "each span's content hash, offset and length are in the key of every block it touches"},
 		lcShare:        {hColdOnMismatch, "a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start"},
-		lcEvict:        {hCleared, "residentForgetIDs clears resImgBlocks with the ids, always"},
-		lcCkptSave:     {hTransient, "the saving path (generateInto) takes text prompts: no image block is in what it saves"},
-		lcCkptRestore:  {hRefused, "scoreRecurrentTokens gives no checkpoint hit to a sequence or a request with an image span"},
+		lcEvict:        {hCleared, "residentForgetIDs drops the bound sequence's image blocks with its ids, always"},
+		lcCkptSave:     {hKept, "the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)"},
+		lcCkptRestore:  {hColdOnMismatch, "a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's"},
 	},
 	stateMRoPE: {
 		lcRewind:       {hInexact, "positions and the decode delta are set by the image prefill and have no per-position rewind"},
@@ -167,8 +171,8 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcPublish:      {hCallerBound, "the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored"},
 		lcShare:        {hCallerBound, "GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call"},
 		lcEvict:        {hCleared, "nothing of it is kept outside the rows"},
-		lcCkptSave:     {hTransient, "the saving path (generateInto) takes text prompts"},
-		lcCkptRestore:  {hRefused, "the VL paths never restore one"},
+		lcCkptSave:     {hKept, "not copied: the rows carry their positions, and GenerateQwenVLDeepstackSpans recomputes the decode delta from the prompt on every call"},
+		lcCkptRestore:  {hColdOnMismatch, "the rows' positions before c follow from the image spans there, which must be the same images (stateImageBlocks' cell); the delta is recomputed from the prompt"},
 	},
 	stateDeepstack: {
 		lcRewind:       {hTransient, "GenerateQwenVL sets the rows for the image prefill and clears them right after (generate_vl.go)"},
@@ -239,72 +243,81 @@ var recurrentCells = map[lifecyclePath]stateCell{
 // counters or scratch rather than per-sequence state are in kvCacheNotState instead, with a reason.
 // TestKVCache_everyFieldHasAState fails a field that is in neither.
 var kvCacheFieldState = map[string]cacheState{
-	"keys": statePositional, "vals": statePositional, "stride": statePositional, "pos": statePositional, "manualPos": statePositional,
-	"keysH": statePositional, "valsH": statePositional, // the same rows at f16 (KVQuant f16)
-	"rings": stateRing, "localAny": stateRing,
-	"quant": stateInt8KV, "keysQ": stateInt8KV, "valsQ": stateInt8KV, "keyScale": stateInt8KV, "valScale": stateInt8KV,
-	"mlaLatent": stateMLALatent,
-	"delta":     stateDeltaNet,
-	"conv":      stateShortConv,
-	"mamba":     stateMamba2,
-	"kda":       stateKDA,
-	"imgBlocks": stateImageBlocks,
-	"mropePos":  stateMRoPE, "mropeDelta": stateMRoPE,
-	"deepstack":     stateDeepstack,
-	"captureLayers": stateCapture, "captured": stateCapture,
-	"subCapture": stateCapture, "subAttn": stateCapture, "subMLP": stateCapture, "subMLPpre": stateCapture, "subCtx": stateCapture,
-	"treeRowPos": stateTree, "treeMask": stateTree,
-	"lora": stateAdapter,
+	"KeysBuf": statePositional, "ValsBuf": statePositional, "Stride": statePositional, "PosN": statePositional, "ManualPos": statePositional,
+	"KeysH": statePositional, "ValsH": statePositional, // the same rows at f16 (KVQuant f16)
+	"Rings": stateRing, "LocalAny": stateRing,
+	"Quant": stateInt8KV, "KeysQ": stateInt8KV, "ValsQ": stateInt8KV, "KeyScale": stateInt8KV, "ValScale": stateInt8KV,
+	"MLALatent": stateMLALatent,
+	"Delta":     stateDeltaNet,
+	"Conv":      stateShortConv,
+	"Mamba":     stateMamba2,
+	"KDA":       stateKDA,
+	"Ink":       stateInkling2,
+	"ImgBlocks": stateImageBlocks,
+	"MRopePos":  stateMRoPE, "MRopeDelta": stateMRoPE,
+	"Deepstack":     stateDeepstack,
+	"CaptureLayers": stateCapture, "Captured": stateCapture, "LayerInputs": stateCapture,
+	"SubCapture": stateCapture, "SubAttn": stateCapture, "SubMLP": stateCapture, "SubMLPPre": stateCapture, "SubCtx": stateCapture, "SubPLE": stateCapture,
+	"TreeRowPos": stateTree, "TreeMask": stateTree,
+	"LoRALayers": stateAdapter,
 }
 
 var kvCacheNotState = map[string]string{
-	"numLayers":       "geometry, fixed at NewCache",
-	"kvDim":           "geometry, fixed at NewCache",
-	"window":          "geometry: the ring capacity, fixed at NewCache",
-	"headDim":         "geometry, fixed at NewCache",
-	"latentDim":       "geometry: the MLA latent width, fixed at NewCache",
-	"recurrentResets": "a counter of resetRecurrent calls, for tests (audit R-16)",
-	"scr":             "per-stream scratch buffers, overwritten by every forward",
-	"planRows":        "the current request's planned size, set by every generation before its prefill; capacity only",
-	"rowCeiling":      "the context size the current request may grow to, set with planRows; capacity only",
-	"regrownBytes":    "bytes a growth dropped within the position being appended, zeroed at its last layer",
-	"skipAppend":      "geometry: the layers that reserve no append-forever capacity, fixed at NewCache",
-	"cost":            "the cost counters a forward charges (internal/cost); nil is off. What a forward cost, not what the sequence holds",
-	"costPhase":       "the phase the cost counters charge, set with cost",
+	"NumLayers":       "geometry, fixed at NewCache",
+	"KVDim":           "geometry, fixed at NewCache",
+	"Window":          "geometry: the ring capacity, fixed at NewCache",
+	"HeadDim":         "geometry, fixed at NewCache",
+	"LatentDim":       "geometry: the MLA latent width, fixed at NewCache",
+	"RecurrentResets": "a counter of resetRecurrent calls, for tests (audit R-16)",
+	"Scr":             "per-stream scratch buffers, overwritten by every forward",
+	"PlanRows":        "the current request's planned size, set by every generation before its prefill; capacity only",
+	"RowCeiling":      "the context size the current request may grow to, set with planRows; capacity only",
+	"RegrownBytes":    "bytes a growth dropped within the position being appended, zeroed at its last layer",
+	"SkipAppend":      "geometry: the layers that reserve no append-forever capacity, fixed at NewCache",
+	"Cost":            "the cost counters a forward charges (internal/cost); nil is off. What a forward cost, not what the sequence holds",
+	"CostPhase":       "the phase the cost counters charge, set with cost",
+	"RowPad":          "geometry: the row pad the global layers' rows carry, fixed at NewCache; the share paths copy it with the rows",
+	"F16InPlaceReads": "a counter of how decode read the f16 rows, not what the sequence holds",
+	"Knobs":           "the owning model's operator-knob snapshot, set at NewCache; configuration the forward reads, not what the sequence holds",
+	"Seams":           "the owning model's test seams, stamped at every call (Model.cpuCache); configuration, zero in production",
 }
 
 // holdsState reports whether c currently holds kind s. "Holds" follows allocation, as
 // hasRecurrentState does: a recurrent kind is held from NewCache on, whether or not a token has run.
-func (c *KVCache) holdsState(s cacheState) bool {
+func (c *KVCache) holdsState(s cacheState) bool { return holdsCacheState(&c.c, c.lora, s) }
+
+func holdsCacheState(cc *cpuengine.Cache, lora *loraRuntime, s cacheState) bool {
 	switch s {
 	case statePositional:
-		return len(c.keys) > 0 || len(c.keysQ) > 0 || len(c.keysH) > 0
+		return len(cc.KeysBuf) > 0 || len(cc.KeysQ) > 0 || len(cc.KeysH) > 0
 	case stateRing:
-		return c.localAny
+		return cc.LocalAny
 	case stateInt8KV:
-		return c.quant == kvI8
+		return cc.Quant == kvI8
 	case stateMLALatent:
-		return len(c.mlaLatent) > 0
+		return len(cc.MLALatent) > 0
 	case stateDeltaNet:
-		return c.delta != nil
+		return cc.Delta != nil
 	case stateShortConv:
-		return c.conv != nil
+		return cc.Conv != nil
 	case stateMamba2:
-		return c.mamba != nil
+		return cc.Mamba != nil
 	case stateKDA:
-		return c.kda != nil
+		return cc.KDA != nil
+	case stateInkling2:
+		return cc.Ink != nil
 	case stateImageBlocks:
-		return len(c.imgBlocks) > 0
+		return len(cc.ImgBlocks) > 0
 	case stateMRoPE:
-		return c.mropePos != nil || c.mropeDelta != 0
+		return cc.MRopePos != nil || cc.MRopeDelta != 0
 	case stateDeepstack:
-		return c.deepstack != nil
+		return cc.Deepstack != nil
 	case stateCapture:
-		return c.captureLayers != nil || c.subCapture
+		return cc.CaptureLayers != nil || cc.SubCapture || cc.LayerInputs != nil
 	case stateTree:
-		return c.treeMask != nil || c.treeRowPos != nil
+		return cc.TreeMask != nil || cc.TreeRowPos != nil
 	case stateAdapter:
-		return c.lora != nil
+		return lora != nil
 	}
 	// An unknown kind is held: every caller asks "may I proceed", and the safe answer for a kind
 	// this switch does not know is no. TestCacheStateGrid_holdsStateKnowsEveryKind keeps it unreached.
@@ -314,10 +327,18 @@ func (c *KVCache) holdsState(s cacheState) bool {
 // holdsStateHandled reports whether c holds any kind whose cell on path p is h. It is how the
 // lifecycle paths read the grid instead of hand-listing kinds.
 func (c *KVCache) holdsStateHandled(p lifecyclePath, h stateHandling) bool {
+	return holdsCacheStateHandled(&c.c, c.lora, p, h)
+}
+
+func holdsCacheStateHandled(cc *cpuengine.Cache, lora *loraRuntime, p lifecyclePath, h stateHandling) bool {
 	for _, s := range cacheStates {
-		if cacheStateGrid[s][p].h == h && c.holdsState(s) {
+		if cacheStateGrid[s][p].h == h && holdsCacheState(cc, lora, s) {
 			return true
 		}
 	}
 	return false
+}
+
+func init() {
+	cpuengine.SetInexactRewindCheck(func(cc *cpuengine.Cache) bool { return holdsCacheStateHandled(cc, nil, lcRewind, hInexact) })
 }

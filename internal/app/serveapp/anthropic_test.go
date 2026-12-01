@@ -77,7 +77,7 @@ func TestAnthropicImages(t *testing.T) {
 	req := &anthropicReq{Messages: []anthropicMessage{{Role: "user",
 		Content: json.RawMessage(`[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + png1x1 + `"}}]`)}}}
 	imgs, err := anthropicImages(req)
-	if err != nil || len(imgs) != 1 || len(imgs[0].data) == 0 {
+	if err != nil || len(imgs) != 1 || len(imgs[0].Data) == 0 {
 		t.Fatalf("decode base64 image: imgs=%d err=%v", len(imgs), err)
 	}
 	// URL source → rejected (SSRF guard).
@@ -116,7 +116,7 @@ func TestAnthropicToSampling(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	i := func(v int) *int { return &v }
 	req := &anthropicReq{Temperature: f(0.5), TopP: f(0.9), TopK: i(40), MaxTokens: i(50), StopSequences: []string{"END", "STOP"}}
-	sm, aerr := req.toSampling()
+	sm, aerr := req.ToSampling()
 	if aerr != nil {
 		t.Fatalf("toSampling: %v", aerr)
 	}
@@ -157,9 +157,9 @@ func TestAnthropicOutputFormat(t *testing.T) {
 			if err := json.Unmarshal([]byte(c.body), &req); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
-			sm, aerr := req.toSampling()
+			sm, aerr := req.ToSampling()
 			if c.errName != "" {
-				if aerr == nil || aerr.code != http.StatusBadRequest || aerr.kind != "invalid_request_error" || !strings.Contains(aerr.msg, c.errName) {
+				if aerr == nil || aerr.Code != http.StatusBadRequest || aerr.Kind != "invalid_request_error" || !strings.Contains(aerr.Msg, c.errName) {
 					t.Fatalf("got %+v, want a 400 invalid_request_error naming %q", aerr, c.errName)
 				}
 				return
@@ -167,7 +167,7 @@ func TestAnthropicOutputFormat(t *testing.T) {
 			if aerr != nil {
 				t.Fatalf("unexpected refusal: %v", aerr)
 			}
-			if got := sm.constrainsOutput(); got != c.want {
+			if got := sm.ConstrainsOutput(); got != c.want {
 				t.Fatalf("constrainsOutput = %v, want %v (response_format %+v)", got, c.want, sm.ResponseFormat)
 			}
 			if c.want && (sm.ResponseFormat.Type != "json_schema" || string(sm.ResponseFormat.JSONSchema.Schema) != outputConfigSchema) {
@@ -180,7 +180,7 @@ func TestAnthropicOutputFormat(t *testing.T) {
 // TestAnthropicOutputFormat_prepareConstrains runs the mapped request through prepare, the path every /v1/messages
 // site takes, and checks the grammar is wired: without output_config.format no masker is set, with it one is.
 func TestAnthropicOutputFormat_prepareConstrains(t *testing.T) {
-	lm := &loadedModel{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}
+	lm := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}}
 	for _, c := range []struct {
 		body       string
 		wantMasker bool
@@ -192,7 +192,7 @@ func TestAnthropicOutputFormat_prepareConstrains(t *testing.T) {
 		if err := json.Unmarshal([]byte(c.body), &req); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
-		sm, aerr := req.toSampling()
+		sm, aerr := req.ToSampling()
 		if aerr != nil {
 			t.Fatalf("toSampling: %v", aerr)
 		}
@@ -211,7 +211,7 @@ func TestAnthropicOutputFormat_prepareConstrains(t *testing.T) {
 // encoded.
 func TestAnthropicOutputFormat_handlersRefuse(t *testing.T) {
 	s := &server{}
-	lm := &loadedModel{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}
+	lm := &loadedModel{modelIdentity: modelIdentity{tmpl: chat.ChatML(), vocab: 32, tk: &tokenizer.Tokenizer{}}}
 	body := `{"model":"m","max_tokens":8,"messages":[{"role":"user","content":"hi"}],"output_config":{"format":{"type":"json_object"}}}`
 	var req anthropicReq
 	if err := json.Unmarshal([]byte(body), &req); err != nil {

@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"slices"
 	"testing"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
@@ -219,7 +220,7 @@ func flashEndToEnd(t *testing.T, file string) {
 	var s uint32 = 987654321
 	for i := range prefill {
 		s = s*1664525 + 1013904223
-		prefill[i] = append([]float32(nil), emb(int(s>>8)%vocab)...)
+		prefill[i] = slices.Clone(emb(int(s>>8) % vocab))
 	}
 	rf.skMinKeys = 0
 	var runArm func(split, vsum int) [][]float32
@@ -237,7 +238,7 @@ func flashEndToEnd(t *testing.T, file string) {
 			if e != nil {
 				t.Fatalf("decode step %d (split=%d): %v", i, split, e)
 			}
-			out[i] = append([]float32(nil), l...)
+			out[i] = slices.Clone(l)
 		}
 		return out
 	}
@@ -292,5 +293,91 @@ func flashEndToEnd(t *testing.T, file string) {
 	// accepted spike over ITS S values (plus a hair). A mis-wired q/GQA/KV mapping gives cosines near 0.
 	if 1-worstLane > 5*(1-worstSpike)+1e-4 {
 		t.Errorf("lane worst cosine %.7f is far worse than the accepted spike family's %.7f: the lane is mis-wired", worstLane, worstSpike)
+	}
+}
+
+// TestFlashDecodeHD96_laneCUDA: a head-dim-96 layer takes the flash-decode lane only when the load asked (decoder.Options.FlashDecodeHD96,
+// docs/measurements/fa-hd96-phi3-2026-11-22/README.md), and the option reaches the resident through a load. llama-tiny's layer 0 is given
+// hd 96 by hand (a tiny Phi-3 is refused resident at int4 by the activation guard); the control is the same layer at hd 64, which the
+// lane serves either way. Every head dim the lane has a kernel for resolves through faHDIndex, and one it has none for (80) does not.
+func TestFlashDecodeHD96_laneCUDA(t *testing.T) {
+	requireCUDADevice(t)
+	t.Setenv("GOINFER_CUDA_FLASH_DECODE", "16") // the test binary turns the lane off by default
+	for _, opted := range []bool{false, true} {
+		m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "cuda", Quant: "int4", FlashDecodeHD96: opted})
+		if err != nil {
+			t.Fatalf("load: %v", err)
+		}
+		rf, ok := m.ResidentForwardForTest().(*cudaResident)
+		if !ok {
+			m.Close()
+			t.Fatalf("not resident: %s", m.ResidentDecline())
+		}
+		if rf.faHD96 != opted {
+			t.Errorf("FlashDecodeHD96 %v reached the resident as %v", opted, rf.faHD96)
+		}
+		if rf.faCombine == (Pipeline{}) || rf.faPartial[1] == (Pipeline{}) {
+			t.Fatalf("the lane's pipelines did not load (fa_partial_96 loaded %v)", rf.faPartial[1] != (Pipeline{}))
+		}
+		rf.layers[0].hd, rf.layers[0].nKV = 64, rf.nH
+		if !rf.faEligible(0) {
+			t.Fatal("VOID control: an hd-64 layer is not eligible for the lane")
+		}
+		rf.layers[0].hd = 96
+		if got := rf.faEligible(0); got != opted {
+			t.Errorf("an hd-96 layer with FlashDecodeHD96 %v: eligible %v", opted, got)
+		}
+		m.Close()
+	}
+	for _, hd := range []int{64, 96, 128, 256} {
+		if i, ok := faHDIndex(hd); !ok || faHDList[i] != hd {
+			t.Errorf("faHDIndex(%d) = %d, %v", hd, i, ok)
+		}
+	}
+	if _, ok := faHDIndex(80); ok {
+		t.Error("faHDIndex(80) found a kernel the lane does not have")
+	}
+}
+
+// TestFlashDecodeHD96_defaultByContext: left at its default (decoder.Options.FlashDecodeHD96Default), the hd-96 lane takes a layer only
+// while the resident's context cap is at most flashDecodeHD96DefaultMaxCtx, the context its gates read
+// (docs/measurements/fa-hd96-phi3-2026-11-22/README.md); given (--flash-decode-hd96), it takes one at any cap; off, at none. Other head
+// dims are unaffected. llama-tiny's layer 0 is given hd 96 by hand, and the cap is set on the resident.
+func TestFlashDecodeHD96_defaultByContext(t *testing.T) {
+	requireCUDADevice(t)
+	t.Setenv("GOINFER_CUDA_FLASH_DECODE", "16")
+	m, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "cuda", Quant: "int4", FlashDecodeHD96: true, FlashDecodeHD96Default: true})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	rf, ok := m.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Fatalf("not resident: %s", m.ResidentDecline())
+	}
+	if !rf.faHD96 || !rf.faHD96Default {
+		t.Fatalf("the default reached the resident as faHD96 %v, faHD96Default %v", rf.faHD96, rf.faHD96Default)
+	}
+	saved := rf.ctxCap
+	defer func() { rf.ctxCap = saved }()
+	rf.layers[0].nKV = rf.nH
+	for _, c := range []struct {
+		name         string
+		on, dflt     bool
+		hd, cap      int
+		wantEligible bool
+	}{
+		{"default, cap 2048", true, true, 96, 2048, true},
+		{"default, cap 4096", true, true, 96, flashDecodeHD96DefaultMaxCtx, true},
+		{"default, cap 4097", true, true, 96, flashDecodeHD96DefaultMaxCtx + 1, false},
+		{"default, cap 32768", true, true, 96, 32768, false},
+		{"given, cap 32768", true, false, 96, 32768, true},
+		{"off, cap 2048", false, false, 96, 2048, false},
+		{"hd 64 control, default, cap 32768", true, true, 64, 32768, true},
+	} {
+		rf.faHD96, rf.faHD96Default, rf.layers[0].hd, rf.ctxCap = c.on, c.dflt, c.hd, c.cap
+		if got := rf.faEligible(0); got != c.wantEligible {
+			t.Errorf("%s: eligible %v, want %v", c.name, got, c.wantEligible)
+		}
 	}
 }

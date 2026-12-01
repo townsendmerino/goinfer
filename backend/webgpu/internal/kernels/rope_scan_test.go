@@ -14,6 +14,8 @@ import (
 // goes through ropeCosSin, whose accuracy does not depend on the adapter.
 func TestRopeKernels_noBuiltinSinCos(t *testing.T) {
 	files, err := filepath.Glob("*.go")
+	wgslFiles, _ := filepath.Glob(filepath.Join("..", "wgsl", "*.go"))
+	files = append(files, wgslFiles...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +32,7 @@ func TestRopeKernels_noBuiltinSinCos(t *testing.T) {
 		}
 		// Shader source is Go raw strings; scan only those, so a Go comment that mentions sin or cos is not a shader call.
 		for _, lit := range rawString.FindAllString(string(src), -1) {
-			for _, line := range strings.Split(lit, "\n") {
+			for line := range strings.SplitSeq(lit, "\n") {
 				if builtin.MatchString(line) {
 					t.Errorf("%s: a shader calls a WGSL builtin sin or cos; use ropeCosSin: %s", f, strings.TrimSpace(line))
 				}

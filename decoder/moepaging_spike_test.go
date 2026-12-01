@@ -1,11 +1,13 @@
 package decoder
 
 import (
+	"cmp"
 	"container/list"
 	"errors"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -41,7 +43,7 @@ func TestMoEPagingSpike(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	defer m.Close()
-	a := m.w.arch
+	a := m.w.Arch
 	if a.MoE == nil {
 		t.Fatalf("not a MoE model")
 	}
@@ -52,8 +54,8 @@ func TestMoEPagingSpike(t *testing.T) {
 		L, E, K, float64(expBytes)/1e6, float64(L*E*expBytes)/1e9)
 
 	// Record every router selection over a real generated stream.
-	moeSelTrace = make([][]int, 0, 1<<16)
-	defer func() { moeSelTrace = nil }()
+	cpuengine.MoESelTrace = make([][]int, 0, 1<<16)
+	defer func() { cpuengine.MoESelTrace = nil }()
 	prompt := []int{785, 264, 6573, 311, 1438, 279, 2038, 25} // valid Qwen ids; the 200 generated tokens drive realistic decode-time routing
 	prog.Phase("generate (drives real decode-time routing)")
 	ch, g := m.Generate(deadlineCtx(t), prompt, gen, SamplingParams{Temperature: 0})
@@ -66,7 +68,7 @@ func TestMoEPagingSpike(t *testing.T) {
 	if g.Err() != nil {
 		t.Fatalf("generate: %v", g.Err())
 	}
-	calls := len(moeSelTrace)
+	calls := len(cpuengine.MoESelTrace)
 	tokens := calls / L
 	t.Logf("generated %d tokens; %d moeMLP calls (%d tokens × %d layers)", n, calls, tokens, L)
 	if calls == 0 {
@@ -80,7 +82,7 @@ func TestMoEPagingSpike(t *testing.T) {
 	for i := range perLayer {
 		perLayer[i] = map[int]int{}
 	}
-	for c, sel := range moeSelTrace {
+	for c, sel := range cpuengine.MoESelTrace {
 		layer := c % L
 		for _, e := range sel {
 			key := layer*E + e
@@ -96,7 +98,7 @@ func TestMoEPagingSpike(t *testing.T) {
 	for k, c := range freq {
 		fl = append(fl, kv{k, c})
 	}
-	sort.Slice(fl, func(i, j int) bool { return fl[i].c > fl[j].c })
+	slices.SortFunc(fl, func(a, b kv) int { return cmp.Compare(b.c, a.c) })
 	total := len(access)
 	cum, distinct := 0, len(freq)
 	t.Logf("distinct (layer,expert) pages touched: %d of %d (%.0f%% of the universe)",

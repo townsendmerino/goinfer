@@ -9,7 +9,9 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // CPUHoldsForTest leases on l what the CPU backend holds for this model and cache c: it has no allocator to account, so a row reads the
@@ -20,8 +22,8 @@ func (m *Model) CPUHoldsForTest(l *mem.Ledger, c *KVCache) (release func()) {
 	h := &holdsWalker{l: l}
 	w := reflect.ValueOf(m.w).Elem()
 	weights := func(path string) mem.LineID {
-		for _, f := range strings.Split(path, ".") {
-			if f == "Experts" || f == "expertsGateUp" || f == "expertsDown" {
+		for f := range strings.SplitSeq(path, ".") {
+			if f == "Experts" || f == "ExpertsGateUp" || f == "ExpertsDown" {
 				return mem.LineExperts
 			}
 		}
@@ -29,15 +31,15 @@ func (m *Model) CPUHoldsForTest(l *mem.Ledger, c *KVCache) (release func()) {
 	}
 	for i := range w.NumField() {
 		switch f := w.Type().Field(i); f.Name {
-		case "Cfg", "arch", "schema", "backing", "st", "bakedQuant", "ggufPath", "prof": // a load's config, label, path and timings, package-level tables, and what the file maps
+		case "Cfg", "Arch", "Schema", "Backing", "ST", "BakedQuant", "GGUFPath", "Prof": // a load's config, label, path and timings, package-level tables, and what the file maps
 		default:
 			h.root(weights, f.Name, w.Field(i))
 		}
 	}
-	cv := reflect.ValueOf(c).Elem()
-	for i := range cv.NumField() {
-		name := cv.Type().Field(i).Name
-		if cpuCacheIgnored[name] {
+	cv := reflect.ValueOf(&c.c).Elem()
+	for _, f := range reflect.VisibleFields(cv.Type()) {
+		name := f.Name
+		if f.Anonymous || cpuCacheIgnored[name] {
 			continue
 		}
 		ln, ok := cpuCacheLines[name]
@@ -46,14 +48,16 @@ func (m *Model) CPUHoldsForTest(l *mem.Ledger, c *KVCache) (release func()) {
 			continue
 		}
 		h.root(func(path string) mem.LineID {
-			if strings.Contains(path, ".hq") || strings.HasSuffix(path, ".tq") || strings.HasSuffix(path, ".tsc") || strings.HasSuffix(path, ".th") {
+			if (strings.Contains(path, ".HQ") || strings.Contains(path, ".hq")) || strings.Contains(path, ".dn.") || strings.HasSuffix(path, ".dn") ||
+				path == "Mamba.conv" || path == "Mamba.y" ||
+				strings.HasSuffix(path, ".tq") || strings.HasSuffix(path, ".tsc") || strings.HasSuffix(path, ".th") {
 				return mem.LineScratch // rewritten every step
 			}
 			if cpuRingBookkeeping[path] {
 				return mem.LineScratch // a ring's counters, as the cache's own are
 			}
 			return ln
-		}, name, cv.Field(i))
+		}, name, cv.FieldByIndex(f.Index))
 	}
 	return h.finish()
 }
@@ -228,34 +232,38 @@ func (h *holdsWalker) finish() (release func()) {
 }
 
 // CPUScratchBudgetForTest is the per-stream scratch the CPU's fit allows: the figure a row holds the scratch line to.
-const CPUScratchBudgetForTest = prefillAttnScratchBudget
+const CPUScratchBudgetForTest = cpuengine.PrefillAttnScratchBudget
 
 // cpuCacheLines is the plan line of each KVCache field that holds bytes or bookkeeping.
-var cpuCacheLines = map[string]mem.LineID{"keys": mem.LineKV, "vals": mem.LineKV, "keysQ": mem.LineKV, "valsQ": mem.LineKV, "keyScale": mem.LineKV, "valScale": mem.LineKV,
-	"keysH": mem.LineKV, "valsH": mem.LineKV, "rings": mem.LineKV, "mlaLatent": mem.LineKV,
-	"delta": mem.LineState, "conv": mem.LineState, "mamba": mem.LineState, "kda": mem.LineState,
-	"scr": mem.LineScratch, "imgBlocks": mem.LineScratch, "mropePos": mem.LineScratch, "deepstack": mem.LineScratch, "stride": mem.LineScratch, "captureLayers": mem.LineScratch,
-	"captured": mem.LineScratch, "subAttn": mem.LineScratch, "subMLP": mem.LineScratch, "subMLPpre": mem.LineScratch, "subCtx": mem.LineScratch, "treeRowPos": mem.LineScratch,
-	"treeMask": mem.LineScratch, "numLayers": mem.LineScratch, "planRows": mem.LineScratch, "rowCeiling": mem.LineScratch, "regrownBytes": mem.LineScratch, "kvDim": mem.LineScratch,
-	"window": mem.LineScratch, "mropeDelta": mem.LineScratch, "pos": mem.LineScratch, "localAny": mem.LineScratch, "quant": mem.LineScratch, "headDim": mem.LineScratch,
-	"manualPos": mem.LineScratch, "recurrentResets": mem.LineScratch, "latentDim": mem.LineScratch, "subCapture": mem.LineScratch}
+var cpuCacheLines = map[string]mem.LineID{"KeysBuf": mem.LineKV, "ValsBuf": mem.LineKV, "KeysQ": mem.LineKV, "ValsQ": mem.LineKV, "KeyScale": mem.LineKV, "ValScale": mem.LineKV,
+	"KeysH": mem.LineKV, "ValsH": mem.LineKV, "Rings": mem.LineKV, "MLALatent": mem.LineKV,
+	"Delta": mem.LineState, "Conv": mem.LineState, "Mamba": mem.LineState, "KDA": mem.LineState, "Ink": mem.LineState,
+	"Scr": mem.LineScratch, "ImgBlocks": mem.LineScratch, "MRopePos": mem.LineScratch, "Deepstack": mem.LineScratch, "Stride": mem.LineScratch, "CaptureLayers": mem.LineScratch,
+	"Captured": mem.LineScratch, "LayerInputs": mem.LineScratch, "SubAttn": mem.LineScratch, "SubMLP": mem.LineScratch, "SubMLPPre": mem.LineScratch, "SubCtx": mem.LineScratch, "SubPLE": mem.LineScratch, "TreeRowPos": mem.LineScratch,
+	"TreeMask": mem.LineScratch, "NumLayers": mem.LineScratch, "PlanRows": mem.LineScratch, "RowCeiling": mem.LineScratch, "RegrownBytes": mem.LineScratch, "KVDim": mem.LineScratch,
+	"Window": mem.LineScratch, "MRopeDelta": mem.LineScratch, "PosN": mem.LineScratch, "LocalAny": mem.LineScratch, "Quant": mem.LineScratch, "HeadDim": mem.LineScratch,
+	"ManualPos": mem.LineScratch, "RecurrentResets": mem.LineScratch, "LatentDim": mem.LineScratch, "SubCapture": mem.LineScratch,
+	"RowPad": mem.LineScratch, "F16InPlaceReads": mem.LineScratch}
 
 // cpuRingBookkeeping is a ring's scalar fields: its geometry and counters, which lease on scratch beside the cache's own (kvDim, window, pos),
 // so its K/V line is the arrays alone.
-var cpuRingBookkeeping = map[string]bool{"rings.w": true, "rings.stride": true, "rings.count": true, "rings.quant": true, "rings.headDim": true}
+var cpuRingBookkeeping = map[string]bool{"Rings.W": true, "Rings.Stride": true, "Rings.Count": true, "Rings.Quant": true, "Rings.HeadDim": true}
 
-// cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, and a predicate.
-var cpuCacheIgnored = map[string]bool{"cost": true, "costPhase": true, "lora": true, "skipAppend": true}
+// cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, a predicate, and the model's test seams.
+var cpuCacheIgnored = map[string]bool{"Cost": true, "CostPhase": true, "LoRALayers": true, "SkipAppend": true, "Knobs": true, "Seams": true}
 
 // PricedDenseVectorBytesForTest is what the plan's dense figure now holds of what a backend's gap table once bounded as vectors, so a table can
 // bound only what is left.
 func (m *Model) PricedDenseVectorBytesForTest(backend string) int64 {
-	n := m.denseVectorBytes()
+	if m == nil {
+		return 0
+	}
+	n := memprice.DenseVectorBytes(m.w)
 	if backend == "cuda" || backend == "webgpu" {
-		n += m.expertBiasBytes()
+		n += memprice.ExpertBiasBytes(m.w)
 	}
 	if backend == "cuda" {
-		n += m.cudaDerivedTableBytes()
+		n += memprice.CUDADerivedTableBytes(m.w, m.Program())
 	}
 	return n
 }

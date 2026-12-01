@@ -103,9 +103,9 @@ func TestSeam_HiddenLastUsesResidentWhenAvailable(t *testing.T) {
 		t.Fatalf("HiddenLast returned %v, want the resident fake's sentinel output (len %d, [0]=1) — "+
 			"the CPU path answered instead of the resident one", out, be.rf.hiddenDim)
 	}
-	if m.resIDs != nil {
+	if m.boundIDsForTest() != nil {
 		t.Errorf("resIDs = %v after HiddenLast, want nil — a HiddenLast prefill has nothing durable "+
-			"worth remembering for the next Generate call and must leave the resident KV's contents unknown", m.resIDs)
+			"worth remembering for the next Generate call and must leave the resident KV's contents unknown", m.boundIDsForTest())
 	}
 }
 
@@ -119,9 +119,9 @@ func TestSeam_HiddenLastFallsBackToCPUWhenResidentBusy(t *testing.T) {
 		t.Skip("fixture is not resident-eligible")
 	}
 	ids := []int{1, 2, 3}
-	want, err := m.hiddenLastBatched(ids)
+	want, err := m.hiddenLastBatched(context.Background(), ids)
 	if err != nil {
-		if want, err = m.hiddenLastSequential(ids); err != nil {
+		if want, err = m.hiddenLastSequential(context.Background(), ids); err != nil {
 			t.Fatalf("computing the CPU reference vector: %v", err)
 		}
 	}
@@ -164,9 +164,9 @@ func TestSeam_HiddenLastFallsBackToCPUOnResidentDecline(t *testing.T) {
 	be.rf.fail = true
 
 	ids := []int{1, 2, 3}
-	want, err := m.hiddenLastBatched(ids)
+	want, err := m.hiddenLastBatched(context.Background(), ids)
 	if err != nil {
-		if want, err = m.hiddenLastSequential(ids); err != nil {
+		if want, err = m.hiddenLastSequential(context.Background(), ids); err != nil {
 			t.Fatalf("computing the CPU reference vector: %v", err)
 		}
 	}

@@ -76,8 +76,7 @@ func TestNemotronResidentCUDA_guards(t *testing.T) {
 		var res result
 		_, res.batchHi = r.BatchStepRange()
 		res.copyErr = r.CopyKV(0, 1, 0, decoder.KVBlockRows)
-		var d *decoder.KVCopyDecline
-		if errors.As(res.copyErr, &d) {
+		if d, ok := errors.AsType[*decoder.KVCopyDecline](res.copyErr); ok {
 			res.copyDecl = d.Reason
 		}
 		if d := r.snapshotDecline(decoder.KVBlockRows); d != nil {
@@ -1174,14 +1173,14 @@ func TestRecurrentSlots_resetFreesTheSlotsCheckpoint(t *testing.T) {
 func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 	requireCUDADevice(t)
 	const extra = 8
-	stateSpecsOf = func(m *decoder.Model, l int) []decoder.StateSpec {
+	stateSpecsOf = func(m residentModel, l int) []decoder.StateSpec {
 		specs := slices.Clone(m.StateSpecs(l))
 		for i := range specs {
 			specs[i].Floats += extra * (i + 1)
 		}
 		return specs
 	}
-	t.Cleanup(func() { stateSpecsOf = (*decoder.Model).StateSpecs })
+	t.Cleanup(func() { stateSpecsOf = residentModel.StateSpecs })
 	for _, fixture := range recurrentSlotFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			m, r := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
@@ -1309,7 +1308,7 @@ func TestRecurrentState_listEqualsKernelGeometry(t *testing.T) {
 // TestRecurrentFloatsOf_refusesAListThatIsNotAWindowAndAState: a recurrent layer's list must be exactly a window then a state; any other
 // shape is an error the build declines on, not sizes guessed.
 func TestRecurrentFloatsOf_refusesAListThatIsNotAWindowAndAState(t *testing.T) {
-	t.Cleanup(func() { stateSpecsOf = (*decoder.Model).StateSpecs })
+	t.Cleanup(func() { stateSpecsOf = residentModel.StateSpecs })
 	for name, specs := range map[string][]decoder.StateSpec{
 		"none":        nil,
 		"one":         {{Name: "window", Floats: 4}},
@@ -1317,14 +1316,14 @@ func TestRecurrentFloatsOf_refusesAListThatIsNotAWindowAndAState(t *testing.T) {
 		"swapped":     {{Name: "state", Floats: 4}, {Name: "window", Floats: 4}},
 		"kda windows": {{Name: "window-q", Floats: 4}, {Name: "state", Floats: 4}},
 	} {
-		stateSpecsOf = func(*decoder.Model, int) []decoder.StateSpec { return specs }
+		stateSpecsOf = func(residentModel, int) []decoder.StateSpec { return specs }
 		if rf, err := recurrentFloatsOf(nil, 3); err == nil {
 			t.Errorf("%s: got %+v, want an error", name, rf)
 		} else if !strings.Contains(err.Error(), "layer 3") {
 			t.Errorf("%s: the error does not name the layer: %v", name, err)
 		}
 	}
-	stateSpecsOf = func(*decoder.Model, int) []decoder.StateSpec {
+	stateSpecsOf = func(residentModel, int) []decoder.StateSpec {
 		return []decoder.StateSpec{{Name: "window", Floats: 5}, {Name: "state", Floats: 7}}
 	}
 	if rf, err := recurrentFloatsOf(nil, 0); err != nil || rf != (recurrentFloats{5, 7}) {

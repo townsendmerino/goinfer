@@ -9,7 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
 
@@ -60,8 +62,8 @@ func loadQwen35VLTiny(t *testing.T) (*Model, qwen35VLGold) {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	if m.w.arch.Name != "qwen3_5" || m.w.arch.qwen35 == nil {
-		t.Fatalf("arch %q: the wrong adapter ran for a qwen3_5 image checkpoint", m.w.arch.Name)
+	if m.w.Arch.Name != "qwen3_5" || m.w.Arch.Qwen35 == nil {
+		t.Fatalf("arch %q: the wrong adapter ran for a qwen3_5 image checkpoint", m.w.Arch.Name)
 	}
 	return m, g
 }
@@ -79,19 +81,19 @@ func rowCosMin(a, b []float32, dim int) float64 {
 
 func TestQwen35VL_loaderSetsMRope(t *testing.T) {
 	m, _ := loadQwen35VLTiny(t)
-	a := m.w.arch
+	a := m.w.Arch
 	if !slices.Equal(a.MRopeSection, []int{3, 3, 2}) || !a.MRopeInterleaved {
 		t.Fatalf("MRopeSection %v interleaved %v, want [3 3 2] true (rope_parameters)", a.MRopeSection, a.MRopeInterleaved)
 	}
-	if err := m.checkQwen35VLReady(); err != nil {
-		t.Fatalf("checkQwen35VLReady on the image checkpoint: %v", err)
+	if err := vlprep.CheckQwen35VLReady(a); err != nil {
+		t.Fatalf("CheckQwen35VLReady on the image checkpoint: %v", err)
 	}
 	// The refusal must be real: a config without a usable section is refused, not scalar-rotated.
 	saved := a.MRopeSection
 	defer func() { a.MRopeSection = saved }()
 	for _, bad := range [][]int{nil, {3, 3}, {3, 3, 3}} {
 		a.MRopeSection = bad
-		if err := m.checkQwen35VLReady(); err == nil {
+		if err := vlprep.CheckQwen35VLReady(a); err == nil {
 			t.Errorf("MRopeSection %v accepted", bad)
 		}
 	}
@@ -99,7 +101,7 @@ func TestQwen35VL_loaderSetsMRope(t *testing.T) {
 
 func TestQwen35VL_positions(t *testing.T) {
 	_, g := loadQwen35VLTiny(t)
-	got, err := mropePositions(g.InputIDs, g.ImageToken, g.GridTHW, qwen35VLMerge)
+	got, err := rope.MRoPEPositions(g.InputIDs, g.ImageToken, g.GridTHW, qwen35VLMerge)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +112,7 @@ func TestQwen35VL_positions(t *testing.T) {
 			}
 		}
 	}
-	if d := mropeDelta(got, len(g.InputIDs)); d != g.RopeDelta {
+	if d := rope.MRoPEDelta(got, len(g.InputIDs)); d != g.RopeDelta {
 		t.Errorf("mropeDelta %d, HF rope_deltas %d", d, g.RopeDelta)
 	}
 }
@@ -119,7 +121,7 @@ func TestQwen35VL_positions(t *testing.T) {
 // logits and the continuation.
 func qwen35VLDecode(t *testing.T, m *Model, g qwen35VLGold, feats []float32) ([]float32, []int) {
 	t.Helper()
-	pos, err := mropePositions(g.InputIDs, g.ImageToken, g.GridTHW, qwen35VLMerge)
+	pos, err := rope.MRoPEPositions(g.InputIDs, g.ImageToken, g.GridTHW, qwen35VLMerge)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +177,7 @@ func TestQwen35VL_e2eChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 	if len(feats) != g.NImageTokens*hidden {
 		t.Fatalf("tower emitted %d floats, want %d tokens x %d", len(feats), g.NImageTokens, hidden)
 	}
@@ -193,9 +195,9 @@ func TestQwen35VL_e2eChain(t *testing.T) {
 // any resident method runs.
 func TestGenerateQwenVL_recurrentTakesNoResidentBranch(t *testing.T) {
 	m, g := loadQwen35VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
-	m.resIDs = []int{9, 9, 9}
+	m.setBoundSeqForTest([]int{9, 9, 9}, nil, nil)
 	if !m.hasRecurrentState() {
 		t.Fatal("qwen3_5 is not classified recurrent: the guard under test would never fire")
 	}
@@ -218,7 +220,7 @@ func TestGenerateQwenVL_recurrentTakesNoResidentBranch(t *testing.T) {
 	if !slices.Equal(got, g.Continuation) {
 		t.Errorf("GenerateQwenVL streamed %v, want %v", got, g.Continuation)
 	}
-	if !slices.Equal(m.resIDs, []int{9, 9, 9}) {
-		t.Errorf("resIDs changed to %v by a CPU-only image turn", m.resIDs)
+	if !slices.Equal(m.boundIDsForTest(), []int{9, 9, 9}) {
+		t.Errorf("resIDs changed to %v by a CPU-only image turn", m.boundIDsForTest())
 	}
 }

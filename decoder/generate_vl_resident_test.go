@@ -55,9 +55,9 @@ func loadGemma3VLTiny(t *testing.T) (*Model, gemma3VLGolden) {
 // turn if the same image comes back (the point of P9(a)).
 func TestGenerateVL_residentDecodeEngagesAndUploadsKV(t *testing.T) {
 	m, g := loadGemma3VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
-	m.resIDs = []int{9, 9, 9} // stale — must not be mistaken for a reusable image block
+	m.setBoundSeqForTest([]int{9, 9, 9}, nil, nil) // stale — must not be mistaken for a reusable image block
 
 	const maxNew = 5
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
@@ -72,7 +72,7 @@ func TestGenerateVL_residentDecodeEngagesAndUploadsKV(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("GenerateVL streamed no tokens")
 	}
-	if nLayers := m.w.arch.NumLayers; len(rf.uploadKVs) != nLayers {
+	if nLayers := m.w.Arch.NumLayers; len(rf.uploadKVs) != nLayers {
 		t.Errorf("UploadKV called %d times, want %d (once per layer)", len(rf.uploadKVs), nLayers)
 	}
 	for l, c := range rf.uploadKVs {
@@ -90,12 +90,12 @@ func TestGenerateVL_residentDecodeEngagesAndUploadsKV(t *testing.T) {
 		t.Error("resident Forward was never called — decode silently ran on CPU despite a resident being present")
 	}
 	want := append(append([]int{}, g.InputIDs...), got...)
-	if !equalIntSlices(m.resIDs, want) {
+	if !equalIntSlices(m.boundIDsForTest(), want) {
 		t.Errorf("resIDs = %v after a resident-touching GenerateVL, want prompt+generated %v — P9(a) commits "+
-			"the prefix so a future resend of the same image can reuse it", m.resIDs, want)
+			"the prefix so a future resend of the same image can reuse it", m.boundIDsForTest(), want)
 	}
-	if len(m.resImgBlocks) != 1 || m.resImgBlocks[0].start != g.ImageTokenStart || m.resImgBlocks[0].end != g.ImageTokenStart+g.MMTokens {
-		t.Errorf("resImgBlocks = %v, want one block [%d,%d)", m.resImgBlocks, g.ImageTokenStart, g.ImageTokenStart+g.MMTokens)
+	if len(m.boundBlocksForTest()) != 1 || m.boundBlocksForTest()[0].Start != g.ImageTokenStart || m.boundBlocksForTest()[0].End != g.ImageTokenStart+g.MMTokens {
+		t.Errorf("resImgBlocks = %v, want one block [%d,%d)", m.boundBlocksForTest(), g.ImageTokenStart, g.ImageTokenStart+g.MMTokens)
 	}
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 0 {
 		t.Errorf("resBusy = %d after GenerateVL returned, want 0 (released)", busy)
@@ -121,9 +121,9 @@ func TestGenerateVL_residentContextCapPublishesBudgetClamped(t *testing.T) {
 // touched them, so V-11's original rule — a decline must not forget — still applies here).
 func TestGenerateVL_residentBusyDeclinesToCPU(t *testing.T) {
 	m, g := loadGemma3VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
-	m.resIDs = []int{1, 2, 3}
+	m.setBoundSeqForTest([]int{1, 2, 3}, nil, nil)
 	atomic.StoreInt32(&m.resBusy, 1) // simulate another in-flight generation holding the claim
 
 	const maxNew = 5
@@ -145,9 +145,9 @@ func TestGenerateVL_residentBusyDeclinesToCPU(t *testing.T) {
 	if len(rf.uploadKVs) != 0 {
 		t.Errorf("UploadKV called %d times while resBusy was held", len(rf.uploadKVs))
 	}
-	if !equalIntSlices(m.resIDs, []int{1, 2, 3}) {
+	if !equalIntSlices(m.boundIDsForTest(), []int{1, 2, 3}) {
 		t.Errorf("resIDs = %v after a declined claim, want unchanged [1 2 3] — a losing claim must not "+
-			"forget a commit it never touched", m.resIDs)
+			"forget a commit it never touched", m.boundIDsForTest())
 	}
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 1 {
 		t.Errorf("resBusy = %d, want 1 (still held by the simulated concurrent caller)", busy)
@@ -159,19 +159,16 @@ func TestGenerateVL_residentBusyDeclinesToCPU(t *testing.T) {
 // corrupt resIDs or double-claim resBusy. Run with -race.
 func TestGenerateVL_residentConcurrencyRace(t *testing.T) {
 	m, g := loadGemma3VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		stream, _ := m.Generate(context.Background(), []int{1, 2, 3}, 4, SamplingParams{Temperature: 0})
 		for range stream { //nolint:revive // draining is the point
 		}
-	}()
-	go func() {
-		defer wg.Done()
+	})
+	wg.Go(func() {
 		features := func() ([]float32, error) { return g.ImageFeatures, nil }
 		stream, gen := m.GenerateVL(context.Background(), g.InputIDs, g.ImageTokenStart, g.MMTokens, 0, features, 4, SamplingParams{Temperature: 0})
 		for range stream { //nolint:revive
@@ -179,7 +176,7 @@ func TestGenerateVL_residentConcurrencyRace(t *testing.T) {
 		if err := gen.Err(); err != nil {
 			t.Errorf("GenerateVL under concurrent resident contention: %v", err)
 		}
-	}()
+	})
 	wg.Wait()
 
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 0 {
@@ -226,15 +223,15 @@ func loadQwen25VLTiny(t *testing.T) (*Model, qwen25vlGolden) {
 
 // TestGenerateQwenVL_residentDecodeUsesForwardMRoPE is gap 0's wiring gate for GenerateQwenVL,
 // extended for P9(a): with a MRoPEDecodeAvailable-capable resident attached, decode past the image block
-// must dispatch through ForwardMRoPE (not the base Forward), with ropePos = pos + mropeDelta — the
+// must dispatch through ForwardMRoPE (not the base Forward), with ropePos = pos + rope.MRoPEDelta — the
 // exact distinction Forward alone cannot express (ResidentDecodeSubsystem's ForwardMRoPE doc
 // comment) — and the turn must COMMIT resIDs + the image block afterward (see the Gemma 3 sibling
 // test's doc comment for why commit, not forget).
 func TestGenerateQwenVL_residentDecodeUsesForwardMRoPE(t *testing.T) {
 	m, g := loadQwen25VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
-	m.resIDs = []int{9, 9, 9}
+	m.setBoundSeqForTest([]int{9, 9, 9}, nil, nil)
 
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
 	stream, gen := m.GenerateQwenVL(context.Background(), g.InputIDs, g.ImageStart, g.NImageTokens, 0, features,
@@ -249,18 +246,18 @@ func TestGenerateQwenVL_residentDecodeUsesForwardMRoPE(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("GenerateQwenVL streamed no tokens")
 	}
-	if nLayers := m.w.arch.NumLayers; len(rf.uploadKVs) != nLayers {
+	if nLayers := m.w.Arch.NumLayers; len(rf.uploadKVs) != nLayers {
 		t.Errorf("UploadKV called %d times, want %d (once per layer)", len(rf.uploadKVs), nLayers)
 	}
 	if rf.forwards == 0 {
 		t.Error("resident ForwardMRoPE (which calls into Forward's bookkeeping) was never counted — decode silently ran on CPU")
 	}
 	want := append(append([]int{}, g.InputIDs...), got...)
-	if !equalIntSlices(m.resIDs, want) {
-		t.Errorf("resIDs = %v after a resident-touching GenerateQwenVL, want prompt+generated %v (P9(a) commit)", m.resIDs, want)
+	if !equalIntSlices(m.boundIDsForTest(), want) {
+		t.Errorf("resIDs = %v after a resident-touching GenerateQwenVL, want prompt+generated %v (P9(a) commit)", m.boundIDsForTest(), want)
 	}
-	if len(m.resImgBlocks) != 1 || m.resImgBlocks[0].start != g.ImageStart || m.resImgBlocks[0].end != g.ImageStart+g.NImageTokens {
-		t.Errorf("resImgBlocks = %v, want one block [%d,%d)", m.resImgBlocks, g.ImageStart, g.ImageStart+g.NImageTokens)
+	if len(m.boundBlocksForTest()) != 1 || m.boundBlocksForTest()[0].Start != g.ImageStart || m.boundBlocksForTest()[0].End != g.ImageStart+g.NImageTokens {
+		t.Errorf("resImgBlocks = %v, want one block [%d,%d)", m.boundBlocksForTest(), g.ImageStart, g.ImageStart+g.NImageTokens)
 	}
 	if busy := atomic.LoadInt32(&m.resBusy); busy != 0 {
 		t.Errorf("resBusy = %d after GenerateQwenVL returned, want 0 (released)", busy)
@@ -286,9 +283,9 @@ func TestGenerateQwenVL_residentContextCapPublishesBudgetClamped(t *testing.T) {
 // resBusy/resIDs.
 func TestGenerateQwenVL_declinesResidentWithoutMRoPE(t *testing.T) {
 	m, g := loadQwen25VLTiny(t)
-	rf := &residentForwardOnly{fakeResident: &fakeResident{vocab: m.w.arch.VocabSize}}
+	rf := &residentForwardOnly{fakeResident: &fakeResident{vocab: m.w.Arch.VocabSize}}
 	m.resident = rf
-	m.resIDs = []int{4, 5, 6}
+	m.setBoundSeqForTest([]int{4, 5, 6}, nil, nil)
 
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
 	stream, gen := m.GenerateQwenVL(context.Background(), g.InputIDs, g.ImageStart, g.NImageTokens, 0, features,
@@ -306,8 +303,8 @@ func TestGenerateQwenVL_declinesResidentWithoutMRoPE(t *testing.T) {
 	if rf.fakeResident.forwards != 0 {
 		t.Errorf("resident Forward called %d times — a resident without MRoPEDecodeAvailable must never be claimed for Qwen decode", rf.fakeResident.forwards)
 	}
-	if !equalIntSlices(m.resIDs, []int{4, 5, 6}) {
-		t.Errorf("resIDs = %v, want unchanged [4 5 6] — the claim must never be attempted for a resident this call cannot use", m.resIDs)
+	if !equalIntSlices(m.boundIDsForTest(), []int{4, 5, 6}) {
+		t.Errorf("resIDs = %v, want unchanged [4 5 6] — the claim must never be attempted for a resident this call cannot use", m.boundIDsForTest())
 	}
 }
 
@@ -319,7 +316,7 @@ func TestGenerateQwenVL_declinesResidentWithoutMRoPE(t *testing.T) {
 // fired (not just "no error," which a silently-declined fast path would also produce).
 func TestGenerateVL_imageReuseFastPath_sameImageSkipsTower(t *testing.T) {
 	m, g := loadGemma3VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 
 	towerCalls := 0
@@ -375,11 +372,11 @@ func TestGenerateVL_imageReuseFastPath_sameImageSkipsTower(t *testing.T) {
 		t.Errorf("turn 2: PrefillReused = %d, want >= %d (the image block plus everything before it)", gen2.PrefillReused, want)
 	}
 	wantIDs := append(append([]int{}, prompt2...), got2...)
-	if !equalIntSlices(m.resIDs, wantIDs) {
-		t.Errorf("resIDs after turn 2 = %v, want prompt2+generated2 %v", m.resIDs, wantIDs)
+	if !equalIntSlices(m.boundIDsForTest(), wantIDs) {
+		t.Errorf("resIDs after turn 2 = %v, want prompt2+generated2 %v", m.boundIDsForTest(), wantIDs)
 	}
-	if len(m.resImgBlocks) != 1 {
-		t.Errorf("resImgBlocks after turn 2 = %v, want exactly 1 (re-verified, not duplicated)", m.resImgBlocks)
+	if len(m.boundBlocksForTest()) != 1 {
+		t.Errorf("resImgBlocks after turn 2 = %v, want exactly 1 (re-verified, not duplicated)", m.boundBlocksForTest())
 	}
 }
 
@@ -405,7 +402,7 @@ func TestGenerateVL_imageReuseFastPath_declinesPastResidentCap(t *testing.T) {
 // nothing were resident at all.
 func TestGenerateVL_imageReuseFastPath_differentImageDoesNotSkipTower(t *testing.T) {
 	m, g := loadGemma3VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 
 	towerCalls := 0
@@ -445,10 +442,10 @@ func TestGenerateVL_imageReuseFastPath_differentImageDoesNotSkipTower(t *testing
 // TestGenerateQwenVL_imageReuseFastPath_sameImageUsesForwardMRoPE confirms P9(a)'s fast path
 // exercises Qwen's m-RoPE-aware reseed (residentPrefillSeedMRoPE), not just the Gemma-shaped
 // plain-Forward path TestGenerateVL_imageReuseFastPath_sameImageSkipsTower already covers — the
-// ropePos = pos + mropeDelta distinction only ForwardMRoPE can express (decoder/residency.go).
+// ropePos = pos + rope.MRoPEDelta distinction only ForwardMRoPE can express (decoder/residency.go).
 func TestGenerateQwenVL_imageReuseFastPath_sameImageUsesForwardMRoPE(t *testing.T) {
 	m, g := loadQwen25VLTiny(t)
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 
 	towerCalls := 0
@@ -534,7 +531,7 @@ func (r *residentForwardOnly) ResidentCaps() ResidentCaps { return r.fakeResiden
 // more, so the turn must publish the clamp and stream no more than it published.
 func checkResidentCapPublishesBudgetClamped(t *testing.T, m *Model, promptLen int, generate func(maxNew int) (<-chan int, *Generation)) {
 	t.Helper()
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	rf.capPos = promptLen + 2
 	m.resident = rf
 
@@ -564,7 +561,7 @@ func checkImageReuseDeclinesPastResidentCap(t *testing.T, m *Model, inputIDs []i
 	generate func(ids []int, features func() ([]float32, error), maxNew int) (<-chan int, *Generation),
 ) {
 	t.Helper()
-	rf := &fakeResident{vocab: m.w.arch.VocabSize}
+	rf := &fakeResident{vocab: m.w.Arch.VocabSize}
 	m.resident = rf
 
 	towerCalls := 0

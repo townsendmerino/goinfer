@@ -2,17 +2,18 @@ package multimodal
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"image"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/internal/vision"
+	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
 // LFM2-VL's image path: the
@@ -130,7 +131,7 @@ func lfm2VLTargetRatios(minT, maxT int) [][2]int {
 			}
 		}
 	}
-	sort.SliceStable(r, func(i, j int) bool { return r[i][0]*r[i][1] < r[j][0]*r[j][1] })
+	slices.SortStableFunc(r, func(a, b [2]int) int { return cmp.Compare(a[0]*a[1], b[0]*b[1]) })
 	return r
 }
 
@@ -185,19 +186,19 @@ func Lfm2VLPreprocess(data []byte, c Lfm2VLPreprocessConfig) (Lfm2VLLayout, erro
 	if err != nil {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: decode image header: %w", err)
 	}
-	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 {
+	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 || int64(ic.Width)*int64(ic.Height) > visionMaxInputPixels {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: image %dx%d out of range", ic.Width, ic.Height)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: decode image: %w", err)
 	}
-	h, w := ic.Height, ic.Width
-	rgb := qwenExtractRGB(img, h, w)
-	src := make([]uint8, len(rgb))
-	for i, v := range rgb {
-		src[i] = uint8(v)
+	b := img.Bounds()
+	h, w := b.Dy(), b.Dx()
+	if h <= 0 || w <= 0 || int64(w)*int64(h) > visionMaxInputPixels {
+		return Lfm2VLLayout{}, fmt.Errorf("lfm2-vl: decoded image %dx%d out of range", w, h)
 	}
+	src := extractRGB[uint8](img, h, w)
 	return lfm2VLLayoutRGB(src, h, w, c), nil
 }
 
@@ -226,11 +227,11 @@ func lfm2VLLayoutRGB(src []uint8, h, w int, c Lfm2VLPreprocessConfig) Lfm2VLLayo
 	l := Lfm2VLLayout{Rows: rows, Cols: cols, Thumbnail: thumb}
 	if rows*cols == 1 {
 		th, tw := sizes[0][0], sizes[0][1]
-		l.Tiles = []Lfm2VLTile{lfm2VLNormalise(vision.ResizeBilinearAA(src, h, w, th, tw), th, tw, c)}
+		l.Tiles = []Lfm2VLTile{lfm2VLNormalise(imgproc.ResizeBilinearAA(src, h, w, th, tw), th, tw, c)}
 		return l
 	}
 	ts := c.TileSize
-	big := vision.ResizeBilinearAA(src, h, w, ts*rows, ts*cols)
+	big := imgproc.ResizeBilinearAA(src, h, w, ts*rows, ts*cols)
 	tile := make([]uint8, ts*ts*3)
 	for r := range rows {
 		for col := range cols {
@@ -242,7 +243,7 @@ func lfm2VLLayoutRGB(src []uint8, h, w int, c Lfm2VLPreprocessConfig) Lfm2VLLayo
 	}
 	if thumb {
 		th, tw := sizes[len(sizes)-1][0], sizes[len(sizes)-1][1]
-		l.Tiles = append(l.Tiles, lfm2VLNormalise(vision.ResizeBilinearAA(src, h, w, th, tw), th, tw, c))
+		l.Tiles = append(l.Tiles, lfm2VLNormalise(imgproc.ResizeBilinearAA(src, h, w, th, tw), th, tw, c))
 	}
 	return l
 }
@@ -350,7 +351,7 @@ func LoadLfm2VLProjector(dir string) (*Lfm2VLProjector, error) {
 		}
 		var v []float32
 		v, err = st.TensorF32(pfx+name, want...)
-		return append([]float32(nil), v...)
+		return slices.Clone(v)
 	}
 	p.l1W, p.l1B = get("linear_1.weight", p.mid, in), get("linear_1.bias", p.mid)
 	p.l2W, p.l2B = get("linear_2.weight", p.textHidden, p.mid), get("linear_2.bias", p.textHidden)
@@ -409,7 +410,7 @@ func (p *Lfm2VLProjector) forwardStages(hidden []float32, grid [2]int) (unshuffl
 			row[i] += p.l1B[i]
 		}
 	}
-	linear1 = append([]float32(nil), h1...)
+	linear1 = slices.Clone(h1)
 	for i, x := range h1 {
 		v := float64(x)
 		h1[i] = float32(0.5 * v * (1 + math.Erf(v/math.Sqrt2)))

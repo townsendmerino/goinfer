@@ -16,12 +16,14 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
 // TestGemma4BidirSpanPrefill_real26B is G-S19c's logits half: the
-// real 26B-A4B loaded with -backend cuda -moe-cache-experts at the fit-default context, one image prompt per form-like image, the
+// real 26B-A4B loaded with -backend cuda -moe-cache-experts at the fit-default context, one image prompt per form-like image (inv01 by
+// default; GOINFER_S19_IMAGES=3 adds inv02 and table, the registered set), the
 // tower run once on the CPU, then the last-position logits from the resident span prefill against the CPU bidirectional
 // prefill on the same model and the same features. It reports cosine and argmax; the served half grades the replies.
 //
@@ -64,7 +66,8 @@ func TestGemma4BidirSpanPrefill_real26B(t *testing.T) {
 	}
 	tmpl := chat.Gemma4()
 	ctx := context.Background()
-	for _, img := range []string{"../../testdata/glm_ocr/invoices/inv01.png", "../../testdata/glm_ocr/invoices/inv02.png", "../../testdata/glm_ocr/table.png"} {
+	imgs := []string{"../../testdata/glm_ocr/invoices/inv01.png", "../../testdata/glm_ocr/invoices/inv02.png", "../../testdata/glm_ocr/table.png"}
+	for _, img := range imgs[:caseCount(t, "GOINFER_S19_IMAGES", 1, len(imgs))] {
 		data, err := os.ReadFile(img)
 		if err != nil {
 			t.Fatal(err)
@@ -104,7 +107,7 @@ func TestGemma4BidirSpanPrefill_real26B(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: PrefillSpansLast: %v", img, err)
 		}
-		gpu = append([]float32(nil), gpu...)
+		gpu = slices.Clone(gpu)
 		tg := time.Since(t1)
 		t2 := time.Now()
 		cpu, err := m.PrefillLogitsGemma4VLBidirectionalSpansForTest(ctx, ids, feats, spans, m.NewCache(len(ids)+1))
@@ -145,6 +148,7 @@ func dec(tk interface {
 // order of turns, with the first image repeated last, so a difference that depends on the turn's place in the order and one
 // that depends on the image can be told apart.
 func TestGemma4BidirSpanPrefill_real26BDecode(t *testing.T) {
+	testgate.RequireMeasure(t)
 	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
 		t.Skip("GOINFER_HEAVY_TESTS unset: real 26B")
 	}
@@ -237,7 +241,7 @@ func TestGemma4BidirSpanPrefill_real26BDecode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return decode(append([]float32(nil), lg...), len(p.ids))
+		return decode(slices.Clone(lg), len(p.ids))
 	}
 	cpuRef := map[string][]int{}
 	runCPU := func(img string) []int {
@@ -344,8 +348,8 @@ func TestGemma4_26BDecodeLocalize(t *testing.T) {
 		if !r.floatAct {
 			t.Fatalf("G-S19f: the resident did not take the float-activation decode (%s)", r.floatActDecline())
 		}
-		decoder.SetInt4FloatActForTest(true)
-		defer decoder.SetInt4FloatActForTest(false)
+		decoder.SetInt4FloatActForTest(m, true)
+		defer decoder.SetInt4FloatActForTest(m, false)
 	}
 	t.Logf("resident decode activations: float=%v", r.floatAct)
 	data, err := os.ReadFile(img)
@@ -375,7 +379,7 @@ func TestGemma4_26BDecodeLocalize(t *testing.T) {
 	if err := m.ResidentUploadPrefillForTest(c); err != nil {
 		t.Fatal(err)
 	}
-	lg := append([]float32(nil), lc...)
+	lg := slices.Clone(lc)
 	firstSplit := -1
 	for i := 0; i < steps; i++ {
 		cos, _ := cosMaxAbs(lg, lc)
@@ -399,7 +403,7 @@ func TestGemma4_26BDecodeLocalize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lg = append([]float32(nil), g...)
+		lg = slices.Clone(g)
 		if lc, err = m.ForwardForTest(tok, c); err != nil {
 			t.Fatal(err)
 		}
@@ -485,6 +489,7 @@ func top5(tk interface {
 // (the size of the CUDA-vs-CPU tower difference). The second run is teacher-forced on the first run's tokens, and each step
 // logs the logits cosine, both argmaxes and, over GOINFER_S19_LOC_FROM..TO, the per-layer residual cosine between the two.
 func TestGemma4_26BActQuantSensitivity(t *testing.T) {
+	testgate.RequireMeasure(t)
 	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
 		t.Skip("GOINFER_HEAVY_TESTS unset: real 26B")
 	}
@@ -518,8 +523,8 @@ func TestGemma4_26BActQuantSensitivity(t *testing.T) {
 	// GOINFER_S19_FLOATACT=1: the int4 weights with f32 activations (decoder.SetInt4FloatActForTest), every int4 projection
 	// on the float path, which the miss count proves.
 	if os.Getenv("GOINFER_S19_FLOATACT") == "1" {
-		decoder.SetInt4FloatActForTest(true)
-		defer decoder.SetInt4FloatActForTest(false)
+		decoder.SetInt4FloatActForTest(m, true)
+		defer decoder.SetInt4FloatActForTest(m, false)
 		defer func() {
 			if n := decoder.Int4FloatActMissedForTest(); n != 0 {
 				t.Errorf("%d W4A8 kernel calls ran with float activations on: the check did not cover every int4 projection", n)
@@ -541,7 +546,7 @@ func TestGemma4_26BActQuantSensitivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nudged := append([]float32(nil), feats...)
+	nudged := slices.Clone(feats)
 	var s uint32 = 12345
 	for i := range nudged {
 		s = s*1664525 + 1013904223
@@ -559,12 +564,12 @@ func TestGemma4_26BActQuantSensitivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	la = append([]float32(nil), la...)
+	la = slices.Clone(la)
 	lb, err := m.PrefillLogitsGemma4VLBidirectionalSpansForTest(ctx, ids, nudged, spans, cb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lb = append([]float32(nil), lb...)
+	lb = slices.Clone(lb)
 	var toks []int
 	split := -1
 	for i := 0; i < steps; i++ {
@@ -584,15 +589,15 @@ func TestGemma4_26BActQuantSensitivity(t *testing.T) {
 		if la, err = m.ForwardForTest(tok, ca); err != nil {
 			t.Fatal(err)
 		}
-		la = append([]float32(nil), la...)
+		la = slices.Clone(la)
 		if capture {
-			ha = append([][]float32(nil), decoder.Gemma4HiddenCaptureForTest()...)
+			ha = slices.Clone(decoder.Gemma4HiddenCaptureForTest())
 			decoder.SetGemma4HiddenCaptureForTest(true)
 		}
 		if lb, err = m.ForwardForTest(tok, cb); err != nil {
 			t.Fatal(err)
 		}
-		lb = append([]float32(nil), lb...)
+		lb = slices.Clone(lb)
 		if capture {
 			hb := decoder.Gemma4HiddenCaptureForTest()
 			decoder.SetGemma4HiddenCaptureForTest(false)

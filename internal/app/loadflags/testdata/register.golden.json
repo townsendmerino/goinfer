@@ -49,6 +49,12 @@
       "Type": "*cliutil.OnOff"
     },
     {
+      "Name": "flash-decode-hd96",
+      "Usage": "A model with head dimension 96 (Phi-3 mini) decodes on the flash-decode lane, on its hd-96 kernels, instead of the exact attention path; its outputs differ from the exact path's, inside the lane's fidelity gate. On by default at a context of at most 4096, on CUDA past 2048 attended keys and on Metal past 1024 (docs/measurements/fa-hd96-phi3-2026-11-22/README.md, docs/measurements/metal-fa-hd96-phi3-2026-11-23/README.md); --flash-decode-hd96 turns it on at any context, =false off. It costs no memory on CUDA and on Metal about 3.6 MB of attention scratch. No effect at another head dim, on the CPU or on WebGPU.",
+      "DefValue": "false",
+      "Type": "loadflags.givenBool"
+    },
+    {
       "Name": "flash-decode-softcap",
       "Usage": "Off by default. CUDA only: let a model with an attention softcap (Gemma 2) decode on the flash-decode lane, in its capped variant, instead of the exact split-KV lane. Its outputs differ from the exact lane's (docs/measurements/op1o2-fa-softcap-2026-11/README.md); no effect on a model without a softcap or off CUDA.",
       "DefValue": "false",
@@ -74,13 +80,13 @@
     },
     {
       "Name": "moe-cache-experts",
-      "Usage": "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. Off by default — with it off, a model that doesn't fit declines to the CPU path and says why. CUDA and Metal (with no --moe-cache-slots, Metal auto-sizes the slot count from free RAM — audit-metal-2026-09-12.md M-13)",
+      "Usage": "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. On Metal this is the default for a routed MoE whose experts do not fit resident, with the slot count auto-sized from free RAM up to 64 a layer when --moe-cache-slots is not given (a MoE that fits stays resident); --moe-cache-experts=false declines such a model to the CPU path instead. On CUDA it is off by default: a model that doesn't fit declines to the CPU path and says why",
       "DefValue": "false",
-      "Type": "*flag.boolValue"
+      "Type": "loadflags.givenBool"
     },
     {
       "Name": "moe-cache-slots",
-      "Usage": "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM ONLY when --moe-cache-experts is also set (audit-metal-2026-09-12.md M-13), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost",
+      "Usage": "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM, up to 64 a layer, when it pages (--moe-cache-experts, or by default when the experts do not fit resident), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost",
       "DefValue": "0",
       "Type": "*flag.intValue"
     },
@@ -183,6 +189,12 @@
       "Type": "*cliutil.OnOff"
     },
     {
+      "Name": "flash-decode-hd96",
+      "Usage": "A model with head dimension 96 (Phi-3 mini) decodes on the flash-decode lane, on its hd-96 kernels, instead of the exact attention path; its outputs differ from the exact path's, inside the lane's fidelity gate. On by default at a context of at most 4096, on CUDA past 2048 attended keys and on Metal past 1024 (docs/measurements/fa-hd96-phi3-2026-11-22/README.md, docs/measurements/metal-fa-hd96-phi3-2026-11-23/README.md); --flash-decode-hd96 turns it on at any context, =false off. It costs no memory on CUDA and on Metal about 3.6 MB of attention scratch. No effect at another head dim, on the CPU or on WebGPU.",
+      "DefValue": "false",
+      "Type": "loadflags.givenBool"
+    },
+    {
       "Name": "flash-decode-softcap",
       "Usage": "Off by default. CUDA only: let a model with an attention softcap (Gemma 2) decode on the flash-decode lane, in its capped variant, instead of the exact split-KV lane. Its outputs differ from the exact lane's (docs/measurements/op1o2-fa-softcap-2026-11/README.md); no effect on a model without a softcap or off CUDA.",
       "DefValue": "false",
@@ -208,13 +220,13 @@
     },
     {
       "Name": "moe-cache-experts",
-      "Usage": "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. Off by default — with it off, a model that doesn't fit declines to the CPU path and says why. CUDA and Metal (with no --moe-cache-slots, Metal auto-sizes the slot count from free RAM — audit-metal-2026-09-12.md M-13)",
+      "Usage": "run a MoE model whose experts EXCEED VRAM/RAM: routed experts stream host→device per token instead of being held resident, so every expert still executes on the GPU (no CPU offload). Costs a per-token transfer; bit-identical to fully-resident. On Metal this is the default for a routed MoE whose experts do not fit resident, with the slot count auto-sized from free RAM up to 64 a layer when --moe-cache-slots is not given (a MoE that fits stays resident); --moe-cache-experts=false declines such a model to the CPU path instead. On CUDA it is off by default: a model that doesn't fit declines to the CPU path and says why",
       "DefValue": "false",
-      "Type": "*flag.boolValue"
+      "Type": "loadflags.givenBool"
     },
     {
       "Name": "moe-cache-slots",
-      "Usage": "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM ONLY when --moe-cache-experts is also set (audit-metal-2026-09-12.md M-13), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost",
+      "Usage": "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM, up to 64 a layer, when it pages (--moe-cache-experts, or by default when the experts do not fit resident), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost",
       "DefValue": "0",
       "Type": "*flag.intValue"
     },

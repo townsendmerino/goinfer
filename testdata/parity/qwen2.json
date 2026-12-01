@@ -5,9 +5,11 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_qwen2.go"
+    "internal/runtime/families/arch_qwen2.go",
+    "decoder/config/config_llama.go",
+    "decoder/config/config_qwen2.go"
   ],
-  "deps_hash": "sha256:81231cc8cde4649810a23de2bacedb550bb76eee8f0d4f46a6321cdd9cb2617e",
+  "deps_hash": "sha256:94736302c31b911805ad6d5787a23c043531d8d2485ad79a936ace303f6d2a7d",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

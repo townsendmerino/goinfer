@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,7 +36,7 @@ func sp2Target() string {
 	if p := os.Getenv("SP2_TARGET"); p != "" {
 		return p
 	}
-	return os.ExpandEnv("$HOME/models/Qwen3.5-9B-Q4_K_M.int4.e4h.cuda.v17.giw")
+	return os.ExpandEnv("$HOME/models/Qwen3.5-9B-Q4_K_M.int4.e4h.cuda.v18.giw")
 }
 
 // sp2Width is the verify width G1c (beside 16) and G4 run at: SP2_WIDTH, else 4.
@@ -229,7 +229,7 @@ func TestSP2_identity(t *testing.T) {
 		}
 	}
 	// The guard's fallback: the turn ends on plain steps after folded rounds.
-	withGuardTripped(func() {
+	withGuardTripped(g.mc, func() {
 		for i := range 4 {
 			got, rounds, err := g.spec.Generate(prompts[i].ids, decoder.BlockSpecOptions{VerifyWidth: 4, MaxTokens: maxNew})
 			if err != nil {
@@ -255,7 +255,7 @@ func TestSP2_identity(t *testing.T) {
 		plant int
 	}{{"P1-fold-skips-conv", dnSpecPlantFoldSkipsConv}, {"P2-verify-writes-state", dnSpecPlantVerifyWritesState}} {
 		caught := 0
-		withSpecPlant(pl.plant, func() {
+		withSpecPlant(g.r, pl.plant, func() {
 			for i := range 12 {
 				got, _, err := g.spec.Generate(prompts[i].ids, decoder.BlockSpecOptions{VerifyWidth: 4, MaxTokens: maxNew})
 				if err != nil {
@@ -289,10 +289,10 @@ func TestSP2_identity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	promptB := append(append(append([]int(nil), promptA...), outA...), suffix...)
+	promptB := append(slices.Concat(promptA, outA), suffix...)
 	warmB, gen := plainGreedy(t, g.mc, g.r, promptB, 96)
 	reused := gen.PrefillReused
-	if _, err := g.r.PrefillLastNArgmax(embsOf(g.mc, append(append([]int(nil), promptA...), outA...)), 0); err != nil {
+	if _, err := g.r.PrefillLastNArgmax(embsOf(g.mc, slices.Concat(promptA, outA)), 0); err != nil {
 		t.Fatalf("G5 cold prefill of A: %v", err)
 	}
 	stateDiff := snapDiff(dnSnapshot(t, g.r), afterA)
@@ -343,8 +343,8 @@ func (g *sp2Rig) sp2ValidCell(t *testing.T, what string) map[string]any {
 }
 
 func sp2Median(xs []float64) float64 {
-	s := append([]float64(nil), xs...)
-	sort.Float64s(s)
+	s := slices.Clone(xs)
+	slices.Sort(s)
 	if len(s)%2 == 1 {
 		return s[len(s)/2]
 	}
@@ -352,8 +352,8 @@ func sp2Median(xs []float64) float64 {
 }
 
 func sp2Quartiles(xs []float64) (q1, q3 float64) {
-	s := append([]float64(nil), xs...)
-	sort.Float64s(s)
+	s := slices.Clone(xs)
+	slices.Sort(s)
 	return s[len(s)/4], s[(3*len(s))/4]
 }
 
@@ -429,7 +429,7 @@ func TestSP2_foldCost(t *testing.T) {
 			return float64(time.Since(t0).Microseconds()) / 1000
 		}
 		for rep := range 23 {
-			order := append([]string(nil), arms...)
+			order := slices.Clone(arms)
 			k := rep % len(order)
 			order = append(order[k:], order[:k]...)
 			if rep%2 == 1 {

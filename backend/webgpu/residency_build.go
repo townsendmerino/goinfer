@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -19,10 +20,10 @@ import (
 // assembled. Its methods are the build's phases and upload helpers; each registers what it allocates with keep, so a failed
 // build releases everything through rd.release.
 type webgpuBuild struct {
-	m  *decoder.Model
+	m  residentModel
 	c  *Context
 	rd *residentDecoder
-	w  *decoder.Weights
+	w  *darch.Weights
 
 	// The geometry newBuild reads from the model: hidden width, query and KV heads, head dim, FFN width, half the rotary dim, the
 	// norm epsilon, the delivered KV precision, the resident context cap and the KV row width kvDim = nKV*hd.
@@ -57,10 +58,11 @@ type ropeEntry struct {
 
 // newBuild reads m's geometry and resolves the KV precision and the resident context cap, which an unpinned build lets give way to
 // the requested KV slots. It allocates no device memory. avail0 is the host memory read before the build's first upload.
-func (b *webgpuBackend) newBuild(m *decoder.Model, avail0 int64) *webgpuBuild {
+func (b *webgpuBackend) newBuild(m residentModel, avail0 int64) *webgpuBuild {
 	c := b.ctx
 	w := m.Weights()
-	hidden, _, nH, nKV, hd, inter, vocab := m.BackendView().Dims() // arch-backed (Cfg may be zero for GGUF/.giw)
+	dims := m.BackendView().Dims() // arch-backed (Cfg may be zero for GGUF/.giw)
+	hidden, nH, nKV, hd, inter, vocab := dims.Hidden, dims.Heads, dims.KVHeads, dims.HeadDim, dims.Inter, dims.Vocab
 	half := m.BackendView().RotaryDim() / 2
 	eps := m.NormEps()
 	kvDelivered := m.KVDeliveredFor("webgpu") // the resolver's answer, not the raw request (decoder.ResolveKV)
@@ -81,6 +83,17 @@ func (b *webgpuBackend) newBuild(m *decoder.Model, avail0 int64) *webgpuBuild {
 
 // keep registers a release for rd.Close to run.
 func (bs *webgpuBuild) keep(f func()) { bs.rd.keep = append(bs.rd.keep, f) }
+
+// keepAll keeps every non-nil buffer in bufs for release with the resident. A KV site calls it on both halves of a pair before
+// it checks either allocation's error, so a failure on one side still releases the other with the rest of a failed build. A
+// constructor that fails returns nil, having released what it made.
+func (bs *webgpuBuild) keepAll(bufs ...*DeviceBuffer) {
+	for _, b := range bufs {
+		if b != nil {
+			bs.keep(func() { _ = b.Close() })
+		}
+	}
+}
 
 // up32 uploads v as a dense f32 buffer.
 func (bs *webgpuBuild) up32(v []float32) (*wgpu.Buffer, error) {
@@ -153,6 +166,17 @@ func (bs *webgpuBuild) projMul(pw *linalg.WeightMat, mult float32) (kernels.Deco
 	var q8 []int8
 	var scales []float32
 	switch pw.Kind() {
+	case "int4": // the group scales carry the factor; K a whole number of groups uploads the decoder's bytes as uploadProj does
+		q4, q4s, group, _ := decoder.Int4F32(pw)
+		if group != kernels.W4a8GroupSize || K%kernels.W4a8GroupSize != 0 {
+			return nil, fmt.Errorf("gpu: mult-fold of an int4 head needs whole %d-wide groups (group %d, K %d)", kernels.W4a8GroupSize, group, K)
+		}
+		rm, err := bs.c.UploadW4A8Packed(q4, scaleCopy(q4s, mult), N, K)
+		if err != nil {
+			return nil, err
+		}
+		bs.keep(rm.Release)
+		return rm, nil
 	case "int8":
 		q8, scales, _, _ = pw.Int8()
 	case "f32":
@@ -332,6 +356,11 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 			GSize: gNG * gDS, Repeat: gNH / gNG, NormGroups: 1,
 		}
 	}
+	// Every other family's logit scale (dense Granite's, which divides; Cohere's, which multiplies) is the same fold:
+	// LogitScale is the factor applied.
+	if inv, ok := m.BackendView().LogitScale(); ok && !granOK {
+		lmMult = inv
+	}
 	// Nemotron-H (dense squared-ReLU hybrid): the same Mamba-2 geometry but the gated RMSNorm
 	// is PER GROUP (normGroups = NGroups), and there are NO multipliers (rmul/lmMult stay 1).
 	nNH, nHd, nDS, nNG, nK, nNormG, _, nemoOK := nemotronParams(m.BackendView().Spec())
@@ -445,6 +474,17 @@ func (bs *webgpuBuild) bindRunner() error {
 	rd.rm.KvF16 = bs.kvF16                            // the runner picks the f16 attn/store kernels off this
 	rd.rm.KvI8 = bs.kvI8                              // …or the int8 kernels + scale binds
 	rd.rm.GatedGELU = m.BackendView().GatedAct() == 0 // FeatGatedGELU — decoder's ActKind 0=GELU-tanh (Gemma)
+	// FeatAttnTemp: folded into the attention score scale per token.
+	if beta, _ := m.BackendView().AttnTempParams(); beta != 0 {
+		rd.rm.AttnTemp = m.BackendView().AttnTempScale
+	}
+	rd.rm.ActG32 = m.ActQuantGroup() == 32          // per-32 activation scales (staticResidentDecline admitted the shape)
+	rd.rm.Pairwise = m.BackendView().PairwiseRoPE() // FeatPairwiseRoPE — the pairwise rope twins
+	rd.rm.LayerNorm = m.BackendView().LayerNorm()   // FeatLayerNorm — LayerNormQuantWGSL for every norm
+	if rd.rm.LayerNorm && len(m.Weights().FinalNormBias) > 0 {
+		return fmt.Errorf("gpu: a LayerNorm bias is not implemented on webgpu")
+	}
+	rd.rm.Parallel = m.BackendView().ParallelBlock() // FeatParallelBlock — the MLP reads the attention's input
 	scale, addOne := m.AttnScale(), m.BackendView().RMSAddOne()
 	if bs.mlaOK { // MLA scores over qk_head_dim, not HeadDim — use the resolved score scale
 		scale = float32(bs.mlaAttnScale)
@@ -458,7 +498,7 @@ func (bs *webgpuBuild) bindRunner() error {
 		mw, pp, ok := kernels.RunModelToPrefill(&rd.rm, bs.hd)
 		pp.MropeAxis = rd.mropeAxis
 		if !ok {
-			return nil, fmt.Errorf("gpu: PrefillLast declines — model uses a feature outside the plain dense pass (MoE/MLA/SSM/sliding-window/…)")
+			return nil, fmt.Errorf("gpu: PrefillLast declines — model uses a feature outside the plain dense pass (MoE/MLA/SSM/sliding-window/pairwise RoPE/per-32 activations/attention temperature/LayerNorm/parallel block/…)")
 		}
 		// q/k/v bias (Qwen2) on an int8 projection is admitted on Vulkan only: the fused-epilogue tiled GEMM
 		// (matmulTiledW8A8BiasKernelWGSL, see runModelToPrefill) is bit-exact there but still diverges on Metal past nKeys~15

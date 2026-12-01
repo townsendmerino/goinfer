@@ -10,9 +10,10 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"time"
+
+	"github.com/townsendmerino/goinfer/internal/guard/gaterelease"
 )
 
 // The pre-tag GPU correctness gate (gate gpu). Run it on EACH GPU box, paste the verdict, then tag.
@@ -57,6 +58,7 @@ type gpuGate struct {
 	// check cannot see once any other cell has run.
 	emptyCells []string
 	notes      []string
+	notices    []string // the verdict's notices block (groupVerdict.Notices); never a failure
 
 	heavySkipped bool     // the real-model tier was skipped: the run is not the whole gate, and its record says so
 	heavyOnly    []string // -heavy-group: the heavy groups this run is narrowed to (none: every group)
@@ -115,7 +117,7 @@ func (g *gpuGate) run(c cell, stream bool) (*results, cellResult, string) {
 	res := newResults()
 	if stream {
 		// One line per completed test, as it completes.
-		res.stream = func(_, test, action string) {
+		res.Stream = func(_, test, action string) {
 			fmt.Fprintf(g.w, "        · %s: %s\n", strings.ToUpper(action), test)
 		}
 	}
@@ -126,7 +128,7 @@ func (g *gpuGate) run(c cell, stream bool) (*results, cellResult, string) {
 	// literal test-name prefix or alternation, so renaming a test silently empties its cell.
 	g.noteIfEmpty(c, res)
 	g.noteIfAllSkipped(c, cr)
-	return res, cr, res.text()
+	return res, cr, res.Text()
 }
 
 // noteIfAllSkipped records a FILTERED cell whose tests all SKIPPED, which noteIfEmpty cannot see (a skip
@@ -153,7 +155,7 @@ func (g *gpuGate) noteIfAllSkipped(c cell, cr cellResult) {
 // An unfiltered cell is exempt: an empty -run means "everything", so emptiness there is a different bug
 // (no packages, or a build failure) that runCell's own policies already cover.
 func (g *gpuGate) noteIfEmpty(c cell, res *results) {
-	if c.Run == "" || len(res.final) > 0 {
+	if c.Run == "" || len(res.Final) > 0 {
 		return
 	}
 	fmt.Fprintf(g.w, "\n  !! CELL MATCHED NO TESTS: %s  -run %q\n"+
@@ -369,7 +371,7 @@ func (g *gpuGate) seamGroup(src gpuInputs) error {
 	if err != nil {
 		return err
 	}
-	g.apply(gradeSeam(cr, res.ranCount(), out))
+	g.apply(gradeSeam(cr, res.RanCount(), out))
 	return nil
 }
 
@@ -386,7 +388,7 @@ func (g *gpuGate) cudaGroups(src gpuInputs, live bool) error {
 			if err != nil {
 				return err
 			}
-			g.apply(gradeCUDASuite(cr, testNames(res.topLevel("skip")), out))
+			g.apply(gradeCUDASuite(cr, testNames(res.TopLevel("skip")), out))
 			return nil
 		},
 		func() error {
@@ -409,7 +411,7 @@ func (g *gpuGate) cudaGroups(src gpuInputs, live bool) error {
 			if err != nil {
 				return err
 			}
-			g.apply(gradeCUDAGraphs(cr, res.ranCount(), testNames(res.topLevel("skip")), out))
+			g.apply(gradeCUDAGraphs(cr, res.RanCount(), testNames(res.TopLevel("skip")), out))
 			return nil
 		},
 		func() error {
@@ -445,7 +447,7 @@ func isolatedTests() []string { return markedTests("needsFreshProcess(t,") }
 // markedTests returns every top-level test in cuda/*_test.go whose body calls marker.
 func markedTests(marker string) []string {
 	files, _ := filepath.Glob(filepath.Join("backend", "cuda", "*_test.go"))
-	sort.Strings(files)
+	slices.Sort(files)
 	set := map[string]bool{}
 	fnRe := regexp.MustCompile(`^func (Test[A-Za-z0-9_]*)\(`)
 	for _, f := range files {
@@ -495,7 +497,7 @@ func (g *gpuGate) heavyTier(src gpuInputs) error {
 	}
 	groups, listed, drain, iso := heavyRunSet(*in)
 	var mainRes []*results
-	var mainOut string
+	var mainOut strings.Builder
 	mainRC := 0
 	for i, h := range groups {
 		fmt.Fprintf(g.w, "      main group, %s (%d test(s)), streaming (one line per test):\n", h.Label, len(h.Tests))
@@ -504,10 +506,13 @@ func (g *gpuGate) heavyTier(src gpuInputs) error {
 			return err
 		}
 		mainRes = append(mainRes, res)
-		mainOut += out
-		lines, notes, rec := heavyProcLines(h, cr, peak)
+		mainOut.WriteString(out)
+		lines, notes, rec := heavyProcLines(h, cr, peak, out)
 		g.heavyProcs = append(g.heavyProcs, rec)
-		g.apply(groupVerdict{State: groupNone, Lines: lines, Notes: notes})
+		g.apply(groupVerdict{State: groupNone, Lines: lines, Notes: notes, Notices: rec.Notices})
+		if v, over := gradeHeavyBudget(h.Label, rec.WallS, *in); over {
+			g.apply(v)
+		}
 		if cr.RC != 0 {
 			mainRC = cr.RC
 		}
@@ -525,7 +530,7 @@ func (g *gpuGate) heavyTier(src gpuInputs) error {
 		if err != nil {
 			return err
 		}
-		for _, v := range gradeHeavyDrain(len(drain), strings.Count(mainOut, "DRAIN-GROUP-SKIP"), strings.Count(drainOut, "DRAIN-GROUP-RUN"), drainCR, drainOut) {
+		for _, v := range gradeHeavyDrain(len(drain), strings.Count(mainOut.String(), "DRAIN-GROUP-SKIP"), strings.Count(drainOut, "DRAIN-GROUP-RUN"), drainCR, drainOut) {
 			g.apply(v)
 		}
 	}
@@ -545,15 +550,15 @@ func (g *gpuGate) heavyTier(src gpuInputs) error {
 			g.apply(v)
 		}
 	}
-	g.apply(gradeHeavyIso(len(iso), strings.Count(mainOut, "ISOLATED-SKIP"), isoRan, isoBad))
+	g.apply(gradeHeavyIso(len(iso), strings.Count(mainOut.String(), "ISOLATED-SKIP"), isoRan, isoBad))
 
 	runLines := 0
 	var skipped [][]string
 	for _, r := range mainRes {
-		runLines += r.runLines
-		skipped = append(skipped, testNames(r.topLevel("skip")))
+		runLines += r.RunLines
+		skipped = append(skipped, testNames(r.TopLevel("skip")))
 	}
-	g.apply(gradeHeavyTier(mainRC, src.heavySecs(), mainOut, runLines, skipped))
+	g.apply(gradeHeavyTier(mainRC, src.heavySecs(), mainOut.String(), runLines, skipped))
 	return nil
 }
 
@@ -577,6 +582,10 @@ func (g *gpuGate) readHeavy() heavyInput {
 		return heavyInput{Skipped: true}
 	}
 	in := heavyInput{Drain: drainingTests(), Iso: isolatedTests()}
+	var berr error
+	if in.BudgetS, in.BudgetExceptS, berr = heavyBudgets(heavyProcessBudget, heavyBudgetExceptions); berr != nil {
+		in.BudgetErr = berr.Error()
+	}
 	listed, err := listCUDATests("./backend/cuda/")
 	in.Total = len(listed)
 	if err != nil || in.Total == 0 {
@@ -585,11 +594,12 @@ func (g *gpuGate) readHeavy() heavyInput {
 		}
 		return in
 	}
-	groups, problems, err := partitionHeavy(listed, g.models)
+	groups, parityOnly, problems, err := partitionHeavy(listed, g.models, slices.Concat(in.Drain, in.Iso))
 	if err != nil {
 		in.PartitionErr = err.Error()
 		return in
 	}
+	in.ParityOnly = parityOnly
 	// The kernel-level tests in ./cuda/kernels/ load no model, so they are one more process, run whole.
 	kernels, err := listCUDATests(cudaKernelsPkg)
 	in.Kernels = len(kernels)
@@ -600,7 +610,7 @@ func (g *gpuGate) readHeavy() heavyInput {
 		return in
 	}
 	in.Groups = append(groups, heavyGroup{Label: "kernels", Tests: kernels, Pkg: cudaKernelsPkg})
-	in.Listed = append(listed, kernels...)
+	in.Listed = append(slices.DeleteFunc(listed, func(n string) bool { return slices.Contains(parityOnly, n) }), kernels...)
 	in.Problems = problems
 	in.Run = g.heavyOnly
 	return in
@@ -626,14 +636,61 @@ func listCUDATests(pkg string) ([]string, error) {
 	return listed, nil
 }
 
-// partitionHeavy derives the heavy tier's main-group processes for the listed ./cuda/ tests from the source (heavyPartition).
-func partitionHeavy(listed []string, modelsDir string) ([]heavyGroup, []string, error) {
+// partitionHeavy derives the heavy tier's main-group processes for the listed ./cuda/ tests from the source
+// (heavyMainGroups), and the tests left to the parity cell. keep is the drain and fresh-process markers' tests.
+func partitionHeavy(listed []string, modelsDir string, keep []string) (groups []heavyGroup, parityOnly, problems []string, err error) {
 	refs, err := testReachableLiterals("backend/cuda", []string{"cuda", "goinfer_testhooks"}, filepath.Join("testdata", "assets.json"))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	groups, problems := heavyPartition(listed, refs, modelsDirEntries(modelsDir))
-	return groups, problems, nil
+	groups, parityOnly, problems = heavyMainGroups(listed, refs, modelsDirEntries(modelsDir), keep)
+	return groups, parityOnly, problems, nil
+}
+
+// heavyProcessBudget is the most wall time one heavy main-group process may take; a process over it fails the tier, unless
+// heavyBudgetExceptions gives it its own. The maintainer's decision: docs/measurements/h1-heavy-tier-triage-2026-11-23.md,
+// § "5. Draft: a per-test time budget".
+const heavyProcessBudget = 20 * time.Minute
+
+// heavyBudgetException is a main-group process allowed a budget of its own. Reason says why it needs one, Review when the entry
+// is looked at again; heavyBudgets refuses an entry without either.
+type heavyBudgetException struct {
+	Group          string
+	Budget         time.Duration
+	Reason, Review string
+}
+
+var heavyBudgetExceptions = []heavyBudgetException{
+	{Group: heavySmallGroup, Budget: 60 * time.Minute,
+		Reason: "small held every tiny-fixture and small-checkpoint test; its wall after it was restricted to tests with a heavy check is not yet measured",
+		Review: "the 2026-11-28 weekly heavy run: set small's own line at its measured wall plus 25%, or split small and drop this entry"},
+}
+
+// heavyBudgets is the per-process budget and each exception's, in seconds, or an error naming the first exception without
+// its group, budget, reason or review, or a group excepted twice.
+func heavyBudgets(base time.Duration, exc []heavyBudgetException) (int, map[string]int, error) {
+	out := map[string]int{}
+	for _, e := range exc {
+		switch {
+		case e.Group == "" || e.Budget <= 0:
+			return 0, nil, fmt.Errorf("%q: an exception needs a group and a budget", e.Group)
+		case strings.TrimSpace(e.Reason) == "" || strings.TrimSpace(e.Review) == "":
+			return 0, nil, fmt.Errorf("%s: an exception needs a reason and a review date", e.Group)
+		}
+		if _, dup := out[e.Group]; dup {
+			return 0, nil, fmt.Errorf("%s: excepted twice", e.Group)
+		}
+		out[e.Group] = int(e.Budget.Seconds())
+	}
+	return int(base.Seconds()), out, nil
+}
+
+// heavyGroupEnv is the environment of every heavy-tier main-group process. GOINFER_KV10_DEPTHS pins KV10's harness to
+// the depths the gate runs; its deepest default is a by-hand measurement (docs/code-notes/cmd-gate.md, "cudaHeavy: the
+// kv10 group"). It overrides a value in the calling environment.
+func heavyGroupEnv() map[string]string {
+	return map[string]string{"CGO_ENABLED": "0", "GOINFER_HEAVY_TESTS": "1", "GOINFER_ISOLATE_DEFER": "1",
+		"GOINFER_KV10_DEPTHS": "3900,65536"}
 }
 
 // runHeavyGroup runs one main-group process with its test binary's memory sampled. An all-skip group is not marked
@@ -641,7 +698,7 @@ func partitionHeavy(listed []string, modelsDir string) ([]heavyGroup, []string, 
 func (g *gpuGate) runHeavyGroup(h heavyGroup) (*results, cellResult, string, procPeak) {
 	cfg := &gateConfig{Name: "gpu", TopLevelOnly: true, RCIsFailure: true}
 	res := newResults()
-	res.stream = func(_, test, action string) {
+	res.Stream = func(_, test, action string) {
 		fmt.Fprintf(g.w, "        · %s: %s\n", strings.ToUpper(action), test)
 	}
 	var peak procPeak
@@ -652,16 +709,16 @@ func (g *gpuGate) runHeavyGroup(h heavyGroup) (*results, cellResult, string, pro
 	c := cell{
 		Name: "cuda-heavy-" + h.Label, Pkgs: []string{pkg}, Tags: []string{"cuda", "goinfer_testhooks"},
 		Serial: true, Timeout: "120m", Run: h.Run,
-		Env: map[string]string{"CGO_ENABLED": "0", "GOINFER_HEAVY_TESTS": "1", "GOINFER_ISOLATE_DEFER": "1"},
+		Env: heavyGroupEnv(),
 		OnStart: func(pid int) func() {
-			stop := startProcSampler(pid, res.inFlight)
+			stop := startProcSampler(pid, res.InFlight)
 			return func() { peak = stop() }
 		},
 	}
 	cr := runCell(c, cfg, res, g.logDir)
 	g.cells = append(g.cells, cr)
 	g.noteIfEmpty(c, res)
-	return res, cr, res.text(), peak
+	return res, cr, res.Text(), peak
 }
 
 // reportPeak prints one process's memory line and returns it as a record row.
@@ -673,7 +730,7 @@ func (g *gpuGate) reportPeak(h heavyGroup, cr cellResult, p procPeak) heavyProcR
 	}
 	rec.VmHWMMB, rec.VmSwapPkMB = p.HWMKB/1024, p.SwapPeakKB/1024
 	var top []string
-	for _, n := range p.topTests(3) {
+	for _, n := range p.TopTests(3) {
 		top = append(top, fmt.Sprintf("%s %d MB", n, p.ByTest[n]/1024))
 	}
 	fmt.Fprintf(g.w, "      %s memory: VmHWM %d MB, peak VmSwap %d MB, wall %ds (pid %d, %d samples); largest RSS in flight: %s\n",
@@ -687,8 +744,8 @@ func reconcileGroups(listed []string, procs []*results) (missing, doubled []stri
 	seen := map[string]int{}
 	for _, r := range procs {
 		inThis := map[string]bool{}
-		for _, k := range r.order {
-			if !isSubtest(k) && r.final[k] != "" && !inThis[k.Test] {
+		for _, k := range r.Order {
+			if !isSubtest(k) && r.Final[k] != "" && !inThis[k.Test] {
 				inThis[k.Test] = true
 				seen[k.Test]++
 			}
@@ -814,7 +871,7 @@ func readPTX(keepDir string) ptxInput {
 	}())}
 
 	ptxFiles, _ := filepath.Glob(filepath.Join("backend", "cuda", "testdata", "*.ptx"))
-	sort.Strings(ptxFiles)
+	slices.Sort(ptxFiles)
 	backup, err := os.MkdirTemp("", "gate_ptx_before")
 	if err != nil {
 		in.Backup = err.Error()
@@ -835,7 +892,7 @@ func readPTX(keepDir string) ptxInput {
 		kernel := base
 		if _, err := os.Stat(filepath.Join("backend", "cuda", base+".cu")); err != nil {
 			for _, suffix := range []string{"_kv16_cap", "_cap", "_kv16", "_kv8"} {
-				if k := strings.TrimSuffix(base, suffix); k != base {
+				if k, ok := strings.CutSuffix(base, suffix); ok {
 					kernel = k
 					break
 				}
@@ -1150,7 +1207,7 @@ func (g *gpuGate) webgpuGroup(src gpuInputs) error {
 	return nil
 }
 
-// apply prints a group's verdict: its Pre lines, its line, its detail or evidence lines, then adds its notes. A pass counts
+// apply prints a group's verdict: its Pre lines, its line, its detail or evidence lines, then adds its notes and notices. A pass counts
 // toward ran unless Uncounted, and so does a verdict that says it ran.
 func (g *gpuGate) apply(v groupVerdict) {
 	for _, ln := range v.Pre {
@@ -1173,6 +1230,7 @@ func (g *gpuGate) apply(v groupVerdict) {
 	for _, n := range v.Notes {
 		g.note(n)
 	}
+	g.notices = append(g.notices, v.Notices...)
 }
 
 // repoHygiene runs the checks CI runs, DERIVED from .github/workflows/ci.yml by scripts/ci_checks.py
@@ -1283,10 +1341,15 @@ func unescapeCI(s string) string {
 }
 
 // ---- 6. group reconciliation + verdict ----
-// verdict prints the verdict block, writes the run's record (gpu_record.go) and returns the exit code.
+// verdict prints the verdict block, writes the run's record (gaterelease.WriteGPURecord) and returns the exit code.
 func (g *gpuGate) verdict() int {
 	code, label := g.verdictLabel()
-	g.writeRecord(label)
+	gaterelease.WriteGPURecord(g.w, g.recordDir, gpuRecord{
+		Backend: g.backend, Verdict: label, Dirty: g.dirty, HeavySkipped: g.heavySkipped, HeavyGroups: g.heavyOnly,
+		GPU: g.gpuName, HeavyProcesses: g.heavyProcs,
+		Groups: gpuRecordGroups{Declared: len(g.expect), Reported: len(g.emitted), Pass: g.pass, Skip: g.skipped, Fail: g.fail, Ran: g.ran},
+		Expect: g.expect, Emitted: sortedSet(g.emitted), VacuousCells: g.vacuousCells, EmptyCells: g.emptyCells, Notes: g.notes, Notices: g.notices,
+	})
 	return code
 }
 
@@ -1332,5 +1395,5 @@ func (g *gpuGate) gradeVerdict(in gpuVerdictInputs) (int, string) {
 // tally is the check groups' result so far, as gradeGPU and the record read it.
 func (g *gpuGate) tally() gpuTally {
 	return gpuTally{Expect: g.expect, Emitted: g.emitted, Pass: g.pass, Skip: g.skipped, Fail: g.fail, Ran: g.ran,
-		Vacuous: g.vacuousCells, Empty: g.emptyCells, Notes: g.notes}
+		Vacuous: g.vacuousCells, Empty: g.emptyCells, Notes: g.notes, Notices: g.notices}
 }

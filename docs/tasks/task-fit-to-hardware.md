@@ -138,7 +138,7 @@ Scoped against what exists, the way `task-model-pull.md` was.
 - CPU weight paging: `--weight-cache 0` is "auto, ~half of available RAM"
   (`internal/app/loadflags/loadflags.go:Register`).
 - Metal: a memory-fit guard that refuses a model whose weights exceed 70% of RAM
-  (`backend/metal/backend.go:residentMemFraction`, `:142`) — the guard whose arithmetic M-01/M-02 found wrong in both
+  (`backend/metal/backend.go:metalStaticCeiling`) — the guard whose arithmetic M-01/M-02 found wrong in both
   directions, with `GOINFER_NO_RESIDENT_MEM_GUARD=1` printed as the remedy (`backend/metal/backend.go:residentMemoryDecline`).
 
 **Still the user's decision, with no basis offered for it:**
@@ -398,7 +398,7 @@ before this one) · `docs/completed/task-metal-expert-streaming-at-scale.md` (N=
 `fitplan.go`'s auto-sizer will need once Metal is wired into it) ·
 `docs/completed/task-moe-streaming.md` §C′ (the CUDA cache and its cap) · `docs/QUEUE.md`
 G31–G33 (the DMA term, capacity misses) · `docs/hardware-matrix.md` (residency eligibility, generated) ·
-`internal/app/serveapp/main.go:registerFlags` (the flags the plan subsumes) · `decoder/model.go:Model.MoECacheSlotsRequest`
+`internal/app/serveapp/flags.go:registerFlags` (the flags the plan subsumes) · `decoder/model.go:Model.MoECacheSlotsRequest`
 (`MoECacheSlotsRequest`, `Options`) · `backend/metal/backend.go:metalBackend.BuildResident` (the guard: `if why := residentMemoryDecline(m); why != ""`) ·
 `decoder/weightbytes.go:Model.ResidentWeightBytes` (`ResidentWeightBytes`, the accountant to replace) ·
 `pull/pull.go:File` (`File.Size`) · llama.cpp `--fit` (discussion #18049, the

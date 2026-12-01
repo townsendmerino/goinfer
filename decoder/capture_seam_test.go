@@ -3,6 +3,7 @@ package decoder
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -45,7 +46,7 @@ func TestCaptureSeam_ownRunLayers(t *testing.T) {
 				t.Fatalf("Load(%s): %v", tc.dir, err)
 			}
 			defer m.Close()
-			nL := m.w.arch.NumLayers
+			nL := m.w.Arch.NumLayers
 			if nL < 2 {
 				t.Fatalf("fixture has %d layers; this gate needs >= 2 to tell layers apart", nL)
 			}
@@ -57,12 +58,12 @@ func TestCaptureSeam_ownRunLayers(t *testing.T) {
 			if err != nil {
 				t.Fatalf("forward (control): %v", err)
 			}
-			wantLogits = append([]float32(nil), wantLogits...)
+			wantLogits = slices.Clone(wantLogits)
 
 			// --- capture first and last layer ---
 			cache := m.NewCache(8)
-			cache.captureLayers = []int{0, nL - 1}
-			cache.captured = make([][]float32, 2)
+			cache.c.CaptureLayers = []int{0, nL - 1}
+			cache.c.Captured = make([][]float32, 2)
 			gotLogits, err := m.forward(tok, cache)
 			if err != nil {
 				t.Fatalf("forward (capture): %v", err)
@@ -79,8 +80,8 @@ func TestCaptureSeam_ownRunLayers(t *testing.T) {
 				}
 			}
 
-			first, last := cache.captured[0], cache.captured[1]
-			hidden := m.w.arch.HiddenDim
+			first, last := cache.c.Captured[0], cache.c.Captured[1]
+			hidden := m.w.Arch.HiddenDim
 			for i, c := range [][]float32{first, last} {
 				if len(c) != hidden {
 					t.Fatalf("captured[%d] has length %d, want hidden=%d", i, len(c), hidden)
@@ -91,21 +92,21 @@ func TestCaptureSeam_ownRunLayers(t *testing.T) {
 			// its return value to equal the last capture bitwise. This is the assertion the
 			// whole test exists for.
 			ref := m.NewCache(8)
-			ref.captureLayers = []int{nL - 1}
-			ref.captured = make([][]float32, 1)
+			ref.c.CaptureLayers = []int{nL - 1}
+			ref.c.Captured = make([][]float32, 1)
 			h, err := m.runLayers(tok, ref)
 			if err != nil {
 				t.Fatalf("runLayers: %v", err)
 			}
-			if len(ref.captured[0]) != len(h) {
-				t.Fatalf("last capture len %d != runLayers return len %d", len(ref.captured[0]), len(h))
+			if len(ref.c.Captured[0]) != len(h) {
+				t.Fatalf("last capture len %d != runLayers return len %d", len(ref.c.Captured[0]), len(h))
 			}
 			for i := range h {
-				if ref.captured[0][i] != h[i] {
+				if ref.c.Captured[0][i] != h[i] {
 					t.Fatalf("capture of layer %d differs from runLayers' return at %d: %v != %v\n"+
 						"the copy is NOT taken after the full layer — check it sits after the LAST "+
 						"residual add in the loop body, not after attention",
-						nL-1, i, ref.captured[0][i], h[i])
+						nL-1, i, ref.c.Captured[0][i], h[i])
 				}
 			}
 

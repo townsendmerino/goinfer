@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -80,11 +81,6 @@ func (m *Model) PrefillLogitsVLSpansForTest(ctx context.Context, ids []int, span
 	return m.prefillLogitsVLSpans(ctx, ids, spans, imageFeats, cache, false)
 }
 
-// PrefillLogitsVLCausalSpansForTest is PrefillLogitsVLSpansForTest with the image tokens causal (Pixtral).
-func (m *Model) PrefillLogitsVLCausalSpansForTest(ctx context.Context, ids []int, spans []ImageSpan, imageFeats []float32, cache *KVCache) ([]float32, error) {
-	return m.prefillLogitsVLSpans(ctx, ids, spans, imageFeats, cache, true)
-}
-
 // PrefillLogitsQwenVLForTest exposes prefillLogitsQwenVL, the bidirectional-image-block CPU prefill GenerateQwenVL
 // drives, so a cross-package gate can build a real image's CPU KVCache and read per-step logits (GenerateQwenVL's
 // channel API exposes only sampled tokens).
@@ -110,16 +106,16 @@ func (m *Model) PrefillLogitsGemma4VLBidirectionalSpansForTest(ctx context.Conte
 	return m.prefillLogitsGemma4VLBidirectionalSpans(ctx, ids, imageFeats, spans, cache)
 }
 
-// MRopePositionsForTest exposes mropePositions, Qwen2.5-VL's per-token (t,h,w) rotary positions from the image grid, so
-// a cross-package test can reproduce GenerateQwenVL's cache.mropeDelta.
+// MRopePositionsForTest exposes rope.MRoPEPositions, Qwen2.5-VL's per-token (t,h,w) rotary positions from the image grid, so
+// a cross-package test can reproduce GenerateQwenVL's cache.rope.MRoPEDelta.
 func MRopePositionsForTest(ids []int, imageToken int, gridTHW [][3]int, merge int) ([][3]int, error) {
-	return mropePositions(ids, imageToken, gridTHW, merge)
+	return rope.MRoPEPositions(ids, imageToken, gridTHW, merge)
 }
 
 // MRopeDeltaForTest exposes the KVCache's m-RoPE decode-position delta (set by prefillLogitsQwenVL): scalar decode past
 // the prefill rotates at seqPos+delta. A cross-package resident-decode test needs it to reproduce GenerateQwenVL's rope
 // position.
-func (c *KVCache) MRopeDeltaForTest() int { return c.mropeDelta }
+func (c *KVCache) MRopeDeltaForTest() int { return c.c.MRopeDelta }
 
 // NearTieHardFailPct is the bar NearTieArgmaxForTest hard-fails at, as a fraction of the reference's logit range; read
 // NearTieArgmaxForTest before changing it.
@@ -392,9 +388,4 @@ type W8F3Ref struct {
 	Prompts, Toks  [][]int
 	Logits         [][][]float32 // [prompt][position][vocab]
 	PromptLen, Pos int
-}
-
-// PrefillLogitsAudioForTest exposes prefillLogitsAudio (Qwen3-ASR's soft-token prefill) for cross-package gates that need the logits and the cache, not GenerateAudio's token channel.
-func (m *Model) PrefillLogitsAudioForTest(ctx context.Context, ids []int, feats []float32, pos, n int, cache *KVCache) ([]float32, error) {
-	return m.prefillLogitsAudio(ctx, ids, feats, pos, n, cache)
 }

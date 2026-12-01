@@ -4,11 +4,13 @@ package cuda
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/townsendmerino/aikit/linalg"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"math"
 )
@@ -20,7 +22,7 @@ import (
 // synchronisation. It is built against decoder.BlockDrafterWeights, so DFlash and DSpark both work with no type switch.
 type residentDrafter struct {
 	r   *cudaResident // the target this is attached to; owns the device, stream and kernels
-	geo decoder.DrafterGeometry
+	geo resident.DrafterGeometry
 
 	fc         cudaWQ // [hidden, nTaps*hidden] — the fusion projection
 	hiddenNorm Buffer // RMSNorm weight applied to the fused context
@@ -77,8 +79,8 @@ type drafterLayer struct {
 // AttachDrafter uploads a block drafter's weights to the device this resident already owns. The geometry is checked
 // against the target, not trusted: a drafter reads the target's residual stream, so a hidden-dim mismatch is the wrong
 // pairing, and the failure mode is a drafter that runs and drafts noise (docs/spec/08).
-func (r *cudaResident) AttachDrafter(w decoder.BlockDrafterWeights) (*residentDrafter, error) {
-	if rel, ok := w.(decoder.ReleasableDrafterWeights); ok && rel.HostWeightsReleased() {
+func (r *cudaResident) AttachDrafter(w resident.BlockDrafterWeights) (*residentDrafter, error) {
+	if rel, ok := w.(blockdraft.ReleasableDrafterWeights); ok && rel.HostWeightsReleased() {
 		return nil, fmt.Errorf("cuda drafter: the drafter's host weights were released after an earlier attach; load it again")
 	}
 	if r.attnCap != 0 {
@@ -112,7 +114,7 @@ func (r *cudaResident) AttachDrafter(w decoder.BlockDrafterWeights) (*residentDr
 		// Every matrix is planned and streamed (planWeight or planRows, upW): a bf16 drafter's rows are widened and quantized one
 		// staging block at a time, so the host never holds a widened or packed copy of a whole matrix; the device bytes are
 		// packWeight's. A streamed drafter's rows come from its file (StreamedDrafterWeights), so the host never holds the drafter.
-		sw, _ := w.(decoder.StreamedDrafterWeights)
+		sw, _ := w.(blockdraft.StreamedDrafterWeights)
 		streamed := sw != nil && sw.Streamed()
 		fcSrc := drafterSrc{}
 		if streamed {
@@ -146,7 +148,7 @@ func (r *cudaResident) AttachDrafter(w decoder.BlockDrafterWeights) (*residentDr
 			var norms [4][]float32 // q, k, input, post-attention
 			if streamed {
 				lr := sw.DrafterLayerRows(i)
-				for j, m := range [7]decoder.DrafterRows{lr.Q, lr.K, lr.V, lr.O, lr.Gate, lr.Up, lr.Down} {
+				for j, m := range [7]blockdraft.DrafterRows{lr.Q, lr.K, lr.V, lr.O, lr.Gate, lr.Up, lr.Down} {
 					srcs[j].rows = m
 				}
 				norms = [4][]float32{lr.QNorm, lr.KNorm, lr.InputNorm, lr.PostAttnNorm}
@@ -183,7 +185,7 @@ func (r *cudaResident) AttachDrafter(w decoder.BlockDrafterWeights) (*residentDr
 // drafterSrc is one drafter matrix as the attach plans it: held (planWeight) or a row reader over the drafter's file (planRows).
 type drafterSrc struct {
 	held *linalg.WeightMat
-	rows decoder.DrafterRows
+	rows blockdraft.DrafterRows
 }
 
 func (s drafterSrc) plan() (hostW, error) {
@@ -263,7 +265,7 @@ func (d *residentDrafter) FuseContext(rows [][]float32) ([][]float32, error) {
 			return e
 		}
 		for i := range n {
-			out[i] = append([]float32(nil), host[i*hidden:(i+1)*hidden]...)
+			out[i] = slices.Clone(host[i*hidden : (i+1)*hidden])
 		}
 		return d.r.launchErr
 	})
@@ -597,7 +599,7 @@ func (d *residentDrafter) DraftBlock(blockIn [][]float32) ([][]float32, error) {
 			return e
 		}
 		for i := range M {
-			out[i] = append([]float32(nil), host[i*hidden:(i+1)*hidden]...)
+			out[i] = slices.Clone(host[i*hidden : (i+1)*hidden])
 		}
 		return d.r.launchErr
 	})
@@ -626,7 +628,7 @@ func (r *cudaResident) SetBatchedCapture(taps []int) error {
 		}
 		prev = t
 	}
-	r.capBTaps = append([]int(nil), taps...)
+	r.capBTaps = slices.Clone(taps)
 	r.capBOut = make([][]float32, len(taps))
 	return nil
 }
@@ -709,17 +711,17 @@ func (d *residentDrafter) TruncateContext(n int) {
 // from their row readers.
 func (r *cudaResident) StreamsDrafterRows() {}
 
-var _ decoder.StreamingDrafterHost = (*cudaResident)(nil)
+var _ blockdraft.StreamingDrafterHost = (*cudaResident)(nil)
 
-func (r *cudaResident) AttachBlockDrafter(w decoder.BlockDrafterWeights) (decoder.ResidentBlockDrafter, error) {
+func (r *cudaResident) AttachBlockDrafter(w resident.BlockDrafterWeights) (resident.BlockDrafter, error) {
 	return r.AttachDrafter(w)
 }
 
 // Compile-time proof that the CUDA resident is a block-drafting host and its drafter satisfies
 // the trunk interface. A backend that grows one of these and not the other fails here.
 var (
-	_ decoder.ResidentDrafterHost  = (*cudaResident)(nil)
-	_ decoder.ResidentBlockDrafter = (*residentDrafter)(nil)
+	_ resident.DrafterHost  = (*cudaResident)(nil)
+	_ resident.BlockDrafter = (*residentDrafter)(nil)
 )
 
 // attnScale is the drafter's own 1/sqrt(head_dim), matching decoder/dflash.go's CPU reference, not the target's

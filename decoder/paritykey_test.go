@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -65,15 +64,18 @@ func TestParityKey_matchesFreshDepsHash(t *testing.T) {
 
 // isBuilder is the decoder's own statement of which files build programs (paritykey.BuilderFile's list, written again so
 // P1 and W1 compare two computations): the program builder, the block spec, the architecture and config types, the registry,
-// every architecture adapter (gemma12.go holds gemma's and gemma2's), and the program's types.
+// every architecture adapter (gemma12.go holds gemma's and gemma2's), config.go's per-family files, and the program's types.
 func isBuilder(p string) bool {
 	switch p {
-	case "decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go", "decoder/gemma12.go",
+	case "decoder/program.go", "decoder/blockspec.go", "decoder/arch.go", "decoder/config.go", "decoder/config/config.go", "decoder/registry.go", "decoder/gemma12.go", "internal/runtime/families/registry.go", "internal/runtime/families/gemma12.go",
 		"internal/runtime/program/program.go":
 		return true
 	}
 	base := filepath.Base(p)
-	return filepath.Dir(p) == "decoder" && strings.HasPrefix(base, "arch_") && !strings.HasSuffix(base, "_test.go")
+	if strings.HasSuffix(base, "_test.go") {
+		return false
+	}
+	return (filepath.Dir(p) == "decoder" || filepath.ToSlash(filepath.Dir(p)) == "internal/runtime/families") && strings.HasPrefix(base, "arch_") || strings.HasPrefix(filepath.ToSlash(p), "decoder/config/config_")
 }
 
 // TestParityKey_shadowMatchesDecoder is VK5 week 2's W1: the shadow key
@@ -112,14 +114,14 @@ func TestParityKey_shadowMatchesDecoder(t *testing.T) {
 	for c := range kt {
 		cfgs = append(cfgs, c)
 	}
-	sort.Strings(cfgs)
+	slices.Sort(cfgs)
 	for _, c := range cfgs {
 		kd.Write([]byte(c + "\n"))
 		names := make([]string, 0, len(kt[c]))
 		for k := range kt[c] {
 			names = append(names, k)
 		}
-		sort.Strings(names)
+		slices.Sort(names)
 		for _, k := range names {
 			kd.Write([]byte(k + "=" + kt[c][k] + "\n"))
 		}
@@ -171,13 +173,13 @@ func TestParityKey_shadowMatchesDecoder(t *testing.T) {
 				h.Write(c)
 				h.Write([]byte{0})
 			}
-			fx := append([]string(nil), fam.Programs...)
-			sort.Strings(fx)
+			fx := slices.Clone(fam.Programs)
+			slices.Sort(fx)
 			archs := make([]string, 0, len(progs))
 			for a := range progs {
 				archs = append(archs, a)
 			}
-			sort.Strings(archs)
+			slices.Sort(archs)
 			d := sha256.New()
 			for _, a := range archs {
 				d.Write([]byte(a + "\n"))
@@ -187,7 +189,7 @@ func TestParityKey_shadowMatchesDecoder(t *testing.T) {
 			}
 			loaderLine := ""
 			if dropWeights {
-				sort.Strings(loaderFx)
+				slices.Sort(loaderFx)
 				ld := sha256.New()
 				for _, a := range sortedStringKeys(loaderTab) {
 					ld.Write([]byte(a + "\n"))
@@ -219,7 +221,7 @@ func sortedStringKeys[V any](m map[string]V) []string {
 	for k := range m {
 		out = append(out, k)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -286,7 +288,7 @@ func TestParityLoaders_mapping(t *testing.T) {
 		}
 	}
 	if len(under) != 31 || !slices.Equal(keep, []string{"mellum"}) {
-		sort.Strings(keep)
+		slices.Sort(keep)
 		t.Errorf("%d under the rule of %d with programs, keeping %v; want 31, keeping [mellum]", len(under), len(withPrograms), keep)
 	}
 	for _, f := range []string{"testdata/gemma1-tiny.gguf", "testdata/gemma2-hd-tiny.gguf", "testdata/glm-tiny.gguf"} {
@@ -359,7 +361,7 @@ func TestParityPrograms_mapping(t *testing.T) {
 				continue
 			}
 			file, _ := runtime.FuncForPC(reflect.ValueOf(adapter).Pointer()).FileLine(reflect.ValueOf(adapter).Pointer())
-			def := "decoder/" + filepath.Base(file)
+			def := "internal/runtime/families/" + filepath.Base(file)
 			found := false
 			for _, o := range fam.Own {
 				found = found || o == def
@@ -377,7 +379,7 @@ func TestParityPrograms_mapping(t *testing.T) {
 				}
 			}
 			if len(owners) > 1 && name != cfg.ModelType {
-				sort.Strings(owners)
+				slices.Sort(owners)
 				t.Errorf("%s lists %s, whose adapter file %s is owned by %v: it belongs to the family its model_type %q names", name, fx, def, owners, cfg.ModelType)
 			}
 		}

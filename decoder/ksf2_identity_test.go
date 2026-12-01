@@ -3,6 +3,8 @@ package decoder
 import (
 	"context"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"math"
 	"math/rand"
 	"os"
@@ -51,13 +53,13 @@ func TestKSF2_sinksBitIdentical(t *testing.T) {
 					for _, withScr := range []bool{true, false} {
 						name := fmt.Sprintf("procs %d, %+v, %d keys, window %d, scratch %v", procs, sh, nKeys, window, withScr)
 						r := rand.New(rand.NewSource(int64(nKeys*131 + sh.hd*7 + window + procs)))
-						arch := &Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
+						arch := &darch.Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
 						kvDim := sh.nKV * sh.hd
-						lw := &LayerWeights{AttnSinks: ksf2Floats(r, sh.nH, 3)}
+						lw := &darch.LayerWeights{AttnSinks: ksf2Floats(r, sh.nH, 3)}
 						p := attentionParams{Window: window, Scale: 1 / math.Sqrt(float64(sh.hd))}
 						a, b := NewKVCache(1, sh.nKV, sh.hd, window, nKeys, nil), NewKVCache(1, sh.nKV, sh.hd, window, nKeys, nil)
 						if withScr {
-							a.scr = newDecodeScratch(arch)
+							a.c.Scr = newDecodeScratch(arch, a.c.Knobs)
 						}
 						for range nKeys - 1 {
 							k, v := ksf2Floats(r, kvDim, 2), ksf2Floats(r, kvDim, 2)
@@ -101,7 +103,7 @@ func TestKSF2_queryPFannedBitIdentical(t *testing.T) {
 						for _, withScr := range []bool{true, false} {
 							name := fmt.Sprintf("procs %d, %+v, %d keys, %s, softcap %v, scratch %v", procs, sh, nKeys, mode, softcap, withScr)
 							r := rand.New(rand.NewSource(int64(nKeys*977 + sh.nH*13 + len(mode) + procs)))
-							arch := &Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
+							arch := &darch.Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
 							kvDim := sh.nKV * sh.hd
 							p := attentionParams{Scale: 1 / math.Sqrt(float64(sh.hd)), Softcap: softcap}
 							const W = 48
@@ -110,24 +112,24 @@ func TestKSF2_queryPFannedBitIdentical(t *testing.T) {
 							}
 							a, b := NewKVCache(1, sh.nKV, sh.hd, p.Window, nKeys, nil), NewKVCache(1, sh.nKV, sh.hd, p.Window, nKeys, nil)
 							if mode == "ring" {
-								a.enableRings(W, func(int) bool { return false })
-								b.enableRings(W, func(int) bool { return false })
+								a.c.EnableRings(W, func(int) bool { return false })
+								b.c.EnableRings(W, func(int) bool { return false })
 							}
 							if withScr {
-								a.scr = newDecodeScratch(arch)
+								a.c.Scr = newDecodeScratch(arch, a.c.Knobs)
 							}
 							for i := range nKeys {
 								k, v := ksf2Floats(r, kvDim, 2), ksf2Floats(r, kvDim, 2)
 								if mode == "ring" {
-									a.rings[0].write(i, k, v)
-									b.rings[0].write(i, k, v)
+									a.c.Rings[0].Write(i, k, v)
+									b.c.Rings[0].Write(i, k, v)
 								} else {
 									a.Append(0, k, v)
 									b.Append(0, k, v)
 								}
 							}
 							if mode == "ring" {
-								a.rings[0].count, b.rings[0].count = nKeys, nKeys
+								a.c.Rings[0].Count, b.c.Rings[0].Count = nKeys, nKeys
 							}
 							q := ksf2Floats(r, sh.nH*sh.hd, 2)
 							got, want := make([]float32, sh.nH*sh.hd), make([]float32, sh.nH*sh.hd)
@@ -138,10 +140,10 @@ func TestKSF2_queryPFannedBitIdentical(t *testing.T) {
 							if withScr {
 								eligible := scalarHeadWorkers(sh.nH, nKeys-p.Start(nKeys-1), sh.hd) > 1
 								switch {
-								case eligible && len(a.scr.headPool) == 0:
+								case eligible && len(a.c.Scr.HeadPool) == 0:
 									t.Errorf("%s: the fan-out rule takes this cell, but attendQueryP grew no head worker slot", name)
-								case !eligible && len(a.scr.headPool) > 0:
-									t.Errorf("%s: under the fan-out threshold, but attendQueryP grew %d head worker slots", name, len(a.scr.headPool))
+								case !eligible && len(a.c.Scr.HeadPool) > 0:
+									t.Errorf("%s: under the fan-out threshold, but attendQueryP grew %d head worker slots", name, len(a.c.Scr.HeadPool))
 								}
 								if eligible {
 									fanned++
@@ -163,7 +165,7 @@ func TestKSF2_queryPFannedBitIdentical(t *testing.T) {
 // attendSinksTokenRef and attendQueryPRef are the two functions as they were before KS-F2, verbatim: the references G0 compares against.
 // attendQueryP keeps exactly that code, so its reference also pins it against an unreviewed change.
 
-func attendSinksTokenRef(p attentionParams, q, k, v, ctx []float32, cache *KVCache, arch *Architecture, lw *LayerWeights, l, pos int) {
+func attendSinksTokenRef(p attentionParams, q, k, v, ctx []float32, cache *KVCache, arch *darch.Architecture, lw *darch.LayerWeights, l, pos int) {
 	nH, nKV, hd := arch.NumHeads, arch.NumKVHeads, arch.HeadDim
 	kvDim := nKV * hd
 	cache.Append(l, k, v)
@@ -217,8 +219,8 @@ func attendSinksTokenRef(p attentionParams, q, k, v, ctx []float32, cache *KVCac
 	}
 }
 
-func attendQueryPRef(p attentionParams, q, ctx, scores []float32, cache *KVCache, layer, pos int, arch *Architecture) {
-	nH, nKV, hd := arch.headsAt(layer), arch.NumKVHeads, arch.HeadDim
+func attendQueryPRef(p attentionParams, q, ctx, scores []float32, cache *KVCache, layer, pos int, arch *darch.Architecture) {
+	nH, nKV, hd := arch.HeadsAt(layer), arch.NumKVHeads, arch.HeadDim
 	kvDim := nKV * hd
 	keys, vals := cache.Keys(layer), cache.Vals(layer)
 	nKeys := len(keys) / kvDim
@@ -226,8 +228,8 @@ func attendQueryPRef(p attentionParams, q, ctx, scores []float32, cache *KVCache
 	// logical count, and the window guarantees every read s in [start, nKeys) is resident. wrap=0 means global append-forever,
 	// row = s. scores stays indexed by absolute s (its scratch is already context-sized).
 	wrap := 0
-	if r := cache.rings[layer]; r != nil {
-		keys, vals, nKeys, wrap = r.k, r.v, r.count, r.w
+	if r := cache.c.Rings[layer]; r != nil {
+		keys, vals, nKeys, wrap = r.K, r.V, r.Count, r.W
 	}
 	rowBase := func(s int) int {
 		if wrap > 0 {
@@ -284,17 +286,17 @@ func TestKSF2_scratchReuseAcrossSteps(t *testing.T) {
 	t.Parallel()
 	for _, sh := range []ksf2Shape{{64, 8, 64}, {16, 2, 128}} {
 		r := rand.New(rand.NewSource(int64(sh.nH)))
-		arch := &Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
+		arch := &darch.Architecture{NumHeads: sh.nH, NumKVHeads: sh.nKV, HeadDim: sh.hd}
 		kvDim := sh.nKV * sh.hd
-		lw := &LayerWeights{AttnSinks: ksf2Floats(r, sh.nH, 3)}
-		scr := newDecodeScratch(arch)
+		lw := &darch.LayerWeights{AttnSinks: ksf2Floats(r, sh.nH, 3)}
+		scr := newDecodeScratch(arch, nil)
 		fanned, steps := 0, 0
 		run := func(name string, window, n int) {
 			p := attentionParams{Window: window, Scale: 1 / math.Sqrt(float64(sh.hd)), Softcap: 30}
 			a, b := NewKVCache(1, sh.nKV, sh.hd, window, n, nil), NewKVCache(1, sh.nKV, sh.hd, window, n, nil)
-			a.scr = scr
+			a.c.Scr = scr
 			qa, qb := NewKVCache(1, sh.nKV, sh.hd, 0, n, nil), NewKVCache(1, sh.nKV, sh.hd, 0, n, nil)
-			qa.scr = scr
+			qa.c.Scr = scr
 			for pos := range n {
 				q, k, v := ksf2Floats(r, sh.nH*sh.hd, 2), ksf2Floats(r, kvDim, 2), ksf2Floats(r, kvDim, 2)
 				got, want := make([]float32, sh.nH*sh.hd), make([]float32, sh.nH*sh.hd)
@@ -304,7 +306,7 @@ func TestKSF2_scratchReuseAcrossSteps(t *testing.T) {
 				qa.Append(0, k, v)
 				qb.Append(0, k, v)
 				pq := attentionParams{Window: window, Scale: p.Scale, Softcap: p.Softcap}
-				attendQueryP(pq, q, got, scr.scoresBuf(pos+1), qa, 0, pos, arch) // the cache scratch's buffer, as the walker passes it
+				attendQueryP(pq, q, got, scr.ScoresBuf(pos+1), qa, 0, pos, arch) // the cache scratch's buffer, as the walker passes it
 				attendQueryPRef(pq, q, want, make([]float32, pos+1), qb, 0, pos, arch)
 				ksf2SameBits(t, fmt.Sprintf("%+v %s queryP step %d: ctx", sh, name, pos), got, want)
 				if scalarHeadWorkers(sh.nH, pos+1-p.Start(pos), sh.hd) > 1 { // the span the step reads, as attendSinksToken counts it
@@ -347,14 +349,14 @@ func TestKSF2_familiesTakeTheFannedSchedule(t *testing.T) {
 			for i := range prompt {
 				prompt[i] = 3 + (i*131)%(vocab-3)
 			}
-			before := attendQueryPFanned.Load()
+			before := cpuengine.AttendQueryPFanned.Load()
 			ch, g := m.Generate(context.Background(), prompt, 2, SamplingParams{})
 			for range ch {
 			}
 			if err := g.Err(); err != nil {
 				t.Fatalf("generate: %v", err)
 			}
-			fanned := attendQueryPFanned.Load() - before
+			fanned := cpuengine.AttendQueryPFanned.Load() - before
 			if fanned == 0 {
 				t.Fatalf("%d-token prompt (heads %d × head size %d): attendQueryP never fanned out", n, nH, hd)
 			}

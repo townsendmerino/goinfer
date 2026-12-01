@@ -3,11 +3,12 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"math"
-	"math/rand"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestCPUBatchS0_matmulScaling(t *testing.T) {
 	}
 	Ms := []int{1, 2, 3, 4, 8}
 	reps := 7
-	rng := rand.New(rand.NewSource(1))
+	rng := rand.New(rand.NewPCG(1, 0))
 	start := time.Now()
 	for si, sh := range shapes {
 		K, N := sh.w.Cols(), sh.w.Rows()
@@ -69,7 +70,7 @@ func TestCPUBatchS0_matmulScaling(t *testing.T) {
 				times[M] = append(times[M], float64(time.Since(t0).Nanoseconds())/float64(iters))
 			}
 		}
-		med := func(v []float64) float64 { s := append([]float64(nil), v...); sort.Float64s(s); return s[len(s)/2] }
+		med := func(v []float64) float64 { s := slices.Clone(v); slices.Sort(s); return s[len(s)/2] }
 		t1 := med(times[1])
 		line := fmt.Sprintf("%-8s N=%-6d K=%-6d layout=%-10s t(1)=%8.0f us", sh.name, N, K, sh.w.Int4Layout(), t1/1e3)
 		for _, M := range Ms[1:] {
@@ -109,9 +110,9 @@ func TestCPUBatchS1_fusedVsUnfused(t *testing.T) {
 	if err := m.cpuBatchModelEligible(); err != nil {
 		t.Skipf("%v", err)
 	}
-	orig := cpuBatchFusedW4A8
-	t.Cleanup(func() { cpuBatchFusedW4A8 = orig })
-	vocab := m.w.arch.VocabSize
+	orig := cpuengine.CPUBatchFusedW4A8
+	t.Cleanup(func() { cpuengine.CPUBatchFusedW4A8 = orig })
+	vocab := m.w.Arch.VocabSize
 	start := time.Now()
 	caches := make([]*KVCache, maxB)
 	for b := range maxB {
@@ -127,7 +128,7 @@ func TestCPUBatchS1_fusedVsUnfused(t *testing.T) {
 	fmt.Fprintf(os.Stderr, "[s1 %6.1fs] %s depth %d: %d caches prefilled\n", time.Since(start).Seconds(), filepath.Base(path), depth, maxB)
 	// run steps B-wide from depth with fusion set to fused; returns tok/s and every step's logits.
 	run := func(B int, fused bool) (float64, [][][]float32) {
-		cpuBatchFusedW4A8 = fused
+		cpuengine.CPUBatchFusedW4A8 = fused
 		ids := make([]int, B)
 		for b := range B {
 			caches[b].TruncateTo(depth)
@@ -175,8 +176,8 @@ func TestCPUBatchS1_fusedVsUnfused(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "[s1 %6.1fs] %s\n", time.Since(start).Seconds(), line)
 	}
 	for _, B := range Bs {
-		s := append([]float64(nil), ratios[B]...)
-		sort.Float64s(s)
+		s := slices.Clone(ratios[B])
+		slices.Sort(s)
 		msg := fmt.Sprintf("S1 METRIC depth %d B=%d fused/unfused median %.3fx (per-rep sorted %.3f)", depth, B, s[len(s)/2], s)
 		fmt.Fprintf(os.Stderr, "[s1 %6.1fs] %s\n", time.Since(start).Seconds(), msg)
 		t.Log(msg)
@@ -185,7 +186,7 @@ func TestCPUBatchS1_fusedVsUnfused(t *testing.T) {
 
 // TestCPUBatchS0b_fusedShapesAndWidth is an EXPLORATORY probe (not a gate) for what is left after MC3c step 2 S1, on a
 // real checkpoint's layer 0:
-//   - E1: the shapes the batched step now issues — q‖k‖v and gate‖up as one linalg.MatmulBTW4A8Batch each, o and down
+//   - E1: the shapes the batched step now issues — q‖k‖v and gate‖up as one linalg.MatmulBTBatchInto each, o and down
 //     alone — timed at M = 1, 2, 4, 8 against M = 1 (t(M)/t(1): 1 = weights read once for every row);
 //   - E2: the same shapes at M = 4 (and M = 1) across fan-out widths and serial. Width is numerically inert
 //     (parallel matmuls partition output columns), so a width that wins is a free lever for the step's Workspace.
@@ -212,9 +213,9 @@ func TestCPUBatchS0b_fusedShapesAndWidth(t *testing.T) {
 		{"gate‖up", []*linalg.WeightMat{&lw.GateProj, &lw.UpProj}},
 		{"down", []*linalg.WeightMat{&lw.DownProj}},
 	}
-	rng := rand.New(rand.NewSource(1))
+	rng := rand.New(rand.NewPCG(1, 0))
 	start := time.Now()
-	med := func(v []float64) float64 { s := append([]float64(nil), v...); sort.Float64s(s); return s[len(s)/2] }
+	med := func(v []float64) float64 { s := slices.Clone(v); slices.Sort(s); return s[len(s)/2] }
 	// timeOp runs one fused call of shape sh at M rows with the given width (0 = default) or serial, and returns ns/op.
 	timeOp := func(sh shape, M, width int, serial bool, a []float32, dsts [][]float32, iters int) float64 {
 		var ws linalg.Workspace
@@ -223,7 +224,7 @@ func TestCPUBatchS0b_fusedShapesAndWidth(t *testing.T) {
 			ws.SetThreshold(1 << 62)
 		}
 		ws.SetWorkers(width)
-		ops := make([]linalg.W4A8Op, len(sh.ws))
+		ops := make([]linalg.BatchOp, len(sh.ws))
 		dd := make([][]float32, len(sh.ws))
 		for i, w := range sh.ws {
 			dd[i] = dsts[i][:M*w.Rows()]
@@ -323,9 +324,9 @@ func TestCPUBatchS0c_widthAA(t *testing.T) {
 		width int
 	}
 	arms := []arm{{"A", 0}, {"A'", 0}, {"w8", 8}, {"w12", 12}}
-	rng := rand.New(rand.NewSource(1))
+	rng := rand.New(rand.NewPCG(1, 0))
 	start := time.Now()
-	med := func(v []float64) float64 { s := append([]float64(nil), v...); sort.Float64s(s); return s[len(s)/2] }
+	med := func(v []float64) float64 { s := slices.Clone(v); slices.Sort(s); return s[len(s)/2] }
 	const reps = 9
 	for _, M := range []int{4, 1} {
 		for si, sh := range shapes {
@@ -340,7 +341,7 @@ func TestCPUBatchS0c_widthAA(t *testing.T) {
 			for i := range a {
 				a[i] = float32(rng.NormFloat64())
 			}
-			ops := make([]linalg.W4A8Op, len(sh.ws))
+			ops := make([]linalg.BatchOp, len(sh.ws))
 			group, ag, ok := w4a8FusedOps(ops, sh.ws, dd)
 			if !ok {
 				t.Fatalf("%s: not fusable", sh.name)

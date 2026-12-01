@@ -9,6 +9,8 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
@@ -18,19 +20,20 @@ import (
 // runs in build order and returns the error that declines the build; buildResident calls them in sequence, and the device's
 // ledgers (buildResident's deferred release) own whatever a phase allocated when a later one fails.
 type residentBuild struct {
-	m                *decoder.Model
+	m                residentModel
 	bv               decoder.BackendModelView
 	d                *Device
 	r                *resident
 	shape            program.Shape
 	pipe             func(name string) Pipeline
+	plan             metalCtxPlan // the context this build sizes from (residentPreBuild's, or the zero plan for a direct buildResident)
 	kvSlots          int
 	stepHeadroom     int64
 	attnSoftcap      float32
 	addOne           uint32
 	win              int
 	kq               *decoder.KQuantReader // the file's Q5_K and Q6_K blocks for the q4k lane (q4kLaneProj); nil uploads their int8 copies
-	w                *decoder.Weights
+	w                *darch.Weights
 	alias            *weightAlias
 	maxNHhd          int // the widest layer's attention sizes, which the shared per-token scratch is cut to
 	maxKvDim         int
@@ -43,7 +46,7 @@ type residentBuild struct {
 	kvWinSet         map[int]bool // the layers that read the window group (kvWindowLayers), taken once from the model's KV geometry
 	kvWinBlocks      int          // the blocks a slot's window group holds when its pool is bounded (windowPoolBlocks), 0 for the context's
 	attnGate, dnetOK bool
-	maxAttnFAPartial int // R2: attnFAPartialFloats at its widest layer; see attnFAPartial's own comment
+	maxAttnFAPartial int // attnFAPartialFloats at its widest layer; see attnFAPartial's own comment
 }
 
 // compileKernels compiles the kernel library and creates the resident, with its dimensions, context cap and the memory-guard readings
@@ -56,7 +59,7 @@ func (b *residentBuild) compileKernels() error {
 	// does not improve CPU parity (docs/ollama-chase.md §A2-Metal). GOINFER_PRECISE_MATH is a documented opt-in for
 	// bits robust to a toolchain update; the snapshot golden otherwise detects such drift.
 	compile := d.CompileLibrary
-	preciseMath := preciseMathCompile || modelKnob(m, "GOINFER_PRECISE_MATH") != "" || w8PreciseMath(m)
+	preciseMath := preciseMathCompile || modelKnob(m, "GOINFER_PRECISE_MATH") != "" || w8PreciseMath(m, b.plan)
 	if preciseMath {
 		compile = d.CompileLibraryPrecise
 	}
@@ -65,7 +68,7 @@ func (b *residentBuild) compileKernels() error {
 	if attnSoftcapDropForTest {
 		attnSoftcap = 0
 	}
-	libSrc, err := withAttnSoftcap(allKernels+mc3RowsKernels+kvF32Kernels+kvRowsKernels, attnSoftcap) // + MC3 S3's multi-row forms (batch_rows.go), attention_f32 (kv_f32.go) and the step's int8 and f32 KV forms (kv_rows.go), derived from allKernels
+	libSrc, err := withAttnSoftcap(allKernels+mc3RowsKernels+kvF32Kernels+kvRowsKernels, attnSoftcap) // + the batched step's multi-row forms (batch_rows.go), attention_f32 (kv_f32.go) and the step's int8 and f32 KV forms (kv_rows.go), derived from allKernels
 	if ksc2OldDownForTest {
 		libSrc = "#define KSC2_OLD_DOWN 1\n" + libSrc
 	}
@@ -86,12 +89,14 @@ func (b *residentBuild) compileKernels() error {
 		}
 		return p
 	}
-	H, nL, nH, _, _, I, V := bv.Dims() // model-level hd/nKV dropped — geometry is per-layer (geom.go)
+	dims := bv.Dims() // model-level hd/nKV dropped — geometry is per-layer (geom.go)
+	H, nL, nH, I, V := dims.Hidden, dims.Layers, dims.Heads, dims.Inter, dims.Vocab
 	r := &resident{knob: m.Knob, prog: m.Program(), d: d, H: H, nL: nL, nH: nH, I: I, V: V, preciseMath: preciseMath, stepHeadroom: stepHeadroom,
-		moeStep: m.ResidentMoEStep(), recurrentStep: m.ResidentRecurrentStepOn(kvSlots), gemma4Step: m.ResidentGemma4StepOn(kvSlots), ckptSlot: -1}
-	r.chainEmbBase = residentNeedBytes(m) + int64(kvSlots-1)*metalSlotBytes(m) // every slot's KV and recurrent state
+		moeStep: m.ResidentMoEStep(), recurrentStep: m.ResidentRecurrentStepOn(kvSlots), gemma4Step: m.ResidentGemma4StepOn(kvSlots),
+		recurrentCkpt: recurrentCkpt{ckptSlot: -1}}
+	r.chainEmbBase = residentNeedBytes(m, b.plan) + int64(kvSlots-1)*metalSlotBytes(m, b.plan) // every slot's KV and recurrent state
 	r.chainEmbGuardOff = modelKnob(m, "GOINFER_NO_RESIDENT_MEM_GUARD") != ""
-	if r.ctxCap, err = resolveMetalCtxCap(m); err != nil {
+	if r.ctxCap, err = resolveMetalCtxCap(m, b.plan); err != nil {
 		return err
 	}
 	b.bv, b.pipe, b.r, b.attnSoftcap = bv, pipe, r, attnSoftcap
@@ -130,6 +135,7 @@ func (b *residentBuild) bindPipelines() {
 	r.pAttnFA, r.pAttnFACombine = pipe("attention_fa"), pipe("attention_fa_combine")
 	r.pAttnFARows, r.pAttnFACombineRows = pipe("mc3_attention_fa_rows"), pipe("mc3_attention_fa_combine_rows")
 	r.decodeAttnFA = metalAttnFAEnabled(modelKnob(m, "GOINFER_METAL_ATTN_FA"))
+	r.faHD96, r.faHD96Default = m.FlashDecodeHD96(), m.FlashDecodeHD96Default()
 	r.pArgFinish = pipe("argmax_finish")
 	r.pArgRowsPart = pipe("argmax_rows_part") // E-P08: the batched step's greedy rows (batch.go)
 	r.pEmbedGather = pipe("embed_gather_i8")
@@ -160,21 +166,21 @@ func (b *residentBuild) bindPipelines() {
 	}
 	r.pCopyVec = pipe("copy_f32")
 	r.pCopyU32 = pipe("copy_u32")
-	// R7b Mac half: device Gumbel-max sampler over r.logits (the same buffer pGemvW8 writes for
+	// Device Gumbel-max sampler over r.logits (the same buffer pGemvW8 writes for
 	// forwardLogits/ForwardEmbPipe) — see gumbel_sample.go. Always built, sized once for V.
 	r.pGumbel1, r.pGumbel2 = pipe("gumbel_stage1"), pipe("gumbel_stage2")
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
 	r.qkNorm = shape.QKNorm
-	r.qkNormWhole = shape.QKNormWhole // G5: Olmo 3/Olmo Hybrid
+	r.qkNormWhole = shape.QKNormWhole // Olmo 3/Olmo Hybrid
 	r.sandwich = shape.Sandwich
 	r.attnSoftcap = attnSoftcap
-	r.postOnly = shape.PostOnly // G5: Olmo 3/Olmo Hybrid
+	r.postOnly = shape.PostOnly // Olmo 3/Olmo Hybrid
 	r.pLayerNorm, r.pActQuant = pipe("layernorm_quant"), pipe("act_quant")
 	r.pLoraDelta = pipe("lora_delta") // G3/P-11: compute-time LoRA, down+up fused into one kernel
 	r.pSABiasResid, r.pCoalBiasResid = pipe("gemv_w4a8_sa_bias_resid"), pipe("gemv_w4a8_resid_bias")
 	r.layerNorm = shape.LayerNorm
-	r.parallelBlock = shape.Parallel  // G5: Cohere/Command-R + Cohere2/Command-R7B
+	r.parallelBlock = shape.Parallel  // Cohere/Command-R + Cohere2/Command-R7B
 	r.logitScale, _ = bv.LogitScale() // ok=false ⇒ 1, already finalizeLogits's no-op value
 	r.nonGatedMLP = shape.NonGated
 	if r.nonGatedMLP {
@@ -192,7 +198,7 @@ func (b *residentBuild) bindPipelines() {
 	// The resolver's answer, not the raw request (decoder.ResolveKV). It names the GQA K/V cache; an MLA model's latent is f32
 	// whatever it says (metal/mla.go), so neither flag applies there.
 	kvDelivered := m.KVDeliveredFor("metal")
-	if _, _, _, _, _, _, _, _, isMLA := m.BackendView().MLAParams(); isMLA {
+	if _, isMLA := m.BackendView().MLA(); isMLA {
 		kvDelivered = ""
 	}
 	r.kvF32 = kvDelivered == "f32"
@@ -220,11 +226,11 @@ func (b *residentBuild) buildMixers() error {
 	if m.BackendView().RMSAddOne() {
 		addOne = 1
 	}
-	win := max(m.BackendView().SlidingWindow(), 0)        // 0 = full causal; Mistral is all-local with this window
-	if r.moe, err = buildMoE(d, m, pipe, H); err != nil { // nil for a dense (or gemma4-MoE) model; error ⇒ decline
+	win := max(m.BackendView().SlidingWindow(), 0)                // 0 = full causal; Mistral is all-local with this window
+	if r.moe, err = buildMoE(d, m, b.plan, pipe, H); err != nil { // nil for a dense (or gemma4-MoE) model; error ⇒ decline
 		return err
 	}
-	if r.g4moe, err = buildGemma4MoE(d, m, pipe, H, nL); err != nil { // Gemma-4 enable_moe_block; nil otherwise; error ⇒ decline
+	if r.g4moe, err = buildGemma4MoE(d, m, b.plan, pipe, H, nL); err != nil { // Gemma-4 enable_moe_block; nil otherwise; error ⇒ decline
 		return err
 	}
 	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil { // Gated-DeltaNet mixer; nil otherwise; error ⇒ decline
@@ -262,7 +268,7 @@ func (b *residentBuild) selectLanes() error {
 	var err error
 	// Native int8: a dense model whose body projections are all int8 runs
 	// them as W8A8 instead of re-quantizing them to int4. The int4-only paths cannot read those buffers, so they are
-	// off for it: the f16 lane here, the R18 rows kernels and the MC3 step below. The batched prefill pass reads
+	// off for it: the f16 lane here, the rows-per-simdgroup kernels and the batched step below. The batched prefill pass reads
 	// them through its W8 tiles (gemm_w8f16_*).
 	r.w8 = w8Eligible(m, r)
 	if r.w8 && r.moe != nil { // slice 4: the experts' GEMVs on their int8 weights (buildMoELayer uploads them as int8)
@@ -277,7 +283,7 @@ func (b *residentBuild) selectLanes() error {
 				r.moe.pDownWacc, r.moe.downR = pipe(fmt.Sprintf("gemv_w8a8_moe_wacc_rows%d", R)), R
 			}
 		}
-		r.moe.kSlots = false // D-P03's k-slot kernels read int4
+		r.moe.kSlots = false // the k-slot kernels read int4
 	}
 	r.w8Attn = !r.w8 && w8AttnEligible(m, r)
 	if r.q4kLane {
@@ -324,25 +330,25 @@ func (b *residentBuild) selectLanes() error {
 	missing := m.MissingResidentFeatures(prefillFeatures)
 	dnetOK := r.recurrentPrefillOK()
 	if r.dnet != nil && dnetOK {
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool { return f == decoder.FeatDeltaNet })
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool { return f == darch.FeatDeltaNet })
 	}
 	if r.mamba != nil && dnetOK {
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool { return f == decoder.FeatSSM })
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool { return f == darch.FeatSSM })
 	}
-	if r.nonGatedMLP && !slices.ContainsFunc(m.Weights().Layers, func(lw decoder.LayerWeights) bool { return len(lw.DownBias) > 0 }) {
-		// KS-D8: the pass's non-gated MLP takes a relu² activation and no down-projection bias (another activation stays
+	if r.nonGatedMLP && !slices.ContainsFunc(m.Weights().Layers, func(lw darch.LayerWeights) bool { return len(lw.DownBias) > 0 }) {
+		// The pass's non-gated MLP takes a relu² activation and no down-projection bias (another activation stays
 		// missing on its own feature). This runs before r.layers is built, so it reads the weights, not residLayer.downBiasSet.
-		missing = slices.DeleteFunc(missing, func(f decoder.ResidentFeature) bool {
-			return f == decoder.FeatNonGatedMLP || f == decoder.FeatNonGatedReLU2
+		missing = slices.DeleteFunc(missing, func(f darch.ResidentFeature) bool {
+			return f == darch.FeatNonGatedMLP || f == darch.FeatNonGatedReLU2
 		})
 	}
 	if r.q4kLane && !r.q4kLaneShapeOK() {
 		return fmt.Errorf("metal: --quant q4k runs on Metal for the plain dense pre-norm shape only (Phi-3, Llama); this family has a variant the q4k lane does not cover")
 	}
 	r.ksd7Old = ksd7OldDequantForTest
-	r.prefillOK = !r.q4kLane && len(missing) == 0 && !m.HasPerLayerGeometry() &&
+	r.prefillOK = len(missing) == 0 && !m.HasPerLayerGeometry() &&
 		!(r.moe != nil && r.moe.paged) && dnetOK && !r.kvF32 &&
-		!r.attnSink && // D-C01: gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
+		!r.attnSink && // gpt-oss's sink and clamped, biased SwiGLU are in no prefill kernel; explicit, so a feature-map edit cannot admit it
 		prefillStepsDecline(m.Program()) == "" // a step with no batched block: MLA's latent attention, Gemma 4's MoE block
 
 	return nil
@@ -365,7 +371,7 @@ func (b *residentBuild) uploadLayers() error {
 	if r.layerNorm && len(w.Layers) > 0 {
 		r.layerNormBias = len(w.Layers[0].PreAttnNormBias) > 0
 	}
-	alias := newWeightAlias(m) // on for a .giw-mapped model unless GOINFER_METAL_ALIAS=0 (S6)
+	alias := newWeightAlias(m) // on for a .giw-mapped model unless GOINFER_METAL_ALIAS=0
 	if r.g4moe != nil {
 		r.g4moe.alias = alias
 	}
@@ -411,7 +417,8 @@ func (b *residentBuild) uploadLayers() error {
 	// layer to one geom; Gemma 4's local/global interleave resolves to two. maxNHhd/maxKvDim size
 	// the shared per-token scratch to the widest layer (== the model shape for a uniform family).
 	geomCache := map[[4]int]*attnGeom{}
-	_, _, _, _, _, attnGate, dnetOK := m.BackendView().Qwen35Params()
+	q35, dnetOK := m.BackendView().Qwen35()
+	attnGate := q35.AttnGate
 	b.w, b.alias, b.mk, b.fuse, b.geomCache, b.attnGate, b.dnetOK = w, alias, mk, fuse, geomCache, attnGate, dnetOK
 	for l := range nL {
 		if err := b.buildLayer(l); err != nil {
@@ -431,19 +438,46 @@ func (b *residentBuild) uploadLayers() error {
 // buildLayer uploads layer l's weights and norms and allocates its KV pool, as the mixer and FFN kinds it carries ask. It grows the
 // widest-layer sizes on b that the shared scratch is cut to.
 func (b *residentBuild) buildLayer(l int) error {
-	m, d, r, bv := b.m, b.d, b.r, b.bv
-	H := r.H
-	kvSlots, win, kq := b.kvSlots, b.win, b.kq
-	w, mk, fuse, alias := b.w, b.mk, b.fuse, b.alias
-	geomCache, attnGate, dnetOK := b.geomCache, b.attnGate, b.dnetOK
-	lw := &w.Layers[l]
-	lv := bv.Layer(l)
-	var L residLayer
-	var kEqV bool // false for isDelta (no geometry) and qGate (this family never has K=V); set below otherwise
+	lv := b.bv.Layer(l)
 	mixer, hasFFN := lv.Ops()
-	L.ffn = hasFFN
-	isDelta := dnetOK && mixer == decoder.MixerDeltaNet
-	isAttn := mixer == decoder.MixerAttention
+	lb := &layerBuild{l: l, lw: &b.w.Layers[l], lv: lv, mixer: mixer, hasFFN: hasFFN, isAttn: mixer == decoder.MixerAttention}
+	lb.L.ffn = hasFFN
+	if err := b.buildMixer(lb); err != nil {
+		return err
+	}
+	if err := b.buildFFN(lb); err != nil {
+		return err
+	}
+	if err := b.buildNorms(lb); err != nil {
+		return err
+	}
+	if err := b.buildAttnKV(lb); err != nil {
+		return err
+	}
+	b.r.layers[l] = lb.L
+	return nil
+}
+
+// layerBuild is one layer's state through buildLayer's phases: its weights and view, the layer being built, and what the
+// mixer phase decides for the geometry phase.
+type layerBuild struct {
+	l              int
+	lw             *darch.LayerWeights
+	lv             decoder.ResidentLayerView
+	L              residLayer
+	mixer          decoder.ResidentMixer
+	hasFFN, isAttn bool
+	kEqV           bool // false for isDelta (no geometry) and qGate (this family never has K=V); set by buildMixer otherwise
+}
+
+// buildMixer uploads the layer's mixer: a DeltaNet, Mamba-2 or MLA block, a gated or plain attention's projections and
+// qk-norms, and an attention layer's sinks. An MLA layer's latent KV pool is allocated here.
+func (b *residentBuild) buildMixer(lb *layerBuild) error {
+	m, d, r, bv := b.m, b.d, b.r, b.bv
+	H, kvSlots := r.H, b.kvSlots
+	mk, fuse, alias := b.mk, b.fuse, b.alias
+	l, lw, lv, L, mixer, isAttn := lb.l, lb.lw, lb.lv, &lb.L, lb.mixer, lb.isAttn
+	isDelta := b.dnetOK && mixer == decoder.MixerDeltaNet
 	if isDelta {
 		// Gated-DeltaNet mixer layer: no attention projections, no KV cache, no geometry at
 		// all — see metal/deltanet.go and residLayer.delta's doc. L.geom stays nil and
@@ -478,7 +512,7 @@ func (b *residentBuild) buildLayer(l int) error {
 		if e != nil {
 			return e
 		}
-		r.kvNullBytes[l] = decoder.KVBlockRows * lat * 4
+		r.kvNullBytes[l] = kvmgr.BlockRows * lat * 4
 		kvBytes := kvBlocksFor(r.ctxCap) * r.kvNullBytes[l]
 		r.kvContig = true
 		r.kvSlotBytes[l] = kvBytes
@@ -486,8 +520,8 @@ func (b *residentBuild) buildLayer(l int) error {
 		r.vc[l] = r.kc[l]
 	} else if mixer == decoder.MixerNone {
 		// A feed-forward-only block (Nemotron-H's MLP): no mixer to build.
-	} else if dnetOK && attnGate {
-		// The same family's gated softmax layer (qwen3_5, qwen3_5_moe, qwen3_next), not every dnetOK family: Olmo
+	} else if b.dnetOK && b.attnGate {
+		// The same family's gated softmax layer (qwen3_5, qwen3_5_moe, qwen3_next), not every b.dnetOK family: Olmo
 		// Hybrid's full-attention layer is olmo3's plain scheme (AttnGate=false) and takes the ordinary branch below.
 		// Its q/k/v/o live off qattn, not lw.QProj/KProj/VProj/OProj, and q_proj is double width: [query || gate] per
 		// head, interleaved, not two concatenated blocks; treated as an ordinary q_proj it yields plausible logits
@@ -505,7 +539,7 @@ func (b *residentBuild) buildLayer(l int) error {
 		L.oW, L.oS = mk(oP)
 		L.qNorm, L.kNorm = NewBufferFloatsOn(mem.LineDense, d, qN), NewBufferFloatsOn(mem.LineDense, d, kN)
 	} else {
-		// The ordinary plain-attention layer: every layer that is neither DeltaNet nor qGate, including a dnetOK
+		// The ordinary plain-attention layer: every layer that is neither DeltaNet nor qGate, including a b.dnetOK
 		// family's full-attention layer when AttnGate is false (Olmo Hybrid). lw.QProj/KProj/VProj/OProj/QNorm/KNorm
 		// are read normally.
 		//
@@ -514,14 +548,14 @@ func (b *residentBuild) buildLayer(l int) error {
 		// slot is scale-less-v_norm'd and left un-roped, while the K slot gets k_norm and RoPE. This is a build-time
 		// weight-layout difference, so the value-independent ForwardEmbPipe pre-encode stays correct (see geom.kEqV).
 		// False (and a no-op) for every family without K=V layers.
-		kEqV = lv.VFromK()
+		lb.kEqV = lv.VFromK()
 		if src := lv.KVSrc(); src != l {
-			// Gemma 4 E-model KV-shared layer (S1.4): the checkpoint has no k_proj/v_proj/k_norm here; it attends
+			// Gemma 4 E-model KV-shared layer: the checkpoint has no k_proj/v_proj/k_norm here; it attends
 			// over layer src's keys and values. Q-only projection; kEqV does not apply (no K of its own).
 			if src < 0 || src >= l {
 				return fmt.Errorf("metal: layer %d: KV source %d is not an earlier layer", l, src)
 			}
-			if g4KVSrcOffForTest { // G2 defect (3): the previous owning layer of the same attention type, if any
+			if g4KVSrcOffForTest { // planted defect (3): the previous owning layer of the same attention type, if any
 				for j := src - 1; j >= 0; j-- {
 					if bv.Layer(j).KVSrc() == j && bv.Layer(j).IsLocal() == bv.Layer(src).IsLocal() {
 						src = j
@@ -529,9 +563,9 @@ func (b *residentBuild) buildLayer(l int) error {
 					}
 				}
 			}
-			L.kvShared, L.kvSrc, kEqV = true, src, false
+			L.kvShared, L.kvSrc, lb.kEqV = true, src, false
 			L.qkvW, L.qkvS = fuse(&lw.QProj)
-		} else if kEqV {
+		} else if lb.kEqV {
 			L.qkvW, L.qkvS = int4ConcatOn(mem.LineDense, d, &lw.QProj, &lw.KProj, &lw.KProj) // V slot = raw k_proj
 		} else {
 			L.qkvW, L.qkvS = fuse(&lw.QProj, &lw.KProj, &lw.VProj) // fused QKV
@@ -541,7 +575,7 @@ func (b *residentBuild) buildLayer(l int) error {
 			L.oBias = NewBufferFloatsOn(mem.LineDense, d, lw.OBias)
 		}
 		if r.qkNorm { // Qwen3 per-head Q/K norm weights [hd] — qGate layers set these above instead
-			// QKNormWhole (Olmo 3/Olmo Hybrid, G5): the resident kernel launch that reproduces
+			// QKNormWhole (Olmo 3/Olmo Hybrid): the resident kernel launch that reproduces
 			// this collapses the grid to one Q block + one K block sized from a SINGLE hd
 			// argument (encodeAttention), which is only correct when nH==nKV (MHA). Decline
 			// rather than silently mis-normalize a hypothetical future GQA family.
@@ -568,6 +602,15 @@ func (b *residentBuild) buildLayer(l int) error {
 			L.attnSinks = NewBufferFloatsOn(mem.LineDense, d, []float32{0})
 		}
 	}
+	return nil
+}
+
+// buildFFN uploads the layer's feed-forward block (Gemma 4's dense||MoE, a generic MoE, a non-gated MLP or a dense
+// SwiGLU) and, on the q4k lane, its projections' Q4_K segments.
+func (b *residentBuild) buildFFN(lb *layerBuild) error {
+	m, d, r := b.m, b.d, b.r
+	mk, fuse, kq := b.mk, b.fuse, b.kq
+	l, lw, lv, L, hasFFN, isAttn, kEqV := lb.l, lb.lw, lb.lv, &lb.L, lb.hasFFN, lb.isAttn, lb.kEqV
 	g4b, isG4MoE := decoder.Gemma4MoEResidentBundle{}, false
 	if r.g4moe != nil {
 		g4b, isG4MoE = lv.Gemma4MoEBundle()
@@ -599,8 +642,17 @@ func (b *residentBuild) buildLayer(l int) error {
 		L.oSegs, L.dSegs = q4kLaneProjOn(mem.LineDense, d, kq, &lw.OProj), q4kLaneProjOn(mem.LineDense, d, kq, &lw.DownProj)
 		L.guSegs = q4kLaneProjOn(mem.LineDense, d, kq, &lw.GateProj, &lw.UpProj)
 	}
+	return nil
+}
+
+// buildNorms uploads the layer's norms: pre-attention and pre-MLP (with LayerNorm biases), the sandwich or postOnly
+// post-norms, Gemma 4's dense layer scalar and the PLE branch's weights.
+func (b *residentBuild) buildNorms(lb *layerBuild) error {
+	d, r, bv := b.d, b.r, b.bv
+	H, mk := r.H, b.mk
+	l, lw, lv, L, mixer, hasFFN, isAttn := lb.l, lb.lw, lb.lv, &lb.L, lb.mixer, lb.hasFFN, lb.isAttn
 	// postOnly (Olmo 3, Olmo Hybrid) is a model-level flag, but Olmo Hybrid's DeltaNet layers reach NormPre2
-	// through NormPlacementLinear and carry real pre-norm weights regardless; isDelta is already resolved above,
+	// through NormPlacementLinear and carry real pre-norm weights regardless; isDelta is resolved in buildMixer,
 	// so gate on the per-layer truth, not the model-level flag.
 	postOnlyHere := r.postOnly && isAttn
 	if !postOnlyHere {
@@ -660,7 +712,7 @@ func (b *residentBuild) buildLayer(l int) error {
 			L.uLayerScalar = NewBufferFloatsOn(mem.LineDense, d, []float32{s})
 		}
 	}
-	if r.pleP > 0 { // Gemma 4 E-model PLE branch weights (S1.5)
+	if r.pleP > 0 { // Gemma 4 E-model PLE branch weights
 		if lw.PLEGate.Rows() != r.pleP || lw.PLEProj.Rows() != H || len(lw.PostPLENorm) != H {
 			return fmt.Errorf("metal: layer %d: PLE weights %dx? / %dx? / %d, want P=%d and H=%d", l, lw.PLEGate.Rows(), lw.PLEProj.Rows(), len(lw.PostPLENorm), r.pleP, H)
 		}
@@ -668,6 +720,15 @@ func (b *residentBuild) buildLayer(l int) error {
 		L.plePW, L.plePS = mk(&lw.PLEProj)
 		L.postPLENorm = NewBufferFloatsOn(mem.LineDense, d, lw.PostPLENorm)
 	}
+	return nil
+}
+
+// buildAttnKV gives an attention layer its RoPE table, geometry, window and fused QKV bias, and its KV pool: its own
+// blocks, or its source layer's for a KV-shared one. It grows the widest-layer sizes on b that the shared scratch is cut to.
+func (b *residentBuild) buildAttnKV(lb *layerBuild) error {
+	m, d, r := b.m, b.d, b.r
+	kvSlots, win, geomCache := b.kvSlots, b.win, b.geomCache
+	l, lw, lv, L, isAttn, kEqV := lb.l, lb.lw, lb.lv, &lb.L, lb.isAttn, lb.kEqV
 	if isAttn {
 		// Per-layer RoPE table (Gemma local 10k vs global 1M base) and per-layer window. The rope
 		// KERNEL is unchanged — all per-layer variation rides in the table contents AND the width
@@ -694,7 +755,7 @@ func (b *residentBuild) buildLayer(l int) error {
 		if r.nH*L.geom.hd > b.maxNHhd {
 			b.maxNHhd = r.nH * L.geom.hd
 		}
-		if e := attnFAPartialFloats(L.geom.hd, r.nH, L.geom.nKV); e > 0 {
+		if e := attnFAPartialFloats(L.geom.hd, r.nH, L.geom.nKV, r.faHD96); e > 0 {
 			b.maxAttnFAPartial = max(b.maxAttnFAPartial, e)
 			// Cache nKV here: attention_fa is dense-GQA-only, so every eligible layer shares one nKV (canUseAttnFA's own
 			// gate is this same condition), and setPos can compute G and nSplit once per decode step instead of the
@@ -744,7 +805,7 @@ func (b *residentBuild) buildLayer(l int) error {
 		if e != nil {
 			return e
 		}
-		r.kvNullBytes[l] = decoder.KVBlockRows * kw * r.kvElemBytes()
+		r.kvNullBytes[l] = kvmgr.BlockRows * kw * r.kvElemBytes()
 		if L.kvShared {
 			r.kvNullBytes[l] = r.kvNullBytes[L.kvSrc]
 		}
@@ -752,7 +813,7 @@ func (b *residentBuild) buildLayer(l int) error {
 		allocSlots := kvSlots
 		r.kvContig = true
 		if L.kvShared {
-			// S1.4: no cache of its own. Its geometry must be its source's (same attention type, so the same
+			// No cache of its own. Its geometry must be its source's (same attention type, so the same
 			// head_dim and KV heads); the buffers are aliased below, once every source exists.
 			if sg := r.layers[L.kvSrc].geom; sg == nil || *sg != *L.geom {
 				return fmt.Errorf("metal: layer %d shares layer %d's KV but their attention geometries differ", l, L.kvSrc)
@@ -761,19 +822,17 @@ func (b *residentBuild) buildLayer(l int) error {
 				r.ks[l], r.vs[l] = r.ks[L.kvSrc], r.vs[L.kvSrc]
 			}
 			r.kc[l], r.vc[l] = r.kc[L.kvSrc], r.vc[L.kvSrc]
-			r.layers[l] = L
-			return nil
+			return nil // buildLayer stores the layer
 		}
 		r.kvSlotBytes[l] = kvBytes
 		r.kc[l] = byteBufOn(mem.LineKV, d, r.kvNullBytes[l]+kvBytes*allocSlots)
 		r.vc[l] = byteBufOn(mem.LineKV, d, r.kvNullBytes[l]+kvBytes*allocSlots)
 		if r.kvI8 {
-			scaleFloats := (1 + blocks*allocSlots) * decoder.KVBlockRows * L.geom.nKV
+			scaleFloats := (1 + blocks*allocSlots) * kvmgr.BlockRows * L.geom.nKV
 			r.ks[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 			r.vs[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 		}
 	}
-	r.layers[l] = L
 	return nil
 }
 
@@ -782,7 +841,7 @@ func (b *residentBuild) buildLayer(l int) error {
 func (b *residentBuild) allocKVTables() error {
 	m, d, r := b.m, b.d, b.r
 	kvSlots := b.kvSlots
-	// MC1: the resident KV slots (kvSlots: the model's request, clamped to what the memory guard allows, priced at the top of this
+	// The resident KV slots (kvSlots: the model's request, clamped to what the memory guard allows, priced at the top of this
 	// build; 1 for a family with recurrent state). A slot is its block table over the layers' shared pools, set below.
 	switch {
 	case kvSlots > 1:
@@ -875,7 +934,7 @@ func (b *residentBuild) checkWidths() error {
 	maxNHhd := b.maxNHhd
 	// The gate|up and down scratch must fit the widest FFN width: the dense I, or (for MoE) the
 	// larger of the expert and shared-expert intermediate dims.
-	guDim, maxFFNI := I, I // maxFFNI: the widest dense FFN (a Gemma 4 E-model's double-wide shared layers, S1.3)
+	guDim, maxFFNI := I, I // maxFFNI: the widest dense FFN (a Gemma 4 E-model's double-wide shared layers)
 	for l := range r.layers {
 		maxFFNI = max(maxFFNI, r.layers[l].ffnI)
 	}
@@ -940,7 +999,7 @@ func (b *residentBuild) checkWidths() error {
 	// maxThreadgroupStageBytes). A dispatch whose threadgroup memory exceeds the device tile limit aborts the
 	// command buffer, and the host would then read stale logits. Decline here so the caller falls back to CPU.
 	// (Mixtral's inter=14336 is 28672 B, already 87% of a 32 KiB budget; inter >= 16384 exceeds it. The dense
-	// down-proj is not counted: R18's staged kernel checks its own I-byte fit below, else coal.)
+	// down-proj is not counted: the staged rows kernel checks its own I-byte fit below, else coal.)
 	moeInter, g4Inter := 0, 0
 	if r.moe != nil {
 		moeInter = r.moe.inter
@@ -965,8 +1024,8 @@ func (b *residentBuild) selectGemvRows() {
 	d, r, pipe := b.d, b.r, b.pipe
 	H, nH, I := r.H, r.nH, r.I
 	maxFFNI := b.maxFFNI
-	// R18: the dense decode GEMVs at R rows per simdgroup — 4 for qkv, gate/up and down, 2 for o: R18's confirmed
-	// configuration (docs/measurements/metal-decode-gemv-r18-2026-09-26.md) with qkv moved to 4 by R18b's
+	// The dense decode GEMVs at R rows per simdgroup — 4 for qkv, gate/up and down, 2 for o: the confirmed
+	// configuration (docs/measurements/metal-decode-gemv-r18-2026-09-26.md) with qkv moved to 4 by the follow-up
 	// (metal-decode-gemv-r18b-2026-09-26.md), whose kernel form changed what the best qkv width is. Each is taken only where every layer's row
 	// count fills whole threadgroups (gemvRowsFor), and down only where its K = I bytes of staged activations fit the
 	// threadgroup memory; anything else keeps the shipped kernel.
@@ -976,7 +1035,7 @@ func (b *residentBuild) selectGemvRows() {
 			if L.geom != nil { // a DeltaNet layer has no attention geometry (and no qkv GEMV)
 				rows := nH*L.geom.hd + 2*L.geom.kvDim
 				if L.kvShared {
-					rows = nH * L.geom.hd // Q only (S1.4)
+					rows = nH * L.geom.hd // Q only
 				}
 				qkvR = min(qkvR, gemvRowsFor(rows, 4))
 			}
@@ -1019,7 +1078,7 @@ func (b *residentBuild) selectGemvRows() {
 	}
 	if r.w8Attn {
 		// int4mix (slice 4): the attention projections' handles swap to their int8 twins (same arguments, same launch
-		// shape); the FFN keeps its int4 kernels and R18 rows forms. w8AttnEligible admits only the families whose
+		// shape); the FFN keeps its int4 kernels and rows-per-simdgroup forms. w8AttnEligible admits only the families whose
 		// qkv and o-proj run exactly these two handles.
 		r.gemvRows.qkv, r.gemvRows.o = 0, 0
 		r.pSABias, r.pSAResid = pipe("gemv_w8a8_sa_bias"), pipe("gemv_w8a8_sa_resid")
@@ -1029,8 +1088,8 @@ func (b *residentBuild) selectGemvRows() {
 	}
 	if r.w8 {
 		// Each int8 twin takes its int4 kernel's arguments in the same order at the same launch shape, so swapping
-		// the handles is the whole dispatch change. The R18 rows kernels keep their widths through their int8 twins
-		// (KS-C3) where every K is a multiple of 16 (w8RowsOK); the batched step's int4 adjacency kernels never run here.
+		// the handles is the whole dispatch change. The rows-per-simdgroup kernels keep their widths through their int8 twins
+		// where every K is a multiple of 16 (w8RowsOK); the batched step's int4 adjacency kernels never run here.
 		rows := r.gemvRows
 		r.gemvRows = struct{ qkv, o, gu, down int }{}
 		r.pSABiasRowsAdj, r.pSARowsAdj = Pipeline{}, Pipeline{}
@@ -1076,9 +1135,13 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	// 2 to 8 take it too while attnFABlkAnyG; every other group size keeps attention_fa and its core-count rule.
 	if r.attnFANKV > 0 {
 		switch g := r.nH / r.attnFANKV; {
-		case r.layers[r.attnFALayer].geom.hd == 64: // B-P01: attnFAHeadDimOK admitted hd = 64 only where blk64 exists
+		case r.layers[r.attnFALayer].geom.hd == 64: // attnFAHeadDimOK admitted hd = 64 only where blk64 exists
 			r.pAttnFA = pipe(fmt.Sprintf("attention_fa_blk64_g%d", g))
 			r.pAttnFARows = pipe(fmt.Sprintf("mc3_attention_fa_blk64_rows_g%d", g))
+			r.attnFABlkSplit = attnFABlkSplit
+		case r.layers[r.attnFALayer].geom.hd == 96: // admitted at G = 1 only, under faHD96
+			r.pAttnFA = pipe(fmt.Sprintf("attention_fa_blk96_g%d", g))
+			r.pAttnFARows = pipe(fmt.Sprintf("mc3_attention_fa_blk96_rows_g%d", g))
 			r.attnFABlkSplit = attnFABlkSplit
 		case g == 6 || g == 7, attnFABlkAnyG && g >= 2 && g <= 8:
 			r.pAttnFA = pipe(fmt.Sprintf("attention_fa_blk_g%d", g))
@@ -1103,7 +1166,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	seen := map[*attnGeom]bool{}
 	for l := range r.layers {
 		L := &r.layers[l]
-		if L.ffnI == 0 || L.ffnI == I || g4OneFFNWidthForTest { // the seam: G2 defect (4)
+		if L.ffnI == 0 || L.ffnI == I || g4OneFFNWidthForTest { // the seam: planted defect (4)
 			L.ffnI = I
 		} else {
 			r.decode.layers[l].ffnI = L.ffnI
@@ -1156,10 +1219,10 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	}
 	r.vNormUnit = NewBufferFloatsOn(mem.LineDense, d, ones)
 	// HF and the CPU apply Gemma 4's scale-less v_norm on EVERY layer that owns its K/V, not only on K=V layers
-	// (S1.0); a K=V layer's V slot holds the raw k_proj output, any other's the v_proj output, and both take it.
+	// a K=V layer's V slot holds the raw k_proj output, any other's the v_proj output, and both take it.
 	r.g4VNorm = m.BackendView().IsGemma4()
 	r.finalSoftcap = m.BackendView().FinalLogitSoftcap() // Gemma 4: 30 (host-side softcap); 0 for every other family
-	r.embedScale = float32(m.BackendView().EmbedScale()) // Gemma: √hidden; 0 for every non-scaled family (G-02)
+	r.embedScale = float32(m.BackendView().EmbedScale()) // Gemma: √hidden; 0 for every non-scaled family
 	r.logitsHost = make([]float32, V)
 	r.ensureBatchCap(16)
 
@@ -1239,7 +1302,7 @@ func (b *residentBuild) finish() error {
 	if line := alias.summary(); line != "" {
 		logs.InfoText(line)
 	}
-	// S16: the m-RoPE prefill's per-pair axis table, from the decoder's own layout rule; nil for a model without a
+	// The m-RoPE prefill's per-pair axis table, from the decoder's own layout rule; nil for a model without a
 	// three-way m-RoPE section, whose PrefillMRoPELast then declines.
 	if g := r.prefillGeom(); g != nil && r.prefillOK {
 		if ax := m.BackendView().MRopeAxis(g.half); ax != nil {
@@ -1253,7 +1316,7 @@ func (b *residentBuild) finish() error {
 	if err := r.buildLayerSteps(m.Program()); err != nil {
 		return fmt.Errorf("metal: %w", err)
 	}
-	r.allocRecurrentCheckpoint(m) // KV8a, once the KV and scratch are up (recurrent_checkpoint.go)
-	r.buildBatch()                // MC3: the batched decode step, when this resident can run one (batch.go)
+	r.allocRecurrentCheckpoint(m, b.plan) // the recurrent checkpoint, once the KV and scratch are up (recurrent_checkpoint.go)
+	r.buildBatch()                        // the batched decode step, when this resident can run one (batch.go)
 	return nil
 }

@@ -3,8 +3,10 @@ package decoder
 import (
 	"encoding/binary"
 	"errors"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
 	"hash/crc32"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,13 +37,13 @@ func TestLoadSession_hostileHeaders(t *testing.T) {
 
 	sess := m.NewSession(0)
 	sess.tokens = nil // pos 0 ⇒ zero tokens; the header guards are what this exercises
-	sess.cache.pos = 0
+	sess.cache.c.PosN = 0
 	clean := sess.Snapshot("model-A")
 
 	// The header layout, from Snapshot's writer: magic, ver(4), id (u32 length + bytes), adapter (u32 length + bytes, v3),
-	// numLayers(4) kvDim(4) window(4) headDim(4) manualPos(1) quant(1) pos(4). Offsets are derived from kvSnapMagic, not
+	// numLayers(4) kvDim(4) window(4) headDim(4) manualPos(1) quant(1) pos(4). Offsets are derived from giwkv.Magic, not
 	// hardcoded.
-	idLenOff := len(kvSnapMagic) + 4
+	idLenOff := len(giwkv.Magic) + 4
 	idLen := int(binary.LittleEndian.Uint32(clean[idLenOff:]))
 	adLenOff := idLenOff + 4 + idLen
 	adLen := int(binary.LittleEndian.Uint32(clean[adLenOff:]))
@@ -52,8 +54,8 @@ func TestLoadSession_hostileHeaders(t *testing.T) {
 	}
 	// The premise: those offsets really are the fields. If this drifts, every case below
 	// mutates something else and passes for the wrong reason.
-	if got := int(binary.LittleEndian.Uint32(clean[off["numLayers"]:])); got != m.w.arch.NumLayers {
-		t.Fatalf("header layout drifted: numLayers reads %d, model has %d", got, m.w.arch.NumLayers)
+	if got := int(binary.LittleEndian.Uint32(clean[off["numLayers"]:])); got != m.w.Arch.NumLayers {
+		t.Fatalf("header layout drifted: numLayers reads %d, model has %d", got, m.w.Arch.NumLayers)
 	}
 
 	reseal := func(b []byte) []byte {
@@ -61,7 +63,7 @@ func TestLoadSession_hostileHeaders(t *testing.T) {
 		return b
 	}
 	mutate := func(field string, v uint32) []byte {
-		b := append([]byte(nil), clean...)
+		b := slices.Clone(clean)
 		binary.LittleEndian.PutUint32(b[off[field]:], v)
 		return reseal(b)
 	}
@@ -77,13 +79,13 @@ func TestLoadSession_hostileHeaders(t *testing.T) {
 		// m.NewCache(pos) then allocated with the MODEL's geometry and this pos. A 20-byte
 		// header in -session-dir was `runtime: out of memory` at server boot.
 		"numLayers=0 with a huge pos": func() []byte {
-			b := append([]byte(nil), clean...)
+			b := slices.Clone(clean)
 			binary.LittleEndian.PutUint32(b[off["numLayers"]:], 0)
 			binary.LittleEndian.PutUint32(b[off["pos"]:], 0x7FFFFFFF)
 			return reseal(b)
 		}(),
 		"kvDim=0 with a huge pos": func() []byte {
-			b := append([]byte(nil), clean...)
+			b := slices.Clone(clean)
 			binary.LittleEndian.PutUint32(b[off["kvDim"]:], 0)
 			binary.LittleEndian.PutUint32(b[off["pos"]:], 0x7FFFFFFF)
 			return reseal(b)
@@ -123,34 +125,15 @@ func TestLoadSession_bodyLengthsMustAgreeWithPos(t *testing.T) {
 	// cache it never rewound — no panic, no error, a session continuing from the wrong KV.
 	sess := m.NewSession(0)
 	sess.tokens = []int{1, 2, 3}
-	sess.cache.pos = 0
+	sess.cache.c.PosN = 0
 	blob := sess.Snapshot("m")
 	if blob == nil {
 		t.Fatal("Snapshot returned nil for a non-recurrent family")
 	}
-	var se *SnapshotError
-	if got, err := m.LoadSession(blob, ""); !errors.As(err, &se) {
+	got, err := m.LoadSession(blob, "")
+	if _, ok := errors.AsType[*SnapshotError](err); !ok {
 		t.Errorf("3 tokens at pos 0 accepted (session=%v, err=%v) — len(tokens) > pos makes "+
 			"rewindForReuse claim an exact match it never performed (M-04)", got != nil, err)
-	}
-}
-
-// checkGlobalLen is the predicate both storage arms share. Unit-tested directly because
-// reaching it through a snapshot needs a populated KV and byte surgery on the payload; what
-// matters is that 0 stays legal (KV-shared layers) and any other mismatch is refused.
-func TestCheckGlobalLen(t *testing.T) {
-	if e := checkGlobalLen(0, "keys", 0, 128); e != nil {
-		t.Errorf("0 rejected: %v — a KV-shared layer stores nothing of its own", e)
-	}
-	if e := checkGlobalLen(0, "keys", 128, 128); e != nil {
-		t.Errorf("an exact length rejected: %v", e)
-	}
-	for _, got := range []int{1, 127, 129, 1 << 20} {
-		if e := checkGlobalLen(3, "vals", got, 128); e == nil {
-			t.Errorf("len %d accepted against an expected 128 — the forward derives its key "+
-				"count from `keys` and indexes `vals` at the same positions, so a short one is "+
-				"an out-of-range read in the generation goroutine (M-04)", got)
-		}
 	}
 }
 
@@ -169,10 +152,10 @@ func TestLoadSession_allocationCeilingNotBodyRatio(t *testing.T) {
 	// 1. THE CASE THE OLD BOUND GOT WRONG: pos > 0 with a body that carries no KV payload.
 	sess := m.NewSession(0)
 	sess.tokens = []int{11, 22, 33, 44, 55}
-	sess.cache.pos = len(sess.tokens)
+	sess.cache.c.PosN = len(sess.tokens)
 	blob := sess.Snapshot("m")
 	ref := m.NewCache(0)
-	if perPos := ref.numLayers * ref.kvDim; int64(len(sess.tokens)) <= int64(len(blob))/int64(perPos) {
+	if perPos := ref.c.NumLayers * ref.c.KVDim; int64(len(sess.tokens)) <= int64(len(blob))/int64(perPos) {
 		t.Skipf("this model's geometry (perPos=%d, blob=%d B) does not exercise the old bound; "+
 			"the regression needs a body smaller than pos·perPos", perPos, len(blob))
 	}
@@ -185,13 +168,13 @@ func TestLoadSession_allocationCeilingNotBodyRatio(t *testing.T) {
 	//    pos whose cache would not fit in memory is refused BEFORE the allocation. Tokens are made
 	//    to agree with pos so the cheaper len(tokens) check cannot be what rejects it — otherwise
 	//    this would pass without the ceiling existing at all.
-	perPos := int64(ref.numLayers) * int64(ref.kvDim)
+	perPos := int64(ref.c.NumLayers) * int64(ref.c.KVDim)
 	hugePos := int(maxSnapshotCacheBytes/(perPos*8)) + 1024
 	big := m.NewSession(0)
 	big.tokens = make([]int, hugePos)
-	big.cache.pos = hugePos
-	var se *SnapshotError
-	if _, err := m.LoadSession(big.Snapshot("m"), ""); !errors.As(err, &se) {
+	big.cache.c.PosN = hugePos
+	_, err := m.LoadSession(big.Snapshot("m"), "")
+	if se, ok := errors.AsType[*SnapshotError](err); !ok {
 		t.Errorf("pos=%d would allocate ~%d B and must be refused, got %v",
 			hugePos, int64(hugePos)*perPos*8, err)
 	} else if !strings.Contains(se.Error(), "ceiling") {

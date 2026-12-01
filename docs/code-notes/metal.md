@@ -868,7 +868,7 @@ Since M2 an unpinned load no longer gets a flat 4096: it gets
 
 ## PrefillBlockRows
 
-How Metal bounds a long prompt's prefill memory (`backend/metal/backend.go:metalResident.PrefillBlockRows`,
+How Metal bounds a long prompt's prefill memory (`backend/metal/resident_prefill.go:metalResident.PrefillBlockRows`,
 `backend/metal/prefill.go:resident.prefillScratchBytes`, `decoder/residency.go:Model.prefillBlockRows`). The gates and readings
 are in `docs/completed/task-integration-harness-2026-10.md`, "I8".
 
@@ -906,13 +906,21 @@ The fit-by-default context of an unpinned Metal load (`backend/metal/backend.go:
 - **The margin (`decoder.MetalFitMarginBytes`, 384 MiB).** `BuildResident`'s guard and `metalKVSlots` read the live
   budget again after the context is chosen. A context taken at the exact edge would fail the guard on a drift of a
   few megabytes, and S18's `shrinkCtxToFit` would then halve it. The margin keeps the choice clear of that edge.
-- **Chosen once a build (`metalFitChoice`).** The budget is live, and `resolveMetalCtxCap` is read several times in
-  one build (the guard, the slot count, the KV sizing). `BuildResident` stores its choice for the build's duration so
-  they all see one number; the entry is deleted when the build returns.
+- **Chosen once a build (`metalCtxPlan`).** The budget is live, and `resolveMetalCtxCap` is read several times in
+  one build (the guard, the slot count, the KV sizing). `residentPreBuild` makes the choice once and returns it in the
+  plan, which `BuildResident` hands to `buildResident` and every reader in the build, so they all see one number. A
+  built resident keeps the plan's ceiling and its paging decision (`resident.ctxPlan`); its need asks the fit choice
+  again at each read.
 - **A paged-MoE load keeps 4096** (`metalPagesMoE`), for the reason CUDA's `-moe-cache-experts` does
   (docs/code-notes/cuda.md#resolveCtxCapFit): the expert pager is sized from what is left after everything pinned,
-  so a byte given to KV is a byte its slots never see. `metalPagesMoE` reads the requests, not the resolved slot
-  count: `autoMoESlots` sizes that count from the KV this function decides, and reading it here would recurse.
+  so a byte given to KV is a byte its slots never see. `metalPagesMoE` reads the requests and the plan's own paging
+  decision, not the resolved slot count: `autoMoESlots` sizes that count from the KV this function decides, and
+  reading it here would recurse.
+- **A routed MoE that does not fit pages by default** (`pageMoEByDefault`). When the resident does not fit even after
+  `shrinkCtxToFit`, and `--moe-cache-experts` was left at its default, `residentPreBuild` starts a new plan that pages
+  the experts and runs the guard again on it. A MoE that fits never reaches it, and `--moe-cache-experts=false` keeps
+  the decline. `autoMoESlots` solves the guard's own inequality, so the count it picks is one the guard accepts, and
+  it stops at 64 a layer (`memprice.MetalAutoMoESlotsMax`), the cap `fit`'s planner applies too.
 - **A guard pin is a limit.** `ResidentContextRequest() > 0` without `ResidentContextPinned()` is the load-time
   guard's auto-pin. It goes in as `MetalFitInput.Lower`, which caps the candidate and takes the floor down with it.
 - **What the budget already counts.** By the time `BuildResident` runs, a checkpoint loaded onto the heap has
@@ -5414,14 +5422,14 @@ decoder/spec_adaptive.go ships Theta = 0.5, calls it the batched-CPU value, and 
 
 WHAT TO EXPECT HERE, AND WHY IT IS NOT THE CUDA STORY. CUDA's low Theta comes from a verify
 that streams the weights ONCE for the whole block, so the marginal node is far cheaper than a
-step. Metal's ForwardN (backend/metal/backend.go:metalResident.ForwardN) is NOT a batched kernel — it is a plain loop of
+step. Metal's ForwardN (backend/metal/resident_adapter.go:metalResident.ForwardN) is NOT a batched kernel — it is a plain loop of
 single-token Forward calls. If that is the whole story then T(n) = n*T(1) and Theta ~ 1.0,
 which would mean the controller is running Metal on a constant that is too LOW and therefore
 OVER-drafting — the opposite direction from CUDA, where 0.5 is too high and under-drafts.
 That is a prediction from reading the dispatch, and the point of this test is to measure it
 rather than assert it.
 
-TruncateTo is a NO-OP on Metal (backend/metal/backend.go:metalResident.TruncateTo), unlike CUDA where the probe leans on
+TruncateTo is a NO-OP on Metal (backend/metal/resident_adapter.go:metalResident.TruncateTo), unlike CUDA where the probe leans on
 it to hold context depth constant between timed calls. It is safe here for the reason its own
 comment gives — KV positions are overwritten on write and attention reads only keys[0..pos],
 so re-running ForwardN at the same startPos re-attends over the same span. It is called

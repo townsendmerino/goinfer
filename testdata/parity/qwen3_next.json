@@ -7,21 +7,22 @@
     "deltanet"
   ],
   "own": [
-    "decoder/forward_qwen35.go",
-    "decoder/qwen3next.go",
+    "internal/runtime/cpuengine/forward_qwen35.go",
+    "internal/runtime/wbuild/qwen3next.go",
     "decoder/qwen3next_real_test.go",
     "decoder/qwen3next_slice_test.go",
-    "decoder/qwen3next_test.go",
+    "internal/runtime/families/qwen3next_test.go",
     "decoder/text_parity_test.go",
     "scripts/pin_qwen3next_tiny.py",
     "scripts/pin_slice_oracle.py",
-    "decoder/arch_qwen3_next.go",
-    "decoder/gguf_build_qwen35.go"
+    "internal/runtime/families/arch_qwen3_next.go",
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_qwen3next.go"
   ],
   "programs": [
     "testdata/qwen3next-tiny"
   ],
-  "deps_hash": "sha256:21e58f0ec6b201454c54c16fdb36c066c21331ff0c27c2047e374d8426c266f0",
+  "deps_hash": "sha256:52178fafca966c2cd9a8f211a86f65adff61c3f9935d8f0af6ea0a8f8465f0d3",
   "status": "validated",
   "validated_at": "426ca57d",
   "date": "2026-09-29",

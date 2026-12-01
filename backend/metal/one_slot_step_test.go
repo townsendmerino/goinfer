@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +33,7 @@ func oneSlotStepDiff(t *testing.T, a *metalResident, embs [][]float32, cont []fl
 			t.Fatal(err)
 		}
 		if i == n-1 {
-			want = append([]float32(nil), out...)
+			want = slices.Clone(out)
 		}
 	}
 	wantKV := q4kStepKV(t, r, 0, 0, n)
@@ -41,7 +41,7 @@ func oneSlotStepDiff(t *testing.T, a *metalResident, embs [][]float32, cont []fl
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCont = append([]float32(nil), wantCont...)
+	wantCont = slices.Clone(wantCont)
 	// The step must write these rows itself, or its K/V reads back as what the sequential arm left.
 	r.stopExec()
 	for l := range r.layers {
@@ -65,7 +65,7 @@ func oneSlotStepDiff(t *testing.T, a *metalResident, embs [][]float32, cont []fl
 	if err != nil {
 		t.Fatalf("%d tokens on the step: %v", n, err)
 	}
-	got = append([]float32(nil), got...) // a one-row last piece returns Forward's own buffer, which the continuation overwrites
+	got = slices.Clone(got) // a one-row last piece returns Forward's own buffer, which the continuation overwrites
 	gotKV := q4kStepKV(t, r, 0, 0, n)
 	gotCont, err := a.Forward(cont, n)
 	if err != nil {
@@ -116,8 +116,9 @@ func TestOneSlotStep_prefillBitIdentical(t *testing.T) {
 	}
 }
 
-// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane, where PrefillLast takes the step for every prompt
-// of two or more tokens. It needs the Qwen2.5-Coder-0.5B q4_k_m file and skips without it.
+// TestOneSlotStep_q4kLaneBitIdentical is the same check on the q4k lane: prompts of 2 to 31 tokens through PrefillLast's step
+// route, and 32 to 64, which take the f16 pass there, through the step itself. It needs the Qwen2.5-Coder-0.5B q4_k_m file and
+// skips without it.
 func TestOneSlotStep_q4kLaneBitIdentical(t *testing.T) {
 	a := q4kStepResident(t, 1, 1024)
 	if len(a.r.kvSlotBufs) != 1 || a.VerifyCost() != nil {
@@ -125,7 +126,7 @@ func TestOneSlotStep_q4kLaneBitIdentical(t *testing.T) {
 	}
 	for _, n := range []int{2, 3, 8, 9, 17, 31, 32, 48, 64} {
 		embs, cont := oneSlotEmbs(a.r, uint32(2000+n), n)
-		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, true)
+		lg, kv, cg := oneSlotStepDiff(t, a, embs, cont, n < 32)
 		if lg != 0 || kv != 0 || cg != 0 {
 			t.Errorf("q4k, %d tokens: %d last-row logits, %d K/V elements, %d continuation logits differ from sequential", n, lg, kv, cg)
 		}
@@ -198,7 +199,7 @@ func TestOneSlotStep_scratchPricedNotTheLoad(t *testing.T) {
 
 	m := load()
 	t.Cleanup(func() { m.Close() })
-	need := residentNeedBytes(m)
+	need := residentNeedBytes(m, metalCtxPlan{})
 	tight := build(m, need)
 	if tight.r.batch != nil || tight.r.stepDecline == "" || tight.stepPrefill() {
 		t.Fatalf("need %d at a ceiling of %d: step built %v, decline %q; want the load admitted and the step declined",
@@ -216,7 +217,7 @@ func TestOneSlotStep_scratchPricedNotTheLoad(t *testing.T) {
 
 	m2 := load()
 	t.Cleanup(func() { m2.Close() })
-	roomy := build(m2, residentNeedBytes(m2)+scratch)
+	roomy := build(m2, residentNeedBytes(m2, metalCtxPlan{})+scratch)
 	if roomy.r.batch == nil || roomy.r.stepDecline != "" || !roomy.stepPrefill() {
 		t.Errorf("a ceiling of need + scratch: step built %v, decline %q; want the step", roomy.r.batch != nil, roomy.r.stepDecline)
 	}
@@ -254,10 +255,10 @@ func oneSlotPrefillAB(t *testing.T, path string, ctx int) {
 		t.Fatalf("load: %v", err)
 	}
 	t.Cleanup(func() { m.Close() })
-	if why := residentMemoryDecline(m); why != "" { // the guard the server applies; never bypassed here
+	if why := residentMemoryDecline(m, metalCtxPlan{}); why != "" { // the guard the server applies; never bypassed here
 		t.Skipf("Metal's memory guard declines this load now: %s", why)
 	}
-	r, err := buildResident(m)
+	r, err := buildResident(m, metalCtxPlan{})
 	if err != nil {
 		t.Fatalf("build resident: %v", err)
 	}
@@ -298,7 +299,7 @@ func oneSlotPrefillAB(t *testing.T, path string, ctx int) {
 		fmt.Fprintf(os.Stderr, "[p29-ab] pair %d (%s first): sequential %.2f s (%.0f tok/s), step %.2f s (%.0f tok/s), ratio %.3f\n",
 			p+1, map[bool]string{true: "sequential", false: "step"}[p%2 == 0], s.Seconds(), n/s.Seconds(), b.Seconds(), n/b.Seconds(), ratios[p])
 	}
-	sorted := append([]float64(nil), ratios...)
-	sort.Float64s(sorted)
+	sorted := slices.Clone(ratios)
+	slices.Sort(sorted)
 	t.Logf("P29 tier 1: sequential ÷ step over %d pairs at %d tokens: median %.3f, pairs %v", pairs, n, sorted[pairs/2], ratios)
 }

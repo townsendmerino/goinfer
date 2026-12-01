@@ -6,39 +6,13 @@ import (
 	"reflect"
 	"testing"
 	"testing/fstest"
-
-	"github.com/townsendmerino/aikit/embed"
 )
-
-func fptr(v float64) *float64 { return &v }
-func iptr(v int) *int         { return &v }
 
 func rsVal(r *RecommendedSampling) any {
 	if r == nil {
 		return nil
 	}
 	return *r
-}
-
-// TestGGUFSampling: llama.cpp's general.sampling.* keys, float32 values read at their stored decimal, a signed top_k.
-func TestGGUFSampling(t *testing.T) {
-	g := &embed.GGUFFile{Metadata: map[string]any{
-		"general.sampling.temp":           float32(1.0),
-		"general.sampling.top_p":          float32(0.95),
-		"general.sampling.top_k":          int32(64),
-		"general.sampling.min_p":          float32(0.05),
-		"general.sampling.penalty_repeat": float32(1.1),
-	}}
-	want := &RecommendedSampling{Source: "gguf general.sampling", Temperature: fptr(1), TopP: fptr(0.95), TopK: iptr(64), MinP: fptr(0.05), RepetitionPenalty: fptr(1.1)}
-	if got := ggufSampling(g); !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, want %+v", rsVal(got), *want)
-	}
-	if got := ggufSampling(&embed.GGUFFile{Metadata: map[string]any{"general.sampling.top_k": int32(-1)}}); got != nil {
-		t.Errorf("top_k -1 alone: got %+v, want nil", *got)
-	}
-	if got := ggufSampling(&embed.GGUFFile{Metadata: map[string]any{"general.architecture": "qwen2"}}); got != nil {
-		t.Errorf("no keys: got %+v, want nil", *got)
-	}
 }
 
 // TestRecommendedSampling_sources: an HF directory reads its own generation_config.json; a bare .gguf reads only its own
@@ -54,7 +28,7 @@ func TestRecommendedSampling_sources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (&RecommendedSampling{Source: "generation_config.json", Temperature: fptr(0.3), TopK: iptr(7)}); !reflect.DeepEqual(cfg.Sampling, want) {
+	if want := (&RecommendedSampling{Source: "generation_config.json", Temperature: new(0.3), TopK: new(7)}); !reflect.DeepEqual(cfg.Sampling, want) {
 		t.Errorf("HF directory: got %+v, want %+v", rsVal(cfg.Sampling), *want)
 	}
 
@@ -78,7 +52,7 @@ func TestRecommendedSampling_sources(t *testing.T) {
 		t.Errorf("a bare .gguf with no general.sampling keys took %+v from its folder's generation_config.json", *s)
 	}
 
-	m.w.Cfg.Sampling = &RecommendedSampling{Source: "gguf general.sampling", Temperature: fptr(0.6), TopP: fptr(1.5), TopK: iptr(20)}
+	m.w.Cfg.Sampling = &RecommendedSampling{Source: "gguf general.sampling", Temperature: new(0.6), TopP: new(1.5), TopK: new(20)}
 	blob, err := SerializeWeights(m.w, "sampling-test")
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +61,7 @@ func TestRecommendedSampling_sources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (&RecommendedSampling{Source: "gguf general.sampling", Temperature: fptr(0.6), TopK: iptr(20)}); !reflect.DeepEqual(w2.Cfg.Sampling, want) {
+	if want := (&RecommendedSampling{Source: "gguf general.sampling", Temperature: new(0.6), TopK: new(20)}); !reflect.DeepEqual(w2.Cfg.Sampling, want) {
 		t.Errorf("bundle round trip: got %+v, want %+v (top_p 1.5 dropped on read)", rsVal(w2.Cfg.Sampling), *want)
 	}
 }

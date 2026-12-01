@@ -11,12 +11,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/fidelity"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -90,7 +92,7 @@ func attnFidelitySet(mode string) []attnFidelityPrompt {
 	var ps []attnFidelityPrompt
 	if mode == "pilot" {
 		for t := range attnFidelityPilotTexts {
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				ps = append(ps, attnFidelityPrompt{cell: "short", texts: []int{t}, instruction: i, pilot: true})
 			}
 		}
@@ -98,7 +100,7 @@ func attnFidelitySet(mode string) []attnFidelityPrompt {
 			attnFidelityPrompt{cell: "medium", texts: []int{1, 0, 1, 0}, instruction: 4, pilot: true})
 	}
 	n := len(attnFidelityTexts)
-	for t := 0; t < n; t++ {
+	for t := range n {
 		for i := range attnFidelityInstructions {
 			ps = append(ps, attnFidelityPrompt{cell: "short", texts: []int{t}, instruction: i})
 		}
@@ -110,10 +112,10 @@ func attnFidelitySet(mode string) []attnFidelityPrompt {
 		}
 		return out
 	}
-	for k := 0; k < 16; k++ {
+	for k := range 16 {
 		ps = append(ps, attnFidelityPrompt{cell: "medium", texts: rot(k%n, 4), instruction: (k + k/n) % len(attnFidelityInstructions)})
 	}
-	for k := 0; k < 8; k++ {
+	for k := range 8 {
 		ps = append(ps, attnFidelityPrompt{cell: "long", texts: rot(k, 12), instruction: k % len(attnFidelityInstructions)})
 	}
 	return ps
@@ -237,10 +239,8 @@ func TestS12AttnKernelFidelity(t *testing.T) {
 		src = sc
 	}
 	// A resident's decode kernels are chosen when it is built, so each arm is its own resident, built under its switch.
-	keysWas := kernels.AttnKeysDisabled
-	defer func() { kernels.AttnKeysDisabled = keysWas }()
 	build := func(disabled bool) (*decoder.Model, *residentDecoder) {
-		kernels.AttnKeysDisabled = disabled
+		testgate.SetForTest(t, &kernels.AttnKeysDisabled, disabled)
 		m, err := decoder.Load(src, decoder.Options{Backend: "webgpu", Quant: "int4", ResidentContext: 2048})
 		if err != nil {
 			t.Fatalf("the int4 resident (key-split off: %v): %v", disabled, err)
@@ -275,27 +275,27 @@ func TestS12AttnKernelFidelity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: reference prefill: %v", p.id(), err)
 		}
-		ref := [][]float32{append([]float32(nil), l...)}
+		ref := [][]float32{slices.Clone(l)}
 		toks := []int{argmax(l)}
 		for k := 1; k < attnFidelityPositions; k++ {
 			if l, err = mR.ForwardForTest(toks[k-1], cR); err != nil {
 				t.Fatalf("%s: reference step %d: %v", p.id(), k, err)
 			}
-			ref = append(ref, append([]float32(nil), l...))
+			ref = append(ref, slices.Clone(l))
 			toks = append(toks, argmax(l))
 		}
 		arm := func(m *decoder.Model, rd *residentDecoder, disabled, stale bool) ([]fidelity.Position, [][]float32) {
-			kernels.AttnKeysDisabled = disabled // the batched pass reads the switch when it runs
+			testgate.SetForTest(t, &kernels.AttnKeysDisabled, disabled) // the batched pass reads the switch when it runs
 			rd.Reset()
 			embs := make([][]float32, n)
 			for r, id := range ids {
-				embs[r] = append([]float32(nil), m.EmbedResidentForTest(id)...)
+				embs[r] = slices.Clone(m.EmbedResidentForTest(id))
 			}
 			l, err := rd.PrefillLast(ctx, embs, 0)
 			if err != nil {
 				t.Fatalf("%s: resident prefill (key-split off: %v): %v", p.id(), disabled, err)
 			}
-			raw := [][]float32{append([]float32(nil), l...)}
+			raw := [][]float32{slices.Clone(l)}
 			pos := []fidelity.Position{mropeScore(ref[0], l)}
 			for k := 1; k < attnFidelityPositions; k++ {
 				tok := toks[k-1]
@@ -308,7 +308,7 @@ func TestS12AttnKernelFidelity(t *testing.T) {
 				if l, err = rd.Forward(m.EmbedResidentForTest(tok), n+k-1); err != nil {
 					t.Fatalf("%s: resident step %d (key-split off: %v): %v", p.id(), k, disabled, err)
 				}
-				raw = append(raw, append([]float32(nil), l...))
+				raw = append(raw, slices.Clone(l))
 				pos = append(pos, mropeScore(ref[k], l))
 			}
 			return pos, raw
@@ -401,4 +401,106 @@ func TestS12AttnKernelFidelity(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(out, "verdict.txt"), []byte(report.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestMinistral3ResidentParityWebGPU gates FeatAttnTemp on WebGPU: ministral3-tiny (original context 8, so positions 8..31
+// carry temperatures 1.14..1.32) resident at int8int8 against the CPU int8int8, 32 positions teacher-forced. The bar is
+// relative L2 <= 1e-4 at every position: on this fixture the resident is the CPU's arithmetic to f32 rounding, and a
+// cosine bar cannot see the temperature (dropping it still reads cosine 0.99991). With the temperature dropped
+// (kernels.AttnTempOffForTest), positions 0..7 stay bit-identical to the real run (the temperature is 1 there) and some
+// position past 7 misses the bar. NaN reads as a miss. The batched prefill declines (the temperature's own decline, apart
+// from this fixture's YaRN one, is kernels.TestRunModelToPrefill_declinesAttnTemp).
+func TestMinistral3ResidentParityWebGPU(t *testing.T) {
+	if c, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	} else {
+		c.Close()
+	}
+	const ckpt, n, orig, bar = "../../testdata/ministral3-tiny", 32, 8, 1e-4
+	cpu, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: "int8int8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cpu.Close()
+	_, _, _, _, _, _, vocab := cpu.Dims()
+	toks := make([]int, n)
+	for i := range toks {
+		toks[i] = (i*37 + 3) % vocab
+	}
+	c := cpu.NewCache(n)
+	want := make([][]float32, n)
+	for i, tok := range toks {
+		l, err := cpu.ForwardForTest(tok, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[i] = slices.Clone(l)
+	}
+	rel := func(a, b []float32) float64 { // NaN, an all-zero reference or a length mismatch reads +Inf
+		if len(a) != len(b) || len(b) == 0 {
+			return math.Inf(1)
+		}
+		var dd, bb float64
+		for i := range a {
+			d := float64(a[i]) - float64(b[i])
+			dd, bb = dd+d*d, bb+float64(b[i])*float64(b[i])
+		}
+		if r := math.Sqrt(dd / bb); !math.IsNaN(r) {
+			return r
+		}
+		return math.Inf(1)
+	}
+	decode := func() ([][]float32, *residentDecoder, *decoder.Model) {
+		m, err := decoder.Load(ckpt, decoder.Options{Backend: "webgpu", Quant: "int8int8"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { m.Close() })
+		rd, ok := m.ResidentForwardForTest().(*residentDecoder)
+		if !ok || rd.rm.AttnTemp == nil {
+			t.Fatalf("not resident with the attention temperature: %s", m.ResidentDecline())
+		}
+		rd.Reset()
+		out := make([][]float32, n)
+		for i, tok := range toks {
+			l, err := rd.Forward(m.EmbedResidentForTest(tok), i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[i] = slices.Clone(l)
+		}
+		return out, rd, m
+	}
+	got, rd, m := decode()
+	worst := 0.0
+	for i := range got {
+		worst = math.Max(worst, rel(got[i], want[i]))
+	}
+	t.Logf("resident vs CPU int8int8, %d positions: worst relL2 %.3g", n, worst)
+	if !(worst <= bar) {
+		t.Errorf("worst relL2 %.3g, want <= %g", worst, bar)
+	}
+
+	testgate.SetForTest(t, &kernels.AttnTempOffForTest, true)
+	off, _, _ := decode()
+	testgate.SetForTest(t, &kernels.AttnTempOffForTest, false)
+	offWorst := 0.0
+	for i := range off {
+		if i < orig && !slices.Equal(off[i], got[i]) {
+			t.Errorf("plant: position %d (temperature 1) differs from the real run", i)
+		}
+		if i >= orig {
+			offWorst = math.Max(offWorst, rel(off[i], want[i]))
+		}
+	}
+	t.Logf("plant (temperature dropped): worst relL2 past position %d %.3g", orig-1, offWorst)
+	if !(offWorst > bar) {
+		t.Errorf("plant: the temperature dropped still reads relL2 %.3g <= %g past position %d; the gate is blind", offWorst, bar, orig-1)
+	}
+
+	rd.Reset()
+	if _, err := rd.PrefillLast(context.Background(), [][]float32{m.EmbedResidentForTest(toks[0]), m.EmbedResidentForTest(toks[1])}, 0); err == nil {
+		t.Error("the batched prefill ran; it applies no attention temperature")
+	}
+	// The decline above may be the YaRN rope scale's; the attention temperature's own is kernels.TestRunModelToPrefill_declinesAttnTemp.
 }

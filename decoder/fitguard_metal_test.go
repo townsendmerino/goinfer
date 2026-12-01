@@ -3,6 +3,8 @@ package decoder
 import (
 	"errors"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // withFakeMetalCompiled registers a stand-in "metal" backend for the test, so the Metal build-demand report sees Metal as
@@ -114,7 +116,7 @@ func TestGuardGIWFit_metalNotOverchargedByCPUPricing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metalKV := metalKVBytesFor(arch, MetalCtxDefault, kvPrecF16) // one slot of Metal's f16 pools
+	metalKV := memprice.MetalKVBytesFor(arch, MetalCtxDefault, kvPrecF16) // one slot of Metal's f16 pools
 	metalNeed := metalKV + prefillAttnScratchBudget
 	cpuNeed := estimateKVBytes(cfg, cfg.MaxPositions, false, false) + prefillAttnScratchBudget
 	avail := 2*metalNeed + giwMemMargin // twice what Metal holds; a small fraction of the CPU's ceiling
@@ -129,7 +131,7 @@ func TestGuardGIWFit_metalNotOverchargedByCPUPricing(t *testing.T) {
 		t.Errorf("CPU load: pinned %d, err %v; want a pin below the %d window", ctx, err, cfg.MaxPositions)
 	}
 	// The .gguf/safetensors guard shares the pricing.
-	f := fitCheck{}.priceCtxAndKV(cfg, Options{Backend: "metal"})
+	f := (&fitCheck{}).priceCtxAndKV(cfg, Options{Backend: "metal"})
 	if f.effCtx != MetalCtxDefault || !f.kvF16 || f.kvBytes != metalKV {
 		t.Errorf("priceCtxAndKV for Metal: ctx %d f16 %v kv %d", f.effCtx, f.kvF16, f.kvBytes)
 	}
@@ -141,7 +143,7 @@ func TestKVPricingFor_metalMLAPricedAsAllocated(t *testing.T) {
 	withFakeMetalCompiled(t)
 	cfg := a3Config("deepseek_v2")
 	arch, _, err := resolveArchitecture(cfg)
-	if err != nil || arch.mla == nil {
+	if err != nil || arch.MLA == nil {
 		t.Fatalf("deepseek_v2 config: arch %v, err %v; want an MLA architecture", arch, err)
 	}
 	for _, kv := range []string{"", "f32"} {
@@ -152,7 +154,7 @@ func TestKVPricingFor_metalMLAPricedAsAllocated(t *testing.T) {
 		got := p.bytes(cfg, 1024)
 		var latent int64
 		for l := 0; l < arch.NumLayers; l++ {
-			latent += int64(arch.kvDimAt(l)) * 4 // one f32 latent row per position (metal/mla.go)
+			latent += int64(arch.KVDimAt(l)) * 4 // one f32 latent row per position (metal/mla.go)
 		}
 		want := latent*(1024+KVBlockRows) + 1024/KVBlockRows*4 // 1024 rows, the pools' null block, the slot's table
 		if got != want {

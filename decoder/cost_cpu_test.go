@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 const costFixture = "../testdata/llama-tiny"
@@ -36,7 +37,7 @@ func decodeCounted(t *testing.T, m *Model, warm []int, id int, counter *cost.Cou
 			t.Fatal(err)
 		}
 	}
-	cache.cost, cache.costPhase = counter, cost.Decode
+	cache.c.Cost, cache.c.CostPhase = counter, cost.Decode
 	lg, err := m.forward(id, cache)
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +48,7 @@ func decodeCounted(t *testing.T, m *Model, warm []int, id int, counter *cost.Cou
 // layerMatrixBytes is every per-layer matrix's bytes, from the dense enumeration less the model-level tables: an independent sum.
 func layerMatrixBytes(m *Model) int64 {
 	w := m.w
-	return m.ResidentDenseWeightBytes() - m.denseVectorBytes() - wmBytes(&w.Embed) - wmBytes(&w.LMHead) - wmBytes(&w.PosEmbed) -
+	return m.ResidentDenseWeightBytes() - memprice.DenseVectorBytes(w) - wmBytes(&w.Embed) - wmBytes(&w.LMHead) - wmBytes(&w.PosEmbed) -
 		wmBytes(&w.PerLayerTokenEmbed) - wmBytes(&w.PerLayerModelProj)
 }
 
@@ -62,7 +63,7 @@ func costDecodeErrors(m *Model, r cost.Report, pos int) []string {
 	if d.Tokens != 1 {
 		errs = append(errs, fmt.Sprintf("decode tokens %d, want 1", d.Tokens))
 	}
-	arch, prog := m.w.arch, m.program()
+	arch, prog := m.w.Arch, m.program()
 	want := map[string]int64{costEmbed: 1, costFinalNorm: 1, costLMHead: 1}
 	for _, ops := range prog.Layers {
 		for _, o := range ops {
@@ -115,7 +116,7 @@ func costDecodeErrors(m *Model, r cost.Report, pos int) []string {
 // table row per row; the head reads its matrix once and writes a vocabulary of logits per row.
 func costStageErrors(m *Model, p *cost.PhaseReport, K int64) []string {
 	var errs []string
-	H, V := 4*int64(m.w.arch.HiddenDim), 4*int64(m.w.arch.VocabSize)
+	H, V := 4*int64(m.w.Arch.HiddenDim), 4*int64(m.w.Arch.VocabSize)
 	head := wmBytes(&m.w.LMHead)
 	if m.program().Head.Tied {
 		head = wmBytes(&m.w.Embed)
@@ -173,9 +174,9 @@ func TestCost_cpuDecodePlants(t *testing.T) {
 	if got, want := r.Decode.Ops["norm"].Calls, int64(0); got == want {
 		t.Fatal("no norm counted")
 	}
-	seamPlantForTest = plantCostDoubleCount
+	m.seams.cpu.SeamPlant = plantCostDoubleCount
 	_, r = decodeCounted(t, m, warm, 5, cost.New())
-	seamPlantForTest = plantNone
+	m.seams.cpu.SeamPlant = plantNone
 	errs = costDecodeErrors(m, r, len(warm))
 	if !slices.ContainsFunc(errs, func(e string) bool { return strings.HasPrefix(e, "matrix bytes read") }) {
 		t.Errorf("a planted second count of proj_o was not seen: %v", errs)
@@ -189,7 +190,7 @@ func TestCost_cpuPrefillExact(t *testing.T) {
 	ids := []int{1, 2, 3, 4, 5, 6, 7}
 	run := func(c *cost.Counter) [][]float32 {
 		cache := m.NewCache(64)
-		cache.cost, cache.costPhase = c, cost.Prefill
+		cache.c.Cost, cache.c.CostPhase = c, cost.Prefill
 		rows, err := m.forwardN(context.Background(), ids, cache)
 		if err != nil {
 			t.Fatal(err)
@@ -213,7 +214,7 @@ func TestCost_cpuPrefillExact(t *testing.T) {
 	if p == nil || p.Tokens != int64(len(ids)) {
 		t.Fatalf("prefill phase %+v, want %d tokens", p, len(ids))
 	}
-	arch, prog := m.w.arch, m.program()
+	arch, prog := m.w.Arch, m.program()
 	want := map[string]int64{costEmbed: 1, costFinalNorm: 1, costLMHead: 1}
 	for _, ops := range prog.Layers {
 		for _, o := range ops {
@@ -265,10 +266,10 @@ func TestCost_cpuTreeMaskUnmeasured(t *testing.T) {
 	}
 	for _, tree := range []bool{false, true} {
 		c := cost.New()
-		cache.cost, cache.costPhase = c, cost.Decode
-		cache.treeMask = nil
+		cache.c.Cost, cache.c.CostPhase = c, cost.Decode
+		cache.c.TreeMask = nil
 		if tree {
-			cache.treeMask = [][]bool{{true}}
+			cache.c.TreeMask = [][]bool{{true}}
 		}
 		m.countOp(cache, &ops[ai], &m.w.Layers[0], 0, time.Now())
 		got := c.Report().Decode.Ops["attention"]
@@ -276,7 +277,7 @@ func TestCost_cpuTreeMaskUnmeasured(t *testing.T) {
 			t.Errorf("tree mask %v: attention's bytes unmeasured %v (%+v)", tree, unmeasured, got)
 		}
 	}
-	cache.cost, cache.treeMask = nil, nil
+	cache.c.Cost, cache.c.TreeMask = nil, nil
 }
 
 // costOffHook is the off path one operation pays in the walkers: costStart's nil check, its zero time held live across the
@@ -286,7 +287,7 @@ func TestCost_cpuTreeMaskUnmeasured(t *testing.T) {
 func costOffHook(cache *KVCache, op func()) bool {
 	t0 := costStart(cache)
 	op()
-	return cache.cost != nil && !t0.IsZero()
+	return cache.c.Cost != nil && !t0.IsZero()
 }
 
 //go:noinline

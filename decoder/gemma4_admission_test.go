@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"slices"
 	"testing"
 )
@@ -11,15 +12,15 @@ import (
 //
 // It asserts the variable is INERT rather than dropping the coverage: a reintroduced read would silently gate a family on an
 // env var with no gate behind it, so this fails if setting or clearing it changes any answer. The matrix's GPUResident
-// column is arch.decodeRunnerEligible() (capability_matrix_test.go), so this also keeps docs/hardware-matrix.md honest.
+// column is decodeRunnerEligible(arch) (capability_matrix_test.go), so this also keeps docs/hardware-matrix.md honest.
 func TestGemma4Admission_unconditional(t *testing.T) {
-	denseArch := func() *Architecture {
+	denseArch := func() *darch.Architecture {
 		a, _, err := resolveArchitecture(representativeConfig("gemma4"))
 		if err != nil {
 			t.Fatalf("resolve gemma4 (dense): %v", err)
 		}
-		if a.gemma4 == nil || a.MoE != nil {
-			t.Fatalf("representativeConfig(gemma4) is not dense Gemma 4 (gemma4=%v MoE=%v)", a.gemma4 != nil, a.MoE != nil)
+		if a.Gemma4 == nil || a.MoE != nil {
+			t.Fatalf("representativeConfig(gemma4) is not dense Gemma 4 (gemma4=%v MoE=%v)", a.Gemma4 != nil, a.MoE != nil)
 		}
 		return a
 	}
@@ -28,7 +29,7 @@ func TestGemma4Admission_unconditional(t *testing.T) {
 	for _, v := range []string{"", "1"} {
 		t.Setenv("GOINFER_GEMMA4_RESIDENT", v)
 		a := denseArch()
-		if !a.decodeRunnerEligible() {
+		if !decodeRunnerEligible(a) {
 			t.Errorf("GOINFER_GEMMA4_RESIDENT=%q: dense Gemma 4 NOT admitted — the predicate must no longer read this variable", v)
 		}
 		if !ResidentEligible(a, "cuda") || !ResidentEligible(a, "metal") || !ResidentEligible(a, "webgpu") {
@@ -47,7 +48,7 @@ func TestGemma4Admission_unconditional(t *testing.T) {
 	if moe.MoE == nil {
 		t.Fatal("representativeConfig(gemma4_text) is not the enable_moe_block variant")
 	}
-	if !moe.decodeRunnerEligible() {
+	if !decodeRunnerEligible(moe) {
 		t.Error("gemma4_text (enable_moe_block) NOT admitted — Split B landed the resident MoE path, the gate should open")
 	}
 	for _, be := range []string{"cuda", "metal", "webgpu"} {
@@ -63,13 +64,13 @@ func TestGemma4Admission_unconditional(t *testing.T) {
 	// FeatGemma4EModel, which is all three. A backend without the
 	// feature would skip the per-layer embeddings and mis-run, so the gate must refuse it: the made-up backend below.
 	e := denseArch()
-	e.gemma4.HiddenSizePerLayerInput = 256 // turn the dense arch into an E-model shape
+	e.Gemma4.HiddenSizePerLayerInput = 256 // turn the dense arch into an E-model shape
 	for _, be := range []string{"metal", "cuda", "webgpu"} {
 		if !ResidentEligible(e, be) {
-			t.Errorf("%s declines a Gemma-4 E-model although it declares FeatGemma4EModel (missing %v)", be, missingFeatures(e.residentFeatures(), residentBackendFeatures[be]))
+			t.Errorf("%s declines a Gemma-4 E-model although it declares FeatGemma4EModel (missing %v)", be, missingFeatures(e.ResidentFeatures(), residentBackendFeatures[be]))
 		}
 	}
-	if missing := missingFeatures(e.residentFeatures(), map[ResidentFeature]bool{}); !slices.Contains(missing, FeatGemma4EModel) {
+	if missing := missingFeatures(e.ResidentFeatures(), map[darch.ResidentFeature]bool{}); !slices.Contains(missing, darch.FeatGemma4EModel) {
 		t.Errorf("an E-model does not require FeatGemma4EModel (missing from a backend with no features: %v)", missing)
 	}
 
@@ -80,7 +81,7 @@ func TestGemma4Admission_unconditional(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve gemma4_text (MoE, env=%q): %v", v, err)
 		}
-		if !m.decodeRunnerEligible() {
+		if !decodeRunnerEligible(m) {
 			t.Errorf("GOINFER_GEMMA4_RESIDENT=%q: gemma4_text (enable_moe_block) NOT admitted — "+
 				"the predicate must no longer read this variable", v)
 		}

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 )
 
 // TestQ4K_native56: a Backend "cpu" q4k load of a file with Phi-3's type mix (qkv Q5_K, down Q6_K) keeps those projections as
@@ -21,15 +23,15 @@ func TestQ4K_native56(t *testing.T) {
 	if err := WritePhi3KMixTinyGGUFForTest(src); err != nil {
 		t.Fatal(err)
 	}
-	load := func(quant string) *Model {
-		m, err := Load(src, Options{Backend: "cpu", Quant: quant, DirectLoad: true})
+	load := func(quant string, seams *loadSeams) *Model {
+		m, err := Load(src, Options{Backend: "cpu", Quant: quant, DirectLoad: true, seams: seams})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { m.Close() })
 		return m
 	}
-	native := load("q4k")
+	native := load("q4k", nil)
 	wantQKV, wantDown := "q5k", "q6k"
 	if !linalg.KQuantNative() {
 		wantQKV, wantDown = "int8", "int8"
@@ -38,11 +40,11 @@ func TestQ4K_native56(t *testing.T) {
 	for i := range native.w.Layers {
 		l := &native.w.Layers[i]
 		for _, w := range []*linalg.WeightMat{&l.QProj, &l.KProj, &l.VProj} {
-			if w.Kind() != wantQKV {
+			if w.Kind().String() != wantQKV {
 				t.Errorf("layer %d: a q/k/v split of the Q5_K qkv loads as %q, want %q", i, w.Kind(), wantQKV)
 			}
 		}
-		if l.DownProj.Kind() != wantDown {
+		if l.DownProj.Kind().String() != wantDown {
 			t.Errorf("layer %d: the Q6_K down projection loads as %q, want %q", i, l.DownProj.Kind(), wantDown)
 		}
 		for _, w := range []*linalg.WeightMat{&l.OProj, &l.GateProj, &l.UpProj} {
@@ -54,11 +56,9 @@ func TestQ4K_native56(t *testing.T) {
 	if !linalg.KQuantNative() {
 		return
 	}
-	ref := d8bLogits(t, load("f32"))
+	ref := d8bLogits(t, load("f32", nil))
 	got := d8bLogits(t, native)
-	q4kWiden56ForTest = true
-	widened := d8bLogits(t, load("q4k"))
-	q4kWiden56ForTest = false
+	widened := d8bLogits(t, load("q4k", &loadSeams{Q4KWiden56: true}))
 	eN, eW := relL2(got, ref), relL2(widened, ref)
 	t.Logf("logits rel L2 vs f32: native %.3g, int8-widened %.3g", eN, eW)
 	if !(eN < eW) {
@@ -102,7 +102,7 @@ func TestQ4K_native56Sidecar(t *testing.T) {
 		}
 		for i := range m.w.Layers {
 			l := &m.w.Layers[i]
-			if l.QProj.Kind() != wantQKV || l.DownProj.Kind() != wantDown {
+			if l.QProj.Kind().String() != wantQKV || l.DownProj.Kind().String() != wantDown {
 				t.Errorf("round %d layer %d: sidecar load holds q %q, down %q; want %q, %q", round, i, l.QProj.Kind(), l.DownProj.Kind(), wantQKV, wantDown)
 			}
 		}
@@ -119,5 +119,59 @@ func TestQ4K_native56Sidecar(t *testing.T) {
 	}
 	if len(sidecars) != 1 || (tag != "" && !strings.Contains(sidecars[0], tag)) || (tag == "" && strings.Contains(sidecars[0], ".k56.")) {
 		t.Errorf("sidecars %v; want one, named with %q", sidecars, tag)
+	}
+}
+
+// TestQ4K_native56CUDATarget: a q4k load holding the file's Q5_K and Q6_K blocks serializes for the cuda target as kinds 11 and 12
+// and loads back holding them, as for cpu-amd64, while every other target refuses it naming the native kind; kquantTag names a q4k
+// sidecar ".k56" for exactly those two targets. Tier 0: the tiny Phi-3 type-mix fixture, no device.
+func TestQ4K_native56CUDATarget(t *testing.T) {
+	for _, c := range []struct {
+		quant  string
+		target GIWTarget
+		want   bool
+	}{{"q4k", GIWTargetCPUAmd64, true}, {"q4k", GIWTargetCUDA, true}, {"q4k", GIWTargetMetal, false}, {"q4k", GIWTargetWebGPU, false},
+		{"q4k", GIWTargetCPUArm64, false}, {"q4k", GIWTargetNone, false}, {"int8", GIWTargetCUDA, false}, {"int4", GIWTargetCPUAmd64, false}} {
+		want := ""
+		if c.want && linalg.KQuantNative() {
+			want = ".k56"
+		}
+		if got := sidecar.KQuantTag(c.quant, c.target); got != want {
+			t.Errorf("kquantTag(%q, %q) = %q, want %q", c.quant, c.target, got, want)
+		}
+		if c.quant == "q4k" && giwcodec.CarriesKQuant56(c.target) != c.want {
+			t.Errorf("giwcodec.CarriesKQuant56(%q) = %v, want %v", c.target, !c.want, c.want)
+		}
+	}
+	if !linalg.KQuantNative() {
+		t.Skip("no K-quant kernel on this CPU: a q4k load widens Q5_K and Q6_K, so there is nothing native to serialize")
+	}
+	src := filepath.Join(t.TempDir(), "phi3-kmix.gguf")
+	if err := WritePhi3KMixTinyGGUFForTest(src); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(src, Options{Backend: "cpu", Quant: "q4k", DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	blob, err := SerializeWeightsForTarget(m.w, "kmix", GIWTargetCUDA)
+	if err != nil {
+		t.Fatalf("serializing native Q5_K/Q6_K for the cuda target: %v", err)
+	}
+	back, err := LoadSerializedWeights(blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range back.Layers {
+		l := &back.Layers[i]
+		if l.QProj.Kind() != "q5k" || l.DownProj.Kind() != "q6k" {
+			t.Errorf("layer %d from the cuda .giw: q %q, down %q; want q5k, q6k", i, l.QProj.Kind(), l.DownProj.Kind())
+		}
+	}
+	for _, tgt := range []GIWTarget{GIWTargetMetal, GIWTargetWebGPU, GIWTargetCPUArm64} {
+		if _, err := SerializeWeightsForTarget(m.w, "kmix", tgt); err == nil || !strings.Contains(err.Error(), "native") {
+			t.Errorf("serializing native Q5_K/Q6_K for %q: err %v, want a refusal naming the native kind", tgt, err)
+		}
 	}
 }

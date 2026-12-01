@@ -12,14 +12,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/internal/testassets"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
@@ -121,7 +123,7 @@ func glmOcrF32(t *testing.T) (*Model, *vision.GlmOcrVisionEncoder, multimodal.Qw
 		t.Fatal(glmOcrShared.err)
 	}
 	m := glmOcrShared.m
-	if a := m.w.arch; a.Name != "glm_ocr" || len(a.MRopeSection) != 3 {
+	if a := m.w.Arch; a.Name != "glm_ocr" || len(a.MRopeSection) != 3 {
 		t.Fatalf("arch %q mrope %v: the wrong adapter ran", a.Name, a.MRopeSection)
 	}
 	if m.quant != "" {
@@ -175,7 +177,7 @@ func glmOcrReadGolden(t *testing.T, name string) (*glmOcrGolden, []byte) {
 type glmOcrCapture struct{ rows [][]float32 }
 
 func (c *glmOcrCapture) process(_ []int, logits []float32) {
-	c.rows = append(c.rows, append([]float32(nil), logits...))
+	c.rows = append(c.rows, slices.Clone(logits))
 }
 
 func top2(l []float32) (a, b int) {
@@ -218,7 +220,7 @@ func glmOcrRun(t *testing.T, g *glmOcrGolden, pv []float32, grid [3]int, tag str
 	m, enc, pp := glmOcrF32(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 
 	stop := beat(tag + " tower")
 	t0 := time.Now()
@@ -232,9 +234,9 @@ func glmOcrRun(t *testing.T, g *glmOcrGolden, pv []float32, grid [3]int, tag str
 	}
 	t.Logf("[%s] tower %.0fs for %d patches -> %d image tokens", tag, time.Since(t0).Seconds(), len(pv)/1176, g.NImgTokens)
 
-	// Stage: positions are the caller's (mropePositions), with the model's own image id and merge.
+	// Stage: positions are the caller's (rope.MRoPEPositions), with the model's own image id and merge.
 	const imageToken = 59280
-	mropePos, err := mropePositions(g.InputIDs, imageToken, [][3]int{grid}, pp.MergeSize)
+	mropePos, err := rope.MRoPEPositions(g.InputIDs, imageToken, [][3]int{grid}, pp.MergeSize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +337,7 @@ func TestGlmOcrE2E_f32(t *testing.T) {
 				t.Fatalf("grid %v len %d, HF's processor gave %v with %d patches", grid, len(pv), g.Grid[0], g.NPatches)
 			}
 			// Stage: pixel_values against HF's own, when the dump is on disk (reported, not gated).
-			if dir, err := lookupAsset("GOINFER_GLM_OCR_E2E"); err == nil {
+			if dir, err := testassets.Lookup("GOINFER_GLM_OCR_E2E"); err == nil {
 				hf := readF32LE(t, filepath.Join(dir, name+".pv.f32"))
 				logPixelDiff(t, pv, hf)
 			} else {
@@ -390,7 +392,7 @@ func logPixelDiff(t *testing.T, got, want []float32) {
 			diffs = append(diffs, d)
 		}
 	}
-	sort.Float64s(diffs)
+	slices.Sort(diffs)
 	t.Logf("pixel_values vs HF (%d floats): bit-identical %.4f%%, differ %d, > 1 level %d (%.4f%%), max|diff| %.4f (%.1f levels), mean|diff| %.2e, p99 (sampled) %.4f",
 		len(got), 100*float64(len(got)-differ)/float64(len(got)), differ, over1, 100*float64(over1)/float64(len(got)), maxd, maxd/level, sum/float64(len(got)), diffs[len(diffs)*99/100])
 }

@@ -38,7 +38,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -108,8 +108,8 @@ func specPagerMedian(xs []float64) float64 {
 	if len(xs) == 0 {
 		return 0
 	}
-	c := append([]float64(nil), xs...)
-	sort.Float64s(c)
+	c := slices.Clone(xs)
+	slices.Sort(c)
 	if n := len(c); n%2 == 1 {
 		return c[n/2]
 	}
@@ -155,8 +155,10 @@ func (a *specPagerArm) alpha() float64 {
 	return 0
 }
 
+// TestSpecPagerInteraction is a measurement (testgate.RequireMeasure). Run it alone: after the rest of the package in one
+// process, NewBlockSpec runs out of device memory. TestPagerDeterminism holds its off-arm instrument check.
 func TestSpecPagerInteraction(t *testing.T) {
-	needsFreshProcess(t, "NewBlockSpec hit CUDA_ERROR_OUT_OF_MEMORY in the one-process heavy tier; passes alone")
+	testgate.RequireMeasure(t)
 	testgate.RequireHeavy(t)
 
 	// PARAMETERIZED OVER THE VENUE, because one paged MoE cannot answer the whole question. A Gated-DeltaNet MoE

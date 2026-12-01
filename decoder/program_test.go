@@ -4,18 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 )
 
 // rebuildProgramForTest rebuilds m's program from its Architecture, for a test that changes the Architecture after load to
 // simulate another configuration: the program is what the forward reads.
-func (m *Model) rebuildProgramForTest() { m.prog = buildProgram(m.w.arch, m.w.hasExperts) }
+func (m *Model) rebuildProgramForTest() { m.prog = buildProgram(m.w.Arch, m.w.HasExperts) }
 
 // Gates P and L, on the per-token walker. Both change a model's
 // built program and run the per-token forward over a fixed prompt on every tiny fixture whose family walks a program; a change
@@ -28,30 +29,13 @@ type programFixture struct {
 }
 
 // programFixtures loads every tiny checkpoint directory under the two testdata trees whose family has a layer program. A
-// directory that does not load is reported, not hidden.
+// directory that does not load is reported, not hidden; one whose weights are over programFixtureWeightCap is refused by
+// name, as NOT RUN, before it loads.
 func programFixtures(t *testing.T) []programFixture {
 	t.Helper()
-	var dirs []string
-	for _, root := range []string{"../testdata", "testdata"} {
-		ents, err := os.ReadDir(root)
-		if err != nil {
-			continue
-		}
-		for _, e := range ents {
-			if !strings.Contains(e.Name(), "tiny") {
-				continue
-			}
-			d := filepath.Join(root, e.Name())
-			if !e.IsDir() {
-				if strings.HasSuffix(e.Name(), ".gguf") {
-					dirs = append(dirs, d) // a tiny GGUF fixture (gpt-oss's is one)
-				}
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(d, "config.json")); err == nil {
-				dirs = append(dirs, d)
-			}
-		}
+	dirs, refused := programFixtureDirs([]string{"../testdata", "testdata"})
+	for _, r := range refused {
+		t.Logf("%s NOT RUN: refused by size (a skip is not a pass)", r)
 	}
 	// GPT-2 (gitignored, so absent on CI) is the only fixture with learned positions and non-zero biases: the tiny fixtures'
 	// biases are all zero, as HF initialises them.
@@ -81,9 +65,83 @@ func programFixtures(t *testing.T) []programFixture {
 	return out
 }
 
+// programFixtureWeightCap is the most weight bytes a fixture the name filter admits may hold: well above every tiny fixture,
+// far below a real checkpoint under a tiny name, which every sweep would otherwise load at f32.
+const programFixtureWeightCap = 32 << 20
+
+// programFixtureDirs lists the tiny fixtures under roots: a directory with a config.json, or a .gguf file, whose name is a tiny
+// fixture's (isTinyFixtureName). refused names each one the filter admits whose weights (programFixtureWeightBytes) are over
+// programFixtureWeightCap, with its size; it is not in dirs.
+func programFixtureDirs(roots []string) (dirs, refused []string) {
+	for _, root := range roots {
+		ents, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			if !isTinyFixtureName(e.Name()) {
+				continue
+			}
+			d := filepath.Join(root, e.Name())
+			if !e.IsDir() {
+				if !strings.HasSuffix(e.Name(), ".gguf") {
+					continue
+				}
+				// a tiny GGUF fixture (gpt-oss's is one)
+			} else if _, err := os.Stat(filepath.Join(d, "config.json")); err != nil {
+				continue
+			}
+			if n := programFixtureWeightBytes(d); n > programFixtureWeightCap {
+				refused = append(refused, fmt.Sprintf("%s (%d weight bytes, cap %d)", e.Name(), n, programFixtureWeightCap))
+				continue
+			}
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs, refused
+}
+
+// programFixtureWeightBytes is the size of a .gguf file, or of the weight files (.safetensors, .bin, .gguf, .pt, .pth)
+// directly in a directory, through symlinks.
+func programFixtureWeightBytes(path string) int64 {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	if !fi.IsDir() {
+		return fi.Size()
+	}
+	ents, err := os.ReadDir(path)
+	if err != nil {
+		return 0
+	}
+	var n int64
+	for _, e := range ents {
+		switch filepath.Ext(e.Name()) {
+		case ".safetensors", ".bin", ".gguf", ".pt", ".pth":
+			if fi, err := os.Stat(filepath.Join(path, e.Name())); err == nil && !fi.IsDir() {
+				n += fi.Size()
+			}
+		}
+	}
+	return n
+}
+
+// isTinyFixtureName reports whether a testdata entry's name marks a tiny fixture: "tiny", optionally followed by digits, as a
+// whole token between '-', '_' or '.'. So llama-tiny, gemma4-moe-kv-tiny32 and gptoss_tiny.gguf match, and tinyllama-awq (a
+// real 1.1B checkpoint, 4.2 GB at f32) does not.
+func isTinyFixtureName(name string) bool {
+	for _, tok := range strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == '.' }) {
+		if rest, ok := strings.CutPrefix(tok, "tiny"); ok && strings.Trim(rest, "0123456789") == "" {
+			return true
+		}
+	}
+	return false
+}
+
 func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
+	if before, _, ok := strings.Cut(s, "\n"); ok {
+		return before
 	}
 	return s
 }
@@ -96,7 +154,7 @@ func programPrompt(m *Model) []int {
 	}
 	ids := make([]int, n)
 	for i := range ids {
-		ids[i] = (i*7 + 3) % m.w.arch.VocabSize
+		ids[i] = (i*7 + 3) % m.w.Arch.VocabSize
 	}
 	return ids
 }
@@ -135,11 +193,11 @@ func runProgram(m *Model, prog *layerProgram, ids []int, mode walkerMode) (logit
 	}()
 	newCache := func() *KVCache {
 		c := mm.NewCache(len(ids))
-		if len(m.w.arch.MRopeSection) > 0 {
+		if len(m.w.Arch.MRopeSection) > 0 {
 			// A text prompt's m-RoPE positions are (p, p, p), where the section and the interleave cannot show: give each axis its own.
-			c.mropePos = make([][3]int, len(ids))
+			c.c.MRopePos = make([][3]int, len(ids))
 			for i := range ids {
-				c.mropePos[i] = [3]int{i, i / 2, i % 3}
+				c.c.MRopePos[i] = [3]int{i, i / 2, i % 3}
 			}
 		}
 		return c
@@ -150,7 +208,7 @@ func runProgram(m *Model, prog *layerProgram, ids []int, mode walkerMode) (logit
 		if ferr != nil {
 			return nil, ferr
 		}
-		return append([]float32(nil), rows[len(rows)-1]...), nil
+		return slices.Clone(rows[len(rows)-1]), nil
 	case modeMulti:
 		c0, c1 := newCache(), newCache()
 		for i, id := range ids {
@@ -160,7 +218,7 @@ func runProgram(m *Model, prog *layerProgram, ids []int, mode walkerMode) (logit
 			}
 			logits = rows[0]
 		}
-		return append([]float32(nil), logits...), nil
+		return slices.Clone(logits), nil
 	}
 	cache := newCache()
 	for _, id := range ids {
@@ -170,7 +228,7 @@ func runProgram(m *Model, prog *layerProgram, ids []int, mode walkerMode) (logit
 		}
 		logits = lg
 	}
-	return append([]float32(nil), logits...), nil
+	return slices.Clone(logits), nil
 }
 
 // outcome compares a changed forward's result with the unchanged one.
@@ -191,15 +249,15 @@ func cloneProgram(p *layerProgram) *layerProgram {
 	c := *p
 	c.Layers = make([][]op, len(p.Layers))
 	for l, ops := range p.Layers {
-		c.Layers[l] = append([]op(nil), ops...)
+		c.Layers[l] = slices.Clone(ops)
 		for i := range c.Layers[l] {
 			o := &c.Layers[l][i]
-			o.Rope.InvFreq = append([]float64(nil), o.Rope.InvFreq...)
-			o.Rope.MRopeSection = append([]int(nil), o.Rope.MRopeSection...)
-			o.MLA.InvFreq = append([]float64(nil), o.MLA.InvFreq...)
-			o.Gated.Rope.InvFreq = append([]float64(nil), o.Gated.Rope.InvFreq...)
-			o.Gated.Rope.MRopeSection = append([]int(nil), o.Gated.Rope.MRopeSection...)
-			o.G4.InvFreq = append([]float64(nil), o.G4.InvFreq...)
+			o.Rope.InvFreq = slices.Clone(o.Rope.InvFreq)
+			o.Rope.MRopeSection = slices.Clone(o.Rope.MRopeSection)
+			o.MLA.InvFreq = slices.Clone(o.MLA.InvFreq)
+			o.Gated.Rope.InvFreq = slices.Clone(o.Gated.Rope.InvFreq)
+			o.Gated.Rope.MRopeSection = slices.Clone(o.Gated.Rope.MRopeSection)
+			o.G4.InvFreq = slices.Clone(o.G4.InvFreq)
 		}
 	}
 	return &c
@@ -212,9 +270,9 @@ func TestProgram_P_plants(t *testing.T) {
 	plants := []struct {
 		name string
 		// apply changes layer 0 of a clone; false when the fixture has nothing it applies to.
-		apply func(a *Architecture, ops []op) ([]op, bool)
+		apply func(a *darch.Architecture, ops []op) ([]op, bool)
 	}{
-		{"drop layer 0's second residual", func(_ *Architecture, ops []op) ([]op, bool) {
+		{"drop layer 0's second residual", func(_ *darch.Architecture, ops []op) ([]op, bool) {
 			idx := indexesOf(ops, opResidual)
 			i := idx[len(idx)-1] // the parallel block has one
 			if len(idx) > 1 {
@@ -222,7 +280,7 @@ func TestProgram_P_plants(t *testing.T) {
 			}
 			return append(ops[:i:i], ops[i+1:]...), true
 		}},
-		{"swap layer 0's qk-norm and rope, or its first norm and the operation after it", func(_ *Architecture, ops []op) ([]op, bool) {
+		{"swap layer 0's qk-norm and rope, or its first norm and the operation after it", func(_ *darch.Architecture, ops []op) ([]op, bool) {
 			qn, rp := indexesOf(ops, opQKNorm), indexesOf(ops, opRope)
 			i, j := 0, 1 // the input norm and the operation after it (proj-qkv, or a whole sublayer such as MLA)
 			if len(qn) > 0 && len(rp) > 0 {
@@ -231,7 +289,7 @@ func TestProgram_P_plants(t *testing.T) {
 			ops[i], ops[j] = ops[j], ops[i]
 			return ops, true
 		}},
-		{"rope one pair short on layer 0", func(_ *Architecture, ops []op) ([]op, bool) {
+		{"rope one pair short on layer 0", func(_ *darch.Architecture, ops []op) ([]op, bool) {
 			r := indexesOf(ops, opRope)
 			if len(r) == 0 || len(ops[r[0]].Rope.InvFreq) < 2 {
 				return ops, false
@@ -242,23 +300,34 @@ func TestProgram_P_plants(t *testing.T) {
 		}},
 		{"attention window one key short on the first windowed layer", nil},
 	}
-	for _, mode := range walkerModes {
-		for _, pl := range plants {
-			changed, ran := 0, 0
-			var cells []string
-			for _, f := range fx {
-				ids := programPrompt(f.m)
-				if !mode.eligible(f.m, len(ids)) {
-					continue
-				}
-				ref, err := runProgram(f.m, f.m.prog, ids, mode)
-				if err != nil {
-					t.Fatalf("%s (%s): the unchanged program fails: %v", f.name, mode, err)
-				}
+	type tally struct {
+		changed, ran int
+		cells        []string
+	}
+	tallies := make([][]tally, len(walkerModes)) // [mode][plant]
+	for mi := range tallies {
+		tallies[mi] = make([]tally, len(plants))
+	}
+	type cell struct {
+		mi, pi int
+		res    string
+	}
+	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
+		ids := programPrompt(f.m)
+		var cells []cell
+		for mi, mode := range walkerModes {
+			if !mode.eligible(f.m, len(ids)) {
+				continue
+			}
+			ref, err := runProgram(f.m, f.m.prog, ids, mode)
+			if err != nil {
+				t.Fatalf("%s (%s): the unchanged program fails: %v", f.name, mode, err)
+			}
+			for pi, pl := range plants {
 				c := cloneProgram(f.m.prog)
 				ok := false
 				if pl.apply != nil {
-					c.Layers[0], ok = pl.apply(f.m.w.arch, c.Layers[0])
+					c.Layers[0], ok = pl.apply(f.m.w.Arch, c.Layers[0])
 				} else {
 				windowed:
 					for l := range c.Layers {
@@ -274,24 +343,71 @@ func TestProgram_P_plants(t *testing.T) {
 				if !ok {
 					continue
 				}
-				ran++
 				got, err := runProgram(f.m, c, ids, mode)
-				res := outcome(ref, got, err)
-				if res != "same" {
-					changed++
-				}
-				cells = append(cells, f.name+"="+res)
+				cells = append(cells, cell{mi, pi, outcome(ref, got, err)})
 			}
-			if ran == 0 {
+		}
+		return func() {
+			for _, c := range cells {
+				tl := &tallies[c.mi][c.pi]
+				tl.ran++
+				if c.res != "same" {
+					tl.changed++
+				}
+				tl.cells = append(tl.cells, f.name+"="+c.res)
+			}
+		}
+	})
+	if !allRan || t.Failed() {
+		return
+	}
+	for mi, mode := range walkerModes {
+		for pi, pl := range plants {
+			tl := tallies[mi][pi]
+			if tl.ran == 0 {
 				t.Logf("P %s %q NOT RUN: no fixture this walker runs has what it changes", mode, pl.name)
 				continue
 			}
-			t.Logf("P %s %q: changed on %d of %d fixtures it applies to (%s)", mode, pl.name, changed, ran, strings.Join(cells, " "))
-			if changed == 0 {
+			t.Logf("P %s %q: changed on %d of %d fixtures it applies to (%s)", mode, pl.name, tl.changed, tl.ran, strings.Join(tl.cells, " "))
+			if tl.changed == 0 {
 				t.Errorf("P %s %q changed nothing on any fixture: the walker does not read what the plant changed", mode, pl.name)
 			}
 		}
 	}
+}
+
+// eachFixture runs body as one parallel subtest per fixture (<test>/fixtures/<name>), so each fixture's time is its own in a
+// -json stream and -run can name one. A body touches only its own fixture's model, test seams included; what it adds to the
+// sweep's shared tallies it returns as apply, which eachFixture runs after every subtest has finished, in fixture order, so
+// the tallies read as a serial sweep's. It reports whether every fixture's subtest ran: a sweep's checks across fixtures read
+// only a whole sweep, and when -run named a subset it logs that they are NOT RUN.
+func eachFixture(t *testing.T, fx []programFixture, body func(t *testing.T, f programFixture) (apply func())) bool {
+	t.Helper()
+	ranAt := make([]bool, len(fx))
+	applies := make([]func(), len(fx))
+	t.Run("fixtures", func(t *testing.T) {
+		for i, f := range fx {
+			t.Run(f.name, func(t *testing.T) {
+				t.Parallel()
+				ranAt[i] = true
+				applies[i] = body(t, f)
+			})
+		}
+	})
+	ran := 0
+	for i := range fx {
+		if ranAt[i] {
+			ran++
+		}
+		if applies[i] != nil {
+			applies[i]()
+		}
+	}
+	if ran < len(fx) {
+		t.Logf("the checks across fixtures NOT RUN: -run named %d of the %d fixtures", ran, len(fx))
+		return false
+	}
+	return true
 }
 
 func indexesOf(ops []op, k opKind) []int {
@@ -340,8 +456,16 @@ func TestProgram_L_everyParameterIsLive(t *testing.T) {
 	pairs := map[string]*tally{}
 	for _, mode := range walkerModes {
 		res[mode] = map[string]map[string]string{}
-		for _, f := range fx {
-			ids := programPrompt(f.m)
+	}
+	type outcomeAt struct {
+		mode     walkerMode
+		key, r   string
+		errFirst string
+	}
+	allRan := eachFixture(t, fx, func(t *testing.T, f programFixture) func() {
+		ids := programPrompt(f.m)
+		var outs []outcomeAt
+		for _, mode := range walkerModes {
 			if !mode.eligible(f.m, len(ids)) {
 				continue
 			}
@@ -353,35 +477,46 @@ func TestProgram_L_everyParameterIsLive(t *testing.T) {
 				c := cloneProgram(f.m.prog)
 				programPerturb(c, key)
 				got, err := runProgram(f.m, c, ids, mode)
-				r := outcome(ref, got, err)
-				if res[mode][key] == nil {
-					res[mode][key] = map[string]string{}
+				o := outcomeAt{mode: mode, key: key, r: outcome(ref, got, err)}
+				if o.r == "error" {
+					o.errFirst = firstLine(err.Error())
 				}
-				res[mode][key][f.name] = r
-				if mode != modeToken {
+				outs = append(outs, o)
+			}
+		}
+		return func() {
+			for _, o := range outs {
+				if res[o.mode][o.key] == nil {
+					res[o.mode][o.key] = map[string]string{}
+				}
+				res[o.mode][o.key][f.name] = o.r
+				if o.mode != modeToken {
 					continue
 				}
-				tl := pairs[key]
+				tl := pairs[o.key]
 				if tl == nil {
 					tl = &tally{}
-					pairs[key] = tl
+					pairs[o.key] = tl
 				}
-				switch r {
+				switch o.r {
 				case "changed":
 					tl.changed = append(tl.changed, f.name)
 				case "error":
-					tl.errored = append(tl.errored, f.name+" ("+firstLine(err.Error())+")")
+					tl.errored = append(tl.errored, f.name+" ("+o.errFirst+")")
 				default:
 					tl.same = append(tl.same, f.name)
 				}
 			}
 		}
+	})
+	if !allRan || t.Failed() {
+		return
 	}
 	keys := make([]string, 0, len(pairs))
 	for k := range pairs {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	for _, k := range keys {
 		tl := pairs[k]
 		isLive := len(tl.changed) > 0 || len(tl.errored) > 0
@@ -604,5 +739,43 @@ func TestProgram_gemma4DenseFormWithoutStateIsAnError(t *testing.T) {
 			t.Errorf("%s: forward with Gemma 4's dense FFN form returned %v, want the without-Gemma-4-state error", dir, err)
 		}
 		m.Close()
+	}
+}
+
+// TestProgram_gemma4OpsWithoutStateAreErrors holds both CPU walkers to an error, not a nil dereference, when a model without
+// Gemma 4's state carries one of Gemma 4's own operations in place of its attention or FFN. Called without runProgram's
+// recover, so a panic fails the test.
+func TestProgram_gemma4OpsWithoutStateAreErrors(t *testing.T) {
+	m, err := Load("../testdata/llama-tiny", Options{Backend: "cpu", Quant: "f32"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	for _, c := range []struct {
+		from, to opKind
+	}{{opAttention, opGemma4Attn}, {opFFN, opGemma4MoE}, {opFFN, opPLE}} {
+		t.Run(c.to.String(), func(t *testing.T) {
+			p := cloneProgram(m.prog)
+			n := 0
+			for _, ops := range p.Layers {
+				for i := range ops {
+					if ops[i].Kind == c.from {
+						ops[i].Kind, n = c.to, n+1
+					}
+				}
+			}
+			if n == 0 {
+				t.Fatalf("no %v operation to change", c.from)
+			}
+			mm := *m
+			mm.prog = p
+			if _, err := mm.forward(programPrompt(m)[0], mm.NewCache(4)); err == nil || !strings.Contains(err.Error(), "without Gemma 4 state") {
+				t.Errorf("per-token walker with %v returned %v, want the without-Gemma-4-state error", c.to, err)
+			}
+			ids := programPrompt(m)
+			if _, err := mm.walkBatch(context.Background(), p, mm.embedN(ids), mm.NewCache(len(ids)), false, len(ids), nil, nil); err == nil || !strings.Contains(err.Error(), "without Gemma 4 state") {
+				t.Errorf("batched walker with %v returned %v, want the without-Gemma-4-state error", c.to, err)
+			}
+		})
 	}
 }

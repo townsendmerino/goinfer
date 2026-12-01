@@ -7,7 +7,9 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 var ()
@@ -41,14 +43,14 @@ func (r *cudaResident) CopyKV(src, dst, start, end int) error {
 	switch {
 	case src < 0 || src >= n || dst < 0 || dst >= n || src == dst:
 		return fmt.Errorf("cuda: CopyKV slots %d -> %d of %d", src, dst, n)
-	case start < 0 || start > end || start%decoder.KVBlockRows != 0 || end%decoder.KVBlockRows != 0:
-		return fmt.Errorf("cuda: CopyKV rows [%d, %d) are not whole %d-row blocks", start, end, decoder.KVBlockRows)
+	case start < 0 || start > end || start%kvmgr.BlockRows != 0 || end%kvmgr.BlockRows != 0:
+		return fmt.Errorf("cuda: CopyKV rows [%d, %d) are not whole %d-row blocks", start, end, kvmgr.BlockRows)
 	case end > r.ctxCap:
-		return &decoder.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, r.ctxCap)}
+		return &residency.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, r.ctxCap)}
 	case r.recurrent():
-		return &decoder.KVCopyDecline{Reason: "a KV copy does not carry recurrent state"}
+		return &residency.KVCopyDecline{Reason: "a KV copy does not carry recurrent state"}
 	case r.kvF16 && !kvCopyF16:
-		return &decoder.KVCopyDecline{Reason: "copies of an f16 KV cache are off (kvCopyF16)"}
+		return &residency.KVCopyDecline{Reason: "copies of an f16 KV cache are off (kvCopyF16)"}
 	}
 	if start == end {
 		return nil
@@ -63,12 +65,12 @@ func (r *cudaResident) CopyKV(src, dst, start, end int) error {
 // Executor thread only.
 func (r *cudaResident) copyKVSlots(src, dst, start, end int) (err error) {
 	if r.kvReleased(src) || r.kvReleasedLost(src, end) {
-		return &decoder.KVCopyDecline{Reason: fmt.Sprintf("slot %d no longer holds rows up to %d: its blocks were released to make room, or it wrote fewer", src, end)}
+		return &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d no longer holds rows up to %d: its blocks were released to make room, or it wrote fewer", src, end)}
 	}
 	lo := 0 // the first row a windowed layer of dst holds afterwards
 	if r.kvWin {
 		if !decoder.KVWindowReusable(r.kvBases[src], end, r.kvWindow) {
-			return &decoder.KVCopyDecline{Reason: fmt.Sprintf("slot %d's windowed layers hold rows from %d; continuing at %d needs them from %d; %s",
+			return &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d's windowed layers hold rows from %d; continuing at %d needs them from %d; %s",
 				src, r.kvBases[src], end, end-(r.kvWindow-1), r.kvBudgetText())}
 		}
 		lo = max(0, r.kvBases[src], end-(r.kvWindow-1)-r.kvRollback())
@@ -85,9 +87,8 @@ func (r *cudaResident) copyKVSlots(src, dst, start, end int) (err error) {
 			r.kvFloor[dst] = max(r.kvFloor[dst], r.kvFloor[src])
 		default:
 			r.kvWriteFailed(w, start)
-			var d *decoder.KVCopyDecline
-			if w.fresh && !errors.As(err, &d) {
-				err = &decoder.KVCopyDecline{Reason: err.Error()} // dst is as it was, so the request can go on with its host copy
+			if _, ok := errors.AsType[*residency.KVCopyDecline](err); w.fresh && !ok {
+				err = &residency.KVCopyDecline{Reason: err.Error()} // dst is as it was, so the request can go on with its host copy
 			}
 		}
 	}()
@@ -141,7 +142,7 @@ func (r *cudaResident) copyKVSlots(src, dst, start, end int) (err error) {
 			src, dst, start, end, src, r.kvBases[src], dst, lo, r.kvBudgetText())
 	}
 	logs.Debugf("cuda: kv copy: slot %d -> %d shares rows [%d, %d), %d blocks; %d of %d full-pool blocks in use",
-		src, dst, start, end, (end-start)/kvBlock, r.kvPools[kvGroupFull].inUse(), r.kvPools[kvGroupFull].blocks-1)
+		src, dst, start, end, (end-start)/kvBlock, r.kvPools[kvGroupFull].InUse(), r.kvPools[kvGroupFull].Blocks()-1)
 	return nil
 }
 

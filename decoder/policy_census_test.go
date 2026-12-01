@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"sort"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/constrain"
@@ -102,7 +101,7 @@ func TestPolicyStreams_census(t *testing.T) {
 				names = append(names, n)
 			}
 		}
-		sort.Strings(names)
+		slices.Sort(names)
 		for _, n := range names {
 			a, _ := json.Marshal(w[n])
 			g, _ := json.Marshal(got[n])
@@ -179,7 +178,7 @@ func policyCensus(t *testing.T) map[string]policyCase {
 	}
 
 	// Grammar: constrained greedy as the reference, then grammar speculation with the grammar drafter.
-	vocab := byteVocab(m.w.arch.VocabSize)
+	vocab := byteVocab(m.w.Arch.VocabSize)
 	newMask := func() *constrain.Masker {
 		gr, err := constrain.JSONSchema([]byte(censusSchema))
 		if err != nil {

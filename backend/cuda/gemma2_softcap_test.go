@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,10 +27,11 @@ var gemma2Tiny = []string{"gemma2-tiny", "gemma2-hd-tiny"}
 // logit cosine over 16 positions and the resident's reported cap. capOff removes the attention softcap from BOTH sides.
 func gemma2TinyCosine(t *testing.T, fx, quant string, capOff bool) (worst float64, capReported float32) {
 	t.Helper()
-	was := decoder.SetAttnSoftcapOffForTest(capOff)
-	defer decoder.SetAttnSoftcapOffForTest(was)
 	ckpt := filepath.Join("../../testdata", fx)
-	mRes, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: quant})
+	resOpts, cpuOpts := decoder.Options{Backend: "cuda", Quant: quant}, decoder.Options{Backend: "cpu", Quant: quant}
+	decoder.SetAttnSoftcapOffForTest(&resOpts, capOff)
+	decoder.SetAttnSoftcapOffForTest(&cpuOpts, capOff)
+	mRes, err := decoder.Load(ckpt, resOpts)
 	if err != nil {
 		t.Fatalf("load cuda: %v", err)
 	}
@@ -38,7 +40,7 @@ func gemma2TinyCosine(t *testing.T, fx, quant string, capOff bool) (worst float6
 	if rf == nil {
 		t.Fatalf("%s at %s did not go resident: decode path %q; decline: %s", fx, quant, mRes.DecodePath(), mRes.ResidentDecline())
 	}
-	mCPU, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+	mCPU, err := decoder.Load(ckpt, cpuOpts)
 	if err != nil {
 		t.Fatalf("load cpu: %v", err)
 	}
@@ -108,7 +110,7 @@ func TestGemma2Softcap_prefillBitIdentical(t *testing.T) {
 			const n = 40
 			embs := make([][]float32, n)
 			for i := range n {
-				embs[i] = append([]float32(nil), mc.EmbedResidentForTest((i*53+7)%(vocab-1))...)
+				embs[i] = slices.Clone(mc.EmbedResidentForTest((i*53 + 7) % (vocab - 1)))
 			}
 			rf.Reset()
 			for i := range n - 1 {
@@ -120,7 +122,7 @@ func TestGemma2Softcap_prefillBitIdentical(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			seq = append([]float32(nil), seq...)
+			seq = slices.Clone(seq)
 			seqK, seqV := make([][]float32, nLayers), make([][]float32, nLayers)
 			for l := range nLayers {
 				seqK[l], seqV[l] = rf.readKVForTest(l, n)

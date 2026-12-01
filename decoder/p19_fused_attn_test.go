@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/aikit/linalg"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // TestP19FusedAttention measures whether the FUSED (FlashAttention-style) schedule beats the materialized
@@ -251,9 +252,7 @@ func TestP19FusedAttention(t *testing.T) {
 			if r0 >= r1 {
 				continue
 			}
-			wg.Add(1)
-			go func(w, r0, r1 int) {
-				defer wg.Done()
+			wg.Go(func() {
 				ws := matWS[w]
 				n := r1 - r0
 				sc := matScr[w]
@@ -279,7 +278,7 @@ func TestP19FusedAttention(t *testing.T) {
 					}
 				}
 				ws.MatmulBT(sc, vt, chMatRP[r0*hd:r1*hd], n, nKeys, hd)
-			}(w, r0, r1)
+			})
 		}
 		wg.Wait()
 	}
@@ -320,9 +319,7 @@ func TestP19FusedAttention(t *testing.T) {
 				if r0 >= r1 {
 					continue
 				}
-				wg.Add(1)
-				go func(w, r0, r1 int) {
-					defer wg.Done()
+				wg.Go(func() {
 					ws := fWS[w]
 					nr := r1 - r0
 					sBlk, tmp, acc, mRun, lRun := fS[w], fTmp[w], fAcc[w], fM[w], fL[w]
@@ -378,7 +375,7 @@ func TestP19FusedAttention(t *testing.T) {
 							o[d] = a[d] * inv
 						}
 					}
-				}(w, r0, r1)
+				})
 			}
 			wg.Wait()
 		}
@@ -427,9 +424,7 @@ func TestP19FusedAttention(t *testing.T) {
 			if r0 >= r1 {
 				continue
 			}
-			wg.Add(1)
-			go func(w, r0, r1 int) {
-				defer wg.Done()
+			wg.Go(func() {
 				ws, n := matWS[w], r1-r0
 				sc := matScr[w]
 				ws.MatmulBT(qh[r0*hd:r1*hd], kh, sc, n, hd, nKeys) // full width, as production does
@@ -458,7 +453,7 @@ func TestP19FusedAttention(t *testing.T) {
 					}
 				}
 				ws.MatmulBT(sc, vt, chMatC[r0*hd:r1*hd], n, nKeys, hd)
-			}(w, r0, r1)
+			})
 		}
 		wg.Wait()
 	}
@@ -485,9 +480,7 @@ func TestP19FusedAttention(t *testing.T) {
 				if r0 >= r1 {
 					continue
 				}
-				wg.Add(1)
-				go func(w, r0, r1 int) {
-					defer wg.Done()
+				wg.Go(func() {
 					ws, nr := fWS[w], r1-r0
 					sBlk := make([]float32, nr*kb)
 					tmp := make([]float32, nr*hd)
@@ -555,7 +548,7 @@ func TestP19FusedAttention(t *testing.T) {
 							o[d] = a[d] * inv
 						}
 					}
-				}(w, r0, r1)
+				})
 			}
 			wg.Wait()
 		}
@@ -621,7 +614,7 @@ func TestFusedAttention_matchesMaterialized(t *testing.T) {
 		kvDim = nKV * hd
 		qDim  = nH * hd
 	)
-	arch := &Architecture{NumHeads: nH, NumKVHeads: nKV, HeadDim: hd, AttnScale: 0.25}
+	arch := &darch.Architecture{NumHeads: nH, NumKVHeads: nKV, HeadDim: hd, AttnScale: 0.25}
 	for _, tc := range []struct {
 		name     string
 		K, nKeys int
@@ -638,7 +631,7 @@ func TestFusedAttention_matchesMaterialized(t *testing.T) {
 			vals := randF32(tc.nKeys*kvDim, 43)
 			cache := &KVCache{}
 			if tc.window > 0 {
-				cache.window = tc.window
+				cache.c.Window = tc.window
 			}
 			run := func(on string) []float32 {
 				t.Setenv("GOINFER_FUSED_ATTENTION", on)

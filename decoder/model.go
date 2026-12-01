@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"github.com/townsendmerino/goinfer/internal/runtime/loraload"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,10 +20,11 @@ import (
 	"unsafe"
 
 	"github.com/townsendmerino/goinfer/internal/cost"
-	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
 )
 
@@ -49,7 +53,7 @@ var lastDecodeSplit struct{ fwd, attn, mlp, head, gu, act, down, qkv, core, o fl
 type Model struct {
 	planSlackOf *planSlackMemo // PlanSlack per backend, asked once; nil on a Model built by hand (asked every time)
 	fitOf       *fitMemo       // what Plan derives from the config and architecture alone; nil on a Model built by hand
-	w           *Weights
+	w           *darch.Weights
 	be          Backend
 	eosIDs      []int           // end-of-sequence ids from config (generation stops on these)
 	resident    ResidentForward // GPU full-residency decode path (webgpu + eligible arch); nil ⇒ staged/CPU
@@ -65,34 +69,24 @@ type Model struct {
 	// cpuBatch: the batched CPU decode's coordinator (cpu_batch.go) — several CPU generations' decode tokens joined into one
 	// batched forward. nil unless EnableCPUBatch enabled it; Options.CPUBatchDecode chooses when it may.
 	cpuBatch *cpuBatcher
-	// resIDs is the token sequence currently committed to the resident positional KV, or nil
-	// when its contents are unknown. Guarded by the same resBusy claim that serialises writes
-	// to that cache; see resident_reuse.go for why nil is the safe default.
-	resIDs     []int
-	resIDsLora *loraRuntime // the adapter that built resIDs' KV, nil = base (resident_reuse.go)
-	// resImgBlocks records every image block committed within resIDs (image-aware prefix reuse, docs/multimodal.md)
-	// — nil in the overwhelming common case (no image ever touched this resident KV). Cleared
-	// together with resIDs by residentForgetIDs, always; see resident_reuse.go.
-	resImgBlocks []residentImageBlock
 	// resCkptPrompt is the prompt whose end the resident's recurrent checkpoint holds, saved by the running generation and
 	// recorded on its sequence by the commit (residentCheckpointSave, residentCommitIDs); nil otherwise.
 	resCkptPrompt []int
 	// opts is the Options the model was loaded with: the accessors for each load option read it, and ResolveKV reads it for the
 	// precision each cache delivers (KVPrecisionReport).
 	opts Options
-	// resDrafterSynced identifies which *BlockSpec's own drafter context is in sync with resIDs; nil means no drafter context is
-	// trustworthy for reuse. resIDs alone is not enough: a plain Generate or n-gram-speculative turn can commit resIDs without
-	// touching a block drafter's context, so the token prefix can match while the drafter's state does not reflect it. Cleared
-	// by residentForgetIDs (every resident write invalidates it) and set only by BlockSpec.generate's fully-completed exit, the
-	// one path that keeps resIDs and the drafter's context advancing together.
-	resDrafterSynced *BlockSpec
+	// resDrafterSynced identifies which *BlockSpec's own drafter context is in sync with the bound slot's sequence; nil means no
+	// drafter context is trustworthy for reuse. The sequence alone is not enough: a plain Generate or n-gram-speculative turn can
+	// commit one without touching a block drafter's context, so the token prefix can match while the drafter's state does not
+	// reflect it. Cleared by residentForgetIDs (every resident write invalidates it) and set only by BlockSpec.generate's
+	// fully-completed exit, the one path that keeps the sequence and the drafter's context advancing together.
+	resDrafterSynced any
 	// kv is the KV manager over the resident's slots (internal/kvmgr, resident_reuse.go): one sequence per slot, the
-	// slot a prompt takes, what it may reuse, and the index of published blocks. nil until first used. The bound
-	// slot's record is mirrored in the resIDs fields above. kvLora is the adapter runtime each slot's sequence was
-	// built under, by slot (the manager keys on the adapter's identity, not the runtime); kvNS is the sharing namespace
-	// of the request that took each slot (KVScope).
+	// slot a prompt takes, what it may reuse, and the index of published blocks; the one record of what each slot holds,
+	// the bound one included. nil until first used. Guarded by the same resBusy claim that serialises writes to the
+	// resident KV. kvNS is the sharing namespace of the request that took each slot (KVScope), which the manager does
+	// not keep: the commit that ends the request keys the slot's sequence under it.
 	kv           *kvmgr.Slots
-	kvLora       []*loraRuntime
 	kvNS         []string
 	kvF16        bool          // the resident KV cache is f16: Options.KVPrecision == "f16", or on CUDA "auto" (the default) for a cleared family (kv16_cuda.go)
 	kvF16Decline string        // CUDA only: why an explicit -kv f16 was held at f32 ("" when it was not asked for or not held back)
@@ -103,7 +97,7 @@ type Model struct {
 	knobs        *knobSet      // per-model operator knobs, snapshotted once at Load (knobs.go)
 	resCtxReq    int           // requested GPU-resident KV capacity in positions (Options.ResidentContext); 0 ⇒ backend default
 	resCtxPinned bool          // the caller chose resCtxReq (not the fit guard's auto-pin) — ResidentContextPinned
-	kvSnaps      *kvSnapStore  // Options.KVHostBytes: the held prefix snapshots, nil when off
+	kvSnaps      *kvsnap.Store // Options.KVHostBytes: the held prefix snapshots, nil when off
 
 	loadAbortErr error // set by withResidency when the build returned ErrLoadAborted or ErrPinnedContextWontFit; Load turns it into the load's error
 
@@ -120,7 +114,7 @@ type Model struct {
 	resDecline string
 
 	// prof is this load's phase timing, when the loader instrumented it. nil otherwise.
-	prof *LoadProfile
+	prof *darch.LoadProfile
 
 	// reqBackend / effBackend record what the caller asked for and what is actually executing. They differ when NewBackend
 	// falls back (`--backend metal` on a build without the metal submodule runs on CPU), so the load banner can name the
@@ -134,6 +128,18 @@ type Model struct {
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
 	// same reason). nil until the first LoadAdapter. The mutex inside guards concurrent LoadAdapter vs UseAdapter/HasAdapter.
 	adapters *adapterRegistry
+	seams    modelSeams // planted-defect test seams; zero in production
+}
+
+// modelSeams are a Model's planted-defect test seams, set through testhooks.go.
+type modelSeams struct {
+	vlRowsDefect       int  // a Gemma 4 image-row builder defect (vlprep): 0 none; SetGemma4VLRowsDefectForTest lists 1-4
+	scratchSlotPlant   bool // residentForgetScratch writes the bound slot (TestHiddenLast_scratchSlotPlantIsRed)
+	blockSpecGuardTrip bool // every BlockSpec acceptance guard stops speculating after its window
+
+	cpu                cpuengine.Seams // the CPU forward's seams, stamped on each call's Engine and cache (cpuCache)
+	int4FloatAct       bool            // the CPU forward runs int4 projections on f32 activations (cpuengine.FloatActBackend)
+	gemma4PLEDropToken bool            // planted: the resident embedding row's PLE inputs lose their token-identity term
 }
 
 // adapterRegistry is the compute-time LoRA state, heap-held so *Model has no lock value.
@@ -282,8 +288,8 @@ func (m *Model) WindowedKVLayer(l int) bool {
 	if !m.opts.ResidentWindowedKV || m.BackendView().SlidingWindow() <= 0 || !m.BackendView().Layer(l).IsLocal() {
 		return false
 	}
-	a := m.w.arch
-	return a != nil && a.mla == nil && a.kvDimAt(l) > 0
+	a := m.w.Arch
+	return a != nil && a.MLA == nil && a.KVDimAt(l) > 0
 }
 
 // ResidentKVSlotsRequest returns the requested number of resident KV slots (Options.ResidentKVSlots), at least 1, and 1 for a
@@ -315,7 +321,7 @@ func (m *Model) ResidentKVSlots() int {
 	if m.resident == nil {
 		return 0
 	}
-	return m.residentSlotCount()
+	return m.resHost().SlotCount()
 }
 
 // ExtraResidentBytes returns Options.ExtraResidentBytes: VRAM a companion allocation (a --drafter's weights; a vision tower
@@ -368,6 +374,10 @@ func (m *Model) MoECacheExperts() bool {
 	return m.opts.MoECacheExperts || m.knobs.get(knobMoECacheExperts) != ""
 }
 
+// MoECacheExpertsDefault reports Options.MoECacheExpertsDefault: MoECacheExperts is the caller's default, so a Metal load whose
+// routed experts do not fit resident takes the expert cache instead of declining to the CPU.
+func (m *Model) MoECacheExpertsDefault() bool { return m.opts.MoECacheExpertsDefault }
+
 // MoEExpertsUnpinned reports whether a CUDA expert cache (MoECacheExperts) uploads its slots from pageable pages of a file holding the packed
 // experts, instead of a pinned host copy (Options.MoEExpertsUnpinned, `--moe-experts-unpinned`): about 12 GiB less host memory on Gemma 4 26B, at
 // 0.82x decode at short context and 0.75x at long (docs/measurements/mem10-2026-11/ab-registration.md). Off by default.
@@ -377,8 +387,16 @@ func (m *Model) MoEExpertsUnpinned() bool { return m.opts.MoEExpertsUnpinned }
 // variant. Off by default.
 func (m *Model) FlashDecodeSoftcap() bool { return m.opts.FlashDecodeSoftcap }
 
+// FlashDecodeHD96 reports Options.FlashDecodeHD96: a head-dim-96 model may take the flash-decode lane on its hd-96 kernels (CUDA, Metal).
+// FlashDecodeHD96Default says whether that is the caller's default.
+func (m *Model) FlashDecodeHD96() bool { return m.opts.FlashDecodeHD96 }
+
+// FlashDecodeHD96Default reports Options.FlashDecodeHD96Default: FlashDecodeHD96 is the caller's default, which CUDA applies only at a
+// resident context of at most 4096.
+func (m *Model) FlashDecodeHD96Default() bool { return m.opts.FlashDecodeHD96Default }
+
 // MoECacheSlotsRequest returns the requested per-layer expert-slot count, or 0 for "as many as fit"; only meaningful with
-// MoECacheExperts. 0 asks for ALL experts and lets the builder cap to measured free VRAM, deliberately: topK slots is the
+// MoECacheExperts. 0 asks for ALL experts and lets the builder cap to measured free VRAM, deliberately: cpuengine.TopK slots is the
 // worst setting for the situation this applies to, since it degenerates to fresh-loading every routed expert every token.
 // allocSlots measures free VRAM and caps-and-logs rather than OOMing, so asking for all is safe. Falls back to
 // GOINFER_MOE_CACHE_SLOTS.
@@ -416,15 +434,15 @@ func (e *pinnedRefusal) Is(target error) bool { return target == ErrPinnedContex
 // giw and direct paths, LoadGGUFBytes, NewModelWithOptions) read them, so they cannot drift apart (a constructor that skipped
 // a field silently ignored that option). Callers set what is specific to their path (the requested quant, the resolved EOS
 // ids, the file mapping), then apply backend names, knobs, streaming and residency in the order their path needs.
-func modelFromOptions(w *Weights, be Backend, opts Options) *Model {
-	// Stamp the activation group on every quantizable weight: the CPU matmul helpers read it from
+func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
+	// Stamp the activation group on every quantizable weight: the CPU cpuengine.Matmul helpers read it from
 	// the weight they hold, whichever backend object they run under.
 	if opts.Quant == "q4k" && opts.ActQuantGroup == 0 {
 		// q4k is per-32 by construction (its Q4_K kind cannot run otherwise); its int8 tensors follow.
 		opts.ActQuantGroup = 32
 	}
 	if opts.ActQuantGroup > 0 {
-		for _, wm := range w.matmulWeights() {
+		for _, wm := range w.MatmulWeights() {
 			wm.SetActQuantGroup(opts.ActQuantGroup)
 		}
 	}
@@ -433,17 +451,17 @@ func modelFromOptions(w *Weights, be Backend, opts Options) *Model {
 		// A backend with a registered KV policy builds what ResolveKV says (kvresolve.go); an explicit "f16" it cannot hold says why
 		// (Model.KVF16DeclineReason), and Load refuses it (kvRefusal).
 		if _, ok := kvPolicies[be.Name()]; ok {
-			got, why := ResolveKV(be.Name(), w.arch, opts)
+			got, why := ResolveKV(be.Name(), w.Arch, opts)
 			kvF16 = got == kvPrecF16
 			if !kvF16 && opts.KVPrecision == "f16" {
 				kvDecline = why
 			}
 		}
 	}
-	return &Model{planSlackOf: &planSlackMemo{}, fitOf: &fitMemo{}, w: w, be: be, eosIDs: w.Cfg.EOSIDs(), kvF16Decline: kvDecline, prog: buildProgram(w.arch, w.hasExperts), opts: opts,
+	return &Model{planSlackOf: &planSlackMemo{}, fitOf: &fitMemo{}, w: w, be: be, eosIDs: w.Cfg.EOSIDs(), kvF16Decline: kvDecline, prog: buildProgram(w.Arch, w.HasExperts), opts: opts,
 		kvF16: kvF16, kvPrecI8: opts.KVPrecision == "i8", kvI8: opts.KVQuant == "i8", kvH: opts.KVQuant == "f16",
 		resCtxReq: opts.ResidentContext, resCtxPinned: opts.ResidentContext > 0, // Load overrides after its fit guard
-		kvSnaps: newKVSnapStore(opts.KVHostBytes), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.arch, opts.Drafter)}
+		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
 }
 
 // Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a.
@@ -473,150 +491,15 @@ func Load(dir string, opts Options) (*Model, error) {
 	// Model after modelFromOptions and before withResidency, where a backend reads it.
 	ctxFromCaller := opts.ResidentContext > 0
 	be, beErr := NewBackend(opts.Backend)
-	// A nil backend means the name was genuinely unknown: abort rather than panic at the first matmul. A non-nil be with a non-nil
+	// A nil backend means the name was genuinely unknown: abort rather than panic at the first cpuengine.Matmul. A non-nil be with a non-nil
 	// beErr is the CPU-fallback note (webgpu/cuda/metal not built in): keep the cpu backend and surface the note.
 	if be == nil {
 		return nil, beErr
 	}
 
-	// Prequant bundle (.giw): the weights are already quantized and serialized, so
-	// they alias straight out of the file — no GGUF/safetensors load, no requant
-	// (opts.Quant/LoRA do not apply). The file is mmap'd read-only so the aliased
-	// int8/int4 weights are pageable (faulted from the page cache, evictable) rather
-	// than copied to the heap — the substrate the streaming / expert-paging policies
-	// build on. giw.Read splits the weight blob from the metadata-GGUF tokenizer; the
-	// mapping is held on the Model and released by Close.
+	// A prequant bundle (.giw) aliases its weights straight out of the file (loadGIW).
 	if strings.HasSuffix(dir, ".giw") {
-		if opts.LoRA != "" {
-			closeBackend(be)
-			return nil, fmt.Errorf("decoder: LoRA merge needs a safetensors base; %s is a prequantized .giw with no base to merge into", dir)
-		}
-		data, rerr := mapGIW(dir) // MAP_SHARED on darwin, aikit's MAP_PRIVATE elsewhere (giwmap_*.go)
-		if rerr != nil {
-			closeBackend(be)
-			return nil, fmt.Errorf("decoder: mmap .giw: %w", rerr)
-		}
-		// Keep the weights out of any fork()ed child (forkinherit_darwin.go): once a GPU backend has wired a page of this private
-		// mapping, a fork would otherwise copy all of it eagerly. Non-fatal: failing it only restores the old behaviour.
-		if perr := protectGIWMapping(data); perr != nil {
-			logs.Warnf("decoder: minherit(VM_INHERIT_NONE) on the .giw mapping failed (%v) — a fork of this process may copy the whole mapping", perr)
-		}
-		weightsBlob, _, gerr := giw.Read(data)
-		if gerr != nil {
-			_ = unmapGIW(data)
-			closeBackend(be)
-			return nil, fmt.Errorf("decoder: parse .giw bundle: %w", gerr)
-		}
-		// The trailing CRC reads every byte of the mapping, which dominates the load of a large streamed .giw. It is a property of the
-		// file, so check it once per (size, mtime) and skip it on later loads (giwverify.go). The stat is taken before the load so a
-		// file replaced mid-load cannot inherit the marker.
-		gfi, statErr := os.Stat(dir)
-		crcDone := statErr == nil && giwVerified(dir, gfi)
-		afterWalk := func() {}
-		w, lerr := loadSerializedWeightsAbortable(weightsBlob, crcDone, func(a *Architecture) {
-			afterWalk = prepareColdLoad(dir, data, a, opts, be)
-		}, opts.LoadAbort)
-		afterWalk()
-		if lerr != nil {
-			_ = unmapGIW(data)
-			closeBackend(be)
-			if errors.Is(lerr, errCopiedF32Bundle) {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(dir), lerr)
-			}
-			return nil, lerr
-		}
-		if statErr == nil && !crcDone {
-			markGIWVerified(dir, gfi)
-		}
-		// A .giw's weights are file-backed (no fitCheckFor call here, by design; see fitguard.go's srcFileBytes), but its KV cache and
-		// prefill scratch are real anonymous allocations. guardGIWFit refuses or auto-pins like the .gguf path's guardFit, against a
-		// flat margin over live available memory rather than fitMemFraction's 70%-of-available (sized for a load that commits its
-		// weights too). Not everything a .giw load allocates is file-backed: the paged MoE scale cache and the rest of the heap are
-		// anonymous, and nothing here prices them.
-		if pinnedCtx, gerr := guardGIWFit(&w.Cfg, opts); gerr != nil {
-			_ = unmapGIW(data)
-			closeBackend(be)
-			return nil, gerr
-		} else if pinnedCtx > 0 {
-			opts.ResidentContext = pinnedCtx
-		}
-		// A .giw bakes its int4 representation in at write time (giwWriter.target), so unlike a GGUF/safetensors load, where
-		// wantsCanonicalInt4 decides from this opts.Backend before a byte is quantized, the reader must check the file's promise
-		// against what this Load needs. giwReader.weightMat already refuses a kind-5 tensor
-		// this core cannot run (wrong arch/shape); this catches the other mismatch, a kind-5 file under a backend that needs canonical
-		// bytes (e.g. Metal), which withResidency's decline would not fail loudly for (it logs and falls back to CPU/staged,
-		// non-fatal by design).
-		//
-		// The zero Backend is the CPU here, as Options.Backend documents. wantsCanonicalInt4 keeps "" conservative for the GGUF
-		// paths, where canonical bytes can still be built at load; a .giw's bytes are fixed, and the plain CPU backend runs
-		// row4-only weights. A resident build on such a model still refuses by name.
-		giwBackend := opts.Backend
-		if giwBackend == "" {
-			giwBackend = "cpu"
-		}
-		if wantsCanonicalInt4(giwBackend, be) {
-			if n := repackedOnlyInt4Count(w); n > 0 {
-				_ = unmapGIW(data)
-				closeBackend(be)
-				return nil, fmt.Errorf("decoder: %s: %d int4 tensor(s) are stored row4-only (kind 5, a cpu-arm64 prequant target) but Backend %q needs canonical bytes — rebuild with `go run ./cmd/prequant -target <matching this backend>` (or delete the stream-weights cache so it rebuilds automatically)", dir, n, opts.Backend)
-			}
-		}
-		if beErr != nil {
-			logs.Warnf("%v", beErr)
-		}
-		if opts.ActQuantGroup == 0 && w.quantLabel() == "q4k" {
-			opts.ActQuantGroup = 32 // a q4k bundle runs per-32 activations, as a direct q4k load does (modelFromOptions)
-		}
-		m := modelFromOptions(w, be, opts)
-		m.resCtxPinned = ctxFromCaller
-		m.mmap, m.srcPath, m.loadPath = data, dir, dir
-		m.bindKnobs(opts.Knobs.values())
-		m.withBackendNames(opts.Backend, beErr)
-		if opts.StreamWeights {
-			// Resolve an "auto" (0) weight-cache request from this platform's own live probe before either pager sees it, so darwin gets
-			// a real figure instead of aikit's Linux-only /proc probe plus a fixed darwin fallback.
-			opts.WeightCacheBytes = resolveWeightCacheBudget(opts.WeightCacheBytes)
-			// MoE → expert demand-paging (#2); dense → per-layer streaming (#4).
-			if w.arch.MoE != nil {
-				if m.pager = newExpertPager(w, data, opts.WeightCacheBytes, dir, resolveMoEPagerPool(opts.MoEPager, loadKnob(opts, knobMoEPreadCPU))); m.pager != nil {
-					logs.Infof("%s", "decoder: "+pagerSummary(m.pager))
-					// Predict the working-set rate and require an explicit acknowledgement below the registered floor, rather than let a long
-					// run discover it.
-					if predicted, ok := moeWorkingSetPrediction(m); ok {
-						logs.Infof("decoder: predicted paged-MoE decode rate ~%.2f tok/s "+
-							"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
-						if rerr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts.AcceptSlowMoE); rerr != nil {
-							m.Close()
-							return nil, rerr
-						}
-					}
-				} else {
-					logs.Warnf("decoder: --stream-weights ignored (no mmap-backed MoE experts to page)")
-				}
-			} else if m.layerPager = newLayerPager(w, data, opts.WeightCacheBytes); m.layerPager != nil {
-				logs.Infof("%s", "decoder: "+layerPagerSummary(m.layerPager))
-			} else {
-				logs.Warnf("decoder: --stream-weights ignored (model fits the budget, or no mmap-backed layer weights)")
-			}
-		}
-		m, rerr = m.withResidencyOrAbort()
-		if rerr != nil {
-			return nil, rerr
-		}
-		// A MoE load that decodes from its mapping on the CPU (no -stream-weights, no resident runner) pages its experts through
-		// the page cache, so it takes the paged load's working-set refusal at the
-		// budget a pager would take here.
-		if !opts.StreamWeights && w.arch.MoE != nil && !m.ResidentActive() {
-			if predicted, ok := mappedMoEWorkingSetPrediction(m, resolveWeightCacheBudget(opts.WeightCacheBytes)); ok {
-				logs.Infof("decoder: predicted mapped-MoE decode rate ~%.2f tok/s "+
-					"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
-				if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts.AcceptSlowMoE); serr != nil {
-					m.Close()
-					return nil, serr
-				}
-			}
-		}
-		return m, nil
+		return loadGIW(dir, opts, be, beErr, ctxFromCaller)
 	}
 
 	// Resolve the quant mode first so the weights stream straight into the
@@ -639,11 +522,11 @@ func Load(dir string, opts Options) (*Model, error) {
 			closeBackend(be)
 			return nil, fmt.Errorf("decoder: LoRA merge needs a safetensors base, not a .gguf")
 		}
-		if lora, err = loadLoRA(opts.LoRA); err != nil {
+		if lora, err = loraload.Load(opts.LoRA); err != nil {
 			closeBackend(be)
 			return nil, err
 		}
-		defer lora.close()
+		defer lora.Close()
 	}
 
 	// The fit guard runs here: after the quant is resolved (it moves the weight term more than anything else) and before
@@ -660,7 +543,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		opts.ResidentContext = pinnedCtx
 	}
 
-	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort})
+	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort, seams: opts.seams})
 	if err != nil {
 		closeBackend(be)
 		return nil, err
@@ -676,25 +559,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		// running fully resident (prequant to .giw with cmd/prequant to use it).
 		logs.Warnf("decoder: --stream-weights ignored — weights are heap-resident; prequant to .giw (cmd/prequant) to enable streaming")
 	}
-	// Write the resolved EOS set (config.json plus any extra ids generation_config.json adds) back into w.Cfg.EOSTokenID, not
-	// just onto this Model's eosIDs. w.Cfg is what a .giw bundle serializes (TranscodeGIW, via
-	// SerializeWeightsToForTarget), and a .giw's own Load branch reads eosIDs straight from w.Cfg.EOSIDs() with no directory to
-	// re-resolve generation_config.json from. Without this, a checkpoint whose stop ids live only in generation_config.json
-	// (Qwen3: <|endoftext|> beside config.json's <|im_end|>) loses the extra id when it round-trips through cmd/prequant, and a
-	// completion that emits it runs to max_tokens. Cfg.EOSTokenID has no other reader that needs the unresolved value, so
-	// overwriting it is safe.
-	//
-	// resolveEOSIDs reads generation_config.json through os.DirFS(eosDir), a real directory. For a .gguf load dir is the file
-	// path, so os.DirFS(dir) can never open anything inside it (ggufEOS's comment describes a fallback that does not cover this
-	// case); a GGUF conversion keeps generation_config.json beside the file, in its parent directory.
-	eosDir := dir
-	if strings.HasSuffix(dir, ".gguf") {
-		eosDir = filepath.Dir(dir)
-	}
-	resolvedEOS := config.ResolveEOSIDs(eosDir, &w.Cfg)
-	if raw, err := json.Marshal(resolvedEOS); err == nil {
-		w.Cfg.EOSTokenID = raw
-	}
+	resolvedEOS := resolveLoadEOS(dir, w)
 	m := modelFromOptions(w, be, opts)
 	m.resCtxPinned = ctxFromCaller
 	m.loadPath = dir
@@ -708,13 +573,36 @@ func Load(dir string, opts Options) (*Model, error) {
 	if m, err = m.withResidencyOrAbort(); err != nil {
 		return nil, err
 	}
-	if w.prof != nil {
+	if w.Prof != nil {
 		if d := time.Since(tRes); d > time.Millisecond {
-			w.prof.record("resident", d)
+			w.Prof.Record("resident", d)
 		}
-		m.prof = w.prof
+		m.prof = w.Prof
 	}
 	return m, nil
+}
+
+// resolveLoadEOS resolves a safetensors or GGUF load's EOS set (config.json plus any extra ids generation_config.json adds)
+// and writes it back into w.Cfg.EOSTokenID, not just onto the Model's eosIDs. w.Cfg is what a .giw bundle serializes
+// (TranscodeGIW, via SerializeWeightsToForTarget), and a .giw's own Load branch reads eosIDs straight from w.Cfg.EOSIDs()
+// with no directory to re-resolve generation_config.json from. Without this, a checkpoint whose stop ids live only in
+// generation_config.json (Qwen3: <|endoftext|> beside config.json's <|im_end|>) loses the extra id when it round-trips
+// through cmd/prequant, and a completion that emits it runs to max_tokens. Cfg.EOSTokenID has no other reader that needs the
+// unresolved value, so overwriting it is safe.
+//
+// generation_config.json is read through os.DirFS of a real directory. For a .gguf load dir is the file path, so
+// os.DirFS(dir) can never open anything inside it (internal/runtime/ggufconfig's ggufEOS comment describes a fallback that does not cover this case); a
+// GGUF conversion keeps generation_config.json beside the file, in its parent directory.
+func resolveLoadEOS(dir string, w *darch.Weights) []int {
+	eosDir := dir
+	if strings.HasSuffix(dir, ".gguf") {
+		eosDir = filepath.Dir(dir)
+	}
+	resolved := config.ResolveEOSIDs(eosDir, &w.Cfg)
+	if raw, err := json.Marshal(resolved); err == nil {
+		w.Cfg.EOSTokenID = raw
+	}
+	return resolved
 }
 
 // parseQuant maps Options.Quant to the internal quantMode.
@@ -744,7 +632,7 @@ func parseQuant(q string) (quantMode, error) {
 // checkHalf16Load refuses a 16-bit weight mode where it cannot run: it is a safetensors, CPU-path mode (no backend uploads a 16-bit
 // matrix, and a GGUF load or a bundle has no form for one).
 func checkHalf16Load(q quantMode, dir, backend string) error {
-	if !q.half16() {
+	if !q.Half16() {
 		return nil
 	}
 	if strings.HasSuffix(dir, ".gguf") {
@@ -793,10 +681,10 @@ func (m *Model) Close() error {
 		return nil
 	}
 	if m.pager != nil {
-		_ = m.pager.close()
+		_ = m.pager.Close()
 		m.pager = nil
 	}
-	m.kvSnaps.releaseAll() // pinned host memory, freed before the device it was pinned for
+	m.kvSnaps.ReleaseAll() // pinned host memory, freed before the device it was pinned for
 	if m.resident != nil {
 		_ = m.resident.Close()
 		m.resident = nil
@@ -810,9 +698,9 @@ func (m *Model) Close() error {
 		_ = unmapGIW(m.mmap)
 		m.mmap = nil
 	}
-	if m.w != nil && m.w.st != nil { // release the safetensors mmap + per-shard fds; serve load/unload cycles otherwise retain them until GC
-		_ = m.w.st.Close()
-		m.w.st = nil
+	if m.w != nil && m.w.ST != nil { // release the safetensors mmap + per-shard fds; serve load/unload cycles otherwise retain them until GC
+		_ = m.w.ST.Close()
+		m.w.ST = nil
 	}
 	if reg := m.adapters; reg != nil {
 		reg.mu.Lock()
@@ -834,93 +722,13 @@ func (m *Model) Close() error {
 // check placed one line too late produces the same error text and the same swap storm (the discipline fitguard.go's
 // weightAllocs applies to loadWeights).
 func (m *Model) NewCache(capHint int) *KVCache {
+	syncCPUHooks()
 	prefillEnters.Add(1)
-	a := m.w.arch
-	// An MLA family never writes c.keys[l]/c.vals[l] on any layer (the per-layer compressed latent, c.mlaLatent, set up below, is
-	// the whole store), so reserving capHint*kvDim for them is dead weight. kvCapHint=0 makes the reservation itself match what
-	// happens: an empty slice that ordinary append would still grow correctly if anything ever did write to it.
-	kvCapHint := capHint
-	if a.mla != nil {
-		kvCapHint = 0
+	var ks cpuengine.KnobSource
+	if m.knobs != nil {
+		ks = m.knobs
 	}
-	// int8 KV storage (opt-in, Options.KVQuant == "i8") where kvInt8OK allows it, f16 (Options.KVQuant == "f16") where kvF16OK does;
-	// see Architecture.kvInt8OK for why a family's own loop must opt in. Either stores its K/V in the arrays setQuant reserves, so
-	// the f32 ones would be dead weight too.
-	quant := kvqF32
-	if m.kvI8 && a.kvInt8OK() {
-		quant = kvI8
-	} else if m.kvH && a.kvF16OK() {
-		quant = kvqF16
-	}
-	if quant != kvqF32 {
-		kvCapHint = 0
-	}
-	// A linear/mamba/conv mixer layer (or one of Nemotron's mlp/moe block kinds) never writes c.keys[l]/c.vals[l] either: its
-	// recurrent state (c.delta/c.mamba/c.conv/c.kda, set up below) is the whole store, so it reserves no K/V capacity.
-	// hasNoAttentionKVAt (arch.go) is the one place that knows all these cases, shared with kvDimAt's pricing.
-	// A ring layer (ringLayerAt, which also decides enableRings below) never reads or grows its append-forever arrays
-	// either, so it reserves none.
-	c := NewKVCache(a.NumLayers, a.NumKVHeads, a.HeadDim, a.SlidingWindow, kvCapHint, func(l int) bool {
-		return a.hasNoAttentionKVAt(l) || a.ringLayerAt(l) || a.gemma4KVSrcAt(l) != l // a Gemma 4 shared layer reads its source's cache
-	})
-	c.reserveWidths(kvCapHint, a.kvDimAt)
-	c.scr = newDecodeScratch(a)
-	// Must precede enableRings so local layers inherit the mode.
-	if quant != kvqF32 {
-		c.setQuant(quant, capHint)
-	}
-	// Ring-buffer storage on sliding-window (local) layers: keep only the W most recent positions, the only ones a future query
-	// can read. ringLayerAt names them, the same predicate that gave them no reservation above; a family whose forward does not
-	// use attendQuery/attendBatchedHeads (kvRingsOK) has none and keeps append-forever.
-	c.enableRings(a.SlidingWindow, func(l int) bool { return !a.ringLayerAt(l) })
-	if a.gemma4 != nil {
-		c.manualPos = true // gemma4's last layer is KV-shared; pos advances via Advance()
-	}
-	if a.qwen35 != nil {
-		// Hybrid cache: KV for the softmax layers + a recurrent DeltaState for each
-		// linear layer. manualPos because the linear layers never Append.
-		c.manualPos = true
-		c.delta = layerStates(a.NumLayers, a.isLinearLayer, func() *deltaState { return newDeltaState(*a.qwen35) })
-	}
-	if a.lfm2 != nil {
-		// Hybrid cache: KV for the attention layers + a rolling conv window for each conv layer. manualPos because the conv layers
-		// never Append, so position cannot be inferred from the KV length.
-		c.manualPos = true
-		c.conv = layerStates(a.NumLayers, a.isConvLayer, newShortConvState)
-	}
-	if a.granite != nil {
-		// Hybrid cache: KV for the attention layers + a Mamba-2 recurrent state for
-		// each mamba layer. manualPos because the mamba layers never Append.
-		c.manualPos = true
-		mp := mamba2Params{NHeads: a.granite.NHeads, HeadDim: a.granite.HeadDim, DState: a.granite.DState, NGroups: a.granite.NGroups, DConv: a.granite.DConv, Hidden: a.HiddenDim}
-		c.mamba = layerStates(a.NumLayers, a.isMambaLayer, func() *mamba2State { return newMamba2State(mp) })
-	}
-	if a.nemotron != nil {
-		// Single-op-block hybrid: only attention layers touch KV (manualPos), mamba
-		// layers carry a Mamba-2 recurrent state, mlp layers neither.
-		c.manualPos = true
-		mp := mamba2Params{NHeads: a.nemotron.NHeads, HeadDim: a.nemotron.HeadDim, DState: a.nemotron.DState, NGroups: a.nemotron.NGroups, DConv: a.nemotron.DConv, Hidden: a.HiddenDim}
-		c.mamba = layerStates(a.NumLayers, func(l int) bool { return a.nemotron.blockKind[l] == nemoMamba }, func() *mamba2State { return newMamba2State(mp) })
-	}
-	if a.mla != nil {
-		// DeepSeek MLA: the cache is the per-layer compressed latent, not full K/V.
-		// manualPos because the forward appends via AppendLatent (not the standard
-		// Append) and advances pos once per token after the full layer sweep.
-		c.manualPos = true
-		c.mlaLatent = make([][]float32, a.NumLayers)
-		for l := range c.mlaLatent {
-			if d := a.kvDimAt(l); d > 0 && capHint > 0 { // reserved as K/V are, so a cache at its context holds what the plan prices and no growth past it
-				c.mlaLatent[l] = make([]float32, 0, capHint*d)
-			}
-		}
-	}
-	if a.kda != nil {
-		// Bailing Hybrid (Ling 3.0): a third hybrid-cache shape. The MLA layers' latent cache is handled by the a.mla block above
-		// (bailingHybridArchitecture sets both), so only the KDA linear layers' recurrent state needs its own array here.
-		c.manualPos = true
-		c.kda = layerStates(a.NumLayers, a.isLinearLayer, func() *kdaState { return newKDAState(*a.kda) })
-	}
-	return c
+	return &KVCache{c: *cpuengine.NewCacheForArch(m.w.Arch, capHint, m.kvI8, m.kvH, ks)}
 }
 
 // embedToken writes the residual-stream embedding for token id into dst ([hidden])
@@ -967,336 +775,6 @@ func (m *Model) Generate(ctx context.Context, prompt []int, maxTokens int, sp Sa
 		m.generateInto(ctx, out, g, nil, newCache, prompt, 0, maxTokens, sp, nil)
 	})
 	return out, g
-}
-
-// prefillDeclineDigitsRE normalizes a decline error's varying numbers (prompt length, floor, byte counts) out of the dedup
-// key below, so every below-floor prompt collapses to the same reason instead of re-triggering the warning.
-var prefillDeclineDigitsRE = regexp.MustCompile(`\d+`)
-
-// prefillDeclineMu guards prefillDeclineSeen.
-var prefillDeclineMu sync.Mutex
-
-// prefillDeclineSeen is the per-reason dedup set warnPrefillDeclined reports through. It is keyed per normalized reason, not
-// a process-lifetime sync.Once: a Once let the first decline of any kind (on Metal the routine below-floor case, which fires
-// on nearly every short prompt) silence every later, different one an operator would want to see.
-var prefillDeclineSeen = map[string]bool{}
-
-// resetPrefillDeclineDedup clears the per-reason dedup state; test-only.
-func resetPrefillDeclineDedup() {
-	prefillDeclineMu.Lock()
-	defer prefillDeclineMu.Unlock()
-	prefillDeclineSeen = map[string]bool{}
-}
-
-// warnPrefillDeclined reports, once per distinct reason, that a backend's batched prefill refused a prompt at call time and
-// the prompt (and every later one with the same reason) is being ingested one token at a time. It exists because
-// PrefillPath() answers from static model properties, so the banner and /v1/models can say "batched" while a long prompt hits
-// an M-dependent decline. Stderr and not an error: the fallback is correct, just slow, and failing the request over a
-// performance decline would be worse than serving it.
-func warnPrefillDeclined(n int, err error) {
-	key := prefillDeclineDigitsRE.ReplaceAllString(err.Error(), "#")
-	prefillDeclineMu.Lock()
-	seen := prefillDeclineSeen[key]
-	prefillDeclineSeen[key] = true
-	prefillDeclineMu.Unlock()
-	if seen {
-		return
-	}
-	logs.Warnf("goinfer: batched prefill declined for a %d-token prompt, falling back to "+
-		"the per-token path (slower TTFT; each distinct reason is reported once): %v", n, err)
-}
-
-// residentPrefillSeed ingests the prompt into the resident KV and returns the last token's logits, the seed for decode. Both
-// resident generation paths call it (generateInto and genNgramInto); keep it one function, so an optimisation cannot land on
-// one path and miss the other (docs/code-notes/decoder.md#Model.residentPrefillSeed.shared).
-//
-// from is the first position to compute: prompt[:from] is already committed to the resident KV (prefix reuse,
-// resident_reuse.go) and positions carry through unchanged because the cache is positional. from == 0 is the cold path.
-//
-// Batched prefill (optional Prefiller) ingests the prompt in one pass, much faster TTFT for long prompts. It declines (falls
-// back) past the backend's cap, is absent for a backend without a batched forward, and is skipped for tiny prompts. It is on
-// by default and must stay bit-identical to sequential decode: every float MAC in both paths is an explicit __fmaf_rn,
-// enforced by cuda.TestKernelFMALint and guarded by TestPrefillDivergenceRate. GOINFER_BATCHED_PREFILL=0 force-disables.
-//
-// hasAdapter must be true whenever this call runs under a bound resident adapter (cache.lora != nil at generateInto, the only
-// caller where that is possible; GenerateVL, the n-gram spec target and GenerateSpeculative's target and draft never bind
-// one). The batched Prefiller path is a separate encoded launch per backend that never reads the bound delta, so an adapter
-// session that reached it would prefill the prompt's K/V from the base weights and only start applying the adapter at
-// decode: plausible, wrong, HTTP 200. This mirrors the CPU rule: the canBatchN caller in forwardn.go declines batched prefill
-// whenever cache.lora != nil, because compute-time LoRA is wired only into the sequential forward.
-func (m *Model) residentPrefillSeed(ctx context.Context, prompt []int, from int, hasAdapter bool) ([]float32, error) {
-	return m.residentPrefillSeedMarked(ctx, prompt, from, hasAdapter, nil)
-}
-
-// prefillSeedFrom is where a prefill seed of prompt starts: from, or 0 when from is outside the prompt (the seed token, whose logits
-// start decode, is never skipped); a seed from 0 rewrites the resident's KV from the start (residentWritesFromZero).
-func (m *Model) prefillSeedFrom(prompt []int, from int) int {
-	if from < 0 || from >= len(prompt) {
-		from = 0
-	}
-	if from == 0 {
-		m.residentWritesFromZero()
-	}
-	return from
-}
-
-// cutMarks is the marks of mk's chain that split the prefill, earliest first: mk's earlier marks, and mk itself when it is a cut.
-func cutMarks(mk *prefillMark) []*prefillMark {
-	var out []*prefillMark
-	for ; mk != nil; mk = mk.pre {
-		if mk.cut {
-			out = append([]*prefillMark{mk}, out...)
-		}
-	}
-	return out
-}
-
-// residentPrefillSeedMarked is residentPrefillSeed that, given a mark, has a resident that can (PrefillMarkedAvailable) call it back between two
-// passes of the batched prefill, at the mark's position: the prefix snapshot of a prompt whose tail after the stable section is long (kvsnap.go).
-// A resident that cannot, a prefill that does not reach the position at a pass boundary, or one that falls to the sequential loop, calls nothing.
-func (m *Model) residentPrefillSeedMarked(ctx context.Context, prompt []int, from int, hasAdapter bool, mk *prefillMark) ([]float32, error) {
-	from = m.prefillSeedFrom(prompt, from)
-	for _, c := range cutMarks(mk) {
-		// A cut: prefill up to the point as a prompt of its own length, call the mark, and go on from it. Its rows are written between passes,
-		// which is where a recurrent state exists.
-		if _, err := m.residentPrefillSeedMarked(ctx, prompt[:c.q], from, hasAdapter, nil); err != nil {
-			return nil, err
-		}
-		c.at(c.q)
-		from = c.q
-	}
-	if mk != nil && mk.cut {
-		mk = nil
-	}
-	suffix := prompt[from:]
-	// Offer the batched path suffixes of 8 tokens or more (a shorter one is cheaper token by token) -- and, when
-	// the backend's short continuation is exact (PrefillTailExact), any suffix of a prompt the cold run would have
-	// offered whole, so a reused prompt takes the cold run's route and returns its bits.
-	offer := len(suffix) >= 8
-	if !offer && from > 0 && len(prompt) >= 8 && m.resPrefill().PrefillTailExact() {
-		offer = true
-	}
-	if m.knobs.get(knobBatchedPrefill) != "0" && offer && !hasAdapter {
-		if canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe}) {
-			embed := func(ids []int) [][]float32 {
-				if embedRowsObserver != nil {
-					embedRowsObserver(len(ids))
-				}
-				embs := make([][]float32, len(ids))
-				for i, id := range ids {
-					embs[i] = m.embedResident(id)
-				}
-				return embs
-			}
-			// A resident whose pass allocates scratch per row takes a long suffix in blocks (prefillBlockRows), each
-			// continuing the last at its position, so the scratch and the host embeddings are a block's and not the
-			// prompt's. The last pass keeps at least prefillTailMinRows rows. A block the pass declines leaves `from` at
-			// its first row, or where its PrefillPartial says: everything before it is written, and the rest takes the sequential loop below.
-			var perr error
-			for B := m.prefillBlockRows(len(prompt)); B > 0 && perr == nil && len(prompt)-from >= B+m.prefillTailMinRows(); {
-				if perr = ctx.Err(); perr != nil {
-					break
-				}
-				if _, perr = m.step(stepBatch{Pass: passRows, Ctx: ctx, Emb: embed(prompt[from : from+B]), Pos: from}); perr == nil {
-					from += B
-				}
-			}
-			// startPos is why the batched path needs no change for reuse: it already
-			// places the run at an offset.
-			if perr == nil {
-				var sr stepResult
-				if mk != nil && canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe, At: stepProbeAt}) {
-					sr, perr = m.step(stepBatch{Pass: passRows, Ctx: ctx, Emb: embed(prompt[from:]), Pos: from, Mark: mk.q, At: mk.at})
-				} else if canStep(m.resident, stepBatch{Pass: passRows, In: inRowsFn, N: 1, Rows: stepProbeRows}) {
-					// The resident reads the suffix a chunk at a time.
-					sr, perr = m.step(stepBatch{Pass: passRows, Ctx: ctx, In: inRowsFn, N: len(prompt) - from, Pos: from, Rows: m.suffixRows(prompt[from:])})
-				} else {
-					sr, perr = m.step(stepBatch{Pass: passRows, Ctx: ctx, Emb: embed(prompt[from:]), Pos: from})
-				}
-				if perr == nil {
-					return sr.Logits, nil
-				}
-			}
-			// A CANCELLED PREFILL IS NOT A DECLINE. Falling through to the sequential loop would
-			// re-ingest the whole prompt the caller just abandoned — and that loop's own ctx check
-			// would abort it one token later anyway, after another forward. Return it.
-			if errors.Is(perr, context.Canceled) || errors.Is(perr, context.DeadlineExceeded) || errors.Is(perr, ErrKVPoolFull) {
-				return nil, perr
-			}
-			from = prefillResume(from, perr) // the passes before the one that declined are written (PrefillPartial)
-			warnPrefillDeclined(len(prompt)-from, perr)
-			NotePrefillFallback(ctx, "sequential", perr.Error())
-			// The rest runs on decode's kernels, which is not the class the KV manager was told this pass writes (and
-			// some blocks may have run batched first): its rows name no producer, so no other request takes them.
-			if m.kv != nil {
-				m.kv.Unrecorded(m.kv.Bound())
-			}
-		}
-	}
-	// KV-only prefill: prompt[:-1] tokens need only their K/V in the cache — skip the LM head
-	// (a big-vocab matmul + readback + softcap) on every prefill token but the last, whose
-	// logits seed decode. Byte-identical (same layer chain → same KV → same last-token logits);
-	// GOINFER_NO_KVONLY_PREFILL forces the full-logits prefill (A/B / escape hatch).
-	useKV := m.canDecode(outNone) && m.knobs.get(knobNoKVOnlyPrefill) == ""
-	var row [1][]float32 // the token's one-row batch, reused across the prompt
-	var logits []float32
-	var err error
-	for i, id := range prompt {
-		if i < from {
-			continue // already in the cache at position i
-		}
-		// The resident prefill loop is the GPU-side twin of the batched CPU path's per-layer ctx check:
-		// without it an abandoned client leaves the whole prompt streaming through the device.
-		if err = ctx.Err(); err != nil {
-			return nil, err
-		}
-		emb := m.embedResident(id)
-		if useKV && i < len(prompt)-1 {
-			row[0] = emb
-			if _, err = m.step(stepBatch{Pass: passToken, Emb: row[:], Pos: i, Out: outNone}); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if logits, err = m.resident.Forward(emb, i); err != nil {
-			return nil, err
-		}
-	}
-	return logits, nil
-}
-
-// residentPrefillSeedMRoPE is residentPrefillSeed's m-RoPE-aware sibling, used by GenerateQwenVL's image-reuse fast path
-// (docs/multimodal.md), where decode past the (already-resident) image block needs pos+mropeDelta for the rotation, not plain
-// pos. Deliberately simple (no batched or KV-only prefill): the reused-suffix case is an agent turn's short trailing
-// extension, not a long cold prompt worth the batched machinery.
-func (m *Model) residentPrefillSeedMRoPE(ctx context.Context, prompt []int, from, mropeDelta int) ([]float32, error) {
-	from = m.prefillSeedFrom(prompt, from)
-	var sr stepResult
-	var err error
-	var row [1][]float32
-	for i := from; i < len(prompt); i++ {
-		if err = ctx.Err(); err != nil {
-			return nil, err
-		}
-		row[0] = m.embedResident(prompt[i])
-		if sr, err = m.step(stepBatch{Pass: passToken, In: inMRoPE, Emb: row[:], Pos: i, RopePos: i + mropeDelta}); err != nil {
-			return nil, err
-		}
-	}
-	return sr.Logits, nil
-}
-
-// mc3Prefill prefills prompt[from:] into a batched generation's slot and returns the seed logits. A long suffix is taken
-// in chunks while other generations are decoding (prefillChunkTokens; mc3_batch.go), each chunk in its own exclusive
-// section with one decode step yielded between them; otherwise — a short suffix, nobody decoding, or a resident whose
-// batched prefill declines — the rest goes through residentPrefillSeed in one section, exactly as before.
-func (m *Model) mc3Prefill(ctx context.Context, mc3 *residentBatcher, slot int, prompt []int, from int) ([]float32, error) {
-	if from < 0 || from >= len(prompt) {
-		from = 0 // never skip the seed token (residentPrefillSeed's own rule)
-	}
-	ok := canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe})
-	C := m.opts.ResidentPrefillChunk
-	// A chunk below the resident's kernel-class floor would put the first chunk on the other class from the
-	// whole prompt's; raising the chunk to the floor keeps every pass on the class a whole prefill uses.
-	if f := m.prefillKernelFloor(); f > 0 && len(prompt) >= f && C > 0 && C < f {
-		C = f
-	}
-	chunk := ok && C > 0 && m.knobs.get(knobBatchedPrefill) != "0"
-	// ride: each chunk is carried by a decode run, one ragged step with the decode rows pending then (rideChunk), instead of a
-	// pass of its own followed by yieldToDecode.
-	ride := chunk && mc3.ride != nil
-	var logits []float32
-	var err error
-	// Cut a chunk only while a chunk plus prefillTailMinRows tokens remain, so the pass that ends the prefill has at least
-	// that many tokens (residentPrefillSeed sends a suffix under 8 down the sequential path, whose numerics are
-	// not the batched prefill's) and at most C + prefillTailMinRows - 1 — never the up-to-2C tail the first candidate
-	// left, which was its longest pass (docs/measurements/chunked-prefill-2026-09-27.md).
-	for chunk && len(prompt)-from >= C+m.prefillTailMinRows() && mc3.decoding() > 0 {
-		if err = ctx.Err(); err != nil {
-			return nil, err
-		}
-		end := from + C
-		embs := make([][]float32, end-from)
-		for i, id := range prompt[from:end] {
-			embs[i] = m.embedResident(id)
-		}
-		if ride {
-			c := &chunkReq{seq: ResidentRaggedSeq{Slot: slot, Pos: from, Embs: embs, Prefill: &ResidentRaggedPrefill{PromptLen: len(prompt)}}}
-			if err = mc3.rideChunk(c); err == nil {
-				from = end
-				continue
-			}
-			// The ragged step did not take the chunk (a family it declines, a full KV pool): this chunk and the rest alternate.
-			ride, err = false, nil
-		}
-		mc3.prefillExclusive(func() {
-			if err = m.residentBind(slot); err == nil {
-				_, err = m.step(stepBatch{Pass: passRows, Ctx: ctx, Emb: embs, Pos: from})
-			}
-		})
-		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return nil, err
-			}
-			// The batched prefill declined (or failed) on this chunk: everything before `from` is already written, and so is
-			// the part of the chunk a PrefillPartial names, so the remainder goes through the ordinary path below.
-			from = prefillResume(from, err)
-			break
-		}
-		from = end
-		mc3.yieldToDecode()
-	}
-	err = nil
-	mc3.prefillExclusive(func() {
-		if err = m.residentBind(slot); err == nil {
-			logits, err = m.residentPrefillSeed(ctx, prompt, from, false)
-			// The seed may be the resident's shared host buffer (a Forward, or a prefill path that returns it), and the generation reads
-			// it after this exclusive section, when another generation's token may be rewriting it: copy it while the resident is still
-			// ours (see generateInto's mc3Logits).
-			if err == nil {
-				logits = append([]float32(nil), logits...)
-			}
-		}
-	})
-	return logits, err
-}
-
-// warnResidentCap reports, once per model, that a prompt passed the resident's context and ran on the CPU path, which is
-// correct but far slower to the first token; raising the resident context (-ctx) keeps such prompts on the device.
-func (m *Model) warnResidentCap(why string) {
-	if atomic.CompareAndSwapInt32(&m.capWarned, 0, 1) {
-		logs.Warnf("decoder: %s, so it runs on the CPU (first time only; a larger resident context keeps it on the device)", why)
-	}
-}
-
-// tryClaimResident attempts the exclusive claim on the model's single shared resident KV (the resBusy CAS), the one CAS site
-// every resident-touching caller shares. It returns false when there is no resident backend or another generation holds the
-// claim; the caller must then fall back to the CPU/staged path (distinct sequences still complete correctly, only resident
-// speed is lost). On true the caller owns the claim and must release it with atomic.StoreInt32(&m.resBusy, 0), typically
-// deferred, once its resident-touching work is done.
-func (m *Model) tryClaimResident() bool {
-	if m.resident == nil {
-		return false
-	}
-	if m.batcher != nil { // Batched decode: the exclusive claim waits out no one — it simply fails while a holder has a slot
-		return m.batcher.claimExclusive(&m.resBusy)
-	}
-	return atomic.CompareAndSwapInt32(&m.resBusy, 0, 1)
-}
-
-// generateInto is the shared prefill+decode loop behind Model.Generate and Session.Generate. It assumes cache already holds
-// prompt[:prefillFrom] (0 for a fresh generation), prefills prompt[prefillFrom:] (always at least one token: the seed, whose
-// last position's logits start the decode), then decodes up to maxTokens, streaming each id to out. It does not close out:
-// the caller owns the channel so it can run post-generation bookkeeping (a Session reconciling its token list) before the
-// consumer observes the close. commit, if non-nil, is called with each id once its forward has committed that position to
-// the cache, the seam Session uses to track exactly what the cache holds. Terminal status lands on g.err.
-// kvRowCeiling is the context size a CPU KV cache may grow to: the pinned or requested context when there is one, else the
-// model's maximum positions (0 when neither is known).
-func (m *Model) kvRowCeiling() int {
-	if m.resCtxReq > 0 {
-		return m.resCtxReq
-	}
-	return m.w.Cfg.MaxPositions
 }
 
 // genRun is the state of one generateInto call: its parameters and the locals its phases and closures share, so a phase can read
@@ -1418,10 +896,10 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 			r.useGPU = false
 			r.g.ResidentDeclined = fmt.Sprintf("the prompt's %d tokens pass the resident's context of %d", len(r.prompt), ctxCap)
 			m.warnResidentCap(r.g.ResidentDeclined)
-		} else if bt := m.batcher; bt != nil && r.lora == nil && bt.claim(&m.resBusy) {
+		} else if bt := m.batcher; bt != nil && r.lora == nil && bt.Claim(&m.resBusy) {
 			// Batched decode: one of several concurrent generations on the resident, on its own KV slot (mc3_batch.go).
 			r.mc3 = bt
-			defer bt.release()
+			defer bt.Release()
 		} else if m.tryClaimResident() {
 			if r.resAdapter != nil {
 				if err := r.resAdapter.SetAdapter(residentAdapterLayers(r.lora)); err != nil {
@@ -1474,24 +952,24 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 		if r.mc3 != nil {
 			// Batched decode: choose a slot no other running generation holds, and prefill into it, with the resident to
 			// ourselves (between the other generations' steps).
-			r.mc3.exclusive(func() {
-				acq = m.residentAcquireIn(r.prompt, nil, r.lora, r.mc3.busySlots(), scope)
-				r.mc3Slot = acq.slot
+			r.mc3.Exclusive(func() {
+				acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), r.mc3.BusySlots(), scope)
+				r.mc3Slot = acq.Slot
 				if r.mc3Slot < 0 {
 					r.err = fmt.Errorf("decoder: no free resident KV slot for a concurrent generation")
 					return
 				}
-				r.mc3.markSlot(r.mc3Slot, true)
-				m.residentForgetIDs()
-				if acq.reuse <= 0 {
-					m.residentWritesFromZero()
+				r.mc3.MarkSlot(r.mc3Slot, true)
+				m.resHost().ForgetIDs()
+				if acq.Reuse <= 0 {
+					m.resHost().WritesFromZero()
 				}
 			})
 			if r.mc3Slot >= 0 {
-				defer r.mc3.markSlot(r.mc3Slot, false) // after the commit below: the slot is free again once it holds our ids
+				defer r.mc3.MarkSlot(r.mc3Slot, false) // after the commit below: the slot is free again once it holds our ids
 			}
 			if r.err == nil {
-				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.reuse)
+				r.logits, r.err = m.mc3Prefill(r.ctx, r.mc3, r.mc3Slot, r.prompt, acq.Reuse)
 			}
 			if kvPoolFullEnds(r.g, r.err, 0) {
 				return
@@ -1502,25 +980,25 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 			}
 			// The prompt's rows are final: publish them for a request that arrives while this one decodes. A generation
 			// that ends without its commit forgets them, as it would anything it wrote (before markSlot frees the slot).
-			r.mc3.exclusive(func() {
-				m.residentPublishPrompt(r.mc3Slot, r.prompt, r.lora)
-				m.residentSnapshotPrompt(r.mc3Slot, r.prompt, r.lora, scope, acq)
+			r.mc3.Exclusive(func() {
+				m.resHost().PublishPrompt(r.mc3Slot, r.prompt, kvAdapterID(r.lora))
+				m.resHost().SnapshotPrompt(r.mc3Slot, r.prompt, kvAdapterID(r.lora), scope, acq)
 			})
 			defer func() {
 				if !r.mc3Committed {
-					r.mc3.exclusive(func() { m.kvSlots().Forget(r.mc3Slot) })
+					r.mc3.Exclusive(func() { m.resHost().KVSlots().Forget(r.mc3Slot) })
 				}
 			}()
 		} else {
-			scope.checkpoint = m.recurrentCheckpointer() != nil          // recurrent checkpoint: this path restores, and saves after its prefill
-			acq = m.residentAcquireIn(r.prompt, nil, r.lora, nil, scope) // binds the resident KV slot this prompt will use
-			m.residentForgetIDs()
-			mk := m.kvPrefillMark(acq.slot, r.prompt, acq.reuse, r.lora, scope, &acq) // the boundary snapshot, taken between two passes
+			scope = residency.ScopeWithCheckpoint(scope, m.resHost().RecurrentCheckpointer() != nil) // recurrent checkpoint: this path restores, and saves after its prefill
+			acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), nil, scope)              // binds the resident KV slot this prompt will use
+			m.resHost().ForgetIDs()
+			mk := m.resHost().KVPrefillMark(acq.Slot, r.prompt, acq.Reuse, kvAdapterID(r.lora), scope, &acq) // the boundary snapshot, taken between two passes
 			r.resCost = m.residentCostFor(cost.FromContext(r.ctx), false)
 			r.err = costSpan(r.resCost, cost.FromContext(r.ctx), cost.Prefill, func() (int, error) {
 				var perr error
-				r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.reuse, r.lora != nil, mk)
-				return prefillComputed(len(r.prompt), acq.reuse), perr
+				r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.Reuse, r.lora != nil, mk)
+				return prefillComputed(len(r.prompt), acq.Reuse), perr
 			})
 			if r.err != nil {
 				if !kvPoolFullEnds(r.g, r.err, 0) {
@@ -1528,28 +1006,28 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 				}
 				return
 			}
-			m.residentSnapshotPrompt(acq.slot, r.prompt, r.lora, scope, acq)             // before the first decode step writes past the prompt
-			r.g.CheckpointSave, r.g.CheckpointSaved = m.residentCheckpointSave(r.prompt) // likewise: the state at the end of the prompt
+			m.resHost().SnapshotPrompt(acq.Slot, r.prompt, kvAdapterID(r.lora), scope, acq) // before the first decode step writes past the prompt
+			r.g.CheckpointSave, r.g.CheckpointSaved = m.resHost().CheckpointSave(r.prompt)  // likewise: the state at the end of the prompt
 		}
-		r.g.PrefillReused, r.g.PrefillSlot, r.g.PrefillMatch = acq.reuse, acq.slotLen, acq.match
-		r.g.PrefillShared, r.g.KVCopy, r.g.KVCopyDeclined = acq.shared, acq.copyDur, acq.declined
-		r.g.KVSnapRestored, r.g.KVSnapRestore = acq.snapRows, acq.snapDur
-		r.g.KVPromotedBlocks, r.g.KVPromotedRows = acq.promotedBlocks, acq.promotedRows
-		r.g.CheckpointRestored, r.g.CheckpointRestore, r.g.CheckpointDeclined = acq.ckptRestored, acq.ckptDur, acq.ckptDeclined
+		r.g.PrefillReused, r.g.PrefillSlot, r.g.PrefillMatch = acq.Reuse, acq.SlotLen, acq.Match
+		r.g.PrefillShared, r.g.KVCopy, r.g.KVCopyDeclined = acq.Shared, acq.CopyDur, acq.Declined
+		r.g.KVSnapRestored, r.g.KVSnapRestore = acq.SnapRows, acq.SnapDur
+		r.g.KVPromotedBlocks, r.g.KVPromotedRows = acq.PromotedBlocks, acq.PromotedRows
+		r.g.CheckpointRestored, r.g.CheckpointRestore, r.g.CheckpointDeclined = acq.CkptRestored, acq.CkptDur, acq.CkptDeclined
 		r.gpuPos = len(r.prompt)
 	} else {
 		counted := false
 		if c := cost.FromContext(r.ctx); c != nil { // the request asked for its cost; the walker counts into c
-			r.cache.cost, r.cache.costPhase, counted = c, cost.Prefill, true
-			defer func() { r.cache.cost = nil }() // a session's cache outlives this generation
+			r.cache.c.Cost, r.cache.c.CostPhase, counted = c, cost.Prefill, true
+			defer func() { r.cache.c.Cost = nil }() // a session's cache outlives this generation
 		}
-		r.cache.planRequest(len(r.prompt), r.maxTokens, m.kvRowCeiling()) // the KV is sized once for the prompt and its budget
+		r.cache.c.PlanRequest(len(r.prompt), r.maxTokens, m.kvRowCeiling()) // the KV is sized once for the prompt and its budget
 		if r.logits, r.err = m.prefillLogits(r.ctx, r.prompt[r.prefillFrom:], r.cache); r.err != nil {
 			r.g.err = r.err
 			return
 		}
 		if counted {
-			r.cache.costPhase = cost.Decode
+			r.cache.c.CostPhase = cost.Decode
 		}
 	}
 	r.chooseDecodePath()
@@ -1576,11 +1054,11 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 
 	r.bindDecodeExits()
 	if r.mc3 != nil {
-		r.mc3.enterDecode()
+		r.mc3.EnterDecode()
 		r.decoding = true
 		defer r.exitDecode()
 		// Runs before exitDecode (defers unwind last-first): any exit, an error's included, ends a kept hold.
-		defer r.mc3.releaseHold(r.stopChain)
+		defer r.mc3.ReleaseHold(r.stopChain)
 	}
 	if r.mc3 != nil {
 		r.holdGrace = time.NewTimer(mc3HoldSendGrace)
@@ -1591,10 +1069,10 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 	// batcher, which joins them with other generations' into one batched step; alone, a token runs m.forward as always.
 	// A generation that counts its cost decodes alone: a batched step's work is not attributed per generation.
 
-	if !r.useGPU && m.cpuBatch != nil && cpuBatchCacheEligible(r.cache) == nil && r.cache.cost == nil {
+	if !r.useGPU && m.cpuBatch != nil && cpuengine.CPUBatchCacheEligible(m.cpuCache(r.cache)) == nil && r.cache.c.Cost == nil {
 		r.cb = m.cpuBatch
-		r.cb.enterDecode()
-		defer r.cb.exitDecode()
+		r.cb.EnterDecode()
+		defer r.cb.ExitDecode()
 	}
 
 	r.buildTarget()
@@ -1711,14 +1189,3 @@ type Generation struct {
 // channel closes. A cancelled or expired context ends the stream with an error that errors.Is matches against ctx.Err()
 // (context.Canceled or context.DeadlineExceeded), whether it fired before the first token or mid-decode.
 func (g *Generation) Err() error { return g.err }
-
-// layerStates is a hybrid cache's per-layer recurrent state: mk's state for each of the n layers where at holds, nil elsewhere.
-func layerStates[T any](n int, at func(l int) bool, mk func() T) []T {
-	out := make([]T, n)
-	for l := range n {
-		if at(l) {
-			out[l] = mk()
-		}
-	}
-	return out
-}

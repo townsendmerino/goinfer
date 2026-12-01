@@ -128,7 +128,7 @@ func blkRun(t *testing.T, d *Device, cq Queue, pipe, comb Pipeline, G, nKV, nKey
 	if err := e.Err(); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
-	return append([]float32(nil), out.Floats()[:nH*hd]...)
+	return slices.Clone(out.Floats()[:nH*hd])
 }
 
 // blkInputs builds q and f16 K/V; peaked plants a sink-like key (position 0) and a few strong keys, so the online
@@ -310,7 +310,7 @@ func TestAttnFABlkSelection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("load %s: %v", path, err)
 		}
-		r, err := buildResident(m)
+		r, err := buildResident(m, metalCtxPlan{})
 		if err != nil {
 			t.Fatalf("resident: %v", err)
 		}
@@ -475,7 +475,7 @@ func TestKVPages_fusedKernelsReadTheTable(t *testing.T) {
 				if err := e.Err(); err != nil {
 					t.Fatal(err)
 				}
-				return append([]float32(nil), partial.Floats()...)
+				return slices.Clone(partial.Floats())
 			}
 			inOrder, scrambled := []uint32{1, 2, 3, 4, 5, 6}, []uint32{6, 3, 5, 1, 4, 2}
 			differ := func(a, b []float32) int {
@@ -537,7 +537,7 @@ func TestKVPages_fusedAttentionDepthThroughTheTable(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer m.Close()
-				r, err := buildResident(m)
+				r, err := buildResident(m, metalCtxPlan{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -556,7 +556,7 @@ func TestKVPages_fusedAttentionDepthThroughTheTable(t *testing.T) {
 					for pos := range depth {
 						l := r.ForwardEmb(mc3Emb(r, (pos*7+s*13+1)%r.V), pos)
 						if pos >= attnFADepthFloor {
-							out = append(out, append([]float32(nil), l...))
+							out = append(out, slices.Clone(l))
 						}
 					}
 				}
@@ -566,7 +566,7 @@ func TestKVPages_fusedAttentionDepthThroughTheTable(t *testing.T) {
 					if err := r.useKVSlot(q.slot); err != nil {
 						t.Fatal(err)
 					}
-					decoded[q.slot] = append([]float32(nil), r.ForwardEmb(q.emb, q.pos)...)
+					decoded[q.slot] = slices.Clone(r.ForwardEmb(q.emb, q.pos))
 				}
 				for m, l := range mc3Step(t, r, seqs) {
 					for j := range l {
@@ -574,7 +574,7 @@ func TestKVPages_fusedAttentionDepthThroughTheTable(t *testing.T) {
 							t.Fatalf("scrambled %v: step row %d logit %d is %v, its slot's decode %v", scramble, m, j, l[j], decoded[seqs[m].slot][j])
 						}
 					}
-					out = append(out, append([]float32(nil), l...))
+					out = append(out, slices.Clone(l))
 				}
 				return out
 			}
@@ -674,7 +674,7 @@ func TestAttentionKernels_tiledPathReadsTheTable(t *testing.T) {
 				if err := e.Err(); err != nil {
 					t.Fatal(err)
 				}
-				got := append([]float32(nil), out.Floats()[:nH*hd]...)
+				got := slices.Clone(out.Floats()[:nH*hd])
 				d.ReleaseAll() // this run's buffers; the next allocates its own
 				return got
 			}
@@ -798,5 +798,84 @@ func TestKVPages_tiledRowsPastTheTileBound(t *testing.T) {
 				t.Errorf("%d logits differ between scrambled and in-order blocks", n)
 			}
 		})
+	}
+}
+
+// TestFlashDecodeHD96_metalSelection builds the MC3 fixture at an MHA head-dim-96 geometry and checks which builds let every layer
+// take attention_fa past the floor: the option chosen at any context; the option as the caller's default only while the resident's
+// context cap is at most metalHD96DefaultMaxCtx (on at 4,096, off at 4,097); an explicit =false never. A head-dim-64 layer (G = 7)
+// takes the lane the same with the option on or off. The partial buffer is sized whenever the option is set.
+func TestFlashDecodeHD96_metalSelection(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		hd, ctx       int
+		opt, dflt, on bool
+	}{
+		{"hd96 not given", 96, 4096, false, false, false},
+		{"hd96 chosen at 4096", 96, 4096, true, false, true},
+		{"hd96 chosen at 8192", 96, 8192, true, false, true},
+		{"hd96 default at 4096", 96, 4096, true, true, true},
+		{"hd96 default at 4097", 96, 4097, true, true, false},
+		{"hd96 =false at 4096", 96, 4096, false, false, false},
+		{"hd64 option on", 64, 4096, true, false, true},
+		{"hd64 option off", 64, 4096, false, false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			prevW, prevO, prevD := mc3FixtureWriter, mc3TestHD96, mc3TestHD96Default
+			defer func() { mc3FixtureWriter, mc3TestHD96, mc3TestHD96Default = prevW, prevO, prevD }()
+			heads, kv := 4, 4
+			if c.hd == 64 {
+				heads, kv = 14, 2
+			}
+			mc3FixtureWriter = func(t *testing.T, maxPositions int) string {
+				return writeMC3FixtureGeom(t, maxPositions, heads, kv, c.hd)
+			}
+			mc3TestHD96, mc3TestHD96Default = c.opt, c.dflt
+			_, r := mc3FixtureResident(t, 2, c.ctx)
+			if g := r.layers[0].geom; g.hd != c.hd {
+				t.Fatalf("fixture head dim %d, want %d", g.hd, c.hd)
+			}
+			if c.hd == 96 && c.ctx > metalHD96DefaultMaxCtx != (r.ctxCap > metalHD96DefaultMaxCtx) {
+				t.Fatalf("resident context cap %d at ctx %d: the case does not test the side of %d it names", r.ctxCap, c.ctx, metalHD96DefaultMaxCtx)
+			}
+			if c.hd == 96 && (r.attnFAPartial != (Buffer{})) != c.opt {
+				t.Fatalf("partial buffer allocated = %v, want %v (sized whenever the option is set)", r.attnFAPartial != (Buffer{}), c.opt)
+			}
+			r.setPosAheadForTest(attnFADepthFloor + 10)
+			for l := range r.nL {
+				if got := r.canUseAttnFA(l); got != c.on {
+					t.Fatalf("layer %d: canUseAttnFA at %d keys, context cap %d = %v, want %v", l, r.curNKeys, r.ctxCap, got, c.on)
+				}
+			}
+			if c.on && c.hd == 96 && r.attnFABlkSplit != attnFABlkSplit {
+				t.Fatalf("hd-96 lane on the split %d, want the block split %d", r.attnFABlkSplit, attnFABlkSplit)
+			}
+		})
+	}
+}
+
+// TestAttnFAHeadDimOK_hd96: an hd = 96 layer takes attention_fa only at G = 1 and only under Options.FlashDecodeHD96; the head dims
+// that took it before are unchanged by the option.
+func TestAttnFAHeadDimOK_hd96(t *testing.T) {
+	for _, c := range []struct {
+		hd, nH, nKV int
+		hd96, want  bool
+	}{
+		{96, 32, 32, true, true},
+		{96, 32, 32, false, false},
+		{96, 32, 16, true, false}, // G = 2: no instantiation
+		{96, 32, 0, true, false},
+		{128, 32, 8, false, true},
+		{128, 32, 8, true, true},
+		{64, 14, 2, false, attnFABlk64On},
+		{64, 14, 2, true, attnFABlk64On},
+		{80, 32, 32, true, false},
+	} {
+		if got := attnFAHeadDimOK(c.hd, c.nH, c.nKV, c.hd96); got != c.want {
+			t.Errorf("attnFAHeadDimOK(hd=%d, nH=%d, nKV=%d, hd96=%v) = %v, want %v", c.hd, c.nH, c.nKV, c.hd96, got, c.want)
+		}
+		if got := attnFAPartialFloats(c.hd, c.nH, c.nKV, c.hd96) > 0; got != (c.want && attnFAGroupOK(c.nH, c.nKV)) {
+			t.Errorf("attnFAPartialFloats(hd=%d, nH=%d, nKV=%d, hd96=%v) > 0 = %v, want %v", c.hd, c.nH, c.nKV, c.hd96, got, c.want)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,7 +36,7 @@ func fitQueryAt(path string, opts Options, read func() int64) (FitAnswer, error)
 		}
 		d := decideGIWFitAt(cfg, opts, read)
 		a := FitAnswer{Guard: "giw", Fits: d.err == nil, Ctx: d.ctx, CtxPinned: d.pinned, CtxCapped: d.pinCtx > 0,
-			MaxCtx: cfg.MaxPositions, NeedBytes: d.need, BudgetBytes: d.budget, KVBytes: max(d.need-d.pinnedExperts-prefillAttnScratchBudget, 0), PinnedExpertBytes: d.pinnedExperts, AvailBytes: d.avail}
+			MaxCtx: cfg.MaxPositions, NeedBytes: d.need, BudgetBytes: d.budget, KVBytes: max(d.need-d.pinnedExperts-cpuengine.PrefillAttnScratchBudget, 0), PinnedExpertBytes: d.pinnedExperts, AvailBytes: d.avail}
 		if !d.known {
 			a.Unpriced = unpricedReason(opts, cfg != nil)
 			a.KVBytes = 0
@@ -140,8 +141,7 @@ func PlanResidentLoad(path string, opts Options) (p ResidentPrice, why string, e
 		return ResidentPrice{}, m.be.Name() + " decides its residency only by building it", nil
 	}
 	if p, err = pr.PriceResident(m); err != nil {
-		var d *ResidentDeclineError
-		if errors.As(err, &d) {
+		if d, ok := errors.AsType[*ResidentDeclineError](err); ok {
 			return ResidentPrice{}, d.Reason, nil
 		}
 		return ResidentPrice{}, err.Error(), nil
@@ -175,13 +175,13 @@ func readGIWConfig(path string) (*Config, string, error) {
 	}
 	var cfg Config
 	if err := json.Unmarshal(cfgJSON, &cfg); err != nil {
-		return nil, "", &SerializeError{"config json: " + err.Error()}
+		return nil, "", &SerializeError{Reason: "config json: " + err.Error()}
 	}
-	if r.opensCopiedF32() { // a load refuses it, so fit does not say it fits
+	if r.OpensCopiedF32() { // a load refuses it, so fit does not say it fits
 		return nil, "", fmt.Errorf("%s: %w", filepath.Base(path), errCopiedF32Bundle)
 	}
 	if _, _, err := resolveArchitecture(&cfg); err != nil {
-		return nil, "", &SerializeError{"arch: " + err.Error()}
+		return nil, "", &SerializeError{Reason: "arch: " + err.Error()}
 	}
 	return &cfg, baked, nil
 }

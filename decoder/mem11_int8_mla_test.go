@@ -12,6 +12,8 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -23,10 +25,7 @@ const mlaMainF32Hash uint64 = 0xbd704d523f8878ff
 // mlaLoad loads path at quant, with MLA's f32 projections kept when keepF32 (the f32 arm, and the plant's control).
 func mlaLoad(t *testing.T, path, quant string, keepF32 bool) *Model {
 	t.Helper()
-	prev := mlaInt8ForTest
-	mlaInt8ForTest = !keepF32
-	defer func() { mlaInt8ForTest = prev }()
-	m, err := Load(path, Options{Quant: quant, ResidentContext: 64})
+	m, err := Load(path, Options{Quant: quant, ResidentContext: 64, seams: &loadSeams{MLAInt8: !keepF32}})
 	if err != nil {
 		t.Fatalf("load %s at %q (f32 MLA %v): %v", path, quant, keepF32, err)
 	}
@@ -35,7 +34,7 @@ func mlaLoad(t *testing.T, path, quant string, keepF32 bool) *Model {
 }
 
 // mlaPairs is each int8-able projection's f32 (from the f32 arm) and int8 (from the int8 arm), with its shape.
-func mlaPairs(ref, got *mlaWeights) []struct {
+func mlaPairs(ref, got *archparts.MLAWeights) []struct {
 	name string
 	f    []float32
 	q    *linalg.WeightMat
@@ -44,7 +43,7 @@ func mlaPairs(ref, got *mlaWeights) []struct {
 		name string
 		f    []float32
 		q    *linalg.WeightMat
-	}{{"q_a", ref.qAProj, &got.qAQ}, {"q_b", ref.qBProj, &got.qBQ}, {"q", ref.qProj, &got.qQ}, {"kv_a", ref.kvAProj, &got.kvAQ}, {"o", ref.oProj, &got.oQ}}
+	}{{"q_a", ref.QAProj, &got.QAQ}, {"q_b", ref.QBProj, &got.QBQ}, {"q", ref.QProj, &got.QQ}, {"kv_a", ref.KVAProj, &got.KVAQ}, {"o", ref.OProj, &got.OQ}}
 }
 
 // TestMEM11_mlaInt8Holding is I8M-G1 and I8M-G2's host half: on
@@ -52,6 +51,7 @@ func mlaPairs(ref, got *mlaWeights) []struct {
 // logits unchanged from main's, ResidentWeightBytes falls by exactly the difference, and the int8 codes and scales, and a bundle
 // round trip's, equal linalg.QuantizeInt8 of the f32 arm's projections.
 func TestMEM11_mlaInt8Holding(t *testing.T) {
+	t.Parallel()
 	const dir = "../testdata/deepseek-tiny"
 	f32 := mlaLoad(t, dir, "", false)
 	_, _, _, _, _, _, vocab := f32.Dims()
@@ -83,12 +83,12 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 		var saved int64
 		layers := 0
 		for l := range got.w.Layers {
-			rm, gm, bm := ref.w.Layers[l].mla, got.w.Layers[l].mla, back.Layers[l].mla
+			rm, gm, bm := ref.w.Layers[l].MLA, got.w.Layers[l].MLA, back.Layers[l].MLA
 			if gm == nil {
 				continue
 			}
 			layers++
-			if gm.kvBProj == nil || !slices.Equal(gm.kvBProj, rm.kvBProj) {
+			if gm.KVBProj == nil || !slices.Equal(gm.KVBProj, rm.KVBProj) {
 				t.Errorf("%s layer %d: kv-B is not the f32 kv-B", quant, l)
 			}
 			for _, p := range mlaPairs(rm, gm) {
@@ -109,7 +109,7 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 						t.Errorf("%s layer %d %s (%s): not linalg.QuantizeInt8 of the f32", quant, l, p.name, []string{"load", "bundle"}[i])
 					}
 				}
-				saved += f32SliceBytes(p.f) - wmBytes(p.q)
+				saved += memprice.F32SliceBytes(p.f) - wmBytes(p.q)
 			}
 		}
 		rb, gb := ref.ResidentWeightBytes(), got.ResidentWeightBytes()
@@ -123,6 +123,7 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 // TestMEM11_mlaInt8FidelityTiny is I8M-G3: deepseek-tiny at int4, the int8-MLA CPU against the f32-MLA CPU, 32 steps of greedy
 // lockstep (B27's instrument), min logit cosine >= 0.999 from position 2 and argmax agreement >= 30/32.
 func TestMEM11_mlaInt8FidelityTiny(t *testing.T) {
+	t.Parallel()
 	ref := mlaLoad(t, "../testdata/deepseek-tiny", "int4", true)
 	got := mlaLoad(t, "../testdata/deepseek-tiny", "int4", false)
 	_, _, _, _, _, _, vocab := ref.Dims()
@@ -145,7 +146,7 @@ func TestMEM11_mlaInt8FidelitySlice(t *testing.T) {
 		t.Skipf("no slice at %s", path)
 	}
 	ref, got := mlaLoad(t, path, "int4", true), mlaLoad(t, path, "int4", false)
-	if got.w.Layers[0].mla.qQ.Rows() == 0 {
+	if got.w.Layers[0].MLA.QQ.Rows() == 0 {
 		t.Fatal("the int8 arm's layer 0 holds no int8 q projection")
 	}
 	minCos, agree := b27Lockstep(t, ref, got, []int{1, 17, 113, 29, 71, 5}, 32)

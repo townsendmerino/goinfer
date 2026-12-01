@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,6 +69,7 @@ func stddev(xs []float64) float64 {
 }
 
 func TestDefaultVerifyWidth_sweep(t *testing.T) {
+	testgate.RequireMeasure(t)
 	testgate.RequireHeavy(t)
 	tgt := os.Getenv("GOINFER_CUDA_MODEL")
 	if tgt == "" {
@@ -114,7 +115,7 @@ func TestDefaultVerifyWidth_sweep(t *testing.T) {
 		for k := range widthSweepSuites {
 			suites = append(suites, k)
 		}
-		sort.Strings(suites)
+		slices.Sort(suites)
 
 		for _, suite := range suites {
 			// tok/s per width, pooled over prompts x repeats

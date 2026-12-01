@@ -165,7 +165,7 @@ every repeat, decaying to a 1-token reply, with `gen.Err()` nil throughout. The 
 `TestPagerDeterminism/reuse-on` FAILS and `/reuse-off` (`GOINFER_NO_RESIDENT_REUSE=1`) PASSES 5/5
 byte-identical, on the same load, same box.
 
-`residentReuseLen` (`decoder/resident_reuse.go`) gates only on the env flag and the token-id
+`residentReuseLen` (`internal/runtime/residency/reuse.go`) gates only on the env flag and the token-id
 match — there is **no recurrent-state exclusion**, though the rest of the tree already refuses this
 family for exactly this reason (`decoder/deltanet.go`: the conv ring and matrix state are "NOT
 position-truncatable (why qwen3_5_moe falls back from prefix reuse / speculative)"; `decoder/forwardn.go`'s
@@ -1279,7 +1279,7 @@ so the instrument was built and never wired. Raw `docs/measurements/g31-cprime-r
 
 | | 30 slots (48 req) | 16 slots | ratio |
 |---|---|---|---|
-| **stall** (the `Sync` at `backend/cuda/resident.go:cudaResident.loadRoutedExperts`) | 15 ms (**0.4%**) | 15 ms (**0.3%**) | 1.00 |
+| **stall** (the `Sync` at `backend/cuda/resident_cache.go:cudaResident.loadRoutedExperts`) | 15 ms (**0.4%**) | 15 ms (**0.3%**) | 1.00 |
 | **host** (slot bookkeeping) | 107 ms (2.7%) | 108 ms (2.0%) | 1.01 |
 | **dma** (expert transfers) | 1.808 s (**45.1%**) | 3.227 s (**59.9%**) | **1.785** |
 | misses | 5229 | 9316 | **1.782** |

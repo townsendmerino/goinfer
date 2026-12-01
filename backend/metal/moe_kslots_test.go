@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -29,7 +30,7 @@ func TestMoEKSlots_bitIdentical(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	defer m.Close()
-	r, err := buildResident(m)
+	r, err := buildResident(m, metalCtxPlan{})
 	if err != nil {
 		t.Fatalf("resident: %v", err)
 	}
@@ -45,7 +46,7 @@ func TestMoEKSlots_bitIdentical(t *testing.T) {
 		r.stopExec()
 		var out [][]float32
 		for pos, tok := range ids {
-			out = append(out, append([]float32(nil), r.Forward(tok, pos)...))
+			out = append(out, slices.Clone(r.Forward(tok, pos)))
 		}
 		return out
 	}

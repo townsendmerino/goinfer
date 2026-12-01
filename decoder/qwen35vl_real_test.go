@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 
@@ -57,7 +58,7 @@ func qwen35VLRealG2(t *testing.T, ckpt, dir string) {
 		t.Fatalf("Load: %v", err)
 	}
 	defer m.Close()
-	if a := m.w.arch; a.Name != "qwen3_5" || len(a.MRopeSection) != 3 {
+	if a := m.w.Arch; a.Name != "qwen3_5" || len(a.MRopeSection) != 3 {
 		t.Fatalf("arch %q mrope %v", a.Name, a.MRopeSection)
 	}
 
@@ -107,7 +108,7 @@ func qwen35VLRealG2(t *testing.T, ckpt, dir string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			hidden := m.w.arch.HiddenDim
+			hidden := m.w.Arch.HiddenDim
 			if len(feats) != g.NImageTokens*hidden {
 				t.Fatalf("tower emitted %d floats, want %d", len(feats), g.NImageTokens*hidden)
 			}
@@ -117,8 +118,8 @@ func qwen35VLRealG2(t *testing.T, ckpt, dir string) {
 				t.Fatalf("image_features worst-row cosine %.9f < 0.9999", fc)
 			}
 			// Stage: positions.
-			pos, _ := mropePositions(g.InputIDs, g.ImageToken, g.GridTHW, pp.MergeSize)
-			if d := mropeDelta(pos, len(g.InputIDs)); d != g.RopeDelta {
+			pos, _ := rope.MRoPEPositions(g.InputIDs, g.ImageToken, g.GridTHW, pp.MergeSize)
+			if d := rope.MRoPEDelta(pos, len(g.InputIDs)); d != g.RopeDelta {
 				t.Fatalf("mropeDelta %d, HF %d", d, g.RopeDelta)
 			}
 

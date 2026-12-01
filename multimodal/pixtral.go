@@ -8,10 +8,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/internal/vision"
+	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
 // Ministral 3's image path:
@@ -119,21 +120,21 @@ func PixtralPreprocess(data []byte, c PixtralPreprocessConfig) ([]float32, int, 
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("pixtral: decode image header: %w", err)
 	}
-	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 {
+	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 || int64(ic.Width)*int64(ic.Height) > visionMaxInputPixels {
 		return nil, 0, 0, fmt.Errorf("pixtral: image %dx%d out of range", ic.Width, ic.Height)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("pixtral: decode image: %w", err)
 	}
-	h, w := ic.Height, ic.Width
-	rgb := qwenExtractRGB(img, h, w)
-	src := make([]uint8, len(rgb))
-	for i, v := range rgb {
-		src[i] = uint8(v)
+	b := img.Bounds()
+	h, w := b.Dy(), b.Dx()
+	if h <= 0 || w <= 0 || int64(w)*int64(h) > visionMaxInputPixels {
+		return nil, 0, 0, fmt.Errorf("pixtral: decoded image %dx%d out of range", w, h)
 	}
+	src := extractRGB[uint8](img, h, w)
 	th, tw := PixtralResizeTarget(h, w, c)
-	res := vision.ResizeBicubicAA(src, h, w, th, tw) // torchvision's antialiased bicubic on uint8, as HF's fast processor
+	res := imgproc.ResizeBicubicAA(src, h, w, th, tw) // torchvision's antialiased bicubic on uint8, as HF's fast processor
 	out := make([]float32, 3*th*tw)
 	for y := range th {
 		for x := range tw {
@@ -224,7 +225,7 @@ func LoadPixtralProjector(dir string) (*PixtralProjector, error) {
 		}
 		var v []float32
 		v, err = st.TensorF32("multi_modal_projector."+name, want...)
-		return append([]float32(nil), v...)
+		return slices.Clone(v)
 	}
 	p.normW = get("norm.weight", vh)
 	p.mergeW = get("patch_merger.merging_layer.weight", vh, vh*mm)
@@ -251,7 +252,7 @@ func (p *PixtralProjector) Forward(hidden []float32, grids [][2]int) ([]float32,
 // merger's, linear_1's (before the GELU) and linear_2's.
 func (p *PixtralProjector) ForwardStages(hidden []float32, grids [][2]int) ([][]float32, error) {
 	var st [][]float32
-	_, err := p.forward(hidden, grids, func(x []float32) { st = append(st, append([]float32(nil), x...)) })
+	_, err := p.forward(hidden, grids, func(x []float32) { st = append(st, slices.Clone(x)) })
 	return st, err
 }
 

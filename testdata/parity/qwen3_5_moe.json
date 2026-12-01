@@ -7,16 +7,19 @@
     "deltanet"
   ],
   "own": [
-    "decoder/forward_qwen35.go",
-    "decoder/gguf_qwen35.go",
-    "decoder/arch_qwen3_5_moe.go",
+    "internal/runtime/cpuengine/forward_qwen35.go",
+    "internal/runtime/wbuild/gguf_qwen35.go",
+    "internal/runtime/families/arch_qwen3_5_moe.go",
     "decoder/generate_vl_qwen35.go",
-    "decoder/gguf_build_qwen35.go"
+    "internal/runtime/vlprep/guards.go",
+    "internal/runtime/vlprep/qwen35.go",
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_qwen35.go"
   ],
   "programs": [
     "testdata/qwen35-tiny"
   ],
-  "deps_hash": "sha256:1f0d76deef4f8824695236d465abd6572e9027060a28c0a0f1f48c2279311257",
+  "deps_hash": "sha256:05a3b9e6e9e17f38408f5e9e394705986398952e43ac839db4664ee55c2b3b18",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

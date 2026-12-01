@@ -7,7 +7,7 @@
 // flips borderline top-k router choices at a few positions" as an INFERENCE about the outlier steps. This test measures it.
 //
 // THE PREDICTION, stated before the run so it can fail. Both containers are teacher-forced through the same 80 steps; every
-// moeMLP call's top-k selection is recorded on each side (moeSelTrace, the existing seam). If routing flips are the
+// moeMLP call's top-k selection is recorded on each side (cpuengine.MoESelTrace, the existing seam). If routing flips are the
 // mechanism:
 //
 //  1. the steps with the LOWEST logit cosine carry the MOST flipped layers, and
@@ -22,13 +22,14 @@
 package decoder
 
 import (
+	"cmp"
 	"encoding/json"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"os"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
-	"sort"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -73,7 +74,7 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 			m.Close()
 			debug.FreeOSMemory()
 		}()
-		nL := m.w.arch.NumLayers
+		nL := m.w.Arch.NumLayers
 		var logits [][]float32
 		var sel [][][]int
 		for pi := range man.Prompts {
@@ -90,10 +91,10 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 				// every layer of this family carries a routed FFN, so one token is nL calls in
 				// layer order. (Arming it across the prefill would make the index arithmetic
 				// depend on prompt length, which is the kind of bookkeeping that quietly slips.)
-				moeSelTrace = make([][]int, 0, nL)
+				cpuengine.MoESelTrace = make([][]int, 0, nL)
 				lg, ferr := m.forward(cur, cache)
-				step := moeSelTrace
-				moeSelTrace = nil
+				step := cpuengine.MoESelTrace
+				cpuengine.MoESelTrace = nil
 				if ferr != nil {
 					t.Fatalf("%s prompt %d step %d: %v", label, pi, s, ferr)
 				}
@@ -101,7 +102,7 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 					t.Fatalf("%s prompt %d step %d: %d router calls, want %d (one per layer)",
 						label, pi, s, len(step), nL)
 				}
-				logits = append(logits, append([]float32(nil), lg...))
+				logits = append(logits, slices.Clone(lg))
 				sel = append(sel, step)
 				cur = p.GenIDs[s]
 			}
@@ -124,10 +125,10 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 	for s := range refL {
 		st := stepStat{step: s, cos: cosineFull(gotL[s], refL[s]), firstFlipLayer: -1}
 		for l := range nL {
-			a := append([]int(nil), refSel[s][l]...)
-			b := append([]int(nil), gotSel[s][l]...)
-			sort.Ints(a)
-			sort.Ints(b) // the SET, not the order: a reordered top-k is the same experts
+			a := slices.Clone(refSel[s][l])
+			b := slices.Clone(gotSel[s][l])
+			slices.Sort(a)
+			slices.Sort(b) // the SET, not the order: a reordered top-k is the same experts
 			if !slices.Equal(a, b) {
 				st.flips++
 				if st.firstFlipLayer < 0 {
@@ -143,7 +144,7 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 	}
 
 	worst := slices.Clone(stats)
-	sort.Slice(worst, func(i, j int) bool { return worst[i].cos < worst[j].cos })
+	slices.SortFunc(worst, func(a, b stepStat) int { return cmp.Compare(a.cos, b.cos) })
 	t.Logf("=== %d steps, %d layers each; %d steps with ZERO flipped layers; %d flipped (step,layer) pairs total ===",
 		len(stats), nL, zero, totalFlips)
 	t.Logf("--- the 10 WORST steps by logit cosine ---")
@@ -153,7 +154,7 @@ func TestQwen35GGUF_routeFlipAtOutlier(t *testing.T) {
 			w.step, w.cos, w.flips, nL, w.firstFlipLayer)
 	}
 	byFlips := slices.Clone(stats)
-	sort.Slice(byFlips, func(i, j int) bool { return byFlips[i].flips > byFlips[j].flips })
+	slices.SortFunc(byFlips, func(a, b stepStat) int { return cmp.Compare(b.flips, a.flips) })
 	t.Logf("--- the 10 steps with the MOST flipped layers ---")
 	for i := 0; i < 10 && i < len(byFlips); i++ {
 		b := byFlips[i]

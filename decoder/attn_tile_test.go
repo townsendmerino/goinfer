@@ -8,7 +8,7 @@ import (
 // The head-worker pool is sized from the GLOBAL key count and the row tile is computed from the PER-LAYER one.
 // forwardLayersN sizes the pool once, from maxKeys = startPos+K, on the premise that nKeys is the same for every
 // layer. A LOCAL (sliding-window) layer whose ring has wrapped assembles a SHORTER window (nKeys = W-1+K) and
-// attendOneHead recomputes its row tile from that. attnRowTile is INVERSE in nKeys, so a shorter window yields a
+// kvAttend.oneHead recomputes its row tile from that. attnRowTile is INVERSE in nKeys, so a shorter window yields a
 // LARGER tile than the slot's qh holds and the Q gather slices past its length (an unrecovered panic, in a
 // worker goroutine on the fan-out arm and the Generate goroutine on the serial one).
 //
@@ -30,19 +30,19 @@ func TestAttnTile_ringLayerDoesNotOutgrowThePoolSlot(t *testing.T) {
 	arch := ringTestArch(nH, nKV, hd, W, func(int) bool { return false }) // all local
 
 	ring := NewKVCache(1, nKV, hd, W, startPos+K, nil)
-	ring.enableRings(W, arch.isGlobalLayer)
+	ring.c.EnableRings(W, arch.IsGlobalLayer)
 	rng := rand.New(rand.NewSource(41))
 
 	// Turn 1: fill the ring past its window, so the assembled window is shorter than maxKeys.
 	hist := randVec(rng, startPos*kvDim)
-	ring.commitBatch(0, 0, startPos, hist, hist)
-	ring.advanceTo(startPos)
+	ring.c.CommitBatch(0, 0, startPos, hist, hist)
+	ring.c.AdvanceTo(startPos)
 
 	// Turn 2: a long divergent suffix — the batched prefill of K new positions.
 	k, v, q := randVec(rng, K*kvDim), randVec(rng, K*kvDim), randVec(rng, K*qDim)
 	alk := make([]float32, maxKeys*kvDim)
 	alv := make([]float32, maxKeys*kvDim)
-	base, nRows := ring.batchReadLocal(0, startPos, K, k, v, alk, alv)
+	base, nRows := ring.c.BatchReadLocal(0, startPos, K, k, v, alk, alv)
 	if nRows >= maxKeys {
 		t.Fatalf("the premise broke: the ring window is %d rows, not shorter than maxKeys %d — "+
 			"the ring has not wrapped, so this is a cold-prefill shape", nRows, maxKeys)
@@ -89,16 +89,16 @@ func TestAttnTile_ringLayerDoesNotOutgrowThePoolSlot_acc64(t *testing.T) {
 	arch := ringTestArch(nH, nKV, hd, W, func(int) bool { return false })
 
 	ring := NewKVCache(1, nKV, hd, W, startPos+K, nil)
-	ring.enableRings(W, arch.isGlobalLayer)
+	ring.c.EnableRings(W, arch.IsGlobalLayer)
 	rng := rand.New(rand.NewSource(42))
 	hist := randVec(rng, startPos*kvDim)
-	ring.commitBatch(0, 0, startPos, hist, hist)
-	ring.advanceTo(startPos)
+	ring.c.CommitBatch(0, 0, startPos, hist, hist)
+	ring.c.AdvanceTo(startPos)
 
 	k, v, q := randVec(rng, K*kvDim), randVec(rng, K*kvDim), randVec(rng, K*qDim)
 	alk := make([]float32, maxKeys*kvDim)
 	alv := make([]float32, maxKeys*kvDim)
-	base, nRows := ring.batchReadLocal(0, startPos, K, k, v, alk, alv)
+	base, nRows := ring.c.BatchReadLocal(0, startPos, K, k, v, alk, alv)
 	// wantFused=false: this call passes useAcc64=true, which needs `scores` (MatmulQKAcc64 writes
 	// into it) even though fusedOK would otherwise be false anyway for a different reason (useAcc64).
 	pool := newHeadWorkerPool(1, K, maxKeys, hd, false)

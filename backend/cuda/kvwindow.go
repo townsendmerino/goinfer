@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -38,7 +39,7 @@ var kvWindowRollbackMax = 1024
 // that use it. It engages only when the option is on, some layer is a windowed attention layer, and the context is longer than a
 // window plus its slack (below that a layer would hold the whole context anyway). Every windowed layer shares one window
 // (SlidingWindow), so one base per slot serves them all.
-func (r *cudaResident) kvWindowSetup(m *decoder.Model) {
+func (r *cudaResident) kvWindowSetup(m residentModel) {
 	r.kvWin, r.kvWindow = false, 0
 	if !m.ResidentWindowedKV() {
 		return
@@ -275,9 +276,9 @@ func (r *cudaResident) kvEnsureSlot(s, p0, n int) error {
 func kvWindowNextBase(base, p0, n, window, capN, rollback int) (from, to int, err error) {
 	from, newBase, low, st := decoder.KVWindowNextBase(base, p0, n, window, capN, rollback)
 	switch st {
-	case decoder.KVWindowStepBelowBase:
+	case kvmgr.WindowStepBelowBase:
 		return from, from, fmt.Errorf("cuda: windowed KV: position %d needs history from position %d but this slot holds only from %d (a reuse or rollback past the window slack; the caller must prefill from the reusable prefix, ReusableKV)", p0, low, from)
-	case decoder.KVWindowStepOverCap:
+	case kvmgr.WindowStepOverCap:
 		return from, from, fmt.Errorf("cuda: windowed KV: %d rows at position %d need %d positions, past the %d the layers hold (window %d + slack %d): write fewer rows per pass", n, p0, p0+n-newBase, capN, window, capN-window)
 	}
 	return from, newBase, nil
@@ -327,4 +328,14 @@ func (r *cudaResident) uploadKVWindowed(layer, base int, keys, vals []float32) (
 	}
 	r.kvBases[r.kvSlot] = start
 	return keys, vals
+}
+
+// kvWindowState is cudaResident's windowed KV (kvwindow.go).
+type kvWindowState struct {
+	// Windowed KV (kvwindow.go): kvWin is set when some layers hold window+slack positions. kvBases[s] is the first position slot s's
+	// windowed layers hold.
+	kvWin    bool
+	kvWindow int
+	kvSlack  int // positions a windowed layer holds beyond its window: kvWindowSlack, raised by kvGrantRollback
+	kvBases  []int
 }

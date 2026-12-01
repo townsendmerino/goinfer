@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"slices"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -43,28 +45,28 @@ func TestGemma12_forwardParity(t *testing.T) {
 				t.Fatalf("Load: %v", err)
 			}
 			defer m.Close()
-			a := m.w.arch
+			a := m.w.Arch
 			if tc.file != "" { // the GGUF load must derive what the HF config states
 				st, err := Load("../testdata/"+tc.name+"-tiny", Options{})
 				if err != nil {
 					t.Fatal(err)
 				}
-				b := st.w.arch
+				b := st.w.Arch
 				st.Close()
 				if a.AttnScale != b.AttnScale || a.SlidingWindow != b.SlidingWindow || a.AttnLogitSoftcap != b.AttnLogitSoftcap ||
 					a.FinalLogitSoftcap != b.FinalLogitSoftcap || a.NumKVHeads != b.NumKVHeads || a.HeadDim != b.HeadDim {
 					t.Fatalf("GGUF arch %+v differs from the safetensors one %+v", a, b)
 				}
 				for i := range a.NumLayers {
-					if a.isGlobalLayer(i) != b.isGlobalLayer(i) {
-						t.Fatalf("layer %d: GGUF global %v, safetensors %v", i, a.isGlobalLayer(i), b.isGlobalLayer(i))
+					if a.IsGlobalLayer(i) != b.IsGlobalLayer(i) {
+						t.Fatalf("layer %d: GGUF global %v, safetensors %v", i, a.IsGlobalLayer(i), b.IsGlobalLayer(i))
 					}
 				}
 			}
 			if a.Name != tc.arch || !a.RMSAddOne || a.EmbedScale != 8 || !a.TiedLMHead || a.QKNorm {
 				t.Fatalf("resolved %s: RMSAddOne %v EmbedScale %v Tied %v QKNorm %v", a.Name, a.RMSAddOne, a.EmbedScale, a.TiedLMHead, a.QKNorm)
 			}
-			if (a.NormPlacement == NormSandwich4) != tc.sandw || (a.AttnLogitSoftcap == 5 && a.FinalLogitSoftcap == 3) != tc.softcap {
+			if (a.NormPlacement == darch.NormSandwich4) != tc.sandw || (a.AttnLogitSoftcap == 5 && a.FinalLogitSoftcap == 3) != tc.softcap {
 				t.Fatalf("%s: placement %v softcaps %v/%v", a.Name, a.NormPlacement, a.AttnLogitSoftcap, a.FinalLogitSoftcap)
 			}
 			check := func(path string, logits []float32) {
@@ -73,7 +75,7 @@ func TestGemma12_forwardParity(t *testing.T) {
 					t.Errorf("%s: argmax %d, want %d", path, got, g.Argmax)
 				}
 				var maxd float64
-				for _, kv := range append(append([][2]float64(nil), g.TopK...), g.Sample...) {
+				for _, kv := range slices.Concat(g.TopK, g.Sample) {
 					maxd = math.Max(maxd, math.Abs(float64(logits[int(kv[0])])-kv[1]))
 				}
 				cos := fullCosine(t, logits, full)
@@ -111,6 +113,24 @@ func TestGemma12_forwardParity(t *testing.T) {
 				emitParityRow(t, "gemma2", "tiny-golden", "HF f32 eager (gemma2-tiny seeded fixture, sandwich norms + sliding 4 + softcaps 5/3), safetensors and GGUF", 100.0, fullCosine(t, lg, full), fullCosine(t, lg, full))
 			} else {
 				emitParityRow(t, "gemma", "tiny-golden", "HF f32 eager (gemma1-tiny seeded fixture, MQA + (1+w) RMSNorm), safetensors and GGUF", 100.0, fullCosine(t, lg, full), fullCosine(t, lg, full))
+			}
+		})
+	}
+}
+
+// TestAttnSoftcapOff_isPerLoad: the softcap-off seam rides on the load's Options, so two loads running at once, one with it
+// and one without, each keep the cap their own Options asked for.
+func TestAttnSoftcapOff_isPerLoad(t *testing.T) {
+	for _, off := range []bool{false, true, false, true} {
+		t.Run(map[bool]string{false: "capped", true: "off"}[off], func(t *testing.T) {
+			t.Parallel()
+			m, err := Load("../testdata/gemma2-tiny", Options{Backend: "cpu", attnSoftcapOff: off})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			if got := m.BackendView().AttnLogitSoftcap(); (got == 0) != off {
+				t.Errorf("attention softcap %v with attnSoftcapOff=%v", got, off)
 			}
 		})
 	}

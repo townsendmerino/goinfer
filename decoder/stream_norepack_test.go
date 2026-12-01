@@ -6,6 +6,8 @@ import (
 	"os"
 	"sync/atomic"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // TestStreamTranscode_buildsNoDecodeLayout: a transcode offers no tensor to the in-RAM row4 repack, from a safetensors
@@ -13,18 +15,18 @@ import (
 // resident load of the same checkpoint does offer its tensors, so the count is not zero by construction.
 func TestStreamTranscode_buildsNoDecodeLayout(t *testing.T) {
 	var calls atomic.Int64
-	row4RepackCallsForTest = &calls
-	defer func() { row4RepackCallsForTest = nil }()
+	seams := &loadSeams{Row4RepackCalls: &calls}
+	ctx := wbuild.WithLoadSeams(context.Background(), seams)
 	for _, c := range []struct {
 		src    string
 		stream func(src string) error
 	}{
 		{"../testdata/qwen3moe-tiny", func(src string) error {
-			_, err := StreamTranscodeDir(context.Background(), src, io.Discard, "int4", true, GIWTargetCPUArm64, "t")
+			_, err := StreamTranscodeDir(ctx, src, io.Discard, "int4", true, GIWTargetCPUArm64, "t")
 			return err
 		}},
 		{"../testdata/glm-tiny.gguf", func(src string) error {
-			_, err := StreamTranscodeGGUF(context.Background(), src, io.Discard, "int4", true, GIWTargetCPUArm64, "t")
+			_, err := StreamTranscodeGGUF(ctx, src, io.Discard, "int4", true, GIWTargetCPUArm64, "t")
 			return err
 		}},
 	} {
@@ -32,7 +34,7 @@ func TestStreamTranscode_buildsNoDecodeLayout(t *testing.T) {
 			t.Fatalf("%s is a committed fixture: %v", c.src, err)
 		}
 		calls.Store(0)
-		m, err := Load(c.src, Options{Quant: "int4", EmbedInt4: true})
+		m, err := Load(c.src, Options{Quant: "int4", EmbedInt4: true, seams: seams})
 		if err != nil {
 			t.Fatalf("%s: resident load: %v", c.src, err)
 		}

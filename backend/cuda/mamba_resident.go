@@ -39,7 +39,7 @@ func (p *mambaParams) ssmFloats() int { return p.nHeads * p.headDim * p.dState }
 
 // buildMambaParams returns the model's Mamba-2 geometry, or nil for a model with no Mamba layer. Granite-4.0-H and an int8 load decline by name:
 // Granite's embedding and residual multipliers are not folded here, and int8 projections would be re-quantized to int4 without notice.
-func buildMambaParams(m *decoder.Model) (*mambaParams, error) {
+func buildMambaParams(m residentModel) (*mambaParams, error) {
 	bv := m.BackendView()
 	if _, ok := bv.Granite(); ok {
 		return nil, fmt.Errorf("Granite-4.0-H's embedding and residual multipliers are not folded on CUDA; it runs on the CPU")
@@ -65,7 +65,7 @@ func buildMambaParams(m *decoder.Model) (*mambaParams, error) {
 
 // recurrentInt8Load reports whether m was loaded with int8 projections (int8, int8int8, or int4mix's attention), which a Nemotron-H build would run at
 // int4 against the CPU's int8.
-func recurrentInt8Load(m *decoder.Model) bool {
+func recurrentInt8Load(m residentModel) bool {
 	switch m.Quant() {
 	case "int8", "int8int8", "int4mix":
 		return true
@@ -82,7 +82,7 @@ type hostMamba struct {
 
 // packMambaLayer plans layer l's Mamba-2 weights: in_proj [projDim, hidden] and out_proj [hidden, dInner] as per-row int8 (the codes the load holds, or
 // quantized at upload from the f32, the same codes either way), and packs headP = {-exp(aLog) in f64, dtBias, D} per head.
-func packMambaLayer(m *decoder.Model, l, hidden int, p *mambaParams) (hostMamba, error) {
+func packMambaLayer(m residentModel, l, hidden int, p *mambaParams) (hostMamba, error) {
 	bv := m.BackendView()
 	inProj, convW, convB, aLog, dW, dtBias, normW, outProj := bv.Layer(l).GraniteMambaWeights()
 	var inWM, outWM linalg.WeightMat
@@ -200,7 +200,7 @@ func (r *cudaResident) mambaMixer(Ly *cudaLayer) error {
 		gpu.ArgValue(int32(p.dInner/p.normGroups)), gpu.ArgValue(r.eps), gpu.ArgValue(int32(0))); e != nil {
 		return e
 	}
-	if e := r.launch(r.fQ, onecfg(256, 256*4), Arg(r.mbGated), gpu.ArgValue(int32(p.dInner)), Arg(r.mbGq), Arg(r.mbGSc)); e != nil {
+	if e := r.launch(r.fQ, r.actCfg(256, 256*4, p.dInner), Arg(r.mbGated), gpu.ArgValue(int32(p.dInner)), Arg(r.mbGq), Arg(r.mbGSc)); e != nil {
 		return e
 	}
 	return r.doG(Ly.mbOut, r.mbGq, r.mbGSc, nullBias, r.x, 1)
@@ -251,3 +251,11 @@ func (r *cudaResident) recurrent() bool { return r.dnet != nil || r.mamba != nil
 // batchedVerifyOK reports whether ForwardN may run its rows as one weight-stationary pass: batched kernels exist and no recurrent state would have to
 // advance token by token. VerifyPath reports the same answer.
 func (r *cudaResident) batchedVerifyOK() bool { return r.prefillReady && !r.recurrent() }
+
+// mambaState is cudaResident's Mamba-2 mixer and non-gated MLP: parameters, kernels and per-token scratch.
+type mambaState struct {
+	// Mamba-2 mixer and the non-gated MLP (mamba_resident.go): loaded only for Nemotron-H; every other model leaves these zero.
+	mamba                                     *mambaParams
+	mbConvP, mbSSMP, mbGNormP, relu2QuantP    Pipeline
+	mbProj, mbConv, mbY, mbGated, mbGq, mbGSc Buffer
+}

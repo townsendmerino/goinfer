@@ -6,17 +6,20 @@
     "deltanet"
   ],
   "own": [
-    "decoder/forward_qwen35.go",
+    "internal/runtime/cpuengine/forward_qwen35.go",
     "decoder/qwen3_5_test.go",
     "scripts/pin_qwen3_5_forward.py",
-    "decoder/arch_qwen3_5.go",
+    "internal/runtime/families/arch_qwen3_5.go",
     "decoder/generate_vl_qwen35.go",
-    "decoder/gguf_build_qwen35.go"
+    "internal/runtime/vlprep/guards.go",
+    "internal/runtime/vlprep/qwen35.go",
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_qwen35.go"
   ],
   "programs": [
     "testdata/qwen35vl-tiny"
   ],
-  "deps_hash": "sha256:2c1f2d5b4f3a30581535cce1894096b2a6c6073aa5aebaef52b7205257c14417",
+  "deps_hash": "sha256:b8c0f32c1080858f06a9124cd55e9a43a4e5233258ff8de9905c8669e2ba1d4a",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

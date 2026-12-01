@@ -3,10 +3,12 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/specdecode"
 )
 
 // Session couples a KVCache with the token sequence currently materialized in
@@ -73,12 +75,12 @@ func (s *Session) UseAdapter(name string) error {
 	if rt == nil {
 		return fmt.Errorf("decoder: no compute-time adapter %q loaded", name)
 	}
-	s.cache.lora = rt
+	s.cache.setLora(rt)
 	return nil
 }
 
 // ClearAdapter reverts this session to the base (merged/no-adapter) projections.
-func (s *Session) ClearAdapter() { s.cache.lora = nil }
+func (s *Session) ClearAdapter() { s.cache.setLora(nil) }
 
 // Reset drops all cached KV, returning the session to empty without freeing the
 // backing arrays (so the next generation re-grows into them).
@@ -151,7 +153,7 @@ func (s *Session) Generate(ctx context.Context, prompt []int, maxTokens int, sp 
 	// After prefill the cache holds the whole prompt; commit appends each generated token as its
 	// forward lands it in the cache, so seq mirrors the cache exactly — including a clean rollback
 	// if a forward errors mid-stream.
-	seq := append([]int(nil), prompt...)
+	seq := slices.Clone(prompt)
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {
@@ -188,7 +190,7 @@ func (s *Session) GenerateNgramSpeculativeAdaptive(ctx context.Context, prompt [
 	if ad.Theta <= 0 { // unset by the caller: take this model's measured verify cost
 		ad.Theta = s.m.verifyTheta()
 	}
-	ad.ensure()
+	specdecode.EnsureAdaptive(ad)
 	if ad.Theta >= 1 {
 		// Theta >= 1 means Depth() would always return 0 (see Model.GenerateNgramSpeculativeAdaptive), so every round would pay
 		// to draft and verify nothing: run plain Session.Generate, which reuses the warm prefix the same way.
@@ -219,7 +221,7 @@ func (s *Session) GenerateGrammarSpeculative(ctx context.Context, prompt []int, 
 	g := &Generation{Spec: stats}
 
 	matched := s.rewindForReuse(prompt) // cold-prefill on an inexact rewind
-	seq := append([]int(nil), prompt...)
+	seq := slices.Clone(prompt)
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {
@@ -243,7 +245,7 @@ func (s *Session) genSpec(ctx context.Context, prompt []int, maxTokens int, draf
 	if len(prompt) > 0 {
 		matched = s.rewindForReuse(prompt) // cold-prefill on an inexact rewind
 	}
-	seq := append([]int(nil), prompt...)
+	seq := slices.Clone(prompt)
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {

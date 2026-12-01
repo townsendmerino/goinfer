@@ -7,14 +7,17 @@
    "gate": "AVX-512 VNNI / VNNI+VL int8 and W4A8 kernels",
    "kind": "cpu-feature",
    "predicates": [
-    "cpu:hasAVX512VNNI",
-    "cpu:hasAVX512VNNIVL"
+    "cpu:HasAVX512VNNI",
+    "cpu:HasAVX512VNNIVL"
    ],
    "selected_when": "an x86 CPU with AVX-512 VNNI (+VL): Zen 4/5, Intel Ice Lake and later",
    "files": [
+    "aikit/internal/cpufeat/x86_amd64.go",
     "aikit/linalg/dot_i8_avx512vnni_amd64.go",
-    "aikit/linalg/dot_w4a8_avx512vnni_amd64.go",
     "aikit/linalg/quant_i8_amd64.go",
+    "aikit/linalg/quant_i8_tile_amd64.go",
+    "aikit/linalg/f16scale_amd64.go",
+    "aikit/linalg/quant_w4a8_amd64.go",
     "aikit/linalg/quant_w4a8_tile_amd64.go",
     "aikit/linalg/weightmat_splithalf_amd64.go",
     "aikit/linalg/matmul_w4a8_splithalf_tile_amd64.go"
@@ -39,25 +42,27 @@
     },
     {
      "machine": "nobara-pc under Intel SDE 10.13.1 (sde64 -spr, Sapphire Rapids)",
-     "date": "2026-10-04",
+     "date": "2026-10-05",
      "how": "emulated",
      "goinfer": "37694114",
      "aikit": "v1.55.0 (local checkout be7c35f)",
-     "gate": "the same night job, PARTIAL: aikit linalg 151 passed / 21 skipped / 0 failed; goinfer decoder 85 passed / 13 skipped / 0 failed, then the run hit its 25-minute cap inside TestNgramSpeculativeGreedyParity (99 s under -icx, 102 s alone under -spr, so not reproduced), leaving 14 tests that -icx completed not reached; TestDecodeParityInt4 passed on the amd64-vnni golden. A re-run is queued (sde-spr-rerun)"
+     "gate": "the same night job's -spr leg, complete on the 2026-10-05 re-run (nobara's night queue, 18:11-18:24 PDT, rc 0; docs/measurements/sde-2026-10-04/rerun-spr-1/): aikit linalg 151 passed / 21 skipped / 0 failed; goinfer decoder 99 passed / 30 skipped / 0 failed, no timeout, including TestNgramSpeculativeGreedyParity (100 s) and TestDecodeParityInt4 on the amd64-vnni golden. The first run (2026-10-04) had stopped at its 25-minute cap inside that test with 85 passed; the stall did not reproduce and its cause stays unexplained. Same pre-built decoder binary as the first run"
     }
    ],
-   "notes": "GitHub's ubuntu-24.04 pool mixes CPU models, so some CI runs land on AVX-512 VNNI hardware (that is how the v1.47.0 bug surfaced, on a failing run); goinfer's CI does not log the CPU, so no green ci-pool run can be named. H1.2 makes the SDE run a schedule. Seen 2026-10-04 (run 37210694021's /proc/cpuinfo): the ubuntu pool does include AVX-512 VNNI+VL machines (an EPYC 9V74, Zen 4), and the noavx512 leg landed on an EPYC 7763 (no AVX-512), where the tag forced nothing. No record is added: no job yet logs which kernel the dispatcher selected, so a native run cannot be told from a forced one without an accessor (H3's `check --hardware` needs the same one). Re-run under SDE on 2026-10-04: -icx complete and clean, -spr partial (see the records); both agree with the amd64-vnni int4 golden. Still never run on a real VNNI CPU."
+   "notes": "GitHub's ubuntu-24.04 pool mixes CPU models, so some CI runs land on AVX-512 VNNI hardware (that is how the v1.47.0 bug surfaced, on a failing run); goinfer's CI does not log the CPU, so no green ci-pool run can be named. H1.2 makes the SDE run a schedule. Seen 2026-10-04 (run 37210694021's /proc/cpuinfo): the ubuntu pool does include AVX-512 VNNI+VL machines (an EPYC 9V74, Zen 4), and the noavx512 leg landed on an EPYC 7763 (no AVX-512), where the tag forced nothing. No record is added: no job yet logs which kernel the dispatcher selected, so a native run cannot be told from a forced one without an accessor (H3's `check --hardware` needs the same one). Re-run under SDE on 2026-10-04: -icx complete and clean, -spr clean on the 2026-10-05 re-run after a partial first run (see the records); both agree with the amd64-vnni int4 golden. Still never run on a real VNNI CPU."
   },
   {
    "id": "cpu-avx2",
    "gate": "AVX2 SIMD kernels (the x86 fast path)",
    "kind": "cpu-feature",
    "predicates": [
+    "cpu:HasAVX2",
     "cpu:hasAVX2"
    ],
    "selected_when": "any x86 CPU with AVX2 (Haswell and later, Zen and later)",
    "files": [
-    "aikit/linalg/*_amd64.go (the hasAVX2 branches: dot_amd64.go defines it)"
+    "aikit/linalg/*_amd64.go, aikit/linalg/attn/*_amd64.go, aikit/linalg/elem/*_amd64.go (the cpufeat.HasAVX2 branches: internal/cpufeat/x86_amd64.go defines it)",
+    "aikit/embed/gguf_dequant_q4k_amd64.go (embed's own hasAVX2, from x/sys/cpu; no aikit_* tag forces it)"
    ],
    "our_machines": "nobara's 3700X; every GitHub x86 runner",
    "last_executed": [
@@ -87,7 +92,7 @@
    "predicates": [],
    "selected_when": "pre-2013 x86, and some VMs that hide AVX2",
    "files": [
-    "aikit/linalg/*_amd64.go (the !hasAVX2 side)"
+    "aikit/linalg/*_amd64.go, aikit/linalg/attn/*_amd64.go, aikit/linalg/elem/*_amd64.go (the !cpufeat.HasAVX2 side)"
    ],
    "our_machines": "never on hardware",
    "last_executed": [
@@ -115,11 +120,13 @@
    "gate": "F16C half-precision conversion (binary16 int4 group scales)",
    "kind": "cpu-feature",
    "predicates": [
-    "cpu:hasF16C"
+    "cpu:HasF16C"
    ],
    "selected_when": "x86 with F16C (every AVX2 CPU in practice)",
    "files": [
-    "aikit/linalg/f16scale_amd64.go"
+    "aikit/internal/cpufeat/x86_amd64.go",
+    "aikit/linalg/f16scale_amd64.go",
+    "aikit/linalg/attn/attn_acc64_amd64.go"
    ],
    "our_machines": "nobara's 3700X; GitHub x86 runners",
    "last_executed": [
@@ -147,11 +154,13 @@
    "gate": "Q4_K native dot (AVX2 + F16C)",
    "kind": "cpu-feature",
    "predicates": [
-    "cpu:hasQ4KAVX2"
+    "cpu:HasQ4KAVX2"
    ],
    "selected_when": "x86 with AVX2 and F16C",
    "files": [
-    "aikit/linalg/q4k_dot_amd64.go"
+    "aikit/internal/cpufeat/x86_amd64.go",
+    "aikit/linalg/q4k_dot_amd64.go",
+    "aikit/linalg/q56k_dot_amd64.go"
    ],
    "our_machines": "nobara's 3700X; GitHub x86 runners",
    "last_executed": [
@@ -171,11 +180,12 @@
    "gate": "POPCNT Hamming distance",
    "kind": "cpu-feature",
    "predicates": [
-    "cpu:hasPOPCNT"
+    "cpu:HasPOPCNT"
    ],
    "selected_when": "x86 with POPCNT",
    "files": [
-    "aikit/linalg/hamming_amd64.go"
+    "aikit/internal/cpufeat/x86_amd64.go",
+    "aikit/linalg/bitvec/hamming_amd64.go"
    ],
    "our_machines": "nobara's 3700X",
    "last_executed": [],
@@ -186,11 +196,11 @@
    "gate": "arm64 DotProd (SDOT) int8 kernels",
    "kind": "cpu-feature",
    "predicates": [
-    "cpu:hasDotProd"
+    "cpu:HasDotProd"
    ],
    "selected_when": "arm64 with the DotProd extension: Apple M-series, Pi 5, Graviton 2+",
    "files": [
-    "aikit/linalg/*_arm64.go (the hasDotProd branches: quant_i8_arm64.go defines it)"
+    "aikit/linalg/*_arm64.go (the cpufeat.HasDotProd branches: internal/cpufeat/arm64.go defines it)"
    ],
    "our_machines": "the M1 Pro; GitHub's macOS runners",
    "last_executed": [
@@ -228,7 +238,7 @@
    "predicates": [],
    "selected_when": "Raspberry Pi 4 class (Cortex-A72) and older ARM",
    "files": [
-    "aikit/linalg/*_arm64.go (the !hasDotProd side)"
+    "aikit/linalg/*_arm64.go (the !cpufeat.HasDotProd side)"
    ],
    "our_machines": "never (M1 has DotProd)",
    "last_executed": [
@@ -355,14 +365,16 @@
    "gate": "CUDA free-VRAM probes: the fit guard's and the resident KV pricing",
    "kind": "memory-probe",
    "predicates": [
-    "mem:probe:cuda@goinfer/backend/cuda/backend.go",
+    "mem:probe:cuda@goinfer/backend/cuda/register.go",
     "mem:MemInfo@goinfer/backend/cuda/backend.go",
-    "mem:MemInfo@goinfer/backend/cuda/resident.go"
+    "mem:MemInfo@goinfer/backend/cuda/resident.go",
+    "mem:MemInfo@goinfer/backend/cuda/resident_cache.go"
    ],
    "selected_when": "every CUDA plan and resident build; residency, slot count and context follow from what is free",
    "files": [
     "goinfer/backend/cuda/backend.go",
-    "goinfer/backend/cuda/resident.go"
+    "goinfer/backend/cuda/resident.go",
+    "goinfer/backend/cuda/resident_cache.go"
    ],
    "our_machines": "an 8 GB card only",
    "last_executed": [
@@ -467,7 +479,7 @@
    "gate": "Metal memory ceiling and guards (hw.memsize through internal/mem/probe, recommendedMaxWorkingSetSize)",
    "kind": "memory-probe",
    "predicates": [
-    "mem:probe:metal@goinfer/backend/metal/backend.go",
+    "mem:probe:metal@goinfer/backend/metal/register.go",
     "metal:recommendedMaxWorkingSetSize"
    ],
    "selected_when": "every Metal plan and resident build: metalMemoryCeiling, fitsResidentBudget, the MoE slot budget, the chain embedding table's guard; the working-set cap (B41 gate 4)",

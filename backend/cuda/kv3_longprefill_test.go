@@ -3,19 +3,22 @@
 package cuda
 
 import (
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"hash/fnv"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,7 +133,7 @@ func kv3Score(t *testing.T, g *kv0Rig, ids []int, controlIDs []int) (batched, re
 	if err != nil {
 		t.Fatalf("per-token last row: %v", err)
 	}
-	ref = append([]float32(nil), out...)
+	ref = slices.Clone(out)
 	return batched, ref, ctl, launches
 }
 
@@ -179,9 +182,9 @@ func TestKV3_batchedPrefillPastTheSpanBound_tiny(t *testing.T) {
 		t.Run(kv, func(t *testing.T) {
 			g := kv0LoadCtx(t, dir, kv, 17000, kv0RandomTokens)
 			for _, n := range []int{12400, 14000, 16384} {
-				for seed := 0; seed < 3; seed++ {
+				for seed := range 3 {
 					ids := g.tokens(n, seed*7919)
-					ctlIDs := append(append([]int(nil), ids[:n-8]...), g.tokens(8, seed*7919+31)...)
+					ctlIDs := slices.Concat(ids[:n-8], g.tokens(8, seed*7919+31))
 					b, ref, ctl, l := kv3Score(t, g, ids, ctlIDs)
 					kv3Check(t, fmt.Sprintf("tiny %s n=%d seed=%d", kv, n, seed), b, ref, ctl, l, len(g.r.layers), false)
 				}
@@ -217,7 +220,7 @@ func TestKV3_batchedPrefillPastTheSpanBound_real1p5B(t *testing.T) {
 			for _, n := range lengths {
 				for w := 0; w < windows; w++ {
 					ids := g.tokens(n, 40000*(w+1)+n)
-					ctlIDs := append(append([]int(nil), ids[:n-8]...), g.tokens(8, 99+w)...)
+					ctlIDs := slices.Concat(ids[:n-8], g.tokens(8, 99+w))
 					b, ref, ctl, l := kv3Score(t, g, ids, ctlIDs)
 					kv3Check(t, fmt.Sprintf("1.5B %s n=%d window=%d", kv, n, w), b, ref, ctl, l, len(g.r.layers), true)
 				}
@@ -582,7 +585,7 @@ func kv10Tail(t *testing.T, ckpt, kv string, ids []int, tail int) [][]float32 {
 	}
 	out := make([][]float32, len(outs))
 	for i := range outs {
-		out[i] = append([]float32(nil), outs[i]...)
+		out[i] = slices.Clone(outs[i])
 	}
 	return out
 }
@@ -597,7 +600,7 @@ func kv10Compare(a, b [][]float32) (minCos float64, agree, agreeM, rows, rowsM i
 				bad = true
 			}
 		}
-		if c := kv0Cosine(a[i], b[i]); c < minCos {
+		if c := kv0Cosine(a[i], b[i]); c < minCos || math.IsNaN(c) { // a zero norm is NaN, and a NaN stays the minimum
 			minCos = c
 		}
 		top, second := float32(math.Inf(-1)), float32(math.Inf(-1))
@@ -646,45 +649,63 @@ func kv10KL(p, q []float32) float64 {
 	return kl
 }
 
-// kv10Text is this repository's source and docs as tokens of the checkpoint's tokenizer, at least n of them (real text, never cycled).
+// kv10TextSHA256 is the SHA-256 of KV10's prompt text: the text kv10Text built from the tree at 157e2ca29, the registration's first
+// reading (docs/measurements/kv10-2026-11/README.md, "The frozen text"; freeze_text.py there rebuilds it from git).
+const kv10TextSHA256 = "1cd7d3327d3488527f5c77789af8c4eacdf0d82ef9aa34fbc3939e1b3ec7ed0d"
+
+// kv10TextPath is KV10's prompt text, gzipped.
+const kv10TextPath = "testdata/kv10_text_157e2ca29.txt.gz"
+
+// kv10TextBytes is KV10's prompt text, read from kv10TextPath; it never reads the live tree, whose edits would move the verdict.
+func kv10TextBytes(t *testing.T) string {
+	t.Helper()
+	f, err := os.Open(kv10TextPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatalf("%s: %v", kv10TextPath, err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("%s: %v", kv10TextPath, err)
+	}
+	return string(b)
+}
+
+// TestKV10_textIsFrozen holds KV10's prompt text to the bytes its hash names, so the harness's verdict moves only with code. No device.
+func TestKV10_textIsFrozen(t *testing.T) {
+	sum := sha256.Sum256([]byte(kv10TextBytes(t)))
+	if got := hex.EncodeToString(sum[:]); got != kv10TextSHA256 {
+		t.Fatalf("KV10's prompt text has sha256 %s, want %s: the text moved", got, kv10TextSHA256)
+	}
+}
+
+// kv10Text is KV10's prompt text as tokens of the checkpoint's tokenizer, at least n of them (real text, never cycled).
 func kv10Text(t *testing.T, ckpt string, n int) []int {
 	t.Helper()
 	tk, err := modelload.Tokenizer(ckpt)
 	if err != nil {
 		t.Fatalf("tokenizer: %v", err)
 	}
-	var files []string
-	for _, g := range []string{"../../decoder/*.go", "../../docs/*.md", "../../backend/cuda/*.go"} {
-		m, _ := filepath.Glob(g)
-		sort.Strings(m)
-		files = append(files, m...)
+	text := kv10TextBytes(t)
+	if sum := sha256.Sum256([]byte(text)); hex.EncodeToString(sum[:]) != kv10TextSHA256 {
+		t.Fatalf("VOID: %s is not KV10's frozen text (sha256 %x)", kv10TextPath, sum)
 	}
-	var sb strings.Builder
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sb.Write(b)
-		if sb.Len() > 3_000_000 {
-			break
-		}
-	}
-	ids, err := tk.Encode(sb.String(), false)
+	ids, err := tk.Encode(text, false)
 	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
 	if len(ids) < n {
-		t.Fatalf("VOID: the repository's text is %d tokens, the deepest cell needs %d", len(ids), n)
+		t.Fatalf("VOID: KV10's prompt text is %d tokens, the deepest cell needs %d", len(ids), n)
 	}
 	return ids[:n]
 }
 
 // TestKV10_longContextFidelity is KV10-b's harness (docs/measurements/kv10-2026-11/README.md): at each depth, the last 16 rows' logits of the checkpoint with KV f16 against
-// KV f32, on this repository's text. GOINFER_KV10_DEPTHS (default "3900,65536,131000"), KV10_CKPT (default ~/models/qwen3.5-0.8b), KV10_OUT (a JSON-lines file).
+// KV f32, on KV10's frozen text (kv10TextPath). Each depth prints a GATE_READING line labelled by kv10Judge; only a NaN or Inf fails. GOINFER_KV10_DEPTHS (default "3900,65536,131000"), KV10_CKPT (default ~/models/qwen3.5-0.8b), KV10_OUT (a JSON-lines file).
 //
 //	GOINFER_HEAVY_TESTS=1 KV10_OUT=<file> go test -tags 'cuda goinfer_testhooks' -run '^TestKV10_longContextFidelity$' -v -timeout 90m ./backend/cuda/
 func TestKV10_longContextFidelity(t *testing.T) {
@@ -697,7 +718,7 @@ func TestKV10_longContextFidelity(t *testing.T) {
 	depths := []int{3900, 65536, 131000}
 	if v := os.Getenv("GOINFER_KV10_DEPTHS"); v != "" {
 		depths = nil
-		for _, f := range strings.Split(v, ",") {
+		for f := range strings.SplitSeq(v, ",") {
 			n, err := strconv.Atoi(strings.TrimSpace(f))
 			if err != nil || n < 64 {
 				t.Fatalf("GOINFER_KV10_DEPTHS: %q", f)
@@ -724,27 +745,202 @@ func TestKV10_longContextFidelity(t *testing.T) {
 			f32 := kv10Tail(t, ckpt, "f32", ids[:depth], tail)
 			f16 := kv10Tail(t, ckpt, "f16", ids[:depth], tail)
 			minCos, agree, agreeM, rows, rowsM, kl, bad := kv10Compare(f32, f16)
-			verdict := "HOLDS"
-			switch {
-			case bad || minCos < 0.99:
-				verdict = "FAILS"
-			case minCos < 0.999 || agreeM < rowsM || (control > 0 && kl > 2*control):
-				verdict = "DEGRADES"
-			}
+			judgeControl := control // the first depth is judged with no control, then becomes the control
 			if depth == depths[0] {
 				control = kl
 			}
-			t.Logf("depth %d: min cosine %.6f, argmax agrees on %d of %d rows (%d of %d with a margin of 0.5+), mean KL %.3e nats (control %.3e), NaN/Inf %v: %s; %.0f s",
-				depth, minCos, agree, rows, agreeM, rowsM, kl, control, bad, verdict, time.Since(t0).Seconds())
-			if out != nil {
-				rec, _ := json.Marshal(map[string]any{"depth": depth, "min_cos": minCos, "agree": agree, "rows": rows, "agree_margin": agreeM, "rows_margin": rowsM, "mean_kl": kl,
-					"control_kl": control, "nan_inf": bad, "verdict": verdict, "seconds": time.Since(t0).Seconds(), "ckpt": filepath.Base(ckpt)})
-				fmt.Fprintf(out, "%s\n", rec)
+			r := kv10Depth(depth, filepath.Base(ckpt), minCos, agree, agreeM, rows, rowsM, kl, judgeControl, control, bad, time.Since(t0).Seconds())
+			// The GATE_READING line goes to stdout so gate gpu's report and record carry it (heavyProcLines).
+			fmt.Println(r.line)
+			if r.notice != "" {
+				fmt.Println(r.notice)
 			}
-			if verdict == "FAILS" {
-				t.Errorf("depth %d FAILS: min cosine %.6f, NaN/Inf %v", depth, minCos, bad)
+			if out != nil {
+				if r.jsonErr != nil {
+					t.Errorf("depth %d: the JSONL record: %v", depth, r.jsonErr)
+				}
+				fmt.Fprintf(out, "%s\n", r.json)
+			}
+			failure := r.failure
+			if failure != "" {
+				t.Errorf("depth %d: %s", depth, failure)
 			}
 		})
+	}
+}
+
+// kv10DepthReport is what one depth prints and records: its GATE_READING line, a GATE_NOTICE line or "", its JSONL record (and
+// the marshal error), and why the test fails, or "".
+type kv10DepthReport struct {
+	line, notice, failure string
+	json                  []byte
+	jsonErr               error
+}
+
+// kv10Depth judges one depth (kv10Judge, against judgeControl) and builds its report, which prints control.
+func kv10Depth(depth int, ckpt string, minCos float64, agree, agreeM, rows, rowsM int, kl, judgeControl, control float64, bad bool, secs float64) kv10DepthReport {
+	verdict, failure, bad := kv10Judge(minCos, agreeM, rowsM, kl, judgeControl, bad)
+	r := kv10DepthReport{failure: failure}
+	r.line = fmt.Sprintf("GATE_READING KV10 depth %d: min cosine %.6f, argmax agrees on %d of %d rows (%d of %d with a margin of 0.5+), mean KL %.3e nats (control %.3e), NaN/Inf %v: %s; %.0f s",
+		depth, minCos, agree, rows, agreeM, rowsM, kl, control, bad, verdict, secs)
+	if n := kv10Drift(depth, ckpt, minCos, kl); n != "" && !bad { // a NaN or Inf is a failure, not a drift
+		r.notice = "GATE_NOTICE " + n
+	}
+	r.json, r.jsonErr = json.Marshal(map[string]any{"depth": depth, "min_cos": kv10JSONFloat(minCos), "agree": agree, "rows": rows, "agree_margin": agreeM,
+		"rows_margin": rowsM, "mean_kl": kv10JSONFloat(kl), "control_kl": kv10JSONFloat(control), "nan_inf": bad, "verdict": verdict, "seconds": secs, "ckpt": ckpt})
+	return r
+}
+
+// kv10JSONFloat is x for a JSONL record: the number when finite, else "NaN", "+Inf" or "-Inf", which encoding/json cannot write as
+// numbers.
+func kv10JSONFloat(x float64) any {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return fmt.Sprint(x)
+	}
+	return x
+}
+
+// kv10Judge labels one depth's reading by the registered bands (README.md, KV10-b: HOLDS, DEGRADES, FAILS) and says why the test
+// fails, or "" when it does not. The bands label a logged reading (Francis, 2026-11-22, option b): only a NaN or Inf fails, as a
+// correctness defect rather than a fidelity reading. effBad is bad widened by a NaN or Inf cosine or KL, which the report prints.
+func kv10Judge(minCos float64, agreeM, rowsM int, kl, control float64, bad bool) (verdict, failure string, effBad bool) {
+	bad = bad || math.IsNaN(minCos) || math.IsInf(minCos, 0) || math.IsNaN(kl) || math.IsInf(kl, 0)
+	verdict = "HOLDS"
+	switch {
+	case bad || minCos < 0.99:
+		verdict = "FAILS"
+	case minCos < 0.999 || agreeM < rowsM || (control > 0 && kl > 2*control):
+		verdict = "DEGRADES"
+	}
+	if bad {
+		return verdict, fmt.Sprintf("a NaN or Inf in the logits or the metric (min cosine %v, mean KL %v)", minCos, kl), true
+	}
+	return verdict, "", false
+}
+
+// kv10Recorded is the reading on the frozen text by depth, as printed: the 3,900 and 65,536 cells read at 3145faeea, equal to the
+// registration's at 157e2ca29, which also read 131,000 (docs/measurements/kv10-2026-11/README.md, "Reading on the frozen text").
+var kv10Recorded = map[int][2]string{3900: {"0.993464", "1.491e-02"}, 65536: {"0.985323", "1.241e-02"}, 131000: {"0.989244", "1.344e-02"}}
+
+// kv10Drift is a notice when a reading of the default checkpoint (by base name) on the frozen text differs from kv10Recorded at
+// the printed precision, or "". The text is fixed, so a difference is a code change; under option b it is a notice, never a failure.
+func kv10Drift(depth int, ckpt string, minCos, kl float64) string {
+	rec, ok := kv10Recorded[depth]
+	if !ok || ckpt != "qwen3.5-0.8b" {
+		return ""
+	}
+	c, k := fmt.Sprintf("%.6f", minCos), fmt.Sprintf("%.3e", kl)
+	if c == rec[0] && k == rec[1] {
+		return ""
+	}
+	return fmt.Sprintf("KV10 depth %d moved from the frozen text's recorded reading: min cosine %s (recorded %s), mean KL %s (recorded %s): a code change "+
+		"(docs/measurements/kv10-2026-11/README.md, \"Reading on the frozen text\")", depth, c, rec[0], k, rec[1])
+}
+
+// TestKV10_judge: a cosine under the bar is a FAILS reading that does not fail the test; a NaN or Inf fails it. No device.
+func TestKV10_judge(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		minCos        float64
+		agreeM, rowsM int
+		kl            float64
+		bad           bool
+		verdict       string
+		fails         bool
+	}{
+		{"the frozen text's 65,536 reading", 0.985323, 12, 12, 1.241e-02, false, "FAILS", false},
+		{"a NaN or Inf", 0.999999, 12, 12, 1e-03, true, "FAILS", true},
+		{"a NaN or Inf with a cosine under the bar", 0.5, 12, 12, 1e-03, true, "FAILS", true},
+		{"a margin row that disagrees", 0.9995, 11, 12, 1e-03, false, "DEGRADES", false},
+		{"KL above twice the control", 0.9995, 12, 12, 3.1e-02, false, "DEGRADES", false},
+		{"in band", 0.9995, 12, 12, 1e-03, false, "HOLDS", false},
+		{"a cosine in [0.99, 0.999) alone, as the 3,900 control reads", 0.993464, 14, 14, 1.491e-02, false, "DEGRADES", false},
+		{"a NaN cosine from finite logits (a zero norm)", math.NaN(), 12, 12, 1e-03, false, "FAILS", true},
+		{"a NaN KL", 0.9995, 12, 12, math.NaN(), false, "FAILS", true},
+		{"an Inf KL", 0.9995, 12, 12, math.Inf(1), false, "FAILS", true},
+	} {
+		verdict, failure, bad := kv10Judge(c.minCos, c.agreeM, c.rowsM, c.kl, 1.491e-02, c.bad)
+		if verdict != c.verdict || (failure != "") != c.fails {
+			t.Errorf("%s: verdict %s, failure %q; want %s, fails %v", c.name, verdict, failure, c.verdict, c.fails)
+		}
+		if bad != c.fails { // only a NaN or Inf fails, so the returned flag is exactly "fails"
+			t.Errorf("%s: kv10Judge returned NaN/Inf %v, want %v", c.name, bad, c.fails)
+		}
+	}
+	// The first depth has no control yet (control 0): KL is not compared, so a high KL alone does not degrade it.
+	if verdict, failure, _ := kv10Judge(0.9995, 12, 12, 5.0, 0, false); verdict != "HOLDS" || failure != "" {
+		t.Errorf("control 0: verdict %s, failure %q; want HOLDS and no failure", verdict, failure)
+	}
+}
+
+// TestKV10_compareKeepsANaNCosine: a row whose logits are all zero has a NaN cosine, and kv10Compare reports it as the minimum
+// rather than skipping it, so kv10Judge fails the depth. No device.
+func TestKV10_compareKeepsANaNCosine(t *testing.T) {
+	a := [][]float32{{1, 2, 3}, {0, 0, 0}, {3, 2, 1}}
+	b := [][]float32{{1, 2, 3}, {0, 0, 0}, {3, 2, 1}}
+	minCos, _, agreeM, _, rowsM, kl, bad := kv10Compare(a, b)
+	if !math.IsNaN(minCos) {
+		t.Errorf("min cosine %v over a zero row, want NaN", minCos)
+	}
+	if _, failure, _ := kv10Judge(minCos, agreeM, rowsM, kl, 0, bad); failure == "" {
+		t.Errorf("kv10Judge(min cosine %v, KL %v, bad %v) does not fail", minCos, kl, bad)
+	}
+}
+
+// TestKV10_depthReportOnAMetricNaN: finite logits with a NaN cosine (kv10Compare's bad is false) report NaN/Inf true on the reading
+// line, give no drift notice, and write a JSONL record that marshals, with the NaN as a string; the recorded reading still reports
+// as it did. No device.
+func TestKV10_depthReportOnAMetricNaN(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		minCos float64
+		kl     float64
+	}{{"a NaN cosine", math.NaN(), 0.012412510429789178}, {"an Inf KL", 0.985330, math.Inf(1)}} {
+		r := kv10Depth(65536, "qwen3.5-0.8b", c.minCos, 16, 12, 16, 12, c.kl, 0.01490808953608066, 0.01490808953608066, false, 697)
+		if !strings.Contains(r.line, "NaN/Inf true: FAILS") || r.failure == "" {
+			t.Errorf("%s: line %q, failure %q; want NaN/Inf true, FAILS and a failure", c.name, r.line, r.failure)
+		}
+		if r.notice != "" {
+			t.Errorf("%s: a drift notice %q on a NaN or Inf reading", c.name, r.notice)
+		}
+		var rec map[string]any
+		if r.jsonErr != nil || json.Unmarshal(r.json, &rec) != nil || rec["nan_inf"] != true {
+			t.Errorf("%s: JSONL record %q (marshal error %v); want one that parses with nan_inf true", c.name, r.json, r.jsonErr)
+		}
+	}
+	r := kv10Depth(65536, "qwen3.5-0.8b", 0.9853234643651604, 16, 12, 16, 12, 0.012412510429789178, 0.01490808953608066, 0.01490808953608066, false, 697)
+	if r.notice != "" || r.failure != "" || !strings.Contains(r.line, "min cosine 0.985323") || !strings.Contains(r.line, "NaN/Inf false: FAILS") {
+		t.Errorf("the recorded reading: line %q, notice %q, failure %q", r.line, r.notice, r.failure)
+	}
+	var rec map[string]any
+	if r.jsonErr != nil || json.Unmarshal(r.json, &rec) != nil || rec["min_cos"] != 0.9853234643651604 {
+		t.Errorf("the recorded reading's JSONL %q (error %v): want min_cos as the number", r.json, r.jsonErr)
+	}
+}
+
+// TestKV10_drift: a reading on the frozen text that differs from the recorded one (README.md, "Reading on the frozen text") at the
+// printed precision gives a notice; the recorded reading, a depth with no record, or another checkpoint gives none. No device.
+func TestKV10_drift(t *testing.T) {
+	const ck = "qwen3.5-0.8b"
+	for _, c := range []struct {
+		name       string
+		depth      int
+		ckpt       string
+		minCos, kl float64
+		notice     bool
+	}{
+		{"the recorded 65,536 reading", 65536, ck, 0.9853234643651604, 0.012412510429789178, false},
+		{"the recorded 3,900 reading", 3900, ck, 0.9934641567702915, 0.01490808953608066, false},
+		{"a cosine moved at the sixth digit", 65536, ck, 0.985330, 0.012412510429789178, true},
+		{"a KL moved", 3900, ck, 0.9934641567702915, 0.0152, true},
+		{"a depth with no record", 8000, ck, 0.5, 1, false},
+		{"another checkpoint", 65536, "other", 0.5, 1, false},
+	} {
+		if got := kv10Drift(c.depth, c.ckpt, c.minCos, c.kl); (got != "") != c.notice {
+			t.Errorf("%s: notice %q, want one: %v", c.name, got, c.notice)
+		} else if got != "" && !strings.Contains(got, "0.98") && !strings.Contains(got, "0.99") {
+			t.Errorf("%s: notice %q names no recorded cosine", c.name, got)
+		}
 	}
 }
 

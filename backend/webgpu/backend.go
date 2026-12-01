@@ -7,37 +7,9 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"sync"
 
-	"github.com/townsendmerino/aikit/encoder"
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
-
-// init registers the WebGPU backend under the name "webgpu" with BOTH the
-// goinfer decoder and the aikit encoder. Their Backend interfaces have the
-// same method set, so one *webgpuBackend satisfies both — a `-tags gpu` build
-// that blank-imports this package gains GPU matmul on either side without the
-// core modules ever importing github.com/oliverbestmann/webgpu.
-func init() {
-	// Return a LITERAL nil interface on failure, not the (nil, err) *webgpuBackend
-	// newWebGPUBackend hands back: a typed-nil pointer auto-converts to a NON-nil
-	// Backend interface, which defeats the caller's "no device → fall back to CPU"
-	// path — Model.withResidency would type-assert it and call BuildResident on a
-	// nil receiver (panic). With a literal nil, Load keeps the CPU backend cleanly.
-	decoder.RegisterBackend("webgpu", func() (decoder.Backend, error) {
-		b, err := newWebGPUBackend("decoder")
-		if err != nil {
-			return nil, err
-		}
-		return b, nil
-	})
-	encoder.RegisterBackend("webgpu", func() (encoder.Backend, error) {
-		b, err := newWebGPUBackend("encoder")
-		if err != nil {
-			return nil, err
-		}
-		return b, nil
-	})
-}
 
 // webgpuBackend runs the decoder's matmuls on a WebGPU adapter (Vulkan / Metal / D3D12) via the Context foundation in this
 // package. Built only under -tags gpu.
@@ -228,7 +200,7 @@ func (b *webgpuBackend) residentW4A8For(bQ4 []byte, scales16 []uint16, scales32 
 // quantize once, dispatch all, sync once. The int4 twin of MatmulW8A8Batch. Returns false for M>1, a group other than
 // w4a8GroupSize, or any GPU error, and the caller then uses the CPU batch kernel.
 // History: docs/code-notes/gpu.md#webgpuBackend.MatmulW4A8Batch.
-func (b *webgpuBackend) MatmulW4A8Batch(a []float32, M, K, group int, ops []linalg.W4A8Op) bool {
+func (b *webgpuBackend) MatmulW4A8Batch(a []float32, M, K, group int, ops []linalg.BatchOp) bool {
 	if M != 1 || len(ops) == 0 || group != kernels.W4a8GroupSize {
 		return false
 	}
@@ -236,10 +208,11 @@ func (b *webgpuBackend) MatmulW4A8Batch(a []float32, M, K, group int, ops []lina
 	defer b.mu.Unlock()
 	rms := make([]kernels.DecodeWeight, len(ops))
 	for i, op := range ops {
-		if len(op.W4) == 0 {
+		q4, s16, _, ok := op.W.Int4F16()
+		if !ok || len(q4) == 0 {
 			return false
 		}
-		qr, ok := b.residentW4A8For(op.W4, op.ScalesF16, op.Scales, op.N, K)
+		qr, ok := b.residentW4A8For(q4, s16, nil, op.W.Rows(), K)
 		if !ok {
 			return false
 		}
@@ -295,7 +268,7 @@ func (b *webgpuBackend) matmulLocked(a, bMat []float32, M, K, N int) ([]float32,
 // MatmulW8A8Batch runs the fused qkv / gate-up projections (shared activation,
 // M=1 decode) as one GPU submit — quantize once, dispatch all, sync once. Falls
 // back (returns false) for M>1 or any GPU error.
-func (b *webgpuBackend) MatmulW8A8Batch(a []float32, M, K int, ops []linalg.W8A8Op) bool {
+func (b *webgpuBackend) MatmulW8A8Batch(a []float32, M, K int, ops []linalg.BatchOp) bool {
 	if M < 1 || len(ops) == 0 {
 		return false
 	}
@@ -303,18 +276,19 @@ func (b *webgpuBackend) MatmulW8A8Batch(a []float32, M, K int, ops []linalg.W8A8
 	defer b.mu.Unlock()
 	rms := make([]*ResidentW8A8, len(ops))
 	for i, op := range ops {
-		if len(op.BQ) == 0 {
+		bq, scales, _, ok := op.W.Int8()
+		if !ok || len(bq) == 0 {
 			return false
 		}
-		qr := b.qresident[&op.BQ[0]]
+		qr := b.qresident[&bq[0]]
 		if qr == nil {
-			rm, err := b.ctx.UploadW8A8(op.BQ, op.Scales, op.N, K)
+			rm, err := b.ctx.UploadW8A8(bq, scales, op.W.Rows(), K)
 			if err != nil {
 				b.fallbacks++
 				return false
 			}
 			qr = &qResident{rm: rm}
-			b.qresident[&op.BQ[0]] = qr
+			b.qresident[&bq[0]] = qr
 		}
 		rms[i] = qr.rm
 	}
@@ -368,6 +342,6 @@ func (b *webgpuBackend) Close() error {
 // The staged int4 interfaces are met by a runtime type assertion (decoder's matmul/matmulInto), so a
 // signature drift would silently route every int4 projection to the CPU; these make it a build error.
 var (
-	_ decoder.QuantBackend4      = (*webgpuBackend)(nil)
-	_ decoder.QuantBatchBackend4 = (*webgpuBackend)(nil)
+	_ cpuengine.QuantBackend4      = (*webgpuBackend)(nil)
+	_ cpuengine.QuantBatchBackend4 = (*webgpuBackend)(nil)
 )

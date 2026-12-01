@@ -20,12 +20,14 @@ package decoder
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	dconfig "github.com/townsendmerino/goinfer/decoder/config"
 	"os"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -374,6 +376,17 @@ func representativeConfig(modelType string) *Config {
 			SlidingWindow:  16,
 			RopeParameters: json.RawMessage(`{"rope_type":"default","rope_theta":10000.0}`),
 		}
+	case "inkling2_loop":
+		// Mirrors decoder/testdata/inkling2-loop-tiny: 6 physical layers, the core [2, 4) run three passes, blocks of 2,
+		// sliding and full layers in both the prelude and the core.
+		return &Config{
+			ModelType: "inkling2_loop", HiddenDim: 64, NumLayers: 6, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 90, RMSNormEps: 1e-6, NumExperts: 8, NumExpertsPerTok: 2, MoeIntermediateSize: 16,
+			MoeRoutedScalingFactor: 8, SlidingWindow: 4, FinalLogitSoftcap: 5,
+			Inkling2: &dconfig.Inkling2Config{SWA: []bool{true, false, true, false, true, false}, DRel: 4, RelExtent: 8, ConvK: 4,
+				BlockSize: 2, QKClip: 6, RelClip: 3, LogFloor: 4, LogAlpha: 0.5, SituBeta: 2, SituLinearBeta: 3, PaddedVocab: 96,
+				LoopStart: 2, LoopEnd: 4, LoopPasses: 3, GateRank: 8},
+		}
 	case "spark2_5":
 		// Mirrors testdata/spark2-5-tiny (scripts/pin_spark2_5_tiny.py): decoupled head_dim
 		// (32, not hidden/heads=16), 1:3 sliding:full interleave with a window smaller than a
@@ -518,15 +531,15 @@ func representativeConfig(modelType string) *Config {
 
 // coverageAxis classifies a resolved Architecture by its sequence mixer — the
 // primary organizing axis of the matrix.
-func coverageAxis(a *Architecture) string {
+func coverageAxis(a *darch.Architecture) string {
 	switch {
-	case a.mla != nil:
+	case a.MLA != nil:
 		return "latent-KV (MLA)"
-	case a.granite != nil:
+	case a.Granite != nil:
 		return "state-space hybrid (Mamba-2)"
-	case a.nemotron != nil:
+	case a.Nemotron != nil:
 		return "state-space hybrid (Mamba-2, single-op)"
-	case a.qwen35 != nil:
+	case a.Qwen35 != nil:
 		return "gated-linear hybrid (Gated DeltaNet)"
 	default:
 		return "softmax-GQA"
@@ -589,6 +602,7 @@ var familyDocs = map[string]familyDoc{
 	"glm4_moe":         {"GLM-4.5/4.6", "Zhipu GLM-4.5/4.6 DeepSeek-style MoE (sigmoid routing + dense prefix)", "safetensors, GGUF", "text"},
 	"laguna":           {"Laguna", "poolside Laguna XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + softplus attention output gating + per-layer query heads", "safetensors, GGUF", "text"},
 	"flint":            {"Flint", "Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert", "safetensors, GGUF", "text"},
+	"inkling2_loop":    {"Inkling 2 Mini", "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; CPU only", "GGUF", "text"},
 	"spark2_5":         {"Spark-X2.5", "XHToken Spark-X2.5 (1.7B/4B): fused QKV, sigmoid head-wise attention output gate, 1:3 sliding:full interleave with layer-dependent partial RoPE, gated exact-GELU MLP", "safetensors", "text"},
 	"granitemoehybrid": {"Granite-4.0-H", "IBM Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer", "safetensors, GGUF", "text"},
 	"granite":          {"Granite 4.2", "IBM Granite 4.2 dense (3B/8B/30B): llama skeleton + Granite's scalar multipliers", "safetensors, GGUF", "text"},
@@ -641,6 +655,7 @@ var siteDocs = map[string]siteDoc{
 	"lfm2":             {"Liquid AI's LFM2 and LFM2.5: short convolutions mixed with attention. LFM2.5-VL reads images (SigLIP2 tower).", []string{"chat", "vision"}},
 	"laguna":           {"poolside's Laguna coding models.", []string{"code"}},
 	"flint":            {"Cognichip's Flint 36B mixture-of-experts (about 3B active per token), built for chip design and RTL/Verilog.", []string{"chat", "code"}},
+	"inkling2_loop":    {"Thinking Machines' Inkling-2-Mini, a looped mixture-of-experts (24 layers, 48 layer visits a token), text only, on the CPU.", []string{"chat", "code"}},
 	"llama":            {"Meta's Llama 2 and 3, plus InternLM3. The one family that also loads GPTQ and AWQ.", []string{"chat"}},
 	"llama4_text":      {"Meta's Llama 4 Scout and Maverick, text only.", []string{"chat"}},
 	"mellum":           {"JetBrains' Mellum2, built for code completion.", []string{"code"}},
@@ -894,7 +909,7 @@ func mergeColumn(existing, add string) string {
 	return existing + " ‖ " + add
 }
 
-func moeColumn(a *Architecture) string {
+func moeColumn(a *darch.Architecture) string {
 	if a.MoE == nil {
 		return "dense"
 	}
@@ -908,13 +923,13 @@ func moeColumn(a *Architecture) string {
 // is distinguished by probing the resolved descriptor's per-layer global/local
 // classification across [0, NumLayers): all-local = all-layer sliding (mistral),
 // a global/local mix = interleave (gemma/gemma4/mellum/qwen3_5).
-func slidingWindowColumn(a *Architecture) string {
+func slidingWindowColumn(a *darch.Architecture) string {
 	if a.SlidingWindow == 0 {
 		return "none"
 	}
 	nGlobal := 0
 	for i := 0; i < a.NumLayers; i++ {
-		if a.isGlobalLayer(i) {
+		if a.IsGlobalLayer(i) {
 			nGlobal++
 		}
 	}
@@ -929,7 +944,7 @@ func slidingWindowColumn(a *Architecture) string {
 }
 
 // ropeStyleColumn derives the RoPE style from the descriptor.
-func ropeStyleColumn(a *Architecture) string {
+func ropeStyleColumn(a *darch.Architecture) string {
 	switch {
 	case a.LearnedPosEmbed:
 		return "learned/none"
@@ -948,15 +963,15 @@ func ropeStyleColumn(a *Architecture) string {
 }
 
 // activationColumn renders the activation, marking the gated vs non-gated split.
-func activationColumn(a *Architecture) string {
+func activationColumn(a *darch.Architecture) string {
 	if a.NonGatedMLP {
 		return a.Act.String() + " (non-gated)"
 	}
 	// Gated: SiLU→SwiGLU, GELU-tanh→GeGLU (the conventional names).
 	switch a.Act {
-	case ActSiLU:
+	case darch.ActSiLU:
 		return "SwiGLU"
-	case ActGeluTanh:
+	case darch.ActGeluTanh:
 		return "GeGLU"
 	default:
 		return a.Act.String() + " (gated)"
@@ -964,7 +979,7 @@ func activationColumn(a *Architecture) string {
 }
 
 // normColumn renders norm kind + placement.
-func normColumn(a *Architecture) string {
+func normColumn(a *darch.Architecture) string {
 	return a.Norm.String() + ", " + a.NormPlacement.String()
 }
 
@@ -972,7 +987,7 @@ func normColumn(a *Architecture) string {
 // this arch (features.go's ResidentEligible, the same gate hardware_matrix_test.go's rows use, so the two generated
 // docs cannot disagree about a family). decodeRunnerEligible() alone only answers "is the shape representable" and
 // would let a family that no backend can run (through undeclared features, not shape) read "GPU-resident: yes".
-func gpuResidentEligible(arch *Architecture) bool {
+func gpuResidentEligible(arch *darch.Architecture) bool {
 	for _, be := range residentBackends {
 		if ResidentEligible(arch, be) {
 			return true
@@ -987,7 +1002,7 @@ func gpuResidentEligible(arch *Architecture) bool {
 // that failed to resolve.
 func buildMatrix(t *testing.T) ([]capabilityRow, error) {
 	t.Helper()
-	// GPUResident derives from arch.decodeRunnerEligible(). Pin EVERY residency env var it could read, so the generated
+	// GPUResident derives from decodeRunnerEligible(arch). Pin EVERY residency env var it could read, so the generated
 	// matrix is a property of the code alone: otherwise a dev/CI job with one exported fails the freshness check for an
 	// unrelated reason, and `-update` bakes an env-on answer into the doc.
 	//
@@ -1000,7 +1015,7 @@ func buildMatrix(t *testing.T) ([]capabilityRow, error) {
 	for k := range registry {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 
 	manifest, err := loadParityManifest()
 	if err != nil {
@@ -1066,17 +1081,15 @@ func buildMatrix(t *testing.T) ([]capabilityRow, error) {
 
 	out := make([]capabilityRow, 0, len(rows))
 	for _, r := range rows {
-		sort.Strings(r.Aliases)
+		slices.Sort(r.Aliases)
 		out = append(out, *r)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CoverageAxis != out[j].CoverageAxis {
-			return out[i].CoverageAxis < out[j].CoverageAxis
-		}
-		if out[i].DisplayName != out[j].DisplayName {
-			return out[i].DisplayName < out[j].DisplayName
-		}
-		return out[i].Name < out[j].Name
+	slices.SortFunc(out, func(a, b capabilityRow) int {
+		return cmp.Or(
+			cmp.Compare(a.CoverageAxis, b.CoverageAxis),
+			cmp.Compare(a.DisplayName, b.DisplayName),
+			cmp.Compare(a.Name, b.Name),
+		)
 	})
 	return out, nil
 }

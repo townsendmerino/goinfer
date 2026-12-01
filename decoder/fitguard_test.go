@@ -53,8 +53,8 @@ func TestFitGuard_refusesBeforeAllocating(t *testing.T) {
 	if !errors.Is(err, ErrWontFitResident) {
 		t.Error("refusal does not wrap ErrWontFitResident")
 	}
-	var fde *FitDeclineError
-	if !errors.As(err, &fde) {
+	fde, ok := errors.AsType[*FitDeclineError](err)
+	if !ok {
 		t.Fatal("refusal is not a *FitDeclineError")
 	}
 	if fde.DenseStreamable {
@@ -73,7 +73,10 @@ func TestFitGuard_pricesTheOnDiskGGUFDuringLoadNotJustFinalWeights(t *testing.T)
 
 	// availBytes doesn't affect weightBytes/kvBytes/srcFileBytes, so this reads the real terms
 	// before choosing what RAM to inject.
-	probe := fitCheckFor(gguf, "int4", quantInt4, Options{})
+	// The context is pinned so the guard cannot answer by capping it: the test is about the source term, and an unpinned
+	// load that fits at a smaller context loads there (TestFitGuard_unpinnedLoadAutoPinsASmallerContextRatherThanRefusing).
+	opts := Options{Quant: "int4", ResidentContext: 4096}
+	probe := fitCheckFor(gguf, "int4", quantInt4, opts)
 	if probe.weightBytes <= 0 {
 		t.Fatal("estimator returned 0 for a real GGUF")
 	}
@@ -96,7 +99,7 @@ func TestFitGuard_pricesTheOnDiskGGUFDuringLoadNotJustFinalWeights(t *testing.T)
 	defer restore()
 
 	before := weightAllocs.Load()
-	m, err := Load(gguf, Options{Quant: "int4"})
+	m, err := Load(gguf, opts)
 	if err == nil {
 		if m != nil {
 			m.Close()
@@ -689,5 +692,73 @@ func checkFitEstimateAgrees(t *testing.T, path string, estimate func(string, qua
 			}
 			t.Logf("%s: estimate %d, accounted %d, ratio %.2f", q.name, est, actual, ratio)
 		})
+	}
+}
+
+// TestFitCheck_declineNamesNoSmallerFile: the resident weights are priced by --quant, not by the source file, so a refusal of a .gguf
+// load never tells the user to fetch another build of the same model, whatever its type (a read-only IQ2/IQ3 build prices the same as
+// its Q4_K build). The way down it names is a smaller --quant, a smaller context or a different model. Driven through fitCheck, the
+// caller the loader uses.
+func TestFitCheck_declineNamesNoSmallerFile(t *testing.T) {
+	for _, quant := range []string{"int8", "int4", "q4k", "f32"} {
+		f := fitCheck{name: "m-IQ2_XXS.gguf", quant: quant, isGGUF: true,
+			weightBytes: 21 << 30, srcFileBytes: 9 << 30, availBytes: 16 << 30}
+		msg := f.declineErr().Error()
+		var line string
+		for l := range strings.SplitSeq(msg, "\n") {
+			if strings.Contains(l, "smaller model") {
+				line = l
+			}
+		}
+		if line == "" {
+			t.Fatalf("%s: the refusal has no smaller-load line:\n%s", quant, msg)
+		}
+		for _, bad := range []string{"build", "file", "download", "quantization of", "IQ", "Q2", "Q3", "Q4_K"} {
+			if strings.Contains(line, bad) {
+				t.Errorf("%s: the smaller-load line %q names a smaller file (%q)", quant, line, bad)
+			}
+		}
+		// --quant int4 is named only where int4 measures smaller than int8 on this platform (fitCheck.check's Int4Smaller): where the
+		// loader keeps a repacked copy of the nibbles, as on arm64, the line names no quant.
+		want := quant != "int4" && quantBytesPerElem(quantInt4) < quantBytesPerElem(quantInt8)
+		if got := strings.Contains(line, "--quant int4"); got != want {
+			t.Errorf("%s: the smaller-load line %q names --quant int4 = %v, want %v", quant, line, got, want)
+		}
+	}
+}
+
+// TestFitGuard_pricesTheSourceInFlight holds the source term to what a releasing build holds at once: where released pages
+// are reclaimed the smaller of the file and one largest tensor per layer worker, elsewhere the whole file.
+func TestFitGuard_pricesTheSourceInFlight(t *testing.T) {
+	const gguf = "../testdata/gemma2-hd-tiny.gguf"
+	g, err := OpenGGUFMmap(gguf)
+	if err != nil {
+		t.Skipf("no fixture: %v", err)
+	}
+	defer g.Close()
+	var largest int64
+	for _, name := range g.Names() {
+		n, ok := g.TensorBytes(name)
+		if !ok {
+			t.Fatalf("%s: no stored size", name)
+		}
+		largest = max(largest, int64(n))
+	}
+	file, _ := GGUFFileBytes(gguf)
+	for _, workers := range []int{1, 2, 1 << 20} {
+		if got, want := min(file, ggufInFlightSourceBytes(g, workers)), min(file, int64(workers)*largest); got != want {
+			t.Errorf("%d workers: in-flight source %d, want %d", workers, got, want)
+		}
+	}
+	if got := ggufInFlightSourceBytes(g, 1); got != largest || largest*4 > file {
+		t.Fatalf("one worker holds %d (largest tensor %d of a %d-byte file): the fixture cannot tell the bound from the file", got, largest, file)
+	}
+	probe := fitCheckFor(gguf, "int8", quantInt8, Options{})
+	want := file
+	if reclaimsReleasedPages() {
+		want = min(file, ggufInFlightSourceBytes(g, buildWorkers()))
+	}
+	if probe.srcFileBytes != want {
+		t.Fatalf("fitCheckFor priced the source at %d, want %d", probe.srcFileBytes, want)
 	}
 }

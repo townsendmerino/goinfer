@@ -4,10 +4,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -119,35 +120,51 @@ func dispatchedSubcommands(t *testing.T) []string {
 	if len(seen) == 0 {
 		t.Fatal("found no subcommand in main.go's run: the scan covered nothing")
 	}
-	out := make([]string, 0, len(seen))
-	for s := range seen {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(seen))
 }
 
-// packageDecls is every function and method name declared in this package's non-test files.
+// packageDecls is every function and method name declared in this package's or internal/guard/gate*'s non-test files.
 func packageDecls(t *testing.T) map[string]bool {
 	t.Helper()
-	names, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	globs := []string{"*.go", "../../internal/guard/gate*/*.go"}
 	out := map[string]bool{}
-	for _, n := range names {
-		if strings.HasSuffix(n, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), n, nil, 0)
+	for _, pat := range globs {
+		names, err := filepath.Glob(pat)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, d := range f.Decls {
-			if fn, ok := d.(*ast.FuncDecl); ok {
-				out[fn.Name.Name] = true
+		for _, n := range names {
+			if strings.HasSuffix(n, "_test.go") {
+				continue
+			}
+			f, err := parser.ParseFile(token.NewFileSet(), n, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range f.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok {
+					out[fn.Name.Name] = true
+					out[unexportName(fn.Name.Name)] = true
+				}
 			}
 		}
 	}
 	return out
+}
+
+func unexportName(s string) string {
+	i := 0
+	for i < len(s) && s[i] >= 'A' && s[i] <= 'Z' {
+		i++
+	}
+	switch {
+	case i == 0:
+		return s
+	case i == len(s):
+		return strings.ToLower(s)
+	case i == 1:
+		return strings.ToLower(s[:1]) + s[1:]
+	default:
+		return strings.ToLower(s[:i-1]) + s[i-1:]
+	}
 }

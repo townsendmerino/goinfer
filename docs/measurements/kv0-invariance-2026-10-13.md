@@ -72,7 +72,7 @@ trials (50 different windows of the text): the K/V elements of the 32 decode row
 absolute difference and the rms difference relative to the rms value, the next-token logits' cosine (min, mean) and argmax
 agreement, and the logits that differ bit for bit. Two controls per trial: A' and C, the same two runs with the floor raised
 above the prompt so every pass is exact class. **Registered prediction: A' equals C exactly** (the exact class is documented
-bit-identical to decode: `backend/cuda/prefill.go:cudaResident.prefillChunked`, `backend/cuda/prefill.go:cudaResident.useAttnFused`), and A differs from B (decode is not the fast
+bit-identical to decode: `backend/cuda/prefill.go:cudaResident.prefillChunked`, `backend/cuda/prefill_kernels.go:cudaResident.useAttnFused`), and A differs from B (decode is not the fast
 class). No number is predicted for the size of A against B: it is what is being measured. The 1.5B's reading is the
 reference one; the tiny fixture's random weights make its argmax meaningless and it is reported as a plumbing check.
 
@@ -146,8 +146,8 @@ within 16 of it (`cuda-tiny-rerun-after-assertion-change.log`, pass). No invaria
 CUDA: the same as registered. A pass of m rows from s runs the fast kernels iff m ≥ 16 and max(promptLen, s + m) ≥ 512, with
 promptLen the whole prompt for a pass inside a multi-chunk prefill. **What decides the class is the pass's own length, not the
 prompt's**, for a prefill that arrives in two calls: `split@256` at n = 1000 wrote rows 0–255 with the exact class although the
-prompt is 1,000 tokens, because its first call was 256 tokens long; that is what `decoder/resident_reuse.go:Model.declineShortLeadReuse` guards. The
-second condition, m ≥ 16, is not part of `decoder/resident_reuse.go:Model.declineShortLeadReuse`'s rule (it compares the prompt's length with the floor): `split@985` and `chunk=496` show it makes a ≤ 15-row pass exact.
+prompt is 1,000 tokens, because its first call was 256 tokens long; that is what `internal/runtime/residency/reuse.go:Host.DeclineShortLeadReuse` guards. The
+second condition, m ≥ 16, is not part of `internal/runtime/residency/reuse.go:Host.DeclineShortLeadReuse`'s rule (it compares the prompt's length with the floor): `split@985` and `chunk=496` show it makes a ≤ 15-row pass exact.
 In the manager's terms it never reaches a *published* block as such: a published block is a full block and a 15-row tail pass
 makes a full block only when it ends one, in which case the block mixes two classes (§5.5's "records both and the row where they
 meet" is the right shape and is needed).

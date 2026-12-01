@@ -7,7 +7,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"unsafe"
 
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 )
 
 // Compute-time LoRA on the resident path.
@@ -24,6 +24,14 @@ import (
 // Known gap: the qGate branch (Qwen3.5-style fused double-width q_proj+gate) in encodeAttention applies no q/k/v delta.
 // LoadAdapter excludes that family only through the checks above, so a qGate family that passed them would silently get no
 // delta on Metal; none does today (docs/code-notes/metal.md#loraQGateGap).
+
+// loraState holds the resident's compute-time LoRA pipeline, active bound layers, and single-adapter device cache.
+type loraState struct {
+	pLoraDelta   Pipeline
+	loraLayers   []residLoRALayer
+	loraCacheSrc []adapter.ResidentAdapterLayer
+	loraCached   []residLoRALayer
+}
 
 // loraRMax bounds the LoRA rank this backend accepts — generous against real adapters (typically
 // rank 4-64, rarely above 128) and small enough that lora_delta's fixed-size threadgroup t[256]
@@ -73,7 +81,7 @@ func releaseLoRALayers(d *Device, layers []residLoRALayer) {
 // slices' data pointers, not contents: residentAdapterLayers (decoder/residency.go) never copies a loraDelta's A/B, it wraps
 // the loraRuntime's load-time, never-mutated arrays, so one loaded adapter yields the same pointers on every SetAdapter call.
 // Two nils match (both untargeted); one nil and one non-nil do not.
-func loraProjIdentical(a, b *decoder.ResidentAdapterProj) bool {
+func loraProjIdentical(a, b *adapter.ResidentAdapterProj) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -82,7 +90,7 @@ func loraProjIdentical(a, b *decoder.ResidentAdapterProj) bool {
 
 // loraLayersIdentical reports whether layers is the SAME adapter bind as cached (the cache key): same length, every
 // projection pointer-identical per loraProjIdentical. A nil or length-mismatched cached side never matches.
-func loraLayersIdentical(layers, cached []decoder.ResidentAdapterLayer) bool {
+func loraLayersIdentical(layers, cached []adapter.ResidentAdapterLayer) bool {
 	if len(layers) != len(cached) || layers == nil {
 		return false
 	}
@@ -110,7 +118,7 @@ func loraLayersIdentical(layers, cached []decoder.ResidentAdapterLayer) bool {
 // applyResidentLoRA's dispatch sites no-op. The device buffers stay, keyed on r.loraCacheSrc, so a rebind of the SAME
 // adapter (the dominant shape: bind then clear every turn of one chat session) re-uploads and allocates nothing. Binding a
 // DIFFERENT adapter releases the cached buffers, so at most one adapter's device memory is held.
-func (r *resident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	r.stopExec()
 	if layers == nil {
 		r.loraLayers = nil
@@ -126,7 +134,7 @@ func (r *resident) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
 		r.loraLayers = r.loraCached
 		return nil
 	}
-	conv := func(p *decoder.ResidentAdapterProj) (*residLoRAProj, error) {
+	conv := func(p *adapter.ResidentAdapterProj) (*residLoRAProj, error) {
 		if p == nil {
 			return nil, nil
 		}

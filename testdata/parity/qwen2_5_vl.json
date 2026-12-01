@@ -5,13 +5,15 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_qwen2_5_vl.go",
-    "decoder/arch_qwen2.go"
+    "internal/runtime/families/arch_qwen2_5_vl.go",
+    "internal/runtime/families/arch_qwen2.go",
+    "decoder/config/config_llama.go",
+    "decoder/config/config_qwen2.go"
   ],
   "programs": [
     "testdata/qwen25vl-tiny"
   ],
-  "deps_hash": "sha256:ab20fd29099f633d889952b0bf38faeb280d9836849ad02d3288139d6057f88c",
+  "deps_hash": "sha256:2549ee100611af234c743741692ff8ba1356cdfb1e2fe3cb1ed26565883c292d",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

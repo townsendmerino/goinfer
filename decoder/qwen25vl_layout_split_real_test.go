@@ -18,6 +18,7 @@
 package decoder
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -26,10 +27,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -86,7 +88,7 @@ func layoutTopK(l []float32, k int) []int {
 	for i := range idx {
 		idx[i] = i
 	}
-	sort.Slice(idx, func(a, b int) bool { return l[idx[a]] > l[idx[b]] })
+	slices.SortFunc(idx, func(a, b int) int { return cmp.Compare(l[b], l[a]) })
 	return idx[:k]
 }
 
@@ -205,11 +207,11 @@ func TestQwen25VLLayoutSplit(t *testing.T) {
 	}
 	fmt.Fprintf(os.Stderr, "[layout] table.png grid %v, %d image tokens at %d, prompt %d tokens\n", grid, n, tPos, len(tableIDs))
 
-	gPos, err := mropePositions(g.InputIDs, g.ImageToken, g.GridTHW, merge)
+	gPos, err := rope.MRoPEPositions(g.InputIDs, g.ImageToken, g.GridTHW, merge)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tMPos, err := mropePositions(tableIDs, imgTok, [][3]int{grid}, merge)
+	tMPos, err := rope.MRoPEPositions(tableIDs, imgTok, [][3]int{grid}, merge)
 	if err != nil {
 		t.Fatal(err)
 	}

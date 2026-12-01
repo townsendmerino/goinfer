@@ -29,7 +29,7 @@ func specAdaptiveTurn(t *testing.T, m *Model, prompt []int, maxTok int) mc3Turn 
 // the last exactly as mc3Conversation does for plain Generate — the two must be comparable turn for turn.
 func specAdaptiveConversation(t *testing.T, m *Model, c, turns, maxTok int) []mc3Turn {
 	t.Helper()
-	vocab := m.w.arch.VocabSize
+	vocab := m.w.Arch.VocabSize
 	prompt := []int{1, 2, 3, (c*17 + 5) % vocab, (c*29 + 9) % vocab, (c*31 + 3) % vocab}
 	var out []mc3Turn
 	for tn := range turns {
@@ -68,11 +68,9 @@ func TestSpecAdaptiveSwitch_matchesPlainDecode(t *testing.T) {
 	// 1-3 plain concurrent generations, staggered short/long so the spec conversation is sometimes alone
 	// (claimExclusive succeeds, drafts) and sometimes not (yields), inside its own maxTok=40 lifetime.
 	for c := 1; c <= 3; c++ {
-		wg.Add(1)
-		go func(c int) {
-			defer wg.Done()
+		wg.Go(func() {
 			mc3Conversation(t, m, c, turns, maxTok-10*(c-1)) // 30, 20, 10 tokens: they finish and rejoin at different times
-		}(c)
+		})
 	}
 	wg.Wait()
 
@@ -117,11 +115,9 @@ func TestSpecAdaptiveSwitch_offByDefaultUnaffected(t *testing.T) {
 		got = specAdaptiveTurn(t, m, []int{1, 2, 3, 4, 5, 6}, 24)
 	})
 	for c := 1; c <= 2; c++ {
-		wg.Add(1)
-		go func(c int) {
-			defer wg.Done()
+		wg.Go(func() {
 			mc3Conversation(t, m, c, 1, 24)
-		}(c)
+		})
 	}
 	wg.Wait()
 	if len(got.ids) != 24 {

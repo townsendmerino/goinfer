@@ -7,10 +7,12 @@ import (
 	"fmt"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // Paged KV storage. Every layer that keeps K/V holds them in a pool of
@@ -27,7 +29,7 @@ import (
 // sharing only ever frees blocks. All of it runs on the executor thread.
 
 // kvBlock is the rows of one block: decoder.KVBlockRows, which the kernels' KV_ROW hard-codes as 64.
-const kvBlock = decoder.KVBlockRows
+const kvBlock = kvmgr.BlockRows
 
 // The groups a layer's K/V can belong to.
 const (
@@ -36,55 +38,17 @@ const (
 	kvGroups
 )
 
-// kvPool is one group's block allocator. Block 0, the null block, is never free.
-type kvPool struct {
-	blocks int     // blocks in the pool, the null block included
-	free   []int32 // free block ids; take pops the last
-	refs   []int32 // the tables that name each block
-}
-
 // kvPoolOrderForTest, when set, gives the order a pool of n blocks hands its blocks out in (ids 1..n-1, each once).
 // TestKV4_scrambledTables uses it; nil hands out ascending ids.
 var kvPoolOrderForTest func(n int) []int32
 
-func newKVPool(blocks int) kvPool {
-	p := kvPool{blocks: blocks, free: make([]int32, 0, max(0, blocks-1)), refs: make([]int32, max(0, blocks))}
+func newKVPool(blocks int) kvmgr.BlockPool {
+	var order []int32
 	if kvPoolOrderForTest != nil && blocks > 1 {
-		order := kvPoolOrderForTest(blocks)
-		for i := len(order) - 1; i >= 0; i-- {
-			p.free = append(p.free, order[i])
-		}
-		return p
+		order = kvPoolOrderForTest(blocks)
 	}
-	for b := blocks - 1; b >= 1; b-- {
-		p.free = append(p.free, int32(b))
-	}
-	return p
+	return kvmgr.NewBlockPool(blocks, order)
 }
-
-// take hands out a free block with one reference.
-func (p *kvPool) take() (int32, bool) {
-	if len(p.free) == 0 {
-		return 0, false
-	}
-	b := p.free[len(p.free)-1]
-	p.free = p.free[:len(p.free)-1]
-	p.refs[b] = 1
-	return b, true
-}
-
-func (p *kvPool) ref(b int32) { p.refs[b]++ }
-
-// unref drops one reference to b; the last one frees it.
-func (p *kvPool) unref(b int32) {
-	if p.refs[b]--; p.refs[b] <= 0 {
-		p.refs[b] = 0
-		p.free = append(p.free, b)
-	}
-}
-
-// inUse is how many blocks some table names, the null block not counted.
-func (p *kvPool) inUse() int { return p.blocks - 1 - len(p.free) }
 
 // kvSlotTabs is one slot's tables: ids[g][i] is the block holding positions [i*kvBlock, (i+1)*kvBlock) in group g, 0 for none.
 type kvSlotTabs struct {
@@ -95,7 +59,7 @@ type kvSlotTabs struct {
 // kvMaxBlocks is the table length: the blocks of a ctxCap-position sequence.
 func (r *cudaResident) kvMaxBlocks() int { return kvBlocksFor(r.ctxCap) }
 
-func kvBlocksFor(positions int) int { return (positions + kvBlock - 1) / kvBlock }
+func kvBlocksFor(positions int) int { return kvmgr.BlocksFor(positions) }
 
 // kvGroupOf is layer l's group (meaningless for a layer with no K/V). A KV-shared layer takes its source's, which its kvWin copies.
 func (r *cudaResident) kvGroupOf(l int) int {
@@ -144,8 +108,7 @@ func (r *cudaResident) kvHeld(s int) int {
 // kvWithinShare reports whether slot s is within its guaranteed share of the full group for one more block: below it, or at it for a copy
 // on write (which holds no more blocks after it).
 func (r *cudaResident) kvWithinShare(s int, cow bool) bool {
-	held := r.kvHeld(s)
-	return held < r.kvShareBlocks || (cow && held <= r.kvShareBlocks)
+	return kvmgr.WithinShare(r.kvHeld(s), r.kvShareBlocks, cow)
 }
 
 // kvTake hands slot s a block of group g. When none is free it releases idle slots' blocks, least recently used first; a
@@ -154,10 +117,10 @@ func (r *cudaResident) kvWithinShare(s int, cow bool) bool {
 // cap. The window group's pool holds every slot's most, so it never runs short.
 func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 	if kvTakeFailForTest != nil && kvTakeFailForTest(s) {
-		return 0, fmt.Errorf("cuda: KV pool: test seam: %w", decoder.ErrKVPoolFull)
+		return 0, fmt.Errorf("cuda: KV pool: test seam: %w", residency.ErrKVPoolFull)
 	}
 	for {
-		if id, ok := r.kvPools[g].take(); ok {
+		if id, ok := r.kvPools[g].Take(); ok {
 			return id, nil
 		}
 		if r.kvEvictIdle(s) {
@@ -167,7 +130,7 @@ func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 			continue
 		}
 		return 0, fmt.Errorf("cuda: KV pool: slot %d holds %d blocks, its share is %d, and no block is free for it (%d slots, %d blocks): %w",
-			s, r.kvHeld(s), r.kvShareBlocks, len(r.kvTabs), r.kvPools[g].blocks-1, decoder.ErrKVPoolFull)
+			s, r.kvHeld(s), r.kvShareBlocks, len(r.kvTabs), r.kvPools[g].Blocks()-1, residency.ErrKVPoolFull)
 	}
 }
 
@@ -175,22 +138,16 @@ func (r *cudaResident) kvTake(s, g int, cow bool) (int32, error) {
 // it is marked stopped, so its next write returns decoder.ErrKVPoolFull, and a batched step in progress is told to abort before it
 // launches anything (kvStepAbort), since a row of it may be that borrower. False when no other slot holds more than its share.
 func (r *cudaResident) kvReclaim(s int) bool {
-	best, most := -1, 0
-	for t := range r.kvTabs {
-		if t == s || r.kvStopped[t] || t == r.kvCopySrc {
-			continue
-		}
-		if ex := r.kvHeld(t) - r.kvShareBlocks; ex > most {
-			best, most = t, ex
-		}
-	}
+	best, most := kvmgr.PickBorrowerVictim(len(r.kvTabs), s,
+		func(t int) bool { return !r.kvStopped[t] && t != r.kvCopySrc },
+		func(t int) int { return r.kvHeld(t) - r.kvShareBlocks })
 	if best < 0 {
 		return false
 	}
 	ids := r.kvTabs[best].ids[kvGroupFull]
 	for b := r.kvShareBlocks; b < len(ids); b++ {
 		if ids[b] != 0 {
-			r.kvPools[kvGroupFull].unref(ids[b])
+			r.kvPools[kvGroupFull].Unref(ids[b])
 			ids[b] = 0
 		}
 	}
@@ -206,15 +163,9 @@ func (r *cudaResident) kvReclaim(s int) bool {
 // (kvSlotBusy) and holds any, and marks it released, so it answers 0 to every reuse question until it starts a new sequence. False
 // when there is none.
 func (r *cudaResident) kvEvictIdle(s int) bool {
-	best := -1
-	for t := range r.kvTabs {
-		if t == s || r.kvSlotBusy[t] || (r.kvHeld(t) == 0 && !r.kvHoldsWindow(t)) {
-			continue
-		}
-		if best < 0 || r.kvSlotUse[t] < r.kvSlotUse[best] {
-			best = t
-		}
-	}
+	best := kvmgr.PickIdleVictim(len(r.kvTabs), s,
+		func(t int) bool { return !r.kvSlotBusy[t] && (r.kvHeld(t) > 0 || r.kvHoldsWindow(t)) },
+		func(t int) uint64 { return r.kvSlotUse[t] }, false)
 	if best < 0 {
 		return false
 	}
@@ -281,13 +232,13 @@ func (r *cudaResident) kvTabBuf(s, g int) Buffer {
 // caller has run checkKVFits and kvWindowSetup.
 func (r *cudaResident) kvAllocPools(slots int) error {
 	defer r.onLine(mem.LineKV)()
-	r.kvPools = [kvGroups]kvPool{newKVPool(r.kvPoolBlocks(kvGroupFull, slots)), newKVPool(r.kvPoolBlocks(kvGroupWin, slots))}
+	r.kvPools = [kvGroups]kvmgr.BlockPool{newKVPool(r.kvPoolBlocks(kvGroupFull, slots)), newKVPool(r.kvPoolBlocks(kvGroupWin, slots))}
 	for l := range r.layers {
 		Ly := &r.layers[l]
 		if Ly.noKV() || Ly.kvShared {
 			continue
 		}
-		rows := r.kvPools[r.kvGroupOf(l)].blocks * kvBlock
+		rows := r.kvPools[r.kvGroupOf(l)].Blocks() * kvBlock
 		if Ly.isMLA() {
 			r.kc[l] = r.akv(l, rows*Ly.kvDim) // one latent row per position, no V
 			continue
@@ -446,7 +397,7 @@ func (r *cudaResident) kvMap(s, g, lo, hi int) error {
 	if g == kvGroupWin {
 		for b, id := range ids {
 			if id != 0 && (b < b0 || b >= b1) {
-				r.kvPools[g].unref(id)
+				r.kvPools[g].Unref(id)
 				ids[b] = 0
 				t.dirty[g] = true
 			}
@@ -454,7 +405,7 @@ func (r *cudaResident) kvMap(s, g, lo, hi int) error {
 	}
 	for b := b0; b < b1; b++ {
 		old := ids[b]
-		if old != 0 && r.kvPools[g].refs[old] <= 1 {
+		if old != 0 && r.kvPools[g].Refs(old) <= 1 {
 			continue
 		}
 		id, e := r.kvTake(s, g, old != 0)
@@ -464,11 +415,11 @@ func (r *cudaResident) kvMap(s, g, lo, hi int) error {
 		if old != 0 {
 			if keep := lo - b*kvBlock; keep > 0 {
 				if e := r.kvCopyBlockRows(g, old, id, keep); e != nil {
-					r.kvPools[g].unref(id)
+					r.kvPools[g].Unref(id)
 					return e
 				}
 			}
-			r.kvPools[g].unref(old)
+			r.kvPools[g].Unref(old)
 		}
 		ids[b] = id
 		t.dirty[g] = true
@@ -526,9 +477,9 @@ func (r *cudaResident) kvShare(src, dst, start, end int) error {
 			continue
 		}
 		if dIDs[b] != 0 {
-			p.unref(dIDs[b])
+			p.Unref(dIDs[b])
 		}
-		p.ref(id)
+		p.Ref(id)
 		dIDs[b] = id
 		r.kvTabs[dst].dirty[kvGroupFull] = true
 	}
@@ -540,7 +491,7 @@ func (r *cudaResident) kvReleaseAll(s, g int) {
 	t := &r.kvTabs[s]
 	for b, id := range t.ids[g] {
 		if id != 0 {
-			r.kvPools[g].unref(id)
+			r.kvPools[g].Unref(id)
 			t.ids[g][b] = 0
 			t.dirty[g] = true
 		}
@@ -584,23 +535,11 @@ func (r *cudaResident) kvFlushTabs(s int) error {
 // physical row of p: blocks of slot s's group g that follow each other in the pool too are one run, so a slot whose blocks were handed out
 // in order is copied in one piece. Every block in the range must be mapped.
 func (r *cudaResident) kvRowRuns(s, g, lo, hi int, fn func(p, n, row int) error) error {
-	ids := r.kvTabs[s].ids[g]
-	for p := lo; p < hi; {
-		b := p / kvBlock
-		if ids[b] == 0 {
-			return fmt.Errorf("cuda: slot %d holds no block for KV position %d", s, p)
-		}
-		row := int(ids[b])*kvBlock + p%kvBlock
-		end := min(hi, (b+1)*kvBlock)
-		for end < hi && ids[end/kvBlock] == ids[end/kvBlock-1]+1 {
-			end = min(hi, end+kvBlock)
-		}
-		if e := fn(p, end-p, row); e != nil {
-			return e
-		}
-		p = end
+	unmapped, err := kvmgr.RowRuns(r.kvTabs[s].ids[g], lo, hi, fn)
+	if unmapped >= 0 {
+		return fmt.Errorf("cuda: slot %d holds no block for KV position %d", s, unmapped)
 	}
-	return nil
+	return err
 }
 
 // kvMapWrite maps what a write of n rows at p0 into slot s needs in every group, given the window group's base after the write (kvwindow.go),
@@ -742,8 +681,8 @@ func (r *cudaResident) kvPoolLine() string {
 // windowed layer serving them from fewer rows), each slot's guaranteed share, the groups the owning layers use, the rows a window
 // group keeps per conversation, the pools' precision and their device bytes (each owning layer's K and V pools and the block tables,
 // at the driver's charge).
-func (r *cudaResident) KVPool() decoder.KVPoolDetail {
-	d := decoder.KVPoolDetail{Positions: r.KVSlots() * r.kvShareBlocks * kvBlock, Guaranteed: r.kvShareCtx, BlockRows: kvBlock}
+func (r *cudaResident) KVPool() resident.KVPoolDetail {
+	d := resident.KVPoolDetail{Positions: r.KVSlots() * r.kvShareBlocks * kvBlock, Guaranteed: r.kvShareCtx, BlockRows: kvBlock}
 	half, single, i8 := false, false, false
 	var inGroup [kvGroups]bool
 	for l := range r.layers {
@@ -786,4 +725,49 @@ func (r *cudaResident) KVPool() decoder.KVPoolDetail {
 		d.Precision = "f32"
 	}
 	return d
+}
+
+// kvState is cudaResident's KV cache: each layer's K/V pools and scale pools, their precision, the resident slots over the paged
+// pools with their block tables and capacity rule, and each slot's demotion, validity and use.
+type kvState struct {
+	kv8Store Pipeline // kv8_store: the int8 cache's quantizing store (kv8.go); bound only on an int8 cache
+	kc, vc   []Buffer // each layer's K/V pool (kvpool.go); a KV-shared layer holds its source's
+	ksc, vsc []Buffer // an int8 layer's K and V scale pools, one f32 per (pool row, KV head), laid out like kc/vc; empty otherwise
+	// The resident KV slots over the paged pools (kvpool.go). kvSlotsReq is the model's
+	// request (decoder.Model.ResidentKVSlotsRequest; 1 for a recurrent family and under expert streaming), kvTabs each slot's block
+	// tables (kvTabDev their device copy), kvSlot the bound index, and kvTabSlot the slot whose tables the KV kernels read: the bound
+	// one, or a batched decode step row's while its attention runs.
+	kvSlotsReq int
+	kvF16      bool // the K/V caches hold f16 (decoder.Model.KVCacheF16: a cleared family under -kv auto, or -kv f16); the attention and store pipelines are the _kv16 twins
+	kvI8       bool // the K/V caches hold int8 with per-(position, head) scales (decoder.Model.KVDeliveredFor("cuda") == "i8"): the _kv8 twins, and kv8_store after every rope/store launch
+	kvSlotsN   int  // what checkKVFits granted (>= 1)
+	kvSlot     int
+	kvTabSlot  int
+	kvPools    [kvGroups]kvmgr.BlockPool
+	kvTabs     []kvSlotTabs
+	kvTabDev   Buffer
+	kvTabStage *gpu.HostBuffer[uint8] // pinned staging for kvFlushTabs' copies, kvTabRing tables
+	kvTabEv    []gpu.Event            // each staging entry's last copy
+	kvTabNext  int
+	// The pool's capacity rule (kvpool.go, KV4a-3): every slot is guaranteed kvShareBlocks blocks of the full group, the context the
+	// plan chose for one slot (kvShareCtx); kvRaise lets one conversation's cap (ctxCap) grow to the pool, up to modelCtx. kvSlotBusy marks
+	// the slots a running generation holds (decoder.ResidentKVSubsystem), kvSlotUse each slot's last write, kvEvicted the slots whose
+	// blocks were released to make room.
+	kvShareCtx, kvShareBlocks int
+	kvRaise                   bool
+	modelCtx                  int
+	kvSlotBusy, kvEvicted     []bool
+	// kvDemoted holds, per slot, the rows kvEvictIdle kept in host memory for a released slot (kvdemote.go), charged to kvHost, nil when
+	// demotion is off. kvValid is, per slot, the end of its sequence's written rows: its table can name blocks past that, from a longer
+	// sequence before.
+	kvDemoted   []*cudaKVSnapshot
+	kvHost      resident.KVHostBudget
+	kvValid     []int
+	kvFloor     []int         // per slot, the shortest prefix it answers for: a wrapped upload holds no sliding-layer rows below its base, so a shorter prefix's window has none (0: any)
+	kvCopySrc   int           // the slot a copy is reading, out of a reclaim's reach and its host copy not droppable; -1 when none
+	kvUpload    *kvUploadPass // the upload in progress, nil when none
+	kvStopped   []bool        // a borrower whose blocks past its share were taken back (kvReclaim): its next write fails
+	kvStepAbort bool          // a reclaim happened while a batched step mapped its rows: the step must not launch
+	kvSlotUse   []uint64
+	kvUseTick   uint64
 }

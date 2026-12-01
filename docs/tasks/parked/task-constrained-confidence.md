@@ -86,7 +86,7 @@
 > `goinfer.Into[T](ctx, prompt)`. No such function exists. The real surfaces are
 > `constrain.GrammarFromStruct` / `constrain.JSONSchema` → `constrain.NewMasker(...).Process` set as
 > `SamplingParams.LogitProcessor` (the README's "A Go struct the model cannot violate" section), and
-> `response_format: {"type": "json_schema"}` on the server (`internal/app/serveapp/openai.go:sampling`). C1
+> `response_format: {"type": "json_schema"}` on the server (`internal/app/serveapp/openai_types.go:sampling`). C1
 > is written against those.
 >
 > **Siblings.** [`task-tool-grammar-union-2026-09.md`](../task-tool-grammar-union-2026-09.md)
@@ -184,22 +184,22 @@ is.
   (`decoder/model_forward.go:Model.ForwardCapture`) returns logits plus captured residuals. `qwen3_5` dense shares
   `qwen3_5_moe`'s own-forward row, which has Captures = true and Recurrent = true
   (the own-loop table, `ownForwards`, since removed in OP3z; its predicate was `a.qwen35 != nil`, so it matched both). The capture
-  contract (`decoder/program_cpu.go:Model.walkToken`, which captures it) is the residual *after* layer l, before the final norm, so D2
+  contract (`internal/runtime/cpuengine/program_cpu.go:Engine.WalkToken`, which captures it) is the residual *after* layer l, before the final norm, so D2
   applies the final RMSNorm itself and must match HF's `hidden_states[-1]`, which is already normed
   on Qwen. Verify in D2; do not assume.
 - **LoRA cannot reach this family.** Both paths are closed:
-  - Merge-at-load (`--lora`): `validateTargets` (`decoder/lora.go:loraAdapter.validateTargets`, called at
-    `decoder/weights.go:buildWeightsFromSafetensorsTo`) knows only the Q/K/V/O/gate/up/down suffixes, so an adapter that also
+  - Merge-at-load (`--lora`): `validateTargets` (`internal/runtime/loraload/loraload.go:Adapter.ValidateTargets`, called at
+    `internal/runtime/wbuild/weights.go:BuildWeightsFromSafetensorsTo`) knows only the Q/K/V/O/gate/up/down suffixes, so an adapter that also
     targets the GDN projections is refused whole. The merge itself runs inside the `loadProj`
-    closure (`decoder/weights.go:buildWeightsFromSafetensorsTo`), and the GDN projections are loaded outside it.
+    closure (`internal/runtime/wbuild/weights.go:BuildWeightsFromSafetensorsTo`), and the GDN projections are loaded outside it.
   - Compute-time (`--adapter`): `LoadAdapter` (`decoder/lora.go:Model.LoadAdapter`) refuses every own-forward
     family by design.
 - **Recurrent state cannot be rewound.** `KVCache.TruncateTo` (`decoder/kvcache.go:KVCache.TruncateTo`) reports
   inexact on any partial rewind when the model has recurrent state, and `.giw-kv` snapshots skip
-  recurrent state (`decoder/kvsnapshot.go:Session.Snapshot`). So "prefill the shared state once, branch per
+  recurrent state (`decoder/session_giwkv.go:Session.Snapshot`). So "prefill the shared state once, branch per
   question" is not available on `qwen3_5` today (D8).
 - **Route A is approximable from outside already.** `/v1/completions` with `max_tokens: 1,
-  logprobs: true, top_logprobs: 20` (`internal/app/serveapp/openai.go:sampling`, cap at `:33`) gives a client
+  logprobs: true, top_logprobs: 20` (`internal/app/serveapp/openai_types.go:sampling`, cap `internal/app/serveapp/openai_generate.go:maxTopLogprobs`) gives a client
   the label-token logprobs, with no renormalization over the option set, no calibration, and no
   guarantee the labels are in the top 20. That is the baseline D1 improves on.
 
@@ -484,7 +484,7 @@ every fact read from a primary artifact at a pinned revision). Where it contradi
 - Extend the `qwen3_5` loader so `in_proj_qkv`, `in_proj_z` and the linear-attention `out_proj`
   pass through the same f32 merge as `loadProj` before quantization. Extend `validateTargets` with
   the GDN suffixes *from the schema*, not a hand list (lora.go's own V-12 comment records why). Mind
-  `FusedDeltaNetProj` (`decoder/arch.go:qwen35Params`): the merge has to hit the on-disk tensor before any
+  `FusedDeltaNetProj` (`internal/runtime/archparts/arch.go:Qwen35Params`): the merge has to hit the on-disk tensor before any
   repack.
 - **Consequence, stated:** a merged model is a decision model; its text generation is no longer the
   base Qwen's. One set of weights serving both is out of scope (§6).
@@ -986,12 +986,12 @@ trigger. D5 can land after D1 alone if D6a says Route A is enough.
 ## Sources
 
 `constrain/constrain.go:Masker.ForcedRun`, `:147`, `:166`, `:208` (`ForcedRun`, `MaskAt`, `ForcedBytesRun`,
-`Process`) · `decoder/model_forward.go:Model.ForwardCapture` (`ForwardCapture`) · `decoder/program_cpu.go:Model.walkToken` (the capture
+`Process`) · `decoder/model_forward.go:Model.ForwardCapture` (`ForwardCapture`) · `internal/runtime/cpuengine/program_cpu.go:Engine.WalkToken` (the capture
 contract) · the own-loop table `ownForwards` (removed in OP3z; it had the `qwen3_5` / `qwen3_5_moe` row) ·
-`decoder/arch.go:qwen35Params` (`FusedDeltaNetProj`) · `decoder/lora.go:loraAdapter.validateTargets` (`validateTargets`) ·
-`decoder/lora.go:Model.LoadAdapter` (`LoadAdapter` refuses own-forward) · `decoder/weights.go:buildWeightsFromSafetensorsTo`, `:744`
-(merge-at-load) · `decoder/kvcache.go:KVCache.TruncateTo` (`TruncateTo`) · `decoder/kvsnapshot.go:Session.Snapshot` (snapshot
-skips recurrent state) · `internal/app/serveapp/openai.go:maxTopLogprobs`, `:536`, `:538` (`top_logprobs` cap,
+`internal/runtime/archparts/arch.go:Qwen35Params` (`FusedDeltaNetProj`) · `internal/runtime/loraload/loraload.go:Adapter.ValidateTargets` (`validateTargets`) ·
+`decoder/lora.go:Model.LoadAdapter` (`LoadAdapter` refuses own-forward) · `internal/runtime/wbuild/weights.go:BuildWeightsFromSafetensorsTo`, `:744`
+(merge-at-load) · `decoder/kvcache.go:KVCache.TruncateTo` (`TruncateTo`) · `decoder/session_giwkv.go:Session.Snapshot` (snapshot
+skips recurrent state) · `internal/app/serveapp/openai_generate.go:maxTopLogprobs`, `internal/app/serveapp/openai_types.go:sampling` (`top_logprobs` cap,
 `logprobs`, `response_format`) · `internal/app/serveapp/main.go:Main` (route middleware) ·
 `docs/spec/10-optfwd-gate.md:177` (sampler share) ·
 [autotrust/JEV-27B](https://huggingface.co/autotrust/JEV-27B) (adapter, head, calibration, API) ·

@@ -30,7 +30,7 @@ func TestSpecHead(t *testing.T) {
 	if err := m.Set("jev2=/some/model,head=" + judgeTiny + ",lora=/other/adapter"); err != nil {
 		t.Fatal(err)
 	}
-	o = m[1].options(config{})
+	o = m[1].options(&config{})
 	if _, err := specHead(m[1], &o); err == nil || !strings.Contains(err.Error(), "brings its adapter") {
 		t.Fatalf("a conflicting lora=: %v", err)
 	}
@@ -73,9 +73,9 @@ func TestSystemOne_head(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lm.head = h
-	lm.deciderOnce.Do(func() { lm.decider = d })
-	lm.maxTokBytesOnce.Do(func() { lm.maxTokBytes = 64 })
+	lm.decisions.head = h
+	lm.decisions.deciderOnce.Do(func() { lm.decisions.decider = d })
+	lm.caches.maxTokBytesOnce.Do(func() { lm.caches.maxTokBytes = 64 })
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/systemone", srv.handleSystemOne)
 	ts := httptest.NewServer(mux)

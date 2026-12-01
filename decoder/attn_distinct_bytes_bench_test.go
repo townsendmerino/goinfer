@@ -1,9 +1,8 @@
 package decoder
 
 import (
+	"github.com/townsendmerino/aikit/linalg/attn"
 	"testing"
-
-	"github.com/townsendmerino/aikit/linalg"
 )
 
 // BenchmarkAttnDistinctBytes asks whether the real GQA layout (nKV distinct KV heads, each read by nH/nKV query
@@ -21,7 +20,7 @@ func BenchmarkAttnDistinctBytes(b *testing.B) {
 	if err != nil {
 		b.Skipf("no model (%v); set GOINFER_PREQUANT_GGUF", err)
 	}
-	arch := m.w.arch
+	arch := m.w.Arch
 	nH, nKV, hd := arch.NumHeads, arch.NumKVHeads, arch.HeadDim
 	if nH == 0 || nKV == 0 || hd == 0 {
 		b.Skipf("model reports zero-valued head shape (NumHeads=%d NumKVHeads=%d HeadDim=%d)", nH, nKV, hd)
@@ -58,8 +57,7 @@ func benchAttnDistinctBytesArm(b *testing.B, nH, nKV, hd, group, nKeys int, gqa 
 	keys := randF32(nKeys*rowWidth, 2)
 	vals := randF32(nKeys*rowWidth, 3)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for head := range nH {
 			var off int
 			if gqa {
@@ -69,8 +67,8 @@ func benchAttnDistinctBytesArm(b *testing.B, nH, nKV, hd, group, nKeys int, gqa 
 			}
 			qh := q[head*hd : (head+1)*hd]
 			ch := ctx[head*hd : (head+1)*hd]
-			linalg.MatmulQKAcc64(qh, keys, scores, 1, hd, nKeys, off, rowWidth)
-			linalg.MatmulAVAcc64(scores, vals, ch, acc, 1, nKeys, hd, off, rowWidth)
+			attn.MatmulQKAcc64(qh, keys, scores, 1, hd, nKeys, off, rowWidth)
+			attn.MatmulAVAcc64(scores, vals, ch, acc, 1, nKeys, hd, off, rowWidth)
 		}
 	}
 	b.StopTimer()

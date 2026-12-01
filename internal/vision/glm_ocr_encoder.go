@@ -6,9 +6,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/linalg/elem"
 )
 
 // GLM-OCR vision tower — aikit's fourth ViT family (GlmOcrVisionModel, zai-org/GLM-OCR). It is
@@ -216,7 +218,7 @@ func LoadGlmOcrVisionEncoder(dir string, quant bool) (*GlmOcrVisionEncoder, erro
 		if err != nil {
 			return nil
 		}
-		return append([]float32(nil), v...)
+		return slices.Clone(v)
 	}
 	hidden, inter, out := cfg.HiddenSize, cfg.IntermediateSize, cfg.OutHiddenSize
 	headDim := hidden / cfg.NumHeads
@@ -444,7 +446,7 @@ func gatedSiLUMLPInto(dst, x []float32, gatew linalg.WeightMat, gateb []float32,
 	addBias(up, upb, rows, inner)
 	parallelChunks(len(gate), func(lo, hi int) {
 		g := gate[lo:hi]
-		linalg.SiLUContractInto(g, g)
+		elem.SiLUContractInto(g, g)
 		u := up[lo:hi]
 		for i := range g {
 			g[i] *= u[i]

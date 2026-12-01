@@ -87,6 +87,29 @@ the style: do not rewrite comments in a file you are only passing through, or ad
 (`//go:build`, `//go:embed`, `//nolint`, `// Output:`) are code. `scripts/comment_census.py diff` (pre-push, a warning)
 lists added comments that carry a history marker.
 
+## Go style and structure
+
+**Structure over growth.** Do not append unrelated state to a struct, file or package that is already large (a backend's
+resident struct, `decoder`, `serveapp`): group related state into a cohesive sub-struct, or split along a clean seam early.
+A new test seam is an injected option, a struct field or a constructor parameter, not a package-global `*ForTest` hook or a
+side-effect `init()` registration: globals break `t.Parallel()` and hide coupling. Existing globals stay unless touched.
+
+**An interface lives in the package that consumes it** and stays narrow (a handful of methods). Do not add a wide interface
+mirroring a whole concrete type only so a test can fake it. Existing consolidated interfaces (`decoder/resident`) stay as they are.
+
+**The standard library comes before a hand-rolled helper** (`go.mod` targets Go 1.27): `slices` (`Contains`, `Index`,
+`Clone`, `Sort`, `SortFunc`, `Sorted`, `Backward`), `maps` (`Clone`, `Copy`, `Keys`), `strings` (`Cut`, `CutPrefix`,
+`CutSuffix`, `SplitSeq`, `FieldsSeq`), `errors.AsType`, `sync.WaitGroup.Go`, `cmp.Or`, `min`/`max`, `for range n`,
+`new(expr)` and `math/rand/v2`. Keep `math/rand` v1 only where seeded output parity depends on its generator
+(`internal/runtime/sampling/sampler.go`). Run `go fix -diff` on the packages you touch and review each suggestion before
+applying it: check that a hand-written map copy's source can never be nil before accepting `maps.Clone` (`maps.Clone(nil)`
+returns `nil`, so later writes panic — when the source can be nil, keep `make` + `maps.Copy`), rename any local named `maps`
+before accepting a `maps.Copy`/`maps.Clone` rewrite so `go fix` does not alias the import, and regroup imports afterwards.
+
+**One receiver kind per type:** do not mix pointer and value receivers; a type with mutating methods, a lock or a large
+body takes pointer receivers. Return a modified slice instead of taking a `*[]T` out-parameter; explicit allocation-free
+scratch reuse and `sync.Pool` buffers are fine.
+
 ## Tests
 
 Each rule's story is in the model-bring-up skill, `.claude/skills/model-bring-up/SKILL.md`.
@@ -134,7 +157,8 @@ compositor's CUDA context and `cuMemAlloc`'s 2 MiB rounding: the timed-run skill
 source-scan test that reads a changed file (a new one goes in `scripts/touched_scans.py`, or `scripts/test_touched.py`
 fails), and ends with a VERDICT line. No `go run ./cmd/gate quick` (the pre-tag tier), whole-package `go test` or CUDA suite
 by day. Once, right before a push and after the last merge of `main`: the citation lint, and the parity refresh
-(`scripts/refresh_parity_hashes.sh`) when a non-test `decoder/*.go` file's code changed. Fix a red CI run by its one test.
+(`scripts/refresh_parity_hashes.sh`) when the code of a non-test file in a `testdata/parity/shared_sets.json` set or in a
+family's `own` list changed. Fix a red CI run by its one test.
 A change that forces a long run by day is a modularity bug: say so, naming the edge.
 
 ## Run budget

@@ -20,9 +20,9 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | Qwen3.5+ MoE (`qwen3_5_moe`) | CPU / CPU | GPU / CPU | GPU / CPU | GPU / CPU | Served on CUDA (S6, 2026-10-09). |
 | Qwen3-VL (`qwen3_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | DeepStack. Several images in one message take the CPU prefill and upload (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
 | Qwen3-VL MoE (`qwen3_vl_moe`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | Qwen3-VL-30B-A3B: too large for a 16 GB Mac or an 8 GB card at once. Decoder, tower and the full model (CPU, int8int8 and int4) checked against HF (G-S10q-a, b, c); the served check is pending (S10, 2026-10-10). |
-| GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / CPU | One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
+| GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / CPU | CPU / CPU | CPU / CPU | SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09). |
-| Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / CPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
+| Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
 
 <!-- END images-and-audio support table -->
 
@@ -62,7 +62,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 >   int8 under those backends, which measured not faster and far from f32 (`docs/measurements/vision-tower-int8-fidelity-2026-10-02.md`). On CPU and Metal every tower is f32 unless asked.
 > - **Decoder.** Gemma 3 and Qwen2.5-VL decode resident after an image on every backend that has `UploadKV` and `ForwardMRoPE` (CUDA, WebGPU, Metal); only CUDA also has a
 >   resident image prefill (`ResidentImagePrefill`, `ResidentMRoPEPrefill`), the others prefill the image on the CPU and upload the KV. Gemma 4 26B/31B uses the same bridge
->   after a CPU bidirectional prefill. **Qwen3.5+ is CPU prefill and CPU decode, except on CUDA for the dense hybrids** (since 2026-10-06, P26): a recurrent family refuses every resident REUSE branch and the UploadKV bridge (`decoder/generate_vl.go:Model.GenerateQwenVLDeepstackSpans`), but a resident that declares `ResidentHybridMRoPEPrefill` (the CUDA one, dense hybrids only; an MoE hybrid stays on the CPU) runs the image prefill and the decode on the GPU. A repeat of the same image re-prefills (on the GPU, a fraction of a second) and, since the serve feature cache, no longer re-runs the tower. On the CPU the prefill is batched (`runLayersQwen35N`), about 3x faster than the old per-token loop. **Gemma 4 E2B/E4B are CPU for the whole model** on every backend (no backend declares `gemma4-e-model`). GLM-OCR is
+>   after a CPU bidirectional prefill. **Qwen3.5+ is CPU prefill and CPU decode, except on CUDA for the dense hybrids** (since 2026-10-06, P26): a recurrent family refuses every resident REUSE branch and the UploadKV bridge (`decoder/generate_vl.go:Model.GenerateQwenVLDeepstackSpans`), but a resident that declares `ResidentHybridMRoPEPrefill` (the CUDA one, dense hybrids only; an MoE hybrid stays on the CPU) runs the image prefill and the decode on the GPU. A repeat of the same image re-prefills (on the GPU, a fraction of a second) and, since the serve feature cache, no longer re-runs the tower. Where the resident keeps a recurrent checkpoint (CUDA), a turn that goes on from the last one resumes instead (2026-11-29): a strict extension continues the live state, and a turn that matches the last prompt through its end, the same images in the same places by content hash, restores the state saved there and prefills only the new rows; the features closure is called only when an image lies past that point, before the resident is claimed, and returns every image's rows (`kvmgr` `scoreRecurrentTokens`, `internal/runtime/vlprep/resume.go:TowerAhead`, `internal/runtime/vlprep/resume.go:ResumeRows`). On the CPU the prefill is batched (`runLayersQwen35N`), about 3x faster than the old per-token loop. **Gemma 4 E2B/E4B are CPU for the whole model** on every backend (no backend declares `gemma4-e-model`). GLM-OCR is
 >   resident on CUDA only (pairwise rope); on WebGPU it runs the staged path, on Metal the CPU.
 > - **Release binaries.** `goinfer-serve-linux-{amd64,arm64}` is built from `cuda/cmd/serve` with `CGO_ENABLED=0 -tags cuda`: **CUDA is cgo-free, so a downloaded Linux
 >   binary on an NVIDIA box does Gemma 3 images with the resident tower** (run: `encoder int8/cuda-resident`, 4.9 s for a cold image). The darwin binaries carry Metal (no tower,
@@ -259,7 +259,8 @@ Three things that make the June plan's assumptions stale, in the direction of *m
    multimodal use case that matters, and both of the pieces built for agent loops skip them. **(2026-10-06: mostly DONE.** Prefix
    reuse over an image block shipped as P9(a), 2026-09-08, measured 159.98x; the fit guard prices towers since P9(b). Not covered:
    the recurrent Qwen3.5+ families, by design (state cannot be rewound to an image boundary), and Gemma 4, which commits its image
-   block but has no reuse fast path; that one is below.)
+   block but has no reuse fast path; that one is below. 2026-11-29: a recurrent family resumes at the end of its last prompt through
+   the recurrent checkpoint, images included, where the resident keeps one: no rewind, the state saved there.)
 5. **No audio in.** Gemma 4's audio encoder makes this a tower port on a family already resident,
    not a new architecture. **(2026-10-06: the tower is built** — aikit `audio`, gated at 1.000000000 on EmbeddingGemma 2, on the CPU
    and Metal. Gemma 4 E2B/E4B's own audio input to the model is not wired; see P7's audio half.)
@@ -711,7 +712,7 @@ number is published without provenance.
   (`decoder/registry.go`, aliases Qwen3's dense attention shape: per-head q/k RMSNorm, GQA, no
   q/k/v bias — confirmed from `Qwen3VLTextAttention` source, NOT Qwen2's shape, which
   `qwen2_5_vlArchitecture` aliases) + the interleaved m-RoPE component formula
-  (`mropeComponentInterleaved`, `decoder/rope.go`, pinned directly against the real HF slicing
+  (`MRoPEComponentInterleaved`, `internal/runtime/rope/rope.go`, pinned directly against the real HF slicing
   logic, not a re-derivation of it). Tiny-golden text-only parity: cosine 1.0, exact argmax +
   continuation (`decoder/qwen3vl_test.go`, `scripts/pin_qwen3vl_tiny.py`). Real-checkpoint gate
   written (`decoder/qwen3vl_real_test.go`, `scripts/pin_qwen3vl_real.py`,
@@ -787,7 +788,7 @@ number is published without provenance.
      `vision_start`/`vision_end` are TEXT (type 0) so they take scalar positions; an image group at
      `current_pos` gets `T = arange(t)·1 + cp`, `H = arange(h/2) + cp`, `W = arange(w/2) + cp`, then
      `cp += max(h, w)/merge` (**t is dropped**); `delta = max(pos)+1 − seq_len`; decode positions are
-     `arange + cache_len + delta` on all three rows. `mropePositions` (`decoder/rope.go:mropePositions`) scans by
+     `arange + cache_len + delta` on all three rows. `rope.MRoPEPositions` (`internal/runtime/rope/rope.go:MRoPEPositions`) scans by
      image-token runs, gives text `[st,st,st]`, image `[base+tt, base+hh, base+ww]`, resumes at
      `base + max(t, hm, wm)`; `mropeDelta` is `max over any component + 1 − seqLen`. **For an image
      (t = 1 — always, after temporal duplication) the two are identical**: `max(1,hm,wm) == max(hm,wm)`
@@ -808,14 +809,14 @@ number is published without provenance.
      per-token loop, so the image rows are just fed through the same loop; (c) the rotary call in
      `qwen35Attention` is `applyRoPE(q, …, pos, …)` — scalar only; it must become `ropeAt(...)` with
      `arch.MRopeSection` / `MRopeInterleaved` / `cache.mropePos` / `cache.mropeDelta`, exactly the call the
-     generic attention makes (`decoder/program_cpu.go:applyRope`). `ropeAt` with `mropePos == nil` is `applyRoPE`, so
+     generic attention makes (`internal/runtime/cpuengine/program_cpu.go:applyRope`). `ropeAt` with `mropePos == nil` is `applyRoPE`, so
      the text path is unchanged by construction — G3 proves it. `arch.MRopeSection`/`MRopeInterleaved`
-     are set for `qwen3_vl` (`decoder/arch_qwen3_vl.go:qwen3_vlArchitecture`) but NOT by `qwen35DenseArchitecture` /
+     are set for `qwen3_vl` (`internal/runtime/families/arch_qwen3_vl.go:Qwen3VLArchitecture`) but NOT by `qwen35DenseArchitecture` /
      the MoE builder; they must be set from `rope_parameters` there, only when a vision tower is present or
      unconditionally (unconditional is safe: text tokens have equal components).
   5. *Resident executors.* `ForwardMRoPE` (`ResidentMRoPE`) exists on `cudaResident`
      (`backend/cuda/resident.go:cudaResident.ForwardMRoPE`), the WebGPU `residentDecoder` (`backend/webgpu/residency.go:residentDecoder.ForwardMRoPE`) and `metalResident`
-     (`backend/metal/backend.go:metalResident.ForwardMRoPE`), so the SCALAR-`ropePos` decode half is not the obstacle: a decoded token
+     (`backend/metal/resident_adapter.go:metalResident.ForwardMRoPE`), so the SCALAR-`ropePos` decode half is not the obstacle: a decoded token
      has T=H=W, which is exactly what one scalar carries. The obstacle is the bridge into it.
      `GenerateQwenVL`'s non-fast path is CPU prefill → `residentUploadPrefill` → `UploadKV`, and
      `residentUploadPrefill` (`decoder/generate_vl_resident.go:Model.residentUploadPrefill`) copies only layers whose
@@ -831,7 +832,7 @@ number is published without provenance.
      **Consequence for G4's reuse arm:** with CPU decode the resident cache is never populated by an image
      turn, so an end-to-end "reused == cold" has nothing to reuse and would be VACUOUS — a green test that
      exercises no reuse. `residentReuseLen` today returns 0 for ANY image claim on a recurrent family
-     (`decoder/resident_reuse.go:Model.reuseLenOf`, "no recurrent-family VL arch exists today"). P8a instead extends that
+     (`internal/runtime/residency/reuse.go:Host.ReuseLenOf`, "no recurrent-family VL arch exists today"). P8a instead extends that
      rule as a unit: image claims on a recurrent family are honoured only under exact extension AND only
      if every committed image block has a claim with the same nonzero hash (the placeholder id alone
      cannot tell two images apart, and recurrent state cannot be rewound to an image boundary); G4 tests
@@ -1185,7 +1186,7 @@ pattern; the serve/chat/constrain/tooling surface inherits automatically.
 ## What already exists to build on
 
 *(June 2026's survey, kept as the design record. Its `file:line` references were converted to declaration names on 2026-10-10 (CC0, `docs/completed/task-code-comments-2026-10.md`);
-before that, 2026-10-06 had found the line numbers for `decoder/weights.go:shardIndexFile` and `decoder/gguf_qwen35.go:ggufQwen35Config` no longer at what they described.)*
+before that, 2026-10-06 had found the line numbers for `decoder/weights.go:shardIndexFile` and `internal/runtime/ggufconfig/qwen35.go:ggufQwen35Config` no longer at what they described.)*
 
 - **VL config flattening** — `decoder/config.go:loadConfig` decodes `text_config` (the nested
   text-decoder dims of a `*ForConditionalGeneration`), so VL `config.json`s
@@ -1193,7 +1194,7 @@ before that, 2026-10-06 had found the line numbers for `decoder/weights.go:shard
 - **Text decoders at parity** for the natural first targets: `gemma3`, `qwen2`,
   `qwen3_5_moe` (the Qwen3.6-VL text side is already loaded, ignoring
   `model.visual.*` / MTP — `decoder/weights.go:shardIndexFile`).
-- **m-RoPE stubs** — `decoder/gguf_qwen35.go:ggufQwen35Config` already notes the image/video mrope
+- **m-RoPE stubs** — `internal/runtime/ggufconfig/qwen35.go:ggufQwen35Config` already notes the image/video mrope
   sections (currently unused).
 - **Serve content-array parsing** — `contentText`/`responseInputToMessages`
   already walk OpenAI message content parts; extend to extract `image_url`.

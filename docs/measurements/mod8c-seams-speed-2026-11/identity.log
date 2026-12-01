@@ -1,0 +1,5 @@
+# <bin>/serve-base-8924da61f banner: ["  fit: 32768-token cap needs 0.75 GiB KV (weights 0.33 GiB, budget 41.63 GiB, 40.88 GiB left for a request's own prefill) — a ceiling, reached only by a request that fills the window"]
+base: sha256 75755300ae6860081c3f305239fd22cde80bc2585491e0948bbfb21fc983e601 logprobs=True usage={'prompt_tokens': 46, 'completion_tokens': 64, 'total_tokens': 110, 'prefill_reused_tokens': 0} text="Here's a Python function that calculates the n-th Fibonacci number:\n\n```python\nd"
+# <bin>/serve-head-99f228eaa banner: ["  fit: 32768-token cap needs 0.75 GiB KV (weights 0.33 GiB, budget 41.64 GiB, 40.89 GiB left for a request's own prefill) — a ceiling, reached only by a request that fills the window"]
+head: sha256 75755300ae6860081c3f305239fd22cde80bc2585491e0948bbfb21fc983e601 logprobs=True usage={'prompt_tokens': 46, 'completion_tokens': 64, 'total_tokens': 110, 'prefill_reused_tokens': 0} text="Here's a Python function that calculates the n-th Fibonacci number:\n\n```python\nd"
+IDENTICAL

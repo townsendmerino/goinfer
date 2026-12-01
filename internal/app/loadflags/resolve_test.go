@@ -33,9 +33,9 @@ func resolveCases() []resolveCase {
 		{"metal embed-int4", []string{"-backend", "metal", "-embed-int4"}, cpu},
 	}
 	for _, a := range [][]string{{"-backend", "cpu"}, {"-quant", "int8"}, {"-lora", "/x"}, {"-kv", "f16"}, {"-kv", "i8"},
-		{"-ctx", "8192"}, {"-stream-weights"}, {"-weight-cache", "2.5"}, {"-moe-cache-experts"}, {"-moe-cache-slots", "8"},
+		{"-ctx", "8192"}, {"-stream-weights"}, {"-weight-cache", "2.5"}, {"-moe-cache-experts"}, {"-moe-cache-experts=false"}, {"-moe-cache-slots", "8"},
 		{"-moe-pager", "pool"}, {"-moe-pager", "mmap"}, {"-accept-slow"}, {"-embed-int4=false"}, {"-direct-load"}, {"-fit=off"}, {"-exact-prefill"},
-		{"-cpu-exact-prefill"}, {"-windowed-kv=false"}, {"-moe-step=false"}, {"-recurrent-step"}, {"-gemma4-step"}, {"-flash-decode-softcap"}} {
+		{"-cpu-exact-prefill"}, {"-windowed-kv=false"}, {"-moe-step=false"}, {"-recurrent-step"}, {"-gemma4-step"}, {"-flash-decode-softcap"}, {"-flash-decode-hd96"}} {
 		cs = append(cs, resolveCase{strings.Join(a, " "), a, cpu})
 	}
 	return cs
@@ -191,6 +191,30 @@ func TestResolve_stepFlagsFollowServeSessions(t *testing.T) {
 			}
 			if o.ResidentRecurrentStepDefault != c.recurrentDefault || o.ResidentGemma4StepDefault != c.gemmaDefault {
 				t.Errorf("marked as defaults: recurrent %v, gemma4 %v; want %v, %v", o.ResidentRecurrentStepDefault, o.ResidentGemma4StepDefault, c.recurrentDefault, c.gemmaDefault)
+			}
+		})
+	}
+}
+
+// TestResolve_flashDecodeHD96Default: left unset, --flash-decode-hd96 resolves to on as the caller's default (the CUDA lane then takes a
+// head-dim-96 model only at a context of at most 4096, the backend's rule); given either way, it is that choice, not a default.
+func TestResolve_flashDecodeHD96Default(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		app           App
+		args          []string
+		want, wantDef bool
+	}{
+		{"chat, unset", Chat, nil, true, true},
+		{"serve, unset", Serve, nil, true, true},
+		{"serve, given on", Serve, []string{"-flash-decode-hd96"}, true, false},
+		{"serve, given off", Serve, []string{"-flash-decode-hd96=false"}, false, false},
+		{"chat, given off", Chat, []string{"-flash-decode-hd96=false"}, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			o := Resolve(*parsed(t, c.app, c.args), Machine{}, Overrides{})
+			if o.FlashDecodeHD96 != c.want || o.FlashDecodeHD96Default != c.wantDef {
+				t.Errorf("FlashDecodeHD96 %v, default %v; want %v, %v", o.FlashDecodeHD96, o.FlashDecodeHD96Default, c.want, c.wantDef)
 			}
 		})
 	}

@@ -8,6 +8,10 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/aikit/embed"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/ggufconfig"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 )
 
 // TestQwen35StreamingTranscode_matchesResident is the correctness gate
@@ -41,7 +45,7 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 	// everything from scratch for each call rules out cross-call state leakage
 	// as a source of any observed difference, so a real difference (if any)
 	// can only be the code path itself.
-	openFresh := func() (*embed.GGUFFile, *Config, *Architecture) {
+	openFresh := func() (*embed.GGUFFile, *Config, *darch.Architecture) {
 		g, err := embed.OpenGGUFMmap(path)
 		if err != nil {
 			t.Fatalf("open gguf: %v", err)
@@ -51,14 +55,14 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 		if err != nil {
 			t.Fatalf("gguf config: %v", err)
 		}
-		if err := validateGGUFDims(cfg); err != nil {
+		if err := ggufconfig.ValidateDims(cfg); err != nil {
 			t.Fatalf("validate dims: %v", err)
 		}
 		arch, _, err := resolveArchitecture(cfg)
 		if err != nil {
 			t.Fatalf("resolve architecture: %v", err)
 		}
-		if arch.qwen35 == nil {
+		if arch.Qwen35 == nil {
 			t.Fatalf("fixture at %s did not resolve to the qwen35 family — wrong model for this gate", path)
 		}
 		// Reduce to 2 layers: loadQ35's tensor names are blk.<i>. for i in
@@ -106,8 +110,8 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 	if _, err := buildWeightsFromGGUF(cfgNew, archNew, gNew, q, false, true, false, wr, "streaming-gate-test", nil); err != nil {
 		t.Fatalf("new path build: %v", err)
 	}
-	wr.u32(crc32.ChecksumIEEE(wr.buf))
-	newBytes := wr.buf
+	wr.U32(crc32.ChecksumIEEE(wr.Buf))
+	newBytes := wr.Buf
 
 	// Both bundles must decode cleanly — this alone validates each buffer's own
 	// trailing CRC, so the byte-span comparison below never needs to look at it.
@@ -128,14 +132,14 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 	// and the baked label is correctly left "" to be re-inferred at load time. That is the one designed difference; the gate
 	// below confirms it is the ONLY one and that both resolve to the same label once loaded.
 	splitAtLabel := func(data []byte) (before []byte, label string, after []byte) {
-		r := &giwReader{data: data}
-		r.rawN(len(giwMagic))
-		r.u32()        // version
-		r.str()        // id
-		r.bytesField() // cfgJSON
-		start := r.off
-		label = r.str()
-		return data[:start], label, data[r.off:]
+		r := &giwReader{Reader: giwcodec.Reader{Data: data}}
+		r.RawN(len(giwMagic))
+		r.U32()        // version
+		r.Str()        // id
+		r.BytesField() // cfgJSON
+		start := r.Off
+		label = r.Str()
+		return data[:start], label, data[r.Off:]
 	}
 	oldBefore, oldLabel, oldAfter := splitAtLabel(oldBytes)
 	newBefore, newLabel, newAfter := splitAtLabel(newBytes)
@@ -176,7 +180,7 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 	// Both must resolve to the same live label once loaded (LoadSerializedWeights
 	// always fully populates Layers regardless of how the bundle was written, so
 	// quantLabel()'s live-inference fallback sees identical tensor kinds either way).
-	if oldGot, newGot := wOldDecoded.quantLabel(), wNewDecoded.quantLabel(); oldGot != newGot {
+	if oldGot, newGot := wOldDecoded.QuantLabel(), wNewDecoded.QuantLabel(); oldGot != newGot {
 		t.Fatalf("decoded quantLabel mismatch: old=%q new=%q", oldGot, newGot)
 	}
 

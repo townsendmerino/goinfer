@@ -11,13 +11,13 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 
 | Family | CPU | WebGPU | CUDA | Metal |
 |---|---|---|---|---|
-| Command-R | ✅ | CPU | ✅ resident | ✅ resident |
-| Command-R7B | ✅ | CPU | ✅ resident | ✅ resident |
+| Command-R | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Flint | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| GLM-OCR | ✅ | CPU | ✅ resident | ✅ resident |
+| GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GPT-2 | ✅ | CPU | CPU | ✅ resident |
 | Gemma | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma 2 | ✅ | CPU | ✅ resident | ✅ resident |
@@ -25,6 +25,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Gemma 4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite 4.2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
+| Inkling 2 Mini | ✅ | CPU | CPU | CPU |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
 | LFM2.5 | ✅ | CPU | CPU | CPU |
@@ -33,7 +34,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Llama 4 | ✅ | CPU | CPU | CPU |
 | Mellum2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Ministral 3 | ✅ | CPU | ✅ resident | ✅ resident |
+| Ministral 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -60,13 +61,15 @@ Resident acceleration above is CAPABILITY (does the backend implement the family
 features). Two load-time notes the taxonomy does not encode:
 
 - **Memory fit:** Metal Mistral-7B needs > 16 GB unified memory (int8 + int4); MoE
-  residency is unified-memory-bound.
+  residency is unified-memory-bound. A routed MoE whose experts do not fit resident on Metal
+  pages them through the expert cache by default, up to 64 slots a layer (`--moe-cache-experts=false`
+  sends it to the CPU instead); a MoE that fits stays resident.
 - **Precision policy:** Nemotron-H resident is int4-only by default (int8 is opt-in via
   `GOINFER_SSM_RESIDENT`) — a precision choice applied at load, not a capability. Metal runs it at
   int4 only: an int8 Nemotron-H declines to the CPU there rather than re-quantize its projections.
 - **Granite-4.0-H's CPU row is the SAME env var, a DIFFERENT gate (N-94, docs/audit-2026-09-10.md).**
   `GOINFER_SSM_RESIDENT` is Nemotron-H's precision knob above, but for Granite-4.0-H it is an
-  ELIGIBILITY gate inside `Architecture.decodeRunnerEligible()` itself, still parity-bring-up-guarded
+  ELIGIBILITY gate inside `decodeRunnerEligible` itself, still parity-bring-up-guarded
   off by default — this table's generator pins it empty, so every column reads CPU regardless of
   backend capability. WebGPU and Metal already declare `FeatSSM`; the gap here is the gate not yet being
   lifted, not a missing kernel. Set the env var non-empty to see what each backend actually admits
@@ -79,18 +82,14 @@ features). Two load-time notes the taxonomy does not encode:
   rows are one per architecture, not per checkpoint.
 - **Gemma 4's row is generated from a representative that is not an E-model.** The small E-models
   (E2B, E4B: per-layer embeddings, cross-layer shared KV, variable FFN width) carry the
-  `gemma4-e-model` feature, which Metal (S1, 2026-10-06) and CUDA (S1 on CUDA, 2026-10-07) declare and
-  WebGPU does not, so they run resident on Metal and CUDA and on the CPU under WebGPU (a WebGPU run
-  prints `webgpu does not implement [gemma4-e-model]`). The dense models and the 26B-A4B are
-  resident as the row says. `DecodePath()` names the gap for a loaded model.
-- **Command-R, Command-R7B (Aya) and GLM-OCR run on the CPU under WebGPU for a stated reason.** Their
-  rotary embedding is GPT-J PAIRWISE (dims 2d, 2d+1); WebGPU's rope kernels are the NeoX half-split
-  (d, d+half), so it does not declare `pairwise-rope` / `pairwise-mrope`. Running them on the NeoX
-  kernels is exact at position 0 and wrong from position 1 with no error (measured 2026-10-01 on the
-  CUDA resident before its pairwise kernels existed: real Command-R7B and Aya-expanse-8B at int4, worst
-  per-position cosine -0.075 / -0.041 against the CPU). CUDA has `backend/cuda/rope_pairwise.cu` and Metal its
-  twins since 2026-10-09; a WebGPU row returns once it
-  has pairwise rope kernels and a resident-vs-CPU gate on peaked attention.
+  `gemma4-e-model` feature. They run resident on WebGPU, CUDA, Metal. The dense models and the 26B-A4B are
+  resident as the row says. `DecodePath()` names any gap for a loaded model.
+- **Command-R, Command-R7B (Aya) and GLM-OCR rotate GPT-J PAIRWISE** (dims 2d, 2d+1), where the NeoX kernels
+  rotate (d, d+half). On NeoX kernels such a model is exact at position 0 and wrong from position 1 with no error
+  (measured 2026-10-01 on the CUDA resident before its pairwise kernels existed: real Command-R7B and Aya-expanse-8B
+  at int4, worst per-position cosine -0.075 / -0.041 against the CPU). Every resident backend binds pairwise twins
+  (`backend/cuda/rope_pairwise.cu`, Metal's, `backend/webgpu/internal/kernels/pairwise.go`), each gated against the
+  CPU with a NeoX control that must read far below (on peaked tiny fixtures or real checkpoints).
 
 ## Why a cell reads CPU
 
@@ -98,20 +97,20 @@ Every reason the default configuration declines, for each CPU cell above. The ru
 every later gate that also refuses is listed after it: the features the backend does not implement, an activation
 hazard, the MoE router's capacity. A family is resident on a backend only when nothing is listed for it, so lifting
 the first reason is not enough while another remains. Generated from
-`decoder/residency.go:Architecture.runnerShapeDecline` and `decoder/features.go:residentGateReasons`, the checks
+`decoder/residency.go:runnerShapeDecline` and `decoder/features.go:residentGateReasons`, the checks
 admission runs.
 
 | Family | CPU on | Why |
 |---|---|---|
-| Command-R | WebGPU | missing: `layer-norm`, `pairwise-rope`, `parallel-block` |
-| Command-R7B | WebGPU | missing: `layer-norm`, `pairwise-rope`, `parallel-block` |
-| GLM-OCR | WebGPU | missing: `pairwise-mrope`, `pairwise-rope` |
-| GPT-2 | WebGPU | missing: `layer-norm`, `learned-pos`, `non-gated-gelu-tanh` |
+| GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | GPT-2 | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Granite-4.0-H | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): cuda does not implement a residual scale (0.22) |
 | Granite-4.0-H | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): metal does not implement a residual scale (0.22) |
+| Inkling 2 Mini | WebGPU | runner shape: own forward, not bridged; missing: `gated-act-unknown` |
+| Inkling 2 Mini | CUDA | runner shape: own forward, not bridged; layer 0: operation 0 (inkling2): cuda has no step for it |
+| Inkling 2 Mini | Metal | runner shape: own forward, not bridged; layer 0: operation 0 (inkling2): metal has no step for it |
 | Kimi K2 | Metal | router capacity: 384 experts, the kernel routes 256 |
 | LFM2.5 | WebGPU | runner shape: own forward, not bridged; missing: `short-conv` |
 | LFM2.5 | CUDA | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): cuda has no step for it |
@@ -125,7 +124,6 @@ admission runs.
 | Llama 4 | WebGPU | runner shape: own forward, not bridged |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
 | Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
-| Ministral 3 | WebGPU | missing: `attn-temp` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
 | Spark-X2.5 | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 4 (out-gate): cuda has no step for it; layer 0: operation 8 (ffn): cuda has no GELU activation in its gated block |
@@ -133,7 +131,7 @@ admission runs.
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is
-`decoder/residency.go:Architecture.ropeResidentCompatible` refusing a family whose local and global layers rotate a
+`decoder/arch/residency.go:Architecture.ropeResidentCompatible` refusing a family whose local and global layers rotate a
 different number of dimensions. **Bring-up gate** is Granite-4.0-H's parity bring-up, described in the notes above.
 
 **Phi-3 / Phi-4: the table reads one configuration, and a default load picks another.** The activation
@@ -146,7 +144,8 @@ the configuration that has it. The loader picks one that does not
 - **Metal:** a GGUF loads at `--quant q4k` by default and runs resident on the q4k lane, which quantizes no
   activation. Any other source loads at int8int8 with per-32 activation scales, which Metal's resident projections do
   not implement, so it runs on the CPU.
-- **WebGPU:** neither; the CPU.
+- **WebGPU:** every source loads at int8int8 with per-32 activation scales (WebGPU has no q4k kernel) and runs
+  resident; the batched prefill does not take per-32 scales, so the prompt runs token by token.
 
 ## Verified on: what has actually run
 
@@ -160,7 +159,7 @@ How it ran: **native** is real hardware; **ci-pool** is a GitHub runner whose CP
 | Machine | How it ran | Paths with a record | Latest record |
 |---|---|---|---|
 | nobara-pc under Intel SDE 10.13.1 (sde64 -icx, Ice Lake AVX-512 VNNI+VL) | emulated | 1 | 2026-10-04 |
-| nobara-pc under Intel SDE 10.13.1 (sde64 -spr, Sapphire Rapids) | emulated | 1 | 2026-10-04 |
+| nobara-pc under Intel SDE 10.13.1 (sde64 -spr, Sapphire Rapids) | emulated | 1 | 2026-10-05 |
 | GitHub ubuntu-24.04 runner pool (x86-64; the run does not log the CPU model) | ci-pool | 5 | 2026-10-03 |
 | nobara-pc: Ryzen 7 3700X (AVX2, no AVX-512), 62 GB; RTX 2070 SUPER (sm_75, 40 SMs, 8 GB), driver 595.91.07 | forced, native | 6 | 2026-10-04 |
 | nobara-pc: Ryzen 7 3700X (AVX2, no AVX-512), 62 GB | forced | 1 | 2026-10-04 |

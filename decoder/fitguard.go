@@ -1,6 +1,9 @@
 package decoder
 
 import (
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,10 +13,12 @@ import (
 
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // The load-time fit guard: refuse a model that cannot fit in RAM BEFORE allocating it, naming the numbers and the flag that fixes it (an
@@ -25,7 +30,7 @@ import (
 // load continues. The guard's failure mode must be letting a doomed load through, never refusing one that would have run.
 
 // fitMemFraction is the share of the fit check's base memory figure (currently available memory) the WEIGHTS alone may occupy. The rest is
-// not slack: KV, scratch, the tokenizer and the operating system live there too. Same figure as metal/backend.go's residentMemFraction,
+// not slack: KV, scratch, the tokenizer and the operating system live there too. Same figure as metal/backend.go's metalStaticCeiling,
 // from one measured thrash failure, so a threshold rather than a swept curve.
 const fitMemFraction = WeightsMemFraction
 
@@ -36,6 +41,10 @@ const fitWarnRatio = mem.WarnRatio
 
 // hostRAM is indirected so a test can inject a machine's worth of RAM instead of needing one.
 var hostRAM = HostRAMBytes
+
+// buildWorkers and reclaimsReleasedPages are the machine facts the source term reads (ggufInFlightSourceBytes), indirected like
+// hostRAM so the census and the tests price one machine rather than this one.
+var buildWorkers, reclaimsReleasedPages = probe.BuildWorkers, probe.ReclaimsReleasedPages
 
 // hostRAMAvailable is the same indirection for CURRENTLY AVAILABLE memory (prefill_budget.go): a live figure, never cached, unlike
 // hostRAM's total-RAM snapshot.
@@ -66,6 +75,11 @@ type fitCheck struct {
 	// fitCheckFor (model.go's .giw branch: its pages are file-backed and droppable under pressure, so there is no allocation peak to price),
 	// and a safetensors directory's loader has its own accounting. Zero when not applicable, so a fitCheck literal built elsewhere is
 	// unaffected. The measurement: docs/code-notes/decoder.md#fitCheck.srcFileBytes.
+	//
+	// Where released pages are reclaimed (reclaimsReleasedPages: Linux), the build releases each tensor's pages once it is
+	// converted (wbuild's releaseTensor, held for every builder by TestWbuild_everyTensorReadReleases), so the mapping holds one
+	// tensor per layer worker at once: srcFileBytes is the smaller of the file and that bound (ggufInFlightSourceBytes).
+	// Elsewhere, or with the worker count unknown, the whole file is priced.
 	srcFileBytes int64
 
 	// cudaBuildBytes is the HOST peak of building a CUDA C' expert cache (--backend cuda --moe-cache-experts) from a plain .gguf: the
@@ -110,20 +124,20 @@ type fitCheck struct {
 	isGGUF bool
 }
 
-func (f fitCheck) need() int64   { return f.check().Need() }
-func (f fitCheck) budget() int64 { return f.check().Budget() }
+func (f *fitCheck) need() int64   { return f.check().Need() }
+func (f *fitCheck) budget() int64 { return f.check().Budget() }
 
 // known reports whether both sides of the comparison are real numbers. Anything else proceeds.
-func (f fitCheck) known() bool { return f.check().Known() }
+func (f *fitCheck) known() bool { return f.check().Known() }
 
-func (f fitCheck) fits() bool { return f.check().Fits() }
+func (f *fitCheck) fits() bool { return f.check().Fits() }
 
 // ratio is need/budget — 1.0 is exactly at the refusal.
-func (f fitCheck) ratio() float64 { return f.check().Ratio() }
+func (f *fitCheck) ratio() float64 { return f.check().Ratio() }
 
 // check is f as internal/mem's resident guard reads it: the priced terms, the machine's available memory and the policy.
 // The int4-against-int8 comparison a refusal's last line reads is measured only for a load not already at int4.
-func (f fitCheck) check() mem.HostCheck {
+func (f *fitCheck) check() mem.HostCheck {
 	l := mem.HostLoad{Name: f.name, Quant: f.quant, WeightBytes: f.weightBytes, KVBytes: f.kvBytes, SourceBytes: f.srcFileBytes,
 		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, SnapshotBytes: f.snapshotBytes,
 		Ctx: f.effCtx, Pinned: f.pinned, NoGuard: f.noGuard, GGUF: f.isGGUF, DenseStreamable: f.denseStreamable}
@@ -138,17 +152,17 @@ func (f fitCheck) check() mem.HostCheck {
 }
 
 // kvAt is the KV f prices at ctx positions, the one function its own figure and every re-pricing at another context read.
-func (f fitCheck) kvAt(ctx int) int64 {
+func (f *fitCheck) kvAt(ctx int) int64 {
 	return kvPrice{kvF16: f.kvF16, kvI8: f.kvI8, metalKV: f.metalKV}.bytes(f.cfg, ctx)
 }
 
 const fitGB = 1 << 30
 
 // arithmetic is the one line both the warning and the refusal share (mem.HostCheck.Arithmetic).
-func (f fitCheck) arithmetic() string { return f.check().Arithmetic() }
+func (f *fitCheck) arithmetic() string { return f.check().Arithmetic() }
 
 // warning is what the banner prints when the load fits but only just.
-func (f fitCheck) warning() string { return f.check().Warning() }
+func (f *fitCheck) warning() string { return f.check().Warning() }
 
 // denseStreamable mirrors newLayerPager's own exclusions (decoder/layerpaging.go) exactly, so the fit guard's retry decision and the
 // pager's decision to build one cannot disagree: an MoE model uses expertPager instead (see FitDeclineError.DenseStreamable), and a
@@ -162,12 +176,12 @@ func denseStreamable(cfg *Config) bool {
 	if err != nil || arch == nil || arch.MoE != nil {
 		return false
 	}
-	return arch.genericKindsOnly()
+	return arch.GenericKindsOnly()
 }
 
 // declineErr is the refusal. It is an error, not a warning, because the measured alternative is a
 // machine that stops responding: the user cannot read a warning on a box that is thrashing.
-func (f fitCheck) declineErr() *FitDeclineError { return fitDecline(f.check().Decline()) }
+func (f *fitCheck) declineErr() *FitDeclineError { return fitDecline(f.check().Decline()) }
 
 // fitDecline is mem's refusal as the error Load returns.
 func fitDecline(d *mem.Decline) *FitDeclineError {
@@ -185,7 +199,7 @@ func fitDecline(d *mem.Decline) *FitDeclineError {
 // silently downgraded); an unpinned load that does not fit at the model's maximum but does fit at some smaller context >= ctxFloor is
 // auto-pinned to it, reported, and proceeds; an unpinned load that does not fit even at ctxFloor is refused. KV is always priced, at the
 // model's own maximum when nothing is pinned, because nothing else bounds the CPU cache's growth.
-func guardFit(f fitCheck) (int, error) {
+func guardFit(f *fitCheck) (int, error) {
 	c := f.check()
 	fit := mem.SolveHost(c.HostLoad, mem.HostMachine(c.Available), c.Policy)
 	if fit.Decline != nil {
@@ -199,7 +213,7 @@ func guardFit(f fitCheck) (int, error) {
 
 // decide is guardFit's decision without its stderr lines, for a caller that reports it instead (FitQuery): the context to
 // pin (0 = leave the request alone), or the refusal.
-func (f fitCheck) decide() (pinCtx int, decline *FitDeclineError) {
+func (f *fitCheck) decide() (pinCtx int, decline *FitDeclineError) {
 	pin, d := f.check().Decide()
 	return pin, fitDecline(d)
 }
@@ -214,7 +228,7 @@ const giwMemMargin = mem.GIWMargin // 1 GB
 // AVAILABLE memory minus giwMemMargin. Same return shape as guardFit (0 = no pin needed). Every unknown proceeds, as in guardFit: no
 // cfg, no live probe reading, or no usable context all mean cannot price, so do not refuse.
 //
-// Scratch is priced at prefillAttnScratchBudget alone, the fixed attention-scratch cap every prefill enforces; prefillScratchBytes' other
+// Scratch is priced at cpuengine.PrefillAttnScratchBudget alone, the fixed attention-scratch cap every prefill enforces; prefillScratchBytes' other
 // term (gate/up MLP activations) scales with a prompt's length, which load time does not know.
 //
 // The one weight term priced is the CUDA expert cache's pinned host copy (giwPinnedExpertBytes); every other build reads its weights from
@@ -261,7 +275,7 @@ func decideGIWFitAt(cfg *Config, opts Options, read func() int64) giwFit {
 	if !ok {
 		return d // no pin and the model's own max is unknown ⇒ can't price KV; proceed
 	}
-	r := mem.SolveGIW(mem.GIWLoad{Ctx: p.ctx, Pinned: p.pinned, DeviceKV: p.deviceKV, Scratch: prefillAttnScratchBudget,
+	r := mem.SolveGIW(mem.GIWLoad{Ctx: p.ctx, Pinned: p.pinned, DeviceKV: p.deviceKV, Scratch: cpuengine.PrefillAttnScratchBudget,
 		PinnedExperts: giwPinnedExpertBytes(cfg, opts), SnapshotBytes: snapshotStoreBytes(cfg, opts),
 		KV: func(ctx int) int64 { return p.bytes(cfg, ctx) }},
 		mem.HostMachine(avail), mem.DefaultPolicy())
@@ -354,8 +368,9 @@ func measureBytesPerElem(q quantMode) float64 {
 		// q4k: Q4_K tensors are 4.5 bpw like int4, the rest int8 — int4 is its lower bound too.
 		probe = quantInt4
 	}
-	wm := quantizeWM(linalg.WrapF32(f32, n, n), probe)
-	if b := wmBytes(&wm); b > 0 {
+	h := wbuildHooks(nil)
+	wm := h.QuantizeWM(linalg.WrapF32(f32, n, n), probe)
+	if b := wbuild.WMBytes(&wm); b > 0 {
 		return float64(b) / float64(n*n)
 	}
 	// quantizeWM is a no-op for quantNone and anything it does not handle; f32 is the answer then.
@@ -375,6 +390,10 @@ func estimateGGUFWeightBytes(path string, q quantMode) int64 {
 // estimateGGUFWeightBreakdown is estimateGGUFWeightBytes plus the share of it that is routed-expert
 // weight (GGUF names carry "_exps"; the small per-expert bias tables are left out).
 func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64) {
+	return estimateGGUFWeightBreakdownWith(path, q, false, nil)
+}
+
+func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool, seams *loadSeams) (total, experts int64) {
 	g, err := OpenGGUFMmap(path)
 	if err != nil {
 		return 0, 0 // unknown ⇒ proceed
@@ -382,9 +401,9 @@ func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64
 	defer g.Close()
 	// q4k prices each tensor at what its load keeps: a dense projection stored as Q4_K at its own super-blocks
 	// (q4kKeptBytes), every other matrix at int8 W8A8, which q4k makes of them (streamQuantizedRow4).
-	r := fitRates(q)
+	r := fitRates(q, seams)
 	price := q
-	if q == quantQ4K && !q4kPriceAsInt4ForTest {
+	if q == quantQ4K && !q4kAsInt4 {
 		price = quantInt8I8
 		r.Kept = func(name string, dims []int) (float64, bool) { return q4kKeptBytes(g, name, dims) }
 	}
@@ -393,9 +412,11 @@ func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64
 	return fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
 }
 
-// fitRates are the per-element prices of q's load, measured through the loader's quantizer. Matrix is left for the caller to set.
-func fitRates(q quantMode) fit.Rates {
-	r := fit.Rates{MambaProjInt8: mambaProjInt8(q), MLAProjInt8: mlaProjInt8(q)}
+// fitRates are the per-element prices of q's load under seams (nil in production), measured through the loader's quantizer.
+// Matrix is left for the caller to set.
+func fitRates(q quantMode, seams *loadSeams) fit.Rates {
+	h := wbuildHooks(seams)
+	r := fit.Rates{MambaProjInt8: h.MambaProjInt8(q), MLAProjInt8: h.MLAProjInt8(q)}
 	if r.MambaProjInt8 || r.MLAProjInt8 {
 		r.Int8 = quantBytesPerElem(quantInt8I8)
 	}
@@ -419,9 +440,6 @@ func q4kKeptBytes(g *embed.GGUFFile, name string, dims []int) (float64, bool) {
 	return float64(len(raw)), true
 }
 
-// q4kPriceAsInt4ForTest restores the int4 price for q4k, for the test that shows it disagrees with a load.
-var q4kPriceAsInt4ForTest = false
-
 // estimateSafetensorsWeightBytes is estimateGGUFWeightBytes's safetensors twin: shape-only, quant-independent accounting (sum every
 // tensor's element count, price 2-D+ tensors at the target quant, 1-D norms/biases at f32), reusing openCheckpointMmap so single-file and
 // sharded (model.safetensors.index.json) checkpoints are handled as a real load handles them.
@@ -431,17 +449,22 @@ var q4kPriceAsInt4ForTest = false
 // design treats as worse than not pricing at all. Element counts do not depend on the on-disk dtype, and are priced at the REQUESTED load
 // quant, as estimateGGUFWeightBytes does.
 func estimateSafetensorsWeightBytes(dir string, q quantMode) int64 {
+	return estimateSafetensorsWeightBytesWith(dir, q, nil)
+}
+
+// estimateSafetensorsWeightBytesWith is estimateSafetensorsWeightBytes priced under a load's seams.
+func estimateSafetensorsWeightBytesWith(dir string, q quantMode, seams *loadSeams) int64 {
 	st, err := openCheckpointMmap(dir)
 	if err != nil {
 		return 0 // unknown ⇒ proceed
 	}
 	defer st.Close()
-	r := fitRates(q)
+	r := fitRates(q, seams)
 	r.Matrix = quantBytesPerElem(q)
-	// The token embedding and LM head are held at q.embedding() (int8 under int4), not at q.
-	r.Embedding = quantBytesPerElem(q.embedding())
+	// The token embedding and LM head are held at q.Embedding() (int8 under int4), not at q.
+	r.Embedding = quantBytesPerElem(q.Embedding())
 	if cfg, cerr := loadConfig(os.DirFS(dir), "config.json"); cerr == nil {
-		if qc, qerr := parseCheckpointQuantConfig(cfg); qerr == nil && qc != nil && qc.Method == "mlx" {
+		if qc, qerr := wbuild.ParseCheckpointQuantConfig(cfg); qerr == nil && qc != nil && qc.Method == "mlx" {
 			r.MLXBits = qc.Bits
 		}
 	}
@@ -474,7 +497,7 @@ func estimateKVBytes(cfg *Config, ctx int, kvF16, kvI8 bool) int64 {
 	// hybrid (DeltaNet/conv/Mamba), sliding-window and MLA models. Fall back to the flat formula only when the architecture cannot be
 	// resolved at all: not a real load, but a synthetic Config with no registered model_type, which several unit tests construct.
 	if arch, _, err := resolveArchitecture(cfg); err == nil && arch != nil {
-		return kvBytesForCtx(arch, ctx, kvF16, kvI8)
+		return memprice.CPUKVBytesForCtx(arch, ctx, kvF16, kvI8)
 	}
 	return kvBytesPerPosition(cfg, kvF16, kvI8) * int64(ctx)
 }
@@ -488,16 +511,16 @@ func estimateKVBytes(cfg *Config, ctx int, kvF16, kvI8 bool) int64 {
 // needs more than the rest. Weights are still subtracted here (unlike prefill_budget.go's request-time check) because guardFit runs before
 // loadWeights (decoder/model.go): the weights this call is about to allocate are not yet resident, so the availability figure does not yet
 // reflect their cost.
-func fitCheckFor(path, quantName string, quant quantMode, opts Options) fitCheck {
+func fitCheckFor(path, quantName string, quant quantMode, opts Options) *fitCheck {
 	return fitCheckForAt(path, quantName, quant, opts, hostRAMAvailable)
 }
 
 // fitCheckForAt is fitCheckFor with the available-memory reading passed in (read is called once, first).
-func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read func() int64) fitCheck {
+func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read func() int64) *fitCheck {
 	if quantName == "" {
 		quantName = "f32"
 	}
-	f := fitCheck{
+	f := &fitCheck{
 		name:       filepath.Base(path),
 		quant:      quantName,
 		availBytes: read(),
@@ -508,7 +531,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	if strings.HasSuffix(path, ".gguf") {
 		f.isGGUF = true
 		var expertBytes int64
-		f.weightBytes, expertBytes = estimateGGUFWeightBreakdown(path, quant)
+		f.weightBytes, expertBytes = estimateGGUFWeightBreakdownWith(path, quant, false, opts.seams)
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
 			f.cudaBuildBytes = peak
@@ -517,12 +540,15 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 		// contradict the never-from-on-disk-size rule for weightBytes, which is about the final size shrinking on quantize. Only priced for a plain
 		// resident load: StreamWeights means this path is transcoded to a .giw and re-loaded by a different Load call that never reaches
 		// fitCheckFor.
+		g, err := OpenGGUFMmap(path)
 		if !opts.StreamWeights {
 			if n, ok := GGUFFileBytes(path); ok { // a split set's whole size, not its first shard's
 				f.srcFileBytes = n
+				if w := buildWorkers(); err == nil && w > 0 && reclaimsReleasedPages() {
+					f.srcFileBytes = min(n, ggufInFlightSourceBytes(g, w))
+				}
 			}
 		}
-		g, err := OpenGGUFMmap(path)
 		if err != nil {
 			return f // unknown ⇒ proceed, same as always
 		}
@@ -536,7 +562,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	// A safetensors directory (or any other non-.gguf path — .giw streamed-weights included):
 	// openCheckpointMmap/loadConfig fail cleanly on anything that is not a plain safetensors
 	// checkpoint, which is "unknown ⇒ proceed", same as every other unreadable source here.
-	f.weightBytes = estimateSafetensorsWeightBytes(path, quant)
+	f.weightBytes = estimateSafetensorsWeightBytesWith(path, quant, opts.seams)
 	cfg, cerr := loadConfig(os.DirFS(path), "config.json")
 	if cerr != nil {
 		return f
@@ -558,30 +584,31 @@ func FitDescribe(path string, opts Options) (string, error) {
 
 // priceCtxAndKV fills in effCtx/pinned/kvBytes from a resolved Config: the ctx-pricing logic fitCheckFor's .gguf and safetensors branches
 // share. Price at opts.ResidentContext when pinned, else the model's own MaxPositions, the worst case a real request can reach.
-func (f fitCheck) priceCtxAndKV(cfg *Config, opts Options) fitCheck {
-	f.cfg = cfg
-	f.snapshotBytes = snapshotStoreBytes(cfg, opts)
-	f.denseStreamable = denseStreamable(cfg) && mem.QuantPages(f.quant) // TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers
+func (f *fitCheck) priceCtxAndKV(cfg *Config, opts Options) *fitCheck {
+	out := *f
+	out.cfg = cfg
+	out.snapshotBytes = snapshotStoreBytes(cfg, opts)
+	out.denseStreamable = denseStreamable(cfg) && mem.QuantPages(out.quant) // TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers
 	p, ok := kvPricingFor(cfg, opts)
-	f.pinned = p.pinned
+	out.pinned = p.pinned
 	if !ok {
-		return f // no pin and the model's own max is unknown ⇒ can't price KV; proceed as before
+		return &out // no pin and the model's own max is unknown ⇒ can't price KV; proceed as before
 	}
-	f.effCtx, f.kvF16, f.kvI8, f.metalKV = p.ctx, p.kvF16, p.kvI8, p.metalKV
-	if f.cudaBuildBytes > 0 { // the config gives the layer count: the build peak now prices its packed layer
-		if peak := buildDemandFor(cfg, opts, f.weightBytes, f.expertBytes, f.isGGUF).HostBuildPeak; peak > 0 {
-			f.cudaBuildBytes = peak
+	out.effCtx, out.kvF16, out.kvI8, out.metalKV = p.ctx, p.kvF16, p.kvI8, p.metalKV
+	if out.cudaBuildBytes > 0 { // the config gives the layer count: the build peak now prices its packed layer
+		if peak := buildDemandFor(cfg, opts, out.weightBytes, out.expertBytes, out.isGGUF).HostBuildPeak; peak > 0 {
+			out.cudaBuildBytes = peak
 		}
 	}
 	if p.deviceKV {
-		f.deviceKV = true
-		if f.cudaBuildBytes == 0 {
-			f.packBytes = buildDemandFor(cfg, opts, f.weightBytes, 0, f.isGGUF).HostPackBytes
+		out.deviceKV = true
+		if out.cudaBuildBytes == 0 {
+			out.packBytes = buildDemandFor(cfg, opts, out.weightBytes, 0, out.isGGUF).HostPackBytes
 		}
-		return f
+		return &out
 	}
-	f.kvBytes = f.kvAt(f.effCtx)
-	return f
+	out.kvBytes = out.kvAt(out.effCtx)
+	return &out
 }
 
 // kvPrice is the KV a host fit guard prices: the context, whether the caller pinned it, and the precision.
@@ -599,7 +626,7 @@ type kvPrice struct {
 func (p kvPrice) bytes(cfg *Config, ctx int) int64 {
 	if p.metalKV != "" {
 		if arch, _, err := resolveArchitecture(cfg); err == nil && arch != nil {
-			return metalKVBytesFor(arch, ctx, p.metalKV)
+			return memprice.MetalKVBytesFor(arch, ctx, p.metalKV)
 		}
 	}
 	return estimateKVBytes(cfg, ctx, p.kvF16, p.kvI8)
@@ -678,11 +705,11 @@ func kvPricingFor(cfg *Config, opts Options) (p kvPrice, ok bool) {
 
 // smallerFittingContext is the largest context <= f.effCtx whose weights+KV fit the budget, floored at ctxFloor; false for a pin, an
 // unread config, or a load that does not fit even at the floor (mem.HostCheck.SmallerFittingContext).
-func (f fitCheck) smallerFittingContext() (int, bool) { return f.check().SmallerFittingContext() }
+func (f *fitCheck) smallerFittingContext() (int, bool) { return f.check().SmallerFittingContext() }
 
 // capNote is the banner line printed when the guard auto-pins a smaller context: a working server and a visible limit, rather than
 // a refusal on the model the README told the user to pull.
-func (f fitCheck) capNote(ctx int) string { return f.check().CapNote(ctx) }
+func (f *fitCheck) capNote(ctx int) string { return f.check().CapNote(ctx) }
 
 // weightAllocs counts entries into loadWeights — the call that turns a checkpoint into resident
 // heap. It exists so "the guard refused BEFORE allocating" is an assertion rather than a
@@ -693,3 +720,18 @@ var weightAllocs atomic.Int64
 // loadCalls counts entries into Load, of any source: a .giw load maps and walks its weights without entering loadWeights,
 // so "nothing was loaded" is this count, not weightAllocs alone.
 var loadCalls atomic.Int64
+
+// ggufInFlightSourceBytes is what a direct build of g holds of its source at once: the build's layer workers convert one
+// tensor each and release it before the next (wbuild's release), so at most workers of the largest tensors. A tensor whose
+// stored size is unknown makes it unbounded (math.MaxInt64), which leaves the whole file priced.
+func ggufInFlightSourceBytes(g *embed.GGUFFile, workers int) int64 {
+	var largest int64
+	for _, name := range g.Names() {
+		n, ok := g.TensorBytes(name)
+		if !ok {
+			return math.MaxInt64
+		}
+		largest = max(largest, int64(n))
+	}
+	return int64(max(workers, 1)) * largest
+}

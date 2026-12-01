@@ -110,6 +110,37 @@ recommends none; …`. With `-log-requests`, a request that took fields from the
 `sampling_from_model=temperature,top_p,top_k`, naming them. `goinfer-chat --batch` applies the same rule, except that an
 explicit flag (`--temp`, `--top-p`, …) wins over the model.
 
+**What a `json_schema` may contain.** The grammar enforces a subset of JSON Schema, on every route that takes a schema
+(`response_format`, `/v1/responses`' `text.format` and `/v1/messages`' `output_config.format`). A keyword or shape outside
+the subset is a 400 that names it, never a constraint dropped in silence:
+
+- **Values:** objects (`properties` and `required`, held to the keys they declare, up to 64 of them), arrays (`items`,
+  `minItems`, `maxItems`), `string`, `number`, `integer`, `boolean`, `null`, `enum` and `const` (up to 64 values),
+  `minimum` for the value 0 only, and a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`.
+- **References:** `$defs` or `definitions` with a `$ref` into the same document (`#/$defs/Name`), which is how Pydantic
+  writes a nested model. A reference may be recursive (a tree, a linked list): the grammar follows it down to its nesting
+  limit, 64 levels, so a reply nests no deeper than that. Only the recursion is cut there: a schema whose own nesting
+  passes 64 levels is a 400, with a recursive reference in it or without.
+- **Nullable and multi-typed values:** `type` given as a list, and `anyOf` or `oneOf` between alternatives that a value's
+  first character tells apart: a string or `null` (Pydantic's `Optional`), a number or a string, an object or `null`, an
+  array or an enum.
+- **Unions of objects:** `anyOf` or `oneOf` between several objects, with a `discriminator` or without one. The keys and
+  values written so far decide which alternatives the object can still be: `"kind": "circle"` leaves only the
+  alternatives whose `kind` allows it, and the object may close only once one of them has every key it requires.
+
+Still refused:
+
+- `allOf`, `not`, `if`/`then`/`else`, `pattern`, `minLength`/`maxLength`, `maximum` and the other numeric bounds, and
+  `additionalProperties` as anything but `false`;
+- a `$ref` out of the document or to an anchor, and an assertion written beside a `$ref`, `anyOf` or `oneOf` instead of
+  inside it;
+- a union whose alternatives neither a first character nor an object's keys tell apart: two arrays with different `items`
+  or two string formats (unless one takes everything the other does), or objects that give one key two different arrays;
+- a `oneOf` whose alternatives are not shown to exclude each other, by type, by literal, by a required key or by array
+  length. The grammar does not count matches, so the 400 says to make the alternatives exclusive or to write `anyOf`.
+  An object alternative needs its `"type": "object"` for this: with `properties` alone, JSON Schema lets it match every
+  value that is not an object, a sibling's number or `null` included.
+
 **Per-field confidence (`goinfer_confidence`, opt-in).** Add `"goinfer_confidence": true` to a
 `/v1/chat/completions` or `/v1/completions` request that carries `response_format: {"type": "json_schema", …}`,
 and the response gains a top-level `goinfer_confidence` array, one record per reported field. Streaming sends the
@@ -130,8 +161,14 @@ array as one event, `{"id": …, "goinfer_confidence": […]}`, after the finish
 - **Which fields.**
   - Enum, boolean and integer fields are reported, at any depth (`items[2].status`).
   - Number and string fields are not: the labelled set could not grade them yet.
-  - A field whose value the schema forced (a one-option enum) is not reported either; its value says nothing about
-    the model.
+  - A field whose value the schema forced (a `const`, or an enum with one option) is not reported either, as an
+    array's item or anywhere else; its value says nothing about the model.
+  - The property that tells a union's objects apart (its `const` or `enum` in each alternative) is reported over the
+    values still possible when it is written, and `distribution` lists those only. Once the keys before it have left
+    it one value, that value is forced and the field is not reported.
+  - A nullable integer (`anyOf` of an integer and `null`, or `type: ["integer", "null"]`) is reported when the reply
+    holds a number, and the choice against `null` is in its first digit's probability. A nullable enum or boolean is
+    not reported, as an enum that lists `null` is not, and neither is a `null`.
 - **Enum and boolean** fields carry `distribution`, the mass of every legal token summed by the option it spells,
   so a literal split across tokens does not dilute it. `undecided` is the mass that did not yet pick an option.
   **Integer** fields report the lowest probability among their digits.
@@ -193,6 +230,12 @@ directory loaded without a sidecar are not watched while they load, and the serv
 the web UI finishes loading, the serving watch takes a new baseline, so swap that load left behind does
 not count against serving. `GOINFER_SWAP_GUARD`
 sets the threshold in MB or `off` (`docs/env-vars.md`); `goinfer-chat` has the load-time half only.
+
+**`GET /health` says whether the server is taking work.** Its `status` is `ok` while the generation routes accept
+requests and `halted` while they answer 503 `{"error":"halted",…}`: after an admin halt, which `halted`, `halt_reason`
+and `halt_at` describe, or while the swap guard is tripped, which `swap_guard_tripped` reports. `/health` itself answers
+200 in every state, so a probe reads `status`, not the status code. `GET /admin/status` carries `halted` and
+`swap_guard_tripped` too.
 
 On the OpenAI-compatible routes, **`role: "developer"` is accepted as an alias for
 `role: "system"`**. OpenAI's newer APIs send the system prompt under that role for
@@ -454,11 +497,17 @@ call is an error (a 500, or an error event on a stream), never prose, and no pro
 - `off`: `GOINFER_TOOL_UNION=0`, where `required` / `any` over several tools is neither constrained nor checked.
 The field is absent for a model whose template takes no tools.
 
-**What the arguments are held to.** The call's form, the tool's name and the argument keys a tool declares are always
-constrained. Within the arguments, a value is held to the type the schema gives it, and what the grammar cannot check is the
-tool's to validate:
+**What the arguments are held to.** Where a call is constrained (a named tool, `required` / `any`, and `auto` from the call
+opener), its form, the tool's name and the argument keys a tool declares always are; an unwrapped call under `auto` is parsed
+and not constrained (below). Within the arguments, a value is held to the type the schema gives it, and what the grammar cannot
+check is the tool's to validate:
 - numeric bounds other than `minimum: 0`, string length and pattern, and similar assertions are not enforced;
-- a value with no type, several types, or a composite keyword (`anyOf`, `oneOf`, `$ref`, …) may be any JSON value;
+- a value with no type, or under a composite keyword the grammar does not follow (`allOf`, `not`, `if`, …), may be any
+  JSON value;
+- a `type` list, `anyOf`, `oneOf` and a `$ref` into the tool's own schema are followed as they are for `response_format`
+  (above), with `oneOf` held as `anyOf`: a parameter declared `["array", "null"]` of strings takes an array of strings or
+  `null`, and nothing else. Where one cannot be followed (a `$ref` out of the schema, alternatives the grammar cannot tell
+  apart, an assertion beside the union), that value may be any JSON value. Until 2026-11 every such value could be;
 - an object that declares no properties may be any object, and one that also allows undeclared keys is held to its declared
   ones.
 
@@ -499,7 +548,11 @@ returned as prose, so an agent got no call at all. An output whose first non-spa
 exactly one of the supplied `tools` and whose arguments are an object is now returned as that one call (the first object only;
 anything else stays prose, and a name you did not supply never becomes a call). This fixes the call's form, not the model's
 choice of tool. Measured in `docs/measurements/tool-call-failure-t0-2026-09-23.md` (0 → 219–236 parsed calls of 300 on the
-0.5B/1.5B; no other output changed).
+0.5B/1.5B; no other output changed). **An unwrapped call's arguments are not held to the tool's schema:** under `auto` the
+constraint starts at the call opener, which such a reply never writes, so the arguments are checked only for being a JSON
+object. A release smoke on 2026-11-28 saw one with a `null` where the schema says a string, on v0.25.0 and on the build that
+became v0.26.0 alike (`docs/measurements/release-v0.26.0/tool-call-smoke/README.md`). Where the arguments must follow the
+schema, name the tool or send `required`.
 
 **A fenced call is accepted on request (`-lenient-tool-calls`, off by default).** Qwen2.5-Coder-7B under opencode (the cold-user run of 2026-10-05) twice wrote its edit call as a fenced
 ```` ```json ```` block, once after a sentence and once as the whole reply, and so made no edit. With the flag, a reply on the `<tool_call>` families is read as one call when exactly one fenced
@@ -624,7 +677,9 @@ schema (`constrain.TemplateFromSchema`, one source with the grammar) and uses it
 
 The template convention: properties in the schema's order, every property shown (optional ones too), nested objects
 nested, `""` for a string, `0` for a number or integer, `false` for a boolean, one example element for an array (so a list of
-line items shows what one looks like). **Type the amounts as numbers.** The model answers a numeric column with a bare
+line items shows what one looks like), a `$ref`'s target in its place (a recursive one is shown once: where it leads back
+into a schema already being written out, the template has `{}`, or `[]` for an array), and for a nullable or union value
+its first alternative that is not `null`. **Type the amounts as numbers.** The model answers a numeric column with a bare
 number whatever the template shows for a string field, and a string grammar forbids a bare number: the only legal tokens
 left are whitespace, so on `"quantity": ""` the measured reply was whitespace until `max_tokens`, with no error
 (`docs/measurements/glm-ocr-o5-2026-10/string_typed_quantity_whitespace_runaway.txt`). With `integer` and `number` fields the

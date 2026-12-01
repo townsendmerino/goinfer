@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,6 +106,38 @@ var okSchema = map[string]any{
 	"additionalProperties": false,
 }
 
+// refSchema is a schema as an SDK's schema generator writes one for a model with a nested model and optional fields:
+// the nested object behind a `$ref`, and two nullable fields, one as anyOf with null and one as a type list. Every
+// value is bounded, as in okSchema.
+var refSchema = map[string]any{
+	"$defs": map[string]any{"Flags": okSchema},
+	"type":  "object",
+	"properties": map[string]any{
+		"flags": map[string]any{"$ref": "#/$defs/Flags"},
+		"note":  map[string]any{"anyOf": []any{map[string]any{"enum": []string{"a", "b"}}, map[string]any{"type": "null"}}},
+		"seen":  map[string]any{"type": []string{"boolean", "null"}},
+	},
+	"required":             []string{"flags", "note", "seen"},
+	"additionalProperties": false,
+}
+
+// wantRef checks a reply against refSchema: flags is okSchema's object, note is "a", "b" or null, seen is a boolean
+// or null, and there is no other key.
+func wantRef(t *testing.T, raw string) {
+	t.Helper()
+	var v map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &v); err != nil || len(v) != 3 {
+		t.Fatalf("the reply %q is not the schema's object of three keys (%v)", raw, err)
+	}
+	wantOK(t, "flags", string(v["flags"]))
+	if note := string(v["note"]); note != `"a"` && note != `"b"` && note != "null" {
+		t.Errorf("note is %s; want \"a\", \"b\" or null", note)
+	}
+	if seen := string(v["seen"]); seen != "true" && seen != "false" && seen != "null" {
+		t.Errorf("seen is %s; want a boolean or null", seen)
+	}
+}
+
 func wantOK(t *testing.T, what, raw string) {
 	t.Helper()
 	var v struct {
@@ -121,7 +154,8 @@ func openaiClient(t *testing.T) openai.Client {
 }
 
 // The official OpenAI Go SDK against the in-process server: a chat completion, a stream, a forced tool call, a
-// schema-constrained reply, the Responses API, and a context overflow read back as the SDK's typed error.
+// schema-constrained reply, one whose schema has a `$ref` and nullable fields, the Responses API, and a context
+// overflow read back as the SDK's typed error.
 func TestOpenAISDK(t *testing.T) {
 	client := openaiClient(t)
 	ctx := context.Background()
@@ -176,6 +210,20 @@ func TestOpenAISDK(t *testing.T) {
 		}
 		wantOK(t, "the reply", resp.Choices[0].Message.Content)
 	})
+	t.Run("structured output with a $ref and nullable fields", func(t *testing.T) {
+		resp, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+			Model: "tiny", Messages: hi, MaxTokens: openai.Int(constrainedRoom), Temperature: openai.Float(0),
+			ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{
+				JSONSchema: shared.ResponseFormatJSONSchemaJSONSchemaParam{Name: "answer", Schema: refSchema, Strict: openai.Bool(true)}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Choices[0].FinishReason != "stop" {
+			t.Errorf("finish_reason %q; want stop, the reply closed by the grammar", resp.Choices[0].FinishReason)
+		}
+		wantRef(t, resp.Choices[0].Message.Content)
+	})
 	t.Run("responses", func(t *testing.T) {
 		resp, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "tiny", MaxOutputTokens: openai.Int(4), Temperature: openai.Float(0),
 			Input: responses.ResponseNewParamsInputUnion{OfString: openai.String("hi")}})
@@ -189,8 +237,7 @@ func TestOpenAISDK(t *testing.T) {
 	t.Run("overflow is the SDK's typed error", func(t *testing.T) {
 		long := []openai.ChatCompletionMessageParamUnion{openai.UserMessage(strings.Repeat("word ", tinyWindow/4))}
 		_, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{Model: "tiny", Messages: long, MaxTokens: openai.Int(4)})
-		var apiErr *openai.Error
-		if !errors.As(err, &apiErr) || apiErr.StatusCode != 400 || apiErr.Code != "context_length_exceeded" {
+		if apiErr, ok := errors.AsType[*openai.Error](err); !ok || apiErr.StatusCode != 400 || apiErr.Code != "context_length_exceeded" {
 			t.Errorf("a conversation past the window: %v; want a 400 with code context_length_exceeded", err)
 		}
 	})
@@ -204,7 +251,7 @@ func TestAnthropicSDK_cacheRead(t *testing.T) {
 	ctx := context.Background()
 	turns := []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(strings.Repeat("a shared prefix ", 16)))}
 	next := func(prev []anthropic.MessageParam, reply string) []anthropic.MessageParam {
-		return append(append([]anthropic.MessageParam{}, prev...),
+		return append(slices.Clone(prev),
 			anthropic.NewAssistantMessage(anthropic.NewTextBlock(reply)), anthropic.NewUserMessage(anthropic.NewTextBlock("go on")))
 	}
 	check := func(what string, msgs []anthropic.MessageParam, u anthropic.Usage) {
@@ -297,8 +344,7 @@ func TestAnthropicSDK(t *testing.T) {
 	t.Run("overflow in Claude Code's words", func(t *testing.T) {
 		long := []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(strings.Repeat("word ", tinyWindow/4)))}
 		_, err := client.Messages.New(ctx, anthropic.MessageNewParams{Model: "tiny", MaxTokens: 4, Messages: long})
-		var apiErr *anthropic.Error
-		if !errors.As(err, &apiErr) || apiErr.StatusCode != 400 || !strings.Contains(apiErr.RawJSON(), "prompt is too long: ") {
+		if apiErr, ok := errors.AsType[*anthropic.Error](err); !ok || apiErr.StatusCode != 400 || !strings.Contains(apiErr.RawJSON(), "prompt is too long: ") {
 			t.Errorf("a conversation past the window: %v; want a 400 saying \"prompt is too long: N tokens > M maximum\"", err)
 		}
 	})

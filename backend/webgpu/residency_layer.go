@@ -14,6 +14,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kvdecl"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // newRunLayer is layer i's RunLayer before any upload: its sliding-window flag, RoPE scale, scalar, and the per-layer attention
@@ -45,7 +46,7 @@ func (bs *webgpuBuild) newRunLayer(i int) kernels.RunLayer {
 
 // nemotronLayer uploads Nemotron-H layer i: one pre-norm and exactly one op (Mamba-2 mixer, NoPE attention, relu² MLP or MoE),
 // selected by the block kind. A kind this runner does not implement is an error, not a layer of nil weights.
-func (bs *webgpuBuild) nemotronLayer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) nemotronLayer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -107,11 +108,10 @@ func (bs *webgpuBuild) nemotronLayer(i int, lw *decoder.LayerWeights, rl *kernel
 		rl.InvFreq = bs.nemoZeroInvFreq
 		kc, e1 := bs.c.NewKVCache(nil, bs.ctxCap*bs.kvDim)
 		vc, e2 := bs.c.NewKVCache(nil, bs.ctxCap*bs.kvDim)
+		bs.keepAll(kc, vc)
 		if e1 != nil || e2 != nil {
 			return fmt.Errorf("gpu: nemotron KV alloc (layer %d): %w", i, errors.Join(e1, e2))
 		}
-		bs.keep(kc.Release)
-		bs.keep(vc.Release)
 		rl.KCache, rl.VCache = (*kernels.DeviceBufferBuf(kc)), (*kernels.DeviceBufferBuf(vc))
 		if rl.Q, e = bs.proj(&lw.QProj); e != nil {
 			return e
@@ -232,7 +232,7 @@ func (bs *webgpuBuild) deltaNetMixer(i int, rl *kernels.RunLayer) error {
 }
 
 // gatedAttnMixer uploads layer i's gated softmax attention (qwen3_5, qwen3_5_moe, qwen3_next) into rl.
-func (bs *webgpuBuild) gatedAttnMixer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) gatedAttnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	var e error
 	// Gated SOFTMAX attention layer of the same family (qwen3_5, qwen3_5_moe, qwen3_next): ordinary GQA + per-head QK-norm
@@ -242,11 +242,10 @@ func (bs *webgpuBuild) gatedAttnMixer(i int, lw *decoder.LayerWeights, rl *kerne
 	rl.QGate = true
 	kc, e1 := bs.c.NewKVCache(nil, bs.ctxCap*bs.kvDim)
 	vc, e2 := bs.c.NewKVCache(nil, bs.ctxCap*bs.kvDim)
+	bs.keepAll(kc, vc)
 	if e1 != nil || e2 != nil {
 		return fmt.Errorf("gpu: qwen35 KV alloc (layer %d): %w", i, errors.Join(e1, e2))
 	}
-	bs.keep(kc.Release)
-	bs.keep(vc.Release)
 	rl.KCache, rl.VCache = (*kernels.DeviceBufferBuf(kc)), (*kernels.DeviceBufferBuf(vc))
 	qP, kP, vP, oP, qN, kN := m.BackendView().Layer(i).Qwen35AttnWeights()
 	if rl.Q, e = bs.proj(qP); e != nil {
@@ -393,7 +392,7 @@ func (bs *webgpuBuild) mlaMixer(i int, rl *kernels.RunLayer) error {
 
 // attnMixer uploads layer i's generic GQA attention into rl: its K and V caches, or the source layer's when the layer shares K/V,
 // and the q/k/v/o projections.
-func (bs *webgpuBuild) attnMixer(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) attnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -429,18 +428,12 @@ func (bs *webgpuBuild) attnMixer(i int, lw *decoder.LayerWeights, rl *kernels.Ru
 		rl.KCache, rl.VCache, rl.KScale, rl.VScale = sl.KCache, sl.VCache, sl.KScale, sl.VScale
 		rl.KvShared = true
 	} else {
-		var kc, vc *DeviceBuffer
+		var kc, vc, ks, vs *DeviceBuffer
 		var e1, e2 error
 		switch {
 		case bs.kvI8:
-			var ks, vs *DeviceBuffer
 			kc, ks, e1 = bs.c.NewKVCacheI8(nil, bs.ctxCap*lkvDim, lnKV, lhd)
 			vc, vs, e2 = bs.c.NewKVCacheI8(nil, bs.ctxCap*lkvDim, lnKV, lhd)
-			if e1 == nil && e2 == nil {
-				bs.keep(ks.Release)
-				bs.keep(vs.Release)
-				rl.KScale, rl.VScale = (*kernels.DeviceBufferBuf(ks)), (*kernels.DeviceBufferBuf(vs))
-			}
 		case bs.kvF16:
 			kc, e1 = bs.c.NewKVCacheF16(nil, bs.ctxCap*lkvDim)
 			vc, e2 = bs.c.NewKVCacheF16(nil, bs.ctxCap*lkvDim)
@@ -448,8 +441,12 @@ func (bs *webgpuBuild) attnMixer(i int, lw *decoder.LayerWeights, rl *kernels.Ru
 			kc, e1 = bs.c.NewKVCache(nil, bs.ctxCap*lkvDim)
 			vc, e2 = bs.c.NewKVCache(nil, bs.ctxCap*lkvDim)
 		}
+		bs.keepAll(kc, ks, vc, vs)
 		if e1 != nil || e2 != nil {
 			return fmt.Errorf("gpu: residency KV alloc (layer %d): %w", i, errors.Join(e1, e2))
+		}
+		if bs.kvI8 {
+			rl.KScale, rl.VScale = (*kernels.DeviceBufferBuf(ks)), (*kernels.DeviceBufferBuf(vs))
 		}
 		// Cross-file invariant guard: the decode runner indexes this cache with strides of g.kvDim = gnKV·ghd up to ctxCap
 		// positions. The alloc above derives lkvDim from the same tuple, so this holds by construction; a builder that sized the
@@ -458,8 +455,6 @@ func (bs *webgpuBuild) attnMixer(i int, lw *decoder.LayerWeights, rl *kernels.Ru
 		if want := bs.ctxCap * lkvDim; (*kernels.DeviceBufferN(kc)) < want || (*kernels.DeviceBufferN(vc)) < want {
 			return fmt.Errorf("gpu: layer %d KV cache too small for its geometry: have k=%d v=%d elems, need ctxCap·nKV·hd = %d·%d·%d = %d", i, (*kernels.DeviceBufferN(kc)), (*kernels.DeviceBufferN(vc)), bs.ctxCap, lnKV, lhd, want)
 		}
-		bs.keep(kc.Release)
-		bs.keep(vc.Release)
 		rl.KCache, rl.VCache = (*kernels.DeviceBufferBuf(kc)), (*kernels.DeviceBufferBuf(vc))
 	}
 	if rl.Q, e = bs.proj(&lw.QProj); e != nil {
@@ -554,7 +549,7 @@ func (bs *webgpuBuild) g4MoEFFN(i int, g4b decoder.Gemma4MoEResidentBundle, rl *
 
 // sparseMoEFFN uploads a Mixtral-class sparse MoE feed-forward for layer i (the stacked experts, the router, gpt-oss's bias tables
 // and the shared expert when the model has one) into rl.
-func (bs *webgpuBuild) sparseMoEFFN(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) sparseMoEFFN(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
 	rd := bs.rd
 	var e error
@@ -608,7 +603,7 @@ func (bs *webgpuBuild) sparseMoEFFN(i int, lw *decoder.LayerWeights, rl *kernels
 }
 
 // denseFFN uploads a dense gate/up/down feed-forward, and a Gemma 4 E-model's per-layer-embedding branch, into rl.
-func (bs *webgpuBuild) denseFFN(lw *decoder.LayerWeights, rl *kernels.RunLayer) error {
+func (bs *webgpuBuild) denseFFN(lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	rd := bs.rd
 	var e error
 	if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
@@ -637,7 +632,7 @@ func (bs *webgpuBuild) denseFFN(lw *decoder.LayerWeights, rl *kernels.RunLayer) 
 
 // layerTail uploads what every layer carries after its mixer and feed-forward: q/k/v and output biases, QK-norms, sandwich or
 // post-only norms and the attention sinks. isG4MoE and postOnlyHere are the layer's norm placement, decided by the caller.
-func (bs *webgpuBuild) layerTail(i int, lw *decoder.LayerWeights, rl *kernels.RunLayer, isG4MoE, postOnlyHere bool) error {
+func (bs *webgpuBuild) layerTail(i int, lw *darch.LayerWeights, rl *kernels.RunLayer, isG4MoE, postOnlyHere bool) error {
 	m := bs.m
 	lhd, lnKV := m.BackendView().Layer(i).HeadDim(), m.BackendView().Layer(i).KVHeads() // the layer's own head dim and KV heads, for the QK-norm width check
 	var e error
@@ -733,7 +728,13 @@ func (bs *webgpuBuild) uploadLayers() error {
 			if rl.AttnNorm, e = bs.up32(lw.PreAttnNorm); e != nil {
 				return e
 			}
-			if !isG4MoE { // a Gemma 4 MoE layer's feed-forward norms are its block's own
+			if len(lw.PreAttnNormBias) > 0 || len(lw.PreMLPNormBias) > 0 {
+				return fmt.Errorf("gpu: layer %d: a LayerNorm bias is not implemented on webgpu", i)
+			}
+			if m.BackendView().ParallelBlock() && len(lw.PreMLPNorm) > 0 {
+				return fmt.Errorf("gpu: layer %d: a parallel block with its own MLP norm is not implemented on webgpu (its MLP reads the attention norm's output)", i)
+			}
+			if !isG4MoE && !m.BackendView().ParallelBlock() { // a Gemma 4 MoE layer's feed-forward norms are its block's own; a parallel block has none
 				if rl.MlpNorm, e = bs.up32(lw.PreMLPNorm); e != nil {
 					return e
 				}

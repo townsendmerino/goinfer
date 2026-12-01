@@ -1,6 +1,8 @@
 package decoder
 
 import (
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"reflect"
 	"strings"
 	"testing"
@@ -23,7 +25,7 @@ func realCacheForType(t *testing.T, mt string) (*Model, *KVCache) {
 	if err != nil {
 		t.Fatalf("resolveArchitecture(%s): %v", mt, err)
 	}
-	m := &Model{w: &Weights{arch: arch}}
+	m := &Model{w: &darch.Weights{Arch: arch}}
 	return m, m.NewCache(8)
 }
 
@@ -32,7 +34,7 @@ func realCacheForType(t *testing.T, mt string) (*Model, *KVCache) {
 func modelTypes(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, mt := range strings.Split(knownModelTypes(), ", ") {
+	for mt := range strings.SplitSeq(families.KnownModelTypes(), ", ") {
 		if representativeConfig(mt) != nil {
 			out = append(out, mt)
 		}
@@ -48,13 +50,13 @@ func modelTypes(t *testing.T) []string {
 func recurrentModelTypes(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, mt := range strings.Split(knownModelTypes(), ", ") {
+	for mt := range strings.SplitSeq(families.KnownModelTypes(), ", ") {
 		cfg := representativeConfig(mt)
 		if cfg == nil {
 			continue
 		}
 		arch, _, err := resolveArchitecture(cfg)
-		if err != nil || !arch.recurrent() {
+		if err != nil || !arch.Recurrent() {
 			continue
 		}
 		out = append(out, mt)
@@ -71,15 +73,13 @@ func recurrentModelTypes(t *testing.T) []string {
 // decides what it is. `rings` is excluded because it is positional storage that TruncateTo DOES
 // rewind (ring.truncate), reporting inexact only for a wrapped ring.
 func recurrentKinds(c *KVCache) (names []string, fields []reflect.Value) {
-	v := reflect.ValueOf(c).Elem()
-	ty := v.Type()
-	for i := 0; i < ty.NumField(); i++ {
-		ft := ty.Field(i)
-		if ft.Type.Kind() != reflect.Slice || ft.Type.Elem().Kind() != reflect.Pointer ||
-			ft.Type.Elem().Elem().Kind() != reflect.Struct || ft.Name == "rings" {
+	v := reflect.ValueOf(&c.c).Elem()
+	for _, ft := range reflect.VisibleFields(v.Type()) {
+		if ft.Anonymous || ft.Type.Kind() != reflect.Slice || ft.Type.Elem().Kind() != reflect.Pointer ||
+			ft.Type.Elem().Elem().Kind() != reflect.Struct || ft.Name == "Rings" {
 			continue
 		}
-		if f := v.Field(i); !f.IsNil() {
+		if f := v.FieldByIndex(ft.Index); !f.IsNil() {
 			names = append(names, ft.Name)
 			fields = append(fields, f)
 		}
@@ -234,8 +234,8 @@ func TestSession_cleanCacheSkipsTheSecondRecurrentReset(t *testing.T) {
 		if names, _ := recurrentKinds(s.cache); len(names) == 0 {
 			t.Fatal("the session cache holds no recurrent kinds")
 		}
-		if got := s.rewindForReuse(prompt); got != 0 || s.cache.recurrentResets != 0 {
-			t.Errorf("rewindForReuse = %d with %d recurrent resets; want 0 and 0 (a born-zero cache needs none)", got, s.cache.recurrentResets)
+		if got := s.rewindForReuse(prompt); got != 0 || s.cache.c.RecurrentResets != 0 {
+			t.Errorf("rewindForReuse = %d with %d recurrent resets; want 0 and 0 (a born-zero cache needs none)", got, s.cache.c.RecurrentResets)
 		}
 	})
 
@@ -249,21 +249,21 @@ func TestSession_cleanCacheSkipsTheSecondRecurrentReset(t *testing.T) {
 		s.tokens = []int{1, 2, 3}
 		s.cleanCache = false // as after a real generation
 		s.Reset()
-		if s.cache.recurrentResets != 1 {
-			t.Fatalf("Session.Reset made %d recurrent resets, want 1", s.cache.recurrentResets)
+		if s.cache.c.RecurrentResets != 1 {
+			t.Fatalf("Session.Reset made %d recurrent resets, want 1", s.cache.c.RecurrentResets)
 		}
 		if d := recurrentDirt(names, fields); len(d) > 0 {
 			t.Fatalf("Reset left state behind: %v", d)
 		}
-		if got := s.rewindForReuse(prompt); got != 0 || s.cache.recurrentResets != 1 {
-			t.Errorf("rewindForReuse after Reset = %d with %d recurrent resets; want 0 and still 1", got, s.cache.recurrentResets)
+		if got := s.rewindForReuse(prompt); got != 0 || s.cache.c.RecurrentResets != 1 {
+			t.Errorf("rewindForReuse after Reset = %d with %d recurrent resets; want 0 and still 1", got, s.cache.c.RecurrentResets)
 		}
 		// The flag is consumed by the first rewind. Dirty the state WITHOUT moving pos or adding tokens, the shape of a forward that errored mid-sweep
 		// (state advanced, pos not): the pos and token guards cannot see it, so only the consumed flag makes this second rewind reset.
 		fillRecurrent(t, fields)
 		s.rewindForReuse(prompt)
-		if s.cache.recurrentResets != 2 {
-			t.Errorf("a second rewindForReuse skipped its reset (%d resets); the clean flag must be consumed by the first", s.cache.recurrentResets)
+		if s.cache.c.RecurrentResets != 2 {
+			t.Errorf("a second rewindForReuse skipped its reset (%d resets); the clean flag must be consumed by the first", s.cache.c.RecurrentResets)
 		}
 		if d := recurrentDirt(names, fields); len(d) > 0 {
 			t.Errorf("state survived the second rewind: %v", d)
@@ -281,9 +281,9 @@ func TestSession_cleanCacheSkipsTheSecondRecurrentReset(t *testing.T) {
 			names, fields := recurrentKinds(s.cache)
 			fillRecurrent(t, fields)
 			mutate(s)
-			before := s.cache.recurrentResets
+			before := s.cache.c.RecurrentResets
 			s.rewindForReuse(prompt)
-			if s.cache.recurrentResets != before+1 {
+			if s.cache.c.RecurrentResets != before+1 {
 				t.Errorf("%s: the reset was skipped on a cache that is not provably empty", name)
 			}
 			if d := recurrentDirt(names, fields); len(d) > 0 {
@@ -295,8 +295,8 @@ func TestSession_cleanCacheSkipsTheSecondRecurrentReset(t *testing.T) {
 		_, fields := recurrentKinds(s.cache)
 		fillRecurrent(t, fields)
 		s.rewindForReuse(prompt)
-		if s.cache.recurrentResets != 1 {
-			t.Errorf("a session constructed without NewSession skipped its reset (%d)", s.cache.recurrentResets)
+		if s.cache.c.RecurrentResets != 1 {
+			t.Errorf("a session constructed without NewSession skipped its reset (%d)", s.cache.c.RecurrentResets)
 		}
 	})
 }

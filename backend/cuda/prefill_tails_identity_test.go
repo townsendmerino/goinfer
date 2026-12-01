@@ -15,7 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -538,9 +538,19 @@ func newLaunchTrace(r *cudaResident) *launchTrace {
 			}
 		}
 	}
-	for i := range v.NumField() {
-		walk(v.Type().Field(i).Name, v.Field(i))
+	// A subsystem's fields sit in an embedded struct: descend into it, so each pipeline keeps its promoted name.
+	var fields func(v reflect.Value)
+	fields = func(v reflect.Value) {
+		for i := range v.NumField() {
+			sf := v.Type().Field(i)
+			if sf.Anonymous && sf.Type.Kind() == reflect.Struct {
+				fields(v.Field(i))
+				continue
+			}
+			walk(sf.Name, v.Field(i))
+		}
 	}
+	fields(v)
 	return t
 }
 
@@ -576,8 +586,8 @@ func (t *launchTrace) addr(a uint64) string {
 	if a == 0 {
 		return "null"
 	}
-	for i := len(t.allocs) - 1; i >= 0; i-- {
-		if x := t.allocs[i]; x.live && a >= x.base && a < x.base+uint64(max(x.n, 1)) {
+	for i, x := range slices.Backward(t.allocs) {
+		if x.live && a >= x.base && a < x.base+uint64(max(x.n, 1)) {
 			return fmt.Sprintf("a%d+%d", i, a-x.base)
 		}
 	}
@@ -662,7 +672,7 @@ func traceSummary(lines []string) string {
 	for k := range counts {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	var b strings.Builder
 	for _, k := range keys {
 		fmt.Fprintf(&b, "%s=%d ", k, counts[k])

@@ -49,8 +49,8 @@ func clefServer(t *testing.T) (*httptest.Server, *server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lm := &loadedModel{name: "clef", model: bb, clef: cm}
-	srv := &server{models: map[string]*loadedModel{"clef": lm}}
+	lm := &loadedModel{decisions: decisionState{clef: cm}, modelIdentity: modelIdentity{name: "clef", model: bb}}
+	srv := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{"clef": lm}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/systemone", srv.handleSystemOne)
 	mux.HandleFunc("GET /v1/models", srv.handleModels)
@@ -195,14 +195,14 @@ func TestSystemOne_clefKeepsQuestionOrder(t *testing.T) {
 // Python's max() returns the first maximum, so equal probabilities pick the option listed first in the REQUEST, whatever order the head scored them in.
 func TestClefAnswer_firstMaximumInRequestOrderWins(t *testing.T) {
 	a := clef.Answer{ID: "q", Type: 1, Options: []string{"a", "b", "c"}, Probs: []float64{0.4, 0.4, 0.2}}
-	got, err := clefAnswer(clefQuestion{name: "q", typ: "choice", keys: []string{"b", "a", "c"}}, a)
+	got, err := clefAnswer(clefQuestion{Name: "q", Typ: "choice", Keys: []string{"b", "a", "c"}}, a)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c := got.(map[string]any)["choice"]; c != "b" {
 		t.Errorf("a tie between a and b, request order b, a, c: chose %v, want b", c)
 	}
-	if _, err := clefAnswer(clefQuestion{name: "q", typ: "choice", keys: []string{"x"}}, a); err == nil {
+	if _, err := clefAnswer(clefQuestion{Name: "q", Typ: "choice", Keys: []string{"x"}}, a); err == nil {
 		t.Error("an option the model did not score was accepted")
 	}
 }
@@ -256,10 +256,10 @@ func TestIsClefDir_andItsQuantDefault(t *testing.T) {
 	if !isClefDir(clefTinyDir) || isClefDir(clefTinyBackbone) || isClefDir(t.TempDir()) || isClefDir("/does/not/exist") {
 		t.Error("isClefDir does not tell a directory with joint_head.safetensors from one without")
 	}
-	if q := (modelSpec{path: clefTinyDir}).options(config{}).Quant; q != decoder.DecisionHeadQuant {
+	if q := (&modelSpec{path: clefTinyDir}).options(&config{}).Quant; q != decoder.DecisionHeadQuant {
 		t.Errorf("a Clef entry loads at %q, want the decision models' default %q", q, decoder.DecisionHeadQuant)
 	}
-	if q := (modelSpec{path: clefTinyBackbone}).options(config{}).Quant; q == decoder.DecisionHeadQuant && decoder.DecisionHeadQuant != "" {
+	if q := (&modelSpec{path: clefTinyBackbone}).options(&config{}).Quant; q == decoder.DecisionHeadQuant && decoder.DecisionHeadQuant != "" {
 		t.Errorf("an ordinary model was given the decision default %q", q)
 	}
 }

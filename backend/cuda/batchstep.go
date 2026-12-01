@@ -8,7 +8,8 @@ import (
 	"math"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -23,7 +24,7 @@ import (
 // stepRow is one sequence of a step: its KV slot, the position it decodes, and its on-device draw (nil: logits).
 type stepRow struct {
 	slot, pos int
-	draw      *decoder.ResidentBatchDraw
+	draw      *resident.BatchDraw
 }
 
 // batchStepStaticDeclineOffForTest skips BatchStepRange's batched-prefill decline, so a test can see the recurrent check above it on its own: the prefill
@@ -37,6 +38,10 @@ func (r *cudaResident) BatchStepRange() (lo, hi int) {
 	if !r.prefillReady || r.cacheExperts || r.KVSlots() < 2 || program.CUDAStep.Check(r.prog) != nil {
 		return 0, 0
 	}
+	if r.actG32 {
+		// The per-32 lane's batched pass serves a prompt; a step's ragged rows have no per-32 test of their own yet.
+		return 0, 0
+	}
 	if !batchStepStaticDeclineOffForTest && r.prefillStaticDecline() != nil {
 		return 0, 0
 	}
@@ -46,7 +51,7 @@ func (r *cudaResident) BatchStepRange() (lo, hi int) {
 // StepBatch runs one decode token for every sequence in seqs (decoder.ResidentDecodeSubsystem). Each row equals that
 // sequence's own Forward on its slot bit for bit, or ForwardSample's id when it carries a Draw. The bound slot's binding
 // is restored before it returns.
-func (r *cudaResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.ResidentBatchOut, error) {
+func (r *cudaResident) StepBatch(seqs []resident.BatchSeq) ([]resident.BatchOut, error) {
 	if len(seqs) == 0 {
 		return nil, nil
 	}
@@ -66,23 +71,16 @@ func (r *cudaResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.Res
 	if err != nil {
 		return nil, err
 	}
-	res := make([]decoder.ResidentBatchOut, len(seqs))
+	res := make([]resident.BatchOut, len(seqs))
 	for i := range seqs {
 		if rows[i].draw != nil {
-			res[i] = decoder.ResidentBatchOut{ID: ids[i]}
+			res[i] = resident.BatchOut{ID: ids[i]}
 		} else {
-			res[i] = decoder.ResidentBatchOut{Logits: outs[i], ID: -1}
+			res[i] = resident.BatchOut{Logits: outs[i], ID: -1}
 		}
 	}
 	return res, nil
 }
-
-// raggedPlantForTest plants a defect in StepRagged's rows, for its identity test's controls: 1 binds a sequence's second row
-// to the next sequence's slot (a row reading another sequence's tables), 2 gives each row of a sequence its first row's
-// position (a verify row run as a decode row), 3 runs a prefill chunk on the exact kernels (a chunk out of its pass's class),
-// 4 reads the ragged rows' tables with a stride one entry short, so slot s's row reads its table s entries back: a row's table
-// offset off by blocks, inside the tables the device holds. 0 in production. Set by tests only.
-var raggedPlantForTest int
 
 // raggedChunk is a ragged step's prefill chunk while its pass runs (StepRagged sets it, prefillCore reads it): the pass's
 // first rows rows, at pos in slot, of a prompt promptLen long; last when it is the prompt's final pass, whose last row alone
@@ -106,7 +104,7 @@ func (c raggedChunk) headFrom() int {
 // kernels and decode's attention at its own slot and position, as a decode token does and as a batched verify does
 // (forceExactKernels under tailAllLogits, TestSpecDecodeCurve's lossless check). The model and slot count are StepBatch's;
 // a windowed model takes a sequence's rows only where they fit its window's slack (kvRoomFor).
-func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.ResidentRaggedOut, error) {
+func (r *cudaResident) StepRagged(seqs []resident.RaggedSeq) ([]resident.RaggedOut, error) {
 	if len(seqs) == 0 {
 		return nil, fmt.Errorf("cuda ragged step: no sequences")
 	}
@@ -124,32 +122,26 @@ func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.R
 		}
 	}
 	if s := seqs[order[0]]; s.Prefill != nil {
-		r.stepChunk = raggedChunk{rows: len(s.Embs), pos: s.Pos, slot: s.Slot, promptLen: s.Prefill.PromptLen, last: s.Prefill.Last, exact: raggedPlantForTest == 3}
+		r.stepChunk = raggedChunk{rows: len(s.Embs), pos: s.Pos, slot: s.Slot, promptLen: s.Prefill.PromptLen, last: s.Prefill.Last, exact: r.raggedPlantForTest == 3}
 		defer func() { r.stepChunk = raggedChunk{} }()
+	}
+	if err := batchplan.CheckDistinctSlots("cuda ragged step", r.KVSlots(), seqs, order); err != nil {
+		return nil, err
 	}
 	var embs [][]float32
 	var rows []stepRow
-	seen := make(map[int]bool, len(seqs))
 	for _, i := range order {
 		s := seqs[i]
-		switch {
-		case s.Slot < 0 || s.Slot >= r.KVSlots():
-			return nil, fmt.Errorf("cuda ragged step: sequence %d names KV slot %d of %d", i, s.Slot, r.KVSlots())
-		case seen[s.Slot]:
-			return nil, fmt.Errorf("cuda ragged step: KV slot %d is named by two sequences", s.Slot)
-		case len(s.Embs) == 0:
-			return nil, fmt.Errorf("cuda ragged step: sequence %d has no rows", i)
-		case !r.kvRoomFor(s.Pos, len(s.Embs)):
+		if !r.kvRoomFor(s.Pos, len(s.Embs)) {
 			return nil, fmt.Errorf("cuda ragged step: sequence %d's %d rows at position %d do not fit the windowed KV (window %d + %d slack)",
 				i, len(s.Embs), s.Pos, r.kvWindow, r.kvSlack)
 		}
-		seen[s.Slot] = true
 		for j, e := range s.Embs {
 			rw := stepRow{slot: s.Slot, pos: s.Pos + j}
 			switch {
-			case raggedPlantForTest == 1 && j == 1:
+			case r.raggedPlantForTest == 1 && j == 1:
 				rw.slot = seqs[(i+1)%len(seqs)].Slot
-			case raggedPlantForTest == 2:
+			case r.raggedPlantForTest == 2:
 				rw.pos = s.Pos
 			}
 			if j == len(s.Embs)-1 {
@@ -163,11 +155,11 @@ func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.R
 	if err != nil {
 		return nil, err
 	}
-	res := make([]decoder.ResidentRaggedOut, len(seqs))
+	res := make([]resident.RaggedOut, len(seqs))
 	m := 0
 	for _, i := range order {
 		s := seqs[i]
-		res[i] = decoder.ResidentRaggedOut{Logits: make([][]float32, len(s.Embs)), ID: -1}
+		res[i] = resident.RaggedOut{Logits: make([][]float32, len(s.Embs)), ID: -1}
 		for j := range s.Embs {
 			switch {
 			case rows[m].draw != nil:
@@ -184,30 +176,8 @@ func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.R
 // raggedOrder is StepRagged's sequence order and the checks it makes on the sequences alone: a prefill chunk first (at most one,
 // with no draw, its rows inside its prompt and ending it exactly when it is the prompt's Last pass, so its class and its head are
 // its pass's), then the others in their order.
-func raggedOrder(seqs []decoder.ResidentRaggedSeq) ([]int, error) {
-	order := make([]int, 0, len(seqs))
-	for i, s := range seqs {
-		if s.Prefill == nil {
-			continue
-		}
-		switch {
-		case len(order) > 0:
-			return nil, fmt.Errorf("cuda ragged step: sequences %d and %d are both prefill chunks; a step takes one", order[0], i)
-		case s.Draw != nil:
-			return nil, fmt.Errorf("cuda ragged step: sequence %d is a prefill chunk with a draw", i)
-		case s.Prefill.PromptLen < s.Pos+len(s.Embs):
-			return nil, fmt.Errorf("cuda ragged step: sequence %d's chunk ends at %d, past its prompt's %d", i, s.Pos+len(s.Embs), s.Prefill.PromptLen)
-		case s.Prefill.Last != (s.Pos+len(s.Embs) == s.Prefill.PromptLen):
-			return nil, fmt.Errorf("cuda ragged step: sequence %d's chunk ends at %d of a %d-row prompt with Last %v", i, s.Pos+len(s.Embs), s.Prefill.PromptLen, s.Prefill.Last)
-		}
-		order = append(order, i)
-	}
-	for i, s := range seqs {
-		if s.Prefill == nil {
-			order = append(order, i)
-		}
-	}
-	return order, nil
+func raggedOrder(seqs []resident.RaggedSeq) ([]int, error) {
+	return batchplan.RaggedOrder("cuda ragged step", seqs)
 }
 
 // raggedChunkDecline is why this model's step cannot take a prefill chunk, or nil: the chunk runs prefillCore's attention and
@@ -297,7 +267,7 @@ func (r *cudaResident) raggedSKReady() bool {
 
 // raggedFAReady reports whether the flash-decode lane's ragged twins are loaded, so a step's lane rows can take one launch.
 func (r *cudaResident) raggedFAReady() bool {
-	return r.faCombineRagged != (Pipeline{}) && r.faRagged != [3]Pipeline{}
+	return r.faCombineRagged != (Pipeline{}) && r.faRagged != [faHDs]Pipeline{}
 }
 
 // raggedRowsFor uploads rows into one buffer from ai (prefillCore's scratch, so StepScratchBytes prices it), or returns nil when
@@ -438,7 +408,7 @@ func (r *cudaResident) stepAttnRows(Ly *cudaLayer, l int, rows []stepRow, from i
 	}
 	c := rag.classes[rag.classOf[l]]
 	attnStride := tabStride
-	if raggedPlantForTest == 4 {
+	if r.raggedPlantForTest == 4 {
 		attnStride--
 	}
 	if c.nB > 0 {
@@ -451,7 +421,10 @@ func (r *cudaResident) stepAttnRows(Ly *cudaLayer, l int, rows []stepRow, from i
 		}
 	}
 	if c.nF > 0 {
-		which := map[int]int{64: 0, 128: 1, 256: 2}[Ly.hd]
+		which, ok := faHDIndex(Ly.hd)
+		if !ok {
+			return fmt.Errorf("cuda: flash-decode lane has no kernel for head dim %d", Ly.hd)
+		}
 		G, U := r.nH/Ly.nKV, r.faSplit*faWarps
 		for a := 0; a < c.nF; a += faMaxRows {
 			k := min(faMaxRows, c.nF-a)
@@ -505,7 +478,7 @@ func (r *cudaResident) stepAttnRows(Ly *cudaLayer, l int, rows []stepRow, from i
 
 // stepDraw is ForwardSample's pick over the row's logits in r.logits (executor thread): Gumbel-max for a finite
 // temperature, ForwardArgmax's argmax for one too small to be finite, exactly as ForwardSample chooses.
-func (r *cudaResident) stepDraw(d *decoder.ResidentBatchDraw) (int, error) {
+func (r *cudaResident) stepDraw(d *resident.BatchDraw) (int, error) {
 	invT := float32(1 / d.Temperature)
 	if !math.IsInf(float64(invT), 0) {
 		return r.gumbelPick(r.vocab, invT, d.Seed, d.Draw)
@@ -516,8 +489,5 @@ func (r *cudaResident) stepDraw(d *decoder.ResidentBatchDraw) (int, error) {
 // qTempScaleAt is the post-RoPE query scale at pos (Ministral 3, FeatAttnTemp; 1 for every other family) — launchToken's
 // own expression, shared so a step row computes exactly its decode's.
 func (r *cudaResident) qTempScaleAt(pos int) float32 {
-	if r.attnTempBeta == 0 {
-		return 1
-	}
-	return float32(1 + r.attnTempBeta*math.Log1p(math.Floor(float64(pos)/r.attnTempOrigMaxPos)))
+	return batchplan.AttnTempScale(pos, r.attnTempBeta, r.attnTempOrigMaxPos)
 }

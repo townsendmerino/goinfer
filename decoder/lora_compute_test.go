@@ -5,10 +5,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/loraload"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -31,12 +33,12 @@ func TestLoRACompute_matchesMerge(t *testing.T) {
 	b := fill(out*r, 3)
 	x := fill(in, 4)
 	const scale = 1.7
-	d := &loraDelta{a: a, b: b, r: r, in: in, out: out, scale: scale}
+	d := &loraDelta{A: a, B: b, R: r, In: in, Out: out, Scale: scale}
 
 	// Merge path: fold the delta into a copy of W, then matmul.
-	wm := append([]float32(nil), w...)
-	ad := &loraAdapter{deltas: map[string]loraDelta{"w": *d}}
-	if err := ad.merge("w", wm, out, in); err != nil {
+	wm := slices.Clone(w)
+	ad := &loraAdapter{Deltas: map[string]loraDelta{"w": *d}}
+	if err := ad.Merge("w", wm, out, in); err != nil {
 		t.Fatal(err)
 	}
 	yMerged := make([]float32, out)
@@ -53,7 +55,7 @@ func TestLoRACompute_matchesMerge(t *testing.T) {
 		}
 	}
 	// A nil delta is a no-op (untargeted projection).
-	yNil := append([]float32(nil), yCT...)
+	yNil := slices.Clone(yCT)
 	applyLoRA(nil, x, yCT, &decodeScratch{})
 	for i := range yNil {
 		if yNil[i] != yCT[i] {
@@ -147,11 +149,11 @@ func TestLoRACompute_forwardParity(t *testing.T) {
 	}
 
 	// Merged reference.
-	lo, err := loadLoRA(adapter)
+	lo, err := loraload.Load(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer lo.close()
+	defer lo.Close()
 	mMerged := newModel(lo)
 	defer mMerged.Close()
 

@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -41,9 +42,9 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 	kv := func(s *Session) []float32 {
 		c := s.cache
 		var out []float32
-		for l := 0; l < c.numLayers; l++ {
-			out = append(out, c.keys[l][:c.pos*c.kvDim]...)
-			out = append(out, c.vals[l][:c.pos*c.kvDim]...)
+		for l := 0; l < c.c.NumLayers; l++ {
+			out = append(out, c.c.KeysBuf[l][:c.c.PosN*c.c.KVDim]...)
+			out = append(out, c.c.ValsBuf[l][:c.c.PosN*c.c.KVDim]...)
 		}
 		return out
 	}
@@ -79,8 +80,8 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 		t.Fatal(err)
 	}
 	gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, prompt, n, greedy) })
-	seq := append([]int(nil), s.Tokens()...)
-	turn2 := append(append([]int(nil), seq...), 4, 11)
+	seq := slices.Clone(s.Tokens())
+	turn2 := append(slices.Clone(seq), 4, 11)
 	blob := s.Snapshot("id")
 	if blob == nil {
 		t.Fatal("Snapshot refused a session under a compute-time adapter")

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
@@ -66,6 +67,13 @@ type spanRig struct {
 	r       *cudaResident
 }
 
+// spanRigsVLDefect plants image-row defect d (0 clears it) on every rig's resident model.
+func spanRigsVLDefect(rigs []*spanRig, d int) {
+	for _, s := range rigs {
+		decoder.SetGemma4VLRowsDefectForTest(s.mg, d)
+	}
+}
+
 func loadSpanRig(t *testing.T, dir string, minCos float64) *spanRig {
 	t.Helper()
 	if _, err := os.Stat(dir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
@@ -112,7 +120,7 @@ func (s *spanRig) grade(t *testing.T) []spanGrade {
 		if err != nil {
 			t.Fatalf("%s: PrefillSpansLast: %v", lay.name, err)
 		}
-		gpu = append([]float32(nil), gpu...)
+		gpu = slices.Clone(gpu)
 		cpu, err := s.mc4.PrefillLogitsGemma4VLBidirectionalSpansForTest(ctx, ids, feats, lay.spans, s.mc4.NewCache(len(ids)+1))
 		if err != nil {
 			t.Fatalf("%s: cpu reference: %v", lay.name, err)
@@ -157,7 +165,7 @@ func TestGemma4BidirSpanPrefill_matchesCPU(t *testing.T) {
 		if txt, err := s.r.PrefillLast(ctx, er, 0); err != nil {
 			t.Fatal(err)
 		} else {
-			txt = append([]float32(nil), txt...)
+			txt = slices.Clone(txt)
 			cpu, err := s.mc4.PrefillLogitsForTest(ctx, ids0, s.mc4.NewCache(len(ids0)+1))
 			if err != nil {
 				t.Fatal(err)
@@ -180,7 +188,7 @@ func TestGemma4BidirSpanPrefill_matchesCPU(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			one = append([]float32(nil), one...)
+			one = slices.Clone(one)
 			restore := decoder.SetKnobForTest(s.mg, "GOINFER_PREFILL_CHUNK", "4")
 			cut, err := s.r.PrefillSpansLast(ctx, rows, 0, spanBlocks(lay.spans))
 			restore()
@@ -224,7 +232,7 @@ func TestGemma4BidirSpanPrefill_plantedDefects(t *testing.T) {
 		{"mask left causal", func() { spanDefectForTest = spanDefectCausal }},
 		{"span end one row short", func() { spanDefectForTest = spanDefectShortEnd }},
 		{"no reach-back to the span start (Gemma 3's window rule)", func() { spanDefectForTest = spanDefectNoReachBack }},
-		{"image rows scaled by the embed scale", func() { decoder.SetGemma4VLRowsDefectForTest(2) }},
+		{"image rows scaled by the embed scale", func() { spanRigsVLDefect(rigs, 2) }},
 	}
 	for _, d := range defects {
 		d.set()
@@ -238,7 +246,7 @@ func TestGemma4BidirSpanPrefill_plantedDefects(t *testing.T) {
 			}
 		}
 		spanDefectForTest = 0
-		decoder.SetGemma4VLRowsDefectForTest(0)
+		spanRigsVLDefect(rigs, 0)
 		if red == 0 {
 			t.Errorf("G-S19b FAIL: planted defect %q stayed green on every layout", d.name)
 		} else {

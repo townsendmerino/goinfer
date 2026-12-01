@@ -28,6 +28,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `CPUBatchDecode` | n/a | n/a | tested: `TestEnableCPUBatch_policy` | n/a | n/a | tested: `TestOptionPath_specVerify` | tested: `TestOptionPath_sessionSnapshot` |
 | `EmbedInt4` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | declined at `int8BufOn` (`TestOptionPathMetal_embedInt4Declines`) | declined at `int8BufOn` (`TestOptionPathMetal_embedInt4Declines`) | tested: `TestOptionPath_specVerify` | n/a |
 | `ExactPrefill` | n/a | tested: `TestOptionPath_cpuBatchedPrefill` | n/a | n/a | tested: `TestOptionPathMetal_exactPrefill` | tested: `TestOptionPath_specVerify` | n/a |
+| `FlashDecodeHD96` | n/a | n/a | n/a | tested: `TestFlashDecodeHD96_laneCUDA` | n/a | tested: `TestFlashDecodeHD96_laneCUDA` | n/a |
 | `FlashDecodeSoftcap` | n/a | n/a | n/a | tested: `TestGemma2Softcap_lanesCUDA` | n/a | tested: `TestGemma2Softcap_lanesCUDA` | n/a |
 | `KVDemote` | n/a | n/a | n/a | n/a | tested: `TestKV7_demoteAndPromote` | n/a | n/a |
 | `KVHostBytes` | n/a | n/a | n/a | n/a | tested: `TestKV7_optionKVHostBytes_resident` | n/a | n/a |
@@ -60,6 +61,9 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `EmbedInt4`: a weight format; the session's cache does not depend on it
 - `ExactPrefill`: selects how a prompt is ingested; decode is one token
 - `ExactPrefill`: selects prefill numerics; a session's reuse rules do not depend on them
+- `FlashDecodeHD96`: a CUDA flash-decode lane option; the CPU has no flash-decode lane
+- `FlashDecodeHD96`: the flash-decode lane serves decode and verify rows; a prompt's prefill keeps its kernels
+- `FlashDecodeHD96`: it changes which kernel attends a decode row; a session's prefix, KV and snapshot are the same
 - `FlashDecodeSoftcap`: a CUDA flash-decode lane option; the CPU has no flash-decode lane
 - `FlashDecodeSoftcap`: the flash-decode lane serves decode and verify rows; a prompt's prefill keeps its kernels
 - `FlashDecodeSoftcap`: it changes which kernel attends a decode row; a session's prefix, KV and snapshot are the same
@@ -114,15 +118,19 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `EmbedInt4Default`: resolved into EmbedInt4 at the top of Load (EmbedInt4For) and cleared, so no path reads it
 - `ExtraResidentBytes`: prices a companion allocation when the resident is planned
 - `ExtraResidentKVPerPosition`: prices a companion allocation's K/V when the resident context is chosen
+- `FlashDecodeHD96Default`: tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096
 - `LoRA`: merged into the base weights at load ("merged into the base at load"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid
 - `LoadAbort`: checked between layers during a GGUF weight build, a .giw load and a backend's resident build; nil afterwards in effect
+- `MoECacheExpertsDefault`: tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built
 - `RequireBackend`: turns a backend's decline at load into Load's error; a loaded model runs whatever was built
 - `ResidentGemma4StepDefault`: tells the backend at load that ResidentGemma4Step is the caller's default, not a choice
 - `ResidentKVSlotsDefault`: tells the backend at load that ResidentKVSlots is the caller's default, not a chosen count
 - `ResidentRecurrentStepDefault`: tells the backend at load that ResidentRecurrentStep is the caller's default, not a choice
 - `SidecarFor`: a planner's stand-in for the sidecar a load would build first: the weights in that sidecar's layout, the host copy as it maps them
+- `attnSoftcapOff`: a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
 - `planResidency`: FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything
+- `seams`: test seams read while the weights are built and priced; a loaded model runs whatever was built
 
 ## Kinds of cache state × lifecycle paths
 
@@ -139,8 +147,9 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 | short-conv window | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | Mamba-2 state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | KDA state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
-| image blocks | inexact → cold | cleared | refused | inexact → cold | transient | exact | cold on mismatch | cleared | transient | refused |
-| m-RoPE positions | inexact → cold | cleared | refused | inexact → cold | transient | caller-bound | caller-bound | cleared | transient | refused |
+| Inkling 2 conv windows | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
+| image blocks | inexact → cold | cleared | refused | inexact → cold | transient | exact | cold on mismatch | cleared | kept | cold on mismatch |
+| m-RoPE positions | inexact → cold | cleared | refused | inexact → cold | transient | caller-bound | caller-bound | cleared | kept | cold on mismatch |
 | deepstack rows | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
 | capture rows | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
 | tree-verify mask | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
@@ -210,6 +219,16 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - KDA state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
 - KDA state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
 - KDA state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
+- Inkling 2 conv windows × partial rewind: mutated in place per token; no per-position history to rewind to
+- Inkling 2 conv windows × full reset: resetRecurrent (audit C-01, C-03)
+- Inkling 2 conv windows × snapshot: the snapshot format does not carry recurrent state
+- Inkling 2 conv windows × session prefix reuse: follows the rewind; rewindForReuse goes cold
+- Inkling 2 conv windows × speculative rollback: specRollbackSafe refuses every model with recurrent state on a loop that rolls back with TruncateTo; BlockSpec on a resident whose fold path serves every recurrent layer (RecurrentSpecAvailable, SP2: Gated DeltaNet on CUDA) verifies without writing it and folds the committed rows in
+- Inkling 2 conv windows × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
+- Inkling 2 conv windows × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA, Gated-DeltaNet and Mamba-2), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
+- Inkling 2 conv windows × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
+- Inkling 2 conv windows × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- Inkling 2 conv windows × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - image blocks × partial rewind: the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally
 - image blocks × full reset: resetMultimodal (audit M-25)
 - image blocks × snapshot: the snapshot format does not carry image blocks
@@ -217,9 +236,9 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - image blocks × speculative rollback: the speculative loops take text prompts; nothing they run puts an image block in their cache
 - image blocks × publish: each span's content hash, offset and length are in the key of every block it touches
 - image blocks × share: a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start
-- image blocks × evict: residentForgetIDs clears resImgBlocks with the ids, always
-- image blocks × checkpoint save: the saving path (generateInto) takes text prompts: no image block is in what it saves
-- image blocks × checkpoint restore: scoreRecurrentTokens gives no checkpoint hit to a sequence or a request with an image span
+- image blocks × evict: residentForgetIDs drops the bound sequence's image blocks with its ids, always
+- image blocks × checkpoint save: the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)
+- image blocks × checkpoint restore: a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's
 - m-RoPE positions × partial rewind: positions and the decode delta are set by the image prefill and have no per-position rewind
 - m-RoPE positions × full reset: resetMultimodal (audit M-25)
 - m-RoPE positions × snapshot: the snapshot format does not carry m-RoPE positions
@@ -228,8 +247,8 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - m-RoPE positions × publish: the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored
 - m-RoPE positions × share: GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call
 - m-RoPE positions × evict: nothing of it is kept outside the rows
-- m-RoPE positions × checkpoint save: the saving path (generateInto) takes text prompts
-- m-RoPE positions × checkpoint restore: the VL paths never restore one
+- m-RoPE positions × checkpoint save: not copied: the rows carry their positions, and GenerateQwenVLDeepstackSpans recomputes the decode delta from the prompt on every call
+- m-RoPE positions × checkpoint restore: the rows' positions before c follow from the image spans there, which must be the same images (stateImageBlocks' cell); the delta is recomputed from the prompt
 - deepstack rows × partial rewind: GenerateQwenVL sets the rows for the image prefill and clears them right after (generate_vl.go)
 - deepstack rows × full reset: cleared after the prefill that set them
 - deepstack rows × snapshot: cleared after the prefill that set them

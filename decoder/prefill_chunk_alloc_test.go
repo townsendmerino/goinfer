@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -34,8 +35,8 @@ func bigMallocs() uint64 {
 // chunkWorkingSet is one pass's activation buffers for C rows, by the arch's geometry (the buffers runLayersFromEmbedNFloor
 // takes), in bytes.
 func chunkWorkingSet(m *Model, C int) int64 {
-	a := m.w.arch
-	maxQ, kvDim := a.maxHeads()*a.HeadDim, a.NumKVHeads*a.HeadDim
+	a := m.w.Arch
+	maxQ, kvDim := a.MaxHeads()*a.HeadDim, a.NumKVHeads*a.HeadDim
 	return int64(C) * int64(5*a.HiddenDim+2*maxQ+2*kvDim+2*a.IntermediateDim) * 4
 }
 
@@ -44,9 +45,9 @@ func chunkWorkingSet(m *Model, C int) int64 {
 // forced collection at every boundary, minus the live heap before the prefill.
 func chunkAllocs(t *testing.T, m *Model, prompt []int, C int, live bool) (perChunk, bigPerChunk []int64, peakLive int64) {
 	t.Helper()
-	prevC, prevHook := prefillChunkRows, prefillChunkDone
-	defer func() { prefillChunkRows, prefillChunkDone = prevC, prevHook }()
-	prefillChunkRows = C
+	prevC, prevHook := cpuengine.PrefillChunkRows, cpuengine.PrefillChunkDone
+	defer func() { cpuengine.PrefillChunkRows, cpuengine.PrefillChunkDone = prevC, prevHook }()
+	cpuengine.PrefillChunkRows = C
 	var mallocs, lastMallocs, big, lastBig uint64
 	read := func() (total, heap uint64) {
 		if live {
@@ -61,7 +62,7 @@ func chunkAllocs(t *testing.T, m *Model, prompt []int, C int, live bool) (perChu
 	t0, base := read()
 	last := t0
 	lastMallocs, lastBig = mallocs, big
-	prefillChunkDone = func(chunk int) {
+	cpuengine.PrefillChunkDone = func(chunk int) {
 		total, heap := read()
 		if chunk >= 0 {
 			perChunk = append(perChunk, int64(total-last))
@@ -105,6 +106,7 @@ func TestG40T0a_noAllocsAfterFirstChunk(t *testing.T) {
 
 func load0p5B(t *testing.T) *Model {
 	t.Helper()
+	slowTest(t)
 	home, _ := os.UserHomeDir()
 	p := filepath.Join(home, "models", "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf")
 	if _, err := os.Stat(p); err != nil {
@@ -131,7 +133,7 @@ func TestG40T0b_peakLiveHeapReal0p5B(t *testing.T) {
 	_, _, _, _, _, _, vocab := m.Dims()
 	const n, C = 7000, 2048
 	_, _, peak := chunkAllocs(t, m, chunkPrompt(n, vocab, 1), C, true)
-	a := m.w.arch
+	a := m.w.Arch
 	kv := int64(n) * int64(a.NumLayers) * 2 * int64(a.NumKVHeads*a.HeadDim) * 4
 	bound := kv + chunkWorkingSet(m, C) + prefillAttnScratchBudget + 128<<20
 	fmt.Fprintf(os.Stderr, "[g40-t0b] peak live heap over the post-load baseline %.1f MiB; bound %.1f MiB (KV %.1f + one chunk %.1f + attention pool %.0f + margin 128)\n",

@@ -24,10 +24,10 @@ written. Our own loader now contradicts it — we detect these heads, name them,
 
 | site | what it does |
 |---|---|
-| `decoder/gguf_qwen35.go:ggufQwen35Config` | `numLayers := blocks - u("nextn_predict_layers")` — drops the NextN block |
-| `decoder/gguf.go:ggufGlm4MoeConfig` | same subtraction, with the comment "block_count includes the trailing NextN/MTP block(s) goinfer drops" |
-| `decoder/weights.go:buildWeightsFromSafetensorsTo` | "MTP heads (`mtp.*`) are simply never requested" |
-| `decoder/arch_glm4_moe.go:glm4moeArchitecture` | `num_nextn_predict_layers` MTP head is dropped |
+| `internal/runtime/ggufconfig/qwen35.go:ggufQwen35Config` | `numLayers := blocks - u("nextn_predict_layers")` — drops the NextN block |
+| `internal/runtime/ggufconfig/glm4moe.go:ggufGlm4MoeConfig` | same subtraction, with the comment "block_count includes the trailing NextN/MTP block(s) goinfer drops" |
+| `internal/runtime/wbuild/weights.go:BuildWeightsFromSafetensorsTo` | "MTP heads (`mtp.*`) are simply never requested" |
+| `internal/runtime/families/arch_glm4_moe.go:glm4moeArchitecture` | `num_nextn_predict_layers` MTP head is dropped |
 
 ## Gate 0 — inventory (RUN 2026-08-27, PASSED on availability)
 
@@ -176,7 +176,7 @@ accepted length 0.64 → ~1.64 at K=6. **Fails → stop.** The lever is α; if �
 downstream matters and no build is justified.
 
 **Gate 2 — α clears break-even given the round cost**, using `breakEvenTokensPerRound`
-(`decoder/blockspec.go:breakEvenTokensPerRound`) rather than a new cost model. That comment records **~3.5 tok/round**
+(`internal/runtime/specdecode/blockspec.go:BreakEvenTokensPerRound`) rather than a new cost model. That comment records **~3.5 tok/round**
 on the measured 4B / 2070S pairing (~39 ms per round against an 11.1 ms decode), and records that
 the shipped guard sits at 2.5 — deliberately *below* break-even, because acceptance measured over
 the first few rounds is not acceptance over the generation.
@@ -377,8 +377,8 @@ wired into any decode path, and the harness that produced these numbers
 
 ### What is being priced, and why it is not the deferred track
 
-The refusal above traces to `decoder/deltanet.go:deltaState` — `deltaState` holds a running recurrent
-matrix plus a conv window, and the comment at `decoder/deltanet.go:deltaState` records that it is fixed
+The refusal above traces to `internal/runtime/cpuengine/deltanet.go:DeltaState` — `deltaState` holds a running recurrent
+matrix plus a conv window, and the comment at `internal/runtime/cpuengine/deltanet.go:DeltaState` records that it is fixed
 size, independent of sequence length, and **not position-truncatable**. A verify advances that
 state by K tokens; a partial rejection needs it as of an earlier token, which no truncation or
 inversion recovers. `decoder/speculative.go:Model.GenerateSpeculative` is where that refusal is applied (`if !target.specRollbackSafe() {`).
@@ -486,7 +486,7 @@ The CPU figures must not be read as a bound on a GPU-resident path in either dir
 
 This one is answerable from the code rather than by measurement, and the answer is not "probably".
 `gatedDeltaNetStep` reads `convWin` as the depthwise conv's left context every step
-(`decoder/deltanet.go:deltaNetCore`, taps `j = 0..K-2`) and mutates it every step, appending the current
+(`internal/runtime/cpuengine/deltanet.go:DeltaNetCore`, taps `j = 0..K-2`) and mutates it every step, appending the current
 mixed vector and sliding to the last `K-1`. A verify of width K advances that window by K tokens.
 
 **With `ConvKernel = 4` the window is 3 vectors, so any verify of width K ≥ 4 replaces it

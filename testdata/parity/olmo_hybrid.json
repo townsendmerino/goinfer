@@ -6,18 +6,19 @@
     "deltanet"
   ],
   "own": [
-    "decoder/forward_qwen35.go",
+    "internal/runtime/cpuengine/forward_qwen35.go",
     "decoder/olmo_hybrid_real_test.go",
     "decoder/olmo_hybrid_test.go",
     "scripts/pin_olmo_hybrid_real.py",
     "scripts/pin_olmo_hybrid_tiny.py",
-    "decoder/arch_olmo_hybrid.go",
-    "decoder/gguf_build_qwen35.go"
+    "internal/runtime/families/arch_olmo_hybrid.go",
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_olmohybrid.go"
   ],
   "programs": [
     "testdata/olmo_hybrid-tiny"
   ],
-  "deps_hash": "sha256:424246bc639a8e3267a169c23eef6a40b6e4fdc0aaf543328e0c5ede7fbcff65",
+  "deps_hash": "sha256:584efbd08d37e85bce03edf70274410acd67157f023e8f65923410f40e2f80a3",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",
@@ -26,7 +27,7 @@
   "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -60,8 +61,8 @@ func loadQwen3VLMoeTiny(t *testing.T) (*Model, qwen3vlmoeGolden) {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { m.Close() })
-	if m.w.arch.Name != "qwen3_vl_moe" || m.w.arch.MoE == nil || !m.w.arch.MRopeInterleaved {
-		t.Fatalf("resolved %q (MoE %v, interleaved m-RoPE %v), want qwen3_vl_moe with both", m.w.arch.Name, m.w.arch.MoE != nil, m.w.arch.MRopeInterleaved)
+	if m.w.Arch.Name != "qwen3_vl_moe" || m.w.Arch.MoE == nil || !m.w.Arch.MRopeInterleaved {
+		t.Fatalf("resolved %q (MoE %v, interleaved m-RoPE %v), want qwen3_vl_moe with both", m.w.Arch.Name, m.w.Arch.MoE != nil, m.w.Arch.MRopeInterleaved)
 	}
 	return m, g
 }
@@ -100,7 +101,7 @@ func qwen3vlmoeText(t *testing.T, m *Model, ids []int) []float32 {
 // DeepStack rows the caller's.
 func qwen3vlmoeImage(t *testing.T, m *Model, g qwen3vlmoeGolden, mp [][3]int, deep [][]float32) []float32 {
 	ids := g.Image.IDs
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 	pos, n := -1, 0
 	for i, id := range ids {
 		if id == g.ImageToken {
@@ -112,8 +113,8 @@ func qwen3vlmoeImage(t *testing.T, m *Model, g qwen3vlmoeGolden, mp [][3]int, de
 	}
 	spans := []ImageSpan{{Pos: pos, Len: n}}
 	cache := m.NewCache(len(ids))
-	cache.mropePos, cache.mropeDelta = mp, mropeDelta(mp, len(ids))
-	cache.deepstack = &deepstackRows{spans: spans, rows: deep}
+	cache.c.MRopePos, cache.c.MRopeDelta = mp, rope.MRoPEDelta(mp, len(ids))
+	cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 	h := m.embedN(ids)
 	spliceImageSpans(h, spans, g.Image.Merged, hidden)
 	hN, err := m.runLayersFromEmbedN(context.Background(), h, cache, m.cpuFastAttention())
@@ -133,7 +134,7 @@ func TestQwen3VLMoe_tinyMatchesHF(t *testing.T) {
 		t.Errorf("text: worst position cosine %.9f under %.5f", ct, bar)
 	}
 
-	mp, err := mropePositions(g.Image.IDs, g.ImageToken, [][3]int{g.Image.Grid}, g.Merge)
+	mp, err := rope.MRoPEPositions(g.Image.IDs, g.ImageToken, [][3]int{g.Image.Grid}, g.Merge)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +151,7 @@ func TestQwen3VLMoe_tinyMatchesHF(t *testing.T) {
 	pc := m.NewCache(len(g.Image.IDs))
 	pos := slices.Index(g.Image.IDs, g.ImageToken)
 	spans := []ImageSpan{{Pos: pos, Len: len(g.Image.Merged) / g.Hidden}}
-	pc.deepstack = &deepstackRows{spans: spans, rows: g.Image.Deepstack}
+	pc.c.Deepstack = &deepstackRows{Spans: spans, Rows: g.Image.Deepstack}
 	prod, err := m.prefillLogitsQwenVLSpans(context.Background(), g.Image.IDs, spans, g.Image.Merged, mp, pc)
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +165,7 @@ func TestQwen3VLMoe_tinyMatchesHF(t *testing.T) {
 func TestQwen3VLMoe_tinyPlantedDefects(t *testing.T) {
 	m, g := loadQwen3VLMoeTiny(t)
 	const bar = 0.99999
-	mp, err := mropePositions(g.Image.IDs, g.ImageToken, [][3]int{g.Image.Grid}, g.Merge)
+	mp, err := rope.MRoPEPositions(g.Image.IDs, g.ImageToken, [][3]int{g.Image.Grid}, g.Merge)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,9 +177,7 @@ func TestQwen3VLMoe_tinyPlantedDefects(t *testing.T) {
 	}
 
 	// 1. The experts read in the row layout whatever their shape (the element-count load).
-	fusedExpertsTransposedForTest = true
-	bad, err := Load(qwen3vlmoeTiny, Options{})
-	fusedExpertsTransposedForTest = false
+	bad, err := Load(qwen3vlmoeTiny, Options{seams: &loadSeams{FusedExpertsTransp: true}})
 	if err != nil {
 		t.Fatalf("Load with the row layout forced: %v", err)
 	}
@@ -186,17 +185,17 @@ func TestQwen3VLMoe_tinyPlantedDefects(t *testing.T) {
 	bad.Close()
 
 	// 2. The router not renormalised over the top k.
-	m.w.arch.MoE.NormTopKProb = false
+	m.w.Arch.MoE.NormTopKProb = false
 	m.rebuildProgramForTest()
 	red("router not renormalised", worstPositionCosine(qwen3vlmoeText(t, m, g.Text.IDs), g.Text.Logits, len(g.Text.IDs)))
-	m.w.arch.MoE.NormTopKProb = true
+	m.w.Arch.MoE.NormTopKProb = true
 	m.rebuildProgramForTest()
 
 	// 3. The m-RoPE not interleaved (Qwen2.5-VL's chunked layout): visible only where t, h and w differ, so on the image.
-	m.w.arch.MRopeInterleaved = false
+	m.w.Arch.MRopeInterleaved = false
 	m.rebuildProgramForTest()
 	red("m-RoPE chunked, not interleaved", worstPositionCosine(qwen3vlmoeImage(t, m, g, mp, g.Image.Deepstack), g.Image.Logits, len(g.Image.IDs)))
-	m.w.arch.MRopeInterleaved = true
+	m.w.Arch.MRopeInterleaved = true
 	m.rebuildProgramForTest()
 
 	// 4. Each DeepStack set one layer late: an empty set first, so set l lands after layer l+1.

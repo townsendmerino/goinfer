@@ -1,10 +1,12 @@
 package decoder
 
-import "github.com/townsendmerino/goinfer/internal/runtime/mem"
+import (
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
+)
 
-// MetalDefaultKVSlots is how many resident KV slots Metal keeps when the count asked is the caller's default, not the operator's
-// (Options.ResidentKVSlotsDefault). `goinfer-chat fit` prices the same count, so its answer is the one a default serve load reaches.
-const MetalDefaultKVSlots = 2
+// MetalDefaultKVSlots is how many resident KV slots Metal keeps when the count asked is the caller's default, not the operator's.
+const MetalDefaultKVSlots = memprice.MetalDefaultKVSlots
 
 // MetalFitMarginBytes is the memory MetalFitCtx leaves under the budget it is given. Metal's load-time guard reads the live budget
 // again after the context is chosen, and a context taken at the exact edge would be halved by it on a drift of a few megabytes
@@ -75,22 +77,49 @@ type MetalLoad struct {
 	Fit     MetalFit // MetalFitCtx's answer for an unpinned context; the zero value for a pinned one
 }
 
-// MetalLoadPlan is what a Metal load of m costs on free bytes, priced as the build's guard prices it (backend/metal's
-// resolveMetalCtxCap and metalKVSlots). An unpinned context is MetalFitCtx's; a pinned one past the model's window is the window.
-// The guard's fixed need adds the raised block tables of every slot asked, and each slot kept after the first costs its KV at the
-// context and its recurrent state; the build keeps the most slots, up to MetalKVSlotsWanted, that fit. Plan prices one slot, so
-// the rest are ExtraBytes, as fit.PlanRequest.KVSlots' contract asks of a multi-slot caller.
+// MetalLoadPlan is what a Metal load of m costs on free bytes, planned in the build's order (backend/metal's residentPreBuild and
+// metalKVSlots) and priced as its guard prices it. The context is MetalFitCtx's, or a pinned one clamped to the model's window; an
+// unpinned one the guard refuses is halved, down to memprice.MetalCtxShrinkFloor, before anything else gives. A routed MoE whose
+// experts still do not fit resident pages them, with the same shrink, when the load asks for the cache or leaves
+// --moe-cache-experts at its default (MoECacheExpertsDefault), and declines otherwise. All of that is decided beside one KV slot;
+// then the build keeps the most slots, up to MetalKVSlotsWanted, whose KV and recurrent state fit beside it with the raised block
+// tables of every slot asked, and never revisits the placement, so those bytes are priced beside it (Further) rather than planned.
 func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 	want := m.MetalKVSlotsWanted()
-	var f MetalFit
-	if !req.CtxPinned {
-		f = m.MetalFitCtx(MetalFitInput{FreeBytes: free, FreeKnown: true, KVSlots: want, PagedMoE: req.Slots > 0})
-		req.Ctx, req.CtxPinned = f.Ctx, true
-	} else if w := m.Config().MaxPositions; w > 0 && req.Ctx > w {
-		req.Ctx = w
+	planAt := func(paged bool) (MetalFit, Plan, bool) {
+		r := req
+		var f MetalFit
+		if !r.CtxPinned {
+			f = m.MetalFitCtx(MetalFitInput{FreeBytes: free, FreeKnown: true, KVSlots: want, PagedMoE: paged})
+			r.Ctx, r.CtxPinned = f.Ctx, true
+		} else if w := m.Config().MaxPositions; w > 0 && r.Ctx > w {
+			r.Ctx = w
+		}
+		fits := func(p Plan) bool {
+			return p.Placement == PlacementResident || paged && p.Placement == PlacementExpertCached
+		}
+		p := m.Plan("metal", free, r)
+		for c := r.Ctx; !fits(p) && !req.CtxPinned && c > memprice.MetalCtxShrinkFloor; {
+			c = max(c/2, memprice.MetalCtxShrinkFloor)
+			s := r
+			s.Ctx = c
+			if q := m.Plan("metal", free, s); fits(q) {
+				p = q
+			}
+		}
+		return f, p, fits(p)
 	}
-	p := m.Plan("metal", free, req)
-	if p.Placement == PlacementDecline {
+	asked := req.Slots > 0 || m.MoECacheExperts()
+	f, p, ok := planAt(asked)
+	if _, _, isMoE := m.moeGeometry(); !ok && !asked && isMoE {
+		if !m.MoECacheExpertsDefault() {
+			p = Plan{Backend: "metal", FreeBytes: free, Placement: PlacementDecline, Reason: "every expert resident does not fit, and " +
+				"--moe-cache-experts=false keeps the load from paging them, so it declines to the CPU"}
+			return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
+		}
+		f, p, ok = planAt(true)
+	}
+	if !ok {
 		return MetalLoad{Plan: p, KVSlots: 1, Fit: f}
 	}
 	raise, perSlot := m.MetalKVTableRaiseBytes(want, p.Ctx), m.MetalKVSlotBytes(p.Ctx)+p.StateBytes
@@ -99,9 +128,6 @@ func (m *Model) MetalLoadPlan(free int64, req PlanRequest) MetalLoad {
 		n--
 	}
 	further := raise + int64(n-1)*perSlot
-	if further > 0 {
-		req.ExtraBytes += further
-		p = m.Plan("metal", free, req)
-	}
+	p.ExtraBytes += further
 	return MetalLoad{Plan: p, KVSlots: n, Further: further, Fit: f}
 }

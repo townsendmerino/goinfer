@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
@@ -66,15 +67,15 @@ func loadSpecModel(t *testing.T, m specModel) (*decoder.Model, *cudaResident) {
 
 // withSpecPlant runs fn with a fold-path plant armed, and disarms it however fn ends (t.Fatalf included), so no later test runs
 // planted.
-func withSpecPlant(plant int, fn func()) {
-	dnSpecPlantForTest = plant
-	defer func() { dnSpecPlantForTest = 0 }()
+func withSpecPlant(r *cudaResident, plant int, fn func()) {
+	r.dnSpecPlantForTest = plant
+	defer func() { r.dnSpecPlantForTest = 0 }()
 	fn()
 }
 
-// withGuardTripped runs fn with every BlockSpec acceptance guard stopping at its window, restored however fn ends.
-func withGuardTripped(fn func()) {
-	defer decoder.TripBlockSpecGuardForTest()()
+// withGuardTripped runs fn with every BlockSpec acceptance guard on m stopping at its window, restored however fn ends.
+func withGuardTripped(m *decoder.Model, fn func()) {
+	defer decoder.TripBlockSpecGuardForTest(m)()
 	fn()
 }
 
@@ -200,7 +201,7 @@ func verifyFoldFailures(t *testing.T, mc *decoder.Model, r *cudaResident) []stri
 			}
 			wantState := dnSnapshot(t, r)
 			dnRestore(t, r, base)
-			wantNext, err := r.PrefillLastNArgmax(embsOf(mc, append(append([]int(nil), rows[:n]...), next...)), pos)
+			wantNext, err := r.PrefillLastNArgmax(embsOf(mc, slices.Concat(rows[:n], next)), pos)
 			if err != nil {
 				t.Fatalf("w=%d n=%d: reference prefill with the next rows: %v", w, n, err)
 			}
@@ -262,7 +263,7 @@ func TestRecurrentSpec_verifyFoldMatchesPrefill(t *testing.T) {
 				plant int
 			}{{"P1-fold-skips-conv", dnSpecPlantFoldSkipsConv}, {"P2-verify-writes-state", dnSpecPlantVerifyWritesState}} {
 				var fails []string
-				withSpecPlant(p.plant, func() { fails = verifyFoldFailures(t, mc, r) })
+				withSpecPlant(r, p.plant, func() { fails = verifyFoldFailures(t, mc, r) })
 				if len(fails) == 0 {
 					t.Errorf("plant %s passed G1a: the gate cannot see it", p.name)
 				} else {
@@ -384,7 +385,7 @@ func TestRecurrentSpec_scriptedLoop(t *testing.T) {
 				t.Fatalf("%d failures; first: %s", len(fails), fails[0])
 			}
 			var fails []string
-			withGuardTripped(func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
+			withGuardTripped(mc, func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
 			if len(fails) > 0 {
 				t.Fatalf("guard tripped: %d failures; first: %s", len(fails), fails[0])
 			}
@@ -393,7 +394,7 @@ func TestRecurrentSpec_scriptedLoop(t *testing.T) {
 				plant int
 			}{{"P1-fold-skips-conv", dnSpecPlantFoldSkipsConv}, {"P2-verify-writes-state", dnSpecPlantVerifyWritesState}} {
 				var fails []string
-				withSpecPlant(p.plant, func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
+				withSpecPlant(r, p.plant, func() { fails = scriptedLoopFailures(t, mc, r, maxNew) })
 				if len(fails) == 0 {
 					t.Errorf("plant %s passed G1b: the gate cannot see it", p.name)
 				} else {
@@ -435,14 +436,14 @@ func TestRecurrentSpec_commitAgreesWithKVManager(t *testing.T) {
 			}
 
 			// (2) plain B on the warm slot, then cold B, then speculative B on the warm slot.
-			promptB := append(append(append([]int(nil), promptA...), outA...), idsFor(5, 22, vocab)...)
+			promptB := append(slices.Concat(promptA, outA), idsFor(5, 22, vocab)...)
 			warmB, gen := plainGreedy(t, mc, r, promptB, maxNew)
 			if gen.PrefillReused != len(promptA)+len(outA) {
 				t.Errorf("kvmgr reused %d of B's prompt, want A's prompt plus output, %d", gen.PrefillReused, len(promptA)+len(outA))
 			}
 
 			// (1) the state A left against a cold prefill of A's prompt and output.
-			if _, err := r.PrefillLastNArgmax(embsOf(mc, append(append([]int(nil), promptA...), outA...)), 0); err != nil {
+			if _, err := r.PrefillLastNArgmax(embsOf(mc, slices.Concat(promptA, outA)), 0); err != nil {
 				t.Fatalf("cold prefill of A: %v", err)
 			}
 			if dd := snapDiff(dnSnapshot(t, r), afterA); dd != "" {
@@ -572,7 +573,7 @@ func TestRecurrentSpec_seedChunksKeepTheCapture(t *testing.T) {
 	}
 	var one [][]float32 // a copy: the next call's passes write the resident's slice in place
 	for _, rows := range r.BatchedCapture() {
-		one = append(one, append([]float32(nil), rows...))
+		one = append(one, slices.Clone(rows))
 	}
 	r.prefillChunkCap.Store(8) // passes of 8 rows from here on
 	defer r.prefillChunkCap.Store(0)

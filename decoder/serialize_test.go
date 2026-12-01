@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -18,44 +17,10 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
-
-// TestConfig_giwRoundTrip_nilRawMessage guards the .giw serialize bug where a nil
-// json.RawMessage Config field marshals to the literal `null` (4 bytes) and reappears as
-// "present" on reload — which made a GGUF-deepseek bundle re-resolve rope from an empty
-// rope_parameters and fail "rope_theta must be >0". The optional RawMessage fields carry
-// `,omitempty`, so a nil field stays absent across json.Marshal(Cfg) → Unmarshal (the .giw
-// round-trip path, serialize.go SerializeWeightsTo / LoadSerializedWeights).
-func TestConfig_giwRoundTrip_nilRawMessage(t *testing.T) {
-	// A GGUF-deepseek-shaped Config: rope lives in rope_scaling; rope_parameters is nil.
-	c := Config{
-		ModelType:      "deepseek_v2",
-		RoPEGlobalBase: 10000,
-		RopeScaling:    json.RawMessage(`{"type":"yarn","factor":40}`),
-		// RopeParameters / QuantizationConfig / EOSTokenID intentionally left nil.
-	}
-	b, err := json.Marshal(c)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	var c2 Config
-	if err := json.Unmarshal(b, &c2); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	for name, raw := range map[string]json.RawMessage{
-		"rope_parameters":     c2.RopeParameters,
-		"quantization_config": c2.QuantizationConfig,
-		"eos_token_id":        c2.EOSTokenID,
-	} {
-		if len(raw) != 0 {
-			t.Errorf("nil %s round-tripped to %q (len %d) — a len>0 present-check would mis-fire", name, raw, len(raw))
-		}
-	}
-	if len(c2.RopeScaling) == 0 {
-		t.Error("set rope_scaling was lost in the round-trip")
-	}
-}
 
 // prequantGGUF is the model used for the serialize round-trip test. It skips
 // cleanly when absent (like the other GGUF parity tests). Point it at a real
@@ -93,7 +58,7 @@ func TestSerializeWeights_roundTrip(t *testing.T) {
 	}
 
 	// Every matmul weight is byte-identical.
-	a, b := m1.w.matmulWeights(), w2.matmulWeights()
+	a, b := m1.w.MatmulWeights(), w2.MatmulWeights()
 	if len(a) != len(b) {
 		t.Fatalf("matmul weight count: %d vs %d", len(a), len(b))
 	}
@@ -243,7 +208,7 @@ func TestLoadGIW_mmap(t *testing.T) {
 	// The int8 weights must be views INTO the mapping (zero-copy, pageable), not
 	// heap copies — the whole point of the substrate.
 	mapped := 0
-	for _, w := range m2.w.matmulWeights() {
+	for _, w := range m2.w.MatmulWeights() {
 		q8 := tQ8(w)
 		if len(q8) == 0 {
 			continue
@@ -293,10 +258,10 @@ func TestSerializeQwen35_roundTrip(t *testing.T) {
 	// Both hybrid layer kinds must have been restored.
 	var nDelta, nQattn int
 	for i := range w2.Layers {
-		if w2.Layers[i].delta != nil {
+		if w2.Layers[i].Delta != nil {
 			nDelta++
 		}
-		if w2.Layers[i].qattn != nil {
+		if w2.Layers[i].QAttn != nil {
 			nQattn++
 		}
 	}
@@ -343,16 +308,16 @@ func TestSerializeGemma4MoE_roundTrip(t *testing.T) {
 	// gemma4moe (with all experts) + layer_scalar must be restored on every layer.
 	nMoE := 0
 	for i := range w2.Layers {
-		mo, orig := w2.Layers[i].gemma4moe, m1.w.Layers[i].gemma4moe
+		mo, orig := w2.Layers[i].Gemma4MoE, m1.w.Layers[i].Gemma4MoE
 		if mo == nil {
 			t.Fatalf("layer %d: gemma4moe dropped on round-trip", i)
 		}
 		nMoE++
-		if len(mo.expertsGateUp) != len(orig.expertsGateUp) || len(mo.expertsDown) != len(orig.expertsDown) {
+		if len(mo.ExpertsGateUp) != len(orig.ExpertsGateUp) || len(mo.ExpertsDown) != len(orig.ExpertsDown) {
 			t.Fatalf("layer %d: expert count changed (%d/%d vs %d/%d)", i,
-				len(mo.expertsGateUp), len(mo.expertsDown), len(orig.expertsGateUp), len(orig.expertsDown))
+				len(mo.ExpertsGateUp), len(mo.ExpertsDown), len(orig.ExpertsGateUp), len(orig.ExpertsDown))
 		}
-		if _, isF32 := mo.expertsGateUp[0].F32(); isF32 {
+		if _, isF32 := mo.ExpertsGateUp[0].F32(); isF32 {
 			t.Errorf("layer %d: round-tripped experts are f32, not quantized", i)
 		}
 		if w2.Layers[i].LayerScalar != m1.w.Layers[i].LayerScalar {
@@ -473,45 +438,6 @@ func TestSerializeWeightsTo_matchesBuffer(t *testing.T) {
 	t.Logf("streamed %d bytes, byte-identical to buffered", n)
 }
 
-// TestSerialize_unpopulatedLayersOmitsLabel is the dangerous half of B11, gated directly and without a heavy asset.
-// writeHeadGlobals decides whether to write the v5 quant-label field with hasPopulatedLayers() (data availability), not
-// writer identity (`wr.sink == nil`): the GGUF streaming transcode writes the header on a freshly make()'d, all-zero
-// Layers slice BEFORE any layer has streamed in, where quantLabel()'s "nothing matched" case returns "native" (a REAL
-// quant mode), so an unconditional call would bake a FALSE "native" label into every streamed bundle. This asserts the
-// label is withheld when the data is not there.
-//
-// It walks the header by hand (only json.Marshal(w.Cfg) must succeed, and a zero Config does) rather than
-// round-tripping through LoadSerializedWeights, which would also require a resolvable arch.
-func TestSerialize_unpopulatedLayersOmitsLabel(t *testing.T) {
-	w := &Weights{Layers: make([]LayerWeights, 4)}
-	if w.hasPopulatedLayers() {
-		t.Fatal("hasPopulatedLayers() = true on an all-zero Layers slice")
-	}
-	if got := w.quantLabel(); got != "native" {
-		t.Fatalf("quantLabel() on unpopulated Layers = %q — the guard's rationale assumes this is "+
-			"the dangerous default \"native\"; if that changed, re-read why hasPopulatedLayers exists", got)
-	}
-
-	blob, err := SerializeWeights(w, "")
-	if err != nil {
-		t.Fatalf("serialize: %v", err)
-	}
-	off := len(giwMagic) + 4 // magic, version(u32)
-	readStr := func() string {
-		n := binary.LittleEndian.Uint32(blob[off:])
-		off += 4
-		s := string(blob[off : off+int(n)])
-		off += int(n)
-		return s
-	}
-	_ = readStr() // id
-	_ = readStr() // config json
-	if label := readStr(); label != "" {
-		t.Fatalf("label field = %q on an UNPOPULATED w — must be absent, not a guessed quant that "+
-			"was never actually resolved from real weight data", label)
-	}
-}
-
 func greedyFirst(t *testing.T, m *Model, prompt []int) int {
 	t.Helper()
 	out, gen := m.Generate(context.Background(), prompt, 1, SamplingParams{Temperature: 0})
@@ -585,7 +511,7 @@ func TestCanSerialize_refusesUnrepresentable(t *testing.T) {
 			t.Errorf("%s: resolveArchitecture: %v", name, err)
 			continue
 		}
-		got := canSerialize(arch)
+		got := giwcodec.CanSerialize(arch)
 		if _, mustRefuse := refused[name]; mustRefuse && got == nil {
 			t.Errorf("%s: canSerialize returned nil, but the .giw writer drops its per-layer state (%s) — it must be refused", name, refused[name])
 		}
@@ -605,9 +531,13 @@ func TestLoadSerialized_finalizesTiedLMHead(t *testing.T) {
 		t.Fatalf("resolveArchitecture: %v", err)
 	}
 	emb := linalg.WrapF32(make([]float32, cfg.VocabSize*cfg.HiddenDim), cfg.VocabSize, cfg.HiddenDim)
-	// LMHead zero-value ⇒ tied. The layers are present but empty (Rows()==0 ⇒ the per-projection
-	// shape checks skip them); the C-06 layer-count check needs len(Layers) == arch.NumLayers.
-	w := &Weights{Cfg: *cfg, arch: arch, Embed: emb, Layers: make([]LayerWeights, arch.NumLayers)}
+	// LMHead zero-value ⇒ tied. Every layer carries the projections its program multiplies by, and the layer-count check needs
+	// len(Layers) == arch.NumLayers.
+	layers := make([]darch.LayerWeights, arch.NumLayers)
+	for i := range layers {
+		layers[i] = completeDenseLayer(arch, i)
+	}
+	w := &darch.Weights{Cfg: *cfg, Arch: arch, Embed: emb, Layers: layers}
 	blob, err := SerializeWeights(w, "tied-head-test")
 	if err != nil {
 		t.Fatalf("serialize: %v", err)
@@ -619,7 +549,7 @@ func TestLoadSerialized_finalizesTiedLMHead(t *testing.T) {
 	if w2.LMHead.Rows() != 0 {
 		t.Fatalf("expected empty LMHead on round-trip, got %d rows", w2.LMHead.Rows())
 	}
-	if !w2.arch.TiedLMHead {
+	if !w2.Arch.TiedLMHead {
 		t.Fatal("round-tripped tied checkpoint has TiedLMHead=false — the forward would emit all-zero logits")
 	}
 }
@@ -636,12 +566,12 @@ func TestLoadSerialized_neverPanicsOnValidCRC(t *testing.T) {
 		t.Fatalf("resolveArchitecture: %v", err)
 	}
 	emb := linalg.QuantizeInt8(make([]float32, cfg.VocabSize*cfg.HiddenDim), cfg.VocabSize, cfg.HiddenDim, false)
-	blob, err := SerializeWeights(&Weights{Cfg: *cfg, arch: arch, Embed: emb}, "m17")
+	blob, err := SerializeWeights(&darch.Weights{Cfg: *cfg, Arch: arch, Embed: emb}, "m17")
 	if err != nil {
 		t.Fatalf("serialize: %v", err)
 	}
 	for i := 0; i < len(blob)-4; i++ {
-		b := append([]byte(nil), blob...)
+		b := slices.Clone(blob)
 		b[i] ^= 0xFF
 		binary.LittleEndian.PutUint32(b[len(b)-4:], crc32.ChecksumIEEE(b[:len(b)-4])) // make CRC "valid"
 		func() {
@@ -671,8 +601,7 @@ func TestSerializeWeights_refuses16BitWeights(t *testing.T) {
 			defer m.Close()
 			check := func(name string, err error, wrote int64) {
 				t.Helper()
-				var se *SerializeError
-				if !errors.As(err, &se) || !strings.Contains(se.Reason, q) {
+				if se, ok := errors.AsType[*SerializeError](err); !ok || !strings.Contains(se.Reason, q) {
 					t.Errorf("%s at %s: %v, want a *SerializeError naming %s", name, q, err, q)
 				}
 				if wrote != 0 {
@@ -691,4 +620,19 @@ func TestSerializeWeights_refuses16BitWeights(t *testing.T) {
 			check("SerializeWeightsToForTarget", err, n+int64(buf.Len()))
 		})
 	}
+}
+
+// completeDenseLayer is layer i of a generic attention + gated-FFN arch with every projection present at its arch shape.
+func completeDenseLayer(arch *darch.Architecture, i int) darch.LayerWeights {
+	hd, h := arch.HeadDimAt(i), arch.HiddenDim
+	q, kv, ffn := arch.HeadsAt(i)*hd, arch.KVHeadsAt(i)*hd, arch.FFNAt(i)
+	return darch.LayerWeights{
+		QProj: mat(q, h), KProj: mat(kv, h), VProj: mat(kv, h), OProj: mat(h, q),
+		GateProj: mat(ffn, h), UpProj: mat(ffn, h), DownProj: mat(h, ffn),
+	}
+}
+
+// mat builds a zeroed [rows, cols] f32 weight — WrapF32 requires the exact backing length.
+func mat(rows, cols int) linalg.WeightMat {
+	return linalg.WrapF32(make([]float32, rows*cols), rows, cols)
 }

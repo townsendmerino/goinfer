@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // cacheStateBytes is what c's recurrent and conv state holds: the rolling windows and the matrix state, each layer's. A hybrid's scratch
@@ -15,29 +17,29 @@ func cacheStateBytes(c *KVCache) int64 {
 			floats += len(row)
 		}
 	}
-	for _, s := range c.delta {
+	for _, s := range c.c.Delta {
 		if s != nil {
-			win(s.convWin)
-			floats += len(s.s)
+			win(s.ConvWin)
+			floats += len(s.S)
 		}
 	}
-	for _, s := range c.conv {
+	for _, s := range c.c.Conv {
 		if s != nil {
-			win(s.convWin)
+			win(s.ConvWin)
 		}
 	}
-	for _, s := range c.mamba {
+	for _, s := range c.c.Mamba {
 		if s != nil {
 			win(s.ConvWin)
 			floats += len(s.SSM)
 		}
 	}
-	for _, s := range c.kda {
+	for _, s := range c.c.KDA {
 		if s != nil {
-			win(s.convWinQ)
-			win(s.convWinK)
-			win(s.convWinV)
-			floats += len(s.s)
+			win(s.ConvWinQ)
+			win(s.ConvWinK)
+			win(s.ConvWinV)
+			floats += len(s.S)
 		}
 	}
 	return int64(floats) * 4
@@ -185,7 +187,7 @@ func TestPlan_expertBiasesOnTheLineThatHoldsThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	bias := m.expertBiasBytes()
+	bias := memprice.ExpertBiasBytes(m.w)
 	if bias == 0 {
 		t.Fatal("VOID: gptoss_tiny holds no expert biases")
 	}
@@ -200,12 +202,12 @@ func TestPlan_expertBiasesOnTheLineThatHoldsThem(t *testing.T) {
 			t.Errorf("%s: %d fixed on experts with %d of biases", b, l.ExpertBytesFixed, bias)
 		}
 	}
-	if got, want := m.ResidentDenseWeightBytesFor("webgpu")-m.ResidentDenseWeightBytes(), bias-m.kquantSavings("webgpu")-m.mambaProjSavings("webgpu")-m.residentHostSideBytes("webgpu"); got != want {
+	if got, want := m.ResidentDenseWeightBytesFor("webgpu")-m.ResidentDenseWeightBytes(), bias-m.kquantSavings("webgpu")-memprice.MambaProjSavings("webgpu", m.w)-memprice.HostSideBytes("webgpu", m.w); got != want {
 		t.Errorf("webgpu's dense figure holds %d past the tensors, want %d", got, want)
 	}
 	// Metal's autoMoESlots reads these: one more slot costs an expert alone, and what is left at no slots holds the biases.
-	if perSlot := m.ResidentWeightBytesPaged(2) - m.ResidentWeightBytesPaged(1); perSlot <= 0 || perSlot*int64(m.w.arch.MoE.NumExperts) != full {
-		t.Errorf("one more slot costs %d, the experts alone %d over %d experts", perSlot, full, m.w.arch.MoE.NumExperts)
+	if perSlot := m.ResidentWeightBytesPaged(2) - m.ResidentWeightBytesPaged(1); perSlot <= 0 || perSlot*int64(m.w.Arch.MoE.NumExperts) != full {
+		t.Errorf("one more slot costs %d, the experts alone %d over %d experts", perSlot, full, m.w.Arch.MoE.NumExperts)
 	} else if got, want := m.ResidentWeightBytesPaged(1)-perSlot, m.ResidentDenseWeightBytes()+bias; got != want {
 		t.Errorf("the fixed need reads %d, dense and biases %d", got, want)
 	}
@@ -276,18 +278,6 @@ func TestCUDAStateBytes_roundsEachBuffer(t *testing.T) {
 	}
 }
 
-// TestStateBuffers_granite: no tracked fixture holds Granite-4.0-H's Mamba-2 layers, so its branch is read on a hand-built architecture whose
-// five dimensions all differ. Each layer has a window of (DConv-1) rows of DInner+2*NGroups*DState and an SSM of NHeads*HeadDim*DState, in
-// floats, and only the Mamba layers hold them.
-func TestStateBuffers_granite(t *testing.T) {
-	a := &Architecture{NumLayers: 3, granite: &graniteParams{NHeads: 2, HeadDim: 8, DState: 3, NGroups: 5, DConv: 4},
-		layerIsMamba: func(l int) bool { return l != 1 }}
-	win, ssm := int64((4-1)*(2*8+2*5*3))*4, int64(2*8*3)*4
-	if got, want := stateBuffers(a), []int64{win, ssm, win, ssm}; !slices.Equal(got, want) {
-		t.Errorf("Granite's state buffers: %v, want %v", got, want)
-	}
-}
-
 // TestStateBuffers_kdaPerStream: a KDA layer's three conv windows are three buffers, so a backend's allocator rounds each on its own. On
 // Bailing Hybrid, the one family with KDA layers (MLA on the rest, which hold no state): the architecture is resolved from its config,
 // since a layer's state is what its operations declare and the program builds KDA only beside MLA.
@@ -296,18 +286,18 @@ func TestStateBuffers_kdaPerStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := a.kda
+	p := a.KDA
 	win, s := int64((p.ConvKernel-1)*p.NumHeads*p.HeadDim)*4, int64(p.NumHeads*p.HeadDim*p.HeadDim)*4
 	var want []int64
 	for l := range a.NumLayers {
-		if a.isLinearLayer(l) {
+		if a.IsLinearLayer(l) {
 			want = append(want, win, win, win, s)
 		}
 	}
 	if len(want) == 0 {
 		t.Fatal("the config has no KDA layer; the test reads nothing")
 	}
-	if got := stateBuffers(a); !slices.Equal(got, want) {
+	if got := memprice.StateBuffers(a); !slices.Equal(got, want) {
 		t.Errorf("KDA's state buffers: %v, want %v", got, want)
 	}
 }

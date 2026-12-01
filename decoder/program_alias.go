@@ -6,31 +6,15 @@ package decoder
 import "github.com/townsendmerino/goinfer/internal/runtime/program"
 
 type (
-	layerProgram     = program.Program
-	opKind           = program.OpKind
-	opReg            = program.Reg
-	op               = program.Op
-	normSlot         = program.NormSlot
-	normForm         = program.NormForm
-	normParams       = program.NormParams
-	projParams       = program.ProjParams
-	qkNormParams     = program.QKNormParams
-	ropeParams       = program.RopeParams
-	attnTempParams   = program.AttnTempParams
-	attnOrder        = program.AttnOrder
-	attentionParams  = program.AttentionParams
-	outGateParams    = program.OutGateParams
-	mlaOpParams      = program.MLAOpParams
-	kdaOpParams      = program.KDAOpParams
-	ffnParams        = program.FFNParams
-	residualParams   = program.ResidualParams
-	deltaNetOpParams = program.DeltaNetOpParams
-	gatedAttnParams  = program.GatedAttnParams
-	gemma4AttnParams = program.Gemma4AttnParams
-	normEpsParams    = program.NormEpsParams
-	mamba2OpParams   = program.Mamba2OpParams
-	embedParams      = program.EmbedParams
-	headParams       = program.HeadParams
+	layerProgram    = program.Program
+	opKind          = program.OpKind
+	op              = program.Op
+	normParams      = program.NormParams
+	attentionParams = program.AttentionParams
+	mlaOpParams     = program.MLAOpParams
+	ffnParams       = program.FFNParams
+	embedParams     = program.EmbedParams
+	headParams      = program.HeadParams
 )
 
 const (
@@ -54,6 +38,7 @@ const (
 	opGemma4MoE      = program.OpGemma4MoE
 	opPLE            = program.OpPLE
 	opLayerScale     = program.OpLayerScale
+	opInkling2       = program.OpInkling2
 	regH             = program.RegH
 	regX             = program.RegX
 	regA             = program.RegA
@@ -85,7 +70,6 @@ const (
 )
 
 // genericKinds are the operations of the generic layer (program.GenericKinds).
-var genericKinds = program.GenericKinds
 
 // Program returns m's program. The GPU backends read it at build time. It is read-only by contract, slices included: every
 // walker and backend shares the one copy. A Model assembled by a test without modelFromOptions has none, and each call builds a

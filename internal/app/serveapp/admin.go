@@ -25,7 +25,7 @@ type adminCancelReq struct {
 // handleAdminGenerationsList lists every in-flight generation. s.gens is its own registry, independent of model
 // load/unload, so no liveness or regMu interaction is needed.
 func (s *server) handleAdminGenerationsList(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"generations": s.gens.list()})
+	writeJSON(w, http.StatusOK, map[string]any{"generations": s.gens.List()})
 }
 
 // handleAdminGenerationCancel cancels one generation by id. Cancelling an id that has already finished (or never
@@ -41,7 +41,7 @@ func (s *server) handleAdminGenerationCancel(w http.ResponseWriter, r *http.Requ
 		writeErr(w, http.StatusBadRequest, "reason is required")
 		return
 	}
-	found := s.gens.cancel(id, req.Reason)
+	found := s.gens.Cancel(id, req.Reason)
 	fmt.Fprintf(os.Stderr, "admin: cancel %s (found=%v reason=%q)\n", id, found, req.Reason)
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "found": found})
 }
@@ -88,11 +88,12 @@ func registerAdminRoutes(mux *http.ServeMux, s *server, textCap int64, wrap func
 	mux.HandleFunc("GET /admin/status", wrap(s.handleAdminStatus))
 }
 
-// handleAdminStatus is GET /admin/status: the current halt state (mirroring /health's halted/halt_reason/halt_at) plus
-// the live generation count, so `serve status` has something to report without /health on the same listener.
+// handleAdminStatus is GET /admin/status: the current halt state and whether the swap guard is tripped (mirroring
+// /health's fields) plus the live generation count, so `serve status` has something to report without /health on the
+// same listener.
 func (s *server) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
 	hi := s.haltState()
-	resp := map[string]any{"halted": hi != nil, "generations_inflight": s.gens.count()}
+	resp := map[string]any{"halted": hi != nil, "swap_guard_tripped": s.swapGuardTripped.Load(), "generations_inflight": s.gens.Count()}
 	if hi != nil {
 		resp["halt_reason"] = hi.reason
 		resp["halt_trigger"] = hi.trigger
@@ -103,8 +104,8 @@ func (s *server) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
 	// warm-up and first-use pipeline compiles excluded.
 	rb := map[string]any{}
 	for _, lm := range s.modelList() {
-		if lm.model != nil && lm.mdl().ResidentConcurrency() > 1 {
-			rb[lm.name] = lm.mdl().ResidentBatchStats()
+		if lm.model != nil && lm.model.ResidentConcurrency() > 1 {
+			rb[lm.name] = lm.model.ResidentBatchStats()
 		}
 	}
 	if len(rb) > 0 {
@@ -114,7 +115,7 @@ func (s *server) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
 	kv := map[string]any{}
 	for _, lm := range s.modelList() {
 		if lm.model != nil {
-			if st, ok := lm.mdl().KVSnapshotStats(); ok {
+			if st, ok := lm.model.KVSnapshotStats(); ok {
 				kv[lm.name] = st
 			}
 		}
@@ -123,7 +124,7 @@ func (s *server) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
 		resp["kv_snapshots"] = kv
 	}
 	// Carried token ids (carried_ids.go): turns that carried a blob, turns that used its ids, and the fallbacks by reason.
-	resp["carried_ids"] = s.idsStats.report()
+	resp["carried_ids"] = s.idsStats.Report()
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -198,13 +199,14 @@ func (s *server) publishLoaded(lm *loadedModel) bool {
 		//
 		// Safe to Close unconditionally: loadDecoder always builds a fresh decoder.Load, so this entry shares its
 		// weights with no other registry entry, and retainLocked has not run for it.
-		model := lm.mdl()
-		model.Close()
+		if lm.model != nil {
+			_ = lm.model.Close()
+		}
 		lm.closeEntryNatives()
 		return false
 	}
 	s.models[lm.name] = lm
-	s.retainLocked(lm.model) // one more registry entry backed by this *decoder.Model (liveness refs)
+	s.retainLocked(lm.livenessKey()) // one more registry entry backed by this *decoder.Model (liveness refs)
 	s.regMu.Unlock()
 	if s.cfg.sessionDir != "" && s.cfg.kvSessions > 0 {
 		// The model is now published, so a request can already acquire it. lm.sessMu guards the sessionLRU
@@ -212,7 +214,7 @@ func (s *server) publishLoaded(lm *loadedModel) bool {
 		// not take it, so hold it here to serialize this not-goroutine-safe restore against a handler that reaches the
 		// LRU first.
 		lm.sessMu.Lock()
-		lm.sessions.load(sessionSubdir(s.cfg.sessionDir, lm.fp))
+		lm.sessions.Load(sessionSubdir(s.cfg.sessionDir, lm.fp))
 		lm.sessMu.Unlock()
 	}
 	return true
@@ -259,8 +261,8 @@ func (s *server) unloadByName(name string, wait time.Duration) (status int, body
 		s.regMu.Unlock()
 		return 0, nil, false
 	}
-	delete(s.models, name)                // unpublish: no new request can resolve it
-	ml, last := s.releaseLocked(lm.model) // decrement refs + last-owner decision (delete-before-decide)
+	delete(s.models, name)                        // unpublish: no new request can resolve it
+	ml, last := s.releaseLocked(lm.livenessKey()) // decrement refs + last-owner decision (delete-before-decide)
 	s.regMu.Unlock()
 
 	// Detached drain-and-close: waits out in-flight holders, checkpoints KV, frees native memory.

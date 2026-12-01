@@ -5,9 +5,10 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_gpt2.go"
+    "internal/runtime/families/arch_gpt2.go",
+    "decoder/config/config_gpt2.go"
   ],
-  "deps_hash": "sha256:9c21b6f5c937b3bfe9d94d8ae87cecd6edf87125e916760e03ee91e30f07d264",
+  "deps_hash": "sha256:3c946a06e5cbf605f301d06b09a8243334fe2ce127a5975b6e5a8a84bc64f777",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

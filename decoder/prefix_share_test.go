@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func sharedPrompts(vocab, prefix int, suffixes []int) [][]int {
 	}
 	out := make([][]int, len(suffixes))
 	for k, n := range suffixes {
-		p := append([]int(nil), base...)
+		p := slices.Clone(base)
 		for i := range n {
 			p = append(p, (k*101+i*53+7)%vocab)
 		}
@@ -50,7 +51,7 @@ func TestPromptHiddenMany_matchesSeparate(t *testing.T) {
 			if !m.CanSharePrefix() {
 				t.Fatalf("%s should take the checkpoint path", tc.ckpt)
 			}
-			prompts := sharedPrompts(m.w.arch.VocabSize, 40, []int{1, 3, 8, 20, 2})
+			prompts := sharedPrompts(m.w.Arch.VocabSize, 40, []int{1, 3, 8, 20, 2})
 			before := shared
 			got, err := m.PromptHiddenMany(context.Background(), prompts)
 			if err != nil {
@@ -83,8 +84,7 @@ func TestPromptHiddenMany_matchesSeparate(t *testing.T) {
 // reachable caller until then.
 func TestPromptHiddenMany_int8KV(t *testing.T) {
 	m, err := Load("testdata/qwen3_5-tiny-normw", Options{KVQuant: "i8"})
-	var r *KVRefusal
-	if !errors.As(err, &r) || r.Path != "cpu" || !strings.Contains(r.Reason, "phase 4") {
+	if r, ok := errors.AsType[*KVRefusal](err); !ok || r.Path != "cpu" || !strings.Contains(r.Reason, "phase 4") {
 		t.Fatalf("load error %v, want a CPU KV refusal naming phase 4", err)
 	}
 	if m != nil {
@@ -96,7 +96,7 @@ func TestPromptHiddenMany_int8KV(t *testing.T) {
 // checkpoint that shared memory with the caches resumed from it (the Gated DeltaNet state is updated in place per token) would drift with each resume.
 func TestPrefixCheckpoint_isNotMutatedByResuming(t *testing.T) {
 	m := loadFixtureModel(t, "qwen3_5-tiny-normw", "")
-	prompts := sharedPrompts(m.w.arch.VocabSize, 24, []int{6, 11})
+	prompts := sharedPrompts(m.w.Arch.VocabSize, 24, []int{6, 11})
 	cp, err := m.checkpointPrefix(context.Background(), prompts[0][:24])
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +110,8 @@ func TestPrefixCheckpoint_isNotMutatedByResuming(t *testing.T) {
 			t.Fatalf("resuming the checkpoint again changed the result at %d: the checkpoint was mutated", i)
 		}
 	}
-	if cp.cache.pos != 24 {
-		t.Errorf("the checkpoint's position moved to %d", cp.cache.pos)
+	if cp.cache.c.PosN != 24 {
+		t.Errorf("the checkpoint's position moved to %d", cp.cache.c.PosN)
 	}
 }
 
@@ -128,7 +128,7 @@ func TestPromptHiddenMany_fallsBackWhereItCannotShare(t *testing.T) {
 	if m.CanSharePrefix() {
 		t.Fatal("a dense llama should not take the Qwen3.5 checkpoint path")
 	}
-	prompts := sharedPrompts(m.w.arch.VocabSize, 30, []int{3, 5})
+	prompts := sharedPrompts(m.w.Arch.VocabSize, 30, []int{3, 5})
 	got, err := m.PromptHiddenMany(context.Background(), prompts)
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestPromptHiddenMany_fallsBackWhereItCannotShare(t *testing.T) {
 }
 
 func TestShareGroups(t *testing.T) {
-	mk := func(prefix []int, tail ...int) []int { return append(append([]int(nil), prefix...), tail...) }
+	mk := func(prefix []int, tail ...int) []int { return append(slices.Clone(prefix), tail...) }
 	long := sharedPrompts(100, 20, []int{2})[0][:20]
 	other := []int{9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9}
 	prompts := [][]int{mk(long, 1, 2), other, mk(long, 3), mk(long, 1, 5)}
@@ -174,14 +174,14 @@ func TestPromptHiddenMany_cancelled(t *testing.T) {
 	m := loadFixtureModel(t, "qwen3_5-tiny-normw", "")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := m.PromptHiddenMany(ctx, sharedPrompts(m.w.arch.VocabSize, 30, []int{3, 4})); err == nil {
+	if _, err := m.PromptHiddenMany(ctx, sharedPrompts(m.w.Arch.VocabSize, 30, []int{3, 4})); err == nil {
 		t.Error("a cancelled context did not stop PromptHiddenMany")
 	}
 }
 
 func TestPromptLogitsMany_isTheLMHeadOfTheHidden(t *testing.T) {
 	m := loadFixtureModel(t, "qwen3_5-tiny-normw", "")
-	prompts := sharedPrompts(m.w.arch.VocabSize, 28, []int{5, 9})
+	prompts := sharedPrompts(m.w.Arch.VocabSize, 28, []int{5, 9})
 	lg, err := m.PromptLogitsMany(context.Background(), prompts)
 	if err != nil {
 		t.Fatal(err)
@@ -189,8 +189,8 @@ func TestPromptLogitsMany_isTheLMHeadOfTheHidden(t *testing.T) {
 	hs, _ := m.PromptHiddenMany(context.Background(), prompts)
 	for i := range prompts {
 		want := m.lmHeadN(hs[i], 1)
-		if len(lg[i]) != m.w.arch.VocabSize {
-			t.Fatalf("logits are %d wide, want %d", len(lg[i]), m.w.arch.VocabSize)
+		if len(lg[i]) != m.w.Arch.VocabSize {
+			t.Fatalf("logits are %d wide, want %d", len(lg[i]), m.w.Arch.VocabSize)
 		}
 		for j := range want {
 			if lg[i][j] != want[j] {

@@ -3,9 +3,11 @@
 package decoder
 
 import (
+	"cmp"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"math"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -77,7 +79,7 @@ func TestSSMW8A16Ceiling(t *testing.T) {
 		for i, v := range p {
 			a[i] = kv{i, v}
 		}
-		sort.Slice(a, func(x, y int) bool { return a[x].p > a[y].p })
+		slices.SortFunc(a, func(x, y kv) int { return cmp.Compare(y.p, x.p) })
 		m := map[int]bool{}
 		for i := 0; i < 5 && i < len(a); i++ {
 			m[a[i].i] = true
@@ -140,7 +142,7 @@ func TestSSMW8A16Ceiling(t *testing.T) {
 
 	// W8A16: int8 weights (Quant:"int8" → MatmulBTQ8), f32 activations. attn/MoE/lm_head only;
 	// mamba in/out_proj stay f32 unless GOINFER_SSM_Q8WEIGHTS round-trips them (weights-only int8).
-	ssmQ8WeightsOnly = os.Getenv("GOINFER_SSM_Q8WEIGHTS") != ""
+	cpuengine.SSMQ8WeightsOnly = os.Getenv("GOINFER_SSM_Q8WEIGHTS") != ""
 	wm, err := Load(path, Options{Backend: "cpu", Quant: "int8"})
 	if err != nil {
 		t.Fatalf("load W8A16: %v", err)
@@ -150,7 +152,7 @@ func TestSSMW8A16Ceiling(t *testing.T) {
 	}
 	wDist, wArg := run(wm)
 	wm.Close()
-	ssmQ8WeightsOnly = false
+	cpuengine.SSMQ8WeightsOnly = false
 	mambaNote := "f32 mamba"
 	if os.Getenv("GOINFER_SSM_Q8WEIGHTS") != "" {
 		mambaNote = "int8 mamba weights"

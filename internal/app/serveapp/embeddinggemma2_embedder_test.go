@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,12 +21,7 @@ type taskStub struct {
 }
 
 func (e taskStub) PromptNames() []string {
-	var n []string
-	for k := range e.prompts {
-		n = append(n, k)
-	}
-	sort.Strings(n)
-	return n
+	return slices.Sorted(maps.Keys(e.prompts))
 }
 
 func (e taskStub) PromptText(name string) (string, error) {
@@ -51,7 +47,7 @@ func newTaskTestServer() (*server, *string) {
 	enc := taskStub{dim: 8, last: last, prompts: map[string]string{
 		"query": "task: search result | query: ", "document": "title: none | text: ", "STS": "task: sentence similarity | query: ",
 	}}
-	return &server{embed: enc, embedDim: 8, embedID: "eg2", embedWidths: []int{8, 4, 2}}, last
+	return &server{embedService: embedService{embed: enc, embedDim: 8, embedID: "eg2", embedWidths: []int{8, 4, 2}}}, last
 }
 
 // TestEmbeddings_taskPromptChoice is Gate 3's prompt rule ( owner

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -32,77 +34,10 @@ import (
 
 const glmOcrTinyCkpt = "../testdata/glm-ocr-tiny"
 
-func TestGlmOcr_realConfig(t *testing.T) {
-	// testdata/glm_ocr_real_config.json is zai-org/GLM-OCR's config.json byte for byte, revision
-	// 2e85a62840ccac27daa451df36c736c4636b8628.
-	cfg, err := loadConfig(os.DirFS("../testdata"), "glm_ocr_real_config.json")
-	if err != nil {
-		t.Fatalf("loadConfig: %v", err)
-	}
-	if cfg.ModelType != "glm_ocr" {
-		t.Fatalf("ModelType = %q, want the wrapper's top-level \"glm_ocr\" (text_config says glm_ocr_text; top-level must win)", cfg.ModelType)
-	}
-	arch, schema, err := resolveArchitecture(cfg)
-	if err != nil {
-		t.Fatalf("resolveArchitecture: %v", err)
-	}
-	if schema != &glmOcrTensorSchema {
-		t.Fatalf("schema = %p, want glmOcrTensorSchema", schema)
-	}
-	checks := []struct {
-		name      string
-		got, want any
-	}{
-		{"Name", arch.Name, "glm_ocr"},
-		{"HiddenDim", arch.HiddenDim, 1536},
-		{"NumLayers (MTP layer excluded)", arch.NumLayers, 16},
-		{"NumHeads", arch.NumHeads, 16},
-		{"NumKVHeads", arch.NumKVHeads, 8},
-		{"HeadDim (explicit, hidden/heads would be 96)", arch.HeadDim, 128},
-		{"IntermediateDim", arch.IntermediateDim, 4608},
-		{"VocabSize", arch.VocabSize, 59392},
-		{"Norm", arch.Norm, NormRMS},
-		{"RMSAddOne", arch.RMSAddOne, false},
-		{"NormEps", arch.NormEps, 1e-5},
-		{"NormPlacement", arch.NormPlacement, NormSandwich4},
-		{"Act", arch.Act, ActSiLU},
-		{"NonGatedMLP", arch.NonGatedMLP, false},
-		{"MoE", arch.MoE == nil, true},
-		{"QKVBias", arch.QKVBias, false},
-		{"OutBias", arch.OutBias, false},
-		{"QKNorm", arch.QKNorm, false},
-		{"AttnScale (128^-0.5)", arch.AttnScale, math.Pow(128, -0.5)},
-		{"SlidingWindow", arch.SlidingWindow, 0},
-		{"RoPEGlobalBase", arch.RoPEGlobalBase, 10000.0},
-		{"RoPELocalBase", arch.RoPELocalBase, 10000.0},
-		{"RotaryDim (partial_rotary_factor 1.0)", arch.RotaryDim, 128},
-		{"MRopeSection", arch.MRopeSection, []int{16, 24, 24}},
-		{"MRopeInterleaved (contiguous layout)", arch.MRopeInterleaved, false},
-		{"ropeInterleave (pairwise)", arch.ropeInterleave, true},
-		{"EmbedScale", arch.EmbedScale, 0.0},
-		{"len(inv-freq table) = head_dim/2", len(arch.ropeInvFreq(0)), 64},
-		{"EOSIDs", cfg.EOSIDs(), []int{59246, 59253}},
-	}
-	for _, c := range checks {
-		if !reflect.DeepEqual(c.got, c.want) {
-			t.Errorf("%s = %v, want %v", c.name, c.got, c.want)
-		}
-	}
-	// Same config under the text decoder's own model_type resolves identically.
-	cfg2, _ := loadConfig(os.DirFS("../testdata"), "glm_ocr_real_config.json")
-	cfg2.ModelType = "glm_ocr_text"
-	arch2, _, err := resolveArchitecture(cfg2)
-	if err != nil || arch2.HeadDim != 128 || !reflect.DeepEqual(arch2.MRopeSection, []int{16, 24, 24}) {
-		t.Errorf("model_type glm_ocr_text: arch=%+v err=%v", arch2, err)
-	}
-	if got, want := arch.residentFeatures(), []ResidentFeature{FeatPairwiseMRoPE, FeatPairwiseRoPE, FeatSandwichNorm}; !slices.Equal(got, want) {
-		t.Errorf("residentFeatures = %v, want %v", got, want)
-	}
-}
-
 // TestGlmOcr_residentDeclined: GLM-OCR rotates PAIRWISE (GPT-J) over m-RoPE sections, so a backend may run it resident
 // only if it declares FeatPairwiseRoPE and FeatPairwiseMRoPE, i.e. has pairwise rope kernels (the parity gates are
-// cuda.TestGlmOcrResidentParityCUDA over cuda/rope_pairwise.cu and metal.TestGlmOcrResidentParityMetal). A backend with
+// cuda.TestGlmOcrResidentParityCUDA over cuda/rope_pairwise.cu, metal.TestGlmOcrResidentParityMetal and
+// webgpu's TestGlmOcrResidentParityWebGPU). A backend with
 // only the NeoX half-split kernels must decline: admitting glm_ocr there computes the wrong rotation with no error
 // (logit cosine -0.34 resident-vs-CPU on the CUDA twin of that kernel set). The decline must name the missing features
 // so `serve check` shows the real cause.
@@ -117,11 +52,11 @@ func TestGlmOcr_residentDeclined(t *testing.T) {
 	}
 	for _, backend := range residentBackends {
 		feats := residentBackendFeatures[backend]
-		wantAdmit := feats[FeatPairwiseRoPE] && feats[FeatPairwiseMRoPE]
+		wantAdmit := feats[darch.FeatPairwiseRoPE] && feats[darch.FeatPairwiseMRoPE]
 		if tb := residentBackendTables[backend]; tb != nil {
 			wantAdmit = tb.PairwiseRope // a table states pairwise rotation, m-RoPE sections included, as a rope parameter
 		}
-		pairwiseBackend := backend == "cuda" || backend == "metal"
+		pairwiseBackend := backend == "cuda" || backend == "metal" || backend == "webgpu"
 		if pairwiseBackend && !wantAdmit {
 			t.Errorf("%s must declare both pairwise features (its pairwise rope kernels)", backend)
 		}
@@ -140,56 +75,11 @@ func TestGlmOcr_residentDeclined(t *testing.T) {
 			t.Errorf("backend %q admits glm_ocr: its rope kernels are NeoX, the model's rotation is pairwise", backend)
 			continue
 		}
-		for _, f := range []ResidentFeature{FeatPairwiseRoPE, FeatPairwiseMRoPE} {
+		for _, f := range []darch.ResidentFeature{darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE} {
 			if !strings.Contains(why, string(f)) {
 				t.Errorf("backend %q decline reason %q does not name %q", backend, why, f)
 			}
 		}
-	}
-}
-
-// TestGlmOcr_configRejects: the adapter refuses configs it does not implement rather than computing
-// something else with them.
-func TestGlmOcr_configRejects(t *testing.T) {
-	base := func() *Config {
-		cfg, err := loadConfig(os.DirFS("../testdata"), "glm_ocr_real_config.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return cfg
-	}
-	for _, tc := range []struct {
-		name string
-		mut  func(c *Config)
-		want string
-	}{
-		{"bias", func(c *Config) { c.AttentionBias = true }, "attention_bias"},
-		{"act", func(c *Config) { c.HiddenAct = "gelu" }, "hidden_act"},
-		{"section sum", func(c *Config) {
-			c.RopeParameters = json.RawMessage(`{"rope_type":"default","rope_theta":10000,"mrope_section":[8,12,12]}`)
-		}, "sums to 32, want head_dim/2 = 64"},
-		{"no section", func(c *Config) {
-			c.RopeParameters = json.RawMessage(`{"rope_type":"default","rope_theta":10000}`)
-		}, "mrope_section"},
-		{"partial rotary", func(c *Config) {
-			c.RopeParameters = json.RawMessage(`{"rope_type":"default","rope_theta":10000,"partial_rotary_factor":0.5,"mrope_section":[16,24,24]}`)
-		}, "partial_rotary_factor"},
-		{"interleaved layout", func(c *Config) {
-			c.RopeParameters = json.RawMessage(`{"rope_type":"default","rope_theta":10000,"mrope_interleaved":true,"mrope_section":[16,24,24]}`)
-		}, "mrope_interleaved"},
-		{"no rope", func(c *Config) { c.RopeParameters = nil }, "rope_parameters"},
-		{"scaled rope", func(c *Config) {
-			c.RopeParameters = json.RawMessage(`{"rope_type":"linear","factor":2.0,"rope_theta":10000,"mrope_section":[16,24,24]}`)
-		}, "scaling"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			c := base()
-			tc.mut(c)
-			_, _, err := resolveArchitecture(c)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("err = %v, want one containing %q", err, tc.want)
-			}
-		})
 	}
 }
 
@@ -305,11 +195,11 @@ func TestGlmOcr_tensorNameMapping(t *testing.T) {
 	if len(w.Layers) != 2 {
 		t.Fatalf("loaded %d layers, want 2 (the MTP layer 2 must not be one of them)", len(w.Layers))
 	}
-	if w.arch.TiedLMHead {
+	if w.Arch.TiedLMHead {
 		t.Errorf("TiedLMHead = true with a lm_head.weight in the checkpoint")
 	}
-	if w.arch.HeadDim != 16 {
-		t.Errorf("HeadDim = %d, want the explicit 16 (hidden/heads would be 6)", w.arch.HeadDim)
+	if w.Arch.HeadDim != 16 {
+		t.Errorf("HeadDim = %d, want the explicit 16 (hidden/heads would be 6)", w.Arch.HeadDim)
 	}
 	eq := func(what string, got, want []float32) {
 		t.Helper()
@@ -446,7 +336,7 @@ func maxAbsDiff(a, b []float32) float64 {
 // apply_rotary_pos_emb (first half of cos/sin, repeat_interleave(2), rotate_half_llm), at the real
 // geometry (head_dim 128), on 32 positions mixing plain text with two image-style blocks (t = base,
 // h = base + row, w = base + col, one at base 5 and one at base 200). Same way
-// mropeComponentInterleaved was pinned: ground truth from the reference implementation, not a
+// rope.MRoPEComponentInterleaved was pinned: ground truth from the reference implementation, not a
 // transcription of the Go.
 //
 // HF builds cos/sin in float32 (a float32 inv_freq and a float32 position matmul); goinfer in float64.
@@ -454,7 +344,7 @@ func maxAbsDiff(a, b []float32) float64 {
 // and far below what any misrouted component produces (checked below).
 func TestApplyMRoPEPairwise_matchesHF(t *testing.T) {
 	g := readGlmRopeGolden(t)
-	inv := computeInvFreq(g.RopeTheta, g.HeadDim, nil)
+	inv := rope.ComputeInvFreq(g.RopeTheta, g.HeadDim, nil)
 	if len(inv) != 64 || !reflect.DeepEqual(g.MRopeSection, []int{16, 24, 24}) {
 		t.Fatalf("golden geometry: %d freqs, section %v", len(inv), g.MRopeSection)
 	}
@@ -462,7 +352,7 @@ func TestApplyMRoPEPairwise_matchesHF(t *testing.T) {
 	var imageRows int
 	for s, pos := range g.Positions {
 		q := flatHeads(g.QIn[s])
-		applyMRoPEPairwise(q, g.Heads, g.HeadDim, pos, g.MRopeSection, inv, 1)
+		rope.ApplyMRoPEPairwise(q, g.Heads, g.HeadDim, pos, g.MRopeSection, inv, 1)
 		d := maxAbsDiff(q, flatHeads(g.QOut[s]))
 		if d > worst {
 			worst = d
@@ -484,19 +374,19 @@ func TestApplyMRoPEPairwise_matchesHF(t *testing.T) {
 	// tolerance on the image rows.
 	wrong := map[string]func(q []float32, pos [3]int){
 		"NeoX m-RoPE (applyMRoPE, contiguous)": func(q []float32, pos [3]int) {
-			applyMRoPE(q, g.Heads, g.HeadDim, pos, g.MRopeSection, inv, 1, false)
+			rope.ApplyMRoPE(q, g.Heads, g.HeadDim, pos, g.MRopeSection, inv, 1, false)
 		},
 		"pairwise at the temporal position only": func(q []float32, pos [3]int) {
-			applyRoPEInterleaved(q, g.Heads, g.HeadDim, pos[0], inv, 1)
+			rope.ApplyInterleaved(q, g.Heads, g.HeadDim, pos[0], inv, 1)
 		},
 		"pairwise with Qwen3-VL's strided layout": func(q []float32, pos [3]int) {
-			// reference formulation of the strided layout through applyMRoPEPairwise's own loop is not
+			// reference formulation of the strided layout through rope.ApplyMRoPEPairwise's own loop is not
 			// exposed; emulate it by rotating with per-index components directly
 			half := len(inv)
 			for h := range g.Heads {
 				v := q[h*g.HeadDim : (h+1)*g.HeadDim]
 				for d := range half {
-					th := float64(pos[mropeComponentInterleaved(d, g.MRopeSection)]) * inv[d]
+					th := float64(pos[rope.MRoPEComponentInterleaved(d, g.MRopeSection)]) * inv[d]
 					c, s := math.Cos(th), math.Sin(th)
 					x1, x2 := float64(v[2*d]), float64(v[2*d+1])
 					v[2*d], v[2*d+1] = float32(x1*c-x2*s), float32(x2*c+x1*s)
@@ -523,14 +413,14 @@ func TestApplyMRoPEPairwise_matchesHF(t *testing.T) {
 	}
 }
 
-// TestApplyMRoPEPairwise_textIsInterleaved: with equal positions the function IS applyRoPEInterleaved,
+// TestApplyMRoPEPairwise_textIsInterleaved: with equal positions the function IS rope.ApplyInterleaved,
 // bit for bit (text tokens must not change at all), for every head_dim / section the family uses.
 func TestApplyMRoPEPairwise_textIsInterleaved(t *testing.T) {
 	for _, tc := range []struct {
 		hd      int
 		section []int
 	}{{128, []int{16, 24, 24}}, {32, []int{4, 6, 6}}, {16, []int{2, 3, 3}}} {
-		inv := computeInvFreq(10000, tc.hd, nil)
+		inv := rope.ComputeInvFreq(10000, tc.hd, nil)
 		for _, p := range []int{0, 1, 7, 300, 4096} {
 			for _, heads := range []int{1, 3} {
 				vec := make([]float32, heads*tc.hd)
@@ -539,8 +429,8 @@ func TestApplyMRoPEPairwise_textIsInterleaved(t *testing.T) {
 				}
 				a := slices.Clone(vec)
 				b := slices.Clone(vec)
-				applyMRoPEPairwise(a, heads, tc.hd, [3]int{p, p, p}, tc.section, inv, 1)
-				applyRoPEInterleaved(b, heads, tc.hd, p, inv, 1)
+				rope.ApplyMRoPEPairwise(a, heads, tc.hd, [3]int{p, p, p}, tc.section, inv, 1)
+				rope.ApplyInterleaved(b, heads, tc.hd, p, inv, 1)
 				if !slices.Equal(a, b) {
 					t.Fatalf("hd %d pos %d heads %d: text rotation differs from applyRoPEInterleaved (max|diff| %.3e)", tc.hd, p, heads, maxAbsDiff(a, b))
 				}
@@ -549,10 +439,10 @@ func TestApplyMRoPEPairwise_textIsInterleaved(t *testing.T) {
 	}
 }
 
-// TestRopeAt_dispatch pins which rotation ropeAt picks, so the Qwen paths provably keep theirs.
+// TestRopeAt_dispatch pins which rotation rope.At picks, so the Qwen paths provably keep theirs.
 func TestRopeAt_dispatch(t *testing.T) {
 	const hd = 32
-	inv := computeInvFreq(10000, hd, nil)
+	inv := rope.ComputeInvFreq(10000, hd, nil)
 	section := []int{4, 6, 6}
 	mpos := [][3]int{{0, 0, 0}, {1, 1, 1}, {2, 2, 5}, {2, 3, 2}} // an image-style block at rows 2..3
 	vec := func() []float32 {
@@ -564,38 +454,38 @@ func TestRopeAt_dispatch(t *testing.T) {
 	}
 	run := func(seq int, interleave, mInter bool) []float32 {
 		v := vec()
-		ropeAt(v, 2, hd, seq, inv, 1, section, mpos, -3, interleave, mInter)
+		rope.At(v, 2, hd, seq, inv, 1, section, mpos, -3, interleave, mInter)
 		return v
 	}
 	want := func(f func(v []float32)) []float32 { v := vec(); f(v); return v }
 
-	// pairwise + contiguous (GLM-OCR) -> applyMRoPEPairwise, inside the block
-	if got, w := run(2, true, false), want(func(v []float32) { applyMRoPEPairwise(v, 2, hd, mpos[2], section, inv, 1) }); !slices.Equal(got, w) {
+	// pairwise + contiguous (GLM-OCR) -> rope.ApplyMRoPEPairwise, inside the block
+	if got, w := run(2, true, false), want(func(v []float32) { rope.ApplyMRoPEPairwise(v, 2, hd, mpos[2], section, inv, 1) }); !slices.Equal(got, w) {
 		t.Errorf("interleave && !mropeInterleaved inside the block did not reach applyMRoPEPairwise")
 	}
-	// NeoX m-RoPE (Qwen2.5-VL) -> applyMRoPE, bit-identical to calling it directly
-	if got, w := run(2, false, false), want(func(v []float32) { applyMRoPE(v, 2, hd, mpos[2], section, inv, 1, false) }); !slices.Equal(got, w) {
+	// NeoX m-RoPE (Qwen2.5-VL) -> rope.ApplyMRoPE, bit-identical to calling it directly
+	if got, w := run(2, false, false), want(func(v []float32) { rope.ApplyMRoPE(v, 2, hd, mpos[2], section, inv, 1, false) }); !slices.Equal(got, w) {
 		t.Errorf("Qwen2.5-VL path (interleave=false) changed: not applyMRoPE")
 	}
-	// Qwen3-VL strided layout, no pairwise -> applyMRoPE(interleaved)
-	if got, w := run(3, false, true), want(func(v []float32) { applyMRoPE(v, 2, hd, mpos[3], section, inv, 1, true) }); !slices.Equal(got, w) {
+	// Qwen3-VL strided layout, no pairwise -> rope.ApplyMRoPE(interleaved)
+	if got, w := run(3, false, true), want(func(v []float32) { rope.ApplyMRoPE(v, 2, hd, mpos[3], section, inv, 1, true) }); !slices.Equal(got, w) {
 		t.Errorf("Qwen3-VL path changed: not applyMRoPE(interleaved)")
 	}
 	// the unregistered combination keeps the old behaviour
-	if got, w := run(3, true, true), want(func(v []float32) { applyMRoPE(v, 2, hd, mpos[3], section, inv, 1, true) }); !slices.Equal(got, w) {
+	if got, w := run(3, true, true), want(func(v []float32) { rope.ApplyMRoPE(v, 2, hd, mpos[3], section, inv, 1, true) }); !slices.Equal(got, w) {
 		t.Errorf("pairwise + strided layout changed behaviour")
 	}
 	// past the block: scalar rotation at seqPos+delta, pairwise when the flag is set
-	if got, w := run(6, true, false), want(func(v []float32) { applyRoPEInterleaved(v, 2, hd, 6-3, inv, 1) }); !slices.Equal(got, w) {
+	if got, w := run(6, true, false), want(func(v []float32) { rope.ApplyInterleaved(v, 2, hd, 6-3, inv, 1) }); !slices.Equal(got, w) {
 		t.Errorf("decode past the block is not pairwise scalar RoPE at seqPos+delta")
 	}
-	if got, w := run(6, false, false), want(func(v []float32) { applyRoPE(v, 2, hd, 6-3, inv, 1) }); !slices.Equal(got, w) {
+	if got, w := run(6, false, false), want(func(v []float32) { rope.Apply(v, 2, hd, 6-3, inv, 1) }); !slices.Equal(got, w) {
 		t.Errorf("Qwen decode past the block changed")
 	}
 	// no m-RoPE positions at all: scalar, pairwise per the flag
 	v := vec()
-	ropeAt(v, 2, hd, 9, inv, 1, section, nil, 0, true, false)
-	if w := want(func(v []float32) { applyRoPEInterleaved(v, 2, hd, 9, inv, 1) }); !slices.Equal(v, w) {
+	rope.At(v, 2, hd, 9, inv, 1, section, nil, 0, true, false)
+	if w := want(func(v []float32) { rope.ApplyInterleaved(v, 2, hd, 9, inv, 1) }); !slices.Equal(v, w) {
 		t.Errorf("text-only path is not pairwise scalar RoPE")
 	}
 }
@@ -737,10 +627,10 @@ type glmMropeGolden struct {
 
 // TestGlmOcr_mropeParity drives the pairwise m-RoPE THROUGH its caller: a prompt with an
 // image-placeholder run whose embeddings are random features, positions from the REAL
-// mropePositions (checked against the positions HF's get_rope_index rule produced), the generic
-// batched prefill (prefillLogitsQwenVL: ropeAt reads cache.mropePos), then greedy decode past the
-// image on the sequential path (cache.mropeDelta resumes the scalar position). Compared with HF's
-// text model run on inputs_embeds + the same 3-D position ids. A unit test of applyMRoPEPairwise
+// rope.MRoPEPositions (checked against the positions HF's get_rope_index rule produced), the generic
+// batched prefill (prefillLogitsQwenVL: rope.At reads cache.mropePos), then greedy decode past the
+// image on the sequential path (cache.rope.MRoPEDelta resumes the scalar position). Compared with HF's
+// text model run on inputs_embeds + the same 3-D position ids. A unit test of rope.ApplyMRoPEPairwise
 // proves the function; only this proves the forward calls it with the right arguments.
 func TestGlmOcr_mropeParity(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/glm_ocr_tiny_mrope_golden.json")
@@ -761,14 +651,14 @@ func TestGlmOcr_mropeParity(t *testing.T) {
 	}
 	defer m.Close()
 
-	pos, err := mropePositions(g.PromptIDs, g.ImageToken, [][3]int{g.Grid}, g.Merge)
+	pos, err := rope.MRoPEPositions(g.PromptIDs, g.ImageToken, [][3]int{g.Grid}, g.Merge)
 	if err != nil {
 		t.Fatalf("mropePositions: %v", err)
 	}
 	if !reflect.DeepEqual(pos, g.Positions) {
 		t.Fatalf("mropePositions != the positions HF's rule produced:\n got  %v\n want %v", pos, g.Positions)
 	}
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 	feats := make([]float32, 0, g.NImage*hidden)
 	for _, row := range g.Features {
 		feats = append(feats, row...)
@@ -791,7 +681,7 @@ func TestGlmOcr_mropeParity(t *testing.T) {
 		t.Fatalf("golden is insensitive to the m-RoPE positions (scalar-position cosine %.3f)", g.ScalarCos)
 	}
 
-	// Decode past the image: the scalar position resumes at seqPos + mropeDelta.
+	// Decode past the image: the scalar position resumes at seqPos + rope.MRoPEDelta.
 	var cont []int
 	next := sampling.Argmax(logits)
 	for i := range g.NNew {
@@ -838,7 +728,7 @@ func TestGlmOcr_generateQwenVL_cpuOnly(t *testing.T) {
 	if m.resident != nil || m.ResidentActive() {
 		t.Fatalf("a CPU-only load has a resident (%v): this test would not exercise the nil-resident path", m.DecodePath())
 	}
-	hidden := m.w.arch.HiddenDim
+	hidden := m.w.Arch.HiddenDim
 	feats := make([]float32, 0, g.NImage*hidden)
 	for _, row := range g.Features {
 		feats = append(feats, row...)

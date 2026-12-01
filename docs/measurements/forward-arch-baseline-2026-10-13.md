@@ -101,7 +101,7 @@ func main() {
 - It walks the registry and resolves each key's `representativeConfig`, the hardware matrix's own fixtures.
 - It dedupes by `Architecture.Name`.
 - For each GPU backend where `decoder/features.go:ResidentEligible` is false, it prints the reason:
-  - a runner-shape line when `decoder/residency.go:Architecture.decodeRunnerEligible` refuses first;
+  - a runner-shape line when `decoder/residency.go:decodeRunnerEligible` refuses first;
   - otherwise `decoder/features.go:residentGateReason`.
 - `GOINFER_SSM_RESIDENT` and `GOINFER_GEMMA4_RESIDENT` are set empty, as the matrix generator sets them.
 - The run command, from a detached worktree at `9593bd70`, was `GOWORK=off go test ./decoder -run '^TestZZDeclineCensus$' -count=1 -v`.
@@ -111,13 +111,13 @@ model can differ, because `decoder/admit.go:Admit` reads the model's own configu
 - On CUDA, a Phi-3/4 GGUF loads at `--quant q4k` (`internal/runtime/modelload/modelload.go:activationSafeQuant`) and runs resident.
 - On Metal it runs resident only at an explicit `--quant q4k`.
 - `representativeConfig("nemotron_h")` is dense (`MoE == nil`), so the matrix shows it resident on WebGPU. A Nemotron-H MoE
-  checkpoint (Nemotron 3 Nano) fails `decoder/residency.go:Architecture.decodeRunnerEligible` on CUDA and Metal, and WebGPU
+  checkpoint (Nemotron 3 Nano) fails `decoder/residency.go:decodeRunnerEligible` on CUDA and Metal, and WebGPU
   admits it through `decoder/residency.go:Model.decodeRunnerDecline` (`docs/hardware-matrix.md`'s note).
 
 **The runner-shape lines, broken down by a second test** (its output is the second block):
 - **Llama 4 and LFM2** run their own forwards, which no GPU runner bridges.
 - **Granite-4.0-H** is held by its bring-up gate (`GOINFER_SSM_RESIDENT` empty).
-- **Laguna and Spark-X2.5 are not own forwards.** They fail `decoder/residency.go:Architecture.ropeResidentCompatible`: their
+- **Laguna and Spark-X2.5 are not own forwards.** They fail `decoder/arch/residency.go:Architecture.ropeResidentCompatible`: their
   local and global RoPE tables have different lengths. In the representative configs these are 8 and 4 for Laguna, and 16 and
   4 for Spark-X2.5.
 
@@ -131,7 +131,7 @@ since `9593bd70`). The first test prints only the runner-shape reason when that 
 - **A hazard, not a decline: Spark-X2.5's activation.**
   - Spark-X2.5 is a gated MLP with exact-erf GELU (`ActGelu`, `gegluExact` in `decoder/mlp.go`).
   - `residentFeatures` maps any gated non-SiLU activation to `gated-gelu`, which every backend implements as tanh-GELU.
-  - `decoder/backend_view.go:backendModelView.GatedAct` passes the activation's ordinal (3 for `ActGelu`) to a CUDA kernel that knows
+  - `decoder/backend_view.go:BackendModelView.GatedAct` passes the activation's ordinal (3 for `ActGelu`) to a CUDA kernel that knows
     0 (tanh-GELU) and 1 (SiLU). `decoder/arch.go`'s comment on `ActGelu`, "Only non-gated archs reach it today", predates
     Spark-X2.5.
   - Nothing runs wrong today: the runner shape and `attn-output-gate` decline Spark-X2.5 first. Once both are lifted, it would

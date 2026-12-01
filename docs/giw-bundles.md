@@ -74,12 +74,12 @@ Other systems load as before; none is measured. The measurements and gates are i
 ## One version
 
 A `.giw` is a cache of its source, so the format has **one version at a time**. This build writes weights format
-**v17** in bundle frame **v3**, and reads only those. There is no compatibility window in either direction.
+**v18** in bundle frame **v3**, and reads only those. There is no compatibility window in either direction.
 
 - **A sidecar rebuilds itself.** A sidecar from another version fails its freshness check on the first load (the
   reader refuses it on its header, before reading the rest of the file) and is transcoded again from the source
   beside it, once. A format bump therefore costs each cached model one transcode.
-- **The sidecar's name carries the version**: `<model>.<quant>[.e4h].<target>.v17.giw`. Two builds at different
+- **The sidecar's name carries the version**: `<model>.<quant>[.e4h].<target>.v18.giw`. Two builds at different
   formats on one box (a release binary and a dev build) each keep their own file, where one shared name made each
   switch rewrite the other's. A sidecar an earlier build left under the unversioned name is used when it already loads
   as this build's format: it is hard-linked to the versioned name (no copy, no transcode) and the old name stays. One in
@@ -87,8 +87,11 @@ A `.giw` is a cache of its source, so the format has **one version at a time**. 
   sidecar**, because another build may be using it; each is as large as the model, so remove the ones for versions you no
   longer run (`ls <model>.*.giw`).
 - **A hand-built or embedded bundle is refused.** A `.giw` named with `--model`, or built into a binary, has no
-  source for the loader to rebuild from. It fails with `format vN, this build reads v17 — delete the sidecar (it
+  source for the loader to rebuild from. It fails with `format vN, this build reads v18 — delete the sidecar (it
   rebuilds) or rebuild with go run ./cmd/prequant …`, and has to be rebuilt with `cmd/prequant`.
+- **v18 changes no layout.** It was bumped on 2026-11-26 so every sidecar rebuilds once: a Mellum GGUF's sidecar
+  written before then holds its q/k projections un-permuted as if the file were llama-style, which they are not (llama.cpp
+  converts Mellum as a NEOX-rope arch), and loads as fresh. The rules under "From v17" below still hold at v18.
 - **Why not read old versions:** the reader had accepted thirteen layouts, each with its own gates, tests and
   test-only writer switches, and a file in an old layout loaded at a real cost (scales copied to the heap) with
   nothing to say so. The `.giw-kv` session snapshots already work this way.
@@ -104,8 +107,8 @@ A `.giw` is a cache of its source, so the format has **one version at a time**. 
   - An older build refuses a sidecar that uses it and writes its own in place, under the same name.
   - The newer build reads that one, since it reads every older encoding.
   - Kinds 11 and 12 are the same case: a q4k load's Q5_K and Q6_K tensors, written only into a cpu-amd64 bundle and only
-    where linalg has their kernels (`decoder/gguf.go:q4kNative56`). That sidecar's name carries `.k56`
-    (`decoder/sidecar.go:kquantTag`), so a q4k sidecar written before them, which widened those tensors to int8, is never
+    where linalg has their kernels (`internal/runtime/wbuild/gguf.go:q4kNative56`). That sidecar's name carries `.k56`
+    (`internal/runtime/sidecar/sidecar.go:KQuantTag`), so a q4k sidecar written before them, which widened those tensors to int8, is never
     taken for one that keeps them.
 - **What it does not cover:** a change to the layout itself, such as a new per-layer field or a new header field. A reader
   cannot skip a record it cannot parse, so that still needs a new version.

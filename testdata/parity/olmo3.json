@@ -5,12 +5,13 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_olmo3.go"
+    "internal/runtime/families/arch_olmo3.go",
+    "decoder/config/config_llama.go"
   ],
   "programs": [
     "testdata/olmo3-tiny"
   ],
-  "deps_hash": "sha256:cbd1fa01c57d8319bffa9588cd34711d43a247e121f766cceba618d1bfdf215f",
+  "deps_hash": "sha256:f74d67d698af4a7a774813428c16d1dd9da318714bca22f95e166c3edbd0674b",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

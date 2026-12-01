@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -103,6 +104,9 @@ func TestPrefillGateReference(t *testing.T) {
 		{"DSV2L", "GOINFER_CPU_MODEL_DSV2L", "$HOME/models/deepseek-v2-lite", "int8", refKs([]int{3900, 8000})},
 		// G22B, Gemma-2-2B: the capped flash-decode lane's fidelity gate (docs/measurements/op1o2-fa-softcap-2026-11/README.md), f32 like S.
 		{"G22B", "GOINFER_CPU_MODEL_G22B", "$HOME/models/gemma-2-2b-it-Q8_0.gguf", "", refKs([]int{3900})},
+		// P3M, Phi-3 mini (head dim 96): the hd-96 flash-decode lane's fidelity gate (docs/measurements/fa-hd96-phi3-2026-11-22/README.md),
+		// f32 like S.
+		{"P3M", "GOINFER_CPU_MODEL_P3M", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", "", refKs([]int{3900})},
 	}
 	// GOINFER_CPU_REF_MODELS (comma-separated cell names) narrows the run; unset builds S and D7, as before Q05.
 	want := map[string]bool{"S": true, "D7": true}
@@ -249,7 +253,7 @@ func preflightConcurrencySafety(t *testing.T, m *Model, prompt []int, workers in
 				errs[w] = err
 				return
 			}
-			results[w] = append([]float32(nil), lg...)
+			results[w] = slices.Clone(lg)
 		})
 	}
 	wg.Wait()
@@ -392,7 +396,7 @@ func prefillReferenceCell(m *Model, ids []int, continuationN, K int) (seedLogits
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("prefill K=%d: %w", K, err)
 	}
-	seed = append([]float32(nil), seed...)
+	seed = slices.Clone(seed)
 
 	refTokens = make([]int, continuationN)
 	refLogits = make([][]float32, continuationN)
@@ -407,7 +411,7 @@ func prefillReferenceCell(m *Model, ids []int, continuationN, K int) (seedLogits
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("continuation step=%d: %w", i, err)
 		}
-		cur = append([]float32(nil), lg...)
+		cur = slices.Clone(lg)
 	}
 	return seed, refTokens, refLogits, nil
 }

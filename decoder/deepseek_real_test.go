@@ -24,6 +24,7 @@ package decoder
 import (
 	"context"
 	"encoding/json"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"os"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ import (
 // HF bf16 golden (argmax + greedy continuation + cosine). wantSigmoid asserts the resolved
 // routing flavor (V3 sigmoid/noaux_tc vs V2 softmax); reference names the oracle for the
 // emitted manifest row.
-func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wantSigmoid bool) {
+func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wantSigmoid bool, seams *loadSeams) {
 	if _, err := os.Stat(ckpt); err != nil {
 		t.Skipf("no checkpoint at %s: %v", ckpt, err)
 	}
@@ -58,19 +59,19 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 		t.Fatalf("parse golden: %v", err)
 	}
 
-	m, err := Load(ckpt, Options{Quant: "int8int8"})
+	m, err := Load(ckpt, Options{Quant: "int8int8", seams: seams})
 	if err != nil {
 		t.Fatalf("Load(%s): %v", ckpt, err)
 	}
 	defer m.Close()
 
-	a := m.w.arch
-	if a.Name != wantArch || a.mla == nil {
-		t.Fatalf("arch = %q (mla=%v), want %s", a.Name, a.mla != nil, wantArch)
+	a := m.w.Arch
+	if a.Name != wantArch || a.MLA == nil {
+		t.Fatalf("arch = %q (mla=%v), want %s", a.Name, a.MLA != nil, wantArch)
 	}
 	t.Logf("%s: %d layers, H=%d, q_lora=%d kv_lora=%d qk=%d v=%d, experts=%d top%d firstKDense=%d sigmoid=%v nGroup=%d routedScale=%.3f attnScale=%.6f ropeMscale=%.4f",
-		wantArch, a.NumLayers, a.NumHeads, a.mla.QLoRARank, a.mla.KVLoRARank, a.mla.qkHeadDim(), a.mla.VHeadDim,
-		a.MoE.NumExperts, a.MoE.TopK, a.FirstKDense, a.MoE.RouterSigmoid, a.MoE.NGroup, a.MoE.RoutedScale, a.AttnScale, a.ropeMscale(0))
+		wantArch, a.NumLayers, a.NumHeads, a.MLA.QLoRARank, a.MLA.KVLoRARank, a.MLA.QKHeadDim(), a.MLA.VHeadDim,
+		a.MoE.NumExperts, a.MoE.TopK, a.FirstKDense, a.MoE.RouterSigmoid, a.MoE.NGroup, a.MoE.RoutedScale, a.AttnScale, a.RoPEMscale(0))
 	if a.MoE.RouterSigmoid != wantSigmoid {
 		t.Errorf("RouterSigmoid = %v, want %v", a.MoE.RouterSigmoid, wantSigmoid)
 	}
@@ -116,7 +117,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 func TestDeepseekV2LiteReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_V2LITE")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json", "deepseek_v2", "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)", false)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json", "deepseek_v2", "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)", false, nil)
 }
 
 // TestMLAAbsorb_speed quantifies the absorb perf win on real V2-Lite (kv_lora_rank 512,
@@ -148,8 +149,8 @@ func TestMLAAbsorb_speed(t *testing.T) {
 			t.Fatalf("load: %v", err)
 		}
 		defer m.Close()
-		mlaForceNaive = naive
-		defer func() { mlaForceNaive = false }()
+		cpuengine.MLAForceNaive = naive
+		defer func() { cpuengine.MLAForceNaive = false }()
 		cache := m.NewCache(n + 1)
 		var logits []float32
 		t0 := time.Now()
@@ -177,7 +178,7 @@ func TestMLAAbsorb_speed(t *testing.T) {
 func TestDeepseekMoonlightReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_MOONLIGHT")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)", true)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)", true, nil)
 }
 
 // TestDeepseekGGUFReal_gate exercises the llama.cpp deepseek2 GGUF loader on a real
@@ -198,13 +199,13 @@ func TestDeepseekGGUFReal_gate(t *testing.T) {
 		t.Fatalf("Load(%s): %v", gguf, err)
 	}
 	defer m.Close()
-	a := m.w.arch
-	if a.mla == nil {
+	a := m.w.Arch
+	if a.MLA == nil {
 		t.Fatalf("arch %q has no mla (GGUF deepseek2 not resolved)", a.Name)
 	}
 	t.Logf("GGUF %s: %d layers, q_lora=%d kv_lora=%d qk=%d v=%d, experts=%d top%d firstKDense=%d sigmoid=%v ropeMscale=%.4f",
-		a.Name, a.NumLayers, a.mla.QLoRARank, a.mla.KVLoRARank, a.mla.qkHeadDim(), a.mla.VHeadDim,
-		a.MoE.NumExperts, a.MoE.TopK, a.FirstKDense, a.MoE.RouterSigmoid, a.ropeMscale(0))
+		a.Name, a.NumLayers, a.MLA.QLoRARank, a.MLA.KVLoRARank, a.MLA.QKHeadDim(), a.MLA.VHeadDim,
+		a.MoE.NumExperts, a.MoE.TopK, a.FirstKDense, a.MoE.RouterSigmoid, a.RoPEMscale(0))
 
 	tk, err := tokenizer.LoadGGUF(gguf)
 	if err != nil {

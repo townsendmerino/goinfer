@@ -1,11 +1,13 @@
 package decoder
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/constrain"
+	"github.com/townsendmerino/goinfer/internal/runtime/specdecode"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -72,7 +74,7 @@ func TestNgramAlphaPredictor(t *testing.T) {
 	for k := range buckets {
 		keys = append(keys, k)
 	}
-	sort.Ints(keys)
+	slices.Sort(keys)
 	t.Logf("α̂_ngram(match_len) calibration over %d positions:", len(rows))
 	t.Logf("%8s %6s %12s %12s", "matchLen", "n", "accept_prob", "realized")
 	for _, k := range keys {
@@ -136,7 +138,7 @@ func aucByFeature(rows []SpecTrace) (auc float64, nPos, nNeg int) {
 		return 0.5, nPos, nNeg
 	}
 	// rank-sum: average ranks (ties → mid-rank), AUC = (R_pos - nPos(nPos+1)/2) / (nPos·nNeg)
-	sort.Slice(pts, func(i, j int) bool { return pts[i].x < pts[j].x })
+	slices.SortFunc(pts, func(a, b pt) int { return cmp.Compare(a.x, b.x) })
 	ranks := make([]float64, len(pts))
 	for i := 0; i < len(pts); {
 		j := i
@@ -176,7 +178,7 @@ func TestGrammarAlphaPredictor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tokenizer: %v", err)
 	}
-	vocabBytes := constrain.TokenBytes(m.w.arch.VocabSize, tk.TokenText)
+	vocabBytes := constrain.TokenBytes(m.w.Arch.VocabSize, tk.TokenText)
 	encode := func(s string) []int { ids, _ := tk.Encode(s, false); return ids }
 	ctx := context.Background()
 	greedy := SamplingParams{Temperature: 0}
@@ -271,7 +273,7 @@ func TestGrammarAlphaPredictor(t *testing.T) {
 	for d := range byDepth {
 		depths = append(depths, d)
 	}
-	sort.Ints(depths)
+	slices.Sort(depths)
 	for _, d := range depths {
 		b := byDepth[d]
 		t.Logf("  forced-run depth %d: n=%d accept_prob=%.3f", d, b.n, b.acc/float64(b.n))
@@ -316,8 +318,8 @@ func TestRouterOnlineCorrection(t *testing.T) {
 	if d := r.Draft(nil, 4); d[0] != hi.proposal[0] {
 		t.Fatalf("cold start should pick the higher static-α̂ source (hi), got %v", d)
 	}
-	if r.chosen != 0 {
-		t.Fatalf("chosen=%d, want 0 (hi)", r.chosen)
+	if specdecode.RouterChosen(r) != 0 {
+		t.Fatalf("chosen=%d, want 0 (hi)", specdecode.RouterChosen(r))
 	}
 
 	// Feed realized outcomes for whichever source the router picks each round; hi keeps
@@ -326,11 +328,11 @@ func TestRouterOnlineCorrection(t *testing.T) {
 	for round := range 30 {
 		r.Draft(nil, 4)
 		src := hi
-		if r.chosen == 1 {
+		if specdecode.RouterChosen(r) == 1 {
 			src = lo
 		}
 		r.RecordOutcome(src.accept, len(src.proposal))
-		if r.chosen == 1 && flipped < 0 {
+		if specdecode.RouterChosen(r) == 1 && flipped < 0 {
 			flipped = round
 		}
 	}
@@ -341,9 +343,9 @@ func TestRouterOnlineCorrection(t *testing.T) {
 		t.Errorf("router took %d rounds to correct — too slow", flipped)
 	}
 	t.Logf("online correction flipped hi→lo after %d rounds (hi eff %.3f, lo eff %.3f)",
-		flipped, r.effective(0, hi.conf), r.effective(1, lo.conf))
-	if r.effective(0, hi.conf) >= r.effective(1, lo.conf) {
-		t.Errorf("after correction, hi eff %.3f should be < lo eff %.3f", r.effective(0, hi.conf), r.effective(1, lo.conf))
+		flipped, specdecode.RouterEffective(r, 0, hi.conf), specdecode.RouterEffective(r, 1, lo.conf))
+	if specdecode.RouterEffective(r, 0, hi.conf) >= specdecode.RouterEffective(r, 1, lo.conf) {
+		t.Errorf("after correction, hi eff %.3f should be < lo eff %.3f", specdecode.RouterEffective(r, 0, hi.conf), specdecode.RouterEffective(r, 1, lo.conf))
 	}
 }
 

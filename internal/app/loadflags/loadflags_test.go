@@ -3,7 +3,7 @@ package loadflags
 import (
 	"flag"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,7 +29,7 @@ func TestRegister_chatAndServeGetTheSameFlags(t *testing.T) {
 	serve, _ := parse(t, Serve)
 	names := func(fs *flag.FlagSet) (out []string) {
 		fs.VisitAll(func(f *flag.Flag) { out = append(out, f.Name+"="+f.DefValue) })
-		sort.Strings(out)
+		slices.Sort(out)
 		return out
 	}
 	if c, s := strings.Join(names(chat), " "), strings.Join(names(serve), " "); c != s {
@@ -85,6 +85,8 @@ func TestOptions_everyFlagReachesOptions(t *testing.T) {
 		"recurrent-step":       {"--recurrent-step", func(o decoder.Options, _ *Flags) bool { return o.ResidentRecurrentStep }},
 		"gemma4-step":          {"--gemma4-step", func(o decoder.Options, _ *Flags) bool { return o.ResidentGemma4Step }},
 		"flash-decode-softcap": {"--flash-decode-softcap", func(o decoder.Options, _ *Flags) bool { return o.FlashDecodeSoftcap }},
+		// Default is on (as the caller's default): the row probes the opt-out.
+		"flash-decode-hd96": {"--flash-decode-hd96=false", func(o decoder.Options, _ *Flags) bool { return !o.FlashDecodeHD96 }},
 		// Not a decoder option: modelload.Request.DirectLoad reads it.
 		"direct-load": {"--direct-load", func(_ decoder.Options, f *Flags) bool { return f.DirectLoad }},
 	}

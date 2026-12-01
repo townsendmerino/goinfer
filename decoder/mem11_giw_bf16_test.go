@@ -10,21 +10,21 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 )
 
 // gbWriteGIW writes m's weights to path as a weights-only .giw, with islands as f32 arrays when f32Form (the form before kind 9).
 func gbWriteGIW(t *testing.T, m *Model, path string, f32Form bool) {
 	t.Helper()
-	prev := giwIslandsF32ForTest
-	giwIslandsF32ForTest = f32Form
-	defer func() { giwIslandsF32ForTest = prev }()
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	werr := giw.WriteStream(f, nil, func(w io.Writer) (int64, error) {
-		return SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone)
+		return giwcodec.SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone, false, f32Form)
 	})
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
@@ -35,10 +35,10 @@ func gbWriteGIW(t *testing.T, m *Model, path string, f32Form bool) {
 }
 
 // gbConvs is m's short-conv mixers, in layer order.
-func gbConvs(m *Model) []*shortConvWeights {
-	var out []*shortConvWeights
+func gbConvs(m *Model) []*archparts.ShortConvWeights {
+	var out []*archparts.ShortConvWeights
 	for l := range m.w.Layers {
-		if sc := m.w.Layers[l].shortConv; sc != nil {
+		if sc := m.w.Layers[l].ShortConv; sc != nil {
 			out = append(out, sc)
 		}
 	}
@@ -51,12 +51,12 @@ func gbRoundIslands(t *testing.T, m *Model) int64 {
 	t.Helper()
 	var bytes int64
 	for _, sc := range gbConvs(m) {
-		for _, w := range []*linalg.WeightMat{&sc.inProj, &sc.outProj} {
-			f := slices.Clone(islandF32(w))
+		for _, w := range []*linalg.WeightMat{&sc.InProj, &sc.OutProj} {
+			f := slices.Clone(giwcodec.IslandF32(w))
 			for i, x := range f {
 				f[i] = linalg.BF16ToF32(linalg.F32ToBF16(x))
 			}
-			*w = islandMat(f, w.Rows(), w.Cols())
+			*w = giwcodec.IslandMat(f, w.Rows(), w.Cols())
 			if w.Kind() != "bf16" {
 				t.Fatalf("a rounded island is %s", w.Kind())
 			}
@@ -68,14 +68,18 @@ func gbRoundIslands(t *testing.T, m *Model) int64 {
 
 // gbIslands reports the kind every island of m holds ("" if they differ) and how many of their bytes alias the mapping.
 func gbIslands(m *Model) (kind string, aliased int64) {
+	var in func([]byte) bool
+	if len(m.mmap) > 0 {
+		in = func(b []byte) bool { _, ok := m.MmapByteOffset(b); return ok }
+	}
 	for i, sc := range gbConvs(m) {
-		for _, w := range []*linalg.WeightMat{&sc.inProj, &sc.outProj} {
+		for _, w := range []*linalg.WeightMat{&sc.InProj, &sc.OutProj} {
 			if i == 0 && kind == "" {
-				kind = w.Kind()
-			} else if w.Kind() != kind {
+				kind = w.Kind().String()
+			} else if w.Kind().String() != kind {
 				kind = "mixed"
 			}
-			aliased += mmapAliasedBytes(m, w)
+			aliased += memprice.MmapAliasedBytes(w, in)
 		}
 	}
 	return kind, aliased
@@ -171,10 +175,10 @@ func TestMEM11_giwBF16HeapLFM2(t *testing.T) {
 	}
 	var islandBytes int64
 	for _, sc := range gbConvs(src) {
-		if sc.inProj.Kind() != "bf16" {
-			t.Fatalf("the direct load's island is %s, want bf16 (MEM11-bf16)", sc.inProj.Kind())
+		if sc.InProj.Kind() != "bf16" {
+			t.Fatalf("the direct load's island is %s, want bf16 (MEM11-bf16)", sc.InProj.Kind())
 		}
-		islandBytes += wmBytes(&sc.inProj) + wmBytes(&sc.outProj)
+		islandBytes += wmBytes(&sc.InProj) + wmBytes(&sc.OutProj)
 	}
 	p9, pf := filepath.Join(tmp, "kind9.giw"), filepath.Join(tmp, "f32form.giw")
 	gbWriteGIW(t, src, p9, false)
@@ -195,7 +199,7 @@ func TestMEM11_giwBF16HeapLFM2(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			lg = append(lg, append([]float32(nil), l...))
+			lg = append(lg, slices.Clone(l))
 		}
 		cache = nil
 		h := heap()

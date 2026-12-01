@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -94,10 +94,12 @@ func censusConfig(path string, dir bool) (*Config, error) {
 	return ggufConfig(g)
 }
 
-// buildCensus computes every group. The probe fake is installed for the whole run, so no reading of this machine enters it.
+// buildCensus computes every group. The probe fake is installed for the whole run, so no reading of this machine enters it:
+// it prices a build of 4 workers on a system that reclaims released pages (the fit guard's in-flight source term), on every
+// runner and every OS.
 func buildCensus(t *testing.T) *census {
 	t.Helper()
-	fake := &probe.Fake{}
+	fake := &probe.Fake{Workers: 4, ReclaimsReleased: true}
 	useProbe(t, fake)
 	for _, b := range []string{"cuda", "metal", "webgpu"} {
 		defer setCompiled(b, false)()
@@ -155,13 +157,11 @@ func parallelEach(n int, fn func(i int)) {
 	var wg sync.WaitGroup
 	next := make(chan int)
 	for range max(1, runtime.NumCPU()) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range next {
 				fn(i)
 			}
-		}()
+		})
 	}
 	for i := range n {
 		next <- i
@@ -224,7 +224,7 @@ func censusD1(t *testing.T, c *census, fake *probe.Fake, zoo []censusMachine, va
 
 func censusD1Group(c *census, zoo []censusMachine, key, path, q string, qm quantMode, o Options) {
 	f := fitCheckFor(path, q, qm, o)
-	at := func(v int64) fitCheck { g := f; g.availBytes = v; return g }
+	at := func(v int64) *fitCheck { g := *f; g.availBytes = v; return &g }
 	edges := changePointsBelow(0, 2*f.need()+1, 8, func(v int64) string { return d1Outcome(at(v)) })
 	lines := []string{fmt.Sprintf("priced: weight %d kv %d src %d cudaBuild %d expert %d pack %d deviceKV %v ctx %d pinned %v streamable %v noGuard %v",
 		f.weightBytes, f.kvBytes, f.srcFileBytes, f.cudaBuildBytes, f.expertBytes, f.packBytes, f.deviceKV, f.effCtx, f.pinned, f.denseStreamable, f.noGuard)}
@@ -265,7 +265,7 @@ func censusRealShapeConfigs(t *testing.T) []censusVariant {
 		ps, _ := filepath.Glob(g)
 		paths = append(paths, ps...)
 	}
-	sort.Strings(paths)
+	slices.Sort(paths)
 	var out []censusVariant
 	for _, p := range paths {
 		cfg, err := loadConfig(os.DirFS(filepath.Dir(p)), filepath.Base(p))
@@ -282,7 +282,7 @@ func censusRealShapeConfigs(t *testing.T) []censusVariant {
 
 func censusD2(t *testing.T, c *census, fake *probe.Fake, zoo []censusMachine, variants []censusVariant) {
 	t.Helper()
-	cfgs := append(append([]censusVariant(nil), variants...), censusRealShapeConfigs(t)...)
+	cfgs := append(slices.Clone(variants), censusRealShapeConfigs(t)...)
 	backends := []censusBackend{{"cpu", "cpu", false}, {"cuda", "cuda", true}, {"cuda-unlinked", "cuda", false}, {"metal", "metal", true}}
 	for _, be := range backends {
 		restore := setCompiled(be.name, be.linked)

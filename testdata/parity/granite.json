@@ -6,12 +6,13 @@
     "moe"
   ],
   "own": [
-    "decoder/arch_granite.go"
+    "internal/runtime/families/arch_granite.go",
+    "decoder/config/config_granite.go"
   ],
   "programs": [
     "testdata/granite-dense-tiny"
   ],
-  "deps_hash": "sha256:01c7ec52bfe75aebe3556f73edda62309f15a6f2c2a7c19b312c1e2eb9ced1e4",
+  "deps_hash": "sha256:63f1bb4dbb8d66da78d676797b1ae4ffab816d4aa466c568389b29f1e0f7cf54",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

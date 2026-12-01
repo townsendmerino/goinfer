@@ -1108,8 +1108,8 @@ do not have the heads.
 > [`docs/spec/09-mtp-heads.md`](spec/09-mtp-heads.md).** The text above is left as written: it was
 > true when written, and the record of why we thought it is the useful part.
 >
-> What changed is our own loader. `decoder/gguf.go:ggufGlm4MoeConfig`, `decoder/gguf_qwen35.go:ggufQwen35Config`,
-> `decoder/weights.go:buildWeightsFromSafetensorsTo` and `decoder/arch_glm4_moe.go:glm4moeArchitecture` detect these heads, name them, and skip
+> What changed is our own loader. `internal/runtime/ggufconfig/glm4moe.go:ggufGlm4MoeConfig`, `internal/runtime/ggufconfig/qwen35.go:ggufQwen35Config`,
+> `internal/runtime/wbuild/weights.go:BuildWeightsFromSafetensorsTo` and `internal/runtime/families/arch_glm4_moe.go:glm4moeArchitecture` detect these heads, name them, and skip
 > them — "block_count includes the trailing NextN/MTP block(s) goinfer drops". An inventory of
 > checkpoints already on disk (09, Gate 0) found MTP heads in **three families**: the qwen35 line
 > (3.5-0.8b / 3.6-35b / 3.8-27b), qwen3_next, and glm4moe. So "most checkpoints do not have the
@@ -1546,7 +1546,7 @@ parity discipline still applies per-change: goldens, `TestParityManifest_fresh`,
   still allocates, amortized over its K-token batch. All MoE-family int4 goldens pass bit-identical.
 - **int4 W4A8 `Workspace` alloc/token — DONE, P9, not via the fix this item originally proposed.** The
   item asked for an int4 case in `matmulInto`; what shipped instead pools the `Workspace` in `matmul()`
-  itself (`decoder/weightmat.go:matmulWSPool` `matmulWSPool`), which also covers the free-matmul callers
+  itself (`internal/runtime/cpuengine/matmul.go:matmulWSPool` `matmulWSPool`), which also covers the free-matmul callers
   `matmulInto` never sees — `matmul()`'s int4 and W8A8-fallback branches now pull their
   `linalg.Workspace` from the pool instead of declaring one fresh per call, so the Workspace's own
   lazily-grown `i8`/`f32` quant scratch survives across calls instead of reallocating
@@ -1594,7 +1594,7 @@ parity discipline still applies per-change: goldens, `TestParityManifest_fresh`,
   implicit null-stream sync) per MoE layer per token. cuda/ not frozen; bit-identical (a zero is a zero).
 
 ### Medium / larger — verify + measure before funding
-- **MoE expert-cache host round-trip.** `loadRoutedExperts` (backend/cuda/resident.go:cudaResident.allocSlots) does Sync → D2H routing
+- **MoE expert-cache host round-trip.** `loadRoutedExperts` (backend/cuda/resident_cache.go:cudaResident.allocSlots) does Sync → D2H routing
   indices → H2D expert misses; the Metal paged path is worse (submit/wait per layer, `backend/metal/gemma4_moe.go`).
   A device-side gather or async overlap matters whenever experts are paged — see the standing verdict that
   synchronous MoE paging is dead and *speculative prefetch* is the path (memory: Metal MoE paging needs

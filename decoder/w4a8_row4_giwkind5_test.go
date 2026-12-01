@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 )
 
 // TestSerializedInt4Weights_kind5RepackedOnly_matchesCanonical is L2's round-trip
@@ -29,7 +30,7 @@ func TestSerializedInt4Weights_kind5RepackedOnly_matchesCanonical(t *testing.T) 
 		t.Fatalf("load gguf (int4, row4-eligible): %v", err)
 	}
 	var eligible, int4Count int
-	for _, wm := range mGGUF.w.matmulWeights() {
+	for _, wm := range mGGUF.w.MatmulWeights() {
 		if _, _, _, ok := Int4F32(wm); !ok {
 			continue
 		}
@@ -68,8 +69,8 @@ func TestSerializedInt4Weights_kind5RepackedOnly_matchesCanonical(t *testing.T) 
 	if err != nil {
 		t.Fatalf("LoadSerializedWeights (kind 5): %v", err)
 	}
-	srcWeights := mGGUF.w.matmulWeights()
-	gotWeights := w5.matmulWeights()
+	srcWeights := mGGUF.w.MatmulWeights()
+	gotWeights := w5.MatmulWeights()
 	if len(srcWeights) != len(gotWeights) {
 		t.Fatalf("matmulWeights() count changed across round-trip: src=%d got=%d", len(srcWeights), len(gotWeights))
 	}
@@ -138,7 +139,7 @@ func TestLoad_kind5UnderBackendNeedingCanonical_declinesLoudlyAtLoad(t *testing.
 		t.Fatalf("load gguf (int4, row4-eligible): %v", err)
 	}
 	var eligible bool
-	for _, wm := range mGGUF.w.matmulWeights() {
+	for _, wm := range mGGUF.w.MatmulWeights() {
 		if _, _, ok := int4Row4F32(wm); ok {
 			eligible = true
 			break
@@ -190,36 +191,36 @@ func TestLoad_kind5UnderBackendNeedingCanonical_declinesLoudlyAtLoad(t *testing.
 
 // TestGiwReaderWeightMat_kind5DeclinesWhenThisCoreCannotUseRow4Only pins the OTHER
 // named decline: a kind-5 tensor whose
-// shape this core's Int4Row4Usable rejects (rows not a multiple of 4 — the same
+// shape this core's PreferredInt4Layout rejects (rows not a multiple of 4 — the same
 // constraint repackRow4ForEmit enforces at WRITE time) must fail readWeightMat
 // with a named error, not a panic. Hand-built bytes, bypassing the normal
 // write-time eligibility gate on purpose — the only way to observe this branch on
 // a box where write-time and read-time eligibility are otherwise the same check.
 func TestGiwReaderWeightMat_kind5DeclinesWhenThisCoreCannotUseRow4Only(t *testing.T) {
-	const rows, cols, group = 3, 32, 32 // rows%4 != 0 — Int4Row4Usable must reject this
+	const rows, cols, group = 3, 32, 32 // rows%4 != 0 — PreferredInt4Layout must reject this
 	wantQ4 := rows * ((cols + 1) / 2)
 	wantScales := rows * ((cols + group - 1) / group)
 
 	wr := &giwWriter{}
-	wr.raw([]byte{5}) // kind 5
-	wr.u32(uint32(rows))
-	wr.u32(uint32(cols))
-	wr.u32(uint32(group))
-	wr.raw([]byte{0}) // w8a8
-	wr.alignArray()
-	wr.scales16(make([]uint16, wantScales))
-	wr.alignArray()
-	wr.bytesField(make([]byte, wantQ4))
+	wr.Raw([]byte{5}) // kind 5
+	wr.U32(uint32(rows))
+	wr.U32(uint32(cols))
+	wr.U32(uint32(group))
+	wr.Raw([]byte{0}) // w8a8
+	wr.AlignArray()
+	wr.Scales16(make([]uint16, wantScales))
+	wr.AlignArray()
+	wr.BytesField(make([]byte, wantQ4))
 
-	r := &giwReader{data: wr.buf}
-	wm := r.weightMat()
-	if r.err == nil {
+	r := &giwReader{Reader: giwcodec.Reader{Data: wr.Buf}}
+	wm := r.WeightMat()
+	if r.Err == nil {
 		t.Fatalf("kind-5 tensor with rows=%d (not a multiple of 4) loaded without error — want a decline", rows)
 	}
 	if wm.Rows() != 0 {
 		t.Errorf("declined weightMat should be the zero value, got Rows()=%d", wm.Rows())
 	}
-	got := r.err.Error()
+	got := r.Err.Error()
 	for _, want := range []string{"row4-only", "kind 5", "this core"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("decline error %q does not mention %q", got, want)

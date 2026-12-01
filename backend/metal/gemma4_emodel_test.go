@@ -33,7 +33,7 @@ func eModelPrompt(t *testing.T) []int {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
-	return append(append([]int(nil), g.PromptIDs...), g.ContinuationIDs...)
+	return append(slices.Clone(g.PromptIDs), g.ContinuationIDs...)
 }
 
 // eModelG1 is the measurement G1 grades: Metal resident against the
@@ -48,6 +48,9 @@ type eModelG1 struct {
 	metal                  [][]float32 // Metal's logits per position, for the bit-identity check on defect (5)
 }
 
+// eModelPLEDropToken plants defect (2) on the device model runEModelG1 loads (decoder.SetGemma4PLEDropTokenForTest).
+var eModelPLEDropToken bool
+
 func runEModelG1(t *testing.T) eModelG1 {
 	t.Helper()
 	if _, err := os.Stat(eModelDir); err != nil {
@@ -59,10 +62,11 @@ func runEModelG1(t *testing.T) eModelG1 {
 		t.Fatalf("load (metal int4): %v", err)
 	}
 	defer mg.Close()
+	decoder.SetGemma4PLEDropTokenForTest(mg, eModelPLEDropToken)
 	if err := program.Metal.Check(mg.Program()); err != nil || len(mg.FeaturesOutsideProgram()) > 0 {
 		t.Fatalf("metal declines the tiny E-model: %v, outside the program %v", err, mg.FeaturesOutsideProgram())
 	}
-	r, err := buildResident(mg)
+	r, err := buildResident(mg, metalCtxPlan{})
 	if err != nil {
 		t.Fatalf("buildResident: %v", err)
 	}
@@ -103,7 +107,7 @@ func runEModelG1(t *testing.T) eModelG1 {
 		if err != nil {
 			t.Fatalf("cpu f32 pos %d: %v", i, err)
 		}
-		gpu := append([]float32(nil), r.ForwardEmb(mg.EmbedResidentForTest(tok), i)...)
+		gpu := slices.Clone(r.ForwardEmb(mg.EmbedResidentForTest(tok), i))
 		res.metal = append(res.metal, gpu)
 		cm, _ := cosMaxAbs(cpu4, gpu)
 		cc, _ := cosMaxAbs(cpuF, cpu4)
@@ -172,7 +176,7 @@ func TestGemma4EModel_plantedDefects(t *testing.T) {
 		set  func(bool)
 	}{
 		{"(1) PLE branch skipped", func(on bool) { g4SkipPLEForTest = on }},
-		{"(2) PLE token-identity term zeroed", decoder.SetGemma4PLEDropTokenForTest},
+		{"(2) PLE token-identity term zeroed", func(on bool) { eModelPLEDropToken = on }},
 		{"(3) shared-KV source one owning layer off", func(on bool) { g4KVSrcOffForTest = on }},
 		{"(4) one FFN width for the model", g4OneFFNWidth},
 		{"(6) layer scalar dropped", func(on bool) { g4DropLayerScalarForTest = on }},
@@ -224,7 +228,7 @@ func gemma4StepModel(t *testing.T, dir string, on bool) (*decoder.Model, *reside
 	if err != nil {
 		t.Fatalf("load %s: %v", dir, err)
 	}
-	r, err := buildResident(m)
+	r, err := buildResident(m, metalCtxPlan{})
 	if err != nil {
 		m.Close()
 		t.Fatalf("build %s's resident: %v", dir, err)
@@ -269,7 +273,7 @@ func gemma4IdentityDiff(t *testing.T, m *decoder.Model, r *resident, depths []in
 			if err := r.useKVSlot(B + s); err != nil {
 				t.Fatal(err)
 			}
-			ref[s] = append([]float32(nil), r.ForwardEmb(seqs[s].emb, seqs[s].pos)...)
+			ref[s] = slices.Clone(r.ForwardEmb(seqs[s].emb, seqs[s].pos))
 		}
 		got := mc3Step(t, r, seqs)
 		for s := range B {
@@ -399,7 +403,7 @@ func TestMC3Step_gemma4ScratchPriced(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { m.Close() })
-	metalMemoryCeilingForTest = residentNeedBytes(m) + metalSlotBytes(m)
+	metalMemoryCeilingForTest = residentNeedBytes(m, metalCtxPlan{}) + metalSlotBytes(m, metalCtxPlan{})
 	rf, ok, err := (&metalBackend{}).BuildResident(m)
 	if err != nil || !ok {
 		t.Fatalf("the load was refused: %v", err)

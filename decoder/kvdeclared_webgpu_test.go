@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -15,15 +16,15 @@ func webgpuKVRateOracle(m *Model, f16, i8 bool) int64 {
 		perElem = 2
 	}
 	bv := m.BackendView()
-	arch := m.w.arch
-	_, nLayers, _, _, _, _, _ := bv.Dims()
+	arch := m.w.Arch
+	nLayers := bv.NumLayers()
 	var perPos float64
 	for l := range nLayers {
-		if arch.gemma4KVSrcAt(l) != l {
+		if arch.Gemma4KVSrcAt(l) != l {
 			continue
 		}
-		kvDim := arch.kvDimAt(l)
-		if arch.mla != nil {
+		kvDim := arch.KVDimAt(l)
+		if arch.MLA != nil {
 			perPos += 4 * float64(kvDim)
 			continue
 		}
@@ -39,7 +40,7 @@ func webgpuKVRateOracle(m *Model, f16, i8 bool) int64 {
 // webgpuKVBuffersOracle is layer i's cache buffers as webgpuLayerCaches listed them from the architecture alone: K and V (then, at
 // int8, their scale buffers) on an attention layer that owns its cache, the one f32 latent on an MLA layer, nothing else.
 func webgpuKVBuffersOracle(m *Model, i, ctx int, kvF16, kvI8 bool) []int64 {
-	arch := m.w.arch
+	arch := m.w.Arch
 	mixer, _ := m.BackendView().Layer(i).Ops()
 	perElem := 4.0
 	switch {
@@ -50,10 +51,10 @@ func webgpuKVBuffersOracle(m *Model, i, ctx int, kvF16, kvI8 bool) []int64 {
 	}
 	switch mixer {
 	case MixerAttention:
-		if arch.gemma4KVSrcAt(i) != i {
+		if arch.Gemma4KVSrcAt(i) != i {
 			return nil
 		}
-		kvDim := arch.kvDimAt(i)
+		kvDim := arch.KVDimAt(i)
 		if kvDim == 0 || ctx <= 0 {
 			return nil
 		}
@@ -67,7 +68,7 @@ func webgpuKVBuffersOracle(m *Model, i, ctx int, kvF16, kvI8 bool) []int64 {
 		if ctx <= 0 {
 			return nil
 		}
-		if d := arch.kvDimAt(i); d > 0 {
+		if d := arch.KVDimAt(i); d > 0 {
 			return []int64{int64(ctx) * int64(d) * 4}
 		}
 	}
@@ -87,14 +88,14 @@ func TestWebGPUKV_isTheDeclaredRows(t *testing.T) {
 				t.Errorf("%s kv=%q: bytes a position from the declared rows %d, from the architecture %d", fx.name, kv, got, want)
 			}
 			rates++
-			_, nLayers, _, _, _, _, _ := m.BackendView().Dims()
+			nLayers := m.BackendView().NumLayers()
 			for _, ctx := range []int{1, 256, 4096} {
 				for l := range nLayers {
 					mixer, _ := m.BackendView().Layer(l).Ops()
 					if mixer != MixerAttention && mixer != MixerMLA {
 						continue
 					}
-					got, _ := m.webgpuLayerCaches(l, ctx, f16, i8)
+					got, _ := memprice.WebGPULayerCaches(m.w, m.LayerBuffers, l, ctx, f16, i8)
 					if want := webgpuKVBuffersOracle(m, l, ctx, f16, i8); !slices.Equal(got, want) {
 						t.Errorf("%s layer %d ctx=%d kv=%q: buffers from the declared rows %v, from the architecture %v", fx.name, l, ctx, kv, got, want)
 					}
@@ -132,7 +133,8 @@ func TestWebGPUKV_handTable(t *testing.T) {
 		}},
 		{"../testdata/deepseek-tiny", func(m *Model, f16, i8 bool) int64 {
 			// the latent row (kv_lora_rank + the rope key) is f32 at every precision, one row a layer
-			_, kvLoRA, _, qkRope, _, _, _, _, ok := m.BackendView().MLAParams()
+			mla, ok := m.BackendView().MLA()
+			kvLoRA, qkRope := mla.KVLoRARank, mla.QKRopeHeadDim
 			if !ok {
 				t.Fatal("deepseek-tiny has no MLA parameters")
 			}
@@ -184,20 +186,20 @@ func TestWebGPUKVBuffersOf_plantedShortRowGoesRed(t *testing.T) {
 	planted := 0
 	for _, fx := range hostKVFixtures(t) {
 		m := fx.m
-		_, nLayers, _, _, _, _, _ := m.BackendView().Dims()
+		nLayers := m.BackendView().NumLayers()
 		for l := range nLayers {
 			oracle := webgpuKVBuffersOracle(m, l, 256, false, false)
 			if len(oracle) == 0 {
 				continue
 			}
-			short := append([]program.Buf(nil), m.LayerBuffers(l)...)
+			short := slices.Clone(m.LayerBuffers(l))
 			for i := range short {
 				if short[i].Unit == program.PerPosition {
 					short[i].Elems--
 					break
 				}
 			}
-			if slices.Equal(webgpuKVBuffersOf(m.LayerBuffers(l), 256, false, false), oracle) && slices.Equal(webgpuKVBuffersOf(short, 256, false, false), oracle) {
+			if slices.Equal(memprice.WebGPUKVBuffersOf(m.LayerBuffers(l), 256, false, false), oracle) && slices.Equal(memprice.WebGPUKVBuffersOf(short, 256, false, false), oracle) {
 				t.Errorf("%s layer %d: a row declared one element short left the buffers at %v: the plant did not go red", fx.name, l, oracle)
 			}
 			planted++

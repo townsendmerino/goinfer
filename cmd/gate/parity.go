@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -345,7 +345,7 @@ func runParity(w io.Writer, logDir, recordDir string) int {
 		{"emit", fmt.Sprintf("%v", emitManifest)},
 	})
 	fmt.Fprintf(w, "\n%s== parity sweep provenance ==%s\n", bold, off)
-	prov.write(w)
+	prov.Write(w)
 
 	// THE COMPOSITION, NOT JUST THE VERDICT. This gate's axes are family × quant × loader, and a pass COUNT
 	// alone cannot distinguish "the axes are covered" from "an axis collapsed to one value".
@@ -374,7 +374,7 @@ func runParity(w io.Writer, logDir, recordDir string) int {
 	in := parityInputs{Commit: prov.Commit, Realckpt: realckpt, Emit: emitManifest, Ledger: map[string]string{}, Lists: liveParityLists()}
 	in.Checks = parityGates
 	if realckpt {
-		in.Checks = append(append([]gateCheck{}, parityGates...), parityRealckptGates...)
+		in.Checks = slices.Concat(parityGates, parityRealckptGates)
 	}
 	if gateFilter != nil {
 		in.ScopeRaw, in.ScopedFrom = gateRaw, len(in.Checks)
@@ -419,7 +419,7 @@ func runParity(w io.Writer, logDir, recordDir string) int {
 // failed or skipped gate.
 func mergeManifest(w io.Writer, res *results, logDir string) int {
 	fmt.Fprintf(w, "\n-- EMIT_MANIFEST: merging measured PARITY_ROW lines into the parity records (testdata/parity) --\n")
-	rows := res.parityRows
+	rows := res.ParityRows
 	if len(rows) == 0 {
 		fmt.Fprintf(w, "   no PARITY_ROW lines emitted (no numeric-oracle gate ran with its asset)\n")
 		emitterCoverage(w, res, nil)
@@ -461,7 +461,7 @@ func mergeManifest(w io.Writer, res *results, logDir string) int {
 func emitterCoverage(w io.Writer, res *results, fams map[string]bool) {
 	fmt.Fprintf(w, "-- emitter coverage (numeric-oracle gates) --\n")
 	for _, g := range emitGates {
-		act, seen := res.lookupTop(g.Test)
+		act, seen := res.LookupTop(g.Test)
 		// A gate that records several families names them joined by "+" ("gemma+gemma2"); the merged-row set holds
 		// each family on its own, so look the parts up one by one. Looking the joined string up never matched, and
 		// the v0.21.0 sweep warned "emitted NO row for gemma+gemma2" while both rows had been merged.
@@ -489,11 +489,10 @@ func emitterCoverage(w io.Writer, res *results, fams map[string]bool) {
 // jsonField pulls one top-level string field out of a compact PARITY_ROW payload without decoding
 // the whole thing — the rows are written by emitParityRow with json.Marshal'd values.
 func jsonField(line, key string) string {
-	i := strings.Index(line, `"`+key+`":"`)
-	if i < 0 {
+	_, rest, ok := strings.Cut(line, `"`+key+`":"`)
+	if !ok {
 		return ""
 	}
-	rest := line[i+len(key)+4:]
 	before, _, ok := strings.Cut(rest, `"`)
 	if !ok {
 		return ""
@@ -613,16 +612,13 @@ func buildTaggedTests(root string, dirs []string, tagWord *regexp.Regexp, want f
 	seen := map[string]bool{}
 	for _, d := range dirs {
 		files, _ := filepath.Glob(filepath.Join(root, d, "*_test.go"))
-		sort.Strings(files)
+		slices.Sort(files)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
 				continue
 			}
-			src := string(b)
-			if i := strings.Index(src, "\npackage "); i >= 0 {
-				src = src[:i]
-			}
+			src, _, _ := strings.Cut(string(b), "\npackage ")
 			m := realckptBuildRe.FindStringSubmatch(src)
 			if m == nil || !tagWord.MatchString(m[1]) {
 				continue

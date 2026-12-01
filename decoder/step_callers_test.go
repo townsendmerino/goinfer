@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -377,14 +378,14 @@ func (f callLogMRoPEPf) PrefillMRoPELast(_ context.Context, embs [][]float32, st
 
 func (f callLogHidden) HiddenLast(_ context.Context, embs [][]float32, start int) ([]float32, error) {
 	f.log = append(f.log, fmt.Sprintf("HiddenLast %d+%d", start, len(embs)))
-	return append([]float32(nil), embs[len(embs)-1]...), nil
+	return slices.Clone(embs[len(embs)-1]), nil
 }
 
 func (f callLogHidden) ResidualAll(_ context.Context, embs [][]float32, start int) ([][]float32, error) {
 	f.log = append(f.log, fmt.Sprintf("ResidualAll %d+%d", start, len(embs)))
 	out := make([][]float32, len(embs))
 	for i, e := range embs {
-		out[i] = append([]float32(nil), e...)
+		out[i] = slices.Clone(e)
 	}
 	return out, nil
 }
@@ -405,7 +406,7 @@ func (f callLogMarked) PrefillLastMarked(_ context.Context, embs [][]float32, st
 // resident that logs its calls; each log is held to the one the direct calls made (recorded from them).
 func TestStepCallers_multimodalAndHiddenCallLog(t *testing.T) {
 	newRF := func(m *Model) *callLogResident {
-		return &callLogResident{fakeResident: &fakeResident{vocab: m.w.arch.VocabSize}}
+		return &callLogResident{fakeResident: &fakeResident{vocab: m.w.Arch.VocabSize}}
 	}
 	cases := []struct {
 		name string
@@ -509,7 +510,7 @@ func TestStepCallers_multimodalAndHiddenCallLog(t *testing.T) {
 // generated (scripts/pin_gemma4_vl_bidir_tiny.py), so the call is checked by its form rather than a recorded log.
 func TestStepCallers_gemma4SpanPrefillCallLog(t *testing.T) {
 	m, g := loadGemma4VLBidirTiny(t)
-	rf := &callLogResident{fakeResident: &fakeResident{vocab: m.w.arch.VocabSize}}
+	rf := &callLogResident{fakeResident: &fakeResident{vocab: m.w.Arch.VocabSize}}
 	m.resident = callLogSpans{rf}
 	features := func() ([]float32, error) { return g.ImageFeatures, nil }
 	ids, err := drainGen(m.GenerateGemma4VL(context.Background(), g.InputIDs, g.ImageTokenStart, g.NImageTokens, 0xC0FFEE, features, 3, SamplingParams{}))

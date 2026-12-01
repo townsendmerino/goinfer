@@ -12,19 +12,21 @@ import (
 	"time"
 
 	"github.com/townsendmerino/aikit/linalg"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 )
 
 // streamLayersProbe drives streamLayers over n fake layers and reports the order layers were built in and the most that
 // were in flight at once. Every layer writes the same number of bytes.
-func streamLayersProbe(t *testing.T, n int, arch *Architecture, budget func(layerBytes int64) int64, fail int) (order []int, maxInFlight int, err error) {
+func streamLayersProbe(t *testing.T, n int, arch *darch.Architecture, budget func(layerBytes int64) int64, fail int) (order []int, maxInFlight int, err error) {
 	t.Helper()
-	mk := func(l *LayerWeights) { l.QProj = linalg.WrapF32(make([]float32, 64), 8, 8) }
-	probe := &giwWriter{sink: io.Discard, arch: arch}
-	var one LayerWeights
+	mk := func(l *darch.LayerWeights) { l.QProj = linalg.WrapF32(make([]float32, 64), 8, 8) }
+	probe := &giwWriter{Writer: giwcodec.Writer{Sink: io.Discard, Arch: arch}}
+	var one darch.LayerWeights
 	mk(&one)
-	probe.layer(&one)
-	w := &Weights{arch: arch, Layers: make([]LayerWeights, n)}
-	sink := &giwWriter{sink: io.Discard, arch: arch, layerBudget: budget(probe.n)}
+	probe.Layer(&one)
+	w := &darch.Weights{Arch: arch, Layers: make([]darch.LayerWeights, n)}
+	sink := &giwWriter{Writer: giwcodec.Writer{Sink: io.Discard, Arch: arch}, LayerBudget: budget(probe.N)}
 	var mu sync.Mutex
 	var inFlight, peak atomic.Int64
 	err = streamLayers(w, arch, sink, func(i int) error {
@@ -54,10 +56,10 @@ func streamLayersProbe(t *testing.T, n int, arch *Architecture, budget func(laye
 // builds one at a time; and a failed load is returned.
 func TestStreamLayers_window(t *testing.T) {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
-	dense, moe := &Architecture{}, &Architecture{MoE: &MoEConfig{NumExperts: 2, TopK: 1}}
+	dense, moe := &darch.Architecture{}, &darch.Architecture{MoE: &MoEConfig{NumExperts: 2, TopK: 1}}
 	for _, c := range []struct {
 		name   string
-		arch   *Architecture
+		arch   *darch.Architecture
 		budget func(int64) int64
 		want   int // the most layers in flight
 	}{
@@ -95,25 +97,24 @@ func TestStreamLayers_window(t *testing.T) {
 // TestStreamLayers_everyWindowWritesTheSameBytes: a dense model streamed with windows of 2, 3 and more layers than it has
 // writes the bytes a one-layer-at-a-time stream writes, from a safetensors directory and from a GGUF.
 func TestStreamLayers_everyWindowWritesTheSameBytes(t *testing.T) {
-	defer func() { streamLayerWindowForTest = 0 }()
 	for _, c := range []struct {
 		src    string
-		stream func(w io.Writer) error
+		stream func(ctx context.Context, w io.Writer) error
 	}{
-		{"../testdata/olmo3-tiny", func(w io.Writer) error {
-			_, err := StreamTranscodeDir(context.Background(), "../testdata/olmo3-tiny", w, "int4", true, GIWTargetNone, "t")
+		{"../testdata/olmo3-tiny", func(ctx context.Context, w io.Writer) error {
+			_, err := StreamTranscodeDir(ctx, "../testdata/olmo3-tiny", w, "int4", true, GIWTargetNone, "t")
 			return err
 		}},
-		{"../testdata/gemma2-hd-tiny.gguf", func(w io.Writer) error {
-			_, err := StreamTranscodeGGUF(context.Background(), "../testdata/gemma2-hd-tiny.gguf", w, "int4", false, GIWTargetNone, "t")
+		{"../testdata/gemma2-hd-tiny.gguf", func(ctx context.Context, w io.Writer) error {
+			_, err := StreamTranscodeGGUF(ctx, "../testdata/gemma2-hd-tiny.gguf", w, "int4", false, GIWTargetNone, "t")
 			return err
 		}},
 	} {
 		var ref []byte
 		for _, k := range []int{1, 2, 3, 64} {
-			streamLayerWindowForTest = k
+			ctx := withStreamTestHooks(context.Background(), streamTestHooks{LayerWindow: k})
 			var b bytes.Buffer
-			if err := c.stream(&b); err != nil {
+			if err := c.stream(ctx, &b); err != nil {
 				t.Fatalf("%s, window %d: %v", c.src, k, err)
 			}
 			if k == 1 {

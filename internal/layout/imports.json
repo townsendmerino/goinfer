@@ -57,6 +57,332 @@
       "why": "decoder/quant (Tier 3, docs/layout.md) parses safetensors checkpoint quantization configs and reconstructs FP8, GPTQ, AWQ, NVFP4 and MLX quantized weights behind Reconstructor/RowStreamReconstructor. It sits below decoder and imports no goinfer package, decoder included."
     },
     {
+      "name": "ggufconfig-leaf",
+      "from": [
+        "internal/runtime/ggufconfig"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/ggufconfig": [
+          "decoder/config"
+        ]
+      },
+      "why": "internal/runtime/ggufconfig reads a GGUF's metadata into a Config, one reader per architecture, so the readers and their fuzz target test without compiling decoder. It sits below decoder, which calls Read: it imports decoder/config and no other goinfer package, decoder included."
+    },
+    {
+      "name": "rope-leaf",
+      "from": [
+        "internal/runtime/rope"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/rope": [
+          "internal/testpath"
+        ]
+      },
+      "why": "internal/runtime/rope holds the rotary embedding kernels (NeoX, interleaved, m-RoPE) and the rope_scaling/rope_parameters parsers with their inverse-frequency tables, so they test without compiling decoder. It sits below decoder, which calls it: it imports no goinfer package (its tests, internal/testpath)."
+    },
+    {
+      "name": "testassets-leaf",
+      "from": [
+        "internal/testassets"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/testassets resolves heavy test assets through testdata/assets.json, the one predicate for whether an asset is present. It imports no goinfer package and not testing, so a backend's tests can reach it without importing decoder."
+    },
+    {
+      "name": "normact-leaf",
+      "from": [
+        "internal/runtime/normact"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/runtime/normact holds the CPU forward's row norms and elementwise activations, so they test without compiling decoder. It sits below decoder, which calls it: it imports no goinfer package."
+    },
+    {
+      "name": "giwcodec-leaf",
+      "from": [
+        "internal/runtime/giwcodec"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/giwcodec": [
+          "decoder/arch",
+          "decoder/config",
+          "internal/runtime/archparts",
+          "internal/runtime/families",
+          "internal/runtime/program"
+        ]
+      },
+      "why": "internal/runtime/giwcodec implements the .giw binary weight-bundle format (writer, reader, shape validator, island bf16/f32 helpers, row4 emitter, and target policy) below decoder (SZ13c). It never imports decoder."
+    },
+    {
+      "name": "wbuild-leaf",
+      "from": [
+        "internal/runtime/wbuild"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/wbuild": [
+          "decoder/arch",
+          "decoder/config",
+          "decoder/quant",
+          "internal/runtime/archparts",
+          "internal/runtime/families",
+          "internal/runtime/giwcodec",
+          "internal/runtime/hybridattn",
+          "internal/runtime/logs"
+        ]
+      },
+      "why": "internal/runtime/wbuild implements safetensors and GGUF weight building, quantization/row streaming, and .giw streaming sinks below decoder (SZ13b). It never imports decoder."
+    },
+    {
+      "name": "cpuengine-leaf",
+      "from": [
+        "internal/runtime/cpuengine"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/cpuengine": [
+          "decoder/arch",
+          "decoder/config",
+          "internal/cost",
+          "internal/runtime/archparts",
+          "internal/runtime/f16",
+          "internal/runtime/families",
+          "internal/runtime/hybridattn",
+          "internal/runtime/inkling2",
+          "internal/runtime/kvmgr",
+          "internal/runtime/logs",
+          "internal/runtime/mamba2",
+          "internal/runtime/normact",
+          "internal/runtime/program",
+          "internal/runtime/rope",
+          "internal/runtime/thp",
+          "internal/runtime/wbuild"
+        ]
+      },
+      "why": "internal/runtime/cpuengine implements the CPU forward pass, KV cache, decode scratch, attention/MLP/recurrent kernels, and matmul dispatch below decoder (SZ15). It never imports decoder."
+    },
+    {
+      "name": "families-leaf",
+      "from": [
+        "internal/runtime/families"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/families": [
+          "decoder/arch",
+          "decoder/config",
+          "internal/runtime/archparts",
+          "internal/runtime/ggufconfig",
+          "internal/runtime/program",
+          "internal/runtime/rope"
+        ]
+      },
+      "why": "internal/runtime/families holds the per-family architecture adapters (arch_*.go, gemma12.go), model_type registry, and safetensors tensor schemas below decoder (SZ13a). It imports only the arch/config/rope/program/ggufconfig leaves and never decoder."
+    },
+    {
+      "name": "arch-leaf",
+      "from": [
+        "decoder/arch"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "decoder/arch": [
+          "decoder/config",
+          "internal/runtime/archparts",
+          "internal/runtime/kvmgr",
+          "internal/runtime/program",
+          "internal/runtime/rope"
+        ]
+      },
+      "why": "decoder/arch holds the resolved Architecture descriptor, Weights, LayerWeights and LoadProfile below decoder (SZ12 option (b)), aliased back from decoder/zz_arch_alias.go. It never imports decoder."
+    },
+    {
+      "name": "archparts-leaf",
+      "from": [
+        "internal/runtime/archparts"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/archparts": [
+          "internal/runtime/hybridattn",
+          "internal/runtime/mamba2"
+        ]
+      },
+      "why": "internal/runtime/archparts holds per-family parameter and weight structs and small internal helpers below decoder/arch (SZ12 option (b)). It imports only internal/runtime/hybridattn and internal/runtime/mamba2 and never decoder or decoder/arch."
+    },
+    {
+      "name": "memprice-leaf",
+      "from": [
+        "internal/runtime/memprice"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/memprice": [
+          "decoder/arch",
+          "internal/runtime/archparts",
+          "internal/runtime/kvmgr",
+          "internal/runtime/mem",
+          "internal/runtime/program",
+          "internal/runtime/rope"
+        ]
+      },
+      "why": "internal/runtime/memprice holds pure per-backend weight, KV, recurrent-state, scratch, and allocator byte pricing over Architecture, Weights, and program declarations below decoder. It never imports decoder or any backend."
+    },
+    {
+      "name": "kvsnap-leaf",
+      "from": [
+        "internal/runtime/kvsnap"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/kvsnap": [
+          "decoder/resident",
+          "internal/runtime/kvmgr"
+        ]
+      },
+      "why": "internal/runtime/kvsnap manages GPU-to-host prefix KV snapshots, LRU byte budgets (resident.KVHostBudget), candidate matching, and boundary/recurrent cut planning below decoder. It imports only decoder/resident and internal/runtime/kvmgr and never decoder."
+    },
+    {
+      "name": "paging-leaf",
+      "from": [
+        "internal/runtime/paging"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/paging": [
+          "decoder/arch",
+          "internal/runtime/logs",
+          "internal/runtime/mem",
+          "internal/runtime/mem/probe"
+        ]
+      },
+      "why": "internal/runtime/paging holds MoE expert paging, the pread expert buffer pool, and dense layer paging below decoder (SZ16). It never imports decoder."
+    },
+    {
+      "name": "blockdraft-leaf",
+      "from": [
+        "internal/runtime/blockdraft"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/blockdraft": [
+          "decoder/resident",
+          "internal/runtime/cpuengine",
+          "internal/runtime/giwcodec",
+          "internal/runtime/normact",
+          "internal/runtime/rope",
+          "internal/runtime/sampling",
+          "internal/testassets"
+        ]
+      },
+      "why": "internal/runtime/blockdraft holds the DFlash and DSpark block drafters, weight streaming, and resident byte estimators below decoder (SZ16). It never imports decoder."
+    },
+    {
+      "name": "residency-leaf",
+      "from": [
+        "internal/runtime/residency"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/residency": [
+          "decoder/arch",
+          "decoder/resident",
+          "internal/cost",
+          "internal/runtime/adapter",
+          "internal/runtime/kvmgr",
+          "internal/runtime/kvsnap"
+        ]
+      },
+      "why": "internal/runtime/residency holds resident subsystem resolution, KV scope, the resident decode batcher, slot reuse/sharing, host snapshot orchestration, and recurrent checkpoints below decoder (SZ16). It never imports decoder."
+    },
+    {
+      "name": "sidecar-leaf",
+      "from": [
+        "internal/runtime/sidecar"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/sidecar": [
+          "internal/runtime/giw",
+          "internal/runtime/giwcodec",
+          "internal/runtime/logs",
+          "internal/runtime/wbuild",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/runtime/sidecar holds .giw sidecar transcoding, GGUF metadata extraction, projected and LoRA sidecars, and readback helpers below decoder (SZ16). It never imports decoder."
+    },
+    {
+      "name": "specdecode-leaf",
+      "from": [
+        "internal/runtime/specdecode"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/specdecode": [
+          "constrain",
+          "decoder/arch",
+          "decoder/resident",
+          "internal/runtime/program",
+          "internal/runtime/sampling"
+        ]
+      },
+      "why": "internal/runtime/specdecode holds speculative decoding drafters, trace collection, adaptive depth, optimistic-forward overlap, and verification loops below decoder (SZ16). It never imports decoder."
+    },
+    {
       "name": "towers-standalone",
       "from": [
         "internal/vision",
@@ -69,13 +395,16 @@
       "allow_goinfer": {
         "internal/audio": [
           "internal/vision"
+        ],
+        "internal/vision": [
+          "internal/vision/imgproc"
         ]
       },
       "allow_external": [
         "github.com/townsendmerino/aikit/linalg",
         "github.com/townsendmerino/aikit/embed"
       ],
-      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29)."
+      "why": "The towers moved from aikit (AX) as model semantics over aikit's kernels: no goinfer package, and from outside the standard library only aikit's linalg and embed. One exception: internal/audio may import internal/vision, whose tower program type the audio towers walk (Francis, 2026-10-29). A second: internal/vision may import internal/vision/imgproc, its own standard-library-only image math leaf, which this rule also covers (maintainer decision, 2026-11-27: the resize, normalization and patch math split out of the tower package without opening it to any other goinfer import)."
     },
     {
       "name": "gpudev-standalone",
@@ -175,6 +504,633 @@
         "engine/enginetest"
       ],
       "why": "The engine fakes are test code: the serving shell's production files do not link them. A test supplies its engine through loadedModel.fakeEngine."
+    },
+    {
+      "name": "serveapp-stores-leaf",
+      "from": [
+        "internal/app/serveapp/stores"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/stores": [
+          "internal/app/serveapp/jobs",
+          "internal/batchio"
+        ]
+      },
+      "why": "internal/app/serveapp/stores holds the bounded in-memory serving stores (FileStore, BatchStore, GenerationRegistry, FeatureCache, ResponseStore) below serveapp (SA1). It imports only internal/app/serveapp/jobs and internal/batchio and never decoder or serveapp."
+    },
+    {
+      "name": "serveapp-streamframe-leaf",
+      "from": [
+        "internal/app/serveapp/streamframe"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/streamframe": [
+          "chat",
+          "internal/app/serveapp/carriedids",
+          "internal/codec"
+        ]
+      },
+      "why": "internal/app/serveapp/streamframe holds SSE transport, thinking-block splitting, reasoning-token budget resolution, /v1/responses reasoning items, and Responses/Anthropic stream state machines below serveapp (SA2). It never imports decoder or serveapp."
+    },
+    {
+      "name": "serveapp-media-leaf",
+      "from": [
+        "internal/app/serveapp/media"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/media": [
+          "embeddinggemma2"
+        ]
+      },
+      "why": "internal/app/serveapp/media decodes inline base64 images and audio clips, rewrites conversation media history, and parses /v1/embeddings media items below serveapp (SA3). It imports only embeddinggemma2 and never decoder or serveapp."
+    },
+    {
+      "name": "serveapp-towerfit-leaf",
+      "from": [
+        "internal/app/serveapp/towerfit"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/towerfit": [
+          "decoder",
+          "internal/audio",
+          "internal/runtime/mem",
+          "internal/vision",
+          "multimodal"
+        ]
+      },
+      "why": "internal/app/serveapp/towerfit prices vision towers, routes vision and audio towers across CPU and GPU backends, checks WebGPU unified-memory fit, recovers or falls back on device OOM, and swaps Gemma 4's tower against the expert cache below serveapp (SA3)."
+    },
+    {
+      "name": "serveapp-embedders-leaf",
+      "from": [
+        "internal/app/serveapp/embedders"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/embedders": [
+          "decoder",
+          "embeddinggemma2",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/app/serveapp/embedders adapts causal decoders into serialized last-token-pooling embedders and resolves EmbeddingGemma 2 device placement below serveapp (SA3). It never imports serveapp."
+    },
+    {
+      "name": "serveapp-adminsock-leaf",
+      "from": [
+        "internal/app/serveapp/adminsock"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/app/serveapp/adminsock provides the 0600 Unix-domain /admin/* socket listener and CLI subcommands below serveapp (SA4). It imports no goinfer package."
+    },
+    {
+      "name": "serveapp-netguard-leaf",
+      "from": [
+        "internal/app/serveapp/netguard"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/app/serveapp/netguard provides loopback DNS-rebinding and browser cross-origin guards, constant-time API-key auth, request body caps, in-flight admission, and JSON error framing below serveapp (SA4). It imports no goinfer package."
+    },
+    {
+      "name": "serveapp-banner-leaf",
+      "from": [
+        "internal/app/serveapp/banner"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/banner": [
+          "decoder",
+          "internal/runtime/mem"
+        ]
+      },
+      "why": "internal/app/serveapp/banner formats startup status lines for loaded generative models, KV pools, concurrency settings, and server route summaries from resolved Facts below serveapp (SA5). It never imports serveapp."
+    },
+    {
+      "name": "serveapp-towers-leaf",
+      "from": [
+        "internal/app/serveapp/towers"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/towers": [
+          "chat",
+          "embeddinggemma2",
+          "internal/app/serveapp/media",
+          "internal/app/serveapp/towerfit",
+          "internal/audio",
+          "internal/codec",
+          "internal/runtime/mem",
+          "internal/vision",
+          "multimodal",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/app/serveapp/towers holds per-family vision and audio tower implementations, device placement fallbacks, and multi-image block splicing and span assembly below serveapp (SA6). It never imports serveapp or decoder."
+    },
+    {
+      "name": "serveapp-wirecore-leaf",
+      "from": [
+        "internal/app/serveapp/wirecore"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/wirecore": [
+          "chat",
+          "constrain",
+          "decoder/config",
+          "engine",
+          "internal/app/serveapp/carriedids",
+          "internal/app/serveapp/jobs",
+          "internal/app/serveapp/media",
+          "internal/app/serveapp/stores",
+          "internal/app/serveapp/streamframe",
+          "internal/codec",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/app/serveapp/wirecore holds shared wire-format types, message-to-turn translation, stop and UTF-8 streaming holdback, context-overflow diagnostics, KV-boundary discovery, and tool-choice / grammar wiring below serveapp (SA7). It never imports serveapp or decoder."
+    },
+    {
+      "name": "serveapp-anthropicapi-leaf",
+      "from": [
+        "internal/app/serveapp/anthropicapi"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/anthropicapi": [
+          "chat",
+          "internal/app/serveapp/carriedids",
+          "internal/app/serveapp/jobs",
+          "internal/app/serveapp/media",
+          "internal/app/serveapp/netguard",
+          "internal/app/serveapp/stores",
+          "internal/app/serveapp/streamframe",
+          "internal/app/serveapp/wirecore"
+        ]
+      },
+      "why": "internal/app/serveapp/anthropicapi holds Anthropic /v1/messages and /v1/messages/count_tokens request/turn/tool-choice/output-config translation, content-block builders, and SSE frame helpers below serveapp (SA8). It never imports serveapp or decoder."
+    },
+    {
+      "name": "serveapp-responsesapi-leaf",
+      "from": [
+        "internal/app/serveapp/responsesapi"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/responsesapi": [
+          "chat",
+          "internal/app/serveapp/carriedids",
+          "internal/app/serveapp/jobs",
+          "internal/app/serveapp/stores",
+          "internal/app/serveapp/streamframe",
+          "internal/app/serveapp/wirecore"
+        ]
+      },
+      "why": "internal/app/serveapp/responsesapi holds OpenAI /v1/responses request decoding, input-item and carried-reasoning translation, response-store byte accounting, tool-call item assembly, and response-object formatting below serveapp (SA9). It never imports serveapp or decoder."
+    },
+    {
+      "name": "serveapp-systemone-leaf",
+      "from": [
+        "internal/app/serveapp/systemone"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/systemone": [
+          "internal/clef",
+          "internal/decide"
+        ]
+      },
+      "why": "internal/app/serveapp/systemone holds TypeSafe /v1/systemone and Cloudflare Clef decision request parsing, ordered JSON encoding, and probability response formatting below serveapp (SA10). It imports only internal/clef and internal/decide."
+    },
+    {
+      "name": "serveapp-batchapi-leaf",
+      "from": [
+        "internal/app/serveapp/batchapi"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/batchapi": [
+          "internal/app/serveapp/anthropicapi",
+          "internal/app/serveapp/stores",
+          "internal/app/serveapp/streamframe",
+          "internal/app/serveapp/wirecore",
+          "internal/batchio"
+        ]
+      },
+      "why": "internal/app/serveapp/batchapi holds OpenAI /v1/files, /v1/batches, and Anthropic /v1/messages/batches input parsing, line validation, bounded worker-pool dispatch, and result formatting below serveapp (SA10). It never imports serveapp or decoder."
+    },
+    {
+      "name": "gatecore-leaf",
+      "from": [
+        "internal/guard/gatecore"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/guard/gatecore": [
+          "internal/runtime/mem/probe",
+          "internal/testgate",
+          "internal/testpath"
+        ]
+      },
+      "why": "internal/guard/gatecore holds the go test -json event accumulator, matrix cell runner, run-record codec, /proc memory sampler, git/pre-move path helpers, and pure tally/skip/timeout graders below cmd/gate (GT1). Its production files import only internal/runtime/mem/probe."
+    },
+    {
+      "name": "gatehygiene-leaf",
+      "from": [
+        "internal/guard/gatehygiene"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/guard/gatehygiene": [
+          "internal/guard/gatecore",
+          "internal/guard/paritykey",
+          "internal/testpath"
+        ]
+      },
+      "why": "internal/guard/gatehygiene holds the repository, diff, and baseline-ledger gates (changelog, comments-only, ledger, mutation, shadow) below cmd/gate (GT2). It imports only internal/guard/gatecore and internal/guard/paritykey (its tests, internal/testpath)."
+    },
+    {
+      "name": "gateidentity-leaf",
+      "from": [
+        "internal/guard/gateidentity"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/guard/gateidentity": [
+          "internal/guard/gatecore",
+          "internal/guard/paritykey",
+          "internal/testgate",
+          "internal/testpath",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/guard/gateidentity holds gate identity's cross-revision worktree builder, logit dumper, .giw byte/logit transcode comparator, asset planner, and pure identity graders below cmd/gate (GT4), isolating cmd/gate's sole tokenizer dependency."
+    },
+    {
+      "name": "gatequick-leaf",
+      "from": [
+        "internal/guard/gatequick"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/guard/gatequick": [
+          "internal/guard/gatecore",
+          "internal/guard/gatehygiene",
+          "internal/guard/paritykey",
+          "internal/testgate",
+          "internal/testpath"
+        ]
+      },
+      "why": "internal/guard/gatequick holds gate quick's package dependency graph, changed-file-to-cell selector, parallel cell runner, duration/summary records, and pure quick graders below cmd/gate (GT3). It imports only internal/guard/gatecore, internal/guard/gatehygiene, and internal/guard/paritykey (its tests, internal/testgate and internal/testpath)."
+    },
+    {
+      "name": "gaterelease-leaf",
+      "from": [
+        "internal/guard/gaterelease"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/guard/gaterelease": [
+          "internal/guard/gatecore",
+          "internal/guard/gatehygiene",
+          "internal/guard/gatequick",
+          "internal/guard/paritykey",
+          "internal/testpath"
+        ]
+      },
+      "why": "internal/guard/gaterelease holds gate release's pre-flight runner, gpu-records, GPU/parity record codecs and qualification graders, and accepted-reds reader below cmd/gate (GT5). It imports only internal/guard/gatecore, internal/guard/gatehygiene, internal/guard/gatequick, and internal/guard/paritykey (its tests, internal/testpath)."
+    },
+    {
+      "name": "chatcore-leaf",
+      "from": [
+        "internal/chat/chatcore"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/chatcore": [
+          "tokenizer"
+        ]
+      },
+      "why": "internal/chat/chatcore holds shared conversation structs, segment builders, history rules, order-preserving JSON helpers, and JSON Schema parameter typing below chat and its dialect leaves (CH1). It imports only tokenizer and the standard library."
+    },
+    {
+      "name": "chat-harmony-leaf",
+      "from": [
+        "internal/chat/harmony"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/harmony": [
+          "internal/chat/chatcore"
+        ]
+      },
+      "why": "internal/chat/harmony holds gpt-oss Harmony prompt rendering, TypeScript namespace tool declarations, channel-message stream splitting, and recipient tool-call extraction below chat (CH2). It imports only internal/chat/chatcore and the standard library."
+    },
+    {
+      "name": "chat-gemma4tools-leaf",
+      "from": [
+        "internal/chat/gemma4tools"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/gemma4tools": [
+          "internal/chat/chatcore"
+        ]
+      },
+      "why": "internal/chat/gemma4tools holds Gemma 4's non-JSON tool-calling micro-language renderers, O(N) control-marker sanitizer, schema formatter, and call parser below chat (CH3). It imports only internal/chat/chatcore and the standard library."
+    },
+    {
+      "name": "chat-inkling2-leaf",
+      "from": [
+        "internal/chat/inkling2"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/inkling2": [
+          "internal/chat/chatcore"
+        ]
+      },
+      "why": "internal/chat/inkling2 holds Inkling 2's <|message_*|>/<|content_*|> prompt and tool rendering, reasoning effort levels, reply stream splitter, and tool-call parser below chat (CH3). It imports only internal/chat/chatcore and the standard library."
+    },
+    {
+      "name": "chat-toolwire-leaf",
+      "from": [
+        "internal/chat/toolwire"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/toolwire": [
+          "internal/chat/chatcore"
+        ]
+      },
+      "why": "internal/chat/toolwire holds ChatML/Hermes, Qwen3.5 XML, Mistral, Llama-3, and Flint tool prompt renderers and parsers, schema-validated trailing fenced JSON call extraction, and ProseStreamer/StreamableLen below chat (CH4). It imports only internal/chat/chatcore and the standard library."
+    },
+    {
+      "name": "chat-reasoning-leaf",
+      "from": [
+        "internal/chat/reasoning"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/chat/reasoning": [
+          "internal/chat/chatcore",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/chat/reasoning holds checkpoint thinking-mode detection, ThinkSplitter, UTF-8 rune-safe ReplySplitter, and token-level reasoning/call budgets below chat (CH5). It imports only internal/chat/chatcore, tokenizer, and the standard library."
+    },
+    {
+      "name": "vlprep-leaf",
+      "from": [
+        "internal/runtime/vlprep"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/vlprep": [
+          "decoder/arch",
+          "decoder/resident",
+          "internal/runtime/archparts",
+          "internal/runtime/cpuengine",
+          "internal/runtime/kvmgr",
+          "internal/runtime/residency",
+          "internal/runtime/rope"
+        ]
+      },
+      "why": "internal/runtime/vlprep holds multimodal sequence preparation below decoder: placeholder span validation, raw-feature splicing, resident block/claim conversion, window/DeepStack/m-RoPE readiness guards, Gemma 4 row builders, CPU multimodal prefill walkers, and prefill KV upload (VL1-VL3). It never imports decoder."
+    },
+    {
+      "name": "moecache-leaf",
+      "from": [
+        "internal/runtime/moecache"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/runtime/moecache holds host-side MoE expert slot LRU residency, provisional admission rollback, stage demand accounting, and expert-major (row, rank) batch grouping shared across GPU backends (GPU1). It imports no goinfer package."
+    },
+    {
+      "name": "batchplan-leaf",
+      "from": [
+        "internal/runtime/batchplan"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/batchplan": [
+          "decoder/resident"
+        ]
+      },
+      "why": "internal/runtime/batchplan holds multi-sequence ragged sequence ordering, consecutive-slot row validation, post-RoPE query temperature scaling, and step-width piece slicing shared across GPU backends (GPU2). It imports only decoder/resident and the standard library."
+    },
+    {
+      "name": "vision-imgproc-leaf",
+      "from": [
+        "internal/vision/imgproc"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "internal/vision/imgproc holds the pure image math under internal/vision: bilinear resize with normalization, torchvision's antialiased bicubic and bilinear resizes, aspect-ratio-preserving target sizes, and patch unfolding. It imports no goinfer package and nothing outside the standard library."
+    },
+    {
+      "name": "giwkv-leaf",
+      "from": [
+        "internal/runtime/giwkv"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/giwkv": [
+          "internal/runtime/cpuengine",
+          "internal/runtime/giwcodec"
+        ]
+      },
+      "why": "internal/runtime/giwkv implements the .giw-kv session snapshot format below decoder: CPU KV cache and token encode, header and CRC reading, and the geometry, allocation-ceiling and payload-length guards on decode. It imports only internal/runtime/cpuengine, internal/runtime/giwcodec and the standard library, never decoder."
+    },
+    {
+      "name": "webgpu-wgsl-leaf",
+      "from": [
+        "backend/webgpu/internal/wgsl"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "why": "backend/webgpu/internal/wgsl holds the pure WGSL compute shader source strings for the WebGPU backend (WGK2). It is cgo-free and imports no goinfer package."
+    },
+    {
+      "name": "webgpu-towers-leaf",
+      "from": [
+        "backend/webgpu/internal/towers"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "backend/webgpu/internal/towers": [
+          "backend/webgpu/internal/kernels",
+          "internal/runtime/mem",
+          "internal/testgate",
+          "internal/vision",
+          "multimodal"
+        ]
+      },
+      "why": "backend/webgpu/internal/towers holds the standalone WebGPU vision tower accelerators below backend/webgpu (WGK1). It never imports backend/webgpu or decoder."
+    },
+    {
+      "name": "cuda-towers-leaf",
+      "from": [
+        "backend/cuda/internal/towers"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "backend/cuda/internal/towers": [
+          "backend/cuda/internal/gpudev",
+          "backend/cuda/internal/wpack",
+          "internal/audio",
+          "internal/runtime/mem",
+          "internal/runtime/whisper",
+          "internal/testgate",
+          "internal/vision",
+          "multimodal"
+        ]
+      },
+      "why": "backend/cuda/internal/towers holds the standalone CUDA vision and audio tower accelerators below backend/cuda (GTW2). It never imports backend/cuda or decoder."
+    },
+    {
+      "name": "metal-towers-leaf",
+      "from": [
+        "backend/metal/internal/towers"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "backend/metal/internal/towers": [
+          "backend/metal/internal/gpudev",
+          "backend/metal/kernels",
+          "embeddinggemma2",
+          "internal/audio",
+          "internal/runtime/f16",
+          "internal/runtime/mem",
+          "internal/testgate",
+          "internal/vision",
+          "multimodal"
+        ]
+      },
+      "why": "backend/metal/internal/towers holds the standalone Metal vision, audio and embeddinggemma2 tower accelerators below backend/metal (GTW1). It never imports backend/metal or decoder."
+    },
+    {
+      "name": "loraload-leaf",
+      "from": [
+        "internal/runtime/loraload"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/runtime/loraload": [
+          "decoder/arch",
+          "internal/runtime/archparts",
+          "internal/runtime/cpuengine",
+          "internal/runtime/wbuild"
+        ]
+      },
+      "why": "internal/runtime/loraload reads PEFT LoRA adapters below decoder: adapter_config.json rank and scale, safetensors lora_A/lora_B pairing, target and shape validation, the in-place f32 merge, and per-layer compute-time delta indexing. It never imports decoder."
     }
   ],
   "arrows": {
@@ -209,14 +1165,23 @@
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
+      "backend/cuda/internal/towers",
       "backend/cuda/internal/wpack",
       "decoder",
+      "decoder/arch",
       "decoder/fit",
+      "decoder/resident",
       "internal/audio",
       "internal/cost",
+      "internal/runtime/adapter",
+      "internal/runtime/batchplan",
+      "internal/runtime/blockdraft",
+      "internal/runtime/kvmgr",
       "internal/runtime/logs",
       "internal/runtime/mem",
+      "internal/runtime/moecache",
       "internal/runtime/program",
+      "internal/runtime/residency",
       "internal/runtime/sampling",
       "internal/vision",
       "multimodal"
@@ -232,18 +1197,35 @@
     "backend/cuda/internal/fitdecide": [
       "internal/runtime/mem"
     ],
+    "backend/cuda/internal/towers": [
+      "backend/cuda/internal/gpudev",
+      "backend/cuda/internal/wpack",
+      "internal/audio",
+      "internal/runtime/mem",
+      "internal/vision"
+    ],
     "backend/metal": [
       "backend/metal/internal/gpudev",
+      "backend/metal/internal/towers",
       "backend/metal/kernels",
       "decoder",
+      "decoder/arch",
+      "decoder/resident",
       "embeddinggemma2",
       "internal/audio",
       "internal/cost",
+      "internal/runtime/adapter",
+      "internal/runtime/batchplan",
       "internal/runtime/f16",
+      "internal/runtime/kvmgr",
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
+      "internal/runtime/memprice",
+      "internal/runtime/moecache",
       "internal/runtime/program",
+      "internal/runtime/residency",
+      "internal/runtime/specdecode",
       "internal/vision",
       "multimodal"
     ],
@@ -255,17 +1237,32 @@
       "backend/metal",
       "internal/app/serveapp"
     ],
+    "backend/metal/internal/towers": [
+      "backend/metal/internal/gpudev",
+      "backend/metal/kernels",
+      "embeddinggemma2",
+      "internal/audio",
+      "internal/runtime/f16",
+      "internal/runtime/mem",
+      "internal/vision"
+    ],
     "backend/metal/kernels": [
       "internal/runtime/f16"
     ],
     "backend/webgpu": [
       "backend/webgpu/internal/kernels",
       "backend/webgpu/internal/kvdecl",
+      "backend/webgpu/internal/towers",
       "decoder",
+      "decoder/arch",
+      "decoder/resident",
       "internal/cost",
+      "internal/runtime/adapter",
+      "internal/runtime/cpuengine",
       "internal/runtime/logs",
       "internal/runtime/mem",
-      "internal/runtime/program"
+      "internal/runtime/program",
+      "internal/runtime/residency"
     ],
     "backend/webgpu/cmd/chat": [
       "backend/webgpu",
@@ -276,23 +1273,36 @@
       "internal/app/serveapp"
     ],
     "backend/webgpu/internal/kernels": [
+      "backend/webgpu/internal/wgsl",
       "internal/cost",
       "internal/runtime/adapter",
-      "internal/runtime/mem",
-      "internal/vision",
-      "multimodal"
+      "internal/runtime/mem"
     ],
     "backend/webgpu/internal/kvdecl": [
       "internal/runtime/program"
     ],
+    "backend/webgpu/internal/towers": [
+      "backend/webgpu/internal/kernels",
+      "internal/runtime/mem",
+      "internal/vision",
+      "multimodal"
+    ],
     "chat": [
       "constrain",
+      "internal/chat/chatcore",
+      "internal/chat/gemma4tools",
+      "internal/chat/harmony",
+      "internal/chat/inkling2",
+      "internal/chat/reasoning",
+      "internal/chat/toolwire",
       "tokenizer"
     ],
     "cmd/gate": [
-      "internal/guard/paritykey",
-      "internal/runtime/mem/probe",
-      "tokenizer"
+      "internal/guard/gatecore",
+      "internal/guard/gatehygiene",
+      "internal/guard/gateidentity",
+      "internal/guard/gatequick",
+      "internal/guard/gaterelease"
     ],
     "cmd/hostmem": [
       "internal/runtime/mem/probe"
@@ -310,24 +1320,49 @@
     "decoder": [
       "chat",
       "constrain",
+      "decoder/arch",
       "decoder/config",
       "decoder/fit",
-      "decoder/quant",
       "decoder/resident",
       "internal/cost",
       "internal/runtime/adapter",
+      "internal/runtime/archparts",
+      "internal/runtime/blockdraft",
+      "internal/runtime/cpuengine",
       "internal/runtime/diskfree",
       "internal/runtime/f16",
+      "internal/runtime/families",
+      "internal/runtime/ggufconfig",
       "internal/runtime/giw",
+      "internal/runtime/giwcodec",
+      "internal/runtime/giwkv",
       "internal/runtime/hybridattn",
       "internal/runtime/kvmgr",
+      "internal/runtime/kvsnap",
       "internal/runtime/logs",
-      "internal/runtime/mamba2",
+      "internal/runtime/loraload",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
+      "internal/runtime/memprice",
+      "internal/runtime/normact",
+      "internal/runtime/paging",
       "internal/runtime/program",
+      "internal/runtime/residency",
+      "internal/runtime/rope",
       "internal/runtime/sampling",
+      "internal/runtime/sidecar",
+      "internal/runtime/specdecode",
+      "internal/runtime/vlprep",
+      "internal/runtime/wbuild",
+      "internal/testassets",
       "tokenizer"
+    ],
+    "decoder/arch": [
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/kvmgr",
+      "internal/runtime/program",
+      "internal/runtime/rope"
     ],
     "decoder/fit": [
       "internal/runtime/mem"
@@ -423,9 +1458,24 @@
       "internal/app/connect",
       "internal/app/loadflags",
       "internal/app/pullcmd",
+      "internal/app/serveapp/adminsock",
+      "internal/app/serveapp/anthropicapi",
+      "internal/app/serveapp/banner",
+      "internal/app/serveapp/batchapi",
+      "internal/app/serveapp/carriedids",
+      "internal/app/serveapp/embedders",
       "internal/app/serveapp/jobs",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/netguard",
+      "internal/app/serveapp/responsesapi",
+      "internal/app/serveapp/sessions",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/app/serveapp/systemone",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towers",
+      "internal/app/serveapp/wirecore",
       "internal/audio",
-      "internal/batchio",
       "internal/clef",
       "internal/codec",
       "internal/cost",
@@ -443,11 +1493,121 @@
       "pull",
       "tokenizer"
     ],
+    "internal/app/serveapp/anthropicapi": [
+      "chat",
+      "internal/app/serveapp/carriedids",
+      "internal/app/serveapp/jobs",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/netguard",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/app/serveapp/wirecore"
+    ],
+    "internal/app/serveapp/banner": [
+      "decoder",
+      "internal/runtime/mem"
+    ],
+    "internal/app/serveapp/batchapi": [
+      "internal/app/serveapp/anthropicapi",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/app/serveapp/wirecore",
+      "internal/batchio"
+    ],
+    "internal/app/serveapp/carriedids": [
+      "chat",
+      "internal/codec",
+      "tokenizer"
+    ],
+    "internal/app/serveapp/embedders": [
+      "decoder",
+      "embeddinggemma2",
+      "tokenizer"
+    ],
     "internal/app/serveapp/jobs": [
       "internal/cost"
     ],
+    "internal/app/serveapp/media": [
+      "embeddinggemma2"
+    ],
+    "internal/app/serveapp/responsesapi": [
+      "chat",
+      "internal/app/serveapp/carriedids",
+      "internal/app/serveapp/jobs",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/app/serveapp/wirecore"
+    ],
+    "internal/app/serveapp/sessions": [
+      "decoder",
+      "internal/runtime/scheduler"
+    ],
+    "internal/app/serveapp/stores": [
+      "internal/app/serveapp/jobs",
+      "internal/batchio"
+    ],
+    "internal/app/serveapp/streamframe": [
+      "chat",
+      "internal/app/serveapp/carriedids",
+      "internal/codec"
+    ],
+    "internal/app/serveapp/systemone": [
+      "internal/clef",
+      "internal/decide"
+    ],
+    "internal/app/serveapp/towerfit": [
+      "decoder",
+      "internal/audio",
+      "internal/runtime/mem",
+      "internal/vision",
+      "multimodal"
+    ],
+    "internal/app/serveapp/towers": [
+      "chat",
+      "embeddinggemma2",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/towerfit",
+      "internal/audio",
+      "internal/codec",
+      "internal/runtime/mem",
+      "internal/vision",
+      "multimodal",
+      "tokenizer"
+    ],
+    "internal/app/serveapp/wirecore": [
+      "chat",
+      "constrain",
+      "decoder/config",
+      "engine",
+      "internal/app/serveapp/carriedids",
+      "internal/app/serveapp/jobs",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/codec",
+      "tokenizer"
+    ],
     "internal/audio": [
       "internal/vision"
+    ],
+    "internal/chat/chatcore": [
+      "tokenizer"
+    ],
+    "internal/chat/gemma4tools": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/harmony": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/inkling2": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/reasoning": [
+      "internal/chat/chatcore",
+      "tokenizer"
+    ],
+    "internal/chat/toolwire": [
+      "internal/chat/chatcore"
     ],
     "internal/clef": [
       "decoder",
@@ -476,6 +1636,29 @@
       "internal/vision",
       "multimodal"
     ],
+    "internal/guard/gatecore": [
+      "internal/runtime/mem/probe"
+    ],
+    "internal/guard/gatehygiene": [
+      "internal/guard/gatecore",
+      "internal/guard/paritykey"
+    ],
+    "internal/guard/gateidentity": [
+      "internal/guard/gatecore",
+      "internal/guard/paritykey",
+      "tokenizer"
+    ],
+    "internal/guard/gatequick": [
+      "internal/guard/gatecore",
+      "internal/guard/gatehygiene",
+      "internal/guard/paritykey"
+    ],
+    "internal/guard/gaterelease": [
+      "internal/guard/gatecore",
+      "internal/guard/gatehygiene",
+      "internal/guard/gatequick",
+      "internal/guard/paritykey"
+    ],
     "internal/guard/memgate": [
       "decoder",
       "decoder/fit",
@@ -490,8 +1673,83 @@
       "internal/runtime/logs",
       "internal/runtime/mem/probe"
     ],
+    "internal/runtime/archparts": [
+      "internal/runtime/hybridattn",
+      "internal/runtime/mamba2"
+    ],
+    "internal/runtime/batchplan": [
+      "decoder/resident"
+    ],
+    "internal/runtime/blockdraft": [
+      "decoder/resident",
+      "internal/runtime/cpuengine",
+      "internal/runtime/giwcodec",
+      "internal/runtime/normact",
+      "internal/runtime/rope",
+      "internal/runtime/sampling"
+    ],
+    "internal/runtime/cpuengine": [
+      "decoder/arch",
+      "internal/cost",
+      "internal/runtime/archparts",
+      "internal/runtime/hybridattn",
+      "internal/runtime/inkling2",
+      "internal/runtime/kvmgr",
+      "internal/runtime/logs",
+      "internal/runtime/mamba2",
+      "internal/runtime/normact",
+      "internal/runtime/program",
+      "internal/runtime/rope",
+      "internal/runtime/thp",
+      "internal/runtime/wbuild"
+    ],
+    "internal/runtime/families": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/ggufconfig",
+      "internal/runtime/program",
+      "internal/runtime/rope"
+    ],
+    "internal/runtime/ggufconfig": [
+      "decoder/config"
+    ],
+    "internal/runtime/giwcodec": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/families",
+      "internal/runtime/program"
+    ],
+    "internal/runtime/giwkv": [
+      "internal/runtime/cpuengine",
+      "internal/runtime/giwcodec"
+    ],
+    "internal/runtime/inkling2": [
+      "decoder/arch",
+      "internal/runtime/normact",
+      "internal/runtime/program"
+    ],
+    "internal/runtime/kvsnap": [
+      "decoder/resident",
+      "internal/runtime/kvmgr"
+    ],
+    "internal/runtime/loraload": [
+      "decoder/arch",
+      "internal/runtime/archparts",
+      "internal/runtime/cpuengine",
+      "internal/runtime/wbuild"
+    ],
     "internal/runtime/mamba2": [
       "internal/runtime/hybridattn"
+    ],
+    "internal/runtime/memprice": [
+      "decoder/arch",
+      "internal/runtime/archparts",
+      "internal/runtime/kvmgr",
+      "internal/runtime/mem",
+      "internal/runtime/program",
+      "internal/runtime/rope"
     ],
     "internal/runtime/modelload": [
       "decoder",
@@ -504,12 +1762,60 @@
       "pull",
       "tokenizer"
     ],
+    "internal/runtime/paging": [
+      "decoder/arch",
+      "internal/runtime/logs",
+      "internal/runtime/mem",
+      "internal/runtime/mem/probe"
+    ],
     "internal/runtime/prequant": [
       "decoder"
+    ],
+    "internal/runtime/residency": [
+      "decoder/arch",
+      "decoder/resident",
+      "internal/cost",
+      "internal/runtime/adapter",
+      "internal/runtime/kvmgr",
+      "internal/runtime/kvsnap"
+    ],
+    "internal/runtime/sidecar": [
+      "internal/runtime/giw",
+      "internal/runtime/giwcodec",
+      "internal/runtime/logs",
+      "internal/runtime/wbuild",
+      "tokenizer"
+    ],
+    "internal/runtime/specdecode": [
+      "constrain",
+      "decoder/arch",
+      "decoder/resident",
+      "internal/runtime/program",
+      "internal/runtime/sampling"
+    ],
+    "internal/runtime/vlprep": [
+      "decoder/arch",
+      "decoder/resident",
+      "internal/runtime/cpuengine",
+      "internal/runtime/kvmgr",
+      "internal/runtime/residency",
+      "internal/runtime/rope"
+    ],
+    "internal/runtime/wbuild": [
+      "decoder/arch",
+      "decoder/config",
+      "decoder/quant",
+      "internal/runtime/archparts",
+      "internal/runtime/families",
+      "internal/runtime/giwcodec",
+      "internal/runtime/hybridattn"
     ],
     "internal/runtime/whisper": [
       "internal/audio",
       "tokenizer"
+    ],
+    "internal/vision": [
+      "internal/vision/imgproc"
     ],
     "internal/wrappedupload": [
       "decoder"
@@ -517,6 +1823,7 @@
     "multimodal": [
       "internal/audio",
       "internal/vision",
+      "internal/vision/imgproc",
       "tokenizer"
     ],
     "pull": [
@@ -562,12 +1869,19 @@
       "internal/runtime/modelload",
       "internal/runtime/program",
       "internal/runtime/sampling",
-      "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
       "multimodal",
       "tokenizer"
+    ],
+    "backend/cuda/internal/towers": [
+      "backend/cuda/internal/gpudev",
+      "internal/audio",
+      "internal/runtime/whisper",
+      "internal/testgate",
+      "internal/vision",
+      "multimodal"
     ],
     "backend/cuda/kernels": [
       "backend/cuda/internal/gpudev",
@@ -587,18 +1901,19 @@
       "decoder/fit",
       "embeddinggemma2",
       "internal/app/loadflags",
-      "internal/audio",
       "internal/confidence",
       "internal/cost",
       "internal/diag/sb2census",
       "internal/diag/towerid",
       "internal/fidelity",
       "internal/guard/memgate",
+      "internal/guard/swapguard",
       "internal/runtime/f16",
       "internal/runtime/giw",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/modelload",
+      "internal/runtime/moecache",
       "internal/runtime/prequant",
       "internal/runtime/program",
       "internal/testgate",
@@ -606,6 +1921,16 @@
       "internal/wrappedupload",
       "multimodal",
       "tokenizer"
+    ],
+    "backend/metal/internal/towers": [
+      "backend/metal/internal/gpudev",
+      "backend/metal/kernels",
+      "embeddinggemma2",
+      "internal/audio",
+      "internal/runtime/mem",
+      "internal/testgate",
+      "internal/vision",
+      "multimodal"
     ],
     "backend/metal/kernels": [
       "backend/metal/internal/gpudev",
@@ -616,6 +1941,7 @@
     ],
     "backend/webgpu": [
       "backend/webgpu/internal/kernels",
+      "backend/webgpu/internal/wgsl",
       "chat",
       "decoder",
       "decoder/fit",
@@ -636,15 +1962,20 @@
       "tokenizer"
     ],
     "backend/webgpu/internal/kernels": [
+      "backend/webgpu/internal/wgsl",
       "internal/runtime/hybridattn",
       "internal/runtime/mem",
       "internal/runtime/sampling",
-      "internal/testgate",
-      "internal/vision",
-      "multimodal"
+      "internal/testgate"
     ],
     "backend/webgpu/internal/kvdecl": [
       "internal/runtime/program"
+    ],
+    "backend/webgpu/internal/towers": [
+      "backend/webgpu/internal/kernels",
+      "internal/testgate",
+      "internal/vision",
+      "multimodal"
     ],
     "chat": [
       "internal/codec",
@@ -652,8 +1983,11 @@
       "tokenizer"
     ],
     "cmd/gate": [
-      "internal/guard/paritykey",
-      "internal/testgate"
+      "internal/guard/gatecore",
+      "internal/guard/gateidentity",
+      "internal/guard/gatequick",
+      "internal/guard/gaterelease",
+      "internal/guard/paritykey"
     ],
     "cmd/hostmem": [
       "internal/runtime/mem/probe"
@@ -664,6 +1998,7 @@
     "decoder": [
       "chat",
       "constrain",
+      "decoder/arch",
       "decoder/config",
       "decoder/fit",
       "decoder/quant",
@@ -673,13 +2008,33 @@
       "internal/diag/sb2census",
       "internal/fidelity",
       "internal/guard/paritykey",
+      "internal/runtime/archparts",
+      "internal/runtime/blockdraft",
+      "internal/runtime/cpuengine",
+      "internal/runtime/families",
+      "internal/runtime/ggufconfig",
       "internal/runtime/giw",
+      "internal/runtime/giwcodec",
+      "internal/runtime/giwkv",
       "internal/runtime/hybridattn",
+      "internal/runtime/inkling2",
       "internal/runtime/kvmgr",
+      "internal/runtime/kvsnap",
+      "internal/runtime/loraload",
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
+      "internal/runtime/memprice",
+      "internal/runtime/normact",
+      "internal/runtime/paging",
       "internal/runtime/program",
+      "internal/runtime/residency",
+      "internal/runtime/rope",
       "internal/runtime/sampling",
+      "internal/runtime/sidecar",
+      "internal/runtime/specdecode",
+      "internal/runtime/vlprep",
+      "internal/runtime/wbuild",
+      "internal/testassets",
       "internal/testgate",
       "internal/vision",
       "multimodal",
@@ -740,6 +2095,10 @@
       "internal/app/inproc",
       "internal/app/loadflags",
       "internal/app/serveapp/jobs",
+      "internal/app/serveapp/stores",
+      "internal/app/serveapp/streamframe",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towers",
       "internal/audio",
       "internal/clef",
       "internal/codec",
@@ -761,12 +2120,52 @@
       "pull",
       "tokenizer"
     ],
+    "internal/app/serveapp/banner": [
+      "decoder"
+    ],
+    "internal/app/serveapp/carriedids": [
+      "chat",
+      "internal/codec",
+      "tokenizer"
+    ],
+    "internal/app/serveapp/embedders": [
+      "decoder",
+      "embeddinggemma2"
+    ],
+    "internal/app/serveapp/responsesapi": [
+      "chat"
+    ],
+    "internal/app/serveapp/sessions": [
+      "internal/runtime/scheduler"
+    ],
+    "internal/app/serveapp/stores": [
+      "internal/app/serveapp/jobs"
+    ],
+    "internal/app/serveapp/streamframe": [
+      "chat"
+    ],
+    "internal/app/serveapp/systemone": [
+      "internal/clef"
+    ],
+    "internal/app/serveapp/towerfit": [
+      "multimodal"
+    ],
+    "internal/app/serveapp/towers": [
+      "internal/app/serveapp/media"
+    ],
     "internal/audio": [
       "internal/vision"
+    ],
+    "internal/chat/toolwire": [
+      "internal/chat/chatcore"
     ],
     "internal/clef": [
       "decoder",
       "internal/runtime/modelload",
+      "tokenizer"
+    ],
+    "internal/codec": [
+      "chat",
       "tokenizer"
     ],
     "internal/config": [
@@ -783,6 +2182,28 @@
     "internal/diag/towerid": [
       "internal/vision"
     ],
+    "internal/guard/gatecore": [
+      "internal/testgate",
+      "internal/testpath"
+    ],
+    "internal/guard/gatehygiene": [
+      "internal/guard/gatecore",
+      "internal/testpath"
+    ],
+    "internal/guard/gateidentity": [
+      "internal/guard/gatecore",
+      "internal/testgate",
+      "internal/testpath"
+    ],
+    "internal/guard/gatequick": [
+      "internal/testgate",
+      "internal/testpath"
+    ],
+    "internal/guard/gaterelease": [
+      "internal/guard/gatecore",
+      "internal/guard/paritykey",
+      "internal/testpath"
+    ],
     "internal/guard/memgate": [
       "decoder",
       "decoder/fit",
@@ -793,6 +2214,46 @@
       "decoder",
       "internal/runtime/mem/probe"
     ],
+    "internal/runtime/batchplan": [
+      "decoder/resident"
+    ],
+    "internal/runtime/blockdraft": [
+      "decoder/resident",
+      "internal/testassets"
+    ],
+    "internal/runtime/cpuengine": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/families",
+      "internal/runtime/hybridattn",
+      "internal/runtime/rope",
+      "internal/runtime/wbuild"
+    ],
+    "internal/runtime/families": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/rope"
+    ],
+    "internal/runtime/giwcodec": [
+      "decoder/arch",
+      "decoder/config",
+      "internal/runtime/archparts",
+      "internal/runtime/program"
+    ],
+    "internal/runtime/kvsnap": [
+      "internal/runtime/kvmgr"
+    ],
+    "internal/runtime/mamba2": [
+      "internal/runtime/hybridattn"
+    ],
+    "internal/runtime/memprice": [
+      "decoder/arch",
+      "internal/runtime/archparts",
+      "internal/runtime/mem",
+      "internal/runtime/program"
+    ],
     "internal/runtime/modelload": [
       "decoder",
       "decoder/fit",
@@ -800,9 +2261,21 @@
       "internal/testpath",
       "tokenizer"
     ],
+    "internal/runtime/rope": [
+      "internal/testpath"
+    ],
+    "internal/runtime/vlprep": [
+      "decoder/arch",
+      "internal/runtime/archparts",
+      "internal/runtime/cpuengine",
+      "internal/runtime/kvmgr"
+    ],
     "internal/runtime/whisper": [
       "internal/audio",
       "multimodal"
+    ],
+    "internal/vision": [
+      "internal/vision/imgproc"
     ],
     "multimodal": [
       "internal/audio",

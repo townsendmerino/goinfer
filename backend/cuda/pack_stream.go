@@ -16,6 +16,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -71,6 +72,10 @@ func planWeight(w *linalg.WeightMat) (hostW, error) {
 		return hostW{kind: "q4k", N: N, K: K, src: w, nWpk: len(raw) / 4}, nil
 	case "f32", "bf16": // quantized to int8 row by row; a bf16 weight's rows are widened first, so its bytes are the f32 weight's
 		return hostW{kind: "int8", N: N, K: K, src: w, nWpk: N * (K / 4), nWs: N}, nil
+	case "q5k", "q6k":
+		// The file's blocks, held natively (a cuda .giw carries them): only a projection or the head takes them, through
+		// buildState.planProj, which checks for the per-32 activations their GEMVs read. Any other caller declines here, by name.
+		return hostW{}, fmt.Errorf("cuda: a native %s weight is planned only as a projection or the head (planProj), not here", w.Kind())
 	default:
 		return hostW{}, fmt.Errorf("cuda: unsupported projection kind %q", w.Kind())
 	}
@@ -78,7 +83,7 @@ func planWeight(w *linalg.WeightMat) (hostW, error) {
 
 // planRows is planWeight for an f32 matrix that is not held: read widens a block of its rows (decoder.DrafterRows). It is
 // quantized to int8 row by row at upload as a held f32 or bf16 weight is, so the device bytes are packWeight's for the same values.
-func planRows(m decoder.DrafterRows) (hostW, error) {
+func planRows(m blockdraft.DrafterRows) (hostW, error) {
 	N, K := m.Rows, m.Cols
 	if K <= 0 || K%4 != 0 {
 		return hostW{}, fmt.Errorf("cuda: K=%d not a positive multiple of 4", K)
@@ -92,6 +97,21 @@ func planRows(m decoder.DrafterRows) (hostW, error) {
 // planKQuant is planWeight for a weight the q4k lane uploads as the file's Q5_K or Q6_K blocks (decoder.Model.KQuantNative):
 // row(r) is destination row r's blocks. Q5_K keeps the file's 176-byte blocks; Q6_K is laid out in planes over the whole weight
 // (q6kPlanes). Both hold exactly the file's bytes.
+// planKQuantHeld plans a weight the load holds as Q5_K or Q6_K (WeightMat.Q5K / Q6K) from its own blocks, row r at r·(K/256)
+// blocks, as planKQuant takes the file's blocks from KQuantReader for a heap load's int8 copy.
+func planKQuantHeld(w *linalg.WeightMat) (hostW, error) {
+	kind := w.Kind().String()
+	raw, ok := w.Q5K()
+	if kind == "q6k" {
+		raw, ok = w.Q6K()
+	}
+	if !ok || w.Rows() <= 0 {
+		return hostW{}, fmt.Errorf("cuda: native %s weight %dx%d holds no blocks", kind, w.Rows(), w.Cols())
+	}
+	rb := len(raw) / w.Rows()
+	return planKQuant(w, kind, func(r int) []byte { return raw[r*rb : (r+1)*rb] })
+}
+
 func planKQuant(w *linalg.WeightMat, kind string, row func(r int) []byte) (hostW, error) {
 	N, K := w.Rows(), w.Cols()
 	bb := map[string]int{"q5k": 176, "q6k": 210}[kind]
@@ -190,7 +210,7 @@ func (r *cudaResident) streamBlocks(N, block int, pack func(st *packStage, r0, r
 	}
 	ready := make(chan done, len(r.pk.stages))
 	go func() {
-		for b := 0; b < nb; b++ {
+		for b := range nb {
 			if r.loadAborted() { // the tripwire fired: pack nothing more, but tell the consumer every remaining block is skipped
 				ready <- done{}
 				continue
@@ -448,9 +468,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 	var aborted, bad atomic.Bool
 	var wg sync.WaitGroup
 	for range min(packStackWorkers, runtime.GOMAXPROCS(0), n) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for {
 				i := int(next.Add(1)) - 1
 				if i >= n {
@@ -468,7 +486,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 				}
 				wpack.PackInt4Into(dw, ds, q4, s16)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if r.unpinnedExperts {

@@ -19,6 +19,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // D8B-G: a q4k load's Q4_K tensors as .giw kind 8.
@@ -270,8 +271,8 @@ func TestFitRefusal_streamableOnlyWhereItPages(t *testing.T) {
 	})
 	for quant, streamable := range map[string]bool{"q4k": false, "f32": false, "int8": true, "int8int8": true, "int4": true, "int4mix": true} {
 		_, err := Load(src, Options{Backend: "cpu", Quant: quant, DirectLoad: true})
-		var fde *FitDeclineError
-		if !errors.As(err, &fde) {
+		fde, ok := errors.AsType[*FitDeclineError](err)
+		if !ok {
 			t.Fatalf("%s: %v, want the fit guard's refusal", quant, err)
 		}
 		if fde.DenseStreamable != streamable {
@@ -290,9 +291,9 @@ func TestFitRefusal_streamableOnlyWhereItPages(t *testing.T) {
 func TestGIW_f32WeightsAreMapped(t *testing.T) {
 	dir := t.TempDir()
 	src := q4kGGUF(t, dir, 8)
-	write := func(name string) string {
+	write := func(ctx context.Context, name string) string {
 		out := filepath.Join(dir, name)
-		if err := TranscodeGIW(context.Background(), src, out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
+		if err := TranscodeGIW(ctx, src, out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
 			t.Fatal(err)
 		}
 		return out
@@ -314,7 +315,7 @@ func TestGIW_f32WeightsAreMapped(t *testing.T) {
 		return out
 	}
 
-	out := write("f32.giw")
+	out := write(context.Background(), "f32.giw")
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
@@ -344,8 +345,7 @@ func TestGIW_f32WeightsAreMapped(t *testing.T) {
 	defer direct.Close()
 	d8bCompare(t, direct, m) // reads every weight through a read-only mapping
 
-	forceGIWF32Kind1(t)
-	kind1, err := Load(write("kind1.giw"), Options{Backend: "cpu"})
+	kind1, err := Load(write(kind1Ctx(), "kind1.giw"), Options{Backend: "cpu", seams: kind1Seams()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,22 +374,18 @@ func assertBundleCost(t *testing.T, what string, cost, bundle int64) {
 	}
 }
 
-// forceGIWF32Kind1 makes this test's bundles carry kind 1, until t ends. giwF32Kind1ForTest is a package global, so a test that
-// calls this must not run under t.Parallel.
-func forceGIWF32Kind1(t *testing.T) {
-	t.Helper()
-	prev := giwF32Kind1ForTest
-	giwF32Kind1ForTest = true
-	t.Cleanup(func() { giwF32Kind1ForTest = prev })
-}
+// kind1Seams make a load accept a bundle whose f32 matrices are kind 1 (LoadSeams.GIWF32Kind1); a load without them refuses one.
+func kind1Seams() *loadSeams { return &loadSeams{GIWF32Kind1: true} }
+
+// kind1Ctx makes a transcode run with it write its f32 matrices as kind 1, as a build before kind 10 did.
+func kind1Ctx() context.Context { return wbuild.WithLoadSeams(context.Background(), kind1Seams()) }
 
 // kind1Sidecar writes src's sidecar at quant in the kind-1 encoding, newer than its source, as a build before kind 10 left it.
 func kind1Sidecar(t *testing.T, src, quant string, embedInt4 bool) string {
 	t.Helper()
 	cache := SidecarPath(src, quant, "cpu", embedInt4)
 	t.Run("write a kind-1 sidecar", func(t *testing.T) {
-		forceGIWF32Kind1(t)
-		if err := TranscodeGIW(context.Background(), src, cache, quant, embedInt4, GIWTargetForBackend("cpu")); err != nil {
+		if err := TranscodeGIW(kind1Ctx(), src, cache, quant, embedInt4, GIWTargetForBackend("cpu")); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -398,6 +394,28 @@ func kind1Sidecar(t *testing.T, src, quant string, embedInt4 bool) string {
 		t.Fatal(err)
 	}
 	return cache
+}
+
+// TestGIWF32Kind1_isPerTranscode: the kind-1 seam rides on the transcode's context, so two transcodes running at once, one
+// with it and one without, each write the encoding their own context asked for.
+func TestGIWF32Kind1_isPerTranscode(t *testing.T) {
+	src := q4kGGUF(t, t.TempDir(), 2)
+	for i, kind1 := range []bool{false, true, false, true} {
+		t.Run(fmt.Sprintf("%d kind1=%v", i, kind1), func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			if kind1 {
+				ctx = kind1Ctx()
+			}
+			out := filepath.Join(t.TempDir(), "m.giw")
+			if err := TranscodeGIW(ctx, src, out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
+				t.Fatal(err)
+			}
+			if got := bundleHeadIsCopied(t, out); got != kind1 {
+				t.Errorf("the bundle opens with a kind-1 matrix = %v, want %v", got, kind1)
+			}
+		})
+	}
 }
 
 // TestSidecar_copiedF32BundleIsRebuilt: a sidecar whose f32 weights are in the copied encoding is not fresh, or it would keep
@@ -409,8 +427,7 @@ func TestSidecar_copiedF32BundleIsRebuilt(t *testing.T) {
 			src := q4kGGUF(t, t.TempDir(), 2)
 			cache := kind1Sidecar(t, src, "f32", embedInt4)
 			t.Run("read the fixture", func(t *testing.T) {
-				forceGIWF32Kind1(t) // a load of it is refused otherwise
-				m, err := Load(cache, Options{Backend: "cpu"})
+				m, err := Load(cache, Options{Backend: "cpu", seams: kind1Seams()}) // a load of it is refused otherwise
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -439,8 +456,7 @@ func TestSidecar_copiedF32BundleIsRebuilt(t *testing.T) {
 	}
 }
 
-// bundleHeadIsCopied reports whether the bundle at path opens with a kind-1 matrix. Call it outside forceGIWF32Kind1, under which
-// opensCopiedF32 is always false.
+// bundleHeadIsCopied reports whether the bundle at path opens with a kind-1 matrix.
 func bundleHeadIsCopied(t *testing.T, path string) bool {
 	t.Helper()
 	data, err := mapGIW(path)
@@ -456,7 +472,7 @@ func bundleHeadIsCopied(t *testing.T, path string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r.opensCopiedF32()
+	return r.OpensCopiedF32()
 }
 
 // TestFitQuery_refusesACopiedF32Bundle: fit answers as the load does, rather than saying a bundle fits that the load refuses, reading
@@ -465,8 +481,7 @@ func TestFitQuery_refusesACopiedF32Bundle(t *testing.T) {
 	src := q4kGGUF(t, t.TempDir(), 2)
 	out := filepath.Join(t.TempDir(), "kind1.giw")
 	t.Run("write", func(t *testing.T) {
-		forceGIWF32Kind1(t)
-		if err := TranscodeGIW(context.Background(), src, out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
+		if err := TranscodeGIW(kind1Ctx(), src, out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -505,8 +520,7 @@ func TestFitQuery_refusesACopiedF32Bundle(t *testing.T) {
 		"FitQuery":       func() error { _, err := FitQuery(corrupt, Options{Backend: "cpu"}); return err }(),
 		"GIWHeaderCheck": GIWHeaderCheck(corrupt),
 	} {
-		var se *SerializeError
-		if !errors.As(err, &se) || errors.Is(err, errCopiedF32Bundle) || !strings.Contains(se.Reason, "config json:") {
+		if se, ok := errors.AsType[*SerializeError](err); !ok || errors.Is(err, errCopiedF32Bundle) || !strings.Contains(se.Reason, "config json:") {
 			t.Errorf("%s on a corrupt header: %v, want a config json *SerializeError", name, err)
 		}
 	}
@@ -517,33 +531,30 @@ func TestFitQuery_refusesACopiedF32Bundle(t *testing.T) {
 func TestGIWWeightsQuant(t *testing.T) {
 	dir := t.TempDir()
 	src := q4kGGUF(t, dir, 2)
-	check := func(name, quant, want string) {
+	check := func(name, quant, want string, seams *loadSeams) {
 		t.Helper()
 		out := filepath.Join(dir, name+".giw")
-		if err := TranscodeGIW(context.Background(), src, out, quant, false, GIWTargetForBackend("cpu")); err != nil {
+		if err := TranscodeGIW(wbuild.WithLoadSeams(context.Background(), seams), src, out, quant, false, GIWTargetForBackend("cpu")); err != nil {
 			t.Fatal(err)
 		}
 		got, err := GIWWeightsQuant(out)
 		if err != nil || got != want {
 			t.Errorf("%s: GIWWeightsQuant = %q, %v; want %q", name, got, err, want)
 		}
-		m, err := Load(out, Options{Backend: "cpu"})
+		m, err := Load(out, Options{Backend: "cpu", seams: seams})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer m.Close()
-		if l := m.w.quantLabel(); l != want {
+		if l := m.w.QuantLabel(); l != want {
 			t.Errorf("%s: a full load labels it %q, want %q", name, l, want)
 		}
 	}
 	for _, q := range []string{"q4k", "int8", "int8int8", "int4"} {
-		check(q, q, q)
+		check(q, q, q, nil)
 	}
-	check("f32", "f32", "native")
-	t.Run("kind 1", func(t *testing.T) {
-		forceGIWF32Kind1(t)
-		check("f32kind1", "f32", "native")
-	})
+	check("f32", "f32", "native", nil)
+	check("f32kind1", "f32", "native", kind1Seams())
 	if _, err := GIWWeightsQuant(filepath.Join(dir, "missing.giw")); err == nil {
 		t.Error("a missing bundle has no error")
 	}
@@ -552,10 +563,9 @@ func TestGIWWeightsQuant(t *testing.T) {
 // TestGIWWeightsQuant_copiesNoWeights: reading a kind-1 bundle's quant allocates a small share of it, not the bundle: this walk runs
 // before a refusal and before a sidecar's rebuild, where a copy is what they exist to avoid.
 func TestGIWWeightsQuant_copiesNoWeights(t *testing.T) {
-	forceGIWF32Kind1(t)
 	dir := t.TempDir()
 	out := filepath.Join(dir, "kind1.giw")
-	if err := TranscodeGIW(context.Background(), q4kGGUF(t, dir, 8), out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
+	if err := TranscodeGIW(kind1Ctx(), q4kGGUF(t, dir, 8), out, "f32", false, GIWTargetForBackend("cpu")); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(out)
@@ -587,8 +597,7 @@ func TestGIWCopiedF32_everyFamily(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "m.giw")
 		wrote := false
 		t.Run("write "+filepath.Base(d), func(t *testing.T) {
-			forceGIWF32Kind1(t)
-			wrote = TranscodeGIW(context.Background(), d, out, "f32", false, GIWTargetForBackend("cpu")) == nil // else no bundle form at f32
+			wrote = TranscodeGIW(kind1Ctx(), d, out, "f32", false, GIWTargetForBackend("cpu")) == nil // else no bundle form at f32
 		})
 		if !wrote {
 			continue
@@ -696,10 +705,11 @@ func TestLoad_refusesCopiedF32Bundle(t *testing.T) {
 	write := func(name, src, quant string, kind1 bool) string {
 		out := filepath.Join(dir, name)
 		t.Run("write "+name, func(t *testing.T) {
+			ctx := context.Background()
 			if kind1 {
-				forceGIWF32Kind1(t)
+				ctx = kind1Ctx()
 			}
-			if err := TranscodeGIW(context.Background(), src, out, quant, false, GIWTargetForBackend("cpu")); err != nil {
+			if err := TranscodeGIW(ctx, src, out, quant, false, GIWTargetForBackend("cpu")); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -721,8 +731,7 @@ func TestLoad_refusesCopiedF32Bundle(t *testing.T) {
 	if !errors.Is(err, errCopiedF32Bundle) {
 		t.Errorf("%v is not the copied-f32 refusal", err)
 	}
-	var se *SerializeError
-	if !errors.As(err, &se) {
+	if _, ok := errors.AsType[*SerializeError](err); !ok {
 		t.Errorf("%v is not a *SerializeError", err)
 	}
 	for _, want := range []string{"predates the mapped f32 encoding", "go run ./cmd/prequant -quant f32", "kind1.giw"} {

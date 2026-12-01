@@ -5,7 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
 
 // P26: the Qwen3.5 image prefill runs every projection as one matmul over the prompt
@@ -31,23 +33,24 @@ func TestQwen35VL_batchedPrefillMatchesPerToken(t *testing.T) {
 	for _, L := range layouts {
 		ids := slices.Concat(slices.Repeat([]int{L.preID}, L.pre), g.InputIDs, slices.Repeat([]int{L.postID}, L.post))
 		imgPos := g.ImageStart + L.pre
-		pos, err := mropePositions(ids, imgTok, g.GridTHW, qwen35VLMerge)
+		pos, err := rope.MRoPEPositions(ids, imgTok, g.GridTHW, qwen35VLMerge)
 		if err != nil {
 			t.Fatalf("%s: %v", L.name, err)
 		}
 		prefill := func(batched bool) ([]float32, *KVCache) {
 			cache := m.NewCache(len(ids) + 8)
-			cache.mropePos = pos
-			cache.mropeDelta = mropeDelta(pos, len(ids))
+			cache.c.MRopePos = pos
+			cache.c.MRopeDelta = rope.MRoPEDelta(pos, len(ids))
 			var lg []float32
 			var err error
+			eng := m.cpuEngine()
 			if batched {
 				if !m.qwen35BatchNAnyPos(len(ids), cache) {
 					t.Fatalf("%s: the batched path is not eligible on this fixture, so the comparison would be the per-token loop against itself", L.name)
 				}
-				lg, err = m.prefillQwen35VLBatched(context.Background(), ids, feats, []ImageSpan{{Pos: imgPos, Len: g.NImageTokens}}, cache)
+				lg, err = vlprep.PrefillQwen35VLBatched(context.Background(), &eng, ids, feats, []ImageSpan{{Pos: imgPos, Len: g.NImageTokens}}, unwrapCache(cache))
 			} else {
-				lg, err = m.prefillQwen35VLPerToken(context.Background(), ids, feats, []ImageSpan{{Pos: imgPos, Len: g.NImageTokens}}, cache)
+				lg, err = vlprep.PrefillQwen35VLPerToken(context.Background(), &eng, ids, feats, []ImageSpan{{Pos: imgPos, Len: g.NImageTokens}}, unwrapCache(cache))
 			}
 			if err != nil {
 				t.Fatalf("%s (batched=%v): %v", L.name, batched, err)

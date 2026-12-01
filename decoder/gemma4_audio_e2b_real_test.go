@@ -28,6 +28,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -152,7 +153,7 @@ func TestGemma4E2BAudioFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	arch := m.w.arch
+	arch := m.w.Arch
 	hidden := arch.HiddenDim
 	if len(soft) != in.AudioLen*hidden {
 		t.Fatalf("%d soft-token values, want %d x %d", len(soft), in.AudioLen, hidden)
@@ -167,7 +168,7 @@ func TestGemma4E2BAudioFull(t *testing.T) {
 			var err error
 			if i >= apos && i < apos+in.AudioLen {
 				off := (i - apos) * hidden
-				h, err = m.runLayersFromEmbedPLE(append([]float32(nil), rows[off:off+hidden]...), pleTok, cache)
+				h, err = m.runLayersFromEmbedPLE(slices.Clone(rows[off:off+hidden]), pleTok, cache)
 			} else {
 				h, err = m.runLayers(id, cache)
 			}
@@ -180,7 +181,7 @@ func TestGemma4E2BAudioFull(t *testing.T) {
 		}
 		return last, argmaxes
 	}
-	pad := arch.gemma4.PadTokenID
+	pad := arch.Gemma4.PadTokenID
 	last, am := prefill(in.IDs, in.AudioPos, soft, pad)
 
 	prod, err := m.prefillLogitsGemma4VL(context.Background(), in.IDs, soft, in.AudioPos, in.AudioLen, m.NewCache(len(in.IDs)+1))
@@ -208,7 +209,7 @@ func TestGemma4E2BAudioFull(t *testing.T) {
 	}
 
 	// The planted defects, each alone, must fail the last-position bar.
-	scaled := append([]float32(nil), soft...)
+	scaled := slices.Clone(soft)
 	for i := range scaled {
 		scaled[i] *= float32(arch.EmbedScale)
 	}

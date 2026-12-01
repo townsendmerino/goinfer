@@ -6,18 +6,21 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"hash"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 )
 
 // programFingerprint is a SHA-256 over p's operations and parameters.
 // Two programs with the same fingerprint run the same operations with the
 // same parameters. The encoding is a reflection walk that writes each struct field's name (its `fp` tag where it has one)
 // and value (floats by their bits, slices with their length) and no type names, so renaming a type, or a field that keeps its
-// tag, leaves it unchanged, and adding a field changes it.
+// tag, leaves it unchanged, and adding a field changes it, except a field tagged `fp:"name,omitzero"`, which is left out while
+// it holds its zero value: a family's own parameter group then moves only that family's programs.
 func programFingerprint(p *layerProgram) string {
 	h := sha256.New()
 	writeValue(h, reflect.ValueOf(*p))
@@ -37,7 +40,11 @@ func writeValue(h hash.Hash, v reflect.Value) {
 		for i := range v.NumField() {
 			name := t.Field(i).Name
 			if tag := t.Field(i).Tag.Get("fp"); tag != "" {
-				name = tag
+				var opt string
+				name, opt, _ = strings.Cut(tag, ",")
+				if opt == "omitzero" && v.Field(i).IsZero() {
+					continue
+				}
 			}
 			h.Write([]byte(name))
 			h.Write([]byte{'='})
@@ -81,9 +88,9 @@ func writeValue(h hash.Hash, v reflect.Value) {
 // configExperts is the experts predicate a config alone gives: Llama 4's per-layer MoE flags, else the layers from
 // FirstKDense on of an architecture with MoE. It matches what the loaders build (Weights.hasExperts); TestProgramFingerprint_configMatchesWeights
 // holds that on every fixture present.
-func configExperts(a *Architecture) func(int) bool {
-	if a.llama4 != nil {
-		return func(l int) bool { return l < len(a.llama4.isMoE) && a.llama4.isMoE[l] }
+func configExperts(a *darch.Architecture) func(int) bool {
+	if a.Llama4 != nil {
+		return func(l int) bool { return l < len(a.Llama4.IsMoE) && a.Llama4.IsMoE[l] }
 	}
 	return func(l int) bool { return a.MoE != nil && l >= a.FirstKDense }
 }

@@ -5,13 +5,14 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_llama.go"
+    "internal/runtime/families/arch_llama.go",
+    "decoder/config/config_llama.go"
   ],
   "programs": [
     "testdata/llama-attnfa-tiny",
     "testdata/llama-tiny"
   ],
-  "deps_hash": "sha256:1ef2f59cef34eab83ea0b40e261b4f0b54b7d586cc46f300d67afd2eb8e7fe33",
+  "deps_hash": "sha256:ebfcecb4881911e5ad4b6a309f692604701c40703c90ee1ad79ea54f34b69da2",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

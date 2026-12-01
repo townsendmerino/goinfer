@@ -25,6 +25,7 @@ type pagedProfile struct {
 	p1EncNanos, p1SubNanos        int64 // phase 1 wall split: encode (Begin→dispatches) vs submit+wait (End)
 	p1CommitNanos, p1WaitNanos    int64 // phase 1 submit+wait split (GOINFER_MOE_PROF_SPLIT): commit() vs waitUntilCompleted()
 	stageWallNanos                int64 // ensureResident (pread into slots) — cross-check vs pool.stageNanos
+	p2EarlyBufs, p2EarlyExps      int64 // generic MoE: phase 2 buffers committed before their layer's staging; routed experts in them
 	idxCoordNanos                 int64 // router idx readback + prefetch + id unpack (pure host coordination)
 	p2WallNanos, p2GpuNanos       int64 // phase 2 (expert GEMVs from slots + join): wall, GPU-busy
 	p2EncNanos, p2SubNanos        int64 // phase 2 wall split: encode vs submit+wait
@@ -95,7 +96,7 @@ type gemma4MoeLayer struct {
 // from a model that declares enable_moe_block. Returns nil when the model has no gemma4 MoE layer,
 // and an error for a shape this path cannot express (so BuildResident declines → CPU fallback rather
 // than mis-running). Mirrors cuda/backend.go's isG4MoE build and its int4-width shape checks.
-func buildGemma4MoE(d *Device, m *decoder.Model, pipe func(string) Pipeline, H, nL int) (*gemma4MoeResident, error) {
+func buildGemma4MoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) Pipeline, H, nL int) (*gemma4MoeResident, error) {
 	if !m.BackendView().HasGemma4MoE() {
 		return nil, nil
 	}
@@ -153,7 +154,7 @@ func buildGemma4MoE(d *Device, m *decoder.Model, pipe func(string) Pipeline, H, 
 	// Synchronous paging: --moe-cache-slots (GOINFER_METAL_MOE_SLOTS is the deprecated fallback; metalMoESlotsRequest) keeps only N
 	// experts per layer resident and stages the routed top-k in per token. N must be >= topK (a token's own top-k must fit); N==0 or
 	// unset keeps every expert resident (the fitting path and the paged-equals-non-paged parity reference).
-	if s := metalMoESlotsRequest(m); s != "" {
+	if s := metalMoESlotsRequest(m, plan); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < b.TopK {
 			return nil, fmt.Errorf("expert-slot request %q invalid (need integer >= topK=%d)", s, b.TopK)
@@ -162,17 +163,8 @@ func buildGemma4MoE(d *Device, m *decoder.Model, pipe func(string) Pipeline, H, 
 			g.paged, g.slots = true, n
 			sc.u32s(&g.slotIdx, make([]uint32, b.TopK))
 			g.fence = newPagedFence(d, nL, b.TopK, sc)
-			for l := range nL {
-				if skipPagedInt4CheckForTest {
-					break
-				}
-				if bl, ok := m.BackendView().Layer(l).Gemma4MoEBundle(); ok && len(bl.ExpertsGateUp) > 0 {
-					_, _, ok1 := int4DirectWords(bl.ExpertsGateUp[0])
-					_, _, ok2 := int4DirectWords(bl.ExpertsDown[0])
-					if !ok1 || !ok2 {
-						return nil, errPagedExpertsNotInt4
-					}
-				}
+			if !pagedExpertsInt4(m) {
+				return nil, errPagedExpertsNotInt4
 			}
 		}
 	}
@@ -204,7 +196,7 @@ func buildGemma4MoE(d *Device, m *decoder.Model, pipe func(string) Pipeline, H, 
 // gate@0/up@inter split); the router (RouterProjScaled, f32) has routerScale·hidden^-0.5 folded into
 // its columns at build (decoder Layer(l).Gemma4MoEBundle), so the resident router is rmsnorm_nw(h) →
 // gemv_f32_f32(RouterProjScaled) — the algebraic dual of the CPU's scaled-rn · raw-proj.
-func buildGemma4MoELayer(d *Device, m *decoder.Model, b *decoder.Gemma4MoEResidentBundle, g *gemma4MoeResident) *gemma4MoeLayer {
+func buildGemma4MoELayer(d *Device, m residentModel, b *decoder.Gemma4MoEResidentBundle, g *gemma4MoeResident) *gemma4MoeLayer {
 	ml := &gemma4MoeLayer{}
 	ml.routerW = NewBufferFloatsOn(mem.LineDense, d, b.RouterProjScaled)
 	ml.routerBias = NewBufferFloatsOn(mem.LineDense, d, make([]float32, b.NE)) // zeros → sel = score (no e_score_correction_bias)
@@ -281,19 +273,15 @@ func buildGemma4MoELayer(d *Device, m *decoder.Model, b *decoder.Gemma4MoEReside
 					// buffer by slot NUMBER.
 					var wg sync.WaitGroup
 					var errGU, errD, errGS, errDS error
-					wg.Add(2)
-					go func() { defer wg.Done(); errGU = preadIntoPoolSlot(fd, pool.guW, s.slot, pool.nGuW, guOff[ei]) }()
-					go func() { defer wg.Done(); errD = preadIntoPoolSlot(fd, pool.dW, s.slot, pool.nDW, dOff[ei]) }()
+					wg.Go(func() { errGU = preadIntoPoolSlot(fd, pool.guW, s.slot, pool.nGuW, guOff[ei]) })
+					wg.Go(func() { errD = preadIntoPoolSlot(fd, pool.dW, s.slot, pool.nDW, dOff[ei]) })
 					if scalesInFile { // the scales are four more disjoint destinations' worth of the same argument
-						wg.Add(2)
-						go func() {
-							defer wg.Done()
+						wg.Go(func() {
 							errGS = preadScalesIntoPoolSlot(fd, pool.guS, s.slot, pool.nGuS, 0, gsOff[ei], 2*pool.nGuS)
-						}()
-						go func() {
-							defer wg.Done()
+						})
+						wg.Go(func() {
 							errDS = preadScalesIntoPoolSlot(fd, pool.dS, s.slot, pool.nDS, 0, dsOff[ei], 2*pool.nDS)
-						}()
+						})
 					}
 					wg.Wait()
 					for _, e := range []struct {
@@ -422,6 +410,7 @@ func (r *resident) forwardLogitsPaged(pos int, ropePos ...int) (logits []float32
 	// server.
 	defer func() {
 		if p := recover(); p != nil {
+			r.drainMoEPrefetch()
 			mem.RepanicBug(p)
 			r.recordExecErr(fmt.Errorf("metal: paged forward aborted: %v", p))
 			logits = nil

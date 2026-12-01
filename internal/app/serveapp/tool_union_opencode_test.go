@@ -3,6 +3,7 @@ package serveapp
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/chat"
@@ -13,7 +14,7 @@ import (
 func agentToolsModel(t *testing.T) *loadedModel {
 	t.Helper()
 	tk := scriptTokenizer(t)
-	lm := &loadedModel{tk: tk, vocab: tk.Size(), name: "m"} // vocab sizes the token-bytes table the masker reads
+	lm := &loadedModel{modelIdentity: modelIdentity{tk: tk, vocab: tk.Size(), name: "m"}} // vocab sizes the token-bytes table the masker reads
 	lm.tmpl = mellum21Template(t)
 	if _, _, _, _, ok := lm.tmpl.ToolCallWrapper(); !ok {
 		t.Fatal("the template has no constrainable call form: not the path under test")
@@ -83,7 +84,7 @@ func TestToolUnion_autoLeavesProseFree(t *testing.T) {
 		base[i] = float32(i%97) / 97
 	}
 	masked := func(gen []int) int {
-		l := append([]float32(nil), base...)
+		l := slices.Clone(base)
 		proc(gen, l)
 		n := 0
 		for i := range l {

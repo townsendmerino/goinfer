@@ -3,6 +3,7 @@ package decoder
 import (
 	"fmt"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 )
 
@@ -13,12 +14,12 @@ var (
 )
 
 // SequenceState returns the session's live KV sequence view under kvmgr.SequenceState.
-func (s *Session) SequenceState() KVSequenceState {
+func (s *Session) SequenceState() darch.KVSequenceState {
 	return cpuSequenceState{s: s}
 }
 
 // ResidentSequenceState returns slot's live KV sequence view under kvmgr.SequenceState.
-func (m *Model) ResidentSequenceState(slot int) KVSequenceState {
+func (m *Model) ResidentSequenceState(slot int) darch.KVSequenceState {
 	return residentSequenceState{m: m, slot: slot}
 }
 
@@ -58,7 +59,7 @@ func (c cpuSequenceState) Classes() []kvmgr.ClassRun {
 }
 
 func (c cpuSequenceState) Recurrent() bool {
-	return c.s != nil && c.s.cache != nil && c.s.cache.hasRecurrentState()
+	return c.s != nil && c.s.cache != nil && c.s.cache.c.HasRecurrentState()
 }
 
 func (c cpuSequenceState) Checkpoint() int { return 0 }
@@ -76,8 +77,8 @@ func (c cpuSequenceState) ReusablePrefix(prefix int) int {
 	if prefix < kv.Pos() && kv.holdsStateHandled(lcRewind, hInexact) {
 		return 0
 	}
-	for _, r := range kv.rings {
-		if r != nil && !kvmgr.RingTruncateExact(r.count, r.w, prefix) {
+	for _, r := range kv.c.Rings {
+		if r != nil && !kvmgr.RingTruncateExact(r.Count, r.W, prefix) {
 			return 0
 		}
 	}
@@ -94,8 +95,8 @@ func (c cpuSequenceState) Truncate(target int) bool {
 // sequenceRoot returns the kvmgr.Root describing s's CPU cache under lora.
 func (s *Session) sequenceRoot(lora *loraRuntime) kvmgr.Root {
 	r := kvmgr.Root{Adapter: kvAdapterID(lora), Precision: s.cachePrecision()}
-	if s.m != nil && s.m.w != nil && s.m.w.arch != nil {
-		a := s.m.w.arch
+	if s.m != nil && s.m.w != nil && s.m.w.Arch != nil {
+		a := s.m.w.Arch
 		r.Model = fmt.Sprintf("%s/%dx%d/%d@cpu", a.Name, a.NumLayers, a.HiddenDim, a.VocabSize)
 	}
 	return r
@@ -105,7 +106,7 @@ func (s *Session) cachePrecision() string {
 	if s == nil || s.cache == nil {
 		return "f32"
 	}
-	switch s.cache.quant {
+	switch s.cache.c.Quant {
 	case kvqF16:
 		return "f16"
 	case kvI8:
@@ -125,7 +126,7 @@ func (r residentSequenceState) inner() kvmgr.SequenceState {
 	if r.m == nil {
 		return nil
 	}
-	slots := r.m.kvSlots()
+	slots := r.m.resHost().KVSlots()
 	return slots.StateWith(
 		r.slot,
 		r.m.hasRecurrentState(),
@@ -134,7 +135,7 @@ func (r residentSequenceState) inner() kvmgr.SequenceState {
 				return 0
 			}
 			if r.slot == slots.Bound() {
-				return r.m.residentReuseFloor(prefix)
+				return r.m.resHost().ReuseFloorFor(prefix)
 			}
 			kv := r.m.resKV()
 			if kv.ReusableKVSlotAvailable() {
@@ -145,7 +146,7 @@ func (r residentSequenceState) inner() kvmgr.SequenceState {
 		func(target int) bool {
 			if target == 0 {
 				if r.slot == slots.Bound() {
-					r.m.residentForgetIDs()
+					r.m.resHost().ForgetIDs()
 				} else {
 					slots.Forget(r.slot)
 				}

@@ -1,7 +1,6 @@
 package serveapp
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 )
@@ -62,31 +61,4 @@ func (s *server) fastRoute(r *http.Request, model *string) (fast bool) {
 		tr.mu.Unlock()
 	}
 	return true
-}
-
-func (r *chatReq) applyFast() {
-	if r.ChatTemplateKwargs == nil {
-		r.ChatTemplateKwargs = map[string]json.RawMessage{}
-	} else { // the request's own map is not shared with anything else, but do not edit a caller's value in place
-		m := make(map[string]json.RawMessage, len(r.ChatTemplateKwargs)+1)
-		for k, v := range r.ChatTemplateKwargs {
-			m[k] = v
-		}
-		r.ChatTemplateKwargs = m
-	}
-	r.ChatTemplateKwargs["enable_thinking"] = json.RawMessage("false")
-	r.ThinkingTokenBudget = nil
-}
-
-func (r *responseReq) applyFast() {
-	r.Reasoning = &struct {
-		Effort string `json:"effort"`
-	}{Effort: "none"}
-}
-
-func (r *anthropicReq) applyFast() {
-	r.Thinking = &struct {
-		Type         string `json:"type"`
-		BudgetTokens int    `json:"budget_tokens"`
-	}{Type: "disabled"}
 }

@@ -9,11 +9,9 @@ import (
 	"os"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
-
-// streamDirSwapForTest writes layers 0 and 1 of a streamed directory transcode in each other's place: the planted
-// defect its byte-identity test (TestDirStream_plantedLayerSwapIsCaught) must catch. Set only through SetStreamDirSwapForTest (goinfer_testhooks).
-var streamDirSwapForTest bool
 
 // StreamTranscodeDir is StreamTranscodeGGUF for a safetensors model DIRECTORY: it writes a .giw weights body (the GINFW
 // serialization + trailing CRC) to out, loading ONE layer at a time and the embedding a row at a time, so peak memory is
@@ -34,7 +32,7 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	if q == quantInt4Mix || q == quantQ4K {
 		return 0, fmt.Errorf("decoder: %s is GGUF-only (got safetensors %s)", quant, dir)
 	}
-	if q.half16() {
+	if q.Half16() {
 		return 0, fmt.Errorf("decoder: quant %q has no bundle form (a CPU-path load mode)", quant)
 	}
 	cfg, err := loadConfig(os.DirFS(dir), "config.json")
@@ -50,7 +48,7 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	if err != nil {
 		return 0, err
 	}
-	if serr := canSerialize(arch); serr != nil {
+	if serr := giwcodec.CanSerialize(arch); serr != nil {
 		return 0, serr
 	}
 	st, err := openCheckpointMmap(dir)
@@ -60,14 +58,15 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	defer st.Close()
 	// needCanonical=true: the writer chooses what to emit from canonical bytes in RAM, per layer, exactly as
 	// StreamTranscodeGGUF builds them. With a sink the build keeps nothing else in RAM (repackForDecode).
-	wr := &giwWriter{sink: out, target: target, layerBudget: streamLayerBudget()}
-	if _, err := buildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, wr, id, nil); err != nil {
-		return wr.n, err
+	h := wbuildHooks(wbuild.LoadSeamsOf(ctx))
+	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx), h)
+	if _, err := wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, &wr.StreamWriter, id, nil, h); err != nil {
+		return wr.N, err
 	}
 	var crc [4]byte
-	binary.LittleEndian.PutUint32(crc[:], wr.crc)
+	binary.LittleEndian.PutUint32(crc[:], wr.CRC)
 	if _, err := out.Write(crc[:]); err != nil {
-		return wr.n, err
+		return wr.N, err
 	}
-	return wr.n + 4, nil
+	return wr.N + 4, nil
 }

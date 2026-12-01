@@ -9,7 +9,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -85,26 +84,6 @@ func (p *pullState) release() {
 	p.mu.Lock()
 	p.running = false
 	p.mu.Unlock()
-}
-
-// sameOrigin refuses a cross-origin request, the same guard demo/agent's web app uses for its own mutating routes
-// (demo/agent/cmd/agent-web/main.go). The routes it wraps act (pull triggers a caller-named multi-gigabyte download), and on the key-free
-// loopback default (requireAuth is a no-op when -api-key is unset) nothing else protects them: any page open in the same
-// browser can send a cross-origin POST (browsers block reading the response, not sending the request). A browser's own
-// fetch()/XHR from the web UI's page always carries a same-origin Origin header; a cross-origin POST carries a foreign one
-// (refused here) or, for a plain form post from outside a browser, none at all, which is why this only checks an Origin header
-// that IS present rather than requiring one.
-func sameOrigin(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if o := r.Header.Get("Origin"); o != "" {
-			u, err := url.Parse(o)
-			if err != nil || u.Host != r.Host {
-				writeErr(w, http.StatusForbidden, "cross-origin request refused")
-				return
-			}
-		}
-		h(w, r)
-	}
 }
 
 // webUICSP is the page's content policy: everything it loads comes from this server, so that markup which somehow reached
@@ -634,6 +613,7 @@ func (s *server) handleWebLoad(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
+	sw := newSSEWriter(w, flusher)
 	send := func(event string, payload any) {
 		if r.Context().Err() != nil {
 			return // the tab went away; the load carries on regardless (below)
@@ -642,8 +622,7 @@ func (s *server) handleWebLoad(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
-		flusher.Flush()
+		_ = sw.Frame("event: %s\ndata: %s\n\n", event, b)
 	}
 	send("start", map[string]any{"name": name})
 
@@ -758,7 +737,7 @@ func (s *server) unloadSuggestion(err error) string {
 		if lm.model == nil {
 			continue
 		}
-		b := lm.mdl().ResidentWeightBytes() + lm.mdl().ExtraResidentBytes()
+		b := lm.model.ResidentWeightBytes() + lm.model.ExtraResidentBytes()
 		if b > biggestBytes {
 			biggest, biggestBytes = name, b
 		}

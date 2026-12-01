@@ -4,6 +4,7 @@ package metal
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestGemma4_26B_pagingWidthConsistency(t *testing.T) {
 			t.Fatalf("load N=%d: %v", slots, err)
 		}
 		defer m.Close()
-		r, err := buildResident(m)
+		r, err := buildResident(m, metalCtxPlan{})
 		if err != nil {
 			t.Fatalf("BuildResident N=%d: %v", slots, err)
 		}
@@ -45,7 +46,7 @@ func TestGemma4_26B_pagingWidthConsistency(t *testing.T) {
 		}
 		out := make([][]float32, len(prompt))
 		for i, tok := range prompt {
-			out[i] = append([]float32(nil), r.ForwardEmb(m.EmbedResidentForTest(tok), i)...)
+			out[i] = slices.Clone(r.ForwardEmb(m.EmbedResidentForTest(tok), i))
 		}
 		return out
 	}

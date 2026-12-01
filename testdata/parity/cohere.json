@@ -5,12 +5,13 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_cohere.go"
+    "internal/runtime/families/arch_cohere.go",
+    "decoder/config/config_cohere.go"
   ],
   "programs": [
     "testdata/cohere-tiny"
   ],
-  "deps_hash": "sha256:ab82166936fe3a6f6e61adad2ece609ba000a184fba2622198fa117fcbc783fb",
+  "deps_hash": "sha256:22c312d5e2e8c897e88ee15e93778abcf08bcb57d7b30ee350ccf5693ca76dd8",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

@@ -5,12 +5,13 @@
     "quant"
   ],
   "own": [
-    "decoder/arch_mistral3.go"
+    "internal/runtime/families/arch_mistral3.go",
+    "decoder/config/config_llama.go"
   ],
   "programs": [
     "testdata/ministral3-tiny"
   ],
-  "deps_hash": "sha256:1494f5275daf8ea1a6d9a5c0f77938b7df5c6858801238681da31e2d20a46fc7",
+  "deps_hash": "sha256:4da7e055f8eea940a531222c0d5f9432709f77ffbf894fca1c7eeb5d7e1e4038",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

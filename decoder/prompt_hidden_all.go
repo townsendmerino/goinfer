@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync/atomic"
 )
 
@@ -20,14 +21,14 @@ import (
 //   - a family on the generic batched path (canBatchN): runLayersFromEmbedN, whose last step applies the final norm to each row;
 //   - Qwen3.5 (qwen35BatchN): runLayersQwen35N, which returns the post-final-norm rows;
 //   - everything else, and K == 1: one runLayers per token in a fresh cache, then the final norm on a copy of each row (h aliases the
-//     decode scratch and normalize mutates in place).
+//     decode scratch and cpuengine.Normalize mutates in place).
 //
 // Memory is K x HiddenDim f32 (a 4K-token prompt on a 5120-wide model is about 84 MB), on top of the K x HiddenDim activations the forward
 // itself holds; the length bound is checkHiddenIDs's. The rows are the caller's to keep or modify. ctx is checked once per layer (the
 // Qwen3.5 batched path) or per token (the sequential path), so a long prompt can be abandoned.
 //
 // The batched paths are bounded against the sequential one by TestPromptHiddenAll_batchedMatchesSequential; they are not claimed bit-identical,
-// since a batched matmul may reduce in another order than its matvec.
+// since a batched cpuengine.Matmul may reduce in another order than its matvec.
 func (m *Model) PromptHiddenAll(ctx context.Context, prompt []int) ([][]float32, error) {
 	parent := ctx
 	ctx, done, err := m.enterCall(ctx)
@@ -47,7 +48,7 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 	if err := m.checkHiddenIDs("decoder.PromptHiddenAll", prompt); err != nil {
 		return nil, err
 	}
-	a := m.w.arch
+	a := m.w.Arch
 	if canStep(m.resident, stepBatch{Pass: passRows, Emb: stepProbe, Out: outEveryResidual}) && m.tryClaimResident() {
 		rows, err := m.residualAllResident(ctx, prompt)
 		atomic.StoreInt32(&m.resBusy, 0)
@@ -60,7 +61,8 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 	}
 	if m.canBatchN(len(prompt)) {
 		cache := m.NewCache(len(prompt))
-		hN, err := m.runLayersFromEmbedN(ctx, m.embedN(prompt), cache, false) // never fast: exact HF parity is the point
+		e := m.cpuEngine()
+		hN, err := e.RunLayersFromEmbedN(ctx, e.EmbedN(prompt), m.cpuCache(cache), false) // never fast: exact HF parity is the point
 		if err != nil {
 			return nil, err
 		}
@@ -80,8 +82,8 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 // residualAllResident is PromptHiddenAll's resident path: embed on the host (the embedding the plain resident forward uses), hand the sequence to the backend, and apply the
 // final norm to each returned residual row in f32. The caller holds the resident claim.
 func (m *Model) residualAllResident(ctx context.Context, ids []int) ([][]float32, error) {
-	a := m.w.arch
-	m.residentForgetScratch()
+	a := m.w.Arch
+	m.resHost().ForgetScratch()
 	embs := make([][]float32, len(ids))
 	for i, id := range ids {
 		embs[i] = m.embedResident(id)
@@ -106,7 +108,7 @@ func (m *Model) residualAllResident(ctx context.Context, ids []int) ([][]float32
 // promptHiddenAllSequential is PromptHiddenAll's per-token path (the one PromptHidden's fallback is), callable directly so a test can
 // bound the batched paths against it.
 func (m *Model) promptHiddenAllSequential(ctx context.Context, prompt []int) ([][]float32, error) {
-	a := m.w.arch
+	a := m.w.Arch
 	cache := m.NewCache(len(prompt))
 	out := make([][]float32, len(prompt))
 	for i, id := range prompt {
@@ -117,8 +119,8 @@ func (m *Model) promptHiddenAllSequential(ctx context.Context, prompt []int) ([]
 		if err != nil {
 			return nil, err
 		}
-		// Copy before normalizing: h aliases the decode scratch and normalize mutates in place.
-		row := append([]float32(nil), h[:a.HiddenDim]...)
+		// Copy before normalizing: h aliases the decode scratch and cpuengine.Normalize mutates in place.
+		row := slices.Clone(h[:a.HiddenDim])
 		m.finalNorm(row)
 		out[i] = row
 	}
@@ -150,7 +152,7 @@ func (m *Model) OutputEmbeddingRow(id int, dst []float32) error {
 
 // outputEmbeddingRow is OutputEmbeddingRow without the lifecycle guard (lifecycle.go).
 func (m *Model) outputEmbeddingRow(id int, dst []float32) error {
-	a := m.w.arch
+	a := m.w.Arch
 	if id < 0 || id >= a.VocabSize {
 		return fmt.Errorf("decoder.OutputEmbeddingRow: token id %d outside the vocabulary [0, %d)", id, a.VocabSize)
 	}
@@ -166,4 +168,4 @@ func (m *Model) outputEmbeddingRow(id int, dst []float32) error {
 }
 
 // HiddenSize is the model's hidden width (the width PromptHiddenAll rows and OutputEmbeddingRow rows have).
-func (m *Model) HiddenSize() int { return m.w.arch.HiddenDim }
+func (m *Model) HiddenSize() int { return m.w.Arch.HiddenDim }
