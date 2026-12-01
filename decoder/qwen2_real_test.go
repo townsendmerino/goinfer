@@ -1,9 +1,10 @@
 //go:build realckpt
 
 // Real-model gate for Qwen2.5-0.5B (qwen2, dense): the safetensors loader + qwen2 forward on actual released weights. 0.5B
-// fits an f32 forward in RAM, so Options{} ⇒ quantNone and the gate is a TIGHT cosine vs the HF f32 golden (argmax + greedy
-// continuation + cosine ≥ 0.9999), not the int8-vs-bf16 of the larger families. Verifies the qwen2 axis on real weights:
-// GQA + QKV-bias + full rotary. Fixture: scripts/pin_qwen2_real.py. This is the real-oracle emit gate that moves qwen2
+// fits an f32 forward in RAM, so Options{} ⇒ quantNone and the gate is a TIGHT cosine vs the reference golden (argmax + greedy
+// continuation + cosine ≥ 0.9999), not the int8-vs-bf16 of the larger families. The golden comes from refforward, a
+// float64 reference forward that shares no code with goinfer and is anchored to HF transformers. Verifies the qwen2 axis on real weights:
+// GQA + QKV-bias + full rotary. Fixture: scripts/pin_qwen2_real.sh. This is the real-oracle emit gate that moves qwen2
 // pending → validated in the parity manifest (batched-prefill coverage: qwen2 is canBatchN-batchable).
 //
 //	go test -tags realckpt ./decoder/ -run TestQwen2Real -v -timeout 20m
@@ -32,7 +33,7 @@ func TestQwen2Real_gate(t *testing.T) {
 	const golden = "../testdata/qwen2_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen2_real.py", err)
+		t.Skipf("no golden (%v) — run scripts/pin_qwen2_real.sh", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -91,5 +92,5 @@ func TestQwen2Real_gate(t *testing.T) {
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped if any check
 	// above failed). f32 vs f32 → the tightest oracle; argmax + continuation exact when green.
-	emitParityRow(t, "qwen2", "full-forward-oracle", "HF f32 (Qwen2.5-0.5B)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "qwen2", "full-forward-oracle", "refforward v0.1.0 f64 (Qwen2.5-0.5B)", 100.0, float64(cos), float64(cos))
 }
