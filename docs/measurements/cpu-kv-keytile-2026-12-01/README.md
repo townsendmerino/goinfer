@@ -104,7 +104,7 @@ registered, and it is reported that way.
 - Phi-3 is 1.109× faster, bit-identical, and fails memory by 0.7 points while that is diagnosed.
 - Adoption across every K reader is his call.
 
-## T3's memory: diagnosis, and T3b registered, 2026-12-01 12:30 PST, before any T3b cell
+## T3's memory: diagnosis, and T3b registered, 2026-12-01 12:23 PST, before any T3b cell
 
 **Read from the box (no timing).** T3's extra RSS is systematic: every B cell sits above every A cell (B 8.14–8.39 GB, A 7.86–8.13
 GB). The B cell read about 24,600 more minor faults than the A cell beside it, about 96 MB at 4 KiB.
