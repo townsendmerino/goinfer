@@ -1,0 +1,312 @@
+KS0 window 1 start 2026-12-01T08:15:58-08:00 host=nobara-pc cpu=AMD Ryzen 9 5900XT 16-Core Processor kernel=7.3.4-202.nobara.fc44.x86_64 gov=powersave driver=amd-pstate-epp thp=[always] madvise never smt=on goinfer=1b575c668 aikit=1945a06
+microcode	: 0xa201213
+CELL a1-spread start=2026-12-01T08:15:58-08:00 load=0.49/2.06/4.40 memavail_mb=60865 temps=Tctl:+43.9°C Tccd1:+38.2°C Tccd2:+41.5°C 
+sink 0
+config \ threads                         1       2       4       6       8      12      16      24      32   (GB/s, median of 7, 2 GiB read)
+contiguous slice/thread               45.6    54.3    54.4    53.1    52.7    49.2    50.8    47.6    49.0
+contiguous slice + prefetch 512B      48.3    55.2    53.8    53.9    53.2    49.8    50.8    46.3    49.3
+64 KiB chunks round-robin             45.3    53.2    53.5    52.8    53.1    49.1    50.8    47.5    49.0
+4 KiB chunks round-robin              45.7    35.3    44.4    50.6    49.7    49.7    51.4    42.8    44.8
+1 KiB chunks round-robin              45.5    31.9    34.8    50.7    52.2    46.4    52.2    47.9    48.1
+~row-sized 960 B chunks (RR)          45.5    32.2    34.9    50.6    52.3    49.7    48.0    44.4    46.9
+CELL a1-packed start=2026-12-01T08:17:36-08:00 load=0.93/2.03/4.17 memavail_mb=60873 temps=Tctl:+41.1°C Tccd1:+36.5°C Tccd2:+41.0°C 
+sink 0
+config \ threads                         1       2       4       6       8      12      16      24      32   (GB/s, median of 7, 2 GiB read)
+contiguous slice/thread               45.6    50.8    49.3    47.3    45.5    43.1    43.4    47.5    49.2
+contiguous slice + prefetch 512B      48.4    50.8    49.2    47.8    43.9    44.2    43.9    48.1    49.3
+64 KiB chunks round-robin             45.7    49.3    49.5    48.3    43.5    43.8    43.8    47.9    48.8
+4 KiB chunks round-robin              45.6    36.2    53.7    52.5    48.3    42.2    38.2    44.3    44.0
+1 KiB chunks round-robin              44.1    25.6    50.6    55.6    50.1    45.8    44.8    47.8    48.2
+~row-sized 960 B chunks (RR)          45.5    25.2    50.5    54.3    40.5    45.3    44.7    47.6    47.6
+CELL a2-int8probe start=2026-12-01T08:19:24-08:00 load=0.89/1.92/3.91 memavail_mb=60845 temps=Tctl:+42.1°C Tccd1:+36.2°C Tccd2:+41.0°C 
+VPMADDWD ymm (16 MAC)      9.64 G insn/s  154.2 GMAC/s
+VPMADDUBSW ymm (32 MAC)    9.61 G insn/s  307.7 GMAC/s
+CELL a2-roofline start=2026-12-01T08:19:28-08:00 load=0.90/1.90/3.90 memavail_mb=60813 temps=Tctl:+51.9°C Tccd1:+44.0°C Tccd2:+46.5°C 
+roofline census — 1945a06 — Linux/x86_64 — 3 passes at 300ms
+measuring the roofs…
+  fma 155.2 GFLOP/s (implies 4.85 GHz)   int8 154.2 GMAC/s   stream 44.0 GB/s (resident 105.9, cross-check passed)
+  [pass 1/3, row 1, 2s] f32/MatmulBT_M1/resident  1186 ns/op
+  [pass 1/3, row 2, 2s] f32/MatmulBT_M1/streamed  3.126e+06 ns/op
+  [pass 1/3, row 3, 2s] f32/MatmulBT_M32/resident  2.088e+04 ns/op
+  [pass 1/3, row 4, 3s] f32/MatmulBT_M32/streamed  2.81e+07 ns/op
+  [pass 1/3, row 5, 3s] f32/MatmulBTQ8Into_M1/resident  1.085e+04 ns/op
+  [pass 1/3, row 6, 4s] f32/MatmulBTQ8Into_M1/streamed  9.587e+06 ns/op
+  [pass 1/3, row 7, 4s] int8/MatmulBTW8A8Into_M1/resident  4190 ns/op
+  [pass 1/3, row 8, 5s] int8/MatmulBTW8A8Into_M1/streamed  4.04e+06 ns/op
+  [pass 1/3, row 9, 5s] int8/MatmulBTW8A8Into_M32/resident  7.873e+04 ns/op
+  [pass 1/3, row 10, 5s] int8/MatmulBTW8A8Into_M32/streamed  5.924e+07 ns/op
+  [pass 1/3, row 11, 6s] int8/MatmulBTW4A8F16Into_M1/resident  1.541e+04 ns/op
+  [pass 1/3, row 12, 6s] int8/MatmulBTW4A8F16Into_M1/streamed  1.239e+07 ns/op
+  [pass 1/3, row 13, 7s] int8/WeightMat.int4_M1/resident  1.325e+04 ns/op
+  [pass 1/3, row 14, 7s] int8/WeightMat.int4_M1/streamed  1.197e+07 ns/op
+  [pass 1/3, row 15, 7s] int8/WeightMat.int4_M32/resident  2.442e+05 ns/op
+  [pass 1/3, row 16, 8s] int8/WeightMat.int4_M32/streamed  2.259e+08 ns/op
+  [pass 1/3, row 17, 8s] int8/WeightMat.q4k_M1/resident  1.178e+04 ns/op
+  [pass 1/3, row 18, 9s] int8/WeightMat.q4k_M1/streamed  5.611e+06 ns/op
+  [pass 1/3, row 19, 10s] int8/WeightMat.q5k_M1/resident  1.051e+04 ns/op
+  [pass 1/3, row 20, 10s] int8/WeightMat.q5k_M1/streamed  6.005e+06 ns/op
+  [pass 1/3, row 21, 11s] int8/WeightMat.q6k_M1/resident  9170 ns/op
+  [pass 1/3, row 22, 11s] int8/WeightMat.q6k_M1/streamed  5.545e+06 ns/op
+  [pass 1/3, row 23, 12s] f64/MatmulQKAcc64/resident  4520 ns/op
+  [pass 1/3, row 24, 12s] f64/MatmulQKAcc64/streamed  1.28e+07 ns/op
+  [pass 1/3, row 25, 13s] f64/MatmulAVAcc64/resident  1385 ns/op
+  [pass 1/3, row 26, 13s] f64/MatmulAVAcc64/streamed  4.474e+06 ns/op
+  [pass 1/3, row 27, 13s] f64/MatmulQKAcc64F16/resident  1.073e+04 ns/op
+  [pass 1/3, row 28, 14s] f64/MatmulQKAcc64F16/streamed  1.569e+07 ns/op
+  [pass 1/3, row 29, 15s] f64/MatmulAVAcc64F16/resident  5482 ns/op
+  [pass 1/3, row 30, 15s] f64/MatmulAVAcc64F16/streamed  9.986e+06 ns/op
+  [pass 1/3, row 31, 16s] f64/MatmulQKAcc64Group_G4/resident  1.001e+05 ns/op
+  [pass 1/3, row 32, 16s] f64/MatmulQKAcc64Group_G4/streamed  1.008e+08 ns/op
+  [pass 1/3, row 33, 16s] f64/MatmulAVAcc64Group_G4/resident  1.12e+05 ns/op
+  [pass 1/3, row 34, 17s] f64/MatmulAVAcc64Group_G4/streamed  1.143e+08 ns/op
+  [pass 1/3, row 35, 17s] f32/AttendTileFused/resident  3.626e+05 ns/op
+  [pass 1/3, row 36, 18s] f32/AttendTileFusedContractExp/resident  1.837e+05 ns/op
+  [pass 1/3, row 37, 18s] stream/SoftmaxRowContractInto/resident  7.26e+04 ns/op
+  [pass 1/3, row 38, 18s] stream/SoftmaxRowContractInto/streamed  7.688e+07 ns/op
+  [pass 1/3, row 39, 19s] stream/SiLUContractInto/resident  5.235e+04 ns/op
+  [pass 1/3, row 40, 19s] stream/SiLUContractInto/streamed  5.39e+07 ns/op
+  [pass 1/3, row 41, 20s] stream/GELUContractInto/resident  6.378e+04 ns/op
+  [pass 1/3, row 42, 20s] stream/GELUContractInto/streamed  6.452e+07 ns/op
+  [pass 1/3, row 43, 20s] stream/QuantizeRowInt8/resident  4909 ns/op
+  [pass 1/3, row 44, 21s] stream/QuantizeRowInt8/streamed  8.413e+06 ns/op
+  [pass 1/3, row 45, 21s] stream/F16ToF32Slice/resident  2820 ns/op
+  [pass 1/3, row 46, 22s] stream/F16ToF32Slice/streamed  1.49e+07 ns/op
+  [pass 1/3, row 47, 22s] stream/F32ToF16Slice/resident  6.17e+04 ns/op
+  [pass 1/3, row 48, 23s] stream/F32ToF16Slice/streamed  6.323e+07 ns/op
+  [pass 1/3, row 49, 23s] stream/DequantizeRowsInt8Into/resident  6033 ns/op
+  [pass 1/3, row 50, 24s] stream/DequantizeRowsInt8Into/streamed  2.863e+07 ns/op
+  [pass 1/3, row 51, 24s] stream/HammingRows/resident  6883 ns/op
+  [pass 1/3, row 52, 25s] stream/HammingRows/streamed  7.226e+06 ns/op
+  [pass 2/3, row 1/52, 25s] f32/MatmulBT_M1/resident  1175 ns/op
+  [pass 2/3, row 2/52, 25s] f32/MatmulBT_M1/streamed  3.13e+06 ns/op
+  [pass 2/3, row 3/52, 26s] f32/MatmulBT_M32/resident  2.149e+04 ns/op
+  [pass 2/3, row 4/52, 26s] f32/MatmulBT_M32/streamed  2.766e+07 ns/op
+  [pass 2/3, row 5/52, 27s] f32/MatmulBTQ8Into_M1/resident  1.091e+04 ns/op
+  [pass 2/3, row 6/52, 27s] f32/MatmulBTQ8Into_M1/streamed  1.118e+07 ns/op
+  [pass 2/3, row 7/52, 28s] int8/MatmulBTW8A8Into_M1/resident  4202 ns/op
+  [pass 2/3, row 8/52, 28s] int8/MatmulBTW8A8Into_M1/streamed  3.955e+06 ns/op
+  [pass 2/3, row 9/52, 28s] int8/MatmulBTW8A8Into_M32/resident  7.88e+04 ns/op
+  [pass 2/3, row 10/52, 29s] int8/MatmulBTW8A8Into_M32/streamed  5.938e+07 ns/op
+  [pass 2/3, row 11/52, 29s] int8/MatmulBTW4A8F16Into_M1/resident  1.533e+04 ns/op
+  [pass 2/3, row 12/52, 30s] int8/MatmulBTW4A8F16Into_M1/streamed  1.237e+07 ns/op
+  [pass 2/3, row 13/52, 30s] int8/WeightMat.int4_M1/resident  1.321e+04 ns/op
+  [pass 2/3, row 14/52, 31s] int8/WeightMat.int4_M1/streamed  1.183e+07 ns/op
+  [pass 2/3, row 15/52, 31s] int8/WeightMat.int4_M32/resident  2.445e+05 ns/op
+  [pass 2/3, row 16/52, 31s] int8/WeightMat.int4_M32/streamed  2.241e+08 ns/op
+  [pass 2/3, row 17/52, 32s] int8/WeightMat.q4k_M1/resident  1.182e+04 ns/op
+  [pass 2/3, row 18/52, 33s] int8/WeightMat.q4k_M1/streamed  5.738e+06 ns/op
+  [pass 2/3, row 19/52, 33s] int8/WeightMat.q5k_M1/resident  1.062e+04 ns/op
+  [pass 2/3, row 20/52, 34s] int8/WeightMat.q5k_M1/streamed  5.991e+06 ns/op
+  [pass 2/3, row 21/52, 34s] int8/WeightMat.q6k_M1/resident  9196 ns/op
+  [pass 2/3, row 22/52, 35s] int8/WeightMat.q6k_M1/streamed  5.461e+06 ns/op
+  [pass 2/3, row 23/52, 35s] f64/MatmulQKAcc64/resident  4455 ns/op
+  [pass 2/3, row 24/52, 36s] f64/MatmulQKAcc64/streamed  1.273e+07 ns/op
+  [pass 2/3, row 25/52, 36s] f64/MatmulAVAcc64/resident  1420 ns/op
+  [pass 2/3, row 26/52, 37s] f64/MatmulAVAcc64/streamed  4.505e+06 ns/op
+  [pass 2/3, row 27/52, 37s] f64/MatmulQKAcc64F16/resident  1.078e+04 ns/op
+  [pass 2/3, row 28/52, 38s] f64/MatmulQKAcc64F16/streamed  1.594e+07 ns/op
+  [pass 2/3, row 29/52, 38s] f64/MatmulAVAcc64F16/resident  5484 ns/op
+  [pass 2/3, row 30/52, 39s] f64/MatmulAVAcc64F16/streamed  1.005e+07 ns/op
+  [pass 2/3, row 31/52, 39s] f64/MatmulQKAcc64Group_G4/resident  9.956e+04 ns/op
+  [pass 2/3, row 32/52, 40s] f64/MatmulQKAcc64Group_G4/streamed  1.007e+08 ns/op
+  [pass 2/3, row 33/52, 40s] f64/MatmulAVAcc64Group_G4/resident  1.119e+05 ns/op
+  [pass 2/3, row 34/52, 40s] f64/MatmulAVAcc64Group_G4/streamed  1.144e+08 ns/op
+  [pass 2/3, row 35/52, 41s] f32/AttendTileFused/resident  3.611e+05 ns/op
+  [pass 2/3, row 36/52, 41s] f32/AttendTileFusedContractExp/resident  1.828e+05 ns/op
+  [pass 2/3, row 37/52, 41s] stream/SoftmaxRowContractInto/resident  7.201e+04 ns/op
+  [pass 2/3, row 38/52, 42s] stream/SoftmaxRowContractInto/streamed  7.713e+07 ns/op
+  [pass 2/3, row 39/52, 42s] stream/SiLUContractInto/resident  5.245e+04 ns/op
+  [pass 2/3, row 40/52, 43s] stream/SiLUContractInto/streamed  5.406e+07 ns/op
+  [pass 2/3, row 41/52, 43s] stream/GELUContractInto/resident  6.336e+04 ns/op
+  [pass 2/3, row 42/52, 44s] stream/GELUContractInto/streamed  6.461e+07 ns/op
+  [pass 2/3, row 43/52, 44s] stream/QuantizeRowInt8/resident  4900 ns/op
+  [pass 2/3, row 44/52, 44s] stream/QuantizeRowInt8/streamed  8.353e+06 ns/op
+  [pass 2/3, row 45/52, 45s] stream/F16ToF32Slice/resident  2849 ns/op
+  [pass 2/3, row 46/52, 46s] stream/F16ToF32Slice/streamed  1.497e+07 ns/op
+  [pass 2/3, row 47/52, 46s] stream/F32ToF16Slice/resident  6.143e+04 ns/op
+  [pass 2/3, row 48/52, 46s] stream/F32ToF16Slice/streamed  6.323e+07 ns/op
+  [pass 2/3, row 49/52, 47s] stream/DequantizeRowsInt8Into/resident  6011 ns/op
+  [pass 2/3, row 50/52, 47s] stream/DequantizeRowsInt8Into/streamed  2.862e+07 ns/op
+  [pass 2/3, row 51/52, 48s] stream/HammingRows/resident  6845 ns/op
+  [pass 2/3, row 52/52, 48s] stream/HammingRows/streamed  7.21e+06 ns/op
+  [pass 3/3, row 1/52, 48s] f32/MatmulBT_M1/resident  1186 ns/op
+  [pass 3/3, row 2/52, 49s] f32/MatmulBT_M1/streamed  3.08e+06 ns/op
+  [pass 3/3, row 3/52, 49s] f32/MatmulBT_M32/resident  2.168e+04 ns/op
+  [pass 3/3, row 4/52, 50s] f32/MatmulBT_M32/streamed  2.766e+07 ns/op
+  [pass 3/3, row 5/52, 50s] f32/MatmulBTQ8Into_M1/resident  1.092e+04 ns/op
+  [pass 3/3, row 6/52, 51s] f32/MatmulBTQ8Into_M1/streamed  9.664e+06 ns/op
+  [pass 3/3, row 7/52, 51s] int8/MatmulBTW8A8Into_M1/resident  4263 ns/op
+  [pass 3/3, row 8/52, 51s] int8/MatmulBTW8A8Into_M1/streamed  4.004e+06 ns/op
+  [pass 3/3, row 9/52, 52s] int8/MatmulBTW8A8Into_M32/resident  7.914e+04 ns/op
+  [pass 3/3, row 10/52, 52s] int8/MatmulBTW8A8Into_M32/streamed  6.011e+07 ns/op
+  [pass 3/3, row 11/52, 53s] int8/MatmulBTW4A8F16Into_M1/resident  1.542e+04 ns/op
+  [pass 3/3, row 12/52, 53s] int8/MatmulBTW4A8F16Into_M1/streamed  1.238e+07 ns/op
+  [pass 3/3, row 13/52, 53s] int8/WeightMat.int4_M1/resident  1.338e+04 ns/op
+  [pass 3/3, row 14/52, 54s] int8/WeightMat.int4_M1/streamed  1.182e+07 ns/op
+  [pass 3/3, row 15/52, 54s] int8/WeightMat.int4_M32/resident  2.47e+05 ns/op
+  [pass 3/3, row 16/52, 55s] int8/WeightMat.int4_M32/streamed  2.254e+08 ns/op
+  [pass 3/3, row 17/52, 55s] int8/WeightMat.q4k_M1/resident  1.182e+04 ns/op
+  [pass 3/3, row 18/52, 56s] int8/WeightMat.q4k_M1/streamed  5.675e+06 ns/op
+  [pass 3/3, row 19/52, 56s] int8/WeightMat.q5k_M1/resident  1.055e+04 ns/op
+  [pass 3/3, row 20/52, 57s] int8/WeightMat.q5k_M1/streamed  5.924e+06 ns/op
+  [pass 3/3, row 21/52, 57s] int8/WeightMat.q6k_M1/resident  9121 ns/op
+  [pass 3/3, row 22/52, 58s] int8/WeightMat.q6k_M1/streamed  5.517e+06 ns/op
+  [pass 3/3, row 23/52, 59s] f64/MatmulQKAcc64/resident  4455 ns/op
+  [pass 3/3, row 24/52, 59s] f64/MatmulQKAcc64/streamed  1.264e+07 ns/op
+  [pass 3/3, row 25/52, 59s] f64/MatmulAVAcc64/resident  1412 ns/op
+  [pass 3/3, row 26/52, 1m0s] f64/MatmulAVAcc64/streamed  4.594e+06 ns/op
+  [pass 3/3, row 27/52, 1m0s] f64/MatmulQKAcc64F16/resident  1.077e+04 ns/op
+  [pass 3/3, row 28/52, 1m1s] f64/MatmulQKAcc64F16/streamed  1.6e+07 ns/op
+  [pass 3/3, row 29/52, 1m1s] f64/MatmulAVAcc64F16/resident  5488 ns/op
+  [pass 3/3, row 30/52, 1m2s] f64/MatmulAVAcc64F16/streamed  1.018e+07 ns/op
+  [pass 3/3, row 31/52, 1m2s] f64/MatmulQKAcc64Group_G4/resident  1.003e+05 ns/op
+  [pass 3/3, row 32/52, 1m3s] f64/MatmulQKAcc64Group_G4/streamed  1.009e+08 ns/op
+  [pass 3/3, row 33/52, 1m3s] f64/MatmulAVAcc64Group_G4/resident  1.146e+05 ns/op
+  [pass 3/3, row 34/52, 1m4s] f64/MatmulAVAcc64Group_G4/streamed  1.146e+08 ns/op
+  [pass 3/3, row 35/52, 1m4s] f32/AttendTileFused/resident  3.612e+05 ns/op
+  [pass 3/3, row 36/52, 1m5s] f32/AttendTileFusedContractExp/resident  1.834e+05 ns/op
+  [pass 3/3, row 37/52, 1m5s] stream/SoftmaxRowContractInto/resident  7.195e+04 ns/op
+  [pass 3/3, row 38/52, 1m5s] stream/SoftmaxRowContractInto/streamed  7.68e+07 ns/op
+  [pass 3/3, row 39/52, 1m6s] stream/SiLUContractInto/resident  5.205e+04 ns/op
+  [pass 3/3, row 40/52, 1m6s] stream/SiLUContractInto/streamed  5.394e+07 ns/op
+  [pass 3/3, row 41/52, 1m7s] stream/GELUContractInto/resident  6.321e+04 ns/op
+  [pass 3/3, row 42/52, 1m7s] stream/GELUContractInto/streamed  6.449e+07 ns/op
+  [pass 3/3, row 43/52, 1m7s] stream/QuantizeRowInt8/resident  4849 ns/op
+  [pass 3/3, row 44/52, 1m8s] stream/QuantizeRowInt8/streamed  8.418e+06 ns/op
+  [pass 3/3, row 45/52, 1m8s] stream/F16ToF32Slice/resident  2765 ns/op
+  [pass 3/3, row 46/52, 1m9s] stream/F16ToF32Slice/streamed  1.493e+07 ns/op
+  [pass 3/3, row 47/52, 1m9s] stream/F32ToF16Slice/resident  6.166e+04 ns/op
+  [pass 3/3, row 48/52, 1m10s] stream/F32ToF16Slice/streamed  6.302e+07 ns/op
+  [pass 3/3, row 49/52, 1m10s] stream/DequantizeRowsInt8Into/resident  5908 ns/op
+  [pass 3/3, row 50/52, 1m11s] stream/DequantizeRowsInt8Into/streamed  2.856e+07 ns/op
+  [pass 3/3, row 51/52, 1m11s] stream/HammingRows/resident  6861 ns/op
+  [pass 3/3, row 52/52, 1m12s] stream/HammingRows/streamed  7.177e+06 ns/op
+wrote /home/francis/goinfer-bench/ks/aikit-ks-lead-ks0/docs/bench-records/roofline-amd-ryzen-9-5900xt-16-core-processor-2026-12-01.md (1m12s)
+VERDICT: PASS — 52 rows against the roofs: 20 laggards, 1 parked
+CELL a3-0.5B start=2026-12-01T08:20:59-08:00 load=0.90/1.70/3.65 memavail_mb=60864 temps=Tctl:+45.1°C Tccd1:+36.5°C Tccd2:+41.5°C 
+=== RUN   TestKS0_decodeAttribution
+=== RUN   TestKS0_decodeAttribution/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 12.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.41 ms | MLP 5.50 ms | LM head 2.95 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.50 ms | activation 0.00 ms | down cpuengine.Matmul 1.98 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.09 ms | rope+KV+scores/softmax/AV core 1.05 ms | o cpuengine.Matmul 1.27 ms /token
+KS0 DECODE 0.5B depth=128 rep=1 start=2026-12-01T08:21:01-08:00
+DECODE TIMING (24 tok, gpu=false): forward 11.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.38 ms | MLP 5.38 ms | LM head 2.86 ms | residual 0.16 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.49 ms | activation 0.00 ms | down cpuengine.Matmul 1.88 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.05 ms | rope+KV+scores/softmax/AV core 1.09 ms | o cpuengine.Matmul 1.24 ms /token
+KS0 DECODE 0.5B depth=128 rep=2 start=2026-12-01T08:21:01-08:00
+DECODE TIMING (24 tok, gpu=false): forward 11.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.40 ms | MLP 5.37 ms | LM head 2.90 ms | residual 0.16 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.47 ms | activation 0.00 ms | down cpuengine.Matmul 1.90 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.06 ms | rope+KV+scores/softmax/AV core 1.11 ms | o cpuengine.Matmul 1.24 ms /token
+KS0 DECODE 0.5B depth=128 rep=3 start=2026-12-01T08:21:02-08:00
+DECODE TIMING (24 tok, gpu=false): forward 12.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.67 ms | MLP 5.37 ms | LM head 2.83 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.45 ms | activation 0.00 ms | down cpuengine.Matmul 1.91 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.21 ms | rope+KV+scores/softmax/AV core 1.23 ms | o cpuengine.Matmul 1.23 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 start=2026-12-01T08:21:03-08:00
+DECODE TIMING (24 tok, gpu=false): forward 28.7 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.66 ms | MLP 5.91 ms | LM head 2.89 ms | residual 0.20 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.80 ms | activation 0.00 ms | down cpuengine.Matmul 2.09 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.36 ms | rope+KV+scores/softmax/AV core 17.30 ms | o cpuengine.Matmul 1.00 ms /token
+KS0 DECODE 0.5B depth=3900 rep=2 start=2026-12-01T08:21:37-08:00
+DECODE TIMING (24 tok, gpu=false): forward 27.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.03 ms | MLP 5.70 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.67 ms | activation 0.00 ms | down cpuengine.Matmul 2.02 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.35 ms | rope+KV+scores/softmax/AV core 16.72 ms | o cpuengine.Matmul 0.96 ms /token
+KS0 DECODE 0.5B depth=3900 rep=3 start=2026-12-01T08:22:12-08:00
+DECODE TIMING (24 tok, gpu=false): forward 27.7 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.92 ms | MLP 5.71 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.65 ms | activation 0.00 ms | down cpuengine.Matmul 2.05 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.31 ms | rope+KV+scores/softmax/AV core 16.65 ms | o cpuengine.Matmul 0.96 ms /token
+--- PASS: TestKS0_decodeAttribution (107.36s)
+    --- PASS: TestKS0_decodeAttribution/0.5B (107.36s)
+PASS
+a3-0.5B rc=0
+CELL a3-1.5B start=2026-12-01T08:25:07-08:00 load=0.97/2.86/3.83 memavail_mb=60897 temps=Tctl:+39.9°C Tccd1:+36.0°C Tccd2:+41.2°C 
+=== RUN   TestKS0_decodeAttribution
+=== RUN   TestKS0_decodeAttribution/1.5B
+KS0 MODEL 1.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 26.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.33 ms | MLP 16.13 ms | LM head 4.94 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.72 ms | activation 0.00 ms | down cpuengine.Matmul 5.40 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.90 ms | rope+KV+scores/softmax/AV core 1.57 ms | o cpuengine.Matmul 1.86 ms /token
+KS0 DECODE 1.5B depth=128 rep=1 start=2026-12-01T08:25:10-08:00
+DECODE TIMING (24 tok, gpu=false): forward 26.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.61 ms | MLP 15.74 ms | LM head 4.89 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.45 ms | activation 0.00 ms | down cpuengine.Matmul 5.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.01 ms | rope+KV+scores/softmax/AV core 1.81 ms | o cpuengine.Matmul 1.79 ms /token
+KS0 DECODE 1.5B depth=128 rep=2 start=2026-12-01T08:25:12-08:00
+DECODE TIMING (24 tok, gpu=false): forward 26.7 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.66 ms | MLP 15.94 ms | LM head 4.90 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.61 ms | activation 0.00 ms | down cpuengine.Matmul 5.32 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.01 ms | rope+KV+scores/softmax/AV core 1.82 ms | o cpuengine.Matmul 1.82 ms /token
+KS0 DECODE 1.5B depth=128 rep=3 start=2026-12-01T08:25:14-08:00
+DECODE TIMING (24 tok, gpu=false): forward 26.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.75 ms | MLP 15.93 ms | LM head 4.91 ms | residual 0.24 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.64 ms | activation 0.00 ms | down cpuengine.Matmul 5.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.02 ms | rope+KV+scores/softmax/AV core 1.87 ms | o cpuengine.Matmul 1.87 ms /token
+KS0 DECODE 1.5B depth=3900 rep=1 start=2026-12-01T08:25:16-08:00
+DECODE TIMING (24 tok, gpu=false): forward 49.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.02 ms | MLP 16.36 ms | LM head 4.91 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.89 ms | activation 0.00 ms | down cpuengine.Matmul 5.46 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.09 ms | rope+KV+scores/softmax/AV core 24.29 ms | o cpuengine.Matmul 1.64 ms /token
+KS0 DECODE 1.5B depth=3900 rep=2 start=2026-12-01T08:26:17-08:00
+DECODE TIMING (24 tok, gpu=false): forward 49.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.11 ms | MLP 16.31 ms | LM head 4.89 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.87 ms | activation 0.00 ms | down cpuengine.Matmul 5.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.12 ms | rope+KV+scores/softmax/AV core 24.38 ms | o cpuengine.Matmul 1.61 ms /token
+KS0 DECODE 1.5B depth=3900 rep=3 start=2026-12-01T08:27:19-08:00
+DECODE TIMING (24 tok, gpu=false): forward 49.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.23 ms | MLP 16.21 ms | LM head 4.90 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.82 ms | activation 0.00 ms | down cpuengine.Matmul 5.37 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.14 ms | rope+KV+scores/softmax/AV core 24.47 ms | o cpuengine.Matmul 1.63 ms /token
+--- PASS: TestKS0_decodeAttribution (197.85s)
+    --- PASS: TestKS0_decodeAttribution/1.5B (197.85s)
+PASS
+a3-1.5B rc=0
+CELL a3-phi3-mini start=2026-12-01T08:31:25-08:00 load=0.90/5.58/5.34 memavail_mb=60913 temps=Tctl:+40.8°C Tccd1:+37.0°C Tccd2:+41.0°C 
+=== RUN   TestKS0_decodeAttribution
+=== RUN   TestKS0_decodeAttribution/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 65.3 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.41 ms | MLP 37.43 ms | LM head 2.10 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.17 ms | activation 2.50 ms | down cpuengine.Matmul 13.73 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.41 ms | rope+KV+scores/softmax/AV core 4.39 ms | o cpuengine.Matmul 4.61 ms /token
+KS0 DECODE phi3-mini depth=128 rep=1 start=2026-12-01T08:31:32-08:00
+DECODE TIMING (24 tok, gpu=false): forward 67.1 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 26.25 ms | MLP 38.36 ms | LM head 2.11 ms | residual 0.42 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.52 ms | activation 2.73 ms | down cpuengine.Matmul 14.09 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.79 ms | rope+KV+scores/softmax/AV core 4.72 ms | o cpuengine.Matmul 4.74 ms /token
+KS0 DECODE phi3-mini depth=128 rep=2 start=2026-12-01T08:31:38-08:00
+DECODE TIMING (24 tok, gpu=false): forward 65.3 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.36 ms | MLP 37.43 ms | LM head 2.11 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.20 ms | activation 2.43 ms | down cpuengine.Matmul 13.77 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.25 ms | rope+KV+scores/softmax/AV core 4.53 ms | o cpuengine.Matmul 4.59 ms /token
+KS0 DECODE phi3-mini depth=128 rep=3 start=2026-12-01T08:31:43-08:00
+DECODE TIMING (24 tok, gpu=false): forward 69.4 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 27.33 ms | MLP 39.51 ms | LM head 2.12 ms | residual 0.45 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.95 ms | activation 3.09 ms | down cpuengine.Matmul 14.44 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 17.36 ms | rope+KV+scores/softmax/AV core 4.97 ms | o cpuengine.Matmul 4.99 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 start=2026-12-01T08:31:50-08:00
+DECODE TIMING (24 tok, gpu=false): forward 157.1 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 115.99 ms | MLP 38.59 ms | LM head 2.12 ms | residual 0.45 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.65 ms | activation 2.78 ms | down cpuengine.Matmul 14.13 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.74 ms | rope+KV+scores/softmax/AV core 94.48 ms | o cpuengine.Matmul 4.78 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=2 start=2026-12-01T08:35:16-08:00
+DECODE TIMING (24 tok, gpu=false): forward 157.7 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 116.59 ms | MLP 38.52 ms | LM head 2.11 ms | residual 0.44 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.60 ms | activation 2.78 ms | down cpuengine.Matmul 14.11 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.75 ms | rope+KV+scores/softmax/AV core 95.03 ms | o cpuengine.Matmul 4.81 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=3 start=2026-12-01T08:38:40-08:00
+DECODE TIMING (24 tok, gpu=false): forward 159.0 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 117.89 ms | MLP 38.58 ms | LM head 2.12 ms | residual 0.44 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.72 ms | activation 2.74 ms | down cpuengine.Matmul 14.09 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.64 ms | rope+KV+scores/softmax/AV core 96.49 ms | o cpuengine.Matmul 4.76 ms /token
+--- PASS: TestKS0_decodeAttribution (637.34s)
+    --- PASS: TestKS0_decodeAttribution/phi3-mini (637.34s)
+PASS
+a3-phi3-mini rc=0
+KS0 window 1 end 2026-12-01T08:42:02-08:00

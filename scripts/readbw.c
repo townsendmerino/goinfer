@@ -1,4 +1,4 @@
-# build: gcc -O3 -mavx2 -fopenmp scripts/readbw.c -o readbw && ./readbw   (docs/measurements/cpu-decode-roofline-2026-09-23.md)
+// build: gcc -O3 -mavx2 -fopenmp scripts/readbw.c -o readbw && ./readbw   (docs/measurements/cpu-decode-roofline-2026-09-23.md)
 // AVX2 read-only DRAM bandwidth, this box's ceiling for a pure streaming read.
 // build: gcc -O3 -mavx2 -fopenmp readbw.c -o readbw
 #include <immintrin.h>
@@ -63,9 +63,19 @@ int main(int argc, char **argv) {
     uint8_t *buf = aligned_alloc(2 << 20, n);
     memset(buf, 0x5a, n); // touch: real pages, THP where the kernel grants
     const int reps = 7;
-    int tl[] = {1, 2, 4, 8, 12, 16};
+    // READBW_THREADS="1,2,4,8" picks the thread counts; placement is the OpenMP runtime's (OMP_PLACES, OMP_PROC_BIND).
+    int tl[16] = {1, 2, 4, 8, 12, 16}, nt = 6;
+    const char *env = getenv("READBW_THREADS");
+    if (env && *env) {
+        nt = 0;
+        for (const char *q = env; *q && nt < 16;) {
+            tl[nt++] = atoi(q);
+            while (*q && *q != ',') q++;
+            if (*q == ',') q++;
+        }
+    }
     printf("%-34s", "config \\ threads");
-    for (int i = 0; i < 6; i++) printf("%8d", tl[i]);
+    for (int i = 0; i < nt; i++) printf("%8d", tl[i]);
     printf("   (GB/s, median of %d, 2 GiB read)\n", reps);
     struct { const char *name; size_t chunk; int pf; } cfg[] = {
         {"contiguous slice/thread", 0, 0},
@@ -77,7 +87,7 @@ int main(int argc, char **argv) {
     };
     for (size_t c = 0; c < sizeof cfg / sizeof cfg[0]; c++) {
         printf("%-34s", cfg[c].name);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < nt; i++) {
             double s[16];
             for (int r = 0; r < reps; r++)
                 s[r] = cfg[c].chunk ? run_chunks(buf, n, tl[i], cfg[c].chunk, cfg[c].pf)
