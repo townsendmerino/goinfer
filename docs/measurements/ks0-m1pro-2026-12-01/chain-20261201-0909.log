@@ -1,0 +1,7 @@
+CHAIN window 1 queued 09:09:26 PST
+CHAIN window 1 end 09:11:32 PST rc=1
+CHAIN window 2 queued 09:11:32 PST
+CHAIN window 2 end 09:42:28 PST rc=1
+CHAIN window 3 queued 09:42:28 PST
+CHAIN window 3 end 10:08:04 PST rc=0
+CHAIN done
