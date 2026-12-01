@@ -119,3 +119,58 @@ func TestMoEPaging_fillsPagedProfile(t *testing.T) {
 		}
 	}
 }
+
+// TestMoEPaging_hitsBeforeStaging: forwardLogitsMoEPaged commits a layer's routed experts ahead of its first miss, and a gated
+// shared expert's own compute, before it reads the misses. The logits must be the same bits as with every miss read first
+// (moeResident.stageBeforeHits), and that early buffer must have been committed, with routed experts in it.
+func TestMoEPaging_hitsBeforeStaging(t *testing.T) {
+	const ckpt = "../../decoder/testdata/qwen3_5_moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("no qwen3_5_moe fixture at %s: %v", ckpt, err)
+	}
+	t.Setenv("GOINFER_METAL_MOE_SLOTS", "3") // 4 experts, top-2: hits and misses in one layer's batch
+	run := func(stageFirst bool) ([][]float32, pagedProfile) {
+		m, err := decoder.Load(ckpt, decoder.Options{Backend: "metal", Quant: "int4"})
+		if err != nil {
+			t.Fatalf("load: %v", err)
+		}
+		defer m.Close()
+		a, ok := m.ResidentForwardForTest().(*metalResident)
+		if !ok || a.r.moe == nil || !a.r.moe.paged {
+			t.Fatalf("no paged generic-MoE Metal resident: %s", m.ResidentDecline())
+		}
+		if a.r.moe.sharedInter == 0 || a.r.moe.sharedUngated {
+			t.Fatal("the fixture's shared expert is not gated: the early shared compute goes untested")
+		}
+		a.r.moe.stageBeforeHits = stageFirst
+		_, _, _, _, _, _, vocab := m.Dims()
+		a.Reset()
+		p0 := a.r.PagedProfile()
+		var out [][]float32
+		for i := range 48 {
+			lr, err := a.Forward(m.EmbedResidentForTest((i*131+7)%vocab), i)
+			if err != nil {
+				t.Fatalf("forward %d: %v", i, err)
+			}
+			out = append(out, slices.Clone(lr))
+		}
+		p1 := a.r.PagedProfile()
+		return out, pagedProfile{p2EarlyBufs: p1.p2EarlyBufs - p0.p2EarlyBufs, p2EarlyExps: p1.p2EarlyExps - p0.p2EarlyExps}
+	}
+	want, pOff := run(true)
+	got, pOn := run(false)
+	if pOff.p2EarlyBufs != 0 {
+		t.Fatalf("stageBeforeHits set, yet %d early phase 2 buffers were committed", pOff.p2EarlyBufs)
+	}
+	if pOn.p2EarlyBufs == 0 || pOn.p2EarlyExps == 0 {
+		t.Fatalf("early buffers %d with %d routed experts over 48 tokens: the early path did not run with routed experts in it", pOn.p2EarlyBufs, pOn.p2EarlyExps)
+	}
+	for i := range want {
+		for j := range want[i] {
+			if got[i][j] != want[i][j] {
+				t.Fatalf("token %d logit %d: %v with the early experts, %v with every miss read first", i, j, got[i][j], want[i][j])
+			}
+		}
+	}
+	t.Logf("48 tokens, the same logits; %d early buffers, %d routed experts in them", pOn.p2EarlyBufs, pOn.p2EarlyExps)
+}

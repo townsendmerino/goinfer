@@ -25,6 +25,7 @@ type pagedProfile struct {
 	p1EncNanos, p1SubNanos        int64 // phase 1 wall split: encode (Begin→dispatches) vs submit+wait (End)
 	p1CommitNanos, p1WaitNanos    int64 // phase 1 submit+wait split (GOINFER_MOE_PROF_SPLIT): commit() vs waitUntilCompleted()
 	stageWallNanos                int64 // ensureResident (pread into slots) — cross-check vs pool.stageNanos
+	p2EarlyBufs, p2EarlyExps      int64 // generic MoE: phase 2 buffers committed before their layer's staging; routed experts in them
 	idxCoordNanos                 int64 // router idx readback + prefetch + id unpack (pure host coordination)
 	p2WallNanos, p2GpuNanos       int64 // phase 2 (expert GEMVs from slots + join): wall, GPU-busy
 	p2EncNanos, p2SubNanos        int64 // phase 2 wall split: encode vs submit+wait
