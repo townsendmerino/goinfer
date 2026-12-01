@@ -277,9 +277,9 @@ var kvCacheNotState = map[string]string{
 	"Cost":            "the cost counters a forward charges (internal/cost); nil is off. What a forward cost, not what the sequence holds",
 	"CostPhase":       "the phase the cost counters charge, set with cost",
 	"RowPad":          "geometry: the row pad the global layers' rows carry, fixed at NewCache; the share paths copy it with the rows",
-	"F16InPlaceReads": "a counter of how decode read the f16 rows, not what the sequence holds",
-	"Knobs":           "the owning model's operator-knob snapshot, set at NewCache; configuration the forward reads, not what the sequence holds",
-	"Seams":           "the owning model's test seams, stamped at every call (Model.cpuCache); configuration, zero in production",
+	"F16InPlaceReads": "a counter of how decode read the f16 rows, not what the sequence holds", "KeyTile": "geometry: K in key tiles or rows, fixed at NewCache; the share paths refuse tiles",
+	"Knobs": "the owning model's operator-knob snapshot, set at NewCache; configuration the forward reads, not what the sequence holds",
+	"Seams": "the owning model's test seams, stamped at every call (Model.cpuCache); configuration, zero in production",
 }
 
 // holdsState reports whether c currently holds kind s. "Holds" follows allocation, as

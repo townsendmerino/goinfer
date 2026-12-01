@@ -27,7 +27,7 @@ var errCopyLayout = errors.New("decoder: this KV cache layout is not copied betw
 func (c *KVCache) copyPrefixFrom(src *KVCache, n int) error {
 	if n <= 0 || n > src.c.PosN || src.c.LocalAny || c.c.LocalAny || src.c.HasRecurrentState() || c.c.HasRecurrentState() ||
 		src.c.ImgBlocks != nil || src.c.MRopePos != nil || src.c.Deepstack != nil || src.c.ManualPos || c.c.ManualPos ||
-		src.c.Quant != c.c.Quant || src.c.NumLayers != c.c.NumLayers || (src.c.MLALatent == nil) != (c.c.MLALatent == nil) {
+		src.c.Quant != c.c.Quant || src.c.NumLayers != c.c.NumLayers || (src.c.MLALatent == nil) != (c.c.MLALatent == nil) || src.c.KeyTile || c.c.KeyTile {
 		return errCopyLayout
 	}
 	c.TruncateTo(0)

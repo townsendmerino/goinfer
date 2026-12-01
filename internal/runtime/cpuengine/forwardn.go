@@ -277,6 +277,17 @@ func AttendBatchedHeadsP(q, ctx, keys, vals []float32, base int, cache *Cache, l
 // rows need useAcc64; they skip the grouped kernels, which have no f16 form. rowStride is the elements between one key's row and the
 // next (0: kvDim): a padded cache's rows, read in place.
 func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, rowStride, base int, cache *Cache, layer, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
+	attendBatchedHeads(q, ctx, keys, vals, keysH, valsH, nil, rowStride, base, cache, layer, startPos, K, ap, arch, useAcc64, pool)
+}
+
+// AttendBatchedHeadsTiled is single-token acc64 decode attention over a key-tiled K (Cache.KeyTiles: whole tiles, attn.KeyTileWidth
+// rows of rowStride apart) and V rows rowStride apart; the scores are bit-identical to AttendBatchedHeadsKV's over the same keys in
+// rows (attn.MatmulQKAcc64Tiled). The grouped kernels, which read rows, are not taken.
+func AttendBatchedHeadsTiled(q, ctx, keyTiles, vals []float32, rowStride int, cache *Cache, layer, startPos int, ap attentionParams, arch *darch.Architecture, pool []HeadWorkerScratch) {
+	attendBatchedHeads(q, ctx, nil, vals, nil, nil, keyTiles, rowStride, 0, cache, layer, startPos, 1, ap, arch, true, pool)
+}
+
+func attendBatchedHeads(q, ctx, keys, vals []float32, keysH, valsH []uint16, keyTiles []float32, rowStride, base int, cache *Cache, layer, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
 	// headsAt, not NumHeads: Laguna varies the query head count per layer (its KV heads stay uniform, so group is per-layer too).
 	nH, nKV, hd := arch.HeadsAt(layer), arch.NumKVHeads, arch.HeadDim
 	a := &kvAttend{q: q, ctx: ctx, keys: keys, vals: vals, keysH: keysH, valsH: valsH, base: base, cache: cache, startPos: startPos,
@@ -290,10 +301,16 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	if a.f16 && !useAcc64 {
 		panic("decoder: an f16 cache's rows are read in place only by the acc64 kernels")
 	}
-	a.nKeys = len(keys) / a.rs
+	a.nKeys = len(vals) / a.rs // V, not K: a key-tiled K holds whole tiles
 	if a.f16 {
-		a.nKeys = len(keysH) / a.rs
+		a.nKeys = len(valsH) / a.rs
 		cache.F16InPlaceReads++
+	}
+	if keyTiles != nil {
+		if K != 1 || !useAcc64 {
+			panic("decoder: a key-tiled K is read only by single-token acc64 decode")
+		}
+		a.keyTiles = keyTiles
 	}
 	if arch.HasAttnSinks() && ap.Sinks == nil {
 		panic(fmt.Sprintf("decoder: layer %d: attention without its sinks (the caller built attentionParams without LayerWeights.AttnSinks)", layer))
@@ -309,7 +326,7 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// attnGroupedOK is this call's eligibility for the grouped path, checked once per call since none of it depends on qhead.
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
 	// (not wired); AttnGroupedKernels is the per-architecture platform gate.
-	a.groupedOK = useAcc64 && !a.f16 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
+	a.groupedOK = useAcc64 && !a.f16 && a.keyTiles == nil && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
 		a.group == AttnGroupedNEONSize && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
 
 	if !useAcc64 {
@@ -354,6 +371,7 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 type kvAttend struct {
 	q, ctx, keys, vals              []float32
 	keysH, valsH                    []uint16
+	keyTiles                        []float32 // a key-tiled K (AttendBatchedHeadsTiled); keys is then nil
 	rs, base, startPos, K           int
 	cache                           *Cache
 	ap                              attentionParams
@@ -528,7 +546,9 @@ func (a *kvAttend) oneHead(qhead int, ws *HeadWorkerScratch, mm func(a, b, dst [
 		// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
 		// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
 		// (TestAttendStrided_matchesGatherReference checks it at this stride).
-		if a.f16 {
+		if a.keyTiles != nil { // kt == 1: AttendBatchedHeadsTiled admits single-token decode only; avAcc is free until AV below
+			attn.MatmulQKAcc64Tiled(qh[:hd], a.keyTiles[kvh*hd*attn.KeyTileWidth:], scores[:nKeys], avAcc[:hd], hd, nKeys, attn.KeyTileWidth*a.rs)
+		} else if a.f16 {
 			attn.MatmulQKAcc64F16(qh[:kt*hd], a.keysH, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
 		} else if a.useAcc64 {
 			attn.MatmulQKAcc64(qh[:kt*hd], a.keys, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)

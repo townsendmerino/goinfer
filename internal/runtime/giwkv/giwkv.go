@@ -69,6 +69,7 @@ type Header struct {
 // and the caller cold-prefills. f16ByteAsF32 writes an f16 cache's storage byte as f32's value, the planted defect the
 // decoder's f16 snapshot test uses to prove the loader's geometry guard; production passes false.
 func Encode(c *cpuengine.Cache, id, adapter string, tokens []int, f16ByteAsF32 bool) []byte {
+	c.MustUntiled("giwkv.Encode")
 	// Gemma-4's global (append-forever) layers carry per-layer KV widths (E2B/E4B give some layers a different NumKVHeads·HeadDim
 	// than the cache's uniform KVDim). The loader restores every global layer to kvDim and the first TruncateTo would mis-slice
 	// the odd-width ones, silently wrong on the serve session path. Ring-layer width mismatches are caught loudly by Decode (it
@@ -354,6 +355,7 @@ func decodeRing(r *giwcodec.Reader, rr *cpuengine.Ring, quant cpuengine.KVQuant,
 
 // decodeGlobal restores global (append-forever) layer l of c, validating every blob-controlled length.
 func decodeGlobal(r *giwcodec.Reader, c *cpuengine.Cache, l int, quant cpuengine.KVQuant, pos, kvDim, headDim int) *SnapshotError {
+	c.MustUntiled("giwkv.Decode")
 	switch quant {
 	case cpuengine.KVQF16:
 		// Copied, not aliased: the cache outlives the blob it was restored from.

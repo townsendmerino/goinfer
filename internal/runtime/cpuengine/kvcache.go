@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/linalg/attn"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
@@ -46,6 +47,46 @@ func (c *Cache) MustUnpadded(what string) {
 	}
 }
 
+// MustUntiled panics on a key-tiled cache: what names a reader that indexes K by row.
+func (c *Cache) MustUntiled(what string) {
+	if c.KeyTile {
+		panic("decoder: " + what + " cannot read a key-tiled KV cache (only single-token decode reads one)")
+	}
+}
+
+// SetKeyTile stores K in key tiles when a.KVKeyTile asks for it and the cache is a dense f32 cache (no ring, MLA latent or
+// caller-driven position, one KV width); it declines silently otherwise, and KeyTile reports the outcome.
+func (c *Cache) SetKeyTile(a *darch.Architecture) {
+	if !a.KVKeyTile || c.Quant != KVQF32 || c.LocalAny || c.MLALatent != nil || c.ManualPos || c.HeadDim == 0 ||
+		a.NumKVHeads*a.HeadDim != c.KVDim {
+		return
+	}
+	c.KeyTile = true
+}
+
+// KeyTiles is a key-tiled global layer's K (whole tiles), its V rows and their row stride; the tiles are attn.KeyTileWidth·stride
+// apart.
+func (c *Cache) KeyTiles(l, kvDim int) (k, v []float32, stride int) {
+	return c.KeysBuf[l], c.ValsBuf[l], c.RowStride(kvDim)
+}
+
+// appendKeyTile writes one position's K into its key tile, opening a tile (whole, KeyTileWidth rows of st) when s starts one.
+func (c *Cache) appendKeyTile(layer, s, st int, k []float32) {
+	const w = attn.KeyTileWidth
+	if s%w == 0 {
+		c.KeysBuf[layer] = growF32(c.KeysBuf[layer], w*st)
+	}
+	hd := c.HeadDim
+	tile := c.KeysBuf[layer][(s/w)*w*st:]
+	lane := s % w
+	for h := range len(k) / hd {
+		blk := tile[h*hd*w:]
+		for d, x := range k[h*hd : h*hd+hd] {
+			blk[d*w+lane] = x
+		}
+	}
+}
+
 // SetRowPad pads the cache at Architecture.kvRowPad's answer for its precision (int8 is never padded): each layer's rows then sit
 // kvDim+rowPad elements apart in keys/vals (or keysH/valsH), re-reserved here for capHint rows. A cache holding a ring, an MLA latent
 // or hybrid state on an architecture kvRowPad accepts means the rule and the cache disagree, which panics.
@@ -81,6 +122,7 @@ func (c *Cache) RowStride(kvDim int) int { return kvDim + c.RowPad }
 
 // LayerRows is global layer l's f32 store and its row stride: a reader indexes position s at s*stride.
 func (c *Cache) LayerRows(l, kvDim int) (k, v []float32, stride int) {
+	c.MustUntiled("Cache.LayerRows")
 	return c.KeysBuf[l], c.ValsBuf[l], c.RowStride(kvDim)
 }
 
@@ -196,6 +238,12 @@ type CacheAttn struct {
 	RowPad int
 	// F16InPlaceReads counts decode attention calls that read this cache's f16 rows in place (AttendBatchedHeadsKV).
 	F16InPlaceReads int64
+	// KeyTile stores every global layer's K in key tiles (SetKeyTile): position s sits in tile s/attn.KeyTileWidth, which starts at
+	// tile·KeyTileWidth·stride; inside it KV head h's block starts at h·HeadDim·KeyTileWidth and holds dim d of s at
+	// d·KeyTileWidth + s%KeyTileWidth. K's length is whole tiles, so the position count reads V. Only single-token decode reads a
+	// tiled K (attendToken's tiled case); every other K reader refuses it (MustUntiled). A prototype: set only through
+	// Architecture.KVKeyTile.
+	KeyTile bool
 
 	// ManualPos decouples pos from Append's last-layer trigger, for families whose last layer never appends (Gemma 4's is KV-shared;
 	// a hybrid's linear layers do not Append): the caller advances pos explicitly via Advance() after each token's full layer sweep.
@@ -488,6 +536,16 @@ func (c *Cache) Append(layer int, k, v []float32) int {
 				c.regrowLayer(layer)
 			}
 			c.appendQuant(layer, k, v)
+		} else if c.KeyTile {
+			s := len(c.ValsBuf[layer]) / st
+			if len(c.ValsBuf[layer])+st > cap(c.ValsBuf[layer]) || (s%attn.KeyTileWidth == 0 && len(c.KeysBuf[layer])+attn.KeyTileWidth*st > cap(c.KeysBuf[layer])) {
+				c.regrowLayer(layer)
+			}
+			c.appendKeyTile(layer, s, st, k)
+			c.ValsBuf[layer] = append(c.ValsBuf[layer], v...)
+			if c.RowPad > 0 {
+				c.ValsBuf[layer] = growF32(c.ValsBuf[layer], c.RowPad)
+			}
 		} else {
 			if len(c.KeysBuf[layer])+st > cap(c.KeysBuf[layer]) {
 				c.regrowLayer(layer)
@@ -540,7 +598,7 @@ func (c *Cache) PlanRequest(promptRows, budget, ceiling int) {
 // old arrays are dropped here, and their capacity is counted toward the release at the position's last layer.
 func (c *Cache) regrowLayer(l int) {
 	st := c.Stride[l]
-	held := len(c.KeysBuf[l]) / st
+	held := len(c.ValsBuf[l]) / st // V, not K: a key-tiled K holds whole tiles
 	if c.Quant == KVI8 {
 		held = len(c.KeysQ[l]) / st
 	} else if c.Quant == KVQF16 {
@@ -568,7 +626,11 @@ func (c *Cache) regrowLayer(l int) {
 		return
 	}
 	c.RegrownBytes += 4 * (cap(c.KeysBuf[l]) + cap(c.ValsBuf[l]))
-	c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], grow)
+	kGrow := grow
+	if c.KeyTile { // K's capacity covers the tile holding the last new row
+		kGrow = (rows+attn.KeyTileWidth-1)/attn.KeyTileWidth*attn.KeyTileWidth*st - len(c.KeysBuf[l])
+	}
+	c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], kGrow)
 	c.ValsBuf[l] = slices.Grow(c.ValsBuf[l], grow)
 }
 
@@ -625,7 +687,11 @@ func growF32(s []float32, n int) []float32 {
 func (c *Cache) Advance() { c.PosN++ }
 
 // Keys / Vals return the stored history for a layer as [storedPos, kvDim].
-func (c *Cache) Keys(layer int) []float32 { c.MustUnpadded("Cache.Keys"); return c.KeysBuf[layer] }
+func (c *Cache) Keys(layer int) []float32 {
+	c.MustUnpadded("Cache.Keys")
+	c.MustUntiled("Cache.Keys")
+	return c.KeysBuf[layer]
+}
 func (c *Cache) Vals(layer int) []float32 { c.MustUnpadded("Cache.Vals"); return c.ValsBuf[layer] }
 
 // LayerKV returns a layer's stored K and V as f32 in absolute position order — the live
@@ -681,6 +747,7 @@ func (c *Cache) LayerKV(layer int) (k, v []float32, base int) {
 		}
 		return k, v, 0
 	}
+	c.MustUntiled("Cache.LayerKV")
 	if c.RowPad > 0 { // the bridge reads compact rows
 		n := c.StoredRows(layer, c.KVDim)
 		return CompactRows(c.KeysBuf[layer], n, c.KVDim, c.RowStride(c.KVDim)), CompactRows(c.ValsBuf[layer], n, c.KVDim, c.RowStride(c.KVDim)), 0
@@ -730,7 +797,11 @@ func (c *Cache) ReserveRows(rows int) {
 			c.ValScale[l] = slices.Grow(c.ValScale[l], rows*nKV)
 			continue
 		}
-		c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], rows*st)
+		kRows := rows
+		if c.KeyTile {
+			kRows += attn.KeyTileWidth // the open tile
+		}
+		c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], kRows*st)
 		c.ValsBuf[l] = slices.Grow(c.ValsBuf[l], rows*st)
 	}
 }
@@ -806,7 +877,12 @@ func (c *Cache) TruncateTo(pos int) (exact bool) {
 			c.ValScale[l] = c.ValScale[l][:min(pos*nKV, len(c.ValScale[l]))]
 			continue
 		}
-		c.KeysBuf[l] = c.KeysBuf[l][:min(pos*st, len(c.KeysBuf[l]))]
+		if c.KeyTile { // keep the tile holding pos-1 whole; its lanes past pos are never read and are overwritten by later appends
+			w := attn.KeyTileWidth
+			c.KeysBuf[l] = c.KeysBuf[l][:min((pos+w-1)/w*w*st, len(c.KeysBuf[l]))]
+		} else {
+			c.KeysBuf[l] = c.KeysBuf[l][:min(pos*st, len(c.KeysBuf[l]))]
+		}
 		c.ValsBuf[l] = c.ValsBuf[l][:min(pos*st, len(c.ValsBuf[l]))]
 	}
 	c.PosN = pos
@@ -1021,7 +1097,7 @@ func (c *Cache) StoredRows(layer, kvDim int) int {
 	if c.Quant == KVQF16 {
 		return len(c.KeysH[layer]) / c.RowStride(kvDim)
 	}
-	return len(c.KeysBuf[layer]) / c.RowStride(kvDim)
+	return len(c.ValsBuf[layer]) / c.RowStride(kvDim) // V, not K: a key-tiled K holds whole tiles
 }
 
 // WindowStart returns the first key index a query at absolute position pos
@@ -1071,6 +1147,7 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 	})
 	c.Knobs, c.Scr = knobs, NewDecodeScratch(a, knobs)
 	c.EnableRings(a.SlidingWindow, func(l int) bool { return !a.RingLayerAt(l) })
+	defer c.SetKeyTile(a) // runs after SetRowPad (deferred calls run last-in first-out)
 	defer c.SetRowPad(a, kvCapHint)
 	if a.Gemma4 != nil {
 		c.ManualPos = true

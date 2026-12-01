@@ -68,6 +68,11 @@ func BenchmarkDecodeAtDepth(b *testing.B) {
 	// work at a depth does not depend on the cached values, and a 3,900-row CPU prefill costs minutes a process. A dense model only
 	// (every layer stores NumKVHeads x HeadDim a position).
 	fill := os.Getenv("GOINFER_BENCH_FILL") == "1"
+	// GOINFER_BENCH_KTILE=1 stores K in key tiles (Architecture.KVKeyTile, the key-tiled K prototype's A/B arm); "ktile" reports it.
+	if os.Getenv("GOINFER_BENCH_KTILE") == "1" {
+		m.w.Arch.KVKeyTile = true
+		defer func() { m.w.Arch.KVKeyTile = false }()
+	}
 	// Otherwise reach depth via the BATCHED prefill path (forwardLayersN, K=depth): O(depth) via one wide matmul sweep, not
 	// O(depth²) via depth sequential single-token forwards. It is also what production prefill does, so it is the
 	// representative setup, not just the cheap one.
@@ -98,6 +103,11 @@ func BenchmarkDecodeAtDepth(b *testing.B) {
 			// After the timed loop: its ResetTimer drops metrics reported before it.
 			b.ReportMetric(float64(cache.c.RowPad), "rowpad")
 			b.ReportMetric(float64(cache.c.F16InPlaceReads), "f16inplace")
+			ktile := 0.0
+			if cache.c.KeyTile {
+				ktile = 1
+			}
+			b.ReportMetric(ktile, "ktile")
 		})
 	}
 }

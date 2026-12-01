@@ -65,6 +65,9 @@ type Architecture struct {
 	// kvRowPadAlign is the CPU KV cache's row-pad alignment in bytes (kvRowPad): a row that is a multiple of it is padded by 64 B.
 	// resolveArchitecture sets kvRowPadAlignDefault; 0 never pads (a test's unpadded arm).
 	KVRowPadAlign int
+	// KVKeyTile stores a dense f32 CPU cache's K in key tiles (cpuengine Cache.SetKeyTile), read only by single-token decode. False,
+	// the default, keeps rows. A prototype seam for the key-tiled K A/B: set only by tests and benchmarks.
+	KVKeyTile     bool
 	LayerIsGlobal func(i int) bool // per-layer global(full) vs local(sliding) attention
 	LayerNoPE     func(i int) bool // per-layer NoPE: true ⇒ skip RoPE entirely on this layer (Cohere2 global layers; Llama-4 iRoPE style). nil ⇒ every layer ropes.
 
