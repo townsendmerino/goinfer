@@ -132,3 +132,24 @@ rows) and passes with it.
   with this diagnosis.
 - **Stopping rule:** fixed N.
 - **Cost:** 20 cells, about 15 minutes with load settling.
+
+## T3b, read 2026-12-01 15:30 PST: PASS (memory condition met)
+
+**The run.** On nobara, 15:1x–15:28 PST, by the box's owner session, binary at `a6d940a81` with aikit `875ef8c`.
+`TestKVKeyTile_` passed on Zen 3, including `regrowsWithRows`. 20 cells, none void.
+
+| id | median B ÷ A | pairs faster | range | A / B tok/s | peak RSS median A / B | reading |
+|---|---|---|---|---|---|---|
+| T3b | 1.205 | 10/10 | 1.186–1.231 | 5.162 / 6.232 | 8.096 / **8.050** GB | **memory condition met: PASS** |
+
+**Phi-3 now passes all of the four-condition rule:**
+- memory, from T3b: B's median RSS is 46 MB under A's;
+- speed and band, from T3's registered reading: 1.109, 10/10, above its ≥ 1.02 bar;
+- bit-identical (the tests above).
+
+**T3b's speed-up is 1.205, above T3's 1.109.** T3b was registered for memory only, so the decision rests on 1.109. The difference fits
+the diagnosis: in T3 the tiled arm's early K regrow (copying about 1.5 GB of K) fell inside the timed tokens, and the fix moved it
+to where the row arm's falls.
+
+**All three decision cells pass.** By the registration, the reading goes to Francis for adoption: a full implementation over every K
+reader, brought back before it is armed.
