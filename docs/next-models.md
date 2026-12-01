@@ -6,7 +6,7 @@
 > [`docs/capability-matrix.md`](capability-matrix.md) (families, generated from the registry) and
 > [`docs/hardware-matrix.md`](hardware-matrix.md) (which backend runs each resident, generated from
 > the admission predicate) are the truth. This doc is for *which family next, and why*.
-> Last field check: 2026-10-15. Ollama's 2026-10-11 to 10-25 list read 2026-10-26 (below).
+> Field checks: 2026-10-15, 2026-10-26, 2026-11-03 and 2026-12-01 (newest last, before the watch list).
 
 ## Where the 2026-08-17 list ended up (status 2026-09-12)
 
@@ -136,7 +136,7 @@ current tracks.
 > SenseNova-Loop-9B (looped layers with per-pass cache state, plus mHC). Mistral Large 4 posted and is out by rule 2;
 > the Mistral Small 4 guard stands. The Bonsai-2 guard must key on its Hadamard-rotated weights, not only the tensor types.
 
-Field check for this doc covering open-weight releases from **2026-10-26 to 2026-11-03** and updates to **Next up** (2026-10-15 and 2026-10-26) and **Watching**. Selection rule (this doc): (1) weights and `config.json` posted, not announced; (2) fits the **16 GB M1 Pro** or **8 GB RTX 2070 SUPER** at int4 (or 62 GB host RAM for an HF oracle forward), or is a new version of a family `goinfer` already runs ([`decoder/registry.go`](../decoder/registry.go)). All config facts below come from the posted `config.json`, `modeling_*.py`, or model card.
+Field check for this doc covering open-weight releases from **2026-10-26 to 2026-11-03** and updates to **Next up** (2026-10-15 and 2026-10-26) and **Watching**. Selection rule (this doc): (1) weights and `config.json` posted, not announced; (2) fits the **16 GB M1 Pro** or **8 GB RTX 2070 SUPER** at int4 (or 62 GB host RAM for an HF oracle forward), or is a new version of a family `goinfer` already runs ([`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go)). All config facts below come from the posted `config.json`, `modeling_*.py`, or model card.
 
 ---
 
@@ -151,9 +151,9 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
 - **`model_type` / `architectures` (`config.json`):**
   - Text ([`LFM3-1.7B/config.json`](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json)): `"model_type": "lfm3"`, `"architectures": ["Lfm3ForCausalLM"]`; 24 layers (`hidden_size: 2048`, `intermediate_size: 7680`, `num_attention_heads: 16`, `num_key_value_heads: 4`, `head_dim: 128`, `vocab_size: 128000`, `norm_eps: 1e-05`, `tie_word_embeddings: true`, `use_sandwich_norm: true`, `conv_L_cache: 7`, `conv_bias: false`, `sliding_window: 256`); tri-hybrid `layer_types` with 13 `"conv"`, 5 `"sliding_attention"`, and 6 `"full_attention"` layers; `rope_parameters` sets `full_attention` (`rope_theta: 1000000.0`, `partial_rotary_factor: 0.5`) and `sliding_attention` (`rope_theta: 10000.0`, full rotary).
   - VL ([`LFM3-VL-2B/config.json`](https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json)): outer `"model_type": "lfm3_vl"`, `"architectures": ["Lfm3VlForConditionalGeneration"]`, nested `text_config.model_type: "lfm3"`, plus 14-layer hybrid conv/attention `vision_config`.
-- **Size:** 1.73B text (~1.0 GB int4, ~3.5 GB BF16) and 2.0B VL (~1.3 GB int4) ([HF card](https://huggingface.co/LiquidAI/LFM3-1.7B), [Ollama `lfm3`](https://ollama.com/library/lfm3)). Fits both the 8 GB RTX 2070 SUPER and 16 GB M1 Pro, and is the new version of the shipped `lfm2` family ([`decoder/arch_lfm2.go`](../decoder/arch_lfm2.go)).
-- **Existing `goinfer` adapter check:** **No.** [`decoder/registry.go`](../decoder/registry.go) registers `"lfm2"` and `"lfm2_vl"`, not `"lfm3"` or `"lfm3_vl"`, and `validateLFM2` in [`decoder/config.go`](../decoder/config.go) rejects any `layer_types` entry outside `"conv"` and `"full_attention"`.
-- **New primitives needed:** **None (composition over shipped primitives + 1 program hook).** Per [`modeling_lfm3.py`](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/modeling_lfm3.py), LFM3's four deltas over `lfm2` ([`decoder/arch_lfm2.go`](../decoder/arch_lfm2.go)) already exist in `decoder`: (1) `"sliding_attention"` layers (`SlidingWindow: 256`, `IsGlobalLayer`); (2) per-layer-type RoPE theta and `partial_rotary_factor: 0.5` (`parseRopeParameters`, `RotaryDim`/`RotaryDimLocal` as in [`decoder/arch_laguna.go`](../decoder/arch_laguna.go) and [`decoder/arch_spark2_5.go`](../decoder/arch_spark2_5.go)); (3) head-wise sigmoid attention gate `gate_proj: Linear(2048, 16, bias=False)` (`AttnGate: GateSigmoid` as in [`decoder/arch_spark2_5.go`](../decoder/arch_spark2_5.go)); (4) `NormSandwich4` (`operator_norm`, `post_operator_norm`, `ffn_norm`, `post_ffn_norm`), where [`decoder/program.go`](../decoder/program.go) (`a.isConvLayer(l)`) currently hardcodes `NormPre2` on conv layers and needs to emit `slotPostAttn`/`slotPostMLP` when `NormSandwich4` is active. (Like `lfm2`, `lfm3` stays CPU-only until a GPU backend implements `FeatShortConv`.)
+- **Size:** 1.73B text (~1.0 GB int4, ~3.5 GB BF16) and 2.0B VL (~1.3 GB int4) ([HF card](https://huggingface.co/LiquidAI/LFM3-1.7B), [Ollama `lfm3`](https://ollama.com/library/lfm3)). Fits both the 8 GB RTX 2070 SUPER and 16 GB M1 Pro, and is the new version of the shipped `lfm2` family ([`internal/runtime/families/arch_lfm2.go`](../internal/runtime/families/arch_lfm2.go)).
+- **Existing `goinfer` adapter check:** **No.** [`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go) registers `"lfm2"` and `"lfm2_vl"`, not `"lfm3"` or `"lfm3_vl"`, and, as of 2026-11-03, `validateLFM2` in `decoder/config.go` rejected any `layer_types` entry outside `"conv"` and `"full_attention"` (that check moved with the adapters in 716e0443b; re-read it at Gate 0).
+- **New primitives needed:** **None (composition over shipped primitives + 1 program hook).** Per [`modeling_lfm3.py`](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/modeling_lfm3.py), LFM3's four deltas over `lfm2` ([`internal/runtime/families/arch_lfm2.go`](../internal/runtime/families/arch_lfm2.go)) already exist in `decoder`: (1) `"sliding_attention"` layers (`SlidingWindow: 256`, `IsGlobalLayer`); (2) per-layer-type RoPE theta and `partial_rotary_factor: 0.5` (`parseRopeParameters`, `RotaryDim`/`RotaryDimLocal` as in [`internal/runtime/families/arch_laguna.go`](../internal/runtime/families/arch_laguna.go) and [`internal/runtime/families/arch_spark2_5.go`](../internal/runtime/families/arch_spark2_5.go)); (3) head-wise sigmoid attention gate `gate_proj: Linear(2048, 16, bias=False)` (`AttnGate: GateSigmoid` as in [`internal/runtime/families/arch_spark2_5.go`](../internal/runtime/families/arch_spark2_5.go)); (4) `NormSandwich4` (`operator_norm`, `post_operator_norm`, `ffn_norm`, `post_ffn_norm`), where [`decoder/program.go`](../decoder/program.go) (`a.isConvLayer(l)`) currently hardcodes `NormPre2` on conv layers and needs to emit `slotPostAttn`/`slotPostMLP` when `NormSandwich4` is active. (Like `lfm2`, `lfm3` stays CPU-only until a GPU backend implements `FeatShortConv`.)
 - **Cost class:** **CHEAP** (days — adapter wiring, conv-layer `NormSandwich4` emission in [`decoder/program.go`](../decoder/program.go), and tensor-name mapping; VL vision encoder follows [`docs/multimodal.md`](multimodal.md)).
 
 ### 2. MiniCPM-OCR-1.0 and MiniCPM-OCR-Jev
@@ -165,10 +165,10 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
 - **`model_type` / `architectures` (`config.json`):**
   - `MiniCPM-OCR-1.0` ([`config.json`](https://huggingface.co/openbmb/MiniCPM-OCR-1.0/blob/main/config.json)): outer `"model_type": "minicpm_ocr"`, `"architectures": ["MiniCPMOcrForConditionalGeneration"]`; nested `text_config` has `"model_type": "qwen3_5_text"`, 24 layers (`hidden_size: 1024`, `intermediate_size: 3584`, `head_dim: 256`, `full_attention_interval: 4`, `linear_conv_kernel_dim: 4`, `linear_key_head_dim: 128`, `attn_output_gate: true`, 3:1 `"linear_attention"` / `"full_attention"` Gated DeltaNet hybrid); `vision_config` has `"model_type": "minicpm_ocr_vision"` (SigLIP + window-attention resampler with `insert_layer_id: 6`).
   - `MiniCPM-OCR-Jev` ([`config.json`](https://huggingface.co/openbmb/MiniCPM-OCR-Jev/blob/main/config.json)): outer `"model_type": "qwen3_5"`, `"architectures": ["Qwen3_5ForConditionalGeneration"]`, `"problem_type": "single_label_classification"`; nested `text_config` has `"model_type": "qwen3_5_text"`, 24 layers (`hidden_size: 2048`, `intermediate_size: 6144`, `head_dim: 256`, `full_attention_interval: 4`, `linear_conv_kernel_dim: 4`).
-- **Size:** 1.3B (`MiniCPM-OCR-1.0`, ~0.8 GB int4 / ~2.6 GB BF16) and 2.0B (`MiniCPM-OCR-Jev`, ~1.2 GB int4 / ~4.0 GB BF16) ([OCR-1.0 card](https://huggingface.co/openbmb/MiniCPM-OCR-1.0), [OCR-Jev card](https://huggingface.co/openbmb/MiniCPM-OCR-Jev)). Both fit the 8 GB RTX 2070 SUPER and 16 GB M1 Pro, and both text decoders are `qwen3_5_text` ([`decoder/arch_qwen3_5.go`](../decoder/arch_qwen3_5.go)).
+- **Size:** 1.3B (`MiniCPM-OCR-1.0`, ~0.8 GB int4 / ~2.6 GB BF16) and 2.0B (`MiniCPM-OCR-Jev`, ~1.2 GB int4 / ~4.0 GB BF16) ([OCR-1.0 card](https://huggingface.co/openbmb/MiniCPM-OCR-1.0), [OCR-Jev card](https://huggingface.co/openbmb/MiniCPM-OCR-Jev)). Both fit the 8 GB RTX 2070 SUPER and 16 GB M1 Pro, and both text decoders are `qwen3_5_text` ([`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)).
 - **Existing `goinfer` adapter check:**
-  - `MiniCPM-OCR-1.0`: **Text backbone yes (with alias); full VLM no.** `loadConfig` ([`decoder/config.go`](../decoder/config.go)) flattens `text_config` and re-applies outer `"model_type": "minicpm_ocr"`, which is not in [`decoder/registry.go`](../decoder/registry.go). Aliasing `"minicpm_ocr"` to `qwen35DenseArchitecture` ([`decoder/arch_qwen3_5.go`](../decoder/arch_qwen3_5.go)) serves the text decoder.
-  - `MiniCPM-OCR-Jev`: Outer `"model_type": "qwen3_5"` **is** registered ([`decoder/registry.go`](../decoder/registry.go)), **but** it replaces `lm_head` with a binary classification head (`problem_type: "single_label_classification"`) for OCR quality scoring (`0..1`), making it a trained-head verifier ([`docs/tasks/parked/task-constrained-confidence.md`](tasks/parked/task-constrained-confidence.md) Route B/C).
+  - `MiniCPM-OCR-1.0`: **Text backbone yes (with alias); full VLM no.** `loadConfig` ([`decoder/config.go`](../decoder/config.go)) flattens `text_config` and re-applies outer `"model_type": "minicpm_ocr"`, which is not in [`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go). Aliasing `"minicpm_ocr"` to `qwen35DenseArchitecture` ([`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)) serves the text decoder.
+  - `MiniCPM-OCR-Jev`: Outer `"model_type": "qwen3_5"` **is** registered ([`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go)), **but** it replaces `lm_head` with a binary classification head (`problem_type: "single_label_classification"`) for OCR quality scoring (`0..1`), making it a trained-head verifier ([`docs/tasks/parked/task-constrained-confidence.md`](tasks/parked/task-constrained-confidence.md) Route B/C).
 - **New primitives needed:** None for the `qwen3_5_text` decoder; `MiniCPM-OCR-1.0` needs the SigLIP + mid-layer window-attention resampler (`insert_layer_id: 6`, `4x` token compression) in `aikit` for vision-in OCR, and `MiniCPM-OCR-Jev` needs its binary classifier readout head.
 - **Cost class:** **CHEAP** for text-decoder / verifier-head wiring on `qwen3_5` (days); vision encoder + resampler follows [`docs/multimodal.md`](multimodal.md).
 
@@ -180,8 +180,8 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
 - **License:** Apache-2.0 ([README](https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview/blob/main/README.md)).
 - **`model_type` / `architectures` (`config.json`):** Outer `"model_type": "sensenova_loop"`, `"architectures": ["SenseNovaLoopForConditionalGeneration"]` ([`config.json`](https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview/blob/main/config.json)); `text_config` has 32 physical layers (`hidden_size: 4096`, `intermediate_size: 12288`, `num_attention_heads: 16`, `num_key_value_heads: 4`, `head_dim: 256`, `linear_conv_kernel_dim: 4`, `attn_output_gate: true`, `full_attention_interval: 4`, 3:1 `"linear_attention"` / `"full_attention"` Gated DeltaNet hybrid, `max_position_embeddings: 262144`) plus `loop_settings: {"counts": [2], "start": 4, "end": 28, "eval_count": 2}` (physical layers 4..27 execute twice in sequence for 56 effective layer steps).
 - **Size:** 9B parameters (~5.5 GB int4, ~18 GB BF16) ([HF card](https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview)). Fits both the 16 GB M1 Pro and 8 GB RTX 2070 SUPER at int4, and 62 GB host RAM at BF16.
-- **Existing `goinfer` adapter check:** **No.** `"sensenova_loop"` is not registered in [`decoder/registry.go`](../decoder/registry.go).
-- **New primitives needed:** While per-layer mixers match `qwen3_5` ([`decoder/arch_qwen3_5.go`](../decoder/arch_qwen3_5.go)), [`modeling_sensenova_loop.py`](https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview/blob/main/modeling_sensenova_loop.py) introduces two architectural primitives `goinfer` lacks:
+- **Existing `goinfer` adapter check:** **No.** `"sensenova_loop"` is not registered in [`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go).
+- **New primitives needed:** While per-layer mixers match `qwen3_5` ([`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)), [`modeling_sensenova_loop.py`](https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview/blob/main/modeling_sensenova_loop.py) introduces two architectural primitives `goinfer` lacks:
   1. **Looped layer schedule with per-visit cache state:** 32 physical weight layers unroll to 56 execution steps (`loop_settings`), with distinct KV and Gated DeltaNet recurrent slots per loop pass — breaking the 1:1 physical-layer-to-cache-slot invariant in `kvgeometry.go`, `statebytes.go`, and the runners.
   2. **2-stream Manifold-Constrained Hyper-Connections (mHC):** Sinkhorn / log-space row-column doubly-stochastic mixing across two parallel residual streams in the looped block (the same hyper-connection primitive family noted on DeepSeek V4-Flash and GLM-5.3-Flash in this doc).
 - **Cost class:** **EXPENSIVE** (weeks — decoupled weight-layer vs. state-slot indexing + 2-stream mHC residual mixer).
@@ -194,7 +194,7 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
 - **License:** Apache-2.0 ([README](https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/main/README.md)).
 - **`model_type` / `architectures` (`config.json`):** `"model_type": "llama"`, `"architectures": ["LlamaForCausalLM"]` ([`config.json`](https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/main/config.json)); 52 layers, `hidden_size: 7168`, `intermediate_size: 22016`, `num_attention_heads: 56`, `num_key_value_heads: 8` (`head_dim: 128`), `vocab_size: 166912`, `rms_norm_eps: 1e-05`, `rope_theta: 120000000`, `max_position_embeddings: 524288`, `attention_bias: false`, `mlp_bias: false`, `hidden_act: "silu"`.
 - **Size:** 33B dense (~17 GB int4, ~66 GB BF16) ([HF card](https://huggingface.co/Nanbeige/Nanbeige4.3-33B)). Above the 8 GB card and tight on the 16 GB M1 Pro at int4 (fits the 62 GB Linux host at int4), **and** passes as a new checkpoint on a family `goinfer` already runs (`"llama"`).
-- **Existing `goinfer` adapter check:** **Yes.** Directly served by `"llama": llamaArchitecture` ([`decoder/arch_llama.go`](../decoder/arch_llama.go), [`decoder/registry.go`](../decoder/registry.go)).
+- **Existing `goinfer` adapter check:** **Yes.** Directly served by `"llama": llamaArchitecture` ([`internal/runtime/families/arch_llama.go`](../internal/runtime/families/arch_llama.go), [`internal/runtime/families/registry.go`](../internal/runtime/families/registry.go)).
 - **New primitives needed:** **None** (verify chat template and `eos_token_id: [2, 166101]` at Gate 0).
 - **Cost class:** **CHEAP** (days — zero-code checkpoint swap on `llama`).
 
@@ -212,17 +212,132 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
 
 1. **Mistral Large 4 ("Le Chonk", `mistralai/Mistral-Large-4-1T-A52B`) — weights posted 2026-10-29; refutes the `mistral4` alias hypothesis ("Next up" #3 & 2026-10-26 check):**
    - **Update:** Open weights dropped 2026-10-29 at [`mistralai/Mistral-Large-4-1T-A52B`](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B) ([`config.json`](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json), [Ollama `mistral-large-4`](https://ollama.com/library/mistral-large-4)) under the **Mistral Ecosystem Open-Weight License** (MIT-derived with a MaaS restriction, not Apache-2.0).
-   - **Config check:** Outer `"model_type": "mistral_large4"` (`"architectures": ["MistralLarge4ForConditionalGeneration"]`) and `text_config.model_type: "mistral_large4"` (`"architectures": ["MistralLarge4ForCausalLM"]`). Unlike Mistral Small 4 (`119B-A6.5B`, outer `"mistral3"` / inner `"mistral4"`), Large 4 **does not** hit the `"mistral3"` outer-key collision in [`decoder/arch_mistral3.go`](../decoder/arch_mistral3.go); `resolveArchitecture` cleanly rejects `"mistral_large4"`. Architecturally it is **not** plain `mistral4`: its 72-layer `text_config` (`hidden_size: 6144`, `kv_lora_rank: 512`, `q_lora_rank: null`, 128 routed experts top-4 + 1 shared) adds **DeepSeek Sparse Attention (DSA)** with a 32-head (`head_dim: 128`) top-2048 token-selection `indexer` (`"full"` and `"shared"` indexer modes after 17 dense layers, NoPE every 4th layer), **cross-layer KV sharing** (every 4th layer from layer 39 reuses layer 35's KV latent), and **LeRoPE** + YaRN to 1M context ([`config.json`](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json)). Moves to **Out by rule 2** (1.05T total / 52B active), and item 3's `mistral3` -> `mistral4` guard only needs to cover Mistral Small 4.
+   - **Config check:** Outer `"model_type": "mistral_large4"` (`"architectures": ["MistralLarge4ForConditionalGeneration"]`) and `text_config.model_type: "mistral_large4"` (`"architectures": ["MistralLarge4ForCausalLM"]`). Unlike Mistral Small 4 (`119B-A6.5B`, outer `"mistral3"` / inner `"mistral4"`), Large 4 **does not** hit the `"mistral3"` outer-key collision in [`internal/runtime/families/arch_mistral3.go`](../internal/runtime/families/arch_mistral3.go); `resolveArchitecture` cleanly rejects `"mistral_large4"`. Architecturally it is **not** plain `mistral4`: its 72-layer `text_config` (`hidden_size: 6144`, `kv_lora_rank: 512`, `q_lora_rank: null`, 128 routed experts top-4 + 1 shared) adds **DeepSeek Sparse Attention (DSA)** with a 32-head (`head_dim: 128`) top-2048 token-selection `indexer` (`"full"` and `"shared"` indexer modes after 17 dense layers, NoPE every 4th layer), **cross-layer KV sharing** (every 4th layer from layer 39 reuses layer 35's KV latent), and **LeRoPE** + YaRN to 1M context ([`config.json`](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json)). Moves to **Out by rule 2** (1.05T total / 52B active), and item 3's `mistral3` -> `mistral4` guard only needs to cover Mistral Small 4.
 2. **Ternary Bonsai 2 (`PrismML/Ternary-Bonsai-2-*`) — 2026-10-26 `Q2_0` guard question resolved ("Next up" #2 & 2026-10-26 check):**
    - **Update:** PrismML ships three GGUF packings (`PTQ1_0` ~1.75–1.83 bpw, `PQ2_0` ~2.13–2.20 bpw, and standard `Q2_0` ~2.28–2.33 bpw; [`PrismML/Bonsai-2-27B-GGUF`](https://huggingface.co/PrismML/Bonsai-2-27B-GGUF), [prismml.com](https://prismml.com)). Even standard `Q2_0` files output gibberish on stock `llama.cpp` prior to [`b11556`](https://github.com/ggml-org/llama.cpp/releases/tag/b11556) because Bonsai-2 folds a **blockwise Hadamard rotation** into the weights that requires a matching runtime Hadamard activation transform on every forward pass. Item 2's GGUF guard must decline Bonsai-2 / Hadamard-rotated GGUFs via metadata, not only `TQ1_0`/`PQ2_0` tensor types.
 3. **Nemotron 3.5 Bolt E4B (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) — Gate 0 config and license verified (2026-10-26 check):**
-   - **Update:** [`config.json`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/blob/main/config.json) (and [`Bolt-E4B-4GB`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB), featured in NVIDIA's 2026-10-30 [Halloween post](https://huggingface.co/blog/nvidia/nemotron-halloween)) has outer `"model_type": "gemma4"`, `"architectures": ["Gemma4ForConditionalGeneration"]`, and `text_config` (`hidden_size: 2560`, `num_hidden_layers: 42`, `enable_moe_block: false`) under **NVIDIA OpenMDW-1.1** — confirming it resolves directly through `"gemma4": gemma4Architecture` ([`decoder/arch_gemma4.go`](../decoder/arch_gemma4.go)) as a **CHEAP** checkpoint swap.
+   - **Update:** [`config.json`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/blob/main/config.json) (and [`Bolt-E4B-4GB`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB), featured in NVIDIA's 2026-10-30 [Halloween post](https://huggingface.co/blog/nvidia/nemotron-halloween)) has outer `"model_type": "gemma4"`, `"architectures": ["Gemma4ForConditionalGeneration"]`, and `text_config` (`hidden_size: 2560`, `num_hidden_layers: 42`, `enable_moe_block: false`) under **NVIDIA OpenMDW-1.1** — confirming it resolves directly through `"gemma4": gemma4Architecture` ([`internal/runtime/families/arch_gemma4.go`](../internal/runtime/families/arch_gemma4.go)) as a **CHEAP** checkpoint swap.
 4. **Decision models (`d1` and `d3`) — new 2B `d1` on LFM3 and `d3` on Qwen3.5 (2026-10-26 check):**
-   - **Update:** On 2026-10-27 Liquid AI posted smaller 2B decision models [`LiquidAI/d1-2B`](https://huggingface.co/LiquidAI/d1-2B/blob/main/config.json) (`"model_type": "lfm3_vl"`, `"architectures": ["D1Model"]`) and [`LiquidAI/d1-Omni-2B`](https://huggingface.co/LiquidAI/d1-Omni-2B/blob/main/config.json) ([Ollama `d1`](https://ollama.com/library/d1), [Ollama v0.40.12](https://github.com/ollama/ollama/releases)), moving `d1` from 3B `lfm2` to 2B `lfm3_vl` + `D1Model` head. `vllm-sr` posted `d3-nano`/`mini`/`flash`/`ultra` (2B/4B/9B/27B; [`vllm-sr`](https://huggingface.co/vllm-sr), [Ollama `d3`](https://ollama.com/library/d3), [Ollama v0.40.11](https://github.com/ollama/ollama/releases)) with `"model_type": "qwen3_5"` (`Qwen3_5Model`, served by `qwen35DenseArchitecture` in [`decoder/arch_qwen3_5.go`](../decoder/arch_qwen3_5.go)).
+   - **Update:** On 2026-10-27 Liquid AI posted smaller 2B decision models [`LiquidAI/d1-2B`](https://huggingface.co/LiquidAI/d1-2B/blob/main/config.json) (`"model_type": "lfm3_vl"`, `"architectures": ["D1Model"]`) and [`LiquidAI/d1-Omni-2B`](https://huggingface.co/LiquidAI/d1-Omni-2B/blob/main/config.json) ([Ollama `d1`](https://ollama.com/library/d1), [Ollama v0.40.12](https://github.com/ollama/ollama/releases)), moving `d1` from 3B `lfm2` to 2B `lfm3_vl` + `D1Model` head. `vllm-sr` posted `d3-nano`/`mini`/`flash`/`ultra` (2B/4B/9B/27B; [`vllm-sr`](https://huggingface.co/vllm-sr), [Ollama `d3`](https://ollama.com/library/d3), [Ollama v0.40.11](https://github.com/ollama/ollama/releases)) with `"model_type": "qwen3_5"` (`Qwen3_5Model`, served by `qwen35DenseArchitecture` in [`internal/runtime/families/arch_qwen3_5.go`](../internal/runtime/families/arch_qwen3_5.go)).
 5. **Watching & Out-by-rule-2 items (2026-10-26 – 2026-11-03):**
    - **Kimi K3 / Kimi K3.1 Pro:** Moonshot announced **Kimi K3.1 Pro** (same 2.8T total / 104B active `kimi_k3` hybrid: 69 KDA + 24 gated-MLA layers, 896 routed + 2 shared LatentMoE experts top-16; [`moonshotai/Kimi-K3`](https://huggingface.co/moonshotai/Kimi-K3), [kimi.ai](https://kimi.ai)) with weights scheduled for 2026-11-04. Still out by rule 1 (until posted) and rule 2 (size), with no smaller KDA+MLA checkpoint released.
    - **DeepSeek V4.1 Flash:** NVIDIA posted [`nvidia/DeepSeek-V4.1-Flash-1017-NVFP4`](https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4) on 2026-10-30; still 552B/763B causal encoder-decoder MoE, out by rule 2 with no Lite checkpoint posted.
    - **GLM-5.x (`zai-org`), Qwen 4 (`Qwen`), Muse Glimmer 30B (`meta-models`), Xiaomi MiMo-V3 (`XiaomiMiMo`):** No change — `GLM-5.3-FlashX` is an API tier of the 320B-A18B [`zai-org/GLM-5.3-Flash`](https://huggingface.co/zai-org/GLM-5.3-Flash) (still no Air-class checkpoint); Qwen 4 remains in training with no smaller open-weight carrier after [`Qwen/Qwen3.8-Flash-Next`](https://huggingface.co/Qwen/Qwen3.8-Flash-Next); [`meta-models/Muse-Glimmer-30B`](https://huggingface.co/meta-models/Muse-Glimmer-30B) has no smaller size; [`XiaomiMiMo`](https://huggingface.co/XiaomiMiMo) MiMo-V3 (HySparse2) remains paper-only.
+
+## Field check — 2026-12-01 (releases 2026-11-03 to 12-01)
+
+> Config facts read 2026-12-01 from each repo's posted `config.json`, model card and, where named, `modeling_*.py`, by two
+> research agents and read by Cowork; values came through page summaries, not byte-for-byte reads, so each candidate's
+> Gate 0 re-reads its config before any estimate. **Summary:** CHEAP: Olmicro (Ai2's new tiny Gated DeltaNet hybrid) and
+> Aion 1.0 2.3B (Microsoft, llama-style composition). MEDIUM: Ripple-65B (value residuals are new; Linux box only).
+> ALIAS-CHECK: Ling 3.2 Air (text is `bailing_hybrid`) and Sarvam-105B (DeepSeek-shaped MLA). SenseNova Loop-9B moves
+> from EXPENSIVE toward MEDIUM because looped layers landed with Inkling 2 Mini. No open-weight Qwen4 exists yet.
+
+### What landed since the 2026-11-03 check
+
+- **Inkling 2 Mini** (`inkling2_loop`, 26B-A3.4B) — landed 2026-11-26 (8762f4ba5), CPU only: attention-residual blocks,
+  relative-bias attention with sinks and short convolutions, sigmoid-routed SITU MoE, and a looped core of layers run three
+  passes with per-pass cache state. That last primitive is the one 2026-11-03's SenseNova entry priced as weeks of work.
+- **Recursive Flint** (`flint`, 36B-A3B) — landed with the NVFP4 and MLX safetensors loaders, 2026-11-11 (251184470).
+- **The Bonsai guard** — a GGUF carrying any `prism.hadamard.` metadata key now declines by name
+  (`internal/runtime/ggufconfig/ggufconfig.go:ggufHadamardKey`). PrismML's Ternary Bonsai 2.5 27B (2026-11-24, Qwen3.8-27B
+  base) still folds a blockwise Hadamard rotation into its weights and still ships `PTQ1_0` / `PQ2_0` / `Q2_0` (plus
+  `-MTP` variants with a one-layer draft head); confirm its files carry the same marker before calling it covered.
+- **Not landed from earlier checks:** LFM3-1.7B (`lfm3`), Nanbeige4.3-33B (plain `llama`), the MiniCPM-OCR-1.0 text
+  decoder (alias), Nemotron 3.5 Bolt E4B (`gemma4` checkpoint swap), the Mistral Small 4 `mistral3`→`mistral4` guard,
+  and Muse Glimmer 30B. All still pass the selection rule; the first four and the guard are each days, not weeks.
+- **Low-bit formats:** NVFP4 now reads (above). The ggml `IQ2_XXS` / `IQ2_XS` / `IQ3_XXS` / `IQ1_*` / `TQ*` types are still
+  unread ([`quantization.md`](quantization.md) lists 15 ggml types) and are planned in the private low-bit ledger
+  (LB0a–LB7). New this period: mixed NVFP4 + MXFP8 `compressed-tensors` checkpoints (Sarvam-105B, Inkling 2) — whether
+  goinfer reads the MXFP8 half was not checked.
+
+### Releases passing the selection rule (2026-11-03 – 12-01)
+
+1. **Olmicro 275M / 450M / 810M / 1.4B / 2.7B base (Ai2, ~2026-11-30, Apache-2.0) — CHEAP, and the best parity
+   target in the window.** `model_type` `olmicro` (`OlmicroForCausalLM`, custom code), not `olmo3` or `olmo_hybrid`.
+   `layer_types` is four `linear_attention` (Gated DeltaNet) to one `full_attention`, `rope_theta` null (NoPE
+   everywhere), `use_attention_gate` true, `use_head_qk_norm` true, an `embed_scale` and an embedding norm; linear
+   heads `linear_key_head_dim` 128 / `linear_value_head_dim` 256, conv kernel 4. That is `olmo_hybrid`'s shape (Gated
+   DeltaNet + full attention, no RoPE) at a 4:1 ratio with an attention gate. The one flag to read in
+   `modeling_olmicro.py` first is `linear_allow_neg_eigval` true — a negative-eigenvalue variant of the DeltaNet update
+   that no shipped family uses. Why it ranks first: every size fits every box, so the oracle is a **full-oracle on the
+   real weights** at BF16, and Ai2 publishes data, code and 327 intermediate checkpoints. No GGUF; safetensors only.
+   The oracle needs transformers >=5.12,<5.16 and flash-linear-attention 0.5.2.
+2. **Aion 1.0 Instruct 2.3B (Microsoft, ~2026-11-19, MIT) — CHEAP, on-device lane.** `model_type` `aion_instruct`
+   (custom code), 28 layers, 24 query / 8 KV heads, head_dim 128, vocab 200,029, tied embeddings, 32K context.
+   Llama-style (pre-norm, SwiGLU) plus per-head QK RMSNorm, and an **irregular** `layer_types`: 21 sliding layers (window
+   2,048) and 7 full layers at 3, 4, 5, 10, 14, 16, 17 (1-indexed) — read from the list, never from a ratio. RoPE is per
+   layer type: YaRN (factor 16, original 2,048) on full layers, default on sliding, both theta 32,000. Per-layer-type
+   RoPE and `layer_types`-driven windows already exist (Laguna, Spark-X2.5, Ministral 3's YaRN), so this is composition.
+   GGUF and ONNX listed.
+3. **Ripple-65B-Preview (ricursiveAI, ~2026-11-04, Apache-2.0) — MEDIUM; Linux box only.** `model_type` `ricursive`
+   (custom code), dense 65B: 80 layers, 80 query / 8 KV heads, head_dim 128, vocab 100,352. `layer_types` is four
+   sliding (window 1,024) to one full; RoPE (theta 1e4) on sliding layers only, so the globals are NoPE. From
+   `modeling_*.py`: an **elementwise** sigmoid gate on the attention output before `o_proj` (heads × head_dim wide — not
+   the head-wise gate Spark-X2.5 and LFM3 use), per-head QK RMSNorm, sandwich norms, an `embed_scale`, an FFN clamp
+   (threshold 20), and **value residuals** — V's input is a learned per-layer blend of the layer-0 scaled embeddings and
+   the current hidden state. Value residuals are the new primitive; the layer-0 embedding must stay live for the whole
+   forward. Trending on HF in November and in Ollama (`ripple-preview:65b`). **Hardware:** int4 is ~33 GB, so the Linux
+   box; an HF BF16 reference is ~130 GB and fails rule 2's oracle clause — plan a GGUF-side oracle before estimating.
+4. **Ling 3.2 Air (inclusionAI, ~2026-11-24, MIT) — an alias check, not a build.** Outer `model_type`
+   `bailing_moe_v3_vl`; **`text_config.model_type` is `bailing_hybrid`**, the family goinfer already runs (experimental,
+   tiny-oracle only). 124B-A5.5B per the card (Hub metadata says 128B): 42 layers in groups of 6 (35 KDA + 7 gated MLA),
+   2 dense layers, 512 experts top-8 + 1 shared, sigmoid routing with expert bias, MTP 1, 262K context, a
+   `qwen3_moe_vit` vision tower. Gate 0 must diff the KDA keys against the shipped adapter — `no_kda_lora`,
+   `kda_safe_gate`, `kda_lower_bound` -5.0 and the absence of `layer_types` are not in Ling 3.0's config. The main repo
+   is fp8 e4m3 with 128×128 blocks (the form `decoder/quant/fp8.go:FP8Reconstruct` reads), ~129 GB: fails rule 2 for an
+   oracle, but it would be the first real `bailing_hybrid` checkpoint above the tiny golden — via expert streaming only.
+5. **Sarvam-105B-1711 (Sarvam AI, ~2026-11-17, Apache-2.0) — an alias check.** `model_type` `sarvam_mla`
+   (custom code), 105B-A10.3B: MLA (`kv_lora_rank` 512, qk_nope 128 / qk_rope 64, v_head 128), 128 experts top-8 + 1
+   shared, `first_k_dense_replace` 1, `deepseek_yarn` factor 40, `routed_scaling_factor` 2.5 — DeepSeek-V3-shaped
+   substrate. Verify router scoring and tensor names before calling it an alias. Int4 ~53 GB: Linux box with expert
+   streaming. The NVFP4 repo carries a `dspark/` drafter (5.5 GB).
+
+**Decision / extraction — Cloudflare Clairic (added 2026-12-01; missed by the trackers this check read).** Cloudflare
+posted open weights for **Clairic** (27B) and **Clairic-flash** (9B) on 2026-11-18 (Apache-2.0, BF16 safetensors), an
+extraction model that reads text, images and PDF pages into typed fields. Both backbones are stock `qwen3_5`
+(`Qwen3_5ForConditionalGeneration`, no `auto_map`): Clairic is a Qwen3.8-27B fine-tune (64 layers, hidden 5,120),
+Clairic-flash a Qwen3.5-9B-shaped one (32 layers, hidden 4,096), both 3:1 Gated DeltaNet / full attention with
+`mtp_num_hidden_layers` 0. So the forward already runs. What is new is the side-car: `clair_head.safetensors` +
+`clair_head_config.json` (`readout` "lexical", `bins` 256, `pointer_width` 256, `route_layers` 2 / `route_heads` 8 /
+`route_width` 1,024, `slot_rank` 32, `answer_slots` and `answer_slot_routing` true, `number_pointer`, `number_groups`),
+xgrammar schema constraints, and a `systemone(model, processor, request)` entry point that returns typed answers with
+`valid`, `complete`, `confidence` and `p_null`. That is the same vendor and the same `/v1/systemone` surface as the Clef
+models goinfer already serves (Route C, `internal/clef`, the `joint_head.safetensors` load in serveapp) — a sibling
+head loader, not a new family. The head's internals live in `clairic_runtime/` (`backend.py`, `large.py`, `api.py`),
+which this check did not read; Gate 0 starts there. Two cautions carried from Clef: D13 found no quantized arm met the
+registered 98% top-1 bar on Clef-flash, and Clef's route refuses images until P8a — Clairic's main inputs are images
+and PDF pages. Held with the parked decision-model work; when that un-parks, this is its most direct next item.
+Sources: Cloudflare's blog post `open-clairic` and the two Hugging Face repos `Cloudflare/clairic` and `Cloudflare/clairic-flash`.
+
+**Drafters for [`spec/08-dspark-dflash.md`](spec/08-dspark-dflash.md):** Tencent's
+`Qwen3.8-27B-DSpine-b16` (~2026-11-07, Apache-2.0, ~2B) is a DFlash-family parallel block drafter for Qwen3.8-27B, a
+target goinfer runs: `DSpineDraftModel` with `model_type` `qwen3`, 5 sliding layers (window 8,192), and a `dflash_config`
+of block 16 reading target layers [1, 16, 31, 46, 61]. Its card reports acceptance length 7.20 vs DFlash2's 5.69 on GSM8K
+(vendor figure). Sarvam's `dspark/` drafter and Bonsai 2.5's MTP heads are the other two this period.
+
+**Already served by an existing adapter (no work, by config):** Xiaomi MiMo V2.6 9B in Ollama is
+MiMo-V2.6-Distill-Qwen-9B (`qwen3_5`, confirmed on HF this time); NousResearch Arete-27B (Qwen3.8-27B fine-tune); IBM
+Granite 4.1 3B/8B LLMON previews (`granite` — but they take LLMON prompts in place of a chat template, so the template
+path, not the forward, is the question); Strands Decider v2 (E2B/E4B/12B/26B-A4B/31B) and Baseten's bison-1 /
+groundhog-1 — Gemma 4 decision models, held with the parked decision-model work.
+
+**Re-ranked from 2026-11-03:** SenseNova Loop-9B (final weights ~2026-11-17, ~4.9 GB official 4-bit) priced EXPENSIVE
+for two primitives — the looped schedule with per-pass cache state, and 2-stream mHC. The first now exists in
+`inkling2_loop`; if that machinery generalizes from Inkling's fixed core to SenseNova's `loop_settings`, only mHC is new
+and the item drops to MEDIUM. Check the generalization before re-estimating.
+
+### Filtered out (2026-11-03 – 12-01)
+
+- **Out by rule 2 (weights posted):** Inkling 2 Small (`inkling2`, 594B-A17B), StepFun Step 5 Preview (`step5`,
+  600B-A27B, sparse GQA with a compressed indexer on full layers), Tencent Hy4 (`hy_v4`, ~770B-A49B) and Hy4 flash
+  (`hy_v4_flash`, 220B-A12B; MLA + DSA + SWA-512, Engram n-gram embeddings), Kimi K3.1 Pro (2.8T, posted 2026-11-02).
+- **API-only:** Qwen4-Max (2026-11-16, 2.4T-A71B). Alibaba says smaller open Qwen4 models are coming, with no date;
+  third-party `tiny-random-Qwen4Exp*` test fixtures suggest a `Qwen4Exp` class is landing in transformers.
+- **Out of scope:** pi-H3 1.0 (few-step adapters for a video+audio generator), Mistral Multimodal Embed 1B (a
+  text/image/video embedding encoder — the multimodal track's call, not this backlog's), AMD Nitro-P (text-to-image),
+  Kyutai AURA (audio-driven animation), Duplex v0 (speech turn controller). Reson8's Rumble-2-Flash (0.5B
+  speech-to-text) was not config-checked; `qwen3_asr` and `voxtral` are the precedent if it ever matters.
 
 ## Watching — current list
 
@@ -232,7 +347,8 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
   found MLA on only 24 of 93 layers, the other 69 a KDA mixer — which `bailing_hybrid` now
   implements — plus a latent-MoE wrapper, a new activation, and MLA-with-NoPE + output gate. Weights
   ship `mxfp4-pack-quantized` in a `compressed-tensors` layout not yet confirmed to match the
-  MXFP4 packing goinfer reads (that reader moved to aikit in 7a8e38150). Same hardware wall as V4-Flash (1.56 TB). Re-check when weights drop.
+  MXFP4 packing goinfer reads (that reader moved to aikit in 7a8e38150). Same hardware wall as V4-Flash (1.56 TB). Re-check when weights drop. 2026-12-01: Kimi K3.1 Pro's weights posted
+  2026-11-02 (2.8T-A104B); still rule 2, and still no smaller KDA + MLA checkpoint.
 - **GLM-5.x** — still no Air-class size. GLM-5.3-Flash (weights posted, MIT) turned out to be
   320B-A18B with a sparse + linear attention hybrid and Manifold-Constrained Hyper-Connections,
   not the Air-class model this entry was waiting for. Shares the native-sparse-attention
@@ -244,7 +360,8 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
   embedding + native MTP. Doesn't fit either rig. Scoped in
   a private planning note. As of 2026-10-15 Alibaba says
   Qwen 4 is "in training" with no sizes or date; no smaller carrier of the architecture exists.
-  Qwen3.8-27B remains the newest open-weight Qwen that fits.
+  Qwen3.8-27B remains the newest open-weight Qwen that fits. 2026-12-01: unchanged — Qwen4-Max (2026-11-16) is
+  API-only and no open Qwen4 repo exists.
 - **Mistral Medium 3.5 (128B dense) — config check done 2026-10-15.** Outer `mistral3`, text
   `ministral3`: 88 layers, 96 query / 8 KV heads, head_dim 128, no sliding window, YaRN
   (factor 64, `llama_4_scaling_beta` 0). That is exactly what
@@ -272,7 +389,8 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
   Watching, not queued: no single family here is worth building for yet, but the primitive
   itself is a plumbing change one of the three could unlock. (Muse Spark Open's learned
   residual gate is a fourth gated-residual design; whether it is the same primitive was not
-  checked.)
+  checked. 2026-12-01: the posted Hy4 configs name their mechanism iHC — `enable_ihc`, `hc_mult` 4 residual streams —
+  hyper-connections rather than a field called a gated residual; same primitive or not is unchecked.)
 
 ## Explicitly out of scope (not "families")
 
