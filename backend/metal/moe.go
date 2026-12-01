@@ -146,6 +146,16 @@ type moeRouteProbe struct {
 	rec  func(real, pred []int)
 }
 
+// report hands rec the token's staged and predicted routes; call it once the token's command buffers are done.
+func (pr *moeRouteProbe) report() {
+	pu := pr.pred.U32s()
+	pred := make([]int, len(pr.real))
+	for i := range pred {
+		pred[i] = int(pu[i])
+	}
+	pr.rec(slices.Clone(pr.real), pred)
+}
+
 // errPagedExpertsNotInt4 is the expert cache's decline for experts it cannot stage. Paging copies each expert's int4
 // bytes into a slot as they are stored; a non-paged resident re-quantizes int8 experts to int4 while it stacks them,
 // which a per-token stage cannot afford. Checked before the build, so it is a named decline rather than the panic
@@ -879,12 +889,7 @@ func (r *resident) forwardLogitsMoEPaged(pos int, ropePos ...int) (logits []floa
 		mo.waitProbe(waits)
 	}
 	if pr := mo.routeProbe; pr != nil {
-		pu := pr.pred.U32s()
-		pred := make([]int, len(pr.real))
-		for i := range pred {
-			pred[i] = int(pu[i])
-		}
-		pr.rec(slices.Clone(pr.real), pred)
+		pr.report()
 	}
 	if r.pagedNoHead { // a prompt token: no logits wanted (ForwardEmbNoLogitsPipe)
 		return nil
