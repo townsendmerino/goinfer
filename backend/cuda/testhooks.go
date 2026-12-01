@@ -8,9 +8,10 @@ package cuda
 
 import (
 	"fmt"
+	"time"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -158,8 +159,8 @@ func (r *cudaResident) LoraCacheStatsForTest() (uploads, hits uint64) {
 // returns the decoded row — the seam the kernel gates use to feed exact-tie, ±0 and short-vocab rows a
 // real forward would (almost) never produce. It goes through topkReadback, the same launch-and-unpack
 // ForwardTopK runs.
-func (r *cudaResident) TopKForTest(logits []float32, k int, temperature float64, wantZ bool) (decoder.TopKRow, error) {
-	var row decoder.TopKRow
+func (r *cudaResident) TopKForTest(logits []float32, k int, temperature float64, wantZ bool) (resident.TopKRow, error) {
+	var row resident.TopKRow
 	err := r.do(func() error {
 		if e := gpu.Upload(r.logits, logits); e != nil {
 			return e
@@ -219,3 +220,27 @@ var (
 	prefillStepsBuildChecksOffForTest bool
 	prefillStepsEmptyLayerForTest     = -1
 )
+
+// RoutedClassProfForTest reports the sync-bounded decode split of the routed layers that are not Gemma 4's parallel block (see
+// expertStream.profPre): pre (mixer, projections, router), rt (the routing round trip), routed (the routed experts), shared (the
+// shared expert), head (final norm and LM head). Zero unless GOINFER_MOE_CACHE_PROF is set and the experts are cached. Each class
+// drains the stream at its end, so each carries its own launch latency and the profiled token is slower than an unprofiled one.
+func (r *cudaResident) RoutedClassProfForTest() (pre, rt, routed, shared, head time.Duration) {
+	return r.profPre, r.profRT, r.profSegC, r.profShared, r.profHead
+}
+
+// ResetDecodeProfForTest zeroes every decode profiling accumulator, so a harness can read one cell's split.
+func (r *cudaResident) ResetDecodeProfForTest() {
+	r.profStall, r.profHost, r.profDMA, r.profCalls = 0, 0, 0, 0
+	r.profBatchTime, r.profSyncCalls = 0, 0
+	r.profWBytes, r.profSBytes, r.profWCalls, r.profSCalls = 0, 0, 0, 0
+	r.profAttn, r.profDense, r.profRouter, r.profClear, r.profRT, r.profSegC, r.profHead = 0, 0, 0, 0, 0, 0, 0
+	r.profPre, r.profShared = 0, 0
+}
+
+// SetCacheProfForTest turns the sync-bounded decode profiler on or off between tokens on a loaded model.
+func (r *cudaResident) SetCacheProfForTest(on bool) { r.cacheProf = on }
+
+// SetRouteRecordForTest installs (or, with nil, removes) the per-layer routing hook loadRoutedExperts calls once per routed
+// layer per decode row with that row's routed expert ids in rank order. ids is the resident's scratch: copy it.
+func (r *cudaResident) SetRouteRecordForTest(f func(layer int, ids []uint32)) { r.routeRecord = f }

@@ -229,7 +229,7 @@ func TestSP2_identity(t *testing.T) {
 		}
 	}
 	// The guard's fallback: the turn ends on plain steps after folded rounds.
-	withGuardTripped(func() {
+	withGuardTripped(g.mc, func() {
 		for i := range 4 {
 			got, rounds, err := g.spec.Generate(prompts[i].ids, decoder.BlockSpecOptions{VerifyWidth: 4, MaxTokens: maxNew})
 			if err != nil {

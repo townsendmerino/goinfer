@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 // dirStreamCases are G-DS1's configurations: int4 for the Metal
@@ -25,14 +27,14 @@ var dirStreamCases = []struct {
 
 // dirStreamCompare transcodes dir both ways and returns the resident and streamed bodies; skip is non-empty when the
 // directory is not a model the resident path builds, noStream when its family's loader does not stream.
-func dirStreamCompare(t *testing.T, dir, quant string, embedInt4 bool, target GIWTarget) (res, str []byte, skip string, noStream bool) {
+func dirStreamCompare(t *testing.T, dir, quant string, embedInt4 bool, target GIWTarget, seams *loadSeams) (res, str []byte, skip string, noStream bool) {
 	t.Helper()
 	var rb, sb bytes.Buffer
 	id := filepath.Base(dir)
-	if _, err := residentDirBody(&rb, dir, "", quant, embedInt4, target, id); err != nil {
+	if _, err := residentDirBody(context.Background(), &rb, dir, "", quant, embedInt4, target, id); err != nil {
 		return nil, nil, err.Error(), false
 	}
-	if _, err := StreamTranscodeDir(context.Background(), dir, &sb, quant, embedInt4, target, id); err != nil {
+	if _, err := StreamTranscodeDir(wbuild.WithLoadSeams(context.Background(), seams), dir, &sb, quant, embedInt4, target, id); err != nil {
 		if IsDirNoStream(err) {
 			return rb.Bytes(), nil, "", true
 		}
@@ -82,7 +84,7 @@ func TestDirStream_byteIdentical(t *testing.T) {
 			continue
 		}
 		for _, c := range dirStreamCases {
-			res, str, skip, ns := dirStreamCompare(t, dir, c.quant, c.embedInt4, c.target)
+			res, str, skip, ns := dirStreamCompare(t, dir, c.quant, c.embedInt4, c.target, nil)
 			label := e.Name() + "/" + c.quant
 			switch {
 			case skip != "":

@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
-	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // loadTinyGemma4GGUF writes a synthetic Gemma 4 GGUF of variant v and loads it on the CPU at f32.
@@ -203,9 +202,9 @@ func TestLayerCapture_plantsGoRed(t *testing.T) {
 		{"the global layer's context at the model-level width", plantCtxNarrow, fmt.Sprintf("layer %d: Ctx is", global)},
 		{"layer 1's MLP output after its post-norm", plantMLPPreAfterNorm, "layer 1: MLPPre through the post-MLP norm"},
 	} {
-		testgate.SetForTest(t, &seamPlantForTest, pl.plant)
+		m.seams.cpu.SeamPlant = pl.plant
 		err := checkLayerCapture(t, m, layerCapturePrompt)
-		testgate.SetForTest(t, &seamPlantForTest, plantNone)
+		m.seams.cpu.SeamPlant = plantNone
 		if err == nil || !strings.Contains(err.Error(), pl.want) {
 			t.Errorf("%s: not seen (%v)", pl.name, err)
 		}

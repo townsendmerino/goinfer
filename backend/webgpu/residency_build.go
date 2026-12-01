@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
@@ -19,10 +20,10 @@ import (
 // assembled. Its methods are the build's phases and upload helpers; each registers what it allocates with keep, so a failed
 // build releases everything through rd.release.
 type webgpuBuild struct {
-	m  *decoder.Model
+	m  residentModel
 	c  *Context
 	rd *residentDecoder
-	w  *decoder.Weights
+	w  *darch.Weights
 
 	// The geometry newBuild reads from the model: hidden width, query and KV heads, head dim, FFN width, half the rotary dim, the
 	// norm epsilon, the delivered KV precision, the resident context cap and the KV row width kvDim = nKV*hd.
@@ -57,7 +58,7 @@ type ropeEntry struct {
 
 // newBuild reads m's geometry and resolves the KV precision and the resident context cap, which an unpinned build lets give way to
 // the requested KV slots. It allocates no device memory. avail0 is the host memory read before the build's first upload.
-func (b *webgpuBackend) newBuild(m *decoder.Model, avail0 int64) *webgpuBuild {
+func (b *webgpuBackend) newBuild(m residentModel, avail0 int64) *webgpuBuild {
 	c := b.ctx
 	w := m.Weights()
 	dims := m.BackendView().Dims() // arch-backed (Cfg may be zero for GGUF/.giw)

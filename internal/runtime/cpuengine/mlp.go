@@ -490,9 +490,9 @@ func nonGatedMLPWith(h, out []float32, lw *darch.LayerWeights, act darch.ActKind
 //	mid  = act(gate) ⊙ up        // [IntermediateDim]
 //	out  = DownProj·mid          // [HiddenDim]
 func GatedMLPAct(h, out []float32, lw *darch.LayerWeights, act darch.ActKind, be Backend, scr *DecodeScratch, lora *LoRALayerDelta) error {
-	gate, up := scr.gate, scr.up // [inter] scratch; Matmul fully overwrites each
-	fusedAct := false            // set when the fused path already applied the activation
-	if activeHooks().CPUFusedGateUp && lora == nil {
+	gate, up := scr.gate, scr.up                                          // [inter] scratch; Matmul fully overwrites each
+	fusedAct := false                                                     // set when the fused path already applied the activation
+	if activeHooks().CPUFusedGateUp && lora == nil && !int4FloatAct(be) { // the fused kernel is W4A8 only
 		var dt0 time.Time
 		if activeHooks().DecodeTiming {
 			dt0 = time.Now()

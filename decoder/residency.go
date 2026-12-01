@@ -8,7 +8,6 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
-	"sync/atomic"
 
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -563,15 +562,9 @@ func (m *Model) NormEps() float32 {
 // withResidency builds the GPU resident decoder if the backend supports it and
 // the arch is eligible, then returns m. A no-op for the CPU backend / ineligible
 // archs (m.resident stays nil → staged/CPU path). Called at every model-load site.
-// attnSoftcapOffForTest removes the attention-score softcap from every model loaded while it is set, on the CPU and on
-// a resident alike, before the resident is built: the real Gemma 2 gate (TestG2R_registered) measures its
-// softcap-off arm with it. Set only through SetAttnSoftcapOffForTest
-// (goinfer_testhooks).
-var attnSoftcapOffForTest atomic.Bool
-
 func (m *Model) withResidency() *Model {
 	defer m.releaseKQuantFile() // the q4k load's GGUF mapping is read by this build only (KQuantReader)
-	if attnSoftcapOffForTest.Load() {
+	if m.opts.attnSoftcapOff {
 		m.w.Arch.AttnLogitSoftcap = 0
 		m.prog = buildProgram(m.w.Arch, m.w.HasExperts) // the CPU reads the softcap from the program
 	}
@@ -1015,7 +1008,7 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 		tail := row[hidden:]
 		e := m.cpuEngine()
 		e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
-		if gemma4PLEDropTokenForTest {
+		if m.seams.gemma4PLEDropToken {
 			// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
 			tok := make([]float32, len(tail))
 			m.w.PerLayerTokenEmbed.Row(id, tok)
@@ -1027,11 +1020,6 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	}
 	return row
 }
-
-// gemma4PLEDropTokenForTest is planted defect (2) of TestGemma4EModel_plantedDefects: the token-identity term
-// missing from the resident row's PLE inputs, which the resident-against-CPU parity gate must catch.
-// Set only through SetGemma4PLEDropTokenForTest (goinfer_testhooks).
-var gemma4PLEDropTokenForTest bool
 
 // ResidentMixer is the sequence-mixing operation of one layer in a resident's layer walk.
 type ResidentMixer uint8

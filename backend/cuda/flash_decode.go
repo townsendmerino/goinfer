@@ -10,7 +10,6 @@ import (
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -54,7 +53,7 @@ func flashDecodeSplit(v string, set bool) int {
 // (docs/measurements/moe-streaming-decode-overlap-ceiling-2026-09-22.md), the lane's partial buffer
 // (faMaxRows*nH*S*faWarps*(hd+4) f32) would come out of that budget, and none of the lane's fidelity evidence covers a
 // MoE. Setting the variable explicitly still turns it on there.
-func (r *cudaResident) loadFlashDecode(m *decoder.Model, nLayers int) {
+func (r *cudaResident) loadFlashDecode(m residentModel, nLayers int) {
 	defer r.onLine(mem.LineScratch)()
 	v, explicit := r.lookupKnob("GOINFER_CUDA_FLASH_DECODE")
 	s := flashDecodeSplit(v, explicit)

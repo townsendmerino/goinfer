@@ -11,9 +11,8 @@ import (
 )
 
 var (
-	errBlockSpecUnsupported   = specdecode.ErrUnsupported
-	errBlockSpecResidentBusy  = specdecode.ErrResidentBusy
-	blockSpecGuardTripForTest bool
+	errBlockSpecUnsupported  = specdecode.ErrUnsupported
+	errBlockSpecResidentBusy = specdecode.ErrResidentBusy
 )
 
 // ErrBlockSpecUnsupported reports whether err is the unsupported-backend decline.
@@ -251,7 +250,7 @@ func (s *BlockSpec) generate(prompt []int, opt BlockSpecOptions, emit func([]int
 		MaxTokens:     opt.MaxTokens,
 		ReuseFrom:     reuseFrom,
 		EOS:           blockSpecStopSet(m, opt),
-		GuardTrip:     blockSpecGuardTripForTest,
+		GuardTrip:     m.seams.blockSpecGuardTrip,
 		Embed:         m.embedResident,
 		SeedAnchor:    s.seedAnchor,
 		CanFastGreedy: m.canDecode(outArgmax),

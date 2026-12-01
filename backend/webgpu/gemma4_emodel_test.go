@@ -49,6 +49,9 @@ type eModelG1 struct {
 	gpu              [][]float32
 }
 
+// eModelPLEDropToken plants defect (2) on the device model runEModelG1 loads (decoder.SetGemma4PLEDropTokenForTest).
+var eModelPLEDropToken bool
+
 func runEModelG1(t *testing.T) eModelG1 {
 	t.Helper()
 	if _, err := os.Stat(eModelDir); err != nil {
@@ -62,6 +65,7 @@ func runEModelG1(t *testing.T) eModelG1 {
 	if err != nil {
 		t.Fatalf("load (webgpu int4): %v", err)
 	}
+	decoder.SetGemma4PLEDropTokenForTest(mg, eModelPLEDropToken)
 	defer mg.Close()
 	rf := mg.ResidentForwardForTest()
 	if rf == nil {
@@ -173,7 +177,7 @@ func TestGemma4EModel_webgpuPlantedDefects(t *testing.T) {
 		set  func(bool)
 	}{
 		{"(1) PLE branch skipped", func(on bool) { kernels.G4SkipPLEForTest = on }},
-		{"(2) PLE token-identity term zeroed", decoder.SetGemma4PLEDropTokenForTest},
+		{"(2) PLE token-identity term zeroed", func(on bool) { eModelPLEDropToken = on }},
 		{"(3) shared-KV source one owning layer off", func(on bool) { kernels.G4KVSrcOffForTest = on }},
 		{"(4) one FFN width for the model", func(on bool) { kernels.G4OneFFNWidthForTest = on }},
 		{"(6) layer scalar dropped", func(on bool) { kernels.G4DropLayerScalarForTest = on }},

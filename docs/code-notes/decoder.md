@@ -12365,27 +12365,6 @@ them a backend test would have to re-implement the template, and the non-thinkin
 particular has already cost this program one wrong measurement.
 ```
 
-## DeltaNetStepForTest
-
-Moved from `decoder/testhooks.go` (the comment above `DeltaNetStepForTest`) on 2026-10-09.
-
-```text
-DeltaNetStepForTest runs ONE Gated-DeltaNet decode step on the CPU reference and returns the
-layer output — the parity target for a backend's DeltaNet kernel (backend/webgpu/deltanet_test.go).
-
-Why a hook rather than a reimplementation in the backend's test: the CPU recurrence is already
-gated against HF (TestGatedDeltaNet_parity, against transformers'
-torch_recurrent_gated_delta_rule), so comparing a kernel to THIS makes the chain
-kernel ≡ CPU ≡ HF. A reference re-written inside the gpu package would be a second unvalidated
-implementation, which is the shape that let a hand-rolled forward drift for months
-(docs/parity-coverage-policy.md).
-
-The caller supplies the weights and the state; `st` is mutated in place across calls, so a
-multi-token drift test just calls this in a loop.
-A nil backend means the CPU one, which is unexported — the same accommodation
-DraftBlockCPUForTest makes, and necessary because matmul dereferences it unconditionally.
-```
-
 ## SetSSMStopLayerForTest
 
 Moved from `decoder/testhooks.go` (the comment above `SetSSMStopLayerForTest`) on 2026-10-09.

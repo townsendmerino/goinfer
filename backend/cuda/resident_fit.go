@@ -35,7 +35,7 @@ import (
 //
 // margin is the context margin at a context (cudaResident.ctxMarginFor): the plan subtracts it at the widest context it asks for,
 // and the figure at the context returned is returned beside it, for checkKVFits to keep.
-func resolveCtxCapFit(m *decoder.Model, request, modelCtx, slots int, margin func(ctx int) int64) (int, int64) {
+func resolveCtxCapFit(m residentModel, request, modelCtx, slots int, margin func(ctx int) int64) (int, int64) {
 	return resolveCtxCapFitSlack(m, request, modelCtx, slots, margin, 0)
 }
 
@@ -45,7 +45,7 @@ func resolveCtxCapFit(m *decoder.Model, request, modelCtx, slots int, margin fun
 //
 // kvRound bounds what the device's rounding of the KV pools adds to Plan's linear KV figure (kvRoundingBound): the plan reserves
 // it beside the margin, so the context it picks fits the build's exact, charged figure (checkKVFits).
-func resolveCtxCapFitSlack(m *decoder.Model, request, modelCtx, slots int, margin func(ctx int) int64, kvRound int64) (int, int64) {
+func resolveCtxCapFitSlack(m residentModel, request, modelCtx, slots int, margin func(ctx int) int64, kvRound int64) (int, int64) {
 	return resolveCtxCapFitFree(m, request, modelCtx, slots, margin, kvRound, liveCtxFree)
 }
 
@@ -64,7 +64,7 @@ func liveCtxFree() (int64, bool) {
 
 // resolveCtxCapFitFree is resolveCtxCapFitSlack with the free-VRAM reading taken from readFree, which is called only when the
 // context is planned: the build passes the device probe, the memory plan (cudaBackend.planMemory) a supplied figure.
-func resolveCtxCapFitFree(m *decoder.Model, request, modelCtx, slots int, margin func(ctx int) int64, kvRound int64, readFree func() (int64, bool)) (int, int64) {
+func resolveCtxCapFitFree(m residentModel, request, modelCtx, slots int, margin func(ctx int) int64, kvRound int64, readFree func() (int64, bool)) (int, int64) {
 	candidate, floor, plans := ctxPlanRange(m, request, modelCtx)
 	if !plans {
 		c := floor
@@ -103,7 +103,7 @@ func resolveCtxCapFitFree(m *decoder.Model, request, modelCtx, slots int, margin
 // ctxPlanRange is resolveCtxCapFitSlack's context range: the widest context it asks Plan for and the floor, and whether it asks
 // Plan at all (and so reads free VRAM). candidate is 0 when the context is not planned (a genuine pin, fit disabled, the expert
 // cache): resolveCtxCap decides it. A MoE build pays its local-memory pool before the plan only when plans is true (openForPlan).
-func ctxPlanRange(m *decoder.Model, request, modelCtx int) (candidate, floor int, plans bool) {
+func ctxPlanRange(m residentModel, request, modelCtx int) (candidate, floor int, plans bool) {
 	if (request > 0 && m.ResidentContextPinned()) || m.FitDisabled() || m.MoECacheExperts() {
 		return 0, 0, false
 	}
@@ -132,7 +132,7 @@ var planFreeSeenForTest func(free int64)
 
 // cudaExtraSlotKVBytes is the KV one more resident slot of m costs at ctx positions, at the precision the build allocates: what ResolveKV
 // delivers on CUDA (the backend's kvI8 reads the same), not the --kv request, which a policy may hold at f32 (a drafter).
-func cudaExtraSlotKVBytes(m *decoder.Model, ctx int) int64 {
+func cudaExtraSlotKVBytes(m residentModel, ctx int) int64 {
 	return m.CUDAKVSlotBytes(ctx, m.KVCacheF16(), m.KVDeliveredFor("cuda") == mem.KVI8)
 }
 
@@ -148,7 +148,7 @@ func cudaExtraSlotKVBytes(m *decoder.Model, ctx int) int64 {
 // KV is exactly linear in the context and Plan's other terms do not grow with it, so "fits" is monotone and a
 // binary search finds the edge. Plan's weight figure is conservative, so the result can land lower than the build
 // would allow (docs/code-notes/cuda.md#ctxForSlots).
-func ctxForSlots(m *decoder.Model, marginedFree, extraBytes int64, oneSlot, slots, floor int) int {
+func ctxForSlots(m residentModel, marginedFree, extraBytes int64, oneSlot, slots, floor int) int {
 	stateBytes := m.Plan("cuda", 1<<40, fit.PlanRequest{Ctx: 1}).StateBytes // the plan's own line is one slot's
 	fits := func(ctx int) bool {
 		more := int64(slots-1) * (cudaExtraSlotKVBytes(m, ctx) + stateBytes) // each further slot, at the load's own KV precision, with its recurrent state

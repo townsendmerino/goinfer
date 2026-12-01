@@ -5,23 +5,25 @@ package cuda
 import (
 	"context"
 
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // Compile-time pins for the CUDA resident runner's four subsystem interfaces. Kept on wrapper types rather than on
 // cudaResident directly so cudaResident's own method set reflects only the capabilities CUDA actually implements.
 var (
-	_ decoder.ResidentSubsystemProvider = (*cudaResident)(nil)
-	_ decoder.ResidentDecodeSubsystem   = cudaDecodeSub{}
-	_ decoder.ResidentPrefillSubsystem  = cudaPrefillSub{}
-	_ decoder.ResidentKVSubsystem       = cudaKVSub{}
-	_ decoder.ResidentRuntimeSubsystem  = cudaRuntimeSub{}
+	_ resident.SubsystemProvider = (*cudaResident)(nil)
+	_ resident.DecodeSubsystem   = cudaDecodeSub{}
+	_ resident.PrefillSubsystem  = cudaPrefillSub{}
+	_ resident.KVSubsystem       = cudaKVSub{}
+	_ resident.RuntimeSubsystem  = cudaRuntimeSub{}
 )
 
 // ResidentSubsystems returns the CUDA resident runner's four subsystem views with zero heap allocations.
-func (r *cudaResident) ResidentSubsystems() decoder.ResidentSubsystems {
-	return decoder.ResidentSubsystems{
+func (r *cudaResident) ResidentSubsystems() resident.Subsystems {
+	return resident.Subsystems{
 		Decode:  cudaDecodeSub{r: r},
 		Prefill: cudaPrefillSub{r: r},
 		KV:      cudaKVSub{r: r},
@@ -30,7 +32,7 @@ func (r *cudaResident) ResidentSubsystems() decoder.ResidentSubsystems {
 }
 
 type cudaDecodeSub struct {
-	decoder.NoopResidentDecode
+	residency.NoopDecode
 	r *cudaResident
 }
 
@@ -39,7 +41,7 @@ func (s cudaDecodeSub) ForwardArgmax(embedding []float32, pos int) (int, error) 
 	return s.r.ForwardArgmax(embedding, pos)
 }
 func (s cudaDecodeSub) TopKAvailable() bool { return s.r.TopKAvailable() }
-func (s cudaDecodeSub) ForwardTopK(embedding []float32, pos, k int, temperature float64, wantZ bool) (decoder.TopKRow, error) {
+func (s cudaDecodeSub) ForwardTopK(embedding []float32, pos, k int, temperature float64, wantZ bool) (resident.TopKRow, error) {
 	return s.r.ForwardTopK(embedding, pos, k, temperature, wantZ)
 }
 func (s cudaDecodeSub) SampleAvailable() bool { return s.r.SampleAvailable() }
@@ -56,16 +58,16 @@ func (s cudaDecodeSub) ForwardNoLogits(e []float32, pos int) error {
 }
 func (s cudaDecodeSub) BatchStepperAvailable() bool  { return true }
 func (s cudaDecodeSub) BatchStepRange() (lo, hi int) { return s.r.BatchStepRange() }
-func (s cudaDecodeSub) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.ResidentBatchOut, error) {
+func (s cudaDecodeSub) StepBatch(seqs []resident.BatchSeq) ([]resident.BatchOut, error) {
 	return s.r.StepBatch(seqs)
 }
 func (s cudaDecodeSub) RaggedStepperAvailable() bool { return true }
-func (s cudaDecodeSub) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.ResidentRaggedOut, error) {
+func (s cudaDecodeSub) StepRagged(seqs []resident.RaggedSeq) ([]resident.RaggedOut, error) {
 	return s.r.StepRagged(seqs)
 }
 
 type cudaPrefillSub struct {
-	decoder.NoopResidentPrefill
+	residency.NoopPrefill
 	r *cudaResident
 }
 
@@ -123,7 +125,7 @@ func (s cudaPrefillSub) PrefillMRoPEDeepstackLast(ctx context.Context, embedding
 }
 
 type cudaKVSub struct {
-	decoder.NoopResidentKV
+	residency.NoopKV
 	r *cudaResident
 }
 
@@ -131,7 +133,7 @@ func (s cudaKVSub) KVSlotterAvailable() bool            { return true }
 func (s cudaKVSub) KVSlots() int                        { return s.r.KVSlots() }
 func (s cudaKVSub) UseKVSlot(i int) error               { return s.r.UseKVSlot(i) }
 func (s cudaKVSub) SetKVSlotBusy(slot int, busy bool)   { s.r.SetKVSlotBusy(slot, busy) }
-func (s cudaKVSub) KVPool() decoder.KVPoolDetail        { return s.r.KVPool() }
+func (s cudaKVSub) KVPool() resident.KVPoolDetail       { return s.r.KVPool() }
 func (s cudaKVSub) ReusableKV(prefix int) int           { return s.r.ReusableKV(prefix) }
 func (s cudaKVSub) ReusableKVSlotAvailable() bool       { return true }
 func (s cudaKVSub) ReusableKVSlot(slot, prefix int) int { return s.r.ReusableKVSlot(slot, prefix) }
@@ -143,17 +145,17 @@ func (s cudaKVSub) CopyKV(src, dst, start, end int) error {
 	return s.r.CopyKV(src, dst, start, end)
 }
 func (s cudaKVSub) KVSnapshotterAvailable() bool { return true }
-func (s cudaKVSub) SnapshotKV(slot, end int) (decoder.ResidentKVSnapshot, error) {
+func (s cudaKVSub) SnapshotKV(slot, end int) (resident.KVSnapshot, error) {
 	return s.r.SnapshotKV(slot, end)
 }
-func (s cudaKVSub) RestoreKV(snap decoder.ResidentKVSnapshot, slot, end int) error {
+func (s cudaKVSub) RestoreKV(snap resident.KVSnapshot, slot, end int) error {
 	return s.r.RestoreKV(snap, slot, end)
 }
-func (s cudaKVSub) KVSnapshotBytes(end int) int64          { return s.r.KVSnapshotBytes(end) }
-func (s cudaKVSub) KVSnapshotRollback() int                { return s.r.KVSnapshotRollback() }
-func (s cudaKVSub) KVSnapshotRecurrent() bool              { return s.r.KVSnapshotRecurrent() }
-func (s cudaKVSub) KVDemoterAvailable() bool               { return true }
-func (s cudaKVSub) SetKVHostBudget(b decoder.KVHostBudget) { s.r.SetKVHostBudget(b) }
+func (s cudaKVSub) KVSnapshotBytes(end int) int64           { return s.r.KVSnapshotBytes(end) }
+func (s cudaKVSub) KVSnapshotRollback() int                 { return s.r.KVSnapshotRollback() }
+func (s cudaKVSub) KVSnapshotRecurrent() bool               { return s.r.KVSnapshotRecurrent() }
+func (s cudaKVSub) KVDemoterAvailable() bool                { return true }
+func (s cudaKVSub) SetKVHostBudget(b resident.KVHostBudget) { s.r.SetKVHostBudget(b) }
 func (s cudaKVSub) PromoteKV(slot, rows int) (int, error) {
 	return s.r.PromoteKV(slot, rows)
 }
@@ -169,21 +171,21 @@ func (s cudaKVSub) RecurrentCheckpointHeld(slot int) bool {
 }
 
 type cudaRuntimeSub struct {
-	decoder.NoopResidentRuntime
+	residency.NoopRuntime
 	r *cudaResident
 }
 
-func (s cudaRuntimeSub) ResidentCaps() decoder.ResidentCaps { return s.r.ResidentCaps() }
-func (s cudaRuntimeSub) CostAvailable() bool                { return true }
+func (s cudaRuntimeSub) ResidentCaps() resident.Caps { return s.r.ResidentCaps() }
+func (s cudaRuntimeSub) CostAvailable() bool         { return true }
 func (s cudaRuntimeSub) CostSpan(c *cost.Counter, p cost.Phase, work func() (int, error)) error {
 	return s.r.CostSpan(c, p, work)
 }
 func (s cudaRuntimeSub) AdapterAvailable() bool { return true }
-func (s cudaRuntimeSub) SetAdapter(layers []decoder.ResidentAdapterLayer) error {
+func (s cudaRuntimeSub) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	return s.r.SetAdapter(layers)
 }
 func (s cudaRuntimeSub) ExpertCacheAvailable() bool { return true }
-func (s cudaRuntimeSub) ExpertCacheStats() (decoder.ExpertCacheStats, bool) {
+func (s cudaRuntimeSub) ExpertCacheStats() (resident.ExpertCacheStats, bool) {
 	return s.r.ExpertCacheStats()
 }
 func (s cudaRuntimeSub) ResizeExpertCache(reserve int64) (int, error) {
@@ -205,7 +207,7 @@ func (s cudaRuntimeSub) PrefillLastNArgmax(embeddings [][]float32, startPos int)
 }
 func (s cudaRuntimeSub) DrafterHostAvailable() bool { return true }
 func (s cudaRuntimeSub) CanStreamDrafterRows() bool { return true }
-func (s cudaRuntimeSub) AttachBlockDrafter(w decoder.BlockDrafterWeights) (decoder.ResidentBlockDrafter, error) {
+func (s cudaRuntimeSub) AttachBlockDrafter(w resident.BlockDrafterWeights) (resident.BlockDrafter, error) {
 	return s.r.AttachBlockDrafter(w)
 }
 func (s cudaRuntimeSub) SetBatchedCapture(taps []int) error { return s.r.SetBatchedCapture(taps) }

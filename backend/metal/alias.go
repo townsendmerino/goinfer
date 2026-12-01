@@ -32,7 +32,7 @@ import (
 // On by default, by owner decision; not every one of its gates read as passed (docs/code-notes/metal.md#weightAlias).
 // GOINFER_METAL_ALIAS=0 turns it off: this type is then nil and int4Buf is byte-for-byte the copy path.
 type weightAlias struct {
-	m    *decoder.Model
+	m    residentModel
 	page int
 
 	tensors int   // int4 tensors wrapped in place
@@ -76,7 +76,7 @@ func int4ConcatBytes(wms []*linalg.WeightMat) int64 {
 // There is deliberately no size limit. A size guard once existed because an aliased 26B run paged the whole server out, but the
 // cause was fork() copying a MAP_PRIVATE mapping, not aliasing's memory. decoder.Load now marks the mapping VM_INHERIT_NONE and
 // the swap guard reads swap with a bare sysctl (docs/measurements/m26-alias-fork-collapse-2026-09-24.md).
-func newWeightAlias(m *decoder.Model) *weightAlias {
+func newWeightAlias(m residentModel) *weightAlias {
 	if m == nil || m.GiwPath() == "" || modelKnob(m, "GOINFER_METAL_ALIAS") == "0" {
 		return nil
 	}

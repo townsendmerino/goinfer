@@ -65,6 +65,9 @@ type eModelG1 struct {
 
 func runEModelG1(t *testing.T) eModelG1 { return runEModelG1Mode(t, false) }
 
+// eModelPLEDropToken plants defect (2) on the device model runEModelG1 loads (decoder.SetGemma4PLEDropTokenForTest).
+var eModelPLEDropToken bool
+
 // runEModelG1Mode is G1c with the resident's logits taken either from token-by-token Forward (batched=false, S1) or from ONE batched PrefillLastN over the
 // whole prompt (batched=true, S9 on CUDA part A's G2p), so the same grade and the same planted defects apply to both paths. The batched run asserts it
 // really took the batched pass: PrefillPath says batched and passPromptLen, written only by prefillCore, holds the prompt length afterwards.
@@ -77,6 +80,7 @@ func runEModelG1Mode(t *testing.T, batched bool) eModelG1 {
 		t.Fatalf("load (cuda int4): %v", err)
 	}
 	defer mg.Close()
+	decoder.SetGemma4PLEDropTokenForTest(mg, eModelPLEDropToken)
 	r, ok := mg.ResidentForwardForTest().(*cudaResident)
 	if !ok {
 		t.Fatalf("the tiny E-model did not build a CUDA resident (got %T): %s", mg.ResidentForwardForTest(), mg.ResidentDecline())
@@ -223,7 +227,7 @@ type eModelDefect struct {
 func eModelDefects() []eModelDefect {
 	return []eModelDefect{
 		{"(1) PLE branch skipped", func(on bool) { g4SkipPLEForTest = on }},
-		{"(2) PLE token-identity term zeroed", decoder.SetGemma4PLEDropTokenForTest},
+		{"(2) PLE token-identity term zeroed", func(on bool) { eModelPLEDropToken = on }},
 		{"(3) shared-KV source one owning layer off", func(on bool) { g4KVSrcOffForTest = on }},
 		{"(4) one FFN width for the model", func(on bool) { g4OneFFNWidthForTest = on }},
 		{"(5) K/V store not skipped on a shared layer", func(on bool) { g4KeepSharedKVStoreForTest = on }},

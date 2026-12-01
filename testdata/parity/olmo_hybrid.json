@@ -12,12 +12,13 @@
     "scripts/pin_olmo_hybrid_real.py",
     "scripts/pin_olmo_hybrid_tiny.py",
     "internal/runtime/families/arch_olmo_hybrid.go",
-    "internal/runtime/wbuild/gguf_build_qwen35.go"
+    "internal/runtime/wbuild/gguf_build_qwen35.go",
+    "decoder/config/config_olmohybrid.go"
   ],
   "programs": [
     "testdata/olmo_hybrid-tiny"
   ],
-  "deps_hash": "sha256:df4a789e4963662de1d047237042652f8a90f300fec7f2864e0ba176f09f12e0",
+  "deps_hash": "sha256:584efbd08d37e85bce03edf70274410acd67157f023e8f65923410f40e2f80a3",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

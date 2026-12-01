@@ -6,13 +6,14 @@
     "moe"
   ],
   "own": [
-    "internal/runtime/families/arch_qwen3_moe.go"
+    "internal/runtime/families/arch_qwen3_moe.go",
+    "decoder/config/config_qwen3.go"
   ],
   "programs": [
     "testdata/qwen3moe-tiny",
     "testdata/qwen3moe-tiny-k3"
   ],
-  "deps_hash": "sha256:1c9cbaa0ddd837cf3beb36741e3348c50db1b3acbaab86db527c1e082d890b50",
+  "deps_hash": "sha256:6510832e3356766cd8013af10cd017bd6a5e3d84b5ad3929af43c97cbbbc1013",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-06",

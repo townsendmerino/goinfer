@@ -314,7 +314,7 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 
 // bindFastPrefill selects the fast prefill levers (L2's fused attention, L3's tensor-core GEMM) and binds their kernels; a lever
 // whose module does not load stays on the exact path.
-func (s *buildState) bindFastPrefill(r *cudaResident, m *decoder.Model) {
+func (s *buildState) bindFastPrefill(r *cudaResident, m residentModel) {
 	// L2 fused prefill attention: default on above fastPrefillFloor;
 	// GOINFER_CUDA_FAST_PREFILL=0 or Options.ExactPrefill keeps the exact path. Own module, prefill_batched.ptx untouched. A
 	// load failure is not fatal: bAttnFused* stay zero and every selection site falls back to attn_batched, the exact path.

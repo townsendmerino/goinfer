@@ -11,7 +11,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/fitdecide"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -98,11 +98,11 @@ func (r *cudaResident) allocSlotStacks(moeLayers []int, record bool) {
 
 // ExpertCacheStats implements decoder.ResidentRuntimeSubsystem: the granted slots per layer and the C′ cache's lookups summed over
 // the MoE layers.
-func (r *cudaResident) ExpertCacheStats() (decoder.ExpertCacheStats, bool) {
+func (r *cudaResident) ExpertCacheStats() (resident.ExpertCacheStats, bool) {
 	if !r.cacheExperts {
-		return decoder.ExpertCacheStats{}, false
+		return resident.ExpertCacheStats{}, false
 	}
-	st := decoder.ExpertCacheStats{Slots: r.cacheSlots}
+	st := resident.ExpertCacheStats{Slots: r.cacheSlots}
 	for i := range r.layers {
 		if c := r.layers[i].expCache; c != nil {
 			st.Hits += c.Hits()
@@ -344,6 +344,9 @@ type expertStream struct {
 	// the token is slower with the profiler on; the numbers are upper bounds on class cost.
 	profT0                                                                 time.Time
 	profAttn, profDense, profRouter, profClear, profRT, profSegC, profHead time.Duration
+	// The same split for every other routed layer: profPre is everything from the previous mark to the routing readback (the
+	// mixer, its projections and the router), profRT the round trip, profSegC the routed experts, profShared the shared expert.
+	profPre, profShared time.Duration
 
 	cacheSlots int      // C′ step 2: device slots per layer (≥ topK; = topK ⇒ step-1 fresh-load, no reuse)
 	slotIdx    Buffer   // C′: per-token slot ids for the routed experts, bound as the GEMV's idx

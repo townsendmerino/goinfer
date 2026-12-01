@@ -110,7 +110,9 @@
   {
    "name": "moe-cache-experts",
    "group": "Memory and swap safety",
-   "summary": "Run a MoE model whose experts exceed VRAM or RAM by streaming routed experts to the GPU per token. Bit-identical to fully resident, at the cost of a transfer per token. Off by default."
+   "summary": "Run a MoE model whose experts exceed VRAM or RAM by streaming routed experts to the GPU per token. Bit-identical to fully resident, at the cost of a transfer per token. On Metal it is the default for a routed MoE whose experts do not fit resident, its slots auto-sized up to 64 a layer (a MoE that fits stays resident), and `=false` sends such a model to the CPU instead; on CUDA it is off by default.",
+   "type": "bool",
+   "see": "docs/bigger-than-memory.md"
   },
   {
    "name": "moe-experts-unpinned",

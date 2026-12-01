@@ -280,7 +280,8 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// headsAt, not NumHeads: Laguna varies the query head count per layer (its KV heads stay uniform, so group is per-layer too).
 	nH, nKV, hd := arch.HeadsAt(layer), arch.NumKVHeads, arch.HeadDim
 	a := &kvAttend{q: q, ctx: ctx, keys: keys, vals: vals, keysH: keysH, valsH: valsH, base: base, cache: cache, startPos: startPos,
-		K: K, ap: ap, arch: arch, useAcc64: useAcc64, nH: nH, nKV: nKV, hd: hd, qDim: nH * hd, group: nH / nKV, scale: ap.Scale}
+		K: K, ap: ap, arch: arch, useAcc64: useAcc64, nH: nH, nKV: nKV, hd: hd, qDim: nH * hd, group: nH / nKV, scale: ap.Scale,
+		stats: cache.Seams.AttnScoreStats}
 	a.rs = nKV * hd
 	if rowStride != 0 {
 		a.rs = rowStride
@@ -361,6 +362,7 @@ type kvAttend struct {
 	fusedOK, groupedOK              bool
 	nH, nKV, hd, qDim, group, nKeys int
 	scale                           float64
+	stats                           *AttnScoreStats // cache.Seams.AttnScoreStats, read once per call
 }
 
 // sinkMax and sinkSum add query head qh's learned sink to a softmax: to the max-shift, then exp(sink − max) to the denominator. They
@@ -410,7 +412,7 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 	_ = active[len(active)-1]
 	maxS := math.Inf(-1)
 	for s, v := range active {
-		sc := SoftcapScore(float64(v)*a.scale, a.ap.Softcap)
+		sc := softcapScore(float64(v)*a.scale, a.ap.Softcap, a.stats)
 		active[s] = float32(sc)
 		if sc > maxS {
 			maxS = sc
@@ -448,7 +450,7 @@ func (a *kvAttend) softmaxTreeRow(qhead, gi, pos int, rowS []float32) {
 	maxS := math.Inf(-1)
 	for s := range nKeys {
 		if allowed(s) {
-			sc := SoftcapScore(float64(rowS[s])*a.scale, a.ap.Softcap)
+			sc := softcapScore(float64(rowS[s])*a.scale, a.ap.Softcap, a.stats)
 			rowS[s] = float32(sc)
 			if sc > maxS {
 				maxS = sc

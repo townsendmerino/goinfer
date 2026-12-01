@@ -1767,7 +1767,7 @@ Why Go is *strictly better* here, not just same-language — it dissolves the it
 | finding | state | anchor |
 |---|---|---|
 | C-05 gemma-4 stride on snapshot restore | **fixed**, with a gate | `decoder/kvsnapshot_gemma4_test.go:TestSnapshot_refusesNonUniformKVWidth_C05` |
-| C-06 unvalidated tensor shapes | **fixed**, break-it-first gate | `decoder/serialize_shapecheck_test.go:TestValidateShapes_catchesArchMismatch` |
+| C-06 unvalidated tensor shapes | **fixed**, break-it-first gate | `internal/runtime/giwcodec/serialize_shapecheck_test.go:TestValidateShapes_catchesArchMismatch` |
 | C-08 `_ = gpu.Upload` over zeroed weights | **fixed** — `recordUpload` → `setupErr` → graceful decline | `backend/cuda/resident.go:cudaResident.recordUpload` |
 | C-14 CUDA argmax has no index tie-break | **fixed** at `c6600fc`, gated | `backend/cuda/argmax_tiebreak_test.go:TestArgmaxTieBreak` |
 | C-31 `make([]byte, u32)` unbounded | **fixed** — bounded against the remaining file size before the allocation | `internal/runtime/giw/bundle.go:ReadTokFile` |

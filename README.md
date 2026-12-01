@@ -304,6 +304,10 @@ goinfer-chat pull gemma-4-26b-a4b
 goinfer-serve -backend cuda -moe-cache-experts -model ~/models/gemma-4-26B_q4_0-it.gguf
 ```
 
+On a Mac (Metal) this is the default for a MoE whose experts do not fit in memory: the experts page
+through Metal's expert cache with no flag, and a MoE that fits stays resident.
+`-moe-cache-experts=false` sends such a model to the CPU instead.
+
 Evidence and caveats: [docs/bigger-than-memory.md](docs/bigger-than-memory.md).
 
 ## Performance next to Ollama

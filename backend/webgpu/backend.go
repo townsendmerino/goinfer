@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // webgpuBackend runs the decoder's matmuls on a WebGPU adapter (Vulkan / Metal / D3D12) via the Context foundation in this
@@ -342,6 +342,6 @@ func (b *webgpuBackend) Close() error {
 // The staged int4 interfaces are met by a runtime type assertion (decoder's matmul/matmulInto), so a
 // signature drift would silently route every int4 projection to the CPU; these make it a build error.
 var (
-	_ decoder.QuantBackend4      = (*webgpuBackend)(nil)
-	_ decoder.QuantBatchBackend4 = (*webgpuBackend)(nil)
+	_ cpuengine.QuantBackend4      = (*webgpuBackend)(nil)
+	_ cpuengine.QuantBatchBackend4 = (*webgpuBackend)(nil)
 )

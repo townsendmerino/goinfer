@@ -909,11 +909,18 @@ The fit-by-default context of an unpinned Metal load (`backend/metal/backend.go:
 - **Chosen once a build (`metalCtxPlan`).** The budget is live, and `resolveMetalCtxCap` is read several times in
   one build (the guard, the slot count, the KV sizing). `residentPreBuild` makes the choice once and returns it in the
   plan, which `BuildResident` hands to `buildResident` and every reader in the build, so they all see one number. A
-  built resident keeps only the plan's ceiling (`resident.ctxPlan`); its need asks the fit choice again at each read.
+  built resident keeps the plan's ceiling and its paging decision (`resident.ctxPlan`); its need asks the fit choice
+  again at each read.
 - **A paged-MoE load keeps 4096** (`metalPagesMoE`), for the reason CUDA's `-moe-cache-experts` does
   (docs/code-notes/cuda.md#resolveCtxCapFit): the expert pager is sized from what is left after everything pinned,
-  so a byte given to KV is a byte its slots never see. `metalPagesMoE` reads the requests, not the resolved slot
-  count: `autoMoESlots` sizes that count from the KV this function decides, and reading it here would recurse.
+  so a byte given to KV is a byte its slots never see. `metalPagesMoE` reads the requests and the plan's own paging
+  decision, not the resolved slot count: `autoMoESlots` sizes that count from the KV this function decides, and
+  reading it here would recurse.
+- **A routed MoE that does not fit pages by default** (`pageMoEByDefault`). When the resident does not fit even after
+  `shrinkCtxToFit`, and `--moe-cache-experts` was left at its default, `residentPreBuild` starts a new plan that pages
+  the experts and runs the guard again on it. A MoE that fits never reaches it, and `--moe-cache-experts=false` keeps
+  the decline. `autoMoESlots` solves the guard's own inequality, so the count it picks is one the guard accepts, and
+  it stops at 64 a layer (`memprice.MetalAutoMoESlotsMax`), the cap `fit`'s planner applies too.
 - **A guard pin is a limit.** `ResidentContextRequest() > 0` without `ResidentContextPinned()` is the load-time
   guard's auto-pin. It goes in as `MetalFitInput.Lower`, which caps the candidate and takes the floor down with it.
 - **What the budget already counts.** By the time `BuildResident` runs, a checkpoint loaded onto the heap has

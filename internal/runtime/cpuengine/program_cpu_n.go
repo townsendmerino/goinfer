@@ -179,7 +179,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				isLocal := cache.isLocal(l)
 				for i := range K {
 					ki, vi := row(k, i, kvDim), row(v, i, kvDim)
-					if activeHooks().KVRoundF16 { // the f16 exactness gate's reference
+					if cache.Seams.KVRoundF16 { // the f16 exactness gate's reference
 						roundF16InPlace(ki)
 						roundF16InPlace(vi)
 					}
@@ -514,7 +514,7 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 				}
 				for b, c := range caches { // each sequence's append-forever cache, at K=1 with float64 accumulation, read as attendToken reads it
 					kb, vb := row(k, b, kvDim), row(v, b, kvDim)
-					if activeHooks().KVRoundF16 {
+					if c.Seams.KVRoundF16 {
 						roundF16InPlace(kb)
 						roundF16InPlace(vb)
 					}

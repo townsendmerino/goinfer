@@ -19,15 +19,12 @@ import (
 // gbWriteGIW writes m's weights to path as a weights-only .giw, with islands as f32 arrays when f32Form (the form before kind 9).
 func gbWriteGIW(t *testing.T, m *Model, path string, f32Form bool) {
 	t.Helper()
-	prev := giwIslandsF32ForTest
-	giwIslandsF32ForTest = f32Form
-	defer func() { giwIslandsF32ForTest = prev }()
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	werr := giw.WriteStream(f, nil, func(w io.Writer) (int64, error) {
-		return SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone)
+		return giwcodec.SerializeWeightsToForTarget(w, m.Weights(), "mem11-giw-bf16", GIWTargetNone, false, f32Form)
 	})
 	if cerr := f.Close(); werr == nil {
 		werr = cerr

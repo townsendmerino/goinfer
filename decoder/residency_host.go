@@ -18,13 +18,12 @@ type (
 )
 
 var (
-	ErrKVPoolFull                     = residency.ErrKVPoolFull
-	stderrKV                io.Writer = os.Stderr
-	kvSnapMinPrompt                   = 2048
-	kvAdapterIDs            atomic.Uint64
-	scratchSlotPlantForTest bool
-	kvAllowanceOverride     int
-	kvInPlaceCapOff         bool
+	ErrKVPoolFull                 = residency.ErrKVPoolFull
+	stderrKV            io.Writer = os.Stderr
+	kvSnapMinPrompt               = 2048
+	kvAdapterIDs        atomic.Uint64
+	kvAllowanceOverride int
+	kvInPlaceCapOff     bool
 )
 
 func kvAdapterID(rt *loraRuntime) uint64 {
@@ -61,7 +60,7 @@ func (m *Model) resHost() *residency.Host {
 		RecurrentSlotsOK:  m.be != nil && m.recurrentSlotsOn(beName),
 		ShareOff:          m.opts.KVShareOff,
 		KVDemote:          m.opts.KVDemote,
-		ScratchSlotPlant:  scratchSlotPlantForTest,
+		ScratchSlotPlant:  m.seams.scratchSlotPlant,
 		AllowanceOverride: kvAllowanceOverride,
 		InPlaceCapOff:     kvInPlaceCapOff,
 		KVHostBytesOpt:    m.opts.KVHostBytes,

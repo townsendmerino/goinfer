@@ -5,8 +5,9 @@ package cuda
 import (
 	"fmt"
 
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
 
 // An idle conversation's rows move to pinned host memory when the pool releases its blocks, and come back when it returns
@@ -23,7 +24,7 @@ var kvTakeFailForTest func(slot int) bool
 var kvDemoteFailForTest error
 
 // SetKVHostBudget implements decoder.ResidentKVSubsystem.
-func (r *cudaResident) SetKVHostBudget(b decoder.KVHostBudget) {
+func (r *cudaResident) SetKVHostBudget(b resident.KVHostBudget) {
 	_ = r.do(func() error {
 		r.kvHost = b
 		return nil
@@ -191,7 +192,7 @@ func (r *cudaResident) CopyDemotedKV(src, dst, start, end int) (blocks int, held
 		}
 		held = true
 		if r.kvReleasedLost(src, end) {
-			return &decoder.KVCopyDecline{Reason: fmt.Sprintf("slot %d's rows are no longer held in host memory", src)}
+			return &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d's rows are no longer held in host memory", src)}
 		}
 		from := min(start, r.kvValid[dst]/kvBlock*kvBlock) // dst has no rows past those to keep
 		if r.kvReleased(dst) || r.kvStopped[dst] {

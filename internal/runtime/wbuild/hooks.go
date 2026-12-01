@@ -30,26 +30,55 @@ func (e ErrDirNoStream) Error() string {
 	return fmt.Sprintf("decoder: the %s safetensors loader does not stream layer by layer", e.Family)
 }
 
+// LoadSeams are one weight build's test seams. decoder takes them from a load's Options or a streamed transcode's context
+// (WithLoadSeams), so two builds running at once can differ. The zero value is the production build.
+type LoadSeams struct {
+	// Q4KWiden56 widens a q4k load's Q5_K and Q6_K tensors to int8, as before the native kinds.
+	Q4KWiden56 bool
+	// FusedExpertsTransp reads every fused expert tensor in the row layout whatever its shape.
+	FusedExpertsTransp bool
+	// MambaKeepF32 keeps a quantized load's Mamba-2 projections f32.
+	MambaKeepF32 bool
+	// MLAInt8 arms int8 MLA projections on an integer-quantized load; MLAProjF32 names the projections ("q", "kva", "o")
+	// kept f32 while the rest go int8.
+	MLAInt8    bool
+	MLAProjF32 map[string]bool
+	// Row4RepackCalls, when set, counts the tensors offered to the in-RAM row4 repack.
+	Row4RepackCalls *atomic.Int64
+	// StreamDirSwap writes layers 0 and 1 of a streamed directory transcode in each other's place: the planted defect
+	// TestDirStream_plantedLayerSwapIsCaught must catch.
+	StreamDirSwap bool
+	// GIWIslandsF32 writes bf16 island matrices as standalone f32 arrays, the form before kind 9.
+	GIWIslandsF32 bool
+	// GIWF32Kind1 writes f32 weight matrices as kind 1 (copied f32), and a .giw load accepts a bundle that opens with one.
+	GIWF32Kind1 bool
+}
+
+type loadSeamsKey struct{}
+
+// WithLoadSeams attaches s to a streamed transcode's context.
+func WithLoadSeams(ctx context.Context, s *LoadSeams) context.Context {
+	return context.WithValue(ctx, loadSeamsKey{}, s)
+}
+
+// LoadSeamsOf is the seams WithLoadSeams attached to ctx, nil for none.
+func LoadSeamsOf(ctx context.Context) *LoadSeams {
+	s, _ := ctx.Value(loadSeamsKey{}).(*LoadSeams)
+	return s
+}
+
 // Hooks carries optional diagnostic and test seams injected by decoder so internal/runtime/wbuild holds zero mutable globals.
 // Its zero value is the production default.
 type Hooks struct {
+	LoadSeams
 	FakeQuantScheme        string
 	FakeQuantF32Act        bool
 	FakeQuantExpertsOnly   bool
 	FakeQuantPerRow        bool
 	DisableStreamTables    bool
 	StreamTableBlockBytes  int
-	StreamDirSwap          bool
-	Q4KWiden56             bool
-	FusedExpertsTransp     bool
-	MambaKeepF32           bool
-	MLAInt8                bool
-	MLAProjF32             map[string]bool
 	DisableRow4Repack      bool
-	Row4RepackCalls        *atomic.Int64
 	GGUFRowFilter          func(name string, row []float32)
-	GIWF32Kind1            bool
-	GIWIslandsF32          bool
 	SplitHalfRepackEnabled bool
 	SplitHalfRepacked      *atomic.Int64
 	SplitHalfSkipped       *atomic.Int64

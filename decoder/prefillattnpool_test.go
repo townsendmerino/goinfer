@@ -3,7 +3,6 @@ package decoder
 import (
 	"context"
 	"fmt"
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"os"
 	"testing"
 )
@@ -159,31 +158,6 @@ func TestPrefillAttnRowTileInvariance(t *testing.T) {
 	}
 }
 
-// The tile must bound scratch rather than track prompt length: that is the whole
-// point, and it is what lets the G16 pool keep its workers on a long prompt.
-func TestAttnRowTileBoundsScratch(t *testing.T) {
-	os.Unsetenv("GOINFER_ATTN_ROW_TILE")
-	os.Unsetenv("GOINFER_PREFILL_ATTN_WORKERS")
-	const hd, nH = 128, 12
-	prevBytes := 0
-	for _, K := range []int{512, 1520, 3020, 8192, 32768} {
-		tile := attnRowTile(K, K)
-		scoreBytes := 4 * tile * K
-		if scoreBytes > attnScoreTileBytes {
-			t.Errorf("K=%d: score tile is %d bytes, over the %d budget", K, scoreBytes, attnScoreTileBytes)
-		}
-		w := prefillAttnWorkers(K, K, hd, nH)
-		t.Logf("K=%-6d tile=%-5d scores=%4.1f MB  workers=%d", K, tile, float64(scoreBytes)/(1<<20), w)
-		prevBytes = scoreBytes
-	}
-	_ = prevBytes
-	// The case G20 exists for: at 8k the untiled slot was 272 MB and forced the
-	// pool to a single worker. Tiled, it must afford the full fan-out.
-	if w := prefillAttnWorkers(8192, 8192, hd, nH); w < maxAttnWorkers {
-		t.Errorf("K=8192: workers = %d, want %d — tiling was supposed to make long prompts affordable", w, maxAttnWorkers)
-	}
-}
-
 // TestPrefillAttnWorkerBudget_countsFusedScratch pins that prefillAttnWorkers' budget bounds what newHeadWorkerPool
 // ACTUALLY allocates. newHeadWorkerPool allocates a fusedScratch (sBlk+tmp+acc+mRun+lRun+vBlk) ALONGSIDE the materialized
 // shape (scores/kh/vt/qh/ch) whenever GOINFER_FUSED_ATTENTION is enabled ("both exist while fusion is a flag"), so the real
@@ -265,34 +239,4 @@ func TestNewHeadWorkerPool_skipsMaterializedWhenFused(t *testing.T) {
 			t.Errorf("scores = %d floats, want %d", len(pool[0].Scores), want)
 		}
 	})
-}
-
-// TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64: the acc64 kernels (MatmulQKAcc64/MatmulAVAcc64) read keys/vals
-// directly with strided addressing, so kh/vt are unused whenever useAcc64 is true, and attention.go's decode path always
-// sets acc64 := true, making that the only case headWorkerPool's one caller reaches. Both states are checked directly
-// (kh/vt nil under acc64, still allocated under !acc64), so a caller that genuinely needs kh/vt is not left with nothing.
-func TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64(t *testing.T) {
-	arch := &darch.Architecture{HiddenDim: 8, NumHeads: 2, NumKVHeads: 2, HeadDim: 4, IntermediateDim: 8, VocabSize: 8}
-	const nH, K, nKeys, hd = 2, 1, 64, 4
-
-	accScr := newDecodeScratch(arch, nil)
-	accPool := accScr.HeadWorkerPool(nH, K, nKeys, hd, false, true)
-	if accPool[0].KH != nil {
-		t.Errorf("kh allocated (%d floats) under useAcc64=true — the elimination did not happen", len(accPool[0].KH))
-	}
-	if accPool[0].VT != nil {
-		t.Errorf("vt allocated (%d floats) under useAcc64=true — the elimination did not happen", len(accPool[0].VT))
-	}
-	if len(accPool[0].Scores) != K*nKeys {
-		t.Errorf("scores = %d floats, want %d — acc64 still needs it (MatmulQKAcc64 writes into it)", len(accPool[0].Scores), K*nKeys)
-	}
-
-	matScr := newDecodeScratch(arch, nil)
-	matPool := matScr.HeadWorkerPool(nH, K, nKeys, hd, false, false)
-	if len(matPool[0].KH) != nKeys*hd {
-		t.Errorf("kh = %d floats, want %d — the materialized (non-acc64) path needs it", len(matPool[0].KH), nKeys*hd)
-	}
-	if len(matPool[0].VT) != nKeys*hd {
-		t.Errorf("vt = %d floats, want %d — the materialized (non-acc64) path needs it", len(matPool[0].VT), nKeys*hd)
-	}
 }

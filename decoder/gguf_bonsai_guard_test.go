@@ -27,7 +27,7 @@ func TestGGUF_hadamardRotatedWeightsDeclinedByName(t *testing.T) {
 		return g
 	}
 	for _, key := range []string{"prism.hadamard.version", "prism.hadamard.block_size"} {
-		_, err := buildGGUFWeights(base(kvU32(key, 1)), quantNone, false, true, false, nil)
+		_, err := buildGGUFWeights(base(kvU32(key, 1)), quantNone, false, true, false, nil, nil)
 		if !errors.Is(err, ErrUnsupportedModel) {
 			t.Fatalf("%s: err = %v, want ErrUnsupportedModel", key, err)
 		}
@@ -38,7 +38,7 @@ func TestGGUF_hadamardRotatedWeightsDeclinedByName(t *testing.T) {
 		}
 	}
 	// The control: the same file without the key fails (it is not a complete model), but not as a rotated file.
-	if _, err := buildGGUFWeights(base(), quantNone, false, true, false, nil); err != nil && strings.Contains(err.Error(), "Hadamard") {
+	if _, err := buildGGUFWeights(base(), quantNone, false, true, false, nil, nil); err != nil && strings.Contains(err.Error(), "Hadamard") {
 		t.Errorf("an unrotated file was declined as rotated: %v", err)
 	}
 }

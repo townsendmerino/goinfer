@@ -282,9 +282,8 @@ func TestHiddenLast_residentRacesChat(t *testing.T) {
 // TestHiddenLast_scratchSlotPlantIsRed plants F-N01 back (residentForgetScratch writes the bound slot) and requires the gate
 // above to see it: the embeddings call lands in the chat's slot.
 func TestHiddenLast_scratchSlotPlantIsRed(t *testing.T) {
-	scratchSlotPlantForTest = true
-	t.Cleanup(func() { scratchSlotPlantForTest = false })
 	m, be := loadWithSlotHiddenLastResident(t)
+	m.seams.scratchSlotPlant = true
 	drainGenerate(t, m, []int{1, 2, 3, 4, 5}, 3)
 	chatSlot := be.rf.snap().bound
 	if _, err := m.HiddenLast([]int{7, 8, 9}); err != nil {
@@ -292,5 +291,26 @@ func TestHiddenLast_scratchSlotPlantIsRed(t *testing.T) {
 	}
 	if got := be.rf.snap().embeds; len(got) != 1 || got[0].slot != chatSlot {
 		t.Fatalf("with the plant, HiddenLast ran as %+v, want once in the chat's slot %d: the gate cannot see the bug", got, chatSlot)
+	}
+}
+
+// TestHiddenLast_scratchSlotPlantIsPerModel: two models in parallel, one planted and one not, each behave as their own seam
+// says: the planted one's embeddings call lands in the chat's slot, the clean one's in the free slot.
+func TestHiddenLast_scratchSlotPlantIsPerModel(t *testing.T) {
+	t.Parallel()
+	for _, plant := range []bool{true, false, true, false} {
+		t.Run(fmt.Sprintf("plant=%v", plant), func(t *testing.T) {
+			t.Parallel()
+			m, be := loadWithSlotHiddenLastResident(t)
+			m.seams.scratchSlotPlant = plant
+			drainGenerate(t, m, []int{1, 2, 3, 4, 5}, 3)
+			chatSlot := be.rf.snap().bound
+			if _, err := m.HiddenLast([]int{7, 8, 9}); err != nil {
+				t.Fatalf("HiddenLast: %v", err)
+			}
+			if got := be.rf.snap().embeds; len(got) != 1 || (got[0].slot == chatSlot) != plant {
+				t.Fatalf("plant %v: HiddenLast ran as %+v with the chat in slot %d", plant, got, chatSlot)
+			}
+		})
 	}
 }

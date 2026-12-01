@@ -117,3 +117,21 @@ func TestGemma12_forwardParity(t *testing.T) {
 		})
 	}
 }
+
+// TestAttnSoftcapOff_isPerLoad: the softcap-off seam rides on the load's Options, so two loads running at once, one with it
+// and one without, each keep the cap their own Options asked for.
+func TestAttnSoftcapOff_isPerLoad(t *testing.T) {
+	for _, off := range []bool{false, true, false, true} {
+		t.Run(map[bool]string{false: "capped", true: "off"}[off], func(t *testing.T) {
+			t.Parallel()
+			m, err := Load("../testdata/gemma2-tiny", Options{Backend: "cpu", attnSoftcapOff: off})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			if got := m.BackendView().AttnLogitSoftcap(); (got == 0) != off {
+				t.Errorf("attention softcap %v with attnSoftcapOff=%v", got, off)
+			}
+		})
+	}
+}

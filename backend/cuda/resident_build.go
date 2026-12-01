@@ -13,6 +13,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 	"github.com/townsendmerino/goinfer/decoder"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
@@ -28,8 +29,8 @@ func decline(err error) error { return buildDecline{err} }
 // buildState is what a resident build resolves before it allocates anything, handed from one phase to the next. A phase fills the
 // fields its successors read.
 type buildState struct {
-	m     *decoder.Model
-	w     *decoder.Weights
+	m     residentModel
+	w     *darch.Weights
 	plans bool // plan-only or memory plan: the build stops before it allocates
 	// kq reads the file's K-quant blocks for planProj; the build closes it when it returns.
 	kq *decoder.KQuantReader

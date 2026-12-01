@@ -52,10 +52,8 @@ func TestG2R_registered(t *testing.T) {
 	// 1. Arm B.
 	stop := false
 	for _, q := range quants {
-		was := decoder.SetAttnSoftcapOffForTest(true)
-		g2rCheckCap(t, g2, q, 0)
-		st := g2rMetalAgainst(t, g2, q, ref.Arms["B/"+q])
-		decoder.SetAttnSoftcapOffForTest(was)
+		g2rCheckCap(t, g2, q, 0, true)
+		st := g2rMetalAgainst(t, g2, q, ref.Arms["B/"+q], true)
 		say("B  %-8s softcap removed on both sides: min cosine %.6f, argmax %d/%d, NaN %d", q, st.minCos, st.exact, st.steps, st.nan)
 		if st.minCos < bar+stopMargin {
 			stop = true
@@ -67,20 +65,20 @@ func TestG2R_registered(t *testing.T) {
 	}
 
 	// 2. The control and Gemma 3, same session.
-	ctrl := g2rMetalAgainst(t, dense, "int8int8", ref.Arms["control"])
+	ctrl := g2rMetalAgainst(t, dense, "int8int8", ref.Arms["control"], false)
 	say("control (dense 1.5B, int8int8): min cosine %.6f, argmax %d/%d", ctrl.minCos, ctrl.exact, ctrl.steps)
 	if ctrl.nan > 0 || ctrl.minCos < 0.95 || ctrl.exact*2 < ctrl.steps {
 		say("VOID: the control failed its 0.95 bar")
 		t.FailNow()
 	}
-	g3st := g2rMetalAgainst(t, g3, "int8int8", ref.Arms["gemma3"])
+	g3st := g2rMetalAgainst(t, g3, "int8int8", ref.Arms["gemma3"], false)
 	say("Gemma 3 4B (int8int8): min cosine %.6f, argmax %d/%d", g3st.minCos, g3st.exact, g3st.steps)
 
 	// 3. Arm G.
 	gPass, parked := true, false
 	for _, q := range quants {
-		g2rCheckCap(t, g2, q, 50)
-		st := g2rMetalAgainst(t, g2, q, ref.Arms["G/"+q])
+		g2rCheckCap(t, g2, q, 50, false)
+		st := g2rMetalAgainst(t, g2, q, ref.Arms["G/"+q], false)
 		pass := st.nan == 0 && st.minCos >= bar && st.exact*2 >= st.steps
 		say("G  %-8s softcap on both sides: min cosine %.6f, argmax %d/%d, NaN %d, worst near-tie %.3f%% -> %s", q, st.minCos, st.exact, st.steps, st.nan, st.worstTie*100, map[bool]string{true: "pass", false: "FAIL"}[pass])
 		gPass = gPass && pass
@@ -94,8 +92,8 @@ func TestG2R_registered(t *testing.T) {
 	pFails := true
 	for _, q := range quants {
 		attnSoftcapDropForTest = true
-		g2rCheckCap(t, g2, q, 0)
-		st := g2rMetalAgainst(t, g2, q, ref.Arms["G/"+q])
+		g2rCheckCap(t, g2, q, 0, false)
+		st := g2rMetalAgainst(t, g2, q, ref.Arms["G/"+q], false)
 		attnSoftcapDropForTest = false
 		fails := st.nan > 0 || st.minCos < bar || st.exact*2 < st.steps
 		say("P  %-8s softcap dropped from the Metal build only: min cosine %.6f, argmax %d/%d -> %s", q, st.minCos, st.exact, st.steps, map[bool]string{true: "fails the rule, as it must", false: "PASSES the rule"}[fails])
@@ -144,16 +142,22 @@ func g2rCPULogits(t *testing.T, path, quant string, toks []int, softcapOff bool)
 	return g2rRun(t, path, quant, nil, len(toks), softcapOff, toks)
 }
 
+// g2rCPUHook, when set, is called on the CPU model g2rRun loads, before it runs.
+var g2rCPUHook func(*decoder.Model)
+
 // g2rRun runs the CPU model: on toks when given, else the seed and its greedy continuation.
 func g2rRun(t *testing.T, path, quant string, seed []int, steps int, softcapOff bool, toks []int) [][]float32 {
 	t.Helper()
-	was := decoder.SetAttnSoftcapOffForTest(softcapOff)
-	m, err := decoder.Load(g2rCPUPath(t, path, quant), decoder.Options{Quant: quant}) // amendment 2: the CPU loads .giw
-	decoder.SetAttnSoftcapOffForTest(was)
+	opts := decoder.Options{Quant: quant}
+	decoder.SetAttnSoftcapOffForTest(&opts, softcapOff)
+	m, err := decoder.Load(g2rCPUPath(t, path, quant), opts) // amendment 2: the CPU loads .giw
 	if err != nil {
 		t.Fatalf("load (cpu): %v", err)
 	}
 	defer m.Close()
+	if g2rCPUHook != nil {
+		g2rCPUHook(m)
+	}
 	if got := m.BackendView().AttnLogitSoftcap(); (got == 0) != softcapOff {
 		t.Fatalf("VOID: the CPU model's cap is %v with the softcap removed = %v", got, softcapOff)
 	}
@@ -185,11 +189,11 @@ func g2rRun(t *testing.T, path, quant string, seed []int, steps int, softcapOff 
 	return out
 }
 
-// g2rCheckCap loads the 2B on Metal under the current hooks and checks the resident compiled the cap the arm expects:
-// one of the void conditions.
-func g2rCheckCap(t *testing.T, path, quant string, want float32) {
+// g2rCheckCap loads the 2B on Metal under the current hooks, without the attention softcap when softcapOff, and checks
+// the resident compiled the cap the arm expects: one of the void conditions.
+func g2rCheckCap(t *testing.T, path, quant string, want float32, softcapOff bool) {
 	t.Helper()
-	m := g2rLoad(t, g2rMetalPath(t, path, quant), "metal", quant) // amendment 3: Metal loads .giw too
+	m := g2rLoad(t, g2rMetalPath(t, path, quant), "metal", quant, softcapOff) // amendment 3: Metal loads .giw too
 	defer m.Close()
 	rf, ok := g2rResident(t, m, "the 2B at "+quant).(*metalResident)
 	if !ok {

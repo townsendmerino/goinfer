@@ -23,15 +23,15 @@ func TestLoadSerialized_abortIsPolledInTheCRCPassAndBetweenLayers(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadSerializedWeightsAbortable(blob, false, nil, nil); err != nil {
+	if _, err := loadSerializedWeightsAbortable(blob, false, nil, nil, nil); err != nil {
 		t.Fatalf("VOID: the fixture does not load with a nil abort: %v", err)
 	}
 	// A closed channel stops the CRC pass before it reads the payload.
-	if _, err := loadSerializedWeightsAbortable(blob, false, nil, closedAbort()); !errors.Is(err, ErrLoadAborted) || !strings.Contains(err.Error(), "CRC pass") {
+	if _, err := loadSerializedWeightsAbortable(blob, false, nil, closedAbort(), nil); !errors.Is(err, ErrLoadAborted) || !strings.Contains(err.Error(), "CRC pass") {
 		t.Errorf("CRC pass with a closed abort: %v, want ErrLoadAborted naming the CRC pass", err)
 	}
 	// With the CRC already verified the first layer boundary stops it.
-	_, err = loadSerializedWeightsAbortable(blob, true, nil, closedAbort())
+	_, err = loadSerializedWeightsAbortable(blob, true, nil, closedAbort(), nil)
 	if !errors.Is(err, ErrLoadAborted) || !strings.Contains(err.Error(), "layer 0") {
 		t.Errorf("layer walk with a closed abort: %v, want ErrLoadAborted at layer 0", err)
 	}

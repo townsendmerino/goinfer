@@ -36,16 +36,14 @@ func TestD14_mlaProjSearch(t *testing.T) {
 				continue
 			}
 			t.Run(md.arch+"/"+arm, func(t *testing.T) {
-				prev, prevArmed := mlaProjF32ForTest, mlaInt8ForTest
-				mlaProjF32ForTest, mlaInt8ForTest = map[string]bool{}, true
+				seams := &loadSeams{MLAInt8: true, MLAProjF32: map[string]bool{}}
 				for p := range strings.SplitSeq(arm, "+") {
 					if p != "all8" {
-						mlaProjF32ForTest[p] = true
+						seams.MLAProjF32[p] = true
 					}
 				}
-				defer func() { mlaProjF32ForTest, mlaInt8ForTest = prev, prevArmed }()
-				d14Gaps(t, assetPath(t, md.env), md.golden)
-				deepseekRealGate(t, assetPath(t, md.env), md.golden, md.arch, md.ref, md.arch == "deepseek_v3")
+				d14Gaps(t, assetPath(t, md.env), md.golden, seams)
+				deepseekRealGate(t, assetPath(t, md.env), md.golden, md.arch, md.ref, md.arch == "deepseek_v3", seams)
 			})
 		}
 	}
@@ -53,7 +51,7 @@ func TestD14_mlaProjSearch(t *testing.T) {
 
 // d14Gaps loads ckpt at int8int8 and, teacher-forcing the golden continuation, logs per step the golden token's logit less the
 // best other token's and the resident weight bytes.
-func d14Gaps(t *testing.T, ckpt, golden string) {
+func d14Gaps(t *testing.T, ckpt, golden string, seams *loadSeams) {
 	raw, err := readGolden(golden)
 	if err != nil {
 		t.Skipf("golden: %v", err)
@@ -66,7 +64,7 @@ func d14Gaps(t *testing.T, ckpt, golden string) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
-	m, err := Load(ckpt, Options{Quant: "int8int8"})
+	m, err := Load(ckpt, Options{Quant: "int8int8", seams: seams})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,10 +114,7 @@ func TestD14_mlaSpeedAB(t *testing.T) {
 		t.Fatal(err)
 	}
 	load := func(int8MLA bool) *Model {
-		prev := mlaInt8ForTest
-		mlaInt8ForTest = int8MLA
-		defer func() { mlaInt8ForTest = prev }()
-		m, err := Load(ckpt, Options{Quant: "int8int8", ResidentContext: 256})
+		m, err := Load(ckpt, Options{Quant: "int8int8", ResidentContext: 256, seams: &loadSeams{MLAInt8: int8MLA}})
 		if err != nil {
 			t.Fatal(err)
 		}

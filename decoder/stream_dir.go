@@ -13,10 +13,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
-// streamDirSwapForTest writes layers 0 and 1 of a streamed directory transcode in each other's place: the planted
-// defect its byte-identity test (TestDirStream_plantedLayerSwapIsCaught) must catch. Set only through SetStreamDirSwapForTest (goinfer_testhooks).
-var streamDirSwapForTest bool
-
 // StreamTranscodeDir is StreamTranscodeGGUF for a safetensors model DIRECTORY: it writes a .giw weights body (the GINFW
 // serialization + trailing CRC) to out, loading ONE layer at a time and the embedding a row at a time, so peak memory is
 // about the globals plus one layer rather than the whole model.
@@ -62,8 +58,9 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	defer st.Close()
 	// needCanonical=true: the writer chooses what to emit from canonical bytes in RAM, per layer, exactly as
 	// StreamTranscodeGGUF builds them. With a sink the build keeps nothing else in RAM (repackForDecode).
-	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx))
-	if _, err := wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, &wr.StreamWriter, id, nil, wbuildHooks()); err != nil {
+	h := wbuildHooks(wbuild.LoadSeamsOf(ctx))
+	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx), h)
+	if _, err := wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, schema, st, q, embedInt4, true, false, nil, &wr.StreamWriter, id, nil, h); err != nil {
 		return wr.N, err
 	}
 	var crc [4]byte

@@ -103,7 +103,7 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 			return target.resident.ForwardN(embs, base)
 		}
 		e := target.cpuEngine()
-		return e.ForwardN(ctx, seq, unwrapCache(tc))
+		return e.ForwardN(ctx, seq, target.cpuCache(tc))
 	}
 	targetVerifyBatch := func(tok, base int) ([][]float32, error) {
 		emb := target.embedResident(tok)

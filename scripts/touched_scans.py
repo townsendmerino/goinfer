@@ -205,6 +205,8 @@ SCANS = [
                                                                 "decoder/selftestdata/*", "internal/vision/testdata/*")),
     # VK2's census: each family's own list covers its registry adapter's file and the arch_*.go files it reaches.
     Scan("decoder", "TestParityManifest_adapterFilesOwned", NT("decoder", "internal/runtime/families") + F("testdata/parity/*.json")),
+    # Each family's key covers the decoder/config/config_<family>.go files its adapter reaches; no shared set holds one that only some reach.
+    Scan("decoder", "TestParityManifest_configFilesOwned", NT("decoder", "decoder/config", "internal/runtime/families") + F("testdata/parity/*.json")),
     # VK2's forward census: every file the forward reaches is in a hash set or an own list.
     Scan("decoder", "TestParityManifest_coreClosed", NT("decoder", "internal/runtime/cpuengine") + F("testdata/parity/*.json")),
     Scan("decoder", "TestParityManifest_loadersClosed", NT("decoder", "decoder/quant", "decoder/config", "internal/runtime/families", "internal/runtime/wbuild") + F("testdata/parity/*.json")),
@@ -240,9 +242,12 @@ SCANS = [
     # decoder's config tests exercise decoder/config through decoder's wrappers (loadConfig, resolveEOSIDs) and real fixtures, so an
     # edit in decoder/config runs them; touched.py alone would run only decoder/config's own tests (where Config's validator tests live).
     *[Scan("decoder", n, NT("decoder/config")) for n in (
-        "TestValidateConfigBounds_hostileCountsAreRefusedBeforeAllocation", "FuzzLoadConfig",
-        "TestConfigSnapshot_M23", "TestLagunaArchitecture_realConfigs", "TestMellum21_configResolves", "TestNemotronH_attentionHeadDim",
+        "FuzzLoadConfig", "TestConfigSnapshot_M23",
         "TestRecommendedSampling_sources", "TestQwen3ASR_loadedModelDoesNotStopOnIDZero")],
+    # The family adapters' config tests read real fixtures through decoder/config.Load.
+    *[Scan("internal/runtime/families", n, NT("decoder/config")) for n in (
+        "TestValidateConfigBounds_hostileCountsAreRefusedBeforeAllocation", "TestLagunaArchitecture_realConfigs",
+        "TestMellum21_configResolves", "TestNemotronH_attentionHeadDim")],
     # The parity key's and the program fingerprints' guards: Config and the program's types, methods and constants are builders or
     # core files of every family, in packages whose own tests touched.py would run alone.
     *[Scan("decoder", n, NT("decoder/config", "internal/runtime/program")) for n in (
@@ -335,6 +340,7 @@ SCANS = [
     Scan("internal/testpath", "TestNoStrayRelativePathInInternalTests", TREE_T),
     Scan("internal/runtime/mem", "TestImports", NT("internal/runtime/mem")),
     Scan("backend/cuda", "TestPlanSlack_oneCopy", NT("backend/cuda")),
+    Scan("backend/cuda", "TestResidentModel_methodsAllCalled", NT("backend/cuda")),
     Scan("backend/cuda", "TestLedger_everyAllocationNamesALine", NT("backend/cuda")),
     Scan("internal/layout", "TestCUDASoloShapes_takeTodaysCalls", F("backend/cuda/resident.go", "backend/cuda/gumbel.go")),
     Scan("internal/runtime/mem", "TestSolve_pure", NT("internal/runtime/mem")),
@@ -394,6 +400,7 @@ SCANS = [
     # gpu module
     # MM5b's G-MS4w: WebGPU's decode scratch pricing names no family or mixer.
     Scan("backend/webgpu", "TestMM5b_webgpuDecodeScratchNamesNoFamily", F("backend/webgpu/sb2_census_test.go")),
+    Scan("backend/webgpu", "TestResidentModel_everyMethodIsCalled", NT("backend/webgpu")),
     Scan("backend/webgpu", "TestNemotronBlockKind_hasADefault", F("backend/webgpu/residency.go", "backend/webgpu/residency_layer.go")),
     Scan("backend/webgpu/internal/kernels", "TestKernels_noDroppedTryError", NT("backend/webgpu/internal/kernels")),
     Scan("backend/webgpu/internal/kernels", "TestLedger_everyBufferIsLeased", NT("backend/webgpu", "backend/webgpu/internal/kernels")),
@@ -406,6 +413,7 @@ SCANS = [
     Scan("backend/metal", "TestAttnFABlkIsTheGradedKernel", F("backend/metal/kernels/decode_attention_fa_blk.metal")),
     Scan("backend/metal", "TestGptOssBiasDispatches_alwaysIndexedByRealExpert", F("backend/metal/moe.go")),
     Scan("backend/metal", "TestLedger_everyMetalAllocationNamesALine", NT("backend/metal", "backend/metal/internal/gpudev")),
+    Scan("backend/metal", "TestResidentModel_everyMethodIsCalled", NT("backend/metal")),
     Scan("backend/metal", "TestSwitchGuard_coversEveryAssignedSwitch", NT("backend/metal") + T("backend/metal")),
     Scan("backend/metal/internal/gpudev", "TestOutputContract_newBufferDocsAgreeWithBackends",
          F("backend/cuda/internal/gpudev/cuda.go", "backend/metal/internal/gpudev/metal.go")),

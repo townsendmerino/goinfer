@@ -121,13 +121,16 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `FlashDecodeHD96Default`: tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096
 - `LoRA`: merged into the base weights at load ("merged into the base at load"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid
 - `LoadAbort`: checked between layers during a GGUF weight build, a .giw load and a backend's resident build; nil afterwards in effect
+- `MoECacheExpertsDefault`: tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built
 - `RequireBackend`: turns a backend's decline at load into Load's error; a loaded model runs whatever was built
 - `ResidentGemma4StepDefault`: tells the backend at load that ResidentGemma4Step is the caller's default, not a choice
 - `ResidentKVSlotsDefault`: tells the backend at load that ResidentKVSlots is the caller's default, not a chosen count
 - `ResidentRecurrentStepDefault`: tells the backend at load that ResidentRecurrentStep is the caller's default, not a choice
 - `SidecarFor`: a planner's stand-in for the sidecar a load would build first: the weights in that sidecar's layout, the host copy as it maps them
+- `attnSoftcapOff`: a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built
 - `noSelfTest`: the resident self-test's own fixture loads; read by the self-test at load
 - `planResidency`: FitQuery's open of a .giw and PlanResidentLoad's open, which build no resident and are closed before they run anything
+- `seams`: test seams read while the weights are built and priced; a loaded model runs whatever was built
 
 ## Kinds of cache state × lifecycle paths
 
@@ -145,8 +148,8 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 | Mamba-2 state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | KDA state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | Inkling 2 conv windows | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
-| image blocks | inexact → cold | cleared | refused | inexact → cold | transient | exact | cold on mismatch | cleared | transient | refused |
-| m-RoPE positions | inexact → cold | cleared | refused | inexact → cold | transient | caller-bound | caller-bound | cleared | transient | refused |
+| image blocks | inexact → cold | cleared | refused | inexact → cold | transient | exact | cold on mismatch | cleared | kept | cold on mismatch |
+| m-RoPE positions | inexact → cold | cleared | refused | inexact → cold | transient | caller-bound | caller-bound | cleared | kept | cold on mismatch |
 | deepstack rows | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
 | capture rows | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
 | tree-verify mask | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
@@ -234,8 +237,8 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - image blocks × publish: each span's content hash, offset and length are in the key of every block it touches
 - image blocks × share: a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start
 - image blocks × evict: residentForgetIDs drops the bound sequence's image blocks with its ids, always
-- image blocks × checkpoint save: the saving path (generateInto) takes text prompts: no image block is in what it saves
-- image blocks × checkpoint restore: scoreRecurrentTokens gives no checkpoint hit to a sequence or a request with an image span
+- image blocks × checkpoint save: the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)
+- image blocks × checkpoint restore: a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's
 - m-RoPE positions × partial rewind: positions and the decode delta are set by the image prefill and have no per-position rewind
 - m-RoPE positions × full reset: resetMultimodal (audit M-25)
 - m-RoPE positions × snapshot: the snapshot format does not carry m-RoPE positions
@@ -244,8 +247,8 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - m-RoPE positions × publish: the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored
 - m-RoPE positions × share: GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call
 - m-RoPE positions × evict: nothing of it is kept outside the rows
-- m-RoPE positions × checkpoint save: the saving path (generateInto) takes text prompts
-- m-RoPE positions × checkpoint restore: the VL paths never restore one
+- m-RoPE positions × checkpoint save: not copied: the rows carry their positions, and GenerateQwenVLDeepstackSpans recomputes the decode delta from the prompt on every call
+- m-RoPE positions × checkpoint restore: the rows' positions before c follow from the image spans there, which must be the same images (stateImageBlocks' cell); the delta is recomputed from the prompt
 - deepstack rows × partial rewind: GenerateQwenVL sets the rows for the image prefill and clears them right after (generate_vl.go)
 - deepstack rows × full reset: cleared after the prefill that set them
 - deepstack rows × snapshot: cleared after the prefill that set them

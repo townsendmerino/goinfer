@@ -9,9 +9,10 @@
   "own": [
     "decoder/forward_granite.go",
     "internal/runtime/families/arch_granitemoehybrid.go",
-    "internal/runtime/wbuild/gguf_build_granite.go"
+    "internal/runtime/wbuild/gguf_build_granite.go",
+    "decoder/config/config_granite.go"
   ],
-  "deps_hash": "sha256:e1180d424e96af464e14631f643291e253e4b3c976e93d0a5858e1e6e4beae27",
+  "deps_hash": "sha256:3ef818ecf5b43277a7fb8e65602de71940d325b2bbd0bd20a988d7396569691b",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

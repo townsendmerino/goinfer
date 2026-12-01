@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // Backend abstracts the one hot primitive the decoder forward pass is
@@ -23,44 +24,20 @@ import (
 type Backend interface {
 	// Name identifies the backend ("cpu", "webgpu").
 	Name() string
-	// MatmulBT computes dst[M,N] = a[M,K] · b[N,K]ᵀ, the PyTorch [out,in]
-	// weight layout the safetensors checkpoints already store (so no
-	// transpose copy), matching encoder/'s matmulBT convention.
-	MatmulBT(a, b, dst []float32, M, K, N int)
+	// MatmulBT computes dst[M,N] = a[M,K] · b[N,K]ᵀ (cpuengine.Backend).
+	cpuengine.Backend
 	// Close releases backend resources (GPU buffers, etc.). No-op on CPU.
 	Close() error
 }
 
-// QuantBackend is an optional Backend extension: a backend that can run the int8xint8 (W8A8) weight matmul on-device.
-// linalg.WeightMat type-asserts for it and routes the W8A8 path through it, keeping the weight resident keyed by the q8
-// slice's backing pointer, and falls back to the CPU kernel when the backend does not implement it or a call declines
-// (false on any GPU error, so results stay correct). The shared-activation batches go through QuantBatchBackend.
-type QuantBackend interface {
-	MatmulW8A8(a []float32, bQ []int8, bScales []float32, dst []float32, M, K, N int) bool
-}
-
-// QuantBackend4 is QuantBackend's int4 (W4A8) counterpart for the staged (non-resident) path, keyed by the
-// packed-nibble slice's backing pointer. A decline (false) falls back to linalg.WeightMat's CPU W4A8 kernel.
-type QuantBackend4 interface {
-	MatmulW4A8(a []float32, bQ4 []byte, bScales16 []uint16, group int, dst []float32, M, K, N int) bool
-}
-
-// QuantBatchBackend additionally runs a SET of W8A8 matmuls that share one
-// activation a[M,K] — the fused qkv and gate/up projections — as a single
-// submit: quantize once, dispatch all ops, sync once. This is what makes the GPU
-// worthwhile at decode (a token issues hundreds of tiny matmuls, each otherwise a
-// separate submit+poll; batching the independent ones cuts the sync count). The
-// backend keeps each op's weight resident keyed by &op.BQ[0]. Returns false to
-// decline (the caller uses the CPU batch kernel).
-type QuantBatchBackend interface {
-	MatmulW8A8Batch(a []float32, M, K int, ops []linalg.BatchOp) bool
-}
-
-// QuantBatchBackend4 is QuantBatchBackend's int4 (W4A8) counterpart, with the same decline contract: false falls back
-// to the CPU batch kernel.
-type QuantBatchBackend4 interface {
-	MatmulW4A8Batch(a []float32, M, K, group int, ops []linalg.BatchOp) bool
-}
+// The optional matmul extensions a Backend may implement are cpuengine's, so the CPU forward and a backend name one
+// type; cpuengine's declarations carry the contracts.
+type (
+	QuantBackend       = cpuengine.QuantBackend
+	QuantBackend4      = cpuengine.QuantBackend4
+	QuantBatchBackend  = cpuengine.QuantBatchBackend
+	QuantBatchBackend4 = cpuengine.QuantBatchBackend4
+)
 
 var (
 	backendMu       sync.RWMutex

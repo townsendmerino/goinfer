@@ -4,12 +4,9 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"github.com/townsendmerino/goinfer/internal/runtime/paging"
-	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 	"hash/crc32"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,14 +14,15 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/paging"
+	"github.com/townsendmerino/goinfer/internal/runtime/residency"
+
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
-	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 func testResidentBatcher(lo, hi int) *residentBatcher {
@@ -268,19 +266,6 @@ func TestRunGen_recoversPanicIntoGenerationErr(t *testing.T) {
 	}
 }
 
-func TestValidateConfigBounds_catchesGPT2Oversized(t *testing.T) {
-	cfg := &Config{ModelType: "gpt2", NLayer: maxGGUFLayers + 1}
-	if err := families.ValidateConfigBounds(cfg); err == nil {
-		t.Fatal("expected oversized GPT-2 n_layer to be rejected")
-	}
-	if err := families.ValidateConfigBounds(&Config{ModelType: "gpt2", NEmbd: maxGGUFHidden + 1}); err == nil {
-		t.Fatal("expected oversized GPT-2 n_embd to be rejected")
-	}
-	if err := families.ValidateConfigBounds(&Config{ModelType: "gpt2", NLayer: 12, NEmbd: 768, NHead: 12}); err != nil {
-		t.Fatalf("valid GPT-2 rejected: %v", err)
-	}
-}
-
 func TestFlint_ggufLeadingDenseBounds(t *testing.T) {
 	g := &embed.GGUFFile{
 		Metadata: map[string]any{
@@ -300,47 +285,5 @@ func TestFlint_ggufLeadingDenseBounds(t *testing.T) {
 	}
 	if _, err := ggufConfig(g); err == nil || !strings.Contains(err.Error(), "leading_dense_block_count") {
 		t.Fatalf("ggufConfig oversized flint.leading_dense_block_count err = %v, want leading_dense_block_count error", err)
-	}
-}
-
-func TestMLARope_interleavedMatchesReferenceAndZeroAllocs(t *testing.T) {
-	for _, ropeDim := range []int{16, 64, 320} {
-		const heads = 2
-		invFreq := make([]float64, ropeDim/2)
-		for i := range invFreq {
-			invFreq[i] = 1.0 / float64(i+1)
-		}
-		vec := make([]float32, heads*ropeDim)
-		for i := range vec {
-			vec[i] = float32(i+1) * 0.25
-		}
-		got := slices.Clone(vec)
-		mlaRope(got, heads, ropeDim, 7, invFreq, 1.0, true)
-
-		want := slices.Clone(vec)
-		half := ropeDim / 2
-		for hh := range heads {
-			src := want[hh*ropeDim : (hh+1)*ropeDim]
-			tmp := make([]float32, ropeDim)
-			for i := range half {
-				tmp[i] = src[2*i]
-				tmp[half+i] = src[2*i+1]
-			}
-			copy(src, tmp)
-		}
-		rope.Apply(want, heads, ropeDim, 7, invFreq, 1.0)
-		for i := range want {
-			if got[i] != want[i] {
-				t.Fatalf("ropeDim=%d idx %d: got %g, want %g", ropeDim, i, got[i], want[i])
-			}
-		}
-		if ropeDim <= 256 {
-			allocs := testing.AllocsPerRun(20, func() {
-				mlaRope(got, heads, ropeDim, 7, invFreq, 1.0, true)
-			})
-			if allocs != 0 {
-				t.Fatalf("mlaRope(ropeDim=%d) allocs = %v, want 0", ropeDim, allocs)
-			}
-		}
 	}
 }

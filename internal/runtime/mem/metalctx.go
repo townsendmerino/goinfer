@@ -68,7 +68,7 @@ func SolveMetalCtx(in MetalCtxLoad, m Machine, pol Policy) MetalCtx {
 	fits := func(ctx int) bool {
 		more := int64(slots-1) * in.KVSlot(ctx)
 		p := SolvePlacement(in.Load, PlanRequest{Ctx: ctx, CtxPinned: true, ExtraBytes: extra + more}, budget, pol)
-		return p.Placement == Resident // an expert cache is a placement the Metal load does not take by itself
+		return p.Placement == Resident // a load that pages its experts keeps the floor (PagedMoE), so only a resident one grows
 	}
 	if in.Ineligible {
 		return answer(floor, "the default: a longer context does not fit this machine's memory")

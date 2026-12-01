@@ -8,7 +8,7 @@ import (
 	"math"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -24,7 +24,7 @@ import (
 // stepRow is one sequence of a step: its KV slot, the position it decodes, and its on-device draw (nil: logits).
 type stepRow struct {
 	slot, pos int
-	draw      *decoder.ResidentBatchDraw
+	draw      *resident.BatchDraw
 }
 
 // batchStepStaticDeclineOffForTest skips BatchStepRange's batched-prefill decline, so a test can see the recurrent check above it on its own: the prefill
@@ -51,7 +51,7 @@ func (r *cudaResident) BatchStepRange() (lo, hi int) {
 // StepBatch runs one decode token for every sequence in seqs (decoder.ResidentDecodeSubsystem). Each row equals that
 // sequence's own Forward on its slot bit for bit, or ForwardSample's id when it carries a Draw. The bound slot's binding
 // is restored before it returns.
-func (r *cudaResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.ResidentBatchOut, error) {
+func (r *cudaResident) StepBatch(seqs []resident.BatchSeq) ([]resident.BatchOut, error) {
 	if len(seqs) == 0 {
 		return nil, nil
 	}
@@ -71,12 +71,12 @@ func (r *cudaResident) StepBatch(seqs []decoder.ResidentBatchSeq) ([]decoder.Res
 	if err != nil {
 		return nil, err
 	}
-	res := make([]decoder.ResidentBatchOut, len(seqs))
+	res := make([]resident.BatchOut, len(seqs))
 	for i := range seqs {
 		if rows[i].draw != nil {
-			res[i] = decoder.ResidentBatchOut{ID: ids[i]}
+			res[i] = resident.BatchOut{ID: ids[i]}
 		} else {
-			res[i] = decoder.ResidentBatchOut{Logits: outs[i], ID: -1}
+			res[i] = resident.BatchOut{Logits: outs[i], ID: -1}
 		}
 	}
 	return res, nil
@@ -104,7 +104,7 @@ func (c raggedChunk) headFrom() int {
 // kernels and decode's attention at its own slot and position, as a decode token does and as a batched verify does
 // (forceExactKernels under tailAllLogits, TestSpecDecodeCurve's lossless check). The model and slot count are StepBatch's;
 // a windowed model takes a sequence's rows only where they fit its window's slack (kvRoomFor).
-func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.ResidentRaggedOut, error) {
+func (r *cudaResident) StepRagged(seqs []resident.RaggedSeq) ([]resident.RaggedOut, error) {
 	if len(seqs) == 0 {
 		return nil, fmt.Errorf("cuda ragged step: no sequences")
 	}
@@ -155,11 +155,11 @@ func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.R
 	if err != nil {
 		return nil, err
 	}
-	res := make([]decoder.ResidentRaggedOut, len(seqs))
+	res := make([]resident.RaggedOut, len(seqs))
 	m := 0
 	for _, i := range order {
 		s := seqs[i]
-		res[i] = decoder.ResidentRaggedOut{Logits: make([][]float32, len(s.Embs)), ID: -1}
+		res[i] = resident.RaggedOut{Logits: make([][]float32, len(s.Embs)), ID: -1}
 		for j := range s.Embs {
 			switch {
 			case rows[m].draw != nil:
@@ -176,7 +176,7 @@ func (r *cudaResident) StepRagged(seqs []decoder.ResidentRaggedSeq) ([]decoder.R
 // raggedOrder is StepRagged's sequence order and the checks it makes on the sequences alone: a prefill chunk first (at most one,
 // with no draw, its rows inside its prompt and ending it exactly when it is the prompt's Last pass, so its class and its head are
 // its pass's), then the others in their order.
-func raggedOrder(seqs []decoder.ResidentRaggedSeq) ([]int, error) {
+func raggedOrder(seqs []resident.RaggedSeq) ([]int, error) {
 	return batchplan.RaggedOrder("cuda ragged step", seqs)
 }
 
@@ -478,7 +478,7 @@ func (r *cudaResident) stepAttnRows(Ly *cudaLayer, l int, rows []stepRow, from i
 
 // stepDraw is ForwardSample's pick over the row's logits in r.logits (executor thread): Gumbel-max for a finite
 // temperature, ForwardArgmax's argmax for one too small to be finite, exactly as ForwardSample chooses.
-func (r *cudaResident) stepDraw(d *decoder.ResidentBatchDraw) (int, error) {
+func (r *cudaResident) stepDraw(d *resident.BatchDraw) (int, error) {
 	invT := float32(1 / d.Temperature)
 	if !math.IsInf(float64(invT), 0) {
 		return r.gumbelPick(r.vocab, invT, d.Seed, d.Draw)

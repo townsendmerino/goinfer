@@ -159,8 +159,8 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcPublish:      {hExact, "each span's content hash, offset and length are in the key of every block it touches"},
 		lcShare:        {hColdOnMismatch, "a span is taken whole, and only when the request claims the same image at the same place; otherwise the match stops at its start"},
 		lcEvict:        {hCleared, "residentForgetIDs drops the bound sequence's image blocks with its ids, always"},
-		lcCkptSave:     {hTransient, "the saving path (generateInto) takes text prompts: no image block is in what it saves"},
-		lcCkptRestore:  {hRefused, "scoreRecurrentTokens gives no checkpoint hit to a sequence or a request with an image span"},
+		lcCkptSave:     {hKept, "the checkpoint copies only the recurrent state; the blocks stay in the slot's record, which the commit writes with the prompt the state was saved at (GenerateQwenVLDeepstackSpans saves at Keep's cut, moved to an image's start when it falls inside one, or else at the prompt's end)"},
+		lcCkptRestore:  {hColdOnMismatch, "a hit at c needs every image before c claimed again at the same place with the same content hash, and none across c (kvmgr's imagesAgreeThrough); an image after c is the suffix's"},
 	},
 	stateMRoPE: {
 		lcRewind:       {hInexact, "positions and the decode delta are set by the image prefill and have no per-position rewind"},
@@ -171,8 +171,8 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 		lcPublish:      {hCallerBound, "the positions of published rows are in their K rows and follow from the image spans, which are in the key; the decode delta is not stored"},
 		lcShare:        {hCallerBound, "GenerateQwenVL recomputes the positions and the delta from the prompt's placeholder run and image grid on every call"},
 		lcEvict:        {hCleared, "nothing of it is kept outside the rows"},
-		lcCkptSave:     {hTransient, "the saving path (generateInto) takes text prompts"},
-		lcCkptRestore:  {hRefused, "the VL paths never restore one"},
+		lcCkptSave:     {hKept, "not copied: the rows carry their positions, and GenerateQwenVLDeepstackSpans recomputes the decode delta from the prompt on every call"},
+		lcCkptRestore:  {hColdOnMismatch, "the rows' positions before c follow from the image spans there, which must be the same images (stateImageBlocks' cell); the delta is recomputed from the prompt"},
 	},
 	stateDeepstack: {
 		lcRewind:       {hTransient, "GenerateQwenVL sets the rows for the image prefill and clears them right after (generate_vl.go)"},
@@ -279,6 +279,7 @@ var kvCacheNotState = map[string]string{
 	"RowPad":          "geometry: the row pad the global layers' rows carry, fixed at NewCache; the share paths copy it with the rows",
 	"F16InPlaceReads": "a counter of how decode read the f16 rows, not what the sequence holds",
 	"Knobs":           "the owning model's operator-knob snapshot, set at NewCache; configuration the forward reads, not what the sequence holds",
+	"Seams":           "the owning model's test seams, stamped at every call (Model.cpuCache); configuration, zero in production",
 }
 
 // holdsState reports whether c currently holds kind s. "Holds" follows allocation, as

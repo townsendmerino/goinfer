@@ -53,7 +53,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 		lastFFN := false // which sublayer the next single residual add belongs to, for the sublayer capture
 		var planted []float32
 		for i := range ops {
-			if activeHooks().SeamPlant == PlantCaptureEarly && i == len(ops)-1 {
+			if cache.Seams.SeamPlant == PlantCaptureEarly && i == len(ops)-1 {
 				m.captureLayer(cache, l, h)
 			}
 			o := &ops[i]
@@ -64,7 +64,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 			switch o.Kind {
 			case opNorm:
 				src, dst := m.reg(o.In, h, scr), m.reg(o.Out, h, scr)
-				if activeHooks().SeamPlant == PlantSubPrePostNorm && cache.SubCapture && o.Norm.Slot == slotPostAttn {
+				if cache.Seams.SeamPlant == PlantSubPrePostNorm && cache.SubCapture && o.Norm.Slot == slotPostAttn {
 					planted = append(planted[:0], src...)
 				}
 				w, b := lw.NormWeights(o.Norm)
@@ -154,7 +154,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 				copy(h, gemma4MoEFFNWith(m.Be, arch.HiddenDim, o.Norms.Eps, o.Norms.AddOne, h, lw.Gemma4MoE, m.Pager, &g4.moe))
 			case opPLE:
 				m.gemma4PLEBranch(h, l, g4, lw, &o.Norms, scr.sub)
-				if cache.SubPLE != nil && !(activeHooks().SeamPlant == PlantSkipPLECapture && l == 1) { // the contribution just added
+				if cache.SubPLE != nil && !(cache.Seams.SeamPlant == PlantSkipPLECapture && l == 1) { // the contribution just added
 					cache.SubPLE[l] = append(cache.SubPLE[l][:0], scr.sub...)
 				}
 			case opLayerScale:
@@ -204,7 +204,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 		if activeHooks().G4TraceHidden != nil && arch.Gemma4 != nil {
 			activeHooks().G4TraceHidden(l, h)
 		}
-		if activeHooks().SeamPlant != PlantCaptureEarly {
+		if cache.Seams.SeamPlant != PlantCaptureEarly {
 			m.captureLayer(cache, l, h)
 		}
 	}
@@ -229,7 +229,7 @@ func (m *Engine) captureLayer(cache *Cache, l int, h []float32) {
 // FinalNorm applies the head stage's norm to one row in place: the norm logitsFromHidden applies before the head, for the seams
 // that stop before it (the hidden states).
 func (m *Engine) FinalNorm(x []float32) {
-	if activeHooks().SeamPlant == PlantHiddenNoNorm {
+	if m.Seams.SeamPlant == PlantHiddenNoNorm {
 		return
 	}
 	hp := &m.Program().Head
@@ -335,7 +335,7 @@ func attendToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, scr *D
 	}
 	nH, hd := arch.HeadsAt(l), arch.HeadDim
 	kvDim := arch.NumKVHeads * hd
-	if activeHooks().KVRoundF16 { // the f16 exactness gate's reference: the f32 path with each stored row rounded to f16 by hand
+	if cache.Seams.KVRoundF16 { // the f16 exactness gate's reference: the f32 path with each stored row rounded to f16 by hand
 		roundF16InPlace(k)
 		roundF16InPlace(v)
 	}
@@ -437,7 +437,7 @@ func residualToken(o *op, h []float32, scr *DecodeScratch, cache *Cache, l int, 
 		switch {
 		case lastFFN:
 			cache.SubMLP[l] = append(cache.SubMLP[l][:0], scr.sub...)
-			if activeHooks().SeamPlant == PlantMLPPreAfterNorm && l == 1 {
+			if cache.Seams.SeamPlant == PlantMLPPreAfterNorm && l == 1 {
 				cache.SubMLPPre[l] = append(cache.SubMLPPre[l][:0], scr.sub...)
 			}
 		case planted != nil:
