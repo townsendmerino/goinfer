@@ -1,0 +1,498 @@
+[
+ {
+  "kind": "provenance",
+  "utc": "2026-12-01T21:57:11Z",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "host": "apple-m1-pro-16gb",
+  "uname": "Darwin 25.6.0 arm64",
+  "distro": "",
+  "goinfer_commit": "3b07842d1",
+  "goinfer_tree_dirty": false,
+  "peer": {
+   "ollama_bin": "/opt/homebrew/bin/ollama",
+   "version": "0.32.5"
+  },
+  "peer_llamacpp": {
+   "bin": "~/goinfer-work/ks-mac/llama.cpp/build-cpu/bin/llama-server",
+   "version": "0.7.0-dev (build 11803, commit a37cc4610)"
+  },
+  "serve_binaries": {
+   "cpu": {
+    "path": "~/goinfer-work/ks-mac/serve-cpu-3b07842d1",
+    "mtime": "2026-12-01T18:34:08Z"
+   },
+   "cuda": {
+    "path": "/home/francis/bench-v0.15.0/serve-cuda",
+    "mtime": null
+   },
+   "webgpu": {
+    "path": "/home/francis/bench-v0.15.0/serve-webgpu",
+    "mtime": null
+   },
+   "metal": {
+    "path": "/nonexistent/serve-metal",
+    "mtime": null
+   }
+  },
+  "serve_binaries_old": {},
+  "gpu": null,
+  "cpu_count": 8,
+  "loadavg_at_start": [
+   4.73876953125,
+   5.2001953125,
+   4.58056640625
+  ],
+  "gpu_compute_apps_at_start": [],
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "deep_ctx": 0,
+  "ctx_pin": 0
+ },
+ {
+  "phase": "B",
+  "engine": "goinfer",
+  "backend": "cpu",
+  "model": "1.5B",
+  "depth": 3900,
+  "prompt_tokens": 3931,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   29.972396100773604,
+   30.46834085123661
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    3.54248046875,
+    4.87841796875,
+    4.48193359375
+   ],
+   "available_mb": 11132,
+   "ncores": 8,
+   "gpu": null,
+   "reclaimable_mb": 6867,
+   "swap_mb": 1057.88,
+   "swapin_mb": 84096.515625,
+   "swapout_mb": 105545.65625,
+   "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+   "end": {
+    "loadavg": [
+     4.40869140625,
+     4.9296875,
+     4.5322265625
+    ],
+    "available_mb": 10968,
+    "reclaimable_mb": 6689,
+    "swap_mb": 1057.88,
+    "swapin_mb": 84096.765625,
+    "swapout_mb": 105545.65625
+   },
+   "gate": {
+    "kind": "instant",
+    "wait_s": 3.3,
+    "busy_pct": 5.5
+   },
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "fit_need_lower_bound": true
+  },
+  "secs": 86.6,
+  "void_starts": [
+   {
+    "loadavg": [
+     4.43896484375,
+     5.13037109375,
+     4.5595703125
+    ],
+    "available_mb": 11296,
+    "ncores": 8,
+    "gpu": null,
+    "reclaimable_mb": 7478,
+    "swap_mb": 1715.06,
+    "swapin_mb": 83607.1875,
+    "swapout_mb": 105475.3125,
+    "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+    "void": "load 4.44 above half of 8 cores"
+   }
+  ],
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 1057.88,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 1057.88,
+    "swap_killed": null,
+    "swapin_mb": 0.1,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1024,
+   "chunks": 1024,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    29.776979879120145,
+    29.702294608299095,
+    29.53132440971691,
+    29.795964443924255,
+    30.151813187275668,
+    30.329102054257174,
+    30.28379035104662,
+    30.20789987254897,
+    30.066402609469225,
+    30.35891709759624,
+    30.206601170280702,
+    30.9900643020015,
+    30.243164039550667,
+    30.665903403630356,
+    30.181478716171224,
+    31.03419547119299
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": "cpu (int4) [int4 layout: row4-only (down, gate/up, qkv)]",
+   "rss_peak_kb": 1798720,
+   "phases": {
+    "start_to_listening_s": 1.03,
+    "warmup_s": 27.57,
+    "runs_wall_s": 34.45,
+    "decode_timed_s": 33.36,
+    "prefill_and_request_s": 1.09,
+    "teardown_s": 3.03
+   }
+  },
+  "mean": 30.2,
+  "spread": 0.5
+ },
+ {
+  "phase": "B",
+  "engine": "llamacpp",
+  "backend": "cpu",
+  "model": "1.5B",
+  "depth": 3900,
+  "prompt_tokens": 3931,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   57.668793102659016,
+   58.185515072769256
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    3.1767578125,
+    4.5966796875,
+    4.4228515625
+   ],
+   "available_mb": 11296,
+   "ncores": 8,
+   "gpu": null,
+   "reclaimable_mb": 6534,
+   "swap_mb": 1057.88,
+   "swapin_mb": 84096.765625,
+   "swapout_mb": 105545.65625,
+   "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+   "end": {
+    "loadavg": [
+     4.552734375,
+     4.7958984375,
+     4.50341796875
+    ],
+    "available_mb": 11296,
+    "reclaimable_mb": 6349,
+    "swap_mb": 1057.88,
+    "swapin_mb": 84096.765625,
+    "swapout_mb": 105545.65625
+   },
+   "gate": {
+    "kind": "instant",
+    "wait_s": 3.3,
+    "busy_pct": 8.8
+   },
+   "fit_need_mb": 1372,
+   "fit_need_source": "fit banner",
+   "fit_need_lower_bound": false
+  },
+  "secs": 59.0,
+  "void_starts": [
+   {
+    "loadavg": [
+     4.13525390625,
+     4.8642578125,
+     4.51123046875
+    ],
+    "available_mb": 11296,
+    "ncores": 8,
+    "gpu": null,
+    "reclaimable_mb": 6615,
+    "swap_mb": 1057.88,
+    "swapin_mb": 84096.765625,
+    "swapout_mb": 105545.65625,
+    "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+    "void": "load 4.14 above half of 8 cores"
+   }
+  ],
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 1057.88,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 1057.88,
+    "swap_killed": null,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1024,
+   "chunks": 1024,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    54.13279351242199,
+    54.93696561455851,
+    61.31796393713687,
+    60.00035240189263,
+    61.31608404800236,
+    61.28120516411404,
+    61.22155960914389,
+    47.14342053400183,
+    61.04347276202016,
+    57.79979790300631,
+    60.171642015567535,
+    60.49293578845115,
+    60.944799185541726,
+    60.50354559765802,
+    52.87800613693434,
+    51.64992119297483
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": null,
+   "rss_peak_kb": 2116416,
+   "phases": {
+    "start_to_listening_s": 2.04,
+    "warmup_s": 15.54,
+    "runs_wall_s": 17.84,
+    "decode_timed_s": 17.51,
+    "prefill_and_request_s": 0.33,
+    "teardown_s": 3.03
+   }
+  },
+  "mean": 57.9,
+  "spread": 0.5
+ },
+ {
+  "phase": "B",
+  "engine": "ollama",
+  "backend": "cpu",
+  "model": "1.5B",
+  "depth": 3900,
+  "prompt_tokens": 3931,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   38.521633252037844,
+   39.040949198124515
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    3.5263671875,
+    4.537109375,
+    4.41796875
+   ],
+   "available_mb": 11624,
+   "ncores": 8,
+   "gpu": null,
+   "reclaimable_mb": 6024,
+   "swap_mb": 1057.88,
+   "swapin_mb": 84096.953125,
+   "swapout_mb": 105545.65625,
+   "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+   "end": {
+    "loadavg": [
+     5.57080078125,
+     4.9091796875,
+     4.5634765625
+    ],
+    "available_mb": 11460,
+    "reclaimable_mb": 5849,
+    "swap_mb": 1057.88,
+    "swapin_mb": 84096.953125,
+    "swapout_mb": 105545.65625
+   },
+   "gate": {
+    "kind": "instant",
+    "wait_s": 8.7,
+    "busy_pct": 3.7
+   },
+   "fit_need_mb": 1372,
+   "fit_need_source": "fit banner",
+   "fit_need_lower_bound": false
+  },
+  "secs": 90.0,
+  "void_starts": [
+   {
+    "loadavg": [
+     4.34814453125,
+     4.7490234375,
+     4.48828125
+    ],
+    "available_mb": 11296,
+    "ncores": 8,
+    "gpu": null,
+    "reclaimable_mb": 6301,
+    "swap_mb": 1057.88,
+    "swapin_mb": 84096.765625,
+    "swapout_mb": 105545.65625,
+    "therm": "Note: No thermal warning level has been recorded / Note: No performance warning level has been recorded / Note: No CPU power status has been recorded",
+    "void": "load 4.35 above half of 8 cores"
+   }
+  ],
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 1057.88,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 1057.88,
+    "swap_killed": null,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1024,
+   "chunks": 1024,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    39.185626276008506,
+    39.47456432540984,
+    39.72184411696964,
+    39.15285343945978,
+    38.74683607664082,
+    38.69289366653408,
+    34.0556018897849,
+    39.14284622549519,
+    39.5077697621842,
+    39.27118600560668,
+    39.20864404558021,
+    38.97682433482722,
+    39.35328394781611,
+    38.74413251142194,
+    38.709250297632956,
+    38.55650267992681
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": null,
+   "rss_peak_kb": 1625184,
+   "phases": {
+    "start_to_listening_s": 0.52,
+    "warmup_s": 37.52,
+    "runs_wall_s": 28.37,
+    "decode_timed_s": 26.02,
+    "prefill_and_request_s": 2.35,
+    "teardown_s": 3.03
+   }
+  },
+  "mean": 38.8,
+  "spread": 0.5
+ }
+]
