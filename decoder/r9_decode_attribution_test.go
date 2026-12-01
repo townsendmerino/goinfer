@@ -560,9 +560,9 @@ func TestKS0_prefill(t *testing.T) {
 	})
 }
 
-// TestKS0_widthSweep is KS0 b: the DECODE SPLIT at each matmul fan-out width (KS0_WIDTHS, default 32 down to 1 and back
+// TestKS0_widthSweepLanes is KS0 b on nobara: the DECODE SPLIT at each matmul fan-out width (KS0_WIDTHS, default 32 down to 1 and back
 // up), widths interleaved on one loaded model so drift cannot pose as a curve, at each depth in KS0_DEPTHS (default 128).
-func TestKS0_widthSweep(t *testing.T) {
+func TestKS0_widthSweepLanes(t *testing.T) {
 	down := ks0Ints(t, "KS0_WIDTHS", []int{32, 24, 16, 12, 8, 4, 2, 1})
 	widths := append([]int{}, down...)
 	for i := len(down) - 1; i >= 0; i-- {

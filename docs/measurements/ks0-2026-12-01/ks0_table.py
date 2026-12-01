@@ -55,16 +55,25 @@ OPS = {"q/k/v": ["proj_qkv"], "o": ["proj_o"], "gate+up(+act)": None, "down": No
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--decode", required=True)
+    ap.add_argument("--decode")
+    ap.add_argument("--prefill")
     ap.add_argument("--bytes")
     ap.add_argument("--ceiling", type=float, required=True, help="GB/s, the best contiguous read at any width")
     a = ap.parse_args()
-    cells = parse_decode(a.decode)
+    if a.prefill:
+        prefill_table(a.prefill, a.ceiling)
+        return
+    cells = {}
+    for i, path in enumerate(a.decode.split(",")):
+        for key, reps in parse_decode(path).items():
+            cells[key + ((f"window {i + 1}",) if "," in a.decode else ())] = reps
     by = parse_bytes(a.bytes) if a.bytes else {}
-    for (model, depth), reps in sorted(cells.items()):
+    for key, reps in sorted(cells.items()):
+        model, depth = key[0], key[1]
+        tag = f" ({key[2]})" if len(key) > 2 else ""
         fwd = [r["forward"] for r in reps]
         spread = max(fwd) / min(fwd)
-        print(f"\n### {model}, depth {depth}: forward {statistics.median(fwd):.2f} ms/token (n={len(reps)}, spread {spread:.3f}"
+        print(f"\n### {model}, depth {depth}{tag}: forward {statistics.median(fwd):.2f} ms/token (n={len(reps)}, spread {spread:.3f}"
               f"{' >1.05: RE-RUN' if spread > 1.05 else ''})")
         b = by.get((model, depth), {})
         ffn = b.get("ffn")
@@ -89,6 +98,34 @@ def main():
             ms = statistics.median(r["gate+up(+act)"] + r["down"] for r in reps)
             print(f"| ffn (gate+up+act+down) | {ms:.2f} | {ffn/1e6:.1f} | {ffn/1e6/ms:.1f} | {ffn/1e6/a.ceiling:.2f} | "
                   f"{ms-ffn/1e6/a.ceiling:.2f} | {100*(ms-ffn/1e6/a.ceiling)/f:.1f}% |")
+
+
+
+def prefill_table(path, ceiling):
+    """KS0 a4: per model x K, each operation's median ms over the three repeats, its bytes, and its share of TTFT."""
+    rows = {}
+    for line in open(path, errors="replace"):
+        m = re.search(r"KS0 PREFILL (\S+) K=(\d+) rep=(\d+) ttft_ms=([\d.]+) cost=(.*)$", line)
+        if not m:
+            continue
+        rep = json.loads(m.group(5))
+        rows.setdefault((m.group(1), int(m.group(2))), []).append((float(m.group(4)), rep))
+    for (model, k), reps in sorted(rows.items()):
+        ttft = [r[0] for r in reps]
+        t = statistics.median(ttft)
+        print(f"\n### {model}, prefill K = {k}: TTFT {t:.0f} ms (n={len(reps)}, spread {max(ttft)/min(ttft):.3f}), "
+              f"{k / t * 1000:.0f} tok/s")
+        print("| operation | ms | share of TTFT | MB read | GB/s |")
+        print("|---|---:|---:|---:|---:|")
+        ops = sorted({op for _, r in reps for op in r.get("ops", {})})
+        for op in sorted(ops, key=lambda o: -statistics.median(r["ops"].get(o, {}).get("time_ns", 0) for _, r in reps)):
+            ms = statistics.median(r["ops"].get(op, {}).get("time_ns", 0) for _, r in reps) / 1e6
+            mb = statistics.median(r["ops"].get(op, {}).get("bytes_read", 0) for _, r in reps) / 1e6
+            if ms < 0.05:
+                continue
+            print(f"| {op} | {ms:.1f} | {100 * ms / t:.1f}% | {mb:.0f} | {mb / ms if ms else 0:.1f} |")
+        other = t - statistics.median(r["totals"]["time_ns"] for _, r in reps) / 1e6
+        print(f"| (outside the counted operations) | {other:.1f} | {100 * other / t:.1f}% | | |")
 
 
 if __name__ == "__main__":
