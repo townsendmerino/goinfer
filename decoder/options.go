@@ -227,6 +227,8 @@ type Options struct {
 
 	// seams are the weight build's test seams (loadSeams), nil in every production load.
 	seams *loadSeams
+	// attnSoftcapOff drops the attention-score softcap, CPU and resident alike (SetAttnSoftcapOffForTest).
+	attnSoftcapOff bool
 }
 
 // Validate checks the stringly-typed knobs against their allowed values, so an

@@ -3,21 +3,28 @@
 package metal
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
@@ -27,7 +34,9 @@ import (
 	"github.com/townsendmerino/goinfer/internal/guard/swapguard"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
+	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
 	"github.com/townsendmerino/goinfer/internal/testgate"
+	"golang.org/x/sys/unix"
 )
 
 // TestQwen35_35B_pagedRuns is the at-scale payoff run for the GENERIC Metal expert pager — the
@@ -653,6 +662,755 @@ func TestMXCostMapMetal(t *testing.T) {
 		verifyCell(K)
 	}
 	run("on")
+}
+
+// MX7 (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, § MX7) prices three changes to the expert cache's staging wait.
+// GOINFER_MX_TRACE names MX1's route trace (route-trace.json.gz, goinfer-notes measurements/moe-expert-ideas-2026-11/raw).
+
+// mx7Routes reads MX1's route trace: routes[prompt][token][layer] is that decode forward's top-k in rank order.
+func mx7Routes(t *testing.T) (routes [][][][]int, k int) {
+	t.Helper()
+	path := os.Getenv("GOINFER_MX_TRACE")
+	if path == "" {
+		t.Skip("GOINFER_MX_TRACE names MX1's route-trace.json.gz")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta struct {
+		Layers  int `json:"layers"`
+		TopK    int `json:"top_k"`
+		Prompts []struct {
+			RouteTokens int    `json:"route_tokens"`
+			RoutesB64   string `json:"routes_b64"`
+		} `json:"prompts"`
+	}
+	if err := json.NewDecoder(zr).Decode(&meta); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range meta.Prompts {
+		raw, err := base64.StdEncoding.DecodeString(p.RoutesB64)
+		if err != nil || len(raw) != p.RouteTokens*meta.Layers*meta.TopK {
+			t.Fatalf("trace prompt: %d bytes, err %v", len(raw), err)
+		}
+		pr := make([][][]int, p.RouteTokens)
+		for tk := range pr {
+			pr[tk] = make([][]int, meta.Layers)
+			for l := range pr[tk] {
+				row := raw[(tk*meta.Layers+l)*meta.TopK:][:meta.TopK]
+				for _, e := range row {
+					pr[tk][l] = append(pr[tk][l], int(e))
+				}
+			}
+		}
+		routes = append(routes, pr)
+	}
+	return routes, meta.TopK
+}
+
+// mx7Pool is one layer's slot bookkeeping, replayed on the host by the pool's own policy (moecache.ClaimBatch).
+type mx7Pool struct {
+	slotExpert []int
+	where      map[int]int
+	lru        []int
+}
+
+func newMX7Pool(n int) *mx7Pool {
+	p := &mx7Pool{slotExpert: make([]int, n), where: map[int]int{}}
+	for i := range p.slotExpert {
+		p.slotExpert[i] = -1
+	}
+	return p
+}
+
+func (p *mx7Pool) claim(ids []int) []moecache.BatchMiss {
+	c, lru := moecache.ClaimBatch(ids, p.slotExpert, p.where, p.lru)
+	p.lru = lru
+	for _, ms := range c.Misses {
+		p.where[ms.Expert] = ms.Slot
+	}
+	return c.Misses
+}
+
+// mx7Read is one pread of a miss's stage: n bytes at file offset off into dst.
+type mx7Read struct {
+	dst []byte
+	off int64
+}
+
+// mx7Dest is where the bench's reads land: nil, the pool's own buffers at the claimed slot; else these 8 slots, reused.
+type mx7Dest struct{ guW, dW, guS, dS []byte }
+
+// mx7Spans returns the six reads that stage expert e of layer l into slot s, resolved as buildMoELayer's pread path resolves
+// them (the nibbles of gate, up and down; their f16 scales), into the pool's own buffers, or into dst's slot s%8.
+func mx7Spans(t *testing.T, g *mxMetalRig, l, e, s int, dst *mx7Dest) []mx7Read {
+	pool := g.r.layers[l].moe.pool
+	ex := &g.m.Weights().Layers[l].Experts[e]
+	b32 := func(b Buffer) []byte {
+		d := b.U32s()
+		return unsafe.Slice((*byte)(unsafe.Pointer(&d[0])), len(d)*4)
+	}
+	b16 := func(b Buffer) []byte {
+		d := b.U16s()
+		return unsafe.Slice((*byte)(unsafe.Pointer(&d[0])), len(d)*2)
+	}
+	off := func(b []byte) int64 {
+		o, ok := g.m.MmapByteOffset(b)
+		if !ok {
+			t.Fatalf("layer %d expert %d: a span is not in the .giw mapping", l, e)
+		}
+		return o
+	}
+	sb := func(s []uint16) []byte { return unsafe.Slice((*byte)(unsafe.Pointer(&s[0])), 2*len(s)) }
+	gq, _, _, _ := ex.Gate.Int4F16()
+	uq, _, _, _ := ex.Up.Int4F16()
+	dq, _, _, _ := ex.Down.Int4F16()
+	gs, us, ds := ex.Gate.Int4ScalesF16(), ex.Up.Int4ScalesF16(), ex.Down.Int4ScalesF16()
+	guW, dW, guS, dS := b32(pool.guW), b32(pool.dW), b16(pool.guS), b16(pool.dS)
+	if dst != nil {
+		guW, dW, guS, dS, s = dst.guW, dst.dW, dst.guS, dst.dS, s%8
+	}
+	gu0, d0 := s*pool.nGuW*4, s*pool.nDW*4
+	gus0, ds0 := s*pool.nGuS*2, s*pool.nDS*2
+	return []mx7Read{
+		{guW[gu0:][:len(gq)], off(gq)},
+		{guW[gu0+len(gq):][:len(uq)], off(uq)},
+		{dW[d0:][:len(dq)], off(dq)},
+		{guS[gus0:][:2*len(gs)], off(sb(gs))},
+		{guS[gus0+2*len(gs):][:2*len(us)], off(sb(us))},
+		{dS[ds0:][:2*len(ds)], off(sb(ds))},
+	}
+}
+
+// TestMX7ReadBench prices MX7's (c). A miss stream gives each decode token's misses per layer, and each layer's misses are read
+// and waited for before the next layer's, as ensureResidentBatch does, with no decode; each layer is preceded by the decode's own
+// gap, GOINFER_MX7_GAP_US (by default the MX4 cost map's token less its staging, over its 40 layers), so the reads keep a decode's
+// duty cycle. The stream is MX1's routes through this box's cache (GOINFER_MX_TRACE; the pool's own LRU carried across prompts,
+// GOINFER_MX7_PROMPTS of them after a warm-up prompt), or, with GOINFER_MX7_ROUTES, the routes TestMX7RoutePredict recorded
+// here, replayed GOINFER_MX7_REPS times (one a warm-up) from the pool as that decode began, as the cost map's cells repeat one
+// decode. GOINFER_MX7_ARMS lists the arms (default now,c2,c4,c8): "now" is the shipped read, six concurrent preads a miss on the
+// model's own fd; "cN" splits every span into N concurrent pieces; "fd" gives every read in a batch its own fd; "nc" reads on
+// an F_NOCACHE fd; "ncN" both. Arms alternate by token, A B C D D C B A, the pattern shifted one token a prompt. The reads land in
+// 8 reused scratch slots unless GOINFER_MX7_DEST=pool (the pool's own slots; with no GPU work beside it, this tripped the
+// tripwire on this process's compressed pages). Each prompt waits up to 90 s for the load average to settle, as the cost map's
+// cells do, and a prompt that starts over the void line is listed and not counted.
+//
+//	GOINFER_HEAVY_TESTS=1 GOINFER_MX_TRACE=<route-trace.json.gz> go test -count=1 -timeout 30m -tags goinfer_testhooks -run '^TestMX7ReadBench$' -v ./backend/metal/
+func TestMX7ReadBench(t *testing.T) {
+	var routes [][][][]int
+	var snap []*mx7Pool
+	if path := os.Getenv("GOINFER_MX7_ROUTES"); path != "" {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rec struct {
+			Layers int     `json:"layers"`
+			TopK   int     `json:"top_k"`
+			Real   [][]int `json:"real"`
+			Pools  []struct {
+				SlotExpert []int `json:"slot_expert"`
+				LRU        []int `json:"lru"`
+			} `json:"pools"`
+		}
+		if err := json.Unmarshal(b, &rec); err != nil {
+			t.Fatal(err)
+		}
+		pr := make([][][]int, len(rec.Real))
+		for tk, row := range rec.Real {
+			for l := range rec.Layers {
+				pr[tk] = append(pr[tk], row[l*rec.TopK:(l+1)*rec.TopK])
+			}
+		}
+		reps, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_REPS", "9"))
+		for range reps {
+			routes = append(routes, pr)
+		}
+		for _, pj := range rec.Pools {
+			p := &mx7Pool{slotExpert: pj.SlotExpert, where: map[int]int{}, lru: pj.LRU}
+			for s, e := range pj.SlotExpert {
+				if e >= 0 {
+					p.where[e] = s
+				}
+			}
+			snap = append(snap, p)
+		}
+	} else {
+		routes, _ = mx7Routes(t)
+		nP, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_PROMPTS", "8"))
+		if nP+1 > len(routes) {
+			t.Fatalf("%d prompts asked, the trace has %d", nP, len(routes))
+		}
+		routes = routes[:nP+1]
+	}
+	g := mxMetalLoad(t)
+	r := g.r
+	gapUS, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_GAP_US", "1463"))
+	gap := time.Duration(gapUS) * time.Microsecond
+	path := r.moe.giwFile.Name()
+	open := func(nocache bool) int {
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { f.Close() })
+		if nocache {
+			if _, err := unix.FcntlInt(f.Fd(), unix.F_NOCACHE, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return int(f.Fd())
+	}
+	shipped := int(r.moe.giwFile.Fd())
+	var dst *mx7Dest
+	if mxMetalEnv("GOINFER_MX7_DEST", "scratch") != "pool" {
+		p0 := r.layers[0].moe.pool
+		dst = &mx7Dest{make([]byte, 8*p0.nGuW*4), make([]byte, 8*p0.nDW*4), make([]byte, 8*p0.nGuS*2), make([]byte, 8*p0.nDS*2)}
+		for _, b := range [][]byte{dst.guW, dst.dW, dst.guS, dst.dS} {
+			for i := range b {
+				b[i] = 1
+			}
+		}
+	}
+	type arm struct {
+		name  string
+		split int
+		fds   []int
+	}
+	var arms []arm
+	for name := range strings.SplitSeq(mxMetalEnv("GOINFER_MX7_ARMS", "now,c2,c4,c8"), ",") {
+		a := arm{name: name, split: 1, fds: []int{shipped}}
+		rest := name
+		switch {
+		case name == "now":
+			rest = ""
+		case strings.HasPrefix(name, "nc"):
+			a.fds, rest = []int{open(true)}, name[2:]
+		case strings.HasPrefix(name, "fd"):
+			a.fds, rest = nil, name[2:]
+			for range 48 {
+				a.fds = append(a.fds, open(false))
+			}
+		case strings.HasPrefix(name, "c"):
+			rest = name[1:]
+		default:
+			t.Fatalf("unknown arm %q", name)
+		}
+		if rest != "" {
+			n, err := strconv.Atoi(rest)
+			if err != nil || n < 1 {
+				t.Fatalf("arm %q", name)
+			}
+			a.split = n
+		}
+		arms = append(arms, a)
+	}
+	if len(arms) != 4 {
+		t.Fatalf("four arms, for the A B C D D C B A order; got %d", len(arms))
+	}
+	order := []int{0, 1, 2, 3, 3, 2, 1, 0}
+	type acc struct {
+		bytes, misses, batches int64
+		wall                   time.Duration
+		byN                    [9]struct {
+			n    int64
+			wall time.Duration
+		}
+	}
+	tot := make([]acc, len(arms))
+	var hist [9]int64 // layer batches by miss count, over the counted prompts
+	readBatch := func(a arm, l int, ms []moecache.BatchMiss) (int64, time.Duration) {
+		pool := r.layers[l].moe.pool
+		var bytes int64
+		var reads []mx7Read
+		for _, m := range ms {
+			slot := m.Slot
+			if dst != nil {
+				slot = m.Index
+			}
+			for _, sp := range mx7Spans(t, g, l, m.Expert, slot, dst) {
+				bytes += int64(len(sp.dst))
+				piece := (len(sp.dst) + a.split - 1) / a.split
+				piece = (piece + 16383) &^ 16383
+				for o := 0; o < len(sp.dst); o += piece {
+					n := min(piece, len(sp.dst)-o)
+					reads = append(reads, mx7Read{sp.dst[o:][:n], sp.off + int64(o)})
+				}
+			}
+		}
+		var wg sync.WaitGroup
+		var errs atomic.Int64
+		w := time.Now()
+		if dst == nil && a.name == "now" {
+			for _, m := range ms {
+				wg.Go(func() { pool.stageInto(m.Expert, m.Slot) })
+			}
+		} else {
+			for j, rd := range reads {
+				fd := a.fds[j%len(a.fds)]
+				wg.Go(func() {
+					if preadFull(fd, rd.dst, rd.off) != nil {
+						errs.Add(1)
+					}
+				})
+			}
+		}
+		wg.Wait()
+		d := time.Since(w)
+		if errs.Load() > 0 {
+			t.Fatalf("%d preads failed", errs.Load())
+		}
+		return bytes, d
+	}
+	pools := make([]*mx7Pool, r.nL)
+	for l := range pools {
+		pools[l] = newMX7Pool(r.moe.slots)
+	}
+	for p := range routes {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		if snap != nil {
+			for l := range pools {
+				pools[l] = snap[l].clone()
+			}
+		}
+		box, l1, recl := mxMacBox()
+		void := l1 > mxMetalVoidLoad || recl < 2<<30
+		warm := p == 0
+		fmt.Fprintf(os.Stderr, "[mx7] %s prompt %d/%d (gap %v a layer) start%s: %s%s\n", time.Now().Format("15:04:05"), p, len(routes)-1, gap,
+			map[bool]string{true: " (warm-up, arm now)", false: ""}[warm], box, voidTag(void))
+		pt := make([]acc, len(arms))
+		for tk, tok := range routes[p] {
+			if tk%32 == 0 {
+				box, _, _ := mxMacBox()
+				fmt.Fprintf(os.Stderr, "[mx7]   %s prompt %d token %d: %s\n", time.Now().Format("15:04:05"), p, tk, box)
+			}
+			ai := order[(tk+p)%len(order)]
+			if warm {
+				ai = 0
+			}
+			for l := range r.nL {
+				ms := pools[l].claim(tok[l])
+				if !warm && !void {
+					hist[len(ms)]++
+				}
+				time.Sleep(gap)
+				if len(ms) == 0 {
+					continue
+				}
+				b, d := readBatch(arms[ai], l, ms)
+				a := &pt[ai]
+				a.bytes += b
+				a.misses += int64(len(ms))
+				a.batches++
+				a.wall += d
+				a.byN[len(ms)].n++
+				a.byN[len(ms)].wall += d
+			}
+		}
+		for i, a := range pt {
+			if a.misses == 0 {
+				continue
+			}
+			fmt.Fprintf(os.Stderr, "[mx7]   prompt %d arm %-4s: %6d misses, %8.1f MB in %8.1f ms: %.3f GB/s, %.3f ms a miss%s\n", p, arms[i].name,
+				a.misses, float64(a.bytes)/1e6, float64(a.wall.Microseconds())/1e3, float64(a.bytes)/a.wall.Seconds()/1e9,
+				float64(a.wall.Microseconds())/1e3/float64(a.misses), voidTag(void))
+			if warm || void {
+				continue
+			}
+			tt := &tot[i]
+			tt.bytes += a.bytes
+			tt.misses += a.misses
+			tt.batches += a.batches
+			tt.wall += a.wall
+			for n := range a.byN {
+				tt.byN[n].n += a.byN[n].n
+				tt.byN[n].wall += a.byN[n].wall
+			}
+		}
+	}
+	for i, a := range tot {
+		fmt.Fprintf(os.Stderr, "[mx7] TOTAL arm %-4s: %d misses in %d layer batches, %.1f MB in %.1f ms: r = %.3f GB/s, %.3f ms a miss\n",
+			arms[i].name, a.misses, a.batches, float64(a.bytes)/1e6, float64(a.wall.Microseconds())/1e3,
+			float64(a.bytes)/a.wall.Seconds()/1e9, float64(a.wall.Microseconds())/1e3/float64(max(1, a.misses)))
+		var sn []string
+		for n := 1; n < len(a.byN); n++ {
+			if a.byN[n].n > 0 {
+				sn = append(sn, fmt.Sprintf("S(%d)=%.3f ms x%d", n, float64(a.byN[n].wall.Microseconds())/1e3/float64(a.byN[n].n), a.byN[n].n))
+			}
+		}
+		fmt.Fprintf(os.Stderr, "[mx7]   arm %s by misses in the batch: %s\n", arms[i].name, strings.Join(sn, ", "))
+	}
+	var hs []string
+	var all int64
+	for _, c := range hist {
+		all += c
+	}
+	for n, c := range hist {
+		hs = append(hs, fmt.Sprintf("%d:%.4f", n, float64(c)/float64(max(1, all))))
+	}
+	fmt.Fprintf(os.Stderr, "[mx7] layer batches by miss count (share of %d): %s\n", all, strings.Join(hs, " "))
+}
+
+func voidTag(v bool) string {
+	if v {
+		return " VOID"
+	}
+	return ""
+}
+
+// prefetch applies expertPool.prefetchAsync's claim policy to a guessed route: an expert neither held nor already claimed takes
+// the least recent slot, unless that slot holds another guessed expert, at most len(slots)-1 claims; finishPrefetch then marks
+// them held. It returns the experts claimed.
+func (p *mx7Pool) prefetch(ids []int) []int {
+	want := map[int]bool{}
+	for _, e := range ids {
+		want[e] = true
+	}
+	claimed := map[int]bool{}
+	var out []int
+	for _, e := range ids {
+		if _, ok := p.where[e]; ok || claimed[e] || len(out) >= len(p.slotExpert)-1 {
+			continue
+		}
+		s := moecache.PickSlot(p.slotExpert, p.lru)
+		if old := p.slotExpert[s]; old >= 0 {
+			if want[old] {
+				continue
+			}
+			delete(p.where, old)
+		}
+		p.slotExpert[s] = e
+		p.lru = moecache.TouchSlot(p.lru, s)
+		claimed[e] = true
+		out = append(out, e)
+	}
+	for _, e := range out {
+		for s, x := range p.slotExpert {
+			if x == e {
+				p.where[e] = s
+			}
+		}
+	}
+	return out
+}
+
+func (p *mx7Pool) clone() *mx7Pool {
+	return &mx7Pool{slices.Clone(p.slotExpert), maps.Clone(p.where), slices.Clone(p.lru)}
+}
+
+// mx7Cell is one decode cell of TestMX7RoutePredict: its tokens, its per-token routes (real and predicted, [token][layer*k]),
+// each layer's pool as the decode began, and its profile and stage count.
+type mx7Cell struct {
+	probe      bool
+	gen        []int
+	real, pred [][]int
+	pools      []*mx7Pool
+	p0, p1     pagedProfile
+	wall       time.Duration
+	stages     int
+}
+
+// TestMX7RoutePredict prices MX7's (b): the 35B at depth 128 (the cost map's prompt), decoded greedily in cells off, on, on,
+// off, where "on" sets the route probe: each layer's own router also runs on the residual the layer before it left, and both
+// routes are recorded. Every cell must generate the same tokens and stage the same misses. From an "on" cell, a host replay
+// of its routes through the pool as the decode began (moecache.ClaimBatch, the pool's policy) must reproduce the measured
+// stage count; then q, the share of each layer's misses the predicted route names, and the same replay with prefetchAsync's
+// policy applied to each predicted route before its layer stages. GOINFER_MX7_DECODE tokens a cell (default 128);
+// GOINFER_MX7_OUT, when set, receives the routes, the pools and the per-layer counts as JSON.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 30m -tags goinfer_testhooks -run '^TestMX7RoutePredict$' -v ./backend/metal/
+func TestMX7RoutePredict(t *testing.T) {
+	g := mxMetalLoad(t)
+	r := g.r
+	mo := r.moe
+	for l := range r.nL {
+		if r.layers[l].moe == nil || r.layers[l].moe.pool == nil {
+			t.Fatalf("layer %d is not paged: the probe's layer-to-layer prediction assumes every layer is", l)
+		}
+	}
+	decodeN, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_DECODE", "128"))
+	ids := g.depthPrompt(t, 128)
+	sum := sha256.Sum256(fmt.Appendf(nil, "%v", ids))
+	fmt.Fprintf(os.Stderr, "[mx7] depth 128: prompt of %d tokens, ids sha256 %x; %d decode tokens a cell\n", len(ids), sum[:8], decodeN)
+	probe := &moeRouteProbe{pred: NewBufferUint32s(r.d, make([]uint32, r.nL*mo.k)), real: make([]int, r.nL*mo.k)}
+	defer func() { mo.routeProbe = nil }()
+	settle := func() (string, bool) {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		box, l1, recl := mxMacBox()
+		return box, l1 > mxMetalVoidLoad || recl < 2<<30
+	}
+	run := func(on bool) *mx7Cell {
+		box, void := settle()
+		fmt.Fprintf(os.Stderr, "[mx7] %s cell probe=%v start: %s%s\n", time.Now().Format("15:04:05"), on, box, voidTag(void))
+		c := &mx7Cell{probe: on}
+		mo.routeProbe = nil
+		tok := g.prefill(t, ids)
+		for l := range r.nL {
+			pl := r.layers[l].moe.pool
+			c.pools = append(c.pools, &mx7Pool{slices.Clone(pl.slotExpert), maps.Clone(pl.where), slices.Clone(pl.lru)})
+		}
+		if on {
+			probe.rec = func(real, pred []int) {
+				c.real = append(c.real, real)
+				c.pred = append(c.pred, pred)
+			}
+			mo.routeProbe = probe
+		}
+		s0, _, _ := g.poolTotals()
+		c.p0 = r.PagedProfile()
+		c.gen = []int{tok}
+		pos := len(ids)
+		w := time.Now()
+		for range decodeN {
+			lg := r.ForwardEmb(slices.Clone(g.m.EmbedResidentForTest(tok)), pos)
+			if lg == nil {
+				t.Fatalf("decode at %d: %v", pos, r.takeExecErr())
+			}
+			tok = argmaxF(lg)
+			pos++
+			c.gen = append(c.gen, tok)
+		}
+		c.wall = time.Since(w)
+		mo.routeProbe = nil
+		c.p1 = r.PagedProfile()
+		s1, _, _ := g.poolTotals()
+		c.stages = s1 - s0
+		fmt.Fprintf(os.Stderr, "[mx7] cell probe=%v: %d tokens %v, %.3f ms/tok, %d misses (%.2f a token)%s\n", on, decodeN,
+			c.wall.Round(time.Millisecond), float64(c.wall.Microseconds())/1000/float64(decodeN), c.stages, float64(c.stages)/float64(decodeN), voidTag(void))
+		fmt.Fprintf(os.Stderr, "[mx7] PROF probe=%v ms/tok: %s\n", on, mxMetalProfLine(c.p0, c.p1, decodeN, c.wall))
+		return c
+	}
+	cells := []*mx7Cell{run(false), run(true), run(true), run(false)}
+	for _, c := range cells[1:] {
+		if !slices.Equal(c.gen, cells[0].gen) || c.stages != cells[0].stages {
+			t.Fatalf("a probe=%v cell generated or staged differently from the first cell (stages %d vs %d)", c.probe, c.stages, cells[0].stages)
+		}
+	}
+	if !slices.EqualFunc(cells[1].real, cells[2].real, slices.Equal) || !slices.EqualFunc(cells[1].pred, cells[2].pred, slices.Equal) {
+		t.Fatal("the two probe cells recorded different routes")
+	}
+	c := cells[1]
+	k := mo.k
+	// Replay A: the pool as it ran. It must reproduce the cell's own stage count.
+	type layerRow struct{ N0, N1, P, U, Named int }
+	rows := make([][]layerRow, len(c.real)) // [token][layer]
+	pa := make([]*mx7Pool, r.nL)
+	pb := make([]*mx7Pool, r.nL)
+	for l := range r.nL {
+		pa[l], pb[l] = c.pools[l].clone(), c.pools[l].clone()
+	}
+	var m0, named, named0, m0l0 int
+	var wrong int // predicted experts neither held nor routed: the reads a wrong guess adds, before eviction effects
+	var pB, uB, m1 int
+	for tk := range c.real {
+		rows[tk] = make([]layerRow, r.nL)
+		for l := range r.nL {
+			real := c.real[tk][l*k : (l+1)*k]
+			pred := c.pred[tk][l*k : (l+1)*k]
+			held := func(e int) bool { _, ok := pa[l].where[e]; return ok }
+			for _, e := range pred {
+				if !held(e) && !slices.Contains(real, e) {
+					wrong++
+				}
+			}
+			ms := pa[l].claim(real)
+			n := 0
+			for _, x := range ms {
+				if slices.Contains(pred, x.Expert) {
+					n++
+				}
+			}
+			if l == 0 {
+				m0l0 += len(ms)
+				named0 += n
+			} else {
+				m0 += len(ms)
+				named += n
+			}
+			// Replay B: prefetchAsync's policy on the predicted route, then the real claim.
+			got := pb[l].prefetch(pred)
+			msB := pb[l].claim(real)
+			u := 0
+			for _, e := range got {
+				if slices.Contains(real, e) {
+					u++
+				}
+			}
+			pB += len(got)
+			uB += u
+			m1 += len(msB)
+			rows[tk][l] = layerRow{N0: len(ms), N1: len(msB), P: len(got), U: u, Named: n}
+		}
+	}
+	nT := len(c.real)
+	if m0+m0l0 != c.stages {
+		t.Fatalf("replay A staged %d misses, the cell %d: the replay does not reproduce the pool", m0+m0l0, c.stages)
+	}
+	fmt.Fprintf(os.Stderr, "[mx7] replay A reproduces the cell: %d misses over %d tokens (%.2f a token)\n", c.stages, nT, float64(c.stages)/float64(nT))
+	fmt.Fprintf(os.Stderr, "[mx7] q, layers 1-%d predicted from the layer before: %d of %d misses named = %.4f; layer 0 from the embedding: %d of %d = %.4f; all layers %.4f\n",
+		r.nL-1, named, m0, float64(named)/float64(max(1, m0)), named0, m0l0, float64(named0)/float64(max(1, m0l0)), float64(named+named0)/float64(max(1, m0+m0l0)))
+	fmt.Fprintf(os.Stderr, "[mx7] w, predicted experts neither held nor routed: %.2f a token\n", float64(wrong)/float64(nT))
+	fmt.Fprintf(os.Stderr, "[mx7] replay B (prefetchAsync on each predicted route): prefetch reads %.2f a token (used %.2f, wasted %.2f); misses left %.2f a token against %.2f; reads in all %.2f a token; misses the prefetch caused (e) %.2f a token\n",
+		float64(pB)/float64(nT), float64(uB)/float64(nT), float64(pB-uB)/float64(nT), float64(m1)/float64(nT), float64(m0+m0l0)/float64(nT),
+		float64(pB+m1)/float64(nT), float64(m1-(m0+m0l0-uB))/float64(nT))
+	var on, off []float64
+	for _, x := range cells {
+		v := float64(x.p1.p2GpuNanos-x.p0.p2GpuNanos) / 1e6 / float64(decodeN)
+		if x.probe {
+			on = append(on, v)
+		} else {
+			off = append(off, v)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "[mx7] phase 2 GPU ms a token: probe off %v, on %v\n", off, on)
+	if out := os.Getenv("GOINFER_MX7_OUT"); out != "" {
+		type poolJ struct {
+			SlotExpert []int `json:"slot_expert"`
+			LRU        []int `json:"lru"`
+		}
+		var pj []poolJ
+		for _, p := range c.pools {
+			pj = append(pj, poolJ{p.slotExpert, p.lru})
+		}
+		b, err := json.Marshal(map[string]any{"layers": r.nL, "top_k": k, "slots": mo.slots, "prompt_sha256": fmt.Sprintf("%x", sum[:8]),
+			"gen": c.gen, "real": c.real, "pred": c.pred, "pools": pj, "rows": rows})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(out, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(os.Stderr, "[mx7] wrote %s (%d bytes)\n", out, len(b))
+	}
+}
+
+// TestMX8WaitSplit prices MX8 (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, § MX8): each paged layer's waited phase 1,
+// split with the command buffers' GPU timestamps against the host clock they report in (CLOCK_UPTIME_RAW): launch (the host
+// committing the previous layer's phase 2 to the GPU starting it), gap (that phase 2's GPU end to phase 1's GPU start) and tail
+// (phase 1's GPU end to the host back from the wait), with phase 1's encode between the two commits. W, the wait less both
+// buffers' GPU time, is launch + gap + tail less that encode. The cost map's prompt at depth 128, GOINFER_MX7_DECODE (default 64)
+// tokens a cell, four cells; every cell must generate the same tokens.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 30m -tags goinfer_testhooks -run '^TestMX8WaitSplit$' -v ./backend/metal/
+func TestMX8WaitSplit(t *testing.T) {
+	g := mxMetalLoad(t)
+	r := g.r
+	defer func() { r.moe.waitProbe = nil }()
+	decodeN, _ := strconv.Atoi(mxMetalEnv("GOINFER_MX7_DECODE", "64"))
+	ids := g.depthPrompt(t, 128)
+	var ts unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_UPTIME_RAW, &ts); err != nil {
+		t.Fatal(err)
+	}
+	go0, raw0 := time.Now(), ts.Nano()
+	raw := func(x time.Time) float64 { return float64(raw0+x.Sub(go0).Nanoseconds()) / 1e6 } // ms on CLOCK_UPTIME_RAW
+	type agg struct {
+		n                              int
+		launch, gap, tail, enc, w, gpu float64
+	}
+	var afterStage, afterNone, first agg
+	var gen0 []int
+	for c, tries := 0, 0; c < 4 && tries < 8; tries++ {
+		for range 18 {
+			if l := mxLoad1(); l >= 0 && l <= mxMetalVoidLoad {
+				break
+			}
+			time.Sleep(5 * time.Second)
+		}
+		box, l1, recl := mxMacBox()
+		void := l1 > mxMetalVoidLoad || recl < 2<<30
+		fmt.Fprintf(os.Stderr, "[mx8] %s cell %d start: %s%s\n", time.Now().Format("15:04:05"), c, box, voidTag(void))
+		r.moe.waitProbe = nil
+		tok := g.prefill(t, ids)
+		var waits []moeWait
+		r.moe.waitProbe = func(ws []moeWait) { waits = append(waits, ws...) }
+		gen := []int{tok}
+		pos := len(ids)
+		w0 := time.Now()
+		for range decodeN {
+			lg := r.ForwardEmb(slices.Clone(g.m.EmbedResidentForTest(tok)), pos)
+			if lg == nil {
+				t.Fatalf("decode at %d: %v", pos, r.takeExecErr())
+			}
+			tok = argmaxF(lg)
+			pos++
+			gen = append(gen, tok)
+		}
+		wall := time.Since(w0)
+		r.moe.waitProbe = nil
+		if gen0 == nil {
+			gen0 = gen
+		} else if !slices.Equal(gen, gen0) {
+			t.Fatalf("cell %d generated a different sequence", c)
+		}
+		if void {
+			fmt.Fprintf(os.Stderr, "[mx8] VOID cell %d: listed, not counted, re-run\n", c)
+			continue
+		}
+		c++
+		var cs agg
+		for _, w := range waits {
+			g1s, g1e := w.p1.GPUStart()*1e3, w.p1.GPUEnd()*1e3
+			tail := raw(w.p1Wake) - g1e
+			if w.p2 == nil {
+				first.n++
+				first.launch += g1s - raw(w.p1Commit)
+				first.tail += tail
+				continue
+			}
+			g2s, g2e := w.p2.GPUStart()*1e3, w.p2.GPUEnd()*1e3
+			a := agg{n: 1, launch: g2s - raw(w.p2Commit), gap: g1s - g2e, tail: tail, enc: raw(w.p1Commit) - raw(w.p2Commit),
+				gpu: (g1e - g1s) + (g2e - g2s)}
+			a.w = raw(w.p1Wake) - raw(w.p1Commit) - a.gpu
+			dst := &afterNone
+			if w.prevMisses > 0 {
+				dst = &afterStage
+			}
+			for _, d := range []*agg{dst, &cs} {
+				d.n++
+				d.launch += a.launch
+				d.gap += a.gap
+				d.tail += a.tail
+				d.enc += a.enc
+				d.w += a.w
+				d.gpu += a.gpu
+			}
+		}
+		n := float64(cs.n)
+		fmt.Fprintf(os.Stderr, "[mx8] cell %d: %.3f ms/tok; %d waits after a phase 2, a wait: launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f, GPU %.4f ms\n",
+			c-1, float64(wall.Microseconds())/1e3/float64(decodeN), cs.n, cs.launch/n, cs.gap/n, cs.tail/n, cs.enc/n, cs.w/n, cs.gpu/n)
+	}
+	cells := 4 * float64(decodeN)
+	for _, x := range []struct {
+		name string
+		a    agg
+	}{{"after staging", afterStage}, {"after a layer with no miss", afterNone}} {
+		n := float64(x.a.n)
+		fmt.Fprintf(os.Stderr, "[mx8] waits %s: %.2f a token; launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f, GPU %.4f ms a wait\n",
+			x.name, n/cells, x.a.launch/n, x.a.gap/n, x.a.tail/n, x.a.enc/n, x.a.w/n, x.a.gpu/n)
+	}
+	all := agg{n: afterStage.n + afterNone.n, launch: afterStage.launch + afterNone.launch, gap: afterStage.gap + afterNone.gap,
+		tail: afterStage.tail + afterNone.tail, enc: afterStage.enc + afterNone.enc, w: afterStage.w + afterNone.w}
+	n := float64(all.n)
+	fmt.Fprintf(os.Stderr, "[mx8] all waits after a phase 2: %.2f a token; launch %.4f, gap %.4f, tail %.4f, encode %.4f, W %.4f ms a wait; W a token %.3f ms\n",
+		n/cells, all.launch/n, all.gap/n, all.tail/n, all.enc/n, all.w/n, all.w/cells)
+	fmt.Fprintf(os.Stderr, "[mx8] the first paged layer's wait: %.2f a token; launch %.4f, tail %.4f ms\n", float64(first.n)/cells, first.launch/float64(max(1, first.n)), first.tail/float64(max(1, first.n)))
 }
 
 // TestMX7HitsFirstAB times MX7 (a) (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md, § MX7): a layer's routed experts

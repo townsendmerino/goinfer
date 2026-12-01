@@ -567,8 +567,8 @@ func (h *Host) CommitIDs(prompt, generated []int, newBlocks []ImageBlock, adapte
 		images = append(kept, KVSpansOfBlocks(newBlocks)...)
 	}
 	a.Commit(a.Bound(), h.KVRootIn(adapterID, h.KVNSOf(a.Bound())), ids, images, len(prompt), h.KVClassMap())
-	if (*h.CkptPrompt) != nil && slices.Equal((*h.CkptPrompt), prompt) {
-		a.SetCheckpoint(a.Bound(), len(prompt)) // this generation saved the state at the end of this prompt
+	if c := *h.CkptPrompt; c != nil && len(c) <= len(prompt) && slices.Equal(c, prompt[:len(c)]) {
+		a.SetCheckpoint(a.Bound(), len(c)) // this generation saved the state at c, the end of this prompt or a cut inside it
 	}
 	(*h.CkptPrompt) = nil
 }

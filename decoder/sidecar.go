@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/diskfree"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
 
 type (
@@ -29,7 +31,7 @@ var (
 	freeDiskBytes      = diskfree.Free
 	sidecarHostRAM     = HostRAMBytes
 	renameGIW          = os.Rename
-	transcodeSelfCheck func(path string) error
+	transcodeSelfCheck func(ctx context.Context, path string) error
 	sidecarInTests     bool
 )
 
@@ -40,7 +42,7 @@ func sidecarOps() sidecar.Ops {
 		StreamGGUF:       StreamTranscodeGGUF,
 		StreamDir:        StreamTranscodeDir,
 		ResidentDirBody:  residentDirBody,
-		SelfCheck:        func(path string) error { return transcodeSelfCheck(path) },
+		SelfCheck:        func(ctx context.Context, path string) error { return transcodeSelfCheck(ctx, path) },
 		HostRAM:          func() int64 { return sidecarHostRAM() },
 		VerifyMarkerPath: GIWVerifiedMarkerPath,
 		IsDirNoStream:    IsDirNoStream,
@@ -102,7 +104,7 @@ func GIWWeightsQuant(path string) (string, error) { return sidecar.WeightsQuant(
 // residentDirBody is the resident directory transcode: Load the whole model at quant, then serialize it. A LoRA merge
 // needs it (the merge works on the f32 projections), and so does a family whose safetensors loader does not stream; it is
 // also the byte-identity reference for the streamed bytes.
-func residentDirBody(w io.Writer, dir, lora, quant string, embedInt4 bool, target GIWTarget, id string) (int64, error) {
+func residentDirBody(ctx context.Context, w io.Writer, dir, lora, quant string, embedInt4 bool, target GIWTarget, id string) (int64, error) {
 	// ResidentContext 1: a transcode runs no request, so it allocates no KV (selfCheck does the same).
 	// Unpinned, the fit guard prices the model's full context and can refuse a model whose weights fit.
 	m, err := Load(dir, Options{Quant: quant, EmbedInt4: embedInt4, LoRA: lora, ResidentContext: 1, DirectLoad: true})
@@ -110,7 +112,7 @@ func residentDirBody(w io.Writer, dir, lora, quant string, embedInt4 bool, targe
 		return 0, fmt.Errorf("load %s (%s): %w", dir, quant, err)
 	}
 	defer m.Close()
-	return SerializeWeightsToForTarget(w, m.Weights(), id, target)
+	return giwcodec.SerializeWeightsToForTarget(w, m.Weights(), id, target, giwF32Kind1(wbuild.LoadSeamsOf(ctx)), false)
 }
 
 // sidecarRoute is what Load opens for src: src itself, or the sidecar .giw the apps open for it (internal/modelload
@@ -172,9 +174,9 @@ func DirSidecarApplies(src string, opts Options) bool {
 //
 // ResidentContext 1: the check runs no request, so it allocates no KV. Unpinned, the host fit guard
 // prices the CPU's per-request ceiling over the model's whole window, prints a "context capped" line
-// belonging to no real load, and under tight memory can refuse the check outright.
-func selfCheck(path string) error {
-	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1})
+// belonging to no real load, and under tight memory can refuse the check outright. It loads under the transcode's seams.
+func selfCheck(ctx context.Context, path string) error {
+	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1, seams: wbuild.LoadSeamsOf(ctx)})
 	if err != nil {
 		return err
 	}

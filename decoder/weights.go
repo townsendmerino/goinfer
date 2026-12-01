@@ -291,7 +291,6 @@ func wbuildHooks(s *loadSeams) wbuild.Hooks {
 		StreamTableBlockBytes:  streamTableBlockBytes,
 		DisableRow4Repack:      !w4a8Row4RepackEnabled,
 		GGUFRowFilter:          ggufRowFilter,
-		GIWF32Kind1:            giwF32Kind1ForTest,
 		SplitHalfRepackEnabled: w4a8SplitHalfRepackEnabled,
 		SplitHalfRepacked:      &w4a8SplitHalfRepacked,
 		SplitHalfSkipped:       &w4a8SplitHalfSkipped,

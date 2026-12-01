@@ -38,7 +38,7 @@ func TestTranscodeTimed_reportsBothPhases(t *testing.T) {
 	ctx := withSidecarTestHooks(context.Background(), sidecarTestHooks{
 		WrapSink: func(w io.Writer) io.Writer { return &slowOnce{w: w, d: pause} },
 	})
-	transcodeSelfCheck = func(path string) error { time.Sleep(pause); return selfCheck(path) }
+	transcodeSelfCheck = func(ctx context.Context, path string) error { time.Sleep(pause); return selfCheck(ctx, path) }
 	t.Cleanup(func() { transcodeSelfCheck = selfCheck })
 
 	src := filepath.Join("..", "testdata", "qwen3moe-tiny")

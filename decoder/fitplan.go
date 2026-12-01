@@ -198,7 +198,7 @@ func (m *Model) deviceLoad(backend string, req PlanRequest) mem.DeviceLoad {
 	switch backend {
 	case "metal":
 		l.CtxStep, l.CtxCeiling, l.CtxSearch = metalKVPad, MetalCtxCeiling, true // whole blocks beside the pools' null blocks: no one rate
-		l.AutoSlotsMax = memprice.MetalAutoMoESlotsMax
+		l.AutoSlotsMax, l.CacheBelowExperts = memprice.MetalAutoMoESlotsMax, true
 		l.ScratchBytes = m.MetalDecodeScratchBytes(0)
 		if l.TopK < l.NExperts { // an expert cache holds at least the top k, under the expert count when it pages
 			l.ScratchPagedExtra = m.MetalDecodeScratchBytes(l.TopK) - l.ScratchBytes

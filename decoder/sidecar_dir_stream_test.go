@@ -31,7 +31,7 @@ func dirStreamCompare(t *testing.T, dir, quant string, embedInt4 bool, target GI
 	t.Helper()
 	var rb, sb bytes.Buffer
 	id := filepath.Base(dir)
-	if _, err := residentDirBody(&rb, dir, "", quant, embedInt4, target, id); err != nil {
+	if _, err := residentDirBody(context.Background(), &rb, dir, "", quant, embedInt4, target, id); err != nil {
 		return nil, nil, err.Error(), false
 	}
 	if _, err := StreamTranscodeDir(wbuild.WithLoadSeams(context.Background(), seams), dir, &sb, quant, embedInt4, target, id); err != nil {
