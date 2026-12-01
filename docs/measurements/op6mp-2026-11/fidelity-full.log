@@ -1,0 +1,32 @@
+START Fri Nov 20 16:06:56 PST 2026 binary 2026-11-20 09:19:31 K=registered
+16:06  up 1 day,  1:36, 1 user, load averages: 2.09 6.55 7.90
+=== RUN   TestOP6MP_q4kPassFidelity
+[op6mp-fidelity    15s] K=512 prompt 1/10 done
+[op6mp-fidelity    30s] K=512 prompt 2/10 done
+[op6mp-fidelity    44s] K=512 prompt 3/10 done
+[op6mp-fidelity    58s] K=512 prompt 4/10 done
+[op6mp-fidelity    72s] K=512 prompt 5/10 done
+[op6mp-fidelity    87s] K=512 prompt 6/10 done
+[op6mp-fidelity   101s] K=512 prompt 7/10 done
+[op6mp-fidelity   115s] K=512 prompt 8/10 done
+[op6mp-fidelity   129s] K=512 prompt 9/10 done
+[op6mp-fidelity   144s] K=512 prompt 10/10 done
+[op6mp-fidelity   144s] cell phi3-q4k/K=512 alone (reported, not the verdict): agree pass 97.50% / step 97.50%, diff +0.00 pts (LCB +0.00), KL ratio 1.000 (UCB 1.009), hard flips 0 / 0
+[op6mp-fidelity   991s] K=2048 prompt 1/10 done
+[op6mp-fidelity  1861s] K=2048 prompt 2/10 done
+[op6mp-fidelity  2732s] K=2048 prompt 3/10 done
+[op6mp-fidelity  3587s] K=2048 prompt 4/10 done
+[op6mp-fidelity  4464s] K=2048 prompt 5/10 done
+[op6mp-fidelity  5315s] K=2048 prompt 6/10 done
+[op6mp-fidelity  6157s] K=2048 prompt 7/10 done
+[op6mp-fidelity  7004s] K=2048 prompt 8/10 done
+[op6mp-fidelity  7836s] K=2048 prompt 9/10 done
+[op6mp-fidelity  8688s] K=2048 prompt 10/10 done
+[op6mp-fidelity  8688s] cell phi3-q4k/K=2048 alone (reported, not the verdict): agree pass 98.44% / step 98.44%, diff +0.00 pts (LCB +0.00), KL ratio 0.999 (UCB 1.008), hard flips 0 / 0
+[op6mp-fidelity] phi3-q4k/K=512: agree pass 97.50% / step 97.50%, mean KL pass 0.001158 / step 0.001158, hard flips 0 / 0
+[op6mp-fidelity] phi3-q4k/K=2048: agree pass 98.44% / step 98.44%, mean KL pass 0.001114 / step 0.001115, hard flips 0 / 0
+[op6mp-fidelity] the registered cells: pooled over 20 prompts, 640 positions (prompt set d2f0667988d0f6e26f5bf9e7ec045a97bdcc049db039a45f75d620cc9139f6cd): agreement diff +0.00 pts (LCB +0.00), KL ratio 0.999 (UCB 1.006), hard flips 0 vs 0 -> pass true []
+--- PASS: TestOP6MP_q4kPassFidelity (8690.88s)
+PASS
+ledger: 1 device(s) released in this run
+EXIT 0 Fri Nov 20 18:31:47 PST 2026
