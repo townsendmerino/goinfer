@@ -64,3 +64,42 @@ minutes under the exclusive lock, by day, in one window from the box's owner.
 
 **Grading:** `grade.py cells.tsv` per comparison: the pairs' median, pairs faster, range, mean tok/s and each arm's median peak
 RSS.
+
+## Prediction amended, 2026-12-01 11:38 PST, before the first timed cell (bars unchanged)
+
+A decode profile at 3,900 read QK at 44% (0.5B) and 53% (1.5B) of decode attention CPU, against the 23–25% the cache-warm probe
+gave. That moves the predicted centres to about 1.18–1.21 (T1) and 1.22–1.26 (T2), both upper ends: the microbench's tiled speed-up
+is a resident rate. T3's band stands. The bars above did not change.
+
+## Result, read 2026-12-01 12:20 PST: T1 and T2 PASS; T3 passes speed and fails the memory bar as registered
+
+**The run.** On nobara under the exclusive lock, 11:38–12:13 PST, by the box's owner session.
+- Binary: goinfer `2eae92ead` with aikit `875ef8c`, built through `go.work`.
+- Bit-identity first, on Zen 3: `TestKVKeyTile_decodeBitIdentical` and `TestKVKeyTile_otherReadersRefuse` both PASS.
+- 100 cells, none void, every cell's `ktile` matching its arm.
+- Raw cells and logs stay on the box (`~/goinfer-bench/ks/ks-attn/keytile-ab/`).
+
+| id | comparison | median B ÷ A | pairs faster | range | A / B tok/s | peak RSS median A / B | bars | reading |
+|---|---|---|---|---|---|---|---|---|
+| T1 | 0.5B 3,900, tiled ÷ rows | **1.153** | 10/10 | 1.138–1.166 | 36.42 / 42.04 | 0.737 / 0.732 GB | ≥ 1.06; RSS ≤ +1% | **PASS** |
+| T2 | 1.5B 3,900 | **1.159** | 10/10 | 1.153–1.166 | 20.03 / 23.23 | 1.734 / 1.731 GB | ≥ 1.05; RSS ≤ +1% | **PASS** |
+| T3 | Phi-3 mini 3,900 | **1.109** | 10/10 | 1.087–1.124 | 5.184 / 5.740 | 8.086 / **8.224** GB (**+1.7%**) | ≥ 1.02; RSS ≤ +1% | **FAIL (memory)** |
+| R1 | 0.5B 128 | 1.017 | 8/10 | 0.992–1.025 | 83.87 / 84.84 | 0.539 / 0.539 GB | report (≥ 0.98) | no short-context cost |
+| C1 | 0.5B 3,900, A/A | 0.9996 | 4/10 | 0.984–1.007 | 36.35 / 36.32 | 0.738 / 0.737 GB | 0.98–1.02 | in band: the session stands |
+
+**Against the prediction.**
+- T1 and T2 landed above the registered bands (1.06–1.14, 1.05–1.13) and under the amended upper ends (about 1.2), as the
+  amendment said they could.
+- T3 landed above its band (1.02–1.08).
+
+**T3's memory.** Its median peak RSS is 138 MB higher tiled than in rows. T3 therefore does not pass the four-condition rule as
+registered, and it is reported that way.
+- The cause is not yet known. A regrow at the last tile does not fit: 3,933 positions never open a tile past the 3,940-row
+  reservation.
+- Next, with no decision needed: read T3's per-cell RSS to tell systematic from spread, then find the allocation. A fix gets a
+  registered T3 re-run of its own; this reading does not change.
+
+**What goes to Francis (registration, "Some pass").** The per-model reading as it stands:
+- 0.5B and 1.5B pass both bars.
+- Phi-3 is 1.109× faster, bit-identical, and fails memory by 0.7 points while that is diagnosed.
+- Adoption across every K reader is his call.
