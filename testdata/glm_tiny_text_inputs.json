@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random Glm4MoeForCausalLM, text forward; CPU fp32",
+  "note": "tiny-random Glm4MoeForCausalLM, text forward. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "vocab_size": 256,
    "hidden_size": 64,

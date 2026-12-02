@@ -16,21 +16,21 @@ import (
 
 // TestDeepseek_textParity loads the tiny-random DeepSeek-V3 checkpoint and gates the full
 // MLA + DeepSeekMoE forward (last-logit cosine + greedy continuation, both m.forward and
-// Generate) against the HF golden. Exercises the q-LoRA bottleneck, the latent KV cache,
+// Generate) against the refforward golden. Exercises the q-LoRA bottleneck, the latent KV cache,
 // decoupled interleaved RoPE, sigmoid group-limited routing, and the dense prefix.
-// Fixture: scripts/pin_deepseek_tiny.py.
+// The checkpoint is committed; refforward's docs/anchors.md names its pin script.
 func TestDeepseek_textParity(t *testing.T) {
 	const golden = "../testdata/deepseek_tiny_text_golden.json"
 	const ckpt = "../testdata/deepseek-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_deepseek_tiny.py")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_deepseek_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -111,13 +111,13 @@ func TestMLAAbsorb_parity(t *testing.T) {
 	const ckpt = "../testdata/deepseek-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_deepseek_tiny.py")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_deepseek_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs []int `json:"prompt_ids"`
@@ -177,7 +177,7 @@ func TestMLAAbsorb_parity(t *testing.T) {
 func TestMLAAbsorb_scratchReuseIsBitIdenticalAndAllocatesLess(t *testing.T) {
 	const ckpt = "../testdata/deepseek-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_deepseek_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	m, err := Load(ckpt, Options{})
 	if err != nil {

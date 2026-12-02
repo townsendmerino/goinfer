@@ -12,7 +12,7 @@ import (
 func TestProjector_parity(t *testing.T) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no gemma3-vl-tiny checkpoint (%v); run scripts/pin_gemma3_vl_tiny.py", err)
+		t.Fatalf("no gemma3-vl-tiny checkpoint (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	raw, err := os.ReadFile("../testdata/gemma3_vl_tiny_image_golden.json")
 	if err != nil {

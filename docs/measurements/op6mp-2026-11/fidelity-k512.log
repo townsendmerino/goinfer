@@ -1,0 +1,20 @@
+START Fri Nov 20 15:31:38 PST 2026 binary 2026-11-20 09:19:31 K=512
+15:31  up 1 day, 1 hr, 1 user, load averages: 1.85 2.59 2.52
+=== RUN   TestOP6MP_q4kPassFidelity
+[op6mp-fidelity   152s] K=512 prompt 1/10 done
+[op6mp-fidelity   312s] K=512 prompt 2/10 done
+[op6mp-fidelity   527s] K=512 prompt 3/10 done
+[op6mp-fidelity   735s] K=512 prompt 4/10 done
+[op6mp-fidelity   942s] K=512 prompt 5/10 done
+[op6mp-fidelity  1147s] K=512 prompt 6/10 done
+[op6mp-fidelity  1352s] K=512 prompt 7/10 done
+[op6mp-fidelity  1571s] K=512 prompt 8/10 done
+[op6mp-fidelity  1784s] K=512 prompt 9/10 done
+[op6mp-fidelity  1989s] K=512 prompt 10/10 done
+[op6mp-fidelity  1989s] cell phi3-q4k/K=512 alone (reported, not the verdict): agree pass 97.50% / step 97.50%, diff +0.00 pts (LCB +0.00), KL ratio 1.000 (UCB 1.009), hard flips 0 / 0
+[op6mp-fidelity] phi3-q4k/K=512: agree pass 97.50% / step 97.50%, mean KL pass 0.001158 / step 0.001158, hard flips 0 / 0
+[op6mp-fidelity] PARTIAL, cells K=[512] only (OP6MP_FIDELITY_K): pooled over 10 prompts, 320 positions (prompt set 6ddb1cb062847899befa710f0521577217e96f4416df6d4f813f8147d46444e5): agreement diff +0.00 pts (LCB +0.00), KL ratio 1.000 (UCB 1.009), hard flips 0 vs 0 -> pass true []
+--- PASS: TestOP6MP_q4kPassFidelity (1993.04s)
+PASS
+ledger: 1 device(s) released in this run
+EXIT 0 Fri Nov 20 16:04:51 PST 2026

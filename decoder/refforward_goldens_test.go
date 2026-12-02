@@ -4,8 +4,9 @@ package decoder
 // a pure-Go float64 reference forward that shares no code with goinfer, is anchored to Hugging Face
 // transformers per architecture, and gives the same bits on every CPU architecture. The checkpoints are
 // frozen; each <name>_inputs.json holds the golden's metadata, prompt ids and key order, so a golden
-// changes only when its checkpoint, its inputs or the pinned refforward version changes. The Python
-// that built each fixture and its original HF golden lives in refforward's anchors/ directory.
+// changes only when its checkpoint, its inputs or the refforward version pinned on its line changes. refforward's
+// docs/anchors.md names the Python that built each fixture and its original HF golden, and the commit to
+// recover it from.
 // Regenerate them all (about 15 s) with
 //
 //	GOWORK=off go generate -run refforward ./decoder/
@@ -33,3 +34,10 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt testdata/laguna-m1-tiny -inputs testdata/laguna_m1_tiny_text_inputs.json -out testdata/laguna_m1_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt testdata/laguna-xs2-tiny -inputs testdata/laguna_xs2_tiny_text_inputs.json -out testdata/laguna_xs2_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt testdata/laguna-xs21-tiny -inputs testdata/laguna_xs21_tiny_text_inputs.json -out testdata/laguna_xs21_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma1-tiny -inputs ../testdata/gemma1_forward_inputs.json -out ../testdata/gemma1_forward_golden.json -emit argmax=argmax,vocab_size=vocab_size,stats=stats,top_k=top_k,sample=sample -ids-field ids -top-k 32 -full-out ../testdata/gemma1_forward_full.json
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma2-tiny -inputs ../testdata/gemma2_forward_inputs.json -out ../testdata/gemma2_forward_golden.json -emit argmax=argmax,vocab_size=vocab_size,stats=stats,top_k=top_k,sample=sample -ids-field ids -top-k 32 -full-out ../testdata/gemma2_forward_full.json
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma2-hd-tiny -inputs ../testdata/gemma2-hd_forward_inputs.json -out ../testdata/gemma2-hd_forward_golden.json -emit argmax=argmax,vocab_size=vocab_size,stats=stats,top_k=top_k,sample=sample -ids-field ids -top-k 32 -full-out ../testdata/gemma2-hd_forward_full.json
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma3-vl-tiny -inputs ../testdata/gemma3_vl_tiny_text_inputs.json -out ../testdata/gemma3_vl_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma4-moe-kv-tiny -inputs ../testdata/gemma4_moe_kv_forward_inputs.json -out ../testdata/gemma4_moe_kv_forward_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.8.0 decode -ckpt ../testdata/deepseek-tiny -inputs ../testdata/deepseek_tiny_text_inputs.json -out ../testdata/deepseek_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.8.0 decode -ckpt ../testdata/kimi-tiny -inputs ../testdata/kimi_tiny_text_inputs.json -out ../testdata/kimi_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6

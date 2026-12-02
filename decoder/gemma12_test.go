@@ -14,11 +14,11 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// Gemma 1 and Gemma 2 against HF f32 (eager) on seeded tiny checkpoints (scripts/pin_gemma_tiny.py), built so every
+// Gemma 1 and Gemma 2 against refforward on seeded tiny checkpoints (refforward's docs/anchors.md names the pin script), built so every
 // family feature moves the output: random norm weights under the (1+w) RMSNorm, the sqrt(hidden) embedding scale,
 // head_dim != hidden/heads; for Gemma 1 MQA; for Gemma 2 the sandwich norms, query_pre_attn_scalar != head_dim, a
-// sliding window of 4 under a 12-token prompt, and both softcaps (the pin script refuses a fixture where turning either
-// off does not move the logits). Each family is checked twice: the per-token forward (attendQuery) and the batched
+// sliding window of 4 under a 12-token prompt, and both softcaps (chosen so that turning either
+// off moves the logits). Each family is checked twice: the per-token forward (attendQuery) and the batched
 // prefill (attendBatchedHeads), since the attention softcap is applied at each scoring site separately.
 func TestGemma12_forwardParity(t *testing.T) {
 	for _, tc := range []struct {
@@ -31,7 +31,7 @@ func TestGemma12_forwardParity(t *testing.T) {
 			dir, gold, full := "../testdata/"+tc.name+"-tiny"+tc.file, "../testdata/"+tc.name+"_forward_golden.json", "../testdata/"+tc.name+"_forward_full.json"
 			raw, err := os.ReadFile(gold)
 			if errors.Is(err, fs.ErrNotExist) {
-				t.Skipf("no golden at %s — scripts/pin_gemma_tiny.py", gold)
+				t.Fatalf("no golden at %s: it is committed; run GOWORK=off go generate -run refforward ./decoder/", gold)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -80,7 +80,7 @@ func TestGemma12_forwardParity(t *testing.T) {
 				}
 				cos := fullCosine(t, logits, full)
 				if math.IsNaN(cos) { // the dump is tracked, so its absence is an error, not a skip of the cosine bar
-					t.Errorf("%s: no full-logit dump at %s (scripts/pin_gemma_tiny.py writes it)", path, full)
+					t.Errorf("%s: no full-logit dump at %s (GOWORK=off go generate -run refforward ./decoder/ writes it)", path, full)
 				}
 				t.Logf("%s %s: max |Δlogit| %.2e, cosine %.8f", tc.name, path, maxd, cos)
 				if maxd > 1e-3 || cos < 0.99999 {

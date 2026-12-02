@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random Spark2_5ForCausalLM, text forward; CPU fp32; reference module from XHToken/Spark-X2.5-4B",
+  "note": "tiny-random Spark2_5ForCausalLM, text forward; checkpoint built with the reference module from XHToken/Spark-X2.5-4B. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "model_type": "spark2_5",
    "vocab_size": 256,

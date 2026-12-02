@@ -1,8 +1,8 @@
 {
  "meta": {
   "model_id": "testdata/gpt2",
-  "note": "forward oracle for testdata/gpt2. HF float32; next-token logits at the last position. ids are HF token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol; full cosine in the gitignored gpt2_forward_full.json.",
-  "dtype": "float32",
+  "note": "GPT-2 124M, next-token logits at the last position. ids are HF token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol. float64 reference logits from refforward v0.6.0 (go generate -tags realckpt -run refforward ./decoder/). refforward's anchor for this checkpoint is HF's float32 output (its docs/anchors.md).",
+  "dtype": "float64",
   "prompt": "The capital of France is",
   "ids": [
    464,

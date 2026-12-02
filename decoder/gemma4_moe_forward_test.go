@@ -176,7 +176,7 @@ func TestGemma4MoEKV_forwardParity(t *testing.T) {
 	gemma4MoEForwardParity(t,
 		"../testdata/gemma4_moe_kv_forward_golden.json",
 		"../testdata/gemma4-moe-kv-tiny",
-		"scripts/pin_gemma4_moe_kv_forward.py")
+		"GOWORK=off go generate -run refforward ./decoder/ (the checkpoint is committed)")
 }
 
 // A decode stream reuses its per-token working buffers (Gemma 4's position state and its attention, MoE sub-block, dense-FFN and

@@ -22,7 +22,7 @@ import (
 func TestMLAResidency_matchesCPU(t *testing.T) {
 	const ckpt = "../../testdata/deepseek-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no checkpoint at %s — run scripts/pin_deepseek_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	if _, err := webgpu.New(); err != nil {
 		t.Skipf("no WebGPU adapter: %v", err)

@@ -104,3 +104,20 @@ a report.
 **Expected.** Faster on at least 9 of 10 pairs on each.
 - A cell under that is reported with its number, and the CPU softmax's place after KS5(a) is re-priced in the campaign's task doc.
 - It does not reverse the shipped change: the kernel is bit-identical, and it is never slower per call.
+
+## The re-read against main with KS5(a), read 2026-12-02 13:16 PST: smaller; Phi-3 misses what was expected
+
+Ryzen 9 5900XT, exclusive lock, 12:37 to 13:15 PST, 60 cells, none void. A is main `e0d8be6e0` (aikit v1.82.0), B is #1506's head
+`482f62b2d` (aikit v1.83.0); both have one decode attention worker per head. Depth 3,900, 10 pairs each.
+
+| id | median B ÷ A | pairs faster | range | A / B tok/s | peak RSS median A / B | expected: at least 9/10 |
+|---|---|---|---|---|---|---|
+| S1′ 0.5B | **1.054** | 10/10 | 1.034–1.068 | 51.55 / 54.21 | 0.736 / 0.735 GB | met |
+| S2′ 1.5B | **1.027** | 10/10 | 1.025–1.035 | 24.02 / 24.71 | 1.733 / 1.732 GB | met |
+| S3′ Phi-3 mini | **1.005** | 8/10 | 0.989–1.015 | 5.673 / 5.696 | 7.720 / 7.718 GB | **not met** |
+
+- **The gain is smaller than the shipped reading's** (1.143, 1.057 and 1.025). The softmax runs inside each head's worker, so spreading
+  the heads over more workers had already cut its share of the token's wall time.
+- **On Phi-3 it is at the size of the pairs' own spread.** No speed is claimed for it on that model.
+- **The change stays,** as registered: this read is a report, the kernel is bit-identical and memory is unchanged. What the softmax is
+  worth on the current main is the table above, not the earlier one.

@@ -459,7 +459,8 @@ func ks0Ints(t *testing.T, key string, def []int) []int {
 	return out
 }
 
-// ks0Each loads each selected KS0 model once and runs fn on it.
+// ks0Each loads each selected KS0 model once and runs fn on it. KS0_WIDTH, when set, is linalg's process-wide fan-out width for
+// the run (0 is GOMAXPROCS).
 func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt func(depth int) []int)) {
 	testgate.RequireHeavy(t)
 	if os.Getenv("GOINFER_DECODE_TIMING") == "" {
@@ -493,6 +494,10 @@ func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt f
 					t.Fatalf("prompt has %d tokens, want %d", len(ids), depth)
 				}
 				return ids[:depth]
+			}
+			if w := ks0Ints(t, "KS0_WIDTH", nil); len(w) == 1 {
+				linalg.SetParallelWidth(w[0])
+				t.Cleanup(func() { linalg.SetParallelWidth(0) })
 			}
 			fmt.Fprintf(os.Stderr, "KS0 MODEL %s quant=%s GOMAXPROCS=%d width=%d path=%s\n", mc.name, mc.quant, runtime.GOMAXPROCS(0), linalg.ParallelWidth(), path)
 			fn(t, mc.name, m, prompt)
