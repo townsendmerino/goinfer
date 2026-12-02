@@ -1,0 +1,30 @@
+T0C start 14:43:19 PST / 22:43:19 UTC
+GATE t0c-A 14:43:22 PASS busy=6.9% waited=3s ac=True thermwarn=False loadavg={ 2.12 3.07 4.52 }
+ARM A 14:43:22
+KS0    52.8s phi3-mini q4k depth=128 rep=0: ttft 33151.6 ms, decode wall 290.28 ms/tok over 24 tokens
+KS0    52.8s phi3-mini depth=128 rep=0 SPLIT fwd 278.18 | qkv 76.90 core 6.01 o 21.31 | gate+up 103.76 act 1.47 down 60.04 | head 8.14 ms/tok
+KS0    92.5s phi3-mini q4k depth=128 rep=1: ttft 32905.3 ms, decode wall 294.80 ms/tok over 24 tokens
+KS0    92.5s phi3-mini depth=128 rep=1 SPLIT fwd 282.52 | qkv 78.08 core 5.89 o 21.62 | gate+up 105.28 act 1.46 down 61.09 | head 8.55 ms/tok
+--- PASS: TestKS0_attribution (92.47s)
+GATE t0c-B 14:44:59 PASS busy=3.8% waited=3s ac=True thermwarn=False loadavg={ 7.90 5.03 5.14 }
+ARM B 14:44:59
+KS0    29.6s phi3-mini q4k depth=128 rep=0: ttft 18511.9 ms, decode wall 175.21 ms/tok over 24 tokens
+KS0    29.6s phi3-mini depth=128 rep=0 SPLIT fwd 167.91 | qkv 75.78 core 5.67 o 6.88 | gate+up 28.88 act 1.51 down 40.62 | head 8.02 ms/tok
+KS0    52.1s phi3-mini q4k depth=128 rep=1: ttft 18432.6 ms, decode wall 174.74 ms/tok over 24 tokens
+KS0    52.1s phi3-mini depth=128 rep=1 SPLIT fwd 167.46 | qkv 75.82 core 5.39 o 6.85 | gate+up 28.69 act 1.52 down 40.59 | head 8.06 ms/tok
+--- PASS: TestKS0_attribution (52.06s)
+GATE t0c-B 14:45:55 PASS busy=4.0% waited=3s ac=True thermwarn=False loadavg={ 9.82 6.04 5.50 }
+ARM B 14:45:55
+KS0    29.1s phi3-mini q4k depth=128 rep=0: ttft 18397.0 ms, decode wall 175.28 ms/tok over 24 tokens
+KS0    29.1s phi3-mini depth=128 rep=0 SPLIT fwd 167.97 | qkv 75.83 core 5.73 o 6.93 | gate+up 28.66 act 1.49 down 40.67 | head 8.12 ms/tok
+KS0    51.5s phi3-mini q4k depth=128 rep=1: ttft 18355.6 ms, decode wall 174.65 ms/tok over 24 tokens
+KS0    51.5s phi3-mini depth=128 rep=1 SPLIT fwd 167.41 | qkv 75.64 core 5.55 o 6.96 | gate+up 28.63 act 1.50 down 40.54 | head 8.03 ms/tok
+--- PASS: TestKS0_attribution (51.45s)
+GATE t0c-A 14:46:50 PASS busy=3.2% waited=3s ac=True thermwarn=False loadavg={ 8.64 6.42 5.68 }
+ARM A 14:46:50
+KS0    50.6s phi3-mini q4k depth=128 rep=0: ttft 33481.1 ms, decode wall 289.47 ms/tok over 24 tokens
+KS0    50.6s phi3-mini depth=128 rep=0 SPLIT fwd 277.47 | qkv 76.77 core 5.91 o 21.42 | gate+up 103.30 act 1.46 down 59.87 | head 8.18 ms/tok
+KS0    90.4s phi3-mini q4k depth=128 rep=1: ttft 33276.1 ms, decode wall 286.26 ms/tok over 24 tokens
+KS0    90.4s phi3-mini depth=128 rep=1 SPLIT fwd 274.33 | qkv 75.81 core 5.77 o 21.04 | gate+up 102.35 act 1.46 down 59.33 | head 8.01 ms/tok
+--- PASS: TestKS0_attribution (90.42s)
+T0C end 14:48:20 PST

@@ -1,0 +1,32 @@
+T0C1 start 17:53:57 PST / 01:53:57 UTC
+GATE t0c1-comp-A 17:54:17 PASS busy=8.9% waited=20s ac=True thermwarn=False loadavg={ 2.60 5.53 5.74 }
+CARM A 17:54:17
+KS0    57.9s phi3-mini q4k depth=128 rep=0: ttft 37019.6 ms, decode wall 303.27 ms/tok over 24 tokens
+KS0    57.9s phi3-mini depth=128 rep=0 SPLIT fwd 290.62 | qkv 80.87 core 6.26 o 22.16 | gate+up 107.67 act 1.48 down 63.20 | head 8.43 ms/tok
+KS0   103.5s phi3-mini q4k depth=128 rep=1: ttft 37705.5 ms, decode wall 343.73 ms/tok over 24 tokens
+KS0   103.5s phi3-mini depth=128 rep=1 SPLIT fwd 329.52 | qkv 91.99 core 6.68 o 25.90 | gate+up 122.95 act 1.70 down 70.53 | head 9.19 ms/tok
+--- PASS: TestKS0_attribution (103.55s)
+GATE t0c1-comp-B 17:56:55 PASS busy=9.6% waited=54s ac=True thermwarn=False loadavg={ 5.03 6.21 6.03 }
+CARM B 17:56:55
+KS0    12.5s phi3-mini q4k depth=128 rep=0: ttft 6288.7 ms, decode wall 72.92 ms/tok over 24 tokens
+KS0    12.5s phi3-mini depth=128 rep=0 SPLIT fwd 69.88 | qkv 12.50 core 5.76 o 6.93 | gate+up 28.76 act 1.51 down 12.72 | head 1.13 ms/tok
+KS0    20.5s phi3-mini q4k depth=128 rep=1: ttft 6196.4 ms, decode wall 76.25 ms/tok over 24 tokens
+KS0    20.5s phi3-mini depth=128 rep=1 SPLIT fwd 73.08 | qkv 13.08 core 5.34 o 7.30 | gate+up 30.70 act 1.47 down 13.47 | head 1.16 ms/tok
+--- PASS: TestKS0_attribution (20.45s)
+GATE t0c1-comp-B 17:57:28 PASS busy=9.4% waited=12s ac=True thermwarn=False loadavg={ 5.40 6.19 6.03 }
+CARM B 17:57:28
+KS0    10.7s phi3-mini q4k depth=128 rep=0: ttft 6158.9 ms, decode wall 72.28 ms/tok over 24 tokens
+KS0    10.7s phi3-mini depth=128 rep=0 SPLIT fwd 69.27 | qkv 12.45 core 5.47 o 6.89 | gate+up 28.65 act 1.49 down 12.59 | head 1.17 ms/tok
+KS0    18.9s phi3-mini q4k depth=128 rep=1: ttft 6513.5 ms, decode wall 72.68 ms/tok over 24 tokens
+KS0    18.9s phi3-mini depth=128 rep=1 SPLIT fwd 69.65 | qkv 12.78 core 5.08 o 6.91 | gate+up 29.07 act 1.34 down 12.71 | head 1.18 ms/tok
+--- PASS: TestKS0_attribution (18.93s)
+GATE t0c1-comp-A 17:57:51 PASS busy=9.6% waited=3s ac=True thermwarn=False loadavg={ 6.36 6.37 6.10 }
+CARM A 17:57:51
+KS0    51.6s phi3-mini q4k depth=128 rep=0: ttft 33565.1 ms, decode wall 320.47 ms/tok over 24 tokens
+KS0    51.6s phi3-mini depth=128 rep=0 SPLIT fwd 307.12 | qkv 85.06 core 6.06 o 23.72 | gate+up 114.68 act 1.62 down 66.60 | head 8.79 ms/tok
+KS0    92.9s phi3-mini q4k depth=128 rep=1: ttft 33878.6 ms, decode wall 321.16 ms/tok over 24 tokens
+KS0    92.9s phi3-mini depth=128 rep=1 SPLIT fwd 307.78 | qkv 84.48 core 5.86 o 24.37 | gate+up 115.31 act 1.63 down 66.37 | head 9.16 ms/tok
+--- PASS: TestKS0_attribution (92.88s)
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+T0C1 end 17:59:24 PST
