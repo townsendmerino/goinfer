@@ -1,0 +1,89 @@
+start 2026-12-01 12:56:49 PST
+== identity provenance ==
+  repo        5b7596995
+  date (UTC)  2026-12-01T20:56:49Z
+  host        Linux x86_64
+  old         0df3294dc decoder, backend, quant: consolidate ResidentSubsystems, BackendModelV
+  new         5b7596995 Merge pull request #1498 from townsendmerino/refforward-qwen2-pilot
+  backend     cuda
+  mode        logits from each cell's own checkpoint
+  assets      tiny — the forward goldens' fixtures under /home/francis/goinfer-bench/lwcu2-wt, each golden's prompt ids (+ a longer cycled prompt where the context allows)
+  quants      int4,int8int8
+  steps       8 per prompt (the first dumped step is the prefill's logits)
+  env         GOINFER_* removed from both sides' dumpers (GOINFER_TIMING_LOCK) — the code is the only difference
+  build       go build -trimpath; dumper in backend/cuda/ with -tags cuda, ephemeral go.work: . ./backend/cuda
+  run dir     /home/francis/goinfer-bench/lwcu2-2026-12-01/identity/run/gate-identity-20261201-125649-1610165968
+  started     12:56:49 PST
+  tree        the revs are commits, built in temporary worktrees; the main tree supplies only the fixtures, identically to both
+== identity: 24 cell(s) over 14 family(ies), started 12:56:49 — building 0df3294dc and 5b7596995 ==
+   built both in 9s (old 9s, new 9s)
+   [1/10] bailing_hybrid     2 cell(s): new1 200ms, old 100ms, new2 200ms — 400ms total, elapsed 9s (started 12:56:49)
+   [2/10] gpt2               2 cell(s): new1 2.8s, old 2.4s, new2 1.3s — 6.5s total, elapsed 16s (started 12:56:49)
+   [3/10] granitemoehybrid   2 cell(s): new1 100ms, old 100ms, new2 100ms — 300ms total, elapsed 16s (started 12:56:49)
+   [4/10] laguna             6 cell(s): new1 300ms, old 200ms, new2 200ms — 600ms total, elapsed 17s (started 12:56:49)
+   [5/10] lfm2               2 cell(s): new1 100ms, old 0s, new2 100ms — 200ms total, elapsed 17s (started 12:56:49)
+   [6/10] llama4_text        2 cell(s): new1 100ms, old 0s, new2 0s — 100ms total, elapsed 17s (started 12:56:49)
+   [7/10] phi3               2 cell(s): new1 0s, old 0s, new2 0s — 100ms total, elapsed 17s (started 12:56:49)
+   [8/10] qwen2_moe          2 cell(s): new1 1.7s, old 1.7s, new2 1.3s — 4.7s total, elapsed 22s (started 12:56:49)
+   [9/10] qwen3_vl_moe       2 cell(s): new1 1.4s, old 1.2s, new2 1.3s — 3.8s total, elapsed 26s (started 12:56:49)
+   [10/10] spark2_5           2 cell(s): new1 0s, old 0s, new2 0s — 100ms total, elapsed 26s (started 12:56:49)
+
+== determinism: the new build (5b7596995) run twice, separate processes, on cuda ==
+  0 cell(s) byte-identical to themselves, 0 not, 0 unchecked (second run failed)
+
+== identity: old 0df3294dc vs new 5b7596995, per family ==
+  NOT RUN          bailing_hybrid     nothing ran — see NOT RUN
+  NOT RUN          deepseek_v2        nothing ran — see NOT RUN
+  NOT RUN          gpt2               nothing ran — see NOT RUN
+  NOT RUN          granitemoehybrid   nothing ran — see NOT RUN
+  NOT RUN          laguna             nothing ran — see NOT RUN
+  NOT RUN          lfm2               nothing ran — see NOT RUN
+  NOT RUN          llama4_text        nothing ran — see NOT RUN
+  NOT RUN          mellum             nothing ran — see NOT RUN
+  NOT RUN          phi3               nothing ran — see NOT RUN
+  NOT RUN          qwen2_moe          nothing ran — see NOT RUN
+  NOT RUN          qwen3_asr          nothing ran — see NOT RUN
+  NOT RUN          qwen3_vl_moe       nothing ran — see NOT RUN
+  NOT RUN          spark2_5           nothing ran — see NOT RUN
+  NOT RUN          voxtral            nothing ran — see NOT RUN
+
+== NOT RUN (29 cell(s)) — reported, never counted as a pass ==
+  NOT RUN  bailing_hybrid     tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: layer 0: operation 1 (kda): cuda has no step for it,
+  NOT RUN  bailing_hybrid     tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: layer 0: operation 1 (kda): cuda has no step for
+  NOT RUN  gpt2               124m                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: the embedding stage: cuda does not implement learned
+  NOT RUN  gpt2               124m                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: the embedding stage: cuda does not implement lea
+  NOT RUN  granitemoehybrid   tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  granitemoehybrid   tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  laguna             m1-tiny                [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: layer 0: operation 5 (out-gate): cuda has no step fo
+  NOT RUN  laguna             m1-tiny                [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: layer 0: operation 5 (out-gate): cuda has no ste
+  NOT RUN  laguna             xs2-tiny               [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  laguna             xs2-tiny               [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  laguna             xs21-tiny              [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  laguna             xs21-tiny              [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  lfm2               tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  lfm2               tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  llama4_text        tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  llama4_text        tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  mellum             mellum2-slice          [int4,int8int8] its fixture is a 4.2 GB slice of the real model, not a tiny checkpoint
+  NOT RUN  phi3               tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: every resident cuda projection quantizes activations
+  NOT RUN  phi3               tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: every resident cuda projection quantizes activat
+  NOT RUN  qwen2_moe          tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: cuda: MoE int4 needs moeInter(44) and hidden(32) bot
+  NOT RUN  qwen2_moe          tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: cuda: MoE int4 needs moeInter(44) and hidden(32)
+  NOT RUN  qwen3_vl_moe       tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: cuda: MoE int4 needs moeInter(24) and hidden(64) bot
+  NOT RUN  qwen3_vl_moe       tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: cuda: MoE int4 needs moeInter(24) and hidden(64)
+  NOT RUN  spark2_5           tiny                   [int4] backend cuda declined by both builds — the new ran "cpu (int4) — requested cuda → running on cpu: arch is not eligible for the resident decode runner:
+  NOT RUN  spark2_5           tiny                   [int8int8] backend cuda declined by both builds — the new ran "cpu (int8int8) — requested cuda → running on cpu: arch is not eligible for the resident decode run
+  NOT RUN  deepseek_v2        -                      [-] no deepseek_v2 tiny fixture (deepseek-tiny is model_type deepseek_v3; v2's gate is the real V2-Lite)
+  NOT RUN  qwen3_asr          -                      [-] its tiny checkpoint (testdata/qwen3asr-tiny) keeps its golden as golden.zip, the text path AND the audio composition, not the JSON text golden this to
+  NOT RUN  voxtral            -                      [-] its tiny checkpoint (testdata/voxtral-tiny) keeps its golden as golden.zip, the text path AND the audio composition, not the JSON text golden this too
+
+== would record (the parity manifest is NOT written by this item) ==
+  nothing — no family came back IDENTICAL
+  scope: this machine (Linux/x86_64) and backend (cuda) only — identity is per machine and per backend (the CPU reference is bit-identical within an arch, not across).
+
+== verdict ==
+  families 14: 0 IDENTICAL, 0 WITHIN TOLERANCE, 0 DIFFERENT, 14 NOT RUN (a skip is not a pass)
+  wall     26s (12:56:49 → 12:57:15): builds 9s, runs 17s
+  logs     /home/francis/goinfer-bench/lwcu2-2026-12-01/identity/run/gate-identity-20261201-125649-1610165968/logs (dumps/binaries kept; worktrees removed)
+  REFUSED — no family ran
+=== EXIT 2 2026-12-01 12:57:15 PST

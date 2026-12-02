@@ -1,0 +1,48 @@
+== phi3-mini new: 0 listen line(s)
+  decode path: cuda-resident (q4k)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); the model's own maximum is 4096, so --ctx cannot raise it to 163
+  fit: 2 KV slots at a 4096-token cap hold 3.1 GB KV (weights 2.6 GB, budget 41.5 GB, 38.4 GB left for a request's own prefill)
+  KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+--require-backend: model "bench" declined the batched prefill: sequential — batched prefill needs int4 or int8 projections (q4k weights) — ~9× slower TTFT, 20× CPU on a 300-token prompt
+== phi3-mini old: 0 listen line(s)
+  decode path: cuda-resident (q4k)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); the model's own maximum is 4096, so --ctx cannot raise it to 163
+  fit: 2 KV slots at a 4096-token cap hold 3.1 GB KV (weights 2.6 GB, budget 41.6 GB, 38.5 GB left for a request's own prefill)
+  KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+--require-backend: model "bench" declined the batched prefill: sequential — batched prefill needs int4 or int8 projections (q4k weights) — ~9× slower TTFT, 20× CPU on a 300-token prompt
+== E2B new: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.9 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.4 GB KV (weights 2.4 GB, budget 41.4 GB, 41.0 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+== E2B old: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 0.9 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.4 GB KV (weights 2.4 GB, budget 41.5 GB, 41.1 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+== 1.5B new: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 1.8 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.5 GB KV (weights 0.9 GB, budget 41.5 GB, 41.0 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+== 1.5B old: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 1.8 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 0.5 GB KV (weights 0.9 GB, budget 41.5 GB, 41.0 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+== 7B new: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 3.5 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 1.0 GB KV (weights 4.0 GB, budget 41.5 GB, 40.6 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+== 7B old: 1 listen line(s)
+  decode path: cuda-resident (int4)
+  harness: 4096 tokens is short for a coding agent — its first request is about 11k tokens (opencode: 11137) and will be refused (context_length_exceeded); --ctx 16384 holds it for 3.5 GB of KV (4 slots)
+  fit: 4 KV slots at a 4096-token cap hold 1.0 GB KV (weights 4.0 GB, budget 41.5 GB, 40.5 GB left for a request's own prefill)
+  KV plan: 4 conversations x 4096 positions (--ctx 4096)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
