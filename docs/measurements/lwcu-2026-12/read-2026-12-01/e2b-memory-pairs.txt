@@ -1,1 +1,3 @@
-20 pairs: new - old VmHWM -36.4 to +62.3 MB; outside 64 MB: 0; peak VmSwap 0 kB
+E2B: 20 pairs, new - old VmHWM -36.4 to +62.3 MB -> PASS
+peak VmSwap over every server: 0 kB
+pairs outside 64 MB, none of them E2B's: 484168/484670 +1607.4, 485673/485183 -998.9, 486186/486701 +842.2, 505237/504955 -243.6
