@@ -19,6 +19,10 @@ var ActivationFanoutEnabled = false
 // (docs/measurements/cpu-decode-roofline-2026-09-23.md). On.
 const FusedGateUpDefault = true
 
+// DecodeAttnOneHeadPerWorker one decode attention worker per query head, up to GOMAXPROCS (decodeAttnWorkerCap), instead of
+// MaxAttnWorkers: 1.13x to 1.44x at depth 3,900 on the Ryzen 9 5900XT (goinfer docs/measurements/ks0-2026-12-01/README.md).
+var DecodeAttnOneHeadPerWorker = true
+
 // W4A8BatchDefault one fork/join for q/k/v (weightmat.go). Bit-identical, and a small gain on every measured
 // model on top of the fused gate+up. On.
 const W4A8BatchDefault = true

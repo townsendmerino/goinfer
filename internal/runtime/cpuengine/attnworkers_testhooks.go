@@ -10,4 +10,9 @@ func SetAttnWorkerCapForTest(n int) {
 		n = 1
 	}
 	attnWorkerCap = n
+	decodeAttnCapOverride.Store(int32(n))
 }
+
+// SetDecodeAttnWorkersForTest sets the decode head fan-out cap (decodeAttnWorkerCap) for the rest of the process, or restores the
+// default with 0. It is read on every decode call, so one process can interleave settings between generations.
+func SetDecodeAttnWorkersForTest(n int) { decodeAttnCapOverride.Store(int32(max(n, 0))) }

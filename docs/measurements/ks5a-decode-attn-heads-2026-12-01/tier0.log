@@ -1,0 +1,6 @@
+=== RUN   TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64
+--- PASS: TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64 (0.00s)
+=== RUN   TestDecodeScratch_headWorkerPool_decodeCap
+--- PASS: TestDecodeScratch_headWorkerPool_decodeCap (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/internal/runtime/cpuengine	0.002s
