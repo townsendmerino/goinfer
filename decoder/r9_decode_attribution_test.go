@@ -460,7 +460,7 @@ func ks0Ints(t *testing.T, key string, def []int) []int {
 }
 
 // ks0Each loads each selected KS0 model once and runs fn on it. KS0_WIDTH, when set, is linalg's process-wide fan-out width for
-// the run (0 is GOMAXPROCS).
+// the run (0 is GOMAXPROCS); KS9_ACT_FANOUT, when set, turns cpuengine's activation fan-out on (1) or off (0) for the run.
 func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt func(depth int) []int)) {
 	testgate.RequireHeavy(t)
 	if os.Getenv("GOINFER_DECODE_TIMING") == "" {
@@ -499,7 +499,12 @@ func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt f
 				linalg.SetParallelWidth(w[0])
 				t.Cleanup(func() { linalg.SetParallelWidth(0) })
 			}
-			fmt.Fprintf(os.Stderr, "KS0 MODEL %s quant=%s GOMAXPROCS=%d width=%d path=%s\n", mc.name, mc.quant, runtime.GOMAXPROCS(0), linalg.ParallelWidth(), path)
+			if a := ks0Ints(t, "KS9_ACT_FANOUT", nil); len(a) == 1 {
+				orig := cpuengine.ActivationFanoutEnabled
+				cpuengine.ActivationFanoutEnabled = a[0] == 1
+				t.Cleanup(func() { cpuengine.ActivationFanoutEnabled = orig })
+			}
+			fmt.Fprintf(os.Stderr, "KS0 MODEL %s quant=%s GOMAXPROCS=%d width=%d actFanout=%v path=%s\n", mc.name, mc.quant, runtime.GOMAXPROCS(0), linalg.ParallelWidth(), cpuengine.ActivationFanoutEnabled, path)
 			fn(t, mc.name, m, prompt)
 		})
 	}
@@ -559,6 +564,42 @@ func TestKS0_prefill(t *testing.T) {
 					t.Fatal(err)
 				}
 				fmt.Fprintf(os.Stderr, "KS0 PREFILL %s K=%d rep=%d ttft_ms=%.1f cost=%s\n", name, k, r, float64(wall.Microseconds())/1000, js)
+			}
+		}
+	})
+}
+
+// TestKS9_actFanoutPrefillBitIdentical checks that the activation fan-out changes no prefill logit: each selected KS0 model
+// prefills the same prompt (KS0_K, default 512) with cpuengine.ActivationFanoutEnabled off and on, and every logit is compared
+// with !=. The fan-out splits an elementwise loop, so any difference is a bug.
+func TestKS9_actFanoutPrefillBitIdentical(t *testing.T) {
+	ks := ks0Ints(t, "KS0_K", []int{512})
+	orig := cpuengine.ActivationFanoutEnabled
+	defer func() { cpuengine.ActivationFanoutEnabled = orig }()
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		for _, k := range ks {
+			ids := prompt(k)
+			run := func(on bool) []float32 {
+				cpuengine.ActivationFanoutEnabled = on
+				lg, err := m.prefillLogits(context.Background(), ids, m.NewCache(k+8))
+				if err != nil {
+					t.Fatalf("prefill fanout=%v: %v", on, err)
+				}
+				return append([]float32(nil), lg...)
+			}
+			off, on := run(false), run(true)
+			if len(off) != len(on) {
+				t.Fatalf("%s K=%d: %d logits off, %d on", name, k, len(off), len(on))
+			}
+			differ := 0
+			for i := range off {
+				if off[i] != on[i] {
+					differ++
+				}
+			}
+			fmt.Fprintf(os.Stderr, "KS9 ACTFANOUT BITIDENT %s K=%d logits=%d differ=%d\n", name, k, len(off), differ)
+			if differ != 0 {
+				t.Errorf("%s K=%d: %d of %d prefill logits differ with the activation fan-out on", name, k, differ, len(off))
 			}
 		}
 	})
