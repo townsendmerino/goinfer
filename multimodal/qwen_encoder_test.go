@@ -28,7 +28,7 @@ func TestQwenVisionEncoder_crosscheck(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_qwen25vl_tiny.py")
+		t.Skipf("no checkpoint — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)")
 	}
 	var g struct {
 		PixelValues   []float32 `json:"pixel_values"`

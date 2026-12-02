@@ -6,7 +6,7 @@ and is the only size in the family, so it is both the smallest AND the real mode
 exercises the family's one non-llama primitive on real weights: per-layer NoPE via
 `no_rope_layers` (a field whose VALUES are the opposite of what its name suggests — 1
 means "has RoPE", 0 means NoPE — already pinned on the tiny fixture in
-scripts/pin_smollm3_tiny.py).
+the smollm3_tiny pin script (refforward's docs/anchors.md)).
 
 Dumps the last-token logits + argmax + a short greedy continuation (token IDs) for a
 fixed prompt; the goinfer side (smollm3_real_test.go, build tag realckpt) loads the same

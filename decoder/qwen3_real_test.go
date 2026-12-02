@@ -4,7 +4,7 @@
 // actual released weights. 1.7B fits an f32 forward in RAM, so Options{} ⇒ quantNone and the
 // gate is a TIGHT cosine vs the HF f32 golden (argmax + greedy continuation + cosine ≥ 0.9999),
 // not the int8-vs-bf16 of the larger families. Verifies the qwen3 axis on real weights:
-// per-head QK-RMSNorm before RoPE + GQA + full rotary. Fixture: scripts/pin_qwen3_real.py.
+// per-head QK-RMSNorm before RoPE + GQA + full rotary. Fixture: the qwen3_real pin script (refforward's docs/anchors.md).
 // This is the real-oracle emit gate that moves qwen3 pending → validated in the parity manifest
 // (batched-prefill coverage: qwen3 is canBatchN-batchable).
 //
@@ -34,7 +34,7 @@ func TestQwen3Real_gate(t *testing.T) {
 	const golden = "../testdata/qwen3_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen3_real.py", err)
+		t.Skipf("no golden (%v) — run go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

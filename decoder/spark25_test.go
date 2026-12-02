@@ -17,7 +17,7 @@ import (
 // output gate, 1:3 sliding:full interleave with per-layer-type partial RoPE, and a GATED MLP
 // using exact-erf GELU (gegluExact) — against a tiny-random HF oracle (the real
 // modeling_spark.py, trust_remote_code, run under transformers==4.57.1 — see
-// scripts/pin_spark2_5_tiny.py's own doc comment for why that exact version is required).
+// the spark2_5_tiny pin script (refforward's docs/anchors.md)'s own doc comment for why that exact version is required).
 //
 // The fixture deliberately decouples head_dim (32) from hidden_size/num_heads (64/4=16), matching
 // the real checkpoint's own decoupling (head_dim 256, hidden/heads = 2560/16 = 160) — a loader
@@ -25,7 +25,7 @@ import (
 func TestSpark25Tiny_textParity(t *testing.T) {
 	raw, err := os.ReadFile("testdata/spark2_5_tiny_text_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_spark2_5_tiny.py under a transformers==4.57.1 venv")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -42,7 +42,7 @@ func TestSpark25Tiny_textParity(t *testing.T) {
 	}
 	const ckpt = "testdata/spark2-5-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_spark2_5_tiny.py", ckpt)
+		t.Skipf("no tiny checkpoint (%s) — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ckpt)
 	}
 	m, err := Load(ckpt, Options{Quant: "f32"})
 	if err != nil {
@@ -65,7 +65,7 @@ func TestSpark25Tiny_textParity(t *testing.T) {
 	}
 	if m.w.Arch.TiedLMHead {
 		t.Fatal("fixture resolved as tied; it is built untied on purpose (tie_word_embeddings=False — " +
-			"see pin_spark2_5_tiny.py's own note on why), so a tied read here means the config was misparsed")
+			"see the spark2_5_tiny pin script (refforward's docs/anchors.md)'s own note on why), so a tied read here means the config was misparsed")
 	}
 
 	cache := m.NewCache(len(g.PromptIDs) + g.NNew)

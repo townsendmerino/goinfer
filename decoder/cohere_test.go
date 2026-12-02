@@ -17,7 +17,7 @@ import (
 // Command-R family (docs/task-model-family-cohere.md). It drives goinfer's whole
 // cohere forward — Load of the tiny safetensors checkpoint through the generic
 // loader (cohereTensorSchema) into the NormParallel forward path — against the HF
-// CohereForCausalLM oracle in scripts/pin_cohere_tiny.py. f32 weights, so this is
+// CohereForCausalLM oracle in the cohere_tiny pin script (refforward's docs/anchors.md). f32 weights, so this is
 // a TIGHT gate: last-token argmax exact, full-vocab logits by cosine, and the
 // greedy continuation byte-identical.
 //
@@ -27,11 +27,11 @@ import (
 // LayerNorm weight to non-trivial values, so a bug that drops the norm weight
 // (×1) can't hide behind HF's identity init.
 //
-// Regenerate:  python3 scripts/pin_cohere_tiny.py
+// Regenerate the golden: GOWORK=off go generate -run refforward ./decoder/
 func TestCohere_forwardParity(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/cohere_tiny_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_cohere_tiny.py")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -48,7 +48,7 @@ func TestCohere_forwardParity(t *testing.T) {
 	}
 	const ckpt = "../testdata/cohere-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_cohere_tiny.py", ckpt)
+		t.Skipf("no tiny checkpoint (%s) — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ckpt)
 	}
 	m, err := Load(ckpt, Options{Quant: "f32"})
 	if err != nil {
@@ -136,13 +136,13 @@ func TestCohere_batchedPrefillMatchesSequential(t *testing.T) {
 		name, ckpt, pin string
 		ids             []int
 	}{
-		{"cohere", "../testdata/cohere-tiny", "scripts/pin_cohere_tiny.py", []int{3, 141, 7, 88, 219, 14, 66, 190}},
+		{"cohere", "../testdata/cohere-tiny", "the cohere_tiny pin script (refforward's docs/anchors.md)", []int{3, 141, 7, 88, 219, 14, 66, 190}},
 		// forwardN's parallel + NoPE + sliding path: long enough that the prefill can't silently diverge on the sliding/NoPE interleave.
-		{"cohere2", "../testdata/cohere2-tiny", "scripts/pin_cohere2_tiny.py", []int{3, 141, 7, 88, 219, 14, 66, 190, 42, 5, 133, 201, 17, 250, 99, 60}},
+		{"cohere2", "../testdata/cohere2-tiny", "the cohere2_tiny pin script (refforward's docs/anchors.md)", []int{3, 141, 7, 88, 219, 14, 66, 190, 42, 5, 133, 201, 17, 250, 99, 60}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, err := os.Stat(c.ckpt); errors.Is(err, fs.ErrNotExist) {
-				t.Skipf("no tiny checkpoint (%s) — run %s", c.ckpt, c.pin)
+				t.Skipf("no tiny checkpoint (%s) — it is built by %s", c.ckpt, c.pin)
 			}
 			m, err := Load(c.ckpt, Options{Quant: "f32"})
 			if err != nil {

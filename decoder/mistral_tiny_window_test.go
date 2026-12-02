@@ -11,7 +11,7 @@ import (
 )
 
 // The CPU forward of testdata/mistral-tiny-window against HF (f32), with the sliding window ENGAGED: a 48-token prompt through a window of 16, so for
-// about 32 positions the window start is past 0 and moving. scripts/pin_mistral_tiny_window.py pins the golden (last-position logits, the argmax and
+// about 32 positions the window start is past 0 and moving. the mistral_tiny_window pin script (refforward's docs/anchors.md) pins the golden (last-position logits, the argmax and
 // six greedy continuation tokens).
 //
 // This is the committed CPU parity gate for the sliding-window path against HF; the fixture's weights are committed
@@ -28,7 +28,7 @@ func loadMistralWindowGolden(t *testing.T) (g struct {
 	t.Helper()
 	raw, err := os.ReadFile("../testdata/mistral_tiny_window_golden.json")
 	if err != nil {
-		t.Fatalf("no golden (a skip would hide this; scripts/pin_mistral_tiny_window.py): %v", err)
+		t.Fatalf("no golden (a skip would hide this; go generate -run refforward ./decoder/): %v", err)
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)

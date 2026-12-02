@@ -1,0 +1,4 @@
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/probe-1.5B-old.log: loads 1, loads with graphs enabled 1, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/probe-1.5B-new.log: loads 1, loads with graphs enabled 1, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/probe-7B-old.log: loads 1, loads with graphs enabled 1, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/probe-7B-new.log: loads 1, loads with graphs enabled 1, declined or forced 0

@@ -28,7 +28,7 @@ Two modes (run with ~/.venv-vl/bin/python — transformers 5.12.0, torch CPU, PI
           -> <out>/manifest.json, <out>/<case>.pv.f32, <out>/<case>.pooler.f32, <out>/<case>.last.f32
          (raw little-endian float32; last = HF last_hidden_state = the downsample output)
 
-Degeneracy guards (goinfer scripts/pin_cohere_tiny.py's lesson): HF's default init leaves every norm
+Degeneracy guards (the cohere_tiny pin script (refforward's docs/anchors.md)'s lesson): HF's default init leaves every norm
 weight at 1 and every bias at 0, so a Go bug that dropped a norm weight or a bias would not move a
 golden. The tiny tower reseeds EVERY norm weight (norm1/norm2/q_norm/k_norm/post_layernorm/merger LN)
 to non-trivial per-element values from a SEPARATE generator, gives every bias a non-zero value, and

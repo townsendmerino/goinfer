@@ -15,7 +15,7 @@ import (
 //
 // It is deliberately not a resident-vs-CPU cosine floor: with the attn-temp scale on and with it force-disabled (qTempScale
 // always 1) the worst cosine against the CPU reference was indistinguishable, because the fixture is seeded/synthetic
-// (scripts/pin_ministral3_tiny.py) and int8-on-random-weights noise dominates a whole-model comparison at this scale. The
+// (the ministral3_tiny pin script (refforward's docs/anchors.md)) and int8-on-random-weights noise dominates a whole-model comparison at this scale. The
 // write-up is in metal/smollm3_resident_parity_test.go's TestSmolLM3ResidentSmokeMetal; the figures are in
 // docs/code-notes/metal.md#TestMinistral3ResidentSmokeMetal.
 //

@@ -1,0 +1,6 @@
+d918577ae36150d2442020ff5cd7f6e95d08cc2cd33db05609bb98ad49c7f7e8  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-old
+1d50ae1cc1ac40153547560e7061ef954e15d1fe54e18023e49dda843c3d59ef  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-new
+name, driver_version, memory.used [MiB], memory.total [MiB], compute_mode
+NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 483 MiB, 8192 MiB, Default
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/probe-1.5B-old.log: loads 1, graphs enabled 5, declined or forced 0
+probe: graphs are not on for 1.5B old; nothing timed

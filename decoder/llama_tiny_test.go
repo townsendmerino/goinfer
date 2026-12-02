@@ -23,7 +23,7 @@ import (
 func TestLlamaTiny_textParity(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/llama_tiny_text_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_llama_tiny.py")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -40,7 +40,7 @@ func TestLlamaTiny_textParity(t *testing.T) {
 	}
 	const ckpt = "../testdata/llama-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_llama_tiny.py", ckpt)
+		t.Skipf("no tiny checkpoint (%s) — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ckpt)
 	}
 	m, err := Load(ckpt, Options{Quant: "f32"})
 	if err != nil {

@@ -4640,7 +4640,7 @@ shared `self.rotary_emb` and calls it once per forward with no per-layer distinc
 the real-checkpoint T3 gate's cosine 0.992789 as confirmation of a "24 of 32 layers at the
 wrong frequency" bug, and switching every layer to `full`'s YaRN table discarding `sliding`
 entirely. That reading was WRONG for transformers 5.15.0 (this repo's pinned version, the same
-one `pin_olmo3_tiny.py` uses): `Olmo3RotaryEmbedding.forward` takes an explicit `layer_type`
+one the olmo3_tiny pin script (refforward's docs/anchors.md) uses): `Olmo3RotaryEmbedding.forward` takes an explicit `layer_type`
 argument and returns a DIFFERENT (cos, sin) pair per call — confirmed by instantiating the real
 class and calling `rotary_emb(hidden, pos_ids, "full_attention")` vs `(..., "sliding_attention")`
 directly: sliding's cos/sin come back with `attention_scaling == 1.0` and no YaRN
@@ -15414,7 +15414,7 @@ what the callers' "no golden — run the pin script" skips test for.
 Moved from `decoder/gpt2_test.go` (the comment above `gpt2_test.regen`) on 2026-10-09.
 
 ```text
-Regenerate:  ~/.venv-vl/bin/python scripts/pin_gpt2_real.py
+Regenerate:  ~/.venv-vl/bin/python the gpt2_real pin script (refforward's docs/anchors.md)
 (that script writes both the committed golden and the gitignored full-logit dump the
 cosine reads; the previously-named pin_llama_forward.py no longer exists.)
 ```
@@ -16921,7 +16921,7 @@ Moved from `decoder/laguna_test.go` (the comment above `TestLaguna_textParity.re
 
 ```text
 Each fixture was generated against ITS OWN generation's modeling_laguna.py
-(see scripts/pin_laguna_tiny.py), and the references were verified to actually
+(refforward's docs/anchors.md names the pin script), and the references were verified to actually
 apply the per-layer-type RoPE — xs21's HF model carries rotary_emb with
 inv_freq len 4 + YaRN mscale 1.3466 and swa_rotary_emb with len 8 + scaling
 1.0, exactly the widths and scalings the adapter derives. Without that check a
@@ -18972,7 +18972,7 @@ llama-tiny (2026-09-02): the plain `llama` arch had NO fixture anywhere in the t
 goldens — so the census round-tripped 21 families without ever touching the most common
 architecture in the ecosystem, and a required parity gate's family at that. The only
 llama checkpoints here are the box's gitignored llama3.2-1b / tinyllama-awq /
-tinyllama-gptq, none of them tiny. scripts/pin_llama_tiny.py, 720 KB, tracked.
+tinyllama-gptq, none of them tiny. the llama_tiny pin script (refforward's docs/anchors.md), 720 KB, tracked.
 ```
 
 ## censusList.glmocr

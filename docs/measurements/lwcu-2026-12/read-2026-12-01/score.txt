@@ -1,0 +1,11 @@
+     model  depth           file  blocks new/old                median  verdict
+      1.5B    128 decode-graphson-1.5B  1.001 1.000 0.999              1.000  PASS
+       E2B    128 decode-graphsoff-E2B  1.000 1.000 0.997 0.999 1.000 1.001 0.999 1.000 1.000 1.000   1.000  PASS
+       E2B   2048 decode-graphsoff-E2B  1.000 1.000 1.002 0.998 0.995 1.000 1.000 0.999 0.996 1.001   1.000  PASS
+ phi3-mini    128 decode-graphsoff-phi3-mini                                   nan  VOID  (goinfer block 0: server did not come up; goinfer_old block 0: server did not come up; goinfer_old block 1: server did not come up; goinfer block 1: server did not come up; goinfer block 2: server did not come up)
+
+G2 verdict: VOID
+
+serve-cuda-old: 27 servers; VmHWM median 1641 MB, max 2101 MB; peak VmSwap max 0.0 MB; system swap 244-244 MB (context)
+serve-cuda-new: 27 servers; VmHWM median 1641 MB, max 2632 MB; peak VmSwap max 0.0 MB; system swap 244-244 MB (context)
+G4: 27 pairs; new - old VmHWM -998.9 to +1607.4 MB, peak VmSwap +0.0 to +0.0 MB -> FAIL

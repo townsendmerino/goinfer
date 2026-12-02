@@ -714,7 +714,7 @@ number is published without provenance.
   `qwen2_5_vlArchitecture` aliases) + the interleaved m-RoPE component formula
   (`MRoPEComponentInterleaved`, `internal/runtime/rope/rope.go`, pinned directly against the real HF slicing
   logic, not a re-derivation of it). Tiny-golden text-only parity: cosine 1.0, exact argmax +
-  continuation (`decoder/qwen3vl_test.go`, `scripts/pin_qwen3vl_tiny.py`). Real-checkpoint gate
+  continuation (`decoder/qwen3vl_test.go`, the qwen3vl_tiny pin script (refforward's docs/anchors.md)). Real-checkpoint gate
   written (`decoder/qwen3vl_real_test.go`, `scripts/pin_qwen3vl_real.py`,
   `GOINFER_QWEN3VL_2B`/`testdata/assets.json`) but **not yet run — `Qwen/Qwen3-VL-2B-Instruct` is
   not present on this box as of 2026-09-08**; the gate skips cleanly rather than being silently

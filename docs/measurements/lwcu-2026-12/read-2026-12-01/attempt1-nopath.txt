@@ -1,0 +1,23 @@
+d918577ae36150d2442020ff5cd7f6e95d08cc2cd33db05609bb98ad49c7f7e8  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-old
+1d50ae1cc1ac40153547560e7061ef954e15d1fe54e18023e49dda843c3d59ef  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-new
+name, driver_version, memory.used [MiB], memory.total [MiB], compute_mode
+NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 483 MiB, 8192 MiB, Default
+2026-12-01 16:04:33 PST start graphsoff-phi3-mini: load1 0.80, MemAvailable 61071.7 MB, swap used 244 MB
+REFUSED: no free-memory reading (scripts/hostmem.py runs `go run ./cmd/hostmem`: is go on PATH?), so the heavy-load void's memory term cannot apply. Put go on PATH, or set BENCH_ALLOW_NO_FREE_MEM=1 to run without it (recorded).
+bench_peer exited non-zero for graphsoff-phi3-mini
+2026-12-01 16:04:33 PST start graphsoff-E2B: load1 0.80, MemAvailable 61067.7 MB, swap used 244 MB
+REFUSED: no free-memory reading (scripts/hostmem.py runs `go run ./cmd/hostmem`: is go on PATH?), so the heavy-load void's memory term cannot apply. Put go on PATH, or set BENCH_ALLOW_NO_FREE_MEM=1 to run without it (recorded).
+bench_peer exited non-zero for graphsoff-E2B
+2026-12-01 16:04:33 PST MPS control daemon started
+2026-12-01 16:04:33 PST start graphson-1.5B: load1 0.80, MemAvailable 61068.6 MB, swap used 244 MB
+REFUSED: no free-memory reading (scripts/hostmem.py runs `go run ./cmd/hostmem`: is go on PATH?), so the heavy-load void's memory term cannot apply. Put go on PATH, or set BENCH_ALLOW_NO_FREE_MEM=1 to run without it (recorded).
+bench_peer exited non-zero for graphson-1.5B
+2026-12-01 16:04:33 PST start graphson-7B: load1 0.80, MemAvailable 61068.9 MB, swap used 244 MB
+REFUSED: no free-memory reading (scripts/hostmem.py runs `go run ./cmd/hostmem`: is go on PATH?), so the heavy-load void's memory term cannot apply. Put go on PATH, or set BENCH_ALLOW_NO_FREE_MEM=1 to run without it (recorded).
+bench_peer exited non-zero for graphson-7B
+2026-12-01 16:04:33 PST MPS control daemon stopped
+Traceback (most recent call last):
+  File "/home/francis/goinfer-bench/lwcu2-wt/docs/measurements/kv4-cuda-2026-10-21/score_speed.py", line 16, in <module>
+    procs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+                                    ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/francis/goinfer-bench/lwcu2-2026-12-01/run/procmem.jsonl'
