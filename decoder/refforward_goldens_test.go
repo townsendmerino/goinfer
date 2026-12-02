@@ -4,7 +4,7 @@ package decoder
 // a pure-Go float64 reference forward that shares no code with goinfer, is anchored to Hugging Face
 // transformers per architecture, and gives the same bits on every CPU architecture. The checkpoints are
 // frozen; each <name>_inputs.json holds the golden's metadata, prompt ids and key order, so a golden
-// changes only when its checkpoint, its inputs or the pinned refforward version changes. refforward's
+// changes only when its checkpoint, its inputs or the refforward version pinned on its line changes. refforward's
 // docs/anchors.md names the Python that built each fixture and its original HF golden, and the commit to
 // recover it from.
 // Regenerate them all (about 15 s) with

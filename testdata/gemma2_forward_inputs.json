@@ -1,8 +1,8 @@
 {
  "meta": {
   "model_id": "testdata/gemma2-tiny (seeded Gemma2ForCausalLM)",
-  "note": "tiny Gemma2ForCausalLM forward oracle; HF float32 eager, next-token logits at the last position. Regenerate: scripts/pin_gemma_tiny.py",
-  "dtype": "float32",
+  "note": "tiny Gemma2ForCausalLM: float64 reference logits from refforward v0.7.0 (go generate -run refforward ./decoder/), next-token position. The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
+  "dtype": "float64",
   "prompt": "",
   "config": {
    "vocab_size": 512,

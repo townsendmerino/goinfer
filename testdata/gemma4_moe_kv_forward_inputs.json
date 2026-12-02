@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random gemma4 enable_moe_block WITH K=V global layers (attention_k_eq_v, num_global_key_value_heads=1 → no v_proj on the global layer); CPU fp32. Scaling params strengthened (seeded separate RNG); HF forward is the oracle.",
+  "note": "tiny-random gemma4 enable_moe_block WITH K=V global layers (attention_k_eq_v, num_global_key_value_heads=1 → no v_proj on the global layer), scaling params strengthened (seeded separate RNG): float64 reference logits from refforward v0.7.0 (go generate -run refforward ./decoder/), next-token position. The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "strengthened": {
    "norm": 13,
    "router_scale": 2,
