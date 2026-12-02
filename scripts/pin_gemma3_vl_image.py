@@ -2,7 +2,7 @@
 """Pin the IMAGE→logits path of the tiny Gemma 3 VL checkpoint — the P3 end-to-end
 gate (projector + embedding interleaving + bidirectional image-block mask).
 
-Loads the SAME tiny checkpoint pin_gemma3_vl_tiny.py saved (testdata/gemma3-vl-tiny),
+Loads the SAME tiny committed checkpoint testdata/gemma3-vl-tiny,
 builds an input with an <image> placeholder run + pixel_values, and dumps two
 stage-isolated goldens:
   - image_features: the projector output (vision encoder → pool → projector), the
@@ -29,7 +29,7 @@ MM_TOKENS = 4  # mm_tokens_per_image for the tiny config
 
 def main():
     if not os.path.isdir(CKPT):
-        raise SystemExit(f"{CKPT} missing — run scripts/pin_gemma3_vl_tiny.py first")
+        raise SystemExit(f"{CKPT} missing — restore the committed fixture")
     torch.manual_seed(0)
     model = Gemma3ForConditionalGeneration.from_pretrained(CKPT, torch_dtype=torch.float32)
     model.eval()

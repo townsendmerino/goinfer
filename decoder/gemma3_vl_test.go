@@ -11,9 +11,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// TestGemma3VL_textParity loads the tiny Gemma 3 VL checkpoint (scripts/
-// pin_gemma3_vl_tiny.py) through goinfer's loader + forward and asserts the
-// TEXT-ONLY path matches the HF golden. This is the multimodal P0 invariant: a VL
+// TestGemma3VL_textParity loads the tiny Gemma 3 VL checkpoint through goinfer's loader + forward and asserts the
+// TEXT-ONLY path matches the refforward golden. This is the multimodal P0 invariant: a VL
 // checkpoint's text decoder (vision_tower / multi_modal_projector ignored) loads
 // and runs exactly like a plain gemma3 — the prerequisite before any image seam.
 func TestGemma3VL_textParity(t *testing.T) {
@@ -21,13 +20,13 @@ func TestGemma3VL_textParity(t *testing.T) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_gemma3_vl_tiny.py")
+		t.Skipf("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_gemma3_vl_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -93,7 +92,7 @@ func TestGemma3VL_imageParity(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_gemma3_vl_tiny.py")
+		t.Skipf("no checkpoint — restore the committed fixture (refforward's docs/anchors.md names its pin script)")
 	}
 	var g struct {
 		InputIDs        []int     `json:"input_ids"`

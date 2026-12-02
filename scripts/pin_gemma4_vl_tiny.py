@@ -1,6 +1,6 @@
 #!/usr/bin/env python
-"""Build a tiny-random Gemma 4 vision-language checkpoint (mirrors
-pin_gemma3_vl_tiny.py's approach) — the P7 serving-integration fixture.
+"""Build a tiny-random Gemma 4 vision-language checkpoint (the way
+gemma3-vl-tiny was built) — the P7 serving-integration fixture.
 
 Saves a small Gemma4ForConditionalGeneration (tiny Gemma4VisionConfig + tiny
 Gemma4TextConfig) as a real HF checkpoint, and pins a TEXT-ONLY forward golden

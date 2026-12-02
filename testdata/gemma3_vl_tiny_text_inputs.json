@@ -1,0 +1,55 @@
+{
+ "meta": {
+  "note": "tiny-random Gemma3ForConditionalGeneration, TEXT-ONLY forward; CPU fp32",
+  "text_config": {
+   "vocab_size": 262,
+   "hidden_size": 64,
+   "intermediate_size": 128,
+   "num_hidden_layers": 2,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 16,
+   "sliding_window": 16,
+   "rms_norm_eps": 1e-06,
+   "max_position_embeddings": 64,
+   "layer_types": [
+    "sliding_attention",
+    "full_attention"
+   ]
+  },
+  "vision_config": {
+   "hidden_size": 32,
+   "intermediate_size": 64,
+   "num_hidden_layers": 2,
+   "num_attention_heads": 2,
+   "num_channels": 3,
+   "image_size": 32,
+   "patch_size": 8,
+   "hidden_act": "gelu_pytorch_tanh"
+  },
+  "image_token_index": 260,
+  "mm_tokens_per_image": 4,
+  "prompt_ids": [
+   2,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88
+  ]
+ },
+ "key_order": [
+  "note",
+  "text_config",
+  "vision_config",
+  "image_token_index",
+  "mm_tokens_per_image",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}
