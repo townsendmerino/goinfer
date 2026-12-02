@@ -152,3 +152,21 @@ by more than 1%. Fixed N, no early stop.
 - **Neither passes:** recorded with its numbers and not shipped.
 
 **Cost.** 80 cells of about 3 seconds plus a 4-second gate each, about 10 to 15 minutes; the runner stops itself at 30.
+
+### arm64 result, read 2026-12-02 14:59 PST: both decision cells pass
+
+Apple M1 Pro, AC power, exclusive lock, 14:52 to 14:59 PST, 80 cells, none void. Arms and runner as registered.
+
+| id | comparison | median B ÷ A | pairs faster | range | A / B tok/s | peak footprint median A / B | bar | reading |
+|---|---|---|---|---|---|---|---|---|
+| M1 | 0.5B 3,900 | **1.076** | 10/10 | 1.042–1.103 | 55.62 / 59.67 | 0.725 / 0.725 GB | ≥ 1.03 | **PASS** |
+| M2 | 1.5B 3,900 | **1.040** | 10/10 | 1.026–1.050 | 30.55 / 31.76 | 1.746 / 1.746 GB | ≥ 1.01 | **PASS** |
+| MR | 0.5B 128 | 1.013 | 9/10 | 0.969–1.020 | 115.3 / 116.4 | 0.525 / 0.525 GB | ≥ 0.98 expected | no short-context cost |
+| MC | 0.5B 3,900, A ÷ A | 1.006 | 7/10 | 0.997–1.026 | 55.83 / 56.35 | 0.725 / 0.725 GB | 0.98–1.02 | in band |
+
+- **Against the predictions:** both medians are inside their bands (1.04–1.08 and 1.02–1.04). The mean rates put the saving at about
+  1.2 ms a token on each model, the top of the 1.0 to 1.2 ms priced.
+- **Bit-identity in goinfer, arm64:** the decoder's golden, parity and KV tests read the same outcomes on both binaries (74 pass, 0 fail,
+  36 skip), and the kernel fingerprint table's tests pass unchanged with the kernel in.
+- **Not measured:** Phi-3 on this box, and prefill.
+- **Next:** the kernel goes to aikit by PR. goinfer gets it when an aikit release carries it and the pin moves.
