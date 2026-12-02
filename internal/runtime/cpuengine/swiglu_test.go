@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
@@ -33,6 +34,31 @@ func TestSwiglu_isSiLUTimesUp(t *testing.T) {
 				if math.Float32bits(gate[i]) != math.Float32bits(want[i]) && !(gate[i] != gate[i] && want[i] != want[i]) {
 					t.Fatalf("n=%d scale=%g i=%d: got %v, want %v", n, scale, i, gate[i], want[i])
 				}
+			}
+		}
+	}
+}
+
+// TestActivateRows_siluIsSiLUTimesUp: the batched pass's activation, below and above its fan-out threshold and at a prefill's size, is
+// normact.SiLU(gate) * up bit for bit.
+func TestActivateRows_siluIsSiLUTimesUp(t *testing.T) {
+	r := rand.New(rand.NewPCG(6, 12))
+	for _, n := range []int{4864, activationFanoutThreshold - 1, activationFanoutThreshold, 2 * 8960, 64 * 4864} {
+		gate, up := make([]float32, n), make([]float32, n)
+		for i := range gate {
+			gate[i], up[i] = float32(r.NormFloat64()*3), float32(r.NormFloat64())
+		}
+		gate[n/2], gate[n-1] = 0, -1e30
+		want := slices.Clone(gate)
+		for i := range want {
+			want[i] = normact.SiLU(want[i]) * up[i]
+		}
+		if err := activateRows(darch.ActSiLU, gate, up); err != nil {
+			t.Fatal(err)
+		}
+		for i := range want {
+			if math.Float32bits(gate[i]) != math.Float32bits(want[i]) {
+				t.Fatalf("n=%d i=%d: got %v, want %v", n, i, gate[i], want[i])
 			}
 		}
 	}
