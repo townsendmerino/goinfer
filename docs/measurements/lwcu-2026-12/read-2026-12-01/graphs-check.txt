@@ -1,0 +1,2 @@
+VOID-GRAPHS (no enable line) /home/francis/goinfer-bench/lwcu2-2026-12-01/run/serve-logs-graphson-1.5B/goinfer-cuda-1.5B-128-greedy.log
+VOID-GRAPHS (no enable line) /home/francis/goinfer-bench/lwcu2-2026-12-01/run/serve-logs-graphson-1.5B/goinfer_old-cuda-1.5B-128-greedy.log

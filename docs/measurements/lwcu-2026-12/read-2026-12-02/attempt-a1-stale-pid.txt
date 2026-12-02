@@ -1,0 +1,3 @@
+d918577ae36150d2442020ff5cd7f6e95d08cc2cd33db05609bb98ad49c7f7e8  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-old
+1d50ae1cc1ac40153547560e7061ef954e15d1fe54e18023e49dda843c3d59ef  /home/francis/goinfer-bench/lwcu2-2026-12-01/bins/serve-cuda-new
+an MPS control daemon this script did not start is present
