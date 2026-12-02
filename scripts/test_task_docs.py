@@ -206,7 +206,7 @@ class LayoutTests(unittest.TestCase):
 
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
-        base = pathlib.Path(self._td.name)
+        base = pathlib.Path(self._td.name).resolve()  # macOS temp dirs are under /var, a symlink to /private/var
         self.repo, self.notes = base / "goinfer", base / "goinfer-notes"
         self._orig_root = task_docs.ROOT
         task_docs.ROOT = self.repo
