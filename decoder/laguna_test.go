@@ -26,7 +26,7 @@ import (
 //	      1.0, two dense prefix layers. The per-element gate path at a different
 //	      dense/MoE split.
 //
-// Each fixture was generated against ITS OWN generation's modeling_laguna.py (scripts/pin_laguna_tiny.py), and the
+// Each fixture was generated against ITS OWN generation's modeling_laguna.py (the laguna_tiny pin script (refforward's docs/anchors.md)), and the
 // references were checked to apply the per-layer-type RoPE (xs21's HF model carries rotary_emb with inv_freq len 4 +
 // YaRN mscale and swa_rotary_emb with len 8 + scaling 1.0, the widths and scalings the adapter derives); without
 // that check a silently-degenerate reference would make this gate meaningless.
@@ -45,7 +45,7 @@ func TestLaguna_textParity(t *testing.T) {
 			ckpt := filepath.Join("testdata", "laguna-"+tc.tag+"-tiny")
 			raw, err := os.ReadFile(golden)
 			if errors.Is(err, fs.ErrNotExist) {
-				t.Skipf("no golden — run scripts/pin_laguna_tiny.py")
+				t.Skipf("no golden — run go generate -run refforward ./decoder/")
 			}
 			if err != nil {
 				t.Fatalf("read golden: %v", err)
@@ -54,7 +54,7 @@ func TestLaguna_textParity(t *testing.T) {
 			// stray checkout while the (gitignored) weights are absent, and a dir-only
 			// guard then turns a skip into a confusing hard failure.
 			if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-				t.Skipf("no checkpoint at %s — run scripts/pin_laguna_tiny.py", ckpt)
+				t.Skipf("no checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ckpt)
 			}
 			var g struct {
 				PromptIDs       []int     `json:"prompt_ids"`
@@ -73,7 +73,7 @@ func TestLaguna_textParity(t *testing.T) {
 			// granularity this case is here to cover, the test would still pass against it
 			// and quietly test nothing.
 			if g.Granularity != tc.wantGranularity || g.GProjRows != tc.wantGProjRows {
-				t.Fatalf("fixture drift: golden has g_proj rows=%d (%s), want %d (%s) — regenerate with scripts/pin_laguna_tiny.py",
+				t.Fatalf("fixture drift: golden has g_proj rows=%d (%s), want %d (%s) — regenerate with go generate -run refforward ./decoder/",
 					g.GProjRows, g.Granularity, tc.wantGProjRows, tc.wantGranularity)
 			}
 

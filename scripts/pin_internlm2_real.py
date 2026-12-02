@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real-model parity golden for InternLM2.5-1.8B-Chat (model_type "internlm2",
 InternLM2ForCausalLM) — the T3 promotion of goinfer's InternLM2 family from
-tiny-golden to a released checkpoint. The tiny fixture (scripts/pin_internlm2_tiny.py)
+tiny-golden to a released checkpoint. The tiny fixture (the internlm2_tiny pin script (refforward's docs/anchors.md))
 pins ONLY the grouped wqkv de-interleave in isolation (a reference llama's separate
 q/k/v repacked by hand into InternLM2's fused per-KV-head [Q..Q K V] layout); this
 script proves the same de-interleave against the model's OWN native fused wqkv

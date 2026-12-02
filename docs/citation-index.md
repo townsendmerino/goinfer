@@ -65,33 +65,33 @@ than papered over.
 
 | file | repo |
 |---|---|
-| `cmd/gate/configs.go` | goinfer |
-| `cmd/gate/gpu.go` | goinfer |
-| `cmd/gate/mutation.go` | goinfer |
-| `cmd/gate/parity.go` | goinfer |
-| `constrain/maskcost_test.go` | goinfer |
 | `backend/cuda/pager_determinism_test.go` | goinfer |
-| `decoder/deltanet.go` | goinfer |
-| `decoder/forwardn.go` | goinfer |
-| `decoder/g26_sampler_bench_test.go` | goinfer |
-| `decoder/real_oracle_test.go` | goinfer |
-| `decoder/registry.go` | goinfer |
-| `decoder/resident_reuse.go` | goinfer |
-| `decoder/spec_optfwd.go` | goinfer |
-| `decoder/tree_verify_test.go` | goinfer |
 | `backend/webgpu/decode_argmax_headroom_test.go` | goinfer |
 | `backend/webgpu/decode_dispatch_profile_test.go` | goinfer |
 | `backend/webgpu/internal/kernels/device.go` | goinfer |
 | `backend/webgpu/internal/kernels/gemv.go` | goinfer |
 | `backend/webgpu/resident_sample.go` | goinfer |
+| `cmd/gate/configs.go` | goinfer |
+| `cmd/gate/gpu.go` | goinfer |
+| `cmd/gate/mutation.go` | goinfer |
+| `cmd/gate/parity.go` | goinfer |
+| `constrain/maskcost_test.go` | goinfer |
+| `decoder/deltanet.go` | goinfer |
+| `decoder/forwardn.go` | goinfer |
+| `decoder/g26_sampler_bench_test.go` | goinfer |
+| `decoder/gguf_split_test.go` | goinfer |
+| `decoder/real_oracle_test.go` | goinfer |
+| `decoder/registry.go` | goinfer |
+| `decoder/spec_optfwd.go` | goinfer |
+| `decoder/tree_verify_test.go` | goinfer |
 | `internal/app/serveapp/chaos_test.go` | goinfer |
 | `internal/app/serveapp/fuzz_test.go` | goinfer |
 | `internal/app/serveapp/openai.go` | goinfer |
+| `internal/runtime/residency/reuse.go` | goinfer |
 | `scripts/bench_compare.sh` | goinfer |
 | `scripts/bench_peer.py` | goinfer |
 | `scripts/g33_replay.py` | goinfer |
 | `scripts/g34_blockverify_replay.py` | goinfer |
-| `scripts/pin_olmo3_tiny.py` | goinfer |
 | `scripts/queue_citation_lint.py` | goinfer |
 | `scripts/refresh_parity_hashes.sh` | goinfer |
 

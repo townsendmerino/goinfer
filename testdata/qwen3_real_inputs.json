@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "note": "Qwen3-1.7B f32 reference",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   785,
+   6722,
+   315,
+   9625,
+   374
+  ],
+  "continuation_text": " Paris. The capital of Italy"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  12095,
+  13,
+  576,
+  6722,
+  315,
+  15344
+ ]
+}

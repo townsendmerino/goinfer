@@ -13,7 +13,7 @@ import (
 func TestGlm4MoeGGUF_parity(t *testing.T) {
 	textParity{
 		golden: "../testdata/glm_tiny_text_golden.json", ckpt: "../testdata/glm-tiny.gguf",
-		pin:   "scripts/pin_glm_tiny.py and scripts/pin_glm_tiny_gguf.py",
+		pin:   "the glm_tiny pin script (refforward's docs/anchors.md) and scripts/pin_glm_tiny_gguf.py",
 		label: "glm4_moe GGUF parity",
 		check: func(t *testing.T, m *Model) {
 			if m.w.Arch.Name != "glm4_moe" {
