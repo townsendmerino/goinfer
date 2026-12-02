@@ -13,15 +13,15 @@ import (
 
 // TestKimi_textParity loads the tiny Kimi-K2-shaped checkpoint (model_type kimi_k2) and
 // gates the full MLA + sigmoid-routed DeepSeekMoE forward (last-logit cosine + greedy
-// continuation, both m.forward and Generate) against the HF golden. Confirms the kimi_k2
+// continuation, both m.forward and Generate) against the refforward golden. Confirms the kimi_k2
 // alias + the config-scalar deltas (more experts, higher top-k, q-LoRA) flow through the
-// shipped deepseek path. Fixture: scripts/pin_kimi_tiny.py.
+// shipped deepseek path. The gitignored checkpoint is built by scripts/pin_kimi_tiny.py.
 func TestKimi_textParity(t *testing.T) {
 	const golden = "../testdata/kimi_tiny_text_golden.json"
 	const ckpt = "../testdata/kimi-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_kimi_tiny.py")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
