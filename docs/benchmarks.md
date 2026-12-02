@@ -516,7 +516,9 @@ distinction is easy to lose.** The clearest cases:
 
 - **`maxAttnWorkers = 6`** is the M1 Pro's *performance*-core count, not `GOMAXPROCS`; the 2
   efficiency cores measured harmful for this class of work. A part with more P-cores has more
-  headroom than any speedup here shows.
+  headroom than any speedup here shows. Since 2026-12-01 x86 decode no longer uses it: decode attention there takes one worker per query head up to
+  `GOMAXPROCS` (1.20× and 1.45× on the 1.5B and 0.5B at depth 3,900 on the Ryzen 9 5900XT,
+  [`measurements/ks5a-decode-attn-heads-2026-12-01/README.md`](measurements/ks5a-decode-attn-heads-2026-12-01/README.md)); prefill and arm64 keep 6.
 - **The 16 GB** is why prefill scratch had to be budgeted and then tiled at all (G16/G20): six
   workers × an untiled 8k `scores` buffer is ~1.6 GB on a machine that was already swapping.
   On a 64 GB part the untiled version would simply have worked, and the tiling would read as

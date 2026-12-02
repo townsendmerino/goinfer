@@ -1,0 +1,36 @@
+=== RUN   TestCPURoofline_decodeAttnHeads_logitsBitIdentical
+=== RUN   TestCPURoofline_decodeAttnHeads_logitsBitIdentical/0.5B
+DECODE TIMING (48 tok, gpu=false): forward 11.9 ms | sample 0.06 ms | logitProc 0.07 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.47 ms | MLP 5.44 ms | LM head 2.85 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.50 ms | activation 0.00 ms | down cpuengine.Matmul 1.93 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.09 ms | rope+KV+scores/softmax/AV core 1.16 ms | o cpuengine.Matmul 1.22 ms /token
+DECODE TIMING (48 tok, gpu=false): forward 11.7 ms | sample 0.06 ms | logitProc 0.05 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.27 ms | MLP 5.41 ms | LM head 2.84 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.48 ms | activation 0.00 ms | down cpuengine.Matmul 1.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.14 ms | rope+KV+scores/softmax/AV core 1.17 ms | o cpuengine.Matmul 0.96 ms /token
+    cpu_roofline_ab_test.go:238: one head per worker 0.5B: 48 decode steps x 151936 logits compared, 0 differ
+=== RUN   TestCPURoofline_decodeAttnHeads_logitsBitIdentical/1.5B
+DECODE TIMING (48 tok, gpu=false): forward 26.8 ms | sample 0.06 ms | logitProc 0.12 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.62 ms | MLP 16.00 ms | LM head 4.93 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.64 ms | activation 0.00 ms | down cpuengine.Matmul 5.35 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.95 ms | rope+KV+scores/softmax/AV core 1.86 ms | o cpuengine.Matmul 1.81 ms /token
+DECODE TIMING (48 tok, gpu=false): forward 26.9 ms | sample 0.06 ms | logitProc 0.12 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.57 ms | MLP 16.14 ms | LM head 4.90 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.68 ms | activation 0.00 ms | down cpuengine.Matmul 5.45 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.06 ms | rope+KV+scores/softmax/AV core 1.90 ms | o cpuengine.Matmul 1.62 ms /token
+    cpu_roofline_ab_test.go:238: one head per worker 1.5B: 48 decode steps x 151936 logits compared, 0 differ
+=== RUN   TestCPURoofline_decodeAttnHeads_logitsBitIdentical/7B
+DECODE TIMING (48 tok, gpu=false): forward 97.2 ms | sample 0.06 ms | logitProc 0.22 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 15.24 ms | MLP 70.22 ms | LM head 11.32 ms | residual 0.43 ms /token
+DECODE SPLIT MLP: gate+up matmuls 46.93 ms | activation 0.00 ms | down cpuengine.Matmul 23.27 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 6.59 ms | rope+KV+scores/softmax/AV core 3.44 ms | o cpuengine.Matmul 5.21 ms /token
+DECODE TIMING (48 tok, gpu=false): forward 96.7 ms | sample 0.06 ms | logitProc 0.18 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 14.59 ms | MLP 70.32 ms | LM head 11.31 ms | residual 0.43 ms /token
+DECODE SPLIT MLP: gate+up matmuls 47.02 ms | activation 0.00 ms | down cpuengine.Matmul 23.29 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 6.60 ms | rope+KV+scores/softmax/AV core 2.85 ms | o cpuengine.Matmul 5.14 ms /token
+    cpu_roofline_ab_test.go:238: one head per worker 7B: 48 decode steps x 152064 logits compared, 0 differ
+--- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical (38.37s)
+    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/0.5B (2.60s)
+    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/1.5B (6.74s)
+    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/7B (29.04s)
+PASS
