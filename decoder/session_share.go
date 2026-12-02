@@ -27,7 +27,7 @@ var errCopyLayout = errors.New("decoder: this KV cache layout is not copied betw
 func (c *KVCache) copyPrefixFrom(src *KVCache, n int) error {
 	if n <= 0 || n > src.c.PosN || src.c.LocalAny || c.c.LocalAny || src.c.HasRecurrentState() || c.c.HasRecurrentState() ||
 		src.c.ImgBlocks != nil || src.c.MRopePos != nil || src.c.Deepstack != nil || src.c.ManualPos || c.c.ManualPos ||
-		src.c.Quant != c.c.Quant || src.c.NumLayers != c.c.NumLayers || (src.c.MLALatent == nil) != (c.c.MLALatent == nil) || src.c.KeyTile || c.c.KeyTile {
+		src.c.Quant != c.c.Quant || src.c.NumLayers != c.c.NumLayers || (src.c.MLALatent == nil) != (c.c.MLALatent == nil) || src.c.KeyTile != c.c.KeyTile {
 		return errCopyLayout
 	}
 	c.TruncateTo(0)
@@ -54,7 +54,7 @@ func (c *KVCache) copyPrefixFrom(src *KVCache, n int) error {
 			c.c.ValScale[l] = append(c.c.ValScale[l][:0], src.c.ValScale[l][:n*nKV]...)
 		}
 		if len(src.c.KeysBuf[l]) >= n*st { // f32 rows, which an int8 layer may also keep
-			c.c.KeysBuf[l] = append(c.c.KeysBuf[l][:0], src.c.KeysBuf[l][:n*st]...)
+			c.c.KeysBuf[l] = append(c.c.KeysBuf[l][:0], src.c.KeysBuf[l][:src.c.KeyRowsHeld(n)*st]...) // whole tiles when tiled
 			c.c.ValsBuf[l] = append(c.c.ValsBuf[l][:0], src.c.ValsBuf[l][:n*st]...)
 		}
 	}

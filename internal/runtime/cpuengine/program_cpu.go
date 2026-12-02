@@ -380,7 +380,7 @@ func attendToken(p attentionParams, q, k, v, ctx []float32, cache *Cache, scr *D
 		nKeys := cache.StoredRows(l, kvDim)
 		pool := scr.HeadWorkerPool(nH, 1, nKeys, hd, false, acc64)
 		keyTiles, vals, rs := cache.KeyTiles(l, kvDim)
-		AttendBatchedHeadsTiled(q, ctx, keyTiles, vals[:nKeys*rs], rs, cache, l, pos, p, arch, pool)
+		AttendBatchedHeadsTiled(q, ctx, keyTiles, vals[:nKeys*rs], rs, cache, l, pos, 1, p, arch, acc64, pool)
 	default:
 		cache.Append(l, k, v)
 		nKeys := cache.StoredRows(l, kvDim)

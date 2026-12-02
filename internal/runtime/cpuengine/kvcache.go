@@ -58,7 +58,7 @@ func (c *Cache) MustUntiled(what string) {
 // caller-driven position, one KV width); it declines silently otherwise, and KeyTile reports the outcome. K is re-reserved for
 // capHint rows rounded up to whole tiles, so K and V reach their capacity at the same position and regrow together.
 func (c *Cache) SetKeyTile(a *darch.Architecture, capHint int) {
-	if !a.KVKeyTile || c.Quant != KVQF32 || c.LocalAny || c.MLALatent != nil || c.ManualPos || c.HeadDim == 0 ||
+	if !a.KVKeyTile || !a.KeyTileOK() || c.Quant != KVQF32 || c.LocalAny || c.MLALatent != nil || c.ManualPos || c.HeadDim == 0 ||
 		a.NumKVHeads*a.HeadDim != c.KVDim {
 		return
 	}
@@ -77,12 +77,62 @@ func (c *Cache) KeyTiles(l, kvDim int) (k, v []float32, stride int) {
 	return c.KeysBuf[l], c.ValsBuf[l], c.RowStride(kvDim)
 }
 
+// CompactKeys is global layer l's first n K rows, kvDim wide with no pad, whatever the store's layout: the form the snapshot and the
+// GPU-upload bridge read. A fresh slice unless the store is already compact rows.
+func (c *Cache) CompactKeys(l, n int) []float32 {
+	if !c.KeyTile {
+		return CompactRows(c.KeysBuf[l], n, c.KVDim, c.RowStride(c.KVDim))
+	}
+	const w = attn.KeyTileWidth
+	kvDim, hd, st := c.KVDim, c.HeadDim, c.RowStride(c.KVDim)
+	out := make([]float32, n*kvDim)
+	for s := range n {
+		tile, lane := c.KeysBuf[l][(s/w)*w*st:], s%w
+		for i := range kvDim {
+			h, d := i/hd, i%hd
+			out[s*kvDim+i] = tile[h*hd*w+d*w+lane]
+		}
+	}
+	return out
+}
+
+// KeyRowsHeld is the K rows a store holding n positions keeps: n, or n rounded up to whole tiles when K is tiled.
+func (c *Cache) KeyRowsHeld(n int) int {
+	if !c.KeyTile {
+		return n
+	}
+	return (n + attn.KeyTileWidth - 1) / attn.KeyTileWidth * attn.KeyTileWidth
+}
+
+// SetKeysFromRows stores n compact K rows (kvDim wide) as global layer l's K in the cache's layout: padded rows, or key tiles.
+func (c *Cache) SetKeysFromRows(l int, rows []float32, n int) {
+	st := c.RowStride(c.KVDim)
+	if !c.KeyTile {
+		c.KeysBuf[l] = PadRows(rows, n, c.KVDim, st)
+		return
+	}
+	const w = attn.KeyTileWidth
+	c.KeysBuf[l] = make([]float32, 0, (n+w-1)/w*w*st)
+	for s := range n {
+		if s%w == 0 {
+			c.KeysBuf[l] = growF32(c.KeysBuf[l], w*st)
+		}
+		c.writeKeyTile(l, s, st, rows[s*c.KVDim:(s+1)*c.KVDim])
+	}
+}
+
 // appendKeyTile writes one position's K into its key tile, opening a tile (whole, KeyTileWidth rows of st) when s starts one.
 func (c *Cache) appendKeyTile(layer, s, st int, k []float32) {
 	const w = attn.KeyTileWidth
 	if s%w == 0 {
 		c.KeysBuf[layer] = growF32(c.KeysBuf[layer], w*st)
 	}
+	c.writeKeyTile(layer, s, st, k)
+}
+
+// writeKeyTile writes position s's K row into its (already open) key tile.
+func (c *Cache) writeKeyTile(layer, s, st int, k []float32) {
+	const w = attn.KeyTileWidth
 	hd := c.HeadDim
 	tile := c.KeysBuf[layer][(s/w)*w*st:]
 	lane := s % w
@@ -754,10 +804,9 @@ func (c *Cache) LayerKV(layer int) (k, v []float32, base int) {
 		}
 		return k, v, 0
 	}
-	c.MustUntiled("Cache.LayerKV")
-	if c.RowPad > 0 { // the bridge reads compact rows
+	if c.RowPad > 0 || c.KeyTile { // the bridge reads compact rows
 		n := c.StoredRows(layer, c.KVDim)
-		return CompactRows(c.KeysBuf[layer], n, c.KVDim, c.RowStride(c.KVDim)), CompactRows(c.ValsBuf[layer], n, c.KVDim, c.RowStride(c.KVDim)), 0
+		return c.CompactKeys(layer, n), CompactRows(c.ValsBuf[layer], n, c.KVDim, c.RowStride(c.KVDim)), 0
 	}
 	return c.KeysBuf[layer], c.ValsBuf[layer], 0
 }

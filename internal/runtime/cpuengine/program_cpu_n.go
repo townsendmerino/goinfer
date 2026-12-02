@@ -198,8 +198,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					nKeys := cache.DequantGlobalLayer(l, kvDim, alk, alv)
 					AttendBatchedHeadsP(q, ctx, alk[:nKeys*kvDim], alv[:nKeys*kvDim], 0, cache, l, startPos, K, ap, arch, useAcc64, attnPool)
 				default:
-					keys, vals, rs := cache.LayerRows(l, kvDim)
-					AttendBatchedHeadsKV(q, ctx, keys, vals, nil, nil, rs, 0, cache, l, startPos, K, ap, arch, useAcc64, attnPool)
+					attendGlobalF32(q, ctx, cache, l, kvDim, startPos, K, ap, arch, useAcc64, attnPool)
 				}
 			case opOutGate:
 				gRows := lw.GProj.Rows()
@@ -519,8 +518,16 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 						roundF16InPlace(vb)
 					}
 					c.Append(l, kb, vb)
-					keys, vals, rs := c.LayerRows(l, kvDim)
 					nKeys := c.StoredRows(l, kvDim)
+					if c.KeyTile {
+						pool := c.Scr.HeadWorkerPool(nH, 1, nKeys, hd, false, true)
+						ap := o.Attn
+						ap.Sinks = lw.AttnSinks
+						keyTiles, vals, rs := c.KeyTiles(l, kvDim)
+						AttendBatchedHeadsTiled(row(q, b, qDim), row(ctx, b, qDim), keyTiles, vals[:nKeys*rs], rs, c, l, pos[b], 1, ap, arch, true, pool)
+						continue
+					}
+					keys, vals, rs := c.LayerRows(l, kvDim)
 					if c.Quant.widened() { // f16 or int8: widened into the cache's own scratch, compact
 						lk, lv := c.Scr.LocalBufs(nKeys * kvDim)
 						nKeys = c.DequantGlobalLayer(l, kvDim, lk, lv)

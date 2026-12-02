@@ -570,6 +570,27 @@ func (a *Architecture) KVRowPad(elemBytes int) int {
 	return archparts.KVRowPadElems(kvDim, elemBytes, a.KVRowPadAlign)
 }
 
+// KeyTileOK reports whether a CPU cache of this architecture may store K in key tiles (cpuengine Cache.SetKeyTile): every layer a
+// global attention layer of one KV width, and every attention op the batched acc64 order, whose readers all take tiles. The families
+// KVRowPad declines, and any that reads K through the scalar attention order (Llama 4's chunked layers), keep rows.
+func (a *Architecture) KeyTileOK() bool {
+	if a.MLA != nil || a.Gemma4 != nil || a.Qwen35 != nil || a.LFM2 != nil || a.Granite != nil || a.Nemotron != nil || a.KDA != nil || a.Inkling2 != nil {
+		return false
+	}
+	kvDim := a.NumKVHeads * a.HeadDim
+	for l := range a.NumLayers {
+		if a.RingLayerAt(l) || a.KVDimAt(l) != kvDim {
+			return false
+		}
+		for _, o := range a.AttentionOps(l) {
+			if o.Kind == opAttention && o.Attn.Order != attnBatchedAcc64 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // WeightLayerOf is the first layer whose weights layer i shares: i itself, except on an Inkling 2 loop model, where a later
 // visit of a core layer holds a copy of its first visit's LayerWeights. A sum over the weights counts only layers it returns
 // themselves for.

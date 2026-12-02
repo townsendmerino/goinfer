@@ -77,38 +77,71 @@ func TestKVKeyTile_decodeBitIdentical(t *testing.T) {
 	}
 }
 
-// TestKVKeyTile_otherReadersRefuse checks that a key-tiled cache is refused by the K readers the prototype does not cover: the
-// GPU-upload bridge (LayerKV), a batched prefill into it, and a prefix copy from it.
-func TestKVKeyTile_otherReadersRefuse(t *testing.T) {
+// TestKVKeyTile_everyReaderBitIdentical runs every reader of the CPU KV layout (rowPadCells: decode, batched prefill, prefill then
+// decode, the GPU-upload bridge, rewind then decode, a snapshot round trip, a prefix copy, the multi-sequence walker) with key tiling
+// on and off and holds every cell bit-identical, at f32 (tiled where the family allows it) and f16 (never tiled).
+func TestKVKeyTile_everyReaderBitIdentical(t *testing.T) {
+	want := map[string]bool{"llama4-tiny": false} // chunked attention layers read K in the scalar order: rows
+	for _, fx := range rowPadFixtures {
+		m := f1Load(t, filepath.Join("..", "testdata", fx.dir))
+		f16, f32 := f1Arms(m)
+		for _, arm := range []struct {
+			name string
+			m    *Model
+		}{{"f32", f32}, {"f16", f16}} {
+			ref := keyTileArm(arm.m, false, func() map[string][][]float32 { o, _ := rowPadCells(t, arm.m, fx.n); return o })
+			var pc *KVCache
+			got := keyTileArm(arm.m, true, func() map[string][][]float32 { o, c := rowPadCells(t, arm.m, fx.n); pc = c; return o })
+			wantTiled := arm.name == "f32" && fx.padded
+			if w, ok := want[fx.dir]; ok {
+				wantTiled = wantTiled && w
+			}
+			if pc.c.KeyTile != wantTiled {
+				t.Fatalf("%s %s: the seam-on prefill cache is tiled=%v, want %v", fx.dir, arm.name, pc.c.KeyTile, wantTiled)
+			}
+			for cell, w := range ref {
+				if d := f1Diff(got[cell], w); d != 0 || len(got[cell]) != len(w) {
+					t.Errorf("%s %s (tiled %v) cell %q: %d logits differ", fx.dir, arm.name, pc.c.KeyTile, cell, d)
+				}
+			}
+			for cell := range got {
+				if _, ok := ref[cell]; !ok {
+					t.Errorf("%s %s: cell %q ran only with tiling on", fx.dir, arm.name, cell)
+				}
+			}
+		}
+	}
+}
+
+// TestKVKeyTile_layoutMismatchRefused checks that a prefix copy between a key-tiled and a row cache is refused, and that Keys, which
+// hands out K as rows, refuses a tiled cache (only families that never tile call it).
+func TestKVKeyTile_layoutMismatchRefused(t *testing.T) {
 	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
 	_, _, _, _, _, _, vocab := m.Dims()
 	ids := f1IDs(20, vocab)
-	keyTileArm(m, true, func() struct{} {
+	tiled := keyTileArm(m, true, func() *KVCache {
 		c := m.NewCache(32)
 		for _, id := range ids {
 			if _, err := m.forward(id, c); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if !c.c.KeyTile {
-			t.Fatal("llama-tiny's cache is not key-tiled with the seam on")
-		}
-		mustPanic := func(what string, f func()) {
-			t.Helper()
-			defer func() {
-				if recover() == nil {
-					t.Errorf("%s read a key-tiled cache without refusing", what)
-				}
-			}()
-			f()
-		}
-		mustPanic("LayerKV", func() { c.LayerKV(0) })
-		mustPanic("batched prefill", func() { _, _ = m.forwardN(context.Background(), ids[:4], c) })
-		if err := m.NewCache(32).copyPrefixFrom(c, 10); !errors.Is(err, errCopyLayout) {
-			t.Errorf("copyPrefixFrom from a key-tiled cache: %v, want errCopyLayout", err)
-		}
-		return struct{}{}
+		return c
 	})
+	if !tiled.c.KeyTile {
+		t.Fatal("llama-tiny's cache is not key-tiled with the seam on")
+	}
+	if err := m.NewCache(32).copyPrefixFrom(tiled, 10); !errors.Is(err, errCopyLayout) {
+		t.Errorf("copyPrefixFrom, tiled into rows: %v, want errCopyLayout", err)
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("Keys read a key-tiled cache without refusing")
+			}
+		}()
+		tiled.Keys(0)
+	}()
 }
 
 // TestKVKeyTile_regrowsWithRows checks that a key-tiled cache regrows at the same positions as a row cache: K is reserved in whole
@@ -143,5 +176,35 @@ func TestKVKeyTile_regrowsWithRows(t *testing.T) {
 	}
 	if len(rows) == 0 || !slices.Equal(tiles, rows) {
 		t.Fatalf("regrow positions: %v with K tiled, %v in rows; want equal and nonempty", tiles, rows)
+	}
+}
+
+// TestKVKeyTile_fastPrefillBitIdentical holds the f32 fast-attention prefill bit-identical with K tiled and in rows: a prompt past
+// FastAttnMinPrompt, with the fused schedule on and off, so both of kvAttend.gatherKV's K gathers read the tiles.
+func TestKVKeyTile_fastPrefillBitIdentical(t *testing.T) {
+	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
+	_, _, _, _, _, _, vocab := m.Dims()
+	ids := f1IDs(cpuengine.FastAttnMinPrompt+40, vocab)
+	setKnob(t, m, knobCPUFastAttention, "1")
+	for _, fused := range []string{"1", "0"} {
+		setKnob(t, m, knobFusedAttention, fused)
+		prefill := func(on bool) ([]float32, bool) {
+			return keyTileArm(m, on, func() []float32 {
+				c := m.NewCache(len(ids) + 8)
+				h, err := m.forwardLayersN(context.Background(), ids, c, true) // fastAttn: the f32 batched attention
+				if err != nil {
+					t.Fatal(err)
+				}
+				if c.c.KeyTile != on {
+					t.Fatalf("fused=%s: tiled=%v with the seam %v", fused, c.c.KeyTile, on)
+				}
+				return slices.Clone(h)
+			}), on
+		}
+		ref, _ := prefill(false)
+		got, _ := prefill(true)
+		if d := f1Diff([][]float32{got}, [][]float32{ref}); d != 0 || len(got) != len(ref) {
+			t.Errorf("fused=%s: %d hidden values differ between tiled and row K", fused, d)
+		}
 	}
 }

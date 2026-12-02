@@ -280,11 +280,22 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	attendBatchedHeads(q, ctx, keys, vals, keysH, valsH, nil, rowStride, base, cache, layer, startPos, K, ap, arch, useAcc64, pool)
 }
 
-// AttendBatchedHeadsTiled is single-token acc64 decode attention over a key-tiled K (Cache.KeyTiles: whole tiles, attn.KeyTileWidth
-// rows of rowStride apart) and V rows rowStride apart; the scores are bit-identical to AttendBatchedHeadsKV's over the same keys in
-// rows (attn.MatmulQKAcc64Tiled). The grouped kernels, which read rows, are not taken.
-func AttendBatchedHeadsTiled(q, ctx, keyTiles, vals []float32, rowStride int, cache *Cache, layer, startPos int, ap attentionParams, arch *darch.Architecture, pool []HeadWorkerScratch) {
-	attendBatchedHeads(q, ctx, nil, vals, nil, nil, keyTiles, rowStride, 0, cache, layer, startPos, 1, ap, arch, true, pool)
+// attendGlobalF32 attends K query rows over an f32 global layer's stored K and V, in rows or in key tiles as the cache stores them.
+func attendGlobalF32(q, ctx []float32, cache *Cache, l, kvDim, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
+	if cache.KeyTile {
+		keyTiles, vals, rs := cache.KeyTiles(l, kvDim)
+		AttendBatchedHeadsTiled(q, ctx, keyTiles, vals, rs, cache, l, startPos, K, ap, arch, useAcc64, pool)
+		return
+	}
+	keys, vals, rs := cache.LayerRows(l, kvDim)
+	AttendBatchedHeadsKV(q, ctx, keys, vals, nil, nil, rs, 0, cache, l, startPos, K, ap, arch, useAcc64, pool)
+}
+
+// AttendBatchedHeadsTiled is AttendBatchedHeadsKV over a key-tiled K (Cache.KeyTiles: whole tiles, attn.KeyTileWidth rows of
+// rowStride apart) and V rows rowStride apart, with base 0; the result is bit-identical to AttendBatchedHeadsKV's over the same keys
+// in rows (attn.MatmulQKAcc64Tiled, and the f32 path's gather reads the tiles). The grouped kernels, which read rows, are not taken.
+func AttendBatchedHeadsTiled(q, ctx, keyTiles, vals []float32, rowStride int, cache *Cache, layer, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
+	attendBatchedHeads(q, ctx, nil, vals, nil, nil, keyTiles, rowStride, 0, cache, layer, startPos, K, ap, arch, useAcc64, pool)
 }
 
 func attendBatchedHeads(q, ctx, keys, vals []float32, keysH, valsH []uint16, keyTiles []float32, rowStride, base int, cache *Cache, layer, startPos, K int, ap attentionParams, arch *darch.Architecture, useAcc64 bool, pool []HeadWorkerScratch) {
@@ -306,12 +317,7 @@ func attendBatchedHeads(q, ctx, keys, vals []float32, keysH, valsH []uint16, key
 		a.nKeys = len(valsH) / a.rs
 		cache.F16InPlaceReads++
 	}
-	if keyTiles != nil {
-		if K != 1 || !useAcc64 {
-			panic("decoder: a key-tiled K is read only by single-token acc64 decode")
-		}
-		a.keyTiles = keyTiles
-	}
+	a.keyTiles = keyTiles
 	if arch.HasAttnSinks() && ap.Sinks == nil {
 		panic(fmt.Sprintf("decoder: layer %d: attention without its sinks (the caller built attentionParams without LayerWeights.AttnSinks)", layer))
 	}
@@ -546,8 +552,10 @@ func (a *kvAttend) oneHead(qhead int, ws *HeadWorkerScratch, mm func(a, b, dst [
 		// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
 		// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
 		// (TestAttendStrided_matchesGatherReference checks it at this stride).
-		if a.keyTiles != nil { // kt == 1: AttendBatchedHeadsTiled admits single-token decode only; avAcc is free until AV below
-			attn.MatmulQKAcc64Tiled(qh[:hd], a.keyTiles[kvh*hd*attn.KeyTileWidth:], scores[:nKeys], avAcc[:hd], hd, nKeys, attn.KeyTileWidth*a.rs)
+		if a.keyTiles != nil && a.useAcc64 { // one query row at a time, MatmulQKAcc64's per-row arithmetic; avAcc is free until AV below
+			for i := range kt {
+				attn.MatmulQKAcc64Tiled(qh[i*hd:i*hd+hd], a.keyTiles[kvh*hd*attn.KeyTileWidth:], scores[i*nKeys:i*nKeys+nKeys], avAcc[:hd], hd, nKeys, attn.KeyTileWidth*a.rs)
+			}
 		} else if a.f16 {
 			attn.MatmulQKAcc64F16(qh[:kt*hd], a.keysH, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
 		} else if a.useAcc64 {
@@ -705,6 +713,19 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	atomic.AddInt64(&AttnGroupedRuns, int64(nKV))
 }
 
+// gatherKeyTiles fills kh ([nKeys, hd]) with KV head kvh's keys read from the key tiles: the same values gatherKV copies from rows.
+func (a *kvAttend) gatherKeyTiles(kh []float32, kvh int) {
+	const w = attn.KeyTileWidth
+	hd, ts := a.hd, w*a.rs
+	for s := range a.nKeys {
+		blk := a.keyTiles[(s/w)*ts+kvh*hd*w+s%w:]
+		row := kh[s*hd : s*hd+hd]
+		for d := range row {
+			row[d] = blk[d*w]
+		}
+	}
+}
+
 // gatherKV fills ws's kh/vt for one kv head on the f32 path. It is a pure function of (keys, vals, kvh), so two workers gathering
 // the same kvh into their own buffers produce identical bytes, which is why f32Heads's serial and fan-out arms are bit-identical,
 // not merely close (TestAttendF32Fanout_bitIdentical).
@@ -713,6 +734,10 @@ func (a *kvAttend) gatherKV(ws *HeadWorkerScratch, kvh int) {
 	// The fused schedule needs V block-major (a key-range slice of the [hd, nKeys]
 	// layout is not contiguous), so the layout is chosen here at gather time rather
 	// than re-transposed per block.
+	if a.keyTiles != nil {
+		keys = vals // the gathers below fill KH from V rows; gatherKeyTiles then overwrites KH from the tiles
+		defer a.gatherKeyTiles(ws.KH, kvh)
+	}
 	if a.fusedOK && ws.Fused != nil {
 		gatherKVFused(ws.KH, ws.Fused.vBlk, keys, vals, kvh, hd, rs, nKeys)
 		return
