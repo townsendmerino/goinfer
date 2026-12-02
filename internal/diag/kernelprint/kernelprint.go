@@ -750,6 +750,26 @@ var suite = []kernel{
 			}
 		}
 	}},
+	{"linalg.SoftmaxExpAcc64", func(s *sink, g *gen) {
+		// Rows under four scores take the scalar loop, the rest the vector kernel. A masked tail (-Inf) and a score far under
+		// the maximum, whose exp is zero, make it hand a block to math.Exp.
+		for _, n := range []int{1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 33, 64, 100, 513, 1000} {
+			for kind := range 3 {
+				row := g.vec(n, 8)
+				switch kind {
+				case 1:
+					for j := n/2 + 1; j < n; j++ {
+						row[j] = float32(math.Inf(-1))
+					}
+				case 2:
+					row[n/2] = -800
+				}
+				sum := attn.SoftmaxExpAcc64(row, float64(slices.Max(row)))
+				s.tag("smexp", n, kind, int(math.Float64bits(sum)))
+				s.f32(row)
+			}
+		}
+	}},
 	{"linalg.SoftmaxRowContractInto", func(s *sink, g *gen) {
 		for _, n := range []int{1, 2, 3, 4, 7, 8, 15, 16, 17, 31, 32, 33, 64, 100, 511, 512, 513, 1000} {
 			for masked := range 2 {
