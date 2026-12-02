@@ -30,6 +30,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/townsendmerino/aikit v1.82.0 h1:Cb580R9JfpuCfb16YTf0i5ELr2u1poH3O3JLprD7NYI=
 github.com/townsendmerino/aikit v1.82.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
+github.com/townsendmerino/aikit v1.83.0 h1:DB7v0Vy9Sy1GWtYMG71OkzQN8Hm0qvD6KAim2nCHxjA=
+github.com/townsendmerino/aikit v1.83.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
 github.com/townsendmerino/goinfer v0.26.0 h1:l2kDTtaVSLSu9FUIE9/6lIvMhRRSvmqdfrhYHYTC9BU=
 github.com/townsendmerino/goinfer v0.26.0/go.mod h1:cmPBzRKu4MExhhP2r+pDM612Sg8fXp/9B1C4QdkJyEU=
 github.com/townsendmerino/goinfer/backend/webgpu v0.26.0 h1:5HH5eGNbEsv06wGBUhNwU7OHk2luYi15kLnPLlEsyI8=
