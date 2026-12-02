@@ -1,8 +1,8 @@
 {
  "meta": {
   "model_id": "testdata/ministral3-tiny (seeded Ministral3ForCausalLM)",
-  "note": "tiny Ministral3ForCausalLM forward oracle; HF float32, next-token logits at the last position, prompt deliberately longer than original_max_position_embeddings so the attn-temp scale is exercised. ids are raw token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol; full cosine in the gitignored ministral3_forward_full.json. Regenerate: pin_ministral3_tiny.py",
-  "dtype": "float32",
+  "note": "tiny Ministral3ForCausalLM, next-token logits at the last position, prompt deliberately longer than original_max_position_embeddings so the attn-temp scale is exercised. ids are raw token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
+  "dtype": "float64",
   "prompt": "",
   "config": {
    "vocab_size": 512,

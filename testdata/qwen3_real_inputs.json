@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "Qwen3-1.7B f32 reference",
+  "note": "Qwen3-1.7B. float64 reference logits from refforward v0.6.0 (go generate -tags realckpt -run refforward ./decoder/). refforward's anchor for this checkpoint is HF's float32 output (its docs/anchors.md).",
   "prompt": "The capital of France is",
   "prompt_ids": [
    785,

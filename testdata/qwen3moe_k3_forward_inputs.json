@@ -1,8 +1,8 @@
 {
  "meta": {
   "model_id": "testdata/qwen3moe-tiny (seeded Qwen3MoeForCausalLM)",
-  "note": "tiny Qwen3MoeForCausalLM forward oracle; HF float32, next-token logits at the last position. ids are raw token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol; full cosine in the gitignored qwen3moe_forward_full.json. Regenerate: pin_qwen3moe_tiny.py",
-  "dtype": "float32",
+  "note": "tiny Qwen3MoeForCausalLM (top-3), next-token logits at the last position. ids are raw token ids (the Go test is tokenizer-independent). argmax must match; top_k/sample to small tol. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
+  "dtype": "float64",
   "prompt": "",
   "config": {
    "vocab_size": 512,

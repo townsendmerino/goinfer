@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random LagunaForCausalLM (m1), text forward; CPU fp32; reference module from poolside/Laguna-XS-2.1",
+  "note": "tiny-random LagunaForCausalLM (m1), text forward; checkpoint built with the reference module from poolside/Laguna-XS-2.1. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "model_type": "laguna",
    "vocab_size": 256,

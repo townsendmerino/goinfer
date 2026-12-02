@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random LlamaForCausalLM with rope_scaling dynamic, saved as model_type internlm3; CPU fp32. Gates the dynamic-NTK-is-in-window-identity reading.",
+  "note": "tiny-random LlamaForCausalLM with rope_scaling dynamic, saved as model_type internlm3; gates the dynamic-NTK-is-in-window-identity reading. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "vocab_size": 256,
    "hidden_size": 64,
