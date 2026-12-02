@@ -238,8 +238,7 @@ testdata/gpt2
 testdata/llama3-tokenizer
 testdata/mellum2-tokenizer
 testdata/gemma4-dense-scaled-*/
-# generated tiny vision-language parity checkpoints (scripts/pin_siglip_vision.py,
-# scripts/pin_gemma3_vl_tiny.py) — regenerated locally; the *_golden.json stay tracked.
+# generated tiny vision-language parity checkpoints (scripts/pin_siglip_vision.py) — regenerated locally; the *_golden.json stay tracked.
 testdata/qwen3vl-tiny/
 testdata/gemma4-vl-tiny/
 testdata/gemma4-vl-bidir-tiny/

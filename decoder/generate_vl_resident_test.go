@@ -33,7 +33,7 @@ func loadGemma3VLTiny(t *testing.T) (*Model, gemma3VLGolden) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no checkpoint — run scripts/pin_gemma3_vl_tiny.py")
+		t.Skip("no checkpoint — restore the committed fixture (refforward's docs/anchors.md names its pin script)")
 	}
 	var g gemma3VLGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

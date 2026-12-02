@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert the tiny Gemma 1 / Gemma 2 checkpoints (scripts/pin_gemma_tiny.py) to F32 GGUFs, for the GGUF loader gate.
+"""Convert the tiny Gemma 1 / Gemma 2 checkpoints (testdata/) to F32 GGUFs, for the GGUF loader gate.
 
     ~/.venv-peft/bin/python scripts/pin_gemma_tiny_gguf.py   ->  testdata/gemma1-tiny.gguf, testdata/gemma2-hd-tiny.gguf
 

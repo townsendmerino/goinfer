@@ -26,7 +26,7 @@ func TestGenerateVL_streams(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no checkpoint — run scripts/pin_gemma3_vl_tiny.py")
+		t.Skip("no checkpoint — restore the committed fixture (refforward's docs/anchors.md names its pin script)")
 	}
 	var g struct {
 		InputIDs        []int     `json:"input_ids"`

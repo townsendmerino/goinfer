@@ -85,7 +85,8 @@ func TestWindowedKV_expertCacheGetsTheGrant(t *testing.T) {
 	}
 
 	// A routed fixture with windowed layers: the hold-back is the cache's minimum, and the cache is still allocated after the grant.
-	// gemma4-moe-kv-tiny32 is gemma4-moe-kv-tiny at moe_intermediate_size 32 (scripts/pin_gemma4_moe_kv_forward.py, PIN_MOE_INTER), the
+	// gemma4-moe-kv-tiny32 is gemma4-moe-kv-tiny at moe_intermediate_size 32 (its pin script, named in refforward's docs/anchors.md,
+	// run with PIN_MOE_INTER=32 PIN_INTER=64 PIN_CKPT=testdata/gemma4-moe-kv-tiny32 PIN_OUT=<scratch>/golden.json), the
 	// width CUDA's int4 MoE needs; the 16-wide original declines residency.
 	t.Run("routed experts", func(t *testing.T) {
 		_, mr := loadResident(t, "gemma4-moe-kv-tiny32", decoder.Options{ResidentWindowedKV: true, MoECacheExperts: true})
