@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "..", "testdata", "qwen25vl_vision_golden.json")
 CKPT = os.path.join(HERE, "..", "testdata", "qwen25vl-vision-tiny")
 
-# Mirrors goinfer's tiny fixture (scripts/pin_qwen25vl_tiny.py): a 2-block ViT, one
+# Mirrors goinfer's tiny fixture (the qwen25vl_tiny pin script (refforward's docs/anchors.md)): a 2-block ViT, one
 # windowed + one full-attention block (fullatt_block_indexes=[1]), merge size 2.
 TEXT = dict(
     vocab_size=300, hidden_size=64, intermediate_size=128, num_hidden_layers=2,

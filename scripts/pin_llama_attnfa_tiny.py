@@ -7,7 +7,7 @@ head_dim EXACTLY 128, GQA with nKV>0. Every other committed Metal snapshot-golde
 docs/completed/red-october.md) -- has never been covered by TestMetalSnapshotGolden, the suite's
 only bit-exact (not cosine/tolerance) reference. This fixture closes that gap.
 
-Deliberately plain, same reasoning as pin_llama_tiny.py: the point is to isolate the ONE
+Deliberately plain, same reasoning as the llama_tiny pin script (refforward's docs/anchors.md): the point is to isolate the ONE
 property (head_dim==128) the other fixtures lack, not to add a second exotic geometry.
 
     python3 scripts/pin_llama_attnfa_tiny.py

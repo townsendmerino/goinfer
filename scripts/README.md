@@ -83,7 +83,7 @@ compares goinfer's own forward pass against. They are the project's per-architec
 fixtures — one per family, sometimes several per family (dense/MoE/vision/tiny/real variants).
 
 Two shapes, distinguishable by name:
-- **`_tiny` variants** (e.g. `pin_deepseek_tiny.py`, `pin_glm_tiny.py`) construct a small
+- **`_tiny` variants** (e.g. `pin_deepseek_tiny.py`) construct a small
   random-weight checkpoint from scratch with a hand-picked minimal config that still exercises
   every structurally interesting code path (MLA, MoE routing, sliding-window attention, ...).
   Fast, offline, safe for CI — both the synthetic checkpoint and its golden are committed to

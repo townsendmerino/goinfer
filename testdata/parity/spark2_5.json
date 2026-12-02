@@ -7,7 +7,6 @@
   "own": [
     "decoder/spark25_test.go",
     "decoder/spark25_real_test.go",
-    "scripts/pin_spark2_5_tiny.py",
     "scripts/pin_spark2_5_real.py",
     "internal/runtime/families/arch_spark2_5.go"
   ],

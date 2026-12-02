@@ -1,0 +1,46 @@
+{
+ "meta": {
+  "note": "tiny-random LlamaForCausalLM with rope_scaling dynamic, saved as model_type internlm3; CPU fp32. Gates the dynamic-NTK-is-in-window-identity reading.",
+  "config": {
+   "vocab_size": 256,
+   "hidden_size": 64,
+   "intermediate_size": 128,
+   "num_hidden_layers": 3,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 16,
+   "max_position_embeddings": 128,
+   "rms_norm_eps": 1e-05,
+   "rope_theta": 50000000.0,
+   "attention_bias": false,
+   "mlp_bias": false,
+   "tie_word_embeddings": false,
+   "hidden_act": "silu",
+   "rope_scaling": {
+    "rope_type": "dynamic",
+    "factor": 6.0,
+    "rope_theta": 50000000.0
+   }
+  },
+  "prompt_ids": [
+   2,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88
+  ],
+  "n_new": 6
+ },
+ "key_order": [
+  "note",
+  "config",
+  "prompt_ids",
+  "n_new",
+  "argmax",
+  "last_logits",
+  "continuation_ids"
+ ]
+}

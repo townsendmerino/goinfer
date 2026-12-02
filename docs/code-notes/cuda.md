@@ -3501,7 +3501,7 @@ TestCohereResidentSmokeCUDA and TestCohere2ResidentSmokeCUDA are G5's last row
 (docs/completed/task-gpu-paths-2026-09.md) smoke gates on CUDA — the Metal twin
 (backend/metal/cohere_resident_smoke_test.go) explains why this is deliberately a smoke check
 (admission + no NaN) rather than a resident-vs-CPU cosine floor: testdata/cohere-tiny and
-testdata/cohere2-tiny are both "tiny-random" (scripts/pin_cohere_tiny.py), the same
+testdata/cohere2-tiny are both "tiny-random" (the cohere_tiny pin script (refforward's docs/anchors.md)), the same
 seeded/synthetic class as every other G5 fixture, and FeatParallelBlock is a pure sequencing
 change (reuse segA's r.aq/r.aSc as the MLP's input instead of re-normalizing the post-attention
 residual) with no new numerical formula to isolate a floor against — quantizing the same shared

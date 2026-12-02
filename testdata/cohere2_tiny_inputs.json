@@ -1,0 +1,49 @@
+{
+ "meta": {
+  "prompt": "",
+  "prompt_ids": [
+   3,
+   141,
+   7,
+   88,
+   219,
+   14,
+   66,
+   190,
+   42,
+   5,
+   133,
+   201,
+   17,
+   250,
+   99,
+   60,
+   31,
+   178,
+   4,
+   122,
+   233,
+   9,
+   71,
+   164
+  ],
+  "sliding_window": 8,
+  "layer_types": [
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention"
+  ]
+ },
+ "key_order": [
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "sliding_window",
+  "layer_types",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}
