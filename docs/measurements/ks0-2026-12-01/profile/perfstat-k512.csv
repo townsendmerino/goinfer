@@ -1,0 +1,15 @@
+# started on Tue Dec  1 09:47:16 2026
+
+220822070860,,cycles,36758215825,38.00,,
+360565571541,,instructions,36736468271,38.00,,
+23203431154,,cache-references,36702762648,38.00,,
+5278413700,,cache-misses,36677761606,38.00,,
+11838418745,,L1-dcache-load-misses,36716180738,38.00,,
+605458225,,l2_cache_req_stat.ls_rd_blk_c,36773941479,38.00,,
+11118001811,,l2_cache_req_stat.ic_dc_hit_in_l2,36810666847,38.00,,
+5239994053,,l2_cache_req_stat.ic_dc_miss_in_l2,36855100850,38.00,,
+1081068983,,ls_dmnd_fills_from_sys.lcl_l2,36873183161,38.00,,
+138668008,,ls_dmnd_fills_from_sys.int_cache,36880280041,38.00,,
+7059569,,ls_dmnd_fills_from_sys.ext_cache_local,36864831817,38.00,,
+0,,ls_dmnd_fills_from_sys.ext_cache_remote,36864460345,38.00,,
+12451825,,ls_dmnd_fills_from_sys.mem_io_local,36808626077,38.00,,

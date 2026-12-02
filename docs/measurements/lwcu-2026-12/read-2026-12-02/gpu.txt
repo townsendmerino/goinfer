@@ -1,0 +1,2 @@
+name, driver_version, memory.used [MiB], memory.total [MiB], compute_mode
+NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 483 MiB, 8192 MiB, Default

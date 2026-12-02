@@ -1,6 +1,9 @@
 package cpuengine
 
 import (
+	"runtime"
+	"sync/atomic"
+
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
@@ -248,6 +251,27 @@ func SerialMMWorkspace() *linalg.Workspace {
 // class of work (docs/measurements/mac-cpu-decode-vs-ollama-2026-08-22.md).
 const MaxAttnWorkers = 6
 
+// attnWorkerCap is the head-parallel fan-out cap in force: MaxAttnWorkers, unless a test hook (SetAttnWorkerCapForTest) sets
+// another before the process-wide pool is built. Prefill's per-worker scratch budget is sized by it.
+var attnWorkerCap = MaxAttnWorkers
+
+// decodeAttnCapOverride, when positive, replaces decodeAttnWorkerCap's default (a test hook; 0 is the default).
+var decodeAttnCapOverride atomic.Int32
+
+// decodeAttnWorkerCap caps the per-head decode (K = 1) fan-out of DecodeScratch.HeadWorkerPool. Where
+// DecodeAttnOneHeadPerWorker is on it is GOMAXPROCS, never below attnWorkerCap, so a model gets one worker per head; else
+// attnWorkerCap. Prefill keeps attnWorkerCap. Every head is still computed whole by one worker, so no number changes.
+// The measurement is goinfer docs/measurements/ks0-2026-12-01/README.md, "The attention fan-out cap".
+func decodeAttnWorkerCap() int {
+	if n := decodeAttnCapOverride.Load(); n > 0 {
+		return int(n)
+	}
+	if DecodeAttnOneHeadPerWorker {
+		return max(runtime.GOMAXPROCS(0), attnWorkerCap)
+	}
+	return attnWorkerCap
+}
+
 // AttnScoreTileBytes is the per-slot budget for the `scores` buffer, which sets the query-row tile. scores is tile*nKeys floats,
 // so pinning its bytes makes a slot's cost linear in nKeys rather than quadratic in prompt length, which is what lets the pool
 // keep fanning out on a long prompt. 8 MiB is comfortably L2/SLC-resident on the machines this runs on and leaves the tile large
@@ -285,7 +309,7 @@ func PrefillAttnWorkers(K, nKeys, hd, nH int) int { return PrefillAttnWorkersK(n
 // PrefillAttnWorkersK is prefillAttnWorkers reading the given model's knobs (nil = the live environment).
 func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 	if n, ok := knobPositiveInt(k, KnobPrefillWorkers); ok {
-		return min(n, MaxAttnWorkers)
+		return min(n, attnWorkerCap)
 	}
 	if nH < 1 {
 		return 1
@@ -306,15 +330,15 @@ func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 		return 1
 	}
 	n := PrefillAttnScratchBudget / perSlot
-	return max(1, min(n, min(MaxAttnWorkers, nH)))
+	return max(1, min(n, min(attnWorkerCap, nH)))
 }
 
 // HeadWorkerPool returns n (capped at MaxAttnWorkers) independent per-head scratch sets sized for this call's K/nKeys/hd, growing
 // each slot's backing arrays once as decode extends (grow-only, per slot), so concurrent per-head workers never share mutable
 // scratch.
 func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 bool) []HeadWorkerScratch {
-	if n > MaxAttnWorkers {
-		n = MaxAttnWorkers
+	if c := decodeAttnWorkerCap(); n > c {
+		n = c
 	}
 	if n < 1 {
 		n = 1
@@ -360,13 +384,16 @@ func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 
 			g := max(2*cap(p.Scores), c)
 			p.Scores = make([]float32, g)
 		}
-		if c := K * nKeys * AttnGroupedNEONSize; cap(p.GroupScores) < c {
-			g := max(2*cap(p.GroupScores), c)
-			p.GroupScores = make([]float32, g)
-		}
-		if c := K * hd * AttnGroupedNEONSize; cap(p.GroupCtx) < c {
-			p.GroupCtx = make([]float32, c)
-			p.GroupAvAcc = make([]float64, c)
+		// The grouped scratch serves only the grouped kernels, which run where AttnGroupedKernels is on.
+		if AttnGroupedKernels {
+			if c := K * nKeys * AttnGroupedNEONSize; cap(p.GroupScores) < c {
+				g := max(2*cap(p.GroupScores), c)
+				p.GroupScores = make([]float32, g)
+			}
+			if c := K * hd * AttnGroupedNEONSize; cap(p.GroupCtx) < c {
+				p.GroupCtx = make([]float32, c)
+				p.GroupAvAcc = make([]float64, c)
+			}
 		}
 		// groupScoresCombined (Arm B) is grown lazily inside
 		// kvAttend.groupedLayer itself instead of here: its size depends on nKV,
@@ -380,7 +407,7 @@ func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 
 // headScoresPool is HeadWorkerPool for the per-head scalar attention (attendSinksToken, attendQueryP): n slots (capped at
 // MaxAttnWorkers) whose scores are nKeys long. It grows nothing else, so the score buffers are all it adds.
 func (s *DecodeScratch) headScoresPool(n, nKeys int) []HeadWorkerScratch {
-	n = min(max(n, 1), MaxAttnWorkers)
+	n = min(max(n, 1), attnWorkerCap)
 	if len(s.HeadPool) < n {
 		grown := make([]HeadWorkerScratch, n)
 		copy(grown, s.HeadPool)
@@ -414,8 +441,8 @@ func NewHeadWorkerPool(n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch 
 
 // NewHeadWorkerPoolK is NewHeadWorkerPool reading the given model's knobs (nil = the live environment).
 func newHeadWorkerPoolK(k KnobSource, n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch {
-	if n > MaxAttnWorkers {
-		n = MaxAttnWorkers
+	if n > attnWorkerCap {
+		n = attnWorkerCap
 	}
 	if n < 1 {
 		n = 1

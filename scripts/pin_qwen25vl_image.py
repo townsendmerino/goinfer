@@ -2,7 +2,7 @@
 """Pin the IMAGE->logits path of the tiny Qwen2.5-VL checkpoint — the P5 end-to-end
 gate (ViT + patch merger + embedding interleaving + m-RoPE 3D positions).
 
-Loads the SAME tiny checkpoint pin_qwen25vl_tiny.py saved (testdata/qwen25vl-tiny),
+Loads the SAME tiny checkpoint the qwen25vl_tiny pin script (refforward's docs/anchors.md) saved (testdata/qwen25vl-tiny),
 builds an input with a <vision_start> + <image>*N run + pixel_values + grid_thw, and
 dumps stage-isolated goldens:
   - image_features: the visual model output (ViT -> windowed attn -> merger), the
@@ -35,7 +35,7 @@ OUT = os.path.join(HERE, "..", "testdata", "qwen25vl_tiny_image_golden.json")
 
 def main():
     if not os.path.isdir(CKPT):
-        raise SystemExit(f"{CKPT} missing — run scripts/pin_qwen25vl_tiny.py first")
+        raise SystemExit(f"{CKPT} missing — run the qwen25vl_tiny pin script (refforward's docs/anchors.md) first")
     torch.manual_seed(0)
     model = Qwen2_5_VLForConditionalGeneration.from_pretrained(CKPT, torch_dtype=torch.float32).eval()
     vcfg = model.config.vision_config

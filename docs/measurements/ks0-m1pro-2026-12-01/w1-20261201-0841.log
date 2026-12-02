@@ -1,0 +1,6 @@
+W1 start 08:41:49 PST / 16:41:49 UTC
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+GATE a1 08:46:53 VOID busy=15.1% waited=304s ac=True thermwarn=False loadavg={ 2.27 2.95 3.96 }
+W1 a1 VOID

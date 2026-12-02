@@ -29,7 +29,7 @@ func TestQwen25VL_e2eChain(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_qwen25vl_tiny.py")
+		t.Skipf("no checkpoint — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)")
 	}
 	var g struct {
 		InputIDs     []int     `json:"input_ids"`
@@ -100,7 +100,7 @@ func TestQwen25VL_imageParity(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_qwen25vl_tiny.py")
+		t.Skipf("no checkpoint — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)")
 	}
 	var g struct {
 		InputIDs      []int     `json:"input_ids"`
@@ -220,7 +220,7 @@ func TestQwen25VL_generate(t *testing.T) {
 }
 
 // TestQwen25VL_textParity loads the tiny Qwen2.5-VL checkpoint (scripts/
-// pin_qwen25vl_tiny.py) through goinfer's loader + forward and asserts the
+// the qwen25vl_tiny pin script (refforward's docs/anchors.md)) through goinfer's loader + forward and asserts the
 // TEXT-ONLY path matches the HF golden — the P5 invariant: a Qwen2.5-VL
 // checkpoint's text decoder (vision tower / merger ignored) loads and runs exactly
 // like a Qwen2, since m-RoPE degenerates to scalar RoPE when the 3 position
@@ -228,7 +228,7 @@ func TestQwen25VL_generate(t *testing.T) {
 // image seam (m-RoPE 3D positions + the ViT) in later increments.
 func TestQwen25VL_textParity(t *testing.T) {
 	textParity{
-		golden: "../testdata/qwen25vl_tiny_text_golden.json", ckpt: "../testdata/qwen25vl-tiny", pin: "scripts/pin_qwen25vl_tiny.py",
+		golden: "../testdata/qwen25vl_tiny_text_golden.json", ckpt: "../testdata/qwen25vl-tiny", pin: "the qwen25vl_tiny pin script (refforward's docs/anchors.md)",
 		label: "qwen2.5-VL text parity",
 	}.run(t)
 }

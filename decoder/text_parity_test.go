@@ -18,7 +18,7 @@ import (
 // m.forward, and through Generate when generate is set. A missing golden or fixture skips, naming the script that makes it.
 type textParity struct {
 	golden, ckpt string
-	pin          string                          // the script that makes them
+	pin          string                          // the script that built the checkpoint
 	label        string                          // what the log line calls this check
 	check        func(t *testing.T, m *Model)    // what the fixture must have resolved to, before any forward
 	row          func(t *testing.T, cos float64) // the manifest row, after the forward's checks
@@ -29,13 +29,13 @@ func (c textParity) run(t *testing.T) {
 	t.Helper()
 	raw, err := os.ReadFile(c.golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run %s", c.pin)
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(c.ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture at %s — run %s", c.ckpt, c.pin)
+		t.Skipf("no fixture at %s — it is built by %s", c.ckpt, c.pin)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

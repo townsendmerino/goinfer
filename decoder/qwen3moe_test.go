@@ -21,7 +21,7 @@ import (
 //
 // Regenerate (seeded tiny Qwen3MoeForCausalLM checkpoint + golden, both reproducible):
 //
-//	~/.venv-nemotron3/bin/python scripts/pin_qwen3moe_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	qwen3MoeModelDir        = "../testdata/qwen3moe-tiny"
 	qwen3MoeForwardGolden   = "../testdata/qwen3moe_forward_golden.json"
@@ -34,7 +34,7 @@ func TestQwen3Moe_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(qwen3MoeForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Qwen3-MoE golden at %s — regenerate with scripts/pin_qwen3moe_tiny.py", qwen3MoeForwardGolden)
+		t.Skipf("no Qwen3-MoE golden at %s — regenerate with go generate -run refforward ./decoder/", qwen3MoeForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -44,7 +44,7 @@ func TestQwen3Moe_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	if _, err := os.Stat(qwen3MoeModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Qwen3-MoE checkpoint at %s — regenerate with scripts/pin_qwen3moe_tiny.py", qwen3MoeModelDir)
+		t.Skipf("no Qwen3-MoE checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", qwen3MoeModelDir)
 	}
 
 	m, err := Load(qwen3MoeModelDir, Options{})

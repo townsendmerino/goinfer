@@ -192,7 +192,7 @@ func newAttnWorkerPool(n int) *attnWorkerPool {
 // globalAttnWorkerPool is process-wide, not per-Model: total attention fan-out parallelism is bounded by MaxAttnWorkers across
 // every concurrent request, the same oversubscription discipline applied within one call.
 var globalAttnWorkerPool = sync.OnceValue(func() *attnWorkerPool {
-	return newAttnWorkerPool(MaxAttnWorkers)
+	return newAttnWorkerPool(attnWorkerCap)
 })
 
 // runSplitAligned fans work over the independent-output range [0,n) into up to `workers` contiguous, non-overlapping slices, each
@@ -443,12 +443,7 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 		}
 	}
 	maxS = a.sinkMax(qh, maxS)
-	var sum float64
-	for s, v := range active {
-		e := math.Exp(float64(v) - maxS)
-		active[s] = float32(e)
-		sum += e
-	}
+	sum := attn.SoftmaxExpAcc64(active, maxS) // exp(v - maxS) in place, summed in order: math.Exp's own arithmetic, four lanes at once
 	sum = a.sinkSum(qh, maxS, sum)
 	inv := 1.0 / sum
 	clear(rowS[:loP])
@@ -660,7 +655,7 @@ func (a *kvAttend) runHeadRange(ws *HeadWorkerScratch, h0, h1 int) {
 // The softmax phase must stay split: see the note on it below.
 func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	nKV, group, hd, nKeys := a.nKV, a.group, a.hd, a.nKeys
-	splitWorkers := max(min(len(pool), MaxAttnWorkers), 1)
+	splitWorkers := max(min(len(pool), attnWorkerCap), 1)
 	leader := &pool[0]
 	if c := nKV * group * nKeys; cap(leader.GroupScoresCombined) < c { // grows by nKV*group a token: headroom
 		leader.GroupScoresCombined = make([]float32, growCap(cap(leader.GroupScoresCombined), c))

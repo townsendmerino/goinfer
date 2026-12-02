@@ -1,0 +1,76 @@
+serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f
+part      d1
+started   2026-12-01 14:03:08 PST
+rev       ca1a5a2b (/home/francis/goinfer-bench/ks/d-wt, clean)
+serve     /home/francis/goinfer-bench/ks/d/bin/serve-ca1a5a2b sha256 41268bc108fcb5bf94cd97e9167858d804c5d6022e4bba38cddfab84aef10270 (serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64
+cpu        AMD Ryzen 9 5900XT 16-Core Processor
+governor  powersave EPP balance_performance
+aikit     v1.82.0
+ollama    Warning: client version is 0.32.5
+llama     version: 0.7.0-dev (build 988, commit a37cc46)
+state     load 14.49 7.69 6.59 MemAvailable 60832 MiB swap 176 MiB
+== fit checks 2026-12-01 14:03:09 PST load 14.49 7.69 6.59 MemAvailable 60832 MiB swap 176 MiB
+fit cpu-0.5B: cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)] | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 41.53 GiB, 41.43 GiB left for a request's own prefill) | 
+fit cpu-1.5B: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)] | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 41.35 GiB, 41.13 GiB left for a request's own prefill) | 
+fit cpu-7B: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)] | fit: 4096-token cap needs 0.44 GiB KV (weights 4.44 GiB, budget 40.25 GiB, 39.82 GiB left for a request's own prefill) | 
+fit cpu-phi3-mini: cpu (q4k) | fit: 4096-token cap needs 3.02 GiB KV (weights 2.29 GiB, budget 40.83 GiB, 37.81 GiB left for a request's own prefill) — a ceiling, reached only by a request that fills the window | 
+fit cpu-G20: cpu (int4) [int4 layout: canonical (qkv)] | fit: 4096-token cap needs 0.20 GiB KV (weights 11.46 GiB, budget 41.39 GiB, 41.19 GiB left for a request's own prefill) | 
+== fit checks done 2026-12-01 14:03:50 PST
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 7.85 8.12 6.92 MemAvailable 60933 MiB swap 244 MiB
+=== settle: load 7.85 >= 0.8, waiting (0/600s)
+=== settle: load 5.62 >= 0.8, waiting (20/600s)
+=== settle: load 4.02 >= 0.8, waiting (40/600s)
+=== settle: load 2.88 >= 0.8, waiting (60/600s)
+=== settle: load 2.06 >= 0.8, waiting (80/600s)
+=== settle: load 1.48 >= 0.8, waiting (100/600s)
+=== settle: load 1.06 >= 0.8, waiting (120/600s)
+=== settle: load 0.76 < 0.8 after 140s
+=== 2026-12-01 14:07:18 PST START d1-0.5B load 0.76 5.08 5.94 MemAvailable 60935 MiB swap 244 MiB
+=== 2026-12-01 14:10:49 PST END d1-0.5B rc=0 (211s)
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 4.16 3.97 5.29 MemAvailable 60973 MiB swap 244 MiB
+=== settle: load 4.16 >= 0.8, waiting (0/600s)
+=== settle: load 2.98 >= 0.8, waiting (20/600s)
+=== settle: load 2.13 >= 0.8, waiting (40/600s)
+=== settle: load 1.53 >= 0.8, waiting (60/600s)
+=== settle: load 1.09 >= 0.8, waiting (80/600s)
+=== settle: load 0.78 < 0.8 after 100s
+=== 2026-12-01 14:12:29 PST START d1-1.5B load 0.78 2.83 4.74 MemAvailable 60973 MiB swap 244 MiB
+=== 2026-12-01 14:19:30 PST END d1-1.5B rc=0 (421s)
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 6.94 4.16 4.65 MemAvailable 61026 MiB swap 244 MiB
+=== settle: load 6.94 >= 0.8, waiting (0/600s)
+=== settle: load 4.97 >= 0.8, waiting (20/600s)
+=== settle: load 3.56 >= 0.8, waiting (40/600s)
+=== settle: load 2.55 >= 0.8, waiting (60/600s)
+=== settle: load 1.82 >= 0.8, waiting (80/600s)
+=== settle: load 1.31 >= 0.8, waiting (100/600s)
+=== settle: load 0.93 >= 0.8, waiting (120/600s)
+=== settle: load 0.67 < 0.8 after 140s
+=== 2026-12-01 14:21:50 PST START d1-7B load 0.67 2.60 3.99 MemAvailable 61035 MiB swap 244 MiB
+=== 2026-12-01 14:36:11 PST END d1-7B rc=0 (861s)
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 13.86 9.49 7.28 MemAvailable 60982 MiB swap 244 MiB
+=== settle: load 13.86 >= 0.8, waiting (0/600s)
+=== settle: load 10.16 >= 0.8, waiting (20/600s)
+=== settle: load 7.28 >= 0.8, waiting (40/600s)
+=== settle: load 5.21 >= 0.8, waiting (60/600s)
+=== settle: load 3.73 >= 0.8, waiting (80/600s)
+=== settle: load 2.67 >= 0.8, waiting (100/600s)
+=== settle: load 1.91 >= 0.8, waiting (120/600s)
+=== settle: load 1.37 >= 0.8, waiting (140/600s)
+=== settle: load 0.98 >= 0.8, waiting (160/600s)
+=== settle: load 0.70 < 0.8 after 180s
+=== 2026-12-01 14:39:11 PST START d1-phi3-mini load 0.70 5.22 6.01 MemAvailable 61105 MiB swap 244 MiB
+=== 2026-12-01 14:49:36 PST END d1-phi3-mini rc=0 (625s)
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 11.28 6.91 6.39 MemAvailable 61184 MiB swap 244 MiB
+=== settle: load 11.28 >= 0.8, waiting (0/600s)
+=== settle: load 8.08 >= 0.8, waiting (20/600s)
+=== settle: load 5.79 >= 0.8, waiting (40/600s)
+=== settle: load 4.14 >= 0.8, waiting (60/600s)
+=== settle: load 2.97 >= 0.8, waiting (80/600s)
+=== settle: load 2.12 >= 0.8, waiting (100/600s)
+=== settle: load 1.52 >= 0.8, waiting (120/600s)
+=== settle: load 1.09 >= 0.8, waiting (140/600s)
+=== settle: load 0.78 < 0.8 after 160s
+=== 2026-12-01 14:52:16 PST START d1-G20 load 0.78 4.04 5.37 MemAvailable 61182 MiB swap 244 MiB
+=== 2026-12-01 15:04:58 PST END d1-G20 rc=0 (762s)
+finished  2026-12-01 15:04:58 PST rc=0 load 11.55 7.44 6.81 MemAvailable 61167 MiB swap 244 MiB

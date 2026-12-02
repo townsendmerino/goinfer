@@ -506,7 +506,7 @@ without the reader having to guess what that means:
 | | `apple-m1pro` | `linux-62gb` / `nobara-pc` |
 |---|---|---|
 | machine | MacBook Pro `MacBookPro18,3` (14", 2021) | desktop |
-| CPU | Apple M1 Pro — **8 cores: 6 performance + 2 efficiency** | Ryzen 7 3700X — 8c/16t |
+| CPU | Apple M1 Pro — **8 cores: 6 performance + 2 efficiency** | Ryzen 7 3700X — 8c/16t, **until 2026-11-30**; since the boot at 2026-11-30 18:28 PST, **Ryzen 9 5900XT** (Zen 3, 16c/32t, two CCDs of 32 MiB L3). Every row on this page measured before that date is a 3700X row and stays true as one; it is not a baseline for the 5900XT ([`measurements/ks0-2026-12-01/README.md`](measurements/ks0-2026-12-01/README.md)) |
 | RAM | **16 GB** unified | **62 GB** |
 | GPU | integrated (Metal) | RTX 2070 SUPER, **8 GB** |
 | OS at the time of writing | macOS 26.6.2 | Nobara 44, kernel 7.2.0, CUDA 13.2 |
@@ -516,7 +516,9 @@ distinction is easy to lose.** The clearest cases:
 
 - **`maxAttnWorkers = 6`** is the M1 Pro's *performance*-core count, not `GOMAXPROCS`; the 2
   efficiency cores measured harmful for this class of work. A part with more P-cores has more
-  headroom than any speedup here shows.
+  headroom than any speedup here shows. Since 2026-12-01 x86 decode no longer uses it: decode attention there takes one worker per query head up to
+  `GOMAXPROCS` (1.20× and 1.45× on the 1.5B and 0.5B at depth 3,900 on the Ryzen 9 5900XT,
+  [`measurements/ks5a-decode-attn-heads-2026-12-01/README.md`](measurements/ks5a-decode-attn-heads-2026-12-01/README.md)); prefill and arm64 keep 6.
 - **The 16 GB** is why prefill scratch had to be budgeted and then tiled at all (G16/G20): six
   workers × an untiled 8k `scores` buffer is ~1.6 GB on a machine that was already swapping.
   On a 64 GB part the untiled version would simply have worked, and the tiling would read as

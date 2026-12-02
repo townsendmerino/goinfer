@@ -423,7 +423,7 @@ rediscovered:
 - **olmo3 is FIXED (`2aa4540`) and the gate is green — nobara-pc CONFIRMED FIXED 2026-09-18 by
   following this entry's own remedy.** `~/g4venv` had drifted to transformers 5.10.2 (not even the
   5.12.0 this entry originally measured); `pip install "transformers==5.15.0"` + re-running the
-  UNMODIFIED `scripts/pin_olmo3_tiny.py` regenerated both the checkpoint and
+  UNMODIFIED olmo3 tiny pin script (now refforward's olmo3 anchor script) regenerated both the checkpoint and
   `testdata/olmo3_forward_golden.json` together, and `TestOlmo3_forwardParity` now passes at
   cosine 0.9999999999998239 (essentially bit-exact) — not a loosened bar, the genuine one. The
   general fixture-propagation trap this entry documents is unchanged and still worth reading; only
@@ -442,7 +442,7 @@ rediscovered:
   together, but `testdata/olmo3_forward_golden.json` is TRACKED while `testdata/olmo3-tiny/` is
   GITIGNORED (0 tracked files). So only half the regeneration travels through git — every other box
   keeps its old locally-generated checkpoint and gets new-golden-vs-old-checkpoint. Worse, the shape
-  `scripts/pin_olmo3_tiny.py` emits depends on the installed transformers: **5.15.0 serialises
+  the olmo3 tiny pin script (now refforward's olmo3 anchor script) emits depends on the installed transformers: **5.15.0 serialises
   `rope_parameters` NESTED, 5.12.0 serialises it FLAT**, and nobara-pc's only rig is 5.12.0 — so its
   fixture fails at *load* (`rope_parameters: missing full_attention`), not on a numeric bar. Remedy
   per box: install the pinned transformers 5.15.0 and re-run the pin script. **The general trap: a

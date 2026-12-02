@@ -13,13 +13,13 @@ import (
 // TestGPT2ResidentParity is GPT-2's Metal gate — the same residentParity/assertParity harness
 // TestDenseResidentParity/TestGemma3ResidentParity use, on the same real checkpoint
 // decoder/gpt2_test.go's CPU parity gate already validates (testdata/gpt2, downloaded via
-// scripts/pin_gpt2_real.py — 548 MB, small enough not to need testgate.RequireHeavy's opt-in gate).
+// the gpt2_real pin script (refforward's docs/anchors.md) — 548 MB, small enough not to need testgate.RequireHeavy's opt-in gate).
 //
 // residentParity t.Fatals on a decline, which catches a silent CPU fallback rather than an honest skip.
 func TestGPT2ResidentParity(t *testing.T) {
 	path := "../../testdata/gpt2"
 	if _, err := os.Stat(path); err != nil {
-		t.Skipf("no GPT-2 checkpoint at %s — run scripts/pin_gpt2_real.py", path)
+		t.Skipf("no GPT-2 checkpoint at %s — fetch openai-community/gpt2 safetensors there (refforward's docs/anchors.md names the pin script)", path)
 	}
 	tk, err := tokenizer.Load(path)
 	if err != nil {
@@ -49,7 +49,7 @@ func TestGPT2ResidentParity(t *testing.T) {
 func TestGPT2ForwardArgmax_matchesFullLogits(t *testing.T) {
 	path := "../../testdata/gpt2"
 	if _, err := os.Stat(path); err != nil {
-		t.Skipf("no GPT-2 checkpoint at %s — run scripts/pin_gpt2_real.py", path)
+		t.Skipf("no GPT-2 checkpoint at %s — fetch openai-community/gpt2 safetensors there (refforward's docs/anchors.md names the pin script)", path)
 	}
 	m, err := decoder.Load(path, decoder.Options{Backend: "metal", Quant: "int8int8"})
 	if err != nil {

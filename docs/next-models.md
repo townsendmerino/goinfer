@@ -293,6 +293,23 @@ Field check for this doc covering open-weight releases from **2026-10-26 to 2026
    substrate. Verify router scoring and tensor names before calling it an alias. Int4 ~53 GB: Linux box with expert
    streaming. The NVFP4 repo carries a `dspark/` drafter (5.5 GB).
 
+**Decision / extraction — Cloudflare Clairic (added 2026-12-01; missed by the trackers this check read).** Cloudflare
+posted open weights for **Clairic** (27B) and **Clairic-flash** (9B) on 2026-11-18 (Apache-2.0, BF16 safetensors), an
+extraction model that reads text, images and PDF pages into typed fields. Both backbones are stock `qwen3_5`
+(`Qwen3_5ForConditionalGeneration`, no `auto_map`): Clairic is a Qwen3.8-27B fine-tune (64 layers, hidden 5,120),
+Clairic-flash a Qwen3.5-9B-shaped one (32 layers, hidden 4,096), both 3:1 Gated DeltaNet / full attention with
+`mtp_num_hidden_layers` 0. So the forward already runs. What is new is the side-car: `clair_head.safetensors` +
+`clair_head_config.json` (`readout` "lexical", `bins` 256, `pointer_width` 256, `route_layers` 2 / `route_heads` 8 /
+`route_width` 1,024, `slot_rank` 32, `answer_slots` and `answer_slot_routing` true, `number_pointer`, `number_groups`),
+xgrammar schema constraints, and a `systemone(model, processor, request)` entry point that returns typed answers with
+`valid`, `complete`, `confidence` and `p_null`. That is the same vendor and the same `/v1/systemone` surface as the Clef
+models goinfer already serves (Route C, `internal/clef`, the `joint_head.safetensors` load in serveapp) — a sibling
+head loader, not a new family. The head's internals live in `clairic_runtime/` (`backend.py`, `large.py`, `api.py`),
+which this check did not read; Gate 0 starts there. Two cautions carried from Clef: D13 found no quantized arm met the
+registered 98% top-1 bar on Clef-flash, and Clef's route refuses images until P8a — Clairic's main inputs are images
+and PDF pages. Held with the parked decision-model work; when that un-parks, this is its most direct next item.
+Sources: Cloudflare's blog post `open-clairic` and the two Hugging Face repos `Cloudflare/clairic` and `Cloudflare/clairic-flash`.
+
 **Drafters for [`spec/08-dspark-dflash.md`](spec/08-dspark-dflash.md):** Tencent's
 `Qwen3.8-27B-DSpine-b16` (~2026-11-07, Apache-2.0, ~2B) is a DFlash-family parallel block drafter for Qwen3.8-27B, a
 target goinfer runs: `DSpineDraftModel` with `model_type` `qwen3`, 5 sliding layers (window 8,192), and a `dflash_config`

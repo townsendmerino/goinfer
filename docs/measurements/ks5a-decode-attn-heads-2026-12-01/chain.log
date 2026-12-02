@@ -1,0 +1,33 @@
+goinfer 26a414fc0 (+ worktree edits: 0 files)
+gates rc=0 2026-12-01T18:39:34-08:00
+/home/francis/goinfer-bench/ks/ks5a/tier0.log:--- PASS: TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64 (0.00s)
+/home/francis/goinfer-bench/ks/ks5a/tier0.log:--- PASS: TestDecodeScratch_headWorkerPool_decodeCap (0.00s)
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    cpu_roofline_ab_test.go:238: one head per worker 0.5B: 48 decode steps x 151936 logits compared, 0 differ
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    cpu_roofline_ab_test.go:238: one head per worker 1.5B: 48 decode steps x 151936 logits compared, 0 differ
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    cpu_roofline_ab_test.go:238: one head per worker 7B: 48 decode steps x 152064 logits compared, 0 differ
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:--- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical (38.37s)
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/0.5B (2.60s)
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/1.5B (6.74s)
+/home/francis/goinfer-bench/ks/ks5a/bitident.log:    --- PASS: TestCPURoofline_decodeAttnHeads_logitsBitIdentical/7B (29.04s)
+ok  	github.com/townsendmerino/goinfer/internal/runtime/cpuengine	1.492s
+ab rc=0 2026-12-01T19:04:41-08:00
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900): mean ON 19.29 OFF 27.63 ms/tok | paired median 1.446x (min 1.355 max 1.477, n=5)
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 0: ON 26.51 | OFF 26.74 ms/tok | ON is 1.009x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 1: ON 30.52 | OFF 26.90 ms/tok | ON is 0.881x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 2: ON 26.57 | OFF 27.20 ms/tok | ON is 1.024x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 3: ON 26.55 | OFF 26.95 ms/tok | ON is 1.015x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 4: ON 26.48 | OFF 26.93 ms/tok | ON is 1.017x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128): mean ON 27.33 OFF 26.94 ms/tok | paired median 1.015x (min 0.881 max 1.024, n=5)
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 0: ON 40.99 | OFF 49.87 ms/tok | ON is 1.216x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 1: ON 40.92 | OFF 49.25 ms/tok | ON is 1.203x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 2: ON 41.25 | OFF 49.48 ms/tok | ON is 1.199x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 3: ON 41.20 | OFF 49.82 ms/tok | ON is 1.209x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 4: ON 41.11 | OFF 49.33 ms/tok | ON is 1.200x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900): mean ON 41.10 OFF 49.55 ms/tok | paired median 1.203x (min 1.199 max 1.216, n=5)
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 0: ON 65.48 | OFF 65.75 ms/tok | ON is 1.004x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 1: ON 65.51 | OFF 65.63 ms/tok | ON is 1.002x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 2: ON 65.60 | OFF 65.63 ms/tok | ON is 1.000x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 3: ON 65.59 | OFF 65.59 ms/tok | ON is 1.000x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 4: ON 65.67 | OFF 66.03 ms/tok | ON is 1.006x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128): mean ON 65.57 OFF 65.73 ms/tok | paired median 1.002x (min 1.000 max 1.006, n=5)
+	Maximum resident set size (kbytes): 3206848

@@ -1,0 +1,308 @@
+start 2026-12-01T18:42:24-08:00 load 0.88 3.10 2.95 1/928 521849
+=== RUN   TestCPURoofline_decodeAttnHeadsAB
+=== RUN   TestCPURoofline_decodeAttnHeadsAB/0.5B@128
+DECODE TIMING (24 tok, gpu=false): forward 11.6 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.06 ms | MLP 5.46 ms | LM head 2.88 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.54 ms | activation 0.00 ms | down cpuengine.Matmul 1.91 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.08 ms | rope+KV+scores/softmax/AV core 1.03 ms | o cpuengine.Matmul 0.95 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.48 ms | MLP 5.45 ms | LM head 2.90 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.52 ms | activation 0.00 ms | down cpuengine.Matmul 1.93 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.09 ms | rope+KV+scores/softmax/AV core 1.11 ms | o cpuengine.Matmul 1.28 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 11.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.08 ms | MLP 5.38 ms | LM head 2.88 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.46 ms | activation 0.00 ms | down cpuengine.Matmul 1.91 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.10 ms | rope+KV+scores/softmax/AV core 1.02 ms | o cpuengine.Matmul 0.96 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.56 ms | MLP 5.44 ms | LM head 2.84 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.50 ms | activation 0.00 ms | down cpuengine.Matmul 1.94 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.15 ms | rope+KV+scores/softmax/AV core 1.12 ms | o cpuengine.Matmul 1.28 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128) pair 0: ON 11.51 | OFF 12.01 ms/tok | ON is 1.044x faster
+DECODE TIMING (24 tok, gpu=false): forward 12.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.59 ms | MLP 5.60 ms | LM head 2.85 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.62 ms | activation 0.00 ms | down cpuengine.Matmul 1.97 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.19 ms | rope+KV+scores/softmax/AV core 1.14 ms | o cpuengine.Matmul 1.26 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.2 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.45 ms | MLP 5.66 ms | LM head 2.87 ms | residual 0.19 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.59 ms | activation 0.00 ms | down cpuengine.Matmul 2.06 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.28 ms | rope+KV+scores/softmax/AV core 1.12 ms | o cpuengine.Matmul 1.05 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128) pair 1: ON 12.17 | OFF 12.22 ms/tok | ON is 1.004x faster
+DECODE TIMING (24 tok, gpu=false): forward 11.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.30 ms | MLP 5.55 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.58 ms | activation 0.00 ms | down cpuengine.Matmul 1.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.20 ms | rope+KV+scores/softmax/AV core 1.13 ms | o cpuengine.Matmul 0.97 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.1 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.71 ms | MLP 5.38 ms | LM head 2.85 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.43 ms | activation 0.00 ms | down cpuengine.Matmul 1.94 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.23 ms | rope+KV+scores/softmax/AV core 1.24 ms | o cpuengine.Matmul 1.24 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128) pair 2: ON 11.91 | OFF 12.11 ms/tok | ON is 1.017x faster
+DECODE TIMING (24 tok, gpu=false): forward 12.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.65 ms | MLP 5.39 ms | LM head 2.82 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.47 ms | activation 0.00 ms | down cpuengine.Matmul 1.91 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.20 ms | rope+KV+scores/softmax/AV core 1.24 ms | o cpuengine.Matmul 1.21 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.0 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.44 ms | MLP 5.48 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.52 ms | activation 0.00 ms | down cpuengine.Matmul 1.95 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.22 ms | rope+KV+scores/softmax/AV core 1.23 ms | o cpuengine.Matmul 0.99 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128) pair 3: ON 11.97 | OFF 12.03 ms/tok | ON is 1.005x faster
+DECODE TIMING (24 tok, gpu=false): forward 12.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.51 ms | MLP 5.59 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.60 ms | activation 0.00 ms | down cpuengine.Matmul 1.98 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.24 ms | rope+KV+scores/softmax/AV core 1.27 ms | o cpuengine.Matmul 1.01 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 12.9 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.99 ms | MLP 5.81 ms | LM head 2.88 ms | residual 0.19 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.70 ms | activation 0.00 ms | down cpuengine.Matmul 2.10 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.33 ms | rope+KV+scores/softmax/AV core 1.31 ms | o cpuengine.Matmul 1.35 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128) pair 4: ON 12.15 | OFF 12.87 ms/tok | ON is 1.059x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@128): mean ON 11.94 OFF 12.25 ms/tok | paired median 1.017x (min 1.004 max 1.059, n=5)
+=== RUN   TestCPURoofline_decodeAttnHeadsAB/0.5B@3900
+DECODE TIMING (24 tok, gpu=false): forward 27.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.58 ms | MLP 5.65 ms | LM head 2.90 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.61 ms | activation 0.00 ms | down cpuengine.Matmul 2.03 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.29 ms | rope+KV+scores/softmax/AV core 16.37 ms | o cpuengine.Matmul 0.92 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 27.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.59 ms | MLP 5.67 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.65 ms | activation 0.00 ms | down cpuengine.Matmul 2.01 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.32 ms | rope+KV+scores/softmax/AV core 16.31 ms | o cpuengine.Matmul 0.95 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 19.2 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.63 ms | MLP 5.45 ms | LM head 2.90 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.52 ms | activation 0.00 ms | down cpuengine.Matmul 1.93 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.21 ms | rope+KV+scores/softmax/AV core 8.43 ms | o cpuengine.Matmul 0.98 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 28.3 ms | sample 0.09 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.30 ms | MLP 5.89 ms | LM head 2.89 ms | residual 0.20 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.77 ms | activation 0.00 ms | down cpuengine.Matmul 2.11 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.35 ms | rope+KV+scores/softmax/AV core 16.94 ms | o cpuengine.Matmul 1.01 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900) pair 0: ON 19.15 | OFF 28.28 ms/tok | ON is 1.477x faster
+DECODE TIMING (24 tok, gpu=false): forward 27.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.56 ms | MLP 5.64 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.62 ms | activation 0.00 ms | down cpuengine.Matmul 2.00 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.28 ms | rope+KV+scores/softmax/AV core 16.31 ms | o cpuengine.Matmul 0.97 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 19.1 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.49 ms | MLP 5.51 ms | LM head 2.90 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.53 ms | activation 0.00 ms | down cpuengine.Matmul 1.97 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.19 ms | rope+KV+scores/softmax/AV core 8.33 ms | o cpuengine.Matmul 0.97 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900) pair 1: ON 19.07 | OFF 27.26 ms/tok | ON is 1.430x faster
+DECODE TIMING (24 tok, gpu=false): forward 20.1 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 11.13 ms | MLP 5.90 ms | LM head 2.90 ms | residual 0.20 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.79 ms | activation 0.00 ms | down cpuengine.Matmul 2.10 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.26 ms | rope+KV+scores/softmax/AV core 8.82 ms | o cpuengine.Matmul 1.05 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 27.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.67 ms | MLP 5.52 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.53 ms | activation 0.00 ms | down cpuengine.Matmul 1.97 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.31 ms | rope+KV+scores/softmax/AV core 16.40 ms | o cpuengine.Matmul 0.96 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900) pair 2: ON 20.12 | OFF 27.26 ms/tok | ON is 1.355x faster
+DECODE TIMING (24 tok, gpu=false): forward 27.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.11 ms | MLP 5.74 ms | LM head 2.88 ms | residual 0.19 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.64 ms | activation 0.00 ms | down cpuengine.Matmul 2.09 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.30 ms | rope+KV+scores/softmax/AV core 16.84 ms | o cpuengine.Matmul 0.96 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 19.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.49 ms | MLP 5.59 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.61 ms | activation 0.00 ms | down cpuengine.Matmul 1.97 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.18 ms | rope+KV+scores/softmax/AV core 8.32 ms | o cpuengine.Matmul 1.00 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900) pair 3: ON 19.15 | OFF 27.92 ms/tok | ON is 1.458x faster
+DECODE TIMING (24 tok, gpu=false): forward 19.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.49 ms | MLP 5.42 ms | LM head 2.88 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.49 ms | activation 0.00 ms | down cpuengine.Matmul 1.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.18 ms | rope+KV+scores/softmax/AV core 8.37 ms | o cpuengine.Matmul 0.94 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 27.4 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.81 ms | MLP 5.54 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.56 ms | activation 0.00 ms | down cpuengine.Matmul 1.97 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.31 ms | rope+KV+scores/softmax/AV core 16.56 ms | o cpuengine.Matmul 0.94 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900) pair 4: ON 18.97 | OFF 27.42 ms/tok | ON is 1.446x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (0.5B@3900): mean ON 19.29 OFF 27.63 ms/tok | paired median 1.446x (min 1.355 max 1.477, n=5)
+=== RUN   TestCPURoofline_decodeAttnHeadsAB/1.5B@128
+DECODE TIMING (24 tok, gpu=false): forward 26.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.76 ms | MLP 16.00 ms | LM head 4.90 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.63 ms | activation 0.00 ms | down cpuengine.Matmul 5.36 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.07 ms | rope+KV+scores/softmax/AV core 1.81 ms | o cpuengine.Matmul 1.88 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 27.6 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 6.06 ms | MLP 16.31 ms | LM head 4.93 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.80 ms | activation 0.00 ms | down cpuengine.Matmul 5.50 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.20 ms | rope+KV+scores/softmax/AV core 1.94 ms | o cpuengine.Matmul 1.92 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 26.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.45 ms | MLP 15.91 ms | LM head 4.90 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.59 ms | activation 0.00 ms | down cpuengine.Matmul 5.30 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.03 ms | rope+KV+scores/softmax/AV core 1.80 ms | o cpuengine.Matmul 1.62 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 26.7 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.72 ms | MLP 15.88 ms | LM head 4.90 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.59 ms | activation 0.00 ms | down cpuengine.Matmul 5.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.02 ms | rope+KV+scores/softmax/AV core 1.89 ms | o cpuengine.Matmul 1.81 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 0: ON 26.51 | OFF 26.74 ms/tok | ON is 1.009x faster
+DECODE TIMING (24 tok, gpu=false): forward 26.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.79 ms | MLP 15.96 ms | LM head 4.90 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.57 ms | activation 0.00 ms | down cpuengine.Matmul 5.38 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.08 ms | rope+KV+scores/softmax/AV core 1.86 ms | o cpuengine.Matmul 1.85 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 30.5 ms | sample 0.10 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 7.18 ms | MLP 18.07 ms | LM head 4.93 ms | residual 0.34 ms /token
+DECODE SPLIT MLP: gate+up matmuls 11.99 ms | activation 0.00 ms | down cpuengine.Matmul 6.07 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.66 ms | rope+KV+scores/softmax/AV core 2.36 ms | o cpuengine.Matmul 2.16 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 1: ON 30.52 | OFF 26.90 ms/tok | ON is 0.881x faster
+DECODE TIMING (24 tok, gpu=false): forward 26.6 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.47 ms | MLP 15.94 ms | LM head 4.91 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.60 ms | activation 0.00 ms | down cpuengine.Matmul 5.32 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.02 ms | rope+KV+scores/softmax/AV core 1.82 ms | o cpuengine.Matmul 1.63 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 27.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.91 ms | MLP 16.13 ms | LM head 4.90 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.70 ms | activation 0.00 ms | down cpuengine.Matmul 5.42 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.11 ms | rope+KV+scores/softmax/AV core 1.93 ms | o cpuengine.Matmul 1.88 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 2: ON 26.57 | OFF 27.20 ms/tok | ON is 1.024x faster
+DECODE TIMING (24 tok, gpu=false): forward 27.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.81 ms | MLP 15.98 ms | LM head 4.92 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.62 ms | activation 0.00 ms | down cpuengine.Matmul 5.34 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.05 ms | rope+KV+scores/softmax/AV core 1.89 ms | o cpuengine.Matmul 1.87 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 26.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.48 ms | MLP 15.92 ms | LM head 4.89 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.60 ms | activation 0.00 ms | down cpuengine.Matmul 5.31 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.03 ms | rope+KV+scores/softmax/AV core 1.82 ms | o cpuengine.Matmul 1.64 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 3: ON 26.55 | OFF 26.95 ms/tok | ON is 1.015x faster
+DECODE TIMING (24 tok, gpu=false): forward 26.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.51 ms | MLP 15.82 ms | LM head 4.90 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.52 ms | activation 0.00 ms | down cpuengine.Matmul 5.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.06 ms | rope+KV+scores/softmax/AV core 1.82 ms | o cpuengine.Matmul 1.63 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 26.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 5.71 ms | MLP 16.03 ms | LM head 4.93 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.66 ms | activation 0.00 ms | down cpuengine.Matmul 5.36 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.00 ms | rope+KV+scores/softmax/AV core 1.84 ms | o cpuengine.Matmul 1.87 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128) pair 4: ON 26.48 | OFF 26.93 ms/tok | ON is 1.017x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@128): mean ON 27.33 OFF 26.94 ms/tok | paired median 1.015x (min 0.881 max 1.024, n=5)
+=== RUN   TestCPURoofline_decodeAttnHeadsAB/1.5B@3900
+DECODE TIMING (24 tok, gpu=false): forward 49.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 27.82 ms | MLP 16.29 ms | LM head 4.90 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.86 ms | activation 0.00 ms | down cpuengine.Matmul 5.41 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.12 ms | rope+KV+scores/softmax/AV core 24.10 ms | o cpuengine.Matmul 1.60 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 49.8 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.20 ms | MLP 16.39 ms | LM head 4.92 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.97 ms | activation 0.00 ms | down cpuengine.Matmul 5.41 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.16 ms | rope+KV+scores/softmax/AV core 24.41 ms | o cpuengine.Matmul 1.64 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 41.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.70 ms | MLP 16.14 ms | LM head 4.90 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.79 ms | activation 0.00 ms | down cpuengine.Matmul 5.33 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.99 ms | rope+KV+scores/softmax/AV core 16.04 ms | o cpuengine.Matmul 1.67 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 49.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.42 ms | MLP 16.27 ms | LM head 4.92 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.86 ms | activation 0.00 ms | down cpuengine.Matmul 5.41 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.12 ms | rope+KV+scores/softmax/AV core 24.69 ms | o cpuengine.Matmul 1.60 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 0: ON 40.99 | OFF 49.87 ms/tok | ON is 1.216x faster
+DECODE TIMING (24 tok, gpu=false): forward 49.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 27.90 ms | MLP 16.17 ms | LM head 4.90 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.78 ms | activation 0.00 ms | down cpuengine.Matmul 5.38 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.12 ms | rope+KV+scores/softmax/AV core 24.19 ms | o cpuengine.Matmul 1.59 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 40.9 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.81 ms | MLP 15.93 ms | LM head 4.92 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.64 ms | activation 0.00 ms | down cpuengine.Matmul 5.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.04 ms | rope+KV+scores/softmax/AV core 16.06 ms | o cpuengine.Matmul 1.72 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 1: ON 40.92 | OFF 49.25 ms/tok | ON is 1.203x faster
+DECODE TIMING (24 tok, gpu=false): forward 41.3 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.94 ms | MLP 16.16 ms | LM head 4.90 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.75 ms | activation 0.00 ms | down cpuengine.Matmul 5.39 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.05 ms | rope+KV+scores/softmax/AV core 16.14 ms | o cpuengine.Matmul 1.75 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 49.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 27.93 ms | MLP 16.36 ms | LM head 4.93 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.94 ms | activation 0.00 ms | down cpuengine.Matmul 5.41 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.10 ms | rope+KV+scores/softmax/AV core 24.23 ms | o cpuengine.Matmul 1.60 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 2: ON 41.25 | OFF 49.48 ms/tok | ON is 1.199x faster
+DECODE TIMING (24 tok, gpu=false): forward 49.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 28.36 ms | MLP 16.31 ms | LM head 4.88 ms | residual 0.27 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.87 ms | activation 0.00 ms | down cpuengine.Matmul 5.43 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.13 ms | rope+KV+scores/softmax/AV core 24.61 ms | o cpuengine.Matmul 1.62 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 41.2 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.92 ms | MLP 16.10 ms | LM head 4.92 ms | residual 0.25 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.78 ms | activation 0.00 ms | down cpuengine.Matmul 5.31 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.02 ms | rope+KV+scores/softmax/AV core 16.12 ms | o cpuengine.Matmul 1.78 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 3: ON 41.20 | OFF 49.82 ms/tok | ON is 1.209x faster
+DECODE TIMING (24 tok, gpu=false): forward 41.1 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 19.90 ms | MLP 16.04 ms | LM head 4.91 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.71 ms | activation 0.00 ms | down cpuengine.Matmul 5.32 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.04 ms | rope+KV+scores/softmax/AV core 16.12 ms | o cpuengine.Matmul 1.74 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 49.3 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 27.86 ms | MLP 16.29 ms | LM head 4.92 ms | residual 0.26 ms /token
+DECODE SPLIT MLP: gate+up matmuls 10.88 ms | activation 0.00 ms | down cpuengine.Matmul 5.40 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 2.09 ms | rope+KV+scores/softmax/AV core 24.16 ms | o cpuengine.Matmul 1.61 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900) pair 4: ON 41.11 | OFF 49.33 ms/tok | ON is 1.200x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (1.5B@3900): mean ON 41.10 OFF 49.55 ms/tok | paired median 1.203x (min 1.199 max 1.216, n=5)
+=== RUN   TestCPURoofline_decodeAttnHeadsAB/phi3-mini@128
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.60 ms | MLP 37.49 ms | LM head 2.11 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.23 ms | activation 2.45 ms | down cpuengine.Matmul 13.79 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.44 ms | rope+KV+scores/softmax/AV core 4.55 ms | o cpuengine.Matmul 4.61 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.7 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.60 ms | MLP 37.57 ms | LM head 2.11 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.21 ms | activation 2.50 ms | down cpuengine.Matmul 13.83 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.44 ms | rope+KV+scores/softmax/AV core 4.55 ms | o cpuengine.Matmul 4.62 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.5 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.49 ms | MLP 37.48 ms | LM head 2.12 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.24 ms | activation 2.41 ms | down cpuengine.Matmul 13.80 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.39 ms | rope+KV+scores/softmax/AV core 4.44 ms | o cpuengine.Matmul 4.66 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.8 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.64 ms | MLP 37.60 ms | LM head 2.11 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.25 ms | activation 2.48 ms | down cpuengine.Matmul 13.84 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.50 ms | rope+KV+scores/softmax/AV core 4.53 ms | o cpuengine.Matmul 4.62 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 0: ON 65.48 | OFF 65.75 ms/tok | ON is 1.004x faster
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.64 ms | MLP 37.48 ms | LM head 2.12 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.20 ms | activation 2.45 ms | down cpuengine.Matmul 13.80 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.42 ms | rope+KV+scores/softmax/AV core 4.62 ms | o cpuengine.Matmul 4.61 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.5 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.54 ms | MLP 37.45 ms | LM head 2.12 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.25 ms | activation 2.44 ms | down cpuengine.Matmul 13.74 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.40 ms | rope+KV+scores/softmax/AV core 4.44 ms | o cpuengine.Matmul 4.70 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 1: ON 65.51 | OFF 65.63 ms/tok | ON is 1.002x faster
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.61 ms | MLP 37.49 ms | LM head 2.10 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.24 ms | activation 2.46 ms | down cpuengine.Matmul 13.76 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.44 ms | rope+KV+scores/softmax/AV core 4.47 ms | o cpuengine.Matmul 4.69 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.62 ms | MLP 37.49 ms | LM head 2.11 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.25 ms | activation 2.45 ms | down cpuengine.Matmul 13.77 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.42 ms | rope+KV+scores/softmax/AV core 4.57 ms | o cpuengine.Matmul 4.63 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 2: ON 65.60 | OFF 65.63 ms/tok | ON is 1.000x faster
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.56 ms | MLP 37.54 ms | LM head 2.11 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.20 ms | activation 2.47 ms | down cpuengine.Matmul 13.84 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.38 ms | rope+KV+scores/softmax/AV core 4.58 ms | o cpuengine.Matmul 4.60 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 65.6 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.64 ms | MLP 37.44 ms | LM head 2.11 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.20 ms | activation 2.45 ms | down cpuengine.Matmul 13.77 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.46 ms | rope+KV+scores/softmax/AV core 4.48 ms | o cpuengine.Matmul 4.70 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 3: ON 65.59 | OFF 65.59 ms/tok | ON is 1.000x faster
+DECODE TIMING (24 tok, gpu=false): forward 65.7 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.58 ms | MLP 37.57 ms | LM head 2.12 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.26 ms | activation 2.44 ms | down cpuengine.Matmul 13.84 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.39 ms | rope+KV+scores/softmax/AV core 4.50 ms | o cpuengine.Matmul 4.69 ms /token
+DECODE TIMING (24 tok, gpu=false): forward 66.0 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.82 ms | MLP 37.71 ms | LM head 2.11 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.30 ms | activation 2.52 ms | down cpuengine.Matmul 13.86 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.48 ms | rope+KV+scores/softmax/AV core 4.68 ms | o cpuengine.Matmul 4.66 ms /token
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128) pair 4: ON 65.67 | OFF 66.03 ms/tok | ON is 1.006x faster
+    cpu_roofline_ab_test.go:400: decode heads, one per worker vs 6 (phi3-mini@128): mean ON 65.57 OFF 65.73 ms/tok | paired median 1.002x (min 1.000 max 1.006, n=5)
+--- PASS: TestCPURoofline_decodeAttnHeadsAB (1337.34s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/0.5B@128 (10.11s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/0.5B@3900 (416.59s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/1.5B@128 (28.18s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/1.5B@3900 (790.85s)
+    --- PASS: TestCPURoofline_decodeAttnHeadsAB/phi3-mini@128 (91.62s)
+PASS
+	Command being timed: "/home/francis/goinfer-bench/ks/ks5a/decoder.test -test.v -test.count=1 -test.run TestCPURoofline_decodeAttnHeadsAB -test.timeout 120m"
+	User time (seconds): 21234.21
+	System time (seconds): 154.68
+	Percent of CPU this job got: 1599%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 22:17.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3206848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 24
+	Minor (reclaiming a frame) page faults: 3073358
+	Voluntary context switches: 4247173
+	Involuntary context switches: 805201
+	Swaps: 0
+	File system inputs: 11731592
+	File system outputs: 264
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+end 2026-12-01T19:04:41-08:00

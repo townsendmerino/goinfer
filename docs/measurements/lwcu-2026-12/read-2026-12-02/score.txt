@@ -1,0 +1,13 @@
+     model  depth           file  blocks new/old                median  verdict
+      1.5B    128 decode-graphson-1.5B  1.001 1.001 1.000 1.001 1.000 1.000 1.000 1.000 1.000 0.999   1.000  PASS
+      1.5B   2048 decode-graphson-1.5B  1.000 0.999 1.002 1.001 1.000 1.001 1.000 1.000 1.000 0.999   1.000  PASS
+        7B    128 decode-graphson-7B  1.000 1.000 1.001 0.999 1.000 0.999 1.000 0.999 1.000 1.000   1.000  PASS
+        7B   2048 decode-graphson-7B  1.000 1.000 0.999 1.000 1.000 1.000 1.000 1.000 1.001 1.001   1.000  PASS
+ phi3-mini    128 decode-graphsoff-phi3-mini  1.001 1.000 1.000 1.000 1.000 1.000 1.000 1.000 1.000 1.000   1.000  PASS
+ phi3-mini   2048 decode-graphsoff-phi3-mini  1.000 1.000 1.001 1.000 0.997 1.000 0.997 1.000 1.000 1.000   1.000  PASS
+
+G2 verdict: PASS
+
+serve-cuda-old: 60 servers; VmHWM median 3233 MB, max 4289 MB; peak VmSwap max 0.0 MB; system swap 338-338 MB (context)
+serve-cuda-new: 60 servers; VmHWM median 3235 MB, max 4280 MB; peak VmSwap max 0.0 MB; system swap 338-338 MB (context)
+G4: 60 pairs; new - old VmHWM -55.2 to +33.9 MB, peak VmSwap +0.0 to +0.0 MB -> PASS

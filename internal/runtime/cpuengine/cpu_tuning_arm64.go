@@ -9,6 +9,9 @@ package cpuengine
 // (linalg/attn_acc64_group_arm64.s); on arm64 the grouped path runs them.
 var AttnGroupedKernels = true
 
+// DecodeAttnOneHeadPerWorker off: decode attention keeps MaxAttnWorkers, the M1 Pro's P-core count (decodeAttnWorkerCap).
+var DecodeAttnOneHeadPerWorker = false
+
 // ActivationFanoutEnabled the SwiGLU/GeGLU fan-out (parallelElementwise) was tuned here with
 // silubench (mlp.go); kept on. Not re-measured with the DECODE SPLIT lines yet — see the Linux
 // record for what to look at.

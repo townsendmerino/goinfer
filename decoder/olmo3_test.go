@@ -25,7 +25,7 @@ import (
 //
 // Regenerate (seeded tiny Olmo3ForCausalLM checkpoint + golden, both reproducible):
 //
-//	~/.venv-nemotron3/bin/python scripts/pin_olmo3_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	olmo3ModelDir        = "../testdata/olmo3-tiny"
 	olmo3ForwardGolden   = "../testdata/olmo3_forward_golden.json"
@@ -38,7 +38,7 @@ func TestOlmo3_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(olmo3ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Olmo3 golden at %s — regenerate with scripts/pin_olmo3_tiny.py", olmo3ForwardGolden)
+		t.Skipf("no Olmo3 golden at %s — regenerate with go generate -run refforward ./decoder/", olmo3ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -48,7 +48,7 @@ func TestOlmo3_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	if _, err := os.Stat(olmo3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Olmo3 checkpoint at %s — regenerate with scripts/pin_olmo3_tiny.py", olmo3ModelDir)
+		t.Skipf("no Olmo3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", olmo3ModelDir)
 	}
 
 	m, err := Load(olmo3ModelDir, Options{})

@@ -1,0 +1,8 @@
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-1.5B/goinfer-cuda-1.5B-128-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-1.5B/goinfer-cuda-1.5B-2048-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-1.5B/goinfer_old-cuda-1.5B-128-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-1.5B/goinfer_old-cuda-1.5B-2048-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-7B/goinfer-cuda-7B-128-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-7B/goinfer-cuda-7B-2048-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-7B/goinfer_old-cuda-7B-128-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0
+/home/francis/goinfer-bench/lwcu2-2026-12-01/run2/serve-logs-graphson-7B/goinfer_old-cuda-7B-2048-greedy.log: loads 10, loads with graphs enabled 10, declined or forced 0

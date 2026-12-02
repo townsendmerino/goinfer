@@ -15,19 +15,19 @@ import (
 // (last-logit cosine + greedy continuation, both m.forward and Generate) against the HF
 // golden. Exercises RoPE + NoPE layers, L2 QK-norm, attn-temperature, the dense/MoE
 // interleave, top-1 sigmoid routing + shared expert, and the transposed fused experts.
-// Fixture: scripts/pin_llama4_tiny.py.
+// Fixture: the llama4_tiny pin script (refforward's docs/anchors.md).
 func TestLlama4_textParity(t *testing.T) {
 	const golden = "../testdata/llama4_tiny_text_golden.json"
 	const ckpt = "../testdata/llama4-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_llama4_tiny.py")
+		t.Skipf("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_llama4_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

@@ -4,6 +4,7 @@ package decoder
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -429,4 +432,195 @@ func TestR9_cpuTuningAB(t *testing.T) {
 		}
 		t.Logf("%s: pooled ON %.1f -> OFF %.1f ms/tok = %.3fx; component %.2f -> %.2f ms/tok", k.name, rOn/pairs, rOff/pairs, rOn/rOff, pOn/pairs, pOff/pairs)
 	}
+}
+
+// ks0Models is KS0's model table (goinfer-notes tasks/task-cpu-kernel-speed-2026-12.md, § "KS0"): each model at the quant
+// bench_peer.py serves it at on CPU. KS0_MODELS (comma-separated names) narrows it.
+var ks0Models = []struct{ name, path, quant string }{
+	{"0.5B", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", "int4"},
+	{"1.5B", "$HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "int4"},
+	{"phi3-mini", "$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", "q4k"},
+}
+
+// ks0Ints parses a comma-separated list of ints from env key, or returns def.
+func ks0Ints(t *testing.T, key string, def []int) []int {
+	v := os.Getenv(key)
+	if v == "" {
+		return def
+	}
+	var out []int
+	for _, f := range strings.Split(v, ",") {
+		var n int
+		if _, err := fmt.Sscanf(strings.TrimSpace(f), "%d", &n); err != nil {
+			t.Fatalf("%s: %q: %v", key, f, err)
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// ks0Each loads each selected KS0 model once and runs fn on it.
+func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt func(depth int) []int)) {
+	testgate.RequireHeavy(t)
+	if os.Getenv("GOINFER_DECODE_TIMING") == "" {
+		t.Skip("set GOINFER_DECODE_TIMING=1 so decoder.decodeTiming prints the per-component split")
+	}
+	sel := os.Getenv("KS0_MODELS")
+	for _, mc := range ks0Models {
+		if sel != "" && !strings.Contains(","+sel+",", ","+mc.name+",") {
+			continue
+		}
+		t.Run(mc.name, func(t *testing.T) {
+			path := os.ExpandEnv(mc.path)
+			if _, err := os.Stat(path); err != nil {
+				t.Skipf("no fixture at %s", path)
+			}
+			m, err := Load(path, Options{Backend: "cpu", Quant: mc.quant})
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			defer m.Close()
+			tk, err := tokenizer.LoadGGUF(path)
+			if err != nil {
+				t.Fatalf("load tokenizer: %v", err)
+			}
+			prompt := func(depth int) []int {
+				ids, err := tk.Encode("Continue this text. "+strings.Repeat(" the", depth+16), true)
+				if err != nil {
+					t.Fatalf("encode: %v", err)
+				}
+				if len(ids) < depth {
+					t.Fatalf("prompt has %d tokens, want %d", len(ids), depth)
+				}
+				return ids[:depth]
+			}
+			fmt.Fprintf(os.Stderr, "KS0 MODEL %s quant=%s GOMAXPROCS=%d width=%d path=%s\n", mc.name, mc.quant, runtime.GOMAXPROCS(0), linalg.ParallelWidth(), path)
+			fn(t, mc.name, m, prompt)
+		})
+	}
+}
+
+// ks0Drain runs one greedy generation and fails the test on an error.
+func ks0Drain(t *testing.T, m *Model, ids []int, n int) int {
+	out, g := m.Generate(context.Background(), ids, n, SamplingParams{Temperature: 0})
+	got := 0
+	for range out {
+		got++
+	}
+	if g.err != nil {
+		t.Fatalf("generate: %v", g.err)
+	}
+	return got
+}
+
+// TestKS0_decodeAttribution is KS0 a3: the DECODE SPLIT lines at each depth (KS0_DEPTHS, default 128 and 3,900), three
+// repeats of 24 greedy tokens each with a fresh cache, after one discarded warm-up per model.
+func TestKS0_decodeAttribution(t *testing.T) {
+	depths := ks0Ints(t, "KS0_DEPTHS", []int{128, 3900})
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		ks0Drain(t, m, prompt(128), 8)
+		for _, d := range depths {
+			ids := prompt(d)
+			for r := 1; r <= 3; r++ {
+				fmt.Fprintf(os.Stderr, "KS0 DECODE %s depth=%d rep=%d start=%s\n", name, d, r, time.Now().Format(time.RFC3339))
+				ks0Drain(t, m, ids, 24)
+			}
+		}
+	})
+}
+
+// TestKS0_prefill is KS0 a4: wall time to the first token at each prompt length (KS0_K, default 512 and 3,900), three
+// repeats, with the walker's own per-operation cost counters (internal/cost: each operation's wall time and bytes) for the
+// prefill pass printed as one JSON line per repeat.
+func TestKS0_prefill(t *testing.T) {
+	ks := ks0Ints(t, "KS0_K", []int{512, 3900})
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		ks0Drain(t, m, prompt(128), 1)
+		for _, k := range ks {
+			ids := prompt(k)
+			for r := 1; r <= 3; r++ {
+				c := cost.New()
+				t0 := time.Now()
+				out, g := m.Generate(cost.WithCounter(context.Background(), c), ids, 1, SamplingParams{Temperature: 0})
+				for range out {
+				}
+				wall := time.Since(t0)
+				if g.err != nil {
+					t.Fatalf("generate: %v", g.err)
+				}
+				rep := c.Report()
+				js, err := json.Marshal(rep.Prefill)
+				if err != nil {
+					t.Fatal(err)
+				}
+				fmt.Fprintf(os.Stderr, "KS0 PREFILL %s K=%d rep=%d ttft_ms=%.1f cost=%s\n", name, k, r, float64(wall.Microseconds())/1000, js)
+			}
+		}
+	})
+}
+
+// TestKS0_widthSweepLanes is KS0 b on nobara: the DECODE SPLIT at each matmul fan-out width (KS0_WIDTHS, default 32 down to 1 and back
+// up), widths interleaved on one loaded model so drift cannot pose as a curve, at each depth in KS0_DEPTHS (default 128).
+func TestKS0_widthSweepLanes(t *testing.T) {
+	down := ks0Ints(t, "KS0_WIDTHS", []int{32, 24, 16, 12, 8, 4, 2, 1})
+	widths := append([]int{}, down...)
+	for i := len(down) - 1; i >= 0; i-- {
+		widths = append(widths, down[i])
+	}
+	depths := ks0Ints(t, "KS0_DEPTHS", []int{128})
+	defer linalg.SetParallelWidth(0)
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		ks0Drain(t, m, prompt(128), 8)
+		for _, d := range depths {
+			ids := prompt(d)
+			for _, w := range widths {
+				linalg.SetParallelWidth(w)
+				fmt.Fprintf(os.Stderr, "KS0 WIDTH %s depth=%d width=%d start=%s\n", name, d, w, time.Now().Format(time.RFC3339))
+				ks0Drain(t, m, ids, 24)
+			}
+			linalg.SetParallelWidth(0)
+		}
+	})
+}
+
+// TestKS0_bytes is the bytes half of KS0 a3 and a4, untimed: the walker's cost counters (internal/cost) over 8 decode tokens
+// at each depth in KS0_DEPTHS (default 128 and 3,900), printed per phase as JSON, so each component's bytes per token
+// (weights, KV, registers) come from the loaded storage of every weight kind.
+func TestKS0_bytes(t *testing.T) {
+	depths := ks0Ints(t, "KS0_DEPTHS", []int{128, 3900})
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		for _, d := range depths {
+			c := cost.New()
+			out, g := m.Generate(cost.WithCounter(context.Background(), c), prompt(d), 8, SamplingParams{Temperature: 0})
+			for range out {
+			}
+			if g.err != nil {
+				t.Fatalf("generate: %v", g.err)
+			}
+			js, err := json.Marshal(c.Report())
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(os.Stderr, "KS0 BYTES %s depth=%d report=%s\n", name, d, js)
+		}
+	})
+}
+
+// TestKS0_attnWidth is KS0 b's attention arm: the DECODE SPLIT at one head-parallel fan-out cap (KS0_ATTN_CAP), set before the
+// process-wide attention pool is built, so a sweep over caps runs this once per cap in its own process. One prefill and 72
+// greedy tokens at each depth in KS0_DEPTHS (default 3,900): a prompt this long costs minutes to prefill on the CPU.
+func TestKS0_attnWidth(t *testing.T) {
+	caps := ks0Ints(t, "KS0_ATTN_CAP", nil)
+	if len(caps) != 1 {
+		t.Skip("set KS0_ATTN_CAP to one cap (one process per cap: the pool is sized at its first use)")
+	}
+	cpuengine.SetAttnWorkerCapForTest(caps[0])
+	depths := ks0Ints(t, "KS0_DEPTHS", []int{3900})
+	ks0Each(t, func(t *testing.T, name string, m *Model, prompt func(int) []int) {
+		ks0Drain(t, m, prompt(128), 8)
+		for _, d := range depths {
+			fmt.Fprintf(os.Stderr, "KS0 DECODE %s depth=%d rep=1 attncap=%d start=%s\n", name, d, caps[0], time.Now().Format(time.RFC3339))
+			ks0Drain(t, m, prompt(d), 72)
+		}
+	})
 }

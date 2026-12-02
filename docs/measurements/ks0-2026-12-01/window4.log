@@ -1,0 +1,241 @@
+KS0 window 4 start 2026-12-01T13:03:15-08:00 host=nobara-pc cpu=AMD Ryzen 9 5900XT 16-Core Processor kernel=7.3.4-202.nobara.fc44.x86_64 gov=powersave driver=amd-pstate-epp thp=[always] madvise never smt=on goinfer=a3b8f9662 aikit=1945a06
+microcode	: 0xa201213
+CELL battn-phi3-mini-cap6 start=2026-12-01T13:04:25-08:00 load=0.94/2.25/2.28 memavail_mb=60912 temps=Tctl:+55.1°C Tccd1:+49.5°C Tccd2:+53.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 65.9 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.70 ms | MLP 37.71 ms | LM head 2.12 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.30 ms | activation 2.58 ms | down cpuengine.Matmul 13.81 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.51 ms | rope+KV+scores/softmax/AV core 4.51 ms | o cpuengine.Matmul 4.68 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=6 start=2026-12-01T13:04:32-08:00
+DECODE TIMING (72 tok, gpu=false): forward 158.9 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 117.76 ms | MLP 38.63 ms | LM head 2.11 ms | residual 0.44 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.71 ms | activation 2.72 ms | down cpuengine.Matmul 14.16 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.61 ms | rope+KV+scores/softmax/AV core 96.39 ms | o cpuengine.Matmul 4.76 ms /token
+--- PASS: TestKS0_attnWidth (209.65s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (209.65s)
+PASS
+rc=0
+CELL battn-phi3-mini-cap8 start=2026-12-01T13:10:35-08:00 load=0.91/5.97/4.73 memavail_mb=60917 temps=Tctl:+44.5°C Tccd1:+40.2°C Tccd2:+44.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 65.6 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.38 ms | MLP 37.67 ms | LM head 2.13 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.30 ms | activation 2.46 ms | down cpuengine.Matmul 13.88 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.39 ms | rope+KV+scores/softmax/AV core 4.35 ms | o cpuengine.Matmul 4.64 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=8 start=2026-12-01T13:10:42-08:00
+DECODE TIMING (72 tok, gpu=false): forward 151.1 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 110.39 ms | MLP 38.18 ms | LM head 2.12 ms | residual 0.44 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.48 ms | activation 2.66 ms | down cpuengine.Matmul 14.00 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.56 ms | rope+KV+scores/softmax/AV core 89.05 ms | o cpuengine.Matmul 4.78 ms /token
+--- PASS: TestKS0_attnWidth (208.55s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (208.55s)
+PASS
+rc=0
+CELL battn-phi3-mini-cap12 start=2026-12-01T13:17:14-08:00 load=0.95/7.48/6.73 memavail_mb=60867 temps=Tctl:+48.2°C Tccd1:+39.8°C Tccd2:+43.5°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 67.5 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 26.13 ms | MLP 38.79 ms | LM head 2.20 ms | residual 0.41 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.96 ms | activation 2.53 ms | down cpuengine.Matmul 14.28 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 17.00 ms | rope+KV+scores/softmax/AV core 4.35 ms | o cpuengine.Matmul 4.77 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=12 start=2026-12-01T13:17:20-08:00
+DECODE TIMING (72 tok, gpu=false): forward 148.2 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 107.94 ms | MLP 37.75 ms | LM head 2.12 ms | residual 0.45 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.25 ms | activation 2.60 ms | down cpuengine.Matmul 13.86 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.51 ms | rope+KV+scores/softmax/AV core 86.63 ms | o cpuengine.Matmul 4.80 ms /token
+--- PASS: TestKS0_attnWidth (202.98s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (202.98s)
+PASS
+rc=0
+CELL battn-phi3-mini-cap16 start=2026-12-01T13:23:37-08:00 load=0.88/7.49/7.78 memavail_mb=60896 temps=Tctl:+42.5°C Tccd1:+38.0°C Tccd2:+42.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 65.8 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.35 ms | MLP 37.92 ms | LM head 2.12 ms | residual 0.40 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.30 ms | activation 2.64 ms | down cpuengine.Matmul 13.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.47 ms | rope+KV+scores/softmax/AV core 4.19 ms | o cpuengine.Matmul 4.68 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=16 start=2026-12-01T13:23:43-08:00
+DECODE TIMING (72 tok, gpu=false): forward 144.7 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 104.50 ms | MLP 37.66 ms | LM head 2.11 ms | residual 0.46 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.30 ms | activation 2.54 ms | down cpuengine.Matmul 13.78 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.45 ms | rope+KV+scores/softmax/AV core 83.25 ms | o cpuengine.Matmul 4.80 ms /token
+--- PASS: TestKS0_attnWidth (205.29s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (205.29s)
+PASS
+rc=0
+CELL battn-phi3-mini-cap24 start=2026-12-01T13:30:02-08:00 load=0.89/7.25/8.25 memavail_mb=60942 temps=Tctl:+41.0°C Tccd1:+38.0°C Tccd2:+42.2°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 66.8 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 25.82 ms | MLP 38.47 ms | LM head 2.11 ms | residual 0.42 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.59 ms | activation 2.77 ms | down cpuengine.Matmul 14.08 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.72 ms | rope+KV+scores/softmax/AV core 4.27 ms | o cpuengine.Matmul 4.83 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=24 start=2026-12-01T13:30:09-08:00
+DECODE TIMING (72 tok, gpu=false): forward 145.0 ms | sample 0.01 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 104.88 ms | MLP 37.53 ms | LM head 2.11 ms | residual 0.45 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.23 ms | activation 2.53 ms | down cpuengine.Matmul 13.74 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.40 ms | rope+KV+scores/softmax/AV core 83.71 ms | o cpuengine.Matmul 4.78 ms /token
+--- PASS: TestKS0_attnWidth (202.51s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (202.51s)
+PASS
+rc=0
+CELL battn-phi3-mini-cap32 start=2026-12-01T13:36:35-08:00 load=0.94/7.85/9.03 memavail_mb=60907 temps=Tctl:+40.9°C Tccd1:+37.5°C Tccd2:+42.2°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/phi3-mini
+KS0 MODEL phi3-mini quant=q4k GOMAXPROCS=32 width=0 path=/home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+DECODE TIMING (8 tok, gpu=false): forward 67.7 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 26.38 ms | MLP 38.79 ms | LM head 2.12 ms | residual 0.43 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.59 ms | activation 2.92 ms | down cpuengine.Matmul 14.25 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.92 ms | rope+KV+scores/softmax/AV core 4.55 ms | o cpuengine.Matmul 4.92 ms /token
+KS0 DECODE phi3-mini depth=3900 rep=1 attncap=32 start=2026-12-01T13:36:41-08:00
+DECODE TIMING (72 tok, gpu=false): forward 141.1 ms | sample 0.02 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 100.91 ms | MLP 37.69 ms | LM head 2.10 ms | residual 0.45 ms /token
+DECODE SPLIT MLP: gate+up matmuls 21.37 ms | activation 2.49 ms | down cpuengine.Matmul 13.80 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 16.42 ms | rope+KV+scores/softmax/AV core 79.76 ms | o cpuengine.Matmul 4.72 ms /token
+--- PASS: TestKS0_attnWidth (218.02s)
+    --- PASS: TestKS0_attnWidth/phi3-mini (218.02s)
+PASS
+rc=0
+CELL battn-0.5B-cap6 start=2026-12-01T13:43:13-08:00 load=0.94/7.81/9.41 memavail_mb=60955 temps=Tctl:+40.9°C Tccd1:+37.8°C Tccd2:+42.0°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 13.0 ms | sample 0.09 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.81 ms | MLP 6.07 ms | LM head 2.91 ms | residual 0.21 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.88 ms | activation 0.00 ms | down cpuengine.Matmul 2.19 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.20 ms | rope+KV+scores/softmax/AV core 1.18 ms | o cpuengine.Matmul 1.42 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=6 start=2026-12-01T13:43:14-08:00
+DECODE TIMING (72 tok, gpu=false): forward 27.5 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.84 ms | MLP 5.62 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.60 ms | activation 0.00 ms | down cpuengine.Matmul 2.01 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.29 ms | rope+KV+scores/softmax/AV core 16.59 ms | o cpuengine.Matmul 0.96 ms /token
+--- PASS: TestKS0_attnWidth (36.34s)
+    --- PASS: TestKS0_attnWidth/0.5B (36.34s)
+PASS
+rc=0
+CELL battn-0.5B-cap7 start=2026-12-01T13:45:39-08:00 load=0.98/5.88/8.52 memavail_mb=60928 temps=Tctl:+40.8°C Tccd1:+38.0°C Tccd2:+41.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.19 ms | MLP 5.56 ms | LM head 2.93 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.57 ms | activation 0.00 ms | down cpuengine.Matmul 1.98 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.08 ms | rope+KV+scores/softmax/AV core 1.12 ms | o cpuengine.Matmul 1.00 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=7 start=2026-12-01T13:45:40-08:00
+DECODE TIMING (72 tok, gpu=false): forward 23.5 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 14.98 ms | MLP 5.49 ms | LM head 2.88 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.52 ms | activation 0.00 ms | down cpuengine.Matmul 1.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.22 ms | rope+KV+scores/softmax/AV core 12.80 ms | o cpuengine.Matmul 0.97 ms /token
+--- PASS: TestKS0_attnWidth (33.06s)
+    --- PASS: TestKS0_attnWidth/0.5B (33.06s)
+PASS
+rc=0
+CELL battn-0.5B-cap14 start=2026-12-01T13:48:22-08:00 load=0.85/4.51/7.63 memavail_mb=60916 temps=Tctl:+40.4°C Tccd1:+37.2°C Tccd2:+41.5°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.10 ms | MLP 5.64 ms | LM head 2.94 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.66 ms | activation 0.00 ms | down cpuengine.Matmul 1.98 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.12 ms | rope+KV+scores/softmax/AV core 1.03 ms | o cpuengine.Matmul 0.95 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=14 start=2026-12-01T13:48:24-08:00
+DECODE TIMING (72 tok, gpu=false): forward 19.1 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.62 ms | MLP 5.44 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.51 ms | activation 0.00 ms | down cpuengine.Matmul 1.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.23 ms | rope+KV+scores/softmax/AV core 8.41 ms | o cpuengine.Matmul 0.98 ms /token
+--- PASS: TestKS0_attnWidth (28.42s)
+    --- PASS: TestKS0_attnWidth/0.5B (28.42s)
+PASS
+rc=0
+CELL battn-0.5B-cap16 start=2026-12-01T13:50:41-08:00 load=0.96/3.77/6.97 memavail_mb=60911 temps=Tctl:+40.5°C Tccd1:+37.2°C Tccd2:+41.5°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.7 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.16 ms | MLP 5.43 ms | LM head 2.89 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.51 ms | activation 0.00 ms | down cpuengine.Matmul 1.91 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.14 ms | rope+KV+scores/softmax/AV core 1.06 ms | o cpuengine.Matmul 0.96 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=16 start=2026-12-01T13:50:42-08:00
+DECODE TIMING (72 tok, gpu=false): forward 19.4 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.79 ms | MLP 5.53 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.56 ms | activation 0.00 ms | down cpuengine.Matmul 1.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.23 ms | rope+KV+scores/softmax/AV core 8.57 ms | o cpuengine.Matmul 0.99 ms /token
+--- PASS: TestKS0_attnWidth (27.03s)
+    --- PASS: TestKS0_attnWidth/0.5B (27.03s)
+PASS
+rc=0
+CELL battn-0.5B-cap16 start=2026-12-01T13:51:08-08:00 load=0.98/3.54/6.81 memavail_mb=60902 temps=Tctl:+64.0°C Tccd1:+55.0°C Tccd2:+57.0°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.13 ms | MLP 5.62 ms | LM head 2.91 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.62 ms | activation 0.00 ms | down cpuengine.Matmul 1.99 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.14 ms | rope+KV+scores/softmax/AV core 1.02 ms | o cpuengine.Matmul 0.97 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=16 start=2026-12-01T13:51:09-08:00
+DECODE TIMING (72 tok, gpu=false): forward 19.2 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.67 ms | MLP 5.51 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.54 ms | activation 0.00 ms | down cpuengine.Matmul 1.96 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.22 ms | rope+KV+scores/softmax/AV core 8.46 ms | o cpuengine.Matmul 0.99 ms /token
+--- PASS: TestKS0_attnWidth (27.69s)
+    --- PASS: TestKS0_attnWidth/0.5B (27.69s)
+PASS
+rc=0
+CELL battn-0.5B-cap14 start=2026-12-01T13:53:26-08:00 load=0.92/3.11/6.23 memavail_mb=60905 temps=Tctl:+40.6°C Tccd1:+37.2°C Tccd2:+41.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.15 ms | MLP 5.53 ms | LM head 2.95 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.51 ms | activation 0.00 ms | down cpuengine.Matmul 2.02 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.11 ms | rope+KV+scores/softmax/AV core 1.04 ms | o cpuengine.Matmul 0.99 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=14 start=2026-12-01T13:53:27-08:00
+DECODE TIMING (72 tok, gpu=false): forward 19.0 ms | sample 0.06 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 10.53 ms | MLP 5.41 ms | LM head 2.88 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.48 ms | activation 0.00 ms | down cpuengine.Matmul 1.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.20 ms | rope+KV+scores/softmax/AV core 8.35 ms | o cpuengine.Matmul 0.98 ms /token
+--- PASS: TestKS0_attnWidth (27.86s)
+    --- PASS: TestKS0_attnWidth/0.5B (27.86s)
+PASS
+rc=0
+CELL battn-0.5B-cap7 start=2026-12-01T13:55:13-08:00 load=0.97/2.67/5.76 memavail_mb=60896 temps=Tctl:+40.6°C Tccd1:+37.2°C Tccd2:+41.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 12.5 ms | sample 0.08 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.53 ms | MLP 5.84 ms | LM head 2.95 ms | residual 0.19 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.73 ms | activation 0.00 ms | down cpuengine.Matmul 2.09 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.26 ms | rope+KV+scores/softmax/AV core 1.21 ms | o cpuengine.Matmul 1.05 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=7 start=2026-12-01T13:55:15-08:00
+DECODE TIMING (72 tok, gpu=false): forward 23.8 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 15.20 ms | MLP 5.54 ms | LM head 2.88 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.54 ms | activation 0.00 ms | down cpuengine.Matmul 1.99 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.28 ms | rope+KV+scores/softmax/AV core 12.92 ms | o cpuengine.Matmul 1.01 ms /token
+--- PASS: TestKS0_attnWidth (32.15s)
+    --- PASS: TestKS0_attnWidth/0.5B (32.15s)
+PASS
+rc=0
+CELL battn-0.5B-cap6 start=2026-12-01T13:57:46-08:00 load=0.99/2.68/5.34 memavail_mb=60904 temps=Tctl:+40.4°C Tccd1:+37.2°C Tccd2:+41.8°C 
+=== RUN   TestKS0_attnWidth
+=== RUN   TestKS0_attnWidth/0.5B
+KS0 MODEL 0.5B quant=int4 GOMAXPROCS=32 width=0 path=/home/francis/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+DECODE TIMING (8 tok, gpu=false): forward 11.9 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 3.41 ms | MLP 5.46 ms | LM head 2.90 ms | residual 0.17 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.50 ms | activation 0.00 ms | down cpuengine.Matmul 1.95 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.08 ms | rope+KV+scores/softmax/AV core 1.05 ms | o cpuengine.Matmul 1.28 ms /token
+KS0 DECODE 0.5B depth=3900 rep=1 attncap=6 start=2026-12-01T13:57:47-08:00
+DECODE TIMING (72 tok, gpu=false): forward 27.4 ms | sample 0.07 ms | logitProc 0.00 ms | embed 0.00 ms /token
+DECODE SPLIT: attention 18.70 ms | MLP 5.62 ms | LM head 2.89 ms | residual 0.18 ms /token
+DECODE SPLIT MLP: gate+up matmuls 3.58 ms | activation 0.00 ms | down cpuengine.Matmul 2.03 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 1.29 ms | rope+KV+scores/softmax/AV core 16.45 ms | o cpuengine.Matmul 0.96 ms /token
+--- PASS: TestKS0_attnWidth (37.27s)
+    --- PASS: TestKS0_attnWidth/0.5B (37.27s)
+PASS
+rc=0
+KS0 window 4 end 2026-12-01T13:58:23-08:00

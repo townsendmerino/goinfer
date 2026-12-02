@@ -1,0 +1,73 @@
+T0B start 17:43:27 PST / 01:43:27 UTC
+GATE t0b-kill 17:44:13 PASS busy=9.0% waited=46s ac=True thermwarn=False loadavg={ 4.06 4.07 4.68 }
+ARM A 17:44:13
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	    3195	    109669 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	       3	 125528556 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	    2092	    173257 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	       2	 213553104 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM B 17:44:16
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	   15897	     22200 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	      18	  19540069 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	   16202	     22222 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	      19	  18041739 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM B 17:44:19
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	   16750	     21471 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	      18	  19481181 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	   16197	     22233 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	      19	  18068445 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM A 17:44:22
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	    3349	    108499 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	       3	 126817542 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	    2056	    173811 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	       2	 213613438 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM A 17:44:24
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	    3288	    108310 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	       3	 126967750 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	    2080	    173344 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	       2	 213902584 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM B 17:44:27
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	   16772	     21479 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	      16	  20102326 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	   15938	     22614 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	      19	  18409123 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM B 17:44:30
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	   16432	     21889 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	      16	  19657578 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	   15884	     22628 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	      19	  18352515 ns/op	 163577856 MAC/op	 134201344 rdB/op
+ARM A 17:44:32
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/resident-8         	    3207	    111196 ns/op	    163840 MAC/op	    114688 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q5k_M1/streamed-8         	       3	 128003403 ns/op	 195035136 MAC/op	 134103040 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/resident-8         	    2032	    176491 ns/op	    131072 MAC/op	    109568 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q6k_M1/streamed-8         	       2	 218245000 ns/op	 163577856 MAC/op	 134201344 rdB/op
+GATE t0b-comp-A 17:44:47 PASS busy=9.8% waited=12s ac=True thermwarn=False loadavg={ 3.27 3.87 4.58 }
+CARM A 17:44:47
+KS0    54.6s phi3-mini q4k depth=128 rep=0: ttft 33368.5 ms, decode wall 293.99 ms/tok over 24 tokens
+KS0    54.6s phi3-mini depth=128 rep=0 SPLIT fwd 281.74 | qkv 78.04 core 5.76 o 21.53 | gate+up 104.92 act 1.48 down 61.20 | head 8.22 ms/tok
+KS0    95.1s phi3-mini q4k depth=128 rep=1: ttft 33754.8 ms, decode wall 293.50 ms/tok over 24 tokens
+KS0    95.1s phi3-mini depth=128 rep=1 SPLIT fwd 281.27 | qkv 77.97 core 5.58 o 21.42 | gate+up 104.91 act 1.47 down 61.08 | head 8.28 ms/tok
+--- PASS: TestKS0_attribution (95.08s)
+GATE t0b-comp-B 17:46:34 PASS busy=10.0% waited=12s ac=True thermwarn=False loadavg={ 8.41 5.70 5.22 }
+CARM B 17:46:34
+KS0    31.4s phi3-mini q4k depth=128 rep=0: ttft 18617.3 ms, decode wall 178.88 ms/tok over 24 tokens
+KS0    31.4s phi3-mini depth=128 rep=0 SPLIT fwd 171.43 | qkv 77.68 core 5.71 o 6.98 | gate+up 28.97 act 1.52 down 41.68 | head 8.31 ms/tok
+KS0    54.8s phi3-mini q4k depth=128 rep=1: ttft 19390.8 ms, decode wall 178.17 ms/tok over 24 tokens
+KS0    54.8s phi3-mini depth=128 rep=1 SPLIT fwd 170.74 | qkv 77.59 core 5.38 o 6.95 | gate+up 28.97 act 1.51 down 41.53 | head 8.25 ms/tok
+--- PASS: TestKS0_attribution (54.84s)
+GATE t0b-comp-B 17:47:34 PASS busy=9.5% waited=3s ac=True thermwarn=False loadavg={ 9.60 6.56 5.57 }
+CARM B 17:47:34
+KS0    31.5s phi3-mini q4k depth=128 rep=0: ttft 18993.1 ms, decode wall 178.72 ms/tok over 24 tokens
+KS0    31.5s phi3-mini depth=128 rep=0 SPLIT fwd 171.27 | qkv 77.96 core 5.60 o 6.92 | gate+up 28.63 act 1.47 down 41.87 | head 8.27 ms/tok
+KS0    55.1s phi3-mini q4k depth=128 rep=1: ttft 19060.2 ms, decode wall 198.67 ms/tok over 24 tokens
+KS0    55.1s phi3-mini depth=128 rep=1 SPLIT fwd 190.39 | qkv 86.79 core 5.66 o 7.73 | gate+up 32.47 act 1.54 down 46.62 | head 8.96 ms/tok
+--- PASS: TestKS0_attribution (55.09s)
+GATE t0b-comp-A 17:48:49 PASS busy=9.3% waited=20s ac=True thermwarn=False loadavg={ 9.36 7.27 5.93 }
+CARM A 17:48:49
+KS0    54.4s phi3-mini q4k depth=128 rep=0: ttft 34278.5 ms, decode wall 312.82 ms/tok over 24 tokens
+KS0    54.4s phi3-mini depth=128 rep=0 SPLIT fwd 299.79 | qkv 83.92 core 5.65 o 22.84 | gate+up 111.18 act 1.49 down 65.15 | head 8.96 ms/tok
+KS0    95.9s phi3-mini q4k depth=128 rep=1: ttft 34347.5 ms, decode wall 312.28 ms/tok over 24 tokens
+KS0    95.9s phi3-mini depth=128 rep=1 SPLIT fwd 299.27 | qkv 84.01 core 5.43 o 22.63 | gate+up 110.74 act 1.50 down 65.28 | head 9.08 ms/tok
+--- PASS: TestKS0_attribution (95.94s)
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+T0B end 17:50:25 PST
