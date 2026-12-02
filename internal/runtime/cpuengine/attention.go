@@ -344,7 +344,7 @@ func ScalarHeadWorkers(nH, span, hd int) int {
 	if nH*span*hd < 1<<15 {
 		return 1
 	}
-	return min(nH, MaxAttnWorkers)
+	return min(nH, attnWorkerCap)
 }
 
 // dotsF64x8 sets out[j] to the float64 dot of q with the key row at keys[base[j]:base[j]+len(q)], for 8 keys at once. The eight

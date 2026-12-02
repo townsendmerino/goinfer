@@ -1,0 +1,46 @@
+start 2026-12-01T15:07:29-08:00 load 0.94 4.50 5.79
+== base 15:07:29
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      13	  99835634 ns/op	        89.40 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      37	  52036221 ns/op	       171.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      27	  71731254 ns/op	       124.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      43	  62220047 ns/op	       143.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      38	  43940728 ns/op	       203.1 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      15	  69763608 ns/op	       127.9 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      43	  52134044 ns/op	       171.2 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      37	  83699461 ns/op	       106.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      18	  80696441 ns/op	       110.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      44	  54346635 ns/op	       164.2 GMAC/s
+== m4 15:07:49
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      27	  40832488 ns/op	       218.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      63	  54395227 ns/op	       164.1 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      67	  69123793 ns/op	       129.1 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      26	  68342282 ns/op	       130.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      66	  23583952 ns/op	       378.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      61	  30719628 ns/op	       290.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      58	  24277109 ns/op	       367.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      66	  23387188 ns/op	       381.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      68	  20632371 ns/op	       432.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      54	  19000488 ns/op	       469.7 GMAC/s
+== m4 15:08:09
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      39	  30043354 ns/op	       297.1 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      66	  25499278 ns/op	       350.0 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      62	  41439529 ns/op	       215.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      48	  21005442 ns/op	       424.9 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      69	  24769569 ns/op	       360.3 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      61	  28594355 ns/op	       312.1 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      73	  39680911 ns/op	       224.9 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      27	  46385818 ns/op	       192.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      26	  55119701 ns/op	       161.9 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      56	  49018811 ns/op	       182.1 GMAC/s
+== base 15:08:27
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      25	  54591913 ns/op	       163.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      16	  74790226 ns/op	       119.3 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      43	  55228824 ns/op	       161.6 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      28	  67896154 ns/op	       131.5 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      42	  55988538 ns/op	       159.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      42	  38927684 ns/op	       229.3 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      32	  37388826 ns/op	       238.7 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      40	  40316492 ns/op	       221.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      37	  50299495 ns/op	       177.4 GMAC/s
+BenchmarkKS3W4A8Prefill/down/M2048/w16-16         	      10	 100887494 ns/op	        88.47 GMAC/s
+end 2026-12-01T15:08:44-08:00
