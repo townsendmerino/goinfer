@@ -97,7 +97,7 @@ when all of these hold:
 - the pinned refforward version has an anchor test for the family's architecture against an HF golden;
 - at least one of that architecture's anchors uses a released checkpoint, not only a tiny random fixture, which cannot
   reach the shape-dependent paths (real head sizes, the RoPE fields real configs carry);
-- the version is pinned in the script that regenerates the golden, so a change to refforward's math reaches goinfer
+- the version is pinned where the golden is regenerated (a `//go:generate` directive beside the gate), so a change to refforward's math reaches goinfer
   only through a deliberate version bump, which re-anchors in refforward and regenerates here.
 
 Trust is transitive, as with `shared-path`: the anchor ties refforward to HF, and the pinned version keeps the chain from

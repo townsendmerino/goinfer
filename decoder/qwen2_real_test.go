@@ -4,11 +4,21 @@
 // fits an f32 forward in RAM, so Options{} ⇒ quantNone and the gate is a TIGHT cosine vs the reference golden (argmax + greedy
 // continuation + cosine ≥ 0.9999), not the int8-vs-bf16 of the larger families. The golden comes from refforward, a
 // float64 reference forward that shares no code with goinfer and is anchored to HF transformers. Verifies the qwen2 axis on real weights:
-// GQA + QKV-bias + full rotary. Fixture: scripts/pin_qwen2_real.sh. This is the real-oracle emit gate that moves qwen2
+// GQA + QKV-bias + full rotary. Fixture: the go:generate directive below. This is the real-oracle emit gate that moves qwen2
 // pending → validated in the parity manifest (batched-prefill coverage: qwen2 is canBatchN-batchable).
 //
 //	go test -tags realckpt ./decoder/ -run TestQwen2Real -v -timeout 20m
 package decoder
+
+// testdata/qwen2_real_golden.json.gz comes from refforward at a pinned version, which gives the same
+// bits on every CPU architecture, so the golden changes only when the checkpoint or the pin changes.
+// Regenerate it (needs ~/models/qwen2.5-0.5b-instruct as safetensors; about 10 s) with
+//
+//	GOWORK=off go generate -tags realckpt -run refforward ./decoder/
+//
+// The prompt ids are "The capital of France is" under the Qwen2.5 tokenizer.
+//
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.2.0 -ckpt $HOME/models/qwen2.5-0.5b-instruct -prompt-ids 785,6722,315,9625,374 -n-new 6 -gz -out ../testdata/qwen2_real_golden.json.gz -note "Qwen2.5-0.5B-Instruct, prompt \"The capital of France is\"; refforward v0.2.0 float64"
 
 import (
 	"encoding/json"
@@ -33,7 +43,7 @@ func TestQwen2Real_gate(t *testing.T) {
 	const golden = "../testdata/qwen2_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen2_real.sh", err)
+		t.Skipf("no golden (%v) — run go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
