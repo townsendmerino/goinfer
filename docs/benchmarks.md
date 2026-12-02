@@ -506,7 +506,7 @@ without the reader having to guess what that means:
 | | `apple-m1pro` | `linux-62gb` / `nobara-pc` |
 |---|---|---|
 | machine | MacBook Pro `MacBookPro18,3` (14", 2021) | desktop |
-| CPU | Apple M1 Pro — **8 cores: 6 performance + 2 efficiency** | Ryzen 7 3700X — 8c/16t |
+| CPU | Apple M1 Pro — **8 cores: 6 performance + 2 efficiency** | Ryzen 7 3700X — 8c/16t, **until 2026-11-30**; since the boot at 2026-11-30 18:28 PST, **Ryzen 9 5900XT** (Zen 3, 16c/32t, two CCDs of 32 MiB L3). Every row on this page measured before that date is a 3700X row and stays true as one; it is not a baseline for the 5900XT ([`measurements/ks0-2026-12-01/README.md`](measurements/ks0-2026-12-01/README.md)) |
 | RAM | **16 GB** unified | **62 GB** |
 | GPU | integrated (Metal) | RTX 2070 SUPER, **8 GB** |
 | OS at the time of writing | macOS 26.6.2 | Nobara 44, kernel 7.2.0, CUDA 13.2 |

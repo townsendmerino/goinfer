@@ -1,0 +1,2 @@
+# preflight OK: gate load · loadavg [0.66552734375, 1.33349609375, 2.60791015625] · gpu {'driver': '620.70.06', 'name': 'NVIDIA GeForce RTX 2070 SUPER', 'temp_c': None, 'mem_used_mib': 483, 'mem_total_mib': 8192} · compute apps ['2117, 19 MiB']
+BENCH_DEPTH_BACKEND='cuda' is not in BENCH_BACKENDS=['cpu'] -- phase A and B would test different backends silently

@@ -1,0 +1,29 @@
+start 2026-12-01T09:45:23-08:00 load 0.73 6.91 9.06 1/934 63929; perf perf version 7.1.3; paranoid -1; goinfer 5cdb2e0a2
+== pprof K=512 09:45:23
+KS0 PREFILL 0.5B K=512 rep=1 ttft_ms=2517.2 cost={"tokens":512,"totals":{"calls"
+KS0 PREFILL 0.5B K=512 rep=2 ttft_ms=2726.5 cost={"tokens":512,"totals":{"calls"
+KS0 PREFILL 0.5B K=512 rep=3 ttft_ms=2352.0 cost={"tokens":512,"totals":{"calls"
+== pprof K=3900 09:45:31
+KS0 PREFILL 0.5B K=3900 rep=1 ttft_ms=35048.8 cost={"tokens":3900,"totals":{"cal
+KS0 PREFILL 0.5B K=3900 rep=2 ttft_ms=34689.8 cost={"tokens":3900,"totals":{"cal
+KS0 PREFILL 0.5B K=3900 rep=3 ttft_ms=33714.4 cost={"tokens":3900,"totals":{"cal
+== perf stat K=512 09:47:16
+KS0 PREFILL 0.5B K=512 rep=1 ttft_ms=2641.0 cost={"tokens":512,"totals":{"calls"
+KS0 PREFILL 0.5B K=512 rep=2 ttft_ms=2520.8 cost={"tokens":512,"totals":{"calls"
+KS0 PREFILL 0.5B K=512 rep=3 ttft_ms=2609.9 cost={"tokens":512,"totals":{"calls"
+# started on Tue Dec  1 09:47:16 2026
+
+220822070860,,cycles,36758215825,38.00,,
+360565571541,,instructions,36736468271,38.00,,
+23203431154,,cache-references,36702762648,38.00,,
+5278413700,,cache-misses,36677761606,38.00,,
+11838418745,,L1-dcache-load-misses,36716180738,38.00,,
+605458225,,l2_cache_req_stat.ls_rd_blk_c,36773941479,38.00,,
+11118001811,,l2_cache_req_stat.ic_dc_hit_in_l2,36810666847,38.00,,
+5239994053,,l2_cache_req_stat.ic_dc_miss_in_l2,36855100850,38.00,,
+1081068983,,ls_dmnd_fills_from_sys.lcl_l2,36873183161,38.00,,
+138668008,,ls_dmnd_fills_from_sys.int_cache,36880280041,38.00,,
+7059569,,ls_dmnd_fills_from_sys.ext_cache_local,36864831817,38.00,,
+0,,ls_dmnd_fills_from_sys.ext_cache_remote,36864460345,38.00,,
+12451825,,ls_dmnd_fills_from_sys.mem_io_local,36808626077,38.00,,
+end 2026-12-01T09:47:25-08:00

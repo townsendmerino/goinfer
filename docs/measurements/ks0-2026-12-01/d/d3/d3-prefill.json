@@ -1,0 +1,230 @@
+{
+  "header": {
+    "utc": "2026-12-01T23:30:07Z",
+    "host": "nobara-pc",
+    "driver": "620.70.06",
+    "gpu": "NVIDIA GeForce RTX 2070 SUPER",
+    "kernel": "7.3.4-202.nobara.fc44.x86_64",
+    "distro": "Nobara Linux 44",
+    "goinfer_commit": "ca1a5a2b2",
+    "goinfer_dirty": false,
+    "peer_version": "Warning: could not connect to a running Ollama instance",
+    "serve_mtime": "2026-09-09 16:10:46.677709788 -0700",
+    "loadavg": "0.61 1.31 2.59 1/943 306364"
+  },
+  "cache_check": [
+    {
+      "model": "0.5B",
+      "depth": 512,
+      "engine": "goinfer",
+      "repeat_over_new": 0.005673683550501898
+    },
+    {
+      "model": "0.5B",
+      "depth": 512,
+      "engine": "ollama",
+      "repeat_over_new": 0.05173814606005901
+    },
+    {
+      "model": "0.5B",
+      "depth": 3900,
+      "engine": "goinfer",
+      "repeat_over_new": 0.0008689590808483585
+    },
+    {
+      "model": "0.5B",
+      "depth": 3900,
+      "engine": "ollama",
+      "repeat_over_new": 0.004421683538933207
+    },
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "engine": "goinfer",
+      "repeat_over_new": 0.003872944766337533
+    },
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "engine": "ollama",
+      "repeat_over_new": 0.014814477547291593
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "engine": "goinfer",
+      "repeat_over_new": 0.0007993723617540206
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "engine": "ollama",
+      "repeat_over_new": 0.002630655796451005
+    }
+  ],
+  "scaling_check": {
+    "goinfer:0.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        2617.9,
+        34840.9
+      ],
+      "ttft_growth": 13.31,
+      "depth_growth": 7.62
+    },
+    "goinfer:1.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        7440.2,
+        67633.4
+      ],
+      "ttft_growth": 9.09,
+      "depth_growth": 7.62
+    },
+    "ollama:0.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        5128.4,
+        38499.0
+      ],
+      "ttft_growth": 7.51,
+      "depth_growth": 7.62
+    },
+    "ollama:1.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        11497.2,
+        66195.9
+      ],
+      "ttft_growth": 5.76,
+      "depth_growth": 7.62
+    }
+  },
+  "marginal": {},
+  "cells": [
+    {
+      "model": "0.5B",
+      "depth": 512,
+      "calibrated_tokens": 513,
+      "goinfer": {
+        "ttft_ms_median": 2617.9,
+        "ttft_ms_all": [
+          2782.2,
+          2347.4,
+          2617.9
+        ],
+        "prompt_tokens": 541,
+        "ttft_tok_s": 206.7,
+        "spread_pct": 16.6
+      },
+      "ollama": {
+        "ttft_ms_median": 5128.4,
+        "ttft_ms_all": [
+          5128.9,
+          5128.4,
+          3527.9
+        ],
+        "prompt_tokens": 541,
+        "ttft_tok_s": 105.5,
+        "spread_pct": 31.2
+      },
+      "ttft_peer_over_goinfer": 0.51
+    },
+    {
+      "model": "0.5B",
+      "depth": 3900,
+      "calibrated_tokens": 3931,
+      "goinfer": {
+        "ttft_ms_median": 34840.9,
+        "ttft_ms_all": [
+          35649.0,
+          34840.9,
+          34785.4
+        ],
+        "prompt_tokens": 3959,
+        "ttft_tok_s": 113.6,
+        "spread_pct": 2.5
+      },
+      "ollama": {
+        "ttft_ms_median": 38499.0,
+        "ttft_ms_all": [
+          35584.4,
+          38499.0,
+          39156.3
+        ],
+        "prompt_tokens": 3959,
+        "ttft_tok_s": 102.8,
+        "spread_pct": 9.3
+      },
+      "ttft_peer_over_goinfer": 0.9
+    },
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "calibrated_tokens": 513,
+      "goinfer": {
+        "ttft_ms_median": 7440.2,
+        "ttft_ms_all": [
+          7144.6,
+          7501.4,
+          7440.2
+        ],
+        "prompt_tokens": 541,
+        "ttft_tok_s": 72.7,
+        "spread_pct": 4.8
+      },
+      "ollama": {
+        "ttft_ms_median": 11497.2,
+        "ttft_ms_all": [
+          11545.2,
+          11497.2,
+          10381.9
+        ],
+        "prompt_tokens": 541,
+        "ttft_tok_s": 47.1,
+        "spread_pct": 10.1
+      },
+      "ttft_peer_over_goinfer": 0.65
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "calibrated_tokens": 3931,
+      "goinfer": {
+        "ttft_ms_median": 67633.4,
+        "ttft_ms_all": [
+          67633.4,
+          68295.3,
+          66537.3
+        ],
+        "prompt_tokens": 3959,
+        "ttft_tok_s": 58.5,
+        "spread_pct": 2.6
+      },
+      "ollama": {
+        "ttft_ms_median": 66195.9,
+        "ttft_ms_all": [
+          66195.9,
+          67717.5,
+          65177.9
+        ],
+        "prompt_tokens": 3959,
+        "ttft_tok_s": 59.8,
+        "spread_pct": 3.8
+      },
+      "ttft_peer_over_goinfer": 1.02
+    }
+  ]
+}

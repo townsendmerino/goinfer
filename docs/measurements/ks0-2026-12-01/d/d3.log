@@ -1,0 +1,21 @@
+serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f
+part      d3
+started   2026-12-01 15:30:05 PST
+rev       ca1a5a2b (/home/francis/goinfer-bench/ks/d-wt, clean)
+serve     /home/francis/goinfer-bench/ks/d/bin/serve-ca1a5a2b sha256 41268bc108fcb5bf94cd97e9167858d804c5d6022e4bba38cddfab84aef10270 (serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64
+cpu        AMD Ryzen 9 5900XT 16-Core Processor
+governor  powersave EPP balance_performance
+aikit     v1.82.0
+ollama    Warning: client version is 0.32.5
+llama     version: 0.7.0-dev (build 988, commit a37cc46)
+state     load 0.67 1.33 2.61 MemAvailable 61123 MiB swap 244 MiB
+== fit checks 2026-12-01 15:30:05 PST load 0.67 1.33 2.61 MemAvailable 61122 MiB swap 244 MiB
+fit cpu-0.5B: cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)] | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 41.74 GiB, 41.65 GiB left for a request's own prefill) | 
+fit cpu-1.5B: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)] | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 41.74 GiB, 41.52 GiB left for a request's own prefill) | 
+== fit checks done 2026-12-01 15:30:07 PST
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 0.61 1.31 2.59 MemAvailable 61037 MiB swap 244 MiB
+=== settle: load 0.61 < 0.8 after 0s
+=== 2026-12-01 15:30:07 PST START d3-prefill load 0.61 1.31 2.59 MemAvailable 61037 MiB swap 244 MiB
+=== 2026-12-01 16:01:31 PST END d3-prefill rc=0 (1884s)
+finished  2026-12-01 16:01:31 PST rc=0 load 16.35 16.30 14.42 MemAvailable 61108 MiB swap 244 MiB

@@ -1,0 +1,12 @@
+part      d2
+started   2026-12-01 15:28:58 PST
+rev       ca1a5a2b (/home/francis/goinfer-bench/ks/d-wt, clean)
+serve     /home/francis/goinfer-bench/ks/d/bin/serve-ca1a5a2b sha256 41268bc108fcb5bf94cd97e9167858d804c5d6022e4bba38cddfab84aef10270 (serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64
+cpu        AMD Ryzen 9 5900XT 16-Core Processor
+governor  powersave EPP balance_performance
+aikit     v1.82.0
+ollama    Warning: client version is 0.32.5
+llama     version: 0.7.0-dev (build 988, commit a37cc46)
+state     load 1.89 1.64 2.79 MemAvailable 61002 MiB swap 244 MiB
+finished  2026-12-01 15:30:05 PST rc=1 load 0.67 1.33 2.61 MemAvailable 61142 MiB swap 244 MiB
