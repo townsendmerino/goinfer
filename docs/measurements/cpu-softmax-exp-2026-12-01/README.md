@@ -55,3 +55,34 @@ A B B A × 5 blocks = 10 pairs a comparison.
 **Stopping rule:** fixed N, no early stop.
 
 **Cost:** 100 cells, about 35–90 minutes with load settling.
+
+## Result, read 2026-12-01 20:00 PST: SHIP (all three decision cells pass)
+
+**The run.** On nobara under the exclusive lock, ending 19:57 PST, by the box's owner session.
+- A: goinfer `d69e301c5`. B: `a410d41bd` with aikit `e9274af`.
+- **Pre-checks:** `TestKVF16_F1Exactness|TestKVRowPad_everyReaderBitIdentical|Parity` read 98 PASS and 0 FAIL on both binaries,
+  with the same (empty) FAIL set.
+- No void cells. Raw cells stay on the box (`~/goinfer-bench/ks/ks-attn/softexp-ab/`).
+
+| id | comparison | median B ÷ A | pairs faster | range | A / B tok/s | peak RSS median A / B | bars | reading |
+|---|---|---|---|---|---|---|---|---|
+| S1 | 0.5B 3,900 | **1.143** | 10/10 | 1.130–1.150 | 36.10 / 41.23 | 0.736 / 0.737 GB | ≥ 1.05 | **PASS** |
+| S2 | 1.5B 3,900 | **1.057** | 10/10 | 1.054–1.066 | 19.91 / 21.07 | 1.734 / 1.734 GB | ≥ 1.02 | **PASS** |
+| S3 | Phi-3 mini 3,900 | **1.025** | 10/10 | 1.018–1.047 | 5.150 / 5.303 | 7.994 / 7.915 GB | ≥ 1.01 | **PASS** |
+| R1 | 0.5B 128 | 1.019 | 9/10 | 1.000–1.031 | 83.64 / 85.20 | 0.540 / 0.539 GB | report | no short-context cost |
+| C1 | 0.5B 3,900, A/A | 0.997 | 1/10 | 0.991–1.002 | 36.29 / 36.15 | 0.736 / 0.737 GB | 0.98–1.02 | in band |
+
+**All four conditions hold on every decision cell:**
+- bit-identical (the tests above);
+- memory not higher;
+- faster on 10/10 pairs;
+- it replaces the scalar exp loop.
+
+**Against the predictions.** S1 landed above its band (1.06–1.12), S2 inside its band (1.03–1.07), S3 inside its band (1.02–1.05).
+
+**Ship path.** aikit `SoftmaxExpAcc64` goes to aikit main by PR, with its kernreg row, inventory, perfgate family and roofline census
+row. Then a goinfer PR bumps aikit to the release that carries it and makes the one-line `softmaxRow` change.
+
+**Context, not a condition.** These arms ran at that day's main decode fan-out (6 attention workers). A change to that fan-out
+shipped the same evening, and with more workers the softmax's share of the wall changes. The gain on top of it is read again when
+the goinfer PR is timed against the new main.
