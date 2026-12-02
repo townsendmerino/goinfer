@@ -121,3 +121,34 @@ Ryzen 9 5900XT, exclusive lock, 12:37 to 13:15 PST, 60 cells, none void. A is ma
 - **On Phi-3 it is at the size of the pairs' own spread.** No speed is claimed for it on that model.
 - **The change stays,** as registered: this read is a report, the kernel is bit-identical and memory is unchanged. What the softmax is
   worth on the current main is the table above, not the earlier one.
+
+## arm64: the same exp in NEON, registered 2026-12-02 14:44 PST, before any timed decode cell
+
+**The change.** aikit branch `ks-attn-softexp-arm64` (`ef059af`) gives `SoftmaxExpAcc64` a NEON kernel that replays arm64's `math.Exp`
+(Go's `math/exp_arm64.s`). goinfer's code does not change; only its aikit pin would.
+- **Bit-identity, M1 Pro:** mixed rows, every float32 in [-40, 0], and each exp's own f64 bits over 600,000 values in all four lanes.
+- **Kernel speed:** one core of the M1 Pro, 1.78 against 6.15 ns a score, **3.46×** (10 pairs, 3.41 to 3.51; its line was 2.0×).
+
+**Instrument.** `BenchmarkDecodeAtDepth/grouped_on` with `GOINFER_BENCH_FILL=1`, f32 KV, int4, 64 tokens a cell, one process a cell,
+A B B A × 5 = 10 pairs a comparison, by `run_ab_darwin.py` here under the exclusive lock, on AC power.
+- **A:** the decoder test binary (`-tags goinfer_testhooks`) of goinfer main `617e9f917` on aikit v1.84.0.
+- **B:** the same goinfer commit with a `go.work` using `ef059af`, whose only difference from v1.84.0 is this kernel and its tests.
+- **Box:** Apple M1 Pro, 16 GB, models on the internal SSD.
+
+| id | comparison (B ÷ A) | depth | role | predicted median | bar |
+|---|---|---|---|---|---|
+| M1 | 0.5B | 3,900 | **decision** | 1.04–1.08 | **≥ 1.03** |
+| M2 | 1.5B | 3,900 | **decision** | 1.02–1.04 | **≥ 1.01** |
+| MR | 0.5B | 128 | report | ≈ 1.00 | ≥ 0.98 expected |
+| MC | 0.5B, A ÷ A | 3,900 | control | 1.00 | 0.98–1.02, or the session is void |
+
+**Where the predictions come from.** 4.37 ns saved a score over 1.31 M scores a token is 5.7 ms of one core, 1.0 to 1.2 ms of wall
+over six workers. Two-token smoke runs of B alone (not graded) read 16.3 and 31.6 ms a token.
+
+**Bars.** Each decision cell is faster on at least 9 of 10 pairs and clears its median bar; B's median peak footprint is not above A's
+by more than 1%. Fixed N, no early stop.
+- **Both pass:** the kernel goes to aikit by PR, then a release and goinfer's pin.
+- **One passes:** reported with both numbers; the maintainer decides.
+- **Neither passes:** recorded with its numbers and not shipped.
+
+**Cost.** 80 cells of about 3 seconds plus a 4-second gate each, about 10 to 15 minutes; the runner stops itself at 30.
