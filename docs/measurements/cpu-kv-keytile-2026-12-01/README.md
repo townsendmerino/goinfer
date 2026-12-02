@@ -182,3 +182,21 @@ branch `ks-attn-ktile` at this commit with aikit `875ef8c`.
 **Prediction:** 1.00 ± 0.02. Prefill attention is a small share at these lengths, and the gathers copy the same bytes.
 
 **Cost:** 60 cells, about 30–45 minutes.
+
+## Re-run on the current main: registered 2026-12-02 10:49 PST, before any of its cells
+
+**Why.** T1 to T3 ran on the main of 2026-12-01 morning, with at most 6 decode attention workers and the scalar softmax exp. Main has
+since gained one attention worker per head on x86 and the vector exp (aikit v1.83.0). Both change QK's share of the token, so the
+numbers above no longer say what making the tiles the default would do. Main is merged into this branch, and aikit's main into its branch.
+
+**What runs.** `run-ab.sh` as it is, on the merged head's binary, into a new output directory: the same five comparisons (the 0.5B, 1.5B
+and Phi-3 at 3,900, the 0.5B at 128, the A/A control), 10 pairs each. The tests named `TestKVKeyTile_` pass on the machine first.
+
+**Bars: T1 to T3's, unchanged.** Each decision cell faster on at least 9 of 10 pairs; median at least 1.06 (0.5B), 1.05 (1.5B) and 1.02
+(Phi-3); peak RSS median not above the row arm's by more than 1%. The control within 0.98 to 1.02, or the session is void.
+
+**Prediction:** 1.08 to 1.16 (0.5B), 1.08 to 1.18 (1.5B), 1.05 to 1.20 (Phi-3). The faster softmax raises QK's share; the wider fan-out
+lowers attention's share of the token and may move QK from arithmetic to the memory's read rate.
+
+**What it decides.** This reading, not T1 to T3's, goes with the question of making the tiles the x86 default. A model that misses its
+bar is reported as missing it. **Stopping rule:** fixed N. **Cost:** 100 cells, about 40 to 60 minutes.
