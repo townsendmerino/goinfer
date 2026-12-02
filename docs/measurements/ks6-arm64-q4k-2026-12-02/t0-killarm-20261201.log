@@ -1,0 +1,29 @@
+T0 start 14:42:06 PST / 22:42:06 UTC
+GATE t0-killarm 14:42:18 PASS busy=5.6% waited=12s ac=True thermwarn=False loadavg={ 2.37 3.31 4.71 }
+ARM A 14:42:18
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	    3733	     93401 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	       4	  87201698 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM B 14:42:19
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	   12024	     28250 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	      18	  19043296 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM B 14:42:21
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	   13472	     26696 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	      18	  18752083 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM A 14:42:22
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	    4017	     89162 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	       4	  87398708 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM A 14:42:24
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	    3973	     90026 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	       4	  87463500 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM B 14:42:25
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	   13477	     26674 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	      18	  19109176 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM B 14:42:26
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	   13347	     26901 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	      19	  18854129 ns/op	 238551040 MAC/op	 134201344 rdB/op
+ARM A 14:42:28
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/resident-8         	    3987	     89367 ns/op	    229376 MAC/op	    131072 rdB/op
+BenchmarkRooflineCensus/int8/WeightMat.q4k_M1/streamed-8         	       4	  87405281 ns/op	 238551040 MAC/op	 134201344 rdB/op
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+T0 end 14:42:29 PST

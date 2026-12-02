@@ -1,0 +1,4 @@
+SHIP10 start 18:13:12 PST / 02:13:12 UTC
+GATE ship10-1-A 18:18:12 VOID busy=21.6% waited=300s ac=True thermwarn=False loadavg={ 6.32 5.01 5.27 }
+SHIP10 1 A VOID
+GATE ship10-2-B 18:20:23 PASS busy=9.6% waited=130s ac=True thermwarn=False loadavg={ 2.58 4.14 4.89 }
