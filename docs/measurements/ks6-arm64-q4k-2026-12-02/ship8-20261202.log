@@ -1,0 +1,84 @@
+SHIP8 start 06:11:35 PST / 14:11:35 UTC
+GATE ship8-p3-A 06:11:38 PASS busy=6.6% waited=3s ac=True thermwarn=False loadavg={ 2.10 1.95 1.72 }
+ARM pair=3 A 06:11:38
+KS0    54.7s phi3-mini q4k depth=128 rep=0: ttft 33827.5 ms, decode wall 337.25 ms/tok over 24 tokens
+KS0    54.7s phi3-mini depth=128 rep=0 SPLIT fwd 323.20 | qkv 89.79 core 6.10 o 24.14 | gate+up 121.15 act 1.61 down 70.25 | head 9.58 ms/tok
+--- PASS: TestKS0_attribution (54.69s)
+GATE ship8-p3-B 06:12:45 PASS busy=6.4% waited=12s ac=True thermwarn=False loadavg={ 5.72 3.19 2.21 }
+ARM pair=3 B 06:12:45
+KS0    11.4s phi3-mini q4k depth=128 rep=0: ttft 6002.8 ms, decode wall 71.01 ms/tok over 24 tokens
+KS0    11.4s phi3-mini depth=128 rep=0 SPLIT fwd 68.05 | qkv 12.20 core 5.64 o 6.82 | gate+up 28.04 act 1.45 down 12.24 | head 1.12 ms/tok
+--- PASS: TestKS0_attribution (11.40s)
+GATE ship8-p4-B 06:13:00 PASS busy=9.4% waited=3s ac=True thermwarn=False loadavg={ 5.94 3.37 2.29 }
+ARM pair=4 B 06:13:00
+KS0    10.4s phi3-mini q4k depth=128 rep=0: ttft 6045.5 ms, decode wall 71.30 ms/tok over 24 tokens
+KS0    10.4s phi3-mini depth=128 rep=0 SPLIT fwd 68.33 | qkv 12.16 core 5.64 o 6.81 | gate+up 28.22 act 1.49 down 12.34 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (10.39s)
+GATE ship8-p4-A 06:13:14 PASS busy=9.1% waited=3s ac=True thermwarn=False loadavg={ 6.26 3.58 2.39 }
+ARM pair=4 A 06:13:14
+KS0    50.5s phi3-mini q4k depth=128 rep=0: ttft 33259.5 ms, decode wall 303.24 ms/tok over 24 tokens
+KS0    50.5s phi3-mini depth=128 rep=0 SPLIT fwd 290.60 | qkv 81.68 core 5.83 o 21.96 | gate+up 107.00 act 1.44 down 63.41 | head 8.63 ms/tok
+--- PASS: TestKS0_attribution (50.49s)
+GATE ship8-p5-A 06:14:16 PASS busy=4.9% waited=12s ac=True thermwarn=False loadavg={ 8.56 4.76 2.91 }
+ARM pair=5 A 06:14:16
+KS0    50.5s phi3-mini q4k depth=128 rep=0: ttft 32865.5 ms, decode wall 292.14 ms/tok over 24 tokens
+KS0    50.5s phi3-mini depth=128 rep=0 SPLIT fwd 279.97 | qkv 77.55 core 5.97 o 21.46 | gate+up 104.12 act 1.48 down 60.57 | head 8.27 ms/tok
+--- PASS: TestKS0_attribution (50.54s)
+GATE ship8-p5-B 06:15:19 PASS busy=6.7% waited=12s ac=True thermwarn=False loadavg={ 7.47 5.34 3.27 }
+ARM pair=5 B 06:15:19
+KS0    10.4s phi3-mini q4k depth=128 rep=0: ttft 5976.3 ms, decode wall 71.19 ms/tok over 24 tokens
+KS0    10.4s phi3-mini depth=128 rep=0 SPLIT fwd 68.23 | qkv 12.16 core 5.56 o 6.80 | gate+up 28.31 act 1.50 down 12.26 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (10.42s)
+GATE ship8-p6-B 06:15:33 PASS busy=6.9% waited=3s ac=True thermwarn=False loadavg={ 6.95 5.33 3.30 }
+ARM pair=6 B 06:15:33
+KS0    10.3s phi3-mini q4k depth=128 rep=0: ttft 5981.3 ms, decode wall 71.70 ms/tok over 24 tokens
+KS0    10.3s phi3-mini depth=128 rep=0 SPLIT fwd 68.71 | qkv 12.40 core 5.56 o 6.90 | gate+up 28.36 act 1.46 down 12.39 | head 1.12 ms/tok
+--- PASS: TestKS0_attribution (10.29s)
+GATE ship8-p6-A 06:15:47 PASS busy=8.4% waited=3s ac=True thermwarn=False loadavg={ 7.27 5.45 3.37 }
+ARM pair=6 A 06:15:47
+KS0    50.5s phi3-mini q4k depth=128 rep=0: ttft 33274.7 ms, decode wall 286.78 ms/tok over 24 tokens
+KS0    50.5s phi3-mini depth=128 rep=0 SPLIT fwd 274.83 | qkv 75.86 core 5.87 o 21.09 | gate+up 102.59 act 1.44 down 59.43 | head 8.00 ms/tok
+--- PASS: TestKS0_attribution (50.49s)
+GATE ship8-p7-A 06:16:41 PASS busy=9.3% waited=3s ac=True thermwarn=False loadavg={ 8.19 6.03 3.71 }
+ARM pair=7 A 06:16:41
+KS0    49.6s phi3-mini q4k depth=128 rep=0: ttft 32647.2 ms, decode wall 287.04 ms/tok over 24 tokens
+KS0    49.6s phi3-mini depth=128 rep=0 SPLIT fwd 275.07 | qkv 75.91 core 5.95 o 21.10 | gate+up 102.76 act 1.46 down 59.37 | head 7.99 ms/tok
+--- PASS: TestKS0_attribution (49.58s)
+GATE ship8-p7-B 06:17:34 PASS busy=6.5% waited=3s ac=True thermwarn=False loadavg={ 7.99 6.41 4.00 }
+ARM pair=7 B 06:17:34
+KS0    10.2s phi3-mini q4k depth=128 rep=0: ttft 5959.8 ms, decode wall 70.94 ms/tok over 24 tokens
+KS0    10.2s phi3-mini depth=128 rep=0 SPLIT fwd 67.98 | qkv 12.16 core 5.63 o 6.79 | gate+up 28.01 act 1.47 down 12.28 | head 1.10 ms/tok
+--- PASS: TestKS0_attribution (10.22s)
+GATE ship8-p8-B 06:17:48 PASS busy=6.6% waited=3s ac=True thermwarn=False loadavg={ 7.66 6.39 4.02 }
+ARM pair=8 B 06:17:48
+KS0    10.2s phi3-mini q4k depth=128 rep=0: ttft 6013.8 ms, decode wall 70.87 ms/tok over 24 tokens
+KS0    10.2s phi3-mini depth=128 rep=0 SPLIT fwd 67.92 | qkv 12.12 core 5.62 o 6.80 | gate+up 28.01 act 1.49 down 12.25 | head 1.10 ms/tok
+--- PASS: TestKS0_attribution (10.22s)
+GATE ship8-p8-A 06:18:10 PASS busy=8.4% waited=12s ac=True thermwarn=False loadavg={ 6.00 6.10 3.98 }
+ARM pair=8 A 06:18:10
+KS0    50.4s phi3-mini q4k depth=128 rep=0: ttft 33549.8 ms, decode wall 288.17 ms/tok over 24 tokens
+KS0    50.4s phi3-mini depth=128 rep=0 SPLIT fwd 276.16 | qkv 76.09 core 6.02 o 21.16 | gate+up 103.26 act 1.46 down 59.56 | head 8.07 ms/tok
+--- PASS: TestKS0_attribution (50.39s)
+GATE ship8-p9-A 06:19:04 PASS busy=7.2% waited=3s ac=True thermwarn=False loadavg={ 6.73 6.35 4.21 }
+ARM pair=9 A 06:19:04
+KS0    50.4s phi3-mini q4k depth=128 rep=0: ttft 33253.3 ms, decode wall 287.15 ms/tok over 24 tokens
+KS0    50.4s phi3-mini depth=128 rep=0 SPLIT fwd 275.19 | qkv 75.89 core 5.97 o 21.11 | gate+up 102.78 act 1.44 down 59.42 | head 8.03 ms/tok
+--- PASS: TestKS0_attribution (50.39s)
+GATE ship8-p9-B 06:19:58 PASS busy=9.4% waited=3s ac=True thermwarn=False loadavg={ 8.89 6.97 4.56 }
+ARM pair=9 B 06:19:58
+KS0    10.6s phi3-mini q4k depth=128 rep=0: ttft 5995.3 ms, decode wall 71.15 ms/tok over 24 tokens
+KS0    10.6s phi3-mini depth=128 rep=0 SPLIT fwd 68.18 | qkv 12.15 core 5.61 o 6.80 | gate+up 28.10 act 1.48 down 12.32 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (10.60s)
+GATE ship8-p10-B 06:20:12 PASS busy=7.2% waited=3s ac=True thermwarn=False loadavg={ 8.12 6.91 4.58 }
+ARM pair=10 B 06:20:12
+KS0    10.3s phi3-mini q4k depth=128 rep=0: ttft 5979.4 ms, decode wall 71.68 ms/tok over 24 tokens
+KS0    10.3s phi3-mini depth=128 rep=0 SPLIT fwd 68.69 | qkv 12.33 core 5.60 o 6.83 | gate+up 28.31 act 1.54 down 12.38 | head 1.16 ms/tok
+--- PASS: TestKS0_attribution (10.34s)
+GATE ship8-p10-A 06:20:26 PASS busy=6.2% waited=3s ac=True thermwarn=False loadavg={ 7.40 6.81 4.59 }
+ARM pair=10 A 06:20:26
+KS0    50.1s phi3-mini q4k depth=128 rep=0: ttft 33168.6 ms, decode wall 287.01 ms/tok over 24 tokens
+KS0    50.1s phi3-mini depth=128 rep=0 SPLIT fwd 275.05 | qkv 75.79 core 5.99 o 21.08 | gate+up 102.66 act 1.46 down 59.45 | head 8.09 ms/tok
+--- PASS: TestKS0_attribution (50.11s)
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+SHIP8 end 06:21:16 PST
