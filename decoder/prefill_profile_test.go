@@ -23,6 +23,11 @@ func BenchmarkPrefillLong(b *testing.B) {
 		b.Skipf("no model (%v); set GOINFER_PREQUANT_GGUF", err)
 	}
 	linalg.SetParallelThreshold(DefaultDecodeParallelThreshold)
+	// GOINFER_BENCH_KTILE=1 stores K in key tiles (Architecture.KVKeyTile), the key-tiled K's prefill check; "ktile" reports it.
+	if os.Getenv("GOINFER_BENCH_KTILE") == "1" {
+		m.w.Arch.KVKeyTile = true
+		defer func() { m.w.Arch.KVKeyTile = false }()
+	}
 
 	L := 2048
 	if s := os.Getenv("GOINFER_PREFILL_LEN"); s != "" {
@@ -41,12 +46,17 @@ func BenchmarkPrefillLong(b *testing.B) {
 		prompt[i] = (i*131 + 7) % vocab
 	}
 
+	ktile := 0.0
 	for b.Loop() {
 		cache := m.NewCache(L + 4)
 		if _, err := m.prefillLogits(context.Background(), prompt, cache); err != nil {
 			b.Fatalf("prefill: %v", err)
 		}
+		if cache.c.KeyTile {
+			ktile = 1
+		}
 	}
 	b.StopTimer()
 	b.ReportMetric(float64(L)*float64(b.N)/b.Elapsed().Seconds(), "tok/s")
+	b.ReportMetric(ktile, "ktile")
 }

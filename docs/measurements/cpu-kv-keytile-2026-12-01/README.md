@@ -153,3 +153,32 @@ to where the row arm's falls.
 
 **All three decision cells pass.** By the registration, the reading goes to Francis for adoption: a full implementation over every K
 reader, brought back before it is armed.
+
+## Prefill check: registration, 2026-12-01 18:21 PST, before any prefill cell
+
+**Why.** Francis approved the full implementation on 2026-12-01 (about 17:51 PST), unarmed until he sees it. In it, batched prefill
+reads the tiles as well:
+- the acc64 QK runs `MatmulQKAcc64Tiled` once per query row;
+- the f32 fast path's K gathers read the tiles.
+
+The decode A/B above did not time prefill. This check asks one question: does prefill regress with K tiled? It is not a ship
+claim for prefill.
+
+**Instrument.** `BenchmarkPrefillLong`, which runs the served prefill path (`prefillLogits`, the f32 fast attention by default);
+`GOINFER_BENCH_KTILE=1` on arm B, `ktile` reported. Runner `run_prefill_ab.py` here (the decode runner with the benchmark,
+`GOINFER_PREFILL_LEN` and a cell's prefill count swapped in, void rule unchanged), under the exclusive lock. One binary: goinfer
+branch `ks-attn-ktile` at this commit with aikit `875ef8c`.
+
+| id | comparison (tiled ÷ rows) | prompt | prefills a cell |
+|---|---|---|---|
+| P1 | 1.5B | 3,900 | 2 |
+| P2 | 1.5B | 512 | 8 |
+| P3 | Phi-3 mini | 3,900 | 1 |
+
+**Bar (no regression):** each cell's median tiled ÷ rows **≥ 0.98** over 10 pairs.
+- **Pass:** the full implementation goes to Francis with the decode reading.
+- **A cell under 0.98:** that prefill path is fixed, or the change is proposed for decode only, before anything goes to him.
+
+**Prediction:** 1.00 ± 0.02. Prefill attention is a small share at these lengths, and the gathers copy the same bytes.
+
+**Cost:** 60 cells, about 30–45 minutes.
