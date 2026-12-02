@@ -249,7 +249,7 @@ func representativeConfig(modelType string) *Config {
 		// — the YaRN override's ratio is then exactly 1.0, so FeatRopeMscale correctly does NOT
 		// fire (archFeatureProfile's "mistral3": {FeatAttnTemp} depends on this; the T1 fixture
 		// deliberately uses DISTINCT mscale/mscale_all_dim instead, to exercise the override
-		// arithmetic for real — see scripts/pin_ministral3_tiny.py).
+		// arithmetic for real — see the ministral3_tiny pin script (refforward's docs/anchors.md)).
 		return &Config{
 			ModelType: "mistral3", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
 			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, HiddenAct: "silu",
@@ -388,7 +388,7 @@ func representativeConfig(modelType string) *Config {
 				LoopStart: 2, LoopEnd: 4, LoopPasses: 3, GateRank: 8},
 		}
 	case "spark2_5":
-		// Mirrors testdata/spark2-5-tiny (scripts/pin_spark2_5_tiny.py): decoupled head_dim
+		// Mirrors testdata/spark2-5-tiny (the spark2_5_tiny pin script (refforward's docs/anchors.md)): decoupled head_dim
 		// (32, not hidden/heads=16), 1:3 sliding:full interleave with a window smaller than a
 		// real prompt, and rope_parameters keyed by layer type (partial 0.25/theta 5e6 on full,
 		// full-width/theta 1e4 on sliding) — the combination spark25Architecture resolves.

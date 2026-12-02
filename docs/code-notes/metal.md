@@ -4459,7 +4459,7 @@ full writeup). MEASURED here too, not assumed: with the real fix and with it for
 (qTempScale always 1, i.e. the attn-temp scale silently dropped on every position), the worst
 cosine against the CPU reference over 32 tokens was 0.96446 and 0.96525 respectively — a
 ~0.0008 spread, indistinguishable from noise. testdata/ministral3-tiny is ALSO seeded/synthetic
-(scripts/pin_ministral3_tiny.py), so despite its own test file's comment about deliberately
+(the ministral3_tiny pin script (refforward's docs/anchors.md)), so despite its own test file's comment about deliberately
 exercising AttnTempOrigMaxPos and a real YaRN mscale ratio nontrivially, int8-on-random-weights
 noise still dominates a whole-model resident-vs-CPU comparison at this scale.
 

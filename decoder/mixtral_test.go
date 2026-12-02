@@ -20,7 +20,7 @@ import (
 //
 // Regenerate (seeded tiny MixtralForCausalLM checkpoint + golden, both reproducible):
 //
-//	~/.venv-vl/bin/python scripts/pin_mixtral_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	mixtralModelDir        = "../testdata/mixtral-tiny"
 	mixtralForwardGolden   = "../testdata/mixtral_forward_golden.json"
@@ -43,10 +43,10 @@ func TestMixtral_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	// Stat the weights file, not just the dir: the checkpoint is a local-only,
-	// gitignored fixture (regenerate with scripts/pin_mixtral_tiny.py), so it's absent
+	// gitignored fixture (regenerate with the mixtral_tiny pin script (refforward's docs/anchors.md)), so it's absent
 	// in CI — skip cleanly rather than letting Load fail on the missing safetensors.
 	if _, err := os.Stat(mixtralModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Mixtral checkpoint at %s — regenerate with scripts/pin_mixtral_tiny.py", mixtralModelDir)
+		t.Skipf("no Mixtral checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", mixtralModelDir)
 	}
 
 	m, err := Load(mixtralModelDir, Options{})

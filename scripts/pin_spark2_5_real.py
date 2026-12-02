@@ -4,7 +4,7 @@ Gate 2: the T3 promotion from Gate 1's tiny-random synthetic
 fixture to a released checkpoint. 1.7B is the smaller of the two released sizes (task doc's own
 "start with the 1.7B... then the 4B").
 
-Needs transformers==4.57.1 EXACTLY, same reason as scripts/pin_spark2_5_tiny.py: the vendored
+Needs transformers==4.57.1 EXACTLY, same reason as the spark2_5_tiny pin script (refforward's docs/anchors.md): the vendored
 modeling_spark.py breaks against newer transformers (tied-weight-key expansion assumes a dict,
 not this module's old-style list; create_causal_mask()'s signature changed). Unlike the tiny
 fixture, tie_word_embeddings=True on the REAL checkpoint cannot be worked around by leaving it

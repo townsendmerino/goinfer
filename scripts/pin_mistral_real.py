@@ -6,7 +6,7 @@ GQA + QKV-bias + full rotary (no qk-norm), untied vs tied head per config. Dumps
 last-token logits + argmax + greedy continuation; qwen3_real_test.go (build tag realckpt)
 loads the same safetensors and matches.
 
-    ~/.venv-vl/bin/python scripts/pin_qwen3_real.py
+    ~/.venv-vl/bin/python the qwen3_real pin script (refforward's docs/anchors.md)
     -> testdata/mistral_real_golden.json   (committed; weights are NOT)
 """
 import json, os, torch

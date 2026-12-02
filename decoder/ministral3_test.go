@@ -23,7 +23,7 @@ import (
 //
 // Regenerate (seeded tiny Ministral3ForCausalLM checkpoint + golden, both reproducible):
 //
-//	~/.venv-nemotron3/bin/python scripts/pin_ministral3_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	ministral3ModelDir        = "../testdata/ministral3-tiny"
 	ministral3ForwardGolden   = "../testdata/ministral3_forward_golden.json"
@@ -36,7 +36,7 @@ func TestMinistral3_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(ministral3ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Ministral3 golden at %s — regenerate with scripts/pin_ministral3_tiny.py", ministral3ForwardGolden)
+		t.Skipf("no Ministral3 golden at %s — regenerate with go generate -run refforward ./decoder/", ministral3ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -50,7 +50,7 @@ func TestMinistral3_forwardParity(t *testing.T) {
 			"attn-temp scale is actually exercised, not identity", len(g.IDs))
 	}
 	if _, err := os.Stat(ministral3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Ministral3 checkpoint at %s — regenerate with scripts/pin_ministral3_tiny.py", ministral3ModelDir)
+		t.Skipf("no Ministral3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ministral3ModelDir)
 	}
 
 	m, err := Load(ministral3ModelDir, Options{})
@@ -135,7 +135,7 @@ func TestMinistral3_batchedMatchesSequential(t *testing.T) {
 		t.Skip("slow: loads + runs Ministral3-tiny")
 	}
 	if _, err := os.Stat(ministral3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Ministral3 checkpoint at %s — regenerate with scripts/pin_ministral3_tiny.py", ministral3ModelDir)
+		t.Skipf("no Ministral3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ministral3ModelDir)
 	}
 	raw, err := os.ReadFile(ministral3ForwardGolden)
 	if err != nil {
@@ -195,7 +195,7 @@ func TestMinistral3_batchedMatchesSequential(t *testing.T) {
 // to a resident-vs-CPU cosine floor on a tiny fixture.
 func TestAttnTempScale_matchesSequentialFormula(t *testing.T) {
 	if _, err := os.Stat(ministral3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Ministral3 checkpoint at %s — regenerate with scripts/pin_ministral3_tiny.py", ministral3ModelDir)
+		t.Skipf("no Ministral3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", ministral3ModelDir)
 	}
 	m, err := Load(ministral3ModelDir, Options{})
 	if err != nil {

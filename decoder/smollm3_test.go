@@ -19,7 +19,7 @@ import (
 //
 // Regenerate (seeded tiny SmolLM3ForCausalLM checkpoint + golden, both reproducible):
 //
-//	~/.venv-nemotron3/bin/python scripts/pin_smollm3_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	smollm3ModelDir        = "../testdata/smollm3-tiny"
 	smollm3ForwardGolden   = "../testdata/smollm3_forward_golden.json"
@@ -32,7 +32,7 @@ func TestSmolLM3_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(smollm3ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no SmolLM3 golden at %s — regenerate with scripts/pin_smollm3_tiny.py", smollm3ForwardGolden)
+		t.Skipf("no SmolLM3 golden at %s — regenerate with go generate -run refforward ./decoder/", smollm3ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -42,7 +42,7 @@ func TestSmolLM3_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	if _, err := os.Stat(smollm3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no SmolLM3 checkpoint at %s — regenerate with scripts/pin_smollm3_tiny.py", smollm3ModelDir)
+		t.Skipf("no SmolLM3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", smollm3ModelDir)
 	}
 
 	m, err := Load(smollm3ModelDir, Options{})
@@ -117,7 +117,7 @@ func TestSmolLM3_forwardParity(t *testing.T) {
 // correctly, which is worse than no gate.
 func TestRopeInvFreqLayer_NoPEIsZero(t *testing.T) {
 	if _, err := os.Stat(smollm3ModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no SmolLM3 checkpoint at %s — regenerate with scripts/pin_smollm3_tiny.py", smollm3ModelDir)
+		t.Skipf("no SmolLM3 checkpoint at %s — restore the committed fixture (built by its pin script; refforward's docs/anchors.md names it)", smollm3ModelDir)
 	}
 	m, err := Load(smollm3ModelDir, Options{})
 	if err != nil {

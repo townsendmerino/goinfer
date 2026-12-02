@@ -70,7 +70,7 @@ var censusList = []string{
 	"../testdata/qwen3asr-tiny", // S14.3: Qwen3-ASR's decoder in the real checkpoint layout (thinker.*, nested config)
 	"../testdata/voxtral-tiny",  // S14.4b: Voxtral's text decoder in the real checkpoint layout (language_model.*, nested text_config, untied head, head_dim != hidden/heads)
 	// llama-tiny: the plain `llama` arch has no other tiny fixture (only goldens and the gitignored llama3.2-1b /
-	// tinyllama-awq / tinyllama-gptq, none tiny). scripts/pin_llama_tiny.py regenerates it.
+	// tinyllama-awq / tinyllama-gptq, none tiny). the llama_tiny pin script (refforward's docs/anchors.md) regenerates it.
 	"../testdata/llama-tiny",
 	// qwen3moe-tiny / granite-dense-tiny: QK-norm + MoE with no shared expert, and llama + scalar multipliers; no other
 	// censused fixture exercises either combination.

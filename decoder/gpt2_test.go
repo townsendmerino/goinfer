@@ -21,7 +21,7 @@ import (
 // and matches the HF float32 oracle. Also checks the Go byte-level tokenizer
 // reproduces GPT-2's ids (GPT-2 prepends no BOS).
 //
-// Regenerate:  ~/.venv-vl/bin/python scripts/pin_gpt2_real.py
+// Regenerate the golden: GOWORK=off go generate -tags realckpt -run refforward ./decoder/
 // (that script writes both the committed golden and the gitignored full-logit dump the cosine reads.)
 const (
 	gpt2ModelDir        = "../testdata/gpt2"
@@ -123,7 +123,7 @@ func TestGPT2_forwardParity(t *testing.T) {
 	// Record the measured row (no-op unless GOINFER_MANIFEST_EMIT; skipped if anything above
 	// failed). Guarded on a real cosine: without the gitignored full-logit dump, fullCosine
 	// returns NaN and there is no cosine to record — the manifest must not bank a metric the
-	// run did not measure. Regenerate the dump with scripts/pin_gpt2_real.py.
+	// run did not measure. Regenerate the dump with the gpt2_real pin script (refforward's docs/anchors.md).
 	if !math.IsNaN(cos) {
 		emitParityRow(t, "gpt2", "full-forward-oracle", "HF f32 (GPT-2 small, 124M)", 100.0, cos, cos)
 	}

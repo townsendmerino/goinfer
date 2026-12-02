@@ -16,7 +16,7 @@ import (
 //
 // DELIBERATELY NOT a resident-vs-CPU cosine floor — same finding every G5 row's tiny fixture has
 // recorded (testdata/cohere-tiny / testdata/cohere2-tiny are both "tiny-random" per
-// scripts/pin_cohere_tiny.py, the same seeded/synthetic class as olmo3-tiny/ministral3-tiny).
+// the cohere_tiny pin script (refforward's docs/anchors.md), the same seeded/synthetic class as olmo3-tiny/ministral3-tiny).
 // The real correctness evidence sits one level down, at two INDEPENDENT places:
 //
 //   - Metal's layernorm_quant kernel already has its own isolated, exact-CPU-reference gate
