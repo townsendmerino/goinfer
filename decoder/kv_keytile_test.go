@@ -246,9 +246,8 @@ func TestKVKeyTile_reservesKOnce(t *testing.T) {
 func TestKVKeyTile_prefillKeepsItsReservation(t *testing.T) {
 	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
 	_, _, _, _, _, _, vocab := m.Dims()
-	defer func(r int) { cpuengine.PrefillChunkRows = r }(cpuengine.PrefillChunkRows)
-	cpuengine.PrefillChunkRows = 100 // several passes, the first ending inside a tile
-	for _, n := range []int{396, 397, 399, 400, 401} {
+	P := cpuengine.PrefillChunkRows // one pass's rows: a longer prompt takes a second pass, after the reserve
+	for _, n := range []int{P + 12, P + 13, P + 15, P + 16, P + 17} {
 		for _, on := range []bool{false, true} {
 			keyTileArm(m, on, func() struct{} {
 				c := m.NewCache(n)
