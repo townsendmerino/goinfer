@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny InternLM2: a reference llama's q/k/v re-packed into the GROUPED fused wqkv layout; the golden is the llama's own forward, so it agrees only if the de-interleave inverts exactly.",
+  "note": "tiny InternLM2: a reference llama's q/k/v re-packed into the GROUPED fused wqkv layout, so it agrees only if the de-interleave inverts exactly. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "prompt_ids": [
    2,
    7,

@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random Qwen3VLForConditionalGeneration, TEXT-ONLY forward; CPU fp32",
+  "note": "tiny-random Qwen3VLForConditionalGeneration, TEXT-ONLY forward. float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "text_config": {
    "vocab_size": 300,
    "hidden_size": 64,

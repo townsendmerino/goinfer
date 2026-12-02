@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny Mistral text fwd fp32, sliding_window=16 (window ENGAGED past pos 16)",
+  "note": "tiny Mistral text forward, sliding_window=16 (window ENGAGED past pos 16). float64 reference logits from refforward v0.6.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "vocab_size": 128,
    "hidden_size": 128,
