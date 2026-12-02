@@ -1,0 +1,31 @@
+{
+  "utc": "2026-12-01T23:30:07Z",
+  "host": "nobara-pc",
+  "driver": "620.70.06",
+  "gpu": "NVIDIA GeForce RTX 2070 SUPER",
+  "kernel": "7.3.4-202.nobara.fc44.x86_64",
+  "distro": "Nobara Linux 44",
+  "goinfer_commit": "ca1a5a2b2",
+  "goinfer_dirty": false,
+  "peer_version": "Warning: could not connect to a running Ollama instance",
+  "serve_mtime": "2026-09-09 16:10:46.677709788 -0700",
+  "loadavg": "0.61 1.31 2.59 1/943 306364"
+}
+  [cache-check] goinfer      0.5B:512 repeat/fresh=0.01  caches; fresh prompts miss it (healthy)
+  [cache-check] ollama       0.5B:512 repeat/fresh=0.05  caches; fresh prompts miss it (healthy)
+0.5B   K=512     goinfer     206.7 tok/s   ollama     105.5 tok/s   ratio(ollama/goinfer) 0.51
+  [cache-check] goinfer      0.5B:3900 repeat/fresh=0.00  caches; fresh prompts miss it (healthy)
+  [cache-check] ollama       0.5B:3900 repeat/fresh=0.00  caches; fresh prompts miss it (healthy)
+0.5B   K=3900    goinfer     113.6 tok/s   ollama     102.8 tok/s   ratio(ollama/goinfer) 0.9
+  [cache-check] goinfer      1.5B:512 repeat/fresh=0.00  caches; fresh prompts miss it (healthy)
+  [cache-check] ollama       1.5B:512 repeat/fresh=0.01  caches; fresh prompts miss it (healthy)
+1.5B   K=512     goinfer      72.7 tok/s   ollama      47.1 tok/s   ratio(ollama/goinfer) 0.65
+  [cache-check] goinfer      1.5B:3900 repeat/fresh=0.00  caches; fresh prompts miss it (healthy)
+  [cache-check] ollama       1.5B:3900 repeat/fresh=0.00  caches; fresh prompts miss it (healthy)
+1.5B   K=3900    goinfer      58.5 tok/s   ollama      59.8 tok/s   ratio(ollama/goinfer) 1.02
+  [scaling] goinfer:0.5B     512->3900 tok  2618->34841 ms  (13.31x over 7.62x depth)
+  [scaling] goinfer:1.5B     512->3900 tok  7440->67633 ms  (9.09x over 7.62x depth)
+  [scaling] ollama:0.5B      512->3900 tok  5128->38499 ms  (7.51x over 7.62x depth)
+  [scaling] ollama:1.5B      512->3900 tok  11497->66196 ms  (5.76x over 7.62x depth)
+
+wrote /home/francis/goinfer-bench/ks/d/results/d3/d3-prefill.json

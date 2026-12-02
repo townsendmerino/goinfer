@@ -26,3 +26,24 @@ earlier window 1 that was void at its gate (15.1% busy).
   Qwens' decode MLP matmuls (23 to 28% at depth 128). On the 0.5B the q/k/v and o projections take the same time at every width.
 - Not read: phi3-mini at depth 3,900 (goinfer caps its context at 2,777 tokens on this machine so its KV fits; the cell was stopped).
   Owed by the 5% spread rule, one re-run each: 1.5B decode at 128, 0.5B and phi3-mini at 512, and the 1.5B width sweeps.
+
+## The before rows (d) and the re-runs, same day
+
+**d, 13:45 to 14:13 PST**, goinfer `3b07842d1` `cmd/serve` (CPU), llama.cpp `a37cc46` built on this machine with
+`GGML_METAL=OFF` (Accelerate BLAS, `-mcpu=native+dotprod+noi8mm`, served `-ngl 0`), Ollama 0.32.5 (`num_gpu 0`), through
+`scripts/bench_peer.py` (decode) and `scripts/bench_peer_prefill.py` (prefill, against Ollama only: the harness has no llama.cpp
+arm). Files under `d/`; `dwindow.sh` and `d-launch.sh` ran them (the launcher waited for the machine to go quiet: macOS photo
+analysis held it at about three cores from about 12:36). Medians of the harness's two runs, tok/s:
+
+| CPU decode | goinfer | llama.cpp | Ollama | goinfer / llama.cpp | goinfer / Ollama |
+|---|---|---|---|---|---|
+| 0.5B @128 | 121.6 | 160.2 | 148.1 | 0.76 | 0.82 |
+| 1.5B @128 | 55.8 | 81.8 | 48.7 | 0.68 | 1.15 |
+| 1.5B @3,900 | 30.2 | 57.9 | 38.8 | 0.52 | 0.78 |
+| phi3-mini @128 | 3.6 | 36.9 | 27.8 | 0.10 | 0.13 |
+
+CPU prefill, 1.5B (TTFT tok/s): K = 512 goinfer 246.1, Ollama 218.0; K = 3,900 goinfer 158.2, Ollama 115.2.
+
+**Re-runs, 14:19 to 14:35 PST** (`rerun.sh`, `rerun-20261201.log`): 0.5B decode at 512 read 10.80 ms/token (spread 1.021), 1.5B at
+128 read 19.48 (1.071; the first repeat of a fresh load is slow), phi3-mini at 512 read 294 (1.004). The 1.5B width sweeps' two
+passes now agree within 4%; the best width is 8 at both depths, and the 1.5B's q/k/v projection takes the same time at every width.

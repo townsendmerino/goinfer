@@ -15,6 +15,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -460,9 +461,7 @@ func ks0Ints(t *testing.T, key string, def []int) []int {
 
 // ks0Each loads each selected KS0 model once and runs fn on it.
 func ks0Each(t *testing.T, fn func(t *testing.T, name string, m *Model, prompt func(depth int) []int)) {
-	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
-		t.Skip("set GOINFER_HEAVY_TESTS=1 (loads real checkpoints on CPU)")
-	}
+	testgate.RequireHeavy(t)
 	if os.Getenv("GOINFER_DECODE_TIMING") == "" {
 		t.Skip("set GOINFER_DECODE_TIMING=1 so decoder.decodeTiming prints the per-component split")
 	}

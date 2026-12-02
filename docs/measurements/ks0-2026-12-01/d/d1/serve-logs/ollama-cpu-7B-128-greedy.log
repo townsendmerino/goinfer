@@ -1,0 +1,792 @@
+time=2026-12-01T14:27:41.564-08:00 level=INFO source=routes.go:1947 msg="server config" env="map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GFX_VERSION: HTTPS_PROXY: HTTP_PROXY: LLAMA_ARG_FIT: LLAMA_ARG_FIT_TARGET: NO_PROXY: OLLAMA_CONTEXT_LENGTH:0 OLLAMA_DEBUG:INFO OLLAMA_DEBUG_LOG_REQUESTS:false OLLAMA_EDITOR: OLLAMA_FLASH_ATTENTION:false OLLAMA_GO_TEMPLATE:true OLLAMA_GPU_OVERHEAD:0 OLLAMA_HOST:http://127.0.0.1:11499 OLLAMA_IGPU_ENABLE: OLLAMA_KEEP_ALIVE:5m0s OLLAMA_KV_CACHE_TYPE: OLLAMA_LLM_LIBRARY: OLLAMA_LOAD_TIMEOUT:5m0s OLLAMA_MAX_LOADED_MODELS:0 OLLAMA_MAX_QUEUE:512 OLLAMA_MAX_TRANSFER_STREAMS:4 OLLAMA_MODELS:/home/francis/ollama-0325/models OLLAMA_NOHISTORY:false OLLAMA_NOPRUNE:false OLLAMA_NO_CLOUD:false OLLAMA_NUM_PARALLEL:1 OLLAMA_ORIGINS:[http://localhost https://localhost http://localhost:* https://localhost:* http://127.0.0.1 https://127.0.0.1 http://127.0.0.1:* https://127.0.0.1:* http://0.0.0.0 https://0.0.0.0 http://0.0.0.0:* https://0.0.0.0:* app://* file://* tauri://* vscode-webview://* vscode-file://*] OLLAMA_REMOTES:[ollama.com] OLLAMA_SCHED_SPREAD:false OLLAMA_VULKAN:true ROCR_VISIBLE_DEVICES: http_proxy: https_proxy: no_proxy:]"
+time=2026-12-01T14:27:41.564-08:00 level=INFO source=routes.go:1949 msg="Ollama cloud disabled: false"
+time=2026-12-01T14:27:41.566-08:00 level=INFO source=images.go:883 msg="total blobs: 34"
+time=2026-12-01T14:27:41.566-08:00 level=INFO source=images.go:890 msg="total unused blobs removed: 0"
+time=2026-12-01T14:27:41.567-08:00 level=INFO source=routes.go:2004 msg="Listening on 127.0.0.1:11499 (version 0.32.5)"
+time=2026-12-01T14:27:41.567-08:00 level=INFO source=runner.go:60 msg="discovering available GPUs..."
+time=2026-12-01T14:27:41.574-08:00 level=INFO source=model_list_cache.go:112 msg="model list cache hydration complete" models=12 failures=0 elapsed=7.224614ms
+time=2026-12-01T14:27:41.829-08:00 level=INFO source=model_recommendations.go:177 msg="model recommendations cache sleep scheduled" wait=3h53m55.270636081s consecutive_failures=0
+time=2026-12-01T14:27:44.273-08:00 level=INFO source=types.go:32 msg="inference compute" id=0 filter_id=0 library=CUDA compute=7.5 name=CUDA0 description="NVIDIA GeForce RTX 2070 SUPER" libdirs=ollama,cuda_v13 driver=13.5 pci_id=0000:2d:00.0 type=discrete total="7.6 GiB" available="7.0 GiB"
+time=2026-12-01T14:27:44.273-08:00 level=INFO source=routes.go:2054 msg="vram-based default context" total_vram="7.6 GiB" default_num_ctx=4096
+time=2026-12-01T14:27:45.038-08:00 level=INFO source=sched.go:1153 msg="disabling mmap for llama-server load by default" model=/home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95 reason=cpu
+time=2026-12-01T14:27:45.038-08:00 level=INFO source=server.go:109 msg="using llama-server for model" model=/home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95
+time=2026-12-01T14:27:45.038-08:00 level=INFO source=llama_server.go:442 msg="starting llama-server" cmd="/home/francis/ollama-0325/lib/ollama/llama-server --model /home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95 --port 36967 --host 127.0.0.1 --no-webui --offline -c 4096 -np 1 --log-verbosity 4 --no-log-prefix --no-log-timestamps --no-mmap --flash-attn auto -b 512 -ub 512 -ngl 0 --context-shift --keep 4"
+time=2026-12-01T14:27:45.039-08:00 level=INFO source=sched.go:618 msg="system memory" total="62.7 GiB" free="59.5 GiB" free_swap="76.8 GiB"
+time=2026-12-01T14:27:45.039-08:00 level=INFO source=llama_server.go:1010 msg="loading model via llama-server" model=/home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95
+time=2026-12-01T14:27:45.039-08:00 level=INFO source=llama_server.go:1257 msg="waiting for llama-server to start responding"
+time=2026-12-01T14:27:45.039-08:00 level=INFO source=llama_server.go:1312 msg="waiting for llama-server to become available" status="llm server not responding"
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+cmn  common_param: common_params_print_info: build 1 (b4d6c7d8f) with GNU 13.3.1 for Linux x86_64
+cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+cmn  common_param: device_info:
+cmn  common_param:   - CPU     : AMD Ryzen 9 5900XT 16-Core Processor (64202 MiB, 64202 MiB free)
+cmn  common_param: system_info: n_threads = 16 (n_threads_batch = 16) / 32 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | REPACK = 1 | 
+srv          init: using 31 threads for HTTP server
+srv          init: The UI is disabled
+srv          init: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+srv  llama_server: -----------------
+srv  llama_server: CORS is set to allow all origins ('*') and no API key is set
+srv  llama_server: this can be a security risk (cross-origin attacks)
+srv  llama_server: more info: https://github.com/ggml-org/llama.cpp/pull/25655
+srv  llama_server: -----------------
+srv         start: binding port with default address family
+srv    load_model: loading model '/home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95'
+srv    load_model: local path '/home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95'
+cmn  common_init_: fitting params to device memory ...
+cmn  common_init_: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+common_params_fit_impl: getting device memory data for initial parameters:
+common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+common_memory_breakdown_print: |   - Host               |                 1850 =  1483 +     224 +     143                |
+common_memory_breakdown_print: |   - CPU_REPACK         |                 2976 =  2976 +       0 +       0                |
+common_params_fit_impl: projected to use 1850 MiB of host memory vs. 64202 MiB of total host memory
+common_params_fit_impl: will leave 62351 >= 1024 MiB of system memory, no changes needed
+common_fit_params: successfully fit params to free device memory
+common_fit_params: fitting params to free memory took 0.15 seconds
+llama_model_loader: loaded meta data with 38 key-value pairs and 339 tensors from /home/francis/ollama-0325/models/blobs/sha256-7ba5258043dd615c1967c62be1208b42719675255dcc47bcab877220fcedff95 (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = qwen2
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                               general.name str              = Qwen2.5 7B Instruct
+llama_model_loader: - kv   3:                           general.finetune str              = Instruct
+llama_model_loader: - kv   4:                           general.basename str              = Qwen2.5
+llama_model_loader: - kv   5:                         general.size_label str              = 7B
+llama_model_loader: - kv   6:                            general.license str              = apache-2.0
+llama_model_loader: - kv   7:                       general.license.link str              = https://huggingface.co/Qwen/Qwen2.5-7...
+llama_model_loader: - kv   8:                   general.base_model.count u32              = 1
+llama_model_loader: - kv   9:                  general.base_model.0.name str              = Qwen2.5 7B
+llama_model_loader: - kv  10:          general.base_model.0.organization str              = Qwen
+llama_model_loader: - kv  11:              general.base_model.0.repo_url str              = https://huggingface.co/Qwen/Qwen2.5-7B
+llama_model_loader: - kv  12:                               general.tags arr[str,2]       = ["chat", "text-generation"]
+llama_model_loader: - kv  13:                          general.languages arr[str,1]       = ["en"]
+llama_model_loader: - kv  14:                          qwen2.block_count u32              = 28
+llama_model_loader: - kv  15:                       qwen2.context_length u32              = 32768
+llama_model_loader: - kv  16:                     qwen2.embedding_length u32              = 3584
+llama_model_loader: - kv  17:                  qwen2.feed_forward_length u32              = 18944
+llama_model_loader: - kv  18:                 qwen2.attention.head_count u32              = 28
+llama_model_loader: - kv  19:              qwen2.attention.head_count_kv u32              = 4
+llama_model_loader: - kv  20:                       qwen2.rope.freq_base f32              = 1000000.000000
+llama_model_loader: - kv  21:     qwen2.attention.layer_norm_rms_epsilon f32              = 0.000001
+llama_model_loader: - kv  22:                       tokenizer.ggml.model str              = gpt2
+llama_model_loader: - kv  23:                         tokenizer.ggml.pre str              = qwen2
+llama_model_loader: - kv  24:                      tokenizer.ggml.tokens arr[str,152064]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+llama_model_loader: - kv  25:                  tokenizer.ggml.token_type arr[i32,152064]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+llama_model_loader: - kv  26:                      tokenizer.ggml.merges arr[str,151387]  = ["Ġ Ġ", "ĠĠ ĠĠ", "i n", "Ġ t",...
+llama_model_loader: - kv  27:                tokenizer.ggml.eos_token_id u32              = 151645
+llama_model_loader: - kv  28:            tokenizer.ggml.padding_token_id u32              = 151643
+llama_model_loader: - kv  29:                tokenizer.ggml.bos_token_id u32              = 151643
+llama_model_loader: - kv  30:               tokenizer.ggml.add_bos_token bool             = false
+llama_model_loader: - kv  31:                    tokenizer.chat_template str              = {%- if tools %}\n    {{- '<|im_start|>...
+llama_model_loader: - kv  32:                      quantize.imatrix.file str              = /models_out/Qwen2.5-7B-Instruct-GGUF/...
+llama_model_loader: - kv  33:                   quantize.imatrix.dataset str              = /training_dir/calibration_datav3.txt
+llama_model_loader: - kv  34:             quantize.imatrix.entries_count i32              = 196
+llama_model_loader: - kv  35:              quantize.imatrix.chunks_count i32              = 128
+llama_model_loader: - kv  36:               general.quantization_version u32              = 2
+llama_model_loader: - kv  37:                          general.file_type u32              = 15
+llama_model_loader: - type  f32:  141 tensors
+llama_model_loader: - type q4_K:  169 tensors
+llama_model_loader: - type q6_K:   29 tensors
+print_info: file format = GGUF V3 (latest)
+print_info: file type   = Q4_K - Medium
+print_info: file size   = 4.36 GiB (4.91 BPW) 
+load: 0 unused tokens
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+load: printing all EOG tokens:
+load:   - 128247 ('</s>')
+load:   - 151643 ('<|endoftext|>')
+load:   - 151645 ('<|im_end|>')
+load:   - 151662 ('<|fim_pad|>')
+load:   - 151663 ('<|repo_name|>')
+load:   - 151664 ('<|file_sep|>')
+load: special tokens cache size = 23
+time=2026-12-01T14:27:45.290-08:00 level=INFO source=llama_server.go:1312 msg="waiting for llama-server to become available" status="llm server loading model"
+load: token to piece cache size = 0.9310 MB
+print_info: arch                  = qwen2
+print_info: vocab_only            = 0
+print_info: no_alloc              = 0
+print_info: n_ctx_train           = 32768
+print_info: n_embd_inp            = 3584
+print_info: n_embd                = 3584
+print_info: n_embd_out            = 3584
+print_info: n_layer               = 28
+print_info: n_layer_all           = 28
+print_info: n_head                = 28
+print_info: n_head_kv             = 4
+print_info: n_rot                 = 128
+print_info: n_swa                 = 0
+print_info: is_swa_any            = 0
+print_info: n_embd_head_k         = 128
+print_info: n_embd_head_v         = 128
+print_info: n_gqa                 = 7
+print_info: n_embd_k_gqa          = 512
+print_info: n_embd_v_gqa          = 512
+print_info: f_norm_eps            = 0.0e+00
+print_info: f_norm_rms_eps        = 1.0e-06
+print_info: f_clamp_kqv           = 0.0e+00
+print_info: f_max_alibi_bias      = 0.0e+00
+print_info: f_logit_scale         = 0.0e+00
+print_info: f_attn_scale          = 0.0e+00
+print_info: f_attn_value_scale    = 0.0000
+print_info: n_ff                  = 18944
+print_info: n_expert              = 0
+print_info: n_expert_used         = 0
+print_info: n_expert_groups       = 0
+print_info: n_group_used          = 0
+print_info: causal attn           = 1
+print_info: pooling type          = -1
+print_info: rope type             = 2
+print_info: rope scaling          = linear
+print_info: freq_base_train       = 1000000.0
+print_info: freq_scale_train      = 1
+print_info: n_ctx_orig_yarn       = 32768
+print_info: rope_yarn_log_mul     = 0.0000
+print_info: rope_finetuned        = unknown
+print_info: model type            = 7B
+print_info: model params          = 7.62 B
+print_info: general.name          = Qwen2.5 7B Instruct
+print_info: vocab type            = BPE
+print_info: n_vocab               = 152064
+print_info: n_merges              = 151387
+print_info: BOS token             = 151643 '<|endoftext|>'
+print_info: EOS token             = 151645 '<|im_end|>'
+print_info: EOT token             = 151645 '<|im_end|>'
+print_info: PAD token             = 151643 '<|endoftext|>'
+print_info: LF token              = 198 'Ċ'
+print_info: FIM PRE token         = 151659 '<|fim_prefix|>'
+print_info: FIM SUF token         = 151661 '<|fim_suffix|>'
+print_info: FIM MID token         = 151660 '<|fim_middle|>'
+print_info: FIM PAD token         = 151662 '<|fim_pad|>'
+print_info: FIM REP token         = 151663 '<|repo_name|>'
+print_info: FIM SEP token         = 151664 '<|file_sep|>'
+print_info: EOG token             = 128247 '</s>'
+print_info: EOG token             = 151643 '<|endoftext|>'
+print_info: EOG token             = 151645 '<|im_end|>'
+print_info: EOG token             = 151662 '<|fim_pad|>'
+print_info: EOG token             = 151663 '<|repo_name|>'
+print_info: EOG token             = 151664 '<|file_sep|>'
+print_info: max token length      = 256
+load_tensors: loading model tensors, this can take a while... (mmap = false, direct_io = false)
+load_tensors:          CPU model buffer size =  1483.70 MiB
+load_tensors:   CPU_REPACK model buffer size =  2976.75 MiB
+cmn  common_init_: added </s> logit bias = -inf
+cmn  common_init_: added <|endoftext|> logit bias = -inf
+cmn  common_init_: added <|im_end|> logit bias = -inf
+cmn  common_init_: added <|fim_pad|> logit bias = -inf
+cmn  common_init_: added <|repo_name|> logit bias = -inf
+cmn  common_init_: added <|file_sep|> logit bias = -inf
+llama_context: constructing llama_context
+llama_context: n_seq_max     = 1
+llama_context: n_ctx         = 4096
+llama_context: n_ctx_seq     = 4096
+llama_context: n_batch       = 512
+llama_context: n_ubatch      = 512
+llama_context: causal_attn   = 1
+llama_context: flash_attn    = auto
+llama_context: kv_unified    = false
+llama_context: freq_base     = 1000000.0
+llama_context: freq_scale    = 1
+llama_context: n_rs_seq      = 0
+llama_context: n_outputs_max = 1
+llama_context: n_ctx_seq (4096) < n_ctx_train (32768) -- the full capacity of the model will not be utilized
+llama_context:        CPU  output buffer size =     0.58 MiB
+llama_kv_cache:        CPU KV buffer size =   224.00 MiB
+llama_kv_cache: size =  224.00 MiB (  4096 cells,  28 layers,  1/1 seqs), K (f16):  112.00 MiB, V (f16):  112.00 MiB
+llama_kv_cache: attn_rot_k = 0, n_embd_head_k_all = 128
+llama_kv_cache: attn_rot_v = 0, n_embd_head_k_all = 128
+sched_reserve: reserving ...
+resolve_fused_ops: Flash Attention enabled
+resolve_fused_ops: resolving fused Gated Delta Net support:
+resolve_fused_ops: fused Gated Delta Net (autoregressive) enabled
+resolve_fused_ops: fused Gated Delta Net (chunked) enabled
+resolve_fused_ops: resolving fused Lightning Indexer support:
+resolve_fused_ops: Lightning Indexer enabled
+resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+resolve_fused_ops: fused DeepSeek V4 HC post enabled
+sched_reserve:        CPU compute buffer size =   143.01 MiB
+sched_reserve: graph nodes  = 958
+sched_reserve: graph splits = 1
+sched_reserve: reserve took 2.30 ms, sched copies = 1
+cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4096, kv_unified = 'false'
+spec common_specu: no implementations specified for speculative decoding
+slot   load_model: id  0 | task -1 | new slot, n_ctx = 4096
+srv    load_model: prompt cache is enabled, size limit: 8192 MiB
+srv    load_model: use `--cache-ram 0` to disable the prompt cache
+srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+srv    load_model: context checkpoints enabled, max = 32, min spacing = 8192
+srv          init: idle slots will be saved to prompt cache upon starting a new task
+srv          init: init: chat template, example_format: '<|im_start|>system
+You are a helpful assistant<|im_end|>
+<|im_start|>user
+Hello<|im_end|>
+<|im_start|>assistant
+Hi there<|im_end|>
+<|im_start|>user
+How are you?<|im_end|>
+<|im_start|>assistant
+'
+srv          init: init: chat template, thinking = 0
+srv  llama_server: model loaded
+srv  llama_server: listening on http://127.0.0.1:36967
+srv  update_slots: all slots are idle
+time=2026-12-01T14:27:50.057-08:00 level=INFO source=llama_server.go:1324 msg="llama-server started in 5.02 seconds"
+time=2026-12-01T14:27:50.080-08:00 level=INFO source=images.go:373 msg="template selection" model=registry.ollama.ai/library/q7b:latest selected=gguf_chat_template renderer="" parser="" go_template=null chat_template="[tools completion]" harmony=null renderer_parser=null
+time=2026-12-01T14:27:50.080-08:00 level=INFO source=sched.go:734 msg="loaded runners" count=1
+time=2026-12-01T14:27:50.080-08:00 level=INFO source=llama_server.go:1257 msg="waiting for llama-server to start responding"
+time=2026-12-01T14:27:50.081-08:00 level=INFO source=llama_server.go:1324 msg="llama-server started in 5.04 seconds"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = -1
+srv  get_availabl: updating prompt cache
+srv          load:  - looking for better prompt, base f_keep = -1.000, sim = 0.000
+srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 4096 tokens, 8589934592 est)
+srv  get_availabl: prompt cache update took 0.01 ms
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+slot init_sampler: id  0 | task 0 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 0 | prompt eval time =   16837.42 ms /   150 tokens (  112.25 ms per token,     8.91 tokens per second)
+slot print_timing: id  0 | task 0 |        eval time =    5792.03 ms /    64 tokens (   90.50 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 0 |       total time =   22629.44 ms /   214 tokens
+slot print_timing: id  0 | task 0 |    graphs reused =         63
+slot      release: id  0 | task 0 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:12 | 200 | 28.440465367s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 65 | processing task, is_child = 0
+slot   operator(): id  0 | task 65 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 65 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 65 | n_past was set to 149
+slot   operator(): id  0 | task 65 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 65 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 65 | prompt eval time =      92.34 ms /     1 tokens (   92.34 ms per token,    10.83 tokens per second)
+slot print_timing: id  0 | task 65 |        eval time =    5789.84 ms /    64 tokens (   90.47 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 65 |       total time =    5882.17 ms /    65 tokens
+slot print_timing: id  0 | task 65 |    graphs reused =        127
+slot      release: id  0 | task 65 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:18 | 200 |  6.025223318s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 130 | processing task, is_child = 0
+slot   operator(): id  0 | task 130 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 130 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 130 | n_past was set to 149
+slot   operator(): id  0 | task 130 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 130 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 130 | prompt eval time =      93.10 ms /     1 tokens (   93.10 ms per token,    10.74 tokens per second)
+slot print_timing: id  0 | task 130 |        eval time =    5791.68 ms /    64 tokens (   90.49 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 130 |       total time =    5884.78 ms /    65 tokens
+slot print_timing: id  0 | task 130 |    graphs reused =        191
+slot      release: id  0 | task 130 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:24 | 200 |  6.017408752s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 195 | processing task, is_child = 0
+slot   operator(): id  0 | task 195 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 195 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 195 | n_past was set to 149
+slot   operator(): id  0 | task 195 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 195 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 195 | prompt eval time =      92.90 ms /     1 tokens (   92.90 ms per token,    10.76 tokens per second)
+slot print_timing: id  0 | task 195 |        eval time =    5813.41 ms /    64 tokens (   90.83 ms per token,    11.01 tokens per second)
+slot print_timing: id  0 | task 195 |       total time =    5906.31 ms /    65 tokens
+slot print_timing: id  0 | task 195 |    graphs reused =        255
+slot      release: id  0 | task 195 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:30 | 200 |  6.041685747s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 260 | processing task, is_child = 0
+slot   operator(): id  0 | task 260 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 260 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 260 | n_past was set to 149
+slot   operator(): id  0 | task 260 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 260 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 260 | prompt eval time =      91.96 ms /     1 tokens (   91.96 ms per token,    10.87 tokens per second)
+slot print_timing: id  0 | task 260 |        eval time =    5777.29 ms /    64 tokens (   90.27 ms per token,    11.08 tokens per second)
+slot print_timing: id  0 | task 260 |       total time =    5869.25 ms /    65 tokens
+slot print_timing: id  0 | task 260 |    graphs reused =        319
+slot      release: id  0 | task 260 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:36 | 200 |  6.003865087s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 325 | processing task, is_child = 0
+slot   operator(): id  0 | task 325 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 325 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 325 | n_past was set to 149
+slot   operator(): id  0 | task 325 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 325 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 325 | prompt eval time =      93.14 ms /     1 tokens (   93.14 ms per token,    10.74 tokens per second)
+slot print_timing: id  0 | task 325 |        eval time =    5808.99 ms /    64 tokens (   90.77 ms per token,    11.02 tokens per second)
+slot print_timing: id  0 | task 325 |       total time =    5902.13 ms /    65 tokens
+slot print_timing: id  0 | task 325 |    graphs reused =        383
+slot      release: id  0 | task 325 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:42 | 200 |  6.039853348s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 390 | processing task, is_child = 0
+slot   operator(): id  0 | task 390 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 390 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 390 | n_past was set to 149
+slot   operator(): id  0 | task 390 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 390 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 390 | prompt eval time =      92.14 ms /     1 tokens (   92.14 ms per token,    10.85 tokens per second)
+slot print_timing: id  0 | task 390 |        eval time =    5792.81 ms /    64 tokens (   90.51 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 390 |       total time =    5884.95 ms /    65 tokens
+slot print_timing: id  0 | task 390 |    graphs reused =        447
+slot      release: id  0 | task 390 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:48 | 200 |  6.019895173s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 455 | processing task, is_child = 0
+slot   operator(): id  0 | task 455 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 455 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 455 | n_past was set to 149
+slot   operator(): id  0 | task 455 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 455 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 455 | prompt eval time =      91.98 ms /     1 tokens (   91.98 ms per token,    10.87 tokens per second)
+slot print_timing: id  0 | task 455 |        eval time =    5777.39 ms /    64 tokens (   90.27 ms per token,    11.08 tokens per second)
+slot print_timing: id  0 | task 455 |       total time =    5869.37 ms /    65 tokens
+slot print_timing: id  0 | task 455 |    graphs reused =        511
+slot      release: id  0 | task 455 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:28:54 | 200 |  6.004685361s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 520 | processing task, is_child = 0
+slot   operator(): id  0 | task 520 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 520 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 520 | n_past was set to 149
+slot   operator(): id  0 | task 520 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 520 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 520 | prompt eval time =      91.58 ms /     1 tokens (   91.58 ms per token,    10.92 tokens per second)
+slot print_timing: id  0 | task 520 |        eval time =    5789.92 ms /    64 tokens (   90.47 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 520 |       total time =    5881.50 ms /    65 tokens
+slot print_timing: id  0 | task 520 |    graphs reused =        575
+slot      release: id  0 | task 520 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:00 | 200 |  6.019024899s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 585 | processing task, is_child = 0
+slot   operator(): id  0 | task 585 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 585 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 585 | n_past was set to 149
+slot   operator(): id  0 | task 585 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 585 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 585 | prompt eval time =      92.05 ms /     1 tokens (   92.05 ms per token,    10.86 tokens per second)
+slot print_timing: id  0 | task 585 |        eval time =    5808.30 ms /    64 tokens (   90.75 ms per token,    11.02 tokens per second)
+slot print_timing: id  0 | task 585 |       total time =    5900.35 ms /    65 tokens
+slot print_timing: id  0 | task 585 |    graphs reused =        639
+slot      release: id  0 | task 585 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:06 | 200 |   6.03591777s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 650 | processing task, is_child = 0
+slot   operator(): id  0 | task 650 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 650 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 650 | n_past was set to 149
+slot   operator(): id  0 | task 650 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 650 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 650 | prompt eval time =      93.06 ms /     1 tokens (   93.06 ms per token,    10.75 tokens per second)
+slot print_timing: id  0 | task 650 |        eval time =    5798.51 ms /    64 tokens (   90.60 ms per token,    11.04 tokens per second)
+slot print_timing: id  0 | task 650 |       total time =    5891.57 ms /    65 tokens
+slot print_timing: id  0 | task 650 |    graphs reused =        703
+slot      release: id  0 | task 650 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:12 | 200 |  6.025211608s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 715 | processing task, is_child = 0
+slot   operator(): id  0 | task 715 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 715 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 715 | n_past was set to 149
+slot   operator(): id  0 | task 715 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 715 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 715 | prompt eval time =      92.03 ms /     1 tokens (   92.03 ms per token,    10.87 tokens per second)
+slot print_timing: id  0 | task 715 |        eval time =    5788.49 ms /    64 tokens (   90.45 ms per token,    11.06 tokens per second)
+slot print_timing: id  0 | task 715 |       total time =    5880.52 ms /    65 tokens
+slot print_timing: id  0 | task 715 |    graphs reused =        767
+slot      release: id  0 | task 715 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:18 | 200 |  6.014296097s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 780 | processing task, is_child = 0
+slot   operator(): id  0 | task 780 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 780 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 780 | n_past was set to 149
+slot   operator(): id  0 | task 780 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 780 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 780 | prompt eval time =      91.95 ms /     1 tokens (   91.95 ms per token,    10.88 tokens per second)
+slot print_timing: id  0 | task 780 |        eval time =    5790.63 ms /    64 tokens (   90.48 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 780 |       total time =    5882.58 ms /    65 tokens
+slot print_timing: id  0 | task 780 |    graphs reused =        831
+slot      release: id  0 | task 780 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:24 | 200 |   6.01922979s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 845 | processing task, is_child = 0
+slot   operator(): id  0 | task 845 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 845 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 845 | n_past was set to 149
+slot   operator(): id  0 | task 845 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 845 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 845 | prompt eval time =      91.93 ms /     1 tokens (   91.93 ms per token,    10.88 tokens per second)
+slot print_timing: id  0 | task 845 |        eval time =    5799.68 ms /    64 tokens (   90.62 ms per token,    11.04 tokens per second)
+slot print_timing: id  0 | task 845 |       total time =    5891.61 ms /    65 tokens
+slot print_timing: id  0 | task 845 |    graphs reused =        895
+slot      release: id  0 | task 845 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:31 | 200 |  6.023901302s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 910 | processing task, is_child = 0
+slot   operator(): id  0 | task 910 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 910 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 910 | n_past was set to 149
+slot   operator(): id  0 | task 910 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 910 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 910 | prompt eval time =      92.01 ms /     1 tokens (   92.01 ms per token,    10.87 tokens per second)
+slot print_timing: id  0 | task 910 |        eval time =    5793.60 ms /    64 tokens (   90.53 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 910 |       total time =    5885.62 ms /    65 tokens
+slot print_timing: id  0 | task 910 |    graphs reused =        959
+slot      release: id  0 | task 910 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:37 | 200 |  6.022973248s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 975 | processing task, is_child = 0
+slot   operator(): id  0 | task 975 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 975 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 975 | n_past was set to 149
+slot   operator(): id  0 | task 975 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 975 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 975 | prompt eval time =      91.79 ms /     1 tokens (   91.79 ms per token,    10.89 tokens per second)
+slot print_timing: id  0 | task 975 |        eval time =    5787.41 ms /    64 tokens (   90.43 ms per token,    11.06 tokens per second)
+slot print_timing: id  0 | task 975 |       total time =    5879.20 ms /    65 tokens
+slot print_timing: id  0 | task 975 |    graphs reused =       1023
+slot      release: id  0 | task 975 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:43 | 200 |   6.01513416s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1040 | processing task, is_child = 0
+slot   operator(): id  0 | task 1040 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1040 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1040 | n_past was set to 149
+slot   operator(): id  0 | task 1040 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1040 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1040 | prompt eval time =      92.79 ms /     1 tokens (   92.79 ms per token,    10.78 tokens per second)
+slot print_timing: id  0 | task 1040 |        eval time =    5791.41 ms /    64 tokens (   90.49 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 1040 |       total time =    5884.20 ms /    65 tokens
+slot print_timing: id  0 | task 1040 |    graphs reused =       1087
+slot      release: id  0 | task 1040 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:49 | 200 |  6.019805953s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1105 | processing task, is_child = 0
+slot   operator(): id  0 | task 1105 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1105 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1105 | n_past was set to 149
+slot   operator(): id  0 | task 1105 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1105 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1105 | prompt eval time =      91.42 ms /     1 tokens (   91.42 ms per token,    10.94 tokens per second)
+slot print_timing: id  0 | task 1105 |        eval time =    5792.30 ms /    64 tokens (   90.50 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 1105 |       total time =    5883.73 ms /    65 tokens
+slot print_timing: id  0 | task 1105 |    graphs reused =       1151
+slot      release: id  0 | task 1105 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:29:55 | 200 |    6.0191313s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1170 | processing task, is_child = 0
+slot   operator(): id  0 | task 1170 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1170 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1170 | n_past was set to 149
+slot   operator(): id  0 | task 1170 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1170 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1170 | prompt eval time =      92.97 ms /     1 tokens (   92.97 ms per token,    10.76 tokens per second)
+slot print_timing: id  0 | task 1170 |        eval time =    5798.85 ms /    64 tokens (   90.61 ms per token,    11.04 tokens per second)
+slot print_timing: id  0 | task 1170 |       total time =    5891.81 ms /    65 tokens
+slot print_timing: id  0 | task 1170 |    graphs reused =       1215
+slot      release: id  0 | task 1170 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:01 | 200 |  6.028634495s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1235 | processing task, is_child = 0
+slot   operator(): id  0 | task 1235 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1235 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1235 | n_past was set to 149
+slot   operator(): id  0 | task 1235 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1235 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1235 | prompt eval time =      91.90 ms /     1 tokens (   91.90 ms per token,    10.88 tokens per second)
+slot print_timing: id  0 | task 1235 |        eval time =    5786.63 ms /    64 tokens (   90.42 ms per token,    11.06 tokens per second)
+slot print_timing: id  0 | task 1235 |       total time =    5878.53 ms /    65 tokens
+slot print_timing: id  0 | task 1235 |    graphs reused =       1279
+slot      release: id  0 | task 1235 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:07 | 200 |  6.016070315s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1300 | processing task, is_child = 0
+slot   operator(): id  0 | task 1300 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1300 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1300 | n_past was set to 149
+slot   operator(): id  0 | task 1300 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1300 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1300 | prompt eval time =      91.48 ms /     1 tokens (   91.48 ms per token,    10.93 tokens per second)
+slot print_timing: id  0 | task 1300 |        eval time =    5793.10 ms /    64 tokens (   90.52 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 1300 |       total time =    5884.57 ms /    65 tokens
+slot print_timing: id  0 | task 1300 |    graphs reused =       1343
+slot      release: id  0 | task 1300 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:13 | 200 |  6.025167838s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1365 | processing task, is_child = 0
+slot   operator(): id  0 | task 1365 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1365 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1365 | n_past was set to 149
+slot   operator(): id  0 | task 1365 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1365 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1365 | prompt eval time =      92.33 ms /     1 tokens (   92.33 ms per token,    10.83 tokens per second)
+slot print_timing: id  0 | task 1365 |        eval time =    5792.48 ms /    64 tokens (   90.51 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 1365 |       total time =    5884.81 ms /    65 tokens
+slot print_timing: id  0 | task 1365 |    graphs reused =       1407
+slot      release: id  0 | task 1365 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:19 | 200 |  6.018895599s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1430 | processing task, is_child = 0
+slot   operator(): id  0 | task 1430 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1430 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1430 | n_past was set to 149
+slot   operator(): id  0 | task 1430 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1430 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1430 | prompt eval time =      92.19 ms /     1 tokens (   92.19 ms per token,    10.85 tokens per second)
+slot print_timing: id  0 | task 1430 |        eval time =    5808.70 ms /    64 tokens (   90.76 ms per token,    11.02 tokens per second)
+slot print_timing: id  0 | task 1430 |       total time =    5900.89 ms /    65 tokens
+slot print_timing: id  0 | task 1430 |    graphs reused =       1471
+slot      release: id  0 | task 1430 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:25 | 200 |  6.036556613s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1495 | processing task, is_child = 0
+slot   operator(): id  0 | task 1495 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1495 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1495 | n_past was set to 149
+slot   operator(): id  0 | task 1495 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1495 | init sampler, took 0.03 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1495 | prompt eval time =      91.79 ms /     1 tokens (   91.79 ms per token,    10.89 tokens per second)
+slot print_timing: id  0 | task 1495 |        eval time =    5801.66 ms /    64 tokens (   90.65 ms per token,    11.03 tokens per second)
+slot print_timing: id  0 | task 1495 |       total time =    5893.45 ms /    65 tokens
+slot print_timing: id  0 | task 1495 |    graphs reused =       1535
+slot      release: id  0 | task 1495 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:31 | 200 |  6.031447188s |       127.0.0.1 | POST     "/api/chat"
+srv  server_strea: conv_id= (empty=1)
+srv    operator(): chat format: peg-native
+slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, sim_best = 1.000 (> 0.100 thold), f_keep = 0.704
+slot launch_slot_: id  0 | task -1 | sampler chain: logits -> penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.100, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 4096
+	top_k = 40, top_p = 0.900, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+slot launch_slot_: id  0 | task 1560 | processing task, is_child = 0
+slot   operator(): id  0 | task 1560 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 150
+slot   operator(): id  0 | task 1560 | need to evaluate at least 1 token for each active slot (n_past = 150, task.n_tokens() = 150)
+slot   operator(): id  0 | task 1560 | n_past was set to 149
+slot   operator(): id  0 | task 1560 | cached n_tokens = 149, memory_seq_rm [149, end)
+slot init_sampler: id  0 | task 1560 | init sampler, took 0.02 ms, tokens: text = 150, total = 150
+slot print_timing: id  0 | task 1560 | prompt eval time =      92.68 ms /     1 tokens (   92.68 ms per token,    10.79 tokens per second)
+slot print_timing: id  0 | task 1560 |        eval time =    5791.23 ms /    64 tokens (   90.49 ms per token,    11.05 tokens per second)
+slot print_timing: id  0 | task 1560 |       total time =    5883.91 ms /    65 tokens
+slot print_timing: id  0 | task 1560 |    graphs reused =       1599
+slot      release: id  0 | task 1560 | stop processing: n_tokens = 213, truncated = 0
+srv  update_slots: all slots are idle
+[GIN] 2026/12/01 - 14:30:37 | 200 |  6.020244904s |       127.0.0.1 | POST     "/api/chat"
+srv    operator(): operator(): cleaning up before exit...

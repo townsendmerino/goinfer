@@ -1,0 +1,518 @@
+[
+ {
+  "kind": "provenance",
+  "utc": "2026-12-01T22:21:51Z",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "host": "nobara-pc",
+  "uname": "Linux 7.3.4-202.nobara.fc44.x86_64 x86_64",
+  "distro": "Nobara Linux 44",
+  "goinfer_commit": "ca1a5a2b2",
+  "goinfer_tree_dirty": false,
+  "peer": {
+   "ollama_bin": "/home/francis/ollama-0325/bin/ollama",
+   "version": "0.32.5"
+  },
+  "peer_llamacpp": {
+   "bin": "/home/francis/mycode/peers/llama.cpp/build/bin/llama-server",
+   "version": "0.7.0-dev (build 988, commit a37cc46)"
+  },
+  "serve_binaries": {
+   "cpu": {
+    "path": "/home/francis/goinfer-bench/ks/d/bin/serve-ca1a5a2b",
+    "mtime": "2026-12-01T20:13:05Z"
+   },
+   "cuda": {
+    "path": "/home/francis/bench-v0.15.0/serve-cuda",
+    "mtime": "2026-08-22T18:18:03Z"
+   },
+   "webgpu": {
+    "path": "/home/francis/bench-v0.15.0/serve-webgpu",
+    "mtime": "2026-08-22T18:17:55Z"
+   },
+   "metal": {
+    "path": "/nonexistent/serve-metal",
+    "mtime": null
+   }
+  },
+  "serve_binaries_old": {},
+  "gpu": {
+   "driver": "620.70.06",
+   "name": "NVIDIA GeForce RTX 2070 SUPER",
+   "temp_c": null,
+   "mem_used_mib": 483,
+   "mem_total_mib": 8192
+  },
+  "cpu_count": 32,
+  "loadavg_at_start": [
+   0.66748046875,
+   2.59912109375,
+   3.994140625
+  ],
+  "gpu_compute_apps_at_start": [
+   "2117, 19 MiB"
+  ],
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "deep_ctx": 0,
+  "ctx_pin": 0
+ },
+ {
+  "phase": "A",
+  "engine": "goinfer",
+  "backend": "cpu",
+  "model": "7B",
+  "depth": 128,
+  "prompt_tokens": 129,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   10.230475569145149,
+   10.214193679588163,
+   10.214309314125991
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    0.66748046875,
+    2.59912109375,
+    3.994140625
+   ],
+   "available_mb": 60953,
+   "ncores": 32,
+   "gpu": {
+    "driver": "620.70.06",
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null,
+    "mem_used_mib": 483,
+    "mem_total_mib": 8192
+   },
+   "reclaimable_mb": 60937,
+   "swap_mb": 244.66015625,
+   "swapin_mb": 0.0,
+   "swapout_mb": 0.0,
+   "end": {
+    "loadavg": [
+     15.30615234375,
+     8.99658203125,
+     6.2607421875
+    ],
+    "available_mb": 60967,
+    "reclaimable_mb": 60983,
+    "swap_mb": 244.66015625,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0
+   },
+   "gate": {
+    "kind": "load",
+    "wait_s": 0,
+    "loadavg": 0.66748046875
+   },
+   "fit_need_mb": 4466,
+   "fit_need_source": "file size",
+   "fit_need_lower_bound": true
+  },
+  "secs": 170.3,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 244.66015625,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 244.66015625,
+    "swap_killed": null,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1536,
+   "chunks": 1536,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    10.232918352899171,
+    10.245033810585936,
+    10.235885420620521,
+    10.232320758021219,
+    10.231277147831449,
+    10.239839365666487,
+    10.220226330834262,
+    10.20630336670215,
+    10.209885312461383,
+    10.215829884991926,
+    10.198591471853184,
+    10.22319909775271,
+    10.23179794587548,
+    10.218608170344575,
+    10.217330009563128,
+    10.198307543862917,
+    10.21924877222567,
+    10.214006478851896,
+    10.203006453237132,
+    10.196774413379218,
+    10.231340603661744,
+    10.204555111459362,
+    10.239474300937683,
+    10.206068379255221
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": "cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]",
+   "rss_peak_kb": 4270708,
+   "phases": {
+    "start_to_listening_s": 1.51,
+    "warmup_s": 12.8,
+    "runs_wall_s": 152.68,
+    "decode_timed_s": 147.95,
+    "prefill_and_request_s": 4.73,
+    "teardown_s": 3.11
+   }
+  },
+  "mean": 10.2,
+  "spread": 0.0
+ },
+ {
+  "phase": "A",
+  "engine": "ollama",
+  "backend": "cpu",
+  "model": "7B",
+  "depth": 128,
+  "prompt_tokens": 129,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   10.876014729135845,
+   10.872078355442108,
+   10.870413510093488
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    0.806640625,
+    4.9443359375,
+    5.1591796875
+   ],
+   "available_mb": 60996,
+   "ncores": 32,
+   "gpu": {
+    "driver": "620.70.06",
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null,
+    "mem_used_mib": 483,
+    "mem_total_mib": 8192
+   },
+   "reclaimable_mb": 60994,
+   "swap_mb": 244.66015625,
+   "swapin_mb": 0.0,
+   "swapout_mb": 0.0,
+   "end": {
+    "loadavg": [
+     15.27880859375,
+     9.8173828125,
+     7.00537109375
+    ],
+    "available_mb": 60970,
+    "reclaimable_mb": 60968,
+    "swap_mb": 244.66015625,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0
+   },
+   "gate": {
+    "kind": "load",
+    "wait_s": 180,
+    "loadavg": 0.806640625
+   },
+   "fit_need_mb": 4997,
+   "fit_need_source": "fit banner",
+   "fit_need_lower_bound": false
+  },
+  "secs": 178.9,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 244.66015625,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 244.66015625,
+    "swap_killed": null,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1536,
+   "chunks": 1536,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    10.88130615801352,
+    10.87770442972039,
+    10.837232381323798,
+    10.904834322671846,
+    10.845427608644725,
+    10.875668679826308,
+    10.904781830254596,
+    10.88116242263158,
+    10.8467002422806,
+    10.865009466078178,
+    10.883881758282477,
+    10.879786352455909,
+    10.862786551841241,
+    10.874244429530682,
+    10.88585264287486,
+    10.878365400192914,
+    10.87671122793507,
+    10.86432004702776,
+    10.887337019979967,
+    10.8749977684766,
+    10.876418237222913,
+    10.845862666112886,
+    10.859142284394816,
+    10.87851882959789
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": null,
+   "rss_peak_kb": 5004680,
+   "phases": {
+    "start_to_listening_s": 0.5,
+    "warmup_s": 30.66,
+    "runs_wall_s": 144.55,
+    "decode_timed_s": 139.06,
+    "prefill_and_request_s": 5.49,
+    "teardown_s": 3.02
+   }
+  },
+  "mean": 10.9,
+  "spread": 0.0
+ },
+ {
+  "phase": "A",
+  "engine": "llamacpp",
+  "backend": "cpu",
+  "model": "7B",
+  "depth": 128,
+  "prompt_tokens": 129,
+  "prompt_format": "essay-v2",
+  "config": "greedy",
+  "sent": {
+   "temperature": 0,
+   "seed": 1
+  },
+  "ctx": 4096,
+  "mlx_path": null,
+  "note": "temperature=0 both sides (deterministic)",
+  "runs": [
+   11.187625947861227,
+   11.191711335953974,
+   11.062135070772753
+  ],
+  "error": null,
+  "machine": {
+   "loadavg": [
+    0.75830078125,
+    5.37548828125,
+    5.76708984375
+   ],
+   "available_mb": 60975,
+   "ncores": 32,
+   "gpu": {
+    "driver": "620.70.06",
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null,
+    "mem_used_mib": 483,
+    "mem_total_mib": 8192
+   },
+   "reclaimable_mb": 60982,
+   "swap_mb": 244.66015625,
+   "swapin_mb": 0.0,
+   "swapout_mb": 0.0,
+   "end": {
+    "loadavg": [
+     13.85888671875,
+     9.49169921875,
+     7.2841796875
+    ],
+    "available_mb": 60926,
+    "reclaimable_mb": 60941,
+    "swap_mb": 244.66015625,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0
+   },
+   "gate": {
+    "kind": "load",
+    "wait_s": 180,
+    "loadavg": 0.75830078125
+   },
+   "fit_need_mb": 4997,
+   "fit_need_source": "fit banner",
+   "fit_need_lower_bound": false
+  },
+  "secs": 150.9,
+  "quant": "Q4_K_M",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "counts": {
+   "swap": {
+    "swap_base_mb": 244.66015625,
+    "swap_growth_mb": 0.0,
+    "swap_peak_mb": 244.66015625,
+    "swap_killed": null,
+    "swapin_mb": 0.0,
+    "swapout_mb": 0.0,
+    "swap_void": null
+   },
+   "tokens": 1536,
+   "chunks": 1536,
+   "tokens_per_chunk": 1.0,
+   "completion_rates": [
+    11.186279017540238,
+    11.185071155303108,
+    11.179544579612399,
+    11.170044662712545,
+    11.192113676546871,
+    11.195984956596703,
+    11.196649892699366,
+    11.19531964187858,
+    11.1963676873456,
+    11.18972136662682,
+    11.19815929733459,
+    11.171583669793002,
+    11.191594491776621,
+    11.192465697703874,
+    11.197669901262152,
+    11.196128575789135,
+    11.192151891977517,
+    11.130066328582119,
+    10.925595711808043,
+    10.996451896530033,
+    10.927103989315725,
+    11.059610140548532,
+    11.102559727712649,
+    11.163540879707405
+   ],
+   "ngen": 64,
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "warmup_tokens": 64,
+   "token_gate": {
+    "verdict": "ok",
+    "min": 64,
+    "threshold": 32,
+    "rule": "void if any completion < 32 of 64 tokens or unreported"
+   },
+   "decode_path": null,
+   "rss_peak_kb": 5328712,
+   "phases": {
+    "start_to_listening_s": 3.51,
+    "warmup_s": 6.05,
+    "runs_wall_s": 137.85,
+    "decode_timed_s": 135.65,
+    "prefill_and_request_s": 2.2,
+    "teardown_s": 3.31
+   }
+  },
+  "mean": 11.1,
+  "spread": 0.1
+ }
+]

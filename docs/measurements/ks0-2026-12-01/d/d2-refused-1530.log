@@ -1,0 +1,42 @@
+serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f
+part      d2
+started   2026-12-01 15:28:58 PST
+rev       ca1a5a2b (/home/francis/goinfer-bench/ks/d-wt, clean)
+serve     /home/francis/goinfer-bench/ks/d/bin/serve-ca1a5a2b sha256 41268bc108fcb5bf94cd97e9167858d804c5d6022e4bba38cddfab84aef10270 (serve-ca1a5a2b v0.26.1-0.20261201172300-ca1a5a2b238f)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64
+cpu        AMD Ryzen 9 5900XT 16-Core Processor
+governor  powersave EPP balance_performance
+aikit     v1.82.0
+ollama    Warning: client version is 0.32.5
+llama     version: 0.7.0-dev (build 988, commit a37cc46)
+state     load 1.89 1.64 2.79 MemAvailable 61002 MiB swap 244 MiB
+== fit checks 2026-12-01 15:28:58 PST load 1.89 1.64 2.79 MemAvailable 61002 MiB swap 244 MiB
+fit cpu-0.5B: cpu (int4) [int4 layout: canonical (down, embed, gate/up, lm_head, qkv)] | fit: 4096-token cap needs 0.09 GiB KV (weights 0.33 GiB, budget 41.68 GiB, 41.58 GiB left for a request's own prefill) | 
+fit cpu-1.5B: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)] | fit: 4096-token cap needs 0.22 GiB KV (weights 1.12 GiB, budget 41.67 GiB, 41.45 GiB left for a request's own prefill) | 
+fit cpu-phi3-mini: cpu (q4k) | fit: 4096-token cap needs 3.02 GiB KV (weights 2.29 GiB, budget 41.70 GiB, 38.68 GiB left for a request's own prefill) — a ceiling, reached only by a request that fills the window | 
+== fit checks done 2026-12-01 15:29:02 PST
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 1.82 1.63 2.78 MemAvailable 61125 MiB swap 244 MiB
+=== settle: load 1.82 >= 0.8, waiting (0/600s)
+=== settle: load 1.30 >= 0.8, waiting (20/600s)
+=== settle: load 0.93 >= 0.8, waiting (40/600s)
+=== settle: load 0.67 < 0.8 after 60s
+=== 2026-12-01 15:30:04 PST START d2-0.5B load 0.67 1.33 2.61 MemAvailable 61180 MiB swap 244 MiB
+=== 2026-12-01 15:30:04 PST END d2-0.5B rc=1 (0s)
+FAILED step d2-0.5B rc=1
+# preflight OK: gate load · loadavg [0.66552734375, 1.33349609375, 2.60791015625] · gpu {'driver': '620.70.06', 'name': 'NVIDIA GeForce RTX 2070 SUPER', 'temp_c': None, 'mem_used_mib': 483, 'mem_total_mib': 8192} · compute apps ['2117, 19 MiB']
+BENCH_DEPTH_BACKEND='cuda' is not in BENCH_BACKENDS=['cpu'] -- phase A and B would test different backends silently
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 0.67 1.33 2.61 MemAvailable 61158 MiB swap 244 MiB
+=== settle: load 0.67 < 0.8 after 0s
+=== 2026-12-01 15:30:04 PST START d2-1.5B load 0.67 1.33 2.61 MemAvailable 61158 MiB swap 244 MiB
+=== 2026-12-01 15:30:04 PST END d2-1.5B rc=1 (0s)
+FAILED step d2-1.5B rc=1
+# preflight OK: gate load · loadavg [0.66552734375, 1.33349609375, 2.60791015625] · gpu {'driver': '620.70.06', 'name': 'NVIDIA GeForce RTX 2070 SUPER', 'temp_c': None, 'mem_used_mib': 483, 'mem_total_mib': 8192} · compute apps ['2117, 19 MiB']
+BENCH_DEPTH_BACKEND='cuda' is not in BENCH_BACKENDS=['cpu'] -- phase A and B would test different backends silently
+=== evict: fadvise DONTNEED over 2437.2 GB of files load 0.67 1.33 2.61 MemAvailable 61140 MiB swap 244 MiB
+=== settle: load 0.67 < 0.8 after 0s
+=== 2026-12-01 15:30:04 PST START d2-phi3-mini load 0.67 1.33 2.61 MemAvailable 61140 MiB swap 244 MiB
+=== 2026-12-01 15:30:05 PST END d2-phi3-mini rc=1 (1s)
+FAILED step d2-phi3-mini rc=1
+# preflight OK: gate load · loadavg [0.66552734375, 1.33349609375, 2.60791015625] · gpu {'driver': '620.70.06', 'name': 'NVIDIA GeForce RTX 2070 SUPER', 'temp_c': None, 'mem_used_mib': 483, 'mem_total_mib': 8192} · compute apps ['2117, 19 MiB']
+BENCH_DEPTH_BACKEND='cuda' is not in BENCH_BACKENDS=['cpu'] -- phase A and B would test different backends silently
+finished  2026-12-01 15:30:05 PST rc=1 load 0.67 1.33 2.61 MemAvailable 61142 MiB swap 244 MiB
