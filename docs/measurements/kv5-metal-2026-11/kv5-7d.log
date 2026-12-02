@@ -1,0 +1,45 @@
+# KV5-7d, the Mac, read 2026-11-18, written up 2026-12-01: G2's timed reading of KV5-7 (the window group and its bounded pool). MacBookPro18,3 (Apple M1 Pro), 16 GB, PST. Registration: goinfer-notes tasks/task-kv-architecture-2026-10.md §6, "KV5-7's registration", G2 (7d), with its 2026-11-15 power amendment. Job script: run-kv5-7d-night.sh (committed before the run), launched by night.py from a pinned archive of abe5629ac.
+# Written up on 2026-12-01 from the raw output the night left in ~/goinfer-work/kv5-7/night/; nothing was re-run. The verdicts below are computed by the registered rule from that raw output, which is committed beside this file.
+
+== arms
+old: f142c8e4e (main just before KV5-7a). new: 45ef408a7 (KV5-7c-ii's code commit, on main). Prebuilt serve binaries serve-bis-f142c8e4e and serve-bis-45ef408a7, each through serve-giw-wrap.sh (~/models holds the Metal .giw bundles, not the .gguf files).
+Models: gemma3-1b-q4_k_m.int4.metal.v17.giw (window 512, f16 KV) and qwen2.5-coder-1.5b-instruct-q4_k_m.int4.metal.v17.giw. ctx 4,096 on every decode cell (bench_peer.py's), greedy, seed 1.
+
+== when, and what voided
+Night of 2026-11-17/18, 03:21 to 03:38 PST: the TTFT pairs and MC3 ran. The decode stages were refused that night on host memory (night.py's exit 75) and requeued (requeue2.log).
+2026-11-18, 22:17 to 22:52 PST (night queue): gemma3-1b decode (5 quads a depth) and the 1.5B control (5 quads).
+An earlier by-day attempt (2026-11-15) left 4 depth-128 cells, all void ("swap-out count unreadable"); none is carried over.
+Power: AC for every stage (power.log, 109 samples, none on battery); Low Power Mode off. Exclusive timing lock, the idle gate (busy under 10%) before each cell.
+G4: swap-out 0.0 MB in every one of the 80 timed decode cells and the 6 TTFT cells; MC3's harness records no swap figure, so its 6 cells are unread on G4; no cell void; swap-ins are context (at most 0.1 MB a cell). Token gate ok on all 80 decode cells (64 of 64 tokens).
+
+== G2, gemma3-1b decode, new/old (median of every run of each arm; 20 runs a side a depth). Bands: PASS >= 0.98, AMBIGUOUS 0.97 to 0.98, FAIL < 0.97
+  depth 128     new 87.76  old 84.81 tok/s   1.035  PASS   halves 0.981 1.003 1.035 1.005 1.008 1.048 1.013 1.091 1.060 1.040 (9 of 10 >= 1)
+  depth 2,048   new 69.34  old 69.59 tok/s   0.996  PASS   halves 0.993 0.996 1.002 0.990 0.990 0.999 0.989 0.998 0.991 0.996 (1 of 10 >= 1)
+  depth 3,900   new 62.71  old 62.79 tok/s   0.999  PASS   halves 1.000 1.003 1.000 1.004 0.995 0.997 1.001 0.997 0.999 1.005 (6 of 10 >= 1)
+  Peak RSS, new minus old, worst cell: -9.0, +10.5, +13.4 MB (within G4's 64 MB).
+  Depth 2,048 is the one cell leaning slower: nine of its ten halves are under 1, all within 1.1%. It is inside PASS's band.
+
+== G2, gemma3-1b prefill TTFT, old/new (ttft_ab.py, three alternating pairs). Bands: PASS >= 0.97, AMBIGUOUS 0.96 to 0.97, FAIL < 0.96
+  K = 512     0.995 0.997 0.999   median 0.997  PASS   about 309 ms a side
+  K = 3,900   0.985 0.986 0.986   median 0.986  PASS   2,077 ms old, 2,108 ms new
+  The new arm is about 30 ms (1.4%) slower at 3,900 in every pair; inside PASS's band.
+
+== control, the 1.5B decode at 2,048 (no window group; each layer binds a table of its own), new/old
+  new 90.56  old 90.67 tok/s   0.999  PASS   halves 1.027 0.996 0.964 1.000 0.997 1.001 0.997 0.989 0.996 1.003. Peak RSS +1.2 MB.
+
+== control, MC3 at 4 clients on the 1.5B (run_mc3_kv5_7.py; cells old new new old old new; 6 turns of 128 greedy tokens)
+  aggregate tok/s: old 161.10, 162.74, 166.30; new 166.00, 164.92, 166.17
+  new/old pairs 1.030, 1.013, 0.999, median 1.013  PASS. Every client's every turn (24 a cell) has the same content_sha in all six cells.
+
+== the gain (as registered: gemma3-1b's KV bytes and held blocks; from kv5-7.log, TestKVWindow_gemma3PricingTable, one slot, every position held against the bounded pool)
+  ctx  4,096 (the decode cells' context; 64 blocks held full, 44 bounded)    105.6 -> 78.1 MiB   1.35x
+  ctx 16,384 (256 blocks full, 44 bounded)                                   417.6 -> 126.1 MiB  3.31x
+  ctx 32,768 (512 blocks full, 44 bounded)                                   833.6 -> 190.1 MiB  4.38x
+  The registration names 3,900 and 16,384; the pricing table was read at 4,096, the context every 3,900-depth cell ran at.
+
+== verdict
+G2 (7d): every registered cell PASSES (decode 1.035, 0.996, 0.999; TTFT 0.997, 0.986), and both controls pass (1.5B 0.999; MC3 1.013 with every content_sha equal). The window group's bounded pool cuts gemma3-1b's KV 3.3x at 16,384 and 4.4x at 32,768 for no measurable decode or MC3 cost and about 1.4% on TTFT at 3,900, inside the band.
+Not read, and still open in KV5-7's row: G1c's Mac form (a 4,096-position window, a 9,000-token prompt, the rewind, reset and CopyKV cases at that size). It is a tier-0 hard gate, not a timed cell; this reading does not stand in for it.
+
+== raw (beside this file)
+kv5-7d-g2-gemma3-1b.json.gz, kv5-7d-g2-control-1.5b.json.gz (bench_peer.py records; phase A is the depth-128 group), kv5-7d-ttft-gemma3-1b.json, kv5-7d-mc3.tar.gz (the six MC3 cells' json and logs, mc3.log, ttft-gemma.log, power.log).

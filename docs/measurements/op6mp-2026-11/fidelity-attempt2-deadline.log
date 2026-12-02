@@ -1,0 +1,20 @@
+START Fri Nov 20 08:19:12 PST 2026 commit 626d64873
+ 8:19  up 17:48, 1 user, load averages: 2.88 3.44 2.43
+=== RUN   TestOP6MP_q4kPassFidelity
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 1.53 GiB KV + 2.23 GiB reading the checkpoint (the .gguf stays mapped resident for the whole load) + 0.03 GiB heap beside it = 6.42 GiB; this machine currently has 11.35 GiB of memory available (budget 7.95 GiB = 70% of that) (81% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+[op6mp-fidelity   166s] K=512 prompt 1/10 done
+[op6mp-fidelity   331s] K=512 prompt 2/10 done
+[op6mp-fidelity   519s] K=512 prompt 3/10 done
+[op6mp-fidelity   728s] K=512 prompt 4/10 done
+[op6mp-fidelity   943s] K=512 prompt 5/10 done
+[op6mp-fidelity  1158s] K=512 prompt 6/10 done
+[op6mp-fidelity  1367s] K=512 prompt 7/10 done
+[op6mp-fidelity  1577s] K=512 prompt 8/10 done
+[op6mp-fidelity  1784s] K=512 prompt 9/10 done
+[op6mp-fidelity  1994s] K=512 prompt 10/10 done
+[op6mp-fidelity  2942s] K=2048 prompt 1/10 done
+    q4k_phi3_real_test.go:276: CPU prefill: context deadline exceeded
+--- FAIL: TestOP6MP_q4kPassFidelity (3310.64s)
+FAIL
+ledger: 1 device(s) released in this run
+EXIT 1 Fri Nov 20 09:14:23 PST 2026

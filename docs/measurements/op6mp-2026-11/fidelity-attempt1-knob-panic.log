@@ -1,0 +1,38 @@
+START Fri Nov 20 08:18:17 PST 2026 commit 4c92cb3e8
+ 8:18  up 17:47, 1 user, load averages: 3.78 3.64 2.44
+=== RUN   TestOP6MP_q4kPassFidelity
+--- FAIL: TestOP6MP_q4kPassFidelity (7.26s)
+panic: decoder: GOINFER_CPU_FAST_ATTENTION changed after this model was loaded (snapshot "" set=false, environment now "0" set=true). Knobs are read once per model, at Load. A test that A/Bs a loaded model must use decoder.SetKnobForTest(m, "GOINFER_CPU_FAST_ATTENTION", value) instead of t.Setenv — or set the variable before Load. [recovered, repanicked]
+
+goroutine 8 [running]:
+testing.tRunner.func1.2({0x105799bc0, 0x3a3ee967cb60})
+	/Users/francistownsend-merino/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2125 +0x1a0
+testing.tRunner.func1()
+	/Users/francistownsend-merino/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2128 +0x2c8
+panic({0x105799bc0?, 0x3a3ee967cb60?})
+	/Users/francistownsend-merino/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/runtime/panic.go:859 +0x120
+github.com/townsendmerino/goinfer/decoder.knobDrift(0x3a3e402cc0f0, {0x104aa639c, 0x1a})
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/knobs_drift_testhooks.go:21 +0x20c
+github.com/townsendmerino/goinfer/decoder.(*knobSet).lookup(0x3a3e402cc0f0, {0x104aa639c, 0x1a})
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/knobs.go:116 +0x30
+github.com/townsendmerino/goinfer/decoder.(*knobSet).get(...)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/knobs.go:120
+github.com/townsendmerino/goinfer/decoder.(*knobSet).cpuFastAttention(...)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/knobs.go:159
+github.com/townsendmerino/goinfer/decoder.(*Model).cpuFastAttention(0x3a3e40236908?)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/forwardn.go:31 +0x3c
+github.com/townsendmerino/goinfer/decoder.(*Model).prefillPassesN(0x3a3e402fb508, {0x105844ce0, 0x3a3e40433810}, 0x200, 0x3a3eea1d4708, 0x3a3e4085b8d8, 0x0)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/forwardn.go:943 +0x3c
+github.com/townsendmerino/goinfer/decoder.(*Model).prefillLogits(0x3a3e402fb508, {0x105844ce0, 0x3a3e40433810}, {0x3a3eec1b0000, 0x200, 0x1d070?}, 0x3a3eea1d4708)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/forwardn.go:911 +0xbc
+github.com/townsendmerino/goinfer/decoder.(*Model).PrefillLogitsForTest(...)
+	/Users/francistownsend-merino/tmcode/perf8-wt/decoder/fidelity_testhook.go:53
+github.com/townsendmerino/goinfer/backend/metal.TestOP6MP_q4kPassFidelity.func1(...)
+	/Users/francistownsend-merino/tmcode/perf8-wt/backend/metal/q4k_phi3_real_test.go:274
+github.com/townsendmerino/goinfer/backend/metal.TestOP6MP_q4kPassFidelity(0x3a3e40236fc8)
+	/Users/francistownsend-merino/tmcode/perf8-wt/backend/metal/q4k_phi3_real_test.go:331 +0x524
+testing.tRunner(0x3a3e40236fc8, 0x1058477d8)
+	/Users/francistownsend-merino/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/Users/francistownsend-merino/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.2.darwin-arm64/src/testing/testing.go:2260 +0x3b8
+EXIT 2 Fri Nov 20 08:18:26 PST 2026

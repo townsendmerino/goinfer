@@ -1,0 +1,21 @@
+started Fri Nov 20 18:42:23 PST 2026
+18:42  up 1 day,  4:11, 1 user, load averages: 2.39 2.64 5.55
+=== RUN   TestOP6MP_q4kPassSpeed
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.00 GiB KV + 2.23 GiB reading the checkpoint (the .gguf stays mapped resident for the whole load) + 0.03 GiB heap beside it = 7.89 GiB; this machine currently has 13.43 GiB of memory available (budget 9.40 GiB = 70% of that) (84% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+[op6mp-speed    27s] P 512 pair 1 (step first): step 10.77 s, pass 1.78 s, step/pass 6.039 (step: busy cores 0.29, reclaimable 5.66→5.62 GiB; pass: busy cores 0.20, reclaimable 5.62→5.57 GiB)
+[op6mp-speed    39s] P 512 pair 2 (pass first): step 10.79 s, pass 1.78 s, step/pass 6.055 (step: busy cores 0.27, reclaimable 5.57→5.57 GiB; pass: busy cores 0.22, reclaimable 5.57→5.57 GiB)
+[op6mp-speed    52s] P 512 pair 3 (step first): step 10.79 s, pass 1.79 s, step/pass 6.040 (step: busy cores 0.27, reclaimable 5.57→5.54 GiB; pass: busy cores 0.22, reclaimable 5.54→5.51 GiB)
+[op6mp-speed    65s] P 512 pair 4 (pass first): step 10.79 s, pass 1.78 s, step/pass 6.047 (step: busy cores 0.27, reclaimable 5.50→5.51 GiB; pass: busy cores 0.22, reclaimable 5.51→5.50 GiB)
+[op6mp-speed    77s] P 512 pair 5 (step first): step 10.79 s, pass 1.79 s, step/pass 6.041 (step: busy cores 0.28, reclaimable 5.51→5.49 GiB; pass: busy cores 0.22, reclaimable 5.49→5.45 GiB)
+[op6mp-speed] Phi-3-mini-4k-instruct-q4.gguf P 512: median step/pass 6.041 over 5 pairs, 5 above 1, 0 void; pairs [6.039304015032885 6.055053913974037 6.039715731524171 6.047241503064053 6.04054102612972]
+[op6mp-speed   348s] P 3900 pair 1 (step first): step 111.86 s, pass 23.67 s, step/pass 4.727 (step: busy cores 0.25, reclaimable 4.97→4.96 GiB; pass: busy cores 0.18, reclaimable 4.96→4.64 GiB)
+[op6mp-speed   484s] P 3900 pair 2 (pass first): step 111.88 s, pass 23.69 s, step/pass 4.723 (step: busy cores 0.37, reclaimable 4.64→4.82 GiB; pass: busy cores 0.22, reclaimable 4.64→4.64 GiB)
+[op6mp-speed   619s] P 3900 pair 3 (step first): step 111.87 s, pass 23.66 s, step/pass 4.728 (step: busy cores 0.24, reclaimable 4.82→4.85 GiB; pass: busy cores 0.23, reclaimable 4.85→4.55 GiB)
+[op6mp-speed   755s] P 3900 pair 4 (pass first): step 111.91 s, pass 23.67 s, step/pass 4.728 (step: busy cores 0.26, reclaimable 4.54→4.79 GiB; pass: busy cores 0.20, reclaimable 4.55→4.54 GiB)
+[op6mp-speed   890s] P 3900 pair 5 (step first): step 111.88 s, pass 23.68 s, step/pass 4.725 (step: busy cores 0.27, reclaimable 4.79→4.77 GiB; pass: busy cores 0.25, reclaimable 4.77→4.43 GiB)
+[op6mp-speed] Phi-3-mini-4k-instruct-q4.gguf P 3900: median step/pass 4.727 over 5 pairs, 5 above 1, 0 void; pairs [4.726686014299952 4.723177878789517 4.728471814265507 4.727538451839147 4.7251024306963245]
+--- PASS: TestOP6MP_q4kPassSpeed (894.56s)
+PASS
+ledger: 1 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/metal	895.428s
+rc=0 finished Fri Nov 20 18:57:25 PST 2026
