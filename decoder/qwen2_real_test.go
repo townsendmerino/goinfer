@@ -92,5 +92,5 @@ func TestQwen2Real_gate(t *testing.T) {
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped if any check
 	// above failed). f32 vs f32 → the tightest oracle; argmax + continuation exact when green.
-	emitParityRow(t, "qwen2", "full-forward-oracle", "refforward v0.1.0 f64, anchored to HF f32 (Qwen2.5-0.5B)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "qwen2", "full-forward-oracle", "refforward v0.2.0 f64, anchored to HF f32 (Qwen2.5-0.5B)", 100.0, float64(cos), float64(cos))
 }
