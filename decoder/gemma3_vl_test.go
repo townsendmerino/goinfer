@@ -20,13 +20,13 @@ func TestGemma3VL_textParity(t *testing.T) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run go generate -run refforward ./decoder/")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -92,7 +92,7 @@ func TestGemma3VL_imageParity(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — restore the committed fixture (refforward's docs/anchors.md names its pin script)")
+		t.Fatalf("no checkpoint: restore the committed fixture (refforward's docs/anchors.md names its pin script)")
 	}
 	var g struct {
 		InputIDs        []int     `json:"input_ids"`
