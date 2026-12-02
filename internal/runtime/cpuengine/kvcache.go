@@ -55,20 +55,14 @@ func (c *Cache) MustUntiled(what string) {
 }
 
 // SetKeyTile stores K in key tiles when a.KVKeyTile asks for it and the cache is a dense f32 cache (no ring, MLA latent or
-// caller-driven position, one KV width); it declines silently otherwise, and KeyTile reports the outcome. K is re-reserved for
-// capHint rows rounded up to whole tiles, so K and V reach their capacity at the same position and regrow together.
-func (c *Cache) SetKeyTile(a *darch.Architecture, capHint int) {
+// caller-driven position, one KV width); it declines silently otherwise, and KeyTile reports the outcome. It reserves nothing:
+// NewCacheForArch rounds the rows it reserves up to whole tiles, so K never runs out before V.
+func (c *Cache) SetKeyTile(a *darch.Architecture) {
 	if !a.KVKeyTile || !a.KeyTileOK() || c.Quant != KVQF32 || c.LocalAny || c.MLALatent != nil || c.ManualPos || c.HeadDim == 0 ||
 		a.NumKVHeads*a.HeadDim != c.KVDim {
 		return
 	}
 	c.KeyTile = true
-	w, rs := attn.KeyTileWidth, c.RowStride(c.KVDim)
-	for l := range c.NumLayers {
-		if lc := c.AppendHint(l, capHint); lc > 0 {
-			c.KeysBuf[l] = make([]float32, 0, (lc+w-1)/w*w*rs)
-		}
-	}
 }
 
 // KeyTiles is a key-tiled global layer's K (whole tiles), its V rows and their row stride; the tiles are attn.KeyTileWidth·stride
@@ -1187,6 +1181,9 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 	if quant != KVQF32 {
 		kvCapHint = 0
 	}
+	if a.KVKeyTile && a.KeyTileOK() { // whole key tiles, rounded here so that nothing is reserved and then replaced (SetKeyTile)
+		kvCapHint = (kvCapHint + attn.KeyTileWidth - 1) / attn.KeyTileWidth * attn.KeyTileWidth
+	}
 	var c *Cache
 	// The KV reservation is taken on ordinary pages (thp.Small) while the weights keep their huge pages: on a THP "always"
 	// host a large reservation's burst of huge-page faults beside resident weights swaps the process, and ordinary pages
@@ -1203,7 +1200,7 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 	})
 	c.Knobs, c.Scr = knobs, NewDecodeScratch(a, knobs)
 	c.EnableRings(a.SlidingWindow, func(l int) bool { return !a.RingLayerAt(l) })
-	defer c.SetKeyTile(a, kvCapHint) // runs after SetRowPad (deferred calls run last-in first-out)
+	defer c.SetKeyTile(a)
 	defer c.SetRowPad(a, kvCapHint)
 	if a.Gemma4 != nil {
 		c.ManualPos = true

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
@@ -144,9 +146,9 @@ func TestKVKeyTile_layoutMismatchRefused(t *testing.T) {
 	}()
 }
 
-// TestKVKeyTile_regrowsWithRows checks that a key-tiled cache regrows at the same positions as a row cache: K is reserved in whole
-// tiles, so it never runs out before V. The reservation (21 rows) is not a multiple of the tile width, so an unrounded K would run
-// out at the tile opening at position 16, five positions before V.
+// TestKVKeyTile_regrowsWithRows checks that a key-tiled cache never regrows before a row cache does, nor more often: its reservation is
+// rounded up to whole tiles. The one here (21 rows) is not a multiple of the tile width, so an unrounded K would run out at the tile
+// opening at position 16.
 func TestKVKeyTile_regrowsWithRows(t *testing.T) {
 	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
 	_, _, _, _, _, _, vocab := m.Dims()
@@ -174,8 +176,8 @@ func TestKVKeyTile_regrowsWithRows(t *testing.T) {
 	if !tiled {
 		t.Fatal("llama-tiny's cache is not key-tiled with the seam on")
 	}
-	if len(rows) == 0 || !slices.Equal(tiles, rows) {
-		t.Fatalf("regrow positions: %v with K tiled, %v in rows; want equal and nonempty", tiles, rows)
+	if len(rows) == 0 || len(tiles) == 0 || len(tiles) > len(rows) || tiles[0] < rows[0] {
+		t.Fatalf("regrow positions: %v with K tiled, %v in rows; want both nonempty, the tiled ones no earlier and no more", tiles, rows)
 	}
 }
 
@@ -205,6 +207,35 @@ func TestKVKeyTile_fastPrefillBitIdentical(t *testing.T) {
 		got, _ := prefill(true)
 		if d := f1Diff([][]float32{got}, [][]float32{ref}); d != 0 || len(got) != len(ref) {
 			t.Errorf("fused=%s: %d hidden values differ between tiled and row K", fused, d)
+		}
+	}
+}
+
+// TestKVKeyTile_reservesKOnce holds a key-tiled cache to the allocation of a row cache: building one allocates at most the rounding of
+// its rows up to a whole tile more, at a padded row (Phi-3 mini's) and an unpadded one. A K reserved and then replaced is garbage the
+// size of the whole K, resident until the collector returns it.
+func TestKVKeyTile_reservesKOnce(t *testing.T) {
+	const layers, capHint = 2, 1001 // 1,001 rows round up to 1,008
+	for _, g := range []struct{ kvHeads, hd int }{{32, 96}, {2, 128}} {
+		build := func(on bool) int64 {
+			a := &darch.Architecture{NumLayers: layers, NumHeads: g.kvHeads, NumKVHeads: g.kvHeads, HeadDim: g.hd,
+				KVRowPadAlign: kvRowPadAlignDefault, KVKeyTile: on}
+			var m0, m1 runtime.MemStats
+			runtime.ReadMemStats(&m0)
+			c := cpuengine.NewCacheForArch(a, capHint, false, false, nil)
+			runtime.ReadMemStats(&m1)
+			if c.KeyTile != on {
+				t.Fatalf("%d x %d: tiled %v, want %v", g.kvHeads, g.hd, c.KeyTile, on)
+			}
+			return int64(m1.TotalAlloc - m0.TotalAlloc)
+		}
+		build(false) // the first build also allocates one-time state
+		rows, tiled := build(false), build(true)
+		rowBytes := int64(4 * (g.kvHeads*g.hd + 16))
+		// K and V, reserved compact and again with the pad, each at most 15 rows longer a layer; plus the allocator's size classes.
+		if slack := 4*15*layers*rowBytes + 1<<18; tiled-rows > slack {
+			t.Errorf("%d x %d: a key-tiled cache allocates %d bytes against %d in rows: %d more, want at most %d (one K is %d)",
+				g.kvHeads, g.hd, tiled, rows, tiled-rows, slack, int64(layers*capHint)*rowBytes)
 		}
 	}
 }

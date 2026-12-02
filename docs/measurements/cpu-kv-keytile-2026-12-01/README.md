@@ -200,3 +200,31 @@ lowers attention's share of the token and may move QK from arithmetic to the mem
 
 **What it decides.** This reading, not T1 to T3's, goes with the question of making the tiles the x86 default. A model that misses its
 bar is reported as missing it. **Stopping rule:** fixed N. **Cost:** 100 cells, about 40 to 60 minutes.
+
+## Prefill check: result, read 2026-12-02 12:17 PST: speed PASS on P1 to P3; Phi-3's peak memory is 23% higher tiled
+
+Ryzen 9 5900XT, exclusive lock, binary at `b6eddda79`, 60 cells, none void. P1 stopped at its 21:25 cut-off on 2026-12-01 and was resumed
+from its saved cells on 2026-12-02.
+
+| id | median tiled ÷ rows | pairs faster | range | peak RSS median, rows / tiled |
+|---|---|---|---|---|
+| P1 1.5B, 3,900 | 1.023 | 6/10 | 0.902–1.077 | 1.995 / 2.015 GB |
+| P2 1.5B, 512 | 1.021 | 9/10 | 0.988–1.059 | 1.407 / 1.412 GB |
+| P3 Phi-3, 3,900 | 0.992 | 5/10 | 0.936–1.041 | 5.835 / **7.188 GB** |
+
+All three meet the registered bar (0.98). The check registered no memory bar; the four-condition rule has one, and P3 is 1.35 GB over it:
+all ten tiled cells (6.76 to 7.23 GB) sit above all ten row cells (5.831 to 5.839 GB). The tiled arm takes three times the minor faults.
+
+**What is known.** Since the T3b fix, `SetKeyTile` reserved K again after the row pad had, so a tiled cache allocated one K more
+(`TestKVKeyTile_reservesKOnce` read exactly that; K here is 1.54 GB). It is fixed: the rows are rounded up before anything is reserved.
+**What is not known:** whether that is the 1.35 GB. On a second amd64 box (i5-8257U, transparent huge pages "madvise"; the Ryzen box is
+"always") a 1,600-token Phi-3 prefill peaks at 4.045 GB in rows, 4.046 tiled before the fix and 4.045 after it.
+
+## P3 memory diagnosis: registered 2026-12-02 12:36 PST, before any of its cells
+
+`run-prefill-rss.sh`: rows, tiled before the fix (`997aed2f8`) and tiled after it, twice each, on the Ryzen box, the same Phi-3
+prefill at 3,900. Peak RSS only.
+- **Fixed within 1% of rows, and the old code over 1 GB above rows:** the double reservation was the cause. P3 is then repeated in full
+  with the memory bar (at most +1%).
+- **Fixed still over 1% above rows:** it is not the cause, or not all of it. The tiled K does not go forward until the rest is found.
+- **The old code not above rows:** the reading did not reproduce; the cells' conditions are compared before anything else.
