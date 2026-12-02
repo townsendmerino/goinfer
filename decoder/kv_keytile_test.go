@@ -239,3 +239,33 @@ func TestKVKeyTile_reservesKOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestKVKeyTile_prefillKeepsItsReservation holds a chunked prefill that fits the cache's reservation to the arrays it was given, with K
+// tiled as in rows: after the first chunk ReserveRows asks for the rest of the prompt, and a K that asks for more than it needs is
+// reallocated, copied and left as garbage in every layer. The prompt lengths end at each place in a tile.
+func TestKVKeyTile_prefillKeepsItsReservation(t *testing.T) {
+	m := f1Load(t, filepath.Join("..", "testdata", "llama-tiny"))
+	_, _, _, _, _, _, vocab := m.Dims()
+	defer func(r int) { cpuengine.PrefillChunkRows = r }(cpuengine.PrefillChunkRows)
+	cpuengine.PrefillChunkRows = 100 // several passes, the first ending inside a tile
+	for _, n := range []int{396, 397, 399, 400, 401} {
+		for _, on := range []bool{false, true} {
+			keyTileArm(m, on, func() struct{} {
+				c := m.NewCache(n)
+				k, v := c.c.KeysBuf[0][:1], c.c.ValsBuf[0][:1]
+				kCap, vCap := cap(c.c.KeysBuf[0]), cap(c.c.ValsBuf[0])
+				if _, err := m.prefillLogits(context.Background(), f1IDs(n, vocab), c); err != nil {
+					t.Fatal(err)
+				}
+				if c.c.KeyTile != on || c.Pos() != n {
+					t.Fatalf("n=%d: tiled %v (want %v), %d positions", n, c.c.KeyTile, on, c.Pos())
+				}
+				if &k[0] != &c.c.KeysBuf[0][0] || &v[0] != &c.c.ValsBuf[0][0] {
+					t.Errorf("n=%d tiled=%v: the prefill reallocated K (%v) or V (%v): capacities %d and %d, now %d and %d", n, on,
+						&k[0] != &c.c.KeysBuf[0][0], &v[0] != &c.c.ValsBuf[0][0], kCap, vCap, cap(c.c.KeysBuf[0]), cap(c.c.ValsBuf[0]))
+				}
+				return struct{}{}
+			})
+		}
+	}
+}

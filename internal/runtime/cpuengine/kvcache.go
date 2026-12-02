@@ -847,11 +847,8 @@ func (c *Cache) ReserveRows(rows int) {
 			c.ValScale[l] = slices.Grow(c.ValScale[l], rows*nKV)
 			continue
 		}
-		kRows := rows
-		if c.KeyTile {
-			kRows += attn.KeyTileWidth // the open tile
-		}
-		c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], kRows*st)
+		// K's new rows are the ones its store does not hold yet: a key-tiled K already holds the rest of its open tile.
+		c.KeysBuf[l] = slices.Grow(c.KeysBuf[l], c.KeyRowsHeld(len(c.ValsBuf[l])/st+rows)*st-len(c.KeysBuf[l]))
 		c.ValsBuf[l] = slices.Grow(c.ValsBuf[l], rows*st)
 	}
 }

@@ -220,11 +220,32 @@ all ten tiled cells (6.76 to 7.23 GB) sit above all ten row cells (5.831 to 5.83
 **What is not known:** whether that is the 1.35 GB. On a second amd64 box (i5-8257U, transparent huge pages "madvise"; the Ryzen box is
 "always") a 1,600-token Phi-3 prefill peaks at 4.045 GB in rows, 4.046 tiled before the fix and 4.045 after it.
 
-## P3 memory diagnosis: registered 2026-12-02 12:36 PST, before any of its cells
+## P3 memory: the cause, found 2026-12-02 13:47 PST on a second box; the registered three-arm run was not needed
 
-`run-prefill-rss.sh`: rows, tiled before the fix (`997aed2f8`) and tiled after it, twice each, on the Ryzen box, the same Phi-3
-prefill at 3,900. Peak RSS only.
-- **Fixed within 1% of rows, and the old code over 1 GB above rows:** the double reservation was the cause. P3 is then repeated in full
-  with the memory bar (at most +1%).
-- **Fixed still over 1% above rows:** it is not the cause, or not all of it. The tiled K does not go forward until the rest is found.
-- **The old code not above rows:** the reading did not reproduce; the cells' conditions are compared before anything else.
+A three-arm run on the Ryzen box was registered at 12:39 PST and withdrawn before any cell, when the second amd64 box (i5-8257U)
+reproduced the gap at 3,900 tokens. Peak RSS of one Phi-3 prefill there:
+
+| version | 1,600 tokens (two runs each) | 3,900 tokens |
+|---|---|---|
+| rows | 4.045 / 4.045 GB | 5.957 (one run), then 5.957 / 5.957 |
+| tiled, as P3 measured it | 4.046 / 4.046 | **6.904** |
+| tiled, K no longer reserved twice | 4.045 / 4.045 | **6.833** |
+| tiled, `ReserveRows` exact as well | not run | **5.958 / 5.958** |
+
+- **The double reservation was not the cause.** It was a flaw and is fixed (`TestKVKeyTile_reservesKOnce`), but alone it left the gap.
+- **The cause was `Cache.ReserveRows`.** A prefill past one pass (2,048 rows) reserves the rest of the prompt after its first pass. For a
+  tiled K it asked for 16 rows more than needed, which the reservation did not have, so every layer's K was reallocated, copied and
+  left as garbage. A 1,600-token prompt is one pass, which is why it showed nothing.
+- **Fixed:** K grows by the rows its store does not hold yet. `TestKVKeyTile_prefillKeepsItsReservation` drives a prefill in several
+  passes and holds K and V to the arrays they were given; it fails on the old arithmetic.
+
+## P3b: registered 2026-12-02 13:47 PST, before any of its cells
+
+**What.** P3's comparison again on the fixed code, for memory: Phi-3 mini, 3,900 tokens, tiled ÷ rows, `run_prefill_ab.py` with
+`--models P3M --depths 3900 --tokens 1 --blocks 1 --ktile-b`, one A B B A block (4 cells) on the Ryzen box.
+**Bar:** the tiled arm's median peak RSS not above the row arm's by more than 1%. P3's speed reading stands; one block reads no speed.
+**Why one block:** P3's ten row cells lay within 8 MB of each other and the gap was 1.35 GB.
+**A miss:** the tiled K does not go forward until the rest is found.
+**Cost:** about 20 minutes.
+
+**The decode re-run** registered above runs on this head or later instead of the one it was registered at; nothing else in it changes.
