@@ -419,12 +419,7 @@ func (a *kvAttend) softmaxRow(qh int, rowS []float32, loP, hiP int) {
 		}
 	}
 	maxS = a.sinkMax(qh, maxS)
-	var sum float64
-	for s, v := range active {
-		e := math.Exp(float64(v) - maxS)
-		active[s] = float32(e)
-		sum += e
-	}
+	sum := attn.SoftmaxExpAcc64(active, maxS) // exp(v - maxS) in place, summed in order: math.Exp's own arithmetic, four lanes at once
 	sum = a.sinkSum(qh, maxS, sum)
 	inv := 1.0 / sum
 	clear(rowS[:loP])
