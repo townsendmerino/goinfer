@@ -44,7 +44,7 @@ func readQwen3Golden(t *testing.T, path string) qwen3Golden {
 	f, err := os.Open(path)
 	if err != nil {
 		if strings.HasPrefix(path, "testdata/") {
-			t.Fatalf("no golden %s (%v); run internal/vision/testdata/oracle/pin_qwen35_vision.py", path, err)
+			t.Fatalf("no golden %s (%v); it is committed: run GOWORK=off go generate -run refforward ./internal/vision/", path, err)
 		}
 		t.Skipf("no golden %s (%v)", path, err)
 	}
@@ -166,11 +166,11 @@ func checkQwen3Tower(t *testing.T, ckpt string, g qwen3Golden, relBar float64) {
 
 // TestQwen3VisionEncoder_parity is the small form of G0: a tiny random tower of the real structure
 // (non-zero biases, non-unit norm weights, merger fc1 scaled x8, two images packed in one call). Both
-// the tiny checkpoint and golden are committed (pinned by internal/vision/testdata/oracle/pin_qwen35_vision.py).
+// the tiny checkpoint and golden are committed (the checkpoint built by internal/vision/testdata/oracle/pin_qwen35_vision.py, the golden by refforward).
 func TestQwen3VisionEncoder_parity(t *testing.T) {
 	const ckpt = "testdata/qwen35vl-vision-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Fatalf("no %s (%v); run internal/vision/testdata/oracle/pin_qwen35_vision.py", ckpt, err)
+		t.Fatalf("no %s (%v); restore the committed fixture (internal/vision/testdata/oracle/pin_qwen35_vision.py builds it)", ckpt, err)
 	}
 	checkQwen3Tower(t, ckpt, readQwen3Golden(t, "testdata/qwen35vl_vision_golden.json"), 5e-6)
 }

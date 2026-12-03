@@ -20,3 +20,9 @@ package vision
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.14.0 vision -ckpt testdata/glm-ocr-vision-tiny -inputs testdata/glm_ocr_vision_inputs.json -out testdata/glm_ocr_vision_golden.json -emit s1=embeddings,s2=post_layernorm,s3=last_hidden_state,s4=pooler_output,pos_ids=pos_ids
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.14.0 vision -ckpt testdata/gemma4-vision-tiny -inputs testdata/gemma4_vision_inputs.json -out testdata/gemma4_vision_golden.json -emit pooled_shape=last_hidden_state_shape,pooled=last_hidden_state,projected_shape=projected_shape,projected=projected
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.14.0 vision -ckpt ../../testdata/gemma4-vision-tiny -inputs testdata/gemma4_vision_inputs.json -out ../../testdata/gemma4_vision_golden.json -emit pooled_shape=last_hidden_state_shape,pooled=last_hidden_state,projected_shape=projected_shape,projected=projected
+// qwen35vl_vision_golden.json carries interp_weights through from its inputs file instead of computing it: those are
+// Hugging Face's float32 values, which TestQwen3VisionEncoder_parity holds goinfer to within one float32 ULP, and a
+// float64 reference rounds them differently. The script that computed them is testdata/oracle/pin_qwen35_vision.py at
+// goinfer c14d53cef.
+//
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.14.0 vision -ckpt testdata/qwen35vl-vision-tiny -inputs testdata/qwen35vl_vision_inputs.json -out testdata/qwen35vl_vision_golden.json -emit s1=embeddings,s2=last_hidden_state,s3=pooler_output,interp_indices=interp_indices,pos_ids=pos_ids

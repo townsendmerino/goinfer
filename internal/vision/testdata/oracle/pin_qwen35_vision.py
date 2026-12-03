@@ -11,8 +11,9 @@ Two modes, both CPU float32:
       are re-randomised with NON-ZERO biases and non-unit norm weights so a dropped bias or a wrong
       norm cannot hide behind a default init.
           python scripts/oracle/pin_qwen35_vision.py
-          -> testdata/qwen35vl_vision_golden.json
           -> testdata/qwen35vl-vision-tiny/     (config.json + model.safetensors, "model.visual." keys)
+      The tiny golden (testdata/qwen35vl_vision_golden.json) is written by refforward, not here:
+          GOWORK=off go generate -run refforward ./internal/vision/
 
   --real DIR  (the pre-registered G0 gate: docs/measurements/p8a-qwen35-vl-2026-09/preregistration.md)
       The real Qwen3.5-0.8B tower weights, random pixel_values, four grids. The golden is large
@@ -136,7 +137,7 @@ def main():
     save_file(sd, os.path.join(ckpt, "model.safetensors"))
     with open(os.path.join(ckpt, "config.json"), "w") as fh:
         json.dump({"model_type": "qwen3_5", "vision_config": {**TINY, "model_type": "qwen3_5"}}, fh, indent=1)
-    dump(v, TINY_GRIDS, 1, a.out or os.path.join(TESTDATA, "qwen35vl_vision_golden.json"), {})
+    print(f"saved {ckpt}; now regenerate its golden: GOWORK=off go generate -run refforward ./internal/vision/")
 
 
 if __name__ == "__main__":
