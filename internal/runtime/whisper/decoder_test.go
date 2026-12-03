@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// G-S14f1: the decoder against transformers' own WhisperDecoder on the tiny random-weight Whisper (testdata/whisper-tiny-rand), given the
-// fixture's encoder output for each of its two clips. Goldens: scripts/pin_whisper_tiny.py (golden.zip, the encoder output) and scripts/pin_whisper_decoder_tiny.py (dec_golden.zip).
+// G-S14f1: the decoder against the refforward WhisperDecoder golden on the tiny random-weight Whisper (testdata/whisper-tiny-rand), given the
+// fixture's encoder output for each of its two clips. Goldens: GOWORK=off go generate -run refforward ./multimodal/ (golden.zip) and GOWORK=off go generate -run refforward ./internal/runtime/whisper/ (dec_golden.zip).
 
 func tinyDir() string { return filepath.Join("../../../testdata/whisper-tiny-rand") }
 
@@ -20,7 +20,7 @@ func readZip(t *testing.T, name string) map[string][]byte {
 	t.Helper()
 	zr, err := zip.OpenReader(filepath.Join(tinyDir(), name))
 	if err != nil {
-		t.Skipf("no golden %s: %v", name, err)
+		t.Fatalf("no golden %s (%v); run GOWORK=off go generate -run refforward ./internal/runtime/whisper/ (or ./multimodal/ for golden.zip)", name, err)
 	}
 	defer zr.Close()
 	out := map[string][]byte{}

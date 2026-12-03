@@ -422,7 +422,7 @@ number is published without provenance.
   real on-disk shape (`[2,10240,768]`, one tensor, not two).
 
   Gated at cosine **1.000000000** against a tiny-random `Gemma4VisionModel`+`Gemma4MultimodalEmbedder`
-  checkpoint (exercises every component including the real clamp — `scripts/pin_gemma4_vision.py`),
+  checkpoint (exercises every component including the real clamp — golden via `GOWORK=off go generate -run refforward ./internal/vision/`, fixture builder named in refforward's `docs/anchors.md`),
   and cosine **1.000000000** (max|diff| ≈6.9e-6, pure f32 rounding noise across 16 layers) against
   the REAL `google/gemma-4-E2B-it` vision-tower weights on synthetic patches, matched f32 precision
   both sides (`scripts/pin_gemma4_vision_real.py`). The aspect-ratio tiling rule

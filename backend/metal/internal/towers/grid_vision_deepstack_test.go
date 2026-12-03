@@ -57,7 +57,7 @@ func gvDeepstackGrade(t *testing.T, what string, w float64) {
 func TestGridVisionMetal_deepstackTiny(t *testing.T) {
 	enc, err := vision.LoadQwen3VisionEncoder("../../../../testdata/qwen3vl-vision-tiny", false)
 	if err != nil {
-		t.Skipf("no tiny DeepStack tower: %v", err)
+		t.Fatalf("no tiny DeepStack tower (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	acc, err := NewQwen3VAccel(enc)
 	if err != nil {

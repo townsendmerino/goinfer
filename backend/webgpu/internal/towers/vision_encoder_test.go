@@ -22,11 +22,11 @@ func TestVisionEncoder_parity(t *testing.T) {
 	defer c.Close()
 	const ckpt = "../../../../testdata/siglip-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skip("no siglip-tiny")
+		t.Fatalf("no siglip-tiny (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	raw, err := os.ReadFile("../../../../testdata/siglip_vision_golden.json")
 	if err != nil {
-		t.Skip("no golden")
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/towers/ in backend/webgpu", err)
 	}
 	var g struct {
 		PixelValues     []float32 `json:"pixel_values"`
@@ -88,11 +88,11 @@ func TestVisionEnableResident_parity(t *testing.T) {
 	}
 	const ckpt = "../../../../testdata/siglip-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skip("no siglip-tiny")
+		t.Fatalf("no siglip-tiny (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	raw, err := os.ReadFile("../../../../testdata/siglip_vision_golden.json")
 	if err != nil {
-		t.Skip("no golden")
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/towers/ in backend/webgpu", err)
 	}
 	var g struct {
 		PixelValues []float32 `json:"pixel_values"`

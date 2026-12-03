@@ -54,7 +54,7 @@ def main():
     num_patches = grid * grid
     patch_dim = 3 * patch_size * patch_size
     # [0,1]-range synthetic patches (the model does its own 2*(x-0.5) rescale) —
-    # same convention as pin_gemma4_vision.py's isolated-tower golden.
+    # same convention as testdata/gemma4_vision_golden.json's isolated-tower golden.
     pixel_values = torch.rand(1, num_patches, patch_dim, generator=gen, dtype=torch.float32)
     xs, ys = torch.meshgrid(torch.arange(grid), torch.arange(grid), indexing="xy")
     position_ids = torch.stack([xs.reshape(-1), ys.reshape(-1)], dim=-1).unsqueeze(0).long()

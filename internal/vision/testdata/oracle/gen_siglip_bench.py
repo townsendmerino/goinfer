@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Generate a REAL-SIZED random SigLIP vision tower for the ViT throughput benchmark
-(docs/BENCH-gpu.md). Unlike the tiny parity fixture (pin_siglip_vision.py, hidden 32), this
+(docs/BENCH-gpu.md). Unlike the tiny parity fixture (siglip-tiny, hidden 32), this
 is a ViT-B/16-ish tower whose forward is real compute — so the GPU-vs-CPU crossover is
 meaningful. Weights are random: throughput does not depend on weight VALUES, and the
 benchmark gates parity as GPU-vs-CPU on the SAME tower (not against a Python golden), so a
@@ -13,7 +13,7 @@ import os
 import torch
 from transformers import SiglipVisionConfig, SiglipVisionModel
 
-# Three parents — see the note in pin_siglip_vision.py; "..", "testdata" lands in
+# Three parents from internal/vision/testdata/oracle/<this> (or scripts/oracle/); "..", "testdata" lands in
 # scripts/testdata, which no Go test reads.
 TD = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "testdata")
 

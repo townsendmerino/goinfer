@@ -559,7 +559,7 @@ every fact read from a primary artifact at a pinned revision). Where it contradi
     the reference `decide()`, which slices the slots before the softmax, so masking unused choice slots is confirmed.
     The head's own `calibration.json` applies unless `--calibration` replaces it. Refused: chat-v1, option
     descriptions, a score other than the head's six levels.
-  - **Gate passed:** `TestHead_matchesReference`. The reference is `scripts/pin_decisions_head_tiny.py` (peft 0.21.1,
+  - **Gate passed:** `TestHead_matchesReference`. The reference is the decisions_head_tiny pin script (refforward's docs/anchors.md; golden regenerated via `GOWORK=off go generate -run refforward ./internal/decide/`, peft 0.21.1,
     the adapter **unmerged**, as the demo Space runs it) on a tiny JEV-shaped judge over `qwen3_5-tiny`
     (`testdata/decisions/judge-tiny`).
     - **Result:** max |Δp| 1.5e-8 to 2.1e-7 on five cases (noul ×2, score, choice at 3 and 16 options), against a bar

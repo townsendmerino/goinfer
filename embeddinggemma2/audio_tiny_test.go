@@ -13,7 +13,9 @@ import (
 )
 
 // TestTinyAudio_matchesTransformers is Phase A's gate A2t: aikit's gemma4_audio
-// tower on the committed tiny random tower (testdata/gemma4-audio-tiny, scripts/pin_gemma4_audio_tiny.py: finite
+// tower on the committed tiny random tower (testdata/gemma4-audio-tiny; golden via
+// GOWORK=off go generate -run refforward ./embeddinggemma2/; fixture builder named in
+// refforward's docs/anchors.md: finite
 // asymmetric clip bounds binding in 15 of 20 projections, random norm weights and per_dim_scale, a 1.3 s clip of 33
 // soft tokens so the 12-key window binds) against transformers in float32 with sdpa: the log-mel within 1e-4 of the
 // extractor's with its valid-frame count, and every stage (the subsampler, each block, the tower, the embedder) at

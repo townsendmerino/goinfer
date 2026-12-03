@@ -12,7 +12,7 @@ Moved from `internal/clef/pipeline_test.go` (the comment above `pipelineProbBar`
 ```text
 The WHOLE pipeline against the reference: request -> Go encoder -> Go backbone (decoder.PromptHiddenAll on the committed tiny qwen3_5, hidden 64, UNTIED
 lm_head, random final-norm weight) -> Go head (width 32, seeded random weights in every parameter) -> per-option probabilities, compared with the official
-joint_schema_model.py chained as ClefModel.forward chains it, at f32 (scripts/pin_clef_e2e_tiny.py). It exists because the encoder, the backbone seam and the
+joint_schema_model.py chained as ClefModel.forward chains it, at f32 (the clef_e2e_tiny pin script (refforward's docs/anchors.md)). It exists because the encoder, the backbone seam and the
 head are each gated in isolation, and nothing else runs them together: where the lm_head rows come from, whether the head sees the post-final-norm hidden state,
 and whether the encoder's spans index the rows the backbone returns are only visible end to end.
 

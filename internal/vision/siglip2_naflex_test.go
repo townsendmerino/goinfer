@@ -10,9 +10,9 @@ import (
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
-// SigLIP2's NaFlex tower (LFM2-VL's) against HF's Siglip2VisionModel (transformers 5.12.0, float32, eager), on a tiny
-// random tower pinned by goinfer scripts/pin_siglip2_naflex_tiny.py (S10, G-S10l-b's tiny half, goinfer
-// ): every LayerNorm randomised, a 4x4 position table, three tiles that grow,
+// SigLIP2's NaFlex tower (LFM2-VL's) against the refforward Siglip2VisionModel golden
+// (GOWORK=off go generate -run refforward ./internal/vision/; fixture builder named in refforward's docs/anchors.md):
+// every LayerNorm randomised, a 4x4 position table, three tiles that grow,
 // shrink and keep it. HF's own patchify is checked byte for byte, each stage at the Pixtral tiny tower's bar. Planted
 // defects, each must miss: the table resized without antialias, the patches flattened channel-major, the post-layernorm
 // dropped. The resizes are checked too: torchvision's uint8 bilinear exactly, F.interpolate's float bilinear to 1e-6.
@@ -44,7 +44,7 @@ func loadNaflexTiny(t *testing.T) (*Siglip2NaFlexEncoder, naflexGolden) {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/siglip2_naflex_golden.json")
 	if err != nil {
-		t.Skipf("no golden: %v", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/vision/", err)
 	}
 	var g naflexGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

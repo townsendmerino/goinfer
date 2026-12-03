@@ -342,7 +342,7 @@ Moved from `multimodal/whisper_encoder_test.go` (the comment at the pre-registra
 
 ```text
 G-S14d1 of docs/completed/task-multimodal-support-2026-10.md (registered before this code): aikit's Whisper encoder against transformers' WhisperEncoder on a tiny random-weight Whisper
-(scripts/pin_whisper_tiny.py): per-frame cosine >= 0.99999 AND max |diff| <= 2e-05, and every planted defect red against both.
+(the whisper_tiny pin script (refforward's docs/anchors.md)): per-frame cosine >= 0.99999 AND max |diff| <= 2e-05, and every planted defect red against both.
 ```
 
 ## TestGemma4E2BAudioTower
@@ -387,7 +387,7 @@ Moved from `multimodal/qwen3asr_test.go` (the comment at the pre-registration li
 ```text
 G-S14b1 and G-S14b2 of docs/completed/task-multimodal-support-2026-10.md (registered before this code): aikit's Qwen3-ASR front end against transformers 5.15.0's
 Qwen3ASRFeatureExtractor, and its audio encoder and projector against the transformers modules on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py,
-scripts/pin_qwen3asr_tiny.py.
+the qwen3asr_tiny pin script (refforward's docs/anchors.md).
 ```
 
 ## TestWhisperEncoder_real
