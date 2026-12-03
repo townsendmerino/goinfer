@@ -290,12 +290,12 @@ func TestSamplingThroughputGate(t *testing.T) {
 		t.Skip("throughput gate: skipped under -race (the detector distorts wall clock; ci.yml runs " +
 			"this test without -race on every push)")
 	}
-	// Serial readings on x86 (2026-12-01, five interleaved rounds): healthy 1.33-1.35x at 152k and 1.75-1.76x at 262k;
-	// the full-vocab sort 24.3-24.5x and 25.9-26.3x. The bar sits twice the highest healthy reading, and the full sort is
-	// checked against it on every run, so a bar that stops seeing the regression it exists for fails too. Unmeasured on
-	// arm64. Serial means the gate does not see the parallel path: lost parallelism or dispatch overhead there can pass.
-	// The synthetic logits also overstate top_p's cost (randLogits is near-Gaussian, so a 0.95 nucleus keeps a huge
-	// candidate set where real peaked logits keep a handful), so the ratio says nothing about end-to-end speed.
+	// The bar sits twice the highest healthy serial reading, and the full sort is checked against it on every run, so a bar
+	// that stops seeing the regression it exists for fails too. Serial means the gate does not see the parallel path: lost
+	// parallelism or dispatch overhead there can pass. The synthetic logits overstate top_p's cost (randLogits is
+	// near-Gaussian, so a 0.95 nucleus keeps a huge candidate set where real peaked logits keep a handful), so the ratio
+	// says nothing about end-to-end speed. Readings, and what is unmeasured: docs/code-notes/decoder.md,
+	// "TestSamplingThroughputGate.bound".
 	const factor = 3.5
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	for _, V := range []int{152064, 262144} {
