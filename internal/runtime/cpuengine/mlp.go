@@ -232,13 +232,6 @@ func groupLimit(sel []float32, nGroup, topkGroup int) []float32 {
 	return out
 }
 
-// activationFanoutThreshold gates parallelElementwise's fan-out: below this element count the fork/join (goroutine-wake
-// stagger) costs more than a short shard's work, so the range runs serially. 8192 sits safely past the ambiguous band of the
-// silubench microbenchmark rather than riding its edge. Re-measure with silubench before changing it, and do not derive a new
-// value from the attention pool's stagger: this fan-out's per-worker body is a bare closure over a slice range, with a cheaper
-// stagger.
-const activationFanoutThreshold = 8192
-
 // activationFanoutWorkers caps the fan-out at the P-core count, same reasoning as
 // MaxAttnWorkers (scratch.go) — reused directly rather than redefined, so a future change to the
 // core count only has one place to update.

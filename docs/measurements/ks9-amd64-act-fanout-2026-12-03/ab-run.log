@@ -1,0 +1,242 @@
+AB start 2026-12-03 07:55:26 PST
+CELL 0.5B_K512_r1 arm=A depth=512 load1=7.32 memAvail_GiB=60.1 busy_GHz=4.40 MEM VmHWM_kB=609572 VmSwap_kB=0 time=07:55:31
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1732.4 ms, decode wall 14.70 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.542 ms/tok      0.43 MB/tok     0.2 GB/s   75.2%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.663 ms/tok    176.59 MB/tok    26.5 GB/s   47.7%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 14.09 | qkv 0.97 core 2.34 o 0.78 | gate+up 4.57 act 0.00 down 2.08 | head 3.14 ms/tok
+CELL 0.5B_K512_r1 arm=B depth=512 load1=7.13 memAvail_GiB=60.1 busy_GHz=4.45 MEM VmHWM_kB=609048 VmSwap_kB=0 time=07:55:35
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1307.3 ms, decode wall 14.56 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.715 ms/tok      0.43 MB/tok     0.3 GB/s   67.2%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.545 ms/tok    176.59 MB/tok    27.0 GB/s   47.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 13.95 | qkv 0.98 core 2.33 o 0.79 | gate+up 4.51 act 0.00 down 2.03 | head 3.12 ms/tok
+CELL 0.5B_K512_r1 arm=B depth=512 load1=7.52 memAvail_GiB=60.1 busy_GHz=4.44 MEM VmHWM_kB=609820 VmSwap_kB=0 time=07:55:40
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1304.4 ms, decode wall 14.61 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.699 ms/tok      0.43 MB/tok     0.3 GB/s   66.7%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.605 ms/tok    176.59 MB/tok    26.7 GB/s   47.6%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.00 | qkv 0.98 core 2.32 o 0.78 | gate+up 4.50 act 0.00 down 2.09 | head 3.12 ms/tok
+CELL 0.5B_K512_r1 arm=A depth=512 load1=6.92 memAvail_GiB=60.1 busy_GHz=4.39 MEM VmHWM_kB=611764 VmSwap_kB=0 time=07:55:44
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1743.6 ms, decode wall 15.22 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.560 ms/tok      0.43 MB/tok     0.2 GB/s   75.2%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     7.032 ms/tok    176.59 MB/tok    25.1 GB/s   48.7%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 14.58 | qkv 1.00 core 2.38 o 0.82 | gate+up 4.84 act 0.00 down 2.18 | head 3.16 ms/tok
+CELL 1.5B_K512_r1 arm=A depth=512 load1=6.36 memAvail_GiB=60.1 busy_GHz=4.34 MEM VmHWM_kB=1353772 VmSwap_kB=0 time=07:55:53
+KS0     6.7s 1.5B int4 depth=512 rep=0: ttft 4842.3 ms, decode wall 37.14 ms/tok over 24 tokens
+KS0     6.7s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.793 ms/tok      1.44 MB/tok     0.2 GB/s   82.4%
+KS0     6.7s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.025 ms/tok    650.45 MB/tok    29.5 GB/s   62.2%
+KS0     6.7s 1.5B depth=512 rep=0 SPLIT fwd 35.60 | qkv 2.16 core 4.04 o 1.89 | gate+up 16.05 act 0.00 down 5.96 | head 5.22 ms/tok
+CELL 1.5B_K512_r1 arm=B depth=512 load1=6.27 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=1358032 VmSwap_kB=0 time=07:56:01
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3760.5 ms, decode wall 36.90 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.774 ms/tok      1.44 MB/tok     0.2 GB/s   78.6%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    21.757 ms/tok    650.45 MB/tok    29.9 GB/s   61.8%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 35.37 | qkv 2.14 core 4.10 o 1.94 | gate+up 15.94 act 0.00 down 5.80 | head 5.16 ms/tok
+CELL 1.5B_K512_r1 arm=B depth=512 load1=6.81 memAvail_GiB=60.1 busy_GHz=4.35 MEM VmHWM_kB=1355952 VmSwap_kB=0 time=07:56:09
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3767.5 ms, decode wall 37.86 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.793 ms/tok      1.44 MB/tok     0.2 GB/s   78.7%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.380 ms/tok    650.45 MB/tok    29.1 GB/s   62.0%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 36.29 | qkv 2.18 core 4.18 o 1.97 | gate+up 16.49 act 0.00 down 5.88 | head 5.29 ms/tok
+CELL 1.5B_K512_r1 arm=A depth=512 load1=6.65 memAvail_GiB=60.1 busy_GHz=4.32 MEM VmHWM_kB=1353680 VmSwap_kB=0 time=07:56:18
+KS0     7.0s 1.5B int4 depth=512 rep=0: ttft 4840.5 ms, decode wall 37.70 ms/tok over 24 tokens
+KS0     7.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.822 ms/tok      1.44 MB/tok     0.2 GB/s   82.8%
+KS0     7.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.253 ms/tok    650.45 MB/tok    29.2 GB/s   61.9%
+KS0     7.0s 1.5B depth=512 rep=0 SPLIT fwd 36.13 | qkv 2.17 core 4.18 o 1.95 | gate+up 16.19 act 0.00 down 6.04 | head 5.30 ms/tok
+CELL 0.5B_K512_r2 arm=A depth=512 load1=6.51 memAvail_GiB=60.1 busy_GHz=4.40 MEM VmHWM_kB=609536 VmSwap_kB=0 time=07:56:23
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1740.4 ms, decode wall 14.65 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.553 ms/tok      0.43 MB/tok     0.2 GB/s   75.1%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.632 ms/tok    176.59 MB/tok    26.6 GB/s   47.7%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 14.05 | qkv 0.99 core 2.32 o 0.79 | gate+up 4.55 act 0.00 down 2.07 | head 3.12 ms/tok
+CELL 0.5B_K512_r2 arm=B depth=512 load1=5.99 memAvail_GiB=60.1 busy_GHz=4.43 MEM VmHWM_kB=609712 VmSwap_kB=0 time=07:56:27
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1337.3 ms, decode wall 15.21 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.755 ms/tok      0.43 MB/tok     0.2 GB/s   67.2%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     7.021 ms/tok    176.59 MB/tok    25.2 GB/s   48.6%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.58 | qkv 1.03 core 2.41 o 0.79 | gate+up 4.82 act 0.00 down 2.19 | head 3.13 ms/tok
+CELL 0.5B_K512_r2 arm=B depth=512 load1=5.99 memAvail_GiB=60.1 busy_GHz=4.43 MEM VmHWM_kB=609504 VmSwap_kB=0 time=07:56:32
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1314.7 ms, decode wall 15.21 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.720 ms/tok      0.43 MB/tok     0.3 GB/s   67.0%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.997 ms/tok    176.59 MB/tok    25.2 GB/s   48.5%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.58 | qkv 1.05 core 2.42 o 0.80 | gate+up 4.85 act 0.00 down 2.13 | head 3.12 ms/tok
+CELL 0.5B_K512_r2 arm=A depth=512 load1=6.47 memAvail_GiB=60.1 busy_GHz=4.39 MEM VmHWM_kB=609452 VmSwap_kB=0 time=07:56:37
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1744.5 ms, decode wall 14.29 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.544 ms/tok      0.43 MB/tok     0.2 GB/s   74.7%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.400 ms/tok    176.59 MB/tok    27.6 GB/s   47.2%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 13.70 | qkv 0.98 core 2.28 o 0.74 | gate+up 4.38 act 0.00 down 2.00 | head 3.11 ms/tok
+CELL 1.5B_K512_r2 arm=A depth=512 load1=6.35 memAvail_GiB=60.1 busy_GHz=4.18 MEM VmHWM_kB=1353804 VmSwap_kB=0 time=07:56:46
+KS0     7.2s 1.5B int4 depth=512 rep=0: ttft 4911.7 ms, decode wall 41.33 ms/tok over 24 tokens
+KS0     7.2s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.881 ms/tok      1.44 MB/tok     0.2 GB/s   82.2%
+KS0     7.2s 1.5B depth=512 rep=0 decode op=ffn          calls    672    24.535 ms/tok    650.45 MB/tok    26.5 GB/s   62.3%
+KS0     7.2s 1.5B depth=512 rep=0 SPLIT fwd 39.61 | qkv 2.42 core 4.77 o 2.27 | gate+up 18.11 act 0.00 down 6.40 | head 5.30 ms/tok
+CELL 1.5B_K512_r2 arm=B depth=512 load1=5.69 memAvail_GiB=60.1 busy_GHz=4.35 MEM VmHWM_kB=1358132 VmSwap_kB=0 time=07:56:54
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3766.1 ms, decode wall 39.02 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.778 ms/tok      1.44 MB/tok     0.2 GB/s   78.6%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    23.089 ms/tok    650.45 MB/tok    28.2 GB/s   62.0%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 37.40 | qkv 2.30 core 4.43 o 2.01 | gate+up 16.98 act 0.00 down 6.10 | head 5.28 ms/tok
+CELL 1.5B_K512_r2 arm=B depth=512 load1=4.96 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=1358008 VmSwap_kB=0 time=07:57:02
+KS0     5.7s 1.5B int4 depth=512 rep=0: ttft 3721.6 ms, decode wall 32.39 ms/tok over 24 tokens
+KS0     5.7s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.725 ms/tok      1.44 MB/tok     0.3 GB/s   78.8%
+KS0     5.7s 1.5B depth=512 rep=0 decode op=ffn          calls    672    18.736 ms/tok    650.45 MB/tok    34.7 GB/s   60.7%
+KS0     5.7s 1.5B depth=512 rep=0 SPLIT fwd 31.04 | qkv 1.95 core 3.64 o 1.69 | gate+up 13.29 act 0.00 down 5.43 | head 4.76 ms/tok
+CELL 1.5B_K512_r2 arm=A depth=512 load1=5.60 memAvail_GiB=60.1 busy_GHz=4.31 MEM VmHWM_kB=1355836 VmSwap_kB=0 time=07:57:11
+KS0     7.0s 1.5B int4 depth=512 rep=0: ttft 4864.9 ms, decode wall 38.17 ms/tok over 24 tokens
+KS0     7.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.833 ms/tok      1.44 MB/tok     0.2 GB/s   82.5%
+KS0     7.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.270 ms/tok    650.45 MB/tok    29.2 GB/s   61.2%
+KS0     7.0s 1.5B depth=512 rep=0 SPLIT fwd 36.58 | qkv 2.25 core 4.49 o 2.00 | gate+up 16.45 act 0.00 down 5.81 | head 5.29 ms/tok
+CELL 0.5B_K512_r3 arm=A depth=512 load1=4.90 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=611540 VmSwap_kB=0 time=07:57:15
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1734.3 ms, decode wall 15.05 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.535 ms/tok      0.43 MB/tok     0.2 GB/s   74.9%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.889 ms/tok    176.59 MB/tok    25.6 GB/s   48.2%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 14.43 | qkv 1.01 core 2.42 o 0.78 | gate+up 4.71 act 0.00 down 2.17 | head 3.13 ms/tok
+CELL 0.5B_K512_r3 arm=B depth=512 load1=4.82 memAvail_GiB=60.1 busy_GHz=4.44 MEM VmHWM_kB=611712 VmSwap_kB=0 time=07:57:20
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1331.0 ms, decode wall 14.81 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.746 ms/tok      0.43 MB/tok     0.2 GB/s   67.2%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.726 ms/tok    176.59 MB/tok    26.3 GB/s   47.8%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.20 | qkv 0.99 core 2.36 o 0.79 | gate+up 4.70 act 0.00 down 2.02 | head 3.15 ms/tok
+CELL 0.5B_K512_r3 arm=B depth=512 load1=5.16 memAvail_GiB=60.1 busy_GHz=4.44 MEM VmHWM_kB=609640 VmSwap_kB=0 time=07:57:24
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1315.5 ms, decode wall 15.14 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.724 ms/tok      0.43 MB/tok     0.2 GB/s   67.1%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.999 ms/tok    176.59 MB/tok    25.2 GB/s   48.7%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.51 | qkv 1.04 core 2.37 o 0.81 | gate+up 4.83 act 0.00 down 2.16 | head 3.10 ms/tok
+CELL 0.5B_K512_r3 arm=A depth=512 load1=4.75 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=609496 VmSwap_kB=0 time=07:57:29
+KS0     2.8s 0.5B int4 depth=512 rep=0: ttft 1754.5 ms, decode wall 14.48 ms/tok over 24 tokens
+KS0     2.8s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.559 ms/tok      0.43 MB/tok     0.2 GB/s   74.7%
+KS0     2.8s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.518 ms/tok    176.59 MB/tok    27.1 GB/s   47.4%
+KS0     2.8s 0.5B depth=512 rep=0 SPLIT fwd 13.87 | qkv 0.96 core 2.30 o 0.74 | gate+up 4.49 act 0.00 down 2.02 | head 3.16 ms/tok
+CELL 1.5B_K512_r3 arm=A depth=512 load1=4.36 memAvail_GiB=60.1 busy_GHz=4.30 MEM VmHWM_kB=1358140 VmSwap_kB=0 time=07:57:38
+KS0     7.0s 1.5B int4 depth=512 rep=0: ttft 4902.1 ms, decode wall 33.11 ms/tok over 24 tokens
+KS0     7.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.869 ms/tok      1.44 MB/tok     0.2 GB/s   82.2%
+KS0     7.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    19.150 ms/tok    650.45 MB/tok    34.0 GB/s   60.7%
+KS0     7.0s 1.5B depth=512 rep=0 SPLIT fwd 31.73 | qkv 1.95 core 3.72 o 1.77 | gate+up 13.83 act 0.00 down 5.31 | head 4.86 ms/tok
+CELL 1.5B_K512_r3 arm=B depth=512 load1=4.58 memAvail_GiB=60.1 busy_GHz=4.34 MEM VmHWM_kB=1356048 VmSwap_kB=0 time=07:57:46
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3775.7 ms, decode wall 38.41 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.790 ms/tok      1.44 MB/tok     0.2 GB/s   78.5%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    23.134 ms/tok    650.45 MB/tok    28.1 GB/s   63.2%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 36.81 | qkv 2.10 core 4.10 o 2.00 | gate+up 17.16 act 0.00 down 5.96 | head 5.19 ms/tok
+CELL 1.5B_K512_r3 arm=B depth=512 load1=5.01 memAvail_GiB=60.1 busy_GHz=4.32 MEM VmHWM_kB=1357628 VmSwap_kB=0 time=07:57:54
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3826.1 ms, decode wall 38.70 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.860 ms/tok      1.44 MB/tok     0.2 GB/s   78.4%
+KS0     6.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.777 ms/tok    650.45 MB/tok    28.6 GB/s   61.7%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 37.09 | qkv 2.31 core 4.46 o 2.02 | gate+up 16.78 act 0.00 down 5.98 | head 5.24 ms/tok
+CELL 1.5B_K512_r3 arm=A depth=512 load1=4.76 memAvail_GiB=60.1 busy_GHz=4.22 MEM VmHWM_kB=1353796 VmSwap_kB=0 time=07:58:03
+KS0     7.1s 1.5B int4 depth=512 rep=0: ttft 4839.2 ms, decode wall 41.27 ms/tok over 24 tokens
+KS0     7.1s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.795 ms/tok      1.44 MB/tok     0.2 GB/s   82.5%
+KS0     7.1s 1.5B depth=512 rep=0 decode op=ffn          calls    672    24.475 ms/tok    650.45 MB/tok    26.6 GB/s   62.2%
+KS0     7.1s 1.5B depth=512 rep=0 SPLIT fwd 39.55 | qkv 2.40 core 4.77 o 2.31 | gate+up 18.37 act 0.00 down 6.08 | head 5.29 ms/tok
+CELL 0.5B_K512_r4 arm=A depth=512 load1=4.91 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=609472 VmSwap_kB=0 time=07:58:08
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1739.9 ms, decode wall 14.56 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.551 ms/tok      0.43 MB/tok     0.2 GB/s   75.1%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.540 ms/tok    176.59 MB/tok    27.0 GB/s   47.3%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 13.96 | qkv 1.01 core 2.31 o 0.77 | gate+up 4.47 act 0.00 down 2.06 | head 3.14 ms/tok
+CELL 0.5B_K512_r4 arm=B depth=512 load1=4.52 memAvail_GiB=60.1 busy_GHz=4.43 MEM VmHWM_kB=611604 VmSwap_kB=0 time=07:58:12
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1309.0 ms, decode wall 14.74 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.699 ms/tok      0.43 MB/tok     0.3 GB/s   66.5%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.673 ms/tok    176.59 MB/tok    26.5 GB/s   47.7%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.12 | qkv 1.00 core 2.35 o 0.79 | gate+up 4.60 act 0.00 down 2.06 | head 3.12 ms/tok
+CELL 0.5B_K512_r4 arm=B depth=512 load1=4.52 memAvail_GiB=60.1 busy_GHz=4.44 MEM VmHWM_kB=609644 VmSwap_kB=0 time=07:58:16
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1309.9 ms, decode wall 14.68 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.707 ms/tok      0.43 MB/tok     0.3 GB/s   66.8%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.631 ms/tok    176.59 MB/tok    26.6 GB/s   47.6%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.07 | qkv 1.01 core 2.30 o 0.78 | gate+up 4.53 act 0.00 down 2.08 | head 3.16 ms/tok
+CELL 0.5B_K512_r4 arm=A depth=512 load1=4.87 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=609508 VmSwap_kB=0 time=07:58:21
+KS0     2.7s 0.5B int4 depth=512 rep=0: ttft 1750.7 ms, decode wall 14.87 ms/tok over 24 tokens
+KS0     2.7s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.562 ms/tok      0.43 MB/tok     0.2 GB/s   74.9%
+KS0     2.7s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.764 ms/tok    176.59 MB/tok    26.1 GB/s   47.9%
+KS0     2.7s 0.5B depth=512 rep=0 SPLIT fwd 14.25 | qkv 1.04 core 2.36 o 0.77 | gate+up 4.63 act 0.00 down 2.13 | head 3.13 ms/tok
+CELL 1.5B_K512_r4 arm=A depth=512 load1=4.56 memAvail_GiB=60.1 busy_GHz=4.30 MEM VmHWM_kB=1355616 VmSwap_kB=0 time=07:58:30
+KS0     7.1s 1.5B int4 depth=512 rep=0: ttft 4846.2 ms, decode wall 38.61 ms/tok over 24 tokens
+KS0     7.1s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.817 ms/tok      1.44 MB/tok     0.2 GB/s   82.6%
+KS0     7.1s 1.5B depth=512 rep=0 decode op=ffn          calls    672    23.055 ms/tok    650.45 MB/tok    28.2 GB/s   62.6%
+KS0     7.1s 1.5B depth=512 rep=0 SPLIT fwd 37.01 | qkv 2.09 core 4.31 o 1.98 | gate+up 17.06 act 0.00 down 5.98 | head 5.29 ms/tok
+CELL 1.5B_K512_r4 arm=B depth=512 load1=5.23 memAvail_GiB=60.1 busy_GHz=4.36 MEM VmHWM_kB=1360076 VmSwap_kB=0 time=07:58:38
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3832.5 ms, decode wall 37.25 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.885 ms/tok      1.44 MB/tok     0.2 GB/s   78.6%
+KS0     6.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.005 ms/tok    650.45 MB/tok    29.6 GB/s   61.9%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 35.70 | qkv 2.18 core 4.21 o 1.87 | gate+up 16.30 act 0.00 down 5.69 | head 5.17 ms/tok
+CELL 1.5B_K512_r4 arm=B depth=512 load1=5.23 memAvail_GiB=60.1 busy_GHz=4.36 MEM VmHWM_kB=1358256 VmSwap_kB=0 time=07:58:46
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3822.9 ms, decode wall 37.52 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.861 ms/tok      1.44 MB/tok     0.2 GB/s   78.5%
+KS0     6.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    21.996 ms/tok    650.45 MB/tok    29.6 GB/s   61.4%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 35.96 | qkv 2.20 core 4.25 o 1.95 | gate+up 16.08 act 0.00 down 5.90 | head 5.29 ms/tok
+CELL 1.5B_K512_r4 arm=A depth=512 load1=5.78 memAvail_GiB=60.1 busy_GHz=4.29 MEM VmHWM_kB=1353348 VmSwap_kB=0 time=07:58:56
+KS0     7.0s 1.5B int4 depth=512 rep=0: ttft 4854.1 ms, decode wall 37.33 ms/tok over 24 tokens
+KS0     7.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.814 ms/tok      1.44 MB/tok     0.2 GB/s   82.4%
+KS0     7.0s 1.5B depth=512 rep=0 decode op=ffn          calls    672    21.598 ms/tok    650.45 MB/tok    30.1 GB/s   60.7%
+KS0     7.0s 1.5B depth=512 rep=0 SPLIT fwd 35.78 | qkv 2.29 core 4.40 o 2.03 | gate+up 15.73 act 0.00 down 5.85 | head 5.18 ms/tok
+CELL 0.5B_K512_r5 arm=A depth=512 load1=5.90 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=609340 VmSwap_kB=0 time=07:59:00
+KS0     2.8s 0.5B int4 depth=512 rep=0: ttft 1745.8 ms, decode wall 15.01 ms/tok over 24 tokens
+KS0     2.8s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.554 ms/tok      0.43 MB/tok     0.2 GB/s   74.9%
+KS0     2.8s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.884 ms/tok    176.59 MB/tok    25.7 GB/s   48.3%
+KS0     2.8s 0.5B depth=512 rep=0 SPLIT fwd 14.38 | qkv 1.02 core 2.35 o 0.81 | gate+up 4.77 act 0.00 down 2.10 | head 3.14 ms/tok
+CELL 0.5B_K512_r5 arm=B depth=512 load1=5.51 memAvail_GiB=60.1 busy_GHz=4.42 MEM VmHWM_kB=611720 VmSwap_kB=0 time=07:59:05
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1322.4 ms, decode wall 15.04 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.731 ms/tok      0.43 MB/tok     0.2 GB/s   67.1%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.868 ms/tok    176.59 MB/tok    25.7 GB/s   48.1%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.41 | qkv 1.03 core 2.37 o 0.82 | gate+up 4.73 act 0.00 down 2.13 | head 3.14 ms/tok
+CELL 0.5B_K512_r5 arm=B depth=512 load1=5.07 memAvail_GiB=60.1 busy_GHz=4.42 MEM VmHWM_kB=609644 VmSwap_kB=0 time=07:59:09
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1327.4 ms, decode wall 15.37 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.725 ms/tok      0.43 MB/tok     0.2 GB/s   66.6%
+KS0     2.3s 0.5B depth=512 rep=0 decode op=ffn          calls    576     7.113 ms/tok    176.59 MB/tok    24.8 GB/s   48.7%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.73 | qkv 1.02 core 2.44 o 0.82 | gate+up 4.97 act 0.00 down 2.14 | head 3.14 ms/tok
+CELL 0.5B_K512_r5 arm=A depth=512 load1=4.66 memAvail_GiB=60.1 busy_GHz=4.37 MEM VmHWM_kB=611668 VmSwap_kB=0 time=07:59:14
+KS0     2.8s 0.5B int4 depth=512 rep=0: ttft 1750.6 ms, decode wall 14.66 ms/tok over 24 tokens
+KS0     2.8s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     2.567 ms/tok      0.43 MB/tok     0.2 GB/s   75.1%
+KS0     2.8s 0.5B depth=512 rep=0 decode op=ffn          calls    576     6.641 ms/tok    176.59 MB/tok    26.6 GB/s   47.7%
+KS0     2.8s 0.5B depth=512 rep=0 SPLIT fwd 14.05 | qkv 0.98 core 2.32 o 0.78 | gate+up 4.55 act 0.00 down 2.08 | head 3.13 ms/tok
+CELL 1.5B_K512_r5 arm=A depth=512 load1=4.29 memAvail_GiB=60.1 busy_GHz=4.23 MEM VmHWM_kB=1353792 VmSwap_kB=0 time=07:59:23
+KS0     7.1s 1.5B int4 depth=512 rep=0: ttft 4896.7 ms, decode wall 39.80 ms/tok over 24 tokens
+KS0     7.1s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.834 ms/tok      1.44 MB/tok     0.2 GB/s   81.9%
+KS0     7.1s 1.5B depth=512 rep=0 decode op=ffn          calls    672    23.594 ms/tok    650.45 MB/tok    27.6 GB/s   62.2%
+KS0     7.1s 1.5B depth=512 rep=0 SPLIT fwd 38.15 | qkv 2.32 core 4.51 o 2.13 | gate+up 17.31 act 0.00 down 6.27 | head 5.30 ms/tok
+CELL 1.5B_K512_r5 arm=B depth=512 load1=4.44 memAvail_GiB=60.1 busy_GHz=4.34 MEM VmHWM_kB=1358016 VmSwap_kB=0 time=07:59:31
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3789.7 ms, decode wall 38.43 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.805 ms/tok      1.44 MB/tok     0.2 GB/s   78.4%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.611 ms/tok    650.45 MB/tok    28.8 GB/s   61.7%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 36.83 | qkv 2.20 core 4.37 o 2.05 | gate+up 16.68 act 0.00 down 5.91 | head 5.31 ms/tok
+CELL 1.5B_K512_r5 arm=B depth=512 load1=4.16 memAvail_GiB=60.1 busy_GHz=4.34 MEM VmHWM_kB=1356052 VmSwap_kB=0 time=07:59:39
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3795.3 ms, decode wall 38.27 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.824 ms/tok      1.44 MB/tok     0.2 GB/s   78.6%
+KS0     5.9s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.718 ms/tok    650.45 MB/tok    28.6 GB/s   62.2%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 36.68 | qkv 2.23 core 4.23 o 1.94 | gate+up 16.77 act 0.00 down 5.94 | head 5.28 ms/tok
+CELL 1.5B_K512_r5 arm=A depth=512 load1=4.41 memAvail_GiB=60.1 busy_GHz=4.29 MEM VmHWM_kB=1355160 VmSwap_kB=0 time=07:59:48
+KS0     7.1s 1.5B int4 depth=512 rep=0: ttft 4878.3 ms, decode wall 38.00 ms/tok over 24 tokens
+KS0     7.1s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     7.847 ms/tok      1.44 MB/tok     0.2 GB/s   82.4%
+KS0     7.1s 1.5B depth=512 rep=0 decode op=ffn          calls    672    22.440 ms/tok    650.45 MB/tok    29.0 GB/s   61.9%
+KS0     7.1s 1.5B depth=512 rep=0 SPLIT fwd 36.42 | qkv 2.20 core 4.25 o 2.01 | gate+up 16.68 act 0.00 down 5.74 | head 5.26 ms/tok
+CELL phi3_K512_r1 arm=A depth=512 load1=4.61 memAvail_GiB=60.1 busy_GHz=3.96 MEM VmHWM_kB=2943428 VmSwap_kB=0 time=08:00:10
+KS0    19.3s phi3-mini q4k depth=512 rep=0: ttft 14616.6 ms, decode wall 80.56 ms/tok over 24 tokens
+KS0    19.3s phi3-mini depth=512 rep=0 prefill op=ffn          calls     32    15.883 ms/tok      3.25 MB/tok     0.2 GB/s   55.6%
+KS0    19.3s phi3-mini depth=512 rep=0 decode op=ffn          calls    768    39.365 ms/tok   1463.16 MB/tok    37.2 GB/s   51.1%
+KS0    19.3s phi3-mini depth=512 rep=0 SPLIT fwd 77.21 | qkv 17.48 core 13.02 o 4.86 | gate+up 22.76 act 2.31 down 14.28 | head 2.10 ms/tok
+CELL phi3_K512_r1 arm=B depth=512 load1=4.57 memAvail_GiB=60.1 busy_GHz=3.98 MEM VmHWM_kB=2947572 VmSwap_kB=0 time=08:00:30
+KS0    18.1s phi3-mini q4k depth=512 rep=0: ttft 13375.2 ms, decode wall 85.86 ms/tok over 24 tokens
+KS0    18.1s phi3-mini depth=512 rep=0 prefill op=ffn          calls     32    13.503 ms/tok      3.25 MB/tok     0.2 GB/s   51.7%
+KS0    18.1s phi3-mini depth=512 rep=0 decode op=ffn          calls    768    42.366 ms/tok   1463.16 MB/tok    34.5 GB/s   51.6%
+KS0    18.1s phi3-mini depth=512 rep=0 SPLIT fwd 82.28 | qkv 18.46 core 13.91 o 4.93 | gate+up 24.87 act 2.31 down 15.17 | head 2.22 ms/tok
+CELL phi3_K512_r1 arm=B depth=512 load1=4.97 memAvail_GiB=60.1 busy_GHz=3.98 MEM VmHWM_kB=2947860 VmSwap_kB=0 time=08:00:49
+KS0    17.7s phi3-mini q4k depth=512 rep=0: ttft 13030.1 ms, decode wall 87.88 ms/tok over 24 tokens
+KS0    17.7s phi3-mini depth=512 rep=0 prefill op=ffn          calls     32    13.493 ms/tok      3.25 MB/tok     0.2 GB/s   53.0%
+KS0    17.7s phi3-mini depth=512 rep=0 decode op=ffn          calls    768    43.255 ms/tok   1463.16 MB/tok    33.8 GB/s   51.5%
+KS0    17.7s phi3-mini depth=512 rep=0 SPLIT fwd 84.22 | qkv 19.01 core 14.21 o 5.11 | gate+up 25.53 act 2.54 down 15.17 | head 2.23 ms/tok
+CELL phi3_K512_r1 arm=A depth=512 load1=5.13 memAvail_GiB=60.1 busy_GHz=3.92 MEM VmHWM_kB=2942604 VmSwap_kB=0 time=08:01:11
+KS0    19.3s phi3-mini q4k depth=512 rep=0: ttft 14778.4 ms, decode wall 78.71 ms/tok over 24 tokens
+KS0    19.3s phi3-mini depth=512 rep=0 prefill op=ffn          calls     32    16.127 ms/tok      3.25 MB/tok     0.2 GB/s   55.9%
+KS0    19.3s phi3-mini depth=512 rep=0 decode op=ffn          calls    768    38.399 ms/tok   1463.16 MB/tok    38.1 GB/s   51.0%
+KS0    19.3s phi3-mini depth=512 rep=0 SPLIT fwd 75.43 | qkv 17.00 core 12.77 o 4.77 | gate+up 22.08 act 2.34 down 13.97 | head 2.10 ms/tok
+CELL 1.5B_K3900_r1 arm=A depth=3900 load1=6.26 memAvail_GiB=60.1 busy_GHz=4.40 MEM VmHWM_kB=1714264 VmSwap_kB=0 time=08:01:59
+KS0    46.1s 1.5B int4 depth=3900 rep=0: ttft 44443.2 ms, decode wall 52.88 ms/tok over 8 tokens
+KS0    46.1s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     7.579 ms/tok      0.51 MB/tok     0.1 GB/s   66.5%
+KS0    46.1s 1.5B depth=3900 rep=0 decode op=ffn          calls    224    17.843 ms/tok    650.45 MB/tok    36.5 GB/s   38.7%
+KS0    46.1s 1.5B depth=3900 rep=0 SPLIT fwd 46.28 | qkv 1.86 core 19.57 o 1.43 | gate+up 12.30 act 0.00 down 5.53 | head 5.26 ms/tok
+CELL 1.5B_K3900_r1 arm=B depth=3900 load1=7.17 memAvail_GiB=60.1 busy_GHz=4.37 MEM VmHWM_kB=1722820 VmSwap_kB=0 time=08:02:40
+KS0    39.4s 1.5B int4 depth=3900 rep=0: ttft 37728.9 ms, decode wall 53.50 ms/tok over 8 tokens
+KS0    39.4s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     5.811 ms/tok      0.51 MB/tok     0.1 GB/s   60.1%
+KS0    39.4s 1.5B depth=3900 rep=0 decode op=ffn          calls    224    18.358 ms/tok    650.45 MB/tok    35.4 GB/s   39.4%
+KS0    39.4s 1.5B depth=3900 rep=0 SPLIT fwd 46.82 | qkv 1.87 core 19.67 o 1.35 | gate+up 12.89 act 0.00 down 5.45 | head 5.25 ms/tok
+CELL 1.5B_K3900_r1 arm=B depth=3900 load1=7.41 memAvail_GiB=60.1 busy_GHz=4.39 MEM VmHWM_kB=1711664 VmSwap_kB=0 time=08:03:36
+KS0    39.5s 1.5B int4 depth=3900 rep=0: ttft 37900.8 ms, decode wall 51.94 ms/tok over 8 tokens
+KS0    39.5s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     5.890 ms/tok      0.51 MB/tok     0.1 GB/s   60.6%
+KS0    39.5s 1.5B depth=3900 rep=0 decode op=ffn          calls    224    17.729 ms/tok    650.45 MB/tok    36.7 GB/s   39.2%
+KS0    39.5s 1.5B depth=3900 rep=0 SPLIT fwd 45.45 | qkv 1.79 core 18.84 o 1.44 | gate+up 12.19 act 0.00 down 5.52 | head 5.33 ms/tok
+CELL 1.5B_K3900_r1 arm=A depth=3900 load1=7.63 memAvail_GiB=60.1 busy_GHz=4.38 MEM VmHWM_kB=1720052 VmSwap_kB=0 time=08:04:33
+KS0    46.3s 1.5B int4 depth=3900 rep=0: ttft 44641.5 ms, decode wall 53.73 ms/tok over 8 tokens
+KS0    46.3s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     7.596 ms/tok      0.51 MB/tok     0.1 GB/s   66.4%
+KS0    46.3s 1.5B depth=3900 rep=0 decode op=ffn          calls    224    18.601 ms/tok    650.45 MB/tok    35.0 GB/s   39.7%
+KS0    46.3s 1.5B depth=3900 rep=0 SPLIT fwd 47.02 | qkv 1.91 core 19.58 o 1.38 | gate+up 12.94 act 0.00 down 5.64 | head 5.24 ms/tok
+AB end 2026-12-03 08:04:33 PST

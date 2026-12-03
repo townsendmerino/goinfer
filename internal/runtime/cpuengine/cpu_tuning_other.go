@@ -10,9 +10,15 @@ package cpuengine
 // pure-Go loop that is slower than the per-head path on the 1.5B's 6-heads-per-KV geometry. Off until a port exists.
 var AttnGroupedKernels = false
 
-// ActivationFanoutEnabled the 6-goroutine activation fan-out costs about 3x what the serial loop does per element on
-// this box (goroutine wake stagger dwarfs a few thousand scalar silu calls). Serial.
-var ActivationFanoutEnabled = false
+// ActivationFanoutEnabled enables parallelElementwise above activationFanoutThreshold.
+var ActivationFanoutEnabled = true
+
+// activationFanoutThreshold keeps single-token MLP decode serial while fanning out batched
+// prefill activations and large-vocab softcap across MaxAttnWorkers shards: Linux goroutine-wake
+// stagger outweighs a few thousand scalar calls at M=1
+// (docs/measurements/cpu-decode-attribution-2026-09-22-linux.md) and amortizes cleanly at prefill
+// sizes (docs/measurements/ks9-amd64-act-fanout-2026-12-03/README.md).
+const activationFanoutThreshold = 65536
 
 // FusedGateUpDefault the fused gate+up+SwiGLU fork/join (cpu_gateup_fused.go): one barrier per layer instead of two,
 // with the activation folded into it. Bit-identical, and a gain on every measured model
