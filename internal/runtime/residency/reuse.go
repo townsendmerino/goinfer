@@ -341,6 +341,9 @@ func (h *Host) AcquireIn(prompt []int, imgs []ImageClaim, adapterID uint64, busy
 			h.CheckpointRestore(prompt, &acq) // before the manager records what the request skips
 		}
 		a.Acquired(a.Bound(), acq.Reuse, prompt)
+		if sc.ReadOnly {
+			a.KeepCheckpoint(a.Bound())
+		}
 		h.KVSetNS(a.Bound(), sc.Namespace)
 	}
 	return acq

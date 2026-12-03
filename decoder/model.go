@@ -1006,8 +1006,8 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 				}
 				return
 			}
-			m.resHost().SnapshotPrompt(acq.Slot, r.prompt, kvAdapterID(r.lora), scope, acq) // before the first decode step writes past the prompt
-			r.g.CheckpointSave, r.g.CheckpointSaved = m.resHost().CheckpointSave(r.prompt)  // likewise: the state at the end of the prompt
+			m.resHost().SnapshotPrompt(acq.Slot, r.prompt, kvAdapterID(r.lora), scope, acq)       // before the first decode step writes past the prompt
+			r.g.CheckpointSave, r.g.CheckpointSaved = m.resHost().CheckpointSave(r.prompt, scope) // likewise: the state at the end of the prompt
 		}
 		r.g.PrefillReused, r.g.PrefillSlot, r.g.PrefillMatch = acq.Reuse, acq.SlotLen, acq.Match
 		r.g.PrefillShared, r.g.KVCopy, r.g.KVCopyDeclined = acq.Shared, acq.CopyDur, acq.Declined

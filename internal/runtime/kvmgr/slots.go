@@ -29,6 +29,8 @@ type pending struct {
 	sum       uint64     // a fingerprint of the prompt, so a Commit of another prompt does not take these classes
 	prefix    []ClassRun // the classes of the reused rows, read before the slot was forgotten
 	first     int        // the reused sequence's first prompt length (Seq.first), 0 when none was reused
+	keep      int        // the checkpoint KeepCheckpoint carries to the Commit, 0 for none
+	keepSum   uint64     // a fingerprint of the tokens through keep, which the committed sequence must start with
 }
 
 // NewSlots returns the adapter for n slots (at least one).
@@ -234,6 +236,17 @@ func (a *Slots) Acquired(slot, reuse int, prompt []int) {
 	a.pend[slot] = p
 }
 
+// KeepCheckpoint records slot's recurrent checkpoint beside what Acquired recorded, for a generation that saves none of its own
+// (a read-only request): the Commit that ends it keeps the checkpoint on the new sequence when that sequence still starts with
+// the tokens it was saved for, since the resident's copy is untouched. Call it after Acquired, before Forget.
+func (a *Slots) KeepCheckpoint(slot int) {
+	if s := a.seqs[slot]; s != nil && s.ckpt > 0 {
+		p := a.pend[slot]
+		p.keep, p.keepSum = s.ckpt, fingerprint(s.tokens[:s.ckpt])
+		a.pend[slot] = p
+	}
+}
+
 // Unrecorded says that whatever writes slot next was not announced with Acquired, so the Commit that follows has no
 // producer to name and its rows are ClassUnknown.
 func (a *Slots) Unrecorded(slot int) { a.pend[slot] = pending{} }
@@ -314,6 +327,9 @@ func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 	}
 	if p.ok && p.promptLen == promptLen && promptLen <= len(tokens) && p.reuse < promptLen && p.sum == fingerprint(tokens[:promptLen]) {
 		s.classes = RecordTurnClasses(p.prefix, p.reuse, promptLen, len(tokens), cm.PassAt(p.reuse, promptLen-p.reuse, promptLen))
+	}
+	if p.keep > 0 && p.keep <= len(tokens) && fingerprint(tokens[:p.keep]) == p.keepSum {
+		s.ckpt, s.ckptKey = p.keep, checkpointKey(s.rootHash, tokens[:p.keep])
 	}
 	for i := 0; i*BlockRows < len(tokens); i++ {
 		id, _ := a.m.alloc(int32(slot), int32(i)) // an unlimited manager always has a block

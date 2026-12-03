@@ -139,3 +139,39 @@ func TestSetCheckpoint_lifetimeAndKey(t *testing.T) {
 		}
 	}
 }
+
+// A read-only generation's commit keeps the slot's checkpoint (KeepCheckpoint): through the Forget the generation does after its
+// acquire, onto the new sequence, under the new sequence's key, when that sequence starts with the checkpoint's tokens; one that
+// parts from them before the checkpoint keeps none, and a generation that did not ask keeps none (the commit rule above).
+func TestKeepCheckpoint_readOnlyCommit(t *testing.T) {
+	root := Root{Model: "m"}
+	conv := []int{1, 2, 3, 4, 5, 6}
+	for _, tc := range []struct {
+		name   string
+		keep   bool
+		commit []int
+		want   int
+	}{
+		{"read-only, the conversation and an ask", true, []int{1, 2, 3, 4, 5, 6, 7, 70, 71, 72}, 4},
+		{"read-only, parting before the checkpoint", true, []int{1, 2, 9, 4, 5, 6, 7}, 0},
+		{"read-only, shorter than the checkpoint", true, []int{1, 2, 3}, 0},
+		{"a real turn", false, []int{1, 2, 3, 4, 5, 6, 7, 70, 71, 72}, 0},
+	} {
+		a := NewSlots(1)
+		a.Commit(0, root, conv, nil, 4, ClassMap{})
+		a.SetCheckpoint(0, 4)
+		a.Acquired(0, 4, tc.commit[:min(len(tc.commit), 7)])
+		if tc.keep {
+			a.KeepCheckpoint(0)
+		}
+		a.Forget(0)
+		a.Commit(0, root, tc.commit, nil, min(len(tc.commit), 7), ClassMap{})
+		c, k := a.Seq(0).Checkpoint()
+		if c != tc.want {
+			t.Errorf("%s: checkpoint %d after the commit, want %d", tc.name, c, tc.want)
+		}
+		if c > 0 && k != checkpointKey(a.Seq(0).rootHash, tc.commit[:c]) {
+			t.Errorf("%s: the kept checkpoint's key is not the new sequence's", tc.name)
+		}
+	}
+}

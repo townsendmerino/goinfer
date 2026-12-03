@@ -283,7 +283,7 @@ type PrefillMark struct {
 func (h *Host) SnapshotRows(slot int, prompt []int, b int, adapterID uint64, sc KVScope, acq KVAcquired) {
 	sn := h.Snapshotter()
 	recurrent := h.hasRecurrentState()
-	if sn == nil || sc.Off || h.ShareOff || h.ReuseDisabled || h.SnapshotsBlocked() {
+	if sn == nil || sc.Off || sc.ReadOnly || h.ShareOff || h.ReuseDisabled || h.SnapshotsBlocked() {
 		return
 	}
 	st := *h.KVSnaps

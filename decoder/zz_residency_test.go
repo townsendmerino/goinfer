@@ -47,7 +47,7 @@ func (m *Model) recurrentCheckpointer() ResidentKVSubsystem {
 }
 func (m *Model) residentCheckpointSave(prompt []int) (time.Duration, bool) {
 	h := m.resHost()
-	return h.CheckpointSave(prompt)
+	return h.CheckpointSave(prompt, KVScope{})
 }
 
 func kvSpansOfBlocks(blocks []residentImageBlock) []kvmgr.ImageSpan {
