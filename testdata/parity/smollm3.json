@@ -11,7 +11,7 @@
   "programs": [
     "testdata/smollm3-tiny"
   ],
-  "deps_hash": "sha256:d98846ad6403b77842114fcb2860764e4017f2ce045bcf0f26c47ae0882a6fac",
+  "deps_hash": "sha256:692499f48bdd072bfef5952c25264e2401c40dfc3bccf409466bf01f7fddb253",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-06",

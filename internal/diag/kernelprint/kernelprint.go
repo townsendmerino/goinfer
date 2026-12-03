@@ -770,6 +770,23 @@ var suite = []kernel{
 			}
 		}
 	}},
+	{"linalg.SwiGLUAcc64", func(s *sink, g *gen) {
+		// The decode activation's sizes and short ones, over the gates' working scale and a wide one. Kind 1 puts a value math.Exp handles
+		// off its main path (zero, or one huge enough to overflow) in the middle, so the vector kernel hands a block to the scalar loop.
+		for _, n := range []int{1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 33, 64, 100, 811, 4864, 8960} {
+			for _, scale := range []float32{2, 60} {
+				for kind := range 2 {
+					gate, up := g.vec(n, scale), g.vec(n, 1)
+					if kind == 1 {
+						gate[n/2] = []float32{0, -1e30, 1e30}[n%3]
+					}
+					elem.SwiGLUAcc64(gate, up)
+					s.tag("swiglu", n, int(scale), kind)
+					s.f32(gate)
+				}
+			}
+		}
+	}},
 	{"linalg.SoftmaxRowContractInto", func(s *sink, g *gen) {
 		for _, n := range []int{1, 2, 3, 4, 7, 8, 15, 16, 17, 31, 32, 33, 64, 100, 511, 512, 513, 1000} {
 			for masked := range 2 {

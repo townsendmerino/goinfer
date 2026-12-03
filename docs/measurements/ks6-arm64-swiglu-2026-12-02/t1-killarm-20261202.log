@@ -1,0 +1,18 @@
+T1 start 12:35:12 PST / 20:35:12 UTC
+GATE t1-try1 12:35:24 PASS busy=8.0% waited=12s ac=True thermwarn=False loadavg={ 1.54 2.24 3.29 }
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   14922	     37576 ns/op	         7.725 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   70401	      8491 ns/op	         1.746 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   70563	      8461 ns/op	         1.740 ns/elem
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   17214	     34793 ns/op	         7.153 ns/elem
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   17260	     34736 ns/op	         7.141 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   70982	      8444 ns/op	         1.736 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   71145	      8440 ns/op	         1.735 ns/elem
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   17308	     34664 ns/op	         7.127 ns/elem
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   17290	     34775 ns/op	         7.150 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   70938	      8440 ns/op	         1.735 ns/elem
+ARM B BenchmarkSwiGLUAcc64/kernel-8         	   70372	      8495 ns/op	         1.747 ns/elem
+ARM A BenchmarkSwiGLUAcc64/scalar-8         	   17280	     34720 ns/op	         7.138 ns/elem
+busy after 7.7
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+T1 end 12:35:35 PST

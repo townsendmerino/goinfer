@@ -1,0 +1,372 @@
+T1X start 2026-12-02 13:40:24 PST
+LOAD 0.97 2.22 2.24
+ARM 0.5B round=1 A 13:42:24
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 610.8 ms, decode wall 11.83 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.64 | qkv 1.13 core 1.00 o 0.97 | gate+up 3.49 act 0.00 down 1.94 | head 2.88 ms/tok
+KS0     3.3s 0.5B int4 depth=128 rep=1: ttft 479.5 ms, decode wall 11.84 ms/tok over 64 tokens
+KS0     3.3s 0.5B depth=128 rep=1 SPLIT fwd 11.66 | qkv 1.15 core 1.06 o 0.97 | gate+up 3.46 act 0.00 down 1.91 | head 2.88 ms/tok
+KS0     4.6s 0.5B int4 depth=128 rep=2: ttft 533.3 ms, decode wall 12.22 ms/tok over 64 tokens
+KS0     4.6s 0.5B depth=128 rep=2 SPLIT fwd 12.03 | qkv 1.28 core 1.20 o 1.01 | gate+up 3.49 act 0.00 down 1.96 | head 2.85 ms/tok
+KS0     5.8s 0.5B int4 depth=128 rep=3: ttft 454.8 ms, decode wall 12.19 ms/tok over 64 tokens
+KS0     5.8s 0.5B depth=128 rep=3 SPLIT fwd 12.00 | qkv 1.26 core 1.22 o 0.99 | gate+up 3.48 act 0.00 down 1.95 | head 2.87 ms/tok
+ARM 0.5B round=1 B 13:42:30
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 448.1 ms, decode wall 11.78 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.60 | qkv 1.11 core 1.01 o 0.97 | gate+up 3.46 act 0.00 down 1.92 | head 2.91 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 484.8 ms, decode wall 11.87 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.68 | qkv 1.15 core 1.02 o 0.97 | gate+up 3.51 act 0.00 down 1.92 | head 2.89 ms/tok
+KS0     4.3s 0.5B int4 depth=128 rep=2: ttft 436.8 ms, decode wall 12.04 ms/tok over 64 tokens
+KS0     4.3s 0.5B depth=128 rep=2 SPLIT fwd 11.85 | qkv 1.22 core 1.17 o 0.99 | gate+up 3.46 act 0.00 down 1.93 | head 2.85 ms/tok
+KS0     5.6s 0.5B int4 depth=128 rep=3: ttft 506.5 ms, decode wall 12.37 ms/tok over 64 tokens
+KS0     5.6s 0.5B depth=128 rep=3 SPLIT fwd 12.18 | qkv 1.29 core 1.23 o 1.01 | gate+up 3.54 act 0.00 down 2.01 | head 2.86 ms/tok
+ARM 0.5B round=1 B 13:42:36
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 461.0 ms, decode wall 11.90 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.71 | qkv 1.13 core 1.01 o 0.98 | gate+up 3.52 act 0.00 down 1.94 | head 2.91 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 502.1 ms, decode wall 12.06 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 11.88 | qkv 1.16 core 1.06 o 1.00 | gate+up 3.53 act 0.00 down 1.96 | head 2.93 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 454.5 ms, decode wall 12.17 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.98 | qkv 1.24 core 1.21 o 1.00 | gate+up 3.49 act 0.00 down 1.94 | head 2.87 ms/tok
+KS0     5.6s 0.5B int4 depth=128 rep=3: ttft 433.9 ms, decode wall 12.03 ms/tok over 64 tokens
+KS0     5.6s 0.5B depth=128 rep=3 SPLIT fwd 11.84 | qkv 1.26 core 1.18 o 0.98 | gate+up 3.43 act 0.00 down 1.92 | head 2.84 ms/tok
+ARM 0.5B round=1 A 13:42:41
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 524.4 ms, decode wall 11.83 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.65 | qkv 1.12 core 0.99 o 0.97 | gate+up 3.53 act 0.00 down 1.92 | head 2.91 ms/tok
+KS0     3.3s 0.5B int4 depth=128 rep=1: ttft 556.0 ms, decode wall 12.22 ms/tok over 64 tokens
+KS0     3.3s 0.5B depth=128 rep=1 SPLIT fwd 12.03 | qkv 1.24 core 1.09 o 1.02 | gate+up 3.56 act 0.00 down 1.99 | head 2.89 ms/tok
+KS0     4.5s 0.5B int4 depth=128 rep=2: ttft 437.3 ms, decode wall 12.10 ms/tok over 64 tokens
+KS0     4.5s 0.5B depth=128 rep=2 SPLIT fwd 11.92 | qkv 1.23 core 1.19 o 0.97 | gate+up 3.47 act 0.00 down 1.94 | head 2.88 ms/tok
+KS0     5.8s 0.5B int4 depth=128 rep=3: ttft 503.7 ms, decode wall 12.15 ms/tok over 64 tokens
+KS0     5.8s 0.5B depth=128 rep=3 SPLIT fwd 11.96 | qkv 1.27 core 1.20 o 1.01 | gate+up 3.45 act 0.00 down 1.94 | head 2.85 ms/tok
+LOAD 0.86 2.12 2.23
+ARM 1.5B round=1 A 13:44:27
+KS0     4.8s 1.5B int4 depth=128 rep=0: ttft 1728.3 ms, decode wall 27.16 ms/tok over 64 tokens
+KS0     4.8s 1.5B depth=128 rep=0 SPLIT fwd 26.74 | qkv 2.07 core 1.84 o 1.64 | gate+up 10.62 act 0.00 down 5.33 | head 4.90 ms/tok
+KS0     7.9s 1.5B int4 depth=128 rep=1: ttft 1432.2 ms, decode wall 26.91 ms/tok over 64 tokens
+KS0     7.9s 1.5B depth=128 rep=1 SPLIT fwd 26.49 | qkv 2.00 core 1.84 o 1.59 | gate+up 10.57 act 0.00 down 5.27 | head 4.90 ms/tok
+KS0    11.2s 1.5B int4 depth=128 rep=2: ttft 1566.3 ms, decode wall 26.89 ms/tok over 64 tokens
+KS0    11.2s 1.5B depth=128 rep=2 SPLIT fwd 26.47 | qkv 1.99 core 1.85 o 1.59 | gate+up 10.51 act 0.00 down 5.30 | head 4.90 ms/tok
+KS0    14.4s 1.5B int4 depth=128 rep=3: ttft 1450.5 ms, decode wall 27.12 ms/tok over 64 tokens
+KS0    14.4s 1.5B depth=128 rep=3 SPLIT fwd 26.70 | qkv 2.03 core 1.85 o 1.62 | gate+up 10.66 act 0.00 down 5.31 | head 4.90 ms/tok
+ARM 1.5B round=1 B 13:44:41
+KS0     4.6s 1.5B int4 depth=128 rep=0: ttft 1472.1 ms, decode wall 26.70 ms/tok over 64 tokens
+KS0     4.6s 1.5B depth=128 rep=0 SPLIT fwd 26.28 | qkv 1.94 core 1.64 o 1.57 | gate+up 10.57 act 0.00 down 5.33 | head 4.90 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1509.1 ms, decode wall 27.01 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.59 | qkv 2.02 core 1.85 o 1.60 | gate+up 10.59 act 0.00 down 5.30 | head 4.91 ms/tok
+KS0    11.0s 1.5B int4 depth=128 rep=2: ttft 1467.5 ms, decode wall 27.30 ms/tok over 64 tokens
+KS0    11.0s 1.5B depth=128 rep=2 SPLIT fwd 26.88 | qkv 2.05 core 1.90 o 1.62 | gate+up 10.70 act 0.00 down 5.36 | head 4.90 ms/tok
+KS0    14.1s 1.5B int4 depth=128 rep=3: ttft 1461.7 ms, decode wall 26.75 ms/tok over 64 tokens
+KS0    14.1s 1.5B depth=128 rep=3 SPLIT fwd 26.34 | qkv 1.98 core 1.69 o 1.61 | gate+up 10.55 act 0.00 down 5.28 | head 4.91 ms/tok
+ARM 1.5B round=1 B 13:44:56
+KS0     4.7s 1.5B int4 depth=128 rep=0: ttft 1611.4 ms, decode wall 27.35 ms/tok over 64 tokens
+KS0     4.7s 1.5B depth=128 rep=0 SPLIT fwd 26.92 | qkv 2.10 core 1.85 o 1.65 | gate+up 10.67 act 0.00 down 5.40 | head 4.91 ms/tok
+KS0     7.9s 1.5B int4 depth=128 rep=1: ttft 1476.0 ms, decode wall 26.85 ms/tok over 64 tokens
+KS0     7.9s 1.5B depth=128 rep=1 SPLIT fwd 26.43 | qkv 2.02 core 1.79 o 1.60 | gate+up 10.50 act 0.00 down 5.29 | head 4.91 ms/tok
+KS0    11.0s 1.5B int4 depth=128 rep=2: ttft 1333.9 ms, decode wall 27.08 ms/tok over 64 tokens
+KS0    11.0s 1.5B depth=128 rep=2 SPLIT fwd 26.66 | qkv 2.04 core 1.88 o 1.60 | gate+up 10.58 act 0.00 down 5.32 | head 4.92 ms/tok
+KS0    14.2s 1.5B int4 depth=128 rep=3: ttft 1536.8 ms, decode wall 27.07 ms/tok over 64 tokens
+KS0    14.2s 1.5B depth=128 rep=3 SPLIT fwd 26.64 | qkv 2.02 core 1.73 o 1.62 | gate+up 10.67 act 0.00 down 5.35 | head 4.92 ms/tok
+ARM 1.5B round=1 A 13:45:10
+KS0     4.7s 1.5B int4 depth=128 rep=0: ttft 1636.7 ms, decode wall 27.11 ms/tok over 64 tokens
+KS0     4.7s 1.5B depth=128 rep=0 SPLIT fwd 26.69 | qkv 2.05 core 1.83 o 1.62 | gate+up 10.60 act 0.00 down 5.35 | head 4.90 ms/tok
+KS0     8.0s 1.5B int4 depth=128 rep=1: ttft 1639.4 ms, decode wall 27.04 ms/tok over 64 tokens
+KS0     8.0s 1.5B depth=128 rep=1 SPLIT fwd 26.61 | qkv 2.03 core 1.82 o 1.62 | gate+up 10.57 act 0.00 down 5.34 | head 4.90 ms/tok
+KS0    11.4s 1.5B int4 depth=128 rep=2: ttft 1639.2 ms, decode wall 27.44 ms/tok over 64 tokens
+KS0    11.4s 1.5B depth=128 rep=2 SPLIT fwd 27.01 | qkv 2.08 core 1.92 o 1.65 | gate+up 10.71 act 0.00 down 5.40 | head 4.90 ms/tok
+KS0    14.7s 1.5B int4 depth=128 rep=3: ttft 1592.3 ms, decode wall 26.64 ms/tok over 64 tokens
+KS0    14.7s 1.5B depth=128 rep=3 SPLIT fwd 26.23 | qkv 1.95 core 1.68 o 1.58 | gate+up 10.50 act 0.00 down 5.28 | head 4.90 ms/tok
+LOAD 0.98 2.75 2.57
+ARM 0.5B round=2 A 13:47:45
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 565.1 ms, decode wall 12.01 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.83 | qkv 1.16 core 1.00 o 0.99 | gate+up 3.59 act 0.00 down 1.97 | head 2.88 ms/tok
+KS0     3.3s 0.5B int4 depth=128 rep=1: ttft 549.1 ms, decode wall 12.31 ms/tok over 64 tokens
+KS0     3.3s 0.5B depth=128 rep=1 SPLIT fwd 12.12 | qkv 1.23 core 1.09 o 1.04 | gate+up 3.63 act 0.00 down 2.02 | head 2.87 ms/tok
+KS0     4.5s 0.5B int4 depth=128 rep=2: ttft 477.0 ms, decode wall 11.99 ms/tok over 64 tokens
+KS0     4.5s 0.5B depth=128 rep=2 SPLIT fwd 11.80 | qkv 1.23 core 1.17 o 0.98 | gate+up 3.42 act 0.00 down 1.91 | head 2.85 ms/tok
+KS0     5.8s 0.5B int4 depth=128 rep=3: ttft 462.1 ms, decode wall 12.08 ms/tok over 64 tokens
+KS0     5.8s 0.5B depth=128 rep=3 SPLIT fwd 11.89 | qkv 1.24 core 1.19 o 1.00 | gate+up 3.43 act 0.00 down 1.94 | head 2.87 ms/tok
+ARM 0.5B round=2 B 13:47:50
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 462.4 ms, decode wall 11.75 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.57 | qkv 1.11 core 1.00 o 0.97 | gate+up 3.46 act 0.00 down 1.89 | head 2.92 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 420.3 ms, decode wall 11.91 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.73 | qkv 1.14 core 1.03 o 0.96 | gate+up 3.51 act 0.00 down 1.95 | head 2.91 ms/tok
+KS0     4.3s 0.5B int4 depth=128 rep=2: ttft 427.5 ms, decode wall 12.17 ms/tok over 64 tokens
+KS0     4.3s 0.5B depth=128 rep=2 SPLIT fwd 11.98 | qkv 1.24 core 1.20 o 1.00 | gate+up 3.49 act 0.00 down 1.94 | head 2.87 ms/tok
+KS0     5.6s 0.5B int4 depth=128 rep=3: ttft 508.0 ms, decode wall 12.61 ms/tok over 64 tokens
+KS0     5.6s 0.5B depth=128 rep=3 SPLIT fwd 12.41 | qkv 1.33 core 1.25 o 1.06 | gate+up 3.63 act 0.00 down 2.04 | head 2.85 ms/tok
+ARM 0.5B round=2 B 13:47:56
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 456.6 ms, decode wall 11.62 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.43 | qkv 1.10 core 0.98 o 0.94 | gate+up 3.43 act 0.00 down 1.89 | head 2.87 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 468.4 ms, decode wall 11.89 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.71 | qkv 1.15 core 1.02 o 0.99 | gate+up 3.47 act 0.00 down 1.93 | head 2.91 ms/tok
+KS0     4.3s 0.5B int4 depth=128 rep=2: ttft 457.3 ms, decode wall 12.19 ms/tok over 64 tokens
+KS0     4.3s 0.5B depth=128 rep=2 SPLIT fwd 12.00 | qkv 1.27 core 1.20 o 1.02 | gate+up 3.48 act 0.00 down 1.94 | head 2.86 ms/tok
+KS0     5.5s 0.5B int4 depth=128 rep=3: ttft 459.3 ms, decode wall 12.22 ms/tok over 64 tokens
+KS0     5.5s 0.5B depth=128 rep=3 SPLIT fwd 12.03 | qkv 1.26 core 1.20 o 0.99 | gate+up 3.52 act 0.00 down 1.96 | head 2.86 ms/tok
+ARM 0.5B round=2 A 13:48:01
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 529.1 ms, decode wall 11.80 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.62 | qkv 1.14 core 0.99 o 0.99 | gate+up 3.45 act 0.00 down 1.94 | head 2.87 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 475.7 ms, decode wall 11.78 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 11.60 | qkv 1.13 core 1.02 o 0.97 | gate+up 3.47 act 0.00 down 1.90 | head 2.87 ms/tok
+KS0     4.5s 0.5B int4 depth=128 rep=2: ttft 505.5 ms, decode wall 12.42 ms/tok over 64 tokens
+KS0     4.5s 0.5B depth=128 rep=2 SPLIT fwd 12.23 | qkv 1.29 core 1.22 o 1.04 | gate+up 3.56 act 0.00 down 2.02 | head 2.85 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 509.9 ms, decode wall 12.28 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 12.09 | qkv 1.26 core 1.22 o 1.01 | gate+up 3.52 act 0.00 down 1.98 | head 2.86 ms/tok
+LOAD 0.91 2.70 2.65
+ARM 1.5B round=2 A 13:50:17
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1407.8 ms, decode wall 26.84 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.43 | qkv 1.99 core 1.76 o 1.56 | gate+up 10.54 act 0.00 down 5.35 | head 4.90 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1640.0 ms, decode wall 26.92 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.50 | qkv 1.99 core 1.80 o 1.61 | gate+up 10.60 act 0.00 down 5.28 | head 4.90 ms/tok
+KS0    11.0s 1.5B int4 depth=128 rep=2: ttft 1521.1 ms, decode wall 26.93 ms/tok over 64 tokens
+KS0    11.0s 1.5B depth=128 rep=2 SPLIT fwd 26.51 | qkv 2.01 core 1.84 o 1.59 | gate+up 10.56 act 0.00 down 5.29 | head 4.90 ms/tok
+KS0    14.2s 1.5B int4 depth=128 rep=3: ttft 1454.0 ms, decode wall 26.78 ms/tok over 64 tokens
+KS0    14.2s 1.5B depth=128 rep=3 SPLIT fwd 26.36 | qkv 2.00 core 1.81 o 1.56 | gate+up 10.48 act 0.00 down 5.27 | head 4.91 ms/tok
+ARM 1.5B round=2 B 13:50:31
+KS0     4.8s 1.5B int4 depth=128 rep=0: ttft 1630.7 ms, decode wall 27.04 ms/tok over 64 tokens
+KS0     4.8s 1.5B depth=128 rep=0 SPLIT fwd 26.62 | qkv 2.05 core 1.79 o 1.61 | gate+up 10.57 act 0.00 down 5.35 | head 4.91 ms/tok
+KS0     8.0s 1.5B int4 depth=128 rep=1: ttft 1537.1 ms, decode wall 26.98 ms/tok over 64 tokens
+KS0     8.0s 1.5B depth=128 rep=1 SPLIT fwd 26.56 | qkv 2.01 core 1.81 o 1.57 | gate+up 10.58 act 0.00 down 5.35 | head 4.91 ms/tok
+KS0    11.1s 1.5B int4 depth=128 rep=2: ttft 1405.9 ms, decode wall 26.98 ms/tok over 64 tokens
+KS0    11.1s 1.5B depth=128 rep=2 SPLIT fwd 26.56 | qkv 2.01 core 1.87 o 1.60 | gate+up 10.56 act 0.00 down 5.28 | head 4.91 ms/tok
+KS0    14.3s 1.5B int4 depth=128 rep=3: ttft 1480.2 ms, decode wall 27.01 ms/tok over 64 tokens
+KS0    14.3s 1.5B depth=128 rep=3 SPLIT fwd 26.59 | qkv 1.99 core 1.71 o 1.62 | gate+up 10.63 act 0.00 down 5.40 | head 4.91 ms/tok
+ARM 1.5B round=2 B 13:50:46
+KS0     4.6s 1.5B int4 depth=128 rep=0: ttft 1536.8 ms, decode wall 27.02 ms/tok over 64 tokens
+KS0     4.6s 1.5B depth=128 rep=0 SPLIT fwd 26.60 | qkv 2.04 core 1.78 o 1.60 | gate+up 10.63 act 0.00 down 5.32 | head 4.90 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1527.7 ms, decode wall 26.82 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.40 | qkv 2.01 core 1.82 o 1.60 | gate+up 10.49 act 0.00 down 5.26 | head 4.90 ms/tok
+KS0    10.9s 1.5B int4 depth=128 rep=2: ttft 1375.1 ms, decode wall 26.96 ms/tok over 64 tokens
+KS0    10.9s 1.5B depth=128 rep=2 SPLIT fwd 26.54 | qkv 2.02 core 1.87 o 1.60 | gate+up 10.49 act 0.00 down 5.33 | head 4.90 ms/tok
+KS0    14.1s 1.5B int4 depth=128 rep=3: ttft 1533.0 ms, decode wall 26.98 ms/tok over 64 tokens
+KS0    14.1s 1.5B depth=128 rep=3 SPLIT fwd 26.56 | qkv 2.03 core 1.84 o 1.61 | gate+up 10.51 act 0.00 down 5.34 | head 4.90 ms/tok
+ARM 1.5B round=2 A 13:51:00
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1314.5 ms, decode wall 26.89 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.47 | qkv 2.00 core 1.76 o 1.58 | gate+up 10.56 act 0.00 down 5.34 | head 4.90 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1614.3 ms, decode wall 27.00 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.58 | qkv 2.01 core 1.70 o 1.64 | gate+up 10.65 act 0.00 down 5.34 | head 4.90 ms/tok
+KS0    11.2s 1.5B int4 depth=128 rep=2: ttft 1670.7 ms, decode wall 27.02 ms/tok over 64 tokens
+KS0    11.2s 1.5B depth=128 rep=2 SPLIT fwd 26.59 | qkv 2.03 core 1.84 o 1.59 | gate+up 10.54 act 0.00 down 5.34 | head 4.93 ms/tok
+KS0    14.2s 1.5B int4 depth=128 rep=3: ttft 1359.8 ms, decode wall 26.82 ms/tok over 64 tokens
+KS0    14.2s 1.5B depth=128 rep=3 SPLIT fwd 26.41 | qkv 1.96 core 1.69 o 1.60 | gate+up 10.58 act 0.00 down 5.33 | head 4.91 ms/tok
+LOAD 0.87 3.24 3.04
+ARM 0.5B round=3 A 13:53:54
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 501.2 ms, decode wall 11.89 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.71 | qkv 1.15 core 0.98 o 0.98 | gate+up 3.53 act 0.00 down 1.95 | head 2.88 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 450.1 ms, decode wall 11.80 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.61 | qkv 1.14 core 1.02 o 0.96 | gate+up 3.48 act 0.00 down 1.92 | head 2.87 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 464.4 ms, decode wall 12.04 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.86 | qkv 1.25 core 1.16 o 0.99 | gate+up 3.47 act 0.00 down 1.93 | head 2.83 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 511.4 ms, decode wall 12.40 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 12.21 | qkv 1.31 core 1.23 o 1.04 | gate+up 3.54 act 0.00 down 1.99 | head 2.86 ms/tok
+ARM 0.5B round=3 B 13:54:00
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 499.4 ms, decode wall 11.74 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.56 | qkv 1.10 core 1.00 o 0.97 | gate+up 3.47 act 0.00 down 1.92 | head 2.89 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 519.3 ms, decode wall 12.29 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 12.10 | qkv 1.25 core 1.09 o 1.03 | gate+up 3.59 act 0.00 down 2.01 | head 2.88 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 456.2 ms, decode wall 12.07 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.88 | qkv 1.26 core 1.17 o 0.99 | gate+up 3.43 act 0.00 down 1.93 | head 2.87 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 506.8 ms, decode wall 12.09 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 11.90 | qkv 1.25 core 1.19 o 0.99 | gate+up 3.44 act 0.00 down 1.94 | head 2.86 ms/tok
+ARM 0.5B round=3 B 13:54:06
+KS0     1.8s 0.5B int4 depth=128 rep=0: ttft 435.5 ms, decode wall 11.88 ms/tok over 64 tokens
+KS0     1.8s 0.5B depth=128 rep=0 SPLIT fwd 11.70 | qkv 1.13 core 1.00 o 0.98 | gate+up 3.52 act 0.00 down 1.94 | head 2.90 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 472.7 ms, decode wall 11.85 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.66 | qkv 1.13 core 1.02 o 0.97 | gate+up 3.50 act 0.00 down 1.92 | head 2.89 ms/tok
+KS0     4.2s 0.5B int4 depth=128 rep=2: ttft 416.8 ms, decode wall 12.05 ms/tok over 64 tokens
+KS0     4.2s 0.5B depth=128 rep=2 SPLIT fwd 11.86 | qkv 1.23 core 1.18 o 0.99 | gate+up 3.44 act 0.00 down 1.91 | head 2.87 ms/tok
+KS0     5.4s 0.5B int4 depth=128 rep=3: ttft 440.3 ms, decode wall 12.07 ms/tok over 64 tokens
+KS0     5.4s 0.5B depth=128 rep=3 SPLIT fwd 11.88 | qkv 1.24 core 1.19 o 0.99 | gate+up 3.48 act 0.00 down 1.93 | head 2.84 ms/tok
+ARM 0.5B round=3 A 13:54:11
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 526.7 ms, decode wall 11.87 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.69 | qkv 1.12 core 0.99 o 0.99 | gate+up 3.56 act 0.00 down 1.94 | head 2.86 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 443.9 ms, decode wall 11.81 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.62 | qkv 1.14 core 0.99 o 0.98 | gate+up 3.49 act 0.00 down 1.92 | head 2.87 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 489.8 ms, decode wall 11.84 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.66 | qkv 1.19 core 1.01 o 0.99 | gate+up 3.44 act 0.00 down 1.93 | head 2.85 ms/tok
+KS0     5.6s 0.5B int4 depth=128 rep=3: ttft 486.8 ms, decode wall 11.93 ms/tok over 64 tokens
+KS0     5.6s 0.5B depth=128 rep=3 SPLIT fwd 11.74 | qkv 1.21 core 1.04 o 0.99 | gate+up 3.47 act 0.00 down 1.95 | head 2.86 ms/tok
+LOAD 0.86 2.83 2.92
+ARM 1.5B round=3 A 13:55:07
+KS0     4.8s 1.5B int4 depth=128 rep=0: ttft 1648.7 ms, decode wall 26.56 ms/tok over 64 tokens
+KS0     4.8s 1.5B depth=128 rep=0 SPLIT fwd 26.14 | qkv 1.94 core 1.64 o 1.58 | gate+up 10.50 act 0.00 down 5.25 | head 4.90 ms/tok
+KS0     8.2s 1.5B int4 depth=128 rep=1: ttft 1657.5 ms, decode wall 26.70 ms/tok over 64 tokens
+KS0     8.2s 1.5B depth=128 rep=1 SPLIT fwd 26.28 | qkv 1.96 core 1.66 o 1.58 | gate+up 10.55 act 0.00 down 5.30 | head 4.90 ms/tok
+KS0    11.6s 1.5B int4 depth=128 rep=2: ttft 1742.0 ms, decode wall 27.48 ms/tok over 64 tokens
+KS0    11.6s 1.5B depth=128 rep=2 SPLIT fwd 27.05 | qkv 2.10 core 1.92 o 1.66 | gate+up 10.71 act 0.00 down 5.41 | head 4.91 ms/tok
+KS0    15.0s 1.5B int4 depth=128 rep=3: ttft 1651.6 ms, decode wall 27.10 ms/tok over 64 tokens
+KS0    15.0s 1.5B depth=128 rep=3 SPLIT fwd 26.67 | qkv 2.04 core 1.85 o 1.62 | gate+up 10.56 act 0.00 down 5.37 | head 4.91 ms/tok
+ARM 1.5B round=3 B 13:55:22
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1421.5 ms, decode wall 27.06 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.64 | qkv 2.05 core 1.77 o 1.61 | gate+up 10.61 act 0.00 down 5.37 | head 4.90 ms/tok
+KS0     7.6s 1.5B int4 depth=128 rep=1: ttft 1353.1 ms, decode wall 26.99 ms/tok over 64 tokens
+KS0     7.6s 1.5B depth=128 rep=1 SPLIT fwd 26.57 | qkv 2.01 core 1.81 o 1.59 | gate+up 10.62 act 0.00 down 5.30 | head 4.91 ms/tok
+KS0    10.7s 1.5B int4 depth=128 rep=2: ttft 1479.0 ms, decode wall 26.71 ms/tok over 64 tokens
+KS0    10.7s 1.5B depth=128 rep=2 SPLIT fwd 26.29 | qkv 1.96 core 1.70 o 1.59 | gate+up 10.53 act 0.00 down 5.28 | head 4.91 ms/tok
+KS0    13.9s 1.5B int4 depth=128 rep=3: ttft 1527.7 ms, decode wall 26.67 ms/tok over 64 tokens
+KS0    13.9s 1.5B depth=128 rep=3 SPLIT fwd 26.25 | qkv 1.95 core 1.69 o 1.61 | gate+up 10.50 act 0.00 down 5.28 | head 4.90 ms/tok
+ARM 1.5B round=3 B 13:55:36
+KS0     4.4s 1.5B int4 depth=128 rep=0: ttft 1384.0 ms, decode wall 26.84 ms/tok over 64 tokens
+KS0     4.4s 1.5B depth=128 rep=0 SPLIT fwd 26.42 | qkv 2.00 core 1.75 o 1.59 | gate+up 10.57 act 0.00 down 5.29 | head 4.91 ms/tok
+KS0     7.7s 1.5B int4 depth=128 rep=1: ttft 1611.5 ms, decode wall 27.03 ms/tok over 64 tokens
+KS0     7.7s 1.5B depth=128 rep=1 SPLIT fwd 26.61 | qkv 2.03 core 1.82 o 1.61 | gate+up 10.57 act 0.00 down 5.33 | head 4.91 ms/tok
+KS0    10.8s 1.5B int4 depth=128 rep=2: ttft 1366.6 ms, decode wall 27.08 ms/tok over 64 tokens
+KS0    10.8s 1.5B depth=128 rep=2 SPLIT fwd 26.66 | qkv 2.03 core 1.86 o 1.61 | gate+up 10.58 act 0.00 down 5.33 | head 4.91 ms/tok
+KS0    14.0s 1.5B int4 depth=128 rep=3: ttft 1472.3 ms, decode wall 27.01 ms/tok over 64 tokens
+KS0    14.0s 1.5B depth=128 rep=3 SPLIT fwd 26.58 | qkv 2.03 core 1.83 o 1.59 | gate+up 10.57 act 0.00 down 5.32 | head 4.91 ms/tok
+ARM 1.5B round=3 A 13:55:50
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1385.6 ms, decode wall 27.15 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.73 | qkv 2.04 core 1.78 o 1.62 | gate+up 10.68 act 0.00 down 5.35 | head 4.92 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1609.5 ms, decode wall 27.12 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.70 | qkv 2.04 core 1.84 o 1.63 | gate+up 10.60 act 0.00 down 5.34 | head 4.91 ms/tok
+KS0    10.9s 1.5B int4 depth=128 rep=2: ttft 1426.1 ms, decode wall 26.98 ms/tok over 64 tokens
+KS0    10.9s 1.5B depth=128 rep=2 SPLIT fwd 26.56 | qkv 2.03 core 1.82 o 1.60 | gate+up 10.54 act 0.00 down 5.33 | head 4.91 ms/tok
+KS0    14.1s 1.5B int4 depth=128 rep=3: ttft 1485.2 ms, decode wall 26.69 ms/tok over 64 tokens
+KS0    14.1s 1.5B depth=128 rep=3 SPLIT fwd 26.27 | qkv 1.96 core 1.69 o 1.59 | gate+up 10.53 act 0.00 down 5.26 | head 4.91 ms/tok
+LOAD 0.94 3.08 3.12
+ARM 0.5B round=4 A 13:58:14
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 500.9 ms, decode wall 11.88 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.70 | qkv 1.14 core 1.01 o 0.98 | gate+up 3.53 act 0.00 down 1.93 | head 2.88 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 507.3 ms, decode wall 11.84 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 11.66 | qkv 1.17 core 1.06 o 0.97 | gate+up 3.44 act 0.00 down 1.91 | head 2.88 ms/tok
+KS0     4.5s 0.5B int4 depth=128 rep=2: ttft 518.7 ms, decode wall 11.94 ms/tok over 64 tokens
+KS0     4.5s 0.5B depth=128 rep=2 SPLIT fwd 11.75 | qkv 1.25 core 1.15 o 0.98 | gate+up 3.40 act 0.00 down 1.91 | head 2.83 ms/tok
+KS0     5.8s 0.5B int4 depth=128 rep=3: ttft 504.1 ms, decode wall 12.13 ms/tok over 64 tokens
+KS0     5.8s 0.5B depth=128 rep=3 SPLIT fwd 11.94 | qkv 1.25 core 1.20 o 0.98 | gate+up 3.48 act 0.00 down 1.96 | head 2.84 ms/tok
+ARM 0.5B round=4 B 13:58:19
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 540.2 ms, decode wall 12.05 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.86 | qkv 1.17 core 1.02 o 1.01 | gate+up 3.56 act 0.00 down 1.99 | head 2.88 ms/tok
+KS0     3.3s 0.5B int4 depth=128 rep=1: ttft 512.1 ms, decode wall 11.97 ms/tok over 64 tokens
+KS0     3.3s 0.5B depth=128 rep=1 SPLIT fwd 11.78 | qkv 1.18 core 1.07 o 0.97 | gate+up 3.50 act 0.00 down 1.95 | head 2.88 ms/tok
+KS0     4.5s 0.5B int4 depth=128 rep=2: ttft 437.0 ms, decode wall 12.08 ms/tok over 64 tokens
+KS0     4.5s 0.5B depth=128 rep=2 SPLIT fwd 11.89 | qkv 1.25 core 1.19 o 0.99 | gate+up 3.45 act 0.00 down 1.93 | head 2.86 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 423.1 ms, decode wall 12.10 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 11.91 | qkv 1.26 core 1.20 o 0.98 | gate+up 3.45 act 0.00 down 1.92 | head 2.87 ms/tok
+ARM 0.5B round=4 B 13:58:25
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 511.9 ms, decode wall 11.75 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.57 | qkv 1.13 core 0.99 o 0.96 | gate+up 3.47 act 0.00 down 1.92 | head 2.88 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 428.4 ms, decode wall 11.85 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.66 | qkv 1.15 core 1.03 o 0.96 | gate+up 3.47 act 0.00 down 1.93 | head 2.90 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 473.0 ms, decode wall 12.34 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 12.15 | qkv 1.24 core 1.21 o 1.00 | gate+up 3.59 act 0.00 down 1.96 | head 2.91 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 532.3 ms, decode wall 12.40 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 12.21 | qkv 1.30 core 1.24 o 1.04 | gate+up 3.55 act 0.00 down 1.99 | head 2.85 ms/tok
+ARM 0.5B round=4 A 13:58:31
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 496.4 ms, decode wall 11.74 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.56 | qkv 1.13 core 0.98 o 0.95 | gate+up 3.50 act 0.00 down 1.91 | head 2.87 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 486.4 ms, decode wall 12.22 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 12.03 | qkv 1.19 core 1.08 o 1.01 | gate+up 3.60 act 0.00 down 2.00 | head 2.91 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 472.1 ms, decode wall 12.15 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.97 | qkv 1.26 core 1.19 o 1.01 | gate+up 3.47 act 0.00 down 1.93 | head 2.87 ms/tok
+KS0     5.6s 0.5B int4 depth=128 rep=3: ttft 482.3 ms, decode wall 12.03 ms/tok over 64 tokens
+KS0     5.6s 0.5B depth=128 rep=3 SPLIT fwd 11.84 | qkv 1.21 core 1.19 o 0.98 | gate+up 3.47 act 0.00 down 1.91 | head 2.85 ms/tok
+LOAD 0.99 2.77 3.02
+ARM 1.5B round=4 A 13:59:57
+KS0     4.7s 1.5B int4 depth=128 rep=0: ttft 1483.6 ms, decode wall 26.78 ms/tok over 64 tokens
+KS0     4.7s 1.5B depth=128 rep=0 SPLIT fwd 26.36 | qkv 1.99 core 1.76 o 1.57 | gate+up 10.50 act 0.00 down 5.31 | head 4.90 ms/tok
+KS0     8.1s 1.5B int4 depth=128 rep=1: ttft 1693.5 ms, decode wall 27.39 ms/tok over 64 tokens
+KS0     8.1s 1.5B depth=128 rep=1 SPLIT fwd 26.96 | qkv 2.07 core 1.75 o 1.70 | gate+up 10.79 act 0.00 down 5.40 | head 4.90 ms/tok
+KS0    11.3s 1.5B int4 depth=128 rep=2: ttft 1495.0 ms, decode wall 26.96 ms/tok over 64 tokens
+KS0    11.3s 1.5B depth=128 rep=2 SPLIT fwd 26.54 | qkv 2.00 core 1.85 o 1.57 | gate+up 10.57 act 0.00 down 5.31 | head 4.90 ms/tok
+KS0    14.6s 1.5B int4 depth=128 rep=3: ttft 1592.9 ms, decode wall 26.87 ms/tok over 64 tokens
+KS0    14.6s 1.5B depth=128 rep=3 SPLIT fwd 26.45 | qkv 1.99 core 1.83 o 1.60 | gate+up 10.53 act 0.00 down 5.28 | head 4.90 ms/tok
+ARM 1.5B round=4 B 14:00:11
+KS0     4.6s 1.5B int4 depth=128 rep=0: ttft 1577.0 ms, decode wall 26.97 ms/tok over 64 tokens
+KS0     4.6s 1.5B depth=128 rep=0 SPLIT fwd 26.55 | qkv 2.01 core 1.79 o 1.62 | gate+up 10.58 act 0.00 down 5.32 | head 4.91 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1456.5 ms, decode wall 26.99 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.57 | qkv 2.00 core 1.79 o 1.59 | gate+up 10.63 act 0.00 down 5.32 | head 4.90 ms/tok
+KS0    10.8s 1.5B int4 depth=128 rep=2: ttft 1329.2 ms, decode wall 26.89 ms/tok over 64 tokens
+KS0    10.8s 1.5B depth=128 rep=2 SPLIT fwd 26.47 | qkv 2.00 core 1.86 o 1.57 | gate+up 10.52 act 0.00 down 5.29 | head 4.91 ms/tok
+KS0    13.9s 1.5B int4 depth=128 rep=3: ttft 1351.6 ms, decode wall 26.74 ms/tok over 64 tokens
+KS0    13.9s 1.5B depth=128 rep=3 SPLIT fwd 26.32 | qkv 1.96 core 1.69 o 1.58 | gate+up 10.57 act 0.00 down 5.28 | head 4.91 ms/tok
+ARM 1.5B round=4 B 14:00:25
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1418.0 ms, decode wall 26.78 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.36 | qkv 1.98 core 1.77 o 1.58 | gate+up 10.51 act 0.00 down 5.29 | head 4.91 ms/tok
+KS0     7.7s 1.5B int4 depth=128 rep=1: ttft 1543.4 ms, decode wall 26.96 ms/tok over 64 tokens
+KS0     7.7s 1.5B depth=128 rep=1 SPLIT fwd 26.54 | qkv 2.04 core 1.83 o 1.60 | gate+up 10.53 act 0.00 down 5.32 | head 4.90 ms/tok
+KS0    11.0s 1.5B int4 depth=128 rep=2: ttft 1588.7 ms, decode wall 26.93 ms/tok over 64 tokens
+KS0    11.0s 1.5B depth=128 rep=2 SPLIT fwd 26.51 | qkv 2.02 core 1.86 o 1.58 | gate+up 10.53 act 0.00 down 5.28 | head 4.91 ms/tok
+KS0    14.2s 1.5B int4 depth=128 rep=3: ttft 1506.4 ms, decode wall 26.80 ms/tok over 64 tokens
+KS0    14.2s 1.5B depth=128 rep=3 SPLIT fwd 26.38 | qkv 1.98 core 1.69 o 1.61 | gate+up 10.55 act 0.00 down 5.31 | head 4.91 ms/tok
+ARM 1.5B round=4 A 14:00:39
+KS0     4.6s 1.5B int4 depth=128 rep=0: ttft 1546.8 ms, decode wall 26.74 ms/tok over 64 tokens
+KS0     4.6s 1.5B depth=128 rep=0 SPLIT fwd 26.32 | qkv 1.96 core 1.67 o 1.59 | gate+up 10.56 act 0.00 down 5.31 | head 4.90 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1550.1 ms, decode wall 26.76 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.34 | qkv 1.96 core 1.69 o 1.58 | gate+up 10.57 act 0.00 down 5.30 | head 4.90 ms/tok
+KS0    11.2s 1.5B int4 depth=128 rep=2: ttft 1672.3 ms, decode wall 27.20 ms/tok over 64 tokens
+KS0    11.2s 1.5B depth=128 rep=2 SPLIT fwd 26.78 | qkv 2.05 core 1.84 o 1.64 | gate+up 10.67 act 0.00 down 5.34 | head 4.90 ms/tok
+KS0    14.6s 1.5B int4 depth=128 rep=3: ttft 1624.7 ms, decode wall 27.12 ms/tok over 64 tokens
+KS0    14.6s 1.5B depth=128 rep=3 SPLIT fwd 26.70 | qkv 2.04 core 1.86 o 1.62 | gate+up 10.58 act 0.00 down 5.35 | head 4.90 ms/tok
+LOAD 0.89 3.28 3.33
+ARM 0.5B round=5 A 14:03:24
+KS0     1.8s 0.5B int4 depth=128 rep=0: ttft 437.2 ms, decode wall 11.61 ms/tok over 64 tokens
+KS0     1.8s 0.5B depth=128 rep=0 SPLIT fwd 11.43 | qkv 1.09 core 0.98 o 0.94 | gate+up 3.46 act 0.00 down 1.88 | head 2.86 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 492.1 ms, decode wall 11.79 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.61 | qkv 1.14 core 1.00 o 0.98 | gate+up 3.48 act 0.00 down 1.90 | head 2.88 ms/tok
+KS0     4.3s 0.5B int4 depth=128 rep=2: ttft 470.0 ms, decode wall 11.92 ms/tok over 64 tokens
+KS0     4.3s 0.5B depth=128 rep=2 SPLIT fwd 11.74 | qkv 1.21 core 1.16 o 0.97 | gate+up 3.43 act 0.00 down 1.90 | head 2.84 ms/tok
+KS0     5.5s 0.5B int4 depth=128 rep=3: ttft 488.1 ms, decode wall 12.03 ms/tok over 64 tokens
+KS0     5.5s 0.5B depth=128 rep=3 SPLIT fwd 11.84 | qkv 1.25 core 1.18 o 1.00 | gate+up 3.43 act 0.00 down 1.90 | head 2.85 ms/tok
+ARM 0.5B round=5 B 14:03:29
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 505.7 ms, decode wall 11.78 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 11.60 | qkv 1.12 core 1.00 o 0.96 | gate+up 3.47 act 0.00 down 1.92 | head 2.91 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 478.7 ms, decode wall 11.94 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 11.76 | qkv 1.15 core 1.04 o 1.00 | gate+up 3.50 act 0.00 down 1.94 | head 2.90 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 469.9 ms, decode wall 12.25 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 12.06 | qkv 1.27 core 1.20 o 1.02 | gate+up 3.51 act 0.00 down 1.98 | head 2.84 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 477.1 ms, decode wall 12.03 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 11.84 | qkv 1.27 core 1.17 o 0.97 | gate+up 3.43 act 0.00 down 1.92 | head 2.86 ms/tok
+ARM 0.5B round=5 B 14:03:35
+KS0     1.9s 0.5B int4 depth=128 rep=0: ttft 483.4 ms, decode wall 11.72 ms/tok over 64 tokens
+KS0     1.9s 0.5B depth=128 rep=0 SPLIT fwd 11.54 | qkv 1.11 core 0.98 o 0.95 | gate+up 3.49 act 0.00 down 1.89 | head 2.90 ms/tok
+KS0     3.1s 0.5B int4 depth=128 rep=1: ttft 452.6 ms, decode wall 11.83 ms/tok over 64 tokens
+KS0     3.1s 0.5B depth=128 rep=1 SPLIT fwd 11.65 | qkv 1.14 core 1.01 o 0.94 | gate+up 3.54 act 0.00 down 1.92 | head 2.87 ms/tok
+KS0     4.3s 0.5B int4 depth=128 rep=2: ttft 492.9 ms, decode wall 12.05 ms/tok over 64 tokens
+KS0     4.3s 0.5B depth=128 rep=2 SPLIT fwd 11.86 | qkv 1.23 core 1.18 o 0.98 | gate+up 3.45 act 0.00 down 1.94 | head 2.86 ms/tok
+KS0     5.5s 0.5B int4 depth=128 rep=3: ttft 444.9 ms, decode wall 11.99 ms/tok over 64 tokens
+KS0     5.5s 0.5B depth=128 rep=3 SPLIT fwd 11.80 | qkv 1.24 core 1.18 o 0.99 | gate+up 3.41 act 0.00 down 1.91 | head 2.85 ms/tok
+ARM 0.5B round=5 A 14:03:41
+KS0     2.0s 0.5B int4 depth=128 rep=0: ttft 553.5 ms, decode wall 12.21 ms/tok over 64 tokens
+KS0     2.0s 0.5B depth=128 rep=0 SPLIT fwd 12.02 | qkv 1.19 core 1.03 o 1.03 | gate+up 3.62 act 0.00 down 2.01 | head 2.89 ms/tok
+KS0     3.2s 0.5B int4 depth=128 rep=1: ttft 470.3 ms, decode wall 11.96 ms/tok over 64 tokens
+KS0     3.2s 0.5B depth=128 rep=1 SPLIT fwd 11.77 | qkv 1.15 core 1.00 o 0.99 | gate+up 3.52 act 0.00 down 1.96 | head 2.91 ms/tok
+KS0     4.4s 0.5B int4 depth=128 rep=2: ttft 469.8 ms, decode wall 11.85 ms/tok over 64 tokens
+KS0     4.4s 0.5B depth=128 rep=2 SPLIT fwd 11.67 | qkv 1.21 core 1.03 o 0.99 | gate+up 3.44 act 0.00 down 1.90 | head 2.87 ms/tok
+KS0     5.7s 0.5B int4 depth=128 rep=3: ttft 466.5 ms, decode wall 11.94 ms/tok over 64 tokens
+KS0     5.7s 0.5B depth=128 rep=3 SPLIT fwd 11.75 | qkv 1.22 core 1.04 o 1.01 | gate+up 3.46 act 0.00 down 1.93 | head 2.86 ms/tok
+LOAD 0.90 2.82 3.18
+ARM 1.5B round=5 A 14:05:06
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1419.6 ms, decode wall 26.91 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.49 | qkv 2.00 core 1.75 o 1.60 | gate+up 10.58 act 0.00 down 5.31 | head 4.91 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1613.4 ms, decode wall 26.97 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.54 | qkv 2.00 core 1.81 o 1.59 | gate+up 10.60 act 0.00 down 5.30 | head 4.90 ms/tok
+KS0    10.8s 1.5B int4 depth=128 rep=2: ttft 1289.9 ms, decode wall 26.99 ms/tok over 64 tokens
+KS0    10.8s 1.5B depth=128 rep=2 SPLIT fwd 26.56 | qkv 1.99 core 1.85 o 1.59 | gate+up 10.61 act 0.00 down 5.29 | head 4.90 ms/tok
+KS0    14.1s 1.5B int4 depth=128 rep=3: ttft 1616.3 ms, decode wall 26.93 ms/tok over 64 tokens
+KS0    14.1s 1.5B depth=128 rep=3 SPLIT fwd 26.51 | qkv 2.00 core 1.82 o 1.58 | gate+up 10.53 act 0.00 down 5.33 | head 4.90 ms/tok
+ARM 1.5B round=5 B 14:05:20
+KS0     4.5s 1.5B int4 depth=128 rep=0: ttft 1463.9 ms, decode wall 26.79 ms/tok over 64 tokens
+KS0     4.5s 1.5B depth=128 rep=0 SPLIT fwd 26.37 | qkv 2.00 core 1.75 o 1.57 | gate+up 10.54 act 0.00 down 5.28 | head 4.91 ms/tok
+KS0     7.6s 1.5B int4 depth=128 rep=1: ttft 1378.9 ms, decode wall 26.89 ms/tok over 64 tokens
+KS0     7.6s 1.5B depth=128 rep=1 SPLIT fwd 26.47 | qkv 2.01 core 1.80 o 1.58 | gate+up 10.52 act 0.00 down 5.31 | head 4.92 ms/tok
+KS0    10.9s 1.5B int4 depth=128 rep=2: ttft 1562.5 ms, decode wall 26.99 ms/tok over 64 tokens
+KS0    10.9s 1.5B depth=128 rep=2 SPLIT fwd 26.57 | qkv 2.02 core 1.87 o 1.59 | gate+up 10.56 act 0.00 down 5.29 | head 4.90 ms/tok
+KS0    14.2s 1.5B int4 depth=128 rep=3: ttft 1574.1 ms, decode wall 27.01 ms/tok over 64 tokens
+KS0    14.2s 1.5B depth=128 rep=3 SPLIT fwd 26.59 | qkv 2.02 core 1.86 o 1.61 | gate+up 10.56 act 0.00 down 5.30 | head 4.91 ms/tok
+ARM 1.5B round=5 B 14:05:35
+KS0     4.7s 1.5B int4 depth=128 rep=0: ttft 1603.3 ms, decode wall 26.92 ms/tok over 64 tokens
+KS0     4.7s 1.5B depth=128 rep=0 SPLIT fwd 26.50 | qkv 2.02 core 1.80 o 1.60 | gate+up 10.53 act 0.00 down 5.32 | head 4.91 ms/tok
+KS0     7.8s 1.5B int4 depth=128 rep=1: ttft 1476.8 ms, decode wall 26.85 ms/tok over 64 tokens
+KS0     7.8s 1.5B depth=128 rep=1 SPLIT fwd 26.44 | qkv 2.00 core 1.80 o 1.58 | gate+up 10.55 act 0.00 down 5.28 | head 4.90 ms/tok
+KS0    11.1s 1.5B int4 depth=128 rep=2: ttft 1523.6 ms, decode wall 26.97 ms/tok over 64 tokens
+KS0    11.1s 1.5B depth=128 rep=2 SPLIT fwd 26.54 | qkv 2.02 core 1.85 o 1.59 | gate+up 10.53 act 0.00 down 5.31 | head 4.91 ms/tok
+KS0    14.3s 1.5B int4 depth=128 rep=3: ttft 1524.0 ms, decode wall 27.44 ms/tok over 64 tokens
+KS0    14.3s 1.5B depth=128 rep=3 SPLIT fwd 27.01 | qkv 2.10 core 1.87 o 1.67 | gate+up 10.77 act 0.00 down 5.37 | head 4.91 ms/tok
+ARM 1.5B round=5 A 14:05:49
+KS0     4.7s 1.5B int4 depth=128 rep=0: ttft 1654.2 ms, decode wall 27.07 ms/tok over 64 tokens
+KS0     4.7s 1.5B depth=128 rep=0 SPLIT fwd 26.65 | qkv 2.04 core 1.82 o 1.61 | gate+up 10.63 act 0.00 down 5.33 | head 4.90 ms/tok
+KS0     7.9s 1.5B int4 depth=128 rep=1: ttft 1480.7 ms, decode wall 26.80 ms/tok over 64 tokens
+KS0     7.9s 1.5B depth=128 rep=1 SPLIT fwd 26.38 | qkv 2.01 core 1.80 o 1.58 | gate+up 10.49 act 0.00 down 5.26 | head 4.90 ms/tok
+KS0    11.1s 1.5B int4 depth=128 rep=2: ttft 1550.3 ms, decode wall 26.96 ms/tok over 64 tokens
+KS0    11.1s 1.5B depth=128 rep=2 SPLIT fwd 26.54 | qkv 2.02 core 1.84 o 1.61 | gate+up 10.54 act 0.00 down 5.29 | head 4.91 ms/tok
+KS0    14.4s 1.5B int4 depth=128 rep=3: ttft 1551.0 ms, decode wall 26.95 ms/tok over 64 tokens
+KS0    14.4s 1.5B depth=128 rep=3 SPLIT fwd 26.53 | qkv 2.03 core 1.84 o 1.59 | gate+up 10.54 act 0.00 down 5.29 | head 4.90 ms/tok
+T1X end 2026-12-02 14:06:03 PST
