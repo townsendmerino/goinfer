@@ -13,7 +13,6 @@
     "decoder/qwen3next_slice_test.go",
     "internal/runtime/families/qwen3next_test.go",
     "decoder/text_parity_test.go",
-    "scripts/pin_qwen3next_tiny.py",
     "scripts/pin_slice_oracle.py",
     "internal/runtime/families/arch_qwen3_next.go",
     "internal/runtime/wbuild/gguf_build_qwen35.go",

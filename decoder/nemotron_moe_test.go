@@ -72,7 +72,7 @@ func TestNemotron3NanoMoE_forward(t *testing.T) {
 }
 
 // TestNemotron3NanoMoE_textParity is the real T1: loads a tiny-random NemotronH-MoE
-// checkpoint (scripts/pin_nemotron3nano_tiny.py, transformers' own NemotronHConfig/
+// checkpoint (its pin script is named in refforward's docs/anchors.md; transformers' own NemotronHConfig/
 // NemotronHForCausalLM with n_routed_experts/moe_intermediate_size/etc set) and gates
 // the full forward (last-logit cosine + greedy continuation, both m.forward and
 // Generate) against the real HF oracle — not the hand-computed unit tests above,
@@ -85,13 +85,13 @@ func TestNemotron3NanoMoE_textParity(t *testing.T) {
 	const ckpt = "../testdata/nemotron3nano-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_nemotron3nano_tiny.py")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_nemotron3nano_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

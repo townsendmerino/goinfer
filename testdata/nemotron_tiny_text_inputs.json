@@ -1,0 +1,47 @@
+{
+ "meta": {
+  "note": "tiny-random NemotronH (mamba, NoPE attention, relu^2 MLP), text forward. float64 reference logits from refforward v0.10.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
+  "config": {
+   "vocab_size": 256,
+   "hidden_size": 64,
+   "num_hidden_layers": 5,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 16,
+   "mamba_num_heads": 8,
+   "mamba_head_dim": 8,
+   "ssm_state_size": 16,
+   "n_groups": 1,
+   "conv_kernel": 4,
+   "intermediate_size": 128,
+   "layers_block_type": [
+    "mamba",
+    "attention",
+    "mlp",
+    "mamba",
+    "attention"
+   ],
+   "layer_norm_epsilon": 1e-05,
+   "tie_word_embeddings": false
+  },
+  "prompt_ids": [
+   2,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88
+  ]
+ },
+ "key_order": [
+  "note",
+  "config",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

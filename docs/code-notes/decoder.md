@@ -17247,7 +17247,7 @@ Moved from `decoder/olmo_hybrid_test.go` (the comment above `olmo_hybrid_test.go
 VERIFIED AGAINST A REAL Olmo-Hybrid-7B CHECKPOINT (HTTP Range on its safetensors header), not
 just modeling_olmo_hybrid.py's source — the source alone, and even a local save_pretrained
 round-trip through this transformers version's own conversion_mapping.py, both produced tensor
-names/splits that do NOT match the real release; see scripts/pin_olmo_hybrid_tiny.py's own
+names/splits that do NOT match the real release; see the olmo_hybrid_tiny pin script's own
 docstring for the full account.
 ```
 

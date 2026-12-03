@@ -5,7 +5,7 @@ import (
 )
 
 // TestQwen3Next_textParity is the real T1: loads a tiny-random Qwen3-Next
-// checkpoint (scripts/pin_qwen3next_tiny.py) and gates the full forward
+// checkpoint (refforward's docs/anchors.md names its pin script) and gates the full forward
 // (last-logit cosine + greedy continuation, both m.forward and Generate)
 // against the real HF oracle — transformers 5.15.0's actual
 // Qwen3NextForCausalLM, no trust_remote_code needed (mainline support).
@@ -18,7 +18,7 @@ import (
 // already-populated shape qwen3_5_moe's own fixture already covers.
 func TestQwen3Next_textParity(t *testing.T) {
 	textParity{
-		golden: "../testdata/qwen3next_tiny_text_golden.json", ckpt: "../testdata/qwen3next-tiny", pin: "scripts/pin_qwen3next_tiny.py",
+		golden: "../testdata/qwen3next_tiny_text_golden.json", ckpt: "../testdata/qwen3next-tiny", pin: "the qwen3next_tiny pin script (refforward's docs/anchors.md)",
 		label:    "qwen3next text parity",
 		generate: true, // guards the canBatchN exclusion
 	}.run(t)
