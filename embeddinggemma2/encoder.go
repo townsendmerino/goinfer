@@ -94,8 +94,9 @@ func (e *Encoder) PromptText(name string) (string, error) {
 }
 
 // SetMaxTokens lowers the most tokens a text input may have, <bos> and <eos> included, from MaxTokens to n (3 to
-// MaxTokens). A server sets it to keep every input under a bound of its own, such as an accelerator that runs an input
-// longer than the sliding window on the CPU. Call it before the encoder is shared.
+// MaxTokens). A server sets it to keep every text input under a bound of its own, such as an accelerator that runs an
+// input longer than the sliding window on the CPU. Image and audio inputs, and their captions, keep the model's own limit.
+// Call it before the encoder is shared.
 func (e *Encoder) SetMaxTokens(n int) error {
 	if n < 3 || n > MaxTokens {
 		return fmt.Errorf("a text input's token limit must be 3 to %d (<bos>, at least one token, <eos>), not %d", MaxTokens, n)
@@ -134,13 +135,26 @@ func (e *Encoder) tokenize(text, prompt string, truncate bool) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	var promptIDs []int
+	keep := 0
 	if truncate && p != "" {
-		if promptIDs, err = e.tok.Encode(p, false); err != nil {
+		alone, err := e.tok.Encode(p, false)
+		if err != nil {
 			return nil, err
 		}
+		keep = promptPrefix(ids, alone)
 	}
-	return fitIDs(ids, len(promptIDs), e.bos, e.eos, e.TokenLimit(), truncate)
+	return fitIDs(ids, keep, e.bos, e.eos, e.TokenLimit(), truncate)
+}
+
+// promptPrefix is how many leading ids of a prompt-and-text encoding are the prompt's: the ids it shares with the prompt
+// encoded alone. A tokenizer may merge the prompt's trailing space into the text's first word, so the prompt alone can
+// end in an id the joint encoding does not have; that id is the text's, not the prompt's.
+func promptPrefix(joint, alone []int) int {
+	n := 0
+	for n < len(joint) && n < len(alone) && joint[n] == alone[n] {
+		n++
+	}
+	return n
 }
 
 // fitIDs wraps a text's ids in bos and eos within limit tokens: cut to limit when truncate, else refused when over.

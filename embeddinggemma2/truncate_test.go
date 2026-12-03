@@ -59,3 +59,22 @@ func TestSetMaxTokens(t *testing.T) {
 		t.Errorf("SetMaxTokens(513): %v, limit %d", err, e.TokenLimit())
 	}
 }
+
+// TestPromptPrefix: the prompt's share of a joint encoding is the ids it has in common with the prompt encoded alone, so a
+// trailing space merged into the text's first word counts as the text's.
+func TestPromptPrefix(t *testing.T) {
+	for _, c := range []struct {
+		joint, alone []int
+		want         int
+	}{
+		{[]int{5, 6, 7, 8}, []int{5, 6}, 2},     // the prompt's ids, then the text's
+		{[]int{5, 6, 70, 8}, []int{5, 6, 7}, 2}, // the prompt's last id (a lone space) merged into the text's first word
+		{[]int{5, 6}, []int{5, 6, 7}, 2},        // a text that merged entirely into the prompt's tail
+		{[]int{9, 6, 7}, []int{5, 6}, 0},        // nothing shared
+		{[]int{5, 6, 7}, nil, 0},                // no prompt
+	} {
+		if got := promptPrefix(c.joint, c.alone); got != c.want {
+			t.Errorf("promptPrefix(%v, %v) = %d, want %d", c.joint, c.alone, got, c.want)
+		}
+	}
+}

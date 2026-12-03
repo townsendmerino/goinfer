@@ -253,3 +253,75 @@ func TestChooseEG2Device(t *testing.T) {
 		t.Error("cuda under -require-backend did not refuse")
 	}
 }
+
+// TestEmbedFlagsErr: -embed-max-tokens is refused without -embed-model and out of range, before anything loads.
+func TestEmbedFlagsErr(t *testing.T) {
+	for _, c := range []struct {
+		cfg  config
+		want string
+	}{
+		{config{}, ""},
+		{config{embedPath: "m", embedMaxTokens: 513}, ""},
+		{config{embedMaxTokens: 513}, "needs -embed-model"},
+		{config{embedPath: "m", embedMaxTokens: 2}, "3 to 8192"},
+		{config{embedPath: "m", embedMaxTokens: 8193}, "3 to 8192"},
+	} {
+		err := embedFlagsErr(c.cfg)
+		if (c.want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: %v, want %q", c.cfg, err, c.want)
+		}
+	}
+	if _, err := newServer(config{embedMaxTokens: 513}); err == nil || !strings.Contains(err.Error(), "needs -embed-model") {
+		t.Errorf("newServer: %v, want the refusal", err)
+	}
+}
+
+// limitStub is a task embedder with a token limit, as EmbeddingGemma 2 has: an input over it is refused, or cut when asked, and
+// each input counts as the tokens embedded.
+type limitStub struct{ taskStub }
+
+const limitStubMax = 5
+
+func (e limitStub) EncodeTasks(texts []string, prompt string) ([][]float32, []int, error) {
+	vecs, counts, _ := e.taskStub.EncodeTasks(texts, prompt)
+	for i, t := range texts {
+		if len(t) > limitStubMax {
+			return nil, nil, fmt.Errorf("input %d: input is %d tokens, over this encoder's %d-token limit", i, len(t), limitStubMax)
+		}
+		counts[i] = len(t)
+	}
+	return vecs, counts, nil
+}
+
+func (e limitStub) EncodeTasksTruncated(texts []string, prompt string) ([][]float32, []int, error) {
+	vecs, counts, _ := e.taskStub.EncodeTasks(texts, prompt)
+	for i, t := range texts {
+		counts[i] = min(len(t), limitStubMax)
+	}
+	return vecs, counts, nil
+}
+
+// TestEmbeddings_truncateStatusAndUsage: over the limit, a request without truncate is a 400 naming the limit; with it, a 200
+// whose usage counts the tokens embedded, not the tokens sent.
+func TestEmbeddings_truncateStatusAndUsage(t *testing.T) {
+	s, _ := newTaskTestServer()
+	s.embed = limitStub{s.embed.(taskStub)}
+	if rr := postEmbed(t, s, `{"input":["abcdefghij"],"input_type":"document"}`); rr.Code != 400 || !strings.Contains(rr.Body.String(), "5-token limit") {
+		t.Errorf("over the limit: status %d: %s", rr.Code, rr.Body.String())
+	}
+	rr := postEmbed(t, s, `{"input":["abcdefghij","abc"],"input_type":"document","truncate":true}`)
+	if rr.Code != 200 {
+		t.Fatalf("truncate: status %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Usage struct {
+			Prompt int `json:"prompt_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Usage.Prompt != limitStubMax+3 {
+		t.Errorf("usage %d tokens, want %d (the cut input's %d and the other's 3)", resp.Usage.Prompt, limitStubMax+3, limitStubMax)
+	}
+}
