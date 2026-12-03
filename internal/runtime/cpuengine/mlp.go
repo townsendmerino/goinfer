@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/linalg/elem"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
@@ -268,28 +269,9 @@ func parallelElementwise(n int, fn func(lo, hi int)) {
 	wg.Wait()
 }
 
-func Swiglu(gate, up []float32) {
-	n := len(gate)
-	if n == 0 {
-		return
-	}
-	u := up[:n]
-	_ = gate[n-1]
-	_ = u[n-1]
-	i := 0
-	for ; i+3 < n; i += 4 {
-		_ = gate[i+3]
-		_ = u[i+3]
-		g0, g1, g2, g3 := gate[i], gate[i+1], gate[i+2], gate[i+3]
-		gate[i] = normact.SiLU(g0) * u[i]
-		gate[i+1] = normact.SiLU(g1) * u[i+1]
-		gate[i+2] = normact.SiLU(g2) * u[i+2]
-		gate[i+3] = normact.SiLU(g3) * u[i+3]
-	}
-	for ; i < n; i++ {
-		gate[i] = normact.SiLU(gate[i]) * u[i]
-	}
-}
+// Swiglu is the SwiGLU activation, gate[i] = normact.SiLU(gate[i]) * up[i], in place over gate. aikit's SwiGLUAcc64 is that
+// expression bit for bit, four elements at a time on arm64.
+func Swiglu(gate, up []float32) { elem.SwiGLUAcc64(gate, up[:len(gate)]) }
 
 func geglu(gate, up []float32) {
 	n := len(gate)

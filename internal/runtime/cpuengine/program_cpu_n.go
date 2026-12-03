@@ -397,9 +397,7 @@ func activateRows(act darch.ActKind, gate, up []float32) error {
 			Swiglu(gate, up)
 		} else {
 			parallelElementwise(len(gate), func(lo, hi int) {
-				for j := lo; j < hi; j++ {
-					gate[j] = normact.SiLU(gate[j]) * up[j]
-				}
+				Swiglu(gate[lo:hi], up[lo:hi])
 			})
 		}
 	case darch.ActGelu:
