@@ -122,6 +122,7 @@ var Settings = []Setting{
 	{Name: "no-selftest", Flag: "no-selftest", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "embed-model", Flag: "embed-model", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "embed-image-resize", Flag: "embed-image-resize", Apps: Serve, Doc: "docs/flags.md"},
+	{Name: "embed-max-tokens", Flag: "embed-max-tokens", Apps: Serve, Default: "0", Doc: "docs/flags.md"},
 	{Name: "embed-quant", Flag: "embed-quant", Apps: Serve, Default: "f32", Doc: "docs/flags.md"},
 	{Name: "embed-served-model-name", Flag: "embed-served-model-name", Apps: Serve, Doc: "docs/flags.md"},
 	{Name: "require-backend", Flag: "require-backend", Apps: Serve, Default: "false", Doc: "docs/flags.md"},

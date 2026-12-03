@@ -27,14 +27,18 @@ type embedReq struct {
 	Dimensions     *int            `json:"dimensions"`      // optional: truncate (then renormalize)
 	InputType      string          `json:"input_type"`      // extension: "query" | "document" (default)
 	Task           string          `json:"task"`            // extension: a named task prompt of a model that has them, or "none"
+	Truncate       bool            `json:"truncate"`        // extension (TEI, Ollama): cut a text input over the limit instead of refusing it
 	User           string          `json:"user"`            // accepted, ignored
 }
 
 type (
-	taskEmbedder  = media.TaskEmbedder
-	audioEmbedder = media.AudioEmbedder
-	imageEmbedder = media.ImageEmbedder
-	embedItem     = media.EmbedItem
+	taskEmbedder = media.TaskEmbedder
+	// truncatingTaskEmbedder cuts an input over its limit for a request with truncate; an embedder that isn't one
+	// ignores truncate (the aikit and decoder encoders already cut at their max length).
+	truncatingTaskEmbedder = media.TruncatingTaskEmbedder
+	audioEmbedder          = media.AudioEmbedder
+	imageEmbedder          = media.ImageEmbedder
+	embedItem              = media.EmbedItem
 )
 
 // embedTask picks the prompt a taskEmbedder applies: an explicit task names one
@@ -182,6 +186,9 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	// second, count-only tokenize pass (countEmbedTokens).
 	var vecs [][]float32
 	var promptTokens int
+	if tt, ok := s.embed.(truncatingTaskEmbedder); ok && hasTasks && req.Truncate {
+		te = truncatingTasks{te, tt} // text inputs are cut, in a mixed request too; an image or audio item is not
+	}
 	if mediaItems != nil {
 		ie, _ := s.embed.(imageEmbedder)
 		ae, _ := s.embed.(audioEmbedder)
@@ -466,4 +473,14 @@ func (g *embedGate) close(fn func()) {
 		g.closed = true
 		fn()
 	}
+}
+
+// truncatingTasks is a task embedder whose EncodeTasks cuts each input over its limit (a request with "truncate": true).
+type truncatingTasks struct {
+	taskEmbedder
+	tt truncatingTaskEmbedder
+}
+
+func (t truncatingTasks) EncodeTasks(texts []string, prompt string) ([][]float32, []int, error) {
+	return t.tt.EncodeTasksTruncated(texts, prompt)
 }

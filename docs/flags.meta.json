@@ -76,6 +76,12 @@
    "type": "bilinear | bicubic"
   },
   {
+   "name": "embed-max-tokens",
+   "group": "Choosing models",
+   "summary": "The most tokens a text input to the embedding model may have, `<bos>` and `<eos>` included (EmbeddingGemma 2: 3 to 8192; another model cuts at its own max length and refuses the flag). An input over it is refused with 400, or cut to it when the request sends `\"truncate\": true`. 0 = the model's own context.",
+   "type": "int"
+  },
+  {
    "name": "embed-quant",
    "group": "Choosing models",
    "summary": "Embedding weight precision.",

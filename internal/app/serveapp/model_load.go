@@ -309,6 +309,9 @@ var resolveEmbedModel = func(ctx context.Context, spec string) (string, error) {
 // so it is cheaper than running EncodeTokensWithIDs, and works for both
 // precisions, whereas that method is f32-only).
 func (s *server) loadEncoder(cfg config) error {
+	if cfg.embedMaxTokens != 0 && !isEmbeddingGemma2(cfg.embedPath) {
+		return fmt.Errorf("-embed-max-tokens: only an EmbeddingGemma 2 checkpoint takes a token limit; this model cuts its inputs at its own max length (omit the flag)")
+	}
 	// A causal decoder used as an embedder (qwen3-embedding / embeddinggemma) arrives as a .gguf
 	// FILE; the aikit encoder path takes an HF directory. Dispatch on that rather than adding
 	// another flag —

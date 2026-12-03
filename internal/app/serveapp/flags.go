@@ -283,6 +283,9 @@ type config struct {
 	// embedResize is -embed-image-resize: how an image-embedding model resizes an image before its tower ("" = the
 	// model's default). EmbeddingGemma 2 takes bilinear (aikit's) or bicubic (its reference processor's).
 	embedResize string
+	// embedMaxTokens is -embed-max-tokens: the most tokens a text input may have on an encoder that takes a limit
+	// (EmbeddingGemma 2); 0 = the model's own context. An input over it is refused, or cut with the request's truncate.
+	embedMaxTokens int
 }
 
 // markGivenFlags records, after fs is parsed, which of cfg's flags the command line gave rather than defaulted:
@@ -391,6 +394,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 	fs.StringVar(&cfg.embedPath, "embed-model", "", "embedding model for /v1/embeddings: a CodeRankEmbed/NomicBert HF dir (config.json + model.safetensors + tokenizer.json), a decoder-as-embedder .gguf, or a HuggingFace reference: hf:<owner>/<repo>:safetensors fetches a NomicBert encoder checkpoint (anything else is refused before the weights), hf:<owner>/<repo>:<quant> a GGUF")
 	fs.StringVar(&cfg.embedQuant, "embed-quant", "f32", "embedding weight precision: f32 | q8")
 	fs.StringVar(&cfg.embedName, "embed-served-model-name", "", "embedding model id reported by /v1/models (default: dir basename)")
+	fs.IntVar(&cfg.embedMaxTokens, "embed-max-tokens", 0, "the most tokens a text input to the embedding model may have, <bos> and <eos> included (EmbeddingGemma 2: 3 to 8192). An input over it is refused with 400, or cut to it when the request sends \"truncate\": true. 0 = the model's own context")
 	fs.StringVar(&cfg.embedResize, "embed-image-resize", "", "image resize before an image-embedding model's tower (EmbeddingGemma 2): bilinear | bicubic (the reference processor's torchvision antialiased bicubic). Default: the model's")
 	return sf
 }

@@ -610,6 +610,9 @@ func newServer(cfg config) (*server, error) {
 	if err := s.loadAdapters(cfg); err != nil {
 		return nil, err
 	}
+	if cfg.embedMaxTokens != 0 && cfg.embedPath == "" {
+		return nil, fmt.Errorf("-embed-max-tokens limits the embedding model's inputs: it needs -embed-model")
+	}
 	if cfg.embedPath != "" {
 		// An hf: reference is fetched (or found in the cache) first: hf:<repo>:safetensors as an encoder checkpoint, checked
 		// against what loadEncoder can load before any weight byte; hf:<repo>:<quant> as a GGUF, the decoder-as-embedder.

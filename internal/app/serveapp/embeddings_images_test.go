@@ -103,3 +103,37 @@ func TestEmbeddings_imageRefusals(t *testing.T) {
 		t.Errorf("a text-only request: status %d, image calls %v", rr.Code, *calls)
 	}
 }
+
+// TestEmbeddings_truncateMixed: in a request mixing text and image inputs, "truncate": true cuts the text inputs as it
+// does in a text-only request; the image goes to the image embedder as before.
+func TestEmbeddings_truncateMixed(t *testing.T) {
+	for _, trunc := range []bool{false, true} {
+		s, calls := newImageTestServer()
+		cut := new(bool)
+		s.embed = imgTruncStub{imgStub: s.embed.(imgStub), truncated: cut}
+		body := `{"input_type":"query","input":["plain text",{"image":"` + embedDataURI("A") + `"}]`
+		if trunc {
+			body += `,"truncate":true`
+		}
+		if rr := postEmbed(t, s, body+`}`); rr.Code != 200 {
+			t.Fatalf("truncate %v: status %d: %s", trunc, rr.Code, rr.Body.String())
+		}
+		if *cut != trunc {
+			t.Errorf("truncate %v: the text input was cut: %v", trunc, *cut)
+		}
+		if len(*calls) != 1 || (*calls)[0] != "img:A||query" {
+			t.Errorf("truncate %v: image calls %q", trunc, *calls)
+		}
+	}
+}
+
+// imgTruncStub is an imgStub that can cut text inputs, recording whether it was asked to.
+type imgTruncStub struct {
+	imgStub
+	truncated *bool
+}
+
+func (e imgTruncStub) EncodeTasksTruncated(texts []string, prompt string) ([][]float32, []int, error) {
+	*e.truncated = true
+	return e.EncodeTasks(texts, prompt)
+}
