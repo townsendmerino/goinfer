@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"context"
 	"errors"
 	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 	"slices"
@@ -287,40 +288,52 @@ func TestCheckpoint_savedAtACut(t *testing.T) {
 	}
 }
 
-// A read-only side request (the conversation plus an ask the next turn never carries) through the calls a text generation makes:
-// its acquire keeps the slot's checkpoint (AcquireIn → KeepCheckpoint), its save is skipped, and its commit carries the checkpoint,
-// so the conversation's next turn restores at the end of the last real turn's prompt. The same side request as an ordinary turn is
-// the control: it saves its own state past the ask, and the next turn, parting from it where the ask began, restores nothing.
+// A read-only side request (the conversation plus an ask the next turn never carries), run as a generation: it restores the turn's
+// checkpoint like any request, saves none, and leaves the checkpoint where the turn put it, so the conversation's next turn restores
+// there too. The same side request under an ordinary scope is the control: it saves its own checkpoint past the ask, and the next
+// turn, parting from it where the ask began, restores nothing and reuses nothing.
 func TestCheckpoint_readOnlySideRequestKeepsTheTurn(t *testing.T) {
-	prompt, reply := kvSeq(200, 1), kvSeq(30, 2)
-	conv := append(slices.Clone(prompt), reply...)
-	side := append(slices.Clone(conv), kvSeq(40, 3)...) // the conversation and the ask
-	next := append(slices.Clone(conv), kvSeq(60, 4)...) // the next real turn: the conversation and a new message
+	run := func(m *Model, sc KVScope, p []int) ([]int, *Generation) {
+		t.Helper()
+		ch, gen := m.Generate(WithKVScope(context.Background(), sc), p, 8, SamplingParams{})
+		var ids []int
+		for id := range ch {
+			ids = append(ids, id)
+		}
+		if err := gen.Err(); err != nil {
+			t.Fatalf("generate: %v", err)
+		}
+		return ids, gen
+	}
 	for _, readOnly := range []bool{false, true} {
-		r := newCkptResident()
-		m := recurrentTestModel(nil)
-		m.resident = r
-		ckptTurn(m, prompt, reply, nil)
-		sc := residency.ScopeWithCheckpoint(KVScope{ReadOnly: readOnly}, true)
-		m.residentAcquireIn(side, nil, nil, nil, sc)
-		m.residentForgetIDs()
-		saves := r.saves
-		m.resHost().CheckpointSave(side, sc)
-		sideSaves := r.saves - saves
-		m.residentCommitIDs(side, kvSeq(20, 5), nil, nil)
-		c, _ := m.kv.Seq(m.kv.Bound()).Checkpoint()
-		restores := r.restores
-		acq := ckptTurn(m, next, nil, nil)
+		m, rf := loadRecurrentFake(t, true, false)
+		p1, _ := kv8aTurns(m, nil)
+		r1, g1 := run(m, KVScope{}, p1)
+		if !g1.CheckpointSaved {
+			t.Fatalf("turn 1 saved no checkpoint")
+		}
+		_, p2 := kv8aTurns(m, r1)
+		conv := p2[:len(p2)-12] // turn 1's prompt and its reply as the client re-renders it
+		side := append(slices.Clone(conv), 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43)
+		next := append(slices.Clone(conv), 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44)
+		restores := rf.restores
+		_, gs := run(m, KVScope{ReadOnly: readOnly}, side)
+		if gs.PrefillReused != len(p1) || gs.CheckpointRestored != len(p1) || rf.restores != restores+1 {
+			t.Errorf("readOnly=%v: the side request reused %d, restored at %d with %d restores; want the turn's checkpoint at %d",
+				readOnly, gs.PrefillReused, gs.CheckpointRestored, rf.restores-restores, len(p1))
+		}
+		if gs.CheckpointSaved == readOnly {
+			t.Errorf("readOnly=%v: the side request saved a checkpoint: %v", readOnly, gs.CheckpointSaved)
+		}
+		restores = rf.restores
+		_, gn := run(m, KVScope{}, next)
 		if readOnly {
-			if sideSaves != 0 || c != len(prompt) {
-				t.Errorf("read-only: %d saves, checkpoint at %d; want none, and the turn's at %d", sideSaves, c, len(prompt))
+			if gn.PrefillReused != len(p1) || gn.CheckpointRestored != len(p1) || rf.restores != restores+1 {
+				t.Errorf("read-only: the next turn reused %d, restored at %d with %d restores; want the turn's checkpoint at %d",
+					gn.PrefillReused, gn.CheckpointRestored, rf.restores-restores, len(p1))
 			}
-			if acq.Reuse != len(prompt) || r.restores != restores+1 {
-				t.Errorf("read-only: the next turn reused %d with %d restores, want %d with 1", acq.Reuse, r.restores-restores, len(prompt))
-			}
-		} else if sideSaves != 1 || c != len(side) || acq.Reuse != 0 || r.restores != restores {
-			t.Errorf("the control: checkpoint at %d (want the side request's %d), next turn reused %d with %d restores (want 0 and 0)",
-				c, len(side), acq.Reuse, r.restores-restores)
+		} else if gn.PrefillReused != 0 || rf.restores != restores {
+			t.Errorf("the control: the next turn reused %d with %d restores; want 0 and 0", gn.PrefillReused, rf.restores-restores)
 		}
 	}
 }

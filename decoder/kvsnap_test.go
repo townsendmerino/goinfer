@@ -295,17 +295,25 @@ func TestKVSnapshot_readOnlyTakesNoneButRestores(t *testing.T) {
 			t.Fatalf("the control: an ordinary session took no snapshot, so the read-only case proves nothing")
 		}
 	}
-	m, f := loadWithSnapFake(t, 1<<30, "", 0)
-	_, _, _, _, _, _, vocab := m.Dims()
-	s := newSnapSession(vocab)
-	run(m, KVScope{}, s.a)
-	run(m, KVScope{}, s.j)
-	taken := f.taken
-	if g := run(m, KVScope{ReadOnly: true}, s.b); g.KVSnapRestored == 0 {
-		t.Errorf("a read-only request restored nothing from the ordinary requests' snapshots")
-	}
-	if f.taken != taken {
-		t.Errorf("the read-only request took %d snapshots", f.taken-taken)
+	// The last request alone, after two ordinary ones: ordinary, it takes a snapshot (the control); read-only, it takes none and
+	// still restores what the two left.
+	for _, ro := range []bool{false, true} {
+		m, f := loadWithSnapFake(t, 1<<30, "", 0)
+		_, _, _, _, _, _, vocab := m.Dims()
+		s := newSnapSession(vocab)
+		run(m, KVScope{}, s.a)
+		run(m, KVScope{}, s.j)
+		taken := f.taken
+		g := run(m, KVScope{ReadOnly: ro}, s.b)
+		if g.KVSnapRestored == 0 {
+			t.Errorf("readOnly=%v: the last request restored nothing from the ordinary requests' snapshots", ro)
+		}
+		switch {
+		case ro && f.taken != taken:
+			t.Errorf("the read-only request took %d snapshots", f.taken-taken)
+		case !ro && f.taken == taken:
+			t.Fatalf("the control: an ordinary last request took no snapshot, so the read-only case proves nothing")
+		}
 	}
 }
 
