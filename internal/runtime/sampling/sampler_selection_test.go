@@ -290,7 +290,7 @@ func TestSamplingThroughputGate(t *testing.T) {
 		t.Skip("throughput gate: skipped under -race (the detector distorts wall clock; ci.yml runs " +
 			"this test without -race on every push)")
 	}
-	// The bar sits twice the highest healthy serial reading, and the full sort is checked against it on every run, so a bar
+	// The bar sits about twice the highest healthy serial reading, and the full sort is checked against it on every run, so a bar
 	// that stops seeing the regression it exists for fails too. Serial means the gate does not see the parallel path: lost
 	// parallelism or dispatch overhead there can pass. The synthetic logits overstate top_p's cost (randLogits is
 	// near-Gaussian, so a 0.95 nucleus keeps a huge candidate set where real peaked logits keep a handful), so the ratio
@@ -323,15 +323,11 @@ func serialGateArms(t *testing.T, logits []float32) (base, topp, full int64) {
 	legacy := NewSampler(SamplingParams{Temperature: 0.8})
 	filtered := NewSampler(SamplingParams{Temperature: 0.8, TopP: 0.95})
 	rng := rand.New(rand.NewSource(2))
-	// Each arm draws once first and must give a token of the vocabulary: an arm that failed early would time as fast.
+	// The production arm draws once first and must give a token of the vocabulary without an error: a draw that
+	// failed early would time too fast and pull the gated ratio down. The two reference arms have no failure path
+	// (each falls back to a valid id), so they are not checked. Only this first draw is checked; the timed ones are not.
 	if info, err := filtered.SampleWithInfo(logits); err != nil || info.ID < 0 || info.ID >= len(logits) {
 		t.Fatalf("temp+top_p draw: %+v, %v", info, err)
-	}
-	if id := legacy.sampleChunked(logits, 0.8, legacy.rng.Float64()); id < 0 || id >= len(logits) {
-		t.Fatalf("temp-only draw: %d", id)
-	}
-	if id := drawFromRef(refTopFilter(logits, 0.8, 0, 0.95, 0), rng); id < 0 || id >= len(logits) {
-		t.Fatalf("full-sort draw: %d", id)
 	}
 	arms := []func(){
 		func() { _ = legacy.sampleChunked(logits, 0.8, legacy.rng.Float64()) },
