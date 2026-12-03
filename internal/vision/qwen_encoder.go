@@ -21,8 +21,9 @@ import (
 // fixed-resolution (896×896 → 256 tokens, learned absolute pos, LayerNorm,
 // gelu-tanh MLP), this is DYNAMIC-resolution: pre-flattened patches + grid_thw,
 // 2D rotary, RMSNorm, windowed + full attention, a gated SiLU MLP, and a
-// spatial-merge patch merger. Parity is cosine vs the HF
-// Qwen2_5_VisionTransformerPretrainedModel golden (scripts/oracle/pin_qwen25vl_vision.py),
+// spatial-merge patch merger. Parity is cosine vs the
+// Qwen2_5_VisionTransformerPretrainedModel golden (internal/vision/testdata/qwen25vl_vision_golden.json,
+// regenerated via GOWORK=off go generate -run refforward ./internal/vision/),
 // gated in two stages: the ViT pre-merge hidden and the merged image features.
 //
 // Forward takes pre-patchified input (goinfer's Qwen-VL preprocessor does

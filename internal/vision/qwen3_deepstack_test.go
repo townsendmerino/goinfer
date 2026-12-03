@@ -12,15 +12,16 @@ import (
 )
 
 // TestQwen3Deepstack_tiny is G-S10b's tiny half: a tiny
-// Qwen3-VL tower WITH DeepStack (blocks 0 and 1), every LayerNorm randomised, against transformers' Qwen3VLVisionModel
-// on two images (testdata/qwen3vl-vision-tiny, pinned by goinfer's scripts/pin_qwen3vl_vision_tiny.py). ForwardDeepstack's
+// Qwen3-VL tower WITH DeepStack (blocks 0 and 1), every LayerNorm randomised, against the refforward Qwen3VLVisionModel
+// golden on two images (testdata/qwen3vl-vision-tiny; GOWORK=off go generate -run refforward ./internal/vision/; fixture
+// builder named in refforward's docs/anchors.md). ForwardDeepstack's
 // main rows and each DeepStack set at worst-row cosine >= 0.9999, and the planted defect, each DeepStack merger's
 // post-shuffle LayerNorm dropped, must fall under it.
 func TestQwen3Deepstack_tiny(t *testing.T) {
 	const dir = "testdata/qwen3vl-vision-tiny"
 	f, err := os.Open(dir + "/golden.json.gz")
 	if err != nil {
-		t.Skipf("no fixture: %v", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/vision/", err)
 	}
 	defer f.Close()
 	zr, err := gzip.NewReader(f)

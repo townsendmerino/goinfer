@@ -14,11 +14,11 @@ import (
 func TestLoadEncoderHead_matchesLoadEncoder(t *testing.T) {
 	const ckpt = "testdata/siglip-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no siglip-tiny checkpoint (%v)", err)
+		t.Fatalf("no siglip-tiny checkpoint (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	raw, err := os.ReadFile("testdata/siglip_vision_golden.json")
 	if err != nil {
-		t.Skipf("no golden (%v)", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/vision/", err)
 	}
 	var g struct {
 		PixelValues []float32 `json:"pixel_values"`

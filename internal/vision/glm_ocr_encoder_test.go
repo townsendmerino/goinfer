@@ -14,9 +14,9 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 )
 
-// Gate O2: the GLM-OCR vision tower against HF's
-// GlmOcrVisionModel (transformers 5.12.0, f32, CPU), tower-only. Pinned by
-// goinfer scripts/pin_glm_ocr_vision.py:
+// Gate O2: the GLM-OCR vision tower against the refforward GlmOcrVisionModel
+// golden (tiny: GOWORK=off go generate -run refforward ./internal/vision/; real:
+// scripts/pin_glm_ocr_vision.py real), tower-only:
 //
 //	tiny  (committed): a random tower of the real structure — q/k norm, axial rotary over head_dim 64,
 //	      RMSNorm, gated MLP, biased Conv2d downsample, unbiased merger — every norm weight and bias
@@ -46,7 +46,7 @@ func readGlmGolden(t *testing.T) glmOcrGolden {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/glm_ocr_vision_golden.json")
 	if err != nil {
-		t.Fatalf("read golden: %v (run goinfer scripts/pin_glm_ocr_vision.py)", err)
+		t.Fatalf("read golden: %v (run GOWORK=off go generate -run refforward ./internal/vision/)", err)
 	}
 	var g glmOcrGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

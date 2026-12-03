@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// The Pixtral tower (Mistral 3 / Ministral 3) against HF's PixtralVisionModel (transformers 5.15.0, float32, eager), on a
-// tiny random tower of the real structure pinned by goinfer scripts/pin_pixtral_vision.py (S10, G-S10m-b's tiny half,
-// goinfer ): every norm randomised, two non-square images of different sizes
+// The Pixtral tower (Mistral 3 / Ministral 3) against the refforward PixtralVisionModel golden on a
+// tiny random tower of the real structure (GOWORK=off go generate -run refforward ./internal/vision/;
+// fixture builder named in refforward's docs/anchors.md): every norm randomised, two non-square images of different sizes
 // in one call. Each stage at relative max|diff| <= 5e-6 (the GLM-OCR and Qwen3.5+ tiny towers' bar), and each image alone.
 // Planted defects, each must miss: the column frequencies from the even list (Qwen's rule), the row and column halves
 // swapped, and the block-diagonal mask dropped.
@@ -27,7 +27,7 @@ func loadPixtralTiny(t *testing.T) (*PixtralVisionEncoder, pixtralGolden, []floa
 	t.Helper()
 	raw, err := os.ReadFile("testdata/pixtral_vision_golden.json")
 	if err != nil {
-		t.Skipf("no golden: %v", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/vision/", err)
 	}
 	var g pixtralGolden
 	if err := json.Unmarshal(raw, &g); err != nil {
