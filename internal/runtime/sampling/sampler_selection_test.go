@@ -297,7 +297,7 @@ func TestSamplingThroughputGate(t *testing.T) {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	for _, V := range []int{152064, 262144} {
 		logits := randLogits(V, rand.New(rand.NewSource(1)))
-		base, topp, full := serialGateArms(logits)
+		base, topp, full := serialGateArms(t, logits)
 		ratio, sortRatio := float64(topp)/float64(base), float64(full)/float64(base)
 		t.Logf("V=%d serial: temp-only %d ns/op, temp+top_p %d ns/op → %.2f×; full-vocab sort %d ns/op → %.2f×",
 			V, base, topp, ratio, full, sortRatio)
@@ -314,11 +314,16 @@ func TestSamplingThroughputGate(t *testing.T) {
 // the legacy temperature-only draw (sampleChunked, the yardstick, kept unchanged in sampler_chunked_ref_test.go),
 // production temp+top_p, and the full-vocab stable sort (refTopFilter) that the gate exists to catch.
 // testing.Benchmark's NsPerOp is a mean, and a mean tracks scheduling jitter upward, so the minimum is the least
-// contaminated reading; interleaving means a burst of load lands on every arm, not on one.
-func serialGateArms(logits []float32) (base, topp, full int64) {
+// contaminated reading. Each arm still takes its own ~1 s window, so a burst shorter than a round can land on one arm;
+// interleaving with best-of-three means such a burst must hit the same arm in every round to move its reading.
+// The production arm is run once first and must draw without error: a sampler that failed early would time as fast.
+func serialGateArms(t *testing.T, logits []float32) (base, topp, full int64) {
 	legacy := NewSampler(SamplingParams{Temperature: 0.8})
 	filtered := NewSampler(SamplingParams{Temperature: 0.8, TopP: 0.95})
 	rng := rand.New(rand.NewSource(2))
+	if _, err := filtered.SampleWithInfo(logits); err != nil {
+		t.Fatalf("temp+top_p draw: %v", err)
+	}
 	arms := []func(){
 		func() { _ = legacy.sampleChunked(logits, 0.8, legacy.rng.Float64()) },
 		func() { _, _ = filtered.SampleWithInfo(logits) },

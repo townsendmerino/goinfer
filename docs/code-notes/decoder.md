@@ -18825,9 +18825,13 @@ interleaved rounds:
                           262k: base 3.10 ms, top_p 5.46 ms -> 1.75-1.76x; full sort 81 ms -> 25.9-26.3x
   parallel (GOMAXPROCS 16) 262k: base 0.49-0.50 ms, top_p 8.5-10.6 ms -> 17.3-21.6x; full sort -> 162-165x
 
-Serial readings move in the second decimal; the parallel ratio moved 25% in one sitting and has no fixed
-meaning across machines. 3.5x is twice the highest healthy serial reading (room for arm64, which has run
-~20% hotter on this ratio, and for noise) and seven times under the full sort. The full-vocab sort
+The healthy serial ratios move in the second decimal (the full sort's in the first); the parallel ratio
+moved 25% in one sitting and has no fixed meaning across machines. 3.5x is twice the highest healthy serial
+reading and seven times under the full sort. The serial ratio is unmeasured on arm64: the ~20% it ran
+hotter was the old parallel ratio's, so the margin there is an allowance, not a reading. The gate also no
+longer sees the parallel path: a filtered arm that lost its parallelism, or gained dispatch overhead, can
+pass it. The parallel row above already shows one such cost: at 16 procs, top_p took 8.5-10.6 ms against
+5.46 ms serial at 262k. The full-vocab sort
 (refTopFilter, the regression the gate exists for) is now a third arm checked on every run: if it ever
 reads at or under the bar, the gate fails, so the bar cannot drift to where it no longer sees the
 regression. The parallel arms' ratios above are why no bar on them can be both quiet and meaningful.
