@@ -20,6 +20,13 @@ type KVScope struct {
 	// rewrites the last one leaves this one there or after it. A recurrent model's state is kept there too, beside Keep's, on the pass grid
 	// (docs/measurements/kv8-msgboundary-2026-11/README.md). 0 when the route does not know.
 	MsgBoundary int
+	// ReadOnly marks a side request (a next-message suggestion: the conversation plus an ask the next turn never carries), set by
+	// the caller through the context's scope. It reads the cache as any request does but saves no recurrent checkpoint and no
+	// snapshot, and its commit keeps the checkpoint the slot held when the side request continues the same state through it (the
+	// same root, tokens and images), so the next turn restores the last real turn's state rather than meeting the side request's.
+	// It still commits its own tokens and rows: a side request that parts from the conversation before the checkpoint, or fails
+	// before its commit, loses the checkpoint as any request would.
+	ReadOnly bool
 	// checkpoint: the caller restores a recurrent checkpoint when the acquire scores one (residentCheckpointRestore). Set only by
 	// a path that also saves one after its prefill (generateInto); every other path keeps today's strict-extension rule.
 	checkpoint bool

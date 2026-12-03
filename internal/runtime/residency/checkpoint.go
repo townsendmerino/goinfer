@@ -57,11 +57,11 @@ func (h *Host) CheckpointRestore(prompt []int, acq *KVAcquired) {
 
 // CheckpointSave saves the live recurrent state as the checkpoint for prompt, which the generation has just prefilled, and
 // returns how long the copy took. A model or resident without one, or a failed copy, records nothing: the next request cannot
-// restore from it.
-func (h *Host) CheckpointSave(prompt []int) (time.Duration, bool) {
+// restore from it. A read-only request under sc saves nothing either; its commit keeps the slot's checkpoint (KeepCheckpoint).
+func (h *Host) CheckpointSave(prompt []int, sc KVScope) (time.Duration, bool) {
 	(*h.CkptPrompt) = nil
 	rc := h.RecurrentCheckpointer()
-	if rc == nil {
+	if rc == nil || sc.ReadOnly {
 		return 0, false
 	}
 	t0 := time.Now()

@@ -365,7 +365,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 					logits, ferr = vlprep.PrefillCut(rows, acq.Reuse, m.resHost().CheckpointCut(ids, acq.Reuse, scope, claims), func(r [][]float32, pos int) ([]float32, error) {
 						sr, err := stepOn(m.resident, stepBatch{Pass: passRows, Ctx: ctx, In: inMRoPE, Emb: r, Pos: pos, MRoPE: mropePos[:pos+len(r)], Recurrent: true})
 						return sr.Logits, err
-					}, func(q int) { g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids[:q]) })
+					}, func(q int) { g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids[:q], scope) })
 				}
 				if ferr == nil {
 					onRes = true
@@ -400,7 +400,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 				if logits, _, ferr = m.residentMRoPEPrefillDeep(ctx, m.resident, ids, feats, spans, mropePos, deep); ferr == nil {
 					g.ImgPrefillResident, g.ImgPrefillDecline, onRes = true, "", true
 					if recurrent {
-						g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids)
+						g.CheckpointSave, g.CheckpointSaved = m.resHost().CheckpointSave(ids, kvScopeOf(ctx))
 					}
 				} else {
 					g.ImgPrefillDecline = ferr.Error()

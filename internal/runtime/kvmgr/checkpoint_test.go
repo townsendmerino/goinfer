@@ -139,3 +139,63 @@ func TestSetCheckpoint_lifetimeAndKey(t *testing.T) {
 		}
 	}
 }
+
+// A read-only generation's commit keeps the slot's checkpoint (KeepCheckpoint): through the Forget the generation does after its
+// acquire, onto the new sequence, under the new sequence's key, when that sequence starts with the checkpoint's tokens; one that
+// parts from them before the checkpoint keeps none, and a generation that did not ask keeps none (the commit rule above).
+func TestKeepCheckpoint_readOnlyCommit(t *testing.T) {
+	root := Root{Model: "m"}
+	conv := []int{1, 2, 3, 4, 5, 6}
+	ask := []int{1, 2, 3, 4, 5, 6, 7, 70, 71, 72}
+	img := []ImageSpan{{Start: 1, Len: 2, Hash: 0xa}}
+	for _, tc := range []struct {
+		name       string
+		keep       bool
+		commitRoot Root
+		convImgs   []ImageSpan
+		imgs       []ImageSpan
+		commit     []int
+		want       int
+	}{
+		{"read-only, the conversation and an ask", true, root, nil, nil, ask, 4},
+		{"read-only, parting before the checkpoint", true, root, nil, nil, []int{1, 2, 9, 4, 5, 6, 7}, 0},
+		{"read-only, shorter than the checkpoint", true, root, nil, nil, []int{1, 2, 3}, 0},
+		{"read-only, another namespace", true, Root{Model: "m", Namespace: "other"}, nil, nil, ask, 0},
+		{"read-only, another adapter", true, Root{Model: "m", Adapter: 7}, nil, nil, ask, 0},
+		{"read-only, the same image", true, root, img, img, ask, 4},
+		{"read-only, another image under the same tokens", true, root, img, []ImageSpan{{Start: 1, Len: 2, Hash: 0xb}}, ask, 0},
+		{"read-only, an image the conversation did not have", true, root, nil, img, ask, 0},
+		{"read-only, an image after the checkpoint", true, root, nil, []ImageSpan{{Start: 7, Len: 2, Hash: 0xb}}, ask, 4},
+		{"a real turn", false, root, nil, nil, ask, 0},
+	} {
+		a := NewSlots(1)
+		a.Commit(0, root, conv, tc.convImgs, 4, ClassMap{})
+		a.SetCheckpoint(0, 4)
+		a.Acquired(0, 4, tc.commit[:min(len(tc.commit), 7)])
+		if tc.keep {
+			a.KeepCheckpoint(0)
+		}
+		a.Forget(0)
+		a.Commit(0, tc.commitRoot, tc.commit, tc.imgs, min(len(tc.commit), 7), ClassMap{})
+		c, k := a.Seq(0).Checkpoint()
+		if c != tc.want {
+			t.Errorf("%s: checkpoint %d after the commit, want %d", tc.name, c, tc.want)
+		}
+		if c > 0 && k != checkpointKey(a.Seq(0).rootHash, tc.commit[:c]) {
+			t.Errorf("%s: the kept checkpoint's key is not the new sequence's", tc.name)
+		}
+	}
+	// Two read-only requests in a row: the second carries what the first kept.
+	a := NewSlots(1)
+	a.Commit(0, root, conv, nil, 4, ClassMap{})
+	a.SetCheckpoint(0, 4)
+	for _, side := range [][]int{ask, {1, 2, 3, 4, 5, 6, 7, 80, 81}} {
+		a.Acquired(0, 4, side[:7])
+		a.KeepCheckpoint(0)
+		a.Forget(0)
+		a.Commit(0, root, side, nil, 7, ClassMap{})
+	}
+	if c, _ := a.Seq(0).Checkpoint(); c != 4 {
+		t.Errorf("after two read-only requests: checkpoint %d, want 4", c)
+	}
+}

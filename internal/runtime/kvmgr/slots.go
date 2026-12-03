@@ -26,9 +26,12 @@ type pending struct {
 	ok        bool
 	reuse     int
 	promptLen int
-	sum       uint64     // a fingerprint of the prompt, so a Commit of another prompt does not take these classes
-	prefix    []ClassRun // the classes of the reused rows, read before the slot was forgotten
-	first     int        // the reused sequence's first prompt length (Seq.first), 0 when none was reused
+	sum       uint64      // a fingerprint of the prompt, so a Commit of another prompt does not take these classes
+	prefix    []ClassRun  // the classes of the reused rows, read before the slot was forgotten
+	first     int         // the reused sequence's first prompt length (Seq.first), 0 when none was reused
+	keep      int         // the checkpoint KeepCheckpoint carries to the Commit, 0 for none
+	keepKey   Hash        // its key: the committed sequence must have the same root and tokens through keep
+	keepImgs  []ImageSpan // the image spans that start before keep, which the committed sequence's must equal
 }
 
 // NewSlots returns the adapter for n slots (at least one).
@@ -234,6 +237,29 @@ func (a *Slots) Acquired(slot, reuse int, prompt []int) {
 	a.pend[slot] = p
 }
 
+// KeepCheckpoint records slot's recurrent checkpoint beside what Acquired recorded, for a generation that saves none of its own
+// (a read-only request): the Commit that ends it keeps the checkpoint on the new sequence when that sequence still starts with
+// the state it was saved for: the same root (model, adapter, namespace), tokens and images through it, since the resident's
+// copy is untouched. Call it after Acquired, before Forget.
+func (a *Slots) KeepCheckpoint(slot int) {
+	if s := a.seqs[slot]; s != nil && s.ckpt > 0 {
+		p := a.pend[slot]
+		p.keep, p.keepKey, p.keepImgs = s.ckpt, s.ckptKey, imagesBefore(s.images, s.ckpt)
+		a.pend[slot] = p
+	}
+}
+
+// imagesBefore is the spans of images that start before position end, a copy.
+func imagesBefore(images []ImageSpan, end int) []ImageSpan {
+	var out []ImageSpan
+	for _, im := range images {
+		if im.Start < end {
+			out = append(out, im)
+		}
+	}
+	return out
+}
+
 // Unrecorded says that whatever writes slot next was not announced with Acquired, so the Commit that follows has no
 // producer to name and its rows are ClassUnknown.
 func (a *Slots) Unrecorded(slot int) { a.pend[slot] = pending{} }
@@ -314,6 +340,10 @@ func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 	}
 	if p.ok && p.promptLen == promptLen && promptLen <= len(tokens) && p.reuse < promptLen && p.sum == fingerprint(tokens[:promptLen]) {
 		s.classes = RecordTurnClasses(p.prefix, p.reuse, promptLen, len(tokens), cm.PassAt(p.reuse, promptLen-p.reuse, promptLen))
+	}
+	if p.keep > 0 && p.keep <= len(tokens) && checkpointKey(s.rootHash, tokens[:p.keep]) == p.keepKey &&
+		slices.Equal(imagesBefore(images, p.keep), p.keepImgs) {
+		s.ckpt, s.ckptKey = p.keep, p.keepKey
 	}
 	for i := 0; i*BlockRows < len(tokens); i++ {
 		id, _ := a.m.alloc(int32(slot), int32(i)) // an unlimited manager always has a block

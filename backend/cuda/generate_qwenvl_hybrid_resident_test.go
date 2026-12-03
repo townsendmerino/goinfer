@@ -192,9 +192,13 @@ func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
 	}
 	towerCalls := 0
 	refs := 0
+	readOnly := false
 	run := func(m *decoder.Model, ids []int, imgs []image) ([]int, *decoder.Generation) {
 		t.Helper()
 		ctx := context.Background()
+		if readOnly && m == gpuM { // a client's side request: it reads the conversation's cache and must leave it as it found it
+			ctx = decoder.WithKVScope(ctx, decoder.KVScope{ReadOnly: true})
+		}
 		if m == coldM { // a namespace of its own each time: the reference reuses nothing, and leaves the conversation's slot alone
 			refs++
 			ctx = decoder.WithKVScope(ctx, decoder.KVScope{Namespace: fmt.Sprintf("reference %d", refs)})
@@ -254,6 +258,20 @@ func TestGenerateQwenVL_hybridImageTurnsResume(t *testing.T) {
 	turn("turn 1", p1, []image{img1}, 0, 1, 0)
 	p2 := slices.Concat(p1, text(2, 2), text(3, 64)) // a reply other than the one generated, then a new message
 	turn("turn 2", p2, []image{img1}, len(p1), 0, len(p1))
+	// A read-only side request (a client's next-message suggestion): turn 2's prompt, a reply, and an ask the next turn never
+	// carries. It restores turn 2's checkpoint and saves none, so turn 3 below still restores at the end of turn 2's prompt and
+	// matches its whole-prompt reference; a side request that saved its own state past the ask would leave turn 3 nothing to resume.
+	readOnly = true
+	pS := slices.Concat(p2, text(7, 2), text(8, 30))
+	gotS, genS := run(gpuM, pS, []image{img1})
+	readOnly = false
+	if !genS.ImgPrefillResident || genS.PrefillReused != len(p2) || genS.CheckpointRestored != len(p2) || genS.CheckpointSaved {
+		t.Errorf("read-only side request: resident %v, reused %d, restored at %d, saved %v; want resident, %d, %d, not saved",
+			genS.ImgPrefillResident, genS.PrefillReused, genS.CheckpointRestored, genS.CheckpointSaved, len(p2), len(p2))
+	}
+	if coldS, _ := run(coldM, pS, []image{img1}); !slices.Equal(gotS, coldS) {
+		t.Errorf("read-only side request: %v, whole-prompt prefill's %v", gotS, coldS)
+	}
 	img2 := image{pos: len(p2) + 40, hash: 0xbeef}
 	p3 := slices.Concat(p2, text(4, 40), slices.Repeat([]int{g.ImageToken}, g.NImageTokens), text(5, 64))
 	gen3 := turn("turn 3, a second image", p3, []image{img1, img2}, len(p2), 1, len(p2))
