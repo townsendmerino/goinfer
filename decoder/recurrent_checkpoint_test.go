@@ -286,3 +286,41 @@ func TestCheckpoint_savedAtACut(t *testing.T) {
 		t.Errorf("a saved prompt that is not the committed one's prefix recorded a checkpoint at %d", c)
 	}
 }
+
+// A read-only side request (the conversation plus an ask the next turn never carries) through the calls a text generation makes:
+// its acquire keeps the slot's checkpoint (AcquireIn → KeepCheckpoint), its save is skipped, and its commit carries the checkpoint,
+// so the conversation's next turn restores at the end of the last real turn's prompt. The same side request as an ordinary turn is
+// the control: it saves its own state past the ask, and the next turn, parting from it where the ask began, restores nothing.
+func TestCheckpoint_readOnlySideRequestKeepsTheTurn(t *testing.T) {
+	prompt, reply := kvSeq(200, 1), kvSeq(30, 2)
+	conv := append(slices.Clone(prompt), reply...)
+	side := append(slices.Clone(conv), kvSeq(40, 3)...) // the conversation and the ask
+	next := append(slices.Clone(conv), kvSeq(60, 4)...) // the next real turn: the conversation and a new message
+	for _, readOnly := range []bool{false, true} {
+		r := newCkptResident()
+		m := recurrentTestModel(nil)
+		m.resident = r
+		ckptTurn(m, prompt, reply, nil)
+		sc := residency.ScopeWithCheckpoint(KVScope{ReadOnly: readOnly}, true)
+		m.residentAcquireIn(side, nil, nil, nil, sc)
+		m.residentForgetIDs()
+		saves := r.saves
+		m.resHost().CheckpointSave(side, sc)
+		sideSaves := r.saves - saves
+		m.residentCommitIDs(side, kvSeq(20, 5), nil, nil)
+		c, _ := m.kv.Seq(m.kv.Bound()).Checkpoint()
+		restores := r.restores
+		acq := ckptTurn(m, next, nil, nil)
+		if readOnly {
+			if sideSaves != 0 || c != len(prompt) {
+				t.Errorf("read-only: %d saves, checkpoint at %d; want none, and the turn's at %d", sideSaves, c, len(prompt))
+			}
+			if acq.Reuse != len(prompt) || r.restores != restores+1 {
+				t.Errorf("read-only: the next turn reused %d with %d restores, want %d with 1", acq.Reuse, r.restores-restores, len(prompt))
+			}
+		} else if sideSaves != 1 || c != len(side) || acq.Reuse != 0 || r.restores != restores {
+			t.Errorf("the control: checkpoint at %d (want the side request's %d), next turn reused %d with %d restores (want 0 and 0)",
+				c, len(side), acq.Reuse, r.restores-restores)
+		}
+	}
+}
