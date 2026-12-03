@@ -45,6 +45,12 @@ type TaskEmbedder interface {
 	EncodeTasks(texts []string, prompt string) ([][]float32, []int, error)
 }
 
+// TruncatingTaskEmbedder is a TaskEmbedder that can cut an input over its token limit instead of refusing it, for a
+// request that sends "truncate": true.
+type TruncatingTaskEmbedder interface {
+	EncodeTasksTruncated(texts []string, prompt string) ([][]float32, []int, error)
+}
+
 // CheckEmbedInputBounds rejects text batches exceeding MaxEmbedInputs or
 // MaxEmbedInputBytes per input.
 func CheckEmbedInputBounds(inputs []string) error {

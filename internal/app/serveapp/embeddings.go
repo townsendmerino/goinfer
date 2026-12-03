@@ -27,14 +27,18 @@ type embedReq struct {
 	Dimensions     *int            `json:"dimensions"`      // optional: truncate (then renormalize)
 	InputType      string          `json:"input_type"`      // extension: "query" | "document" (default)
 	Task           string          `json:"task"`            // extension: a named task prompt of a model that has them, or "none"
+	Truncate       bool            `json:"truncate"`        // extension (TEI, Ollama): cut a text input over the limit instead of refusing it
 	User           string          `json:"user"`            // accepted, ignored
 }
 
 type (
-	taskEmbedder  = media.TaskEmbedder
-	audioEmbedder = media.AudioEmbedder
-	imageEmbedder = media.ImageEmbedder
-	embedItem     = media.EmbedItem
+	taskEmbedder = media.TaskEmbedder
+	// truncatingTaskEmbedder cuts an input over its limit for a request with truncate; an embedder that isn't one
+	// ignores truncate (the aikit and decoder encoders already cut at their max length).
+	truncatingTaskEmbedder = media.TruncatingTaskEmbedder
+	audioEmbedder          = media.AudioEmbedder
+	imageEmbedder          = media.ImageEmbedder
+	embedItem              = media.EmbedItem
 )
 
 // embedTask picks the prompt a taskEmbedder applies: an explicit task names one
@@ -192,7 +196,11 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if hasTasks {
 		var counts []int
-		vecs, counts, err = te.EncodeTasks(inputs, task)
+		if tt, ok := s.embed.(truncatingTaskEmbedder); ok && req.Truncate {
+			vecs, counts, err = tt.EncodeTasksTruncated(inputs, task)
+		} else {
+			vecs, counts, err = te.EncodeTasks(inputs, task)
+		}
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, "encode: "+err.Error())
 			return

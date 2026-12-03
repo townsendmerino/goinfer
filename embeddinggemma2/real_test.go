@@ -93,3 +93,62 @@ func TestReal_parity(t *testing.T) {
 	}
 	fmt.Fprintf(os.Stderr, "[eg2 %6.1fs] RESULT %d texts, worst cosine %.9f, longest %d tokens\n", time.Since(t0).Seconds(), len(g.Items), worst, longest)
 }
+
+// TestReal_truncate: on the real checkpoint, a document longer than a lowered limit is refused by Tokenize, and
+// TokenizeTruncated cuts it to exactly the limit, keeping the full ids' prefix and ending in <eos>; the cut input's
+// vector is the vector of those ids.
+func TestReal_truncate(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	dir := os.Getenv("GOINFER_EG2_DIR")
+	if dir == "" {
+		dir = filepath.Join(home, "models", "embeddinggemma-2")
+	}
+	e, err := LoadEncoder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetMaxTokens(64); err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Repeat("A regulator can only absorb as much variety as it has. ", 40)
+	if _, err := e.Tokenize(text, "document"); err == nil || !strings.Contains(err.Error(), "64-token limit") {
+		t.Fatalf("Tokenize over the limit: %v", err)
+	}
+	cut, err := e.TokenizeTruncated(text, "document")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetMaxTokens(MaxTokens); err != nil {
+		t.Fatal(err)
+	}
+	full, err := e.Tokenize(text, "document")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cut) != 64 || len(full) <= 64 || cut[63] != full[len(full)-1] {
+		t.Fatalf("cut %d ids (last %d), full %d (last %d)", len(cut), cut[len(cut)-1], len(full), full[len(full)-1])
+	}
+	for i := range 63 {
+		if cut[i] != full[i] {
+			t.Fatalf("cut id %d is %d, the full input's %d", i, cut[i], full[i])
+		}
+	}
+	if err := e.SetMaxTokens(64); err != nil {
+		t.Fatal(err)
+	}
+	vecs, counts, err := e.EncodeTasksTruncated([]string{text}, "document")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := e.Model().Embed(cut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dot float64
+	for i := range want {
+		dot += float64(want[i]) * float64(vecs[0][i])
+	}
+	if counts[0] != 64 || dot < 0.9999 {
+		t.Errorf("count %d, cosine with the cut ids' vector %.6f", counts[0], dot)
+	}
+}
