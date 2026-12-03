@@ -18813,11 +18813,32 @@ signature is ~7x at the usual ~1.4 ms denominator (about 10 ms for the filtered 
 there, but a regression read against a denominator at its fast extreme (~0.9 ms) would still pass the ratio.
 That residual blind spot is the cost of a ratio gate over a parallel baseline; a gate on the filtered arm
 against a SERIAL baseline would remove it and is not built.
+
+REBUILT SERIAL 2026-12-01, 6.5x -> 3.5x. The blind spot was the gate's failure too: on a 16-core CI
+runner the parallel denominator reached 0.66 ms, below every logged reading, and the gate failed at 6.59x
+with the filtered arm at 4.35 ms, FASTER than every logged run. It also failed at 6.65x, 6.68x and 7.44x the
+same day on pushes that never touched the sampler. Both arms now run at GOMAXPROCS 1 (forEachChunk runs
+inline there, no goroutines), interleaved over three rounds, best round kept. Measured on that runner, five
+interleaved rounds:
+
+  serial (GOMAXPROCS 1)   152k: base 1.80 ms, top_p 2.40 ms -> 1.33-1.35x; full sort 44 ms -> 24.3-24.5x
+                          262k: base 3.10 ms, top_p 5.46 ms -> 1.75-1.76x; full sort 81 ms -> 25.9-26.3x
+  parallel (GOMAXPROCS 16) 262k: base 0.49-0.50 ms, top_p 8.5-10.6 ms -> 17.3-21.6x; full sort -> 162-165x
+
+Serial readings move in the second decimal; the parallel ratio moved 25% in one sitting and has no fixed
+meaning across machines. 3.5x is twice the highest healthy serial reading (room for arm64, which has run
+~20% hotter on this ratio, and for noise) and seven times under the full sort. The full-vocab sort
+(refTopFilter, the regression the gate exists for) is now a third arm checked on every run: if it ever
+reads at or under the bar, the gate fails, so the bar cannot drift to where it no longer sees the
+regression. The parallel arms' ratios above are why no bar on them can be both quiet and meaningful.
 ```
 
 ## benchSample
 
 Moved from `decoder/sampler_selection_test.go` (the comment above the function) on 2026-10-09.
+
+Since 2026-12-01 benchSample and benchLegacyTempOnly are gone: serialGateArms times the gate's arms
+interleaved and keeps each arm's best round, for the reason below.
 
 ```text
 benchSample times one sampling configuration, taking the BEST of three runs rather than one.
