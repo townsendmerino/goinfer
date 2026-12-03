@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -274,8 +275,9 @@ func drawFromRef(ips []indexedProb, rng *rand.Rand) int {
 }
 
 // TestSamplingThroughputGate asserts the top-p/top-k cliff is gone: sampling at temperature+top_p must run within a
-// bounded factor of the TEMPERATURE-ONLY baseline (not greedy). A full-vocab sort regression shows up as ~7x; the
-// gate factor sits below that and above the real ratio.
+// bounded factor of the legacy TEMPERATURE-ONLY draw, and a full-vocab sort must not. Both arms run SERIAL
+// (GOMAXPROCS 1) and interleaved, so the ratio is per-core work rather than how many cores were free when each arm was
+// timed. Record: docs/code-notes/decoder.md#TestSamplingThroughputGate.bound.
 func TestSamplingThroughputGate(t *testing.T) {
 	slowTest(t)
 	if testing.Short() {
@@ -288,67 +290,59 @@ func TestSamplingThroughputGate(t *testing.T) {
 		t.Skip("throughput gate: skipped under -race (the detector distorts wall clock; ci.yml runs " +
 			"this test without -race on every push)")
 	}
-	// The denominator is the LEGACY chunked inverse-CDF draw (sampleChunked, kept unchanged in sampler_chunked_ref_test.go),
-	// not production temperature-only sampling: a gate whose baseline moves measures two things at once, and the bound has
-	// twice had to be re-anchored when the denominator got faster while the filtered path did not regress. Re-anchor with
-	// a measurement, not a guess. The synthetic logits also overstate top_p's cost (randLogits is near-Gaussian, so a
-	// 0.95 nucleus keeps a huge candidate set where real peaked logits keep a handful), so the ratio says nothing about
-	// end-to-end speed. The denominator is parallel and moves with box state while top_p's cost does not, so the bar sits
-	// above the busiest healthy reading. Record: docs/code-notes/decoder.md#TestSamplingThroughputGate.bound.
-	const factor = 6.5
+	// Serial readings on x86 (2026-12-01, five interleaved rounds): healthy 1.33-1.35x at 152k and 1.75-1.76x at 262k;
+	// the full-vocab sort 24-26x. The bar sits twice the highest healthy reading, and the full sort is checked against it
+	// on every run, so a bar that stops seeing the regression it exists for fails too.
+	const factor = 3.5
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	for _, V := range []int{152064, 262144} {
-		r := rand.New(rand.NewSource(1))
-		logits := randLogits(V, r)
-
-		base := benchLegacyTempOnly(logits, 0.8)
-		topp := benchSample(logits, SamplingParams{Temperature: 0.8, TopP: 0.95})
-		ratio := float64(topp) / float64(base)
-		t.Logf("V=%d: temp-only %d ns/op, temp+top_p %d ns/op → %.2f×", V, base, topp, ratio)
+		logits := randLogits(V, rand.New(rand.NewSource(1)))
+		base, topp, full := serialGateArms(t, logits)
+		ratio, sortRatio := float64(topp)/float64(base), float64(full)/float64(base)
+		t.Logf("V=%d serial: temp-only %d ns/op, temp+top_p %d ns/op → %.2f×; full-vocab sort %d ns/op → %.2f×",
+			V, base, topp, ratio, full, sortRatio)
 		if ratio > factor {
 			t.Errorf("V=%d: temp+top_p is %.2f× temp-only (gate %.1f×) — full-vocab selection has regressed", V, ratio, factor)
 		}
+		if sortRatio <= factor {
+			t.Errorf("V=%d: a full-vocab sort reads %.2f× (gate %.1f×) — the gate can no longer see the regression it guards", V, sortRatio, factor)
+		}
 	}
 }
 
-// benchSample times one sampling configuration, taking the BEST of three runs rather than one. testing.Benchmark's
-// NsPerOp is a mean over b.N, and a mean tracks scheduling jitter upward (a floor, no ceiling), so the minimum is the
-// least contaminated estimator of a floored quantity. It does not make the ratio machine-independent: x86 and arm64
-// settle at different ratios on the same code, so the bound is effectively set by whichever machine runs hottest
-// (arm64, at a thin margin).
-func benchSample(logits []float32, p SamplingParams) int64 {
-	best := int64(0)
+// serialGateArms times the gate's three arms, interleaved over three rounds, and keeps each arm's BEST round:
+// the legacy temperature-only draw (sampleChunked, the yardstick, kept unchanged in sampler_chunked_ref_test.go),
+// production temp+top_p, and the full-vocab stable sort (refTopFilter) that the gate exists to catch.
+// testing.Benchmark's NsPerOp is a mean, and a mean tracks scheduling jitter upward, so the minimum is the least
+// contaminated reading. Each arm still takes its own ~1 s window, so a burst shorter than a round can land on one arm;
+// interleaving with best-of-three means such a burst must hit the same arm in every round to move its reading.
+// The production arm is run once first and must draw without error: a sampler that failed early would time as fast.
+func serialGateArms(t *testing.T, logits []float32) (base, topp, full int64) {
+	legacy := NewSampler(SamplingParams{Temperature: 0.8})
+	filtered := NewSampler(SamplingParams{Temperature: 0.8, TopP: 0.95})
+	rng := rand.New(rand.NewSource(2))
+	if _, err := filtered.SampleWithInfo(logits); err != nil {
+		t.Fatalf("temp+top_p draw: %v", err)
+	}
+	arms := []func(){
+		func() { _ = legacy.sampleChunked(logits, 0.8, legacy.rng.Float64()) },
+		func() { _, _ = filtered.SampleWithInfo(logits) },
+		func() { _ = drawFromRef(refTopFilter(logits, 0.8, 0, 0.95, 0), rng) },
+	}
+	best := make([]int64, len(arms))
 	for range 3 {
-		res := testing.Benchmark(func(b *testing.B) {
-			s := NewSampler(p)
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				_, _ = s.SampleWithInfo(logits)
+		for i, arm := range arms {
+			ns := testing.Benchmark(func(b *testing.B) {
+				for range b.N {
+					arm()
+				}
+			}).NsPerOp()
+			if best[i] == 0 || ns < best[i] {
+				best[i] = ns
 			}
-		})
-		if ns := res.NsPerOp(); best == 0 || ns < best {
-			best = ns
 		}
 	}
-	return best
-}
-
-// benchLegacyTempOnly is benchSample for the LEGACY temperature-only draw (sampleChunked), the yardstick
-// TestSamplingThroughputGate's bar was set against.
-func benchLegacyTempOnly(logits []float32, T float64) int64 {
-	best := int64(0)
-	for range 3 {
-		res := testing.Benchmark(func(b *testing.B) {
-			s := NewSampler(SamplingParams{Temperature: T})
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				_ = s.sampleChunked(logits, T, s.rng.Float64())
-			}
-		})
-		if ns := res.NsPerOp(); best == 0 || ns < best {
-			best = ns
-		}
-	}
-	return best
+	return best[0], best[1], best[2]
 }
 
 // --- before/after selection cost, reported in the commit message ---
