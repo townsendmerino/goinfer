@@ -1,0 +1,460 @@
+BENCH start 2026-12-03 08:59:32 PST
+KBENCH round=1 arm=base 08:59:34
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      32	  13614521 ns/op	        32.35 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     250	   1912322 ns/op	       230.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 232282354 ns/op	        30.34 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      14	  33236291 ns/op	       212.0 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      32	  13364532 ns/op	        32.95 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     258	   1852340 ns/op	       237.8 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 216481942 ns/op	        32.55 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  31345079 ns/op	       224.8 GMAC/s
+PASS
+KBENCH round=1 arm=cand 08:59:40
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      57	   7222511 ns/op	        60.98 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     440	   1090348 ns/op	       403.9 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 115141339 ns/op	        61.20 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      26	  17110187 ns/op	       411.8 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      60	   7499436 ns/op	        58.72 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     417	   1142847 ns/op	       385.4 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119188464 ns/op	        59.12 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      25	  17919556 ns/op	       393.2 GMAC/s
+PASS
+KBENCH round=1 arm=cand 08:59:46
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      57	   7246759 ns/op	        60.77 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     441	   1085348 ns/op	       405.8 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 115564456 ns/op	        60.97 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      26	  17054333 ns/op	       413.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      61	   7522575 ns/op	        58.54 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     418	   1139697 ns/op	       386.4 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119172073 ns/op	        59.13 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      26	  18040499 ns/op	       390.6 GMAC/s
+PASS
+KBENCH round=1 arm=base 08:59:52
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      32	  13679712 ns/op	        32.19 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     248	   1930044 ns/op	       228.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 229669936 ns/op	        30.68 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      13	  33504180 ns/op	       210.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      32	  13332896 ns/op	        33.03 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     259	   1843946 ns/op	       238.8 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 220117233 ns/op	        32.01 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  30956760 ns/op	       227.6 GMAC/s
+PASS
+KBENCH round=2 arm=base 08:59:57
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      32	  13726874 ns/op	        32.08 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     249	   1919620 ns/op	       229.4 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 229429066 ns/op	        30.71 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      13	  33352051 ns/op	       211.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      33	  13386148 ns/op	        32.90 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     256	   1850778 ns/op	       238.0 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 217639106 ns/op	        32.38 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  30577522 ns/op	       230.4 GMAC/s
+PASS
+KBENCH round=2 arm=cand 09:00:03
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      64	   7218587 ns/op	        61.01 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     441	   1086335 ns/op	       405.4 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 115524750 ns/op	        60.99 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      26	  17073471 ns/op	       412.7 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      61	   7517677 ns/op	        58.58 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     411	   1158459 ns/op	       380.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119236218 ns/op	        59.10 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      26	  17967256 ns/op	       392.2 GMAC/s
+PASS
+KBENCH round=2 arm=cand 09:00:09
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      57	   7178786 ns/op	        61.35 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     442	   1082439 ns/op	       406.9 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 115030491 ns/op	        61.26 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      27	  17284088 ns/op	       407.7 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      61	   7531202 ns/op	        58.48 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     418	   1142462 ns/op	       385.5 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119282779 ns/op	        59.07 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      24	  18238650 ns/op	       386.3 GMAC/s
+PASS
+KBENCH round=2 arm=base 09:00:15
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      32	  13651972 ns/op	        32.26 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     256	   1897933 ns/op	       232.0 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 230670974 ns/op	        30.55 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      13	  33477539 ns/op	       210.5 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      33	  13350506 ns/op	        32.99 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     256	   1860632 ns/op	       236.7 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 215877456 ns/op	        32.64 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  31250945 ns/op	       225.5 GMAC/s
+PASS
+KBENCH round=3 arm=base 09:00:21
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      31	  13789495 ns/op	        31.94 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     249	   1925858 ns/op	       228.7 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 230406168 ns/op	        30.58 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      13	  33206958 ns/op	       212.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      33	  13380032 ns/op	        32.91 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     258	   1853316 ns/op	       237.6 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 215725425 ns/op	        32.66 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  31447218 ns/op	       224.1 GMAC/s
+PASS
+KBENCH round=3 arm=cand 09:00:27
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      58	   7398942 ns/op	        59.52 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     439	   1091791 ns/op	       403.4 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 115501210 ns/op	        61.01 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      25	  17259500 ns/op	       408.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      55	   7535502 ns/op	        58.44 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     414	   1137775 ns/op	       387.1 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119456864 ns/op	        58.99 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      25	  17817741 ns/op	       395.5 GMAC/s
+PASS
+KBENCH round=3 arm=cand 09:00:32
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      56	   7206231 ns/op	        61.11 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     444	   1079322 ns/op	       408.0 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       4	 114962398 ns/op	        61.29 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      27	  17216736 ns/op	       409.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      57	   7532278 ns/op	        58.47 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     412	   1150755 ns/op	       382.7 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       4	 119902663 ns/op	        58.77 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      24	  17911903 ns/op	       393.4 GMAC/s
+PASS
+KBENCH round=3 arm=base 09:00:38
+goos: linux
+goarch: amd64
+pkg: github.com/townsendmerino/aikit/linalg
+cpu: AMD Ryzen 9 5900XT 16-Core Processor           
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w1-12         	      32	  13686921 ns/op	        32.18 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M32/w12-12        	     249	   1921770 ns/op	       229.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w1-12        	       2	 229361935 ns/op	        30.72 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/gate/M512/w12-12       	      14	  33355241 ns/op	       211.3 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w1-12         	      34	  13286048 ns/op	        33.15 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M32/w12-12        	     256	   1872515 ns/op	       235.2 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w1-12        	       2	 218796670 ns/op	        32.21 GMAC/s
+BenchmarkMatmulBTW4A8TilePrefill/down/M512/w12-12       	      14	  30537940 ns/op	       230.7 GMAC/s
+PASS
+BENCH end 2026-12-03 09:00:42 PST
+AB start 2026-12-03 09:00:42 PST
+CELL 0.5B_K512_r1 arm=A depth=512 load1=1.23 memAvail_GiB=60.1 busy_GHz=4.45 MEM VmHWM_kB=609268 VmSwap_kB=0 time=09:00:46
+KS0     2.2s 0.5B int4 depth=512 rep=0: ttft 1293.8 ms, decode wall 15.01 ms/tok over 24 tokens
+KS0     2.2s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.678 ms/tok      0.43 MB/tok     0.3 GB/s   66.4%
+KS0     2.2s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.140 ms/tok      0.11 MB/tok     0.8 GB/s    5.5%
+KS0     2.2s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.110 ms/tok      0.11 MB/tok     1.0 GB/s    4.4%
+KS0     2.2s 0.5B depth=512 rep=0 SPLIT fwd 14.39 | qkv 1.00 core 2.40 o 0.79 | gate+up 4.73 act 0.00 down 2.09 | head 3.17 ms/tok
+CELL 0.5B_K512_r1 arm=B depth=512 load1=2.09 memAvail_GiB=60.0 busy_GHz=4.31 MEM VmHWM_kB=609260 VmSwap_kB=0 time=09:00:50
+KS0     1.8s 0.5B int4 depth=512 rep=0: ttft 866.5 ms, decode wall 13.71 ms/tok over 24 tokens
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     0.920 ms/tok      0.43 MB/tok     0.5 GB/s   54.4%
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.091 ms/tok      0.11 MB/tok     1.2 GB/s    5.4%
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.069 ms/tok      0.11 MB/tok     1.6 GB/s    4.1%
+KS0     1.8s 0.5B depth=512 rep=0 SPLIT fwd 13.14 | qkv 0.99 core 2.15 o 0.79 | gate+up 4.16 act 0.00 down 1.93 | head 2.91 ms/tok
+CELL 0.5B_K512_r1 arm=B depth=512 load1=1.93 memAvail_GiB=60.0 busy_GHz=4.36 MEM VmHWM_kB=611300 VmSwap_kB=0 time=09:00:54
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 917.3 ms, decode wall 15.83 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.032 ms/tok      0.43 MB/tok     0.4 GB/s   57.6%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.091 ms/tok      0.11 MB/tok     1.2 GB/s    5.1%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.073 ms/tok      0.11 MB/tok     1.5 GB/s    4.1%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 15.17 | qkv 1.07 core 2.56 o 0.84 | gate+up 5.05 act 0.00 down 2.31 | head 3.13 ms/tok
+CELL 0.5B_K512_r1 arm=A depth=512 load1=1.77 memAvail_GiB=60.0 busy_GHz=4.42 MEM VmHWM_kB=609520 VmSwap_kB=0 time=09:00:58
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1306.4 ms, decode wall 15.61 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.700 ms/tok      0.43 MB/tok     0.3 GB/s   66.7%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.152 ms/tok      0.11 MB/tok     0.7 GB/s    6.0%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.113 ms/tok      0.11 MB/tok     0.9 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.96 | qkv 1.04 core 2.46 o 0.83 | gate+up 5.02 act 0.00 down 2.23 | head 3.18 ms/tok
+CELL 1.5B_K512_r1 arm=A depth=512 load1=1.77 memAvail_GiB=60.0 busy_GHz=4.38 MEM VmHWM_kB=1355764 VmSwap_kB=0 time=09:01:06
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3767.0 ms, decode wall 36.88 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.786 ms/tok      1.44 MB/tok     0.2 GB/s   78.7%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.474 ms/tok      0.27 MB/tok     0.6 GB/s    6.4%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.359 ms/tok      0.24 MB/tok     0.7 GB/s    4.9%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 35.34 | qkv 2.12 core 4.12 o 1.97 | gate+up 15.84 act 0.00 down 5.66 | head 5.35 ms/tok
+CELL 1.5B_K512_r1 arm=B depth=512 load1=1.65 memAvail_GiB=60.0 busy_GHz=4.32 MEM VmHWM_kB=1368292 VmSwap_kB=0 time=09:01:13
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2289.9 ms, decode wall 38.94 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.318 ms/tok      1.44 MB/tok     0.4 GB/s   74.2%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.285 ms/tok      0.27 MB/tok     0.9 GB/s    6.4%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.182 ms/tok      0.24 MB/tok     1.3 GB/s    4.1%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.32 | qkv 2.26 core 4.57 o 2.10 | gate+up 17.20 act 0.00 down 5.63 | head 5.25 ms/tok
+CELL 1.5B_K512_r1 arm=B depth=512 load1=1.92 memAvail_GiB=60.0 busy_GHz=4.28 MEM VmHWM_kB=1368128 VmSwap_kB=0 time=09:01:19
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2302.6 ms, decode wall 38.85 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.340 ms/tok      1.44 MB/tok     0.4 GB/s   74.3%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.278 ms/tok      0.27 MB/tok     1.0 GB/s    6.2%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.187 ms/tok      0.24 MB/tok     1.3 GB/s    4.2%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.23 | qkv 2.25 core 4.26 o 2.01 | gate+up 17.28 act 0.00 down 5.87 | head 5.25 ms/tok
+CELL 1.5B_K512_r1 arm=A depth=512 load1=2.51 memAvail_GiB=60.0 busy_GHz=4.33 MEM VmHWM_kB=1357788 VmSwap_kB=0 time=09:01:27
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3840.1 ms, decode wall 37.99 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.834 ms/tok      1.44 MB/tok     0.2 GB/s   77.8%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.484 ms/tok      0.27 MB/tok     0.6 GB/s    6.5%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.368 ms/tok      0.24 MB/tok     0.7 GB/s    4.9%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 36.41 | qkv 2.24 core 4.31 o 1.96 | gate+up 16.39 act 0.00 down 5.90 | head 5.33 ms/tok
+CELL 0.5B_K512_r2 arm=A depth=512 load1=3.27 memAvail_GiB=60.0 busy_GHz=4.44 MEM VmHWM_kB=609340 VmSwap_kB=0 time=09:01:32
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1302.7 ms, decode wall 15.21 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.702 ms/tok      0.43 MB/tok     0.3 GB/s   66.9%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.144 ms/tok      0.11 MB/tok     0.8 GB/s    5.6%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.113 ms/tok      0.11 MB/tok     0.9 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.58 | qkv 1.04 core 2.42 o 0.79 | gate+up 4.78 act 0.00 down 2.22 | head 3.13 ms/tok
+CELL 0.5B_K512_r2 arm=B depth=512 load1=3.97 memAvail_GiB=60.0 busy_GHz=4.35 MEM VmHWM_kB=609028 VmSwap_kB=0 time=09:01:35
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 934.1 ms, decode wall 15.58 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.055 ms/tok      0.43 MB/tok     0.4 GB/s   57.9%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.097 ms/tok      0.11 MB/tok     1.2 GB/s    5.3%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.076 ms/tok      0.11 MB/tok     1.4 GB/s    4.2%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.94 | qkv 1.05 core 2.46 o 0.82 | gate+up 5.02 act 0.00 down 2.25 | head 3.15 ms/tok
+CELL 0.5B_K512_r2 arm=B depth=512 load1=3.73 memAvail_GiB=60.0 busy_GHz=4.38 MEM VmHWM_kB=611432 VmSwap_kB=0 time=09:01:39
+KS0     1.8s 0.5B int4 depth=512 rep=0: ttft 922.3 ms, decode wall 15.17 ms/tok over 24 tokens
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.048 ms/tok      0.43 MB/tok     0.4 GB/s   58.2%
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.093 ms/tok      0.11 MB/tok     1.2 GB/s    5.1%
+KS0     1.8s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.072 ms/tok      0.11 MB/tok     1.5 GB/s    4.0%
+KS0     1.8s 0.5B depth=512 rep=0 SPLIT fwd 14.54 | qkv 1.04 core 2.39 o 0.81 | gate+up 4.83 act 0.00 down 2.15 | head 3.12 ms/tok
+CELL 0.5B_K512_r2 arm=A depth=512 load1=3.43 memAvail_GiB=60.0 busy_GHz=4.42 MEM VmHWM_kB=609432 VmSwap_kB=0 time=09:01:44
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1294.4 ms, decode wall 15.45 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.688 ms/tok      0.43 MB/tok     0.3 GB/s   66.8%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.143 ms/tok      0.11 MB/tok     0.8 GB/s    5.7%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.113 ms/tok      0.11 MB/tok     0.9 GB/s    4.5%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.81 | qkv 1.04 core 2.43 o 0.83 | gate+up 4.88 act 0.00 down 2.26 | head 3.16 ms/tok
+CELL 1.5B_K512_r2 arm=A depth=512 load1=3.16 memAvail_GiB=60.0 busy_GHz=4.34 MEM VmHWM_kB=1358000 VmSwap_kB=0 time=09:01:51
+KS0     5.6s 1.5B int4 depth=512 rep=0: ttft 3631.6 ms, decode wall 32.78 ms/tok over 24 tokens
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.548 ms/tok      1.44 MB/tok     0.3 GB/s   78.2%
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.458 ms/tok      0.27 MB/tok     0.6 GB/s    6.5%
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.340 ms/tok      0.24 MB/tok     0.7 GB/s    4.8%
+KS0     5.6s 1.5B depth=512 rep=0 SPLIT fwd 31.42 | qkv 1.95 core 3.67 o 1.77 | gate+up 13.65 act 0.00 down 5.38 | head 4.70 ms/tok
+CELL 1.5B_K512_r2 arm=B depth=512 load1=3.87 memAvail_GiB=60.0 busy_GHz=4.29 MEM VmHWM_kB=1370080 VmSwap_kB=0 time=09:01:57
+KS0     4.0s 1.5B int4 depth=512 rep=0: ttft 2126.3 ms, decode wall 30.78 ms/tok over 24 tokens
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.009 ms/tok      1.44 MB/tok     0.5 GB/s   72.5%
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.254 ms/tok      0.27 MB/tok     1.1 GB/s    6.1%
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.186 ms/tok      0.24 MB/tok     1.3 GB/s    4.5%
+KS0     4.0s 1.5B depth=512 rep=0 SPLIT fwd 29.50 | qkv 1.90 core 3.40 o 1.57 | gate+up 12.29 act 0.00 down 5.33 | head 4.73 ms/tok
+CELL 1.5B_K512_r2 arm=B depth=512 load1=4.36 memAvail_GiB=60.0 busy_GHz=4.30 MEM VmHWM_kB=1371452 VmSwap_kB=0 time=09:02:04
+KS0     4.1s 1.5B int4 depth=512 rep=0: ttft 2172.2 ms, decode wall 33.10 ms/tok over 24 tokens
+KS0     4.1s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.099 ms/tok      1.44 MB/tok     0.5 GB/s   73.1%
+KS0     4.1s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.268 ms/tok      0.27 MB/tok     1.0 GB/s    6.3%
+KS0     4.1s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.181 ms/tok      0.24 MB/tok     1.3 GB/s    4.3%
+KS0     4.1s 1.5B depth=512 rep=0 SPLIT fwd 31.73 | qkv 2.03 core 3.67 o 1.77 | gate+up 13.72 act 0.00 down 5.41 | head 4.83 ms/tok
+CELL 1.5B_K512_r2 arm=A depth=512 load1=4.28 memAvail_GiB=60.0 busy_GHz=4.34 MEM VmHWM_kB=1359952 VmSwap_kB=0 time=09:02:12
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3767.1 ms, decode wall 38.95 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.796 ms/tok      1.44 MB/tok     0.2 GB/s   78.8%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.466 ms/tok      0.27 MB/tok     0.6 GB/s    6.3%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.359 ms/tok      0.24 MB/tok     0.7 GB/s    4.9%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 37.33 | qkv 2.25 core 4.36 o 2.06 | gate+up 17.38 act 0.00 down 5.76 | head 5.23 ms/tok
+CELL 0.5B_K512_r3 arm=A depth=512 load1=4.90 memAvail_GiB=60.0 busy_GHz=4.42 MEM VmHWM_kB=607396 VmSwap_kB=0 time=09:02:16
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1305.9 ms, decode wall 15.77 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.707 ms/tok      0.43 MB/tok     0.3 GB/s   67.0%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.147 ms/tok      0.11 MB/tok     0.8 GB/s    5.7%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.111 ms/tok      0.11 MB/tok     1.0 GB/s    4.3%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 15.12 | qkv 1.06 core 2.52 o 0.84 | gate+up 5.06 act 0.00 down 2.28 | head 3.15 ms/tok
+CELL 0.5B_K512_r3 arm=B depth=512 load1=5.46 memAvail_GiB=60.0 busy_GHz=4.37 MEM VmHWM_kB=608764 VmSwap_kB=0 time=09:02:20
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 915.9 ms, decode wall 15.30 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.026 ms/tok      0.43 MB/tok     0.4 GB/s   57.4%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.091 ms/tok      0.11 MB/tok     1.2 GB/s    5.1%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.077 ms/tok      0.11 MB/tok     1.4 GB/s    4.3%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.66 | qkv 1.02 core 2.43 o 0.81 | gate+up 4.88 act 0.00 down 2.15 | head 3.16 ms/tok
+CELL 0.5B_K512_r3 arm=B depth=512 load1=5.03 memAvail_GiB=60.0 busy_GHz=4.36 MEM VmHWM_kB=608776 VmSwap_kB=0 time=09:02:24
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 915.5 ms, decode wall 15.44 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.015 ms/tok      0.43 MB/tok     0.4 GB/s   56.8%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.103 ms/tok      0.11 MB/tok     1.1 GB/s    5.8%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.073 ms/tok      0.11 MB/tok     1.5 GB/s    4.1%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.80 | qkv 1.03 core 2.44 o 0.82 | gate+up 4.94 act 0.00 down 2.23 | head 3.13 ms/tok
+CELL 0.5B_K512_r3 arm=A depth=512 load1=4.62 memAvail_GiB=60.0 busy_GHz=4.42 MEM VmHWM_kB=611652 VmSwap_kB=0 time=09:02:28
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1309.4 ms, decode wall 15.09 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.712 ms/tok      0.43 MB/tok     0.3 GB/s   67.0%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.147 ms/tok      0.11 MB/tok     0.8 GB/s    5.8%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.113 ms/tok      0.11 MB/tok     0.9 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.46 | qkv 1.00 core 2.42 o 0.79 | gate+up 4.79 act 0.00 down 2.15 | head 3.11 ms/tok
+CELL 1.5B_K512_r3 arm=A depth=512 load1=4.62 memAvail_GiB=60.0 busy_GHz=4.35 MEM VmHWM_kB=1355764 VmSwap_kB=0 time=09:02:36
+KS0     5.9s 1.5B int4 depth=512 rep=0: ttft 3796.1 ms, decode wall 37.88 ms/tok over 24 tokens
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.829 ms/tok      1.44 MB/tok     0.2 GB/s   78.6%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.482 ms/tok      0.27 MB/tok     0.6 GB/s    6.5%
+KS0     5.9s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.358 ms/tok      0.24 MB/tok     0.7 GB/s    4.8%
+KS0     5.9s 1.5B depth=512 rep=0 SPLIT fwd 36.31 | qkv 2.17 core 4.17 o 2.06 | gate+up 16.59 act 0.00 down 5.87 | head 5.16 ms/tok
+CELL 1.5B_K512_r3 arm=B depth=512 load1=5.59 memAvail_GiB=60.0 busy_GHz=4.28 MEM VmHWM_kB=1371600 VmSwap_kB=0 time=09:02:43
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2296.7 ms, decode wall 38.90 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.337 ms/tok      1.44 MB/tok     0.4 GB/s   74.4%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.275 ms/tok      0.27 MB/tok     1.0 GB/s    6.1%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.189 ms/tok      0.24 MB/tok     1.3 GB/s    4.2%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.28 | qkv 2.36 core 4.49 o 2.13 | gate+up 16.97 act 0.00 down 5.92 | head 5.11 ms/tok
+CELL 1.5B_K512_r3 arm=B depth=512 load1=5.38 memAvail_GiB=60.0 busy_GHz=4.30 MEM VmHWM_kB=1367872 VmSwap_kB=0 time=09:02:49
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2305.5 ms, decode wall 38.67 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.351 ms/tok      1.44 MB/tok     0.4 GB/s   74.4%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.279 ms/tok      0.27 MB/tok     1.0 GB/s    6.2%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.184 ms/tok      0.24 MB/tok     1.3 GB/s    4.1%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.06 | qkv 2.24 core 4.33 o 2.08 | gate+up 16.94 act 0.00 down 6.01 | head 5.17 ms/tok
+CELL 1.5B_K512_r3 arm=A depth=512 load1=5.07 memAvail_GiB=60.0 busy_GHz=4.29 MEM VmHWM_kB=1357956 VmSwap_kB=0 time=09:02:57
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3783.5 ms, decode wall 39.62 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.841 ms/tok      1.44 MB/tok     0.2 GB/s   79.1%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.464 ms/tok      0.27 MB/tok     0.6 GB/s    6.3%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.353 ms/tok      0.24 MB/tok     0.7 GB/s    4.8%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 37.97 | qkv 2.39 core 4.48 o 2.18 | gate+up 17.22 act 0.00 down 6.09 | head 5.29 ms/tok
+CELL 0.5B_K512_r4 arm=A depth=512 load1=5.63 memAvail_GiB=60.0 busy_GHz=4.43 MEM VmHWM_kB=609452 VmSwap_kB=0 time=09:03:01
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1303.5 ms, decode wall 15.07 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.690 ms/tok      0.43 MB/tok     0.3 GB/s   66.4%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.144 ms/tok      0.11 MB/tok     0.8 GB/s    5.7%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.113 ms/tok      0.11 MB/tok     1.0 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.45 | qkv 1.02 core 2.40 o 0.82 | gate+up 4.68 act 0.00 down 2.15 | head 3.18 ms/tok
+CELL 0.5B_K512_r4 arm=B depth=512 load1=6.14 memAvail_GiB=60.0 busy_GHz=4.34 MEM VmHWM_kB=611352 VmSwap_kB=0 time=09:03:05
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 917.8 ms, decode wall 15.42 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.040 ms/tok      0.43 MB/tok     0.4 GB/s   58.1%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.096 ms/tok      0.11 MB/tok     1.2 GB/s    5.4%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.070 ms/tok      0.11 MB/tok     1.5 GB/s    3.9%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.78 | qkv 1.06 core 2.45 o 0.81 | gate+up 4.87 act 0.00 down 2.21 | head 3.16 ms/tok
+CELL 0.5B_K512_r4 arm=B depth=512 load1=5.65 memAvail_GiB=60.0 busy_GHz=4.36 MEM VmHWM_kB=611448 VmSwap_kB=0 time=09:03:09
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 917.4 ms, decode wall 15.67 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.032 ms/tok      0.43 MB/tok     0.4 GB/s   57.6%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.089 ms/tok      0.11 MB/tok     1.3 GB/s    5.0%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.078 ms/tok      0.11 MB/tok     1.4 GB/s    4.4%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 15.02 | qkv 1.08 core 2.47 o 0.82 | gate+up 5.04 act 0.00 down 2.29 | head 3.12 ms/tok
+CELL 0.5B_K512_r4 arm=A depth=512 load1=5.19 memAvail_GiB=60.0 busy_GHz=4.44 MEM VmHWM_kB=609416 VmSwap_kB=0 time=09:03:14
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1302.1 ms, decode wall 15.06 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.700 ms/tok      0.43 MB/tok     0.3 GB/s   66.9%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.145 ms/tok      0.11 MB/tok     0.8 GB/s    5.7%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.111 ms/tok      0.11 MB/tok     1.0 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.43 | qkv 1.02 core 2.36 o 0.80 | gate+up 4.78 act 0.00 down 2.17 | head 3.09 ms/tok
+CELL 1.5B_K512_r4 arm=A depth=512 load1=4.78 memAvail_GiB=60.0 busy_GHz=4.32 MEM VmHWM_kB=1359808 VmSwap_kB=0 time=09:03:21
+KS0     5.6s 1.5B int4 depth=512 rep=0: ttft 3559.7 ms, decode wall 32.69 ms/tok over 24 tokens
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.435 ms/tok      1.44 MB/tok     0.3 GB/s   78.2%
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.436 ms/tok      0.27 MB/tok     0.6 GB/s    6.3%
+KS0     5.6s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.340 ms/tok      0.24 MB/tok     0.7 GB/s    4.9%
+KS0     5.6s 1.5B depth=512 rep=0 SPLIT fwd 31.33 | qkv 1.91 core 3.54 o 1.69 | gate+up 13.62 act 0.00 down 5.48 | head 4.78 ms/tok
+CELL 1.5B_K512_r4 arm=B depth=512 load1=4.80 memAvail_GiB=60.0 busy_GHz=4.30 MEM VmHWM_kB=1364216 VmSwap_kB=0 time=09:03:28
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2287.2 ms, decode wall 39.62 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.319 ms/tok      1.44 MB/tok     0.4 GB/s   74.3%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.276 ms/tok      0.27 MB/tok     1.0 GB/s    6.2%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.187 ms/tok      0.24 MB/tok     1.3 GB/s    4.2%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.97 | qkv 2.32 core 4.44 o 2.13 | gate+up 17.45 act 0.00 down 6.06 | head 5.26 ms/tok
+CELL 1.5B_K512_r4 arm=B depth=512 load1=4.81 memAvail_GiB=60.0 busy_GHz=4.31 MEM VmHWM_kB=1368020 VmSwap_kB=0 time=09:03:34
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2296.2 ms, decode wall 40.12 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.330 ms/tok      1.44 MB/tok     0.4 GB/s   74.3%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.282 ms/tok      0.27 MB/tok     1.0 GB/s    6.3%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.187 ms/tok      0.24 MB/tok     1.3 GB/s    4.2%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 38.45 | qkv 2.30 core 4.60 o 2.20 | gate+up 17.93 act 0.00 down 5.94 | head 5.19 ms/tok
+CELL 1.5B_K512_r4 arm=A depth=512 load1=5.03 memAvail_GiB=60.0 busy_GHz=4.26 MEM VmHWM_kB=1361592 VmSwap_kB=0 time=09:03:42
+KS0     5.3s 1.5B int4 depth=512 rep=0: ttft 3317.7 ms, decode wall 31.56 ms/tok over 24 tokens
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     4.992 ms/tok      1.44 MB/tok     0.3 GB/s   77.1%
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.427 ms/tok      0.27 MB/tok     0.6 GB/s    6.6%
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.322 ms/tok      0.24 MB/tok     0.8 GB/s    5.0%
+KS0     5.3s 1.5B depth=512 rep=0 SPLIT fwd 30.25 | qkv 1.89 core 3.41 o 1.66 | gate+up 12.90 act 0.00 down 5.35 | head 4.74 ms/tok
+CELL 0.5B_K512_r5 arm=A depth=512 load1=5.59 memAvail_GiB=60.0 busy_GHz=4.44 MEM VmHWM_kB=611412 VmSwap_kB=0 time=09:03:46
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1298.0 ms, decode wall 15.40 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.700 ms/tok      0.43 MB/tok     0.3 GB/s   67.1%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.138 ms/tok      0.11 MB/tok     0.8 GB/s    5.4%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.112 ms/tok      0.11 MB/tok     1.0 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.76 | qkv 1.04 core 2.49 o 0.80 | gate+up 4.88 act 0.00 down 2.20 | head 3.14 ms/tok
+CELL 0.5B_K512_r5 arm=B depth=512 load1=5.94 memAvail_GiB=60.0 busy_GHz=4.37 MEM VmHWM_kB=611448 VmSwap_kB=0 time=09:03:50
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 910.2 ms, decode wall 14.95 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.026 ms/tok      0.43 MB/tok     0.4 GB/s   57.8%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.089 ms/tok      0.11 MB/tok     1.3 GB/s    5.0%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.073 ms/tok      0.11 MB/tok     1.5 GB/s    4.1%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.33 | qkv 1.02 core 2.37 o 0.78 | gate+up 4.61 act 0.00 down 2.20 | head 3.15 ms/tok
+CELL 0.5B_K512_r5 arm=B depth=512 load1=5.47 memAvail_GiB=60.0 busy_GHz=4.37 MEM VmHWM_kB=611312 VmSwap_kB=0 time=09:03:54
+KS0     1.9s 0.5B int4 depth=512 rep=0: ttft 924.5 ms, decode wall 15.19 ms/tok over 24 tokens
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.038 ms/tok      0.43 MB/tok     0.4 GB/s   57.5%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.102 ms/tok      0.11 MB/tok     1.1 GB/s    5.7%
+KS0     1.9s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.073 ms/tok      0.11 MB/tok     1.5 GB/s    4.1%
+KS0     1.9s 0.5B depth=512 rep=0 SPLIT fwd 14.56 | qkv 1.03 core 2.38 o 0.81 | gate+up 4.79 act 0.00 down 2.19 | head 3.15 ms/tok
+CELL 0.5B_K512_r5 arm=A depth=512 load1=5.03 memAvail_GiB=60.0 busy_GHz=4.43 MEM VmHWM_kB=609396 VmSwap_kB=0 time=09:03:58
+KS0     2.3s 0.5B int4 depth=512 rep=0: ttft 1312.4 ms, decode wall 14.65 ms/tok over 24 tokens
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=ffn          calls     24     1.703 ms/tok      0.43 MB/tok     0.3 GB/s   66.5%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_qkv     calls     24     0.154 ms/tok      0.11 MB/tok     0.7 GB/s    6.0%
+KS0     2.3s 0.5B depth=512 rep=0 prefill op=proj_o       calls     24     0.114 ms/tok      0.11 MB/tok     0.9 GB/s    4.4%
+KS0     2.3s 0.5B depth=512 rep=0 SPLIT fwd 14.04 | qkv 0.99 core 2.33 o 0.78 | gate+up 4.54 act 0.00 down 2.06 | head 3.14 ms/tok
+CELL 1.5B_K512_r5 arm=A depth=512 load1=5.03 memAvail_GiB=60.0 busy_GHz=4.27 MEM VmHWM_kB=1357264 VmSwap_kB=0 time=09:04:05
+KS0     5.3s 1.5B int4 depth=512 rep=0: ttft 3363.3 ms, decode wall 31.84 ms/tok over 24 tokens
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.057 ms/tok      1.44 MB/tok     0.3 GB/s   77.0%
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.436 ms/tok      0.27 MB/tok     0.6 GB/s    6.6%
+KS0     5.3s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.328 ms/tok      0.24 MB/tok     0.7 GB/s    5.0%
+KS0     5.3s 1.5B depth=512 rep=0 SPLIT fwd 30.51 | qkv 1.93 core 3.55 o 1.68 | gate+up 13.09 act 0.00 down 5.25 | head 4.72 ms/tok
+CELL 1.5B_K512_r5 arm=B depth=512 load1=4.84 memAvail_GiB=60.0 busy_GHz=4.24 MEM VmHWM_kB=1370044 VmSwap_kB=0 time=09:04:12
+KS0     4.4s 1.5B int4 depth=512 rep=0: ttft 2297.2 ms, decode wall 38.63 ms/tok over 24 tokens
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     3.324 ms/tok      1.44 MB/tok     0.4 GB/s   74.1%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.284 ms/tok      0.27 MB/tok     0.9 GB/s    6.3%
+KS0     4.4s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.181 ms/tok      0.24 MB/tok     1.3 GB/s    4.0%
+KS0     4.4s 1.5B depth=512 rep=0 SPLIT fwd 37.02 | qkv 2.36 core 4.51 o 2.16 | gate+up 16.39 act 0.00 down 6.11 | head 5.19 ms/tok
+CELL 1.5B_K512_r5 arm=B depth=512 load1=4.94 memAvail_GiB=60.0 busy_GHz=4.26 MEM VmHWM_kB=1374032 VmSwap_kB=0 time=09:04:18
+KS0     4.0s 1.5B int4 depth=512 rep=0: ttft 2117.2 ms, decode wall 31.29 ms/tok over 24 tokens
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     2.974 ms/tok      1.44 MB/tok     0.5 GB/s   72.0%
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.258 ms/tok      0.27 MB/tok     1.0 GB/s    6.2%
+KS0     4.0s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.185 ms/tok      0.24 MB/tok     1.3 GB/s    4.5%
+KS0     4.0s 1.5B depth=512 rep=0 SPLIT fwd 29.99 | qkv 1.92 core 3.45 o 1.62 | gate+up 12.64 act 0.00 down 5.34 | head 4.73 ms/tok
+CELL 1.5B_K512_r5 arm=A depth=512 load1=5.50 memAvail_GiB=60.0 busy_GHz=4.34 MEM VmHWM_kB=1359836 VmSwap_kB=0 time=09:04:26
+KS0     6.0s 1.5B int4 depth=512 rep=0: ttft 3806.1 ms, decode wall 38.45 ms/tok over 24 tokens
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=ffn          calls     28     5.838 ms/tok      1.44 MB/tok     0.2 GB/s   78.5%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_qkv     calls     28     0.481 ms/tok      0.27 MB/tok     0.6 GB/s    6.5%
+KS0     6.0s 1.5B depth=512 rep=0 prefill op=proj_o       calls     28     0.361 ms/tok      0.24 MB/tok     0.7 GB/s    4.9%
+KS0     6.0s 1.5B depth=512 rep=0 SPLIT fwd 36.85 | qkv 2.29 core 4.51 o 2.04 | gate+up 16.50 act 0.00 down 5.95 | head 5.26 ms/tok
+CELL 0.5B_K3900_r1 arm=A depth=3900 load1=5.69 memAvail_GiB=60.0 busy_GHz=4.43 MEM VmHWM_kB=753620 VmSwap_kB=0 time=09:04:48
+KS0    20.2s 0.5B int4 depth=3900 rep=0: ttft 19439.5 ms, decode wall 21.92 ms/tok over 8 tokens
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=ffn          calls     48     1.660 ms/tok      0.18 MB/tok     0.1 GB/s   33.3%
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=proj_qkv     calls     48     0.148 ms/tok      0.09 MB/tok     0.6 GB/s    3.0%
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=proj_o       calls     48     0.109 ms/tok      0.09 MB/tok     0.8 GB/s    2.2%
+KS0    20.2s 0.5B depth=3900 rep=0 SPLIT fwd 19.19 | qkv 0.97 core 8.88 o 0.68 | gate+up 3.77 act 0.00 down 1.73 | head 2.94 ms/tok
+CELL 0.5B_K3900_r1 arm=B depth=3900 load1=5.67 memAvail_GiB=60.1 busy_GHz=4.49 MEM VmHWM_kB=758664 VmSwap_kB=0 time=09:05:07
+KS0    17.1s 0.5B int4 depth=3900 rep=0: ttft 16392.3 ms, decode wall 22.14 ms/tok over 8 tokens
+KS0    17.1s 0.5B depth=3900 rep=0 prefill op=ffn          calls     48     1.010 ms/tok      0.18 MB/tok     0.2 GB/s   24.0%
+KS0    17.1s 0.5B depth=3900 rep=0 prefill op=proj_qkv     calls     48     0.087 ms/tok      0.09 MB/tok     1.1 GB/s    2.1%
+KS0    17.1s 0.5B depth=3900 rep=0 prefill op=proj_o       calls     48     0.062 ms/tok      0.09 MB/tok     1.5 GB/s    1.5%
+KS0    17.1s 0.5B depth=3900 rep=0 SPLIT fwd 19.38 | qkv 0.98 core 9.02 o 0.71 | gate+up 3.66 act 0.00 down 1.69 | head 3.08 ms/tok
+CELL 0.5B_K3900_r1 arm=B depth=3900 load1=6.48 memAvail_GiB=60.1 busy_GHz=4.49 MEM VmHWM_kB=756156 VmSwap_kB=0 time=09:05:27
+KS0    17.2s 0.5B int4 depth=3900 rep=0: ttft 16390.6 ms, decode wall 22.26 ms/tok over 8 tokens
+KS0    17.2s 0.5B depth=3900 rep=0 prefill op=ffn          calls     48     1.010 ms/tok      0.18 MB/tok     0.2 GB/s   24.0%
+KS0    17.2s 0.5B depth=3900 rep=0 prefill op=proj_qkv     calls     48     0.086 ms/tok      0.09 MB/tok     1.1 GB/s    2.0%
+KS0    17.2s 0.5B depth=3900 rep=0 prefill op=proj_o       calls     48     0.062 ms/tok      0.09 MB/tok     1.5 GB/s    1.5%
+KS0    17.2s 0.5B depth=3900 rep=0 SPLIT fwd 19.49 | qkv 0.98 core 8.87 o 0.72 | gate+up 3.84 act 0.00 down 1.75 | head 3.11 ms/tok
+CELL 0.5B_K3900_r1 arm=A depth=3900 load1=5.96 memAvail_GiB=60.1 busy_GHz=4.33 MEM VmHWM_kB=752096 VmSwap_kB=0 time=09:05:49
+KS0    20.2s 0.5B int4 depth=3900 rep=0: ttft 19398.3 ms, decode wall 21.96 ms/tok over 8 tokens
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=ffn          calls     48     1.564 ms/tok      0.18 MB/tok     0.1 GB/s   31.5%
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=proj_qkv     calls     48     0.138 ms/tok      0.09 MB/tok     0.7 GB/s    2.8%
+KS0    20.2s 0.5B depth=3900 rep=0 prefill op=proj_o       calls     48     0.104 ms/tok      0.09 MB/tok     0.9 GB/s    2.1%
+KS0    20.2s 0.5B depth=3900 rep=0 SPLIT fwd 19.23 | qkv 0.94 core 8.67 o 0.68 | gate+up 3.92 act 0.00 down 1.77 | head 3.03 ms/tok
+CELL 1.5B_K3900_r1 arm=A depth=3900 load1=5.90 memAvail_GiB=60.1 busy_GHz=4.34 MEM VmHWM_kB=1721676 VmSwap_kB=0 time=09:06:30
+KS0    38.9s 1.5B int4 depth=3900 rep=0: ttft 37249.3 ms, decode wall 51.11 ms/tok over 8 tokens
+KS0    38.9s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     5.663 ms/tok      0.51 MB/tok     0.1 GB/s   59.3%
+KS0    38.9s 1.5B depth=3900 rep=0 prefill op=proj_qkv     calls     56     0.447 ms/tok      0.20 MB/tok     0.4 GB/s    4.7%
+KS0    38.9s 1.5B depth=3900 rep=0 prefill op=proj_o       calls     56     0.325 ms/tok      0.19 MB/tok     0.6 GB/s    3.4%
+KS0    38.9s 1.5B depth=3900 rep=0 SPLIT fwd 44.73 | qkv 1.76 core 18.83 o 1.33 | gate+up 11.95 act 0.00 down 5.46 | head 5.06 ms/tok
+CELL 1.5B_K3900_r1 arm=B depth=3900 load1=6.87 memAvail_GiB=60.1 busy_GHz=4.36 MEM VmHWM_kB=1718156 VmSwap_kB=0 time=09:07:00
+KS0    27.6s 1.5B int4 depth=3900 rep=0: ttft 26071.6 ms, decode wall 51.43 ms/tok over 8 tokens
+KS0    27.6s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     3.280 ms/tok      0.51 MB/tok     0.2 GB/s   49.1%
+KS0    27.6s 1.5B depth=3900 rep=0 prefill op=proj_qkv     calls     56     0.254 ms/tok      0.20 MB/tok     0.8 GB/s    3.8%
+KS0    27.6s 1.5B depth=3900 rep=0 prefill op=proj_o       calls     56     0.177 ms/tok      0.19 MB/tok     1.1 GB/s    2.6%
+KS0    27.6s 1.5B depth=3900 rep=0 SPLIT fwd 45.01 | qkv 1.85 core 18.61 o 1.43 | gate+up 12.07 act 0.00 down 5.49 | head 5.24 ms/tok
+CELL 1.5B_K3900_r1 arm=B depth=3900 load1=6.98 memAvail_GiB=60.0 busy_GHz=4.36 MEM VmHWM_kB=1712656 VmSwap_kB=0 time=09:07:29
+KS0    27.7s 1.5B int4 depth=3900 rep=0: ttft 26144.0 ms, decode wall 51.42 ms/tok over 8 tokens
+KS0    27.7s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     3.289 ms/tok      0.51 MB/tok     0.2 GB/s   49.1%
+KS0    27.7s 1.5B depth=3900 rep=0 prefill op=proj_qkv     calls     56     0.255 ms/tok      0.20 MB/tok     0.8 GB/s    3.8%
+KS0    27.7s 1.5B depth=3900 rep=0 prefill op=proj_o       calls     56     0.179 ms/tok      0.19 MB/tok     1.1 GB/s    2.7%
+KS0    27.7s 1.5B depth=3900 rep=0 SPLIT fwd 45.00 | qkv 1.79 core 18.53 o 1.31 | gate+up 12.33 act 0.00 down 5.46 | head 5.24 ms/tok
+CELL 1.5B_K3900_r1 arm=A depth=3900 load1=7.25 memAvail_GiB=60.0 busy_GHz=4.24 MEM VmHWM_kB=1726400 VmSwap_kB=0 time=09:08:08
+KS0    37.0s 1.5B int4 depth=3900 rep=0: ttft 35366.1 ms, decode wall 51.67 ms/tok over 8 tokens
+KS0    37.0s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56     5.140 ms/tok      0.51 MB/tok     0.1 GB/s   56.7%
+KS0    37.0s 1.5B depth=3900 rep=0 prefill op=proj_qkv     calls     56     0.440 ms/tok      0.20 MB/tok     0.4 GB/s    4.9%
+KS0    37.0s 1.5B depth=3900 rep=0 prefill op=proj_o       calls     56     0.307 ms/tok      0.19 MB/tok     0.6 GB/s    3.4%
+KS0    37.0s 1.5B depth=3900 rep=0 SPLIT fwd 45.22 | qkv 1.73 core 19.00 o 1.38 | gate+up 12.01 act 0.00 down 5.44 | head 5.32 ms/tok
+AB end 2026-12-03 09:08:08 PST
