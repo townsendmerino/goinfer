@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
@@ -16,8 +17,8 @@ import (
 
 // TestPagedFence_bitExactAndNotStale is the fence's gate (M-11 / C-B03, paged_fence.go): on the tiny Gemma 4 MoE as a
 // metal .giw paged at 3 slots, every logit of 8 positions equals every-expert-resident with the fence on and off; with
-// it on, every boundary was fenced (no 50 ms fallback), and with pagedFenceCheckForTest no mirrored route (nor guess,
-// with the prefetch on) differed from the router's own buffer.
+// it on, every boundary was fenced (no fallback), and with pagedFenceCheckForTest no mirrored route (nor guess, with
+// the prefetch on) differed from the router's own buffer.
 func TestPagedFence_bitExactAndNotStale(t *testing.T) {
 	const ckpt = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
@@ -44,6 +45,14 @@ func TestPagedFence_bitExactAndNotStale(t *testing.T) {
 		defer m.Close()
 		mr := m.ResidentForwardForTest().(*metalResident)
 		mr.Reset()
+		if mr.r.g4moe != nil && mr.r.g4moe.fence != nil {
+			if got := mr.r.g4moe.fence.timeout; got != pagedFenceDefaultTimeout {
+				t.Fatalf("default fence timeout = %s, want %s", got, pagedFenceDefaultTimeout)
+			}
+			// Give the spin headroom above brief macOS GPU scheduling stalls; this test gates bit-exactness and
+			// staleness, not the 50 ms production fallback bound.
+			mr.r.g4moe.fence.timeout = 500 * time.Millisecond
+		}
 		for i, tok := range twoGeomPrompt {
 			l, err := mr.Forward(m.EmbedResidentForTest(tok), i)
 			if err != nil {
