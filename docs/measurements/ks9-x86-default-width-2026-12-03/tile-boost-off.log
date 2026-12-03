@@ -1,0 +1,39 @@
+STATE 2026-12-03T10:47:10-08:00 boost=0 profile=balanced governor=powersave min=1740528 max=3301000 epp= 32 balance_performance
+CELL b01-small32 start=2026-12-03T10:47:12-08:00 idle=99.9 loads=0.16 0.04 0.05 
+DONE b01-small32 rc=0 358.5 GMAC/s 
+b01-small32        busy GHz median 3.27 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 108 max 108 | Tctl max 54.9
+CELL b02-small32 start=2026-12-03T10:47:18-08:00 idle=99.8 loads=0.15 0.04 0.05 
+DONE b02-small32 rc=0 356.2 GMAC/s 
+b02-small32        busy GHz median 3.28 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 107 max 107 | Tctl max 56.1
+CELL b03-small32 start=2026-12-03T10:47:23-08:00 idle=99.5 loads=0.13 0.04 0.05 
+DONE b03-small32 rc=0 360.0 GMAC/s 
+b03-small32        busy GHz median 3.27 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 107 max 107 | Tctl max 56.8
+CELL b04-small32 start=2026-12-03T10:47:28-08:00 idle=99.3 loads=0.20 0.06 0.06 
+DONE b04-small32 rc=0 358.5 GMAC/s 
+b04-small32        busy GHz median 3.28 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 108 max 108 | Tctl max 57.1
+CELL b05-small32 start=2026-12-03T10:47:34-08:00 idle=99.8 loads=0.19 0.06 0.06 
+DONE b05-small32 rc=0 359.8 GMAC/s 
+b05-small32        busy GHz median 3.27 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 107 max 108 | Tctl max 57.6
+CELL b06-small32 start=2026-12-03T10:47:39-08:00 idle=99.7 loads=0.25 0.07 0.06 
+DONE b06-small32 rc=0 357.8 GMAC/s 
+b06-small32        busy GHz median 3.28 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 107 max 107 | Tctl max 58.0
+CELL b07-small32 start=2026-12-03T10:47:44-08:00 idle=99.9 loads=2.79 0.60 0.23 
+DONE b07-small32 rc=0 356.4 GMAC/s 
+b07-small32        busy GHz median 3.28 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 108 max 108 | Tctl max 58.2
+CELL b08-small32 start=2026-12-03T10:47:49-08:00 idle=99.8 loads=5.13 1.13 0.40 
+DONE b08-small32 rc=0 358.5 GMAC/s 
+b08-small32        busy GHz median 3.27 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 106 max 107 | Tctl max 58.6
+CELL b09-small32 start=2026-12-03T10:47:55-08:00 idle=99.8 loads=7.29 1.64 0.57 
+DONE b09-small32 rc=0 359.1 GMAC/s 
+b09-small32        busy GHz median 3.27 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 107 max 108 | Tctl max 58.8
+CELL b10-small32 start=2026-12-03T10:48:00-08:00 idle=99.9 loads=9.27 2.14 0.74 
+DONE b10-small32 rc=0 359.7 GMAC/s 
+b10-small32        busy GHz median 3.28 (min 3.27 max 3.28) unhalted 32.2 | pkg W median 108 max 108 | Tctl max 59.0
+CELL b11-prefill32 start=2026-12-03T10:48:05-08:00 idle=99.9 loads=11.09 2.64 0.91 
+DONE b11-prefill32 rc=0 ttft_ms=5553.5 ttft_ms=5518.6 ttft_ms=5570.1 
+b11-prefill32      busy GHz median 3.21 (min 2.98 max 3.27) unhalted 12.2 | pkg W median 71 max 77 | Tctl max 56.0
+CELL b12-prefill32 start=2026-12-03T10:48:26-08:00 idle=99.9 loads=14.61 4.04 1.41 
+DONE b12-prefill32 rc=0 ttft_ms=5540.1 ttft_ms=5555.9 ttft_ms=5557.8 
+b12-prefill32      busy GHz median 3.19 (min 3.08 max 3.27) unhalted 12.1 | pkg W median 71 max 76 | Tctl max 52.2
+STATE 2026-12-03T10:48:45-08:00 boost=0 profile=balanced governor=powersave min=1740528 max=3301000 epp= 32 balance_performance
+BOOST-off END

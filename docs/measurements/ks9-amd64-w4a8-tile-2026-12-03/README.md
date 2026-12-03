@@ -1,5 +1,8 @@
 # W4A8 amd64 prefill tile with shared int16 unpack and L2 panels (2026-12-03)
 
+> Timed at 12 workers only. At the default width (32 on this CPU) the result depends on whether the clock holds:
+> `docs/measurements/ks9-x86-default-width-2026-12-03`.
+
 Evidence for bumping `aikit` from `v1.85.0` to `v1.86.0` (`townsendmerino/aikit#101`, `3efa88c`): on `amd64`, the canonical W4A8 `M >= 4` prefill tile (`w4a8TileRows`) now sweeps activation rows in `128 KB` L2-resident panels (`w4a8TileRowsPanel`), unpacks each canonical `int4` weight row once per panel pass into pooled `int16` scratch (`unpackW4A8RowI16AVX2`), and widens activation rows straight from memory via `VPMOVSXBW m128 -> YMM` (`dotW4A8Tile4RowW16AVX2`). Every output preserves `dotW4A8FoldAVX2`'s exact per-group `int32` product, `float32` scale FMA and horizontal epilogue reduction order, so results are bit-identical by construction.
 
 ## Provenance

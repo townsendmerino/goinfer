@@ -1,5 +1,8 @@
 # Batched CPU activation fan-out on amd64 (2026-12-03)
 
+> Timed at 12 workers only. At the default width (32 on this CPU) the result depends on whether the clock holds:
+> `docs/measurements/ks9-x86-default-width-2026-12-03`.
+
 Evidence for enabling `cpuengine.ActivationFanoutEnabled` on non-`arm64` platforms with `activationFanoutThreshold = 65536` (`internal/runtime/cpuengine/cpu_tuning_other.go:ActivationFanoutEnabled`, `internal/runtime/cpuengine/mlp.go:parallelElementwise`). Single-token MLP decode (`M = 1`, where intermediate widths are below 65,536) stays on the serial loop measured in `docs/measurements/cpu-decode-attribution-2026-09-22-linux.md`, while batched prefill activations (`M * inter >= 65536`) and large-vocabulary logit softcap (`internal/runtime/cpuengine/model_forward.go:SoftcapParallel`) fan out across `cpuengine.MaxAttnWorkers` (6) contiguous shards in place. Outputs are bit-identical by construction (disjoint elementwise writes, no shared reduction).
 
 ## Provenance
