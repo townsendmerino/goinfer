@@ -290,9 +290,12 @@ func TestSamplingThroughputGate(t *testing.T) {
 		t.Skip("throughput gate: skipped under -race (the detector distorts wall clock; ci.yml runs " +
 			"this test without -race on every push)")
 	}
-	// Serial readings on x86 (2026-12-01, five interleaved rounds): healthy 1.33-1.35x at 152k and 1.75-1.76x at 262k;
-	// the full-vocab sort 24-26x. The bar sits twice the highest healthy reading, and the full sort is checked against it
-	// on every run, so a bar that stops seeing the regression it exists for fails too.
+	// The bar sits about twice the highest healthy serial reading, and the full sort is checked against it on every run, so a bar
+	// that stops seeing the regression it exists for fails too. Serial means the gate does not see the parallel path: lost
+	// parallelism or dispatch overhead there can pass. The synthetic logits overstate top_p's cost (randLogits is
+	// near-Gaussian, so a 0.95 nucleus keeps a huge candidate set where real peaked logits keep a handful), so the ratio
+	// says nothing about end-to-end speed. Readings, and what is unmeasured: docs/code-notes/decoder.md,
+	// "TestSamplingThroughputGate.bound".
 	const factor = 3.5
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	for _, V := range []int{152064, 262144} {
@@ -316,13 +319,15 @@ func TestSamplingThroughputGate(t *testing.T) {
 // testing.Benchmark's NsPerOp is a mean, and a mean tracks scheduling jitter upward, so the minimum is the least
 // contaminated reading. Each arm still takes its own ~1 s window, so a burst shorter than a round can land on one arm;
 // interleaving with best-of-three means such a burst must hit the same arm in every round to move its reading.
-// The production arm is run once first and must draw without error: a sampler that failed early would time as fast.
 func serialGateArms(t *testing.T, logits []float32) (base, topp, full int64) {
 	legacy := NewSampler(SamplingParams{Temperature: 0.8})
 	filtered := NewSampler(SamplingParams{Temperature: 0.8, TopP: 0.95})
 	rng := rand.New(rand.NewSource(2))
-	if _, err := filtered.SampleWithInfo(logits); err != nil {
-		t.Fatalf("temp+top_p draw: %v", err)
+	// The production arm draws once first and must give a token of the vocabulary without an error: a draw that
+	// failed early would time too fast and pull the gated ratio down. The two reference arms have no failure path
+	// (each falls back to a valid id), so they are not checked. Only this first draw is checked; the timed ones are not.
+	if info, err := filtered.SampleWithInfo(logits); err != nil || info.ID < 0 || info.ID >= len(logits) {
+		t.Fatalf("temp+top_p draw: %+v, %v", info, err)
 	}
 	arms := []func(){
 		func() { _ = legacy.sampleChunked(logits, 0.8, legacy.rng.Float64()) },
