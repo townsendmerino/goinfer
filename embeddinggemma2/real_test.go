@@ -153,7 +153,7 @@ func TestReal_truncate(t *testing.T) {
 	}
 }
 
-// TestReal_truncateKeepsTextAfterEveryPrompt: on the real tokenizer, each of the checkpoint's 11 task prompts ends in a space
+// TestReal_truncateKeepsTextAfterEveryPrompt: on the real tokenizer, each of the checkpoint's 20 task names (8 prompt texts) ends in a space
 // that merges into the text's first word, so the joint encoding shares all but the prompt's last id; the smallest limit that
 // keeps the prompt and one text token cuts to exactly that, and one less is refused.
 func TestReal_truncateKeepsTextAfterEveryPrompt(t *testing.T) {
@@ -167,8 +167,13 @@ func TestReal_truncateKeepsTextAfterEveryPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := strings.Repeat("A regulator can only absorb as much variety as it has. ", 40)
-	if n := len(e.PromptNames()); n != 11 {
-		t.Fatalf("%d task prompts, want the checkpoint's 11", n)
+	texts := map[string]bool{}
+	for _, name := range e.PromptNames() {
+		p, _ := e.PromptText(name)
+		texts[p] = true
+	}
+	if len(e.PromptNames()) != 20 || len(texts) != 8 {
+		t.Fatalf("%d task names over %d prompt texts, want the checkpoint's 20 over 8", len(e.PromptNames()), len(texts))
 	}
 	for _, name := range e.PromptNames() {
 		p, _ := e.PromptText(name)
