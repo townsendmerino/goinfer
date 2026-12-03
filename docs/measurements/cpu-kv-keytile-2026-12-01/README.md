@@ -249,3 +249,22 @@ reproduced the gap at 3,900 tokens. Peak RSS of one Phi-3 prefill there:
 **Cost:** about 20 minutes.
 
 **The decode re-run** registered above runs on this head or later instead of the one it was registered at; nothing else in it changes.
+
+## P3b, read 2026-12-02 16:18 PST: PASS, and the decode re-run is held
+
+**The run.** Ryzen 9 5900XT, exclusive lock, binary at `c0654e4b9` with aikit `a2d1992`, 4 cells, none void. The seven `TestKVKeyTile_`
+tests pass on the machine first.
+
+| arm | peak RSS of its two cells | median |
+|---|---|---|
+| rows | 5.832 / 5.837 GB | 5.835 GB |
+| tiled | 5.833 / 5.834 GB | 5.834 GB |
+
+**Tiled ÷ rows 0.9998** (bar: at most 1.01; P3 read 1.23). The tiled K holds no extra memory in a prefill. One block reads no speed.
+
+**The decode re-run has not started.** The machine's CPU clock was found to fall to about 0.77 GHz on all cores in some runs with 24 or
+32 busy threads, for a cause not yet known. The re-run waits for a steady clock. Its registration stands.
+
+**The timings above were taken on the same machine without the clock recorded.** The arms were interleaved and the A/A control of the
+decode session read 0.9996, so a large effect on the decode medians is unlikely, but nothing read here rules out a partial one. The
+prefill cells use more threads and spread more (P1 0.902 to 1.077). Memory readings and bit-identity do not depend on the clock.
