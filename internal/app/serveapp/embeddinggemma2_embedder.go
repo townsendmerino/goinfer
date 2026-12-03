@@ -12,6 +12,25 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
 )
 
+// The EmbeddingGemma 2 encoder implements truncatingTaskEmbedder. That a request's truncate reaches it also needs
+// loadEmbeddingGemma2 to store the encoder itself in s.embed, unwrapped; this line does not check that.
+var _ truncatingTaskEmbedder = (*embeddinggemma2.Encoder)(nil)
+
+// embedFlagsErr refuses -embed-max-tokens without -embed-model, or out of EmbeddingGemma 2's range, before any model loads.
+// Whether the model takes the flag at all is loadEncoder's check, once the model's path is resolved.
+func embedFlagsErr(cfg config) error {
+	if cfg.embedMaxTokens == 0 {
+		return nil
+	}
+	if cfg.embedPath == "" {
+		return fmt.Errorf("-embed-max-tokens limits the embedding model's inputs: it needs -embed-model")
+	}
+	if cfg.embedMaxTokens < 3 || cfg.embedMaxTokens > embeddinggemma2.MaxTokens {
+		return fmt.Errorf("-embed-max-tokens %d: a text input's limit is 3 to %d", cfg.embedMaxTokens, embeddinggemma2.MaxTokens)
+	}
+	return nil
+}
+
 var (
 	isEmbeddingGemma2 = embedders.IsEmbeddingGemma2
 	chooseEG2Device   = embedders.ChooseEG2Device

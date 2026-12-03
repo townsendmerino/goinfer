@@ -553,6 +553,9 @@ func printServing(srv *server, cfg config, addr *string, authKey string, useTLS 
 // template, and KV sessions) and/or an encoder (with its tokenizer for token
 // counting). At least one must be configured.
 func newServer(cfg config) (*server, error) {
+	if err := embedFlagsErr(cfg); err != nil { // before any model loads
+		return nil, err
+	}
 	if cfg.unloadDrainWait <= 0 {
 		cfg.unloadDrainWait = 5 * time.Second // floor; the flag defaults here too. ?wait=false is the per-request path to an immediate 202.
 	}
@@ -609,9 +612,6 @@ func newServer(cfg config) (*server, error) {
 	}
 	if err := s.loadAdapters(cfg); err != nil {
 		return nil, err
-	}
-	if cfg.embedMaxTokens != 0 && cfg.embedPath == "" {
-		return nil, fmt.Errorf("-embed-max-tokens limits the embedding model's inputs: it needs -embed-model")
 	}
 	if cfg.embedPath != "" {
 		// An hf: reference is fetched (or found in the cache) first: hf:<repo>:safetensors as an encoder checkpoint, checked

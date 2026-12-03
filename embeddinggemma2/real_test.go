@@ -152,3 +152,56 @@ func TestReal_truncate(t *testing.T) {
 		t.Errorf("count %d, cosine with the cut ids' vector %.6f", counts[0], dot)
 	}
 }
+
+// TestReal_truncateKeepsTextAfterEveryPrompt: on the real tokenizer, each of the checkpoint's 20 task names (8 prompt texts) ends in a space
+// that merges into the text's first word, so the joint encoding shares all but the prompt's last id; the smallest limit that
+// keeps the prompt and one text token cuts to exactly that, and one less is refused.
+func TestReal_truncateKeepsTextAfterEveryPrompt(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	dir := os.Getenv("GOINFER_EG2_DIR")
+	if dir == "" {
+		dir = filepath.Join(home, "models", "embeddinggemma-2")
+	}
+	e, err := LoadEncoder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Repeat("A regulator can only absorb as much variety as it has. ", 40)
+	texts := map[string]bool{}
+	for _, name := range e.PromptNames() {
+		p, _ := e.PromptText(name)
+		texts[p] = true
+	}
+	if len(e.PromptNames()) != 20 || len(texts) != 8 {
+		t.Fatalf("%d task names over %d prompt texts, want the checkpoint's 20 over 8", len(e.PromptNames()), len(texts))
+	}
+	for _, name := range e.PromptNames() {
+		p, _ := e.PromptText(name)
+		joint, err := e.tok.Encode(p+text, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		alone, err := e.tok.Encode(p, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keep := promptPrefix(joint, alone)
+		t.Logf("%-22s prompt %d ids alone, %d shared with the joint encoding", name, len(alone), keep)
+		if keep != len(alone)-1 || keep < 1 {
+			t.Fatalf("%s: the joint encoding shares %d of the prompt's %d ids; want all but the last (its space merges)", name, keep, len(alone))
+		}
+		if err := e.SetMaxTokens(keep + 3); err != nil {
+			t.Fatal(err)
+		}
+		cut, err := e.TokenizeTruncated(text, name)
+		if err != nil || len(cut) != keep+3 || cut[keep+1] != joint[keep] {
+			t.Errorf("%s: a limit of %d: %d ids, %v; want the prompt and the text's first id", name, keep+3, len(cut), err)
+		}
+		if err := e.SetMaxTokens(keep + 2); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.TokenizeTruncated(text, name); err == nil {
+			t.Errorf("%s: a limit of %d kept no text and was not refused", name, keep+2)
+		}
+	}
+}
