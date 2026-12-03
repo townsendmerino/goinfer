@@ -17,6 +17,10 @@ var DecodeAttnOneHeadPerWorker = false
 // record for what to look at.
 var ActivationFanoutEnabled = true
 
+// activationFanoutThreshold gates parallelElementwise's fan-out: below 8192 elements the
+// goroutine-wake stagger costs more than a short shard's work, so the range runs serially.
+const activationFanoutThreshold = 8192
+
 // FusedGateUpDefault the fused gate+up+SwiGLU fork/join (cpu_gateup_fused.go) was measured only on
 // the amd64 Ryzen box. Off here until the Mac measures it — its weights are usually row4-repacked
 // (which the fused path declines anyway), but an mmap'd .giw is canonical and would otherwise turn

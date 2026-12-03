@@ -1,9 +1,12 @@
 package cpuengine
 
 import (
+	"cmp"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
+	"sync"
 	"testing"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
@@ -59,6 +62,83 @@ func TestActivateRows_siluIsSiLUTimesUp(t *testing.T) {
 		for i := range want {
 			if math.Float32bits(gate[i]) != math.Float32bits(want[i]) {
 				t.Fatalf("n=%d i=%d: got %v, want %v", n, i, gate[i], want[i])
+			}
+		}
+	}
+}
+
+// TestParallelElementwise_prefillThreshold gates the platform activation fan-out contract:
+// ActivationFanoutEnabled is on, single-token MLP decode below activationFanoutThreshold stays
+// serial (including 1.5B/7B/70B decode sizes up to 32k on non-arm64), prefill-sized work (>= 65536)
+// splits into activationFanoutWorkers contiguous shards, and activateRows is bit-identical across
+// all three gated activations with the fan-out toggled.
+func TestParallelElementwise_prefillThreshold(t *testing.T) {
+	if !ActivationFanoutEnabled {
+		t.Fatalf("ActivationFanoutEnabled = false on %s; want true so prefill activations fan out", runtime.GOARCH)
+	}
+
+	type span struct{ lo, hi int }
+	collect := func(n int) []span {
+		var mu sync.Mutex
+		var got []span
+		parallelElementwise(n, func(lo, hi int) {
+			mu.Lock()
+			got = append(got, span{lo, hi})
+			mu.Unlock()
+		})
+		slices.SortFunc(got, func(a, b span) int { return cmp.Compare(a.lo, b.lo) })
+		return got
+	}
+
+	serialSizes := []int{4864, activationFanoutThreshold - 1}
+	if runtime.GOARCH != "arm64" {
+		serialSizes = append(serialSizes, 8960, 18944, 29568)
+	}
+	for _, n := range serialSizes {
+		got := collect(n)
+		if len(got) != 1 || got[0] != (span{0, n}) {
+			t.Fatalf("n=%d (< threshold %d): got shards %v, want single [0,%d)", n, activationFanoutThreshold, got, n)
+		}
+	}
+
+	for _, n := range []int{65536, 512 * 8960} {
+		got := collect(n)
+		if len(got) != activationFanoutWorkers {
+			t.Fatalf("n=%d: got %d shards %v, want %d", n, len(got), got, activationFanoutWorkers)
+		}
+		pos := 0
+		for _, s := range got {
+			if s.lo != pos || s.hi <= s.lo {
+				t.Fatalf("n=%d: non-contiguous shards %v", n, got)
+			}
+			pos = s.hi
+		}
+		if pos != n {
+			t.Fatalf("n=%d: shards end at %d", n, pos)
+		}
+	}
+
+	r := rand.New(rand.NewPCG(7, 13))
+	const n = 8 * 8960 // 71,680 >= 65,536: fans out on every architecture
+	baseGate, up := make([]float32, n), make([]float32, n)
+	for i := range baseGate {
+		baseGate[i], up[i] = float32(r.NormFloat64()*4), float32(r.NormFloat64())
+	}
+	orig := ActivationFanoutEnabled
+	defer func() { ActivationFanoutEnabled = orig }()
+	for _, act := range []darch.ActKind{darch.ActSiLU, darch.ActGeluTanh, darch.ActGelu} {
+		serial, parallel := slices.Clone(baseGate), slices.Clone(baseGate)
+		ActivationFanoutEnabled = false
+		if err := activateRows(act, serial, up); err != nil {
+			t.Fatal(err)
+		}
+		ActivationFanoutEnabled = true
+		if err := activateRows(act, parallel, up); err != nil {
+			t.Fatal(err)
+		}
+		for i := range serial {
+			if math.Float32bits(parallel[i]) != math.Float32bits(serial[i]) {
+				t.Fatalf("act=%v i=%d: parallel=%v != serial=%v", act, i, parallel[i], serial[i])
 			}
 		}
 	}

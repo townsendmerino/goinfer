@@ -14,7 +14,7 @@
     "internal/runtime/wbuild/gguf_build_gptoss.go",
     "decoder/config/config_gptoss.go"
   ],
-  "deps_hash": "sha256:5b085309ad2608ad603a6e9893e989d71899c1e25edb53a0b54c1d27585ab3bb",
+  "deps_hash": "sha256:b787dbaaa814c04fb515f662ae32d38f5a28dfa88977f97eab1ac1956e9dfa9a",
   "status": "validated",
   "validated_at": "960ef65a7",
   "date": "2026-10-26",
