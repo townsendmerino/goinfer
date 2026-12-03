@@ -7,31 +7,40 @@ import (
 )
 
 // TestFitIDs: an input within the limit is wrapped in <bos> and <eos> unchanged; over it, it is refused naming the
-// limit, or with truncate cut to exactly the limit, the first ids kept and <eos> last.
+// limit, or with truncate cut to exactly the limit, the first ids kept and <eos> last. A cut that would keep only the
+// task prompt is refused.
 func TestFitIDs(t *testing.T) {
 	const bos, eos = 2, 1
 	ids := []int{10, 11, 12, 13, 14}
-	got, err := fitIDs(ids, bos, eos, 7, false)
+	got, err := fitIDs(ids, 0, bos, eos, 7, false)
 	if err != nil || !slices.Equal(got, []int{2, 10, 11, 12, 13, 14, 1}) {
 		t.Errorf("at the limit: %v, %v", got, err)
 	}
-	if _, err := fitIDs(ids, bos, eos, 6, false); err == nil || !strings.Contains(err.Error(), "7 tokens, over this encoder's 6-token limit") {
+	if _, err := fitIDs(ids, 0, bos, eos, 6, false); err == nil || !strings.Contains(err.Error(), "7 tokens, over this encoder's 6-token limit") {
 		t.Errorf("over a lowered limit: %v", err)
 	}
 	long := make([]int, MaxTokens)
-	if _, err := fitIDs(long, bos, eos, MaxTokens, false); err == nil || !strings.Contains(err.Error(), "over the model's 8192-token context") {
+	if _, err := fitIDs(long, 0, bos, eos, MaxTokens, false); err == nil || !strings.Contains(err.Error(), "over the model's 8192-token context") {
 		t.Errorf("over the model's context: %v", err)
 	}
-	got, err = fitIDs(ids, bos, eos, 4, true)
+	got, err = fitIDs(ids, 0, bos, eos, 4, true)
 	if err != nil || !slices.Equal(got, []int{2, 10, 11, 1}) {
 		t.Errorf("cut to 4: %v, %v", got, err)
 	}
-	got, err = fitIDs(long, bos, eos, MaxTokens, true)
+	got, err = fitIDs(long, 0, bos, eos, MaxTokens, true)
 	if err != nil || len(got) != MaxTokens || got[0] != bos || got[len(got)-1] != eos {
 		t.Errorf("cut to the model's context: %d ids, %v", len(got), err)
 	}
-	if got, err := fitIDs(ids, bos, eos, 100, true); err != nil || len(got) != 7 {
+	if got, err := fitIDs(ids, 0, bos, eos, 100, true); err != nil || len(got) != 7 {
 		t.Errorf("truncate within the limit cuts nothing: %v, %v", got, err)
+	}
+	// ids 10 and 11 are the prompt: a limit of 5 keeps them and one id of the text, a limit of 4 none.
+	got, err = fitIDs(ids, 2, bos, eos, 5, true)
+	if err != nil || !slices.Equal(got, []int{2, 10, 11, 12, 1}) {
+		t.Errorf("cut to the prompt and one text id: %v, %v", got, err)
+	}
+	if got, err := fitIDs(ids, 2, bos, eos, 4, true); err == nil || !strings.Contains(err.Error(), "keep none of the text after the 2-token task prompt") {
+		t.Errorf("a cut to the prompt alone: %v, %v", got, err)
 	}
 }
 

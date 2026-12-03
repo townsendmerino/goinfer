@@ -134,17 +134,28 @@ func (e *Encoder) tokenize(text, prompt string, truncate bool) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fitIDs(ids, e.bos, e.eos, e.TokenLimit(), truncate)
+	var promptIDs []int
+	if truncate && p != "" {
+		if promptIDs, err = e.tok.Encode(p, false); err != nil {
+			return nil, err
+		}
+	}
+	return fitIDs(ids, len(promptIDs), e.bos, e.eos, e.TokenLimit(), truncate)
 }
 
 // fitIDs wraps a text's ids in bos and eos within limit tokens: cut to limit when truncate, else refused when over.
-func fitIDs(ids []int, bos, eos, limit int, truncate bool) ([]int, error) {
+// The first prompt ids are the task prompt's: a cut keeps them and at least one id of the text after them, or the
+// input is refused, since a cut that left only the prompt would embed every long input as the same vector.
+func fitIDs(ids []int, prompt, bos, eos, limit int, truncate bool) ([]int, error) {
 	if n := len(ids) + 2; n > limit {
 		if !truncate {
 			if limit == MaxTokens {
 				return nil, fmt.Errorf("input is %d tokens, over the model's %d-token context", n, MaxTokens)
 			}
 			return nil, fmt.Errorf("input is %d tokens, over this encoder's %d-token limit", n, limit)
+		}
+		if limit-2 <= prompt {
+			return nil, fmt.Errorf("input is %d tokens: a cut to this encoder's %d-token limit would keep none of the text after the %d-token task prompt", n, limit, prompt)
 		}
 		ids = ids[:limit-2]
 	}

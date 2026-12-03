@@ -186,6 +186,9 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	// second, count-only tokenize pass (countEmbedTokens).
 	var vecs [][]float32
 	var promptTokens int
+	if tt, ok := s.embed.(truncatingTaskEmbedder); ok && hasTasks && req.Truncate {
+		te = truncatingTasks{te, tt} // text inputs are cut, in a mixed request too; an image or audio item is not
+	}
 	if mediaItems != nil {
 		ie, _ := s.embed.(imageEmbedder)
 		ae, _ := s.embed.(audioEmbedder)
@@ -196,11 +199,7 @@ func (s *server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if hasTasks {
 		var counts []int
-		if tt, ok := s.embed.(truncatingTaskEmbedder); ok && req.Truncate {
-			vecs, counts, err = tt.EncodeTasksTruncated(inputs, task)
-		} else {
-			vecs, counts, err = te.EncodeTasks(inputs, task)
-		}
+		vecs, counts, err = te.EncodeTasks(inputs, task)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, "encode: "+err.Error())
 			return
@@ -474,4 +473,14 @@ func (g *embedGate) close(fn func()) {
 		g.closed = true
 		fn()
 	}
+}
+
+// truncatingTasks is a task embedder whose EncodeTasks cuts each input over its limit (a request with "truncate": true).
+type truncatingTasks struct {
+	taskEmbedder
+	tt truncatingTaskEmbedder
+}
+
+func (t truncatingTasks) EncodeTasks(texts []string, prompt string) ([][]float32, []int, error) {
+	return t.tt.EncodeTasksTruncated(texts, prompt)
 }
