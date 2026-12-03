@@ -1,0 +1,15 @@
+cells 16 void or incomplete 0 peak VmSwap kB 0
+
+== N -> P
+first token 0.5B  @128   N/P median 1.747x (1.455-1.948), P faster 4/4 | 370.1 -> 218.7 ms | busy GHz 0.98 -> 3.52
+first token 0.5B  @512   N/P median 2.752x (2.421-2.939), P faster 4/4 | 2642.8 -> 960.4 ms | busy GHz 0.98 -> 3.52
+first token 1.5B  @128   N/P median 2.735x (2.614-2.891), P faster 4/4 | 1428.7 -> 526.5 ms | busy GHz 2.25 -> 3.46
+first token 1.5B  @512   N/P median 1.890x (1.644-2.004), P faster 4/4 | 3944.7 -> 2088.7 ms | busy GHz 2.25 -> 3.46
+decode      0.5B  @128   N/P median 1.020x (1.001-1.032), P faster 4/4 | 12.3 -> 12.1 ms | busy GHz 0.98 -> 3.52
+decode      0.5B  @512   N/P median 0.977x (0.971-0.982), P faster 0/4 | 13.7 -> 14.0 ms | busy GHz 0.98 -> 3.52
+decode      1.5B  @128   N/P median 1.030x (1.021-1.034), P faster 4/4 | 28.0 -> 27.2 ms | busy GHz 2.25 -> 3.46
+decode      1.5B  @512   N/P median 0.997x (0.993-1.007), P faster 1/4 | 29.9 -> 30.0 ms | busy GHz 2.25 -> 3.46
+
+== peak VmHWM, MiB, median an arm
+0.5B short N 629.0 | P 661.0
+1.5B short N 1389.7 | P 1377.0

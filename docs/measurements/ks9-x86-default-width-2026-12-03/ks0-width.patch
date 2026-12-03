@@ -1,0 +1,16 @@
+diff --git a/decoder/ks0_attribution_test.go b/decoder/ks0_attribution_test.go
+index 35726b370..09dc5c19d 100644
+--- a/decoder/ks0_attribution_test.go
++++ b/decoder/ks0_attribution_test.go
+@@ -89,6 +89,11 @@ func TestKS0_attribution(t *testing.T) {
+ 			t.Errorf("%s: load: %v", mc.name, err)
+ 			continue
+ 		}
++		if w, err := strconv.Atoi(os.Getenv("KS0_WIDTH")); err == nil {
++			linalg.SetParallelWidth(w)
++			defer linalg.SetParallelWidth(0)
++		}
++		say("%s linalg width %d", mc.name, linalg.ParallelWidth())
+ 		tk, err := tokenizer.LoadGGUF(path)
+ 		if err != nil {
+ 			m.Close()

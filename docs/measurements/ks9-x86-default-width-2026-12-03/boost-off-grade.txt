@@ -1,0 +1,35 @@
+cells 32 void or incomplete 0 peak VmSwap kB 0
+
+== O -> N
+first token 0.5B  @128   O/N median 2.030x (2.019-2.085), N faster 4/4 | 411.1 -> 200.8 ms | busy GHz 3.27 -> 3.27
+first token 0.5B  @512   O/N median 1.967x (1.955-1.970), N faster 4/4 | 1828.1 -> 929.5 ms | busy GHz 3.27 -> 3.27
+first token 1.5B  @128   O/N median 2.137x (2.112-2.160), N faster 4/4 | 1035.3 -> 485.9 ms | busy GHz 3.26 -> 3.27
+first token 1.5B  @512   O/N median 2.640x (2.619-2.661), N faster 4/4 | 5089.5 -> 1928.1 ms | busy GHz 3.26 -> 3.27
+decode      0.5B  @128   O/N median 1.000x (0.995-1.003), N faster 1/4 | 13.3 -> 13.3 ms | busy GHz 3.27 -> 3.27
+decode      0.5B  @512   O/N median 0.998x (0.994-1.010), N faster 1/4 | 14.8 -> 14.8 ms | busy GHz 3.27 -> 3.27
+decode      1.5B  @128   O/N median 1.008x (1.001-1.010), N faster 4/4 | 29.8 -> 29.6 ms | busy GHz 3.26 -> 3.27
+decode      1.5B  @512   O/N median 1.002x (0.995-1.008), N faster 2/4 | 31.5 -> 31.5 ms | busy GHz 3.26 -> 3.27
+
+== N -> W
+first token 0.5B  @128   N/W median 0.816x (0.767-0.846), W faster 0/4 | 200.8 -> 249.2 ms | busy GHz 3.27 -> 3.01
+first token 0.5B  @512   N/W median 0.822x (0.800-0.838), W faster 0/4 | 929.5 -> 1134.5 ms | busy GHz 3.27 -> 3.01
+first token 1.5B  @128   N/W median 0.809x (0.790-0.817), W faster 0/4 | 485.9 -> 600.2 ms | busy GHz 3.27 -> 2.94
+first token 1.5B  @512   N/W median 0.779x (0.774-0.785), W faster 0/4 | 1928.1 -> 2482.4 ms | busy GHz 3.27 -> 2.94
+decode      0.5B  @128   N/W median 0.968x (0.949-0.976), W faster 0/4 | 13.3 -> 13.7 ms | busy GHz 3.27 -> 3.01
+decode      0.5B  @512   N/W median 0.958x (0.947-0.968), W faster 0/4 | 14.8 -> 15.4 ms | busy GHz 3.27 -> 3.01
+decode      1.5B  @128   N/W median 0.994x (0.988-1.001), W faster 1/4 | 29.6 -> 29.8 ms | busy GHz 3.27 -> 2.94
+decode      1.5B  @512   N/W median 0.962x (0.960-0.976), W faster 0/4 | 31.5 -> 32.7 ms | busy GHz 3.27 -> 2.94
+
+== N -> G
+first token 0.5B  @128   N/G median 0.900x (0.830-0.918), G faster 0/4 | 200.8 -> 224.7 ms | busy GHz 3.27 -> 3.04
+first token 0.5B  @512   N/G median 0.895x (0.889-0.912), G faster 0/4 | 929.5 -> 1042.2 ms | busy GHz 3.27 -> 3.04
+first token 1.5B  @128   N/G median 0.895x (0.878-0.922), G faster 0/4 | 485.9 -> 540.0 ms | busy GHz 3.27 -> 2.99
+first token 1.5B  @512   N/G median 0.895x (0.887-0.902), G faster 0/4 | 1928.1 -> 2149.9 ms | busy GHz 3.27 -> 2.99
+decode      0.5B  @128   N/G median 1.000x (0.990-1.011), G faster 2/4 | 13.3 -> 13.3 ms | busy GHz 3.27 -> 3.04
+decode      0.5B  @512   N/G median 0.992x (0.984-0.994), G faster 0/4 | 14.8 -> 14.9 ms | busy GHz 3.27 -> 3.04
+decode      1.5B  @128   N/G median 0.986x (0.979-0.995), G faster 0/4 | 29.6 -> 30.0 ms | busy GHz 3.27 -> 2.99
+decode      1.5B  @512   N/G median 0.982x (0.973-0.986), G faster 0/4 | 31.5 -> 32.0 ms | busy GHz 3.27 -> 2.99
+
+== peak VmHWM, MiB, median an arm
+0.5B short O 638.8 | N 675.5 | W 647.8 | G 661.4
+1.5B short O 1391.0 | N 1389.5 | W 1343.9 | G 1371.0
