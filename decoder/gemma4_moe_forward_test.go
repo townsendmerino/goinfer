@@ -173,6 +173,12 @@ func TestGemma4DenseScaled_forwardParity(t *testing.T) {
 // VFromK path and the forward's copy-K-into-V branch, which the plain-MoE golden
 // (v_proj everywhere) never touches.
 func TestGemma4MoEKV_forwardParity(t *testing.T) {
+	// Both are committed, so the helper's skip on a missing file would hide a lost fixture.
+	for _, p := range []string{"../testdata/gemma4_moe_kv_forward_golden.json", "../testdata/gemma4-moe-kv-tiny/model.safetensors"} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("committed fixture: %v", err)
+		}
+	}
 	gemma4MoEForwardParity(t,
 		"../testdata/gemma4_moe_kv_forward_golden.json",
 		"../testdata/gemma4-moe-kv-tiny",

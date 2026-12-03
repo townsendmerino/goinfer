@@ -10,6 +10,9 @@ package decoder
 // Regenerate them all (about 15 s) with
 //
 //	GOWORK=off go generate -run refforward ./decoder/
+//
+// go generate stops at the first line that fails, and testdata/qwen3vl-tiny and testdata/kimi-tiny are gitignored. Without
+// them, select lines with a narrower -run, such as -run 'refforward.*/lfm2-tiny '.
 
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt ../testdata/llama-tiny -inputs ../testdata/llama_tiny_text_inputs.json -out ../testdata/llama_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt ../testdata/phi3-tiny -inputs ../testdata/phi3_tiny_text_inputs.json -out ../testdata/phi3_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
@@ -41,3 +44,4 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.7.0 decode -ckpt ../testdata/gemma4-moe-kv-tiny -inputs ../testdata/gemma4_moe_kv_forward_inputs.json -out ../testdata/gemma4_moe_kv_forward_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.8.0 decode -ckpt ../testdata/deepseek-tiny -inputs ../testdata/deepseek_tiny_text_inputs.json -out ../testdata/deepseek_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.8.0 decode -ckpt ../testdata/kimi-tiny -inputs ../testdata/kimi_tiny_text_inputs.json -out ../testdata/kimi_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.9.0 decode -ckpt ../testdata/lfm2-tiny -inputs ../testdata/lfm2_tiny_text_inputs.json -out ../testdata/lfm2_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6

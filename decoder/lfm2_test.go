@@ -130,7 +130,8 @@ func TestLFM2_declinesResidentRunner(t *testing.T) {
 }
 
 // TestLFM2_textParity gates the whole LFM2 forward — both mixer kinds, QK-norm, GQA, SwiGLU,
-// the tied head — against an HF golden. Fixture: scripts/pin_lfm2_tiny.py.
+// the tied head — against the refforward golden. The checkpoint is committed; refforward's docs/anchors.md names its
+// pin script.
 //
 // The LAST-LOGIT COSINE is the load-bearing assertion here, not the continuation: this
 // tiny-random model emits a constant continuation (all 88s), which a broken forward could
@@ -138,13 +139,13 @@ func TestLFM2_declinesResidentRunner(t *testing.T) {
 // continuation is kept as a cheap regression tripwire, not as the proof.
 func TestLFM2_textParity(t *testing.T) {
 	textParity{
-		golden: "../testdata/lfm2_tiny_text_golden.json", ckpt: "../testdata/lfm2-tiny", pin: "scripts/pin_lfm2_tiny.py",
+		golden: "../testdata/lfm2_tiny_text_golden.json", ckpt: "../testdata/lfm2-tiny", pin: "the lfm2_tiny pin script (refforward's docs/anchors.md)",
 		label: "lfm2 text parity",
 		// A tiny-golden is SUB-T3 and the merge derives status from the method, so this lands as "experimental", the
 		// honest tier for a family whose only committed numeric gate is a seeded 4-layer fixture. The released
 		// LFM2.5-2.6B was differenced against HF by hand with no committed gate, so it is NOT claimed here.
 		row: func(t *testing.T, cos float64) {
-			emitParityRow(t, "lfm2", "tiny-golden", "HF f32 (lfm2-tiny seeded fixture)", 100.0, cos, cos)
+			emitParityRow(t, "lfm2", "tiny-golden", "refforward v0.9.0 f64, anchored to HF f32 (lfm2-tiny seeded fixture)", 100.0, cos, cos)
 		},
 	}.run(t)
 }

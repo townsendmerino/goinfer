@@ -206,7 +206,7 @@ push**:
 | `testdata/mixtral-tiny/` | Mixtral / MoE dispatch (`decoder`, CUDA) | 3.6 MB | the mixtral_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/cohere-tiny/` | Cohere / Command-R v1 (`cohere_test.go`) | 656 KB | the cohere_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/cohere2-tiny/` | Cohere2 / Command-R v2 (`cohere2_test.go`) | 656 KB | the cohere2_tiny pin script (refforward's docs/anchors.md) |
-| `testdata/lfm2-tiny/` | LFM2 / LFM2.5 short-conv hybrid (`TestLFM2_textParity`) | ~713 KB | `scripts/pin_lfm2_tiny.py` |
+| `testdata/lfm2-tiny/` | LFM2 / LFM2.5 short-conv hybrid (`TestLFM2_textParity`) | ~713 KB | the lfm2_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/llama-tiny/` | llama, untied LM head (`llama` parity gate; the LoRA gates also depend on it) | ~727 KB | the llama_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/granite-dense-tiny/` | Granite dense | ~826 KB | the granite_dense_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/ministral3-tiny/` | Ministral 3 | ~826 KB | the ministral3_tiny pin script (refforward's docs/anchors.md) |
