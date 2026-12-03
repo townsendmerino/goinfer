@@ -12,7 +12,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
 )
 
-// The encoder loadEmbeddingGemma2 stores in s.embed is the one the handler asks to cut: a request's truncate reaches it.
+// The EmbeddingGemma 2 encoder implements truncatingTaskEmbedder. That a request's truncate reaches it also needs
+// loadEmbeddingGemma2 to store the encoder itself in s.embed, unwrapped; this line does not check that.
 var _ truncatingTaskEmbedder = (*embeddinggemma2.Encoder)(nil)
 
 // embedFlagsErr refuses -embed-max-tokens without -embed-model, or out of EmbeddingGemma 2's range, before any model loads.
