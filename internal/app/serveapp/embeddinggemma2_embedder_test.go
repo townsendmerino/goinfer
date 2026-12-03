@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -254,7 +255,8 @@ func TestChooseEG2Device(t *testing.T) {
 	}
 }
 
-// TestEmbedFlagsErr: -embed-max-tokens is refused without -embed-model and out of range, before anything loads.
+// TestEmbedFlagsErr: -embed-max-tokens is refused without -embed-model and out of range. Through newServer, the refusal comes
+// before anything loads: with a model and an embedding model that do not exist, the flag's error is still the one returned.
 func TestEmbedFlagsErr(t *testing.T) {
 	for _, c := range []struct {
 		cfg  config
@@ -271,8 +273,17 @@ func TestEmbedFlagsErr(t *testing.T) {
 			t.Errorf("%+v: %v, want %q", c.cfg, err, c.want)
 		}
 	}
-	if _, err := newServer(config{embedMaxTokens: 513}); err == nil || !strings.Contains(err.Error(), "needs -embed-model") {
-		t.Errorf("newServer: %v, want the refusal", err)
+	missing := filepath.Join(t.TempDir(), "missing")
+	for _, c := range []struct {
+		cfg  config
+		want string
+	}{
+		{config{models: modelFlag{{name: "m", path: missing}}, embedMaxTokens: 513}, "needs -embed-model"},
+		{config{models: modelFlag{{name: "m", path: missing}}, embedPath: missing, embedMaxTokens: 2}, "3 to 8192"},
+	} {
+		if _, err := newServer(c.cfg); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("newServer, -embed-max-tokens %d with nothing to load: %v, want the flag's refusal %q", c.cfg.embedMaxTokens, err, c.want)
+		}
 	}
 }
 
