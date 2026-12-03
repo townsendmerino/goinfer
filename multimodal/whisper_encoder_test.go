@@ -10,7 +10,7 @@ import (
 )
 
 // G-S14d1: aikit's Whisper encoder against the refforward WhisperEncoder golden on a tiny random-weight Whisper
-// (GOWORK=off go generate -run refforward ./multimodal/; fixture builder named in refforward's docs/anchors.md): per-frame cosine >= 0.99999 AND max |diff| <= 2e-05, and every planted defect red against both.
+// (GOWORK=off go generate -run refforward ./multimodal/; fixture builder named in refforward's docs/anchors.md): per-frame cosine >= 0.99999 AND max |diff| <= whisperEncAbsBar, and every planted defect red against both.
 
 const (
 	whisperEncCosBar = 0.99999
