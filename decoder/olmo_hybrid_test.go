@@ -45,7 +45,7 @@ func TestOlmoHybrid_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(olmoHybridForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no OlmoHybrid golden at %s — it is committed; run GOWORK=off go generate -run refforward ./decoder/", olmoHybridForwardGolden)
+		t.Fatalf("no OlmoHybrid golden at %s: it is committed; run GOWORK=off go generate -run refforward ./decoder/", olmoHybridForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -55,7 +55,7 @@ func TestOlmoHybrid_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	if _, err := os.Stat(olmoHybridModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no OlmoHybrid checkpoint at %s — restore the committed fixture (refforward's docs/anchors.md names its pin script)", olmoHybridModelDir)
+		t.Fatalf("no OlmoHybrid checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", olmoHybridModelDir)
 	}
 
 	m, err := Load(olmoHybridModelDir, Options{})

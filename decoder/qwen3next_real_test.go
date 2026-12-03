@@ -7,8 +7,8 @@ import (
 // TestQwen3Next_textParity is the real T1: loads a tiny-random Qwen3-Next
 // checkpoint (refforward's docs/anchors.md names its pin script) and gates the full forward
 // (last-logit cosine + greedy continuation, both m.forward and Generate)
-// against the real HF oracle — transformers 5.15.0's actual
-// Qwen3NextForCausalLM, no trust_remote_code needed (mainline support).
+// against the refforward golden (anchored to HF f32; the fixture was built with transformers 5.15.0's
+// actual Qwen3NextForCausalLM, no trust_remote_code needed, mainline support).
 //
 // The fixture's config.json is deliberately rewritten (by the pin script,
 // automatically) to the REAL release's shape — full_attention_interval and a

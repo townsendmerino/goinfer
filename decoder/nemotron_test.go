@@ -13,7 +13,7 @@ import (
 
 // TestNemotron_textParity loads the tiny-random NemotronH checkpoint and gates the
 // full single-op-block forward (last-logit cosine + greedy continuation, both
-// m.forward and Generate) against the HF golden. Exercises all three block kinds
+// m.forward and Generate) against the refforward golden (anchored to HF f32). Exercises all three block kinds
 // (mamba, NoPE attention, relu² MLP). The checkpoint is committed; refforward's docs/anchors.md names its pin script.
 func TestNemotron_textParity(t *testing.T) {
 	const golden = "../testdata/nemotron_tiny_text_golden.json"

@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random Nemotron-3-Nano-style NemotronH (mamba, attention, sigmoid-routed non-gated MoE with latent projections), text forward. float64 reference logits from refforward v0.10.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
+  "note": "tiny-random Nemotron-3-Nano-style NemotronH (mamba, attention, sigmoid-routed non-gated MoE with a shared expert), text forward. float64 reference logits from refforward v0.10.0 (go generate -run refforward ./decoder/). The checkpoint was built by a PyTorch script that refforward's docs/anchors.md names; its HF float32 logits are refforward's anchor.",
   "config": {
    "vocab_size": 256,
    "hidden_size": 64,

@@ -75,9 +75,9 @@ func TestNemotron3NanoMoE_forward(t *testing.T) {
 // checkpoint (its pin script is named in refforward's docs/anchors.md; transformers' own NemotronHConfig/
 // NemotronHForCausalLM with n_routed_experts/moe_intermediate_size/etc set) and gates
 // the full forward (last-logit cosine + greedy continuation, both m.forward and
-// Generate) against the real HF oracle — not the hand-computed unit tests above,
+// Generate) against the refforward golden (anchored to HF f32) — not the hand-computed unit tests above,
 // which check the Go implementation is internally consistent with itself; this checks
-// it against transformers' actual forward pass. Exercises mamba + attention + moe in
+// it against an independent forward pass. Exercises mamba + attention + moe in
 // one checkpoint (pattern mamba/moe/mamba/attention/mamba/moe — the real Nemotron 3
 // Nano pattern has no plain dense-mlp layer at all, so neither does this fixture).
 func TestNemotron3NanoMoE_textParity(t *testing.T) {
