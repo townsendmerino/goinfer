@@ -6256,7 +6256,7 @@ Moved from `backend/cuda/prefill_deltanet_test.go` (the comment above the qwen3_
 The MoE sibling (item 9, task-cuda-deltanet-prefill-2026-09.md): DeltaNet mixer + sparse FFN +
 sigmoid-gated shared expert in the SAME layer, unlike the three above. Resident-eligible as-is
 (moeInter 64, hidden 64 — both already multiples of 32); qwen3next-tiny was not, until its own
-fixture was regenerated at moeInter/sharedInter 32 (scripts/pin_qwen3next_tiny.py) to close the
+fixture was regenerated at moeInter/sharedInter 32 (the qwen3next_tiny pin script, refforward's docs/anchors.md) to close the
 same gap for the qwen3_next config-shape path specifically.
 ```
 

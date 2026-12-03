@@ -210,7 +210,7 @@ push**:
 | `testdata/llama-tiny/` | llama, untied LM head (`llama` parity gate; the LoRA gates also depend on it) | ~727 KB | the llama_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/granite-dense-tiny/` | Granite dense | ~826 KB | the granite_dense_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/ministral3-tiny/` | Ministral 3 | ~826 KB | the ministral3_tiny pin script (refforward's docs/anchors.md) |
-| `testdata/olmo_hybrid-tiny/` | Olmo Hybrid | ~940 KB | `scripts/pin_olmo_hybrid_tiny.py` |
+| `testdata/olmo_hybrid-tiny/` | Olmo Hybrid | ~940 KB | the olmo_hybrid_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/qwen3moe-tiny/` | Qwen3.5 MoE / Gated DeltaNet | ~1.2 MB | the qwen3moe_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/smollm3-tiny/` | SmolLM3 | ~694 KB | the smollm3_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/dflash_qwen3_4b_ref.safetensors` | DFlash reference trace (P10 kill-gate 1; T3-in-practice — also needs the gitignored drafter weights) | ~2.6 MB | `scripts/pin_dflash_trace.py` |

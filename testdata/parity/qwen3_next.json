@@ -13,7 +13,6 @@
     "decoder/qwen3next_slice_test.go",
     "internal/runtime/families/qwen3next_test.go",
     "decoder/text_parity_test.go",
-    "scripts/pin_qwen3next_tiny.py",
     "scripts/pin_slice_oracle.py",
     "internal/runtime/families/arch_qwen3_next.go",
     "internal/runtime/wbuild/gguf_build_qwen35.go",
@@ -22,7 +21,7 @@
   "programs": [
     "testdata/qwen3next-tiny"
   ],
-  "deps_hash": "sha256:ed41a69846af2bfd375ddef2b9aac906e033a6bb02333d6af3896b8c720972dd",
+  "deps_hash": "sha256:5e4fa23fdc76c0ff6abb49a85df8724c2d6efdd2ee57925758093f7855db72bf",
   "status": "validated",
   "validated_at": "426ca57d",
   "date": "2026-09-29",

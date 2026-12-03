@@ -13,20 +13,20 @@ import (
 
 // TestNemotron_textParity loads the tiny-random NemotronH checkpoint and gates the
 // full single-op-block forward (last-logit cosine + greedy continuation, both
-// m.forward and Generate) against the HF golden. Exercises all three block kinds
-// (mamba, NoPE attention, relu² MLP). Fixture: scripts/pin_nemotron_tiny.py.
+// m.forward and Generate) against the refforward golden (anchored to HF f32). Exercises all three block kinds
+// (mamba, NoPE attention, relu² MLP). The checkpoint is committed; refforward's docs/anchors.md names its pin script.
 func TestNemotron_textParity(t *testing.T) {
 	const golden = "../testdata/nemotron_tiny_text_golden.json"
 	const ckpt = "../testdata/nemotron-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_nemotron_tiny.py")
+		t.Fatalf("no golden: it is committed; run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_nemotron_tiny.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

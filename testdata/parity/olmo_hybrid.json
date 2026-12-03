@@ -10,7 +10,6 @@
     "decoder/olmo_hybrid_real_test.go",
     "decoder/olmo_hybrid_test.go",
     "scripts/pin_olmo_hybrid_real.py",
-    "scripts/pin_olmo_hybrid_tiny.py",
     "internal/runtime/families/arch_olmo_hybrid.go",
     "internal/runtime/wbuild/gguf_build_qwen35.go",
     "decoder/config/config_olmohybrid.go"
@@ -18,7 +17,7 @@
   "programs": [
     "testdata/olmo_hybrid-tiny"
   ],
-  "deps_hash": "sha256:17f2ca67a5827e903135ea763162c2d80c86244aea1b3dbfe0396ff6cb9af074",
+  "deps_hash": "sha256:e3f2ba605904531e0d736eb48635ed163540ca873954c67cb723b9f754ee6bf8",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",
