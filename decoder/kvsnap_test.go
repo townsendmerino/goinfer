@@ -269,6 +269,59 @@ func TestKVSnapshot_namespaceIsolation(t *testing.T) {
 	}
 }
 
+// A read-only scope (a client's side request) takes no snapshot but still restores one: the same session under an ordinary scope
+// takes them (the control), and a read-only request after it restores what the ordinary ones left.
+func TestKVSnapshot_readOnlyTakesNoneButRestores(t *testing.T) {
+	run := func(m *Model, sc KVScope, p []int) *Generation {
+		ch, gen := m.Generate(WithKVScope(context.Background(), sc), p, 4, SamplingParams{})
+		for range ch {
+		}
+		if gen.Err() != nil {
+			t.Fatal(gen.Err())
+		}
+		return gen
+	}
+	for _, ro := range []bool{false, true} {
+		m, f := loadWithSnapFake(t, 1<<30, "", 0)
+		_, _, _, _, _, _, vocab := m.Dims()
+		s := newSnapSession(vocab)
+		for _, p := range [][]int{s.a, s.j, s.b} {
+			run(m, KVScope{ReadOnly: ro}, p)
+		}
+		if ro && f.taken != 0 {
+			t.Errorf("read-only: %d snapshots taken, want none", f.taken)
+		}
+		if !ro && f.taken == 0 {
+			t.Fatalf("the control: an ordinary session took no snapshot, so the read-only case proves nothing")
+		}
+	}
+	// One request alone: J, which takes A's slot. Ordinary, it snapshots A on the way in (the control); read-only, it takes none.
+	for _, ro := range []bool{false, true} {
+		m, f := loadWithSnapFake(t, 1<<30, "", 0)
+		_, _, _, _, _, _, vocab := m.Dims()
+		s := newSnapSession(vocab)
+		run(m, KVScope{}, s.a)
+		taken := f.taken
+		run(m, KVScope{ReadOnly: ro}, s.j)
+		switch {
+		case ro && f.taken != taken:
+			t.Errorf("a read-only J took %d snapshots, want none", f.taken-taken)
+		case !ro && f.taken == taken:
+			t.Fatalf("the control: an ordinary J took no snapshot of A, so the read-only case proves nothing")
+		}
+	}
+	// A read-only B after two ordinary requests still restores what they left. (B displaces nothing, so it takes no snapshot
+	// under either scope: what it takes is not the point here.)
+	m, _ := loadWithSnapFake(t, 1<<30, "", 0)
+	_, _, _, _, _, _, vocab := m.Dims()
+	s := newSnapSession(vocab)
+	run(m, KVScope{}, s.a)
+	run(m, KVScope{}, s.j)
+	if g := run(m, KVScope{ReadOnly: true}, s.b); g.KVSnapRestored == 0 {
+		t.Errorf("a read-only request restored nothing from the ordinary requests' snapshots")
+	}
+}
+
 // The budget holds, the least recently used goes first, and a longer prompt of the same prefix replaces a shorter snapshot.
 func TestKVSnapshot_budgetEvictionAndReplace(t *testing.T) {
 	m, f := loadWithSnapFake(t, 2_300_000, "", 0) // 1,024-row snapshots are 1.05 MB: two fit
