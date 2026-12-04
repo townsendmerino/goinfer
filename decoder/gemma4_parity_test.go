@@ -19,7 +19,7 @@ func TestGemma4_logitParity(t *testing.T) {
 	testgate.RequireHeavy(t)
 	raw, err := os.ReadFile("../testdata/gemma4_forward_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no gemma4 golden; run the go:generate line in refforward_goldens_realckpt_test.go")
+		t.Skip("no gemma4 golden; run: go generate -tags realckpt -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
