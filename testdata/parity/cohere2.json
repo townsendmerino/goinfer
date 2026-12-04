@@ -11,11 +11,11 @@
   "programs": [
     "testdata/cohere2-tiny"
   ],
-  "deps_hash": "sha256:7f2e39f17f1f9f4313b6e54895e50cd4e87b9c828b4e5bd0129a540e54ab028e",
+  "deps_hash": "sha256:1d72bfb645bdebac778fb524cfc5e60be9027b1a6448643d18a7962a31082e03",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (Command-R7B, Cohere2ForCausalLM)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Command-R7B, Cohere2ForCausalLM)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

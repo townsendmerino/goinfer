@@ -1,0 +1,7 @@
+cells 36 void []
+('0.5B', 512) cap 6 925 ms, cap 16 743 ms pairs [1.249, 1.256, 1.234, 1.257] median 1.253 | rss MiB 647 -> 665
+('1.5B', 512) cap 6 1934 ms, cap 16 1805 ms pairs [1.064, 1.075, 1.077, 1.063] median 1.070 | rss MiB 1506 -> 1559
+('phi3-mini', 512) cap 6 11764 ms, cap 16 11386 ms pairs [1.044, 1.041, 1.021, 1.022] median 1.032 | rss MiB 2860 -> 2879
+('0.5B', 3900) cap 6 20081 ms, cap 16 9862 ms pairs [2.018, 2.055] median 2.036 | rss MiB 739 -> 760
+('1.5B', 3900) cap 6 26095 ms, cap 16 19227 ms pairs [1.361, 1.354] median 1.357 | rss MiB 1675 -> 1714
+('phi3-mini', 3900) cap 6 102757 ms, cap 16 70874 ms pairs [1.453, 1.447] median 1.450 | rss MiB 5716 -> 5750

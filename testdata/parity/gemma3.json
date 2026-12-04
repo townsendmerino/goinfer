@@ -10,11 +10,11 @@
   "programs": [
     "testdata/gemma3-vl-tiny"
   ],
-  "deps_hash": "sha256:f54c6baafadf15dc758f67eacb0b86a291fa769c0761de4a1695edd67be1f487",
+  "deps_hash": "sha256:cf9e7fc318a38b3767b72546c579f9dc19ef75adf5e54171b5765eaba6d45841",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (gemma-3-4b-it, text)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (gemma-3-4b-it, text)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

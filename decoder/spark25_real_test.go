@@ -1,7 +1,7 @@
 //go:build realckpt
 
 // Real-model gates for Spark-X2.5-1.7B (model_type "spark2_5", Spark2_5ForCausalLM): Gate 2, the T3 promotion of the family from the tiny synthetic fixture to a released checkpoint
-// (1.7B is the smaller of the two released sizes). Fixture: scripts/pin_spark2_5_real.py.
+// (1.7B is the smaller of the two released sizes). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 // TestSpark25Real_gate and TestSpark25Real_fitGuardLongContext need OPPOSITE fit-guard states and must be run as
 // SEPARATE invocations: the checkpoint's ~6.4 GB f32-resident need exceeds the guard's 70% margin on a machine with ~8 GB
@@ -31,7 +31,7 @@ func TestSpark25Real_gate(t *testing.T) {
 	const golden = "../testdata/spark2_5_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_spark2_5_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -91,7 +91,7 @@ func TestSpark25Real_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -111,9 +111,9 @@ func TestSpark25Real_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "spark2_5", "full-forward-oracle", "HF f32 (Spark-X2.5-1.7B, Spark2_5ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "spark2_5", "full-forward-oracle", "refforward float64 (Spark-X2.5-1.7B, Spark2_5ForCausalLM)", 100.0, float64(cos), float64(cos))
 }
 
 // TestSpark25Real_fitGuardLongContext is Gate 3: the fit guard must price KV correctly

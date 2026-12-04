@@ -5,7 +5,7 @@
 // smallest released size. Exercises Olmo 3's two real departures on real weights: NormPostOnly
 // (no pre-norm at all) and QKNormWhole (QK-norm over the full projected q/k vector, not
 // per-head), plus the local/global RoPE split (sliding/full 3:1, YaRN on full_attention layers
-// only). Fixture: scripts/pin_olmo3_real.py.
+// only). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestOlmo3Real -v -timeout 30m
 package decoder
@@ -25,7 +25,7 @@ func TestOlmo3Real_gate(t *testing.T) {
 	const golden = "../testdata/olmo3_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_olmo3_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -84,7 +84,7 @@ func TestOlmo3Real_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -104,7 +104,7 @@ func TestOlmo3Real_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "olmo3", "full-forward-oracle", "HF f32 (allenai/Olmo-3-7B-Think, Olmo3ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "olmo3", "full-forward-oracle", "refforward float64 (allenai/Olmo-3-7B-Think, Olmo3ForCausalLM)", 100.0, float64(cos), float64(cos))
 }

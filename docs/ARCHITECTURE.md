@@ -199,6 +199,29 @@ verifies drafts without rewinding at all, folding only the rows a verify commits
 `specRollbackSafe` refuses a sliding-window ring for the same reason: a wrapped ring cannot rewind
 exactly.
 
+### The sequence mixer on five axes
+
+The two sections above, as one table. Every axis is a property of a layer, not of a model: one checkpoint
+can alternate windowed and full layers, softmax and recurrent mixers, or two KV-head counts.
+
+| Axis | The question | Values in the tree | Where it is decided |
+|---|---|---|---|
+| Mask | which positions a query may read | causal (the default); a causal sliding window on the local layers (Gemma 3 and 4, gpt-oss's even layers); chunked, from the start of the query's chunk (Llama 4's RoPE layers); bidirectional inside an image block of an otherwise causal sequence (Gemma 4 26B/31B vision) | `decoder/arch/arch.go:Architecture` (its `SlidingWindow` field), `decoder/arch/arch.go:Architecture.AttnChunkStart`, `internal/runtime/cpuengine/cache_vision.go:CacheVision` (its `ImgBlocks` field) |
+| KV sharing | how many key/value heads serve the query heads | one count per layer, from one per query head (MHA) to one for all (MQA), GQA between; Gemma 4's global layers take their own count, and its KV-shared layers store none of their own | `decoder/arch/arch.go:Architecture.KVHeadsAt` |
+| Position | how a position enters the scores | RoPE (full or partial, one or two bases, per-layer tables, m-RoPE on image positions), NoPE layers, or learned embeddings added at the input | the descriptor's position fields (above) |
+| Mixer | what combines the sequence | softmax attention, MLA, Gated DeltaNet, KDA, Mamba-2, short convolution, or none (an FFN-only block) | `internal/runtime/program/mixer.go:Mixer` |
+| Cached state | what a layer keeps per sequence | appended K/V rows; a ring the size of the window; one MLA latent per position; a recurrent state overwritten in place (DeltaNet, KDA, Mamba-2, short conv) | `internal/runtime/cpuengine/kvcache.go:CacheAttn`, and [The KV cache](#the-kv-cache) for the residents |
+
+The last axis sets what a cache can do. Appended rows truncate to any position, a wrapped ring rewinds
+one position at most, and a recurrent state rewinds only to a kept copy; prefix reuse, speculative
+rollback and the KV manager's skip count all follow from that.
+
+Outside the decoder, two more shapes appear. Cross-attention, where the keys and values come from another
+sequence and are computed once per request, is in the Whisper decoder (`internal/runtime/whisper`) and the
+`internal/clef` head. Fully bidirectional attention with no KV cache is the EmbeddingGemma 2 encoder
+(`embeddinggemma2`), whose windowed layers use a symmetric window. No family uses a strided-sparse or a
+global-token mask.
+
 ### One decode step
 
 Each generated token runs the whole stack once.

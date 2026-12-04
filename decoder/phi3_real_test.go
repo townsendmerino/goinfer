@@ -5,7 +5,7 @@
 // so goinfer loads f32 (Options{} ⇒ quantNone) and the gate is a TIGHT cosine vs the HF
 // f32 golden (argmax + greedy continuation + cosine ≥ 0.9999) — not the int8-vs-bf16 of the
 // larger families. Verifies the qkv_proj / gate_up_proj split + full rotary on real weights.
-// Fixture: scripts/pin_phi3_mini.py.
+// Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestPhi3MiniReal -v -timeout 20m
 package decoder
@@ -25,7 +25,7 @@ func TestPhi3MiniReal_gate(t *testing.T) {
 	const golden = "../testdata/phi3_mini_golden.json"
 	raw, err := os.ReadFile(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_phi3_mini.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -63,7 +63,7 @@ func TestPhi3MiniReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -83,9 +83,9 @@ func TestPhi3MiniReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped if any
-	// check above failed). f32 vs f32 → the tightest oracle; argmax + continuation are
+	// check above failed). f32 against float64 → the tightest oracle; argmax + continuation are
 	// exact when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "phi3", "full-forward-oracle", "HF f32 (Phi-3-mini-4k-instruct 3.8B)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "phi3", "full-forward-oracle", "refforward float64 (Phi-3-mini-4k-instruct 3.8B)", 100.0, float64(cos), float64(cos))
 }
 
 // TestPhi3GGUFReal_gate exercises the llama.cpp phi3 GGUF loader on Phi-3-mini-4k q4: the
@@ -96,13 +96,13 @@ func TestPhi3MiniReal_gate(t *testing.T) {
 // GGUF is an earlier Phi-3 snapshot than the (updated Phi-3.1) safetensors golden — same
 // architecture, slightly different weights — so the full-vector cosine (~0.75) reflects the
 // snapshot delta + Q4, not load error (f32-resident vs int8-resident agree to ~0.02, ruling
-// out goinfer quant). Fixture reuses scripts/pin_phi3_mini.py's golden.
+// out goinfer quant). Fixture reuses the same golden.
 func TestPhi3GGUFReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	gguf := assetPath(t, "GOINFER_PHI3_GGUF")
 	raw, err := os.ReadFile("../testdata/phi3_mini_golden.json")
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_phi3_mini.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

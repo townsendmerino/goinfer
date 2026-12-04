@@ -1,0 +1,57 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   597,
+   5205,
+   302,
+   3980,
+   355
+  ],
+  "vocab_size": 128000,
+  "layer_types": [
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv",
+   "full_attention",
+   "conv",
+   "conv"
+  ],
+  "note": "lfm25-2.6b. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "layer_types",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

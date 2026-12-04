@@ -10,16 +10,16 @@
     "decoder/config/config_llama.go",
     "decoder/config/config_qwen2.go"
   ],
-  "deps_hash": "sha256:2a88cc16423b53fe96052bedd30bde5cbfcceef5403102f4c207927c54da9c2b",
+  "deps_hash": "sha256:eef8931a66df552d4216e37c102897ebdfe75719d90c1de6dfb3f1d0db5992f0",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF bf16 (Qwen/Qwen1.5-MoE-A2.7B; int8 weights, f32 activations)",
+  "validated_at": "a37ff5679",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Qwen/Qwen1.5-MoE-A2.7B; int8 weights, f32 activations)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99954,
-    "cosine_mean": 0.99954
+    "cosine_min": 0.99953,
+    "cosine_mean": 0.99953
   }
 }

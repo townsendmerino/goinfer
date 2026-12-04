@@ -3,8 +3,8 @@
 // Real-model gate for SmolLM3-3B (model_type "smollm3", SmolLM3ForCausalLM) — the T3
 // promotion of the smollm3 family from tiny-golden to a released checkpoint. SmolLM3-3B
 // is the smallest AND only released size in the family, so it fits in RAM at f32 and the
-// gate is a TIGHT cosine vs the HF f32 golden (argmax + greedy continuation + cosine >=
-// 0.9999). Fixture: scripts/pin_smollm3_3b.py.
+// gate is a TIGHT cosine vs the refforward golden (argmax + greedy continuation + cosine >=
+// 0.9999). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestSmolLM3_3bReal -v -timeout 30m
 package decoder
@@ -23,7 +23,7 @@ func TestSmolLM3_3bReal_gate(t *testing.T) {
 	const golden = "../testdata/smollm3_3b_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_smollm3_3b.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -79,7 +79,7 @@ func TestSmolLM3_3bReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -99,7 +99,7 @@ func TestSmolLM3_3bReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "smollm3", "full-forward-oracle", "HF f32 (SmolLM3-3B, SmolLM3ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "smollm3", "full-forward-oracle", "refforward float64 (SmolLM3-3B, SmolLM3ForCausalLM)", 100.0, float64(cos), float64(cos))
 }

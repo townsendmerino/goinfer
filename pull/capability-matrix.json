@@ -859,7 +859,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99954"
+    "parity": "real-oracle 100.0%/0.99953"
   },
   {
     "name": "qwen2_5_vl",
@@ -1152,7 +1152,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": false,
-    "parity": "real-oracle 100.0%/0.99566",
+    "parity": "real-oracle 100.0%/0.99591",
     "checkpoint": {
       "name": "granite-4.0-h-tiny",
       "label": "Granite 4.0-H Tiny",

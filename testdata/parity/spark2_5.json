@@ -7,14 +7,13 @@
   "own": [
     "decoder/spark25_test.go",
     "decoder/spark25_real_test.go",
-    "scripts/pin_spark2_5_real.py",
     "internal/runtime/families/arch_spark2_5.go"
   ],
-  "deps_hash": "sha256:43c41923f645b964f3dfef931555a42365c7a175eb6b675c91644c42d76fe141",
+  "deps_hash": "sha256:17498b189e51df7ac1655e8bcab442468b4aabaf73d724905423f3ea26cacb86",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-06",
-  "reference": "HF f32 (Spark-X2.5-1.7B, Spark2_5ForCausalLM)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Spark-X2.5-1.7B, Spark2_5ForCausalLM)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

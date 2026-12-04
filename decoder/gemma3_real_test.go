@@ -2,9 +2,9 @@
 
 // Real-model gate for the gemma-3-4b-it TEXT decoder (gemma3): the safetensors loader and forward on released weights,
 // text-only (the VL wrapper's vision path is not exercised). 4B fits an f32 forward in RAM, so Options{} gives quantNone
-// and the gate is a TIGHT comparison against the HF f32 golden (argmax, greedy continuation, cosine >= 0.999). It covers
+// and the gate is a TIGHT comparison against the refforward golden (argmax, greedy continuation, cosine >= 0.999). It covers
 // the gemma3 axis on real weights: sandwich (4-norm) placement, per-head QK-norm, sliding-window interleave, embed scale,
-// and batched prefill (gemma3 is canBatchN-batchable). Fixture: scripts/pin_gemma3_4b_text.py.
+// and batched prefill (gemma3 is canBatchN-batchable). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestGemma3Real -v -timeout 20m
 package decoder
@@ -32,7 +32,7 @@ func TestGemma3Real_gate(t *testing.T) {
 	const golden = "../testdata/gemma3_4b_text_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma3_4b_text.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -95,6 +95,6 @@ func TestGemma3Real_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped if any check
-	// above failed). f32 vs f32 → the tightest oracle; argmax + continuation exact when green.
-	emitParityRow(t, "gemma3", "full-forward-oracle", "HF f32 (gemma-3-4b-it, text)", 100.0, float64(cos), float64(cos))
+	// above failed). f32 against float64 → the tightest oracle; argmax + continuation exact when green.
+	emitParityRow(t, "gemma3", "full-forward-oracle", "refforward float64 (gemma-3-4b-it, text)", 100.0, float64(cos), float64(cos))
 }

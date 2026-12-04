@@ -8,7 +8,7 @@
 // DeltaNet layers. The release ships rope_parameters: {"rope_theta": null} — no RoPE anywhere,
 // on any layer, so this family does not exercise the YaRN local/global split that olmo3's real
 // gate found broken (see that gate's own comment); it is architecturally a different case, not
-// a retest of the same one. Fixture: scripts/pin_olmo_hybrid_real.py.
+// a retest of the same one. Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestOlmoHybridReal -v -timeout 30m
 package decoder
@@ -28,7 +28,7 @@ func TestOlmoHybridReal_gate(t *testing.T) {
 	const golden = "../testdata/olmo_hybrid_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_olmo_hybrid_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -91,7 +91,7 @@ func TestOlmoHybridReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -111,7 +111,7 @@ func TestOlmoHybridReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "olmo_hybrid", "full-forward-oracle", "HF f32 (allenai/Olmo-Hybrid-7B, OlmoHybridForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "olmo_hybrid", "full-forward-oracle", "refforward float64 (allenai/Olmo-Hybrid-7B, OlmoHybridForCausalLM)", 100.0, float64(cos), float64(cos))
 }

@@ -12,14 +12,14 @@ import (
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
-// TestGemma4_logitParity is the gate for goinfer's gemma4 forward (int8 quantized GGUF) against the HF bf16 oracle.
-// Argmax must match (the correctness gate); cosine over the sampled-256 logits must clear the quant-vs-bf16 bar. Skips
+// TestGemma4_logitParity is the gate for goinfer's gemma4 forward (int8 quantized GGUF) against refforward float64.
+// Argmax must match (the correctness gate); cosine over the sampled-256 logits must clear the quant-vs-reference bar. Skips
 // without the golden or the GGUF asset.
 func TestGemma4_logitParity(t *testing.T) {
 	testgate.RequireHeavy(t)
 	raw, err := os.ReadFile("../testdata/gemma4_forward_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no gemma4 golden; run scripts/pin_gemma4_forward.py")
+		t.Skip("no gemma4 golden; run: go generate -tags realckpt -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -58,7 +58,7 @@ func TestGemma4_logitParity(t *testing.T) {
 		t.Errorf("argmax = %d, want %d", got, g.Argmax)
 	}
 
-	// Cosine over the seeded 256-sample (quantized int8 vs bf16 oracle).
+	// Cosine over the seeded 256-sample (quantized int8 vs the reference).
 	var dot, na, nb float64
 	for _, kv := range g.Sample {
 		a := float64(logits[int(kv[0])])
@@ -68,7 +68,7 @@ func TestGemma4_logitParity(t *testing.T) {
 		nb += b * b
 	}
 	cos := dot / (math.Sqrt(na) * math.Sqrt(nb))
-	t.Logf("sample-256 cosine (int8int8 vs bf16) = %.5f", cos)
+	t.Logf("sample-256 cosine (int8int8 vs refforward) = %.5f", cos)
 	if cos < 0.98 {
 		t.Errorf("sample cosine %.5f < 0.98", cos)
 	}
