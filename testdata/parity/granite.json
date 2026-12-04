@@ -16,7 +16,7 @@
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",
-  "reference": "HF f32 (ibm-granite/granite-4.2-3b, GraniteForCausalLM)",
+  "reference": "refforward float64 (ibm-granite/granite-4.2-3b, GraniteForCausalLM)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

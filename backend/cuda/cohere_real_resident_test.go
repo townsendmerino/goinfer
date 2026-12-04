@@ -16,7 +16,7 @@ import (
 
 // TestCohereRealResidentParityCUDA is the REAL-CHECKPOINT gate for the pairwise rope on CUDA: Aya-expanse-8B
 // (cohere) and Command-R7B (cohere2: sliding window + NoPE global layers) at int4 on the resident, against
-// the CPU at the same quantization and against the HF f32 golden. Heavy (two 16 GB checkpoints, each
+// the CPU at the same quantization and against the refforward golden. Heavy (two 16 GB checkpoints, each
 // loaded twice, ~2-4 min per family):
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' ./cuda/ -run TestCohereRealResidentParityCUDA -v -timeout 40m
@@ -28,7 +28,7 @@ import (
 // BARS. The pre-registered tight bar (resident vs CPU int4 at every prompt position: cosine >= 0.995 and
 // relL2 <= 0.15; last-token cosine vs the HF golden within 0.01 of the CPU int4's; the 8-token greedy
 // continuation equal to the CPU int4's) measures the quantizer, not the rotation, on an 8B int4 model with
-// random-token tails: the resident is as far from HF f32 as the CPU int4 is, and the continuation flips are
+// random-token tails: the resident is as far from the golden as the CPU int4 is, and the continuation flips are
 // near-ties under the repo's 3% rule. So the bars asserted below are the noise-referenced ones; the tight
 // tier is still computed and logged ("tight tier") so the gap stays visible:
 //  1. resident vs CPU int4, golden prompt and 48-token prompt: MEAN per-position cosine >= 0.99 and MIN >= 0.90
@@ -58,7 +58,7 @@ func cohereRealResidentParity(t *testing.T, ckpt, goldenPath string) {
 		meanBar     = 0.99  // mean per-position cosine, resident vs CPU int4
 		minBar      = 0.90  // worst per-position cosine
 		prefillBar  = 0.98  // batched-prefill last-token cosine
-		goldenSlack = 0.01  // last token vs HF: resident >= CPU - slack
+		goldenSlack = 0.01  // last token vs the golden: resident >= CPU - slack
 		tightCos    = 0.995 // the pre-registered tight tier: logged, not asserted (see the header)
 		tightRel    = 0.15
 		ctx         = 512 // the default context does not fit beside int4 weights on an 8 GB card
@@ -197,10 +197,10 @@ func cohereRealResidentParity(t *testing.T, ckpt, goldenPath string) {
 	cosCG, _ := cosF32(cpuLastG, g.LastLogits)
 	t.Logf("GOLDEN PROMPT (%d tokens), resident vs CPU int4:", len(g.PromptIDs))
 	checkDecode("sequential decode", gp)
-	t.Logf("  last token vs HF f32 golden: resident cosine %.6f | CPU int4 cosine %.6f | argmax resident %d CPU %d golden %d",
+	t.Logf("  last token vs refforward golden: resident cosine %.6f | CPU int4 cosine %.6f | argmax resident %d CPU %d golden %d",
 		cosRG, cosCG, argmaxOf(gp.last), argmaxOf(cpuLastG), g.Argmax)
 	if cosRG < cosCG-goldenSlack {
-		t.Errorf("last token vs HF golden: resident %.6f is more than %.2f below the CPU int4's %.6f", cosRG, goldenSlack, cosCG)
+		t.Errorf("last token vs the golden: resident %.6f is more than %.2f below the CPU int4's %.6f", cosRG, goldenSlack, cosCG)
 	}
 	pc, pr := prefillVsCPU(g.PromptIDs, cpuLastG)
 	checkPrefill("batched prefill", pc, pr)

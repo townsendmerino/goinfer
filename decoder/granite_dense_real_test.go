@@ -7,7 +7,7 @@
 // hybrid, already real-oracle via GOINFER_GRANITE_HF / TestGraniteReal_oracle in
 // granite_real_test.go, which asserts arch.Name == "granitemoehybrid"). This gate targets the
 // other, plain-llama-skeleton family and asserts arch.Name == "granite" explicitly so the two
-// can never be confused by a future reader. Fixture: scripts/pin_granite_dense_real.py.
+// can never be confused by a future reader. Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestGraniteDenseReal -v -timeout 30m
 package decoder
@@ -26,7 +26,7 @@ func TestGraniteDenseReal_gate(t *testing.T) {
 	const golden = "../testdata/granite_dense_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_granite_dense_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -71,7 +71,7 @@ func TestGraniteDenseReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -91,7 +91,7 @@ func TestGraniteDenseReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "granite", "full-forward-oracle", "HF f32 (ibm-granite/granite-4.2-3b, GraniteForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "granite", "full-forward-oracle", "refforward float64 (ibm-granite/granite-4.2-3b, GraniteForCausalLM)", 100.0, float64(cos), float64(cos))
 }

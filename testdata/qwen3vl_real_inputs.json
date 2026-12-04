@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "note": "Qwen3-VL-2B-Instruct TEXT-ONLY (no pixel_values). float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   785,
+   6722,
+   315,
+   9625,
+   374
+  ],
+  "continuation_text": " Paris, and the capital of"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  12095,
+  11,
+  323,
+  279,
+  6722,
+  315
+ ]
+}
