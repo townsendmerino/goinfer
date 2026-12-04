@@ -1,0 +1,5 @@
+cells 26 void []
+('phi3-mini', 512) ttft A 16164 B 11771 pairs [1.371, 1.363, 1.373, 1.407] median 1.372 | decode pairs [] A 0.0 B 0.0 ms/tok | rss A 2859 B 2858
+('1.5B', 512) ttft A 1923 B 1922 pairs [1.001, 0.988, 1.0, 1.009] median 1.001 | decode pairs [] A 0.0 B 0.0 ms/tok | rss A 1508 B 1507
+('phi3-mini', 128) ttft A 3066 B 1871 pairs [1.675, 1.75, 1.473, 1.645] median 1.660 | decode pairs [1.08, 1.083, 1.081, 1.084] A 72.7 B 67.2 ms/tok | rss A 2533 B 2547
+('phi3-mini', 3900) ttft A 125488 B 102452 pairs [1.225] median 1.225 | decode pairs [] A 0.0 B 0.0 ms/tok | rss A 5719 B 5715
