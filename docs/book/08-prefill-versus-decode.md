@@ -70,10 +70,10 @@ wall-clock time across a practical prompt-length range; it reappears at much dee
 instead, where `docs/benchmarks.md`'s own long-context row shows the gap against peers widening
 with depth rather than staying flat.
 
-Against peers on this same CPU path, the picture has actually flipped — [`docs/benchmarks.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/benchmarks.md)
-now records goinfer 1.54× *behind* Ollama at K=512 but 0.91× (AHEAD) by K=3,900, a 0.86× ratio
-over the whole curve in goinfer's favor — superseding the "roughly 4–5× behind" this book used to
-quote. (The lane where goinfer is still clearly behind on prefill is CUDA throughput, not CPU: Ollama was
+Against Ollama on this same Apple Silicon CPU path, the picture has actually flipped — [`docs/benchmarks.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/benchmarks.md)
+now records goinfer reading a 3,900-token prompt 1.12× as fast as Ollama on the 0.5B and 1.55× on the 1.5B
+(2026-12-03) — superseding the "roughly 4–5× behind" this book used to quote. On an x86 CPU it has not flipped:
+the same day, at the same length, goinfer read it at 0.27× and 0.43× of Ollama's speed. (It is also behind on CUDA prefill throughput: Ollama was
 1.4–2.2× ahead as of 2026-09-21, down from 12–15× before its own tensor-core prefill kernel landed — see
 Chapter 10.)
 
