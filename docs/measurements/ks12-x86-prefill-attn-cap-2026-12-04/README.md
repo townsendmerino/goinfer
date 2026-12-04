@@ -1,6 +1,6 @@
 # The prefill attention worker cap on x86: 16 instead of 6 (2026-12-04)
 
-**Answer.** Letting prefill attention use up to 16 workers instead of 6 reads a 3,900-token prompt 2.04× as fast on the 0.5B, 1.36× on the 1.5B and 1.45× on phi3-mini, for 21 to 39 MiB more peak memory. At 512 tokens it is 1.25×, 1.07× and 1.03×. Nothing is slower, and the results are the same bits.
+**Answer.** Letting prefill attention use up to 16 workers instead of 6 reads a 3,900-token prompt 2.04× as fast on the 0.5B, 1.36× on the 1.5B and 1.45× on phi3-mini, for 21 to 39 MiB more peak memory. At 512 tokens it is 1.25×, 1.07× and 1.03×, for 18 to 53 MiB. Nothing is slower, and the results are the same bits.
 
 **Why 6 was there.** It is the M1 Pro's count of performance cores (`MaxAttnWorkers`), and prefill used it on every CPU. arm64 keeps it.
 
