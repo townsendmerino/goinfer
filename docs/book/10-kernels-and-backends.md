@@ -246,9 +246,10 @@ still behind: Phi-3 mini at its real default, 0.90× at 128 tokens and 0.72× at
 same-session A/B, not the pre-registered sweep. The sweep's re-run on 2026-09-30 measured the 0.5B at 1.296× at 128
 tokens, and its other Metal decode cells were refused because the machine was not idle; they are owed.
 
-**On the CPU it is mixed.** On x86 (a Ryzen 7 3700X) the 0.5B is level with Ollama at v0.25.0 (1.02×, 2026-11-22), and
-at the int8 output head, the default since 2026-11-20, the 1.5B is behind (0.93×) and the 7B level (0.99×). On Apple
-Silicon's CPU goinfer is behind llama.cpp, 0.84× on the 0.5B.
+**On the CPU it is mostly behind.** On x86 (a Ryzen 9 5900XT with its clock held at 3.3 GHz, 2026-12-03) decode at 128
+tokens is 0.89× Ollama on the 0.5B, 0.82× on the 1.5B and 0.92× on the 7B, and 0.72× / 0.74× / 0.90× llama.cpp. On Apple
+Silicon's CPU (M1 Pro, the same day) the 0.5B is ahead of Ollama (1.21×), the 1.5B behind it (0.82×), and both are behind
+llama.cpp (0.79× and 0.69×).
 
 **Prefill depends on what you count.** Time to first token, the number a user feels, is level or ahead where it was
 measured on the GPU backends: on CUDA the 1.5B read 4.29× faster than Ollama at a 512-token prompt (marked ambiguous,

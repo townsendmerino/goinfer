@@ -1,0 +1,83 @@
+== 0.5B-512-trace: wall 7.462 s over 8 passes, running goroutines 12.25 on average, CPU 91.39 s, idle below 16: 57.95 CPU-s = 49% of 16 CPUs; 95840 goroutines started, 9044 samples
+  wall share by goroutines running: 0: 0.0% | 1: 9.4% | 2-5: 41.1% | 6-7: 14.3% | 8-12: 2.3% | 13-16: 1.9% | 17-31: 16.8% | 32+: 14.2%
+  sample scale 1.010 (1 = the samples and the trace agree on CPU time); wall with nothing running 2.4 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  matmul: int4 / int8 weights                 2.817  37.8%    71.26     25.3    31          3.97   6.8%        0.000 =  0.0%
+  attn: K.Q and V products                    1.387  18.6%     6.28      4.5     5         15.91  27.3%        0.994 = 13.3%
+  activation                                  1.008  13.5%     5.78      5.7     6         10.35  17.8%        0.647 =  8.7%
+  attn: softmax exp                           0.999  13.4%     4.54      4.5     5         11.44  19.7%        0.715 =  9.6%
+  attn: rest of the tile                      0.435   5.8%     1.89      4.3     5          5.06   8.7%        0.316 =  4.2%
+  rope                                        0.313   4.2%     0.31      1.0     1          4.70   8.1%        0.294 =  3.9%
+  residual                                    0.172   2.3%     0.17      1.0     1          2.58   4.4%        0.161 =  2.2%
+  norm                                        0.131   1.8%     0.13      1.0     1          1.97   3.4%        0.123 =  1.7%
+  matmul: quantize the activations            0.073   1.0%     0.46      6.3    10          0.71   1.2%        0.044 =  0.6%
+  fan-out start and stop                      0.063   0.8%     0.41      6.5    11          0.64   1.1%        0.037 =  0.5%
+  sum of the operations' wall 7.462 s (100% of the window)
+== 1.5B-512-trace: wall 9.632 s over 5 passes, running goroutines 18.51 on average, CPU 178.29 s, idle below 16: 48.57 CPU-s = 32% of 16 CPUs; 69155 goroutines started, 17469 samples
+  wall share by goroutines running: 0: 0.0% | 1: 8.3% | 2-5: 5.0% | 6-7: 30.4% | 8-12: 1.8% | 13-16: 1.4% | 17-31: 17.8% | 32+: 35.4%
+  sample scale 1.021 (1 = the samples and the trace agree on CPU time); wall with nothing running 1.6 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  matmul: int4 / int8 weights                 5.589  58.0%   157.80     28.2    32          4.31   8.5%        0.000 =  0.0%
+  activation                                  1.397  14.5%     8.05      5.8     6         14.31  28.2%        0.894 =  9.3%
+  attn: K.Q and V products                    1.015  10.5%     5.61      5.5     6         10.62  21.0%        0.664 =  6.9%
+  attn: softmax exp                           0.508   5.3%     2.97      5.8     6          5.16  10.2%        0.323 =  3.3%
+  attn: rest of the tile                      0.303   3.1%     1.68      5.6     6          3.17   6.3%        0.198 =  2.1%
+  rope                                        0.286   3.0%     0.29      1.0     1          4.29   8.5%        0.268 =  2.8%
+  norm                                        0.255   2.6%     0.26      1.0     1          3.83   7.6%        0.239 =  2.5%
+  fan-out start and stop                      0.155   1.6%     0.50      3.2    12          2.02   4.0%        0.123 =  1.3%
+  matmul: quantize the activations            0.096   1.0%     0.88      9.1    15          0.70   1.4%        0.041 =  0.4%
+  residual                                    0.092   1.0%     0.09      1.0     1          1.38   2.7%        0.086 =  0.9%
+  sum of the operations' wall 9.761 s (101% of the window)
+== phi3-mini-512-trace: wall 48.741 s over 3 passes, running goroutines 9.91 on average, CPU 483.09 s, idle below 16: 498.86 CPU-s = 64% of 16 CPUs; 47072 goroutines started, 47202 samples
+  wall share by goroutines running: 0: 0.1% | 1: 58.7% | 2-5: 6.0% | 6-7: 6.9% | 8-12: 0.6% | 13-16: 0.4% | 17-31: 4.3% | 32+: 23.1%
+  sample scale 1.023 (1 = the samples and the trace agree on CPU time); wall with nothing running 27.2 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  matmul: quantize the activations           26.825  55.0%    26.94      1.0     1        402.27  79.3%       25.142 = 51.6%
+  matmul: Q4_K / Q5_K / Q6_K weights         14.548  29.8%   421.40     29.0    32         13.35   2.6%        0.000 =  0.0%
+  attn: K.Q and V products                    2.203   4.5%    12.10      5.5     6         23.23   4.6%        1.447 =  3.0%
+  activation                                  1.352   2.8%     7.54      5.6     6         14.09   2.8%        0.881 =  1.8%
+  attn: softmax exp                           1.296   2.7%     7.08      5.5     6         13.65   2.7%        0.853 =  1.8%
+  rope                                        1.023   2.1%     1.02      1.0     1         15.35   3.0%        0.959 =  2.0%
+  attn: rest of the tile                      0.877   1.8%     4.73      5.4     6          9.31   1.8%        0.582 =  1.2%
+  other: goinfer/internal/runtime/cpuengin    0.363   0.7%     0.37      1.0     1          5.44   1.1%        0.340 =  0.7%
+  norm                                        0.251   0.5%     0.26      1.0     1          3.76   0.7%        0.235 =  0.5%
+  sum of the operations' wall 49.264 s (101% of the window)
+== 0.5B-3900-trace: wall 40.350 s over 2 passes, running goroutines 7.44 on average, CPU 300.25 s, idle below 16: 406.52 CPU-s = 63% of 16 CPUs; 41340 goroutines started, 29683 samples
+  wall share by goroutines running: 0: 0.0% | 1: 3.2% | 2-5: 79.8% | 6-7: 5.0% | 8-12: 0.4% | 13-16: 0.6% | 17-31: 3.5% | 32+: 7.4%
+  sample scale 1.012 (1 = the samples and the trace agree on CPU time); wall with nothing running 1.6 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  attn: softmax exp                          14.920  37.0%    69.31      4.6     5        169.42  41.3%       10.589 = 26.2%
+  attn: K.Q and V products                   11.614  28.8%    54.26      4.7     5        131.57  32.1%        8.223 = 20.4%
+  attn: rest of the tile                      5.855  14.5%    27.21      4.6     5         66.46  16.2%        4.154 = 10.3%
+  matmul: int4 / int8 weights                 4.856  12.0%   133.95     27.6    32          4.11   1.0%        0.000 =  0.0%
+  activation                                  1.961   4.9%    11.41      5.8     6         19.96   4.9%        1.248 =  3.1%
+  rope                                        0.486   1.2%     0.49      1.0     1          7.28   1.8%        0.455 =  1.1%
+  norm                                        0.334   0.8%     0.33      1.0     1          5.01   1.2%        0.313 =  0.8%
+  sum of the operations' wall 40.596 s (101% of the window)
+== 1.5B-3900-trace: wall 52.454 s over 2 passes, running goroutines 13.30 on average, CPU 697.81 s, idle below 16: 376.39 CPU-s = 45% of 16 CPUs; 48246 goroutines started, 68609 samples
+  wall share by goroutines running: 0: 0.0% | 1: 4.7% | 2-5: 1.7% | 6-7: 62.3% | 8-12: 0.5% | 13-16: 0.4% | 17-31: 7.3% | 32+: 23.1%
+  sample scale 1.017 (1 = the samples and the trace agree on CPU time); wall with nothing running 2.2 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  matmul: int4 / int8 weights                16.404  31.3%   487.34     29.7    32          6.90   1.8%        0.000 =  0.0%
+  attn: K.Q and V products                   12.856  24.5%    76.55      6.0     6        129.15  33.8%        8.072 = 15.4%
+  attn: softmax exp                          11.559  22.0%    68.92      6.0     6        116.03  30.4%        7.252 = 13.8%
+  attn: rest of the tile                      5.115   9.8%    30.43      5.9     6         51.41  13.5%        3.213 =  6.1%
+  activation                                  4.161   7.9%    24.42      5.9     6         42.15  11.0%        2.634 =  5.0%
+  rope                                        0.885   1.7%     0.88      1.0     1         13.27   3.5%        0.830 =  1.6%
+  norm                                        0.590   1.1%     0.59      1.0     1          8.85   2.3%        0.553 =  1.1%
+  matmul: quantize the activations            0.374   0.7%     6.70     17.9    23          0.99   0.3%        0.000 =  0.0%
+  residual                                    0.270   0.5%     0.27      1.0     1          4.04   1.1%        0.252 =  0.5%
+  sum of the operations' wall 52.863 s (101% of the window)
+== phi3-mini-3900-trace: wall 126.063 s over 1 passes, running goroutines 11.15 on average, CPU 1406.18 s, idle below 16: 1148.59 CPU-s = 57% of 16 CPUs; 23264 goroutines started, 138988 samples
+  wall share by goroutines running: 0: 0.0% | 1: 31.3% | 2-5: 26.4% | 6-7: 14.8% | 8-12: 0.2% | 13-16: 0.1% | 17-31: 2.2% | 32+: 25.0%
+  sample scale 1.012 (1 = the samples and the trace agree on CPU time); wall with nothing running 16.3 ms
+  operation                                  wall s  wall%    CPU s mean run p50 n idle<16 CPU-s  idle% bound: wall - CPU/16
+  matmul: Q4_K / Q5_K / Q6_K weights         35.650  28.3%  1088.86     30.5    32         17.48   1.5%        0.000 =  0.0%
+  matmul: quantize the activations           35.012  27.8%    35.09      1.0     1        525.10  45.4%       32.819 = 26.0%
+  attn: softmax exp                          20.071  15.9%   105.93      5.3     5        215.21  18.6%       13.450 = 10.7%
+  attn: K.Q and V products                   18.409  14.6%    98.69      5.4     5        196.62  17.0%       12.240 =  9.7%
+  attn: rest of the tile                     11.176   8.9%    59.21      5.3     5        119.64  10.3%        7.476 =  5.9%
+  activation                                  2.295   1.8%    13.18      5.7     6         23.53   2.0%        1.471 =  1.2%
+  rope                                        1.771   1.4%     1.77      1.0     1         26.56   2.3%        1.660 =  1.3%
+  norm                                        1.143   0.9%     1.14      1.0     1         17.15   1.5%        1.072 =  0.9%
+  sum of the operations' wall 126.628 s (100% of the window)
