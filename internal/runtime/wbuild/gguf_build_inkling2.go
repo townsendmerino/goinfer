@@ -9,13 +9,9 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
-// loadInkling2 loads an Inkling 2 GGUF: each physical layer once (inkling2Tensors names its tensors), then every
-// visit (Architecture.NumLayers) takes a copy of its physical layer's LayerWeights, which shares the tensors. It has no
-// streaming (.giw) path.
+// loadInkling2 loads an Inkling 2 GGUF: each physical layer once (inkling2Tensors names its tensors), streamed to b.sink
+// when set, or expanded across every visit (Architecture.NumLayers) so looped visits share their physical layer's tensors.
 func (b *ggufBuild) loadInkling2(p *archparts.Inkling2Params) (*darch.Weights, error) {
-	if b.sink != nil {
-		return nil, fmt.Errorf("decoder(gguf-inkling2): no .giw build for this family yet; load the GGUF directly (-direct-load)")
-	}
 	head := &archparts.Inkling2HeadWeights{}
 	var err error
 	if head.EmbedNorm, err = b.vnorm("token_embd_norm.weight", b.hidden); err != nil {
@@ -25,6 +21,17 @@ func (b *ggufBuild) loadInkling2(p *archparts.Inkling2Params) (*darch.Weights, e
 		return nil, err
 	}
 	b.arch.Inkling2Head = head
+	if b.sink != nil {
+		if err := b.sink.WriteHeadGlobals(b.w, b.id); err != nil {
+			return nil, err
+		}
+		b.w.Embed, b.w.LMHead, b.w.PosEmbed = linalg.WeightMat{}, linalg.WeightMat{}, linalg.WeightMat{}
+		b.w.Layers = b.w.Layers[:p.PhysLayers]
+		if err := StreamLayers(b.w, b.arch, b.sink, func(i int) error { return b.inkling2Layer(&b.w.Layers[i], i) }); err != nil {
+			return nil, err
+		}
+		return b.w, nil
+	}
 	phys := make([]darch.LayerWeights, p.PhysLayers)
 	if err := ParallelLayers(p.PhysLayers, b.abort, func(i int) error { return b.inkling2Layer(&phys[i], i) }); err != nil {
 		return nil, err

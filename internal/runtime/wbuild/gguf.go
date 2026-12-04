@@ -251,7 +251,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 		if err != nil {
 			return err
 		}
-		if len(dims) != 2 || dims[0] != in || dims[1] != out {
+		if len(dims) != 2 || dims[0] != in || (dims[1] != out && !paddedVocabRows(arch, dims[1], out)) {
 			return fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
 		read := func(r int, dst []float32) error { return into(r*in, dst) }
@@ -418,9 +418,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 		// for the resident path (it sets wr.Arch = w.arch); a streaming writer built without it would
 		// silently drop both.
 		sink.Arch = arch
-		// gemma4's head carries its model-level PLE inputs, which load in its own branch below — so
-		// it writes the head there, once they exist. Every other family's head is complete here.
-		if arch.Gemma4 == nil {
+		// gemma4's and inkling2's heads carry model-level extras loaded in their own branches below — so
+		// they write the head there, once those tensors exist. Every other family's head is complete here.
+		if arch.Gemma4 == nil && arch.Inkling2 == nil {
 			if err := sink.WriteHeadGlobals(w, id); err != nil {
 				return nil, err
 			}

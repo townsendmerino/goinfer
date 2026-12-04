@@ -447,6 +447,9 @@ func (r *Reader) Layer(l *darch.LayerWeights) {
 	if r.Arch != nil && r.Arch.Gemma4 != nil {
 		r.gemma4Layer(l)
 	}
+	if r.Arch != nil && r.Arch.Inkling2 != nil {
+		r.inkling2Layer(l)
+	}
 	r.v6Layer(l) // the completeness tail
 	r.v8Layer(l) // the LFM2 short-conv tail
 	r.v9Layer(l) // the KDA and MLA-gate tail
@@ -600,6 +603,36 @@ func (r *Reader) gemma4Layer(l *darch.LayerWeights) {
 		mo.ExpertsDown[e] = r.WeightMat()
 	}
 	l.Gemma4MoE = mo
+}
+
+// inkling2Layer mirrors Writer.inkling2Layer.
+func (r *Reader) inkling2Layer(l *darch.LayerWeights) {
+	if r.U8() == 0 {
+		return
+	}
+	x := &archparts.Inkling2LayerWeights{}
+	x.QClip = r.F32()
+	x.SinkProj = r.WeightMat()
+	x.Rel = r.WeightMat()
+	x.RelClip = r.F32()
+	x.RelBias = r.F32()
+	x.KConv = r.F32()
+	x.VConv = r.F32()
+	x.AttnConv = r.F32()
+	x.FFConv = r.F32()
+	x.KInpNorm = r.F32()
+	x.VInpNorm = r.F32()
+	x.KConvProj = r.WeightMat()
+	x.VConvProj = r.WeightMat()
+	x.AttnResQuery = r.F32()
+	x.FFNResQuery = r.F32()
+	x.MsgQuery = r.F32()
+	for c := range x.Ctrl {
+		x.Ctrl[c].Down = r.F32()
+		x.Ctrl[c].Gain = r.F32()
+		x.Ctrl[c].Forget = r.F32()
+	}
+	l.Inkling = x
 }
 
 // hybridLayer reconstructs the qwen3_5_moe per-layer extras written by
