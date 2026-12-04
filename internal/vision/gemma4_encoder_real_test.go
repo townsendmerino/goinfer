@@ -29,7 +29,7 @@ func readMaybeGzipJSON(t *testing.T, path string, v any) {
 	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
-		t.Skipf("golden %s not found (run scripts/pin_gemma4_vision_real.py in goinfer first): %v", path, err)
+		t.Skipf("golden %s not found (GOWORK=off go generate -tags realckpt -run refforward ./internal/vision/): %v", path, err)
 	}
 	defer f.Close()
 	var r io.Reader = f
@@ -48,10 +48,8 @@ func readMaybeGzipJSON(t *testing.T, path string, v any) {
 
 // TestGemma4Encoder_realCheckpointParity is the P7 Phase A T3 gate: the REAL
 // google/gemma-4-E2B-it vision_tower + embed_vision weights (not a tiny random
-// model — scripts/pin_gemma4_vision_real.py), on fixed synthetic patches,
-// matched f32 precision on both sides (this session's own "matched precision"
-// discipline — avoids conflating a real wiring bug with ordinary quantization
-// noise). A real checkpoint can catch what a tiny golden cannot: e.g. a real
+// model), on fixed synthetic patches, goinfer float32 against refforward float64 (the go:generate lines in
+// refforward_goldens_realckpt_test.go). A real checkpoint can catch what a tiny golden cannot: e.g. a real
 // clip-bound distribution, real weight-scale interactions across 16 layers, or
 // a reference-library defect (CLAUDE.md's InternLM2 lesson) — none of which a
 // hand-built tiny model exercises.
@@ -101,7 +99,7 @@ func TestGemma4Encoder_realCheckpointParity(t *testing.T) {
 			maxDiff = d
 		}
 	}
-	// Matched-precision f32-vs-f32 real weights: this repo's usual near-1.0 bar
+	// f32 against float64 on real weights: this repo's usual near-1.0 bar
 	// (not the wider int8/quant-noise floor other gates use).
 	if cos < 0.9999 {
 		n := min(8, len(got))
@@ -132,7 +130,7 @@ func gemma4Real26BCkptDir(t *testing.T) string {
 // failing outright (LoadGemma4Encoder used to hard-refuse standardize=true — "not implemented"
 // — before this fix added the missing `(x - std_bias) * std_scale` affine,
 // Gemma4VisionModel.forward's own placement, immediately after the pooler's root-hidden_size
-// scaling and before the embedder's RMSNorm+projection). Matched-precision f32-vs-f32, same bar
+// scaling and before the embedder's RMSNorm+projection). f32 against float64, same bar
 // as the E2B gate.
 func TestGemma4Encoder_realCheckpointParity_26B(t *testing.T) {
 	ckptDir := gemma4Real26BCkptDir(t)
