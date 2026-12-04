@@ -316,6 +316,10 @@ Decode, tok/s, median of three runs:
 
 gpt-oss 20B carries the 2026-11-22 note on harmony's header tokens: the ratio cancels, both absolute rates read about 5% high.
 
+> **Do not quote the prefill table below** (added 2026-12-03). With CPU boost on, this machine's clock collapses to 0.7 to 0.8 GHz while goinfer, llama.cpp or Ollama reads a prompt, so both
+> columns were very likely taken in that state. At a steady clock goinfer's first token is behind Ollama's at 512 and 3,900 tokens (0.27 to 0.73×): `docs/measurements/ks10-x86-peers-2026-12-03`.
+> The llama.cpp decode rows above were taken with a build that has CUDA in it and the GPU visible.
+
 Prefill, time to first token, median of three (Ollama only: the prefill harness drives no llama.cpp arm and has no phi3-mini entry):
 
 | model | K | goinfer | Ollama | goinfer speed ÷ Ollama |
