@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "note": "Phi-3-mini-4k-instruct. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   450,
+   7483,
+   310,
+   3444,
+   338
+  ],
+  "continuation_text": "Paris.\n\n\n##"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  3681,
+  29889,
+  13,
+  13,
+  13,
+  2277
+ ]
+}

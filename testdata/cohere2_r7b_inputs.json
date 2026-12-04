@@ -1,0 +1,62 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   5,
+   2162,
+   7784,
+   1719,
+   5334,
+   1801
+  ],
+  "vocab_size": 256000,
+  "sliding_window": 4096,
+  "layer_types": [
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention"
+  ],
+  "note": "command-r7b. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "sliding_window",
+  "layer_types",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

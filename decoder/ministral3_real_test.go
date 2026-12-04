@@ -8,7 +8,7 @@
 // (AttnTempBeta/AttnTempOrigMaxPos, Llama4's own formula generalized to run alongside RoPE) and
 // YaRN with the DeepSeek-style mscale/mscale_all_dim override (both 1.0 on the real release, so
 // this asserts the override resolves to the trivial-but-correct case rather than the tiny
-// fixture's distinct-ratio case). Fixture: scripts/pin_ministral3_real.py.
+// fixture's distinct-ratio case). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestMinistral3Real -v -timeout 30m
 package decoder
@@ -28,7 +28,7 @@ func TestMinistral3Real_gate(t *testing.T) {
 	const golden = "../testdata/ministral3_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_ministral3_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -78,7 +78,7 @@ func TestMinistral3Real_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -98,7 +98,7 @@ func TestMinistral3Real_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "mistral3", "full-forward-oracle", "HF f32 (Ministral-3-3b-Instruct-2512-BF16, Mistral3ForConditionalGeneration text path)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "mistral3", "full-forward-oracle", "refforward float64 (Ministral-3-3b-Instruct-2512-BF16, Mistral3ForConditionalGeneration text path)", 100.0, float64(cos), float64(cos))
 }

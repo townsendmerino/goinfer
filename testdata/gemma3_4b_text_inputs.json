@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "note": "gemma-3-4b-it text-only decoder; CPU fp32 (P0 descriptor-scale gate). float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "config": {
+   "vocab_size": 262208,
+   "hidden_size": 2560,
+   "num_hidden_layers": 34,
+   "num_attention_heads": 8,
+   "num_key_value_heads": 4,
+   "head_dim": 256,
+   "sliding_window": 1024
+  },
+  "prompt_ids": [
+   2,
+   651,
+   6996,
+   576,
+   6081,
+   603,
+   235248
+  ]
+ },
+ "key_order": [
+  "note",
+  "config",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

@@ -13,9 +13,9 @@
   ],
   "deps_hash": "sha256:c2e00239fe8df8870efc99f20e1899e0d5c79457b8ae2656ad40dadecc8f096b",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (Ministral-3-3b-Instruct-2512-BF16, Mistral3ForConditionalGeneration text path)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Ministral-3-3b-Instruct-2512-BF16, Mistral3ForConditionalGeneration text path)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

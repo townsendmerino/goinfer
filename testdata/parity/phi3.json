@@ -12,9 +12,9 @@
   ],
   "deps_hash": "sha256:2e2443cc6305d2d13966bdbf47372449a2765fc7d0aced3a85516929e102c912",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (Phi-3-mini-4k-instruct 3.8B)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Phi-3-mini-4k-instruct 3.8B)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

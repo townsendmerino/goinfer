@@ -13,9 +13,9 @@
   ],
   "deps_hash": "sha256:1c88cfc0852d6355ea400ec169d67affe39c641fb965c068cf234fa9b96ec0d0",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (allenai/Olmo-3-7B-Think, Olmo3ForCausalLM)",
+  "validated_at": "47e6915f0",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (allenai/Olmo-3-7B-Think, Olmo3ForCausalLM)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

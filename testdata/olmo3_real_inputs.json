@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   791,
+   6864,
+   315,
+   9822,
+   374
+  ],
+  "vocab_size": 100278,
+  "sliding_window": 4096,
+  "layer_types": [
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention"
+  ],
+  "rope": {
+   "full_attention": {
+    "rope_type": "yarn",
+    "attention_scaling": 1.2079441541679836
+   },
+   "sliding_attention": {
+    "rope_type": "default",
+    "attention_scaling": 1.0
+   }
+  },
+  "note": "olmo3-7b-think. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "sliding_window",
+  "layer_types",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "rope"
+ ]
+}
