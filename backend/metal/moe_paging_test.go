@@ -19,7 +19,7 @@ import (
 func TestMoEPaging_matchesNonPaged(t *testing.T) {
 	const ckpt = "../../decoder/testdata/qwen3_5_moe-tiny"
 	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
-		t.Skipf("no qwen3_5_moe fixture at %s (run scripts/pin_qwen3_5_forward.py --moe): %v", ckpt, err)
+		t.Fatalf("no qwen3_5_moe fixture at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script): %v", ckpt, err)
 	}
 
 	run := func(t *testing.T, slotsEnv string) [][]float32 {

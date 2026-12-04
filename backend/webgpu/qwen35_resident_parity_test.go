@@ -67,8 +67,7 @@ func TestQwen35ResidentParity(t *testing.T) {
 		}
 	}
 	if !ran {
-		t.Skip("no qwen3_5 fixture anywhere (model.safetensors is gitignored for both — run " +
-			"scripts/pin_qwen3_5_forward.py [--moe] or set GOINFER_DNET_CKPT)")
+		t.Skip("no qwen3_5 fixture ran (restore the committed fixtures in decoder/testdata or set GOINFER_DNET_CKPT)")
 	}
 }
 

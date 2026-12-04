@@ -58,10 +58,8 @@ func TestQwen35ResidentParityCUDA(t *testing.T) {
 
 func qwen35ResidentParityCUDA(t *testing.T, ckpt, quant string) {
 	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
-		// stat the WEIGHTS, not the directory: the fixture's config.json is committed while
-		// model.safetensors is gitignored, so a dir-existence guard would flip this skip into a
-		// hard failure on a fresh clone.
-		t.Skipf("no qwen3_5 fixture at %s (run scripts/pin_qwen3_5_forward.py [--moe]): %v", ckpt, err)
+		// Stat the weights, not the directory, so a partial or absent external fixture skips cleanly.
+		t.Skipf("no qwen3_5 fixture at %s (committed tiny fixtures are in decoder/testdata; refforward's docs/anchors.md names their pin script): %v", ckpt, err)
 	}
 	if v := os.Getenv("GOINFER_DNET_QUANT_CUDA"); v != "" {
 		quant = v

@@ -232,7 +232,7 @@ func TestClassifySkip_parityWithPythonRules(t *testing.T) {
 	cases := []struct{ reason, want string }{
 		{"x_test.go:9: GOINFER_HEAVY_TESTS unset — real 35B decode", "heavy-model"},
 		{"set GOINFER_SERVE_MODEL to run the live-server soak", "integration-env"},
-		{"no golden recorded yet; run scripts/pin_qwen3_5_forward.py", "missing-golden"},
+		{"no golden recorded yet; run scripts/pin_example.py", "missing-golden"},
 		{"no tiny fixture at testdata/qwen3_5/model.safetensors", "missing-fixture"},
 		{"no CUDA device present", "no-gpu-device"},
 		{"waiting on nothing in particular", "other"},

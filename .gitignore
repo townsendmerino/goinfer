@@ -212,7 +212,6 @@ testdata/*-sharded
 # downloaded quantized HF checkpoints for the GPTQ/AWQ parity gates (~0.8 GB each)
 testdata/*-gptq
 testdata/*-awq
-# generated tiny qwen3_5_moe parity checkpoint (scripts/pin_qwen35_forward.py)
 # generated tiny/scaled parity checkpoints — weights are *.safetensors (ignored above), but the
 # tokenizer/config JSONs are not, so ignore the whole dirs; the *_golden.json in testdata/ stay tracked.
 testdata/tiny-qwen2-moe/
@@ -356,9 +355,9 @@ decoder/testdata/mellum-*-slice/
 !decoder/testdata/internlm2-tiny/model.safetensors
 
 # Qwen3.8 (qwen3_5) tiny fixture: 853KB, so the WEIGHTS are tracked and the parity gate runs
-# in CI. A plain tiny-random Qwen3_5ForCausalLM from scripts/pin_qwen3_5_forward.py -- the
-# only reason to track it is that this family's gate must exercise BOTH mixers (3 DeltaNet
-# layers + 1 softmax), which a config-only fixture cannot do.
+# in CI. A plain tiny-random Qwen3_5ForCausalLM (built by the qwen3_5_forward pin script,
+# refforward's docs/anchors.md) -- the only reason to track it is that this family's gate must
+# exercise BOTH mixers (3 DeltaNet layers + 1 softmax), which a config-only fixture cannot do.
 !decoder/testdata/qwen3_5-tiny/model.safetensors
 
 # repowise index — generated codebase-intelligence artifacts, never committed
