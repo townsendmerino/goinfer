@@ -16,6 +16,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -32,6 +33,7 @@ import (
 //	KS0_DEPTHS  prompt depths (default 128,512,3900)
 //	KS0_DECODE  decode tokens per generation (default 24)
 //	KS0_REPS    generations per depth (default 3)
+//	KS0_ATTN_CAP  attention fan-out cap for the process, prefill and decode (default: the build's own)
 //
 //	GOINFER_MEASURE_TESTS=1 GOINFER_DECODE_TIMING=1 go test -tags goinfer_testhooks ./decoder/ -run TestKS0_attribution -v -timeout 40m
 func TestKS0_attribution(t *testing.T) {
@@ -70,6 +72,9 @@ func TestKS0_attribution(t *testing.T) {
 	depths := ints("KS0_DEPTHS", []int{128, 512, 3900})
 	decodeN := ints("KS0_DECODE", []int{24})[0]
 	reps := ints("KS0_REPS", []int{3})[0]
+	if attnCap := ints("KS0_ATTN_CAP", []int{0})[0]; attnCap > 0 {
+		cpuengine.SetAttnWorkerCapForTest(attnCap)
+	}
 	start := time.Now()
 	say := func(format string, a ...any) {
 		fmt.Printf("KS0 %7.1fs "+format+"\n", append([]any{time.Since(start).Seconds()}, a...)...)

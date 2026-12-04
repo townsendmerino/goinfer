@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 // G16 gate: prefill attention's head-parallel fan-out must be BIT-IDENTICAL to the serial path it replaces. A1's
@@ -27,37 +29,39 @@ func TestPrefillAttnPoolInvariance(t *testing.T) {
 			ids[i] = 700 + i%64 // varied ids: a degenerate prompt can hide a reassociation
 		}
 
-		run := func(workers string) []float32 {
-			t.Helper()
-			setKnob(t, m, knobPrefillWorkers, workers)
-			out, err := m.forwardLayersN(context.Background(), ids, m.NewCache(K+8), false)
-			if err != nil {
-				t.Fatalf("K=%d workers=%s: %v", K, workers, err)
+		// Both attention paths: the float64 one and the float32 fused one a long prompt takes.
+		for _, fast := range []bool{false, true} {
+			run := func(workers string) []float32 {
+				t.Helper()
+				setKnob(t, m, knobPrefillWorkers, workers)
+				out, err := m.forwardLayersN(context.Background(), ids, m.NewCache(K+8), fast)
+				if err != nil {
+					t.Fatalf("K=%d workers=%s: %v", K, workers, err)
+				}
+				return out
 			}
-			return out
-		}
-
-		serial := run("1")
-		parallel := run("6")
-
-		if len(serial) != len(parallel) {
-			t.Fatalf("K=%d: length %d vs %d", K, len(serial), len(parallel))
-		}
-		diffs := 0
-		firstAt := -1
-		for i := range serial {
-			if serial[i] != parallel[i] {
-				diffs++
-				if firstAt < 0 {
-					firstAt = i
+			serial := run("1")
+			for _, workers := range []string{"6", "16"} {
+				parallel := run(workers)
+				if len(serial) != len(parallel) {
+					t.Fatalf("K=%d: length %d vs %d", K, len(serial), len(parallel))
+				}
+				diffs, firstAt := 0, -1
+				for i := range serial {
+					if serial[i] != parallel[i] {
+						diffs++
+						if firstAt < 0 {
+							firstAt = i
+						}
+					}
+				}
+				if diffs != 0 {
+					t.Errorf("K=%d fast=%v workers=%s: head-parallel prefill is NOT bit-identical — %d/%d floats differ, first at %d (%v vs %v)",
+						K, fast, workers, diffs, len(serial), firstAt, serial[firstAt], parallel[firstAt])
+				} else {
+					t.Logf("K=%d fast=%v: %d floats bit-identical, serial vs %s workers", K, fast, len(serial), workers)
 				}
 			}
-		}
-		if diffs != 0 {
-			t.Errorf("K=%d: head-parallel prefill is NOT bit-identical — %d/%d floats differ, first at %d (%v vs %v)",
-				K, diffs, len(serial), firstAt, serial[firstAt], parallel[firstAt])
-		} else {
-			t.Logf("K=%d: %d floats bit-identical, serial vs 6 workers", K, len(serial))
 		}
 	}
 }
@@ -75,8 +79,8 @@ func TestPrefillAttnWorkerBudget(t *testing.T) {
 		if got < 1 {
 			t.Errorf("K=%d: workers = %d, must never be below 1", K, got)
 		}
-		if got > maxAttnWorkers || got > nH {
-			t.Errorf("K=%d: workers = %d exceeds the P-core/head cap (%d/%d)", K, got, maxAttnWorkers, nH)
+		if limit := cpuengine.PrefillAttnWorkerCap(); got > limit || got > nH {
+			t.Errorf("K=%d: workers = %d exceeds the worker/head cap (%d/%d)", K, got, limit, nH)
 		}
 		tile := attnRowTile(K, K)
 		perSlot := 4 * (tile*K + 2*K*hd + 2*tile*hd)
@@ -84,7 +88,7 @@ func TestPrefillAttnWorkerBudget(t *testing.T) {
 			K, tile, got, float64(perSlot)/(1<<20), float64(perSlot*got)/(1<<20))
 	}
 
-	// A head count below the pool size binds before the P-core cap does.
+	// A head count below the pool size binds before the worker cap does.
 	if got := prefillAttnWorkers(512, 512, hd, 2); got != 2 {
 		t.Errorf("nH=2: workers = %d, want 2 — the head count must cap the pool", got)
 	}
@@ -167,8 +171,8 @@ func TestPrefillAttnWorkerBudget_countsFusedScratch(t *testing.T) {
 	os.Unsetenv("GOINFER_PREFILL_ATTN_WORKERS")
 	os.Unsetenv("GOINFER_ATTN_ROW_TILE")
 	t.Setenv("GOINFER_FUSED_ATTENTION", "1") // the default; explicit so this test does not depend on it
-	// hd=128, K up to 65536: large enough that the BUDGET binds below maxAttnWorkers(6) — at
-	// smaller shapes (e.g. hd=64, K=8192) the P-core cap binds first and the budget fix is never
+	// hd=128, K up to 65536: large enough that the BUDGET binds below the worker cap — at
+	// smaller shapes (e.g. hd=64, K=8192) the worker cap binds first and the budget fix is never
 	// exercised, so a bug here would pass silently.
 	const hd, nH = 128, 16
 

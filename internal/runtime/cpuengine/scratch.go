@@ -252,7 +252,7 @@ func SerialMMWorkspace() *linalg.Workspace {
 const MaxAttnWorkers = 6
 
 // attnWorkerCap is the head-parallel fan-out cap in force: MaxAttnWorkers, unless a test hook (SetAttnWorkerCapForTest) sets
-// another before the process-wide pool is built. Prefill's per-worker scratch budget is sized by it.
+// another before the process-wide pool is built. Prefill's head fan-out has its own cap, PrefillAttnWorkerCap.
 var attnWorkerCap = MaxAttnWorkers
 
 // decodeAttnCapOverride, when positive, replaces decodeAttnWorkerCap's default (a test hook; 0 is the default).
@@ -270,6 +270,20 @@ func decodeAttnWorkerCap() int {
 		return max(runtime.GOMAXPROCS(0), attnWorkerCap)
 	}
 	return attnWorkerCap
+}
+
+// prefillAttnCapOverride, when positive, replaces PrefillAttnWorkerCap's default (a test hook; 0 is the default).
+var prefillAttnCapOverride atomic.Int32
+
+// PrefillAttnWorkerCap caps the per-head prefill (K > 1) fan-out: prefillAttnWorkersMax for the architecture, no more than
+// GOMAXPROCS and never below attnWorkerCap. The head count and PrefillAttnScratchBudget still bind after it. Every head is
+// computed whole by one worker, so no number changes. The measurement, with its memory, is goinfer
+// docs/measurements/ks12-x86-prefill-attn-cap-2026-12-04/README.md.
+func PrefillAttnWorkerCap() int {
+	if n := prefillAttnCapOverride.Load(); n > 0 {
+		return int(n)
+	}
+	return max(min(runtime.GOMAXPROCS(0), prefillAttnWorkersMax), attnWorkerCap)
 }
 
 // AttnScoreTileBytes is the per-slot budget for the `scores` buffer, which sets the query-row tile. scores is tile*nKeys floats,
@@ -295,13 +309,13 @@ func AttnRowTileK(k KnobSource, K, nKeys int) int {
 }
 
 // PrefillAttnScratchBudget caps the total per-head scratch a single batched (prefill) sweep may hold across its worker pool. The
-// dominant slot buffer, `scores`, is K*nKeys floats, quadratic in prompt length, so an unbudgeted fan-out to MaxAttnWorkers would
+// dominant slot buffer, `scores`, is K*nKeys floats, quadratic in prompt length, so an unbudgeted fan-out would
 // hold hundreds of MB at a few thousand tokens and GBs at 8k. The worker count therefore falls back toward serial as the prompt
 // grows rather than the allocation growing without bound; quadratic memory for a constant-factor speedup is not a trade made
 // silently.
 const PrefillAttnScratchBudget = 256 << 20 // 256 MiB
 
-// PrefillAttnWorkers sizes the head-parallel pool for a K>1 (prefill) sweep: the P-core cap, the head count and the scratch
+// PrefillAttnWorkers sizes the head-parallel pool for a K>1 (prefill) sweep: PrefillAttnWorkerCap, the head count and the scratch
 // budget above, whichever binds first. It returns 1 (serial) when even two slots would not fit. GOINFER_PREFILL_ATTN_WORKERS
 // overrides it (an A/B handle and escape hatch); 1 forces the serial path.
 func PrefillAttnWorkers(K, nKeys, hd, nH int) int { return PrefillAttnWorkersK(nil, K, nKeys, hd, nH) }
@@ -309,7 +323,7 @@ func PrefillAttnWorkers(K, nKeys, hd, nH int) int { return PrefillAttnWorkersK(n
 // PrefillAttnWorkersK is prefillAttnWorkers reading the given model's knobs (nil = the live environment).
 func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 	if n, ok := knobPositiveInt(k, KnobPrefillWorkers); ok {
-		return min(n, attnWorkerCap)
+		return min(n, PrefillAttnWorkerCap())
 	}
 	if nH < 1 {
 		return 1
@@ -330,7 +344,7 @@ func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 		return 1
 	}
 	n := PrefillAttnScratchBudget / perSlot
-	return max(1, min(n, min(attnWorkerCap, nH)))
+	return max(1, min(n, min(PrefillAttnWorkerCap(), nH)))
 }
 
 // HeadWorkerPool returns n (capped at MaxAttnWorkers) independent per-head scratch sets sized for this call's K/nKeys/hd, growing
@@ -423,7 +437,7 @@ func (s *DecodeScratch) headScoresPool(n, nKeys int) []HeadWorkerScratch {
 	return s.HeadPool[:n]
 }
 
-// NewHeadWorkerPool builds n (capped at MaxAttnWorkers) fresh HeadWorkerScratch entries sized for one call's K/nKeys/hd: the
+// NewHeadWorkerPool builds n (capped at PrefillAttnWorkerCap) fresh HeadWorkerScratch entries sized for one call's K/nKeys/hd: the
 // batched (M=K>1) forward's one-shot sibling of DecodeScratch.HeadWorkerPool. That path has no cache.scr to grow and reuse across
 // calls, so it allocates per call rather than growing once.
 //
@@ -441,12 +455,7 @@ func NewHeadWorkerPool(n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch 
 
 // NewHeadWorkerPoolK is NewHeadWorkerPool reading the given model's knobs (nil = the live environment).
 func newHeadWorkerPoolK(k KnobSource, n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch {
-	if n > attnWorkerCap {
-		n = attnWorkerCap
-	}
-	if n < 1 {
-		n = 1
-	}
+	n = max(min(n, PrefillAttnWorkerCap()), 1)
 	// Slots are sized for one row tile, not the whole prompt: kvAttend.oneHead walks its query rows in tiles of exactly this many, so
 	// anything larger would be allocated and never touched.
 	t := AttnRowTileK(k, K, nKeys)
