@@ -15,13 +15,13 @@
   "deps_hash": "sha256:f2208caa138487cb9e9ed68b43bb76bc246668fd5297fc6364f3afd1091766f1",
   "status": "validated",
   "validated_at": "d5c5a1d53",
-  "date": "2026-10-23",
-  "reference": "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)",
+  "date": "2026-12-03",
+  "reference": "refforward float64 (DeepSeek-V2-Lite 15.7B; int8 resident)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99924,
-    "cosine_mean": 0.99924
+    "cosine_min": 0.99888,
+    "cosine_mean": 0.99888
   }
 }

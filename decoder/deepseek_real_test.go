@@ -8,15 +8,15 @@
 //
 //   - DeepSeek-V2-Lite (deepseek_v2, 15.7B-A2.4B): direct-q (q_lora_rank=None), SOFTMAX
 //     greedy routing (n_group=1, no e_score_correction_bias), 512-wide latent, live YaRN
-//     (factor 40, mscale==mscale_all_dim ⇒ attention_factor 1.0).
+//     (factor 40, mscale==mscale_all_dim ⇒ cos/sin factor 1.0, attention scale × mscale²).
 //   - Moonlight-16B-A3B (deepseek_v3, Moonshot): direct-q, SIGMOID noaux_tc routing WITH
 //     a real e_score_correction_bias + routed_scaling_factor 2.446, rope_theta 50000, no
 //     YaRN. The real-weights proof of the V3 routing flavor (V2-Lite is softmax).
 //
 // goinfer loads at int8 (~16 GB resident; f32 ~63 GB is over this box's RAM and there is
 // no bf16-resident mode), so each gate matches the last-token argmax + greedy continuation
-// against the HF bf16 golden (cosine logged; int8 W8A8 is high-fidelity, ~0.999, not
-// bit-exact). Fixtures: scripts/pin_deepseek_v2lite.py, scripts/pin_deepseek_moonlight.py.
+// against a reference golden (HF bf16 for Moonlight, refforward float64 for V2-Lite; cosine logged; int8 W8A8 is high-fidelity, ~0.999, not
+// bit-exact). Fixtures: the go:generate line in refforward_goldens_realckpt_test.go (V2-Lite), scripts/pin_deepseek_moonlight.py.
 //
 //	go test -tags realckpt ./decoder/ -run TestDeepseek.*Real -v -timeout 40m
 package decoder
@@ -37,7 +37,7 @@ import (
 )
 
 // deepseekRealGate loads a real DeepSeek MLA checkpoint at int8 and matches it against an
-// HF bf16 golden (argmax + greedy continuation + cosine). wantSigmoid asserts the resolved
+// reference golden (argmax + greedy continuation + cosine). wantSigmoid asserts the resolved
 // routing flavor (V3 sigmoid/noaux_tc vs V2 softmax); reference names the oracle for the
 // emitted manifest row.
 func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wantSigmoid bool, seams *loadSeams) {
@@ -46,7 +46,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 	}
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run the pin script", err)
+		t.Skipf("no golden (%v) — generate it", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -89,7 +89,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.99 { // int8 W8A8 vs bf16; the tiny f32 golden is the cosine-1.0 gate
+	if cos < 0.99 { // int8 W8A8 vs the reference; the tiny f32 golden is the cosine-1.0 gate
 		t.Errorf("last-logit cosine %.6f < 0.99", cos)
 	}
 
@@ -108,7 +108,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 			break
 		}
 	}
-	// int8-resident forward vs the HF bf16 reference — a real-model oracle. argmax +
+	// int8-resident forward vs the reference — a real-model oracle. argmax +
 	// continuation are exact on a passing run, so argmax_pct is 100.
 	emitParityRow(t, wantArch, "real-model-oracle", reference, 100.0, float64(cos), float64(cos))
 }
@@ -117,7 +117,7 @@ func deepseekRealGate(t *testing.T, ckpt, golden, wantArch, reference string, wa
 func TestDeepseekV2LiteReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_V2LITE")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json", "deepseek_v2", "HF bf16 (DeepSeek-V2-Lite 15.7B; int8 resident)", false, nil)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_v2lite_golden.json.gz", "deepseek_v2", "refforward float64 (DeepSeek-V2-Lite 15.7B; int8 resident)", false, nil)
 }
 
 // TestMLAAbsorb_speed quantifies the absorb perf win on real V2-Lite (kv_lora_rank 512,
