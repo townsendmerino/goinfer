@@ -2,6 +2,7 @@ package families
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 )
 
@@ -68,5 +69,40 @@ func TestDeepseek_v2lite_descriptor(t *testing.T) {
 	}
 	if arch.MoE.NGroup > 1 {
 		t.Errorf("V2-Lite has no group routing, got NGroup=%d", arch.MoE.NGroup)
+	}
+}
+
+// TestDeepseek_yarnAttnScale checks the attention softmax scale under YaRN: DeepSeek's modeling code multiplies qk_head_dim^-0.5 by
+// yarn_get_mscale(factor, mscale_all_dim)² when mscale_all_dim is set and non-zero, and leaves it plain otherwise.
+func TestDeepseek_yarnAttnScale(t *testing.T) {
+	plain := math.Pow(24, -0.5)
+	m := 0.1*0.707*math.Log(40) + 1
+	for _, tc := range []struct {
+		name, scaling string
+		want          float64
+	}{
+		{"mscale_all_dim", `{"type":"yarn","factor":40,"original_max_position_embeddings":4096,"mscale":0.707,"mscale_all_dim":0.707}`, plain * m * m},
+		{"mscale only", `{"type":"yarn","factor":40,"original_max_position_embeddings":4096,"mscale":0.707}`, plain},
+		{"zero mscale_all_dim", `{"type":"yarn","factor":40,"original_max_position_embeddings":4096,"mscale_all_dim":0}`, plain},
+		{"factor 1", `{"type":"yarn","factor":1,"original_max_position_embeddings":4096,"mscale_all_dim":0.707}`, plain},
+		{"no scaling", "", plain},
+	} {
+		cfg := &Config{
+			ModelType: "deepseek_v2", HiddenDim: 64, NumLayers: 3, NumHeads: 4, NumKVHeads: 4,
+			VocabSize: 128, IntermediateDim: 128, MoeIntermediateSize: 32, RMSNormEps: 1e-6,
+			KVLoRARank: 16, QKNopeHeadDim: 16, QKRopeHeadDim: 8, VHeadDim: 16,
+			NRoutedExperts: 8, NSharedExperts: 2, NumExpertsPerTok: 2, FirstKDenseReplace: 1,
+			RoPEGlobalBase: 10000.0,
+		}
+		if tc.scaling != "" {
+			cfg.RopeScaling = json.RawMessage(tc.scaling)
+		}
+		arch, _, err := Resolve(cfg)
+		if err != nil {
+			t.Fatalf("%s: Resolve: %v", tc.name, err)
+		}
+		if math.Abs(arch.AttnScale-tc.want) > 1e-12 {
+			t.Errorf("%s: AttnScale=%v, want %v", tc.name, arch.AttnScale, tc.want)
+		}
 	}
 }
