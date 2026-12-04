@@ -7,6 +7,7 @@
 > [`docs/hardware-matrix.md`](hardware-matrix.md) (which backend runs each resident, generated from
 > the admission predicate) are the truth. This doc is for *which family next, and why*.
 > Field checks: 2026-10-15, 2026-10-26, 2026-11-03 and 2026-12-01 (newest last, before the watch list).
+> Top of the list since 2026-12-04: Qwen4-35B-A3B (the section below this header block).
 
 ## Where the 2026-08-17 list ended up (status 2026-09-12)
 
@@ -25,6 +26,41 @@ verify the weights for first. **Qwen3.8** (the dense 27B) landed. From Tier B, *
 SmolLM3, Olmo 3, Olmo Hybrid — where Metal is int4 only and WebGPU is read only on the M1 Pro's adapter — and Ling 3.0), none came from this doc's tiers — they came from
 `docs/completed/task-families-2026-09.md` and the G-series. That is the actual finding of the period: this doc
 stopped being where families came from once the axes were covered, which is what it predicted.
+
+## Top of the list — Qwen4-35B-A3B (2026-12-04)
+
+> Read 2026-12-04 from the posted `config.json`, the model card, the repo's file listing and the Hugging Face launch post.
+> This overtakes the 2026-12-01 check's "no open-weight Qwen4 exists yet", written three days earlier.
+
+**The first mid-size checkpoint of the Qwen4 architecture, under Apache-2.0, and the trigger the Qwen3.8-Flash-Next
+scoping note was waiting for.** `Qwen/Qwen4-35B-A3B` (2026-12-04): `model_type` `qwen4_moe`
+(`Qwen4MoeForConditionalGeneration`), text `qwen4_moe_text`, vision `qwen4_moe_vision`. Not registered in goinfer today;
+an unregistered `model_type` declines at load. Day-0 support in transformers (loads through `AutoModelForMultimodalLM`
+with no remote code and no `modeling_*.py` in the repo), llama.cpp, vLLM, SGLang and oMLX; GGUF Q4_K_M / Q6_K / Q8_0
+and an FP8 build exist. The early r/LocalLLaMA reaction is strong (fast, thinks less than Qwen3.8-27B).
+
+**Shape (config):** hidden 2,048, 40 layers = 10 × (3 Gated DeltaNet → MoE, then 1 Qwen Sparse Attention → MoE),
+vocab 248,320, untied head, 1M context, m-RoPE (interleaved, sections 11/11/10, partial 0.25, theta 1e7). ~35B
+backbone with ~3.8B active, plus a ~20.5B n-gram embedding table, ~56–57B on disk (BF16 repo 114 GB).
+
+| piece | config | goinfer today |
+|---|---|---|
+| Gated DeltaNet (30 layers) | 16 K / 32 V linear heads, head_dim 128, conv kernel 4, `output_gate_type` `sigmoid` | shipped (`internal/runtime/families/arch_qwen3_5_moe.go:qwen35Architecture`); read the gate from the modeling code — `internal/runtime/families/arch_qwen3_5.go:qwen35DenseArchitecture` records that Qwen 3.5's config said `swish` while its code used sigmoid |
+| MoE | 256 experts, top-8, 1 shared, expert dim 512 | shipped — the same 256-expert shape as `qwen3_5_moe`, streamed by the expert pager (`internal/runtime/paging/moepaging.go`) |
+| Vision tower | depth 27, hidden 1,152, patch 16, out 2,048 | likely the Qwen3.5/3.8 tower; confirm by tensor names |
+| **Qwen Sparse Attention** (10 layers) | 16 Q / 2 KV heads, head_dim 256; indexer 4 heads + 1 KV head, head_dim 128, blocks of 4, budget 2,048 tokens | **new** — learned block-sparse selection over the model's own context |
+| **4-stream gated residual** | `hc_count` 4, `hc_lowrank` 256 (= hidden/8) | **new** — widens the single residual stream the shared forward spine (`internal/runtime/cpuengine/forwardn.go`) assumes; blast radius over every family's parity hash |
+| **n-gram embedding** | layer 2 only (`ple_layer_ids` [2]), trigram hashing, 8 heads per n-gram, 10M-entry base vocab, a short conv of kernel 4 | **new** table, but the lookup is sparse (the launch post says 16 rows per token) and fits disk-resident paging; the conv may reuse LFM2's short-conv mixer (`decoder/arch/features.go:FeatShortConv`) |
+| MTP | 1 full-attention layer | optional, later — llama.cpp reports +22% decode with it |
+
+**Hardware:** int4 experts are ~18–20 GB, so the 16 GB Mac needs expert streaming (as Qwen3.6-35B-A3B already does)
+with the n-gram table left on disk; the 62 GB Linux box holds it at int4. **Oracle:** native transformers is the
+house-standard reference, but a full BF16 forward (114 GB) does not fit the 62 GB box — the Qwen3-Next G5 precedent
+(a 4-layer slice oracle) applies, alongside a tiny synthetic golden.
+
+**Cost:** weeks, not days — QSA (L) and the gated residual (M–L, mostly blast radius) dominate; n-gram embedding (M);
+MoE and DeltaNet ride shipped code. The private Qwen3.8-Flash-Next scoping note carries the full breakdown, updated
+2026-12-04 against this config.
 
 ## Next up — 2026-10-15 field check
 
@@ -361,7 +397,8 @@ and the item drops to MEDIUM. Check the generalization before re-estimating.
   a private planning note. As of 2026-10-15 Alibaba says
   Qwen 4 is "in training" with no sizes or date; no smaller carrier of the architecture exists.
   Qwen3.8-27B remains the newest open-weight Qwen that fits. 2026-12-01: unchanged — Qwen4-Max (2026-11-16) is
-  API-only and no open Qwen4 repo exists.
+  API-only and no open Qwen4 repo exists. **2026-12-04: trigger fired** — Qwen4-35B-A3B shipped open
+  (Apache-2.0); it is now the top of this doc, and this entry stays only for the 125B preview itself.
 - **Mistral Medium 3.5 (128B dense) — config check done 2026-10-15.** Outer `mistral3`, text
   `ministral3`: 88 layers, 96 query / 8 KV heads, head_dim 128, no sliding window, YaRN
   (factor 64, `llama_4_scaling_beta` 0). That is exactly what

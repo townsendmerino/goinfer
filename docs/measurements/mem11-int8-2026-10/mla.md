@@ -178,3 +178,15 @@ new loss. The absolute rate (0.8 tok/s) is this harness's whole-token CPU forwar
 **Confirmed on main after the merge** (9bafcc121, which also carries aikit v1.73.0's column-blocked int8 matmul; log
 `~/goinfer-logs/d14-mla/gates-main-9bafcc12.log`, 13:00 PDT): V2-Lite cosine 0.999243 and Moonlight 0.999508, continuations
 exact, the same readings as at d5c5a1d53. The validated rows hold on main as merged.
+
+## Later reading, 2026-12-04: Moonlight's position [1] was a tie, and the golden has changed
+
+On the 2026-10 golden's prompt ("The capital of France is"), the logits at position [1] are: refforward float64 `,` 17.1845
+and `.` 17.2308; HF bf16 17.25 and 17.25, an exact tie that the lower token id wins; goinfer int8int8 17.338 and 17.273. The
+`.` that the int8-MLA arm was failed for is the float64 choice.
+
+The golden is now refforward float64 on "One, two, three, four, five,", the first of a list fixed in advance whose six
+greedy steps all have a top-1 to top-2 gap of at least 0.5. `TestD14_mlaProjSearch` with `GOINFER_D14_ARMS=all8` (int8 MLA,
+every projection), same day, on the CUDA box's CPU: Moonlight continuation exact, cosine 0.999686; V2-Lite continuation
+exact, cosine 0.997992 (its golden is also newer than the 2026-10 one). Both clear the gate's bars. The margins and verdicts
+above were read against the older goldens. Production still keeps MLA f32; nothing here changes that default.
