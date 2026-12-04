@@ -12,6 +12,9 @@ var AttnGroupedKernels = true
 // DecodeAttnOneHeadPerWorker off: decode attention keeps MaxAttnWorkers, the M1 Pro's P-core count (decodeAttnWorkerCap).
 var DecodeAttnOneHeadPerWorker = false
 
+// prefillAttnWorkersMax keeps prefill's head fan-out at the M1 Pro's P-core count (PrefillAttnWorkerCap).
+const prefillAttnWorkersMax = MaxAttnWorkers
+
 // ActivationFanoutEnabled the SwiGLU/GeGLU fan-out (parallelElementwise) was tuned here with
 // silubench (mlp.go); kept on. Not re-measured with the DECODE SPLIT lines yet — see the Linux
 // record for what to look at.
