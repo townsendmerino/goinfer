@@ -4,4 +4,4 @@
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
 lines 19533 -- lowered by three: the attention-softcap and giw f32 kind 1 test seams leave decoder's package globals (MOD8 group D), less the option-grid line that classifies the softcap seam
 model_methods 338 -- raised by one: Model.MoECacheExpertsDefault, which the Metal build reads to page a MoE that does not fit resident
-model_knot_lines 7722 -- raised by three over main: Options.attnSoftcapOff and giwF32Kind1, which replace two package-global test seams
+model_knot_lines 7721 -- lowered by one: tightened BackendModelView.Layer and ResidentLayerView.Ops in decoder/backend_view.go
