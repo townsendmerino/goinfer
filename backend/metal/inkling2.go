@@ -239,53 +239,51 @@ func (ik *inkling2Resident) bindExpertLane(mainPipe func(string) Pipeline, H, mo
 
 // declareScratch lists the visit's per-token buffers and uniforms on ik.scratch, and returns the list.
 func (ik *inkling2Resident) declareScratch(m residentModel, p *archparts.Inkling2Params, mo *darch.MoEConfig, slidingWindow, H int) *scratchList {
-	nH, nKV, hd, qDim, kvDim, nE, topK, moeInter := ik.nH, ik.nKV, ik.hd, ik.qDim, ik.kvDim, ik.nE, ik.topK, ik.moeInter
-	maxStates, maxBank := ik.maxStates, ik.maxBank
 	win := max(slidingWindow, 0)
 	extSWA := p.RelExtent
 	if win > 0 {
 		extSWA = min(p.RelExtent, win)
 	}
 	sc := &ik.scratch
-	sc.f32(&ik.states, maxStates*H)
+	sc.f32(&ik.states, ik.maxStates*H)
 	sc.f32(&ik.in, 3*H)
-	sc.f32(&ik.q, qDim)
-	sc.f32(&ik.k, kvDim)
-	sc.f32(&ik.v, kvDim)
-	sc.f32(&ik.rel, nH*p.DRel)
-	sc.f32(&ik.sinks, nH)
-	sc.f32(&ik.dk, nKV*p.ConvK)
-	sc.f32(&ik.dv, nKV*p.ConvK)
-	sc.f32(&ik.ctx, qDim)
-	sc.f32(&ik.gate, qDim)
+	sc.f32(&ik.q, ik.qDim)
+	sc.f32(&ik.k, ik.kvDim)
+	sc.f32(&ik.v, ik.kvDim)
+	sc.f32(&ik.rel, ik.nH*p.DRel)
+	sc.f32(&ik.sinks, ik.nH)
+	sc.f32(&ik.dk, ik.nKV*p.ConvK)
+	sc.f32(&ik.dv, ik.nKV*p.ConvK)
+	sc.f32(&ik.ctx, ik.qDim)
+	sc.f32(&ik.gate, ik.qDim)
 	sc.f32(&ik.res, H)
 	sc.f32(&ik.ffIn, H)
 	sc.f32(&ik.ff, H)
-	sc.f32(&ik.rLogits, nE)
-	sc.u32s(&ik.rIdx, make([]uint32, topK))
-	sc.f32(&ik.rWgt, topK)
-	if maxBank > 0 {
+	sc.f32(&ik.rLogits, ik.nE)
+	sc.u32s(&ik.rIdx, make([]uint32, ik.topK))
+	sc.f32(&ik.rWgt, ik.topK)
+	if ik.maxBank > 0 {
 		sc.f32(&ik.prelude, H)
-		sc.f32(&ik.bank, maxBank*H)
+		sc.f32(&ik.bank, ik.maxBank*H)
 		sc.f32(&ik.msgs, 4*H)
 	}
 
-	sc.bytes(&ik.qAct, max(H, qDim))
+	sc.bytes(&ik.qAct, max(H, ik.qDim))
 	sc.f32(&ik.qSc, 1)
 	sc.f32Of(&ik.dummyF32, 0)
 	sc.u32(&ik.uDRel, uint32(p.DRel))
 	sc.u32(&ik.uGateRank, uint32(p.GateRank))
 	sc.u32(&ik.uConvK, uint32(p.ConvK))
-	sc.u32(&ik.uQDim, uint32(qDim))
-	sc.u32(&ik.uKVDim, uint32(kvDim))
-	sc.u32(&ik.uHD, uint32(hd))
-	sc.u32(&ik.uNKV, uint32(nKV))
-	sc.u32(&ik.uRelDim, uint32(nH*p.DRel))
-	sc.u32(&ik.uDynDim, uint32(nKV*p.ConvK))
-	sc.u32(&ik.uNE, uint32(nE))
-	sc.u32(&ik.uTopK, uint32(topK))
-	sc.u32(&ik.uMoeInter, uint32(moeInter))
-	sc.u32(&ik.uMoeGU, uint32(2*moeInter))
+	sc.u32(&ik.uQDim, uint32(ik.qDim))
+	sc.u32(&ik.uKVDim, uint32(ik.kvDim))
+	sc.u32(&ik.uHD, uint32(ik.hd))
+	sc.u32(&ik.uNKV, uint32(ik.nKV))
+	sc.u32(&ik.uRelDim, uint32(ik.nH*p.DRel))
+	sc.u32(&ik.uDynDim, uint32(ik.nKV*p.ConvK))
+	sc.u32(&ik.uNE, uint32(ik.nE))
+	sc.u32(&ik.uTopK, uint32(ik.topK))
+	sc.u32(&ik.uMoeInter, uint32(ik.moeInter))
+	sc.u32(&ik.uMoeGU, uint32(2*ik.moeInter))
 	sc.u32(&ik.uExtFull, uint32(p.RelExtent))
 	sc.u32(&ik.uExtSWA, uint32(extSWA))
 	sc.f32Of(&ik.uEps1e6, 1e-6)
@@ -300,7 +298,7 @@ func (ik *inkling2Resident) declareScratch(m residentModel, p *archparts.Inkling
 	sc.f32Of(&ik.uSituUp, float32(p.SituLinearBeta))
 	sc.f32Of(&ik.uRoutedScale, float32(mo.RoutedScale))
 
-	maxCount := max(4, topK, maxStates, maxBank)
+	maxCount := max(4, ik.topK, ik.maxStates, ik.maxBank)
 	ik.uCount = make([]Buffer, maxCount+1)
 	for c := range ik.uCount {
 		sc.u32(&ik.uCount[c], uint32(c))

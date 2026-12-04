@@ -206,15 +206,11 @@ func (v BackendModelView) MoEExpertKind() string {
 	return ""
 }
 
-func (v BackendModelView) Layer(i int) ResidentLayerView {
-	return ResidentLayerView{m: v.m, i: i}
-}
-
-func (lv ResidentLayerView) Index() int { return lv.i }
+func (v BackendModelView) Layer(i int) ResidentLayerView { return ResidentLayerView{m: v.m, i: i} }
+func (lv ResidentLayerView) Index() int                  { return lv.i }
 
 func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
-	a := lv.m.w.Arch
-	i := lv.i
+	a, i := lv.m.w.Arch, lv.i
 	switch {
 	case a.Nemotron != nil:
 		switch a.Nemotron.BlockKind[i] {
