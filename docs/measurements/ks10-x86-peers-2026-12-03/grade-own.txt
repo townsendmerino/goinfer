@@ -1,0 +1,40 @@
+sweep, score against the default: {'goinfer default': 1.0, 'goinfer 16': 0.884, 'goinfer 12': 0.744, 'llamacpp default': 1.0, 'llamacpp 32': 0.923, 'llamacpp 12': 0.814, 'ollama default': 1.0, 'ollama 32': 0.506, 'ollama 12': 0.839} | decode rows dropped: [('phi3-mini-Odef-p1', '512', [27]), ('phi3-mini-Odef-p1', '3900', [None]), ('phi3-mini-Odef-p2', '3900', [None])]
+
+== EVERY ENGINE AT ITS DEFAULT WIDTH, WHICH IS ALSO ITS BEST
+first token, ms  0.5B      @128   goinfer     252.4 | llama.cpp     134.2 0.53x (0.531-0.533) BEHIND | Ollama     325.6 1.29x (1.276-1.304) AHEAD
+first token, ms  0.5B      @512   goinfer     985.0 | llama.cpp     546.8 0.56x (0.546-0.565) BEHIND | Ollama     721.0 0.73x (0.722-0.743) BEHIND
+first token, ms  0.5B      @3900  goinfer   20769.8 | llama.cpp    4994.4 0.24x (0.240-0.241) BEHIND | Ollama    5651.8 0.27x (0.271-0.273) BEHIND
+first token, ms  1.5B      @128   goinfer     606.0 | llama.cpp     284.0 0.47x (0.465-0.472) BEHIND | Ollama     474.6 0.78x (0.780-0.786) BEHIND
+first token, ms  1.5B      @512   goinfer    1972.3 | llama.cpp    1165.0 0.59x (0.589-0.592) BEHIND | Ollama    1334.3 0.68x (0.676-0.677) BEHIND
+first token, ms  1.5B      @3900  goinfer   26732.2 | llama.cpp   10398.8 0.39x (0.388-0.390) BEHIND | Ollama   11593.1 0.43x (0.433-0.434) BEHIND
+first token, ms  phi3-mini @128   goinfer    4357.0 | llama.cpp     769.0 0.18x (0.170-0.184) AMBIGUOUS [spread 8%] | Ollama     974.5 0.22x (0.215-0.233) AMBIGUOUS [spread 8%]
+first token, ms  phi3-mini @512   goinfer   16317.5 | llama.cpp    2783.6 0.17x (0.170-0.171) BEHIND | Ollama    3817.6 0.23x (0.234-0.234) BEHIND
+first token, ms  phi3-mini @3900  goinfer  125777.4 | llama.cpp   24483.9 0.19x (0.192-0.197) BEHIND | Ollama   33439.6 0.27x (0.263-0.269) BEHIND
+first token, ms  7B        @128   goinfer    2331.6 | llama.cpp    1217.8 0.52x (0.521-0.524) BEHIND | Ollama    1467.3 0.63x (0.626-0.633) BEHIND
+first token, ms  7B        @512   goinfer    8308.2 | llama.cpp    5154.4 0.62x (0.619-0.622) BEHIND | Ollama    5354.2 0.64x (0.642-0.646) BEHIND
+first token, ms  G20       @128   goinfer    2123.4 | llama.cpp     859.0 0.40x (0.401-0.408) BEHIND | Ollama    1235.8 0.58x (0.579-0.585) BEHIND
+decode, tok/s    0.5B      @128   goinfer      83.2 | llama.cpp     116.1 0.72x (0.712-0.721) BEHIND | Ollama      93.8 0.89x (0.879-0.894) BEHIND
+decode, tok/s    0.5B      @512   goinfer      77.0 | llama.cpp     110.6 0.70x (0.690-0.701) BEHIND | Ollama      89.6 0.86x (0.855-0.864) BEHIND
+decode, tok/s    0.5B      @3900  goinfer      51.2 | llama.cpp      80.2 0.64x (0.634-0.642) BEHIND | Ollama      69.3 0.74x (0.736-0.741) BEHIND
+decode, tok/s    1.5B      @128   goinfer      34.6 | llama.cpp      46.5 0.74x (0.743-0.744) BEHIND | Ollama      42.3 0.82x (0.814-0.819) BEHIND
+decode, tok/s    1.5B      @512   goinfer      32.6 | llama.cpp      43.6 0.75x (0.746-0.750) BEHIND | Ollama      39.9 0.82x (0.818-0.818) BEHIND
+decode, tok/s    1.5B      @3900  goinfer      22.9 | llama.cpp      36.3 0.63x (0.626-0.635) BEHIND | Ollama      33.2 0.69x (0.688-0.690) BEHIND
+decode, tok/s    phi3-mini @128   goinfer      14.2 | llama.cpp      20.1 0.70x (0.704-0.705) BEHIND | Ollama      19.5 0.73x (0.727-0.727) BEHIND
+decode, tok/s    phi3-mini @512   goinfer      12.6 | llama.cpp      18.4 0.68x (0.683-0.686) BEHIND | Ollama         - 
+decode, tok/s    phi3-mini @3900  goinfer       6.8 | llama.cpp      11.4 0.60x (0.592-0.604) BEHIND | Ollama         - 
+decode, tok/s    7B        @128   goinfer       9.9 | llama.cpp      11.0 0.90x (0.900-0.900) BEHIND | Ollama      10.8 0.92x (0.919-0.920) BEHIND
+decode, tok/s    7B        @512   goinfer       9.6 | llama.cpp      10.8 0.89x (0.887-0.890) BEHIND | Ollama      10.6 0.91x (0.908-0.910) BEHIND
+decode, tok/s    G20       @128   goinfer      16.4 | llama.cpp      19.1 0.86x (0.855-0.865) BEHIND | Ollama      18.4 0.90x (0.894-0.897) BEHIND
+
+== clock (GHz, median of the cells' medians; busy CPUs) and peak memory, an engine
+goinfer   clk_prefill  2.96 (lowest cell 2.82) busy 9.4
+goinfer   clk_decode   3.25 (lowest cell 3.07) busy 9.1
+llamacpp  clk_prefill  3.27 (lowest cell 3.26) busy 16.0
+llamacpp  clk_decode   3.27 (lowest cell 3.26) busy 16.1
+ollama    clk_prefill  3.27 (lowest cell 3.16) busy 16.0
+ollama    clk_decode   3.07 (lowest cell 3.01) busy 15.2
+0.5B VmHWM MiB {'goinfer': 726, 'llamacpp': 875, 'ollama': 723}
+1.5B VmHWM MiB {'goinfer': 1805, 'llamacpp': 2181, 'ollama': 1463}
+phi3-mini VmHWM MiB {'goinfer': 8619, 'llamacpp': 5870, 'ollama': 4521}
+7B VmHWM MiB {'goinfer': 4609, 'llamacpp': 8148, 'ollama': 5052}
+G20 VmHWM MiB {'goinfer': 10314, 'llamacpp': 21701, 'ollama': 11922}
