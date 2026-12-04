@@ -98,25 +98,25 @@ func TestGraniteReal_gate(t *testing.T) {
 	}
 	t.Logf("granite real gate OK.\n  prompt: %q\n  cont:   %q", prompt, text)
 
-	// NoPE on the GGUF path. The Q8_0 convert carries the same base weights as the safetensors release, so the bf16 golden
+	// NoPE on the GGUF path. The Q8_0 convert carries the same base weights as the safetensors release, so the golden
 	// is a valid reference for it too, and it is the ONLY check that the rope.scaling.finetuned -> NoPE mapping in
 	// ggufGraniteConfig is right, since llama.cpp writes rope.dimension_count/freq_base on this model regardless (roped,
 	// the continuation diverges; NoPE matches exactly). Not a parity row: the T3 row is the safetensors oracle below, on
-	// weights HF actually ran.
+	// weights the reference ran.
 	if !a.IsNoPELayer(0) {
 		t.Errorf("granitehybrid GGUF resolved to roped attention; the released granite-4.0-h models are NoPE")
 	}
 	graniteGGUFvsOracle(t, m)
 }
 
-// graniteGGUFvsOracle replays the bf16 golden's prompt through an already-loaded Granite
+// graniteGGUFvsOracle replays the reference golden's prompt through an already-loaded Granite
 // model and gates the last-token argmax + cosine + greedy continuation. Split out so the
 // GGUF gate above reuses its own load rather than quantizing the model a second time.
 func graniteGGUFvsOracle(t *testing.T, m *Model) {
 	t.Helper()
 	raw, err := readGolden("../testdata/granite_real_golden.json.gz")
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_granite_real.py", err)
+		t.Skipf("no golden (%v) — run the go:generate line in refforward_goldens_realckpt_test.go", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -136,11 +136,11 @@ func graniteGGUFvsOracle(t *testing.T, m *Model) {
 		}
 	}
 	cos := logitCosine(logits, g.LastLogits)
-	t.Logf("granite GGUF vs bf16 oracle: argmax got=%d want=%d | cosine=%.6f", sampling.Argmax(logits), g.Argmax, cos)
+	t.Logf("granite GGUF vs reference: argmax got=%d want=%d | cosine=%.6f", sampling.Argmax(logits), g.Argmax, cos)
 	if got := sampling.Argmax(logits); got != g.Argmax {
 		t.Errorf("GGUF last argmax = %d, want %d", got, g.Argmax)
 	}
-	if cos < 0.99 { // Q8_0 convert + int8 activations vs bf16
+	if cos < 0.99 { // Q8_0 convert + int8 activations vs the reference
 		t.Errorf("GGUF last-logit cosine %.6f < 0.99", cos)
 	}
 	for i := range g.ContinuationIDs {
@@ -155,16 +155,16 @@ func graniteGGUFvsOracle(t *testing.T, m *Model) {
 	}
 }
 
-// TestGraniteReal_oracle is the T3 row: the released bf16 safetensors loaded at int8 and matched against an HF bf16 forward
+// TestGraniteReal_oracle is the T3 row: the released bf16 safetensors loaded at int8 and matched against a refforward float64 forward
 // of the SAME weights. The gate above runs on a DIFFERENT artifact (a llama.cpp Q8_0 convert), and coherent generation is not
-// a T3 method, so the row is recorded here, on the weights HF actually ran.
+// a T3 method, so the row is recorded here, on the weights the reference ran.
 //
-// Fixture: scripts/pin_granite_real.py.
+// Fixture: the go:generate line in refforward_goldens_realckpt_test.go.
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder/ -run TestGraniteReal_oracle -v -timeout 60m
 func TestGraniteReal_oracle(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_GRANITE_HF")
 	realLogitOracle(t, ckpt, "../testdata/granite_real_golden.json.gz", "granitemoehybrid", "granitemoehybrid",
-		"HF bf16 (Granite-4.0-H-Tiny 7B-A1B; int8 resident)")
+		"refforward float64 (Granite-4.0-H-Tiny 7B-A1B; int8 resident)")
 }

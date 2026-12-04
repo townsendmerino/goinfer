@@ -19,7 +19,7 @@
   "status": "validated",
   "validated_at": "310a2e44",
   "date": "2026-09-28",
-  "reference": "HF bf16 (google/gemma-4 E2B + 12B); q4_0 GGUF source loaded at int8int8, argmax-exact + sample-256 cosine (re-validated 2026-09-28 at 310a2e44 on nobara after the aikit v1.50.0 int4 f16-scale change, which does not reach int8int8: 12B 0.98972, E2B 0.99924)",
+  "reference": "google/gemma-4 E2B (refforward float64 golden since 2026-12-04: E2B argmax exact, cosine 0.99920) + 12B (HF bf16); q4_0 GGUF source loaded at int8int8, argmax-exact + sample-256 cosine (re-validated 2026-09-28 at 310a2e44 on nobara after the aikit v1.50.0 int4 f16-scale change, which does not reach int8int8: 12B 0.98972, E2B 0.99924)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

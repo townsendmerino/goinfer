@@ -15563,13 +15563,13 @@ Moved from `decoder/granite_real_test.go` (the comment above `TestGraniteReal_or
 
 ```text
 TestGraniteReal_oracle is the T3 row: the released bf16 safetensors loaded at int8 and
-matched against an HF bf16 forward of the SAME weights. The gate above runs on a
+matched against a refforward float64 forward of the SAME weights. The gate above runs on a
 DIFFERENT artifact (a llama.cpp Q8_0 convert), and until this golden existed it had no
 reference to compare against at all — which is why granitemoehybrid sat at `pending`
 while having a passing "real gate": coherent-generation is not a T3 method. The row is
-recorded here, on the weights HF actually ran.
+recorded here, on the weights the reference ran.
 
-Fixture: scripts/pin_granite_real.py.
+Fixture: the go:generate line in decoder/refforward_goldens_realckpt_test.go.
 ```
 
 ## TestGraniteResidentBridge
