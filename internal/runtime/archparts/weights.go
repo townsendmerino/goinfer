@@ -32,7 +32,7 @@ type MLAWeights struct {
 	KVBProj      []float32 // [numHeads*(qk_nope+v_head_dim), kv_lora_rank]
 	OProj        []float32 // [hidden, numHeads*v_head_dim]
 	GProj        []float32 // [numHeads] (head_wise) or [numHeads*v_head_dim] (element_wise); nil ⇒ no gate (every DeepSeek family)
-	// qAQ, qBQ, qQ, kvAQ and oQ are those projections as per-row int8 on a load armed for it (mlaProjInt8, quantizeProjections)
+	// qAQ, qBQ, qQ, kvAQ and oQ are those projections as per-row int8 on a quantized load (Hooks.MLAProjInt8, QuantizeProjections)
 	// or read from a .giw that carries them, their f32 slices then nil.
 	QAQ, QBQ, QQ, KVAQ, OQ linalg.WeightMat
 }

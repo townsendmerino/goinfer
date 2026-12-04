@@ -39,9 +39,9 @@ type LoadSeams struct {
 	FusedExpertsTransp bool
 	// MambaKeepF32 keeps a quantized load's Mamba-2 projections f32.
 	MambaKeepF32 bool
-	// MLAInt8 arms int8 MLA projections on an integer-quantized load; MLAProjF32 names the projections ("q", "kva", "o")
-	// kept f32 while the rest go int8.
-	MLAInt8    bool
+	// MLAKeepF32 keeps a quantized load's MLA projections f32; MLAProjF32 names single projections ("q", "kva", "o") kept
+	// f32 while the rest go int8.
+	MLAKeepF32 bool
 	MLAProjF32 map[string]bool
 	// Row4RepackCalls, when set, counts the tensors offered to the in-RAM row4 repack.
 	Row4RepackCalls *atomic.Int64
@@ -105,11 +105,12 @@ func (h *Hooks) MambaProjInt8(q QuantMode) bool {
 	return false
 }
 
-// MLAProjInt8 reports whether MLA projections quantize to int8 under q.
+// MLAProjInt8 reports whether a load at q holds MLA's q (or q-LoRA pair), kv-A and o projections as per-row int8. kv-B
+// stays f32: the backends slice it. Evidence: docs/measurements/mem11-int8-2026-10/mla.md, "Later reading".
 func (h *Hooks) MLAProjInt8(q QuantMode) bool {
 	switch q {
 	case QuantInt8, QuantInt8I8, QuantInt4, QuantInt4Mix, QuantQ4K:
-		return h != nil && h.MLAInt8
+		return h == nil || !h.MLAKeepF32
 	}
 	return false
 }

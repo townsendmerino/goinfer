@@ -25,7 +25,11 @@ const mlaMainF32Hash uint64 = 0xbd704d523f8878ff
 // mlaLoad loads path at quant, with MLA's f32 projections kept when keepF32 (the f32 arm, and the plant's control).
 func mlaLoad(t *testing.T, path, quant string, keepF32 bool) *Model {
 	t.Helper()
-	m, err := Load(path, Options{Quant: quant, ResidentContext: 64, seams: &loadSeams{MLAInt8: !keepF32}})
+	var seams *loadSeams // nil is the production load: int8 MLA on an integer quant
+	if keepF32 {
+		seams = &loadSeams{MLAKeepF32: true}
+	}
+	m, err := Load(path, Options{Quant: quant, ResidentContext: 64, seams: seams})
 	if err != nil {
 		t.Fatalf("load %s at %q (f32 MLA %v): %v", path, quant, keepF32, err)
 	}
