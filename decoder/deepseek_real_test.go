@@ -15,8 +15,8 @@
 //
 // goinfer loads at int8 (~16 GB resident; f32 ~63 GB is over this box's RAM and there is
 // no bf16-resident mode), so each gate matches the last-token argmax + greedy continuation
-// against a reference golden (HF bf16 for Moonlight, refforward float64 for V2-Lite; cosine logged; int8 W8A8 is high-fidelity, ~0.999, not
-// bit-exact). Fixtures: the go:generate line in refforward_goldens_realckpt_test.go (V2-Lite), scripts/pin_deepseek_moonlight.py.
+// against a refforward float64 golden (cosine logged; int8 W8A8 is high-fidelity, ~0.999, not bit-exact). Moonlight's prompt is one
+// whose greedy steps have no near-tie. Fixtures: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestDeepseek.*Real -v -timeout 40m
 package decoder
@@ -178,7 +178,7 @@ func TestMLAAbsorb_speed(t *testing.T) {
 func TestDeepseekMoonlightReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_DEEPSEEK_MOONLIGHT")
-	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)", true, nil)
+	deepseekRealGate(t, ckpt, "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "refforward float64 (Moonlight-16B-A3B; int8 resident)", true, nil)
 }
 
 // TestDeepseekGGUFReal_gate exercises the llama.cpp deepseek2 GGUF loader on a real
