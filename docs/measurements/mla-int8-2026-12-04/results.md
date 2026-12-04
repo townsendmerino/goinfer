@@ -20,3 +20,18 @@ minimum cosine of at least 0.99 and agrees at every clear position. Ship the acc
 no bar is moved.
 
 **Stopping.** One run per arm and model (the CPU forward is deterministic within a build). Not timed.
+
+## Results (2026-12-04, the CUDA box's CPU, branch at da704ca40, int8int8; numeric, not timed)
+
+| arm | model | family gate: cosine, continuation | prompt set: min cosine | top-token agreement | clear positions | resident bytes |
+|---|---|---|---|---|---|---|
+| all int8 | V2-Lite | 0.997992, exact | **0.987482** | 231/240 | 192/192 | 15,921,660,160 |
+| all int8 | Moonlight | 0.999686, exact | 0.993998 | 235/240 | 208/208 | 16,175,785,216 |
+| o f32 | V2-Lite | 0.998480, exact | **0.987374** | 231/240 | 192/192 | 16,261,177,600 |
+| o f32 | Moonlight | 0.999711, exact | 0.996516 | 235/240 | 208/208 | 16,515,302,656 |
+
+I8M-G4 (two-layer slice, Mac): all int8 0.994887, 26/32, fails; o f32 0.994857, 31/32, passes.
+
+**Verdict under the registered rule: no arm is acceptable.** Both fall below the 0.99 minimum cosine on V2-Lite's prompt
+set. Neither misses a clear position (400 of 400 per arm over the two models). Keeping o f32 does not change V2-Lite's
+minimum, so o is not what sets it. No bar is moved.
