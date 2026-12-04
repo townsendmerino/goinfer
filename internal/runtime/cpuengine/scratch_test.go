@@ -28,8 +28,8 @@ func TestAttnRowTileBoundsScratch(t *testing.T) {
 	_ = prevBytes
 	// The case G20 exists for: at 8k the untiled slot was 272 MB and forced the
 	// pool to a single worker. Tiled, it must afford the full fan-out.
-	if w := PrefillAttnWorkers(8192, 8192, hd, nH); w < MaxAttnWorkers {
-		t.Errorf("K=8192: workers = %d, want %d — tiling was supposed to make long prompts affordable", w, MaxAttnWorkers)
+	if w, want := PrefillAttnWorkers(8192, 8192, hd, nH), min(PrefillAttnWorkerCap(), nH); w < want {
+		t.Errorf("K=8192: workers = %d, want %d — tiling was supposed to make long prompts affordable", w, want)
 	}
 }
 
@@ -60,6 +60,22 @@ func TestDecodeScratch_headWorkerPool_skipsKhVtUnderAcc64(t *testing.T) {
 	}
 	if len(matPool[0].VT) != nKeys*hd {
 		t.Errorf("vt = %d floats, want %d — the materialized (non-acc64) path needs it", len(matPool[0].VT), nKeys*hd)
+	}
+}
+
+// Prefill's head fan-out cap is the architecture's, held between MaxAttnWorkers and GOMAXPROCS, and a pool never exceeds it.
+func TestPrefillAttnWorkerCap(t *testing.T) {
+	prev := runtime.GOMAXPROCS(0)
+	t.Cleanup(func() { runtime.GOMAXPROCS(prev) })
+	for _, procs := range []int{1, 8, 64} {
+		runtime.GOMAXPROCS(procs)
+		want := max(min(procs, prefillAttnWorkersMax), MaxAttnWorkers)
+		if got := PrefillAttnWorkerCap(); got != want {
+			t.Errorf("GOMAXPROCS %d: cap %d, want %d", procs, got, want)
+		}
+		if n := len(NewHeadWorkerPool(1000, 8, 8, 4, false)); n != want {
+			t.Errorf("GOMAXPROCS %d: a pool of 1,000 has %d slots, want %d", procs, n, want)
+		}
 	}
 }
 

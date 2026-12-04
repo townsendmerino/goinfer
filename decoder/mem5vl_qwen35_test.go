@@ -114,7 +114,7 @@ func TestMEM5VL_qwen35Bytes(t *testing.T) {
 	// The key-sized scratch is the full-attention layers' worker pool at the last pass's keys (newHeadWorkerPoolK: per worker, keys
 	// and values of nKeys×hd and a row tile of scores), plus the widened K/V copies when the cache stores them narrower.
 	hd, nKeys := arch.HeadDim, n
-	workers := min(max(prefillAttnWorkersK(m.knobs, chunk, nKeys, hd, arch.NumHeads), 1), maxAttnWorkers)
+	workers := max(prefillAttnWorkersK(m.knobs, chunk, nKeys, hd, arch.NumHeads), 1)
 	tile := attnRowTileK(m.knobs, chunk, nKeys)
 	keyScratch := uint64(4 * workers * (2*nKeys*hd + tile*nKeys + 2*tile*hd + 2*hd))
 	keyScratch += uint64(4 * 2 * nKeys * arch.NumKVHeads * hd)

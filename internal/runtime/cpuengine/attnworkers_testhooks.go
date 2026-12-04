@@ -11,6 +11,7 @@ func SetAttnWorkerCapForTest(n int) {
 	}
 	attnWorkerCap = n
 	decodeAttnCapOverride.Store(int32(n))
+	prefillAttnCapOverride.Store(int32(n))
 }
 
 // SetDecodeAttnWorkersForTest sets the decode head fan-out cap (decodeAttnWorkerCap) for the rest of the process, or restores the

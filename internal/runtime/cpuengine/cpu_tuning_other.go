@@ -29,6 +29,10 @@ const FusedGateUpDefault = true
 // MaxAttnWorkers: 1.13x to 1.44x at depth 3,900 on the Ryzen 9 5900XT (goinfer docs/measurements/ks0-2026-12-01/README.md).
 var DecodeAttnOneHeadPerWorker = true
 
+// prefillAttnWorkersMax is the most workers prefill's head fan-out takes (PrefillAttnWorkerCap). 32 read no faster than 16 on a
+// 16-core CPU with 32 threads, and each worker holds its own scratch.
+const prefillAttnWorkersMax = 16
+
 // W4A8BatchDefault one fork/join for q/k/v (weightmat.go). Bit-identical, and a small gain on every measured
 // model on top of the fused gate+up. On.
 const W4A8BatchDefault = true
