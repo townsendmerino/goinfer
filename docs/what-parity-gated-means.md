@@ -7,9 +7,18 @@ what stands behind that phrase, and — as importantly — what it does not cove
 
 ## The short version
 
-For each family, goinfer's forward pass is diffed against the same checkpoint running in
-HuggingFace `transformers`. The reference is Python; goinfer is the thing under test. If the two
-disagree beyond a stated tolerance, the family does not ship a validated claim.
+For each family, goinfer's forward pass is diffed against a reference forward of the same checkpoint;
+goinfer is the thing under test. If the two disagree beyond a stated tolerance, the family does not
+ship a validated claim.
+
+There are two references:
+
+- **HuggingFace `transformers`** (Python), the original implementation of most of these models.
+- **[refforward](https://github.com/townsendmerino/refforward)**, a forward pass in pure Go and float64 that shares no
+  code with goinfer. It is itself checked against `transformers`, and its goldens count only under the conditions in
+  [parity-coverage-policy.md](parity-coverage-policy.md) ("Derived references").
+
+Each family's record in `testdata/parity/` names the reference it was compared with.
 
 That is the whole idea. Everything below is detail about how strong the comparison is, which
 varies by family and by what hardware can run.
@@ -31,7 +40,7 @@ oracle produced exact argmax agreement and an exact 8-token continuation, while 
 not the sliding-attention ones, where the reference applies one shared table to all of them. Only
 the cosine bar caught it.
 
-For large models where running a full Python reference is impractical on available hardware, the
+For large models where running a full reference is impractical on available hardware, the
 fallback is **coherent free-generation plus ΔNLL** over a real prompt set. Which bar was used is
 recorded per family rather than blurred.
 
@@ -99,7 +108,7 @@ aspirational for that half, not as what gates a tag.
 ## What this does not tell you
 
 **Parity gating is not a quality benchmark.** It establishes that goinfer computes what the
-reference implementation computes on the same weights. It says nothing about whether the model is
+reference computes on the same weights. It says nothing about whether the model is
 good at anything.
 
 Concretely, these are outside what the gates cover:
