@@ -14,14 +14,14 @@
   ],
   "deps_hash": "sha256:0622725d2719e648c4409ab278584b301180a68a069f43bab4f40fc6f57c36f4",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF bf16 (Granite-4.0-H-Tiny 7B-A1B; int8 resident)",
+  "validated_at": "a37ff5679",
+  "date": "2026-12-04",
+  "reference": "refforward float64 (Granite-4.0-H-Tiny 7B-A1B; int8 resident)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99566,
-    "cosine_mean": 0.99566
+    "cosine_min": 0.99591,
+    "cosine_mean": 0.99591
   }
 }
