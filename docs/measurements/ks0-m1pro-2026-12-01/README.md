@@ -29,6 +29,9 @@ earlier window 1 that was void at its gate (15.1% busy).
 
 ## The before rows (d) and the re-runs, same day
 
+**Superseded as this machine's standing** by [the 2026-12-03 run](../ks0-m1pro-peers-2026-12-03/README.md). Ollama's decode rate differed
+between the two sessions by up to a half at the same version, so the Ollama ratios below hold for this session only.
+
 **d, 13:45 to 14:13 PST**, goinfer `3b07842d1` `cmd/serve` (CPU), llama.cpp `a37cc46` built on this machine with
 `GGML_METAL=OFF` (Accelerate BLAS, `-mcpu=native+dotprod+noi8mm`, served `-ngl 0`), Ollama 0.32.5 (`num_gpu 0`), through
 `scripts/bench_peer.py` (decode) and `scripts/bench_peer_prefill.py` (prefill, against Ollama only: the harness has no llama.cpp
