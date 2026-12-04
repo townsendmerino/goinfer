@@ -102,6 +102,9 @@ const (
 	// kernel, so no backend may declare it (TestGatedAct_onlyTanhAndSiLUAdmitted): it exists so a new ActKind declines until
 	// residentFeatures gives it a feature of its own.
 	FeatGatedActUnknown ResidentFeature = "gated-act-unknown"
+	// FeatInkling2 covers an Inkling 2 decoder visit (opInkling2): attention-residual depth mixes, cross-pass message
+	// controllers on a looped core, relative-bias attention with per-token sinks, causal short convolutions, and SITU MoE.
+	FeatInkling2 ResidentFeature = "inkling2"
 )
 
 // ResidentFeatures derives the features this architecture actually needs from its own flags.
@@ -168,6 +171,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 			add(true, FeatNonGatedActUnknown)
 		}
 	case a.Act == ActSiLU:
+	case a.Act == ActSitu && a.Inkling2 != nil:
 	case a.Act == ActGeluTanh:
 		add(true, FeatGatedGELU)
 	case a.Act == ActGelu:
@@ -187,6 +191,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.Granite != nil || a.Nemotron != nil, FeatSSM)
 	add(a.Qwen35 != nil, FeatDeltaNet)
 	add(a.KDA != nil, FeatKDA)
+	add(a.Inkling2 != nil, FeatInkling2)
 	// Pairwise rotation (Cohere/Cohere2/Aya/GLM-OCR) and, on top of it, pairwise m-RoPE sections
 	// (GLM-OCR). pairwiseRoPE is the one predicate the resident accessor reads too, so the feature
 	// and the kernel selection cannot drift.

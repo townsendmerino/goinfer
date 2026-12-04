@@ -21,6 +21,7 @@ func TestMixerOf_eachKind(t *testing.T) {
 		{"MLA", []Op{norm, {Kind: OpMLA}, ffn}, MixerMLA, true},
 		{"KDA", []Op{norm, {Kind: OpKDA}, ffn}, MixerKDA, true},
 		{"short convolution", []Op{norm, {Kind: OpShortConv}, ffn}, MixerShortConv, true},
+		{"Inkling 2 visit", []Op{{Kind: OpInkling2}}, MixerInkling2, true},
 		{"FFN-only block", []Op{norm, ffn}, MixerNone, true},
 	} {
 		if m, f := MixerOf(c.ops); m != c.mixer || f != c.ffn {
@@ -29,9 +30,9 @@ func TestMixerOf_eachKind(t *testing.T) {
 	}
 }
 
-// TestMixer_resident: the five mixers that mirror decoder.ResidentMixer are resident, KDA and the short convolution are not.
+// TestMixer_resident: the six mixers that mirror decoder.ResidentMixer are resident, KDA and the short convolution are not.
 func TestMixer_resident(t *testing.T) {
-	for _, x := range []Mixer{MixerAttention, MixerDeltaNet, MixerMamba, MixerNone, MixerMLA} {
+	for _, x := range []Mixer{MixerAttention, MixerDeltaNet, MixerMamba, MixerNone, MixerMLA, MixerInkling2} {
 		if !x.Resident() {
 			t.Errorf("%v: not resident", x)
 		}

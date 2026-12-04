@@ -194,7 +194,7 @@ func (a *metalResident) ForwardN(embeddings [][]float32, startPos int) ([][]floa
 	}
 	// Fall back to sequential loop for paged MoE where per-layer host interaction is required, and for a Gemma 4
 	// E-model, whose PLE inputs ForwardBatch's layer-major encode has no per-row buffer for.
-	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || a.r.pleP > 0 {
+	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || a.r.pleP > 0 || a.r.ink != nil {
 		out := make([][]float32, len(embeddings))
 		for i, emb := range embeddings {
 			l, err := a.Forward(emb, startPos+i)
@@ -221,8 +221,11 @@ func (a *metalResident) ForwardN(embeddings [][]float32, startPos int) ([][]floa
 // VerifyPath (decoder.VerifyPathReporter) reports whether this resident's ForwardN executes
 // a single-command-buffer batched pass or falls back to a sequential loop.
 func (a *metalResident) VerifyPath() (bool, string) {
-	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) {
+	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || (a.r.ink != nil && a.r.ink.paged) {
 		return false, "sequential — paged MoE requires per-layer host staging"
+	}
+	if a.r.ink != nil {
+		return false, "sequential — Inkling 2 carries cross-visit depth-residual state"
 	}
 	return true, "batched layer-major single-command-buffer"
 }

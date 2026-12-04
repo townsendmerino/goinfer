@@ -109,6 +109,9 @@ var censusList = []string{
 	// flint-tiny: generic-path AttnSinks (LayerWeights.AttnSinks on a non-gptoss family) +
 	// per-layer NoPE + dense prefix + sigmoid-routed MoE + ungated shared expert.
 	"../testdata/flint-tiny",
+	// inkling2-loop-tiny: Inkling2Head, Inkling2LayerWeights (clips, rel bias, convs, depth-mix queries, loop controllers),
+	// and physical-layer deduplication across loop visits.
+	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

@@ -392,6 +392,13 @@ func w8PreciseMath(m residentModel, plan metalCtxPlan) bool {
 	if !nativeInt8 || w8FastMath || m.BackendView().HasGemma4MoE() {
 		return false
 	}
+	if m.Weights().Arch.Inkling2 != nil {
+		if metalMoESlotsRequest(m, plan) != "" {
+			return false
+		}
+		w := m.Weights()
+		return len(w.Layers) > 0 && w.Layers[0].QProj.Kind() == "int8"
+	}
 	if _, moe := m.BackendView().MoE(); moe {
 		// slice 4's MoE, as w8Eligible will admit it: not gpt-oss, not paged
 		if _, _, gptoss := m.BackendView().GptOssAct(); !nativeInt8MoE || gptoss || metalMoESlotsRequest(m, plan) != "" {

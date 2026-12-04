@@ -244,6 +244,100 @@ func TestExpertPaging_touchesEveryFamilyThatBuildsAPager(t *testing.T) {
 		}
 		t.Logf("nemotron3nano: hits=%d misses=%d", hits, misses)
 	})
+
+	t.Run("inkling2_loop", func(t *testing.T) {
+		m, err := Load(inkling2TinyDir+"/inkling2-loop-tiny.gguf", Options{Quant: "int8", DirectLoad: true})
+		if err != nil {
+			t.Fatalf("load inkling2: %v", err)
+		}
+		defer m.Close()
+		var keys []unsafe.Pointer
+		for li := range m.w.Layers {
+			if m.w.Arch.WeightLayerOf(li) != li {
+				continue
+			}
+			for ei := range m.w.Layers[li].Experts {
+				keys = append(keys, unsafe.Pointer(&m.w.Layers[li].Experts[ei]))
+			}
+		}
+		pager := newRealMmapPager(t, keys, 16384)
+		m.pager = pager
+		if _, err := m.forward(3, m.NewCache(4)); err != nil {
+			t.Fatalf("forward: %v", err)
+		}
+		hits, misses, evictions := pager.Stats()
+		wantTouches := int64(m.w.Arch.NumLayers * m.w.Arch.MoE.TopK)
+		if hits+misses != wantTouches {
+			t.Fatalf("pager.Stats() = %d touches (hits=%d misses=%d), want %d across all visits", hits+misses, hits, misses, wantTouches)
+		}
+		if evictions == 0 {
+			t.Fatalf("pager evicted nothing across %d visits", m.w.Arch.NumLayers)
+		}
+		t.Logf("inkling2_loop: hits=%d misses=%d evictions=%d", hits, misses, evictions)
+	})
+}
+
+// TestExpertPager_deduplicatesLoopedPhysicalLayers verifies that MappedExpertBytes and NewExpertPager register each
+// physical layer's experts once on an Inkling 2 loop model rather than once per visit.
+func TestExpertPager_deduplicatesLoopedPhysicalLayers(t *testing.T) {
+	const rows, cols, nExp = 256, 256, 2 // 64 KiB per int8 matrix (> 16 KiB arm64 page)
+	perMat := rows * cols
+	totalMats := 2 * nExp * 3 // 2 physical layers * 2 experts * 3 projections
+	path := filepath.Join(t.TempDir(), "experts.bin")
+	if err := os.WriteFile(path, make([]byte, totalMats*perMat), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mapping, err := mmap.MapReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mmap.Unmap(mapping) })
+
+	scales := make([]float32, rows)
+	off := 0
+	nextMat := func() linalg.WeightMat {
+		b := mapping[off : off+perMat]
+		off += perMat
+		q8 := unsafe.Slice((*int8)(unsafe.Pointer(&b[0])), perMat)
+		return linalg.WrapInt8(q8, scales, rows, cols, false)
+	}
+	ink := &archparts.Inkling2Params{
+		PhysLayers: 2, SWA: []bool{true, false}, BlockSize: 1,
+		LoopStart: 1, LoopEnd: 2, LoopPasses: 3, // physical layer 1 visited 3 times -> 4 visits total
+	}
+	phys := make([]darch.LayerWeights, 2)
+	for l := range phys {
+		phys[l].Experts = make([]archparts.ExpertWeights, nExp)
+		for e := range nExp {
+			phys[l].Experts[e] = archparts.ExpertWeights{Gate: nextMat(), Up: nextMat(), Down: nextMat()}
+		}
+	}
+	visits := ink.Visits()
+	layers := make([]darch.LayerWeights, len(visits))
+	for v, vis := range visits {
+		layers[v] = phys[vis.Phys]
+	}
+	w := &darch.Weights{
+		Arch: &darch.Architecture{
+			NumLayers: len(visits),
+			MoE:       &MoEConfig{NumExperts: nExp, TopK: 1, IntermediateDim: rows},
+			Inkling2:  ink,
+		},
+		Layers: layers,
+	}
+	_, _, count := paging.MappedExpertBytes(w, mapping)
+	if want := 2 * nExp; count != want {
+		t.Fatalf("MappedExpertBytes counted %d experts, want %d physical experts (not %d across %d visits)",
+			count, want, len(visits)*nExp, len(visits))
+	}
+	p := paging.NewExpertPager(w, mapping, 0, path, false, nil)
+	if p == nil {
+		t.Fatal("NewExpertPager returned nil")
+	}
+	defer p.Close()
+	if got, want := p.ExpertCount(), 2*nExp; got != want {
+		t.Fatalf("NewExpertPager manages %d experts, want %d", got, want)
+	}
 }
 
 // TestExpertBufferPool_capNeverExceedsBudget covers the direction decoder/moepool_test.go's pool tests do not:

@@ -580,7 +580,7 @@ func opLayer(o program.Op) []program.Op {
 	norm := program.Op{Kind: program.OpNorm, Norm: program.NormParams{Slot: program.SlotPreAttn, Form: program.NormRMS}}
 	res := program.Op{Kind: program.OpResidual}
 	switch o.Kind {
-	case program.OpGemma4MoE, program.OpPLE, program.OpLayerScale:
+	case program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2:
 		return []program.Op{o}
 	case program.OpProjQKV, program.OpProjO, program.OpAttention:
 		o = program.Op{Kind: program.OpAttention}
@@ -599,7 +599,7 @@ func opLayer(o program.Op) []program.Op {
 // layer of each FFN form (and one past the last), Metal's table has a step exactly when the walker accepts the layer.
 func TestLayerSteps_tableEqualsWalker(t *testing.T) {
 	var cases []program.Op
-	for k := program.OpNorm; k <= program.OpLayerScale+1; k++ {
+	for k := program.OpNorm; k <= program.OpInkling2+1; k++ {
 		if k != program.OpFFN && k != program.OpNorm && k != program.OpResidual {
 			cases = append(cases, program.Op{Kind: k})
 		}

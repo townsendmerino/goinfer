@@ -67,6 +67,7 @@ func (r *resident) encodeTrunkWith(e *Encoder, uPos, uNKeys, uQTempScale Buffer,
 	for l := 0; l < r.nL; l++ {
 		r.encodeLayerWith(e, l, uPos, uNKeys, uQTempScale, rp)
 	}
+	r.encodeInkling2Final(e, r.x)
 	if r.q4kLane { // f32 into r.aq: the swapped head pipelines read it as float
 		e.Dispatch(r.pRmsF32Out, tgReduceNorm, tgReduceNorm, r.x, r.finalNorm, r.aq, r.uH, r.uEps, r.uAddOne)
 		return
@@ -137,6 +138,10 @@ func (rec stepState) orPair(win, state Buffer) (Buffer, Buffer) {
 // encodeLayerStep encodes step i of layer l, st, on residual x, from its operations through the walk (resident.encodeMixerWalk,
 // resident.encodeFFNWalk). rec names a recurrent step's own state.
 func (r *resident) encodeLayerStep(e *Encoder, st layerStep, i, l int, L *residLayer, x, uPos, uNKeys, uQTempScale, rp Buffer, rec stepState) {
+	if st == stepInkling2 {
+		r.encodeInkling2Visit(e, l, L, x, uPos, uNKeys)
+		return
+	}
 	if mixerWalks(st) {
 		r.encodeMixerWalk(e, l, L, L.stepOps[i], x, uPos, uNKeys, uQTempScale, rp, rec)
 		return
@@ -218,6 +223,7 @@ func (r *resident) encodePLE(e *Encoder, l int, x Buffer) {
 // (metalResident.embLen) before it gets here.
 func (r *resident) loadEmb(emb []float32) {
 	copy(r.x.Floats(), emb[:r.H])
+	r.applyInkling2EmbedNorm(r.x.Floats()[:r.H]) // the decoder hands over the raw table row
 	if r.pleP > 0 {
 		copy(r.pleIn.Floats(), emb[r.H:])
 	}

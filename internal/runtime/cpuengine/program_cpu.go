@@ -193,7 +193,7 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 				if ink == nil {
 					return nil, fmt.Errorf("decoder: layer %d: an Inkling 2 visit on a model without Inkling 2 geometry", l)
 				}
-				inkling2.Visit(inkling2Host{m.Be, cache}, arch, lw, o, cache.Ink[l], ink, l, pos, h)
+				inkling2.Visit(inkling2Host{m.Be, cache, m.Pager}, arch, lw, o, cache.Ink[l], ink, l, pos, h)
 			default:
 				return nil, fmt.Errorf("decoder: layer %d: operation %v is not implemented on the CPU's per-token walker", l, o.Kind)
 			}

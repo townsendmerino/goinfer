@@ -98,6 +98,9 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		case L.g4moe != nil:
 			at("gate", max(r.g4moe.denseInter, r.g4moe.moeInter))
 			at("up", max(r.g4moe.denseInter, r.g4moe.moeInter))
+		case L.ink != nil:
+			at("gate", r.ink.moeInter)
+			at("up", r.ink.moeInter)
 		case !L.ffn:
 		case r.nonGatedMLP:
 			at("up", s.I)
@@ -133,6 +136,20 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 	if g := r.g4moe; g != nil {
 		maps.Copy(want, map[string]int{"g4moe-router": g.nE, "g4moe-experts": g.topK, "g4moe-weights": g.topK, "g4moe-dense-out": s.H,
 			"g4moe-moe-out": s.H, "g4moe-router-in": s.H})
+	}
+	if ik := r.ink; ik != nil {
+		maps.Copy(want, map[string]int{
+			"ink-states": ik.maxStates * s.H, "ink-in": 3 * s.H,
+			"ink-q": ik.qDim, "ink-k": ik.kvDim, "ink-v": ik.kvDim,
+			"ink-rel": ik.nH * ik.dRel, "ink-sinks": ik.nH,
+			"ink-dk": ik.nKV * ik.convK, "ink-dv": ik.nKV * ik.convK,
+			"ink-ctx": ik.qDim, "ink-gate": ik.qDim,
+			"ink-res": s.H, "ink-ffin": s.H, "ink-ff": s.H,
+			"ink-router": ik.nE, "ink-experts": ik.topK, "ink-weights": ik.topK,
+		})
+		if ik.maxBank > 0 {
+			want["ink-prelude"], want["ink-bank"], want["ink-msgs"] = s.H, ik.maxBank*s.H, 4*s.H
+		}
 	}
 	for _, n := range slices.Sorted(maps.Keys(declared)) {
 		w, ok := want[n]

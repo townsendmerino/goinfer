@@ -66,6 +66,7 @@ func (r *resident) loadEmbedRow(id, pos int) {
 			dst[i] *= r.embedScale
 		}
 	}
+	r.applyInkling2EmbedNorm(dst)
 	r.addLearnedPos(pos)
 }
 
@@ -185,6 +186,9 @@ func (r *resident) ForwardEmbMRoPE(emb []float32, pos, ropePos int) []float32 {
 	}
 	if r.moe != nil && r.moe.paged { // generic MoE's twin (moe.go) — same mechanism, generalized
 		return r.forwardLogitsMoEPaged(pos, ropePos)
+	}
+	if r.ink != nil && r.ink.paged {
+		return r.forwardLogitsInkling2Paged(pos, ropePos)
 	}
 	return r.forwardLogits(pos, ropePos)
 }
@@ -317,6 +321,9 @@ func (r *resident) ForwardEmbMRoPEPipe(emb []float32, pos, ropePos int) []float3
 	if r.moe != nil && r.moe.paged { // generic MoE's twin — same reasoning, same fallback
 		return r.ForwardEmbMRoPE(emb, pos, ropePos)
 	}
+	if r.ink != nil && r.ink.paged {
+		return r.ForwardEmbMRoPE(emb, pos, ropePos)
+	}
 	r.ensureExec()
 	r.execReq <- execJob{emb: emb, pos: pos, ropePos: ropePos, noHead: false}
 	return <-r.execAck
@@ -326,7 +333,7 @@ func (r *resident) ForwardEmbMRoPEPipe(emb []float32, pos, ropePos int) []float3
 // overlapping token t+1's trunk encode with token t's GPU execution while skipping the LM head
 // dispatch and logits readback.
 func (r *resident) ForwardEmbNoLogitsPipe(emb []float32, pos int) {
-	if (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) {
+	if (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) {
 		// The synchronous paged path (no executor, ForwardEmbMRoPEPipe's reason), with the final norm and LM head
 		// skipped: a prompt token's logits are discarded, and on the Gemma 4 26B the head reads ~0.74 GB of int8 a token
 		// (task-m26-mac-2026-10.md). The layers, and so the KV, are the same calls either way.
@@ -491,6 +498,13 @@ func (r *resident) slotBuffers() []Buffer {
 			out = append(out, p.pool.guW, p.pool.guS, p.pool.dW, p.pool.dS)
 		}
 	}
+	if r.ink != nil {
+		for i := range r.ink.phys {
+			if p := r.ink.phys[i].pool; p != nil {
+				out = append(out, p.guW, p.guS, p.dW, p.dS)
+			}
+		}
+	}
 	return out
 }
 
@@ -517,6 +531,16 @@ func (r *resident) scratchBuffers() []Buffer {
 	}
 	if g := r.g4moe; g != nil {
 		out = append(out, g.rLogits, g.rIdx, g.rWgt, g.g4x1, g.g4x2, g.g4rn)
+	}
+	if ik := r.ink; ik != nil {
+		out = append(out, ik.states, ik.in, ik.q, ik.k, ik.v, ik.rel, ik.sinks, ik.dk, ik.dv,
+			ik.ctx, ik.gate, ik.res, ik.ffIn, ik.ff, ik.rLogits, ik.rIdx, ik.rWgt, ik.qAct, ik.qSc)
+		if ik.maxBank > 0 {
+			out = append(out, ik.prelude, ik.bank, ik.msgs)
+		}
+		if ik.paged {
+			out = append(out, ik.slotIdx)
+		}
 	}
 	return out
 }
@@ -650,6 +674,13 @@ func (r *resident) drainMoEPrefetch() {
 			m.pool.drainPrefetch()
 		}
 	}
+	if r.ink != nil {
+		for i := range r.ink.phys {
+			if p := r.ink.phys[i].pool; p != nil {
+				p.drainPrefetch()
+			}
+		}
+	}
 }
 
 // Close stops the executor, waits for it, then releases every MTLBuffer this resident allocated, so it must be called
@@ -671,6 +702,10 @@ func (r *resident) Close() error {
 	if r.moe != nil && r.moe.giwFile != nil {
 		_ = r.moe.giwFile.Close() // the generic-MoE path's twin (moe.go)
 		r.moe.giwFile = nil
+	}
+	if r.ink != nil && r.ink.giwFile != nil {
+		_ = r.ink.giwFile.Close()
+		r.ink.giwFile = nil
 	}
 	if r.d != nil {
 		r.d.ReleaseAll()     // every MTLBuffer

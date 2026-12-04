@@ -141,9 +141,9 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// {FeatQKNorm} — which every resident backend implements, so all three would admit a
 	// family none of them can run. Same shape as laguna's FeatAttnOutputGateSoftplus above.
 	"lfm2": {darch.FeatQKNorm, darch.FeatShortConv},
-	// inkling2_loop: a sigmoid-routed MoE with SITU experts (an activation no gated kernel has), a final softcap and sliding
-	// layers. Its visits are one opInkling2 each, which RunnerShapeDeclineSSM declines before any feature is read.
-	"inkling2_loop":    {darch.FeatFinalLogitSoftcap, darch.FeatGatedActUnknown, darch.FeatMoE, darch.FeatSlidingWindow},
+	// inkling2_loop: attention-residual blocks, relative-bias attention with short convolutions, SITU MoE, a final softcap and
+	// sliding layers. FeatInkling2 keeps non-table backends from reading it as plain attention+MoE; table backends admit via OpInkling2.
+	"inkling2_loop":    {darch.FeatFinalLogitSoftcap, darch.FeatInkling2, darch.FeatMoE, darch.FeatSlidingWindow},
 	"lfm2_vl":          {darch.FeatQKNorm, darch.FeatShortConv}, // S10: LFM2-VL's text_config is lfm2
 	"qwen3_5_moe_text": {darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatDeltaNet},
 	// Gemma, VERIFIED against the real checkpoints via RequiredResidentFeatures. gemma4 needs the FINAL-logit softcap (one
@@ -229,8 +229,8 @@ var admissionGolden = map[string][]string{
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {},
-	"inkling2_loop": {}, // CPU only: every backend declines its opInkling2 visits (TestInkling2_noResidentBackend)
-	"lfm2_vl":       {}, // the same lfm2 decoder
+	"inkling2_loop": {"metal"}, // Metal implements OpInkling2 (metal/inkling2.go); CUDA and WebGPU decline it
+	"lfm2_vl":       {},        // the same lfm2 decoder
 	"gpt2":          {"metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
@@ -363,7 +363,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
 		program.OpAttention, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
-		program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale}
+		program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
 	}
@@ -473,6 +473,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
+		darch.FeatInkling2: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {
@@ -528,6 +529,7 @@ func TestResidentFeatures_derivation(t *testing.T) {
 		{"gemma4-e-model-ple", func(a *darch.Architecture) { a.Gemma4 = &archparts.Gemma4Params{HiddenSizePerLayerInput: 256} }, darch.FeatGemma4EModel},
 		{"gemma4-e-model-sharedkv", func(a *darch.Architecture) { a.Gemma4 = &archparts.Gemma4Params{SharedKVLayers: 2} }, darch.FeatGemma4EModel},
 		{"gemma4-e-model-ffnperlayer", func(a *darch.Architecture) { a.Gemma4 = &archparts.Gemma4Params{FFNPerLayer: []int{1, 2}} }, darch.FeatGemma4EModel},
+		{"inkling2", func(a *darch.Architecture) { a.Inkling2 = &archparts.Inkling2Params{}; a.Act = darch.ActSitu }, darch.FeatInkling2},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

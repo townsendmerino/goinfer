@@ -42,6 +42,9 @@ func (r *resident) SampleAvailable() bool {
 	if r.moe != nil && r.moe.paged {
 		return false
 	}
+	if r.ink != nil && r.ink.paged {
+		return false
+	}
 	return true
 }
 

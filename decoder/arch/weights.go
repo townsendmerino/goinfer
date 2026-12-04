@@ -165,14 +165,21 @@ func (w *Weights) MatmulWeights() []*linalg.WeightMat {
 		ms = append(ms, &w.LMHead)
 	}
 	for i := range w.Layers {
+		if w.Arch != nil && w.Arch.WeightLayerOf(i) != i {
+			continue
+		}
 		l := &w.Layers[i]
 		ms = append(ms, &l.QProj, &l.KProj, &l.VProj, &l.OProj, &l.GateProj, &l.UpProj, &l.DownProj)
 		if l.Router.Rows() > 0 {
 			ms = append(ms, &l.Router)
 		}
-		// GProj is deliberately excluded from quantization: it is tiny (one row per head, well under 1% of a layer's attention
-		// weights), so quantizing buys nothing, and it feeds a softplus whose output multiplies the whole attention context, so
-		// quantization error there scales every channel of every head rather than perturbing one projection additively.
+		// Laguna's GProj is tiny and unquantized; Inkling 2 quantizes its full-qDim GProj and its extra projections.
+		if x := l.Inkling; x != nil {
+			ms = append(ms, &l.GProj, &x.SinkProj, &x.Rel)
+			if x.KConvProj.Rows() > 0 {
+				ms = append(ms, &x.KConvProj, &x.VConvProj)
+			}
+		}
 		for e := range l.Experts {
 			ex := &l.Experts[e]
 			ms = append(ms, &ex.Gate, &ex.Up, &ex.Down)

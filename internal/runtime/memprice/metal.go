@@ -247,6 +247,15 @@ var MetalRowTerms = map[string]func(p *program.Program, d MetalDecodeRows, slots
 		}
 		return int64(nE + 2*k + H), bytes, int64(10 + k)
 	},
+	"ink-router": func(_ *program.Program, d MetalDecodeRows, slots int) (int64, int64, int64) {
+		nE, k, H, q := d.Widest["ink-router"], d.Widest["ink-experts"], d.Widest["h"], d.Widest["ink-q"]
+		maxSt, maxBk := d.Widest["ink-states"]/max(H, 1), d.Widest["ink-bank"]/max(H, 1)
+		bytes := int64(max(H, q))
+		if MetalMoEPaged(slots, nE) {
+			bytes += int64(4 * k)
+		}
+		return 2, bytes, int64(27 + max(4, k, maxSt, maxBk))
+	},
 }
 
 // MetalMoETerms returns Metal's generic MoE scratch terms beside its declared router rows.
@@ -366,6 +375,9 @@ func MetalDerivedDenseBytes(w *darch.Weights, p *program.Program) int64 {
 	var floats, bytes int64
 	maxHd, firstHalf := 0, -1
 	for l := range w.Layers {
+		if a.WeightLayerOf(l) != l {
+			continue
+		}
 		lw := &w.Layers[l]
 		mixer, hasFFN := LayerOps(a, l)
 		if mixer == program.MixerAttention {

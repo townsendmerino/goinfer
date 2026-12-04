@@ -182,6 +182,8 @@ type residLayer struct {
 	mamba *mambaLayer
 	// mla non-nil marks an MLA layer (mla.go): its KV cache is the latent rows in kc (vc aliases it), and it has no geom.
 	mla *mlaLayer
+	// ink non-nil marks an Inkling 2 visit (inkling2.go): its physical weights live on r.ink.phys, its KV cache in kc/vc, and its conv windows in ink.win.
+	ink *inkling2VisitLayer
 	// ffn is whether a feed-forward block follows the mixer (decoder.Model.ResidentLayerOps); false on Nemotron-H's
 	// Mamba and attention blocks.
 	ffn bool
@@ -194,11 +196,11 @@ type residLayer struct {
 
 // recurrent reports whether the layer's mixer keeps per-sequence state instead of a KV cache: every path that cannot
 // carry that state (a batched step, a KV copy, a layer-major prefill) declines on it.
-func (L *residLayer) recurrent() bool { return L.delta != nil || L.mamba != nil }
+func (L *residLayer) recurrent() bool { return L.delta != nil || L.mamba != nil || L.ink != nil }
 
-// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet or Mamba-2): the model-level form of
+// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet, Mamba-2 or Inkling 2): the model-level form of
 // residLayer.recurrent, for the paths that decline such a model whole.
-func (r *resident) recurrentModel() bool { return r.dnet != nil || r.mamba != nil }
+func (r *resident) recurrentModel() bool { return r.dnet != nil || r.mamba != nil || r.ink != nil }
 
 // recurrentPrefillOK reports whether the batched prefill implements this resident's recurrent mixers: none, DeltaNet in the
 // shape prefill_deltanet.go covers (dnetPrefillOn, pre-norm layers, no LayerNorm bias; Olmo Hybrid's postOnly stays
@@ -347,6 +349,7 @@ type resident struct {
 	lmW, lmS                 Buffer
 	moe                      *moeResident
 	g4moe                    *gemma4MoeResident
+	ink                      *inkling2Resident
 	batch                    *batchState
 	pf                       *prefillState
 	pfErr                    error
