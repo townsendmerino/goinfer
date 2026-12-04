@@ -77,7 +77,7 @@ func TestMLAInt8_promptSet(t *testing.T) {
 			}
 		}
 		run("f32", &loadSeams{MLAKeepF32: true}, func(_ int, l [][]float32) { ref = append(ref, l) })
-		for _, arm := range []string{"all8", "o-f32"} {
+		for _, arm := range []string{"q-f32", "kva-f32"} {
 			seams := &loadSeams{MLAProjF32: map[string]bool{}}
 			if k, ok := strings.CutSuffix(arm, "-f32"); ok {
 				seams.MLAProjF32[k] = true
@@ -93,7 +93,11 @@ func TestMLAInt8_promptSet(t *testing.T) {
 						}
 					}
 					same := sampling.Argmax(l[i]) == a
-					minCos = min(minCos, float64(logitCosine(l[i], ref[p][i])))
+					c := float64(logitCosine(l[i], ref[p][i]))
+					if c < 0.99 {
+						fmt.Fprintf(os.Stderr, "[mla-set] %s %s LOW prompt %d step %d cosine %.6f gap %.4f\n", md.name, arm, p, i, c, ref[p][i][a]-second)
+					}
+					minCos = min(minCos, c)
 					total++
 					if same {
 						agree++

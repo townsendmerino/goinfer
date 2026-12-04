@@ -35,3 +35,9 @@ I8M-G4 (two-layer slice, Mac): all int8 0.994887, 26/32, fails; o f32 0.994857, 
 **Verdict under the registered rule: no arm is acceptable.** Both fall below the 0.99 minimum cosine on V2-Lite's prompt
 set. Neither misses a clear position (400 of 400 per arm over the two models). Keeping o f32 does not change V2-Lite's
 minimum, so o is not what sets it. No bar is moved.
+
+## Addendum, registered before running (2026-12-04): q f32 and kv-A f32
+
+Same prompts, tokens, metrics, rule and stopping as above, for two more arms: q kept f32, and kv-A kept f32. Each also
+runs both family gates; I8M-G4 already reads 30/32 (q f32) and 29/32 (kv-A f32). The harness now also prints every
+position whose cosine is below 0.99.
