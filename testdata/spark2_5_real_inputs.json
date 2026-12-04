@@ -1,0 +1,55 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   1046,
+   11862,
+   314,
+   17349,
+   390
+  ],
+  "vocab_size": 131072,
+  "layer_types": [
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "sliding_attention",
+   "full_attention"
+  ],
+  "note": "spark25-1.7b. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "layer_types",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

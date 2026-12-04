@@ -5,7 +5,7 @@
 // released checkpoint. The tiny fixture (internlm2_test.go) pins the grouped wqkv
 // de-interleave in isolation, against a llama repacked BY HAND into InternLM2's fused
 // layout; this gate proves the same de-interleave against the model's own NATIVE fused
-// wqkv weights, on real trained values, end to end. Fixture: scripts/pin_internlm2_real.py.
+// wqkv weights, on real trained values, end to end. Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestInternLM2_1_8bReal_gate -v -timeout 30m
 package decoder
@@ -24,7 +24,7 @@ func TestInternLM2_1_8bReal_gate(t *testing.T) {
 	const golden = "../testdata/internlm2_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_internlm2_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -75,7 +75,7 @@ func TestInternLM2_1_8bReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -95,7 +95,7 @@ func TestInternLM2_1_8bReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "internlm2", "full-forward-oracle", "HF f32 (internlm2_5-1_8b-chat, InternLM2ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "internlm2", "full-forward-oracle", "refforward float64 (internlm2_5-1_8b-chat, InternLM2ForCausalLM)", 100.0, float64(cos), float64(cos))
 }

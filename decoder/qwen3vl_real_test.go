@@ -3,8 +3,8 @@
 // Real-model gate for Qwen3-VL-2B-Instruct (qwen3_vl, TEXT-ONLY, P8 Phase 0, docs/multimodal.md): the fused Qwen3-shaped
 // attention (per-head q/k RMSNorm, GQA, no q/k/v bias) wired under Qwen3-VL's nested text_config, on actual released weights.
 // No pixel_values, no vision tower, no DeepStack: those are out of scope for this phase. At 2B the f32 forward fits in RAM, so
-// the gate is a TIGHT cosine vs the HF f32 golden (mirrors decoder/phi3_real_test.go's own reasoning). Fixture:
-// scripts/pin_qwen3vl_real.py; asset: GOINFER_QWEN3VL_2B (testdata/assets.json). The gate SKIPS cleanly when the asset is
+// the gate is a TIGHT cosine vs the refforward golden (mirrors decoder/phi3_real_test.go's own reasoning). Fixture:
+// the go:generate lines in refforward_goldens_realckpt_test.go; asset: GOINFER_QWEN3VL_2B (testdata/assets.json). The gate SKIPS cleanly when the asset is
 // absent rather than being silently missing from the registry.
 //
 //	go test -tags realckpt ./decoder/ -run TestQwen3VLReal_gate -v -timeout 20m
@@ -24,7 +24,7 @@ func TestQwen3VLReal_gate(t *testing.T) {
 	const golden = "../testdata/qwen3vl_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen3vl_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -65,7 +65,7 @@ func TestQwen3VLReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -84,5 +84,5 @@ func TestQwen3VLReal_gate(t *testing.T) {
 			break
 		}
 	}
-	emitParityRow(t, "qwen3_vl", "full-forward-oracle", "HF f32 (Qwen3-VL-2B-Instruct, text-only prefill)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "qwen3_vl", "full-forward-oracle", "refforward float64 (Qwen3-VL-2B-Instruct, text-only prefill)", 100.0, float64(cos), float64(cos))
 }

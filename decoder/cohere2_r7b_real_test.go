@@ -5,8 +5,8 @@
 // smallest cohere2 checkpoint; it exercises the Phase-2 primitives on real weights:
 // interleaved sliding-window / full attention (every 4th layer global) and NoPE on the
 // global layers (only the sliding layers rope). At 7B the f32 forward fits in RAM, so
-// goinfer loads f32 (Options{} ⇒ quantNone) and the gate is a TIGHT cosine vs the HF f32
-// golden (argmax + greedy continuation + cosine ≥ 0.9999). Fixture: scripts/pin_cohere2_r7b.py.
+// goinfer loads f32 (Options{} ⇒ quantNone) and the gate is a TIGHT cosine vs the refforward
+// golden (argmax + greedy continuation + cosine ≥ 0.9999). Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestCohere2R7bReal -v -timeout 30m
 package decoder
@@ -27,7 +27,7 @@ func TestCohere2R7bReal_gate(t *testing.T) {
 	const golden = "../testdata/cohere2_r7b_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_cohere2_r7b.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -83,7 +83,7 @@ func TestCohere2R7bReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -103,7 +103,7 @@ func TestCohere2R7bReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "cohere2", "full-forward-oracle", "HF f32 (Command-R7B, Cohere2ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "cohere2", "full-forward-oracle", "refforward float64 (Command-R7B, Cohere2ForCausalLM)", 100.0, float64(cos), float64(cos))
 }

@@ -3,7 +3,7 @@
 // Real-model gate for LFM2.5-2.6B (model_type "lfm2", Lfm2ForCausalLM): the T3 promotion of the lfm2 family from
 // tiny-golden to a released checkpoint, and the permanent, re-runnable version of the by-hand diff against HF that found
 // the NormEps and AttnScale bugs TestLFM2_arch pins. LFM2.5-2.6B is the smallest released LFM2.5 checkpoint. Fixture:
-// scripts/pin_lfm2_real.py.
+// the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestLFM2Real -v -timeout 30m
 package decoder
@@ -22,7 +22,7 @@ func TestLFM2Real_gate(t *testing.T) {
 	const golden = "../testdata/lfm2_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_lfm2_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -73,7 +73,7 @@ func TestLFM2Real_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -93,7 +93,7 @@ func TestLFM2Real_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "lfm2", "full-forward-oracle", "HF f32 (LFM2.5-2.6B, Lfm2ForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "lfm2", "full-forward-oracle", "refforward float64 (LFM2.5-2.6B, Lfm2ForCausalLM)", 100.0, float64(cos), float64(cos))
 }

@@ -327,7 +327,7 @@ decoder/testdata/laguna-*-tiny/*.py
 
 # Spark-X2.5 (spark2_5) tiny fixture — same discipline as Laguna above: the WEIGHTS and
 # config.json are tracked (~10 MB), XHToken's vendored modeling_spark.py / configuration_spark.py
-# are NOT redistributed — fetched on demand by the spark2_5_tiny pin script (refforward's docs/anchors.md) / pin_spark2_5_real.py.
+# are NOT redistributed — fetched on demand by the spark2_5_tiny pin script (refforward's docs/anchors.md).
 decoder/testdata/.spark2-5-code/
 decoder/testdata/spark2-5-tiny/*.py
 !decoder/testdata/spark2-5-tiny/model.safetensors

@@ -1,0 +1,24 @@
+{
+ "meta": {
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   791,
+   6864,
+   315,
+   9822,
+   374
+  ],
+  "vocab_size": 100352,
+  "note": "granite-4.2-3b. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/)."
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "vocab_size",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

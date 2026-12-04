@@ -4,10 +4,10 @@
 // proof of goinfer's Cohere / Command-R Phase 1 on actual released weights. Aya-Expanse-8B
 // is the smallest cohere1 checkpoint AND use_qk_norm=false, so it is exactly the Phase-1
 // scope. At 8B the f32 forward fits in RAM, so goinfer loads f32 (Options{} ⇒ quantNone)
-// and the gate is a TIGHT cosine vs the HF f32 golden (argmax + greedy continuation +
+// and the gate is a TIGHT cosine vs the refforward golden (argmax + greedy continuation +
 // cosine ≥ 0.9999). Verifies the real bias-free LayerNorm + parallel block + GPT-J
 // interleaved RoPE + logit_scale multiplier + tied 256k embeddings on genuine weights.
-// Fixture: scripts/pin_cohere_aya.py.
+// Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	go test -tags realckpt ./decoder/ -run TestCohereAyaReal -v -timeout 30m
 package decoder
@@ -28,7 +28,7 @@ func TestCohereAyaReal_gate(t *testing.T) {
 	const golden = "../testdata/cohere_aya_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_cohere_aya.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -66,7 +66,7 @@ func TestCohereAyaReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("last argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.9999 { // f32 vs f32 — tight
+	if cos < 0.9999 { // f32 vs float64 — tight
 		t.Errorf("last-logit cosine %.6f < 0.9999", cos)
 	}
 
@@ -86,7 +86,7 @@ func TestCohereAyaReal_gate(t *testing.T) {
 		}
 	}
 	// Record the validated metrics (no-op unless GOINFER_MANIFEST_EMIT; skipped on any
-	// failure above). f32 vs f32 is the tightest oracle — argmax + continuation are exact
+	// failure above). f32 against float64 is the tightest oracle — argmax + continuation are exact
 	// when the gate passes, so argmax_pct is 100.
-	emitParityRow(t, "cohere", "full-forward-oracle", "HF f32 (Aya-Expanse-8B, CohereForCausalLM)", 100.0, float64(cos), float64(cos))
+	emitParityRow(t, "cohere", "full-forward-oracle", "refforward float64 (Aya-Expanse-8B, CohereForCausalLM)", 100.0, float64(cos), float64(cos))
 }
