@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "note": "Granite 4.0 H Tiny. float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   791,
+   6864,
+   315,
+   9822,
+   374
+  ],
+  "continuation_text": " Paris. Paris is the largest"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  12366,
+  13,
+  12366,
+  374,
+  279,
+  7928
+ ]
+}
