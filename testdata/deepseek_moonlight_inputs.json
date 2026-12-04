@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "note": "Moonlight-16B-A3B (deepseek_v3). float64 reference logits from refforward v0.15.0 (go generate -tags realckpt -run refforward ./decoder/). Prompt chosen so that every greedy step has a top-1 to top-2 logit gap of at least 0.5.",
+  "prompt": "One, two, three, four, five,",
+  "prompt_ids": [
+   6475,
+   11,
+   2069,
+   11,
+   3499,
+   11,
+   4771,
+   11,
+   6531,
+   11
+  ],
+  "continuation_text": " six, seven, eight,"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  7364,
+  11,
+  12878,
+  11,
+  12845,
+  11
+ ]
+}
