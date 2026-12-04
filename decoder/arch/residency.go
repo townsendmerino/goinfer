@@ -40,10 +40,8 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 		// ropeResidentCompatible and read "yes".
 		return archparts.RunnerShapeOwnForward
 	case a.Inkling2 != nil:
-		// Inkling 2: every visit is one opInkling2 (attention-residual mixes, relative-bias attention with per-token sinks,
-		// short convolutions, loop controllers) that no resident implements. Declined here as an arch shape, like LFM2, so a
-		// backend admitting by feature set (webgpu) cannot read it as a plain attention+MoE model.
-		return archparts.RunnerShapeOwnForward
+		// Inkling 2 falls through to the per-backend gates: table-driven backends admit opInkling2 via their support
+		// table (program.Metal, program.CUDA), while feature-set backends decline via FeatInkling2.
 	}
 	// Granite-4.0-H resident SSM hybrid: its own mixer-kind path (Mamba-2 ⊕
 	// attention), so it bypasses the standard GQA gates below. Admitted only

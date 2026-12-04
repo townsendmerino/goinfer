@@ -231,6 +231,8 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 		return MixerMamba, true
 	case a.MLA != nil:
 		return MixerMLA, true
+	case a.Inkling2 != nil:
+		return MixerInkling2, true
 	}
 	return MixerAttention, true
 }

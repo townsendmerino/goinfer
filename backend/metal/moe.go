@@ -217,9 +217,9 @@ func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) P
 	// per_expert_scale, and seven norms. Building it here would run a wrong MoE. It runs encodeGemma4MoEFFN
 	// (gemma4_moe.go) instead, routed around here via HasGemma4MoE as CUDA's isG4MoE split does. Dense
 	// Gemma 4 has no MoE, so it returns nil,nil above and admits normally.
-	if m.BackendView().HasGemma4MoE() {
-		// Return nil (not MoE for this builder): r.moe stays nil, BuildResident builds r.g4moe instead, and the
-		// per-layer loop routes on the bundle.
+	if m.BackendView().HasGemma4MoE() || m.Weights().Arch.Inkling2 != nil {
+		// Return nil (not MoE for this builder): r.moe stays nil, BuildResident builds r.g4moe or r.ink instead, and the
+		// per-layer loop routes on the bundle or visit.
 		return nil, nil
 	}
 	// The router's fixed-size score/group arrays (moe_route); the cap is decoder's declaration, which the

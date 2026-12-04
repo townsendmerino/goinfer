@@ -157,7 +157,7 @@ func (s *Support) gaps(o *Op) []string {
 var Metal = &Support{
 	Backend: "metal",
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
-		OpDeltaNet, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale},
+		OpDeltaNet, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2},
 	FFN: map[FFNForm][]ActKind{
 		FfnGated:       {ActSiLU, ActGeluTanh},
 		FfnNonGated:    {ActGeluTanh, ActSiLU, ActReLU2},

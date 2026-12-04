@@ -33,6 +33,12 @@ func LayerShapeOf(a *darch.Architecture, l int, ops []program.Op) program.LayerS
 			s.PerLayerEmbed = a.Gemma4.HiddenSizePerLayerInput
 		case program.OpGemma4MoE:
 			s.Gemma4MoE.Experts, s.Gemma4MoE.TopK, s.Gemma4MoE.ExpertFFN = a.MoE.NumExperts, a.MoE.TopK, a.MoE.IntermediateDim
+		case program.OpInkling2:
+			p, ik := a.Inkling2, &s.Inkling2
+			ik.DRel, ik.MaxStates = p.DRel, p.PhysLayers+1
+			if p.LoopPasses > 1 {
+				ik.MaxBank = p.LoopEnd - p.LoopStart + 1
+			}
 		}
 	}
 	return s
@@ -185,6 +191,8 @@ func LayerOps(a *darch.Architecture, i int) (mixer program.Mixer, ffn bool) {
 		return program.MixerMamba, true
 	case a.MLA != nil:
 		return program.MixerMLA, true
+	case a.Inkling2 != nil:
+		return program.MixerInkling2, true
 	}
 	return program.MixerAttention, true
 }

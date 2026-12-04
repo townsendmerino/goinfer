@@ -47,6 +47,7 @@ type LayerShape struct {
 	Hidden, Heads, FFN int
 	MLA                struct{ QLoRA, Rank, QKHead, VHead int } // the q LoRA rank (0 for none), the KV LoRA rank, a q·k head, a value head
 	Gemma4MoE          struct{ Experts, TopK, ExpertFFN int }   // Gemma 4's MoE block: its routed experts, top k, and an expert's FFN width
+	Inkling2           struct{ DRel, MaxStates, MaxBank int }   // Inkling 2's relative-bias width and depth-mix state capacities
 	PerLayerEmbed      int                                      // Gemma 4's per-layer-embedding width
 }
 
@@ -109,7 +110,19 @@ func Buffers(op Op, s LayerShape) []Buf {
 		// Every visit stores all its K and V rows (its cache has no rings, so no Window) and four conv windows of ConvK-1
 		// inputs each: K, V, the attention output and the FFN output.
 		win := (op.Ink.ConvK - 1) * (2*kvw + 2*s.Hidden)
-		return rows(append(kv(0), state("window", win, false)), "q", q, "k", kvw, "v", kvw, "ctx", q)
+		mo := op.FFN.MoE
+		ik := s.Inkling2
+		out := rows(append(kv(0), state("window", win, false)),
+			"gate", mo.IntermediateDim, "up", mo.IntermediateDim,
+			"ink-states", ik.MaxStates*s.Hidden, "ink-in", 3*s.Hidden,
+			"ink-q", q, "ink-k", kvw, "ink-v", kvw, "ink-rel", s.Heads*ik.DRel, "ink-sinks", s.Heads,
+			"ink-dk", s.KVHeads*op.Ink.ConvK, "ink-dv", s.KVHeads*op.Ink.ConvK,
+			"ink-ctx", q, "ink-gate", q, "ink-res", s.Hidden, "ink-ffin", s.Hidden, "ink-ff", s.Hidden,
+			"ink-router", mo.NumExperts, "ink-experts", mo.TopK, "ink-weights", mo.TopK)
+		if ik.MaxBank > 0 {
+			out = rows(out, "ink-prelude", s.Hidden, "ink-bank", ik.MaxBank*s.Hidden, "ink-msgs", 4*s.Hidden)
+		}
+		return out
 	case OpMLA:
 		m := s.MLA
 		return rows([]Buf{{Name: "latent", Unit: PerPosition, Prec: PrecF32, Elems: s.MLALatent}},

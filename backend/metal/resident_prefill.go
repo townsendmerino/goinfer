@@ -460,7 +460,7 @@ func (a *metalResident) HiddenLast(ctx context.Context, embeddings [][]float32, 
 	// forwardHiddenNoHead's trunk encoder has no paged branch, so on a paged MoE it would bind the zero-value stacked expert buffers
 	// and return a finite garbage hidden state with no error. Decline instead: decoder.Model.HiddenLast treats a resident decline as
 	// "no resident backend for this request" and falls through to the CPU, as it does for an OOM or cap decline.
-	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) {
+	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || (a.r.ink != nil && a.r.ink.paged) {
 		return nil, fmt.Errorf("metal: HiddenLast not implemented for paged MoE (no headless paged forward); use the CPU path")
 	}
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {
@@ -508,7 +508,7 @@ func (a *metalResident) ResidualAll(ctx context.Context, embeddings [][]float32,
 	}
 	// The trunk encoder has no paged branch (see HiddenLast): on a paged MoE it would read zero-value expert buffers
 	// and return finite garbage. Decline, and the decoder falls back to the CPU.
-	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) {
+	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || (a.r.ink != nil && a.r.ink.paged) {
 		return nil, fmt.Errorf("metal: ResidualAll not implemented for paged MoE (no headless paged forward); use the CPU path")
 	}
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {

@@ -39,16 +39,19 @@ func cosine32(a, b []float32) float64 {
 	return ab / math.Sqrt(aa*bb)
 }
 
-// TestInkling2_noResidentBackend holds the family CPU-only: no resident implements opInkling2, and a backend that admits by
-// feature set must not read it as a plain attention and MoE model.
-func TestInkling2_noResidentBackend(t *testing.T) {
+// TestInkling2_residentAdmission verifies that Metal admits inkling2_loop via OpInkling2 while backends without OpInkling2
+// or FeatInkling2 decline it rather than reading it as a plain attention and MoE model.
+func TestInkling2_residentAdmission(t *testing.T) {
 	m, err := Load(inkling2TinyDir+"/inkling2-loop-tiny.gguf", Options{Quant: "f32"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer m.Close()
 	for _, be := range residentBackends {
-		if ResidentEligible(m.w.Arch, be) {
-			t.Errorf("%s admits inkling2_loop as resident", be)
+		got := ResidentEligible(m.w.Arch, be)
+		want := be == "metal"
+		if got != want {
+			t.Errorf("%s ResidentEligible(inkling2_loop) = %v, want %v (reason: %s)", be, got, want, residentGateReason(m.w.Arch, be))
 		}
 	}
 }

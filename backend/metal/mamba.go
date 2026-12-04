@@ -206,16 +206,18 @@ func orZeros(v []float32, n int) []float32 {
 	return v
 }
 
-// resetRecurrent zeroes every recurrent mixer's state (DeltaNet and Mamba-2), as a fresh sequence needs.
+// resetRecurrent zeroes every recurrent mixer's state (DeltaNet, Mamba-2 and Inkling 2), as a fresh sequence needs.
 func (r *resident) resetRecurrent() {
 	r.resetDeltaNet()
 	r.resetMamba()
+	r.resetInkling2()
 }
 
-// resetRecurrentSlot zeroes KV slot s's recurrent state, DeltaNet's and Mamba-2's: the slot's own, or the layers' one pair on
+// resetRecurrentSlot zeroes KV slot s's recurrent state, DeltaNet's, Mamba-2's and Inkling 2's: the slot's own, or the layers' one pair on
 // a one-slot build. The executor must be stopped first.
 func (r *resident) resetRecurrentSlot(s int) {
 	r.resetDeltaNetSlot(s)
+	r.resetInkling2()
 	if r.mamba == nil || mambaResetSkipForTest {
 		return
 	}

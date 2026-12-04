@@ -291,7 +291,7 @@ func webgpuActGroupShapeDecline(backend string, actGroup int, a *darch.Architect
 	}
 	for _, f := range a.ResidentFeatures() {
 		switch f {
-		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
+		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatInkling2, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
 			return fmt.Sprintf("ActQuantGroup %d: webgpu's per-32 activation kernels cover the dense decode path, and this model needs %s", actGroup, f)
 		}
 	}
@@ -1030,6 +1030,7 @@ const (
 	MixerMamba                          // the Mamba-2 recurrence (Nemotron-H, Granite-4.0-H)
 	MixerNone                           // no mixer: a feed-forward-only block (Nemotron-H's MLP and MoE blocks)
 	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
+	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
 )
 
 // Recurrent reports whether the mixer keeps per-sequence recurrent state instead of a KV cache.
