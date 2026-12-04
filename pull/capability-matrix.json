@@ -157,7 +157,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99951"
+    "parity": "real-oracle 100.0%/0.99974"
   },
   {
     "name": "kimi_k2",

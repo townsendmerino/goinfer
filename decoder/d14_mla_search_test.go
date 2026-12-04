@@ -26,7 +26,7 @@ func TestD14_mlaProjSearch(t *testing.T) {
 		t.Skip("GOINFER_D14_ARMS unset")
 	}
 	models := []struct{ env, golden, arch, ref string }{
-		{"GOINFER_DEEPSEEK_MOONLIGHT", "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "HF bf16 (Moonlight-16B-A3B; int8 resident)"},
+		{"GOINFER_DEEPSEEK_MOONLIGHT", "../testdata/deepseek_moonlight_golden.json.gz", "deepseek_v3", "refforward float64 (Moonlight-16B-A3B; int8 resident)"},
 		{"GOINFER_DEEPSEEK_V2LITE", "../testdata/deepseek_v2lite_golden.json.gz", "deepseek_v2", "refforward float64 (DeepSeek-V2-Lite 15.7B; int8 resident)"},
 	}
 	only := os.Getenv("GOINFER_D14_MODEL") // "deepseek_v3" or "deepseek_v2"; empty runs both
