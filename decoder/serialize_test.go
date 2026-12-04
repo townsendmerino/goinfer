@@ -238,7 +238,7 @@ func TestLoadGIW_mmap(t *testing.T) {
 func TestSerializeQwen35_roundTrip(t *testing.T) {
 	const ckpt = "../testdata/qwen35-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no hybrid checkpoint at %s — run scripts/pin_qwen35_forward.py", ckpt)
+		t.Fatalf("no hybrid checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	m1, err := Load(ckpt, Options{Quant: "int8int8"})
 	if err != nil {

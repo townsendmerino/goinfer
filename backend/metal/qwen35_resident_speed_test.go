@@ -16,8 +16,7 @@ import (
 // you can actually run" the porting task's "Done means" bar asks for, not a claim about the
 // released 27B/35B/80B models, which need a real-width checkpoint to measure honestly.
 func TestQwen35ResidentDecodeRateMetal(t *testing.T) {
-	// Dense only: the MoE sibling's fixture has no committed model.safetensors on this box (needs
-	// scripts/pin_qwen3_5_forward.py --moe) — qwen35DecodeRateMetal skips cleanly either way.
+	// Both committed tiny fixtures run; qwen35DecodeRateMetal skips cleanly if an opt-in checkpoint is absent.
 	fixtures := []string{"../../decoder/testdata/qwen3_5-tiny", "../../decoder/testdata/qwen3_5_moe-tiny"}
 	if ck := os.Getenv("GOINFER_DNET_SPEED_METAL_CKPT"); ck != "" {
 		fixtures = append(fixtures, ck)

@@ -8,7 +8,6 @@
   "own": [
     "internal/runtime/cpuengine/forward_qwen35.go",
     "decoder/qwen3_5_test.go",
-    "scripts/pin_qwen3_5_forward.py",
     "internal/runtime/families/arch_qwen3_5.go",
     "decoder/generate_vl_qwen35.go",
     "internal/runtime/vlprep/guards.go",
@@ -19,7 +18,7 @@
   "programs": [
     "testdata/qwen35vl-tiny"
   ],
-  "deps_hash": "sha256:bfd0d1b73ebae864c69777060f3cdcd090d88ae143f68bda664ead0b431c1ec9",
+  "deps_hash": "sha256:b26f32aab786276f7183b035a7f5f081cf2cb601224df2846d58857461cc43d1",
   "status": "validated",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

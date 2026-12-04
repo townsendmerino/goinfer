@@ -43,13 +43,13 @@ func TestQwen3_5_textParity(t *testing.T) {
 func qwen35TextParity(t *testing.T, ckpt, golden, wantArch string, wantMoE bool) {
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen3_5_forward.py")
+		t.Fatalf("no golden at %s: it is committed; run GOWORK=off go generate -run refforward ./decoder/", golden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_qwen3_5_forward.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

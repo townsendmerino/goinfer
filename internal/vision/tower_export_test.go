@@ -39,7 +39,7 @@ func bitEqual(t *testing.T, what string, got, want []float32) {
 func TestQwen3Export_recomposesForward(t *testing.T) {
 	const ckpt = "testdata/qwen35vl-vision-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no %s", ckpt)
+		t.Fatalf("no %s (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt, err)
 	}
 	g := readQwen3Golden(t, "testdata/qwen35vl_vision_golden.json")
 	e, err := LoadQwen3VisionEncoder(ckpt, false)

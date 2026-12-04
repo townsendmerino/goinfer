@@ -7,18 +7,17 @@ import (
 	"testing"
 )
 
-// TestSiglipEncoder_parity gates the pure-Go SigLIP forward against the HF
-// SiglipVisionModel golden (scripts/oracle/pin_siglip_vision.py): same tiny checkpoint,
-// same pixel_values → last_hidden_state cosine ≈ 1.0. Asset-gated on
-// testdata/siglip-tiny (committed) + the golden.
+// TestSiglipEncoder_parity gates the pure-Go SigLIP forward against the
+// SiglipVisionModel golden (GOWORK=off go generate -run refforward ./internal/vision/): same tiny checkpoint,
+// same pixel_values → last_hidden_state cosine ≈ 1.0.
 func TestSiglipEncoder_parity(t *testing.T) {
 	const ckpt = "testdata/siglip-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no siglip-tiny checkpoint (%v); run scripts/oracle/pin_siglip_vision.py", err)
+		t.Fatalf("no siglip-tiny checkpoint (%v); restore the committed fixture (refforward's docs/anchors.md names its pin script)", err)
 	}
 	raw, err := os.ReadFile("testdata/siglip_vision_golden.json")
 	if err != nil {
-		t.Skipf("no golden (%v)", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/vision/", err)
 	}
 	var g struct {
 		PixelValues     []float32 `json:"pixel_values"`

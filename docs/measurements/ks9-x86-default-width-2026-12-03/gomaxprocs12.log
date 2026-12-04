@@ -1,0 +1,194 @@
+USERS knob start 2026-12-03T15:09:02-08:00 boost=1 profile=balanced
+CELL short-0.5B-b1p1-N start=2026-12-03T15:09:04-08:00 idle=99.9 loads=0.65 0.20 0.11 
+DONE short-0.5B-b1p1-N rc=0 
+short-0.5B-b1p1-N  busy GHz median 0.75 (min 0.57 max 3.96) unhalted 24.0 | /proc/cpuinfo, 26 ticks
+LIMIT short-0.5B-b1p1-N boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.5s 0.5B int4 depth=128 rep=0: ttft 506.6 ms, decode wall 12.23 ms/tok over 32 tokens
+KS0     2.3s 0.5B int4 depth=128 rep=1: ttft 397.2 ms, decode wall 12.32 ms/tok over 32 tokens
+KS0     3.1s 0.5B int4 depth=128 rep=2: ttft 434.3 ms, decode wall 12.54 ms/tok over 32 tokens
+KS0     6.5s 0.5B int4 depth=512 rep=0: ttft 2952.6 ms, decode wall 13.77 ms/tok over 32 tokens
+KS0     9.7s 0.5B int4 depth=512 rep=1: ttft 2735.8 ms, decode wall 13.68 ms/tok over 32 tokens
+KS0    12.9s 0.5B int4 depth=512 rep=2: ttft 2849.3 ms, decode wall 13.66 ms/tok over 32 tokens
+MEM VmHWM_MiB=629.2 VmSwap_kB=0
+CELL short-0.5B-b1p2-P start=2026-12-03T15:09:19-08:00 idle=99.5 loads=3.19 0.82 0.32 
+DONE short-0.5B-b1p2-P rc=0 
+short-0.5B-b1p2-P  busy GHz median 3.55 (min 3.32 max 3.79) unhalted 6.4 | /proc/cpuinfo, 12 ticks
+LIMIT short-0.5B-b1p2-P boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.2s 0.5B int4 depth=128 rep=0: ttft 222.9 ms, decode wall 11.95 ms/tok over 32 tokens
+KS0     1.8s 0.5B int4 depth=128 rep=1: ttft 227.7 ms, decode wall 12.39 ms/tok over 32 tokens
+KS0     2.4s 0.5B int4 depth=128 rep=2: ttft 217.5 ms, decode wall 11.94 ms/tok over 32 tokens
+KS0     3.8s 0.5B int4 depth=512 rep=0: ttft 939.3 ms, decode wall 13.95 ms/tok over 32 tokens
+KS0     5.2s 0.5B int4 depth=512 rep=1: ttft 969.4 ms, decode wall 13.79 ms/tok over 32 tokens
+KS0     6.6s 0.5B int4 depth=512 rep=2: ttft 989.1 ms, decode wall 13.93 ms/tok over 32 tokens
+MEM VmHWM_MiB=660.0 VmSwap_kB=0
+CELL short-0.5B-b1p3-P start=2026-12-03T15:09:28-08:00 idle=99.9 loads=3.89 1.00 0.38 
+DONE short-0.5B-b1p3-P rc=0 
+short-0.5B-b1p3-P  busy GHz median 3.51 (min 3.21 max 3.75) unhalted 6.3 | /proc/cpuinfo, 12 ticks
+LIMIT short-0.5B-b1p3-P boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.2s 0.5B int4 depth=128 rep=0: ttft 222.6 ms, decode wall 12.33 ms/tok over 32 tokens
+KS0     1.8s 0.5B int4 depth=128 rep=1: ttft 199.3 ms, decode wall 12.07 ms/tok over 32 tokens
+KS0     2.4s 0.5B int4 depth=128 rep=2: ttft 214.4 ms, decode wall 12.19 ms/tok over 32 tokens
+KS0     3.8s 0.5B int4 depth=512 rep=0: ttft 993.7 ms, decode wall 13.95 ms/tok over 32 tokens
+KS0     5.2s 0.5B int4 depth=512 rep=1: ttft 938.4 ms, decode wall 13.89 ms/tok over 32 tokens
+KS0     6.6s 0.5B int4 depth=512 rep=2: ttft 961.5 ms, decode wall 14.00 ms/tok over 32 tokens
+MEM VmHWM_MiB=658.7 VmSwap_kB=0
+CELL short-0.5B-b1p4-N start=2026-12-03T15:09:37-08:00 idle=99.5 loads=3.74 1.07 0.41 
+DONE short-0.5B-b1p4-N rc=0 
+short-0.5B-b1p4-N  busy GHz median 1.06 (min 0.62 max 3.97) unhalted 23.5 | /proc/cpuinfo, 24 ticks
+LIMIT short-0.5B-b1p4-N boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.4s 0.5B int4 depth=128 rep=0: ttft 409.9 ms, decode wall 12.29 ms/tok over 32 tokens
+KS0     2.3s 0.5B int4 depth=128 rep=1: ttft 498.0 ms, decode wall 12.29 ms/tok over 32 tokens
+KS0     3.1s 0.5B int4 depth=128 rep=2: ttft 363.1 ms, decode wall 12.54 ms/tok over 32 tokens
+KS0     6.1s 0.5B int4 depth=512 rep=0: ttft 2551.2 ms, decode wall 13.60 ms/tok over 32 tokens
+KS0     9.1s 0.5B int4 depth=512 rep=1: ttft 2603.3 ms, decode wall 13.66 ms/tok over 32 tokens
+KS0    12.3s 0.5B int4 depth=512 rep=2: ttft 2770.1 ms, decode wall 13.77 ms/tok over 32 tokens
+MEM VmHWM_MiB=627.1 VmSwap_kB=0
+CELL short-1.5B-b1p1-N start=2026-12-03T15:09:51-08:00 idle=99.6 loads=5.43 1.57 0.59 
+DONE short-1.5B-b1p1-N rc=0 
+short-1.5B-b1p1-N  busy GHz median 2.48 (min 0.55 max 3.98) unhalted 24.1 | /proc/cpuinfo, 47 ticks
+LIMIT short-1.5B-b1p1-N boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     4.1s 1.5B int4 depth=128 rep=0: ttft 1610.9 ms, decode wall 27.95 ms/tok over 32 tokens
+KS0     6.4s 1.5B int4 depth=128 rep=1: ttft 1490.2 ms, decode wall 27.98 ms/tok over 32 tokens
+KS0     9.0s 1.5B int4 depth=128 rep=2: ttft 1658.5 ms, decode wall 28.10 ms/tok over 32 tokens
+KS0    14.0s 1.5B int4 depth=512 rep=0: ttft 4109.1 ms, decode wall 29.95 ms/tok over 32 tokens
+KS0    19.1s 1.5B int4 depth=512 rep=1: ttft 4161.4 ms, decode wall 29.74 ms/tok over 32 tokens
+KS0    24.3s 1.5B int4 depth=512 rep=2: ttft 4330.4 ms, decode wall 29.84 ms/tok over 32 tokens
+MEM VmHWM_MiB=1389.0 VmSwap_kB=0
+CELL short-1.5B-b1p2-P start=2026-12-03T15:10:18-08:00 idle=99.9 loads=14.90 4.15 1.47 
+DONE short-1.5B-b1p2-P rc=0 
+short-1.5B-b1p2-P  busy GHz median 3.44 (min 1.74 max 3.61) unhalted 8.2 | /proc/cpuinfo, 27 ticks
+LIMIT short-1.5B-b1p2-P boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     2.6s 1.5B int4 depth=128 rep=0: ttft 557.3 ms, decode wall 27.33 ms/tok over 32 tokens
+KS0     4.0s 1.5B int4 depth=128 rep=1: ttft 557.3 ms, decode wall 27.41 ms/tok over 32 tokens
+KS0     5.4s 1.5B int4 depth=128 rep=2: ttft 518.8 ms, decode wall 27.49 ms/tok over 32 tokens
+KS0     8.4s 1.5B int4 depth=512 rep=0: ttft 2083.1 ms, decode wall 29.87 ms/tok over 32 tokens
+KS0    11.4s 1.5B int4 depth=512 rep=1: ttft 2076.9 ms, decode wall 29.98 ms/tok over 32 tokens
+KS0    14.3s 1.5B int4 depth=512 rep=2: ttft 2037.1 ms, decode wall 29.53 ms/tok over 32 tokens
+MEM VmHWM_MiB=1377.0 VmSwap_kB=0
+CELL short-1.5B-b1p3-P start=2026-12-03T15:10:34-08:00 idle=99.9 loads=12.94 4.41 1.62 
+DONE short-1.5B-b1p3-P rc=0 
+short-1.5B-b1p3-P  busy GHz median 3.47 (min 1.80 max 3.71) unhalted 8.3 | /proc/cpuinfo, 27 ticks
+LIMIT short-1.5B-b1p3-P boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     2.5s 1.5B int4 depth=128 rep=0: ttft 503.5 ms, decode wall 26.86 ms/tok over 32 tokens
+KS0     3.9s 1.5B int4 depth=128 rep=1: ttft 506.9 ms, decode wall 27.68 ms/tok over 32 tokens
+KS0     5.3s 1.5B int4 depth=128 rep=2: ttft 540.3 ms, decode wall 27.10 ms/tok over 32 tokens
+KS0     8.3s 1.5B int4 depth=512 rep=0: ttft 2082.4 ms, decode wall 30.12 ms/tok over 32 tokens
+KS0    11.2s 1.5B int4 depth=512 rep=1: ttft 2013.8 ms, decode wall 30.08 ms/tok over 32 tokens
+KS0    14.3s 1.5B int4 depth=512 rep=2: ttft 2118.7 ms, decode wall 30.37 ms/tok over 32 tokens
+MEM VmHWM_MiB=1377.1 VmSwap_kB=0
+CELL short-1.5B-b1p4-N start=2026-12-03T15:10:51-08:00 idle=99.9 loads=11.50 4.52 1.70 
+DONE short-1.5B-b1p4-N rc=0 
+short-1.5B-b1p4-N  busy GHz median 2.00 (min 0.59 max 3.98) unhalted 23.3 | /proc/cpuinfo, 43 ticks
+LIMIT short-1.5B-b1p4-N boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     3.9s 1.5B int4 depth=128 rep=0: ttft 1481.6 ms, decode wall 27.96 ms/tok over 32 tokens
+KS0     6.1s 1.5B int4 depth=128 rep=1: ttft 1343.8 ms, decode wall 28.03 ms/tok over 32 tokens
+KS0     8.1s 1.5B int4 depth=128 rep=2: ttft 1112.3 ms, decode wall 28.02 ms/tok over 32 tokens
+KS0    12.3s 1.5B int4 depth=512 rep=0: ttft 3310.7 ms, decode wall 29.91 ms/tok over 32 tokens
+KS0    17.7s 1.5B int4 depth=512 rep=1: ttft 4463.4 ms, decode wall 29.99 ms/tok over 32 tokens
+KS0    22.4s 1.5B int4 depth=512 rep=2: ttft 3728.0 ms, decode wall 29.66 ms/tok over 32 tokens
+MEM VmHWM_MiB=1379.3 VmSwap_kB=0
+CELL short-0.5B-b2p1-N start=2026-12-03T15:11:15-08:00 idle=99.9 loads=11.59 5.09 1.96 
+DONE short-0.5B-b2p1-N rc=0 
+short-0.5B-b2p1-N  busy GHz median 1.48 (min 0.55 max 3.98) unhalted 23.1 | /proc/cpuinfo, 22 ticks
+LIMIT short-0.5B-b2p1-N boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.3s 0.5B int4 depth=128 rep=0: ttft 319.3 ms, decode wall 12.42 ms/tok over 32 tokens
+KS0     2.0s 0.5B int4 depth=128 rep=1: ttft 292.0 ms, decode wall 12.44 ms/tok over 32 tokens
+KS0     2.7s 0.5B int4 depth=128 rep=2: ttft 321.5 ms, decode wall 12.41 ms/tok over 32 tokens
+KS0     5.4s 0.5B int4 depth=512 rep=0: ttft 2301.6 ms, decode wall 13.54 ms/tok over 32 tokens
+KS0     8.0s 0.5B int4 depth=512 rep=1: ttft 2130.7 ms, decode wall 13.61 ms/tok over 32 tokens
+KS0    11.1s 0.5B int4 depth=512 rep=2: ttft 2713.0 ms, decode wall 13.58 ms/tok over 32 tokens
+MEM VmHWM_MiB=651.0 VmSwap_kB=0
+CELL short-0.5B-b2p2-P start=2026-12-03T15:11:29-08:00 idle=99.9 loads=14.24 5.88 2.25 
+DONE short-0.5B-b2p2-P rc=0 
+short-0.5B-b2p2-P  busy GHz median 3.53 (min 3.32 max 3.81) unhalted 6.4 | /proc/cpuinfo, 12 ticks
+LIMIT short-0.5B-b2p2-P boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.2s 0.5B int4 depth=128 rep=0: ttft 214.1 ms, decode wall 11.89 ms/tok over 32 tokens
+KS0     1.8s 0.5B int4 depth=128 rep=1: ttft 201.8 ms, decode wall 12.03 ms/tok over 32 tokens
+KS0     2.3s 0.5B int4 depth=128 rep=2: ttft 201.5 ms, decode wall 12.09 ms/tok over 32 tokens
+KS0     3.7s 0.5B int4 depth=512 rep=0: ttft 950.6 ms, decode wall 13.89 ms/tok over 32 tokens
+KS0     5.1s 0.5B int4 depth=512 rep=1: ttft 938.2 ms, decode wall 14.15 ms/tok over 32 tokens
+KS0     6.5s 0.5B int4 depth=512 rep=2: ttft 1010.1 ms, decode wall 13.98 ms/tok over 32 tokens
+MEM VmHWM_MiB=661.9 VmSwap_kB=0
+CELL short-0.5B-b2p3-P start=2026-12-03T15:11:37-08:00 idle=99.9 loads=12.68 5.82 2.27 
+DONE short-0.5B-b2p3-P rc=0 
+short-0.5B-b2p3-P  busy GHz median 3.44 (min 3.30 max 3.69) unhalted 6.4 | /proc/cpuinfo, 12 ticks
+LIMIT short-0.5B-b2p3-P boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.2s 0.5B int4 depth=128 rep=0: ttft 204.4 ms, decode wall 12.55 ms/tok over 32 tokens
+KS0     1.8s 0.5B int4 depth=128 rep=1: ttft 238.7 ms, decode wall 12.13 ms/tok over 32 tokens
+KS0     2.5s 0.5B int4 depth=128 rep=2: ttft 227.0 ms, decode wall 12.30 ms/tok over 32 tokens
+KS0     3.9s 0.5B int4 depth=512 rep=0: ttft 995.8 ms, decode wall 13.70 ms/tok over 32 tokens
+KS0     5.3s 0.5B int4 depth=512 rep=1: ttft 949.9 ms, decode wall 14.22 ms/tok over 32 tokens
+KS0     6.7s 0.5B int4 depth=512 rep=2: ttft 959.3 ms, decode wall 14.06 ms/tok over 32 tokens
+MEM VmHWM_MiB=661.9 VmSwap_kB=0
+CELL short-0.5B-b2p4-N start=2026-12-03T15:11:46-08:00 idle=99.9 loads=11.10 5.71 2.27 
+DONE short-0.5B-b2p4-N rc=0 
+short-0.5B-b2p4-N  busy GHz median 0.90 (min 0.59 max 3.96) unhalted 23.5 | /proc/cpuinfo, 24 ticks
+LIMIT short-0.5B-b2p4-N boost=1 max=4000000 
+KS0     0.5s 0.5B linalg width 0
+KS0     1.4s 0.5B int4 depth=128 rep=0: ttft 319.4 ms, decode wall 12.27 ms/tok over 32 tokens
+KS0     2.1s 0.5B int4 depth=128 rep=1: ttft 364.5 ms, decode wall 12.35 ms/tok over 32 tokens
+KS0     2.8s 0.5B int4 depth=128 rep=2: ttft 330.3 ms, decode wall 12.31 ms/tok over 32 tokens
+KS0     5.8s 0.5B int4 depth=512 rep=0: ttft 2572.3 ms, decode wall 13.76 ms/tok over 32 tokens
+KS0     9.0s 0.5B int4 depth=512 rep=1: ttft 2734.1 ms, decode wall 13.65 ms/tok over 32 tokens
+KS0    12.1s 0.5B int4 depth=512 rep=2: ttft 2682.2 ms, decode wall 13.71 ms/tok over 32 tokens
+MEM VmHWM_MiB=628.7 VmSwap_kB=0
+CELL short-1.5B-b2p1-N start=2026-12-03T15:12:00-08:00 idle=99.9 loads=11.62 6.09 2.45 
+DONE short-1.5B-b2p1-N rc=0 
+short-1.5B-b2p1-N  busy GHz median 2.03 (min 0.66 max 3.97) unhalted 24.1 | /proc/cpuinfo, 46 ticks
+LIMIT short-1.5B-b2p1-N boost=1 max=4000000 
+KS0     1.0s 1.5B linalg width 0
+KS0     4.0s 1.5B int4 depth=128 rep=0: ttft 1466.1 ms, decode wall 27.91 ms/tok over 32 tokens
+KS0     6.2s 1.5B int4 depth=128 rep=1: ttft 1408.7 ms, decode wall 28.05 ms/tok over 32 tokens
+KS0     8.4s 1.5B int4 depth=128 rep=2: ttft 1295.4 ms, decode wall 28.09 ms/tok over 32 tokens
+KS0    13.9s 1.5B int4 depth=512 rep=0: ttft 4559.0 ms, decode wall 29.99 ms/tok over 32 tokens
+KS0    18.8s 1.5B int4 depth=512 rep=1: ttft 4008.2 ms, decode wall 29.90 ms/tok over 32 tokens
+KS0    23.9s 1.5B int4 depth=512 rep=2: ttft 4169.1 ms, decode wall 29.77 ms/tok over 32 tokens
+MEM VmHWM_MiB=1390.3 VmSwap_kB=0
+CELL short-1.5B-b2p2-P start=2026-12-03T15:12:26-08:00 idle=99.9 loads=10.45 6.26 2.61 
+DONE short-1.5B-b2p2-P rc=0 
+short-1.5B-b2p2-P  busy GHz median 3.34 (min 1.75 max 3.70) unhalted 8.1 | /proc/cpuinfo, 27 ticks
+LIMIT short-1.5B-b2p2-P boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     2.6s 1.5B int4 depth=128 rep=0: ttft 569.6 ms, decode wall 27.16 ms/tok over 32 tokens
+KS0     4.0s 1.5B int4 depth=128 rep=1: ttft 512.1 ms, decode wall 27.33 ms/tok over 32 tokens
+KS0     5.4s 1.5B int4 depth=128 rep=2: ttft 539.0 ms, decode wall 27.01 ms/tok over 32 tokens
+KS0     8.4s 1.5B int4 depth=512 rep=0: ttft 2099.9 ms, decode wall 29.69 ms/tok over 32 tokens
+KS0    11.4s 1.5B int4 depth=512 rep=1: ttft 2094.9 ms, decode wall 30.10 ms/tok over 32 tokens
+KS0    14.4s 1.5B int4 depth=512 rep=2: ttft 2089.1 ms, decode wall 29.53 ms/tok over 32 tokens
+MEM VmHWM_MiB=1377.3 VmSwap_kB=0
+CELL short-1.5B-b2p3-P start=2026-12-03T15:12:43-08:00 idle=99.5 loads=10.21 6.42 2.72 
+DONE short-1.5B-b2p3-P rc=0 
+short-1.5B-b2p3-P  busy GHz median 3.56 (min 1.83 max 3.78) unhalted 8.3 | /proc/cpuinfo, 27 ticks
+LIMIT short-1.5B-b2p3-P boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     2.5s 1.5B int4 depth=128 rep=0: ttft 513.9 ms, decode wall 26.70 ms/tok over 32 tokens
+KS0     3.9s 1.5B int4 depth=128 rep=1: ttft 489.3 ms, decode wall 27.68 ms/tok over 32 tokens
+KS0     5.2s 1.5B int4 depth=128 rep=2: ttft 519.5 ms, decode wall 27.26 ms/tok over 32 tokens
+KS0     8.3s 1.5B int4 depth=512 rep=0: ttft 2143.0 ms, decode wall 30.00 ms/tok over 32 tokens
+KS0    11.4s 1.5B int4 depth=512 rep=1: ttft 2137.0 ms, decode wall 30.23 ms/tok over 32 tokens
+KS0    14.3s 1.5B int4 depth=512 rep=2: ttft 2017.9 ms, decode wall 30.10 ms/tok over 32 tokens
+MEM VmHWM_MiB=1376.6 VmSwap_kB=0
+CELL short-1.5B-b2p4-N start=2026-12-03T15:12:59-08:00 idle=99.5 loads=8.37 6.25 2.74 
+DONE short-1.5B-b2p4-N rc=0 
+short-1.5B-b2p4-N  busy GHz median 3.09 (min 0.55 max 3.98) unhalted 23.8 | /proc/cpuinfo, 43 ticks
+LIMIT short-1.5B-b2p4-N boost=1 max=4000000 
+KS0     0.9s 1.5B linalg width 0
+KS0     3.9s 1.5B int4 depth=128 rep=0: ttft 1597.3 ms, decode wall 27.99 ms/tok over 32 tokens
+KS0     6.1s 1.5B int4 depth=128 rep=1: ttft 1327.7 ms, decode wall 27.81 ms/tok over 32 tokens
+KS0     8.4s 1.5B int4 depth=128 rep=2: ttft 1448.6 ms, decode wall 28.12 ms/tok over 32 tokens
+KS0    13.5s 1.5B int4 depth=512 rep=0: ttft 4166.0 ms, decode wall 29.95 ms/tok over 32 tokens
+KS0    17.8s 1.5B int4 depth=512 rep=1: ttft 3387.6 ms, decode wall 29.66 ms/tok over 32 tokens
+KS0    22.3s 1.5B int4 depth=512 rep=2: ttft 3512.4 ms, decode wall 29.96 ms/tok over 32 tokens
+MEM VmHWM_MiB=1391.3 VmSwap_kB=0
+USERS knob END 2026-12-03T15:13:22-08:00 boost=1

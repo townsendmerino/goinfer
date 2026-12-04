@@ -42,13 +42,11 @@ func deepseekArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 		}
 		scaling = sc
 	}
-	// DeepSeek's YaRN attention_factor (the cos/sin mscale) is NOT the generic
-	// 0.1·ln(factor)+1 — transformers computes it as the RATIO
-	// get_mscale(factor, mscale) / get_mscale(factor, mscale_all_dim). When the config's
-	// mscale == mscale_all_dim (V2-Lite: both 0.707) the ratio is exactly 1.0, so cos/sin
-	// are unscaled. (The attention softmax scale stays qk_head_dim^-0.5 — transformers
-	// 5.12 does NOT fold mscale² into it, unlike the old standalone modeling_deepseek.)
-	// Override the generic yarn mscale rope.ParseScaling computed.
+	// DeepSeek's YaRN has its own two factors, both from yarn_get_mscale. The cos/sin attention_factor is the ratio at mscale over
+	// mscale_all_dim (1.0 when they are equal), overriding the generic one rope.ParseScaling computed. The attention softmax scale is
+	// multiplied by the square of the mscale_all_dim one when that knob is set and non-zero, as DeepSeek's modeling code does;
+	// transformers releases before yarn_apply_mscale omit it.
+	attnMscale := 1.0
 	if scaling != nil && scaling.Kind == rope.ScaleYarn {
 		raw := cfg.RopeScaling
 		if len(cfg.RopeParameters) > 0 {
@@ -71,6 +69,9 @@ func deepseekArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 				mAll = *y.MscaleAllDim
 			}
 			scaling.Mscale = rope.YarnGetMscale(y.Factor, m) / rope.YarnGetMscale(y.Factor, mAll)
+		}
+		if y.MscaleAllDim != nil && *y.MscaleAllDim != 0 {
+			attnMscale = rope.YarnGetMscale(y.Factor, *y.MscaleAllDim)
 		}
 	}
 
@@ -124,11 +125,7 @@ func deepseekArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 			NGroup:                cfg.NGroup,
 			TopkGroup:             cfg.TopkGroup,
 		},
-		// Plain qk_head_dim^-0.5: transformers (5.12) does not fold YaRN's mscale_all_dim² into the attention scale, unlike the old standalone
-		// modeling_deepseek. The real-model gates agree: the deepseek_v2/deepseek_v3 parity records (testdata/parity) validate against HF bf16
-		// oracles (DeepSeek-V2-Lite, Moonlight-16B-A3B) at cosine_min 0.999+ with this scale, which a ~2x softmax error from a missing fold would
-		// not.
-		AttnScale:      math.Pow(float64(qk), -0.5),
+		AttnScale:      math.Pow(float64(qk), -0.5) * attnMscale * attnMscale,
 		RoPELocalBase:  base,
 		RoPEGlobalBase: base,
 		RoPEScaling:    scaling,

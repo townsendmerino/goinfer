@@ -22,6 +22,9 @@ var pagedFenceCheckForTest = false
 // pagedFenceNap is how long the host sleeps between looks at the fence word (0: a busy spin).
 var pagedFenceNap = 10 * time.Microsecond
 
+// pagedFenceDefaultTimeout is how long wait spins before falling back to waitUntilCompleted.
+const pagedFenceDefaultTimeout = 50 * time.Millisecond
+
 // msl3_2 is MTLLanguageVersion3_2, the first MSL with the coherent(system) address qualifier.
 const msl3_2 uint = (3 << 16) | 2
 
@@ -33,6 +36,7 @@ type pagedFence struct {
 	mirror, word, uK     Buffer
 	seq, has             []Buffer
 	n                    uint32
+	timeout              time.Duration // zero uses pagedFenceDefaultTimeout
 	waits, fallbacks     int
 	stale                int // pagedFenceCheckForTest: boundaries whose mirrored ids differed from the router's buffer
 	spinNanos, waitNanos int64
@@ -52,7 +56,7 @@ func newPagedFence(d *Device, nL, k int, sc *scratchList) *pagedFence {
 	if err != nil {
 		return nil
 	}
-	f := &pagedFence{p: p, seq: make([]Buffer, nL), has: make([]Buffer, 2)}
+	f := &pagedFence{p: p, seq: make([]Buffer, nL), has: make([]Buffer, 2), timeout: pagedFenceDefaultTimeout}
 	sc.u32s(&f.mirror, make([]uint32, 2*k))
 	sc.u32s(&f.word, make([]uint32, 1))
 	sc.u32(&f.uK, uint32(k))
@@ -77,16 +81,20 @@ func (f *pagedFence) encode(e *Encoder, l int, idx, idx2 Buffer) uint32 {
 	return f.n
 }
 
-// wait spins until the fence word reads seq. If it has not after 50 ms, it waits for the command buffer instead (a
-// fallback, counted) and reports that the buffer is complete.
+// wait spins until the fence word reads seq. If it has not after f.timeout (or pagedFenceDefaultTimeout when zero), it
+// waits for the command buffer instead (a fallback, counted) and reports that the buffer is complete.
 func (f *pagedFence) wait(e *Encoder, seq uint32) (completed bool) {
 	w := f.word.U32s()
+	limit := f.timeout
+	if limit <= 0 {
+		limit = pagedFenceDefaultTimeout
+	}
 	st := time.Now()
 	for spins := 0; atomic.LoadUint32(&w[0]) != seq; spins++ {
 		if pagedFenceNap > 0 {
 			time.Sleep(pagedFenceNap)
 		}
-		if (pagedFenceNap > 0 || spins&1023 == 1023) && time.Since(st) > 50*time.Millisecond {
+		if (pagedFenceNap > 0 || spins&1023 == 1023) && time.Since(st) > limit {
 			f.fallbacks++
 			e.WaitDone()
 			f.waitNanos += time.Since(st).Nanoseconds()

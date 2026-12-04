@@ -40,11 +40,11 @@ demo/chat/dist/
 !testdata/cohere-tiny/model.safetensors
 !testdata/cohere2-tiny/
 !testdata/cohere2-tiny/model.safetensors
-# EXCEPTION: qwen3asr-tiny is a 178 KB random-weight Qwen3-ASR (audio encoder, projector and a tiny Qwen3 decoder) in the REAL checkpoint's layout (scripts/pin_qwen3asr_tiny.py), committed so
+# EXCEPTION: qwen3asr-tiny is a 178 KB random-weight Qwen3-ASR (audio encoder, projector and a tiny Qwen3 decoder) in the REAL checkpoint's layout (the qwen3asr_tiny pin script in refforward's docs/anchors.md), committed so
 # the encoder gate (G-S14b2) is a real T1 that runs in CI instead of a golden that skips because its checkpoint is gitignored.
 !testdata/qwen3asr-tiny/
 !testdata/qwen3asr-tiny/model.safetensors
-# EXCEPTION: whisper-tiny-rand is a 444 KB random-weight Whisper (encoder and decoder; scripts/pin_whisper_tiny.py) that transformers reloads, committed so the Whisper encoder gate (G-S14d1) runs in CI.
+# EXCEPTION: whisper-tiny-rand is a 444 KB random-weight Whisper (encoder and decoder; the whisper_tiny pin script in refforward's docs/anchors.md) that transformers reloads, committed so the Whisper encoder gate (G-S14d1) runs in CI.
 !testdata/whisper-tiny-rand/
 !testdata/whisper-tiny-rand/model.safetensors
 !testdata/whisper-tiny-ts/model.safetensors
@@ -69,7 +69,7 @@ demo/chat/dist/
 !testdata/glm-ocr-vision-tiny/
 !testdata/glm-ocr-vision-tiny/model.safetensors
 # EXCEPTION: qwen3vl-vision-tiny is aikit's tiny Qwen3-VL tower with DeepStack (about 1 MB, a copy of aikit's fixture,
-# pinned by scripts/pin_qwen3vl_vision_tiny.py), committed so G-S10e's Metal check runs without an aikit checkout.
+# the qwen3vl_vision_tiny pin script in refforward's docs/anchors.md), committed so G-S10e's Metal check runs without an aikit checkout.
 !testdata/qwen3vl-vision-tiny/
 !testdata/qwen3vl-vision-tiny/model.safetensors
 # EXCEPTION: internal/vision/testdata holds the tiny tower checkpoints the vision package's tests read (copied from
@@ -212,7 +212,6 @@ testdata/*-sharded
 # downloaded quantized HF checkpoints for the GPTQ/AWQ parity gates (~0.8 GB each)
 testdata/*-gptq
 testdata/*-awq
-# generated tiny qwen3_5_moe parity checkpoint (scripts/pin_qwen35_forward.py)
 # generated tiny/scaled parity checkpoints — weights are *.safetensors (ignored above), but the
 # tokenizer/config JSONs are not, so ignore the whole dirs; the *_golden.json in testdata/ stay tracked.
 testdata/tiny-qwen2-moe/
@@ -238,7 +237,7 @@ testdata/gpt2
 testdata/llama3-tokenizer
 testdata/mellum2-tokenizer
 testdata/gemma4-dense-scaled-*/
-# generated tiny vision-language parity checkpoints (scripts/pin_siglip_vision.py) — regenerated locally; the *_golden.json stay tracked.
+# generated tiny vision-language parity checkpoints (fixture builders named in refforward's docs/anchors.md) — regenerated locally where not excepted above; the *_golden.json stay tracked.
 testdata/qwen3vl-tiny/
 testdata/gemma4-vl-tiny/
 testdata/gemma4-vl-bidir-tiny/
@@ -356,9 +355,9 @@ decoder/testdata/mellum-*-slice/
 !decoder/testdata/internlm2-tiny/model.safetensors
 
 # Qwen3.8 (qwen3_5) tiny fixture: 853KB, so the WEIGHTS are tracked and the parity gate runs
-# in CI. A plain tiny-random Qwen3_5ForCausalLM from scripts/pin_qwen3_5_forward.py -- the
-# only reason to track it is that this family's gate must exercise BOTH mixers (3 DeltaNet
-# layers + 1 softmax), which a config-only fixture cannot do.
+# in CI. A plain tiny-random Qwen3_5ForCausalLM (built by the qwen3_5_forward pin script,
+# refforward's docs/anchors.md) -- the only reason to track it is that this family's gate must
+# exercise BOTH mixers (3 DeltaNet layers + 1 softmax), which a config-only fixture cannot do.
 !decoder/testdata/qwen3_5-tiny/model.safetensors
 
 # repowise index — generated codebase-intelligence artifacts, never committed
@@ -378,7 +377,7 @@ apps/site/data/release.json
 # decoder.TestMistralTinyWindow_matchesHF had nothing to load.
 !testdata/mistral-tiny-window/
 !testdata/mistral-tiny-window/model.safetensors
-# EXCEPTION: internal/clef/testdata/tiny (247 KB, deterministic: scripts/pin_clef_e2e_tiny.py) is the tiny Clef head for the end-to-end pipeline gate
+# EXCEPTION: internal/clef/testdata/tiny (247 KB, deterministic: the clef_e2e_tiny pin script in refforward's docs/anchors.md) is the tiny Clef head for the end-to-end pipeline gate
 # (internal/clef/pipeline_test.go). Without the exception the weights would be silently dropped by the rule above and the gate would fail on a fresh checkout.
 !internal/clef/testdata/tiny/
 !internal/clef/testdata/tiny/joint_head.safetensors

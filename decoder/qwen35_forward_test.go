@@ -11,23 +11,24 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// TestQwen35_forwardParity loads the real tiny qwen3_5_moe checkpoint (saved by
-// scripts/pin_qwen35_forward.py) through goinfer's actual loader + forward path
-// and asserts both the last-position argmax/logit-cosine and the greedy decode
-// match the HF golden — the end-to-end gate for the hybrid (Gated DeltaNet linear
-// layers + gated-softmax layers + MoE).
+// TestQwen35_forwardParity loads the committed tiny qwen3_5_moe checkpoint
+// (refforward's docs/anchors.md names its pin script) through goinfer's actual
+// loader + forward path and asserts both the last-position argmax/logit-cosine
+// and the greedy decode match the refforward golden (anchored to HF f32) — the
+// end-to-end gate for the hybrid (Gated DeltaNet linear layers + gated-softmax
+// layers + MoE).
 func TestQwen35_forwardParity(t *testing.T) {
 	const golden = "../testdata/qwen35_forward_golden.json"
 	const ckpt = "../testdata/qwen35-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden/checkpoint — run scripts/pin_qwen35_forward.py")
+		t.Fatalf("no golden at %s: it is committed; run GOWORK=off go generate -run refforward ./decoder/", golden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_qwen35_forward.py", ckpt)
+		t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

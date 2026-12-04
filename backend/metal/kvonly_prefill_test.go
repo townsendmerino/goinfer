@@ -92,7 +92,7 @@ func TestForwardNoLogits_pagedMoEFallback(t *testing.T) {
 	}
 	const ckpt = "../../decoder/testdata/qwen3_5_moe-tiny" // nE=4, topK=2 (config.json)
 	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
-		t.Skipf("no qwen3_5_moe fixture at %s (run scripts/pin_qwen3_5_forward.py --moe): %v", ckpt, err)
+		t.Fatalf("no qwen3_5_moe fixture at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script): %v", ckpt, err)
 	}
 	t.Setenv("GOINFER_METAL_MOE_SLOTS", "3") // < nE=4, >= topK=2 → forces mo.paged
 

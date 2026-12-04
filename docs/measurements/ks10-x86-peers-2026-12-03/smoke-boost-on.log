@@ -1,0 +1,43 @@
+CELL smoke-1.5B-G 15:46:07-15:46:50 idle 99.9 load 0.15 boost 1 ok | hwm 1308 MiB | clk prefill {'ticks': 104, 'ghz': 0.76, 'min': 0.59, 'busy': 28.1} decode {'ticks': 26, 'ghz': 4.41, 'min': 4.12, 'busy': 12.2}
+  @128 ttft ms 4684.3/4728.7 | tok/s 37.5/37.3 | tokens [64, 64]
+  @512 ttft ms 9118.1/9741.8 | tok/s 35.4/35.4 | tokens [64, 64]
+CELL smoke-1.5B-L 15:47:17-15:47:44 idle 99.9 load 7.48 boost 1 ok | hwm 2129 MiB | clk prefill {'ticks': 58, 'ghz': 0.72, 'min': 0.55, 'busy': 16.3} decode {'ticks': 23, 'ghz': 4.51, 'min': 0.63, 'busy': 16.1}
+  @128 ttft ms 1033.2/926.1 | tok/s 46.8/47.0 | tokens [64, 64]
+  @512 ttft ms 6746.0/6878.3 | tok/s 44.6/44.5 | tokens [64, 64]
+CELL smoke-1.5B-O 15:48:03-15:48:48 idle 99.9 load 7.44 boost 1 ok | hwm 1420 MiB | clk prefill {'ticks': 108, 'ghz': 0.75, 'min': 0.55, 'busy': 16.4} decode {'ticks': 25, 'ghz': 4.09, 'min': 2.36, 'busy': 15.5}
+  @128 ttft ms 3121.5/3060.5 | tok/s 43.1/43.3 | tokens [64, 64]
+  @512 ttft ms 11330.4/11309.9 | tok/s 40.9/41.1 | tokens [64, 64]
+CELL smoke-0.5B-G 15:49:09-15:49:25 idle 99.9 load 7.83 boost 1 ok | hwm 493 MiB | clk prefill {'ticks': 41, 'ghz': 0.82, 'min': 0.6, 'busy': 24.7} decode {'ticks': 11, 'ghz': 4.25, 'min': 0.77, 'busy': 7.9}
+  @128 ttft ms 1082.7/1622.2 | tok/s 93.8/93.6 | tokens [64, 64]
+  @512 ttft ms 4443.5/3739.4 | tok/s 87.2/85.6 | tokens [64, 64]
+CELL smoke-0.5B-L 15:49:48-15:50:05 idle 100.0 load 7.85 boost 1 ok | hwm 849 MiB | clk prefill {'ticks': 45, 'ghz': 0.83, 'min': 0.64, 'busy': 16.4} decode {'ticks': 8, 'ghz': 4.48, 'min': 0.76, 'busy': 16.2}
+  @128 ttft ms 1139.6/1134.5 | tok/s 119.1/119.1 | tokens [64, 64]
+  @512 ttft ms 4790.6/4640.9 | tok/s 108.6/110.6 | tokens [64, 64]
+CELL smoke-0.5B-O 15:50:18-15:50:37 idle 99.9 load 7.64 boost 1 ok | hwm 700 MiB | clk prefill {'ticks': 49, 'ghz': 0.73, 'min': 0.55, 'busy': 16.3} decode {'ticks': 9, 'ghz': 4.25, 'min': 3.97, 'busy': 14.6}
+  @128 ttft ms 1330.6/1363.5 | tok/s 98.0/98.2 | tokens [64, 64]
+  @512 ttft ms 5056.3/4986.4 | tok/s 95.9/95.8 | tokens [64, 64]
+CELL smoke-phi3-mini-G 15:50:48-15:52:10 idle 100.0 load 7.6 boost 1 ok | hwm 4056 MiB | clk prefill {'ticks': 201, 'ghz': 1.79, 'min': 0.55, 'busy': 13.9} decode {'ticks': 71, 'ghz': 4.37, 'min': 0.74, 'busy': 10.2}
+  @128 ttft ms 5289.4/4544.8 | tok/s 15.0/15.1 | tokens [64, 64]
+  @512 ttft ms 20740.4/21550.5 | tok/s 13.3/13.4 | tokens [64, 64]
+CELL smoke-phi3-mini-L 15:52:39-15:54:04 idle 99.9 load 7.62 boost 1 ok | hwm 5794 MiB | clk prefill {'ticks': 226, 'ghz': 0.74, 'min': 0.55, 'busy': 16.3} decode {'ticks': 49, 'ghz': 4.48, 'min': 4.16, 'busy': 16.2}
+  @128 ttft ms 4348.1/2969.7 | tok/s 20.1/20.2 | tokens [64, 64]
+  @512 ttft ms 25845.4/25877.0 | tok/s 18.7/18.7 | tokens [64, 64]
+CELL smoke-phi3-mini-O 15:54:39-15:56:36 idle 99.9 load 7.8 boost 1 ok | hwm 4441 MiB | clk prefill {'ticks': 330, 'ghz': 0.73, 'min': 0.55, 'busy': 16.4} decode {'ticks': 52, 'ghz': 4.16, 'min': 0.95, 'busy': 16.0}
+  @128 ttft ms 884.3/9658.7 | tok/s 19.6/19.6 | tokens [64, 64]
+  @512 ttft ms 38127.2/38464.9 | tok/s 18.3/18.3 | tokens [64, 64]
+CELL smoke-7B-G 15:57:14-15:59:52 idle 99.9 load 7.58 boost 1 ok | hwm 4707 MiB | clk prefill {'ticks': 431, 'ghz': 0.76, 'min': 0.55, 'busy': 30.6} decode {'ticks': 99, 'ghz': 4.42, 'min': 0.77, 'busy': 18.4}
+  @128 ttft ms 18859.8/19568.4 | tok/s 10.3/10.2 | tokens [64, 64]
+  @512 ttft ms 38820.0/42782.3 | tok/s 9.9/9.9 | tokens [64, 64]
+CELL smoke-7B-L 16:01:03-16:03:44 idle 99.9 load 7.6 boost 1 ok | hwm 8135 MiB | clk prefill {'ticks': 430, 'ghz': 0.74, 'min': 0.55, 'busy': 16.4} decode {'ticks': 92, 'ghz': 4.47, 'min': 0.67, 'busy': 16.2}
+  @128 ttft ms 7270.8/9560.0 | tok/s 11.1/11.0 | tokens [64, 64]
+  @512 ttft ms 47696.0/49529.5 | tok/s 10.9/10.9 | tokens [64, 64]
+CELL smoke-7B-O 16:04:27-16:07:32 idle 99.9 load 7.55 boost 1 ok | hwm 5043 MiB | clk prefill {'ticks': 494, 'ghz': 0.74, 'min': 0.55, 'busy': 16.5} decode {'ticks': 93, 'ghz': 4.2, 'min': 2.68, 'busy': 16.0}
+  @128 ttft ms 5920.9/14054.5 | tok/s 10.9/10.8 | tokens [64, 64]
+  @512 ttft ms 55442.0/55846.5 | tok/s 10.7/10.7 | tokens [64, 64]
+CELL smoke-G20-G 16:08:13-16:08:49 idle 100.0 load 7.88 boost 1 ok | hwm 10255 MiB | clk prefill {'ticks': 34, 'ghz': 0.76, 'min': 0.55, 'busy': 17.7} decode {'ticks': 28, 'ghz': 4.43, 'min': 4.19, 'busy': 15.3}
+  @128 ttft ms 4748.4/4038.5 | tok/s 17.5/17.5 | tokens [64, 64]
+CELL smoke-G20-L 16:09:28-16:10:07 idle 99.8 load 7.59 boost 1 ok | hwm 21683 MiB | clk prefill {'ticks': 37, 'ghz': 0.73, 'min': 0.55, 'busy': 16.3} decode {'ticks': 25, 'ghz': 4.48, 'min': 4.27, 'busy': 16.1}
+  @128 ttft ms 4804.4/4788.1 | tok/s 19.2/19.2 | tokens [64, 64]
+CELL smoke-G20-O 16:10:18-16:11:01 idle 99.9 load 7.74 boost 1 ok | hwm 11909 MiB | clk prefill {'ticks': 43, 'ghz': 0.71, 'min': 0.55, 'busy': 16.3} decode {'ticks': 27, 'ghz': 4.14, 'min': 1.86, 'busy': 15.8}
+  @128 ttft ms 5799.7/5767.0 | tok/s 18.6/18.5 | tokens [64, 64]
+SMOKE END 24.9 min

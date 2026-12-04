@@ -17,8 +17,7 @@ import (
 // docs/code-notes/internal-clef.md#pipelineProbBar.
 const pipelineProbBar = 1e-4
 
-// chunkTokenize is the fixture's stand-in tokenizer: each fragment's UTF-8 bytes in chunks of 4, one id per chunk, v = fold(v*131 + byte) mod 256. Keep in step
-// with chunk_ids in scripts/pin_clef_e2e_tiny.py.
+// chunkTokenize is the fixture's stand-in tokenizer: each fragment's UTF-8 bytes in chunks of 4, one id per chunk, v = fold(v*131 + byte) mod 256 (matching the fixture builder named in refforward's docs/anchors.md).
 func chunkTokenize(text string, _ bool) ([]int, error) {
 	b := []byte(text)
 	var out []int
@@ -76,8 +75,8 @@ func loadTinyPipeline(t *testing.T) (*Model, pipelineGolden) {
 
 // TestPipeline_tinyMatchesReference runs the WHOLE pipeline against the reference: request -> Go encoder -> Go backbone
 // (decoder.PromptHiddenAll on the committed tiny qwen3_5, hidden 64, UNTIED lm_head, random final-norm weight) -> Go head
-// (width 32, seeded random weights in every parameter) -> per-option probabilities, compared with the official
-// joint_schema_model.py chained as ClefModel.forward chains it, at f32 (scripts/pin_clef_e2e_tiny.py). The encoder, the
+// (width 32, seeded random weights in every parameter) -> per-option probabilities, compared with the refforward golden
+// (GOWORK=off go generate -run refforward ./internal/clef/; anchored to Cloudflare's joint_schema_model.py). The encoder, the
 // backbone seam and the head are each gated in isolation, and only this runs them together: where the lm_head rows come
 // from, whether the head sees the post-final-norm hidden state, and whether the encoder's spans index the rows the
 // backbone returns are visible only end to end. Everything it reads is committed, so a missing file FAILS (a skip would

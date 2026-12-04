@@ -1,0 +1,2 @@
+phi3-mini-512 kernel setup 22.81 s, loop 1.15 s ['    23.96s     23.96s (flat, cum)  4.91% of Total', '     700ms     25.56s (flat, cum)  5.24% of Total']
+phi3-mini-3900 kernel setup 29.15 s, loop 1.52 s ['    30.67s     30.67s (flat, cum)  2.18% of Total', '     930ms     32.98s (flat, cum)  2.35% of Total']

@@ -19,11 +19,11 @@ import (
 // MLA's output projection is self.dense; plus an optional sigmoid output gate). KDA is the new primitive: a
 // delta-rule recurrence like Gated DeltaNet with a PER-CHANNEL decay (decoder/kda_rehearsal.go).
 //
-// Regenerate (hand-assembled tiny checkpoint + golden); scripts/pin_bailing_hybrid_tiny.py's docstring says why the
-// real BailingMoeV3ForCausalLM cannot be instantiated on the Mac (its modeling file imports fla.ops.kda, which
-// needs Triton):
+// The checkpoint is committed (refforward's docs/anchors.md names its pin script, whose docstring explains why the
+// real BailingMoeV3ForCausalLM cannot be instantiated without Triton: its modeling file imports fla.ops.kda).
+// Regenerate the golden with refforward:
 //
-//	~/.venv-nemotron3/bin/python scripts/pin_bailing_hybrid_tiny.py
+//	GOWORK=off go generate -run refforward ./decoder/
 const (
 	bailingHybridModelDir        = "../testdata/bailing_hybrid-tiny"
 	bailingHybridForwardGolden   = "../testdata/bailing_hybrid_forward_golden.json"
@@ -36,7 +36,7 @@ func TestBailingHybrid_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(bailingHybridForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no BailingHybrid golden at %s — regenerate with scripts/pin_bailing_hybrid_tiny.py", bailingHybridForwardGolden)
+		t.Fatalf("no BailingHybrid golden at %s: it is committed; run GOWORK=off go generate -run refforward ./decoder/", bailingHybridForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -46,7 +46,7 @@ func TestBailingHybrid_forwardParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 	if _, err := os.Stat(bailingHybridModelDir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no BailingHybrid checkpoint at %s — regenerate with scripts/pin_bailing_hybrid_tiny.py", bailingHybridModelDir)
+		t.Fatalf("no BailingHybrid checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", bailingHybridModelDir)
 	}
 
 	m, err := Load(bailingHybridModelDir, Options{})

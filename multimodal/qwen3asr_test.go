@@ -12,8 +12,8 @@ import (
 )
 
 // G-S14b1 and G-S14b2: aikit's Qwen3-ASR front end against transformers 5.15.0's
-// Qwen3ASRFeatureExtractor, and its audio encoder and projector against the transformers modules on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py,
-// scripts/pin_qwen3asr_tiny.py.
+// Qwen3ASRFeatureExtractor, and its audio encoder and projector against the refforward golden on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py,
+// GOWORK=off go generate -run refforward ./multimodal/ (fixture builder named in refforward's docs/anchors.md).
 
 const (
 	qwenFeatMaxBar, qwenFeatMeanBar = 1e-4, 1e-6
@@ -27,7 +27,7 @@ func readZip(t *testing.T, path string) map[string][]byte {
 	t.Helper()
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		t.Skipf("no golden (%v)", err)
+		t.Fatalf("no golden %s (%v); run GOWORK=off go generate -run refforward ./multimodal/", path, err)
 	}
 	defer zr.Close()
 	files := map[string][]byte{}

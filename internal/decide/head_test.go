@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -46,18 +45,16 @@ type headGolden struct {
 }
 
 // TestHead_matchesReference is the Route B gate: end to end on a tiny
-// JEV-shaped judge (testdata/decisions/judge-tiny, from scripts/pin_decisions_head_tiny.py), against the reference
+// JEV-shaped judge (testdata/decisions/judge-tiny; golden via GOWORK=off go generate -run refforward ./internal/decide/;
+// fixture builder named in refforward's docs/anchors.md), against the reference
 // decide() as the demo Space runs it, with PEFT applying the adapter UNMERGED. goinfer instead merges the adapter at
 // load (D3), reads PromptHidden (D2), applies head.safetensors, keeps the kind's first n slots, divides by
 // calibration.json's temperature and softmaxes. Five cases: noul twice, score, and choice at 3 and 16 options (the
 // masking of unused choice slots). The bar is max |Δp| 1e-5 per case.
 func TestHead_matchesReference(t *testing.T) {
 	raw, err := os.ReadFile("../../testdata/decisions/head_tiny_golden.json")
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden: run scripts/pin_decisions_head_tiny.py")
-	}
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./internal/decide/", err)
 	}
 	var g headGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

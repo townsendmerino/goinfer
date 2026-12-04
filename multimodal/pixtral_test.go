@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// S10, Ministral 3: the projector against HF's own
-// Mistral3MultiModalProjector (transformers 5.15.0, float32), pinned by scripts/pin_pixtral_projector.py: random
-// weights, a randomised norm, two images of different patch grids in one call. Relative max|diff| <= 5e-6, the tiny
+// S10, Ministral 3: the projector against the refforward Mistral3MultiModalProjector
+// golden (GOWORK=off go generate -run refforward ./multimodal/; config and embedded weights from
+// scripts/pin_pixtral_projector.py): random weights, a randomised norm, two images of different patch grids in one call. Relative max|diff| <= 5e-6, the tiny
 // towers' bar. Planted: the merger laid out position-major instead of HF's channel-major unfold must miss.
 
 type pixtralProjGolden struct {
@@ -25,7 +25,7 @@ func loadPixtralProjGolden(t *testing.T) (pixtralProjGolden, *PixtralProjector) 
 	t.Helper()
 	raw, err := os.ReadFile("../testdata/pixtral_projector_golden.json")
 	if err != nil {
-		t.Skipf("no golden: %v", err)
+		t.Fatalf("no golden (%v); run GOWORK=off go generate -run refforward ./multimodal/", err)
 	}
 	var g pixtralProjGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

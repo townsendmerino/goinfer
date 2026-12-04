@@ -1,0 +1,48 @@
+best widths: {'goinfer': 16, 'llamacpp': 12, 'ollama': 12} | void cells: [('sweep-1.5B-Gdef', ['swap grew +1.7 MB during the cell (> 0 MB): void']), ('sweep-1.5B-Ldef', ['swap grew +123.4 MB during the cell (> 0 MB): void']), ('sweep-1.5B-L32', ['swap grew +3.2 MB during the cell (> 0 MB): void']), ('sweep-1.5B-Odef', ['swap grew +8.8 MB during the cell (> 0 MB): void']), ('1.5B-Gdef-p1', ['swap grew +111.2 MB during the cell (> 0 MB): void']), ('1.5B-Ldef-p1', ['swap grew +2.2 MB during the cell (> 0 MB): void']), ('1.5B-Odef-p1', ['swap grew +9.5 MB during the cell (> 0 MB): void']), ('phi3-mini-Gdef-p1', ['swap grew +152.4 MB during the cell (> 0 MB): void']), ('phi3-mini-Odef-p1', ['tokens @512: [27]', 'tokens @3900: [None]']), ('phi3-mini-Odef-p2', ['tokens @3900: [None]']), ('7B-Odef-p1', ['swap grew +33.4 MB during the cell (> 0 MB): void']), ('7B-Odef-p2', ['swap grew +2.6 MB during the cell (> 0 MB): void']), ('G20-Gdef-p1', ['swap grew +133.6 MB during the cell (> 0 MB): void']), ('G20-Ldef-p1', ['swap grew +100.7 MB during the cell (> 0 MB): void']), ('G20-Odef-p1', ['swap grew +1.4 MB during the cell (> 0 MB): void']), ('G20-Odef-p2', ['swap grew +0.8164 MB during the cell (> 0 MB): void']), ('phi3-mini-Gdef-p1r', ['swap grew +0.3438 MB during the cell (> 0 MB): void']), ('phi3-mini-Odef-p1r', ['tokens @3900: [None]', 'swap grew +0.09375 MB during the cell (> 0 MB): void']), ('phi3-mini-Odef-p2r', ['tokens @3900: [None]']), ('G20-Odef-p1r', ['swap grew +24.2 MB during the cell (> 0 MB): void']), ('G20-Odef-p2r', ['swap grew +15.5 MB during the cell (> 0 MB): void'])]
+
+== EVERY ENGINE AT ITS DEFAULT WIDTH
+first token, ms  0.5B      @128   goinfer     252.4 | llama.cpp     134.2 0.53x (0.531-0.533) BEHIND | Ollama     325.6 1.29x (1.276-1.304) AHEAD
+first token, ms  0.5B      @512   goinfer     985.0 | llama.cpp     546.8 0.56x (0.546-0.565) BEHIND | Ollama     721.0 0.73x (0.722-0.743) BEHIND
+first token, ms  0.5B      @3900  goinfer   20769.8 | llama.cpp    4994.4 0.24x (0.240-0.241) BEHIND | Ollama    5651.8 0.27x (0.271-0.273) BEHIND
+first token, ms  1.5B      @128   goinfer     608.8 | llama.cpp     284.1 0.47x (0.465-0.468) BEHIND | Ollama     473.8 0.78x (0.776-0.780) BEHIND
+first token, ms  1.5B      @512   goinfer    2024.6 | llama.cpp    1166.0 0.58x (0.561-0.592) AMBIGUOUS [spread 5%] | Ollama    1330.6 0.66x (0.640-0.676) AMBIGUOUS [spread 5%]
+first token, ms  1.5B      @3900  goinfer   26805.6 | llama.cpp   10418.3 0.39x (0.387-0.390) BEHIND | Ollama   11601.1 0.43x (0.431-0.434) BEHIND
+first token, ms  7B        @128   goinfer    2331.6 | llama.cpp    1217.8 0.52x (0.521-0.524) BEHIND | Ollama    1467.2 0.63x (0.627-0.631) BEHIND
+first token, ms  7B        @512   goinfer    8308.2 | llama.cpp    5154.4 0.62x (0.619-0.622) BEHIND | Ollama    5331.8 0.64x (0.639-0.644) BEHIND
+first token, ms  G20       @128   goinfer    2110.9 | llama.cpp     866.0 0.41x (0.408-0.412) BEHIND | Ollama         - 
+decode, tok/s    0.5B      @128   goinfer      83.2 | llama.cpp     116.1 0.72x (0.712-0.721) BEHIND | Ollama      93.8 0.89x (0.879-0.894) BEHIND
+decode, tok/s    0.5B      @512   goinfer      77.0 | llama.cpp     110.6 0.70x (0.690-0.701) BEHIND | Ollama      89.6 0.86x (0.855-0.864) BEHIND
+decode, tok/s    0.5B      @3900  goinfer      51.2 | llama.cpp      80.2 0.64x (0.634-0.642) BEHIND | Ollama      69.3 0.74x (0.736-0.741) BEHIND
+decode, tok/s    1.5B      @128   goinfer      34.6 | llama.cpp      46.5 0.74x (0.743-0.745) BEHIND | Ollama      42.3 0.82x (0.817-0.819) BEHIND
+decode, tok/s    1.5B      @512   goinfer      32.7 | llama.cpp      43.8 0.75x (0.742-0.750) BEHIND | Ollama      40.0 0.82x (0.817-0.818) BEHIND
+decode, tok/s    1.5B      @3900  goinfer      22.9 | llama.cpp      36.2 0.63x (0.632-0.635) BEHIND | Ollama      33.4 0.69x (0.684-0.688) BEHIND
+decode, tok/s    7B        @128   goinfer       9.9 | llama.cpp      11.0 0.90x (0.900-0.900) BEHIND | Ollama      10.8 0.92x (0.920-0.921) BEHIND
+decode, tok/s    7B        @512   goinfer       9.6 | llama.cpp      10.8 0.89x (0.887-0.890) BEHIND | Ollama      10.6 0.91x (0.908-0.913) BEHIND
+decode, tok/s    G20       @128   goinfer      16.4 | llama.cpp      19.0 0.86x (0.860-0.865) BEHIND | Ollama         - 
+
+== EVERY ENGINE AT ITS BEST WIDTH
+first token, ms  0.5B      @128   goinfer     280.8 | llama.cpp     169.4 0.60x (0.600-0.607) BEHIND | Ollama     356.3 1.27x (1.258-1.281) AHEAD
+first token, ms  0.5B      @512   goinfer    1101.8 | llama.cpp     707.7 0.64x (0.621-0.665) AMBIGUOUS [spread 6%] | Ollama     872.7 0.79x (0.766-0.819) AMBIGUOUS [spread 6%]
+first token, ms  0.5B      @3900  goinfer   21148.2 | llama.cpp    6476.4 0.31x (0.304-0.308) BEHIND | Ollama    7224.2 0.34x (0.341-0.343) BEHIND
+first token, ms  1.5B      @128   goinfer     686.7 | llama.cpp     345.5 0.50x (0.499-0.507) BEHIND | Ollama     546.3 0.80x (0.786-0.805) BEHIND
+first token, ms  1.5B      @512   goinfer    2324.9 | llama.cpp    1456.2 0.63x (0.622-0.630) BEHIND | Ollama    1652.2 0.71x (0.705-0.716) BEHIND
+first token, ms  1.5B      @3900  goinfer   28002.0 | llama.cpp   12704.0 0.45x (0.453-0.455) BEHIND | Ollama   14295.9 0.51x (0.510-0.511) BEHIND
+decode, tok/s    0.5B      @128   goinfer      81.6 | llama.cpp     114.7 0.71x (0.712-0.713) BEHIND | Ollama      99.7 0.82x (0.817-0.821) BEHIND
+decode, tok/s    0.5B      @512   goinfer      74.4 | llama.cpp     109.3 0.68x (0.678-0.684) BEHIND | Ollama      95.2 0.78x (0.778-0.786) BEHIND
+decode, tok/s    0.5B      @3900  goinfer      51.0 | llama.cpp      76.3 0.67x (0.667-0.670) BEHIND | Ollama      71.2 0.72x (0.717-0.718) BEHIND
+decode, tok/s    1.5B      @128   goinfer      34.3 | llama.cpp      46.8 0.73x (0.731-0.732) BEHIND | Ollama      44.1 0.78x (0.777-0.778) BEHIND
+decode, tok/s    1.5B      @512   goinfer      32.4 | llama.cpp      43.9 0.74x (0.736-0.741) BEHIND | Ollama      41.6 0.78x (0.778-0.781) BEHIND
+decode, tok/s    1.5B      @3900  goinfer      22.8 | llama.cpp      35.0 0.65x (0.650-0.652) BEHIND | Ollama      33.7 0.68x (0.673-0.681) BEHIND
+
+== clock (GHz, median of the cells' medians; busy CPUs) and peak memory, an engine
+goinfer   clk_prefill  2.96 (lowest cell 2.83) busy 9.4
+goinfer   clk_decode   3.25 (lowest cell 3.07) busy 9.1
+llamacpp  clk_prefill  3.27 (lowest cell 3.26) busy 16.0
+llamacpp  clk_decode   3.27 (lowest cell 3.26) busy 16.1
+ollama    clk_prefill  3.27 (lowest cell 3.23) busy 16.0
+ollama    clk_decode   3.08 (lowest cell 3.05) busy 14.2
+0.5B VmHWM MiB {'goinfer': 726, 'llamacpp': 875, 'ollama': 723}
+1.5B VmHWM MiB {'goinfer': 1813, 'llamacpp': 2182, 'ollama': 1463}
+phi3-mini VmHWM MiB {'goinfer': 8619, 'llamacpp': 5870, 'ollama': None}
+7B VmHWM MiB {'goinfer': 4609, 'llamacpp': 8148, 'ollama': 5054}
+G20 VmHWM MiB {'goinfer': 10322, 'llamacpp': 21701, 'ollama': None}

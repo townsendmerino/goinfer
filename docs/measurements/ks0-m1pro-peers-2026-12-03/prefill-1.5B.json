@@ -1,0 +1,138 @@
+{
+  "header": {
+    "utc": "2026-12-04T00:58:54Z",
+    "host": "m1pro",
+    "driver": "26.7.3",
+    "gpu": "",
+    "kernel": "25.6.0",
+    "distro": "",
+    "goinfer_commit": "0b4f121c5",
+    "goinfer_dirty": false,
+    "peer_version": "Warning: could not connect to a running Ollama instance",
+    "serve_mtime": "",
+    "loadavg": ""
+  },
+  "cache_check": [
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "engine": "goinfer",
+      "repeat_over_new": 0.01066738312960688
+    },
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "engine": "ollama",
+      "repeat_over_new": 0.05394709195095083
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "engine": "goinfer",
+      "repeat_over_new": 0.0014685836789796055
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "engine": "ollama",
+      "repeat_over_new": 0.00443208396848598
+    }
+  ],
+  "scaling_check": {
+    "goinfer:1.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        1966.7,
+        22165.4
+      ],
+      "ttft_growth": 11.27,
+      "depth_growth": 7.62
+    },
+    "ollama:1.5B": {
+      "depths": [
+        512,
+        3900
+      ],
+      "ttft_ms": [
+        2541.5,
+        34257.2
+      ],
+      "ttft_growth": 13.48,
+      "depth_growth": 7.62
+    }
+  },
+  "marginal": {},
+  "cells": [
+    {
+      "model": "1.5B",
+      "depth": 512,
+      "calibrated_tokens": 513,
+      "goinfer": {
+        "ttft_ms_median": 1966.7,
+        "ttft_ms_all": [
+          1986.5,
+          1946.9,
+          2014.5,
+          1774.6,
+          2069.9,
+          1788.1
+        ],
+        "prompt_tokens": 541.0,
+        "ttft_tok_s": 275.1,
+        "spread_pct": 15.0
+      },
+      "ollama": {
+        "ttft_ms_median": 2541.5,
+        "ttft_ms_all": [
+          2508.3,
+          2560.9,
+          2618.0,
+          2542.1,
+          2540.8,
+          2503.4
+        ],
+        "prompt_tokens": 541.0,
+        "ttft_tok_s": 212.9,
+        "spread_pct": 4.5
+      },
+      "ttft_peer_over_goinfer": 0.77
+    },
+    {
+      "model": "1.5B",
+      "depth": 3900,
+      "calibrated_tokens": 3931,
+      "goinfer": {
+        "ttft_ms_median": 22165.4,
+        "ttft_ms_all": [
+          22178.6,
+          22635.9,
+          22152.2,
+          22063.0,
+          21938.6,
+          22239.0
+        ],
+        "prompt_tokens": 3959.0,
+        "ttft_tok_s": 178.6,
+        "spread_pct": 3.1
+      },
+      "ollama": {
+        "ttft_ms_median": 34257.2,
+        "ttft_ms_all": [
+          34890.4,
+          34401.0,
+          34248.4,
+          34266.1,
+          33924.7,
+          33873.1
+        ],
+        "prompt_tokens": 3959.0,
+        "ttft_tok_s": 115.6,
+        "spread_pct": 3.0
+      },
+      "ttft_peer_over_goinfer": 0.65
+    }
+  ]
+}

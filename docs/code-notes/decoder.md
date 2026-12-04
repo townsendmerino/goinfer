@@ -12907,12 +12907,12 @@ Gated DeltaNet but with a PER-CHANNEL decay (batch 1 F4's rehearsal, decoder/kda
 already proved this against fla-org/flash-linear-attention's actual reference,
 maxAbsDiff 2.98e-08).
 
-Regenerate (hand-assembled tiny checkpoint + golden, both reproducible — see
-scripts/pin_bailing_hybrid_tiny.py's own docstring for why the real BailingMoeV3ForCausalLM
-can't be instantiated on this Mac: its modeling file imports fla.ops.kda at module top level,
-which transitively imports Triton, unavailable on this platform):
+The hand-assembled tiny checkpoint is committed (refforward's docs/anchors.md names the
+bailing_hybrid_tiny pin script, whose docstring explains why the real BailingMoeV3ForCausalLM
+cannot be instantiated without Triton: its modeling file imports fla.ops.kda at module top level).
+Regenerate the golden with refforward:
 
-	~/.venv-nemotron3/bin/python scripts/pin_bailing_hybrid_tiny.py
+	GOWORK=off go generate -run refforward ./decoder/
 ```
 
 ## TestBlockSpecGenerate_commitsResIDsOnFullCompletion
