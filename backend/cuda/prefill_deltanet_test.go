@@ -47,10 +47,8 @@ func TestCUDADeltaNetPrefill_matchesPerToken(t *testing.T) {
 	for _, c := range cfgs {
 		t.Run(filepath.Base(c.path), func(t *testing.T) {
 			requireCUDADevice(t)
-			// Stat the WEIGHTS, not the directory: qwen3_5_moe-tiny's config.json is committed while its
-			// model.safetensors is gitignored (built by scripts/pin_qwen3_5_forward.py --moe), so a
-			// dir-existence guard would flip this skip into a hard failure on a fresh clone — the same trap
-			// qwen35ResidentParityCUDA's own stat comment (qwen35_resident_parity_test.go) already avoids.
+			// Stat the WEIGHTS, not the directory, so a partial or absent external fixture
+			// (e.g. via GOINFER_CUDA_DNET_MODEL) skips cleanly instead of failing at load.
 			if _, err := os.Stat(filepath.Join(c.path, "model.safetensors")); err != nil {
 				t.Skipf("no fixture at %s", c.path)
 			}

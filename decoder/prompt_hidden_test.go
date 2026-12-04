@@ -47,7 +47,7 @@ func TestPromptHidden_matchesHF(t *testing.T) {
 		t.Run(fx.Checkpoint, func(t *testing.T) {
 			ckpt := filepath.Join("testdata", fx.Checkpoint)
 			if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-				t.Skipf("no checkpoint at %s (scripts/pin_qwen3_5_forward.py)", ckpt)
+				t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
 			}
 			m, err := Load(ckpt, Options{})
 			if err != nil {
