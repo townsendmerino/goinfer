@@ -611,8 +611,9 @@ func TestInkling2_cudaGIWSidecar(t *testing.T) {
 }
 
 // TestInkling2_cudaKVF16 checks f16 KV on the tiny Inkling 2 fixture: `--kv-precision f16` is delivered (the resident holds f16 KV and its
-// device KV is half the f32 load's, give or take a few bytes of block table), the logits differ from the f32 KV load's, and `auto` keeps
-// f32. The fixture's random weights amplify any rounding through its W4A8 activations (its int4 logits sit at cosine 0.53-0.85 to its own
+// device KV is half the f32 load's, give or take a few bytes of block table), the logits differ from the f32 KV load's, and with the
+// default on as serve ships it, no `--kv` loads f16 and gives the explicit f16 load's logits bit for bit (the family's auto is f16 by
+// decision; docs/kv-precision-matrix.md). The fixture's random weights amplify any rounding through its W4A8 activations (its int4 logits sit at cosine 0.53-0.85 to its own
 // f32 golden), so the cosine bar here only tells a working f16 read from a broken one; fidelity is the real-checkpoint gate's
 // (goinfer-notes measurements/inkling2-small-card-2026-12/is2b-kv16-registration.md).
 func TestInkling2_cudaKVF16(t *testing.T) {
@@ -621,6 +622,8 @@ func TestInkling2_cudaKVF16(t *testing.T) {
 	} else {
 		dev.ReleaseObjects()
 	}
+	kvF16Auto.Store(true)
+	t.Cleanup(func() { kvF16Auto.Store(false) })
 	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
 	ids := []int{3, 17, 42, 5, 88, 23, 7, 61, 9, 72, 33, 2}
 	run := func(t *testing.T, kv string, cache bool) (logits [][]float32, f16 bool, kvBytes int64, prec string) {
@@ -656,9 +659,14 @@ func TestInkling2_cudaKVF16(t *testing.T) {
 		t.Run(fmt.Sprintf("cache%v", cache), func(t *testing.T) {
 			ref, refF16, refBytes, refPrec := run(t, "f32", cache)
 			got, f16, f16Bytes, prec := run(t, "f16", cache)
-			_, autoF16, _, autoPrec := run(t, "", cache)
-			if refF16 || !f16 || autoF16 || refPrec != "f32" || prec != "f16" || autoPrec != "f32" {
-				t.Fatalf("KV precision: f32 load f16=%v (%s), f16 load f16=%v (%s), auto f16=%v (%s); want false, true, false", refF16, refPrec, f16, prec, autoF16, autoPrec)
+			auto, autoF16, _, autoPrec := run(t, "", cache)
+			if refF16 || !f16 || !autoF16 || refPrec != "f32" || prec != "f16" || autoPrec != "f16" {
+				t.Fatalf("KV precision: f32 load f16=%v (%s), f16 load f16=%v (%s), auto f16=%v (%s); want false, true, true", refF16, refPrec, f16, prec, autoF16, autoPrec)
+			}
+			for i := range got {
+				if !slices.Equal(auto[i], got[i]) {
+					t.Fatalf("pos %d: the default load's logits differ from the explicit f16 load's", i)
+				}
 			}
 			if d := f16Bytes*2 - refBytes; refBytes == 0 || d < -64 || d > 64 {
 				t.Errorf("device KV: f16 %d bytes, f32 %d bytes; want half", f16Bytes, refBytes)
