@@ -1012,14 +1012,25 @@ type prefillKernels struct {
 	bW8                                          Pipeline // batched W8A8 GEMV (int8 bundles); nil ⇒ int8 prefill declines
 	// The per-32 rows GEMVs (prefill_g32.cu), bound with the per-32 quantizers into bRms/bQuant/bSw under actG32;
 	// prefillG32Ready says all of them loaded, and without it a per-32 load's prefill declines.
-	bQ4KRows, bQ5KRows, bQ6KRows, bW8G32Rows Pipeline
-	prefillG32Ready                          bool
-	bQKN                                     Pipeline // batched per-head Q/K RMSNorm (qwen3 etc.); loaded with the batched set
-	bNormF32                                 Pipeline // batched plain f32 RMSNorm for Gemma sandwich post-norms; loaded with the batched set
-	bLN                                      Pipeline // batched mean-centered LayerNorm+quant (layernorm_quant.ptx) for Cohere/Command-R
-	zeroBias                                 Buffer   // [hidden] zeros for bias-free layernorm_quant_batched
-	psScores, psSoftmax, psVsum              Pipeline // the exact batched-prefill attention past attn_batched's shared-memory bound (prefill_splitkv.cu)
-	psLaunches                               int      // launch groups of it, for tests
+	bQ5KRows, bQ6KRows, bW8G32Rows Pipeline
+	// bQ4KRowsR1M8 / R4M4 / R4M8 are gemv_q4k_g32_rows at other tile shapes (rows a warp, activation rows a tile): the same
+	// per-element arithmetic, chosen by a pass's width (q4kRowsShape).
+	bQ4KRowsR1M8, bQ4KRowsR4M4, bQ4KRowsR4M8 Pipeline
+	// bQ4KRowsR4M16 is gemv_q4k_g32_rows at 4 rows a warp in 16-row tiles, for a pass from 9 rows (q4kRowsShape).
+	bQ4KRowsR4M16 Pipeline
+	// bQ4KRowsPF4 / PF8 are the prefetching shapes (q4kRowsPF) at 2 rows a warp in 4- and 8-row tiles, for a pass of 1 to 4 and
+	// of 5 to 8 rows (q4kRowsShape).
+	bQ4KRowsPF4, bQ4KRowsPF8 Pipeline
+	// bQ4KRowsPP4 is q4kRowsPP, the persistent prefetching shape (2 rows a warp, 4-row tiles), launched as ppBlocksPerSM
+	// blocks a SM: a pass of 1 to 4 rows when the SM count is known (q4kRowsShape).
+	bQ4KRowsPP4                 Pipeline
+	prefillG32Ready             bool
+	bQKN                        Pipeline // batched per-head Q/K RMSNorm (qwen3 etc.); loaded with the batched set
+	bNormF32                    Pipeline // batched plain f32 RMSNorm for Gemma sandwich post-norms; loaded with the batched set
+	bLN                         Pipeline // batched mean-centered LayerNorm+quant (layernorm_quant.ptx) for Cohere/Command-R
+	zeroBias                    Buffer   // [hidden] zeros for bias-free layernorm_quant_batched
+	psScores, psSoftmax, psVsum Pipeline // the exact batched-prefill attention past attn_batched's shared-memory bound (prefill_splitkv.cu)
+	psLaunches                  int      // launch groups of it, for tests
 	// L2: the fused prefill attention, one instantiation per supported head
 	// dim. Zero-valued unless GOINFER_CUDA_FAST_PREFILL selected it AND the module loaded; every selection site
 	// treats the zero Pipeline as "use attn_batched".

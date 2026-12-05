@@ -230,17 +230,28 @@ func sameBits32(a, b []float32) int {
 // row) bit for bit, for Q4_K, Q5_K, Q6_K and int8, at M = 1..33 (inside and across the MT tile), N with a ragged last warp and
 // block, K from one super-block to the FFN width, with and without a bias, writing and accumulating. The batched quantizer
 // produces both arms' activations, so a quantizer difference cannot hide here; TestPrefillG32_quantizersMatchDecode checks it.
+//
+// Q4_K also runs at walkN rows, where a pass of 1 to 4 rows takes the persistent shape (q4kRowsShape) and its grid is too small
+// for one unit a warp: each warp walks two units or more, and its prefetch crosses from one unit to the next.
 func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 	_, rf := prefillG32Rig(t)
+	if pl, _, grid := rf.q4kRowsShape(4); pl != rf.bQ4KRowsPP4 || pl == (Pipeline{}) || grid == 0 {
+		t.Fatalf("a 4-row q4k pass does not take the persistent shape here (SM count %d): the walk below would not test it", rf.smCount)
+	}
+	// Two rows a warp, 8 warps a 256-thread block: walkN gives each warp of the persistent grid more than two units.
+	walkN := 2*(2*ppBlocksPerSM*rf.smCount*8) + 13
 	rng := rand.New(rand.NewSource(7))
 	const maxM = 33
 	cases := 0
 	for _, K := range []int{256, 768, 3072, 8192} {
 		x := g32Floats(rng, maxM*K, 1)
-		for _, N := range []int{1, 15, 1001} {
+		for _, N := range []int{1, 15, 1001, walkN} {
 			bias := g32Floats(rng, N, 0.5)
 			init := g32Floats(rng, maxM*N, 1)
 			for _, kind := range []string{"q4k", "q5k", "q6k", "int8"} {
+				if N == walkN && kind != "q4k" {
+					continue
+				}
 				err := rf.do(func() error {
 					wt := g32TestWeight(rf, rng, kind, N, K)
 					xb, aq, as := rf.tup32(x), rf.ti(maxM*K/4), rf.tf(maxM*rf.actScaleLen(K))
@@ -292,6 +303,197 @@ func TestPrefillG32_rowsMatchDecode(t *testing.T) {
 		}
 	}
 	t.Logf("%d cases, every output bit-equal to the decode kernel's", cases)
+}
+
+// q4kRowsShapes are prefill_g32.cu's q4kRows instantiations: R output rows a warp, T-row activation tiles. The first is the
+// pass's default, gemv_q4k_g32_rows.
+var q4kRowsShapes = []struct {
+	name       string
+	R, T, grid int // grid: a persistent shape's block count (0: N at 8·R rows a block)
+}{
+	{"gemv_q4k_g32_rows", 2, 8, 0}, {"gemv_q4k_g32_rows_r1m8", 1, 8, 0}, {"gemv_q4k_g32_rows_r4m4", 4, 4, 0},
+	{"gemv_q4k_g32_rows_r4m8", 4, 8, 0}, {"gemv_q4k_g32_rows_r4m16", 4, 16, 0},
+	{"gemv_q4k_g32_rows_pf_r2m4", 2, 4, 0}, {"gemv_q4k_g32_rows_pf_r2m8", 2, 8, 0},
+	// pp_r2m4 at a grid of whole waves on a 36-SM card, and at 3 blocks, where each warp walks many units: the cross-unit prefetch.
+	{"gemv_q4k_g32_rows_pp_r2m4", 2, 4, 72}, {"gemv_q4k_g32_rows_pp_r2m4", 2, 4, 3},
+}
+
+// q4kShapeLauncher loads every q4kRows shape from the embedded module and returns a launcher for shape i over M rows.
+func q4kShapeLauncher(t *testing.T, rf *cudaResident) func(i int, wt cudaWQ, aq, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
+	t.Helper()
+	var pl []Pipeline
+	err := rf.do(func() error {
+		mod, e := rf.dev.CompileLibrary(prefillG32PTX)
+		if e != nil {
+			return e
+		}
+		for _, s := range q4kRowsShapes {
+			p, e := rf.dev.NewComputePipeline(mod, s.name)
+			if e != nil {
+				return fmt.Errorf("%s: %w", s.name, e)
+			}
+			pl = append(pl, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(i int, wt cudaWQ, aq, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
+		rows := 8 * q4kRowsShapes[i].R
+		grid := uint32((wt.N + rows - 1) / rows)
+		if g := q4kRowsShapes[i].grid; g > 0 {
+			grid = uint32(g)
+		}
+		cfg := LaunchConfig{GridX: grid, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
+		return rf.launch(pl[i], cfg, Arg(wt.W), Arg(aq), Arg(as), bias, gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(wt.K/256)),
+			gpu.ArgValue(int32(M)), Arg(dst), gpu.ArgValue(accum))
+	}
+}
+
+// TestPrefillG32_q4kShapesMatchDecode: every q4kRows shape equals decode's gemv_q4k_g32 bit for bit, at M across and inside each
+// shape's tile, N with a ragged last warp and block for every R, with and without a bias, writing and accumulating.
+func TestPrefillG32_q4kShapesMatchDecode(t *testing.T) {
+	_, rf := prefillG32Rig(t)
+	launch := q4kShapeLauncher(t, rf)
+	rng := rand.New(rand.NewSource(13))
+	const maxM = 17
+	cases := 0
+	for _, K := range []int{256, 3072} {
+		x := g32Floats(rng, maxM*K, 1)
+		for _, N := range []int{1, 15, 37, 1001} {
+			bias, init := g32Floats(rng, N, 0.5), g32Floats(rng, maxM*N, 1)
+			err := rf.do(func() error {
+				wt := g32TestWeight(rf, rng, "q4k", N, K)
+				xb, aq, as := rf.tup32(x), rf.ti(maxM*K/4), rf.tf(maxM*rf.actScaleLen(K))
+				if e := rf.launch(rf.bQuant, LaunchConfig{GridX: maxM, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+					Arg(xb), gpu.ArgValue(int32(K)), Arg(aq), Arg(as), gpu.ArgValue(int32(maxM))); e != nil {
+					return e
+				}
+				bb := rf.tup32(bias)
+				for _, M := range []int{1, 2, 3, 4, 5, 7, 8, 9, 17} {
+					for _, withBias := range []bool{false, true} {
+						ba := ArgNull()
+						if withBias {
+							ba = Arg(bb)
+						}
+						for _, accum := range []int32{0, 1} {
+							want := rf.tup32(init[:M*N])
+							for m := range M {
+								if e := rf.doG(wt, aq.At(m*K), as.At(m*rf.actScaleLen(K)*4), ba, want.At(m*N*4), accum); e != nil {
+									return e
+								}
+							}
+							w := make([]float32, M*N)
+							if e := rf.stream.Sync(); e != nil {
+								return e
+							}
+							if e := gpu.Download(want, w); e != nil {
+								return e
+							}
+							for i, sh := range q4kRowsShapes {
+								got := rf.tup32(init[:M*N])
+								if e := launch(i, wt, aq, as, ba, got, M, accum); e != nil {
+									return e
+								}
+								if e := rf.stream.Sync(); e != nil {
+									return e
+								}
+								g := make([]float32, M*N)
+								if e := gpu.Download(got, g); e != nil {
+									return e
+								}
+								if j := sameBits32(w, g); j >= 0 {
+									t.Errorf("%s K=%d N=%d M=%d bias=%v accum=%d: element (m=%d, n=%d) decode %v, rows %v",
+										sh.name, K, N, M, withBias, accum, j/N, j%N, w[j], g[j])
+								}
+								cases++
+							}
+						}
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("K=%d N=%d: %v", K, N, err)
+			}
+		}
+	}
+	t.Logf("%d cases, every output bit-equal to the decode kernel's", cases)
+}
+
+// TestPrefillG32_q4kShapesSpeed is a diagnostic (GOINFER_G32_SHAPE_SPEED=1): each q4kRows shape's time at a large model's
+// projection shapes for M = 1..8 and 16, against M launches of decode's gemv_q4k_g32, the floor a verify of M rows starts from.
+func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
+	if os.Getenv("GOINFER_G32_SHAPE_SPEED") == "" {
+		t.Skip("GOINFER_G32_SHAPE_SPEED is not set")
+	}
+	_, rf := prefillG32Rig(t)
+	launch := q4kShapeLauncher(t, rf)
+	rng := rand.New(rand.NewSource(17))
+	const maxM, reps = 16, 100
+	for _, sz := range []struct{ N, K int }{{17408, 5120}, {5120, 17408}, {6144, 5120}} {
+		err := rf.do(func() error {
+			wt := g32TestWeight(rf, rng, "q4k", sz.N, sz.K)
+			xb, aq, as := rf.tup32(g32Floats(rng, maxM*sz.K, 1)), rf.ti(maxM*sz.K/4), rf.tf(maxM*rf.actScaleLen(sz.K))
+			if e := rf.launch(rf.bQuant, LaunchConfig{GridX: maxM, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+				Arg(xb), gpu.ArgValue(int32(sz.K)), Arg(aq), Arg(as), gpu.ArgValue(int32(maxM))); e != nil {
+				return e
+			}
+			dst := rf.tf(maxM * sz.N)
+			timeIt := func(f func() error) (time.Duration, error) {
+				if e := f(); e != nil {
+					return 0, e
+				}
+				if e := rf.stream.Sync(); e != nil {
+					return 0, e
+				}
+				t0 := time.Now()
+				for range reps {
+					if e := f(); e != nil {
+						return 0, e
+					}
+				}
+				e := rf.stream.Sync()
+				return time.Since(t0) / reps, e
+			}
+			for _, M := range []int{1, 2, 3, 4, 5, 6, 8, 16} {
+				// Best of five interleaved rounds per arm: a round's mean tracks whatever else the card did, the minimum least.
+				arms := []func() error{func() error {
+					for m := range M {
+						if e := rf.doG(wt, aq.At(m*sz.K), as.At(m*rf.actScaleLen(sz.K)*4), ArgNull(), dst.At(m*sz.N*4), 0); e != nil {
+							return e
+						}
+					}
+					return nil
+				}}
+				for i := range q4kRowsShapes {
+					arms = append(arms, func() error { return launch(i, wt, aq, as, ArgNull(), dst, M, 0) })
+				}
+				best := make([]time.Duration, len(arms))
+				for range 5 {
+					for i, f := range arms {
+						d, e := timeIt(f)
+						if e != nil {
+							return e
+						}
+						if best[i] == 0 || d < best[i] {
+							best[i] = d
+						}
+					}
+				}
+				line := fmt.Sprintf("N=%d K=%d M=%2d: decode×M %6.1f µs |", sz.N, sz.K, M, float64(best[0].Nanoseconds())/1e3)
+				for i, sh := range q4kRowsShapes {
+					line += fmt.Sprintf(" r%dm%d %6.1f", sh.R, sh.T, float64(best[i+1].Nanoseconds())/1e3)
+				}
+				t.Log(line)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // TestPrefillG32_quantizersMatchDecode: the batched per-32 quantizers bound into bRms, bQuant and bSw equal the decode ones (fRms,
