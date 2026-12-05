@@ -21,11 +21,9 @@
 #define MT 8
 #endif
 
-// rowsEpilogueT / q4kRows are the rows GEMV's templates: R output rows a warp, a tile of T activation rows. Every (n, m) element
-// runs the same lane map and arithmetic order at any R and T, so each instantiation equals decode's to the bit; R and T only
-// decide how many weight rows share an activation load and how many activation rows share a weight load.
-// rowsEpilogue reduces facc[r][t] and writes dst[m, n] for this warp's R rows and the tile's rows: decode's epilogue per element.
-// wScale is the int8 row scales (finish = sum·wScale[n] + bias) or null (sum + bias).
+// rowsEpilogueT reduces facc[r][t] and writes dst[m, n] for this warp's R output rows and the tile's T activation rows:
+// decode's epilogue per element. wScale is the int8 row scales (finish = sum·wScale[n] + bias) or null (sum + bias).
+// rowsEpilogue is the RN x MT instance the other rows kernels use.
 template <int R, int T>
 __device__ __forceinline__ void rowsEpilogueT(float (&facc)[R][T], int n0, int N, int m0, int mcnt, int lane,
                                              const float* __restrict__ wScale, const float* __restrict__ bias,
@@ -47,8 +45,10 @@ __device__ __forceinline__ void rowsEpilogueT(float (&facc)[R][T], int n0, int N
     }
 }
 
-// gemv_q4k_g32_rows: gemv_q4k_g32 over M activation rows (rowQ4K's lane map: lane l on sub-block pair j = l & 3 of block
-// b0 + (l >> 2), 8 blocks a pass). R rows a warp, 8 warps a 256-thread block.
+// q4kRows is gemv_q4k_g32 over M activation rows (rowQ4K's lane map: lane l on sub-block pair j = l & 3 of block b0 + (l >> 2),
+// 8 blocks a pass): R output rows a warp, 8 warps a 256-thread block, T-row activation tiles. Every (n, m) element runs the
+// same lane map and arithmetic order at any R and T, so each instance equals decode's to the bit; R and T only decide how many
+// weight rows share an activation load and how many activation rows share a weight load.
 template <int R, int T>
 __device__ __forceinline__ void q4kRows(const unsigned int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ aS,
                                         const float* __restrict__ bias, int N, int nSB, int M, float* __restrict__ dst, int accum) {
@@ -423,23 +423,11 @@ __device__ __forceinline__ void rowsEpilogue(float (&facc)[RN][MT], int n0, int 
     rowsEpilogueT<RN, MT>(facc, n0, N, m0, mcnt, lane, wScale, bias, dst, accum);
 }
 
-// gemv_q4k_g32_rows: q4kRows at RN rows a warp and MT-row tiles, the pass's default. The _rRmT instantiations are the
-// shapes a pass picks by its width (q4kRowsShape); their grids hold 8·R output rows a block.
+// gemv_q4k_g32_rows: q4kRows at RN rows a warp and MT-row tiles. No pass takes it (q4kRowsShape picks the shapes below); it
+// is the reference shape TestPrefillG32_q4kShapesMatchDecode and TestPrefillG32_q4kShapesSpeed compare the others with.
 __global__ void gemv_q4k_g32_rows(const unsigned int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ aS,
                                   const float* __restrict__ bias, int N, int nSB, int M, float* __restrict__ dst, int accum) {
     q4kRows<RN, MT>(W, A, aS, bias, N, nSB, M, dst, accum);
-}
-__global__ void gemv_q4k_g32_rows_r1m8(const unsigned int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ aS,
-                                       const float* __restrict__ bias, int N, int nSB, int M, float* __restrict__ dst, int accum) {
-    q4kRows<1, 8>(W, A, aS, bias, N, nSB, M, dst, accum);
-}
-__global__ void gemv_q4k_g32_rows_r4m4(const unsigned int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ aS,
-                                       const float* __restrict__ bias, int N, int nSB, int M, float* __restrict__ dst, int accum) {
-    q4kRows<4, 4>(W, A, aS, bias, N, nSB, M, dst, accum);
-}
-__global__ void gemv_q4k_g32_rows_r4m8(const unsigned int* __restrict__ W, const int* __restrict__ A, const float* __restrict__ aS,
-                                       const float* __restrict__ bias, int N, int nSB, int M, float* __restrict__ dst, int accum) {
-    q4kRows<4, 8>(W, A, aS, bias, N, nSB, M, dst, accum);
 }
 
 // gemv_q5k_g32_rows: gemv_q5k_g32 over M activation rows (rowsQ5K's lane map: 8 lanes a block, 4 blocks in flight; lane l on

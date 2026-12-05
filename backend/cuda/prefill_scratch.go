@@ -192,14 +192,12 @@ func (r *cudaResident) bindPrefillG32() {
 		{&rms, "rmsnorm_quant_g32_batched"}, {&quant, "quant_vec_g32_batched"}, {&sw, "glu_quant_g32_batched"},
 		{&r.bQ5KRows, "gemv_q5k_g32_rows"}, {&r.bQ6KRows, "gemv_q6k_g32_rows"},
 		{&r.bW8G32Rows, "gemv_w8a8_g32_rows"},
-		{&r.bQ4KRowsR1M8, "gemv_q4k_g32_rows_r1m8"}, {&r.bQ4KRowsR4M4, "gemv_q4k_g32_rows_r4m4"}, {&r.bQ4KRowsR4M8, "gemv_q4k_g32_rows_r4m8"},
 		{&r.bQ4KRowsR4M16, "gemv_q4k_g32_rows_r4m16"}, {&r.bQ4KRowsPF4, "gemv_q4k_g32_rows_pf_r2m4"},
 		{&r.bQ4KRowsPF8, "gemv_q4k_g32_rows_pf_r2m8"}, {&r.bQ4KRowsPP4, "gemv_q4k_g32_rows_pp_r2m4"},
 	} {
 		if *f.dst, e = r.dev.NewComputePipeline(mod, f.name); e != nil {
 			r.bQ5KRows, r.bQ6KRows, r.bW8G32Rows = Pipeline{}, Pipeline{}, Pipeline{}
-			r.bQ4KRowsR1M8, r.bQ4KRowsR4M4, r.bQ4KRowsR4M8, r.bQ4KRowsR4M16 = Pipeline{}, Pipeline{}, Pipeline{}, Pipeline{}
-			r.bQ4KRowsPF4, r.bQ4KRowsPF8, r.bQ4KRowsPP4 = Pipeline{}, Pipeline{}, Pipeline{}
+			r.bQ4KRowsR4M16, r.bQ4KRowsPF4, r.bQ4KRowsPF8, r.bQ4KRowsPP4 = Pipeline{}, Pipeline{}, Pipeline{}, Pipeline{}
 			return
 		}
 	}
