@@ -1208,6 +1208,20 @@ func TestInk2KV16Gate(t *testing.T) {
 	p := r.ink.params
 	fmt.Fprintf(os.Stderr, "[ink2kv] %s KV: ledger kv %d bytes (%.3f GiB); K rows L2-clipped to %g (|k| <= %g), V unit-RMS over hd %d (|v| <= %.2f); f16 max 65504\n",
 		kv, kvBytes, float64(kvBytes)/(1<<30), p.qkClip, p.qkClip, p.hd, math.Sqrt(float64(p.hd)))
+	// The ledger's kv line also scales with the pool the plan sized from free VRAM (slots, cap), so the per-position bytes are what
+	// halve under f16; the registration's precondition 1 reads both.
+	poolRows := int64(r.kvPools[kvGroupFull].Blocks()) * kvBlock
+	var perPos int64
+	for l := range r.layers {
+		if Ly := &r.layers[l]; !Ly.noKV() && !Ly.kvShared {
+			perPos += 2 * int64(Ly.kvDim) * int64(r.kvElem(l))
+		}
+	}
+	fmt.Fprintf(os.Stderr, "[ink2kv] %s KV pool: %d conversation slots, cap %d, share %d positions, full pool %d rows (null block included), windowed %v; %d bytes per position over the KV layers\n",
+		kv, r.kvSlotsN, r.ctxCap, r.kvShareCtx, poolRows, r.kvWin, perPos)
+	if os.Getenv("GOINFER_INK2_PROBE") == "1" {
+		return
+	}
 
 	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: res.Tokenizer.ChatTemplate(), HasToken: res.Tokenizer.Has})
 	if err != nil {
