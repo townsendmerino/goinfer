@@ -105,12 +105,9 @@ func (m *Model) loadAdapter(name, dir string) error {
 
 // registerAdapter installs rt under name, retiring any runtime it displaces. A live Session may still hold the displaced
 // runtime via cache.lora and read its mmap'd deltas mid-generation, so it is retired (released at Model.Close), never
-// munmap'd here. The registry's mutex guards this against concurrent UseAdapter/HasAdapter reads. The registry is
-// allocated on first use (adapters load at setup, before serving), so the pointer field is only ever set here.
+// munmap'd here. The registry's mutex guards this against concurrent LoadAdapter, UseAdapter and HasAdapter calls; the
+// registry itself is allocated with the Model, never here, so two first registrations cannot each install one.
 func (m *Model) registerAdapter(name string, rt *loraRuntime) {
-	if m.adapters == nil {
-		m.adapters = newAdapterRegistry()
-	}
 	reg := m.adapters
 	reg.mu.Lock()
 	defer reg.mu.Unlock()

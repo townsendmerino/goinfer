@@ -24,7 +24,7 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadWeights: %v", err)
 	}
-	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs()}
+	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
 	defer m.Close()
 	if err := m.LoadAdapter("a", writeAdapter(0)); err != nil {
 		t.Fatalf("LoadAdapter a: %v", err)
