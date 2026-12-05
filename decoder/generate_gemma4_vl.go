@@ -60,12 +60,19 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 			g.err = fmt.Errorf("decoder: GenerateGemma4VLSpans needs at least one image span")
 			return
 		}
+		bidirectional := m.w.Cfg.UseBidirectionalAttention != ""
+		unread := spans // the causal paths never look a media position's id up; the bidirectional ones embed every id
+		if bidirectional {
+			unread = nil
+		}
+		if g.err = m.checkPromptIDs("decoder.GenerateGemma4VL", ids, unread); g.err != nil {
+			return
+		}
 		feats, err := features()
 		if err != nil {
 			g.err = err
 			return
 		}
-		bidirectional := m.w.Cfg.UseBidirectionalAttention != ""
 		eModel := gemma4IsEModel(m.w.Arch)
 		// An E-model's or a bidirectional checkpoint's image turn prefills on the resident when the backend takes it, from the
 		// rows the CPU path would run (gemma4VLResidentPrefill). A decline falls through to the CPU prefill and upload below,
@@ -75,7 +82,7 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 				return
 			}
 		}
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		var logits []float32
 		if bidirectional {
 			logits, err = m.prefillLogitsGemma4VLBidirectionalSpans(ctx, ids, feats, spans, cache)
