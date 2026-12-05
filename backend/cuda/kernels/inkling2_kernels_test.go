@@ -8,13 +8,18 @@ import (
 	"testing"
 
 	gc "github.com/eitamring/gocudrv/cuda"
+	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
 )
 
 // The Inkling 2 decode kernels (inkling2.cu) against the CPU reference's own functions (internal/runtime/inkling2), one kernel at a
 // time on random inputs. The reference works in float64, so the comparison is by relative tolerance, not bits.
 
-var adInk2 = adMod{"inkling2", inkling2PTX}
+var (
+	adInk2     = adMod{"inkling2", inkling2PTX}
+	adInk2KV16 = adMod{"inkling2_kv16", inkling2KV16PTX}
+)
 
 func ink2Rand(rng *rand.Rand, n int, scale float32) []float32 {
 	v := make([]float32, n)
@@ -256,6 +261,90 @@ func TestInkling2Kernels_situQuant(t *testing.T) {
 			if d := math.Abs(float64(c) - math.Round(float64(act[i]/wantSc))); d > 1 {
 				t.Errorf("situ code %d is %d, want %v (within one step)", i, c, act[i]/wantSc)
 			}
+		}
+	}
+}
+
+// ink2AttendKV runs ink2_kv_store then ink2_attend from module m over keys and vals (a scrambled block table, the cache in m's element
+// type) and returns the gated context.
+func ink2AttendKV(t *testing.T, m adMod, half bool, nH, nKV, hd, dRel, extent, window, nKeys int, keys, vals, q, gate, rel, relBias, sinks []float32) []float32 {
+	t.Helper()
+	r, _ := newAdRig(t)
+	defer r.release()
+	kvDim := nKV * hd
+	blocks := (nKeys + 63) / 64
+	table := make([]int32, blocks)
+	for i := range table {
+		table[i] = int32(blocks - i)
+	}
+	var kc, vc gc.KernelArg
+	if half {
+		kb, vb := mustAlloc[uint16](t, r.cx, (blocks+1)*64*kvDim), mustAlloc[uint16](t, r.cx, (blocks+1)*64*kvDim)
+		defer kb.Close()
+		defer vb.Close()
+		kc, vc = gc.Arg(kb), gc.Arg(vb)
+	} else {
+		kc, vc = gc.Arg(r.zeros((blocks+1)*64*kvDim)), gc.Arg(r.zeros((blocks+1)*64*kvDim))
+	}
+	tb := ink2I32(r, table)
+	for p := range nKeys {
+		r.launch(m, "ink2_kv_store", adCfg((kvDim+63)/64, 1, 1, 64, 0), gc.Arg(r.f32(keys[p*kvDim:(p+1)*kvDim])), gc.Arg(r.f32(vals[p*kvDim:(p+1)*kvDim])),
+			kc, vc, gc.Arg(tb), adI(kvDim), adI(p))
+	}
+	out := r.zeros(nH * hd)
+	r.launch(m, "ink2_attend", adCfg(nH, 1, 1, 128, 0), gc.Arg(r.f32(q)), kc, vc, gc.Arg(r.f32(rel)), gc.Arg(r.f32(relBias)), gc.Arg(r.f32(sinks)),
+		gc.Arg(r.f32(gate)), gc.Arg(out), adI(nH), adI(nKV), adI(hd), adI(dRel), adI(extent), adI(window), adI(nKeys), ink2F(float32(1/math.Sqrt(float64(hd)))), gc.Arg(tb))
+	return r.read(out, nH*hd)
+}
+
+// TestInkling2Kernels_kv16ExactInputIdentity: on K and V values that f16 holds exactly, the kv16 module's store and attention give the f32
+// module's context bit for bit, at full and windowed attention, across blocks and past one score tile. The plant feeds the f32 module the
+// unrounded values, which must differ, so the identity is not met by a kernel that ignores the cache.
+func TestInkling2Kernels_kv16ExactInputIdentity(t *testing.T) {
+	for _, c := range []struct {
+		name                                     string
+		nH, nKV, hd, dRel, extent, window, nKeys int
+	}{
+		{"one key", 4, 2, 16, 4, 8, 0, 1},
+		{"past a block boundary", 6, 3, 32, 8, 16, 0, 70},
+		{"windowed across blocks", 6, 3, 32, 8, 16, 33, 130},
+		{"head dim 128", 8, 2, 128, 16, 64, 0, 300},
+		{"past one score tile", 2, 1, 8, 4, 8, 0, 4200},
+	} {
+		rng := rand.New(rand.NewSource(int64(c.nKeys*7 + c.hd)))
+		kvDim := c.nKV * c.hd
+		raw, rawV := ink2Rand(rng, c.nKeys*kvDim, 1), ink2Rand(rng, c.nKeys*kvDim, 1)
+		keys, vals := make([]float32, len(raw)), make([]float32, len(rawV))
+		for i := range raw {
+			keys[i], vals[i] = linalg.F16ToF32(wpack.F32ToF16(raw[i])), linalg.F16ToF32(wpack.F32ToF16(rawV[i]))
+		}
+		q, gate := ink2Rand(rng, c.nH*c.hd, 1), ink2Rand(rng, c.nH*c.hd, 2)
+		rel, sinks := ink2Rand(rng, c.nH*c.dRel, 1), ink2Rand(rng, c.nH, 1)
+		relBias := ink2Rand(rng, c.extent*c.dRel, 1)
+		f32 := ink2AttendKV(t, adInk2, false, c.nH, c.nKV, c.hd, c.dRel, c.extent, c.window, c.nKeys, keys, vals, q, gate, rel, relBias, sinks)
+		f16 := ink2AttendKV(t, adInk2KV16, true, c.nH, c.nKV, c.hd, c.dRel, c.extent, c.window, c.nKeys, keys, vals, q, gate, rel, relBias, sinks)
+		nz, diff := 0, 0
+		for i := range f32 {
+			if f32[i] != 0 {
+				nz++
+			}
+			if math.Float32bits(f32[i]) != math.Float32bits(f16[i]) {
+				diff++
+			}
+		}
+		if nz == 0 {
+			t.Errorf("%s: the f32 context is all zero, the comparison is vacuous", c.name)
+		}
+		if diff != 0 {
+			t.Errorf("%s: %d/%d context elements differ between the kv16 module and the f32 one on f16-exact K and V", c.name, diff, len(f32))
+		}
+		plant := ink2AttendKV(t, adInk2, false, c.nH, c.nKV, c.hd, c.dRel, c.extent, c.window, c.nKeys, raw, rawV, q, gate, rel, relBias, sinks)
+		same := true
+		for i := range plant {
+			same = same && math.Float32bits(plant[i]) == math.Float32bits(f16[i])
+		}
+		if same {
+			t.Errorf("%s: plant: the f32 module on unrounded K and V matched the kv16 context bit for bit, so the identity proves nothing", c.name)
 		}
 	}
 }

@@ -33,7 +33,7 @@ func CUDAF16Delivered(f darch.KVFacts) bool {
 	switch f.Family {
 	case "llama", "mistral", "qwen2", "qwen3", "phi3", "qwen2_moe", "qwen3_moe", "mixtral", "gemma2", "gemma3", "gpt-oss", "cohere",
 		"cohere2", "qwen2_5_vl", "qwen3_vl", "qwen3_vl_moe", "qwen3_5", "qwen3_5_moe", "qwen3_next", "gemma4", "deepseek_v2", "deepseek_v3", "kimi_k2",
-		"nemotron_h", "flint":
+		"nemotron_h", "flint", "inkling2", "inkling2_loop":
 		return true
 	}
 	return false
@@ -68,6 +68,8 @@ func CUDAF16AutoDecline(f darch.KVFacts) string {
 		return ""
 	case f.Hybrid:
 		return "f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys)"
+	case f.Family == "inkling2" || f.Family == "inkling2_loop":
+		return "f16 KV is delivered on request (--kv f16); auto keeps f32: Inkling 2's relative-bias attention with sinks has no quality gate that clears auto"
 	case f.Family == "gpt-oss":
 		return "f16 KV is delivered on request (--kv f16); auto keeps f32: gpt-oss's attention sinks have no quality gate yet (a sinks G4 cell would clear it)"
 	case f.PairwiseRoPE:

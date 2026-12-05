@@ -120,6 +120,8 @@ func TestCUDAKVF16Decline_table(t *testing.T) {
 		{"deepseek_v2", darch.KVFacts{Family: "deepseek_v2", MLA: true, MoE: true}, Options{}, ""},
 		{"bailing_hybrid not delivered", darch.KVFacts{Family: "bailing_hybrid", MLA: true}, Options{}, "keeps f32"},
 		{"qwen2 hybrid", darch.KVFacts{Family: "qwen2", Hybrid: true}, Options{}, ""},
+		{"inkling2_loop", darch.KVFacts{Family: "inkling2_loop", MoE: true, SlidingWindow: true}, Options{MoECacheExperts: true}, ""},
+		{"inkling2", darch.KVFacts{Family: "inkling2", MoE: true, SlidingWindow: true}, Options{}, ""},
 	}
 	for _, c := range cases {
 		got := CUDAKVF16Decline(c.f, c.o)
@@ -164,6 +166,7 @@ func TestCUDAKVF16AutoDecline_table(t *testing.T) {
 		{"qwen3_vl_moe", darch.KVFacts{Family: "qwen3_vl_moe", MRoPE: true, MoE: true}, Options{}, true},
 		{"qwen3_5", darch.KVFacts{Family: "qwen3_5", Hybrid: true}, Options{}, false},
 		{"deepseek_v3", darch.KVFacts{Family: "deepseek_v3", MLA: true}, Options{}, false},
+		{"inkling2_loop", darch.KVFacts{Family: "inkling2_loop", MoE: true, SlidingWindow: true}, Options{}, false},
 	} {
 		if got := CUDAKVF16AutoDecline(c.f, c.o); (got == "") != c.auto {
 			t.Errorf("%s: auto decline %q, want auto f16 %v", c.name, got, c.auto)
