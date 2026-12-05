@@ -1019,7 +1019,7 @@ type prefillKernels struct {
 	// of 5 to 8 rows (q4kRowsShape).
 	bQ4KRowsPF4, bQ4KRowsPF8 Pipeline
 	// bQ4KRowsPP4 is q4kRowsPP, the persistent prefetching shape (2 rows a warp, 4-row tiles), launched as ppBlocksPerSM
-	// blocks a SM: a pass of 1 to 4 rows when the SM count is known (q4kRowsShape).
+	// blocks a SM: a pass of 1 to 4 rows on a weight of at least ppMinWeights, when the SM count is known (q4kRowsShape).
 	bQ4KRowsPP4                 Pipeline
 	prefillG32Ready             bool
 	bQKN                        Pipeline // batched per-head Q/K RMSNorm (qwen3 etc.); loaded with the batched set

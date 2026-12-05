@@ -449,6 +449,54 @@ func TestPrefillG32_q4kShapesMatchDecode(t *testing.T) {
 	t.Logf("%d cases, every output bit-equal to the decode kernel's", cases)
 }
 
+// TestPrefillG32_q4kRowsShapeTable pins q4kRowsShape's choice at each boundary: the pipeline, its rows a warp and its grid.
+// Every shape is bit-identical, so the equality tests cannot see a wrong boundary; this can.
+func TestPrefillG32_q4kRowsShapeTable(t *testing.T) {
+	_, rf := prefillG32Rig(t)
+	if rf.smCount == 0 {
+		t.Fatal("the SM count is unread: the persistent shape's rows cannot be checked")
+	}
+	pp, pf4, pf8, r16 := rf.bQ4KRowsPP4, rf.bQ4KRowsPF4, rf.bQ4KRowsPF8, rf.bQ4KRowsR4M16
+	for _, p := range []Pipeline{pp, pf4, pf8, r16} {
+		if p == (Pipeline{}) {
+			t.Fatal("a q4k rows shape is not bound")
+		}
+	}
+	if pp == pf4 || pp == pf8 || pp == r16 || pf4 == pf8 || pf4 == r16 || pf8 == r16 {
+		t.Fatal("two q4k rows shapes share a pipeline: the table below could not tell them apart")
+	}
+	big, side := 17408, 5120 // a weight above ppMinWeights
+	wave := ppBlocksPerSM * rf.smCount
+	for _, c := range []struct {
+		name       string
+		M, N, K    int
+		sms        int
+		want       Pipeline
+		rows, grid int
+	}{
+		{"1 row, a large weight", 1, big, side, rf.smCount, pp, 2, wave},
+		{"4 rows, a large weight", 4, big, side, rf.smCount, pp, 2, wave},
+		{"4 rows, exactly ppMinWeights", 4, 8192, ppMinWeights / 8192, rf.smCount, pp, 2, wave},
+		{"4 rows, one row of K under ppMinWeights", 4, 8192, ppMinWeights/8192 - 1, rf.smCount, pf4, 2, 0},
+		{"1 row, a small weight", 1, 1024, side, rf.smCount, pf4, 2, 0},
+		{"4 rows, the SM count unread", 4, big, side, 0, pf4, 2, 0},
+		{"5 rows", 5, big, side, rf.smCount, pf8, 2, 0},
+		{"8 rows", 8, 1024, side, rf.smCount, pf8, 2, 0},
+		{"9 rows", 9, big, side, rf.smCount, r16, 4, 0},
+		{"16 rows, a small weight", 16, 1, 256, rf.smCount, r16, 4, 0},
+		{"256 rows", 256, big, side, rf.smCount, r16, 4, 0},
+	} {
+		sms := rf.smCount
+		rf.smCount = c.sms
+		pl, rows, grid := rf.q4kRowsShape(c.M, c.N, c.K)
+		rf.smCount = sms
+		if pl != c.want || rows != c.rows || grid != c.grid {
+			t.Errorf("%s (M=%d, %dx%d, %d SMs): rows %d, grid %d, the expected pipeline %v; want rows %d, grid %d",
+				c.name, c.M, c.N, c.K, c.sms, rows, grid, pl == c.want, c.rows, c.grid)
+		}
+	}
+}
+
 // TestPrefillG32_q4kShapesSpeed is a diagnostic: each q4kRows shape's time at a large model's projection shapes for M = 1 to
 // 16, against M launches of decode's gemv_q4k_g32 (the floor a verify of M rows starts from), and which shape q4kRowsShape
 // picks at each M. A timed run: hold the timing lock.
