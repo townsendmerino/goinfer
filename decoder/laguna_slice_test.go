@@ -52,9 +52,12 @@ func TestLagunaSlice_realWeightOracle(t *testing.T) {
 
 func lagunaSliceOracle(t *testing.T, tag string) {
 	golden := "testdata/laguna_" + tag + "_slice_golden.json"
+	if tag == "xs2" {
+		golden += ".gz" // refforward's; xs21 is still the pin script's
+	}
 	ckpt := "testdata/laguna-" + tag + "-slice"
 
-	raw, err := os.ReadFile(golden)
+	raw, err := readGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skipf("no golden — run scripts/pin_laguna_slice.py")
 	}
