@@ -63,6 +63,7 @@ var (
 	layernormQuantPTX        = readPTX("layernorm_quant")
 	mlaPTX                   = readPTX("mla")
 	moePTX                   = readPTX("moe")
+	inkling2PTX              = readPTX("inkling2")
 	prefillBatchedCapPTX     = readPTX("prefill_batched_cap")
 	prefillBatchedKV16CapPTX = readPTX("prefill_batched_kv16_cap")
 	prefillBatchedKV16PTX    = readPTX("prefill_batched_kv16")

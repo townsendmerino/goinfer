@@ -229,8 +229,8 @@ var admissionGolden = map[string][]string{
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {},
-	"inkling2_loop": {"metal"}, // Metal implements OpInkling2 (metal/inkling2.go); CUDA and WebGPU decline it
-	"lfm2_vl":       {},        // the same lfm2 decoder
+	"inkling2_loop": {"cuda", "metal"}, // CUDA and Metal implement OpInkling2; WebGPU declines it
+	"lfm2_vl":       {},                // the same lfm2 decoder
 	"gpt2":          {"metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger

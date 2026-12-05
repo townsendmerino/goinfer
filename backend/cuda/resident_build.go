@@ -54,6 +54,7 @@ type buildState struct {
 	dnAttnGate, dnetOK              bool
 	dnetP                           *dnetParams
 	mambaP                          *mambaParams
+	inkP                            *inkling2Params
 
 	sandwich, postOnly, qkNormWhole, layerNorm, parallelBlock bool
 	logitScale                                                float32
@@ -155,7 +156,12 @@ func (s *buildState) admit() error {
 	// moeInter still come from arch.MoE (MoE), matching the bundle.
 	isG4MoE := bv.HasGemma4MoE()
 	isGemma4 := bv.IsGemma4()
-	if isMoE && !isG4MoE {
+	capE, _, _ := decoder.ResidentBackendMoECap("cuda")
+	inkP, inkErr := buildInkling2Params(m, capE)
+	if inkErr != nil {
+		return decline(inkErr)
+	}
+	if isMoE && !isG4MoE && inkP == nil {
 		// Decline anything the dispatch does not implement loudly rather than dropping it; FeatMoE is one flag and cannot
 		// express these sub-shapes. The gated shared expert (Qwen-MoE) is a derived feature (FeatMoEGatedShared,
 		// decoder/features.go) that CUDA does not declare, so the admission check above declines it before this switch; a copy
@@ -235,6 +241,8 @@ func (s *buildState) admit() error {
 	actG32 := m.ActQuantGroup() == 32
 	if actG32 {
 		switch {
+		case inkP != nil:
+			return decline(fmt.Errorf("per-32 activations: the Inkling 2 path is not implemented"))
 		case isMoE && !moeActG32DeclineOffForTest:
 			return decline(fmt.Errorf("per-32 activations: the MoE expert/router kernels read per-vector activation scales"))
 		case mlaOK:
@@ -259,6 +267,7 @@ func (s *buildState) admit() error {
 	s.mlaAttnScale, s.mlaRopeScale, s.mlaOK = mlaAttnScale, mlaRopeScale, mlaOK
 	s.dnConvK, s.dnHK, s.dnHV, s.dnNK, s.dnNV, s.dnAttnGate, s.dnetOK, s.dnetP = dnConvK, dnHK, dnHV, dnNK, dnNV, dnAttnGate, dnetOK, dnetP
 	s.mambaP = mambaP
+	s.inkP = inkP
 	s.sandwich, s.postOnly, s.qkNormWhole, s.layerNorm, s.parallelBlock = sandwich, postOnly, qkNormWhole, layerNorm, parallelBlock
 	s.logitScale, s.actG32 = logitScale, actG32
 	return nil
@@ -283,8 +292,13 @@ func (s *buildState) planLayers() error {
 		expertStack, sharedStack, sharedOne = planWeightStack, planWeightStack, planWeight
 	}
 	loadAbort := bv.LoadAbort() // the swap tripwire's channel (Options.LoadAbort); nil never fires
+	var inkSeen []bool
+	if s.inkP != nil {
+		inkSeen = make([]bool, s.inkP.physLayers)
+	}
+	planExperts := plans || m.MoECacheExperts()
 	for l := range nLayers {
-		if e := s.planLayer(l, hls, loadAbort, expertStack, sharedStack, sharedOne); e != nil {
+		if e := s.planLayer(l, hls, loadAbort, expertStack, sharedStack, sharedOne, inkSeen, planExperts); e != nil {
 			return e
 		}
 	}
@@ -662,6 +676,11 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 			return e
 		}
 	}
+	if s.inkP != nil {
+		if e := r.loadInkling2Kernels(s.inkP); e != nil {
+			return e
+		}
+	}
 	if r.isMLA {
 		mlamod, me := r.compileKV(r.kvPTX(mlaPTX, mlaKV16PTX))
 		if me != nil {
@@ -718,6 +737,9 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	r.lmW = r.upW(hlm)
 	r.closeWeightArena() // the final norm is not in the walk that sized it
 	r.finalNorm = r.up32(hFinal)
+	if r.ink != nil {
+		r.ink.outputResQuery = r.up32(r.ink.params.outputResQuery)
+	}
 	endWeights()
 	return nil
 }
@@ -732,6 +754,17 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 	L := cudaLayer{idx: l, mixer: h.mixer, ffn: h.ffn, steps: h.steps, prefillSteps: cudaPrefillStepsOf(m.Program().Layers[l]), walk: lw}
 	if l == prefillStepsEmptyLayerForTest {
 		L.prefillSteps = nil
+	}
+	if h.mixer == decoder.MixerInkling2 {
+		if e := s.uploadInkling2Layer(r, l, h, &L); e != nil {
+			return e
+		}
+		L.window = h.window
+		if e := s.layerGeometry(r, l, h, &L); e != nil {
+			return e
+		}
+		r.layers[l] = L
+		return nil
 	}
 	if !r.postOnly || h.mixer == decoder.MixerDeltaNet {
 		// postOnly (Olmo 3/Olmo Hybrid) has no pre-norm weight for its non-DeltaNet layers (0-length, and Alloc(0) is a hard
@@ -883,6 +916,9 @@ func (s *buildState) layerGeometry(r *cudaResident, l int, h *hlayer, L *cudaLay
 		L.rhalf = r.mlaQKRope / 2
 		L.qDim = nH * r.mlaVHead
 		L.kvDim = r.mlaLatDim
+		return nil
+	}
+	if h.mixer == decoder.MixerInkling2 {
 		return nil
 	}
 	if src := bv.Layer(l).KVSrc(); src != l {
@@ -1255,7 +1291,7 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 		// reuses as its own input (FeatParallelBlock: segA's r.aq/r.aSc); the fused path has nowhere to hand it back.
 		r.fuseQKV = false
 	}
-	if r.isMLA {
+	if r.isMLA || r.ink != nil {
 		r.fuseQKV = false
 	}
 	if r.actG32 {
@@ -1281,7 +1317,7 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 	// EXCLUSIVE_PROCESS tenancy or MPS, so a shared-GPU box under DEFAULT declines to the live path
 	// (docs/cuda-graphs-investigation.md).
 	// A windowed layer's K/V pointer moves with its base, so a captured graph would replay a stale one: graphs decline under windowed KV.
-	r.graphs = os.Getenv("GOINFER_CUDA_GRAPHS") != "" && !r.g4cap && !r.isMLA && !r.kvWin && r.mamba == nil &&
+	r.graphs = os.Getenv("GOINFER_CUDA_GRAPHS") != "" && !r.g4cap && !r.isMLA && !r.kvWin && r.mamba == nil && r.ink == nil &&
 		!(r.dnet != nil && r.KVSlots() > 1) // a captured segment holds one slot's window and state
 	r.graphsSync = os.Getenv("GOINFER_CUDA_GRAPHS_SYNC") != "" // debug: serialize replays (bisect ordering hazards)
 	r.graphMask = os.Getenv("GOINFER_CUDA_GRAPHS_ONLY")        // debug: replay only these segments (A/B/C), rest live

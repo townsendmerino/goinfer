@@ -68,6 +68,16 @@ __global__ void ink2_add2(float* dst, const float* a, const float* b, int N) {
     if (i < N) dst[i] = __fadd_rn(a[i], b[i]);
 }
 
+__global__ void ink2_copy(const float* src, float* dst, int N) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < N) dst[i] = src[i];
+}
+
+__global__ void ink2_zero(float* dst, int N) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < N) dst[i] = 0.f;
+}
+
 // depth_mix: grid = queries, block 256. nStates <= 128. out[q] = softmax_j(scale * q·states[j]) · states, and with rep3 != 0 query 0's
 // result is also written to rows 1 and 2 (the three attention inputs of a layer with one query).
 __global__ void ink2_depth_mix(const float* queries, const float* states, float* out, int H, int nStates, float scale, int rep3) {
@@ -316,6 +326,42 @@ __global__ void ink2_situ_quant(const float* g, const float* u, signed char* dq,
     for (int i = tid; i < I; i += blockDim.x) {
         float x = roundf(__fmul_rn(ink_situ(g[i], u[i], betaG, betaU), inv));
         dq[i] = (signed char)(int)fminf(127.f, fmaxf(-127.f, x));
+    }
+}
+
+// ink2_w8a8_moe: indexed stacked-expert W8A8 GEMV (rowsPerExpert rows per expert, 4 int8/word, per-row f32 scale).
+__global__ void ink2_w8a8_moe(const int* __restrict__ W, const int* __restrict__ a, const float* __restrict__ wScale,
+                              const float* __restrict__ aScalePtr, const unsigned int* __restrict__ idx, int slot,
+                              int rowsPerExpert, int N, int Kdiv4, float* __restrict__ dst) {
+    int row = blockIdx.x * (blockDim.x / 32) + (threadIdx.x / 32);
+    int lane = threadIdx.x & 31;
+    if (row >= N) return;
+    long wrow = (long)idx[slot] * rowsPerExpert + row;
+    const int* wr = W + wrow * Kdiv4;
+    int acc = 0;
+    for (int k = lane; k < Kdiv4; k += 32) acc = __dp4a(wr[k], a[k], acc);
+    #pragma unroll
+    for (int o = 16; o > 0; o >>= 1) acc += __shfl_down_sync(0xffffffffu, acc, o);
+    if (lane == 0) dst[row] = __fmul_rn(__fmul_rn((float)acc, wScale[wrow]), *aScalePtr);
+}
+
+// ink2_w8a8_moe_wacc: indexed stacked-expert W8A8 GEMV, weight-accumulating into dst[row] += wgt[slot] * result.
+__global__ void ink2_w8a8_moe_wacc(const int* __restrict__ W, const int* __restrict__ a, const float* __restrict__ wScale,
+                                   const float* __restrict__ aScalePtr, const unsigned int* __restrict__ idx,
+                                   const float* __restrict__ wgt, int slot, int rowsPerExpert, int N, int Kdiv4,
+                                   float* __restrict__ dst) {
+    int row = blockIdx.x * (blockDim.x / 32) + (threadIdx.x / 32);
+    int lane = threadIdx.x & 31;
+    if (row >= N) return;
+    long wrow = (long)idx[slot] * rowsPerExpert + row;
+    const int* wr = W + wrow * Kdiv4;
+    int acc = 0;
+    for (int k = lane; k < Kdiv4; k += 32) acc = __dp4a(wr[k], a[k], acc);
+    #pragma unroll
+    for (int o = 16; o > 0; o >>= 1) acc += __shfl_down_sync(0xffffffffu, acc, o);
+    if (lane == 0) {
+        float val = __fmul_rn(__fmul_rn((float)acc, wScale[wrow]), *aScalePtr);
+        dst[row] = __fmaf_rn(wgt[slot], val, dst[row]);
     }
 }
 

@@ -1,6 +1,6 @@
 //go:build cuda && goinfer_testhooks
 
-package cuda
+package kernels
 
 import (
 	"math"
@@ -46,7 +46,7 @@ func ink2I32(r *adRig, vals []int32) *gc.Buffer[int32] {
 	r.t.Helper()
 	b := mustAlloc[int32](r.t, r.cx, max(len(vals), 1))
 	r.free = append(r.free, func() { b.Close() })
-	if err := gc.CopyHtoD(r.bg, b, vals); err != nil {
+	if err := copyHtoD(r.bg, b, vals); err != nil {
 		r.t.Fatalf("H2D: %v", err)
 	}
 	return b
