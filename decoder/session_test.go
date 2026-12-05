@@ -283,3 +283,35 @@ func TestSession_recoveredPanicReconciles(t *testing.T) {
 		t.Errorf("the turn after a recovered panic decodes %v, a fresh session %v", got, want)
 	}
 }
+
+// TestGenerate_outOfRangeIDRefused: a prompt id outside the embedding table, too large or negative, ends Model.Generate and
+// Session.Generate with an error before any forward, instead of an index panic that runGen re-panics and that ends the
+// process. A warm session that refuses one keeps its tokens.
+func TestGenerate_outOfRangeIDRefused(t *testing.T) {
+	m, _ := tinyLlamaModel(t)
+	ctx := context.Background()
+	vocab := m.w.Embed.Rows()
+	run := func(ch <-chan int, g *Generation) error {
+		for range ch {
+		}
+		return g.Err()
+	}
+	s := m.NewSession(0)
+	gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, []int{1, 2, 3}, 3, SamplingParams{}) })
+	warm := slices.Clone(s.Tokens())
+	for _, bad := range []int{vocab, -1} {
+		prompt := []int{1, 2, 3, bad}
+		if err := run(m.Generate(ctx, prompt, 2, SamplingParams{})); err == nil {
+			t.Errorf("Model.Generate accepted id %d", bad)
+		}
+		if err := run(s.Generate(ctx, prompt, 2, SamplingParams{})); err == nil {
+			t.Errorf("Session.Generate accepted id %d", bad)
+		}
+		if !slices.Equal(s.Tokens(), warm) {
+			t.Errorf("a refused id %d changed the warm session's tokens to %v, want %v", bad, s.Tokens(), warm)
+		}
+	}
+	if err := run(m.Generate(ctx, []int{0, vocab - 1}, 2, SamplingParams{})); err != nil {
+		t.Errorf("the table's first and last rows were refused: %v", err)
+	}
+}

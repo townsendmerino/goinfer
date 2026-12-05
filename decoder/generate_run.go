@@ -1,8 +1,10 @@
 package decoder
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -447,6 +449,22 @@ func (r *genRun) logDecodeTiming() {
 		lastDecodeSplit.gu, lastDecodeSplit.act, lastDecodeSplit.down = gu, act, ad-act
 		lastDecodeSplit.qkv, lastDecodeSplit.core, lastDecodeSplit.o = qkv, aa-qkv-o, o
 	}
+}
+
+// checkPromptIDs refuses an empty prompt and any id the embedding table has no row for (VocabSize where it reports none),
+// outside the positions in skip, which a path fills from media features without looking their ids up. An unchecked id
+// indexes out of range in the generation goroutine, and runGen re-panics a runtime error.
+func (m *Model) checkPromptIDs(who string, ids []int, skip []ImageSpan) error {
+	if len(ids) == 0 {
+		return fmt.Errorf("%s: empty prompt", who)
+	}
+	rows := cmp.Or(m.w.Embed.Rows(), m.w.Arch.VocabSize)
+	for i, id := range ids {
+		if (id < 0 || id >= rows) && !slices.ContainsFunc(skip, func(s ImageSpan) bool { return i >= s.Pos && i-s.Pos < s.Len }) {
+			return fmt.Errorf("%s: token %d at index %d outside the embedding table [0,%d)", who, id, i, rows)
+		}
+	}
+	return nil
 }
 
 // kvReserveRows is the row hint a generation's host KV cache is made with: the prompt and its budget, capped at ceiling (or

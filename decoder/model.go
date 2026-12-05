@@ -843,8 +843,7 @@ type genRun struct {
 
 func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation, cache *KVCache, newCache func() *KVCache, prompt []int, prefillFrom, maxTokens int, sp SamplingParams, commit func(int)) {
 	r := &genRun{m: m, ctx: ctx, out: out, g: g, cache: cache, newCache: newCache, prompt: prompt, prefillFrom: prefillFrom, maxTokens: maxTokens, sp: sp, commit: commit}
-	if len(r.prompt) == 0 {
-		r.g.err = fmt.Errorf("decoder.Generate: empty prompt")
+	if r.g.err = m.checkPromptIDs("decoder.Generate", r.prompt, nil); r.g.err != nil {
 		return
 	}
 	r.sampler = NewSampler(r.sp)

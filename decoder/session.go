@@ -134,11 +134,12 @@ func (s *Session) Generate(ctx context.Context, prompt []int, maxTokens int, sp 
 	g := &Generation{}
 
 	// Longest shared token prefix → reuse its KV (cold-prefill on an inexact rewind). An empty
-	// prompt is a generateInto error: don't touch the cache (rewind/reconcile), so a warm session
-	// survives a rejected call.
+	// prompt, or one with an id outside the embedding table, is a generateInto error: don't touch the
+	// cache (rewind/reconcile), so a warm session survives a rejected call.
 	matched := 0
 	g.PrefillSlot, g.PrefillMatch = len(s.tokens), kvmgr.CommonPrefixLen(s.tokens, prompt)
-	if len(prompt) > 0 {
+	accepted := s.m.checkPromptIDs("decoder.Generate", prompt, nil) == nil
+	if accepted {
 		matched = s.rewindForReuse(prompt)
 	}
 	// generateInto sets g.PrefillReused only on the resident path. A plain session takes its CPU/staged path, which never
@@ -161,7 +162,7 @@ func (s *Session) Generate(ctx context.Context, prompt []int, maxTokens int, sp 
 		// (and then starts the next request) always sees a reconciled session: tokens == what the
 		// cache holds, no partial position. It is deferred so a panic runGen recovers (a caller's
 		// LogitProcessor) cannot leave the previous turn's tokens over this turn's rows.
-		if len(prompt) > 0 {
+		if accepted {
 			defer func() {
 				s.reconcile(seq)
 				s.recordClasses(prompt, matched, batched)
@@ -216,8 +217,8 @@ func (s *Session) GenerateGrammarSpeculative(ctx context.Context, prompt []int, 
 	if err := validateGrammarSpec(s.m, mask, drafter, sp); err != nil {
 		return nil, nil, err
 	}
-	if len(prompt) == 0 {
-		return nil, nil, fmt.Errorf("decoder.GenerateGrammarSpeculative: empty prompt")
+	if err := s.m.checkPromptIDs("decoder.GenerateGrammarSpeculative", prompt, nil); err != nil {
+		return nil, nil, err
 	}
 	out := make(chan int)
 	stats := &SpecStats{}
@@ -236,6 +237,9 @@ func (s *Session) GenerateGrammarSpeculative(ctx context.Context, prompt []int, 
 
 func (s *Session) genSpec(ctx context.Context, prompt []int, maxTokens int, drafter Drafter, K int, sp SamplingParams, ad *AdaptiveDepth) (<-chan int, *Generation, error) {
 	if err := validateNgramSpec(s.m, drafter, sp); err != nil {
+		return nil, nil, err
+	}
+	if err := s.m.checkPromptIDs("decoder.GenerateNgramSpeculative", prompt, nil); err != nil && len(prompt) > 0 {
 		return nil, nil, err
 	}
 	out := make(chan int)
