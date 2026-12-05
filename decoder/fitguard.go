@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -136,7 +137,8 @@ func (f *fitCheck) fits() bool { return f.check().Fits() }
 func (f *fitCheck) ratio() float64 { return f.check().Ratio() }
 
 // check is f as internal/mem's resident guard reads it: the priced terms, the machine's available memory and the policy.
-// The int4-against-int8 comparison a refusal's last line reads is measured only for a load not already at int4.
+// The int4-against-int8 comparison a refusal's last line reads is measured only for a load not already at int4. A device-KV
+// load gets no KV curve: its host need does not depend on the context, so the guard refuses it rather than pin a context.
 func (f *fitCheck) check() mem.HostCheck {
 	l := mem.HostLoad{Name: f.name, Quant: f.quant, WeightBytes: f.weightBytes, KVBytes: f.kvBytes, SourceBytes: f.srcFileBytes,
 		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, SnapshotBytes: f.snapshotBytes,
@@ -146,9 +148,22 @@ func (f *fitCheck) check() mem.HostCheck {
 	}
 	if f.cfg != nil {
 		l.MaxCtx = f.cfg.MaxPositions
-		l.KV = f.kvAt
+		if !f.deviceKV {
+			l.KV = f.kvAt
+		}
 	}
 	return mem.NewHostCheck(l, mem.HostMachine(f.availBytes), mem.DefaultPolicy())
+}
+
+// atCtx is f priced at ctx positions instead of effCtx: what the guard prices for a load it pins to ctx. A device-KV load's host KV
+// stays 0 at every context.
+func (f *fitCheck) atCtx(ctx int) *fitCheck {
+	at := *f
+	at.effCtx = ctx
+	if !f.deviceKV {
+		at.kvBytes = f.kvAt(ctx)
+	}
+	return &at
 }
 
 // kvAt is the KV f prices at ctx positions, the one function its own figure and every re-pricing at another context read.
@@ -247,6 +262,7 @@ func guardGIWFit(cfg *Config, opts Options) (pinnedCtx int, err error) {
 type giwFit struct {
 	known               bool
 	avail, budget, need int64 // need is KV + scratch + pinnedExperts at ctx
+	kv                  int64 // the host KV at ctx: 0 when it is device memory or the guard could not price
 	pinnedExperts       int64 // the page-locked host copy of the routed experts a C' expert cache builds (0 when none); the same at every ctx
 	ctx                 int   // the context priced: the pin, the model's window, or the capped one
 	pinned              bool
@@ -279,8 +295,12 @@ func decideGIWFitAt(cfg *Config, opts Options, read func() int64) giwFit {
 		PinnedExperts: giwPinnedExpertBytes(cfg, opts), SnapshotBytes: snapshotStoreBytes(cfg, opts),
 		KV: func(ctx int) int64 { return p.bytes(cfg, ctx) }},
 		mem.HostMachine(avail), mem.DefaultPolicy())
-	return giwFit{known: r.Known, avail: r.Avail, budget: r.Budget, need: r.Need, pinnedExperts: r.PinnedExperts, ctx: r.Ctx,
+	d = giwFit{known: r.Known, avail: r.Avail, budget: r.Budget, need: r.Need, pinnedExperts: r.PinnedExperts, ctx: r.Ctx,
 		pinned: r.Pinned, pinCtx: r.PinCtx, err: r.Err, note: r.Note}
+	if d.known && !p.deviceKV {
+		d.kv = p.bytes(cfg, d.ctx)
+	}
+	return d
 }
 
 // snapshotStoreBytes is the prefix-snapshot store's budget the host guards price: Options.KVHostBytes for a load whose backend goes resident (the
@@ -641,8 +661,8 @@ func (p kvPrice) bytes(cfg *Config, ctx int) int64 {
 //     model's window. Pricing it at Options.KVPrecision over the whole window would refuse or pin down a load that fits.
 //   - A load that will be CUDA-resident holds its KV on the device (deviceKV), which the host guards do not price.
 //   - Every other load allocates KV per request, up to the window, and that ceiling is what a long request reaches. A CPU load, and a
-//     Metal or CUDA load that backend does not take (not compiled, streamed, or outside its gate), hold it in the CPU cache at the
-//     precision ResolveKV("cpu") delivers (Options.KVQuant's, where the family allows it).
+//     Metal or CUDA load that backend does not take (not compiled, streamed, or outside its gate), and a WebGPU load in a binary
+//     without WebGPU, hold it in the CPU cache at the precision ResolveKV("cpu") delivers (Options.KVQuant's, where the family allows it).
 //
 // A Metal resident that then declines for memory falls back to the CPU, whose per-request KV this no longer prices at load. The weights
 // term is unchanged by that fallback, and serve's -require-backend refuses rather than fall back.
@@ -678,9 +698,9 @@ func kvPricingFor(cfg *Config, opts Options) (p kvPrice, ok bool) {
 	}
 	p.deviceKV = d.KVOnDevice
 	switch opts.Backend {
-	case "", "cpu", "metal", "cuda":
-		if p.deviceKV {
-			break
+	case "", "cpu", "metal", "cuda", "webgpu":
+		if p.deviceKV || opts.Backend == "webgpu" && slices.Contains(CompiledBackends(), "webgpu") {
+			break // a linked WebGPU keeps its own pricing
 		}
 		// No resident runner holds this KV, so the CPU cache does, at KVQuant's precision where the family allows it (ResolveKV).
 		p.kvF16 = false
