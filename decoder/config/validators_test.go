@@ -118,6 +118,11 @@ func TestGemma4GlobalGeometry(t *testing.T) {
 		{name: "bad index", plc: `{"9":{"head_dim":64}}`, err: "not a layer index"},
 		{name: "zero override", plc: `{"1":{"head_dim":0},"3":{"head_dim":512}}`, err: "head_dim=0 must be >0"},
 		{name: "negative override", plc: `{"1":{"num_key_value_heads":-1}}`, err: "num_key_value_heads=-1 must be >0"},
+		// An explicit null is no override, as an absent key is.
+		{name: "null override alone", plc: `{"1":{"num_key_value_heads":null}}`},
+		{name: "null beside a flat value", flatHD: 512, flKV: 1, plc: `{"1":{"head_dim":null,"num_key_value_heads":null}}`, hd: 512, kv: 1},
+		{name: "null beside a set override", plc: `{"1":{"head_dim":null},"3":{"head_dim":64}}`, hd: 64},
+		{name: "null on an unsupported field", plc: `{"1":{"sliding_window":null}}`, err: `"sliding_window"`},
 	}
 	for _, c := range cases {
 		cfg := &Config{NumLayers: len(types), LayerTypes: types, GlobalHeadDim: c.flatHD, NumGlobalKVHeads: c.flKV}
@@ -335,6 +340,13 @@ func TestGemma4GlobalGeometry_sameAnswerEveryRun(t *testing.T) {
 	for range 200 {
 		if _, _, err := cfg.Gemma4GlobalGeometry(); err == nil || err.Error() != first.Error() {
 			t.Fatalf("run gave %v, first run gave %v", err, first)
+		}
+	}
+	// A null beside a set value on another full-attention layer is no conflict, whichever layer is read first.
+	cfg.PerLayerConfig = json.RawMessage(`{"5":{"head_dim":null},"11":{"head_dim":512}}`)
+	for range 200 {
+		if hd, _, err := cfg.Gemma4GlobalGeometry(); err != nil || hd != 512 {
+			t.Fatalf("null beside head_dim 512: got (%d, %v), want (512, nil)", hd, err)
 		}
 	}
 }
