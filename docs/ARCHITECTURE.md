@@ -1145,8 +1145,8 @@ file, held against the tree by `TestLayout_arrows` and against this file by `Tes
 
 ## The contract
 
-Numerics (the forward pass and quantization) are **parity-gated against Hugging Face** and are the
-stable surface:
+Numerics (the forward pass and quantization) are **parity-gated against a reference forward**
+([what that means](what-parity-gated-means.md)) and are the stable surface:
 - Every family carries its strongest validation in its parity record, `testdata/parity/<family>.json`,
   surfaced as the Parity column of `capability-matrix.md`.
 - That entry goes stale when a file its forward depends on changes (`TestParityManifest_fresh`).
