@@ -463,7 +463,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 	for i, s := range h.srcs {
 		rowOff[i+1] = rowOff[i] + s.Rows()
 	}
-	wpr, gpr := h.K/8, h.K/32
+	wpr, gpr := h.K/8, (h.K+31)/32
 	var next atomic.Int64
 	var aborted, bad atomic.Bool
 	var wg sync.WaitGroup

@@ -236,6 +236,8 @@ type cudaLayer struct {
 	// replay reads the CURRENT buffer contents (TestCUDA_graphReplay), so the routing that changes
 	// per token flows through unchanged. nil unless r.graphs.
 	gSegA, gSegB, gSegC *gpu.Graph
+
+	ink *inkling2VisitLayer
 }
 
 // lookupKnob reads one operator knob from the model's snapshot. A resident built by hand in a test, with no
@@ -311,6 +313,7 @@ type cudaResident struct {
 	mlaState
 	dnetState
 	mambaState
+	ink *inkling2Resident
 	ckptState
 	loraBind
 	graphState
@@ -533,7 +536,7 @@ func (r *cudaResident) cacheWQ(h hostW) cudaWQ {
 // scales (K/32 a row).
 func perExpertWords(n, k, nE int) (w, s int) {
 	rows := n / nE
-	return rows * (k / 8), rows * (k / 32)
+	return rows * (k / 8), rows * ((k + 31) / 32)
 }
 
 // allocQuantumBytes is the driver's allocation granularity (gpu.AllocQuantumBytes, measured there).
@@ -774,7 +777,7 @@ func (r *cudaResident) VerifyPath() (bool, string) {
 // *Model decodes from the previous one's state. The state buffers are allocated zeroed, so the FIRST generation is
 // correct either way, which is exactly what makes the omission invisible to a single-sequence test.
 func (r *cudaResident) Reset() {
-	if r.dnet == nil && r.mamba == nil {
+	if r.dnet == nil && r.mamba == nil && r.ink == nil {
 		return
 	}
 	// Reset satisfies the cross-backend ResidentForward interface and returns nothing, so a failed re-zero cannot be
@@ -793,6 +796,9 @@ func (r *cudaResident) resetState() error {
 		r.ckptCopies[k].slot = -1
 	}
 	if e := r.resetMambaState(); e != nil {
+		return e
+	}
+	if e := r.resetInkling2State(); e != nil {
 		return e
 	}
 	if recurrentResetEverySlotForTest {
@@ -1228,6 +1234,9 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 	// their K/V in the cache, and the head is a big-vocab matmul + ~1 MB readback + softcap. The layer
 	// loop above already wrote this position's K/V identically, so decode stays byte-identical.
 	if head {
+		if e := r.inkling2Final(); e != nil {
+			return e
+		}
 		if e := r.norm(r.x, r.finalNorm, r.aq, r.aSc); e != nil {
 			return e
 		}
@@ -1242,7 +1251,7 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 // uploadEmb copies the token's embedding row into r.x as a copy on r.stream: stream order puts it after every launch queued before it
 // (the previous token's, which read r.x) and before every launch after it, with no device synchronization around it.
 func (r *cudaResident) uploadEmb(emb []float32) error {
-	return gpu.UploadPageableAsync(r.stream, r.x, emb)
+	return gpu.UploadPageableAsync(r.stream, r.x, r.applyInkling2EmbedNorm(emb))
 }
 
 // step returns full logits — the general contract (sampler / constrained decode / logprobs).

@@ -19,7 +19,7 @@ type projEnt = struct {
 
 // planLayer plans layer l's weights into hls[l]: it classifies the layer's mixer and steps, then plans and checks its
 // projections, experts and norms, declining what CUDA cannot hold.
-func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, expertStack, sharedStack func(ws ...*linalg.WeightMat) (hostW, error), sharedOne func(w *linalg.WeightMat) (hostW, error)) error {
+func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, expertStack, sharedStack func(ws ...*linalg.WeightMat) (hostW, error), sharedOne func(w *linalg.WeightMat) (hostW, error), inkSeen []bool, planExperts bool) error {
 	m, w := s.m, s.w
 	bv := m.BackendView()
 	nLayers := s.nLayers
@@ -30,9 +30,7 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 		return fmt.Errorf("cuda: resident build aborted while planning layer %d of %d: %w", l, nLayers, decoder.ErrLoadAborted)
 	default:
 	}
-	lw := &w.Layers[l]
 	var hl hlayer
-	hl.isMoE = isMoE && lw.Experts != nil // same key as decoder/mlp.go; false on dense prefix layers
 	var mixerOK bool
 	hl.mixer, hl.ffn, mixerOK = cudaMixerOf(m.Program().Layers[l])
 	if !mixerOK {
@@ -45,6 +43,10 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 		if mambaP == nil {
 			return decline(fmt.Errorf("layer %d: the %v mixer is built on CUDA for Nemotron-H only", l, hl.mixer))
 		}
+	case decoder.MixerInkling2:
+		if s.inkP == nil {
+			return decline(fmt.Errorf("layer %d: the %v mixer requires Inkling 2 parameters", l, hl.mixer))
+		}
 	default:
 		return decline(fmt.Errorf("layer %d: the %v mixer is not built on CUDA", l, hl.mixer))
 	}
@@ -55,6 +57,15 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 		return decline(fmt.Errorf("layer %d: %w", l, stepErr))
 	}
 	hl.steps = progSteps
+	if hl.mixer == decoder.MixerInkling2 {
+		if e := s.planInkling2Layer(l, &hl, inkSeen, planExperts); e != nil {
+			return e
+		}
+		hls[l] = hl
+		return nil
+	}
+	lw := &w.Layers[l]
+	hl.isMoE = isMoE && lw.Experts != nil // same key as decoder/mlp.go; false on dense prefix layers
 	g4b, isG4 := bv.Layer(l).Gemma4MoEBundle()
 	hl.g4moe = isG4
 	if e := s.planLayerProjs(l, &hl, lw, g4b); e != nil {

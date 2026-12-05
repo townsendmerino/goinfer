@@ -3,9 +3,13 @@
 package cuda
 
 import (
+	"compress/gzip"
+	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -383,5 +387,158 @@ func TestMambaHostCopy_deviceBytesIdenticalToPackWeight(t *testing.T) {
 	}
 	if r.setupErr != nil {
 		t.Fatalf("upload error: %v", r.setupErr)
+	}
+}
+
+func TestInkling2_cudaResidentParity(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	f, err := os.Open("../../decoder/testdata/inkling2-loop-tiny/golden.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		InputIDs []int       `json:"input_ids"`
+		Logits   [][]float32 `json:"logits"`
+	}
+	if err := json.NewDecoder(gz).Decode(&golden); err != nil {
+		t.Fatal(err)
+	}
+
+	cos := func(a, b []float32) float64 {
+		var ab, aa, bb float64
+		for i := range a {
+			ab += float64(a[i]) * float64(b[i])
+			aa += float64(a[i]) * float64(a[i])
+			bb += float64(b[i]) * float64(b[i])
+		}
+		return ab / math.Sqrt(aa*bb)
+	}
+	embedRow := func(m *decoder.Model, id int) []float32 {
+		h := make([]float32, m.Weights().Arch.HiddenDim)
+		m.Weights().Embed.Row(id, h)
+		return h
+	}
+	runSeq := func(t *testing.T, m *decoder.Model, ids []int) [][]float32 {
+		t.Helper()
+		rf := m.ResidentForwardForTest()
+		if rf == nil {
+			t.Fatalf("expected CUDA resident forward, got nil (path=%s)", m.DecodePath())
+		}
+		out := make([][]float32, len(ids))
+		for i, id := range ids {
+			lg, err := rf.Forward(embedRow(m, id), i)
+			if err != nil {
+				t.Fatalf("Forward pos %d: %v", i, err)
+			}
+			out[i] = slices.Clone(lg)
+		}
+		return out
+	}
+
+	var int4Resident [][]float32
+	for _, tc := range []struct {
+		name  string
+		quant string
+		cache bool
+	}{
+		{"int8int8", "int8int8", false},
+		{"int4", "int4", false},
+		{"int4_cache2", "int4", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := decoder.Options{Backend: "cuda", Quant: tc.quant}
+			if tc.cache {
+				opts.MoECacheExperts = true
+				opts.MoECacheSlots = 2
+			}
+			m, err := decoder.Load(gguf, opts)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			defer m.Close()
+			if !strings.Contains(m.DecodePath(), "cuda-resident") {
+				t.Fatalf("expected cuda-resident, got %s", m.DecodePath())
+			}
+
+			// CPU reference at same quant.
+			mCPU, err := decoder.Load(gguf, decoder.Options{Backend: "cpu", Quant: tc.quant})
+			if err != nil {
+				t.Fatalf("Load CPU: %v", err)
+			}
+			defer mCPU.Close()
+			cCPU := mCPU.NewCache(len(golden.InputIDs) + 4)
+			cpuLogits := make([][]float32, len(golden.InputIDs))
+			for i, id := range golden.InputIDs {
+				lg, _, err := mCPU.ForwardCapture(id, cCPU, nil)
+				if err != nil {
+					t.Fatalf("CPU pos %d: %v", i, err)
+				}
+				cpuLogits[i] = slices.Clone(lg)
+			}
+
+			got := runSeq(t, m, golden.InputIDs)
+			var sumCPU, sumGPU float64
+			for i := range golden.InputIDs {
+				cCPU := cos(cpuLogits[i], golden.Logits[i])
+				cGPU := cos(got[i], golden.Logits[i])
+				cPair := cos(got[i], cpuLogits[i])
+				sumCPU += cCPU
+				sumGPU += cGPU
+				t.Logf("pos %d: cos(gpu,cpu)=%.6f cos(gpu,f32)=%.6f cos(cpu,f32)=%.6f", i, cPair, cGPU, cCPU)
+				if i == 0 && tc.quant == "int8int8" && cPair < 0.99 {
+					t.Errorf("pos 0 cos(gpu,cpu) = %.6f < 0.99", cPair)
+				}
+			}
+			meanCPU := sumCPU / float64(len(golden.InputIDs))
+			meanGPU := sumGPU / float64(len(golden.InputIDs))
+			if meanGPU < 0.5 || meanGPU < meanCPU-0.1 {
+				t.Errorf("mean cos(gpu,f32)=%.4f vs cpu=%.4f", meanGPU, meanCPU)
+			}
+
+			// Reset + determinism check.
+			m.ResidentForwardForTest().Reset()
+			got2 := runSeq(t, m, golden.InputIDs)
+			for i := range got {
+				if !slices.Equal(got[i], got2[i]) {
+					t.Fatalf("pos %d: reset+rerun not bit-identical", i)
+				}
+			}
+
+			if tc.name == "int4" {
+				int4Resident = got
+			}
+			if tc.cache {
+				r := m.ResidentForwardForTest().(*cudaResident)
+				if !r.cacheExperts || r.cacheSlots != 2 {
+					t.Fatalf("expected C' cache with 2 slots, got cacheExperts=%v cacheSlots=%d", r.cacheExperts, r.cacheSlots)
+				}
+				cached := 0
+				for i := range r.layers {
+					if r.layers[i].expCache != nil {
+						cached++
+					}
+				}
+				if want := m.Weights().Arch.Inkling2.PhysLayers; cached != want {
+					t.Fatalf("expected %d physical-layer expert caches, got %d", want, cached)
+				}
+				if len(int4Resident) > 0 {
+					for i := range got {
+						if !slices.Equal(got[i], int4Resident[i]) {
+							t.Fatalf("pos %d: C' cache (2 slots) not bit-identical to resident int4", i)
+						}
+					}
+				}
+			}
+		})
 	}
 }

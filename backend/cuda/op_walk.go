@@ -49,6 +49,9 @@ func (r *cudaResident) emitInputNormB(form program.NormForm, x, w Buffer, N int,
 // checkCUDALayerWalk decodes ops into Ly.walk and verifies that every sublayer's decoded norm forms, epsilons, (1 + w) offsets,
 // QK-norm, output mode, FFN form, PLE branch, and layer scalar match the buffers and kernel configuration uploaded for Ly.
 func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error {
+	if Ly.ink != nil {
+		return r.checkInkling2Walk(Ly, ops)
+	}
 	lw, err := program.DecodeLayerWalk(ops, "CUDA")
 	if err != nil {
 		return err
