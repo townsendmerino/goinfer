@@ -20,7 +20,8 @@ read, which for Qwen3-Next-80B is 6 of 41 shards (~24GB instead of 163GB).
 
     SLICE_TAG=laguna-xs2 SLICE_SRC=~/models/laguna-xs2 SLICE_LAYERS=4 \
       ~/.venv-vl/bin/python scripts/pin_slice_oracle.py
-    -> decoder/testdata/<tag>_slice_golden.json   (tracked; .json.gz with SLICE_GZIP=1)
+    -> decoder/testdata/<tag>_slice_golden.json   (tracked; .json.gz with SLICE_GZIP=1). Not for Laguna XS.2 or
+       Qwen3-Next, whose goldens refforward writes: for those this only builds the slice.
     -> decoder/testdata/<tag>-slice/              (gitignored, several GB)
 """
 import gzip
@@ -99,6 +100,10 @@ def main():
             shutil.copyfile(src, os.path.join(OUT_CKPT, fn))
     total = sum(t.numel() * t.element_size() for t in tensors.values())
     print(f"  wrote {len(tensors)} tensors, {total/1e9:.2f} GB -> {OUT_CKPT}")
+
+    if (PREFIX, TAG) in {("laguna", "xs2"), ("qwen3next", "q3next")}:
+        print("  golden: written by refforward (go:generate lines in decoder/refforward_goldens_realckpt_test.go)")
+        return
 
     from transformers import AutoModelForCausalLM
     model = AutoModelForCausalLM.from_pretrained(
