@@ -92,6 +92,10 @@ goinfer-serve -backend metal -model ~/models/qwen3.6-35b-a3b-int4.giw
   keys, for 12,251 MiB of host memory saved
   ([`measurements/mem10-2026-11/ab-registration.md`](measurements/mem10-2026-11/ab-registration.md), "Reading").
 - Off by default. The load's memory refusal names it when the pinned copy is what does not fit, and only then.
+- **Inkling 2 from its `.giw` sidecar** writes no file: the slots upload straight from the sidecar's mapping, and each filled slot's int4
+  words are put in the GPU's nibble order on the card. On Inkling-2-Mini (RTX 2070 SUPER, 38 slots) against the packed file: load 2.7 s
+  instead of 52–236 s, file-backed memory 13.9 GB instead of 28.0 GB, no 13.8 GB file on disk, and decode 12.35 against 13.12 tok/s
+  (0.94x), with the same greedy tokens. Other families still use the packed file.
 
 ```bash
 goinfer-serve -backend cuda -moe-cache-experts -moe-experts-unpinned -model ~/models/gemma-4-26B_q4_0-it.gguf

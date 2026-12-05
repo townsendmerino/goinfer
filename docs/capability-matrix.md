@@ -44,7 +44,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | DeepSeek-V2 | `deepseek_v2` | sparse +shared | none | no | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99908 |
 | DeepSeek-V3 | `deepseek_v3` | sparse +shared | none | no | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99969 |
 | Kimi K2 | `kimi_k2` | sparse +shared | none | no | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | shared-path: deepseek_v3 |
-| Ling 3.0 | `bailing_hybrid` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | experimental: tiny-oracle 100.0%/1.00000 |
+| Ling 3.0 | `bailing_hybrid` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | real-oracle 100.0%/0.99295 |
 
 ## softmax-GQA
 

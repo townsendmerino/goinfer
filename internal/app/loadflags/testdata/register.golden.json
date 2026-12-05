@@ -92,7 +92,7 @@
     },
     {
       "Name": "moe-experts-unpinned",
-      "Usage": "with -moe-cache-experts on CUDA: upload the expert slots from pageable pages of a packed-experts file written beside the model (unlinked while mapped; not on tmpfs) instead of a pinned host copy. Saves that copy's host memory (about 12 GiB on Gemma 4 26B) and is slower by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it when the pinned copy is what does not fit.",
+      "Usage": "with -moe-cache-experts on CUDA: upload the expert slots from pageable pages of a packed-experts file written beside the model (unlinked while mapped; not on tmpfs) instead of a pinned host copy. Saves that copy's host memory (about 12 GiB on Gemma 4 26B) and is slower by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it when the pinned copy is what does not fit. An Inkling 2 model loaded from its .giw sidecar uploads from the sidecar's own mapping instead and writes no file: about 0.94x the packed file's decode, with half its file-backed memory and a load of seconds.",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },
@@ -232,7 +232,7 @@
     },
     {
       "Name": "moe-experts-unpinned",
-      "Usage": "with -moe-cache-experts on CUDA: upload the expert slots from pageable pages of a packed-experts file written beside the model (unlinked while mapped; not on tmpfs) instead of a pinned host copy. Saves that copy's host memory (about 12 GiB on Gemma 4 26B) and is slower by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it when the pinned copy is what does not fit.",
+      "Usage": "with -moe-cache-experts on CUDA: upload the expert slots from pageable pages of a packed-experts file written beside the model (unlinked while mapped; not on tmpfs) instead of a pinned host copy. Saves that copy's host memory (about 12 GiB on Gemma 4 26B) and is slower by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it when the pinned copy is what does not fit. An Inkling 2 model loaded from its .giw sidecar uploads from the sidecar's own mapping instead and writes no file: about 0.94x the packed file's decode, with half its file-backed memory and a load of seconds.",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },

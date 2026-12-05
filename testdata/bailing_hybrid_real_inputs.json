@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "note": "Ling-3.0-tiny. float64 reference logits from refforward (go generate -tags realckpt -run refforward ./decoder/).",
+  "prompt": "One, two, three, four, five,",
+  "prompt_ids": [
+   5146,
+   11,
+   1307,
+   11,
+   2274,
+   11,
+   3173,
+   11,
+   4428,
+   11
+  ],
+  "continuation_text": " six, seven, eight,"
+ },
+ "key_order": [
+  "note",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation_text"
+ ],
+ "expect_continuation_ids": [
+  5039,
+  11,
+  8897,
+  11,
+  8793,
+  11
+ ]
+}

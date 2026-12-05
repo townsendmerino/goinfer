@@ -269,6 +269,12 @@ var moePTX []byte
 //go:embed testdata/router_f32.ptx
 var routerF32PTX []byte
 
+// w4permPTX: w4_nibble_permute, which rewrites an int4 expert slot filled from a .giw mapping from the canonical nibble order into the
+// one the int4 GEMVs read. See cuda/w4perm.cu.
+//
+//go:embed testdata/w4perm.ptx
+var w4permPTX []byte
+
 // gemvW4F32PTX: int4-weight GEMVs over f32 activations (gemv_w4f32, gemv_w4f32_moe, gemv_w4f32_moe_wacc) and glu_f32, for
 // a decode that does not round its activations to int8. See cuda/gemv_w4f32.cu.
 //

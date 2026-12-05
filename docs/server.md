@@ -1010,7 +1010,8 @@ to ignore.**
   pageable pages of a packed-experts file written beside the model, unlinked while mapped and never on tmpfs, instead of a pinned copy.
   It saves that copy's host memory, about 12 GiB on Gemma 4 26B, and is slower by design: measured at 0.82x decode at short context and
   0.75x at 4,096 keys (`docs/measurements/mem10-2026-11/ab-registration.md`). Off by default. The load's memory refusal names it only when the
-  pinned copy is what does not fit (`docs/bigger-than-memory.md`).
+  pinned copy is what does not fit (`docs/bigger-than-memory.md`). An Inkling 2 model loaded from its `.giw` sidecar uploads from the
+  sidecar's own mapping instead and writes no file.
 - **Prefix snapshots in host memory** (`-kv-host-bytes`). A GPU card with one KV slot loses the previous session's prompt the moment
   the next session starts, and a coding agent's sessions share almost all of their first prompt (the system prompt, the tool
   definitions, the environment). After a **cold first prefill of 2,048 ids or more**, a GPU-resident model copies the prompt's full

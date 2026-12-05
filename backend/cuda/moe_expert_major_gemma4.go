@@ -132,7 +132,11 @@ func (r *cudaResident) prefillGemma4ExpertMajorRun(ctx interface{ Err() error },
 			r.expBatch = r.expBatch[:0]
 			r.appendExpertSlot(&Ly.expGU, int(e), slotNo)
 			r.appendExpertSlot(&Ly.expDown, int(e), slotNo)
-			if ue := gpu.UploadBatch(r.expBatch); ue != nil {
+			ue := gpu.UploadBatch(r.expBatch)
+			if pe := r.permuteQueued(ue != nil); ue == nil {
+				ue = pe
+			}
+			if ue != nil {
 				c.Unadmit(slotNo, e)
 				return ue
 			}

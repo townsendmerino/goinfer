@@ -123,7 +123,7 @@
   {
    "name": "moe-experts-unpinned",
    "group": "Memory and swap safety",
-   "summary": "With `--moe-cache-experts` on CUDA, upload expert slots from a packed-experts file's pageable pages instead of a pinned host copy: about 12 GiB less host memory on Gemma 4 26B, slower by design (0.82x decode at short context, 0.75x at long). Off by default; named by the memory refusal when the copy does not fit."
+   "summary": "With `--moe-cache-experts` on CUDA, upload expert slots from pageable pages instead of a pinned host copy: a packed-experts file, or an Inkling 2 `.giw` sidecar's own mapping. About 12 GiB less host memory on Gemma 4 26B, slower by design (0.82x decode at short context, 0.75x at long). Off by default; named by the memory refusal when the copy does not fit."
   },
   {
    "name": "moe-cache-slots",

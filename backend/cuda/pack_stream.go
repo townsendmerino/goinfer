@@ -433,6 +433,9 @@ const packStackWorkers = 8
 // packWeight produces for it, at the offset packWeightStack puts it. An abort, a lost canonical payload or a malformed member is recorded as an upload
 // error and leaves the copy partly filled, which the failed build discards.
 func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
+	if r.giwExperts && r.fillFromGIW(w, h) {
+		return
+	}
 	var srcW, srcS *gpu.MappedHostBuffer
 	var err error
 	if r.unpinnedExperts {
@@ -498,6 +501,57 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 	case bad.Load():
 		r.recordUpload(fmt.Errorf("cuda: an int4 expert lost its canonical bytes between planning and upload, or its payload is the wrong size"))
 	}
+}
+
+// fillFromGIW points w's slot fills at the .giw mapping's own bytes for a planned int4 stack, instead of a packed copy, and reports
+// whether it did. Every member's canonical nibbles and f16 scales must lie in the mapping (giwOffset); otherwise w is left alone and
+// the caller packs the stack as before. The scales upload as they are (they equal PackInt4Into's f16 -> f32 -> f16 trip for every
+// value but a NaN's payload); the nibbles are permuted in VRAM after each fill (permuteSlot).
+func (r *cudaResident) fillFromGIW(w *cudaWQ, h hostW) bool {
+	if r.nE <= 0 || len(h.srcs)%r.nE != 0 || h.K%8 != 0 {
+		return false
+	}
+	mapW := make([]*gpu.MappedHostBuffer, len(h.srcs))
+	mapS := make([]*gpu.MappedHostBuffer, len(h.srcs))
+	per := len(h.srcs) / r.nE
+	for i, m := range h.srcs {
+		q4, s16, _, ok := m.Int4F16()
+		nb, ns := m.Rows()*(h.K/8)*4, m.Rows()*((h.K+31)/32)
+		if !ok || len(q4) < nb || len(s16) != ns || nb == 0 {
+			return false
+		}
+		wb, sb := q4[:nb], u16bytes(s16)
+		if _, in := r.giwOffset(wb); !in {
+			return false
+		}
+		if _, in := r.giwOffset(sb); !in {
+			return false
+		}
+		mapW[i], mapS[i] = gpu.NewPageableHostSource(wb, nil), gpu.NewPageableHostSource(sb, nil)
+	}
+	for e := range r.nE {
+		var nw, ns int
+		for i := e * per; i < (e+1)*per; i++ {
+			nw += len(mapW[i].Bytes())
+			ns += len(mapS[i].Bytes())
+		}
+		if nw != w.perExpertW*4 || ns != w.perExpertS*2 {
+			return false
+		}
+	}
+	if r.fPermute == (Pipeline{}) {
+		mod, err := r.dev.CompileLibrary(w4permPTX)
+		if err == nil {
+			r.fPermute, err = r.dev.NewComputePipeline(mod, "w4_nibble_permute")
+		}
+		if err != nil {
+			r.recordUpload(fmt.Errorf("cuda: w4perm.ptx: %w", err))
+			return true
+		}
+	}
+	w.giw = &giwStack{w: mapW, s: mapS, per: per}
+	r.giwStacks++
+	return true
 }
 
 // pageableStackSources returns two shared file mappings of wBytes and sBytes under dir, writable for packStackPinned's fill, which then makes
