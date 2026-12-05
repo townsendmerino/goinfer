@@ -27,9 +27,10 @@ const (
 	SelfTestSkipped  = "skipped"  // not run: disabled by the operator, or not applicable
 )
 
-// SelfTestResult is one backend's startup self-test.
+// SelfTestResult is one backend's startup self-test, at one weight quant for a probe that runs per quant.
 type SelfTestResult struct {
 	Backend    string
+	Quant      string // the weight quant the GPU probe ran at; "" for a result that does not depend on one (the CPU test, a skip)
 	Status     string
 	Mismatches []string      // each disagreement, as kernel: observed against allowed (detail)
 	Disabled   []string      // the kernel tiers stepped off, in order (CPU)
@@ -45,7 +46,7 @@ func (r SelfTestResult) OK() bool {
 // Summary is the one line a log or a report shows.
 func (r SelfTestResult) Summary() string {
 	var s strings.Builder
-	s.WriteString(fmt.Sprintf("%s %s (%.1f ms)", r.Backend, r.Status, float64(r.Elapsed.Microseconds())/1000))
+	s.WriteString(fmt.Sprintf("%s (%.1f ms)", strings.TrimSuffix(r.Backend+" "+r.Status+" at "+r.Quant, " at "), float64(r.Elapsed.Microseconds())/1000))
 	if len(r.Disabled) > 0 {
 		s.WriteString(", stepped down: " + strings.Join(r.Disabled, ", "))
 	}
@@ -71,7 +72,7 @@ var (
 // RecordSelfTest stores a backend's result and, if it is not a clean pass, prints one WARN line naming what mismatched. Backends call it from their own startup self-test.
 func RecordSelfTest(r SelfTestResult) {
 	selfTestMu.Lock()
-	selfTestResults[r.Backend] = r
+	selfTestResults[strings.TrimSuffix(r.Backend+"/"+r.Quant, "/")] = r // per backend and quant: a later probe at another quant must not hide a decline
 	selfTestMu.Unlock()
 	if r.Status == SelfTestRepaired || r.Status == SelfTestDeclined {
 		if msg := "WARN: self-test: " + r.Summary(); selfTestWarn != nil {
@@ -82,7 +83,7 @@ func RecordSelfTest(r SelfTestResult) {
 	}
 }
 
-// SelfTestResults returns every recorded result, sorted by backend name.
+// SelfTestResults returns every recorded result, one per backend and quant, sorted by backend name and then quant.
 func SelfTestResults() []SelfTestResult {
 	selfTestMu.Lock()
 	defer selfTestMu.Unlock()
@@ -90,7 +91,9 @@ func SelfTestResults() []SelfTestResult {
 	for _, r := range selfTestResults {
 		out = append(out, r)
 	}
-	slices.SortFunc(out, func(a, b SelfTestResult) int { return cmp.Compare(a.Backend, b.Backend) })
+	slices.SortFunc(out, func(a, b SelfTestResult) int {
+		return cmp.Or(cmp.Compare(a.Backend, b.Backend), cmp.Compare(a.Quant, b.Quant))
+	})
 	return out
 }
 

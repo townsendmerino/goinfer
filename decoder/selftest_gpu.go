@@ -128,7 +128,7 @@ func probeStandalone(backend string) SelfTestResult {
 
 func probeBackend(backend, quant string) SelfTestResult {
 	start := time.Now()
-	res := SelfTestResult{Backend: backend, Status: SelfTestPass}
+	res := SelfTestResult{Backend: backend, Quant: quant, Status: SelfTestPass}
 	ran := 0
 	var notes []string
 	worst := probeWorst{cos: 1}
