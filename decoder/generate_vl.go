@@ -212,7 +212,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
 		}
 
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		logits, err = m.prefillLogitsVLSpans(ctx, ids, spans, feats, cache, causal)
 		if err != nil {
 			g.err = err
@@ -413,7 +413,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			return
 		}
 
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		if deep != nil {
 			cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 		}

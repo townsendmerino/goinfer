@@ -75,7 +75,7 @@ func (m *Model) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []Im
 				return
 			}
 		}
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		var logits []float32
 		if bidirectional {
 			logits, err = m.prefillLogitsGemma4VLBidirectionalSpans(ctx, ids, feats, spans, cache)

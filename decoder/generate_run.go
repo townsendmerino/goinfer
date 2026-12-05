@@ -448,3 +448,12 @@ func (r *genRun) logDecodeTiming() {
 		lastDecodeSplit.qkv, lastDecodeSplit.core, lastDecodeSplit.o = qkv, aa-qkv-o, o
 	}
 }
+
+// kvReserveRows is the row hint a generation's host KV cache is made with: the prompt and its budget, capped at ceiling (or
+// the prompt, where longer) when ceiling is positive. A decode past the hint regrows the cache.
+func kvReserveRows(promptLen, maxTokens, ceiling int) int {
+	if c := max(ceiling, promptLen); ceiling > 0 && max(maxTokens, 0) > c-promptLen {
+		return c
+	}
+	return promptLen + max(maxTokens, 0)
+}

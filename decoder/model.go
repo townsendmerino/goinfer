@@ -770,7 +770,7 @@ func (m *Model) Generate(ctx context.Context, prompt []int, maxTokens int, sp Sa
 	g := &Generation{}
 	// The host KV cache is not allocated here: generateInto calls newCache only when it reaches the CPU path (never resident, or
 	// lost the resBusy race), so a resident-and-won call never pays for host KV capacity it never touches.
-	newCache := func() *KVCache { return m.NewCache(len(prompt) + maxTokens) }
+	newCache := func() *KVCache { return m.NewCache(kvReserveRows(len(prompt), maxTokens, m.kvRowCeiling())) }
 	m.runGen(ctx, out, g, nil, func(ctx context.Context) {
 		m.generateInto(ctx, out, g, nil, newCache, prompt, 0, maxTokens, sp, nil)
 	})
