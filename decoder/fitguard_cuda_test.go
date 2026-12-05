@@ -133,3 +133,75 @@ func TestGuardGIWFit_cudaResidentNeedsNoHostKV(t *testing.T) {
 		t.Errorf("CPU load at the same memory was left alone: the test would prove nothing")
 	}
 }
+
+// TestFitGuard_deviceKVRefusedNotCapped: a CUDA-resident load holds its KV in VRAM, so a smaller context frees no host memory. Just
+// below the lowest reading that admits it, the tiny model's host need (weights and the pack) is over the budget and the guard refuses
+// it with the plain refusal, no pin; from that reading up it is admitted with no pin. A host-KV load still has its context capped
+// between its admitting and full-window readings, and FitQuery's answer is Load's decision at every reading checked. The readings are
+// searched, not written in, so the test holds at every host's quantization sizes.
+func TestFitGuard_deviceKVRefusedNotCapped(t *testing.T) {
+	withFakeCUDACompiled(t)
+	const gguf = "testdata/gptoss_tiny.gguf"
+	at := func(opts Options, avail int64) (*fitCheck, int, *FitDeclineError, FitAnswer) {
+		t.Helper()
+		f := fitCheckForAt(gguf, "int4", quantInt4, opts, func() int64 { return avail })
+		pin, d := f.decide()
+		a, err := FitQueryAvailable(gguf, opts, avail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Fits != (d == nil) || a.CtxCapped != (pin > 0) || (pin > 0 && a.Ctx != pin) || (d != nil && a.Decline != d.Error()) {
+			t.Errorf("at %d: FitQuery answers Fits %v, CtxCapped %v, Ctx %d; the guard pins %d, refuses %v", avail, a.Fits, a.CtxCapped, a.Ctx, pin, d)
+		}
+		return f, pin, d, a
+	}
+	cuda := Options{Quant: "int4", Backend: "cuda"}
+	edge := lowestAdmitting(t, 1, 64<<30, admittedAt(gguf, cuda, false))
+	f, pin, d, _ := at(cuda, edge-1)
+	if !f.deviceKV || !f.known() || f.fits() {
+		t.Fatalf("VOID: want a device-KV load over its budget at %d: deviceKV %v, known %v, need %d, budget %d", edge-1, f.deviceKV, f.known(), f.need(), f.budget())
+	}
+	if pin != 0 || d == nil {
+		t.Errorf("a device-KV load over its host budget at %d: pin %d, decline %v; want refused, no pin", edge-1, pin, d)
+	}
+	for _, avail := range []int64{edge, 64 << 30} {
+		if _, pin, d, _ := at(cuda, avail); pin != 0 || d != nil {
+			t.Errorf("a device-KV load with room for the pack at %d: pin %d, decline %v; want admitted, no pin", avail, pin, d)
+		}
+	}
+	cpu := Options{Quant: "int4"}
+	full := lowestAdmitting(t, 1, 64<<30, admittedAt(gguf, cpu, true))
+	low := lowestAdmitting(t, 1, full, admittedAt(gguf, cpu, false))
+	if low >= full {
+		t.Fatalf("VOID: the host-KV load has no capped readings (admitted from %d, at its full window from %d)", low, full)
+	}
+	mid := low + (full-low)/2
+	if f, pin, d, a := at(cpu, mid); pin <= 0 || d != nil || a.KVBytes == 0 || !f.atCtx(pin).fits() {
+		t.Errorf("a host-KV load at %d (admitted from %d, full window from %d): pin %d, decline %v, KV %d; want a context cap that fits", mid, low, full, pin, d, a.KVBytes)
+	}
+}
+
+// admittedAt reports whether the guard admits the int4 load of path under opts at a reading: with no pin as well when unpinned.
+func admittedAt(path string, opts Options, unpinned bool) func(int64) bool {
+	return func(avail int64) bool {
+		pin, d := fitCheckForAt(path, "int4", quantInt4, opts, func() int64 { return avail }).decide()
+		return d == nil && (!unpinned || pin == 0)
+	}
+}
+
+// lowestAdmitting is the smallest reading in (lo, hi] at which admit holds, for an admit that is false at lo, true at hi and monotone
+// between. A fit test derives its readings from it instead of writing byte counts that hold at one host's quantization sizes only.
+func lowestAdmitting(t *testing.T, lo, hi int64, admit func(int64) bool) int64 {
+	t.Helper()
+	if admit(lo) || !admit(hi) {
+		t.Fatalf("VOID: want refused at %d and admitted at %d", lo, hi)
+	}
+	for hi-lo > 1 {
+		if mid := lo + (hi-lo)/2; admit(mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
+}
