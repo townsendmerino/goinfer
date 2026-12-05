@@ -126,8 +126,7 @@ type Model struct {
 
 	// adapters holds compute-time LoRA adapters loaded against this base, behind a pointer so *Model stays value-copyable: the
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
-	// same reason). Allocated with the Model (modelFromOptions), so the pointer is never written after construction and the
-	// mutex inside guards concurrent LoadAdapter vs UseAdapter/HasAdapter.
+	// same reason). Allocated with the Model (modelFromOptions) and never reassigned; its mutex guards LoadAdapter/UseAdapter.
 	adapters *adapterRegistry
 	seams    modelSeams // planted-defect test seams; zero in production
 }

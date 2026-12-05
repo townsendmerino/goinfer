@@ -149,13 +149,12 @@ func NewModel(w *darch.Weights, backend string) (*Model, error) {
 	return NewModelWithOptions(w, Options{Backend: backend})
 }
 
-// NewModelWithOptions is NewModel with load options: the per-model ones a .giw load through Load
-// honours — KV precision, resident context, fit, MoE expert caching, exact prefill, knobs — applied
-// the same way (modelFromOptions). Options that say how to BUILD weights do not apply to weights
-// already built, exactly as for a .giw: Quant is inert (CheckGiwQuantMatch reports an explicit one
-// that disagrees) and LoRA has no base to merge into (refuse it before calling). StreamWeights is
-// refused, not ignored: paging reads a .giw's file mapping, and in-memory weights have none. An
-// unknown backend and the resident build's refusals (RequireBackend, KV precision) are errors, as in Load.
+// NewModelWithOptions is NewModel with load options: the per-model ones a .giw load through Load honours — KV precision,
+// resident context, fit, MoE expert caching, exact prefill, knobs — applied the same way (modelFromOptions). Options that
+// say how to BUILD weights do not apply to weights already built, exactly as for a .giw: Quant is inert
+// (CheckGiwQuantMatch reports an explicit one that disagrees) and LoRA has no base to merge into (refuse it before
+// calling). StreamWeights is refused (paging reads a .giw's file mapping); so are an unknown backend and the resident
+// build's refusals (RequireBackend, KV precision), as in Load.
 func NewModelWithOptions(w *darch.Weights, opts Options) (*Model, error) {
 	opts = opts.withAutoBackend()
 	if opts.StreamWeights {
@@ -164,8 +163,7 @@ func NewModelWithOptions(w *darch.Weights, opts Options) (*Model, error) {
 	be, beErr := NewBackend(opts.Backend)
 	if be == nil {
 		return nil, beErr // an unknown backend name, refused as Load refuses it
-	}
-	if beErr != nil {
+	} else if beErr != nil {
 		logs.Warnf("%v", beErr) // webgpu/cuda requested but fell back — not fatal.
 	}
 	return modelFromOptions(w, be, opts).withBackendNames(opts.Backend, beErr).bindKnobs(opts.Knobs.values()).withResidencyOrAbort()

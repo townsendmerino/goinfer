@@ -182,27 +182,21 @@ func (c *ctxWriter) Write(p []byte) (int, error) {
 	return c.w.Write(p)
 }
 
-// LoadGGUFBytes loads a GGUF model from an in-memory slice (e.g. an inflated
-// //go:embed asset) — same result as Load on the equivalent .gguf file, but
-// nothing touches the filesystem (no temp file, no writable disk needed). raw
-// is parsed in place and only needs to live until this returns; the built
-// weights are fresh copies.
-//
-// EOS ids come from the GGUF's own tokenizer metadata (there is no directory to
-// read a generation_config.json from), matching the file path's resolution for
-// a bare .gguf. It refuses what Load refuses for a .gguf: an unknown backend, a
-// LoRA adapter, and the resident build's refusals (RequireBackend, KV precision).
+// LoadGGUFBytes loads a GGUF model from an in-memory slice (e.g. an inflated //go:embed asset) — same result as Load on
+// the equivalent .gguf file, but nothing touches the filesystem. raw is parsed in place and only needs to live until this
+// returns; the built weights are fresh copies. EOS ids come from the GGUF's own tokenizer metadata (there is no directory
+// to read a generation_config.json from), as for a bare .gguf. It refuses what Load refuses for a .gguf: an unknown
+// backend, a LoRA adapter, and the resident build's refusals (RequireBackend, KV precision).
 func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 	opts = opts.withAutoBackend()
 	be, beErr := NewBackend(opts.Backend)
 	if be == nil {
 		return nil, beErr // an unknown backend name, refused as Load refuses it
 	}
-	if opts.LoRA != "" {
-		closeBackend(be)
-		return nil, fmt.Errorf("decoder: LoRA merge needs a safetensors base, not a GGUF")
-	}
 	quant, err := parseQuant(opts.Quant)
+	if err == nil && opts.LoRA != "" {
+		err = fmt.Errorf("decoder: LoRA merge needs a safetensors base, not a GGUF")
+	}
 	if err != nil {
 		closeBackend(be)
 		return nil, err
