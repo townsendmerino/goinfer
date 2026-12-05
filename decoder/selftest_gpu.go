@@ -170,6 +170,9 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 	if err := writeSelfTestFixture(dir, name, nil); err != nil {
 		return nil, "cannot write a temp file: " + err.Error(), nil
 	}
+	if quant == "native" { // an unquantized load: the fixtures load at their own f32 precision, which Load names ""
+		quant = ""
+	}
 	gdir := dir
 	if probeGPUConfigMutator != nil { // test seam: the GPU model reads a deliberately wrong config, the CPU reference the true one
 		gdir = filepath.Join(dir, "gpu")
