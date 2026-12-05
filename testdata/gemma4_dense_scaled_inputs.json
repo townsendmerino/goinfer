@@ -1,0 +1,83 @@
+{
+ "meta": {
+  "note": "SCALED dense gemma4: hidden 1024, 12 layers (5:1 sliding/full interleave), REAL head dims (local 256 / global 512) + attention_k_eq_v on the two global layers; float64 reference from refforward. Random weights (no coherent text expected). Degenerate scaling params strengthened via a seeded separate RNG; refforward float64 is the oracle.",
+  "strengthened": {
+   "norm": 73,
+   "layer_scalar": 12
+  },
+  "config": {
+   "vocab_size": 256,
+   "hidden_size": 1024,
+   "num_hidden_layers": 12,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 256,
+   "intermediate_size": 2048,
+   "rms_norm_eps": 1e-06,
+   "tie_word_embeddings": true,
+   "max_position_embeddings": 256,
+   "sliding_window": 8,
+   "layer_types": [
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "full_attention"
+   ],
+   "hidden_activation": "gelu_pytorch_tanh",
+   "final_logit_softcapping": 30.0,
+   "hidden_size_per_layer_input": 0,
+   "rope_local_base_freq": 10000.0,
+   "rope_theta": 1000000.0,
+   "enable_moe_block": false,
+   "global_head_dim": 512,
+   "num_global_key_value_heads": 2,
+   "attention_k_eq_v": true,
+   "model_type": "gemma4_text",
+   "partial_rotary_factor": 0.0
+  },
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88,
+   3,
+   71,
+   128,
+   9,
+   250,
+   17,
+   60,
+   200
+  ]
+ },
+ "key_order": [
+  "note",
+  "strengthened",
+  "config",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  200,
+  200,
+  200,
+  200,
+  200,
+  200
+ ]
+}

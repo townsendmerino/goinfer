@@ -26,7 +26,10 @@ oracle. Weights are random ⇒ no coherent text is expected (the coherence gate 
 a real checkpoint).
 
     ~/.venv-vl/bin/python scripts/pin_gemma4_dense_scaled.py
-    -> testdata/gemma4_dense_scaled_golden.json  (+ testdata/gemma4-dense-scaled/)
+    -> testdata/gemma4-dense-scaled/
+
+This script builds the checkpoint only. The golden, testdata/gemma4_dense_scaled_golden.json, is written by refforward
+(the go:generate line in decoder/refforward_goldens_test.go), from testdata/gemma4_dense_scaled_inputs.json.
 """
 import json
 import os
@@ -36,7 +39,6 @@ from transformers import Gemma4TextConfig
 from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
 
 HERE = os.path.dirname(__file__)
-OUT = os.path.join(HERE, "..", "testdata", "gemma4_dense_scaled_golden.json")
 CKPT = os.path.join(HERE, "..", "testdata", "gemma4-dense-scaled")
 
 # 5:1 sliding/full interleave over 12 layers → two global (full) layers at indices 5 and 11.
@@ -55,8 +57,6 @@ CFG = dict(
     # TWO geometries + K=V on the global/full layers, REAL head dims (256 local / 512 global).
     global_head_dim=512, num_global_key_value_heads=2, attention_k_eq_v=True,
 )
-PROMPT = [1, 7, 42, 100, 5, 200, 13, 88, 3, 71, 128, 9, 250, 17, 60, 200]  # len 16 > sliding_window 8
-N_NEW = 6
 
 
 def strengthen(model):
@@ -80,47 +80,12 @@ def main():
     torch.manual_seed(0)
     config = Gemma4TextConfig(**CFG)
     model = Gemma4ForCausalLM(config).eval().to(torch.float32)
-    counts = strengthen(model)
+    strengthen(model)
 
-    with torch.no_grad():
-        ids = torch.tensor([PROMPT], dtype=torch.long)
-        last_logits = model(ids, use_cache=False).logits[0, -1].float().tolist()
-        cur, cont = list(PROMPT), []
-        for _ in range(N_NEW):
-            nxt = int(model(torch.tensor([cur], dtype=torch.long), use_cache=False).logits[0, -1].argmax())
-            cont.append(nxt)
-            cur.append(nxt)
-
-    cfg_out = {k: getattr(config, k) for k in CFG}
-    cfg_out.update(
-        model_type=config.model_type,
-        global_head_dim=getattr(config, "global_head_dim", config.head_dim),
-        num_global_key_value_heads=getattr(config, "num_global_key_value_heads", config.num_key_value_heads),
-        attention_k_eq_v=getattr(config, "attention_k_eq_v", False),
-        partial_rotary_factor=getattr(config, "partial_rotary_factor", 0.0),
-    )
-    golden = {
-        "note": "SCALED dense gemma4: hidden 1024, 12 layers (5:1 sliding/full interleave), "
-                "REAL head dims (local 256 / global 512) + attention_k_eq_v on the two global "
-                "layers; CPU fp32. Random weights (no coherent text expected). Degenerate "
-                "scaling params strengthened via a seeded separate RNG; HF forward is the oracle.",
-        "strengthened": counts,
-        "config": cfg_out,
-        "prompt_ids": PROMPT,
-        "argmax": int(torch.tensor(last_logits).argmax()),
-        "last_logits": last_logits,
-        "n_new": N_NEW,
-        "continuation_ids": cont,
-    }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w") as f:
-        json.dump(golden, f, indent=2)
-    print(f"wrote {OUT}")
-    print(f"  strengthened={counts}  argmax={golden['argmax']}  continuation={cont}")
 
     model.save_pretrained(CKPT, safe_serialization=True)
     print(f"saved checkpoint -> {CKPT}  (hidden={config.hidden_size}, layers={config.num_hidden_layers}, "
-          f"head_dim={config.head_dim}/{cfg_out['global_head_dim']}, k_eq_v={cfg_out['attention_k_eq_v']})")
+          f"head_dim={config.head_dim}/{getattr(config, "global_head_dim", config.head_dim)}, k_eq_v={getattr(config, "attention_k_eq_v", False)})")
 
 
 if __name__ == "__main__":
