@@ -145,6 +145,7 @@ var parityRealckptGates = []gateCheck{
 	{"olmo-hybrid-oracle", "TestOlmoHybridReal_gate"},
 	{"internlm2-real", "TestInternLM2_1_8bReal_gate"},
 	{"qwen2moe-oracle", "TestQwen2MoeReal_oracle"},
+	{"bailing-hybrid-real", "TestBailingHybridReal_gate"},
 }
 
 // Not listed here or in realckptNotRequired: cuda/qwen25vl_resident_real_test.go's
@@ -158,6 +159,7 @@ var emitGates = []gateCheck{
 	{"phi3", "TestPhi3MiniReal_gate"},
 	{"deepseek_v2", "TestDeepseekV2LiteReal_gate"},
 	{"deepseek_v3", "TestDeepseekMoonlightReal_gate"},
+	{"bailing_hybrid", "TestBailingHybridReal_gate"},
 	{"qwen3_5_moe", "TestQwen35Real_gate2FullModel"},
 	{"cohere", "TestCohereAyaReal_gate"},
 	{"cohere2", "TestCohere2R7bReal_gate"},
@@ -529,7 +531,9 @@ var neverConfirmed = map[string]string{
 // neverConfirmed would assert a decision to leave them non-blocking forever, the opposite of why they were
 // made required. So they are first-run: their failures are ITEMS until a sweep produces a value a person
 // promotes. The date is required so an entry that quietly becomes permanent is visible as one.
-var awaitingFirstConfirmation = map[string]string{}
+var awaitingFirstConfirmation = map[string]string{
+	"TestBailingHybridReal_gate": "2026-12-05: registered; passes on its own, not yet in a sweep",
+}
 
 // realckptNotRequired names a gate-shaped test in a `//go:build realckpt` file that the sweep RUNS but does
 // not require, with the reason. Every such test must be here or in parityRealckptGates;
