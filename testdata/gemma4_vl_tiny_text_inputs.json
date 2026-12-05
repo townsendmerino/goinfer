@@ -1,0 +1,85 @@
+{
+ "meta": {
+  "note": "tiny-random Gemma4ForConditionalGeneration, TEXT-ONLY forward; float64 reference from refforward. num_kv_shared_layers=2/4 (the real bug this pins); hidden_size_per_layer_input=0 (PLE-free, safetensors PLE loading is a separate undone gap). Norms/layer_scalar strengthened with a seeded separate RNG so the golden pins those paths too.",
+  "strengthened": {
+   "norm": 23,
+   "layer_scalar": 4
+  },
+  "text_config": {
+   "vocab_size": 256,
+   "hidden_size": 64,
+   "intermediate_size": 128,
+   "num_hidden_layers": 4,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 16,
+   "global_head_dim": 512,
+   "num_global_key_value_heads": 2,
+   "attention_k_eq_v": true,
+   "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+   ],
+   "sliding_window": 4,
+   "max_position_embeddings": 64,
+   "rms_norm_eps": 1e-06,
+   "rope_local_base_freq": 10000.0,
+   "rope_theta": 1000000.0,
+   "hidden_activation": "gelu_pytorch_tanh",
+   "final_logit_softcapping": 30.0,
+   "hidden_size_per_layer_input": 0,
+   "enable_moe_block": false,
+   "num_kv_shared_layers": 2,
+   "use_bidirectional_attention": null
+  },
+  "vision_config": {
+   "hidden_size": 32,
+   "intermediate_size": 64,
+   "num_hidden_layers": 2,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 4,
+   "head_dim": 8,
+   "patch_size": 4,
+   "pooling_kernel_size": 3,
+   "position_embedding_size": 16,
+   "rms_norm_eps": 1e-06,
+   "use_clipped_linears": true,
+   "rope_parameters": {
+    "rope_theta": 100.0,
+    "rope_type": "default"
+   },
+   "standardize": false
+  },
+  "prompt_ids": [
+   2,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88
+  ]
+ },
+ "key_order": [
+  "note",
+  "strengthened",
+  "text_config",
+  "vision_config",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  8,
+  12,
+  221,
+  181,
+  21,
+  215
+ ]
+}
