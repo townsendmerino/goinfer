@@ -39,9 +39,9 @@ type LoadSeams struct {
 	FusedExpertsTransp bool
 	// MambaKeepF32 keeps a quantized load's Mamba-2 projections f32.
 	MambaKeepF32 bool
-	// MLAInt8 arms int8 MLA projections on an integer-quantized load; MLAProjF32 names the projections ("q", "kva", "o")
-	// kept f32 while the rest go int8.
-	MLAInt8    bool
+	// MLAKeepF32 keeps a quantized load's MLA projections f32; MLAProjF32, when non-nil, replaces the set of single
+	// projections ("q", "kva", "o") kept f32 while the rest go int8 (empty: all three int8).
+	MLAKeepF32 bool
 	MLAProjF32 map[string]bool
 	// Row4RepackCalls, when set, counts the tensors offered to the in-RAM row4 repack.
 	Row4RepackCalls *atomic.Int64
@@ -105,18 +105,21 @@ func (h *Hooks) MambaProjInt8(q QuantMode) bool {
 	return false
 }
 
-// MLAProjInt8 reports whether MLA projections quantize to int8 under q.
+// MLAProjInt8 reports whether a load at q holds MLA projections as per-row int8: q (or the q-LoRA pair) and o do. kv-A
+// stays f32 (mlaProjF32), and so does kv-B, which the backends slice. Evidence: docs/measurements/mla-int8-2026-12-04.
 func (h *Hooks) MLAProjInt8(q QuantMode) bool {
 	switch q {
 	case QuantInt8, QuantInt8I8, QuantInt4, QuantInt4Mix, QuantQ4K:
-		return h != nil && h.MLAInt8
+		return h == nil || !h.MLAKeepF32
 	}
 	return false
 }
 
+// mlaProjF32 names the projections an int8 MLA load keeps f32: kv-A in production. With it int8, or q f32 instead, a
+// DeepSeek model misses the bar of docs/measurements/mla-int8-2026-12-04/results.md.
 func (h *Hooks) mlaProjF32() map[string]bool {
-	if h == nil {
-		return nil
+	if h == nil || h.MLAProjF32 == nil {
+		return map[string]bool{"kva": true}
 	}
 	return h.MLAProjF32
 }

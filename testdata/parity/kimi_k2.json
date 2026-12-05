@@ -12,9 +12,9 @@
     "internal/runtime/cpuengine/mla_int8.go",
     "decoder/config/config_deepseek.go"
   ],
-  "deps_hash": "sha256:def714a3419c78edd20475ccb2c71aa74c81be9c09cb9147e2b9e18ac2cd38dd",
+  "deps_hash": "sha256:d434216ea6183400f72f40d28b8cfbea84e7423720c973196f546afb41fed5cd",
   "status": "validated",
-  "validated_at": "bdd87d571",
+  "validated_at": "e3abf6f5a",
   "date": "2026-12-04",
   "reference": "rides deepseek_v3's real-model oracle (refforward float64 Moonlight-16B-A3B; int8 resident) \u2014 same forward_deepseek.go, same deps_hash. Kimi's config-delta (64 heads, 384 experts top-8, sigmoid noaux_tc routing default) is covered by TestKimi_descriptor / TestKimi_routingDefault / TestKimi_textParity (tiny golden, cosine 1.000000)",
   "machine": "linux-62gb",

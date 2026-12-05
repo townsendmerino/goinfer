@@ -41,6 +41,7 @@ func TestGGUFWeightBytes_branches(t *testing.T) {
 		{tensorCase{"blk.0.attn_q_a.weight", []int{4, 6}, mla, 24}, "deepseek2", 0},        // MLA int8: 24 * 1
 		{tensorCase{"blk.0.attn_q_a.weight", []int{4, 6}, nil, 96}, "deepseek2", 0},        // MLA f32 pinned: 24 * 4
 		{tensorCase{"blk.0.attn_kv_b.weight", []int{3, 5}, mla, 60}, "deepseek2", 0},       // kv_b stays f32 under MLAProjInt8
+		{tensorCase{"blk.0.attn_kv_a_mqa.weight", []int{3, 5}, mla, 60}, "deepseek2", 0},   // and so does kv_a
 		{tensorCase{"blk.0.ffn_gate_exps.weight", []int{4, 5, 2}, nil, 20}, "llama", 20},   // matrix 40 * 0.5, all expert
 		{tensorCase{"blk.0.ffn_gate_exps.bias", []int{3, 4}, nil, 48}, "llama", 0},         // f32 pinned, not counted as expert
 		{tensorCase{"blk.0.attn_q.weight", []int{2, 3}, kept, 7}, "llama", 0},              // Kept overrides the matrix price
@@ -129,8 +130,8 @@ func TestTensorNameClassifiers(t *testing.T) {
 			t.Errorf("F32PinnedTensorName(%q) = %v", name, got)
 		}
 	}
-	if mlaInt8TensorName("blk.0.attn_kv_b.weight") || !mlaInt8TensorName("blk.0.attn_kv_a_mqa.weight") {
-		t.Error("mlaInt8TensorName: kv_b stays f32, kv_a_mqa is int8")
+	if mlaInt8TensorName("blk.0.attn_kv_b.weight") || mlaInt8TensorName("blk.0.attn_kv_a_mqa.weight") || !mlaInt8TensorName("blk.0.attn_q_a.weight") {
+		t.Error("mlaInt8TensorName: kv_a_mqa and kv_b stay f32, q_a is int8")
 	}
 	if !embeddingTensorName("model.embed_tokens.weight") || !embeddingTensorName("output.weight") || embeddingTensorName("model.layers.0.embed_tokens.weight.bias") {
 		t.Error("embeddingTensorName")

@@ -36,7 +36,7 @@ func TestD14_mlaProjSearch(t *testing.T) {
 				continue
 			}
 			t.Run(md.arch+"/"+arm, func(t *testing.T) {
-				seams := &loadSeams{MLAInt8: true, MLAProjF32: map[string]bool{}}
+				seams := &loadSeams{MLAProjF32: map[string]bool{}}
 				for p := range strings.SplitSeq(arm, "+") {
 					if p != "all8" {
 						seams.MLAProjF32[p] = true
@@ -114,7 +114,7 @@ func TestD14_mlaSpeedAB(t *testing.T) {
 		t.Fatal(err)
 	}
 	load := func(int8MLA bool) *Model {
-		m, err := Load(ckpt, Options{Quant: "int8int8", ResidentContext: 256, seams: &loadSeams{MLAInt8: int8MLA}})
+		m, err := Load(ckpt, Options{Quant: "int8int8", ResidentContext: 256, seams: &loadSeams{MLAKeepF32: !int8MLA}})
 		if err != nil {
 			t.Fatal(err)
 		}
