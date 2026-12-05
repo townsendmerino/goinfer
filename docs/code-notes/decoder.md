@@ -17898,6 +17898,8 @@ Both the public path and the sequential path are compared with HF, so a mutation
 scripts/pin_prompt_hidden_all.py.
 ```
 
+Since 2026-12-05 the goldens are refforward's (`decoder/refforward_goldens_test.go`) and that script is gone.
+
 ## TestPromptHiddenAll_batchedMatchesSequential.bar
 
 Moved from `decoder/prompt_hidden_all_test.go` (the comment in `TestPromptHiddenAll_batchedMatchesSequential`, above the bar) on 2026-10-09.

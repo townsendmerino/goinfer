@@ -1,0 +1,1 @@
+- Tests: the Qwen3.5 hidden-state and LoRA goldens now come from refforward v0.18.0 (`refforward hidden`) instead of Hugging Face and PEFT; the bars are unchanged.
