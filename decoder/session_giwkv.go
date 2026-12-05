@@ -35,22 +35,22 @@ func (s *Session) snapshot(id string, f16ByteAsF32 bool) []byte {
 	if c.holdsStateHandled(lcSnapshot, hRefused) {
 		return nil
 	}
-	// The adapter recorded is the one the KV was built under (kvAdapter), not the one bound now: a session bound to another
-	// adapter since its last turn restores as built, and its next turn under the new one goes cold, as it does in memory.
-	// A session holding no tokens records the bound one. The adapter is recorded by its registry name, the only identity
-	// that survives a restart; a runtime without a name cannot be looked up again on load, so refuse (cold prefill).
-	built := s.kvAdapter
-	if len(s.tokens) == 0 {
-		built = c.lora
+	// The snapshot records the adapter bound now. Rows built under another adapter (kvAdapter) are not reusable under it, so
+	// such a session is written holding no rows: it restores bound, and its next turn prefills cold, as it does in memory.
+	// The adapter is recorded by its registry name, the only identity that survives a restart; a runtime without a name
+	// cannot be looked up again on load, so refuse (cold prefill).
+	kv, tokens := &c.c, s.tokens
+	if len(tokens) > 0 && s.kvAdapter != c.lora {
+		kv, tokens = &s.m.NewCache(0).c, nil
 	}
 	adapterName := ""
-	if built != nil {
-		if built.name == "" {
+	if c.lora != nil {
+		if c.lora.name == "" {
 			return nil
 		}
-		adapterName = built.name
+		adapterName = c.lora.name
 	}
-	return giwkv.Encode(&c.c, id, adapterName, s.tokens, f16ByteAsF32)
+	return giwkv.Encode(kv, id, adapterName, tokens, f16ByteAsF32)
 }
 
 // LoadSession reconstructs a *Session from a Snapshot blob, validating its KV

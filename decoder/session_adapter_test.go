@@ -137,11 +137,10 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 	})
 }
 
-// TestSession_snapshotRecordsBuiltAdapter: Snapshot records the adapter a session's KV was built under, not the one bound
-// since. A session built under the base and then bound to b restores as built under the base, so its next turn under b
-// goes cold (as the same session does in memory) instead of reusing base-projected rows. A session whose bound and built
-// adapters agree snapshots to the same bytes as when the bound adapter was recorded.
-func TestSession_snapshotRecordsBuiltAdapter(t *testing.T) {
+// TestSession_snapshotAfterRebindRestoresCold: a session built under the base and then bound to b, with no turn run under b,
+// restores bound to b and holding no rows, so its next turn, not rebound, equals a cold session's under b (as the same
+// session's does in memory). A session whose bound and built adapters agree snapshots to the same bytes as before.
+func TestSession_snapshotAfterRebindRestoresCold(t *testing.T) {
 	base, writeAdapter := loraFixture(t)
 	be, _ := NewBackend("")
 	w, err := loadWeights(base, weightLoadOpts{needCanonical: true})
@@ -201,15 +200,18 @@ func TestSession_snapshotRecordsBuiltAdapter(t *testing.T) {
 	if err := ref.UseAdapter("b"); err != nil {
 		t.Fatal(err)
 	}
-	gen(t, func() (<-chan int, *Generation) { return ref.Generate(ctx, turn2, 6, greedy) })
+	wantIDs := gen(t, func() (<-chan int, *Generation) { return ref.Generate(ctx, turn2, 6, greedy) })
 	r, err := m.LoadSession(blob, "id")
 	if err != nil {
 		t.Fatalf("LoadSession: %v", err)
 	}
-	if err := r.UseAdapter("b"); err != nil {
-		t.Fatal(err)
+	if r.cache.lora == nil || r.cache.lora.name != "b" || len(r.Tokens()) != 0 {
+		t.Fatalf("restored session: bound %v, %d tokens; want bound to b, holding none", r.cache.lora, len(r.Tokens()))
 	}
-	gen(t, func() (<-chan int, *Generation) { return r.Generate(ctx, turn2, 6, greedy) })
+	// Not rebound: the restored session's next turn runs under b, from cold.
+	if gotIDs := gen(t, func() (<-chan int, *Generation) { return r.Generate(ctx, turn2, 6, greedy) }); !slices.Equal(gotIDs, wantIDs) {
+		t.Errorf("restored session emitted %v, a cold session under b %v", gotIDs, wantIDs)
+	}
 	got, want := kv(r), kv(ref)
 	d := math.Inf(1)
 	if len(got) == len(want) {
