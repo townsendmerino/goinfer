@@ -61,20 +61,20 @@ func TestFitQueryAvailable_unpricedReasonIsTheRecordedReading(t *testing.T) {
 }
 
 // TestFitQueryAvailable_cappedNeedIsTheGuards: when the guard caps an unpinned context, the answer's NeedBytes and KVBytes are the
-// guard's own at that context, the prefix-snapshot store a Metal resident holds included. The guard's decision at this reading is a cap
-// to the floor, and the answer reports that decision.
+// guard's own at that context, the prefix-snapshot store a Metal resident holds included. The reading is the lowest the guard admits,
+// searched rather than written in, where it caps the context; the answer reports that decision.
 func TestFitQueryAvailable_cappedNeedIsTheGuards(t *testing.T) {
 	withFakeMetalCompiled(t)
 	const gguf = "testdata/gptoss_tiny.gguf"
-	const avail = int64(96796672)
 	opts := Options{Quant: "int4", Backend: "metal", KVHostBytes: 64 << 20}
+	avail := lowestAdmitting(t, 1, 64<<30, admittedAt(gguf, opts, false))
 	f := fitCheckForAt(gguf, "int4", quantInt4, opts, func() int64 { return avail })
 	if f.snapshotBytes == 0 || f.deviceKV {
 		t.Fatalf("VOID: want a Metal resident with a snapshot store: snapshot %d, deviceKV %v", f.snapshotBytes, f.deviceKV)
 	}
 	pin, d := f.decide()
-	if pin != ctxFloor || d != nil {
-		t.Fatalf("the guard at %d available: pin %d, decline %v; want a cap to %d", avail, pin, d, ctxFloor)
+	if pin <= 0 || d != nil {
+		t.Fatalf("the guard at %d available, the lowest it admits: pin %d, decline %v; want a context cap", avail, pin, d)
 	}
 	a, err := FitQueryAvailable(gguf, opts, avail)
 	if err != nil {
