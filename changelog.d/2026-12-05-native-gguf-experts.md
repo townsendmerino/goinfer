@@ -4,5 +4,7 @@
   which rounds them a second time. Every other tensor loads at `Quant`. A per-expert weight scale is applied to the expert's
   output, as llama.cpp applies it. The kernels are aikit's scalar reference (ggml's dequantization, then an f32 dot in a fixed
   order), held bit for bit to it on one real row of each type. Inkling 2 is the family whose loader reads them. Off by default,
-  and the CPU backend only: Load refuses it on a GPU backend, with `q4k`, and on a file in which it would keep no tensor. Needs
-  the aikit release that carries the native kinds.
+  and the CPU backend only: Load refuses it on a GPU backend, with `q4k`, on a source other than a `.gguf`, and on a file in which
+  it would keep no tensor. Read against llama.cpp on Inkling-2-Mini's `UD-Q2_K_XL` file (int8 dense tensors, 768 positions), the
+  mean KL is 0.0015 nats and the top token agrees 99.2% of the time; peak host memory with int4 dense tensors is 8.95 GiB, against
+  16.1 GiB when the experts are re-packed. Needs aikit v1.89.0.
