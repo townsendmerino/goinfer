@@ -1,0 +1,18 @@
+0.5B       512 plain   0.759 trace/plain 1.004 scale 1.013 idle of 16  32% unlisted idle 3.4% own swap 0,[830, 0]
+     bounds s: attention 0.05 (6%) activation 0.09 (12%) quantize 0.00 (1%) rope+norm+residual+other 0.08 (10%) | all 0.23: ceiling 0.53 s vs llama.cpp 0.5481 = 1.03x, Ollama 0.7223 = 1.36x (now 0.72, 0.95)
+     named (>=10%): ['activation 12%'] | CPU-s per pass: matmul 9.1 attn 2.1 all 12.1
+0.5B      3900 plain  10.111 trace/plain 1.001 scale 1.011 idle of 16  23% unlisted idle 7.0% own swap 0,[757, 0]
+     bounds s: attention 0.89 (9%) activation 0.61 (6%) quantize 0.01 (0%) rope+norm+residual+other 0.53 (5%) | all 2.10: ceiling 8.01 s vs llama.cpp 5.015 = 0.63x, Ollama 5.681 = 0.71x (now 0.50, 0.56)
+     named (>=10%): [] | CPU-s per pass: matmul 71.4 attn 79.6 all 157.7
+1.5B       512 plain   1.830 trace/plain 1.002 scale 1.021 idle of 16  26% unlisted idle 7.3% own swap 0,[1537, 0]
+     bounds s: attention 0.09 (5%) activation 0.18 (10%) quantize 0.01 (0%) rope+norm+residual+other 0.12 (7%) | all 0.42: ceiling 1.41 s vs llama.cpp 1.169 = 0.83x, Ollama 1.335 = 0.95x (now 0.64, 0.73)
+     named (>=10%): [] | CPU-s per pass: matmul 32.3 attn 2.5 all 36.7
+1.5B      3900 plain  19.475 trace/plain 1.003 scale 1.017 idle of 16  24% unlisted idle 4.3% own swap 0,[1705, 0]
+     bounds s: attention 2.10 (11%) activation 1.36 (7%) quantize 0.00 (0%) rope+norm+residual+other 1.00 (5%) | all 4.53: ceiling 14.94 s vs llama.cpp 10.39 = 0.70x, Ollama 11.62 = 0.78x (now 0.53, 0.60)
+     named (>=10%): [] | CPU-s per pass: matmul 251.4 attn 90.9 all 356.4
+phi3-mini  512 plain  12.210 trace/plain 1.004 scale 1.020 idle of 16  40% unlisted idle 15.3% own swap 0,[2904, 0]
+     bounds s: attention 0.10 (1%) activation 0.34 (3%) quantize 2.70 (22%) rope+norm+residual+other 1.39 (11%) | all 4.63: ceiling 7.58 s vs llama.cpp 2.784 = 0.37x, Ollama 3.826 = 0.50x (now 0.23, 0.31)
+     named (>=10%): ['matmul: quantize the activations 22%'] | CPU-s per pass: matmul 201.4 attn 8.2 all 214.6
+phi3-mini 3900 plain  72.734 trace/plain 1.001 scale 1.012 idle of 16  26% unlisted idle 10.8% own swap 0,[0, 0]
+     bounds s: attention 0.73 (1%) activation 1.41 (2%) quantize 9.70 (13%) rope+norm+residual+other 5.53 (8%) | all 17.50: ceiling 55.24 s vs llama.cpp 24.53 = 0.44x, Ollama 33.31 = 0.60x (now 0.34, 0.46)
+     named (>=10%): ['matmul: quantize the activations 13%'] | CPU-s per pass: matmul 1124.4 attn 271.8 all 1416.3
