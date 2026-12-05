@@ -151,6 +151,17 @@ func (f *fitCheck) check() mem.HostCheck {
 	return mem.NewHostCheck(l, mem.HostMachine(f.availBytes), mem.DefaultPolicy())
 }
 
+// atCtx is f priced at ctx positions instead of effCtx: what the guard prices for a load it pins to ctx. A device-KV load's host KV
+// stays 0 at every context.
+func (f *fitCheck) atCtx(ctx int) *fitCheck {
+	at := *f
+	at.effCtx = ctx
+	if !f.deviceKV {
+		at.kvBytes = f.kvAt(ctx)
+	}
+	return &at
+}
+
 // kvAt is the KV f prices at ctx positions, the one function its own figure and every re-pricing at another context read.
 func (f *fitCheck) kvAt(ctx int) int64 {
 	return kvPrice{kvF16: f.kvF16, kvI8: f.kvI8, metalKV: f.metalKV}.bytes(f.cfg, ctx)
@@ -247,6 +258,7 @@ func guardGIWFit(cfg *Config, opts Options) (pinnedCtx int, err error) {
 type giwFit struct {
 	known               bool
 	avail, budget, need int64 // need is KV + scratch + pinnedExperts at ctx
+	kv                  int64 // the host KV at ctx: 0 when it is device memory or the guard could not price
 	pinnedExperts       int64 // the page-locked host copy of the routed experts a C' expert cache builds (0 when none); the same at every ctx
 	ctx                 int   // the context priced: the pin, the model's window, or the capped one
 	pinned              bool
@@ -279,8 +291,12 @@ func decideGIWFitAt(cfg *Config, opts Options, read func() int64) giwFit {
 		PinnedExperts: giwPinnedExpertBytes(cfg, opts), SnapshotBytes: snapshotStoreBytes(cfg, opts),
 		KV: func(ctx int) int64 { return p.bytes(cfg, ctx) }},
 		mem.HostMachine(avail), mem.DefaultPolicy())
-	return giwFit{known: r.Known, avail: r.Avail, budget: r.Budget, need: r.Need, pinnedExperts: r.PinnedExperts, ctx: r.Ctx,
+	d = giwFit{known: r.Known, avail: r.Avail, budget: r.Budget, need: r.Need, pinnedExperts: r.PinnedExperts, ctx: r.Ctx,
 		pinned: r.Pinned, pinCtx: r.PinCtx, err: r.Err, note: r.Note}
+	if d.known && !p.deviceKV {
+		d.kv = p.bytes(cfg, d.ctx)
+	}
+	return d
 }
 
 // snapshotStoreBytes is the prefix-snapshot store's budget the host guards price: Options.KVHostBytes for a load whose backend goes resident (the
