@@ -76,6 +76,8 @@ type Ops struct {
 	FreeDisk         func(path string) (int64, bool)
 	GGUFShards       func(path string) ([]string, error)
 	ParseQuant       func(q string) (wbuild.QuantMode, error)
+	// AppliedScales, when set, replaces AppliedWeightScales's reading of src (a test's fixed list).
+	AppliedScales func(src string) ([]string, error)
 }
 
 type TranscodePhases struct {
@@ -161,6 +163,9 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 	}
 	CarryVerifiedMarker(ops, tmp, out)
 	_ = os.Remove(LoraSidecar(out)) // a plain bundle carries no adapter, whatever an earlier build at this path did
+	if err := writeScalesMarker(ops, in, out); err != nil {
+		return ph, err
+	}
 	return ph, nil
 }
 
@@ -496,6 +501,10 @@ func CacheFresh(ops Ops, cache, src string) bool {
 	if !CacheNewer(ops, cache, src) {
 		return false
 	}
+	if why := scalesStale(ops, cache, src); why != "" {
+		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
+		return false
+	}
 	if err := ops.SelfCheck(context.Background(), cache); err != nil {
 		logs.Warnf("stream-weights: cache %s is newer than the source but does not "+
 			"load (%v) — rebuilding", filepath.Base(cache), err)
@@ -668,4 +677,64 @@ func (o Ops) freeDisk(path string) (int64, bool) {
 		return o.FreeDisk(path)
 	}
 	return 0, false
+}
+
+// AppliedWeightScales lists the weight scales a load of the GGUF at src multiplies into its weights
+// (wbuild.AppliedWeightScales), from its header and tensor directory. A directory, or a file that is not a GGUF, has none:
+// only a GGUF load reads weight scales.
+func AppliedWeightScales(ops Ops, src string) ([]string, error) {
+	if ops.AppliedScales != nil {
+		return ops.AppliedScales(src)
+	}
+	if ops.OpenGGUFMmap == nil {
+		return nil, nil
+	}
+	if head, err := ReadHead(src, 4); err != nil || string(head) != "GGUF" {
+		return nil, nil // a directory, or not a GGUF: the load reports what it is
+	}
+	g, err := ops.OpenGGUFMmap(src)
+	if err != nil {
+		return nil, err
+	}
+	defer g.Close()
+	return wbuild.AppliedWeightScales(g)
+}
+
+// ScalesMarkerPath is the file beside a sidecar that lists the weight scales its transcode applied (AppliedWeightScales), one
+// name a line. A sidecar of a source that applies weight scales is fresh only with a marker listing exactly them: a bundle
+// built before the loader applied them holds those weights unscaled, and nothing in the bundle says so.
+func ScalesMarkerPath(cache string) string { return cache + ".wscales" }
+
+// writeScalesMarker writes cache's scales marker when the source at src applies weight scales, and removes any other.
+// It runs after the bundle is published, so a crash in between leaves a bundle without its marker, which is rebuilt.
+func writeScalesMarker(ops Ops, src, cache string) error {
+	list, err := AppliedWeightScales(ops, src)
+	if err != nil {
+		return fmt.Errorf("weight scales of %s: %w", filepath.Base(src), err)
+	}
+	if len(list) == 0 {
+		_ = os.Remove(ScalesMarkerPath(cache))
+		return nil
+	}
+	if err := os.WriteFile(ScalesMarkerPath(cache), []byte(strings.Join(list, "\n")+"\n"), 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", ScalesMarkerPath(cache), err)
+	}
+	return nil
+}
+
+// scalesStale says why cache cannot serve src's weight scales, or "" when it can: src applies none, or cache's marker lists
+// exactly the ones src applies.
+func scalesStale(ops Ops, cache, src string) string {
+	list, err := AppliedWeightScales(ops, src)
+	if err != nil {
+		return fmt.Sprintf("cannot be checked against the source's weight scales (%v)", err)
+	}
+	if len(list) == 0 {
+		return ""
+	}
+	got, err := os.ReadFile(ScalesMarkerPath(cache))
+	if err != nil || string(got) != strings.Join(list, "\n")+"\n" {
+		return fmt.Sprintf("was not built with the source's %d weight scale(s) applied", len(list))
+	}
+	return ""
 }

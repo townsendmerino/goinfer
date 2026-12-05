@@ -155,6 +155,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	hidden, hd := arch.HiddenDim, arch.HeadDim
 	w := &darch.Weights{Cfg: *cfg, Arch: arch, Layers: make([]darch.LayerWeights, arch.NumLayers)}
 	skipRow4 = skipRow4 || !RepackForDecode(sink) // every closure and family branch below takes it from here
+	sc := newGGUFScales(g)
 	native56 := q4kNative56(&h, needCanonical, sink)
 
 	// streamMat builds a [out, in] linalg.WeightMat by streaming the tensor's rows through
@@ -164,14 +165,14 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	// for a plain load; a permutation for the RoPE-permuted q/k projections).
 	streamMat := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
 		defer releaseTensor(g, name)
-		dims, into, err := GGUFScaledRowDequantizer(g, name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
 		}
 		if len(dims) != 2 || dims[0] != in || dims[1] != out {
 			return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
-		q4k := mode == QuantQ4K && !g.Has(name+".scale")
+		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
 			if wm, ok, err := q4kMat(g, name, out, in, rowSrc, native56); ok || err != nil {
 				return wm, err
@@ -192,14 +193,14 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	// allows it. See quantizeBatchedProjWM for the safety argument.
 	streamMatBatched := func(name string, out, in int, mode QuantMode, rowSrc func(r int) int) (linalg.WeightMat, error) {
 		defer releaseTensor(g, name)
-		dims, into, err := GGUFScaledRowDequantizer(g, name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
 		}
 		if len(dims) != 2 || dims[0] != in || dims[1] != out {
 			return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d]", name, dims, in, out)
 		}
-		q4k := mode == QuantQ4K && !g.Has(name+".scale")
+		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
 			if wm, ok, err := q4kMat(g, name, out, in, rowSrc, native56); ok || err != nil {
 				return wm, err
@@ -227,7 +228,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	// needCanonical is false and int4 mode applies; see that function.
 	embMatAt := func(name string, out, in int, q QuantMode) (linalg.WeightMat, error) {
 		defer releaseTensor(g, name)
-		dims, into, err := GGUFScaledRowDequantizer(g, name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
 		}
@@ -247,7 +248,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 			return err
 		}
 		defer releaseTensor(g, name)
-		dims, into, err := GGUFScaledRowDequantizer(g, name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return err
 		}
@@ -326,7 +327,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	// row-major slice — and returns one quantized linalg.WeightMat per expert.
 	stackedExperts := func(name string, out, in, nExpert int) ([]linalg.WeightMat, error) {
 		defer releaseTensor(g, name)
-		dims, into, err := GGUFScaledRowDequantizer(g, name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return nil, err
 		}
@@ -360,7 +361,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	// attn_qkv (q‖k‖v) and ffn_up (gate‖up), split without a whole-tensor f32 buffer.
 	fusedSplit := func(name string, outTotal, in, rowStart, rows int) (linalg.WeightMat, error) {
 		defer releaseTensor(g, name)
-		dims, into, err := g.RowDequantizer(name)
+		dims, into, err := scaledRowDequantizer(sc, name)
 		if err != nil {
 			return linalg.WeightMat{}, err
 		}
@@ -369,7 +370,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 		}
 		mode := MatmulQuant(quant, name)
 		rowSrc := func(r int) int { return (rowStart + r) * in }
-		q4k := mode == QuantQ4K
+		q4k := mode == QuantQ4K && !sc.has(name)
 		if q4k {
 			if wm, ok, err := q4kMat(g, name, rows, in, rowSrc, native56); ok || err != nil {
 				return wm, err
@@ -405,7 +406,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 		if err = embMat(&w.LMHead, "output.weight", cfg.VocabSize, hidden); err != nil {
 			return nil, err
 		}
-		if quant == QuantQ4K && sink == nil {
+		if quant == QuantQ4K && sink == nil && !sc.has("output.weight") { // a native K-quant head would skip the scale
 			w.NoteKQuant(g, "output.weight", w.LMHead, hidden, func(r int) int { return r * hidden })
 		}
 		arch.TiedLMHead = false
@@ -428,47 +429,20 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *embed
 	}
 
 	b := &ggufBuild{arch: arch, g: g, w: w, quant: quant, needCanonical: needCanonical, skipRow4: skipRow4, sink: sink, abort: abort, h: h,
-		hidden: hidden, streamMat: streamMat, mat: mat, vec: vec, vnorm: vnorm, stackedExperts: stackedExperts, hd: hd, permMat: permMat, cfg: cfg, embInto: embInto, id: id, fusedSplit: fusedSplit}
+		hidden: hidden, streamMat: streamMat, mat: mat, vec: vec, vnorm: vnorm, stackedExperts: stackedExperts, hd: hd, permMat: permMat, cfg: cfg, embInto: embInto, id: id, fusedSplit: fusedSplit, scales: sc}
 
-	return b.loadFamily()
+	return b.load()
 }
 
-// releaseTensor drops a converted tensor's pages, and its `.scale` companion's, from the mapping (GGUFFile.ReleaseTensors),
+// releaseTensor drops a converted tensor's pages, and its `.scale` companion's (either name, scaleNames), from the mapping (GGUFFile.ReleaseTensors),
 // so a build does not hold the whole source resident beside the weights built from it. Every builder that reads a tensor
 // releases it (TestWbuild_everyTensorReadReleases); the fit guard prices the source on that basis (ggufInFlightSourceBytes).
 // Advisory: a later read re-faults the same bytes.
 func releaseTensor(g *embed.GGUFFile, name string) {
-	_ = g.ReleaseTensors(name)            //nolint:errcheck // advisory; the name was just read
-	_ = g.ReleaseTensors(name + ".scale") //nolint:errcheck // absent on most tensors
-}
-
-// GGUFScaledRowDequantizer wraps g.RowDequantizer(name) and, when a companion `<name>.scale` tensor is present (llama.cpp
-// PR #21445's GGUF NVFP4 per-tensor F32 [1] multiplier), scales each dequantized row in place before quantization.
-func GGUFScaledRowDequantizer(g *embed.GGUFFile, name string) ([]int, func(offset int, dst []float32) error, error) {
-	dims, into, err := g.RowDequantizer(name)
-	if err != nil || !g.Has(name+".scale") {
-		return dims, into, err
+	_ = g.ReleaseTensors(name) //nolint:errcheck // advisory; the name was just read
+	for _, s := range scaleNames(name) {
+		_ = g.ReleaseTensors(s) //nolint:errcheck // absent on most tensors
 	}
-	sDims, sData, sErr := g.Tensor(name + ".scale")
-	if sErr != nil {
-		return nil, nil, fmt.Errorf("decoder(gguf): %q: %w", name+".scale", sErr)
-	}
-	if len(sDims) != 1 || sDims[0] != 1 || len(sData) != 1 {
-		return nil, nil, fmt.Errorf("decoder(gguf): %q dims %v, want [1]", name+".scale", sDims)
-	}
-	scale := sData[0]
-	if scale == 1 {
-		return dims, into, nil
-	}
-	return dims, func(offset int, dst []float32) error {
-		if err := into(offset, dst); err != nil {
-			return err
-		}
-		for i := range dst {
-			dst[i] *= scale
-		}
-		return nil
-	}, nil
 }
 
 // GGUFQKPermuted reports whether llama.cpp's GGUF conversion permuted this architecture's q/k weights (and their per-row

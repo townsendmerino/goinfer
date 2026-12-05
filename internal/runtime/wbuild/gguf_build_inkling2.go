@@ -83,7 +83,7 @@ func (b *ggufBuild) inkling2Layer(l *darch.LayerWeights, i int) error {
 // and the next inter the up projection, as one Gate and one Up WeightMat per expert.
 func (b *ggufBuild) splitGateUpExperts(name string, inter, in, nExpert int) (gate, up []linalg.WeightMat, err error) {
 	defer b.release(name)
-	dims, into, err := GGUFScaledRowDequantizer(b.g, name)
+	dims, into, err := scaledRowDequantizer(b.scales, name)
 	if err != nil {
 		return nil, nil, err
 	}
