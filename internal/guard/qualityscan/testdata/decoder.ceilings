@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19586 -- lowered by two: the n-gram claim takes tryClaimResident, net of the prefill reference listing its source with go list -deps and refusing an empty list
+lines 19587 -- lowered by one: the n-gram claim takes tryClaimResident, net of the prefill reference listing its source with go list -deps and the self-test probing an unquantized load
 model_methods 339 -- raised by one: Model.checkPromptIDs, the prompt-id bound every generate entry point checks before a forward
-model_knot_lines 7749 -- lowered by fifteen: genNgramInto claims through tryClaimResident and makes its CPU cache in one place
+model_knot_lines 7750 -- lowered by fourteen: genNgramInto claims through tryClaimResident and makes its CPU cache in one place, net of the self-test probing an unquantized load
