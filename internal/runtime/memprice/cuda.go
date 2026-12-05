@@ -41,8 +41,8 @@ func CUDAF16Delivered(f darch.KVFacts) bool {
 
 // CUDAF16AutoCleared reports whether --kv auto puts a delivered model on f16 KV on CUDA.
 //
-// inkling2_loop is cleared by an owner decision (2026-12-05) made over its quality gate's FAIL, for the expert-cache slots the
-// halved KV buys; docs/kv-precision-matrix.md § "Measured cost of the lossy cells" has the reading. It is keyed on the family
+// inkling2_loop is cleared by an owner decision made over its quality gate's FAIL, for the expert-cache slots the halved KV buys;
+// docs/kv-precision-matrix.md § "Measured cost of the lossy cells" has the decision and the reading. It is keyed on the family
 // that was measured: inkling2 is not cleared.
 func CUDAF16AutoCleared(f darch.KVFacts) bool {
 	if f.Family == "inkling2_loop" {
