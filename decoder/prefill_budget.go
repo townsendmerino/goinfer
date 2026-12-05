@@ -3,6 +3,7 @@ package decoder
 import (
 	"errors"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -88,13 +89,16 @@ func (m *Model) AdmitPrefillMemoryShare(promptTokens, maxTokens int, residentPat
 	}
 
 	cfg := m.Config()
-	positions := promptTokens + maxTokens
+	positions := promptTokens
+	if maxTokens > 0 {
+		positions += min(maxTokens, math.MaxInt-max(promptTokens, 0)) // saturates rather than wrapping negative
+	}
 	// A request on the stateless GPU-resident path (internal/serveapp's residentPath: false for vision and adapter requests, which
 	// stay on the CPU/staged session path and need this term) never allocates the host KV priced here: generateInto allocates one
 	// lazily, only on the CPU fallback. Pricing it anyway could reject a request an 8 GB CUDA box would have served entirely in VRAM.
 	var kv int64
 	if !(residentPath && m.ResidentActive()) {
-		kv = estimateKVBytes(cfg, positions, m.hostKVF16(), m.kvI8)
+		kv = requestKVBytes(cfg, positions, m.hostKVF16(), m.kvI8)
 	}
 	// A resident that splits its prefill into blocks is priced at its own figure for one block; every other request at
 	// the batched CPU sweep's figure over the whole prompt.
@@ -111,6 +115,18 @@ func (m *Model) AdmitPrefillMemoryShare(promptTokens, maxTokens int, residentPat
 	}
 	return errors.New(msg)
 }
+
+// requestKVBytes is estimateKVBytes for a request's positions, saturated at maxRequestKVBytes where the product would overflow: no
+// context's KV costs more than twice one position's price per position (a ring layer at one position already holds its window).
+func requestKVBytes(cfg *Config, positions int, kvF16, kvI8 bool) int64 {
+	if one := estimateKVBytes(cfg, 1, kvF16, kvI8); one > 0 && int64(positions) > maxRequestKVBytes/(2*one) {
+		return maxRequestKVBytes
+	}
+	return estimateKVBytes(cfg, positions, kvF16, kvI8)
+}
+
+// maxRequestKVBytes is the most requestKVBytes prices, leaving room beside it for the scratch term so their sum cannot wrap.
+const maxRequestKVBytes = math.MaxInt64 / 2
 
 // FitBudgetSummary reports the numbers the load banner states: the context KV is priced at (what the load-time guard actually
 // used: the pin, the auto-pinned cap, or the model's own maximum), KV bytes at that context, the resident weight bytes, and the
