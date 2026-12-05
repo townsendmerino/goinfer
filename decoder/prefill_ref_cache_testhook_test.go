@@ -5,6 +5,7 @@ package decoder
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -218,5 +219,30 @@ func TestPrefillRefCurrent_refusesStaleReferences(t *testing.T) {
 	}
 	if err := PrefillRefCurrentForTest(bare, ck, ids); err == nil {
 		t.Fatal("a reference with no sidecar was accepted")
+	}
+}
+
+// TestPrefillRefSource_coversTheCPUForward: the reference key's source set is decoder's in-module dependency closure, so a change to
+// the CPU forward (internal/runtime/cpuengine), the arch descriptor or rope misses the cache instead of scoring a gate against stale logits.
+func TestPrefillRefSource_coversTheCPUForward(t *testing.T) {
+	root, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := prefillRefSourceFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			t.Errorf("%s: a test file is in the source set", f)
+		}
+		have[filepath.ToSlash(filepath.Dir(f))] = true
+	}
+	for _, dir := range []string{"decoder", "decoder/arch", "internal/runtime/cpuengine", "internal/runtime/rope", "internal/runtime/sampling"} {
+		if !have[dir] {
+			t.Errorf("%s is not in the prefill-reference source set", dir)
+		}
 	}
 }
