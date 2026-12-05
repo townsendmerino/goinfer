@@ -123,9 +123,9 @@ func prefillRefSourceSHA256() (string, error) {
 	return refSourceHash, refSourceErr
 }
 
-// prefillRefSourceFiles is every non-test .go file, relative to root, of decoder and of each package under root it depends on (go list -deps).
+// prefillRefSourceFiles is every non-test .go file under root that decoder compiles from on this GOOS/GOARCH with the goinfer_testhooks tag this file is built under (go list -deps): the key carries GOARCH.
 func prefillRefSourceFiles(root string) (files []string, err error) {
-	cmd := exec.Command("go", "list", "-deps", "-f", "{{range .GoFiles}}{{$.Dir}}/{{.}}\n{{end}}", "./decoder")
+	cmd := exec.Command("go", "list", "-deps", "-tags", "goinfer_testhooks", "-f", "{{range .GoFiles}}{{$.Dir}}/{{.}}\n{{end}}", "./decoder")
 	cmd.Dir = root
 	out, err := cmd.Output()
 	for p := range strings.FieldsSeq(string(out)) {
