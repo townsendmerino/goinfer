@@ -1,0 +1,19 @@
+arms ABBAABBA
+q4k_gateup/M32/w1        A    12.3 B    92.5 GMAC/s   7.54x  pairs 7.50-7.56
+w8a8g32_qkv/M32/w1       A    16.8 B   136.8 GMAC/s   8.12x  pairs 8.06-8.17
+q4k_gateup/M32/w8        A    71.0 B   515.2 GMAC/s   7.26x  pairs 6.93-8.30
+w8a8g32_qkv/M32/w8       A    99.7 B   673.1 GMAC/s   6.75x  pairs 6.64-6.85
+q4k_gateup/M512/w1       A    12.2 B    91.5 GMAC/s   7.47x  pairs 7.36-7.52  KILL LINE 2.0: survives
+w8a8g32_qkv/M512/w1      A    15.9 B   136.8 GMAC/s   8.60x  pairs 8.55-8.67  KILL LINE 2.0: survives
+q4k_gateup/M512/w8       A    71.0 B   512.5 GMAC/s   7.22x  pairs 6.99-7.53
+w8a8g32_qkv/M512/w8      A    96.3 B   752.0 GMAC/s   7.81x  pairs 7.61-7.92
+k512   ttft@512 ms        n=10 A   24757.7 B    4331.7  A/B median 5.745 (5.574-5.824)  B lower in 10/10
+k512   decode@512 ms      n=10 A      85.0 B      80.4  A/B median 1.001 (0.869-1.147)  B lower in 5/10
+k512   ttft@128 ms        n=10 A    6053.6 B    1024.8  A/B median 5.916 (5.593-6.154)  B lower in 10/10
+k512   decode@128 ms      n=10 A      76.2 B      72.2  A/B median 0.999 (0.870-1.150)  B lower in 4/10
+k3900  ttft@3900 ms       n=2 A  215547.6 B   57223.8  A/B median 3.767 (3.760-3.773)  B lower in 2/2
+k3900  decode@3900 ms     n=2 A     180.8 B     227.6  A/B median 0.808 (0.702-0.914)  B lower in 0/2
+k512   max RSS MiB        n=10 A    4986.8 B    4986.4  A/B median 1.000 (0.832-1.001)  B lower in 6/10
+k512   footprint MiB      n=10 A    3186.4 B    3270.9  A/B median 0.973 (0.965-0.995)  B lower in 0/10
+k3900  max RSS MiB        n=2 A    6065.4 B    5979.4  A/B median 1.015 (1.004-1.025)  B lower in 2/2
+k3900  footprint MiB      n=2 A    6031.3 B    6022.8  A/B median 1.001 (1.000-1.002)  B lower in 2/2

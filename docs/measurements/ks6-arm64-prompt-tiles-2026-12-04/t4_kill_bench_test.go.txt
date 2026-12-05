@@ -1,0 +1,43 @@
+package linalg
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"testing"
+)
+
+// BenchmarkT4Kill is KS6 T4's registered kill arm: phi3-mini's gate+up as Q4_K and its q/k/v as per-32 int8, at M = 32 and 512.
+func BenchmarkT4Kill(b *testing.B) {
+	r := rand.New(rand.NewPCG(105, 106))
+	const K = 3072
+	raw := q4kTestRows(r, 16384, K, false)
+	bQ, bS := make([]int8, 9216*K), make([]float32, 9216)
+	for i := range bQ {
+		bQ[i] = int8(r.IntN(255) - 127)
+	}
+	for i := range bS {
+		bS[i] = 0.01
+	}
+	for _, M := range []int{32, 512} {
+		a := make([]float32, M*K)
+		for i := range a {
+			a[i] = float32(r.NormFloat64())
+		}
+		dst := make([]float32, M*16384)
+		for _, w := range []int{1, 8} {
+			ws := new(Workspace)
+			ws.SetWorkers(w)
+			cell := func(name string, N int, f func()) {
+				b.Run(fmt.Sprintf("%s/M%d/w%d", name, M, w), func(b *testing.B) {
+					f()
+					for b.Loop() {
+						f()
+					}
+					b.ReportMetric(float64(M*K*N)*float64(b.N)/float64(b.Elapsed().Nanoseconds()), "GMAC/s")
+				})
+			}
+			cell("q4k_gateup", 16384, func() { matmulQ4K(ws, a, raw, dst, M, K, 16384) })
+			cell("w8a8g32_qkv", 9216, func() { matmulW8A8Grouped(ws, 32, a, bQ, bS, dst[:M*9216], M, K, 9216) })
+		}
+	}
+}

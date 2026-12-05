@@ -1,0 +1,80 @@
+GATE kill-1-A 21:29:31 PASS busy=6.9% waited=3s ac=True thermwarn=False loadavg={ 2.05 1.94 1.81 }
+KILL 1 A 21:29:31
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	 131616479 ns/op	        12.24 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	  53748854 ns/op	        16.86 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	  21884458 ns/op	        73.60 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   9076146 ns/op	        99.82 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	2108205125 ns/op	        12.22 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 912074896 ns/op	        15.89 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	 377917125 ns/op	        68.19 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	 146482021 ns/op	        98.96 GMAC/s
+GATE kill-2-B 21:29:46 PASS busy=7.3% waited=3s ac=True thermwarn=False loadavg={ 1.87 1.91 1.80 }
+KILL 2 B 21:29:46
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	  17555333 ns/op	        91.74 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	   6622896 ns/op	       136.8 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	   3106479 ns/op	       518.5 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   1349104 ns/op	       671.5 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	 286570084 ns/op	        89.92 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 105509667 ns/op	       137.4 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	  50167542 ns/op	       513.7 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	  19257584 ns/op	       752.7 GMAC/s
+GATE kill-3-B 21:29:52 PASS busy=8.7% waited=3s ac=True thermwarn=False loadavg={ 1.80 1.89 1.79 }
+KILL 3 B 21:29:52
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	  17417980 ns/op	        92.47 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	   6669479 ns/op	       135.8 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	   3134270 ns/op	       513.9 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   1342833 ns/op	       674.7 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	 279883479 ns/op	        92.07 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 106530166 ns/op	       136.1 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	  50738667 ns/op	       507.9 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	  19290667 ns/op	       751.4 GMAC/s
+GATE kill-4-A 21:30:05 PASS busy=6.3% waited=12s ac=True thermwarn=False loadavg={ 1.92 1.91 1.80 }
+KILL 4 A 21:30:05
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	 131304917 ns/op	        12.27 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	  53783958 ns/op	        16.84 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	  26012666 ns/op	        61.92 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   9022084 ns/op	       100.4 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	2104187646 ns/op	        12.25 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 911699604 ns/op	        15.90 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	 356350812 ns/op	        72.32 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	 152765562 ns/op	        94.89 GMAC/s
+GATE kill-5-A 21:30:20 PASS busy=5.8% waited=3s ac=True thermwarn=False loadavg={ 1.87 1.90 1.80 }
+KILL 5 A 21:30:20
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	 131250354 ns/op	        12.27 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	  53801625 ns/op	        16.84 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	  22169916 ns/op	        72.65 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   9189562 ns/op	        98.59 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	2104856188 ns/op	        12.24 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 913581916 ns/op	        15.87 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	 352423062 ns/op	        73.12 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	 153662396 ns/op	        94.33 GMAC/s
+GATE kill-6-B 21:30:35 PASS busy=5.3% waited=3s ac=True thermwarn=False loadavg={ 1.81 1.89 1.79 }
+KILL 6 B 21:30:35
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	  17354646 ns/op	        92.81 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	   6628854 ns/op	       136.7 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	   3199062 ns/op	       503.5 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   1384292 ns/op	       654.5 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	 281084834 ns/op	        91.68 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 105332646 ns/op	       137.6 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	  50394188 ns/op	       511.4 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	  19415688 ns/op	       746.6 GMAC/s
+GATE kill-7-B 21:30:40 PASS busy=5.2% waited=3s ac=True thermwarn=False loadavg={ 1.66 1.85 1.78 }
+KILL 7 B 21:30:40
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	  17390562 ns/op	        92.61 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	   6605250 ns/op	       137.2 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	   3117729 ns/op	       516.6 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   1328354 ns/op	       682.0 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	 282298375 ns/op	        91.29 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 106543896 ns/op	       136.1 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	  50074666 ns/op	       514.6 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	  19017208 ns/op	       762.2 GMAC/s
+GATE kill-8-A 21:30:45 PASS busy=8.6% waited=3s ac=True thermwarn=False loadavg={ 1.61 1.84 1.78 }
+KILL 8 A 21:30:45
+BenchmarkT4Kill/q4k_gateup/M32/w1-8         	       2	 130956334 ns/op	        12.30 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w1-8        	       2	  53952416 ns/op	        16.79 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M32/w8-8         	       2	  23224834 ns/op	        69.35 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M32/w8-8        	       2	   9093834 ns/op	        99.62 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w1-8        	       2	2103210021 ns/op	        12.25 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w1-8       	       2	 910430812 ns/op	        15.92 GMAC/s
+BenchmarkT4Kill/q4k_gateup/M512/w8-8        	       2	 369771750 ns/op	        69.69 GMAC/s
+BenchmarkT4Kill/w8a8g32_qkv/M512/w8-8       	       2	 148294250 ns/op	        97.75 GMAC/s
