@@ -498,6 +498,10 @@ func Load(dir string, opts Options) (*Model, error) {
 	}
 
 	// A prequant bundle (.giw) aliases its weights straight out of the file (loadGIW).
+	if err := checkNativeExpertsLoad(dir, opts); err != nil {
+		closeBackend(be)
+		return nil, err
+	}
 	if strings.HasSuffix(dir, ".giw") {
 		return loadGIW(dir, opts, be, beErr, ctxFromCaller)
 	}
@@ -510,10 +514,6 @@ func Load(dir string, opts Options) (*Model, error) {
 		return nil, err
 	}
 	if err := checkHalf16Load(quant, dir, opts.Backend); err != nil {
-		closeBackend(be)
-		return nil, err
-	}
-	if err := checkNativeExpertsLoad(opts, quant); err != nil {
 		closeBackend(be)
 		return nil, err
 	}

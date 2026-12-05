@@ -245,8 +245,8 @@ func TestNativeExperts_tinyInkling2(t *testing.T) {
 	}
 }
 
-// TestNativeExperts_refusals: Load refuses NativeExperts off the CPU backend, with q4k, and on a file in which it would
-// build no native tensor (it is never inert).
+// TestNativeExperts_refusals: Load refuses NativeExperts off the CPU backend, with q4k, on a .giw or safetensors source,
+// and on a file in which it would build no native tensor (it is never inert).
 func TestNativeExperts_refusals(t *testing.T) {
 	path := nativeTinyGGUF(t)
 	for _, c := range []struct {
@@ -257,6 +257,8 @@ func TestNativeExperts_refusals(t *testing.T) {
 		{"cuda", path, Options{Quant: "int8", DirectLoad: true, NativeExperts: true, Backend: "cuda"}, "cpu backend only"},
 		{"q4k", path, Options{Quant: "q4k", DirectLoad: true, NativeExperts: true}, "q4k"},
 		{"no native tensor", inkling2TinyDir + "/inkling2-loop-tiny.gguf", Options{Quant: "f32", DirectLoad: true, NativeExperts: true}, "no expert tensor"},
+		{"giw", filepath.Join(t.TempDir(), "absent.giw"), Options{Quant: "int8", NativeExperts: true}, "needs a .gguf"},
+		{"safetensors", "../testdata/phi3-tiny", Options{Quant: "int8", DirectLoad: true, NativeExperts: true}, "needs a .gguf"},
 	} {
 		m, err := Load(c.path, c.opts)
 		if err == nil {
