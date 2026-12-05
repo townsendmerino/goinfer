@@ -41,3 +41,20 @@ minimum, so o is not what sets it. No bar is moved.
 Same prompts, tokens, metrics, rule and stopping as above, for two more arms: q kept f32, and kv-A kept f32. Each also
 runs both family gates; I8M-G4 already reads 30/32 (q f32) and 29/32 (kv-A f32). The harness now also prints every
 position whose cosine is below 0.99.
+
+## Results: q f32 and kv-A f32 (same day, same box; CPU boost was off, which these numeric readings do not depend on)
+
+| arm | model | family gate: cosine, continuation | prompt set: min cosine | top-token agreement | clear positions | resident bytes |
+|---|---|---|---|---|---|---|
+| q f32 | V2-Lite | 0.998750, exact | 0.993414 | 234/240 | **191/192** | 16,430,936,320 |
+| q f32 | Moonlight | 0.999721, exact | 0.996000 | 234/240 | 208/208 | 16,685,061,376 |
+| kv-A f32 | V2-Lite | 0.999084, exact | 0.991133 | 233/240 | 192/192 | 16,017,149,440 |
+| kv-A f32 | Moonlight | 0.999685, exact | 0.996829 | 234/240 | 208/208 | 16,271,274,496 |
+
+I8M-G4: q f32 30/32; kv-A f32 29/32 (cosine 0.994850). q f32 misses one clear position (V2-Lite, top-two gap 0.78).
+
+**Verdict: kv-A f32 is the only acceptable arm, and ships.** An int8 MLA load keeps kv-A and kv-B f32 and holds q (or the
+q-LoRA pair) and o as int8. Against all-f32 MLA that is 848 MB less resident on either model; all int8 would be 944 MB.
+No mechanism is known for which projection sets the minimum cosine. Not measured: CPU decode speed with this set, GPU
+backends on a real checkpoint, and Bailing (`bailing_hybrid`), whose MLA layers take the same default and which has no
+real-checkpoint gate.
