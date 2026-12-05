@@ -9,7 +9,7 @@ cross-compile it like anything else. No Python, no llama.cpp, no C toolchain, no
 - **Output your types guarantee** — constrain generation to a Go struct or a JSON Schema; an
   invalid token is unreachable, not retried.
 - **One static binary** — and, if you want, the model baked into it.
-- **45 model families**, each behind a HuggingFace logit-parity gate.
+- **45 model families**, each behind a [logit-parity gate](docs/what-parity-gated-means.md) against a reference forward.
 - **CPU, CUDA and Metal**, cgo-free; **WebGPU** as an opt-in cgo build.
 - **Runs offline** — no telemetry, no update check, no account. The one thing that reaches the network is fetching a
   model when you ask for one, from HuggingFace: `pull`, an `hf:` or `demo:` model reference, or the web UI's search and
@@ -373,7 +373,8 @@ in-process. Longer form: [docs/positioning.md](docs/positioning.md).
   (Mamba-2), latent-KV (MLA) — plus dense and sparse-MoE.
 - **Loaders** — GGUF, safetensors, GPTQ, AWQ, and prequantized [`.giw` bundles](docs/giw-bundles.md).
 - **Quantization** — f32, int8, int8int8, int4 (W4A8) and int4mix, with a
-  [HuggingFace logit-parity gate per family](docs/what-parity-gated-means.md). A parity run proves
+  [logit-parity gate per family](docs/what-parity-gated-means.md) against a reference forward (HuggingFace
+  `transformers` or [refforward](https://github.com/townsendmerino/refforward)). A parity run proves
   what its fixtures cover, and a missing fixture skips rather than fails, so quote a run's counts
   (`28 ran / 20 skipped / 0 failed`): see `docs/parity-coverage-policy.md`.
 - **GPU** — CUDA and Metal are cgo-free: at runtime they open the vendor's own driver API
