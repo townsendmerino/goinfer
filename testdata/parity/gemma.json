@@ -13,9 +13,9 @@
   ],
   "deps_hash": "sha256:c500fcf789fd4c4d49570b6dc909a743571983a050776e5bd436a987b2e76563",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 eager (gemma-2b-it; codegemma-2b and the Q8_0 GGUFs also checked)",
+  "validated_at": "9369452a6",
+  "date": "2026-12-05",
+  "reference": "refforward float64 (gemma-2b-it; codegemma-2b and the Q8_0 GGUFs also checked)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

@@ -1,0 +1,41 @@
+{
+ "meta": {
+  "note": "codegemma-2b (gemma). float64 reference logits from refforward v0.17.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "name": "codegemma-2b",
+  "model_type": "gemma",
+  "prompt": "def fibonacci(n):\n    ",
+  "prompt_ids": [
+   2,
+   1293,
+   182499,
+   235278,
+   235254,
+   1245,
+   108,
+   141
+  ],
+  "continuation": "if n <= 1:\n        "
+ },
+ "key_order": [
+  "note",
+  "name",
+  "model_type",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation"
+ ],
+ "expect_continuation_ids": [
+  648,
+  552,
+  5718,
+  235248,
+  235274,
+  235292,
+  108,
+  145
+ ]
+}
