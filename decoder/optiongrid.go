@@ -154,6 +154,18 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathResidentDecode:  ogDeclinedAt("int8BufOn", "TestOptionPathMetal_embedInt4Declines"),
 		pathResidentPrefill: ogDeclinedAt("int8BufOn", "TestOptionPathMetal_embedInt4Declines"),
 	}, ogUntestedCell()),
+	"NativeExperts": func() map[ogPath]ogCell {
+		na := ogNACell("Inkling 2, the one family whose loader builds native experts, does not take this path (TestNativeExperts_tinyInkling2 asserts it)")
+		return map[ogPath]ogCell{
+			pathCPUDecode:        ogTestedBy("TestNativeExperts_tinyInkling2"),
+			pathCPUBatchPrefill:  na,
+			pathCPUBatchDecode:   na,
+			pathSpecVerify:       na,
+			pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
+			pathResidentDecode:   ogDeclinedAt("checkNativeExpertsLoad", "TestNativeExperts_refusals"),
+			pathResidentPrefill:  ogDeclinedAt("checkNativeExpertsLoad", "TestNativeExperts_refusals"),
+		}
+	}(),
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{
 		pathCPUDecode: ogTestedBy("TestActQuantGroup_perModel"),
 		// Tested on CUDA and WebGPU, the residents with per-group activation scales (WebGPU's twin:

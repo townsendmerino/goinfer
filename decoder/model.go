@@ -513,6 +513,10 @@ func Load(dir string, opts Options) (*Model, error) {
 		closeBackend(be)
 		return nil, err
 	}
+	if err := checkNativeExpertsLoad(opts, quant); err != nil {
+		closeBackend(be)
+		return nil, err
+	}
 
 	// Optional LoRA adapter, merged into the base weights at load (safetensors base
 	// only — PEFT targets HF module names).
@@ -543,7 +547,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		opts.ResidentContext = pinnedCtx
 	}
 
-	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort, seams: opts.seams})
+	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, nativeExperts: opts.NativeExperts, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort, seams: opts.seams})
 	if err != nil {
 		closeBackend(be)
 		return nil, err
@@ -690,6 +694,10 @@ func (m *Model) Close() error {
 		m.resident = nil
 	}
 	m.releaseKQuantFile()
+	if m.w != nil && m.w.GGUF != nil { // the native experts' mapping: unmapped only here, after every reader has ended
+		_ = m.w.GGUF.Close()
+		m.w.GGUF = nil
+	}
 	var err error
 	if m.be != nil {
 		err = m.be.Close()

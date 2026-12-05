@@ -54,11 +54,14 @@ func LoadWeights(dir string) (*darch.Weights, error) {
 // to quantizing after load; only the peak memory differs.
 func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	quant, embedInt4, needCanonical, skipRow4, lora, abort := o.quant, o.embedInt4, o.needCanonical, o.skipRow4, o.lora, o.abort
+	if o.nativeExperts && !strings.HasSuffix(dir, ".gguf") {
+		return nil, fmt.Errorf("decoder: NativeExperts keeps a GGUF's low-bit expert blocks, so it needs a .gguf (got %s)", dir)
+	}
 	// One atomic add per model load, so the fit guard's test can observe that a refused load allocated nothing rather than
 	// infer it from an error string (a guard that fires after the allocation still looks correct that way).
 	weightAllocs.Add(1)
 	if strings.HasSuffix(dir, ".gguf") {
-		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
+		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
 	}
 	if quant == quantInt4Mix {
 		return nil, fmt.Errorf("decoder: int4mix is GGUF-only (got safetensors %s)", dir)
@@ -240,6 +243,7 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 type weightLoadOpts struct {
 	quant                              quantMode
 	embedInt4, needCanonical, skipRow4 bool
+	nativeExperts                      bool // Options.NativeExperts
 	lora                               *loraAdapter
 	abort                              <-chan struct{}
 	seams                              *loadSeams
