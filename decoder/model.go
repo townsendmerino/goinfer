@@ -163,7 +163,7 @@ func newAdapterRegistry() *adapterRegistry {
 func (m *Model) GiwPath() string { return m.srcPath }
 
 // SourcePath is the file or checkpoint directory Load opened (the sidecar .giw when the route took it), or "" for a model not loaded from a
-// path. The CUDA expert cache writes its packed-experts file beside it under MoEExpertsUnpinned.
+// path. The CUDA expert cache writes its packed-experts file beside it under MoEExpertsUnpinned, unless it uploads from the .giw mapping.
 func (m *Model) SourcePath() string { return m.loadPath }
 
 // MmapByteOffset returns the byte offset of slice b within this model's .giw mmap region, or

@@ -40,10 +40,10 @@ type Options struct {
 	// --moe-cache-experts was not given): a Metal load of a routed MoE whose experts do not fit resident then takes the expert
 	// cache, its slots auto-sized, instead of declining to the CPU. A MoE that fits stays resident. No effect on CUDA or WebGPU.
 	MoECacheExpertsDefault bool
-	// MoEExpertsUnpinned makes a CUDA expert cache (MoECacheExperts) upload its slots from pageable pages of a file holding the packed experts,
-	// written once beside the model and unlinked while mapped, instead of a pinned host copy: the copy's host memory (about 12 GiB on Gemma 4 26B)
-	// is not held, at a measured decode cost of 0.82x at short context and 0.75x at long (docs/measurements/mem10-2026-11/ab-registration.md).
-	// Off by default; the fit guard names it when the pinned copy is what does not fit.
+	// MoEExpertsUnpinned makes a CUDA expert cache (MoECacheExperts) upload its slots from pageable pages of a file holding the packed experts
+	// (written beside the model, unlinked while mapped; an Inkling 2 load from its .giw uses the sidecar's own mapping), not a pinned host copy:
+	// the copy's host memory (about 12 GiB on Gemma 4 26B) is not held, at a measured decode cost of 0.82x at short context and 0.75x at long
+	// (docs/measurements/mem10-2026-11/ab-registration.md). Off by default; the fit guard names it when the pinned copy is what does not fit.
 	MoEExpertsUnpinned bool
 	// FlashDecodeSoftcap lets a model with an attention softcap (Gemma 2) take CUDA's flash-decode lane, in its capped variant, for decode and
 	// verify rows past the lane's key floor. Off by default: such a model decodes on the exact split-KV lane, and the flash-decode lane's
