@@ -18,15 +18,15 @@
     "testdata/bailing_hybrid-tiny"
   ],
   "deps_hash": "sha256:c911bc92a78fa2de4d30a55c071fb6a1029c8c0b90fad2d6ce6b714de30abe4f",
-  "status": "experimental",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "hand-assembled f32 reference (bailing_hybrid-tiny fixture, MLA+KDA composition, KDA's per-channel-decay recurrence via fla-org's own naive reference)",
+  "status": "validated",
+  "validated_at": "909f42803",
+  "date": "2026-12-05",
+  "reference": "refforward float64 (Ling-3.0-tiny; int8 resident)",
   "machine": "linux-amd64",
-  "method": "tiny-golden",
+  "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.0,
-    "cosine_mean": 1.0
+    "cosine_min": 0.99295,
+    "cosine_mean": 0.99295
   }
 }
