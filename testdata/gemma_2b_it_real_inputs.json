@@ -1,0 +1,39 @@
+{
+ "meta": {
+  "note": "gemma-2b-it (gemma). float64 reference logits from refforward v0.17.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "name": "gemma-2b-it",
+  "model_type": "gemma",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+   2,
+   651,
+   6037,
+   576,
+   6081,
+   603
+  ],
+  "continuation": " Paris.\n\nTrue or False?\n\n"
+ },
+ "key_order": [
+  "note",
+  "name",
+  "model_type",
+  "prompt",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids",
+  "continuation"
+ ],
+ "expect_continuation_ids": [
+  7127,
+  235265,
+  109,
+  5036,
+  689,
+  7662,
+  235336,
+  109
+ ]
+}
