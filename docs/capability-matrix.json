@@ -591,7 +591,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": false,
-    "parity": "real-oracle 100.0%/0.99884"
+    "parity": "real-oracle 100.0%/0.99390"
   },
   {
     "name": "llama",
