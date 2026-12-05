@@ -29,6 +29,22 @@ type pendingAdmit = moecache.PendingAdmit
 // guarantee equals Upload's, including the race that sync exists for (non-blocking streams unordered against the
 // null stream); nothing moves into a caller's hands.
 func (r *cudaResident) appendExpertSlot(w *cudaWQ, e, slot int) {
+	if g := w.giw; g != nil {
+		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
+		for i := e * g.per; i < (e+1)*g.per; i++ {
+			mw, ms := g.w[i].Bytes(), g.s[i].Bytes()
+			r.expBatch = append(r.expBatch, gpu.HostCopy{Dst: w.W.At(wAt), Src: mw}, gpu.HostCopy{Dst: w.ws16.At(sAt), Src: ms})
+			wAt, sAt = wAt+len(mw), sAt+len(ms)
+		}
+		r.permJobs = append(r.permJobs, permJob{w, slot})
+		if r.cacheProf {
+			r.profWBytes += uint64(w.perExpertW * 4)
+			r.profWCalls++
+			r.profSBytes += uint64(w.perExpertS * 2)
+			r.profSCalls++
+		}
+		return
+	}
 	srcW, srcS := w.srcW.Bytes(), w.srcS.Bytes()
 	wOff, wLen := e*w.perExpertW*4, w.perExpertW*4
 	sOff, sLen := e*w.perExpertS*2, w.perExpertS*2
@@ -42,6 +58,34 @@ func (r *cudaResident) appendExpertSlot(w *cudaWQ, e, slot int) {
 		r.profSBytes += uint64(sLen)
 		r.profSCalls++
 	}
+}
+
+// permJob is a slot appendExpertSlot filled from the .giw mapping, whose nibbles permuteQueued has yet to permute.
+type permJob struct {
+	w    *cudaWQ
+	slot int
+}
+
+// permuteSlot queues, on q, w4_nibble_permute over slot's weight words of w: after the slot's copies on q or a completed
+// UploadBatch, and before any kernel reads the slot.
+func (r *cudaResident) permuteSlot(q Queue, w *cudaWQ, slot int) error {
+	return q.Launch(r.fPermute, g1cfg(w.perExpertW, 256), Arg(w.W.At(slot*w.perExpertW*4)), gpu.ArgValue(int32(w.perExpertW)))
+}
+
+// permuteQueued runs permuteSlot on r.stream for every slot appendExpertSlot filled from the mapping since the last call. A caller
+// whose UploadBatch failed calls it with drop set: the slots are rolled back, and their jobs are discarded.
+func (r *cudaResident) permuteQueued(drop bool) error {
+	jobs := r.permJobs
+	r.permJobs = r.permJobs[:0]
+	if drop {
+		return nil
+	}
+	for _, j := range jobs {
+		if e := r.permuteSlot(r.stream, j.w, j.slot); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 // rollbackAdmits undoes every admit made in the current loadRoutedExperts call.
@@ -177,6 +221,26 @@ func (r *cudaResident) waitMiss(j int) error {
 // dmaExpertSlot enqueues one expert's weight+scales copy on dmaQ, stream-ordered and unsynchronized —
 // the overlap-mode twin of appendExpertSlot.
 func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
+	if g := w.giw; g != nil {
+		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
+		for i := e * g.per; i < (e+1)*g.per; i++ {
+			nw, ns := len(g.w[i].Bytes()), len(g.s[i].Bytes())
+			if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
+				return err
+			}
+			if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
+				return err
+			}
+			wAt, sAt = wAt+nw, sAt+ns
+		}
+		if r.cacheProf {
+			r.profWBytes += uint64(w.perExpertW * 4)
+			r.profWCalls++
+			r.profSBytes += uint64(w.perExpertS * 2)
+			r.profSCalls++
+		}
+		return r.permuteSlot(r.dmaQ, w, slot)
+	}
 	wOff, wLen := e*w.perExpertW*4, w.perExpertW*4
 	sOff, sLen := e*w.perExpertS*2, w.perExpertS*2
 	// UploadAsyncAtFrom, not UploadAsyncAt+.Host(): srcW/srcS may be either MappedHostBuffer origin (NewMappedHostBuffer
@@ -304,6 +368,14 @@ type expertStream struct {
 	unpinnedExperts bool
 	unpinnedDir     string
 	pageableStacks  int
+	// giwExperts (MoEExpertsUnpinned on an Inkling 2 load) fills the slots straight from the model's .giw mapping instead of a
+	// packed-experts file, for a stack whose every member giwOffset finds in the mapping; giwStacks counts those stacks. fPermute
+	// is w4_nibble_permute, which each such fill runs on the slot (permuteSlot).
+	giwExperts bool
+	giwOffset  func([]byte) (int64, bool)
+	giwStacks  int
+	fPermute   Pipeline
+	permJobs   []permJob
 	// overlap (GOINFER_MOE_DMA_OVERLAP, default on with C′; off under graphs): the C′ round trip no longer drains the
 	// stream. The host waits on evRoute (recorded right after the router), the misses are copied on dmaQ, a second
 	// stream, while the kernels issued after the router keep running, and segC's rank loop waits device-side only
@@ -410,7 +482,7 @@ func (r *cudaResident) expertSlotGeom() (int, []int64) {
 	}
 	var moeLayers []int
 	for i := range r.layers {
-		if r.layers[i].expGU.srcW != nil {
+		if r.layers[i].expGU.hostSourced() {
 			moeLayers = append(moeLayers, i)
 		}
 	}
@@ -434,7 +506,7 @@ func (r *cudaResident) allocSlots() error {
 	defer r.onLine(mem.LineExperts)()
 	var moeLayers []int
 	for i := range r.layers {
-		if r.layers[i].expGU.srcW != nil {
+		if r.layers[i].expGU.hostSourced() {
 			moeLayers = append(moeLayers, i)
 		}
 	}
@@ -620,6 +692,10 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 		// The expert bytes and/or the slot-index table may be partially applied: the cheap conservative move is to make
 		// the next call re-establish both.
 		r.rollbackAdmits(c)
+	}
+	if pe := r.permuteQueued(e != nil); e == nil && pe != nil {
+		r.rollbackAdmits(c)
+		e = pe
 	}
 	if r.cacheProf {
 		r.profBatchTime += time.Since(tb)

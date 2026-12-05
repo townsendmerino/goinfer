@@ -374,8 +374,9 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		// C′: DMA the routed int4 experts host→VRAM slots per token (device read, correct). The
 		// path to running a model whose experts exceed VRAM. Off by default; byte-identical when off.
 		cacheExperts: m.MoECacheExperts(),
-		// MoEExpertsUnpinned: the cache's slots upload from pageable pages of a packed-experts file beside the model, not a pinned copy.
+		// MoEExpertsUnpinned: the slots upload from pageable pages (a packed-experts file, or the .giw mapping: fillFromGIW), not a pinned copy.
 		unpinnedExperts: m.MoEExpertsUnpinned(), unpinnedDir: modelDir(m.SourcePath()),
+		giwExperts: m.MoEExpertsUnpinned() && s.inkP != nil, giwOffset: m.MmapByteOffset,
 		cacheProf: os.Getenv("GOINFER_MOE_CACHE_PROF") != "",
 		dnet:      dnetP,
 		mamba:     mambaP,

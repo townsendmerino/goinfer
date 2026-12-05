@@ -545,6 +545,8 @@ func TestInkling2_cudaResidentParity(t *testing.T) {
 
 // TestInkling2_cudaGIWSidecar checks that the tiny Inkling 2 fixture loaded on CUDA from its sidecar .giw (the CUDA
 // target, as serve builds it) decodes bit-identically to the direct .gguf load, resident and through the C' expert cache.
+// Under --moe-experts-unpinned the sidecar load fills the cache's slots from the .giw mapping itself, with no packed-experts file
+// (every stack is a giwStack, none a pageableStack), on the overlapped and the batched fill alike, and is still bit-identical.
 func TestInkling2_cudaGIWSidecar(t *testing.T) {
 	if dev, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no cuda device: %v", err)
@@ -553,6 +555,7 @@ func TestInkling2_cudaGIWSidecar(t *testing.T) {
 	}
 	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
 	ids := []int{3, 17, 42, 5, 88, 23, 7, 61}
+	var check func(t *testing.T, r *cudaResident) // checks a load's resident before it decodes, when set
 	run := func(t *testing.T, path string, opts decoder.Options) [][]float32 {
 		t.Helper()
 		m, err := decoder.Load(path, opts)
@@ -560,6 +563,9 @@ func TestInkling2_cudaGIWSidecar(t *testing.T) {
 			t.Fatalf("Load(%s): %v", filepath.Base(path), err)
 		}
 		defer m.Close()
+		if check != nil {
+			check(t, m.ResidentForwardForTest().(*cudaResident))
+		}
 		if !strings.Contains(m.DecodePath(), "cuda-resident") {
 			t.Fatalf("Load(%s): expected cuda-resident, got %s", filepath.Base(path), m.DecodePath())
 		}
@@ -602,6 +608,29 @@ func TestInkling2_cudaGIWSidecar(t *testing.T) {
 					for v := range want[i] {
 						if math.Float32bits(got[i][v]) != math.Float32bits(want[i][v]) {
 							t.Fatalf("pos %d vocab %d: .giw %g, direct %g", i, v, got[i][v], want[i][v])
+						}
+					}
+				}
+				if quant != "int4" || !cache {
+					return
+				}
+				opts.MoEExpertsUnpinned = true
+				for _, overlap := range []bool{true, false} {
+					check = func(t *testing.T, r *cudaResident) {
+						if r.pageableStacks != 0 || r.giwStacks == 0 {
+							t.Fatalf("unpinned .giw load: %d stacks from a packed-experts file, %d from the mapping; want 0 and every stack", r.pageableStacks, r.giwStacks)
+						}
+						if !r.SetOverlapForTest(overlap) && overlap {
+							t.Fatal("the load has no overlapped fill to test")
+						}
+					}
+					got := run(t, giwPath, opts)
+					check = nil
+					for i := range want {
+						for v := range want[i] {
+							if math.Float32bits(got[i][v]) != math.Float32bits(want[i][v]) {
+								t.Fatalf("unpinned from the mapping, overlap %v: pos %d vocab %d: %g, pinned direct %g", overlap, i, v, got[i][v], want[i][v])
+							}
 						}
 					}
 				}

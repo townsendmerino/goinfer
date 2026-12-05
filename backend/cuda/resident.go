@@ -113,7 +113,19 @@ type cudaWQ struct {
 	// perExpertS are the per-expert strides (uint32 words / uint16 scales) for the H2D fill.
 	srcW, srcS             *gpu.MappedHostBuffer
 	perExpertW, perExpertS int
+	// giw, set instead of srcW/srcS, is the stack read from the model's .giw mapping (fillFromGIW).
+	giw *giwStack
 }
+
+// giwStack is a C' expert stack's members in the model's .giw mapping: member i's canonical nibbles w[i] and f16 scales s[i]. Expert
+// e is members [e*per, (e+1)*per), copied in order; its nibbles are permuted in VRAM after the copy (permuteSlot).
+type giwStack struct {
+	w, s []*gpu.MappedHostBuffer
+	per  int
+}
+
+// hostSourced reports whether w is a C' expert stack: its slots fill from a host copy or from the .giw mapping.
+func (w *cudaWQ) hostSourced() bool { return w.srcW != nil || w.giw != nil }
 
 type cudaLayer struct {
 	idx                 int // this layer's index, for per-layer side tables (gpt-oss sinks / expert biases)
