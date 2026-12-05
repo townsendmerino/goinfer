@@ -697,6 +697,10 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 	}
 	opts := serveOptions(t, flags...)
 	requireServeShaped(t, t, opts, flags...)
+	if kv := ink0Env("GOINFER_INK0_KV", ""); kv != "" { // GOINFER_INK0_KV is a -kv-precision value, named in the output tag
+		opts.KVPrecision = kv
+		tag += "-kv" + kv
+	}
 	out := ink0Env("GOINFER_INK0_OUT", filepath.Join(home, "goinfer-bench", "ink0"))
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
@@ -1139,4 +1143,287 @@ func ink0Trace(t *testing.T, g *ink0Rig, r *cudaResident) {
 		t.Fatal(err)
 	}
 	fmt.Fprintf(os.Stderr, "[ink0] wrote %s: %d prompts, %d traced tokens in %v\n", f.Name(), len(out), total, time.Since(t0).Round(time.Second))
+}
+
+// TestInk2KV16Gate is IS2 Part B's f16 KV gate for a real Inkling 2 checkpoint (goinfer-notes,
+// measurements/inkling2-small-card-2026-12/is2b-kv16-registration.md): GOINFER_INK2_KV=f32 writes the reference (prefill each depth
+// prompt, then 64 greedy positions, full logits saved); GOINFER_INK2_KV=f16 replays the reference's tokens teacher-forced and scores
+// argmax flips and KL(p_f32 || p_f16) per position, running prompt 0 twice for the A/A check. A by-hand measurement: it skips without
+// GOINFER_INK0_MODEL.
+//
+//	cd backend/cuda && GOINFER_HEAVY_TESTS=1 GOINFER_INK0_MODEL=<.gguf> GOINFER_INK2_KV=f32 ../../ink0.test -test.v -test.run '^TestInk2KV16Gate$' -test.timeout 90m
+func TestInk2KV16Gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	path := os.Getenv("GOINFER_INK0_MODEL")
+	if path == "" {
+		t.Skip("GOINFER_INK0_MODEL unset: the IS2 f16 KV gate is a by-hand measurement, not a gate the suite runs")
+	}
+	kv := ink0Env("GOINFER_INK2_KV", "")
+	if kv != "f32" && kv != "f16" {
+		t.Fatalf("GOINFER_INK2_KV=%q: want f32 (the reference) or f16", kv)
+	}
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	home, _ := os.UserHomeDir()
+	out := ink0Env("GOINFER_INK0_OUT", filepath.Join(home, "goinfer-bench", "ink2", "kv16gate"))
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nPrompts, depth := ink0EnvInt(t, "GOINFER_INK2_PROMPTS", 4), ink0EnvInt(t, "GOINFER_INK2_DEPTH", 3900)
+	flags := []string{"-backend", "cuda", "-quant", "int4", "-direct-load", "-moe-cache-experts", "-moe-cache-slots", "38", "-kv", kv}
+	opts := serveOptions(t, flags...)
+	requireServeShaped(t, t, opts, flags...)
+	fmt.Fprintf(os.Stderr, "[ink2kv] loading %s flags %v (%s)\n", path, flags, boxState())
+	res, err := modelload.Load(context.Background(), modelload.Request{Spec: path, Opts: opts, DirectLoad: true, ExplicitQuant: "int4"})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer res.Model.Close()
+	mc := res.Model
+	r, ok := mc.ResidentForwardForTest().(*cudaResident)
+	if !ok || r.ink == nil || !r.cacheExperts {
+		t.Fatalf("the C' Inkling 2 resident did not engage (ok %v)", ok)
+	}
+	if r.kvF16 != (kv == "f16") {
+		t.Fatalf("VOID (precondition 1): asked for %s KV, the resident holds f16=%v", kv, r.kvF16)
+	}
+	var kvBytes int64
+	if l, ok := r.dev.Leaser().(*deviceLedger); ok {
+		kvBytes = l.Usage().ByLine["kv"]
+	}
+	p := r.ink.params
+	fmt.Fprintf(os.Stderr, "[ink2kv] %s KV: ledger kv %d bytes (%.3f GiB); K rows L2-clipped to %g (|k| <= %g), V unit-RMS over hd %d (|v| <= %.2f); f16 max 65504\n",
+		kv, kvBytes, float64(kvBytes)/(1<<30), p.qkClip, p.qkClip, p.hd, math.Sqrt(float64(p.hd)))
+
+	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: res.Tokenizer.ChatTemplate(), HasToken: res.Tokenizer.Has})
+	if err != nil {
+		t.Fatalf("chat template: %v", err)
+	}
+	docs := []string{"task-moe-streaming.md", "task-subsystems-2026-10.md", "task-forward-architecture-2026-10.md", "audit-2026-09-10.md"}
+	if nPrompts > len(docs) {
+		t.Fatalf("GOINFER_INK2_PROMPTS=%d: %d documents", nPrompts, len(docs))
+	}
+	prompt := func(doc string) []int {
+		src, err := os.ReadFile(filepath.Join("..", "..", "docs", "completed", doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(src)
+		n := min(len(text), depth*4)
+		for range 16 {
+			ids, err := res.Tokenizer.Encode(tmpl.Render("", []chat.Turn{{Role: "user", Content: "Summarize the following engineering notes as a numbered list of findings.\n\n" + text[:n]}}), false)
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			if len(ids) <= depth && len(ids) >= depth-8 {
+				return ids
+			}
+			n = min(len(text), int(float64(n)*float64(depth-4)/float64(len(ids))))
+		}
+		t.Fatalf("%s: no prompt of %d-%d tokens", doc, depth-8, depth)
+		return nil
+	}
+	const nPos = 64
+	t0 := time.Now()
+	// run prefills ids and returns the logits at the 64 positions after it: the greedy continuation when feed is nil, else feed's tokens.
+	run := func(label string, ids, feed []int) (rows [][]float32, toks []int) {
+		r.Reset()
+		w := time.Now()
+		for pos, id := range ids[:len(ids)-1] {
+			if _, err := r.ForwardArgmax(slices.Clone(mc.EmbedResidentForTest(id)), pos); err != nil {
+				t.Fatalf("%s: prefill pos %d: %v", label, pos, err)
+			}
+			if pos > 0 && pos%1000 == 0 {
+				el := time.Since(w).Seconds()
+				fmt.Fprintf(os.Stderr, "[ink2kv] %s: prefill %d/%d, %.0f s, about %.0f s left in this prompt\n", label, pos, len(ids), el, el/float64(pos)*float64(len(ids)-pos))
+			}
+		}
+		pos, id := len(ids)-1, ids[len(ids)-1]
+		for i := range nPos {
+			lg, err := r.Forward(slices.Clone(mc.EmbedResidentForTest(id)), pos)
+			if err != nil {
+				t.Fatalf("%s: pos %d: %v", label, pos, err)
+			}
+			rows = append(rows, slices.Clone(lg))
+			if feed != nil {
+				id = feed[i]
+			} else {
+				id = hostArgmax(lg)
+			}
+			toks = append(toks, id)
+			pos++
+		}
+		fmt.Fprintf(os.Stderr, "[ink2kv] %s: %d prompt tokens + %d positions in %.0f s (run total %.0f s)\n", label, len(ids), nPos, time.Since(w).Seconds(), time.Since(t0).Seconds())
+		return rows, toks
+	}
+	refPath := func(i int) string { return filepath.Join(out, fmt.Sprintf("ref-p%d.bin.gz", i)) }
+	type refFile struct {
+		Doc    string `json:"doc"`
+		Prompt []int  `json:"prompt"`
+		Tokens []int  `json:"tokens"`
+		Vocab  int    `json:"vocab"`
+	}
+	if kv == "f32" {
+		for i, doc := range docs[:nPrompts] {
+			ids := prompt(doc)
+			rows, toks := run(fmt.Sprintf("ref %d/%d (%s)", i+1, nPrompts, doc), ids, nil)
+			f, err := os.Create(refPath(i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			zw := gzip.NewWriter(f)
+			for _, row := range rows {
+				if err := binary.Write(zw, binary.LittleEndian, row); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := zw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+			b, _ := json.Marshal(refFile{Doc: doc, Prompt: ids, Tokens: toks, Vocab: len(rows[0])})
+			if err := os.WriteFile(filepath.Join(out, fmt.Sprintf("ref-p%d.json", i)), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b, _ := json.Marshal(map[string]any{"kv": kv, "ledger_kv_bytes": kvBytes, "qk_clip": p.qkClip, "hd": p.hd, "flags": flags})
+		if err := os.WriteFile(filepath.Join(out, "ref-meta.json"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+
+	// The f16 arm: score against the reference.
+	logSoftmax := func(v []float32) []float64 {
+		m := math.Inf(-1)
+		for _, x := range v {
+			m = math.Max(m, float64(x))
+		}
+		var s float64
+		for _, x := range v {
+			s += math.Exp(float64(x) - m)
+		}
+		ls := m + math.Log(s)
+		o := make([]float64, len(v))
+		for i, x := range v {
+			o[i] = float64(x) - ls
+		}
+		return o
+	}
+	kl := func(ref, got []float32) float64 {
+		lp, lq := logSoftmax(ref), logSoftmax(got)
+		var d float64
+		for i := range lp {
+			if pi := math.Exp(lp[i]); pi > 0 {
+				d += pi * (lp[i] - lq[i])
+			}
+		}
+		return d
+	}
+	type promptScore struct {
+		Doc     string    `json:"doc"`
+		Depth   int       `json:"depth"`
+		Flips   int       `json:"flips"`
+		MeanKL  float64   `json:"mean_kl"`
+		KL      []float64 `json:"kl"`
+		FlipAt  []int     `json:"flip_at"`
+		Differs int       `json:"positions_differing"`
+	}
+	var scores []promptScore
+	var aaOK bool
+	var flips, differAll int
+	var klSum float64
+	vacuous := false
+	for i := range nPrompts {
+		var ref refFile
+		b, err := os.ReadFile(filepath.Join(out, fmt.Sprintf("ref-p%d.json", i)))
+		if err != nil {
+			t.Fatalf("no reference for prompt %d (run GOINFER_INK2_KV=f32 first): %v", i, err)
+		}
+		if err := json.Unmarshal(b, &ref); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(refPath(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		zr, err := gzip.NewReader(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refRows := make([][]float32, nPos)
+		for k := range refRows {
+			refRows[k] = make([]float32, ref.Vocab)
+			if err := binary.Read(zr, binary.LittleEndian, refRows[k]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.Close()
+		rows, _ := run(fmt.Sprintf("f16 %d/%d (%s)", i+1, nPrompts, ref.Doc), ref.Prompt, ref.Tokens)
+		if i == 0 {
+			again, _ := run("f16 A/A repeat of prompt 1", ref.Prompt, ref.Tokens)
+			aaOK = true
+			for k := range rows {
+				for v := range rows[k] {
+					if math.Float32bits(rows[k][v]) != math.Float32bits(again[k][v]) {
+						aaOK = false
+					}
+				}
+			}
+		}
+		s := promptScore{Doc: ref.Doc, Depth: len(ref.Prompt)}
+		for k := range rows {
+			d := kl(refRows[k], rows[k])
+			s.KL = append(s.KL, d)
+			s.MeanKL += d / nPos
+			klSum += d
+			if hostArgmax(rows[k]) != hostArgmax(refRows[k]) {
+				s.Flips++
+				s.FlipAt = append(s.FlipAt, k)
+			}
+			if !slices.Equal(rows[k], refRows[k]) {
+				s.Differs++
+			}
+		}
+		if s.Differs == 0 {
+			vacuous = true
+		}
+		flips += s.Flips
+		differAll += s.Differs
+		fmt.Fprintf(os.Stderr, "[ink2kv] prompt %d (%s, depth %d): flips %d/%d at %v, mean KL %.6f nats, %d/%d positions differ\n",
+			i+1, s.Doc, s.Depth, s.Flips, nPos, s.FlipAt, s.MeanKL, s.Differs, nPos)
+		scores = append(scores, s)
+	}
+	meanKL := klSum / float64(nPrompts*nPos)
+	verdict := func(v, pass, fail float64) string {
+		switch {
+		case v <= pass:
+			return "PASS"
+		case v > fail:
+			return "FAIL"
+		}
+		return "parked"
+	}
+	// The registered rule: flips <= 7 of 256 PASS, >= 13 FAIL; mean KL <= 0.005 PASS, > 0.010 FAIL; scaled to the prompts run.
+	scale := float64(nPrompts*nPos) / 256
+	a, c := verdict(float64(flips), 7*scale, 12*scale), verdict(meanKL, 0.005, 0.010)
+	overall := "parked"
+	switch {
+	case a == "FAIL" || c == "FAIL":
+		overall = "FAIL"
+	case a == "PASS" && c == "PASS":
+		overall = "PASS"
+	}
+	if vacuous || !aaOK {
+		overall = "VOID"
+	}
+	fmt.Fprintf(os.Stderr, "[ink2kv] VERDICT %s: (a) flips %d of %d -> %s; (b) mean KL %.6f nats -> %s; A/A bit-identical %v; every prompt differs %v; ledger kv %d bytes\n",
+		overall, flips, nPrompts*nPos, a, meanKL, c, aaOK, !vacuous, kvBytes)
+	b, _ := json.MarshalIndent(map[string]any{"verdict": overall, "flips": flips, "positions": nPrompts * nPos, "flips_verdict": a, "mean_kl": meanKL,
+		"kl_verdict": c, "aa_bit_identical": aaOK, "vacuous": vacuous, "ledger_kv_bytes_f16": kvBytes, "prompts": scores, "flags": flags,
+		"qk_clip": p.qkClip, "hd": p.hd, "positions_differing": differAll}, "", " ")
+	if err := os.WriteFile(filepath.Join(out, "verdict.json"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
 }

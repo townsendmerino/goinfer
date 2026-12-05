@@ -542,3 +542,78 @@ func TestInkling2_cudaResidentParity(t *testing.T) {
 		})
 	}
 }
+
+// TestInkling2_cudaKVF16 checks f16 KV on the tiny Inkling 2 fixture: `--kv-precision f16` is delivered (the resident holds f16 KV and its
+// device KV is half the f32 load's, give or take a few bytes of block table), the logits differ from the f32 KV load's, and `auto` keeps
+// f32. The fixture's random weights amplify any rounding through its W4A8 activations (its int4 logits sit at cosine 0.53-0.85 to its own
+// f32 golden), so the cosine bar here only tells a working f16 read from a broken one; fidelity is the real-checkpoint gate's
+// (goinfer-notes measurements/inkling2-small-card-2026-12/is2b-kv16-registration.md).
+func TestInkling2_cudaKVF16(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	ids := []int{3, 17, 42, 5, 88, 23, 7, 61, 9, 72, 33, 2}
+	run := func(t *testing.T, kv string, cache bool) (logits [][]float32, f16 bool, kvBytes int64, prec string) {
+		t.Helper()
+		opts := decoder.Options{Backend: "cuda", Quant: "int4", KVPrecision: kv, ResidentContext: 256}
+		if cache {
+			opts.MoECacheExperts, opts.MoECacheSlots = true, 2
+		}
+		m, err := decoder.Load(gguf, opts)
+		if err != nil {
+			t.Fatalf("Load(kv %q): %v", kv, err)
+		}
+		defer m.Close()
+		r, ok := m.ResidentForwardForTest().(*cudaResident)
+		if !ok {
+			t.Fatalf("Load(kv %q): expected the CUDA resident, got %s", kv, m.DecodePath())
+		}
+		if l, ok := r.dev.Leaser().(*deviceLedger); ok {
+			kvBytes = l.Usage().ByLine["kv"]
+		}
+		for i, id := range ids {
+			h := make([]float32, m.Weights().Arch.HiddenDim)
+			m.Weights().Embed.Row(id, h)
+			lg, err := r.Forward(h, i)
+			if err != nil {
+				t.Fatalf("kv %q: Forward pos %d: %v", kv, i, err)
+			}
+			logits = append(logits, slices.Clone(lg))
+		}
+		return logits, r.kvF16, kvBytes, m.ResidentKVPrecision()
+	}
+	for _, cache := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cache%v", cache), func(t *testing.T) {
+			ref, refF16, refBytes, refPrec := run(t, "f32", cache)
+			got, f16, f16Bytes, prec := run(t, "f16", cache)
+			_, autoF16, _, autoPrec := run(t, "", cache)
+			if refF16 || !f16 || autoF16 || refPrec != "f32" || prec != "f16" || autoPrec != "f32" {
+				t.Fatalf("KV precision: f32 load f16=%v (%s), f16 load f16=%v (%s), auto f16=%v (%s); want false, true, false", refF16, refPrec, f16, prec, autoF16, autoPrec)
+			}
+			if d := f16Bytes*2 - refBytes; refBytes == 0 || d < -64 || d > 64 {
+				t.Errorf("device KV: f16 %d bytes, f32 %d bytes; want half", f16Bytes, refBytes)
+			}
+			differ := 0
+			for i := range ref {
+				if !slices.Equal(ref[i], got[i]) {
+					differ++
+				}
+				var ab, aa, bb float64
+				for v := range ref[i] {
+					ab += float64(ref[i][v]) * float64(got[i][v])
+					aa += float64(ref[i][v]) * float64(ref[i][v])
+					bb += float64(got[i][v]) * float64(got[i][v])
+				}
+				if c := ab / math.Sqrt(aa*bb); c < 0.9 {
+					t.Errorf("pos %d: cosine(f16 KV, f32 KV) = %.6f < 0.9", i, c)
+				}
+			}
+			if differ == 0 {
+				t.Error("f16 KV logits equal f32's at every position: the f16 path did not run")
+			}
+		})
+	}
+}
