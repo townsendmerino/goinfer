@@ -17,12 +17,15 @@ func (m *Model) GenerateAudio(ctx context.Context, ids []int, audioPos, audioLen
 	out := make(chan int)
 	g := &Generation{}
 	m.runGen(ctx, out, g, nil, func(ctx context.Context) {
+		if g.err = m.checkPromptIDs("decoder.GenerateAudio", ids, nil); g.err != nil { // the prefill embeds every id
+			return
+		}
 		feats, err := features()
 		if err != nil {
 			g.err = err
 			return
 		}
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		logits, err := m.prefillLogitsAudio(ctx, ids, feats, audioPos, audioLen, cache)
 		if err != nil {
 			g.err = err
