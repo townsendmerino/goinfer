@@ -1,0 +1,46 @@
+void cells: none
+
+== first token, ms: new goinfer / llama.cpp / Ollama | goinfer new over old, speed | r against llama.cpp old -> new | r against Ollama old -> new | peers' own new over old, speed
+0.5B      @128       223.3     135.6     324.4 | 1.13x | 0.53 -> 0.61 BEHIND | 1.29 -> 1.45 AHEAD | 0.99x 1.00x
+0.5B      @512       767.6     548.1     722.3 | 1.28x | 0.56 -> 0.71 BEHIND | 0.73 -> 0.94 BEHIND | 1.00x 1.00x
+0.5B      @3900    10126.8    5014.8    5680.9 | 2.05x | 0.24 -> 0.50 BEHIND | 0.27 -> 0.56 BEHIND | 1.00x 0.99x
+1.5B      @128       573.9     285.7     477.9 | 1.06x | 0.47 -> 0.50 BEHIND | 0.78 -> 0.83 BEHIND | 0.99x 0.99x
+1.5B      @512      1862.4    1169.2    1334.8 | 1.06x | 0.59 -> 0.63 AMBIGUOUS | 0.68 -> 0.72 AMBIGUOUS | 1.00x 1.00x
+1.5B      @3900    19426.0   10394.8   11624.1 | 1.38x | 0.39 -> 0.54 BEHIND | 0.43 -> 0.60 BEHIND | 1.00x 1.00x
+phi3-mini @128      2193.9     766.9     974.4 | 1.99x | 0.18 -> 0.35 AMBIGUOUS | 0.22 -> 0.44 AMBIGUOUS | 1.00x 1.00x
+phi3-mini @512     11520.4    2784.4    3826.3 | 1.42x | 0.17 -> 0.24 BEHIND | 0.23 -> 0.33 BEHIND | 1.00x 1.00x
+phi3-mini @3900    68029.4   24534.8   33308.2 | 1.85x | 0.19 -> 0.36 BEHIND | 0.27 -> 0.49 BEHIND | 1.00x 1.00x
+7B        @128      2229.9    1222.4    1471.6 | 1.05x | 0.52 -> 0.55 BEHIND | 0.63 -> 0.66 BEHIND | 1.00x 1.00x
+7B        @512      7843.6    5171.6    5350.1 | 1.06x | 0.62 -> 0.66 BEHIND | 0.64 -> 0.68 BEHIND | 1.00x 1.00x
+G20       @128      2044.4     861.4    1235.6 | 1.04x | 0.40 -> 0.42 not graded | 0.58 -> 0.60 not graded | 1.00x 1.00x
+
+== decode, tok/s: new goinfer / llama.cpp / Ollama | goinfer new over old, speed | r against llama.cpp old -> new | r against Ollama old -> new | peers' own new over old, speed
+0.5B      @128        83.9     114.4      93.5 | 1.01x | 0.72 -> 0.73 BEHIND | 0.89 -> 0.90 BEHIND | 0.98x 1.00x
+0.5B      @512        77.2     110.3      88.8 | 1.00x | 0.70 -> 0.70 BEHIND | 0.86 -> 0.87 BEHIND | 1.00x 0.99x
+0.5B      @3900       51.4      80.2      68.9 | 1.00x | 0.64 -> 0.64 BEHIND | 0.74 -> 0.75 BEHIND | 1.00x 0.99x
+1.5B      @128        34.7      46.6      42.1 | 1.00x | 0.74 -> 0.74 BEHIND | 0.82 -> 0.82 BEHIND | 1.00x 0.99x
+1.5B      @512        32.7      43.6      39.8 | 1.00x | 0.75 -> 0.75 BEHIND | 0.82 -> 0.82 BEHIND | 1.00x 1.00x
+1.5B      @3900       23.0      36.0      33.4 | 1.01x | 0.63 -> 0.64 BEHIND | 0.69 -> 0.69 BEHIND | 0.99x 1.01x
+phi3-mini @128        15.2      20.1      19.5 | 1.08x | 0.70 -> 0.76 BEHIND | 0.73 -> 0.78 BEHIND | 1.00x 1.00x
+phi3-mini @512        13.5      18.4      18.1 | 1.07x | 0.68 -> 0.73 BEHIND | - -> 0.75 BEHIND | 1.00x -
+phi3-mini @3900        7.1      11.5         - | 1.05x | 0.60 -> 0.62 BEHIND | - -> -  | 1.01x -
+7B        @128         9.9      11.0      10.8 | 1.00x | 0.90 -> 0.90 BEHIND | 0.92 -> 0.92 BEHIND | 1.00x 1.00x
+7B        @512         9.6      10.8      10.6 | 1.00x | 0.89 -> 0.89 BEHIND | 0.91 -> 0.91 BEHIND | 1.00x 1.00x
+G20       @128        16.4      19.2      18.3 | 1.00x | 0.86 -> 0.85 BEHIND | 0.90 -> 0.89 BEHIND | 1.00x 1.00x
+
+verdicts: {'llamacpp': {'BEHIND': 21, 'AMBIGUOUS': 2}, 'ollama': {'AHEAD': 1, 'BEHIND': 19, 'AMBIGUOUS': 2}}
+largest gaps against llama.cpp: ['phi3-mini 512 first token 0.24', 'phi3-mini 128 first token 0.35', 'phi3-mini 3900 first token 0.36', '0.5B 3900 first token 0.50', '1.5B 128 first token 0.50', '1.5B 3900 first token 0.54', '7B 128 first token 0.55', '0.5B 128 first token 0.61']
+
+== clock and busy CPUs (median of the cells), peak memory MiB new (old)
+goinfer   clk_prefill  3.25 GHz (lowest cell 2.85) busy 18.4
+goinfer   clk_decode   3.27 GHz (lowest cell 3.24) busy 11.2
+llamacpp  clk_prefill  3.27 GHz (lowest cell 3.27) busy 16.0
+llamacpp  clk_decode   3.27 GHz (lowest cell 3.25) busy 16.1
+ollama    clk_prefill  3.27 GHz (lowest cell 3.14) busy 16.0
+ollama    clk_decode   3.07 GHz (lowest cell 3.04) busy 15.6
+0.5B      {'goinfer': '759 (726)', 'llamacpp': '875 (875)', 'ollama': '723 (720)'}
+1.5B      {'goinfer': '1845 (1764)', 'llamacpp': '2181 (2181)', 'ollama': '1463 (1463)'}
+phi3-mini {'goinfer': '8652 (8619)', 'llamacpp': '5872 (5870)', 'ollama': '4519 (4521)'}
+7B        {'goinfer': '4668 (4609)', 'llamacpp': '8146 (8148)', 'ollama': '5045 (5052)'}
+G20       {'goinfer': '10313 (10314)', 'llamacpp': '21686 (21701)', 'ollama': '11917 (11922)'}
+busy CPUs reading a prompt, goinfer, a row (new, old): {'0.5B 512': [14.5, 10.8], '0.5B 3900': [15.1, 8.1], '1.5B 512': [19.1, 17.6], '1.5B 3900': [18.1, 13.0], 'phi3-mini 512': [18.3, 9.8], 'phi3-mini 3900': [20.9, 10.8], '7B 512': [24.6, 22.9], '7B 3900': [None, None], 'G20 512': [None, None], 'G20 3900': [None, None]}
