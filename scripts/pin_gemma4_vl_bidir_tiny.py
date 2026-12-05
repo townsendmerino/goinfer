@@ -5,8 +5,8 @@ decoder/forward_gemma4_batched.go's batched forward (mirrors
 pin_gemma4_vl_tiny.py's approach, which is the E2B/E4B-class, causal-only twin
 of this file — that one must stay untouched as the P0 regression pin).
 
-Saves a small Gemma4ForConditionalGeneration and pins a TEXT-ONLY forward
-golden (no pixel_values). Even with use_bidirectional_attention="vision", a
+Saves a small Gemma4ForConditionalGeneration, whose golden is a TEXT-ONLY
+forward (no pixel_values). Even with use_bidirectional_attention="vision", a
 text-only forward degenerates to plain causal: Gemma4Model.forward always
 builds block_sequence_ids when this config is set (even with no images, as an
 all -1 tensor), and blockwise_overlay's predicate (q_group==kv_group AND
@@ -30,8 +30,10 @@ MoE+bidirectional first need joint verification.
 Tiny -> sub-second; no download.
 
     ~/.venv-vl/bin/python scripts/pin_gemma4_vl_bidir_tiny.py
-    -> testdata/gemma4_vl_bidir_tiny_text_golden.json
     -> testdata/gemma4-vl-bidir-tiny/   (HF safetensors checkpoint: vision + text)
+
+This script builds the checkpoint only. The golden, testdata/gemma4_vl_bidir_tiny_text_golden.json, is written by refforward
+(the go:generate line in decoder/refforward_goldens_test.go), from testdata/gemma4_vl_bidir_tiny_text_inputs.json.
 """
 import json
 import os
@@ -41,7 +43,6 @@ from transformers import Gemma4Config, Gemma4TextConfig, Gemma4VisionConfig
 from transformers.models.gemma4.modeling_gemma4 import Gemma4ForConditionalGeneration
 
 HERE = os.path.dirname(__file__)
-OUT = os.path.join(HERE, "..", "testdata", "gemma4_vl_bidir_tiny_text_golden.json")
 CKPT = os.path.join(HERE, "..", "testdata", "gemma4-vl-bidir-tiny")
 
 TEXT = dict(
@@ -71,7 +72,6 @@ VISION = dict(
     rope_parameters={"rope_theta": 100.0, "rope_type": "default"}, standardize=False,
 )
 PROMPT = [2, 7, 42, 100, 5, 200, 13, 88]  # text-only, no image-soft-token
-N_NEW = 6
 
 
 def strengthen_text(model):
@@ -115,35 +115,6 @@ def main():
                 buf.copy_(torch.tensor(-2.0 + 0.1 * torch.randn(1, generator=gen).item()))
             elif name.endswith("_max"):
                 buf.copy_(torch.tensor(2.0 + 0.1 * torch.randn(1, generator=gen).item()))
-
-    with torch.no_grad():
-        ids = torch.tensor([PROMPT], dtype=torch.long)
-        out = model(input_ids=ids, use_cache=False)  # text-only: no pixel_values
-        last_logits = out.logits[0, -1].float().tolist()
-        cur, cont = list(PROMPT), []
-        for _ in range(N_NEW):
-            o = model(input_ids=torch.tensor([cur], dtype=torch.long), use_cache=False)
-            cont.append(int(o.logits[0, -1].argmax()))
-            cur.append(cont[-1])
-
-    golden = {
-        "note": "tiny-random Gemma4ForConditionalGeneration, use_bidirectional_attention='vision', "
-                "TEXT-ONLY forward (degenerates to plain causal — see this script's own docstring); "
-                "CPU fp32. num_kv_shared_layers=0 and hidden_size_per_layer_input=0 match the real "
-                "26B-A4B checkpoint. Norms/layer_scalar strengthened with a seeded separate RNG.",
-        "strengthened": strengthen_counts,
-        "text_config": TEXT,
-        "vision_config": VISION,
-        "prompt_ids": PROMPT,
-        "argmax": int(torch.tensor(last_logits).argmax()),
-        "last_logits": last_logits,
-        "n_new": N_NEW,
-        "continuation_ids": cont,
-    }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w") as f:
-        json.dump(golden, f)
-    print(f"wrote {OUT}\n  argmax={golden['argmax']}  continuation={cont}")
 
     model.save_pretrained(CKPT, safe_serialization=True)
     print(f"saved checkpoint -> {CKPT}  (model_type={cfg.model_type!r})")

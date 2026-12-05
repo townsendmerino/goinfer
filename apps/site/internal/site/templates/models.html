@@ -3,7 +3,7 @@
 <header class="hero" id="top">
   <p class="eyebrow">Models · generated from the repo</p>
   <h1>Every model goinfer runs, and how sure we are about each one.</h1>
-  <p class="lede">Each family is checked against HuggingFace's own implementation, and the result is printed next to it. A few checkpoints are vetted end to end: pinned, sized, fitted and timed. Everything else says what hasn't been shown yet.</p>
+  <p class="lede">Each family is checked against a reference implementation (HuggingFace's, or an independent one in float64), and the result is printed next to it. A few checkpoints are vetted end to end: pinned, sized, fitted and timed. Everything else says what hasn't been shown yet.</p>
   <div class="counts">
     <div class="count"><div class="n">{{$m.Counts.Families}}</div><div class="l">model families</div></div>
     <div class="count"><div class="n">{{$m.Counts.Released}}</div><div class="l">checked against the released model</div></div>

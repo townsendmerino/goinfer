@@ -22,22 +22,23 @@ layer_scalar at identity, so a bug that skips one would not move the golden. str
 overrides them from a SEPARATE seeded generator (the linear weights and inputs stay
 bit-identical). The PLE norms are included; v_norm has no weight.
 
-The golden holds the logits at EVERY prompt position (teacher-forced, one HF forward), HF's own
-per-layer inputs at each position, and a greedy continuation. CPU fp32; HF is the oracle.
+The golden holds the logits at EVERY prompt position (teacher-forced), the per-layer inputs at
+each position, and a greedy continuation.
 
     python3 scripts/pin_gemma4_emodel_tiny.py
-    -> testdata/gemma4_emodel_tiny_golden.json  (+ testdata/gemma4-emodel-tiny/)
+    -> testdata/gemma4-emodel-tiny/
+
+This script builds the checkpoint only. The golden, testdata/gemma4_emodel_tiny_golden.json, is written by refforward
+(the go:generate line in decoder/refforward_goldens_test.go), from testdata/gemma4_emodel_tiny_inputs.json.
 """
 import json
 import os
 
 import torch
-import transformers
 from transformers import Gemma4TextConfig
 from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
 
 HERE = os.path.dirname(__file__)
-OUT = os.path.join(HERE, "..", "testdata", "gemma4_emodel_tiny_golden.json")
 CKPT = os.path.join(HERE, "..", "testdata", "gemma4-emodel-tiny")
 
 LAYER_TYPES = ["sliding_attention", "sliding_attention", "full_attention",
@@ -59,7 +60,6 @@ CFG = dict(
     num_kv_shared_layers=2, use_double_wide_mlp=True,
 )
 PROMPT = [2, 7, 42, 100, 5, 200, 13, 88, 9, 151, 64, 30]
-N_NEW = 6
 
 
 def strengthen(model):
@@ -83,6 +83,7 @@ def main():
     config = Gemma4TextConfig(**CFG)
     model = Gemma4ForCausalLM(config).eval().to(torch.float32)
     counts = strengthen(model)
+    print(f"strengthened={counts}")
 
     # The fixture must actually have the shapes it claims; a config key HF ignores would
     # silently pin a plain model.
@@ -92,40 +93,6 @@ def main():
     assert widths == [256, 256, 256, 256, 512, 512], widths
     assert shared == [False] * 4 + [True] * 2, shared
     assert lm.embed_tokens_per_layer.weight.shape == (256, 6 * 32)
-
-    with torch.no_grad():
-        ids = torch.tensor([PROMPT], dtype=torch.long)
-        all_logits = model(ids, use_cache=False).logits[0].float()
-        # HF's own PLE inputs per position ([len(PROMPT), L, P]) — the oracle for the [h || PLE] row a GPU
-        # backend receives (S1.2), independent of goinfer's gemma4PLEInputs.
-        emb = lm.embed_tokens(ids)
-        ple = lm.project_per_layer_inputs(emb, lm.get_per_layer_inputs(ids, emb))[0].float()
-        cur, cont = list(PROMPT), []
-        for _ in range(N_NEW):
-            nxt = int(model(torch.tensor([cur], dtype=torch.long), use_cache=False).logits[0, -1].argmax())
-            cont.append(nxt)
-            cur.append(nxt)
-
-    golden = {
-        "note": "tiny-random gemma4 E-model: PLE (P=32), KV sharing (last 2 of 6 layers), "
-                "double-wide shared FFNs, two head_dims, k_eq_v off; CPU fp32. Norms and "
-                "layer_scalar strengthened from a separate seeded RNG; HF forward is the oracle.",
-        "transformers": transformers.__version__,
-        "torch": torch.__version__,
-        "strengthened": counts,
-        "ffn_widths": widths,
-        "prompt_ids": PROMPT,
-        "argmax": [int(r.argmax()) for r in all_logits],
-        "logits": [r.tolist() for r in all_logits],  # [len(PROMPT), vocab]
-        "ple_inputs": [r.flatten().tolist() for r in ple],  # [len(PROMPT), L*P]
-        "n_new": N_NEW,
-        "continuation_ids": cont,
-    }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w") as f:
-        json.dump(golden, f)
-    print(f"wrote {OUT}")
-    print(f"  strengthened={counts} widths={widths} argmax={golden['argmax']} continuation={cont}")
 
     model.save_pretrained(CKPT, safe_serialization=True)
     print(f"saved checkpoint -> {CKPT}")

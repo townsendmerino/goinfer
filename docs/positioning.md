@@ -59,7 +59,7 @@ subagents is in the niche even though it is not batch-1 (decided 2026-09-26; bat
 any kind** (no CUDA toolkit, no C++ compiler, no CMake, no Python), cross-compiling like any
 other Go program, and every GPU fast path is gated bit-identical against its own reference path,
 with all backends parity-gated against the pure-Go CPU implementation — which is itself
-parity-gated against HuggingFace. Bit-identity is a **within-machine, within-OS** property: the
+parity-gated against a reference forward (HuggingFace or refforward). Bit-identity is a **within-machine, within-OS** property: the
 Metal backend compiles its MSL at runtime with the OS's own shader toolchain, so identity holds
 for a given machine and OS version, not between them. The parity *gates* are what is portable;
 the bytes are not.
