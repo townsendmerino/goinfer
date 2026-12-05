@@ -94,6 +94,10 @@ func (c *Config) Gemma4GlobalGeometry() (headDim, kvHeads int, err error) {
 			default:
 				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d] overrides %q, which is not supported", i, f)
 			}
+			// A zero would read as "unset" below, so whether it conflicted would depend on map order.
+			if v <= 0 {
+				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d] (full-attention layer) %s=%d must be >0", i, f, v)
+			}
 			if *dst != 0 && *dst != v {
 				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config gives full-attention layers different %s (%d and %d)", f, *dst, v)
 			}
