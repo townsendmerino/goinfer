@@ -51,7 +51,7 @@ func mlaPairs(ref, got *archparts.MLAWeights) []struct {
 }
 
 // TestMEM11_mlaInt8Holding is I8M-G1 and I8M-G2's host half: on
-// deepseek-tiny, a quantized load holds q (or the q-LoRA pair), kv-A and o as int8 and kv-B f32, an f32 load holds all six f32 with
+// deepseek-tiny, a quantized load holds q (or the q-LoRA pair) and o as int8 and kv-A and kv-B f32, an f32 load holds all six f32 with
 // logits unchanged from main's, ResidentWeightBytes falls by exactly the difference, and the int8 codes and scales, and a bundle
 // round trip's, equal linalg.QuantizeInt8 of the f32 arm's projections.
 func TestMEM11_mlaInt8Holding(t *testing.T) {
@@ -99,6 +99,12 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 				if p.f == nil {
 					continue // the other q form
 				}
+				if p.name == "kv_a" { // production keeps kv-A f32
+					if p.q.Rows() != 0 || gm.KVAProj == nil || !slices.Equal(gm.KVAProj, rm.KVAProj) {
+						t.Errorf("%s layer %d: kv-A is not the f32 kv-A", quant, l)
+					}
+					continue
+				}
 				want := linalg.QuantizeInt8(p.f, p.q.Rows(), p.q.Cols(), false)
 				wq, ws, _, _ := want.Int8()
 				for i, q := range []*linalg.WeightMat{p.q, mlaPairs(rm, bm)[slices.IndexFunc(mlaPairs(rm, bm), func(x struct {
@@ -117,7 +123,7 @@ func TestMEM11_mlaInt8Holding(t *testing.T) {
 			}
 		}
 		rb, gb := ref.ResidentWeightBytes(), got.ResidentWeightBytes()
-		fmt.Fprintf(os.Stderr, "[I8M-G1] deepseek-tiny at %s: %d MLA layers int8 (kv-B f32); ResidentWeightBytes %d -> %d (the projections save %d)\n", quant, layers, rb, gb, saved)
+		fmt.Fprintf(os.Stderr, "[I8M-G1] deepseek-tiny at %s: %d MLA layers int8 (kv-A and kv-B f32); ResidentWeightBytes %d -> %d (the projections save %d)\n", quant, layers, rb, gb, saved)
 		if layers == 0 || rb-gb != saved {
 			t.Errorf("%s: ResidentWeightBytes fell by %d, the projections save %d", quant, rb-gb, saved)
 		}

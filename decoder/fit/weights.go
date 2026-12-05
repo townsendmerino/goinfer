@@ -13,7 +13,7 @@ type Rates struct {
 	Int8 float64
 	// MambaProjInt8: a quantized Nemotron-H holds its two Mamba projections at int8 rather than f32.
 	MambaProjInt8 bool
-	// MLAProjInt8: a quantized load holds the q-LoRA pair and kv-A projections at int8 rather than f32.
+	// MLAProjInt8: a quantized load holds the q-LoRA pair at int8 rather than f32.
 	MLAProjInt8 bool
 	// Kept (GGUF only, nil for none) prices a tensor the load keeps in its stored encoding, and reports false for any other.
 	Kept func(name string, dims []int) (bytes float64, ok bool)
@@ -180,7 +180,7 @@ func KVBytesPerPosition(layers, kvHeads, headDim int, kvF16, kvI8 bool) int64 {
 // Nemotron-H's Mamba-2 in_proj/out_proj/conv1d ARE matched, via the full "mixer.in_proj"/"mixer.out_proj"/"mixer.conv1d" compound
 // (never bare "mixer." or bare "in_proj"), which no other Nemotron block kind contains.
 //
-// A quantized load holds MLA's q-LoRA pair and kv-A at int8 instead (mlaInt8TensorName, checked first).
+// A quantized load holds MLA's q-LoRA pair at int8 instead (mlaInt8TensorName, checked first).
 //
 // KNOWN RESIDUAL GAP, left unfixed rather than over-matched: MLA's output projection (self_attn.o_proj.weight / Bailing's dense.weight)
 // and a LoRA-less q_proj are held int8 on a quantized load and f32 otherwise, but "o_proj"/"q_proj"/"dense.weight" are ordinary quantizable tensor names in every non-MLA
@@ -201,10 +201,10 @@ func F32PinnedTensorName(name string) bool {
 	return false
 }
 
-// mlaInt8TensorName reports whether name is an MLA q-LoRA or kv-A projection, which a quantized load holds as per-row int8.
-// kv_b is not one: it stays f32.
+// mlaInt8TensorName reports whether name is an MLA q-LoRA projection, which a quantized load holds as per-row int8. kv_a
+// and kv_b are not: they stay f32.
 func mlaInt8TensorName(name string) bool {
-	for _, s := range []string{"attn_q_a.", "attn_q_b.", "attn_kv_a_mqa.", "q_a_proj.", "q_b_proj.", "kv_a_proj"} {
+	for _, s := range []string{"attn_q_a.", "attn_q_b.", "q_a_proj.", "q_b_proj."} {
 		if strings.Contains(name, s) {
 			return true
 		}
