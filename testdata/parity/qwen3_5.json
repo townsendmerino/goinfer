@@ -20,14 +20,14 @@
   ],
   "deps_hash": "sha256:7197bbe795a65eb9e74ea44d239db109c39f5e8d6796c9520b5d775218ffcd57",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF bf16 (Qwen/Qwen3.8-27B, Qwen3_5ForConditionalGeneration text path; full model via accelerate disk offload; int8 weights, f32 activations)",
+  "validated_at": "b419e7519",
+  "date": "2026-12-05",
+  "reference": "refforward float64 (Qwen/Qwen3.8-27B text path; int8 weights, f32 activations)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99989,
-    "cosine_mean": 0.99989
+    "cosine_min": 0.99991,
+    "cosine_mean": 0.99991
   }
 }

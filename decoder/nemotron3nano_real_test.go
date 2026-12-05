@@ -33,5 +33,5 @@ func TestNemotron3NanoReal_oracle(t *testing.T) {
 	// forward is correct; the sensitivity is real. So this is a deployment fact, not a threshold dodge: DO NOT run this
 	// family's MoE variant with int8 activations. Measured cosines: docs/code-notes/decoder.md#TestNemotron3NanoReal_oracle.int8.
 	realLogitOracleQuant(t, ckpt, "../testdata/nemotron3nano_real_golden.json.gz", "nemotron_h", "nemotron_h",
-		"HF bf16 (NVIDIA-Nemotron-3-Nano-30B-A3B-BF16; int8 weights, f32 activations)", "int8")
+		"refforward float64 (NVIDIA-Nemotron-3-Nano-30B-A3B-BF16; int8 weights, f32 activations)", "int8")
 }

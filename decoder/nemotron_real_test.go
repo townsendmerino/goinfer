@@ -97,12 +97,12 @@ func TestNemotronReal_gate(t *testing.T) {
 // `pending` in the manifest while having a passing "real gate" — coherent-generation is not
 // a T3 method. Structural assertions stay above; this covers the numerics.
 //
-// Fixture: scripts/pin_nemotron_real.py.
+// Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder/ -run TestNemotronReal_oracle -v -timeout 60m
 func TestNemotronReal_oracle(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_NEMOTRON_HF")
 	realLogitOracle(t, ckpt, "../testdata/nemotron_real_golden.json.gz", "nemotron_h", "nemotron_h",
-		"HF bf16 (NVIDIA-Nemotron-Nano-9B-v2; int8 resident)")
+		"refforward float64 (NVIDIA-Nemotron-Nano-9B-v2; int8 resident)")
 }

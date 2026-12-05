@@ -1,0 +1,28 @@
+{
+ "meta": {
+  "note": "Qwen3-30B-A3B (qwen3_moe). float64 reference logits from refforward v0.16.0 (go generate -tags realckpt -run refforward ./decoder/).",
+  "prompt_ids": [
+   785,
+   6722,
+   315,
+   9625,
+   374
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  12095,
+  13,
+  576,
+  6722,
+  315,
+  279
+ ]
+}

@@ -536,7 +536,7 @@
         "TestQwen38Real_oracle",
         "TestQwen38GGUF_weightDiff"
       ],
-      "note": "Qwen/Qwen3.8-27B, 18 bf16 shards / 55.6 GB. The whole multimodal repo is downloaded because the text decoder's shards are interleaved with the vision tower's; the loader requests neither model.visual.* nor mtp.*. Loaded at int4 -- Options{} would ask for the f32 dequant of a 27.8B model. TestQwen38Real_oracle is the T3 numeric row (2026-09-08), pinned via scripts/pin_sequential_oracle.py against the SAME checkpoint."
+      "note": "Qwen/Qwen3.8-27B, 18 bf16 shards / 55.6 GB. The whole multimodal repo is downloaded because the text decoder's shards are interleaved with the vision tower's; the loader requests neither model.visual.* nor mtp.*. Loaded at int4 -- Options{} would ask for the f32 dequant of a 27.8B model. TestQwen38Real_oracle is the T3 numeric row, against a refforward golden of the SAME checkpoint."
     },
     {
       "env": "GOINFER_W4A8_INT4",
