@@ -130,8 +130,13 @@ func (b *ggufBuild) loadGemma4(g4 *archparts.Gemma4Params) (*darch.Weights, erro
 			if gm.RouterScale, e = vec(p+"ffn_gate_inp.scale", hidden); e != nil {
 				return e
 			}
-			if gm.PerExpertScale, e = vec(p+"ffn_down_exps.scale", nE); e != nil {
+			// The per-expert scale is ffn_down_exps.weight's weight scale by name and shape; the forward applies it, so the
+			// expert weights are read unscaled (ggufScales.claim).
+			if gm.PerExpertScale, e = b.scales.claim(p + "ffn_down_exps.weight"); e != nil {
 				return e
+			}
+			if len(gm.PerExpertScale) != nE {
+				return fmt.Errorf("decoder(gguf-gemma4): %q: %d per-expert scales, want %d", p+"ffn_down_exps.scale", len(gm.PerExpertScale), nE)
 			}
 			if gm.ExpertsGateUp, e = stackedExperts(p+"ffn_gate_up_exps.weight", 2*moeInter, hidden, nE); e != nil {
 				return e

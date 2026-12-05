@@ -13,13 +13,14 @@ import (
 // tensorReads are the calls that touch a tensor's mapped pages: aikit's GGUF readers and this package's helpers over them.
 var tensorReads = map[string]bool{
 	"Tensor": true, "RowDequantizer": true, "Q4KRaw": true, "Q5KRaw": true, "Q6KRaw": true,
-	"GGUFScaledRowDequantizer": true, "q4kMat": true,
+	"scaledRowDequantizer": true, "q4kMat": true,
 }
 
 // releaseFree are the helpers that read a tensor for a caller that releases it, so the release is the caller's.
 var releaseFree = map[string]string{
-	"GGUFScaledRowDequantizer": "a reader over RowDequantizer and the .scale companion; its callers release both (releaseTensor)",
-	"q4kMat":                   "the K-quant fast path of streamMat, streamMatBatched and fusedSplit, which release",
+	"scaledRowDequantizer": "a reader over RowDequantizer and the .scale companion; its callers release both (releaseTensor)",
+	"q4kMat":               "the K-quant fast path of streamMat, streamMatBatched and fusedSplit, which release",
+	"claim":                "a family's read of a weight's scale; the weight's releaseTensor releases it (scaleNames)",
 }
 
 // ggufRead reports whether c reads a GGUF tensor: a helper above, or one of aikit's readers on this package's

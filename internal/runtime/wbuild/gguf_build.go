@@ -34,10 +34,27 @@ type ggufBuild struct {
 	embInto                 func(dst *linalg.WeightMat, name string, out, in int, q QuantMode) error
 	fusedSplit              func(name string, outTotal, in, rowStart, rows int) (linalg.WeightMat, error)
 	h                       Hooks
+	scales                  *ggufScales // the file's weight scales: applied by the readers above, or claimed by the family
 }
 
 // release drops a converted tensor's mapped pages (releaseTensor); a family builder defers it beside each direct read.
 func (b *ggufBuild) release(name string) { releaseTensor(b.g, name) }
+
+// load refuses a file whose weight scales are ambiguous, runs the family's loader, then refuses a weight scale no reader
+// applied or claimed (ggufScales.unconsumed), so no weight loads without its scale.
+func (b *ggufBuild) load() (*darch.Weights, error) {
+	if b.scales.err != nil {
+		return nil, b.scales.err
+	}
+	w, err := b.loadFamily()
+	if err != nil {
+		return nil, err
+	}
+	if err := b.scales.unconsumed(); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
 
 // loadFamily runs the family's own layer loader, or the shared loadLayers for a family without one.
 func (b *ggufBuild) loadFamily() (*darch.Weights, error) {
