@@ -1,0 +1,36 @@
+== 1 of 2: 1.5B at int8, 512, 10 pairs
+13:03:54 int8-512-1-A                 ttft [5514] dec [0.0] rss 1910 clk 2.47  7s
+13:04:02 int8-512-2-B                 ttft [5556] dec [0.0] rss 1919 clk 2.44  7s
+13:04:10 int8-512-3-B                 ttft [5470] dec [0.0] rss 1917 clk 2.41  7s
+13:04:18 int8-512-4-A                 ttft [5331] dec [0.0] rss 1913 clk 2.52  7s
+13:04:27 int8-512-5-A                 ttft [5548] dec [0.0] rss 1911 clk 2.46  7s
+13:04:42 int8-512-6-B                 ttft [5349] dec [0.0] rss 1915 clk 2.47  7s
+13:04:56 int8-512-7-B                 ttft [5318] dec [0.0] rss 1914 clk 2.44  7s
+13:05:16 int8-512-8-A                 ttft [5400] dec [0.0] rss 1927 clk 2.52  7s
+13:05:36 int8-512-9-A                 ttft [5497] dec [0.0] rss 1911 clk 2.39  7s
+13:05:56 int8-512-10-B                ttft [5356] dec [0.0] rss 1912 clk 2.42  7s
+13:06:13 int8-512-11-B                ttft [5511] dec [0.0] rss 1923 clk 2.46  7s
+13:06:27 int8-512-12-A                ttft [5374] dec [0.0] rss 1910 clk 2.46  7s
+13:06:47 int8-512-13-A                ttft [5484] dec [0.0] rss 1915 clk 2.41  7s
+13:07:07 int8-512-14-B                ttft [5448] dec [0.0] rss 1918 clk 2.35  7s
+13:07:27 int8-512-15-B                ttft [5453] dec [0.0] rss 1911 clk 2.42  7s
+13:07:47 int8-512-16-A                ttft [5585] dec [0.0] rss 1912 clk 2.37  7s
+13:07:55 int8-512-17-A                ttft [5533] dec [0.0] rss 1919 clk 2.48  7s
+13:08:13 int8-512-18-B                ttft [5507] dec [0.0] rss 1915 clk 2.42  7s
+13:08:27 int8-512-19-B                ttft [5265] dec [0.0] rss 1911 clk 2.27  7s
+13:08:47 int8-512-20-A                ttft [5479] dec [0.0] rss 1916 clk 2.47  7s
+== 2 of 2: 1.5B at int8, 128, 4 pairs, 5 min in
+13:09:03 int8-128-1-A                 ttft [952] dec [0.0] rss 1836 clk 3.26  2s
+13:09:06 int8-128-2-B                 ttft [967] dec [0.0] rss 1833 clk 3.11  3s
+13:09:18 int8-128-3-B                 ttft [1127] dec [0.0] rss 1834 clk 2.81  3s
+13:09:21 int8-128-4-A                 ttft [1012] dec [0.0] rss 1836 clk 3.02  3s
+13:09:26 int8-128-5-A                 ttft [1428] dec [0.0] rss 1835 clk 1.89  3s
+13:09:33 int8-128-6-B                 ttft [958] dec [0.0] rss 1835 clk 3.27  2s
+13:09:37 int8-128-7-B                 ttft [1427] dec [0.0] rss 1832 clk 1.97  3s
+13:09:53 int8-128-8-A                 ttft [1574] dec [0.0] rss 1836 clk 2.03  3s
+PG2 END 6 min
+cells 28 void none
+1.5B int8 at 512: first token A 5491 ms, B 5451 ms; r (B/A) [1.008, 1.026, 0.964, 0.985, 0.974, 1.026, 0.993, 0.976, 0.995, 0.961]; median 0.989, 3 of 10 slower | peak MiB A 1912 B 1915
+  VERDICT: DOES NOT SHOW
+1.5B int8 at 128: first token A 1220 ms, B 1047 ms; r (B/A) [1.016, 1.113, 0.67, 0.907]; median 0.961, 2 of 4 slower | peak MiB A 1836 B 1834
+  reported, not graded

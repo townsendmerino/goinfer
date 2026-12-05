@@ -1,0 +1,4 @@
+cells 24 void none
+q4k-M512-W1: A 28.0 GMAC/s, tile 45.9; pairs [1.637, 1.635, 1.627, 1.64]; median 1.636 -> SURVIVES
+q4k-M32-W1: A 28.7 GMAC/s, tile 46.1; pairs [1.606, 1.602, 1.606, 1.651]; median 1.606 -> reported
+q4k-M512-W16: A 349.6 GMAC/s, tile 414.4; pairs [1.398, 1.142, 1.037, 1.212]; median 1.177 -> PANELS SURVIVE

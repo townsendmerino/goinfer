@@ -135,6 +135,9 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			g.err = fmt.Errorf("decoder: GenerateVLSpans needs at least one image span")
 			return
 		}
+		if g.err = m.checkPromptIDs("decoder.GenerateVLSpans", ids, nil); g.err != nil { // every path embeds every id
+			return
+		}
 		for _, s := range spans {
 			if causal {
 				break // no bidirectional block, so no window to outgrow
@@ -212,7 +215,7 @@ func (m *Model) generateVLSpans(ctx context.Context, ids []int, spans []ImageSpa
 			atomic.StoreInt32(&m.resBusy, 0) // declined: release before falling through
 		}
 
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		logits, err = m.prefillLogitsVLSpans(ctx, ids, spans, feats, cache, causal)
 		if err != nil {
 			g.err = err
@@ -297,6 +300,9 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 	m.runGen(ctx, out, g, nil, func(ctx context.Context) {
 		if len(spans) == 0 || len(gridTHW) != len(spans) {
 			g.err = fmt.Errorf("decoder: %d image spans and %d grids; each image needs its own grid", len(spans), len(gridTHW))
+			return
+		}
+		if g.err = m.checkPromptIDs("decoder.GenerateQwenVL", ids, nil); g.err != nil { // every path embeds every id
 			return
 		}
 		lastEnd := spans[len(spans)-1].Pos + spans[len(spans)-1].Len
@@ -413,7 +419,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			return
 		}
 
-		cache := m.NewCache(len(ids) + maxTokens)
+		cache := m.NewCache(kvReserveRows(len(ids), maxTokens, m.kvRowCeiling()))
 		if deep != nil {
 			cache.c.Deepstack = &deepstackRows{Spans: spans, Rows: deep}
 		}
