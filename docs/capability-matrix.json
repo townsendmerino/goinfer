@@ -96,7 +96,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text (+ vision tower)",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99989",
+    "parity": "real-oracle 100.0%/0.99991",
     "checkpoint": {
       "name": "qwen3.5-0.8b",
       "label": "Qwen3.5 0.8B (reads images)",
@@ -957,7 +957,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99834"
+    "parity": "real-oracle 100.0%/0.99910"
   },
   {
     "name": "qwen3_vl",
@@ -1188,6 +1188,6 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99574"
+    "parity": "real-oracle 100.0%/0.99583"
   }
 ]
