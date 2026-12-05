@@ -244,6 +244,21 @@
       "note": "z-lab/Qwen3.6-35B-A3B-DFlash (apache-2.0, 0.77 GB) \u2014 the OUTLIER dialect: block_size NESTED in dflash_config and rope as nested rope_parameters, where the other three drafters use the top-level/flat spellings. Kept because it is the row of TestDFlash_pairingDialects that exercises those two spellings."
     },
     {
+      "env": "GOINFER_LING3_TINY",
+      "kind": "dir",
+      "members": [
+        "config.json",
+        "model.safetensors.index.json"
+      ],
+      "candidates": [
+        "$MODELS/ling-3.0-tiny"
+      ],
+      "used_by": [
+        "TestBailingHybridReal_gate"
+      ],
+      "note": "inclusionAI/Ling-3.0-tiny (bailing_hybrid, 7.9B, 15 GB): the smallest released Bailing Hybrid checkpoint found."
+    },
+    {
       "env": "GOINFER_DSPARK_F32",
       "kind": "dir",
       "members": [
