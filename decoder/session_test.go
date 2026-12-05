@@ -242,3 +242,44 @@ func TestLoadSession_rejectsCorrupt(t *testing.T) {
 		t.Fatalf("garbage blob: got %v, want *SnapshotError", err)
 	}
 }
+
+// TestSession_recoveredPanicReconciles: a LogitProcessor that panics with a non-runtime value ends the turn with an error
+// (runGen recovers it), and the session's token record must still describe what its KV holds. Before the bookkeeping was
+// deferred, the panic skipped it: the session kept the previous turn's tokens over this turn's rows, and a third turn
+// extending the previous one reused rows computed for other tokens.
+func TestSession_recoveredPanicReconciles(t *testing.T) {
+	m, _ := tinyLlamaModel(t)
+	ctx := context.Background()
+	greedy := SamplingParams{}
+
+	s := m.NewSession(0)
+	turn1 := []int{1, 2, 3, 4, 5, 6}
+	gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, turn1, 4, greedy) })
+
+	// Turn 2 diverges after two tokens and is longer than turn 1, so its rows cover turn 1's prefix positions.
+	turn2 := []int{1, 2, 9, 10, 11, 12, 13, 14}
+	steps := 0
+	sp := SamplingParams{LogitProcessor: func(generated []int, logits []float32) {
+		if steps++; steps == 2 {
+			panic("processor failed")
+		}
+	}}
+	ch, g := s.Generate(ctx, turn2, 4, sp)
+	for range ch {
+	}
+	if g.Err() == nil {
+		t.Fatal("the panicking processor did not end the turn with an error")
+	}
+	toks := s.Tokens()
+	if n := s.cache.Pos(); len(toks) != n || !slices.Equal(toks[:min(len(toks), len(turn2))], turn2[:min(len(toks), len(turn2))]) {
+		t.Errorf("after a recovered panic the session records %v over a KV of %d positions written for %v", toks, n, turn2)
+	}
+
+	turn3 := append(slices.Clone(turn1), 7)
+	got := gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, turn3, 6, greedy) })
+	fresh := m.NewSession(0)
+	want := gen(t, func() (<-chan int, *Generation) { return fresh.Generate(ctx, turn3, 6, greedy) })
+	if !slices.Equal(got, want) {
+		t.Errorf("the turn after a recovered panic decodes %v, a fresh session %v", got, want)
+	}
+}

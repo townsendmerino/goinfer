@@ -157,15 +157,18 @@ func (s *Session) Generate(ctx context.Context, prompt []int, maxTokens int, sp 
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {
-		// A session always owns its cache, so generateInto's lazy cache allocation is never taken (newCache is nil).
-		s.m.generateInto(ctx, out, g, s.cache, nil, prompt, matched, maxTokens, sp, commit)
 		// Bookkeeping runs before the deferred close, so a consumer that observes the channel close
 		// (and then starts the next request) always sees a reconciled session: tokens == what the
-		// cache holds, no partial position.
+		// cache holds, no partial position. It is deferred so a panic runGen recovers (a caller's
+		// LogitProcessor) cannot leave the previous turn's tokens over this turn's rows.
 		if len(prompt) > 0 {
-			s.reconcile(seq)
-			s.recordClasses(prompt, matched, batched)
+			defer func() {
+				s.reconcile(seq)
+				s.recordClasses(prompt, matched, batched)
+			}()
 		}
+		// A session always owns its cache, so generateInto's lazy cache allocation is never taken (newCache is nil).
+		s.m.generateInto(ctx, out, g, s.cache, nil, prompt, matched, maxTokens, sp, commit)
 	})
 	return out, g
 }
@@ -225,8 +228,8 @@ func (s *Session) GenerateGrammarSpeculative(ctx context.Context, prompt []int, 
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {
+		defer func() { s.reconcile(seq) }() // deferred, as in Session.Generate: a recovered panic must not leave stale tokens
 		s.m.genGrammarInto(ctx, out, g, stats, mask, drafter, prompt, matched, maxTokens, K, sp, nil, s.cache, commit)
-		s.reconcile(seq)
 	})
 	return out, g, nil
 }
@@ -249,12 +252,12 @@ func (s *Session) genSpec(ctx context.Context, prompt []int, maxTokens int, draf
 	commit := func(id int) { seq = append(seq, id) }
 
 	s.m.runGen(ctx, out, g, nil, func(ctx context.Context) {
-		s.m.genNgramInto(ctx, out, g, stats, drafter, prompt, matched, maxTokens, K, sp, nil, ad, s.cache, commit)
 		// An empty prompt is a genNgramInto error: skip rewind and reconcile so a rejected call leaves a warm session's KV intact,
-		// as Session.Generate does.
+		// as Session.Generate does. Deferred, as there: a recovered panic must not leave stale tokens.
 		if len(prompt) > 0 {
-			s.reconcile(seq)
+			defer func() { s.reconcile(seq) }() // seq is read when the turn ends, after every commit
 		}
+		s.m.genNgramInto(ctx, out, g, stats, drafter, prompt, matched, maxTokens, K, sp, nil, ad, s.cache, commit)
 	})
 	return out, g, nil
 }
