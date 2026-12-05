@@ -394,6 +394,34 @@ func (r *cudaResident) bGemvRows(wt cudaWQ, a, as Buffer, bias KernelArg, dst Bu
 	}
 }
 
+// q4kRowsShape is the gemv_q4k_g32_rows tile shape a pass of M rows takes, its output rows a warp, and its grid. Up to 8 rows,
+// a speculative verify's widths: two rows a warp with the next pass's weights prefetched, in 4-row tiles to 4 and 8-row tiles
+// to 8. Above 8: four rows a warp in 16-row tiles. TestPrefillG32_q4kShapesSpeed times the shapes. Every shape's arithmetic is
+// decode's. The shapes load with the rest of the per-32 set (bindPrefillG32), all or none, so each is bound whenever this runs.
+//
+// To 4 rows, on a weight of at least ppMinWeights (N·K) and when the SM count is known, the persistent shape pp_r2m4 takes over
+// from pf_r2m4, and grid is its block count: whole waves of ppBlocksPerSM a SM. grid 0 is the usual grid, N at 8·rows a block.
+func (r *cudaResident) q4kRowsShape(M, N, K int) (pl Pipeline, rows, grid int) {
+	switch {
+	case M <= 4 && N*K >= ppMinWeights && r.smCount > 0:
+		return r.bQ4KRowsPP4, 2, ppBlocksPerSM * r.smCount
+	case M <= 4:
+		return r.bQ4KRowsPF4, 2, 0
+	case M <= 8:
+		return r.bQ4KRowsPF8, 2, 0
+	default:
+		return r.bQ4KRowsR4M16, 4, 0
+	}
+}
+
+// ppBlocksPerSM is pp_r2m4's blocks a SM: two 256-thread blocks of its ~128 registers fill a 64K-register SM. The grid is one
+// whole wave: a grid that isn't whole waves leaves a partial wave at the end, and one too large for a smaller SM only queues.
+const ppBlocksPerSM = 2
+
+// ppMinWeights is the smallest weight (N·K) the persistent shape takes. Its grid is a fixed wave, so it pays only when each warp
+// walks many units: on a smaller weight pf_r2m4's grid of one block per 16 rows does better (TestPrefillG32_q4kShapesSpeed).
+const ppMinWeights = 1 << 26
+
 // bGemvRowsG32 is bGemvRows under per-32 activations: prefill_g32.cu's rows GEMV for the weight's kind, each output bit for bit
 // its decode kernel's (doG). a and as hold M activation rows of K/4 ints and actScaleLen(K) floats.
 func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
@@ -401,7 +429,24 @@ func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst
 	nSB, n, m := gpu.ArgValue(int32(wt.K/256)), gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(M))
 	switch wt.kind {
 	case "q4k":
-		return r.launch(r.bQ4KRows, cfg, Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum))
+		pl, rows, grid := r.q4kRowsShape(M, wt.N, wt.K)
+		cfg.GridX = uint32((wt.N + 8*rows - 1) / (8 * rows))
+		if grid > 0 {
+			cfg.GridX = uint32(grid)
+		}
+		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum)}
+		// Each shape is launched by name, so TestPipelineLint_boundKernelsAreLaunched sees every bound one launched.
+		switch pl {
+		case r.bQ4KRowsPP4:
+			return r.launch(r.bQ4KRowsPP4, cfg, args...)
+		case r.bQ4KRowsPF4:
+			return r.launch(r.bQ4KRowsPF4, cfg, args...)
+		case r.bQ4KRowsPF8:
+			return r.launch(r.bQ4KRowsPF8, cfg, args...)
+		case r.bQ4KRowsR4M16:
+			return r.launch(r.bQ4KRowsR4M16, cfg, args...)
+		}
+		return fmt.Errorf("cuda prefill: q4kRowsShape picked a pipeline that has no launch here")
 	case "q5k":
 		return r.launch(r.bQ5KRows, cfg, Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum))
 	case "q6k":

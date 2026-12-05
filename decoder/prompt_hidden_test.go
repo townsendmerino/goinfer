@@ -2,7 +2,6 @@ package decoder
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"math"
@@ -12,42 +11,19 @@ import (
 )
 
 // TestPromptHidden_matchesHF is D2's gate: the final-norm hidden state at the last
-// prompt position must reach cosine >= 0.9999 against HF's output_hidden_states[-1] on five prompts, in f32, for the family the
-// JEV decision models are (Qwen3.5), dense and MoE. The reference is scripts/pin_prompt_hidden.py, run on the existing tiny
+// prompt position must reach cosine >= 0.9999 against the reference's final-norm state on five prompts, in f32, for the family the
+// JEV decision models are (Qwen3.5), dense and MoE. The reference is refforward (refforward_goldens_test.go), run on the tiny
 // checkpoints; its prompts are 2..64 tokens, never 1, where attention is the identity. Cosine alone cannot see the final norm when
 // its weights are uniform (it only rescales), and the tiny checkpoints' are all 0, a scale of 1 under the add-one RMSNorm. So the
 // golden's first fixture, qwen3_5-tiny-normw, carries a random final-norm weight, and every prompt also has to meet a relative L2
 // error bound, which a wrong scale fails.
 func TestPromptHidden_matchesHF(t *testing.T) {
-	golden := filepath.Join("testdata", "prompt_hidden_golden.json")
-	raw, err := os.ReadFile(golden)
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden: run scripts/pin_prompt_hidden.py")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	var g struct {
-		Fixtures []struct {
-			Checkpoint string
-			ModelType  string `json:"model_type"`
-			Prompts    []struct {
-				IDs    []int
-				Hidden []float64
-			}
-		}
-	}
-	if err := json.Unmarshal(raw, &g); err != nil {
-		t.Fatal(err)
-	}
-	if len(g.Fixtures) == 0 {
-		t.Fatal("golden has no fixtures")
-	}
+	g := loadHiddenAllGolden(t)
 	for _, fx := range g.Fixtures {
 		t.Run(fx.Checkpoint, func(t *testing.T) {
 			ckpt := filepath.Join("testdata", fx.Checkpoint)
 			if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-				t.Fatalf("no checkpoint at %s: restore the committed fixture (refforward's docs/anchors.md names its pin script)", ckpt)
+				t.Fatalf("no checkpoint at %s: restore the committed fixture", ckpt)
 			}
 			m, err := Load(ckpt, Options{})
 			if err != nil {
@@ -58,16 +34,20 @@ func TestPromptHidden_matchesHF(t *testing.T) {
 				t.Fatalf("%s is expected to be a Qwen3.5-family model; the test would not cover that path", fx.Checkpoint)
 			}
 			for i, p := range fx.Prompts {
+				if len(p.IDs) == 1 {
+					continue // attention over one key is the identity: not a correctness bar
+				}
+				want := p.Hidden[len(p.Hidden)-1]
 				h, err := m.PromptHidden(context.Background(), p.IDs)
 				if err != nil {
 					t.Fatalf("prompt %d: %v", i, err)
 				}
-				if len(h) != len(p.Hidden) {
-					t.Fatalf("prompt %d: hidden size %d, want %d", i, len(h), len(p.Hidden))
+				if len(h) != len(want) {
+					t.Fatalf("prompt %d: hidden size %d, want %d", i, len(h), len(want))
 				}
 				var dot, na, nb, ne, maxd float64
 				for j := range h {
-					x, y := float64(h[j]), p.Hidden[j]
+					x, y := float64(h[j]), want[j]
 					dot, na, nb, ne = dot+x*y, na+x*x, nb+y*y, ne+(x-y)*(x-y)
 					maxd = math.Max(maxd, math.Abs(x-y))
 				}

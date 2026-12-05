@@ -778,7 +778,7 @@ func (m *Model) Generate(ctx context.Context, prompt []int, maxTokens int, sp Sa
 	g := &Generation{}
 	// The host KV cache is not allocated here: generateInto calls newCache only when it reaches the CPU path (never resident, or
 	// lost the resBusy race), so a resident-and-won call never pays for host KV capacity it never touches.
-	newCache := func() *KVCache { return m.NewCache(len(prompt) + maxTokens) }
+	newCache := func() *KVCache { return m.NewCache(kvReserveRows(len(prompt), maxTokens, m.kvRowCeiling())) }
 	m.runGen(ctx, out, g, nil, func(ctx context.Context) {
 		m.generateInto(ctx, out, g, nil, newCache, prompt, 0, maxTokens, sp, nil)
 	})
@@ -851,8 +851,7 @@ type genRun struct {
 
 func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation, cache *KVCache, newCache func() *KVCache, prompt []int, prefillFrom, maxTokens int, sp SamplingParams, commit func(int)) {
 	r := &genRun{m: m, ctx: ctx, out: out, g: g, cache: cache, newCache: newCache, prompt: prompt, prefillFrom: prefillFrom, maxTokens: maxTokens, sp: sp, commit: commit}
-	if len(r.prompt) == 0 {
-		r.g.err = fmt.Errorf("decoder.Generate: empty prompt")
+	if r.g.err = m.checkPromptIDs("decoder.Generate", r.prompt, nil); r.g.err != nil {
 		return
 	}
 	r.sampler = NewSampler(r.sp)

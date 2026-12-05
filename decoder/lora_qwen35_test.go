@@ -14,16 +14,17 @@ import (
 )
 
 // TestLoRA_mergeAtLoad_qwen35MatchesPEFT is D3's gate: a PEFT adapter on
-// Qwen3.5, merged at load, must give the hidden state PEFT's own merge_and_unload() gives. The adapter targets every module
+// Qwen3.5, merged at load, must give the hidden state the reference gets with
+// the adapter applied unmerged (refforward, refforward_goldens_test.go). The adapter targets every module
 // autotrust's JEV recipe does (the DeltaNet in_proj_qkv/in_proj_z/out_proj, the full-attention q/k/v/o_proj, and the MLP)
 // on all four layers of the tiny checkpoint, three linear-attention and one full-attention. It was written by PEFT
 // (scripts/pin_qwen35_lora.py), so the tensor names are PEFT's, and its B is non-zero so the adapter changes the output.
-// The observable is PromptHidden, the vector Route B's head reads. Each prompt must match the merged reference to relative
+// The observable is PromptHidden, the vector Route B's head reads. Each prompt must match the reference to relative
 // L2 1e-5, and the base must sit at least 100x that far from it, or the gate could not tell a merge from none.
 func TestLoRA_mergeAtLoad_qwen35MatchesPEFT(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "qwen35_lora_golden.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden: run scripts/pin_qwen35_lora.py")
+		t.Fatalf("no golden (a skip would hide it): %v", err)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -94,12 +95,12 @@ func TestLoRA_mergeAtLoad_qwen35MatchesPEFT(t *testing.T) {
 			base64[j] = float32(x)
 		}
 		got, sep := rel(h, p.Hidden), rel(base64, p.Hidden)
-		t.Logf("prompt %d (%d tokens): relative L2 vs PEFT merged %.3g; the base is %.3g away", i, len(p.IDs), got, sep)
+		t.Logf("prompt %d (%d tokens): relative L2 vs the reference %.3g; the base is %.3g away", i, len(p.IDs), got, sep)
 		if sep < 1e-3 {
-			t.Fatalf("prompt %d: the base is only %.3g from the merged reference; the adapter is too weak for this gate to see a missing merge", i, sep)
+			t.Fatalf("prompt %d: the base is only %.3g from the adapted reference; the adapter is too weak for this gate to see a missing merge", i, sep)
 		}
 		if got > 1e-5 {
-			t.Errorf("prompt %d (%d tokens): relative L2 %.3g > 1e-5 against PEFT's merged model", i, len(p.IDs), got)
+			t.Errorf("prompt %d (%d tokens): relative L2 %.3g > 1e-5 against the reference with the adapter", i, len(p.IDs), got)
 		}
 	}
 }

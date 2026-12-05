@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/townsendmerino/aikit/embed"
@@ -23,32 +24,37 @@ import (
 // model.safetensors, and a gate whose key subtest can vanish into a skip is not a gate.
 //
 // Both the public path and the sequential path are compared with HF, so a mutation of either final-norm site fails.
-// Regenerate the golden with scripts/pin_prompt_hidden_all.py.
+// The goldens are refforward's (refforward_goldens_test.go), one per checkpoint.
 type hiddenAllGolden struct {
-	Fixtures []struct {
-		Checkpoint string
-		ModelType  string `json:"model_type"`
-		HiddenSize int    `json:"hidden_size"`
-		Prompts    []struct {
-			IDs       []int
-			Hidden    [][]float64
-			ShapeOnly bool `json:"shape_only"`
-		}
+	Fixtures []hiddenFixture
+}
+
+type hiddenFixture struct {
+	Checkpoint string `json:"-"`
+	HiddenSize int    `json:"hidden_size"`
+	Prompts    []struct {
+		IDs    []int
+		Hidden [][]float64
 	}
 }
 
 func loadHiddenAllGolden(t *testing.T) hiddenAllGolden {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "prompt_hidden_all_golden.json"))
-	if err != nil {
-		t.Fatalf("no golden (a skip would hide it; run scripts/pin_prompt_hidden_all.py): %v", err)
-	}
 	var g hiddenAllGolden
-	if err := json.Unmarshal(raw, &g); err != nil {
-		t.Fatal(err)
-	}
-	if len(g.Fixtures) < 3 {
-		t.Fatalf("golden has %d fixtures, want the dense, normw and MoE tiny checkpoints", len(g.Fixtures))
+	for _, ckpt := range []string{"qwen3_5-tiny-normw", "qwen3_5-tiny", "qwen3_5_moe-tiny"} {
+		name := "prompt_hidden_" + strings.ReplaceAll(ckpt, "-", "_") + "_golden.json"
+		raw, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatalf("no golden (a skip would hide it): %v", err)
+		}
+		fx := hiddenFixture{Checkpoint: ckpt}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatal(err)
+		}
+		if len(fx.Prompts) == 0 {
+			t.Fatalf("%s has no prompts", name)
+		}
+		g.Fixtures = append(g.Fixtures, fx)
 	}
 	return g
 }
@@ -119,7 +125,7 @@ func TestPromptHiddenAll_matchesHF(t *testing.T) {
 						}
 						cos, rel := cosAndRel(got[pos], pr.Hidden[pos])
 						worstCos, worstRel = math.Min(worstCos, cos), math.Max(worstRel, rel)
-						if pr.ShapeOnly {
+						if len(pr.IDs) == 1 {
 							continue // length 1: attention over one key is the identity; shape and finiteness only, not a correctness bar
 						}
 						compared++
@@ -130,10 +136,10 @@ func TestPromptHiddenAll_matchesHF(t *testing.T) {
 							t.Errorf("prompt %d (%d tokens) position %d: relative L2 %.3g > 1e-5", pi, len(pr.IDs), pos, rel)
 						}
 					}
-					t.Logf("prompt %d (%2d tokens%s): worst cosine %.8f, worst relative L2 %.3g over %d positions", pi, len(pr.IDs), map[bool]string{true: ", shape only", false: ""}[pr.ShapeOnly], worstCos, worstRel, len(got))
+					t.Logf("prompt %d (%2d tokens%s): worst cosine %.8f, worst relative L2 %.3g over %d positions", pi, len(pr.IDs), map[bool]string{true: ", shape only", false: ""}[len(pr.IDs) == 1], worstCos, worstRel, len(got))
 				}
 				if compared < 100 { // 117 positions per fixture less the 1 shape-only: a vacuous loop would pass anything
-					t.Fatalf("only %d positions were compared against HF", compared)
+					t.Fatalf("only %d positions were compared against the reference", compared)
 				}
 			})
 		}
