@@ -11,7 +11,8 @@ package decoder
 //
 //	GOWORK=off go generate -run refforward ./decoder/
 //
-// go generate stops at the first line that fails, and testdata/qwen3vl-tiny and testdata/kimi-tiny are gitignored. Without
+// go generate stops at the first line that fails, and testdata/qwen3vl-tiny, testdata/kimi-tiny, the gemma4-*-tiny
+// fixtures and testdata/granite-tiny are gitignored. Without
 // them, select lines with a narrower -run, such as -run 'refforward.*/lfm2-tiny '.
 
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.6.0 decode -ckpt ../testdata/llama-tiny -inputs ../testdata/llama_tiny_text_inputs.json -out ../testdata/llama_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
@@ -53,3 +54,8 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt testdata/qwen3_5-tiny -inputs testdata/qwen3_5_tiny_text_inputs.json -out testdata/qwen3_5_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt testdata/qwen3_5_moe-tiny -inputs testdata/qwen3_5_moe_tiny_text_inputs.json -out testdata/qwen3_5_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/bailing_hybrid-tiny -inputs ../testdata/bailing_hybrid_forward_inputs.json -out ../testdata/bailing_hybrid_forward_golden.json -emit argmax=argmax,vocab_size=vocab_size,stats=stats,top_k=top_k,sample=sample -ids-field ids -top-k 16 -full-out ../testdata/bailing_hybrid_forward_full.json
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/gemma4-dense-twogeom-tiny -inputs ../testdata/gemma4_dense_twogeom_inputs.json -out ../testdata/gemma4_dense_twogeom_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/gemma4-emodel-tiny -inputs ../testdata/gemma4_emodel_tiny_inputs.json -out ../testdata/gemma4_emodel_tiny_golden.json -emit argmax=all_argmax,logits=all_logits,ple_inputs=ple_inputs,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/gemma4-moe-tiny -inputs ../testdata/gemma4_moe_forward_inputs.json -out ../testdata/gemma4_moe_forward_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/gemma4-vl-bidir-tiny -inputs ../testdata/gemma4_vl_bidir_tiny_text_inputs.json -out ../testdata/gemma4_vl_bidir_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.15.0 decode -ckpt ../testdata/granite-tiny -inputs ../testdata/granite_tiny_text_inputs.json -out ../testdata/granite_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6

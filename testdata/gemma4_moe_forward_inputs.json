@@ -1,0 +1,62 @@
+{
+ "meta": {
+  "note": "tiny-random gemma4 enable_moe_block. Degenerate scaling params (norms / router.scale / per_expert_scale / layer_scalar) strengthened with a seeded separate RNG so the golden pins those paths. float64 reference logits from refforward v0.15.0 (go generate -run refforward ./decoder/). The checkpoint is built by scripts/pin_gemma4_moe_forward.py.",
+  "strengthened": {
+   "norm": 13,
+   "router_scale": 2,
+   "per_expert_scale": 2,
+   "layer_scalar": 2
+  },
+  "config": {
+   "vocab_size": 256,
+   "hidden_size": 256,
+   "num_hidden_layers": 2,
+   "num_attention_heads": 4,
+   "num_key_value_heads": 2,
+   "head_dim": 16,
+   "intermediate_size": 256,
+   "rms_norm_eps": 1e-06,
+   "tie_word_embeddings": true,
+   "max_position_embeddings": 128,
+   "sliding_window": 4,
+   "layer_types": [
+    "sliding_attention",
+    "full_attention"
+   ],
+   "hidden_activation": "gelu_pytorch_tanh",
+   "final_logit_softcapping": 30.0,
+   "hidden_size_per_layer_input": 0,
+   "rope_local_base_freq": 10000.0,
+   "rope_theta": 1000000.0,
+   "enable_moe_block": true,
+   "num_experts": 4,
+   "top_k_experts": 2,
+   "moe_intermediate_size": 64,
+   "model_type": "gemma4_text",
+   "global_head_dim": 512,
+   "num_global_key_value_heads": null,
+   "attention_k_eq_v": false,
+   "partial_rotary_factor": 0.0
+  },
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88
+  ]
+ },
+ "key_order": [
+  "note",
+  "strengthened",
+  "config",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ]
+}

@@ -21,10 +21,12 @@ router.scale = 1, per_expert_scale = 1, layer_scalar = 1 — so a bug in how goi
 NON-TRIVIAL values via a SEPARATE torch.Generator (the global RNG that drew the
 linear weights + the input is untouched), so the golden genuinely pins the router
 pre-norm/scale, the per-expert scale, layer_scalar, and the parallel-branch norms.
-The HF forward stays the oracle.
 
     ~/.venv-vl/bin/python scripts/pin_gemma4_moe_forward.py
-    -> testdata/gemma4_moe_forward_golden.json  (+ testdata/gemma4-moe-tiny/ checkpoint)
+    -> testdata/gemma4-moe-tiny/
+
+This script builds the checkpoint only. The golden, testdata/gemma4_moe_forward_golden.json, is written by refforward
+(the go:generate line in decoder/refforward_goldens_test.go), from testdata/gemma4_moe_forward_inputs.json.
 """
 import json
 import os
@@ -36,11 +38,8 @@ from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
 HERE = os.path.dirname(__file__)
 # PIN_OUT redirects the checkpoint dir (default = the committed golden fixture). A scaled
 # fixture for the A′ latency characterization sets PIN_OUT + PIN_HIDDEN/PIN_MOE_INTER/
-# PIN_NUM_EXPERTS/PIN_TOPK to get realistic per-expert GEMV sizes; the golden JSON it writes
-# alongside is scratch (uncommitted) and not consumed by the latency test.
+# PIN_NUM_EXPERTS/PIN_TOPK to get realistic per-expert GEMV sizes.
 CKPT = os.getenv("PIN_OUT", os.path.join(HERE, "..", "testdata", "gemma4-moe-tiny"))
-OUT = os.path.join(os.path.dirname(CKPT), "gemma4_moe_forward_golden.json") if os.getenv("PIN_OUT") else \
-    os.path.join(HERE, "..", "testdata", "gemma4_moe_forward_golden.json")
 
 CFG = dict(
     # hidden/intermediate/moe_intermediate are multiples of 32 (int4 group size). hidden=256 (not 64)
@@ -68,7 +67,6 @@ CFG = dict(
     top_k_experts=int(os.getenv("PIN_TOPK", "2")), moe_intermediate_size=int(os.getenv("PIN_MOE_INTER", "64")),
 )
 PROMPT = [1, 7, 42, 100, 5, 200, 13, 88]  # len 8 > sliding_window 4 (sliding layer clips)
-N_NEW = 6
 
 
 def strengthen(model):
@@ -147,42 +145,6 @@ def main():
     model = Gemma4ForCausalLM(config).eval().to(torch.float32)
     counts = strengthen(model)
     construct_router_margins(model, PROMPT)
-
-    with torch.no_grad():
-        ids = torch.tensor([PROMPT], dtype=torch.long)
-        last_logits = model(ids, use_cache=False).logits[0, -1].float().tolist()
-        cur, cont = list(PROMPT), []
-        for _ in range(N_NEW):
-            nxt = int(model(torch.tensor([cur], dtype=torch.long), use_cache=False).logits[0, -1].argmax())
-            cont.append(nxt)
-            cur.append(nxt)
-
-    # resolved arch config goinfer's loader/descriptor needs (superset of CFG).
-    cfg_out = {k: getattr(config, k) for k in CFG}
-    cfg_out.update(
-        model_type=config.model_type,
-        global_head_dim=getattr(config, "global_head_dim", config.head_dim),
-        num_global_key_value_heads=getattr(config, "num_global_key_value_heads", config.num_key_value_heads),
-        attention_k_eq_v=getattr(config, "attention_k_eq_v", False),
-        partial_rotary_factor=getattr(config, "partial_rotary_factor", 0.0),
-    )
-    golden = {
-        "note": "tiny-random gemma4 enable_moe_block; CPU fp32. Degenerate scaling params "
-                "(norms / router.scale / per_expert_scale / layer_scalar) strengthened with a "
-                "seeded separate RNG so the golden pins those paths; HF forward is the oracle.",
-        "strengthened": counts,
-        "config": cfg_out,
-        "prompt_ids": PROMPT,
-        "argmax": int(torch.tensor(last_logits).argmax()),
-        "last_logits": last_logits,   # full vocab (256) for cosine
-        "n_new": N_NEW,
-        "continuation_ids": cont,
-    }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w") as f:
-        json.dump(golden, f, indent=2)
-    print(f"wrote {OUT}")
-    print(f"  strengthened={counts}  argmax={golden['argmax']}  continuation={cont}")
 
     model.save_pretrained(CKPT, safe_serialization=True)
     print(f"saved checkpoint -> {CKPT}  (model_type={config.model_type!r}, enable_moe_block={config.enable_moe_block})")

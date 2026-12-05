@@ -1,0 +1,42 @@
+{
+ "meta": {
+  "note": "tiny-random gemma4 E-model: PLE (P=32), KV sharing (last 2 of 6 layers), double-wide shared FFNs, two head_dims, k_eq_v off. Norms and layer_scalar strengthened from a separate seeded RNG. float64 reference logits from refforward v0.15.0 (go generate -run refforward ./decoder/). The checkpoint is built by scripts/pin_gemma4_emodel_tiny.py.",
+  "strengthened": {
+   "norm": 42,
+   "layer_scalar": 6
+  },
+  "ffn_widths": [
+   256,
+   256,
+   256,
+   256,
+   512,
+   512
+  ],
+  "prompt_ids": [
+   2,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88,
+   9,
+   151,
+   64,
+   30
+  ]
+ },
+ "key_order": [
+  "note",
+  "strengthened",
+  "ffn_widths",
+  "prompt_ids",
+  "argmax",
+  "logits",
+  "ple_inputs",
+  "n_new",
+  "continuation_ids"
+ ]
+}
