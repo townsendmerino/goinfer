@@ -3,6 +3,8 @@
 package decoder
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -35,6 +37,34 @@ func TestWritePhi3Q4KTinyGGUFForTest(t *testing.T) {
 			}
 		}
 	}
+	if logits := d8bLogits(t, m); len(logits) != 8*64 {
+		t.Errorf("8 forwards give %d logits, want 8 x the vocab's 64", len(logits))
+	}
+}
+
+// TestSelfTestQ4KFixture_matchesItsWriter: the embedded Q4_K GGUF is exactly WriteLlamaQ4KTinyGGUFForTest's output, so it can
+// be rebuilt, and it loads on the CPU at q4k and runs a forward.
+func TestSelfTestQ4KFixture_matchesItsWriter(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "llama.gguf")
+	if err := WriteLlamaQ4KTinyGGUFForTest(src); err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := selfTestFS.ReadFile("selftestdata/llama-q4k-tiny/model.gguf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("the embedded fixture (%d bytes) differs from the writer's output (%d bytes)", len(got), len(want))
+	}
+	m, err := Load(src, Options{Backend: "cpu", Quant: "q4k", DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
 	if logits := d8bLogits(t, m); len(logits) != 8*64 {
 		t.Errorf("8 forwards give %d logits, want 8 x the vocab's 64", len(logits))
 	}
