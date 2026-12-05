@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -158,4 +159,63 @@ func TestG40KV_forcedRegrowReleases(t *testing.T) {
 		t.Errorf("footprint %d bytes after the regrow, over base %d + KV %d + 64 MiB: the old arrays' memory was not returned", fpAfter, fpBase, capBytes)
 	}
 	runtime.KeepAlive(c)
+}
+
+// TestGenerate_kvReserveBoundedByContext: Model.Generate's host KV cache is made for the prompt and its budget capped at the
+// row ceiling, so a large maxTokens reserves no rows the model cannot reach. A generation that outgrows the capped hint
+// regrows and emits the same tokens as one made with the uncapped hint (same prompt, same seed).
+func TestGenerate_kvReserveBoundedByContext(t *testing.T) {
+	m, _ := tinyLlamaModel(t)
+	a := m.w.Arch
+	window := m.kvRowCeiling()
+	if window <= 0 {
+		t.Fatal("the fixture has no row ceiling; the test cannot bound anything")
+	}
+	for _, c := range []struct{ prompt, maxTokens, ceiling, want int }{
+		{3, 1 << 40, window, window}, {3, 10, window, 13}, {3, -5, window, 3}, {200, 50, window, 200}, {3, 1 << 20, 0, 3 + 1<<20},
+	} {
+		if got := kvReserveRows(c.prompt, c.maxTokens, c.ceiling); got != c.want {
+			t.Errorf("kvReserveRows(%d, %d, %d) = %d, want %d", c.prompt, c.maxTokens, c.ceiling, got, c.want)
+		}
+	}
+	all := make([]int, a.VocabSize) // every id stops: the decode emits nothing, so only the reservation is measured
+	for i := range all {
+		all[i] = i
+	}
+	alloc := func(maxTokens int) uint64 {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		ch, g := m.Generate(context.Background(), []int{1, 2, 3}, maxTokens, SamplingParams{StopIDs: all})
+		for range ch {
+		}
+		if err := g.Err(); err != nil {
+			t.Fatal(err)
+		}
+		runtime.ReadMemStats(&after)
+		return after.TotalAlloc - before.TotalAlloc
+	}
+	row := uint64(a.NumLayers * 2 * a.NumKVHeads * a.HeadDim * 4)
+	if small, big := alloc(window), alloc(1<<20); big > small+4*uint64(window)*row {
+		t.Errorf("maxTokens=1<<20 allocated %d bytes against %d at the ceiling (%d rows of %d bytes)", big, small, window, row)
+	}
+
+	// Past the ceiling: the capped cache regrows; the tokens must equal a cache made with the uncapped hint.
+	prompt, maxTokens := []int{1, 2, 3, 4, 5}, window+40
+	sp := SamplingParams{Temperature: 0.9, Seed: 7}
+	got := gen(t, func() (<-chan int, *Generation) { return m.Generate(context.Background(), prompt, maxTokens, sp) })
+	want := gen(t, func() (<-chan int, *Generation) {
+		out, g := make(chan int), &Generation{}
+		m.runGen(context.Background(), out, g, nil, func(ctx context.Context) {
+			uncapped := func() *KVCache { return m.NewCache(len(prompt) + maxTokens) }
+			m.generateInto(ctx, out, g, nil, uncapped, prompt, 0, maxTokens, sp, nil)
+		})
+		return out, g
+	})
+	if len(got) <= window-len(prompt) {
+		t.Fatalf("the generation stopped after %d tokens, inside the hint; it does not exercise the regrow", len(got))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("tokens past the capped hint differ from the uncapped cache's:\n got %v\nwant %v", got, want)
+	}
 }

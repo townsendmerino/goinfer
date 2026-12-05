@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19566 -- raised by 33: the fit fixes: FitQuery reports the guard's own capped need (fitCheck.atCtx) and a .giw's KV, and AdmitPrefillMemory saturates its token sum and KV price (requestKVBytes), a webgpu load on the CPU is priced at the CPU cache's precision, and a device-KV load gets no host KV curve
-model_methods 338 -- raised by one: Model.MoECacheExpertsDefault, which the Metal build reads to page a MoE that does not fit resident
-model_knot_lines 7724 -- raised by three: AdmitPrefillMemoryShare saturates prompt plus max tokens rather than wrapping negative
+lines 19622 -- raised by 89: the generate fixes (55: prompt ids checked against the embedding table, the KV reservation capped at the row ceiling, session bookkeeping deferred past a recovered panic, snapshots record the adapter the KV was built under) and the fit fixes (34: FitQuery reports the guard's own capped need (fitCheck.atCtx), a .giw's KV and an unpriced .giw's reading, AdmitPrefillMemory saturates its token sum and KV price (requestKVBytes), a webgpu load on the CPU is priced at the CPU cache's precision, and a device-KV load gets no host KV curve)
+model_methods 339 -- raised by one: Model.checkPromptIDs, the prompt-id bound every generate entry point checks before a forward
+model_knot_lines 7767 -- raised by 46: the generate fixes (43: prompt ids checked against the embedding table, the KV reservation capped at the row ceiling, session bookkeeping deferred past a recovered panic, snapshots record the adapter the KV was built under) and AdmitPrefillMemoryShare saturating prompt plus max tokens rather than wrapping negative (3)
