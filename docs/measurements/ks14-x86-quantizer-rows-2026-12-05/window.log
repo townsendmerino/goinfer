@@ -1,0 +1,38 @@
+boost reads 0 at 2026-12-05T06:47:56-08:00
+== 1 of 3: phi3-mini at 512, 10 pairs
+06:48:15 phi3-mini-512-1-A            ttft [10444] dec [0.0] rss 2884 clk 2.5  13s
+06:48:27 phi3-mini-512-2-B            ttft [7379] dec [0.0] rss 2878 clk 2.9  10s
+06:48:38 phi3-mini-512-3-B            ttft [7509] dec [0.0] rss 2879 clk 2.98  10s
+06:48:53 phi3-mini-512-4-A            ttft [11002] dec [0.0] rss 2885 clk 2.76  14s
+06:49:24 phi3-mini-512-5-A            ttft [9676] dec [0.0] rss 2877 clk 2.97  12s
+06:49:41 phi3-mini-512-6-B            ttft [7336] dec [0.0] rss 2877 clk 2.83  10s
+06:49:53 phi3-mini-512-7-B            ttft [7575] dec [0.0] rss 2879 clk 2.91  10s
+06:50:08 phi3-mini-512-8-A            ttft [11205] dec [0.0] rss 2877 clk 2.5  14s
+06:50:43 phi3-mini-512-9-A            ttft [9785] dec [0.0] rss 2877 clk 2.76  13s
+06:51:11 phi3-mini-512-10-B           ttft [7468] dec [0.0] rss 2879 clk 2.74  10s
+06:51:34 phi3-mini-512-11-B           ttft [7288] dec [0.0] rss 2876 clk 2.86  10s
+06:52:11 phi3-mini-512-12-A           ttft [11066] dec [0.0] rss 2878 clk 2.61  14s
+06:52:56 phi3-mini-512-13-A           ttft [11162] dec [0.0] rss 2885 clk 2.48  14s
+06:53:17 phi3-mini-512-14-B           ttft [7394] dec [0.0] rss 2882 clk 2.97  10s
+06:53:46 phi3-mini-512-15-B           ttft [7640] dec [0.0] rss 2876 clk 2.68  10s
+06:54:09 phi3-mini-512-16-A           ttft [11195] dec [0.0] rss 2881 clk 2.29  14s
+06:54:24 phi3-mini-512-17-A           ttft [10856] dec [0.0] rss 2879 clk 2.66  14s
+06:54:45 phi3-mini-512-18-B           ttft [7475] dec [0.0] rss 2883 clk 2.89  10s
+06:55:06 phi3-mini-512-19-B           ttft [7565] dec [0.0] rss 2877 clk 2.82  10s
+06:55:22 phi3-mini-512-20-A           ttft [11242] dec [0.0] rss 2876 clk 2.61  14s
+== 2 of 3: 1.5B at 512, 4 pairs, 7 min in
+06:55:48 1.5B-512-1-A                 ttft [1806, 1797, 1809] dec [0.0, 0.0, 0.0] rss 1552 clk 3.28  7s
+06:56:07 1.5B-512-2-B                 ttft [1812, 1805, 1789] dec [0.0, 0.0, 0.0] rss 1555 clk 3.27  7s
+06:56:15 1.5B-512-3-B                 ttft [1812, 1793, 1816] dec [0.0, 0.0, 0.0] rss 1554 clk 3.28  7s
+06:56:33 1.5B-512-4-A                 ttft [1804, 1799, 1812] dec [0.0, 0.0, 0.0] rss 1557 clk 3.28  7s
+06:56:41 1.5B-512-5-A                 ttft [1805, 1817, 1808] dec [0.0, 0.0, 0.0] rss 1557 clk 3.28  7s
+06:56:53 1.5B-512-6-B                 ttft [1797, 1809, 1800] dec [0.0, 0.0, 0.0] rss 1554 clk 3.28  7s
+06:57:03 1.5B-512-7-B                 ttft [1815, 1784, 1786] dec [0.0, 0.0, 0.0] rss 1558 clk 3.28  7s
+06:57:23 1.5B-512-8-A                 ttft [1805, 1791, 1797] dec [0.0, 0.0, 0.0] rss 1556 clk 3.27  7s
+== 3 of 3: phi3-mini at 3900, 2 pairs, 9 min in
+06:58:38 phi3-mini-3900-1-A           ttft [71415] dec [0.0] rss 5756 clk 2.91  74s
+07:00:30 phi3-mini-3900-2-B           ttft [61888] dec [0.0] rss 5741 clk 2.94  65s
+07:02:28 phi3-mini-3900-3-B           ttft [63730] dec [0.0] rss 5751 clk 2.95  67s
+07:04:32 phi3-mini-3900-4-A           ttft [72955] dec [0.0] rss 5741 clk 2.96  76s
+KS14 END 16 min
+KS14 WINDOW rc=0
