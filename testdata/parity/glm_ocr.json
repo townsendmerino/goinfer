@@ -14,12 +14,12 @@
   "programs": [
     "testdata/glm-ocr-tiny"
   ],
-  "deps_hash": "sha256:fd36c2f36c2a48866d2cadd3ab06a6b79e76577d4d28e8ca56c738078d908722",
+  "deps_hash": "sha256:aad5d071eb3af84a3c4f9584e20f6e4fd68ef79ba6f715e57aac6b47a5a575cd",
   "status": "experimental",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (glm-ocr-tiny seeded fixture: GlmOcrForConditionalGeneration text-only, head_dim 32 != hidden/heads, GQA, fused gate_up, pairwise m-RoPE config, MTP layer skipped)",
-  "machine": "linux-amd64",
+  "validated_at": "d626689cd",
+  "date": "2026-12-05",
+  "reference": "refforward float64 (glm-ocr-tiny seeded fixture: GlmOcrForConditionalGeneration text-only, head_dim 32 != hidden/heads, GQA, fused gate_up, pairwise m-RoPE config, MTP layer skipped)",
+  "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,

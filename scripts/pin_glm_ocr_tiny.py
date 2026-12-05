@@ -41,6 +41,9 @@ Degeneracy guards (same lesson as cohere-tiny / gemma4-moe):
 
 Run with the VL venv (transformers 5.12.0, torch, safetensors):
     ~/.venv-vl/bin/python scripts/pin_glm_ocr_tiny.py
+
+testdata/glm_ocr_tiny_golden.json is not written here: refforward writes it (the go:generate line in
+decoder/refforward_goldens_test.go), from testdata/glm_ocr_tiny_inputs.json.
 """
 import json
 import os
@@ -57,7 +60,6 @@ from transformers.models.glm_ocr.modeling_glm_ocr import (
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTDATA = os.path.join(HERE, "..", "testdata")
 CKPT = os.path.join(TESTDATA, "glm-ocr-tiny")
-OUT_LOGITS = os.path.join(TESTDATA, "glm_ocr_tiny_golden.json")
 OUT_ROPE = os.path.join(TESTDATA, "glm_ocr_rope_golden.json")
 OUT_MROPE = os.path.join(TESTDATA, "glm_ocr_tiny_mrope_golden.json")
 
@@ -90,16 +92,6 @@ VISION = dict(  # the smallest valid tower; never written to the fixture
     depth=1, hidden_size=32, num_heads=2, intermediate_size=64, out_hidden_size=48,
     patch_size=14, temporal_patch_size=2, spatial_merge_size=2, image_size=28,
 )
-
-# 48 tokens, varied, in [8, 160): positions 0..47 so the rotation angles at the high-frequency
-# end differ between pairwise and half-split pairing.
-PROMPT_IDS = [
-    9, 141, 17, 88, 119, 14, 66, 150, 42, 25, 133, 101, 37, 120, 99, 60,
-    31, 78, 24, 122, 133, 19, 71, 154, 28, 99, 12, 84, 145, 53, 108, 22,
-    147, 36, 111, 77, 19, 156, 91, 140, 8, 63, 95, 12, 128, 44, 70, 159,
-]
-N_NEW = 8
-
 
 def reseed_norms(model):
     """Distinct non-trivial value for EVERY norm weight, from a separate generator."""
@@ -157,30 +149,6 @@ def pin_model():
     assert model.config.text_config.head_dim == 32 != TEXT["hidden_size"] // TEXT["num_attention_heads"]
     sharpen_weights(model)
     reseed_norms(model)
-
-    ids = torch.tensor([PROMPT_IDS], dtype=torch.long)
-    with torch.no_grad():
-        last = model(input_ids=ids).logits[0, -1].to(torch.float64)
-        argmax = int(torch.argmax(last).item())
-        cont, cur = [], ids
-        for _ in range(N_NEW):
-            lg = model(input_ids=cur).logits[0, -1]
-            nxt = int(torch.argmax(lg).item())
-            cont.append(nxt)
-            cur = torch.cat([cur, torch.tensor([[nxt]], dtype=torch.long)], dim=1)
-
-    golden = dict(
-        prompt="",  # ids pinned directly (no tokenizer dependency for a random model)
-        prompt_ids=PROMPT_IDS,
-        argmax=argmax,
-        vocab_size=TEXT["vocab_size"],
-        last_logits=[float(x) for x in last.tolist()],
-        n_new=N_NEW,
-        continuation_ids=cont,
-    )
-    with open(OUT_LOGITS, "w") as f:
-        json.dump(golden, f, indent=1)
-    print("wrote", os.path.relpath(OUT_LOGITS), "argmax", argmax, "cont", cont)
 
     # Checkpoint: language model + lm_head only, plus the fake MTP block.
     tensors = {}
