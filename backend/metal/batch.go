@@ -129,7 +129,7 @@ type stepInputs struct {
 func (r *resident) stepInputs() *stepInputs {
 	in := &stepInputs{prog: r.prog, stepsErr: stepsErrOf(r.prog), H: r.H, V: r.V, I: r.I, nH: r.nH, faPartial: r.attnFAPartialLen, moeStep: r.moeStep, recurrentStep: r.recurrentStep,
 		gemma4Step: r.gemma4Step, recurrentBlocks: r.recurrentBlocks(), q4k: r.q4kLane, oneKVAllocation: len(r.kvSlotBufs) > 0 && r.kvContig,
-		w4f16Lane: r.decodeLaneW4F16, attnSink: r.attnSink, pagedMoE: r.moe != nil && r.moe.paged}
+		w4f16Lane: r.decodeLaneW4F16, attnSink: r.attnSink, pagedMoE: (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged)}
 	if r.pleP > 0 {
 		in.pleIn = r.pleIn.Len()
 	}
@@ -186,7 +186,7 @@ func metalStepInputs(m residentModel, plan metalCtxPlan) *stepInputs {
 			info.hasGeom, info.kEqV = info.hd > 0, m.BackendView().Layer(l).VFromK() && m.BackendView().Layer(l).KVSrc() == l
 			in.oneKVAllocation = true
 			in.faPartial = max(in.faPartial, attnFAPartialFloats(info.hd, nH, info.nKV, m.FlashDecodeHD96()))
-		} else if mixer == decoder.MixerMLA {
+		} else if mixer == decoder.MixerMLA || mixer == decoder.MixerInkling2 {
 			in.oneKVAllocation = true
 		}
 		in.layers = append(in.layers, info)

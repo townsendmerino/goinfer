@@ -123,6 +123,9 @@ type hlayer struct {
 
 	// Mamba-2 (Nemotron-H): the packed projections and small tables of a MixerMamba layer.
 	mamba hostMamba
+
+	// Inkling 2: non-nil only on the first visit of each physical layer.
+	ink *hostInkling2Phys
 }
 
 // BuildResident builds a resident CUDA decoder from a loaded Model: host-packs the int4/int8/f32 projections, spawns a
@@ -389,6 +392,8 @@ func cudaMixerOf(ops []program.Op) (mixer decoder.ResidentMixer, ffn, ok bool) {
 		return decoder.MixerNone, ffn, true
 	case program.MixerMLA:
 		return decoder.MixerMLA, ffn, true
+	case program.MixerInkling2:
+		return decoder.MixerInkling2, false, true
 	}
 	return 0, ffn, false
 }

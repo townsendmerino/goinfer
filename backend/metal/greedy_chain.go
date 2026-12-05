@@ -98,9 +98,11 @@ func (r *resident) greedyChainWhyNot() string {
 		return "an embedding scale (embed_gather_i8 applies none)"
 	case r.learnedPos:
 		return "learned position embeddings (added on the host)"
+	case r.ink != nil:
+		return "an embedding norm (embed_gather_i8 applies none)"
 	case r.V%8 != 0:
 		return "a vocabulary that is not a multiple of 8 (gemv_w8a8_amax's grid; ForwardArgmax's own exclusion)"
-	case (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged):
+	case (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged):
 		return "paged experts (each MoE layer is its own submit, with a host readback between)"
 	case r.loraLayers != nil:
 		return "an adapter bound"

@@ -23,11 +23,12 @@ const (
 	stepDeltaNet                     // static: deltaNetMixer then segBFFN, one captured segment
 	stepMamba                        // static: mambaMixer
 	stepFFNOnly                      // static: nonGatedMLP
+	stepInkling2                     // dynamic: inkling2Visit
 	stepTail                         // dynamic, then static: layerTail, the router readback and expert DMA, then segC
 )
 
 var cudaStepNames = [...]string{stepQKV: "qkv", stepAttnGap: "attnGap", stepMLA: "mla", stepOutFFN: "outFFN",
-	stepDeltaNet: "deltaNet", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepTail: "tail"}
+	stepDeltaNet: "deltaNet", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepTail: "tail"}
 
 func (s cudaStep) String() string {
 	if int(s) < len(cudaStepNames) && cudaStepNames[s] != "" {
@@ -57,6 +58,7 @@ var cudaSublayerSteps = []struct {
 	{[]program.Sublayer{program.SublayerDeltaNet, program.SublayerMoE}, false, deltaNetSteps},
 	{[]program.Sublayer{program.SublayerMamba}, false, mambaSteps},         // Nemotron-H's Mamba-2 block
 	{[]program.Sublayer{program.SublayerNonGatedFFN}, false, ffnOnlySteps}, // Nemotron-H's MLP block
+	{[]program.Sublayer{program.SublayerInkling2}, false, inkling2Steps},   // Inkling 2 visit
 }
 
 var (
@@ -65,6 +67,7 @@ var (
 	deltaNetSteps = []cudaStep{stepDeltaNet, stepTail}
 	mambaSteps    = []cudaStep{stepMamba, stepTail}
 	ffnOnlySteps  = []cudaStep{stepFFNOnly, stepTail}
+	inkling2Steps = []cudaStep{stepInkling2}
 )
 
 // cudaSublayersOf is a layer's sublayer pattern, program.SublayersOf's kinds checked by program.CheckSublayerClaims, and whether
@@ -108,6 +111,9 @@ func cudaStepsOf(ops []program.Op) ([]cudaStep, error) {
 // without its dense gate holds no FFN the walk can run, so it reads as none. The buffers do not tell a gated dense FFN's
 // activation, nor attention's form (plain, gated or Gemma 4's): the build checks those where it reads them.
 func loadedSublayers(L *cudaLayer) []program.Sublayer {
+	if L.ink != nil {
+		return []program.Sublayer{program.SublayerInkling2}
+	}
 	var s []program.Sublayer
 	switch {
 	case L.dnQKV.N > 0:
@@ -224,6 +230,8 @@ func (r *cudaResident) runStep(st cudaStep, Ly *cudaLayer, l, pos, ropePos int, 
 		return r.mambaMixer(Ly)
 	case stepFFNOnly:
 		return r.nonGatedMLP(Ly)
+	case stepInkling2:
+		return r.inkling2Visit(Ly, l, pos)
 	case stepTail:
 		return r.layerTail(Ly, l, gC, r.x)
 	}

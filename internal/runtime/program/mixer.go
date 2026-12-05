@@ -12,9 +12,9 @@ const (
 	MixerMamba                  // Mamba-2
 	MixerNone                   // no mixer: an FFN-only block (Nemotron-H's MLP and MoE blocks)
 	MixerMLA                    // latent-KV attention
+	MixerInkling2               // an Inkling 2 layer visit, attention and MoE in one operation
 	MixerKDA                    // Kimi Delta Attention, which no resident runs
 	MixerShortConv              // LFM2's gated short convolution, which no resident runs
-	MixerInkling2               // an Inkling 2 layer visit, attention and MoE in one operation, which no resident runs
 )
 
 // MixerOf is a layer's mixer and whether a feed-forward block follows it, read from the layer's operations: the program's form
@@ -48,9 +48,9 @@ func MixerOf(ops []Op) (mixer Mixer, ffn bool) {
 	return mixer, ffn
 }
 
-// Resident reports whether some resident runs the mixer: the five that mirror decoder.ResidentMixer. KDA's and the short
+// Resident reports whether some resident runs the mixer: the six that mirror decoder.ResidentMixer. KDA's and the short
 // convolution's families are declined by every backend before it reads a layer's mixer.
-func (x Mixer) Resident() bool { return x <= MixerMLA }
+func (x Mixer) Resident() bool { return x <= MixerInkling2 }
 
 // String names the mixer, as a decline prints it.
 func (x Mixer) String() string {

@@ -92,6 +92,7 @@ type layerNeeds struct {
 	mlaHeadWise                  bool
 	gemma4MoE                    bool
 	ple                          bool // gemma-4's per-layer-embedding branch (program.OpPLE)
+	inkling2                     bool // Inkling 2 layer visit (program.OpInkling2)
 }
 
 // needsAt reads layer i's needs from the ops the forward walks (Architecture.layerOps), so a check cannot drift from the
@@ -134,6 +135,9 @@ func needsAt(w *darch.Weights, arch *darch.Architecture, i int) layerNeeds {
 			n.conv = true
 		case program.OpMamba2:
 			n.mamba, n.mambaNormGroups = true, o.Mamba.NormGroups
+		case program.OpInkling2:
+			n.qkv, n.kv, n.v, n.o = true, true, true, true
+			n.router, n.inkling2 = true, true
 		}
 	}
 	return n
@@ -164,7 +168,17 @@ func validateLayerAttnShapes(lw *darch.LayerWeights, arch *darch.Architecture, i
 	// query head) or per-element (the full qDim) — and which one ships is decided by the tensor,
 	// not the config (XS.2 declares per-element and ships per-head). So both are accepted and
 	// anything else is rejected, rather than leaving the field unchecked.
-	if g := lw.GProj.Rows(); g > 0 {
+	if n.inkling2 {
+		if e := shapeMat(fmt.Sprintf("layer %d GProj", i), &lw.GProj, qDim, arch.HiddenDim, true); e != nil {
+			return e
+		}
+		if e := shapeReq(fmt.Sprintf("layer %d PreAttnNorm", i), len(lw.PreAttnNorm), arch.HiddenDim); e != nil {
+			return e
+		}
+		if e := shapeReq(fmt.Sprintf("layer %d PreMLPNorm", i), len(lw.PreMLPNorm), arch.HiddenDim); e != nil {
+			return e
+		}
+	} else if g := lw.GProj.Rows(); g > 0 {
 		if g != arch.HeadsAt(i) && g != qDim {
 			return &SerializeError{fmt.Sprintf("layer %d GProj: %d rows, arch expects %d (per-head) or %d (per-element)",
 				i, g, arch.HeadsAt(i), qDim)}
@@ -258,6 +272,14 @@ func validateLayerMLPShapes(lw *darch.LayerWeights, arch *darch.Architecture, i 
 			return e
 		}
 	}
+	if n.inkling2 {
+		if e := shapeReq(fmt.Sprintf("layer %d RouterBias", i), len(lw.RouterBias), moe.NumExperts); e != nil {
+			return e
+		}
+		if len(lw.Experts) != moe.NumExperts {
+			return &SerializeError{fmt.Sprintf("layer %d expert count: %d, arch expects %d", i, len(lw.Experts), moe.NumExperts)}
+		}
+	}
 	// Per-expert Gate/Up (moe intermediate width) and Down (hidden) — same config-sized-scratch
 	// write class as the dense projections. Empty for families that stack experts elsewhere.
 	for xe := range lw.Experts {
@@ -271,7 +293,7 @@ func validateLayerMLPShapes(lw *darch.LayerWeights, arch *darch.Architecture, i 
 			{"Up", &ex.Up, moe.IntermediateDim, arch.HiddenDim},
 			{"Down", &ex.Down, arch.HiddenDim, moe.IntermediateDim},
 		} {
-			if e := shapeMat(fmt.Sprintf("layer %d expert %d %s", i, xe, c.name), c.m, c.rows, c.cols, false); e != nil {
+			if e := shapeMat(fmt.Sprintf("layer %d expert %d %s", i, xe, c.name), c.m, c.rows, c.cols, n.inkling2); e != nil {
 				return e
 			}
 		}
@@ -400,6 +422,7 @@ func validateLayerHybridShapes(lw *darch.LayerWeights, arch *darch.Architecture,
 		{"MLA attention", n.mla, lw.MLA != nil},
 		{"KDA attention", n.kda, lw.KDA != nil},
 		{"Mamba-2 mixer", n.mamba, lw.Mamba != nil},
+		{"Inkling 2 layer", n.inkling2, lw.Inkling != nil},
 	} {
 		if c.need && !c.present {
 			return &SerializeError{fmt.Sprintf("layer %d: the program runs a %s but the bundle has none", i, c.name)}
@@ -431,6 +454,103 @@ func validateLayerHybridShapes(lw *darch.LayerWeights, arch *darch.Architecture,
 	if m := lw.Mamba; m != nil && (arch.Granite != nil || arch.Nemotron != nil) {
 		if e := validateMamba2Shapes(m, arch.Mamba2Shapes(n.mambaNormGroups), i); e != nil {
 			return e
+		}
+	}
+	if x := lw.Inkling; x != nil && arch.Inkling2 != nil {
+		if e := validateInkling2Shapes(x, arch, i); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// validateInkling2Shapes checks an Inkling 2 physical layer's projections, clips, convolutions, attention-residual queries,
+// and loop message controllers against the architecture's geometry.
+func validateInkling2Shapes(x *archparts.Inkling2LayerWeights, arch *darch.Architecture, i int) *SerializeError {
+	p := arch.Inkling2
+	visits := p.Visits()
+	if i < 0 || i >= len(visits) {
+		return nil
+	}
+	phys := visits[i].Phys
+	swa := p.SWA[phys]
+	hidden, nH, nKV, hd, K := arch.HiddenDim, arch.HeadsAt(i), arch.KVHeadsAt(i), arch.HeadDimAt(i), p.ConvK
+	qDim, kvDim := nH*hd, nKV*hd
+	extent := p.RelExtent
+	if swa {
+		extent = arch.SlidingWindow
+	}
+	if e := shapeMat(fmt.Sprintf("layer %d inkling2.sinkProj", i), &x.SinkProj, nH, hidden, true); e != nil {
+		return e
+	}
+	if e := shapeMat(fmt.Sprintf("layer %d inkling2.rel", i), &x.Rel, nH*p.DRel, hidden, true); e != nil {
+		return e
+	}
+	if e := shapeMat(fmt.Sprintf("layer %d inkling2.kConvProj", i), &x.KConvProj, nKV*K, hidden, !swa); e != nil {
+		return e
+	}
+	if e := shapeMat(fmt.Sprintf("layer %d inkling2.vConvProj", i), &x.VConvProj, nKV*K, hidden, !swa); e != nil {
+		return e
+	}
+	for _, c := range []struct {
+		name string
+		got  int
+		want int
+	}{
+		{"qClip", len(x.QClip), qDim},
+		{"relClip", len(x.RelClip), nH * p.DRel},
+		{"relBias", len(x.RelBias), extent * p.DRel},
+		{"kConv", len(x.KConv), kvDim * K},
+		{"vConv", len(x.VConv), kvDim * K},
+		{"attnConv", len(x.AttnConv), hidden * K},
+		{"ffConv", len(x.FFConv), hidden * K},
+		{"ffnResQuery", len(x.FFNResQuery), hidden},
+	} {
+		if e := shapeReq(fmt.Sprintf("layer %d inkling2.%s", i, c.name), c.got, c.want); e != nil {
+			return e
+		}
+	}
+	if !swa {
+		if e := shapeReq(fmt.Sprintf("layer %d inkling2.kInpNorm", i), len(x.KInpNorm), hidden); e != nil {
+			return e
+		}
+		if e := shapeReq(fmt.Sprintf("layer %d inkling2.vInpNorm", i), len(x.VInpNorm), hidden); e != nil {
+			return e
+		}
+	} else {
+		if e := shapeVec(fmt.Sprintf("layer %d inkling2.kInpNorm", i), len(x.KInpNorm), hidden); e != nil {
+			return e
+		}
+		if e := shapeVec(fmt.Sprintf("layer %d inkling2.vInpNorm", i), len(x.VInpNorm), hidden); e != nil {
+			return e
+		}
+	}
+	if phys > 0 {
+		nq := 1
+		if !swa {
+			nq = 3
+		}
+		if e := shapeReq(fmt.Sprintf("layer %d inkling2.attnResQuery", i), len(x.AttnResQuery), nq*hidden); e != nil {
+			return e
+		}
+	} else if len(x.AttnResQuery) != 0 {
+		return &SerializeError{fmt.Sprintf("layer %d inkling2.attnResQuery: len %d, arch expects 0 on layer 0", i, len(x.AttnResQuery))}
+	}
+	if p.LoopPasses > 1 && phys >= p.LoopStart && phys < p.LoopEnd {
+		if e := shapeReq(fmt.Sprintf("layer %d inkling2.msgQuery", i), len(x.MsgQuery), 4*hidden); e != nil {
+			return e
+		}
+		for c := range x.Ctrl {
+			ct := &x.Ctrl[c]
+			if e := shapeReq(fmt.Sprintf("layer %d inkling2.ctrl[%d].down", i, c), len(ct.Down), p.GateRank*2*hidden); e != nil {
+				return e
+			}
+			if e := shapeReq(fmt.Sprintf("layer %d inkling2.ctrl[%d].gain", i, c), len(ct.Gain), hidden*p.GateRank); e != nil {
+				return e
+			}
+			if e := shapeReq(fmt.Sprintf("layer %d inkling2.ctrl[%d].forget", i, c), len(ct.Forget), hidden*p.GateRank); e != nil {
+				return e
+			}
 		}
 	}
 	return nil

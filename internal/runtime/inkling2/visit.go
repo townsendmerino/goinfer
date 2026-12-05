@@ -16,6 +16,7 @@ import (
 type Host interface {
 	MatVec(w *linalg.WeightMat, x, dst []float32)
 	AppendKV(visit int, k, v []float32) (keys, vals []float32, stride, n int)
+	LockExperts(lw *darch.LayerWeights, idx []int) func()
 }
 
 // Token is one position's state across its layer visits: the attention-residual blocks completed so far (unit-RMS
@@ -193,6 +194,9 @@ func moe(host Host, lw *darch.LayerWeights, cfg *program.MoEConfig, ip *program.
 	logits := make([]float32, cfg.NumExperts)
 	host.MatVec(&lw.Router, x, logits)
 	idx, wts := Route(logits, lw.RouterBias, cfg.TopK, cfg.RoutedScale)
+	if unlock := host.LockExperts(lw, idx); unlock != nil {
+		defer unlock()
+	}
 	out, eo := make([]float32, len(x)), make([]float32, len(x))
 	gate, up := make([]float32, cfg.IntermediateDim), make([]float32, cfg.IntermediateDim)
 	for j, e := range idx {

@@ -15,6 +15,7 @@ const (
 	moeKernels         = kernels.MoeKernels
 	moeBatchKernels    = kernels.MoeBatchKernels
 	pagedFenceSrc      = kernels.PagedFenceSrc
+	inkling2Kernels    = kernels.Inkling2Kernels
 )
 
 var (

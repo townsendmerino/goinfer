@@ -1712,7 +1712,7 @@ func cudaOpLayer(o program.Op) []program.Op {
 	norm := program.Op{Kind: program.OpNorm, Norm: program.NormParams{Slot: program.SlotPreAttn, Form: program.NormRMS}}
 	res := program.Op{Kind: program.OpResidual}
 	switch o.Kind {
-	case program.OpGemma4MoE, program.OpPLE, program.OpLayerScale:
+	case program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2:
 		return []program.Op{o}
 	case program.OpProjQKV, program.OpProjO, program.OpAttention:
 		o = program.Op{Kind: program.OpAttention}
@@ -1763,7 +1763,7 @@ func TestCUDATable_equalsTheWalker(t *testing.T) {
 		m.Close()
 	}
 	var cases []program.Op
-	for k := program.OpNorm; k <= program.OpLayerScale+1; k++ {
+	for k := program.OpNorm; k <= program.OpInkling2+1; k++ {
 		if k != program.OpFFN && k != program.OpNorm && k != program.OpResidual {
 			cases = append(cases, program.Op{Kind: k})
 		}

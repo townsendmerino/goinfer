@@ -29,7 +29,8 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	mo, moeOK := m.BackendView().MoE()
 	nE, k, inter, sharedInter := mo.NumExperts, mo.TopK, mo.IntermediateDim, mo.SharedIntermediateDim
 	g4 := m.BackendView().HasGemma4MoE()
-	moeOK = moeOK && !g4
+	ink := m.Weights().Arch.Inkling2 != nil
+	moeOK = moeOK && !g4 && !ink
 	q4k := m.Quant() == "q4k"
 	for l := range nL {
 		mixer, hasFFN := m.BackendView().Layer(l).Ops()
@@ -70,6 +71,9 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	gu := maxFFNI
 	if moeOK {
 		gu = max(gu, inter, sharedInter)
+	}
+	if ink {
+		gu = max(gu, inter)
 	}
 	var g4b Gemma4MoEResidentBundle
 	if g4 {
@@ -153,6 +157,24 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 		if memprice.MetalMoEPaged(slots, g4b.NE) {
 			bytes += int64(4 * g4b.TopK)
 		}
+	}
+	if ink { // Inkling 2's depth-mix states, projections, short-conv inputs and SITU MoE router
+		p := w.Arch.Inkling2
+		qDim, ikKV := w.Arch.NumHeads*w.Arch.HeadDim, w.Arch.NumKVHeads*w.Arch.HeadDim
+		maxStates := p.PhysLayers + 1
+		maxBank := 0
+		if p.LoopPasses > 1 {
+			maxBank = p.LoopEnd - p.LoopStart + 1
+		}
+		f32 += int64(maxStates*H + 3*H + qDim + 2*ikKV + nH*p.DRel + nH + 2*w.Arch.NumKVHeads*p.ConvK + 2*qDim + 3*H + nE + 2*k + 2)
+		if maxBank > 0 {
+			f32 += int64(H + maxBank*H + 4*H)
+		}
+		bytes += int64(max(H, qDim))
+		if memprice.MetalMoEPaged(slots, nE) {
+			bytes += int64(4 * k)
+		}
+		u32s += int64(27 + max(4, k, maxStates, maxBank))
 	}
 	f32 += int64(memprice.MetalScratchBatchRows * (H + V)) // batchX, batchLogits
 	u32s += 3 * memprice.MetalScratchBatchRows             // each batch row's position uniforms

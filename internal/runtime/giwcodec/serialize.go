@@ -9,6 +9,7 @@ import (
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
 )
 
@@ -199,11 +200,14 @@ func (wr *Writer) WriteBundle(w *darch.Weights, id string) error {
 			return &SerializeError{"a .giw has no " + k.String() + " matmul weight kind: serialize a load at int4, int8, int8int8 or f32"}
 		}
 	}
-	wr.Arch = w.Arch // gates the gemma4 model-level PLE + per-layer tail
+	wr.Arch = w.Arch // gates the gemma4 and inkling2 model-level and per-layer sections
 	if err := wr.WriteHeadGlobals(w, id); err != nil {
 		return err
 	}
 	for i := range w.Layers {
+		if w.Arch != nil && w.Arch.WeightLayerOf(i) != i {
+			continue // an Inkling 2 loop layer's later visits share the physical layer's weights
+		}
 		wr.Layer(&w.Layers[i])
 	}
 	return wr.Err
@@ -216,6 +220,9 @@ func (wr *Writer) WriteBundle(w *darch.Weights, id string) error {
 // writeBundle. The layer count is len(w.Layers), so the streamer must allocate
 // w.Layers to NumLayers up front even though it never fills them all at once.
 func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
+	if wr.Arch == nil {
+		wr.Arch = w.Arch
+	}
 	cfgJSON, err := json.Marshal(w.Cfg)
 	if err != nil {
 		return fmt.Errorf("decoder: marshal config: %w", err)
@@ -261,7 +268,18 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 		}
 	}
 
-	wr.U32(uint32(len(w.Layers)))
+	numLayers := len(w.Layers)
+	if wr.Arch != nil && wr.Arch.Inkling2 != nil {
+		var embedNorm, outResQuery []float32
+		if hw := wr.Arch.Inkling2Head; hw != nil {
+			embedNorm, outResQuery = hw.EmbedNorm, hw.OutputResQuery
+		}
+		wr.F32(embedNorm)
+		wr.F32(outResQuery)
+		numLayers = wr.Arch.Inkling2.PhysLayers
+	}
+
+	wr.U32(uint32(numLayers))
 	return wr.Err
 }
 
@@ -411,6 +429,17 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 			arch.Gemma4.FFNPerLayer = ffn
 		}
 	}
+	wantLayers := 0
+	if arch != nil {
+		wantLayers = arch.NumLayers
+	}
+	if arch != nil && arch.Inkling2 != nil {
+		arch.Inkling2Head = &archparts.Inkling2HeadWeights{
+			EmbedNorm:      r.F32(),
+			OutputResQuery: r.F32(),
+		}
+		wantLayers = arch.Inkling2.PhysLayers
+	}
 	n := int(r.U32())
 	if n < 0 || n > MaxSerializedLayers {
 		return nil, &SerializeError{"implausible layer count"}
@@ -418,16 +447,25 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 	// Compare with the arch before allocating, not after. ValidateShapes catches a mismatched count, but only once every layer
 	// struct exists, and MaxSerializedLayers is ~40x a real model, so a hostile count amplifies that far on an exported entry
 	// point before any check runs. The arch is already resolved by this point, so the comparison is free.
-	if arch != nil && arch.NumLayers > 0 && n != arch.NumLayers {
+	if wantLayers > 0 && n != wantLayers {
 		return nil, &SerializeError{fmt.Sprintf(
-			"layer count: blob has %d, arch expects %d", n, arch.NumLayers)}
+			"layer count: blob has %d, arch expects %d", n, wantLayers)}
 	}
-	w.Layers = make([]darch.LayerWeights, n)
-	for i := range w.Layers {
+	stored := make([]darch.LayerWeights, n)
+	for i := range stored {
 		if aborted() {
 			return nil, fmt.Errorf("decoder: .giw load aborted at layer %d of %d: %w", i, n, abortErr)
 		}
-		r.Layer(&w.Layers[i])
+		r.Layer(&stored[i])
+	}
+	if arch != nil && arch.Inkling2 != nil {
+		visits := arch.Inkling2.Visits()
+		w.Layers = make([]darch.LayerWeights, len(visits))
+		for v, vis := range visits {
+			w.Layers[v] = stored[vis.Phys]
+		}
+	} else {
+		w.Layers = stored
 	}
 	if r.Err != nil {
 		return nil, &SerializeError{"truncated body: " + r.Err.Error()}
@@ -473,6 +511,17 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 			return e
 		}
 	}
+	if arch.Inkling2 != nil {
+		if arch.Inkling2Head == nil {
+			return &SerializeError{"Inkling2Head: absent"}
+		}
+		if e := shapeReq("Inkling2Head.EmbedNorm", len(arch.Inkling2Head.EmbedNorm), arch.HiddenDim); e != nil {
+			return e
+		}
+		if e := shapeReq("Inkling2Head.OutputResQuery", len(arch.Inkling2Head.OutputResQuery), arch.HiddenDim); e != nil {
+			return e
+		}
+	}
 	// The blob controls len(w.Layers), but the forward indexes arch.NumLayers: a short blob is an out-of-bounds layer read the
 	// per-layer checks below never reach.
 	if len(w.Layers) != arch.NumLayers {
@@ -483,6 +532,9 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 	// layer's program multiplies by it (needsAt), so a family that legitimately omits one (a routed layer's empty dense FFN,
 	// gemma-4's MLP living in the MoE sub-block, a KV-shared layer's k/v) is not false-rejected.
 	for i := range w.Layers {
+		if arch.WeightLayerOf(i) != i {
+			continue
+		}
 		lw := &w.Layers[i]
 		n := needsAt(w, arch, i)
 		if e := validateLayerAttnShapes(lw, arch, i, n); e != nil {
@@ -558,6 +610,9 @@ func (w *Writer) Layer(l *darch.LayerWeights) {
 	w.hybridLayer(l)
 	if w.Arch != nil && w.Arch.Gemma4 != nil {
 		w.gemma4Layer(l)
+	}
+	if w.Arch != nil && w.Arch.Inkling2 != nil {
+		w.inkling2Layer(l)
 	}
 	w.v6Layer(l) // the completeness tail
 	w.v8Layer(l) // the LFM2 short-conv tail

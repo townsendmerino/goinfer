@@ -472,6 +472,37 @@ func (w *Writer) gemma4Layer(l *darch.LayerWeights) {
 	}
 }
 
+// inkling2Layer writes the Inkling 2 per-layer tensors outside the standard LayerWeights fields.
+func (w *Writer) inkling2Layer(l *darch.LayerWeights) {
+	if l.Inkling == nil {
+		w.Raw([]byte{0})
+		return
+	}
+	w.Raw([]byte{1})
+	x := l.Inkling
+	w.F32(x.QClip)
+	w.WeightMatKind3Only(&x.SinkProj)
+	w.WeightMatKind3Only(&x.Rel)
+	w.F32(x.RelClip)
+	w.F32(x.RelBias)
+	w.F32(x.KConv)
+	w.F32(x.VConv)
+	w.F32(x.AttnConv)
+	w.F32(x.FFConv)
+	w.F32(x.KInpNorm)
+	w.F32(x.VInpNorm)
+	w.WeightMatKind3Only(&x.KConvProj)
+	w.WeightMatKind3Only(&x.VConvProj)
+	w.F32(x.AttnResQuery)
+	w.F32(x.FFNResQuery)
+	w.F32(x.MsgQuery)
+	for c := range x.Ctrl {
+		w.F32(x.Ctrl[c].Down)
+		w.F32(x.Ctrl[c].Gain)
+		w.F32(x.Ctrl[c].Forget)
+	}
+}
+
 func b2u8(b bool) byte {
 	if b {
 		return 1

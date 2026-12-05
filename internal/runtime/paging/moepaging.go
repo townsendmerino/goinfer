@@ -117,6 +117,9 @@ func pagedExpertSpan(wm *linalg.WeightMat, base, end uintptr) []byte {
 // gate‖up element, gemma4MoEFFN's identity). The always-on shared expert is not a routed expert.
 func forEachRoutedExpert(w *darch.Weights, fn func(key unsafe.Pointer, wms ...*linalg.WeightMat)) {
 	for li := range w.Layers {
+		if w.Arch != nil && w.Arch.WeightLayerOf(li) != li {
+			continue
+		}
 		exps := w.Layers[li].Experts
 		for ei := range exps {
 			ex := &exps[ei]

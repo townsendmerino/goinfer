@@ -254,6 +254,9 @@ func DecodeLayerWalk(ops []Op, backend string) (LayerWalk, error) {
 			lw.PLENorms = subOps[0].Norms
 		case SublayerLayerScale:
 			lw.HasLayerScale = true
+		case SublayerInkling2:
+			lw.Mixer = MixerInkling2
+			lw.HasFFN = true
 		}
 	}
 	return lw, nil

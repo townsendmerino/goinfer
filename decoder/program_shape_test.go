@@ -105,7 +105,8 @@ func programShapeDiffs(m *Model) []string {
 		}
 	}
 	mixers := map[program.Mixer]ResidentMixer{program.MixerAttention: MixerAttention, program.MixerNone: MixerNone,
-		program.MixerDeltaNet: MixerDeltaNet, program.MixerMamba: MixerMamba, program.MixerMLA: MixerMLA}
+		program.MixerDeltaNet: MixerDeltaNet, program.MixerMamba: MixerMamba, program.MixerMLA: MixerMLA,
+		program.MixerInkling2: MixerInkling2}
 	for l, ops := range p.Layers {
 		gm, gf := program.MixerOf(ops)
 		wm, wf := m.BackendView().Layer(l).Ops()

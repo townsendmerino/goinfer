@@ -439,6 +439,16 @@ var mambaPTX []byte
 //go:embed testdata/nongated_act.ptx
 var nongatedActPTX []byte
 
+// inkling2PTX and inkling2KV16PTX: the Inkling 2 decode visit's steps that are not a GEMV (depth mixes, controllers, clip, short
+// convolutions, the relative-bias attention over the paged cache, the SITU activation), ported from metal/kernels/inkling2_msl.go. The
+// module reads the KV cache, so it has an f16 twin; it has no int8 twin, and an int8 cache fails to load it by name.
+//
+//go:embed testdata/inkling2.ptx
+var inkling2PTX []byte
+
+//go:embed testdata/inkling2_kv16.ptx
+var inkling2KV16PTX []byte
+
 // kvPTX is the module a KV-touching pipeline loads: the f16 twin when the resident's cache is f16, else the f32 module. A module with no
 // int8 twin is nil on an int8 cache, so it fails to load rather than reading int8 bytes as floats: an optional module (the tensor-core
 // prefill tiles) is then not bound and its fallback runs, a required one fails the build.
