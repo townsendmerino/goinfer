@@ -636,7 +636,8 @@ func TestMXFit(t *testing.T) {
 // directory (default ~/goinfer-bench/ink0), GOINFER_INK0_SLOTS a -moe-cache-slots value (0: serve's default), GOINFER_INK0_PHASES
 // a comma list of correct, gen, cells, prof, trace (default all), GOINFER_INK0_TRACE_TOKENS the routing trace's decoded tokens.
 // GOINFER_INK0_LOAD=sidecar drops -direct-load, so the load opens (and first builds) serve's sidecar .giw; GOINFER_INK0_UNPINNED=1
-// adds -moe-experts-unpinned on CUDA. Either one is named in the output tag.
+// adds -moe-experts-unpinned on CUDA. Either one is named in the output tag. GOINFER_INK0_KV_DEFAULT=serve turns on CUDA's auto f16 KV
+// as serve ships it (this test binary runs with it off), so a load with no GOINFER_INK0_KV takes serve's default KV.
 
 const (
 	ink0DecodeN = 64
@@ -714,6 +715,11 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 		opts.KVPrecision = kv
 		tag += "-kv" + kv
 	}
+	if ink0Env("GOINFER_INK0_KV_DEFAULT", "") == "serve" {
+		kvF16Auto.Store(true)
+		t.Cleanup(func() { kvF16Auto.Store(false) })
+		tag += "-kvserve"
+	}
 	out := ink0Env("GOINFER_INK0_OUT", filepath.Join(home, "goinfer-bench", "ink0"))
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
@@ -725,7 +731,7 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 		t.Fatalf("load: %v", err)
 	}
 	t.Cleanup(func() { res.Model.Close() })
-	fmt.Fprintf(os.Stderr, "[ink0] loaded %s in %v (decoder.Load %v), quant %s (%s)\n", res.LoadPath, time.Since(t0).Round(time.Millisecond), res.LoadTime.Round(time.Millisecond), res.Opts.Quant, boxState())
+	fmt.Fprintf(os.Stderr, "[ink0] loaded %s in %v (decoder.Load %v), quant %s, resident KV %q (%s)\n", res.LoadPath, time.Since(t0).Round(time.Millisecond), res.LoadTime.Round(time.Millisecond), res.Opts.Quant, res.Model.ResidentKVPrecision(), boxState())
 	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: res.Tokenizer.ChatTemplate(), HasToken: res.Tokenizer.Has})
 	if err != nil {
 		t.Fatalf("chat template: %v", err)

@@ -166,7 +166,9 @@ func TestCUDAKVF16AutoDecline_table(t *testing.T) {
 		{"qwen3_vl_moe", darch.KVFacts{Family: "qwen3_vl_moe", MRoPE: true, MoE: true}, Options{}, true},
 		{"qwen3_5", darch.KVFacts{Family: "qwen3_5", Hybrid: true}, Options{}, false},
 		{"deepseek_v3", darch.KVFacts{Family: "deepseek_v3", MLA: true}, Options{}, false},
-		{"inkling2_loop", darch.KVFacts{Family: "inkling2_loop", MoE: true, SlidingWindow: true}, Options{}, false},
+		{"inkling2_loop", darch.KVFacts{Family: "inkling2_loop", MoE: true, SlidingWindow: true}, Options{}, true},
+		{"inkling2_loop paged experts", darch.KVFacts{Family: "inkling2_loop", MoE: true, SlidingWindow: true}, Options{MoECacheExperts: true}, true},
+		{"inkling2", darch.KVFacts{Family: "inkling2", MoE: true, SlidingWindow: true}, Options{}, false},
 	} {
 		if got := CUDAKVF16AutoDecline(c.f, c.o); (got == "") != c.auto {
 			t.Errorf("%s: auto decline %q, want auto f16 %v", c.name, got, c.auto)
@@ -177,6 +179,9 @@ func TestCUDAKVF16AutoDecline_table(t *testing.T) {
 	}
 	if got := CUDAKVF16AutoDecline(darch.KVFacts{Family: "gemma3", SlidingWindow: true}, Options{}); !strings.Contains(got, "did not pass") {
 		t.Errorf("gemma3: auto decline %q does not publish the sliding-window group's failed gate", got)
+	}
+	if got := CUDAKVF16AutoDecline(darch.KVFacts{Family: "inkling2", MoE: true, SlidingWindow: true}, Options{}); !strings.Contains(got, "inkling2_loop") {
+		t.Errorf("inkling2: auto decline %q does not say that only inkling2_loop was measured", got)
 	}
 	// The three the owner narrowed auto away from (D-KV4-10) keep f32 under auto, each naming what would clear it.
 	for _, c := range []struct {
