@@ -239,10 +239,27 @@ func TestPrefillRefSource_coversTheCPUForward(t *testing.T) {
 			t.Errorf("%s: a test file is in the source set", f)
 		}
 		have[filepath.ToSlash(filepath.Dir(f))] = true
+		have[filepath.ToSlash(f)] = true
+	}
+	// A file behind the goinfer_testhooks tag, the reference code itself among them, is in the set.
+	if !have["decoder/prefill_ref_cache_testhook.go"] {
+		t.Error("decoder/prefill_ref_cache_testhook.go (goinfer_testhooks) is not in the prefill-reference source set")
 	}
 	for _, dir := range []string{"decoder", "decoder/arch", "internal/runtime/cpuengine", "internal/runtime/rope", "internal/runtime/sampling"} {
 		if !have[dir] {
 			t.Errorf("%s is not in the prefill-reference source set", dir)
 		}
+	}
+}
+
+// TestPrefillRefSource_refusesARootWithoutDecoder: a root go list finds no decoder source under is an error, never a key
+// over go.mod alone.
+func TestPrefillRefSource_refusesARootWithoutDecoder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/nodecoder\n\ngo 1.24\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := prefillRefSourceFiles(root); err == nil {
+		t.Fatalf("prefillRefSourceFiles on a root without decoder returned %q and no error", files)
 	}
 }
