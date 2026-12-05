@@ -75,8 +75,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	}
 	w.Prof = prof
 	if native {
-		n := countNativeGGML(w)
-		if n == 0 {
+		if wbuild.CountNativeGGML(w) == 0 {
 			return nil, fmt.Errorf("decoder: NativeExperts: %s has no expert tensor in a native GGUF kind (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S) that its family's loader keeps as stored; load it without NativeExperts", path)
 		}
 		w.GGUF, keep = g, true
@@ -163,7 +162,8 @@ func StreamTranscodeGGUF(ctx context.Context, path string, out io.Writer, quant 
 	// decoder.Load's resident build only (see Options.LoadAbort).
 	h := wbuildHooks(wbuild.LoadSeamsOf(ctx))
 	wr := newGIWWriter(out, target, streamLayerBudget(), wbuild.StreamTestHooksOf(ctx), h)
-	if _, err := wbuild.BuildWeightsFromGGUF(cfg, arch, g, q, embedInt4, true, false, false, &wr.StreamWriter, id, nil, h); err != nil {
+	native := false // a .giw does not carry native experts
+	if _, err := wbuild.BuildWeightsFromGGUF(cfg, arch, g, q, embedInt4, true, false, native, &wr.StreamWriter, id, nil, h); err != nil {
 		return wr.N, err
 	}
 	var crc [4]byte

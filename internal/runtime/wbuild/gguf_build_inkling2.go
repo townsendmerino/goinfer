@@ -128,12 +128,10 @@ func (b *ggufBuild) inkling2Down(name string, out, in, nExpert int) ([]linalg.We
 	n, err := b.openNativeExperts(name, in, out, nExpert)
 	if n == nil || err != nil {
 		if err != nil {
-			b.release(name)
 			return nil, err
 		}
 		return b.stackedExperts(name, out, in, nExpert)
 	}
-	defer b.release(name)
 	res := make([]linalg.WeightMat, nExpert)
 	for e := range res {
 		if res[e], err = n.mat(e, 0, out); err != nil {

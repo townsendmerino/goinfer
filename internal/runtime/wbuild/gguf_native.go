@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/townsendmerino/aikit/linalg"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // nativeExperts is a 3-D expert tensor stored in one of linalg's native GGUF kinds (linalg.WrapGGML), kept as the file's
@@ -29,6 +30,7 @@ func (b *ggufBuild) openNativeExperts(name string, in, out, nExpert int) (*nativ
 	if b.sink != nil {
 		return nil, fmt.Errorf("decoder(gguf): %q: native experts alias the GGUF mapping, which a .giw does not carry", name)
 	}
+	defer b.release(name) // the bytes are aliased, not copied: a released page faults back in when the forward reads it
 	dims, typ, raw, ok, err := b.g.LowBitRaw(name)
 	if err != nil || !ok {
 		return nil, err
@@ -69,4 +71,19 @@ func (n *nativeExperts) mat(e, r0, rows int) (linalg.WeightMat, error) {
 		return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q expert %d: %w", n.name, e, err)
 	}
 	return m, nil
+}
+
+// CountNativeGGML counts w's expert matrices held in a native GGUF kind (openNativeExperts).
+func CountNativeGGML(w *darch.Weights) int {
+	n := 0
+	for i := range w.Layers {
+		for _, ex := range w.Layers[i].Experts {
+			for _, m := range []*linalg.WeightMat{&ex.Gate, &ex.Up, &ex.Down} {
+				if linalg.IsGGMLKind(m.Kind()) {
+					n++
+				}
+			}
+		}
+	}
+	return n
 }
