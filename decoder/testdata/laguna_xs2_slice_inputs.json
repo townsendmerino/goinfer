@@ -1,0 +1,35 @@
+{
+ "meta": {
+  "note": "REAL laguna xs2 weights, first 4 layers. float64 reference from refforward v0.17.0.",
+  "source": "~/models/laguna-xs2",
+  "n_layers": 4,
+  "prompt_ids": [
+   2,
+   1547,
+   913,
+   24,
+   88,
+   7,
+   100,
+   2001
+  ],
+  "g_proj_rows_layer0": 48
+ },
+ "key_order": [
+  "note",
+  "source",
+  "n_layers",
+  "prompt_ids",
+  "n_new",
+  "argmax",
+  "last_logits",
+  "continuation_ids",
+  "g_proj_rows_layer0"
+ ],
+ "expect_continuation_ids": [
+  50356,
+  6394,
+  12278,
+  73785
+ ]
+}

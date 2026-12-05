@@ -1,0 +1,35 @@
+{
+ "meta": {
+  "note": "REAL qwen3next q3next weights, first 4 layers. float64 reference from refforward v0.17.0.",
+  "source": "~/models/qwen3next-80b-partial",
+  "n_layers": 4,
+  "prompt_ids": [
+   2,
+   1547,
+   913,
+   24,
+   88,
+   7,
+   100,
+   2001
+  ],
+  "g_proj_rows_layer0": 0
+ },
+ "key_order": [
+  "note",
+  "source",
+  "n_layers",
+  "prompt_ids",
+  "n_new",
+  "argmax",
+  "last_logits",
+  "continuation_ids",
+  "g_proj_rows_layer0"
+ ],
+ "expect_continuation_ids": [
+  1685,
+  78,
+  2416,
+  27260
+ ]
+}
