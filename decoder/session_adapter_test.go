@@ -147,7 +147,7 @@ func TestSession_snapshotAfterRebindRestoresCold(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadWeights: %v", err)
 	}
-	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs()}
+	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
 	defer m.Close()
 	if err := m.LoadAdapter("b", writeAdapter(3)); err != nil {
 		t.Fatalf("LoadAdapter b: %v", err)
