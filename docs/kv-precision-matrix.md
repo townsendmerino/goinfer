@@ -23,6 +23,11 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
   (nobara, RTX 2070 SUPER, driver 595.112.07, 2026-11-09; `docs/benchmarks.md` B2.1): 13 of 14 cells at or above 1.0 (phi3-mini faster by 6.7% at 2048 keys and
   11.5% at 3900); the one cost is the 7B at 8,000 keys, 68.1 against 70.1 tok/s (0.972x, under the registered 0.98 bar: PARKED). The owner accepted that cost
   for f16's halved KV memory (2026-11-10): `auto` stays f16 on CUDA, with no per-family rule.
+- **f16 on CUDA for `inkling2_loop`** (Inkling-2-Mini): `auto` is f16 by an owner decision of 2026-12-05, made over its quality gate's FAIL.
+  Teacher-forced against f32 KV, four prompts at about 3,900 tokens, 64 positions each (nobara, RTX 2070 SUPER, driver 620.70.06,
+  2026-12-04): mean KL 0.0110 nats against a 0.010 bar (FAIL; median 0.0014), 10 of 256 argmax flips (parked). Outputs differ from f32 KV.
+  It halves the KV (1.69 to 0.94 GiB at 4,096 positions), which buys about 7 expert-cache slots: 38 to 46 on that card, decode 14.95 to
+  15.98 tok/s. `--kv f32` keeps the f32 cache. `inkling2` keeps f32 under `auto`: nothing of it has been measured.
 
 ## CUDA resident
 
@@ -40,6 +45,7 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f32 (f16 KV is delivered on request (--kv f16); auto keeps f32: no quality gate has read a Mamba-2 hybrid yet (a passing G4 cell would clear it)) | f32 | f16 | refused: int8 KV on CUDA covers the dense families (llama, mistral, qwen2, qwen3, phi3); nemotron_h is not among them (widening to other families is parked) |
 | short-conv hybrid (`lfm2-tiny`) | f32 (f16 KV on CUDA covers llama, mistral, qwen2, qwen3, phi3, qwen2_moe, qwen3_moe, mixtral, gemma2, gemma3, gpt-oss, cohere, cohere2, qwen2_5_vl, qwen3_vl, qwen3_vl_moe, qwen3_5, qwen3_5_moe, qwen3_next, gemma4, deepseek_v2, deepseek_v3, kimi_k2, nemotron_h and flint so far; lfm2 keeps f32) | f32 | refused: f16 KV on CUDA covers llama, mistral, qwen2, qwen3, phi3, qwen2_moe, qwen3_moe, mixtral, gemma2, gemma3, gpt-oss, cohere, cohere2, qwen2_5_vl, qwen3_vl, qwen3_vl_moe, qwen3_5, qwen3_5_moe, qwen3_next, gemma4, deepseek_v2, deepseek_v3, kimi_k2, nemotron_h and flint so far; lfm2 keeps f32 | refused: int8 KV on CUDA covers the dense families (llama, mistral, qwen2, qwen3, phi3); lfm2 is not among them (widening to other families is parked) |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f32 (f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys)) | f32 | f16 | refused: int8 KV on CUDA covers the dense families (llama, mistral, qwen2, qwen3, phi3); gemma4 is not among them (widening to other families is parked) |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f16 (auto is f16 on CUDA for this family) | f32 | f16 | refused: int8 KV on CUDA covers the dense families (llama, mistral, qwen2, qwen3, phi3); inkling2_loop is not among them (widening to other families is parked) |
 
 ## CUDA resident with --drafter
 
@@ -57,6 +63,7 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f32 (the block drafter (--drafter) keeps f32 K/V beside the target's attention kernels) | f32 | refused: the drafter needs f32 KV until phase 6 | refused: the drafter needs f32 KV until phase 6 |
 | short-conv hybrid (`lfm2-tiny`) | f32 (the block drafter (--drafter) keeps f32 K/V beside the target's attention kernels) | f32 | refused: the drafter needs f32 KV until phase 6 | refused: the drafter needs f32 KV until phase 6 |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f32 (the block drafter (--drafter) keeps f32 K/V beside the target's attention kernels) | f32 | refused: the drafter needs f32 KV until phase 6 | refused: the drafter needs f32 KV until phase 6 |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f32 (the block drafter (--drafter) keeps f32 K/V beside the target's attention kernels) | f32 | refused: the drafter needs f32 KV until phase 6 | refused: the drafter needs f32 KV until phase 6 |
 
 ## Metal resident
 
@@ -74,6 +81,7 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f16 (auto is f16 on Metal) | f32 | f16 | i8 |
 | short-conv hybrid (`lfm2-tiny`) | f16 (auto is f16 on Metal) | f32 | f16 | i8 |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f16 (auto is f16 on Metal) | f32 | f16 | i8 |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f16 (auto is f16 on Metal) | f32 | f16 | i8 |
 
 ## WebGPU resident (coverage unsurveyed until phase 5)
 
@@ -91,6 +99,7 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f32 (auto is f32 here) | f32 | f16 | i8 |
 | short-conv hybrid (`lfm2-tiny`) | f32 (auto is f32 here) | f32 | f16 | i8 |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f32 (auto is f32 here) | f32 | f16 | i8 |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f32 (auto is f32 here) | f32 | f16 | i8 |
 
 ## CPU
 
@@ -108,6 +117,7 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | short-conv hybrid (`lfm2-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 
 ## CPU, batched decode on
 
@@ -125,3 +135,4 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 | Mamba-2 hybrid (`nemotron-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | short-conv hybrid (`lfm2-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gemma 4, MoE (`gemma4-moe-kv-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
+| Inkling 2, looped MoE (`inkling2-loop-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
