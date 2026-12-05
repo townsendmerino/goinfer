@@ -542,3 +542,70 @@ func TestInkling2_cudaResidentParity(t *testing.T) {
 		})
 	}
 }
+
+// TestInkling2_cudaGIWSidecar checks that the tiny Inkling 2 fixture loaded on CUDA from its sidecar .giw (the CUDA
+// target, as serve builds it) decodes bit-identically to the direct .gguf load, resident and through the C' expert cache.
+func TestInkling2_cudaGIWSidecar(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	ids := []int{3, 17, 42, 5, 88, 23, 7, 61}
+	run := func(t *testing.T, path string, opts decoder.Options) [][]float32 {
+		t.Helper()
+		m, err := decoder.Load(path, opts)
+		if err != nil {
+			t.Fatalf("Load(%s): %v", filepath.Base(path), err)
+		}
+		defer m.Close()
+		if !strings.Contains(m.DecodePath(), "cuda-resident") {
+			t.Fatalf("Load(%s): expected cuda-resident, got %s", filepath.Base(path), m.DecodePath())
+		}
+		if opts.MoECacheExperts {
+			if r := m.ResidentForwardForTest().(*cudaResident); !r.cacheExperts || r.cacheSlots != opts.MoECacheSlots {
+				t.Fatalf("Load(%s): expected a C' cache of %d slots, got cacheExperts=%v slots=%d", filepath.Base(path), opts.MoECacheSlots, r.cacheExperts, r.cacheSlots)
+			}
+		}
+		rf := m.ResidentForwardForTest()
+		out := make([][]float32, len(ids))
+		for i, id := range ids {
+			h := make([]float32, m.Weights().Arch.HiddenDim)
+			m.Weights().Embed.Row(id, h)
+			lg, err := rf.Forward(h, i)
+			if err != nil {
+				t.Fatalf("Load(%s): Forward pos %d: %v", filepath.Base(path), i, err)
+			}
+			out[i] = slices.Clone(lg)
+		}
+		return out
+	}
+	for _, quant := range []string{"int8", "int4"} {
+		giwPath := filepath.Join(t.TempDir(), "inkling2-cuda-"+quant+".giw") // a temp bundle of the tiny fixture
+		if err := decoder.TranscodeGIW(t.Context(), gguf, giwPath, quant, false, decoder.GIWTargetForBackend("cuda")); err != nil {
+			t.Fatalf("TranscodeGIW(%s): %v", quant, err)
+		}
+		for _, cache := range []bool{false, true} {
+			if quant == "int8" && cache {
+				continue // the C' cache does not take int8 Inkling 2 experts from either load
+			}
+			t.Run(fmt.Sprintf("%s_cache%v", quant, cache), func(t *testing.T) {
+				opts := decoder.Options{Backend: "cuda", Quant: quant, DirectLoad: true}
+				if cache {
+					opts.MoECacheExperts, opts.MoECacheSlots = true, 2
+				}
+				want := run(t, gguf, opts)
+				opts.Quant = ""
+				got := run(t, giwPath, opts)
+				for i := range want {
+					for v := range want[i] {
+						if math.Float32bits(got[i][v]) != math.Float32bits(want[i][v]) {
+							t.Fatalf("pos %d vocab %d: .giw %g, direct %g", i, v, got[i][v], want[i][v])
+						}
+					}
+				}
+			})
+		}
+	}
+}
