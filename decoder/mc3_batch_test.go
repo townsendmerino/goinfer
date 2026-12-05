@@ -877,7 +877,9 @@ func TestMC3_adaptiveSpecCopiesSoloLogits(t *testing.T) {
 	}
 	alone := specAdaptiveConversation(t, load(1), 0, turns, maxTok)
 	m := load(2)
-	m.EnableResidentConcurrency(slots)
+	if got := m.EnableResidentConcurrency(slots); got != slots {
+		t.Fatalf("EnableResidentConcurrency(%d) = %d", slots, got)
+	}
 	m.SetSpecAdaptive(true)
 	var wg sync.WaitGroup
 	var got []mc3Turn

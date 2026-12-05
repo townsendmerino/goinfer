@@ -125,15 +125,21 @@ func prefillRefSourceSHA256() (string, error) {
 
 // prefillRefSourceFiles is every non-test .go file under root that decoder compiles from on this GOOS/GOARCH with the goinfer_testhooks tag this file is built under (go list -deps): the key carries GOARCH.
 func prefillRefSourceFiles(root string) (files []string, err error) {
-	cmd := exec.Command("go", "list", "-deps", "-tags", "goinfer_testhooks", "-f", "{{range .GoFiles}}{{$.Dir}}/{{.}}\n{{end}}", "./decoder")
+	cmd := exec.Command("go", "list", "-deps", "-tags", "goinfer_testhooks", "-f", "{{range .GoFiles}}{{$.Dir}}/{{.}}\n{{end}}{{range .SFiles}}{{$.Dir}}/{{.}}\n{{end}}", "./decoder")
 	cmd.Dir = root
 	out, err := cmd.Output()
-	for p := range strings.FieldsSeq(string(out)) {
-		if rel, rerr := filepath.Rel(root, p); rerr == nil && !strings.HasPrefix(rel, "..") {
+	if err != nil {
+		return nil, fmt.Errorf("go list -deps ./decoder in %s: %w", root, err)
+	}
+	for p := range strings.Lines(string(out)) { // one path per line: a path may hold a space
+		if rel, rerr := filepath.Rel(root, strings.TrimSuffix(p, "\n")); rerr == nil && !strings.HasPrefix(rel, "..") {
 			files = append(files, rel)
 		}
 	}
-	return files, err
+	if !slices.ContainsFunc(files, func(f string) bool { return filepath.Dir(f) == "decoder" }) { // a key over go.mod alone would hit every stale reference
+		return nil, fmt.Errorf("go list -deps ./decoder in %s listed no decoder source under it", root)
+	}
+	return files, nil
 }
 
 // checkpointRaceWindow is how recent a file's last change may be before its stamp is not trusted: a write inside one tick of a

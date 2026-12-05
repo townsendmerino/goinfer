@@ -30,7 +30,7 @@ const (
 // SelfTestResult is one backend's startup self-test, at one weight quant for a probe that runs per quant.
 type SelfTestResult struct {
 	Backend    string
-	Quant      string // the weight quant the GPU probe ran at; "" for a result that does not depend on one (the CPU test, a skip)
+	Quant      string // the weight quant the GPU probe ran at, its skip when nothing went resident at it included; "" for the CPU test and a backend not probed (disabled, unmeasured, ineligible)
 	Status     string
 	Mismatches []string      // each disagreement, as kernel: observed against allowed (detail)
 	Disabled   []string      // the kernel tiers stepped off, in order (CPU)

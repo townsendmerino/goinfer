@@ -251,3 +251,15 @@ func TestPrefillRefSource_coversTheCPUForward(t *testing.T) {
 		}
 	}
 }
+
+// TestPrefillRefSource_refusesARootWithoutDecoder: a root go list finds no decoder source under is an error, never a key
+// over go.mod alone.
+func TestPrefillRefSource_refusesARootWithoutDecoder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/nodecoder\n\ngo 1.24\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := prefillRefSourceFiles(root); err == nil {
+		t.Fatalf("prefillRefSourceFiles on a root without decoder returned %q and no error", files)
+	}
+}
