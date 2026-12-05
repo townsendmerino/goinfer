@@ -164,7 +164,7 @@ func TestSession_snapshotRecordsBuiltAdapter(t *testing.T) {
 		}
 		return out
 	}
-	// boundEncoding is the snapshot as it was when the bound adapter was recorded.
+	// boundEncoding is a snapshot that records the adapter bound now.
 	boundEncoding := func(s *Session) []byte {
 		name := ""
 		if s.cache.lora != nil {
