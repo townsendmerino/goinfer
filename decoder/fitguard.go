@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -657,8 +658,8 @@ func (p kvPrice) bytes(cfg *Config, ctx int) int64 {
 //     model's window. Pricing it at Options.KVPrecision over the whole window would refuse or pin down a load that fits.
 //   - A load that will be CUDA-resident holds its KV on the device (deviceKV), which the host guards do not price.
 //   - Every other load allocates KV per request, up to the window, and that ceiling is what a long request reaches. A CPU load, and a
-//     Metal or CUDA load that backend does not take (not compiled, streamed, or outside its gate), hold it in the CPU cache at the
-//     precision ResolveKV("cpu") delivers (Options.KVQuant's, where the family allows it).
+//     Metal or CUDA load that backend does not take (not compiled, streamed, or outside its gate), and a WebGPU load in a binary
+//     without WebGPU, hold it in the CPU cache at the precision ResolveKV("cpu") delivers (Options.KVQuant's, where the family allows it).
 //
 // A Metal resident that then declines for memory falls back to the CPU, whose per-request KV this no longer prices at load. The weights
 // term is unchanged by that fallback, and serve's -require-backend refuses rather than fall back.
@@ -694,9 +695,9 @@ func kvPricingFor(cfg *Config, opts Options) (p kvPrice, ok bool) {
 	}
 	p.deviceKV = d.KVOnDevice
 	switch opts.Backend {
-	case "", "cpu", "metal", "cuda":
-		if p.deviceKV {
-			break
+	case "", "cpu", "metal", "cuda", "webgpu":
+		if p.deviceKV || opts.Backend == "webgpu" && slices.Contains(CompiledBackends(), "webgpu") {
+			break // a linked WebGPU keeps its own pricing
 		}
 		// No resident runner holds this KV, so the CPU cache does, at KVQuant's precision where the family allows it (ResolveKV).
 		p.kvF16 = false
