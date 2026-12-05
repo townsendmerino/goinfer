@@ -21,5 +21,5 @@ func TestQwen3MoeReal_oracle(t *testing.T) {
 	// order of sparsity as nemotron_h's MoE variant, which hit a real router-flip cliff at int8 activations.
 	// Start from the safer quant and measure int8int8 separately if this passes.
 	realLogitOracleQuant(t, ckpt, "../testdata/qwen3moe_real_golden.json.gz", "qwen3_moe", "qwen3_moe",
-		"HF bf16 (Qwen/Qwen3-30B-A3B; int8 weights, f32 activations)", "int8")
+		"refforward float64 (Qwen/Qwen3-30B-A3B; int8 weights, f32 activations)", "int8")
 }

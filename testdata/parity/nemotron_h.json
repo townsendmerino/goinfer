@@ -17,14 +17,14 @@
   ],
   "deps_hash": "sha256:73c0b1685463d7e377209c3c517894fc12155fc17709fb7cc438f6b2b49da9bc",
   "status": "validated",
-  "validated_at": "0b74e671",
-  "date": "2026-09-18",
-  "reference": "HF bf16 (NVIDIA-Nemotron-Nano-9B-v2; int8 resident)",
+  "validated_at": "b419e7519",
+  "date": "2026-12-05",
+  "reference": "refforward float64 (NVIDIA-Nemotron-Nano-9B-v2; int8 resident)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99574,
-    "cosine_mean": 0.99574
+    "cosine_min": 0.99583,
+    "cosine_mean": 0.99583
   }
 }
