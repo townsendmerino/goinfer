@@ -189,4 +189,4 @@ The golden is now refforward float64 on "One, two, three, four, five,", the firs
 greedy steps all have a top-1 to top-2 gap of at least 0.5. `TestD14_mlaProjSearch` with `GOINFER_D14_ARMS=all8` (int8 MLA,
 every projection), same day, on the CUDA box's CPU: Moonlight continuation exact, cosine 0.999686; V2-Lite continuation
 exact, cosine 0.997992 (its golden is also newer than the 2026-10 one). Both clear the gate's bars. The margins and verdicts
-above were read against the older goldens. Production still keeps MLA f32; nothing here changes that default.
+above were read against the older goldens. The default was changed later the same day: `docs/measurements/mla-int8-2026-12-04`.

@@ -14,14 +14,14 @@
   ],
   "deps_hash": "sha256:def714a3419c78edd20475ccb2c71aa74c81be9c09cb9147e2b9e18ac2cd38dd",
   "status": "validated",
-  "validated_at": "a7090e22e",
-  "date": "2026-12-03",
+  "validated_at": "e3abf6f5a",
+  "date": "2026-12-04",
   "reference": "refforward float64 (DeepSeek-V2-Lite 15.7B; int8 resident)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99888,
-    "cosine_mean": 0.99888
+    "cosine_min": 0.99908,
+    "cosine_mean": 0.99908
   }
 }

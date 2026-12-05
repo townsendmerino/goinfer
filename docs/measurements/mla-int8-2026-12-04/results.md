@@ -58,3 +58,7 @@ q-LoRA pair) and o as int8. Against all-f32 MLA that is 848 MB less resident on 
 No mechanism is known for which projection sets the minimum cosine. Not measured: CPU decode speed with this set, GPU
 backends on a real checkpoint, and Bailing (`bailing_hybrid`), whose MLA layers take the same default and which has no
 real-checkpoint gate.
+
+**On the shipped default** (e3abf6f5a, the CUDA box): `TestDeepseekV2LiteReal_gate` cosine 0.999084 and
+`TestDeepseekMoonlightReal_gate` cosine 0.999685, continuations exact; `TestDeepseekGGUFReal_gate` passes;
+`TestMLAResidentParityCUDA` (tiny fixture) passes. On the Mac, the Metal MLA tests on the tiny fixtures pass.

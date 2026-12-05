@@ -17,14 +17,14 @@
   ],
   "deps_hash": "sha256:80a5a3171f46df0c21d37c0bbe46bfd73d626d8d196b86bd8c8b0a67f0cc23f0",
   "status": "validated",
-  "validated_at": "bdd87d571",
+  "validated_at": "e3abf6f5a",
   "date": "2026-12-04",
   "reference": "refforward float64 (Moonlight-16B-A3B; int8 resident)",
   "machine": "linux-amd64",
   "method": "real-model-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99974,
-    "cosine_mean": 0.99974
+    "cosine_min": 0.99969,
+    "cosine_mean": 0.99969
   }
 }

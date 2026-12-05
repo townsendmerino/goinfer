@@ -133,7 +133,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99888"
+    "parity": "real-oracle 100.0%/0.99908"
   },
   {
     "name": "deepseek_v3",
@@ -157,7 +157,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "real-oracle 100.0%/0.99974"
+    "parity": "real-oracle 100.0%/0.99969"
   },
   {
     "name": "kimi_k2",
