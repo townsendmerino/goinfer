@@ -133,3 +133,40 @@ func TestGuardGIWFit_cudaResidentNeedsNoHostKV(t *testing.T) {
 		t.Errorf("CPU load at the same memory was left alone: the test would prove nothing")
 	}
 }
+
+// TestFitGuard_deviceKVRefusedNotCapped: a CUDA-resident load holds its KV in VRAM, so a smaller context frees no host memory. At
+// 1282722 bytes available the tiny model's host need (weights and the pack) is over the budget, and the guard refuses it with the
+// plain refusal where it once pinned a context of 2075 and proceeded. With room for the pack the load is admitted with no pin, a
+// host-KV load's cap search is unchanged, and FitQuery's answer is Load's decision.
+func TestFitGuard_deviceKVRefusedNotCapped(t *testing.T) {
+	withFakeCUDACompiled(t)
+	const gguf = "testdata/gptoss_tiny.gguf"
+	at := func(opts Options, avail int64) (*fitCheck, int, *FitDeclineError, FitAnswer) {
+		t.Helper()
+		f := fitCheckForAt(gguf, "int4", quantInt4, opts, func() int64 { return avail })
+		pin, d := f.decide()
+		a, err := FitQueryAvailable(gguf, opts, avail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Fits != (d == nil) || a.CtxCapped != (pin > 0) || (pin > 0 && a.Ctx != pin) || (d != nil && a.Decline != d.Error()) {
+			t.Errorf("at %d: FitQuery answers Fits %v, CtxCapped %v, Ctx %d; the guard pins %d, refuses %v", avail, a.Fits, a.CtxCapped, a.Ctx, pin, d)
+		}
+		return f, pin, d, a
+	}
+	cuda := Options{Quant: "int4", Backend: "cuda"}
+	f, pin, d, _ := at(cuda, 1282722)
+	if !f.deviceKV || !f.known() || f.fits() {
+		t.Fatalf("VOID: want a device-KV load over its budget: deviceKV %v, known %v, need %d, budget %d", f.deviceKV, f.known(), f.need(), f.budget())
+	}
+	if pin != 0 || d == nil {
+		t.Errorf("a device-KV load over its host budget: pin %d, decline %v; want refused, no pin", pin, d)
+	}
+	if _, pin, d, _ := at(cuda, 64<<30); pin != 0 || d != nil {
+		t.Errorf("a device-KV load with room for the pack: pin %d, decline %v; want admitted, no pin", pin, d)
+	}
+	const hostCapAvail, hostCapPin = 1277952, 2062 // the CPU load's cap before device-KV loads lost their KV curve
+	if _, pin, d, a := at(Options{Quant: "int4"}, hostCapAvail); pin != hostCapPin || d != nil || a.KVBytes == 0 {
+		t.Errorf("a host-KV load at %d: pin %d, decline %v, KV %d; want the cap to %d it had before", hostCapAvail, pin, d, a.KVBytes, hostCapPin)
+	}
+}

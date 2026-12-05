@@ -137,7 +137,8 @@ func (f *fitCheck) fits() bool { return f.check().Fits() }
 func (f *fitCheck) ratio() float64 { return f.check().Ratio() }
 
 // check is f as internal/mem's resident guard reads it: the priced terms, the machine's available memory and the policy.
-// The int4-against-int8 comparison a refusal's last line reads is measured only for a load not already at int4.
+// The int4-against-int8 comparison a refusal's last line reads is measured only for a load not already at int4. A device-KV
+// load gets no KV curve: its host need does not depend on the context, so the guard refuses it rather than pin a context.
 func (f *fitCheck) check() mem.HostCheck {
 	l := mem.HostLoad{Name: f.name, Quant: f.quant, WeightBytes: f.weightBytes, KVBytes: f.kvBytes, SourceBytes: f.srcFileBytes,
 		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, SnapshotBytes: f.snapshotBytes,
@@ -147,7 +148,9 @@ func (f *fitCheck) check() mem.HostCheck {
 	}
 	if f.cfg != nil {
 		l.MaxCtx = f.cfg.MaxPositions
-		l.KV = f.kvAt
+		if !f.deviceKV {
+			l.KV = f.kvAt
+		}
 	}
 	return mem.NewHostCheck(l, mem.HostMachine(f.availBytes), mem.DefaultPolicy())
 }
