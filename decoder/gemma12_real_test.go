@@ -1,14 +1,15 @@
 //go:build realckpt
 
 // Real-checkpoint gate for Gemma 1 (gemma-2b-it), CodeGemma (codegemma-2b) and Gemma 2 (gemma-2-2b-it): the tiny-fixture
-// parity (gemma12_test.go) on released weights. Against scripts/pin_gemma12_real.py's HF f32 eager golden:
+// parity (gemma12_test.go) on released weights. Against one float64
+// reference golden per model (refforward; the go:generate lines in refforward_goldens_realckpt_test.go):
 //
 //   - safetensors at f32: argmax and the 8-token greedy continuation exact, last-logit cosine >= 0.999 on both the
 //     per-token and the batched prefill path (the final-logit softcap and GELU-tanh keep a Gemma's f32 cosine a little
 //     under 1, as gemma3_real_test.go measured);
 //
 //   - the llama.cpp Q8_0 GGUF, when present: argmax and the first 4 continuation tokens exact, cosine >= 0.99 against the
-//     same f32 golden (a loader check through a real llama.cpp conversion, where Q8 rounding is the only expected
+//     same golden (a loader check through a real llama.cpp conversion, where Q8 rounding is the only expected
 //     difference).
 //
 //     GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./decoder/ -run TestGemma12Real -v -timeout 30m
@@ -27,28 +28,31 @@ import (
 
 func TestGemma12Real_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
-	raw, err := readGolden("../testdata/gemma12_real_golden.json.gz")
-	if err != nil {
-		t.Skipf("no golden (%v): run scripts/pin_gemma12_real.py", err)
+	type golden struct {
+		Name            string
+		ModelType       string    `json:"model_type"`
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float32 `json:"last_logits"`
+		NNew            int       `json:"n_new"`
+		ContinuationIDs []int     `json:"continuation_ids"`
 	}
-	var g struct {
-		Models []struct {
-			Name            string
-			ModelType       string    `json:"model_type"`
-			PromptIDs       []int     `json:"prompt_ids"`
-			Argmax          int       `json:"argmax"`
-			LastLogits      []float32 `json:"last_logits"`
-			NNew            int       `json:"n_new"`
-			ContinuationIDs []int     `json:"continuation_ids"`
+	var models []golden
+	for _, f := range []string{"gemma_2b_it", "codegemma_2b", "gemma_2_2b_it"} {
+		raw, err := readGolden("../testdata/" + f + "_real_golden.json.gz")
+		if err != nil {
+			t.Fatalf("golden %s: %v", f, err)
 		}
-	}
-	if err := json.Unmarshal(raw, &g); err != nil {
-		t.Fatal(err)
+		var g golden
+		if err := json.Unmarshal(raw, &g); err != nil {
+			t.Fatal(err)
+		}
+		models = append(models, g)
 	}
 	home, _ := os.UserHomeDir()
 	envs := map[string]string{"gemma-2b-it": "GEMMA_2B", "codegemma-2b": "CODEGEMMA_2B", "gemma-2-2b-it": "GEMMA2_2B"}
 	ggufs := map[string]string{"gemma-2b-it": "gemma-2b-it-q8_0.gguf", "codegemma-2b": "codegemma-2b-Q8_0.gguf", "gemma-2-2b-it": "gemma-2-2b-it-Q8_0.gguf"}
-	for _, gm := range g.Models {
+	for _, gm := range models {
 		t.Run(gm.Name, func(t *testing.T) {
 			run := func(path string, opts Options, cosBar float64, contN int, label string) float64 {
 				m, err := Load(path, opts)
@@ -124,9 +128,9 @@ func TestGemma12Real_gate(t *testing.T) {
 			}
 			switch gm.Name {
 			case "gemma-2b-it":
-				emitParityRow(t, "gemma", "full-forward-oracle", "HF f32 eager (gemma-2b-it; codegemma-2b and the Q8_0 GGUFs also checked)", 100.0, cos, cos)
+				emitParityRow(t, "gemma", "full-forward-oracle", "refforward float64 (gemma-2b-it; codegemma-2b and the Q8_0 GGUFs also checked)", 100.0, cos, cos)
 			case "gemma-2-2b-it":
-				emitParityRow(t, "gemma2", "full-forward-oracle", "HF f32 eager (gemma-2-2b-it; the Q8_0 GGUF also checked)", 100.0, cos, cos)
+				emitParityRow(t, "gemma2", "full-forward-oracle", "refforward float64 (gemma-2-2b-it; the Q8_0 GGUF also checked)", 100.0, cos, cos)
 			}
 		})
 	}
