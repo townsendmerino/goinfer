@@ -635,6 +635,8 @@ func TestMXFit(t *testing.T) {
 // GOINFER_INK0_MODEL is the .gguf; the tests skip without it, so the heavy tier never runs them. GOINFER_INK0_OUT is the output
 // directory (default ~/goinfer-bench/ink0), GOINFER_INK0_SLOTS a -moe-cache-slots value (0: serve's default), GOINFER_INK0_PHASES
 // a comma list of correct, gen, cells, prof, trace (default all), GOINFER_INK0_TRACE_TOKENS the routing trace's decoded tokens.
+// GOINFER_INK0_LOAD=sidecar drops -direct-load, so the load opens (and first builds) serve's sidecar .giw; GOINFER_INK0_UNPINNED=1
+// adds -moe-experts-unpinned on CUDA. Either one is named in the output tag.
 
 const (
 	ink0DecodeN = 64
@@ -683,8 +685,12 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("no model at %s", path)
 	}
-	flags := []string{"-backend", backend, "-direct-load", "-quant", "int4"}
+	direct := ink0Env("GOINFER_INK0_LOAD", "direct") != "sidecar"
+	flags := []string{"-backend", backend, "-quant", "int4"}
 	tag := backend
+	if direct {
+		flags = append(flags, "-direct-load")
+	}
 	if backend == "cuda" {
 		if err := gc.Init(); err != nil {
 			t.Skipf("cuInit: %v", err)
@@ -694,6 +700,13 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 			flags = append(flags, "-moe-cache-slots", strconv.Itoa(s))
 			tag = fmt.Sprintf("cuda-slots%d", s)
 		}
+		if ink0Env("GOINFER_INK0_UNPINNED", "") == "1" {
+			flags = append(flags, "-moe-experts-unpinned")
+			tag += "-unpinned"
+		}
+	}
+	if !direct {
+		tag += "-giw"
 	}
 	opts := serveOptions(t, flags...)
 	requireServeShaped(t, t, opts, flags...)
@@ -707,12 +720,12 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 	}
 	fmt.Fprintf(os.Stderr, "[ink0] loading %s flags %v (%s)\n", path, flags, boxState())
 	t0 := time.Now()
-	res, err := modelload.Load(context.Background(), modelload.Request{Spec: path, Opts: opts, DirectLoad: true, ExplicitQuant: "int4"})
+	res, err := modelload.Load(context.Background(), modelload.Request{Spec: path, Opts: opts, DirectLoad: direct, ExplicitQuant: "int4"})
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
 	t.Cleanup(func() { res.Model.Close() })
-	fmt.Fprintf(os.Stderr, "[ink0] loaded in %v (decoder.Load %v), quant %s (%s)\n", time.Since(t0).Round(time.Millisecond), res.LoadTime.Round(time.Millisecond), res.Opts.Quant, boxState())
+	fmt.Fprintf(os.Stderr, "[ink0] loaded %s in %v (decoder.Load %v), quant %s (%s)\n", res.LoadPath, time.Since(t0).Round(time.Millisecond), res.LoadTime.Round(time.Millisecond), res.Opts.Quant, boxState())
 	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: res.Tokenizer.ChatTemplate(), HasToken: res.Tokenizer.Has})
 	if err != nil {
 		t.Fatalf("chat template: %v", err)

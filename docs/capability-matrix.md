@@ -70,7 +70,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Granite 4.2** — IBM Granite 4.2 dense (3B/8B/30B): llama skeleton + Granite's scalar multipliers
 
-> **Inkling 2 Mini** — thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; CPU only
+> **Inkling 2 Mini** — thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal
 
 > **InternLM2** — InternLM2 dense — llama math, renamed tensors + grouped fused wqkv
 
