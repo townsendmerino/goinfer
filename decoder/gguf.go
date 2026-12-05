@@ -190,10 +190,18 @@ func (c *ctxWriter) Write(p []byte) (int, error) {
 //
 // EOS ids come from the GGUF's own tokenizer metadata (there is no directory to
 // read a generation_config.json from), matching the file path's resolution for
-// a bare .gguf.
+// a bare .gguf. It refuses what Load refuses for a .gguf: an unknown backend, a
+// LoRA adapter, and the resident build's refusals (RequireBackend, KV precision).
 func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 	opts = opts.withAutoBackend()
 	be, beErr := NewBackend(opts.Backend)
+	if be == nil {
+		return nil, beErr // an unknown backend name, refused as Load refuses it
+	}
+	if opts.LoRA != "" {
+		closeBackend(be)
+		return nil, fmt.Errorf("decoder: LoRA merge needs a safetensors base, not a GGUF")
+	}
 	quant, err := parseQuant(opts.Quant)
 	if err != nil {
 		closeBackend(be)
@@ -219,7 +227,7 @@ func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 	}
 	m := modelFromOptions(w, be, opts)
 	m.quant = opts.Quant
-	return m.withBackendNames(opts.Backend, beErr).bindKnobs(opts.Knobs.values()).withResidency(), nil
+	return m.withBackendNames(opts.Backend, beErr).bindKnobs(opts.Knobs.values()).withResidencyOrAbort()
 }
 
 // ggufRowFilter, when non-nil, rewrites each dequantized layer-matmul row (streamMat,
