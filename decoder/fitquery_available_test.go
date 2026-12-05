@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 )
 
@@ -29,8 +30,9 @@ func TestFitQueryAvailable_isFitQueryAtThatReading(t *testing.T) {
 }
 
 // TestFitQueryAvailable_unpricedReasonIsTheRecordedReading: a recorded reading of 0 is the reason an answer is unpriced, whatever this
-// machine's own probe reads, and a recorded reading on a machine with no probe does not name memory. The guard's decision on the same
-// reading stays "proceed, unpriced".
+// machine's own probe reads, and a recorded reading above 0 on a machine with no probe does not name memory: a .giw with no maximum
+// context and nothing pinned, the guard on, is unpriced for that reason and reports the reading. The guard's decision on the same
+// readings stays "proceed, unpriced".
 func TestFitQueryAvailable_unpricedReasonIsTheRecordedReading(t *testing.T) {
 	const gguf = "testdata/gptoss_tiny.gguf"
 	fake := &probe.Fake{PhysicalBytes: 64 << 30, AvailableBytes: 64 << 30}
@@ -51,12 +53,25 @@ func TestFitQueryAvailable_unpricedReasonIsTheRecordedReading(t *testing.T) {
 
 	fake.Set(func(f *probe.Fake) { f.AvailableBytes = 0 })
 	resetAvailProbeCache()
-	a, err = FitQueryAvailable(gguf, Options{Quant: "int4", Knobs: &Knobs{knobNoFitGuard: "1"}}, 64<<30)
+	giwPath := writeTinyGIWWith(t, func(w *darch.Weights) { w.Cfg.MaxPositions = 0 })
+	cfg, _, err := readGIWConfig(giwPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(a.Unpriced, "GOINFER_NO_FIT_GUARD") {
-		t.Errorf("recorded 64 GiB with the guard off on a machine with no probe: Unpriced %q, want the guard named", a.Unpriced)
+	const recorded = int64(64 << 30)
+	if cfg.MaxPositions != 0 {
+		t.Fatalf("VOID: the .giw declares a maximum context of %d; want none", cfg.MaxPositions)
+	}
+	if d := decideGIWFitAt(cfg, Options{}, func() int64 { return recorded }); d.known || d.pinCtx != 0 || d.err != nil {
+		t.Fatalf("the guard on a .giw with no maximum context: known %v, pin %d, err %v; want unpriced, no pin, no refusal", d.known, d.pinCtx, d.err)
+	}
+	a, err = FitQueryAvailable(giwPath, Options{}, recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.Fits || a.CtxCapped || a.AvailBytes != recorded || !strings.Contains(a.Unpriced, "no maximum context") {
+		t.Errorf("recorded %d for a .giw with no maximum context on a machine with no probe: Fits %v, CtxCapped %v, AvailBytes %d, Unpriced %q; want a fit, no cap, the reading, and the missing context named",
+			recorded, a.Fits, a.CtxCapped, a.AvailBytes, a.Unpriced)
 	}
 }
 

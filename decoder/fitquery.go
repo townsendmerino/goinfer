@@ -32,11 +32,12 @@ func fitQueryAt(path string, opts Options, read func() int64) (FitAnswer, error)
 		if err != nil {
 			return FitAnswer{}, err
 		}
-		d := decideGIWFitAt(cfg, opts, read)
+		avail := read() // once: an unpriced answer reports the reading, which the guard's own result does not carry
+		d := decideGIWFitAt(cfg, opts, func() int64 { return avail })
 		a := FitAnswer{Guard: "giw", Fits: d.err == nil, Ctx: d.ctx, CtxPinned: d.pinned, CtxCapped: d.pinCtx > 0,
 			MaxCtx: cfg.MaxPositions, NeedBytes: d.need, BudgetBytes: d.budget, KVBytes: d.kv, PinnedExpertBytes: d.pinnedExperts, AvailBytes: d.avail}
 		if !d.known {
-			a.Unpriced = unpricedReason(opts, cfg != nil, d.avail)
+			a.AvailBytes, a.Unpriced = avail, unpricedReason(opts, cfg != nil, avail)
 		}
 		if d.err != nil {
 			a.Decline = d.err.Error()
