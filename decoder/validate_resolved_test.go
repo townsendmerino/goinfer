@@ -199,13 +199,16 @@ func gemma4TinyWithConfig(t *testing.T, edit func(map[string]any)) string {
 // TestLoad_gemma4BadConfigRefused drives the two Gemma 4 bounds through Load on a real tiny checkpoint ([sliding, full]):
 // each config loaded before and then panicked (on the first token, or while the program was built); now Load refuses it.
 func TestLoad_gemma4BadConfigRefused(t *testing.T) {
-	for name, edit := range map[string]func(map[string]any){
-		"shared full layer with no full owner": func(c map[string]any) { c["num_kv_shared_layers"] = 1 },
-		"every layer shared":                   func(c map[string]any) { c["num_kv_shared_layers"] = 2 },
-		"partial_rotary_factor 2":              func(c map[string]any) { c["partial_rotary_factor"] = 2.0 },
+	for name, tc := range map[string]struct {
+		edit func(map[string]any)
+		want []string // each must appear in the error, so an unrelated load failure does not pass
+	}{
+		"shared full layer with no full owner": {func(c map[string]any) { c["num_kv_shared_layers"] = 1 }, []string{"num_kv_shared_layers=1", "layer 1"}},
+		"every layer shared":                   {func(c map[string]any) { c["num_kv_shared_layers"] = 2 }, []string{"num_kv_shared_layers=2", "num_hidden_layers=2"}},
+		"partial_rotary_factor 2":              {func(c map[string]any) { c["partial_rotary_factor"] = 2.0 }, []string{"global_head_dim", "partial_rotary_factor"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			dir := gemma4TinyWithConfig(t, edit)
+			dir := gemma4TinyWithConfig(t, tc.edit)
 			defer func() {
 				if r := recover(); r != nil {
 					t.Fatalf("Load panicked: %v", r)
@@ -215,6 +218,11 @@ func TestLoad_gemma4BadConfigRefused(t *testing.T) {
 			if err == nil {
 				m.Close()
 				t.Fatal("Load accepted the config")
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not name %q", err, w)
+				}
 			}
 		})
 	}

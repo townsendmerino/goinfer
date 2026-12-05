@@ -149,12 +149,11 @@ func NewModel(w *darch.Weights, backend string) (*Model, error) {
 	return NewModelWithOptions(w, Options{Backend: backend})
 }
 
-// NewModelWithOptions is NewModel with load options: the per-model ones a .giw load through Load honours — KV precision,
-// resident context, fit, MoE expert caching, exact prefill, knobs — applied the same way (modelFromOptions). Options that
-// say how to BUILD weights do not apply to weights already built, exactly as for a .giw: Quant is inert
-// (CheckGiwQuantMatch reports an explicit one that disagrees) and LoRA has no base to merge into (refuse it before
-// calling). StreamWeights is refused (paging reads a .giw's file mapping); so are an unknown backend and the resident
-// build's refusals (RequireBackend, KV precision), as in Load.
+// NewModelWithOptions is NewModel with the per-model load options a .giw load through Load honours (KV precision, resident
+// context, fit, MoE expert caching, exact prefill, knobs), applied by modelFromOptions. Build options do not apply to built
+// weights: Quant is inert (CheckGiwQuantMatch reports a disagreeing one) and LoRA has no base (refuse it before calling).
+// StreamWeights (paging reads a .giw's mapping), an unknown backend and the resident build's refusals (RequireBackend, KV
+// precision) are errors, as in Load; after a refusal of the built Model, w is released and must not be reused.
 func NewModelWithOptions(w *darch.Weights, opts Options) (*Model, error) {
 	opts = opts.withAutoBackend()
 	if opts.StreamWeights {
