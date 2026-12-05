@@ -88,7 +88,7 @@ Two shapes, distinguishable by name:
   every structurally interesting code path (MLA, MoE routing, sliding-window attention, ...).
   Fast, offline, safe for CI — both the synthetic checkpoint and its golden are committed to
   `testdata/`.
-- **`_real` variants** (or bare names, e.g. `pin_gemma4_12b.py`, `pin_nemotron_real.py`) require
+- **`_real` variants** (or bare names, e.g. `pin_gemma4_12b.py`, `pin_qwen3vl_tower_real.py`) require
   a genuine multi-GB HF checkpoint on disk, path given via an env var (see the script's header). Slow,
   best run when the machine is idle, gated behind `-tags realckpt`. Only the resulting golden JSON
   is committed — the real weights stay gitignored.

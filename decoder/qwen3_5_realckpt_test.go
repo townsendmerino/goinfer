@@ -225,11 +225,10 @@ func TestQwen38Real_gate(t *testing.T) {
 	}
 }
 
-// TestQwen38Real_oracle is the T3 numeric row: the released weights matched against an HF bf16 forward of the SAME weights,
-// pinned offline via scripts/pin_sequential_oracle.py (accelerate disk offload, the technique pin_qwen3next_real.py proved
-// on an 80B model). TestQwen38Real_gate above is coherence-only; this is the numeric reference. The released checkpoint is a
-// vision-language wrapper (Qwen3_5ForConditionalGeneration) though only the text path is used; the pin script loads it via
-// AutoModelForImageTextToText with pixel_values=None, the same shape mistral3's real-checkpoint gate needed.
+// TestQwen38Real_oracle is the numeric row: the released weights matched against a float64 reference forward (refforward) of
+// the same weights; the fixture is a go:generate line in refforward_goldens_realckpt_test.go. TestQwen38Real_gate above is
+// coherence-only. The released checkpoint is a vision-language wrapper (Qwen3_5ForConditionalGeneration); only its text path
+// is compared.
 //
 // int8, NOT int4 (docs/measurements/int4-neartie-laguna-qwen38-2026-09-18.md): the int4 gate had a reproducible divergence
 // at continuation[2], a near-tie in int4's coarser grid that shares its signature with Laguna's. int8 fits in 62 GB of RAM
@@ -240,5 +239,5 @@ func TestQwen38Real_oracle(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ckpt := assetPath(t, "GOINFER_QWEN38")
 	realLogitOracleQuant(t, ckpt, "../testdata/qwen3_5_real_golden.json.gz", "qwen3_5", "qwen3_5",
-		"HF bf16 (Qwen/Qwen3.8-27B, Qwen3_5ForConditionalGeneration text path; full model via accelerate disk offload; int8 weights, f32 activations)", "int8")
+		"refforward float64 (Qwen/Qwen3.8-27B text path; int8 weights, f32 activations)", "int8")
 }
