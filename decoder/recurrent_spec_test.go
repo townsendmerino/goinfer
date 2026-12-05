@@ -5,7 +5,10 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
-import "testing"
+import (
+	"sync/atomic"
+	"testing"
+)
 
 // SP2's decoder-side tier-0 gates: admission, the
 // arena's price, and the loop's fold accounting.
@@ -405,5 +408,30 @@ func TestBlockSpecGenerate_earlyExitDropsTheMarkedRows(t *testing.T) {
 	}
 	if m.boundIDsForTest() != nil {
 		t.Errorf("resIDs = %v after an early exit (out %v); want nil, so the next turn goes cold", m.boundIDsForTest(), out)
+	}
+}
+
+// TestBlockSpecGenerate_busyLeavesTheFoldAlone: a BlockSpec generation refused because another generation holds the resident
+// must not touch the resident's fold state, which holds that other generation's verified rows not yet folded.
+func TestBlockSpecGenerate_busyLeavesTheFoldAlone(t *testing.T) {
+	m, _ := loadWithFakeResident(t)
+	if !m.ResidentActive() {
+		t.Skip("fixture is not resident-eligible")
+	}
+	a := *m.w.Arch
+	a.Qwen35 = &archparts.Qwen35Params{ConvKernel: 4, KeyHeadDim: 16, ValueHeadDim: 16, NumKeyHeads: 2, NumValueHeads: 4}
+	a.LayerIsLinear = func(i int) bool { return i == 0 }
+	m.w.Arch = &a
+	host := &foldHost{script: []int{5, 6, 9, 8}, marked: true} // the holder's rows, marked and not yet folded
+	s := &BlockSpec{m: m, host: host, rd: scriptDrafter{ids: []int{5, 6, 4}}, dw: blockspecCommitStubWeights{blockspecStubWeights{blockSize: 8}}}
+
+	atomic.StoreInt32(&m.resBusy, 1)
+	_, _, err := s.generate([]int{1, 2, 3}, BlockSpecOptions{VerifyWidth: 4, MaxTokens: 4}, nil)
+	atomic.StoreInt32(&m.resBusy, 0)
+	if !ErrBlockSpecResidentBusy(err) {
+		t.Fatalf("err = %v, want the resident-busy refusal", err)
+	}
+	if host.drops != 0 || !host.marked {
+		t.Errorf("the refused call dropped the holder's marked fold rows (drops %d, still marked %v)", host.drops, host.marked)
 	}
 }
