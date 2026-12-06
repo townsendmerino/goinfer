@@ -4,6 +4,7 @@ package metal
 
 import (
 	"context"
+	"errors"
 	"math"
 	"path/filepath"
 	"slices"
@@ -300,5 +301,116 @@ func TestKV8aMetal_noRoomKeepsNone(t *testing.T) {
 	}
 	if err := a.SaveRecurrentCheckpoint(); err == nil {
 		t.Error("a save with no checkpoint kept reported success")
+	}
+}
+
+func TestResetRecurrentSlot_clearsCheckpoint(t *testing.T) {
+	a := &metalResident{
+		r: &resident{
+			recurrentCkpt: recurrentCkpt{
+				ckptBufs: []Buffer{{}},
+				ckptSlot: 1,
+			},
+		},
+	}
+	if !a.RecurrentCheckpointHeld(1) {
+		t.Fatal("precondition: checkpoint should be held for slot 1")
+	}
+	a.r.resetRecurrentSlot(1)
+	if a.RecurrentCheckpointHeld(1) {
+		t.Fatalf("resetRecurrentSlot(1) left checkpoint held for slot 1")
+	}
+}
+
+func TestKVWrite_invalidStandingDoesNotRetireWindow(t *testing.T) {
+	prev := kvActivityForTest
+	kvActivityForTest = func() (int64, int64) { return 0, 0 }
+	defer func() { kvActivityForTest = prev }()
+
+	const blockRows = 64
+	tab := make([]uint32, 8)
+	tab[0], tab[1] = 1, 2
+	g := &kvGroup{
+		win:         blockRows,
+		kvTabBlocks: 8,
+		kvBase:      []int{0},
+		kvRefs:      []int32{0, 1, 1, 0},
+		kvTabU32:    tab,
+	}
+	r := &resident{
+		kvRefs:   g.kvRefs,
+		kvGs:     []*kvGroup{g},
+		kvSlotSt: []kvSlotState{{valid: 2 * blockRows}},
+	}
+
+	err := r.kvWrite(0, 8*blockRows, 9*blockRows)
+	if err == nil {
+		t.Fatal("expected error for lo > valid")
+	}
+	if g.kvBase[0] != 0 {
+		t.Errorf("kvBase[0] mutated on refused write: got %d, want 0", g.kvBase[0])
+	}
+	if tab[0] != 1 || tab[1] != 2 {
+		t.Errorf("window blocks retired on refused write: tab[:2]=%v, want [1 2]", tab[:2])
+	}
+}
+
+func TestForwardBatch_badEmbLenDoesNotAdvanceKV(t *testing.T) {
+	prev := kvActivityForTest
+	kvActivityForTest = func() (int64, int64) { return 0, 0 }
+	defer func() { kvActivityForTest = prev }()
+
+	tab := make([]uint32, 4)
+	tab[0] = 1
+	g := &kvGroup{
+		kvTabBlocks: 4,
+		kvBase:      []int{0},
+		kvRefs:      []int32{0, 1, 0},
+		kvTabU32:    tab,
+	}
+	r := &resident{
+		H:        8,
+		kvRefs:   g.kvRefs,
+		kvGs:     []*kvGroup{g},
+		kvSlotSt: []kvSlotState{{valid: 1}},
+	}
+
+	_, err := r.ForwardBatch([][]float32{make([]float32, 4)}, 1)
+	if err == nil {
+		t.Fatal("expected error for wrong embedding length")
+	}
+	if r.kvSlotSt[0].valid != 1 {
+		t.Errorf("kvSlotSt[0].valid advanced to %d on invalid embedding length, want 1", r.kvSlotSt[0].valid)
+	}
+}
+
+func TestHiddenLastAndResidualAll_refuseStoppedSlotWithoutPanic(t *testing.T) {
+	prev := kvActivityForTest
+	kvActivityForTest = func() (int64, int64) { return 0, 0 }
+	defer func() { kvActivityForTest = prev }()
+
+	g := &kvGroup{
+		kvTabBlocks: 4,
+		kvBase:      []int{0},
+		kvRefs:      []int32{0, 1},
+		kvTabU32:    make([]uint32, 4),
+	}
+	a := &metalResident{
+		hidden: 4,
+		r: &resident{
+			H:        4,
+			ctxCap:   64,
+			kvRefs:   g.kvRefs,
+			kvGs:     []*kvGroup{g},
+			kvSlotSt: []kvSlotState{{valid: 2, stopped: true}},
+		},
+	}
+
+	embs := [][]float32{make([]float32, 4)}
+	if _, err := a.HiddenLast(context.Background(), embs, 2); !errors.Is(err, decoder.ErrKVPoolFull) {
+		t.Errorf("HiddenLast on stopped slot: got %v, want ErrKVPoolFull", err)
+	}
+	if _, err := a.ResidualAll(context.Background(), embs, 2); !errors.Is(err, decoder.ErrKVPoolFull) {
+		t.Errorf("ResidualAll on stopped slot: got %v, want ErrKVPoolFull", err)
 	}
 }

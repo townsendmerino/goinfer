@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
@@ -213,6 +214,9 @@ func (r *resident) forwardHiddenNoHead(emb []float32, pos int, want bool) ([]flo
 	r.recordExecErr(e.Err())
 	if !want {
 		return nil, nil
+	}
+	if r.q4kLane {
+		return slices.Clone(r.aq.Floats()[:r.H]), nil
 	}
 	q, sc := r.aq.Int8s(), r.aSc.Floats()[0]
 	out := make([]float32, r.H)
@@ -797,6 +801,13 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 	// executor does not read this zero: it encodes each job for its own key count (execLoop).
 	r.curNKeys = 0
 
+	// Validate every embedding length before mutating KV state or stopping the executor.
+	for m, emb := range embeddings {
+		if len(emb) != r.H {
+			return nil, fmt.Errorf("metal: embedding[%d] len %d != hidden %d", m, len(emb), r.H)
+		}
+	}
+
 	// Drain and stop the pipelined executor so we have exclusive, synchronous access to the queue
 	// and no in-flight or pre-encoded command buffers conflict with our batch.
 	r.stopExec()
@@ -808,9 +819,6 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 
 	// Populate batch input embeddings and per-token uniforms up front.
 	for m, emb := range embeddings {
-		if len(emb) != r.H {
-			return nil, fmt.Errorf("metal: embedding[%d] len %d != hidden %d", m, len(emb), r.H)
-		}
 		dst := r.batchX.Floats()[m*r.H : (m+1)*r.H]
 		copy(dst, emb)
 		pos := startPos + m
@@ -832,7 +840,11 @@ func (r *resident) ForwardBatch(embeddings [][]float32, startPos int) ([][]float
 		}
 	}
 	for m := range n {
-		r.encodeNorm(e, r.batchX.At(m*r.H*4), r.finalNorm, r.finalNormBias, r.aq, r.aSc)
+		if r.q4kLane {
+			e.Dispatch(r.pRmsF32Out, tgReduceNorm, tgReduceNorm, r.batchX.At(m*r.H*4), r.finalNorm, r.aq, r.uH, r.uEps, r.uAddOne)
+		} else {
+			r.encodeNorm(e, r.batchX.At(m*r.H*4), r.finalNorm, r.finalNormBias, r.aq, r.aSc)
+		}
 		e.Dispatch(r.pGemvW8, (r.V)*32, 32, r.aq, r.aSc, r.lmW, r.lmS, r.batchLogits.At(m*r.V*4), r.uH)
 	}
 	e.End()

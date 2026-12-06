@@ -473,6 +473,12 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 	H := a.hidden
 	a.slot = 0
 	e := a.eg2Ops.q.Begin()
+	eOpen := true
+	defer func() {
+		if eOpen {
+			e.End()
+		}
+	}()
 	account := func() { // this buffer's GPU window to the class it ran
 		if a.prof != nil {
 			a.prof.gpu[a.prof.cur] += e.GPUEnd() - e.GPUStart()
@@ -480,6 +486,7 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 		}
 	}
 	flush := func() error {
+		eOpen = false
 		e.End()
 		if err := e.Err(); err != nil {
 			return err
@@ -487,6 +494,7 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 		account()
 		a.slot = 0
 		e = a.eg2Ops.q.Begin()
+		eOpen = true
 		return nil
 	}
 	var perr error
@@ -525,6 +533,7 @@ func (a *gridVAccel) run(np int, segs func(bi int) []int, prog vision.TowerBlock
 			}
 		}
 	}
+	eOpen = false
 	e.End()
 	if err := e.Err(); err != nil {
 		return nil, err

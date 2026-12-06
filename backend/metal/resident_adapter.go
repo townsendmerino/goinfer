@@ -134,11 +134,21 @@ func (a *metalResident) ForwardSample(embedding []float32, pos int, temperature 
 	if e := a.checkCap(pos, 1); e != nil {
 		return 0, e
 	}
-	a.r.kvQuiesce(a.r.kvSlot, pos+1)
+	a.r.stopExec()
 	if e := a.r.kvWrite(a.r.kvSlot, pos, pos+1); e != nil {
 		return 0, e
 	}
-	return a.r.ForwardSample(embedding, pos, temperature, seed, draw)
+	if pos == 0 {
+		a.Reset()
+	}
+	id, err := a.r.ForwardSample(embedding, pos, temperature, seed, draw)
+	if err != nil {
+		return 0, err
+	}
+	if err := a.r.takeExecErr(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // embLen is every embedding row's length: hidden, or for a Gemma 4 E-model hidden + L·P PLE inputs, the

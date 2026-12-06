@@ -66,3 +66,17 @@ func TestSetAdapter_partialBindErrorReleasesBuffers(t *testing.T) {
 		t.Errorf("SetAdapter(nil) after a failed bind: %v", err)
 	}
 }
+
+func TestSetAdapter_clearsPreviousOnError(t *testing.T) {
+	r := &resident{
+		nL:         2,
+		loraLayers: make([]residLoRALayer, 2),
+	}
+	err := r.SetAdapter(make([]decoder.ResidentAdapterLayer, 1))
+	if err == nil {
+		t.Fatal("expected error for mismatched layer count")
+	}
+	if r.loraLayers != nil {
+		t.Fatalf("SetAdapter error left previous loraLayers bound (len=%d)", len(r.loraLayers))
+	}
+}

@@ -89,10 +89,20 @@ func (r *resident) newPrefillPass(src rowSource, startPos int, mrope [][3]int, d
 		uH: r.uH, uHd: g0.uHd, uEpsX: r.uEps}
 
 	residInv := 1 / r.prefillResidScale(deep)
+	var uniformsOnly [5]Buffer
+	ok := false
+	defer func() {
+		if !ok {
+			if len(ps.scratch) == 0 {
+				ps.scratch = ps.releaseList(residInv, uniformsOnly)
+			}
+			ps.release()
+		}
+	}()
 	ps.loadRows(src, residInv)
 	ps.activations(qDim, maxI)
 	ps.positions(startPos, mrope)
-	uniformsOnly := ps.uniforms(qDim)
+	uniformsOnly = ps.uniforms(qDim)
 	ps.int8KVScratch()
 	ps.attnTile = exactAttnTile(startPos + M) // > 0: the exact-attention layers take attention_prefill_tiled
 	ps.uTile = ps.scratchU32(max(ps.attnTile, 1))
@@ -115,6 +125,7 @@ func (r *resident) newPrefillPass(src rowSource, startPos int, mrope [][3]int, d
 			ps.scratch = append(ps.scratch, ps.idTab)
 		}
 	}
+	ok = true
 	return ps
 }
 
@@ -634,7 +645,7 @@ func (ps *prefillPass) moeBlock(l int, L *residLayer) bool {
 		db02Trace(db02Event{layer: l, gpuStart: e.GPUStart(), gpuEnd: e.GPUEnd()})
 	}
 	r.recordExecErr(e.Err())
-	if err := r.takeExecErr(); err != nil {
+	if r.execErr != nil {
 		return false
 	}
 
@@ -835,16 +846,17 @@ func (ps *prefillPass) layerScaleBlock(L *residLayer) {
 	}
 }
 
-// begin opens the pass's command buffer and uploads deep's sets, which addDeep adds after each layer.
+// begin uploads deep's sets (which addDeep adds after each layer) and opens the pass's command buffer.
 func (ps *prefillPass) begin() {
 	r, d, deep := ps.r, ps.d, ps.deep
-	ps.e = r.q.Begin()
 	if deep != nil {
 		for _, set := range deep.sets {
-			ps.deepB = append(ps.deepB, NewBufferFloatsOn(mem.LineScratch, d, set))
+			b := NewBufferFloatsOn(mem.LineScratch, d, set)
+			ps.deepB = append(ps.deepB, b)
+			ps.scratch = append(ps.scratch, b)
 		}
-		ps.scratch = append(ps.scratch, ps.deepB...) // the deferred release reads scratch when the call returns
 	}
+	ps.e = r.q.Begin()
 }
 
 // layers encodes every layer's steps, then the last DeepStack set. It reports false when an encoder error stops the pass.

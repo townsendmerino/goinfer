@@ -466,14 +466,20 @@ func (a *metalResident) HiddenLast(ctx context.Context, embeddings [][]float32, 
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {
 		return nil, e
 	}
+	for i, emb := range embeddings {
+		if len(emb) != a.embLen() {
+			return nil, fmt.Errorf("metal: embedding[%d] len %d != %d (hidden %d + PLE inputs)", i, len(emb), a.embLen(), a.hidden)
+		}
+	}
+	a.r.stopExec()
+	if err := a.r.kvWrite(a.r.kvSlot, startPos, startPos+len(embeddings)); err != nil {
+		return nil, err
+	}
 	if startPos == 0 {
 		a.Reset() // fresh sequence — same DeltaNet-state reset Forward(pos==0) does
 	}
 	var out []float32
 	for i, emb := range embeddings {
-		if len(emb) != a.embLen() {
-			return nil, fmt.Errorf("metal: embedding[%d] len %d != %d (hidden %d + PLE inputs)", i, len(emb), a.embLen(), a.hidden)
-		}
 		// An abandoned client must not leave the sequence streaming through the device (residentPrefillSeed's loop checks the same way).
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -514,14 +520,20 @@ func (a *metalResident) ResidualAll(ctx context.Context, embeddings [][]float32,
 	if e := a.checkPass(startPos, len(embeddings)); e != nil {
 		return nil, e
 	}
+	for i, emb := range embeddings {
+		if len(emb) != a.embLen() {
+			return nil, fmt.Errorf("metal: embedding[%d] len %d != %d (hidden %d + PLE inputs)", i, len(emb), a.embLen(), a.hidden)
+		}
+	}
+	a.r.stopExec()
+	if err := a.r.kvWrite(a.r.kvSlot, startPos, startPos+len(embeddings)); err != nil {
+		return nil, err
+	}
 	if startPos == 0 {
 		a.Reset() // fresh sequence: the same DeltaNet-state reset Forward(pos==0) does
 	}
 	out := make([][]float32, 0, len(embeddings))
 	for i, emb := range embeddings {
-		if len(emb) != a.embLen() {
-			return nil, fmt.Errorf("metal: embedding[%d] len %d != %d (hidden %d + PLE inputs)", i, len(emb), a.embLen(), a.hidden)
-		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

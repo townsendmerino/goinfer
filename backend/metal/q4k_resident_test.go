@@ -4,6 +4,7 @@ package metal
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -392,5 +393,126 @@ func TestQ4KLane_mmaPrefillTracksTheSequentialPath(t *testing.T) {
 	}
 	if worst > 1e-3 {
 		t.Errorf("q4k pass vs sequential: worst 1-cosine %.3g; bar at most 1e-3", worst)
+	}
+}
+
+func loadTinyQ4KModel(t *testing.T, backend string) *decoder.Model {
+	t.Helper()
+	raw, err := os.ReadFile("../../decoder/selftestdata/llama-q4k-tiny/model.gguf.fixture")
+	if err != nil {
+		t.Fatalf("read llama-q4k-tiny fixture: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "llama-q4k-tiny.gguf")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatalf("write temp gguf: %v", err)
+	}
+	m, err := decoder.Load(path, decoder.Options{Backend: backend, Quant: "q4k"})
+	if err != nil {
+		t.Fatalf("load llama-q4k-tiny (%s): %v", backend, err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	return m
+}
+
+func TestQ4KLane_forwardBatchMatchesSequential(t *testing.T) {
+	requireMetal(t)
+
+	m := loadTinyQ4KModel(t, "metal")
+	emb0 := m.EmbedResidentForTest(1)
+	emb1 := m.EmbedResidentForTest(2)
+
+	res, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || res == nil || !res.r.q4kLane {
+		t.Fatalf("expected q4k metalResident, got %T (q4kLane=%v)", m.ResidentForwardForTest(), res != nil && res.r.q4kLane)
+	}
+
+	seq0, err := res.Forward(emb0, 0)
+	if err != nil {
+		t.Fatalf("seq Forward(0): %v", err)
+	}
+	seq0 = slices.Clone(seq0)
+	seq1, err := res.Forward(emb1, 1)
+	if err != nil {
+		t.Fatalf("seq Forward(1): %v", err)
+	}
+	seq1 = slices.Clone(seq1)
+
+	batch, err := res.ForwardN([][]float32{emb0, emb1}, 0)
+	if err != nil {
+		t.Fatalf("ForwardN: %v", err)
+	}
+	if len(batch) != 2 {
+		t.Fatalf("ForwardN returned %d rows, want 2", len(batch))
+	}
+	for pos, want := range [][]float32{seq0, seq1} {
+		var maxDiff float64
+		for i := range want {
+			d := math.Abs(float64(batch[pos][i] - want[i]))
+			if math.IsNaN(d) || d > maxDiff {
+				maxDiff = d
+			}
+		}
+		if math.IsNaN(maxDiff) || maxDiff > 1e-3 {
+			t.Errorf("pos %d: ForwardBatch vs sequential maxDiff=%g (want <= 1e-3)", pos, maxDiff)
+		}
+	}
+}
+
+func TestQ4KLane_hiddenLastNonZeroAndMatchesCPU(t *testing.T) {
+	requireMetal(t)
+
+	mMetal := loadTinyQ4KModel(t, "metal")
+	mCPU := loadTinyQ4KModel(t, "cpu")
+
+	res, ok := mMetal.ResidentForwardForTest().(*metalResident)
+	if !ok || res == nil || !res.r.q4kLane {
+		t.Fatalf("expected q4k metalResident")
+	}
+
+	embs := [][]float32{mMetal.EmbedResidentForTest(1), mMetal.EmbedResidentForTest(2)}
+	got, err := res.HiddenLast(context.Background(), embs, 0)
+	if err != nil {
+		t.Fatalf("metal HiddenLast: %v", err)
+	}
+	want, err := mCPU.HiddenLast([]int{1, 2})
+	if err != nil {
+		t.Fatalf("cpu HiddenLast: %v", err)
+	}
+	var sumSq float64
+	for _, v := range got {
+		sumSq += float64(v) * float64(v)
+	}
+	if sumSq == 0 {
+		t.Fatalf("metal q4k HiddenLast returned all zeros")
+	}
+	var dot, normG, normW float64
+	for i := range want {
+		dot += float64(got[i]) * float64(want[i])
+		normG += float64(got[i]) * float64(got[i])
+		normW += float64(want[i]) * float64(want[i])
+	}
+	cos := dot / (math.Sqrt(normG) * math.Sqrt(normW))
+	if math.IsNaN(cos) || cos < 0.99 {
+		t.Errorf("metal q4k HiddenLast vs CPU cosine=%g (want >= 0.99)", cos)
+	}
+}
+
+func TestForwardSample_surfacesExecErr(t *testing.T) {
+	requireMetal(t)
+
+	m := loadTinyQ4KModel(t, "metal")
+	res, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok || res == nil {
+		t.Fatalf("expected metalResident")
+	}
+	if !res.SampleAvailable() {
+		t.Skip("SampleAvailable is false on this resident")
+	}
+
+	sentinel := errors.New("injected gpu fault")
+	res.r.recordExecErr(sentinel)
+	_, err := res.ForwardSample(m.EmbedResidentForTest(1), 0, 1.0, 42, 0)
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("ForwardSample error = %v, want %v", err, sentinel)
 	}
 }

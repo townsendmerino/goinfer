@@ -441,6 +441,9 @@ type Buffer struct {
 // buffer (e.g. q/k/v out of a fused QKV output). Zero-copy; only the bind offset changes.
 func (b Buffer) At(byteOff int) Buffer { b.off = uintptr(byteOff); return b }
 
+// Add returns a view of the buffer shifted forward by byteOff from its existing bind offset.
+func (b Buffer) Add(byteOff int) Buffer { b.off += uintptr(byteOff); return b }
+
 // Len reports the buffer's element count (float32s, or bytes for an int8 buffer) —
 // mirrors cuda.go's Buffer.Len so a consumer can guard on an empty/optional buffer.
 func (b Buffer) Len() int { return b.n }
@@ -1127,7 +1130,11 @@ func (e *Encoder) End() {
 type SharedEvent struct{ id objc.ID }
 
 // NewSharedEvent creates a shared event (initial signaledValue 0).
-func (d *Device) NewSharedEvent() SharedEvent { return SharedEvent{id: d.id.Send(selNewSharedEvent)} }
+func (d *Device) NewSharedEvent() SharedEvent {
+	ev := d.id.Send(selNewSharedEvent)
+	d.TrackObj(ev)
+	return SharedEvent{id: ev}
+}
 
 // Value reads the event's current signaledValue (CPU side). SetValue advances it (CPU signal to the
 // GPU's encodeWaitForEvent). Both are the documented CPU⇄GPU shared-event handshake ops on UMA.
@@ -1147,10 +1154,18 @@ func (e *Encoder) EventBoundary(ev SharedEvent, sig, wait uint64) {
 	traceOp(TraceBoundary)
 }
 
-// DrainPool drains the Encoder's autorelease pool — the tail of a hand-built command buffer (e.g.
-// the shared-event handshake) that uses FinishEncoding + Commit + WaitDone directly instead of End()
-// because the caller runs CPU handshake work between Commit and WaitDone.
-func (e *Encoder) DrainPool() { e.pool.Send(selDrain) }
+// DrainPool drains the Encoder's autorelease pool and releases its OS thread pin — the tail of a hand-built command
+// buffer (e.g. the shared-event handshake) that uses FinishEncoding + Commit + WaitDone directly instead of End().
+func (e *Encoder) DrainPool() {
+	if e.pool != 0 {
+		e.pool.Send(selDrain)
+		e.pool = 0
+	}
+	if e.pinned {
+		e.pinned = false
+		runtime.UnlockOSThread()
+	}
+}
 
 // Run1DBatch encodes `reps` dispatches of the same kernel into ONE command buffer and
 // submits once — the shape a real token uses (a whole layer stack encoded into one
