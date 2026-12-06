@@ -21,6 +21,9 @@ func TestGemma3_linearRopeScalingIsGlobalOnly(t *testing.T) {
 		t.Fatalf("scaling global %+v local %+v, want linear 8 on global only", a.RoPEScaling, a.RoPEScalingLocal)
 	}
 	plainGlobal := rope.ComputeInvFreq(a.RoPEGlobalBase, a.HeadDim, nil)
+	if len(plainGlobal) == 0 || len(a.RoPEInvFreqGlobal) != len(plainGlobal) || len(a.RoPEInvFreqLocal) == 0 {
+		t.Fatalf("inv_freq tables: global %d, local %d entries, want %d each", len(a.RoPEInvFreqGlobal), len(a.RoPEInvFreqLocal), len(plainGlobal))
+	}
 	for i, f := range a.RoPEInvFreqGlobal {
 		if want := plainGlobal[i] / 8; f != want {
 			t.Errorf("global inv_freq[%d] = %v, want %v", i, f, want)

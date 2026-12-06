@@ -3,6 +3,8 @@ package specdecode
 import (
 	"context"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/constrain"
 )
 
 // argmaxOneRow is a logits row whose maximum is token 1.
@@ -92,6 +94,41 @@ func TestSpecLoops_maxTokensBudget(t *testing.T) {
 			if got := loop(maxTokens); len(got) != maxTokens {
 				t.Errorf("%s maxTokens=%d emitted %d tokens %v", name, maxTokens, len(got), got)
 			}
+		}
+	}
+}
+
+// GrammarSpecLoop with maxTokens <= 0 emits nothing either, and a positive budget is honoured exactly. The vocabulary is
+// `"`, `a`, `b` and an empty EOS token under a JSON-string schema, so the masked argmax opens the string and then repeats a.
+func TestGrammarSpecLoop_maxTokensBudget(t *testing.T) {
+	g, err := constrain.JSONSchema([]byte(`{"type":"string"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(maxTokens int) []int {
+		out := make(chan int, 64)
+		var err error
+		var stats SpecStats
+		var committed []int
+		mask := constrain.NewMasker(g, [][]byte{[]byte(`"`), []byte("a"), []byte("b"), nil}, []int{3})
+		GrammarSpecLoop(context.Background(), &fakeForward{}, func(int) bool { return false }, out, &err, &stats, mask,
+			&NgramDrafter{}, []int{0, 1}, 0, maxTokens, 4, nil, func(tok int) { committed = append(committed, tok) })
+		if err != nil {
+			t.Fatalf("GrammarSpecLoop maxTokens=%d: %v", maxTokens, err)
+		}
+		if maxTokens <= 0 && len(committed) != 0 {
+			t.Errorf("GrammarSpecLoop maxTokens=%d committed %v", maxTokens, committed)
+		}
+		return drain(out)
+	}
+	for _, maxTokens := range []int{0, -1} {
+		if got := run(maxTokens); len(got) != 0 {
+			t.Errorf("maxTokens=%d emitted %v; plain decoding emits none", maxTokens, got)
+		}
+	}
+	for _, maxTokens := range []int{1, 5} {
+		if got := run(maxTokens); len(got) != maxTokens {
+			t.Errorf("maxTokens=%d emitted %d tokens %v", maxTokens, len(got), got)
 		}
 	}
 }

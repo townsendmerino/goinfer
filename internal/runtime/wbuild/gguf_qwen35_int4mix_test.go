@@ -133,19 +133,28 @@ func TestBuildWeightsFromGGUF_qwen35Int4mixQuantizesAttention(t *testing.T) {
 		}
 	}
 	d, a := w.Layers[lin].Delta, w.Layers[full].QAttn
-	t.Logf("int4mix kinds: expert gate %v, shared expert gate %v (the FFN bulk)", w.Layers[lin].Experts[0].Gate.Kind(), w.Layers[lin].SharedExpert.Gate.Kind())
+	ex, sh := w.Layers[lin].Experts[0], w.Layers[lin].SharedExpert
 	for _, c := range []struct {
 		name string
 		kind fmt.Stringer
+		want string
 	}{
-		{fmt.Sprintf("layer %d delta.InProjQKV", lin), d.InProjQKV.Kind()},
-		{fmt.Sprintf("layer %d delta.InProjZ", lin), d.InProjZ.Kind()},
-		{fmt.Sprintf("layer %d delta.OutProj", lin), d.OutProj.Kind()},
-		{fmt.Sprintf("layer %d qattn.QProj", full), a.QProj.Kind()},
-		{fmt.Sprintf("layer %d qattn.OProj", full), a.OProj.Kind()},
+		{fmt.Sprintf("layer %d delta.InProjQKV", lin), d.InProjQKV.Kind(), "int8"},
+		{fmt.Sprintf("layer %d delta.InProjZ", lin), d.InProjZ.Kind(), "int8"},
+		{fmt.Sprintf("layer %d delta.OutProj", lin), d.OutProj.Kind(), "int8"},
+		{fmt.Sprintf("layer %d qattn.QProj", full), a.QProj.Kind(), "int8"},
+		{fmt.Sprintf("layer %d qattn.KProj", full), a.KProj.Kind(), "int8"},
+		{fmt.Sprintf("layer %d qattn.VProj", full), a.VProj.Kind(), "int8"},
+		{fmt.Sprintf("layer %d qattn.OProj", full), a.OProj.Kind(), "int8"},
+		{fmt.Sprintf("layer %d expert 0 gate", lin), ex.Gate.Kind(), "int4"},
+		{fmt.Sprintf("layer %d expert 0 up", lin), ex.Up.Kind(), "int4"},
+		{fmt.Sprintf("layer %d expert 0 down", lin), ex.Down.Kind(), "int4"},
+		{fmt.Sprintf("layer %d shared expert gate", lin), sh.Gate.Kind(), "int4"},
+		{fmt.Sprintf("layer %d shared expert up", lin), sh.Up.Kind(), "int4"},
+		{fmt.Sprintf("layer %d shared expert down", lin), sh.Down.Kind(), "int4"},
 	} {
-		if c.kind.String() == "f32" {
-			t.Errorf("%s is %s under int4mix (MatmulQuant resolves an attention tensor to int8)", c.name, c.kind)
+		if got := c.kind.String(); got != c.want {
+			t.Errorf("%s is %s under int4mix, want %s (MatmulQuant: attention int8, FFN bulk int4)", c.name, got, c.want)
 		}
 	}
 }
