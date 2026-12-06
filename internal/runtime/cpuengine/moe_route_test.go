@@ -3,6 +3,8 @@ package cpuengine
 import (
 	"math"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
 // TestRouteExperts covers both MoE routing schemes model-free: Mixtral/Qwen2-MoE
@@ -16,7 +18,7 @@ func TestRouteExperts(t *testing.T) {
 	// selection score goes negative, so top-2 are {1,0}, NOT {2,1} — yet the weights
 	// use expert 1/0's UN-biased sigmoid scores.
 	bias := []float32{0, 0, -5, 0}
-	idx, wts := RouteExperts(logits, bias, 2, true, true, 1.0, 0, 0)
+	idx, wts := RouteExperts(logits, bias, 2, &darch.MoEConfig{RouterSigmoid: true, NormTopKProb: true, RoutedScale: 1})
 	sel := map[int]float32{}
 	for j, e := range idx {
 		sel[e] = wts[j]
@@ -42,7 +44,7 @@ func TestRouteExperts(t *testing.T) {
 	}
 
 	// --- Mixtral path: softmax + top-k + renorm, unchanged from the prior code ---
-	mi, mw := RouteExperts(logits, nil, 2, false, true, 0, 0, 0)
+	mi, mw := RouteExperts(logits, nil, 2, &darch.MoEConfig{NormTopKProb: true})
 	// reference: the exact old path.
 	probs := SoftmaxF32(logits)
 	oi, ow := TopK(probs, 2)
@@ -67,8 +69,8 @@ func TestRouteExperts(t *testing.T) {
 	}
 
 	// --- routed_scaling_factor multiplies the weights ---
-	_, sw := RouteExperts(logits, nil, 2, true, false, 2.5, 0, 0)
-	_, sw1 := RouteExperts(logits, nil, 2, true, false, 1.0, 0, 0)
+	_, sw := RouteExperts(logits, nil, 2, &darch.MoEConfig{RouterSigmoid: true, RoutedScale: 2.5})
+	_, sw1 := RouteExperts(logits, nil, 2, &darch.MoEConfig{RouterSigmoid: true, RoutedScale: 1})
 	for j := range sw {
 		if d := math.Abs(float64(sw[j] - 2.5*sw1[j])); d > 1e-5 {
 			t.Errorf("scale: weight[%d]=%v, want 2.5×%v", j, sw[j], sw1[j])
