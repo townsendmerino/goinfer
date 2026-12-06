@@ -2,7 +2,9 @@ package sidecar
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"hash/crc32"
 	"io"
@@ -127,7 +129,8 @@ func TestCacheFresh_generationConfigBesideTheGGUF(t *testing.T) {
 	if CacheFresh(ops, cache, src) {
 		t.Error("a generation_config.json added beside the GGUF after the build (with an older mtime) left the sidecar fresh")
 	}
-	built = giwcodec.GenerationConfigStamp(dir)
+	sum := sha256.Sum256([]byte(`{"eos_token_id":[151645,151643]}`)) // the stamp is the file's hex SHA-256
+	built = hex.EncodeToString(sum[:])
 	if !CacheFresh(ops, cache, src) {
 		t.Fatal("a sidecar built with the generation_config.json beside it is not fresh")
 	}

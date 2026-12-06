@@ -323,9 +323,21 @@ func ReadHeadReader(data []byte) (*Reader, []byte, string, error) {
 	return r, cfgJSON, bakedQuant, nil
 }
 
-// GenerationConfigStamp is the stamp (config.GenerationConfigStamp) of dir's generation_config.json as it is now, ""
-// when there is none: what a sidecar compares with ReadGenerationConfigStamp's.
-func GenerationConfigStamp(dir string) string { return config.GenerationConfigStamp(dir) }
+// GenerationConfigStale says why a bundle whose header holds the stamp built (ReadGenerationConfigStamp) no longer
+// matches the generation_config.json in dir as it is now (config.GenerationConfigStamp), "" when it does: the file was
+// added, edited or deleted since the bundle's EOS set was resolved against it.
+func GenerationConfigStale(built, dir string) string {
+	switch now := config.GenerationConfigStamp(dir); {
+	case built == now:
+		return ""
+	case built == "":
+		return "was built without the generation_config.json now beside its source"
+	case now == "":
+		return "was built with a generation_config.json that is no longer beside its source"
+	default:
+		return "was built with another generation_config.json than the one beside its source"
+	}
+}
 
 // ReadGenerationConfigStamp reads, from a bundle's header, the stamp of the generation_config.json its config was resolved
 // against ("" for none). Only the header is read.

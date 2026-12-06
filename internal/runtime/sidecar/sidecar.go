@@ -523,13 +523,13 @@ func CacheFresh(ops Ops, cache, src string) bool {
 		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
 		return false
 	}
-	if why := generationConfigStale(ops, cache, src); why != "" {
-		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
-		return false
-	}
 	if err := ops.SelfCheck(context.Background(), cache); err != nil {
 		logs.Warnf("stream-weights: cache %s is newer than the source but does not "+
 			"load (%v) — rebuilding", filepath.Base(cache), err)
+		return false
+	}
+	if why := generationConfigStale(ops, cache, src); why != "" {
+		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
 		return false
 	}
 	return true
@@ -828,16 +828,7 @@ func generationConfigStale(ops Ops, cache, src string) string {
 	if err != nil {
 		return fmt.Sprintf("has no readable generation_config.json stamp (%v)", err)
 	}
-	switch now := giwcodec.GenerationConfigStamp(dir); {
-	case built == now:
-		return ""
-	case built == "":
-		return "was built without the generation_config.json now beside its source"
-	case now == "":
-		return "was built with a generation_config.json that is no longer beside its source"
-	default:
-		return "was built with another generation_config.json than the one beside its source"
-	}
+	return giwcodec.GenerationConfigStale(built, dir)
 }
 
 func bundleGenerationConfig(ops Ops, cache string) (string, error) {
