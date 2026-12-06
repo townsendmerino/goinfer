@@ -48,33 +48,37 @@ r is goinfer's speed ÷ llama.cpp's in the same pass; above 1, goinfer is faster
 
 KS13's profile, run on today's code straight after the comparison: 12 cells, all valid, traced within 5% of untraced (`profile-grade.txt`, `profile-analysis.txt`).
 
-**CPU-seconds to the first token, a pass.** llama.cpp's column is 16 busy CPUs × its time, everything it does. "Products" means goinfer's matrix products alone.
+**Wall time to the first token, a pass, by part** (the traced cells; goinfer's parts are the operations' wall time in `profile-analysis.txt`, and llama.cpp was not profiled):
 
-| model | prompt | goinfer, all | goinfer, products | goinfer, attention | llama.cpp, all | goinfer ÷ llama.cpp: KS13 → now |
-|---|---:|---:|---:|---:|---:|---|
-| 0.5B | 512 | 11.8 | 8.9 | 1.9 | 8.8 | 1.4× → 1.3× |
-| 0.5B | 3,900 | 152 | 68 | **78** | 82 | 2.0× → 1.9× |
-| 1.5B | 512 | 35.9 | **31.7** | 2.4 | 18.7 | 2.0× → 1.9× |
-| 1.5B | 3,900 | 351 | **247** | 90 | 167 | 2.1× → 2.1× |
-| phi3-mini | 512 | 99 | 89 | 7.5 | 44.6 | 4.8× → **2.2×** |
-| phi3-mini | 3,900 | 994 | 703 | **273** | 393 | 3.6× → 2.5× |
+| model | prompt | goinfer | products | attention | the rest | llama.cpp, all |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.5B | 512 | 0.75 s | 0.35 | 0.17 | 0.23 | 0.55 s |
+| 0.5B | 3,900 | 9.7 s | 2.4 | **5.7** | 1.6 | 5.1 s |
+| 1.5B | 512 | 1.80 s | **1.12** | 0.24 | 0.44 | 1.17 s |
+| 1.5B | 3,900 | 19.3 s | 8.2 | **7.8** | 3.3 | 10.4 s |
+| phi3-mini | 512 | 4.56 s | **3.18** | 0.57 | 0.81 | 2.79 s |
+| phi3-mini | 3,900 | 48.2 s | 23.6 | **17.8** | 6.8 | 24.5 s |
 
-goinfer's figures are somewhat inflated: above 16 workers, two of them share a core.
+**Correction (2026-12-05 19:00 PST): CPU-seconds do not compare across the two engines.** An earlier version of this record set goinfer's CPU-seconds against llama.cpp's (16 × its time),
+and from that said the 1.5B's int4 products take "31.7 CPU-s against llama.cpp's 18.7 for its whole pass" (1.7×). goinfer runs 32 workers on 16 cores, so its profile counts the time of two
+hardware threads on one core twice; llama.cpp runs 16 threads. In core-seconds (wall × the cores busy) the 1.5B's products at 512 are **18.0**, about llama.cpp's whole pass (18.7), not 1.7× it.
+The table above replaces the CPU-second one. Every figure in it is wall time, which both engines share.
 
 **Idle CPUs** (the registered measure: an operation's wall time less its CPU time spread over 16 cores). On the 1.5B, the largest-gap model, attention leaves the most at 3,900: **2.15 s a pass (11%)**.
 Its fan-out is one query head a worker, and the 1.5B has 12 heads, so 12 workers run (the 0.5B runs 14). Next is the activation function, still capped at 6 workers: 0.18 s (10%) at 512 and
 1.33 s (7%) at 3,900. With every idle CPU filled, the 1.5B would reach only 0.85× of llama.cpp at 512 and 0.71× at 3,900. phi3-mini's quantizer stretch, 22% of its pass in KS13, is now 1%.
 
-**What that measure cannot see.** The rest of the gap is CPU work. On the Qwens it is the int4 matrix products: the 1.5B spends 31.7 CPU-s in them at 512, against llama.cpp's 18.7 for its whole pass.
-At 3,900 tokens, prefill attention adds a second gap: 78 CPU-s on the 0.5B, which is nearly all of llama.cpp's 82, and 273 on phi3-mini. Of the 0.5B's attention, 69 CPU-s are the softmax's exponential.
+**What that measure cannot see.** The rest of the gap is work, not idle CPUs, and where it lies depends on the prompt length. At 3,900 tokens it is **prefill attention**: 5.7 s of the 0.5B's
+9.7 s pass (llama.cpp's whole pass is 5.1 s) and 7.8 s of the 1.5B's 19.3 s. Of the 0.5B's attention CPU at 3,900, 45% is the softmax's exponential (34.6 of 77.7 CPU-s a pass; an earlier version said 69, which was two passes). At 512 tokens on the 1.5B, the
+int4 products are 1.12 s of 1.80, near llama.cpp's whole pass (1.17 s), and everything else is 0.68 s.
 
 ## What I would build next (a proposal; nothing here is built)
 
 1. **By the registered rule** (the largest idle bound on the largest gap's model): split the 1.5B's prefill attention past one head a worker, so all 16 cores run. Up to 2.15 s of 19.5 at 3,900
    (0.54× → about 0.61×). The activation cap of 6 (up to 10% at 512) is the cheaper sibling.
-2. **The larger lever, which the rule cannot see:** the int4 prefill product's CPU cost. On the 1.5B at 512 it is 1.7× llama.cpp's whole pass (31.7 against 18.7 CPU-s), and it is the larger part of
-   goinfer's CPU time on both profiled Qwens. The 128-token rows and the 7B were not profiled. This needs its own pricing first: which part of the W4A8 tile's CPU time is unpacking and which is the int8 dot, against what llama.cpp's Q4_K path does with the same file.
-3. **Long prompts:** prefill attention's CPU cost at 3,900. On the 0.5B its softmax exponential alone is 69 CPU-s, the same exponential the decode work (G) vectorised.
+2. **The int4 prefill products** (the owner asked for their pricing): at 512 they are 1.12 s of the 1.5B's 1.80 s, at about 37 GMAC/s a core. The tile widens both operands to int16 and
+   multiplies with `VPMADDWD` (16 products an instruction). The Q4_K tile shipped in v1.88.0 multiplies bytes with `VPMADDUBSW` (32). How much a byte path would buy is priced in the task doc before anything is built.
+3. **Long prompts, the larger lever at 3,900:** prefill attention, 40 to 59% of the Qwens' pass. Its exponential is the one the decode work (G) vectorised, and its fan-out is one head a worker (item 1).
 4. **phi3-mini:** release the Q6_K tile (1.045× at 512, already measured). phi3-mini also holds 2.8 GB more peak memory than llama.cpp, unchanged since KS13 and not examined here.
 
 ## What it does not say
