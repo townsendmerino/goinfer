@@ -14,6 +14,7 @@
 //   - ink2_kv_store:      this position's K and V row through the block table (f32, or f16 in the kv16 twin module).
 //   - ink2_attend:        the relative-bias attention over the paged cache, one block per query head.
 //   - ink2_situ_quant:    the experts' SITU activation of a gate and up row, quantized to int8 with one scale.
+//   - ink2_situ_f32:      the same activation left in f32, for native-block down experts.
 //
 // Every float multiply and add is an explicit round-to-nearest intrinsic and none is fused unless it is __fmaf_rn: TestKernelFMALint
 // holds this file to the rule. The CPU reference works in float64, so the tests compare these kernels to it by tolerance, not bits.
@@ -327,6 +328,13 @@ __global__ void ink2_situ_quant(const float* g, const float* u, signed char* dq,
         float x = roundf(__fmul_rn(ink_situ(g[i], u[i], betaG, betaU), inv));
         dq[i] = (signed char)(int)fminf(127.f, fmaxf(-127.f, x));
     }
+}
+
+// ink2_situ_f32: dst[i] = SITU(g[i], u[i]) in f32, the down projection's activation when its experts are native GGUF blocks
+// (native_moe.cu reads f32). dst may be g: each element reads its own g[i] and u[i] before writing.
+__global__ void ink2_situ_f32(const float* g, const float* u, float* dst, int I, float betaG, float betaU) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < I) dst[i] = ink_situ(g[i], u[i], betaG, betaU);
 }
 
 // ink2_w8a8_moe: indexed stacked-expert W8A8 GEMV (rowsPerExpert rows per expert, 4 int8/word, per-row f32 scale).

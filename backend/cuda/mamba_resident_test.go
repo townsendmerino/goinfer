@@ -4,6 +4,7 @@ package cuda
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 // OP2b on CUDA, step 2b: Nemotron-H resident on CUDA. Gate M is the tiny model
@@ -538,6 +540,140 @@ func TestInkling2_cudaResidentParity(t *testing.T) {
 						}
 					}
 				}
+			}
+		})
+	}
+}
+
+// TestInkling2_cudaNativeExperts drives Options.NativeExperts on CUDA through the tiny Inkling 2 rewritten with native gate‖up
+// experts (testassets.WriteNativeTinyInkling2GGUF; its down stays F32 and loads at the quant): every physical layer's gate‖up
+// stack is native on the device and the resident's logits track the CPU's NativeExperts load at the same quant at every position
+// (cosine ≥ 0.99), at int8int8 and int4. Under int4, the C' expert cache, filling its slots from the GGUF mapping, is
+// bit-identical to the fully resident stack, and a Generate prompt's first token is the argmax of the resident's per-token
+// forward over the same prompt.
+func TestInkling2_cudaNativeExperts(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	gguf := filepath.Join(t.TempDir(), "testdata/inkling2-native-tiny.gguf") // a written fixture, in the small heavy group
+	if err := os.MkdirAll(filepath.Dir(gguf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := testassets.WriteNativeTinyInkling2GGUF("../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf", gguf); err != nil {
+		t.Fatal(err)
+	}
+	ids := []int{3, 17, 42, 5, 88, 23, 23, 61, 7, 70, 11, 54} // the fixture golden's prompt; the vocabulary is 90
+	cos := func(a, b []float32) float64 {
+		var ab, aa, bb float64
+		for i := range a {
+			ab += float64(a[i]) * float64(b[i])
+			aa += float64(a[i]) * float64(a[i])
+			bb += float64(b[i]) * float64(b[i])
+		}
+		return ab / math.Sqrt(aa*bb)
+	}
+	run := func(t *testing.T, m *decoder.Model) [][]float32 {
+		t.Helper()
+		rf := m.ResidentForwardForTest()
+		if rf == nil {
+			t.Fatalf("expected the CUDA resident, got path %s", m.DecodePath())
+		}
+		rf.Reset()
+		out := make([][]float32, len(ids))
+		for i, id := range ids {
+			h := make([]float32, m.Weights().Arch.HiddenDim)
+			m.Weights().Embed.Row(id, h)
+			lg, err := rf.Forward(h, i)
+			if err != nil {
+				t.Fatalf("Forward pos %d: %v", i, err)
+			}
+			out[i] = slices.Clone(lg)
+		}
+		return out
+	}
+	// int8int8, not int8: the resident's int8 GEMVs quantize their activations, which the CPU does only under int8int8. The expert
+	// cache takes int4 stacks, so the int8 arm runs fully resident only.
+	for _, quant := range []string{"int8int8", "int4"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(gguf, decoder.Options{Backend: "cpu", Quant: quant, NativeExperts: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cpu.Close()
+			c := cpu.NewCache(len(ids) + 4)
+			want := make([][]float32, len(ids))
+			for i, id := range ids {
+				lg, _, err := cpu.ForwardCapture(id, c, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want[i] = slices.Clone(lg)
+			}
+			var resident [][]float32
+			for _, cache := range []bool{false, true} {
+				if cache && quant != "int4" {
+					continue
+				}
+				opts := decoder.Options{Backend: "cuda", Quant: quant, NativeExperts: true}
+				if cache {
+					opts.MoECacheExperts, opts.MoECacheSlots = true, 2
+				}
+				m, err := decoder.Load(gguf, opts)
+				if err != nil {
+					t.Fatalf("Load (cache %v): %v", cache, err)
+				}
+				r, ok := m.ResidentForwardForTest().(*cudaResident)
+				if !ok {
+					m.Close()
+					t.Fatalf("expected the CUDA resident, got path %s", m.DecodePath())
+				}
+				native := 0
+				for i := range r.layers {
+					if L := &r.layers[i]; L.isMoE {
+						if !L.expGU.native || L.expDown.native {
+							t.Errorf("layer %d: gate-up native %v, down native %v; want a native gate-up and a %s down", i, L.expGU.native, L.expDown.native, quant)
+						}
+						if cache && (L.expCache == nil || L.expGU.giw == nil) {
+							t.Errorf("layer %d: no expert cache filled from the mapping", i)
+						}
+						native++
+					}
+				}
+				if wantN := m.Weights().Arch.Inkling2.PhysLayers; native != wantN {
+					t.Errorf("%d layers hold a native stack, want %d", native, wantN)
+				}
+				got := run(t, m)
+				for i := range ids {
+					c := cos(got[i], want[i])
+					t.Logf("cache %v pos %d: cos(gpu, cpu) = %.6f", cache, i, c)
+					if c < 0.99 {
+						t.Errorf("cache %v pos %d: cos(gpu, cpu) = %.6f < 0.99", cache, i, c)
+					}
+				}
+				if !cache {
+					resident = got
+				} else {
+					for i := range got {
+						if !slices.Equal(got[i], resident[i]) {
+							t.Fatalf("pos %d: the C' cache (2 slots) is not bit-identical to the fully resident native stack", i)
+						}
+					}
+				}
+				ch, g := m.Generate(context.Background(), ids, 1, decoder.SamplingParams{})
+				var first []int
+				for tok := range ch {
+					first = append(first, tok)
+				}
+				if err := g.Err(); err != nil {
+					t.Fatalf("Generate: %v", err)
+				}
+				last := got[len(ids)-1]
+				if len(first) != 1 || first[0] != slices.Index(last, slices.Max(last)) {
+					t.Errorf("cache %v: Generate's first token %v, want the per-token forward's argmax %d", cache, first, slices.Index(last, slices.Max(last)))
+				}
+				m.Close()
 			}
 		})
 	}

@@ -70,7 +70,7 @@ func wbuf[T gpu.Scalar](r *cudaResident, n int) Buffer {
 }
 
 // walkWeightBuffers calls emit with the size of every device buffer the upload makes for v, in struct order: each hostW as the
-// buffers upW allocates for it (wpk, then ws, ws16 and nBytes) and each plain numeric vector as the one buffer up32 makes of it.
+// buffers upW allocates for it (wpk, then ws, ws16, nBytes and a native stack's outScale) and each plain numeric vector as the one buffer up32 makes of it.
 // own is true under an hlayer's expert stacks, which upload on the experts line, outside the arena. Walking by reflection, not
 // by field name, keeps a family's extra projections (DeltaNet, MLA, Mamba) counted without this function learning about them.
 func walkWeightBuffers(v any, emit func(n int64, own bool)) {
@@ -99,6 +99,7 @@ func walkWeightBuffers(v any, emit func(n int64, own bool)) {
 				emit(elems("ws", "nWs")*4, own)
 				emit(elems("ws16", "nWs16")*2, own)
 				emit(rv.FieldByName("nBytes").Int(), own)
+				emit(int64(rv.FieldByName("outScale").Len())*4, own)
 				return
 			}
 			isLayer := rv.Type() == hlayerType
