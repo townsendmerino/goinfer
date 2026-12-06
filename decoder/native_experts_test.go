@@ -8,6 +8,7 @@ import (
 
 	"github.com/townsendmerino/aikit/linalg"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
@@ -149,5 +150,43 @@ func TestNativeExperts_refusals(t *testing.T) {
 		if !strings.Contains(err.Error(), c.want) {
 			t.Fatalf("%s: err = %v, want it to name %q", c.name, err, c.want)
 		}
+	}
+}
+
+// TestNativeExperts_fitPricesStoredBytes: under NativeExperts the fit guard prices each native gate-up stack at its stored
+// bytes (the tiny rewrite's gate-up tensors) rather than at the load's quant, and counts them out of the experts a CUDA
+// expert cache would pin; without the option nothing changes.
+func TestNativeExperts_fitPricesStoredBytes(t *testing.T) {
+	path := nativeTinyGGUF(t)
+	g, err := OpenGGUFMmap(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	var stored int64
+	var quantPriced float64
+	price := wbuild.NativeExpertPricer(g, "inkling2_loop", &stored)
+	for _, name := range g.Names() {
+		dims, _ := g.Dims(name)
+		if _, ok := price(name, dims); ok {
+			quantPriced += quantBytesPerElem(quantInt8I8) * float64(dims[0]*dims[1]*dims[2])
+		}
+	}
+	delta := stored - int64(math.Round(quantPriced))
+	if stored == 0 {
+		t.Fatal("the tiny native rewrite holds no native expert tensor")
+	}
+	pt, pe, pn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, false, false, nil)
+	nt, ne, nn := estimateGGUFWeightBreakdownWith(path, quantInt8I8, false, true, nil)
+	if pn != 0 {
+		t.Errorf("without NativeExperts, %d bytes priced as native", pn)
+	}
+	if nn != stored {
+		t.Errorf("native share %d, want the native tensors' stored %d", nn, stored)
+	}
+	near := func(a, b int64) bool { return a-b <= 2 && b-a <= 2 } // the sums are float64, truncated once
+	if !near(nt, pt+delta) || !near(ne, pe+delta) {
+		t.Errorf("total %d experts %d, want %d and %d (the int8 price of the native tensors replaced by their stored bytes)",
+			nt, ne, pt+delta, pe+delta)
 	}
 }

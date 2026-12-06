@@ -51,7 +51,7 @@ func TestFitEstimate_q4kAgreesWithResidentWeightBytes(t *testing.T) {
 				t.Skipf("no model at %s", path)
 			}
 			est := estimateGGUFWeightBytes(path, quantQ4K)
-			old, _ := estimateGGUFWeightBreakdownWith(path, quantQ4K, true, nil)
+			old, _, _ := estimateGGUFWeightBreakdownWith(path, quantQ4K, true, false, nil)
 			m, err := Load(path, Options{Quant: "q4k", ResidentContext: 64})
 			if _, ok := errors.AsType[*FitDeclineError](err); ok {
 				t.Fatalf("the fit guard refused the measuring load, so this row is unmeasured: %v", err)

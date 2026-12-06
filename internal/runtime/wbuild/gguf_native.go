@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
@@ -18,6 +19,29 @@ type nativeExperts struct {
 	rb      int       // bytes per row
 	out, in int       // one expert's rows and columns
 	scale   []float32 // the tensor's per-expert weight scale, applied to the matmul output; nil when it has none
+}
+
+// NativeExpertPricer is the fit guard's price for the expert tensors a native build of arch keeps as stored (openNativeExperts):
+// it reports such a tensor's stored bytes, adding them to *sum, and false for any other tensor. It is nil when arch's loader
+// keeps none. LowBitRaw only slices the mapping.
+func NativeExpertPricer(g *embed.GGUFFile, arch string, sum *int64) func(name string, dims []int) (float64, bool) {
+	if arch != "inkling2_loop" { // the families whose builders call openNativeExperts
+		return nil
+	}
+	return func(name string, dims []int) (float64, bool) {
+		if len(dims) != 3 || !strings.Contains(name, "_exps") {
+			return 0, false
+		}
+		_, typ, raw, ok, err := g.LowBitRaw(name)
+		if err != nil || !ok {
+			return 0, false
+		}
+		if _, ok := linalg.GGMLRowBytes(linalg.Kind(strings.ToLower(typ)), dims[0]); !ok {
+			return 0, false
+		}
+		*sum += int64(len(raw))
+		return float64(len(raw)), true
+	}
 }
 
 // openNativeExperts returns name as native experts when the build takes them (ggufBuild.native) and the file stores the
