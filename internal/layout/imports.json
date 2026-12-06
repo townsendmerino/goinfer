@@ -2080,6 +2080,7 @@
       "internal/batchio",
       "internal/vision",
       "multimodal",
+      "pull",
       "tokenizer"
     ],
     "internal/app/fitcmd": [
