@@ -91,6 +91,11 @@ func (r *cudaResident) AttachDrafter(w resident.BlockDrafterWeights) (*residentD
 		// _kv16 twins, which would read its f32 buffers as halves and draft noise without an error. Load the target with -kv f32.
 		return nil, fmt.Errorf("cuda drafter: the target's KV cache is f16 and the drafter's is f32 (load the target with -kv f32)")
 	}
+	if r.kvI8 {
+		// Under -DKV_I8, rope_kv_batched's KV_ST is a no-op because int8 KV stores through a separate kv8_store kernel; the
+		// drafter keeps f32 caches and never calls kvStore8, so its K/V would stay zeroed. Load the target with -kv f32.
+		return nil, fmt.Errorf("cuda drafter: the target's KV cache is int8 and the drafter's is f32 (load the target with -kv f32)")
+	}
 	if r.eModel {
 		return nil, fmt.Errorf("cuda drafter: the target is a Gemma 4 E-model, whose verify pass needs the batched prefill it declines (per-layer embeddings, shared KV, per-layer FFN width)")
 	}
@@ -389,9 +394,8 @@ func (d *residentDrafter) ExtendContext(fused [][]float32) error {
 				// Drafters build from a geometry (no decoder.Model), which carries no YaRN attention_factor, so 1.0. A YaRN drafter
 				// would have to thread RopeMscaleLayer through geo first.
 				gpu.ArgValue(float32(1)),
-				// The same for FeatAttnTemp: no drafter geometry carries AttnTempBeta/OrigMaxPos, and beta=0 makes rope_kv_batched skip
-				// the scale. A Ministral-3-shaped drafter would need AttnTempParams threaded through geo first.
-				gpu.ArgValue(float32(0)), gpu.ArgValue(float32(0))); e != nil {
+				// The same for FeatAttnTemp: no drafter geometry carries AttnTempBeta/OrigMaxPos, so pass NULL for qTempRows.
+				ArgNull()); e != nil {
 				return e
 			}
 		}
@@ -532,8 +536,8 @@ func (d *residentDrafter) DraftBlock(blockIn [][]float32) ([][]float32, error) {
 				Arg(s.q), Arg(s.k), Arg(s.v), Arg(d.invF), Arg(d.kc[l]), Arg(d.vc[l]), Arg(d.kvt),
 				gpu.ArgValue(int32(nH)), gpu.ArgValue(int32(nKV)), gpu.ArgValue(int32(hd)),
 				gpu.ArgValue(int32(d.ctxLen)), gpu.ArgValue(int32(d.rhalf)), gpu.ArgValue(int32(M)),
-				gpu.ArgValue(float32(1)),                                       // no YaRN on a drafter geometry — see the note above
-				gpu.ArgValue(float32(0)), gpu.ArgValue(float32(0))); e != nil { // no FeatAttnTemp on a drafter geometry either — see the note above
+				gpu.ArgValue(float32(1)), // no YaRN on a drafter geometry — see the note above
+				ArgNull()); e != nil {    // no FeatAttnTemp qTempRows on a drafter geometry either — see the note above
 				return e
 			}
 			// THE one kernel that is not the target's: uniform nKeys, so every block row

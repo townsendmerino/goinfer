@@ -449,6 +449,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 			panic(fmt.Sprintf("cacheWQ: NewMappedHostBuffer(%d): %v", h.nWpk*4, err))
 		}
 		if srcS, err = r.dev.NewMappedHostBufferOn(mem.LinePinnedExperts, h.nWs16*2); err != nil {
+			_ = srcW.Close()
 			panic(fmt.Sprintf("cacheWQ: NewMappedHostBuffer(%d): %v", h.nWs16*2, err))
 		}
 	}

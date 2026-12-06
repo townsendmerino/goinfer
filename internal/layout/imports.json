@@ -1976,6 +1976,7 @@
     ],
     "backend/webgpu/internal/kernels": [
       "backend/webgpu/internal/wgsl",
+      "internal/runtime/adapter",
       "internal/runtime/hybridattn",
       "internal/runtime/mem",
       "internal/runtime/sampling",

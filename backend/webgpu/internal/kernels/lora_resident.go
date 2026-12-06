@@ -108,8 +108,8 @@ func (r *DecodeRunner) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	r.dropPending() // the steps are rebuilt below
 	releaseLoraLayers(r.loraLayers)
 	r.loraLayers = nil
+	r.steps = r.baseSteps
 	if layers == nil {
-		r.steps = r.baseSteps
 		return nil
 	}
 	if r.actG32 {

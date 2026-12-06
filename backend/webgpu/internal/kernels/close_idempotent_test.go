@@ -2,7 +2,11 @@
 
 package kernels
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+)
 
 // Context.Close must release everything, exactly once, however many times it is called. It once
 // ran a hand-maintained list of per-field Release calls that lagged the ensure* builders, and was
@@ -87,4 +91,29 @@ func TestTrack_registersAtCreation(t *testing.T) {
 	if len(c.releases) != 2 {
 		t.Fatalf("track registered %d closures, want 2", len(c.releases))
 	}
+}
+
+func TestSetAdapter_errorResetsStepsToBaseSteps(t *testing.T) {
+	base := []RunStep{{Gx: 1}}
+	withLora := []RunStep{{Gx: 1}, {Gx: 2}}
+
+	t.Run("layerCountMismatch", func(t *testing.T) {
+		r := &DecodeRunner{nLayers: 2, baseSteps: base, steps: withLora}
+		if err := r.SetAdapter(make([]adapter.ResidentAdapterLayer, 1)); err == nil {
+			t.Fatal("expected error for layer count mismatch")
+		}
+		if len(r.steps) != len(base) {
+			t.Fatalf("r.steps len = %d after error, want %d (baseSteps)", len(r.steps), len(base))
+		}
+	})
+
+	t.Run("actG32", func(t *testing.T) {
+		r := &DecodeRunner{nLayers: 1, actG32: true, baseSteps: base, steps: withLora}
+		if err := r.SetAdapter(make([]adapter.ResidentAdapterLayer, 1)); err == nil {
+			t.Fatal("expected error for actG32")
+		}
+		if len(r.steps) != len(base) {
+			t.Fatalf("r.steps len = %d after error, want %d (baseSteps)", len(r.steps), len(base))
+		}
+	})
 }

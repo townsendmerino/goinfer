@@ -107,14 +107,7 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 			if err := r.doG(Ly.k, r.aq, r.aSc, kb, r.kB, 0); err != nil {
 				return err
 			}
-			if Ly.kEqV {
-				// K=V: vB is the RAW (pre-norm) k projection, which v_norm consumes below. A copy of kB is bit-identical to
-				// projecting k a second time, and is a launch like every other op here, so it records into the CUDA graph and is
-				// ordered on this stream between the projection and qk_norm (which rewrites kB in place).
-				if err := r.copyF32(r.kB, r.vB, Ly.kvDim); err != nil {
-					return err
-				}
-			} else {
+			if !Ly.kEqV {
 				if err := r.doG(Ly.v, r.aq, r.aSc, vb, r.vB, 0); err != nil {
 					return err
 				}
@@ -141,8 +134,17 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 		if e := r.applyLora(LA.k, r.aq, r.aSc, r.hidden, r.kB); e != nil {
 			return e
 		}
-		if e := r.applyLora(LA.v, r.aq, r.aSc, r.hidden, r.vB); e != nil {
-			return e
+		if !Ly.kEqV {
+			if e := r.applyLora(LA.v, r.aq, r.aSc, r.hidden, r.vB); e != nil {
+				return e
+			}
+		}
+	}
+	if !Ly.kvShared && Ly.kEqV {
+		// K=V: vB is the RAW (pre-norm) k projection (including any k_proj LoRA delta), which v_norm consumes below.
+		// A copy of kB is bit-identical to projecting k a second time, and is ordered on this stream before qk_norm.
+		if err := r.copyF32(r.kB, r.vB, Ly.kvDim); err != nil {
+			return err
 		}
 	}
 	if Ly.walk.Attn.QKNorm { // per-head (or, for QKNormWhole, whole-vector) Q/K RMSNorm before RoPE
