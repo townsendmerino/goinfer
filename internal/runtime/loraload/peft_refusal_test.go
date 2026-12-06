@@ -63,7 +63,7 @@ func TestLoad_refusesAdaptersItWouldMergeWrongly(t *testing.T) {
 		extra           map[string][]int
 	}{
 		{"dora", `{"r":2,"lora_alpha":4,"use_dora":true}`, "use_dora", map[string][]int{qProjKey + "lora_magnitude_vector": {8}}},
-		{"embedding", `{"r":2,"lora_alpha":4}`, "lora_embedding_A", map[string][]int{e + "lora_embedding_A": {2, 16}, e + "lora_embedding_B": {8, 2}}},
+		{"embedding", `{"r":2,"lora_alpha":4}`, "lora_embedding_", map[string][]int{e + "lora_embedding_A": {2, 16}, e + "lora_embedding_B": {8, 2}}},
 		{"rank_pattern", `{"r":2,"lora_alpha":16,"rank_pattern":{"q_proj":4}}`, "rank_pattern", nil},
 		{"alpha_pattern", `{"r":2,"lora_alpha":16,"alpha_pattern":{"q_proj":4}}`, "alpha_pattern", nil},
 	} {

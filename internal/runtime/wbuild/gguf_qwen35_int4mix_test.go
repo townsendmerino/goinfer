@@ -120,7 +120,7 @@ func TestBuildWeightsFromGGUF_qwen35Int4mixQuantizesAttention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := wbuild.BuildWeightsFromGGUF(cfg, arch, g, wbuild.QuantInt4Mix, false, true, false, nil, "", nil, wbuild.Hooks{})
+	w, err := wbuild.BuildWeightsFromGGUF(cfg, arch, g, wbuild.QuantInt4Mix, false, true, false, false, nil, "", nil, wbuild.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}

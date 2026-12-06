@@ -2287,6 +2287,10 @@
       "internal/runtime/cpuengine",
       "internal/runtime/kvmgr"
     ],
+    "internal/runtime/wbuild": [
+      "decoder/config",
+      "internal/runtime/families"
+    ],
     "internal/runtime/whisper": [
       "internal/audio",
       "multimodal"
