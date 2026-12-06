@@ -349,6 +349,13 @@ kernel void ink2_situ_quant(device const float* g[[buffer(0)]], device const flo
     }
 }
 
+kernel void ink2_situ_f32(device const float* g[[buffer(0)]], device const float* u[[buffer(1)]],
+    device float* dst[[buffer(2)]], constant uint& I[[buffer(3)]],
+    constant float& betaG[[buffer(4)]], constant float& betaU[[buffer(5)]],
+    uint i[[thread_position_in_grid]]) {
+    if (i < I) dst[i] = ink2_situ(g[i], u[i], betaG, betaU);
+}
+
 kernel void ink2_moe_down_wacc(device const uint* wq[[buffer(0)]], device const half* sct[[buffer(1)]],
     device const char* aq[[buffer(2)]], device const float* asc[[buffer(3)]], device float* out[[buffer(4)]],
     constant uint& K[[buffer(5)]], device const uint* idx[[buffer(6)]], device const float* wgt[[buffer(7)]],

@@ -9,8 +9,8 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/backend/cuda/internal/nativetab"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/nativetab"
 )
 
 // Native expert stacks: an Inkling 2 load under decoder.Options.NativeExperts keeps a GGUF's low-bit expert tensors as the file's

@@ -1165,7 +1165,6 @@
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
-      "backend/cuda/internal/nativetab",
       "backend/cuda/internal/towers",
       "backend/cuda/internal/wpack",
       "decoder",
@@ -1182,6 +1181,7 @@
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/moecache",
+      "internal/runtime/nativetab",
       "internal/runtime/normact",
       "internal/runtime/program",
       "internal/runtime/residency",
@@ -1227,6 +1227,7 @@
       "internal/runtime/mem/probe",
       "internal/runtime/memprice",
       "internal/runtime/moecache",
+      "internal/runtime/nativetab",
       "internal/runtime/normact",
       "internal/runtime/program",
       "internal/runtime/residency",
@@ -1893,12 +1894,12 @@
     "backend/cuda/kernels": [
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
-      "backend/cuda/internal/nativetab",
       "backend/cuda/internal/wpack",
       "internal/runtime/hybridattn",
       "internal/runtime/inkling2",
       "internal/runtime/mamba2",
       "internal/runtime/mem",
+      "internal/runtime/nativetab",
       "internal/runtime/sampling",
       "internal/testgate"
     ],
@@ -1929,6 +1930,7 @@
       "internal/runtime/moecache",
       "internal/runtime/prequant",
       "internal/runtime/program",
+      "internal/testassets",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
@@ -1950,6 +1952,7 @@
       "internal/runtime/f16",
       "internal/runtime/hybridattn",
       "internal/runtime/mamba2",
+      "internal/runtime/nativetab",
       "internal/runtime/sampling"
     ],
     "backend/webgpu": [

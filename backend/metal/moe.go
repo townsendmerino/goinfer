@@ -188,9 +188,18 @@ func pagedExpertsInt4(m residentModel) bool {
 		}
 		return true
 	}
+	allowNative := bv.Weights().Arch.Inkling2 != nil
 	for _, lw := range m.Weights().Layers {
-		if ex := lw.Experts; len(ex) > 0 && !int4(&ex[0].Gate, &ex[0].Up, &ex[0].Down) {
-			return false
+		if ex := lw.Experts; len(ex) > 0 {
+			for _, wm := range []*linalg.WeightMat{&ex[0].Gate, &ex[0].Up, &ex[0].Down} {
+				if _, _, ok := int4DirectWords(wm); ok {
+					continue
+				}
+				if allowNative && isNativeGGML(wm) {
+					continue
+				}
+				return false
+			}
 		}
 	}
 	return true
