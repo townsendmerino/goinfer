@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -24,12 +26,15 @@ func TestDownload_escapesFileNameInURL(t *testing.T) {
 	defer func() { hfCDN = "https://huggingface.co" }()
 	for _, name := range []string{"a#b.gguf", "a?b.gguf", "a%20b.gguf", "sub dir/a b.json"} {
 		want := "/o/r/resolve/main/" + name
-		f := File{Path: name, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
-		if _, err := Download(context.Background(), "o/r", f, t.TempDir(), nil); err != nil {
-			t.Errorf("Download %q: %v", name, err)
-		}
-		if gotPath != want {
-			t.Errorf("Download %q: server saw path %q, want %q", name, gotPath, want)
+		// '?' cannot be in a Windows file name, so there Download cannot write the file; fetchSmall writes none.
+		if runtime.GOOS != "windows" || !strings.ContainsRune(name, '?') {
+			f := File{Path: name, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
+			if _, err := Download(context.Background(), "o/r", f, t.TempDir(), nil); err != nil {
+				t.Errorf("Download %q: %v", name, err)
+			}
+			if gotPath != want {
+				t.Errorf("Download %q: server saw path %q, want %q", name, gotPath, want)
+			}
 		}
 		if _, err := fetchSmall(context.Background(), "o/r", name, 1<<10); err != nil {
 			t.Errorf("fetchSmall %q: %v", name, err)
