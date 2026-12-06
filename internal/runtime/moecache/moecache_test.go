@@ -153,3 +153,15 @@ func TestPoolFittedRun_AndGrouping(t *testing.T) {
 		t.Fatalf("SlotBatchEntries = %v, want %v", entries, wantEntries)
 	}
 }
+
+// TestClaimBatch_panicsWhenAMissWouldEvictAnEarlierHit: the capacity guard counts a hit's slot as the batch's too. With
+// slots holding experts 0 and 1, the batch {1, 2, 3} hits 1, evicts 0 for 2, and would then evict 1's slot for 3, routing
+// two of the batch's experts to one slot; it panics instead.
+func TestClaimBatch_panicsWhenAMissWouldEvictAnEarlierHit(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("ClaimBatch routed 3 distinct experts (1 hit, 2 misses) into 2 slots without panicking")
+		}
+	}()
+	ClaimBatch([]int{1, 2, 3}, []int{0, 1}, map[int]int{0: 0, 1: 1}, []int{0, 1})
+}

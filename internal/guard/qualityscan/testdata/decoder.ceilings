@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19676 -- raised by 57: Options.NativeExperts (a GGUF's low-bit experts kept as stored): its field, the load's refusals (checkNativeExpertsLoad), its option-grid line and the mapping held to Close
+lines 19677 -- raised by one: LoadGGUFBytes drops the K-quant records of the file it has closed, so no plan prices a native upload it cannot make
 model_methods 339 -- raised by one: Model.checkPromptIDs, the prompt-id bound every generate entry point checks before a forward
 model_knot_lines 7757 -- raised by nine: the Options.NativeExperts field and its comment
