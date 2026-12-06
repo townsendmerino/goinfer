@@ -344,7 +344,11 @@ func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 		return 1
 	}
 	n := PrefillAttnScratchBudget / perSlot
-	return max(1, min(n, min(PrefillAttnWorkerCap(), nH)))
+	units := nH
+	if t > 0 && K > t {
+		units = nH * ((K + t - 1) / t)
+	}
+	return max(1, min(n, min(PrefillAttnWorkerCap(), units)))
 }
 
 // HeadWorkerPool returns n (capped at MaxAttnWorkers) independent per-head scratch sets sized for this call's K/nKeys/hd, growing
