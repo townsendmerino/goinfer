@@ -180,6 +180,8 @@ type Tokenizer struct {
 	// constrained-decoding mask.
 	isAdded []bool
 
+	content contentVocab // the added tokens a content segment matches (EncodeSegments)
+
 	chatTemplate string // raw GGUF/HF tokenizer.chat_template (Jinja); "" if absent. For chat.Detect.
 }
 
@@ -200,9 +202,14 @@ func (t *Tokenizer) TokenID(piece string) (int, bool) { id, ok := t.vocab[piece]
 // Size is the number of ids the tokenizer can decode: every id in [0, Size()) has a piece.
 func (t *Tokenizer) Size() int { return len(t.idToPiece) }
 
-// IsAdded reports whether id is an added token (a special or control token, or any other added_tokens entry). Encoding
-// untrusted text through EncodeSegments never produces one, so a run of ordinary ids ends at each.
+// IsAdded reports whether id is an added token (a special or control token, or any other added_tokens entry). A content
+// segment can produce one after SetContentMarkers; use IsMarker to ask whether it cannot.
 func (t *Tokenizer) IsAdded(id int) bool { return id >= 0 && id < len(t.isAdded) && t.isAdded[id] }
+
+// IsMarker reports whether id is an added token that encoding a content segment through EncodeSegments never produces:
+// a special token, or a non-special one that SetContentMarkers left literal. A run of ids a content segment produced
+// ends at each.
+func (t *Tokenizer) IsMarker(id int) bool { return t.IsAdded(id) && !t.content.matches(int32(id)) }
 
 // PreTokenizerDecline reports why this tokenizer's pre-tokenizer is NOT the alternation the walker
 // implements, or "" when it is (or when the family is not byte-level at all).
@@ -226,6 +233,7 @@ type tokenizerJSON struct {
 		ID      int32  `json:"id"`
 		Content string `json:"content"`
 		RStrip  bool   `json:"rstrip"`
+		Special bool   `json:"special"`
 	} `json:"added_tokens"`
 	Model struct {
 		Type         string           `json:"type"`
@@ -435,6 +443,9 @@ func parseTokenizerJSON(raw []byte, jsonPath, siblingDir string) (*Tokenizer, er
 	for _, a := range tj.AddedTokens {
 		t.added.add(a.Content, a.ID)
 		t.markAdded(int(a.ID))
+		if !a.Special {
+			t.content.plain = append(t.content.plain, addedToken{a.Content, a.ID})
+		}
 		if a.RStrip {
 			t.setRstrip(a.ID, true)
 		}
@@ -562,10 +573,10 @@ func (t *Tokenizer) Encode(text string, addBOS bool) ([]int, error) {
 	return t.encode(text, addBOS, true)
 }
 
-// encode is Encode with an explicit parseSpecial: when false the added-token trie
-// is not consulted, so the whole text BPEs as a single gap and any special surface
-// form in it stays ordinary text. The result is otherwise identical to Encode —
-// trusted gap text never contains a special form, so on legitimate input the two
+// encode is Encode with an explicit parseSpecial: when false only the content
+// vocabulary (SetContentMarkers) is consulted, so every special or marker surface
+// form in the text stays ordinary text. The result is otherwise identical to Encode —
+// trusted gap text never contains such a form, so on legitimate input the two
 // modes agree (the byte-identity property EncodeSegments relies on).
 func (t *Tokenizer) encode(text string, addBOS, parseSpecial bool) ([]int, error) {
 	return t.encodeAt(text, addBOS, parseSpecial, true)
@@ -611,8 +622,9 @@ func (t *Tokenizer) encodeAt(text string, addBOS, parseSpecial, atStart bool) ([
 			}
 		}
 	}
-	for parseSpecial && i < len(text) {
-		if id, n := t.added.match(text, i); n > 0 {
+	trie := t.trieFor(parseSpecial)
+	for trie != nil && i < len(text) {
+		if id, n := trie.match(text, i); n > 0 {
 			flushGap(i)
 			out = append(out, id)
 			i = t.afterAdded(text, id, i+n)
@@ -636,8 +648,9 @@ func (t *Tokenizer) encodeAt(text string, addBOS, parseSpecial, atStart bool) ([
 
 // EncodeSegments tokenizes a rendered chat prompt from its Render segments: a Special segment is
 // parsed WITH the added-token trie (its structural markers become control ids), a content segment
-// WITHOUT it (a user/tool "<|im_end|>" stays literal text), the standard parse_special split that
-// stops prompt injection from forging turn boundaries. addBOS prepends BOS once up front; templates
+// with only the non-special added tokens SetContentMarkers allows (none until it is called), so a
+// user/tool "<|im_end|>" or template marker stays literal text: the parse_special split that stops
+// prompt injection from forging turn boundaries. addBOS prepends BOS once up front; templates
 // that emit their own BOS marker pass addBOS=false. On legitimate input the id stream is identical
 // to Encode(Render(...)): every content segment is exactly one gap between the template's genuine
 // special tokens, so no cross-boundary merge is lost.
@@ -662,7 +675,7 @@ func (t *Tokenizer) EncodeSegments(segs []Segment, addBOS bool) ([]int, error) {
 			return nil, err
 		}
 		out = append(out, ids...)
-		stripNext = s.Special && t.endsInRstrip(text) || stripNext && text == ""
+		stripNext = t.endsInRstrip(text, t.trieFor(s.Special)) || stripNext && text == ""
 	}
 	return out, nil
 }
@@ -684,15 +697,15 @@ func (t *Tokenizer) afterAdded(text string, id int32, end int) int {
 	return len(text) - len(strings.TrimLeftFunc(text[end:], unicode.IsSpace))
 }
 
-// endsInRstrip reports whether a special-parsed text's last match is an rstrip added token that
-// reaches the end of the text, scanning exactly as encode does.
-func (t *Tokenizer) endsInRstrip(text string) bool {
-	if len(t.rstrip) == 0 {
+// endsInRstrip reports whether text's last match against trie (nil: none) is an rstrip added token that reaches the
+// end of the text, scanning exactly as encode does.
+func (t *Tokenizer) endsInRstrip(text string, trie *addedTrie) bool {
+	if len(t.rstrip) == 0 || trie == nil {
 		return false
 	}
 	last := false
 	for i := 0; i < len(text); {
-		if id, n := t.added.match(text, i); n > 0 {
+		if id, n := trie.match(text, i); n > 0 {
 			i = t.afterAdded(text, id, i+n)
 			last = t.rstrip[id] && i == len(text)
 			continue
