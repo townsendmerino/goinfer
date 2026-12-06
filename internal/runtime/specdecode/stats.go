@@ -81,6 +81,9 @@ func DraftSpecLoop(ctx context.Context, tf, df Forward, isStop func(int) bool, c
 		return stats.Emitted < maxTokens
 	}
 
+	if maxTokens <= 0 { // emits nothing, as plain decoding does
+		return
+	}
 	if !emit(cur) {
 		return
 	}

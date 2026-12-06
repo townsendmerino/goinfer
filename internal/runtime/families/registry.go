@@ -115,15 +115,21 @@ func Resolve(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) 
 	return arch, schema, nil
 }
 
+// maxHeadDim bounds every per-head width a config states (head_dim and its per-family spellings). FinalizeRoPE allocates
+// an inverse-frequency table from it before validateResolved runs. The largest real head dimension is 512 (Gemma 4's
+// global_head_dim), so 1024 refuses nothing real. It is a guard threshold: changing it needs the maintainer's word.
+const maxHeadDim = 1024
+
 // ValidateConfigBounds rejects config dimensions that are implausible by orders of magnitude,
 // before any adapter allocates from them. The ceilings are the maxGGUF* ones — named for GGUF
 // because that is where they were first needed, but they are generic magnitude limits (largest
 // open models: ~120 layers, hidden ~16K, vocab ~256K) and apply to any source of config JSON.
 //
-// Zero and negative are left to validateResolved, which reports them per-field AFTER the
-// adapter has filled in what the config omitted (HeadDim is derived per family, and several
-// MoE checkpoints leave IntermediateDim at zero legitimately). This function exists only to
-// stop an allocation, so it checks only the upper bound.
+// Zero is left to validateResolved, which reports it per-field AFTER the adapter has filled in
+// what the config omitted (HeadDim is derived per family, and several MoE checkpoints leave
+// IntermediateDim at zero legitimately). A negative value is refused here: no field means
+// anything below zero, and validateResolved does not check every width (IntermediateDim among
+// them), so a negative one would reach a make() at the first decode.
 func ValidateConfigBounds(cfg *Config) error {
 	for _, d := range []struct {
 		name string
@@ -151,13 +157,28 @@ func ValidateConfigBounds(cfg *Config) error {
 		{"moe_shared_expert_intermediate_size", cfg.MoeSharedExpertIntermediateSize, maxGGUFIntermediate},
 		{"intermediate_size_mlp", cfg.IntermediateSizeMLP, maxGGUFIntermediate},
 		{"shared_intermediate_size", cfg.SharedIntermediateSize, maxGGUFIntermediate},
+		{"head_dim", cfg.HeadDim, maxHeadDim},
+		{"global_head_dim", cfg.GlobalHeadDim, maxHeadDim},
+		{"qk_rope_head_dim", cfg.QKRopeHeadDim, maxHeadDim},
+		{"qk_nope_head_dim", cfg.QKNopeHeadDim, maxHeadDim},
+		{"v_head_dim", cfg.VHeadDim, maxHeadDim},
+		{"attention_head_dim", cfg.AttentionHeadDim, maxHeadDim},
+		{"mamba_head_dim", cfg.MambaHeadDim, maxHeadDim},
+		{"linear_key_head_dim", cfg.LinearKeyHeadDim, maxHeadDim},
+		{"linear_value_head_dim", cfg.LinearValueHeadDim, maxHeadDim},
 	} {
 		if d.v > d.max {
 			return fmt.Errorf("decoder: %s %d exceeds the %d ceiling — refusing before it is "+
 				"allocated from (a hostile or corrupt config, not a real model)", d.name, d.v, d.max)
 		}
+		if d.v < 0 {
+			return fmt.Errorf("decoder: %s %d is negative (a hostile or corrupt config, not a real model)", d.name, d.v)
+		}
 	}
 	for i, v := range cfg.FFNPerLayer {
+		if v < 0 {
+			return fmt.Errorf("decoder: per-layer feed_forward_length[%d] %d is negative (a hostile or corrupt config, not a real model)", i, v)
+		}
 		if v > maxGGUFIntermediate {
 			return fmt.Errorf("decoder: per-layer feed_forward_length[%d] %d exceeds the %d ceiling — refusing before it is "+
 				"allocated from (a hostile or corrupt config, not a real model)", i, v, maxGGUFIntermediate)

@@ -21,17 +21,34 @@ func gemma3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSche
 	// nest it under text_config, flattened by loadConfig). Backfill the flat fields
 	// from rope_parameters when absent so the adapter + ValidateAssumptions see
 	// populated bases either format.
-	if cfg.RoPEGlobalBase == 0 && len(cfg.RopeParameters) > 0 {
+	//
+	// Scaling: Gemma 3 4B/12B/27B scale only the global layers' RoPE (rope_scaling {rope_type: linear, factor: 8}, or
+	// full_attention's entry in rope_parameters); the sliding layers keep plain RoPE at rope_local_base_freq.
+	var globalScaling, localScaling *rope.Scaling
+	if len(cfg.RopeParameters) > 0 {
 		full, sliding, err := rope.ParseParameters(cfg.RopeParameters)
 		if err != nil {
 			return nil, nil, fmt.Errorf("decoder(gemma3): rope_parameters: %w", err)
 		}
 		if full != nil {
-			cfg.RoPEGlobalBase = full.Base
+			if cfg.RoPEGlobalBase == 0 {
+				cfg.RoPEGlobalBase = full.Base
+			}
+			globalScaling = full.Scaling
 		}
 		if sliding != nil {
-			cfg.RoPELocalBase = sliding.Base
+			if cfg.RoPELocalBase == 0 {
+				cfg.RoPELocalBase = sliding.Base
+			}
+			localScaling = sliding.Scaling
 		}
+	}
+	if globalScaling == nil {
+		sc, err := rope.ParseScaling(cfg.RopeScaling)
+		if err != nil {
+			return nil, nil, fmt.Errorf("decoder(gemma3): %w", err)
+		}
+		globalScaling = sc
 	}
 	// Gemma3TextConfig class defaults. A VL checkpoint's nested text_config (e.g.
 	// gemma-3-4b-it) carries only the dims that differ from the transformers
@@ -83,6 +100,8 @@ func gemma3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSche
 		LayerIsGlobal:     cfg.IsGlobalLayer,
 		RoPELocalBase:     cfg.RoPELocalBase,
 		RoPEGlobalBase:    cfg.RoPEGlobalBase,
+		RoPEScaling:       globalScaling,
+		RoPEScalingLocal:  localScaling,
 		EmbedScale:        math.Sqrt(float64(cfg.HiddenDim)),
 		TiedLMHead:        true,
 		FinalLogitSoftcap: cfg.FinalLogitSoftcap, // 0 (ValidateAssumptions rejects nonzero)

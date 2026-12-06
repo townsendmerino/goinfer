@@ -25,6 +25,29 @@ type loraRecord struct {
 
 func LoraSidecar(giwPath string) string { return giwPath + ".lora.json" }
 
+// removeLoraRecord removes the adapter record beside the bundle at out, if there is one.
+func removeLoraRecord(out string) error {
+	if err := os.Remove(LoraSidecar(out)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove %s: %w", LoraSidecar(out), err)
+	}
+	return nil
+}
+
+// writeLoraRecord writes the adapter record beside the bundle at out through a temp file and a rename, so the record
+// at its name is whole or absent.
+func writeLoraRecord(out string, rec []byte) error {
+	tmp := LoraSidecar(out) + ".tmp"
+	if err := os.WriteFile(tmp, rec, 0o644); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("write %s: %w", LoraSidecar(out), err)
+	}
+	if err := os.Rename(tmp, LoraSidecar(out)); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("write %s: %w", LoraSidecar(out), err)
+	}
+	return nil
+}
+
 func adapterSHA(adapterDir string) (string, error) {
 	f, err := os.Open(filepath.Join(adapterDir, "adapter_model.safetensors"))
 	if err != nil {

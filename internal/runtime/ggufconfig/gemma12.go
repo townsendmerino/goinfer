@@ -13,10 +13,7 @@ import (
 //   - the sliding pattern: every other layer from 0 (set_swa_pattern(2));
 //   - the RoPE base when rope.freq_base is absent: 10000.
 func ggufGemma12Config(g *embed.GGUFFile, arch string) (*Config, error) {
-	u := func(k string) int {
-		v, _ := g.Uint(arch + "." + k)
-		return int(v)
-	}
+	u := ggufUintReader(g, arch+".")
 	cfg := &Config{
 		ModelType:        arch,
 		MaxPositions:     u("context_length"),

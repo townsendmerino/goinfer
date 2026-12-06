@@ -474,14 +474,16 @@ func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
 	// each other: a mismatched d2t maps argmaxes into the wrong ids, which is invisible in output (drafting is lossless)
 	// and shows up only as acceptance collapsing.
 	if c.DraftVocabSize > 0 {
+		// vocab_size bounds every d2t mapping below and sizes the drafter's own embedding; without it neither check can run.
+		if c.VocabSize <= 0 {
+			return nil, fmt.Errorf("dflash: draft_vocab_size=%d but no vocab_size to bound its d2t mapping", c.DraftVocabSize)
+		}
 		d.draftVocab = c.DraftVocabSize
 		if err := mat(&d.lmHead, "lm_head.weight", c.DraftVocabSize, h); err != nil {
 			return nil, err
 		}
-		if c.VocabSize > 0 {
-			if err := mat(&d.embed, "embed_tokens.weight", c.VocabSize, h); err != nil {
-				return nil, err
-			}
+		if err := mat(&d.embed, "embed_tokens.weight", c.VocabSize, h); err != nil {
+			return nil, err
 		}
 		t, terr := st.Tensor("d2t")
 		if terr != nil {
@@ -500,11 +502,9 @@ func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
 		}
 		// Every mapped id must land inside the TARGET vocab; an out-of-range one would
 		// index the target's embedding out of bounds at verify time.
-		if c.VocabSize > 0 {
-			for i, off := range d.d2t {
-				if tid := i + int(off); tid < 0 || tid >= c.VocabSize {
-					return nil, fmt.Errorf("dflash: d2t[%d] maps to target id %d, outside vocab %d", i, tid, c.VocabSize)
-				}
+		for i, off := range d.d2t {
+			if tid := i + int(off); tid < 0 || tid >= c.VocabSize {
+				return nil, fmt.Errorf("dflash: d2t[%d] maps to target id %d, outside vocab %d", i, tid, c.VocabSize)
 			}
 		}
 	}
@@ -588,9 +588,6 @@ func readDFlashConfig(dir string) (dflashConfig, float64, error) {
 			return c, 0, fmt.Errorf("dflash: parse transformer_layer_config: %w", err)
 		}
 	}
-	if c.HeadDim == 0 {
-		c.HeadDim = c.HiddenSize / c.NumAttentionHeads
-	}
 	if c.BlockSize == 0 {
 		c.BlockSize = c.DFlash.BlockSize
 	}
@@ -610,6 +607,9 @@ func readDFlashConfig(dir string) (dflashConfig, float64, error) {
 		return c, 0, fmt.Errorf("dflash: no taps — need dflash_config.target_layer_ids or aux_hidden_state_layer_ids")
 	case c.RopeTheta <= 0 && len(c.RopeParameters) == 0:
 		return c, 0, fmt.Errorf("dflash: no rope_theta and no rope_parameters")
+	}
+	if c.HeadDim == 0 { // defaulted only once the switch has refused a head count of zero
+		c.HeadDim = c.HiddenSize / c.NumAttentionHeads
 	}
 
 	theta := c.RopeTheta

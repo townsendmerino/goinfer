@@ -3,7 +3,10 @@ package inkling2
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/townsendmerino/goinfer/internal/chat/chatcore"
@@ -89,30 +92,114 @@ func Segments(effort, system string, turns []chatcore.Turn, tools []chatcore.Too
 	return b.Segs
 }
 
+// pyJSON re-encodes raw as Python's json.dumps(ensure_ascii=False, separators=(",", ":")) writes the value json.loads
+// makes of it (transformers' tojson): key order kept (sorted when sortKeys), strings with only the escapes Python writes,
+// so an input's own escapes (a client's \u003c, \u00e9) come out as the characters. A number keeps its literal text.
+// Input that is not one JSON value is returned unchanged.
 func pyJSON(raw json.RawMessage, sortKeys bool) string {
-	var v any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	if len(bytes.TrimSpace(raw)) == 0 || dec.Decode(&v) != nil {
+	var b strings.Builder
+	if len(bytes.TrimSpace(raw)) == 0 || writePy(&b, dec, sortKeys) != nil {
 		return string(raw)
 	}
-	if !sortKeys {
-		var c bytes.Buffer
-		if json.Compact(&c, raw) == nil {
-			return unescapeHTML(c.String())
-		}
-	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if enc.Encode(v) != nil {
+	if _, err := dec.Token(); err != io.EOF {
 		return string(raw)
 	}
-	return strings.TrimSuffix(buf.String(), "\n")
+	return b.String()
 }
 
-func unescapeHTML(s string) string {
-	return strings.NewReplacer(`<`, "<", `>`, ">", `&`, "&").Replace(s)
+// writePy reads one value from dec and writes it to b.
+func writePy(b *strings.Builder, dec *json.Decoder, sortKeys bool) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	switch v := tok.(type) {
+	case json.Delim:
+		switch v {
+		case '[':
+			b.WriteByte('[')
+			for i := 0; dec.More(); i++ {
+				if i > 0 {
+					b.WriteByte(',')
+				}
+				if err := writePy(b, dec, sortKeys); err != nil {
+					return err
+				}
+			}
+			b.WriteByte(']')
+		case '{':
+			type member struct{ key, val string }
+			var ms []member
+			for dec.More() {
+				kt, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				key, _ := kt.(string)
+				var vb strings.Builder
+				if err := writePy(&vb, dec, sortKeys); err != nil {
+					return err
+				}
+				ms = append(ms, member{key, vb.String()})
+			}
+			if sortKeys {
+				sort.SliceStable(ms, func(i, j int) bool { return ms[i].key < ms[j].key })
+			}
+			b.WriteByte('{')
+			for i, m := range ms {
+				if i > 0 {
+					b.WriteByte(',')
+				}
+				writePyString(b, m.key)
+				b.WriteByte(':')
+				b.WriteString(m.val)
+			}
+			b.WriteByte('}')
+		}
+		_, err = dec.Token() // the closing delimiter
+		return err
+	case string:
+		writePyString(b, v)
+	case json.Number:
+		b.WriteString(v.String())
+	case bool:
+		b.WriteString(strconv.FormatBool(v))
+	case nil:
+		b.WriteString("null")
+	}
+	return nil
+}
+
+// writePyString writes s quoted as Python's json.dumps(ensure_ascii=False) does: \" \\ \n \r \t \b \f, other
+// control characters as \u00XX, everything else as itself.
+func writePyString(b *strings.Builder, s string) {
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"', '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(b, `\u%04x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
 }
 
 func toolDecls(tools []chatcore.Tool) string {

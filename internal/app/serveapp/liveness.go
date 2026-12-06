@@ -186,14 +186,28 @@ func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-cha
 	done := make(chan struct{})
 	s.regMu.Lock()
 	if s.draining == nil {
-		s.draining = map[string]struct{}{}
+		s.draining = map[string]int{}
 	}
-	s.draining[lm.name] = struct{}{}
+	s.draining[lm.name]++
 	s.regMu.Unlock()
 
 	go func() {
 		defer close(done)
 		defer recoverDrain(lm.name)
+		// Deferred before the drain lock, so it runs after that lock is released: resolveAndLock takes ml.rw.RLock
+		// while holding regMu.RLock, so taking regMu while holding ml.rw would deadlock against a sibling entry's
+		// request (a base unloaded while its adapter still serves). A drain that panicked stays marked (recoverDrain).
+		freed := false
+		defer func() {
+			if !freed {
+				return
+			}
+			s.regMu.Lock()
+			if s.draining[lm.name]--; s.draining[lm.name] <= 0 {
+				delete(s.draining, lm.name)
+			}
+			s.regMu.Unlock()
+		}()
 		if ml != nil {
 			ml.rw.Lock() // DRAIN: waits out every in-flight request holding this model (all siblings)
 			defer ml.rw.Unlock()
@@ -220,9 +234,7 @@ func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-cha
 				_ = c.Close()
 			}
 		}
-		s.regMu.Lock()
-		delete(s.draining, lm.name)
-		s.regMu.Unlock()
+		freed = true
 	}()
 	return done
 }

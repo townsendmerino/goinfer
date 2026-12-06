@@ -272,7 +272,7 @@ func Decode(r *giwcodec.Reader, h Header, newCache func(capHint int) *cpuengine.
 	for l := range numLayers {
 		var err *SnapshotError
 		if rr := ref.Rings[l]; rr != nil {
-			err = decodeRing(r, rr, quant, kvDim)
+			err = decodeRing(r, rr, quant, kvDim, pos)
 		} else {
 			err = decodeGlobal(r, ref, l, quant, pos, kvDim, headDim)
 		}
@@ -288,7 +288,7 @@ func Decode(r *giwcodec.Reader, h Header, newCache func(capHint int) *cpuengine.
 }
 
 // decodeRing restores one ring layer's live window into rr, re-wrapping it into the W physical slots.
-func decodeRing(r *giwcodec.Reader, rr *cpuengine.Ring, quant cpuengine.KVQuant, kvDim int) *SnapshotError {
+func decodeRing(r *giwcodec.Reader, rr *cpuengine.Ring, quant cpuengine.KVQuant, kvDim, pos int) *SnapshotError {
 	rr.Count = int(r.U32())
 	nLive, st := int(r.U32()), int(r.U32())
 	rr.Stride = st
@@ -306,6 +306,12 @@ func decodeRing(r *giwcodec.Reader, rr *cpuengine.Ring, quant cpuengine.KVQuant,
 	// copies slice-panic. rr.HeadDim is model-derived (>0), so nKV is safe.
 	if st != kvDim || rr.Count < 0 || nLive > rr.W || rr.Count < nLive {
 		return &SnapshotError{"inconsistent ring geometry"}
+	}
+	// A written ring holds every position the cache does: the forward writes each ring layer once per token, and TruncateTo
+	// cuts rings and PosN together. Attention takes the ring's count as its key count and sizes its scores by position, so a
+	// count past pos reads out of bounds and a count below it attends over the wrong keys.
+	if rr.Count != pos {
+		return &SnapshotError{fmt.Sprintf("ring count %d for a snapshot of %d positions", rr.Count, pos)}
 	}
 	lo := max(0, rr.Count-rr.W)
 	nRows := rr.Count - lo // copy iterations = payload rows the writer emitted

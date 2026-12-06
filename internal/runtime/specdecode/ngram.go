@@ -321,6 +321,10 @@ func NgramSpecLoop(ctx context.Context, tg NgramTarget, seedLogits []float32, ou
 		}
 	}
 
+	if maxTokens <= 0 { // emits nothing, as plain decoding does
+		tg.CommitResident(hist[len(prompt):])
+		return
+	}
 	if !emit(cur) {
 		finishTrailing(cur)
 		tg.CommitResident(hist[len(prompt):])

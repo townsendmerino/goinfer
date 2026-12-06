@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19688 -- raised by 12: Options.NativeExperts on the CUDA resident (its option-grid cells, and the fit guard pricing native experts at their stored bytes with no pinned cache copy)
+lines 19689 -- raised by 13: Options.NativeExperts on the CUDA resident (12: its option-grid cells, and the fit guard pricing native experts at their stored bytes with no pinned cache copy); LoadGGUFBytes drops the K-quant records of the file it has closed, so no plan prices a native upload it cannot make (1)
 model_methods 339 -- raised by one: Model.checkPromptIDs, the prompt-id bound every generate entry point checks before a forward
 model_knot_lines 7757 -- raised by nine: the Options.NativeExperts field and its comment

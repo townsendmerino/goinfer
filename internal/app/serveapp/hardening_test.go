@@ -303,12 +303,15 @@ func TestAdminSocket_directoryAndMode(t *testing.T) {
 	// A stale socket from a crashed process is replaced.
 	dir := ownerOnlyDir(t)
 	path := filepath.Join(dir, "admin.sock")
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
+	stale, err := net.Listen("unix", path)
+	if err != nil {
 		t.Fatal(err)
 	}
+	stale.(*net.UnixListener).SetUnlinkOnClose(false)
+	_ = stale.Close() // the socket file stays and nothing answers on it, as after a crash
 	closeSock, err := startAdminSocket(srv, path, 1<<20)
 	if err != nil {
-		t.Fatalf("startAdminSocket over a stale file: %v", err)
+		t.Fatalf("startAdminSocket over a stale socket: %v", err)
 	}
 	closeSock()
 	if _, err := os.Lstat(path); err == nil {

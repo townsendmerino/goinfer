@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -106,6 +107,16 @@ func safeRepoPath(p string) bool {
 	return true
 }
 
+// resolveURL is the download URL of repo file p, each path segment escaped so a name holding '#', '?' or '%' asks for
+// that file and not a shorter path, a query or a decoded name. repo is already restricted to URL-safe characters.
+func resolveURL(repo, p string) string {
+	segs := strings.Split(p, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	return hfCDN + "/" + repo + "/resolve/main/" + strings.Join(segs, "/")
+}
+
 // listTree returns every file in the repo's main branch (recursively), with LFS digests.
 func listTree(ctx context.Context, repo string) ([]File, error) {
 	resp, err := get(ctx, hfAPI+"/"+repo+"/tree/main?recursive=true")
@@ -136,7 +147,7 @@ func listTree(ctx context.Context, repo string) ([]File, error) {
 
 // fetchSmall reads a small repo file (a config or an index) into memory, refusing anything over max bytes.
 func fetchSmall(ctx context.Context, repo, p string, max int64) ([]byte, error) {
-	resp, err := get(ctx, hfCDN+"/"+repo+"/resolve/main/"+p)
+	resp, err := get(ctx, resolveURL(repo, p))
 	if err != nil {
 		return nil, fmt.Errorf("fetching %s: %w", p, err)
 	}

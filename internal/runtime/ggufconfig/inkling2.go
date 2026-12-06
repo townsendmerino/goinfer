@@ -64,6 +64,13 @@ func ggufInkling2Config(g *embed.GGUFFile, arch string) (*Config, error) {
 		if b, ok := g.Metadata[arch+".loop.varying"].(bool); ok && b {
 			return nil, fmt.Errorf("decoder(gguf-%s): a varying loop is not supported", arch)
 		}
+		// The forward allocates per layer visit, and a loop's visits are numLayers + (passes-1)·core: bound them by the layer
+		// ceiling as block_count is bounded. The core's own placement is archparts.Inkling2Params.Validate's to check.
+		if core := ink.LoopEnd - ink.LoopStart; ink.LoopPasses > 1 && core > 0 &&
+			(ink.LoopPasses > MaxLayers || core > MaxLayers || numLayers+(ink.LoopPasses-1)*core > MaxLayers) {
+			return nil, fmt.Errorf("decoder(gguf-%s): loop.count %d over a %d-layer core makes more than %d layer visits",
+				arch, ink.LoopPasses, core, MaxLayers)
+		}
 	}
 	cfg := &Config{
 		ModelType:              arch,
@@ -86,5 +93,6 @@ func ggufInkling2Config(g *embed.GGUFFile, arch string) (*Config, error) {
 		FinalLogitSoftcap:      gf("final_logit_softcapping"),
 		Inkling2:               ink,
 	}
+	ggufEOS(g, cfg)
 	return cfg, nil
 }

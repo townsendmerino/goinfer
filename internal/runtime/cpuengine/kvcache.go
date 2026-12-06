@@ -47,8 +47,10 @@ func (c *Cache) MustUnpadded(what string) {
 }
 
 // SetRowPad pads the cache at Architecture.kvRowPad's answer for its precision (int8 is never padded): each layer's rows then sit
-// kvDim+rowPad elements apart in keys/vals (or keysH/valsH), re-reserved here for capHint rows. A cache holding a ring, an MLA latent
-// or hybrid state on an architecture kvRowPad accepts means the rule and the cache disagree, which panics.
+// kvDim+rowPad elements apart in keys/vals (or keysH/valsH), re-reserved here for capHint rows of the store its precision uses.
+// It runs after SetQuant and before the reservations are handed to thp.Small (NewCacheForArch), so capHint is the request's rows
+// for either precision. A cache whose KV width differs from the architecture's means the rule and the cache disagree, which
+// panics; NewCacheForArch checks the ring, MLA and hybrid state, which are set after it.
 func (c *Cache) SetRowPad(a *darch.Architecture, capHint int) {
 	if c.Quant == KVI8 {
 		return
@@ -61,8 +63,8 @@ func (c *Cache) SetRowPad(a *darch.Architecture, capHint int) {
 	if pad == 0 {
 		return
 	}
-	if c.LocalAny || c.MLALatent != nil || c.ManualPos || a.NumKVHeads*a.HeadDim != c.KVDim {
-		panic("decoder: Architecture.kvRowPad accepted a cache that holds a ring, an MLA latent or hybrid state")
+	if a.NumKVHeads*a.HeadDim != c.KVDim {
+		panic("decoder: Architecture.kvRowPad accepted a cache whose KV width is not the architecture's")
 	}
 	c.RowPad = pad
 	rs := c.KVDim + pad
@@ -159,7 +161,7 @@ type CacheAttn struct {
 	NumLayers int
 	// PlanRows is the number of positions the current request expects the cache to end with (PlanRequest); RowCeiling is
 	// the context size it may never exceed (0 = unknown). RegrownBytes is the old capacity a growth dropped during the
-	// position being appended, released to the OS at its last layer (kvRegrowReleaseBytes).
+	// position being appended, released to the OS when the position ends (releaseRegrown).
 	PlanRows, RowCeiling int
 	RegrownBytes         int
 	KVDim                int // NumKVHeads * HeadDim
@@ -500,18 +502,25 @@ func (c *Cache) Append(layer int, k, v []float32) int {
 			}
 		}
 	}
-	if layer == c.NumLayers-1 && c.RegrownBytes >= kvRegrowReleaseBytes {
-		c.RegrownBytes = 0
-		if fn := activeHooks().ReleaseHostMemory; fn != nil {
-			fn()
-		}
-	}
 	// pos advances once per last-layer append so all layers stay in lockstep —
 	// unless manualPos (gemma4), where the caller calls Advance() after the sweep.
 	if !c.ManualPos && layer == c.NumLayers-1 {
+		c.releaseRegrown()
 		c.PosN++
 	}
 	return c.PosN
+}
+
+// releaseRegrown returns the capacity regrowLayer dropped to the OS once it reaches kvRegrowReleaseBytes. It runs where a
+// position ends: Append's last layer, or Advance and AdvanceTo, since a ManualPos family's last layer may store no KV row.
+func (c *Cache) releaseRegrown() {
+	if c.RegrownBytes < kvRegrowReleaseBytes {
+		return
+	}
+	c.RegrownBytes = 0
+	if fn := activeHooks().ReleaseHostMemory; fn != nil {
+		fn()
+	}
 }
 
 // kvRegrowReleaseBytes is the old KV capacity, summed over a position's layers, above which a growth returns freed memory
@@ -622,7 +631,10 @@ func growF32(s []float32, n int) []float32 {
 
 // Advance bumps the stored-position count by one — the gemma4 forward's explicit
 // pos step (its last layer is KV-shared, so Append's auto-advance never fires).
-func (c *Cache) Advance() { c.PosN++ }
+func (c *Cache) Advance() {
+	c.releaseRegrown()
+	c.PosN++
+}
 
 // Keys / Vals return the stored history for a layer as [storedPos, kvDim].
 func (c *Cache) Keys(layer int) []float32 { c.MustUnpadded("Cache.Keys"); return c.KeysBuf[layer] }
@@ -816,7 +828,10 @@ func (c *Cache) TruncateTo(pos int) (exact bool) {
 // AdvanceTo sets the stored-position count directly — the batched prefill's
 // explicit pos step, since it defers local-layer Appends past attention (so the
 // last-layer Append auto-advance can't be relied on when that layer is local).
-func (c *Cache) AdvanceTo(pos int) { c.PosN = pos }
+func (c *Cache) AdvanceTo(pos int) {
+	c.releaseRegrown()
+	c.PosN = pos
+}
 
 // BatchReadLocal assembles the contiguous [base, startPos+K) read buffer a local
 // layer's batched prefill needs: the resident window [base, startPos) unwrapped
@@ -1067,11 +1082,16 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 		if quant != KVQF32 {
 			c.SetQuant(quant, capHint)
 		}
+		c.SetRowPad(a, capHint) // the padded stores are the ones kept, so they are the ones taken on ordinary pages
 		return c.kvReservations()
 	})
 	c.Knobs, c.Scr = knobs, NewDecodeScratch(a, knobs)
 	c.EnableRings(a.SlidingWindow, func(l int) bool { return !a.RingLayerAt(l) })
-	defer c.SetRowPad(a, kvCapHint)
+	defer func() {
+		if c.RowPad != 0 && (c.LocalAny || c.MLALatent != nil || c.ManualPos) {
+			panic("decoder: Architecture.kvRowPad accepted a cache that holds a ring, an MLA latent or hybrid state")
+		}
+	}()
 	if a.Gemma4 != nil {
 		c.ManualPos = true
 	}

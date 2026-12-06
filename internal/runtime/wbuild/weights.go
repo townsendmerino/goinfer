@@ -330,9 +330,8 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 	// bare it is never found and the embedding silently becomes the head.
 	arch.TiedLMHead = true
 	if s.LMHead != "" {
-		if head, herr := embedTable(topPrefix+s.LMHead, cfg.VocabSize); herr == nil {
-			w.LMHead = head
-			arch.TiedLMHead = false
+		if err := loadLMHead(st, topPrefix+s.LMHead, w, arch, func(n string) (linalg.WeightMat, error) { return embedTable(n, cfg.VocabSize) }); err != nil {
+			return nil, err
 		}
 	}
 
@@ -358,6 +357,23 @@ func LoadMat(st *embed.SafetensorsFile, name string, rows, cols int) (linalg.Wei
 		return linalg.WeightMat{}, err
 	}
 	return linalg.WrapF32(data, rows, cols), nil
+}
+
+// loadLMHead sets the LM head: the tensor name, read through load, when the checkpoint holds one (any tensor under the
+// head's module: name, or a quantized form beside it), else the tied embedding (arch.TiedLMHead). A head that is present
+// but cannot be read is an error: tying it would generate from the wrong logits.
+func loadLMHead(st *embed.SafetensorsFile, name string, w *darch.Weights, arch *darch.Architecture, load func(name string) (linalg.WeightMat, error)) error {
+	arch.TiedLMHead = true
+	module := strings.TrimSuffix(name, "weight")
+	if !slices.ContainsFunc(st.Names(), func(n string) bool { return n == name || strings.HasPrefix(n, module) }) {
+		return nil
+	}
+	head, err := load(name)
+	if err != nil {
+		return fmt.Errorf("decoder: %s is present but cannot be read (an untied head is never replaced by the embedding): %w", name, err)
+	}
+	w.LMHead, arch.TiedLMHead = head, false
+	return nil
 }
 
 // TensorName returns the HF safetensors key for a per-layer tensor, kept in one place so a schema change touches one
