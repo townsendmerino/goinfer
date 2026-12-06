@@ -183,7 +183,7 @@ Not part of the library; nothing in the root imports them. `sdktest/`, `site/` a
 | Path | What it is |
 |---|---|
 | `testdata/` | tiny deterministic checkpoints (committed, see `.gitignore` exceptions), goldens (`*_golden.json[.gz]`), `assets.json` (heavy-test assets), `env_reads.txt`, `gate/`, `decisions/` |
-| `decoder/selftestdata/` | embedded copies of three tiny checkpoints for the startup GPU self-test |
+| `decoder/selftestdata/` | the tiny checkpoints embedded for the startup GPU self-test |
 | `<pkg>/testdata/` | per-package fixtures (for example `chat/testdata/`) |
 | `docs/measurements/`, `docs/completed/` | dated measurement records and archived task docs |
 

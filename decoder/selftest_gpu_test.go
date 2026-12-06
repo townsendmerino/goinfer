@@ -43,7 +43,7 @@ func TestCompareLogits_judgment(t *testing.T) {
 
 // The embedded fixtures are copies of testdata/ ones; the copy exists only so a released binary can carry them, and must not drift from the originals the parity gates use.
 func TestSelfTestFixtures_matchTestdataAndFitTheirWindow(t *testing.T) {
-	for _, fx := range selfTestFixtures {
+	for _, fx := range selfTestFixtures { // the q4k fixture has no testdata original: TestSelfTestQ4KFixture_matchesItsWriter pins it
 		ents, err := selfTestFS.ReadDir("selftestdata/" + fx.name)
 		if err != nil || len(ents) == 0 {
 			t.Fatalf("%s: no embedded files (%v)", fx.name, err)
@@ -483,6 +483,50 @@ func TestGPUProbe_probesAnUnquantizedLoad(t *testing.T) {
 				t.Errorf("recorded %+v; want declined at native", r)
 			}
 			t.Logf("probe at native: %s", r.Summary())
+		}
+	}
+}
+
+// A probe that compares nothing says so at load, once per backend and quant.
+func TestGPUProbe_warnsWhenNothingWasChecked(t *testing.T) {
+	const name = "fake-probe-unchecked"
+	var warns []string
+	testgate.SetForTest(t, &selfTestWarn, func(m string) { warns = append(warns, m) })
+	t.Cleanup(resetSelfTestCaches)
+	resetSelfTestCaches()
+	probeMeasured[name] = true
+	t.Cleanup(func() { delete(probeMeasured, name) })
+	for range 2 { // the second call is the cached result
+		if r := probeBackendCached(name, "int4"); r.Status != SelfTestSkipped {
+			t.Fatalf("probe of a backend that is not compiled in: %s", r.Summary())
+		}
+	}
+	if len(warns) != 1 || !strings.Contains(warns[0], "nothing was checked") {
+		t.Errorf("warnings %q; want exactly one saying nothing was checked", warns)
+	}
+}
+
+// The q4k fixture loads on the CPU at q4k from what the probe writes, and its window covers the probed positions.
+func TestSelfTestQ4KFixtures_loadAndFitTheirWindow(t *testing.T) {
+	for _, fx := range probeFixtures("q4k") {
+		dir := t.TempDir()
+		if err := writeSelfTestFixture(dir, fx.name, nil); err != nil {
+			t.Fatal(err)
+		}
+		m, err := Load(filepath.Join(dir, "model.gguf"), Options{Backend: "cpu", Quant: "q4k", noSelfTest: true, DirectLoad: true})
+		if err != nil {
+			t.Fatalf("%s: %v", fx.name, err)
+		}
+		defer m.Close()
+		if m.Quant() != "q4k" {
+			t.Errorf("%s: loaded at %s", fx.name, m.Quant())
+		}
+		c := m.NewCache(fx.positions)
+		for i := range fx.positions {
+			l, err := m.forward((i*37+3)%m.Shape().Vocab, c)
+			if err != nil || nonFinite(l) {
+				t.Fatalf("%s: position %d: %v, non-finite %v", fx.name, i, err, nonFinite(l))
+			}
 		}
 	}
 }

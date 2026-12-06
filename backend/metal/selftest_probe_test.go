@@ -147,3 +147,20 @@ func TestResidentSelfTest_goesRedOnWrongResidentInputs(t *testing.T) {
 		})
 	}
 }
+
+// TestResidentSelfTest_q4kIsProbedOnMetal: a q4k load's probe runs its Q4_K fixture on the device and compares it. The
+// summary carries the margins against the bars. A skip (the fixture did not go resident) is a failure here: it would
+// mean q4k is unchecked on this backend.
+func TestResidentSelfTest_q4kIsProbedOnMetal(t *testing.T) {
+	requireMetal(t)
+	hold, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "metal", Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Close()
+	r := decoder.ProbeBackendForTest("metal", "q4k")
+	t.Logf("q4k: %s", r.Summary())
+	if r.Status != decoder.SelfTestPass {
+		t.Errorf("q4k: status %s on healthy code: %s", r.Status, r.Summary())
+	}
+}
