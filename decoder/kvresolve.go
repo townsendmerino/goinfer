@@ -32,9 +32,14 @@ func gpuKVRequested(o Options) string {
 	return o.KVPrecision
 }
 
-// cpuKVRequested is the request for the CPU (host) cache: Options.KVQuant, which serve and goinfer-chat set from --kv (loadflags.CPUKV).
-// Empty ("") keeps the library's f32 default; "auto" lets ResolveKV pick f16 for KVF16OK families.
-func cpuKVRequested(o Options) string { return o.KVQuant }
+// cpuKVRequested is the request for the CPU (host) cache: Options.KVQuant, which serve and goinfer-chat set from --kv (loadflags.CPUKV),
+// "auto" when unset (for reports and refusal messages; ResolveKV reads opts.KVQuant directly so empty keeps the f32 library default).
+func cpuKVRequested(o Options) string {
+	if o.KVQuant == "" {
+		return kvPrecAuto
+	}
+	return o.KVQuant
+}
 
 // ResolveKV is the precision of the KV cache backend builds for arch under opts: "f32", "f16", "i8", "n/a" for a model that keeps no
 // KV, or "" when nothing can be built as asked. reason says why whenever delivered is not what was requested: the backend's pick
@@ -50,7 +55,7 @@ func ResolveKV(backend string, arch *darch.Architecture, opts Options) (delivere
 	if backend != "" && backend != "cpu" {
 		o.Backend = backend
 	}
-	q := mem.KVQuery{Backend: backend, Request: gpuKVRequested(opts), CPURequest: cpuKVRequested(opts),
+	q := mem.KVQuery{Backend: backend, Request: gpuKVRequested(opts), CPURequest: opts.KVQuant,
 		Drafter: o.Drafter, HasArch: arch != nil}
 	if arch != nil {
 		q.NoKV, q.MLA, q.OwnLoop = arch.KeepsNoKV(), arch.MLA != nil, arch.OwnLoopFamily()
