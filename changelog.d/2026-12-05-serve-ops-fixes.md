@@ -18,5 +18,5 @@
   - **The halt file wins over a resume.** While the `-halt-file` exists, an admin or signal resume is halted again within
     250 ms, as documented. Before, the server kept serving until the file was removed and created again.
   - **`-admin-socket` refuses a path that is in use.** It now refuses a path holding a file that is not a socket, or a
-    socket another server still answers on. Before, it deleted the file, or took the live socket over. A socket left by
-    a server that died is still replaced.
+    socket another server still answers on, or one whose dial fails other than refused. Before, it deleted the file, or
+    took the live socket over. A socket left by a server that died (its dial is refused) is still replaced.
