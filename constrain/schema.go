@@ -501,7 +501,7 @@ func intKeyword(s map[string]any, key string) (val int, present bool, err error)
 	// Converting a float64 that does not fit in an int is implementation-defined (it can come back
 	// negative), and maxItems treats <0 as unbounded (node.maxItems), so a huge maxItems would
 	// silently mean no limit. Refuse rather than clamp: there is no sane bounded interpretation.
-	if f > float64(math.MaxInt) {
+	if f >= -float64(math.MinInt) { // 2^63 (2^31): exact, unlike float64(math.MaxInt), which rounds up to it
 		return 0, true, fmt.Errorf("constrain: %s is too large (%v exceeds %d)", key, raw, math.MaxInt)
 	}
 	return int(f), true, nil

@@ -201,7 +201,7 @@ func typeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, 
 			return nil, fmt.Errorf("constrain: %v has its own UnmarshalJSON, so its fields do "+
 				"not describe the JSON it accepts; pass an explicit schema for it", t)
 		}
-		if !hasExportedFields(t) {
+		if !hasExportedFields(t, nil) {
 			return nil, fmt.Errorf("constrain: %v has no exported fields, so the only JSON it "+
 				"could constrain is {}; pass an explicit schema if that is intended", t)
 		}
@@ -259,7 +259,16 @@ func jsonField(f reflect.StructField) (name string, optional, skip bool) {
 // of its own: encoding/json and structSchema both promote them. typeSchema calls this gate for
 // every non-top-level struct (SchemaFromStruct does not, for the top-level one), so ignoring
 // such an embed would accept a type at the top level and refuse the same type when nested.
-func hasExportedFields(t reflect.Type) bool {
+// seen holds the embedded types already being walked (nil at the top), so a type that embeds a pointer to
+// itself ends the walk instead of recursing forever.
+func hasExportedFields(t reflect.Type, seen map[reflect.Type]bool) bool {
+	if seen[t] {
+		return false
+	}
+	if seen == nil {
+		seen = map[reflect.Type]bool{}
+	}
+	seen[t] = true
 	for f := range t.Fields() {
 		if f.Anonymous {
 			et := f.Type
@@ -267,7 +276,7 @@ func hasExportedFields(t reflect.Type) bool {
 				et = et.Elem()
 			}
 			if !f.IsExported() && et.Kind() == reflect.Struct {
-				if hasExportedFields(et) { // recurse: the embed's own exported fields still promote
+				if hasExportedFields(et, seen) { // recurse: the embed's own exported fields still promote
 					return true
 				}
 				continue
