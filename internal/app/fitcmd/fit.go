@@ -287,7 +287,7 @@ func sameSource(a, b fitSource) bool {
 func fitLoadOptions(src fitSource, residentCtx int) decoder.Options {
 	return decoder.Options{Quant: src.quant, ActQuantGroup: src.group, Backend: src.loadBackend, SidecarFor: src.sidecarFor, DirectLoad: true,
 		ResidentContext: residentCtx, ResidentKVSlots: decoder.MetalDefaultKVSlots, ResidentKVSlotsDefault: true, ResidentWindowedKV: true,
-		MoECacheExpertsDefault: true}
+		MoECacheExpertsDefault: true, NativeExperts: true, NativeExpertsDefault: true}
 }
 
 // planFor is the plan `fit` prints for one backend. On Metal it is decoder.Model.MetalLoadPlan's, the load a serve without
@@ -327,13 +327,15 @@ func planFor(m *decoder.Model, backend string, free int64, req fit.PlanRequest) 
 // PlacementExpertCached, so a large MoE checkpoint does not attempt an all-resident upload and OOM during -measure).
 func selfMeasureOptions(backend string, src fitSource, plan fit.Plan, kvF16, kvI8 bool) decoder.Options {
 	opts := decoder.Options{
-		Backend:            backend,
-		Quant:              src.quant,
-		ActQuantGroup:      src.group,
-		DirectLoad:         true,
-		ResidentWindowedKV: true,
-		ResidentContext:    plan.Ctx,
-		MoECacheExperts:    plan.Placement == fit.PlacementExpertCached,
+		Backend:              backend,
+		Quant:                src.quant,
+		ActQuantGroup:        src.group,
+		DirectLoad:           true,
+		ResidentWindowedKV:   true,
+		ResidentContext:      plan.Ctx,
+		MoECacheExperts:      plan.Placement == fit.PlacementExpertCached,
+		NativeExperts:        true,
+		NativeExpertsDefault: true,
 	}
 	if kvF16 {
 		opts.KVPrecision = "f16"

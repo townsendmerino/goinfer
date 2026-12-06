@@ -44,6 +44,59 @@ func NativeExpertPricer(g *embed.GGUFFile, arch string, sum *int64) func(name st
 	}
 }
 
+// NativeExpertsFor resolves whether NativeExperts stays enabled for src: an explicit choice (!isDefault) stays as given,
+// while the caller's default stays on only for a .gguf on cpu/cuda (not Quant q4k) that carries supported native low-bit
+// expert tensors.
+func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(string) (*embed.GGUFFile, error)) bool {
+	if !on {
+		return false
+	}
+	if !isDefault {
+		return true
+	}
+	if !strings.HasSuffix(src, ".gguf") || quant == "q4k" {
+		return false
+	}
+	if backend != "" && backend != "cpu" && backend != "cuda" {
+		return false
+	}
+	g, err := open(src)
+	if err != nil {
+		return false
+	}
+	defer g.Close()
+	arch, _ := g.Str("general.architecture")
+	var native int64
+	k := NativeExpertPricer(g, arch, &native)
+	if k == nil {
+		return false
+	}
+	for _, name := range g.Names() {
+		if dims, ok := g.Dims(name); ok {
+			if _, kept := k(name, dims); kept {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// CheckNativeExpertsLoad refuses NativeExperts where its weights could not run: non-.gguf sources, unsupported backends,
+// or Quant q4k.
+func CheckNativeExpertsLoad(src, backend, quant string, on bool) error {
+	switch {
+	case !on:
+		return nil
+	case !strings.HasSuffix(src, ".gguf"):
+		return fmt.Errorf("decoder: NativeExperts keeps a GGUF's low-bit expert blocks, so it needs a .gguf (got %s)", src)
+	case backend != "" && backend != "cpu" && backend != "cuda":
+		return fmt.Errorf("decoder: NativeExperts runs on the cpu and cuda backends only (got Backend %q)", backend)
+	case quant == "q4k":
+		return fmt.Errorf("decoder: NativeExperts does not combine with Quant q4k; use int8, int4 or f32 for the other tensors")
+	}
+	return nil
+}
+
 // openNativeExperts returns name as native experts when the build takes them (ggufBuild.native) and the file stores the
 // tensor in a native kind, or nil when it does not, and the caller then reads it as before. Taking the tensor consumes its
 // weight scale (ggufScales.mark): it is applied to each expert's output, as llama.cpp applies it, not to the weights.

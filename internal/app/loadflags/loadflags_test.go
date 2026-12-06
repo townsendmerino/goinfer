@@ -68,8 +68,10 @@ func TestOptions_everyFlagReachesOptions(t *testing.T) {
 		"moe-cache-experts":    {"--moe-cache-experts", func(o decoder.Options, _ *Flags) bool { return o.MoECacheExperts }},
 		"moe-experts-unpinned": {"--moe-experts-unpinned", func(o decoder.Options, _ *Flags) bool { return o.MoEExpertsUnpinned }},
 		"moe-cache-slots":      {"--moe-cache-slots=7", func(o decoder.Options, _ *Flags) bool { return o.MoECacheSlots == 7 }},
-		"moe-pager":            {"--moe-pager=" + otherPager(), func(o decoder.Options, _ *Flags) bool { return o.MoEPager == otherPager() }},
-		"accept-slow":          {"--accept-slow", func(o decoder.Options, _ *Flags) bool { return o.AcceptSlowMoE }},
+		// Default is true: the row probes the opt-out.
+		"native-experts": {"--native-experts=false", func(o decoder.Options, _ *Flags) bool { return !o.NativeExperts && !o.NativeExpertsDefault }},
+		"moe-pager":      {"--moe-pager=" + otherPager(), func(o decoder.Options, _ *Flags) bool { return o.MoEPager == otherPager() }},
+		"accept-slow":    {"--accept-slow", func(o decoder.Options, _ *Flags) bool { return o.AcceptSlowMoE }},
 		// Default is true: the row must probe the opt-out, not the (now-default) bare flag, or the "default does NOT look like
 		// the non-default value" check below is vacuous.
 		"embed-int4": {"--embed-int4=false", func(o decoder.Options, _ *Flags) bool { return !o.EmbedInt4 }},
