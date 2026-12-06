@@ -105,8 +105,9 @@ func (jj *Journal) Record(j Job) error {
 // mid-generation, and nothing will run it now. Never silently "failed" — that would claim the
 // generation ran and produced an error, which nobody observed; "interrupted" is what actually happened.
 //
-// A last line that does not parse is the record a crash cut off mid-write: it is skipped. A line that
-// does not parse anywhere else is corruption and an error, since a restart depends on the journal.
+// A last line that does not parse and has no newline is the record a crash cut off mid-write: it is
+// skipped. Any other line that does not parse, the last included when its newline was written, is
+// corruption and an error, since a restart depends on the journal.
 func LoadJournal(path string) (map[string]*Job, error) {
 	out, _, _, _, err := loadJournal(path)
 	return out, err
@@ -141,6 +142,9 @@ func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn, unter
 				var j Job
 				if err := json.Unmarshal(body, &j); err != nil {
 					badErr = fmt.Errorf("job journal: corrupt line in %s: %w", path, err)
+					if !unterminated { // a whole line that does not parse is corruption, not a cut-off write
+						return nil, 0, false, false, badErr
+					}
 					goodBytes = start
 				} else {
 					out[j.ID] = &j // j is fresh per loop iteration — safe to take its address

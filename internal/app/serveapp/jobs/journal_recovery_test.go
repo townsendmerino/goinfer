@@ -135,3 +135,31 @@ func TestJournal_lastRecordWithoutNewlineIsKeptApart(t *testing.T) {
 		}
 	}
 }
+
+// TestJournal_terminatedUnparseableLastLineIsAnError: a last line that does not parse but ends in a newline was written
+// whole, so it is corruption, not a cut-off write: the restart refuses it and the file is left as it was.
+func TestJournal_terminatedUnparseableLastLineIsAnError(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Finish(s.Create("job_ok", "m", []int{1}), Done, nil, "", nil)
+	_ = s.journal.Close()
+	appendRaw(t, dir, "{not json}\n")
+	before, err := os.ReadFile(filepath.Join(dir, "jobs.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := NewStore(dir, 0); err == nil || !strings.Contains(err.Error(), "corrupt line") {
+		t.Fatalf("a whole last line that does not parse: err %v; want a corrupt-journal error", err)
+	}
+	after, err := os.ReadFile(filepath.Join(dir, "jobs.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatal("the refused journal was changed")
+	}
+}
