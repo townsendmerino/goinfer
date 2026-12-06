@@ -129,7 +129,7 @@
    "name": "native-experts",
    "group": "Memory and swap safety",
    "type": "bool",
-   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`) as the file's own blocks on CPU and CUDA instead of re-quantizing them to `--quant`. On by default for GGUFs carrying supported native low-bit experts (skipped quietly for other sources); pass `--native-experts=false` to force re-quantization."
+   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`) as the file's own blocks on CPU, CUDA and Metal instead of re-quantizing them to `--quant`. On by default for GGUFs carrying supported native low-bit experts (skipped quietly for other sources); pass `--native-experts=false` to force re-quantization."
   },
   {
    "name": "moe-cache-slots",

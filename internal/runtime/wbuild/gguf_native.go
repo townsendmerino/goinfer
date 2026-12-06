@@ -57,7 +57,7 @@ func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(
 	if !strings.HasSuffix(src, ".gguf") || quant == "q4k" {
 		return false
 	}
-	if backend != "" && backend != "cpu" && backend != "cuda" {
+	if backend != "" && backend != "cpu" && backend != "cuda" && backend != "metal" {
 		return false
 	}
 	g, err := open(src)
@@ -89,8 +89,8 @@ func CheckNativeExpertsLoad(src, backend, quant string, on bool) error {
 		return nil
 	case !strings.HasSuffix(src, ".gguf"):
 		return fmt.Errorf("decoder: NativeExperts keeps a GGUF's low-bit expert blocks, so it needs a .gguf (got %s)", src)
-	case backend != "" && backend != "cpu" && backend != "cuda":
-		return fmt.Errorf("decoder: NativeExperts runs on the cpu and cuda backends only (got Backend %q)", backend)
+	case backend != "" && backend != "cpu" && backend != "cuda" && backend != "metal":
+		return fmt.Errorf("decoder: NativeExperts runs on the cpu, cuda and metal backends only (got Backend %q)", backend)
 	case quant == "q4k":
 		return fmt.Errorf("decoder: NativeExperts does not combine with Quant q4k; use int8, int4 or f32 for the other tensors")
 	}

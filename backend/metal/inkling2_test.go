@@ -18,6 +18,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/guard/memgate"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
+	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
 const inkling2TinyDir = "../../decoder/testdata/inkling2-loop-tiny"
@@ -529,4 +530,95 @@ func cloneInkling2WideInter(src *darch.Weights, newInter int) *darch.Weights {
 		out.Layers[l] = lw
 	}
 	return out
+}
+
+// TestInkling2_metalNativeExperts drives Options.NativeExperts on Metal through the tiny Inkling 2 rewritten with native
+// gate‖up experts (testassets.WriteNativeTinyInkling2GGUF; down stays F32 and loads at quant): every physical layer's
+// gate‖up stack is native on Metal, logits track CPU NativeExperts at cosine >= 0.99 for both int8int8 and int4, and
+// int4 with 2-slot paging is bit-identical to unpaged int4.
+func TestInkling2_metalNativeExperts(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	gguf := filepath.Join(t.TempDir(), "inkling2-native-tiny.gguf")
+	if err := testassets.WriteNativeTinyInkling2GGUF(inkling2TinyDir+"/inkling2-loop-tiny.gguf", gguf); err != nil {
+		t.Fatal(err)
+	}
+	ids := []int{3, 17, 42, 5, 88, 23, 23, 61, 7, 70, 11, 54}
+	runMetal := func(t *testing.T, m *decoder.Model) [][]float32 {
+		t.Helper()
+		rf := m.ResidentForwardForTest()
+		if rf == nil {
+			t.Fatalf("expected Metal resident, got path %s", m.DecodePath())
+		}
+		rf.Reset()
+		out := make([][]float32, len(ids))
+		for i, id := range ids {
+			lg, err := rf.Forward(ink2EmbedRow(m, id), i)
+			if err != nil {
+				t.Fatalf("Forward pos %d: %v", i, err)
+			}
+			out[i] = slices.Clone(lg)
+		}
+		return out
+	}
+	for _, quant := range []string{"int8int8", "int4"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(gguf, decoder.Options{Backend: "cpu", Quant: quant, NativeExperts: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cpu.Close()
+			want := ink2CPUSeqLogits(t, cpu, ids)
+			var unpaged [][]float32
+			for _, paged := range []bool{false, true} {
+				if paged && quant != "int4" {
+					continue
+				}
+				opts := decoder.Options{Backend: "metal", Quant: quant, NativeExperts: true, KVPrecision: "f32"}
+				if paged {
+					opts.MoECacheExperts, opts.MoECacheSlots = true, 2
+				}
+				m, err := decoder.Load(gguf, opts)
+				if err != nil {
+					t.Fatalf("Load (paged=%v): %v", paged, err)
+				}
+				mr, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok || mr.r.ink == nil {
+					m.Close()
+					t.Fatalf("expected Metal Inkling 2 resident, got path %s", m.DecodePath())
+				}
+				r := mr.r
+				for p := range r.ink.phys {
+					pl := &r.ink.phys[p]
+					if pl.guNative == "" || pl.downNative != "" {
+						t.Errorf("phys %d: guNative=%q downNative=%q, want native gate‖up and %s down", p, pl.guNative, pl.downNative, quant)
+					}
+					if paged && pl.pool == nil {
+						t.Errorf("phys %d: expected paged expertPool", p)
+					}
+				}
+				got := runMetal(t, m)
+				m.Close()
+				for i := range ids {
+					c := ink2Cosine32(got[i], want[i])
+					t.Logf("paged=%v pos %d: cos(metal, cpu) = %.6f", paged, i, c)
+					if c < 0.99 {
+						t.Errorf("paged=%v pos %d: cos(metal, cpu) = %.6f < 0.99", paged, i, c)
+					}
+				}
+				if !paged {
+					unpaged = got
+				} else {
+					for i := range got {
+						if !slices.Equal(got[i], unpaged[i]) {
+							t.Fatalf("pos %d: paged Metal NativeExperts not bit-identical to unpaged", i)
+						}
+					}
+				}
+			}
+		})
+	}
 }

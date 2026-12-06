@@ -33,10 +33,11 @@ type inkling2Resident struct {
 	pUnitRMS, pRep3, pAdd2, pDepthMix Pipeline
 	pControl, pClipScale, pConvStep   Pipeline
 	pAttend, pAttendF32, pAttendI8    Pipeline
-	pSituQuant, pDownNarrow           Pipeline
+	pSituQuant, pSituF32, pDownNarrow Pipeline
 	pRouterF32, pRoute, pZero         Pipeline
 	pProjCoal, pProjSA                Pipeline
 	pGU, pDownWacc                    Pipeline
+	nat                               *metalNativeKernels
 	guR, downR                        int
 	narrowDown                        bool
 	w8                                bool
@@ -82,33 +83,36 @@ type inkling2Resident struct {
 // inkling2PhysLayer holds one physical Inkling 2 layer's device weights and expert storage (stacked buffers when
 // resident, or a shared LRU expertPool when paged). Looped visits reference the same physical layer.
 type inkling2PhysLayer struct {
-	swa                     bool
-	attnNQ                  int
-	hasCtrl                 bool
-	qW, qS                  Buffer
-	kW, kS                  Buffer
-	vW, vS                  Buffer
-	oW, oS                  Buffer
-	gW, gS                  Buffer
-	sinkW, sinkS            Buffer
-	relW, relS              Buffer
-	kcW, kcS                Buffer
-	vcW, vcS                Buffer
-	preAttnNorm, preMLPNorm Buffer
-	kInpNorm, vInpNorm      Buffer
-	qClip, relClip, relBias Buffer
-	kConv, vConv            Buffer
-	attnConv, ffConv        Buffer
-	attnResQuery            Buffer
-	ffnResQuery             Buffer
-	msgQuery                Buffer
-	ctrlDown                [4]Buffer
-	ctrlGain                [4]Buffer
-	ctrlForget              [4]Buffer
-	routerW, routerBias     Buffer
-	expGuW, expGuS          Buffer
-	expDW, expDS            Buffer
-	pool                    *expertPool
+	swa                      bool
+	attnNQ                   int
+	hasCtrl                  bool
+	qW, qS                   Buffer
+	kW, kS                   Buffer
+	vW, vS                   Buffer
+	oW, oS                   Buffer
+	gW, gS                   Buffer
+	sinkW, sinkS             Buffer
+	relW, relS               Buffer
+	kcW, kcS                 Buffer
+	vcW, vcS                 Buffer
+	preAttnNorm, preMLPNorm  Buffer
+	kInpNorm, vInpNorm       Buffer
+	qClip, relClip, relBias  Buffer
+	kConv, vConv             Buffer
+	attnConv, ffConv         Buffer
+	attnResQuery             Buffer
+	ffnResQuery              Buffer
+	msgQuery                 Buffer
+	ctrlDown                 [4]Buffer
+	ctrlGain                 [4]Buffer
+	ctrlForget               [4]Buffer
+	routerW, routerBias      Buffer
+	expGuW, expGuS           Buffer
+	expDW, expDS             Buffer
+	guNative, downNative     linalg.Kind
+	expGuScale, expDScale    Buffer
+	uGuKBlocks, uDownKBlocks Buffer
+	pool                     *expertPool
 }
 
 // inkling2VisitLayer holds one visit's reference to its physical layer and its own rolling short-convolution windows.
@@ -375,6 +379,7 @@ func buildInkling2(d *Device, m residentModel, plan metalCtxPlan, mainPipe func(
 		pAttendF32:     inkPipe("ink2_attend_f32"),
 		pAttendI8:      inkPipe("ink2_attend_i8"),
 		pSituQuant:     inkPipe("ink2_situ_quant"),
+		pSituF32:       inkPipe("ink2_situ_f32"),
 		pDownNarrow:    inkPipe("ink2_moe_down_wacc"),
 		pRouterF32:     mainPipe("gemv_f32_f32"),
 		pRoute:         mainPipe("moe_route_sg"),
@@ -525,6 +530,9 @@ func (ik *inkling2Resident) uploadPhysLayers(d *Device, m residentModel, w *darc
 }
 
 func (ik *inkling2Resident) uploadPhysExperts(d *Device, m residentModel, pl *inkling2PhysLayer, experts []archparts.ExpertWeights) error {
+	if handled, err := ik.uploadPhysNativeExperts(d, pl, experts); handled {
+		return err
+	}
 	if ik.paged {
 		gw0, gs0, ok1 := int4DirectWords(&experts[0].Gate)
 		uw0, us0, ok1u := int4DirectWords(&experts[0].Up)
@@ -867,12 +875,24 @@ func (r *resident) encodeInkling2Phase1(e *Encoder, l int, L *residLayer, x, uPo
 	e.Dispatch(r.pQv, 256, 256, ik.ffIn, r.mq, r.mSc, r.uH)
 }
 
-func (r *resident) encodeInkling2Experts(e *Encoder, guW, guS, dW, dS, wgtIdx Buffer) {
+func (r *resident) encodeInkling2Experts(e *Encoder, pl *inkling2PhysLayer, guW, guS, dW, dS, wgtIdx Buffer) {
 	ik := r.ink
 	e.Dispatch(ik.pZero, r.H, 256, ik.ff)
 	for j := range ik.topK {
-		e.DispatchTG(ik.pGU, rowsGrid(2*ik.moeInter, ik.guR), 256, r.H*2, guW, guS,
-			r.mq, r.mSc, r.gu, r.uH, wgtIdx, ik.uCount[j], ik.uMoeGU)
+		if pl.guNative != "" {
+			ik.encodeNativeExpert(e, pl.guNative, false, guW, ik.ffIn, pl.expGuScale, wgtIdx, ik.rIdx, ik.rWgt,
+				ik.uCount[j], ik.uMoeGU, pl.uGuKBlocks, r.gu, 2*ik.moeInter)
+		} else {
+			e.DispatchTG(ik.pGU, rowsGrid(2*ik.moeInter, ik.guR), 256, r.H*2, guW, guS,
+				r.mq, r.mSc, r.gu, r.uH, wgtIdx, ik.uCount[j], ik.uMoeGU)
+		}
+		if pl.downNative != "" {
+			e.Dispatch(ik.pSituF32, (ik.moeInter+255)/256*256, 256, r.gu, r.gu.At(ik.moeInter*4), r.gu,
+				ik.uMoeInter, ik.uSituBeta, ik.uSituUp)
+			ik.encodeNativeExpert(e, pl.downNative, true, dW, r.gu, pl.expDScale, wgtIdx, ik.rIdx, ik.rWgt,
+				ik.uCount[j], r.uH, pl.uDownKBlocks, ik.ff, r.H)
+			continue
+		}
 		e.Dispatch(ik.pSituQuant, 256, 256, r.gu, r.gu.At(ik.moeInter*4), r.dq, r.dSc,
 			ik.uMoeInter, ik.uSituBeta, ik.uSituUp)
 		if ik.narrowDown {
@@ -928,7 +948,7 @@ func (r *resident) encodeInkling2Visit(e *Encoder, l int, L *residLayer, x, uPos
 		panic("metal: encodeInkling2Visit reached a paged Inkling 2 layer — route through forwardLogitsInkling2Paged instead")
 	}
 	r.encodeInkling2Phase1(e, l, L, x, uPos, uNKeys)
-	r.encodeInkling2Experts(e, pl.expGuW, pl.expGuS, pl.expDW, pl.expDS, r.ink.rIdx)
+	r.encodeInkling2Experts(e, pl, pl.expGuW, pl.expGuS, pl.expDW, pl.expDS, r.ink.rIdx)
 	r.encodeInkling2Tail(e, L, x)
 }
 
@@ -994,7 +1014,7 @@ func (r *resident) forwardLogitsInkling2Paged(pos int, ropePos ...int) (logits [
 		if r.residency != (ResidencySet{}) {
 			e2.UseResidencySet(r.residency)
 		}
-		r.encodeInkling2Experts(e2, pool.guW, pool.guS, pool.dW, pool.dS, ik.slotIdx)
+		r.encodeInkling2Experts(e2, pl, pool.guW, pool.guS, pool.dW, pool.dS, ik.slotIdx)
 		r.encodeInkling2Tail(e2, L, r.x)
 		enc2 := time.Now()
 		e2.End()

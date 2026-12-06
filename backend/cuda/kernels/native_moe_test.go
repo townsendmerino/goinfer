@@ -19,7 +19,7 @@ import (
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
 
-	"github.com/townsendmerino/goinfer/backend/cuda/internal/nativetab"
+	"github.com/townsendmerino/goinfer/internal/runtime/nativetab"
 )
 
 // inkling2Expert is one expert tensor of the real file, with every expert's output scale.

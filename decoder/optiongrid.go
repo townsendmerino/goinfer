@@ -158,11 +158,11 @@ var ogGrid = map[string]map[ogPath]ogCell{
 	"NativeExperts": ogFill(map[ogPath]ogCell{
 		pathCPUDecode:        ogTestedBy("TestNativeExperts_tinyInkling2"),
 		pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
-		// Metal and WebGPU refuse it at load; CUDA's expert slots hold the native blocks (an Inkling 2 visit is one token at a time
-		// there, so its prefill is the same per-token path).
-		pathResidentDecode: ogWithCUDA(ogDeclinedAt("CheckNativeExpertsLoad", "TestNativeExperts_refusals"),
+		// WebGPU refuses it at load; Metal and CUDA hold the native blocks (an Inkling 2 visit is one token at a time
+		// on both, so prefill is the same per-token path).
+		pathResidentDecode: ogWithCUDA(ogTestedBy("TestInkling2_metalNativeExperts"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
-		pathResidentPrefill: ogWithCUDA(ogDeclinedAt("CheckNativeExpertsLoad", "TestNativeExperts_refusals"),
+		pathResidentPrefill: ogWithCUDA(ogTestedBy("TestInkling2_metalNativeExperts"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
 	}, ogNACell("Inkling 2, the one family whose loader builds native experts, does not take this path (TestNativeExperts_tinyInkling2 asserts it)")),
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{

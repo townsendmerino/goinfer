@@ -135,8 +135,7 @@ func TestNativeExperts_refusals(t *testing.T) {
 		opts       Options
 		want       string
 	}{
-		{"metal", path, Options{Quant: "int8", DirectLoad: true, NativeExperts: true, Backend: "metal"}, "cpu and cuda backends only"},
-		{"webgpu", path, Options{Quant: "int8", DirectLoad: true, NativeExperts: true, Backend: "webgpu"}, "cpu and cuda backends only"},
+		{"webgpu", path, Options{Quant: "int8", DirectLoad: true, NativeExperts: true, Backend: "webgpu"}, "cpu, cuda and metal backends only"},
 		{"q4k", path, Options{Quant: "q4k", DirectLoad: true, NativeExperts: true}, "q4k"},
 		{"no native tensor", inkling2TinyDir + "/inkling2-loop-tiny.gguf", Options{Quant: "f32", DirectLoad: true, NativeExperts: true}, "no expert tensor"},
 		{"giw", filepath.Join(t.TempDir(), "absent.giw"), Options{Quant: "int8", NativeExperts: true}, "needs a .gguf"},
@@ -206,7 +205,8 @@ func TestNativeExperts_defaultResolution(t *testing.T) {
 		{"default native cpu", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"}, true},
 		{"default native cuda", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cuda"}, true},
 		{"default native auto backend", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true}, true},
-		{"default native metal off", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "metal"}, false},
+		{"default native metal on", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "metal"}, true},
+		{"default native webgpu off", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "webgpu"}, false},
 		{"default native q4k off", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Quant: "q4k"}, false},
 		{"default non-native gguf off", plainPath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"}, false},
 		{"default giw off", filepath.Join(t.TempDir(), "x.giw"), Options{NativeExperts: true, NativeExpertsDefault: true}, false},
