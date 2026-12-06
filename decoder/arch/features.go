@@ -37,6 +37,7 @@ const (
 	FeatLogitScale        ResidentFeature = "logit-scale"         // logits_scaling divisor (Granite)
 	FeatMoE               ResidentFeature = "moe"                 // sparse mixture-of-experts FFN
 	FeatMoEGatedShared    ResidentFeature = "moe-gated-shared"    // sigmoid-GATED always-on shared expert (Qwen2-MoE); ungated (GLM/DeepSeek) needs only FeatMoE
+	FeatMoEGroupMax       ResidentFeature = "moe-group-max"       // group-limited routing that scores a group by its best expert (DeepSeek-V2 group_limited_greedy); V3's top-2 sum needs only FeatMoE
 	FeatMLA               ResidentFeature = "mla"                 // latent-KV attention (DeepSeek, Kimi)
 	FeatSSM               ResidentFeature = "ssm"                 // Mamba-2 mixer (Granite-4.0-H, Nemotron-H)
 	// FeatDeltaNet bundles the two departures of the Gated-DeltaNet hybrids, which always co-occur: the recurrent delta rule replacing softmax
@@ -187,6 +188,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	// A sigmoid-gated always-on shared expert (Qwen2-MoE: out += sigmoid(SharedGate·h)·shared(h)) is a distinct kernel from the ungated add
 	// (GLM/DeepSeek: out += shared(h)), which needs only FeatMoE.
 	add(a.MoE != nil && a.MoE.SharedIntermediateDim > 0 && !a.MoE.SharedUngated, FeatMoEGatedShared)
+	add(a.MoE != nil && a.MoE.NGroup > 1 && a.MoE.GroupMaxScore, FeatMoEGroupMax)
 	add(a.MLA != nil, FeatMLA)
 	add(a.Granite != nil || a.Nemotron != nil, FeatSSM)
 	add(a.Qwen35 != nil, FeatDeltaNet)
