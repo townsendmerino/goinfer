@@ -410,13 +410,16 @@ func estimateGGUFWeightBytes(path string, q quantMode) int64 {
 // estimateGGUFWeightBreakdown is estimateGGUFWeightBytes plus the share of it that is routed-expert
 // weight (GGUF names carry "_exps"; the small per-expert bias tables are left out).
 func estimateGGUFWeightBreakdown(path string, q quantMode) (total, experts int64) {
-	return estimateGGUFWeightBreakdownWith(path, q, false, nil)
+	total, experts, _ = estimateGGUFWeightBreakdownWith(path, q, false, false, nil)
+	return total, experts
 }
 
-func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool, seams *loadSeams) (total, experts int64) {
+// estimateGGUFWeightBreakdownWith: under native (Options.NativeExperts) an expert tensor kept as stored is priced at its stored
+// bytes, and native is that share of experts; a CUDA expert cache fills its slots from the mapping and pins no copy of it.
+func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4, nativeExp bool, seams *loadSeams) (total, experts, native int64) {
 	g, err := OpenGGUFMmap(path)
 	if err != nil {
-		return 0, 0 // unknown ⇒ proceed
+		return 0, 0, 0 // unknown ⇒ proceed
 	}
 	defer g.Close()
 	// q4k prices each tensor at what its load keeps: a dense projection stored as Q4_K at its own super-blocks
@@ -429,7 +432,11 @@ func estimateGGUFWeightBreakdownWith(path string, q quantMode, q4kAsInt4 bool, s
 	}
 	r.Matrix = quantBytesPerElem(price)
 	ggufArch, _ := g.Str("general.architecture")
-	return fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
+	if k := wbuild.NativeExpertPricer(g, ggufArch, &native); nativeExp && k != nil {
+		r.Kept = k
+	}
+	total, experts = fit.GGUFWeightBytes(g.Names(), g.Dims, ggufArch, r)
+	return total, experts, native
 }
 
 // fitRates are the per-element prices of q's load under seams (nil in production), measured through the loader's quantizer.
@@ -550,8 +557,9 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	f.kvI8 = opts.KVQuant == "i8"
 	if strings.HasSuffix(path, ".gguf") {
 		f.isGGUF = true
-		var expertBytes int64
-		f.weightBytes, expertBytes = estimateGGUFWeightBreakdownWith(path, quant, false, opts.seams)
+		var expertBytes, native int64
+		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, false, opts.NativeExperts, opts.seams)
+		expertBytes -= native // the cache pins a copy of the re-packed experts only
 		if peak := buildDemandFor(nil, opts, f.weightBytes, expertBytes, true).HostBuildPeak; peak > 0 {
 			f.expertBytes = expertBytes
 			f.cudaBuildBytes = peak

@@ -97,7 +97,7 @@
       "forbid_goinfer": [
         "*"
       ],
-      "why": "internal/testassets resolves heavy test assets through testdata/assets.json, the one predicate for whether an asset is present. It imports no goinfer package and not testing, so a backend's tests can reach it without importing decoder."
+      "why": "internal/testassets resolves heavy test assets through testdata/assets.json, the one predicate for whether an asset is present, and writes the small synthetic fixtures more than one module's tests load. It imports no goinfer package and not testing, so a backend's tests can reach it without importing decoder."
     },
     {
       "name": "normact-leaf",
@@ -1165,6 +1165,7 @@
       "backend/cuda/internal/fitdecide",
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
+      "backend/cuda/internal/nativetab",
       "backend/cuda/internal/towers",
       "backend/cuda/internal/wpack",
       "decoder",
@@ -1873,6 +1874,7 @@
       "internal/runtime/modelload",
       "internal/runtime/program",
       "internal/runtime/sampling",
+      "internal/testassets",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
@@ -1890,6 +1892,7 @@
     "backend/cuda/kernels": [
       "backend/cuda/internal/gpudev",
       "backend/cuda/internal/launchgeom",
+      "backend/cuda/internal/nativetab",
       "backend/cuda/internal/wpack",
       "internal/runtime/hybridattn",
       "internal/runtime/inkling2",

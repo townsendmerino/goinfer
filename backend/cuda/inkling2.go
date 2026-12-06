@@ -74,10 +74,10 @@ type hostInkling2Phys struct {
 // inkling2Resident holds the model-level Inkling 2 pipelines, scratch, physical-layer device weights, and static visit
 // schedule on cudaResident.
 type inkling2Resident struct {
-	pUnitRMS, pRep3, pAdd2, pCopy, pZero Pipeline
-	pDepthMix, pControl, pClipScale      Pipeline
-	pConvStep, pKVStore, pAttend         Pipeline
-	pSituQuant, pW8MoE, pW8MoEWacc       Pipeline
+	pUnitRMS, pRep3, pAdd2, pCopy, pZero     Pipeline
+	pDepthMix, pControl, pClipScale          Pipeline
+	pConvStep, pKVStore, pAttend             Pipeline
+	pSituQuant, pSituF32, pW8MoE, pW8MoEWacc Pipeline
 
 	params         *inkling2Params
 	outputResQuery Buffer
@@ -250,9 +250,12 @@ func planInk2NarrowWeight(w *linalg.WeightMat) (hostW, error) {
 	return planWeight(w)
 }
 
-func planInk2ExpertStack(ws []*linalg.WeightMat, planOnly bool) (hostW, error) {
+func planInk2ExpertStack(ws []*linalg.WeightMat, planOnly bool, nE int) (hostW, error) {
 	if len(ws) == 0 {
 		return hostW{}, fmt.Errorf("cuda inkling2: empty expert stack")
+	}
+	if h, native, err := planNativeStack(ws, nE); native {
+		return h, err
 	}
 	if planOnly {
 		var out hostW
@@ -345,14 +348,16 @@ func (s *buildState) planInkling2Layer(l int, hl *hlayer, seen []bool, planExper
 		downMats = append(downMats, &lw.Experts[e].Down)
 	}
 	var err error
-	if hl.expGU, err = planInk2ExpertStack(guMats, planExperts); err != nil {
+	if hl.expGU, err = planInk2ExpertStack(guMats, planExperts, ip.nE); err != nil {
 		return decline(fmt.Errorf("layer %d (phys %d) expert gate/up: %w", l, vs.phys, err))
 	}
-	if hl.expDown, err = planInk2ExpertStack(downMats, planExperts); err != nil {
+	if hl.expDown, err = planInk2ExpertStack(downMats, planExperts, ip.nE); err != nil {
 		return decline(fmt.Errorf("layer %d (phys %d) expert down: %w", l, vs.phys, err))
 	}
-	if hl.expGU.kind != hl.expDown.kind || (hl.expGU.kind != "int4" && hl.expGU.kind != "int8") {
-		return decline(fmt.Errorf("layer %d (phys %d): expert kinds %q/%q not matching int4 or int8", l, vs.phys, hl.expGU.kind, hl.expDown.kind))
+	for _, st := range []*hostW{&hl.expGU, &hl.expDown} {
+		if !st.native && st.kind != "int4" && st.kind != "int8" {
+			return decline(fmt.Errorf("layer %d (phys %d): expert kind %q is not int4, int8 or a native GGUF kind", l, vs.phys, st.kind))
+		}
 	}
 	if len(hp.routerBias) == 0 {
 		hp.routerBias = make([]float32, ip.nE)
@@ -380,7 +385,7 @@ func (r *cudaResident) loadInkling2Kernels(p *inkling2Params) error {
 		{&ik.pUnitRMS, "ink2_unit_rms_rows"}, {&ik.pRep3, "ink2_rep3"}, {&ik.pAdd2, "ink2_add2"},
 		{&ik.pCopy, "ink2_copy"}, {&ik.pZero, "ink2_zero"}, {&ik.pDepthMix, "ink2_depth_mix"},
 		{&ik.pControl, "ink2_control"}, {&ik.pClipScale, "ink2_clip_scale"}, {&ik.pConvStep, "ink2_conv_step"},
-		{&ik.pKVStore, "ink2_kv_store"}, {&ik.pAttend, "ink2_attend"}, {&ik.pSituQuant, "ink2_situ_quant"},
+		{&ik.pKVStore, "ink2_kv_store"}, {&ik.pAttend, "ink2_attend"}, {&ik.pSituQuant, "ink2_situ_quant"}, {&ik.pSituF32, "ink2_situ_f32"},
 		{&ik.pW8MoE, "ink2_w8a8_moe"}, {&ik.pW8MoEWacc, "ink2_w8a8_moe_wacc"},
 	} {
 		if *f.dst, err = r.dev.NewComputePipeline(mod, f.name); err != nil {
@@ -736,47 +741,62 @@ func (r *cudaResident) inkling2Experts(owner *cudaLayer) error {
 	if owner.expCache != nil {
 		idx = r.slotIdx
 	}
-	w8 := owner.expGU.kind == "int8"
+	wGU, wDn := &owner.expGU, &owner.expDown
 	for j := range p.topK {
 		if owner.expCache != nil {
 			if e := r.waitMiss(j); e != nil {
 				return e
 			}
 		}
-		if w8 {
-			if e := r.launch(ik.pW8MoE, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(owner.expGU.W), Arg(r.mq), Arg(owner.expGU.ws), Arg(r.mSc),
+		// gate‖up into moeGU, f32.
+		var e error
+		switch {
+		case wGU.native:
+			e = r.launchNativeExperts(wGU, ik.ffIn, r.moeGU, idx, j, false)
+		case wGU.kind == "int8":
+			e = r.launch(ik.pW8MoE, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+				Arg(wGU.W), Arg(r.mq), Arg(wGU.ws), Arg(r.mSc),
 				Arg(idx), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(gu)),
-				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(H/4)), Arg(r.moeGU)); e != nil {
+				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(H/4)), Arg(r.moeGU))
+		default:
+			e = r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+				Arg(wGU.W), Arg(r.mq), Arg(wGU.ws16), Arg(r.mSc),
+				Arg(idx), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(gu)),
+				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(H/8)), gpu.ArgValue(int32(H/32)), Arg(r.moeGU))
+		}
+		if e != nil {
+			return e
+		}
+		// SITU, then the down projection accumulated into ff with the routing weight: f32 in place for native down experts,
+		// int8 for the int4/int8 GEMVs.
+		if wDn.native {
+			if e := r.launch(ik.pSituF32, g1cfg(p.moeInter, 256), Arg(r.moeGU), Arg(r.moeGU.At(p.moeInter*4)), Arg(r.moeGU),
+				gpu.ArgValue(int32(p.moeInter)), gpu.ArgValue(p.situBeta), gpu.ArgValue(p.situUp)); e != nil {
 				return e
 			}
-		} else {
-			if e := r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(owner.expGU.W), Arg(r.mq), Arg(owner.expGU.ws16), Arg(r.mSc),
-				Arg(idx), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(gu)),
-				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(H/8)), gpu.ArgValue(int32(H/32)), Arg(r.moeGU)); e != nil {
+			if e := r.launchNativeExperts(wDn, r.moeGU, ik.ff, idx, j, true); e != nil {
 				return e
 			}
+			continue
 		}
 		if e := r.launch(ik.pSituQuant, onecfg(256, 0), Arg(r.moeGU), Arg(r.moeGU.At(p.moeInter*4)),
 			Arg(r.moeQ), Arg(r.moeSc), gpu.ArgValue(int32(p.moeInter)),
 			gpu.ArgValue(p.situBeta), gpu.ArgValue(p.situUp)); e != nil {
 			return e
 		}
-		if w8 {
-			if e := r.launch(ik.pW8MoEWacc, LaunchConfig{GridX: uint32((H + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(owner.expDown.W), Arg(r.moeQ), Arg(owner.expDown.ws), Arg(r.moeSc),
+		if wDn.kind == "int8" {
+			e = r.launch(ik.pW8MoEWacc, LaunchConfig{GridX: uint32((H + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+				Arg(wDn.W), Arg(r.moeQ), Arg(wDn.ws), Arg(r.moeSc),
 				Arg(idx), Arg(r.rWgt), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(H)),
-				gpu.ArgValue(int32(H)), gpu.ArgValue(int32(p.moeInter/4)), Arg(ik.ff)); e != nil {
-				return e
-			}
+				gpu.ArgValue(int32(H)), gpu.ArgValue(int32(p.moeInter/4)), Arg(ik.ff))
 		} else {
-			if e := r.launch(r.fMoEWacc, LaunchConfig{GridX: uint32((H + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(owner.expDown.W), Arg(r.moeQ), Arg(owner.expDown.ws16), Arg(r.moeSc),
+			e = r.launch(r.fMoEWacc, LaunchConfig{GridX: uint32((H + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+				Arg(wDn.W), Arg(r.moeQ), Arg(wDn.ws16), Arg(r.moeSc),
 				Arg(idx), Arg(r.rWgt), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(H)),
-				gpu.ArgValue(int32(H)), gpu.ArgValue(int32(p.moeInter/8)), gpu.ArgValue(int32((p.moeInter+31)/32)), Arg(ik.ff)); e != nil {
-				return e
-			}
+				gpu.ArgValue(int32(H)), gpu.ArgValue(int32(p.moeInter/8)), gpu.ArgValue(int32((p.moeInter+31)/32)), Arg(ik.ff))
+		}
+		if e != nil {
+			return e
 		}
 	}
 	return nil
