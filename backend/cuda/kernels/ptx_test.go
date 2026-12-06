@@ -64,6 +64,7 @@ var (
 	mlaPTX                   = readPTX("mla")
 	moePTX                   = readPTX("moe")
 	inkling2PTX              = readPTX("inkling2")
+	nativeMoEPTX             = readPTX("native_moe")
 	inkling2KV16PTX          = readPTX("inkling2_kv16")
 	prefillBatchedCapPTX     = readPTX("prefill_batched_cap")
 	prefillBatchedKV16CapPTX = readPTX("prefill_batched_kv16_cap")
