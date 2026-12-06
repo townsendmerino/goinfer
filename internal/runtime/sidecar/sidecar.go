@@ -10,12 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -132,7 +132,7 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 	SweepTempGIW(ops, out)
 	tmp := TempGIWPath(out)
 	t0 := time.Now()
-	f, err := os.Create(tmp)
+	f, err := createTempGIW(tmp)
 	if err != nil {
 		return ph, fmt.Errorf("create %s: %w", tmp, err)
 	}
@@ -217,7 +217,7 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 	SweepTempGIW(ops, out)
 	tmp := TempGIWPath(out)
 	t0 := time.Now()
-	f, err := os.Create(tmp)
+	f, err := createTempGIW(tmp)
 	if err != nil {
 		return ph, fmt.Errorf("create %s: %w", tmp, err)
 	}
@@ -649,22 +649,30 @@ func sidecarQuantLabel(q string) string {
 	return q
 }
 
-// tempSeq numbers this process's temp bundles, so two builds in one process never share a name either.
-var tempSeq atomic.Int64
-
-// tempInfix marks a temp bundle: TempGIWPath's name is <out without .giw>.<pid>-<seq>.tmp.giw.
+// tempInfix marks a temp bundle: TempGIWPath's name is <out without .giw>.<pid>-<random hex>.tmp.giw.
 const tempInfix = ".tmp.giw"
 
-// TempGIWPath is a temp name for a build of out that no other build shares, this process's or another's: a shared
-// name let one build truncate the file another was writing and the other then write into a published bundle. It ends
-// in ".giw" because the self-check loads it through the bundle loader, which keys on that suffix.
+// TempGIWPath is a fresh temp name for a build of out. The random part keeps two builds apart even when they share a pid
+// (containers on one model volume, each server pid 1); the pid is only for SweepTempGIW. It ends in ".giw" because the
+// self-check loads it through the bundle loader, which keys on that suffix. Open it with createTempGIW.
 func TempGIWPath(out string) string {
-	return fmt.Sprintf("%s.%d-%d%s", strings.TrimSuffix(out, ".giw"), os.Getpid(), tempSeq.Add(1), tempInfix)
+	return tempGIWPath(out, os.Getpid())
 }
 
-// SweepTempGIW removes the temp bundles of out that no running process is writing: those whose name carries the pid of
-// a process that has exited, and the fixed-name temp an earlier version wrote. A killed build leaves its temp behind,
-// and a unique name is not overwritten by the next build.
+func tempGIWPath(out string, pid int) string {
+	return fmt.Sprintf("%s.%d-%016x%s", strings.TrimSuffix(out, ".giw"), pid, rand.Uint64(), tempInfix)
+}
+
+// createTempGIW creates path for writing, with os.Create's mode, and fails if it exists: a name another build already
+// holds is never truncated under it.
+func createTempGIW(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o666)
+}
+
+// SweepTempGIW removes the temp bundles of out whose name carries the pid of a process that has exited here, and the
+// fixed-name temp an earlier version wrote: a killed build leaves its temp behind. It sees only this host's PID
+// namespace, so a live build in another container or on another host looks exited; its temp is removed and that build
+// then fails at publish, with nothing published from it.
 func SweepTempGIW(ops Ops, out string) {
 	dir, stem := filepath.Dir(out), filepath.Base(strings.TrimSuffix(out, ".giw"))
 	entries, err := os.ReadDir(dir)
@@ -689,19 +697,19 @@ func orphanedTemp(name, stem string) bool {
 	if mid, ok = strings.CutSuffix(mid, tempInfix); !ok {
 		return false
 	}
-	pidStr, seq, ok := strings.Cut(mid, "-")
+	pidStr, tag, ok := strings.Cut(mid, "-")
 	if !ok {
 		return false
 	}
 	pid, err := strconv.Atoi(pidStr)
-	if _, serr := strconv.Atoi(seq); err != nil || serr != nil {
+	if _, terr := strconv.ParseUint(tag, 16, 64); err != nil || terr != nil {
 		return false
 	}
 	return !processRunning(pid)
 }
 
-// processRunning reports whether pid names a running process. An error other than "finished" (a process of another
-// user) counts as running, so a temp is never removed from under a live build.
+// processRunning reports whether pid names a running process in this PID namespace. An error other than "finished" (a
+// process of another user) counts as running.
 func processRunning(pid int) bool {
 	if pid <= 0 {
 		return false

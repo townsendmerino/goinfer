@@ -3,6 +3,7 @@ package sidecar
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"io"
 	"os"
@@ -215,11 +216,11 @@ func TestTranscodeDir_concurrentBuildsDoNotShareATempFile(t *testing.T) {
 func TestSweepTempGIW(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "m.int4.v18.giw")
-	dead := filepath.Join(dir, "m.int4.v18.2147483646-1.tmp.giw") // no such pid
+	dead := filepath.Join(dir, "m.int4.v18.2147483646-9e3779b97f4a7c15.tmp.giw") // no such pid
 	legacy := filepath.Join(dir, "m.int4.v18.tmp.giw")
 	live := TempGIWPath(out)
 	other := filepath.Join(dir, "m.int4.v18.extra.giw")
-	otherTmp := filepath.Join(dir, "n.int4.v18.1-1.tmp.giw")
+	otherTmp := filepath.Join(dir, "n.int4.v18.1-9e3779b97f4a7c15.tmp.giw")
 	for _, p := range []string{dead, dead + ".verified", legacy, live, other, otherTmp} {
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
@@ -231,5 +232,36 @@ func TestSweepTempGIW(t *testing.T) {
 		if got := err == nil; got != want {
 			t.Errorf("%s: present %v, want %v", filepath.Base(p), got, want)
 		}
+	}
+}
+
+// Two servers in separate containers on one model volume commonly share a pid, so a temp name unique only by pid and
+// sequence would collide; the random part keeps them apart, and opening a name that exists fails instead of truncating.
+func TestTempGIWPath_uniqueAcrossEqualPids(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "m.int4.v18.giw")
+	a, b := tempGIWPath(out, 1), tempGIWPath(out, 1)
+	if a == b {
+		t.Fatalf("two temp names for pid 1 are both %s", filepath.Base(a))
+	}
+	if dead := filepath.Base(tempGIWPath(out, 2147483646)); !orphanedTemp(dead, "m.int4.v18") {
+		t.Errorf("SweepTempGIW does not read the exited pid back from %s", dead)
+	}
+	f, err := createTempGIW(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("first build"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if g, err := createTempGIW(a); !errors.Is(err, os.ErrExist) {
+		if g != nil {
+			g.Close()
+		}
+		t.Fatalf("opening an existing temp: err %v, want os.ErrExist", err)
+	}
+	if got, _ := os.ReadFile(a); string(got) != "first build" {
+		t.Errorf("existing temp now holds %q, want it untouched", got)
 	}
 }
