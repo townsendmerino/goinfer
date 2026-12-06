@@ -161,9 +161,14 @@ func buildGraniteWeights(cfg *config.Config, arch *darch.Architecture, st *embed
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, "lm_head.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	dInner := g.NHeads * g.HeadDim
@@ -278,9 +283,14 @@ func buildNemotronWeights(cfg *config.Config, arch *darch.Architecture, st *embe
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, "lm_head.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	dInner := np.NHeads * np.HeadDim
@@ -424,9 +434,14 @@ func buildPhi3Weights(cfg *config.Config, arch *darch.Architecture, st *embed.Sa
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, "lm_head.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	loadLayer := func(i int) error {
@@ -496,9 +511,14 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *embed.
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, s.LMHead, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, s.LMHead, func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	loadLayer := func(i int) error {
@@ -576,9 +596,14 @@ func buildSpark25Weights(cfg *config.Config, arch *darch.Architecture, st *embed
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, "lm_head.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	loadLayer := func(i int) error {
@@ -656,9 +681,14 @@ func buildLlama4Weights(cfg *config.Config, arch *darch.Architecture, st *embed.
 		return nil, err
 	}
 	arch.TiedLMHead = true
-	if head, herr := loadEmbedTable(st, "lm_head.weight", vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); herr == nil {
-		w.LMHead = head
-		arch.TiedLMHead = false
+	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
+	})
+	if herr != nil {
+		return nil, herr
+	}
+	if untied {
+		w.LMHead, arch.TiedLMHead = head, false
 	}
 
 	loadLayer := func(i int) error {
