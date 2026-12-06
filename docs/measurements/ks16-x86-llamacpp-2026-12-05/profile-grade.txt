@@ -1,0 +1,18 @@
+0.5B       512 plain   0.737 trace/plain 1.012 scale 1.011 idle of 16  33% unlisted idle 1.8% own swap 0,[783, 0]
+     bounds s: attention 0.05 (7%) activation 0.10 (13%) quantize 0.01 (1%) rope+norm+residual+other 0.07 (9%) | all 0.24: ceiling 0.50 s vs llama.cpp 0.5526 = 1.10x, llama.cpp all CPU-s 8.8 (now 0.75)
+     named (>=10%): ['activation 13%'] | CPU-s per pass: matmul 8.9 attn 1.9 all 11.8
+0.5B      3900 plain   9.762 trace/plain 0.997 scale 1.010 idle of 16  22% unlisted idle 4.9% own swap 0,[771, 0]
+     bounds s: attention 0.87 (9%) activation 0.63 (6%) quantize 0.00 (0%) rope+norm+residual+other 0.48 (5%) | all 2.00: ceiling 7.76 s vs llama.cpp 5.1021 = 0.66x, llama.cpp all CPU-s 81.6 (now 0.52)
+     named (>=10%): [] | CPU-s per pass: matmul 68.0 attn 77.7 all 152.2
+1.5B       512 plain   1.795 trace/plain 1.001 scale 1.018 idle of 16  26% unlisted idle 2.7% own swap 0,[1554, 0]
+     bounds s: attention 0.09 (5%) activation 0.18 (10%) quantize 0.01 (1%) rope+norm+residual+other 0.11 (6%) | all 0.43: ceiling 1.37 s vs llama.cpp 1.1667 = 0.85x, llama.cpp all CPU-s 18.7 (now 0.65)
+     named (>=10%): ['activation 10%'] | CPU-s per pass: matmul 31.7 attn 2.4 all 35.9
+1.5B      3900 plain  19.238 trace/plain 1.004 scale 1.016 idle of 16  24% unlisted idle 4.4% own swap 0,[1714, 0]
+     bounds s: attention 2.15 (11%) activation 1.33 (7%) quantize 0.00 (0%) rope+norm+residual+other 0.93 (5%) | all 4.47: ceiling 14.77 s vs llama.cpp 10.4362 = 0.71x, llama.cpp all CPU-s 167.0 (now 0.54)
+     named (>=10%): [] | CPU-s per pass: matmul 247.2 attn 90.0 all 350.9
+phi3-mini  512 plain   4.311 trace/plain 1.046 scale 1.024 idle of 16  22% unlisted idle 13.0% own swap 0,[3182, 0]
+     bounds s: attention 0.10 (2%) activation 0.21 (5%) quantize 0.03 (1%) rope+norm+residual+other 0.35 (8%) | all 0.76: ceiling 3.55 s vs llama.cpp 2.7862 = 0.78x, llama.cpp all CPU-s 44.6 (now 0.65)
+     named (>=10%): [] | CPU-s per pass: matmul 89.0 attn 7.5 all 99.0
+phi3-mini 3900 plain  47.348 trace/plain 1.019 scale 1.012 idle of 16  16% unlisted idle 12.1% own swap 0,[0, 0]
+     bounds s: attention 0.77 (2%) activation 1.42 (3%) quantize 0.00 (0%) rope+norm+residual+other 3.63 (8%) | all 6.00: ceiling 41.35 s vs llama.cpp 24.5338 = 0.59x, llama.cpp all CPU-s 392.5 (now 0.52)
+     named (>=10%): [] | CPU-s per pass: matmul 703.2 attn 272.8 all 994.0
