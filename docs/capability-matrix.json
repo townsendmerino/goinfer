@@ -884,7 +884,7 @@
     "loaders": "safetensors",
     "modality": "text (+ vision tower)",
     "gpu_residency_eligible": true,
-    "parity": "full-oracle 100.0%/0.99946"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "qwen3",
