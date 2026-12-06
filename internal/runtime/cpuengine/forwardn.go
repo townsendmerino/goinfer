@@ -477,13 +477,7 @@ func (a *kvAttend) softmaxTreeRow(qhead, gi, pos int, rowS []float32) {
 // write is a disjoint qhead*hd slice. mm is the f32 Matmul to use (package-level MatmulBT on the serial arm, the worker's own
 // serial Workspace on the head-parallel arm); it is unused on the acc64 path.
 func (a *kvAttend) oneHead(qhead int, ws *HeadWorkerScratch, mm func(a, b, dst []float32, M, K, N int)) {
-	var fs *fusedScratch
-	if a.fusedOK {
-		fs = ws.Fused
-	}
-	K, hd, qDim, nKeys := a.K, a.hd, a.qDim, a.nKeys
-	kvh := qhead / a.group
-	qh, scores, ch, avAcc := ws.QH, ws.Scores, ws.CH, ws.AvAcc
+	K, hd, nKeys := a.K, a.hd, a.nKeys
 	// Walk the query rows in tiles. Every step below is row-wise, so splitting rows splits independent outputs, which is what
 	// bit-identity permits. No key-dimension split happens here and none may: it would re-associate the softmax denominator and the AV
 	// fold, exactly what acc64 exists to prevent. The point is memory: scores is tile*nKeys, not K*nKeys, so a worker slot stops
@@ -494,85 +488,99 @@ func (a *kvAttend) oneHead(qhead int, ws *HeadWorkerScratch, mm func(a, b, dst [
 	// count panicked a warm windowed session.
 	tile := AttendTileForK(a.cache.Knobs, ws, K, nKeys, hd)
 	for t0 := 0; t0 < K; t0 += tile {
-		kt := min(tile, K-t0)
-		for i := range kt { // gather this tile's Q_head [kt,hd]
-			b := (t0+i)*qDim + qhead*hd
-			copy(qh[i*hd:i*hd+hd], a.q[b:b+hd])
-		}
-		// The fused schedule, when enabled and applicable, replaces the whole QKᵀ/softmax/scores·V sequence for this tile and keeps the
-		// score block resident instead of materializing kt x nKeys (fusedattn.go). It declines, and falls through, for acc64 (whose
-		// bit-identity it would break) and for tree attention (whose per-(row,column) mask is not the contiguous [lo,hi] bound it handles).
-		if fs != nil {
-			for i := range kt {
-				gi := t0 + i
-				pos := a.startPos + gi
-				fs.lo[i] = a.ap.Start(pos) - a.base
-				fs.hi[i] = a.cache.attendHi(pos) - a.base
-			}
-			if attendTileFused(mm, qh[:kt*hd], ws.KH[:nKeys*hd], fs.vBlk, ch[:kt*hd],
-				fs.sBlk, fs.tmp, fs.acc, fs.mRun, fs.lRun,
-				kt, hd, nKeys, a.scale, fs.lo[:kt], fs.hi[:kt]) {
-				for i := range kt { // scatter this tile's ctx_head into ctx[K,qDim]
-					b := (t0+i)*qDim + qhead*hd
-					copy(a.ctx[b:b+hd], ch[i*hd:i*hd+hd])
-				}
-				continue
-			}
-		}
-		// QKᵀ: scores[kt,nKeys] = Q_head[kt,hd] · K_head[nKeys,hd]ᵀ. Acc64 reads keys directly (row stride kvDim, element stride 1),
-		// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
-		// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
-		// (TestAttendStrided_matchesGatherReference checks it at this stride).
-		if a.f16 {
-			attn.MatmulQKAcc64F16(qh[:kt*hd], a.keysH, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
-		} else if a.useAcc64 {
-			attn.MatmulQKAcc64(qh[:kt*hd], a.keys, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
-		} else {
-			mm(qh[:kt*hd], ws.KH[:nKeys*hd], scores[:kt*nKeys], kt, hd, nKeys)
-		}
-		// Scaled, masked softmax per query row; zero the out-of-range entries
-		// so they contribute nothing to the scores·V Matmul below.
+		a.oneHeadTile(qhead, t0, min(tile, K-t0), ws, ws, mm)
+	}
+}
+
+// oneHeadTile computes query rows [t0, t0+kt) of qhead into ctx, reading gathered KV from kvWS (which may be shared
+// read-only across workers) and using ws for per-worker scratch.
+func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, mm func(a, b, dst []float32, M, K, N int)) {
+	var fs *fusedScratch
+	var vBlk []float32
+	if a.fusedOK && ws.Fused != nil && kvWS.Fused != nil {
+		fs = ws.Fused
+		vBlk = kvWS.Fused.vBlk
+	}
+	hd, qDim, nKeys := a.hd, a.qDim, a.nKeys
+	kvh := qhead / a.group
+	qh, scores, ch, avAcc := ws.QH, ws.Scores, ws.CH, ws.AvAcc
+	for i := range kt { // gather this tile's Q_head [kt,hd]
+		b := (t0+i)*qDim + qhead*hd
+		copy(qh[i*hd:i*hd+hd], a.q[b:b+hd])
+	}
+	// The fused schedule, when enabled and applicable, replaces the whole QKᵀ/softmax/scores·V sequence for this tile and keeps the
+	// score block resident instead of materializing kt x nKeys (fusedattn.go). It declines, and falls through, for acc64 (whose
+	// bit-identity it would break) and for tree attention (whose per-(row,column) mask is not the contiguous [lo,hi] bound it handles).
+	if fs != nil {
 		for i := range kt {
-			gi := t0 + i // global row: positions and masks are indexed by it, buffers by i
+			gi := t0 + i
 			pos := a.startPos + gi
-			if a.cache.TreeRowPos != nil {
-				pos = a.cache.TreeRowPos[gi]
-			}
-			rowS := scores[i*nKeys : i*nKeys+nKeys]
-			if a.cache.TreeMask != nil {
-				a.softmaxTreeRow(qhead, gi, pos, rowS)
-				continue
-			}
-			loP, hiP := a.attendRange(pos)
-			a.softmaxRow(qhead, rowS, loP, hiP)
+			fs.lo[i] = a.ap.Start(pos) - a.base
+			fs.hi[i] = a.cache.attendHi(pos) - a.base
 		}
-		// scores·V: ctx_head[kt,hd] = scores[kt,nKeys] · V_head[nKeys,hd]. Acc64 reads vals directly, "as if transposed" (row stride 1,
-		// element stride kvDim), skipping a vt gather and transpose. MatmulAVAcc64 reads V rows contiguously (keys-outer, dims-inner) into
-		// hd independent f64 accumulators; each dim's accumulator sees the same key-ascending adds as the strided walk, so it is
-		// bit-identical.
-		//
-		// A one-row tile (every K=1 decode) writes this head's context straight into ctx: MatmulAVAcc64 overwrites its destination and the
-		// head's hd floats at ctx[t0*qDim+qhead*hd] are contiguous, so the scratch `ch` and the scatter copy are dead work. A multi-row
-		// tile's [kt,hd] result is not contiguous in ctx (row stride qDim) and keeps the scatter.
-		direct := a.useAcc64 && kt == 1
-		if direct && a.f16 {
-			b := t0*qDim + qhead*hd
-			attn.MatmulAVAcc64F16(scores[:nKeys], a.valsH, a.ctx[b:b+hd], avAcc, 1, nKeys, hd, kvh*hd, a.rs)
-		} else if direct {
-			b := t0*qDim + qhead*hd
-			attn.MatmulAVAcc64(scores[:nKeys], a.vals, a.ctx[b:b+hd], avAcc, 1, nKeys, hd, kvh*hd, a.rs)
-		} else if a.f16 {
-			attn.MatmulAVAcc64F16(scores[:kt*nKeys], a.valsH, ch[:kt*hd], avAcc, kt, nKeys, hd, kvh*hd, a.rs)
-		} else if a.useAcc64 {
-			attn.MatmulAVAcc64(scores[:kt*nKeys], a.vals, ch[:kt*hd], avAcc, kt, nKeys, hd, kvh*hd, a.rs)
-		} else {
-			mm(scores[:kt*nKeys], ws.VT[:hd*nKeys], ch[:kt*hd], kt, nKeys, hd)
-		}
-		if !direct {
+		if attendTileFused(mm, qh[:kt*hd], kvWS.KH[:nKeys*hd], vBlk, ch[:kt*hd],
+			fs.sBlk, fs.tmp, fs.acc, fs.mRun, fs.lRun,
+			kt, hd, nKeys, a.scale, fs.lo[:kt], fs.hi[:kt]) {
 			for i := range kt { // scatter this tile's ctx_head into ctx[K,qDim]
 				b := (t0+i)*qDim + qhead*hd
 				copy(a.ctx[b:b+hd], ch[i*hd:i*hd+hd])
 			}
+			return
+		}
+	}
+	// QKᵀ: scores[kt,nKeys] = Q_head[kt,hd] · K_head[nKeys,hd]ᵀ. Acc64 reads keys directly (row stride kvDim, element stride 1),
+	// skipping the kh gather. MatmulQKAcc64 interleaves 8 keys' dot products as concurrent f64 accumulator chains to hide FMA latency;
+	// each key's own d-order fold is unchanged, so the result is bit-identical to the plain strided reduction
+	// (TestAttendStrided_matchesGatherReference checks it at this stride).
+	if a.f16 {
+		attn.MatmulQKAcc64F16(qh[:kt*hd], a.keysH, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
+	} else if a.useAcc64 {
+		attn.MatmulQKAcc64(qh[:kt*hd], a.keys, scores[:kt*nKeys], kt, hd, nKeys, kvh*hd, a.rs)
+	} else {
+		mm(qh[:kt*hd], kvWS.KH[:nKeys*hd], scores[:kt*nKeys], kt, hd, nKeys)
+	}
+	// Scaled, masked softmax per query row; zero the out-of-range entries
+	// so they contribute nothing to the scores·V Matmul below.
+	for i := range kt {
+		gi := t0 + i // global row: positions and masks are indexed by it, buffers by i
+		pos := a.startPos + gi
+		if a.cache.TreeRowPos != nil {
+			pos = a.cache.TreeRowPos[gi]
+		}
+		rowS := scores[i*nKeys : i*nKeys+nKeys]
+		if a.cache.TreeMask != nil {
+			a.softmaxTreeRow(qhead, gi, pos, rowS)
+			continue
+		}
+		loP, hiP := a.attendRange(pos)
+		a.softmaxRow(qhead, rowS, loP, hiP)
+	}
+	// scores·V: ctx_head[kt,hd] = scores[kt,nKeys] · V_head[nKeys,hd]. Acc64 reads vals directly, "as if transposed" (row stride 1,
+	// element stride kvDim), skipping a vt gather and transpose. MatmulAVAcc64 reads V rows contiguously (keys-outer, dims-inner) into
+	// hd independent f64 accumulators; each dim's accumulator sees the same key-ascending adds as the strided walk, so it is
+	// bit-identical.
+	//
+	// A one-row tile (every K=1 decode) writes this head's context straight into ctx: MatmulAVAcc64 overwrites its destination and the
+	// head's hd floats at ctx[t0*qDim+qhead*hd] are contiguous, so the scratch `ch` and the scatter copy are dead work. A multi-row
+	// tile's [kt,hd] result is not contiguous in ctx (row stride qDim) and keeps the scatter.
+	direct := a.useAcc64 && kt == 1
+	if direct && a.f16 {
+		b := t0*qDim + qhead*hd
+		attn.MatmulAVAcc64F16(scores[:nKeys], a.valsH, a.ctx[b:b+hd], avAcc, 1, nKeys, hd, kvh*hd, a.rs)
+	} else if direct {
+		b := t0*qDim + qhead*hd
+		attn.MatmulAVAcc64(scores[:nKeys], a.vals, a.ctx[b:b+hd], avAcc, 1, nKeys, hd, kvh*hd, a.rs)
+	} else if a.f16 {
+		attn.MatmulAVAcc64F16(scores[:kt*nKeys], a.valsH, ch[:kt*hd], avAcc, kt, nKeys, hd, kvh*hd, a.rs)
+	} else if a.useAcc64 {
+		attn.MatmulAVAcc64(scores[:kt*nKeys], a.vals, ch[:kt*hd], avAcc, kt, nKeys, hd, kvh*hd, a.rs)
+	} else {
+		mm(scores[:kt*nKeys], kvWS.VT[:hd*nKeys], ch[:kt*hd], kt, nKeys, hd)
+	}
+	if !direct {
+		for i := range kt { // scatter this tile's ctx_head into ctx[K,qDim]
+			b := (t0+i)*qDim + qhead*hd
+			copy(a.ctx[b:b+hd], ch[i*hd:i*hd+hd])
 		}
 	}
 }
@@ -712,6 +720,51 @@ func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
 	// assigned in contiguous runs so a worker walks whole kv groups and re-gathers only when kvh changes: at most nKV + workers
 	// gathers, not nH. MatmulBT already fans out over output columns internally; head-level fan-out is what parallelises the gather,
 	// the softmax and the scatter.
+	// When the pool has more workers than query heads (e.g. 16 workers on a 12-head model) and the prompt spans
+	// multiple query tiles, gather each KV head once into pool[kvh] and steal (qhead, tile) units across all
+	// workers in reverse tile order (largest causal tiles first). Zero extra memory, bit-identical per tile.
+	if len(pool) > nH && nKV <= len(pool) && a.K*a.nKeys >= attnHeadsParThreshold {
+		tile := AttendTileForK(a.cache.Knobs, &pool[0], a.K, a.nKeys, a.hd)
+		for w := 1; w < len(pool); w++ {
+			if tw := AttendTileForK(a.cache.Knobs, &pool[w], a.K, a.nKeys, a.hd); tw < tile {
+				tile = tw
+			}
+		}
+		if a.K > tile {
+			nTiles := (a.K + tile - 1) / tile
+			var gwg sync.WaitGroup
+			for kvh := 1; kvh < nKV; kvh++ {
+				gwg.Go(func() { a.gatherKV(&pool[kvh], kvh) })
+			}
+			a.gatherKV(&pool[0], 0)
+			gwg.Wait()
+
+			total := nH * nTiles
+			nWorkers := min(len(pool), total)
+			var next atomic.Int64
+			runWorker := func(w int) {
+				ws := &pool[w]
+				mm := ws.mmWS.MatmulBT
+				for {
+					idx := int(next.Add(1) - 1)
+					if idx >= total {
+						return
+					}
+					ti := nTiles - 1 - (idx / nH)
+					qhead := idx % nH
+					t0 := ti * tile
+					a.oneHeadTile(qhead, t0, min(tile, a.K-t0), &pool[qhead/group], ws, mm)
+				}
+			}
+			var wg sync.WaitGroup
+			for w := 1; w < nWorkers; w++ {
+				wg.Go(func() { runWorker(w) })
+			}
+			runWorker(0)
+			wg.Wait()
+			return
+		}
+	}
 	workers := 1
 	if len(pool) > 1 && nH > 1 && a.K*a.nKeys >= attnHeadsParThreshold {
 		workers = min(len(pool), nH)
