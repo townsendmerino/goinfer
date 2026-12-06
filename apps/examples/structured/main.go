@@ -37,7 +37,7 @@ func main() {
 	defer m.Close()
 	tok, err := tokenizer.LoadGGUF(path)
 	check(err, "tokenizer")
-	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: tok.ChatTemplate(), HasToken: tok.Has})
+	tmpl, err := chat.DetectFor(tok)
 	check(err, "chat template")
 
 	ask := "Extract the person as a JSON object with name, age and langs.\n\n" + text

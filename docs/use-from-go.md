@@ -67,29 +67,30 @@ than the reference tokenizer would produce, and the example says so rather than 
 	}
 ```
 
-**Why `chat.Detect` comes before encoding.** `Model.Generate` is a raw completion primitive: it
+**Why `chat.DetectFor` comes before encoding.** `Model.Generate` is a raw completion primitive: it
 continues whatever token sequence it is given, and it has no idea of chat turns. An instruct
 model was trained on its own template (special tokens around each turn), and fed a bare
-question it tends to repeat itself instead of answering. `chat.Detect` reads the template the
-checkpoint ships and returns a renderer for it. When it does not recognize the template
-(`chat.ErrUnknownTemplate`), the example falls back to the raw prompt. A rendered template
-already carries the model's own beginning-of-sequence marker, so only the fallback asks the
-tokenizer to add one:
+question it tends to repeat itself instead of answering. `chat.DetectFor` reads the template the
+checkpoint ships, returns a renderer for it, and prepares the tokenizer for it, so
+`EncodeSegments` of its `RenderSegments` gives the token ids goinfer's server gives: the
+template's markers become their control tokens, and text in the prompt cannot forge one. (To use
+a template you name, such as `chat.GlmOCR()`, call its `PrepareTokenizer` once instead.) When it
+does not recognize the template (`chat.ErrUnknownTemplate`), the example falls back to the raw
+prompt. A rendered template already carries the model's own beginning-of-sequence marker, so only
+the fallback asks the tokenizer to add one:
 
 ```go
-// buildPrompt renders the checkpoint's own chat template when Detect recognizes it (ErrUnknownTemplate
-// means fall back to the raw prompt) and encodes it. A rendered template already carries the family's
-// own BOS marker (Template.Render's contract, chat/chat.go:Template.Render); addBOS=true would double it on
-// Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to
-// prepend one.
+// buildPrompt renders the checkpoint's own chat template when DetectFor recognizes it (ErrUnknownTemplate
+// means fall back to the raw prompt) and encodes it as goinfer's server does: the template's markers as
+// special segments, the prompt as content, so text in the prompt cannot forge a marker. A rendered template
+// already carries the family's own BOS marker (chat/chat.go:Template.Render); addBOS=true would double it on
+// Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to prepend one.
 func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, error) {
-	text := prompt
-	rendered := false
-	if tmpl, terr := chat.Detect(chat.Meta{ChatTemplate: tok.ChatTemplate(), HasToken: tok.Has}); terr == nil {
-		text = tmpl.Render("", []chat.Turn{{Role: "user", Content: prompt}})
-		rendered = true
+	tmpl, err := chat.DetectFor(tok)
+	if err != nil {
+		return tok.Encode(prompt, true)
 	}
-	return tok.Encode(text, !rendered)
+	return tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
 }
 ```
 
@@ -303,7 +304,7 @@ page uses from `decoder`, `tokenizer` and `chat`:
   `decoder.SamplingParams` and `decoder.Generation`;
 - the `tokenizer.Tokenizer` methods used here (`Encode`, `EncodeSegments`, `Decode`,
   `NewStream` and the `Stream`'s `Write` and `Flush`, `TokenText`, `TokenID`, `Has`, `Special`, `ChatTemplate`) and `tokenizer.LoadGGUF`;
-- `chat.Detect`, `chat.Meta`, `chat.ErrUnknownTemplate`, `chat.Template`'s `Render` and
+- `chat.Detect`, `chat.DetectFor`, `chat.Meta`, `chat.ErrUnknownTemplate`, `chat.Template`'s `Render`, `PrepareTokenizer` and
   `RenderSegments`, and the `chat.Turn` and `chat.Stops` types;
 - from `constrain`: `NewMasker`, the `Masker`'s `Process` and `StopWhenComplete`, `TokenBytes`
   and `SchemaFromStruct`.

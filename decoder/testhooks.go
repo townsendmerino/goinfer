@@ -19,6 +19,7 @@ import (
 	"github.com/townsendmerino/aikit/linalg"
 	"github.com/townsendmerino/goinfer/chat"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/codec"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
@@ -359,15 +360,15 @@ func DraftBlockCPUForTest(d BlockDrafterWeights, fused, blockIn [][]float32) ([]
 
 // LoadTokenizerForTest and EncodeChatForTest give a backend package the same chat-templated token ids the CPU acceptance
 // sweep used, so a GPU wall-clock number is comparable to it without re-implementing the template. The non-thinking suffix
-// in particular must match.
+// in particular must match. The prompt is encoded as the server encodes it (codec.Template, then codec.EncodePrompt).
 func LoadTokenizerForTest(dir string) (*tokenizer.Tokenizer, error) { return tokenizer.Load(dir) }
 
 func EncodeChatForTest(tk *tokenizer.Tokenizer, prompt string) ([]int, error) {
-	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	tmpl, err := codec.Template(tk)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := tk.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
+	ids, err := codec.EncodePrompt(tk, tmpl, "", []chat.Turn{{Role: "user", Content: prompt}}, nil)
 	if err != nil {
 		return nil, err
 	}

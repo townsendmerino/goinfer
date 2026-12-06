@@ -36,7 +36,7 @@ func main() {
 	defer m.Close()
 	tok, err := tokenizer.LoadGGUF(path)
 	check(err, "tokenizer")
-	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: tok.ChatTemplate(), HasToken: tok.Has})
+	tmpl, err := chat.DetectFor(tok)
 	check(err, "chat template")
 
 	ask := "Triage this support ticket. Return only a JSON object: category, urgent (true only for a deadline " +

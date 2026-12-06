@@ -62,6 +62,7 @@ tokenizer SpecialTokens
 
 # --- chat -----------------------------------------------------------------------------------
 chat Detect
+chat DetectFor
 chat Meta
 chat ErrUnknownTemplate
 chat Template
@@ -70,6 +71,7 @@ chat (*Template).Render
 chat (*Template).RenderSegments
 chat (*Template).ParseToolCalls
 chat (*Template).StopIDs
+chat (*Template).PrepareTokenizer
 chat ChatML
 chat Gemma3
 chat Gemma4

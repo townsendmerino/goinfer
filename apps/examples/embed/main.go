@@ -55,19 +55,17 @@ func main() {
 	fmt.Println()
 }
 
-// buildPrompt renders the checkpoint's own chat template when Detect recognizes it (ErrUnknownTemplate
-// means fall back to the raw prompt) and encodes it. A rendered template already carries the family's
-// own BOS marker (Template.Render's contract, chat/chat.go:Template.Render); addBOS=true would double it on
-// Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to
-// prepend one.
+// buildPrompt renders the checkpoint's own chat template when DetectFor recognizes it (ErrUnknownTemplate
+// means fall back to the raw prompt) and encodes it as goinfer's server does: the template's markers as
+// special segments, the prompt as content, so text in the prompt cannot forge a marker. A rendered template
+// already carries the family's own BOS marker (chat/chat.go:Template.Render); addBOS=true would double it on
+// Gemma/Llama-3/Mistral. Only the raw-text fallback needs the tokenizer to prepend one.
 func buildPrompt(tok *tokenizer.Tokenizer, prompt string) ([]int, error) {
-	text := prompt
-	rendered := false
-	if tmpl, terr := chat.Detect(chat.Meta{ChatTemplate: tok.ChatTemplate(), HasToken: tok.Has}); terr == nil {
-		text = tmpl.Render("", []chat.Turn{{Role: "user", Content: prompt}})
-		rendered = true
+	tmpl, err := chat.DetectFor(tok)
+	if err != nil {
+		return tok.Encode(prompt, true)
 	}
-	return tok.Encode(text, !rendered)
+	return tok.EncodeSegments(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: prompt}}), false)
 }
 
 func check(err error, what string) {
