@@ -487,30 +487,6 @@ func TestGPUProbe_probesAnUnquantizedLoad(t *testing.T) {
 	}
 }
 
-// A q4k disagreement is reported, never declined; every other quant's is declined.
-func TestGPUProbe_q4kOnlyReports(t *testing.T) {
-	for _, c := range []struct {
-		quant           string
-		mismatches, ran int
-		want            string
-	}{
-		{"q4k", 1, 1, SelfTestReported}, {"q4k", 0, 1, SelfTestPass}, {"q4k", 0, 0, SelfTestSkipped},
-		{"int4", 1, 1, SelfTestDeclined}, {"native", 1, 1, SelfTestDeclined}, {"int4", 0, 0, SelfTestSkipped},
-	} {
-		if got := probeStatus(c.quant, c.mismatches, c.ran); got != c.want {
-			t.Errorf("probeStatus(%s, %d mismatches, %d ran) = %s, want %s", c.quant, c.mismatches, c.ran, got, c.want)
-		}
-	}
-	var warns []string
-	testgate.SetForTest(t, &selfTestWarn, func(m string) { warns = append(warns, m) })
-	t.Cleanup(resetSelfTestCaches)
-	r := SelfTestResult{Backend: "fake-report", Quant: "q4k", Status: SelfTestReported, Mismatches: []string{"x"}}
-	RecordSelfTest(r)
-	if r.OK() || len(warns) != 1 || !strings.Contains(warns[0], "still used") {
-		t.Errorf("OK() = %v, warnings %q; want not OK and one warning that the backend is still used", r.OK(), warns)
-	}
-}
-
 // A probe that compares nothing says so at load, once per backend and quant.
 func TestGPUProbe_warnsWhenNothingWasChecked(t *testing.T) {
 	const name = "fake-probe-unchecked"

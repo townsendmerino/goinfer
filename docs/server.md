@@ -1263,7 +1263,7 @@ accumulator bug did exactly that in September, and surfaced only because one CI 
 (`dotI8`, `dotW4A8`, the activation quantizer, and the activation-sum centering of the W4A8 fold) against their portable references on a small fixed input, held to **the agreement aikit's own tests assert for each**
 (exact, or a relative 1e-5), in about a millisecond (1.2-1.3 ms on a Ryzen 7 3700X). On a mismatch the highest active ISA tier (AVX-512 VNNI, then AVX2; DotProd on arm64) is stepped down and the kernels are checked
 again, so a bad tier degrades to the next one instead of producing wrong numbers, and one `WARN: self-test:` line on stderr names the kernel, the observed and allowed figures and the tier stepped off. Each result is in
-`GET /health` under `selftest` (always an array: `backend`, `status` of `pass`, `repaired`, `declined`, `reported` or `skipped`, `elapsed_ms`, and `mismatches` and `stepped_down` when there are any). `-no-selftest` skips it (on `goinfer-chat`
+`GET /health` under `selftest` (always an array: `backend`, `status` of `pass`, `repaired`, `declined` or `skipped`, `elapsed_ms`, and `mismatches` and `stepped_down` when there are any). `-no-selftest` skips it (on `goinfer-chat`
 too) for a machine it misjudges; `check --hardware` says what it found.
 
 A GPU backend gets the same treatment at model level: once per process and quant, right after the first resident is built (so the device context is already held), four tiny committed checkpoints (a dense Llama,
@@ -1281,10 +1281,10 @@ on that one adapter.** A Metal-backed adapter was measured too, on the same M1 P
 `-no-selftest` skips it). A **software adapter** (lavapipe, llvmpipe, SwiftShader) is not probed at all and is reported as skipped with that reason, since its limits and math are not a GPU's. `check --hardware`
 also prints the WebGPU adapter's name, vendor, graphics API, adapter type, limits and whether the integer dot-product builtin compiles; WebGPU does not expose VRAM or the driver version, and the report says so.
 
-**A q4k load is probed with its own fixture**, a tiny synthetic Q4_K llama GGUF built into the binary (about 0.65 MB), and
-**this check only reports**: a disagreement reads `reported` in `/health` and prints a `WARN: self-test:` line, and the
-model stays on the GPU. Where any probe compares nothing (no fixture can go resident on that backend at that quant), one
-`WARN: self-test:` line at load says the kernels are unverified.
+**A q4k load is probed with its own fixture**, a tiny synthetic Q4_K llama GGUF built into the binary (about 0.65 MB),
+against the same bars; a disagreement drops that model's resident like any other quant's. Where any probe compares
+nothing (no fixture can go resident on that backend at that quant), one `WARN: self-test:` line at load says the
+kernels are unverified.
 
 `goinfer-serve check --hardware` and `goinfer-chat check --hardware` print the block a hardware bug report needs and exit, with no server involved: the build, OS and kernel, the CPU model and thread count, which CPU kernel tiers the
 CPU supports against which are in use (and any a build tag forced off), host memory, the backends linked into the binary with each one's device facts (the CUDA build prints the device name, compute capability and whether

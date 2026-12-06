@@ -24,7 +24,6 @@ const (
 	SelfTestPass     = "pass"     // every check agreed with its reference
 	SelfTestRepaired = "repaired" // a check disagreed and the process stepped down to the next kernel tier, which agrees (CPU)
 	SelfTestDeclined = "declined" // a check disagreed and the backend is not used (GPU backends)
-	SelfTestReported = "reported" // a check disagreed and the backend is still used (a report-only probe: q4k)
 	SelfTestSkipped  = "skipped"  // not run: disabled by the operator, or not applicable
 )
 
@@ -79,8 +78,6 @@ func RecordSelfTest(r SelfTestResult) {
 	switch {
 	case r.Status == SelfTestRepaired || r.Status == SelfTestDeclined:
 		msg = "WARN: self-test: " + r.Summary()
-	case r.Status == SelfTestReported:
-		msg = "WARN: self-test: " + r.Summary() + "; the backend is still used (this check only reports)"
 	case r.Status == SelfTestSkipped && r.Quant != "": // a GPU probe that compared nothing: the load's kernels run unverified
 		msg = "WARN: self-test: " + r.Summary() + "; nothing was checked, so this backend's kernels are unverified at this quant"
 	}

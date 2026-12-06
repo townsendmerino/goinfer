@@ -25,8 +25,7 @@ import (
 // chosen for that backend. They are embedded copies of testdata/ ones, and a test asserts they stay byte-identical.
 //
 // A q4k load is probed with its own fixture, llama-q4k-tiny, a GGUF holding synthetic Q4_K blocks (q4k is GGUF-only, so
-// the four above cannot load at it). Its bars have not been measured on enough hardware to act on, so a q4k disagreement
-// is reported and the resident is kept (reportOnly).
+// the four above cannot load at it), held to the same bars.
 
 //go:embed selftestdata
 var selfTestFS embed.FS
@@ -62,9 +61,6 @@ func probeFixtures(quant string) []selfTestFixture {
 	}
 	return selfTestFixtures
 }
-
-// reportOnly says a disagreement at quant is recorded and warned about without declining the backend.
-func reportOnly(quant string) bool { return quant == "q4k" }
 
 var (
 	gpuProbeMu    sync.Mutex
@@ -172,21 +168,13 @@ func probeBackend(backend, quant string) SelfTestResult {
 		notes = append([]string{fmt.Sprintf("worst cosine %.5f (floor %.3f), worst relative L2 %.4f (ceiling %.2f) over %d fixtures", worst.cos, probeCosineFloor, worst.rel, probeRelL2Ceil, ran)}, notes...)
 	}
 	res.Note = strings.Join(notes, "; ") // a fixture that could not be compared is named even when the others passed
-	res.Status = probeStatus(quant, len(res.Mismatches), ran)
-	return res
-}
-
-// probeStatus is a probe's outcome from how many comparisons disagreed and how many fixtures ran.
-func probeStatus(quant string, mismatches, ran int) string {
 	switch {
-	case mismatches > 0 && reportOnly(quant):
-		return SelfTestReported
-	case mismatches > 0:
-		return SelfTestDeclined
+	case len(res.Mismatches) > 0:
+		res.Status = SelfTestDeclined
 	case ran == 0:
-		return SelfTestSkipped // no fixture could go resident on this backend at this quant: nothing was checked, and the report says so
+		res.Status = SelfTestSkipped // no fixture could go resident on this backend at this quant: nothing was checked, and the report says so
 	}
-	return SelfTestPass
+	return res
 }
 
 // probeFixture runs one fixture on the backend and on the CPU. skip is a reason the fixture could not be compared (it did not go resident here), which is not a failure; a non-nil err is a failure to
