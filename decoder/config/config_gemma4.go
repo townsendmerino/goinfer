@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -81,10 +82,6 @@ func (c *Config) Gemma4GlobalGeometry() (headDim, kvHeads int, err error) {
 			return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config overrides sliding layer %d; only full-attention overrides are supported", i)
 		}
 		for f, raw := range ov {
-			var v int
-			if err := json.Unmarshal(raw, &v); err != nil {
-				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d].%s: %w", i, f, err)
-			}
 			var dst *int
 			switch f {
 			case "head_dim":
@@ -93,6 +90,17 @@ func (c *Config) Gemma4GlobalGeometry() (headDim, kvHeads int, err error) {
 				dst = &kv
 			default:
 				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d] overrides %q, which is not supported", i, f)
+			}
+			if string(bytes.TrimSpace(raw)) == "null" {
+				continue // no override for this field, as an absent key
+			}
+			var v int
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d].%s: %w", i, f, err)
+			}
+			// A zero would read as "unset" below, so whether it conflicted would depend on map order.
+			if v <= 0 {
+				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config[%d] (full-attention layer) %s=%d must be >0", i, f, v)
 			}
 			if *dst != 0 && *dst != v {
 				return 0, 0, fmt.Errorf("decoder(gemma4): per_layer_config gives full-attention layers different %s (%d and %d)", f, *dst, v)
