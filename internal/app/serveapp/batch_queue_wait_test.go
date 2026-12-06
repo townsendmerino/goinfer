@@ -1,0 +1,155 @@
+package serveapp
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
+)
+
+// batchQueueServer is a server with one scripted model "m" whose turn is held by an interactive request, so batch
+// lines find its queue (-max-concurrent 1, -max-queue maxQueue) full. Calling release frees the turn.
+func batchQueueServer(t *testing.T, maxQueue int) (s *server, url string, release func()) {
+	t.Helper()
+	tk := scriptTokenizer(t)
+	ids, err := tk.Encode("ok", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = &server{}
+	s.gens = stores.NewGenerationRegistry()
+	lm := &loadedModel{modelIdentity: modelIdentity{tk: tk, name: "m"}, modelScriptedSeam: modelScriptedSeam{scripted: ids}}
+	lm.fakeEngine = scriptedEngine{lm}
+	lm.tmpl = s.cfg.tuneTemplate(mellum21Template(t))
+	lm.setConcurrency(config{maxConcurrent: 1, maxQueue: maxQueue})
+	s.models = map[string]*loadedModel{"m": lm}
+	js, err := jobs.NewStore("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.jobs, s.batches, s.files = js, stores.NewBatchStore(0), stores.NewFileStore(0, 0)
+	ts := httptest.NewServer(batchesTestMux(s))
+	t.Cleanup(ts.Close)
+	if ok, _ := lm.tryEnter(t.Context(), admissionRecord{id: "holder"}, nil); !ok {
+		t.Fatal("could not claim the turn")
+	}
+	released := false
+	release = func() {
+		if !released {
+			released = true
+			lm.exit()
+		}
+	}
+	t.Cleanup(release)
+	return s, ts.URL, release
+}
+
+func submitMessageBatch(t *testing.T, s *server, url string, n int) *stores.BatchRecord {
+	t.Helper()
+	reqs := make([]map[string]any, n)
+	for i := range reqs {
+		reqs[i] = map[string]any{"custom_id": fmt.Sprintf("r%d", i), "params": map[string]any{
+			"model": "m", "max_tokens": 4, "messages": []map[string]any{{"role": "user", "content": "hi"}}}}
+	}
+	resp := postJSON(t, url+"/v1/messages/batches", map[string]any{"requests": reqs})
+	defer resp.Body.Close()
+	var out struct{ ID string }
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || out.ID == "" {
+		t.Fatalf("create batch: status %d, %v", resp.StatusCode, err)
+	}
+	return s.batches.Get(out.ID)
+}
+
+// lineResults waits up to d for at least want of b's lines to have a result, and returns those it has.
+func lineResults(b *stores.BatchRecord, want int, d time.Duration) []stores.BatchLineResult {
+	deadline := time.Now().Add(d)
+	for {
+		var got []stores.BatchLineResult
+		for i := range b.ResultCount() {
+			if r := b.ResultAt(i); r.CustomID != "" {
+				got = append(got, r)
+			}
+		}
+		if len(got) >= want || time.Now().After(deadline) {
+			return got
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestBatchLines_waitForQueueSpace: two batches submitted while the model's turn is held and its queue fills (serve's
+// default -max-queue 8 against 16 lines) run every line once the turn frees, instead of failing the overflow with a 429
+// rate_limit_error.
+func TestBatchLines_waitForQueueSpace(t *testing.T) {
+	s, url, release := batchQueueServer(t, 8)
+	bs := []*stores.BatchRecord{submitMessageBatch(t, s, url, 8), submitMessageBatch(t, s, url, 8)}
+	time.Sleep(300 * time.Millisecond) // every worker has reached the queue
+	release()
+
+	var failed []string
+	n := 0
+	for _, b := range bs {
+		done := make(chan struct{})
+		go func() { b.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(20 * time.Second):
+			t.Fatal("a batch never finished")
+		}
+		for i := range b.ResultCount() {
+			n++
+			if r := b.ResultAt(i); r.ErrType != "" {
+				failed = append(failed, r.CustomID+": "+r.ErrType+" "+r.ErrMsg)
+			}
+		}
+	}
+	if n != 16 || len(failed) > 0 {
+		t.Fatalf("%d lines, %d failed:\n%s", n, len(failed), strings.Join(failed, "\n"))
+	}
+}
+
+// TestBatchLines_cancelStopsAWaitingLine: cancelling a batch ends its lines that wait for queue space or for the turn,
+// while the turn is still held, each as cancelled.
+func TestBatchLines_cancelStopsAWaitingLine(t *testing.T) {
+	s, url, _ := batchQueueServer(t, 1)
+	b := submitMessageBatch(t, s, url, 4)
+	time.Sleep(200 * time.Millisecond)
+	b.RequestCancel(s.jobs)
+	got := lineResults(b, 4, 5*time.Second)
+	if len(got) != 4 {
+		t.Fatalf("%d of 4 lines ended after the cancel, with the turn still held", len(got))
+	}
+	for _, r := range got {
+		if r.ErrType != "cancelled" {
+			t.Errorf("line %s: %q %q; want cancelled", r.CustomID, r.ErrType, r.ErrMsg)
+		}
+	}
+}
+
+// TestBatchLines_haltStopsAWaitingLine: a halt ends the lines waiting for queue space, while the turn is still held,
+// with the halt's reason. (The one line already queued for the turn ends when the halted generation holding it does.)
+func TestBatchLines_haltStopsAWaitingLine(t *testing.T) {
+	s, url, release := batchQueueServer(t, 1)
+	b := submitMessageBatch(t, s, url, 4)
+	time.Sleep(200 * time.Millisecond)
+	s.halt("maintenance", "test")
+	got := lineResults(b, 3, 5*time.Second)
+	if len(got) < 3 {
+		t.Fatalf("%d of the 3 lines waiting for queue space ended after the halt", len(got))
+	}
+	release()
+	got = lineResults(b, 4, 5*time.Second)
+	for _, r := range got {
+		if r.ErrType != "cancelled" || r.ErrMsg != "maintenance" {
+			t.Errorf("line %s: %q %q; want cancelled with the halt's reason", r.CustomID, r.ErrType, r.ErrMsg)
+		}
+	}
+	if len(got) != 4 {
+		t.Fatalf("%d of 4 lines ended", len(got))
+	}
+}
