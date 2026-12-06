@@ -59,7 +59,7 @@ func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch
 		idx, wts = MoESelOverride[MoEOverridePos], MoEWtsOverride[MoEOverridePos]
 		MoEOverridePos++
 	} else {
-		idx, wts = RouteExperts(logits, lw.RouterBias, k, moe.RouterSigmoid, moe.NormTopKProb, moe.RoutedScale, moe.NGroup, moe.TopkGroup)
+		idx, wts = RouteExperts(logits, lw.RouterBias, k, moe)
 	}
 	if MoESelTrace != nil { // record this call's routing (forward order)
 		MoESelTrace = append(MoESelTrace, slices.Clone(idx))
@@ -124,15 +124,15 @@ func moeMLP(h []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, act darch
 	return out, nil
 }
 
-// RouteExperts selects the top-k experts and their weights from router logits. Mixtral/Qwen2-MoE: softmax over experts, top-k by
-// probability, weights = those probabilities. DeepSeek/GLM (sigmoid=true): per-expert sigmoid scores; a bias
-// (e_score_correction_bias), when present, shifts the top-k selection only, while the weights are the chosen experts' unbiased
-// sigmoid scores. norm renormalizes the weights to sum 1; scale (routed_scaling_factor) multiplies them (0/1 = no-op). With
-// sigmoid=false, bias=nil, scale in {0,1} and nGroup<=1 this is plain Mixtral routing.
+// RouteExperts selects the top-k experts and their weights from router logits, routed as moe says. Mixtral/Qwen2-MoE: softmax
+// over experts, top-k by probability, weights = those probabilities. DeepSeek/GLM (RouterSigmoid): per-expert sigmoid scores; a
+// bias (e_score_correction_bias), when present, shifts the top-k selection only, while the weights are the chosen experts'
+// unbiased sigmoid scores. NormTopKProb renormalizes the weights to sum 1; RoutedScale multiplies them (0/1 = no-op).
 //
-// nGroup>1 (DeepSeek-V3 noaux_tc) adds group-limited selection: experts are partitioned into nGroup contiguous groups, each group
-// scored by the sum of its top-2 selection scores; only experts in the top topkGroup groups are eligible for the per-token top-k.
-func RouteExperts(logits, bias []float32, k int, sigmoid, norm bool, scale float64, nGroup, topkGroup int) (idx []int, wts []float32) {
+// NGroup>1 adds group-limited selection (groupLimit): only experts in the TopkGroup best of NGroup contiguous groups are eligible
+// for the per-token top-k.
+func RouteExperts(logits, bias []float32, k int, moe *darch.MoEConfig) (idx []int, wts []float32) {
+	sigmoid, norm, scale, nGroup, topkGroup := moe.RouterSigmoid, moe.NormTopKProb, moe.RoutedScale, moe.NGroup, moe.TopkGroup
 	var scoreBuf [128]float32
 	var scores []float32
 	if sigmoid {
@@ -162,7 +162,7 @@ func RouteExperts(logits, bias []float32, k int, sigmoid, norm bool, scale float
 		sel = scores
 	}
 	if nGroup > 1 {
-		sel = groupLimit(sel, nGroup, topkGroup) // mask experts outside the top groups to -inf
+		sel = groupLimit(sel, nGroup, topkGroup, moe.GroupMaxScore) // mask experts outside the top groups to -inf
 	}
 	idx, _ = TopK(sel, k) // top-k by selection score
 	wts = make([]float32, len(idx))
@@ -188,15 +188,14 @@ func RouteExperts(logits, bias []float32, k int, sigmoid, norm bool, scale float
 	return idx, wts
 }
 
-// groupLimit implements DeepSeek-V3's group-limited expert selection. The experts'
-// selection scores are partitioned into nGroup contiguous equal-size groups; each
-// group is scored by the sum of its top-2 scores; the top topkGroup groups are kept
-// and every expert outside them is masked to -inf. Returns a fresh slice (sel is not
-// mutated). Mirrors DeepseekV3MoE.route_tokens_to_experts.
-func groupLimit(sel []float32, nGroup, topkGroup int) []float32 {
+// groupLimit implements DeepSeek's group-limited expert selection. The experts' selection scores are partitioned into nGroup
+// contiguous equal-size groups; each group is scored by the sum of its top-2 scores (V3 noaux_tc, DeepseekV3MoE.route_tokens_to_experts)
+// or, with maxScore, by its single best (V2 group_limited_greedy, DeepseekV2TopkRouter.forward); the top topkGroup groups are
+// kept and every expert outside them is masked to -inf. Equal group scores keep the lower group index. Returns a fresh slice
+// (sel is not mutated).
+func groupLimit(sel []float32, nGroup, topkGroup int, maxScore bool) []float32 {
 	gsz := len(sel) / nGroup
 	negInf := float32(math.Inf(-1))
-	// Per-group score = sum of its two largest selection scores.
 	gscore := make([]float32, nGroup)
 	for g := range nGroup {
 		var top1, top2 float32 = negInf, negInf
@@ -207,7 +206,11 @@ func groupLimit(sel []float32, nGroup, topkGroup int) []float32 {
 				top2 = v
 			}
 		}
-		gscore[g] = top1 + top2
+		if maxScore {
+			gscore[g] = top1
+		} else {
+			gscore[g] = top1 + top2
+		}
 	}
 	keepIdx, _ := TopK(gscore, topkGroup)
 	keep := make([]bool, nGroup)
@@ -666,8 +669,7 @@ func moeMLPBatchWith(rows []float32, n int, lw *darch.LayerWeights, moe *darch.M
 		byExpert[e] = byExpert[e][:0]
 	}
 	for r := range n {
-		idx, wts := RouteExperts(logits[r*nE:(r+1)*nE], lw.RouterBias, k,
-			moe.RouterSigmoid, moe.NormTopKProb, moe.RoutedScale, moe.NGroup, moe.TopkGroup)
+		idx, wts := RouteExperts(logits[r*nE:(r+1)*nE], lw.RouterBias, k, moe)
 		idxs[r], wtss[r] = idx, wts
 		for j, e := range idx {
 			byExpert[e] = append(byExpert[e], moeSlot{r, j})
