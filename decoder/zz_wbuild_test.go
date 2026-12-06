@@ -99,7 +99,7 @@ func buildWeightsFromGGUF(cfg *Config, arch *darch.Architecture, g *embed.GGUFFi
 	if sink != nil {
 		sw = &sink.StreamWriter
 	}
-	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, sw, id, abort, wbuildHooks(nil))
+	return wbuild.BuildWeightsFromGGUF(cfg, arch, g, quant, embedInt4, needCanonical, skipRow4, false, sw, id, abort, wbuildHooks(nil))
 }
 
 func tensorName(layer int, suffix string) string { return wbuild.TensorName(layer, suffix) }

@@ -3,6 +3,7 @@ package decoder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/specdecode"
@@ -71,13 +72,7 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 	adaptive := resident && target.specAdaptive && target.batcher != nil && !sampled
 	mc3Slot := -1
 	if resident && !adaptive {
-		claimed := false
-		if target.batcher != nil {
-			claimed = target.batcher.ClaimExclusive(&target.resBusy)
-		} else {
-			claimed = atomic.CompareAndSwapInt32(&target.resBusy, 0, 1)
-		}
-		if claimed {
+		if target.tryClaimResident() {
 			defer atomic.StoreInt32(&target.resBusy, 0)
 		} else {
 			resident = false
@@ -85,9 +80,6 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 	}
 
 	tc := cache
-	if tc == nil && !resident {
-		tc = target.NewCache(len(prompt) + maxTokens + K + 8)
-	}
 
 	targetVerify := func(seq []int, base int) ([][]float32, error) {
 		if resident {
@@ -105,6 +97,7 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 		e := target.cpuEngine()
 		return e.ForwardN(ctx, seq, target.cpuCache(tc))
 	}
+	var soloRow []float32 // a yielded round's solo row, copied off the resident's one host buffer while it is still ours
 	targetVerifyBatch := func(tok, base int) ([][]float32, error) {
 		emb := target.embedResident(tok)
 		var row []float32
@@ -112,8 +105,9 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 			if err := target.resHost().Bind(mc3Slot); err != nil {
 				return err
 			}
-			var ferr error
-			row, ferr = target.resident.Forward(emb, base)
+			l, ferr := target.resident.Forward(emb, base)
+			soloRow = append(soloRow[:0], l...)
+			row = soloRow
 			return ferr
 		}}
 		if err := target.batcher.Forward(q); err != nil {
@@ -124,7 +118,52 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 		}
 		return [][]float32{row}, nil
 	}
-	var idsVerify func(seq []int, base int) ([]int, error)
+	targetTruncate := func(keep int) {
+		if resident {
+			if adaptive {
+				_ = target.resHost().Bind(mc3Slot)
+			}
+			target.resident.TruncateTo(keep)
+		} else {
+			tc.TruncateTo(keep)
+		}
+	}
+
+	var seedLogits []float32
+	var err error
+	var releaseAdaptive func()
+	defer func() {
+		if releaseAdaptive != nil {
+			releaseAdaptive()
+		}
+	}()
+	if resident && adaptive {
+		var ok bool
+		seedLogits, mc3Slot, releaseAdaptive, ok, err = target.prefillNgramAdaptive(ctx, g, prompt)
+		if err != nil {
+			g.err = err
+			return
+		}
+		resident, adaptive = ok, ok
+	}
+	if resident && !adaptive {
+		reuseFrom := target.resHost().AcquireIn(prompt, nil, 0, nil, kvScopeOf(ctx)).Reuse
+		target.resHost().ForgetIDs()
+		if seedLogits, err = target.residentPrefillSeed(ctx, prompt, reuseFrom, false); err != nil {
+			g.err = err
+			return
+		}
+		g.PrefillReused = reuseFrom
+	} else if !resident {
+		if tc == nil {
+			tc = target.NewCache(len(prompt) + maxTokens + K + 8)
+		}
+		if seedLogits, err = target.prefillLogits(ctx, prompt[prefillFrom:], tc); err != nil {
+			g.err = err
+			return
+		}
+	}
+	var idsVerify func(seq []int, base int) ([]int, error) // decided after the prefill: a generation the claim sent to the CPU verifies there
 	if resident && !sampled && tr == nil {
 		hasG := target.canDecode(outArgmax)
 		hasAV := canStep(target.resident, stepBatch{Pass: passRows, Emb: stepProbe, Out: outEveryArgmax})
@@ -151,60 +190,6 @@ func (target *Model) genNgramInto(ctx context.Context, out chan<- int, g *Genera
 				sr, e := target.step(stepBatch{Pass: passRows, Emb: embs, Pos: base, Out: outEveryArgmax})
 				return sr.IDs, e
 			}
-		}
-	}
-	targetTruncate := func(keep int) {
-		if resident {
-			if adaptive {
-				_ = target.resHost().Bind(mc3Slot)
-			}
-			target.resident.TruncateTo(keep)
-		} else {
-			tc.TruncateTo(keep)
-		}
-	}
-
-	var seedLogits []float32
-	var err error
-	var releaseAdaptive func()
-	defer func() {
-		if releaseAdaptive != nil {
-			releaseAdaptive()
-		}
-	}()
-	if resident {
-		if adaptive {
-			var ok bool
-			seedLogits, mc3Slot, releaseAdaptive, ok, err = target.prefillNgramAdaptive(ctx, g, prompt)
-			if err != nil {
-				g.err = err
-				return
-			}
-			if !ok {
-				resident, adaptive = false, false
-			}
-		}
-		if resident && !adaptive {
-			reuseFrom := target.resHost().AcquireIn(prompt, nil, 0, nil, kvScopeOf(ctx)).Reuse
-			target.resHost().ForgetIDs()
-			if seedLogits, err = target.residentPrefillSeed(ctx, prompt, reuseFrom, false); err != nil {
-				g.err = err
-				return
-			}
-			g.PrefillReused = reuseFrom
-		} else if !resident {
-			if tc == nil {
-				tc = target.NewCache(len(prompt) + maxTokens + K + 8)
-			}
-			if seedLogits, err = target.prefillLogits(ctx, prompt[prefillFrom:], tc); err != nil {
-				g.err = err
-				return
-			}
-		}
-	} else {
-		if seedLogits, err = target.prefillLogits(ctx, prompt[prefillFrom:], tc); err != nil {
-			g.err = err
-			return
 		}
 	}
 	commitResident := func(generated []int) {
@@ -271,6 +256,7 @@ func (target *Model) prefillNgramAdaptive(ctx context.Context, g *Generation, pr
 			return
 		}
 		seedLogits, err = target.residentPrefillSeed(ctx, prompt, reuseFrom, false)
+		seedLogits = slices.Clone(seedLogits) // the seed may be the resident's one host buffer: copied while it is ours, as mc3Prefill does
 	})
 	if err != nil {
 		release()
