@@ -11,7 +11,7 @@
   "programs": [
     "testdata/gemma1-tiny"
   ],
-  "deps_hash": "sha256:fb71cc0fb656134f561bf849e7aa0508a45ffecffad205d9740e8ce3c486bae3",
+  "deps_hash": "sha256:3f66a5c6985a6ba7df538d9cfccc905b52d39048a4e61809e2553ce1e1b8664b",
   "status": "validated",
   "validated_at": "9369452a6",
   "date": "2026-12-05",
