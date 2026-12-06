@@ -98,6 +98,9 @@ func LoadPixtralPreprocessConfig(dir string) (PixtralPreprocessConfig, error) {
 		}
 		break
 	}
+	if slices.Contains(c.Std[:], 0) {
+		return c, fmt.Errorf("pixtral: image_std contains zero (%v)", c.Std)
+	}
 	return c, nil
 }
 
@@ -122,6 +125,9 @@ func PixtralPreprocess(data []byte, c PixtralPreprocessConfig) ([]float32, int, 
 	}
 	if ic.Width <= 0 || ic.Height <= 0 || ic.Width > 16384 || ic.Height > 16384 || int64(ic.Width)*int64(ic.Height) > visionMaxInputPixels {
 		return nil, 0, 0, fmt.Errorf("pixtral: image %dx%d out of range", ic.Width, ic.Height)
+	}
+	if slices.Contains(c.Std[:], 0) {
+		return nil, 0, 0, fmt.Errorf("pixtral: image_std contains zero (%v)", c.Std)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {

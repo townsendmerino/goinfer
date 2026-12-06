@@ -64,11 +64,9 @@ func parseWAV(data []byte, anyRate bool) (WAV, error) {
 	var fmtOK bool
 	var ch, rate int
 	for off := 12; off+8 <= len(data); {
-		id, size := string(data[off:off+4]), int(binary.LittleEndian.Uint32(data[off+4:off+8]))
+		id, rawSize := string(data[off:off+4]), binary.LittleEndian.Uint32(data[off+4:off+8])
 		body := off + 8
-		if body+size > len(data) {
-			size = len(data) - body
-		}
+		size := int(min(uint64(rawSize), uint64(len(data)-body)))
 		switch id {
 		case "fmt ":
 			if size < 16 {

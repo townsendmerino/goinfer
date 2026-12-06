@@ -39,7 +39,7 @@ func (c Gemma4AudioConfig) validate() error {
 		return fmt.Errorf("audio: subsampling channels %v, want [%d, c]", c.SubsampleChannels, gemma4Mels)
 	case c.ContextRight != 0:
 		return fmt.Errorf("audio: attention_context_right %d (only 0, causal, is implemented)", c.ContextRight)
-	case c.ContextLeft < 1 || c.ConvKernelSize < 1 || c.OutputProjDims <= 0:
+	case c.ContextLeft < 2 || c.ConvKernelSize < 1 || c.OutputProjDims <= 0:
 		return fmt.Errorf("audio: context_left %d, conv kernel %d, output dims %d", c.ContextLeft, c.ConvKernelSize, c.OutputProjDims)
 	}
 	return nil
