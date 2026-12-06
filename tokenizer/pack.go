@@ -58,6 +58,9 @@ func BuildPack(raw []byte) ([]byte, error) {
 	if t.mode != modeGemma || t.scoreRank != nil {
 		return nil, fmt.Errorf("tokenizer.BuildPack: only the SentencePiece-style BPE family is packed")
 	}
+	if t.metaspace != (metaspace{}) {
+		return nil, fmt.Errorf("tokenizer.BuildPack: a Metaspace pre-tokenizer is not packed")
+	}
 	var tj tokenizerJSON
 	if err := json.Unmarshal(raw, &tj); err != nil {
 		return nil, fmt.Errorf("tokenizer.BuildPack: %w", err)

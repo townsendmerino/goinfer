@@ -49,8 +49,10 @@ var ErrProseDiverged = errors.New("internal: streamed prose diverged from the pa
 //
 // What streamed is held against the parser's lead, never the raw output: the prose streamer trims leading whitespace and
 // withholds trailing whitespace exactly as every family's parser trims its lead, so a no-call answer that opens with a
-// newline streams "Hello" where the raw text is "\nHello". When nothing streamed (a family that cannot stream prose, or a
-// non-streaming request) rest is lead itself.
+// newline streams "Hello" where the raw text is "\nHello". A no-call turn whose text holds the call opener (prose that
+// mentions it, a call cut off by max_tokens, one that did not parse) has a parser lead that stops at the opener, as the
+// streamer does; its rest runs on to the end of the trimmed raw text, so the stream carries what the final message does.
+// When nothing streamed (a family that cannot stream prose, or a non-streaming request) rest is lead itself.
 func ReconcileProse(raw string, hasCalls bool, parsedLead, streamed string) (lead, rest string, err error) {
 	lead = raw
 	if hasCalls {
@@ -60,6 +62,9 @@ func ReconcileProse(raw string, hasCalls bool, parsedLead, streamed string) (lea
 		return lead, lead, nil
 	}
 	target := parsedLead // for a no-call turn this is raw as the parser trims it: what the streamer matches
+	if trimmed := strings.TrimSpace(raw); !hasCalls && strings.HasPrefix(trimmed, parsedLead) {
+		target = trimmed
+	}
 	if !strings.HasPrefix(target, streamed) {
 		return lead, "", ErrProseDiverged
 	}
