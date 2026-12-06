@@ -19,7 +19,7 @@ import (
 
 // nativeKernelSet is the native_moe module's pipelines and the lookup-table blob they read.
 type nativeKernelSet struct {
-	fn   map[linalg.Kind][2]Pipeline // [plain, accumulating]
+	fn   map[linalg.Kind][3]Pipeline // [plain, accumulating, batched]
 	tabs Buffer
 }
 
@@ -106,10 +106,10 @@ func (r *cudaResident) loadNativeKernels() error {
 	if err != nil {
 		return fmt.Errorf("cuda: JIT native_moe.ptx: %w", err)
 	}
-	ns := &nativeKernelSet{fn: map[linalg.Kind][2]Pipeline{}}
+	ns := &nativeKernelSet{fn: map[linalg.Kind][3]Pipeline{}}
 	for kind, k := range nativetab.Kernels {
-		var p [2]Pipeline
-		for i, suffix := range []string{"_moe", "_moe_wacc"} {
+		var p [3]Pipeline
+		for i, suffix := range []string{"_moe", "_moe_wacc", "_moe_batch"} {
 			if p[i], err = r.dev.NewComputePipeline(mod, "gemv_"+k.Stem+suffix); err != nil {
 				return fmt.Errorf("cuda: native kernel gemv_%s%s: %w", k.Stem, suffix, err)
 			}
@@ -137,6 +137,22 @@ func (r *cudaResident) launchNativeExperts(w *cudaWQ, a, dst Buffer, idx Buffer,
 		Arg(w.W), Arg(a), Arg(r.nat.tabs), Arg(w.outScale), Arg(idx), Arg(r.expertBiasIdx()), Arg(r.rWgt),
 		gpu.ArgValue(int32(j)), gpu.ArgValue(int32(w.N/r.nE)), gpu.ArgValue(int32(w.N/r.nE)),
 		gpu.ArgValue(int32(w.K/k.BlockElems)), Arg(dst))
+}
+
+// launchNativeExpertsBatch runs all topK routed experts of the native stack w in one GridY == topK launch:
+// expert j reads a + j*aStride and writes dst + j*dstStride, scaled by outScale[eid[j]] (times wgt[j] when useWgt).
+func (r *cudaResident) launchNativeExpertsBatch(w *cudaWQ, a, dst, idx Buffer, aStride, dstStride int, useWgt bool) error {
+	k := nativetab.Kernels[linalg.Kind(w.kind)]
+	uw := int32(0)
+	if useWgt {
+		uw = 1
+	}
+	return r.launch(r.nat.fn[linalg.Kind(w.kind)][2],
+		LaunchConfig{GridX: uint32((w.N/r.nE + nativeRowsPerBlock - 1) / nativeRowsPerBlock), GridY: uint32(r.topK), GridZ: 1,
+			BlockX: nativeThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(k.SharedMem(w.K))},
+		Arg(w.W), Arg(a), Arg(r.nat.tabs), Arg(w.outScale), Arg(idx), Arg(r.expertBiasIdx()), Arg(r.rWgt),
+		gpu.ArgValue(int32(w.N/r.nE)), gpu.ArgValue(int32(w.N/r.nE)),
+		gpu.ArgValue(int32(w.K/k.BlockElems)), gpu.ArgValue(int32(aStride)), gpu.ArgValue(int32(dstStride)), gpu.ArgValue(uw), Arg(dst))
 }
 
 // nativeThreads and nativeRowsPerBlock are native_moe.cu's NATIVE_THREADS and NATIVE_ROWS_PER_BLOCK.

@@ -75,6 +75,36 @@ func (ev Event) Sync() error {
 	return ev.e.Synchronize(bg)
 }
 
+// DownloadAsync enqueues a D2H copy of n bytes from src at its bind offset into the pinned dst on THIS queue's stream.
+// Stream-ordered: synchronize an Event recorded after this call (or the queue) before reading dst.Slice() on the host.
+func (q Queue) DownloadAsync(dst *HostBuffer[uint8], src Buffer, n int) error {
+	if src.b == nil {
+		return fmt.Errorf("cuda: DownloadAsync from a nil or mapped-host buffer")
+	}
+	if q.s == nil {
+		return fmt.Errorf("cuda: DownloadAsync on a queue with no stream")
+	}
+	if dst == nil || dst.h == nil {
+		return fmt.Errorf("cuda: DownloadAsync into a nil pinned buffer")
+	}
+	if n <= 0 {
+		return nil
+	}
+	if n > dst.Len() {
+		return fmt.Errorf("cuda: DownloadAsync of %d bytes overruns a %d-byte pinned buffer", n, dst.Len())
+	}
+	if got, want := src.bytes(), uint64(src.off)+uint64(n); got < want {
+		return fmt.Errorf("cuda: DownloadAsync of %d bytes at offset %d overruns a %d-byte buffer", n, src.off, got)
+	}
+	s := dst.h.Slice()
+	dptr := src.b.DevicePtr() + cudasys.CUdeviceptr(src.off)
+	err := q.d.onThread(func(drv *cudasys.Driver) error {
+		return cudaresult.MemcpyDtoHAsync(drv, &s[0], dptr, uint64(n), q.s.Raw())
+	})
+	runtime.KeepAlive(dst)
+	return err
+}
+
 // UploadAsyncAt enqueues an H2D copy of n bytes from the pinned src at srcOff into dst at its bind
 // offset, on THIS queue's stream, and returns without synchronizing.
 //
