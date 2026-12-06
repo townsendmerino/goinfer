@@ -320,6 +320,26 @@ func ReadHeadReader(data []byte) (*Reader, []byte, string, error) {
 	return r, cfgJSON, bakedQuant, nil
 }
 
+// GenerationConfigStamp is the stamp (config.GenerationConfigStamp) of dir's generation_config.json as it is now, ""
+// when there is none: what a sidecar compares with ReadGenerationConfigStamp's.
+func GenerationConfigStamp(dir string) string { return config.GenerationConfigStamp(dir) }
+
+// ReadGenerationConfigStamp reads, from a bundle's header, the stamp of the generation_config.json its config was resolved
+// against ("" for none). Only the header is read.
+func ReadGenerationConfigStamp(blob []byte) (string, error) {
+	_, cfgJSON, _, err := ReadHeadReader(blob)
+	if err != nil {
+		return "", err
+	}
+	var c struct {
+		Stamp string `json:"goinfer_generation_config_sha256"`
+	}
+	if err := json.Unmarshal(cfgJSON, &c); err != nil {
+		return "", &SerializeError{"config json: " + err.Error()}
+	}
+	return c.Stamp, nil
+}
+
 // LoadSerializedWeightsHook is LoadSerializedWeightsWithCRC with beforeWalk, when non-nil, called once the header is read
 // and its architecture resolved, before any weight matrix is: the point at which a caller that holds the file's
 // mapping can prepare the page cache for the walk over the matrices (prepareColdLoad).

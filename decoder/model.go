@@ -2,7 +2,6 @@ package decoder
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
@@ -602,11 +601,7 @@ func resolveLoadEOS(dir string, w *darch.Weights) []int {
 	if strings.HasSuffix(dir, ".gguf") {
 		eosDir = filepath.Dir(dir)
 	}
-	resolved := config.ResolveEOSIDs(eosDir, &w.Cfg)
-	if raw, err := json.Marshal(resolved); err == nil {
-		w.Cfg.EOSTokenID = raw
-	}
-	return resolved
+	return config.FoldGenerationConfig(eosDir, &w.Cfg)
 }
 
 // parseQuant maps Options.Quant to the internal quantMode.
