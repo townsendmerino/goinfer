@@ -76,7 +76,7 @@ func TestUnload_closesTheAudioEncoders(t *testing.T) {
 			lm := &loadedModel{modelIdentity: modelIdentity{name: "t", closer: m}, modelModalities: modelModalities{audio: c.tower()}}
 			s := &server{
 				cfg:           config{allowAdmin: true, unloadDrainWait: 5 * time.Second},
-				modelRegistry: modelRegistry{models: map[string]*loadedModel{"t": lm}, liveness: map[io.Closer]*modelLiveness{m: {refs: 1}}, draining: map[string]struct{}{}},
+				modelRegistry: modelRegistry{models: map[string]*loadedModel{"t": lm}, liveness: map[io.Closer]*modelLiveness{m: {refs: 1}}, draining: map[string]int{}},
 			}
 			if c.clip != "" {
 				if err := firstClip[c.clip](lm); err != nil {
@@ -135,7 +135,7 @@ func TestUnload_closesOnlyItsOwnAudioDevice(t *testing.T) {
 	}
 	s := &server{
 		cfg:           config{allowAdmin: true, unloadDrainWait: 5 * time.Second},
-		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]struct{}{}},
+		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]int{}},
 	}
 	entry := func(name string) *loadedModel {
 		m := &fakeCloser{}

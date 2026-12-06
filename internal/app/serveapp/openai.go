@@ -35,7 +35,7 @@ type modelRegistry struct {
 	pulls    pullState
 	loads    pullState
 	liveness map[io.Closer]*modelLiveness
-	draining map[string]struct{}
+	draining map[string]int // served name -> drains still running for it (an unload, a reload and a second unload overlap)
 }
 
 // embedService groups the /v1/embeddings encoder, close gate, tokenizer, and

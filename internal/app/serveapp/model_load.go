@@ -120,6 +120,22 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 	// prices it, and the attach streams its matrices from the file, so the host never holds the drafter beside the target's
 	// load. Opened once and reused at the attach call site, so pricing and the actual attach see the same weights.
 	var drafter *decoder.DFlashDrafter
+	// loaded is set just before the one successful return. Until then every native this function opened is closed on
+	// the way out: an admin or web load that fails a post-load check would otherwise keep the weights, the mapping and
+	// the device memory with no owner (purego installs no finalizers).
+	var model *decoder.Model
+	loaded := false
+	defer func() {
+		if loaded {
+			return
+		}
+		if model != nil {
+			_ = model.Close()
+		}
+		if drafter != nil {
+			_ = drafter.Close()
+		}
+	}()
 	if cfg.drafter != "" {
 		var derr error
 		if drafter, derr = decoder.OpenDFlashDrafter(cfg.drafter); derr != nil {
@@ -146,7 +162,8 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 		return nil, err
 	}
 	spec.path, opts = res.Source, res.Opts
-	tk, model := res.Tokenizer, res.Model
+	tk := res.Tokenizer
+	model = res.Model
 	t0 := time.Now().Add(-res.LoadTime) // the banner's "in X": the model load plus the setup below, as before
 	mcfg := model.Config()
 	name := spec.name
@@ -244,6 +261,7 @@ func loadDecoder(ctx context.Context, spec modelSpec, cfg config) (*loadedModel,
 			return nil, err
 		}
 	}
+	loaded = true
 	return lm, nil
 }
 

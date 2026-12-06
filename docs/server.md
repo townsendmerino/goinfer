@@ -282,7 +282,7 @@ expensive — prequant `.giw` maps weights zero-copy for a cheap zoo. With
 model unroutable immediately and frees its device memory once in-flight requests
 finish, returning `200` if that completes within `--unload-drain-wait` (default 5s)
 and `202` otherwise. `--max-queue N` (default 8) bounds each model's queue: a full queue
-returns 429 + Retry-After (no continuous batching).
+returns 429 + Retry-After (no continuous batching). A batch line that finds the queue full waits for space instead.
 
 **Admin: would this load fit?** `POST /admin/models/fit` takes the load's body (`path`, and `quant` / `lora` when the load
 would name them) and answers what `POST /admin/models/load` would do with it, without loading anything. It resolves the

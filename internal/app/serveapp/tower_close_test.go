@@ -39,7 +39,7 @@ func TestUnload_closesTheDeviceTowers(t *testing.T) {
 		}
 		s := &server{
 			cfg:           config{allowAdmin: true, unloadDrainWait: 5 * time.Second},
-			modelRegistry: modelRegistry{models: map[string]*loadedModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]struct{}{}},
+			modelRegistry: modelRegistry{models: map[string]*loadedModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]int{}},
 		}
 		for _, lm := range entries {
 			m := &fakeCloser{}
