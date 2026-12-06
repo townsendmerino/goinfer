@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
-	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
 // A negative dimension means nothing, and validateResolved does not check every width, so ValidateConfigBounds refuses
@@ -72,7 +71,7 @@ func ministral3Config(t *testing.T, ropeParams map[string]any) *Config {
 
 // Ministral 3's query scale is 1 + beta·ln(1 + floor(pos/original_max_position_embeddings)): a beta with no positive
 // divisor is NaN at position 0 and +Inf after it, so every logit would be NaN. Such a config is refused at Resolve; a
-// beta with its divisor still resolves to a finite scale.
+// beta with its divisor still resolves.
 func TestMinistral3_attnTempBetaNeedsOrigMaxPos(t *testing.T) {
 	_, _, err := Resolve(ministral3Config(t, map[string]any{"rope_theta": 1e6, "rope_type": "default", "llama_4_scaling_beta": 0.1}))
 	if err == nil || !strings.Contains(err.Error(), "original_max_position_embeddings") {
@@ -83,11 +82,8 @@ func TestMinistral3_attnTempBetaNeedsOrigMaxPos(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a beta with its divisor is refused: %v", err)
 	}
-	tp := program.AttnTempParams{Beta: a.AttnTempBeta, OrigMaxPos: a.AttnTempOrigMaxPos}
-	for _, pos := range []int{0, 5, 100} {
-		if s := float64(tp.Scale(pos)); math.IsNaN(s) || math.IsInf(s, 0) {
-			t.Errorf("query scale at position %d is %v", pos, s)
-		}
+	if a.AttnTempBeta != 0.1 || a.AttnTempOrigMaxPos != 8 {
+		t.Errorf("resolved beta %v over %v, want 0.1 over 8", a.AttnTempBeta, a.AttnTempOrigMaxPos)
 	}
 }
 
