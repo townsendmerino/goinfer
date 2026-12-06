@@ -1,0 +1,16 @@
+{"tag":"q6k-M512-W1-1-row","gmacs":"20.49","load1":3.13,"void":""}
+{"tag":"q6k-M512-W1-2-tile","gmacs":"28.33","load1":3.13,"void":""}
+{"tag":"q6k-M512-W1-3-tile","gmacs":"28.14","load1":2.96,"void":""}
+{"tag":"q6k-M512-W1-4-row","gmacs":"20.37","load1":2.80,"void":""}
+{"tag":"q6k-M512-W1-5-row","gmacs":"20.51","load1":2.66,"void":""}
+{"tag":"q6k-M512-W1-6-tile","gmacs":"28.30","load1":2.52,"void":""}
+{"tag":"q6k-M512-W1-7-tile","gmacs":"28.36","load1":2.52,"void":""}
+{"tag":"q6k-M512-W1-8-row","gmacs":"20.51","load1":2.40,"void":""}
+{"tag":"q6k-M32-W1-1-row","gmacs":"20.93","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-2-tile","gmacs":"28.33","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-3-tile","gmacs":"28.52","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-4-row","gmacs":"20.88","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-5-row","gmacs":"20.91","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-6-tile","gmacs":"28.24","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-7-tile","gmacs":"28.25","load1":2.29,"void":""}
+{"tag":"q6k-M32-W1-8-row","gmacs":"20.95","load1":2.29,"void":""}
