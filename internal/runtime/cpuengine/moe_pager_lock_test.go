@@ -2,89 +2,93 @@ package cpuengine
 
 import (
 	"math/rand/v2"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"unsafe"
 
 	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/mmap"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
-	"github.com/townsendmerino/goinfer/internal/runtime/paging"
 )
 
-// poolPagedExperts builds n int4 experts (gate, up, down, each [dim, dim]) over an mmap'd file twice: ref aliases the mapping
-// and is never paged; live is managed by a pool-mode ExpertPager with slots owned buffers.
-func poolPagedExperts(t *testing.T, n, dim, slots int) (ref, live []archparts.ExpertWeights, pager *paging.ExpertPager, pool *paging.ExpertBufferPool) {
+// slotPager is a pool-mode expert pager in miniature, as paging.ExpertBufferPool behaves: a fixed set of owned slot buffers,
+// a miss copies the expert's bytes into the least recently used slot and repoints the expert's WeightMats at it, so a slot's
+// bytes change under any reader the pager's lock does not exclude. Touch locks only its own bookkeeping; Lock and Unlock are
+// the read lock a caller holds across Touch and its matmuls (ExpertPager).
+type slotPager struct {
+	mu, readMu sync.Mutex
+	dim, group int
+	src        map[unsafe.Pointer]*[3]linalg.WeightMat // each expert's source (the mapping), by its key
+	slots      [][]byte
+	owner      []unsafe.Pointer // the expert a slot holds; slot order is LRU first
+	evictions  int
+}
+
+func (p *slotPager) Lock()   { p.readMu.Lock() }
+func (p *slotPager) Unlock() { p.readMu.Unlock() }
+
+func (p *slotPager) Touch(key unsafe.Pointer) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	i := slices.Index(p.owner, key)
+	if i < 0 {
+		i = 0 // the least recently used slot
+		if p.owner[i] != nil {
+			p.evictions++
+		}
+		ex, field := (*archparts.ExpertWeights)(key), len(p.slots[i])/3
+		for f, dst := range []*linalg.WeightMat{&ex.Gate, &ex.Up, &ex.Down} {
+			q, s, _, _ := p.src[key][f].Int4F16()
+			buf := p.slots[i][f*field : (f+1)*field]
+			copy(buf, q)
+			*dst, _ = linalg.WrapInt4(buf, s, p.dim, p.dim, p.group, linalg.LayoutCanonical)
+		}
+		p.owner[i] = key
+	}
+	slot, k := p.slots[i], p.owner[i] // move slot i to the most recently used end
+	p.slots, p.owner = append(slices.Delete(p.slots, i, i+1), slot), append(slices.Delete(p.owner, i, i+1), k)
+}
+
+// slotPagedExperts builds n int4 experts (gate, up, down, each [dim, dim]) twice: ref reads its source bytes directly and is
+// never paged; live is managed by a slotPager with the given number of slots.
+func slotPagedExperts(t *testing.T, n, dim, slots int) (ref, live []archparts.ExpertWeights, pager *slotPager) {
 	t.Helper()
 	const group = 32
 	field := dim * dim / 2
-	path := filepath.Join(t.TempDir(), "experts.bin")
 	rng := rand.New(rand.NewPCG(7, 9))
-	buf := make([]byte, n*3*field)
-	for i := range buf {
-		buf[i] = byte(rng.Uint32())
-	}
-	if err := os.WriteFile(path, buf, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	mapping, err := mmap.MapReadOnly(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = mmap.Unmap(mapping) })
-	wrap := func(off int, s []uint16) linalg.WeightMat {
-		wm, ok := linalg.WrapInt4(mapping[off:off+field], s, dim, dim, group, linalg.LayoutCanonical)
-		if !ok {
-			t.Fatal("WrapInt4 refused the fixture")
-		}
-		return wm
+	pager = &slotPager{dim: dim, group: group, src: map[unsafe.Pointer]*[3]linalg.WeightMat{}, owner: make([]unsafe.Pointer, slots)}
+	for range slots {
+		pager.slots = append(pager.slots, make([]byte, 3*field))
 	}
 	ref, live = make([]archparts.ExpertWeights, n), make([]archparts.ExpertWeights, n)
 	for e := range n {
-		for f, dst := range []func(*archparts.ExpertWeights) *linalg.WeightMat{
-			func(x *archparts.ExpertWeights) *linalg.WeightMat { return &x.Gate },
-			func(x *archparts.ExpertWeights) *linalg.WeightMat { return &x.Up },
-			func(x *archparts.ExpertWeights) *linalg.WeightMat { return &x.Down },
-		} {
+		var src [3]linalg.WeightMat
+		for f := range src {
+			q := make([]byte, field)
+			for i := range q {
+				q[i] = byte(rng.Uint32())
+			}
 			sc := make([]float32, dim*dim/group)
 			for i := range sc {
 				sc[i] = rng.Float32()*0.05 + 0.01
 			}
-			s16 := linalg.F32ToF16Scales(sc)
-			*dst(&ref[e]) = wrap((3*e+f)*field, s16)
-			*dst(&live[e]) = wrap((3*e+f)*field, s16)
-		}
-	}
-	base := uintptr(unsafe.Pointer(&mapping[0]))
-	end := base + uintptr(len(mapping))
-	members := make([]paging.PoolMember, n)
-	for e := range n {
-		var fields []paging.ExpertField
-		for _, wm := range []*linalg.WeightMat{&live[e].Gate, &live[e].Up, &live[e].Down} {
-			f, ok := paging.BuildExpertField(wm, base, end)
+			wm, ok := linalg.WrapInt4(q, linalg.F32ToF16Scales(sc), dim, dim, group, linalg.LayoutCanonical)
 			if !ok {
-				t.Fatal("BuildExpertField refused the fixture")
+				t.Fatal("WrapInt4 refused the fixture")
 			}
-			fields = append(fields, f)
+			src[f] = wm
 		}
-		members[e] = paging.PoolMember{Key: unsafe.Pointer(&live[e]), Fields: fields}
+		ref[e] = archparts.ExpertWeights{Gate: src[0], Up: src[1], Down: src[2]}
+		live[e] = ref[e]
+		pager.src[unsafe.Pointer(&live[e])] = &src
 	}
-	pool, err = paging.NewExpertBufferPool(path, members, int64(3*field*slots), slots)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = pool.Close() })
-	return ref, live, paging.NewTestExpertPager(nil, pool, nil), pool
+	return ref, live, pager
 }
 
-// TestMoEWith_poolPagerConcurrentStreams runs each family's own MoE FFN (the ones that do not go through moeMLP) from four
+// TestMoEWith_poolPagerConcurrentStreams runs the MoE FFNs that do not go through moeMLP (Nemotron, Llama 4, gpt-oss) from four
 // goroutines at once over a pool-mode pager with fewer slots than the streams route between them. Every call must equal the
 // pager-less forward: a pool slot is refilled in place, so the FFN must hold the pager's lock across its touch and its reads.
-// gpt-oss runs on the same routed-expert shape as the other two.
 func TestMoEWith_poolPagerConcurrentStreams(t *testing.T) {
 	const nExperts, topK, dim, slots = 6, 2, 64, 2
 	families := []struct {
@@ -110,7 +114,7 @@ func TestMoEWith_poolPagerConcurrentStreams(t *testing.T) {
 	}
 	for _, fam := range families {
 		t.Run(fam.name, func(t *testing.T) {
-			refExp, liveExp, pager, pool := poolPagedExperts(t, nExperts, dim, slots)
+			refExp, liveExp, pager := slotPagedExperts(t, nExperts, dim, slots)
 			rng := rand.New(rand.NewPCG(3, 4))
 			f32 := func(n int) []float32 {
 				s := make([]float32, n)
@@ -148,7 +152,7 @@ func TestMoEWith_poolPagerConcurrentStreams(t *testing.T) {
 				})
 			}
 			wg.Wait()
-			if _, _, ev := pool.Stats(); ev == 0 {
+			if pager.evictions == 0 {
 				t.Fatal("no pool evictions: slot reuse was not exercised")
 			}
 			if wrong > 0 {
