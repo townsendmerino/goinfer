@@ -5,10 +5,7 @@ import (
 )
 
 func ggufLlamaConfig(g *embed.GGUFFile) (*Config, error) {
-	u := func(k string) int {
-		v, _ := g.Uint(k)
-		return int(v)
-	}
+	u := ggufUintReader(g, "")
 	cfg := &Config{
 		ModelType:       "llama",
 		MaxPositions:    u("llama.context_length"),

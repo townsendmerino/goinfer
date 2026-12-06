@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"unsafe"
 
 	"github.com/townsendmerino/aikit/linalg"
@@ -47,6 +48,9 @@ type ExpertField struct {
 	group      int       // int4 only
 	w8a8       bool      // int8 only
 	rows, cols int
+	// orig is *wm as the pool found it, backed by the mapping: an evicted member's fields go back to it, so they never
+	// alias a slot that has since been refilled with another member.
+	orig linalg.WeightMat
 }
 
 // BuildExpertField resolves wm's paged payload span against the mmap window [base,end) and
@@ -214,7 +218,13 @@ func NewExpertBufferPool(giwPath string, members []PoolMember, budget int64, min
 		p.slotBuf[s] = make([]byte, slotSize)
 	}
 	for _, m := range members {
-		p.members[m.Key] = m.Fields
+		fields := slices.Clone(m.Fields)
+		for i := range fields {
+			if fields[i].wm != nil {
+				fields[i].orig = *fields[i].wm
+			}
+		}
+		p.members[m.Key] = fields
 	}
 	return p, nil
 }
@@ -236,6 +246,11 @@ func (p *ExpertBufferPool) Ensure(key unsafe.Pointer) error {
 	p.misses++
 	s := p.pickSlot()
 	if old := p.slotExpert[s]; old != nil {
+		for _, f := range p.members[old] {
+			if f.wm != nil {
+				*f.wm = f.orig // off the slot before it is refilled: a failed refill below leaves no member reading another's bytes
+			}
+		}
 		delete(p.where, old)
 		p.slotExpert[s] = nil
 		p.evictions++

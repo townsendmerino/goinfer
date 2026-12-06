@@ -110,8 +110,9 @@ func (s *server) handleAdminResume(w http.ResponseWriter, r *http.Request) {
 }
 
 // haltFilePoller watches cfg.haltFile every 250ms: present => halted, absent => resumed, so a supervisor can halt
-// goinfer with `touch`/`rm` and no HTTP call, socket or signal. It acts only on the RISING/FALLING edge of the file's
-// presence, so a long halt does not re-run cancelAll (a no-op, but a noisy log line) every tick. Runs until stop is
+// goinfer with `touch`/`rm` and no HTTP call, socket or signal. While the file exists it is the standing authority: a
+// tick that finds the server running (an admin resume, a signal) halts it again; a tick that finds it already halted
+// does nothing, so a long halt does not re-run cancelAll every tick. Removing the file resumes. Runs until stop is
 // closed; started from main only when -halt-file is set.
 func haltFilePoller(s *server, path string, stop <-chan struct{}) {
 	present := false
@@ -124,15 +125,13 @@ func haltFilePoller(s *server, path string, stop <-chan struct{}) {
 		case <-t.C:
 			_, err := os.Stat(path)
 			now := err == nil
-			if now == present {
-				continue
-			}
-			present = now
-			if present {
+			switch {
+			case now && s.haltState() == nil:
 				s.halt("halt file", "halt file")
-			} else {
+			case !now && present:
 				s.resume("halt file")
 			}
+			present = now
 		}
 	}
 }

@@ -2161,7 +2161,8 @@
       "multimodal"
     ],
     "internal/app/serveapp/towers": [
-      "internal/app/serveapp/media"
+      "internal/app/serveapp/media",
+      "internal/vision"
     ],
     "internal/audio": [
       "internal/vision"
@@ -2256,6 +2257,9 @@
       "internal/runtime/archparts",
       "internal/runtime/program"
     ],
+    "internal/runtime/giwkv": [
+      "internal/runtime/cpuengine"
+    ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
     ],
@@ -2278,11 +2282,21 @@
     "internal/runtime/rope": [
       "internal/testpath"
     ],
+    "internal/runtime/sidecar": [
+      "internal/runtime/giwcodec"
+    ],
+    "internal/runtime/specdecode": [
+      "constrain"
+    ],
     "internal/runtime/vlprep": [
       "decoder/arch",
       "internal/runtime/archparts",
       "internal/runtime/cpuengine",
       "internal/runtime/kvmgr"
+    ],
+    "internal/runtime/wbuild": [
+      "decoder/config",
+      "internal/runtime/families"
     ],
     "internal/runtime/whisper": [
       "internal/audio",

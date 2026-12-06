@@ -64,9 +64,8 @@ func qwen3VLMRopeSection(cfg *Config, name string) ([]int, error) {
 			if section == nil {
 				section = rs.MRopeSection
 			}
-			// m-RoPE is not a rope.ParseScaling kind — clear it defensively, mirroring
-			// qwen2_5_vlArchitecture, even though qwen3Architecture doesn't currently
-			// call rope.ParseScaling at all.
+			// m-RoPE is not a rope.ParseScaling kind: clear it before qwen3Architecture parses
+			// rope_scaling, mirroring qwen2_5_vlArchitecture.
 			cfg.RopeScaling = nil
 		}
 	}

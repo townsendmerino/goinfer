@@ -503,6 +503,13 @@ func TestTranscode_writesViaTempThenRenames(t *testing.T) {
 			renamedToFinal++
 			return true
 		}
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "createTempGIW" && len(call.Args) == 1 { // os.OpenFile with O_EXCL
+			creates++
+			if render(call.Args[0]) == "out" {
+				createdFinal++
+			}
+			return true
+		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
 		if !ok || render(sel.X) != "os" || len(call.Args) == 0 {
 			return true
@@ -565,6 +572,13 @@ func TestTranscodeDir_writesViaTempThenRenames(t *testing.T) {
 		}
 		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "PublishGIW" && len(call.Args) == 3 && render(call.Args[2]) == "out" {
 			renamedToFinal++
+			return true
+		}
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "createTempGIW" && len(call.Args) == 1 { // os.OpenFile with O_EXCL
+			creates++
+			if render(call.Args[0]) == "out" {
+				createdFinal++
+			}
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)

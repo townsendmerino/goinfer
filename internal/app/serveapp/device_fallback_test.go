@@ -122,13 +122,23 @@ func TestDeviceFallback_recoversPanics(t *testing.T) {
 	}
 }
 
-type fakeQwenResident struct{ attached, closed bool }
+// fakeQwenResident follows vision.QwenVisionEncoder's contract: DetachResident drops the device half only, and after Close
+// every forward fails, so a fallback that closed the tower instead of detaching it fails here as it does in production.
+type fakeQwenResident struct{ attached, detached, closed bool }
 
-func (f *fakeQwenResident) ResidentEnabled() bool { return f.attached && !f.closed }
+func (f *fakeQwenResident) ResidentEnabled() bool { return f.attached && !f.detached && !f.closed }
+func (f *fakeQwenResident) DetachResident()       { f.detached = true }
 func (f *fakeQwenResident) Close()                { f.closed = true }
 
-// The Qwen2.5-VL tower's fallback: without -require-backend a device-memory failure detaches the tower and reruns on the CPU; with it, the request fails and the
-// tower stays attached.
+func (f *fakeQwenResident) forward() ([]float32, error) {
+	if f.closed {
+		return nil, errors.New("vision: the tower is closed")
+	}
+	return []float32{3}, nil
+}
+
+// The Qwen2.5-VL tower's fallback: without -require-backend a device-memory failure detaches the tower and reruns on the
+// CPU, with the tower still usable; with it, the request fails and the tower stays attached.
 func TestQwenDeviceForward_requireBackend(t *testing.T) {
 	oom := errors.New("cuda: device allocation failed: CUDA_ERROR_OUT_OF_MEMORY")
 	for _, require := range []bool{false, true} {
@@ -139,14 +149,14 @@ func TestQwenDeviceForward_requireBackend(t *testing.T) {
 			if tw.ResidentEnabled() {
 				return nil, oom
 			}
-			return []float32{3}, nil
+			return tw.forward()
 		})
 		if require {
-			if err == nil || out != nil || calls != 1 || tw.closed || !strings.Contains(err.Error(), "-require-backend") {
-				t.Errorf("require: out %v err %v calls %d closed %v; want refused after one device try, the tower kept", out, err, calls, tw.closed)
+			if err == nil || out != nil || calls != 1 || tw.detached || tw.closed || !strings.Contains(err.Error(), "-require-backend") {
+				t.Errorf("require: out %v err %v calls %d detached %v closed %v; want refused after one device try, the tower kept", out, err, calls, tw.detached, tw.closed)
 			}
-		} else if err != nil || len(out) != 1 || calls != 2 || !tw.closed {
-			t.Errorf("no require: out %v err %v calls %d closed %v; want the CPU result after detaching", out, err, calls, tw.closed)
+		} else if err != nil || len(out) != 1 || calls != 2 || !tw.detached || tw.closed {
+			t.Errorf("no require: out %v err %v calls %d detached %v closed %v; want the CPU result after detaching, the tower open", out, err, calls, tw.detached, tw.closed)
 		}
 	}
 }

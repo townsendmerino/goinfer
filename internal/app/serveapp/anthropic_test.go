@@ -123,7 +123,7 @@ func TestAnthropicToSampling(t *testing.T) {
 	if deref(sm.Temperature, -1) != 0.5 || deref(sm.TopP, -1) != 0.9 || deref(sm.TopK, -1) != 40 || deref(sm.MaxTokens, -1) != 50 {
 		t.Errorf("sampling fields not mapped: %+v", sm)
 	}
-	if got := parseStop(sm.Stop); strings.Join(got, ",") != "END,STOP" {
+	if got, _ := parseStop(sm.Stop); strings.Join(got, ",") != "END,STOP" {
 		t.Errorf("stop_sequences → stop = %v", got)
 	}
 }

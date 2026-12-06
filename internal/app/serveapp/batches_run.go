@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/batchapi"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
@@ -70,7 +71,7 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 		return
 	}
 
-	ok, haltReason := lm.tryEnter(bgCtx, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock}, s.haltState)
+	ok, haltReason := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock})
 	if !ok {
 		why := notAdmitted(bgCtx, haltReason, lm)
 		s.jobs.Finish(s.jobs.Get(jobID), why.state, nil, why.reason, nil)
@@ -157,7 +158,7 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 		return
 	}
 
-	ok, haltReason := lm.tryEnter(bgCtx, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock}, s.haltState)
+	ok, haltReason := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock})
 	if !ok {
 		why := notAdmitted(bgCtx, haltReason, lm)
 		s.jobs.Finish(s.jobs.Get(jobID), why.state, nil, why.reason, nil)
@@ -177,6 +178,29 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 
 	body := batchapi.MessageBody(jobID, lm.name, sb.String(), rb.String(), res.finish, res.stopHit, req.WantsThinking(), len(gr.promptIDs), res.reused.Tokens, res.nComp)
 	batch.SetResult(i, stores.BatchLineResult{CustomID: customID, StatusCode: 200, Body: gr.clock.AddTurn(body)})
+}
+
+// enterBatchLine admits one batch line, waiting while the model's queue is full instead of failing the line with a
+// 429: a batch is the asynchronous path, and its lines are already bounded by the server-wide active-line budget
+// (stores.MaxServerActiveBatchLines) and a batch's own workers. The wait ends with the line not admitted when ctx ends
+// (the batch cancelled, the server shutting down) or the server halts; notAdmitted reports which.
+func (s *server) enterBatchLine(ctx context.Context, lm *loadedModel, rec admissionRecord) (ok bool, haltReason string) {
+	backoff := 10 * time.Millisecond
+	for {
+		ok, haltReason = lm.tryEnter(ctx, rec, s.haltState)
+		if ok || haltReason != "" || ctx.Err() != nil {
+			return ok, haltReason
+		}
+		if hi := s.haltState(); hi != nil {
+			return false, hi.reason
+		}
+		select {
+		case <-ctx.Done():
+			return false, ""
+		case <-time.After(backoff):
+		}
+		backoff = min(2*backoff, 250*time.Millisecond)
+	}
 }
 
 func driveLineError(bgCtx context.Context, customID string, gerr error, cancelReason string) (r stores.BatchLineResult, failed bool) {

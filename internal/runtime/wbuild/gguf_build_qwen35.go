@@ -38,18 +38,19 @@ func (b *ggufBuild) loadQwen35(q *archparts.Qwen35Params) (*darch.Weights, error
 		}
 		return data, nil
 	}
+	wrapQ := func(name string, f []float32, out, in int) linalg.WeightMat {
+		return b.h.QuantizeLayerWM(linalg.WrapF32(f, out, in), MatmulQuant(quant, name), needCanonical, skipRow4)
+	}
 	// wmQ is f32mat + Options.Quant, for the projections that dominate decode bandwidth. Transform-then-quantize: the untile
 	// below has to see f32. These are the projections for which the row4 side-copy is waste, so both route through the
-	// skip-aware wrapper like every other family's layer projections.
+	// skip-aware wrapper like every other family's layer projections. The precision is resolved per tensor (MatmulQuant), so
+	// int4mix gives these attention projections int8, as the fit guard prices them.
 	wmQ := func(name string, out, in int) (linalg.WeightMat, error) {
 		f, e := f32mat(name, out, in)
 		if e != nil {
 			return linalg.WeightMat{}, e
 		}
-		return b.h.QuantizeLayerWM(linalg.WrapF32(f, out, in), quant, needCanonical, skipRow4), nil
-	}
-	wrapQ := func(f []float32, out, in int) linalg.WeightMat {
-		return b.h.QuantizeLayerWM(linalg.WrapF32(f, out, in), quant, needCanonical, skipRow4)
+		return wrapQ(name, f, out, in), nil
 	}
 	loadQ35 := func(i int) error {
 		l := &w.Layers[i]
@@ -72,13 +73,13 @@ func (b *ggufBuild) loadQwen35(q *archparts.Qwen35Params) (*darch.Weights, error
 			}
 			vOff := 2 * keyDim * hidden
 			copy(qkv[vOff:], UntileVHeads(qkv[vOff:], 1, numK, vpk, hvd, hidden))
-			d.InProjQKV = wrapQ(qkv, convDim, hidden)
+			d.InProjQKV = wrapQ(p+"attn_qkv.weight", qkv, convDim, hidden)
 			// in_proj_z (attn_gate): all rows tiled.
 			z, err := f32mat(p+"attn_gate.weight", valueDim, hidden)
 			if err != nil {
 				return err
 			}
-			d.InProjZ = wrapQ(UntileVHeads(z, 1, numK, vpk, hvd, hidden), valueDim, hidden)
+			d.InProjZ = wrapQ(p+"attn_gate.weight", UntileVHeads(z, 1, numK, vpk, hvd, hidden), valueDim, hidden)
 			// in_proj_a / in_proj_b (ssm_alpha/ssm_beta): one row per value head (hd=1).
 			a, err := f32mat(p+"ssm_alpha.weight", numV, hidden)
 			if err != nil {
@@ -120,7 +121,7 @@ func (b *ggufBuild) loadQwen35(q *archparts.Qwen35Params) (*darch.Weights, error
 			if err != nil {
 				return err
 			}
-			d.OutProj = wrapQ(UntileVHeads(op, hidden, numK, vpk, hvd, 1), hidden, valueDim)
+			d.OutProj = wrapQ(p+"ssm_out.weight", UntileVHeads(op, hidden, numK, vpk, hvd, 1), hidden, valueDim)
 			l.Delta = d
 		} else {
 			// Gated softmax layer: double-width q_proj (query ‖ gate per head, kept

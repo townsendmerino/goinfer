@@ -1,6 +1,7 @@
 package families
 
 import (
+	"fmt"
 	"math"
 	"slices"
 
@@ -28,6 +29,12 @@ func inkling2Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 	}
 	if err := p.Validate(); err != nil {
 		return nil, nil, err
+	}
+	// NumLayers counts visits, and the core is visited LoopPasses times, so the visit count is what the layer ceiling bounds:
+	// ValidateConfigBounds saw only the physical layers. Checked by division before Visits allocates one entry per visit.
+	if core := p.LoopEnd - p.LoopStart; p.LoopPasses > 1 && p.LoopPasses > (maxGGUFLayers-(p.PhysLayers-core))/core {
+		return nil, nil, fmt.Errorf("decoder(%s): loop_passes %d over a %d-layer core exceeds the %d layer-visit ceiling — "+
+			"refusing before it is allocated from (a hostile or corrupt config, not a real model)", cfg.ModelType, p.LoopPasses, core, maxGGUFLayers)
 	}
 	visits := p.Visits()
 	hd := cfg.EffectiveHeadDim()
