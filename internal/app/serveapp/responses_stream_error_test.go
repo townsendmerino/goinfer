@@ -36,7 +36,7 @@ func TestResponses_streamFailureIsAResponsesErrorEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &server{}
-	lm := &loadedModel{modelIdentity: modelIdentity{tk: tk, name: "m"}}
+	lm := &loadedModel{tk: tk, name: "m"}
 	lm.fakeEngine = failingEngine{ids}
 	lm.tmpl = s.cfg.tuneTemplate(mellum21Template(t))
 	s.models = map[string]*loadedModel{"m": lm}

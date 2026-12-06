@@ -11,7 +11,7 @@ import (
 // error. The embedder's embedders.ErrEmptyInput must reach the reply as 400, not as a 500 from the encode-failure path.
 func TestHandleEmbeddings_emptyInputIs400(t *testing.T) {
 	e := tinyDecoderEmbedder(t)
-	s := &server{embedService: embedService{embed: e, embedID: "tiny", embedDim: e.HiddenDim()}}
+	s := &server{embed: e, embedID: "tiny", embedDim: e.HiddenDim()}
 	for _, body := range []string{`{"model":"tiny","input":""}`, `{"model":"tiny","input":["hello",""]}`} {
 		req := httptest.NewRequest(http.MethodPost, "/v1/embeddings", strings.NewReader(body))
 		rec := httptest.NewRecorder()
