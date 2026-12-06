@@ -120,10 +120,11 @@ func Resolve(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) 
 // because that is where they were first needed, but they are generic magnitude limits (largest
 // open models: ~120 layers, hidden ~16K, vocab ~256K) and apply to any source of config JSON.
 //
-// Zero and negative are left to validateResolved, which reports them per-field AFTER the
-// adapter has filled in what the config omitted (HeadDim is derived per family, and several
-// MoE checkpoints leave IntermediateDim at zero legitimately). This function exists only to
-// stop an allocation, so it checks only the upper bound.
+// Zero is left to validateResolved, which reports it per-field AFTER the adapter has filled in
+// what the config omitted (HeadDim is derived per family, and several MoE checkpoints leave
+// IntermediateDim at zero legitimately). A negative value is refused here: no field means
+// anything below zero, and validateResolved does not check every width (IntermediateDim among
+// them), so a negative one would reach a make() at the first decode.
 func ValidateConfigBounds(cfg *Config) error {
 	for _, d := range []struct {
 		name string
@@ -156,8 +157,14 @@ func ValidateConfigBounds(cfg *Config) error {
 			return fmt.Errorf("decoder: %s %d exceeds the %d ceiling — refusing before it is "+
 				"allocated from (a hostile or corrupt config, not a real model)", d.name, d.v, d.max)
 		}
+		if d.v < 0 {
+			return fmt.Errorf("decoder: %s %d is negative (a hostile or corrupt config, not a real model)", d.name, d.v)
+		}
 	}
 	for i, v := range cfg.FFNPerLayer {
+		if v < 0 {
+			return fmt.Errorf("decoder: per-layer feed_forward_length[%d] %d is negative (a hostile or corrupt config, not a real model)", i, v)
+		}
 		if v > maxGGUFIntermediate {
 			return fmt.Errorf("decoder: per-layer feed_forward_length[%d] %d exceeds the %d ceiling — refusing before it is "+
 				"allocated from (a hostile or corrupt config, not a real model)", i, v, maxGGUFIntermediate)
