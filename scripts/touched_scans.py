@@ -179,6 +179,8 @@ SCANS = [
     Scan("decoder", "TestResidentSubsystems_NoScatteredMicroAssertions", NT("decoder", "internal/runtime/residency")),
     # reads every .go file under each backend module, subdirectories included (fnmatch's * crosses /)
     Scan("decoder", "TestResidentSubsystems_NoScatteredMicroAssertionsInBackends", F("backend/cuda/*.go", "backend/metal/*.go", "backend/webgpu/*.go")),
+    Scan("decoder", "TestPrefillRefSource_coversTheCPUForward", TREE_NT + F("go.mod")),  # go list -deps ./decoder
+    Scan("decoder", "TestPrefillRefSource_refusesARootWithoutDecoder", F("decoder/prefill_ref_cache_testhook.go")),
     # MM1's decision census pins every fit decision: a change to the fit code, the machine zoo or a fixture it reads runs it. Every
     # censusFixtures entry has "tiny" in its name (TestCensusFixtures_areTheCommittedOnes).
     Scan("decoder", "TestStepShapes_assertedOnlyInStep", NT("decoder")),

@@ -199,7 +199,6 @@ func (s *BlockSpec) seedAnchor(embs [][]float32, pos int) (int, error) {
 
 func (s *BlockSpec) generate(prompt []int, opt BlockSpecOptions, emit func([]int) bool) (out []int, rounds int, err error) {
 	m, host, rd, dw := s.m, s.host, s.rd, s.dw
-	defer m.enterExactAttention()()
 	width := s.verifyWidth(opt)
 	if width < 2 {
 		return nil, 0, fmt.Errorf("decoder: block-spec verify width %d is too narrow", width)
@@ -216,9 +215,6 @@ func (s *BlockSpec) generate(prompt []int, opt BlockSpecOptions, emit func([]int
 	if m.hasRecurrentState() && fold == nil {
 		return nil, 0, fmt.Errorf("decoder: block-spec verify width %d on a recurrent model needs the resident's fold path (RecurrentSpecAvailable)", width)
 	}
-	if fold != nil {
-		defer fold.DropFold()
-	}
 	var reuseFrom int
 	if m.resident != nil {
 		if !m.tryClaimResident() {
@@ -232,6 +228,10 @@ func (s *BlockSpec) generate(prompt []int, opt BlockSpecOptions, emit func([]int
 			reuseFrom = 0
 		}
 		m.resHost().ForgetIDs()
+	}
+	defer m.enterExactAttention()() // after the claim: a call refused as busy leaves the holder's scope and fold alone
+	if fold != nil {
+		defer fold.DropFold()
 	}
 	if err := host.SetBatchedCapture(s.taps); err != nil {
 		return nil, 0, err
