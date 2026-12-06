@@ -271,24 +271,34 @@ func (r *cudaResident) postAllocPlan(hls []hlayer, mp *memPlanRun) {
 var memPlanPlantForTest string
 
 // planSlotGeomFor is the expert cache's geometry from the planned stacks: every layer whose experts the build caches (a routed MoE
-// layer, or Gemma 4's MoE block), and the per-slot strides of the first (perExpertWords over its gate-up and down stacks, as cacheWQ
-// sizes them). As the build's expertSlotGeom, it has no layers when the first one has no per-expert bytes (or there is no expert
-// count); first is that layer's index, or -1 when no layer is cached.
+// layer, or Gemma 4's MoE block), and their per-slot strides (stackSlotWords over the gate-up and down stacks, as the build sizes
+// them), in slotLayerGeom's form: one layer's strides when every layer's agree, else every layer's in one. As the build's
+// expertSlotGeom, it has no layers when the first one has no per-expert bytes (or there is no expert count); first is that layer's
+// index, or -1 when no layer is cached.
 func planSlotGeomFor(hls []hlayer, nE int) (g *slotGeom, first int) {
 	g, first = &slotGeom{}, -1
+	var all []int64
+	uniform := true
 	for l := range hls {
 		if !hls[l].isMoE && !hls[l].g4moe {
 			continue
 		}
+		var st []int64
+		if nE > 0 {
+			guW, guS := stackSlotWords(hls[l].expGU, nE)
+			dnW, dnS := stackSlotWords(hls[l].expDown, nE)
+			st = []int64{int64(guW) * 4, int64(guS) * 2, int64(dnW) * 4, int64(dnS) * 2}
+		}
 		if first < 0 {
 			first = l
-			if nE > 0 {
-				guW, guS := perExpertWords(hls[l].expGU.N, hls[l].expGU.K, nE)
-				dnW, dnS := perExpertWords(hls[l].expDown.N, hls[l].expDown.K, nE)
-				g.strides = []int64{int64(guW) * 4, int64(guS) * 2, int64(dnW) * 4, int64(dnS) * 2}
-			}
+			g.strides = st
 		}
+		uniform = uniform && slices.Equal(st, g.strides)
+		all = append(all, st...)
 		g.n++
+	}
+	if !uniform {
+		g.n, g.strides = 1, all
 	}
 	var per int64
 	for _, s := range g.strides {
@@ -298,6 +308,15 @@ func planSlotGeomFor(hls []hlayer, nE int) (g *slotGeom, first int) {
 		g.n, g.strides = 0, nil
 	}
 	return g, first
+}
+
+// stackSlotWords is one expert's share of a planned stack: uint32 weight words and uint16 group scales (perExpertWords), or a native
+// stack's words of file bytes and no scales.
+func stackSlotWords(h hostW, nE int) (w, s int) {
+	if h.native {
+		return nativePerExpertWords(h, nE), 0
+	}
+	return perExpertWords(h.N, h.K, nE)
 }
 
 // unreadErr is the error a reading's absence stands for.

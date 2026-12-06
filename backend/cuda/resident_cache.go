@@ -32,11 +32,18 @@ func (r *cudaResident) appendExpertSlot(w *cudaWQ, e, slot int) {
 	if g := w.giw; g != nil {
 		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
 		for i := e * g.per; i < (e+1)*g.per; i++ {
-			mw, ms := g.w[i].Bytes(), g.s[i].Bytes()
-			r.expBatch = append(r.expBatch, gpu.HostCopy{Dst: w.W.At(wAt), Src: mw}, gpu.HostCopy{Dst: w.ws16.At(sAt), Src: ms})
-			wAt, sAt = wAt+len(mw), sAt+len(ms)
+			mw := g.w[i].Bytes()
+			r.expBatch = append(r.expBatch, gpu.HostCopy{Dst: w.W.At(wAt), Src: mw})
+			wAt += len(mw)
+			if g.s != nil {
+				ms := g.s[i].Bytes()
+				r.expBatch = append(r.expBatch, gpu.HostCopy{Dst: w.ws16.At(sAt), Src: ms})
+				sAt += len(ms)
+			}
 		}
-		r.permJobs = append(r.permJobs, permJob{w, slot})
+		if !w.native {
+			r.permJobs = append(r.permJobs, permJob{w, slot})
+		}
 		if r.cacheProf {
 			r.profWBytes += uint64(w.perExpertW * 4)
 			r.profWCalls++
@@ -126,6 +133,9 @@ func (r *cudaResident) allocSlotStacks(moeLayers []int, record bool) {
 	}
 	slices.SortStableFunc(reqs, func(a, b slotReq) int { return cmp.Compare(b.size, a.size) })
 	for _, q := range reqs {
+		if q.n == 0 { // a native stack has no group scales
+			continue
+		}
 		if q.isW {
 			q.w.W = r.au32(q.n)
 		} else {
@@ -224,20 +234,27 @@ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
 	if g := w.giw; g != nil {
 		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
 		for i := e * g.per; i < (e+1)*g.per; i++ {
-			nw, ns := len(g.w[i].Bytes()), len(g.s[i].Bytes())
+			nw := len(g.w[i].Bytes())
 			if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
 				return err
 			}
-			if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
-				return err
+			wAt += nw
+			if g.s != nil {
+				ns := len(g.s[i].Bytes())
+				if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
+					return err
+				}
+				sAt += ns
 			}
-			wAt, sAt = wAt+nw, sAt+ns
 		}
 		if r.cacheProf {
 			r.profWBytes += uint64(w.perExpertW * 4)
 			r.profWCalls++
 			r.profSBytes += uint64(w.perExpertS * 2)
 			r.profSCalls++
+		}
+		if w.native {
+			return nil
 		}
 		return r.permuteSlot(r.dmaQ, w, slot)
 	}
@@ -489,7 +506,25 @@ func (r *cudaResident) expertSlotGeom() (int, []int64) {
 	if len(moeLayers) == 0 || r.slotBytesPerLayer(moeLayers[0]) <= 0 {
 		return 0, nil
 	}
-	return len(moeLayers), r.slotStrides(moeLayers[0])
+	return r.slotLayerGeom(moeLayers)
+}
+
+// slotLayerGeom is the routed layers' slot geometry as fitdecide prices it: the layer count and one layer's strides when every
+// layer's strides are the same, else one "layer" holding every layer's strides in turn. The two give the same requirement
+// (each buffer rounds on its own), and the second is how a native load prices layers whose block kinds differ.
+func (r *cudaResident) slotLayerGeom(moeLayers []int) (int, []int64) {
+	first := r.slotStrides(moeLayers[0])
+	var all []int64
+	uniform := true
+	for _, l := range moeLayers {
+		s := r.slotStrides(l)
+		uniform = uniform && slices.Equal(s, first)
+		all = append(all, s...)
+	}
+	if uniform {
+		return len(moeLayers), first
+	}
+	return 1, all
 }
 
 // slotGeom is an expert cache's routed-layer count and per-slot strides.
@@ -525,7 +560,7 @@ func (r *cudaResident) allocSlots() error {
 		logs.WarnText(zeroExpertBytesLine(moeLayers[0]))
 		return nil
 	}
-	strides := r.slotStrides(moeLayers[0])
+	nGeom, strides := r.slotLayerGeom(moeLayers)
 	r.cacheSlotsAsked = r.cacheSlots
 	if f0, _, e0 := r.dev.Context().MemInfo(); e0 == nil {
 		r.dbgFreeBefore = f0 // recording only
@@ -534,7 +569,7 @@ func (r *cudaResident) allocSlots() error {
 	if memReadSeenForTest != nil {
 		memReadSeenForTest("slots", int64(free), err == nil)
 	}
-	d := slotsDecision(free, err == nil, r.extraBytes, len(moeLayers), strides, r.topK, r.cacheSlots)
+	d := slotsDecision(free, err == nil, r.extraBytes, nGeom, strides, r.topK, r.cacheSlots)
 	for _, l := range d.logs {
 		logs.InfoText(l)
 	}
@@ -551,7 +586,7 @@ func (r *cudaResident) allocSlots() error {
 	}
 	// The inline and capSlots figures are one value: there is one implementation.
 	r.dbgSlotsInline = r.cacheSlots
-	r.dbgPredInline = fitdecide.SlotRequirement(r.cacheSlots, int64(len(moeLayers)), strides)
+	r.dbgPredInline = fitdecide.SlotRequirement(r.cacheSlots, int64(nGeom), strides)
 	r.dbgSlotsCapSlots = r.cacheSlots
 	r.dbgPredCapSlots = r.dbgPredInline
 	return nil
@@ -728,8 +763,8 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 		if len(moeLayers) == 0 {
 			return fmt.Errorf("cuda: no routed layer holds an expert cache")
 		}
-		strides := r.slotStrides(moeLayers[0])
-		nL := int64(len(moeLayers))
+		nGeom, strides := r.slotLayerGeom(moeLayers)
+		nL := int64(nGeom)
 		free, _, e := r.dev.Context().MemInfo()
 		if e != nil {
 			return e
