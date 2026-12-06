@@ -22,7 +22,7 @@ func TestResidentSelfTest_passesOnHealthyCUDA(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer hold.Close()
-	for _, quant := range []string{"int4", "int8int8"} {
+	for _, quant := range []string{"int4", "int8int8", "native"} { // native: an unquantized load, probed at the fixtures' f32
 		t0 := time.Now()
 		r := decoder.ProbeBackendForTest("cuda", quant)
 		t.Logf("%s: %s (wall %v)", quant, r.Summary(), time.Since(t0))

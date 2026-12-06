@@ -2167,6 +2167,9 @@
     "internal/audio": [
       "internal/vision"
     ],
+    "internal/chat/inkling2": [
+      "internal/chat/chatcore"
+    ],
     "internal/chat/toolwire": [
       "internal/chat/chatcore"
     ],
