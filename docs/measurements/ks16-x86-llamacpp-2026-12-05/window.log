@@ -1,0 +1,149 @@
+boost reads 0 at 2026-12-05T17:24:47-08:00
+MODEL 1 of 5: 1.5B, 0.0 min
+CELL 1.5B-Gdef-p1 17:24:53-17:25:41 idle 99.4 load 0.3 boost 0 ok | hwm 1849 MiB | clk prefill {'ticks': 108, 'ghz': 3.27, 'min': 2.14, 'busy': 18.6} decode {'ticks': 64, 'ghz': 3.26, 'min': 3.11, 'busy': 11.5}
+  @128 ttft ms 580.1/573.3/570.6/565.5 | tok/s 34.5/34.4/34.5/35.0 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1906.4/1938.9/1902.2 | tok/s 32.5/32.4/32.4 | tokens [64, 64, 64]
+  @3900 ttft ms 19487.6 | tok/s 22.9 | tokens [64]
+CELL 1.5B-Ldef-p1 17:25:44-17:26:15 idle 99.9 load 7.95 boost 0 ok | hwm 2181 MiB | clk prefill {'ticks': 61, 'ghz': 3.27, 'min': 3.13, 'busy': 16.0} decode {'ticks': 44, 'ghz': 3.26, 'min': 3.13, 'busy': 16.1}
+  @128 ttft ms 285.5/285.2/284.7/289.0 | tok/s 46.4/46.3/45.8/46.2 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1173.4/1166.9/1167.7 | tok/s 43.5/43.4/43.4 | tokens [64, 64, 64]
+  @3900 ttft ms 10470.4 | tok/s 36.0 | tokens [64]
+CELL 1.5B-Ldef-p2 17:26:38-17:27:07 idle 99.9 load 7.49 boost 0 ok | hwm 2182 MiB | clk prefill {'ticks': 58, 'ghz': 3.27, 'min': 3.19, 'busy': 16.0} decode {'ticks': 47, 'ghz': 3.27, 'min': 3.1, 'busy': 16.1}
+  @128 ttft ms 292.5/293.0/283.7/284.1 | tok/s 46.5/46.7/46.6/46.6 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1174.2/1165.8/1159.6 | tok/s 43.6/43.6/43.7 | tokens [64, 64, 64]
+  @3900 ttft ms 10402.0 | tok/s 36.4 | tokens [64]
+CELL 1.5B-Gdef-p2 17:27:24-17:28:11 idle 99.9 load 7.44 boost 0 ok | hwm 1845 MiB | clk prefill {'ticks': 110, 'ghz': 3.27, 'min': 2.2, 'busy': 18.7} decode {'ticks': 63, 'ghz': 3.27, 'min': 3.14, 'busy': 11.6}
+  @128 ttft ms 574.4/569.7/582.3/603.7 | tok/s 34.5/34.5/32.9/33.9 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1918.7/1921.3/1900.5 | tok/s 32.6/32.7/32.6 | tokens [64, 64, 64]
+  @3900 ttft ms 19482.2 | tok/s 22.9 | tokens [64]
+MODEL 2 of 5: 0.5B, 3.3 min
+CELL 0.5B-Gdef-p1 17:28:38-17:28:59 idle 99.7 load 7.4 boost 0 ok | hwm 748 MiB | clk prefill {'ticks': 52, 'ghz': 3.27, 'min': 1.97, 'busy': 14.9} decode {'ticks': 26, 'ghz': 3.27, 'min': 3.09, 'busy': 7.7}
+  @128 ttft ms 229.7/227.7/225.7/187.4 | tok/s 82.5/82.8/82.6/83.3 | tokens [64, 64, 64, 64]
+  @512 ttft ms 758.7/749.0/760.9 | tok/s 74.0/76.3/76.7 | tokens [64, 64, 64]
+  @3900 ttft ms 9995.1 | tok/s 50.8 | tokens [64]
+CELL 0.5B-Ldef-p1 17:29:04-17:29:18 idle 99.9 load 7.52 boost 0 ok | hwm 874 MiB | clk prefill {'ticks': 29, 'ghz': 3.26, 'min': 3.04, 'busy': 16.1} decode {'ticks': 19, 'ghz': 3.27, 'min': 2.95, 'busy': 16.1}
+  @128 ttft ms 134.4/136.5/135.4/140.2 | tok/s 113.2/113.4/113.1/112.8 | tokens [64, 64, 64, 64]
+  @512 ttft ms 555.7/557.5/558.1 | tok/s 105.3/107.5/101.7 | tokens [64, 64, 64]
+  @3900 ttft ms 5176.1 | tok/s 78.5 | tokens [64]
+CELL 0.5B-Ldef-p2 17:29:33-17:29:47 idle 99.8 load 7.38 boost 0 ok | hwm 875 MiB | clk prefill {'ticks': 30, 'ghz': 3.27, 'min': 3.16, 'busy': 16.1} decode {'ticks': 17, 'ghz': 3.26, 'min': 3.13, 'busy': 16.1}
+  @128 ttft ms 135.2/138.6/133.6/133.7 | tok/s 114.7/114.3/114.2/114.6 | tokens [64, 64, 64, 64]
+  @512 ttft ms 551.6/547.3/547.7 | tok/s 109.2/109.4/110.0 | tokens [64, 64, 64]
+  @3900 ttft ms 5028.1 | tok/s 78.9 | tokens [64]
+CELL 0.5B-Gdef-p2 17:29:48-17:30:09 idle 99.9 load 8.0 boost 0 ok | hwm 743 MiB | clk prefill {'ticks': 54, 'ghz': 3.27, 'min': 2.6, 'busy': 15.1} decode {'ticks': 25, 'ghz': 3.27, 'min': 3.01, 'busy': 7.3}
+  @128 ttft ms 231.8/222.1/231.0/229.1 | tok/s 83.7/82.9/82.3/81.9 | tokens [64, 64, 64, 64]
+  @512 ttft ms 786.4/788.3/761.4 | tok/s 76.5/77.0/76.3 | tokens [64, 64, 64]
+  @3900 ttft ms 9956.0 | tok/s 51.3 | tokens [64]
+MODEL 3 of 5: phi3-mini, 5.3 min
+CELL phi3-mini-Gdef-p1 17:30:18-17:31:49 idle 99.9 load 7.43 boost 0 ok | hwm 8641 MiB | clk prefill {'ticks': 219, 'ghz': 3.08, 'min': 1.24, 'busy': 21.2} decode {'ticks': 105, 'ghz': 3.27, 'min': 2.8, 'busy': 10.5}
+  @128 ttft ms 1207.5/1179.3/1167.5 | tok/s 14.9/15.1/15.1 | tokens [64, 64, 64]
+  @512 ttft ms 4400.5 | tok/s 13.3 | tokens [64]
+  @3900 ttft ms 48351.3 | tok/s 6.9 | tokens [64]
+CELL phi3-mini-Ldef-p1 17:32:38-17:33:33 idle 99.8 load 7.45 boost 0 ok | hwm 5870 MiB | clk prefill {'ticks': 119, 'ghz': 3.27, 'min': 3.16, 'busy': 16.0} decode {'ticks': 71, 'ghz': 3.27, 'min': 3.1, 'busy': 16.1}
+  @128 ttft ms 783.1/772.0/818.4 | tok/s 20.1/20.1/20.1 | tokens [64, 64, 64]
+  @512 ttft ms 2784.7 | tok/s 18.5 | tokens [64]
+  @3900 ttft ms 24532.6 | tok/s 11.5 | tokens [64]
+CELL phi3-mini-Ldef-p2 17:34:04-17:34:57 idle 100.0 load 7.63 boost 0 ok | hwm 5870 MiB | clk prefill {'ticks': 118, 'ghz': 3.27, 'min': 3.15, 'busy': 16.0} decode {'ticks': 73, 'ghz': 3.27, 'min': 1.86, 'busy': 16.1}
+  @128 ttft ms 765.0/772.2/769.6 | tok/s 19.9/20.0/20.0 | tokens [64, 64, 64]
+  @512 ttft ms 2787.7 | tok/s 18.3 | tokens [64]
+  @3900 ttft ms 24534.9 | tok/s 11.5 | tokens [64]
+CELL phi3-mini-Gdef-p2 17:35:24-17:36:55 idle 99.9 load 7.49 boost 0 ok | hwm 8657 MiB | clk prefill {'ticks': 222, 'ghz': 3.05, 'min': 1.3, 'busy': 21.0} decode {'ticks': 104, 'ghz': 3.27, 'min': 3.08, 'busy': 10.2}
+  @128 ttft ms 1198.5/1259.7/1153.7 | tok/s 15.1/15.1/15.1 | tokens [64, 64, 64]
+  @512 ttft ms 4470.5 | tok/s 13.4 | tokens [64]
+  @3900 ttft ms 49003.9 | tok/s 6.9 | tokens [64]
+MODEL 4 of 5: 7B, 12.0 min
+CELL 7B-Gdef-p1 17:37:44-17:38:50 idle 99.9 load 7.39 boost 0 ok | hwm 4626 MiB | clk prefill {'ticks': 83, 'ghz': 3.23, 'min': 2.82, 'busy': 24.3} decode {'ticks': 129, 'ghz': 3.28, 'min': 3.24, 'busy': 17.7}
+  @128 ttft ms 2219.9/2256.5/2235.4 | tok/s 9.9/9.9/9.9 | tokens [64, 64, 64]
+  @512 ttft ms 7415.8/7353.4 | tok/s 9.7/9.7 | tokens [64, 64]
+CELL 7B-Ldef-p1 17:39:39-17:40:35 idle 99.9 load 7.6 boost 0 ok | hwm 8140 MiB | clk prefill {'ticks': 55, 'ghz': 3.27, 'min': 3.02, 'busy': 16.0} decode {'ticks': 114, 'ghz': 3.26, 'min': 3.16, 'busy': 16.1}
+  @128 ttft ms 1244.1/1232.3/1233.9 | tok/s 11.0/11.0/11.0 | tokens [64, 64, 64]
+  @512 ttft ms 5234.1/5166.7 | tok/s 10.8/10.8 | tokens [64, 64]
+CELL 7B-Ldef-p2 17:41:04-17:41:56 idle 99.9 load 7.38 boost 0 ok | hwm 8135 MiB | clk prefill {'ticks': 56, 'ghz': 3.27, 'min': 3.12, 'busy': 16.0} decode {'ticks': 113, 'ghz': 3.27, 'min': 3.11, 'busy': 16.1}
+  @128 ttft ms 1282.8/1231.9/1229.9 | tok/s 11.0/11.0/11.0 | tokens [64, 64, 64]
+  @512 ttft ms 5173.2/5162.1 | tok/s 10.8/10.8 | tokens [64, 64]
+CELL 7B-Gdef-p2 17:42:23-17:43:30 idle 99.9 load 7.45 boost 0 ok | hwm 4571 MiB | clk prefill {'ticks': 88, 'ghz': 3.26, 'min': 2.39, 'busy': 24.2} decode {'ticks': 129, 'ghz': 3.28, 'min': 2.87, 'busy': 17.7}
+  @128 ttft ms 2231.5/2229.8/2255.6 | tok/s 10.0/9.9/9.9 | tokens [64, 64, 64]
+  @512 ttft ms 7766.5/7824.6 | tok/s 9.7/9.6 | tokens [64, 64]
+MODEL 5 of 5: G20, 18.6 min
+CELL G20-Gdef-p1 17:44:13-17:44:51 idle 99.9 load 7.46 boost 0 ok | hwm 10391 MiB | clk prefill {'ticks': 24, 'ghz': 3.27, 'min': 3.24, 'busy': 9.3} decode {'ticks': 46, 'ghz': 3.28, 'min': 3.08, 'busy': 14.6}
+  @128 ttft ms 2038.2/2039.6/2045.8 | tok/s 16.3/16.4/16.4 | tokens [64, 64, 64]
+CELL G20-Ldef-p1 17:44:58-17:45:32 idle 99.9 load 7.82 boost 0 ok | hwm 19153 MiB | clk prefill {'ticks': 12, 'ghz': 3.24, 'min': 2.97, 'busy': 16.1} decode {'ticks': 38, 'ghz': 3.27, 'min': 3.1, 'busy': 16.2}
+  @128 ttft ms 1010.6/940.4/936.4 | tok/s 19.1/19.1/19.1 | tokens [64, 64, 64]
+CELL G20-Ldef-p2 17:45:43-17:46:10 idle 99.9 load 7.44 boost 0 ok | hwm 21685 MiB | clk prefill {'ticks': 10, 'ghz': 3.27, 'min': 3.19, 'busy': 16.1} decode {'ticks': 39, 'ghz': 3.27, 'min': 3.13, 'busy': 16.1}
+  @128 ttft ms 857.7/856.9/857.6 | tok/s 19.2/19.2/19.2 | tokens [64, 64, 64]
+CELL G20-Gdef-p2 17:46:23-17:47:00 idle 100.0 load 7.44 boost 0 ok | hwm 10258 MiB | clk prefill {'ticks': 24, 'ghz': 3.27, 'min': 3.27, 'busy': 9.3} decode {'ticks': 46, 'ghz': 3.28, 'min': 3.24, 'busy': 14.5}
+  @128 ttft ms 2035.3/2042.8/2057.3 | tok/s 16.4/16.4/16.4 | tokens [64, 64, 64]
+WINDOW END 22.1 min
+== PROFILE 1 of 6: phi3-mini at 512, 3 passes, 0 min in
+CELL phi3-mini-512-trace start 2026-12-05T17:47:23-0800 idle 99.9 load 7.53 MemAvailable 60699 MiB boost 0
+  phi3-mini-512-trace 512 rep=0: ttft 4511.9 ms
+  phi3-mini-512-trace 512 rep=1: ttft 4658.9 ms
+  phi3-mini-512-trace 512 rep=2: ttft 4498.2 ms
+DONE phi3-mini-512-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 52, 'ghz': 3.28, 'min': 1.68, 'busy': 21.6} VmHWM 3215 MiB
+CELL phi3-mini-512-plain start 2026-12-05T17:48:04-0800 idle 99.9 load 7.79 MemAvailable 60755 MiB boost 0
+  phi3-mini-512-plain 512 rep=0: ttft 4311.5 ms
+  phi3-mini-512-plain 512 rep=1: ttft 4369.4 ms
+  phi3-mini-512-plain 512 rep=2: ttft 4274.7 ms
+DONE phi3-mini-512-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 50, 'ghz': 3.27, 'min': 1.84, 'busy': 21.9} VmHWM 3182 MiB
+== PROFILE 2 of 6: phi3-mini at 3900, 1 passes, 1 min in
+CELL phi3-mini-3900-trace start 2026-12-05T17:48:45-0800 idle 99.9 load 7.6 MemAvailable 60705 MiB boost 0
+  phi3-mini-3900-trace 3900 rep=0: ttft 48228.5 ms
+DONE phi3-mini-3900-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 191, 'ghz': 3.03, 'min': 0.92, 'busy': 20.7} VmHWM 5748 MiB
+CELL phi3-mini-3900-plain start 2026-12-05T17:50:19-0800 idle 99.9 load 7.38 MemAvailable 60685 MiB boost 0
+  phi3-mini-3900-plain 3900 rep=0: ttft 47347.6 ms
+DONE phi3-mini-3900-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 186, 'ghz': 3.02, 'min': 0.83, 'busy': 21.3} VmHWM 0 MiB
+== PROFILE 3 of 6: 1.5B at 512, 5 passes, 4 min in
+CELL 1.5B-512-trace start 2026-12-05T17:51:44-0800 idle 99.9 load 7.96 MemAvailable 60676 MiB boost 0
+  1.5B-512-trace 512 rep=0: ttft 1789.7 ms
+  1.5B-512-trace 512 rep=1: ttft 1834.2 ms
+  1.5B-512-trace 512 rep=2: ttft 1790.9 ms
+  1.5B-512-trace 512 rep=3: ttft 1807.1 ms
+  1.5B-512-trace 512 rep=4: ttft 1796.6 ms
+DONE 1.5B-512-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 35, 'ghz': 3.28, 'min': 3.23, 'busy': 19.5} VmHWM 1562 MiB
+CELL 1.5B-512-plain start 2026-12-05T17:52:20-0800 idle 99.9 load 7.68 MemAvailable 60639 MiB boost 0
+  1.5B-512-plain 512 rep=0: ttft 1788.6 ms
+  1.5B-512-plain 512 rep=1: ttft 1808.4 ms
+  1.5B-512-plain 512 rep=2: ttft 1790.6 ms
+  1.5B-512-plain 512 rep=3: ttft 1795.0 ms
+  1.5B-512-plain 512 rep=4: ttft 1796.5 ms
+DONE 1.5B-512-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 34, 'ghz': 3.28, 'min': 3.22, 'busy': 19.3} VmHWM 1554 MiB
+== PROFILE 4 of 6: 1.5B at 3900, 2 passes, 5 min in
+CELL 1.5B-3900-trace start 2026-12-05T17:52:53-0800 idle 99.9 load 7.57 MemAvailable 60656 MiB boost 0
+  1.5B-3900-trace 3900 rep=0: ttft 19274.8 ms
+  1.5B-3900-trace 3900 rep=1: ttft 19360.2 ms
+DONE 1.5B-3900-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 153, 'ghz': 2.88, 'min': 2.16, 'busy': 18.0} VmHWM 2022 MiB
+CELL 1.5B-3900-plain start 2026-12-05T17:54:05-0800 idle 99.9 load 7.46 MemAvailable 60655 MiB boost 0
+  1.5B-3900-plain 3900 rep=0: ttft 19243.9 ms
+  1.5B-3900-plain 3900 rep=1: ttft 19232.1 ms
+DONE 1.5B-3900-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 153, 'ghz': 2.95, 'min': 2.11, 'busy': 18.0} VmHWM 1714 MiB
+== PROFILE 5 of 6: 0.5B at 512, 8 passes, 7 min in
+CELL 0.5B-512-trace start 2026-12-05T17:55:20-0800 idle 99.9 load 7.49 MemAvailable 60644 MiB boost 0
+  0.5B-512-trace 512 rep=0: ttft 744.5 ms
+  0.5B-512-trace 512 rep=1: ttft 754.2 ms
+  0.5B-512-trace 512 rep=2: ttft 737.1 ms
+  0.5B-512-trace 512 rep=3: ttft 773.6 ms
+  0.5B-512-trace 512 rep=4: ttft 741.0 ms
+  0.5B-512-trace 512 rep=5: ttft 740.7 ms
+  0.5B-512-trace 512 rep=6: ttft 747.0 ms
+  0.5B-512-trace 512 rep=7: ttft 746.4 ms
+DONE 0.5B-512-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 24, 'ghz': 3.28, 'min': 3.17, 'busy': 14.4} VmHWM 851 MiB
+CELL 0.5B-512-plain start 2026-12-05T17:55:34-0800 idle 99.9 load 7.46 MemAvailable 60618 MiB boost 0
+  0.5B-512-plain 512 rep=0: ttft 734.1 ms
+  0.5B-512-plain 512 rep=1: ttft 738.2 ms
+  0.5B-512-plain 512 rep=2: ttft 739.6 ms
+  0.5B-512-plain 512 rep=3: ttft 730.4 ms
+  0.5B-512-plain 512 rep=4: ttft 744.3 ms
+  0.5B-512-plain 512 rep=5: ttft 742.6 ms
+  0.5B-512-plain 512 rep=6: ttft 725.9 ms
+  0.5B-512-plain 512 rep=7: ttft 735.1 ms
+DONE 0.5B-512-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 23, 'ghz': 3.27, 'min': 3.21, 'busy': 14.6} VmHWM 783 MiB
+== PROFILE 6 of 6: 0.5B at 3900, 2 passes, 8 min in
+CELL 0.5B-3900-trace start 2026-12-05T17:55:41-0800 idle 99.9 load 7.74 MemAvailable 60579 MiB boost 0
+  0.5B-3900-trace 3900 rep=0: ttft 9733.3 ms
+  0.5B-3900-trace 3900 rep=1: ttft 9737.1 ms
+DONE 0.5B-3900-trace rc 0 boost 0->0 ok clock over the passes {'ticks': 77, 'ghz': 2.97, 'min': 2.53, 'busy': 15.2} VmHWM 977 MiB
+CELL 0.5B-3900-plain start 2026-12-05T17:56:35-0800 idle 100.0 load 7.56 MemAvailable 60659 MiB boost 0
+  0.5B-3900-plain 3900 rep=0: ttft 9746.8 ms
+  0.5B-3900-plain 3900 rep=1: ttft 9777.5 ms
+DONE 0.5B-3900-plain rc 0 boost 0->0 ok clock over the passes {'ticks': 77, 'ghz': 2.92, 'min': 1.86, 'busy': 15.1} VmHWM 771 MiB
+KS16 PROFILE END 9 min
+KS16 WINDOW rc=0
