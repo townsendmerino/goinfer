@@ -220,7 +220,9 @@ func NewExpertBufferPool(giwPath string, members []PoolMember, budget int64, min
 	for _, m := range members {
 		fields := slices.Clone(m.Fields)
 		for i := range fields {
-			fields[i].orig = *fields[i].wm
+			if fields[i].wm != nil {
+				fields[i].orig = *fields[i].wm
+			}
 		}
 		p.members[m.Key] = fields
 	}
@@ -245,7 +247,9 @@ func (p *ExpertBufferPool) Ensure(key unsafe.Pointer) error {
 	s := p.pickSlot()
 	if old := p.slotExpert[s]; old != nil {
 		for _, f := range p.members[old] {
-			*f.wm = f.orig // off the slot before it is refilled: a failed refill below leaves no member reading another's bytes
+			if f.wm != nil {
+				*f.wm = f.orig // off the slot before it is refilled: a failed refill below leaves no member reading another's bytes
+			}
 		}
 		delete(p.where, old)
 		p.slotExpert[s] = nil
