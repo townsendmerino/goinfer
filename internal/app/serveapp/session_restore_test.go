@@ -16,7 +16,7 @@ func TestPublishLoaded_enablesIdleDemote(t *testing.T) {
 	mk := func(name string) (*loadedModel, string) {
 		lm := &loadedModel{modelIdentity: modelIdentity{name: name, fp: "fp-" + name}}
 		lm.sessions = newSessionLRU(nil, cfg.kvSessions, 0, lm.fp)
-		sub := sessionSubdir(dir, lm.fp)
+		sub := sessionSubdir(dir, lm.fp, lm.name)
 		if err := os.MkdirAll(sub, 0o700); err != nil {
 			t.Fatal(err)
 		}
