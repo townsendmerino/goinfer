@@ -23,6 +23,9 @@ import (
 // plain dense path), gemma3-vl-tiny (GELU-tanh and QK-norm: the sink-token GELU NaN class) and qwen35-tiny (the DeltaNet
 // hybrid with a MoE FFN). A fixture that declines to go resident on a backend checks nothing there, so it is not
 // chosen for that backend. They are embedded copies of testdata/ ones, and a test asserts they stay byte-identical.
+//
+// A q4k load is probed with its own fixture, llama-q4k-tiny, a GGUF holding synthetic Q4_K blocks (q4k is GGUF-only, so
+// the four above cannot load at it), held to the same bars.
 
 //go:embed selftestdata
 var selfTestFS embed.FS
@@ -34,14 +37,29 @@ const (
 	probeRelL2Ceil   = 0.10
 )
 
-var selfTestFixtures = []struct {
+type selfTestFixture struct {
 	name      string
 	positions int // at most the checkpoint's own context window (a test asserts it)
-}{
+}
+
+var selfTestFixtures = []selfTestFixture{
 	{"qwen35vl-tiny", 264}, // Qwen3.5 text hybrid: full attention past 256 keys, DeltaNet layers
 	{"llama-tiny", 100},    // plain dense: RoPE, GQA, SwiGLU, the most common family
 	{"gemma3-vl-tiny", 48}, // GELU-tanh and QK-norm
 	{"qwen35-tiny", 48},    // DeltaNet + MoE FFN
+}
+
+// selfTestQ4KFixtures is what a q4k load is probed with. Its bytes are writeQ4KTinyGGUF's (a test asserts it).
+var selfTestQ4KFixtures = []selfTestFixture{
+	{"llama-q4k-tiny", 100}, // dense llama over Q4_K blocks
+}
+
+// probeFixtures is the fixture list for a load at quant.
+func probeFixtures(quant string) []selfTestFixture {
+	if quant == "q4k" {
+		return selfTestQ4KFixtures
+	}
+	return selfTestFixtures
 }
 
 var (
@@ -132,7 +150,7 @@ func probeBackend(backend, quant string) SelfTestResult {
 	ran := 0
 	var notes []string
 	worst := probeWorst{cos: 1}
-	for _, fx := range selfTestFixtures {
+	for _, fx := range probeFixtures(quant) {
 		mm, skip, err := probeFixture(backend, strings.TrimSuffix(quant, "native"), fx.name, fx.positions, &worst) // an unquantized load ("native") loads the fixtures at their own f32, which Load names ""
 		if err != nil {
 			res.Mismatches = append(res.Mismatches, fmt.Sprintf("%s: %v", fx.name, err))
@@ -177,6 +195,12 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 			return nil, "", err
 		}
 	}
+	// q4k loads from a GGUF file, the safetensors fixtures from their directory. A GGUF has no config.json for the test
+	// seam to rewrite.
+	cdir := dir
+	if quant == "q4k" {
+		gdir, cdir = filepath.Join(gdir, "model.gguf"), filepath.Join(dir, "model.gguf")
+	}
 	gm, err := Load(gdir, Options{Backend: backend, Quant: quant, ResidentContext: positions + 16, ResidentKVSlots: 1, noSelfTest: true, DirectLoad: true})
 	if err != nil {
 		return nil, "cannot load on " + backend + ": " + err.Error(), nil
@@ -193,7 +217,7 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 	if got := residentPrecision(backend, quant, rf); got != quant {
 		return nil, fmt.Sprintf("re-quantized to %s on %s (loaded at %s); not probed", got, backend, quant), nil
 	}
-	cm, err := Load(dir, Options{Backend: "cpu", Quant: quant, noSelfTest: true, DirectLoad: true})
+	cm, err := Load(cdir, Options{Backend: "cpu", Quant: quant, noSelfTest: true, DirectLoad: true})
 	if err != nil {
 		return nil, "", fmt.Errorf("load on cpu: %w", err)
 	}
@@ -291,7 +315,9 @@ func writeSelfTestFixture(dir, name string, mutate func(string, []byte) []byte) 
 		if mutate != nil && e.Name() == "config.json" {
 			b = mutate(name, b)
 		}
-		if err := os.WriteFile(filepath.Join(dir, e.Name()), b, 0o600); err != nil {
+		// A GGUF is embedded as <name>.gguf.fixture: a committed .gguf is a census fixture (mm1_census_fixtures_test.go) and
+		// ignored by .gitignore, and this one is synthetic.
+		if err := os.WriteFile(filepath.Join(dir, strings.TrimSuffix(e.Name(), ".fixture")), b, 0o600); err != nil {
 			return err
 		}
 	}

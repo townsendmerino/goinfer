@@ -1,0 +1,3 @@
+cells 16 void none
+q6k-M512-W1: row 20.5 GMAC/s, tile 28.3; pairs [1.383, 1.381, 1.38, 1.383]; median 1.382 -> SURVIVES (band 1.35 to 2.0)
+q6k-M32-W1: row 20.9 GMAC/s, tile 28.3; pairs [1.354, 1.366, 1.351, 1.348]; median 1.352 -> reported

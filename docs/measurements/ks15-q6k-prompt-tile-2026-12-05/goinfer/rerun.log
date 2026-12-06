@@ -1,0 +1,32 @@
+== 1 of 2: phi3-mini at 512, 10 pairs
+11:57:54 phi3-mini-512-1-A            ttft [4391] dec [0.0] rss 2884 clk 3.27  7s
+11:58:02 phi3-mini-512-2-B            ttft [4186] dec [0.0] rss 2877 clk 3.27  7s
+11:58:16 phi3-mini-512-3-B            ttft [4153] dec [0.0] rss 2881 clk 3.27  7s
+11:58:36 phi3-mini-512-4-A            ttft [4364] dec [0.0] rss 2874 clk 3.27  7s
+11:58:44 phi3-mini-512-5-A            ttft [4290] dec [0.0] rss 2879 clk 3.27  7s
+11:59:02 phi3-mini-512-6-B            ttft [4213] dec [0.0] rss 2878 clk 3.27  7s
+11:59:22 phi3-mini-512-7-B            ttft [4151] dec [0.0] rss 2880 clk 3.28  7s
+11:59:30 phi3-mini-512-8-A            ttft [4320] dec [0.0] rss 2879 clk 3.27  7s
+11:59:56 phi3-mini-512-9-A            ttft [4344] dec [0.0] rss 2878 clk 3.27  7s
+12:00:04 phi3-mini-512-10-B           ttft [4112] dec [0.0] rss 2884 clk 3.16  7s
+12:00:22 phi3-mini-512-11-B           ttft [4095] dec [0.0] rss 2879 clk 3.27  7s
+12:00:42 phi3-mini-512-12-A           ttft [4377] dec [0.0] rss 2881 clk 3.27  7s
+12:00:52 phi3-mini-512-13-A           ttft [4310] dec [0.0] rss 2873 clk 3.27  7s
+12:01:05 phi3-mini-512-14-B           ttft [4176] dec [0.0] rss 2882 clk 3.27  7s
+12:01:13 phi3-mini-512-15-B           ttft [4167] dec [0.0] rss 2877 clk 3.27  7s
+12:01:21 phi3-mini-512-16-A           ttft [4325] dec [0.0] rss 2882 clk 3.27  7s
+12:01:31 phi3-mini-512-17-A           ttft [4363] dec [0.0] rss 2877 clk 3.27  7s
+12:01:39 phi3-mini-512-18-B           ttft [4136] dec [0.0] rss 2880 clk 3.27  7s
+12:02:07 phi3-mini-512-19-B           ttft [4178] dec [0.0] rss 2878 clk 3.27  7s
+12:02:15 phi3-mini-512-20-A           ttft [4253] dec [0.0] rss 2885 clk 3.27  7s
+== 2 of 2: phi3-mini at 3900, 2 pairs, 4 min in
+12:03:14 phi3-mini-3900-1-A           ttft [46634] dec [0.0] rss 5732 clk 3.04  49s
+12:04:47 phi3-mini-3900-2-B           ttft [45791] dec [0.0] rss 5734 clk 3.05  49s
+12:06:18 phi3-mini-3900-3-B           ttft [45254] dec [0.0] rss 5737 clk 3.02  48s
+12:07:40 phi3-mini-3900-4-A           ttft [47612] dec [0.0] rss 5745 clk 3.05  50s
+KS15 Q6 GI END 9 min
+cells 24 void none
+('phi3-mini', 512): first token A 4335 ms, B 4160 ms; pairs [1.049, 1.051, 1.018, 1.041, 1.056, 1.069, 1.032, 1.038, 1.055, 1.018]; median 1.045, 10 of 10 faster | peak MiB A 2879 B 2880
+  VERDICT: SHIP (band 1.03 to 1.10)
+('phi3-mini', 3900): first token A 47123 ms, B 45523 ms; pairs [1.018, 1.052]; median 1.035, 2 of 2 faster | peak MiB A 5738 B 5736
+  reported, not graded (band 1.02 to 1.08)
