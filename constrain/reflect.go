@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 )
 
 // GrammarFromStruct derives a JSON Schema from a Go struct (via its json tags)
@@ -29,11 +30,14 @@ import (
 // an unsigned field cannot be handed a negative number.
 //
 // WHAT IS NOT is MAGNITUDE. JSON Schema integer has no width, so a uint8 field can be
-// given 99999 and json.Unmarshal will return an error for it. Two other cases that would make
-// the schema silently wrong are compile errors instead: a type with its own UnmarshalJSON is
-// refused (its fields do not describe the JSON it accepts) unless it decodes from a string via
-// UnmarshalText, in which case it maps to "string"; and a struct with no exported fields is
-// refused instead of compiling to "{} only".
+// given 99999 and json.Unmarshal will return an error for it; nor is the CONTENT of a number
+// field tagged `,string`, which is any string. Cases that would make the schema silently wrong
+// are compile errors instead: a type of any kind with its own UnmarshalJSON is refused (its kind
+// and fields do not describe the JSON it accepts), except time.Time and json.RawMessage, which
+// map to "string"; a string field tagged `,string`; and a struct with no exported fields,
+// instead of compiling to "{} only". A type that decodes via UnmarshalText maps to "string",
+// and an embedded pointer to an unexported struct type is skipped, as json.Unmarshal cannot
+// allocate it.
 func GrammarFromStruct(v any) (Grammar, error) {
 	schema, err := SchemaFromStruct(v)
 	if err != nil {
@@ -86,6 +90,11 @@ func structSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any
 			if !f.IsExported() && et.Kind() != reflect.Struct {
 				continue // embedded field of unexported NON-struct type — json ignores this one too
 			}
+			if !f.IsExported() && f.Type.Kind() == reflect.Pointer {
+				// json.Unmarshal cannot allocate a nil pointer to an unexported struct ("cannot set embedded
+				// pointer to unexported struct"), so a document naming one of its fields does not decode.
+				continue
+			}
 		} else if !f.IsExported() {
 			continue
 		}
@@ -123,7 +132,10 @@ func structSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any
 			}
 			continue
 		}
-		ps, err := typeSchema(ft, visited)
+		ps, quoted, err := quotedSchema(f, ft)
+		if !quoted && err == nil {
+			ps, err = typeSchema(ft, visited)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("field %s: %w", f.Name, err)
 		}
@@ -169,13 +181,58 @@ func decodesFromText(t reflect.Type) bool {
 var (
 	jsonUnmarshaler = reflect.TypeFor[json.Unmarshaler]()
 	textUnmarshaler = reflect.TypeFor[encoding.TextUnmarshaler]()
+	timeType        = reflect.TypeFor[time.Time]()
+	rawMessageType  = reflect.TypeFor[json.RawMessage]()
 )
+
+// quotedSchema is the schema of a field tagged `json:",string"`, which encoding/json reads from a JSON string holding
+// the value: a bool as "true" or "false", a number as its digits in a string. quoted is false when the option does not
+// apply (no such tag, another kind, or a type with its own decoder, which typeSchema handles). A string field would
+// need a JSON string holding a quoted JSON string, which the grammar cannot express, so it is refused.
+func quotedSchema(f reflect.StructField, ft reflect.Type) (schema map[string]any, quoted bool, err error) {
+	tag := f.Tag.Get("json")
+	_, opts, _ := strings.Cut(tag, ",")
+	if !slices.Contains(strings.Split(opts, ","), "string") || tag == "-" {
+		return nil, false, nil
+	}
+	if unmarshalsItself(ft) {
+		return nil, false, nil
+	}
+	switch ft.Kind() {
+	case reflect.Bool:
+		return map[string]any{"enum": []any{"true", "false"}}, true, nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return map[string]any{"type": "string"}, true, nil
+	case reflect.String:
+		return nil, true, fmt.Errorf("constrain: a string field tagged ,string holds a quoted JSON string, " +
+			"which the grammar cannot constrain; pass an explicit schema for it")
+	}
+	return nil, false, nil
+}
 
 // typeSchema maps a Go type to its JSON Schema node. visited threads through to structSchema
 // to break recursive-type cycles.
 func typeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, error) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+	// encoding/json prefers a type's own UnmarshalJSON, then its UnmarshalText, over its kind, whatever the kind.
+	if t.Implements(jsonUnmarshaler) || reflect.PointerTo(t).Implements(jsonUnmarshaler) {
+		switch t {
+		case timeType: // its UnmarshalJSON reads a quoted RFC 3339 string, as its UnmarshalText does
+			return map[string]any{"type": "string"}, nil
+		case rawMessageType: // any JSON value; kept as the []byte string it was mapped to before
+			return map[string]any{"type": "string"}, nil
+		}
+		return nil, fmt.Errorf("constrain: %v has its own UnmarshalJSON, so its kind and fields do "+
+			"not describe the JSON it accepts; pass an explicit schema for it", t)
+	}
+	if decodesFromText(t) {
+		// A type that decodes from a JSON string via UnmarshalText is a STRING whatever its kind: json.Unmarshal
+		// refuses a number or an object for it (time-like structs, netip types, named integers with a text form).
+		return map[string]any{"type": "string"}, nil
 	}
 	switch t.Kind() {
 	case reflect.String:
@@ -191,16 +248,6 @@ func typeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, 
 	case reflect.Float32, reflect.Float64:
 		return map[string]any{"type": "number"}, nil
 	case reflect.Struct:
-		// A type that decodes from a JSON string via UnmarshalText is a STRING, not an object
-		// (time.Time is the common one): an object schema from its zero exported fields would force
-		// `{}`, the one output UnmarshalJSON then rejects.
-		if decodesFromText(t) {
-			return map[string]any{"type": "string"}, nil
-		}
-		if unmarshalsItself(t) {
-			return nil, fmt.Errorf("constrain: %v has its own UnmarshalJSON, so its fields do "+
-				"not describe the JSON it accepts; pass an explicit schema for it", t)
-		}
 		if !hasExportedFields(t, nil) {
 			return nil, fmt.Errorf("constrain: %v has no exported fields, so the only JSON it "+
 				"could constrain is {}; pass an explicit schema if that is intended", t)
@@ -274,6 +321,9 @@ func hasExportedFields(t reflect.Type, seen map[reflect.Type]bool) bool {
 			et := f.Type
 			if et.Kind() == reflect.Pointer {
 				et = et.Elem()
+			}
+			if !f.IsExported() && f.Type.Kind() == reflect.Pointer {
+				continue // structSchema skips it: json.Unmarshal cannot allocate it
 			}
 			if !f.IsExported() && et.Kind() == reflect.Struct {
 				if hasExportedFields(et, seen) { // recurse: the embed's own exported fields still promote

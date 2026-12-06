@@ -335,6 +335,9 @@ func typeTemplate(t reflect.Type) (*tmplNode, error) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	if t == timeType || t == rawMessageType || decodesFromText(t) {
+		return &tmplNode{kind: 'l', lit: `""`}, nil // a string, as typeSchema maps it
+	}
 	switch t.Kind() {
 	case reflect.String:
 		return &tmplNode{kind: 'l', lit: `""`}, nil
@@ -345,9 +348,6 @@ func typeTemplate(t reflect.Type) (*tmplNode, error) {
 		reflect.Float32, reflect.Float64:
 		return &tmplNode{kind: 'l', lit: "0"}, nil
 	case reflect.Struct:
-		if decodesFromText(t) {
-			return &tmplNode{kind: 'l', lit: `""`}, nil
-		}
 		n := &tmplNode{kind: 'o'}
 		if err := addStructFields(n, t); err != nil {
 			return nil, err
@@ -373,8 +373,8 @@ func addStructFields(n *tmplNode, t reflect.Type) error {
 			if et.Kind() == reflect.Pointer {
 				et = et.Elem()
 			}
-			if !f.IsExported() && et.Kind() != reflect.Struct {
-				continue
+			if !f.IsExported() && (et.Kind() != reflect.Struct || f.Type.Kind() == reflect.Pointer) {
+				continue // as structSchema skips it
 			}
 		} else if !f.IsExported() {
 			continue
@@ -400,7 +400,13 @@ func addStructFields(n *tmplNode, t reflect.Type) error {
 			}
 			continue
 		}
-		kid, err := typeTemplate(ft)
+		var kid *tmplNode
+		_, quoted, err := quotedSchema(f, ft)
+		if quoted && err == nil {
+			kid = &tmplNode{kind: 'l', lit: `""`} // a ,string field is a JSON string
+		} else {
+			kid, err = typeTemplate(ft)
+		}
 		if err != nil {
 			return fmt.Errorf("field %s: %w", f.Name, err)
 		}
