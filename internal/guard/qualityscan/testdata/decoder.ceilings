@@ -2,6 +2,6 @@
 # A change that lowers a count lowers its line. One that has to raise a count raises it and says why in the reason.
 # lines: non-test file lines in decoder/; model_methods: methods with a body on Model; model_knot_lines: the declaration
 # lines of the Model knot, methods folded into their types; censusOf states the terms.
-lines 19678 -- lowered by 11: config.FoldGenerationConfig replaces the EOS write-back Load, StreamTranscodeGGUF and StreamTranscodeDir each repeated
+lines 19712 -- lowered by 11: config.FoldGenerationConfig replaces the EOS write-back Load, StreamTranscodeGGUF and StreamTranscodeDir each repeated. Before it: raised by 34: the q4k self-test probe (probeFixtures, the q4k fixture's load path and the nothing-checked warning in RecordSelfTest). Before it: raised by 13: Options.NativeExperts on the CUDA resident (12: its option-grid cells, and the fit guard pricing native experts at their stored bytes with no pinned cache copy); LoadGGUFBytes drops the K-quant records of the file it has closed, so no plan prices a native upload it cannot make (1)
 model_methods 339 -- raised by one: Model.checkPromptIDs, the prompt-id bound every generate entry point checks before a forward
-model_knot_lines 7757 -- raised by nine: the Options.NativeExperts field and its comment
+model_knot_lines 7763 -- raised by five in the q4k self-test probe change (probeBackend and probeFixture are in the knot). Before it: raised by nine: the Options.NativeExperts field and its comment

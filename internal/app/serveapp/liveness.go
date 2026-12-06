@@ -223,7 +223,7 @@ func (s *server) startDrain(lm *loadedModel, ml *modelLiveness, last bool) <-cha
 			func() {
 				lm.sessMu.Lock()
 				defer lm.sessMu.Unlock()
-				if err := lm.sessions.Save(sessionSubdir(s.cfg.sessionDir, lm.fp)); err != nil {
+				if err := lm.sessions.Save(sessionSubdir(s.cfg.sessionDir, lm.fp, lm.name)); err != nil {
 					fmt.Fprintf(sessionNoticeOut, "unload: model %q: session checkpoint not written (%v); its sessions will not restore\n", lm.name, err)
 				}
 			}()

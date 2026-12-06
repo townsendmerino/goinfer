@@ -94,6 +94,9 @@ func (l *LRU) Busy(s *decoder.Session) bool { return l.busy[s] }
 // FirstPrompt returns the recorded first-prompt length for resident session s (0 when unknown).
 func (l *LRU) FirstPrompt(s *decoder.Session) int { return l.first[s] }
 
+// Dir is the folder this LRU writes its cold blobs to, as EnableTiering set it ("" while tiering is off).
+func (l *LRU) Dir() string { return l.dir }
+
 // Cold returns the demoted on-disk sessions, most recently demoted first.
 func (l *LRU) Cold() []ColdInfo {
 	if len(l.cold) == 0 {

@@ -298,7 +298,7 @@ func TestServe_warmKVRestore(t *testing.T) {
 	}
 	lmA := srvA.models["m"]
 	lmA.sessMu.Lock()
-	if err := lmA.sessions.Save(sessionSubdir(dir, lmA.fp)); err != nil {
+	if err := lmA.sessions.Save(sessionSubdir(dir, lmA.fp, lmA.name)); err != nil {
 		t.Fatalf("session save: %v", err)
 	}
 	lmA.sessMu.Unlock()
@@ -314,7 +314,7 @@ func TestServe_warmKVRestore(t *testing.T) {
 		t.Fatalf("newServer B: %v", err)
 	}
 	lmB := srvB.models["m"]
-	if restored := lmB.sessions.Load(sessionSubdir(dir, lmB.fp)); restored == 0 {
+	if restored := lmB.sessions.Load(sessionSubdir(dir, lmB.fp, lmB.name)); restored == 0 {
 		t.Fatalf("warm restore loaded 0 sessions — nothing to test")
 	}
 	tsB := httptest.NewServer(chaosMux(srvB))
@@ -383,7 +383,7 @@ func TestServe_tieredKVDemoteFaultBack(t *testing.T) {
 	base := time.Unix(1_700_000_000, 0)
 	clk := base
 	lm.sessions.SetClock(func() time.Time { return clk })
-	lm.sessions.EnableTiering(sessionSubdir(dir, lm.fp), 10*time.Minute, 64)
+	lm.sessions.EnableTiering(sessionSubdir(dir, lm.fp, lm.name), 10*time.Minute, 64)
 	ts := httptest.NewServer(chaosMux(srv))
 	defer ts.Close()
 
