@@ -1,0 +1,1 @@
+- The startup GPU self-test now checks q4k loads, with a tiny Q4_K model built into the binary (about 0.65 MB). A disagreement is reported (`reported` in `/health`, and a warning) and the model stays on the GPU. A load whose self-test compares nothing now says so in a warning.

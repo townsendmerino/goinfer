@@ -23,6 +23,10 @@ import (
 // plain dense path), gemma3-vl-tiny (GELU-tanh and QK-norm: the sink-token GELU NaN class) and qwen35-tiny (the DeltaNet
 // hybrid with a MoE FFN). A fixture that declines to go resident on a backend checks nothing there, so it is not
 // chosen for that backend. They are embedded copies of testdata/ ones, and a test asserts they stay byte-identical.
+//
+// A q4k load is probed with its own fixture, llama-q4k-tiny, a GGUF holding synthetic Q4_K blocks (q4k is GGUF-only, so
+// the four above cannot load at it). Its bars have not been measured on enough hardware to act on, so a q4k disagreement
+// is reported and the resident is kept (reportOnly).
 
 //go:embed selftestdata
 var selfTestFS embed.FS
@@ -34,15 +38,33 @@ const (
 	probeRelL2Ceil   = 0.10
 )
 
-var selfTestFixtures = []struct {
+type selfTestFixture struct {
 	name      string
 	positions int // at most the checkpoint's own context window (a test asserts it)
-}{
+}
+
+var selfTestFixtures = []selfTestFixture{
 	{"qwen35vl-tiny", 264}, // Qwen3.5 text hybrid: full attention past 256 keys, DeltaNet layers
 	{"llama-tiny", 100},    // plain dense: RoPE, GQA, SwiGLU, the most common family
 	{"gemma3-vl-tiny", 48}, // GELU-tanh and QK-norm
 	{"qwen35-tiny", 48},    // DeltaNet + MoE FFN
 }
+
+// selfTestQ4KFixtures is what a q4k load is probed with. Its bytes are writeQ4KTinyGGUF's (a test asserts it).
+var selfTestQ4KFixtures = []selfTestFixture{
+	{"llama-q4k-tiny", 100}, // dense llama over Q4_K blocks
+}
+
+// probeFixtures is the fixture list for a load at quant.
+func probeFixtures(quant string) []selfTestFixture {
+	if quant == "q4k" {
+		return selfTestQ4KFixtures
+	}
+	return selfTestFixtures
+}
+
+// reportOnly says a disagreement at quant is recorded and warned about without declining the backend.
+func reportOnly(quant string) bool { return quant == "q4k" }
 
 var (
 	gpuProbeMu    sync.Mutex
@@ -132,7 +154,7 @@ func probeBackend(backend, quant string) SelfTestResult {
 	ran := 0
 	var notes []string
 	worst := probeWorst{cos: 1}
-	for _, fx := range selfTestFixtures {
+	for _, fx := range probeFixtures(quant) {
 		mm, skip, err := probeFixture(backend, strings.TrimSuffix(quant, "native"), fx.name, fx.positions, &worst) // an unquantized load ("native") loads the fixtures at their own f32, which Load names ""
 		if err != nil {
 			res.Mismatches = append(res.Mismatches, fmt.Sprintf("%s: %v", fx.name, err))
@@ -150,13 +172,21 @@ func probeBackend(backend, quant string) SelfTestResult {
 		notes = append([]string{fmt.Sprintf("worst cosine %.5f (floor %.3f), worst relative L2 %.4f (ceiling %.2f) over %d fixtures", worst.cos, probeCosineFloor, worst.rel, probeRelL2Ceil, ran)}, notes...)
 	}
 	res.Note = strings.Join(notes, "; ") // a fixture that could not be compared is named even when the others passed
-	switch {
-	case len(res.Mismatches) > 0:
-		res.Status = SelfTestDeclined
-	case ran == 0:
-		res.Status = SelfTestSkipped // no fixture could go resident on this backend at this quant: nothing was checked, and the report says so
-	}
+	res.Status = probeStatus(quant, len(res.Mismatches), ran)
 	return res
+}
+
+// probeStatus is a probe's outcome from how many comparisons disagreed and how many fixtures ran.
+func probeStatus(quant string, mismatches, ran int) string {
+	switch {
+	case mismatches > 0 && reportOnly(quant):
+		return SelfTestReported
+	case mismatches > 0:
+		return SelfTestDeclined
+	case ran == 0:
+		return SelfTestSkipped // no fixture could go resident on this backend at this quant: nothing was checked, and the report says so
+	}
+	return SelfTestPass
 }
 
 // probeFixture runs one fixture on the backend and on the CPU. skip is a reason the fixture could not be compared (it did not go resident here), which is not a failure; a non-nil err is a failure to
@@ -177,6 +207,12 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 			return nil, "", err
 		}
 	}
+	// q4k loads from a GGUF file, the safetensors fixtures from their directory. A GGUF has no config.json for the test
+	// seam to rewrite.
+	cdir := dir
+	if quant == "q4k" {
+		gdir, cdir = filepath.Join(gdir, "model.gguf"), filepath.Join(dir, "model.gguf")
+	}
 	gm, err := Load(gdir, Options{Backend: backend, Quant: quant, ResidentContext: positions + 16, ResidentKVSlots: 1, noSelfTest: true, DirectLoad: true})
 	if err != nil {
 		return nil, "cannot load on " + backend + ": " + err.Error(), nil
@@ -193,7 +229,7 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 	if got := residentPrecision(backend, quant, rf); got != quant {
 		return nil, fmt.Sprintf("re-quantized to %s on %s (loaded at %s); not probed", got, backend, quant), nil
 	}
-	cm, err := Load(dir, Options{Backend: "cpu", Quant: quant, noSelfTest: true, DirectLoad: true})
+	cm, err := Load(cdir, Options{Backend: "cpu", Quant: quant, noSelfTest: true, DirectLoad: true})
 	if err != nil {
 		return nil, "", fmt.Errorf("load on cpu: %w", err)
 	}
