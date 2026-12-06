@@ -8,7 +8,8 @@ import (
 )
 
 // naiveScore is Score written the long way round, from the rules and not from the implementation: walk the two token
-// lists, and treat each held image span as one unit that either matches a claim whole or stops the walk at its start.
+// lists, treat each held image span as one unit that either matches a claim whole or stops the walk at its start, and
+// stop at a claim the held sequence holds no span for.
 func naiveScore(held, req []int, heldImgs, claims []ImageSpan, sameRoot, recurrent bool) int {
 	if len(held) == 0 || len(req) == 0 || !sameRoot {
 		return 0
@@ -51,6 +52,9 @@ func naiveScore(held, req []int, heldImgs, claims []ImageSpan, sameRoot, recurre
 			}
 			i = sp.Start + sp.Len
 			continue
+		}
+		if _, ok := claim(i); ok { // a claimed image the held sequence holds as text
+			return i
 		}
 		if held[i] != req[i] {
 			return i

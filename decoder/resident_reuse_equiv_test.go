@@ -99,6 +99,12 @@ func (m *oldReuse) reuseLenOf(resIDs []int, resLora *loraRuntime, resImgBlocks [
 			}
 			return i
 		}
+		// The one point where kvmgr deliberately differs from the bookkeeping it replaced: a position the request claims
+		// for an image, where the held sequence holds text, ends reuse however alike the ids, since the request's rows
+		// there are an image's and the held rows are text.
+		if _, ok := findImageClaim(imgs, i); ok {
+			return i
+		}
 		if resIDs[i] != prompt[i] {
 			return i
 		}

@@ -227,6 +227,7 @@ func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 		closeBackend(be)
 		return nil, err
 	}
+	w.KQuant = nil // the file is closed: OpenKQuant reads no block back, so no plan may price a native upload (memprice.KQuantLane)
 	if beErr != nil {
 		logs.Warnf("%v", beErr) // webgpu requested but fell back — not fatal (stderr, not stdout — never contaminate a piped token stream)
 	}

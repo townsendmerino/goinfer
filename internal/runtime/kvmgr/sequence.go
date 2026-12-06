@@ -173,6 +173,11 @@ func scoreSeqTokens(tokens []int, images []ImageSpan, ckpt int, req Request, rec
 			}
 			return i
 		}
+		// A claim the held sequence does not hold here: the request's rows are an image's, the held rows are text, however
+		// alike their ids (imagesAgreeThrough's second direction).
+		if _, ok := claimAt(req.Images, i); ok {
+			return i
+		}
 		if tokens[i] != req.Tokens[i] {
 			return i
 		}

@@ -34,7 +34,10 @@ func (m *Engine) nemotronMoEWith(n []float32, lw *darch.LayerWeights, moe *darch
 
 	// Touch every routed expert before evaluating it, as moeMLP does: without it, m.Pager's budget and SpanCache LRU are built but
 	// never consulted for Nemotron 3 Nano, so -stream-weights enforces no RAM bound on this family.
+	// Lock spans the touch and the expert reads below it: a pool-mode pager refills a slot's buffer in place (ExpertPager).
 	if m.Pager != nil {
+		m.Pager.Lock()
+		defer m.Pager.Unlock()
 		for _, e := range idx {
 			m.Pager.Touch(unsafe.Pointer(&lw.Experts[e]))
 		}
