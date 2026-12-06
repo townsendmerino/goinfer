@@ -139,8 +139,9 @@ func (t *Tokenizer) encodeByteLevel(text string, addBOS, parseSpecial bool) ([]i
 	}
 
 	i := 0
-	for parseSpecial && i < len(text) {
-		if id, n := t.added.match(text, i); n > 0 {
+	trie := t.trieFor(parseSpecial)
+	for trie != nil && i < len(text) {
+		if id, n := trie.match(text, i); n > 0 {
 			if err := emitGap(i); err != nil {
 				return nil, err
 			}

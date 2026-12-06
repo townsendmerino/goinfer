@@ -1,8 +1,12 @@
 package gemma4tools
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
+	"math"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -382,7 +386,9 @@ func strList(v any) string {
 // Args renders a JSON arguments object as Gemma 4's key:value call body.
 func Args(raw json.RawMessage) string {
 	var m map[string]any
-	if json.Unmarshal(raw, &m) != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if dec.Decode(&m) != nil {
 		return ""
 	}
 	var parts []string
@@ -398,8 +404,8 @@ func value(v any) string {
 		return Quote + Safe(x) + Quote
 	case bool:
 		return strconv.FormatBool(x)
-	case float64:
-		return strconv.FormatFloat(x, 'g', -1, 64)
+	case json.Number:
+		return pyNumber(x)
 	case map[string]any:
 		keys := slices.Sorted(maps.Keys(x))
 		parts := make([]string, 0, len(keys))
@@ -419,6 +425,52 @@ func value(v any) string {
 		b, _ := json.Marshal(v)
 		return string(b)
 	}
+}
+
+// pyNumber prints a JSON number as the template's `{{ argument }}` prints the value json.loads makes of it: an integer
+// literal as its exact digits (a Python int), anything else as Python's repr of the float.
+func pyNumber(n json.Number) string {
+	if !strings.ContainsAny(string(n), ".eE") {
+		if i, ok := new(big.Int).SetString(string(n), 10); ok {
+			return i.String()
+		}
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return string(n)
+	}
+	return pyFloatRepr(f)
+}
+
+// pyFloatRepr is Python's repr of a finite float: the shortest round-tripping digits, in positional notation with at
+// least one fractional digit when the decimal exponent is in [-4, 16), else as d.ddde±XX.
+func pyFloatRepr(f float64) string {
+	e := strconv.FormatFloat(f, 'e', -1, 64) // [-]d[.ddd]e±XX
+	sign := ""
+	if e[0] == '-' {
+		sign, e = "-", e[1:]
+	}
+	mant, expStr, _ := strings.Cut(e, "e")
+	digits := strings.Replace(mant, ".", "", 1)
+	exp, _ := strconv.Atoi(expStr)
+	if exp < -4 || exp >= 16 {
+		out := digits[:1]
+		if len(digits) > 1 {
+			out += "." + digits[1:]
+		}
+		es := "+"
+		if exp < 0 {
+			es, exp = "-", -exp
+		}
+		return fmt.Sprintf("%s%se%s%02d", sign, out, es, exp)
+	}
+	if exp < 0 {
+		return sign + "0." + strings.Repeat("0", -exp-1) + digits
+	}
+	if len(digits) <= exp+1 {
+		return sign + digits + strings.Repeat("0", exp+1-len(digits)) + ".0"
+	}
+	return sign + digits[:exp+1] + "." + digits[exp+1:]
 }
 
 // BodyToJSON parses a Gemma 4 "key:value,..." call body into a JSON object.
@@ -467,10 +519,22 @@ func parseValue(val string) any {
 		}
 		return arr
 	}
-	if f, err := strconv.ParseFloat(val, 64); err == nil {
-		return f
+	return bareScalar(val)
+}
+
+// bareScalar reads an unquoted scalar. A finite number keeps its text when it is a JSON number literal (json.Number), so
+// an integer past 2^53 keeps its digits; another spelling ParseFloat reads ("007", "+5", ".5") becomes that float. Anything
+// else stays a string, "inf" and "nan" included: JSON cannot hold them, and as numbers they made the whole body fail to
+// marshal.
+func bareScalar(val string) any {
+	f, err := strconv.ParseFloat(val, 64)
+	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+		return val
 	}
-	return val
+	if json.Valid([]byte(val)) { // a string ParseFloat reads that is also valid JSON is a JSON number literal
+		return json.Number(val)
+	}
+	return f
 }
 
 func splitPairs(body string) []string {
