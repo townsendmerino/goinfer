@@ -273,5 +273,6 @@ var Settings = []Setting{
 	{Name: "ExtraResidentBytes", Option: "ExtraResidentBytes", Class: Internal, Reason: "serve prices a --drafter's weights into it"},
 	{Name: "ExtraResidentKVPerPosition", Option: "ExtraResidentKVPerPosition", Class: Internal, Reason: "serve prices a --drafter's KV rate into it"},
 	{Name: "ActQuantGroup", Option: "ActQuantGroup", Class: Internal, Reason: "library callers only; a q4k load picks 32 itself"},
+	{Name: "NativeExperts", Option: "NativeExperts", Class: Internal, Reason: "library callers only (Experimental): a GGUF's low-bit experts kept as stored, on the CPU; no flag carries it yet"},
 	{Name: "LoadAbort", Option: "LoadAbort", Class: Internal, Reason: "set by the swap guard around a load, never by a person"},
 }
