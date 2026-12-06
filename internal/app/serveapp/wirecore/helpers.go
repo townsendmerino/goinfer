@@ -48,21 +48,24 @@ func FinishChunk(id string, created int64, model, finish string, e *streamframe.
 	return c
 }
 
-// ParseStop decodes OpenAI's stop field (either a single string or an array of strings).
-func ParseStop(raw json.RawMessage) []string {
-	if len(raw) == 0 {
-		return nil
+// ParseStop decodes OpenAI's stop field: a single string or an array of strings, absent or null for none. Any other
+// shape is an error, so a request is refused rather than run without the stop it asked for.
+func ParseStop(raw json.RawMessage) ([]string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
 	}
 	var one string
 	if json.Unmarshal(raw, &one) == nil {
 		if one == "" {
-			return nil
+			return nil, nil
 		}
-		return []string{one}
+		return []string{one}, nil
 	}
 	var many []string
-	_ = json.Unmarshal(raw, &many)
-	return many
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return nil, fmt.Errorf("stop must be a string or an array of strings")
+	}
+	return many, nil
 }
 
 // SinglePromptString decodes /v1/completions prompt (string or single-element []string) and rejects batches or token arrays.

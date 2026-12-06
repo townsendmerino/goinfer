@@ -25,11 +25,18 @@ func TestParseStop(t *testing.T) {
 		{`["a","b"]`, []string{"a", "b"}},
 		{`""`, nil},
 		{``, nil},
+		{`null`, nil},
 	}
 	for _, c := range cases {
-		got := parseStop(json.RawMessage(c.in))
-		if strings.Join(got, ",") != strings.Join(c.want, ",") {
-			t.Errorf("parseStop(%s) = %v, want %v", c.in, got, c.want)
+		got, err := parseStop(json.RawMessage(c.in))
+		if err != nil || strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("parseStop(%s) = %v, %v; want %v", c.in, got, err, c.want)
+		}
+	}
+	// Any other shape is an error, not a request run with no stop (or with the string entries of a mixed array only).
+	for _, in := range []string{`42`, `{"x":"END"}`, `["END",5]`, `true`} {
+		if got, err := parseStop(json.RawMessage(in)); err == nil {
+			t.Errorf("parseStop(%s) = %v, nil; want an error", in, got)
 		}
 	}
 }
