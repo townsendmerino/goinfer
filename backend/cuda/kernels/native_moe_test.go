@@ -285,15 +285,21 @@ func uploadNativeSlots(t testing.TB, r *nativeRig, x *inkling2Expert) *nativeSlo
 	return s
 }
 
+// nativeThreads and nativeRowsPerBlock are native_moe.cu's NATIVE_THREADS and NATIVE_ROWS_PER_BLOCK.
+const nativeThreads, nativeRowsPerBlock = 512, 32
+
 func (r *nativeRig) launchNative(s *nativeSlots, a *gc.Buffer[float32], slot int, dst *gc.Buffer[float32]) error {
 	bg := context.Background()
-	cfg := gc.LaunchConfig{GridX: uint32((s.x.out + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
+	cfg := gc.LaunchConfig{GridX: uint32((s.x.out + nativeRowsPerBlock - 1) / nativeRowsPerBlock), GridY: 1, GridZ: 1, BlockX: nativeThreads, BlockY: 1, BlockZ: 1}
 	switch s.x.kind {
 	case "iq2_s":
+		cfg.SharedMemBytes = uint32(s.x.k * 4)
+		cfg.BlockX = nativeRowsPerBlock * 8 // IQ2S_THREADS: two rows per sixteen lanes
 		return r.fIQ2S.LaunchOn(bg, r.stream, cfg, gc.Arg(s.w), gc.Arg(a), gc.Arg(r.grid), gc.Arg(s.scale),
 			gc.Arg(s.idx), gc.Arg(s.eid), gc.ArgValue(int32(slot)), gc.ArgValue(int32(s.x.out)),
 			gc.ArgValue(int32(s.x.out)), gc.ArgValue(int32(s.x.k/256)), gc.Arg(dst))
 	case "nvfp4":
+		cfg.BlockX = nativeRowsPerBlock * 8 // NVFP4_THREADS: two rows per sixteen lanes
 		return r.fNVFP4.LaunchOn(bg, r.stream, cfg, gc.Arg(s.w), gc.Arg(a), gc.Arg(r.e2m1), gc.Arg(r.ue4m3),
 			gc.Arg(s.scale), gc.Arg(s.idx), gc.Arg(s.eid), gc.Arg(s.wgt), gc.ArgValue(int32(slot)),
 			gc.ArgValue(int32(s.x.out)), gc.ArgValue(int32(s.x.out)), gc.ArgValue(int32(s.x.k/64)), gc.Arg(dst))
