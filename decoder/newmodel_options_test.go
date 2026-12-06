@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,5 +150,42 @@ func TestCheckGiwQuantMatch_f32IsNative(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "native") {
 		t.Errorf("the refusal tells the user to pass a value --quant does not accept: %v", err)
+	}
+}
+
+// TestConstructors_refuseWhatLoadRefuses: LoadGGUFBytes and NewModelWithOptions refuse an unknown backend name (a Model with
+// no backend panics on its first Generate), RequireBackend on a backend that built no resident runner, and, for
+// LoadGGUFBytes, a LoRA adapter, as Load does.
+func TestConstructors_refuseWhatLoadRefuses(t *testing.T) {
+	raw, _, _, _ := tinyNormRopeGGUF("llama")
+	fromBytes := func(o Options) (*Model, error) { return LoadGGUFBytes(raw, o) }
+	fromWeights := func(o Options) (*Model, error) { return NewModelWithOptions(loadTinyGGUFWeights(t, raw, "llama"), o) }
+	backendMu.RLock()
+	_, cudaLinked := backendRegistry["cuda"]
+	backendMu.RUnlock()
+	for name, build := range map[string]func(Options) (*Model, error){"LoadGGUFBytes": fromBytes, "NewModelWithOptions": fromWeights} {
+		if m, err := build(Options{Backend: "bogus"}); !errors.Is(err, ErrUnknownBackend) {
+			if m != nil {
+				m.Close()
+			}
+			t.Errorf("%s(Backend=bogus): err %v, want ErrUnknownBackend", name, err)
+		}
+		if !cudaLinked {
+			if m, err := build(Options{Backend: "cuda", RequireBackend: true}); !errors.Is(err, ErrBackendDeclined) {
+				if m != nil {
+					m.Close()
+				}
+				t.Errorf("%s(Backend=cuda, RequireBackend) with no cuda linked: err %v, want ErrBackendDeclined", name, err)
+			}
+		}
+		m, err := build(Options{Backend: "cpu"})
+		if err != nil {
+			t.Fatalf("%s(Backend=cpu): %v", name, err)
+		}
+		m.Close()
+	}
+	if m, err := LoadGGUFBytes(raw, Options{LoRA: t.TempDir()}); err == nil {
+		m.Close()
+		t.Error("LoadGGUFBytes accepted Options.LoRA, which it cannot apply to a GGUF")
 	}
 }

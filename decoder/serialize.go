@@ -149,20 +149,21 @@ func NewModel(w *darch.Weights, backend string) (*Model, error) {
 	return NewModelWithOptions(w, Options{Backend: backend})
 }
 
-// NewModelWithOptions is NewModel with load options: the per-model ones a .giw load through Load
-// honours — KV precision, resident context, fit, MoE expert caching, exact prefill, knobs — applied
-// the same way (modelFromOptions). Options that say how to BUILD weights do not apply to weights
-// already built, exactly as for a .giw: Quant is inert (CheckGiwQuantMatch reports an explicit one
-// that disagrees) and LoRA has no base to merge into (refuse it before calling). StreamWeights is
-// refused, not ignored: paging reads a .giw's file mapping, and in-memory weights have none.
+// NewModelWithOptions is NewModel with the per-model load options a .giw load through Load honours (KV precision, resident
+// context, fit, MoE expert caching, exact prefill, knobs), applied by modelFromOptions. Build options do not apply to built
+// weights: Quant is inert (CheckGiwQuantMatch reports a disagreeing one) and LoRA has no base (refuse it before calling).
+// StreamWeights (paging reads a .giw's mapping), an unknown backend and the resident build's refusals (RequireBackend, KV
+// precision) are errors, as in Load; after a refusal of the built Model, w is released and must not be reused.
 func NewModelWithOptions(w *darch.Weights, opts Options) (*Model, error) {
 	opts = opts.withAutoBackend()
 	if opts.StreamWeights {
 		return nil, fmt.Errorf("decoder: StreamWeights pages weights out of a .giw file mapping, and prequantized weights held in memory have none — load the .giw file with Load to stream it")
 	}
 	be, beErr := NewBackend(opts.Backend)
-	if beErr != nil {
+	if be == nil {
+		return nil, beErr // an unknown backend name, refused as Load refuses it
+	} else if beErr != nil {
 		logs.Warnf("%v", beErr) // webgpu/cuda requested but fell back — not fatal.
 	}
-	return modelFromOptions(w, be, opts).withBackendNames(opts.Backend, beErr).bindKnobs(opts.Knobs.values()).withResidency(), nil
+	return modelFromOptions(w, be, opts).withBackendNames(opts.Backend, beErr).bindKnobs(opts.Knobs.values()).withResidencyOrAbort()
 }
