@@ -1,6 +1,7 @@
 package ggufconfig
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -166,5 +167,60 @@ func TestGGUFConfig_inkling2ReadsEOS(t *testing.T) {
 	}
 	if ids := cfg.EOSIDs(); !slices.Equal(ids, []int{7}) {
 		t.Errorf("EOS ids %v (EOSTokenID %q), want [7]", ids, cfg.EOSTokenID)
+	}
+}
+
+// A Gemma 3 4B/12B/27B GGUF carries gemma3.rope.scaling.{type,factor}; without reading them its global layers ran plain
+// RoPE while the same model's safetensors load scaled them.
+func TestGGUFConfig_gemma3ReadsLinearRopeScaling(t *testing.T) {
+	const arch = "gemma3"
+	for _, tc := range []struct {
+		name   string
+		kvs    []ggufKV
+		factor float64 // 0: no rope_scaling
+	}{
+		{"linear 8", []ggufKV{kvStr(arch+".rope.scaling.type", "linear"), kvF32(arch+".rope.scaling.factor", 8)}, 8},
+		{"absent", nil, 0},
+		{"none", []ggufKV{kvStr(arch+".rope.scaling.type", "none"), kvF32(arch+".rope.scaling.factor", 8)}, 0},
+		{"yarn", []ggufKV{kvStr(arch+".rope.scaling.type", "yarn"), kvF32(arch+".rope.scaling.factor", 8)}, 0},
+		{"zero factor", []ggufKV{kvStr(arch+".rope.scaling.type", "linear"), kvF32(arch+".rope.scaling.factor", 0)}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, err := embed.OpenGGUFBytes(buildGGUF(append([]ggufKV{
+				kvStr("general.architecture", arch),
+				kvU32(arch+".context_length", 4096),
+				kvU32(arch+".embedding_length", 8),
+				kvU32(arch+".block_count", 6),
+				kvU32(arch+".attention.head_count", 4),
+				kvU32(arch+".attention.head_count_kv", 2),
+				kvU32(arch+".attention.key_length", 2),
+				kvU32(arch+".feed_forward_length", 16),
+				kvU32(arch+".attention.sliding_window", 4),
+			}, tc.kvs...), []ggufTensorDecl{embedTensor(8, 32)}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer g.Close()
+			cfg, err := ggufConfig(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.factor == 0 {
+				if cfg.RopeScaling != nil {
+					t.Fatalf("rope_scaling %s, want none", cfg.RopeScaling)
+				}
+				return
+			}
+			var rs struct {
+				RopeType string  `json:"rope_type"`
+				Factor   float64 `json:"factor"`
+			}
+			if err := json.Unmarshal(cfg.RopeScaling, &rs); err != nil {
+				t.Fatalf("rope_scaling %q: %v", cfg.RopeScaling, err)
+			}
+			if rs.RopeType != "linear" || rs.Factor != tc.factor {
+				t.Errorf("rope_scaling %s, want linear factor %g", cfg.RopeScaling, tc.factor)
+			}
+		})
 	}
 }

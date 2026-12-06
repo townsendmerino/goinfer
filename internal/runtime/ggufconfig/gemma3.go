@@ -1,6 +1,9 @@
 package ggufconfig
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/townsendmerino/aikit/embed"
 )
 
@@ -36,6 +39,13 @@ func ggufGemmaConfig(g *embed.GGUFFile) (*Config, error) {
 		cfg.RoPEGlobalBase = 1000000 // gemma3 rope_theta (global layers)
 	}
 	cfg.RoPELocalBase = 10000 // gemma3 rope_local_base_freq (sliding layers); not in GGUF metadata
+	// 4B and larger carry linear scaling (factor 8); gemma3Architecture applies rope_scaling to the global layers only,
+	// as llama.cpp does. Any other type, or a factor that is not positive, leaves plain RoPE.
+	if kind, _ := g.Str("gemma3.rope.scaling.type"); kind == "linear" {
+		if f, ok := g.Float("gemma3.rope.scaling.factor"); ok && f > 0 {
+			cfg.RopeScaling = json.RawMessage(fmt.Sprintf(`{"rope_type":"linear","factor":%g}`, f))
+		}
+	}
 	// Sliding/global pattern: gemma3 is 5 local : 1 global. The GGUF carries no
 	// layer_types, so IsGlobalLayer falls back to this period ((i+1)%6==0 global).
 	if p := u("attention.sliding_window_pattern"); p > 0 {
