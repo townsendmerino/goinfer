@@ -8,14 +8,24 @@ import (
 	"testing"
 	"time"
 
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 )
 
 // writeTinyGIW writes a small real .giw bundle and returns its path.
 func writeTinyGIW(t *testing.T) string {
 	t.Helper()
+	return writeTinyGIWWith(t, nil)
+}
+
+// writeTinyGIWWith is writeTinyGIW with edit applied to the weights (their Cfg, say) before they are written; edit may be nil.
+func writeTinyGIWWith(t *testing.T, edit func(*darch.Weights)) string {
+	t.Helper()
 	raw, _, _, _ := tinyNormRopeGGUF("llama")
 	w := loadTinyGGUFWeights(t, raw, "llama")
+	if edit != nil {
+		edit(w)
+	}
 	out := filepath.Join(t.TempDir(), "verify.giw")
 	f, err := os.Create(out)
 	if err != nil {

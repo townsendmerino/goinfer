@@ -155,6 +155,10 @@ type Weights struct {
 	KQuant     map[*int8]archparts.KQuantSrc
 	GGUFPath   string
 	KQuantFile *embed.GGUFFile
+
+	// GGUF is the load's mapping when weights alias it (Options.NativeExperts's native-kind experts), held until Model.Close;
+	// nil for any other load.
+	GGUF *embed.GGUFFile
 }
 
 // MatmulWeights returns every quantizable matrix in the bundle (the projections,

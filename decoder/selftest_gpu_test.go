@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 func TestCompareLogits_judgment(t *testing.T) {
@@ -417,5 +419,70 @@ func TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// registerProbeFake registers a measured fake backend whose resident disagrees with the CPU on every fixture.
+func registerProbeFake(t *testing.T, name string) {
+	t.Helper()
+	t.Cleanup(resetSelfTestCaches)
+	testgate.SetForTest(t, &selfTestWarn, func(string) {})
+	resetSelfTestCaches()
+	probeMeasured[name] = true
+	t.Cleanup(func() { delete(probeMeasured, name) })
+	RegisterBackend(name, func() (Backend, error) {
+		cpu, err := NewBackend("cpu")
+		if err != nil {
+			return nil, err
+		}
+		be := &fakeNamedResidency{name: name}
+		be.Backend = cpu
+		return be, nil
+	})
+}
+
+// TestGPUProbe_keepsEveryQuantsResult: the probe runs once per backend and quant; a decline at one quant must stay
+// visible in SelfTestResults after another quant's probe on the same backend.
+func TestGPUProbe_keepsEveryQuantsResult(t *testing.T) {
+	const name = "fake-probe-quants"
+	registerProbeFake(t, name)
+	if r := probeBackendCached(name, "int4"); r.Status != SelfTestDeclined {
+		t.Fatalf("int4 probe: %+v, want declined", r)
+	}
+	probeBackendCached(name, "q4k") // a second quant on the same backend
+	declined := false
+	for _, r := range SelfTestResults() {
+		if r.Backend == name && r.Status == SelfTestDeclined {
+			declined = true
+		}
+	}
+	if !declined {
+		t.Errorf("the int4 decline is gone from SelfTestResults after a q4k probe: %+v", SelfTestResults())
+	}
+}
+
+// TestGPUProbe_probesAnUnquantizedLoad: a load without a weight quant (Quant() "native") is probed at the fixtures'
+// own precision, so a device that disagrees with the CPU is declined instead of every fixture skipping on the quant.
+func TestGPUProbe_probesAnUnquantizedLoad(t *testing.T) {
+	const name = "fake-probe-native"
+	registerProbeFake(t, name)
+	m, err := Load(tinyFixture(t), Options{Backend: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if q := m.Quant(); q != "native" {
+		t.Fatalf("Quant() = %q; the test needs an unquantized load", q)
+	}
+	if m.resident != nil || !strings.Contains(m.ResidentDecline(), "startup self-test declined") {
+		t.Errorf("resident attached = %v, decline %q; want the probe to decline the disagreeing device", m.resident != nil, m.ResidentDecline())
+	}
+	for _, r := range SelfTestResults() {
+		if r.Backend == name {
+			if r.Status != SelfTestDeclined || r.Quant != "native" {
+				t.Errorf("recorded %+v; want declined at native", r)
+			}
+			t.Logf("probe at native: %s", r.Summary())
+		}
 	}
 }

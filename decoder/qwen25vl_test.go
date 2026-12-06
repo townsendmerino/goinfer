@@ -75,11 +75,14 @@ func TestQwen25VL_e2eChain(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("e2e argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.99 {
-		t.Errorf("e2e last-logit cosine %.6f < 0.99", cos)
+	// Relative L2, not cosine: a wrong position layout moves these logits well under 1% and still reads a cosine near 1.
+	rel := relL2(logits, g.LastLogits)
+	t.Logf("e2e relative L2 %.3g", rel)
+	if rel > 1e-5 {
+		t.Errorf("e2e last-logit relative L2 %.3g > 1e-5", rel)
 	}
 	// tiny-golden: goinfer's full vision-encoder→text-decoder pass vs the HF forward of the seeded
-	// qwen2.5-VL-tiny fixture. Floor 0.99 (the vision encoder path is looser than a text-only diff).
+	// qwen2.5-VL-tiny fixture.
 	emitParityRow(t, "qwen2_5_vl", "tiny-golden", "HF (qwen2.5-VL-tiny seeded fixture, e2e encoder→decoder)", 100.0, float64(cos), float64(cos))
 }
 
@@ -139,8 +142,10 @@ func TestQwen25VL_imageParity(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("image-path argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.99 {
-		t.Errorf("image-path last-logit cosine %.6f < 0.99", cos)
+	rel := relL2(logits, g.LastLogits)
+	t.Logf("image-path relative L2 %.3g", rel)
+	if rel > 1e-5 {
+		t.Errorf("image-path last-logit relative L2 %.3g > 1e-5", rel)
 	}
 
 	// Decode past the image prompt — gates decode-time m-RoPE (positions resume at

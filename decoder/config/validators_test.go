@@ -47,6 +47,10 @@ func TestEOSIDs(t *testing.T) {
 		{"scalar", "1", []int{1}},
 		{"list", "[1, 106]", []int{1, 106}},
 		{"qwen3", "[151645, 151643]", []int{151645, 151643}},
+		// A null element is "no id here", as a whole-value null is: never token 0.
+		{"null element", "[1, null]", []int{1}},
+		{"only a null element", "[null]", []int{}},
+		{"null whole value", "null", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -112,6 +116,13 @@ func TestGemma4GlobalGeometry(t *testing.T) {
 		{name: "sliding override", plc: `{"0":{"head_dim":64}}`, err: "sliding layer 0"},
 		{name: "unknown field", plc: `{"1":{"sliding_window":8}}`, err: `"sliding_window"`},
 		{name: "bad index", plc: `{"9":{"head_dim":64}}`, err: "not a layer index"},
+		{name: "zero override", plc: `{"1":{"head_dim":0},"3":{"head_dim":512}}`, err: "head_dim=0 must be >0"},
+		{name: "negative override", plc: `{"1":{"num_key_value_heads":-1}}`, err: "num_key_value_heads=-1 must be >0"},
+		// An explicit null is no override, as an absent key is.
+		{name: "null override alone", plc: `{"1":{"num_key_value_heads":null}}`},
+		{name: "null beside a flat value", flatHD: 512, flKV: 1, plc: `{"1":{"head_dim":null,"num_key_value_heads":null}}`, hd: 512, kv: 1},
+		{name: "null beside a set override", plc: `{"1":{"head_dim":null},"3":{"head_dim":64}}`, hd: 64},
+		{name: "null on an unsupported field", plc: `{"1":{"sliding_window":null}}`, err: `"sliding_window"`},
 	}
 	for _, c := range cases {
 		cfg := &Config{NumLayers: len(types), LayerTypes: types, GlobalHeadDim: c.flatHD, NumGlobalKVHeads: c.flKV}
@@ -316,4 +327,50 @@ func eqInts(a, b []int) bool {
 		}
 	}
 	return true
+}
+
+// TestGemma4GlobalGeometry_sameAnswerEveryRun: the overrides are a map, so a zero one that read as "unset" made the answer
+// depend on which layer the iteration reached first. Every run must give the same result.
+func TestGemma4GlobalGeometry_sameAnswerEveryRun(t *testing.T) {
+	cfg := &Config{NumLayers: 12, SlidingWindowPattern: 6, PerLayerConfig: json.RawMessage(`{"5":{"head_dim":0},"11":{"head_dim":512}}`)}
+	_, _, first := cfg.Gemma4GlobalGeometry()
+	if first == nil {
+		t.Fatal("a zero head_dim override was accepted")
+	}
+	for range 200 {
+		if _, _, err := cfg.Gemma4GlobalGeometry(); err == nil || err.Error() != first.Error() {
+			t.Fatalf("run gave %v, first run gave %v", err, first)
+		}
+	}
+	// A null beside a set value on another full-attention layer is no conflict, whichever layer is read first.
+	cfg.PerLayerConfig = json.RawMessage(`{"5":{"head_dim":null},"11":{"head_dim":512}}`)
+	for range 200 {
+		if hd, _, err := cfg.Gemma4GlobalGeometry(); err != nil || hd != 512 {
+			t.Fatalf("null beside head_dim 512: got (%d, %v), want (512, nil)", hd, err)
+		}
+	}
+}
+
+// TestValidateNemotron_topkGroup: an MoE pattern with n_group > 1 needs topk_group in 1..n_group. Group-limited routing
+// with topk_group 0 keeps no group, so every token would reach no routed expert.
+func TestValidateNemotron_topkGroup(t *testing.T) {
+	base := func(nGroup, topk int) *Config {
+		return &Config{
+			NumLayers: 2, LayersBlockType: []string{"mamba", "moe"},
+			MambaNumHeads: 4, MambaHeadDim: 8, SSMStateSize: 16, ConvKernel: 4, NGroups: 1,
+			IntermediateDim: 32, LayerNormEpsilon: 1e-5,
+			NRoutedExperts: 16, NumExpertsPerTok: 2, MoeIntermediateSize: 8, NGroup: nGroup, TopkGroup: topk,
+		}
+	}
+	for _, c := range []struct {
+		nGroup, topk int
+		ok           bool
+	}{{0, 0, true}, {1, 0, true}, {4, 2, true}, {4, 4, true}, {4, 0, false}, {4, 5, false}, {4, -1, false}} {
+		err := base(c.nGroup, c.topk).ValidateNemotron()
+		if (err == nil) != c.ok {
+			t.Errorf("n_group=%d topk_group=%d: err %v, want ok=%v", c.nGroup, c.topk, err, c.ok)
+		} else if err != nil && !strings.Contains(err.Error(), "topk_group") {
+			t.Errorf("n_group=%d topk_group=%d: error %q does not name topk_group", c.nGroup, c.topk, err)
+		}
+	}
 }

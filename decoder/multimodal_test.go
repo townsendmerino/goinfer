@@ -178,3 +178,35 @@ func TestMultimodal_embedInjectionSequence(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckPromptIDs_mediaPositions: checkPromptIDs refuses an out-of-range id at a text position and leaves the positions a
+// path passes as unread alone, since the causal Gemma 4 prefill replaces them with features without looking their ids up.
+func TestCheckPromptIDs_mediaPositions(t *testing.T) {
+	m, _ := tinyLlamaModel(t)
+	rows := m.w.Embed.Rows()
+	spans := []ImageSpan{{Pos: 2, Len: 2}}
+	if err := m.checkPromptIDs("t", []int{1, 2, rows, -5, 3}, spans); err != nil {
+		t.Errorf("an unread media position was checked: %v", err)
+	}
+	for _, ids := range [][]int{{1, rows, 0, 0, 3}, {1, 2, 0, 0, -1}} {
+		if err := m.checkPromptIDs("t", ids, spans); err == nil {
+			t.Errorf("text ids %v were accepted", ids)
+		}
+	}
+	if err := m.checkPromptIDs("t", []int{1, 2, rows, 0, 3}, nil); err == nil {
+		t.Error("an out-of-range id was accepted with no unread spans")
+	}
+}
+
+// TestGenerateVL_outOfRangeIDRefused: GenerateVL embeds every id, so an out-of-range one is an error before the tower runs.
+func TestGenerateVL_outOfRangeIDRefused(t *testing.T) {
+	m, hidden := tinyLlamaModel(t)
+	ran := false
+	features := func() ([]float32, error) { ran = true; return make([]float32, 2*hidden), nil }
+	stream, g := m.GenerateVL(context.Background(), []int{1, 0, 0, m.w.Embed.Rows()}, 1, 2, 0, features, 2, SamplingParams{})
+	for range stream {
+	}
+	if g.Err() == nil || ran {
+		t.Errorf("GenerateVL with an out-of-range id: err %v, tower ran %v; want an error before the tower", g.Err(), ran)
+	}
+}

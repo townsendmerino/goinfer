@@ -170,8 +170,10 @@ stop markers, which the masker allows only once the document is complete:
 **What is not** is a number's magnitude (JSON Schema's integer has no width, so a `uint8` field
 can be handed 99999 and `json.Unmarshal` returns an error), and that the values are correct. The
 model can still fill in the wrong name. `GrammarFromStruct` refuses a type it cannot describe:
-a recursive type, a struct with no exported fields, and a type with its own `UnmarshalJSON`
-(unless it decodes from a string through `UnmarshalText`, which maps to a string).
+a recursive type, a struct with no exported fields, a string field tagged `,string`, and a type of
+any kind with its own `UnmarshalJSON` (except `time.Time` and `json.RawMessage`, which map to a
+string). A type that decodes through `UnmarshalText` maps to a string, a number or bool field tagged
+`,string` to a string, and an embedded pointer to an unexported struct is skipped.
 
 ## Output shaped like a JSON Schema
 

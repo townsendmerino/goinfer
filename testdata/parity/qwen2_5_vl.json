@@ -13,16 +13,16 @@
   "programs": [
     "testdata/qwen25vl-tiny"
   ],
-  "deps_hash": "sha256:12e9a8c00b8d853a3d1ce425f899a79e9e947d2d634c30fd4b00e69884e4cbfb",
+  "deps_hash": "sha256:2f23337f149170a8a4265a62d544e33735583f032e5b984bb5fcb38c6a5660de",
   "status": "validated",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (Qwen/Qwen2.5-VL-3B-Instruct, real image, prefill forward only)",
+  "validated_at": "41149ef76",
+  "date": "2026-12-05",
+  "reference": "HF f32 (Qwen/Qwen2.5-VL-3B-Instruct, real image, mm_token_type_ids set, prefill forward only)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 0.99946,
-    "cosine_mean": 0.99946
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

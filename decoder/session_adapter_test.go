@@ -1,10 +1,13 @@
 package decoder
 
 import (
+	"bytes"
 	"context"
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
 )
 
 // TestSession_snapshotAdapterContinuation drives the adapter × snapshot cell through real
@@ -24,7 +27,7 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadWeights: %v", err)
 	}
-	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs()}
+	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
 	defer m.Close()
 	if err := m.LoadAdapter("a", writeAdapter(0)); err != nil {
 		t.Fatalf("LoadAdapter a: %v", err)
@@ -132,4 +135,92 @@ func TestSession_snapshotAdapterContinuation(t *testing.T) {
 			t.Errorf("K/V differs by %g from the reference (base from cold): the prefix built under a was reused", d)
 		}
 	})
+}
+
+// TestSession_snapshotAfterRebindRestoresCold: a session built under the base and then bound to b, with no turn run under b,
+// restores bound to b and holding no rows, so its next turn, not rebound, equals a cold session's under b (as the same
+// session's does in memory). A session whose bound and built adapters agree snapshots to the same bytes as before.
+func TestSession_snapshotAfterRebindRestoresCold(t *testing.T) {
+	base, writeAdapter := loraFixture(t)
+	be, _ := NewBackend("")
+	w, err := loadWeights(base, weightLoadOpts{needCanonical: true})
+	if err != nil {
+		t.Fatalf("loadWeights: %v", err)
+	}
+	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
+	defer m.Close()
+	if err := m.LoadAdapter("b", writeAdapter(3)); err != nil {
+		t.Fatalf("LoadAdapter b: %v", err)
+	}
+	ctx := context.Background()
+	greedy := SamplingParams{}
+	kv := func(s *Session) []float32 {
+		c := s.cache
+		var out []float32
+		for l := 0; l < c.c.NumLayers; l++ {
+			out = append(out, c.c.KeysBuf[l][:c.c.PosN*c.c.KVDim]...)
+			out = append(out, c.c.ValsBuf[l][:c.c.PosN*c.c.KVDim]...)
+		}
+		return out
+	}
+	// boundEncoding is a snapshot that records the adapter bound now.
+	boundEncoding := func(s *Session) []byte {
+		name := ""
+		if s.cache.lora != nil {
+			name = s.cache.lora.name
+		}
+		return giwkv.Encode(&s.cache.c, "id", name, s.tokens, false)
+	}
+	prompt := []int{1, 5, 3, 9, 2, 7}
+
+	for _, adapter := range []string{"", "b"} {
+		s := m.NewSession(0)
+		if adapter != "" {
+			if err := s.UseAdapter(adapter); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, prompt, 6, greedy) })
+		if !bytes.Equal(s.Snapshot("id"), boundEncoding(s)) {
+			t.Errorf("adapter %q: a session whose bound and built adapters agree snapshots differently", adapter)
+		}
+	}
+
+	s := m.NewSession(0)
+	gen(t, func() (<-chan int, *Generation) { return s.Generate(ctx, prompt, 6, greedy) })
+	turn2 := append(slices.Clone(s.Tokens()), 4, 11)
+	if err := s.UseAdapter("b"); err != nil { // bound, but no turn has run under it
+		t.Fatal(err)
+	}
+	blob := s.Snapshot("id")
+	if blob == nil {
+		t.Fatal("Snapshot refused")
+	}
+	ref := m.NewSession(0)
+	if err := ref.UseAdapter("b"); err != nil {
+		t.Fatal(err)
+	}
+	wantIDs := gen(t, func() (<-chan int, *Generation) { return ref.Generate(ctx, turn2, 6, greedy) })
+	r, err := m.LoadSession(blob, "id")
+	if err != nil {
+		t.Fatalf("LoadSession: %v", err)
+	}
+	if r.cache.lora == nil || r.cache.lora.name != "b" || len(r.Tokens()) != 0 {
+		t.Fatalf("restored session: bound %v, %d tokens; want bound to b, holding none", r.cache.lora, len(r.Tokens()))
+	}
+	// Not rebound: the restored session's next turn runs under b, from cold.
+	if gotIDs := gen(t, func() (<-chan int, *Generation) { return r.Generate(ctx, turn2, 6, greedy) }); !slices.Equal(gotIDs, wantIDs) {
+		t.Errorf("restored session emitted %v, a cold session under b %v", gotIDs, wantIDs)
+	}
+	got, want := kv(r), kv(ref)
+	d := math.Inf(1)
+	if len(got) == len(want) {
+		d = 0
+		for i := range got {
+			d = math.Max(d, math.Abs(float64(got[i]-want[i])))
+		}
+	}
+	if d > 1e-4 {
+		t.Errorf("the restored session's K/V differs by %g from adapter b from cold: the base-built prefix was reused under b", d)
+	}
 }

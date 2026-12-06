@@ -118,9 +118,10 @@ func residentDirBody(ctx context.Context, w io.Writer, dir, lora, quant string, 
 // sidecarRoute is what Load opens for src: src itself, or the sidecar .giw the apps open for it (internal/modelload
 // routes by the same rules). A .gguf whose sidecar cannot be built is the load's error, naming Options.DirectLoad as the
 // apps' refusal names -direct-load; a safetensors directory falls back to the direct load with a note. A q4k .gguf under
-// StreamWeights loads directly: its paging is not built for kind 8.
+// StreamWeights loads directly: its paging is not built for kind 8, and so does a NativeExperts load, whose experts alias
+// the .gguf.
 func sidecarRoute(src string, opts Options) (string, error) {
-	if opts.DirectLoad || opts.noSelfTest || opts.planResidency || testing.Testing() && !sidecarInTests {
+	if opts.DirectLoad || opts.NativeExperts || opts.noSelfTest || opts.planResidency || testing.Testing() && !sidecarInTests {
 		return src, nil
 	}
 	backend := opts.Backend
