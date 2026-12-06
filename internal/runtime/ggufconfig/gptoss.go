@@ -12,10 +12,7 @@ import (
 // YaRN is synthesized from the rope.scaling.* keys with truncate=false (gpt-oss's
 // setting — floor/ceiling the correction range would shift inv_freq by ~2e-4).
 func ggufGptOssConfig(g *embed.GGUFFile) (*Config, error) {
-	u := func(k string) int {
-		v, _ := g.Uint("gpt-oss." + k)
-		return int(v)
-	}
+	u := ggufUintReader(g, "gpt-oss.")
 	gf := func(k string) float64 {
 		if v, ok := g.Float("gpt-oss." + k); ok {
 			return v
