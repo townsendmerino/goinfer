@@ -8,8 +8,8 @@ package decoder
 //
 //   - the checkpoint's sha256 (cached by path + size + mtime, so a 4.7 GB file is hashed once);
 //   - the prompt's own token ids at that K (sha256, the same encoding as internal/fidelity.PromptSetHash);
-//   - the source the CPU reference path compiles from: every non-test .go file in decoder/, internal/runtime/giw/ and constrain/ (from
-//     go list -deps ./decoder) plus go.mod, which pins aikit and golang.org/x;
+//   - the source the CPU reference path compiles from: every non-test .go file of decoder/ and of every package of this module it
+//     imports, directly or not (prefillRefSourceFiles), plus go.mod, which pins aikit and golang.org/x;
 //   - runtime.GOARCH (the CPU reference is bit-identical within an arch, not across), the weight quant, the continuation length,
 //     and the forced exact attention.
 //
@@ -28,6 +28,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -91,8 +92,8 @@ var (
 	refSourceErr  error
 )
 
-// prefillRefSourceSHA256 hashes the reference path's source: every non-test .go file in decoder/, internal/runtime/giw/ and
-// constrain/, plus go.mod, in sorted relative-path order, each path and content length-prefixed.
+// prefillRefSourceSHA256 hashes the reference path's source: prefillRefSourceFiles plus go.mod, in sorted relative-path order,
+// each path and content length-prefixed.
 func prefillRefSourceSHA256() (string, error) {
 	refSourceOnce.Do(func() {
 		_, self, _, ok := runtime.Caller(0)
@@ -101,20 +102,9 @@ func prefillRefSourceSHA256() (string, error) {
 			return
 		}
 		root := filepath.Dir(filepath.Dir(self)) // decoder/ -> module root
-		var files []string
-		for _, dir := range []string{"decoder", filepath.Join("internal", "runtime", "giw"), "constrain"} {
-			ents, err := os.ReadDir(filepath.Join(root, dir))
-			if err != nil {
-				refSourceErr = err
-				return
-			}
-			for _, e := range ents {
-				n := e.Name()
-				if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
-					continue
-				}
-				files = append(files, filepath.Join(dir, n))
-			}
+		files, err := prefillRefSourceFiles(root)
+		if refSourceErr = err; err != nil {
+			return
 		}
 		files = append(files, "go.mod")
 		slices.Sort(files)
@@ -131,6 +121,25 @@ func prefillRefSourceSHA256() (string, error) {
 		refSourceHash = hex.EncodeToString(h.Sum(nil))
 	})
 	return refSourceHash, refSourceErr
+}
+
+// prefillRefSourceFiles is every non-test .go file under root that decoder compiles from on this GOOS/GOARCH with the goinfer_testhooks tag this file is built under (go list -deps): the key carries GOARCH.
+func prefillRefSourceFiles(root string) (files []string, err error) {
+	cmd := exec.Command("go", "list", "-deps", "-tags", "goinfer_testhooks", "-f", "{{range .GoFiles}}{{$.Dir}}/{{.}}\n{{end}}{{range .SFiles}}{{$.Dir}}/{{.}}\n{{end}}", "./decoder")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("go list -deps ./decoder in %s: %w", root, err)
+	}
+	for p := range strings.Lines(string(out)) { // one path per line: a path may hold a space
+		if rel, rerr := filepath.Rel(root, strings.TrimSuffix(p, "\n")); rerr == nil && !strings.HasPrefix(rel, "..") {
+			files = append(files, rel)
+		}
+	}
+	if !slices.ContainsFunc(files, func(f string) bool { return filepath.Dir(f) == "decoder" }) { // a key over go.mod alone would hit every stale reference
+		return nil, fmt.Errorf("go list -deps ./decoder in %s listed no decoder source under it", root)
+	}
+	return files, nil
 }
 
 // checkpointRaceWindow is how recent a file's last change may be before its stamp is not trusted: a write inside one tick of a
