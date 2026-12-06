@@ -48,18 +48,27 @@ import (
 	"github.com/townsendmerino/goinfer/pull"
 )
 
-// restoreSessions loads each model's saved KV sessions from -session-dir and turns on tiering when it is asked for.
-// A no-op without a session directory or with sessions off.
+// restoreSessions sets up each startup model's KV sessions (restoreModelSessions).
 func (srv *server) restoreSessions(cfg config) {
+	for _, lm := range srv.modelList() {
+		restoreModelSessions(lm, cfg)
+	}
+}
+
+// restoreModelSessions loads lm's saved KV sessions from -session-dir and, with -kv-idle-demote, turns on its idle
+// demotion to disk: the one setup a model's sessions get, whether it loaded at startup or later through admin or the web
+// UI. It holds lm.sessMu, since a later load is already published and a request may reach the LRU first. A no-op without
+// a session directory or with sessions off.
+func restoreModelSessions(lm *loadedModel, cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
 	}
-	for _, lm := range srv.modelList() {
-		sub := sessionSubdir(cfg.sessionDir, lm.fp)
-		lm.sessions.Load(sub)
-		if cfg.kvIdleDemote > 0 {
-			lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
-		}
+	sub := sessionSubdir(cfg.sessionDir, lm.fp)
+	lm.sessMu.Lock()
+	defer lm.sessMu.Unlock()
+	lm.sessions.Load(sub)
+	if cfg.kvIdleDemote > 0 {
+		lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
 	}
 }
 
@@ -487,29 +496,44 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = httpSrv.Shutdown(ctx)
-		// What the CPU batcher did over this server's life: that decode tokens actually ran in batched steps, and how wide.
-		for _, lm := range srv.modelList() {
+		logBatchStats(os.Stderr, srv.modelList())
+		srv.checkpointSessions(cfg)
+	}()
+	return stopHaltPoll, done
+}
+
+// logBatchStats writes, at shutdown, what each model's CPU or resident batcher did over the server's life: that decode
+// tokens ran in batched steps, and how wide. It is a diagnostic that runs before the session checkpoint, so a panic in it
+// is reported and the next model's stats skipped, never allowed to take the checkpoint down with it.
+func logBatchStats(w io.Writer, models []*loadedModel) {
+	for _, lm := range models {
+		func() {
+			defer recoverBatchStats(w, lm.name)
 			if lm.model != nil && lm.model.CPUBatchActive() {
 				st := lm.model.CPUBatchStats()
-				fmt.Fprintf(os.Stderr, "cpu batch %q: %d runs, %d batched steps (%d tokens), %d solo tokens, %d straggler runs, steps by size %v\n",
-					lm.name, st.Runs, st.Steps, st.StepTokens, st.SoloTokens, st.StragglerRuns, st.StepSizes[:max(2, lm.concurrent+1)])
+				fmt.Fprintf(w, "cpu batch %q: %d runs, %d batched steps (%d tokens), %d solo tokens, %d straggler runs, steps by size %v\n",
+					lm.name, st.Runs, st.Steps, st.StepTokens, st.SoloTokens, st.StragglerRuns, stepSizesShown(st.StepSizes[:], lm.concurrent))
 			}
 			if lm.model != nil && lm.model.ResidentConcurrency() > 1 {
 				// The resident batcher's counters, the same shape.
 				st := lm.model.ResidentBatchStats()
-				fmt.Fprintf(os.Stderr, "resident batch %q: %d runs, %d batched steps (%d tokens), %d solo tokens, %d straggler runs, steps by size %v\n",
-					lm.name, st.Runs, st.Steps, st.StepTokens, st.SoloTokens, st.StragglerRuns, st.StepSizes[:max(2, lm.concurrent+1)])
+				fmt.Fprintf(w, "resident batch %q: %d runs, %d batched steps (%d tokens), %d solo tokens, %d straggler runs, steps by size %v\n",
+					lm.name, st.Runs, st.Steps, st.StepTokens, st.SoloTokens, st.StragglerRuns, stepSizesShown(st.StepSizes[:], lm.concurrent))
 				// The tokens a lone generation ran with the resident held (the chained decode, holdSolo): the record that
 				// the greedy and sampled chains reach serve.
-				fmt.Fprintf(os.Stderr, "resident batch %q held: %d tokens in %d holds\n", lm.name, st.HeldTokens, st.Holds)
-				fmt.Fprintf(os.Stderr, "resident batch %q time: runs %.3f s, exclusive %.3f s (prefill %d passes %.3f s, bookkeeping %.3f s)\n",
+				fmt.Fprintf(w, "resident batch %q held: %d tokens in %d holds\n", lm.name, st.HeldTokens, st.Holds)
+				fmt.Fprintf(w, "resident batch %q time: runs %.3f s, exclusive %.3f s (prefill %d passes %.3f s, bookkeeping %.3f s)\n",
 					lm.name, float64(st.RunNs)/1e9, float64(st.ExclusiveNs)/1e9, st.PrefillPasses, float64(st.PrefillNs)/1e9,
 					float64(st.ExclusiveNs-st.PrefillNs)/1e9)
 			}
-		}
-		srv.checkpointSessions(cfg)
-	}()
-	return stopHaltPoll, done
+		}()
+	}
+}
+
+// stepSizesShown is the part of a batcher's steps-by-size histogram worth printing: sizes up to the model's concurrency,
+// at least two, and never past the histogram's own length (sizes above it are counted in its last entry).
+func stepSizesShown(sizes []int, concurrent int) []int {
+	return sizes[:min(len(sizes), max(2, concurrent+1))]
 }
 
 // printServing writes the serving line, the banner, the two security warnings and the body caps to stderr.
@@ -567,7 +591,7 @@ func newServer(cfg config) (*server, error) {
 	}
 	s := &server{
 		cfg:           cfg,
-		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, speech: map[string]*speechModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]struct{}{}},
+		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, speech: map[string]*speechModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]int{}},
 		serverStores:  serverStores{responses: newResponseStore(256), gens: stores.NewGenerationRegistry(), jobs: jobs, files: stores.NewFileStore(256, cfg.maxFileStoreBytes), batches: stores.NewBatchStore(256)},
 	}
 	if !cfg.noCarryIDs {

@@ -29,10 +29,11 @@ var ReleaseTowerBlocks = func(family string, enc any) {
 	}
 }
 
-// ResidentTower is the device-attach contract used by QwenDeviceForward.
+// ResidentTower is the device-attach contract used by QwenDeviceForward. DetachResident drops only the device half: the
+// tower's CPU weights must survive it, since the fallback reruns on them.
 type ResidentTower interface {
 	ResidentEnabled() bool
-	Close()
+	DetachResident()
 }
 
 // QwenDeviceForward runs forward under panic recovery and falls back to CPU on device OOM unless require is set.
@@ -45,7 +46,7 @@ func QwenDeviceForward(t ResidentTower, require bool, forward func() ([]float32,
 		return nil, towerfit.RefuseCPUFallback("Qwen2.5-VL", err)
 	}
 	fmt.Fprintf(os.Stderr, "vision: the Qwen2.5-VL tower ran out of device memory (%v); it runs on the CPU from now on\n", err)
-	t.Close()
+	t.DetachResident()
 	return towerfit.RecoverDeviceTower("Qwen2.5-VL", forward)
 }
 

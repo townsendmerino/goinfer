@@ -56,13 +56,19 @@ func (e *QwenVisionEncoder) EnableResident() error {
 // ResidentEnabled reports whether the ViT runs on a device backend.
 func (e *QwenVisionEncoder) ResidentEnabled() bool { return e.resident != nil }
 
-// Close releases a resident backend if one is attached and the checkpoint mappings the weights alias (aliasQMat); the tower's
-// forwards return an error afterward. Idempotent.
-func (e *QwenVisionEncoder) Close() {
+// DetachResident releases the resident backend, if one is attached, and keeps everything else: the forwards run on the
+// CPU from then on. The device out-of-memory fallback calls this; Close would end the tower. Idempotent.
+func (e *QwenVisionEncoder) DetachResident() {
 	if e.resident != nil {
 		e.resident.Close()
 		e.resident = nil
 	}
+}
+
+// Close releases a resident backend if one is attached and the checkpoint mappings the weights alias (aliasQMat); the tower's
+// forwards return an error afterward. Idempotent.
+func (e *QwenVisionEncoder) Close() {
+	e.DetachResident()
 	e.blocks, e.merger0w, e.merger2w = nil, linalg.WeightMat{}, linalg.WeightMat{}
 	e.maps.close()
 }

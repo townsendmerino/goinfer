@@ -19,7 +19,7 @@ func newDrainTestServer(wait time.Duration) (*server, io.Closer) {
 	lm := &loadedModel{modelIdentity: modelIdentity{name: "t", closer: m}}
 	s := &server{
 		cfg:           config{allowAdmin: true, unloadDrainWait: wait},
-		modelRegistry: modelRegistry{models: map[string]*loadedModel{"t": lm}, liveness: map[io.Closer]*modelLiveness{m: {refs: 1}}, draining: map[string]struct{}{}},
+		modelRegistry: modelRegistry{models: map[string]*loadedModel{"t": lm}, liveness: map[io.Closer]*modelLiveness{m: {refs: 1}}, draining: map[string]int{}},
 	}
 	return s, m
 }
