@@ -416,10 +416,8 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 	r.cacheSlots = topK
 	r.cacheSlotsReq = topK
 	if r.cacheExperts && nE > 0 {
-		if d := 8 * topK; d > topK {
-			r.cacheSlots = min(d, nE)
-			r.cacheSlotsReq = r.cacheSlots
-		}
+		r.cacheSlots = defaultMoECacheSlots(hls, topK, nE)
+		r.cacheSlotsReq = r.cacheSlots
 	}
 	if r.cacheExperts {
 		// The request comes from Options (--moe-cache-slots); unset keeps the 8*topK default above, not the accessor's "ask for
@@ -1355,3 +1353,17 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 // chunks. It is not bit-identical to the shipped single fold and refuses speculative decoding (DecodeVerifyDivergence), so
 // only tests set it.
 var vsumSplitForTest int
+
+// defaultMoECacheSlots returns the default C′ expert slot request when --moe-cache-slots is unset.
+// Native low-bit stacks request all nE and let allocSlots cap to free VRAM; other stacks keep 8*topK.
+func defaultMoECacheSlots(hls []hlayer, topK, nE int) int {
+	for i := range hls {
+		if hls[i].expGU.native || hls[i].expDown.native {
+			return nE
+		}
+	}
+	if d := 8 * topK; d > topK {
+		return min(d, nE)
+	}
+	return topK
+}
