@@ -393,13 +393,6 @@ func sessionSubdir(base, fp, name string) string {
 	return filepath.Join(base, hex.EncodeToString(h[:8]))
 }
 
-// legacySessionSubdir is the folder keyed by the fingerprint alone, where checkpoints were written before entries had
-// their own. restoreModelSessions reads it when the entry's own folder has no snapshot; nothing writes it.
-func legacySessionSubdir(base, fp string) string {
-	h := sha256.Sum256([]byte(fp))
-	return filepath.Join(base, hex.EncodeToString(h[:8]))
-}
-
 // modelFingerprint identifies the loaded model for binding KV snapshots to it:
 // the checkpoint's basename + size + mtime + resident quant. Two different
 // models (or the same weights at a different quant — whose KV is incompatible)

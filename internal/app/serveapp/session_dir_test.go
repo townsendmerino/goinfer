@@ -1,16 +1,10 @@
 package serveapp
 
 import (
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/townsendmerino/goinfer/internal/app/loadflags"
 )
 
 // twoEntriesOfOneFile is a -session-dir server config with idle demotion on, and two registry entries of one file and
@@ -72,45 +66,5 @@ func TestSessionDirs_entriesOfOneFileDoNotShareFileNames(t *testing.T) {
 	srv.checkpointSessions(cfg) // b's shutdown checkpoint
 	if _, err := os.Stat(snap); err != nil {
 		t.Fatalf("%q's checkpoint removed %q's: %v", b.name, a.name, err)
-	}
-}
-
-// TestRestoreModelSessions_readsTheLegacyFolder: a checkpoint written where every entry of a file used to share one
-// folder (keyed by the fingerprint alone) still restores after the upgrade. Needs a real model to snapshot.
-func TestRestoreModelSessions_readsTheLegacyFolder(t *testing.T) {
-	path := os.Getenv("GOINFER_SERVE_MODEL")
-	if path == "" {
-		t.Skip("set GOINFER_SERVE_MODEL=<.gguf> for the legacy session folder test")
-	}
-	dir := t.TempDir()
-	cfg := config{models: modelFlag{{name: "m", path: path}}, load: loadflags.Flags{Backend: "cpu", Quant: "int8int8"}, kvSessions: 2, sessionDir: dir}
-	srvA, err := newServer(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ts := httptest.NewServer(chaosMux(srvA))
-	r, err := http.Post(ts.URL+"/v1/chat/completions", "application/json",
-		strings.NewReader(`{"model":"m","max_tokens":4,"temperature":0,"messages":[{"role":"user","content":"hi"}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = io.Copy(io.Discard, r.Body)
-	r.Body.Close()
-	ts.Close()
-	lmA := srvA.models["m"]
-	lmA.sessMu.Lock()
-	err = lmA.sessions.Save(legacySessionSubdir(dir, lmA.fp)) // where an older build checkpointed it
-	lmA.sessMu.Unlock()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srvB, err := newServer(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srvB.restoreSessions(cfg)
-	if n := len(srvB.models["m"].sessions.Order()); n == 0 {
-		t.Fatal("the checkpoint in the legacy folder was not restored")
 	}
 }

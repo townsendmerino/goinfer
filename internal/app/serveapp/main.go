@@ -66,9 +66,7 @@ func restoreModelSessions(lm *loadedModel, cfg config) {
 	sub := sessionSubdir(cfg.sessionDir, lm.fp, lm.name)
 	lm.sessMu.Lock()
 	defer lm.sessMu.Unlock()
-	if lm.sessions.Load(sub) == 0 {
-		lm.sessions.Load(legacySessionSubdir(cfg.sessionDir, lm.fp))
-	}
+	lm.sessions.Load(sub)
 	if cfg.kvIdleDemote > 0 {
 		lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
 	}
