@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -16,14 +17,14 @@ import (
 // an error and keeps serving, so an unclosed model would keep its weights mapped for the life of the process. The
 // mapping of the checkpoint in /proc/self/maps is the observable.
 func TestLoadDecoder_failedLoadClosesModel(t *testing.T) {
-	if _, err := os.Stat("/proc/self/maps"); err != nil {
-		t.Skipf("no /proc/self/maps here: %v", err)
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc/self/maps")
 	}
 	dir := t.TempDir()
 	for _, f := range []string{"config.json", "generation_config.json", "model.safetensors"} {
 		b, err := os.ReadFile(filepath.Join("../../../testdata/gemma1-tiny", f))
 		if err != nil {
-			t.Skipf("no committed tiny fixture: %v", err)
+			t.Fatalf("committed tiny fixture: %v", err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, f), b, 0o600); err != nil {
 			t.Fatal(err)
@@ -45,14 +46,15 @@ func TestLoadDecoder_failedLoadClosesModel(t *testing.T) {
 
 	lm, err := loadDecoder(context.Background(), modelSpec{path: dir},
 		config{requireBE: true, load: loadflags.Flags{Backend: "cuda", DirectLoad: true}})
-	if err == nil || lm != nil {
-		t.Skipf("this build has a CUDA residency, so -require-backend passed: %v", err)
+	if lm != nil {
+		_ = lm.model.Close()
+		t.Skip("this build has a CUDA residency, so -require-backend passed")
 	}
 	if !strings.Contains(err.Error(), "--require-backend") {
 		t.Fatalf("load failed before the post-load check, so this test proves nothing: %v", err)
 	}
 	maps, _ := os.ReadFile("/proc/self/maps")
-	for _, l := range strings.Split(string(maps), "\n") {
+	for l := range strings.SplitSeq(string(maps), "\n") {
 		if strings.Contains(l, dir) {
 			t.Fatalf("after the failed load the checkpoint is still mapped (the model was never closed): %s", l)
 		}

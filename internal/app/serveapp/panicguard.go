@@ -2,6 +2,7 @@ package serveapp
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"runtime/debug"
@@ -44,6 +45,14 @@ func (s *server) recoverJob(id string, log *jobs.EventLog, created int64) {
 				log.Append(e)
 			}
 		}
+	}
+}
+
+// recoverBatchStats keeps a panic while one model's shutdown batch stats are printed from reaching the session checkpoint
+// that follows them: those stats are a diagnostic, the checkpoint is the user's data.
+func recoverBatchStats(w io.Writer, name string) {
+	if r := recover(); r != nil {
+		fmt.Fprintf(w, "serve: batch stats for %q not written: %v\n%s", name, r, debug.Stack())
 	}
 }
 

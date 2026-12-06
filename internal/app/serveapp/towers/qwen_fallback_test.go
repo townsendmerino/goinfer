@@ -22,7 +22,7 @@ func (oomResident) Close() {}
 func TestQwen25Vision_deviceOOMFallsBackToCPU(t *testing.T) {
 	enc, err := vision.LoadQwenVisionEncoder(filepath.Join("..", "..", "..", "vision", "testdata", "qwen25vl-vision-tiny"), false)
 	if err != nil {
-		t.Skipf("tiny Qwen2.5-VL tower: %v", err)
+		t.Fatalf("committed tiny Qwen2.5-VL tower: %v", err)
 	}
 	defer enc.Close()
 	vision.RegisterQwenResident(func(*vision.QwenVisionEncoder) (vision.QwenResidentEncoder, error) { return oomResident{}, nil })

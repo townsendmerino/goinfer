@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/townsendmerino/goinfer/internal/app/serveapp/sessions"
 )
 
 // TestPublishLoaded_enablesIdleDemote: -kv-idle-demote applies to a model loaded after startup (POST /admin/models/load,
@@ -22,7 +20,7 @@ func TestPublishLoaded_enablesIdleDemote(t *testing.T) {
 		if err := os.MkdirAll(sub, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		stale := filepath.Join(sub, "cold-000001"+sessions.SnapExt)
+		stale := filepath.Join(sub, "cold-000001.giw-kv") // a cold-tier blob name, as the sessions LRU writes them
 		if err := os.WriteFile(stale, []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}

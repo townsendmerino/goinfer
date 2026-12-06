@@ -4,13 +4,13 @@ package serveapp
 
 import (
 	"context"
+	"flag"
 	"net/http"
 	"os"
 	"syscall"
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/loadflags"
 )
 
@@ -23,8 +23,13 @@ func TestWatchShutdown_wideCPUBatchCheckpoints(t *testing.T) {
 		t.Skip("set GOINFER_SERVE_MODEL=<.gguf> for the shutdown test")
 	}
 	dir := t.TempDir()
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	sf := registerFlags(fs)
+	if err := fs.Parse([]string{"-cpu-batch", "on"}); err != nil {
+		t.Fatal(err)
+	}
 	cfg := config{models: modelFlag{{name: "m", path: path}}, load: loadflags.Flags{Backend: "cpu", Quant: "int8int8"},
-		cpuBatch: decoder.CPUBatchOn, maxConcurrent: 20, kvSessions: 20, sessionDir: dir}
+		cpuBatch: sf.cfg.cpuBatch, maxConcurrent: 20, kvSessions: 20, sessionDir: dir}
 	srv, err := newServer(cfg)
 	if err != nil {
 		t.Fatalf("newServer: %v", err)

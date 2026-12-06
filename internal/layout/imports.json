@@ -2161,7 +2161,8 @@
       "multimodal"
     ],
     "internal/app/serveapp/towers": [
-      "internal/app/serveapp/media"
+      "internal/app/serveapp/media",
+      "internal/vision"
     ],
     "internal/audio": [
       "internal/vision"

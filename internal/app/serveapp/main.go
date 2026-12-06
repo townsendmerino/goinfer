@@ -508,11 +508,7 @@ func watchShutdown(srv *server, cfg config, httpSrv *http.Server, srvCancel cont
 func logBatchStats(w io.Writer, models []*loadedModel) {
 	for _, lm := range models {
 		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					fmt.Fprintf(w, "batch stats %q: not written (%v)\n", lm.name, r)
-				}
-			}()
+			defer recoverBatchStats(w, lm.name)
 			if lm.model != nil && lm.model.CPUBatchActive() {
 				st := lm.model.CPUBatchStats()
 				fmt.Fprintf(w, "cpu batch %q: %d runs, %d batched steps (%d tokens), %d solo tokens, %d straggler runs, steps by size %v\n",
