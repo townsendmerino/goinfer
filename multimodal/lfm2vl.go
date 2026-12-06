@@ -80,7 +80,7 @@ func LoadLfm2VLPreprocessConfig(dir string) (Lfm2VLPreprocessConfig, error) {
 		}
 	}
 	if c.TileSize <= 0 || c.PatchSize <= 0 || c.Downsample <= 0 || c.TileSize%(c.PatchSize*c.Downsample) != 0 ||
-		len(c.Mean) != 3 || len(c.Std) != 3 || c.MinImageTokens <= 0 || c.MaxImageTokens < c.MinImageTokens {
+		len(c.Mean) != 3 || len(c.Std) != 3 || slices.Contains(c.Std, 0) || c.MinImageTokens <= 0 || c.MaxImageTokens < c.MinImageTokens {
 		return c, fmt.Errorf("lfm2-vl: unusable image processor settings %+v", c)
 	}
 	return c, nil

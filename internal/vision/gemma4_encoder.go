@@ -387,6 +387,9 @@ func (e *Gemma4Encoder) averagePool(h []float32, positionIDs [][2]int, np int) (
 	hidden, k := e.Cfg.HiddenSize, e.Cfg.PoolingKernelSize
 	maxX, maxY := 0, 0
 	for _, p := range positionIDs {
+		if p[0] < 0 || p[1] < 0 {
+			return nil, 0, 0, fmt.Errorf("vision: negative position id (%d,%d)", p[0], p[1])
+		}
 		if p[0] > maxX {
 			maxX = p[0]
 		}
@@ -728,5 +731,6 @@ func rmsNormUnscaledRows(dst, x []float32, start, end, dim int, eps float64) {
 // Idempotent.
 func (e *Gemma4Encoder) Close() {
 	e.layers = nil
+	e.embedderProjW = linalg.WeightMat{}
 	e.maps.close()
 }

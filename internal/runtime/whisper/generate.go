@@ -171,7 +171,12 @@ type attempt struct {
 }
 
 // avgLogprob is _retrieve_avg_logprobs: the sum over the generated tokens (the stop token counted) over their number.
-func (a attempt) avgLogprob() float64 { return a.sumLogprob / float64(len(a.ids)) }
+func (a attempt) avgLogprob() float64 {
+	if len(a.ids) == 0 {
+		return math.Inf(-1)
+	}
+	return a.sumLogprob / float64(len(a.ids))
+}
 
 // topK is the generation config's default top-k, which a sampling generate applies after the temperature.
 const topK = 50
@@ -280,11 +285,18 @@ func sampleFrom(l []float32, temperature float64, rng *rand.Rand) int {
 	}
 	u := rng.Float64() * z
 	var c float64
+	last := -1
 	for i, pi := range p {
+		if pi > 0 {
+			last = i
+		}
 		c += pi
 		if u < c {
 			return i
 		}
+	}
+	if last >= 0 {
+		return last
 	}
 	return len(l) - 1
 }

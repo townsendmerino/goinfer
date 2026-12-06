@@ -18,15 +18,32 @@ func QwenASRPrompt(tk *tokenizer.Tokenizer, system string, n int, language strin
 	if n <= 0 {
 		return nil, 0, fmt.Errorf("multimodal: %d audio tokens", n)
 	}
-	pre, err := tk.Encode("<|im_start|>system\n"+system+"<|im_end|>\n<|im_start|>user\n<|audio_start|>", false)
+	pre, err := tk.EncodeSegments([]tokenizer.Segment{
+		{Text: "<|im_start|>", Special: true},
+		{Text: "system\n" + system, Special: false},
+		{Text: "<|im_end|>", Special: true},
+		{Text: "\n", Special: false},
+		{Text: "<|im_start|>", Special: true},
+		{Text: "user\n", Special: false},
+		{Text: "<|audio_start|>", Special: true},
+	}, false)
 	if err != nil {
 		return nil, 0, err
 	}
-	post := "<|audio_end|><|im_end|>\n<|im_start|>assistant\n"
-	if language != "" {
-		post += "language " + language + "<asr_text>"
+	postSegs := []tokenizer.Segment{
+		{Text: "<|audio_end|>", Special: true},
+		{Text: "<|im_end|>", Special: true},
+		{Text: "\n", Special: false},
+		{Text: "<|im_start|>", Special: true},
+		{Text: "assistant\n", Special: false},
 	}
-	tail, err := tk.Encode(post, false)
+	if language != "" {
+		postSegs = append(postSegs,
+			tokenizer.Segment{Text: "language " + language, Special: false},
+			tokenizer.Segment{Text: "<asr_text>", Special: true},
+		)
+	}
+	tail, err := tk.EncodeSegments(postSegs, false)
 	if err != nil {
 		return nil, 0, err
 	}

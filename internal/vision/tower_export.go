@@ -61,6 +61,9 @@ type Qwen3Weights struct {
 
 // Weights exports the tower's weights (the slices alias the encoder's; do not write them).
 func (e *Qwen3VisionEncoder) Weights() (Qwen3Weights, error) {
+	if err := e.maps.check(); err != nil {
+		return Qwen3Weights{}, err
+	}
 	if err := e.ensureBlocks(); err != nil {
 		return Qwen3Weights{}, err
 	}
@@ -86,6 +89,9 @@ func (e *Qwen3VisionEncoder) Weights() (Qwen3Weights, error) {
 // runs the blocks; a DeepStack tower's caller must tap these blocks and call this for each, or the sets are lost
 // (ForwardDeepstack is the CPU reference).
 func (e *Qwen3VisionEncoder) DeepstackFromHidden(k int, h []float32, gridTHW [][3]int) ([]float32, error) {
+	if err := e.maps.check(); err != nil {
+		return nil, err
+	}
 	if k < 0 || k >= len(e.deepstack) {
 		return nil, fmt.Errorf("vision: DeepStack set %d of %d", k, len(e.deepstack))
 	}
@@ -120,6 +126,9 @@ func (e *Qwen3VisionEncoder) RopeTables(gridTHW [][3]int) (cos, sin []float32) {
 // FinishHidden is Forward's tail from the last block's output h [n_patches, hidden]: the patch merger. It returns the
 // merged image embeddings [n_patches/merge², out_hidden].
 func (e *Qwen3VisionEncoder) FinishHidden(h []float32, gridTHW [][3]int) ([]float32, error) {
+	if err := e.maps.check(); err != nil {
+		return nil, err
+	}
 	if _, err := e.checkHidden(h, gridTHW); err != nil {
 		return nil, err
 	}
@@ -153,6 +162,9 @@ type GlmOcrWeights struct {
 
 // Weights exports the tower's weights (the slices alias the encoder's; do not write them).
 func (e *GlmOcrVisionEncoder) Weights() (GlmOcrWeights, error) {
+	if err := e.maps.check(); err != nil {
+		return GlmOcrWeights{}, err
+	}
 	if err := e.ensureBlocks(); err != nil {
 		return GlmOcrWeights{}, err
 	}
@@ -186,6 +198,9 @@ func (e *GlmOcrVisionEncoder) RopeTables(gridTHW [][3]int) (cos, sin []float32) 
 // conv (channel-major merge groups) and the merger. It returns the merged image embeddings [n_patches/merge²,
 // out_hidden].
 func (e *GlmOcrVisionEncoder) FinishHidden(h []float32, gridTHW [][3]int) ([]float32, error) {
+	if err := e.maps.check(); err != nil {
+		return nil, err
+	}
 	np, err := checkTowerHidden(h, gridTHW, e.Cfg.HiddenSize, e.Cfg.SpatialMergeSize)
 	if err != nil {
 		return nil, err

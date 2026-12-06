@@ -62,6 +62,7 @@ func (e *Encoder) EnableVision() error {
 		return fmt.Errorf("embeddinggemma2: vision tower: %w", err)
 	}
 	if enc.TextHiddenSize != e.m.cfg.Hidden {
+		enc.Close()
 		return fmt.Errorf("embeddinggemma2: the vision projector emits %d wide, the encoder takes %d", enc.TextHiddenSize, e.m.cfg.Hidden)
 	}
 	e.vis = &visionTower{enc: enc, tok: cfg.imageTokens}

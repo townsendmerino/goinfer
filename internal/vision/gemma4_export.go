@@ -49,6 +49,9 @@ type Gemma4Weights struct {
 
 // Weights exports the tower's weights (the slices alias the encoder's; do not write them).
 func (e *Gemma4Encoder) Weights() (Gemma4Weights, error) {
+	if err := e.maps.check(); err != nil {
+		return Gemma4Weights{}, err
+	}
 	if err := e.ensureBlocks(); err != nil {
 		return Gemma4Weights{}, err
 	}
@@ -97,6 +100,9 @@ func Gemma4RopeTables(positionIDs [][2]int, headDim int, theta float64) (cos, si
 // √hidden scale, standardize when the checkpoint has it, the unscaled RMSNorm and the projection to the text width.
 // It returns the soft tokens [n, TextHiddenSize].
 func (e *Gemma4Encoder) FinishHidden(h []float32, positionIDs [][2]int) ([]float32, error) {
+	if err := e.maps.check(); err != nil {
+		return nil, err
+	}
 	hidden := e.Cfg.HiddenSize
 	np := len(positionIDs)
 	if np == 0 || len(h) != np*hidden {
