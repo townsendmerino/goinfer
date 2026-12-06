@@ -64,14 +64,17 @@ def main():
     img_start = len(prefix) + 1
     ids = torch.tensor([input_ids], dtype=torch.long)
 
+    # mm_token_type_ids marks the image placeholders. Without it HF ignores the image grid and uses plain text positions.
+    types = lambda x: (x == image_token).int()
     with torch.no_grad():
         last = model(input_ids=ids, pixel_values=pixel_values, image_grid_thw=grid_thw,
-                      use_cache=False).logits[0, -1].float().tolist()
+                      mm_token_type_ids=types(ids), use_cache=False).logits[0, -1].float().tolist()
         cur = list(input_ids)
         cont = []
         for _ in range(N_NEW):
             o = model(input_ids=torch.tensor([cur]), pixel_values=pixel_values,
-                       image_grid_thw=grid_thw, use_cache=False)
+                       image_grid_thw=grid_thw, use_cache=False,
+                       mm_token_type_ids=types(torch.tensor([cur])))
             cont.append(int(o.logits[0, -1].argmax()))
             cur.append(cont[-1])
 

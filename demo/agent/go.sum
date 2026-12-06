@@ -44,6 +44,8 @@ github.com/townsendmerino/aikit v1.87.0 h1:G3jetXo79vDRveXqvKWv7dNtaS/eLs2LZmYGY
 github.com/townsendmerino/aikit v1.87.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
 github.com/townsendmerino/aikit v1.88.0 h1:kpAZ4qGnC11LwFGG5Zu+T6xpe/kkYaFlZIkgwZdl4cA=
 github.com/townsendmerino/aikit v1.88.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
+github.com/townsendmerino/aikit v1.89.0 h1:/ghLXkvjVdO1MOn42ubNlf9st257YZbFe0k6be4AIq8=
+github.com/townsendmerino/aikit v1.89.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
 github.com/townsendmerino/goinfer v0.26.0 h1:l2kDTtaVSLSu9FUIE9/6lIvMhRRSvmqdfrhYHYTC9BU=
 github.com/townsendmerino/goinfer v0.26.0/go.mod h1:cmPBzRKu4MExhhP2r+pDM612Sg8fXp/9B1C4QdkJyEU=
 github.com/townsendmerino/goinfer/backend/webgpu v0.26.0 h1:5HH5eGNbEsv06wGBUhNwU7OHk2luYi15kLnPLlEsyI8=

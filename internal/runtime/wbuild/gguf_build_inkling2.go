@@ -68,7 +68,7 @@ func (b *ggufBuild) inkling2Layer(l *darch.LayerWeights, i int) error {
 		return err
 	}
 	gate, up, ge := b.splitGateUpExperts(pf+"ffn_gate_up_exps.weight", moe.IntermediateDim, hidden, moe.NumExperts)
-	down, de := b.stackedExperts(pf+"ffn_down_exps.weight", hidden, moe.IntermediateDim, moe.NumExperts)
+	down, de := b.inkling2Down(pf+"ffn_down_exps.weight", hidden, moe.IntermediateDim, moe.NumExperts)
 	if ge != nil || de != nil {
 		return fmt.Errorf("decoder(gguf-inkling2): experts of layer %d: %w", i, errors.Join(ge, de))
 	}
@@ -83,6 +83,21 @@ func (b *ggufBuild) inkling2Layer(l *darch.LayerWeights, i int) error {
 // and the next inter the up projection, as one Gate and one Up WeightMat per expert.
 func (b *ggufBuild) splitGateUpExperts(name string, inter, in, nExpert int) (gate, up []linalg.WeightMat, err error) {
 	defer b.release(name)
+	gate, up = make([]linalg.WeightMat, nExpert), make([]linalg.WeightMat, nExpert)
+	if n, err := b.openNativeExperts(name, in, 2*inter, nExpert); n != nil || err != nil {
+		if err != nil {
+			return nil, nil, err
+		}
+		for e := range nExpert {
+			if gate[e], err = n.mat(e, 0, inter); err != nil {
+				return nil, nil, err
+			}
+			if up[e], err = n.mat(e, inter, inter); err != nil {
+				return nil, nil, err
+			}
+		}
+		return gate, up, nil
+	}
 	dims, into, err := scaledRowDequantizer(b.scales, name)
 	if err != nil {
 		return nil, nil, err
@@ -90,7 +105,6 @@ func (b *ggufBuild) splitGateUpExperts(name string, inter, in, nExpert int) (gat
 	if len(dims) != 3 || dims[0] != in || dims[1] != 2*inter || dims[2] != nExpert {
 		return nil, nil, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d, experts=%d]", name, dims, in, 2*inter, nExpert)
 	}
-	gate, up = make([]linalg.WeightMat, nExpert), make([]linalg.WeightMat, nExpert)
 	mode := MatmulQuant(b.quant, name)
 	one := func(e int) error {
 		for half, dst := range []*linalg.WeightMat{&gate[e], &up[e]} {
@@ -106,6 +120,25 @@ func (b *ggufBuild) splitGateUpExperts(name string, inter, in, nExpert int) (gat
 		return nil
 	}
 	return gate, up, ForExperts(nExpert, b.sink, one)
+}
+
+// inkling2Down loads the stacked down-projection experts: as native experts (openNativeExperts) when the build takes them and
+// the file stores them so, else through stackedExperts.
+func (b *ggufBuild) inkling2Down(name string, out, in, nExpert int) ([]linalg.WeightMat, error) {
+	n, err := b.openNativeExperts(name, in, out, nExpert)
+	if n == nil || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return b.stackedExperts(name, out, in, nExpert)
+	}
+	res := make([]linalg.WeightMat, nExpert)
+	for e := range res {
+		if res[e], err = n.mat(e, 0, out); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
 }
 
 // paddedVocabRows reports whether a table of stored rows is an Inkling 2 embedding or head padded past the vocabulary of out
