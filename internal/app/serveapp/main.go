@@ -63,10 +63,12 @@ func restoreModelSessions(lm *loadedModel, cfg config) {
 	if cfg.sessionDir == "" || cfg.kvSessions <= 0 {
 		return
 	}
-	sub := sessionSubdir(cfg.sessionDir, lm.fp)
+	sub := sessionSubdir(cfg.sessionDir, lm.fp, lm.name)
 	lm.sessMu.Lock()
 	defer lm.sessMu.Unlock()
-	lm.sessions.Load(sub)
+	if lm.sessions.Load(sub) == 0 {
+		lm.sessions.Load(legacySessionSubdir(cfg.sessionDir, lm.fp))
+	}
 	if cfg.kvIdleDemote > 0 {
 		lm.sessions.EnableTiering(sub, cfg.kvIdleDemote, cfg.kvDemotedMax)
 	}
@@ -88,7 +90,7 @@ func (srv *server) checkpointSessions(cfg config) {
 			fmt.Fprintf(os.Stderr, "shutdown: model %q still busy — skipping its session checkpoint\n", lm.name)
 			continue
 		}
-		if err := lm.sessions.Save(sessionSubdir(cfg.sessionDir, lm.fp)); err != nil {
+		if err := lm.sessions.Save(sessionSubdir(cfg.sessionDir, lm.fp, lm.name)); err != nil {
 			fmt.Fprintf(sessionNoticeOut, "shutdown: model %q: session checkpoint not written (%v); its sessions will not restore\n", lm.name, err)
 		}
 		lm.sessions.RemoveColdFiles() // the cold tier is in-process; clear its scratch

@@ -46,7 +46,7 @@ func TestWatchShutdown_wideCPUBatchCheckpoints(t *testing.T) {
 	case <-time.After(60 * time.Second):
 		t.Fatal("shutdown did not finish")
 	}
-	if _, err := os.Stat(sessionSubdir(dir, lm.fp)); err != nil {
+	if _, err := os.Stat(sessionSubdir(dir, lm.fp, lm.name)); err != nil {
 		t.Fatalf("the session checkpoint was not written: %v", err)
 	}
 }
