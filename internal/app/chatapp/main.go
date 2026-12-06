@@ -683,21 +683,34 @@ func (s *session) repl(r io.Reader) {
 	}
 }
 
+// encodePrompt renders and encodes the session's prompt. When a chat template is active, encoding goes through
+// codec.EncodePrompt so user text spelling a control marker stays literal instead of forging a turn boundary.
+func (s *session) encodePrompt() ([]int, []chat.Turn, *chat.Template, error) {
+	prompt, turns, tm := s.buildPrompt()
+	if tm != nil {
+		ids, err := codec.EncodePrompt(s.tk, tm, strings.TrimSpace(s.system), turns, nil)
+		return ids, turns, tm, err
+	}
+	ids, err := s.tk.Encode(prompt, true /* addBOS */)
+	return ids, turns, nil, err
+}
+
 // generate builds the templated prompt from system + history, streams the
 // reply to stdout, and returns the assistant text (for history). Ctrl-C during
 // generation cancels just this turn.
 func (s *session) generate() string {
-	prompt, turns, tm := s.buildPrompt()
 	var ids []int
+	var turns []chat.Turn
+	var tm *chat.Template
 	if s.img == nil { // an image request builds its own prompt below (startImageGen)
-		// Rendered templates already include the family's BOS marker; only the raw
-		// fallback needs the tokenizer to prepend one.
 		var err error
-		ids, err = s.tk.Encode(prompt, s.tmpl == nil /* addBOS */)
+		ids, turns, tm, err = s.encodePrompt()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "encode: %v\n", err)
 			return ""
 		}
+	} else {
+		_, turns, tm = s.buildPrompt()
 	}
 
 	sp := s.sp

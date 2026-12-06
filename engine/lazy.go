@@ -115,7 +115,7 @@ func lazyTurn(ctx context.Context, req Request, lazy *constrain.LazyMasker, free
 			return &Report{Err: *e}
 		}
 		r := reportOf(cur.Load())
-		if n := phase2At.Load(); r != nil && n >= 0 {
+		if n := phase2At.Load(); r != nil && n > 0 {
 			r.LazyArmed = true
 			if r.BudgetClamped {
 				r.Budget += int(n) // phase 2's budget is the turn's less what phase 1 emitted

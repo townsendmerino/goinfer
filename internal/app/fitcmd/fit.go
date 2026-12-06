@@ -80,6 +80,9 @@ func Run(args []string) int {
 	if err := fs.Parse(rest); err != nil {
 		return 2
 	}
+	if path == "" && fs.NArg() > 0 {
+		path = fs.Arg(0)
+	}
 	if path == "" {
 		fmt.Fprintf(os.Stderr, "%s: fit needs a checkpoint path\n\n", self())
 		fs.Usage()
