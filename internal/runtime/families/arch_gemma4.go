@@ -1,6 +1,8 @@
 package families
 
 import (
+	"fmt"
+
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -25,6 +27,9 @@ func Gemma4Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSche
 	globalHeadDim, globalKVHeads, err := cfg.Gemma4GlobalGeometry()
 	if err != nil {
 		return nil, nil, err
+	}
+	if globalHeadDim > maxHeadDim { // a per_layer_config override reaches here past ValidateConfigBounds' global_head_dim row
+		return nil, nil, fmt.Errorf("decoder(gemma4): global head_dim %d exceeds the %d ceiling", globalHeadDim, maxHeadDim)
 	}
 	globalRotary := 0
 	if prf := cfg.Gemma4PartialRotary(); prf > 0 && globalHeadDim > 0 {

@@ -15,10 +15,7 @@ import (
 // full_attention_interval (every interval-th layer, 1-indexed, is full attention;
 // the rest are Gated DeltaNet linear-attention).
 func ggufQwen35Config(g *embed.GGUFFile) (*Config, error) {
-	u := func(k string) int {
-		v, _ := g.Uint("qwen35moe." + k)
-		return int(v)
-	}
+	u := ggufUintReader(g, "qwen35moe.")
 	blocks := u("block_count")
 	numLayers := blocks - u("nextn_predict_layers") // drop the NextN/MTP block(s)
 	// Bound before the per-layer append loop below: a hostile block_count would grow LayerTypes unboundedly (a fatal OOM
@@ -89,10 +86,7 @@ func ggufQwen35Config(g *embed.GGUFFile) (*Config, error) {
 // the MoE sibling has a router, so the expert keys are replaced by feed_forward_length. It resolves to the qwen3_5
 // adapter, the dense descriptor.
 func ggufQwen35DenseConfig(g *embed.GGUFFile) (*Config, error) {
-	u := func(k string) int {
-		v, _ := g.Uint("qwen35." + k)
-		return int(v)
-	}
+	u := ggufUintReader(g, "qwen35.")
 	blocks := u("block_count")
 	// Same MTP tail as the MoE sibling: block_count counts the NextN/multi-token-prediction block
 	// this decoder does not run, so subtract it or every per-layer loop walks off the end.

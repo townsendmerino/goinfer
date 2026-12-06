@@ -2,6 +2,7 @@ package ggufconfig
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/townsendmerino/aikit/embed"
 )
@@ -26,12 +27,21 @@ func ggufEOS(g *embed.GGUFFile, cfg *Config) {
 	}
 }
 
-// ggufUintReader reads the unsigned metadata keys under prefix (a family's "arch." keys) as int, 0 when absent.
+// ggufUintReader reads the unsigned metadata keys under prefix (a family's "arch." keys) as int, 0 when absent. A value
+// that does not fit an int is refused (ggufUint).
 func ggufUintReader(g *embed.GGUFFile, prefix string) func(k string) int {
-	return func(k string) int {
-		v, _ := g.Uint(prefix + k)
-		return int(v)
+	return func(k string) int { return ggufUint(g, prefix+k) }
+}
+
+// ggufUint reads an integer metadata key as int, 0 when absent. A value above MaxInt, which is also what a negative signed
+// value becomes through GGUFFile.Uint, panics, and ggufConfig's recover returns that as a malformed-metadata error: int(v)
+// would wrap it negative, past every upper-bound check, into a makeslice panic at the first decode.
+func ggufUint(g *embed.GGUFFile, key string) int {
+	v, _ := g.Uint(key)
+	if v > math.MaxInt {
+		panic(fmt.Sprintf("%s = %d does not fit an int (a negative or overflowing value)", key, v))
 	}
+	return int(v)
 }
 
 // ggufFloatReader reads a float metadata key under prefix, or an unsigned one as float (a value some writers store as an

@@ -64,7 +64,8 @@ func (a *Architecture) ValidateResolved() error {
 
 // validateGemma4 bounds the Gemma 4 fields the forward indexes by. A shared-KV layer reads the cache of Gemma4KVSrcAt's
 // layer, so a source of -1 (too many shared layers, or a shared layer whose attention type no owning layer has) indexes
-// the cache at -1 on the first token; a rotary width over the global head_dim overruns the inverse-frequency table while
+// the cache at -1 on the first token; a global KV head count that does not divide the query heads leaves query heads with
+// no attention on the global layers; a rotary width over the global head_dim overruns the inverse-frequency table while
 // the program is built.
 func (a *Architecture) validateGemma4() error {
 	g := a.Gemma4
@@ -75,6 +76,10 @@ func (a *Architecture) validateGemma4() error {
 		if a.Gemma4KVSrcAt(i) < 0 {
 			return fmt.Errorf("decoder(%s): num_kv_shared_layers=%d leaves layer %d sharing KV with no earlier layer of its attention type", a.Name, g.SharedKVLayers, i)
 		}
+	}
+	if g.NumGlobalKVHeads < 0 || (g.NumGlobalKVHeads > 0 && a.NumHeads%g.NumGlobalKVHeads != 0) {
+		return fmt.Errorf("decoder(%s): NumHeads=%d is not a multiple of num_global_key_value_heads=%d; "+
+			"the global layers' grouped-query attention divides one into the other", a.Name, a.NumHeads, g.NumGlobalKVHeads)
 	}
 	if g.GlobalRotaryDim < 0 || g.GlobalRotaryDim > g.GlobalHeadDim {
 		return fmt.Errorf("decoder(%s): global rotary dims %d must be in [0, global_head_dim=%d] (partial_rotary_factor must be in (0, 1])", a.Name, g.GlobalRotaryDim, g.GlobalHeadDim)

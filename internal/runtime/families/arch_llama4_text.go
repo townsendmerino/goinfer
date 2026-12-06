@@ -80,6 +80,9 @@ func llama4Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSche
 	if floor == 0 {
 		floor = 8192
 	}
+	if cfg.AttnTemperatureTuning && !(floor > 0) { // the NoPE layers' query scale divides positions by it: NaN otherwise
+		return nil, nil, fmt.Errorf("decoder(llama4): floor_scale must be > 0, got %v", cfg.FloorScale)
+	}
 	attnScale := cfg.AttnScaleL4
 	if attnScale == 0 {
 		attnScale = 0.1

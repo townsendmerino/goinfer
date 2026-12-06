@@ -152,15 +152,36 @@ func writeSidecarBundle(ctx context.Context, f *os.File, tok []byte, body func(i
 // marker, so the self-check's load runs the CRC over the file and reads that part from the disk. An unknown memory
 // size (zero) or an unreadable source is treated the same way. Available memory is not the measure: a system counts
 // the cache the source occupies as available.
-func MarkWritten(tmp, source string, hostRAM func() int64, markGIWWritten func(string)) {
-	total := hostRAM()
+func MarkWritten(ops Ops, tmp, source string) {
+	total := ops.HostRAM()
 	fi, err := os.Stat(tmp)
 	if err != nil || total <= 0 {
 		return
 	}
-	if src := SourceBytes(source); src >= 0 && fi.Size()+src <= total {
-		markGIWWritten(tmp)
+	if src := mappedSourceBytes(ops, source); src >= 0 && fi.Size()+src <= total {
+		ops.MarkGIWWritten(tmp)
 	}
+}
+
+// mappedSourceBytes is SourceBytes over every file a transcode of source maps: each shard of a split GGUF (Ops.GGUFShards)
+// rather than the first shard alone. It is -1 when any of them cannot be read.
+func mappedSourceBytes(ops Ops, source string) int64 {
+	if IsDir(source) || ops.GGUFShards == nil {
+		return SourceBytes(source)
+	}
+	shards, err := ops.GGUFShards(source)
+	if err != nil {
+		return -1
+	}
+	var n int64
+	for _, p := range shards {
+		fi, err := os.Stat(p)
+		if err != nil {
+			return -1
+		}
+		n += fi.Size()
+	}
+	return n
 }
 
 // SourceBytes is the size of the weights a transcode of source maps: the file itself, or a directory's .safetensors

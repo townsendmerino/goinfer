@@ -14,10 +14,7 @@ import (
 func ggufNemotronConfig(g *embed.GGUFFile) (*Config, error) {
 	archStr, _ := g.Str("general.architecture") // "nemotron_h" or "nemotron_h_moe"
 	isMoE := archStr == "nemotron_h_moe"
-	u := func(k string) int {
-		v, _ := g.Uint(archStr + "." + k)
-		return int(v)
-	}
+	u := ggufUintReader(g, archStr+".")
 	gf := func(k string) float64 {
 		if v, ok := g.Float(archStr + "." + k); ok {
 			return v
