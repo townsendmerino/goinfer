@@ -85,8 +85,11 @@ func TestQwen25VLReal_gate(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	if cos < 0.99 { // same floor TestQwen25VL_e2eChain uses — the vision path is looser than text-only
-		t.Errorf("last-logit cosine %.6f < 0.99", cos)
+	// Relative L2, not cosine: a wrong position layout moves these logits a few percent and still reads a cosine above 0.999.
+	rel := relL2(logits, g.LastLogits)
+	t.Logf("qwen2.5-VL-3B relative L2 %.3g", rel)
+	if rel > 1e-5 {
+		t.Errorf("last-logit relative L2 %.3g > 1e-5", rel)
 	}
 	// Real-weight vision encoder + real-weight decoder, on a real (if pre-sized) image: no
 	// greedy continuation checked here (see file doc comment), so this is a single-forward
