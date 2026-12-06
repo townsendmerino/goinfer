@@ -147,21 +147,21 @@ type region struct {
 	formatted bool
 }
 
-// pieces splits ids at their added (special) ids and decodes each run between them; ok is false when an id is out of the
-// vocabulary or a run does not decode.
+// pieces splits ids at their marker ids (tokenizer.IsMarker: the added ids a content segment never produces) and decodes
+// each run between them; ok is false when an id is out of the vocabulary or a run does not decode.
 func pieces(tk *tokenizer.Tokenizer, ids []int) (ps []piece, ok bool) {
 	n := tk.Size()
 	for i := 0; i < len(ids); {
 		if ids[i] < 0 || ids[i] >= n {
 			return nil, false
 		}
-		if tk.IsAdded(ids[i]) {
+		if tk.IsMarker(ids[i]) {
 			ps = append(ps, piece{special: true, text: string(tk.TokenText(ids[i]))})
 			i++
 			continue
 		}
 		j := i
-		for j < len(ids) && ids[j] >= 0 && ids[j] < n && !tk.IsAdded(ids[j]) {
+		for j < len(ids) && ids[j] >= 0 && ids[j] < n && !tk.IsMarker(ids[j]) {
 			j++
 		}
 		s, err := tk.DecodeContinuation(ids[i:j])

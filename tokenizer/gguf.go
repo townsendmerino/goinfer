@@ -191,6 +191,9 @@ func fromGGUF(g *ggufMeta) (*Tokenizer, error) {
 				t.added.add(tokens[i], int32(i))
 				t.markAdded(i)
 			}
+			if ty == ggufTokUserDefined { // llama.cpp's parse_special=false still splits these out of text
+				t.content.plain = append(t.content.plain, addedToken{tokens[i], int32(i)})
+			}
 		}
 	} else {
 		for _, id := range []int{t.special.BOS, t.special.EOS, t.special.Pad} {

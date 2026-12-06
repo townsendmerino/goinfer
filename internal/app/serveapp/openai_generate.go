@@ -412,7 +412,10 @@ func (lm *loadedModel) prepare(sm sampling, promptIDs []int, residentPath bool) 
 			return genRequest{}, fmt.Errorf("max_tokens %d exceeds the server ceiling of %d", *maxTok, maxOutputTokensCeiling)
 		}
 	}
-	stops := parseStop(sm.Stop)
+	stops, err := parseStop(sm.Stop)
+	if err != nil {
+		return genRequest{}, err
+	}
 	if len(stops) > maxStopSequences {
 		return genRequest{}, fmt.Errorf("stop accepts at most %d sequences (got %d)", maxStopSequences, len(stops))
 	}

@@ -511,7 +511,8 @@ func selectFile(files []File, ref Ref) (f File, shard bool, err error) {
 				if multiPart.MatchString(f.Path) {
 					return f, true, nil
 				}
-				if err := checkPin(f, ref); err != nil {
+				f, err := pinFile(f, ref)
+				if err != nil {
 					return File{}, false, err
 				}
 				return f, false, nil
@@ -810,15 +811,20 @@ func shardedError(f File, files []File, ref Ref) error {
 	return fmt.Errorf("%s", b.String())
 }
 
-// checkPin refuses a file whose upstream digest no longer matches what this build pinned.
+// pinFile refuses a file whose upstream digest no longer matches what this build pinned, and otherwise returns f with
+// the pin as its digest, so Download verifies the bytes against the pin even when the listing declares no sha256.
 // Fails BEFORE the download, not after: the pin exists precisely because `resolve/main` can
 // move, and verifying only against the API-declared digest would cheerfully confirm the new
 // file's own hash and report success.
-func checkPin(f File, ref Ref) error {
-	if ref.Pin == "" || f.SHA256 == "" || f.SHA256 == ref.Pin {
-		return nil
+func pinFile(f File, ref Ref) (File, error) {
+	if ref.Pin == "" || f.SHA256 == ref.Pin {
+		return f, nil
 	}
-	return fmt.Errorf("%s in %s no longer matches the digest goinfer pinned for it:\n  pinned   %s\n  upstream %s\nthe file was re-uploaded; pull it explicitly by name if you still want it", f.Path, ref.Repo, ref.Pin, f.SHA256)
+	if f.SHA256 == "" {
+		f.SHA256 = ref.Pin
+		return f, nil
+	}
+	return File{}, fmt.Errorf("%s in %s no longer matches the digest goinfer pinned for it:\n  pinned   %s\n  upstream %s\nthe file was re-uploaded; pull it explicitly by name if you still want it", f.Path, ref.Repo, ref.Pin, f.SHA256)
 }
 
 func render(files []File) string {
@@ -900,7 +906,7 @@ func Download(ctx context.Context, repo string, f File, dir string, progress fun
 		}
 	}
 
-	resp, err := getRange(ctx, hfCDN+"/"+repo+"/resolve/main/"+f.Path, resumeFrom)
+	resp, err := getRange(ctx, resolveURL(repo, f.Path), resumeFrom)
 	if err != nil {
 		return "", fmt.Errorf("downloading %s: %w", f.Path, err)
 	}

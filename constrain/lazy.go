@@ -93,7 +93,8 @@ func matchCallKey(out, skip []byte) (int, anchor) {
 	return start, anchorArm
 }
 
-// NewLazyMasker wraps m (whose grammar begins with a trigger's bytes) to arm on any of triggers.
+// NewLazyMasker wraps m (whose grammar begins with a trigger's bytes) to arm on any of triggers. Empty triggers are
+// ignored; with none left it never arms.
 func NewLazyMasker(m *Masker, triggers ...string) *LazyMasker {
 	l := &LazyMasker{m: m}
 	for _, t := range triggers {
@@ -169,7 +170,7 @@ func (l *LazyMasker) fold(b []byte) {
 		l.window = l.window[i+1:] // fail open for this occurrence; a later one may still arm
 	}
 	// Keep only a tail that could still begin a trigger split across tokens.
-	if keep := l.maxTrig - 1; len(l.window) > keep {
+	if keep := max(l.maxTrig-1, 0); len(l.window) > keep {
 		l.window = append(l.window[:0], l.window[len(l.window)-keep:]...)
 	}
 }

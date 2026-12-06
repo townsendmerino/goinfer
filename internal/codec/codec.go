@@ -18,9 +18,68 @@ import (
 )
 
 // Template is the chat template tk's checkpoint declares: chat.Detect over its chat template, with its vocabulary as the
-// probe for a bare checkpoint. chat.ErrUnknownTemplate means the caller falls back to a raw completion.
+// probe for a bare checkpoint. chat.ErrUnknownTemplate means the caller falls back to a raw completion. On success it
+// also sets tk's content markers (tokenizer.SetContentMarkers) from MarkerSources, so content segments match tk's
+// non-special added tokens except the template's own markup; call it once per tokenizer, at load.
 func Template(tk *tokenizer.Tokenizer) (*chat.Template, error) {
-	return chat.Detect(chat.Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	tm, err := chat.Detect(chat.Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	if err == nil {
+		tk.SetContentMarkers(MarkerSources(tm, tk.ChatTemplate())...)
+	}
+	return tm, err
+}
+
+// MarkerSources is the text a chat template emits as markup, from which the markers kept literal in content are found:
+// the special segments of a probe conversation rendered in every thinking mode, with and without tools (each branch a
+// renderer has: system, user, assistant reasoning and tool calls, tool results); the reasoning tags, stop strings and
+// tool-call opener; the model's own Jinja chat template, jinja; and the image and audio sentinels a multimodal block
+// is spliced in with.
+func MarkerSources(tm *chat.Template, jinja string) []string {
+	src := []string{jinja}
+	add := func(segs []chat.Segment) {
+		for _, s := range segs {
+			if s.Special {
+				src = append(src, s.Text)
+			}
+		}
+	}
+	call := chat.ToolCall{ID: "call_0", Name: "probe", Arguments: []byte(`{"a":1}`)}
+	turns := []chat.Turn{
+		{Role: "user", Content: "u"},
+		{Role: "assistant", Content: "a", Reasoning: "r", ToolCalls: []chat.ToolCall{call}},
+		{Role: "tool", Content: "t", ToolName: "probe", ToolCallID: "call_0"},
+		{Role: "assistant", Content: "a", Reasoning: "r"},
+		{Role: "user", Content: "u"},
+	}
+	tools := []chat.Tool{{Name: "probe", Description: "d", Parameters: []byte(`{"type":"object","properties":{"a":{"type":"integer"}}}`)}}
+	modes := []*chat.Template{tm}
+	if r := tm.Reasoning(); r != nil {
+		src = append(src, r.Open(), r.Close(), r.OpenToken(), r.CloseToken())
+		for _, m := range []chat.ThinkMode{chat.ThinkTemplate, chat.ThinkOn, chat.ThinkOff} {
+			modes = append(modes, tm.WithThinking(m))
+		}
+	}
+	for _, t := range modes {
+		add(t.RenderSegments("s", turns))
+		add(t.RenderToolsSegments("s", turns, tools))
+	}
+	src = append(src, tm.Stops().Strings...)
+	if opener, ok := tm.ToolCallOpener(); ok {
+		src = append(src, opener)
+	}
+	return append(src, mediaSentinels...)
+}
+
+// mediaSentinels are the tokens multimodal blocks are built from.
+var mediaSentinels = []string{
+	multimodal.ImageSoftToken, multimodal.ImageBlockStart, multimodal.ImageBlockEnd,
+	multimodal.Gemma4ImageSoftToken, multimodal.Gemma4ImageBlockStart, multimodal.Gemma4ImageBlockEnd,
+	multimodal.Gemma4AudioSoftToken, multimodal.Gemma4AudioBlockStart, multimodal.Gemma4AudioBlockEnd,
+	multimodal.QwenImagePad, multimodal.QwenVisionStart, multimodal.QwenVisionEnd,
+	multimodal.PixtralImageToken, multimodal.PixtralImageBreak, multimodal.PixtralImageEnd,
+	multimodal.GlmOcrImageStart, multimodal.GlmOcrImagePad, multimodal.GlmOcrImageEnd,
+	multimodal.Lfm2VLImageToken, multimodal.Lfm2VLImageStart, multimodal.Lfm2VLImageEnd, multimodal.Lfm2VLThumbnail,
+	"<|audio_start|>", "<|audio_pad|>", "<|audio_end|>", // Qwen3-ASR's prompt (multimodal.QwenASRPrompt)
 }
 
 // Segments renders system and turns through tm, with the tool declarations when tools is non-empty.

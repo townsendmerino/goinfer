@@ -2,6 +2,7 @@ package embedders
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -15,6 +16,10 @@ const (
 	Qwen3EmbedDocPrompt   = ""
 	Qwen3EmbedEOD         = "<|endoftext|>"
 )
+
+// ErrEmptyInput is returned for an input that tokenizes to no tokens: there is no position to pool. It is the caller's
+// error, not the server's, so /v1/embeddings answers it with 400.
+var ErrEmptyInput = errors.New("decoder embedder: input tokenized to zero tokens (empty input?)")
 
 // DecoderEmbedder adapts a loaded goinfer causal decoder into a serialized,
 // context-cancellable last-token-pooling embedder.
@@ -181,7 +186,7 @@ func (e *DecoderEmbedder) Tokenize(text string, isQuery bool) ([]int, error) {
 		return nil, err
 	}
 	if len(ids) == 0 {
-		return nil, fmt.Errorf("decoder embedder: input tokenized to zero tokens (empty input?)")
+		return nil, ErrEmptyInput
 	}
 	ids = TruncateForContext(ids, e.maxTokens, e.appendID)
 	if e.appendID >= 0 {
