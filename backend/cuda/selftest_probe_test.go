@@ -77,3 +77,20 @@ func skipWithoutCUDA(t *testing.T) {
 		t.Skip("no CUDA device, or the tiny model did not go resident here")
 	}
 }
+
+// TestResidentSelfTest_q4kIsProbedOnCUDA: a q4k load's probe runs its Q4_K fixture on the device and compares it. The
+// summary carries the margins against the bars. A skip (the fixture did not go resident) is a failure here: it would
+// mean q4k is unchecked on this backend.
+func TestResidentSelfTest_q4kIsProbedOnCUDA(t *testing.T) {
+	skipWithoutCUDA(t)
+	hold, err := decoder.Load("../../testdata/llama-tiny", decoder.Options{Backend: "cuda", Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Close()
+	r := decoder.ProbeBackendForTest("cuda", "q4k")
+	t.Logf("q4k: %s", r.Summary())
+	if r.Status != decoder.SelfTestPass {
+		t.Errorf("q4k: status %s on healthy code: %s", r.Status, r.Summary())
+	}
+}

@@ -1,0 +1,5 @@
+cells 24 void none
+('phi3-mini', 512): first token A 4335 ms, B 4160 ms; pairs [1.049, 1.051, 1.018, 1.041, 1.056, 1.069, 1.032, 1.038, 1.055, 1.018]; median 1.045, 10 of 10 faster | peak MiB A 2879 B 2880
+  VERDICT: SHIP (band 1.03 to 1.10)
+('phi3-mini', 3900): first token A 47123 ms, B 45523 ms; pairs [1.018, 1.052]; median 1.035, 2 of 2 faster | peak MiB A 5738 B 5736
+  reported, not graded (band 1.02 to 1.08)

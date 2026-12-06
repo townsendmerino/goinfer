@@ -1281,6 +1281,11 @@ on that one adapter.** A Metal-backed adapter was measured too, on the same M1 P
 `-no-selftest` skips it). A **software adapter** (lavapipe, llvmpipe, SwiftShader) is not probed at all and is reported as skipped with that reason, since its limits and math are not a GPU's. `check --hardware`
 also prints the WebGPU adapter's name, vendor, graphics API, adapter type, limits and whether the integer dot-product builtin compiles; WebGPU does not expose VRAM or the driver version, and the report says so.
 
+**A q4k load is probed with its own fixture**, a tiny synthetic Q4_K llama GGUF built into the binary (about 0.65 MB),
+against the same bars; a disagreement drops that model's resident like any other quant's. Where any probe compares
+nothing (no fixture can go resident on that backend at that quant), one `WARN: self-test:` line at load says the
+kernels are unverified.
+
 `goinfer-serve check --hardware` and `goinfer-chat check --hardware` print the block a hardware bug report needs and exit, with no server involved: the build, OS and kernel, the CPU model and thread count, which CPU kernel tiers the
 CPU supports against which are in use (and any a build tag forced off), host memory, the backends linked into the binary with each one's device facts (the CUDA build prints the device name, compute capability and whether
 its PTX is native or JIT-compiled forward for this card, the multiprocessor count, memory and the driver's CUDA version; the Metal build prints the GPU's name, unified memory, threadgroup memory and the macOS version and build, and says it cannot report the GPU family), and the self-test results. `--fit MODEL` adds the fit decisions for a model. **Nothing is sent

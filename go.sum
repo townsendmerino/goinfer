@@ -24,6 +24,8 @@ github.com/townsendmerino/aikit v1.88.0 h1:kpAZ4qGnC11LwFGG5Zu+T6xpe/kkYaFlZIkgw
 github.com/townsendmerino/aikit v1.88.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
 github.com/townsendmerino/aikit v1.89.0 h1:/ghLXkvjVdO1MOn42ubNlf9st257YZbFe0k6be4AIq8=
 github.com/townsendmerino/aikit v1.89.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
+github.com/townsendmerino/aikit v1.90.0 h1:dVqX7iJj5JPaxtxhVEi4vhTJBaNRMu/H9uMOugq9BnU=
+github.com/townsendmerino/aikit v1.90.0/go.mod h1:Pv+U5no9SEkFz0DC+whRtFkgVSZHaklf4XYpInTkM9I=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
 golang.org/x/text v0.40.0 h1:Ub2Z6/xjgF1WrYQz2nuITOEegKFtiIy+rieRJ5lHZKs=

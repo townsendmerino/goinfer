@@ -384,11 +384,12 @@ func (s *server) loadEncoder(cfg config) error {
 	return nil
 }
 
-// sessionSubdir gives a model its own --session-dir folder so warm-KV snapshots
-// from different models don't collide (the dir name is a short hash of the
-// fingerprint; the snapshot's own identity guard still rejects a mismatch).
-func sessionSubdir(base, fp string) string {
-	h := sha256.Sum256([]byte(fp))
+// sessionSubdir is a registry entry's own --session-dir folder: a short hash of the model fingerprint and the served
+// name. Two entries of one file and quant under different names hold different sessions, and each LRU clears and
+// numbers its files (session-NN, cold-NNNNNN) as if it owned the folder, so they cannot share one. The snapshot's own
+// identity guard still rejects KV from another model.
+func sessionSubdir(base, fp, name string) string {
+	h := sha256.Sum256([]byte(fp + "\x00" + name))
 	return filepath.Join(base, hex.EncodeToString(h[:8]))
 }
 
