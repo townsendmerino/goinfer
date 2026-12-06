@@ -6,11 +6,18 @@ import "bytes"
 // (Nemotron-H's time_step_limit is [0.0, Infinity]) into JSON a Go decoder accepts: the largest finite float64, its negation, and null.
 // Only tokens outside strings are touched, and only whole tokens. It is for model config files; request bodies are decoded strictly and
 // never pass through it. A config without those tokens is returned as it came.
-func LenientJSON(b []byte) []byte {
+func LenientJSON(b []byte) []byte { return lenientJSON(b, "1.7976931348623157e308") }
+
+// lenientNonFiniteAbsent is LenientJSON with every non-finite token read as null, for a file where a non-finite value
+// means nothing usable: generation_config.json's sampling fields, where MaxFloat64 in place of Infinity would pass for
+// a real temperature or penalty.
+func lenientNonFiniteAbsent(b []byte) []byte { return lenientJSON(b, "") }
+
+// lenientJSON rewrites Infinity and -Infinity to maxFloat and its negation, or to null when maxFloat is "", and NaN to null.
+func lenientJSON(b []byte, maxFloat string) []byte {
 	if !bytes.Contains(b, []byte("Infinity")) && !bytes.Contains(b, []byte("NaN")) {
 		return b
 	}
-	const maxFloat = "1.7976931348623157e308"
 	out := make([]byte, 0, len(b)+16)
 	inStr := false
 	for i := 0; i < len(b); {
@@ -51,7 +58,11 @@ func nonFiniteAt(b []byte, i int, maxFloat string) (int, string) {
 	if i > 0 && isWordByte(b[i-1]) {
 		return 0, ""
 	}
-	for _, t := range []struct{ text, rep string }{{"-Infinity", "-" + maxFloat}, {"Infinity", maxFloat}, {"NaN", "null"}} {
+	inf, negInf := maxFloat, "-"+maxFloat
+	if maxFloat == "" {
+		inf, negInf = "null", "null"
+	}
+	for _, t := range []struct{ text, rep string }{{"-Infinity", negInf}, {"Infinity", inf}, {"NaN", "null"}} {
 		n := len(t.text)
 		if i+n <= len(b) && string(b[i:i+n]) == t.text && (i+n == len(b) || !isWordByte(b[i+n])) {
 			return n, t.rep
