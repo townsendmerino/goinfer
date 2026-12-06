@@ -113,8 +113,13 @@ type cudaWQ struct {
 	// perExpertS are the per-expert strides (uint32 words / uint16 scales) for the H2D fill.
 	srcW, srcS             *gpu.MappedHostBuffer
 	perExpertW, perExpertS int
-	// giw, set instead of srcW/srcS, is the stack read from the model's .giw mapping (fillFromGIW).
+	// giw, set instead of srcW/srcS, is the stack read from the model's .giw mapping (fillFromGIW), or a native stack's GGUF
+	// mapping (upNativeExperts), whose members carry no scales.
 	giw *giwStack
+	// native marks a stack of GGUF native blocks (kind is the linalg kind): W holds the file's bytes, outScale the per-expert
+	// output scale by expert id, and perExpertS is 0 (native_experts.go).
+	native   bool
+	outScale Buffer
 }
 
 // giwStack is a C' expert stack's members in the model's .giw mapping: member i's canonical nibbles w[i] and f16 scales s[i]. Expert
@@ -326,6 +331,7 @@ type cudaResident struct {
 	dnetState
 	mambaState
 	ink *inkling2Resident
+	nat *nativeKernelSet // native_moe.ptx, loaded with the first native expert stack
 	ckptState
 	loraBind
 	graphState
@@ -513,6 +519,9 @@ func (r *cudaResident) upW(h hostW) cudaWQ {
 // ( NewMappedHostBuffer's doc).
 func (r *cudaResident) upExperts(h hostW) cudaWQ {
 	defer r.onLine(mem.LineExperts)()
+	if h.native {
+		return r.upNativeExperts(h)
+	}
 	if r.cacheExperts && h.kind == "int4" {
 		return r.cacheWQ(h)
 	}
@@ -1333,6 +1342,10 @@ type hostW struct {
 
 	// A planned expert stack (planWeightStack) names its member weights here, in row order, with src nil: only cacheWQ consumes it.
 	srcs []*linalg.WeightMat
+	// native marks a planned stack of GGUF native blocks (planNativeStack): nWpk counts the file's bytes in words, and outScale is the
+	// per-expert output scale table upNativeExperts uploads.
+	native   bool
+	outScale []float32
 }
 
 // packWeight quantizes/repacks a projection into the resident device layout, or errors
