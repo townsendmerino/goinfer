@@ -124,6 +124,9 @@ func deepseekArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSc
 			SharedUngated:         true,
 			NGroup:                cfg.NGroup,
 			TopkGroup:             cfg.TopkGroup,
+			// group_limited_greedy (DeepSeek-V2/V2.5) scores a group by its best expert; noaux_tc (V3), and a config that
+			// names no method, by the sum of its best two.
+			GroupMaxScore: cfg.TopkMethod == "group_limited_greedy",
 		},
 		AttnScale:      math.Pow(float64(qk), -0.5) * attnMscale * attnMscale,
 		RoPELocalBase:  base,
