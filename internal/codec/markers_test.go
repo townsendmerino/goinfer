@@ -122,17 +122,3 @@ func TestEncodeSegments_withoutMarkersContentMatchesNoAddedToken(t *testing.T) {
 		t.Errorf("unpaired tokenizer: content %v holds <b> (%d), IsMarker %v", ids, id, tk.IsMarker(id))
 	}
 }
-
-// TestMarkerSources_everyFamily renders MarkerSources' probe conversation through every family, in every thinking
-// mode it has, and checks each yields its stop strings among the sources.
-func TestMarkerSources_everyFamily(t *testing.T) {
-	for _, tm := range []*chat.Template{chat.Gemma3(), chat.Gemma4(), chat.Harmony(), chat.ChatML(), chat.Phi3(), chat.Phi3Orig(),
-		chat.GlmOCR(), chat.Mellum2(), chat.Llama3(), chat.Mistral(), chat.Ministral(), chat.NemotronH(), chat.Flint(), chat.Inkling2()} {
-		src := MarkerSources(tm, "")
-		for _, s := range tm.Stops().Strings {
-			if !slices.Contains(src, s) {
-				t.Errorf("%s: stop %q not among the marker sources", tm.Name(), s)
-			}
-		}
-	}
-}

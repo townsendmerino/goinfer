@@ -89,7 +89,9 @@ func main() {
 	// tokenizer as SPECIAL text (its sentinels become real tokens); SpliceImageBlock does that and refuses anything else.
 	prompt := multimodal.GlmOcrExtractionPrompt(template)
 	block := multimodal.GlmOcrImageBlock(nImg)
-	segs, err := multimodal.SpliceImageBlock(chat.GlmOCR().RenderSegments("", []chat.Turn{{Role: "user", Content: block + prompt}}), block)
+	tmpl := chat.GlmOCR()
+	tmpl.PrepareTokenizer(tk) // user text then encodes as the server encodes it
+	segs, err := multimodal.SpliceImageBlock(tmpl.RenderSegments("", []chat.Turn{{Role: "user", Content: block + prompt}}), block)
 	check(err, "splice image block")
 	ids, err := tk.EncodeSegments(segs, false)
 	check(err, "encode")
@@ -101,7 +103,7 @@ func main() {
 
 	// The stop ids end generation; the masker allows them only once the document is complete.
 	var stop []int
-	for _, s := range chat.GlmOCR().Stops().Strings {
+	for _, s := range tmpl.Stops().Strings {
 		if id, ok := tk.TokenID(s); ok {
 			stop = append(stop, id)
 		}
