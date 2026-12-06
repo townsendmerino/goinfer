@@ -16,8 +16,6 @@ demo/chat/dist/
 # Tests skip cleanly when these aren't present.
 *.safetensors
 *.gguf
-# EXCEPTION: the embedded Q4_K self-test fixture, written by WriteLlamaQ4KTinyGGUFForTest (a test compares the bytes).
-!decoder/selftestdata/llama-q4k-tiny/model.gguf
 *.bin
 # EXCEPTION: mixtral-tiny is a 3.6 MB deterministic random-weight MoE checkpoint
 # (the mixtral_tiny pin script (refforward's docs/anchors.md)). Committed on purpose so the MoE parity gate is a

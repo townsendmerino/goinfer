@@ -53,7 +53,7 @@ func TestSelfTestQ4KFixture_matchesItsWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := selfTestFS.ReadFile("selftestdata/llama-q4k-tiny/model.gguf")
+	got, err := selfTestFS.ReadFile("selftestdata/llama-q4k-tiny/model.gguf.fixture")
 	if err != nil {
 		t.Fatal(err)
 	}

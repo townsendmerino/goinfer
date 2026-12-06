@@ -327,7 +327,9 @@ func writeSelfTestFixture(dir, name string, mutate func(string, []byte) []byte) 
 		if mutate != nil && e.Name() == "config.json" {
 			b = mutate(name, b)
 		}
-		if err := os.WriteFile(filepath.Join(dir, e.Name()), b, 0o600); err != nil {
+		// A GGUF is embedded as <name>.gguf.fixture: a committed .gguf is a census fixture (mm1_census_fixtures_test.go) and
+		// ignored by .gitignore, and this one is synthetic.
+		if err := os.WriteFile(filepath.Join(dir, strings.TrimSuffix(e.Name(), ".fixture")), b, 0o600); err != nil {
 			return err
 		}
 	}
