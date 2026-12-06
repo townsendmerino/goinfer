@@ -66,6 +66,9 @@ func (c *Config) ValidateNemotron() error {
 		return fmt.Errorf("decoder(nemotron_h): moe_intermediate_size must be >0, got %d", c.MoeIntermediateSize)
 	case c.NSharedExperts > 0 && c.MoeSharedExpertIntermediateSize <= 0:
 		return fmt.Errorf("decoder(nemotron_h): n_shared_experts=%d but moe_shared_expert_intermediate_size is unset", c.NSharedExperts)
+	case c.NGroup > 1 && (c.TopkGroup <= 0 || c.TopkGroup > c.NGroup):
+		// Group-limited routing keeps topk_group groups; 0 keeps none, and every token would reach no routed expert.
+		return fmt.Errorf("decoder(nemotron_h): topk_group %d out of range (1..%d)", c.TopkGroup, c.NGroup)
 	case c.NGroup > 0 && c.NRoutedExperts%c.NGroup != 0:
 		return fmt.Errorf("decoder(nemotron_h): n_routed_experts %d not divisible by n_group %d", c.NRoutedExperts, c.NGroup)
 	}

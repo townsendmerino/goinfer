@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -228,5 +229,29 @@ func TestCachedHostRAMAvailable_rateLimits(t *testing.T) {
 	hostRAMAvailable = func() int64 { calls++; return 99 }
 	if got := cachedHostRAMAvailable(); got != 99 {
 		t.Errorf("after TTL expiry: got %d, want 99 (stale cache never refreshed)", got)
+	}
+}
+
+// TestAdmitPrefillMemory_tokenSumSaturates: a max_tokens so large that prompt+max overflows int is priced at the saturated size and
+// refused, as a large one that does not overflow is, rather than wrapping to a negative context whose KV prices at zero.
+func TestAdmitPrefillMemory_tokenSumSaturates(t *testing.T) {
+	const gguf = "testdata/gptoss_tiny.gguf"
+	defer injectHostRAM(t, 64<<30)()
+	m, err := Load(gguf, Options{Quant: "int4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	defer injectHostRAMAvailable(t, 2<<30)()
+	if err := m.AdmitPrefillMemory(1000, 1<<40, false); err == nil {
+		t.Fatalf("VOID: 2^40 max tokens admitted at 2 GiB available")
+	}
+	if err := m.AdmitPrefillMemory(1000, 100, false); err != nil {
+		t.Fatalf("VOID: a small request refused at 2 GiB available: %v", err)
+	}
+	for _, maxTokens := range []int{math.MaxInt, math.MaxInt - 1000} {
+		if err := m.AdmitPrefillMemory(1000, maxTokens, false); err == nil {
+			t.Errorf("1000 prompt + %d max tokens admitted at 2 GiB available", maxTokens)
+		}
 	}
 }

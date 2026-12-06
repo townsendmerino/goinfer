@@ -34,6 +34,10 @@ func TestSamplingFromGenerationConfig(t *testing.T) {
 		{"no sampling keys", `{"bos_token_id": 1, "eos_token_id": 2}`, nil},
 		{"Python NaN", `{"temperature": NaN, "top_k": 20}`, &RecommendedSampling{Source: "generation_config.json", TopK: new(20)}},
 		{"unparseable", `{"temperature": `, nil},
+		// A non-finite value is absent: Infinity must not reach Normalized as MaxFloat64 and pass for a real setting.
+		{"Python Infinity, each field", `{"temperature": Infinity, "top_p": Infinity, "top_k": Infinity, "min_p": -Infinity,
+			"presence_penalty": Infinity, "repetition_penalty": Infinity}`, nil},
+		{"Infinity beside a finite field", `{"temperature": Infinity, "top_k": 20}`, &RecommendedSampling{Source: "generation_config.json", TopK: new(20)}},
 	} {
 		got := samplingFromGenerationConfig(fstest.MapFS{"m/generation_config.json": {Data: []byte(c.file)}}, "m/generation_config.json")
 		if !reflect.DeepEqual(got, c.want) {
