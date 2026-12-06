@@ -25,6 +25,7 @@ type Support struct {
 	ResidualScale  bool // a residual add with a Scale other than 0 or 1
 	DeltaNegEigval bool // DeltaNet's write gate widened to [0, 2)
 	DeltaONormEps  bool // DeltaNet's output norm at an epsilon of its own
+	MoEGroupMax    bool // a MoE router that scores an expert group by its single best expert (MoEConfig.GroupMaxScore)
 
 	// The placements and forms of the generic layer, and the embedding stage.
 	SandwichNorm  bool // a norm on a sublayer's output (the post-attention or post-MLP slot)
@@ -150,6 +151,8 @@ func (s *Support) gaps(o *Op) []string {
 	add(o.Kind == OpDeltaNet && o.Delta.NegEigval && !s.DeltaNegEigval, "does not implement DeltaNet's widened write gate (NegEigval)")
 	add(o.Kind == OpDeltaNet && o.Delta.ONormEps != 0 && o.Delta.ONormEps != o.Delta.Eps && !s.DeltaONormEps,
 		"does not implement DeltaNet's own output-norm epsilon (%g, beside %g)", o.Delta.ONormEps, o.Delta.Eps)
+	add(o.Kind == OpFFN && o.FFN.MoE.NGroup > 1 && o.FFN.MoE.GroupMaxScore && !s.MoEGroupMax,
+		"does not implement a router that scores an expert group by its best expert (DeepSeek-V2 group_limited_greedy)")
 	return out
 }
 

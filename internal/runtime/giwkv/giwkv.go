@@ -6,10 +6,10 @@
 // mismatch so a stale or foreign snapshot is skipped, not fatal. Keys and values are written as plain little-endian
 // payloads (the snapshot is an offline artifact, not the hot path).
 //
-// Format v3 (little-endian throughout, written with giwcodec.Writer and read with giwcodec.Reader):
+// Format v4 (little-endian throughout, written with giwcodec.Writer and read with giwcodec.Reader):
 //
 //	magic     [5]byte = "GINFK"
-//	version   uint32 = 3
+//	version   uint32 = 4
 //	id        str      (conversation/model identity, for tooling; not validated)
 //	adapter   str      (the compute-time LoRA adapter the KV was built under; "" = base)
 //	numLayers uint32   \
@@ -28,7 +28,7 @@
 //	                 else {f32 keys; f32 vals}   (KV-shared layers serialize len 0)
 //	crc       uint32   (CRC32-IEEE over every preceding byte)
 //
-// v1 (f32-global-only) and v2 (no adapter field) blobs are rejected by the version guard —
+// Every other version is rejected by the version guard —
 // snapshots are a regenerable cache, so a version bump just triggers a cold prefill.
 package giwkv
 
@@ -44,8 +44,10 @@ import (
 const (
 	// Magic opens every session snapshot.
 	Magic = "GINFK"
-	// Version is the snapshot format version this build writes and reads.
-	Version = 3 // v2: ring windowed persistence × {f32 | int8} payload; v3: + the adapter name
+	// Version is the snapshot format version this build writes and reads. v2: ring windowed persistence × {f32 | int8}
+	// payload; v3: + the adapter name; v4: the same layout, so a snapshot whose keys were computed under the old positions
+	// (Gemma 3 4B and larger, Qwen3 with rope_scaling, a Llama 4 GGUF past 8192 tokens) starts cold.
+	Version = 4
 )
 
 // SnapshotError is returned on any magic/version/geometry/CRC mismatch — distinct so callers can skip a stale or

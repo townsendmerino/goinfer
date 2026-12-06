@@ -82,6 +82,9 @@ type Ops struct {
 	ParseQuant       func(q string) (wbuild.QuantMode, error)
 	// AppliedScales, when set, replaces AppliedWeightScales's reading of src (a test's fixed list).
 	AppliedScales func(src string) ([]string, error)
+	// BundleGenerationConfig, when set, replaces reading the generation_config.json stamp from a bundle's header (a test's
+	// fixed stamp).
+	BundleGenerationConfig func(cache string) (string, error)
 }
 
 type TranscodePhases struct {
@@ -525,6 +528,10 @@ func CacheFresh(ops Ops, cache, src string) bool {
 			"load (%v) — rebuilding", filepath.Base(cache), err)
 		return false
 	}
+	if why := generationConfigStale(ops, cache, src); why != "" {
+		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
+		return false
+	}
 	return true
 }
 
@@ -803,6 +810,38 @@ func AppliedWeightScales(ops Ops, src string) ([]string, error) {
 	}
 	defer g.Close()
 	return wbuild.AppliedWeightScales(g)
+}
+
+// generationConfigStale says why the generation_config.json stamp in cache's header does not match the file beside src now
+// ("" when it does). The bundle bakes in the EOS set resolved from that file, so a file added, edited or deleted since the
+// build makes it stale; an mtime cannot see a deletion.
+func generationConfigStale(ops Ops, cache, src string) string {
+	dir := src
+	if !IsDir(src) {
+		dir = filepath.Dir(src)
+	}
+	read := ops.BundleGenerationConfig
+	if read == nil {
+		read = func(cache string) (string, error) { return bundleGenerationConfig(ops, cache) }
+	}
+	built, err := read(cache)
+	if err != nil {
+		return fmt.Sprintf("has no readable generation_config.json stamp (%v)", err)
+	}
+	return giwcodec.GenerationConfigStale(built, dir)
+}
+
+func bundleGenerationConfig(ops Ops, cache string) (string, error) {
+	data, err := ops.MapGIW(cache)
+	if err != nil {
+		return "", err
+	}
+	defer ops.UnmapGIW(data)
+	blob, _, err := giw.Read(data)
+	if err != nil {
+		return "", err
+	}
+	return giwcodec.ReadGenerationConfigStamp(blob)
 }
 
 // ScalesMarkerPath is the file beside a sidecar that lists the weight scales its transcode applied (AppliedWeightScales), one

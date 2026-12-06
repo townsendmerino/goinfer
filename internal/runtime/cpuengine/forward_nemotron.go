@@ -30,7 +30,7 @@ func (m *Engine) NemotronMoE(n []float32, lw *darch.LayerWeights, arch *darch.Ar
 func (m *Engine) nemotronMoEWith(n []float32, lw *darch.LayerWeights, moe *darch.MoEConfig, hidden int) []float32 {
 	logits := make([]float32, moe.NumExperts)
 	Matmul(m.Be, &lw.Router, n, logits, 1)
-	idx, wts := RouteExperts(logits, lw.RouterBias, moe.TopK, moe.RouterSigmoid, moe.NormTopKProb, moe.RoutedScale, moe.NGroup, moe.TopkGroup)
+	idx, wts := RouteExperts(logits, lw.RouterBias, moe.TopK, moe)
 
 	// Touch every routed expert before evaluating it, as moeMLP does: without it, m.Pager's budget and SpanCache LRU are built but
 	// never consulted for Nemotron 3 Nano, so -stream-weights enforces no RAM bound on this family.

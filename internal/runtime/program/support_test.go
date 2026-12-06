@@ -34,6 +34,8 @@ func TestSupport_eachParameterCheckDeclines(t *testing.T) {
 			"widened write gate (NegEigval)"},
 		{"DeltaNet's own output-norm epsilon", Op{Kind: OpDeltaNet, Delta: DeltaNetOpParams{Eps: 1e-6, ONormEps: 1e-5}},
 			Op{Kind: OpDeltaNet, Delta: DeltaNetOpParams{Eps: 1e-6, ONormEps: 1e-6}}, "own output-norm epsilon"},
+		{"a router scoring a group by its best expert", Op{Kind: OpFFN, FFN: FFNParams{Form: FfnMoE, Act: ActSiLU, MoE: MoEConfig{NGroup: 8, TopkGroup: 3, GroupMaxScore: true}}},
+			Op{Kind: OpFFN, FFN: FFNParams{Form: FfnMoE, Act: ActSiLU, MoE: MoEConfig{NGroup: 8, TopkGroup: 3}}}, "scores an expert group by its best expert"},
 		{"gated attention's QK-norm form", Op{Kind: OpGatedAttn, Gated: GatedAttnParams{QKNorm: QKNormParams{Form: QKL2}, Rope: RopeParams{Kernel: RopeAtKernel}}},
 			Op{Kind: OpGatedAttn, Gated: GatedAttnParams{QKNorm: QKNormParams{Form: QKRMS}, Rope: RopeParams{Kernel: RopeAtKernel}}}, "parameter-free L2 QK-norm"},
 	} {
@@ -211,5 +213,24 @@ func TestWithNonGatedReLU2_nilFFN(t *testing.T) {
 	}
 	if base.FFN != nil {
 		t.Errorf("withNonGatedReLU2 mutated caller's FFN map")
+	}
+}
+
+// No resident table implements DeepSeek-V2's group score (a group's best expert), so each refuses it and admission keeps such a
+// model on the CPU path, whose router does. A group count of 1 is no grouping at all and is admitted.
+func TestSupport_noTableImplementsGroupMaxScore(t *testing.T) {
+	moe := func(nGroup int) *Program {
+		return layer(Op{Kind: OpFFN, FFN: FFNParams{Form: FfnMoE, Act: ActSiLU, MoE: MoEConfig{NGroup: nGroup, TopkGroup: 1, GroupMaxScore: true}}})
+	}
+	for _, s := range []*Support{Metal, MetalStep, MetalStepMoE, MetalStepRecurrentMoE, CUDA, CUDAStep} {
+		if _, ok := s.FFN[FfnMoE]; !ok {
+			continue // no MoE block: refused for that before its router
+		}
+		if err := s.Check(moe(8)); err == nil || !strings.Contains(err.Error(), "best expert") {
+			t.Errorf("%s: a group-max router checked as %v, want the best-expert gap", s.Backend, err)
+		}
+		if err := s.Check(moe(1)); err != nil && strings.Contains(err.Error(), "best expert") {
+			t.Errorf("%s: one group refused: %v", s.Backend, err)
+		}
 	}
 }

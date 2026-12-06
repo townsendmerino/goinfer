@@ -352,6 +352,11 @@ type Config struct {
 	// not a config.json key; the name only carries it through a .giw.
 	Sampling *RecommendedSampling `json:"goinfer_recommended_sampling,omitempty"`
 
+	// GenerationConfigSHA256 is the hex SHA-256 of the generation_config.json the EOS set was resolved against, "" when
+	// there was none. It is not a config.json key; the name only carries it through a .giw, whose sidecar is stale once
+	// the file beside its source no longer has this stamp.
+	GenerationConfigSHA256 string `json:"goinfer_generation_config_sha256,omitempty"`
+
 	// Gemma 2 fields that MUST be absent/zero in a Gemma 3 checkpoint.
 	// ValidateAssumptions rejects a checkpoint that still sets them so we
 	// fail loudly rather than silently skip soft-capping.

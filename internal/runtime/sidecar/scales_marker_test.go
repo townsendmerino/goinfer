@@ -28,6 +28,8 @@ func TestCacheFresh_weightScalesNeedTheMarker(t *testing.T) {
 		SelfCheck:     func(context.Context, string) error { return nil },
 		GGUFShards:    func(p string) ([]string, error) { return []string{p}, nil },
 		AppliedScales: func(string) ([]string, error) { return applied, nil },
+		// No generation_config.json beside the source, and none recorded.
+		BundleGenerationConfig: func(string) (string, error) { return "", nil },
 	}
 	if CacheFresh(ops, cache, src) {
 		t.Fatal("a sidecar with no scales marker is fresh for a source that applies weight scales")

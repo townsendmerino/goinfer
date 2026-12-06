@@ -21,11 +21,8 @@
     keys and are unchanged.
   - a `.giw` sidecar is rebuilt when a `generation_config.json` beside its GGUF changes, so a new stop id takes effect.
 
-  A `.giw` sidecar stores the resolved model config and the quantized weights, so the Llama 4 chunking, the Inkling 2
-  EOS id, the Qwen3.5 / Qwen3.6 int4mix precision and the Gemma 3 GGUF scaling reach a sidecar an earlier version built
-  only once it is rebuilt: delete it, and the next load builds it again. A saved session (`-session-dir`) of a model whose
-  output changes here (Gemma 3 4B and larger, Qwen3 with `rope_scaling`, a Llama 4 GGUF past 8192 tokens) holds keys
-  computed the old way and loads without complaint; delete those models' saved sessions after upgrading.
+  These changes reach every cached sidecar and saved session: the `.giw` and session formats move up one version in
+  this release (the `.giw` v19 entry), so each sidecar is rebuilt once and each saved session starts cold once.
 
   Sidecar building: two processes building the same `.giw` sidecar no longer write into one temp file, even in two
   containers whose servers share a pid, and a temp file left by a killed build is removed. That cleanup reads process
