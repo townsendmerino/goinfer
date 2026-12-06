@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 )
 
@@ -47,8 +48,10 @@ func Listen(path string) (net.Listener, error) {
 		if err != nil {
 			return nil, fmt.Errorf("listen: %w", err)
 		}
+		ln.(*net.UnixListener).SetUnlinkOnClose(false) // Start's close function decides, by SameFile
 		if err := os.Chmod(path, 0600); err != nil {
 			ln.Close()
+			os.Remove(path)
 			return nil, fmt.Errorf("chmod 0600: %w", err)
 		}
 		return ln, nil
@@ -86,7 +89,7 @@ func Start(handler http.Handler, path string) (close func(), err error) {
 	if err := DirSafe(dir); err != nil {
 		return nil, err
 	}
-	if err := clearStale(path); err != nil {
+	if err := clearStale(path, dialSocket); err != nil {
 		return nil, err
 	}
 	ln, err := Listen(path)
@@ -115,10 +118,11 @@ func Start(handler http.Handler, path string) (close func(), err error) {
 	}, nil
 }
 
-// clearStale makes path free for a new socket: nothing there, or a socket no server answers on (left by one that died),
-// which it removes. Anything else is refused: a file that is not a socket is not this server's to delete, and a socket
-// that answers belongs to a server still running.
-func clearStale(path string) error {
+// clearStale makes path free for a new socket: nothing there, or a socket whose dial is refused (no listener behind it,
+// as a server that died leaves), which it removes. Anything else is refused and nothing is deleted: a file that is not a
+// socket is not this server's to delete, a socket that answers belongs to a running server, and any other dial error
+// (a timeout, a full backlog, a permission error) can come from a running server too. dial tries one connection.
+func clearStale(path string, dial func(path string) error) error {
 	fi, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -129,14 +133,37 @@ func clearStale(path string) error {
 	if !isSocket(fi) {
 		return fmt.Errorf("admin socket %s: a %s is already there, not a socket; choose another path or remove it yourself", path, fileKind(fi))
 	}
-	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
-		_ = c.Close()
+	switch err := dial(path); {
+	case err == nil:
 		return fmt.Errorf("admin socket %s: another server is answering on it; stop it or choose another path", path)
+	case !connRefused(err):
+		return fmt.Errorf("admin socket %s: cannot tell whether a server still answers on it (%w); stop it or choose another path", path, err)
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("removing stale socket: %w", err)
 	}
 	return nil
+}
+
+// dialSocket is clearStale's dial: one connection to the socket at path, closed at once.
+func dialSocket(path string) error {
+	c, err := net.DialTimeout("unix", path, time.Second)
+	if err == nil {
+		_ = c.Close()
+	}
+	return err
+}
+
+// wsaeConnRefused is Winsock's WSAECONNREFUSED, which a dial of a socket file with no listener returns on Windows.
+const wsaeConnRefused = syscall.Errno(10061)
+
+// connRefused reports whether a dial error means no listener is behind the socket file.
+func connRefused(err error) bool {
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return true
+	}
+	en, ok := errors.AsType[syscall.Errno](err)
+	return ok && runtime.GOOS == "windows" && en == wsaeConnRefused
 }
 
 // isSocket reports whether fi is a Unix socket. Windows may not report an AF_UNIX file as one, so there anything but a

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -92,6 +93,75 @@ func TestStart_replacesAStaleSocket(t *testing.T) {
 	c, err := net.Dial("unix", path)
 	if err != nil {
 		t.Fatalf("the new socket does not answer: %v", err)
+	}
+	_ = c.Close()
+}
+
+// TestClearStale_removesOnlyARefusedSocket: a socket file is removed as stale only when its dial is refused. Any other
+// dial error (a timeout, a full backlog, a permission error) can come from a live server, so startup is refused and
+// the file is kept.
+func TestClearStale_removesOnlyARefusedSocket(t *testing.T) {
+	refused := syscall.ECONNREFUSED
+	if runtime.GOOS == "windows" {
+		refused = wsaeConnRefused
+	}
+	cases := []struct {
+		name    string
+		dialErr error
+		removed bool
+	}{
+		{"refused", &net.OpError{Op: "dial", Net: "unix", Err: os.NewSyscallError("connect", refused)}, true},
+		{"timeout", &net.OpError{Op: "dial", Net: "unix", Err: os.ErrDeadlineExceeded}, false},
+		{"backlog full", &net.OpError{Op: "dial", Net: "unix", Err: os.NewSyscallError("connect", syscall.EAGAIN)}, false},
+		{"permission", &net.OpError{Op: "dial", Net: "unix", Err: os.NewSyscallError("connect", syscall.EACCES)}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(shortSockDir(t), "a.sock")
+			ln, err := net.Listen("unix", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ln.(*net.UnixListener).SetUnlinkOnClose(false)
+			_ = ln.Close()
+			err = clearStale(path, func(string) error { return c.dialErr })
+			_, statErr := os.Lstat(path)
+			if c.removed {
+				if err != nil || !os.IsNotExist(statErr) {
+					t.Fatalf("a refused dial: err %v, file still there: %v", err, statErr == nil)
+				}
+				return
+			}
+			if err == nil || statErr != nil {
+				t.Fatalf("dial error %v: err %v, file kept: %v; want a refusal and the file kept", c.dialErr, err, statErr == nil)
+			}
+		})
+	}
+}
+
+// TestStart_closeLeavesASuccessorsSocket: once another server has taken the path, closing the first one leaves the
+// successor's socket in place on every platform.
+func TestStart_closeLeavesASuccessorsSocket(t *testing.T) {
+	path := filepath.Join(shortSockDir(t), "a.sock")
+	closeFirst, err := Start(http.NewServeMux(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	next, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	closeFirst()
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("closing the first server removed its successor's socket: %v", err)
+	}
+	c, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatalf("the successor's socket does not answer: %v", err)
 	}
 	_ = c.Close()
 }

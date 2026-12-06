@@ -97,3 +97,41 @@ func appendRaw(t *testing.T, dir, text string) {
 		t.Fatal(err)
 	}
 }
+
+// TestJournal_lastRecordWithoutNewlineIsKeptApart: a last record that parses but lost its newline (a write cut just
+// before it) is kept, and the next record starts a line of its own, so the restart after it loads both.
+func TestJournal_lastRecordWithoutNewlineIsKeptApart(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Finish(s.Create("job_first", "m", []int{1}), Done, nil, "", nil)
+	_ = s.journal.Close()
+	path := filepath.Join(dir, "jobs.jsonl")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.TrimSuffix(string(b), "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s2, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2.Finish(s2.Create("job_second", "m", []int{2}), Done, nil, "", nil)
+	_ = s2.journal.Close()
+
+	s3, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatalf("the restart after a record appended to an unterminated last line: %v", err)
+	}
+	defer s3.journal.Close()
+	for _, id := range []string{"job_first", "job_second"} {
+		if j, ok := s3.Snapshot(id); !ok || j.State != Done {
+			t.Errorf("%s after the second restart: %+v (found %v); want done", id, j, ok)
+		}
+	}
+}

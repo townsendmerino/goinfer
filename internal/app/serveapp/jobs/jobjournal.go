@@ -37,7 +37,7 @@ func NewJournal(dir string) (*Journal, map[string]*Job, error) {
 		return nil, nil, fmt.Errorf("job journal: mkdir %s: %w", dir, err)
 	}
 	path := filepath.Join(dir, "jobs.jsonl")
-	restored, goodBytes, torn, err := loadJournal(path)
+	restored, goodBytes, torn, unterminated, err := loadJournal(path)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -50,6 +50,13 @@ func NewJournal(dir string) (*Journal, map[string]*Job, error) {
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, filePerm)
 	if err != nil {
 		return nil, nil, fmt.Errorf("job journal: open %s: %w", path, err)
+	}
+	if unterminated && !torn {
+		// The last record parsed but its newline was never written: end its line, or the next record joins it.
+		if _, err := f.Write([]byte("\n")); err != nil {
+			f.Close()
+			return nil, nil, fmt.Errorf("job journal: ending the last line of %s: %w", path, err)
+		}
 	}
 	jj := &Journal{f: f}
 	for _, j := range restored {
@@ -101,19 +108,19 @@ func (jj *Journal) Record(j Job) error {
 // A last line that does not parse is the record a crash cut off mid-write: it is skipped. A line that
 // does not parse anywhere else is corruption and an error, since a restart depends on the journal.
 func LoadJournal(path string) (map[string]*Job, error) {
-	out, _, _, err := loadJournal(path)
+	out, _, _, _, err := loadJournal(path)
 	return out, err
 }
 
 // loadJournal is LoadJournal, also reporting whether the last line was torn and, if so, the byte length of the
-// journal before it (where a writer should truncate).
-func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn bool, err error) {
+// journal before it (where a writer should truncate), and whether the file ends without a newline.
+func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn, unterminated bool, err error) {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
-		return map[string]*Job{}, 0, false, nil
+		return map[string]*Job{}, 0, false, false, nil
 	}
 	if err != nil {
-		return nil, 0, false, fmt.Errorf("job journal: open %s: %w", path, err)
+		return nil, 0, false, false, fmt.Errorf("job journal: open %s: %w", path, err)
 	}
 	defer f.Close()
 
@@ -124,11 +131,12 @@ func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn bool, 
 	for {
 		line, rerr := r.ReadBytes('\n')
 		if len(line) > 0 {
+			unterminated = line[len(line)-1] != '\n'
 			start := off
 			off += int64(len(line))
 			if body := bytes.TrimSpace(line); len(body) > 0 {
 				if badErr != nil {
-					return nil, 0, false, badErr
+					return nil, 0, false, false, badErr
 				}
 				var j Job
 				if err := json.Unmarshal(body, &j); err != nil {
@@ -143,7 +151,7 @@ func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn bool, 
 			break
 		}
 		if rerr != nil {
-			return nil, 0, false, fmt.Errorf("job journal: read %s: %w", path, rerr)
+			return nil, 0, false, false, fmt.Errorf("job journal: read %s: %w", path, rerr)
 		}
 	}
 	for _, j := range out {
@@ -153,5 +161,5 @@ func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn bool, 
 			j.Finished = &now
 		}
 	}
-	return out, goodBytes, badErr != nil, nil
+	return out, goodBytes, badErr != nil, unterminated, nil
 }
