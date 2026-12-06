@@ -63,7 +63,10 @@ func Load(dir string) (*Adapter, error) {
 		case strings.HasSuffix(name, ".lora_B.weight"):
 			base = BaseName(name, ".lora_B.weight")
 		default:
-			continue // lora_embedding_*, magnitude vectors, etc. — unsupported, ignored
+			// lora_embedding_A/B, a DoRA magnitude vector, a modules_to_save copy: each changes the merged weights, and
+			// merging the adapter without it would be silently wrong.
+			st.Close()
+			return nil, fmt.Errorf("decoder(lora): %s: unsupported adapter tensor %q (only lora_A/lora_B pairs merge)", dir, name)
 		}
 		data, shape, err := tensor(st, name)
 		if err != nil {
@@ -97,14 +100,25 @@ func Load(dir string) (*Adapter, error) {
 }
 
 // parseScale reads adapter_config.json's rank and alpha and returns the delta scale: alpha/r, or alpha/√r under rslora.
+// A DoRA adapter and per-module rank_pattern / alpha_pattern overrides are refused: one scale for every delta would merge
+// them wrongly. The empty patterns PEFT writes by default are fine.
 func parseScale(cfgRaw []byte) (float64, error) {
 	var cfg struct {
-		R         int     `json:"r"`
-		Alpha     float64 `json:"lora_alpha"`
-		UseRSLoRA bool    `json:"use_rslora"`
+		R            int            `json:"r"`
+		Alpha        float64        `json:"lora_alpha"`
+		UseRSLoRA    bool           `json:"use_rslora"`
+		UseDoRA      bool           `json:"use_dora"`
+		RankPattern  map[string]any `json:"rank_pattern"`
+		AlphaPattern map[string]any `json:"alpha_pattern"`
 	}
 	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
 		return 0, fmt.Errorf("decoder(lora): parse adapter_config.json: %w", err)
+	}
+	switch {
+	case cfg.UseDoRA:
+		return 0, fmt.Errorf("decoder(lora): adapter_config.json sets use_dora: a DoRA adapter is not supported")
+	case len(cfg.RankPattern) > 0 || len(cfg.AlphaPattern) > 0:
+		return 0, fmt.Errorf("decoder(lora): adapter_config.json sets rank_pattern or alpha_pattern: per-module ranks and alphas are not supported")
 	}
 	if cfg.R <= 0 || cfg.Alpha == 0 {
 		return 0, fmt.Errorf("decoder(lora): adapter_config needs r>0 and lora_alpha")
