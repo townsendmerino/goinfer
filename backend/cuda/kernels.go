@@ -455,6 +455,12 @@ var inkling2PTX []byte
 //go:embed testdata/inkling2_kv16.ptx
 var inkling2KV16PTX []byte
 
+// nativeMoEPTX: the slot-indexed expert GEMVs over GGUF native low-bit blocks (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S), with f32
+// activations and the per-expert output scale; their lookup tables are a blob internal/nativetab builds from aikit (native_experts.go).
+//
+//go:embed testdata/native_moe.ptx
+var nativeMoEPTX []byte
+
 // kvPTX is the module a KV-touching pipeline loads: the f16 twin when the resident's cache is f16, else the f32 module. A module with no
 // int8 twin is nil on an int8 cache, so it fails to load rather than reading int8 bytes as floats: an optional module (the tensor-core
 // prefill tiles) is then not bound and its fallback runs, a required one fails the build.

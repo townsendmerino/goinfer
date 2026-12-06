@@ -105,8 +105,8 @@ type Options struct {
 	// NativeExperts keeps a GGUF's MoE expert tensors that are stored as Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS or
 	// IQ2_S as the file's own blocks (aikit's native GGUF kinds), with any weight scale applied to the expert's output as
 	// llama.cpp applies it, instead of re-quantizing them to Quant. Every other tensor loads at Quant. The weights alias
-	// the file's mapping, which the model holds until Close. CPU backend only, read from the .gguf itself (never its
-	// sidecar), and not with Quant q4k; Load refuses a file in which this builds no native tensor, so it is never inert.
+	// the file's mapping, which the model holds until Close. The CPU and CUDA backends only (on CUDA the expert
+	// slots hold the file's bytes), read from the .gguf itself (never its sidecar), and not with Quant q4k; Load refuses a file in which this builds no native tensor, so it is never inert.
 	// Off by default. Experimental.
 	NativeExperts bool
 	// ResidentContext requests a GPU-resident KV capacity in positions. 0 (default) keeps the
