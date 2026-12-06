@@ -157,3 +157,39 @@ func TestCache_TruncateAndWindow(t *testing.T) {
 		t.Fatalf("WindowStart(5, true) = %d, want 0", got)
 	}
 }
+
+// TestMatmul_nativeGGMLKindRunsItsKernel: Matmul and MatmulInto reach a native GGUF kind's own kernel, which has no f32
+// copy to fall back on, and give its bits at M = 1 and at M = 3.
+func TestMatmul_nativeGGMLKindRunsItsKernel(t *testing.T) {
+	const rows, cols = 5, 128
+	raw := make([]byte, rows*cols/64*18) // Q2_0: 64 values in 18 bytes, an f16 scale first
+	for i := range raw {
+		raw[i] = byte(i*37 + 11)
+	}
+	for b := 0; b < len(raw); b += 18 {
+		raw[b], raw[b+1] = 0x00, 0x20 // f16 2^-7
+	}
+	w, err := linalg.WrapGGML(linalg.KindQ2_0, raw, rows, cols, 0.75)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, M := range []int{1, 3} {
+		a := make([]float32, M*cols)
+		for i := range a {
+			a[i] = float32(math.Sin(float64(i) * 0.37))
+		}
+		want := make([]float32, M*rows)
+		w.MatmulBTInto(&linalg.Workspace{}, a, want, M)
+		got, into := make([]float32, M*rows), make([]float32, M*rows)
+		Matmul(testCPUBackend{}, &w, a, got, M)
+		MatmulInto(&linalg.Workspace{}, testCPUBackend{}, &w, a, into, M)
+		for i := range want {
+			if math.Float32bits(got[i]) != math.Float32bits(want[i]) || math.Float32bits(into[i]) != math.Float32bits(want[i]) {
+				t.Fatalf("M=%d out[%d]: Matmul %v, MatmulInto %v, the kind's kernel %v", M, i, got[i], into[i], want[i])
+			}
+		}
+		if want[0] == 0 {
+			t.Fatal("degenerate fixture: zero output")
+		}
+	}
+}

@@ -20,6 +20,7 @@ type ggufBuild struct {
 	w                       *darch.Weights
 	quant                   QuantMode
 	needCanonical, skipRow4 bool
+	native                  bool // keep native-kind expert tensors as the file's blocks (openNativeExperts)
 	sink                    *StreamWriter
 	abort                   <-chan struct{}
 	hidden                  int
