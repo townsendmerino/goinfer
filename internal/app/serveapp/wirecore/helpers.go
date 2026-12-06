@@ -3,6 +3,7 @@ package wirecore
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -48,21 +49,29 @@ func FinishChunk(id string, created int64, model, finish string, e *streamframe.
 	return c
 }
 
-// ParseStop decodes OpenAI's stop field (either a single string or an array of strings).
-func ParseStop(raw json.RawMessage) []string {
-	if len(raw) == 0 {
-		return nil
+// ParseStop decodes OpenAI's stop field: a single string or an array of strings, absent or null for none. Any other
+// shape is an error, so a request is refused rather than run without the stop it asked for.
+func ParseStop(raw json.RawMessage) ([]string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
 	}
 	var one string
 	if json.Unmarshal(raw, &one) == nil {
 		if one == "" {
-			return nil
+			return nil, nil
 		}
-		return []string{one}
+		return []string{one}, nil
 	}
-	var many []string
-	_ = json.Unmarshal(raw, &many)
-	return many
+	// *string, so a null element (which unmarshals into a string as "") is told apart and refused.
+	var many []*string
+	if err := json.Unmarshal(raw, &many); err != nil || slices.Contains(many, nil) {
+		return nil, fmt.Errorf("stop must be a string or an array of strings")
+	}
+	out := make([]string, len(many))
+	for i, p := range many {
+		out[i] = *p
+	}
+	return out, nil
 }
 
 // SinglePromptString decodes /v1/completions prompt (string or single-element []string) and rejects batches or token arrays.

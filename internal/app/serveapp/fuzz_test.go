@@ -42,7 +42,7 @@ func FuzzServeChatRequest(f *testing.F) {
 		lm := &loadedModel{}
 		_, _ = lm.prepare(sm, []int{1, 2, 3}, true)
 		_, _ = messagesToTurns(req.Messages)
-		_ = parseStop(req.Sampling.Stop)
+		_, _ = parseStop(req.Sampling.Stop)
 	})
 }
 

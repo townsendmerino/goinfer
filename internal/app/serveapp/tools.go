@@ -73,6 +73,10 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 		writeErr(w, http.StatusBadRequest, cerr.Error())
 		return
 	}
+	if req.Stream && req.Logprobs { // the stream path has no logprobs field: refused, as on the text route
+		writeErr(w, http.StatusBadRequest, "logprobs is not supported together with stream:true")
+		return
+	}
 	if !lm.enter(w, r, admissionRecord{promptIDs: gr.promptIDs, clock: gr.clock}, s.haltState) {
 		return
 	}
@@ -118,6 +122,7 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	finish, nComp, reused := t.finish, t.nComp, t.reused
 	if t.cancelReason != "" {
 		if ss != nil {
+			sseSend(ss, finishChunk(id, created, lm.name, finish, nil, false))
 			sseSend(ss, map[string]any{"goinfer_cancelled": map[string]any{"id": id, "reason": t.cancelReason}})
 			sendUsage(ss, gr.clock, req.StreamOptions, id, created, lm.name,
 				newUsage(len(gr.promptIDs), nComp, reused))
@@ -149,6 +154,9 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	}
 	if t.fromReasoning && len(t.calls) > 0 {
 		choice[fromReasoningField] = true
+	}
+	if req.Logprobs {
+		choice["logprobs"] = lm.logprobs(t.logprobs)
 	}
 	usagev := newUsage(len(gr.promptIDs), nComp, reused)
 

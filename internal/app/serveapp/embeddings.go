@@ -14,6 +14,7 @@ import (
 
 	"github.com/townsendmerino/aikit/encoder"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
 )
 
@@ -438,9 +439,13 @@ func (s *server) countEmbedTokens(inputs []string, isQuery bool) int {
 	return total
 }
 
-// embedErrStatus is an encode failure's status: 503 for an embedder already closed, 500 otherwise.
+// embedErrStatus is an encode failure's status: 400 for an input with nothing to embed, 503 for an embedder already
+// closed, 500 otherwise.
 func embedErrStatus(err error) int {
-	if errors.Is(err, decoder.ErrClosed) {
+	switch {
+	case errors.Is(err, embedders.ErrEmptyInput):
+		return http.StatusBadRequest
+	case errors.Is(err, decoder.ErrClosed):
 		return http.StatusServiceUnavailable
 	}
 	return http.StatusInternalServerError
