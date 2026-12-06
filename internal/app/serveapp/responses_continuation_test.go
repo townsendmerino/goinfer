@@ -67,15 +67,19 @@ func TestResponses_continuationAppliesOnlyItsOwnInstructions(t *testing.T) {
 	first := postScripted(t, ts.URL+"/v1/responses", map[string]any{"model": "m", "input": "hi", "instructions": "ALPHA-INSTRUCTIONS"})
 	id, _ := first[0]["id"].(string)
 	postScripted(t, ts.URL+"/v1/responses", map[string]any{"model": "m", "input": "again", "instructions": "BRAVO-INSTRUCTIONS", "previous_response_id": id})
-	if len(*prompts) != 2 {
-		t.Fatalf("recorded %d prompts, want 2", len(*prompts))
+	postScripted(t, ts.URL+"/v1/responses", map[string]any{"model": "m", "input": "once more", "previous_response_id": id})
+	if len(*prompts) != 3 {
+		t.Fatalf("recorded %d prompts, want 3", len(*prompts))
 	}
-	second := (*prompts)[1]
+	second, third := (*prompts)[1], (*prompts)[2]
 	if !strings.Contains(second, "BRAVO-INSTRUCTIONS") {
-		t.Errorf("the second request's instructions are missing from its prompt ")
+		t.Errorf("the second request's instructions are missing from its prompt")
 	}
 	if strings.Contains(second, "ALPHA-INSTRUCTIONS") {
 		t.Errorf("the first response's instructions were carried into the continuation's prompt")
+	}
+	if strings.Contains(third, "ALPHA-INSTRUCTIONS") {
+		t.Errorf("a continuation sending no instructions was prompted with the first response's")
 	}
 }
 

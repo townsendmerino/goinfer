@@ -34,7 +34,7 @@ func TestParseStop(t *testing.T) {
 		}
 	}
 	// Any other shape is an error, not a request run with no stop (or with the string entries of a mixed array only).
-	for _, in := range []string{`42`, `{"x":"END"}`, `["END",5]`, `true`} {
+	for _, in := range []string{`42`, `{"x":"END"}`, `["END",5]`, `true`, `[null]`, `["END",null]`} {
 		if got, err := parseStop(json.RawMessage(in)); err == nil {
 			t.Errorf("parseStop(%s) = %v, nil; want an error", in, got)
 		}

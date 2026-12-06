@@ -97,10 +97,10 @@ func TestChatTools_cancelledStreamEndsWithAFinishReason(t *testing.T) {
 }
 
 // TestChat_stopOfWrongShapeIs400: OpenAI's stop is a string or an array of strings. Any other shape (a number, an
-// object, an array holding a non-string) is refused with 400, not run without the stop the client asked for.
+// object, an array holding a non-string or a null) is refused with 400, not run without the stop the client asked for.
 func TestChat_stopOfWrongShapeIs400(t *testing.T) {
 	ts := chatWireServer(t, "<think>\nok\n</think>\n\nIt returns 5.", false)
-	for _, stop := range []any{42, map[string]any{"x": "returns"}, []any{"returns", 5}} {
+	for _, stop := range []any{42, map[string]any{"x": "returns"}, []any{"returns", 5}, []any{nil}, []any{"returns", nil}} {
 		body := requestFor("/v1/chat/completions", false, false)
 		body["stop"] = stop
 		code, raw := postStatus(t, ts.URL+"/v1/chat/completions", body)

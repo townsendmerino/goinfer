@@ -3,6 +3,7 @@ package wirecore
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -61,11 +62,16 @@ func ParseStop(raw json.RawMessage) ([]string, error) {
 		}
 		return []string{one}, nil
 	}
-	var many []string
-	if err := json.Unmarshal(raw, &many); err != nil {
+	// *string, so a null element (which unmarshals into a string as "") is told apart and refused.
+	var many []*string
+	if err := json.Unmarshal(raw, &many); err != nil || slices.Contains(many, nil) {
 		return nil, fmt.Errorf("stop must be a string or an array of strings")
 	}
-	return many, nil
+	out := make([]string, len(many))
+	for i, p := range many {
+		out[i] = *p
+	}
+	return out, nil
 }
 
 // SinglePromptString decodes /v1/completions prompt (string or single-element []string) and rejects batches or token arrays.

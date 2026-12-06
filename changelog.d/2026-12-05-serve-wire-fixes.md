@@ -3,6 +3,8 @@
     continues from now holds that prose. Before, it held an empty assistant message, so the continuation's prompt lost the reply.
   - `/v1/responses` with `previous_response_id` and `instructions`: the new `instructions` now apply and the earlier
     response's do not, as in OpenAI's API. Before, the new ones were dropped and the first request's were replayed.
+    A continuation that sends no `instructions` now runs with none; before, it replayed the first request's. A client
+    that sends `instructions` once and then only `previous_response_id` must now send them on every request.
   - `/v1/chat/completions` with `tools` and `logprobs: true` now returns `choices[0].logprobs`, as the text route does.
     With `stream: true` as well, it is now refused with 400, as on the text route. Before, it was admitted and the
     logprobs were dropped.

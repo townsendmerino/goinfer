@@ -441,9 +441,11 @@ accepted in the Responses shape (`{"type":"function","name":…,"parameters":…
 (`{"type":"function","function":{…}}`). Tool types this server cannot run (`custom` freeform-grammar tools such as
 Codex's apply_patch, `web_search`, `tool_search`, `namespace`) are left out of the prompt and named in the
 `X-Goinfer-Tools-Dropped` response header; `/v1/chat/completions` does the same. `store` +
-`previous_response_id` continue a conversation from an in-memory ring — by
-construction a prompt-prefix extension, so it rides the warm-KV cache below. As in OpenAI's API, `instructions` apply
-to the request that sends them: a continuation is prompted with its own `instructions`, never the earlier response's.
+`previous_response_id` continue a conversation from an in-memory ring. As in OpenAI's API, `instructions` apply
+to the request that sends them: a continuation is prompted with its own `instructions`, never the earlier response's,
+and with none when it sends none. A continuation that sends the same `instructions` as the turn before it is a
+prompt-prefix extension, so it rides the warm-KV cache below; one whose `instructions` differ or are left out differs
+from its first token, and reuses nothing.
 A request with no `max_output_tokens` may write up to a quarter of the context window, at least 1,024 tokens and at
 most 8,192: the output limit `connect` gives an agent. Codex sends no cap of its own. The other routes default to 512.
 
