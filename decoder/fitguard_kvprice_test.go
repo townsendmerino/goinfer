@@ -192,3 +192,34 @@ func TestHostFitKV_cudaFallbackIsTheCPUCachesPrice(t *testing.T) {
 	}
 	t.Logf("%d host-priced loads checked (%d device-KV passed over), %d differ", host, device, moved)
 }
+
+// TestHostFitKV_webgpuFallbackIsTheCPUCachesPrice: a -backend webgpu load in a binary without WebGPU runs on the CPU, so the host
+// guard prices its KV as the CPU load of the same cache, not at the GPU flag's precision. A linked WebGPU keeps its own pricing.
+func TestHostFitKV_webgpuFallbackIsTheCPUCachesPrice(t *testing.T) {
+	q := sevenB()
+	opts := Options{KVPrecision: "f16"}
+	cpu, _ := kvPricingFor(q, Options{Backend: "cpu", KVPrecision: "f16"})
+	opts.Backend = "webgpu"
+	wg, _ := kvPricingFor(q, opts)
+	if got, want := wg.bytes(q, wg.ctx), cpu.bytes(q, cpu.ctx); wg.ctx != cpu.ctx || got != want {
+		t.Errorf("webgpu on a CPU-only binary prices %d bytes at %d, the CPU load %d at %d", got, wg.ctx, want, cpu.ctx)
+	}
+
+	backendMu.Lock()
+	prev, had := backendRegistry["webgpu"]
+	backendRegistry["webgpu"] = func() (Backend, error) { return nil, fmt.Errorf("fake webgpu: not for building") }
+	backendMu.Unlock()
+	t.Cleanup(func() {
+		backendMu.Lock()
+		defer backendMu.Unlock()
+		if had {
+			backendRegistry["webgpu"] = prev
+		} else {
+			delete(backendRegistry, "webgpu")
+		}
+	})
+	linked, _ := kvPricingFor(q, opts)
+	if got, want := linked.bytes(q, linked.ctx), estimateKVBytes(q, q.MaxPositions, true, false); !linked.kvF16 || got != want {
+		t.Errorf("a linked WebGPU prices %d bytes (f16 %v), want its own pricing at the f16 flag, %d", got, linked.kvF16, want)
+	}
+}

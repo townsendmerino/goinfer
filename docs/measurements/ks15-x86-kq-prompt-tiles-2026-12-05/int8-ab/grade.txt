@@ -1,0 +1,5 @@
+cells 28 void none
+1.5B int8 at 512: first token A 5491 ms, B 5451 ms; r (B/A) [1.008, 1.026, 0.964, 0.985, 0.974, 1.026, 0.993, 0.976, 0.995, 0.961]; median 0.989, 3 of 10 slower | peak MiB A 1912 B 1915
+  VERDICT: DOES NOT SHOW
+1.5B int8 at 128: first token A 1220 ms, B 1047 ms; r (B/A) [1.016, 1.113, 0.67, 0.907]; median 0.961, 2 of 4 slower | peak MiB A 1836 B 1834
+  reported, not graded

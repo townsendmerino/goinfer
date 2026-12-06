@@ -145,7 +145,7 @@ func TestLoRACompute_forwardParity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("loadWeights: %v", err)
 		}
-		return &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs()}
+		return &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
 	}
 
 	// Merged reference.
@@ -238,7 +238,7 @@ func TestLoadAdapter_dimMismatchRejects(t *testing.T) {
 		t.Fatalf("loadWeights: %v", err)
 	}
 	be, _ := NewBackend("")
-	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs()}
+	m := &Model{w: w, be: be, eosIDs: w.Cfg.EOSIDs(), adapters: newAdapterRegistry()}
 	defer m.Close()
 
 	// A same-family adapter trained against a WIDER q_proj (e.g. one extra attention head):

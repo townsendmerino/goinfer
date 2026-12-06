@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 )
@@ -10,7 +11,7 @@ import (
 // munmap it — and the map access must be synchronized. The first half asserts the retire
 // bookkeeping; the second is a -race probe of concurrent register/read.
 func TestRegisterAdapter_retiresNotCloses_C29(t *testing.T) {
-	m := &Model{}
+	m := &Model{adapters: newAdapterRegistry()}
 	rt1 := &loraRuntime{name: "a"}
 	rt2 := &loraRuntime{name: "a"}
 
@@ -33,4 +34,41 @@ func TestRegisterAdapter_retiresNotCloses_C29(t *testing.T) {
 		wg.Go(func() { _ = m.adapter("a"); _ = m.HasAdapter("a") })
 	}
 	wg.Wait()
+}
+
+// TestLoadAdapter_concurrentFirstLoads: adapters loaded at once onto a base that has none yet are all registered. Each
+// LoadAdapter returns nil, so a lost one would be an adapter the caller cannot use and whose mapping is never released.
+// Run it under -race as well.
+func TestLoadAdapter_concurrentFirstLoads(t *testing.T) {
+	base, writeAdapter := loraFixture(t)
+	const n = 8
+	dirs := make([]string, n)
+	for i := range dirs {
+		dirs[i] = writeAdapter(i)
+	}
+	for trial := range 50 {
+		m, err := Load(base, Options{DirectLoad: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for i := range n {
+			wg.Go(func() {
+				<-start
+				if err := m.LoadAdapter(fmt.Sprintf("a%d", i), dirs[i]); err != nil {
+					t.Errorf("trial %d adapter %d: %v", trial, i, err)
+				}
+				_ = m.HasAdapter("a0")
+			})
+		}
+		close(start)
+		wg.Wait()
+		for i := range n {
+			if !m.HasAdapter(fmt.Sprintf("a%d", i)) {
+				t.Errorf("trial %d: adapter a%d loaded without error but is not registered", trial, i)
+			}
+		}
+		m.Close()
+	}
 }

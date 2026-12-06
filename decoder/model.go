@@ -126,7 +126,7 @@ type Model struct {
 
 	// adapters holds compute-time LoRA adapters loaded against this base, behind a pointer so *Model stays value-copyable: the
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
-	// same reason). nil until the first LoadAdapter. The mutex inside guards concurrent LoadAdapter vs UseAdapter/HasAdapter.
+	// same reason). Allocated with the Model (modelFromOptions) and never reassigned; its mutex guards LoadAdapter/UseAdapter.
 	adapters *adapterRegistry
 	seams    modelSeams // planted-defect test seams; zero in production
 }
@@ -461,7 +461,7 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 	return &Model{planSlackOf: &planSlackMemo{}, fitOf: &fitMemo{}, w: w, be: be, eosIDs: w.Cfg.EOSIDs(), kvF16Decline: kvDecline, prog: buildProgram(w.Arch, w.HasExperts), opts: opts,
 		kvF16: kvF16, kvPrecI8: opts.KVPrecision == "i8", kvI8: opts.KVQuant == "i8", kvH: opts.KVQuant == "f16",
 		resCtxReq: opts.ResidentContext, resCtxPinned: opts.ResidentContext > 0, // Load overrides after its fit guard
-		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
+		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), adapters: newAdapterRegistry(), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
 }
 
 // Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a.
@@ -770,7 +770,7 @@ func (m *Model) Generate(ctx context.Context, prompt []int, maxTokens int, sp Sa
 	g := &Generation{}
 	// The host KV cache is not allocated here: generateInto calls newCache only when it reaches the CPU path (never resident, or
 	// lost the resBusy race), so a resident-and-won call never pays for host KV capacity it never touches.
-	newCache := func() *KVCache { return m.NewCache(len(prompt) + maxTokens) }
+	newCache := func() *KVCache { return m.NewCache(kvReserveRows(len(prompt), maxTokens, m.kvRowCeiling())) }
 	m.runGen(ctx, out, g, nil, func(ctx context.Context) {
 		m.generateInto(ctx, out, g, nil, newCache, prompt, 0, maxTokens, sp, nil)
 	})
@@ -843,8 +843,7 @@ type genRun struct {
 
 func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation, cache *KVCache, newCache func() *KVCache, prompt []int, prefillFrom, maxTokens int, sp SamplingParams, commit func(int)) {
 	r := &genRun{m: m, ctx: ctx, out: out, g: g, cache: cache, newCache: newCache, prompt: prompt, prefillFrom: prefillFrom, maxTokens: maxTokens, sp: sp, commit: commit}
-	if len(r.prompt) == 0 {
-		r.g.err = fmt.Errorf("decoder.Generate: empty prompt")
+	if r.g.err = m.checkPromptIDs("decoder.Generate", r.prompt, nil); r.g.err != nil {
 		return
 	}
 	r.sampler = NewSampler(r.sp)

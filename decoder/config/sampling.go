@@ -60,7 +60,7 @@ func samplingFromGenerationConfig(fsys fs.FS, name string) *RecommendedSampling 
 		PresencePenalty   *float64 `json:"presence_penalty"`
 		RepetitionPenalty *float64 `json:"repetition_penalty"`
 	}
-	if json.Unmarshal(LenientJSON(b), &g) != nil {
+	if json.Unmarshal(lenientNonFiniteAbsent(b), &g) != nil {
 		return nil
 	}
 	r := &RecommendedSampling{Source: "generation_config.json", RepetitionPenalty: g.RepetitionPenalty}

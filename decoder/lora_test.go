@@ -298,7 +298,7 @@ func TestLoadAdapter_rejectsEveryOwnForwardFamily(t *testing.T) {
 			continue
 		}
 		t.Run(mt, func(t *testing.T) {
-			m := &Model{w: &darch.Weights{Schema: schema, Arch: arch}}
+			m := &Model{w: &darch.Weights{Schema: schema, Arch: arch}, adapters: newAdapterRegistry()}
 			err := m.LoadAdapter("a", "/nonexistent-adapter-dir")
 			if err == nil {
 				t.Fatalf("LoadAdapter accepted %s, whose layers are not all generic operations — the adapter would "+
@@ -320,7 +320,7 @@ func TestLoadAdapter_rejectsEveryOwnForwardFamily(t *testing.T) {
 // (a different error), or this test would be trivially satisfied by rejecting everything.
 func TestLoadAdapter_denseFamilyDoesNotHitOwnForwardRejection(t *testing.T) {
 	arch := &darch.Architecture{Name: "qwen2"}
-	m := &Model{w: &darch.Weights{Schema: &archparts.TensorSchema{}, Arch: arch}}
+	m := &Model{w: &darch.Weights{Schema: &archparts.TensorSchema{}, Arch: arch}, adapters: newAdapterRegistry()}
 	err := m.LoadAdapter("a", "/nonexistent-adapter-dir")
 	if err == nil {
 		t.Fatal("LoadAdapter accepted a nonexistent adapter dir")
