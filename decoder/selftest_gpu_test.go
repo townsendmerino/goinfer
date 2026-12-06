@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 func TestCompareLogits_judgment(t *testing.T) {
@@ -417,5 +419,44 @@ func TestGPUProbe_aReQuantizingResidentIsNotJudgedAtTheLoadQuant(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// registerProbeFake registers a measured fake backend whose resident disagrees with the CPU on every fixture.
+func registerProbeFake(t *testing.T, name string) {
+	t.Helper()
+	t.Cleanup(resetSelfTestCaches)
+	testgate.SetForTest(t, &selfTestWarn, func(string) {})
+	resetSelfTestCaches()
+	probeMeasured[name] = true
+	t.Cleanup(func() { delete(probeMeasured, name) })
+	RegisterBackend(name, func() (Backend, error) {
+		cpu, err := NewBackend("cpu")
+		if err != nil {
+			return nil, err
+		}
+		be := &fakeNamedResidency{name: name}
+		be.Backend = cpu
+		return be, nil
+	})
+}
+
+// TestGPUProbe_keepsEveryQuantsResult: the probe runs once per backend and quant; a decline at one quant must stay
+// visible in SelfTestResults after another quant's probe on the same backend.
+func TestGPUProbe_keepsEveryQuantsResult(t *testing.T) {
+	const name = "fake-probe-quants"
+	registerProbeFake(t, name)
+	if r := probeBackendCached(name, "int4"); r.Status != SelfTestDeclined {
+		t.Fatalf("int4 probe: %+v, want declined", r)
+	}
+	probeBackendCached(name, "q4k") // a second quant on the same backend
+	declined := false
+	for _, r := range SelfTestResults() {
+		if r.Backend == name && r.Status == SelfTestDeclined {
+			declined = true
+		}
+	}
+	if !declined {
+		t.Errorf("the int4 decline is gone from SelfTestResults after a q4k probe: %+v", SelfTestResults())
 	}
 }
