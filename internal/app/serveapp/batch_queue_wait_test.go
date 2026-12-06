@@ -103,8 +103,18 @@ func TestBatchLines_waitForQueueSpace(t *testing.T) {
 		}
 		for i := range b.ResultCount() {
 			n++
-			if r := b.ResultAt(i); r.ErrType != "" {
+			r := b.ResultAt(i)
+			if r.ErrType != "" {
 				failed = append(failed, r.CustomID+": "+r.ErrType+" "+r.ErrMsg)
+				continue
+			}
+			// Every line waited at least the 300 ms the turn was held: its queue time runs from its first attempt, not
+			// its last retry.
+			tb, _ := r.Body["timings"].(*jobs.TimingsBlock)
+			if tb == nil || tb.QueueWaitMs == nil {
+				t.Errorf("line %s: no queue_wait_ms in its timings", r.CustomID)
+			} else if *tb.QueueWaitMs < 250 {
+				t.Errorf("line %s: queue_wait_ms %.0f; want >= 250", r.CustomID, *tb.QueueWaitMs)
 			}
 		}
 	}

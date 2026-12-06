@@ -51,9 +51,6 @@ func TestStart_refusesAFileThatIsNotASocket(t *testing.T) {
 // TestStart_refusesALiveSocket: a second server given the path of one still answering refuses to start, and the first
 // keeps its socket.
 func TestStart_refusesALiveSocket(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("AF_UNIX socket files are not told apart from other files there")
-	}
 	path := filepath.Join(shortSockDir(t), "a.sock")
 	closeFirst, err := Start(http.NewServeMux(), path)
 	if err != nil {
