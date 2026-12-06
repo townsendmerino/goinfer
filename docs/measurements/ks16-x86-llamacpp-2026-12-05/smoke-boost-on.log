@@ -1,0 +1,15 @@
+CELL smoke-1.5B-G 17:00:15-17:00:57 idle 99.9 load 1.16 boost 1 ok | hwm 1238 MiB | clk prefill {'ticks': 101, 'ghz': 0.77, 'min': 0.56, 'busy': 28.4} decode {'ticks': 27, 'ghz': 4.41, 'min': 0.55, 'busy': 12.4}
+  @128 ttft ms 4345.6/5137.9 | tok/s 37.5/37.2 | tokens [64, 64]
+  @512 ttft ms 8415.1/9609.4 | tok/s 35.2/35.1 | tokens [64, 64]
+CELL smoke-1.5B-L 17:01:38-17:02:08 idle 99.9 load 7.47 boost 1 ok | hwm 2128 MiB | clk prefill {'ticks': 69, 'ghz': 0.73, 'min': 0.56, 'busy': 16.3} decode {'ticks': 21, 'ghz': 4.49, 'min': 0.63, 'busy': 16.2}
+  @128 ttft ms 1801.9/2394.5 | tok/s 47.0/47.1 | tokens [64, 64]
+  @512 ttft ms 6764.2/6918.5 | tok/s 44.4/44.8 | tokens [64, 64]
+CELL smoke-phi3-mini-G 17:02:27-17:03:43 idle 99.9 load 7.79 boost 1 ok | hwm 4102 MiB | clk prefill {'ticks': 165, 'ghz': 0.76, 'min': 0.55, 'busy': 28.5} decode {'ticks': 67, 'ghz': 4.37, 'min': 3.79, 'busy': 11.3}
+  @128 ttft ms 10360.2/7447.6 | tok/s 15.8/15.8 | tokens [64, 64]
+  @512 ttft ms 12809.2/14122.4 | tok/s 13.9/13.9 | tokens [64, 64]
+CELL smoke-phi3-mini-L 17:04:38-17:05:55 idle 99.9 load 7.65 boost 1 ok | hwm 5765 MiB | clk prefill {'ticks': 209, 'ghz': 0.75, 'min': 0.55, 'busy': 16.4} decode {'ticks': 50, 'ghz': 4.49, 'min': 4.32, 'busy': 16.1}
+  @128 ttft ms 3087.6/837.2 | tok/s 20.2/20.2 | tokens [64, 64]
+  @512 ttft ms 25584.3/25221.2 | tok/s 18.6/18.6 | tokens [64, 64]
+SMOKE END 5.7 min
+  chk-phi3-512-trace 512 rep=0: ttft 17845.9 ms
+DONE chk-phi3-512-trace rc 0 boost 1->1 ok clock over the passes {'ticks': 64, 'ghz': 0.78, 'min': 0.58, 'busy': 29.9} VmHWM 2891 MiB
