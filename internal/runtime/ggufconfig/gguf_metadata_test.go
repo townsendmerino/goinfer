@@ -2,6 +2,7 @@ package ggufconfig
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,5 +102,69 @@ func TestGGUFConfig_inkling2LoopVisitsBounded(t *testing.T) {
 		if !tc.ok && err == nil {
 			t.Errorf("loop.count %d over a 2-layer core of 4 layers was accepted: more than %d layer visits", tc.passes, MaxLayers)
 		}
+	}
+}
+
+// TestGGUFConfig_llama4ChunksAttention: a Llama 4 GGUF resolves with the 8192-token attention chunk its RoPE layers use
+// (llama.cpp's n_swa for the architecture; the GGUF has no key for it), as its config.json load does. Without it those
+// layers attended full-causal past position 8192.
+func TestGGUFConfig_llama4ChunksAttention(t *testing.T) {
+	g, err := embed.OpenGGUFBytes(buildGGUF([]ggufKV{
+		kvStr("general.architecture", "llama4"),
+		kvU32("llama4.context_length", 32768),
+		kvU32("llama4.embedding_length", 8),
+		kvU32("llama4.block_count", 4),
+		kvU32("llama4.attention.head_count", 4),
+		kvU32("llama4.attention.head_count_kv", 2),
+		kvU32("llama4.attention.key_length", 2),
+		kvU32("llama4.feed_forward_length", 16),
+		kvU32("llama4.expert_count", 4),
+		kvU32("llama4.expert_used_count", 1),
+		kvU32("llama4.expert_feed_forward_length", 16),
+		kvU32("llama4.interleave_moe_layer_step", 1),
+		kvF32("llama4.attention.layer_norm_rms_epsilon", 1e-6),
+		kvF32("llama4.rope.freq_base", 500000),
+	}, []ggufTensorDecl{embedTensor(8, 32)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	cfg, err := ggufConfig(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AttentionChunkSize != 8192 {
+		t.Errorf("AttentionChunkSize = %d, want 8192", cfg.AttentionChunkSize)
+	}
+}
+
+// TestGGUFConfig_inkling2ReadsEOS: an Inkling 2 GGUF's tokenizer.ggml.eos_token_id becomes its EOS id, as every other
+// family's does, so a bare .gguf (no generation_config.json beside it) stops at EOS.
+func TestGGUFConfig_inkling2ReadsEOS(t *testing.T) {
+	const arch = "inkling2_loop"
+	g, err := embed.OpenGGUFBytes(buildGGUF([]ggufKV{
+		kvStr("general.architecture", arch),
+		kvU32(arch+".context_length", 4096),
+		kvU32(arch+".embedding_length", 8),
+		kvU32(arch+".block_count", 2),
+		kvI32Arr(arch+".attention.head_count", []int32{4, 4}),
+		kvI32Arr(arch+".attention.head_count_kv", []int32{2, 2}),
+		kvU32(arch+".attention.key_length", 2),
+		kvU32(arch+".attention.key_length_swa", 2),
+		kvBoolArr(arch+".attention.sliding_window_pattern", []bool{true, false}),
+		kvU32(arch+".attention.sliding_window", 4),
+		kvF32(arch+".attention.layer_norm_rms_epsilon", 1e-6),
+		kvU32("tokenizer.ggml.eos_token_id", 7),
+	}, []ggufTensorDecl{embedTensor(8, 32)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	cfg, err := ggufConfig(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := cfg.EOSIDs(); !slices.Equal(ids, []int{7}) {
+		t.Errorf("EOS ids %v (EOSTokenID %q), want [7]", ids, cfg.EOSTokenID)
 	}
 }

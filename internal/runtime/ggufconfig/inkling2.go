@@ -93,5 +93,6 @@ func ggufInkling2Config(g *embed.GGUFFile, arch string) (*Config, error) {
 		FinalLogitSoftcap:      gf("final_logit_softcapping"),
 		Inkling2:               ink,
 	}
+	ggufEOS(g, cfg)
 	return cfg, nil
 }
