@@ -567,7 +567,7 @@ func newServer(cfg config) (*server, error) {
 	}
 	s := &server{
 		cfg:           cfg,
-		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, speech: map[string]*speechModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]struct{}{}},
+		modelRegistry: modelRegistry{models: map[string]*loadedModel{}, speech: map[string]*speechModel{}, liveness: map[io.Closer]*modelLiveness{}, draining: map[string]int{}},
 		serverStores:  serverStores{responses: newResponseStore(256), gens: stores.NewGenerationRegistry(), jobs: jobs, files: stores.NewFileStore(256, cfg.maxFileStoreBytes), batches: stores.NewBatchStore(256)},
 	}
 	if !cfg.noCarryIDs {
