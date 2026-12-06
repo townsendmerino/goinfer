@@ -133,7 +133,7 @@ func probeBackend(backend, quant string) SelfTestResult {
 	var notes []string
 	worst := probeWorst{cos: 1}
 	for _, fx := range selfTestFixtures {
-		mm, skip, err := probeFixture(backend, quant, fx.name, fx.positions, &worst)
+		mm, skip, err := probeFixture(backend, strings.TrimSuffix(quant, "native"), fx.name, fx.positions, &worst) // an unquantized load ("native") loads the fixtures at their own f32, which Load names ""
 		if err != nil {
 			res.Mismatches = append(res.Mismatches, fmt.Sprintf("%s: %v", fx.name, err))
 			continue
@@ -170,7 +170,6 @@ func probeFixture(backend, quant, name string, positions int, worst *probeWorst)
 	if err := writeSelfTestFixture(dir, name, nil); err != nil {
 		return nil, "cannot write a temp file: " + err.Error(), nil
 	}
-	quant = strings.TrimSuffix(quant, "native") // an unquantized load ("native") loads the fixtures at their own f32, which Load names ""
 	gdir := dir
 	if probeGPUConfigMutator != nil { // test seam: the GPU model reads a deliberately wrong config, the CPU reference the true one
 		gdir = filepath.Join(dir, "gpu")
