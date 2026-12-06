@@ -130,7 +130,7 @@ func TestInkling2Kernels_situBatchAndWSum(t *testing.T) {
 	const topK, I, H = 4, 48, 64
 	src := ink2Rand(rng, topK*2*I, 3)
 	dst := r.zeros(topK * I)
-	r.launch(adInk2, "ink2_situ_f32_batch", adCfg((I+255)/256, topK, 1, 256, 0), gc.Arg(r.f32(src)), gc.Arg(dst), adI(I), ink2F(2.5), ink2F(1.5))
+	r.launch(adInk2, "ink2_situ_f32_batch", adCfg((I+255)/256, topK, 1, 256, 0), gc.Arg(r.f32(src)), gc.Arg(dst), adI(I), ink2F(2.5), ink2F(1.5), gc.ArgValue(uint32(0x3210)))
 	wantAct := make([]float32, topK*I)
 	for j := range topK {
 		g := append([]float32(nil), src[j*2*I:j*2*I+I]...)

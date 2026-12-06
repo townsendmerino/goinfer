@@ -141,18 +141,19 @@ func (r *cudaResident) launchNativeExperts(w *cudaWQ, a, dst Buffer, idx Buffer,
 
 // launchNativeExpertsBatch runs all topK routed experts of the native stack w in one GridY == topK launch:
 // expert j reads a + j*aStride and writes dst + j*dstStride, scaled by outScale[eid[j]] (times wgt[j] when useWgt).
-func (r *cudaResident) launchNativeExpertsBatch(w *cudaWQ, a, dst, idx Buffer, aStride, dstStride int, useWgt bool) error {
+func (r *cudaResident) launchNativeExpertsBatch(w *cudaWQ, a, dst, idx Buffer, aStride, dstStride int, useWgt bool, count int, rankPack uint32) error {
 	k := nativetab.Kernels[linalg.Kind(w.kind)]
 	uw := int32(0)
 	if useWgt {
 		uw = 1
 	}
 	return r.launch(r.nat.fn[linalg.Kind(w.kind)][2],
-		LaunchConfig{GridX: uint32((w.N/r.nE + nativeRowsPerBlock - 1) / nativeRowsPerBlock), GridY: uint32(r.topK), GridZ: 1,
+		LaunchConfig{GridX: uint32((w.N/r.nE + nativeRowsPerBlock - 1) / nativeRowsPerBlock), GridY: uint32(count), GridZ: 1,
 			BlockX: nativeThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(k.SharedMem(w.K))},
 		Arg(w.W), Arg(a), Arg(r.nat.tabs), Arg(w.outScale), Arg(idx), Arg(r.expertBiasIdx()), Arg(r.rWgt),
 		gpu.ArgValue(int32(w.N/r.nE)), gpu.ArgValue(int32(w.N/r.nE)),
-		gpu.ArgValue(int32(w.K/k.BlockElems)), gpu.ArgValue(int32(aStride)), gpu.ArgValue(int32(dstStride)), gpu.ArgValue(uw), Arg(dst))
+		gpu.ArgValue(int32(w.K/k.BlockElems)), gpu.ArgValue(int32(aStride)), gpu.ArgValue(int32(dstStride)),
+		gpu.ArgValue(uw), gpu.ArgValue(rankPack), Arg(dst))
 }
 
 // nativeThreads and nativeRowsPerBlock are native_moe.cu's NATIVE_THREADS and NATIVE_ROWS_PER_BLOCK.
