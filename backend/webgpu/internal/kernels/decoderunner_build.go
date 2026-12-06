@@ -1010,11 +1010,6 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 			}
 		}
 	}
-	if lw.GKEqV && !lw.KvShared {
-		b.role = "attnLayer"
-		v = b.storF(g.kvDim)
-		b.vNorm(k, v, g.nKV, g.hd)
-	}
 	after := len(b.r.steps) - 1
 	if !lw.KvShared {
 		b.r.loraHooks = append(b.r.loraHooks,
@@ -1026,6 +1021,11 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 				loraHook{afterIdx: after, layer: i, kind: loraV, aq: aq, ascale: as, dst: v, k: b.hidden},
 			)
 		}
+	}
+	if lw.GKEqV && !lw.KvShared {
+		b.role = "attnLayer"
+		v = b.storF(g.kvDim)
+		b.vNorm(k, v, g.nKV, g.hd)
 	}
 	if lw.VNorm && !lw.GKEqV && !lw.KvShared {
 		b.role = "attnLayer"

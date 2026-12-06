@@ -205,6 +205,11 @@ func TestGemma2Softcap_lanesCUDA(t *testing.T) {
 	if _, err := rf.AttachDrafter(nil); err == nil || !strings.Contains(err.Error(), "attention softcap") {
 		t.Errorf("AttachDrafter on a capped target: got %v, want a decline naming the attention softcap", err)
 	}
+	// an int8 KV cache target is declined by name (the drafter's cache is f32 and KV_ST is a no-op under -DKV_I8)
+	rfI8 := &cudaResident{kvI8: true}
+	if _, err := rfI8.AttachDrafter(nil); err == nil || !strings.Contains(err.Error(), "int8") {
+		t.Errorf("AttachDrafter on an int8 KV target: got %v, want a decline naming int8 KV", err)
+	}
 }
 
 // flashRefCap is flashRef with Gemma 2's attention softcap on every score: cap·tanh(scale·q·k / cap) before the softmax, in f64.
