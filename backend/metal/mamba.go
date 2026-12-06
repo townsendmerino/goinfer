@@ -216,6 +216,9 @@ func (r *resident) resetRecurrent() {
 // resetRecurrentSlot zeroes KV slot s's recurrent state, DeltaNet's, Mamba-2's and Inkling 2's: the slot's own, or the layers' one pair on
 // a one-slot build. The executor must be stopped first.
 func (r *resident) resetRecurrentSlot(s int) {
+	if r.ckptSlot == s {
+		r.ckptSlot = -1
+	}
 	r.resetDeltaNetSlot(s)
 	r.resetInkling2()
 	if r.mamba == nil || mambaResetSkipForTest {

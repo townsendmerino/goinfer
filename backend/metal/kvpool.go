@@ -631,11 +631,26 @@ func (r *resident) kvReclaim(g *kvGroup, s int) bool {
 // an error (a caller that reused rows ReusableKV did not offer). It is one mapping (kvTx): a refusal leaves the slot as it was, and the
 // caller must not encode the write. Nothing of the resident may be in flight that reads a block this copies into, which every caller
 // ensures.
+func kvCheckStanding(s, lo int, st *kvSlotState) error {
+	switch {
+	case lo > 0 && st.stopped:
+		return fmt.Errorf("metal: KV slot %d was stopped to give its blocks past its share back: %w", s, residency.ErrKVPoolFull)
+	case lo > 0 && st.released:
+		return fmt.Errorf("metal: KV slot %d's blocks were released to make room; its sequence starts again at position 0, not %d", s, lo)
+	case lo > st.valid:
+		return fmt.Errorf("metal: KV slot %d holds rows to %d; a write from %d would leave the rows between unmapped", s, st.valid, lo)
+	}
+	return nil
+}
+
 func (r *resident) kvWrite(s, lo, hi int) error {
 	if len(r.kvRefs) == 0 || hi <= lo || s >= len(r.kvSlotSt) {
 		return nil
 	}
 	r.kvReap(false)
+	if err := kvCheckStanding(s, lo, &r.kvSlotSt[s]); err != nil {
+		return err
+	}
 	if err := r.kvWindowReads(s, lo); err != nil {
 		return err
 	}

@@ -87,7 +87,11 @@ func (r *resident) attnProjQKV(e *Encoder, a *attnEnc) {
 			r.applyResidentLoRA(e, LA.q, r.aq, r.aSc, r.qkv)
 			if !L.kvShared {
 				r.applyResidentLoRA(e, LA.k, r.aq, r.aSc, r.qkv.At(a.kOff))
-				r.applyResidentLoRA(e, LA.v, r.aq, r.aSc, r.qkv.At(a.vOff))
+				if a.g.kEqV {
+					r.applyResidentLoRA(e, LA.k, r.aq, r.aSc, r.qkv.At(a.vOff))
+				} else {
+					r.applyResidentLoRA(e, LA.v, r.aq, r.aSc, r.qkv.At(a.vOff))
+				}
 			}
 		}
 	}

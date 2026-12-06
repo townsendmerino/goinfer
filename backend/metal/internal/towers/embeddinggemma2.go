@@ -65,6 +65,13 @@ func newEG2Ops(extra string, more map[string]*Pipeline) (eg2Ops, error) {
 	if err != nil {
 		return eg2Ops{}, fmt.Errorf("metal: %w", err)
 	}
+	ok := false
+	defer func() {
+		if !ok {
+			d.ReleaseAll()
+			d.ReleaseObjects()
+		}
+	}()
 	vit, err := d.NewViT()
 	if err != nil {
 		return eg2Ops{}, err
@@ -91,6 +98,7 @@ func newEG2Ops(extra string, more map[string]*Pipeline) (eg2Ops, error) {
 		}
 	}
 	o.arena = d.NewBufferBytesOn(mem.LineCompanion, eg2ArenaSlots*256)
+	ok = true
 	return o, nil
 }
 

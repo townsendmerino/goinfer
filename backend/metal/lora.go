@@ -120,8 +120,8 @@ func loraLayersIdentical(layers, cached []adapter.ResidentAdapterLayer) bool {
 // DIFFERENT adapter releases the cached buffers, so at most one adapter's device memory is held.
 func (r *resident) SetAdapter(layers []adapter.ResidentAdapterLayer) error {
 	r.stopExec()
+	r.loraLayers = nil
 	if layers == nil {
-		r.loraLayers = nil
 		return nil
 	}
 	if len(layers) != r.nL {
