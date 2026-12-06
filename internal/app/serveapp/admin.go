@@ -208,15 +208,7 @@ func (s *server) publishLoaded(lm *loadedModel) bool {
 	s.models[lm.name] = lm
 	s.retainLocked(lm.livenessKey()) // one more registry entry backed by this *decoder.Model (liveness refs)
 	s.regMu.Unlock()
-	if s.cfg.sessionDir != "" && s.cfg.kvSessions > 0 {
-		// The model is now published, so a request can already acquire it. lm.sessMu guards the sessionLRU
-		// and load does
-		// not take it, so hold it here to serialize this not-goroutine-safe restore against a handler that reaches the
-		// LRU first.
-		lm.sessMu.Lock()
-		lm.sessions.Load(sessionSubdir(s.cfg.sessionDir, lm.fp))
-		lm.sessMu.Unlock()
-	}
+	restoreModelSessions(lm, s.cfg)
 	return true
 }
 
