@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 
-	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
@@ -40,7 +39,7 @@ func StreamTranscodeDir(ctx context.Context, dir string, out io.Writer, quant st
 	}
 	// Load writes the EOS ids generation_config.json adds back into the config a bundle serializes (decoder/model.go); the
 	// stream writes the config in its head, before any layer, so it resolves them first, as StreamTranscodeGGUF does.
-	config.FoldGenerationConfig(dir, cfg)
+	giwcodec.FoldGenerationConfig(dir, cfg)
 	arch, schema, err := resolveArchitecture(cfg)
 	if err != nil {
 		return 0, err

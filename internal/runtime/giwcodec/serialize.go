@@ -1,11 +1,15 @@
 package giwcodec
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
 	"io"
+	"os"
+	"path/filepath"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
@@ -323,11 +327,33 @@ func ReadHeadReader(data []byte) (*Reader, []byte, string, error) {
 	return r, cfgJSON, bakedQuant, nil
 }
 
+// FoldGenerationConfig resolves cfg's EOS set against dir's generation_config.json (config.ResolveEOSIDs), writes it back into
+// cfg.EOSTokenID and records the file's stamp in cfg.GenerationConfigSHA256, which is what a .giw built from cfg keeps: a
+// load of the bundle has no directory to read the file from. It returns the resolved set.
+func FoldGenerationConfig(dir string, cfg *config.Config) []int {
+	resolved := config.ResolveEOSIDs(dir, cfg)
+	if raw, err := json.Marshal(resolved); err == nil {
+		cfg.EOSTokenID = raw
+	}
+	cfg.GenerationConfigSHA256 = GenerationConfigStamp(dir)
+	return resolved
+}
+
+// GenerationConfigStamp is the hex SHA-256 of dir's generation_config.json, or "" when there is none to read.
+func GenerationConfigStamp(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "generation_config.json"))
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
 // GenerationConfigStale says why a bundle whose header holds the stamp built (ReadGenerationConfigStamp) no longer
-// matches the generation_config.json in dir as it is now (config.GenerationConfigStamp), "" when it does: the file was
+// matches the generation_config.json in dir as it is now (GenerationConfigStamp), "" when it does: the file was
 // added, edited or deleted since the bundle's EOS set was resolved against it.
 func GenerationConfigStale(built, dir string) string {
-	switch now := config.GenerationConfigStamp(dir); {
+	switch now := GenerationConfigStamp(dir); {
 	case built == now:
 		return ""
 	case built == "":

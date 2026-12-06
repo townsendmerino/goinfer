@@ -2,14 +2,11 @@ package config
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 )
 
 // Config is the flat config.json schema shared by every supported family: field tags follow the HF names, so a checkpoint's
@@ -355,9 +352,9 @@ type Config struct {
 	// not a config.json key; the name only carries it through a .giw.
 	Sampling *RecommendedSampling `json:"goinfer_recommended_sampling,omitempty"`
 
-	// GenerationConfigSHA256 is the stamp (GenerationConfigStamp) of the generation_config.json FoldGenerationConfig resolved
-	// the EOS set against, "" when there was none. It is not a config.json key; the name only carries it through a .giw,
-	// whose sidecar is stale once the file beside its source no longer has this stamp.
+	// GenerationConfigSHA256 is the hex SHA-256 of the generation_config.json the EOS set was resolved against, "" when
+	// there was none. It is not a config.json key; the name only carries it through a .giw, whose sidecar is stale once
+	// the file beside its source no longer has this stamp.
 	GenerationConfigSHA256 string `json:"goinfer_generation_config_sha256,omitempty"`
 
 	// Gemma 2 fields that MUST be absent/zero in a Gemma 3 checkpoint.
@@ -523,28 +520,6 @@ func ResolveEOSIDs(dir string, cfg *Config) []int {
 	add(cfg.EOSIDs())
 	add(eosFromGenerationConfig(os.DirFS(dir), "generation_config.json"))
 	return out
-}
-
-// FoldGenerationConfig resolves cfg's EOS set against dir's generation_config.json (ResolveEOSIDs), writes it back into
-// cfg.EOSTokenID and records the file's stamp in cfg.GenerationConfigSHA256, which is what a .giw built from cfg keeps: a
-// load of the bundle has no directory to read the file from. It returns the resolved set.
-func FoldGenerationConfig(dir string, cfg *Config) []int {
-	resolved := ResolveEOSIDs(dir, cfg)
-	if raw, err := json.Marshal(resolved); err == nil {
-		cfg.EOSTokenID = raw
-	}
-	cfg.GenerationConfigSHA256 = GenerationConfigStamp(dir)
-	return resolved
-}
-
-// GenerationConfigStamp is the hex SHA-256 of dir's generation_config.json, or "" when there is none to read.
-func GenerationConfigStamp(dir string) string {
-	b, err := os.ReadFile(filepath.Join(dir, "generation_config.json"))
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
 }
 
 // eosFromGenerationConfig reads eos_token_id from generation_config.json,
