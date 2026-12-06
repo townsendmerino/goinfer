@@ -48,9 +48,8 @@ type ExpertPager struct {
 	// mutable storage a competing miss can refill mid-read, unlike an mmap alias (whose bytes
 	// never move) — so pool-mode callers must hold readMu across touch() AND every subsequent
 	// matmul read of the repointed WeightMat fields, for the duration of one MoE FFN call (see
-	// expertBufferPool's doc comment). Lock/Unlock export this. A distinct mutex from mu (never
-	// nested on the same object) — mmap-mode callers may take it too for uniformity, but
-	// touch()'s own self-locking via mu already makes that mode safe without it.
+	// expertBufferPool's doc comment). Lock/Unlock export this, in pool mode only. A distinct
+	// mutex from mu (never nested on the same object).
 	readMu   sync.Mutex
 	cache    *mmap.SpanCache[unsafe.Pointer] // mmap+madvise mode; nil if pool is set
 	pool     *ExpertBufferPool               // owned-buffer pread mode; nil if cache is set
@@ -67,11 +66,22 @@ type ExpertPager struct {
 	faultCounts            func() (int64, int64, bool)
 }
 
-// Lock and Unlock wrap Touch and the matmul reads that follow it, for the duration of one
-// MoE FFN call (see readMu's doc comment). Required for correctness in pool mode; a no-op-ish
-// safety margin in mmap mode, where touch() is already self-contained-safe on its own.
-func (p *ExpertPager) Lock()   { p.readMu.Lock() }
-func (p *ExpertPager) Unlock() { p.readMu.Unlock() }
+// Lock and Unlock wrap Touch and the matmul reads that follow it, for the duration of one MoE FFN call (see readMu's doc
+// comment). They exclude other streams only in pool mode, where a miss refills a slot in place. In mmap mode they do
+// nothing: an expert's WeightMat aliases the read-only mapping and is never repointed, and an evicted page re-faults
+// from the file with the same bytes, so concurrent streams' FFNs need not wait on each other. The mode is fixed at
+// construction, so a Lock and its Unlock always agree.
+func (p *ExpertPager) Lock() {
+	if p.pool != nil {
+		p.readMu.Lock()
+	}
+}
+
+func (p *ExpertPager) Unlock() {
+	if p.pool != nil {
+		p.readMu.Unlock()
+	}
+}
 
 // DefaultMoEPagerMode is the registered default pager mode: darwin, where MADV_DONTNEED is a no-op and mmap mode therefore
 // cannot enforce its budget, gets the owned-buffer pool; every other platform keeps mmap mode, where DONTNEED works and
