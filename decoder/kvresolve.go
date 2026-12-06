@@ -32,14 +32,9 @@ func gpuKVRequested(o Options) string {
 	return o.KVPrecision
 }
 
-// cpuKVRequested is the request for the CPU (host) cache: Options.KVQuant, which serve and goinfer-chat set from --kv (loadflags.CPUKV),
-// "auto" when unset.
-func cpuKVRequested(o Options) string {
-	if o.KVQuant == "" {
-		return kvPrecAuto
-	}
-	return o.KVQuant
-}
+// cpuKVRequested is the request for the CPU (host) cache: Options.KVQuant, which serve and goinfer-chat set from --kv (loadflags.CPUKV).
+// Empty ("") keeps the library's f32 default; "auto" lets ResolveKV pick f16 for KVF16OK families.
+func cpuKVRequested(o Options) string { return o.KVQuant }
 
 // ResolveKV is the precision of the KV cache backend builds for arch under opts: "f32", "f16", "i8", "n/a" for a model that keeps no
 // KV, or "" when nothing can be built as asked. reason says why whenever delivered is not what was requested: the backend's pick

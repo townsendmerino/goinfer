@@ -326,10 +326,10 @@ func CPUKV(kvQuant, kv string) string {
 		return kvQuant
 	}
 	switch kv {
-	case "i8", "f16":
+	case "i8", "f16", "f32":
 		return kv
 	}
-	return "f32"
+	return "auto"
 }
 
 // quantFlag is --quant: a string flag that also records that it was given, so ExplicitQuant can tell

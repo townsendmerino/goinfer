@@ -138,6 +138,11 @@ func resolveCPUKV(q KVQuery) (string, string) {
 		return KVF32, cpuKVDecline(q)
 	case KVF32:
 		return KVF32, ""
+	case KVAuto:
+		if q.HasArch && q.CPUF16OK {
+			return KVF16, "auto is f16 on the CPU for this family"
+		}
+		return KVF32, "auto is f32 on the CPU"
 	}
 	return KVF32, "auto is f32 on the CPU"
 }
