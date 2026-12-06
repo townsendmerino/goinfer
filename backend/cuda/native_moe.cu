@@ -80,7 +80,7 @@ __device__ __forceinline__ float iq_db(float d, unsigned int s) {
 
 // IQ2_S: 256 in 82 bytes: d, qs[32], signs[32], qh[8], scales[8]. Unit sub (0..15) is groups 2sub and 2sub+1.
 struct FmtIQ2S {
-    static const int ELEMS = 256, BYTES = 82, UNITS = 16, LO = 16, HI = 0, SMEM = 8192, SHARED_ACT = 1;
+    static const int ELEMS = 256, BYTES = 82, UNITS = 16, LO = 16, HI = 0, SMEM = 8192, UNROLL = 3, SHARED_ACT = 1;
     const unsigned long long* grid;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
         stage(sm, tabs + NTAB_IQ2S, 512);
@@ -104,7 +104,7 @@ struct FmtIQ2S {
 // IQ2_XXS: 256 in 66 bytes: d, then per 32-element sub-block four grid bytes and a u32 holding four 7-bit sign indices
 // and a 4-bit scale (bits 28..31). Unit sub is groups 2p, 2p+1 of sub-block sub/2.
 struct FmtIQ2XXS {
-    static const int ELEMS = 256, BYTES = 66, UNITS = 16, LO = 16, HI = 0, SMEM = 2048 + 128, SHARED_ACT = 1;
+    static const int ELEMS = 256, BYTES = 66, UNITS = 16, LO = 16, HI = 0, SMEM = 2048 + 128, UNROLL = 2, SHARED_ACT = 1;
     const unsigned long long* grid;
     const unsigned char* ksigns;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
@@ -129,7 +129,7 @@ struct FmtIQ2XXS {
 // IQ2_XS: 256 in 74 bytes: d, 32 u16 (a 9-bit grid index, a 7-bit sign index), scales[8] (low nibble for the first
 // 16 elements of a sub-block). Unit sub is groups 2p, 2p+1 of sub-block sub/2, which share one nibble.
 struct FmtIQ2XS {
-    static const int ELEMS = 256, BYTES = 74, UNITS = 16, LO = 16, HI = 0, SMEM = 4096 + 128, SHARED_ACT = 1;
+    static const int ELEMS = 256, BYTES = 74, UNITS = 16, LO = 16, HI = 0, SMEM = 4096 + 128, UNROLL = 3, SHARED_ACT = 1;
     const unsigned long long* grid;
     const unsigned char* ksigns;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
@@ -153,7 +153,7 @@ struct FmtIQ2XS {
 // IQ1_S: 256 in 50 bytes: d, qs[32], then a u16 per sub-block: 3 high index bits per group, a 3-bit scale (bits 12..14)
 // and the delta's sign (bit 15). value = d·(2s+1) · (grid + delta), the sum first.
 struct FmtIQ1S {
-    static const int ELEMS = 256, BYTES = 50, UNITS = 16, LO = 16, HI = 0, SMEM = 16384, SHARED_ACT = 1;
+    static const int ELEMS = 256, BYTES = 50, UNITS = 16, LO = 16, HI = 0, SMEM = 16384, UNROLL = 3, SHARED_ACT = 1;
     const unsigned long long* grid;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
         stage(sm, tabs + NTAB_IQ1S, 1024);
@@ -185,7 +185,7 @@ struct FmtIQ1S {
 // NVFP4: 64 in 36 bytes: four ue4m3 scales, then 8 bytes per 16-element sub-block (byte i: element i low, i+8 high).
 // Unit sub (0..7) is bytes 4p..4p+3 of sub-block sub/2: elements 4p..4p+3 and 4p+8..4p+11 of it.
 struct FmtNVFP4 {
-    static const int ELEMS = 64, BYTES = 36, UNITS = 8, LO = 4, HI = 8, SMEM = 64 + 1024, SHARED_ACT = 0;
+    static const int ELEMS = 64, BYTES = 36, UNITS = 8, LO = 4, HI = 8, SMEM = 64 + 1024, UNROLL = 3, SHARED_ACT = 0;
     const float* e2m1;
     const float* ue4m3;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
@@ -213,7 +213,7 @@ struct FmtNVFP4 {
 // MXFP4: 32 in 17 bytes: an e8m0 scale, then 16 bytes (byte j: element j low, j+16 high). Unit sub (0..3) is bytes
 // 4sub..4sub+3: elements 4sub..4sub+3 and 4sub+16..4sub+19. Blocks are 17 bytes, so the bytes are read one at a time.
 struct FmtMXFP4 {
-    static const int ELEMS = 32, BYTES = 17, UNITS = 4, LO = 4, HI = 16, SMEM = 64 + 1024, SHARED_ACT = 0;
+    static const int ELEMS = 32, BYTES = 17, UNITS = 4, LO = 4, HI = 16, SMEM = 64 + 1024, UNROLL = 3, SHARED_ACT = 0;
     const float* e2m1;
     const float* e8m0;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
@@ -239,7 +239,7 @@ struct FmtMXFP4 {
 // Q2_0: 64 in 18 bytes: d, then 16 bytes of four 2-bit codes (low bits first). Unit sub (0..7) is bytes 2sub, 2sub+1:
 // elements 8sub..8sub+7. value = level[code]·d.
 struct FmtQ20 {
-    static const int ELEMS = 64, BYTES = 18, UNITS = 8, LO = 8, HI = 0, SMEM = 16, SHARED_ACT = 0;
+    static const int ELEMS = 64, BYTES = 18, UNITS = 8, LO = 8, HI = 0, SMEM = 16, UNROLL = 3, SHARED_ACT = 0;
     const float* lv;
     __device__ void load(unsigned char* sm, const unsigned char* tabs) {
         stage(sm, tabs + NTAB_Q20, 1);
@@ -287,7 +287,7 @@ __device__ __forceinline__ void native_gemv(const unsigned char* __restrict__ W,
     const unsigned char* wr1 = two ? wr0 + rowBytes : wr0;
     int nUnits = Kblocks * F::UNITS;
     float acc[2][2] = {{0.f, 0.f}, {0.f, 0.f}};
-    #pragma unroll 3
+    #pragma unroll (F::UNROLL)
     for (int u = h; u < nUnits; u += 16) {
         int b = u / F::UNITS, sub = u % F::UNITS;
         const float4* x4 = reinterpret_cast<const float4*>(x + b * F::ELEMS + F::xoff(sub));

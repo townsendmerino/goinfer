@@ -4,7 +4,6 @@ package kernels
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"math"
 	"os"
@@ -19,209 +18,9 @@ import (
 	gc "github.com/eitamring/gocudrv/cuda"
 	"github.com/townsendmerino/aikit/embed"
 	"github.com/townsendmerino/aikit/linalg"
+
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/nativetab"
 )
-
-// The table blob native_moe.cu's kernels read (its NTAB_* offsets), built from aikit's public dequantization: each
-// table is read back through linalg.WrapGGML + Row on blocks crafted so a value is exactly one table entry.
-const (
-	ntabIQ2S, ntabIQ2XXS, ntabIQ2XS, ntabIQ1S = 0, 8192, 10240, 14336
-	ntabKSigns, ntabE2M1, ntabUE4M3, ntabE8M0 = 30720, 30848, 30912, 31936
-	ntabQ20, ntabBytes                        = 32960, 32976
-)
-
-// nativeKernels is each kind's entry stem, its shared tables' bytes (rounded to 16) and whether it stages the activation.
-var nativeKernels = map[linalg.Kind]struct {
-	stem      string
-	smem      int
-	sharedAct bool
-	tab       [3]int // the mutation: offset, bytes and row size of the table the kind reads most
-}{
-	"iq2_s":   {"iq2s", 8192, true, [3]int{ntabIQ2S, 8192, 8}},
-	"iq2_xxs": {"iq2xxs", 2176, true, [3]int{ntabIQ2XXS, 2048, 8}},
-	"iq2_xs":  {"iq2xs", 4224, true, [3]int{ntabIQ2XS, 4096, 8}},
-	"iq1_s":   {"iq1s", 16384, true, [3]int{ntabIQ1S, 16384, 8}},
-	"nvfp4":   {"nvfp4", 1088, false, [3]int{ntabE2M1, 64, 4}},
-	"mxfp4":   {"mxfp4", 1088, false, [3]int{ntabE8M0, 1024, 4}},
-	"q2_0":    {"q2_0", 16, false, [3]int{ntabQ20, 16, 4}},
-}
-
-func nativeTabBlob(t testing.TB) []byte {
-	t.Helper()
-	blob := make([]byte, ntabBytes)
-	row := func(kind linalg.Kind, raw []byte, cols int) []float32 {
-		w, err := linalg.WrapGGML(kind, raw, 1, cols, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		dst := make([]float32, cols)
-		w.Row(0, dst)
-		return dst
-	}
-	putF := func(off int, v float32) { binary.LittleEndian.PutUint32(blob[off:], math.Float32bits(v)) }
-	// grid writes n grid rows read as vals (value i is entry i, plus off) into blob at at, checking they are integers.
-	grid := func(name string, at int, vals []float32, off float32, n int) {
-		for i := range n * 8 {
-			v := vals[i] - off
-			if v != float32(int8(v)) {
-				t.Fatalf("%s grid value %d reads %v, not an int8", name, i, vals[i])
-			}
-			blob[at+i] = byte(int8(v))
-		}
-	}
-	const f16one, f16eight = 0x3C00, 0x4800
-	// IQ2_S: d = 8, scales 0 give db = 8·0.5·0.25 = 1; no sign bits.
-	raw := make([]byte, 32*82)
-	for b := range 32 {
-		blk := raw[b*82 : (b+1)*82]
-		binary.LittleEndian.PutUint16(blk, f16eight)
-		for k := range 32 {
-			idx := b*32 + k
-			blk[2+k] = byte(idx)
-			blk[66+k/4] |= byte((idx>>8)&3) << (2 * (k % 4))
-		}
-	}
-	grid("IQ2_S", ntabIQ2S, row("iq2_s", raw, 32*256), 0, 1024)
-	// IQ2_XXS: four grid bytes per sub-block, the u32 after them 0 (sign index 0, scale 0): db = 1.
-	raw = make([]byte, 8*66)
-	for b := range 8 {
-		blk := raw[b*66 : (b+1)*66]
-		binary.LittleEndian.PutUint16(blk, f16eight)
-		for ib := range 8 {
-			for l := range 4 {
-				blk[2+8*ib+l] = byte(b*32 + ib*4 + l)
-			}
-		}
-	}
-	grid("IQ2_XXS", ntabIQ2XXS, row("iq2_xxs", raw, 8*256), 0, 256)
-	// IQ2_XS: a u16 per group holding the grid index, sign index 0; scales 0.
-	raw = make([]byte, 16*74)
-	for b := range 16 {
-		blk := raw[b*74 : (b+1)*74]
-		binary.LittleEndian.PutUint16(blk, f16eight)
-		for k := range 32 {
-			binary.LittleEndian.PutUint16(blk[2+2*k:], uint16(b*32+k))
-		}
-	}
-	grid("IQ2_XS", ntabIQ2XS, row("iq2_xs", raw, 16*256), 0, 512)
-	// IQ1_S: d = 1, scale 0 (dl = 1), delta +0.125: each value is grid + 0.125.
-	raw = make([]byte, 64*50)
-	for b := range 64 {
-		blk := raw[b*50 : (b+1)*50]
-		binary.LittleEndian.PutUint16(blk, f16one)
-		for ib := range 8 {
-			var qh uint16
-			for l := range 4 {
-				idx := b*32 + ib*4 + l
-				blk[2+4*ib+l] = byte(idx)
-				qh |= uint16((idx>>8)&7) << (3 * l)
-			}
-			binary.LittleEndian.PutUint16(blk[34+2*ib:], qh)
-		}
-	}
-	grid("IQ1_S", ntabIQ1S, row("iq1_s", raw, 64*256), 0.125, 2048)
-	// ksigns: IQ2_XXS groups on a grid row with no zero entry, sign index s on group s.
-	g0 := -1
-	for r := range 256 {
-		nz := true
-		for e := range 8 {
-			nz = nz && blob[ntabIQ2XXS+8*r+e] != 0
-		}
-		if nz {
-			g0 = r
-			break
-		}
-	}
-	if g0 < 0 {
-		t.Fatal("no IQ2_XXS grid row without a zero")
-	}
-	raw = make([]byte, 4*66)
-	for b := range 4 {
-		blk := raw[b*66 : (b+1)*66]
-		binary.LittleEndian.PutUint16(blk, f16eight)
-		for ib := range 8 {
-			var aux uint32
-			for l := range 4 {
-				blk[2+8*ib+l] = byte(g0)
-				aux |= uint32(b*32+ib*4+l) << (7 * l)
-			}
-			binary.LittleEndian.PutUint32(blk[2+8*ib+4:], aux)
-		}
-	}
-	vals := row("iq2_xxs", raw, 4*256)
-	for s := range 128 {
-		var sb byte
-		for e := range 8 {
-			if math.Signbit(float64(vals[8*s+e])) {
-				sb |= 1 << e
-			}
-		}
-		blob[ntabKSigns+s] = sb
-	}
-	// NVFP4 scales: nibble 1 is e2m1 1.0 doubled to 1, so each value is its sub-block's scale.
-	raw = make([]byte, 64*36)
-	for b := range 64 {
-		blk := raw[b*36 : (b+1)*36]
-		for s := range 4 {
-			blk[s] = byte(4*b + s)
-		}
-		for j := 4; j < 36; j++ {
-			blk[j] = 0x11
-		}
-	}
-	vals = row("nvfp4", raw, 64*64)
-	var ue4m3 [256]float32
-	for x := range 256 {
-		ue4m3[x] = vals[(x/4)*64+(x%4)*16]
-		putF(ntabUE4M3+4*x, ue4m3[x])
-	}
-	// e2m1: under a power-of-two scale, element j of a sub-block is nibble j (low) and j+8 (high).
-	x0 := -1
-	for x, v := range ue4m3 {
-		if m, e := math.Frexp(float64(v)); v > 0 && m == 0.5 && e > -20 {
-			x0 = x
-			break
-		}
-	}
-	if x0 < 0 {
-		t.Fatal("no power-of-two ue4m3 scale")
-	}
-	blk := make([]byte, 36)
-	for s := range 4 {
-		blk[s] = byte(x0)
-	}
-	for j := range 8 {
-		blk[4+j] = byte(j) | byte(j+8)<<4
-	}
-	vals = row("nvfp4", blk, 64)
-	for q := range 16 {
-		v := vals[q] / ue4m3[x0]
-		if v != float32(int(v)) {
-			t.Fatalf("e2m1 value %d reads %v, not an integer", q, v)
-		}
-		putF(ntabE2M1+4*q, v)
-	}
-	// MXFP4 scales: nibble 1 again, one block per scale byte.
-	raw = make([]byte, 256*17)
-	for x := range 256 {
-		raw[x*17] = byte(x)
-		for j := 1; j < 17; j++ {
-			raw[x*17+j] = 0x11
-		}
-	}
-	vals = row("mxfp4", raw, 256*32)
-	for x := range 256 {
-		putF(ntabE8M0+4*x, vals[x*32])
-	}
-	// Q2_0 levels: d = 1, codes 0..3 in the first byte.
-	blk = make([]byte, 18)
-	binary.LittleEndian.PutUint16(blk, f16one)
-	blk[2] = 0b11100100
-	vals = row("q2_0", blk, 64)
-	for c := range 4 {
-		putF(ntabQ20+4*c, vals[c])
-	}
-	return blob
-}
 
 // inkling2Expert is one expert tensor of the real file, with every expert's output scale.
 type inkling2Expert struct {
@@ -349,15 +148,18 @@ func newNativeRig(t testing.TB) *nativeRig {
 	if err != nil {
 		t.Fatalf("LoadModule(native_moe): %v", err)
 	}
-	r := &nativeRig{cx: cx, stream: mustStream(t, cx), fn: map[string]*gc.Function{}, blob: nativeTabBlob(t)}
-	for _, k := range nativeKernels {
-		for _, name := range []string{"gemv_" + k.stem + "_moe", "gemv_" + k.stem + "_moe_wacc"} {
+	r := &nativeRig{cx: cx, stream: mustStream(t, cx), fn: map[string]*gc.Function{}}
+	if r.blob, err = nativetab.Blob(); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range nativetab.Kernels {
+		for _, name := range []string{"gemv_" + k.Stem + "_moe", "gemv_" + k.Stem + "_moe_wacc"} {
 			if r.fn[name], err = mod.Function(name); err != nil {
 				t.Fatalf("Function(%s): %v", name, err)
 			}
 		}
 	}
-	r.tabs = mustAlloc[uint8](t, cx, ntabBytes)
+	r.tabs = mustAlloc[uint8](t, cx, nativetab.Bytes)
 	if err := copyHtoD(context.Background(), r.tabs, r.blob); err != nil {
 		t.Fatal(err)
 	}
@@ -407,24 +209,19 @@ func (r *nativeRig) launchNative(s *nativeSlots, a *gc.Buffer[float32], slot int
 }
 
 func (r *nativeRig) launchNativeEntry(s *nativeSlots, a *gc.Buffer[float32], slot int, dst *gc.Buffer[float32], wacc bool) error {
-	k, ok := nativeKernels[s.x.kind]
+	k, ok := nativetab.Kernels[s.x.kind]
 	if !ok {
 		return fmt.Errorf("no native kernel for %s", s.x.kind)
 	}
-	name := "gemv_" + k.stem + "_moe"
+	name := "gemv_" + k.Stem + "_moe"
 	if wacc {
 		name += "_wacc"
 	}
-	smem := k.smem
-	if k.sharedAct {
-		smem += 4 * s.x.k
-	}
-	blockElems := map[linalg.Kind]int{"iq2_s": 256, "iq2_xxs": 256, "iq2_xs": 256, "iq1_s": 256, "nvfp4": 64, "mxfp4": 32, "q2_0": 64}[s.x.kind]
 	cfg := gc.LaunchConfig{GridX: uint32((s.x.out + nativeRowsPerBlock - 1) / nativeRowsPerBlock), GridY: 1, GridZ: 1,
-		BlockX: nativeThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(smem)}
+		BlockX: nativeThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(k.SharedMem(s.x.k))}
 	return r.fn[name].LaunchOn(context.Background(), r.stream, cfg, gc.Arg(s.w), gc.Arg(a), gc.Arg(r.tabs), gc.Arg(s.scale),
 		gc.Arg(s.idx), gc.Arg(s.eid), gc.Arg(s.wgt), gc.ArgValue(int32(slot)), gc.ArgValue(int32(s.x.out)),
-		gc.ArgValue(int32(s.x.out)), gc.ArgValue(int32(s.x.k/blockElems)), gc.Arg(dst))
+		gc.ArgValue(int32(s.x.out)), gc.ArgValue(int32(s.x.k/k.BlockElems)), gc.Arg(dst))
 }
 
 // stageKError is the registered metric: max over rows of |gpu − cpu| / Σ_k |w_k·a_k|, and the descriptive plain ratio
@@ -523,7 +320,7 @@ func TestNativeMoE_stageKCorrectness(t *testing.T) {
 		}
 
 		// The mutation: the kind's main table shifted by one row, so every index reads its neighbour.
-		tab := nativeKernels[x.kind].tab
+		tab := nativetab.Kernels[x.kind].Table
 		mut := slices.Clone(r.blob)
 		reg := mut[tab[0] : tab[0]+tab[1]]
 		copy(reg, append(slices.Clone(reg[tab[2]:]), reg[:tab[2]]...))

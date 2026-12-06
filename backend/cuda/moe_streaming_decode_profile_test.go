@@ -638,6 +638,7 @@ func TestMXFit(t *testing.T) {
 // GOINFER_INK0_LOAD=sidecar drops -direct-load, so the load opens (and first builds) serve's sidecar .giw; GOINFER_INK0_UNPINNED=1
 // adds -moe-experts-unpinned on CUDA. Either one is named in the output tag. GOINFER_INK0_KV_DEFAULT=serve turns on CUDA's auto f16 KV
 // as serve ships it (this test binary runs with it off), so a load with no GOINFER_INK0_KV takes serve's default KV.
+// GOINFER_INK0_NATIVE=1 sets Options.NativeExperts (IS3 P2's N arms).
 
 const (
 	ink0DecodeN = 64
@@ -714,6 +715,10 @@ func ink0Load(t *testing.T, backend string) *ink0Rig {
 	if kv := ink0Env("GOINFER_INK0_KV", ""); kv != "" { // GOINFER_INK0_KV is a -kv-precision value, named in the output tag
 		opts.KVPrecision = kv
 		tag += "-kv" + kv
+	}
+	if ink0Env("GOINFER_INK0_NATIVE", "") == "1" { // Options.NativeExperts, which no serve flag carries yet
+		opts.NativeExperts = true
+		tag += "-native"
 	}
 	if ink0Env("GOINFER_INK0_KV_DEFAULT", "") == "serve" {
 		kvF16Auto.Store(true)
