@@ -2253,6 +2253,9 @@
       "internal/runtime/archparts",
       "internal/runtime/program"
     ],
+    "internal/runtime/giwkv": [
+      "internal/runtime/cpuengine"
+    ],
     "internal/runtime/kvsnap": [
       "internal/runtime/kvmgr"
     ],
@@ -2274,6 +2277,9 @@
     ],
     "internal/runtime/rope": [
       "internal/testpath"
+    ],
+    "internal/runtime/sidecar": [
+      "internal/runtime/giwcodec"
     ],
     "internal/runtime/vlprep": [
       "decoder/arch",
