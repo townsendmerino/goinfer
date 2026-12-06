@@ -348,7 +348,7 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 			if !errors.Is(gerr, errProseDiverged) {
 				msg = "generation failed: " + msg
 			}
-			sseErr(ss, msg)
+			sseEvent(ss, "error", map[string]any{"type": "error", "message": msg})
 			sseDone(ss)
 			return
 		}
