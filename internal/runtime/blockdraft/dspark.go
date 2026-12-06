@@ -107,9 +107,6 @@ func LoadDSpark(dir string) (*DSpark, error) {
 	if err := json.Unmarshal(cfgBytes, &c); err != nil {
 		return nil, fmt.Errorf("dspark: parse config: %w", err)
 	}
-	if c.HeadDim == 0 {
-		c.HeadDim = c.HiddenSize / c.NumAttentionHeads
-	}
 	switch {
 	case c.HiddenSize <= 0 || c.NumHiddenLayers <= 0 || c.NumAttentionHeads <= 0:
 		return nil, fmt.Errorf("dspark: bad dims (hidden=%d layers=%d heads=%d)", c.HiddenSize, c.NumHiddenLayers, c.NumAttentionHeads)
@@ -123,6 +120,9 @@ func LoadDSpark(dir string) (*DSpark, error) {
 		// GatedMarkovHead carries an RNN state this forward does not implement; refuse rather
 		// than silently running the vanilla chain against gated weights.
 		return nil, fmt.Errorf("dspark: markov_head_type %q unsupported (only \"vanilla\")", c.MarkovHeadType)
+	}
+	if c.HeadDim == 0 { // defaulted only once the switch has refused a head count of zero
+		c.HeadDim = c.HiddenSize / c.NumAttentionHeads
 	}
 
 	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))

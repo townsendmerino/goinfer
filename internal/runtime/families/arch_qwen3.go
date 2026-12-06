@@ -1,8 +1,11 @@
 package families
 
 import (
+	"fmt"
+
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 import "math"
@@ -18,6 +21,10 @@ func qwen3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchem
 	}
 	if err := cfg.ValidateQwen3(); err != nil {
 		return nil, nil, err
+	}
+	scaling, err := rope.ParseScaling(cfg.RopeScaling) // nil when the config carries none, as released Qwen3 configs do
+	if err != nil {
+		return nil, nil, fmt.Errorf("decoder(qwen3): %w", err)
 	}
 	return &darch.Architecture{
 		Name:            "qwen3",
@@ -39,6 +46,7 @@ func qwen3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchem
 		LayerIsGlobal:   nil,                // all-global
 		RoPELocalBase:   cfg.RoPEGlobalBase, // single base (rope_theta)
 		RoPEGlobalBase:  cfg.RoPEGlobalBase,
+		RoPEScaling:     scaling,
 		EmbedScale:      0,     // none
 		TiedLMHead:      false, // finalized from lm_head.weight presence at load
 	}, &qwen3TensorSchema, nil

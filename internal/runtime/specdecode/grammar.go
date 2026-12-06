@@ -175,6 +175,9 @@ func GrammarSpecLoop(ctx context.Context, fw Forward, isStop func(int) bool, out
 			commit(tok)
 		}
 	}
+	if maxTokens <= 0 { // emits nothing, as plain decoding does
+		return
+	}
 	if !emit(cur) {
 		finishTrailing(cur)
 		return

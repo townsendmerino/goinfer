@@ -67,6 +67,11 @@ func ministral3Architecture(cfg *Config) (*darch.Architecture, *archparts.Tensor
 	if err := rope.Reread("mistral3", cfg.RopeParameters, &attnTemp); err != nil {
 		return nil, nil, err
 	}
+	// The query scale is 1 + beta·ln(1 + floor(pos/original_max_position_embeddings)): a beta with no positive divisor is NaN
+	// at position 0 and +Inf after it, so every logit would be NaN.
+	if attnTemp.Beta != 0 && !(attnTemp.OrigMaxPos > 0) {
+		return nil, nil, fmt.Errorf("decoder(mistral3): llama_4_scaling_beta=%v needs original_max_position_embeddings > 0 in rope_parameters, got %v", attnTemp.Beta, attnTemp.OrigMaxPos)
+	}
 
 	hd := cfg.EffectiveHeadDim()
 	var layerIsGlobal func(int) bool
