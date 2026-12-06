@@ -102,3 +102,7 @@ const moeExpertsUnpinnedHelp = "with -moe-cache-experts on CUDA: upload the expe
 	"by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it " +
 	"when the pinned copy is what does not fit. An Inkling 2 model loaded from its .giw sidecar uploads from the sidecar's own mapping instead and " +
 	"writes no file: about 0.94x the packed file's decode, with half its file-backed memory and a load of seconds."
+
+const nativeExpertsHelp = "keep a GGUF's low-bit MoE expert tensors (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S) as the file's own blocks " +
+	"on CPU and CUDA instead of re-quantizing them to --quant. Default: on for GGUFs that carry supported native low-bit experts (skipped quietly " +
+	"for other sources); pass --native-experts=false to force re-quantization to --quant."

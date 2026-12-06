@@ -190,3 +190,46 @@ func TestNativeExperts_fitPricesStoredBytes(t *testing.T) {
 			nt, ne, pt+delta, pe+delta)
 	}
 }
+
+// TestNativeExperts_defaultResolution: when NativeExpertsDefault is set (as chat, serve and fit do when --native-experts
+// is left at its default), NativeExpertsFor stays on for a GGUF carrying native low-bit experts on cpu/cuda and quietly
+// turns off for non-native GGUFs, .giw/safetensors, q4k, and unsupported backends.
+func TestNativeExperts_defaultResolution(t *testing.T) {
+	nativePath := nativeTinyGGUF(t)
+	plainPath := inkling2TinyDir + "/inkling2-loop-tiny.gguf"
+	for _, c := range []struct {
+		name string
+		path string
+		opts Options
+		want bool
+	}{
+		{"default native cpu", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"}, true},
+		{"default native cuda", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cuda"}, true},
+		{"default native auto backend", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true}, true},
+		{"default native metal off", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "metal"}, false},
+		{"default native q4k off", nativePath, Options{NativeExperts: true, NativeExpertsDefault: true, Quant: "q4k"}, false},
+		{"default non-native gguf off", plainPath, Options{NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"}, false},
+		{"default giw off", filepath.Join(t.TempDir(), "x.giw"), Options{NativeExperts: true, NativeExpertsDefault: true}, false},
+		{"explicit opt-out", nativePath, Options{NativeExperts: false, NativeExpertsDefault: false, Backend: "cpu"}, false},
+		{"explicit opt-in stays true", plainPath, Options{NativeExperts: true, NativeExpertsDefault: false, Backend: "cpu"}, true},
+	} {
+		if got := NativeExpertsFor(c.path, c.opts); got != c.want {
+			t.Errorf("%s: NativeExpertsFor = %v, want %v", c.name, got, c.want)
+		}
+	}
+	// Default on a non-native GGUF loads without error (unlike an explicit request, which refuses).
+	m, err := Load(plainPath, Options{Quant: "f32", DirectLoad: true, NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("default NativeExperts on plain GGUF: %v", err)
+	}
+	m.Close()
+	// Default on a native GGUF keeps its native blocks.
+	mn, err := Load(nativePath, Options{Quant: "int8", DirectLoad: true, NativeExperts: true, NativeExpertsDefault: true, Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("default NativeExperts on native GGUF: %v", err)
+	}
+	defer mn.Close()
+	if wbuild.CountNativeGGML(mn.w) == 0 {
+		t.Fatal("default NativeExperts on native GGUF built 0 native tensors")
+	}
+}

@@ -40,7 +40,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `MoECacheSlots` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
 | `MoEExpertsUnpinned` | n/a | n/a | n/a | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | n/a |
 | `MoEPager` | tested: `TestOptionPath_moePaging` | tested: `TestOptionPath_moePaging` | declined at `cpuBatchModelEligible` (`TestOptionPath_moePagingDeclinesCPUBatch`) | n/a | n/a | tested: `TestOptionPath_moePaging` | n/a |
-| `NativeExperts` | tested: `TestNativeExperts_tinyInkling2` | n/a | n/a | declined at `checkNativeExpertsLoad` (`TestNativeExperts_refusals`); CUDA true tested: `TestInkling2_cudaNativeExperts` | declined at `checkNativeExpertsLoad` (`TestNativeExperts_refusals`); CUDA true tested: `TestInkling2_cudaNativeExperts` | n/a | n/a |
+| `NativeExperts` | tested: `TestNativeExperts_tinyInkling2` | n/a | n/a | declined at `CheckNativeExpertsLoad` (`TestNativeExperts_refusals`); CUDA true tested: `TestInkling2_cudaNativeExperts` | declined at `CheckNativeExpertsLoad` (`TestNativeExperts_refusals`); CUDA true tested: `TestInkling2_cudaNativeExperts` | n/a | n/a |
 | `Quant` | tested: `TestDecodeParityInt4` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | tested: `TestOptionPathMetal_quant` | tested: `TestOptionPathMetal_quant` | declined at `SpecDecodeConflict` (`TestSpecDecodeConflict_refusesStagedWebGPUInt4`) | tested: `TestOptionPath_sessionSnapshot` |
 | `ResidentContext` | n/a | n/a | n/a | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` |
 | `ResidentGemma4Step` | n/a | n/a | n/a | tested: `TestOptionPathMetal_gemma4Step` | n/a | n/a | n/a |
@@ -125,6 +125,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `LoRA`: merged into the base weights at load ("merged into the base at load"), so every path runs the merged weights; compute-time adapters are Session state, in the cache-state grid
 - `LoadAbort`: checked between layers during a GGUF weight build, a .giw load and a backend's resident build; nil afterwards in effect
 - `MoECacheExpertsDefault`: tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built
+- `NativeExpertsDefault`: resolved into NativeExperts at the top of Load (NativeExpertsFor) and cleared, so no path reads it
 - `RequireBackend`: turns a backend's decline at load into Load's error; a loaded model runs whatever was built
 - `ResidentGemma4StepDefault`: tells the backend at load that ResidentGemma4Step is the caller's default, not a choice
 - `ResidentKVSlotsDefault`: tells the backend at load that ResidentKVSlots is the caller's default, not a chosen count

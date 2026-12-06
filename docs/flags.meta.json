@@ -126,6 +126,12 @@
    "summary": "With `--moe-cache-experts` on CUDA, upload expert slots from pageable pages instead of a pinned host copy: a packed-experts file, or an Inkling 2 `.giw` sidecar's own mapping. About 12 GiB less host memory on Gemma 4 26B, slower by design (0.82x decode at short context, 0.75x at long). Off by default; named by the memory refusal when the copy does not fit."
   },
   {
+   "name": "native-experts",
+   "group": "Memory and swap safety",
+   "type": "bool",
+   "summary": "Keep a GGUF's low-bit MoE expert tensors (`Q2_0`, `MXFP4`, `NVFP4`, `IQ1_S`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`) as the file's own blocks on CPU and CUDA instead of re-quantizing them to `--quant`. On by default for GGUFs carrying supported native low-bit experts (skipped quietly for other sources); pass `--native-experts=false` to force re-quantization."
+  },
+  {
    "name": "moe-cache-slots",
    "group": "Memory and swap safety",
    "summary": "Per-layer expert slots to keep resident for a paged MoE model. On CUDA this is an upper bound: it is lowered if free VRAM cannot hold it."

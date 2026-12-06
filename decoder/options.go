@@ -106,9 +106,13 @@ type Options struct {
 	// IQ2_S as the file's own blocks (aikit's native GGUF kinds), with any weight scale applied to the expert's output as
 	// llama.cpp applies it, instead of re-quantizing them to Quant. Every other tensor loads at Quant. The weights alias
 	// the file's mapping, which the model holds until Close. The CPU and CUDA backends only (on CUDA the expert
-	// slots hold the file's bytes), read from the .gguf itself (never its sidecar), and not with Quant q4k; Load refuses a file in which this builds no native tensor, so it is never inert.
-	// Off by default. Experimental.
+	// slots hold the file's bytes), read from the .gguf itself (never its sidecar), and not with Quant q4k; Load refuses an
+	// explicit request on a file in which this builds no native tensor, so it is never inert.
 	NativeExperts bool
+	// NativeExpertsDefault marks NativeExperts as the caller's default, not an explicit request: Load and Plan then keep it
+	// on only for a .gguf on a supported backend (not Quant q4k) that holds supported native low-bit expert tensors, and
+	// quietly turn it off otherwise (NativeExpertsFor).
+	NativeExpertsDefault bool
 	// ResidentContext requests a GPU-resident KV capacity in positions. 0 (default) keeps the
 	// backend's built-in default, so nobody who did not ask allocates deep-KV VRAM. When set, the
 	// backend caps it at the model's own context window — the effective cap is

@@ -99,6 +99,7 @@ var Settings = []Setting{
 	{Name: "moe-cache-experts", Flag: "moe-cache-experts", Apps: Chat | Serve, Env: "GOINFER_MOE_CACHE_EXPERTS", EnvRole: EnvKnob, Option: "MoECacheExperts", Default: "false", Doc: "docs/flags.md", Help: moeCacheExpertsHelp},
 	{Name: "moe-experts-unpinned", Flag: "moe-experts-unpinned", Apps: Chat | Serve, Option: "MoEExpertsUnpinned", Default: "false", Doc: "docs/flags.md", Help: moeExpertsUnpinnedHelp},
 	{Name: "moe-cache-slots", Flag: "moe-cache-slots", Apps: Chat | Serve, Env: "GOINFER_MOE_CACHE_SLOTS", EnvRole: EnvKnob, Option: "MoECacheSlots", Default: "0", Doc: "docs/flags.md", Help: moeCacheSlotsHelp},
+	{Name: "native-experts", Flag: "native-experts", Apps: Chat | Serve, Option: "NativeExperts", Default: "true", Doc: "docs/flags.md", Help: nativeExpertsHelp},
 	{Name: "moe-pager", Flag: "moe-pager", Apps: Chat | Serve, Option: "MoEPager", Default: "mmap", DefaultOn: map[string]string{"darwin": "pool"}, Doc: "docs/flags.md", Help: moePagerHelp},
 	{Name: "accept-slow", Flag: "accept-slow", Apps: Chat | Serve, Option: "AcceptSlowMoE", Default: "false", Doc: "docs/flags.md", Help: acceptSlowHelp},
 	{Name: "embed-int4", Flag: "embed-int4", Apps: Chat | Serve, Option: "EmbedInt4", Default: "true", Doc: "docs/flags.md", Help: embedInt4Help + "{per-model}", PerModel: "embed-int4"},
@@ -273,6 +274,6 @@ var Settings = []Setting{
 	{Name: "ExtraResidentBytes", Option: "ExtraResidentBytes", Class: Internal, Reason: "serve prices a --drafter's weights into it"},
 	{Name: "ExtraResidentKVPerPosition", Option: "ExtraResidentKVPerPosition", Class: Internal, Reason: "serve prices a --drafter's KV rate into it"},
 	{Name: "ActQuantGroup", Option: "ActQuantGroup", Class: Internal, Reason: "library callers only; a q4k load picks 32 itself"},
-	{Name: "NativeExperts", Option: "NativeExperts", Class: Internal, Reason: "library callers only (Experimental): a GGUF's low-bit experts kept as stored, on the CPU or CUDA; no flag carries it yet"},
+	{Name: "NativeExpertsDefault", Option: "NativeExpertsDefault", Class: Internal, Reason: "chat, serve and fit set it when --native-experts was not given, so GGUFs with supported low-bit expert tensors keep them as stored on cpu/cuda while other sources quietly turn it off"},
 	{Name: "LoadAbort", Option: "LoadAbort", Class: Internal, Reason: "set by the swap guard around a load, never by a person"},
 }

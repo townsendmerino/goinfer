@@ -557,6 +557,7 @@ func fitCheckForAt(path, quantName string, quant quantMode, opts Options, read f
 	f.kvI8 = opts.KVQuant == "i8"
 	if strings.HasSuffix(path, ".gguf") {
 		f.isGGUF = true
+		opts.NativeExperts, opts.NativeExpertsDefault = NativeExpertsFor(path, opts), false
 		var expertBytes, native int64
 		f.weightBytes, expertBytes, native = estimateGGUFWeightBreakdownWith(path, quant, false, opts.NativeExperts, opts.seams)
 		expertBytes -= native // the cache pins a copy of the re-packed experts only

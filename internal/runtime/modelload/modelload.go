@@ -134,6 +134,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		logs.Warnf("%s", msg)
 	}
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false // the sidecar's cache key carries the head
+	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
 	ensureGIW := func() (string, error) {
 		return prequant.EnsureCachedGIW(ctx, src, opts.Quant, opts.Backend, opts.EmbedInt4)
 	}
@@ -248,6 +249,8 @@ func routeFor(src string, opts decoder.Options, directLoad bool) (sourceRoute, e
 			return routeStreamSidecar, nil
 		}
 		return routeDirect, nil
+	case opts.NativeExperts:
+		return routeDirect, nil
 	case gguf && prequant.DefaultToSidecar(directLoad):
 		return routeSidecar, nil
 	case decoder.DirSidecarApplies(src, opts) && prequant.DefaultToSidecar(directLoad):
@@ -290,6 +293,7 @@ func Plan(req Request) (Planned, error) {
 		p.Notes = append(p.Notes, msg)
 	}
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false
+	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
 	p.Opts = opts
 	route, err := routeFor(src, opts, req.DirectLoad)
 	if err != nil {

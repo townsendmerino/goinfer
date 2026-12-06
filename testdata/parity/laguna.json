@@ -16,7 +16,7 @@
     "internal/runtime/wbuild/gguf_build_laguna.go",
     "decoder/config/config_laguna.go"
   ],
-  "deps_hash": "sha256:c14b93414cb76e4854e7d9eeb5cdb71f82cba62f5a9dfe6c412d7364a1a52f41",
+  "deps_hash": "sha256:f64d47f48015ad566979296e7627a54605a6dadb01bd71cc52f26a57264232a5",
   "status": "validated",
   "validated_at": "f635f0566",
   "date": "2026-12-05",

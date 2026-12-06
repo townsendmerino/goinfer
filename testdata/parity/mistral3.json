@@ -11,7 +11,7 @@
   "programs": [
     "testdata/ministral3-tiny"
   ],
-  "deps_hash": "sha256:0e778be53517b43e61f0488bb8102896d34a82dcc732f2c7beddb5fdd49090e5",
+  "deps_hash": "sha256:686d90a8907504ce12af143ed7b5b84bd4b0989f507673c1cbebbcc5a6f976cc",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",

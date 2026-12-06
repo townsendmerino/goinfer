@@ -497,7 +497,7 @@ func Load(dir string, opts Options) (*Model, error) {
 	}
 
 	// A prequant bundle (.giw) aliases its weights straight out of the file (loadGIW).
-	if err := checkNativeExpertsLoad(dir, opts); err != nil {
+	if err := resolveNativeExperts(dir, &opts); err != nil {
 		closeBackend(be)
 		return nil, err
 	}

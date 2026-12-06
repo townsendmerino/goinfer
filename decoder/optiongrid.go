@@ -122,6 +122,7 @@ var ogLoadOnly = map[string]string{
 	"ResidentRecurrentStepDefault": "tells the backend at load that ResidentRecurrentStep is the caller's default, not a choice",
 	"ResidentGemma4StepDefault":    "tells the backend at load that ResidentGemma4Step is the caller's default, not a choice",
 	"EmbedInt4Default":             "resolved into EmbedInt4 at the top of Load (EmbedInt4For) and cleared, so no path reads it",
+	"NativeExpertsDefault":         "resolved into NativeExperts at the top of Load (NativeExpertsFor) and cleared, so no path reads it",
 	"FlashDecodeHD96Default":       "tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096",
 	"attnSoftcapOff":               "a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built",
 	"MoECacheExpertsDefault":       "tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built",
@@ -159,9 +160,9 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathSessionLifecycle: ogNACell("a weight format; the session's cache does not depend on it"),
 		// Metal and WebGPU refuse it at load; CUDA's expert slots hold the native blocks (an Inkling 2 visit is one token at a time
 		// there, so its prefill is the same per-token path).
-		pathResidentDecode: ogWithCUDA(ogDeclinedAt("checkNativeExpertsLoad", "TestNativeExperts_refusals"),
+		pathResidentDecode: ogWithCUDA(ogDeclinedAt("CheckNativeExpertsLoad", "TestNativeExperts_refusals"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
-		pathResidentPrefill: ogWithCUDA(ogDeclinedAt("checkNativeExpertsLoad", "TestNativeExperts_refusals"),
+		pathResidentPrefill: ogWithCUDA(ogDeclinedAt("CheckNativeExpertsLoad", "TestNativeExperts_refusals"),
 			ogValueCell{"true", ogTestedBy("TestInkling2_cudaNativeExperts")}),
 	}, ogNACell("Inkling 2, the one family whose loader builds native experts, does not take this path (TestNativeExperts_tinyInkling2 asserts it)")),
 	"ActQuantGroup": ogFill(map[ogPath]ogCell{
