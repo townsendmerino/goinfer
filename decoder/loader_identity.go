@@ -35,7 +35,7 @@ func (t tensorIdentity) String() string {
 // not. kquant is not walked as a field: each entry is hashed into the identity of the WeightMat whose int8 copy it keys.
 var loaderSkip = map[string]bool{
 	"Prof": true, "Cfg": true, "Arch": true, "ST": true, "Backing": true, "Schema": true,
-	"KQuant": true, "GGUFPath": true, "KQuantFile": true, "BakedQuant": true,
+	"KQuant": true, "GGUFPath": true, "KQuantFile": true, "GGUF": true, "BakedQuant": true,
 }
 
 var weightMatType = reflect.TypeFor[linalg.WeightMat]()

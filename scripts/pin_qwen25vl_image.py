@@ -73,7 +73,9 @@ def main():
         mm_token_type_ids = (ids == image_token).int()
         position_ids, mrope_delta = model.model.get_rope_index(ids, mm_token_type_ids, image_grid_thw=grid_thw)
         # Stage 3: end-to-end logits (interleave + m-RoPE attention).
-        out = model(input_ids=ids, pixel_values=pixel_values, image_grid_thw=grid_thw, use_cache=False)
+        # The forward needs mm_token_type_ids too: without it HF ignores the image grid and uses plain text positions.
+        out = model(input_ids=ids, pixel_values=pixel_values, image_grid_thw=grid_thw,
+                    mm_token_type_ids=mm_token_type_ids, use_cache=False)
         last_logits = out.logits[0, -1].float().tolist()
         # Stage 4: greedy continuation past the image prompt — gates DECODE-time
         # m-RoPE (text positions resume at max+1, i.e. seqPos + mrope_delta). Recompute
@@ -82,7 +84,8 @@ def main():
         cur, cont = list(input_ids), []
         for _ in range(N_CONT):
             o = model(input_ids=torch.tensor([cur]), pixel_values=pixel_values,
-                      image_grid_thw=grid_thw, use_cache=False)
+                      image_grid_thw=grid_thw, use_cache=False,
+                      mm_token_type_ids=(torch.tensor([cur]) == image_token).int())
             cont.append(int(o.logits[0, -1].argmax()))
             cur.append(cont[-1])
 

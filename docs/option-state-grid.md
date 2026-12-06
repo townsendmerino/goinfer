@@ -40,6 +40,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `MoECacheSlots` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
 | `MoEExpertsUnpinned` | n/a | n/a | n/a | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | n/a |
 | `MoEPager` | tested: `TestOptionPath_moePaging` | tested: `TestOptionPath_moePaging` | declined at `cpuBatchModelEligible` (`TestOptionPath_moePagingDeclinesCPUBatch`) | n/a | n/a | tested: `TestOptionPath_moePaging` | n/a |
+| `NativeExperts` | tested: `TestNativeExperts_tinyInkling2` | n/a | n/a | declined at `checkNativeExpertsLoad` (`TestNativeExperts_refusals`) | declined at `checkNativeExpertsLoad` (`TestNativeExperts_refusals`) | n/a | n/a |
 | `Quant` | tested: `TestDecodeParityInt4` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | tested: `TestOptionPathMetal_quant` | tested: `TestOptionPathMetal_quant` | declined at `SpecDecodeConflict` (`TestSpecDecodeConflict_refusesStagedWebGPUInt4`) | tested: `TestOptionPath_sessionSnapshot` |
 | `ResidentContext` | n/a | n/a | n/a | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` | tested: `TestOptionPathMetal_neutralOptions` |
 | `ResidentGemma4Step` | n/a | n/a | n/a | tested: `TestOptionPathMetal_gemma4Step` | n/a | n/a | n/a |
@@ -87,6 +88,8 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `MoEExpertsUnpinned`: it changes only where expert slots upload from; a session's prefix, KV and snapshot hold no expert bytes
 - `MoEPager`: the CPU expert pager's backing mode
 - `MoEPager`: pages weights, not the session's cache
+- `NativeExperts`: Inkling 2, the one family whose loader builds native experts, does not take this path (TestNativeExperts_tinyInkling2 asserts it)
+- `NativeExperts`: a weight format; the session's cache does not depend on it
 - `ResidentContext`: "Ignored off the residency path"
 - `ResidentGemma4Step`: admits a Gemma 4 dense model to the Metal resident's multi-sequence step; the CPU's batched decode is its own
 - `ResidentGemma4Step`: a Gemma 4 model's logits are softcapped, so no prompt runs on the step (stepPrefill); its prefill is unchanged
