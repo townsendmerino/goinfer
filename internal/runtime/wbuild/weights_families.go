@@ -160,15 +160,10 @@ func buildGraniteWeights(cfg *config.Config, arch *darch.Architecture, st *embed
 	if w.FinalNorm, err = st.TensorF32("model.norm.weight", hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	dInner := g.NHeads * g.HeadDim
@@ -282,15 +277,10 @@ func buildNemotronWeights(cfg *config.Config, arch *darch.Architecture, st *embe
 	if w.FinalNorm, err = st.TensorF32("backbone.norm_f.weight", hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	dInner := np.NHeads * np.HeadDim
@@ -433,15 +423,10 @@ func buildPhi3Weights(cfg *config.Config, arch *darch.Architecture, st *embed.Sa
 	if w.FinalNorm, err = st.TensorF32("model.norm.weight", hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	loadLayer := func(i int) error {
@@ -510,15 +495,10 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *embed.
 	if w.FinalNorm, err = st.TensorF32(s.FinalNorm, hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, s.LMHead, func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, s.LMHead, w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	loadLayer := func(i int) error {
@@ -595,15 +575,10 @@ func buildSpark25Weights(cfg *config.Config, arch *darch.Architecture, st *embed
 	if w.FinalNorm, err = st.TensorF32("model.norm.weight", hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	loadLayer := func(i int) error {
@@ -680,15 +655,10 @@ func buildLlama4Weights(cfg *config.Config, arch *darch.Architecture, st *embed.
 	if w.FinalNorm, err = st.TensorF32("model.norm.weight", hidden); err != nil {
 		return nil, err
 	}
-	arch.TiedLMHead = true
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) {
+	if err := loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
 		return loadEmbedTable(st, n, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h)
-	})
-	if herr != nil {
-		return nil, herr
-	}
-	if untied {
-		w.LMHead, arch.TiedLMHead = head, false
+	}); err != nil {
+		return nil, err
 	}
 
 	loadLayer := func(i int) error {

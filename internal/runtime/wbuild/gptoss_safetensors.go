@@ -55,13 +55,14 @@ func buildGptOssWeights(cfg *config.Config, arch *darch.Architecture, st *embed.
 		return nil, err
 	}
 	// gpt-oss ships lm_head; tie only if a variant omits it.
-	head, untied, herr := optionalLMHead(st, "lm_head.weight", func(n string) (linalg.WeightMat, error) { return LoadMat(st, n, vocab, hidden) })
-	if herr != nil {
-		return nil, herr
-	}
-	arch.TiedLMHead = !untied
-	if untied {
-		w.LMHead = h.QuantizeEmbedWM(head, quant.EmbeddingWith(embedInt4), needCanonical)
+	if err = loadLMHead(st, "lm_head.weight", w, arch, func(n string) (linalg.WeightMat, error) {
+		head, lerr := LoadMat(st, n, vocab, hidden)
+		if lerr != nil {
+			return head, lerr
+		}
+		return h.QuantizeEmbedWM(head, quant.EmbeddingWith(embedInt4), needCanonical), nil
+	}); err != nil {
+		return nil, err
 	}
 
 	// mxfp4Pair reads one *_blocks / *_scales tensor pair and returns a row reader.
