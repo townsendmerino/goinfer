@@ -133,7 +133,7 @@ func probeBackend(backend, quant string) SelfTestResult {
 	var notes []string
 	worst := probeWorst{cos: 1}
 	for _, fx := range selfTestFixtures {
-		mm, skip, err := probeFixture(backend, quant, fx.name, fx.positions, &worst)
+		mm, skip, err := probeFixture(backend, strings.TrimSuffix(quant, "native"), fx.name, fx.positions, &worst) // an unquantized load ("native") loads the fixtures at their own f32, which Load names ""
 		if err != nil {
 			res.Mismatches = append(res.Mismatches, fmt.Sprintf("%s: %v", fx.name, err))
 			continue
