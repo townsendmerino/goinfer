@@ -6,3 +6,14 @@
   removed. A sidecar is rebuilt when a `generation_config.json` beside its GGUF changes, so a new stop id takes effect.
   A rebuild with a different LoRA adapter (or none) can no longer leave the previous adapter's record beside the new
   bundle. A split GGUF's whole size, not its first shard's, decides whether a new sidecar may skip its checksum.
+- **Some loads that used to succeed wrongly are now refused, and four GGUF families' output changes.** An untied
+  checkpoint whose `lm_head.weight` is present but unreadable (a wrong shape, say) used to load with the input embedding
+  standing in as its output head; it is now refused with an error naming `lm_head.weight`. A checkpoint with no
+  `lm_head` still loads tied. A PEFT adapter that sets `use_dora`, carries a tensor other than `lora_A`/`lora_B` (such
+  as `lora_embedding_A`), or sets a non-empty `rank_pattern` or `alpha_pattern` used to load and merge wrongly; it is
+  now refused, naming the setting or tensor. PEFT's defaults (empty patterns) still load. A Llama 4 GGUF now attends in
+  8192-token chunks on its RoPE layers, as the safetensors load and llama.cpp do, so its output changes for prompts
+  longer than 8192 tokens. An Inkling 2 GGUF now reads `tokenizer.ggml.eos_token_id`, so a bare `.gguf` stops at EOS
+  instead of running to `max_tokens`. A Qwen3.5 / Qwen3.6 GGUF loaded with `int4mix` now quantizes its attention
+  projections to int8, as the memory check already assumed, instead of keeping them at f32: output changes slightly and
+  memory drops.
