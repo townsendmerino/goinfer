@@ -41,7 +41,12 @@ func (s *server) handleResponses(w http.ResponseWriter, r *http.Request) {
 
 // serveResponsesWith runs a /v1/responses generation. Reached ONLY through withModel (liveness RLock held).
 func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req responseReq, lm *loadedModel) {
+	// The request's own instructions lead the prompt, continuation or not; a stored response never holds them
+	// (responseHistory), so a previous response's instructions are not carried over, as OpenAI documents.
 	var messages []chatMessage
+	if req.Instructions != "" {
+		messages = append(messages, chatMessage{Role: "system", Content: rawStr(req.Instructions)})
+	}
 	if req.PreviousResponseID != "" {
 		prior := s.responses.Get(req.PreviousResponseID)
 		if prior == nil {
@@ -49,8 +54,6 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 			return
 		}
 		messages = append(messages, prior.Messages...)
-	} else if req.Instructions != "" {
-		messages = append(messages, chatMessage{Role: "system", Content: rawStr(req.Instructions)})
 	}
 	inputMsgs, err := responseInputToMessages(req.Input)
 	if err != nil {
@@ -158,7 +161,7 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 			rs.Emit("response.cancelled", map[string]any{"reason": res.cancelReason})
 		}
 		sseDone(ss)
-		s.maybeStore(store, id, lm.name, messages, sb.String(), gr.think.ReasoningText(), nil)
+		s.maybeStore(store, id, lm.name, responseHistory(req, messages), sb.String(), gr.think.ReasoningText(), nil)
 		return
 	}
 
@@ -174,7 +177,7 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 	}
 	out := withCarrier(nil, mint, req.Include, id, withReasoning(nil, gr.think, id, mint, []any{outputMessage(id+"-msg", sb.String())}))
 	writeJSON(w, http.StatusOK, withCachedTokens(markEmptyResponse(responseObjectTurn(gr.clock, id, lm.name, created, respStatus(res.finish), out, inTok, res.nComp), emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp)), res.reused.Tokens))
-	s.maybeStore(store, id, lm.name, messages, sb.String(), gr.think.ReasoningText(), nil)
+	s.maybeStore(store, id, lm.name, responseHistory(req, messages), sb.String(), gr.think.ReasoningText(), nil)
 }
 
 // serveVisionResponses runs a /v1/responses request carrying image or audio inputs.
@@ -258,7 +261,7 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 			rs.Emit("response.cancelled", map[string]any{"reason": res.cancelReason})
 		}
 		sseDone(ss)
-		s.maybeStore(store, id, lm.name, messages, sb.String(), gr.think.ReasoningText(), nil)
+		s.maybeStore(store, id, lm.name, responseHistory(req, messages), sb.String(), gr.think.ReasoningText(), nil)
 		return
 	}
 	var sb strings.Builder
@@ -273,7 +276,7 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 	}
 	out := withReasoning(nil, gr.think, id, nil, []any{outputMessage(id+"-msg", sb.String())})
 	writeJSON(w, http.StatusOK, withCachedTokens(markEmptyResponse(responseObjectTurn(gr.clock, id, lm.name, created, respStatus(res.finish), out, inTok, res.nComp), emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp)), res.reused.Tokens))
-	s.maybeStore(store, id, lm.name, messages, sb.String(), gr.think.ReasoningText(), nil)
+	s.maybeStore(store, id, lm.name, responseHistory(req, messages), sb.String(), gr.think.ReasoningText(), nil)
 }
 
 // respondTools generates a buffered tool-calling response and emits function_call output items.
@@ -367,9 +370,10 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 		writeErr(w, statusCancelled, "generation cancelled: "+t.cancelReason)
 		return
 	}
-	calls, lead := t.calls, ""
+	// lead is the prose before the calls; with no call the reply is all prose, and assistant is what the client got.
+	calls, lead, assistant := t.calls, "", t.raw
 	if len(calls) > 0 {
-		lead = t.lead
+		lead, assistant = t.lead, t.lead
 	}
 	if rs != nil && wantsCarrier(req.Include) {
 		if enc := mint.blob(""); enc != "" {
@@ -395,7 +399,16 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	} else {
 		writeJSON(w, http.StatusOK, resp)
 	}
-	s.maybeStore(store, id, lm.name, messages, lead, gr.think.ReasoningText(), toolCalls)
+	s.maybeStore(store, id, lm.name, responseHistory(req, messages), assistant, gr.think.ReasoningText(), toolCalls)
+}
+
+// responseHistory is messages less the request's instructions, which lead them when set: what a response stores for a
+// previous_response_id continuation is the conversation only, and the continuation applies its own instructions.
+func responseHistory(req responseReq, messages []chatMessage) []chatMessage {
+	if req.Instructions != "" && len(messages) > 0 {
+		return messages[1:]
+	}
+	return messages
 }
 
 // maybeStore records this turn's assistant output for a later previous_response_id continuation.
