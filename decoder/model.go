@@ -2,7 +2,6 @@ package decoder
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
@@ -20,12 +19,12 @@ import (
 	"unsafe"
 
 	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
-	"github.com/townsendmerino/goinfer/decoder/config"
 )
 
 // decodeTiming env-gates per-component decode timing (GOINFER_DECODE_TIMING=1) so
@@ -602,11 +601,7 @@ func resolveLoadEOS(dir string, w *darch.Weights) []int {
 	if strings.HasSuffix(dir, ".gguf") {
 		eosDir = filepath.Dir(dir)
 	}
-	resolved := config.ResolveEOSIDs(eosDir, &w.Cfg)
-	if raw, err := json.Marshal(resolved); err == nil {
-		w.Cfg.EOSTokenID = raw
-	}
-	return resolved
+	return giwcodec.FoldGenerationConfig(eosDir, &w.Cfg)
 }
 
 // parseQuant maps Options.Quant to the internal quantMode.

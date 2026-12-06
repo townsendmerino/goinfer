@@ -2,7 +2,9 @@ package sidecar
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"hash/crc32"
 	"io"
@@ -86,10 +88,11 @@ func TestTranscodeDir_rebuildNeverKeepsTheOldAdapterRecord(t *testing.T) {
 }
 
 // TestCacheFresh_generationConfigBesideTheGGUF: a GGUF sidecar bakes in the EOS set resolved from the
-// generation_config.json beside the GGUF, so a file added or edited after the sidecar was built makes it stale.
+// generation_config.json beside the GGUF and records that file's stamp, so a file added, edited or deleted after the
+// build makes it stale, whatever its mtime.
 func TestCacheFresh_generationConfigBesideTheGGUF(t *testing.T) {
 	dir := t.TempDir()
-	src, cache := filepath.Join(dir, "m.gguf"), filepath.Join(dir, "m.int4.v18.giw")
+	src, cache := filepath.Join(dir, "m.gguf"), filepath.Join(dir, "m.int4.v19.giw")
 	for _, p := range []string{src, cache} {
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
@@ -102,26 +105,44 @@ func TestCacheFresh_generationConfigBesideTheGGUF(t *testing.T) {
 	if err := os.Chtimes(cache, mid, mid); err != nil {
 		t.Fatal(err)
 	}
+	built := "" // the stamp the bundle's header holds
 	ops := Ops{
-		SelfCheck:     func(context.Context, string) error { return nil },
-		GGUFShards:    func(p string) ([]string, error) { return []string{p}, nil },
-		AppliedScales: func(string) ([]string, error) { return nil, nil },
+		SelfCheck:              func(context.Context, string) error { return nil },
+		GGUFShards:             func(p string) ([]string, error) { return []string{p}, nil },
+		AppliedScales:          func(string) ([]string, error) { return nil, nil },
+		BundleGenerationConfig: func(string) (string, error) { return built, nil },
 	}
 	if !CacheFresh(ops, cache, src) {
 		t.Fatal("a sidecar newer than its GGUF, with no generation_config.json beside it, is not fresh")
 	}
 	gc := filepath.Join(dir, "generation_config.json")
-	if err := os.WriteFile(gc, []byte(`{"eos_token_id":[151645,151643]}`), 0o644); err != nil {
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(gc, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(gc, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"eos_token_id":[151645,151643]}`)
+	if CacheFresh(ops, cache, src) {
+		t.Error("a generation_config.json added beside the GGUF after the build (with an older mtime) left the sidecar fresh")
+	}
+	sum := sha256.Sum256([]byte(`{"eos_token_id":[151645,151643]}`)) // the stamp is the file's hex SHA-256
+	built = hex.EncodeToString(sum[:])
+	if !CacheFresh(ops, cache, src) {
+		t.Fatal("a sidecar built with the generation_config.json beside it is not fresh")
+	}
+	write(`{"eos_token_id":[151645]}`)
+	if CacheFresh(ops, cache, src) {
+		t.Error("a generation_config.json edited under its old mtime left the sidecar fresh")
+	}
+	if err := os.Remove(gc); err != nil {
 		t.Fatal(err)
 	}
 	if CacheFresh(ops, cache, src) {
-		t.Error("generation_config.json beside the GGUF is newer than the sidecar, which baked in the old EOS set, but the sidecar is fresh")
-	}
-	if err := os.Chtimes(gc, old, old); err != nil {
-		t.Fatal(err)
-	}
-	if !CacheFresh(ops, cache, src) {
-		t.Error("a generation_config.json older than the sidecar made it stale")
+		t.Error("the generation_config.json the sidecar was built with was deleted, but the sidecar is fresh")
 	}
 }
 

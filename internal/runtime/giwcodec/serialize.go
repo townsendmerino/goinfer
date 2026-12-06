@@ -1,11 +1,15 @@
 package giwcodec
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
 	"io"
+	"os"
+	"path/filepath"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
@@ -81,8 +85,11 @@ const FormatVersion = Version
 const (
 	Magic = "GINFW"
 	// Version is the one format version this build writes and reads. A file at any other version is refused, and a
-	// sidecar is then rebuilt from its source (docs/giw-bundles.md, "One version").
-	Version = 18
+	// sidecar is then rebuilt from its source (docs/giw-bundles.md, "One version"). v19 changes no tensor layout: it
+	// rebuilds every sidecar whose resolved config or quantized tensors predate the GGUF readers' Llama 4 attention chunk,
+	// Inkling 2 EOS and Gemma 3 rope_scaling and the Qwen3.5 int4mix attention precision, and its config records the
+	// generation_config.json stamp (config.Config.GenerationConfigSHA256).
+	Version = 19
 	// EncF32 is a standalone f32 array's encoding byte, in the weight-matrix kinds' namespace (kind 1 is f32). Every
 	// tensor record starts with its encoding, and a reader refuses only an encoding it does not know (unknownEncoding).
 	EncF32 = 1
@@ -318,6 +325,60 @@ func ReadHeadReader(data []byte) (*Reader, []byte, string, error) {
 		return nil, nil, "", &SerializeError{"truncated header"}
 	}
 	return r, cfgJSON, bakedQuant, nil
+}
+
+// FoldGenerationConfig resolves cfg's EOS set against dir's generation_config.json (config.ResolveEOSIDs), writes it back into
+// cfg.EOSTokenID and records the file's stamp in cfg.GenerationConfigSHA256, which is what a .giw built from cfg keeps: a
+// load of the bundle has no directory to read the file from. It returns the resolved set.
+func FoldGenerationConfig(dir string, cfg *config.Config) []int {
+	resolved := config.ResolveEOSIDs(dir, cfg)
+	if raw, err := json.Marshal(resolved); err == nil {
+		cfg.EOSTokenID = raw
+	}
+	cfg.GenerationConfigSHA256 = GenerationConfigStamp(dir)
+	return resolved
+}
+
+// GenerationConfigStamp is the hex SHA-256 of dir's generation_config.json, or "" when there is none to read.
+func GenerationConfigStamp(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "generation_config.json"))
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// GenerationConfigStale says why a bundle whose header holds the stamp built (ReadGenerationConfigStamp) no longer
+// matches the generation_config.json in dir as it is now (GenerationConfigStamp), "" when it does: the file was
+// added, edited or deleted since the bundle's EOS set was resolved against it.
+func GenerationConfigStale(built, dir string) string {
+	switch now := GenerationConfigStamp(dir); {
+	case built == now:
+		return ""
+	case built == "":
+		return "was built without the generation_config.json now beside its source"
+	case now == "":
+		return "was built with a generation_config.json that is no longer beside its source"
+	default:
+		return "was built with another generation_config.json than the one beside its source"
+	}
+}
+
+// ReadGenerationConfigStamp reads, from a bundle's header, the stamp of the generation_config.json its config was resolved
+// against ("" for none). Only the header is read.
+func ReadGenerationConfigStamp(blob []byte) (string, error) {
+	_, cfgJSON, _, err := ReadHeadReader(blob)
+	if err != nil {
+		return "", err
+	}
+	var c struct {
+		Stamp string `json:"goinfer_generation_config_sha256"`
+	}
+	if err := json.Unmarshal(cfgJSON, &c); err != nil {
+		return "", &SerializeError{"config json: " + err.Error()}
+	}
+	return c.Stamp, nil
 }
 
 // LoadSerializedWeightsHook is LoadSerializedWeightsWithCRC with beforeWalk, when non-nil, called once the header is read
