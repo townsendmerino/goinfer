@@ -103,6 +103,9 @@ func MLXDequantNVFP4Row(words []uint32, scaleBytes []byte, in int, dst []float32
 	if len(words) != in/8 || len(scaleBytes) != in/16 {
 		return fmt.Errorf("decoder(mlx-nvfp4): %d U32 words / %d scales for row width %d", len(words), len(scaleBytes), in)
 	}
+	if len(dst) < in {
+		return fmt.Errorf("decoder(mlx-nvfp4): dst len %d < %d", len(dst), in)
+	}
 	for u, w := range words {
 		base := u * 8
 		s := FP8E4M3Table[scaleBytes[base/16]]
@@ -122,6 +125,9 @@ func MLXDequantMXFP4Row(words []uint32, scaleBytes []byte, in int, dst []float32
 	}
 	if len(words) != in/8 || len(scaleBytes) != in/32 {
 		return fmt.Errorf("decoder(mlx-mxfp4): %d U32 words / %d scales for row width %d", len(words), len(scaleBytes), in)
+	}
+	if len(dst) < in {
+		return fmt.Errorf("decoder(mlx-mxfp4): dst len %d < %d", len(dst), in)
 	}
 	for u, w := range words {
 		base := u * 8

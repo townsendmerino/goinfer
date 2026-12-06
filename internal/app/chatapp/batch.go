@@ -545,6 +545,19 @@ type batchTurn struct {
 
 // The phases below return the error a line earns, or a zero lineResult (status 0) to go on.
 
+// rawJSONNonEmptyArray reports whether raw is a non-empty JSON array (or any non-null value that is not an empty array).
+func rawJSONNonEmptyArray(raw json.RawMessage) bool {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return false
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return true
+	}
+	return len(items) > 0
+}
+
 // parse decodes the line's body, refuses what --batch cannot do by name, and reads the messages into turns.
 func (t *batchTurn) parse(bd batchDefaults, l batchio.Line) lineResult {
 	var req batchChatReq
@@ -556,7 +569,7 @@ func (t *batchTurn) parse(bd batchDefaults, l batchio.Line) lineResult {
 	}
 	// Refused by name rather than dropped: an unrecognised key is silently ignored by design, so a request for something
 	// this runner cannot do must be an error or the answer would read as if it had been done.
-	if len(req.Tools) > 0 && strings.TrimSpace(string(req.ToolChoice)) != `"none"` {
+	if rawJSONNonEmptyArray(req.Tools) && strings.TrimSpace(string(req.ToolChoice)) != `"none"` {
 		return lineErr(400, "invalid_request_error", "tools are not supported by --batch (text chat only); use goinfer-serve")
 	}
 	if req.Logprobs || req.TopLogprobs != nil {
@@ -582,7 +595,7 @@ func (t *batchTurn) parse(bd batchDefaults, l batchio.Line) lineResult {
 		case "tool":
 			return lineErr(400, "invalid_request_error", "tool messages are not supported by --batch; use goinfer-serve")
 		case "assistant":
-			if len(m.ToolCalls) > 0 && string(m.ToolCalls) != "null" {
+			if rawJSONNonEmptyArray(m.ToolCalls) {
 				return lineErr(400, "invalid_request_error", "assistant tool_calls are not supported by --batch; use goinfer-serve")
 			}
 			r := m.ReasoningContent

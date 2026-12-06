@@ -203,6 +203,7 @@ func New(ctx context.Context, o Options) (*Session, error) {
 		}
 		if vdir != "" {
 			if err := s.loadVision(vdir); err != nil {
+				s.Close()
 				return nil, err
 			}
 		}
@@ -210,20 +211,23 @@ func New(ctx context.Context, o Options) (*Session, error) {
 
 	kc, err := dialKen(ctx, o.KenBin, o.KenTopK)
 	if err != nil {
+		s.Close()
 		return nil, fmt.Errorf("start ken MCP server %q: %w", o.KenBin, err)
 	}
 	s.ken = kc
 	return s, nil
 }
 
-// Close shuts down the ken subprocess and releases the vision encoder (GPU
-// buffers, when a resident backend is attached).
+// Close shuts down the ken subprocess and releases the vision encoder and model resources.
 func (s *Session) Close() {
 	if s.ken != nil {
 		s.ken.close()
 	}
 	if s.venc != nil {
 		s.venc.Close()
+	}
+	if s.model != nil {
+		_ = s.model.Close()
 	}
 }
 
@@ -299,10 +303,12 @@ func (s *Session) loadVision(dir string) error {
 	}
 	proj, err := multimodal.LoadProjector(dir)
 	if err != nil {
+		enc.Close()
 		return fmt.Errorf("load vision projector (%s): %w", dir, err)
 	}
 	id, ok := s.tk.TokenID(multimodal.ImageSoftToken)
 	if !ok {
+		enc.Close()
 		return fmt.Errorf("vision: tokenizer has no %q token", multimodal.ImageSoftToken)
 	}
 	s.venc, s.vproj, s.vimgTok = enc, proj, id

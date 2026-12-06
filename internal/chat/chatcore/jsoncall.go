@@ -165,9 +165,12 @@ func TypedParam(val, typ string) []byte {
 	case "string":
 		return asString()
 	case "integer", "number":
+		if t == "null" {
+			return []byte("null")
+		}
 		if json.Valid([]byte(t)) {
 			var n json.Number
-			if json.Unmarshal([]byte(t), &n) == nil {
+			if json.Unmarshal([]byte(t), &n) == nil && n != "" {
 				return []byte(n.String())
 			}
 		}

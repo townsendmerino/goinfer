@@ -236,7 +236,7 @@ func (s *Sampler) Sample(logits []float32) (int, error) {
 // reads logits must be reflected in both, so a fast path can never silently diverge. They are separate predicates,
 // not one widened one, so call sites choose which notion of "deterministic" they need (see GreedyEquivalent).
 func (s *Sampler) ArgmaxEquivalent() bool {
-	return s.p.Temperature <= 0 && len(s.p.LogitBias) == 0 && !s.penaltiesActive() && !s.p.Logprobs
+	return s.p.Temperature <= 0 && len(s.p.LogitBias) == 0 && !s.penaltiesConfigured() && !s.p.Logprobs
 }
 
 // GreedyEquivalent reports whether this sampler's pick is deterministically the argmax token even though a
