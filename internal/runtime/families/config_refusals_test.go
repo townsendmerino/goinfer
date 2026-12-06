@@ -5,10 +5,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 // A negative dimension means nothing, and validateResolved does not check every width, so ValidateConfigBounds refuses
@@ -179,5 +181,109 @@ func llama4TestConfig() *Config {
 		NumLocalExperts: 4, NumExpertsPerTok: 1, MoeLayers: []int{1, 3}, NoRopeLayers: []int{1, 1, 0, 1},
 		UseQKNorm: true, AttnTemperatureTuning: true, FloorScale: 4, AttnScaleL4: 0.1,
 		RopeParameters: json.RawMessage(`{"rope_theta":10000.0,"rope_type":"default"}`),
+	}
+}
+
+// qwen3 dense honours rope_scaling as qwen3_moe does: a YaRN block reaches the descriptor, and an unknown type is refused
+// rather than run as plain RoPE.
+func TestQwen3_ropeScalingIsHonoured(t *testing.T) {
+	cfg := validLlamaConfig()
+	cfg.ModelType, cfg.HeadDim = "qwen3", 4
+	cfg.RopeScaling = json.RawMessage(`{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768}`)
+	a, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if a.RoPEScaling == nil || a.RoPEScaling.Factor != 4 {
+		t.Errorf("RoPEScaling = %+v, want YaRN factor 4", a.RoPEScaling)
+	}
+	cfg = validLlamaConfig()
+	cfg.ModelType, cfg.HeadDim = "qwen3", 4
+	cfg.RopeScaling = json.RawMessage(`{"rope_type":"no-such-type","factor":4.0}`)
+	if _, _, err := Resolve(cfg); err == nil {
+		t.Error("an unknown rope_scaling type resolved without error")
+	}
+}
+
+// A qwen3 config without rope_scaling, as Qwen3's released configs ship, resolves to plain RoPE exactly as before. No
+// dense qwen3 config is committed, so this resolves the committed Qwen3-ASR fixture's text_config, a model_type "qwen3"
+// config with no rope_scaling, as qwen3.
+func TestQwen3_noRopeScalingIsPlainRoPE(t *testing.T) {
+	raw, err := os.ReadFile("../../../testdata/qwen3asr-tiny/config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var outer struct {
+		Thinker struct {
+			Text json.RawMessage `json:"text_config"`
+		} `json:"thinker_config"`
+	}
+	if err := json.Unmarshal(raw, &outer); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), outer.Thinker.Text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(os.DirFS(dir), "config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ModelType != "qwen3" || len(cfg.RopeScaling) != 0 {
+		t.Fatalf("fixture text_config: model_type %q, rope_scaling %s; want qwen3 with none", cfg.ModelType, cfg.RopeScaling)
+	}
+	a, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if a.RoPEScaling != nil || a.RoPEScalingLocal != nil {
+		t.Errorf("no rope_scaling resolved to scaling %+v / %+v", a.RoPEScaling, a.RoPEScalingLocal)
+	}
+	plain := rope.ComputeInvFreq(a.RoPEGlobalBase, a.HeadDim, nil)
+	if !slices.Equal(a.RoPEInvFreq(0), plain) {
+		t.Error("the inverse frequencies differ from plain RoPE at the config's base")
+	}
+}
+
+// Resolve's FinalizeRoPE allocates an inverse-frequency table from the head dimension before validateResolved runs, so
+// every per-head width a config states is bounded first: head_dim 2^40 would otherwise be a fatal 4 TiB allocation.
+func TestValidateConfigBounds_headDimsAreBounded(t *testing.T) {
+	for name, mutate := range map[string]func(*Config){
+		"head_dim":              func(c *Config) { c.HeadDim = 1 << 40 },
+		"global_head_dim":       func(c *Config) { c.GlobalHeadDim = maxHeadDim + 1 },
+		"qk_rope_head_dim":      func(c *Config) { c.QKRopeHeadDim = 1 << 40 },
+		"qk_nope_head_dim":      func(c *Config) { c.QKNopeHeadDim = 1 << 20 },
+		"v_head_dim":            func(c *Config) { c.VHeadDim = 1 << 20 },
+		"attention_head_dim":    func(c *Config) { c.AttentionHeadDim = 1 << 20 },
+		"mamba_head_dim":        func(c *Config) { c.MambaHeadDim = 1 << 20 },
+		"linear_key_head_dim":   func(c *Config) { c.LinearKeyHeadDim = 1 << 20 },
+		"linear_value_head_dim": func(c *Config) { c.LinearValueHeadDim = 1 << 20 },
+	} {
+		cfg := validLlamaConfig()
+		mutate(cfg)
+		if err := ValidateConfigBounds(cfg); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: got %v, want a refusal naming it", name, err)
+		}
+	}
+	// The ceiling itself, and the largest real value (Gemma 4's global head_dim), pass.
+	cfg := validLlamaConfig()
+	cfg.HeadDim, cfg.GlobalHeadDim = maxHeadDim, 512
+	if err := ValidateConfigBounds(cfg); err != nil {
+		t.Errorf("head_dim %d and global_head_dim 512 are refused: %v", maxHeadDim, err)
+	}
+}
+
+// A Gemma 4 per_layer_config head_dim override with no global_head_dim beside it resolves after ValidateConfigBounds, so
+// the adapter bounds it too.
+func TestGemma4_perLayerGlobalHeadDimIsBounded(t *testing.T) {
+	cfg := &Config{
+		ModelType: "gemma4", HiddenDim: 64, NumLayers: 2, NumHeads: 8, NumKVHeads: 2, HeadDim: 8,
+		NumGlobalKVHeads: 2, IntermediateDim: 128, VocabSize: 256, RMSNormEps: 1e-6,
+		RoPELocalBase: 10000, RoPEGlobalBase: 1000000, SlidingWindow: 8,
+		LayerTypes:     []string{"sliding_attention", "full_attention"},
+		PerLayerConfig: json.RawMessage(`{"1":{"head_dim":1099511627776}}`),
+	}
+	if _, _, err := Resolve(cfg); err == nil || !strings.Contains(err.Error(), "ceiling") {
+		t.Errorf("per_layer_config head_dim 2^40: got %v, want a refusal at the ceiling", err)
 	}
 }
