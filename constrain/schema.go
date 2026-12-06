@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"unicode/utf8"
 )
 
 // JSON Schema → Grammar. JSONSchema compiles a (subset of) JSON Schema into the
@@ -527,7 +528,31 @@ func encodeLiteral(v any) ([]byte, error) {
 		return nil, fmt.Errorf("constrain: encode enum/const literal: %w", err)
 	}
 	// Encode appends a newline; the literal must be the exact bytes and nothing more.
-	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+	return unescapeLineSeparators(bytes.TrimSuffix(buf.Bytes(), []byte("\n"))), nil
+}
+
+// unescapeLineSeparators turns the \u2028 and \u2029 escapes encoding/json always writes back into the characters,
+// for the same reason the encoder above does not HTML-escape: the grammar would otherwise mask the character's natural
+// spelling. It walks escapes pairwise, so an escaped backslash followed by the text u2028 is left alone.
+func unescapeLineSeparators(b []byte) []byte {
+	if !bytes.Contains(b, []byte(`\u202`)) {
+		return b
+	}
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' || i+1 >= len(b) {
+			out = append(out, b[i])
+			continue
+		}
+		if i+5 < len(b) && b[i+1] == 'u' && string(b[i+2:i+5]) == "202" && (b[i+5] == '8' || b[i+5] == '9') {
+			out = utf8.AppendRune(out, rune(0x2028+int(b[i+5]-'8')))
+			i += 5
+			continue
+		}
+		out = append(out, b[i], b[i+1])
+		i++
+	}
+	return out
 }
 
 // nonNegativeKeyword reads `minimum`, which is supported for the value 0 ONLY: the grammar can
