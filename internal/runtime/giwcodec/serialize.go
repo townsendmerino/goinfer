@@ -81,8 +81,11 @@ const FormatVersion = Version
 const (
 	Magic = "GINFW"
 	// Version is the one format version this build writes and reads. A file at any other version is refused, and a
-	// sidecar is then rebuilt from its source (docs/giw-bundles.md, "One version").
-	Version = 18
+	// sidecar is then rebuilt from its source (docs/giw-bundles.md, "One version"). v19 changes no tensor layout: it
+	// rebuilds every sidecar whose resolved config or quantized tensors predate the GGUF readers' Llama 4 attention chunk,
+	// Inkling 2 EOS and Gemma 3 rope_scaling and the Qwen3.5 int4mix attention precision, and its config records the
+	// generation_config.json stamp (config.Config.GenerationConfigSHA256).
+	Version = 19
 	// EncF32 is a standalone f32 array's encoding byte, in the weight-matrix kinds' namespace (kind 1 is f32). Every
 	// tensor record starts with its encoding, and a reader refuses only an encoding it does not know (unknownEncoding).
 	EncF32 = 1
