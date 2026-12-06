@@ -3,6 +3,7 @@ package gemma4tools
 import (
 	"encoding/json"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -467,10 +468,22 @@ func parseValue(val string) any {
 		}
 		return arr
 	}
-	if f, err := strconv.ParseFloat(val, 64); err == nil {
-		return f
+	return bareScalar(val)
+}
+
+// bareScalar reads an unquoted scalar. A finite number keeps its text when it is a JSON number literal (json.Number), so
+// an integer past 2^53 keeps its digits; another spelling ParseFloat reads ("007", "+5", ".5") becomes that float. Anything
+// else stays a string, "inf" and "nan" included: JSON cannot hold them, and as numbers they made the whole body fail to
+// marshal.
+func bareScalar(val string) any {
+	f, err := strconv.ParseFloat(val, 64)
+	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+		return val
 	}
-	return val
+	if json.Valid([]byte(val)) { // a string ParseFloat reads that is also valid JSON is a JSON number literal
+		return json.Number(val)
+	}
+	return f
 }
 
 func splitPairs(body string) []string {
