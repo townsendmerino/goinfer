@@ -46,8 +46,8 @@ type Listing struct {
 }
 
 // versionedSidecar matches a sidecar's versioned name, "<base>.<quant>[.e4h][.ple4].<target>.v<N>.giw" (decoder's
-// streamCachePath). A transcode's temp file ends ".v<N>.tmp.giw" and a moved-aside one carries ".replaced-" after
-// ".giw", so neither matches: a transcode in progress is never touched.
+// streamCachePath). A transcode's temp file ends ".tmp.giw" and a moved-aside one carries ".replaced-" after ".giw", so
+// neither matches: a transcode in progress is never touched.
 var versionedSidecar = regexp.MustCompile(`\.v(\d+)\.giw$`)
 
 // StaleSidecars lists the versioned .giw sidecars under root older than current (decoder.GIWFormatVersion). A sidecar at

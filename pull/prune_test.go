@@ -65,6 +65,7 @@ func pruneFixture(t *testing.T, root string) (stale, kept []string) {
 		write("o/r/m-Q4_K_M.int4.cpu.v18.giw", 41),             // a newer build's
 		write("o/r/m-Q4_K_M.int4.cpu.giw", 39),                 // a legacy unversioned name, which an older build still reads
 		write("o/r/m-Q4_K_M.int4.cpu.v16.tmp.giw", 5),          // a transcode in progress
+		write("o/r/m-Q4_K_M.int4.cpu.v16.4242-1.tmp.giw", 5),   // a transcode in progress, by its unique name
 		write("o/r/m-Q4_K_M.int4.cpu.v15.giw.replaced-1-2", 5), // moved aside by a publish
 		write("o/ckpt.int8.canonical.v17.giw", 30),             // a checkpoint directory's sidecar, current
 	}

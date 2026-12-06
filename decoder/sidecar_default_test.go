@@ -139,9 +139,8 @@ func TestEnsureCachedGIW_refusesOnInsufficientDisk(t *testing.T) {
 	if _, statErr := os.Stat(cache); statErr == nil {
 		t.Error("a disk-space refusal must not leave a half-written sidecar (or any sidecar) behind")
 	}
-	tmp := strings.TrimSuffix(cache, ".giw") + ".tmp.giw"
-	if _, statErr := os.Stat(tmp); statErr == nil {
-		t.Error("a disk-space refusal must not leave a .tmp.giw behind either — it must refuse BEFORE TranscodeGIW starts")
+	if tmps, _ := filepath.Glob(strings.TrimSuffix(cache, ".giw") + "*.tmp.giw"); len(tmps) != 0 {
+		t.Errorf("a disk-space refusal left %v behind: it must refuse BEFORE TranscodeGIW starts", tmps)
 	}
 }
 

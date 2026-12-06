@@ -7,12 +7,16 @@ package sidecar
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/townsendmerino/aikit/embed"
@@ -125,7 +129,8 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 	// The temp name MUST still end in ".giw": selfCheck calls Load(tmp, ...), whose only entry to
 	// the bundle loader is strings.HasSuffix(dir, ".giw"). A plain `out + ".tmp"` fails selfCheck for every
 	// GGUF TranscodeGIW.
-	tmp := strings.TrimSuffix(out, ".giw") + ".tmp.giw"
+	SweepTempGIW(ops, out)
+	tmp := TempGIWPath(out)
 	t0 := time.Now()
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -147,7 +152,7 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 	// 3) Verify the bundle loads through the real (mmap) load path: it deserializes and its shapes validate. Whether
 	// that load recomputes the whole-file CRC is markWritten's rule. On the TEMP file, so a bundle that fails it never
 	// becomes the sidecar even for an instant.
-	MarkWritten(tmp, in, ops.HostRAM, ops.MarkGIWWritten)
+	MarkWritten(ops, tmp, in)
 	if hooks := TestHooksOf(ctx); hooks.AfterWrite != nil {
 		hooks.AfterWrite(tmp)
 	}
@@ -157,12 +162,16 @@ func TranscodeTimed(ops Ops, ctx context.Context, in, out, quant string, embedIn
 		return ph, fmt.Errorf("self-check: %w", err)
 	}
 	ph.SelfCheck = time.Since(t1)
+	// A plain bundle carries no adapter, whatever an earlier build at this path did: the record goes before the publish.
+	if err := removeLoraRecord(out); err != nil {
+		RemoveTempGIW(ops, tmp)
+		return ph, err
+	}
 	if err := PublishGIW(ops, tmp, out); err != nil {
 		RemoveTempGIW(ops, tmp)
 		return ph, fmt.Errorf("publish %s: %w", out, err)
 	}
 	CarryVerifiedMarker(ops, tmp, out)
-	_ = os.Remove(LoraSidecar(out)) // a plain bundle carries no adapter, whatever an earlier build at this path did
 	if err := writeScalesMarker(ops, in, out); err != nil {
 		return ph, err
 	}
@@ -205,7 +214,8 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 	// TEMP + RENAME, for the reason given in TranscodeGIW (the temp name must end in ".giw" too). This
 	// path is the most exposed to an interrupted write, since the resident fallback holds the whole
 	// quantized model in RAM while writing.
-	tmp := strings.TrimSuffix(out, ".giw") + ".tmp.giw"
+	SweepTempGIW(ops, out)
+	tmp := TempGIWPath(out)
 	t0 := time.Now()
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -237,7 +247,7 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 		return ph, fmt.Errorf("write bundle: %w", werr)
 	}
 	ph.Stream = time.Since(t0)
-	MarkWritten(tmp, dir, ops.HostRAM, ops.MarkGIWWritten)
+	MarkWritten(ops, tmp, dir)
 	if hooks := TestHooksOf(ctx); hooks.AfterWrite != nil {
 		hooks.AfterWrite(tmp)
 	}
@@ -247,17 +257,22 @@ func TranscodeDir(ops Ops, ctx context.Context, dir, lora, out, quant string, em
 		return ph, fmt.Errorf("self-check: %w", err)
 	}
 	ph.SelfCheck = time.Since(t1)
+	// The adapter record at out names the bundle there now, so it is removed before the new bundle is published and the
+	// new one written after: a bundle never sits beside a record it was not built with. A failure or crash in between
+	// leaves a bundle with no record, which a head refuses (AdapterLoRA) rather than trusts.
+	if err := removeLoraRecord(out); err != nil {
+		RemoveTempGIW(ops, tmp)
+		return ph, err
+	}
 	if err := PublishGIW(ops, tmp, out); err != nil {
 		RemoveTempGIW(ops, tmp)
 		return ph, fmt.Errorf("publish %s: %w", out, err)
 	}
 	CarryVerifiedMarker(ops, tmp, out)
-	// The sidecar is published after the bundle, so a bundle never claims an adapter it was not built with; a crash in
-	// between leaves a bundle without its sidecar, which a head refuses (GIWAdapterLoRA) rather than trusts.
-	if side == nil {
-		_ = os.Remove(LoraSidecar(out))
-	} else if err := os.WriteFile(LoraSidecar(out), side, 0o644); err != nil {
-		return ph, fmt.Errorf("write %s: %w", LoraSidecar(out), err)
+	if side != nil {
+		if err := writeLoraRecord(out, side); err != nil {
+			return ph, err
+		}
 	}
 	return ph, nil
 }
@@ -592,10 +607,19 @@ func CacheNewer(ops Ops, cache, src string) bool {
 
 // sourceFiles is what a sidecar's freshness is judged against: every shard of a split GGUF, a single file itself, or
 // every regular file at the top of a safetensors directory. A directory's own mtime moves only when an entry is
-// added, removed or renamed, so a safetensors file rewritten in place would leave a stale sidecar judged fresh.
+// added, removed or renamed, so a safetensors file rewritten in place would leave a stale sidecar judged fresh. A GGUF's
+// set includes the generation_config.json beside it when there is one: the bundle bakes in the EOS set resolved from it,
+// and a load of the bundle does not resolve it again.
 func sourceFiles(ops Ops, src string) ([]string, error) {
 	if !IsDir(src) {
-		return ops.GGUFShards(src)
+		shards, err := ops.GGUFShards(src)
+		if err != nil {
+			return nil, err
+		}
+		if gc := filepath.Join(filepath.Dir(src), "generation_config.json"); fileExists(gc) {
+			shards = append(shards, gc)
+		}
+		return shards, nil
 	}
 	ents, err := os.ReadDir(src)
 	if err != nil {
@@ -623,6 +647,79 @@ func sidecarQuantLabel(q string) string {
 		return "f32"
 	}
 	return q
+}
+
+// tempSeq numbers this process's temp bundles, so two builds in one process never share a name either.
+var tempSeq atomic.Int64
+
+// tempInfix marks a temp bundle: TempGIWPath's name is <out without .giw>.<pid>-<seq>.tmp.giw.
+const tempInfix = ".tmp.giw"
+
+// TempGIWPath is a temp name for a build of out that no other build shares, this process's or another's: a shared
+// name let one build truncate the file another was writing and the other then write into a published bundle. It ends
+// in ".giw" because the self-check loads it through the bundle loader, which keys on that suffix.
+func TempGIWPath(out string) string {
+	return fmt.Sprintf("%s.%d-%d%s", strings.TrimSuffix(out, ".giw"), os.Getpid(), tempSeq.Add(1), tempInfix)
+}
+
+// SweepTempGIW removes the temp bundles of out that no running process is writing: those whose name carries the pid of
+// a process that has exited, and the fixed-name temp an earlier version wrote. A killed build leaves its temp behind,
+// and a unique name is not overwritten by the next build.
+func SweepTempGIW(ops Ops, out string) {
+	dir, stem := filepath.Dir(out), filepath.Base(strings.TrimSuffix(out, ".giw"))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if name != stem+tempInfix && !orphanedTemp(name, stem) {
+			continue
+		}
+		RemoveTempGIW(ops, filepath.Join(dir, name))
+	}
+}
+
+// orphanedTemp reports whether name is a TempGIWPath name of stem whose process has exited.
+func orphanedTemp(name, stem string) bool {
+	mid, ok := strings.CutPrefix(name, stem+".")
+	if !ok {
+		return false
+	}
+	if mid, ok = strings.CutSuffix(mid, tempInfix); !ok {
+		return false
+	}
+	pidStr, seq, ok := strings.Cut(mid, "-")
+	if !ok {
+		return false
+	}
+	pid, err := strconv.Atoi(pidStr)
+	if _, serr := strconv.Atoi(seq); err != nil || serr != nil {
+		return false
+	}
+	return !processRunning(pid)
+}
+
+// processRunning reports whether pid names a running process. An error other than "finished" (a process of another
+// user) counts as running, so a temp is never removed from under a live build.
+func processRunning(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	defer p.Release()
+	if runtime.GOOS == "windows" {
+		return true // FindProcess opens a handle, and fails, only for a live process
+	}
+	return !errors.Is(p.Signal(syscall.Signal(0)), os.ErrProcessDone)
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // RemoveTempGIW deletes a temp bundle and its verified-marker.
