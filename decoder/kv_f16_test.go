@@ -314,6 +314,14 @@ func TestKVF16_F5LibraryDefaultIsF32(t *testing.T) {
 	if c := m.NewCache(8); c.c.Quant != kvqF32 || m.CPUKVPrecision() != "f32" {
 		t.Errorf("zero options built a %d cache (CPUKVPrecision %q), want f32", c.c.Quant, m.CPUKVPrecision())
 	}
+	mAuto, err := Load(filepath.Join("..", "testdata", "llama-tiny"), Options{Backend: "cpu", KVQuant: "auto"})
+	if err != nil {
+		t.Fatalf("Load KVQuant=auto: %v", err)
+	}
+	t.Cleanup(func() { _ = mAuto.Close() })
+	if c := mAuto.NewCache(8); c.c.Quant != kvqF16 || mAuto.CPUKVPrecision() != "f16" {
+		t.Errorf("KVQuant=auto built a %d cache (CPUKVPrecision %q), want f16", c.c.Quant, mAuto.CPUKVPrecision())
+	}
 }
 
 // TestKVF16_decodeReadsInPlace holds single-token decode over an f16 cache, whose global layers' rows the f16 acc64 kernels read in

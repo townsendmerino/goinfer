@@ -33,7 +33,7 @@ func gpuKVRequested(o Options) string {
 }
 
 // cpuKVRequested is the request for the CPU (host) cache: Options.KVQuant, which serve and goinfer-chat set from --kv (loadflags.CPUKV),
-// "auto" when unset.
+// "auto" when unset (for reports and refusal messages; ResolveKV reads opts.KVQuant directly so empty keeps the f32 library default).
 func cpuKVRequested(o Options) string {
 	if o.KVQuant == "" {
 		return kvPrecAuto
@@ -55,7 +55,7 @@ func ResolveKV(backend string, arch *darch.Architecture, opts Options) (delivere
 	if backend != "" && backend != "cpu" {
 		o.Backend = backend
 	}
-	q := mem.KVQuery{Backend: backend, Request: gpuKVRequested(opts), CPURequest: cpuKVRequested(opts),
+	q := mem.KVQuery{Backend: backend, Request: gpuKVRequested(opts), CPURequest: opts.KVQuant,
 		Drafter: o.Drafter, HasArch: arch != nil}
 	if arch != nil {
 		q.NoKV, q.MLA, q.OwnLoop = arch.KeepsNoKV(), arch.MLA != nil, arch.OwnLoopFamily()

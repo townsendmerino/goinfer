@@ -273,9 +273,9 @@ func (o Options) Validate() error {
 		return fmt.Errorf("decoder: invalid -kv %q (auto | f32 | f16 | i8)", o.KVPrecision)
 	}
 	switch o.KVQuant {
-	case "", "f32", "f16", "i8":
+	case "", "auto", "f32", "f16", "i8":
 	default:
-		return fmt.Errorf("decoder: invalid -kv-quant %q (f32 | f16 | i8)", o.KVQuant)
+		return fmt.Errorf("decoder: invalid -kv-quant %q (auto | f32 | f16 | i8)", o.KVQuant)
 	}
 	return nil
 }
