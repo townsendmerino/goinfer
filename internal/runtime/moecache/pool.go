@@ -47,7 +47,8 @@ type BatchClaim struct {
 
 // ClaimBatch resolves slots for ids sequentially against slotExpert, where, and lru, deduplicating repeated expert IDs
 // within the batch and updating slotExpert and evicted entries in where immediately while leaving newly missed experts
-// out of where until the caller finishes staging their bytes. Panics if distinct misses exceed len(slotExpert).
+// out of where until the caller finishes staging their bytes. Panics if the batch's distinct experts, hits and misses
+// together, exceed len(slotExpert): a miss would then evict a slot an earlier id of the same batch resolved to.
 func ClaimBatch(ids []int, slotExpert []int, where map[int]int, lru []int) (BatchClaim, []int) {
 	res := BatchClaim{Slots: make([]int, len(ids))}
 	seen := make(map[int]int, len(ids))
@@ -60,6 +61,7 @@ func ClaimBatch(ids []int, slotExpert []int, where map[int]int, lru []int) (Batc
 		}
 		if s, ok := where[e]; ok {
 			res.Hits++
+			claimed[s] = true
 			lru = TouchSlot(lru, s)
 			res.Slots[i] = s
 			seen[e] = s
