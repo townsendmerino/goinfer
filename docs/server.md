@@ -442,7 +442,8 @@ accepted in the Responses shape (`{"type":"function","name":…,"parameters":…
 Codex's apply_patch, `web_search`, `tool_search`, `namespace`) are left out of the prompt and named in the
 `X-Goinfer-Tools-Dropped` response header; `/v1/chat/completions` does the same. `store` +
 `previous_response_id` continue a conversation from an in-memory ring — by
-construction a prompt-prefix extension, so it rides the warm-KV cache below.
+construction a prompt-prefix extension, so it rides the warm-KV cache below. As in OpenAI's API, `instructions` apply
+to the request that sends them: a continuation is prompted with its own `instructions`, never the earlier response's.
 A request with no `max_output_tokens` may write up to a quarter of the context window, at least 1,024 tokens and at
 most 8,192: the output limit `connect` gives an agent. Codex sends no cap of its own. The other routes default to 512.
 
@@ -987,7 +988,9 @@ to ignore.**
   `include: ["reasoning.encrypted_content"]`, as Codex does; without that, or when the client drops reasoning items, a
   reply's ids do not ride back. Streamed, the reasoning item closes when the answer starts, so a streamed answer's item
   carries the ids up to the end of the reasoning block only; a call is emitted after the turn ends, so the item before it
-  carries the whole turn.
+  carries the whole turn. A streamed reply with no reasoning and no call gets no carrier-only item: its message opens at the
+  first token, before the turn's ids are complete, and the carrier only ever comes first, so that turn re-tokenizes from its
+  text when echoed.
   When the turn is echoed back, its ids are used **only** if the blob verifies (this server's key id and MAC, this model,
   this namespace) and the ids decode exactly to the turn's text as the template renders it, special tokens on the
   template's special tokens, or differ from it only in formatting the template writes itself: newlines next to the
