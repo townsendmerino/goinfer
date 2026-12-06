@@ -341,7 +341,10 @@ func (b *TokenCoalescer) Forward(q *BatchReq) error {
 	q.at = time.Now()
 	b.pending = append(b.pending, q)
 	b.cond.Broadcast()
-	b.serveLocked(func() bool { return q.done })
+	b.serveLocked(func() bool { return q.done }, func() {
+		b.pending = slices.DeleteFunc(b.pending, func(r *BatchReq) bool { return r == q })
+		q.done = true
+	})
 	b.mu.Unlock()
 	return q.Err
 }
@@ -355,14 +358,19 @@ func (b *TokenCoalescer) RideChunk(c *ChunkReq) error {
 	c.at = time.Now()
 	b.chunks = append(b.chunks, c)
 	b.cond.Broadcast()
-	b.serveLocked(func() bool { return c.done })
+	b.serveLocked(func() bool { return c.done }, func() {
+		b.chunks = slices.DeleteFunc(b.chunks, func(r *ChunkReq) bool { return r == c })
+		c.done = true
+	})
 	b.mu.Unlock()
 	return c.Err
 }
 
 // serveLocked waits until done reports true, starting a run whenever one can start: whichever waiter finds the resident
-// free runs the pending tokens, and the oldest pending chunk with them, for everyone. b.mu is held.
-func (b *TokenCoalescer) serveLocked(done func() bool) {
+// free runs the pending tokens, and the oldest pending chunk with them, for everyone. b.mu is held. leave withdraws the
+// caller's own submission: a run's bug panic unwinds the waiter that executed it, which need not be in that run (more may
+// be pending than Hi), and a submission left queued would be served later for a generation that has gone.
+func (b *TokenCoalescer) serveLocked(done func() bool, leave func()) {
 	for !done() {
 		if !b.busy && b.exclWaiting == 0 && (len(b.pending) > 0 || len(b.chunks) > 0) {
 			// The straggler window opens when a run could start: at the oldest submission or when the resident came free,
@@ -416,8 +424,9 @@ func (b *TokenCoalescer) serveLocked(done func() bool) {
 				b.cond.Broadcast()
 				if bug != nil {
 					// A programming bug crashes loudly, as runGen's recover lets it (mem.RepanicBug), but only after busy is clear,
-					// the run's waiters are failed and b.mu is released: a caller up the stack that recovers it (net/http does)
-					// must not inherit a held lock or a resident marked busy forever.
+					// the run's waiters are failed, this waiter's own submission is withdrawn and b.mu is released: a caller up
+					// the stack that recovers it (net/http does) must not inherit a held lock or a resident marked busy forever.
+					leave()
 					b.mu.Unlock()
 					panic(bug)
 				}
