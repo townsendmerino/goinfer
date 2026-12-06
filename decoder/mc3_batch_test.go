@@ -715,3 +715,180 @@ func TestMC3_batchGreedyDrawAsksForTheID(t *testing.T) {
 	}
 	t.Logf("batched steps %d, Greedy draws %d", rf.steps, rf.greedyDraws)
 }
+
+// argmaxMC3 is an mc3Fake that also answers the argmax-only verify (SeedArgmaxAvailable, LastNArgmaxAvailable), as a CUDA
+// resident does, and counts those calls.
+type argmaxMC3 struct {
+	*mc3Fake
+	argmaxCalls atomic.Int32
+}
+
+func (f *argmaxMC3) ResidentSubsystems() ResidentSubsystems { return selfSubsystems(f) }
+func (f *argmaxMC3) SeedArgmaxAvailable() bool              { return true }
+func (f *argmaxMC3) LastNArgmaxAvailable() bool             { return true }
+func (f *argmaxMC3) PrefillSeedArgmax(embs [][]float32, pos int) (int, error) {
+	ids, err := f.PrefillLastNArgmax(embs, pos)
+	if err != nil {
+		return 0, err
+	}
+	return ids[len(ids)-1], nil
+}
+func (f *argmaxMC3) PrefillLastNArgmax(embs [][]float32, pos int) ([]int, error) {
+	f.argmaxCalls.Add(1)
+	rows, err := f.mc3Fake.ForwardN(embs, pos)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int, len(rows))
+	for i, r := range rows {
+		ids[i] = sampling.Argmax(r)
+	}
+	return ids, nil
+}
+
+type argmaxMC3Backend struct {
+	Backend
+	rf    *argmaxMC3
+	slots int
+}
+
+func (b *argmaxMC3Backend) BuildResident(m *Model) (ResidentForward, bool, error) {
+	_, _, _, _, _, _, vocab := m.Dims()
+	b.rf = &argmaxMC3{mc3Fake: newMC3Fake(vocab, b.slots)}
+	return b.rf, true, nil
+}
+func (b *argmaxMC3Backend) Close() error { return nil }
+
+var argmaxMC3Backends atomic.Int32
+
+// TestMC3_adaptiveSpecFallbackVerifiesOnTheCPU: an adaptive n-gram speculative generation that cannot claim the resident
+// (another holder has it) runs on the CPU. It must then verify on its CPU cache too, never on the resident it did not claim:
+// the argmax-only verify there reads and writes whatever slot is bound, which holds another request's sequence.
+func TestMC3_adaptiveSpecFallbackVerifiesOnTheCPU(t *testing.T) {
+	prompt := []int{1, 2, 3, 4, 5, 6}
+	const maxTok = 16
+
+	ref, err := Load(tinyFixture(t), Options{})
+	if err != nil {
+		t.Fatalf("Load on the CPU: %v", err)
+	}
+	t.Cleanup(func() { _ = ref.Close() })
+	want := specAdaptiveTurn(t, ref, prompt, maxTok).ids
+
+	be := &argmaxMC3Backend{slots: 2}
+	name := fmt.Sprintf("fake-argmax-mc3-%d", argmaxMC3Backends.Add(1))
+	RegisterBackend(name, func() (Backend, error) {
+		cpu, err := NewBackend("cpu")
+		if err != nil {
+			return nil, err
+		}
+		be.Backend = cpu
+		return be, nil
+	})
+	m, err := Load(tinyFixture(t), Options{Backend: name})
+	if err != nil {
+		t.Fatalf("Load with the fake: %v", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	if !m.ResidentActive() {
+		t.Skip("fixture is not resident-eligible")
+	}
+	if got := m.EnableResidentConcurrency(2); got != 2 {
+		t.Fatalf("EnableResidentConcurrency(2) = %d", got)
+	}
+	m.SetSpecAdaptive(true)
+	atomic.StoreInt32(&m.resBusy, 1) // another generation holds the resident exclusively
+	got := specAdaptiveTurn(t, m, prompt, maxTok).ids
+	atomic.StoreInt32(&m.resBusy, 0)
+
+	if n := be.rf.argmaxCalls.Load(); n != 0 {
+		t.Errorf("the generation fell back to the CPU but verified %d times on the resident it never claimed", n)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("fallback ids %v, want the CPU path's %v", got, want)
+	}
+}
+
+// sharedBufMC3 is an mc3Fake whose Forward and PrefillLast return the resident's one host logits buffer, rewritten by every
+// call, as CUDA's do.
+type sharedBufMC3 struct {
+	*mc3Fake
+	buf []float32
+}
+
+func (f *sharedBufMC3) ResidentSubsystems() ResidentSubsystems { return selfSubsystems(f) }
+func (f *sharedBufMC3) Forward(emb []float32, pos int) ([]float32, error) {
+	l, err := f.mc3Fake.Forward(emb, pos)
+	if err != nil {
+		return nil, err
+	}
+	f.buf = append(f.buf[:0], l...)
+	return f.buf, nil
+}
+func (f *sharedBufMC3) PrefillLast(ctx context.Context, embs [][]float32, pos int) ([]float32, error) {
+	l, err := f.mc3Fake.PrefillLast(ctx, embs, pos)
+	if err != nil {
+		return nil, err
+	}
+	f.buf = append(f.buf[:0], l...)
+	return f.buf, nil
+}
+
+type sharedBufMC3Backend struct {
+	Backend
+	rf    *sharedBufMC3
+	slots int
+}
+
+func (b *sharedBufMC3Backend) BuildResident(m *Model) (ResidentForward, bool, error) {
+	_, _, _, _, _, _, vocab := m.Dims()
+	b.rf = &sharedBufMC3{mc3Fake: newMC3Fake(vocab, b.slots)}
+	b.rf.lo = 3 // a run of two tokens is served solo, one Forward after the other, by one goroutine
+	return b.rf, true, nil
+}
+func (b *sharedBufMC3Backend) Close() error { return nil }
+
+// TestMC3_adaptiveSpecCopiesSoloLogits: a yielded adaptive round's token served solo reads the logits after its run
+// moves on, and a resident's Forward returns its one host buffer, which the next solo token of the same run rewrites (a run
+// under the batch floor serves its tokens one Forward after another). The generation must read its own row, so a
+// conversation beside a neighbour emits exactly what it emits alone.
+func TestMC3_adaptiveSpecCopiesSoloLogits(t *testing.T) {
+	const slots, turns, maxTok = 2, 3, 40
+	load := func(i int) *Model {
+		be := &sharedBufMC3Backend{slots: slots}
+		name := fmt.Sprintf("fake-sharedbuf-mc3-%d-%d", argmaxMC3Backends.Add(1), i)
+		RegisterBackend(name, func() (Backend, error) {
+			cpu, err := NewBackend("cpu")
+			if err != nil {
+				return nil, err
+			}
+			be.Backend = cpu
+			return be, nil
+		})
+		m, err := Load(tinyFixture(t), Options{Backend: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = m.Close() })
+		if !m.ResidentActive() {
+			t.Skip("not resident")
+		}
+		return m
+	}
+	alone := specAdaptiveConversation(t, load(1), 0, turns, maxTok)
+	m := load(2)
+	if got := m.EnableResidentConcurrency(slots); got != slots {
+		t.Fatalf("EnableResidentConcurrency(%d) = %d", slots, got)
+	}
+	m.SetSpecAdaptive(true)
+	var wg sync.WaitGroup
+	var got []mc3Turn
+	wg.Go(func() { got = specAdaptiveConversation(t, m, 0, turns, maxTok) })
+	wg.Go(func() { mc3Conversation(t, m, 1, turns, maxTok) })
+	wg.Wait()
+	for tn := range alone {
+		if !slices.Equal(alone[tn].ids, got[tn].ids) {
+			t.Errorf("turn %d: adaptive with a neighbour %v, alone %v", tn, got[tn].ids, alone[tn].ids)
+		}
+	}
+}

@@ -63,11 +63,14 @@ func (s *server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// selfTestFields renders decoder.SelfTestResults for /health: one entry per backend that ran a self-test, always an array so a client's shape does not change when one fails.
+// selfTestFields renders decoder.SelfTestResults for /health: one entry per backend that ran a self-test (per backend and quant for a GPU probe, which carries "quant"), always an array so a client's shape does not change when one fails.
 func selfTestFields() []map[string]any {
 	out := []map[string]any{}
 	for _, r := range decoder.SelfTestResults() {
 		e := map[string]any{"backend": r.Backend, "status": r.Status, "elapsed_ms": float64(r.Elapsed.Microseconds()) / 1000}
+		if r.Quant != "" {
+			e["quant"] = r.Quant
+		}
 		if len(r.Mismatches) > 0 {
 			e["mismatches"] = r.Mismatches
 		}

@@ -1,0 +1,89 @@
+package wbuild
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/townsendmerino/aikit/linalg"
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+)
+
+// nativeExperts is a 3-D expert tensor stored in one of linalg's native GGUF kinds (linalg.WrapGGML), kept as the file's
+// blocks: mat slices one expert's rows out of raw without a copy, so raw aliases the mapping and the load keeps the
+// mapping open for the model's life (darch.Weights.GGUF).
+type nativeExperts struct {
+	name    string
+	kind    linalg.Kind
+	raw     []byte
+	rb      int       // bytes per row
+	out, in int       // one expert's rows and columns
+	scale   []float32 // the tensor's per-expert weight scale, applied to the matmul output; nil when it has none
+}
+
+// openNativeExperts returns name as native experts when the build takes them (ggufBuild.native) and the file stores the
+// tensor in a native kind, or nil when it does not, and the caller then reads it as before. Taking the tensor consumes its
+// weight scale (ggufScales.mark): it is applied to each expert's output, as llama.cpp applies it, not to the weights.
+func (b *ggufBuild) openNativeExperts(name string, in, out, nExpert int) (*nativeExperts, error) {
+	if !b.native {
+		return nil, nil
+	}
+	if b.sink != nil {
+		return nil, fmt.Errorf("decoder(gguf): %q: native experts alias the GGUF mapping, which a .giw does not carry", name)
+	}
+	defer b.release(name) // the bytes are aliased, not copied: a released page faults back in when the forward reads it
+	dims, typ, raw, ok, err := b.g.LowBitRaw(name)
+	if err != nil || !ok {
+		return nil, err
+	}
+	if len(dims) != 3 || dims[0] != in || dims[1] != out || dims[2] != nExpert {
+		return nil, fmt.Errorf("decoder(gguf): %q dims %v, want [in=%d, out=%d, experts=%d]", name, dims, in, out, nExpert)
+	}
+	kind := linalg.Kind(strings.ToLower(typ)) // LowBitRaw names ggml's type; the kind is that name lower-cased
+	rb, ok := linalg.GGMLRowBytes(kind, in)
+	if !ok || len(raw) != nExpert*out*rb {
+		return nil, fmt.Errorf("decoder(gguf): %q is %s with %d bytes, not %d rows of %d columns", name, typ, len(raw), nExpert*out, in)
+	}
+	n := &nativeExperts{name: name, kind: kind, raw: raw, rb: rb, out: out, in: in}
+	if s, has := b.scales.byWeight[name]; has {
+		if err := b.scales.mark(s, "applied"); err != nil {
+			return nil, err
+		}
+		if _, n.scale, err = b.g.Tensor(s); err != nil {
+			return nil, fmt.Errorf("decoder(gguf): %q: %w", s, err)
+		}
+		if len(n.scale) != nExpert {
+			return nil, fmt.Errorf("decoder(gguf): %q has %d values for %d experts", s, len(n.scale), nExpert)
+		}
+	}
+	return n, nil
+}
+
+// mat is rows [r0, r0+rows) of expert e, with the expert's scale on its output.
+func (n *nativeExperts) mat(e, r0, rows int) (linalg.WeightMat, error) {
+	off := (e*n.out + r0) * n.rb
+	end := off + rows*n.rb
+	s := float32(1)
+	if n.scale != nil {
+		s = n.scale[e]
+	}
+	m, err := linalg.WrapGGML(n.kind, n.raw[off:end:end], rows, n.in, s)
+	if err != nil {
+		return linalg.WeightMat{}, fmt.Errorf("decoder(gguf): %q expert %d: %w", n.name, e, err)
+	}
+	return m, nil
+}
+
+// CountNativeGGML counts w's expert matrices held in a native GGUF kind (openNativeExperts).
+func CountNativeGGML(w *darch.Weights) int {
+	n := 0
+	for i := range w.Layers {
+		for _, ex := range w.Layers[i].Experts {
+			for _, m := range []*linalg.WeightMat{&ex.Gate, &ex.Up, &ex.Down} {
+				if linalg.IsGGMLKind(m.Kind()) {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
