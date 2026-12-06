@@ -114,6 +114,42 @@ func TestInkling2Kernels_control(t *testing.T) {
 	xb := r.f32(x)
 	r.launch(adInk2, "ink2_control", adCfg(1, 1, 1, 256, 0), gc.Arg(xb), gc.Arg(r.f32(m)), gc.Arg(r.f32(down)), gc.Arg(r.f32(gain)), gc.Arg(r.f32(forget)), adI(H), adI(rank))
 	ink2Close(t, "control", r.read(xb, H), want, 1e-4)
+
+	// Split multi-SM path (ink2_control_down + ink2_control_apply).
+	xb2 := r.f32(x)
+	gb := r.zeros(rank)
+	r.launch(adInk2, "ink2_control_down", adCfg(rank, 1, 1, 256, 0), gc.Arg(xb2), gc.Arg(r.f32(m)), gc.Arg(r.f32(down)), gc.Arg(gb), adI(H))
+	r.launch(adInk2, "ink2_control_apply", adCfg((H+7)/8, 1, 1, 256, 0), gc.Arg(xb2), gc.Arg(r.f32(m)), gc.Arg(r.f32(gain)), gc.Arg(r.f32(forget)), gc.Arg(gb), adI(H), adI(rank))
+	ink2Close(t, "control_split", r.read(xb2, H), want, 1e-4)
+}
+
+func TestInkling2Kernels_situBatchAndWSum(t *testing.T) {
+	r, _ := newAdRig(t)
+	defer r.release()
+	rng := rand.New(rand.NewSource(11))
+	const topK, I, H = 4, 48, 64
+	src := ink2Rand(rng, topK*2*I, 3)
+	dst := r.zeros(topK * I)
+	r.launch(adInk2, "ink2_situ_f32_batch", adCfg((I+255)/256, topK, 1, 256, 0), gc.Arg(r.f32(src)), gc.Arg(dst), adI(I), ink2F(2.5), ink2F(1.5))
+	wantAct := make([]float32, topK*I)
+	for j := range topK {
+		g := append([]float32(nil), src[j*2*I:j*2*I+I]...)
+		u := src[j*2*I+I : j*2*I+2*I]
+		inkling2.Situ(g, u, 2.5, 1.5)
+		copy(wantAct[j*I:], g)
+	}
+	ink2Close(t, "situ_f32_batch", r.read(dst, topK*I), wantAct, 1e-5)
+
+	parts := ink2Rand(rng, topK*H, 2)
+	sumOut := r.zeros(H)
+	r.launch(adInk2, "ink2_wsum", adCfg((H+255)/256, 1, 1, 256, 0), gc.Arg(r.f32(parts)), gc.Arg(sumOut), adI(H), adI(topK))
+	wantSum := make([]float32, H)
+	for j := range topK {
+		for i := range H {
+			wantSum[i] += parts[j*H+i]
+		}
+	}
+	ink2Close(t, "wsum", r.read(sumOut, H), wantSum, 1e-6)
 }
 
 func TestInkling2Kernels_clipScale(t *testing.T) {

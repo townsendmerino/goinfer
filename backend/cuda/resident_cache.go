@@ -99,6 +99,7 @@ func (r *cudaResident) permuteQueued(drop bool) error {
 func (r *cudaResident) rollbackAdmits(c *expertCache) {
 	c.Rollback(r.pendingAdmits)
 	r.pendingAdmits = r.pendingAdmits[:0]
+	r.dmaStageOff = 0
 }
 
 // allocSlotStacks allocates the slot stacks of every routed layer in moeLayers, r.cacheSlots deep. record keeps each
@@ -196,6 +197,9 @@ func (r *cudaResident) initOverlap() error {
 		return e
 	}
 	r.evRoute = ev
+	if hb, err := gpu.NewHostBufferOn[uint8](r.dev, mem.LineScratch, r.topK*4); err == nil {
+		r.rIdxHost = hb
+	}
 	r.evMiss = make([]gpu.Event, r.topK)
 	for k := range r.evMiss {
 		if r.evMiss[k], e = r.dev.NewEvent(); e != nil {
@@ -206,6 +210,27 @@ func (r *cudaResident) initOverlap() error {
 	for j := range r.missEv {
 		r.missEv[j] = -1
 	}
+	maxExpBytes := 0
+	for i := range r.layers {
+		L := &r.layers[i]
+		if !L.isMoE {
+			continue
+		}
+		layerBytes := 0
+		for _, w := range []*cudaWQ{&L.expGU, &L.expDown} {
+			if w.giw != nil && len(w.giw.w) > 0 && w.giw.w[0].Buffer() == (Buffer{}) {
+				layerBytes += w.perExpertW*4 + w.perExpertS*2
+			}
+		}
+		if layerBytes > maxExpBytes {
+			maxExpBytes = layerBytes
+		}
+	}
+	if maxExpBytes > 0 {
+		if hb, e := gpu.NewHostBufferOn[uint8](r.dev, mem.LineScratch, r.topK*maxExpBytes); e == nil {
+			r.dmaStage = hb
+		}
+	}
 	return nil
 }
 
@@ -214,6 +239,11 @@ func (r *cudaResident) initOverlap() error {
 func (r *cudaResident) recordRouted() error {
 	if !r.overlap {
 		return nil
+	}
+	if r.rIdxHost != nil {
+		if e := r.stream.DownloadAsync(r.rIdxHost, r.rIdx, r.topK*4); e != nil {
+			return e
+		}
 	}
 	return r.stream.Record(r.evRoute)
 }
@@ -234,8 +264,16 @@ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
 	if g := w.giw; g != nil {
 		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
 		for i := e * g.per; i < (e+1)*g.per; i++ {
-			nw := len(g.w[i].Bytes())
-			if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
+			src := g.w[i].Bytes()
+			nw := len(src)
+			if g.w[i].Buffer() == (Buffer{}) && r.dmaStage != nil && r.dmaStageOff+nw <= len(r.dmaStage.Slice()) {
+				off := r.dmaStageOff
+				copy(r.dmaStage.Slice()[off:off+nw], src)
+				r.dmaStageOff += nw
+				if err := r.dmaQ.UploadAsyncAt(w.W.At(wAt), r.dmaStage, off, nw); err != nil {
+					return err
+				}
+			} else if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
 				return err
 			}
 			wAt += nw
@@ -405,6 +443,9 @@ type expertStream struct {
 	evMiss      []gpu.Event        // per miss of one call (≤ topK): recorded on dmaQ after that miss's two copies
 	missEv      []int              // per rank: index into evMiss, or -1 for a hit
 	slotIdxHost *HostBuffer[uint8] // pinned source of the per-token slot-id upload (UploadAsync needs pinned)
+	rIdxHost    *HostBuffer[uint8] // pinned destination for async router-index D2H in overlap mode
+	dmaStage    *HostBuffer[uint8] // pinned staging buffer for pageable giw expert sources (native mmap)
+	dmaStageOff int                // bytes consumed in dmaStage during the current loadRoutedExperts call
 	cacheProf   bool               // GOINFER_MOE_CACHE_PROF: time the per-layer routing round trip
 	profStall   time.Duration
 	profHost    time.Duration
@@ -642,7 +683,12 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 		r.profStall += time.Since(t0)
 		t0 = time.Now()
 	}
-	if e := gpu.Download(r.rIdx, r.hostIdx[:r.topK]); e != nil {
+	if r.overlap && r.rIdxHost != nil {
+		hs := r.rIdxHost.Slice()
+		for j := 0; j < r.topK; j++ {
+			r.hostIdx[j] = uint32(hs[4*j]) | uint32(hs[4*j+1])<<8 | uint32(hs[4*j+2])<<16 | uint32(hs[4*j+3])<<24
+		}
+	} else if e := gpu.Download(r.rIdx, r.hostIdx[:r.topK]); e != nil {
 		return e
 	}
 	if r.routeRecord != nil {
