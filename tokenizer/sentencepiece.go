@@ -150,9 +150,11 @@ type Tokenizer struct {
 	// SentencePiece dummy-prefix knobs. Llama-2/Mistral SPM prepend a ▁ to each
 	// normalized gap on encode and strip one leading space on decode; Gemma 3
 	// does neither. Detected from the normalizer (tokenizer.json) or set by the
-	// GGUF loader (tokenizer.ggml.model == "llama").
+	// GGUF loader (tokenizer.ggml.model == "llama"); a Metaspace pre-tokenizer sets
+	// metaspace instead, and stripLeadingSpace from its decoder's Strip.
 	prependSpace      bool
 	stripLeadingSpace bool
+	metaspace         metaspace // a Metaspace pre-tokenizer's prefix and split rules (tokenizer.json only)
 
 	// modeByteLevel: byte↔unicode map + the whole-piece-wins flag, plus the
 	// two pipeline knobs that vary across byte-level families (read from
@@ -243,7 +245,9 @@ type tokenizerJSON struct {
 	Decoder struct {
 		Type     string `json:"type"`
 		Decoders []struct {
-			Type string `json:"type"`
+			Type    string `json:"type"`
+			Content string `json:"content"` // Strip
+			Start   int    `json:"start"`   // Strip
 		} `json:"decoders"`
 	} `json:"decoder"`
 	// Normalizer + PreTokenizer drive the two byte-level knobs that vary by
@@ -448,6 +452,25 @@ func (t *Tokenizer) initGemma(tj *tokenizerJSON) error {
 		t.prependSpace = true
 		t.stripLeadingSpace = true
 	}
+	ms, isMetaspace, err := parseMetaspace(tj.PreTokenizer)
+	if err != nil {
+		return err
+	}
+	if isMetaspace {
+		if t.prependSpace {
+			return errors.New("tokenizer.Load: a Metaspace pre-tokenizer beside a Prepend normalizer is not supported")
+		}
+		if tj.Decoder.Type != "Sequence" {
+			// HF's Metaspace decoder neither fuses byte-fallback pieces nor strips as the Sequence does.
+			return fmt.Errorf("tokenizer.Load: a Metaspace pre-tokenizer with a %q decoder is not supported", tj.Decoder.Type)
+		}
+		t.metaspace = ms
+		for _, d := range tj.Decoder.Decoders { // a Strip of one leading space after Fuse: the whole text's first space
+			if d.Type == "Strip" && d.Content == " " && d.Start >= 1 {
+				t.stripLeadingSpace = true
+			}
+		}
+	}
 
 	// Byte-fallback tokens: "<0x00>".."<0xFF>".
 	for b := range 256 {
@@ -471,7 +494,6 @@ func (t *Tokenizer) initGemma(tj *tokenizerJSON) error {
 		}
 		return id, nil
 	}
-	var err error
 	if t.unkID, err = mustID(t.unkPiece); err != nil {
 		return err
 	}
@@ -546,6 +568,12 @@ func (t *Tokenizer) Encode(text string, addBOS bool) ([]int, error) {
 // trusted gap text never contains a special form, so on legitimate input the two
 // modes agree (the byte-identity property EncodeSegments relies on).
 func (t *Tokenizer) encode(text string, addBOS, parseSpecial bool) ([]int, error) {
+	return t.encodeAt(text, addBOS, parseSpecial, true)
+}
+
+// encodeAt is encode for a text that begins the whole input only when atStart, which a Metaspace "first" prefix needs
+// to know (EncodeSegments encodes one segment at a time).
+func (t *Tokenizer) encodeAt(text string, addBOS, parseSpecial, atStart bool) ([]int, error) {
 	// A vocab loaded without merges AND without scores can DECODE but not encode — refuse rather than
 	// return a silently unmerged (wrong) tokenization. A SentencePiece vocab with scores but no merge
 	// list (gemma-3 GGUFs) encodes via the score-rank path (mergeRank), so it is allowed. See gguf.go.
@@ -568,7 +596,19 @@ func (t *Tokenizer) encode(text string, addBOS, parseSpecial bool) ([]int, error
 	i := 0
 	flushGap := func(end int) {
 		if end > gapStart {
-			out = append(out, t.bpe(t.normalizeGap(text[gapStart:end]), &sc)...)
+			gap := t.normalizeGap(text[gapStart:end], atStart && gapStart == 0)
+			if !t.metaspace.split {
+				out = append(out, t.bpe(gap, &sc)...)
+				return
+			}
+			for len(gap) > 0 { // each piece runs from one ▁ to the next (HF's MergedWithNext)
+				n := strings.Index(gap[1:], spaceMarker) + 1
+				if n == 0 {
+					n = len(gap)
+				}
+				out = append(out, t.bpe(gap[:n], &sc)...)
+				gap = gap[n:]
+			}
 		}
 	}
 	for parseSpecial && i < len(text) {
@@ -607,14 +647,17 @@ func (t *Tokenizer) EncodeSegments(segs []Segment, addBOS bool) ([]int, error) {
 		out = append(out, int(t.special.BOS))
 	}
 	stripNext := false
+	pos := 0 // bytes of the whole input before this segment
 	for _, s := range segs {
 		text := s.Text
+		atStart := pos == 0
+		pos += len(text)
 		if stripNext {
 			// The previous segment ended in an rstrip token, whose whitespace-swallowing crosses
 			// the segment boundary exactly as it would inside one string.
 			text = strings.TrimLeftFunc(text, unicode.IsSpace)
 		}
-		ids, err := t.encode(text, false, s.Special)
+		ids, err := t.encodeAt(text, false, s.Special, atStart)
 		if err != nil {
 			return nil, err
 		}
@@ -676,12 +719,83 @@ func normalize(s string) string {
 // (prependSpace — Llama-2/Mistral), prepend a leading ▁. Gemma sets neither
 // flag, so this is a plain space-replace there. The prepended ▁ is a literal
 // marker, not a space, so the order relative to normalize is immaterial.
-func (t *Tokenizer) normalizeGap(s string) string {
+// A Metaspace pre-tokenizer prepends instead as HF's does: only to a gap that
+// does not already start with ▁, and under "first" only to the gap at the start
+// of the whole input (atStart).
+func (t *Tokenizer) normalizeGap(s string, atStart bool) string {
 	s = normalize(s)
-	if t.prependSpace {
+	switch {
+	case t.prependSpace:
+		s = spaceMarker + s
+	case strings.HasPrefix(s, spaceMarker):
+	case t.metaspace.prepend == metaspaceAlways, t.metaspace.prepend == metaspaceFirst && atStart:
 		s = spaceMarker + s
 	}
 	return s
+}
+
+// metaspace is a tokenizer.json Metaspace pre-tokenizer: whether it prepends ▁ to a gap, and whether it splits a
+// gap into pieces at each ▁ before BPE.
+type metaspace struct {
+	prepend metaspacePrepend
+	split   bool
+}
+
+type metaspacePrepend uint8
+
+const (
+	metaspaceNever metaspacePrepend = iota
+	metaspaceFirst
+	metaspaceAlways
+)
+
+// parseMetaspace reads a Metaspace pre-tokenizer. ok is false for any other pre-tokenizer. It refuses a shape it
+// cannot reproduce exactly: a replacement other than ▁, an unknown prepend_scheme, a Metaspace inside a Sequence, or a
+// Metaspace beside a Prepend normalizer.
+func parseMetaspace(raw json.RawMessage) (m metaspace, ok bool, err error) {
+	if len(raw) == 0 {
+		return metaspace{}, false, nil
+	}
+	var node struct {
+		Type           string            `json:"type"`
+		Replacement    string            `json:"replacement"`
+		PrependScheme  string            `json:"prepend_scheme"`
+		AddPrefixSpace *bool             `json:"add_prefix_space"` // the field's name before prepend_scheme
+		Split          *bool             `json:"split"`
+		PreTokenizers  []json.RawMessage `json:"pretokenizers"`
+	}
+	if json.Unmarshal(raw, &node) != nil {
+		return metaspace{}, false, nil
+	}
+	if node.Type == "Sequence" {
+		for _, p := range node.PreTokenizers {
+			if _, inner, _ := parseMetaspace(p); inner {
+				return metaspace{}, false, errors.New("tokenizer.Load: a Metaspace pre-tokenizer inside a Sequence is not supported")
+			}
+		}
+		return metaspace{}, false, nil
+	}
+	if node.Type != "Metaspace" {
+		return metaspace{}, false, nil
+	}
+	if node.Replacement != spaceMarker {
+		return metaspace{}, false, fmt.Errorf("tokenizer.Load: Metaspace replacement %q is not supported (want %q)", node.Replacement, spaceMarker)
+	}
+	switch node.PrependScheme {
+	case "always":
+		m.prepend = metaspaceAlways
+	case "first":
+		m.prepend = metaspaceFirst
+	case "never":
+	case "":
+		if node.AddPrefixSpace == nil || *node.AddPrefixSpace {
+			m.prepend = metaspaceAlways
+		}
+	default:
+		return metaspace{}, false, fmt.Errorf("tokenizer.Load: Metaspace prepend_scheme %q is not supported", node.PrependScheme)
+	}
+	m.split = node.Split == nil || *node.Split // HF's default is to split
+	return m, true, nil
 }
 
 // prependMarker reports whether a normalizer prepends the ▁ SentencePiece
