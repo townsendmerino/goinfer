@@ -114,6 +114,22 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 			}
 		}
 	}
+	if Ly.walk.Attn.OutGate {
+		if r.floatAct {
+			if e := r.gemvF(Ly.attnGate, r.xF, nullBias, r.dnAGate, 0); e != nil {
+				return e
+			}
+		} else {
+			if r.fuseQKV || r.fuseG32 {
+				if e := r.emitInputNorm(Ly.walk.Attn.InputForm, r.x, Ly.preNorm, r.aq, r.aSc); e != nil {
+					return e
+				}
+			}
+			if e := r.doG(Ly.attnGate, r.aq, r.aSc, nullBias, r.dnAGate, 0); e != nil {
+				return e
+			}
+		}
+	}
 	// Compute-time LoRA: q/k/v deltas, right after the base projection and
 	// before qk_norm/RoPE below, matching applyLoRA's CPU order exactly. Not reached for gated attention (a documented gap,
 	// see cuda/lora.go's file comment): gated q_proj takes a different path entirely, into r.dnQg, split afterward,
@@ -279,7 +295,7 @@ func (r *cudaResident) segAMLA(Ly *cudaLayer, l, pos, ropePos int) error {
 // the router readback — the whole dense MLP for a dense layer (no readback gap, segC is nil), or the
 // MoE pre-readback half (moeMLPPre / gemma4MoeMLPPre) for a routed layer.
 func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
-	if Ly.walk.Attn.Gated { // ctx *= sigmoid(gate), before o_proj (matches the CPU qwen35Attention)
+	if Ly.walk.Attn.Gated || Ly.walk.Attn.OutGate { // ctx *= sigmoid(gate), before o_proj (qwen35Attention / Olmicro)
 		if err := r.launch(r.dnAttnGate, g1cfg(Ly.qDim, 256),
 			Arg(r.cctx), Arg(r.dnAGate), gpu.ArgValue(int32(Ly.qDim))); err != nil {
 			return err

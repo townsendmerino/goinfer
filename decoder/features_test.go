@@ -229,7 +229,7 @@ var admissionGolden = map[string][]string{
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
 	"spark2_5": {},
-	"olmicro":  {},
+	"olmicro":  {"cuda", "metal"},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {},

@@ -176,6 +176,10 @@ type residLayer struct {
 	// encodeAttention's qGate branch. Zero-value Buffers (never dispatched) for every other family.
 	qGate      bool
 	dnQw, dnQs Buffer
+	// gW/gS is a separate attention output gate projection (OpOutGate: Olmicro element-wise [nH*hd, H],
+	// LFM3/Spark head-wise [nH, H]). gRows is its row count; zero when the layer has no separate gate.
+	gW, gS Buffer
+	gRows  int
 
 	// mamba non-nil marks a Mamba-2 mixer layer (mamba.go): like delta, no KV cache, no q/k/v/o, no geom. A layer with
 	// neither and a nil geom has no mixer at all (decoder.MixerNone: Nemotron-H's MLP blocks).
@@ -215,7 +219,7 @@ func (r *resident) recurrentPrefillOK() bool {
 		}
 	case r.dnet == nil:
 		return true
-	case !dnetPrefillOn || r.postOnly:
+	case !dnetPrefillOn || r.postOnly || r.sandwich:
 		return false
 	}
 	for i := range r.layers {
@@ -274,6 +278,7 @@ type resident struct {
 	pArgRowsPart                                                       Pipeline // batched step row partial argmaxes (argmax_rows_part)
 	pW8Rows                                                            [batchMaxSeqs + 1]Pipeline
 	pQKNorm, pRmsF32                                                   Pipeline // per-head QK-RMSNorm; Gemma sandwich in-place RMSNorm
+	pAttnGateHead                                                      Pipeline // head-wise attention output gate (delta_attn_gate_head)
 	pGemvW8, pGemvW8Amax                                               Pipeline // int8 GEMV + fused block-argmax LM head
 	pCopyVec, pCopyU32                                                 Pipeline // copy_f32 (batched emb); copy_u32 (routing capture)
 	pLayerNorm, pActQuant                                              Pipeline // GPT-2 layernorm_quant, act_quant
@@ -335,6 +340,8 @@ type resident struct {
 	finalSoftcap       float32
 	attnSoftcap        float32
 	embedScale         float32
+	embedNorm          []float32
+	embedNormEps       float64
 	logitScale         float32
 	gptossAlpha        float64
 	gptossLimit        float64

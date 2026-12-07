@@ -43,6 +43,9 @@ func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op)
 		return nil
 	}
 	want := []program.OpKind{program.OpNorm, mixerCores[st], program.OpResidual}
+	if st == stepDeltaNet && r.sandwich {
+		want = []program.OpKind{program.OpNorm, program.OpDeltaNet, program.OpNorm, program.OpResidual}
+	}
 	if len(ops) != len(want) {
 		return fmt.Errorf("the %v step has %d operations, and the walk emits %v", st, len(ops), want)
 	}
@@ -56,6 +59,12 @@ func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op)
 	}
 	if n := &ops[0].Norm; n.Form != program.NormRMS && n.Form != program.NormLayer {
 		return fmt.Errorf("the %v step's input norm has form %v, which the walk has no emitter for", st, n.Form)
+	}
+	if st == stepDeltaNet && r.sandwich {
+		if err := r.checkWalkNorm(st, &ops[2].Norm, program.SlotPostAttn); err != nil {
+			return err
+		}
+		return checkWalkResidual(st, &ops[3].Res)
 	}
 	return checkWalkResidual(st, &ops[2].Res)
 }
@@ -97,13 +106,17 @@ func (r *resident) encodeMixerWalk(e *Encoder, l int, L *residLayer, ops []progr
 		switch o := &ops[i]; o.Kind {
 		case program.OpNorm:
 			r.emitNorm(e, &o.Norm, x, L.preNorm, L.preNormBias, r.aq, r.aSc)
-		case program.OpDeltaNet: // and the residual add after it, which its out_proj does
+		case program.OpDeltaNet: // and the optional post-attn norm + residual add after it, which encodeDeltaNetCoreOn runs
 			win, state := rec.orPair(L.delta.win, L.delta.state)
 			r.encodeDeltaNetCoreOn(e, L, x, win, state)
 			if mixerWalkPlantForTest == mixerWalkPlantResidual {
 				e.Dispatch(r.pRes, r.H, 256, x, r.dO)
 			}
-			i++
+			if r.sandwich {
+				i += 2
+			} else {
+				i++
+			}
 		case program.OpMamba2:
 			win, ssm := rec.orPair(L.mamba.win, L.mamba.ssm)
 			r.encodeMambaCoreOn(e, L, win, ssm)
@@ -154,7 +167,7 @@ func (r *resident) checkAttentionWalk(L *residLayer, ops []program.Op) error {
 		return fmt.Errorf("the attention step's input norm has form %v, and the build's layers take %v", in, want)
 	}
 	i := 1
-	var qkNorm, rope, temp, core, gated, g4 bool
+	var qkNorm, rope, temp, core, gated, g4, outGate bool
 	for ; i < len(ops) && ops[i].Kind != program.OpProjO && !core; i++ {
 		switch o := &ops[i]; o.Kind {
 		case program.OpProjQKV:
@@ -180,11 +193,27 @@ func (r *resident) checkAttentionWalk(L *residLayer, ops []program.Op) error {
 			return fmt.Errorf("the attention step's operation %d is %v, which the walk does not emit there", i, o.Kind)
 		}
 	}
+	if !gated && !g4 && i < len(ops) && ops[i].Kind == program.OpOutGate {
+		outGate = true
+		g := ops[i].Gate
+		if !g.Sigmoid {
+			return fmt.Errorf("the attention step's output gate is not sigmoid, which the walk does not emit")
+		}
+		if L.gRows == 0 {
+			return fmt.Errorf("the attention step has an output gate, and the build loaded no gate projection")
+		}
+		if L.gRows != r.nH*L.geom.hd && L.gRows != r.nH {
+			return fmt.Errorf("the attention step's output gate has %d rows, want %d (element-wise) or %d (head-wise)", L.gRows, r.nH*L.geom.hd, r.nH)
+		}
+		i++
+	}
 	switch {
 	case !core:
 		return fmt.Errorf("the attention step holds no attention operation")
 	case gated != L.qGate:
 		return fmt.Errorf("the attention step's attention is gated %v, and the build's layer is %v", gated, L.qGate)
+	case !gated && !g4 && outGate != (L.gRows > 0):
+		return fmt.Errorf("the attention step has an output gate %v, and the build loaded a gate projection %v", outGate, L.gRows > 0)
 	case !gated && !g4 && qkNorm != r.qkNorm:
 		return fmt.Errorf("the attention step has a QK-norm %v, and the build's layers %v", qkNorm, r.qkNorm)
 	case !gated && !g4 && rope && r.learnedPos:
@@ -319,6 +348,8 @@ func (r *resident) encodeAttentionWalk(e *Encoder, l int, ops []program.Op, x, u
 				r.attnRope(e, &a) // a NoPE layer: the block rotates it by its all-zero table, an identity, and so does the walk
 			}
 			r.attnCore(e, &a)
+		case program.OpOutGate:
+			r.attnOutGateProj(e, &a)
 		case program.OpGatedAttn, program.OpGemma4Attn: // the projection through the attention, then the output tail
 			if o.Kind == program.OpGatedAttn {
 				r.attnGatedQKV(e, &a)

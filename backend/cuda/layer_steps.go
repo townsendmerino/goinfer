@@ -300,8 +300,14 @@ func cudaPrefillStepsOf(ops []program.Op) []prefillStep {
 	var steps []prefillStep
 	switch pattern[0] {
 	case program.SublayerAttention:
+		if slices.ContainsFunc(ops, func(o program.Op) bool { return o.Kind == program.OpOutGate }) {
+			return nil
+		}
 		steps = append(steps, pstepAttn)
 	case program.SublayerDeltaNet:
+		if slices.ContainsFunc(ops, func(o program.Op) bool { return o.Kind == program.OpNorm && o.Norm.Slot == program.SlotPostAttn }) {
+			return nil
+		}
 		steps = append(steps, pstepDeltaNet)
 	default:
 		return nil

@@ -99,6 +99,8 @@ func Buffers(op Op, s LayerShape) []Buf {
 		return rows(nil, "q", q, "k", kvw, "v", kvw)
 	case OpAttention:
 		return rows(kv(op.Attn.Window), "ctx", q)
+	case OpOutGate:
+		return rows(nil, "attn-gate", q)
 	case OpGatedAttn:
 		return rows(kv(op.Gated.Attn.Window), "q-gate", 2*q, "q", q, "k", kvw, "v", kvw, "attn-gate", q, "ctx", q)
 	case OpGemma4Attn:

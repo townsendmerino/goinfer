@@ -171,6 +171,8 @@ func (b *residentBuild) bindPipelines() {
 	r.pGumbel1, r.pGumbel2 = pipe("gumbel_stage1"), pipe("gumbel_stage2")
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
+	r.pDnAttnGate, r.pAttnGateHead = pipe("delta_attn_gate"), pipe("delta_attn_gate_head")
+	r.embedNorm, r.embedNormEps = m.Weights().Arch.EmbedNorm, m.Weights().Arch.EmbedNormEps
 	r.qkNorm = shape.QKNorm
 	r.qkNormWhole = shape.QKNormWhole // Olmo 3/Olmo Hybrid
 	r.sandwich = shape.Sandwich
@@ -255,7 +257,7 @@ func (b *residentBuild) buildMixers() error {
 	if r.dnet != nil {
 		r.pDnConv, r.pDnGates = pipe("delta_conv"), pipe("delta_gates")
 		r.pDnNorm, r.pDnRule, r.pDnGNorm = pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm")
-		r.pDnQSplit, r.pDnAttnGate = pipe("delta_qsplit"), pipe("delta_attn_gate")
+		r.pDnQSplit = pipe("delta_qsplit")
 		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows")
 		r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
 		r.pDnRuleSeqTG, r.pDnConvSeqReg = pipe("delta_rule_seq_tg"), pipe("delta_conv_seq_reg")
@@ -607,6 +609,10 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 			L.qkvW, L.qkvS = fuse(&lw.QProj, &lw.KProj, &lw.VProj) // fused QKV
 		}
 		L.oW, L.oS = mk(&lw.OProj)
+		if lw.GProj.Rows() > 0 {
+			L.gW, L.gS = mk(&lw.GProj)
+			L.gRows = lw.GProj.Rows()
+		}
 		if r.outBias {
 			L.oBias = NewBufferFloatsOn(mem.LineDense, d, lw.OBias)
 		}
@@ -1224,6 +1230,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 		if g := L.geom; g != nil {
 			r.decode.layers[l].attn, r.decode.layers[l].window = true, L.window
 			r.decode.qGate = r.decode.qGate || L.qGate
+			r.decode.outGateDim = max(r.decode.outGateDim, L.gRows)
 			if !seen[g] {
 				seen[g] = true
 				r.decode.geoms = append(r.decode.geoms, g)
