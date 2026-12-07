@@ -101,25 +101,19 @@ func (r *cudaResident) loadShortConvKernels(p *shortConvParams, needHeadGate boo
 		return fmt.Errorf("cuda: JIT shortconv.ptx: %w", err)
 	}
 	if p != nil {
-		pl, pe := r.dev.NewComputePipeline(mod, "short_conv_step")
-		if pe != nil {
-			return fmt.Errorf("cuda: shortconv kernel %q: %w", "short_conv_step", pe)
+		if r.scStep, err = r.dev.NewComputePipeline(mod, "short_conv_step"); err != nil {
+			return fmt.Errorf("cuda: shortconv kernel %q: %w", "short_conv_step", err)
 		}
-		r.scStep = pl
-		plOut, peOut := r.dev.NewComputePipeline(mod, "gemv_w8f32_sc")
-		if peOut != nil {
-			return fmt.Errorf("cuda: shortconv kernel %q: %w", "gemv_w8f32_sc", peOut)
+		if r.scOutW8F32, err = r.dev.NewComputePipeline(mod, "gemv_w8f32_sc"); err != nil {
+			return fmt.Errorf("cuda: shortconv kernel %q: %w", "gemv_w8f32_sc", err)
 		}
-		r.scOutW8F32 = plOut
 		r.scProj = r.af(3 * p.convDim)
 		r.scY = r.af(p.convDim)
 	}
 	if needHeadGate {
-		pl, pe := r.dev.NewComputePipeline(mod, "delta_attn_gate_head")
-		if pe != nil {
-			return fmt.Errorf("cuda: shortconv kernel %q: %w", "delta_attn_gate_head", pe)
+		if r.dnAttnGateHead, err = r.dev.NewComputePipeline(mod, "delta_attn_gate_head"); err != nil {
+			return fmt.Errorf("cuda: shortconv kernel %q: %w", "delta_attn_gate_head", err)
 		}
-		r.dnAttnGateHead = pl
 	}
 	return nil
 }
