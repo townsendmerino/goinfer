@@ -3,12 +3,14 @@ package serveapp
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/batchapi"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
+	"github.com/townsendmerino/goinfer/internal/runtime/scheduler"
 )
 
 const batchLineWorkers = batchapi.LineWorkers
@@ -71,9 +73,12 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 		return
 	}
 
-	ok, haltReason := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock})
+	ok, haltReason, expired := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock}, batch.Deadline())
 	if !ok {
 		why := notAdmitted(bgCtx, haltReason, lm)
+		if expired {
+			why = lineExpired
+		}
 		s.jobs.Finish(s.jobs.Get(jobID), why.state, nil, why.reason, nil)
 		batch.SetResult(i, stores.LineError(customID, why.status, why.errType, why.reason))
 		return
@@ -158,9 +163,12 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 		return
 	}
 
-	ok, haltReason := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock})
+	ok, haltReason, expired := s.enterBatchLine(bgCtx, lm, admissionRecord{promptIDs: gr.promptIDs, id: jobID, clock: gr.clock}, batch.Deadline())
 	if !ok {
 		why := notAdmitted(bgCtx, haltReason, lm)
+		if expired {
+			why = lineExpired
+		}
 		s.jobs.Finish(s.jobs.Get(jobID), why.state, nil, why.reason, nil)
 		batch.SetResult(i, stores.LineError(customID, why.status, why.errType, why.reason))
 		return
@@ -180,23 +188,39 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 	batch.SetResult(i, stores.BatchLineResult{CustomID: customID, StatusCode: 200, Body: gr.clock.AddTurn(body)})
 }
 
+// lineExpired is a batch line still waiting for a place when its batch's completion window ended: the line result
+// OpenAI writes to the error file (code stores.ErrTypeExpired) and Anthropic reports as a result of type "expired".
+var lineExpired = refusal{jobs.Failed, http.StatusRequestTimeout, stores.ErrTypeExpired,
+	"This request could not be executed before the completion window expired."}
+
 // enterBatchLine admits one batch line, waiting while the model's queue is full instead of failing the line with a
-// 429: a batch is the asynchronous path, and its lines are already bounded by the server-wide active-line budget
-// (stores.MaxServerActiveBatchLines) and a batch's own workers. The wait ends with the line not admitted when ctx ends
-// (the batch cancelled, the server shutting down) or the server halts; notAdmitted reports which.
-func (s *server) enterBatchLine(ctx context.Context, lm *loadedModel, rec admissionRecord) (ok bool, haltReason string) {
+// 429: a batch is the asynchronous path. Lines waiting on one model take freed places oldest first (batchLineQueue); an
+// interactive request that finds a free place still takes it ahead of them. The wait ends with the line not admitted
+// when ctx ends (the batch cancelled, the server shutting down), the server halts, or deadline passes while the line
+// waits (expired, which also covers waiting for the turn); notAdmitted reports the first two. A waiting line holds the
+// model's liveness read lock, so the deadline also bounds how long it can hold up an unload's drain.
+func (s *server) enterBatchLine(ctx context.Context, lm *loadedModel, rec admissionRecord, deadline time.Time) (ok bool, haltReason string, expired bool) {
+	rec.clock.Queue()
+	wctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	w := lm.batchWait.join()
+	defer lm.batchWait.leave(w)
 	backoff := 10 * time.Millisecond
 	for {
-		ok, haltReason = lm.tryEnter(ctx, rec, s.haltState)
-		if ok || haltReason != "" || ctx.Err() != nil {
-			return ok, haltReason
+		if wctx.Err() != nil {
+			return false, "", ctx.Err() == nil
 		}
 		if hi := s.haltState(); hi != nil {
-			return false, hi.reason
+			return false, hi.reason, false
+		}
+		if lm.batchWait.atFront(w) && scheduler.TryClaim(lm.queue) {
+			lm.batchWait.leave(w) // the next line may claim the next place while this one waits for the turn
+			ok, haltReason = lm.admitClaimed(wctx, rec, s.haltState)
+			return ok, haltReason, !ok && haltReason == "" && ctx.Err() == nil && wctx.Err() != nil
 		}
 		select {
-		case <-ctx.Done():
-			return false, ""
+		case <-wctx.Done():
+		case <-w.wake:
 		case <-time.After(backoff):
 		}
 		backoff = min(2*backoff, 250*time.Millisecond)

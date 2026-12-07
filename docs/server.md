@@ -283,6 +283,12 @@ model unroutable immediately and frees its device memory once in-flight requests
 finish, returning `200` if that completes within `--unload-drain-wait` (default 5s)
 and `202` otherwise. `--max-queue N` (default 8) bounds each model's queue: a full queue
 returns 429 + Retry-After (no continuous batching). A batch line that finds the queue full waits for space instead.
+Waiting batch lines of one model take freed places oldest first; an interactive request that finds a free place still takes
+it ahead of them. No line waits past its batch's completion window, counted from the batch's creation: OpenAI's
+`completion_window` where it parses as a duration (`"24h"`), otherwise 24 hours, the limit Anthropic documents for a
+message batch. A line still waiting then ends expired: on `/v1/batches` it goes to the error file with code
+`batch_expired` and the batch ends `"expired"`; on `/v1/messages/batches` its result is `{"type": "expired"}` and
+`request_counts.expired` counts it. A line already admitted runs to its end.
 
 **Admin: would this load fit?** `POST /admin/models/fit` takes the load's body (`path`, and `quant` / `lora` when the load
 would name them) and answers what `POST /admin/models/load` would do with it, without loading anything. It resolves the

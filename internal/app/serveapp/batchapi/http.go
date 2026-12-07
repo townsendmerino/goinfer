@@ -110,6 +110,8 @@ func WriteMessageBatchResults(w http.ResponseWriter, results []stores.BatchLineR
 		switch {
 		case res.ErrType == "cancelled":
 			line["result"] = map[string]any{"type": "canceled"}
+		case res.ErrType == stores.ErrTypeExpired:
+			line["result"] = map[string]any{"type": "expired"}
 		case res.ErrType != "" || res.Body == nil:
 			line["result"] = map[string]any{"type": "errored",
 				"error": map[string]any{"type": res.ErrType, "message": res.ErrMsg}}

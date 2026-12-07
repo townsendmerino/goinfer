@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 )
@@ -215,5 +216,60 @@ func TestAssembleOpenAIOutput_splitsSuccessAndErrorPreservingOrder(t *testing.T)
 	}
 	if want := []string{"req-2"}; !slices.Equal(errIDs, want) {
 		t.Errorf("error custom_ids = %v, want %v", errIDs, want)
+	}
+}
+
+// A batch's deadline is its creation plus its completion window where that parses, else plus 24 hours.
+func TestBatchRecord_deadlineFromCompletionWindow(t *testing.T) {
+	for window, want := range map[string]time.Duration{"24h": 24 * time.Hour, "1h": time.Hour, "": DefaultCompletionWindow,
+		"tomorrow": DefaultCompletionWindow, "-1h": DefaultCompletionWindow, "0s": DefaultCompletionWindow} {
+		b := &BatchRecord{Created: time.Unix(1000, 0), CompletionWindow: window}
+		if got := b.Deadline().Sub(b.Created); got != want {
+			t.Errorf("completion_window %q: deadline %v after creation; want %v", window, got, want)
+		}
+	}
+}
+
+// A line that expired is reported as Anthropic's "expired" count and makes an OpenAI batch end "expired", with the line in
+// the error file under code batch_expired.
+func TestBatchRecord_expiredLineIsReported(t *testing.T) {
+	bs := NewBatchStore(0)
+	for _, kind := range []string{"openai_chat", "anthropic_messages"} {
+		b := bs.Create(kind, "/v1/chat/completions", "1h", "file-x", []string{"ok", "late"})
+		b.SetResult(0, BatchLineResult{CustomID: "ok", StatusCode: 200, Body: map[string]any{"object": "chat.completion"}})
+		b.SetResult(1, LineError("late", 408, ErrTypeExpired, "expired"))
+		b.DoneLine()
+		b.DoneLine()
+		var errFile []byte
+		b.Finalize(func(files ...NewFile) []*StoredFile {
+			out := make([]*StoredFile, len(files))
+			for i, f := range files {
+				out[i] = &StoredFile{ID: f.Filename}
+				if f.Purpose == "batch_error" {
+					errFile = f.Data
+				}
+			}
+			return out
+		})
+		counts := b.AnthropicObject()["request_counts"].(map[string]any)
+		if counts["expired"] != 1 || counts["succeeded"] != 1 || counts["errored"] != 0 {
+			t.Errorf("%s: anthropic request_counts %v; want 1 expired, 1 succeeded", kind, counts)
+		}
+		if kind != "openai_chat" {
+			if st := b.AnthropicObject()["processing_status"]; st != "ended" {
+				t.Errorf("anthropic batch processing_status %v; want ended", st)
+			}
+			continue
+		}
+		obj := b.OpenAIObject()
+		if obj["status"] != "expired" || obj["expired_at"] != b.Deadline().Unix() {
+			t.Errorf("openai batch: status %v, expired_at %v; want expired at %d", obj["status"], obj["expired_at"], b.Deadline().Unix())
+		}
+		if !bytes.Contains(errFile, []byte(`"code":"batch_expired"`)) {
+			t.Errorf("openai error file %q does not carry code batch_expired", errFile)
+		}
+		if _, ok := b.TerminalResults(); !ok {
+			t.Error("an expired batch is not terminal")
+		}
 	}
 }
