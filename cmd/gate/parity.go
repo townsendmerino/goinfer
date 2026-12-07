@@ -272,10 +272,10 @@ func assetPreflight(w io.Writer) map[string]string {
 	tmp.Close()
 	defer os.Remove(path)
 
-	cmd := exec.Command("python3", "scripts/asset_registry.py", "preflight", "--export-to", path)
+	cmd := exec.Command("go", "run", "./cmd/repotool", "asset-registry", "preflight", "--export-to", path)
 	cmd.Stdout, cmd.Stderr = w, w
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(w, "   !! ASSET PREFLIGHT DID NOT RUN (scripts/asset_registry.py failed above: %v).\n", err)
+		fmt.Fprintf(w, "   !! ASSET PREFLIGHT DID NOT RUN (cmd/repotool asset-registry failed above: %v).\n", err)
 		fmt.Fprintf(w, "   !! No asset variable has been resolved. Every asset-gated gate below will skip and be\n")
 		fmt.Fprintf(w, "   !! counted as a blocker. THAT COUNT IS ABOUT THIS FAILURE, NOT ABOUT THE TREE.\n")
 		return env
