@@ -1698,9 +1698,15 @@ func fmtRatios(v []float64) string {
 // cudaTableHasSteps reports whether s has a step for every operation of ops (program.Support.HasStep: the kinds and FFN forms,
 // not the parameters), naming the first it lacks.
 func cudaTableHasSteps(s *program.Support, ops []program.Op) error {
+	nonAttnMixer := slices.ContainsFunc(ops, func(o program.Op) bool {
+		return o.Kind == program.OpDeltaNet || o.Kind == program.OpMamba2 || o.Kind == program.OpMLA
+	})
 	for i := range ops {
 		if !s.HasStep(&ops[i]) {
 			return fmt.Errorf("operation %d (%v, FFN form %v)", i, ops[i].Kind, ops[i].FFN.Form)
+		}
+		if nonAttnMixer && ops[i].Kind == program.OpNorm && ops[i].Norm.Slot == program.SlotPostAttn {
+			return fmt.Errorf("operation %d (post-attn norm on non-attention mixer)", i)
 		}
 	}
 	return nil
