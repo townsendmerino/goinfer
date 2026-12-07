@@ -93,6 +93,12 @@ func loadTopLevelAlwaysWins(t *testing.T, fsys fs.FS, name string) *Config {
 		nest.TextConfig = nest.Thinker.TextConfig
 	}
 	if len(nest.TextConfig) > 0 {
+		var tcHeader struct {
+			ModelType string `json:"model_type"`
+		}
+		if json.Unmarshal(nest.TextConfig, &tcHeader) == nil {
+			c.TextModelType = tcHeader.ModelType
+		}
 		if err := json.Unmarshal(nest.TextConfig, &c); err != nil {
 			t.Fatal(err)
 		}

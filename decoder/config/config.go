@@ -15,6 +15,7 @@ import (
 // SlidingWindowPattern), not stored per layer. The example values in the trailing comments are Gemma 3 270M.
 type Config struct {
 	ModelType       string  `json:"model_type"`              // "gemma3_text" — selects the arch adapter
+	TextModelType   string  `json:"-"`                       // nested text_config.model_type when flattened from a VL wrapper (empty for flat configs)
 	VocabSize       int     `json:"vocab_size"`              // 262144
 	HiddenDim       int     `json:"hidden_size"`             // 640 (270M)
 	NumLayers       int     `json:"num_hidden_layers"`       // 18 (270M)
@@ -567,6 +568,12 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		nest.TextConfig = nest.Thinker.TextConfig
 	}
 	if len(nest.TextConfig) > 0 {
+		var tcHeader struct {
+			ModelType string `json:"model_type"`
+		}
+		if json.Unmarshal(nest.TextConfig, &tcHeader) == nil {
+			c.TextModelType = tcHeader.ModelType
+		}
 		if err := json.Unmarshal(nest.TextConfig, &c); err != nil {
 			return nil, fmt.Errorf("decoder: parse %s text_config: %w", name, err)
 		}
