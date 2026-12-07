@@ -12,7 +12,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/internal/runtime/blockdraft"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"

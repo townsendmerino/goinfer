@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // goinfer's INTERPRETATION of a GGUF (metadata -> Config synthesis) must turn a hostile header into a typed error,
@@ -125,7 +125,7 @@ func TestGGUF_hostileDims_typedError(t *testing.T) {
 				kvF32("llama.attention.layer_norm_rms_epsilon", 1e-6),
 				kvF32("llama.rope.freq_base", 10000),
 			}, []ggufTensorDecl{embedTensor(8, 32)})
-			g, err := embed.OpenGGUFBytes(raw)
+			g, err := gguf.OpenGGUFBytes(raw)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}

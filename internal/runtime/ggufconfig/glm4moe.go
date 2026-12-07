@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGlm4MoeConfig builds a GLM-4.5/4.6 Config from the glm4moe.* metadata: dims,
@@ -13,7 +13,7 @@ import (
 // dense prefix, routed_scaling_factor (expert_weights_scale), and a synthesized
 // rope_parameters JSON (partial_rotary_factor = rope.dimension_count / head_dim) so
 // glm4moeArchitecture runs the identical descriptor build as the safetensors path.
-func ggufGlm4MoeConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufGlm4MoeConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "glm4moe.")
 	gf := ggufFloatReader(g, "glm4moe.")
 	normTopK := true

@@ -5,8 +5,8 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/hybridattn"
@@ -180,7 +180,7 @@ func loadQwen35Attn(i int, l *darch.LayerWeights, arch *darch.Architecture, hidd
 // no_kda_lora path (a single f_proj/g_proj linear per gate) is implemented — see kdaArchitecture's
 // own "what was deliberately not done" for the LoRA'd a/b-split variant, which ValidateBailingHybrid
 // refuses before this is ever reached.
-func loadBailingKDA(st *embed.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
+func loadBailingKDA(st *safetensors.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
 	tn func(int, string) string, mkQ func(string, int, int) (linalg.WeightMat, error)) error {
 	g := arch.KDA
 	projSize := g.NumHeads * g.HeadDim
@@ -235,7 +235,7 @@ func loadBailingKDA(st *embed.SafetensorsFile, i int, l *darch.LayerWeights, arc
 // arch.mla.QLoRARank > 0, else a direct q_proj (V2-Lite). The KV down-proj
 // (kv_a_proj_with_mqa) emits the latent ‖ the shared rope key; kv_b_proj reconstructs
 // per-head k_nope ‖ v from the normalized latent.
-func loadDeepseekAttn(st *embed.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int, tn func(int, string) string) error {
+func loadDeepseekAttn(st *safetensors.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int, tn func(int, string) string) error {
 	p := arch.MLA
 	qkHeadDim := p.QKHeadDim()
 	qOut := arch.NumHeads * qkHeadDim
@@ -320,7 +320,7 @@ func FusedLayout(name string, shape []int, nExpert, a, b int, h *Hooks) (transpo
 // streamExperts does for gemma4's fused experts: whole-tensor TensorF32 reads would materialize both stacks as f32, a
 // multi-GB transient per layer times every layer parallelLayers has in flight. The experts are built through
 // forExperts.
-func LoadFusedExperts(st *embed.SafetensorsFile, gateUpName, downName string, nExpert, inter, hidden int, quant QuantMode, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) ([]archparts.ExpertWeights, error) {
+func LoadFusedExperts(st *safetensors.SafetensorsFile, gateUpName, downName string, nExpert, inter, hidden int, quant QuantMode, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) ([]archparts.ExpertWeights, error) {
 	guT, err := st.Tensor(gateUpName)
 	if err != nil {
 		return nil, err
@@ -400,7 +400,7 @@ func LoadFusedExperts(st *embed.SafetensorsFile, gateUpName, downName string, nE
 // Router weights stay f32 (loadMat, no quant: the router is logit-critical); the experts quantize at load through the
 // layer's quant mode. The experts stream one at a time via Tensor.SubF32, so a bf16 checkpoint never materializes the
 // whole [nExperts, 2*inter, hidden] gate_up, only one expert's f32 at a time.
-func loadGemma4MoE(st *embed.SafetensorsFile, i int, cfg *config.Config, arch *darch.Architecture, hidden int, l *darch.LayerWeights, quant QuantMode, tn func(int, string) string, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) (*archparts.Gemma4MoEWeights, error) {
+func loadGemma4MoE(st *safetensors.SafetensorsFile, i int, cfg *config.Config, arch *darch.Architecture, hidden int, l *darch.LayerWeights, quant QuantMode, tn func(int, string) string, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) (*archparts.Gemma4MoEWeights, error) {
 	m := arch.MoE
 	nm := func(s string) string { return tn(i, s) }
 	w := &archparts.Gemma4MoEWeights{
@@ -459,7 +459,7 @@ func loadGemma4MoE(st *embed.SafetensorsFile, i int, cfg *config.Config, arch *d
 // expert passes through quantizeWM: int8/int4 produces owned quantized data and the
 // f32 slice is dropped; f32/QuantNone leaves an f32 WeightMat aliasing the mapping
 // (pageable, valid while w.st is retained) — no heap copy. The experts are built through forExperts.
-func streamExperts(t embed.Tensor, nExpert, rows, cols int, quant QuantMode, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) ([]linalg.WeightMat, error) {
+func streamExperts(t safetensors.Tensor, nExpert, rows, cols int, quant QuantMode, needCanonical, skipRow4 bool, sink *StreamWriter, h *Hooks) ([]linalg.WeightMat, error) {
 	stride := rows * cols
 	if t.Elements() != nExpert*stride {
 		return nil, fmt.Errorf("experts %q: %d elements, want %d (=%d×%d×%d)", t.Name, t.Elements(), nExpert*stride, nExpert, rows, cols)

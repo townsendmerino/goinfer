@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // nativeKindSpec is one native GGUF kind's ggml type id and block shape, and how to make a block of random codes whose
@@ -107,7 +107,7 @@ func TestNativeExperts_wrapsTheFileBlocks(t *testing.T) {
 				{"blk.0.ffn_gate_up_exps.scale", []uint64{nExpert}, 0, sb},
 				{down, []uint64{in, inter, nExpert}, spec.typ, spec.randomBlocks(nExpert*inter*rowBlocks, r)},
 			})
-			g, err := embed.OpenGGUFBytes(raw)
+			g, err := gguf.OpenGGUFBytes(raw)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +124,7 @@ func TestNativeExperts_wrapsTheFileBlocks(t *testing.T) {
 				t.Fatalf("scale not consumed: %v", err)
 			}
 
-			ref, err := embed.OpenGGUFBytes(raw) // the non-native build's reader, with its own scale bookkeeping
+			ref, err := gguf.OpenGGUFBytes(raw) // the non-native build's reader, with its own scale bookkeeping
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -177,7 +177,7 @@ func TestNativeExperts_offIsUnchanged(t *testing.T) {
 	spec := nativeKindSpecs[0]
 	r := rand.New(rand.NewPCG(1, 2))
 	raw := nativeTestGGUF([]nativeTestTensor{{"x", []uint64{64, 4, 2}, spec.typ, spec.randomBlocks(8, r)}})
-	g, err := embed.OpenGGUFBytes(raw)
+	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

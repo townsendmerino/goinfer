@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 func TestParseConfigAndReconstructors(t *testing.T) {
@@ -224,7 +224,7 @@ type stTensor struct {
 }
 
 // openST writes tensors as a safetensors file and opens it.
-func openST(t *testing.T, tensors map[string]stTensor) *embed.SafetensorsFile {
+func openST(t *testing.T, tensors map[string]stTensor) *safetensors.SafetensorsFile {
 	t.Helper()
 	header := map[string]any{}
 	var payload []byte
@@ -250,7 +250,7 @@ func openST(t *testing.T, tensors map[string]stTensor) *embed.SafetensorsFile {
 	if err := os.WriteFile(p, file, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st, err := embed.OpenSafetensors(p)
+	st, err := safetensors.OpenSafetensors(p)
 	if err != nil {
 		t.Fatal(err)
 	}

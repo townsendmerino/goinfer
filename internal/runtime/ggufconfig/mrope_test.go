@@ -3,7 +3,7 @@ package ggufconfig
 import (
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 func kvI32Arr(k string, vs []int32) ggufKV {
@@ -32,7 +32,7 @@ func TestGGUFMRopeJSON(t *testing.T) {
 		{[]ggufKV{kvI32Arr("qwen35.rope.dimension_sections", []int32{11, 11, 10})}, ""},
 	}
 	for i, c := range cases {
-		g, err := embed.OpenGGUFBytes(buildGGUF(c.kvs, nil))
+		g, err := gguf.OpenGGUFBytes(buildGGUF(c.kvs, nil))
 		if err != nil {
 			t.Fatal(err)
 		}

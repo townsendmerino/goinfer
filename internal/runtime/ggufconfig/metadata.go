@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufVocabSize reads the vocab size from the embedding tensor's dims (no
 // dequant) or, failing that, the tokens metadata array length.
-func ggufVocabSize(g *embed.GGUFFile) int {
+func ggufVocabSize(g *gguf.GGUFFile) int {
 	if dims, ok := g.Dims("token_embd.weight"); ok && len(dims) == 2 {
 		return dims[1] // [in=hidden, out=vocab]
 	}
@@ -21,7 +21,7 @@ func ggufVocabSize(g *embed.GGUFFile) int {
 
 // ggufEOS sets cfg.EOSTokenID from the GGUF tokenizer metadata (resolveEOSIDs
 // falls back to this when there's no generation_config.json next to the .gguf).
-func ggufEOS(g *embed.GGUFFile, cfg *Config) {
+func ggufEOS(g *gguf.GGUFFile, cfg *Config) {
 	if eos, ok := g.Uint("tokenizer.ggml.eos_token_id"); ok {
 		cfg.EOSTokenID = fmt.Appendf(nil, "%d", eos)
 	}
@@ -29,14 +29,14 @@ func ggufEOS(g *embed.GGUFFile, cfg *Config) {
 
 // ggufUintReader reads the unsigned metadata keys under prefix (a family's "arch." keys) as int, 0 when absent. A value
 // that does not fit an int is refused (ggufUint).
-func ggufUintReader(g *embed.GGUFFile, prefix string) func(k string) int {
+func ggufUintReader(g *gguf.GGUFFile, prefix string) func(k string) int {
 	return func(k string) int { return ggufUint(g, prefix+k) }
 }
 
 // ggufUint reads an integer metadata key as int, 0 when absent. A value above MaxInt, which is also what a negative signed
 // value becomes through GGUFFile.Uint, panics, and ggufConfig's recover returns that as a malformed-metadata error: int(v)
 // would wrap it negative, past every upper-bound check, into a makeslice panic at the first decode.
-func ggufUint(g *embed.GGUFFile, key string) int {
+func ggufUint(g *gguf.GGUFFile, key string) int {
 	v, _ := g.Uint(key)
 	if v > math.MaxInt {
 		panic(fmt.Sprintf("%s = %d does not fit an int (a negative or overflowing value)", key, v))
@@ -46,7 +46,7 @@ func ggufUint(g *embed.GGUFFile, key string) int {
 
 // ggufFloatReader reads a float metadata key under prefix, or an unsigned one as float (a value some writers store as an
 // integer), 0 when absent.
-func ggufFloatReader(g *embed.GGUFFile, prefix string) func(k string) float64 {
+func ggufFloatReader(g *gguf.GGUFFile, prefix string) func(k string) float64 {
 	return func(k string) float64 {
 		if v, ok := g.Float(prefix + k); ok {
 			return v

@@ -12,8 +12,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
@@ -53,8 +53,8 @@ type DFlash struct {
 	d2t        []int32          // draft index → target id OFFSET
 	draftVocab int
 
-	st *embed.SafetensorsFile // retained: the WeightMats alias its mmap; nil on a streamed drafter once loaded
-	sf *stFile                // a streamed drafter's row readers' file (OpenDFlashDrafter); nil otherwise
+	st *safetensors.SafetensorsFile // retained: the WeightMats alias its mmap; nil on a streamed drafter once loaded
+	sf *stFile                      // a streamed drafter's row readers' file (OpenDFlashDrafter); nil otherwise
 }
 
 // HasOwnHead reports whether this drafter emits ids from its own reduced vocabulary
@@ -228,7 +228,7 @@ var stRowBufs sync.Pool
 // stRows is a row reader over tensor name [rows, cols] (F32, BF16 or F16), checked against st's view of the same file. Each read
 // is one ReadAt of the block's bytes, at any byte offset, decoded into dst: neither the matrix nor its f32 widening is held, and
 // the values are the bits LoadDFlashDrafter's matrices hold, widened.
-func stRows(st *embed.SafetensorsFile, sf *stFile, name string, rows, cols int) (DrafterRows, error) {
+func stRows(st *safetensors.SafetensorsFile, sf *stFile, name string, rows, cols int) (DrafterRows, error) {
 	t, err := st.Tensor(name)
 	if err != nil {
 		return DrafterRows{}, err
@@ -399,7 +399,7 @@ func loadDFlashDrafter(dir string, streamed bool) (*DFlash, error) {
 		return nil, err
 	}
 
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("dflash: open safetensors: %w", err)
 	}
@@ -917,12 +917,12 @@ type STFileForTest = stFile
 func OpenSTFileForTest(path string) (*STFileForTest, error) { return openSTFile(path) }
 
 // STRowsForTest constructs a DrafterRows reader for tests.
-func STRowsForTest(st *embed.SafetensorsFile, sf *STFileForTest, name string, rows, cols int) (DrafterRows, error) {
+func STRowsForTest(st *safetensors.SafetensorsFile, sf *STFileForTest, name string, rows, cols int) (DrafterRows, error) {
 	return stRows(st, sf, name, rows, cols)
 }
 
 // STHandle returns the underlying safetensors file handle (for release/alignment tests).
-func STHandle(d *DFlash) *embed.SafetensorsFile { return d.st }
+func STHandle(d *DFlash) *safetensors.SafetensorsFile { return d.st }
 
 // STFileTensorOffset returns the byte offset of tensor name's payload in sf (for alignment tests).
 func STFileTensorOffset(sf *STFileForTest, name string) int64 { return sf.base + sf.at[name][0] }

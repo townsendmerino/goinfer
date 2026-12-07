@@ -13,7 +13,7 @@ import (
 
 	gc "github.com/eitamring/gocudrv/cuda"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
@@ -497,7 +497,7 @@ func TestKSO1C_referenceMatchesAikit(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Skipf("no model %s: %v", path, err) // run-o1c-day.sh counts a skip as a failure
 		}
-		g, err := embed.OpenGGUFSplitMmap([]string{path})
+		g, err := gguf.OpenGGUFSplitMmap([]string{path})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestF16Rules_agree pins that aikit's int4 scale storage (linalg.F32ToF16) and goinfer's Bits, the rule every

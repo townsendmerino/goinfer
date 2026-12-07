@@ -22,7 +22,7 @@ var (
 	clSymbolRawRe      = regexp.MustCompile(`((?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:go|py)):([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)`)
 	clPathRangeRawRe   = regexp.MustCompile(`((?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:go|sh|py)):(\d+)(?:[-–](\d+))?((?:,\d+(?:[-–]\d+)?)*)`)
 	clDigitsRe         = regexp.MustCompile(`\d+`)
-	clRequireRe        = regexp.MustCompile(`(?m)^\s*(?:require\s+)?(github\.com/townsendmerino/aikit(?:/gpu)?)\s+(v[0-9][^\s]*)\s*$`)
+	clRequireRe        = regexp.MustCompile(`(?m)^\s*(?:require\s+)?(github\.com/townsendmerino/aikit(?:/v2|/gpu)?)\s+(v[0-9][^\s]*)\s*$`)
 	clModuleRe         = regexp.MustCompile(`(?m)^module\s+(\S+)`)
 	clDeclRe           = regexp.MustCompile(`^(?:func|type|const|var)\s`)
 	clGoFuncRe         = regexp.MustCompile(`^func\s+(?:\(\s*(?:[A-Za-z_]\w*\s+)?\*?\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\)\s*)?([A-Za-z_]\w*)\s*[\[(]`)

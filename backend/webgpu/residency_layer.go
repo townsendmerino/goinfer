@@ -10,7 +10,7 @@ import (
 	"math"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kvdecl"
 	"github.com/townsendmerino/goinfer/decoder"

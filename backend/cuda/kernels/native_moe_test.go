@@ -16,8 +16,8 @@ import (
 	"time"
 
 	gc "github.com/eitamring/gocudrv/cuda"
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/nativetab"
 )
@@ -36,7 +36,7 @@ type inkling2Expert struct {
 func (x *inkling2Expert) expert(e int) []byte { return x.raw[e*x.out*x.rb : (e+1)*x.out*x.rb] }
 
 // firstInkling2Expert is the lowest layer's suffix tensor (ffn_gate_up_exps or ffn_down_exps) stored as typ.
-func firstInkling2Expert(t testing.TB, g *embed.GGUFFile, suffix, typ string) *inkling2Expert {
+func firstInkling2Expert(t testing.TB, g *gguf.GGUFFile, suffix, typ string) *inkling2Expert {
 	t.Helper()
 	type cand struct {
 		layer int
@@ -87,7 +87,7 @@ func firstInkling2Expert(t testing.TB, g *embed.GGUFFile, suffix, typ string) *i
 	return x
 }
 
-func openInkling2GGUF(t testing.TB) *embed.GGUFFile {
+func openInkling2GGUF(t testing.TB) *gguf.GGUFFile {
 	t.Helper()
 	path := os.Getenv("GOINFER_INKLING2_GGUF")
 	if path == "" {
@@ -97,7 +97,7 @@ func openInkling2GGUF(t testing.TB) *embed.GGUFFile {
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("Inkling 2 GGUF not present (%v); set GOINFER_INKLING2_GGUF", err)
 	}
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		t.Fatal(err)
 	}

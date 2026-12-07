@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 )
 
 // scMappedBytes counts the bytes of spans this process has mapped right now: pages whose /proc/self/pagemap entry is

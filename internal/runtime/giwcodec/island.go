@@ -4,8 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // IslandMat holds an f32 island tensor [rows, cols] (a family's projections kept at full precision) as the bf16 WeightMat kind
@@ -37,7 +37,7 @@ func IslandF32(w *linalg.WeightMat) []float32 {
 // STIsland reads an island tensor [rows, cols] from a safetensors file the weights keep open: an F32 tensor as its zero-copy
 // f32 view, as before; a BF16 tensor as its zero-copy bf16 bits (no heap copy at all); anything else, or a BF16 payload the file
 // leaves unaligned, widened through IslandMat.
-func STIsland(st *embed.SafetensorsFile, name string, rows, cols int) (linalg.WeightMat, error) {
+func STIsland(st *safetensors.SafetensorsFile, name string, rows, cols int) (linalg.WeightMat, error) {
 	t, err := st.Tensor(name)
 	if err != nil {
 		return linalg.WeightMat{}, err

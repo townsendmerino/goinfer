@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufQwen2Config builds a Qwen2/Qwen2.5 Config from the qwen2.* metadata. It is
@@ -9,7 +9,7 @@ import (
 // is the additive q/k/v projection bias, carried by the qwen2 descriptor
 // (QKVBias) and loaded by buildWeightsFromGGUF. RoPE base defaults to llama.cpp's
 // qwen2 default (1e6) when absent.
-func ggufQwen2Config(g *embed.GGUFFile) (*Config, error) {
+func ggufQwen2Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "qwen2.")
 	cfg := &Config{
 		ModelType:       "qwen2",

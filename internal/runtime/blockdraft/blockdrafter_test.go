@@ -5,7 +5,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/testassets"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestBlockDrafterWeights_matchesTrunk checks the interface reports what the drafter actually

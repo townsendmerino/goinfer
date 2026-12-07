@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufQwen3Config builds a Qwen3 dense Config from the qwen3.* metadata. Versus
@@ -10,7 +10,7 @@ import (
 // needs the metadata mapping (head_dim is explicit via attention.key_length, not
 // derived). NEOX rope (no q/k permute, via ggufQKPermuted). RoPE base defaults to
 // llama.cpp's qwen3 default (1e6) when absent.
-func ggufQwen3Config(g *embed.GGUFFile) (*Config, error) {
+func ggufQwen3Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "qwen3.")
 	cfg := &Config{
 		ModelType:       "qwen3",
@@ -43,7 +43,7 @@ func ggufQwen3Config(g *embed.GGUFFile) (*Config, error) {
 // but no ffn_*_shexp (no shared expert, matching the real config's absent shared_expert_intermediate_size).
 // norm_topk_prob is not GGUF metadata and is hardcoded true to match HF Qwen3MoeConfig's default, the same convention
 // ggufMellumConfig uses for its own missing metadata.
-func ggufQwen3MoeConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufQwen3MoeConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "qwen3moe.")
 	gf := ggufFloatReader(g, "qwen3moe.")
 	normTopK := true

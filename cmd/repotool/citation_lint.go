@@ -537,6 +537,7 @@ func (c *clCtx) requiredModules() map[string]string {
 	out := map[string]string{}
 	pairs := [][2]string{
 		{filepath.Join(c.root, "go.mod"), "github.com/townsendmerino/aikit"},
+		{filepath.Join(c.root, "go.mod"), "github.com/townsendmerino/aikit/v2"},
 		{filepath.Join(c.root, "backend", "cuda", "go.mod"), "github.com/townsendmerino/aikit/gpu"},
 	}
 	for _, pair := range pairs {
@@ -764,6 +765,7 @@ func (c *clCtx) modulesAt(commit string) map[string]string {
 	out := map[string]string{}
 	pairs := [][2]string{
 		{"go.mod", "github.com/townsendmerino/aikit"},
+		{"go.mod", "github.com/townsendmerino/aikit/v2"},
 		{"cuda/go.mod", "github.com/townsendmerino/aikit/gpu"},
 		{"backend/cuda/go.mod", "github.com/townsendmerino/aikit/gpu"},
 	}

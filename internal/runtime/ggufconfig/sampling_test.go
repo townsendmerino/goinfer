@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 func rsVal(r *RecommendedSampling) any {
@@ -16,7 +16,7 @@ func rsVal(r *RecommendedSampling) any {
 
 // TestGGUFSampling: llama.cpp's general.sampling.* keys, float32 values read at their stored decimal, a signed top_k.
 func TestGGUFSampling(t *testing.T) {
-	g := &embed.GGUFFile{Metadata: map[string]any{
+	g := &gguf.GGUFFile{Metadata: map[string]any{
 		"general.sampling.temp":           float32(1.0),
 		"general.sampling.top_p":          float32(0.95),
 		"general.sampling.top_k":          int32(64),
@@ -27,10 +27,10 @@ func TestGGUFSampling(t *testing.T) {
 	if got := ggufSampling(g); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", rsVal(got), *want)
 	}
-	if got := ggufSampling(&embed.GGUFFile{Metadata: map[string]any{"general.sampling.top_k": int32(-1)}}); got != nil {
+	if got := ggufSampling(&gguf.GGUFFile{Metadata: map[string]any{"general.sampling.top_k": int32(-1)}}); got != nil {
 		t.Errorf("top_k -1 alone: got %+v, want nil", *got)
 	}
-	if got := ggufSampling(&embed.GGUFFile{Metadata: map[string]any{"general.architecture": "qwen2"}}); got != nil {
+	if got := ggufSampling(&gguf.GGUFFile{Metadata: map[string]any{"general.architecture": "qwen2"}}); got != nil {
 		t.Errorf("no keys: got %+v, want nil", *got)
 	}
 }

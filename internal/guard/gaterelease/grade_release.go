@@ -267,7 +267,9 @@ func rowPins(e *relEnv) relRow {
 		if err != nil {
 			return owed(name, m+"/go.mod", err.Error())
 		}
-		if v := modRequire(b, "github.com/townsendmerino/aikit"); v != "" {
+		if v := modRequire(b, "github.com/townsendmerino/aikit/v2"); v != "" {
+			aikit[m] = v
+		} else if v := modRequire(b, "github.com/townsendmerino/aikit"); v != "" {
 			aikit[m] = v
 		}
 		if v := modRequire(b, "github.com/townsendmerino/aikit/gpu"); v != "" {

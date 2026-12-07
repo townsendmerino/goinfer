@@ -3,7 +3,7 @@ package decoder
 import (
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
@@ -38,7 +38,7 @@ func TestNemotron3NanoMoE_ggufConfig(t *testing.T) {
 	if len(headCountKV) != 52 || len(feedForward) != 52 {
 		t.Fatalf("test data itself is wrong length: kv=%d ff=%d, want 52 each", len(headCountKV), len(feedForward))
 	}
-	g := &embed.GGUFFile{Metadata: map[string]any{
+	g := &gguf.GGUFFile{Metadata: map[string]any{
 		"general.architecture":                             "nemotron_h_moe",
 		"nemotron_h_moe.block_count":                       uint32(52),
 		"nemotron_h_moe.embedding_length":                  uint32(2688),

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/memprice"
@@ -35,7 +35,7 @@ func (m *Model) KQuantNative(backend string, wm *linalg.WeightMat) string {
 // so a GPU lane can upload them in place of the int8 copy. The CPU path keeps the int8 copy. The blocks it passes alias the
 // file mapping, valid until Close.
 type KQuantReader struct {
-	g     *embed.GGUFFile
+	g     *gguf.GGUFFile
 	w     *darch.Weights
 	owned bool // g was opened for this reader (Close unmaps it), not the load's mapping
 }

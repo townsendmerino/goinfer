@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufPhi3Config builds a Phi-3/Phi-4 (phi3) Config from the phi3.* metadata. The fused
@@ -9,7 +9,7 @@ import (
 // rope.freq_base is omitted when default (10000); rope.dimension_count < head_dim ⇒ partial
 // rotary. LongRoPE (128k variants) is deferred — those store a rope.scaling block that this
 // minimal reader doesn't translate (and phi3Architecture would reject).
-func ggufPhi3Config(g *embed.GGUFFile) (*Config, error) {
+func ggufPhi3Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "phi3.")
 	gf := ggufFloatReader(g, "phi3.")
 	hidden, heads := u("embedding_length"), u("attention.head_count")

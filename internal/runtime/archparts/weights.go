@@ -1,7 +1,7 @@
 package archparts
 
 import (
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // QwenAttnWeights holds a qwen3_5_moe softmax layer's gated attention, f32.

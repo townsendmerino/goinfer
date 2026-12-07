@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Qwen3-ASR's audio encoder ("AuT") and projector, float32 on the CPU.
@@ -64,7 +64,7 @@ type QwenASREncoder struct {
 	proj1W, proj1B, proj2W, proj2B []float32
 	hf                             int // frequency rows after the three convs
 	defect                         int
-	st                             *embed.SafetensorsFile // held until Close: F32 weights are views into its mapping (see WhisperEncoder.st)
+	st                             *safetensors.SafetensorsFile // held until Close: F32 weights are views into its mapping (see WhisperEncoder.st)
 	closed                         bool
 }
 

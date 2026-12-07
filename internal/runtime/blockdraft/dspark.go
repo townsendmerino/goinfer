@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
@@ -51,7 +51,7 @@ type DSpark struct {
 	confW    linalg.WeightMat // [1, hidden(+rank)]
 	confB    float32
 
-	st *embed.SafetensorsFile
+	st *safetensors.SafetensorsFile
 }
 
 // BlockSize is the trained block width; DSpark proposes all BlockSize positions.
@@ -125,7 +125,7 @@ func LoadDSpark(dir string) (*DSpark, error) {
 		c.HeadDim = c.HiddenSize / c.NumAttentionHeads
 	}
 
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("dspark: open safetensors: %w", err)
 	}

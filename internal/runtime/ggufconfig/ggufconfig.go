@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufConfig synthesizes a Config from GGUF metadata, dispatching on
 // general.architecture, with the file's recommended sampling (ggufSampling). The resolved Config feeds
 // resolveArchitecture, so a GGUF reuses the same per-family adapter as the safetensors path.
-func ggufConfig(g *embed.GGUFFile) (cfg *Config, err error) {
+func ggufConfig(g *gguf.GGUFFile) (cfg *Config, err error) {
 	arch, _ := g.Str("general.architecture")
 	// Hostile metadata can drive a family builder into an integer divide-by-zero (a missing head_count makes hidden/0) or a
 	// similar panic before ValidateDims runs. Any such panic becomes a typed error, so the loader keeps its never-panic
@@ -39,7 +39,7 @@ func ggufConfig(g *embed.GGUFFile) (cfg *Config, err error) {
 // ggufHadamardKey is the first metadata key under llama.cpp's "prism.hadamard." prefix (the marker PrismML's Bonsai 2 files carry for a
 // blockwise Hadamard rotation folded into the weights), "" when there is none. Any key under the prefix declines: the file is rotated
 // whatever its tensor types, a third-party requantization included.
-func ggufHadamardKey(g *embed.GGUFFile) string {
+func ggufHadamardKey(g *gguf.GGUFFile) string {
 	first := ""
 	for k := range g.Metadata {
 		if strings.HasPrefix(k, "prism.hadamard.") && (first == "" || k < first) {
@@ -50,7 +50,7 @@ func ggufHadamardKey(g *embed.GGUFFile) string {
 }
 
 // ggufConfigAdapter builds a *Config from a GGUF file's metadata for one general.architecture value.
-type ggufConfigAdapter func(*embed.GGUFFile) (*Config, error)
+type ggufConfigAdapter func(*gguf.GGUFFile) (*Config, error)
 
 // ggufRegistry maps GGUF general.architecture → its Config builder, keeping GGUF architecture registration in the same
 // table-driven file as safetensors registry above.
@@ -58,8 +58,8 @@ var ggufRegistry = map[string]ggufConfigAdapter{
 	"llama":          ggufLlamaConfig,
 	"qwen2":          ggufQwen2Config,
 	"qwen3":          ggufQwen3Config,
-	"gemma":          func(g *embed.GGUFFile) (*Config, error) { return ggufGemma12Config(g, "gemma") },
-	"gemma2":         func(g *embed.GGUFFile) (*Config, error) { return ggufGemma12Config(g, "gemma2") },
+	"gemma":          func(g *gguf.GGUFFile) (*Config, error) { return ggufGemma12Config(g, "gemma") },
+	"gemma2":         func(g *gguf.GGUFFile) (*Config, error) { return ggufGemma12Config(g, "gemma2") },
 	"gemma3":         ggufGemmaConfig,
 	"gemma3_text":    ggufGemmaConfig,
 	"gemma4":         ggufGemma4Config,
@@ -78,7 +78,7 @@ var ggufRegistry = map[string]ggufConfigAdapter{
 	"phi3":           ggufPhi3Config,
 	"llama4":         ggufLlama4Config,
 	"gpt-oss":        ggufGptOssConfig,
-	"inkling2_loop":  func(g *embed.GGUFFile) (*Config, error) { return ggufInkling2Config(g, "inkling2_loop") },
+	"inkling2_loop":  func(g *gguf.GGUFFile) (*Config, error) { return ggufInkling2Config(g, "inkling2_loop") },
 }
 
 func knownGGUFArchitectures() string {

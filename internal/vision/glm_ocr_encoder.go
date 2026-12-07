@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // GLM-OCR vision tower — aikit's fourth ViT family (GlmOcrVisionModel, zai-org/GLM-OCR). It is
@@ -285,7 +285,7 @@ func LoadGlmOcrVisionEncoder(dir string, quant bool) (*GlmOcrVisionEncoder, erro
 
 // glmOcrTensorPrefix is "model.visual." inside a GlmOcrForConditionalGeneration checkpoint (the tower
 // shares the shards with the language model); "visual." is accepted for a stripped tower.
-func glmOcrTensorPrefix(st *embed.SafetensorsFile) string {
+func glmOcrTensorPrefix(st *safetensors.SafetensorsFile) string {
 	for _, pfx := range []string{"model.visual.", "visual."} {
 		if _, err := st.Tensor(pfx + "patch_embed.proj.weight"); err == nil {
 			return pfx

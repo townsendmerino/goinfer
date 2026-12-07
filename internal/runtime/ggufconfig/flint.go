@@ -3,7 +3,7 @@ package ggufconfig
 import (
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufFlintConfig builds a Flint (Cognichip) Config from the flint.* metadata
@@ -11,7 +11,7 @@ import (
 // in flint.rope.scaling.factors (0.0 -> full_attention / NoPE, 1.0 ->
 // sliding_attention / RoPE); when absent, ValidateFlint synthesizes the upstream
 // default schedule.
-func ggufFlintConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufFlintConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "flint.")
 	gf := ggufFloatReader(g, "flint.")
 	headDim := u("attention.key_length")

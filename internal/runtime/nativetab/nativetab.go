@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // The blob's offsets and size, equal to native_moe.cu's NTAB_* (TestNativeMoE_stageKCorrectness reads every table through them).

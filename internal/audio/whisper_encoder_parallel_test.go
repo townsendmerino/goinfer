@@ -1,7 +1,7 @@
 package audio
 
 import (
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
 	"math"
 	"math/rand/v2"
 	"slices"

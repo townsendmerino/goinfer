@@ -17,8 +17,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -312,7 +312,7 @@ func plantSafetensors(t *testing.T, src, dst, tensor string) {
 // as F32; its bytes are found by searching the file for its values.
 func plantGGUF(t *testing.T, src, dst, tensor string) {
 	t.Helper()
-	g, err := embed.OpenGGUF(src)
+	g, err := gguf.OpenGGUF(src)
 	if err != nil {
 		t.Fatal(err)
 	}

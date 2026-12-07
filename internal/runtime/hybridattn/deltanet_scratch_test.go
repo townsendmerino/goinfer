@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // scratchNet is a random f32 Gated DeltaNet layer for p at hidden width hidden, its decay negative so the state stays bounded.

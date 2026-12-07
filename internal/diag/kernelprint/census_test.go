@@ -21,11 +21,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 const (
-	aikitModule = "github.com/townsendmerino/aikit"
+	aikitModule = "github.com/townsendmerino/aikit/v2"
 	censusPath  = "../../../docs/hardware-coverage.json"
 )
 

@@ -7,10 +7,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
-// The MXFP4 arithmetic lives in aikit (embed.MXFP4Scale / DequantMXFP4Blocks / DequantMXFP4Split), gated there
+// The MXFP4 arithmetic lives in aikit (gguf.MXFP4Scale / DequantMXFP4Blocks / DequantMXFP4Split), gated there
 // raw-bit against frozen copies of the original bodies.
 //
 // THIS FILE STAYS because it holds what aikit's gate cannot: a fixture extracted from a REAL gpt-oss:20b tensor
@@ -36,22 +36,22 @@ func TestMXFP4_referenceValues(t *testing.T) {
 		{255, uint32(254) << 23}, // 2^127
 	}
 	for _, c := range cases {
-		got := math.Float32bits(embed.MXFP4Scale(c.x))
+		got := math.Float32bits(gguf.MXFP4Scale(c.x))
 		if got != c.bits {
-			t.Errorf("embed.MXFP4Scale(%d) bits=%#08x, want %#08x", c.x, got, c.bits)
+			t.Errorf("gguf.MXFP4Scale(%d) bits=%#08x, want %#08x", c.x, got, c.bits)
 		}
 	}
 	// The e2m1 table is aikit's now and is not exported, so it is asserted THROUGH the kernel
 	// rather than by reading the variable: one block at scale byte 128 (d = 1.0) makes each
 	// element exactly its table entry, so all 16 codes are pinned by their outputs.
 	want := [16]int8{0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12}
-	tbl := make([]byte, embed.MXFP4BlockBytes)
+	tbl := make([]byte, gguf.MXFP4BlockBytes)
 	tbl[0] = 128
 	for j := range 8 {
 		tbl[1+j] = byte(2*j) | byte(2*j+1)<<4 // codes 0..15 across the first 8 bytes
 	}
-	tblOut := make([]float32, embed.MXFP4BlockElems)
-	if err := embed.DequantMXFP4Blocks(tbl, 1, tblOut); err != nil {
+	tblOut := make([]float32, gguf.MXFP4BlockElems)
+	if err := gguf.DequantMXFP4Blocks(tbl, 1, tblOut); err != nil {
 		t.Fatal(err)
 	}
 	for j := range 8 {
@@ -65,12 +65,12 @@ func TestMXFP4_referenceValues(t *testing.T) {
 	}
 	// A synthetic block: scale byte 128 (d=1.0) so element = kvalues[idx] exactly. Byte j packs
 	// element j (low nibble) and element j+16 (high nibble).
-	blk := make([]byte, embed.MXFP4BlockBytes)
+	blk := make([]byte, gguf.MXFP4BlockBytes)
 	blk[0] = 128  // d = 1.0
 	blk[1] = 0x07 // low=7 (→+12), high=0 (→0)  ⇒ elem 0 = 12, elem 16 = 0
 	blk[2] = 0x9F // low=0xF (→-12), high=9 (→-1) ⇒ elem 1 = -12, elem 17 = -1
-	var dst [embed.MXFP4BlockElems]float32
-	if err := embed.DequantMXFP4Blocks(blk, 1, dst[:]); err != nil {
+	var dst [gguf.MXFP4BlockElems]float32
+	if err := gguf.DequantMXFP4Blocks(blk, 1, dst[:]); err != nil {
 		t.Fatal(err)
 	}
 	for idx, exp := range map[int]float32{0: 12, 16: 0, 1: -12, 17: -1} {
@@ -108,24 +108,24 @@ func TestMXFP4_bitExactGolden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode raw_hex: %v", err)
 	}
-	if len(blocks) != g.NBlocks*embed.MXFP4BlockBytes {
-		t.Fatalf("raw is %d bytes, want %d (%d blocks × %d)", len(blocks), g.NBlocks*embed.MXFP4BlockBytes, g.NBlocks, embed.MXFP4BlockBytes)
+	if len(blocks) != g.NBlocks*gguf.MXFP4BlockBytes {
+		t.Fatalf("raw is %d bytes, want %d (%d blocks × %d)", len(blocks), g.NBlocks*gguf.MXFP4BlockBytes, g.NBlocks, gguf.MXFP4BlockBytes)
 	}
-	if len(g.WantBits) != g.NBlocks*embed.MXFP4BlockElems {
-		t.Fatalf("golden has %d values, want %d", len(g.WantBits), g.NBlocks*embed.MXFP4BlockElems)
+	if len(g.WantBits) != g.NBlocks*gguf.MXFP4BlockElems {
+		t.Fatalf("golden has %d values, want %d", len(g.WantBits), g.NBlocks*gguf.MXFP4BlockElems)
 	}
 
-	got := make([]float32, g.NBlocks*embed.MXFP4BlockElems)
-	err = embed.DequantMXFP4Blocks(blocks, g.NBlocks, got)
+	got := make([]float32, g.NBlocks*gguf.MXFP4BlockElems)
+	err = gguf.DequantMXFP4Blocks(blocks, g.NBlocks, got)
 	if err != nil {
-		t.Fatalf("embed.DequantMXFP4Blocks: %v", err)
+		t.Fatalf("gguf.DequantMXFP4Blocks: %v", err)
 	}
 	mism := 0
 	for i, w := range g.WantBits {
 		if b := math.Float32bits(got[i]); b != w {
 			if mism < 8 {
 				t.Errorf("value %d (block %d, elem %d): got bits %#08x (%v), want %#08x (%v)",
-					i, i/embed.MXFP4BlockElems, i%embed.MXFP4BlockElems, b, got[i], w, math.Float32frombits(w))
+					i, i/gguf.MXFP4BlockElems, i%gguf.MXFP4BlockElems, b, got[i], w, math.Float32frombits(w))
 			}
 			mism++
 		}
@@ -151,11 +151,11 @@ func TestMXFP4_splitIsSequentialNotGGML(t *testing.T) {
 	}
 	scales := []byte{127} // e8m0 127 -> a clean power of two, so the codes are readable
 
-	got := make([]float32, embed.MXFP4BlockElems)
-	if err := embed.DequantMXFP4Split(blocks, scales, 1, got); err != nil {
+	got := make([]float32, gguf.MXFP4BlockElems)
+	if err := gguf.DequantMXFP4Split(blocks, scales, 1, got); err != nil {
 		t.Fatalf("split: %v", err)
 	}
-	d := embed.MXFP4Scale(127)
+	d := gguf.MXFP4Scale(127)
 	for j := range 16 {
 		wantLo := d * float32(kvals[blocks[j]&0x0F])
 		wantHi := d * float32(kvals[blocks[j]>>4])
@@ -168,11 +168,11 @@ func TestMXFP4_splitIsSequentialNotGGML(t *testing.T) {
 
 	// And the GGML core on the same bytes must produce a DIFFERENT vector. If these ever
 	// agree, one of the two orders has been silently changed to match the other.
-	ggml := make([]float32, embed.MXFP4BlockElems)
-	raw := make([]byte, embed.MXFP4BlockBytes)
+	ggml := make([]float32, gguf.MXFP4BlockElems)
+	raw := make([]byte, gguf.MXFP4BlockBytes)
 	raw[0] = scales[0]
 	copy(raw[1:], blocks)
-	if err := embed.DequantMXFP4Blocks(raw, 1, ggml); err != nil {
+	if err := gguf.DequantMXFP4Blocks(raw, 1, ggml); err != nil {
 		t.Fatal(err)
 	}
 	same := true
@@ -189,10 +189,10 @@ func TestMXFP4_splitIsSequentialNotGGML(t *testing.T) {
 
 	// Mismatched pairs are corruption, not something to interpret: these are two
 	// independently-shaped tensors, so a length disagreement between them must be refused.
-	if err := embed.DequantMXFP4Split(blocks, nil, 1, got); err == nil {
+	if err := gguf.DequantMXFP4Split(blocks, nil, 1, got); err == nil {
 		t.Error("missing scales accepted; want an error")
 	}
-	if err := embed.DequantMXFP4Split(blocks[:8], scales, 1, got); err == nil {
+	if err := gguf.DequantMXFP4Split(blocks[:8], scales, 1, got); err == nil {
 		t.Error("short blocks accepted; want an error")
 	}
 }

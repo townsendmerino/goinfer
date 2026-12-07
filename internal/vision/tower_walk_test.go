@@ -3,7 +3,7 @@ package vision
 import (
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 type shapeOnlyBlock map[TowerWeight][2]int // a linear's [out, in]

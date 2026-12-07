@@ -1,7 +1,7 @@
 package cpuengine
 
 import (
-	"github.com/townsendmerino/aikit/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
 )
 
 // Fused (FlashAttention-style) prefill attention. The materialized schedule writes a kt x nKeys score block, reads and

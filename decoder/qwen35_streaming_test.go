@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/ggufconfig"
@@ -45,8 +45,8 @@ func TestQwen35StreamingTranscode_matchesResident(t *testing.T) {
 	// everything from scratch for each call rules out cross-call state leakage
 	// as a source of any observed difference, so a real difference (if any)
 	// can only be the code path itself.
-	openFresh := func() (*embed.GGUFFile, *Config, *darch.Architecture) {
-		g, err := embed.OpenGGUFMmap(path)
+	openFresh := func() (*gguf.GGUFFile, *Config, *darch.Architecture) {
+		g, err := gguf.OpenGGUFMmap(path)
 		if err != nil {
 			t.Fatalf("open gguf: %v", err)
 		}

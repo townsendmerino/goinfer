@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -106,7 +106,7 @@ func TestInkling2Real_nativeRowsMatchTheFile(t *testing.T) {
 	if path == "" {
 		t.Skip("GOINFER_INKLING2_GGUF not set")
 	}
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		t.Fatal(err)
 	}

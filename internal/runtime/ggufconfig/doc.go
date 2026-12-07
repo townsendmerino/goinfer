@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
 )
@@ -26,7 +26,7 @@ type (
 var ErrUnsupported = errors.New("ggufconfig: unsupported model")
 
 // Read synthesizes a Config from a GGUF file's metadata, dispatching on general.architecture.
-func Read(g *embed.GGUFFile) (*Config, error) { return ggufConfig(g) }
+func Read(g *gguf.GGUFFile) (*Config, error) { return ggufConfig(g) }
 
 // kindError is an error with its own text that answers errors.Is for a kind; the kind's text stays out of the message.
 type kindError struct {

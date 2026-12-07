@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/decoder/quant"
 )
@@ -283,7 +283,7 @@ func quantizeMatrixMLXAffine(src []float32, out, in, bits, groupSize int) (words
 // are caught.
 func TestNVFP4_reconstructAndEndToEndFlint(t *testing.T) {
 	g := loadFlintGolden(t)
-	srcSt, err := embed.OpenSafetensors(filepath.Join(flintTinyCkptDir, "model.safetensors"))
+	srcSt, err := safetensors.OpenSafetensors(filepath.Join(flintTinyCkptDir, "model.safetensors"))
 	if err != nil {
 		t.Fatalf("open flint-tiny safetensors: %v", err)
 	}
@@ -406,7 +406,7 @@ func TestNVFP4_reconstructAndEndToEndFlint(t *testing.T) {
 	}
 
 	// Break-it-first: swapping low/high nibbles in an NVFP4 weight row must alter reconstruction.
-	st, err := embed.OpenSafetensors(filepath.Join(tmpDir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensors(filepath.Join(tmpDir, "model.safetensors"))
 	if err != nil {
 		t.Fatalf("open synthetic safetensors: %v", err)
 	}
@@ -491,7 +491,7 @@ func TestMLX_affineAndFP4ModesAndEndToEndFlint(t *testing.T) {
 
 	// 3. End-to-end MLX-quantized Flint checkpoint with 3-D switch_mlp experts.
 	g := loadFlintGolden(t)
-	srcSt, err := embed.OpenSafetensors(filepath.Join(flintTinyCkptDir, "model.safetensors"))
+	srcSt, err := safetensors.OpenSafetensors(filepath.Join(flintTinyCkptDir, "model.safetensors"))
 	if err != nil {
 		t.Fatalf("open flint-tiny safetensors: %v", err)
 	}

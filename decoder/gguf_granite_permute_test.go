@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
@@ -130,7 +130,7 @@ func tinyNormRopeGGUF(arch string) (raw []byte, q, k, v []float32) {
 
 func loadTinyGGUFWeights(t *testing.T, raw []byte, wantArch string) *darch.Weights {
 	t.Helper()
-	g, err := embed.OpenGGUFBytes(raw)
+	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		t.Fatalf("OpenGGUFBytes: %v", err)
 	}

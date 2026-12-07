@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGemma12Config builds a Gemma 1 (GGUF arch "gemma") or Gemma 2 ("gemma2") Config from llama.cpp's metadata. The
@@ -12,7 +12,7 @@ import (
 //     layers) and 1/sqrt(head_dim) otherwise, which is the HF configs' 144 and 256;
 //   - the sliding pattern: every other layer from 0 (set_swa_pattern(2));
 //   - the RoPE base when rope.freq_base is absent: 10000.
-func ggufGemma12Config(g *embed.GGUFFile, arch string) (*Config, error) {
+func ggufGemma12Config(g *gguf.GGUFFile, arch string) (*Config, error) {
 	u := ggufUintReader(g, arch+".")
 	cfg := &Config{
 		ModelType:        arch,

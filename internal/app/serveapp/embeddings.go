@@ -12,7 +12,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/encoder"
+	"github.com/townsendmerino/aikit/v2/encoder"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/embedders"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"

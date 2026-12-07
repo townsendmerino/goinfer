@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Gemma4AudioConfig is the audio_config fields the tower reads.
@@ -130,11 +130,11 @@ func LoadGemma4AudioEncoder(dir string) (*Gemma4AudioEncoder, error) {
 	if wrap.Text == nil || wrap.Text.HiddenSize <= 0 {
 		return nil, fmt.Errorf("audio: text_config.hidden_size missing (the embedder's output width)")
 	}
-	var st *embed.SafetensorsFile
+	var st *safetensors.SafetensorsFile
 	if idx := filepath.Join(dir, "model.safetensors.index.json"); fileExists(idx) {
-		st, err = embed.OpenSafetensorsShardedMmap(idx)
+		st, err = safetensors.OpenSafetensorsShardedMmap(idx)
 	} else {
-		st, err = embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+		st, err = safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("audio: open safetensors: %w", err)
