@@ -86,7 +86,7 @@ func TestGemma3VL_imageParity(t *testing.T) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no image golden — run scripts/pin_gemma3_vl_image.py")
+		t.Skipf("no image golden — run GOWORK=off go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -123,12 +123,9 @@ func TestGemma3VL_imageParity(t *testing.T) {
 	if gotArg != g.Argmax {
 		t.Errorf("image-prompt argmax = %d, want %d", gotArg, g.Argmax)
 	}
-	// The image path runs through the batched attendBatchedHeads (f32 SIMD), whose
-	// parity standard vs the HF f64 reference is argmax-exact + cosine ≥0.99 (the
-	// TestForwardN_matchesSequential bar) — NOT the bit-exact 1.0 of the streaming
-	// text path. A wiring bug (wrong interleave position or mask range) craters
-	// cosine and flips argmax; this gates both.
-	if cos < 0.99 {
-		t.Errorf("image-prompt last-logit cosine %.6f < 0.99 (batched-attention floor)", cos)
+	rel := relL2(logits, g.LastLogits)
+	t.Logf("image-path relative L2 %.3g", rel)
+	if rel > 1e-5 {
+		t.Errorf("image-prompt last-logit relative L2 %.3g > 1e-5", rel)
 	}
 }
