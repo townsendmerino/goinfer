@@ -31,6 +31,29 @@ var lfm2TensorSchema = archparts.TensorSchema{
 	PreMLPNorm:  "ffn_norm.weight",
 }
 
+// lfm3TensorSchema: LFM3 tri-hybrid (conv / sliding_attention / full_attention). Differs from
+// lfm2TensorSchema in attention output/norm names (o_proj, q_norm, k_norm), head-wise sigmoid
+// attention gate (gate_proj), and optional sandwich norms (post_operator_norm, post_ffn_norm).
+var lfm3TensorSchema = archparts.TensorSchema{
+	Embed:        "model.embed_tokens.weight",
+	LMHead:       "", // tied
+	FinalNorm:    "model.embedding_norm.weight",
+	QProj:        "self_attn.q_proj.weight",
+	KProj:        "self_attn.k_proj.weight",
+	VProj:        "self_attn.v_proj.weight",
+	OProj:        "self_attn.o_proj.weight",
+	QNorm:        "self_attn.q_norm.weight",
+	KNorm:        "self_attn.k_norm.weight",
+	GProj:        "self_attn.gate_proj.weight",
+	PreAttnNorm:  "operator_norm.weight",
+	PostAttnNorm: "post_operator_norm.weight",
+	GateProj:     "feed_forward.w1.weight",
+	UpProj:       "feed_forward.w3.weight",
+	DownProj:     "feed_forward.w2.weight",
+	PreMLPNorm:   "ffn_norm.weight",
+	PostMLPNorm:  "post_ffn_norm.weight",
+}
+
 // gemma3TensorSchema: tied head, 4-norm sandwich, QK-norm.
 var gemma3TensorSchema = archparts.TensorSchema{
 	Embed:        "model.embed_tokens.weight",

@@ -189,8 +189,9 @@ var shapeTestNotDecoders = map[string]bool{
 }
 
 // shapeTestNotResidentShape are decoder fixtures whose layer placement ShapeOf intentionally declines because resident encoders
-// apply non-pre-norm placements to attention layers only (e.g. olmicro's sandwich norm on DeltaNet layers).
+// apply non-pre-norm placements to attention layers only (e.g. lfm3's sandwich norm on short-conv, olmicro's on DeltaNet).
 var shapeTestNotResidentShape = map[string]bool{
+	"lfm3-tiny":    true,
 	"olmicro-tiny": true,
 }
 

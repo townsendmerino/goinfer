@@ -29,6 +29,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
 | LFM2.5 | ✅ | CPU | CPU | CPU |
+| LFM3 | ✅ | CPU | CPU | CPU |
 | Laguna | ✅ | CPU | CPU | CPU |
 | Ling 3.0 | ✅ | CPU | CPU | CPU |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -114,6 +115,9 @@ admission runs.
 | LFM2.5 | WebGPU | runner shape: own forward, not bridged; missing: `short-conv` |
 | LFM2.5 | CUDA | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): cuda has no step for it |
 | LFM2.5 | Metal | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): metal has no step for it |
+| LFM3 | WebGPU | runner shape: own forward, not bridged; missing: `attn-output-gate-sigmoid`, `short-conv` |
+| LFM3 | CUDA | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): cuda has no step for it; layer 1: operation 5 (out-gate): cuda has no step for it |
+| LFM3 | Metal | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): metal has no step for it; layer 1: operation 5 (out-gate): metal has no step for it |
 | Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): cuda has no step for it; missing: `per-layer-query-heads` |
 | Laguna | Metal | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): metal has no step for it; missing: `per-layer-query-heads` |

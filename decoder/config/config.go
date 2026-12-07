@@ -345,6 +345,7 @@ type Config struct {
 	BlockFFNDimMultiplier *float64 `json:"block_ffn_dim_multiplier"`
 	BlockMultipleOf       int      `json:"block_multiple_of"`
 	ConvBias              bool     `json:"conv_bias"`
+	UseSandwichNorm       bool     `json:"use_sandwich_norm,omitempty"`
 	ConvDim               int      `json:"conv_dim"`
 	NormEps               float64  `json:"norm_eps"`
 
