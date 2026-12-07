@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGemma4Config builds a Gemma 4 (E-model) Config from the gemma4.* metadata:
@@ -10,7 +10,7 @@ import (
 // dual-base RoPE, and the re-added final-logit softcap (30). The proportional
 // (partial-rotary) factor for the global layers isn't in the GGUF metadata, so
 // it's set from the known Gemma 4 value (0.25). Defaults mirror ggufGemmaConfig.
-func ggufGemma4Config(g *embed.GGUFFile) (*Config, error) {
+func ggufGemma4Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "gemma4.")
 	cfg := &Config{
 		ModelType:               "gemma4",

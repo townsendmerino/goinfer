@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 )
 

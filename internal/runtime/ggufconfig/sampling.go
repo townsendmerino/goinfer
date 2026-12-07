@@ -3,11 +3,11 @@ package ggufconfig
 import (
 	"strconv"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufSampling reads a GGUF's general.sampling.* keys (llama.cpp's names: temp, top_p, top_k, min_p, penalty_repeat).
-func ggufSampling(g *embed.GGUFFile) *RecommendedSampling {
+func ggufSampling(g *gguf.GGUFFile) *RecommendedSampling {
 	r := &RecommendedSampling{
 		Source:            "gguf general.sampling",
 		Temperature:       ggufFloatKey(g, "general.sampling.temp"),
@@ -33,7 +33,7 @@ func ggufSampling(g *embed.GGUFFile) *RecommendedSampling {
 
 // ggufFloatKey reads a float key. A float32 is widened through its shortest decimal form, so a stored 0.95 reads as 0.95
 // and not 0.949999988.
-func ggufFloatKey(g *embed.GGUFFile, key string) *float64 {
+func ggufFloatKey(g *gguf.GGUFFile, key string) *float64 {
 	switch v := g.Metadata[key].(type) {
 	case float32:
 		f, _ := strconv.ParseFloat(strconv.FormatFloat(float64(v), 'g', -1, 32), 64)

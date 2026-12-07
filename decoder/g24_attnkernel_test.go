@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
-	"github.com/townsendmerino/aikit/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
 )
 
 func sqrt(f float64) float64 { return math.Sqrt(f) }

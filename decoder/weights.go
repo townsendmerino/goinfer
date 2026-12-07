@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
 )
@@ -115,7 +115,7 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 // drop the f32 after quantizing while quantNone keeps it (see streamExperts), and encoding that
 // interaction here would put a second, subtler rule in a second place. A false "risky" costs the
 // old behaviour; a false "safe" is a use-after-free.
-func mmapAliasRisk(st *embed.SafetensorsFile) string {
+func mmapAliasRisk(st *safetensors.SafetensorsFile) string {
 	for _, n := range st.Names() {
 		t, err := st.Tensor(n)
 		if err != nil {
@@ -159,16 +159,16 @@ const shardIndexFile = "model.safetensors.index.json"
 
 // openCheckpointMmap mmaps the checkpoint weights: the multi-shard set named by model.safetensors.index.json when
 // present, else the single model.safetensors. Either way the returned file resolves Tensor() uniformly.
-func openCheckpointMmap(dir string) (*embed.SafetensorsFile, error) {
+func openCheckpointMmap(dir string) (*safetensors.SafetensorsFile, error) {
 	indexPath := filepath.Join(dir, shardIndexFile)
 	if _, err := os.Stat(indexPath); err == nil {
-		st, err := embed.OpenSafetensorsShardedMmap(indexPath)
+		st, err := safetensors.OpenSafetensorsShardedMmap(indexPath)
 		if err != nil {
 			return nil, fmt.Errorf("decoder: open sharded safetensors: %w", err)
 		}
 		return st, nil
 	}
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("decoder: open safetensors: %w", err)
 	}
@@ -207,16 +207,16 @@ func loadWeightsFromFS(fsys fs.FS, dir string, quant quantMode) (*darch.Weights,
 
 // openCheckpointFromFS is the fs.FS counterpart of openCheckpointMmap (heap):
 // sharded when an index.json is present, else the single file.
-func openCheckpointFromFS(fsys fs.FS, dir string) (*embed.SafetensorsFile, error) {
+func openCheckpointFromFS(fsys fs.FS, dir string) (*safetensors.SafetensorsFile, error) {
 	indexPath := path.Join(dir, shardIndexFile)
 	if _, err := fs.Stat(fsys, indexPath); err == nil {
-		st, err := embed.OpenSafetensorsShardedFromFS(fsys, indexPath)
+		st, err := safetensors.OpenSafetensorsShardedFromFS(fsys, indexPath)
 		if err != nil {
 			return nil, fmt.Errorf("decoder: open sharded safetensors: %w", err)
 		}
 		return st, nil
 	}
-	st, err := embed.OpenSafetensorsFromFS(fsys, path.Join(dir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensorsFromFS(fsys, path.Join(dir, "model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("decoder: open safetensors: %w", err)
 	}
@@ -226,7 +226,7 @@ func openCheckpointFromFS(fsys fs.FS, dir string) (*embed.SafetensorsFile, error
 // buildWeightsFromSafetensors fills a *Weights from an already-opened SafetensorsFile, shape-validating every tensor
 // against Cfg through the family's tensor schema. The heap (fs.FS) and mmap paths share it so the tensor-name and shape
 // contract is one edit, not two.
-func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archparts.TensorSchema, st *embed.SafetensorsFile, o weightLoadOpts) (*darch.Weights, error) {
+func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archparts.TensorSchema, st *safetensors.SafetensorsFile, o weightLoadOpts) (*darch.Weights, error) {
 	var lm wbuild.LoRAMerger
 	if o.lora != nil {
 		lm = o.lora

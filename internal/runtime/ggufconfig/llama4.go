@@ -1,7 +1,7 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufLlama4Config builds a Llama 4 text-decoder Config from the llama4.* metadata. The
@@ -14,7 +14,7 @@ import (
 // drives the dense/MoE split (Scout=1 ⇒ all MoE). The llama3 long-context rope scaling is
 // NOT applied (negligible below original_max_position_embeddings; the GGUF stores it as a
 // precomputed rope_freqs.weight goinfer doesn't consume) — fine for short-prompt gates.
-func ggufLlama4Config(g *embed.GGUFFile) (*Config, error) {
+func ggufLlama4Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "llama4.")
 	gf := ggufFloatReader(g, "llama4.")
 	nLayers, err := ggufLayerCount(u("block_count"))

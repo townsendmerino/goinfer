@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
@@ -186,7 +186,7 @@ func LoadPixtralVisionEncoder(dir string, quant bool) (*PixtralVisionEncoder, er
 
 // pixtralTensorPrefix is where the tower sits: "vision_tower." in a Mistral3ForConditionalGeneration save (and the tiny
 // fixture), "model.vision_tower." in a save that nests the whole model.
-func pixtralTensorPrefix(st *embed.SafetensorsFile) string {
+func pixtralTensorPrefix(st *safetensors.SafetensorsFile) string {
 	for _, pfx := range []string{"vision_tower.", "model.vision_tower."} {
 		if _, err := st.Tensor(pfx + "patch_conv.weight"); err == nil {
 			return pfx

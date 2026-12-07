@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
@@ -69,7 +69,7 @@ type Ops struct {
 	VerifyMarkerPath func(path string) string
 	IsDirNoStream    func(error) bool
 	MarkGIWWritten   func(path string)
-	OpenGGUFMmap     func(path string) (*embed.GGUFFile, error)
+	OpenGGUFMmap     func(path string) (*gguf.GGUFFile, error)
 	GGUFFileBytes    func(path string) (int64, bool)
 	TargetForBackend func(backend string) giwcodec.Target
 	HeaderCheck      func(path string) error

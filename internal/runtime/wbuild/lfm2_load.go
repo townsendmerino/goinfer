@@ -1,7 +1,7 @@
 package wbuild
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
@@ -17,7 +17,7 @@ import (
 // Stored f32, matching the qwen3_5_moe linear layers: this is a parity-first forward, and the
 // conv is ~0.6% of the model's bytes (three tensors per layer against a 10752-wide FFN), so
 // quantizing it would buy little and add a numeric variable to a new family's first oracle.
-func loadLFM2Conv(st *embed.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
+func loadLFM2Conv(st *safetensors.SafetensorsFile, i int, l *darch.LayerWeights, arch *darch.Architecture, hidden int,
 	tn func(int, string) string,
 ) error {
 	g := arch.LFM2

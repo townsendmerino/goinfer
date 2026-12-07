@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/quant"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
@@ -27,7 +28,7 @@ func matmulQuant(base quantMode, name string) quantMode { return wbuild.MatmulQu
 
 func parseQuantConfig(raw json.RawMessage) (*quant.Config, error) { return quant.ParseConfig(raw) }
 
-func loadFusedExperts(st *embed.SafetensorsFile, gateUpName, downName string, nExpert, inter, hidden int, quant quantMode, needCanonical, skipRow4 bool, sink *giwWriter) ([]archparts.ExpertWeights, error) {
+func loadFusedExperts(st *safetensors.SafetensorsFile, gateUpName, downName string, nExpert, inter, hidden int, quant quantMode, needCanonical, skipRow4 bool, sink *giwWriter) ([]archparts.ExpertWeights, error) {
 	var sw *wbuild.StreamWriter
 	if sink != nil {
 		sw = &sink.StreamWriter
@@ -94,7 +95,7 @@ func fakeQuantInt4(scheme string, w []float32, rows, cols, group int) []float32 
 	return wbuild.FakeQuantInt4(scheme, w, rows, cols, group)
 }
 
-func buildWeightsFromGGUF(cfg *Config, arch *darch.Architecture, g *embed.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4 bool, sink *giwWriter, id string, abort <-chan struct{}) (*darch.Weights, error) {
+func buildWeightsFromGGUF(cfg *Config, arch *darch.Architecture, g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4 bool, sink *giwWriter, id string, abort <-chan struct{}) (*darch.Weights, error) {
 	var sw *wbuild.StreamWriter
 	if sink != nil {
 		sw = &sink.StreamWriter

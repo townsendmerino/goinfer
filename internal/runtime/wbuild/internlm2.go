@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"github.com/townsendmerino/goinfer/decoder/config"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
@@ -32,7 +32,7 @@ import (
 //     keeps meeting. The de-interleave below is the only new code, and gathering group by
 //     group yields head order directly (head = g*groups + j), so no permutation is needed
 //     beyond the gather.
-func buildInternLM2Weights(cfg *config.Config, arch *darch.Architecture, st *embed.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, h *Hooks) (*darch.Weights, error) {
+func buildInternLM2Weights(cfg *config.Config, arch *darch.Architecture, st *safetensors.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, h *Hooks) (*darch.Weights, error) {
 	hidden, inter, vocab := arch.HiddenDim, arch.IntermediateDim, arch.VocabSize
 	hd := arch.HeadDim
 	nH, nKV := arch.NumHeads, arch.NumKVHeads

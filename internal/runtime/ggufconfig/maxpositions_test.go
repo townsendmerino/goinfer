@@ -3,7 +3,7 @@ package ggufconfig
 import (
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // R13 (docs/measurements/cold-user-2026-09-07-macbook-arm64.md): every GGUF architecture config builder must read
@@ -132,7 +132,7 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := embed.OpenGGUFBytes(tc.raw)
+			g, err := gguf.OpenGGUFBytes(tc.raw)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}

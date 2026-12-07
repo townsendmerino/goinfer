@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/decoder"
 )
 
@@ -159,7 +159,7 @@ func LoadHead(dir string) (*Head, error) {
 		}
 	}
 
-	st, err := embed.OpenSafetensors(filepath.Join(dir, "head.safetensors"))
+	st, err := safetensors.OpenSafetensors(filepath.Join(dir, "head.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("decide(head): %w", err)
 	}

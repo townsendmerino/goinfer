@@ -10,9 +10,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
-	"github.com/townsendmerino/aikit/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
 )
 
 // Gemma 4's vision tower (the "gemma4" plain family — E2B/E4B/26B-A4B/31B, NOT the

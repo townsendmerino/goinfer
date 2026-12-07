@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
@@ -491,7 +491,7 @@ func TestFlint_realCheckpointParity(t *testing.T) {
 // TestFlint_ggufConfig verifies ggufFlintConfig metadata extraction for GGUF files
 // with general.architecture = "flint" (llama.cpp PR #30928).
 func TestFlint_ggufConfig(t *testing.T) {
-	g := &embed.GGUFFile{
+	g := &gguf.GGUFFile{
 		Metadata: map[string]any{
 			"general.architecture":                    "flint",
 			"flint.block_count":                       uint32(6),

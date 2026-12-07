@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestExpertBufferPool_failedRefillKeepsMappedWeights: an evicted member's fields go back to the WeightMat the pool found,

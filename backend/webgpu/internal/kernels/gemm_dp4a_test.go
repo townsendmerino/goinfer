@@ -10,7 +10,7 @@ import (
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // runTiledKernel dispatches ONE explicit tiled-GEMM WGSL variant (bypassing

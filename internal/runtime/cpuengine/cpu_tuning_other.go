@@ -8,7 +8,7 @@ package cpuengine
 // AttnGroupedKernels aikit ships the grouped acc64 attention kernels as NEON only (linalg/attn_acc64_group_other.go
 // returns 0 blocks, so the whole group falls to the Go path). On every other architecture the "grouped" path is a
 // pure-Go loop that is slower than the per-head path on the 1.5B's 6-heads-per-KV geometry. Off until a port exists.
-var AttnGroupedKernels = false
+var AttnGroupedKernels = true
 
 // ActivationFanoutEnabled enables parallelElementwise above activationFanoutThreshold.
 var ActivationFanoutEnabled = true

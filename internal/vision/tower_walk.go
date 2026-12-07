@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
 )
 
 // towerWeights is one CPU tower block's weights, by the names a program uses.

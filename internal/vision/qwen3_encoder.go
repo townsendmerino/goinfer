@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Qwen3.5+ vision tower — aikit's third ViT family. It is the Qwen3-VL tower
@@ -238,10 +238,12 @@ func (p prefixedSource) TensorF32(name string, want ...int) ([]float32, error) {
 // TensorSource, even a safetensors file, is copied from.
 type ownedSource struct {
 	prefixedSource
-	file *embed.SafetensorsFile
+	file *safetensors.SafetensorsFile
 }
 
-func (o ownedSource) Tensor(name string) (embed.Tensor, error) { return o.file.Tensor(o.pfx + name) }
+func (o ownedSource) Tensor(name string) (safetensors.Tensor, error) {
+	return o.file.Tensor(o.pfx + name)
+}
 
 // LoadQwen3VisionEncoderFrom builds a Qwen3.5+ tower from cfg and a tensor source (LoadQwen3VisionEncoder's body for
 // any container). cfg is validated here.
@@ -325,7 +327,7 @@ func LoadQwen3VisionEncoderFrom(cfg Qwen3EncoderConfig, src TensorSource, quant 
 
 // qwen3TensorPrefix is "model.visual." inside a Qwen3_5ForConditionalGeneration checkpoint (the
 // tower shares the shards with the language model); "visual." is accepted for a stripped tower.
-func qwen3TensorPrefix(st *embed.SafetensorsFile) string {
+func qwen3TensorPrefix(st *safetensors.SafetensorsFile) string {
 	for _, pfx := range []string{"model.visual.", "visual."} {
 		if _, err := st.Tensor(pfx + "patch_embed.proj.weight"); err == nil {
 			return pfx

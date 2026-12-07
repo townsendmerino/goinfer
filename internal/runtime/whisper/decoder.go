@@ -13,9 +13,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Config is the decoder's shape, read from the checkpoint's config.json.
@@ -68,8 +68,8 @@ type Decoder struct {
 	tsDefect   int // a planted timestamp or long-form defect (timestamps_test.go)
 	condDefect int // a planted conditioning defect (policy_test.go)
 	// st is the checkpoint: an F32 tensor is a view into its mapping, so the decoder holds the file until Close, the
-	// mapping's only release (aikit embed.SafetensorsFile.Close).
-	st     *embed.SafetensorsFile
+	// mapping's only release (aikit safetensors.SafetensorsFile.Close).
+	st     *safetensors.SafetensorsFile
 	closed bool
 }
 
@@ -103,11 +103,11 @@ func Load(dir string) (*Decoder, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
-	var st *embed.SafetensorsFile
+	var st *safetensors.SafetensorsFile
 	if idx := filepath.Join(dir, "model.safetensors.index.json"); fileExists(idx) {
-		st, err = embed.OpenSafetensorsShardedMmap(idx)
+		st, err = safetensors.OpenSafetensorsShardedMmap(idx)
 	} else {
-		st, err = embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+		st, err = safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	}
 	if err != nil {
 		return nil, err

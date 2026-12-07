@@ -10,10 +10,10 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/linalg/attn"
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Qwen2.5-VL vision tower — aikit's second ViT family (after SigLIP / encoder.go),
@@ -246,7 +246,7 @@ func LoadQwenVisionEncoder(dir string, quant bool) (*QwenVisionEncoder, error) {
 
 // qwenTensorPrefix reports the namespace the tower is nested under: "visual." for
 // the tiny saved checkpoint, "model.visual." inside a full HF VL safetensors.
-func qwenTensorPrefix(st *embed.SafetensorsFile) string {
+func qwenTensorPrefix(st *safetensors.SafetensorsFile) string {
 	for _, pfx := range []string{"visual.", "model.visual."} {
 		if _, err := st.Tensor(pfx + "patch_embed.proj.weight"); err == nil {
 			return pfx

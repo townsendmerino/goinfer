@@ -16,7 +16,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 	gpu "github.com/townsendmerino/goinfer/backend/metal/internal/gpudev"
 )
 

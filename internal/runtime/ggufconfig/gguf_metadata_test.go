@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 func kvI32(k string, v int32) ggufKV { return ggufKV{k, 5, gU32(uint32(v))} } // 5 = int32
@@ -41,7 +41,7 @@ func TestGGUFConfig_refusesIntegersPastMaxInt(t *testing.T) {
 		"2^63":         kvU64("qwen3moe.feed_forward_length", 1<<63),
 		"negative i32": kvI32("qwen3moe.feed_forward_length", -1),
 	} {
-		g, err := embed.OpenGGUFBytes(qwen3moeGGUF(kv))
+		g, err := gguf.OpenGGUFBytes(qwen3moeGGUF(kv))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestGGUFConfig_refusesIntegersPastMaxInt(t *testing.T) {
 			t.Errorf("%s: error %q does not name the key", name, err)
 		}
 	}
-	g, err := embed.OpenGGUFBytes(qwen3moeGGUF(kvU64("qwen3moe.feed_forward_length", 16)))
+	g, err := gguf.OpenGGUFBytes(qwen3moeGGUF(kvU64("qwen3moe.feed_forward_length", 16)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestGGUFConfig_inkling2LoopVisitsBounded(t *testing.T) {
 		passes uint64
 		ok     bool
 	}{{2, true}, {(MaxLayers - 4) / 2, true}, {(MaxLayers-4)/2 + 2, false}, {1 << 40, false}} {
-		g, err := embed.OpenGGUFBytes(build(tc.passes))
+		g, err := gguf.OpenGGUFBytes(build(tc.passes))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestGGUFConfig_inkling2LoopVisitsBounded(t *testing.T) {
 // (llama.cpp's n_swa for the architecture; the GGUF has no key for it), as its config.json load does. Without it those
 // layers attended full-causal past position 8192.
 func TestGGUFConfig_llama4ChunksAttention(t *testing.T) {
-	g, err := embed.OpenGGUFBytes(buildGGUF([]ggufKV{
+	g, err := gguf.OpenGGUFBytes(buildGGUF([]ggufKV{
 		kvStr("general.architecture", "llama4"),
 		kvU32("llama4.context_length", 32768),
 		kvU32("llama4.embedding_length", 8),
@@ -143,7 +143,7 @@ func TestGGUFConfig_llama4ChunksAttention(t *testing.T) {
 // family's does, so a bare .gguf (no generation_config.json beside it) stops at EOS.
 func TestGGUFConfig_inkling2ReadsEOS(t *testing.T) {
 	const arch = "inkling2_loop"
-	g, err := embed.OpenGGUFBytes(buildGGUF([]ggufKV{
+	g, err := gguf.OpenGGUFBytes(buildGGUF([]ggufKV{
 		kvStr("general.architecture", arch),
 		kvU32(arch+".context_length", 4096),
 		kvU32(arch+".embedding_length", 8),
@@ -186,7 +186,7 @@ func TestGGUFConfig_gemma3ReadsLinearRopeScaling(t *testing.T) {
 		{"zero factor", []ggufKV{kvStr(arch+".rope.scaling.type", "linear"), kvF32(arch+".rope.scaling.factor", 0)}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := embed.OpenGGUFBytes(buildGGUF(append([]ggufKV{
+			g, err := gguf.OpenGGUFBytes(buildGGUF(append([]ggufKV{
 				kvStr("general.architecture", arch),
 				kvU32(arch+".context_length", 4096),
 				kvU32(arch+".embedding_length", 8),

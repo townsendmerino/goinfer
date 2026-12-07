@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
@@ -30,7 +31,7 @@ func loadTestEngine(t *testing.T, dir string, q wbuild.QuantMode) *Engine {
 		err error
 	)
 	if strings.HasSuffix(dir, ".gguf") {
-		g, oerr := embed.OpenGGUFMmap(dir)
+		g, oerr := gguf.OpenGGUFMmap(dir)
 		if oerr != nil {
 			t.Fatalf("open gguf %s: %v", dir, oerr)
 		}
@@ -45,7 +46,7 @@ func loadTestEngine(t *testing.T, dir string, q wbuild.QuantMode) *Engine {
 		if rerr != nil {
 			t.Fatalf("resolve %s: %v", dir, rerr)
 		}
-		st, serr := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+		st, serr := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 		if serr != nil {
 			t.Fatalf("open safetensors %s: %v", dir, serr)
 		}

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"github.com/townsendmerino/goinfer/decoder/config"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -16,7 +16,7 @@ import (
 // bundle; it drives the streaming sink itself when one is set.
 type ggufBuild struct {
 	arch                    *darch.Architecture
-	g                       *embed.GGUFFile
+	g                       *gguf.GGUFFile
 	w                       *darch.Weights
 	quant                   QuantMode
 	needCanonical, skipRow4 bool

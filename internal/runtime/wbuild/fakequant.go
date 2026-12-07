@@ -3,7 +3,7 @@ package wbuild
 import (
 	"math"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // FakeInt4WM fake-quantizes an f32 WeightMat with a 4-bit scheme (grouped along cols at

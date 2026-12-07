@@ -3,7 +3,7 @@ package cpuengine
 import (
 	"sync"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // Int4ParThreshold sets the fan-out threshold for int4 (W4A8 and Q4_K) matmuls below aikit's default.

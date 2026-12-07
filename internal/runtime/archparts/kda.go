@@ -1,7 +1,7 @@
 package archparts
 
 import (
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // KDAWeights holds one Bailing Hybrid (Ling 3.0) Kimi Delta Attention layer's parameters,

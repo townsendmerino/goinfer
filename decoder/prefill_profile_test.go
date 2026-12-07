@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // BenchmarkPrefillLong times an end-to-end prefill of a long prompt via the

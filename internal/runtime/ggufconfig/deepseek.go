@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufDeepseekConfig builds a DeepSeek-V2/V3 (MLA) Config from the deepseek2.* metadata
@@ -16,7 +16,7 @@ import (
 // The yarn block is synthesized into rope_scaling so deepseekArchitecture runs the same
 // descriptor build as safetensors (yarn_log_multiplier = 0.1·mscale; DeepSeek's
 // mscale == mscale_all_dim ⇒ the cos/sin attention_factor ratio is 1.0).
-func ggufDeepseekConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufDeepseekConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "deepseek2.")
 	gf := ggufFloatReader(g, "deepseek2.")
 	keyLen := u("attention.key_length")  // qk_nope_head_dim + qk_rope_head_dim

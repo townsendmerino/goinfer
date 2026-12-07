@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // q4kTestMat builds rows×cols of valid synthetic Q4_K super-blocks (normal f16 d/dmin, random scale,

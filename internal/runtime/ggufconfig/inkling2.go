@@ -3,7 +3,7 @@ package ggufconfig
 import (
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
 )
@@ -11,7 +11,7 @@ import (
 // ggufInkling2Config builds an Inkling 2 Config from llama.cpp's inkling2.* / inkling2_loop.* metadata (conversion/inkling2.py).
 // The vocabulary is the unpadded one (vocab_size_unpadded, the tokenizer's size); the stored embedding and head keep
 // vocab_size rows, of which the loader reads the first VocabSize.
-func ggufInkling2Config(g *embed.GGUFFile, arch string) (*Config, error) {
+func ggufInkling2Config(g *gguf.GGUFFile, arch string) (*Config, error) {
 	u := ggufUintReader(g, arch+".")
 	gf := ggufFloatReader(g, arch+".")
 	numLayers := u("block_count")

@@ -1,6 +1,6 @@
 package cpuengine
 
-import "github.com/townsendmerino/aikit/linalg"
+import "github.com/townsendmerino/aikit/v2/linalg"
 
 // LoRADelta holds one projection's low-rank adapter matrices A [R, In] and B [Out, R] plus scaling factor.
 type LoRADelta struct {

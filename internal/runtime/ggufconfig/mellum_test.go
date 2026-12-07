@@ -5,7 +5,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // TestGGUFMellumConfig_attentionFactorSentinelOmitted is N-69 (docs/audit-2026-09-10.md):
@@ -48,7 +48,7 @@ func TestGGUFMellumConfig_attentionFactorSentinelOmitted(t *testing.T) {
 			if c.attnFactor != nil {
 				meta["mellum.rope.scaling.yarn_attn_factor"] = c.attnFactor
 			}
-			g := &embed.GGUFFile{Metadata: meta}
+			g := &gguf.GGUFFile{Metadata: meta}
 			cfg, err := ggufMellumConfig(g)
 			if err != nil {
 				t.Fatalf("ggufMellumConfig: %v", err)
@@ -83,7 +83,7 @@ func TestGGUFMellumConfig_dropsTheNextNBlock(t *testing.T) {
 		"mellum.attention.sliding_window_pattern": []any{true, false, true},
 		"mellum.rope.freq_base":                   float32(10000),
 	}
-	cfg, err := ggufMellumConfig(&embed.GGUFFile{Metadata: meta})
+	cfg, err := ggufMellumConfig(&gguf.GGUFFile{Metadata: meta})
 	if err != nil {
 		t.Fatalf("ggufMellumConfig: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestGGUFMellumConfig_dropsTheNextNBlock(t *testing.T) {
 	}
 
 	meta["mellum.nextn_predict_layers"] = uint32(3)
-	if _, err := ggufMellumConfig(&embed.GGUFFile{Metadata: meta}); err == nil {
+	if _, err := ggufMellumConfig(&gguf.GGUFFile{Metadata: meta}); err == nil {
 		t.Error("a nextn count that leaves no trunk layer was accepted")
 	}
 }

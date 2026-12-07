@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // D11's gate: the final-norm hidden state at EVERY prompt position must
@@ -286,7 +286,7 @@ func TestOutputEmbeddingRow_isTheLMHeadOnAnUntiedModel(t *testing.T) {
 	if m.w.Arch.TiedLMHead {
 		t.Fatal("the fixture is expected to have a separate lm_head")
 	}
-	st, err := embed.OpenSafetensors(filepath.Join("testdata", "qwen3_5-tiny-normw", "model.safetensors"))
+	st, err := safetensors.OpenSafetensors(filepath.Join("testdata", "qwen3_5-tiny-normw", "model.safetensors"))
 	if err != nil {
 		t.Fatal(err)
 	}

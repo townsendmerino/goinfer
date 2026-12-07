@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufMellumConfig builds a Mellum2 Config from the mellum.* metadata: dims,
@@ -12,7 +12,7 @@ import (
 // full layer pattern, and the YaRN rope scaling — synthesized into the same
 // shapes the mellum adapter consumes (LayerTypes + a rope_parameters JSON), so
 // resolveArchitecture runs the identical descriptor build as the safetensors path.
-func ggufMellumConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufMellumConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "mellum.")
 	gf := ggufFloatReader(g, "mellum.")
 	normTopK := true

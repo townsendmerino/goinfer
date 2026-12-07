@@ -5,7 +5,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 )
 
 // TestExpertPager_lockExcludesOnlyInPoolMode holds Lock on one goroutine and takes it on another. In mmap mode the second

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // scShape is a synthetic Llama- or Mixtral-shaped checkpoint whose streamed weights are large enough to page: every int8

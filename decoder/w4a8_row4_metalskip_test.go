@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestW4A8Row4_skippedForMetalBackend is the end-to-end wiring proof for M-07 (audit-metal-2026-09-12.md): a

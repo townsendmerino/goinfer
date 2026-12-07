@@ -12,8 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 
 	"github.com/townsendmerino/goinfer/decoder/fit"
@@ -67,7 +67,7 @@ type fitCheck struct {
 	availBytes  int64  // CURRENTLY AVAILABLE memory at check time, 0 when unknown
 
 	// srcFileBytes is the on-disk size of a plain (non-streamed) .gguf SOURCE file, priced as an additional transient term beside
-	// weightBytes+kvBytes: the mapping (embed.OpenGGUFMmap) stays open for the whole build and the per-row dequantizer touches essentially
+	// weightBytes+kvBytes: the mapping (gguf.OpenGGUFMmap) stays open for the whole build and the per-row dequantizer touches essentially
 	// every page, so for most of the load the whole source file is resident at the same time as the resident weight set built from it. That is
 	// source and destination coexisting, not double-buffering: nothing releases the source pages as each tensor is consumed (that would need
 	// per-tensor madvise inside aikit/embed).
@@ -456,7 +456,7 @@ var q4kDenseProj = regexp.MustCompile(`^blk\.\d+\.(attn_q|attn_k|attn_v|attn_qkv
 
 // q4kKeptBytes is a dense projection's resident bytes under q4k when the GGUF stores it as Q4_K: its super-blocks, copied as
 // they are. ok is false for any other tensor. Q4KRaw only slices the mapping, so no tensor data is read.
-func q4kKeptBytes(g *embed.GGUFFile, name string, dims []int) (float64, bool) {
+func q4kKeptBytes(g *gguf.GGUFFile, name string, dims []int) (float64, bool) {
 	if len(dims) != 2 || dims[0]%256 != 0 || !q4kDenseProj.MatchString(name) {
 		return 0, false
 	}
@@ -753,7 +753,7 @@ var loadCalls atomic.Int64
 // ggufInFlightSourceBytes is what a direct build of g holds of its source at once: the build's layer workers convert one
 // tensor each and release it before the next (wbuild's release), so at most workers of the largest tensors. A tensor whose
 // stored size is unknown makes it unbounded (math.MaxInt64), which leaves the whole file priced.
-func ggufInFlightSourceBytes(g *embed.GGUFFile, workers int) int64 {
+func ggufInFlightSourceBytes(g *gguf.GGUFFile, workers int) int64 {
 	var largest int64
 	for _, name := range g.Names() {
 		n, ok := g.TensorBytes(name)

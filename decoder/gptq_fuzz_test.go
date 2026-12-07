@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"github.com/townsendmerino/goinfer/decoder/quant"
 )
 
@@ -65,9 +65,9 @@ func buildSafetensors(tensors map[string]stTyped) []byte {
 	return out
 }
 
-func loadST(t *testing.T, raw []byte) *embed.SafetensorsFile {
+func loadST(t *testing.T, raw []byte) *safetensors.SafetensorsFile {
 	t.Helper()
-	st, err := embed.OpenSafetensorsFromFS(fstest.MapFS{"m.safetensors": {Data: raw}}, "m.safetensors")
+	st, err := safetensors.OpenSafetensorsFromFS(fstest.MapFS{"m.safetensors": {Data: raw}}, "m.safetensors")
 	if err != nil {
 		t.Fatalf("OpenSafetensorsFromFS: %v", err)
 	}

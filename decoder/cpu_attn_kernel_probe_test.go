@@ -4,7 +4,7 @@ package decoder
 
 import (
 	"fmt"
-	"github.com/townsendmerino/aikit/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
 	"math/rand/v2"
 	"os"
 	"strings"

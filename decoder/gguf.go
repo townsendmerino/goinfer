@@ -8,7 +8,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/ggufconfig"
@@ -32,7 +32,7 @@ import (
 // ggufConfig reads a Config from a GGUF file's metadata (internal/runtime/ggufconfig), reporting a file no reader handles
 // as ErrUnsupportedModel with the reader's text. The resolved Config feeds resolveArchitecture, so a GGUF reuses the same
 // per-family adapter as the safetensors path.
-func ggufConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufConfig(g *gguf.GGUFFile) (*Config, error) {
 	cfg, err := ggufconfig.Read(g)
 	if errors.Is(err, ggufconfig.ErrUnsupported) {
 		return nil, errorOfKind(ErrUnsupportedModel, "%s", err)
@@ -50,7 +50,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	if n, ok := GGUFFileBytes(path); ok {
 		prof.SetBytes(n)
 	}
-	var g *embed.GGUFFile
+	var g *gguf.GGUFFile
 	// `map` is the storage-bound phase: open + mmap + header/metadata parse. Separated from
 	// `build` because a slow disk and a slow repack want different remedies.
 	if err := prof.Timed("map", func() (e error) { g, e = OpenGGUFMmap(path); return e }); err != nil {
@@ -88,7 +88,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 // memory-mapped (loadGGUFWeights) or backed by an in-memory slice
 // (LoadGGUFBytes). It resolves the config + architecture from the GGUF's own
 // metadata, so both entry points produce an identical model.
-func buildGGUFWeights(g *embed.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4, native, amd64Row4 bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
+func buildGGUFWeights(g *gguf.GGUFFile, quant quantMode, embedInt4, needCanonical, skipRow4, native, amd64Row4 bool, abort <-chan struct{}, seams *loadSeams) (*darch.Weights, error) {
 	cfg, err := ggufConfig(g)
 	if err != nil {
 		return nil, err
@@ -212,7 +212,7 @@ func LoadGGUFBytes(raw []byte, opts Options) (*Model, error) {
 		closeBackend(be)
 		return nil, fmt.Errorf("decoder: NativeExperts needs a GGUF loaded from its path (Load), not from bytes")
 	}
-	g, err := embed.OpenGGUFBytes(raw)
+	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		closeBackend(be)
 		return nil, err

@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // alsBF16Copy writes a copy of the checkpoint directory dir whose model.safetensors holds every F32 tensor as BF16 (nearest-even),

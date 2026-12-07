@@ -4,14 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGptOssConfig builds a gpt-oss Config from the gpt-oss.* metadata. The SwiGLU
 // alpha/limit are gpt-oss constants (not in the GGUF), set by gptOssArchitecture.
 // YaRN is synthesized from the rope.scaling.* keys with truncate=false (gpt-oss's
 // setting — floor/ceiling the correction range would shift inv_freq by ~2e-4).
-func ggufGptOssConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufGptOssConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "gpt-oss.")
 	gf := func(k string) float64 {
 		if v, ok := g.Float("gpt-oss." + k); ok {

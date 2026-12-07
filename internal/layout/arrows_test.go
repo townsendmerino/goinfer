@@ -349,7 +349,7 @@ func TestLayout_towersStandalone(t *testing.T) {
 			{"internal/audio", g("multimodal"), true},
 			{"internal/vision", g("internal/audio"), true},
 			{"internal/vision", g("decoder"), true},
-			{"internal/audio", "github.com/townsendmerino/aikit/linalg", false},
+			{"internal/audio", "github.com/townsendmerino/aikit/v2/linalg", false},
 			{"internal/audio", "github.com/townsendmerino/aikit/gpu", true},
 			{"internal/vision", "golang.org/x/sys/unix", true},
 		} {

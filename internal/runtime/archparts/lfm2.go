@@ -1,7 +1,7 @@
 package archparts
 
 import (
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // ShortConvWeights is one LFM2 gated short-convolution mixer.

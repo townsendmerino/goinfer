@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 )

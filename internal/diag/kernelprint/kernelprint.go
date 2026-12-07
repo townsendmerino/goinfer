@@ -13,10 +13,11 @@ import (
 	"strings"
 	"testing/fstest"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/linalg/attn"
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Config is the dispatch configuration a fingerprint holds for: two builds that agree on it run the same kernels.
@@ -899,21 +900,21 @@ var suite = []kernel{
 func init() {
 	// embed: every GGUF type the reader dequantizes, read through GGUFFile.Tensor as goinfer's loader does.
 	for _, t := range append([]ggmlType{{"F32", 0, 1, 4, nil, -1}, {"F16", 1, 1, 2, nil, -1}, {"BF16", 30, 1, 2, nil, -1}}, ggmlTypes...) {
-		suite = append(suite, kernel{"embed.GGUFFile(" + t.name + ").Tensor", func(s *sink, g *gen) { ggufTensor1(s, g, t) }})
+		suite = append(suite, kernel{"gguf.GGUFFile(" + t.name + ").Tensor", func(s *sink, g *gen) { ggufTensor1(s, g, t) }})
 	}
 	suite = append(suite,
-		kernel{"embed.DequantMXFP4Blocks", func(s *sink, g *gen) {
+		kernel{"gguf.DequantMXFP4Blocks", func(s *sink, g *gen) {
 			mx := ggmlTypeByName("MXFP4")
 			for _, n := range []int{1, 2, 7, 64} {
 				dst := make([]float32, n*32)
-				if err := embed.DequantMXFP4Blocks(g.blocks(mx, n), n, dst); err != nil {
+				if err := gguf.DequantMXFP4Blocks(g.blocks(mx, n), n, dst); err != nil {
 					panic(err)
 				}
 				s.tag("mx", n)
 				s.f32(dst)
 			}
 		}},
-		kernel{"embed.DequantMXFP4Split", func(s *sink, g *gen) {
+		kernel{"gguf.DequantMXFP4Split", func(s *sink, g *gen) {
 			mx := ggmlTypeByName("MXFP4")
 			for _, n := range []int{1, 2, 7, 64} {
 				raw := g.blocks(mx, n)
@@ -923,7 +924,7 @@ func init() {
 					blocks = append(blocks, raw[b*17+1:b*17+17]...)
 				}
 				dst := make([]float32, n*32)
-				if err := embed.DequantMXFP4Split(blocks, scales, n, dst); err != nil {
+				if err := gguf.DequantMXFP4Split(blocks, scales, n, dst); err != nil {
 					panic(err)
 				}
 				s.tag("mx", n)
@@ -933,8 +934,8 @@ func init() {
 	)
 	for _, dtype := range []string{"F32", "F16", "BF16"} {
 		suite = append(suite,
-			kernel{"embed.SafetensorsFile(" + dtype + ").TensorF32", func(s *sink, g *gen) { safetensorsRead(s, g, dtype, false) }},
-			kernel{"embed.Tensor(" + dtype + ").SubF32Transposed", func(s *sink, g *gen) { safetensorsRead(s, g, dtype, true) }},
+			kernel{"safetensors.SafetensorsFile(" + dtype + ").TensorF32", func(s *sink, g *gen) { safetensorsRead(s, g, dtype, false) }},
+			kernel{"safetensors.Tensor(" + dtype + ").SubF32Transposed", func(s *sink, g *gen) { safetensorsRead(s, g, dtype, true) }},
 		)
 	}
 }
@@ -966,7 +967,7 @@ func ggufTensor1(s *sink, g *gen, t ggmlType) {
 			default:
 				data = g.blocks(t, rows*cols/t.elems)
 			}
-			f, err := embed.OpenGGUFBytes(buildGGUF([]ggufTensor{{"w", []uint64{uint64(cols), uint64(rows)}, t.id, data}}))
+			f, err := gguf.OpenGGUFBytes(buildGGUF([]ggufTensor{{"w", []uint64{uint64(cols), uint64(rows)}, t.id, data}}))
 			if err != nil {
 				panic(fmt.Sprintf("kernelprint: GGUF %s: %v", t.name, err))
 			}
@@ -994,7 +995,7 @@ func safetensorsRead(s *sink, g *gen, dtype string, transposed bool) {
 		case "BF16":
 			data = u16bytes(g.bf16(rows*cols, 100, 150))
 		}
-		f, err := embed.OpenSafetensorsFromFS(fstest.MapFS{"m.safetensors": {Data: buildSafetensors([]stTensor{{"w", dtype, []int{rows, cols}, data}})}}, "m.safetensors")
+		f, err := safetensors.OpenSafetensorsFromFS(fstest.MapFS{"m.safetensors": {Data: buildSafetensors([]stTensor{{"w", dtype, []int{rows, cols}, data}})}}, "m.safetensors")
 		if err != nil {
 			panic(fmt.Sprintf("kernelprint: safetensors %s: %v", dtype, err))
 		}

@@ -248,12 +248,12 @@ func discover(t *testing.T) map[string][]string {
 	}
 	found := map[string][]string{}
 	scanTree(t, root, "goinfer", found)
-	if dir := workspaceModuleDir(t, root, "github.com/townsendmerino/aikit"); dir != "" {
+	if dir := workspaceModuleDir(t, root, "github.com/townsendmerino/aikit/v2"); dir != "" {
 		scanTree(t, dir, "aikit", found)
 		return found
 	}
-	for _, v := range pinned(t, root, "github.com/townsendmerino/aikit", "go.mod") {
-		scanTree(t, moduleDir(t, root, "github.com/townsendmerino/aikit", v), "aikit", found)
+	for _, v := range pinned(t, root, "github.com/townsendmerino/aikit/v2", "go.mod") {
+		scanTree(t, moduleDir(t, root, "github.com/townsendmerino/aikit/v2", v), "aikit", found)
 	}
 	return found
 }

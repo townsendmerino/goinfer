@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // A Qwen3.5+ vision tower from a llama.cpp GGUF mmproj (clip architecture, projector type qwen3vl_merger): the layout
@@ -20,7 +20,7 @@ import (
 // LoadQwen3VisionEncoderMMProj loads a Qwen3.5+ tower from a GGUF mmproj file. It refuses another projector type, a
 // DeepStack layer, a layer-norm epsilon the tower does not run, and a patch embedding that is not split in two.
 func LoadQwen3VisionEncoderMMProj(path string, quant bool) (*Qwen3VisionEncoder, error) {
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		return nil, fmt.Errorf("vision: open mmproj: %w", err)
 	}
@@ -41,7 +41,7 @@ func LoadQwen3VisionEncoderMMProj(path string, quant bool) (*Qwen3VisionEncoder,
 // LoadQwen3VisionEncoderMMProj's refusals (another projector type, DeepStack, an unsupported epsilon, an unsplit patch
 // embedding), so a server can check it against its text model at startup.
 func ReadQwen3MMProjConfig(path string) (Qwen3EncoderConfig, error) {
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		return Qwen3EncoderConfig{}, fmt.Errorf("vision: open mmproj: %w", err)
 	}
@@ -54,7 +54,7 @@ func ReadQwen3MMProjConfig(path string) (Qwen3EncoderConfig, error) {
 }
 
 // qwen3MMProjConfig reads the tower's config from an mmproj's metadata.
-func qwen3MMProjConfig(g *embed.GGUFFile) (Qwen3EncoderConfig, error) {
+func qwen3MMProjConfig(g *gguf.GGUFFile) (Qwen3EncoderConfig, error) {
 	var c Qwen3EncoderConfig
 	if a, _ := g.Str("general.architecture"); a != "clip" {
 		return c, fmt.Errorf("not a clip mmproj (general.architecture %q)", a)
@@ -106,7 +106,7 @@ func qwen3MMProjConfig(g *embed.GGUFFile) (Qwen3EncoderConfig, error) {
 }
 
 // mmprojSource serves HF tower names from an mmproj's llama.cpp names.
-type mmprojSource struct{ g *embed.GGUFFile }
+type mmprojSource struct{ g *gguf.GGUFFile }
 
 // qwen3MMProjName maps an HF tower tensor name to its llama.cpp mmproj name.
 func qwen3MMProjName(name string) (string, bool) {

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/encoder"
+	"github.com/townsendmerino/aikit/v2/encoder"
+	"github.com/townsendmerino/aikit/v2/tokenizer"
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/clef"
@@ -360,7 +360,7 @@ func (s *server) loadEncoder(cfg config) error {
 	if err != nil {
 		return fmt.Errorf("load embedding model: %w", err)
 	}
-	tok, err := embed.LoadTokenizer(filepath.Join(cfg.embedPath, "tokenizer.json"))
+	tok, err := tokenizer.LoadTokenizer(filepath.Join(cfg.embedPath, "tokenizer.json"))
 	if err != nil {
 		return fmt.Errorf("load embedding tokenizer: %w", err)
 	}

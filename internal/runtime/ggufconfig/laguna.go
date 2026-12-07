@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufLagunaConfig builds a Laguna Config from the laguna.* metadata. llama.cpp has first-class laguna support
@@ -27,7 +27,7 @@ import (
 //     the mscale itself. Passing 1.0 through would replace YaRN's mscale with a no-op: goinfer's attention_factor is a
 //     *float64 whose nil means "compute get_mscale(factor) = 0.1*ln(factor)+1", which is what the safetensors config
 //     states. So the field is omitted at the sentinel and passed through otherwise.
-func ggufLagunaConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufLagunaConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "laguna.")
 	gf := ggufFloatReader(g, "laguna.")
 	headDim := u("attention.key_length")
