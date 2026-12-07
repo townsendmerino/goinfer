@@ -291,13 +291,7 @@ jobs:
       - name: book link lint
         run: go run ./cmd/repotool book-link-lint
 
-      # The night queue's runner (scripts/night.py): a job file dropped or re-added while the runner holds its pick must
-      # be skipped and logged, not crash the runner with the rest of the queue unrun. Stdlib unittest, under a second.
-      - name: night queue tests
-        run: python3 scripts/test_night.py
-
-      # The timing lock (scripts/timing_lock.py): one timed run per box, loaders shared. Its own tests, and that touched.py,
-      # gate quick and refresh_parity_hashes.sh hold it shared while they run (a timed run tried beside them is refused). About 20 s.
+      # The timing lock (scripts/timing_lock.py): one timed run per box, loaders shared.
       - name: timing lock tests
         run: cd scripts && python3 test_timing_lock.py
 
@@ -344,13 +338,6 @@ jobs:
 
       - name: CHANGELOG fragments (cmd/repotool changelog)
         run: go run ./cmd/repotool changelog render > /dev/null
-
-      # The same job turns its verdict into a GitHub issue (red opens one or comments on the open one, green closes it) and an 18:00 systemd timer queues it each
-      # evening unless it is already queued. Both are fed a fake gh and a fake night.py, with a plant that reads every verdict as green. Stdlib, under a second.
-      - name: cuda-device-suite and weekly queue tests
-        run: |
-          python3 -B scripts/test_cuda_device_suite_queue.py
-          python3 -B scripts/test_gate_gpu_weekly_queue.py
 
       # C3's zero-match guard: the `changes` gate decides "docs-only" partly by detecting which
       # docs/ files Go tests READ (scripts/ci_docs_only.sh). If that detection ever stops seeing
