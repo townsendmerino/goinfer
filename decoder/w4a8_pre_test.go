@@ -6,6 +6,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // TestW4A8Pre_decodeBitIdenticalAndTaken is R-13's goinfer gate: decoding with
@@ -14,6 +16,7 @@ import (
 // int4, with one activation scale per row and per 32. The shared path must have run: at least two matmuls a layer a
 // token (a DeltaNet layer's in_proj_qkv and in_proj_z), and none with it off.
 func TestW4A8Pre_decodeBitIdenticalAndTaken(t *testing.T) {
+	testgate.SetForTest(t, &w4a8BatchEnabled, false)
 	defer func() { w4a8PreOff = false }()
 	for _, fx := range []string{"../testdata/llama-attnfa-tiny", "../testdata/mixtral-tiny", "../testdata/llama4-tiny", "../testdata/deepseek-tiny",
 		"../testdata/qwen35-tiny", "../testdata/qwen3next-tiny", "../testdata/kimi-tiny", "../testdata/gemma4-dense-twogeom-tiny", "../testdata/gemma4-moe-tiny"} {

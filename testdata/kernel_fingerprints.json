@@ -147,8 +147,8 @@
     "linalg.SwiGLUAcc64": "sha256:4bf4cbc024705158d3f9278a1f4ccb5d55ace2c4411652dcbcbe241f43d8a4ff",
     "linalg.WeightMat(bf16).MatmulBTInto": "sha256:b12aea65e539c522ca573b86ff23e0aeaf93ebfe130ea524f26e30c12f70f4d3",
     "linalg.WeightMat(f16).MatmulBTInto": "sha256:07ad1f638b65ab5d119098d174528d87b969b226895cfba0833f23c2dd4fdf76",
-    "linalg.WeightMat(int4).MatmulBTW4A8Into": "sha256:ce8824ae9b4b2a995e00ddf4bdd895188766a77a782b8c289483f9ba0f6bebcb",
-    "linalg.WeightMat(int4).MatmulBTW4A8PreInto": "sha256:8934d661a9a434db3f4823f35171b0b9a5cb9f5a7776056adec9e3264e2a09db",
+    "linalg.WeightMat(int4).MatmulBTW4A8Into": "sha256:b176b8ec80b06d5174895255a5575b357f5d209f58425f9f663b53a41481fe58",
+    "linalg.WeightMat(int4).MatmulBTW4A8PreInto": "sha256:e183b2582a7712b35f4d631417fde8e09558dc58eda3b6ab81eb0edf8599fac4",
     "linalg.WeightMat(q4k).MatmulBTInto": "sha256:c94f169a13e335b573e836b8a45b3dcdf252b46b756c348f554e9eda3680e5cc",
     "linalg.WeightMat(q5k).MatmulBTInto": "sha256:c95c464e72a2ef0a07206f01c267cfb96b1da9abfbc5dce1665fd3ce2ff5a3d6",
     "linalg.WeightMat(q6k).MatmulBTInto": "sha256:1ddb8c935f3c403b9fbd5c83a2e83ec62aa6919d93c89b333e10e515cec5548f"
