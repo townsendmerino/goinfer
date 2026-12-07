@@ -165,38 +165,41 @@ class TimingLockTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def scratch_repo(self):
-        """A git repo holding copies of touched.py and timing_lock.py and no .go file, so touched.py has nothing to build. Its
-        scan table is empty: the real one names goinfer's tests and files, and touched.py fails a run on an entry the tree lacks."""
+        """A git repo with no .go file and a built repotool binary, so `repotool touched` has nothing to build."""
         repo = os.path.join(self.dir.name, "repo")
-        os.makedirs(os.path.join(repo, "scripts"))
-        for f in ("touched.py", "touched_scans.py", "timing_lock.py"):
-            shutil.copy(os.path.join(HERE, f), os.path.join(repo, "scripts", f))
-        with open(os.path.join(repo, "scripts", "touched_scans.py"), "a") as f:
-            f.write("\nSCANS = []\n")
+        os.makedirs(repo)
+        repotool = os.path.join(self.dir.name, "repotool")
+        if not os.path.exists(repotool):
+            r = subprocess.run(["go", "build", "-o", repotool, "./cmd/repotool"], cwd=os.path.dirname(HERE),
+                               capture_output=True, text=True, env=dict(os.environ, GOWORK="off"))
+            if r.returncode != 0:
+                raise RuntimeError(f"building cmd/repotool: {r.stderr}")
+        with open(os.path.join(repo, "README.md"), "w") as f:
+            f.write("x\n")
         for c in (["init", "-q"], ["add", "."], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
             subprocess.run(["git", *c], cwd=repo, check=True, capture_output=True)
-        return repo
+        return repo, repotool
 
     def test_touched_refuses_while_held_and_does_nothing(self):
-        repo = self.scratch_repo()
-        env = dict(self.env, TOUCHED_BASE="HEAD")
+        repo, repotool = self.scratch_repo()
+        env = dict(self.env, TOUCHED_BASE="HEAD", TOUCHED_EMPTY_SCANS="1")
         h = self.holder()
-        r = subprocess.run([sys.executable, "scripts/touched.py"], cwd=repo, env=env, capture_output=True, text=True)
+        r = subprocess.run([repotool, "touched"], cwd=repo, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 75, r.stdout + r.stderr)
         self.assertIn(f"pid {h.pid}", r.stderr)
         lines = r.stdout.splitlines()
         self.assertFalse([l for l in lines if "touched:" in l and not l.startswith("VERDICT:")], "a refused run must not start its checks")
         self.assertTrue(lines and lines[-1].startswith("VERDICT: INCONCLUSIVE"), r.stdout)
-        r = subprocess.run([sys.executable, "scripts/touched.py", "--ignore-timing-lock"], cwd=repo, env=env,
+        r = subprocess.run([repotool, "touched", "--ignore-timing-lock"], cwd=repo, env=env,
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("touched: no .go file", r.stdout)
 
     def test_touched_runs_when_free_and_under_its_own_holder(self):
-        repo = self.scratch_repo()
-        env = dict(self.env, TOUCHED_BASE="HEAD")
-        for cmd in ([sys.executable, "scripts/touched.py"],
-                    [sys.executable, TL, "run", "--", sys.executable, "scripts/touched.py"]):
+        repo, repotool = self.scratch_repo()
+        env = dict(self.env, TOUCHED_BASE="HEAD", TOUCHED_EMPTY_SCANS="1")
+        for cmd in ([repotool, "touched"],
+                    [sys.executable, TL, "run", "--", repotool, "touched"]):
             r = subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("touched: no .go file", r.stdout)

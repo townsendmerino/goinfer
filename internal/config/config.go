@@ -203,6 +203,8 @@ var Settings = []Setting{
 	{Name: "GOINFER_NVRTC_DIRS", Env: "GOINFER_NVRTC_DIRS", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
 	{Name: "GOINFER_P13_OFF", Env: "GOINFER_P13_OFF", EnvRole: EnvDiagnostic, Class: Diagnostic, Doc: "docs/env-vars.md"},
 	{Name: "GOINFER_REQUIRE_FIXTURES", Env: "GOINFER_REQUIRE_FIXTURES", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
+	{Name: "GOINFER_TIMING_LOCK", Env: "GOINFER_TIMING_LOCK", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
+	{Name: "GOINFER_TIMING_LOCK_FILE", Env: "GOINFER_TIMING_LOCK_FILE", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
 	{Name: "GOINFER_SWAP_GUARD", Env: "GOINFER_SWAP_GUARD", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
 	{Name: "GOINFER_TOOL_UNION", Env: "GOINFER_TOOL_UNION", EnvRole: EnvStartup, Class: Operator, Doc: "docs/env-vars.md"},
 	{Name: "GOINFER_W4A8_BATCH", Env: "GOINFER_W4A8_BATCH", EnvRole: EnvDiagnostic, Class: Diagnostic, Doc: "docs/env-vars.md"},
