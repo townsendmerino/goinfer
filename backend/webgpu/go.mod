@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/oliverbestmann/webgpu v1.38.0
-	github.com/townsendmerino/aikit v1.91.0
+	github.com/townsendmerino/aikit v1.92.0
 	github.com/townsendmerino/goinfer v0.26.0
 )
 

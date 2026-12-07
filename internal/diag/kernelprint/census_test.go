@@ -68,6 +68,7 @@ var unreachableSide = map[string]string{
 	"internal/cpufeat/kernels_amd64.go|DisableTopTier|HasAVX512VNNI || HasAVX512VNNIVL|false here":                                                   repair,
 	"linalg/weightmat_row4_arm64.go|requireRow4DotProd|!row4Usable()|false here":                                                                     row4Refusal,
 	"linalg/weightmat_row4_arm64.go|requireRow4DotProd|!row4Usable()|true here":                                                                      row4Refusal,
+	"linalg/weightmat_row4_amd64.go|(*WeightMat).RepackInt4Row4|w.q4 == nil || !row4Usable()|undecided here":                                         canonicalOnly,
 	"linalg/weightmat_splithalf_amd64.go|(*WeightMat).RepackInt4SplitHalf|w.q4 == nil || !cpufeat.HasAVX2 || cpufeat.HasAVX512VNNIVL|undecided here": canonicalOnly,
 	"linalg/attn/attn_acc64_amd64.go|qkAcc64Keys16|!cpufeat.HasAVX2 || K == 0 || K%4 != 0|undecided here":                                            "a head dim is never 0 and always a multiple of 4, so with AVX2 on the 16-key kernel always takes the call",
 	"linalg/attn/attn_acc64_amd64.go|qkAcc64Keys16|!cpufeat.HasAVX2 || K == 0 || K%4 != 0|true here":                                                 "its only caller, qkAcc64KeysSplit, returns before calling it when AVX2 is off, so under aikit_noavx2 the 16-key kernel is never entered",

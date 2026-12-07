@@ -546,7 +546,7 @@ func Load(dir string, opts Options) (*Model, error) {
 		opts.ResidentContext = pinnedCtx
 	}
 
-	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, nativeExperts: opts.NativeExperts, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), lora: lora, abort: opts.LoadAbort, seams: opts.seams})
+	w, err := loadWeights(dir, weightLoadOpts{quant: quant, embedInt4: opts.EmbedInt4, nativeExperts: opts.NativeExperts, needCanonical: wantsCanonicalInt4(opts.Backend, be), skipRow4: !wbuild.WantsRow4Fallback(opts.layoutBackend()), amd64Row4: opts.Knobs.values()["GOINFER_AMD64_ROW4"] == "1", lora: lora, abort: opts.LoadAbort, seams: opts.seams})
 	if err != nil {
 		closeBackend(be)
 		return nil, err

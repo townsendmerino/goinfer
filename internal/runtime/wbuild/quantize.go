@@ -414,7 +414,7 @@ func (h *Hooks) RepackW4A8Row4IfEligible(wm linalg.WeightMat) linalg.WeightMat {
 	if c := h.row4RepackCalls(); c != nil {
 		c.Add(1)
 	}
-	if h != nil && h.DisableRow4Repack {
+	if !h.row4Allowed() {
 		return wm
 	}
 	wm.RepackInt4Row4()
@@ -510,7 +510,7 @@ func (h *Hooks) repackedOnlyOrCanonical(canon linalg.WeightMat, needCanonical, s
 		return h.repackW4A8IfEligible(canon)
 	}
 	q4, q4s, group, ok := canon.Int4F16()
-	if !ok || linalg.PreferredInt4Layout(canon.Rows(), canon.Cols(), group) != linalg.LayoutRow4 {
+	if !h.row4Allowed() || !ok || linalg.PreferredInt4Layout(canon.Rows(), canon.Cols(), group) != linalg.LayoutRow4 {
 		return h.repackW4A8IfEligible(canon) // this core/shape can't do row4 at all — existing policy
 	}
 	if repacked, repOK := linalg.RepackInt4InPlace(q4, q4s, canon.Rows(), canon.Cols(), group, linalg.LayoutRow4); repOK {

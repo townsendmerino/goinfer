@@ -58,7 +58,7 @@ func loadWeights(dir string, o weightLoadOpts) (*darch.Weights, error) {
 	// infer it from an error string (a guard that fires after the allocation still looks correct that way).
 	weightAllocs.Add(1)
 	if strings.HasSuffix(dir, ".gguf") {
-		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
+		return loadGGUFWeights(dir, quant, embedInt4, needCanonical, skipRow4, o.nativeExperts, o.amd64Row4, abort, o.seams) // quantized llama.cpp checkpoint; LoRA guarded in Load
 	}
 	if quant == quantInt4Mix {
 		return nil, fmt.Errorf("decoder: int4mix is GGUF-only (got safetensors %s)", dir)
@@ -231,19 +231,19 @@ func buildWeightsFromSafetensors(cfg *Config, arch *darch.Architecture, s *archp
 	if o.lora != nil {
 		lm = o.lora
 	}
-	return wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, s, st, o.quant, o.embedInt4, o.needCanonical, o.skipRow4, lm, nil, "", o.abort, wbuildHooks(o.seams))
+	return wbuild.BuildWeightsFromSafetensorsTo(cfg, arch, s, st, o.quant, o.embedInt4, o.needCanonical, o.skipRow4, lm, nil, "", o.abort, wbuildHooks(o.seams).WithAMD64Row4(o.amd64Row4))
 }
 
 // weightLoadOpts is how loadWeights and buildWeightsFromSafetensors build a checkpoint's weights: the quantization,
 // whether the embedding goes int4, whether the canonical int4 layout is kept beside a repacked one (needCanonical) or
 // the row4 fallback skipped (skipRow4), the LoRA adapter to merge, and the load's abort channel.
 type weightLoadOpts struct {
-	quant                              quantMode
-	embedInt4, needCanonical, skipRow4 bool
-	nativeExperts                      bool // Options.NativeExperts
-	lora                               *loraAdapter
-	abort                              <-chan struct{}
-	seams                              *loadSeams
+	quant                                         quantMode
+	embedInt4, needCanonical, skipRow4, amd64Row4 bool
+	nativeExperts                                 bool // Options.NativeExperts
+	lora                                          *loraAdapter
+	abort                                         <-chan struct{}
+	seams                                         *loadSeams
 }
 
 // errLoadAborted aliases wbuild.ErrLoadAborted so errors.Is(err, ErrLoadAborted) matches across packages.
