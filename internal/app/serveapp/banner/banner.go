@@ -273,7 +273,7 @@ func ConcurrencyLine(f Facts, cfg Config) string {
 			"batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)", cfg.MaxConcurrent)
 	case cfg.MaxConcurrent > 1:
 		return fmt.Sprintf("concurrency: one generation at a time — -max-concurrent %d applies to CPU models "+
-			"and to GPU-resident models that batch decode (a weight-streaming or vision model runs one)", cfg.MaxConcurrent)
+			"and to GPU-resident models that batch decode (a vision model runs one)", cfg.MaxConcurrent)
 	}
 	return ""
 }
