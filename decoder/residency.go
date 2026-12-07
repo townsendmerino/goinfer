@@ -1021,15 +1021,11 @@ func (x ResidentMixer) Recurrent() bool {
 	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv
 }
 
-// BackendReport renders the load banner's backend field. It NEVER names a backend that is not executing: when the
-// requested one was unavailable it reads "requested metal → running on cpu: <reason>" instead of "metal" (see
-// backendNames). Appends int4LayoutSummary when non-empty (the repacked-only int4 policy, wantsCanonicalInt4 in
-// decoder/weightmat.go): the visible counterpart to a load-time decision that is otherwise invisible until a
-// resident or staged build declines for a reason that traces back to it.
+// BackendReport renders the load banner's backend field with int4LayoutSummary when non-empty.
 func (m *Model) BackendReport() string {
 	s := BackendSummary(m.reqBackend, m.effBackend, m.beDecline)
 	if layout := m.int4LayoutSummary(); layout != "" {
-		s += " [" + layout + "]"
+		return s + " [" + layout + "]"
 	}
 	return s
 }

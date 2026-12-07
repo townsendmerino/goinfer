@@ -57,7 +57,7 @@
 	add.s64 	%rd41, %rd35, %rd40;
 	ld.global.nc.f32 	%f11, [%rd41];
 	ld.global.nc.f32 	%f12, [%rd37];
-	mul.f32 	%f2, %f12, %f11;
+	mul.rn.f32 	%f2, %f12, %f11;
 	mul.lo.s32 	%r4, %r3, %r32;
 	setp.gt.s32 	%p2, %r32, 1;
 	@%p2 bra 	$L__BB0_3;
@@ -227,7 +227,7 @@ $L__BB0_17:
 	st.global.f32 	[%rd62], %f2;
 
 $L__BB0_18:
-	mul.f32 	%f36, %f1, %f10;
+	mul.rn.f32 	%f36, %f1, %f10;
 	cvta.to.global.u64 	%rd63, %rd32;
 	shl.b64 	%rd64, %rd3, 2;
 	add.s64 	%rd65, %rd63, %rd64;

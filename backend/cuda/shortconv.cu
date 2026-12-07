@@ -18,20 +18,20 @@ __global__ void short_conv_step(
     float B = proj[c];
     float C = proj[convDim + c];
     float x = proj[2 * convDim + c];
-    float bx = B * x;
+    float bx = __fmul_rn(B, x);
     float acc = 0.0f;
     int wbase = c * K;
     for (int j = 0; j + 1 < K; j++) {
-        acc += win[j * convDim + c] * convW[wbase + j];
+        acc = __fmaf_rn(win[j * convDim + c], convW[wbase + j], acc);
     }
-    acc += bx * convW[wbase + (K - 1)];
+    acc = __fmaf_rn(bx, convW[wbase + (K - 1)], acc);
     if (K > 1) {
         for (int j = 0; j + 2 < K; j++) {
             win[j * convDim + c] = win[(j + 1) * convDim + c];
         }
         win[(K - 2) * convDim + c] = bx;
     }
-    out[c] = C * acc;
+    out[c] = __fmul_rn(C, acc);
 }
 
 // delta_attn_gate_head: head-wise ctx[t] *= sigmoid(gate[t / hd]), in place, before o_proj.

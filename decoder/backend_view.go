@@ -234,7 +234,6 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 	}
 	return MixerAttention, true
 }
-
 func (lv ResidentLayerView) HeadDim() int        { return lv.m.w.Arch.HeadDimAt(lv.i) }
 func (lv ResidentLayerView) KVHeads() int        { return lv.m.w.Arch.KVHeadsAt(lv.i) }
 func (lv ResidentLayerView) KVSrc() int          { return lv.m.w.Arch.Gemma4KVSrcAt(lv.i) }
