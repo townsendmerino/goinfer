@@ -1002,16 +1002,16 @@ class RunsScriptTests(_KeepsRAN):
         self.assertNotIn(render, calls, "only the repository's own changelog.d")
 
     def test_a_go_file_runs_the_lanes_comment_census(self):
-        census = (sys.executable, "-B", "scripts/comment_census.py", "tree")
+        census = ("go", "run", "./cmd/repotool", "comment-census", "tree")
         ok = lambda a: subprocess.CompletedProcess(a, 0, "VERDICT: PASS\n", "")
-        for path in ("internal/runtime/mem/workingset.go", "testdata/comment_trackers.ratchet", "scripts/comment_census.py"):
+        for path in ("internal/runtime/mem/workingset.go", "testdata/comment_trackers.ratchet"):
             rc, text, calls = self._run({}, ok, changed=(path,))
             self.assertIn(census, calls, path)
-            self.assertIn("ok   comment census (scripts/comment_census.py tree)", text, path)
+            self.assertIn("ok   comment census (go run ./cmd/repotool comment-census tree)", text, path)
             if not path.endswith(".go"):  # a Go file also runs its module's checks, which this spy does not answer
                 self.assertEqual(rc, 0, text)
         red = lambda a: subprocess.CompletedProcess(a, 1, "  internal/runtime/mem/workingset.go: 1 > 0: 15:B4\nVERDICT: RED\n", "")
-        rc, text, _ = self._run({}, red, changed=("scripts/comment_census.py",))
+        rc, text, _ = self._run({}, red, changed=("testdata/comment_trackers.ratchet",))
         self.assertEqual(rc, 1, text)
         self.assertIn("workingset.go: 1 > 0: 15:B4", text, "the site is in the output")
         for path in ("decoder/x_test.go", "docs/server.md", "decoder/testdata/x.go", "notes/x.go.txt"):  # what the census does not read

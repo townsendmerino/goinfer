@@ -40,8 +40,8 @@ SCRIPT_TIMEOUT_S = 900  # one script test or lint step: a run past it is a hang,
 # the non-test Go files outside testdata, against its ratchet.
 LINT_STEPS = [
     (r"changelog\.d/", "changelog fragments", ["go", "run", "./cmd/repotool", "changelog", "render"]),
-    (r"(?:(?!.*testdata/).*(?<!_test)\.go|testdata/comment_trackers\.ratchet|scripts/comment_census\.py)\Z",
-     "comment census", ["scripts/comment_census.py", "tree"]),
+    (r"(?:(?!.*testdata/).*(?<!_test)\.go|testdata/comment_trackers\.ratchet)\Z",
+     "comment census", ["go", "run", "./cmd/repotool", "comment-census", "tree"]),
 ]
 NESTED = "TOUCHED_NESTED"  # set for the script tests this script runs, so that one of them running this script does not start them again
 # {a script test CI's runner cannot run: the module it needs and the runner lacks}. No workflow names one. This script selects it

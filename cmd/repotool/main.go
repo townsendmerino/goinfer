@@ -24,8 +24,16 @@ func main() {
 		code = runBuildSearchIndex(args)
 	case "changelog":
 		code = runChangelog(args)
+	case "ci-flakes":
+		code = runCIFlakes(args)
+	case "ci-pr-covered":
+		code = runCIPRCovered(args)
 	case "ci-test-summary":
 		code = runCITestSummary(args)
+	case "comment-census":
+		code = runCommentCensus(args)
+	case "comment-diet":
+		code = runCommentDiet(args)
 	case "site-release-data":
 		code = runSiteReleaseData(args)
 	default:
@@ -37,5 +45,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-test-summary|site-release-data> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|site-release-data> [args...]")
 }

@@ -92,14 +92,14 @@ fi
 
 # The comment census WARNING (CC6, docs/completed/task-code-comments-2026-10.md): comments added or changed in the pushed .go files that carry
 # a history marker. It never refuses a push (the script exits 0 and `|| true` makes that explicit): "timeout in ms" is a contract, not history.
-if [ -f scripts/comment_census.py ]; then
+if [ -d cmd/repotool ]; then
     printf '%s\n' "$refs" | while read -r lref lsha rref rsha; do
         [ -n "${lsha:-}" ] || continue
         case "$lsha" in 0000000000000000000000000000000000000000) continue ;; esac
         base="$rsha"
         case "$rsha" in 0000000000000000000000000000000000000000) base="$(git merge-base "$lsha" origin/main 2>/dev/null || true)" ;; esac
         [ -n "$base" ] || continue
-        python3 scripts/comment_census.py diff --base "$base" --head "$lsha" >&2 || true
+        go run ./cmd/repotool comment-census diff --base "$base" --head "$lsha" >&2 || true
     done
 fi
 
