@@ -81,6 +81,7 @@ var censusFixtures = []string{
 	"selftestdata/llama-tiny",
 	"selftestdata/qwen35-tiny",
 	"selftestdata/qwen35vl-tiny",
+	"testdata/aion-instruct-tiny",
 	"testdata/gptoss_tiny.gguf",
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	"testdata/internlm2-tiny",
@@ -93,6 +94,7 @@ var censusFixtures = []string{
 	"testdata/qwen3_5-tiny",
 	"testdata/qwen3_5-tiny-normw",
 	"testdata/qwen3_5_moe-tiny",
+	"testdata/qwen4-moe-tiny",
 	"testdata/spark2-5-tiny",
 }
 

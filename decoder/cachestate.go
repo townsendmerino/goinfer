@@ -33,6 +33,7 @@ const (
 	stateMamba2      cacheState = "Mamba-2 state"          // conv window + SSM state (recurrent)
 	stateKDA         cacheState = "KDA state"              // Bailing Hybrid's three conv windows + matrix state (recurrent)
 	stateInkling2    cacheState = "Inkling 2 conv windows" // each visit's four short-convolution windows (recurrent)
+	stateQwen4       cacheState = "Qwen4 state"            // GDN + QSA indexer + PLE history (recurrent)
 	stateImageBlocks cacheState = "image blocks"           // VL position ranges that attend bidirectionally
 	stateMRoPE       cacheState = "m-RoPE positions"       // Qwen2.5-VL per-position (t,h,w) rotary positions + delta
 	stateDeepstack   cacheState = "deepstack rows"         // Qwen3-VL visual rows added after early layers during the image prefill
@@ -45,7 +46,7 @@ const (
 // fails a kind that is declared in the grid but missing here, or the reverse.
 var cacheStates = []cacheState{
 	statePositional, stateRing, stateInt8KV, stateMLALatent,
-	stateDeltaNet, stateShortConv, stateMamba2, stateKDA, stateInkling2,
+	stateDeltaNet, stateShortConv, stateMamba2, stateKDA, stateInkling2, stateQwen4,
 	stateImageBlocks, stateMRoPE, stateDeepstack,
 	stateCapture, stateTree, stateAdapter,
 }
@@ -150,6 +151,7 @@ var cacheStateGrid = map[cacheState]map[lifecyclePath]stateCell{
 	stateMamba2:    recurrentCells,
 	stateKDA:       recurrentCells,
 	stateInkling2:  recurrentCells,
+	stateQwen4:     recurrentCells,
 	stateImageBlocks: {
 		lcRewind:       {hInexact, "the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally"},
 		lcReset:        {hCleared, "resetMultimodal (audit M-25)"},
@@ -248,14 +250,9 @@ var kvCacheFieldState = map[string]cacheState{
 	"Rings": stateRing, "LocalAny": stateRing,
 	"Quant": stateInt8KV, "KeysQ": stateInt8KV, "ValsQ": stateInt8KV, "KeyScale": stateInt8KV, "ValScale": stateInt8KV,
 	"MLALatent": stateMLALatent,
-	"Delta":     stateDeltaNet,
-	"Conv":      stateShortConv,
-	"Mamba":     stateMamba2,
-	"KDA":       stateKDA,
-	"Ink":       stateInkling2,
+	"Delta":     stateDeltaNet, "Conv": stateShortConv, "Mamba": stateMamba2, "KDA": stateKDA, "Ink": stateInkling2, "Qwen4": stateQwen4,
 	"ImgBlocks": stateImageBlocks,
-	"MRopePos":  stateMRoPE, "MRopeDelta": stateMRoPE,
-	"Deepstack":     stateDeepstack,
+	"MRopePos":  stateMRoPE, "MRopeDelta": stateMRoPE, "Deepstack": stateDeepstack,
 	"CaptureLayers": stateCapture, "Captured": stateCapture, "LayerInputs": stateCapture,
 	"SubCapture": stateCapture, "SubAttn": stateCapture, "SubMLP": stateCapture, "SubMLPPre": stateCapture, "SubCtx": stateCapture, "SubPLE": stateCapture,
 	"TreeRowPos": stateTree, "TreeMask": stateTree,
@@ -306,6 +303,8 @@ func holdsCacheState(cc *cpuengine.Cache, lora *loraRuntime, s cacheState) bool 
 		return cc.KDA != nil
 	case stateInkling2:
 		return cc.Ink != nil
+	case stateQwen4:
+		return cc.Qwen4 != nil
 	case stateImageBlocks:
 		return len(cc.ImgBlocks) > 0
 	case stateMRoPE:

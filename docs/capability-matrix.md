@@ -24,6 +24,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Qwen3.8** — Qwen3.8 dense: the same Gated DeltaNet + softmax 3:1 hybrid as Qwen3.5-MoE, with a plain SwiGLU in place of the router
 
+> **Qwen4-MoE** — Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert
+
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Olmicro | `olmicro` | dense | none | yes | none | RMSNorm, sandwich | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
@@ -31,6 +33,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Qwen3-Next | `qwen3_next` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | real-oracle 100.0%/0.98931 |
 | Qwen3.5-MoE | `qwen3_5_moe`, `qwen3_5_moe_text` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 77.5%/0.99069 |
 | Qwen3.8 | `qwen3_5`, `qwen3_5_text` | dense | none | yes | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text (+ vision tower) | yes | real-oracle 100.0%/0.99991 |
+| Qwen4-MoE | `qwen4_moe`, `qwen4_moe_text` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | experimental: tiny-oracle 100.0%/1.00000 |
 
 ## latent-KV (MLA)
 
@@ -50,6 +53,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Ling 3.0 | `bailing_hybrid` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | real-oracle 100.0%/0.99295 |
 
 ## softmax-GQA
+
+> **Aion 1.0 Instruct** — Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only
 
 > **Command-R** — Cohere Command-R / Aya (bias-free LayerNorm + parallel attn/MLP block + logit-scale + GPT-J RoPE)
 
@@ -125,6 +130,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Aion 1.0 Instruct | `aion_instruct` | dense | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Command-R | `cohere` | dense | none | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Command-R7B | `cohere2` | dense | interleave | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Flint | `flint` | sparse +shared | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |

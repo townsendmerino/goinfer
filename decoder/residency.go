@@ -292,7 +292,7 @@ func webgpuActGroupShapeDecline(backend string, actGroup int, a *darch.Architect
 	}
 	for _, f := range a.ResidentFeatures() {
 		switch f {
-		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatInkling2, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
+		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatInkling2, darch.FeatQwen4, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
 			return fmt.Sprintf("ActQuantGroup %d: webgpu's per-32 activation kernels cover the dense decode path, and this model needs %s", actGroup, f)
 		}
 	}

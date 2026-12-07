@@ -192,6 +192,10 @@ type Architecture struct {
 	Inkling2 *archparts.Inkling2Params
 	// Inkling2Head is the model-level tensors the forward reads besides the embedding, the final norm and the head.
 	Inkling2Head *archparts.Inkling2HeadWeights
+	// Qwen4, when non-nil, marks a Qwen4-MoE decoder (qwen4_moe / qwen4_moe_text): 4-stream gated residual
+	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
+	Qwen4     *archparts.Qwen4Params
+	Qwen4Head *archparts.Qwen4HeadWeights
 }
 
 // ApplyEmbedScaleNorm applies any embedding scale (EffectiveEmbedScale) and optional post-scale RMSNorm (EmbedNorm) to h.

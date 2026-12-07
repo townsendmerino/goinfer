@@ -138,6 +138,13 @@ func needsAt(w *darch.Weights, arch *darch.Architecture, i int) layerNeeds {
 		case program.OpInkling2:
 			n.qkv, n.kv, n.v, n.o = true, true, true, true
 			n.router, n.inkling2 = true, true
+		case program.OpQwen4:
+			if arch.IsLinearLayer(i) {
+				n.delta = true
+			} else {
+				n.qattn = true
+			}
+			n.router = true
 		}
 	}
 	return n

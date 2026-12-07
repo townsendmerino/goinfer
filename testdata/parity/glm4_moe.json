@@ -13,7 +13,7 @@
     "testdata/glm-tiny",
     "testdata/glm-tiny-bias"
   ],
-  "deps_hash": "sha256:840ab3ea8fcf469c280598e60371f1529194ebe6ec4d201eff4a7bcb7fe2e896",
+  "deps_hash": "sha256:8a2a04f68c7d19c3ee1470695d48a7de9fe5b79b10da856085da0f48431d7c4e",
   "status": "experimental",
   "validated_at": "7b50947a",
   "date": "2026-10-05",

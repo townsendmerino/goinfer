@@ -113,6 +113,10 @@ var censusList = []string{
 	// inkling2-loop-tiny: Inkling2Head, Inkling2LayerWeights (clips, rel bias, convs, depth-mix queries, loop controllers),
 	// and physical-layer deduplication across loop visits.
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
+	// qwen4-moe-tiny: Qwen4Head (4-stream gated residual hyper-connections, QSA indexer, PLE n-gram embedding).
+	"testdata/qwen4-moe-tiny",
+	// aion-instruct-tiny: pre-norm GQA with per-head QK-norm, irregular sliding/full layer_types, per-layer-type YaRN RoPE.
+	"testdata/aion-instruct-tiny",
 	// lfm3-tiny: tri-hybrid conv + sliding/full GQA, head-wise sigmoid gate, zero-tail partial RoPE, sandwich norms.
 	"testdata/lfm3-tiny",
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
+	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 )
 
 // KVQuant selects the CPU KV-cache storage precision. kvF32 (default) is
@@ -1095,7 +1096,7 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 	if a.Gemma4 != nil {
 		c.ManualPos = true
 	}
-	if a.Qwen35 != nil {
+	if a.Qwen35 != nil && a.Qwen4 == nil {
 		c.ManualPos = true
 		c.Delta = layerStates(a.NumLayers, a.IsLinearLayer, func() *DeltaState { return NewDeltaState(*a.Qwen35) })
 	}
@@ -1130,6 +1131,10 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 		// Every visit holds KV and four conv windows; manualPos because walkToken advances once per token after the visits.
 		c.ManualPos = true
 		c.Ink = layerStates(a.NumLayers, func(int) bool { return true }, func() *inkling2.ConvState { return new(inkling2.ConvState) })
+	}
+	if a.Qwen4 != nil {
+		c.ManualPos = true
+		c.Qwen4 = []*qwen4.State{qwen4.NewState(a)}
 	}
 	return c
 }
