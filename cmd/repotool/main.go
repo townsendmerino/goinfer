@@ -34,6 +34,8 @@ func main() {
 		code = runCIPRCovered(args)
 	case "ci-test-summary":
 		code = runCITestSummary(args)
+	case "citation-lint":
+		code = runCitationLint(args)
 	case "comment-census":
 		code = runCommentCensus(args)
 	case "comment-diet":
@@ -50,14 +52,22 @@ func main() {
 		code = runDocReviewStaleness(args)
 	case "mem-darwin":
 		code = runMemDarwin(args)
+	case "migrate-citations":
+		code = runMigrateCitations(args)
+	case "night":
+		code = runNight(args)
 	case "power":
 		code = runPower(args)
 	case "site-release-data":
 		code = runSiteReleaseData(args)
 	case "task-docs":
 		code = runTaskDocs(args)
+	case "timing-lock":
+		code = runTimingLock(args)
 	case "touched":
 		code = runTouched(args)
+	case "void-rule":
+		code = runVoidRule(args)
 	default:
 		fmt.Fprintf(os.Stderr, "repotool: unknown subcommand %q\n", sub)
 		usage()
@@ -67,5 +77,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|power|site-release-data|task-docs|touched> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|migrate-citations|night|power|site-release-data|task-docs|timing-lock|touched|void-rule> [args...]")
 }

@@ -1,0 +1,172 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
+	fPtr := func(v float64) *float64 { return &v }
+	bPtr := func(v bool) *bool { return &v }
+
+	// Start void rules.
+	snap := map[string]any{"ncores": 8, "load1": 2.0, "available_mb": 10000.0, "swap_mb": 100.0}
+	if why := vrStartVoid(snap, 8000, nil, false); why != "" {
+		t.Fatalf("clean start voided: %s", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 4.5, "available_mb": 10000.0}, 8000, nil, false); !strings.Contains(why, "above half of 8 cores") {
+		t.Fatalf("high load: %q", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 3.5, "available_mb": 10000.0}, 8000, fPtr(3.0), false); !strings.Contains(why, "above the cap 3") {
+		t.Fatalf("explicit cap: %q", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": nil, "available_mb": 10000.0}, 8000, nil, false); why != "load average unreadable" {
+		t.Fatalf("unreadable load: %q", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 1.0, "available_mb": 5000.0}, 8000, nil, false); !strings.Contains(why, "below the fit need 8000 MB") {
+		t.Fatalf("low avail: %q", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 1.0, "available_mb": nil}, 8000, nil, false); why != "available memory unreadable" {
+		t.Fatalf("unreadable avail: %q", why)
+	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 1.0, "available_mb": nil}, 8000, nil, true); why != "" {
+		t.Fatalf("allow_unreadable_memory should pass: %q", why)
+	}
+
+	// Swap verdict & swap_void.
+	if why := vrSwapVerdict(fPtr(0), nil, nil, map[string]string{}); why != "" {
+		t.Fatalf("zero growth: %q", why)
+	}
+	if why := vrSwapVerdict(fPtr(0.0039), nil, nil, map[string]string{}); !strings.Contains(why, "+0.0039 MB") {
+		t.Fatalf("tiny growth formatting: %q", why)
+	}
+	if why := vrSwapVerdict(nil, nil, nil, map[string]string{}); why != "swap unreadable: void" {
+		t.Fatalf("unreadable swap: %q", why)
+	}
+	if why := vrSwapVerdict(fPtr(50), fPtr(2.5), fPtr(0.1), map[string]string{"BENCH_SWAPIN_VOID_MB": "1"}); !strings.Contains(why, "swap-ins of 2.50 MB") {
+		t.Fatalf("swapin bar: %q", why)
+	}
+	if why := vrSwapVerdict(fPtr(50), fPtr(0.1), fPtr(2.5), map[string]string{"BENCH_SWAPOUT_VOID_MB": "1"}); !strings.Contains(why, "swap-outs of 2.50 MB") {
+		t.Fatalf("swapout bar: %q", why)
+	}
+
+	// Transient peak spike caught even when end swap returns to baseline.
+	start := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "t_epoch": 1000.0}
+	end := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0}
+	if why := vrEndVoid(start, end, 112.5, true, map[string]string{}, nil, nil); !strings.Contains(why, "+12.5 MB") {
+		t.Fatalf("transient peak spike not caught: %q", why)
+	}
+	if why := vrEndVoid(start, map[string]any{"load1": nil, "available_mb": 8000.0, "swap_mb": 100.0}, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "load average unreadable at the cell's end") {
+		t.Fatalf("end load unreadable: %q", why)
+	}
+	said := ""
+	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": nil, "swap_mb": 100.0}, nil, false, map[string]string{}, bPtr(true), func(m string) { said = m }); why != "" || !strings.Contains(said, "BENCH_ALLOW_NO_FREE_MEM=1") {
+		t.Fatalf("end allow unreadable mem: why=%q said=%q", why, said)
+	}
+
+	// peak_since & peak_file_is_final.
+	samples := []any{[]any{990.0, 500.0}, []any{1000.0, 100.0}, []any{1010.0, 120.0}}
+	if pk, ok := vrPeakSince(samples, 1000.0); !ok || pk != 120.0 {
+		t.Fatalf("peak_since = (%v, %v), want (120, true)", pk, ok)
+	}
+	if _, ok := vrPeakSince(samples, 2000.0); ok {
+		t.Fatal("peak_since after all samples should be false")
+	}
+	if !vrPeakFileIsFinal(map[string]any{"unreadable": false, "samples": samples}, 1010.0) {
+		t.Fatal("last sample at t0 should be final")
+	}
+	if vrPeakFileIsFinal(map[string]any{"unreadable": false, "samples": samples}, 1020.0) {
+		t.Fatal("last sample before t0 should not be final")
+	}
+	if !vrPeakFileIsFinal(map[string]any{"unreadable": true, "t_written": 1050.0}, 1020.0) {
+		t.Fatal("unreadable file written after t0 should be final")
+	}
+
+	// SwapSampler.
+	vals := []*float64{fPtr(10.0), fPtr(25.5), fPtr(12.0)}
+	idx := 0
+	s := newVRSwapSampler(func() *float64 {
+		v := vals[idx]
+		if idx+1 < len(vals) {
+			idx++
+		}
+		return v
+	}, 0.05, nil)
+	s.Sample()
+	s.Sample()
+	res := s.Stop()
+	if res["unreadable"] != false || res["peak_mb"] != 25.5 || res["peak_growth_mb"] != 15.5 {
+		t.Fatalf("sampler result = %+v", res)
+	}
+	s.Observe(fPtr(math.NaN()), nil)
+	if res2 := s.Result(); res2["unreadable"] != true || res2["peak_mb"] != nil {
+		t.Fatalf("NaN observation should mark unreadable: %+v", res2)
+	}
+
+	// Atomic write + wait_ready + snapshot CLI.
+	p := filepath.Join(t.TempDir(), "ready.json")
+	if err := vrWriteJSONAtomic(p, map[string]any{"base_mb": 42.0}); err != nil {
+		t.Fatal(err)
+	}
+	if got := vrWaitReady(p, 1.0, 0.01); got == nil || got["base_mb"] != 42.0 {
+		t.Fatalf("wait_ready = %+v", got)
+	}
+	if got := vrReadJSONRetry(filepath.Join(t.TempDir(), "missing.json"), 2, time.Millisecond, nil); got != nil {
+		t.Fatalf("missing file should return nil: %+v", got)
+	}
+	var out, errOut bytes.Buffer
+	if rc := runVoidRuleIO([]string{"snapshot"}, &out, &errOut); rc != 0 {
+		t.Fatalf("snapshot rc=%d err=%s", rc, errOut.String())
+	}
+	var snapOut map[string]any
+	if err := json.Unmarshal(out.Bytes(), &snapOut); err != nil || snapOut["ncores"] == nil {
+		t.Fatalf("snapshot output invalid: %q", out.String())
+	}
+}
+
+func TestJobMem_SampleAndSlice(t *testing.T) {
+	if got := jmSlice("0::/user.slice/user-1000.slice/session-2.scope"); got != "/user.slice/user-1000.slice" {
+		t.Fatalf("jmSlice = %q", got)
+	}
+	if got := jmSlice("0::/system.slice/foo.service"); got != "/system.slice/foo.service" {
+		t.Fatalf("jmSlice non-user = %q", got)
+	}
+
+	tmp := t.TempDir()
+	proc := filepath.Join(tmp, "proc")
+	cg := filepath.Join(tmp, "cgroup")
+	writeF := func(p, body string) {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Fake process tree: 100 (job) -> 101 (goinfer-serve) -> 102 (child helper), plus 103 (unrelated).
+	writeF(filepath.Join(proc, "100/stat"), "100 (bash) S 1 100\n")
+	writeF(filepath.Join(proc, "100/cgroup"), "0::/user.slice/user-1000.slice/session-1.scope\n")
+	writeF(filepath.Join(proc, "101/stat"), "101 (goinfer-serve) S 100 100\n")
+	writeF(filepath.Join(proc, "101/cmdline"), "/usr/local/bin/goinfer-serve\x00--port\x008080\x00")
+	writeF(filepath.Join(proc, "101/status"), "VmSwap:\t10 kB\nVmRSS:\t200 kB\nRssAnon:\t150 kB\nRssShmem:\t10 kB\nRssFile:\t40 kB\n")
+	writeF(filepath.Join(proc, "102/stat"), "102 (worker) S 101 100\n")
+	writeF(filepath.Join(proc, "102/status"), "VmSwap:\t5 kB\nVmRSS:\t100 kB\n")
+	writeF(filepath.Join(proc, "103/stat"), "103 (other) S 100 100\n")
+	writeF(filepath.Join(proc, "103/status"), "VmSwap:\t999 kB\nVmRSS:\t999 kB\n")
+	writeF(filepath.Join(proc, "meminfo"), "SwapTotal: 1000 kB\nSwapFree: 800 kB\nMemAvailable: 5000 kB\n")
+	writeF(filepath.Join(cg, "user.slice/user-1000.slice/memory.current"), "123456\n")
+	writeF(filepath.Join(cg, "user.slice/user-1000.slice/memory.events"), "low 0\nhigh 2\nmax 1\noom 0\n")
+
+	row := jmSample(100, proc, cg, "")
+	if row["servers"] != "101" || row["VmSwap"] != "15360" || row["VmRSS"] != "307200" ||
+		row["sys_swap_used"] != "204800" || row["MemAvailable"] != "5120000" ||
+		row["slice"] != "/user.slice/user-1000.slice" || row["slice_current"] != "123456" || row["slice_high"] != "2" {
+		t.Fatalf("unexpected row: %+v", row)
+	}
+}

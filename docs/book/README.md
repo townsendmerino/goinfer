@@ -57,7 +57,7 @@ than "check both", and a true one.
 
 What both pages do carry is references into the source, and both are now tooling-checked
 rather than trusted: the summary's line anchors are maintained by
-[`scripts/queue_citation_lint.py`](https://github.com/townsendmerino/goinfer/blob/main/scripts/queue_citation_lint.py)
+[`cmd/repotool/citation_lint.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/citation_lint.go)
 (which re-keys them by content when code moves), and these chapters' file links by
 [`cmd/repotool/book_link_lint.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/book_link_lint.go)
 (which fails CI on a rename). The remaining overlap is prose explaining the same mechanism

@@ -18,16 +18,19 @@ cd "$(git rev-parse --show-toplevel)"
 # re-runs itself under `timing_lock.py run --shared`, which passes stdin (the refs) through; a hold already inherited from a
 # holder (GOINFER_TIMING_LOCK set) is used as it is.
 if [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
-    if [ ! -f scripts/timing_lock.py ]; then
-        echo "pre-push: scripts/timing_lock.py is missing — not silently passing." >&2
+    if [ ! -d cmd/repotool ]; then
+        echo "pre-push: cmd/repotool is missing — not silently passing." >&2
         exit 1
     fi
-    python3 scripts/timing_lock.py run --shared --label pre-push -- bash "$self" "$@"
+    tlbin="$(mktemp "${TMPDIR:-/tmp}/goinfer-repotool.XXXXXX")"
+    go build -o "$tlbin" ./cmd/repotool || { rm -f "$tlbin"; exit 1; }
+    "$tlbin" timing-lock run --shared --label pre-push -- bash "$self" "$@"
     hstatus=$?
+    rm -f "$tlbin"
     if [ "$hstatus" -eq 75 ]; then
         echo "" >&2
         echo "pre-push HELD: a timed run holds this box's timing lock (named above), and this hook's checks compile and run" >&2
-        echo "  Go beside it. Push when it ends: python3 scripts/timing_lock.py status names it." >&2
+        echo "  Go beside it. Push when it ends: go run ./cmd/repotool timing-lock status names it." >&2
         echo "  If you believe the hold is wrong, stop and report it to Francis. Never --no-verify." >&2
     fi
     exit "$hstatus"
@@ -47,12 +50,12 @@ if [ "$rstatus" -ne 0 ]; then
     exit 1
 fi
 
-if [ ! -f scripts/queue_citation_lint.py ]; then
-    echo "pre-push: scripts/queue_citation_lint.py is missing — not silently passing." >&2
+if [ ! -d cmd/repotool ]; then
+    echo "pre-push: cmd/repotool is missing — not silently passing." >&2
     exit 1
 fi
 
-output="$(python3 scripts/queue_citation_lint.py 2>&1)"
+output="$(go run ./cmd/repotool citation-lint 2>&1)"
 status=$?
 
 if [ "$status" -ne 0 ]; then

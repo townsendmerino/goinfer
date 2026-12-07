@@ -143,9 +143,9 @@ func TestTouched_planAndScriptTests(t *testing.T) {
 		t.Fatalf("expected pull scan test for docs/capability-matrix.json, got %v", tests)
 	}
 
-	// Changing scripts/timing_lock.py selects scripts/test_timing_lock.py and scripts/test_day_loaders.py.
+	// Changing scripts/timing_lock.py selects scripts/test_timing_lock.py.
 	st := c.scriptTests(map[string]bool{"scripts/timing_lock.py": true})
-	if st["scripts/test_timing_lock.py"] == "" || st["scripts/test_day_loaders.py"] == "" {
+	if st["scripts/test_timing_lock.py"] == "" {
 		t.Fatalf("expected timing_lock tests, got %v", st)
 	}
 

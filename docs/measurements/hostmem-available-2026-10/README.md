@@ -21,7 +21,7 @@ data.
   inactive or compressed ones included, which the old reading partly counted as free. Read at about 11:45 PT on 2026-10-21 with Francis's apps open and the
   compressor holding 6.2 GB: old 3.76 GB, new 2.98 GB.
 - **One reading, three places:** goinfer's fit guard (`decoder.HostRAMAvailableBytes` and everything that calls it), the night runner's gate
-  (`scripts/night.py:free_mem_mb`), and the start checks of the job scripts and `scripts/bench_peer.py` (its heavy-load void). The scripts call
+  (`cmd/repotool/night_runner_unix.go:nightRunner.availMB`), and the start checks of the job scripts and `scripts/bench_peer.py` (its heavy-load void). The scripts call
   a small command, `cmd/hostmem`, that prints the same number the guard reads; they keep no second formula.
 - **Unchanged:** the 2 GB margin of the heavy-load void and of `night.py --fit-need-gb`, and the swap guards (the per-process reader, the
   512 MB growth limit and the 4,096 MB system backstop).
