@@ -313,7 +313,7 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 			}
 		}
 		if free, ok := ops.freeDisk(filepath.Dir(cache)); ok && free < need {
-			return "", fmt.Errorf("stream-weights: refusing to transcode %s — projected sidecar size ~%.1f GB exceeds %.1f GB free on this disk (a half-written sidecar on a full disk is worse than refusing up front); free some space and retry, or pass -direct-load to skip the sidecar entirely",
+			return "", fmt.Errorf("stream-weights: refusing to transcode %s — projected sidecar size ~%.1f GB exceeds %.1f GB free on this disk (a half-written sidecar on a full disk is worse than refusing up front); free some space and retry",
 				filepath.Base(ggufPath), float64(need)/1e9, float64(free)/1e9)
 		}
 	}

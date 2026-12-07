@@ -76,6 +76,7 @@ type ServerConfig struct {
 	HasSpeech   bool
 	Web         bool
 	AllowAdmin  bool
+	LogRequests bool
 	LoadSummary string
 }
 
@@ -241,6 +242,9 @@ func ServerLines(cfg ServerConfig) []string {
 	}
 	if !cfg.Web {
 		out = append(out, "web UI: off (-web enables a browser UI at / for chat and model pulls)")
+	}
+	if !cfg.LogRequests {
+		out = append(out, "request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)")
 	}
 	return out
 }

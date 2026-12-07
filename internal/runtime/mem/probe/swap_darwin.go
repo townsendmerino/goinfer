@@ -25,6 +25,10 @@ func SwapUsed() (usedBytes int64, ok bool) {
 	return decodeXswUsed([]byte(v))
 }
 
+// SwapTotal is the swap ceiling, and macOS has none: it adds swap files on demand, so vm.swapusage's total is what is
+// allocated now. It always reports unknown.
+func SwapTotal() (totalBytes int64, ok bool) { return 0, false }
+
 // decodeXswUsed extracts xsu_used from the raw vm.swapusage bytes.
 func decodeXswUsed(b []byte) (usedBytes int64, ok bool) {
 	if len(b) < 24 {
