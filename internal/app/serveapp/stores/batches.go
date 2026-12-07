@@ -22,6 +22,15 @@ const MaxBatchLines = 10000
 // MaxServerActiveBatchLines bounds the batch lines admitted and not yet finished across every batch of both dialects.
 const MaxServerActiveBatchLines = 2 * MaxBatchLines
 
+// ErrTypeExpired is the ErrType of a line that was still waiting for a place in its model's queue when its batch's
+// completion window ended (BatchRecord.Deadline). It is OpenAI's error code for such a request; the Anthropic surface
+// reports the line as a result of type "expired".
+const ErrTypeExpired = "batch_expired"
+
+// DefaultCompletionWindow is a batch's completion window when its request names none that parses: the 24 hours Anthropic
+// documents for a message batch, and the only window OpenAI accepts.
+const DefaultCompletionWindow = 24 * time.Hour
+
 // BatchLineResult is one line's outcome, dialect-neutral — each HTTP layer translates it into its dialect's shape.
 type BatchLineResult struct {
 	CustomID   string
@@ -42,7 +51,7 @@ type BatchRecord struct {
 	ID               string
 	Kind             string // "openai_chat" | "anthropic_messages"
 	Endpoint         string // openai only, echoed back ("/v1/chat/completions")
-	CompletionWindow string // openai only, echoed back verbatim
+	CompletionWindow string // openai only, echoed back verbatim; Deadline parses it
 	InputFileID      string // openai only
 	CustomIDs        []string
 	Created          time.Time
@@ -52,12 +61,32 @@ type BatchRecord struct {
 	reserved atomic.Int64
 
 	mu           sync.Mutex
-	status       string // in_progress | finalizing | completed | cancelling | cancelled | failed
+	status       string // in_progress | finalizing | completed | expired | cancelling | cancelled | failed
 	jobIDs       []string
 	results      []BatchLineResult
 	outputFileID string
 	errorFileID  string
 	completedAt  *time.Time
+}
+
+// Deadline is when the batch's completion window ends: Created plus CompletionWindow where it parses as a positive
+// time.ParseDuration ("24h"), else plus DefaultCompletionWindow. A line still waiting for a place in its model's queue
+// then ends as ErrTypeExpired; a line already admitted runs to its end.
+func (b *BatchRecord) Deadline() time.Time {
+	w := DefaultCompletionWindow
+	if d, err := time.ParseDuration(b.CompletionWindow); err == nil && d > 0 {
+		w = d
+	}
+	return b.Created.Add(w)
+}
+
+// terminalStatus reports whether a batch in status has ended and will not change again.
+func terminalStatus(status string) bool {
+	switch status {
+	case "completed", "expired", "cancelled", "failed":
+		return true
+	}
+	return false
 }
 
 // IsCancelling reports whether cancellation has been requested for this batch.
@@ -142,11 +171,11 @@ func (b *BatchRecord) DoneLine() { b.wg.Done() }
 // Wait blocks until all constituent lines have called DoneLine.
 func (b *BatchRecord) Wait() { b.wg.Wait() }
 
-// RequestCancel marks the batch cancelling and cancels every constituent job in js that has registered an ID. Terminal
-// batches ("completed", "cancelled", "failed") are left unchanged.
+// RequestCancel marks the batch cancelling and cancels every constituent job in js that has registered an ID. A batch
+// that has ended (terminalStatus) is left unchanged.
 func (b *BatchRecord) RequestCancel(js *jobs.Store) {
 	b.mu.Lock()
-	if b.status == "completed" || b.status == "cancelled" || b.status == "failed" {
+	if terminalStatus(b.status) {
 		b.mu.Unlock()
 		return
 	}
@@ -170,7 +199,8 @@ func (b *BatchRecord) MarkFailed() {
 }
 
 // Finalize waits for every line to finish, assembles OpenAI output/error files via putFiles when Kind is "openai_chat",
-// and transitions the batch to its terminal status. Any panic during finalization marks the batch "failed" under b.mu.
+// and transitions the batch to its terminal status: "cancelled" after a cancel request, else "expired" when a line
+// expired (OpenAI's status for a batch whose window ended first), else "completed". Any panic during finalization marks the batch "failed" under b.mu.
 func (b *BatchRecord) Finalize(putFiles func(...NewFile) []*StoredFile) {
 	b.wg.Wait()
 
@@ -192,9 +222,12 @@ func (b *BatchRecord) Finalize(putFiles func(...NewFile) []*StoredFile) {
 			b.errorFileID = stored[1].ID
 		}
 	}
-	if cancelled {
+	switch {
+	case cancelled:
 		b.status = "cancelled"
-	} else {
+	case slices.ContainsFunc(b.results, func(r BatchLineResult) bool { return r.ErrType == ErrTypeExpired }):
+		b.status = "expired"
+	default:
 		b.status = "completed"
 	}
 }
@@ -225,7 +258,7 @@ func (b *BatchRecord) assembleOpenAIOutputLocked() (output, errors []byte) {
 func (b *BatchRecord) TerminalResults() ([]BatchLineResult, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.status != "completed" && b.status != "cancelled" && b.status != "failed" {
+	if !terminalStatus(b.status) {
 		return nil, false
 	}
 	return slices.Clone(b.results), true
@@ -264,6 +297,9 @@ func (b *BatchRecord) OpenAIObject() map[string]any {
 	if b.completedAt != nil {
 		out["completed_at"] = b.completedAt.Unix()
 	}
+	if status == "expired" {
+		out["expired_at"] = b.Deadline().Unix()
+	}
 	return out
 }
 
@@ -275,10 +311,10 @@ func (b *BatchRecord) AnthropicObject() map[string]any {
 	switch b.status {
 	case "cancelling":
 		status = "canceling"
-	case "completed", "cancelled", "failed":
+	case "completed", "expired", "cancelled", "failed":
 		status = "ended"
 	}
-	processing, succeeded, errored, canceled := 0, 0, 0, 0
+	processing, succeeded, errored, canceled, expired := 0, 0, 0, 0, 0
 	for _, r := range b.results {
 		if r.CustomID == "" {
 			processing++
@@ -287,6 +323,8 @@ func (b *BatchRecord) AnthropicObject() map[string]any {
 		switch {
 		case r.ErrType == "cancelled":
 			canceled++
+		case r.ErrType == ErrTypeExpired:
+			expired++
 		case r.ErrType != "" || r.Body == nil:
 			errored++
 		default:
@@ -298,7 +336,7 @@ func (b *BatchRecord) AnthropicObject() map[string]any {
 		"created_at": b.Created.Format(time.RFC3339),
 		"request_counts": map[string]any{
 			"processing": processing, "succeeded": succeeded, "errored": errored,
-			"canceled": canceled, "expired": 0,
+			"canceled": canceled, "expired": expired,
 		},
 		"results_url": nil,
 	}
@@ -400,7 +438,7 @@ func (bs *BatchStore) evictLocked() {
 		live := true
 		if b != nil {
 			b.mu.Lock()
-			live = b.status != "completed" && b.status != "cancelled" && b.status != "failed"
+			live = !terminalStatus(b.status)
 			b.mu.Unlock()
 		}
 		if b == nil || !live {
