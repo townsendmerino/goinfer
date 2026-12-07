@@ -54,6 +54,8 @@ func main() {
 		code = runPower(args)
 	case "site-release-data":
 		code = runSiteReleaseData(args)
+	case "task-docs":
+		code = runTaskDocs(args)
 	default:
 		fmt.Fprintf(os.Stderr, "repotool: unknown subcommand %q\n", sub)
 		usage()
@@ -63,5 +65,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|power|site-release-data> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|power|site-release-data|task-docs> [args...]")
 }
