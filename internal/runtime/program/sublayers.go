@@ -77,7 +77,7 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 				mixer = SublayerMLA
 			case OpFFN:
 				ffn = j
-			case OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpProjO,
+			case OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpOutGate, OpProjO,
 				OpResidual:
 			default:
 				return nil, fmt.Errorf("operation %d (%v) has no step on %s", j, k, backend)
@@ -194,12 +194,17 @@ func sublayerClaims(s SublayerSpan, o *Op) (core, claimed bool) {
 		switch o.Kind {
 		case OpAttention, OpGatedAttn, OpGemma4Attn:
 			return true, true
-		case OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpProjO:
+		case OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpOutGate, OpProjO:
 			return false, true
 		}
 		return false, slot(SlotPreAttn, SlotPostAttn) || residual
-	case SublayerDeltaNet, SublayerMamba, SublayerMLA:
-		core := map[Sublayer]OpKind{SublayerDeltaNet: OpDeltaNet, SublayerMamba: OpMamba2, SublayerMLA: OpMLA}[s.Kind]
+	case SublayerDeltaNet:
+		if o.Kind == OpDeltaNet {
+			return true, true
+		}
+		return false, slot(SlotPreAttn, SlotPostAttn) || residual
+	case SublayerMamba, SublayerMLA:
+		core := map[Sublayer]OpKind{SublayerMamba: OpMamba2, SublayerMLA: OpMLA}[s.Kind]
 		if o.Kind == core {
 			return true, true
 		}

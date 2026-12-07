@@ -221,6 +221,7 @@ type cudaLayer struct {
 	// dnWin is the causal-conv ring, [(K-1)*convDim]. Both COMPOUND, so both are re-zeroed per generation (Reset),
 	// unlike a KV cache, which the next sequence simply overwrites.
 	dnQKV, dnZ, dnOut, dnB, dnA  cudaWQ  // the five DeltaNet projections
+	attnGate                     cudaWQ  // separate attention output gate projection (OpOutGate: Olmicro)
 	dnConvW, dnDtBias, dnNegExpA Buffer  // conv taps, dt bias, precomputed -exp(A_log)
 	dnNormW                      Buffer  // [hv] gated-RMSNorm weight, shared across heads
 	dnBetaScale                  float32 // the write gate's scale: 2 where the layer's NegEigval widens it to [0, 2), else 1

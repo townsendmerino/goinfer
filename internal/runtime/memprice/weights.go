@@ -86,8 +86,11 @@ func DenseVectorBytes(w *darch.Weights) int64 {
 		return 0
 	}
 	n := F32SliceBytes(w.FinalNorm, w.FinalNormBias, w.PerLayerProjNorm)
-	if w.Arch != nil && w.Arch.Inkling2Head != nil {
-		n += F32SliceBytes(w.Arch.Inkling2Head.EmbedNorm, w.Arch.Inkling2Head.OutputResQuery)
+	if w.Arch != nil {
+		n += F32SliceBytes(w.Arch.EmbedNorm)
+		if w.Arch.Inkling2Head != nil {
+			n += F32SliceBytes(w.Arch.Inkling2Head.EmbedNorm, w.Arch.Inkling2Head.OutputResQuery)
+		}
 	}
 	for i := range w.Layers {
 		if w.Arch != nil && w.Arch.WeightLayerOf(i) != i {

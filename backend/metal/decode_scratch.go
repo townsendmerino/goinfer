@@ -27,6 +27,7 @@ type decodeShape struct {
 	mla                *mlaParams
 	attnSink           uint32        // 1 where the attention layers add learned sinks
 	qGate              bool          // a layer runs gated attention: its [query ‖ gate] row and split gate are held
+	outGateDim         int           // max separate output-gate width across attention layers (OpOutGate); 0 when absent
 	geoms              []*attnGeom   // each distinct attention geometry once, its uniforms set into it
 	layers             []decodeLayer // one a layer, in order
 	families           []stepBuf     // what the family builders declared (scratchList): the MoE kinds and the paged fence
@@ -111,6 +112,9 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 	}
 	if s.qGate {
 		want["q-gate"], want["attn-gate"] = 2*s.nHhd, s.nHhd
+	}
+	if s.outGateDim > 0 {
+		want["attn-gate"] = max(want["attn-gate"], s.outGateDim)
 	}
 	if dp := s.dnet; dp != nil {
 		maps.Copy(want, map[string]int{"dn-mixed": dp.convDim, "dn-conv": dp.convDim, "dn-beta": dp.nv, "dn-decay": dp.nv, "dn-ba": 2 * dp.nv,
@@ -304,7 +308,9 @@ func (s decodeShape) mixerBuffers(l *scratchList, r *resident) {
 	}
 	if s.qGate { // gated attention's [query ‖ gate] q_proj output and its split gate
 		buf(stepFloats, &r.dnQg, 2*s.nHhd)
-		buf(stepFloats, &r.dnAGate, s.nHhd)
+		buf(stepFloats, &r.dnAGate, max(s.nHhd, s.outGateDim))
+	} else if s.outGateDim > 0 { // separate attention output gate (OpOutGate)
+		buf(stepFloats, &r.dnAGate, s.outGateDim)
 	}
 	if p := s.mamba; p != nil { // the Mamba-2 mixer: in_proj's output, the conv's, the scan's and the gated norm's, and its uniforms
 		buf(stepFloats, &r.mbProj, p.projDim)

@@ -196,6 +196,9 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 				proj = append(proj, projEnt{&hl.v, &lw.VProj})
 			}
 		}
+		if lw.GProj.Rows() > 0 {
+			proj = append(proj, projEnt{&hl.attnGate, &lw.GProj})
+		}
 	}
 	if hl.g4moe {
 		// Gemma-4 MoE dense branch: lw.GateProj/UpProj/DownProj are EMPTY (the dense MLP lives in
@@ -404,10 +407,16 @@ func (s *buildState) planLayerNorms(l int, hl *hlayer, lw *darch.LayerWeights) e
 	if hl.mixer == decoder.MixerDeltaNet {
 		// A DeltaNet layer has no attention geometry, QK-norm or rope table, which the checks below read; its own shapes are
 		// validated at upload, where the state buffers are sized from dnetParams. postOnly is a model-level flag, but a DeltaNet
-		// layer reaches NormPre2 through NormPlacementLinear: it needs real preNorm/postNorm (checked here) and has no
-		// PostAttnNorm/PostMLPNorm tensors, so that pair is never populated for it.
+		// layer reaches NormPre2 through NormPlacementLinear (Olmo Hybrid) or NormSandwich4 (Olmicro).
 		if len(hl.preNorm) == 0 || len(hl.postNorm) == 0 {
 			return decline(fmt.Errorf("layer %d missing pre/pre-MLP norm", l))
+		}
+		if s.sandwich {
+			hl.postAttnNorm, hl.postMLPNorm = lw.PostAttnNorm, lw.PostMLPNorm
+			if len(hl.postAttnNorm) != H || len(hl.postMLPNorm) != H {
+				return decline(fmt.Errorf("layer %d: DeltaNet sandwich norms PostAttnNorm/PostMLPNorm are not len==hidden(%d) (got %d/%d)",
+					l, H, len(hl.postAttnNorm), len(hl.postMLPNorm)))
+			}
 		}
 		return nil
 	}

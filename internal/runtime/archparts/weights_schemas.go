@@ -12,6 +12,7 @@ package archparts
 // is per-family.
 type TensorSchema struct {
 	Embed     string
+	EmbedNorm string // "" = no post-scale embedding norm (olmicro sets model.embed_norm.weight)
 	LMHead    string // "" = tied (use Embed)
 	FinalNorm string
 	// per-layer suffixes passed to tensorName(layer, suffix); "" = absent

@@ -95,6 +95,7 @@ var censusList = []string{
 	// olmo_hybrid-tiny: mixed NormPlacement per layer kind on top of the DeltaNet state qwen35-tiny already round-trips;
 	// listed per the census's own default.
 	"../testdata/olmo_hybrid-tiny",
+	"testdata/olmicro-tiny",
 	// bailing_hybrid-tiny: a third hybrid-cache shape (KDA's per-head conv-window triple + matrix state, alongside MLA's
 	// latent cache on the same family's other layers); listed per the census's own default.
 	"../testdata/bailing_hybrid-tiny",

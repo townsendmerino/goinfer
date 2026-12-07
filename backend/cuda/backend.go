@@ -112,6 +112,7 @@ type hlayer struct {
 	// q/k/v/o and no KV cache — the recurrence's fixed-size state is the whole history.
 	// qGate marks the family's SOFTMAX layers, whose q_proj is double width.
 	qGate                                 bool
+	attnGate                              hostW // separate attention output gate projection (OpOutGate: Olmicro)
 	dnQKV, dnZ, dnOut, dnB, dnA           hostW
 	dnConvW, dnDtBias, dnNegExpA, dnNormW []float32
 	dnBetaScale, dnONormEps               float32 // deltaNetGateSettings

@@ -107,8 +107,10 @@ type Architecture struct {
 	RoPEInvFreqGlobal []float64
 
 	// Embedding / head.
-	EmbedScale float64 // 0 or 1 = none; Gemma = sqrt(hidden)
-	TiedLMHead bool    // tied embeddings as the LM head vs a separate lm_head
+	EmbedScale   float64   // 0 or 1 = none; Gemma = sqrt(hidden)
+	EmbedNorm    []float32 // optional post-scale embedding RMSNorm weight [HiddenDim] (olmicro); nil = none
+	EmbedNormEps float64   // epsilon for EmbedNorm (0 = no EmbedNorm)
+	TiedLMHead   bool      // tied embeddings as the LM head vs a separate lm_head
 
 	// Output soft-capping (Gemma 2; 0 = none, which is Gemma 3).
 	FinalLogitSoftcap float64
@@ -190,6 +192,19 @@ type Architecture struct {
 	Inkling2 *archparts.Inkling2Params
 	// Inkling2Head is the model-level tensors the forward reads besides the embedding, the final norm and the head.
 	Inkling2Head *archparts.Inkling2HeadWeights
+}
+
+// ApplyEmbedScaleNorm applies any embedding scale (EffectiveEmbedScale) and optional post-scale RMSNorm (EmbedNorm) to h.
+func (a *Architecture) ApplyEmbedScaleNorm(h []float32, normFn func(dst, w []float32, rows, cols int, eps float64, addOne bool)) {
+	if sc := a.EffectiveEmbedScale(); sc != 0 && sc != 1 {
+		f := float32(sc)
+		for i := range h {
+			h[i] *= f
+		}
+	}
+	if len(a.EmbedNorm) > 0 {
+		normFn(h, a.EmbedNorm, 1, a.HiddenDim, a.EmbedNormEps, false)
+	}
 }
 
 // AttnChunkStart returns the first key position a query at pos may attend on this layer, or 0

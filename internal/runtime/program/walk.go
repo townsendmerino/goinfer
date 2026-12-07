@@ -30,19 +30,21 @@ const (
 
 // AttentionWalk is the structured parameter and topology view of one SublayerAttention span, decoded from its []Op.
 type AttentionWalk struct {
-	InputForm    NormForm
-	InputNorm    NormParams
-	CoreKind     OpKind
-	QKNorm       bool
-	QKNormParams QKNormParams
-	G4VNorm      bool
-	Gated        bool
-	Rope         bool
-	AttnTemp     bool
-	OutBias      bool
-	OutMode      SublayerOutMode
-	PostNorm     NormParams
-	Residual     ResidualParams
+	InputForm     NormForm
+	InputNorm     NormParams
+	CoreKind      OpKind
+	QKNorm        bool
+	QKNormParams  QKNormParams
+	G4VNorm       bool
+	Gated         bool
+	OutGate       bool
+	OutGateParams OutGateParams
+	Rope          bool
+	AttnTemp      bool
+	OutBias       bool
+	OutMode       SublayerOutMode
+	PostNorm      NormParams
+	Residual      ResidualParams
 }
 
 // FFNWalk is the structured parameter and topology view of one FFN sublayer span (SublayerDenseFFN,
@@ -65,6 +67,8 @@ type LayerWalk struct {
 	HasAttn        bool
 	Attn           AttentionWalk
 	MixerInputNorm NormParams
+	MixerOutMode   SublayerOutMode
+	MixerPostNorm  NormParams
 	MixerResidual  ResidualParams
 	HasFFN         bool
 	FFN            FFNWalk
@@ -115,6 +119,11 @@ func DecodeAttentionSublayer(ops []Op, parallel bool) (AttentionWalk, error) {
 		return w, fmt.Errorf("the attention step holds no attention operation")
 	}
 	if w.CoreKind == OpAttention {
+		if i < len(ops) && ops[i].Kind == OpOutGate {
+			w.OutGate = true
+			w.OutGateParams = ops[i].Gate
+			i++
+		}
 		if i >= len(ops) || ops[i].Kind != OpProjO {
 			return w, fmt.Errorf("the attention step's attention is not followed by its output projection")
 		}
@@ -229,6 +238,14 @@ func DecodeLayerWalk(ops []Op, backend string) (LayerWalk, error) {
 			lw.HasAttn = true
 			lw.Attn = aw
 		case SublayerDeltaNet, SublayerMamba, SublayerMLA:
+			if sp.Kind == SublayerDeltaNet && len(subOps) == 4 && subOps[0].Kind == OpNorm && subOps[2].Kind == OpNorm && subOps[3].Kind == OpResidual {
+				lw.Mixer = MixerDeltaNet
+				lw.MixerInputNorm = subOps[0].Norm
+				lw.MixerOutMode = OutPostNormResidual
+				lw.MixerPostNorm = subOps[2].Norm
+				lw.MixerResidual = subOps[3].Res
+				continue
+			}
 			if len(subOps) != 3 || subOps[0].Kind != OpNorm || subOps[2].Kind != OpResidual {
 				return LayerWalk{}, fmt.Errorf("the %v step has %d operations, want input norm, mixer, residual", sp.Kind, len(subOps))
 			}
@@ -241,6 +258,7 @@ func DecodeLayerWalk(ops []Op, backend string) (LayerWalk, error) {
 				lw.Mixer = MixerMLA
 			}
 			lw.MixerInputNorm = subOps[0].Norm
+			lw.MixerOutMode = OutFusedResidual
 			lw.MixerResidual = subOps[2].Res
 		case SublayerDenseFFN, SublayerNonGatedFFN, SublayerMoE, SublayerGemma4MoE:
 			fw, err := DecodeFFNSublayer(sp.Kind, subOps, sp.Parallel)

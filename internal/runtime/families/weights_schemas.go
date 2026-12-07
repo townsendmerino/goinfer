@@ -337,6 +337,31 @@ var olmoHybridTensorSchema = archparts.TensorSchema{
 	PostMLPNormLinear:  "",                                // NormPre2: no post-MLP norm
 }
 
+// olmicroTensorSchema: Ai2 Olmicro (model_type olmicro). Both linear and full attention layers use
+// peri-norm (input_layernorm / post_attention_layernorm / ffn_layernorm / post_feedforward_layernorm),
+// full attention layers add per-head q_norm/k_norm and an elementwise sigmoid gate (self_attn.attn_gate.weight),
+// and the model carries a post-scale embedding RMSNorm (model.embed_norm.weight).
+var olmicroTensorSchema = archparts.TensorSchema{
+	Embed:        "model.embed_tokens.weight",
+	EmbedNorm:    "model.embed_norm.weight",
+	LMHead:       "lm_head.weight",
+	FinalNorm:    "model.norm.weight",
+	QProj:        "self_attn.q_proj.weight",
+	KProj:        "self_attn.k_proj.weight",
+	VProj:        "self_attn.v_proj.weight",
+	OProj:        "self_attn.o_proj.weight",
+	GProj:        "self_attn.attn_gate.weight",
+	QNorm:        "self_attn.q_norm.weight",
+	KNorm:        "self_attn.k_norm.weight",
+	PreAttnNorm:  "input_layernorm.weight",
+	PostAttnNorm: "post_attention_layernorm.weight",
+	GateProj:     "mlp.gate_proj.weight",
+	UpProj:       "mlp.up_proj.weight",
+	DownProj:     "mlp.down_proj.weight",
+	PreMLPNorm:   "ffn_layernorm.weight",
+	PostMLPNorm:  "post_feedforward_layernorm.weight",
+}
+
 // qwen2MoeTensorSchema: qwen2 attention (q/k/v bias) with the FFN replaced by a sparse MoE (router mlp.gate + per-expert
 // mlp.experts.%d.*) plus an always-on shared expert (mlp.shared_expert.* and the mlp.shared_expert_gate sigmoid gate).
 var qwen2MoeTensorSchema = archparts.TensorSchema{
