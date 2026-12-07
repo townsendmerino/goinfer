@@ -161,6 +161,8 @@ NOT_SOURCE_READERS = {
     "TestQuick_deferCells_checkpointCell": "a synthetic package (ckFixture)",
     "TestQuick_deferCells_slowOfAnUntouchedDeviceModule": "a synthetic package (ckFixture)",
     "TestScanTree_skipsIgnoredFiles": "two synthetic files in a temp dir",
+    "TestTaskDocs_unstub": "synthetic git repo in a temp dir",
+    "TestTaskDocs_layouts": "synthetic git repos in a temp dir",
     "TestForTestGlobals_scannerAccuracy": "synthetic Go files in a temp dir",
     "TestQuick_checkpointLoadersGetTheirOwnCell": "a synthetic package (ckFixture)",
     "TestQuick_smallCheckpointPackageRunsWholeInTheLane": "a synthetic package (ckFixture)",

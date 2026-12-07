@@ -72,7 +72,7 @@ correct it in place, then archive and re-point citers to the canonical home.
 
 **Where a doc lives, by verdict (the working record moved to the private notes repo on 2026-11-17).**
 Task, queue, plan and scoping docs live in `townsendmerino/goinfer-notes`, checked out beside goinfer
-(`../goinfer-notes`). A COMPLETE/SUPERSEDED verdict archives with `task_docs.py archive` (step 3); a
+(`../goinfer-notes`). A COMPLETE/SUPERSEDED verdict archives with `go run ./cmd/repotool task-docs archive` (step 3); a
 LIVE-STALE or verified-accurate-but-open verdict lives in the notes' `tasks/<name>.md`; a PARKED verdict in
 `tasks/parked/<name>.md`; plans and scoping docs in `plans/`. A brief written for another session or box is a
 section of its task doc, in the notes. If the doc is already in the right place for its verdict, no move is
@@ -89,7 +89,7 @@ needed. Do not invent another location, and never move a working doc back into g
 3. Strip imperatives per `docs/parity-coverage-policy.md` §"archiving a doc strips its
    imperatives". Lightest correct touch: one sentence in the status block saying every instruction
    below is a record of what was asked, not a task.
-4. From goinfer, `python3 scripts/task_docs.py archive <doc> --status <file>` prints the plan (it finds
+4. From goinfer, `go run ./cmd/repotool task-docs archive <doc> --status <file>` prints the plan (it finds
    `../goinfer-notes`, or takes `--notes PATH`); read it, then add `--apply --stage`, and commit in the
    notes checkout. A doc still in goinfer's `docs/tasks/` (one of the six the site cites) archives inside
    goinfer as before.
@@ -99,7 +99,7 @@ needed. Do not invent another location, and never move a working doc back into g
    became of it, "pointer kept because other pages link here"). A stub is a live doc: **no
    `path:line` citations in it.** Archived docs that name it: leave alone.
 6. `docs/README.md`: if the doc had a map row, move or remove it. The headings store no counts any more (PW3, #324);
-   `python3 scripts/task_docs.py check` prints them from the tree, so there is nothing to recount.
+   `go run ./cmd/repotool task-docs check` prints them from the tree, so there is nothing to recount.
 7. **Citation lint**: `python3 scripts/queue_citation_lint.py`, exit code read directly, never
    through a pipe. `--update` for drifted line numbers. Never delete a citation to make a red go
    green. Rows keyed to a moved doc retire on their own. The Cowork VM's Python is 3.10 and the
