@@ -25,7 +25,7 @@
 <!-- ledger -->
 | id | state | next | evidence |
 |---|---|---|---|
-| J0 | done | — | `scripts/queue_citation_lint.py:untracked_live_docs` |
+| J0 | done | — | `cmd/repotool/citation_lint.go:clCtx.untrackedLiveDocs` |
 | J1 | done | — | `internal/runtime/scheduler/admission.go:Admission`; `internal/app/serveapp/admission_test.go:TestAdmission_waiterLeavesOnContextCancelWithoutWaitingForHolder` |
 | J2 | done | — | `internal/app/serveapp/jobs/jobjournal.go:Journal`; `-job-dir` in `internal/app/serveapp/flags.go:registerFlags` |
 | J3 | done | unbuilt: vision and tool bodies, the `user` key (needs K4), `-job-cap` | `internal/app/serveapp/jobs_http_test.go:TestJobs_submitPollReattachMatchesSyncRun` |

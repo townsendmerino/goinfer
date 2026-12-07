@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -427,26 +426,7 @@ func (c *tdCtx) applyArchive(oldPath, newPath string, planned map[string]string,
 	}
 	changed := sortedKeys(changedSet)
 
-	lintArgs := []string{"scripts/queue_citation_lint.py"}
-	if c.notes != "" {
-		lintArgs = append(lintArgs, "--notes", c.notes)
-	}
-	pyBin := "python3"
-	if _, err := exec.LookPath(pyBin); err != nil {
-		pyBin = "python"
-	}
-	lintCmd := exec.Command(pyBin, lintArgs...)
-	lintCmd.Dir = c.root
-	lintCmd.Stdout = c.out
-	lintCmd.Stderr = c.errOut
-	lintRC := 0
-	if err := lintCmd.Run(); err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			lintRC = ee.ExitCode()
-		} else {
-			lintRC = 1
-		}
-	}
+	lintRC := runCitationLintInRepo(c.root, c.notes, c.out, c.errOut)
 	lintHint := ""
 	if lintRC != 0 {
 		lintHint = " — read it; rows keyed to the moved doc are refreshed by `--update`, never by deleting a citation"

@@ -1277,7 +1277,7 @@ func (g *gpuGate) repoGroup(src gpuInputs) error {
 // readRepo runs the citation lint and derives CI's step list, and reads whether this host is Darwin.
 func readRepo() repoInput {
 	var in repoInput
-	out, err := exec.Command("python3", "scripts/queue_citation_lint.py").CombinedOutput()
+	out, err := exec.Command("go", "run", "./cmd/repotool", "citation-lint").CombinedOutput()
 	in.LintOK, in.LintOut = err == nil, string(out)
 	rows, err := exec.Command("go", "run", "./cmd/repotool", "ci-checks").Output()
 	in.RowsOK, in.Rows = err == nil, string(rows)

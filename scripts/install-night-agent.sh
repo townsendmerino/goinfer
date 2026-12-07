@@ -13,8 +13,7 @@ set -euo pipefail
 
 RUNNER_DIR=${NIGHT_RUNNER_DIR:-$HOME/goinfer-runner}
 NIGHT_DIR=${NIGHT_DIR:-$HOME/goinfer-logs/night}
-PY=$(command -v python3)
-NIGHT=$RUNNER_DIR/scripts/night.py
+GO_BIN=$(command -v go)
 LABEL=com.goinfer.night
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 UNIT=goinfer-night.service
@@ -30,8 +29,8 @@ plist() {
 <dict>
 	<key>Label</key><string>$LABEL</string>
 	<key>ProgramArguments</key>
-	<array><string>$(xml "$PY")</string><string>$(xml "$NIGHT")</string><string>serve</string></array>
-	<key>WorkingDirectory</key><string>$(xml "$NIGHT_DIR")</string>
+	<array><string>$(xml "$GO_BIN")</string><string>run</string><string>./cmd/repotool</string><string>night</string><string>serve</string></array>
+	<key>WorkingDirectory</key><string>$(xml "$RUNNER_DIR")</string>
 	<key>EnvironmentVariables</key>
 	<dict>
 		<key>PATH</key><string>$(xml "$PATH")</string>
@@ -56,9 +55,9 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=$NIGHT_DIR
+WorkingDirectory=$RUNNER_DIR
 Environment="PATH=$PATH" "NIGHT_DIR=$NIGHT_DIR"
-ExecStart=$PY $NIGHT serve
+ExecStart=$GO_BIN run ./cmd/repotool night serve
 Restart=always
 RestartSec=30
 # SIGTERM to serve alone: it kills the running job's process group itself and re-queues it, then exits.
@@ -73,7 +72,7 @@ EOF
 }
 
 need_runner() {
-	[ -f "$NIGHT" ] || { echo "no runner checkout at $RUNNER_DIR: run 'python3 scripts/night.py update-runner' first" >&2; exit 1; }
+	[ -d "$RUNNER_DIR/cmd/repotool" ] || { echo "no runner checkout at $RUNNER_DIR: run 'go run ./cmd/repotool night update-runner' first" >&2; exit 1; }
 }
 
 lint() { # $1: the written file
@@ -130,10 +129,10 @@ Linux:uninstall)
 	echo "removed $UNIT (queued jobs stay queued)" ;;
 Darwin:status)
 	launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -E '^\s*(state|pid|last exit code) ' || echo "$LABEL: not loaded"
-	"$PY" "$NIGHT" status ;;
+	(cd "$RUNNER_DIR" && "$GO_BIN" run ./cmd/repotool night status) ;;
 Linux:status)
 	systemctl --user --no-pager status "$UNIT" | head -5 || true
-	"$PY" "$NIGHT" status ;;
+	(cd "$RUNNER_DIR" && "$GO_BIN" run ./cmd/repotool night status) ;;
 *)
 	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2 ;;

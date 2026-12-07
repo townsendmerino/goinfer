@@ -514,7 +514,7 @@ check with no box. Fix: compute the safetensors logits, free the model, then loa
 **B6 · The citation lint's anchor records and key collisions.** Two defects, found re-pointing the citations
 `8fc642fb` shifted. An `anchor:` record is searched with its `anchor: ` prefix, so `--update` reports CONTENT GONE for
 a declaration that still exists. A citation re-pointed onto a line number another citation in the same doc already
-uses shares that key, and `--update` then moves both. Fix both in `scripts/queue_citation_lint.py`.
+uses shares that key, and `--update` then moves both. Fix both in `cmd/repotool/citation_lint.go`.
 
 **B7 · Other goldens pinned under transformers 5.12.** Olmo3's real golden was wrong because transformers 5.12 put YaRN
 on every layer (re-pinned under 5.15 in `a86742fc`). Audit which other pins ran under 5.12 (nobara's `~/.venv-vl`) for

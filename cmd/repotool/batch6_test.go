@@ -335,13 +335,20 @@ func TestTaskDocs_layouts(t *testing.T) {
 	t.Run("archiveMovesInsideNotesCheckout", func(t *testing.T) {
 		repo, notes := setupPair(t)
 		notesWithTasks(t, notes)
-		writeTestFile(t, notes, "tasks/task-beta.md", "# Beta\n\nafter [alpha](task-alpha.md), see docs/tasks/task-alpha.md\n")
-		writeTestFile(t, notes, "queues/QUEUE.md", "- `docs/tasks/task-alpha.md` A1\n")
-		tdCommitAll(t, notes, "init")
 		writeTestFile(t, repo, "pkg/a.go", "package pkg\n// docs/tasks/task-alpha.md\n")
-		writeTestFile(t, repo, "scripts/queue_citation_lint.py",
-			"import pathlib, sys\npathlib.Path(__file__).with_name('argv.txt').write_text(' '.join(sys.argv[1:]))\n")
 		tdCommitAll(t, repo, "init")
+		repoSHA := clTestGit(t, repo, "rev-parse", "HEAD")
+		writeTestFile(t, notes, "tasks/task-beta.md", "# Beta\n\nafter [alpha](task-alpha.md), see docs/tasks/task-alpha.md\n")
+		writeTestFile(t, notes, "queues/QUEUE.md", "- `docs/tasks/task-alpha.md` A1 "+repoSHA+"\n")
+		tdCommitAll(t, notes, "init")
+		var discard bytes.Buffer
+		initCtx := newCLCtx(repo, notes)
+		initCtx.out = &discard
+		initCtx.errOut = &discard
+		if rc := initCtx.run(true, false); rc != 0 {
+			t.Fatalf("bootstrap notes citation-index failed: %d", rc)
+		}
+		tdCommitAll(t, notes, "index")
 		status := filepath.Join(filepath.Dir(repo), "status.txt")
 		_ = os.WriteFile(status, []byte("Closed 2026-11-17: both items shipped.\n"), 0o644)
 
@@ -368,14 +375,14 @@ func TestTaskDocs_layouts(t *testing.T) {
 		if got := tdReadFile(t, notes, "tasks/task-beta.md"); got != "# Beta\n\nafter [alpha](../completed/task-alpha.md), see docs/completed/task-alpha.md\n" {
 			t.Fatalf("task-beta = %q", got)
 		}
-		if got := tdReadFile(t, notes, "queues/QUEUE.md"); got != "- `docs/completed/task-alpha.md` A1\n" {
+		if got := tdReadFile(t, notes, "queues/QUEUE.md"); got != "- `docs/completed/task-alpha.md` A1 "+repoSHA+"\n" {
 			t.Fatalf("QUEUE = %q", got)
 		}
 		if got := tdReadFile(t, repo, "pkg/a.go"); got != "package pkg\n// docs/tasks/task-alpha.md\n" {
 			t.Fatalf("pkg/a.go = %q", got)
 		}
-		if got := tdReadFile(t, repo, "scripts/argv.txt"); got != "--notes "+notes {
-			t.Fatalf("lint argv = %q, want %q", got, "--notes "+notes)
+		if !strings.Contains(out, "notes checkout ") {
+			t.Fatalf("expected citation lint to examine notes checkout, got:\n%s", out)
 		}
 	})
 
@@ -384,7 +391,6 @@ func TestTaskDocs_layouts(t *testing.T) {
 		writeTestFile(t, notes, "tasks/task-alpha.md", tdTestLedgerDoc)
 		tdCommitAll(t, notes, "init")
 		writeTestFile(t, repo, "docs/completed/task-cuda-cgofree-spike.md", "# Spike\n\n"+tdTestHeader+"\n> second line\n")
-		writeTestFile(t, repo, "scripts/queue_citation_lint.py", "")
 		tdCommitAll(t, repo, "init")
 		rc, out, _ := tdRun(repo, "--main", "HEAD", "check")
 		if rc != 0 || !strings.Contains(out, "archive: 0 in completed/") {
