@@ -445,7 +445,7 @@ def modcache_root():
 
 
 # `\tgithub.com/townsendmerino/aikit v1.2.3` inside a require block, or the single-line `require github.com/... v1.2.3` form.
-_REQUIRE_RE = re.compile(r"^\s*(?:require\s+)?(github\.com/townsendmerino/aikit(?:/gpu)?)\s+(v[0-9][^\s]*)\s*$", re.M)
+_REQUIRE_RE = re.compile(r"^\s*(?:require\s+)?(github\.com/townsendmerino/aikit(?:/v[0-9]+|/gpu)?)\s+(v[0-9][^\s]*)\s*$", re.M)
 
 
 def required_modules():
@@ -460,7 +460,8 @@ def required_modules():
     # SEPARATE modules with separate tag series (B7, E6), so gpu/ is not inside aikit@vX's module
     # cache directory — reading only the root go.mod left every `gpu/...` citation unresolvable and
     # reddened CI on a reference that was perfectly correct.
-    for mod_file, want in ((ROOT / "go.mod", "github.com/townsendmerino/aikit"),
+    for mod_file, want in ((ROOT / "go.mod", "github.com/townsendmerino/aikit/v2"),
+                           (ROOT / "go.mod", "github.com/townsendmerino/aikit"),
                            (ROOT / "backend" / "cuda" / "go.mod", "github.com/townsendmerino/aikit/gpu")):
         try:
             text = mod_file.read_text()
@@ -922,7 +923,8 @@ def _git_show(commit: str, rel: str):
 def modules_at(commit: str):
     """{module: version} the aikit modules goinfer required AT that commit — what the record's aikit paths were about."""
     out = {}
-    for mod_file, want in (("go.mod", "github.com/townsendmerino/aikit"),
+    for mod_file, want in (("go.mod", "github.com/townsendmerino/aikit/v2"),
+                           ("go.mod", "github.com/townsendmerino/aikit"),
                            ("cuda/go.mod", "github.com/townsendmerino/aikit/gpu"),
                            ("backend/cuda/go.mod", "github.com/townsendmerino/aikit/gpu")):
         t = _git_show(commit, mod_file)
