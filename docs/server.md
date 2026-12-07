@@ -67,9 +67,10 @@ finished, and loads any complete one; `goinfer-chat cache` prints the same list.
 Each load of a `.gguf` (and of a safetensors directory, by default) writes a `.giw` sidecar beside the model, named with
 the format version (`<model>.<quant>.<target>.v<N>.giw`). A build that reads a newer format writes a new one and never
 opens the old, which stays on disk. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
-and the space they hold; `-apply` deletes them with their `.verified` markers, and `-dir <dir>` looks under another
-models directory instead. It never touches this build's version or a newer one, a legacy name without a version (an older
-build still reads it), or a transcode in progress. A sidecar hard-linked to a name that stays is listed as freeing nothing.
+and the space they hold; `-apply` deletes them with their companion files (`.verified`, `.lora.json`, `.wscales`, a
+moved-aside `.replaced-*` copy), and those companions too where their old sidecar is already gone; `-dir <dir>` looks
+under another models directory instead. It never touches this build's version or a newer one, a legacy name without a
+version (an older build still reads it), a transcode in progress, or the companion files of any of them. A sidecar hard-linked to a name that stays is listed as freeing nothing.
 A symlinked `-dir` or cache root is followed. A root that is not a directory, or cannot be read, is an error, not an empty
 list; a directory under it that cannot be read is named, and the run exits 1 because the listing is incomplete. Hard-linked
 stale names count their file once in the total. Run `-apply` while no

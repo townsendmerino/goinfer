@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 )
 
 // resolved is p with every symlink resolved (on macOS t.TempDir is under /var, a symlink to /private/var; on Windows
@@ -44,8 +47,8 @@ func listStale(t *testing.T, root string, current int) []StaleSidecar {
 }
 
 // pruneFixture lays out a cache holding every name prune-sidecars must tell apart, at current version 17, and returns the
-// stale sidecars' paths.
-func pruneFixture(t *testing.T, root string) (stale, kept []string) {
+// stale sidecars' paths, the paths that stay, and the stale sidecars' companions.
+func pruneFixture(t *testing.T, root string) (stale, kept, companions []string) {
 	t.Helper()
 	write := func(rel string, n int) string {
 		t.Helper()
@@ -66,53 +69,89 @@ func pruneFixture(t *testing.T, root string) (stale, kept []string) {
 		write("o/r/m-Q4_K_M.int4.cpu.giw", 39),                 // a legacy unversioned name, which an older build still reads
 		write("o/r/m-Q4_K_M.int4.cpu.v16.tmp.giw", 5),          // a transcode in progress
 		write("o/r/m-Q4_K_M.int4.cpu.v16.4242-c0f.tmp.giw", 5), // a transcode in progress, by its unique name
-		write("o/r/m-Q4_K_M.int4.cpu.v15.giw.replaced-1-2", 5), // moved aside by a publish
-		write("o/ckpt.int8.canonical.v17.giw", 30),             // a checkpoint directory's sidecar, current
+		write("o/r/m-Q4_K_M.int4.cpu.v17.giw.replaced-1-2", 5), // moved aside by a publish of the current version
+		write("o/r/m-Q4_K_M.int4.cpu.v17.giw.lora.json", 2),    // the current version's companions
+		write("o/r/m-Q4_K_M.int4.cpu.v17.giw.wscales", 2),
+		write("o/r/m-Q4_K_M.int4.cpu.v18.giw.wscales", 2), // a newer build's
+		write("o/r/m-Q4_K_M.int4.cpu.giw.lora.json", 2),   // the legacy name's
+		write("o/r/hand-built.giw.lora.json", 2),          // a hand-named bundle's
+		write("o/r/adapter.lora.json", 2),                 // look-alikes: no versioned sidecar name in front
+		write("o/r/m-Q4_K_M.int4.cpu.v16.lora.json", 2),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.wscales.bak", 2),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.replaced-a-b", 2),
+		write("o/ckpt.int8.canonical.v17.giw", 30), // a checkpoint directory's sidecar, current
 	}
 	stale = []string{
 		write("o/r/m-Q4_K_M.int4.cpu.v16.giw", 38),
 		write("o/r/m-Q4_K_M.int4.e4h.metal.v9.giw", 37),
 		write("o/ckpt.int8.canonical.v14.giw", 29),
 	}
-	write("o/r/m-Q4_K_M.int4.cpu.v16.giw.verified", 1) // removed with its sidecar
-	return stale, kept
+	companions = []string{ // removed with their sidecar, or as orphans of one already gone
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.verified", 1),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.lora.json", 3),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.lora.json.tmp", 3),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.wscales", 3),
+		write("o/r/m-Q4_K_M.int4.cpu.v16.giw.replaced-1-2", 5),
+		write("o/r/m-Q4_K_M.int4.cpu.v15.giw.replaced-1-2", 5), // orphans: no v15 sidecar
+		write("o/r/m-Q4_K_M.int4.cpu.v15.giw.wscales", 3),
+	}
+	return stale, kept, companions
 }
 
-// TestStaleSidecars lists exactly the versioned sidecars older than the current version, with their sizes and markers,
-// and none of the names a prune must never touch.
+// TestStaleSidecars lists exactly the versioned sidecars older than the current version, with their sizes and companions,
+// the orphaned companions of one already gone under its name, and none of the names a prune must never touch.
 func TestStaleSidecars(t *testing.T) {
 	root := t.TempDir()
-	stale, _ := pruneFixture(t, root)
+	stale, _, companions := pruneFixture(t, root)
 	got := listStale(t, root, 17)
-	var paths []string
+	orphanOf := resolved(t, filepath.Join(root, "o", "r")) + string(filepath.Separator) + "m-Q4_K_M.int4.cpu.v15.giw"
+	var paths, comps []string
 	for _, s := range got {
-		paths = append(paths, resolved(t, s.Path))
+		paths = append(paths, s.Path)
+		for _, c := range s.Companions {
+			comps = append(comps, c.Path)
+		}
 	}
-	stale = resolvedAll(t, stale)
-	want := slices.Clone(stale)
+	want := append(resolvedAll(t, stale), orphanOf)
 	slices.Sort(want)
 	if !slices.Equal(paths, want) {
 		t.Fatalf("StaleSidecars = %v, want %v", paths, want)
 	}
+	wantComps := resolvedAll(t, companions)
+	slices.Sort(wantComps)
+	slices.Sort(comps)
+	if !slices.Equal(comps, wantComps) {
+		t.Fatalf("companions = %v, want %v", comps, wantComps)
+	}
 	for _, s := range got {
-		if resolved(t, s.Path) == stale[0] && (s.Version != 16 || s.Bytes != 38 || resolved(t, s.Marker) != stale[0]+".verified" || s.Freed() != 38) {
-			t.Errorf("v16 sidecar: %+v, want version 16, 38 bytes, its marker, 38 freed", s)
+		switch s.Path {
+		case resolved(t, stale[0]):
+			if s.Version != 16 || s.Bytes != 38 || s.Absent || len(s.Companions) != 5 || s.Freed() != 38+1+3+3+3+5 {
+				t.Errorf("v16 sidecar: %+v, want version 16, 38 bytes, 5 companions, 53 freed", s)
+			}
+		case orphanOf:
+			if s.Version != 15 || !s.Absent || s.Bytes != 0 || len(s.Companions) != 2 || s.Freed() != 8 {
+				t.Errorf("v15 orphans: %+v, want version 15, absent, 2 companions, 8 freed", s)
+			}
 		}
+	}
+	if n := Reclaimed(got, got); n != 38+37+29+15+8 {
+		t.Errorf("Reclaimed(all) = %d, want %d", n, 38+37+29+15+8)
 	}
 }
 
 // TestRemoveStaleSidecar_keepsEverythingElse is the -apply gate: removing every listed sidecar deletes those and their
-// markers, and leaves the current version, a newer one, the legacy name, a temp transcode and the source as they were.
+// companions (orphans included), and leaves the companions of every name that stays, look-alikes, the current version, a newer one, the legacy name, a temp transcode and the source as they were.
 func TestRemoveStaleSidecar_keepsEverythingElse(t *testing.T) {
 	root := t.TempDir()
-	stale, kept := pruneFixture(t, root)
+	stale, kept, companions := pruneFixture(t, root)
 	got := listStale(t, root, 17)
 	for _, s := range got {
 		if _, err := RemoveStaleSidecar(root, s, 17); err != nil {
 			t.Fatalf("RemoveStaleSidecar(%s): %v", s.Path, err)
 		}
 	}
-	for _, p := range append(slices.Clone(stale), stale[0]+".verified") {
+	for _, p := range append(slices.Clone(stale), companions...) {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Errorf("%s survived the prune (stat err %v)", p, err)
 		}
@@ -201,7 +240,7 @@ func TestStaleSidecars_rootUnreadable(t *testing.T) {
 func TestStaleSidecars_unreadableSubdirReported(t *testing.T) {
 	skipWithoutPermissions(t)
 	root := t.TempDir()
-	stale, _ := pruneFixture(t, root)
+	stale, _, _ := pruneFixture(t, root)
 	locked := filepath.Join(root, "locked")
 	if err := os.MkdirAll(locked, 0o755); err != nil {
 		t.Fatal(err)
@@ -217,8 +256,8 @@ func TestStaleSidecars_unreadableSubdirReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Stale) != len(stale) {
-		t.Errorf("listed %d stale, want %d (the readable ones)", len(l.Stale), len(stale))
+	if len(l.Stale) != len(stale)+1 { // +1: the v15 orphans' entry
+		t.Errorf("listed %d stale, want %d (the readable ones)", len(l.Stale), len(stale)+1)
 	}
 	if len(l.Unreadable) != 1 || !strings.Contains(l.Unreadable[0].Error(), "locked") {
 		t.Errorf("Unreadable = %v, want the one locked directory", l.Unreadable)
@@ -237,14 +276,14 @@ func skipWithoutPermissions(t *testing.T) {
 func TestStaleSidecars_symlinkedRoot(t *testing.T) {
 	base := t.TempDir()
 	real := filepath.Join(base, "real")
-	stale, _ := pruneFixture(t, real)
+	stale, _, _ := pruneFixture(t, real)
 	link := filepath.Join(base, "link")
 	if err := os.Symlink(real, link); err != nil {
 		t.Skipf("no symlinks here: %v", err)
 	}
 	got := listStale(t, link, 17)
-	if len(got) != len(stale) {
-		t.Fatalf("StaleSidecars(symlink) listed %d, want %d: %+v", len(got), len(stale), got)
+	if len(got) != len(stale)+1 { // +1: the v15 orphans' entry
+		t.Fatalf("StaleSidecars(symlink) listed %d, want %d: %+v", len(got), len(stale)+1, got)
 	}
 	for _, s := range got {
 		if _, err := RemoveStaleSidecar(link, s, 17); err != nil {
@@ -253,28 +292,35 @@ func TestStaleSidecars_symlinkedRoot(t *testing.T) {
 	}
 }
 
-// TestRemoveStaleSidecar_refusesABadMarker: a Marker that is not <Path>.verified (another file, or one outside the root)
-// is refused before anything is removed.
-func TestRemoveStaleSidecar_refusesABadMarker(t *testing.T) {
+// TestRemoveStaleSidecar_refusesABadCompanion: a companion that is not a file beside the sidecar named for it (another
+// file, one outside the root, a look-alike, a current sidecar's) is refused before anything is removed.
+func TestRemoveStaleSidecar_refusesABadCompanion(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "cache")
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	p := filepath.Join(root, "m.int4.cpu.v16.giw")
-	other := filepath.Join(root, "m.gguf")
-	outside := filepath.Join(base, "precious")
-	for _, f := range []string{p, other, outside} {
+	bad := []string{
+		filepath.Join(root, "m.gguf"),
+		filepath.Join(base, "precious"),
+		p + ".verified.bak",
+		filepath.Join(root, "m.int4.cpu.v17.giw.lora.json"),
+		filepath.Join(root, "m.int4.cpu.v15.giw.wscales"),
+		filepath.Join(root, "sub", "m.int4.cpu.v16.giw.wscales"),
+	}
+	for _, f := range append([]string{p}, bad...) {
 		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, marker := range []string{other, outside, p + ".verified.bak"} {
-		if _, err := RemoveStaleSidecar(root, StaleSidecar{Path: p, Version: 16, Marker: marker}, 17); err == nil {
-			t.Errorf("RemoveStaleSidecar with Marker %s succeeded, want a refusal", marker)
+	for _, c := range bad {
+		s := StaleSidecar{Path: p, Version: 16, Companions: []Companion{{Path: c}}}
+		if _, err := RemoveStaleSidecar(root, s, 17); err == nil {
+			t.Errorf("RemoveStaleSidecar with companion %s succeeded, want a refusal", c)
 		}
 	}
-	for _, f := range []string{p, other, outside} {
+	for _, f := range append([]string{p}, bad...) {
 		if _, err := os.Stat(f); err != nil {
 			t.Errorf("%s removed: %v", f, err)
 		}
@@ -354,30 +400,72 @@ func TestReclaimed_staleHardLinksCountOnce(t *testing.T) {
 	}
 }
 
-// TestRemoveStaleSidecar_reportsWhatWasRemoved: when the marker's removal fails after the sidecar is gone, the result
-// names the sidecar as removed and returns the marker's error.
+// TestRemoveStaleSidecar_reportsWhatWasRemoved: when a companion's removal fails after the sidecar is gone, the result
+// names the sidecar and every other companion as removed and returns that companion's error.
 func TestRemoveStaleSidecar_reportsWhatWasRemoved(t *testing.T) {
 	root := t.TempDir()
 	p := filepath.Join(root, "m.int4.cpu.v16.giw")
-	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, f := range []string{p, p + ".lora.json", p + ".wscales"} {
+		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	// A marker that is a directory: listed (it exists), and refused at removal.
+	// A marker that is a directory: listed (it is named for the sidecar), and refused at removal.
 	if err := os.MkdirAll(filepath.Join(p+".verified", "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	got := listStale(t, root, 17)
-	if len(got) != 1 || got[0].Marker == "" {
-		t.Fatalf("StaleSidecars = %+v, want the sidecar with its marker", got)
+	if len(got) != 1 || len(got[0].Companions) != 3 {
+		t.Fatalf("StaleSidecars = %+v, want the sidecar with its three companions", got)
 	}
-	removed, err := RemoveStaleSidecar(root, got[0], 17)
-	if err == nil {
-		t.Fatal("RemoveStaleSidecar with an unremovable marker returned nil, want the marker's error")
+	s := got[0]
+	removed, err := RemoveStaleSidecar(root, s, 17)
+	if err == nil || !strings.Contains(err.Error(), ".verified") {
+		t.Fatalf("RemoveStaleSidecar with an unremovable marker returned %v, want the marker's error", err)
 	}
-	if !slices.Equal(removed, []string{got[0].Path}) {
-		t.Errorf("removed = %v, want exactly the sidecar %s", removed, got[0].Path)
+	if want := []string{s.Path, s.Path + ".lora.json", s.Path + ".wscales"}; !slices.Equal(removed, want) {
+		t.Errorf("removed = %v, want %v", removed, want)
 	}
-	if _, err := os.Lstat(p); !os.IsNotExist(err) {
-		t.Errorf("the sidecar is still there (lstat err %v)", err)
+	for _, f := range []string{p, p + ".lora.json", p + ".wscales"} {
+		if _, err := os.Lstat(f); !os.IsNotExist(err) {
+			t.Errorf("%s is still there (lstat err %v)", f, err)
+		}
+	}
+}
+
+// TestStaleSidecars_companionOfAnOddSidecarStays: a stale name that is not a regular file (a directory here) is not a
+// sidecar to prune, and the companions named for it are not orphans: all stay unlisted.
+func TestStaleSidecars_companionOfAnOddSidecarStays(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "m.int4.cpu.v16.giw")
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p+".wscales", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := listStale(t, root, 17); len(got) != 0 {
+		t.Fatalf("StaleSidecars = %+v, want nothing", got)
+	}
+}
+
+// TestCompanionSuffixes_matchTheWriters holds the names prune treats as a sidecar's companions to the functions that write
+// them, so a new or renamed companion fails here instead of being left on disk by every prune.
+func TestCompanionSuffixes_matchTheWriters(t *testing.T) {
+	const side = "m.int4.cpu.v16.giw"
+	writers := map[string]string{
+		"decoder.GIWVerifiedMarkerPath": decoder.GIWVerifiedMarkerPath(side),
+		"sidecar.LoraSidecar":           sidecar.LoraSidecar(side),
+		"sidecar.LoraSidecar temp":      sidecar.LoraSidecar(side) + ".tmp",
+		"sidecar.ScalesMarkerPath":      sidecar.ScalesMarkerPath(side),
+		"sidecar.ReplacedInfix":         side + sidecar.ReplacedInfix + "4242-1700000000000000000",
+	}
+	for who, name := range writers {
+		if got := companionSidecar(name); got != side {
+			t.Errorf("%s writes %s; companionSidecar gives %q, want %q", who, name, got, side)
+		}
+	}
+	if replacedInfix != sidecar.ReplacedInfix {
+		t.Errorf("replacedInfix %q, sidecar.ReplacedInfix %q", replacedInfix, sidecar.ReplacedInfix)
 	}
 }
