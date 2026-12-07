@@ -8,9 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -127,6 +129,67 @@ type fakeGH struct {
 	callsPath string
 }
 
+var (
+	fakeGHProxyOnce sync.Once
+	fakeGHProxyPath string
+	fakeGHProxyErr  error
+)
+
+func buildFakeGHProxy(t *testing.T) string {
+	t.Helper()
+	fakeGHProxyOnce.Do(func() {
+		exe, err := os.Executable()
+		if err != nil {
+			fakeGHProxyErr = err
+			return
+		}
+		dir, err := os.MkdirTemp("", "repotool-fakegh-*")
+		if err != nil {
+			fakeGHProxyErr = err
+			return
+		}
+		src := fmt.Sprintf(`package main
+import (
+	"os"
+	"os/exec"
+)
+func main() {
+	args := append([]string{"-test.run=^TestFakeGHHelper$", "--"}, os.Args[1:]...)
+	cmd := exec.Command(%q, args...)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			os.Exit(ee.ExitCode())
+		}
+		os.Exit(1)
+	}
+}
+`, exe)
+		srcPath := filepath.Join(dir, "main.go")
+		if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
+			fakeGHProxyErr = err
+			return
+		}
+		binName := "fake-gh"
+		if runtime.GOOS == "windows" {
+			binName += ".exe"
+		}
+		outPath := filepath.Join(dir, binName)
+		cmd := exec.Command("go", "build", "-o", outPath, srcPath)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			fakeGHProxyErr = fmt.Errorf("build fake-gh proxy: %v\n%s", err, out)
+			return
+		}
+		fakeGHProxyPath = outPath
+	})
+	if fakeGHProxyErr != nil {
+		t.Fatal(fakeGHProxyErr)
+	}
+	return fakeGHProxyPath
+}
+
 func newFakeGH(t *testing.T, initial []fakeGHIssue) *fakeGH {
 	t.Helper()
 	dir := t.TempDir()
@@ -142,25 +205,17 @@ func newFakeGH(t *testing.T, initial []fakeGHIssue) *fakeGH {
 	if err := os.WriteFile(dbPath, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ghBin := filepath.Join(dir, "gh")
-	script := fmt.Sprintf("#!/bin/sh\nREPOTOOL_FAKE_GH=1 FAKE_GH_DB=%q FAKE_GH_CALLS=%q exec %q -test.run=^TestFakeGHHelper$ -- \"$@\"\n",
-		dbPath, callsPath, exe)
-	if err := os.WriteFile(ghBin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	ghBin := buildFakeGHProxy(t)
+	t.Setenv("REPOTOOL_FAKE_GH", "1")
+	t.Setenv("FAKE_GH_DB", dbPath)
+	t.Setenv("FAKE_GH_CALLS", callsPath)
+	t.Setenv("FAKE_GH_FAIL", "0")
 	return &fakeGH{t: t, dir: dir, ghBin: ghBin, dbPath: dbPath, callsPath: callsPath}
 }
 
 func (f *fakeGH) setFailing() {
 	f.t.Helper()
-	script := "#!/bin/sh\necho boom >&2\nexit 1\n"
-	if err := os.WriteFile(f.ghBin, []byte(script), 0o755); err != nil {
-		f.t.Fatal(err)
-	}
+	f.t.Setenv("FAKE_GH_FAIL", "1")
 }
 
 func (f *fakeGH) issues() []fakeGHIssue {
