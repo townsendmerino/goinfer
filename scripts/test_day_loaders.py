@@ -59,6 +59,11 @@ class DayToolsHoldTheLockShared(unittest.TestCase):
                            env=dict(os.environ, GOWORK="off"))
         if r.returncode != 0:
             raise RuntimeError(f"building cmd/gate: {r.stderr}")
+        cls.repotool = os.path.join(d, "repotool")
+        r = subprocess.run(["go", "build", "-o", cls.repotool, "./cmd/repotool"], cwd=ROOT, capture_output=True, text=True,
+                           env=dict(os.environ, GOWORK="off"))
+        if r.returncode != 0:
+            raise RuntimeError(f"building cmd/repotool: {r.stderr}")
 
     @classmethod
     def tearDownClass(cls):
@@ -86,7 +91,7 @@ class DayToolsHoldTheLockShared(unittest.TestCase):
         self.assertEqual(planted, "took", f"{label} with no hold: the probe still saw a holder, so it cannot see the hold")
 
     def test_touched(self):
-        self.check([sys.executable, os.path.join(HERE, "touched.py")], "touched.py", "--ignore-timing-lock")
+        self.check([self.repotool, "touched"], "touched", "--ignore-timing-lock")
 
     def test_refresh_parity_hashes(self):
         self.check(["bash", os.path.join(HERE, "refresh_parity_hashes.sh")], "refresh_parity_hashes.sh", "--ignore-timing-lock")
@@ -103,7 +108,7 @@ class DayToolsHoldTheLockShared(unittest.TestCase):
             self.assertEqual(holder.stdout.readline().strip(), "ready")
             env = dict(os.environ, GOINFER_TIMING_LOCK_FILE=lock)
             env.pop(timing_lock.TOKEN_ENV, None)
-            r = subprocess.run([sys.executable, os.path.join(HERE, "touched.py")], cwd=ROOT, env=env, capture_output=True, text=True)
+            r = subprocess.run([self.repotool, "touched"], cwd=ROOT, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 75, r.stderr)
             self.assertIn("'bench'", r.stderr)
         finally:

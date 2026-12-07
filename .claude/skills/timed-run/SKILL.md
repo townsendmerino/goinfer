@@ -60,7 +60,7 @@ running, and G40's memory and speed gates spent a night on sizes a tier 0 counte
 Measured cost: on 2026-10-12/13 a CUDA-only feature ran `gate quick` twice (9–10 min each), the parity refresh three times (4 min each) and
 the CUDA suite twice, and most of it re-checked what the previous run had already shown.
 
-- **Check a change with `python3 scripts/touched.py`.** It gofmts the touched files, builds and vets the touched modules (the tagged variants they
+- **Check a change with `go run ./cmd/repotool touched`.** It gofmts the touched files, builds and vets the touched modules (the tagged variants they
   need; the root module whole, under the lint lane's two tag sets) and tests the touched packages; in a package whose cold run is over a minute
   (`decoder`: 310 s) it runs the tests of the test file beside each touched file, the tests a file split out of it left behind (a change to
   `leaf/foo.go` runs `decoder/foo_test.go`), or the `-run` you name. It also runs every source-scan test that reads a changed file, from any package or
@@ -191,7 +191,7 @@ five. The release tier (`RELEASING.md`: the full parity sweep and the peer matri
 
 | check | tier | instrument | stopping rule | cost basis |
 |---|---|---|---|---|
-| `python3 scripts/touched.py` (gofmt, build, vet, the touched packages' tests) | day | the script: what the diff touches, a slow package by the test file beside the change | runs to completion | seconds |
+| `go run ./cmd/repotool touched` (gofmt, build, vet, the touched packages' tests) | day | the script: what the diff touches, a slow package by the test file beside the change | runs to completion | seconds |
 | `go vet` (tagged), `staticcheck` across a module (`go run ./cmd/lint`, CI's targets behind the pin and the canary), `go run ./cmd/gate quick` | pre-push / pre-tag: CI runs it on every push; locally only when cutting a release or when asked (see "Day loop") | `gate quick` (TE7): the tests that can observe the diff, one `go test` per package in parallel, cache-aware. It defers, and prints as `DEFERRED`, each package's real-checkpoint tests and, when no changed file is under `metal/`, `gpu/` or `cuda/`, that module's long kernel tests (`quickModule.Slow`) | runs to completion; no sampling | about 2 min for a decoder change on the Mac (2026-10-13: the `metal` and `gpu` device cells, run one at a time, are the floor; the `decoder` cell is about 30 s since the sampler moved to `internal/sampling`), about 4 for one under `metal/`; an unchanged `decoder` re-run replays from the test cache in about 2 s |
 | `go run ./cmd/gate quick -full -base <previous tag>` | day / pre-tag | the same runner with nothing deferred; writes a record under `docs/measurements/quick-full/` that `gate release` requires from each box (`RELEASING.md` step 8) | complete | about 10 min on the Mac (measured 2026-10-13: the Metal suite 4m12s, the real-checkpoint cells 3m44s) |
 | `go test -run '<yours>'` on one package; tiny-fixture goldens | quick | the test itself | fixed | seconds to minutes |
