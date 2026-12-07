@@ -99,6 +99,7 @@ var identityTiny = []identityAsset{
 	{Family: "qwen4_moe", Name: "tiny", Path: "decoder/testdata/qwen4-moe-tiny", Golden: "decoder/testdata/qwen4_moe_tiny_text_golden.json"},
 	{Family: "smollm3", Name: "tiny", Path: "testdata/smollm3-tiny", Golden: "testdata/smollm3_forward_golden.json"},
 	{Family: "spark2_5", Name: "tiny", Path: "decoder/testdata/spark2-5-tiny", Golden: "decoder/testdata/spark2_5_tiny_text_golden.json"},
+	{Family: "aion_instruct", Name: "tiny", Path: "decoder/testdata/aion-instruct-tiny", Golden: "decoder/testdata/aion_instruct_tiny_text_golden.json"},
 }
 
 // identityNoTiny: manifest families with no tiny fixture of their own, and why.

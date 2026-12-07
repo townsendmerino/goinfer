@@ -336,6 +336,9 @@ decoder/testdata/.spark2-5-code/
 decoder/testdata/spark2-5-tiny/*.py
 !decoder/testdata/spark2-5-tiny/model.safetensors
 
+# Aion 1.0 Instruct (aion_instruct) tiny fixture: weights and config.json tracked for CI T1 parity.
+!decoder/testdata/aion-instruct-tiny/model.safetensors
+
 # Flint (flint) tiny fixture (~1.5 MB, scripts/pin_flint_tiny.py): weights and config.json are
 # tracked so the T1 forward and window-boundary gates run in CI; the fetched upstream
 # transformers PR #49824 modeling files stay in decoder/testdata/.flint-code/ (ignored).

@@ -114,6 +114,8 @@ var censusList = []string{
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	// qwen4-moe-tiny: Qwen4Head (4-stream gated residual hyper-connections, QSA indexer, PLE n-gram embedding).
 	"testdata/qwen4-moe-tiny",
+	// aion-instruct-tiny: pre-norm GQA with per-head QK-norm, irregular sliding/full layer_types, per-layer-type YaRN RoPE.
+	"testdata/aion-instruct-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

@@ -1,0 +1,46 @@
+{
+  "architectures": [
+    "AionInstructForCausalLM"
+  ],
+  "model_type": "aion_instruct",
+  "vocab_size": 256,
+  "hidden_size": 64,
+  "intermediate_size": 128,
+  "num_hidden_layers": 4,
+  "num_attention_heads": 4,
+  "num_key_value_heads": 2,
+  "head_dim": 32,
+  "hidden_act": "silu",
+  "max_position_embeddings": 64,
+  "initializer_range": 0.02,
+  "rms_norm_eps": 1e-06,
+  "tie_word_embeddings": true,
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "pad_token_id": 0,
+  "bos_token_id": 1,
+  "eos_token_id": 2,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "sliding_attention"
+  ],
+  "sliding_window": 4,
+  "rope_parameters": {
+    "full_attention": {
+      "beta_fast": 32.0,
+      "beta_slow": 1.0,
+      "factor": 16.0,
+      "original_max_position_embeddings": 4,
+      "rope_theta": 32000.0,
+      "rope_type": "yarn"
+    },
+    "sliding_attention": {
+      "rope_type": "default",
+      "rope_theta": 32000.0
+    }
+  },
+  "use_cache": true,
+  "dtype": "float32"
+}
