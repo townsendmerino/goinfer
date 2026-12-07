@@ -112,6 +112,8 @@ var censusList = []string{
 	// inkling2-loop-tiny: Inkling2Head, Inkling2LayerWeights (clips, rel bias, convs, depth-mix queries, loop controllers),
 	// and physical-layer deduplication across loop visits.
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
+	// aion-instruct-tiny: pre-norm GQA with per-head QK-norm, irregular sliding/full layer_types, per-layer-type YaRN RoPE.
+	"testdata/aion-instruct-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

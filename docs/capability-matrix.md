@@ -48,6 +48,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 ## softmax-GQA
 
+> **Aion 1.0 Instruct** — Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only
+
 > **Command-R** — Cohere Command-R / Aya (bias-free LayerNorm + parallel attn/MLP block + logit-scale + GPT-J RoPE)
 
 > **Command-R7B** — Cohere2 Command-R7B / Command-A (cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm)
@@ -120,6 +122,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Aion 1.0 Instruct | `aion_instruct` | dense | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Command-R | `cohere` | dense | none | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Command-R7B | `cohere2` | dense | interleave | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Flint | `flint` | sparse +shared | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |

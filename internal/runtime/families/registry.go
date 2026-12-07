@@ -29,23 +29,24 @@ var Registry = map[string]Adapter{
 	"gemma":               gemmaArchitecture,  // Gemma 1 and CodeGemma: pre-norm, √hidden embed scale, (1+w) RMSNorm, GeGLU, tied head (gemma12.go)
 	"gemma2":              gemma2Architecture, // Gemma 2: gemma3's sandwich norms without QK-norm, sliding/full alternating, attention + final softcaps (gemma12.go)
 	"gemma3":              gemma3Architecture,
-	"gemma3_text":         gemma3Architecture,     // the 270M/1B text checkpoints
-	"gemma4":              Gemma4Architecture,     // Gemma 4 top-level model_type for the "gemma4" family wrapper (E2B/E4B/26B-A4B/31B — real vision+audio towers, not built here)
-	"gemma4_text":         Gemma4Architecture,     // that family's text_config.model_type
-	"gemma4_unified_text": Gemma4Architecture,     // the separate "gemma4_unified" family's text_config.model_type (12B-it: encoder-free multimodal wrapper, no PLE/MoE in its text decoder; K=V globals, model.language_model.* prefix)
-	"qwen3":               qwen3Architecture,      // Qwen3 dense (0.6B/1.7B/4B/8B/…)
-	"qwen2":               qwen2Architecture,      // Qwen2/Qwen2.5 dense (llama + q/k/v bias)
-	"qwen2_5_vl":          qwen2_5_vlArchitecture, // Qwen2.5-VL text decoder (qwen2 + m-RoPE; nested rope_parameters)
-	"voxtral":             voxtralArchitecture,    // Voxtral Mini's text decoder: exactly Llama (nested text_config, tensors under language_model.*, head_dim 128 != hidden/heads); the audio tower and projector are aikit/audio.VoxtralAudio
-	"qwen3_asr":           qwen3_asrArchitecture,  // Qwen3-ASR's text decoder: exactly Qwen3 (nested thinker_config.text_config, tensors under thinker.*); the audio encoder is aikit/audio
-	"qwen3_vl":            Qwen3VLArchitecture,    // Qwen3-VL TEXT decoder only (qwen3 + interleaved m-RoPE; nested text_config/rope_parameters)
-	"qwen2_moe":           qwen2MoeArchitecture,   // Qwen-MoE/Qwen2-MoE (qwen2 + sparse MoE + shared expert)
-	"qwen3_moe":           qwen3MoeArchitecture,   // Qwen3-30B-A3B / Qwen3-Coder-30B-A3B: qwen3's attention (QK-norm, no bias) + a sparse MoE on every layer, NO shared expert
-	"qwen3_vl_moe":        qwen3VLMoeArchitecture, // Qwen3-VL-30B-A3B: qwen3_moe + qwen3_vl's interleaved m-RoPE; DeepStack images through the dense Qwen3-VL's path
-	"llama":               llamaArchitecture,      // Llama-2/3 dense (single-base RoPE, no QK-norm)
-	"smollm3":             smollm3Architecture,    // SmolLM3-3B: llama dense + per-layer NoPE (no_rope_layers) on every 4th layer, tied embeddings
-	"olmo3":               olmo3Architecture,      // Olmo 3 (7B/32B): NormPostOnly (no pre-norm at all) + whole-vector QK-norm + sliding/full 3:1 + YaRN
-	"olmo_hybrid":         olmoHybridArchitecture, // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
+	"gemma3_text":         gemma3Architecture,       // the 270M/1B text checkpoints
+	"gemma4":              Gemma4Architecture,       // Gemma 4 top-level model_type for the "gemma4" family wrapper (E2B/E4B/26B-A4B/31B — real vision+audio towers, not built here)
+	"gemma4_text":         Gemma4Architecture,       // that family's text_config.model_type
+	"gemma4_unified_text": Gemma4Architecture,       // the separate "gemma4_unified" family's text_config.model_type (12B-it: encoder-free multimodal wrapper, no PLE/MoE in its text decoder; K=V globals, model.language_model.* prefix)
+	"qwen3":               qwen3Architecture,        // Qwen3 dense (0.6B/1.7B/4B/8B/…)
+	"aion_instruct":       aionInstructArchitecture, // Microsoft Aion 1.0 Instruct (2.3B): Qwen3-shaped GQA + per-head QK-norm + irregular sliding/full schedule + per-layer-type YaRN RoPE
+	"qwen2":               qwen2Architecture,        // Qwen2/Qwen2.5 dense (llama + q/k/v bias)
+	"qwen2_5_vl":          qwen2_5_vlArchitecture,   // Qwen2.5-VL text decoder (qwen2 + m-RoPE; nested rope_parameters)
+	"voxtral":             voxtralArchitecture,      // Voxtral Mini's text decoder: exactly Llama (nested text_config, tensors under language_model.*, head_dim 128 != hidden/heads); the audio tower and projector are aikit/audio.VoxtralAudio
+	"qwen3_asr":           qwen3_asrArchitecture,    // Qwen3-ASR's text decoder: exactly Qwen3 (nested thinker_config.text_config, tensors under thinker.*); the audio encoder is aikit/audio
+	"qwen3_vl":            Qwen3VLArchitecture,      // Qwen3-VL TEXT decoder only (qwen3 + interleaved m-RoPE; nested text_config/rope_parameters)
+	"qwen2_moe":           qwen2MoeArchitecture,     // Qwen-MoE/Qwen2-MoE (qwen2 + sparse MoE + shared expert)
+	"qwen3_moe":           qwen3MoeArchitecture,     // Qwen3-30B-A3B / Qwen3-Coder-30B-A3B: qwen3's attention (QK-norm, no bias) + a sparse MoE on every layer, NO shared expert
+	"qwen3_vl_moe":        qwen3VLMoeArchitecture,   // Qwen3-VL-30B-A3B: qwen3_moe + qwen3_vl's interleaved m-RoPE; DeepStack images through the dense Qwen3-VL's path
+	"llama":               llamaArchitecture,        // Llama-2/3 dense (single-base RoPE, no QK-norm)
+	"smollm3":             smollm3Architecture,      // SmolLM3-3B: llama dense + per-layer NoPE (no_rope_layers) on every 4th layer, tied embeddings
+	"olmo3":               olmo3Architecture,        // Olmo 3 (7B/32B): NormPostOnly (no pre-norm at all) + whole-vector QK-norm + sliding/full 3:1 + YaRN
+	"olmo_hybrid":         olmoHybridArchitecture,   // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,
 	// input_layernorm/post_attention_layernorm, embed_tokens/lm_head, no biases, no QK-norm. Its only
 	// config departure is rope_scaling type "dynamic", which is exactly identity within the trained

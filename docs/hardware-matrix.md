@@ -11,6 +11,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 
 | Family | CPU | WebGPU | CUDA | Metal |
 |---|---|---|---|---|
+| Aion 1.0 Instruct | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |

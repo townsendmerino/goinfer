@@ -209,6 +209,30 @@
     "parity": "real-oracle 100.0%/0.99295"
   },
   {
+    "name": "aion_instruct",
+    "model_types": [
+      "aion_instruct"
+    ],
+    "display_name": "Aion 1.0 Instruct",
+    "description": "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only",
+    "summary": "Microsoft's Aion 1.0 Instruct, 2.3B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "interleave",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": true,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "cohere",
     "model_types": [
       "cohere"

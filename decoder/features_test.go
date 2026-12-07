@@ -86,12 +86,13 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"mistral": {darch.FeatSlidingWindow},
 	// Ministral 3: no sliding window on the real releases, so the only feature this family needs is the attn-temp query
 	// scale (see FeatAttnTemp's own comment). Otherwise a plain GQA+YaRN model.
-	"mistral3":   {darch.FeatAttnTemp},
-	"ministral3": {darch.FeatAttnTemp},
-	"qwen3":      {darch.FeatQKNorm},
-	"mellum":     {darch.FeatMoE, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
-	"mixtral":    {darch.FeatMoE},
-	"qwen2_moe":  {darch.FeatMoE, darch.FeatMoEGatedShared}, // sigmoid-gated always-on shared expert
+	"mistral3":      {darch.FeatAttnTemp},
+	"ministral3":    {darch.FeatAttnTemp},
+	"qwen3":         {darch.FeatQKNorm},
+	"aion_instruct": {darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
+	"mellum":        {darch.FeatMoE, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
+	"mixtral":       {darch.FeatMoE},
+	"qwen2_moe":     {darch.FeatMoE, darch.FeatMoEGatedShared}, // sigmoid-gated always-on shared expert
 	// qwen3_moe: qwen3's QK-norm attention + a routed MoE FFN with NO shared expert (confirmed
 	// against the real Qwen3-30B-A3B config.json), so unlike qwen2_moe it does NOT need
 	// FeatMoEGatedShared.
@@ -253,10 +254,11 @@ var admissionGolden = map[string][]string{
 	// two beyond already-declared features; olmo_hybrid's FeatDeltaNet+FeatNoPE are also declared on webgpu.
 	// Its full-attention layer uses a plain q projection, not qwen3.5's double-width q-gate
 	// (Architecture.qwen35.AttnGate).
-	"olmo3":       {"cuda", "metal", "webgpu"},
-	"olmo_hybrid": {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
-	"internlm2":   {"cuda", "metal", "webgpu"},
-	"internlm3":   {"cuda", "metal", "webgpu"},
+	"olmo3":         {"cuda", "metal", "webgpu"},
+	"aion_instruct": {"cuda", "metal", "webgpu"},
+	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
+	"internlm2":     {"cuda", "metal", "webgpu"},
+	"internlm3":     {"cuda", "metal", "webgpu"},
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
