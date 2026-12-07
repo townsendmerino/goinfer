@@ -568,11 +568,21 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		nest.TextConfig = nest.Thinker.TextConfig
 	}
 	if len(nest.TextConfig) > 0 {
+		var tcHeader struct {
+			ModelType string `json:"model_type"`
+		}
+		_ = json.Unmarshal(nest.TextConfig, &tcHeader)
 		if err := json.Unmarshal(nest.TextConfig, &c); err != nil {
 			return nil, fmt.Errorf("decoder: parse %s text_config: %w", name, err)
 		}
 		if err := json.Unmarshal(topNullsDropped(b, nest.TextConfig), &c); err != nil {
 			return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
+		}
+		// Mistral Small 4 ships under outer model_type "mistral3" with text_config.model_type "mistral4"
+		// (MLA + routed MoE). Preserve the inner model_type so Resolve declines it rather than routing it
+		// into dense Ministral 3.
+		if c.ModelType == "mistral3" && tcHeader.ModelType != "" && tcHeader.ModelType != "ministral3" && tcHeader.ModelType != "mistral" && tcHeader.ModelType != "mistral3" {
+			c.ModelType = tcHeader.ModelType
 		}
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))

@@ -12,7 +12,7 @@
     "internal/runtime/cpuengine/mla_int8.go",
     "decoder/config/config_deepseek.go"
   ],
-  "deps_hash": "sha256:810c69ec4a5b63fdbe2049ad570ee738472032305c777294c22807dd885f9d4a",
+  "deps_hash": "sha256:17ca954d6cb144c4ddcdb20e733a899bae367154c474851cf4bffb0c0ec2f93f",
   "status": "validated",
   "validated_at": "e3abf6f5a",
   "date": "2026-12-04",
