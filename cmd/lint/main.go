@@ -46,25 +46,47 @@ func main() {
 	}
 	if !*underLock {
 		exe, _ := os.Executable()
-		os.Exit(underSharedLock(filepath.Join(root, "scripts", "timing_lock.py"), exe, os.Args[1:], os.Stdout))
+		tlBin, cleanup, err := buildRepotoolLock(root)
+		if err != nil {
+			fmt.Fprintln(os.Stdout, verdict(inconclusive, "lint: could not build repotool timing-lock ("+err.Error()+"); it does not run unlocked"))
+			os.Exit(2)
+		}
+		rc := underSharedLock(tlBin, exe, os.Args[1:], os.Stdout)
+		cleanup()
+		os.Exit(rc)
 	}
 	os.Exit(printReport(os.Stdout, "lint", checks(root, *bin, only)).exit)
 }
 
-// underSharedLock re-runs lint as exe under `script run --shared` and returns the exit code to leave with. It never falls
-// back to an unlocked run: a missing lock script or executable, or a refusal (the script's 75, when a timed run holds the
-// lock), is an INCONCLUSIVE verdict and exit 2.
-func underSharedLock(script, exe string, argv []string, w io.Writer) int {
-	if _, err := os.Stat(script); err != nil {
-		fmt.Fprintln(w, verdict(inconclusive, "lint: no timing lock script ("+err.Error()+"); it does not run unlocked"))
+func buildRepotoolLock(root string) (string, func(), error) {
+	dir, err := os.MkdirTemp("", "lint-repotool-*")
+	if err != nil {
+		return "", func() {}, err
+	}
+	bin := filepath.Join(dir, "repotool")
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/repotool")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", func() {}, fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return bin, func() { _ = os.RemoveAll(dir) }, nil
+}
+
+// underSharedLock re-runs lint as exe under `tlBin timing-lock run --shared` and returns the exit code to leave with.
+// It never falls back to an unlocked run: a missing lock binary or executable, or a refusal (75, when a timed run holds
+// the lock), is an INCONCLUSIVE verdict and exit 2.
+func underSharedLock(tlBin, exe string, argv []string, w io.Writer) int {
+	if _, err := os.Stat(tlBin); err != nil {
+		fmt.Fprintln(w, verdict(inconclusive, "lint: no timing lock binary ("+err.Error()+"); it does not run unlocked"))
 		return 2
 	}
 	if exe == "" {
 		fmt.Fprintln(w, verdict(inconclusive, "lint: cannot find its own executable to re-run under the timing lock"))
 		return 2
 	}
-	args := append([]string{script, "run", "--shared", "--label", "lint", "--", exe, "-under-timing-lock"}, argv...)
-	cmd := exec.Command("python3", args...)
+	args := append([]string{"timing-lock", "run", "--shared", "--label", "lint", "--", exe, "-under-timing-lock"}, argv...)
+	cmd := exec.Command(tlBin, args...)
 	cmd.Stdout, cmd.Stderr = w, w
 	err := cmd.Run()
 	if err == nil {
@@ -72,7 +94,7 @@ func underSharedLock(script, exe string, argv []string, w io.Writer) int {
 	}
 	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		if ee.ExitCode() == 75 {
-			fmt.Fprintln(w, verdict(inconclusive, "lint: a timed run holds the timing lock (timing_lock.py status names it); wait for it"))
+			fmt.Fprintln(w, verdict(inconclusive, "lint: a timed run holds the timing lock (go run ./cmd/repotool timing-lock status names it); wait for it"))
 			return 2
 		}
 		return ee.ExitCode()

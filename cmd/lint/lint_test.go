@@ -334,11 +334,11 @@ func TestWorkspaceEnv_relativeRoot(t *testing.T) {
 func fakeLockScript(t *testing.T, exit int) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("the fake lock script runs under python3 from a shell path")
+		t.Skip("the fake lock binary runs as a POSIX shell script")
 	}
 	dir := t.TempDir()
-	p := filepath.Join(dir, "timing_lock.py")
-	if err := os.WriteFile(p, []byte("import sys\nsys.exit("+strconv.Itoa(exit)+")\n"), 0o644); err != nil {
+	p := filepath.Join(dir, "repotool")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\nexit "+strconv.Itoa(exit)+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return p
