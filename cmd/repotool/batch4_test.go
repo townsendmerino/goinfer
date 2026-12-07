@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -67,13 +68,10 @@ func cdsRunFake(t *testing.T, events []string, rc int, extra ...string) (int, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	fakeBin := filepath.Join(dir, "fake-gotest")
-	script := fmt.Sprintf("#!/bin/sh\nREPOTOOL_FAKE_GOTEST=1 FAKE_GOTEST_EVENTS=%q FAKE_GOTEST_RC=%d exec %q -test.run=^TestFakeGoTestHelper$\n",
-		evFile, rc, exe)
-	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	args := append(append([]string(nil), extra...), "--", fakeBin)
+	t.Setenv("REPOTOOL_FAKE_GOTEST", "1")
+	t.Setenv("FAKE_GOTEST_EVENTS", evFile)
+	t.Setenv("FAKE_GOTEST_RC", strconv.Itoa(rc))
+	args := append(append([]string(nil), extra...), "--", exe, "-test.run=^TestFakeGoTestHelper$")
 	var buf bytes.Buffer
 	gotRC := runCUDADeviceSuiteWith(args, &buf)
 	return gotRC, buf.String()
