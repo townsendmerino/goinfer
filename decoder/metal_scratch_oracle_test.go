@@ -120,6 +120,21 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 			u32s++
 		}
 	}
+	if q, qOK := m.BackendView().Qwen35(); !qOK || !q.AttnGate {
+		for _, ops := range m.Program().Layers {
+			found := false
+			for _, o := range ops {
+				if o.Kind == program.OpOutGate {
+					f32 += int64(nHhd)
+					found = true
+					break
+				}
+			}
+			if found {
+				break
+			}
+		}
+	}
 	if np, ok := m.BackendView().Nemotron(); ok && np.NormGroups > 0 {
 		nh, hd, ds, ng := np.NHeads, np.HeadDim, np.DState, np.NGroups // the Mamba-2 mixer
 		dInner, gSize := nh*hd, ng*ds
