@@ -42,6 +42,14 @@ func TestProgramShape_matchesTheAccessors(t *testing.T) {
 			t.Errorf("%s: unexpected load failure: %v", name, err)
 			continue
 		}
+		if shapeTestNotResidentShape[name] {
+			if _, err := program.ShapeOf(m.Program()); err == nil {
+				t.Errorf("%s: ShapeOf succeeded, want a decline (non-pre-norm placement on a recurrent layer)", name)
+			}
+			m.Close()
+			skipped++
+			continue
+		}
 		base := programShapeDiffs(m)
 		if len(base) > 0 {
 			t.Errorf("%s: %v", name, base)
@@ -178,6 +186,12 @@ func shapeTestTooBig(dir string) bool {
 var shapeTestNotDecoders = map[string]bool{
 	"embeddinggemma2-tiny": true, "gemma4-audio-tiny": true, "gemma4-vision-tiny": true, "glm-ocr-vision-tiny": true,
 	"qwen3vl-vision-tiny": true, "siglip-tiny": true, "whisper-tiny-rand": true, "whisper-tiny-ts": true,
+}
+
+// shapeTestNotResidentShape are decoder fixtures whose layer placement ShapeOf intentionally declines because resident encoders
+// apply non-pre-norm placements to attention layers only (e.g. lfm3's sandwich norm on short-conv layers).
+var shapeTestNotResidentShape = map[string]bool{
+	"lfm3-tiny": true,
 }
 
 // sublayersAccept reports whether program.SublayersOf and program.CheckSublayerClaims accept every layer of p, as Metal's walker

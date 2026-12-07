@@ -75,6 +75,8 @@ var Registry = map[string]Adapter{
 	"granite":          graniteDenseArchitecture,  // Granite 4.2 (3B/8B/30B) dense: llama skeleton + Granite's four scalar multipliers
 	"lfm2":             lfm2Architecture,          // LFM2 / LFM2.5: gated short-conv + GQA hybrid (layer_types), tied head, per-head RMSNorm QK-norm
 	"lfm2_vl":          lfm2Architecture,          // LFM2-VL / LFM2.5-VL: the lfm2 decoder of an Lfm2VlForConditionalGeneration, text_config extracted; its SigLIP2 tower is multimodal/aikit's
+	"lfm3":             lfm3Architecture,          // LFM3: tri-hybrid (gated short-conv + sliding GQA + full GQA), head-wise sigmoid attn gate, zero-tail partial RoPE, sandwich norms
+	"lfm3_vl":          lfm3Architecture,          // LFM3-VL: the lfm3 text decoder extracted from Lfm3VlForConditionalGeneration
 	"nemotron_h":       NemotronHArchitecture,     // Nemotron-H: single-op-per-block hybrid (mamba | NoPE-attention | relu² MLP)
 	"deepseek_v2":      deepseekArchitecture,      // DeepSeek-V2 (MLA + DeepSeekMoE; softmax routing, V2-Lite has no q-LoRA)
 	"deepseek_v3":      deepseekArchitecture,      // DeepSeek-V3 (MLA + DeepSeekMoE; sigmoid + e_score_correction_bias group-limited routing)

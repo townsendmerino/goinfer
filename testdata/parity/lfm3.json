@@ -1,0 +1,24 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "internal/runtime/families/arch_lfm3.go",
+    "decoder/config/config_lfm2.go",
+    "decoder/lfm3_test.go"
+  ],
+  "deps_hash": "sha256:993b70a75035b2eb9b37dfcc50a2531c5c9af515ef055f006f49fafc97b1b6e6",
+  "status": "experimental",
+  "validated_at": "be40af4e3",
+  "date": "2026-12-07",
+  "reference": "HF f32 (lfm3-tiny seeded fixture, LiquidAI/LFM3-1.7B modeling_lfm3.py, transformers 5.16.1)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.00000,
+    "cosine_mean": 1.00000
+  }
+}

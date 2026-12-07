@@ -140,7 +140,9 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// LFM2/LFM2.5: FeatShortConv is what keeps this CPU-only. Strip it and the profile is
 	// {FeatQKNorm} — which every resident backend implements, so all three would admit a
 	// family none of them can run. Same shape as laguna's FeatAttnOutputGateSoftplus above.
-	"lfm2": {darch.FeatQKNorm, darch.FeatShortConv},
+	"lfm2":    {darch.FeatQKNorm, darch.FeatShortConv},
+	"lfm3":    {darch.FeatAttnOutputGateSigmoid, darch.FeatPartialRotary, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatShortConv, darch.FeatSlidingWindow},
+	"lfm3_vl": {darch.FeatAttnOutputGateSigmoid, darch.FeatPartialRotary, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatShortConv, darch.FeatSlidingWindow},
 	// inkling2_loop: attention-residual blocks, relative-bias attention with short convolutions, SITU MoE, a final softcap and
 	// sliding layers. FeatInkling2 keeps non-table backends from reading it as plain attention+MoE; table backends admit via OpInkling2.
 	"inkling2_loop":    {darch.FeatFinalLogitSoftcap, darch.FeatInkling2, darch.FeatMoE, darch.FeatSlidingWindow},
@@ -231,6 +233,8 @@ var admissionGolden = map[string][]string{
 	"lfm2":          {},
 	"inkling2_loop": {"cuda", "metal"}, // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":       {},                // the same lfm2 decoder
+	"lfm3":          {},                // CPU-only: FeatShortConv + FeatAttnOutputGateSigmoid
+	"lfm3_vl":       {},                // the same lfm3 decoder
 	"gpt2":          {"metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
