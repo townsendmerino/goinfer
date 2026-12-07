@@ -117,7 +117,7 @@ func (r *cudaResident) loadShortConvKernels(p *shortConvParams, needHeadGate, ne
 	}
 	if needGeluErf {
 		name := "glu_quant_erf"
-		if r.actGroup == 32 {
+		if r.actG32 {
 			name = "glu_quant_g32_erf"
 		}
 		if r.fSw, err = r.dev.NewComputePipeline(mod, name); err != nil {
