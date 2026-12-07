@@ -104,8 +104,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }

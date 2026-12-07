@@ -39,11 +39,11 @@ on:
       - 'docs/integrations/**'
       - 'docs/quantization.md'
       - 'docs/giw-bundles.md'
-      - 'scripts/site_release_data.py'
+      - 'cmd/repotool/**'
       - 'docs/book-search/**'
-      - 'scripts/build_search_index.py'
+      - 'cmd/repotool/**'
       - 'scripts/build_book_src.sh'
-      - 'scripts/book_pager.py'
+      - 'cmd/repotool/**'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
@@ -63,11 +63,11 @@ on:
       - 'docs/integrations/**'
       - 'docs/quantization.md'
       - 'docs/giw-bundles.md'
-      - 'scripts/site_release_data.py'
+      - 'cmd/repotool/**'
       - 'docs/book-search/**'
-      - 'scripts/build_search_index.py'
+      - 'cmd/repotool/**'
       - 'scripts/build_book_src.sh'
-      - 'scripts/book_pager.py'
+      - 'cmd/repotool/**'
       - '.github/workflows/site.yml'
   workflow_run:
     workflows: ["release assets"]
@@ -138,7 +138,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.workflow_run.head_branch || 'latest' }}
-        run: python3 scripts/site_release_data.py "$RELEASE_TAG" apps/site/data/release.json
+        run: go run ./cmd/repotool site-release-data "$RELEASE_TAG" apps/site/data/release.json
       # The build runs the claims check, the writeup figure check and the output check.
       - name: build (every gate)
         working-directory: apps/site

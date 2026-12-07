@@ -1,0 +1,41 @@
+// Command repotool consolidates goinfer's repository CI, book, changelog, and
+// site-build utilities in pure Go.
+package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	sub := os.Args[1]
+	args := os.Args[2:]
+	var code int
+	switch sub {
+	case "book-link-lint":
+		code = runBookLinkLint(args)
+	case "book-pager":
+		code = runBookPager(args)
+	case "build-search-index":
+		code = runBuildSearchIndex(args)
+	case "changelog":
+		code = runChangelog(args)
+	case "ci-test-summary":
+		code = runCITestSummary(args)
+	case "site-release-data":
+		code = runSiteReleaseData(args)
+	default:
+		fmt.Fprintf(os.Stderr, "repotool: unknown subcommand %q\n", sub)
+		usage()
+		code = 2
+	}
+	os.Exit(code)
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-test-summary|site-release-data> [args...]")
+}

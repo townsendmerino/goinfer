@@ -289,7 +289,7 @@ jobs:
       # Fails on a vacuous scan too — a link checker that matches nothing looks exactly
       # like one that found nothing wrong.
       - name: book link lint
-        run: python3 scripts/book_link_lint.py
+        run: go run ./cmd/repotool book-link-lint
 
       # The night queue's runner (scripts/night.py): a job file dropped or re-added while the runner holds its pick must
       # be skipped and logged, not crash the runner with the rest of the queue unrun. Stdlib unittest, under a second.
@@ -355,8 +355,8 @@ jobs:
         run: python3 -B scripts/test_task_docs.py
       - name: queue and task-doc readers (notes checkout or docs/)
         run: python3 -B scripts/test_notes_readers.py
-      - name: CHANGELOG fragments (scripts/changelog.py)
-        run: python3 -B scripts/test_changelog.py && python3 -B scripts/changelog.py render > /dev/null
+      - name: CHANGELOG fragments (cmd/repotool changelog)
+        run: go run ./cmd/repotool changelog render > /dev/null
 
       # The night job cuda-device-suite judges `go test -json` of the CUDA module run with a device: a failed test, a failed package and a
       # skip that says "no device" are red, whatever go test's exit status. Fed fake streams, with a plant that treats skips as passes.
@@ -372,7 +372,6 @@ jobs:
           python3 -B scripts/test_cuda_device_suite_queue.py
           python3 -B scripts/test_gate_gpu_weekly_queue.py
           python3 -B scripts/test_device_suite_heartbeat.py
-          python3 -B scripts/test_ci_test_summary.py
           python3 -B scripts/test_ci_skip_count.py
           python3 -B scripts/test_ci_fail_summary.py
           python3 -B scripts/test_metal_device_suite.py
@@ -512,8 +511,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
@@ -538,8 +537,8 @@ jobs:
       - name: test summary (decoder census)
         if: always() && steps.census.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test-census.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test-census.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test-census.json | head -300
             exit 1
           }
@@ -586,8 +585,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
@@ -647,8 +646,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
@@ -660,8 +659,8 @@ jobs:
       - name: test summary (sampling tail)
         if: always() && steps.sampling_tail.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test-tail.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test-tail.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test-tail.json | head -300
             exit 1
           }
@@ -703,8 +702,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
@@ -729,8 +728,8 @@ jobs:
       - name: test summary (decoder census)
         if: always() && steps.census.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test-census.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test-census.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test-census.json | head -300
             exit 1
           }
@@ -765,8 +764,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
@@ -808,8 +807,8 @@ jobs:
       - name: test summary
         if: always() && steps.test.outcome != 'skipped'
         run: |
-          python3 scripts/ci_test_summary.py test.json --top 40 || {
-            echo "::error::ci_test_summary.py failed; raw build/fail events follow"
+          go run ./cmd/repotool ci-test-summary test.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
