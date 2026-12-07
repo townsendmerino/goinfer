@@ -27,7 +27,7 @@ type shortConvLayer struct {
 	inW, inS   Buffer // [3*convDim, H] per-row int8
 	outW, outS Buffer // [H, convDim] per-row int8
 	convW      Buffer // [convDim, K] f32 depthwise taps
-	win        Buffer // [(K-1)*convDim] f32 rolling window, oldest first (mem.LineState)
+	win        Buffer // rolling conv window of depth convK-1 (oldest first, mem.LineState)
 }
 
 func buildShortConv(m residentModel) (*shortConvParams, error) {

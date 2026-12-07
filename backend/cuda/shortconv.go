@@ -24,7 +24,7 @@ type hostShortConv struct {
 type cudaShortConv struct {
 	in, out cudaWQ
 	convW   Buffer
-	win     Buffer // [(K-1)*convDim] f32 rolling window, oldest first (mem.LineState)
+	win     Buffer // rolling conv window of depth convK-1 (oldest first, mem.LineState)
 }
 
 type shortConvState struct {
