@@ -1278,7 +1278,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/vision` | `internal/vision/imgproc` |  |
 | `internal/wrappedupload` | `decoder` |  |
 | `multimodal` | `internal/audio`, `internal/vision`, `internal/vision/imgproc`, `tokenizer` |  |
-| `pull` | `internal/runtime/diskfree` | `decoder`, `tokenizer` |
+| `pull` | `internal/runtime/diskfree` | `decoder`, `internal/runtime/sidecar`, `tokenizer` |
 | `server` | `internal/app/inproc`, `internal/app/serveapp` |  |
 
 ### The protected separations

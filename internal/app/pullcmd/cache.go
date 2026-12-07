@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/townsendmerino/goinfer/pull"
 )
@@ -18,7 +20,7 @@ func RunCache(args []string, giwVersion int) int {
 	}
 	if len(args) > 0 {
 		fmt.Fprintf(os.Stderr, "usage: %[1]s cache   (lists the pull cache; takes no arguments)\n"+
-			"       %[1]s cache prune-sidecars [-apply] [-dir <models dir>]   (stale .giw sidecar versions)\n", self())
+			"       %[1]s cache prune-sidecars [-apply] [-dir <models dir>]   (stale .giw sidecar versions and the files beside them)\n", self())
 		return 2
 	}
 	root, err := pull.CacheRoot()
@@ -68,9 +70,11 @@ const pruneUsage = `%[1]s cache prune-sidecars — reclaim .giw sidecars in a fo
 
 A load transcodes a model once into a .giw sidecar beside it, named with the format version (".v%[2]d.giw" for this
 build). A sidecar in an older format is never opened again, and stays on disk until removed. This lists them (a dry run)
-and, with -apply, deletes them and their .verified markers. It never touches this build's version or a newer one, a
-legacy unversioned name, or a transcode in progress. By default it looks in the pull cache; -dir looks under another
-directory instead (sidecars sit beside their source model).
+and, with -apply, deletes them. Each goes with the files a build writes beside it under its name (.verified,
+.lora.json, .lora.json.tmp, .wscales, and a copy a publish moved aside, .replaced-*), and those files are listed and
+deleted too where their old-format sidecar is already gone. It never touches this build's version or a newer one, a
+legacy unversioned name, a transcode in progress, or the files beside any of them. By default it looks in the pull
+cache; -dir looks under another directory instead (sidecars sit beside their source model).
 `
 
 // runPruneSidecars is `cache prune-sidecars`: a dry run by default, -apply to delete.
@@ -114,43 +118,71 @@ func runPruneSidecars(args []string, giwVersion int) int {
 		return exitIncomplete(incomplete)
 	}
 	var removed []pull.StaleSidecar
-	failed := 0
+	sidecars, files, gone, failed := 0, 0, 0, 0
 	for _, s := range stale {
+		files += len(s.Companions)
+		if !s.Absent {
+			sidecars++
+			files++
+		}
+		if !*apply {
+			fmt.Print(staleLines(s, ""))
+			continue
+		}
+		paths, err := pull.RemoveStaleSidecar(root, s, giwVersion)
+		if len(paths) > 0 {
+			did := s
+			did.Companions = slices.DeleteFunc(slices.Clone(s.Companions), func(c pull.Companion) bool { return !slices.Contains(paths, c.Path) })
+			did.Absent = !slices.Contains(paths, s.Path)
+			removed = append(removed, did)
+			gone += len(paths)
+			fmt.Print(staleLines(did, "removed "))
+		}
+		if err != nil {
+			for line := range strings.SplitSeq(err.Error(), "\n") { // one line per path (errors.Join)
+				fmt.Printf("  FAILED  %s\n", line)
+				failed++
+			}
+		}
+	}
+	unit := fmt.Sprintf("%d stale sidecar(s)", sidecars)
+	if n := files - sidecars; n > 0 {
+		unit += fmt.Sprintf(" and %d companion file(s)", n)
+	}
+	switch {
+	case !*apply:
+		fmt.Printf("\n%s, %s to reclaim (this build reads v%d). Re-run with -apply to delete them.%s\n",
+			unit, pull.HumanBytes(pull.Reclaimed(stale, stale)), giwVersion, incomplete)
+		return exitIncomplete(incomplete)
+	case failed > 0:
+		fmt.Printf("\n%d of %d file(s) removed, %s reclaimed; %d failed.%s\n",
+			gone, files, pull.HumanBytes(pull.Reclaimed(stale, removed)), failed, incomplete)
+		return 1
+	default:
+		fmt.Printf("\n%s removed, %s reclaimed.%s\n", unit, pull.HumanBytes(pull.Reclaimed(stale, removed)), incomplete)
+		return exitIncomplete(incomplete)
+	}
+}
+
+// staleLines is s's lines in the listing: the sidecar (or, when Absent, the name its companions are under) and then each
+// companion, with verb ("removed ") before the version when they were removed.
+func staleLines(s pull.StaleSidecar, verb string) string {
+	var b strings.Builder
+	switch {
+	case s.Absent:
+		fmt.Fprintf(&b, "  %sv%d  %10s  %s  (already gone: its companion files only)\n", verb, s.Version, "-", s.Path)
+	default:
 		note := ""
 		if s.SharedWith != "" {
 			note = fmt.Sprintf("  (the same file as %s: frees nothing)", s.SharedWith)
 		}
-		if !*apply {
-			fmt.Printf("  v%d  %10s  %s%s\n", s.Version, pull.HumanBytes(s.Bytes), s.Path, note)
-			continue
-		}
-		gone, err := pull.RemoveStaleSidecar(root, s, giwVersion)
-		if len(gone) > 0 { // the sidecar itself is gone, whatever happened to its marker
-			removed = append(removed, s)
-			fmt.Printf("  removed v%d  %10s  %s%s\n", s.Version, pull.HumanBytes(s.Bytes), s.Path, note)
-		}
-		if err != nil {
-			if len(gone) > 0 {
-				fmt.Printf("  FAILED  marker not removed: %v\n", err)
-			} else {
-				fmt.Printf("  FAILED  %s: %v\n", s.Path, err)
-			}
-			failed++
-		}
+		fmt.Fprintf(&b, "  %sv%d  %10s  %s%s\n", verb, s.Version, pull.HumanBytes(s.Bytes), s.Path, note)
 	}
-	switch {
-	case !*apply:
-		fmt.Printf("\n%d stale sidecar(s), %s to reclaim (this build reads v%d). Re-run with -apply to delete them.%s\n",
-			len(stale), pull.HumanBytes(pull.Reclaimed(stale, stale)), giwVersion, incomplete)
-		return exitIncomplete(incomplete)
-	case failed > 0:
-		fmt.Printf("\n%d of %d sidecar(s) removed, %s reclaimed; %d failed.%s\n",
-			len(removed), len(stale), pull.HumanBytes(pull.Reclaimed(stale, removed)), failed, incomplete)
-		return 1
-	default:
-		fmt.Printf("\n%d stale sidecar(s) removed, %s reclaimed.%s\n", len(removed), pull.HumanBytes(pull.Reclaimed(stale, removed)), incomplete)
-		return exitIncomplete(incomplete)
+	pad := strings.Repeat(" ", len(verb))
+	for _, c := range s.Companions {
+		fmt.Fprintf(&b, "  %s  +  %10s  %s\n", pad, pull.HumanBytes(c.Bytes), c.Path)
 	}
+	return b.String()
 }
 
 // exitIncomplete is 1 when the listing was incomplete (a non-empty note), else 0.
