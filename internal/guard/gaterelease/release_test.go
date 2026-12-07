@@ -299,11 +299,12 @@ func TestRowGofmtAndLint(t *testing.T) {
 	if r := rowGofmt(e); r.State != "OWED" || r.Detail[0] != "backend/cuda/x.go" {
 		t.Errorf("gofmt: %+v", r)
 	}
-	e.run = fakeRun(map[string]string{"python3": "red"}, map[string]error{"python3": fmt.Errorf("exit 1")})
+	lint := strings.Join(lintCommand, " ")
+	e.run = fakeRun(map[string]string{lint: "red"}, map[string]error{lint: fmt.Errorf("exit 1")})
 	if r := rowLint(e); r.State != "OWED" {
 		t.Errorf("a red lint: %+v", r)
 	}
-	e.run = fakeRun(map[string]string{"python3": "green"}, nil)
+	e.run = fakeRun(map[string]string{lint: "green"}, nil)
 	if r := rowLint(e); r.State != "done" {
 		t.Errorf("a green lint: %+v", r)
 	}
@@ -371,5 +372,37 @@ func TestParity_pendingOutlivingRelease(t *testing.T) {
 	}
 	if _, _, _, err := PendingOutlivingRelease(map[string]string{"TestUndated": "added some time"}, cl, "v0.18.0"); err == nil {
 		t.Error("an undated pending entry must be an error: it cannot be placed against a release")
+	}
+}
+
+// TestReleaseRows_runPathsAreInTheTree: a command a row runs names only paths this tree holds. An argument is read as a
+// path when it is under scripts/ or starts with "./"; the citation lint's must be among the commands seen.
+func TestReleaseRows_runPathsAreInTheTree(t *testing.T) {
+	root := testpath.Root(t)
+	var ran [][]string // each is the directory, the program and its arguments
+	e := &relEnv{tag: "v9.9.9", prev: "v9.9.8", offline: true}
+	e.look = func(kind string, args ...string) (string, error) {
+		if kind == "run" {
+			ran = append(ran, args)
+		}
+		return "", fmt.Errorf("unanswered")
+	}
+	for _, row := range ReleaseRows {
+		row(e)
+	}
+	sawLint := false
+	for _, c := range ran {
+		sawLint = sawLint || slices.Equal(c[1:], lintCommand)
+		for _, a := range c[2:] {
+			if !strings.HasPrefix(a, "scripts/") && !strings.HasPrefix(a, "./") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(root, c[0], a)); err != nil {
+				t.Errorf("a row runs %q, and %q is not in the tree: %v", strings.Join(c[1:], " "), a, err)
+			}
+		}
+	}
+	if !sawLint {
+		t.Errorf("no row ran the citation lint (%q): the rows ran %v", strings.Join(lintCommand, " "), ran)
 	}
 }
