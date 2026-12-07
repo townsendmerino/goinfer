@@ -14,6 +14,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 ## gated-linear hybrid (Gated DeltaNet)
 
+> **Olmicro** — Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
+
 > **Olmo Hybrid** — Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all
 
 > **Qwen3-Next** — Qwen3-Next 80B-A3B: same DeltaNet/softmax/MoE hybrid shape as Qwen3.5, computed (not stated) layer pattern
@@ -26,6 +28,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Olmicro | `olmicro` | dense | none | yes | none | RMSNorm, sandwich | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Olmo Hybrid | `olmo_hybrid` | dense | none | yes | none | RMSNorm, post-only | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Qwen3-Next | `qwen3_next` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | real-oracle 100.0%/0.98931 |
 | Qwen3.5-MoE | `qwen3_5_moe`, `qwen3_5_moe_text` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 77.5%/0.99069 |
@@ -80,6 +83,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 > **InternLM2** — InternLM2 dense — llama math, renamed tensors + grouped fused wqkv
 
 > **LFM2.5** — Liquid AI LFM2/LFM2.5 hybrid: a gated short convolution on most layers, GQA + QK-norm on the rest (CPU-only — no backend implements FeatShortConv)
+
+> **LFM3** — Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)
 
 > **Laguna** — poolside Laguna XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + softplus attention output gating + per-layer query heads
 
@@ -139,7 +144,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Granite 4.2 | `granite` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Inkling 2 Mini | `inkling2_loop` | sparse, no-shared | interleave | no | none | RMSNorm, pre-norm | SITU (gated) | no | GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | InternLM2 | `internlm2` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
-| LFM2.5 | `lfm2`, `lfm2_vl` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text (+ vision tower) | no | full-oracle 100.0%/1.00000 |
+| LFM2.5 | `lfm2`, `lfm2_vl` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
+| LFM3 | `lfm3`, `lfm3_vl` | dense | interleave | yes | partial | RMSNorm, sandwich | SwiGLU | yes | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Laguna | `laguna` | sparse +shared | interleave | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | real-oracle 100.0%/0.99390 |
 | Llama | `internlm3`, `llama` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF, GPTQ, AWQ | text | yes | full-oracle 100.0%/1.00000 |
 | Llama 4 | `llama4_text` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | experimental: tiny-oracle 100.0%/1.00000 +coherent |

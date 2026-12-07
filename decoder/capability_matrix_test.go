@@ -206,6 +206,15 @@ func representativeConfig(modelType string) *Config {
 			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
 			RopeParameters: json.RawMessage(`{"rope_theta":null}`),
 		}
+	case "olmicro":
+		return &Config{
+			ModelType: "olmicro", VocabSize: 128, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 16, IntermediateDim: 128, RMSNormEps: 1e-6, EmbeddingNormEps: 1e-6,
+			EmbedScale: 8, HiddenAct: "silu", UseAttentionGate: true, UseHeadQKNorm: true,
+			LayerTypes:          []string{"linear_attention", "linear_attention", "linear_attention", "full_attention"},
+			LinearConvKernelDim: 4, LinearKeyHeadDim: 8, LinearValueHeadDim: 16,
+			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
+		}
 	case "smollm3":
 		// SmolLM3-3B: llama dense + per-layer NoPE (no_rope_layers). NumLayers=4 with the
 		// interval default (4) gives no_rope_layers=[1,1,1,0] -- exactly the real release's own
@@ -452,6 +461,16 @@ func representativeConfig(modelType string) *Config {
 			HiddenAct:           "silu",
 			AttentionMultiplier: 0.5,
 		}
+	case "lfm3", "lfm3_vl":
+		return &Config{
+			ModelType: "lfm3", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, NormEps: 1e-5,
+			ConvLCache: 7, ConvDim: 64, ConvBias: false, UseSandwichNorm: true,
+			SlidingWindow: 4,
+			LayerTypes:    []string{"conv", "full_attention", "conv", "sliding_attention"},
+			RopeParameters: json.RawMessage(`{"full_attention":{"rope_type":"default","rope_theta":1000000,"partial_rotary_factor":0.5},` +
+				`"sliding_attention":{"rope_type":"default","rope_theta":10000}}`),
+		}
 	case "lfm2", "lfm2_vl":
 		// LFM2/LFM2.5 (and LFM2-VL's text_config, S10): a conv/attention hybrid whose per-layer kind rides on LayerTypes.
 		// 4 layers with both kinds present so the conv path and the attention path are each
@@ -606,6 +625,7 @@ var familyDocs = map[string]familyDoc{
 	"olmo3":               {"Olmo 3", "Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only", "safetensors", "text"},
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
+	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
 	// "Llama: llama, internlm3" rather than open a second row that competes for the same
@@ -647,6 +667,8 @@ var familyDocs = map[string]familyDoc{
 	"gpt_oss":          {"gpt-oss", "OpenAI gpt-oss 20b/120b sparse MoE: per-head attention sinks + clamped interleaved-SwiGLU + alternating sliding/full + YaRN (MXFP4 experts; GPU-resident on BOTH Metal and CUDA since 2026-08-31 — the CUDA half validated on the real 20B, resident on an 8 GB card via --moe-cache-experts)", "safetensors, GGUF", "text"},
 	"lfm2":             {"LFM2.5", "Liquid AI LFM2/LFM2.5 hybrid: a gated short convolution on most layers, GQA + QK-norm on the rest (CPU-only — no backend implements FeatShortConv)", "safetensors", "text (+ vision tower)"},
 	"lfm2_vl":          {"LFM2.5", "Liquid AI LFM2/LFM2.5 hybrid: a gated short convolution on most layers, GQA + QK-norm on the rest (CPU-only — no backend implements FeatShortConv)", "safetensors", "text (+ vision tower)"},
+	"lfm3":             {"LFM3", "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)", "safetensors", "text"},
+	"lfm3_vl":          {"LFM3", "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)", "safetensors", "text"},
 }
 
 // siteDoc is what goinfer.dev's model pages say about a family in plain words. Keyed by
@@ -664,6 +686,7 @@ var siteTasks = map[string]bool{"chat": true, "code": true, "vision": true, "aud
 
 var siteDocs = map[string]siteDoc{
 	"olmo_hybrid":      {"Ai2's 7B hybrid: mostly linear-attention layers, a few full-attention ones, no position encoding at all.", []string{"chat"}},
+	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
 	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},
 	"qwen3_5_moe":      {"Qwen3.5 and 3.6 mixture-of-experts on hybrid attention.", []string{"chat"}},
@@ -683,6 +706,7 @@ var siteDocs = map[string]siteDoc{
 	"granite":          {"IBM's Granite 4.2 dense, 3B to 30B.", []string{"chat"}},
 	"internlm2":        {"Shanghai AI Lab's InternLM2.", []string{"chat"}},
 	"lfm2":             {"Liquid AI's LFM2 and LFM2.5: short convolutions mixed with attention. LFM2.5-VL reads images (SigLIP2 tower).", []string{"chat", "vision"}},
+	"lfm3":             {"Liquid AI's LFM3 (1.7B): short convolutions mixed with sliding and full attention, text only on the CPU.", []string{"chat"}},
 	"laguna":           {"poolside's Laguna coding models.", []string{"code"}},
 	"flint":            {"Cognichip's Flint 36B mixture-of-experts (about 3B active per token), built for chip design and RTL/Verilog.", []string{"chat", "code"}},
 	"inkling2_loop":    {"Thinking Machines' Inkling-2-Mini, a looped mixture-of-experts (24 layers, 48 layer visits a token), text only, on the CPU.", []string{"chat", "code"}},

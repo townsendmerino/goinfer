@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
 
@@ -66,6 +67,9 @@ func (r *resident) loadEmbedRow(id, pos int) {
 		for i := range dst {
 			dst[i] *= r.embedScale
 		}
+	}
+	if len(r.embedNorm) > 0 {
+		normact.RMS(dst, r.embedNorm, 1, len(dst), r.embedNormEps, false)
 	}
 	r.applyInkling2EmbedNorm(dst)
 	r.addLearnedPos(pos)

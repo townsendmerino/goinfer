@@ -99,6 +99,8 @@ func Buffers(op Op, s LayerShape) []Buf {
 		return rows(nil, "q", q, "k", kvw, "v", kvw)
 	case OpAttention:
 		return rows(kv(op.Attn.Window), "ctx", q)
+	case OpOutGate:
+		return rows(nil, "attn-gate", q)
 	case OpGatedAttn:
 		return rows(kv(op.Gated.Attn.Window), "q-gate", 2*q, "q", q, "k", kvw, "v", kvw, "attn-gate", q, "ctx", q)
 	case OpGemma4Attn:
@@ -176,7 +178,8 @@ func Buffers(op Op, s LayerShape) []Buf {
 		win := (k.ConvKernel - 1) * k.Heads * k.HeadDim
 		return []Buf{state("window-q", win, false), state("window-k", win, false), state("window-v", win, false), state("state", k.Heads*k.HeadDim*k.HeadDim, false)}
 	case OpShortConv:
-		return []Buf{state("window", (s.ShortConv.LCache-1)*s.ShortConv.Dim, false)}
+		d := s.ShortConv.Dim
+		return rows([]Buf{state("window", (s.ShortConv.LCache-1)*d, false)}, "sc-proj", 3*d, "sc-y", d)
 	}
 	return nil
 }

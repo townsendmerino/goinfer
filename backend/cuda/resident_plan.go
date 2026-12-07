@@ -38,7 +38,7 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 		return decline(fmt.Errorf("layer %d: the %v mixer is not built on CUDA", l, x))
 	}
 	switch hl.mixer {
-	case decoder.MixerAttention, decoder.MixerDeltaNet, decoder.MixerMLA:
+	case decoder.MixerAttention, decoder.MixerDeltaNet, decoder.MixerShortConv, decoder.MixerMLA:
 	case decoder.MixerMamba, decoder.MixerNone:
 		if mambaP == nil {
 			return decline(fmt.Errorf("layer %d: the %v mixer is built on CUDA for Nemotron-H only", l, hl.mixer))
@@ -124,6 +124,15 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 			return decline(e)
 		}
 		hl.mamba = hm // packed above; nothing to pack through proj
+	case hl.mixer == decoder.MixerShortConv:
+		if s.sconvP == nil {
+			return decline(fmt.Errorf("layer %d is short-conv without LFM2 geometry", l))
+		}
+		hs, e := packShortConvLayer(m, l, H, s.sconvP)
+		if e != nil {
+			return decline(e)
+		}
+		hl.sconv = hs
 	case hl.mixer == decoder.MixerNone:
 		// A feed-forward-only block: the non-gated up and down projections (relu² between them). lw.GateProj is empty by design.
 		proj = []projEnt{{&hl.u, &lw.UpProj}, {&hl.d, &lw.DownProj}}
@@ -195,6 +204,9 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 			if !bv.Layer(l).VFromK() { // K=V (attention_k_eq_v) global layers carry NO v_proj — V=v_norm(k)
 				proj = append(proj, projEnt{&hl.v, &lw.VProj})
 			}
+		}
+		if lw.GProj.Rows() > 0 {
+			proj = append(proj, projEnt{&hl.attnGate, &lw.GProj})
 		}
 	}
 	if hl.g4moe {
@@ -394,20 +406,26 @@ func (s *buildState) planLayerNorms(l int, hl *hlayer, lw *darch.LayerWeights) e
 	if mambaP != nil {
 		// Nemotron-H's attention is NoPE: an all-zero table makes rope_kv the identity rotation (cos 0 = 1, sin 0 = 0), as WebGPU's zeroed invFreq does.
 		hl.invFreq = make([]float32, bv.Layer(l).RotaryDim()/2)
-	} else if hl.mixer != decoder.MixerDeltaNet {
+	} else if hl.mixer != decoder.MixerDeltaNet && hl.mixer != decoder.MixerShortConv {
 		hl.invFreq = bv.Layer(l).RopeInvFreq() // Gemma 4: real per-layer table, not the generic one
 	}
 	// Per-layer window: only LOCAL layers are windowed; global layers stay full causal.
 	if bv.Layer(l).IsLocal() {
 		hl.window = int32(bv.SlidingWindow())
 	}
-	if hl.mixer == decoder.MixerDeltaNet {
-		// A DeltaNet layer has no attention geometry, QK-norm or rope table, which the checks below read; its own shapes are
-		// validated at upload, where the state buffers are sized from dnetParams. postOnly is a model-level flag, but a DeltaNet
-		// layer reaches NormPre2 through NormPlacementLinear: it needs real preNorm/postNorm (checked here) and has no
-		// PostAttnNorm/PostMLPNorm tensors, so that pair is never populated for it.
+	if hl.mixer == decoder.MixerDeltaNet || hl.mixer == decoder.MixerShortConv {
+		// A DeltaNet or short-conv layer has no attention geometry, QK-norm or rope table, which the checks below read; its own shapes are
+		// validated at upload, where the state buffers are sized. postOnly is a model-level flag, but a DeltaNet
+		// layer reaches NormPre2 through NormPlacementLinear (Olmo Hybrid) or NormSandwich4 (Olmicro); short-conv uses NormPre2 (LFM2) or NormSandwich4 (LFM3).
 		if len(hl.preNorm) == 0 || len(hl.postNorm) == 0 {
 			return decline(fmt.Errorf("layer %d missing pre/pre-MLP norm", l))
+		}
+		if s.sandwich {
+			hl.postAttnNorm, hl.postMLPNorm = lw.PostAttnNorm, lw.PostMLPNorm
+			if len(hl.postAttnNorm) != H || len(hl.postMLPNorm) != H {
+				return decline(fmt.Errorf("layer %d: recurrent sandwich norms PostAttnNorm/PostMLPNorm are not len==hidden(%d) (got %d/%d)",
+					l, H, len(hl.postAttnNorm), len(hl.postMLPNorm)))
+			}
 		}
 		return nil
 	}

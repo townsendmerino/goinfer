@@ -322,7 +322,7 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 	if w.Embed, err = embedTable(mp(s.Embed), cfg.VocabSize); err != nil {
 		return nil, err
 	}
-	if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
+	if err := loadModelNorms(st, mp, s, hd, w, arch); err != nil {
 		return nil, err
 	}
 	// LM head: a separate tensor when the family or checkpoint is untied, else the tied embedding serves as the head.
@@ -395,4 +395,18 @@ func mergeLoRAMat(lora LoRAMerger, name string, data []float32, fresh bool, out,
 		return nil, err
 	}
 	return data, nil
+}
+
+// loadModelNorms loads the model-level final norm and optional post-scale embedding norm.
+func loadModelNorms(st *safetensors.SafetensorsFile, mp func(string) string, s *archparts.TensorSchema, hd int, w *darch.Weights, arch *darch.Architecture) error {
+	var err error
+	if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
+		return err
+	}
+	if s.EmbedNorm != "" {
+		if arch.EmbedNorm, err = st.TensorF32(mp(s.EmbedNorm), hd); err != nil {
+			return err
+		}
+	}
+	return nil
 }

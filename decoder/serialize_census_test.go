@@ -95,6 +95,7 @@ var censusList = []string{
 	// olmo_hybrid-tiny: mixed NormPlacement per layer kind on top of the DeltaNet state qwen35-tiny already round-trips;
 	// listed per the census's own default.
 	"../testdata/olmo_hybrid-tiny",
+	"testdata/olmicro-tiny",
 	// bailing_hybrid-tiny: a third hybrid-cache shape (KDA's per-head conv-window triple + matrix state, alongside MLA's
 	// latent cache on the same family's other layers); listed per the census's own default.
 	"../testdata/bailing_hybrid-tiny",
@@ -116,6 +117,8 @@ var censusList = []string{
 	"testdata/qwen4-moe-tiny",
 	// aion-instruct-tiny: pre-norm GQA with per-head QK-norm, irregular sliding/full layer_types, per-layer-type YaRN RoPE.
 	"testdata/aion-instruct-tiny",
+	// lfm3-tiny: tri-hybrid conv + sliding/full GQA, head-wise sigmoid gate, zero-tail partial RoPE, sandwich norms.
+	"testdata/lfm3-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

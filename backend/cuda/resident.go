@@ -220,7 +220,9 @@ type cudaLayer struct {
 	// dnState is [nv*hv*hk], stored TRANSPOSED relative to the CPU's [hk,hv] so each thread owns a contiguous row;
 	// dnWin is the causal-conv ring, [(K-1)*convDim]. Both COMPOUND, so both are re-zeroed per generation (Reset),
 	// unlike a KV cache, which the next sequence simply overwrites.
-	dnQKV, dnZ, dnOut, dnB, dnA  cudaWQ  // the five DeltaNet projections
+	dnQKV, dnZ, dnOut, dnB, dnA  cudaWQ // the five DeltaNet projections
+	attnGate                     cudaWQ // separate attention output gate projection (OpOutGate: Olmicro / LFM3)
+	sconv                        *cudaShortConv
 	dnConvW, dnDtBias, dnNegExpA Buffer  // conv taps, dt bias, precomputed -exp(A_log)
 	dnNormW                      Buffer  // [hv] gated-RMSNorm weight, shared across heads
 	dnBetaScale                  float32 // the write gate's scale: 2 where the layer's NegEigval widens it to [0, 2), else 1
@@ -329,6 +331,7 @@ type cudaResident struct {
 	floatActState
 	mlaState
 	dnetState
+	shortConvState
 	mambaState
 	ink *inkling2Resident
 	nat *nativeKernelSet // native_moe.ptx, loaded with the first native expert stack
@@ -798,7 +801,7 @@ func (r *cudaResident) VerifyPath() (bool, string) {
 // *Model decodes from the previous one's state. The state buffers are allocated zeroed, so the FIRST generation is
 // correct either way, which is exactly what makes the omission invisible to a single-sequence test.
 func (r *cudaResident) Reset() {
-	if r.dnet == nil && r.mamba == nil && r.ink == nil {
+	if r.dnet == nil && r.sconv == nil && r.mamba == nil && r.ink == nil {
 		return
 	}
 	// Reset satisfies the cross-backend ResidentForward interface and returns nothing, so a failed re-zero cannot be
@@ -817,6 +820,9 @@ func (r *cudaResident) resetState() error {
 		r.ckptCopies[k].slot = -1
 	}
 	if e := r.resetMambaState(); e != nil {
+		return e
+	}
+	if e := r.resetShortConvState(); e != nil {
 		return e
 	}
 	if e := r.resetInkling2State(); e != nil {

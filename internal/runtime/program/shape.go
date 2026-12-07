@@ -74,11 +74,14 @@ func ShapeOf(p *Program) (Shape, error) {
 	layers := make([]layerFacts, len(p.Layers))
 	for l, ops := range p.Layers {
 		copied := len(ops) > 0 && ops[0].Kind == OpNorm && ops[0].Norm.Form == NormCopy
-		recurrent, attention, post, two, qk, whole := false, false, false, false, false, false
+		recurrent, attention, deltaNet, post, two, qk, whole := false, false, false, false, false, false, false
 		for i := range ops {
 			o := &ops[i]
 			if o.Kind.Recurrent() {
 				recurrent = true
+			}
+			if o.Kind == OpDeltaNet || o.Kind == OpShortConv {
+				deltaNet = true
 			}
 			switch o.Kind {
 			case OpNorm:
@@ -138,7 +141,7 @@ func ShapeOf(p *Program) (Shape, error) {
 		case post:
 			placement = "sandwich"
 		}
-		if placement != "pre-norm" && !attention {
+		if placement != "pre-norm" && !attention && !(placement == "sandwich" && deltaNet) {
 			return Shape{}, fmt.Errorf("layer %d is %s without an attention mixer, and the encoder applies that placement to attention layers only",
 				l, placement)
 		}

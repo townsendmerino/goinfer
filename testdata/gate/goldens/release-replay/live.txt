@@ -32,7 +32,7 @@ gate release v0.99.0 (previous tag v0.23.0)
  8. done    gofmt -l is empty in every module
              record: gofmt -l .
  9. done    the citation lint is green
-             record: scripts/queue_citation_lint.py
+             record: go run ./cmd/repotool citation-lint
 10. UNKNOWN CI is green at HEAD (run level)
              record: gh run list, matched on the full sha
              offline: not read

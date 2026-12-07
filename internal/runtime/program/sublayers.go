@@ -12,6 +12,7 @@ type Sublayer uint8
 const (
 	SublayerAttention   Sublayer = iota + 1 // input norm through the output projection, any post-attention norm, the residual add
 	SublayerDeltaNet                        // the Gated DeltaNet mixer sublayer
+	SublayerShortConv                       // LFM2/LFM3's gated short-convolution mixer sublayer
 	SublayerMamba                           // the Mamba-2 mixer sublayer
 	SublayerMLA                             // the Multi-head Latent Attention sublayer
 	SublayerGemma4MoE                       // Gemma 4's parallel dense and MoE block
@@ -23,7 +24,7 @@ const (
 	SublayerInkling2                        // Inkling 2's layer visit (attention, short convs, SITU MoE)
 )
 
-var sublayerNames = [...]string{SublayerAttention: "attention", SublayerDeltaNet: "DeltaNet", SublayerMamba: "Mamba-2", SublayerMLA: "MLA",
+var sublayerNames = [...]string{SublayerAttention: "attention", SublayerDeltaNet: "DeltaNet", SublayerShortConv: "short-conv", SublayerMamba: "Mamba-2", SublayerMLA: "MLA",
 	SublayerGemma4MoE: "Gemma 4 MoE block", SublayerMoE: "MoE FFN", SublayerNonGatedFFN: "non-gated FFN", SublayerDenseFFN: "dense FFN",
 	SublayerPLE: "PLE", SublayerLayerScale: "layer scale", SublayerInkling2: "Inkling 2 visit"}
 
@@ -71,13 +72,15 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 				mixer = SublayerAttention
 			case OpDeltaNet:
 				mixer = SublayerDeltaNet
+			case OpShortConv:
+				mixer = SublayerShortConv
 			case OpMamba2:
 				mixer = SublayerMamba
 			case OpMLA:
 				mixer = SublayerMLA
 			case OpFFN:
 				ffn = j
-			case OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpProjO,
+			case OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpOutGate, OpProjO,
 				OpResidual:
 			default:
 				return nil, fmt.Errorf("operation %d (%v) has no step on %s", j, k, backend)
@@ -194,12 +197,22 @@ func sublayerClaims(s SublayerSpan, o *Op) (core, claimed bool) {
 		switch o.Kind {
 		case OpAttention, OpGatedAttn, OpGemma4Attn:
 			return true, true
-		case OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpProjO:
+		case OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpOutGate, OpProjO:
 			return false, true
 		}
 		return false, slot(SlotPreAttn, SlotPostAttn) || residual
-	case SublayerDeltaNet, SublayerMamba, SublayerMLA:
-		core := map[Sublayer]OpKind{SublayerDeltaNet: OpDeltaNet, SublayerMamba: OpMamba2, SublayerMLA: OpMLA}[s.Kind]
+	case SublayerDeltaNet:
+		if o.Kind == OpDeltaNet {
+			return true, true
+		}
+		return false, slot(SlotPreAttn, SlotPostAttn) || residual
+	case SublayerShortConv:
+		if o.Kind == OpShortConv {
+			return true, true
+		}
+		return false, slot(SlotPreAttn, SlotPostAttn) || residual
+	case SublayerMamba, SublayerMLA:
+		core := map[Sublayer]OpKind{SublayerMamba: OpMamba2, SublayerMLA: OpMLA}[s.Kind]
 		if o.Kind == core {
 			return true, true
 		}

@@ -1,5 +1,29 @@
 [
   {
+    "name": "olmicro",
+    "model_types": [
+      "olmicro"
+    ],
+    "display_name": "Olmicro",
+    "description": "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm",
+    "summary": "Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "gated-linear hybrid (Gated DeltaNet)",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "none",
+    "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "olmo_hybrid",
     "model_types": [
       "olmo_hybrid"
@@ -616,8 +640,33 @@
     "tied_lm_head": true,
     "loaders": "safetensors",
     "modality": "text (+ vision tower)",
-    "gpu_residency_eligible": false,
+    "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "lfm3",
+    "model_types": [
+      "lfm3",
+      "lfm3_vl"
+    ],
+    "display_name": "LFM3",
+    "description": "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)",
+    "summary": "Liquid AI's LFM3 (1.7B): short convolutions mixed with sliding and full attention, text only on the CPU.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "interleave",
+    "qk_norm": true,
+    "rope_style": "partial",
+    "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": true,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "laguna",

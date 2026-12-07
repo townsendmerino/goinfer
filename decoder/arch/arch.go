@@ -95,6 +95,9 @@ type Architecture struct {
 	// ropeInterleave selects GPT-J pairwise rotation (dims 2d,2d+1) over the NeoX split-half layout (dims d,d+half) in the
 	// generic scalar RoPE path. (DeepSeek's MLA carries its own ropeInterleave on mlaParams.)
 	RoPEInterleave bool
+	// RoPEZeroTail selects zero-tail partial RoPE (lfm3): the first RotaryDim/2 frequencies follow the full HeadDim
+	// progression and the remaining HeadDim/2 - RotaryDim/2 entries are zero, leaving pairs (i, i+HeadDim/2) unrotated.
+	RoPEZeroTail bool
 
 	// Precomputed inverse-frequency tables (base + scaling baked in), built by
 	// finalizeRoPE at resolve time so the forward pass never recomputes pow/scaling
@@ -104,8 +107,10 @@ type Architecture struct {
 	RoPEInvFreqGlobal []float64
 
 	// Embedding / head.
-	EmbedScale float64 // 0 or 1 = none; Gemma = sqrt(hidden)
-	TiedLMHead bool    // tied embeddings as the LM head vs a separate lm_head
+	EmbedScale   float64   // 0 or 1 = none; Gemma = sqrt(hidden)
+	EmbedNorm    []float32 // optional post-scale embedding RMSNorm weight [HiddenDim] (olmicro); nil = none
+	EmbedNormEps float64   // epsilon for EmbedNorm (0 = no EmbedNorm)
+	TiedLMHead   bool      // tied embeddings as the LM head vs a separate lm_head
 
 	// Output soft-capping (Gemma 2; 0 = none, which is Gemma 3).
 	FinalLogitSoftcap float64
@@ -191,6 +196,19 @@ type Architecture struct {
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params
 	Qwen4Head *archparts.Qwen4HeadWeights
+}
+
+// ApplyEmbedScaleNorm applies any embedding scale (EffectiveEmbedScale) and optional post-scale RMSNorm (EmbedNorm) to h.
+func (a *Architecture) ApplyEmbedScaleNorm(h []float32, normFn func(dst, w []float32, rows, cols int, eps float64, addOne bool)) {
+	if sc := a.EffectiveEmbedScale(); sc != 0 && sc != 1 {
+		f := float32(sc)
+		for i := range h {
+			h[i] *= f
+		}
+	}
+	if len(a.EmbedNorm) > 0 {
+		normFn(h, a.EmbedNorm, 1, a.HiddenDim, a.EmbedNormEps, false)
+	}
 }
 
 // AttnChunkStart returns the first key position a query at pos may attend on this layer, or 0
@@ -479,7 +497,11 @@ func (a *Architecture) FinalizeRoPE() {
 		return // no RoPE (GPT-2 uses learned positions); tables stay nil
 	}
 	rd := a.EffectiveRotaryDim()
-	a.RoPEInvFreqGlobal = rope.ComputeInvFreq(a.RoPEGlobalBase, rd, a.RoPEScaling)
+	if a.RoPEZeroTail && a.RoPEScaling == nil && rd < a.HeadDim {
+		a.RoPEInvFreqGlobal = archparts.Gemma4InvFreq(a.HeadDim, rd, a.RoPEGlobalBase)
+	} else {
+		a.RoPEInvFreqGlobal = rope.ComputeInvFreq(a.RoPEGlobalBase, rd, a.RoPEScaling)
+	}
 	// Share the table only when the local layers use the SAME base AND scaling AND
 	// rotated width (single-base, single-scaling families). Gemma differs by base;
 	// Mellum differs by scaling (YaRN global vs plain local) at the same base;
@@ -492,6 +514,8 @@ func (a *Architecture) FinalizeRoPE() {
 	}
 	if a.RoPELocalBase == a.RoPEGlobalBase && a.RoPEScalingLocal == a.RoPEScaling && rdLocal == rd {
 		a.RoPEInvFreqLocal = a.RoPEInvFreqGlobal
+	} else if a.RoPEZeroTail && a.RoPEScalingLocal == nil && rdLocal < a.HeadDim {
+		a.RoPEInvFreqLocal = archparts.Gemma4InvFreq(a.HeadDim, rdLocal, a.RoPELocalBase)
 	} else {
 		a.RoPEInvFreqLocal = rope.ComputeInvFreq(a.RoPELocalBase, rdLocal, a.RoPEScalingLocal)
 	}

@@ -78,7 +78,15 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		return a.nemotronLayerOps(l, input, ffn)
 	}
 	if a.LFM2 != nil && a.IsConvLayer(l) {
-		return []op{input(slotPreAttn), {Kind: opShortConv, In: regX, Out: regA}, {Kind: opResidual}, input(slotPreMLP), ffn(regA), {Kind: opResidual}}
+		ops := []op{input(slotPreAttn), {Kind: opShortConv, In: regX, Out: regA}}
+		if postNorm {
+			ops = append(ops, post(slotPostAttn))
+		}
+		ops = append(ops, op{Kind: opResidual}, input(slotPreMLP), ffn(regA))
+		if postNorm {
+			ops = append(ops, post(slotPostMLP))
+		}
+		return append(ops, op{Kind: opResidual})
 	}
 	if a.MLA != nil {
 		mixer := op{Kind: opMLA, In: regX, Out: regA, MLA: a.mlaOpParamsAt(l)}

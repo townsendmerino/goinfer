@@ -275,6 +275,9 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 		}
 	}
 
+	if wr.Arch != nil && wr.Arch.EmbedNormEps > 0 {
+		wr.F32(wr.Arch.EmbedNorm)
+	}
 	numLayers := len(w.Layers)
 	if wr.Arch != nil && wr.Arch.Inkling2 != nil {
 		var embedNorm, outResQuery []float32
@@ -493,6 +496,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 			arch.Gemma4.FFNPerLayer = ffn
 		}
 	}
+	if arch != nil && arch.EmbedNormEps > 0 {
+		arch.EmbedNorm = r.F32()
+	}
 	wantLayers := 0
 	if arch != nil {
 		wantLayers = arch.NumLayers
@@ -575,6 +581,11 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 	}
 	if w.PosEmbed.Rows() > 0 {
 		if e := shapeCols("PosEmbed", w.PosEmbed.Cols(), arch.HiddenDim); e != nil {
+			return e
+		}
+	}
+	if arch.EmbedNormEps > 0 {
+		if e := shapeReq("EmbedNorm", len(arch.EmbedNorm), arch.HiddenDim); e != nil {
 			return e
 		}
 	}

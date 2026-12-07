@@ -349,8 +349,8 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		want               []string
 		exact              string
 	}{
-		{modelType: "lfm2", backend: "cuda", want: []string{"runner shape: own forward, not bridged", "(short-conv): cuda has no step for it"}},
-		{modelType: "laguna", backend: "metal", want: []string{"runner shape: local and global RoPE tables differ in length", "(out-gate): metal has no step for it", "`per-layer-query-heads`"}},
+		{modelType: "lfm2", backend: "webgpu", want: []string{"`short-conv`"}},
+		{modelType: "laguna", backend: "metal", want: []string{"runner shape: local and global RoPE tables differ in length", "(out-gate): metal does not implement this attention output gate", "`per-layer-query-heads`"}},
 		{modelType: "spark2_5", backend: "webgpu", want: []string{"runner shape: local and global RoPE tables differ in length", "`attn-output-gate-sigmoid`", "`gated-gelu-erf`"}},
 		{modelType: "granitemoehybrid", backend: "cuda", want: []string{"runner shape: " + archparts.RunnerShapeBringUp, "cuda does not implement a residual scale"}}, // CUDA has ssm since OP2b; Granite stays on the bring-up gate, and its residual multiplier is outside CUDA's table (OP4cu-c2)
 		{modelType: "granitemoehybrid", backend: "webgpu", exact: "runner shape: " + archparts.RunnerShapeBringUp},

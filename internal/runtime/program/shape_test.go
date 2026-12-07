@@ -162,7 +162,14 @@ func TestShapeOf_placementOnlyOnAttentionLayers(t *testing.T) {
 	}
 	for _, placement := range []string{"post-only", "sandwich", "parallel"} {
 		attn := shapeLayer(placement, false, false, false, false, false)
-		declines("every layer "+placement+", layer 1 a recurrent layer", [][]Op{attn, shapeLayer(placement, true, false, false, false, false)})
+		if placement == "sandwich" {
+			// Olmicro uses sandwich placement on both attention and DeltaNet layers.
+			if sh, err := ShapeOf(&Program{Layers: [][]Op{attn, shapeLayer(placement, true, false, false, false, false)}}); err != nil || !sh.Sandwich {
+				t.Errorf("every layer sandwich with DeltaNet layer 1: shape=%+v err=%v, want Sandwich=true", sh, err)
+			}
+		} else {
+			declines("every layer "+placement+", layer 1 a recurrent layer", [][]Op{attn, shapeLayer(placement, true, false, false, false, false)})
+		}
 		declines("every layer "+placement+", layer 1 an FFN-only layer", [][]Op{attn, ffnOnly(placement)})
 		if _, err := ShapeOf(&Program{Layers: [][]Op{attn, attn}}); err != nil {
 			t.Errorf("every layer %s attention: %v", placement, err)

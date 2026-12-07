@@ -112,6 +112,7 @@ type hlayer struct {
 	// q/k/v/o and no KV cache — the recurrence's fixed-size state is the whole history.
 	// qGate marks the family's SOFTMAX layers, whose q_proj is double width.
 	qGate                                 bool
+	attnGate                              hostW // separate attention output gate projection (OpOutGate: Olmicro)
 	dnQKV, dnZ, dnOut, dnB, dnA           hostW
 	dnConvW, dnDtBias, dnNegExpA, dnNormW []float32
 	dnBetaScale, dnONormEps               float32 // deltaNetGateSettings
@@ -123,6 +124,8 @@ type hlayer struct {
 
 	// Mamba-2 (Nemotron-H): the packed projections and small tables of a MixerMamba layer.
 	mamba hostMamba
+	// LFM2/LFM3 gated short-convolution layer (shortconv.go).
+	sconv hostShortConv
 
 	// Inkling 2: non-nil only on the first visit of each physical layer.
 	ink *hostInkling2Phys
@@ -386,6 +389,8 @@ func cudaMixerOf(ops []program.Op) (mixer decoder.ResidentMixer, ffn, ok bool) {
 		return decoder.MixerAttention, ffn, true
 	case program.MixerDeltaNet:
 		return decoder.MixerDeltaNet, ffn, true
+	case program.MixerShortConv:
+		return decoder.MixerShortConv, ffn, true
 	case program.MixerMamba:
 		return decoder.MixerMamba, ffn, true
 	case program.MixerNone:
