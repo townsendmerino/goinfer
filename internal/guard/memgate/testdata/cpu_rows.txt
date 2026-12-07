@@ -34,6 +34,14 @@ selftestdata/qwen35vl-tiny int4
 selftestdata/qwen35vl-tiny int4/g32
 selftestdata/qwen35vl-tiny int8int8
 selftestdata/qwen35vl-tiny int8int8/g32
+testdata/aion-instruct-tiny f32
+testdata/aion-instruct-tiny f32/g32
+testdata/aion-instruct-tiny int4
+testdata/aion-instruct-tiny int4/g32
+testdata/aion-instruct-tiny int4/kv-i8
+testdata/aion-instruct-tiny int4/kvquant-f16
+testdata/aion-instruct-tiny int8int8
+testdata/aion-instruct-tiny int8int8/g32
 testdata/bailing_hybrid-tiny f32
 testdata/bailing_hybrid-tiny f32/g32
 testdata/bailing_hybrid-tiny int4
