@@ -1449,7 +1449,8 @@
       "internal/config",
       "internal/runtime/mem",
       "internal/runtime/modelload",
-      "internal/runtime/prequant"
+      "internal/runtime/prequant",
+      "pull"
     ],
     "internal/app/loadflags": [
       "decoder",
@@ -2100,7 +2101,8 @@
       "decoder",
       "decoder/fit",
       "internal/runtime/giw",
-      "internal/runtime/modelload"
+      "internal/runtime/modelload",
+      "pull"
     ],
     "internal/app/loadflags": [
       "decoder",
