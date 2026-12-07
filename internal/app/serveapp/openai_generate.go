@@ -184,7 +184,7 @@ var (
 
 // setConcurrency decides how many generations of this model run at once and sizes the admission and queue to match:
 // -max-concurrent, but 1 unless the model is safe to run concurrently on the CPU (decoder.Model.CPUConcurrentSafe:
-// not GPU-resident, not weight-streaming) and has no vision tower, and never more than -kv-sessions keeps, since each
+// not GPU-resident) and has no vision tower, and never more than -kv-sessions keeps, since each
 // running generation holds a session and the LRU must always have an idle one or room. The queue holds the running
 // generations plus -max-queue waiting ones.
 func (lm *loadedModel) setConcurrency(cfg config) (line string) {
