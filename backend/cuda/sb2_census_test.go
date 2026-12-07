@@ -1699,7 +1699,7 @@ func fmtRatios(v []float64) string {
 // not the parameters), naming the first it lacks.
 func cudaTableHasSteps(s *program.Support, ops []program.Op) error {
 	nonAttnMixer := slices.ContainsFunc(ops, func(o program.Op) bool {
-		return o.Kind == program.OpDeltaNet || o.Kind == program.OpMamba2 || o.Kind == program.OpMLA
+		return o.Kind == program.OpMamba2 || o.Kind == program.OpMLA
 	})
 	for i := range ops {
 		if !s.HasStep(&ops[i]) {

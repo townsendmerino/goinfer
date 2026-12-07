@@ -122,6 +122,15 @@ func (r *cudaResident) deltaNetMixer(Ly *cudaLayer, l int) error {
 		Arg(r.dnGated), gpu.ArgValue(int32(dp.valueDim)), Arg(r.dnGq), Arg(r.dnGSc)); e != nil {
 		return e
 	}
+	if Ly.walk.MixerOutMode == program.OutPostNormResidual {
+		if e := r.doG(Ly.dnOut, r.dnGq, r.dnGSc, nullBias, r.oO, 0); e != nil {
+			return e
+		}
+		if e := r.normF32(r.oO, Ly.postAttnNorm); e != nil {
+			return e
+		}
+		return r.launch(r.fRes, g1cfg(r.hidden, 256), Arg(r.x), Arg(r.oO), gpu.ArgValue(int32(r.hidden)))
+	}
 	return r.doG(Ly.dnOut, r.dnGq, r.dnGSc, nullBias, r.x, 1)
 }
 

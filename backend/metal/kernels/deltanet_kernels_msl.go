@@ -238,6 +238,13 @@ kernel void delta_attn_gate(device float* ctx[[buffer(0)]], device const float* 
     ctx[t] = ctx[t] / (1.0f + exp(-gate[t]));
 }
 
+// delta_attn_gate_head: head-wise ctx[t] *= sigmoid(gate[t / hd]), in place, before o_proj.
+kernel void delta_attn_gate_head(device float* ctx[[buffer(0)]], device const float* gate[[buffer(1)]],
+    constant uint& n[[buffer(2)]], constant uint& hd[[buffer(3)]], uint t[[thread_position_in_grid]]) {
+    if (t >= n) return;
+    ctx[t] = ctx[t] / (1.0f + exp(-gate[t / hd]));
+}
+
 // ---- D-B01: the mixer over M prompt rows in one dispatch each (metal/prefill_deltanet.go) ----
 // Each kernel below is the decode kernel above with its body copied VERBATIM and only the row
 // addressing added: a token loop where the stage is a recurrence (conv's window, rule's state),

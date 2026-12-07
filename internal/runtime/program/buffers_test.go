@@ -84,6 +84,7 @@ func TestBuffers_eachOperation(t *testing.T) {
 	}{
 		{"q, k, v", Op{Kind: OpProjQKV}, rows("q", 32, "k", 16, "v", 16)},
 		{"attention", Op{Kind: OpAttention}, cat(kv(0), rows("ctx", 32))},
+		{"out gate", Op{Kind: OpOutGate}, rows("attn-gate", 32)},
 		{"windowed attention", Op{Kind: OpAttention, Attn: AttentionParams{Window: 512}}, cat(kv(512), rows("ctx", 32))},
 		{"gated attention", Op{Kind: OpGatedAttn, Gated: GatedAttnParams{Attn: AttentionParams{Window: 7}}},
 			cat(kv(7), rows("q-gate", 64, "q", 32, "k", 16, "v", 16, "attn-gate", 32, "ctx", 32))},
@@ -122,7 +123,7 @@ func TestBuffers_eachOperation(t *testing.T) {
 	if got := Buffers(Op{Kind: OpGemma4MoE}, wide); got[0] != (Buf{"gate", PerRow, PrecF32, 60, 0, 0, false}) || got[1] != (Buf{"up", PerRow, PrecF32, 60, 0, 0, false}) {
 		t.Errorf("gemma 4 moe with wider experts: %+v, want gate and up at 60", got[:2])
 	}
-	for _, k := range []OpKind{OpNorm, OpQKNorm, OpRope, OpAttnTemp, OpOutGate, OpProjO, OpResidual, OpLayerScale} {
+	for _, k := range []OpKind{OpNorm, OpQKNorm, OpRope, OpAttnTemp, OpProjO, OpResidual, OpLayerScale} {
 		if got := Buffers(Op{Kind: k}, s); got != nil {
 			t.Errorf("operation %d declares %+v; it holds nothing beyond its weights", k, got)
 		}

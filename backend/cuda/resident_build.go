@@ -665,6 +665,16 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 		r.dnHeadP, r.dnBt, r.dnAt = r.af(dp.nv*2), r.af(dp.nv), r.af(dp.nv)
 		r.dnZOut, r.dnCore, r.dnGated = r.af(dp.valueDim), r.af(dp.valueDim), r.af(dp.valueDim)
 		r.dnGq, r.dnGSc = r.ai(dp.valueDim/4), r.af(1)
+	} else if slices.ContainsFunc(s.hls, func(h hlayer) bool { return h.attnGate.N > 0 }) {
+		dmod, de := r.dev.CompileLibrary(deltaNetPTX)
+		if de != nil {
+			return fmt.Errorf("cuda: JIT deltanet.ptx: %w", de)
+		}
+		pl, pe := r.dev.NewComputePipeline(dmod, "delta_attn_gate")
+		if pe != nil {
+			return fmt.Errorf("cuda: deltanet kernel %q: %w", "delta_attn_gate", pe)
+		}
+		r.dnAttnGate = pl
 	}
 	if mambaP != nil {
 		needNonGated := false
@@ -822,6 +832,9 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		L.invF = r.up32(h.invFreq)
 		L.mscale = float32(m.BackendView().Layer(l).RopeMscale()) // YaRN attention_factor; 1.0 for every family without it
 		L.qGate = h.qGate
+		if h.attnGate.N > 0 {
+			L.attnGate = r.upW(h.attnGate)
+		}
 	}
 	if h.mixer == decoder.MixerNone {
 		L.u, L.d = r.upW(h.u), r.upW(h.d)
@@ -842,9 +855,9 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		// bundle's value. Zero, the skip sentinel segB's dense tail checks, for every non-gemma4 family.
 		L.layerScalar = bv.Layer(l).Gemma4DenseScalar()
 	}
-	if (r.sandwich || r.postOnly) && h.mixer != decoder.MixerDeltaNet {
-		// h.mixer == decoder.MixerDeltaNet: postOnly is model-level, but Olmo Hybrid's DeltaNet layers use NormPre2 and were never given
-		// postAttnNorm/postMLPNorm (see the validation loop's DeltaNet continue).
+	if r.sandwich || (r.postOnly && h.mixer != decoder.MixerDeltaNet) {
+		// Olmo Hybrid's DeltaNet layers use NormPre2 (no postAttnNorm/postMLPNorm), whereas Olmicro's DeltaNet layers use
+		// NormSandwich4 and carry both.
 		L.postAttnNorm, L.postMLPNorm = r.up32(h.postAttnNorm), r.up32(h.postMLPNorm)
 	}
 	// Both of these are ATTENTION side tables: a DeltaNet mixer layer has neither, and
@@ -1037,6 +1050,9 @@ func (s *buildState) sizeAttnScratch(r *cudaResident) error {
 			// until delta_qsplit separates them into qB and the gate.
 			r.dnQg, r.dnAGate = r.af(2*maxQDim), r.af(maxQDim)
 		}
+	}
+	if r.dnAGate == (Buffer{}) && slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.attnGate.N > 0 }) {
+		r.dnAGate = r.af(maxQDim)
 	}
 	if !r.isMLA && maxQDim != nH*maxHd {
 		return fmt.Errorf("cuda: scratch maxQDim=%d != nH*maxHd=%d*%d=%d — per-layer geometry inconsistent with the accessors", maxQDim, nH, maxHd, nH*maxHd)
