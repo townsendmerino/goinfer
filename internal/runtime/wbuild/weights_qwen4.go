@@ -221,7 +221,7 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 		return p, nil
 	}
 
-	// Sharded n-gram embedding (split_ngram_parts): collect ngram_embedding_parts.0..N-1 in order.
+	// Sharded n-gram embedding (split_ngram_parts): collect ngram_embedding_parts.0..last in order.
 	var rowStart int64
 	for part := 0; ; part++ {
 		name := fmt.Sprintf("%sple_embedding.ngram_embedding_parts.%d.weight", prefix, part)

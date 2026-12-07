@@ -180,69 +180,68 @@ func qsaAttnForward(s *State, dst, x []float32, l int, a *darch.Architecture, lw
 	kvGroup := nHeads / nKV
 	scale := a.AttnScale
 	nSel := len(selectedPos)
-
-	runAttnHeads := func(lo, hi int) {
-		var scStack [512]float64
-		var scores []float64
-		if nSel <= len(scStack) {
-			scores = scStack[:nSel]
-		} else {
-			scores = make([]float64, nSel)
-		}
-		for h := lo; h < hi; h++ {
-			kvh := h / kvGroup
-			qh := q[h*hd : (h+1)*hd]
-			maxS := math.Inf(-1)
-			for si, p := range selectedPos {
-				kp := ls.kCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
-				var dot float64
-				for j := range hd {
-					dot += float64(qh[j]) * float64(kp[j])
-				}
-				sc := dot * scale
-				scores[si] = sc
-				if sc > maxS {
-					maxS = sc
-				}
-			}
-			var sumExp float64
-			for si := range scores {
-				e := math.Exp(scores[si] - maxS)
-				scores[si] = e
-				sumExp += e
-			}
-			invSum := 1.0 / sumExp
-			ch := ctx[h*hd : (h+1)*hd]
-			for si, p := range selectedPos {
-				w := float32(scores[si] * invSum)
-				vp := ls.vCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
-				for j := range hd {
-					ch[j] += w * vp[j]
-				}
-			}
-		}
-	}
-
 	nWorkers := min(runtime.GOMAXPROCS(0), nHeads)
 	if nWorkers > 1 && nHeads >= 4 && nSel >= 16 {
 		var wg sync.WaitGroup
 		wg.Add(nWorkers - 1)
 		for w := 1; w < nWorkers; w++ {
-			lo := w * nHeads / nWorkers
-			hi := (w + 1) * nHeads / nWorkers
+			lo, hi := w*nHeads/nWorkers, (w+1)*nHeads/nWorkers
 			go func(lo, hi int) {
 				defer wg.Done()
-				runAttnHeads(lo, hi)
+				qsaAttnHeadRange(lo, hi, kvGroup, hd, kvDim, scale, selectedPos, q, ls.kCache, ls.vCache, ctx)
 			}(lo, hi)
 		}
-		runAttnHeads(0, nHeads/nWorkers)
+		qsaAttnHeadRange(0, nHeads/nWorkers, kvGroup, hd, kvDim, scale, selectedPos, q, ls.kCache, ls.vCache, ctx)
 		wg.Wait()
 	} else {
-		runAttnHeads(0, nHeads)
+		qsaAttnHeadRange(0, nHeads, kvGroup, hd, kvDim, scale, selectedPos, q, ls.kCache, ls.vCache, ctx)
 	}
 
 	for i := range ctx {
 		ctx[i] *= sigmoid32(gate[i])
 	}
 	qa.OProj.MatmulBTInto(ws, ctx, dst, 1)
+}
+
+func qsaAttnHeadRange(lo, hi, kvGroup, hd, kvDim int, scale float64, selectedPos []int, q, kCache, vCache, ctx []float32) {
+	nSel := len(selectedPos)
+	var scStack [512]float64
+	var scores []float64
+	if nSel <= len(scStack) {
+		scores = scStack[:nSel]
+	} else {
+		scores = make([]float64, nSel)
+	}
+	for h := lo; h < hi; h++ {
+		kvh := h / kvGroup
+		qh := q[h*hd : (h+1)*hd]
+		maxS := math.Inf(-1)
+		for si, p := range selectedPos {
+			kp := kCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
+			var dot float64
+			for j := range hd {
+				dot += float64(qh[j]) * float64(kp[j])
+			}
+			sc := dot * scale
+			scores[si] = sc
+			if sc > maxS {
+				maxS = sc
+			}
+		}
+		var sumExp float64
+		for si := range scores {
+			e := math.Exp(scores[si] - maxS)
+			scores[si] = e
+			sumExp += e
+		}
+		invSum := 1.0 / sumExp
+		ch := ctx[h*hd : (h+1)*hd]
+		for si, p := range selectedPos {
+			w := float32(scores[si] * invSum)
+			vp := vCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
+			for j := range hd {
+				ch[j] += w * vp[j]
+			}
+		}
+	}
 }
