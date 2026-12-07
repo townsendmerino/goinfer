@@ -35,15 +35,15 @@ func RunLayer(l int, h []float32, id, pos int, w *darch.Weights, s *State) error
 	// Attention / GDN sub-block with gated residual.
 	applyGatedResidual(&s.ws, s.mixed, s.hcInj, s.hyper, s.hcNorm, s.hcDown, s.hcUp, &ql.AttnHC, hcCount, hd, a.NormEps)
 	if a.IsLinearLayer(l) {
-		gdnForward(&s.ws, s.subOut, s.mixed, a, lw, ls)
+		gdnForward(s, s.subOut, s.mixed, a, lw, ls)
 	} else {
-		qsaAttnForward(&s.ws, s.subOut, s.mixed, l, a, lw, ql.Indexer, ls, pos)
+		qsaAttnForward(s, s.subOut, s.mixed, l, a, lw, ql.Indexer, ls, pos)
 	}
 	injectResidual(s.hyper, s.subOut, s.hcInj, hcCount, hd)
 
 	// SparseMoE sub-block with gated residual.
 	applyGatedResidual(&s.ws, s.mixed, s.hcInj, s.hyper, s.hcNorm, s.hcDown, s.hcUp, &ql.MLPHC, hcCount, hd, a.NormEps)
-	moeForward(&s.ws, s.subOut, s.mixed, a, lw)
+	moeForward(s, s.subOut, s.mixed, a, lw)
 	injectResidual(s.hyper, s.subOut, s.hcInj, hcCount, hd)
 
 	if l == a.NumLayers-1 {

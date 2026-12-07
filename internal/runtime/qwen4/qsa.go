@@ -2,9 +2,10 @@ package qwen4
 
 import (
 	"math"
+	"runtime"
 	"sort"
+	"sync"
 
-	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -24,49 +25,58 @@ func perHeadRMSNormAddOne(dst, w []float32, nHeads, hd int, eps float64) {
 	}
 }
 
-func applyPartialRoPEHalfSplit(vec []float32, pos int, invFreq []float64) {
-	half := len(invFreq)
+func fillRoPECosSin(cosBuf, sinBuf []float32, pos int, invFreq []float64) {
+	for i, f := range invFreq {
+		ang := float64(pos) * f
+		cosBuf[i] = float32(math.Cos(ang))
+		sinBuf[i] = float32(math.Sin(ang))
+	}
+}
+
+func applyPartialRoPEPrecomp(vec, cosBuf, sinBuf []float32, half int) {
 	for i := range half {
-		ang := float64(pos) * invFreq[i]
-		c, s := float32(math.Cos(ang)), float32(math.Sin(ang))
+		c, sn := cosBuf[i], sinBuf[i]
 		x0, x1 := vec[i], vec[i+half]
-		vec[i] = x0*c - x1*s
-		vec[i+half] = x1*c + x0*s
+		vec[i] = x0*c - x1*sn
+		vec[i+half] = x1*c + x0*sn
 	}
 }
 
 // qsaAttnForward runs Qwen4MoeTextAttention with Qwen4MoeTextQSAIndexer for one token at s.Pos.
-func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Architecture, lw *darch.LayerWeights,
+func qsaAttnForward(s *State, dst, x []float32, l int, a *darch.Architecture, lw *darch.LayerWeights,
 	idxW *archparts.Qwen4QSAIndexerWeights, ls *layerState, pos int) {
+	ws := &s.ws
 	q4 := a.Qwen4
 	qa := lw.QAttn
 	nHeads, nKV, hd := a.NumHeads, a.NumKVHeads, a.HeadDim
-	qDim := nHeads * hd
 	kvDim := nKV * hd
 	invFreq := a.RoPEInvFreq(l)
+	half := len(invFreq)
 
 	// 1. Q+gate, K, V projections (q_proj outputs [nHeads, 2*hd]: interleaved [q_h, gate_h] per head).
-	qg := make([]float32, 2*qDim)
+	qg := s.qsaQG
 	qa.QProj.MatmulBTInto(ws, x, qg, 1)
-	q := make([]float32, qDim)
-	gate := make([]float32, qDim)
+	q := s.qsaQ
+	gate := s.qsaGate
 	for h := range nHeads {
 		copy(q[h*hd:(h+1)*hd], qg[h*2*hd:h*2*hd+hd])
 		copy(gate[h*hd:(h+1)*hd], qg[h*2*hd+hd:(h+1)*2*hd])
 	}
-	k := make([]float32, kvDim)
-	v := make([]float32, kvDim)
+	k := s.qsaK
+	v := s.qsaV
 	qa.KProj.MatmulBTInto(ws, x, k, 1)
 	qa.VProj.MatmulBTInto(ws, x, v, 1)
 
-	// Zero-centered per-head QK-norm + partial RoPE.
+	// Zero-centered per-head QK-norm + partial RoPE (cos/sin computed once for pos).
 	perHeadRMSNormAddOne(q, qa.QNorm, nHeads, hd, a.NormEps)
 	perHeadRMSNormAddOne(k, qa.KNorm, nKV, hd, a.NormEps)
+	cosBuf, sinBuf := s.qsaCos[:half], s.qsaSin[:half]
+	fillRoPECosSin(cosBuf, sinBuf, pos, invFreq)
 	for h := range nHeads {
-		applyPartialRoPEHalfSplit(q[h*hd:(h+1)*hd], pos, invFreq)
+		applyPartialRoPEPrecomp(q[h*hd:(h+1)*hd], cosBuf, sinBuf, half)
 	}
 	for h := range nKV {
-		applyPartialRoPEHalfSplit(k[h*hd:(h+1)*hd], pos, invFreq)
+		applyPartialRoPEPrecomp(k[h*hd:(h+1)*hd], cosBuf, sinBuf, half)
 	}
 
 	// Append to KV cache.
@@ -75,14 +85,14 @@ func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Arch
 
 	// 2. QSA Indexer: project, norm, RoPE, update compressed key blocks, score, select top-k blocks + tail.
 	idxNH, idxHD := q4.IndexerNHeads, q4.IndexerHeadDim
-	idxQK := make([]float32, (idxNH+1)*idxHD)
+	idxQK := s.qsaIdxQK
 	idxW.IndexQKProj.MatmulBTInto(ws, x, idxQK, 1)
 	iq := idxQK[:idxNH*idxHD]
 	ikRaw := idxQK[idxNH*idxHD:]
 
 	perHeadRMSNormAddOne(iq, idxW.QLayerNorm, idxNH, idxHD, a.NormEps)
 	for h := range idxNH {
-		applyPartialRoPEHalfSplit(iq[h*idxHD:(h+1)*idxHD], pos, invFreq)
+		applyPartialRoPEPrecomp(iq[h*idxHD:(h+1)*idxHD], cosBuf, sinBuf, half)
 	}
 
 	// Append raw ik to tail; when a complete group of compress_ratio forms, compress -> norm -> RoPE(blockStart).
@@ -90,7 +100,13 @@ func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Arch
 	copy(ls.idxTail[ls.idxTailLen*idxHD:(ls.idxTailLen+1)*idxHD], ikRaw)
 	ls.idxTailLen++
 	if ls.idxTailLen == cr {
-		comp := make([]float32, idxHD)
+		var compStack [256]float32
+		var comp []float32
+		if idxHD <= len(compStack) {
+			comp = compStack[:idxHD]
+		} else {
+			comp = make([]float32, idxHD)
+		}
 		invCR := float32(1.0 / float64(cr))
 		for t := range cr {
 			off := t * idxHD
@@ -103,7 +119,8 @@ func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Arch
 		}
 		groupedRMSNormAddOne(comp, comp, idxW.KLayerNorm, 1, idxHD, a.NormEps)
 		blockStart := ls.idxCompCount * cr
-		applyPartialRoPEHalfSplit(comp, blockStart, invFreq)
+		fillRoPECosSin(cosBuf, sinBuf, blockStart, invFreq)
+		applyPartialRoPEPrecomp(comp, cosBuf, sinBuf, half)
 		ls.idxCompKeys = append(ls.idxCompKeys, comp...)
 		ls.idxCompCount++
 		ls.idxTailLen = 0
@@ -118,9 +135,9 @@ func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Arch
 	groupBudget := q4.IndexerBudget / cr
 	var selectedPos []int
 	if nGroups <= groupBudget {
-		selectedPos = make([]int, 0, pos+1)
+		selectedPos = make([]int, pos+1)
 		for p := 0; p <= pos; p++ {
-			selectedPos = append(selectedPos, p)
+			selectedPos[p] = p
 		}
 	} else {
 		invSqrtIdx := float32(1.0 / math.Sqrt(float64(idxHD)))
@@ -158,42 +175,72 @@ func qsaAttnForward(ws *linalg.Workspace, dst, x []float32, l int, a *darch.Arch
 	}
 
 	// 3. GQA softmax attention over selectedPos + sigmoid(gate) + o_proj.
-	ctx := make([]float32, qDim)
-	scores := make([]float64, len(selectedPos))
+	ctx := s.qsaCtx
+	clear(ctx)
 	kvGroup := nHeads / nKV
 	scale := a.AttnScale
-	for h := range nHeads {
-		kvh := h / kvGroup
-		qh := q[h*hd : (h+1)*hd]
-		maxS := math.Inf(-1)
-		for si, p := range selectedPos {
-			kp := ls.kCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
-			var dot float64
-			for j := range hd {
-				dot += float64(qh[j]) * float64(kp[j])
-			}
-			sc := dot * scale
-			scores[si] = sc
-			if sc > maxS {
-				maxS = sc
-			}
+	nSel := len(selectedPos)
+
+	runAttnHeads := func(lo, hi int) {
+		var scStack [512]float64
+		var scores []float64
+		if nSel <= len(scStack) {
+			scores = scStack[:nSel]
+		} else {
+			scores = make([]float64, nSel)
 		}
-		var sumExp float64
-		for si := range scores {
-			e := math.Exp(scores[si] - maxS)
-			scores[si] = e
-			sumExp += e
-		}
-		invSum := 1.0 / sumExp
-		ch := ctx[h*hd : (h+1)*hd]
-		for si, p := range selectedPos {
-			w := float32(scores[si] * invSum)
-			vp := ls.vCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
-			for j := range hd {
-				ch[j] += w * vp[j]
+		for h := lo; h < hi; h++ {
+			kvh := h / kvGroup
+			qh := q[h*hd : (h+1)*hd]
+			maxS := math.Inf(-1)
+			for si, p := range selectedPos {
+				kp := ls.kCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
+				var dot float64
+				for j := range hd {
+					dot += float64(qh[j]) * float64(kp[j])
+				}
+				sc := dot * scale
+				scores[si] = sc
+				if sc > maxS {
+					maxS = sc
+				}
+			}
+			var sumExp float64
+			for si := range scores {
+				e := math.Exp(scores[si] - maxS)
+				scores[si] = e
+				sumExp += e
+			}
+			invSum := 1.0 / sumExp
+			ch := ctx[h*hd : (h+1)*hd]
+			for si, p := range selectedPos {
+				w := float32(scores[si] * invSum)
+				vp := ls.vCache[p*kvDim+kvh*hd : p*kvDim+(kvh+1)*hd]
+				for j := range hd {
+					ch[j] += w * vp[j]
+				}
 			}
 		}
 	}
+
+	nWorkers := min(runtime.GOMAXPROCS(0), nHeads)
+	if nWorkers > 1 && nHeads >= 4 && nSel >= 16 {
+		var wg sync.WaitGroup
+		wg.Add(nWorkers - 1)
+		for w := 1; w < nWorkers; w++ {
+			lo := w * nHeads / nWorkers
+			hi := (w + 1) * nHeads / nWorkers
+			go func(lo, hi int) {
+				defer wg.Done()
+				runAttnHeads(lo, hi)
+			}(lo, hi)
+		}
+		runAttnHeads(0, nHeads/nWorkers)
+		wg.Wait()
+	} else {
+		runAttnHeads(0, nHeads)
+	}
+
 	for i := range ctx {
 		ctx[i] *= sigmoid32(gate[i])
 	}

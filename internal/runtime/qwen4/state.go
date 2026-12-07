@@ -27,6 +27,28 @@ type State struct {
 	pleQuery []float32 // [hc_count * hidden]
 	pleGated []float32 // [hc_count * hidden]
 	pleGNorm []float32 // [hc_count * hidden]
+
+	// Reusable per-layer scratch buffers for GDN, QSA, and MoE (zero per-token allocs).
+	gdnQKV        []float32 // [convDim]
+	gdnZ          []float32 // [valDim]
+	gdnConv       []float32 // [convDim]
+	gdnOut        []float32 // [valDim]
+	moeLogits     []float32 // [numExperts]
+	moeGate       []float32 // [moeInter]
+	moeUp         []float32 // [moeInter]
+	moeOut        []float32 // [hidden]
+	moeSharedGate []float32 // [sharedInter]
+	moeSharedUp   []float32 // [sharedInter]
+	moeSharedOut  []float32 // [hidden]
+	qsaQG         []float32 // [2 * nHeads * headDim]
+	qsaQ          []float32 // [nHeads * headDim]
+	qsaGate       []float32 // [nHeads * headDim]
+	qsaK          []float32 // [nKV * headDim]
+	qsaV          []float32 // [nKV * headDim]
+	qsaIdxQK      []float32 // [(idxNH + 1) * idxHD]
+	qsaCtx        []float32 // [nHeads * headDim]
+	qsaCos        []float32 // [headDim / 2]
+	qsaSin        []float32 // [headDim / 2]
 }
 
 type layerState struct {
@@ -76,6 +98,32 @@ func NewState(a *darch.Architecture) *State {
 	keyDim := g.KeyHeadDim * g.NumKeyHeads
 	valDim := g.ValueHeadDim * g.NumValueHeads
 	convDim := 2*keyDim + valDim
+	s.gdnQKV = make([]float32, convDim)
+	s.gdnZ = make([]float32, valDim)
+	s.gdnConv = make([]float32, convDim)
+	s.gdnOut = make([]float32, valDim)
+	if a.MoE != nil {
+		s.moeLogits = make([]float32, a.MoE.NumExperts)
+		s.moeGate = make([]float32, a.MoE.IntermediateDim)
+		s.moeUp = make([]float32, a.MoE.IntermediateDim)
+		s.moeOut = make([]float32, hd)
+		if a.MoE.SharedIntermediateDim > 0 {
+			s.moeSharedGate = make([]float32, a.MoE.SharedIntermediateDim)
+			s.moeSharedUp = make([]float32, a.MoE.SharedIntermediateDim)
+			s.moeSharedOut = make([]float32, hd)
+		}
+	}
+	qDim := a.NumHeads * a.HeadDim
+	kvDim := a.NumKVHeads * a.HeadDim
+	s.qsaQG = make([]float32, 2*qDim)
+	s.qsaQ = make([]float32, qDim)
+	s.qsaGate = make([]float32, qDim)
+	s.qsaK = make([]float32, kvDim)
+	s.qsaV = make([]float32, kvDim)
+	s.qsaIdxQK = make([]float32, (q4.IndexerNHeads+1)*q4.IndexerHeadDim)
+	s.qsaCtx = make([]float32, qDim)
+	s.qsaCos = make([]float32, max(a.HeadDim/2, 1))
+	s.qsaSin = make([]float32, max(a.HeadDim/2, 1))
 	for l := range a.NumLayers {
 		ls := &s.Layers[l]
 		if a.IsLinearLayer(l) {
@@ -120,6 +168,26 @@ func (s *State) Reset() {
 	clear(s.pleQuery)
 	clear(s.pleGated)
 	clear(s.pleGNorm)
+	clear(s.gdnQKV)
+	clear(s.gdnZ)
+	clear(s.gdnConv)
+	clear(s.gdnOut)
+	clear(s.moeLogits)
+	clear(s.moeGate)
+	clear(s.moeUp)
+	clear(s.moeOut)
+	clear(s.moeSharedGate)
+	clear(s.moeSharedUp)
+	clear(s.moeSharedOut)
+	clear(s.qsaQG)
+	clear(s.qsaQ)
+	clear(s.qsaGate)
+	clear(s.qsaK)
+	clear(s.qsaV)
+	clear(s.qsaIdxQK)
+	clear(s.qsaCtx)
+	clear(s.qsaCos)
+	clear(s.qsaSin)
 	for l := range s.Layers {
 		ls := &s.Layers[l]
 		clear(ls.convBuf)
