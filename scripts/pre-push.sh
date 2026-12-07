@@ -47,12 +47,12 @@ if [ "$rstatus" -ne 0 ]; then
     exit 1
 fi
 
-if [ ! -f scripts/queue_citation_lint.py ]; then
-    echo "pre-push: scripts/queue_citation_lint.py is missing — not silently passing." >&2
+if [ ! -d cmd/repotool ]; then
+    echo "pre-push: cmd/repotool is missing — not silently passing." >&2
     exit 1
 fi
 
-output="$(python3 scripts/queue_citation_lint.py 2>&1)"
+output="$(go run ./cmd/repotool citation-lint 2>&1)"
 status=$?
 
 if [ "$status" -ne 0 ]; then

@@ -265,7 +265,7 @@ jobs:
       # shell has no pipefail, and a lint that could not list anything must fail this step.
       - name: populate module cache for pinned records (the aikit versions their commits required)
         run: |
-          mods=$(python3 scripts/queue_citation_lint.py --pinned-modules)
+          mods=$(go run ./cmd/repotool citation-lint --pinned-modules)
           echo "$mods"
           [ -z "$mods" ] || go mod download $mods
 
@@ -274,7 +274,7 @@ jobs:
       # code — which is the difference between the F group happening again and not. Citations whose
       # repo is not checked out here are a counted skip naming the repo, never a silent pass.
       - name: queue citation lint
-        run: python3 scripts/queue_citation_lint.py
+        run: go run ./cmd/repotool citation-lint
 
       # The book links into this repo's own source with ABSOLUTE GitHub blob URLs,
       # because docs/book/ is also published to Pages where the Jekyll build flattens
@@ -340,8 +340,6 @@ jobs:
           python3 -B scripts/test_bench_peer_preflight.py || rc=1
           python3 -B scripts/test_bench_peer_swap.py || rc=1
           python3 -B scripts/test_hostmem.py || rc=1
-          python3 -B scripts/test_migrate_citations_to_symbols.py || rc=1
-          python3 -B scripts/test_queue_citation_lint.py || rc=1
           exit "$rc"
 
       - name: CHANGELOG fragments (cmd/repotool changelog)

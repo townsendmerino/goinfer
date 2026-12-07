@@ -75,6 +75,7 @@ than papered over.
 | `cmd/gate/gpu.go` | goinfer |
 | `cmd/gate/mutation.go` | goinfer |
 | `cmd/gate/parity.go` | goinfer |
+| `cmd/repotool/citation_lint.go` | goinfer |
 | `constrain/maskcost_test.go` | goinfer |
 | `decoder/deltanet.go` | goinfer |
 | `decoder/forwardn.go` | goinfer |
@@ -92,7 +93,6 @@ than papered over.
 | `scripts/bench_peer.py` | goinfer |
 | `scripts/g33_replay.py` | goinfer |
 | `scripts/g34_blockverify_replay.py` | goinfer |
-| `scripts/queue_citation_lint.py` | goinfer |
 | `scripts/refresh_parity_hashes.sh` | goinfer |
 
 <!-- /CITATION-INDEX -->
