@@ -229,6 +229,8 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 		return MixerMLA, true
 	case a.Inkling2 != nil:
 		return MixerInkling2, true
+	case a.LFM2 != nil && a.IsConvLayer(i):
+		return MixerShortConv, true
 	}
 	return MixerAttention, true
 }
@@ -240,7 +242,7 @@ func (lv ResidentLayerView) RopeGlobal() bool    { return lv.m.w.Arch.IsGlobalLa
 func (lv ResidentLayerView) RopeMscale() float64 { return lv.m.w.Arch.RoPEMscale(lv.i) }
 
 func (lv ResidentLayerView) RotaryDim() int {
-	if lv.m.w.Arch.Gemma4 != nil {
+	if lv.m.w.Arch.Gemma4 != nil || lv.m.w.Arch.RoPEZeroTail {
 		return lv.m.w.Arch.HeadDimAt(lv.i)
 	}
 	return lv.m.BackendView().RotaryDim()

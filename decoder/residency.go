@@ -1013,10 +1013,13 @@ const (
 	MixerNone                           // no mixer: a feed-forward-only block (Nemotron-H's MLP and MoE blocks)
 	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
 	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
+	MixerShortConv                      // LFM2/LFM3 gated short-convolution mixer
 )
 
 // Recurrent reports whether the mixer keeps per-sequence recurrent state instead of a KV cache.
-func (x ResidentMixer) Recurrent() bool { return x == MixerDeltaNet || x == MixerMamba }
+func (x ResidentMixer) Recurrent() bool {
+	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv
+}
 
 // BackendReport renders the load banner's backend field. It NEVER names a backend that is not executing: when the
 // requested one was unavailable it reads "requested metal → running on cpu: <reason>" instead of "metal" (see

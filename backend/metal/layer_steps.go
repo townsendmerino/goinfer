@@ -18,6 +18,7 @@ type (
 const (
 	stepAttention   = program.SublayerAttention
 	stepDeltaNet    = program.SublayerDeltaNet
+	stepShortConv   = program.SublayerShortConv
 	stepMamba       = program.SublayerMamba
 	stepMLA         = program.SublayerMLA
 	stepGemma4MoE   = program.SublayerGemma4MoE
@@ -89,6 +90,8 @@ func (r *resident) loadedSteps(L *residLayer) []layerStep {
 	switch {
 	case L.delta != nil:
 		s = append(s, stepDeltaNet)
+	case L.sconv != nil:
+		s = append(s, stepShortConv)
 	case L.mamba != nil:
 		s = append(s, stepMamba)
 	case L.mla != nil:

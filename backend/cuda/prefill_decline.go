@@ -75,6 +75,9 @@ func (r *cudaResident) prefillFlagsDecline() error {
 		if Ly.isDeltaNet() && r.sandwich {
 			return fmt.Errorf("cuda prefill: sandwich-normed DeltaNet at layer %d needs the sequential path: %w", l, errPrefillDeclined)
 		}
+		if Ly.mixer == decoder.MixerShortConv {
+			return fmt.Errorf("cuda prefill: short-conv at layer %d needs the sequential path: %w", l, errPrefillDeclined)
+		}
 		// K=V layers (Gemma 4 global) batch as decode does: a second k-projection GEMV into the V buffer, then a scale-less
 		// v_norm over it before rope rotates k. That needs the unit-weight buffer, allocated only when some layer is kEqV, so
 		// refuse rather than bind a null weight.

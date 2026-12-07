@@ -209,6 +209,7 @@ func orZeros(v []float32, n int) []float32 {
 // resetRecurrent zeroes every recurrent mixer's state (DeltaNet, Mamba-2 and Inkling 2), as a fresh sequence needs.
 func (r *resident) resetRecurrent() {
 	r.resetDeltaNet()
+	r.resetShortConv()
 	r.resetMamba()
 	r.resetInkling2()
 }
@@ -220,6 +221,7 @@ func (r *resident) resetRecurrentSlot(s int) {
 		r.ckptSlot = -1
 	}
 	r.resetDeltaNetSlot(s)
+	r.resetShortConv()
 	r.resetInkling2()
 	if r.mamba == nil || mambaResetSkipForTest {
 		return

@@ -237,9 +237,13 @@ func DecodeLayerWalk(ops []Op, backend string) (LayerWalk, error) {
 			lw.Mixer = MixerAttention
 			lw.HasAttn = true
 			lw.Attn = aw
-		case SublayerDeltaNet, SublayerMamba, SublayerMLA:
-			if sp.Kind == SublayerDeltaNet && len(subOps) == 4 && subOps[0].Kind == OpNorm && subOps[2].Kind == OpNorm && subOps[3].Kind == OpResidual {
-				lw.Mixer = MixerDeltaNet
+		case SublayerDeltaNet, SublayerShortConv, SublayerMamba, SublayerMLA:
+			if (sp.Kind == SublayerDeltaNet || sp.Kind == SublayerShortConv) && len(subOps) == 4 && subOps[0].Kind == OpNorm && subOps[2].Kind == OpNorm && subOps[3].Kind == OpResidual {
+				if sp.Kind == SublayerShortConv {
+					lw.Mixer = MixerShortConv
+				} else {
+					lw.Mixer = MixerDeltaNet
+				}
 				lw.MixerInputNorm = subOps[0].Norm
 				lw.MixerOutMode = OutPostNormResidual
 				lw.MixerPostNorm = subOps[2].Norm
@@ -252,6 +256,8 @@ func DecodeLayerWalk(ops []Op, backend string) (LayerWalk, error) {
 			switch sp.Kind {
 			case SublayerDeltaNet:
 				lw.Mixer = MixerDeltaNet
+			case SublayerShortConv:
+				lw.Mixer = MixerShortConv
 			case SublayerMamba:
 				lw.Mixer = MixerMamba
 			case SublayerMLA:
