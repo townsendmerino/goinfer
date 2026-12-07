@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 )
 
 const (
@@ -279,7 +281,12 @@ func (b *mdDarwinBox) Loadavg() []float64 {
 }
 
 func (b *mdDarwinBox) SwapUsedMiB() *float64 {
-	return mdParseSwapUsedMiB(mdCmdOut("sysctl", "-n", "vm.swapusage"))
+	used, ok := probe.SwapUsed()
+	if !ok {
+		return nil
+	}
+	v := mdRound1(float64(used) / mdMiB)
+	return &v
 }
 
 func (b *mdDarwinBox) Pages() map[string]float64 {
