@@ -2302,6 +2302,7 @@
       "tokenizer"
     ],
     "internal/runtime/qwen4": [
+      "decoder/arch",
       "internal/runtime/archparts"
     ],
     "internal/runtime/rope": [
