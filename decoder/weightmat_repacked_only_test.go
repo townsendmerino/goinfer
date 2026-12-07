@@ -171,7 +171,7 @@ func TestQuantizeEmbedWM_repackedOnlyMatchesCanonical(t *testing.T) {
 // what every other int4 tensor already gets from quantizeWM.
 func TestQuantizeEmbedWM_ineligibleShapeFallsBackToCanonical(t *testing.T) {
 	const rows, cols = 6, 64 // 6 is not a multiple of 4
-	if runtime.GOARCH != "arm64" || linalg.PreferredInt4Layout(rows, cols, int4GroupSize) == linalg.LayoutRow4 {
+	if linalg.PreferredInt4Layout(rows, cols, int4GroupSize) == linalg.LayoutRow4 {
 		t.Fatal("test setup: this shape is supposed to be row4-ineligible")
 	}
 	f32 := syntheticEmbedF32(rows, cols)
