@@ -189,7 +189,7 @@ func TestCIDocsOnly(t *testing.T) {
 		if got := cls(nil, rootBump()); got != "version" {
 			t.Fatalf("root bump: got %q, want version", got)
 		}
-		if got := cls(nil, map[string]subPair{"go.mod": {"github.com/townsendmerino/aikit v", "github.com/townsendmerino/aikit v9."}}); got != "full" {
+		if got := cls(nil, map[string]subPair{"go.mod": {"github.com/townsendmerino/aikit/v2 v", "github.com/townsendmerino/aikit/v2 v9."}}); got != "full" {
 			t.Fatalf("aikit bump: got %q, want full", got)
 		}
 		if got := cls(map[string]string{"go.mod": "require example.com/other v1.0.0\n"}, nil); got != "full" {
@@ -223,7 +223,7 @@ func TestCIDocsOnly(t *testing.T) {
 		if got := cls(map[string]string{"backend/cuda/doc.go": "//x\n"}, rootBump()); got != "backend" {
 			t.Errorf("backend+bump: got %q, want backend", got)
 		}
-		if got := cls(nil, map[string]subPair{"backend/metal/go.mod": {"github.com/townsendmerino/aikit v", "github.com/townsendmerino/aikit v9."}}); got != "backend" {
+		if got := cls(nil, map[string]subPair{"backend/metal/go.mod": {"github.com/townsendmerino/aikit/v2 v", "github.com/townsendmerino/aikit/v2 v9."}}); got != "backend" {
 			t.Errorf("backend go.mod: got %q, want backend", got)
 		}
 		if got := cls(map[string]string{"backend/metal/go.sum": "example.com/other v0.99.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"}, nil); got != "backend" {

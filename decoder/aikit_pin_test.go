@@ -23,7 +23,7 @@ func TestAikitPinsAgree(t *testing.T) {
 
 // testAikitRootPinsAgree pins every module's aikit require to the ROOT's.
 func testAikitRootPinsAgree(t *testing.T) {
-	req := regexp.MustCompile(`(?m)^\s*github\.com/townsendmerino/aikit (v[0-9][^\s]*)`)
+	req := regexp.MustCompile(`(?m)^\s*github\.com/townsendmerino/aikit/v2 (v[0-9][^\s]*)`)
 
 	read := func(mod string) string {
 		b, err := os.ReadFile(filepath.Join("..", mod, "go.mod"))
