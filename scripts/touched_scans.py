@@ -448,6 +448,7 @@ SCANS = [
     Scan("internal/runtime/sampling", "TestSweepCoverage_fullSweepRunsSomewhere", F(".github/workflows/ci.yml")),
     Scan("multimodal", "TestRaceSubset_runsInFullSomewhere", F(".github/workflows/ci.yml")),
     Scan("internal/runtime/kvmgr", "TestOracle_runsInFullSomewhere", F(".github/workflows/ci.yml")),
+    Scan("cmd/repotool", "TestCUDADeviceSuite", F("internal/testgate/testgate.go")),
     # cmd/lint mirrors CI's staticcheck steps and the pin, writes go.work files from the root go.mod's go line, and holds the
     # cgo target's module free of platform files (fnmatch's * crosses /, so gpu/*.go is every .go file under gpu/).
     Scan("cmd/lint", "TestTargets_matchCI", F(".github/workflows/ci.yml")),

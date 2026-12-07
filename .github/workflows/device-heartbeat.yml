@@ -1,6 +1,6 @@
 # Reads the device suites' run-completed heartbeats ("device-suite status: <box>" issues, rewritten by every completed run) and files
 # "device-suite heartbeat stale: <box>" when no completed run is newer than 36 h. A green device suite leaves no other trace.
-# scripts/device_suite_heartbeat.py; the box list is its --expect arguments.
+# cmd/repotool device-suite-heartbeat; the box list is its --expect arguments.
 name: device-heartbeat
 on:
   schedule:
@@ -14,7 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: check the heartbeats
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/device_suite_heartbeat.py --expect nobara --expect mac
+        run: go run ./cmd/repotool device-suite-heartbeat --expect nobara --expect mac

@@ -32,7 +32,7 @@ Repo: `~/tmcode/goinfer` on the Mac (`aikit` is the sibling). In Cowork it is mo
 git log -5 --format='%h %ad %s' --date=short -- <doc>
 grep -rn '<basename>' --include='*.md' docs README.md CLAUDE.md | grep -v '^docs/completed'   # live refs
 grep -c '<doc path>|' docs/citation-index.md                                              # citation-index rows keyed to it
-python3 scripts/doc_review_staleness.py                                                   # is this doc even due for a look?
+go run ./cmd/repotool doc-review-staleness                                                # is this doc even due for a look?
 ```
 
 The last one is a cheap triage step, not a substitute for the rest of this skill: if the doc
@@ -138,7 +138,7 @@ doc is not already at the right location for its verdict:
 ## 3b. Every pass, regardless of verdict — the doc-reviewed footer
 
 Task docs (the notes' `tasks/*.md` and `tasks/parked/*.md`, and the six still in goinfer's `docs/tasks/`) each carry a trailing
-`<!-- doc-reviewed: YYYY-MM-DD -->` footer, checked by `scripts/doc_review_staleness.py` (step 1).
+`<!-- doc-reviewed: YYYY-MM-DD -->` footer, checked by `go run ./cmd/repotool doc-review-staleness` (step 1).
 **Add it if missing, update the date if present, on every pass that verifies the doc — including a
 pass that changes nothing at all.** A doc confirmed accurate today and left untouched still needs
 its footer bumped to today, or the staleness script has no way to know it was actually looked at;

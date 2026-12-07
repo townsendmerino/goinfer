@@ -34,7 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HOURS: ${{ inputs.hours || '24' }}
-        run: python3 -B scripts/ci_flakes.py --repo "$GITHUB_REPOSITORY" --hours "$HOURS" --out ci-flakes
+        run: go run ./cmd/repotool ci-flakes --repo "$GITHUB_REPOSITORY" --hours "$HOURS" --out ci-flakes
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: ci-flakes

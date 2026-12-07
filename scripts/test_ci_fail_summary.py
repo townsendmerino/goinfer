@@ -5,6 +5,7 @@ passed around them, a failed test's output is printed as text, a package that fa
 Run: python3 -B scripts/test_ci_fail_summary.py"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,8 +15,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SH = os.path.join(HERE, "ci_fail_summary.sh")
 MOD = "github.com/townsendmerino/goinfer"
-sys.path.insert(0, HERE)
-import ci_flakes  # noqa: E402
+FAIL_RE = re.compile(r"--- FAIL: (Test[A-Za-z0-9_]+(?:/[^\s\"\\]+)?)")
 
 
 def ev(action, test=None, pkg="decoder", out=None, **more):
@@ -100,7 +100,8 @@ class Names(unittest.TestCase):
         _, out = run(failing("TestBroken") + failing("TestTable/case_2") + [ev("fail")] +
                      [ev("run", "TestHangs", "serveapp")] + [ev("output", "TestHangs", "serveapp", l) for l in hang] + [ev("fail", pkg="serveapp")])
         log = "\n".join("2026-11-27T04:04:58.8168616Z " + l for l in out.splitlines())
-        self.assertEqual(ci_flakes.failed_tests_from_log(log), (["TestBroken", "TestHangs", "TestTable/case_2"], ""))
+        found = sorted({m.group(1) for m in FAIL_RE.finditer(log)})
+        self.assertEqual(found, ["TestBroken", "TestHangs", "TestTable/case_2"])
 
 
 class Output(unittest.TestCase):

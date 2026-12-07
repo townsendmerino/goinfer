@@ -141,7 +141,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/ci_pr_covered.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" || echo "pr_covered=false" >> "$GITHUB_OUTPUT"
+        run: go run ./cmd/repotool ci-pr-covered --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" || echo "pr_covered=false" >> "$GITHUB_OUTPUT"
 
   # Root module: the pure-Go runtime (decoder / tokenizer / constrain / demo).
   # Resolves the published aikit from the proxy — no workspace needed.
@@ -197,7 +197,7 @@ jobs:
       # Tracker ids in exported declarations' doc comments, held per file to testdata/comment_trackers.ratchet. A file
       # that moves takes its ids to a path the ratchet does not list, so the move fails here, on the PR.
       - name: comment census (tree)
-        run: python3 -B scripts/comment_census.py tree
+        run: go run ./cmd/repotool comment-census tree
 
       # The release parity sweep builds with `-tags realckpt`, and CI never did — so a
       # realckpt-only compile error reached main and broke the sweep before it could run a
@@ -342,7 +342,6 @@ jobs:
           python3 -B scripts/test_hostmem.py || rc=1
           python3 -B scripts/test_power.py || rc=1
           python3 -B scripts/test_book_tokens.py || rc=1
-          python3 -B scripts/test_comment_diet.py || rc=1
           python3 -B scripts/test_migrate_citations_to_symbols.py || rc=1
           python3 -B scripts/test_queue_citation_lint.py || rc=1
           exit "$rc"
@@ -353,25 +352,15 @@ jobs:
         run: python3 -B scripts/test_touched.py
       - name: task_docs.py unstub
         run: python3 -B scripts/test_task_docs.py
-      - name: queue and task-doc readers (notes checkout or docs/)
-        run: python3 -B scripts/test_notes_readers.py
       - name: CHANGELOG fragments (cmd/repotool changelog)
         run: go run ./cmd/repotool changelog render > /dev/null
-
-      # The night job cuda-device-suite judges `go test -json` of the CUDA module run with a device: a failed test, a failed package and a
-      # skip that says "no device" are red, whatever go test's exit status. Fed fake streams, with a plant that treats skips as passes.
-      # Stdlib, under a second.
-      - name: cuda-device-suite verdict
-        run: python3 -B scripts/test_cuda_device_suite.py
 
       # The same job turns its verdict into a GitHub issue (red opens one or comments on the open one, green closes it) and an 18:00 systemd timer queues it each
       # evening unless it is already queued. Both are fed a fake gh and a fake night.py, with a plant that reads every verdict as green. Stdlib, under a second.
       - name: cuda-device-suite issue and queue
         run: |
-          python3 -B scripts/test_cuda_device_suite_issue.py
           python3 -B scripts/test_cuda_device_suite_queue.py
           python3 -B scripts/test_gate_gpu_weekly_queue.py
-          python3 -B scripts/test_device_suite_heartbeat.py
           python3 -B scripts/test_ci_skip_count.py
           python3 -B scripts/test_ci_fail_summary.py
           python3 -B scripts/test_metal_device_suite.py
@@ -386,13 +375,6 @@ jobs:
       # is a real commit in a scratch worktree. Stdlib, seconds.
       - name: docs-only classifier
         run: python3 -B scripts/test_ci_docs_only.py
-      # ci_pr_covered.py's decision (match, mismatch, failed or unfinished PR run, no PR, squash, missing artifact, API
-      # error) on fake git and API answers. Stdlib, milliseconds.
-      - name: pr_covered decision
-        run: python3 -B scripts/test_ci_pr_covered.py
-      # ci_flakes.py's parsing (go test -json, job logs) and per-failure records, on a small fixture. Stdlib, milliseconds.
-      - name: ci-flakes parsing
-        run: python3 -B scripts/test_ci_flakes.py
 
       # The pre-push hook's range checks (scripts/pre_push_range.sh): gofmt over the pushed .go files, and product code
       # pushed straight to main refused unless the tip is a release. Real commits in a scratch worktree. Stdlib, seconds.

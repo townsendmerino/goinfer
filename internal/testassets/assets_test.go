@@ -97,12 +97,11 @@ func TestAssetRegistry_noDirectReads(t *testing.T) {
 // of trusted. Bash cannot read JSON and Go cannot be called from the preflight, so the predicate
 // necessarily exists twice; what makes that acceptable is this test, not good intentions.
 func TestAssetRegistry_agreesWithPreflight(t *testing.T) {
-	// No cmd.Dir: the script path is already relative to the test's working directory, and setting
-	// Dir would apply the root twice. The script locates the registry from its own __file__.
-	cmd := exec.Command("python3", filepath.Join(assetRoot(), "scripts/asset_registry.py"), "verdicts")
+	cmd := exec.Command("go", "run", "./cmd/repotool", "asset-registry", "verdicts")
+	cmd.Dir = assetRoot()
 	out, err := cmd.Output()
 	if err != nil {
-		t.Skipf("cannot run scripts/asset_registry.py (%v) — the two predicates are UNCOMPARED on "+
+		t.Skipf("cannot run cmd/repotool asset-registry (%v) — the two predicates are UNCOMPARED on "+
 			"this box, not proven equal", err)
 	}
 	var py map[string]struct {

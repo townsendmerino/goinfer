@@ -16,6 +16,8 @@ func main() {
 	args := os.Args[2:]
 	var code int
 	switch sub {
+	case "asset-registry":
+		code = runAssetRegistry(args)
 	case "book-link-lint":
 		code = runBookLinkLint(args)
 	case "book-pager":
@@ -24,8 +26,28 @@ func main() {
 		code = runBuildSearchIndex(args)
 	case "changelog":
 		code = runChangelog(args)
+	case "ci-checks":
+		code = runCIChecks(args)
+	case "ci-flakes":
+		code = runCIFlakes(args)
+	case "ci-pr-covered":
+		code = runCIPRCovered(args)
 	case "ci-test-summary":
 		code = runCITestSummary(args)
+	case "comment-census":
+		code = runCommentCensus(args)
+	case "comment-diet":
+		code = runCommentDiet(args)
+	case "cuda-device-suite":
+		code = runCUDADeviceSuite(args)
+	case "cuda-device-suite-issue":
+		code = runCUDADeviceSuiteIssue(args)
+	case "device-suite-heartbeat":
+		code = runDeviceSuiteHeartbeat(args)
+	case "doc-id-collisions":
+		code = runDocIDCollisions(args)
+	case "doc-review-staleness":
+		code = runDocReviewStaleness(args)
 	case "site-release-data":
 		code = runSiteReleaseData(args)
 	default:
@@ -37,5 +59,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-test-summary|site-release-data> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|site-release-data> [args...]")
 }

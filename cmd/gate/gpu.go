@@ -1279,7 +1279,7 @@ func readRepo() repoInput {
 	var in repoInput
 	out, err := exec.Command("python3", "scripts/queue_citation_lint.py").CombinedOutput()
 	in.LintOK, in.LintOut = err == nil, string(out)
-	rows, err := exec.Command("python3", "scripts/ci_checks.py").Output()
+	rows, err := exec.Command("go", "run", "./cmd/repotool", "ci-checks").Output()
 	in.RowsOK, in.Rows = err == nil, string(rows)
 	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		in.RowsErr = strings.ReplaceAll(strings.TrimSpace(string(ee.Stderr)), "\n", " ")
