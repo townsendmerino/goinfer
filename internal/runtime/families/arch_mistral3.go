@@ -24,11 +24,6 @@ import (
 // key rope.ParseScaling reads. Left unhandled, its default (0.1·ln(16)+1 ≈ 1.277) would silently override the correct 1.0, so it is
 // overridden the way deepseekArchitecture does.
 func ministral3Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
-	// Mistral Small 4 uses outer model_type "mistral3" with text_config.model_type "mistral4" (MLA + routed MoE).
-	// Decline non-dense wrapped text models by name instead of routing them into dense Ministral 3.
-	if cfg.TextModelType != "" && cfg.TextModelType != "ministral3" && cfg.TextModelType != "mistral" && cfg.TextModelType != "mistral3" {
-		return nil, nil, fmt.Errorf("%w: model_type %q wraps unsupported text_config.model_type %q", ErrUnsupportedModel, cfg.ModelType, cfg.TextModelType)
-	}
 	// backfillFlatRope BEFORE ValidateLlama: the released checkpoints carry ONLY a nested
 	// rope_parameters (no flat rope_theta), and ValidateLlama itself requires RoPEGlobalBase > 0
 	// — the same ordering mistralArchitecture uses, for the same reason.
