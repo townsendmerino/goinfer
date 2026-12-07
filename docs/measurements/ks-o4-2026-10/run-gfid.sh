@@ -57,7 +57,7 @@ run() { local t=0; while :; do phase "$@"; r=$?; [ $r = 9 ] || return $r; t=$((t
 tp0=$(date +%s)
 run pilot
 tp=$(( $(date +%s) - tp0 ))
-python3 "$wt/scripts/power.py" fidelity --from-positions "$LOG/pilot-positions.jsonl" | tee "$LOG/pilot-power.txt"
+(cd "$wt" && go run ./cmd/repotool power fidelity --from-positions "$LOG/pilot-positions.jsonl") | tee "$LOG/pilot-power.txt"
 pooled=$(grep -o 'prompts for the gate: [0-9]*' "$LOG/pilot-power.txt" | grep -o '[0-9]*$')
 [ -n "$pooled" ] || { echo "VOID: power.py gave no prompt count"; exit 2; }
 ask=$(( (pooled + 1) / 2 ))
