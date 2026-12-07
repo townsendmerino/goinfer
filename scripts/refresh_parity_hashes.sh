@@ -38,9 +38,9 @@ while [ $# -gt 0 ] && { [ "$1" = "--ignore-timing-lock" ] || [ "$1" = "--wait" ]
 	if [ "$1" = "--wait" ]; then waitargs=(--wait "$2"); shift 2; else ignore=1; shift; fi
 done
 if [ -n "$ignore" ]; then
-	python3 scripts/timing_lock.py check --tool refresh_parity_hashes.sh --ignore-timing-lock || exit $?
+	go run ./cmd/repotool timing-lock check --tool refresh_parity_hashes.sh --ignore-timing-lock || exit $?
 elif [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
-	exec python3 scripts/timing_lock.py run --shared --label refresh_parity_hashes.sh ${waitargs[@]+"${waitargs[@]}"} -- bash scripts/refresh_parity_hashes.sh "$@"
+	exec go run ./cmd/repotool timing-lock run --shared --label refresh_parity_hashes.sh ${waitargs[@]+"${waitargs[@]}"} -- bash scripts/refresh_parity_hashes.sh "$@"
 fi
 
 # PRE-FLIGHT: the manifest must be CLEAN before the refresh runs.

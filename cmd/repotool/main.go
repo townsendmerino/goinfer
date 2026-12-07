@@ -60,6 +60,8 @@ func main() {
 		code = runSiteReleaseData(args)
 	case "task-docs":
 		code = runTaskDocs(args)
+	case "timing-lock":
+		code = runTimingLock(args)
 	case "touched":
 		code = runTouched(args)
 	default:
@@ -71,5 +73,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|migrate-citations|power|site-release-data|task-docs|touched> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|migrate-citations|power|site-release-data|task-docs|timing-lock|touched> [args...]")
 }
