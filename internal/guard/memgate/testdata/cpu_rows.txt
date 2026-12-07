@@ -294,6 +294,12 @@ testdata/nemotron3nano-tiny int4
 testdata/nemotron3nano-tiny int4/g32
 testdata/nemotron3nano-tiny int8int8
 testdata/nemotron3nano-tiny int8int8/g32
+testdata/olmicro-tiny f32
+testdata/olmicro-tiny f32/g32
+testdata/olmicro-tiny int4
+testdata/olmicro-tiny int4/g32
+testdata/olmicro-tiny int8int8
+testdata/olmicro-tiny int8int8/g32
 testdata/olmo3-tiny f32
 testdata/olmo3-tiny f32/g32
 testdata/olmo3-tiny int4

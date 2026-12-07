@@ -13,6 +13,7 @@ import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
 // isWebGPUBackend reports whether a Backend.Name() string names the webgpu backend. NOT a plain
@@ -953,13 +954,8 @@ func (m *Model) embedResident(id int) []float32 { return m.embedResidentInto(id,
 // embedIsTableRow reports whether embedResidentInto is exactly m.w.Embed.Row: no embedding multiplier of either kind is
 // applied. A resident that gathers the next token's embedding itself (GreedyChainAvailable) is exact only then.
 func (m *Model) embedIsTableRow() bool {
-	if sc := m.w.Arch.EmbedScale; sc != 0 && sc != 1 {
-		return false
-	}
-	if g := m.w.Arch.Granite; g != nil && g.EmbMul != 0 && g.EmbMul != 1 {
-		return false
-	}
-	return true
+	sc := m.w.Arch.EffectiveEmbedScale()
+	return (sc == 0 || sc == 1) && len(m.w.Arch.EmbedNorm) == 0
 }
 
 // embedResidentInto is embedResident with a caller-owned destination: dst is reused when its
@@ -989,21 +985,7 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	}
 	h := row[:hidden]
 	m.w.Embed.Row(id, h)
-	// Gemma's √hidden embedding multiplier (Architecture.EmbedScale), mirroring runLayers.
-	// Applied here rather than on the GPU so the resident stream starts where the CPU's does.
-	if sc := m.w.Arch.EmbedScale; sc != 0 && sc != 1 {
-		f := float32(sc)
-		for i := range h {
-			h[i] *= f
-		}
-	}
-	// Granite embedding_multiplier — the resident residual stream starts at emb·EmbMul
-	// (the only Granite scalar applied outside the resident runner / weight folds).
-	if g := m.w.Arch.Granite; g != nil && g.EmbMul != 0 && g.EmbMul != 1 {
-		for i := range h {
-			h[i] *= g.EmbMul
-		}
-	}
+	m.w.Arch.ApplyEmbedScaleNorm(h, normact.RMS)
 	if n > hidden {
 		tail := row[hidden:]
 		e := m.cpuEngine()

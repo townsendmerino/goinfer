@@ -56,6 +56,9 @@ func (m *Engine) RunLayers(id int, cache *Cache) ([]float32, error) {
 			h[i] *= scale
 		}
 	}
+	if len(arch.EmbedNorm) > 0 {
+		normact.RMS(h, arch.EmbedNorm, 1, hidden, arch.EmbedNormEps, false)
+	}
 	// Learned absolute position embedding (GPT-2): add wpe[pos], where pos is
 	// this token's absolute position (the cache advances on Append inside
 	// attention, so cache.Pos() here is still this step's position).

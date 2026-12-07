@@ -46,6 +46,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
 	// projection, not qwen3.5's double-width q-gate (Architecture.qwen35.AttnGate).
 	"olmo_hybrid": {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmicro":     {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
 	// InternLM3 is a llama alias: same descriptor, so the same (empty) feature profile.
 	// Its dynamic-NTK rope resolves to no scaling at all in-window, so it does not even
 	// need FeatRopeMscale.
@@ -226,6 +227,7 @@ var admissionGolden = map[string][]string{
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
 	"spark2_5": {},
+	"olmicro":  {},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {},

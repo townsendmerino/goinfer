@@ -32,11 +32,12 @@ type Config struct {
 	SlidingWindow         int     `json:"sliding_window"`         // 512 (270M)
 	SlidingWindowPattern  int     `json:"sliding_window_pattern"` // 6 → 5 local : 1 global
 	QueryPreAttnScalar    float64 `json:"query_pre_attn_scalar"`  // 256 (270M)
-	UseQKNorm             bool    `json:"use_qk_norm"`            // true in Gemma 3
 	HiddenActivation      string  `json:"hidden_activation"`      // Gemma: "gelu_pytorch_tanh"
 	HiddenAct             string  `json:"hidden_act"`             // Llama/Qwen: "silu" (different JSON key)
+	UseQKNorm             bool    `json:"use_qk_norm"`            // true in Gemma 3
 	AttentionBias         bool    `json:"attention_bias"`         // Qwen2/GPT-2 add q/k/v/o bias; Llama-3/Qwen3 don't
 	UseSlidingWindow      bool    `json:"use_sliding_window"`     // Qwen2: gate for sliding-window attention (usually false)
+	EnableMoeBlock        bool    `json:"enable_moe_block"`       // Gemma 4 26B-A4B MoE gate
 
 	// Mixture-of-experts. NormTopKProb is a *bool so an absent field can default
 	// to true (HF's MixtralConfig default). Mixtral names the expert count
@@ -50,8 +51,7 @@ type Config struct {
 	// Gemma 4 26B-A4B MoE (model_type gemma4, text_config.enable_moe_block=true). It spells the per-token expert count
 	// top_k_experts (not num_experts_per_tok) and gates the whole parallel dense+MoE FFN sub-block on enable_moe_block; the dense
 	// E2B/E4B/12B variants leave both zero/false.
-	EnableMoeBlock bool `json:"enable_moe_block"`
-	TopKExperts    int  `json:"top_k_experts"`
+	TopKExperts int `json:"top_k_experts"`
 	// SharedExpertIntermediateSize is the always-on shared expert's FFN width
 	// (Qwen-MoE/Qwen2-MoE). 0/absent ⇒ no shared expert.
 	SharedExpertIntermediateSize int `json:"shared_expert_intermediate_size"`
@@ -213,9 +213,14 @@ type Config struct {
 	LinearValueHeadDim  int `json:"linear_value_head_dim"`
 	LinearNumKeyHeads   int `json:"linear_num_key_heads"`
 	LinearNumValueHeads int `json:"linear_num_value_heads"`
-	// LinearAllowNegEigval (Olmo Hybrid only): widens the write-gate beta from sigmoid's [0,1) to [0,2) (beta * 2.0), extending
-	// the delta-rule's eigenvalue range to include negative. Absent (false) for every other DeltaNet family.
+	// LinearAllowNegEigval (Olmo Hybrid / Olmicro): widens the write-gate beta from sigmoid's [0,1) to [0,2) (beta * 2.0),
+	// extending the delta-rule's eigenvalue range to include negative. Absent (false) for every other DeltaNet family.
 	LinearAllowNegEigval bool `json:"linear_allow_neg_eigval"`
+	// Olmicro (model_type "olmicro"): per-head QK-norm, elementwise sigmoid attention gate, and post-scale embedding RMSNorm.
+	UseAttentionGate bool    `json:"use_attention_gate,omitempty"`
+	UseHeadQKNorm    bool    `json:"use_head_qk_norm,omitempty"`
+	EmbedScale       float64 `json:"embed_scale,omitempty"`
+	EmbeddingNormEps float64 `json:"embedding_norm_eps,omitempty"`
 	// FullAttentionInterval (Qwen3-Next only; qwen3_5_moe states the per-layer pattern in LayerTypes): the released config has no
 	// layer_types, so the pattern is computed: layer i (0-indexed) is full_attention when (i+1)%FullAttentionInterval==0, else
 	// linear_attention. NormalizeQwen3NextLayerTypes turns this into the LayerTypes list every other consumer reads, so it is the

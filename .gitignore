@@ -331,6 +331,7 @@ decoder/testdata/laguna-*-tiny/*.py
 decoder/testdata/.spark2-5-code/
 decoder/testdata/spark2-5-tiny/*.py
 !decoder/testdata/spark2-5-tiny/model.safetensors
+!decoder/testdata/olmicro-tiny/model.safetensors
 
 # Flint (flint) tiny fixture (~1.5 MB, scripts/pin_flint_tiny.py): weights and config.json are
 # tracked so the T1 forward and window-boundary gates run in CI; the fetched upstream
