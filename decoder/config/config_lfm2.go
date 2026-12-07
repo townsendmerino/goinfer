@@ -37,3 +37,37 @@ func (c *Config) ValidateLFM2() error {
 	}
 	return nil
 }
+
+// ValidateLFM3 checks the lfm3 tri-hybrid shape (conv, sliding_attention, full_attention) before anything is loaded.
+func (c *Config) ValidateLFM3() error {
+	switch {
+	case len(c.LayerTypes) != c.NumLayers:
+		return fmt.Errorf("decoder(lfm3): layer_types has %d entries, want %d", len(c.LayerTypes), c.NumLayers)
+	case c.ConvLCache <= 0:
+		return fmt.Errorf("decoder(lfm3): conv_L_cache=%d must be >0", c.ConvLCache)
+	case c.ConvDim != 0 && c.ConvDim != c.HiddenDim:
+		return fmt.Errorf("decoder(lfm3): conv_dim=%d != hidden_size=%d", c.ConvDim, c.HiddenDim)
+	case c.ConvBias:
+		return fmt.Errorf("decoder(lfm3): conv_bias=true unsupported")
+	case c.NumHeads <= 0 || c.NumKVHeads <= 0 || c.NumHeads%c.NumKVHeads != 0:
+		return fmt.Errorf("decoder(lfm3): bad GQA (heads=%d kv_heads=%d)", c.NumHeads, c.NumKVHeads)
+	case c.IntermediateDim <= 0:
+		return fmt.Errorf("decoder(lfm3): intermediate_size=%d must be >0", c.IntermediateDim)
+	case c.NormEps <= 0:
+		return fmt.Errorf("decoder(lfm3): norm_eps=%v must be >0", c.NormEps)
+	}
+	hasSliding := false
+	for i, t := range c.LayerTypes {
+		switch t {
+		case "conv", "full_attention":
+		case "sliding_attention":
+			hasSliding = true
+		default:
+			return fmt.Errorf("decoder(lfm3): layer_types[%d]=%q (have: conv, sliding_attention, full_attention)", i, t)
+		}
+	}
+	if hasSliding && c.SlidingWindow <= 0 {
+		return fmt.Errorf("decoder(lfm3): sliding_window=%d must be >0 when layer_types has sliding_attention", c.SlidingWindow)
+	}
+	return nil
+}

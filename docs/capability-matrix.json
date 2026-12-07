@@ -570,6 +570,31 @@
     "parity": "full-oracle 100.0%/1.00000"
   },
   {
+    "name": "lfm3",
+    "model_types": [
+      "lfm3",
+      "lfm3_vl"
+    ],
+    "display_name": "LFM3",
+    "description": "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)",
+    "summary": "Liquid AI's LFM3 (1.7B): short convolutions mixed with sliding and full attention, text only on the CPU.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "interleave",
+    "qk_norm": true,
+    "rope_style": "partial",
+    "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": true,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "laguna",
     "model_types": [
       "laguna"
