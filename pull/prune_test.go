@@ -1,6 +1,7 @@
 package pull
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -504,8 +505,8 @@ func TestRemoveStaleSidecar_refusesADotDotPathThroughASymlink(t *testing.T) {
 		"sidecar":   {Path: dotdot, Version: 16},
 	}
 	for what, s := range cases {
-		if removed, err := RemoveStaleSidecar(root, s, 17); err == nil || len(removed) != 0 {
-			t.Errorf("%s through a symlink and ..: removed %v, err %v; want a refusal that removes nothing", what, removed, err)
+		if removed, err := RemoveStaleSidecar(root, s, 17); !errors.Is(err, os.ErrInvalid) || len(removed) != 0 {
+			t.Errorf("%s through a symlink and ..: removed %v, err %v; want a refusal (ErrInvalid) that removes nothing", what, removed, err)
 		}
 	}
 	for _, f := range append([]string{side}, victims...) {
@@ -547,7 +548,7 @@ func TestStaleSidecars_unreadableSidecarNameReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Unreadable) != 1 || !strings.Contains(l.Unreadable[0].Error(), "m.int4.cpu.v16.giw") {
+	if len(l.Stale) != 0 || len(l.Unreadable) != 1 || !strings.Contains(l.Unreadable[0].Error(), "m.int4.cpu.v16.giw") {
 		t.Errorf("StaleSidecars = stale %+v, unreadable %v; want the sidecar name reported unreadable", l.Stale, l.Unreadable)
 	}
 }
@@ -594,5 +595,69 @@ func TestStaleSidecars_sidecarHardLinkedToItsCompanion(t *testing.T) {
 	if s := got[0]; s.SharedWith != "" || s.Freed() != 30 || Reclaimed(got, got) != 30 {
 		t.Errorf("SharedWith %q, Freed %d, Reclaimed %d; want \"\", 30, 30 (one file, both names removed)",
 			s.SharedWith, s.Freed(), Reclaimed(got, got))
+	}
+	onlySidecar, onlyCopy := got[0], got[0]
+	onlySidecar.Companions = nil
+	onlyCopy.Absent = true
+	for what, removed := range map[string]StaleSidecar{"the sidecar": onlySidecar, "the copy": onlyCopy} {
+		if n := Reclaimed(got, []StaleSidecar{removed}); n != 0 {
+			t.Errorf("Reclaimed(only %s removed) = %d, want 0 (the other name keeps the file)", what, n)
+		}
+	}
+}
+
+// TestReclaimed_afterTheFilesAreGone: Reclaimed runs after the removal, so the same-file test must not need the files.
+// Two stale names of one file, and a sidecar and its own companion that are one file, each reclaim the size once.
+func TestReclaimed_afterTheFilesAreGone(t *testing.T) {
+	dir := t.TempDir()
+	a := filepath.Join(dir, "m.int4.cpu.v15.giw")
+	b := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	other := filepath.Join(dir, "n.int4.cpu.v16.giw")
+	for _, p := range []string{a, other} {
+		if err := os.WriteFile(p, make([]byte, 50), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range [][2]string{{a, b}, {other, other + ".replaced-1-2"}} {
+		if err := os.Link(l[0], l[1]); err != nil {
+			t.Skipf("no hard links here: %v", err)
+		}
+	}
+	got := listStale(t, dir, 17)
+	if len(got) != 3 {
+		t.Fatalf("StaleSidecars = %+v, want three entries", got)
+	}
+	for _, s := range got {
+		if _, err := RemoveStaleSidecar(dir, s, 17); err != nil {
+			t.Fatalf("RemoveStaleSidecar(%s): %v", s.Path, err)
+		}
+	}
+	if n := Reclaimed(got, got); n != 100 {
+		t.Errorf("Reclaimed after removal = %d, want 100 (two files of 50, each under two names)", n)
+	}
+}
+
+// TestStaleSidecars_unreadableSidecarReportedOnce: a sidecar the walk could not stat, whose name its companion's lookup
+// cannot read either, is in Unreadable once.
+func TestStaleSidecars_unreadableSidecarReportedOnce(t *testing.T) {
+	skipWithoutPermissions(t)
+	root := t.TempDir()
+	dir := filepath.Join(root, "d")
+	if err := os.MkdirAll(filepath.Join(dir, "m.int4.cpu.v16.giw.verified"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "m.int4.cpu.v16.giw"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	l, err := StaleSidecars(root, 17)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Stale) != 0 || len(l.Unreadable) != 1 {
+		t.Errorf("StaleSidecars = stale %+v, unreadable %v; want nothing stale and the sidecar unreadable once", l.Stale, l.Unreadable)
 	}
 }

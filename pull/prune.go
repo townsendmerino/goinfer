@@ -179,6 +179,7 @@ func StaleSidecars(root string, current int) (Listing, error) {
 	}
 	l := Listing{Root: resolved}
 	byPath := map[string]*StaleSidecar{}
+	unreadable := map[string]bool{} // a sidecar name already in l.Unreadable, so it is reported once
 	var companions []Companion
 	err = filepath.WalkDir(resolved, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -200,7 +201,7 @@ func StaleSidecars(root string, current int) (Listing, error) {
 					l.Unreadable = append(l.Unreadable, err)
 					return nil
 				}
-				c.Bytes, c.info = info.Size(), info
+				c.Bytes, c.info = info.Size(), withIdentity(info)
 			}
 			companions = append(companions, c)
 			if d.IsDir() {
@@ -217,16 +218,16 @@ func StaleSidecars(root string, current int) (Listing, error) {
 		}
 		info, err := d.Info()
 		if err != nil {
+			unreadable[p] = true
 			l.Unreadable = append(l.Unreadable, err)
 			return nil
 		}
-		byPath[p] = &StaleSidecar{Path: p, Version: v, Bytes: info.Size(), info: info}
+		byPath[p] = &StaleSidecar{Path: p, Version: v, Bytes: info.Size(), info: withIdentity(info)}
 		return nil
 	})
 	if err != nil {
 		return Listing{}, err
 	}
-	unreadable := map[string]bool{} // a sidecar name already reported, once for all its companions
 	for _, c := range companions {
 		side := filepath.Join(filepath.Dir(c.Path), companionSidecar(filepath.Base(c.Path)))
 		s := byPath[side]
@@ -267,6 +268,14 @@ func StaleSidecars(root string, current int) (Listing, error) {
 	}
 	slices.SortFunc(l.Stale, func(a, b StaleSidecar) int { return cmp.Compare(a.Path, b.Path) })
 	return l, nil
+}
+
+// withIdentity is info with its file identity loaded now, while the file is there. On Windows a FileInfo from a directory
+// read of a volume without file ids (FILE_FULL_DIR_INFO) loads it on first os.SameFile by opening the path, which fails
+// once the file is removed, and Reclaimed compares identities after the removal.
+func withIdentity(info os.FileInfo) os.FileInfo {
+	_ = os.SameFile(info, info)
+	return info
 }
 
 // Reclaimed is the disk that removing removed (from listed, the listing it came from, each entry's Companions cut to the

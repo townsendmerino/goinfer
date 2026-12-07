@@ -1,6 +1,7 @@
 package pullcmd
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -180,7 +181,9 @@ func fileUnit(sidecars, companions int) string {
 }
 
 // pruneTally is what -apply did to the files listed: every one is removed (a sidecar or a companion), failed, not tried
-// (its sidecar's removal failed or was refused, which stops that entry), or vanished (gone before its turn came).
+// (its entry stopped), or vanished (gone before its turn came). An entry stops on one error: when that error names its
+// sidecar, the sidecar is the file that failed; otherwise (a refusal of the entry, or an Absent one) the failure is the
+// entry's own, counted in failed beside its files, all not tried.
 type pruneTally struct {
 	sidecars, companions, failed, untried, vanished int
 }
@@ -208,10 +211,13 @@ func (t *pruneTally) add(s pull.StaleSidecar, paths []string, err error) []error
 		}
 	}
 	t.failed += len(errs)
-	if rest := listed - len(paths) - len(errs); err != nil && !joined {
-		t.untried += rest
-	} else {
-		t.vanished += rest
+	if err == nil || joined {
+		t.vanished += listed - len(paths) - len(errs)
+		return errs
+	}
+	t.untried += listed
+	if pe, ok := errors.AsType[*os.PathError](err); ok && pe.Path == s.Path && !s.Absent {
+		t.untried-- // the sidecar is the file that failed
 	}
 	return errs
 }
