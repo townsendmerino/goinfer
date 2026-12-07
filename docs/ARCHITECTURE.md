@@ -1196,6 +1196,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `cmd/gate` | `internal/guard/gatecore`, `internal/guard/gatehygiene`, `internal/guard/gateidentity`, `internal/guard/gatequick`, `internal/guard/gaterelease` | `internal/guard/paritykey` |
 | `cmd/hostmem` | `internal/runtime/mem/probe` |  |
 | `cmd/prequant` | `decoder`, `internal/runtime/prequant` |  |
+| `cmd/repotool` | `internal/runtime/mem/probe` |  |
 | `cmd/serve` | `internal/app/serveapp` |  |
 | `cmd/testcmdtags` | `internal/guard/testcmdtags` |  |
 | `constrain` |  | `tokenizer` |

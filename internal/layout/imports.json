@@ -1317,6 +1317,9 @@
       "decoder",
       "internal/runtime/prequant"
     ],
+    "cmd/repotool": [
+      "internal/runtime/mem/probe"
+    ],
     "cmd/serve": [
       "internal/app/serveapp"
     ],
