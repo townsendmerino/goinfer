@@ -449,8 +449,12 @@ func TestStaleSidecars_companionOfAnOddSidecarStays(t *testing.T) {
 	}
 }
 
-// TestCompanionSuffixes_matchTheWriters holds the names prune treats as a sidecar's companions to the functions that write
-// them, so a new or renamed companion fails here instead of being left on disk by every prune.
+// TestCompanionSuffixes_matchTheWriters holds the companion names to their writers where a writer exports its name: the
+// verified marker, the LoRA record and the weight-scales marker come from their path functions, so renaming one of those
+// fails here. The LoRA record's write temp and a moved-aside copy are named inside sidecar's writeLoraRecord and
+// PublishGIW, which export no name function: those two entries spell the names as those functions build them, and only
+// the infix is held to sidecar.ReplacedInfix. A change to how either composes its name, or a new companion writer, is not
+// caught here.
 func TestCompanionSuffixes_matchTheWriters(t *testing.T) {
 	const side = "m.int4.cpu.v16.giw"
 	writers := map[string]string{
@@ -467,5 +471,128 @@ func TestCompanionSuffixes_matchTheWriters(t *testing.T) {
 	}
 	if replacedInfix != sidecar.ReplacedInfix {
 		t.Errorf("replacedInfix %q, sidecar.ReplacedInfix %q", replacedInfix, sidecar.ReplacedInfix)
+	}
+}
+
+// TestRemoveStaleSidecar_refusesADotDotPathThroughASymlink: a path that names the sidecar's directory only once ".." is
+// cleaned lexically, but that the OS resolves through a symlink to a directory outside the root, is refused before
+// anything is removed, as a companion and as the sidecar itself, and the file outside the root stays.
+func TestRemoveStaleSidecar_refusesADotDotPathThroughASymlink(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "cache")
+	const name = "m.int4.cpu.v16.giw"
+	for _, d := range []string{filepath.Join(root, "d"), filepath.Join(base, "outside", "inner"), filepath.Join(base, "outside", "d")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(base, "outside", "inner"), filepath.Join(root, "link")); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	side := filepath.Join(root, "d", name)
+	victims := []string{filepath.Join(base, "outside", "d", name), filepath.Join(base, "outside", "d", name+".wscales")}
+	for _, f := range append([]string{side}, victims...) {
+		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// root/link/../d/<name> is root/d/<name> to filepath.Dir, and outside/d/<name> to the OS.
+	dotdot := root + string(filepath.Separator) + "link" + string(filepath.Separator) + ".." + string(filepath.Separator) +
+		"d" + string(filepath.Separator) + name
+	cases := map[string]StaleSidecar{
+		"companion": {Path: side, Version: 16, Companions: []Companion{{Path: dotdot + ".wscales"}}},
+		"sidecar":   {Path: dotdot, Version: 16},
+	}
+	for what, s := range cases {
+		if removed, err := RemoveStaleSidecar(root, s, 17); err == nil || len(removed) != 0 {
+			t.Errorf("%s through a symlink and ..: removed %v, err %v; want a refusal that removes nothing", what, removed, err)
+		}
+	}
+	for _, f := range append([]string{side}, victims...) {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("%s removed: %v", f, err)
+		}
+	}
+}
+
+// TestCompanionSidecar_nameHoldingTheInfix: a sidecar whose own name contains ".replaced-" still owns the copy a publish
+// moved aside, which is cut at its last ".replaced-".
+func TestCompanionSidecar_nameHoldingTheInfix(t *testing.T) {
+	const side = "x.replaced-1-2.int4.cpu.v16.giw"
+	if got := companionSidecar(side + ".replaced-41-1700000000"); got != side {
+		t.Errorf("companionSidecar(%s.replaced-41-1700000000) = %q, want %q", side, got, side)
+	}
+	if got := companionSidecar("x.replaced-1-2.int4.cpu.v16.giw"); got != "" {
+		t.Errorf("companionSidecar(the sidecar itself) = %q, want \"\"", got)
+	}
+}
+
+// TestStaleSidecars_unreadableSidecarNameReported: when the name a listed companion is for cannot be looked up (its
+// directory lists but denies search), the listing reports that name once in Unreadable instead of dropping the companions.
+func TestStaleSidecars_unreadableSidecarNameReported(t *testing.T) {
+	skipWithoutPermissions(t)
+	root := t.TempDir()
+	dir := filepath.Join(root, "d")
+	// Companions that are directories are listed without a stat of their own; their sidecar is not there.
+	for _, c := range []string{"m.int4.cpu.v16.giw.verified", "m.int4.cpu.v16.giw.wscales"} {
+		if err := os.MkdirAll(filepath.Join(dir, c), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(dir, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	l, err := StaleSidecars(root, 17)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Unreadable) != 1 || !strings.Contains(l.Unreadable[0].Error(), "m.int4.cpu.v16.giw") {
+		t.Errorf("StaleSidecars = stale %+v, unreadable %v; want the sidecar name reported unreadable", l.Stale, l.Unreadable)
+	}
+}
+
+// TestStaleSidecars_companionHardLinkedToAKeptFile: a moved-aside copy that is the same file as a name that stays frees
+// nothing, so neither Freed nor Reclaimed counts its bytes.
+func TestStaleSidecars_companionHardLinkedToAKeptFile(t *testing.T) {
+	dir := t.TempDir()
+	cur := filepath.Join(dir, "m.int4.cpu.v17.giw")
+	old := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	if err := os.WriteFile(cur, make([]byte, 50), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, make([]byte, 30), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(cur, old+".replaced-1-2"); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+	got := listStale(t, dir, 17)
+	if len(got) != 1 || len(got[0].Companions) != 1 {
+		t.Fatalf("StaleSidecars = %+v, want the v16 sidecar with its moved-aside copy", got)
+	}
+	if f, r := got[0].Freed(), Reclaimed(got, got); f != 30 || r != 30 {
+		t.Errorf("Freed %d, Reclaimed %d; want 30 each (the copy is the kept v17 file)", f, r)
+	}
+}
+
+// TestStaleSidecars_sidecarHardLinkedToItsCompanion: a stale sidecar that is the same file as its own companion is not
+// shared with a name that stays (both go), and its bytes are counted once.
+func TestStaleSidecars_sidecarHardLinkedToItsCompanion(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	if err := os.WriteFile(old, make([]byte, 30), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(old, old+".replaced-1-2"); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+	got := listStale(t, dir, 17)
+	if len(got) != 1 || len(got[0].Companions) != 1 {
+		t.Fatalf("StaleSidecars = %+v, want the v16 sidecar with its moved-aside copy", got)
+	}
+	if s := got[0]; s.SharedWith != "" || s.Freed() != 30 || Reclaimed(got, got) != 30 {
+		t.Errorf("SharedWith %q, Freed %d, Reclaimed %d; want \"\", 30, 30 (one file, both names removed)",
+			s.SharedWith, s.Freed(), Reclaimed(got, got))
 	}
 }

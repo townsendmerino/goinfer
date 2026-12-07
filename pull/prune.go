@@ -23,8 +23,9 @@ type StaleSidecar struct {
 	// Absent is set when the sidecar itself is already gone (an earlier prune, or a manual delete) and only companions
 	// named for it remain: they are listed and removed under its name.
 	Absent bool
-	// SharedWith names another file in the same directory, not itself stale, that is the same file (a hard link, made
-	// when a build adopts a legacy-named sidecar): removing this name frees nothing while that one stays.
+	// SharedWith names another file in the same directory that the prune keeps (not a stale sidecar or a listed
+	// companion) and that is the same file (a hard link, made when a build adopts a legacy-named sidecar): removing this
+	// name frees nothing while that one stays.
 	SharedWith string
 	Companions []Companion // sorted by path
 
@@ -35,24 +36,65 @@ type StaleSidecar struct {
 type Companion struct {
 	Path  string
 	Bytes int64
+
+	info os.FileInfo // as StaleSidecar.info; nil when it is not a regular file
+	kept bool        // a name beside it that the prune keeps is the same file, as StaleSidecar.SharedWith
 }
 
-// Freed is the disk a removal of s alone returns: its size and its companions', with the sidecar's own size left out when
-// a kept name still holds the file. Two stale names of one file each report its size here; Reclaimed counts them once.
+// Freed is the disk a removal of s alone returns: the size of each file among it and its companions, once however many
+// of those names it has, and none for a file a kept name still holds. Two stale sidecars that are one file each report
+// its size here; Reclaimed counts it once.
 func (s StaleSidecar) Freed() int64 {
-	n := companionBytes(s.Companions)
-	if s.SharedWith == "" {
-		n += s.Bytes
+	fs := s.files()
+	gone := map[string]bool{}
+	for _, f := range fs {
+		gone[f.path] = true
 	}
-	return n
+	return bytesOnce(fs, gone)
 }
 
-func companionBytes(cs []Companion) int64 {
-	var n int64
-	for _, c := range cs {
-		n += c.Bytes
+// listedFile is one listed name, sidecar or companion, as Freed and Reclaimed count it.
+type listedFile struct {
+	path  string
+	bytes int64
+	info  os.FileInfo
+	kept  bool
+}
+
+// files is s's sidecar (unless Absent) and then its companions.
+func (s StaleSidecar) files() []listedFile {
+	var fs []listedFile
+	if !s.Absent {
+		fs = append(fs, listedFile{s.Path, s.Bytes, s.info, s.SharedWith != ""})
 	}
-	return n
+	for _, c := range s.Companions {
+		fs = append(fs, listedFile{c.Path, c.Bytes, c.info, c.kept})
+	}
+	return fs
+}
+
+// bytesOnce is the size of each file among fs (os.SameFile on the listing's FileInfo), counted once, and only when
+// every name of it in fs is in gone and none is held by a kept name.
+func bytesOnce(fs []listedFile, gone map[string]bool) int64 {
+	var total int64
+	counted := make([]bool, len(fs))
+	for i, f := range fs {
+		if counted[i] {
+			continue
+		}
+		all, kept := gone[f.path], f.kept
+		for j := i + 1; j < len(fs); j++ {
+			if !counted[j] && f.info != nil && fs[j].info != nil && os.SameFile(f.info, fs[j].info) {
+				counted[j] = true
+				all = all && gone[fs[j].path]
+				kept = kept || fs[j].kept
+			}
+		}
+		if all && !kept {
+			total += f.bytes
+		}
+	}
+	return total
 }
 
 // Listing is what StaleSidecars found under Root (the root it was given, symlinks resolved).
@@ -90,17 +132,19 @@ var companionSuffixes = []string{".verified", ".lora.json", ".lora.json.tmp", ".
 const replacedInfix = ".replaced-"
 
 // companionSidecar is the sidecar name a companion file is named for ("" when name is not a companion's): name with a
-// companion suffix, or a moved-aside tail, cut off. Whether that sidecar is stale is staleVersion's call, as for a sidecar.
+// companion suffix, or a moved-aside tail (the last ".replaced-"), cut off. Whether that sidecar is stale is
+// staleVersion's call, as for a sidecar.
 func companionSidecar(name string) string {
 	for _, suf := range companionSuffixes {
 		if base, ok := strings.CutSuffix(name, suf); ok {
 			return base
 		}
 	}
-	base, tail, ok := strings.Cut(name, replacedInfix)
-	if !ok {
+	i := strings.LastIndex(name, replacedInfix) // the sidecar's own name may hold the infix too
+	if i < 0 {
 		return ""
 	}
+	base, tail := name[:i], name[i+len(replacedInfix):]
 	pid, nanos, ok := strings.Cut(tail, "-")
 	if !ok || !allDigits(pid) || !allDigits(nanos) {
 		return ""
@@ -156,7 +200,7 @@ func StaleSidecars(root string, current int) (Listing, error) {
 					l.Unreadable = append(l.Unreadable, err)
 					return nil
 				}
-				c.Bytes = info.Size()
+				c.Bytes, c.info = info.Size(), info
 			}
 			companions = append(companions, c)
 			if d.IsDir() {
@@ -182,6 +226,7 @@ func StaleSidecars(root string, current int) (Listing, error) {
 	if err != nil {
 		return Listing{}, err
 	}
+	unreadable := map[string]bool{} // a sidecar name already reported, once for all its companions
 	for _, c := range companions {
 		side := filepath.Join(filepath.Dir(c.Path), companionSidecar(filepath.Base(c.Path)))
 		s := byPath[side]
@@ -189,6 +234,10 @@ func StaleSidecars(root string, current int) (Listing, error) {
 			// The sidecar is not a regular file here: either it is gone, and the companion is an orphan, or it is
 			// something else (a symlink, a directory), and the companion is left with it.
 			if _, err := os.Lstat(side); !errors.Is(err, fs.ErrNotExist) {
+				if err != nil && !unreadable[side] {
+					unreadable[side] = true
+					l.Unreadable = append(l.Unreadable, err)
+				}
 				continue
 			}
 			v, _ := staleVersion(filepath.Base(side), current)
@@ -197,15 +246,21 @@ func StaleSidecars(root string, current int) (Listing, error) {
 		}
 		s.Companions = append(s.Companions, c)
 	}
-	stale := map[string]bool{}
+	going := map[string]bool{} // every name the prune removes: a hard link among them is not a kept name
 	for p, s := range byPath {
 		if !s.Absent {
-			stale[p] = true
+			going[p] = true
+		}
+		for _, c := range s.Companions {
+			going[c.Path] = true
 		}
 	}
 	for p, s := range byPath {
 		if !s.Absent {
-			s.SharedWith = sameFileIn(p, stale)
+			s.SharedWith = sameFileIn(p, going)
+		}
+		for i, c := range s.Companions {
+			s.Companions[i].kept = c.info != nil && sameFileIn(c.Path, going) != ""
 		}
 		slices.SortFunc(s.Companions, func(a, b Companion) int { return cmp.Compare(a.Path, b.Path) })
 		l.Stale = append(l.Stale, *s)
@@ -215,44 +270,25 @@ func StaleSidecars(root string, current int) (Listing, error) {
 }
 
 // Reclaimed is the disk that removing removed (from listed, the listing it came from, each entry's Companions cut to the
-// ones actually removed) returns: every removed companion's size, plus each sidecar file once however many stale names
-// it has, and only when every listed name of it is in removed and no kept name holds it (SharedWith). Same file means
-// os.SameFile on the listing's FileInfo: device and inode on Unix.
+// ones actually removed, Absent set when its sidecar was not) returns: the size of each listed file, sidecar or
+// companion, once however many listed names it has, and only when every listed name of it is in removed and no kept
+// name holds it. Same file means os.SameFile on the listing's FileInfo: device and inode on Unix.
 func Reclaimed(listed, removed []StaleSidecar) int64 {
 	gone := map[string]bool{}
-	var total int64
 	for _, s := range removed {
-		if !s.Absent {
-			gone[s.Path] = true
-		}
-		total += companionBytes(s.Companions)
-	}
-	counted := make([]bool, len(listed))
-	for i, s := range listed {
-		if counted[i] || s.Absent {
-			continue
-		}
-		all, kept := gone[s.Path], s.SharedWith != ""
-		for j := i + 1; j < len(listed); j++ {
-			if !counted[j] && sameInfo(s, listed[j]) {
-				counted[j] = true
-				all = all && gone[listed[j].Path]
-				kept = kept || listed[j].SharedWith != ""
-			}
-		}
-		if all && !kept {
-			total += s.Bytes
+		for _, f := range s.files() {
+			gone[f.path] = true
 		}
 	}
-	return total
+	var all []listedFile
+	for _, s := range listed {
+		all = append(all, s.files()...)
+	}
+	return bytesOnce(all, gone)
 }
 
-func sameInfo(a, b StaleSidecar) bool {
-	return a.info != nil && b.info != nil && os.SameFile(a.info, b.info)
-}
-
-// sameFileIn is the name of a file beside p, not itself stale, that is the same file as p ("" for none).
-func sameFileIn(p string, stale map[string]bool) string {
+// sameFileIn is the name of a file beside p, not in going, that is the same file as p ("" for none).
+func sameFileIn(p string, going map[string]bool) string {
 	pi, err := os.Stat(p)
 	if err != nil {
 		return ""
@@ -264,7 +300,7 @@ func sameFileIn(p string, stale map[string]bool) string {
 	}
 	for _, e := range ents {
 		q := filepath.Join(dir, e.Name())
-		if q == p || stale[q] || !e.Type().IsRegular() {
+		if q == p || going[q] || !e.Type().IsRegular() {
 			continue
 		}
 		if qi, err := os.Stat(q); err == nil && os.SameFile(pi, qi) {
@@ -276,19 +312,23 @@ func sameFileIn(p string, stale map[string]bool) string {
 
 // RemoveStaleSidecar deletes s (unless Absent) and then its companions, and returns the paths it removed, in order, even
 // when it also returns an error. A sidecar that cannot be removed stops it with nothing removed; a companion that cannot be
-// removed is in the returned error (errors.Join, one per path) and the rest are still tried. It refuses (removing nothing)
-// unless s.Path is a stale versioned sidecar name inside root (both resolved through symlinks) and every companion is a
-// file beside it named for it. Just before each removal it re-reads the name with Lstat and refuses one that is no longer
+// removed is in the returned error (errors.Join, one per path) and the rest are still tried; a refusal or a stop is one
+// error that is not a join. It refuses (removing nothing) unless s.Path is a clean path (filepath.Clean leaves it as it is)
+// to a stale versioned sidecar name inside root (both resolved through symlinks), and every companion's path is s.Path
+// followed by a name tail with no separator that makes a companion's name for it. A path that differs only once ".." is
+// cleaned lexically can resolve through a symlink to another directory, so neither is compared after cleaning. Just before each removal it re-reads the name with Lstat and refuses one that is no longer
 // a regular file (replaced by a symlink or a directory since the listing). That narrows the window between listing and
 // removal; it does not close it, since a rename between the Lstat and the remove is still possible. Run it only on a
 // cache no load is writing.
 func RemoveStaleSidecar(root string, s StaleSidecar, current int) ([]string, error) {
 	refuse := func(p string) error { return &os.PathError{Op: "prune", Path: p, Err: os.ErrInvalid} }
-	if _, ok := staleVersion(filepath.Base(s.Path), current); !ok {
+	side := filepath.Base(s.Path)
+	if _, ok := staleVersion(side, current); !ok || filepath.Clean(s.Path) != s.Path {
 		return nil, refuse(s.Path)
 	}
 	for _, c := range s.Companions {
-		if filepath.Dir(c.Path) != filepath.Dir(s.Path) || companionSidecar(filepath.Base(c.Path)) != filepath.Base(s.Path) {
+		tail, ok := strings.CutPrefix(c.Path, s.Path)
+		if !ok || strings.ContainsAny(tail, "/"+string(filepath.Separator)) || companionSidecar(side+tail) != side {
 			return nil, refuse(c.Path)
 		}
 	}
