@@ -16,7 +16,7 @@
     "decoder/inkling2_test.go",
     "scripts/inkling2/convert_tiny.py"
   ],
-  "deps_hash": "sha256:5936ca8afe08ed2edc8ad9076e8a8fb4972917ed72ee1e09b05bae7b77ab50ae",
+  "deps_hash": "sha256:9a438d6a927c119101ac43a6d26cd2347a4e4be4f9bcbaf6f08dd8ac1b9aed82",
   "status": "experimental",
   "validated_at": "3d272d8c",
   "date": "2026-11-26",
