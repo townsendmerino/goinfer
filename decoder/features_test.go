@@ -374,7 +374,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
 	}
 	ffn := map[program.FFNForm][]program.ActKind{
-		program.FfnGated:       {program.ActSiLU, program.ActGeluTanh},
+		program.FfnGated:       {program.ActSiLU, program.ActGeluTanh, program.ActGelu},
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},

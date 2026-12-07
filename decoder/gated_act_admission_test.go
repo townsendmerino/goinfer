@@ -131,22 +131,20 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 		t.Fatalf("load spark2-5-tiny: %v", err)
 	}
 	for _, be := range gatedActBackends {
+		if tb := residentBackendTables[be]; tb != nil {
+			// Metal and CUDA implement both sigmoid OpOutGate and exact-erf ActGelu in FfnGated.
+			if why := residentGateReason(a, be); why != "" {
+				t.Errorf("%s: residentGateReason = %q, want admitted", be, why)
+			}
+			if gaps := tb.Gaps(m.Program()); len(gaps) != 0 {
+				t.Errorf("%s: the loaded spark2-5-tiny's gaps %v, want none", be, gaps)
+			}
+			continue
+		}
 		if ResidentEligible(a, be) {
 			t.Errorf("%s admits spark2_5", be)
 		}
 		why := residentGateReason(a, be)
-		if tb := residentBackendTables[be]; tb != nil {
-			// A table names each gap by its operation: the gated FFN's exact-GELU activation (sigmoid out-gate is implemented on Metal/CUDA).
-			for _, w := range []string{tableGatedGELUGap} {
-				if !strings.Contains(why, w) {
-					t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, w)
-				}
-				if gaps := strings.Join(tb.Gaps(m.Program()), "; "); !strings.Contains(gaps, w) {
-					t.Errorf("%s: the loaded spark2-5-tiny's gaps %q, want them to name %q", be, gaps, w)
-				}
-			}
-			continue
-		}
 		for _, f := range []darch.ResidentFeature{darch.FeatGatedGELUErf, darch.FeatAttnOutputGateSigmoid} {
 			if !strings.Contains(why, string(f)) {
 				t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, f)
