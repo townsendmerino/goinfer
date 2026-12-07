@@ -6,6 +6,9 @@ package probe
 // unknown, which StartWatch treats as "do nothing this tick" — never a guess.
 func SwapUsed() (usedBytes int64, ok bool) { return 0, false }
 
+// SwapTotal is unknown on platforms with no supported reader.
+func SwapTotal() (totalBytes int64, ok bool) { return 0, false }
+
 // SelfSwapName and SelfSwapWhat name a per-process figure in the swap guard's messages; this platform has none.
 const (
 	SelfSwapName = "server swap"

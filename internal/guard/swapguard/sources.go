@@ -27,6 +27,23 @@ type Source struct {
 	Name      string // what a trip message calls it: probe.SelfSwapName ("server swap", "server compressed" on macOS) or "system swap"
 	Read      decoder.SwapReader
 	Threshold int64 // bytes of growth over the first reading
+	// Headroom is how far Read can still grow: the machine's free swap, which bounds the server's own figure as much as the
+	// system one. nil, or !ok, where there is no ceiling (macOS adds swap on demand). Start uses it to say when the
+	// threshold cannot be reached.
+	Headroom func() (int64, bool)
+}
+
+// freeSwap is the machine's swap that is not in use, where its size is a ceiling (probe.SwapTotal).
+func freeSwap() (int64, bool) {
+	total, ok := probe.SwapTotal()
+	if !ok {
+		return 0, false
+	}
+	used, ok := probe.SwapUsed()
+	if !ok {
+		return 0, false
+	}
+	return max(total-used, 0), true
 }
 
 // Select picks what the guard watches. own is the per-process reader (probe.SelfSwapReader: VmSwap on Linux, the server's compressed
@@ -44,11 +61,11 @@ func Select(own decoder.SwapReader, ownWhy string, sys decoder.SwapReader) (srcs
 		}
 	}
 	if own == nil {
-		return []Source{{"system swap", sys, threshold}},
+		return []Source{{"system swap", sys, threshold, freeSwap}},
 			fmt.Sprintf("system swap +%d MB over baseline (the per-process reader is not armed: %s)", mb, ownWhy), true
 	}
 	back := max(int64(BackstopMB), mb)
-	return []Source{{probe.SelfSwapName, own, threshold}, {"system swap", sys, back * 1024 * 1024}},
+	return []Source{{probe.SelfSwapName, own, threshold, freeSwap}, {"system swap", sys, back * 1024 * 1024, freeSwap}},
 		fmt.Sprintf("%s (%s) +%d MB over baseline, system swap +%d MB as a backstop", probe.SelfSwapName, probe.SelfSwapWhat, mb, back), true
 }
 
@@ -76,22 +93,32 @@ func (w *Watch) Rebaseline() {
 }
 
 // Start runs one SwapWatch per source. onTrip fires when a source first passes its threshold; onResume (nil for none) when that source has
-// been back within it for resumeAfter. Each source keeps its own baseline, printed once as it is first read.
-func Start(srcs []Source, resumeAfter time.Duration, onTrip func(src Source, used, delta int64), onResume func(src Source)) *Watch {
+// been back within it for resumeAfter. Each source is read once before Start returns, and that reading is printed and handed to the watch
+// as its first sample, so the baseline is printed when the guard is armed and is the one it measures from. label begins each line it
+// prints ("swap guard", "swap guard (load)").
+func Start(label string, srcs []Source, resumeAfter time.Duration, onTrip func(src Source, used, delta int64), onResume func(src Source)) *Watch {
 	w := &Watch{}
 	for _, src := range srcs {
+		first, firstOK := src.Read()
+		var room int64
+		haveRoom := false
+		if src.Headroom != nil {
+			room, haveRoom = src.Headroom()
+		}
+		if firstOK {
+			logs.Infof("%s: %s", label, baselineLine(src, first, room, haveRoom))
+		} else {
+			logs.Warnf("%s: the %s probe reports unknown on the first sample; that source will not trip until it reports a real reading", label, src.Name)
+		}
 		var once sync.Once
 		w.ws = append(w.ws, decoder.StartSwapWatch(context.Background(), decoder.SwapWatchOptions{
-			Read: func() (int64, bool) {
-				used, ok := src.Read()
-				once.Do(func() {
-					if ok {
-						logs.Infof("swap guard: baseline %.2f GB (%s)", float64(used)/1e9, src.Name)
-					} else {
-						logs.Warnf("swap guard: the %s probe reports unknown on the first sample; that source will not trip until it reports a real reading", src.Name)
-					}
-				})
-				return used, ok
+			Read: func() (used int64, ok bool) {
+				handed := false
+				once.Do(func() { used, ok, handed = first, firstOK, true })
+				if handed {
+					return used, ok
+				}
+				return src.Read()
 			},
 			PollInterval: PollInterval,
 			Threshold:    src.Threshold,
@@ -105,4 +132,18 @@ func Start(srcs []Source, resumeAfter time.Duration, onTrip func(src Source, use
 		}))
 	}
 	return w
+}
+
+// baselineLine is Start's line for a source's first reading, used, and, where swap has a ceiling, room (the swap still free)
+// and whether the source's threshold of growth fits in it: past that, the source cannot trip until swap frees up.
+func baselineLine(src Source, used, room int64, haveRoom bool) string {
+	line := fmt.Sprintf("baseline %.2f GB (%s)", float64(used)/1e9, src.Name)
+	if !haveRoom {
+		return line
+	}
+	line += fmt.Sprintf(", %.2f GB of swap free", float64(room)/1e9)
+	if room < src.Threshold {
+		line += fmt.Sprintf(" — less than its +%d MB threshold, so this source cannot trip unless swap frees up", src.Threshold/(1024*1024))
+	}
+	return line
 }
