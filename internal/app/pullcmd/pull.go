@@ -46,7 +46,8 @@ transfer starts, and lands in the user cache dir unless -o says otherwise:
 %[2]s
 Point --model at
 the result; a plain .gguf is transcoded to a sidecar .giw cache automatically on first use,
-so there is no separate conversion step to run.
+so there is no separate conversion step to run. Before the transfer, pull reads the file's header
+and says how large that sidecar will be, and warns when the disk will not hold it beside the download.
 
 Anonymous only. A gated repo is detected up front and named, rather than failing after a
 multi-gigabyte transfer — a community GGUF re-upload of the same model is usually ungated.
@@ -218,6 +219,9 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	}
 	if n := pull.MMProjNote(f.Path); n != "" {
 		fmt.Fprintln(os.Stderr, n)
+	}
+	if !*embed {
+		fmt.Fprint(os.Stderr, sidecarNote(ctx, ref.Repo, set, dir))
 	}
 
 	start := time.Now()

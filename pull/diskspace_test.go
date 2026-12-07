@@ -214,3 +214,25 @@ func TestDownloadCheckpoint_countsPartialsInSubdirectories(t *testing.T) {
 		})
 	}
 }
+
+// Head reads only the prefix asked for, whether the server honours the Range or sends the whole file.
+func TestHead_readsOnlyThePrefix(t *testing.T) {
+	body := bytes.Repeat([]byte("0123456789"), 100)
+	for _, honour := range []bool{true, false} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if honour {
+				http.ServeContent(w, r, "m.gguf", time.Unix(0, 0), bytes.NewReader(body))
+				return
+			}
+			_, _ = w.Write(body)
+		}))
+		oc := hfCDN
+		hfCDN = srv.URL
+		got, err := Head(context.Background(), "o/r", File{Path: "m.gguf", Size: int64(len(body))}, 25)
+		hfCDN = oc
+		srv.Close()
+		if err != nil || !bytes.Equal(got, body[:25]) {
+			t.Errorf("honour Range %v: got %q, %v; want the first 25 bytes", honour, got, err)
+		}
+	}
+}

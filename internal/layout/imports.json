@@ -1457,6 +1457,8 @@
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "internal/config",
+      "internal/runtime/sidecar",
       "pull"
     ],
     "internal/app/serveapp": [
@@ -2105,6 +2107,8 @@
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "internal/config",
+      "internal/runtime/sidecar",
       "pull"
     ],
     "internal/app/serveapp": [
