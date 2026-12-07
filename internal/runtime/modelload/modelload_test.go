@@ -310,3 +310,20 @@ func TestLoad_explicitInt4AcceptsItsMoESidecar(t *testing.T) {
 		t.Errorf("the sidecar reports %q, want int4", q)
 	}
 }
+
+// A sidecar that cannot be built names the way out that works on its route: -direct-load for the default sidecar, and,
+// under -stream-weights (which ignores -direct-load), dropping -stream-weights as well.
+func TestSidecarBuildError_advisesWhatWorksOnTheRoute(t *testing.T) {
+	cause := fmt.Errorf("projected sidecar size ~14.1 GB exceeds 5.2 GB free on this disk")
+	stream := sidecarBuildError(routeStreamSidecar, "m.gguf", cause).Error()
+	if !strings.Contains(stream, "drop -stream-weights and pass -direct-load") {
+		t.Errorf("-stream-weights refusal %q does not say to drop -stream-weights", stream)
+	}
+	if strings.Contains(stream, "pass -direct-load (or") {
+		t.Errorf("-stream-weights refusal %q advises -direct-load alone, which -stream-weights ignores", stream)
+	}
+	def := sidecarBuildError(routeSidecar, "m.gguf", cause).Error()
+	if !strings.Contains(def, "pass -direct-load") || strings.Contains(def, "stream-weights") {
+		t.Errorf("default-sidecar refusal %q should advise -direct-load alone", def)
+	}
+}

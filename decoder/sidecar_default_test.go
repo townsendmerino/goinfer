@@ -135,6 +135,10 @@ func TestEnsureCachedGIW_refusesOnInsufficientDisk(t *testing.T) {
 	if !strings.Contains(err.Error(), "free on this disk") {
 		t.Errorf("refusal %q does not name the disk-space reason", err.Error())
 	}
+	// The refusal is shared by the -stream-weights route, where -direct-load is ignored: the caller names the way out.
+	if strings.Contains(err.Error(), "direct-load") {
+		t.Errorf("refusal %q advises -direct-load, which -stream-weights ignores", err.Error())
+	}
 	cache := streamCachePath(src, "int8int8", false, GIWTargetNone)
 	if _, statErr := os.Stat(cache); statErr == nil {
 		t.Error("a disk-space refusal must not leave a half-written sidecar (or any sidecar) behind")
