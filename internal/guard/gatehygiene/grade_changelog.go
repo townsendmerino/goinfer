@@ -108,6 +108,9 @@ func ChangelogOwed(base, head *ClState, sec string, waived func(kind, name strin
 	if head.Pin != "" && head.Pin != base.Pin && !strings.Contains(sec, head.Pin) && !strings.Contains(sec, strings.TrimPrefix(head.Pin, "v")) {
 		add("pin", "aikit "+head.Pin, "the aikit pin moved from "+base.Pin)
 	}
+	if head.Pin == "" && base.Pin != "" {
+		add("pin", "aikit", "go.mod holds no direct aikit requirement this check reads (it was "+base.Pin+"), so a moved pin would not be seen")
+	}
 	return owed
 }
 

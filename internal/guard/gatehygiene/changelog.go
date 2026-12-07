@@ -180,10 +180,29 @@ func readClState(src clSource) (*ClState, error) {
 	if b, err = src.read("go.mod"); err != nil {
 		return nil, err
 	}
-	if m := regexp.MustCompile(`(?m)^\s*github\.com/townsendmerino/aikit (v[^\s]+)`).FindSubmatch(b); m != nil {
-		st.Pin = string(m[1])
-	}
+	st.Pin = aikitPin(b)
 	return st, nil
+}
+
+var aikitRequireRE = regexp.MustCompile(`(?m)^\s*(?:require\s+)?github\.com/townsendmerino/aikit(?:/v([0-9]+))? (v\S+)(.*)$`)
+
+// aikitPin is the version of gomod's direct aikit requirement, at the highest major version it requires (the module path
+// carries the major from v2 on: aikit/v2), or "" when gomod requires aikit only indirectly or not at all.
+func aikitPin(gomod []byte) string {
+	pin, best := "", 0
+	for _, m := range aikitRequireRE.FindAllSubmatch(gomod, -1) {
+		if strings.Contains(string(m[3]), "// indirect") {
+			continue
+		}
+		major := 1
+		if len(m[1]) > 0 {
+			major, _ = strconv.Atoi(string(m[1]))
+		}
+		if major > best {
+			pin, best = string(m[2]), major
+		}
+	}
+	return pin
 }
 
 func changelogFragments(src clSource) (string, error) {
