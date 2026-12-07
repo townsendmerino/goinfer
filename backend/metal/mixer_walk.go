@@ -25,11 +25,11 @@ const (
 
 // mixerWalks reports whether the decode walk emits step st from its operations.
 func mixerWalks(st layerStep) bool {
-	return st == stepAttention || st == stepDeltaNet || st == stepMamba || st == stepMLA
+	return st == stepAttention || st == stepDeltaNet || st == stepShortConv || st == stepMamba || st == stepMLA
 }
 
 // mixerCores is each walked step's mixer operation.
-var mixerCores = map[layerStep]program.OpKind{stepDeltaNet: program.OpDeltaNet, stepMamba: program.OpMamba2, stepMLA: program.OpMLA}
+var mixerCores = map[layerStep]program.OpKind{stepDeltaNet: program.OpDeltaNet, stepShortConv: program.OpShortConv, stepMamba: program.OpMamba2, stepMLA: program.OpMLA}
 
 // checkMixerWalk is why the walk cannot emit ops, step st of a layer, or nil, which it also is for a step the walk does not cover.
 // The walk emits an input norm on the layer's pre-attention weights, an RMSNorm or a LayerNorm (with the weights' bias, where they
@@ -43,8 +43,9 @@ func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op)
 		return nil
 	}
 	want := []program.OpKind{program.OpNorm, mixerCores[st], program.OpResidual}
-	if st == stepDeltaNet && r.sandwich {
-		want = []program.OpKind{program.OpNorm, program.OpDeltaNet, program.OpNorm, program.OpResidual}
+	sandwichRec := (st == stepDeltaNet || st == stepShortConv) && r.sandwich
+	if sandwichRec {
+		want = []program.OpKind{program.OpNorm, mixerCores[st], program.OpNorm, program.OpResidual}
 	}
 	if len(ops) != len(want) {
 		return fmt.Errorf("the %v step has %d operations, and the walk emits %v", st, len(ops), want)
@@ -60,7 +61,7 @@ func (r *resident) checkMixerWalk(L *residLayer, st layerStep, ops []program.Op)
 	if n := &ops[0].Norm; n.Form != program.NormRMS && n.Form != program.NormLayer {
 		return fmt.Errorf("the %v step's input norm has form %v, which the walk has no emitter for", st, n.Form)
 	}
-	if st == stepDeltaNet && r.sandwich {
+	if sandwichRec {
 		if err := r.checkWalkNorm(st, &ops[2].Norm, program.SlotPostAttn); err != nil {
 			return err
 		}
@@ -98,7 +99,7 @@ func checkWalkResidual(st layerStep, res *program.ResidualParams) error {
 // encodeMixerWalk emits layer l's mixer step from its operations ops, which checkMixerWalk admitted, on residual x. A recurrent
 // step runs on rec's conv window and state, or the layer's own when rec is the zero value.
 func (r *resident) encodeMixerWalk(e *Encoder, l int, L *residLayer, ops []program.Op, x, uPos, uNKeys, uQTemp, rp Buffer, rec stepState) {
-	if L.geom != nil && L.delta == nil && L.mamba == nil && L.mla == nil {
+	if L.geom != nil && L.delta == nil && L.sconv == nil && L.mamba == nil && L.mla == nil {
 		r.encodeAttentionWalk(e, l, ops, x, uPos, uNKeys, uQTemp, rp)
 		return
 	}
@@ -112,6 +113,13 @@ func (r *resident) encodeMixerWalk(e *Encoder, l int, L *residLayer, ops []progr
 			if mixerWalkPlantForTest == mixerWalkPlantResidual {
 				e.Dispatch(r.pRes, r.H, 256, x, r.dO)
 			}
+			if r.sandwich {
+				i += 2
+			} else {
+				i++
+			}
+		case program.OpShortConv: // and the optional post-attn norm + residual add after it, which encodeShortConvCoreOn runs
+			r.encodeShortConvCoreOn(e, L, x, L.sconv.win)
 			if r.sandwich {
 				i += 2
 			} else {

@@ -536,9 +536,6 @@ func eachShapeFixture(t *testing.T, f func(name string, m *decoder.Model)) int {
 // plants are decoder's TestProgramShape_matchesTheAccessors, which runs on every box.
 func TestDenseShape_matchesTheAccessors(t *testing.T) {
 	eachShapeFixture(t, func(name string, m *decoder.Model) {
-		if name == "lfm3-tiny" {
-			return // lfm3 uses sandwich norms on short-conv; not a resident shape yet
-		}
 		if d, err := shapeDiffs(m); err != nil {
 			t.Errorf("%s: %v", name, err)
 		} else if len(d) > 0 {

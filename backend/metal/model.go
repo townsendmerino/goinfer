@@ -169,7 +169,10 @@ type residLayer struct {
 	// Gated-DeltaNet mixer layer (see metal/deltanet.go). delta non-nil marks this layer's sequence mixer as the
 	// recurrent delta rule instead of attention: no KV cache, no q/k/v/o, no geom; r.kc[l]/r.vc[l] stay the zero
 	// Buffer, and encodeLayer never dispatches pKv/pAttn for it.
+	// delta non-nil marks this layer's sequence mixer as the recurrent delta rule instead of attention.
 	delta *deltaNetLayer
+	// sconv non-nil marks an LFM2/LFM3 gated short-convolution mixer layer (shortconv.go).
+	sconv *shortConvLayer
 	// qGate marks a SOFTMAX layer of the SAME family: q_proj emits [query ‖ gate] per head at
 	// double width and the attention context is scaled by sigmoid(gate) before o_proj. dnQw/dnQs
 	// is that double-width Q projection, separate from the (still fused) K‖V in qkvW/qkvS — see
@@ -200,17 +203,23 @@ type residLayer struct {
 
 // recurrent reports whether the layer's mixer keeps per-sequence state instead of a KV cache: every path that cannot
 // carry that state (a batched step, a KV copy, a layer-major prefill) declines on it.
-func (L *residLayer) recurrent() bool { return L.delta != nil || L.mamba != nil || L.ink != nil }
+func (L *residLayer) recurrent() bool {
+	return L.delta != nil || L.sconv != nil || L.mamba != nil || L.ink != nil
+}
 
-// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet, Mamba-2 or Inkling 2): the model-level form of
+// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet, ShortConv, Mamba-2 or Inkling 2): the model-level form of
 // residLayer.recurrent, for the paths that decline such a model whole.
-func (r *resident) recurrentModel() bool { return r.dnet != nil || r.mamba != nil || r.ink != nil }
+func (r *resident) recurrentModel() bool {
+	return r.dnet != nil || r.sconv != nil || r.mamba != nil || r.ink != nil
+}
 
 // recurrentPrefillOK reports whether the batched prefill implements this resident's recurrent mixers: none, DeltaNet in the
 // shape prefill_deltanet.go covers (dnetPrefillOn, pre-norm layers, no LayerNorm bias; Olmo Hybrid's postOnly stays
 // sequential), or Mamba-2 in the shape prefill_mamba.go covers (mambaPrefillOn, the widths below, pre-norm layers).
 func (r *resident) recurrentPrefillOK() bool {
 	switch {
+	case r.sconv != nil:
+		return false
 	case r.mamba != nil:
 		// The batched Mamba-2 prefill (prefill_mamba.go): the int8 GEMMs read K in 32-wide slabs, and mamba_conv_seq holds the window in 8 registers.
 		p := r.mamba
@@ -303,6 +312,7 @@ type resident struct {
 	batchFwdState
 	execState
 	dnetState
+	shortConvState
 	mambaState
 	mlaState
 

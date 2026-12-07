@@ -97,7 +97,7 @@ func TestBuffers_eachOperation(t *testing.T) {
 		{"mamba2", Op{Kind: OpMamba2}, cat([]Buf{st("window", 3*20, true), st("state", 2*3*4, true)},
 			rows("mb-proj", 6+20+2, "mb-conv", 20, "mb-y", 6, "mb-gated", 6))},
 		{"kda", Op{Kind: OpKDA}, []Buf{st("window-q", 2*8, false), st("window-k", 2*8, false), st("window-v", 2*8, false), st("state", 2*4*4, false)}},
-		{"short conv", Op{Kind: OpShortConv}, []Buf{st("window", 2*16, false)}},
+		{"short conv", Op{Kind: OpShortConv}, cat([]Buf{st("window", 2*16, false)}, rows("sc-proj", 48, "sc-y", 16))},
 		{"gated ffn", Op{Kind: OpFFN, FFN: FFNParams{Form: FfnGated}}, rows("gate", 48, "up", 48)},
 		{"gemma 4 dense ffn", Op{Kind: OpFFN, FFN: FFNParams{Form: FfnGemma4Dense}}, rows("gate", 48, "up", 48)},
 		{"non-gated ffn", Op{Kind: OpFFN, FFN: FFNParams{Form: FfnNonGated}}, rows("up", 48)},
