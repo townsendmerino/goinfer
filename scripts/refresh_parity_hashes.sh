@@ -37,10 +37,16 @@ waitargs=() ignore=
 while [ $# -gt 0 ] && { [ "$1" = "--ignore-timing-lock" ] || [ "$1" = "--wait" ]; }; do
 	if [ "$1" = "--wait" ]; then waitargs=(--wait "$2"); shift 2; else ignore=1; shift; fi
 done
-if [ -n "$ignore" ]; then
-	go run ./cmd/repotool timing-lock check --tool refresh_parity_hashes.sh --ignore-timing-lock || exit $?
-elif [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
-	exec go run ./cmd/repotool timing-lock run --shared --label refresh_parity_hashes.sh ${waitargs[@]+"${waitargs[@]}"} -- bash scripts/refresh_parity_hashes.sh "$@"
+if [ -n "$ignore" ] || [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
+	tlbin="$(mktemp "${TMPDIR:-/tmp}/goinfer-repotool.XXXXXX")"
+	go build -o "$tlbin" ./cmd/repotool || { rm -f "$tlbin"; exit 1; }
+	if [ -n "$ignore" ]; then
+		"$tlbin" timing-lock check --tool refresh_parity_hashes.sh --ignore-timing-lock
+		rc=$?; rm -f "$tlbin"; [ "$rc" -eq 0 ] || exit "$rc"
+	else
+		"$tlbin" timing-lock run --shared --label refresh_parity_hashes.sh ${waitargs[@]+"${waitargs[@]}"} -- bash scripts/refresh_parity_hashes.sh "$@"
+		rc=$?; rm -f "$tlbin"; exit "$rc"
+	fi
 fi
 
 # PRE-FLIGHT: the manifest must be CLEAN before the refresh runs.

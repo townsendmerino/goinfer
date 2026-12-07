@@ -22,8 +22,11 @@ if [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
         echo "pre-push: cmd/repotool is missing — not silently passing." >&2
         exit 1
     fi
-    go run ./cmd/repotool timing-lock run --shared --label pre-push -- bash "$self" "$@"
+    tlbin="$(mktemp "${TMPDIR:-/tmp}/goinfer-repotool.XXXXXX")"
+    go build -o "$tlbin" ./cmd/repotool || { rm -f "$tlbin"; exit 1; }
+    "$tlbin" timing-lock run --shared --label pre-push -- bash "$self" "$@"
     hstatus=$?
+    rm -f "$tlbin"
     if [ "$hstatus" -eq 75 ]; then
         echo "" >&2
         echo "pre-push HELD: a timed run holds this box's timing lock (named above), and this hook's checks compile and run" >&2

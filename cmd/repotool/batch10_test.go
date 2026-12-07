@@ -248,9 +248,12 @@ func TestDayLoaders_HoldLockShared(t *testing.T) {
 			"  %q >> \"$PROBE_OUT\"\n"+
 			"  exit 97\n"+
 			"fi\n"+
-			"if [ \"$1\" = run ] && [ \"$2\" = ./cmd/repotool ]; then\n"+
-			"  shift 2\n"+
-			"  exec %q \"$@\"\n"+
+			"if [ \"$1\" = run ] && [ \"$2\" = ./cmd/repotool ] && [ \"$3\" = citation-lint ]; then\n"+
+			"  exit 0\n"+
+			"fi\n"+
+			"if [ \"$1\" = build ] && [ \"$2\" = -o ] && [ \"$4\" = ./cmd/repotool ]; then\n"+
+			"  cp %q \"$3\" && chmod +x \"$3\"\n"+
+			"  exit 0\n"+
 			"fi\n"+
 			"exec %q \"$@\"\n", probeScript, repotoolBin, realGo)
 		if err := os.WriteFile(filepath.Join(goBinDir, "go"), []byte(fakeGo), 0o755); err != nil {
