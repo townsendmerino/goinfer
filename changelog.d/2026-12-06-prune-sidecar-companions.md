@@ -5,3 +5,5 @@
   Companions left behind by an earlier prune or a manual delete, whose old-format sidecar is already gone, are found and
   removed the same way. A companion that cannot be deleted is reported as FAILED and the rest still go. The companions
   of this build's sidecars, of newer or unversioned ones and of hand-named bundles are never touched.
+  In the Experimental `pull` package, `StaleSidecar.Marker` is replaced by `StaleSidecar.Companions` (a list of the new
+  `Companion` type), and `StaleSidecar.Absent` marks an entry whose sidecar is already gone.
