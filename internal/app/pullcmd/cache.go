@@ -16,7 +16,7 @@ import (
 // giwVersion is the .giw format the caller's build reads (decoder.GIWFormatVersion); prune-sidecars keeps it and anything newer.
 func RunCache(args []string, giwVersion int) int {
 	if len(args) > 0 && args[0] == "prune-sidecars" {
-		return runPruneSidecars(args[1:], giwVersion)
+		return runPruneSidecars(args[1:], giwVersion, pull.RemoveStaleSidecar)
 	}
 	if len(args) > 0 {
 		fmt.Fprintf(os.Stderr, "usage: %[1]s cache   (lists the pull cache; takes no arguments)\n"+
@@ -77,8 +77,9 @@ legacy unversioned name, a transcode in progress, or the files beside any of the
 cache; -dir looks under another directory instead (sidecars sit beside their source model).
 `
 
-// runPruneSidecars is `cache prune-sidecars`: a dry run by default, -apply to delete.
-func runPruneSidecars(args []string, giwVersion int) int {
+// runPruneSidecars is `cache prune-sidecars`: a dry run by default, -apply to delete each listed entry with remove
+// (pull.RemoveStaleSidecar outside tests).
+func runPruneSidecars(args []string, giwVersion int, remove func(string, pull.StaleSidecar, int) ([]string, error)) int {
 	fs := flag.NewFlagSet("prune-sidecars", flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprintf(os.Stderr, pruneUsage, self(), giwVersion); fs.PrintDefaults() }
 	apply := fs.Bool("apply", false, "delete the stale sidecars listed (default: list them only)")
@@ -118,7 +119,8 @@ func runPruneSidecars(args []string, giwVersion int) int {
 		return exitIncomplete(incomplete)
 	}
 	var removed []pull.StaleSidecar
-	sidecars, files, gone, failed := 0, 0, 0, 0
+	var tally pruneTally
+	sidecars, files := 0, 0
 	for _, s := range stale {
 		files += len(s.Companions)
 		if !s.Absent {
@@ -129,39 +131,89 @@ func runPruneSidecars(args []string, giwVersion int) int {
 			fmt.Print(staleLines(s, ""))
 			continue
 		}
-		paths, err := pull.RemoveStaleSidecar(root, s, giwVersion)
+		paths, err := remove(root, s, giwVersion)
 		if len(paths) > 0 {
 			did := s
 			did.Companions = slices.DeleteFunc(slices.Clone(s.Companions), func(c pull.Companion) bool { return !slices.Contains(paths, c.Path) })
 			did.Absent = !slices.Contains(paths, s.Path)
 			removed = append(removed, did)
-			gone += len(paths)
 			fmt.Print(staleLines(did, "removed "))
 		}
-		if err != nil {
-			for line := range strings.SplitSeq(err.Error(), "\n") { // one line per path (errors.Join)
-				fmt.Printf("  FAILED  %s\n", line)
-				failed++
-			}
+		for _, e := range tally.add(s, paths, err) {
+			fmt.Printf("  FAILED  %v\n", e)
 		}
 	}
-	unit := fmt.Sprintf("%d stale sidecar(s)", sidecars)
-	if n := files - sidecars; n > 0 {
-		unit += fmt.Sprintf(" and %d companion file(s)", n)
-	}
+	reclaimed := pull.HumanBytes(pull.Reclaimed(stale, removed))
 	switch {
 	case !*apply:
 		fmt.Printf("\n%s, %s to reclaim (this build reads v%d). Re-run with -apply to delete them.%s\n",
-			unit, pull.HumanBytes(pull.Reclaimed(stale, stale)), giwVersion, incomplete)
+			fileUnit(sidecars, files-sidecars), pull.HumanBytes(pull.Reclaimed(stale, stale)), giwVersion, incomplete)
 		return exitIncomplete(incomplete)
-	case failed > 0:
-		fmt.Printf("\n%d of %d file(s) removed, %s reclaimed; %d failed.%s\n",
-			gone, files, pull.HumanBytes(pull.Reclaimed(stale, removed)), failed, incomplete)
+	case tally.failed > 0:
+		rest := ""
+		if tally.untried > 0 {
+			rest += fmt.Sprintf(", %d not tried", tally.untried)
+		}
+		if tally.vanished > 0 {
+			rest += fmt.Sprintf(", %d already gone", tally.vanished)
+		}
+		fmt.Printf("\n%d of %d file(s) removed, %s reclaimed; %d failed%s.%s\n",
+			tally.sidecars+tally.companions, files, reclaimed, tally.failed, rest, incomplete)
 		return 1
 	default:
-		fmt.Printf("\n%s removed, %s reclaimed.%s\n", unit, pull.HumanBytes(pull.Reclaimed(stale, removed)), incomplete)
+		rest := ""
+		if tally.vanished > 0 {
+			rest = fmt.Sprintf("; %d listed file(s) already gone", tally.vanished)
+		}
+		fmt.Printf("\n%s removed, %s reclaimed%s.%s\n", fileUnit(tally.sidecars, tally.companions), reclaimed, rest, incomplete)
 		return exitIncomplete(incomplete)
 	}
+}
+
+// fileUnit is "N stale sidecar(s)", with " and M companion file(s)" when there are any.
+func fileUnit(sidecars, companions int) string {
+	unit := fmt.Sprintf("%d stale sidecar(s)", sidecars)
+	if companions > 0 {
+		unit += fmt.Sprintf(" and %d companion file(s)", companions)
+	}
+	return unit
+}
+
+// pruneTally is what -apply did to the files listed: every one is removed (a sidecar or a companion), failed, not tried
+// (its sidecar's removal failed or was refused, which stops that entry), or vanished (gone before its turn came).
+type pruneTally struct {
+	sidecars, companions, failed, untried, vanished int
+}
+
+// add counts one entry's RemoveStaleSidecar result and returns its errors, one per failed path. A join (Unwrap() []error)
+// means the removal went through every companion; any other error is a stop, and what it did not remove was not tried.
+func (t *pruneTally) add(s pull.StaleSidecar, paths []string, err error) []error {
+	var errs []error
+	j, joined := err.(interface{ Unwrap() []error })
+	switch {
+	case joined:
+		errs = j.Unwrap()
+	case err != nil:
+		errs = []error{err}
+	}
+	listed := len(s.Companions)
+	if !s.Absent {
+		listed++
+	}
+	for _, p := range paths {
+		if p == s.Path {
+			t.sidecars++
+		} else {
+			t.companions++
+		}
+	}
+	t.failed += len(errs)
+	if rest := listed - len(paths) - len(errs); err != nil && !joined {
+		t.untried += rest
+	} else {
+		t.vanished += rest
+	}
+	return errs
 }
 
 // staleLines is s's lines in the listing: the sidecar (or, when Absent, the name its companions are under) and then each
