@@ -91,8 +91,8 @@ than papered over.
 | `internal/runtime/residency/reuse.go` | goinfer |
 | `scripts/bench_compare.sh` | goinfer |
 | `scripts/bench_peer.py` | goinfer |
-| `scripts/g33_replay.py` | goinfer |
-| `scripts/g34_blockverify_replay.py` | goinfer |
+| `docs/measurements/g33_replay.py` | goinfer |
+| `docs/measurements/g34_blockverify_replay.py` | goinfer |
 | `scripts/refresh_parity_hashes.sh` | goinfer |
 
 <!-- /CITATION-INDEX -->
