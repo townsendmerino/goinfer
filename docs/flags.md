@@ -98,7 +98,7 @@ How many requests run at once, and what happens to the rest.
 
 | Flag | Type | Default | What it does |
 |---|---|---|---|
-| `--max-concurrent` | `int` | `4` | How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision and weight-streaming models, and `--spec` without `--spec-adaptive`, run one. |
+| `--max-concurrent` | `int` | `4` | How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision models, and `--spec` without `--spec-adaptive`, run one. |
 | `--max-queue` | `int` | `8` | Requests that may wait per model before new ones get a 429. 0 = unbounded. |
 | `--max-inflight` | `int` | `128` | Global cap on concurrent inference requests, applied before the per-model queue. A full cap returns 503 with `Retry-After`. 0 = unbounded. |
 | `--cpu-batch` | `auto \| on \| off` | — | Whether concurrent CPU generations of one model join their decode tokens into one batched forward (replies are bit-identical either way). `auto` batches models with at least 2 GiB of dense weights. |

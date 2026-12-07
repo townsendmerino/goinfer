@@ -315,7 +315,23 @@ loads, so a sidecar that is current by header and does not load is priced here a
 `docs/tasks/parked/task-concurrency-2026-09.md`, 2026-09-26; default 4 by owner decision, and `1` restores strict
 serialization). Each generation runs on its own session KV, so each
 conversation's output is byte-identical to serving it alone, and admission stays FIFO. N is capped by `--kv-sessions`
-(each running generation holds a session). A weight-streaming or vision model always runs one.
+(each running generation holds a session). A vision model always runs one.
+
+**Concurrent generations on a weight-streaming model.** A `--stream-weights` model runs `--max-concurrent` generations
+too, through the dense layer pager and the expert pager in either `--moe-pager` mode, and every reply stays
+byte-identical to serving it alone. The layer pager and `mmap` mode only hint residency on the read-only `.giw` mapping,
+so a page one generation releases faults back with the same bytes for another; `pool` mode holds its lock across each
+generation's expert FFN, so its gain is the rest of the forward running side by side.
+- The cost is memory over `--weight-cache`. Each generation keeps its own window of layers resident, and an expert one
+  generation evicts while another reads it faults back outside the pager's count. With N generations the dense pager
+  holds about N times its window, and `mmap` mode can map up to every expert. `pool` mode's owned buffers stay at the
+  budget whatever N is.
+- Those are clean, file-backed pages of the `.giw`, never more than the file, the most the same `.giw` maps when it is
+  loaded without `--stream-weights`. Neither the load's memory check nor the per-request check counts a `.giw`'s weight
+  pages, streamed or not: they are never swapped, and the kernel can drop them under memory pressure without writing
+  anything. Each generation's KV is one of the `--kv-sessions` sessions the server keeps anyway, and the per-request
+  check already splits its margin among the generations running at once.
+- To hold a streamed model's resident weights to `--weight-cache`, run it with `--max-concurrent 1`.
 
 **`--cpu-batch auto|on|off` (default `auto`) batches those generations' decode tokens** (MC3c step 2, 2026-09-27).
 Concurrent CPU generations of one model join their decode tokens into one batched forward, which reads each weight once

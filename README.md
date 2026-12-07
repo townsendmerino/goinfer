@@ -273,7 +273,7 @@ it has measured and refused, and which read paths have no quality evidence yet.
 A 20–35B-class MoE does not fit in 16 GB of RAM or on an 8 GB GPU. Two flags cover it.
 
 **RAM — `-stream-weights`.** Only the experts a token routes to stay resident, so memory is capped
-near `-weight-cache`. A 21 GB 35B-A3B on an M1 Pro / 16 GB: without the flag, +7.8 GB of swap in
+near `-weight-cache` (per generation: several at once map more, see [docs/server.md](docs/server.md)). A 21 GB 35B-A3B on an M1 Pro / 16 GB: without the flag, +7.8 GB of swap in
 five seconds; with it, RSS peaked at 8.95 GB with zero swapouts.
 
 ```bash

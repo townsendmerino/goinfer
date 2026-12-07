@@ -245,7 +245,7 @@
   {
    "name": "max-concurrent",
    "group": "Concurrency and queues",
-   "summary": "How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision and weight-streaming models, and `--spec` without `--spec-adaptive`, run one."
+   "summary": "How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision models, and `--spec` without `--spec-adaptive`, run one."
   },
   {
    "name": "max-queue",
