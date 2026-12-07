@@ -2,6 +2,7 @@ package families
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -86,6 +87,46 @@ func TestMinistral3_attnTempBetaNeedsOrigMaxPos(t *testing.T) {
 	}
 	if a.AttnTempBeta != 0.1 || a.AttnTempOrigMaxPos != 8 {
 		t.Errorf("resolved beta %v over %v, want 0.1 over 8", a.AttnTempBeta, a.AttnTempOrigMaxPos)
+	}
+}
+
+// Mistral Small 4 ships under outer model_type "mistral3" with text_config.model_type "mistral4" (MLA + routed MoE).
+// Resolve declines it by name rather than misrouting it to dense Ministral 3, while wrapped "ministral3" still resolves.
+func TestMistral3_declinesWrappedMistral4(t *testing.T) {
+	loadWrapped := func(innerType string) *Config {
+		t.Helper()
+		raw, err := os.ReadFile("../../../testdata/ministral3-tiny/config.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var inner map[string]any
+		if err := json.Unmarshal(raw, &inner); err != nil {
+			t.Fatal(err)
+		}
+		inner["model_type"] = innerType
+		b, err := json.Marshal(map[string]any{
+			"model_type":  "mistral3",
+			"text_config": inner,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "config.json"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := config.Load(os.DirFS(dir), "config.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	_, _, err := Resolve(loadWrapped("mistral4"))
+	if err == nil || !errors.Is(err, ErrUnsupportedModel) || !strings.Contains(err.Error(), "mistral4") {
+		t.Fatalf("mistral3 wrapping mistral4: got %v, want ErrUnsupportedModel naming mistral4", err)
+	}
+	if _, _, err := Resolve(loadWrapped("ministral3")); err != nil {
+		t.Fatalf("mistral3 wrapping ministral3: got %v, want nil", err)
 	}
 }
 
