@@ -34,6 +34,14 @@ func main() {
 		code = runCommentCensus(args)
 	case "comment-diet":
 		code = runCommentDiet(args)
+	case "cuda-device-suite-issue":
+		code = runCUDADeviceSuiteIssue(args)
+	case "device-suite-heartbeat":
+		code = runDeviceSuiteHeartbeat(args)
+	case "doc-id-collisions":
+		code = runDocIDCollisions(args)
+	case "doc-review-staleness":
+		code = runDocReviewStaleness(args)
 	case "site-release-data":
 		code = runSiteReleaseData(args)
 	default:
@@ -45,5 +53,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|site-release-data> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <book-link-lint|book-pager|build-search-index|changelog|ci-flakes|ci-pr-covered|ci-test-summary|comment-census|comment-diet|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|site-release-data> [args...]")
 }
