@@ -136,9 +136,8 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 		}
 		why := residentGateReason(a, be)
 		if tb := residentBackendTables[be]; tb != nil {
-			// A table names each gap by its operation: the output gate and the gated FFN's activation, neither hiding the other,
-			// on the representative config and on the loaded checkpoint.
-			for _, w := range []string{"(out-gate)", tableGatedGELUGap} {
+			// A table names each gap by its operation: the gated FFN's exact-GELU activation (sigmoid out-gate is implemented on Metal/CUDA).
+			for _, w := range []string{tableGatedGELUGap} {
 				if !strings.Contains(why, w) {
 					t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, w)
 				}

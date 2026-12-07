@@ -368,7 +368,7 @@ func TestResidentAdmission_matrix(t *testing.T) {
 func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
-		program.OpAttention, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
+		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
 		program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
