@@ -1107,6 +1107,31 @@ func (c *touchedCtx) checkModule(mod, label string, files []string, tests map[to
 		}
 	}
 
+	return bad + c.checkModuleTests(mod, modDir, tests, tagarg, env, targetOS, hostOS, built, skips)
+}
+
+func (c *touchedCtx) checkModuleTests(
+	mod, modDir string,
+	tests map[touchedPkgKey]string,
+	tagarg, env []string,
+	targetOS, hostOS string,
+	built bool,
+	skips *[]string,
+) int {
+	bad := 0
+	relOf := func(d string) string {
+		if d == "" || d == mod {
+			return "."
+		}
+		if mod == "" {
+			return "./" + d
+		}
+		return "./" + strings.TrimPrefix(d, mod+"/")
+	}
+	mrun := func(runEnv []string, name string, args ...string) (bool, string) {
+		stdout, stderr, rc, _ := touchedExec(modDir, runEnv, 0, name, args...)
+		return rc == 0, stdout + stderr
+	}
 	var keys []touchedPkgKey
 	for k := range tests {
 		if k.mod == mod {

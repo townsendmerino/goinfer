@@ -252,6 +252,13 @@ func tsBuildScans() []tsScan {
 		tsScan{"internal/app/serveapp", "TestWebUI_rootRouteIsUnauthenticated", tsF("internal/app/serveapp/main.go")},
 		tsScan{"internal/app/serveapp", "TestWebUI_pageRoutesExistOnlyUnderWebFlag", tsF("internal/app/serveapp/main.go")},
 		tsScan{"internal/app/serveapp", "TestWebUI_listAndPullAreWrappedInSameOrigin", tsF("internal/app/serveapp/main.go")},
+	)
+	scans = append(scans, tsBuildExtraScans()...)
+	return scans
+}
+
+func tsBuildExtraScans() []tsScan {
+	return []tsScan{
 		// other root-module packages
 		tsScan{"internal/app/cliutil", "TestLdflagsTargetsExist", tsNT("internal/app/chatapp", "internal/app/serveapp")},
 		tsScan{"internal/app/fitcmd", "TestDefaultCtx_agreesWithTheCudaPlannerAndHoldsAnAgentTurn", tsF("backend/cuda/resident.go", "internal/app/fitcmd/fit.go")},
@@ -368,8 +375,7 @@ func tsBuildScans() []tsScan {
 		// kernelprint
 		tsScan{"internal/diag/kernelprint", "TestCompute_reachesCensus", tsJoin(tsTreeNT, tsF("docs/hardware-coverage.json"))},
 		tsScan{"internal/diag/kernelprint", "TestCompute_table", tsF("testdata/kernel_fingerprints.json", "go.mod", "go.sum")},
-	)
-	return scans
+	}
 }
 
 var tsScans = tsBuildScans()
