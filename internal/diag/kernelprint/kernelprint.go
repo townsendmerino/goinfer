@@ -708,6 +708,20 @@ var suite = []kernel{
 			}
 		}
 	}},
+	{"linalg.MatmulQKAcc64GroupF16", func(s *sink, g *gen) {
+		for _, hd := range headDims() {
+			for _, nKeys := range []int{1, 2, 7, 64, 513} {
+				for _, G := range []int{1, 2, 4, 6, 7, 8} {
+					kvDim := 2*hd + 3
+					a, keys, dst := g.vec(G*hd, 1), make([]uint16, nKeys*kvDim), make([]float32, G*nKeys)
+					linalg.F32ToF16Slice(keys, g.vec(nKeys*kvDim, 1))
+					attn.MatmulQKAcc64GroupF16(a, keys, dst, G, hd, nKeys, hd, kvDim)
+					s.tag("qk16", hd, nKeys, G)
+					s.f32(dst)
+				}
+			}
+		}
+	}},
 	{"linalg.MatmulAVAcc64", func(s *sink, g *gen) {
 		for _, hd := range headDims() {
 			for _, nKeys := range []int{1, 2, 7, 64, 513} {
@@ -746,6 +760,21 @@ var suite = []kernel{
 					dst, acc := make([]float32, G*hd), make([]float64, G*hd)
 					attn.MatmulAVAcc64Group(scores, vals, dst, acc, G, nKeys, hd, hd, kvDim)
 					s.tag("av", hd, nKeys, G)
+					s.f32(dst)
+				}
+			}
+		}
+	}},
+	{"linalg.MatmulAVAcc64GroupF16", func(s *sink, g *gen) {
+		for _, hd := range headDims() {
+			for _, nKeys := range []int{1, 2, 7, 64, 513} {
+				for _, G := range []int{1, 2, 4, 6, 7, 8} {
+					kvDim := 2*hd + 3
+					scores, vals := g.probs(G, nKeys), make([]uint16, nKeys*kvDim)
+					linalg.F32ToF16Slice(vals, g.vec(nKeys*kvDim, 1))
+					dst, acc := make([]float32, G*hd), make([]float64, G*hd)
+					attn.MatmulAVAcc64GroupF16(scores, vals, dst, acc, G, nKeys, hd, hd, kvDim)
+					s.tag("av16", hd, nKeys, G)
 					s.f32(dst)
 				}
 			}
