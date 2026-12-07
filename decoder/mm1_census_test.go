@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"bytes"
 	"cmp"
 	"compress/gzip"
 	"crypto/sha256"
@@ -28,11 +29,12 @@ import (
 // one family with one option set, over every machine reading); -census.dump writes the full text, to diff a red run against its base.
 
 var (
-	censusUpdate = flag.Bool("census.update", false, "rewrite this host class's golden, testdata/census/<class>.txt.gz")
+	censusUpdate = flag.Bool("census.update", false, "rewrite this host class's sharded golden under testdata/census/<class>/")
 	censusDump   = flag.String("census.dump", "", "write the full census, one group per line, to this file")
 )
 
-// censusGoldenDir holds one golden per host class (censusGoldenPath), so a PR that moves one class changes only that file.
+// censusGoldenDir holds one subdirectory per host class (censusGoldenPath), sharded per fixture so a PR touching one family
+// changes only that fixture's shard.
 const censusGoldenDir = "../testdata/census"
 
 // censusMachine is one testdata/machines entry.
@@ -323,11 +325,11 @@ func TestDecisionCensus(t *testing.T) {
 		writeCensusDump(t, c1, *censusDump)
 	}
 	if *censusUpdate {
-		writeCensusGolden(t, censusGoldenPath(), class, censusGoldenClass{Total: c1.total(), Groups: c1.hashes()})
+		writeCensusGoldenDir(t, censusGoldenPath(), class, c1.hashes())
 		t.Logf("wrote %s for host class %q", censusGoldenPath(), class)
 		return
 	}
-	want, recorded, found := readCensusGolden(t, censusGoldenPath())
+	want, recorded, found := readCensusGoldenDir(t, censusGoldenPath())
 	skip, err := checkCensusGoldenClass(found, recorded, class, censusGoldenPath())
 	if err != nil {
 		t.Fatal(err)
@@ -335,12 +337,9 @@ func TestDecisionCensus(t *testing.T) {
 	if skip {
 		t.Skipf("host class %q has no census golden (%s): a capture run (census %s). Record it with -census.update on this host", class, censusGoldenPath(), c1.total())
 	}
-	if want.Total == c1.total() {
-		return
-	}
 	got := c1.hashes()
 	var diffs []string
-	for k, h := range want.Groups {
+	for k, h := range want {
 		switch g, ok := got[k]; {
 		case !ok:
 			diffs = append(diffs, "missing: "+k)
@@ -349,9 +348,12 @@ func TestDecisionCensus(t *testing.T) {
 		}
 	}
 	for k := range got {
-		if _, ok := want.Groups[k]; !ok {
+		if _, ok := want[k]; !ok {
 			diffs = append(diffs, "added: "+k)
 		}
+	}
+	if len(diffs) == 0 {
+		return
 	}
 	slices.Sort(diffs)
 	t.Errorf("the census differs from the golden in %d group(s); -census.dump writes the full text to diff against the base:\n  %s",
@@ -414,82 +416,120 @@ func lastLines(s string, n int) string {
 	return strings.Join(ls[max(0, len(ls)-n):], "\n")
 }
 
-// censusGoldenClass is one host class's golden: a SHA-256 prefix per group, and one hash over every group.
-type censusGoldenClass struct {
-	Total  string
-	Groups map[string]string
-}
+const censusMetaFile = "_meta.txt"
 
-// censusGoldenPath is this host's golden: testdata/census/<GOARCH>.txt.gz, with "-metal" where the host plans WebGPU as Metal (darwin).
-// The file's first line names the full host class (censusHostClass), so a host whose quantization sizes differ from the recorded
-// class's reads no golden instead of a wrong one.
+// censusGoldenPath is this host's sharded golden directory: testdata/census/<GOARCH>, with "-metal" where the host plans
+// WebGPU as Metal (darwin). _meta.txt names the full host class (censusHostClass), so a host whose quantization sizes differ
+// from the recorded class's fails instead of silently reading a wrong golden.
 func censusGoldenPath() string { return censusGoldenPathFor(runtime.GOARCH, !memprice.WebGPUVulkan) }
 
 func censusGoldenPathFor(arch string, metal bool) string {
 	if metal {
 		arch += "-metal"
 	}
-	return filepath.Join(censusGoldenDir, arch+".txt.gz")
+	return filepath.Join(censusGoldenDir, arch)
 }
 
-// The golden is text, one group a line in key order: "# class <host class>", "# total <hash>", then "<key>\t<hash>". A key holds
-// neither a tab nor a newline (writeCensusGolden checks).
-func readCensusGolden(t *testing.T, path string) (c censusGoldenClass, recordedClass string, found bool) {
+// censusShardName maps a census group key to its per-fixture shard filename (without .txt.gz).
+// Fixture keys have the form "D<n> <fixture-path>[@<ctx>] | ..."; stripping "@..." groups both
+// context variants of one fixture in one shard. Non-fixture keys ("loads", "D6 ...", "D7 WebGPUCtxCeiling")
+// go into "_global".
+func censusShardName(key string) string {
+	parts := strings.SplitN(key, " ", 3)
+	if len(parts) >= 2 && strings.Contains(parts[1], "/") {
+		base, _, _ := strings.Cut(parts[1], "@")
+		return strings.ReplaceAll(base, "/", "__")
+	}
+	return "_global"
+}
+
+// readCensusGoldenDir reads a host class's sharded golden directory: _meta.txt ("# class <host class>") plus one
+// <shard>.txt.gz per fixture ("<key>\t<hash>" in key order). Returns found=false only when _meta.txt does not exist.
+func readCensusGoldenDir(t *testing.T, dir string) (groups map[string]string, recordedClass string, found bool) {
 	t.Helper()
-	f, err := os.Open(path)
+	metaPath := filepath.Join(dir, censusMetaFile)
+	metaBytes, err := os.ReadFile(metaPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return censusGoldenClass{}, "", false
+		return nil, "", false
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	zr, err := gzip.NewReader(f)
+	metaLine := strings.TrimSuffix(string(metaBytes), "\n")
+	class, ok := strings.CutPrefix(metaLine, "# class ")
+	if !ok || strings.Contains(class, "\n") || class == "" {
+		t.Fatalf("%s: bad header %q", metaPath, metaLine)
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := io.ReadAll(zr)
-	if err != nil {
-		t.Fatal(err)
+	groups = make(map[string]string)
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".txt.gz") {
+			continue
+		}
+		shard := strings.TrimSuffix(name, ".txt.gz")
+		p := filepath.Join(dir, name)
+		f, err := os.Open(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		zr, err := gzip.NewReader(f)
+		if err != nil {
+			f.Close()
+			t.Fatalf("%s: %v", p, err)
+		}
+		b, err := io.ReadAll(zr)
+		zr.Close()
+		f.Close()
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		shardGroups, err := decodeCensusShard(shard, string(b))
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		for k, h := range shardGroups {
+			if _, dup := groups[k]; dup {
+				t.Fatalf("%s: duplicate group %q across shards", p, k)
+			}
+			groups[k] = h
+		}
 	}
-	return parseCensusGolden(t, path, string(b))
+	return groups, class, true
 }
 
-func parseCensusGolden(t *testing.T, path, text string) (censusGoldenClass, string, bool) {
-	t.Helper()
-	c, class, err := decodeCensusGolden(text)
-	if err != nil {
-		t.Fatalf("%s: %v", path, err)
+// decodeCensusShard parses one shard's lines ("<key>\t<hash>\n"), checking sort order, uniqueness, and that every key
+// belongs to shard.
+func decodeCensusShard(shard, text string) (map[string]string, error) {
+	if text == "" {
+		return nil, errors.New("empty shard")
 	}
-	return c, class, true
-}
-
-// decodeCensusGolden reads the golden's text. The early return on a matching total would hide a corrupt body, so a missing header, a
-// line with no tab, and a key repeated or out of order are errors.
-func decodeCensusGolden(text string) (censusGoldenClass, string, error) {
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	if len(lines) < 2 || !strings.HasPrefix(lines[0], "# class ") || !strings.HasPrefix(lines[1], "# total ") {
-		return censusGoldenClass{}, "", errors.New("no class and total header")
-	}
-	c := censusGoldenClass{Total: strings.TrimPrefix(lines[1], "# total "), Groups: make(map[string]string, len(lines))}
+	out := make(map[string]string, len(lines))
 	prev := ""
-	for _, l := range lines[2:] {
+	for _, l := range lines {
 		k, h, ok := strings.Cut(l, "\t")
 		if !ok {
-			return censusGoldenClass{}, "", fmt.Errorf("a line with no tab: %q", l)
+			return nil, fmt.Errorf("a line with no tab: %q", l)
 		}
 		if prev != "" && k <= prev {
-			return censusGoldenClass{}, "", fmt.Errorf("group %q is out of order or repeated after %q", k, prev)
+			return nil, fmt.Errorf("group %q is out of order or repeated after %q", k, prev)
+		}
+		if got := censusShardName(k); got != shard {
+			return nil, fmt.Errorf("group %q belongs in shard %q, not %q", k, got, shard)
 		}
 		prev = k
-		c.Groups[k] = h
+		out[k] = h
 	}
-	return c, strings.TrimPrefix(lines[0], "# class "), nil
+	return out, nil
 }
 
-// checkCensusGoldenClass decides what this host's golden file means. No file: an unrecorded host class, a capture run (skip). A file
-// recorded for another class string than this host's (a changed quantization size, say) is an error naming both, not a skip: a skip is
-// not a pass, and the golden would otherwise stop guarding this host unseen.
+// checkCensusGoldenClass decides what this host's golden directory means. No directory: an unrecorded host class, a capture run (skip).
+// A directory recorded for another class string than this host's (a changed quantization size, say) is an error naming both, not a skip:
+// a skip is not a pass, and the golden would otherwise stop guarding this host unseen.
 func checkCensusGoldenClass(found bool, recorded, class, path string) (skip bool, err error) {
 	if !found {
 		return true, nil
@@ -500,38 +540,64 @@ func checkCensusGoldenClass(found bool, recorded, class, path string) (skip bool
 	return false, nil
 }
 
-func writeCensusGolden(t *testing.T, path, class string, c censusGoldenClass) {
+// writeCensusGoldenDir writes _meta.txt and one <shard>.txt.gz per fixture under dir, rewriting only files whose bytes changed
+// and removing stale *.txt.gz files for fixtures no longer present.
+func writeCensusGoldenDir(t *testing.T, dir, class string, groups map[string]string) {
 	t.Helper()
-	keys := make([]string, 0, len(c.Groups))
-	for k := range c.Groups {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(dir, censusMetaFile)
+	metaWant := []byte("# class " + class + "\n")
+	if cur, err := os.ReadFile(metaPath); err != nil || !bytes.Equal(cur, metaWant) {
+		if err := os.WriteFile(metaPath, metaWant, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	byShard := make(map[string][]string)
+	for k := range groups {
 		if strings.ContainsAny(k, "\t\n") {
 			t.Fatalf("a group key holds a tab or a newline: %q", k)
 		}
-		keys = append(keys, k)
+		s := censusShardName(k)
+		byShard[s] = append(byShard[s], k)
 	}
-	slices.Sort(keys)
-	var sb strings.Builder
-	sb.WriteString("# class " + class + "\n# total " + c.Total + "\n")
-	for _, k := range keys {
-		sb.WriteString(k + "\t" + c.Groups[k] + "\n")
+	keep := make(map[string]bool, len(byShard))
+	for shard, keys := range byShard {
+		slices.Sort(keys)
+		var sb strings.Builder
+		for _, k := range keys {
+			sb.WriteString(k + "\t" + groups[k] + "\n")
+		}
+		var gz bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+		zw.ModTime = zeroTime // a byte-identical file for identical content
+		if _, err := zw.Write([]byte(sb.String())); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		name := shard + ".txt.gz"
+		keep[name] = true
+		p := filepath.Join(dir, name)
+		if cur, err := os.ReadFile(p); err != nil || !bytes.Equal(cur, gz.Bytes()) {
+			if err := os.WriteFile(p, gz.Bytes(), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.Create(path)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	zw, _ := gzip.NewWriterLevel(f, gzip.BestCompression)
-	zw.ModTime = zeroTime // a byte-identical file for identical content
-	if _, err := zw.Write([]byte(sb.String())); err != nil {
-		t.Fatal(err)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasSuffix(name, ".txt.gz") && !keep[name] {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 
@@ -572,44 +638,55 @@ func checkCensusCoverage(t *testing.T, c *census) {
 	}
 }
 
-// TestCensusGolden_roundTripAndClassGuard holds the per-class golden's encoding: a write reads back to the same groups, the lines are in
-// key order, and a golden recorded for another class string than this host's fails naming both instead of skipping.
+// TestCensusGolden_roundTripAndClassGuard holds the sharded per-class golden's encoding: a write reads back to the same groups,
+// fixture keys and @ctx variants share one shard while non-fixture keys land in _global, stale shards are pruned on rewrite, and
+// a golden recorded for another class string than this host's fails naming both instead of skipping.
 func TestCensusGolden_roundTripAndClassGuard(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "x", "g.txt.gz")
-	in := censusGoldenClass{Total: "abc", Groups: map[string]string{"D2 b | cpu": "02", "D1 a | cpu": "01", "D1 a | cuda": "03"}}
-	writeCensusGolden(t, path, "amd64 f32=4", in)
-	out, recorded, ok := readCensusGolden(t, path)
-	if !ok || recorded != "amd64 f32=4" || out.Total != "abc" || len(out.Groups) != 3 || out.Groups["D1 a | cuda"] != "03" {
+	dir := filepath.Join(t.TempDir(), "amd64")
+	in := map[string]string{
+		"D2 testdata/b-tiny | cpu":        "02",
+		"D1 testdata/a-tiny | cpu":        "01",
+		"D1 testdata/a-tiny@131072 | cpu": "03",
+		"loads":                           "04",
+	}
+	writeCensusGoldenDir(t, dir, "amd64 f32=4", in)
+	out, recorded, ok := readCensusGoldenDir(t, dir)
+	if !ok || recorded != "amd64 f32=4" || len(out) != 4 || out["D1 testdata/a-tiny@131072 | cpu"] != "03" || out["loads"] != "04" {
 		t.Fatalf("round trip: %v %+v", ok, out)
 	}
-	f, _ := os.Open(path)
-	zr, _ := gzip.NewReader(f)
-	b, _ := io.ReadAll(zr)
-	f.Close()
-	want := "# class amd64 f32=4\n# total abc\nD1 a | cpu\t01\nD1 a | cuda\t03\nD2 b | cpu\t02\n"
-	if string(b) != want {
-		t.Errorf("encoding:\n%s\nwant:\n%s", b, want)
+	// Verify shard layout: a-tiny and a-tiny@131072 share one shard; stale shard is removed on rewrite.
+	if _, err := os.Stat(filepath.Join(dir, "testdata__a-tiny.txt.gz")); err != nil {
+		t.Fatalf("expected testdata__a-tiny.txt.gz: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "_global.txt.gz")); err != nil {
+		t.Fatalf("expected _global.txt.gz: %v", err)
+	}
+	delete(in, "D2 testdata/b-tiny | cpu")
+	writeCensusGoldenDir(t, dir, "amd64 f32=4", in)
+	if _, err := os.Stat(filepath.Join(dir, "testdata__b-tiny.txt.gz")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale shard testdata__b-tiny.txt.gz was not removed: %v", err)
 	}
 	for name, text := range map[string]string{
-		"repeated":     "# class c\n# total t\nA\t1\nA\t2\n",
-		"out of order": "# class c\n# total t\nB\t1\nA\t2\n",
-		"no tab":       "# class c\n# total t\nA1\n",
-		"no header":    "A\t1\n",
+		"repeated":     "D1 testdata/a-tiny | cpu\t1\nD1 testdata/a-tiny | cpu\t2\n",
+		"out of order": "D2 testdata/a-tiny | cpu\t1\nD1 testdata/a-tiny | cpu\t2\n",
+		"no tab":       "D1 testdata/a-tiny | cpu 1\n",
+		"empty":        "",
+		"wrong shard":  "D1 testdata/other-tiny | cpu\t1\n",
 	} {
-		if _, _, err := decodeCensusGolden(text); err == nil {
-			t.Errorf("a %s golden decoded without an error", name)
+		if _, err := decodeCensusShard("testdata__a-tiny", text); err == nil {
+			t.Errorf("a %s shard decoded without an error", name)
 		}
 	}
-	// The decision on a file: absent is a skip; present for this class passes; present for another class string is an error that
+	// The decision on a directory: absent is a skip; present for this class passes; present for another class string is an error that
 	// names both (a skip would let the golden stop guarding this host).
-	if skip, err := checkCensusGoldenClass(false, "", "amd64 f32=4", path); !skip || err != nil {
-		t.Errorf("no file: skip %v, err %v; want a skip", skip, err)
+	if skip, err := checkCensusGoldenClass(false, "", "amd64 f32=4", dir); !skip || err != nil {
+		t.Errorf("no dir: skip %v, err %v; want a skip", skip, err)
 	}
-	if skip, err := checkCensusGoldenClass(true, "amd64 f32=4", "amd64 f32=4", path); skip || err != nil {
-		t.Errorf("a matching file: skip %v, err %v; want neither", skip, err)
+	if skip, err := checkCensusGoldenClass(true, "amd64 f32=4", "amd64 f32=4", dir); skip || err != nil {
+		t.Errorf("a matching dir: skip %v, err %v; want neither", skip, err)
 	}
-	skip, err := checkCensusGoldenClass(true, "amd64 f32=4", "amd64 f32=4 int4=1.125", path)
+	skip, err := checkCensusGoldenClass(true, "amd64 f32=4", "amd64 f32=4 int4=1.125", dir)
 	if skip || err == nil || !strings.Contains(err.Error(), "amd64 f32=4 int4=1.125") || !strings.Contains(err.Error(), `"amd64 f32=4"`) {
-		t.Errorf("a file for another class string: skip %v, err %v; want an error naming both", skip, err)
+		t.Errorf("a dir for another class string: skip %v, err %v; want an error naming both", skip, err)
 	}
 }

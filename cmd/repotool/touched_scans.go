@@ -123,7 +123,7 @@ func tsBuildScans() []tsScan {
 		{"decoder", "TestDecisionCensus", tsJoin(tsF(
 			"decoder/fitguard.go", "decoder/fitplan.go", "decoder/fitquery.go", "decoder/prefill_budget.go",
 			"decoder/weightbytes.go", "decoder/residentneed.go", "decoder/kvresolve.go", "decoder/kvpolicy.go",
-			"decoder/metal_fitctx.go", "decoder/memprobe.go", "testdata/machines/*.json", "testdata/census/*.txt.gz",
+			"decoder/metal_fitctx.go", "decoder/memprobe.go", "testdata/machines/*.json", "testdata/census/*/*.txt.gz", "testdata/census/*/_meta.txt",
 			"decoder/mm1_census_fixtures_test.go", "testdata/*tiny*", "decoder/testdata/*tiny*",
 			"decoder/selftestdata/*tiny*", "internal/vision/testdata/*tiny*",
 			"decoder/statebytes.go", "decoder/membufs.go", "decoder/program.go",
