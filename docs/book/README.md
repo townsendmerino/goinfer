@@ -59,7 +59,7 @@ What both pages do carry is references into the source, and both are now tooling
 rather than trusted: the summary's line anchors are maintained by
 [`scripts/queue_citation_lint.py`](https://github.com/townsendmerino/goinfer/blob/main/scripts/queue_citation_lint.py)
 (which re-keys them by content when code moves), and these chapters' file links by
-[`scripts/book_link_lint.py`](https://github.com/townsendmerino/goinfer/blob/main/scripts/book_link_lint.py)
+[`cmd/repotool/book_link_lint.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/book_link_lint.go)
 (which fails CI on a rename). The remaining overlap is prose explaining the same mechanism
 twice, which no tool can reconcile — and which is a duplication cost, not a correctness one.
 

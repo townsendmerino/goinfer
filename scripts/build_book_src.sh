@@ -93,7 +93,7 @@ if [ "$opens" != "1" ] || [ "$closes" != "1" ]; then
   exit 1
 fi
 cp docs/book-search/head-custom.html "$SRC"/_includes/head-custom.html
-python3 scripts/build_search_index.py "$SRC" "$SRC"/search-index.json
+go run ./cmd/repotool build-search-index "$SRC" "$SRC"/search-index.json
 # Non-vacuity: an empty or trivially small index would still deploy and would still
 # render a search box that finds nothing, which looks like a working feature.
 test "$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$SRC/search-index.json")" -ge 50
@@ -106,4 +106,4 @@ cp docs/book-search/default.html "$SRC"/_layouts/default.html
 # Written AFTER the search index so the index never reads it. Links are page-relative (every page is in one
 # directory), which the site workflow's /book/ escape check allows. The chapter files carry no front matter of
 # their own; a page that ever gains some must be merged here, and the script refuses rather than overwrite it.
-python3 scripts/book_pager.py "$SRC"
+go run ./cmd/repotool book-pager "$SRC"

@@ -39,7 +39,7 @@ SCRIPT_TIMEOUT_S = 900  # one script test or lint step: a run past it is a hang,
 # (pattern, name, command): a changed path the pattern matches from its start runs the lint lane's step. The census reads
 # the non-test Go files outside testdata, against its ratchet.
 LINT_STEPS = [
-    (r"changelog\.d/", "changelog fragments", ["scripts/changelog.py", "render"]),
+    (r"changelog\.d/", "changelog fragments", ["go", "run", "./cmd/repotool", "changelog", "render"]),
     (r"(?:(?!.*testdata/).*(?<!_test)\.go|testdata/comment_trackers\.ratchet|scripts/comment_census\.py)\Z",
      "comment census", ["scripts/comment_census.py", "tree"]),
 ]
@@ -155,7 +155,8 @@ def script_step(name, argv, skips):
     does not count as a step run. Returns whether it failed."""
     t = time.time()
     try:
-        r = sh(sys.executable, "-B", *argv, cwd=ROOT, env=dict(os.environ, **{NESTED: "1"}), timeout=SCRIPT_TIMEOUT_S)
+        cmd = argv if argv and argv[0] == "go" else [sys.executable, "-B", *argv]
+        r = sh(*cmd, cwd=ROOT, env=dict(os.environ, **{NESTED: "1"}), timeout=SCRIPT_TIMEOUT_S)
         ok, out = r.returncode == 0, r.stdout + r.stderr
     except subprocess.TimeoutExpired:
         ok, out = False, f"timed out after {SCRIPT_TIMEOUT_S} s"

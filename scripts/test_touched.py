@@ -874,7 +874,8 @@ class ScriptTestsOnThisTree(unittest.TestCase):
             ci = f.read()
         self.assertTrue(touched.LINT_STEPS)
         for _, _, argv in touched.LINT_STEPS:
-            self.assertIn("python3 -B " + " ".join(argv), ci, "touched.LINT_STEPS mirrors a lint lane step; change both together")
+            cmd = " ".join(argv) if argv and argv[0] == "go" else "python3 -B " + " ".join(argv)
+            self.assertIn(cmd, ci, "touched.LINT_STEPS mirrors a lint lane step; change both together")
 
     def test_a_workflow_names_every_script_test(self):
         # CI runs a script test only when a workflow names it. One its runner cannot run, for want of a module, is in
@@ -911,7 +912,7 @@ class RunsScriptTests(_KeepsRAN):
             self.kw[a] = k
             if a[:2] == ("git", "diff"):
                 return subprocess.CompletedProcess(a, 0, "".join(c + "\n" for c in changed), "")
-            if a[0] == sys.executable:
+            if a[0] == sys.executable or a[:2] == ("go", "run"):
                 return python(a)
             return subprocess.CompletedProcess(a, 0, "", "")
 
@@ -988,7 +989,7 @@ class RunsScriptTests(_KeepsRAN):
         self.assertIn(f"timed out after {touched.SCRIPT_TIMEOUT_S} s", text)
 
     def test_a_changelog_fragment_runs_the_lanes_render(self):
-        render = (sys.executable, "-B", "scripts/changelog.py", "render")
+        render = ("go", "run", "./cmd/repotool", "changelog", "render")
         ok = lambda a: subprocess.CompletedProcess(a, 0, "- **x**\n", "")
         rc, text, calls = self._run({}, ok, changed=("changelog.d/2026-01-01-x.md",))
         self.assertEqual(rc, 0, text)
