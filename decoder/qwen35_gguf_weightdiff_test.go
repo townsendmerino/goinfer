@@ -18,8 +18,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -31,7 +31,7 @@ import (
 // loader touch only blk.0..nLayer-1 — fast, a few GB vs the 37 GB file.
 func loadQwen35GGUFSlice(t *testing.T, path string, nLayer int) (*darch.Weights, func()) {
 	t.Helper()
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		t.Fatalf("OpenGGUFMmap: %v", err)
 	}

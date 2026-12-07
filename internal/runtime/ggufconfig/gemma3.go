@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGemmaConfig builds a Gemma 3 (text) Config from the gemma3.* metadata. The
@@ -15,7 +15,7 @@ import (
 // query_pre_attn_scalar, so they default to gemma3's fixed values (10000, a 5:1
 // pattern, and head_dim). Gemma 3 has no logit/attn soft-capping (that's Gemma 2),
 // so those stay zero — ValidateAssumptions rejects a Gemma 2 GGUF here.
-func ggufGemmaConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufGemmaConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "gemma3.")
 	cfg := &Config{
 		ModelType:        "gemma3",

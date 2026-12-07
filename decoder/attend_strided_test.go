@@ -4,7 +4,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestAttendStrided_matchesGatherReference proves the P1 wiring (attendBatchedHeads's

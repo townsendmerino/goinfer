@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
@@ -28,7 +28,7 @@ type Delta = cpuengine.LoRADelta
 // Adapter is a loaded PEFT adapter. Deltas maps a base tensor name (model.layers.N.…weight) to its delta; the delta data
 // aliases the adapter's mmapped safetensors, so the Adapter must outlive every slice taken from it (Close releases it).
 type Adapter struct {
-	st     *embed.SafetensorsFile
+	st     *safetensors.SafetensorsFile
 	Deltas map[string]Delta
 
 	// merged records each delta Merge applied, for CheckAllMerged. Layers load in parallel, hence
@@ -49,7 +49,7 @@ func Load(dir string) (*Adapter, error) {
 		return nil, err
 	}
 
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "adapter_model.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "adapter_model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("decoder(lora): open adapter_model.safetensors: %w", err)
 	}
@@ -137,9 +137,9 @@ func BaseName(key, suffix string) string {
 }
 
 // tensor reads a rank-2 adapter tensor as f32 (the dtype dispatch delegated to
-// the aikit embed.SafetensorsFile.TensorF32 typed read) and returns its shape — the
+// the aikit safetensors.SafetensorsFile.TensorF32 typed read) and returns its shape — the
 // shape is why this keeps a thin wrapper rather than calling TensorF32 directly.
-func tensor(st *embed.SafetensorsFile, name string) ([]float32, []int, error) {
+func tensor(st *safetensors.SafetensorsFile, name string) ([]float32, []int, error) {
 	t, err := st.Tensor(name)
 	if err != nil {
 		return nil, nil, err

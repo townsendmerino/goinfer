@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // alsBF16 rebuilds a projection weight as 16-bit storage: QuantizeBF16 of its f32 values, exact for a weight that came from a

@@ -20,8 +20,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // Config is the text half of an EmbeddingGemma 2 config.json (its text_config).
@@ -133,7 +133,7 @@ func Load(dir string) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "model.safetensors"))
 	if err != nil {
 		return nil, fmt.Errorf("embeddinggemma2: %w", err)
 	}

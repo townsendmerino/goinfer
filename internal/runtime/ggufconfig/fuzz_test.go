@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // TestGGUFConfig_hostileMetadata_M16 covers the family builders the old corpus
@@ -46,7 +46,7 @@ func TestGGUFConfig_hostileMetadata_M16(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := embed.OpenGGUFBytes(buildGGUF(tc.kvs, emb))
+			g, err := gguf.OpenGGUFBytes(buildGGUF(tc.kvs, emb))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
@@ -147,7 +147,7 @@ func FuzzGGUFConfig(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, raw []byte) {
-		g, err := embed.OpenGGUFBytes(raw)
+		g, err := gguf.OpenGGUFBytes(raw)
 		if err != nil {
 			return // aikit rejected the container — not goinfer's layer
 		}

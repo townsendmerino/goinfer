@@ -1,7 +1,7 @@
 package archparts
 
 import (
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // Gemma4MoEWeights is one layer's FFN sub-block, as WeightMats (matmul path) + f32

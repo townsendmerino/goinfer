@@ -3,8 +3,8 @@ package arch
 import (
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
@@ -12,7 +12,7 @@ import (
 // Q5_K or Q6_K: wm is then an int8 copy whose file blocks a GPU lane can multiply natively (KQuantReader). rowSrc(r) is
 // destination row r's element offset in the tensor, as q4kMat takes it. A source kquantServes rejects is not recorded. The
 // record is metadata only; nothing is copied.
-func (w *Weights) NoteKQuant(g *embed.GGUFFile, name string, wm linalg.WeightMat, in int, rowSrc func(r int) int) {
+func (w *Weights) NoteKQuant(g *gguf.GGUFFile, name string, wm linalg.WeightMat, in int, rowSrc func(r int) int) {
 	q8, sc, _, ok := wm.Int8()
 	if !ok || len(q8) == 0 || wm.Cols() != in {
 		return

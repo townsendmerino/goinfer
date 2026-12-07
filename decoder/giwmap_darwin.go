@@ -7,7 +7,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 )
 
 // mapGIW maps a .giw read-only and MAP_SHARED on darwin, where every other platform uses aikit's

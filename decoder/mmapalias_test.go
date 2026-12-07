@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/townsendmerino/aikit/mmap"
+	"github.com/townsendmerino/aikit/v2/mmap"
 )
 
 // MmapAliasWindow hands Metal the page-aligned window it needs to wrap a weight array without a copy.

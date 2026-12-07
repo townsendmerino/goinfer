@@ -1,10 +1,10 @@
 package ggufconfig
 
 import (
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
-func ggufLlamaConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufLlamaConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "")
 	cfg := &Config{
 		ModelType:       "llama",

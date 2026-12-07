@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/encoder"
+	"github.com/townsendmerino/aikit/v2/encoder"
 )
 
 func TestParseEmbedInput(t *testing.T) {

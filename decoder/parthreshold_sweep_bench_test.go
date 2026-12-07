@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // The decode-matmul parallelism threshold sweep. int4ParThreshold (weightmat.go) and DefaultDecodeParallelThreshold

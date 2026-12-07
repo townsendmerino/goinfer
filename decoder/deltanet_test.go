@@ -3,7 +3,7 @@ package decoder
 import (
 	"encoding/json"
 	"errors"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	"io/fs"
 	"math"
 	"os"

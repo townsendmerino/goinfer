@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // TestTiled_parity checks the shared-memory tiled GEMM against the integer

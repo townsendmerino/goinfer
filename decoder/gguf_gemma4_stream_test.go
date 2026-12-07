@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
 )
@@ -155,7 +155,7 @@ func residentGemma4GIW(t *testing.T, path, quant string, target GIWTarget) []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		t.Fatal(err)
 	}

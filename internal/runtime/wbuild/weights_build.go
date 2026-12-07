@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"github.com/townsendmerino/goinfer/decoder/config"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -16,7 +16,7 @@ type stBuild struct {
 	cfg              *config.Config
 	arch             *darch.Architecture
 	s                *archparts.TensorSchema
-	st               *embed.SafetensorsFile
+	st               *safetensors.SafetensorsFile
 	quant            QuantMode
 	needCanonical    bool
 	skipRow4         bool

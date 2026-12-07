@@ -29,8 +29,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // HeadConfig is joint_head_config.json. Every key is required and no other key is accepted.
@@ -103,7 +103,7 @@ func LoadHead(dir string) (*Head, error) {
 		cfg.RoutingLayers > maxClefLayers || cfg.Layers > maxClefLayers || cfg.HiddenSize > maxClefDim || cfg.Width > maxClefDim || cfg.Feedforward > maxClefDim {
 		return nil, fmt.Errorf("clef: joint_head_config.json has out-of-range dimensions or width not divisible by heads: %+v", cfg)
 	}
-	st, err := embed.OpenSafetensorsMmap(filepath.Join(dir, "joint_head.safetensors"))
+	st, err := safetensors.OpenSafetensorsMmap(filepath.Join(dir, "joint_head.safetensors"))
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func LoadHead(dir string) (*Head, error) {
 
 // tensorReader tracks which tensors a layout consumed, so the leftovers can be refused.
 type tensorReader struct {
-	st   *embed.SafetensorsFile
+	st   *safetensors.SafetensorsFile
 	used map[string]bool
 	err  error
 }
@@ -156,7 +156,7 @@ func (r *tensorReader) mha(prefix string, w int) mha {
 	}
 }
 
-func buildHead(cfg HeadConfig, st *embed.SafetensorsFile) (*Head, error) {
+func buildHead(cfg HeadConfig, st *safetensors.SafetensorsFile) (*Head, error) {
 	r := &tensorReader{st: st, used: map[string]bool{}}
 	w, hs, ff := cfg.Width, cfg.HiddenSize, cfg.Feedforward
 	h := &Head{Cfg: cfg}

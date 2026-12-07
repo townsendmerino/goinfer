@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // BenchmarkDecodeSerialVsParallel is S-09.1, the corrected A/B. The serial arm must be genuinely serial. BenchmarkDecode sets

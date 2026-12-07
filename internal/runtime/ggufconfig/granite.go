@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufGraniteDenseConfig builds a dense Granite 4.2 Config from the granite.* metadata. The architecture string is
@@ -13,7 +13,7 @@ import (
 // residual_scale), so no multiplier-versus-default resolution is needed as on the safetensors path. The tensor set is
 // exactly llama's: the metadata namespace differs, so ggufLlamaConfig cannot be reused, but tensor loading is identical
 // once resolveArchitecture returns llamaTensorSchema.
-func ggufGraniteDenseConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufGraniteDenseConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "granite.")
 	f := func(k string) float64 {
 		v, _ := g.Float("granite." + k)
@@ -46,7 +46,7 @@ func ggufGraniteDenseConfig(g *embed.GGUFFile) (*Config, error) {
 // count; head_dim = inner_size / time_step_rank). The four Granite scalars are
 // embedding_scale / attention.scale / residual_scale / logit_scale. rope_parameters
 // is synthesized so graniteArchitecture runs the same descriptor build as safetensors.
-func ggufGraniteConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufGraniteConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "granitehybrid.")
 	gf := ggufFloatReader(g, "granitehybrid.")
 	nLayers, err := ggufLayerCount(u("block_count"))

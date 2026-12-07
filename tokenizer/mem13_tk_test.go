@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // TK-G: the rank map keyed by ids, the typed
@@ -113,10 +113,10 @@ func BenchmarkEncode(b *testing.B) {
 }
 
 // TestTK_typedReaderMatchesAikit is TK-G1's reader half: on each committed tokenizer GGUF, every key the tokenizer reads
-// answers through ggufMeta as it does through aikit's embed.GGUFFile and the boxed-array readers ggufMeta replaced.
+// answers through ggufMeta as it does through aikit's gguf.GGUFFile and the boxed-array readers ggufMeta replaced.
 func TestTK_typedReaderMatchesAikit(t *testing.T) {
 	for _, f := range tkFixtures {
-		g, err := embed.OpenGGUF(f)
+		g, err := gguf.OpenGGUF(f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestTK_typedReaderMatchesAikit(t *testing.T) {
 }
 
 // aikitStringArray, aikitIntArray and aikitFloatArray are the readers ggufMeta replaced, over aikit's boxed metadata.
-func aikitStringArray(g *embed.GGUFFile, key string) ([]string, error) {
+func aikitStringArray(g *gguf.GGUFFile, key string) ([]string, error) {
 	arr, ok := g.Metadata[key].([]any)
 	if !ok {
 		return nil, fmt.Errorf("%s missing or not an array", key)
@@ -179,7 +179,7 @@ func aikitStringArray(g *embed.GGUFFile, key string) ([]string, error) {
 	return out, nil
 }
 
-func aikitIntArray(g *embed.GGUFFile, key string) []int {
+func aikitIntArray(g *gguf.GGUFFile, key string) []int {
 	arr, ok := g.Metadata[key].([]any)
 	if !ok {
 		return nil
@@ -208,7 +208,7 @@ func aikitIntArray(g *embed.GGUFFile, key string) []int {
 	return out
 }
 
-func aikitFloatArray(g *embed.GGUFFile, key string) []float32 {
+func aikitFloatArray(g *gguf.GGUFFile, key string) []float32 {
 	arr, ok := g.Metadata[key].([]any)
 	if !ok {
 		return nil

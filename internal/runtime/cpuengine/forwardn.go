@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 
-	"github.com/townsendmerino/aikit/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
@@ -64,6 +65,9 @@ const AttnGroupedNEONSize = 6
 // rounds each worker's slice up to a multiple of it so no slice falls through to the much slower plain-Go grouped kernel for a
 // ragged remainder.
 const attnGroupedNEONBlock = 8
+
+// attnGroupedQKGrain is the key-chunk width handed out by groupedLayer's dynamic work-stealing QK phase.
+const attnGroupedQKGrain = 64
 
 // AttnGroupedMinKeys is the number of attended keys below which the per-head path runs unchanged. 128 is the smallest depth
 // either record below measured a win at: a conservative floor, not the cache probe's own crossover (the cache already dedups a GQA
@@ -309,8 +313,12 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// attnGroupedOK is this call's eligibility for the grouped path, checked once per call since none of it depends on qhead.
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
 	// (not wired); AttnGroupedKernels is the per-architecture platform gate.
-	a.groupedOK = useAcc64 && !a.f16 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
-		a.group == AttnGroupedNEONSize && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
+	groupOK := !a.f16 && a.group == AttnGroupedNEONSize
+	if runtime.GOARCH == "amd64" {
+		groupOK = a.group == 6 || a.group == 7
+	}
+	a.groupedOK = useAcc64 && K == 1 && cache.TreeMask == nil && AttnGroupedKernels &&
+		groupOK && a.nKeys >= AttnGroupedMinKeys && knobAttnGrouped(cache.Knobs)
 
 	if !useAcc64 {
 		a.f32Heads(pool)
@@ -597,7 +605,11 @@ func (a *kvAttend) groupedHeads(kvh int, ws *HeadWorkerScratch) {
 	qh0 := kvh * group
 	q := a.q[qh0*hd : qh0*hd+group*hd]
 	gScores := ws.GroupScores[:group*nKeys]
-	attn.MatmulQKAcc64Group(q, a.keys, gScores, group, hd, nKeys, kvh*hd, a.rs)
+	if a.f16 {
+		attn.MatmulQKAcc64GroupF16(q, a.keysH, gScores, group, hd, nKeys, kvh*hd, a.rs)
+	} else {
+		attn.MatmulQKAcc64Group(q, a.keys, gScores, group, hd, nKeys, kvh*hd, a.rs)
+	}
 	loP, hiP := a.attendRange(a.startPos) // K==1 is a precondition, so this call's only row is gi=0
 	for g := range group {
 		a.softmaxRow(qh0+g, gScores[g*nKeys:g*nKeys+nKeys], loP, hiP)
@@ -605,7 +617,11 @@ func (a *kvAttend) groupedHeads(kvh int, ws *HeadWorkerScratch) {
 	// MatmulAVAcc64Group overwrites a [group, hd] destination and this kv group's query heads are contiguous in ctx, so it writes
 	// straight into ctx with no scratch copy.
 	gAvAcc := ws.GroupAvAcc[:group*hd]
-	attn.MatmulAVAcc64Group(gScores, a.vals, a.ctx[qh0*hd:qh0*hd+group*hd], gAvAcc, group, nKeys, hd, kvh*hd, a.rs)
+	if a.f16 {
+		attn.MatmulAVAcc64GroupF16(gScores, a.valsH, a.ctx[qh0*hd:qh0*hd+group*hd], gAvAcc, group, nKeys, hd, kvh*hd, a.rs)
+	} else {
+		attn.MatmulAVAcc64Group(gScores, a.vals, a.ctx[qh0*hd:qh0*hd+group*hd], gAvAcc, group, nKeys, hd, kvh*hd, a.rs)
+	}
 	atomic.AddInt64(&AttnGroupedRuns, 1)
 }
 
@@ -635,7 +651,10 @@ func (a *kvAttend) runHeadRange(ws *HeadWorkerScratch, h0, h1 int) {
 // The softmax phase must stay split: see the note on it below.
 func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	nKV, group, hd, nKeys := a.nKV, a.group, a.hd, a.nKeys
-	splitWorkers := max(min(len(pool), attnWorkerCap), 1)
+	splitWorkers := max(len(pool), 1)
+	if runtime.GOARCH == "arm64" {
+		splitWorkers = max(min(len(pool), attnWorkerCap), 1)
+	}
 	leader := &pool[0]
 	if c := nKV * group * nKeys; cap(leader.GroupScoresCombined) < c { // grows by nKV*group a token: headroom
 		leader.GroupScoresCombined = make([]float32, growCap(cap(leader.GroupScoresCombined), c))
@@ -643,47 +662,107 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	fullScores := leader.GroupScoresCombined[:nKV*group*nKeys]
 	fullCtx := a.ctx[:nKV*group*hd] // kv head kvh's group is ctx[kvh*group*hd:(kvh+1)*group*hd]
 
-	runSplitAligned(splitWorkers, nKeys, attnGroupedNEONBlock, func(w, lo, hi int) {
+	qkGrain := attnGroupedQKGrain
+	nKeyChunks := (nKeys + qkGrain - 1) / qkGrain
+	totalQK := int32(nKV * nKeyChunks)
+	nRows := int32(nKV * group)
+	use2DAV := hd%attnGroupedNEONBlock == 0
+	nDimBlks := hd / attnGroupedNEONBlock
+	totalAV := int32(nKV * nDimBlks)
+	loP, hiP := a.attendRange(a.startPos)
+
+	// One fan-out for QK → softmax → AV with data-dependency chunk-completion barriers:
+	// early-waking workers absorb late-waking workers' chunks and advance as soon as all
+	// work items finish, without blocking on a sleeping goroutine or spinning after AV.
+	var qkNext, qkDone atomic.Int32
+	var smNext, smDone atomic.Int32
+	var avNext atomic.Int32
+
+	runWorker := func(w int) {
 		ws := &pool[w]
-		sliceLen := hi - lo
-		slice := ws.GroupScores[:group*sliceLen]
-		for kvh := range nKV {
+		for {
+			idx := int(qkNext.Add(1) - 1)
+			if idx >= int(totalQK) {
+				break
+			}
+			kvh := idx / nKeyChunks
+			ci := idx % nKeyChunks
+			lo := ci * qkGrain
+			hi := min(lo+qkGrain, nKeys)
+			sliceLen := hi - lo
+			slice := ws.GroupScores[:group*sliceLen]
 			qh0 := kvh * group
 			qg := a.q[qh0*hd : qh0*hd+group*hd]
-			attn.MatmulQKAcc64Group(qg, a.keys, slice, group, hd, sliceLen, kvh*hd+lo*a.rs, a.rs)
+			if a.f16 {
+				attn.MatmulQKAcc64GroupF16(qg, a.keysH, slice, group, hd, sliceLen, kvh*hd+lo*a.rs, a.rs)
+			} else {
+				attn.MatmulQKAcc64Group(qg, a.keys, slice, group, hd, sliceLen, kvh*hd+lo*a.rs, a.rs)
+			}
 			dst := fullScores[kvh*group*nKeys : (kvh+1)*group*nKeys]
 			for g := range group {
 				copy(dst[g*nKeys+lo:g*nKeys+hi], slice[g*sliceLen:(g+1)*sliceLen])
 			}
+			qkDone.Add(1)
 		}
-	})
-
-	loP, hiP := a.attendRange(a.startPos)
-	// Softmax is split by row (one kv head's one query head) across the workers, as the per-head path already does inside each head's
-	// worker. Running it serially on this goroutine was measured slower than not grouping at all; do not collapse it
-	// (docs/code-notes/decoder.md#attendGroupedLayer.softmax).
-	runSplitAligned(splitWorkers, nKV*group, 1, func(w, lo, hi int) {
-		for row := lo; row < hi; row++ {
+		for qkDone.Load() < totalQK {
+		}
+		for {
+			row := int(smNext.Add(1) - 1)
+			if row >= int(nRows) {
+				break
+			}
 			kvh, g := row/group, row%group
 			rowS := fullScores[kvh*group*nKeys+g*nKeys : kvh*group*nKeys+g*nKeys+nKeys]
 			a.softmaxRow(kvh*group+g, rowS, loP, hiP)
+			smDone.Add(1)
 		}
-	})
-
-	runSplitAligned(splitWorkers, hd, attnGroupedNEONBlock, func(w, d0, d1 int) {
-		ws := &pool[w]
-		sliceHd := d1 - d0
-		sliceCtx := ws.GroupCtx[:group*sliceHd]
-		sliceAcc := ws.GroupAvAcc[:group*sliceHd]
-		for kvh := range nKV {
-			rows := fullScores[kvh*group*nKeys : (kvh+1)*group*nKeys]
-			attn.MatmulAVAcc64Group(rows, a.vals, sliceCtx, sliceAcc, group, nKeys, sliceHd, kvh*hd+d0, a.rs)
-			dst := fullCtx[kvh*group*hd : (kvh+1)*group*hd]
-			for g := range group {
-				copy(dst[g*hd+d0:g*hd+d1], sliceCtx[g*sliceHd:(g+1)*sliceHd])
+		for smDone.Load() < nRows {
+		}
+		if use2DAV {
+			for {
+				b := int(avNext.Add(1) - 1)
+				if b >= int(totalAV) {
+					break
+				}
+				kvh := b / nDimBlks
+				d0 := (b % nDimBlks) * attnGroupedNEONBlock
+				d1 := d0 + attnGroupedNEONBlock
+				sliceHd := attnGroupedNEONBlock
+				sliceCtx := ws.GroupCtx[:group*sliceHd]
+				sliceAcc := ws.GroupAvAcc[:group*sliceHd]
+				rows := fullScores[kvh*group*nKeys : (kvh+1)*group*nKeys]
+				if a.f16 {
+					attn.MatmulAVAcc64GroupF16(rows, a.valsH, sliceCtx, sliceAcc, group, nKeys, sliceHd, kvh*hd+d0, a.rs)
+				} else {
+					attn.MatmulAVAcc64Group(rows, a.vals, sliceCtx, sliceAcc, group, nKeys, sliceHd, kvh*hd+d0, a.rs)
+				}
+				dst := fullCtx[kvh*group*hd : (kvh+1)*group*hd]
+				for g := range group {
+					copy(dst[g*hd+d0:g*hd+d1], sliceCtx[g*sliceHd:(g+1)*sliceHd])
+				}
+			}
+		} else if w == 0 {
+			sliceCtx := ws.GroupCtx[:group*hd]
+			sliceAcc := ws.GroupAvAcc[:group*hd]
+			for kvh := range nKV {
+				rows := fullScores[kvh*group*nKeys : (kvh+1)*group*nKeys]
+				if a.f16 {
+					attn.MatmulAVAcc64GroupF16(rows, a.valsH, sliceCtx, sliceAcc, group, nKeys, hd, kvh*hd, a.rs)
+				} else {
+					attn.MatmulAVAcc64Group(rows, a.vals, sliceCtx, sliceAcc, group, nKeys, hd, kvh*hd, a.rs)
+				}
+				copy(fullCtx[kvh*group*hd:(kvh+1)*group*hd], sliceCtx)
 			}
 		}
-	})
+	}
+
+	var wg sync.WaitGroup
+	for w := 1; w < splitWorkers; w++ {
+		ww := w
+		wg.Go(func() { runWorker(ww) })
+	}
+	runWorker(0)
+	wg.Wait()
 
 	atomic.AddInt64(&AttnGroupedRuns, int64(nKV))
 }

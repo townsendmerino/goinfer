@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufShardName matches llama-gguf-split's shard naming, "<prefix>-00001-of-00003.gguf": the prefix, the shard number
@@ -44,13 +44,13 @@ func GGUFShards(path string) ([]string, error) {
 }
 
 // OpenGGUFMmap maps a GGUF model, single-file or split: the split set a first shard names is opened as one file
-// (embed.OpenGGUFSplitMmap), so every reader of a model's tensors sees the whole model either way.
-func OpenGGUFMmap(path string) (*embed.GGUFFile, error) {
+// (gguf.OpenGGUFSplitMmap), so every reader of a model's tensors sees the whole model either way.
+func OpenGGUFMmap(path string) (*gguf.GGUFFile, error) {
 	shards, err := GGUFShards(path)
 	if err != nil {
 		return nil, err
 	}
-	return embed.OpenGGUFSplitMmap(shards)
+	return gguf.OpenGGUFSplitMmap(shards)
 }
 
 // GGUFFileBytes is a GGUF model's size on disk: the file's own, or for a split set's first shard the sum of every

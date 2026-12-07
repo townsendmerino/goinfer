@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/decoder/quant"
@@ -16,7 +16,7 @@ import (
 // loadEmbedTable loads a [rows, cols] logit table (the token embedding or an untied head) at the embedding precision mode:
 // whole and then quantized for the resident build, a row at a time when streaming (a 256k x 4096 table is 4.2 GB as f32,
 // the largest single allocation of a transcode). Both give the same bytes.
-func loadEmbedTable(st *embed.SafetensorsFile, name string, rows, cols int, mode QuantMode, needCanonical bool, sink *StreamWriter, h *Hooks) (linalg.WeightMat, error) {
+func loadEmbedTable(st *safetensors.SafetensorsFile, name string, rows, cols int, mode QuantMode, needCanonical bool, sink *StreamWriter, h *Hooks) (linalg.WeightMat, error) {
 	if sink == nil {
 		m, err := LoadMat(st, name, rows, cols)
 		if err != nil {
@@ -97,7 +97,7 @@ func finishLayers(w *darch.Weights, arch *darch.Architecture, loadLayer func(i i
 // writes and frees one layer at a time, and loads the embedding (and an untied head) a row at a time, so peak memory is
 // about the globals plus one layer rather than the whole model. The dedicated builders stream their layers the same way
 // (their embedding still loads whole); a family whose builder does not stream returns errDirNoStream.
-func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture, s *archparts.TensorSchema, st *embed.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, lora LoRAMerger, sink *StreamWriter, id string, abort <-chan struct{}, h Hooks) (*darch.Weights, error) {
+func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture, s *archparts.TensorSchema, st *safetensors.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, lora LoRAMerger, sink *StreamWriter, id string, abort <-chan struct{}, h Hooks) (*darch.Weights, error) {
 	skipRow4 = skipRow4 || !RepackForDecode(sink) // every builder below takes it from here
 	if sink != nil {
 		switch {
@@ -349,9 +349,9 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 }
 
 // LoadMat loads + shape-validates a [rows, cols] matrix (via the aikit
-// embed.SafetensorsFile.TensorF32 typed read — F32/BF16/F16 dispatch + shape
+// safetensors.SafetensorsFile.TensorF32 typed read — F32/BF16/F16 dispatch + shape
 // check) and wraps it as a (f32) linalg.WeightMat ready for matmul/quantization.
-func LoadMat(st *embed.SafetensorsFile, name string, rows, cols int) (linalg.WeightMat, error) {
+func LoadMat(st *safetensors.SafetensorsFile, name string, rows, cols int) (linalg.WeightMat, error) {
 	data, _, err := reconstructSafetensorsMat2D(st, nil, name, rows, cols)
 	if err != nil {
 		return linalg.WeightMat{}, err
@@ -362,7 +362,7 @@ func LoadMat(st *embed.SafetensorsFile, name string, rows, cols int) (linalg.Wei
 // loadLMHead sets the LM head: the tensor name, read through load, when the checkpoint holds one (any tensor under the
 // head's module: name, or a quantized form beside it), else the tied embedding (arch.TiedLMHead). A head that is present
 // but cannot be read is an error: tying it would generate from the wrong logits.
-func loadLMHead(st *embed.SafetensorsFile, name string, w *darch.Weights, arch *darch.Architecture, load func(name string) (linalg.WeightMat, error)) error {
+func loadLMHead(st *safetensors.SafetensorsFile, name string, w *darch.Weights, arch *darch.Architecture, load func(name string) (linalg.WeightMat, error)) error {
 	arch.TiedLMHead = true
 	module := strings.TrimSuffix(name, "weight")
 	if !slices.ContainsFunc(st.Names(), func(n string) bool { return n == name || strings.HasPrefix(n, module) }) {

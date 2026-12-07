@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	"path/filepath"
 	"strings"
 
@@ -78,7 +78,7 @@ func TestDFlash_referenceParity(t *testing.T) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatalf("parse golden: %v", err)
 	}
-	ref, err := embed.OpenSafetensorsMmap(dflashRefPath)
+	ref, err := safetensors.OpenSafetensorsMmap(dflashRefPath)
 	if err != nil {
 		t.Skipf("no reference tensors at %s (%v) — run scripts/pin_dflash_trace.py", dflashRefPath, err)
 	}
@@ -145,7 +145,7 @@ func TestDFlash_referenceParity(t *testing.T) {
 }
 
 // readRows loads a [rows, cols] f32 tensor from the reference dump as row slices.
-func readRows(t *testing.T, st *embed.SafetensorsFile, name string, rows, cols int) [][]float32 {
+func readRows(t *testing.T, st *safetensors.SafetensorsFile, name string, rows, cols int) [][]float32 {
 	t.Helper()
 	flat, err := st.TensorF32(name, rows, cols)
 	if err != nil {

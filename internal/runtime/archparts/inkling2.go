@@ -3,7 +3,7 @@ package archparts
 import (
 	"fmt"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // Inkling2Params is the geometry of an Inkling 2 decoder (inkling2, and inkling2_loop when LoopPasses > 1). The

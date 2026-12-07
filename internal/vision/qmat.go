@@ -8,8 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // newQMat wraps an f32 [rows, cols] matmul weight as a linalg.WeightMat, holding
@@ -42,12 +42,12 @@ func newQMat(w []float32, rows, cols int, quant bool) linalg.WeightMat {
 // tensorViewer is a tensor source that hands out a checkpoint tensor's bytes in place: a mapped safetensors file, or one
 // behind a name prefix. A caller's TensorSource is not one; its weights take newQMat's copying path.
 type tensorViewer interface {
-	Tensor(name string) (embed.Tensor, error)
+	Tensor(name string) (safetensors.Tensor, error)
 }
 
 // aliasQMat is newQMat over the checkpoint tensor name without copying it: a bf16 or f16 tensor is held as
 // linalg.WrapBF16 / WrapF16 over the mapped bytes, an f32 one as WrapF32 over them (a copy only where the payload is
-// misaligned in the file, as embed.Tensor.Float32s does). Every matmul reads the same values newQMat's f32 copy holds
+// misaligned in the file, as safetensors.Tensor.Float32s does). Every matmul reads the same values newQMat's f32 copy holds
 // (widening is exact), so the outputs are the same bits. quant quantizes from a widened copy, as newQMat does. ok is false
 // when src cannot hand out tensors in place, or the tensor's bytes cannot be viewed (a 16-bit payload on an odd offset); the
 // caller then takes newQMat's path. The result aliases src's mapping: the tower keeps it open (towerMaps) while the weight

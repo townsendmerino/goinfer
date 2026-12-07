@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufQwen35Config synthesizes a qwen3_5_moe Config from the qwen35moe.* GGUF
@@ -14,7 +14,7 @@ import (
 // (block_count − nextn_predict_layers), and layer_types is rebuilt from
 // full_attention_interval (every interval-th layer, 1-indexed, is full attention;
 // the rest are Gated DeltaNet linear-attention).
-func ggufQwen35Config(g *embed.GGUFFile) (*Config, error) {
+func ggufQwen35Config(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "qwen35moe.")
 	blocks := u("block_count")
 	numLayers := blocks - u("nextn_predict_layers") // drop the NextN/MTP block(s)
@@ -85,7 +85,7 @@ func ggufQwen35Config(g *embed.GGUFFile) (*Config, error) {
 // Gated-DeltaNet/softmax 3:1 interleave and SSM geometry keys; the only structural difference is a plain SwiGLU where
 // the MoE sibling has a router, so the expert keys are replaced by feed_forward_length. It resolves to the qwen3_5
 // adapter, the dense descriptor.
-func ggufQwen35DenseConfig(g *embed.GGUFFile) (*Config, error) {
+func ggufQwen35DenseConfig(g *gguf.GGUFFile) (*Config, error) {
 	u := ggufUintReader(g, "qwen35.")
 	blocks := u("block_count")
 	// Same MTP tail as the MoE sibling: block_count counts the NextN/multi-token-prediction block
@@ -156,7 +156,7 @@ func ggufQwen35DenseConfig(g *embed.GGUFFile) (*Config, error) {
 // "mrope_interleaved":true`, the form a Qwen3.5 safetensors config carries (every Qwen3.5/3.6
 // checkpoint has mrope_interleaved true). Empty when the key is absent or not three nonnegative
 // sections and a zero, so such a model stays text-only and an image turn is refused by name.
-func ggufMRopeJSON(g *embed.GGUFFile, arch string) string {
+func ggufMRopeJSON(g *gguf.GGUFFile, arch string) string {
 	sec := ggufIntArray(g.Metadata[arch+".rope.dimension_sections"])
 	if len(sec) != 4 || sec[0] < 0 || sec[1] < 0 || sec[2] < 0 || sec[3] != 0 || sec[0]+sec[1]+sec[2] == 0 {
 		return ""

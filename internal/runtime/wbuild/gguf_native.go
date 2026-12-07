@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
@@ -24,7 +24,7 @@ type nativeExperts struct {
 // NativeExpertPricer is the fit guard's price for the expert tensors a native build of arch keeps as stored (openNativeExperts):
 // it reports such a tensor's stored bytes, adding them to *sum, and false for any other tensor. It is nil when arch's loader
 // keeps none. LowBitRaw only slices the mapping.
-func NativeExpertPricer(g *embed.GGUFFile, arch string, sum *int64) func(name string, dims []int) (float64, bool) {
+func NativeExpertPricer(g *gguf.GGUFFile, arch string, sum *int64) func(name string, dims []int) (float64, bool) {
 	if arch != "inkling2_loop" { // the families whose builders call openNativeExperts
 		return nil
 	}
@@ -47,7 +47,7 @@ func NativeExpertPricer(g *embed.GGUFFile, arch string, sum *int64) func(name st
 // NativeExpertsFor resolves whether NativeExperts stays enabled for src: an explicit choice (!isDefault) stays as given,
 // while the caller's default stays on only for a .gguf on cpu/cuda (not Quant q4k) that carries supported native low-bit
 // expert tensors.
-func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(string) (*embed.GGUFFile, error)) bool {
+func NativeExpertsFor(src, backend, quant string, on, isDefault bool, open func(string) (*gguf.GGUFFile, error)) bool {
 	if !on {
 		return false
 	}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 )
@@ -70,7 +70,7 @@ func tinyScaledMoeGGUF(scaled bool, extra ...ggufDataTensor) (raw []byte, down, 
 // buildTinyGGUF is loadTinyGGUFWeights returning the build's error instead of failing on it.
 func buildTinyGGUF(t *testing.T, raw []byte) (*darch.Weights, error) {
 	t.Helper()
-	g, err := embed.OpenGGUFBytes(raw)
+	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		t.Fatalf("OpenGGUFBytes: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestGGUFWeightScale_twoNamesRefused(t *testing.T) {
 // unscaled, so it is applied once; its {hidden} ffn_gate_inp.scale is not a weight scale and stays the router's.
 func TestGGUFWeightScale_gemma4PerExpertScaleOnce(t *testing.T) {
 	raw := tinyGemma4GGUF(gemma4Variants[0])
-	g, err := embed.OpenGGUFBytes(raw)
+	g, err := gguf.OpenGGUFBytes(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

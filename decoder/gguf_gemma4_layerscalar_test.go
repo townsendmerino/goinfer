@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // loadG4 must assign l.LayerScalar (1, or blk.{i}.layer_output_scale.weight) BEFORE building the layer's gemma4MoEWeights,
@@ -22,7 +22,7 @@ func TestGemma4GGUF_moeLayerScalarMatchesLayer(t *testing.T) {
 	if err := os.WriteFile(path, tinyGemma4GGUF(gemma4Variants[0]), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	g, err := embed.OpenGGUFMmap(path)
+	g, err := gguf.OpenGGUFMmap(path)
 	if err != nil {
 		t.Fatal(err)
 	}

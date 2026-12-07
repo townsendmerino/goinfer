@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"sync/atomic"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
 
@@ -404,11 +404,16 @@ func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 
 		}
 		// The grouped scratch serves only the grouped kernels, which run where AttnGroupedKernels is on.
 		if AttnGroupedKernels {
-			if c := K * nKeys * AttnGroupedNEONSize; cap(p.GroupScores) < c {
+			maxG := max(AttnGroupedNEONSize, 7)
+			scoreCols := nKeys
+			if i > 0 && scoreCols > attnGroupedQKGrain {
+				scoreCols = attnGroupedQKGrain
+			}
+			if c := K * scoreCols * maxG; cap(p.GroupScores) < c {
 				g := max(2*cap(p.GroupScores), c)
 				p.GroupScores = make([]float32, g)
 			}
-			if c := K * hd * AttnGroupedNEONSize; cap(p.GroupCtx) < c {
+			if c := K * hd * maxG; cap(p.GroupCtx) < c {
 				p.GroupCtx = make([]float32, c)
 				p.GroupAvAcc = make([]float64, c)
 			}

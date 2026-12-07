@@ -9,7 +9,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/families"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
@@ -116,7 +116,7 @@ func TestBuildWeightsFromGGUF_qwen35Int4mixQuantizesAttention(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "qwen35-tiny.gguf")
 	writeF32GGUF(t, path, ts)
-	g, err := embed.OpenGGUF(path)
+	g, err := gguf.OpenGGUF(path)
 	if err != nil {
 		t.Fatal(err)
 	}

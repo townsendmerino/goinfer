@@ -5,8 +5,9 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/config"
 	"slices"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
@@ -28,13 +29,13 @@ import (
 // MEMORY. The experts never materialize as f32: gpt-oss-20b is ~76GB dequantized across
 // all layers. Each output row is dequantized on demand straight into streamQuantized,
 // which emits the quantized WeightMat row by row.
-func buildGptOssWeights(cfg *config.Config, arch *darch.Architecture, st *embed.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, h *Hooks) (*darch.Weights, error) {
+func buildGptOssWeights(cfg *config.Config, arch *darch.Architecture, st *safetensors.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, h *Hooks) (*darch.Weights, error) {
 	hidden, vocab := arch.HiddenDim, arch.VocabSize
 	hd := arch.HeadDim
 	qDim, kvDim := arch.NumHeads*hd, arch.NumKVHeads*hd
 	nE := arch.MoE.NumExperts
 	expInter := arch.MoE.IntermediateDim
-	const blockElems = embed.MXFP4BlockElems
+	const blockElems = gguf.MXFP4BlockElems
 
 	w := &darch.Weights{Cfg: *cfg, Arch: arch, ST: st, Layers: make([]darch.LayerWeights, arch.NumLayers)}
 	var err error
@@ -99,7 +100,7 @@ func buildGptOssWeights(cfg *config.Config, arch *darch.Architecture, st *embed.
 		}
 		return func(expert, row int, dst []float32) error {
 			r := expert*rows + row
-			return embed.DequantMXFP4Split(blocks[r*nB*16:(r+1)*nB*16], scales[r*nB:(r+1)*nB], nB, dst)
+			return gguf.DequantMXFP4Split(blocks[r*nB*16:(r+1)*nB*16], scales[r*nB:(r+1)*nB], nB, dst)
 		}, nil
 	}
 

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -65,7 +65,7 @@ func TestDSpark_referenceParity(t *testing.T) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatalf("parse golden: %v", err)
 	}
-	ref, err := embed.OpenSafetensorsMmap(dsparkRefPath)
+	ref, err := safetensors.OpenSafetensorsMmap(dsparkRefPath)
 	if err != nil {
 		t.Skipf("no reference tensors (%v) — run scripts/pin_dspark_trace.py", err)
 	}

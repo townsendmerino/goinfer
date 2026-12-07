@@ -9,7 +9,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // rbShapes covers aligned tiles, ragged edges in every dimension, and the real 1.5B/0.5B

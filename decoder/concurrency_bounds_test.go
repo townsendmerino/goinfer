@@ -17,8 +17,8 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/paging"
 	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
+	"github.com/townsendmerino/aikit/v2/gguf"
+	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
@@ -267,7 +267,7 @@ func TestRunGen_recoversPanicIntoGenerationErr(t *testing.T) {
 }
 
 func TestFlint_ggufLeadingDenseBounds(t *testing.T) {
-	g := &embed.GGUFFile{
+	g := &gguf.GGUFFile{
 		Metadata: map[string]any{
 			"general.architecture":                   "flint",
 			"flint.block_count":                      uint32(6),

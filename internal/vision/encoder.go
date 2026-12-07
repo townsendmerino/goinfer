@@ -10,10 +10,10 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
-	"github.com/townsendmerino/aikit/linalg"
-	"github.com/townsendmerino/aikit/linalg/attn"
-	"github.com/townsendmerino/aikit/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/aikit/v2/linalg/attn"
+	"github.com/townsendmerino/aikit/v2/linalg/elem"
+	"github.com/townsendmerino/aikit/v2/safetensors"
 )
 
 // SigLIP / ViT vision encoder (the Gemma 3 vision tower) as a pure-Go forward —
@@ -171,12 +171,12 @@ func LoadEncoderHead(dir string, quant bool) (*Encoder, error) {
 // the tiny stripped tower, "vision_tower.vision_model." inside a real gemma-3-4b-it (where the SigLIP tower lives in the
 // model shards).
 type siglipReader struct {
-	st  *embed.SafetensorsFile
+	st  *safetensors.SafetensorsFile
 	pfx string
 	err error
 }
 
-func newSiglipReader(st *embed.SafetensorsFile) *siglipReader {
+func newSiglipReader(st *safetensors.SafetensorsFile) *siglipReader {
 	return &siglipReader{st: st, pfx: tensorPrefix(st, "embeddings.patch_embedding.weight", "vision_tower.vision_model.")}
 }
 

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/townsendmerino/aikit/embed"
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ggufScales is a GGUF's weight scales and what one build did with each. A weight scale is an F32 tensor named
@@ -20,7 +20,7 @@ import (
 // family or tensor path that reads a scaled weight some other way refuses the file instead of loading the weight unscaled.
 // Safe for concurrent use: experts load in parallel.
 type ggufScales struct {
-	g        *embed.GGUFFile
+	g        *gguf.GGUFFile
 	arch     string            // the file's general.architecture, which familyClaimsScale keys on
 	byWeight map[string]string // weight tensor name -> its scale tensor name
 	err      error             // a weight with two scales; the build refuses the file before loading (ggufBuild.load)
@@ -31,7 +31,7 @@ type ggufScales struct {
 
 // newGGUFScales finds g's weight scales. Two scales for one weight (both naming forms present) sets err: which one the
 // file means cannot be told.
-func newGGUFScales(g *embed.GGUFFile) *ggufScales {
+func newGGUFScales(g *gguf.GGUFFile) *ggufScales {
 	arch, _ := g.Str("general.architecture")
 	sc := &ggufScales{g: g, arch: arch, byWeight: map[string]string{}, used: map[string]string{}}
 	for _, s := range g.Names() {
@@ -54,7 +54,7 @@ func newGGUFScales(g *embed.GGUFFile) *ggufScales {
 
 // isWeightScale reports whether tensor s has a weight scale's shape for weight w: one element for a 2-D weight, and for a
 // 3-D one an element per slice of the outermost dimension (llama.cpp's check: nelements(s) == ne[2] == s.ne[0]).
-func isWeightScale(g *embed.GGUFFile, w, s string) bool {
+func isWeightScale(g *gguf.GGUFFile, w, s string) bool {
 	wd, ok1 := g.Dims(w)
 	sd, ok2 := g.Dims(s)
 	if !ok1 || !ok2 || len(sd) != 1 || len(wd) < 2 || len(wd) > 3 {
@@ -129,7 +129,7 @@ func (sc *ggufScales) unconsumed() error {
 // AppliedWeightScales lists, sorted, the weight scales a load of g multiplies into its weights: every weight scale but
 // those the family claims. It reads the header and tensor directory only. A .giw built from g before the loader applied
 // them holds those weights unscaled, so the sidecar cache keys freshness on this list (sidecar.AppliedWeightScales).
-func AppliedWeightScales(g *embed.GGUFFile) ([]string, error) {
+func AppliedWeightScales(g *gguf.GGUFFile) ([]string, error) {
 	sc := newGGUFScales(g)
 	if sc.err != nil {
 		return nil, sc.err
