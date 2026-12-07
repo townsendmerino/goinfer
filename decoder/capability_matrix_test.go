@@ -181,6 +181,25 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
 			HiddenAct: "silu",
 		}
+	case "olmo2":
+		return &Config{
+			ModelType: "olmo2", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
+	case "exaone4":
+		return &Config{
+			ModelType: "exaone4", VocabSize: 128, HiddenDim: 16, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu", SlidingWindow: 8, SlidingWindowPattern: 4,
+			LayerTypes: []string{"sliding_attention", "sliding_attention", "sliding_attention", "full_attention"},
+		}
+	case "glm4":
+		return &Config{
+			ModelType: "glm4", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1.5e-5, RoPEGlobalBase: 500000,
+			HiddenAct: "silu", AttentionBias: true, PartialRotaryFactor: 0.5,
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -596,7 +615,10 @@ var familyDocs = map[string]familyDoc{
 	"qwen3_vl_moe":        {"Qwen3-VL MoE", "Qwen3-VL-30B-A3B: qwen3_moe (QK-norm, 128 experts top 8, no shared expert) + interleaved m-RoPE; the Qwen3-VL vision tower with DeepStack", "safetensors", "text (+ vision tower)"},
 	"llama":               {"Llama", "Meta Llama 2/3 dense (single-base RoPE)", "safetensors, GGUF, GPTQ, AWQ", "text"},
 	"smollm3":             {"SmolLM3", "HuggingFaceTB SmolLM3-3B: llama dense + per-layer NoPE on every 4th layer, tied embeddings", "safetensors", "text"},
+	"olmo2":               {"Olmo 2", "Ai2 Olmo 2 (1B/7B/13B/32B): post-only RMSNorm, whole-vector QK-norm, full attention with standard RoPE", "safetensors", "text"},
 	"olmo3":               {"Olmo 3", "Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only", "safetensors", "text"},
+	"exaone4":             {"EXAONE 4.0", "LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid", "safetensors", "text"},
+	"glm4":                {"GLM-4", "Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
@@ -686,7 +708,10 @@ var siteDocs = map[string]siteDoc{
 	"mistral3":         {"Ministral 3, 3B to 14B. Reads images (Pixtral tower).", []string{"chat", "vision"}},
 	"mistral":          {"Mistral-style dense models with a sliding attention window.", []string{"chat"}},
 	"mixtral":          {"Mistral's mixture-of-experts.", []string{"chat"}},
+	"olmo2":            {"Ai2's Olmo 2, 1B through 32B.", []string{"chat"}},
 	"olmo3":            {"Ai2's Olmo 3, 7B and 32B.", []string{"chat"}},
+	"exaone4":          {"LG AI Research's EXAONE 4.0, 1.2B and 32B.", []string{"chat"}},
+	"glm4":             {"Zhipu's GLM-4 dense, 9B and 32B (0414).", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
 	"qwen2":            {"Qwen2 and Qwen2.5, including the Coder models most of goinfer's numbers are measured on.", []string{"chat", "code"}},

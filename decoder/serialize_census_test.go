@@ -115,6 +115,12 @@ var censusList = []string{
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	// lfm3-tiny: tri-hybrid conv + sliding/full GQA, head-wise sigmoid gate, zero-tail partial RoPE, sandwich norms.
 	"testdata/lfm3-tiny",
+	// glm4-tiny: Sandwich4 RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE.
+	"testdata/glm4-tiny",
+	// exaone4-tiny: NormPostOnly, per-head QK-norm, 3:1 sliding + NoPE full attention.
+	"testdata/exaone4-tiny",
+	// olmo2-tiny: NormPostOnly, whole-vector QK-norm, full attention with standard RoPE.
+	"testdata/olmo2-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every
