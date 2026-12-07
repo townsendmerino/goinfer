@@ -135,6 +135,11 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 			}
 		}
 	}
+	if sc := w.Arch.LFM2; sc != nil && sc.ConvDim > 0 {
+		f32 += int64(3*sc.ConvDim + sc.ConvDim + 1)
+		bytes += int64(sc.ConvDim)
+		u32s += 2
+	}
 	if np, ok := m.BackendView().Nemotron(); ok && np.NormGroups > 0 {
 		nh, hd, ds, ng := np.NHeads, np.HeadDim, np.DState, np.NGroups // the Mamba-2 mixer
 		dInner, gSize := nh*hd, ng*ds

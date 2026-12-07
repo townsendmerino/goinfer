@@ -98,33 +98,34 @@ func TestResolveArchitecture_guardFiresRed(t *testing.T) {
 	})
 }
 
-// TestLFM2_declinesResidentRunner pins BOTH independent reasons LFM2 stays on the CPU. They
-// answer different questions and a future change could remove either one alone:
+// TestLFM2_residentEligibility pins LFM2's resident-runner eligibility:
 //
-//   - decodeRunnerEligible is the ARCH-SHAPE gate: 22 of 30 layers are a gated short conv with
-//     a rolling window that no uniform-layer runner can express, regardless of backend.
-//   - FeatShortConv is the BACKEND-CAPABILITY gate: nobody implements it, so all decline.
-//
-// The arch-shape half also feeds the capability matrix's GPU-resident column directly. Before
-// this was pinned, LFM2 fell through every switch arm in decodeRunnerEligible and the generated
-// matrix published "GPU-resident: yes" for a family no backend can run.
-func TestLFM2_declinesResidentRunner(t *testing.T) {
+//   - decodeRunnerEligible is true (short-convolution layers are bridged via OpShortConv).
+//   - FeatShortConv is declared in ResidentFeatures(); CUDA and Metal implement it, while
+//     WebGPU still declines it.
+func TestLFM2_residentEligibility(t *testing.T) {
 	arch, _, err := resolveArchitecture(representativeConfig("lfm2"))
 	if err != nil {
 		t.Fatalf("resolveArchitecture: %v", err)
 	}
-	if decodeRunnerEligible(arch) {
-		t.Error("decodeRunnerEligible() = true — LFM2's short-convolution layers are not bridged; " +
-			"the resident runner would treat its conv layers as attention")
+	if !decodeRunnerEligible(arch) {
+		t.Error("decodeRunnerEligible() = false — LFM2's short-convolution layers are bridged")
 	}
 	feats := arch.ResidentFeatures()
 	if !slices.Contains(feats, darch.FeatShortConv) {
-		t.Errorf("residentFeatures() = %v, missing FeatShortConv — without it LFM2's profile is "+
-			"{FeatQKNorm}, which every backend implements, so all three would admit it", feats)
+		t.Errorf("residentFeatures() = %v, missing FeatShortConv", feats)
 	}
-	for _, be := range []string{"cuda", "metal", "webgpu"} {
-		if missing := missingFeatures(feats, residentBackendFeatures[be]); len(missing) == 0 {
-			t.Errorf("%s reports no missing features for LFM2 — it must decline", be)
+	for _, be := range []struct {
+		name string
+		want bool
+	}{
+		{"cuda", true},
+		{"metal", true},
+		{"webgpu", false},
+	} {
+		why := Admit(AdmitFacts{Arch: arch, Backend: be.name, Residency: true}).Why
+		if (why == "") != be.want {
+			t.Errorf("%s Admit(lfm2).Why = %q, want admitted=%v", be.name, why, be.want)
 		}
 	}
 }

@@ -219,8 +219,8 @@ func (r *cudaResident) checkCUDAAttnWalk(Ly *cudaLayer, aw *program.AttentionWal
 	if aw.OutGate != (Ly.attnGate.N > 0) {
 		return fmt.Errorf("the attention step has output gate %v, and the layer uploaded %v", aw.OutGate, Ly.attnGate.N > 0)
 	}
-	if aw.OutGate && (!aw.OutGateParams.Sigmoid || Ly.attnGate.N != Ly.qDim) {
-		return fmt.Errorf("the attention step's output gate (sigmoid=%v, rows=%d) is unsupported on CUDA (want sigmoid, rows=%d)", aw.OutGateParams.Sigmoid, Ly.attnGate.N, Ly.qDim)
+	if aw.OutGate && (!aw.OutGateParams.Sigmoid || (Ly.attnGate.N != Ly.qDim && Ly.attnGate.N != r.nH)) {
+		return fmt.Errorf("the attention step's output gate (sigmoid=%v, rows=%d) is unsupported on CUDA (want sigmoid, rows=%d or %d)", aw.OutGateParams.Sigmoid, Ly.attnGate.N, Ly.qDim, r.nH)
 	}
 	if aw.QKNorm != r.qkNorm {
 		return fmt.Errorf("the attention step has QK-norm %v, and the resident's qkNorm is %v", aw.QKNorm, r.qkNorm)

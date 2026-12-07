@@ -232,9 +232,10 @@ Chapter 5 turns to the other memory problem: the weights themselves.
 
 ## Try it
 
-Ask how the 1.5B would be placed on your machine (the reference is fetched on first use, about 1 GB):
+Fetch the 1.5B (about 1 GB; `fit` never downloads), then ask how it would be placed on your machine:
 
 ```sh
+goinfer-chat pull Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
 goinfer-chat fit hf:Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m
 ```
 

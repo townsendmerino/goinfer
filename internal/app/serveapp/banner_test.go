@@ -222,6 +222,12 @@ func TestServerBanner_routesMatchRegistration(t *testing.T) {
 	if !strings.Contains(without, "-web enables") {
 		t.Error("without -web, say how to turn it on")
 	}
+	if !strings.Contains(without, "request log: off (-log-requests") {
+		t.Error("without -log-requests, say how to turn the per-request line on")
+	}
+	if logged := strings.Join(serverBanner(s, config{logRequests: true}), "\n"); strings.Contains(logged, "request log: off") {
+		t.Error("with -log-requests on, the 'off' hint must not print")
+	}
 	// With no generative model loaded, the chat routes ARE registered (a model can be loaded later —
 	// TestServe_generationRoutesExistWithoutAStartupModel), so they are listed, with the condition.
 	empty := strings.Join(serverBanner(&server{}, config{}), "\n")

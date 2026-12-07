@@ -295,8 +295,13 @@ func (r *cudaResident) segAMLA(Ly *cudaLayer, l, pos, ropePos int) error {
 // the router readback — the whole dense MLP for a dense layer (no readback gap, segC is nil), or the
 // MoE pre-readback half (moeMLPPre / gemma4MoeMLPPre) for a routed layer.
 func (r *cudaResident) segB(Ly *cudaLayer, l int, x Buffer) error {
-	if Ly.walk.Attn.Gated || Ly.walk.Attn.OutGate { // ctx *= sigmoid(gate), before o_proj (qwen35Attention / Olmicro)
-		if err := r.launch(r.dnAttnGate, g1cfg(Ly.qDim, 256),
+	if Ly.walk.Attn.Gated || Ly.walk.Attn.OutGate { // ctx *= sigmoid(gate), before o_proj (qwen35Attention / Olmicro / LFM3)
+		if Ly.walk.Attn.OutGate && Ly.attnGate.N == r.nH {
+			if err := r.launch(r.dnAttnGateHead, g1cfg(Ly.qDim, 256),
+				Arg(r.cctx), Arg(r.dnAGate), gpu.ArgValue(int32(Ly.qDim)), gpu.ArgValue(int32(Ly.hd))); err != nil {
+				return err
+			}
+		} else if err := r.launch(r.dnAttnGate, g1cfg(Ly.qDim, 256),
 			Arg(r.cctx), Arg(r.dnAGate), gpu.ArgValue(int32(Ly.qDim))); err != nil {
 			return err
 		}

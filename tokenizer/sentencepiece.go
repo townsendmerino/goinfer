@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -303,13 +304,16 @@ func parseMerges(raw json.RawMessage) ([][2]string, error) {
 
 // Load reads a SentencePiece/BPE model. path may point directly at a
 // tokenizer.json or at a directory containing one (e.g. the HF checkpoint
-// dir). The legacy tokenizer.model (SP protobuf) is not supported — the HF
+// dir). A file that starts with the GGUF magic is loaded with LoadGGUF, from
+// its header alone. The legacy tokenizer.model (SP protobuf) is not supported — the HF
 // tokenizer.json carries the same vocab plus the explicit merge table and
 // pipeline, which is what we match for parity.
 func Load(path string) (*Tokenizer, error) {
 	jsonPath := path
 	if fi, err := os.Stat(path); err == nil && fi.IsDir() {
 		jsonPath = filepath.Join(path, "tokenizer.json")
+	} else if err == nil && hasGGUFMagic(path) {
+		return LoadGGUF(path)
 	}
 	raw, err := os.ReadFile(jsonPath)
 	if err != nil {
@@ -328,6 +332,18 @@ func Load(path string) (*Tokenizer, error) {
 		return nil, fmt.Errorf("tokenizer.Load: %w", err)
 	}
 	return parseTokenizerJSON(raw, jsonPath, filepath.Dir(jsonPath))
+}
+
+// hasGGUFMagic reports whether the file at path starts with "GGUF", reading only those four bytes.
+func hasGGUFMagic(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var magic [4]byte
+	_, err = io.ReadFull(f, magic[:])
+	return err == nil && string(magic[:]) == "GGUF"
 }
 
 // LoadJSONBytes parses a tokenizer from raw tokenizer.json bytes: the dir-less twin of Load. Used

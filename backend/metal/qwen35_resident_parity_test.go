@@ -23,6 +23,8 @@ func TestQwen35ResidentParityMetal(t *testing.T) {
 		{"qwen3_5-tiny", "int4"}, // int4: at int8 Metal declines a recurrent family (G44)
 		{"qwen3_5_moe-tiny", "int4"},
 		{"olmicro-tiny", "int4"},
+		{"lfm2-tiny", "int4"},
+		{"lfm3-tiny", "int4"},
 	} {
 		t.Run(fx.name, func(t *testing.T) {
 			qwen35ResidentParityMetal(t, "../../decoder/testdata/"+fx.name, fx.quant)

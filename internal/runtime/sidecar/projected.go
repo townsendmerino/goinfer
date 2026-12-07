@@ -3,6 +3,8 @@ package sidecar
 import (
 	"os"
 	"strings"
+
+	"github.com/townsendmerino/aikit/v2/gguf"
 )
 
 // ProjectedSidecarBytes is the size a sidecar built at quant will have, projected from the source
@@ -26,6 +28,13 @@ func ProjectedSidecarBytes(ops Ops, ggufPath, quant string) (int64, bool) {
 		return 0, false
 	}
 	defer g.Close()
+	return ProjectedGGUFSidecarBytes(g, quant)
+}
+
+// ProjectedGGUFSidecarBytes is ProjectedSidecarBytes over an already-parsed header. It reads only tensor names and
+// shapes, so g may be parsed from a prefix of the file that ends after the tensor directory (pull projects the sidecar
+// of a file it has not fetched yet).
+func ProjectedGGUFSidecarBytes(g *gguf.GGUFFile, quant string) (int64, bool) {
 	const (
 		perTensor = 256     // name, kind, shape and alignment padding
 		perFile   = 1 << 16 // header, config and the frame

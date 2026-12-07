@@ -80,7 +80,7 @@ func ShapeOf(p *Program) (Shape, error) {
 			if o.Kind.Recurrent() {
 				recurrent = true
 			}
-			if o.Kind == OpDeltaNet {
+			if o.Kind == OpDeltaNet || o.Kind == OpShortConv {
 				deltaNet = true
 			}
 			switch o.Kind {

@@ -28,8 +28,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
-| LFM2.5 | ✅ | CPU | CPU | CPU |
-| LFM3 | ✅ | CPU | CPU | CPU |
+| LFM2.5 | ✅ | CPU | ✅ resident | ✅ resident |
+| LFM3 | ✅ | CPU | ✅ resident | ✅ resident |
 | Laguna | ✅ | CPU | CPU | CPU |
 | Ling 3.0 | ✅ | CPU | CPU | CPU |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -112,12 +112,8 @@ admission runs.
 | Granite-4.0-H | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): metal does not implement a residual scale (0.22) |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Kimi K2 | Metal | router capacity: 384 experts, the kernel routes 256 |
-| LFM2.5 | WebGPU | runner shape: own forward, not bridged; missing: `short-conv` |
-| LFM2.5 | CUDA | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): cuda has no step for it |
-| LFM2.5 | Metal | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): metal has no step for it |
-| LFM3 | WebGPU | runner shape: own forward, not bridged; missing: `attn-output-gate-sigmoid`, `short-conv` |
-| LFM3 | CUDA | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): cuda has no step for it |
-| LFM3 | Metal | runner shape: own forward, not bridged; layer 0: operation 1 (short-conv): metal has no step for it |
+| LFM2.5 | WebGPU | missing: `short-conv` |
+| LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |
 | Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Laguna | Metal | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |

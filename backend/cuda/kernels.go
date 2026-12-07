@@ -65,6 +65,11 @@ var prefillSplitKVPTX []byte
 //go:embed testdata/deltanet.ptx
 var deltaNetPTX []byte
 
+// shortConvPTX: LFM2/LFM3 gated short-convolution step + head-wise sigmoid attention output gate (shortconv.cu).
+//
+//go:embed testdata/shortconv.ptx
+var shortConvPTX []byte
+
 // gptOssActPTX: glu_quant_gptoss, gpt-oss's clamped interleaved-SwiGLU expert epilogue (per-expert biases, an asymmetric
 // clamp, an alpha-scaled sigmoid gate and a +1 on the linear branch). Everything after the activation (max-reduce,
 // symmetric int8 quant, packed store) is glu_quant's unchanged, so the down-projection GEMV consumes an identical

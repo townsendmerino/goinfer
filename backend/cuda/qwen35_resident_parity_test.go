@@ -47,6 +47,7 @@ func TestQwen35ResidentParityCUDA(t *testing.T) {
 		{"qwen3_5-tiny", "int8int8"},
 		{"qwen3_5_moe-tiny", "int4"},
 		{"olmicro-tiny", "int4"},
+		{"lfm3-tiny", "int4"},
 	} {
 		t.Run(fx.name, func(t *testing.T) {
 			qwen35ResidentParityCUDA(t, "../../decoder/testdata/"+fx.name, fx.quant)

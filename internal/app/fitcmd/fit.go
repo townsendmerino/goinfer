@@ -28,12 +28,16 @@ import (
 	"github.com/townsendmerino/goinfer/internal/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
+	"github.com/townsendmerino/goinfer/pull"
 )
 
 const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed on this machine, per backend
 
   fit <file.gguf|dir>            report at the default quant/context
-  fit hf:owner/repo[:quant]      the same, for a reference serve --model accepts (demo:<name> too)
+  fit <name>                     the same, for a model name pull and models take (gemma-4-26b-a4b),
+  fit hf:owner/repo:<quant>      a reference serve --model accepts, or demo:<tier>: each resolves to
+                                 the copy pull left in the cache. fit never downloads: a model that
+                                 is not on disk yet is refused with the pull command that fetches it
   fit <file.gguf|dir> -ctx 32768 report at a specific context (refused if it doesn't fit, not
                                   silently shrunk — pass a smaller -ctx to see what DOES fit)
   fit <file.gguf|dir> -quant int8int8
@@ -88,6 +92,14 @@ func Run(args []string) int {
 		fs.Usage()
 		return 2
 	}
+	// A short name or an hf:/demo: reference resolves to the copy pull left in the cache, and one not downloaded yet is
+	// refused, naming the pull command: a dry run that fetched gigabytes first would not be one. A plain path is untouched.
+	resolved, rerr := pull.Local(context.Background(), path)
+	if rerr != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", self(), strings.Replace(rerr.Error(), "`pull ", "`"+self()+" pull ", 1))
+		return 1
+	}
+	path = resolved
 	if *profile != "" {
 		opts := decoder.Options{Quant: *quant, Backend: *backend, MoECacheExperts: *moeCache, StreamWeights: *stream, ResidentWindowedKV: true}
 		fs.Visit(func(f *flag.Flag) {
@@ -103,14 +115,6 @@ func Run(args []string) int {
 		}
 		return runProfile(os.Stdout, path, *profile, opts, *asJSON)
 	}
-	// An hf:/demo: reference resolves exactly as serve's and chat's --model does (internal/modelload):
-	// fetched, or found in the cache, before anything is measured. A plain path is untouched.
-	resolved, rerr := modelload.Resolve(context.Background(), path)
-	if rerr != nil {
-		fmt.Fprintf(os.Stderr, "%s: %v\n", self(), rerr)
-		return 1
-	}
-	path = resolved
 	// An explicit -ctx pins it (declines rather than auto-shrinks); the default is NOT pinned.
 	ctxPinned := false
 	fs.Visit(func(f *flag.Flag) {

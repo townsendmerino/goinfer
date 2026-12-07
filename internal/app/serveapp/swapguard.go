@@ -66,7 +66,7 @@ func (s *server) armSwapGuardSources(own decoder.SwapReader, ownWhy string, sys 
 
 	var mu sync.Mutex
 	tripped := map[string]bool{}
-	s.swapWatch = swapguard.Start(srcs, swapguard.ResumeAfter,
+	s.swapWatch = swapguard.Start("swap guard", srcs, swapguard.ResumeAfter,
 		func(src swapguard.Source, used, delta int64) {
 			mu.Lock()
 			tripped[src.Name] = true
