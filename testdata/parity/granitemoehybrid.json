@@ -12,7 +12,7 @@
     "internal/runtime/wbuild/gguf_build_granite.go",
     "decoder/config/config_granite.go"
   ],
-  "deps_hash": "sha256:3ca058a707cab3c26f5a4255c9dae460fe64414b74be3757303a9b79769eebcb",
+  "deps_hash": "sha256:ab0d6cfe5ad93f9619866ecc34fbe835ccb4cf3bb0bd65bd0d36635329454d92",
   "status": "validated",
   "validated_at": "a37ff5679",
   "date": "2026-12-04",
