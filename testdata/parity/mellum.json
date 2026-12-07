@@ -7,7 +7,6 @@
   ],
   "own": [
     "decoder/mellum_slice_test.go",
-    "scripts/pin_slice_oracle.py",
     "internal/runtime/families/arch_mellum.go",
     "decoder/config/config_mellum.go"
   ],

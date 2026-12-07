@@ -6,7 +6,6 @@
   ],
   "own": [
     "decoder/qwen3vlmoe_test.go",
-    "scripts/pin_qwen3vlmoe_tiny.py",
     "internal/runtime/families/arch_qwen3_vl_moe.go",
     "internal/runtime/families/arch_qwen3_moe.go",
     "internal/runtime/families/arch_qwen3_vl.go",
@@ -19,7 +18,7 @@
   "status": "experimental",
   "validated_at": "936d2f49",
   "date": "2026-10-09",
-  "reference": "HF f32 (tiny random Qwen3VLMoeForConditionalGeneration, its experts on disk in the released 4.57 layout; G-S10q-a): a text prompt and an image prompt with three DeepStack sets, every position at cosine 1.000000000, argmax 100%; four planted defects red. The real 30B's full model against a layer-streaming HF reference is G-S10q-c (queued)",
+  "reference": "refforward float64 (tiny random Qwen3VLMoeForConditionalGeneration, its experts on disk in the released 4.57 layout; G-S10q-a): a text prompt and an image prompt with three DeepStack sets, every position at cosine 1.000000000, argmax 100%; four planted defects red. The real 30B's full model against a layer-streaming HF reference is G-S10q-c (queued)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
