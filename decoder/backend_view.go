@@ -244,6 +244,9 @@ func (lv ResidentLayerView) RotaryDim() int {
 	if lv.m.w.Arch.Gemma4 != nil || lv.m.w.Arch.RoPEZeroTail {
 		return lv.m.w.Arch.HeadDimAt(lv.i)
 	}
+	if inv := lv.m.RopeInvFreqLayer(lv.i); len(inv) > 0 {
+		return 2 * len(inv)
+	}
 	return lv.m.BackendView().RotaryDim()
 }
 

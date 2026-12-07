@@ -94,7 +94,7 @@ func packShortConvLayer(m residentModel, l, hidden int, p *shortConvParams) (hos
 	return h, nil
 }
 
-func (r *cudaResident) loadShortConvKernels(p *shortConvParams, needHeadGate bool) error {
+func (r *cudaResident) loadShortConvKernels(p *shortConvParams, needHeadGate, needGeluErf bool) error {
 	defer r.onLine(mem.LineScratch)()
 	mod, err := r.dev.CompileLibrary(shortConvPTX)
 	if err != nil {
@@ -113,6 +113,15 @@ func (r *cudaResident) loadShortConvKernels(p *shortConvParams, needHeadGate boo
 	if needHeadGate {
 		if r.dnAttnGateHead, err = r.dev.NewComputePipeline(mod, "delta_attn_gate_head"); err != nil {
 			return fmt.Errorf("cuda: shortconv kernel %q: %w", "delta_attn_gate_head", err)
+		}
+	}
+	if needGeluErf {
+		name := "glu_quant_erf"
+		if r.actGroup == 32 {
+			name = "glu_quant_g32_erf"
+		}
+		if r.fSw, err = r.dev.NewComputePipeline(mod, name); err != nil {
+			return fmt.Errorf("cuda: shortconv kernel %q: %w", name, err)
 		}
 	}
 	return nil

@@ -130,8 +130,16 @@ kernel void zero_f32(device float* x[[buffer(0)]], uint i[[thread_position_in_gr
 // The tanh argument is CLAMPED to ±15 — same fix as kernels.go's glu_act (a massive-activation
 // gate, e.g. Gemma's <bos>, overflows MSL's tanh to NaN otherwise; duplicated here rather than
 // shared since this file compiles as its own separate library (prefillKernels), not allKernels.
+inline float erf_approx_f16(float x) {
+    float ax = fabs(x);
+    float t = 1.0f / (1.0f + 0.3275911f * ax);
+    float p = t * (0.254829592f + t * (-0.284496736f + t * (1.421413741f + t * (-1.453152027f + t * 1.061405429f))));
+    float r = 1.0f - p * exp(-ax * ax);
+    return x < 0.0f ? -r : r;
+}
 inline float glu_act_f16(float x, uint act) {
     if (act == 1u) return x/(1.0f+exp(-x));
+    if (act == 3u) return 0.5f*x*(1.0f+erf_approx_f16(x*0.7071067811865475f));
     float a = 0.7978845608028654f*(x+0.044715f*x*x*x);
     return 0.5f*x*(1.0f+tanh(clamp(a, -15.0f, 15.0f)));
 }

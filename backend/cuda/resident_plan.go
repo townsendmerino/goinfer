@@ -206,7 +206,15 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 			}
 		}
 		if lw.GProj.Rows() > 0 {
-			proj = append(proj, projEnt{&hl.attnGate, &lw.GProj})
+			gp := &lw.GProj
+			if gp.Kind() == "f32" {
+				qm, qerr := quantizeShortConvMatCUDA(gp)
+				if qerr != nil {
+					return decline(fmt.Errorf("layer %d g_proj: %w", l, qerr))
+				}
+				gp = &qm
+			}
+			proj = append(proj, projEnt{&hl.attnGate, gp})
 		}
 	}
 	if hl.g4moe {

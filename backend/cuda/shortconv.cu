@@ -75,7 +75,81 @@ __global__ void gemv_w8f32_sc(
     }
     if (lane == 0) {
         float v = __fmul_rn(acc, ws[row]);
-        out[row] = accum ? (out[row] + v) : v;
+        out[row] = accum ? __fadd_rn(out[row], v) : v;
+    }
+}
+
+// glu_quant_erf: exact-erf GELU (ActGelu) twin of glu_quant in glue.cu.
+// Kept in shortconv.cu so audited glue.ptx stays untouched.
+__global__ void glu_quant_erf(const float* __restrict__ g, const float* __restrict__ u,
+                              int gOff, int uOff, int I, int act,
+                              int* __restrict__ q, float* __restrict__ scale, float* __restrict__ dscratch) {
+    (void)act;
+    extern __shared__ float red[];
+    int t = threadIdx.x, nt = blockDim.x;
+    float ma = 0.f;
+    for (int k = t; k < I; k += nt) {
+        float x = g[gOff + k];
+        float e = erff(__fmul_rn(x, 0.7071067811865475f));
+        float a = __fmul_rn(__fmul_rn(0.5f, x), __fadd_rn(1.f, e));
+        float d = __fmul_rn(a, u[uOff + k]);
+        dscratch[k] = d;
+        ma = fmaxf(ma, fabsf(d));
+    }
+    for (int o = 16; o > 0; o >>= 1) ma = fmaxf(ma, __shfl_down_sync(0xffffffff, ma, o));
+    int lane = t & 31, warp = t >> 5, nWarps = (nt + 31) >> 5;
+    if (lane == 0) red[warp] = ma;
+    __syncthreads();
+    if (warp == 0) {
+        float mv = (lane < nWarps) ? red[lane] : 0.f;
+        for (int o = 16; o > 0; o >>= 1) mv = fmaxf(mv, __shfl_down_sync(0xffffffff, mv, o));
+        if (lane == 0) red[0] = mv;
+    }
+    __syncthreads();
+    float sc = red[0] / 127.f;
+    float inv = sc > 0.f ? 1.f / sc : 0.f;
+    if (t == 0) *scale = sc;
+    for (int j = t; j < I / 4; j += nt) {
+        int packed = 0;
+        for (int b = 0; b < 4; b++) {
+            int v = __float2int_rn(__fmul_rn(dscratch[4 * j + b], inv));
+            v = max(-127, min(127, v));
+            packed |= (v & 0xff) << (8 * b);
+        }
+        q[j] = packed;
+    }
+}
+
+// glu_quant_g32_erf: per-32 exact-erf GELU twin of glu_quant_g32 in actgroup.cu.
+__global__ void glu_quant_g32_erf(const float* __restrict__ g, const float* __restrict__ u,
+                                  int gOff, int uOff, int I, int act,
+                                  int* __restrict__ q, float* __restrict__ scale, float* __restrict__ dscratch) {
+    (void)act;
+    int nG = I / 32;
+    int lane = threadIdx.x & 31;
+    int w0 = (blockIdx.x * blockDim.x + threadIdx.x) >> 5;
+    int nw = (gridDim.x * blockDim.x) >> 5;
+    for (int gr = w0; gr < nG; gr += nw) {
+        int k = 32 * gr + lane;
+        float x = g[gOff + k];
+        float e = erff(__fmul_rn(x, 0.7071067811865475f));
+        float a = __fmul_rn(__fmul_rn(0.5f, x), __fadd_rn(1.f, e));
+        float v = __fmul_rn(a, u[uOff + k]);
+        dscratch[k] = v;
+        float ma = fabsf(v);
+        for (int o = 16; o > 0; o >>= 1) ma = fmaxf(ma, __shfl_down_sync(0xffffffff, ma, o));
+        float sc = ma / 127.f;
+        float inv = sc > 0.f ? 1.f / sc : 0.f;
+        if (lane == 0) scale[gr] = sc;
+        int qv = __float2int_rn(__fmul_rn(v, inv));
+        qv = max(-127, min(127, qv));
+        int b0 = qv & 0xff;
+        int b1 = __shfl_down_sync(0xffffffff, b0, 1);
+        int b2 = __shfl_down_sync(0xffffffff, b0, 2);
+        int b3 = __shfl_down_sync(0xffffffff, b0, 3);
+        if ((lane & 3) == 0) {
+            q[8 * gr + (lane >> 2)] = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package decoder
 
 import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
 // AdmitFacts is everything the decoder's resident admission reads. Admit reads nothing else: no device, no Model and no
@@ -113,6 +114,11 @@ func admitRunner(f AdmitFacts, shape string) string {
 	if !eligible && a.Nemotron != nil && a.MoE != nil && isWebGPUBackend(f.Backend) {
 		// webgpu implements the Nemotron MoE block (its residency switch and nemoKMoE dispatch), so it overrides the runner shape's
 		// blanket MoE-block decline, which stays for cuda and metal: a narrow backend-specific override, not a general escape hatch.
+		eligible = true
+	}
+	if !eligible && shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda") {
+		// Metal and CUDA key their RoPE geometry per layer (len(Layer(l).RopeInvFreq())),
+		// so differing local/global RoPE table lengths are handled natively.
 		eligible = true
 	}
 	if !eligible {

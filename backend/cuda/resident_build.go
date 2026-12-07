@@ -685,9 +685,10 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 		r.dnAttnGate = pl
 	}
 	needHeadGate := slices.ContainsFunc(s.hls, func(h hlayer) bool { return h.attnGate.N == s.nH })
-	if s.sconvP != nil || needHeadGate {
+	needGeluErf := r.act == int32(program.ActGelu)
+	if s.sconvP != nil || needHeadGate || needGeluErf {
 		r.sconv = s.sconvP
-		if err := r.loadShortConvKernels(s.sconvP, needHeadGate); err != nil {
+		if err := r.loadShortConvKernels(s.sconvP, needHeadGate, needGeluErf); err != nil {
 			return err
 		}
 	}
