@@ -70,7 +70,7 @@ func glm4Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema
 		RoPEGlobalBase:  base,
 		RotaryDim:       rotDim,
 		RoPEScaling:     scaling,
-		RoPEInterleave:  true, // Glm4 apply_rotary_pos_emb interleaves cos/sin pairwise
+		RoPEInterleave:  true,  // Glm4 apply_rotary_pos_emb interleaves cos/sin pairwise
 		TiedLMHead:      false, // finalized from lm_head.weight presence at load
 	}, &GlmOcrTensorSchema, nil
 }
