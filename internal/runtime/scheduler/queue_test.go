@@ -71,3 +71,29 @@ func TestAdmit_refusalsGiveBackTheirSlot(t *testing.T) {
 		t.Fatalf("after Exit: %d slots held, load %d", len(q), a.Load())
 	}
 }
+
+// A slot claimed by TryClaim and refused by AdmitClaimed is given back; TryClaim on a full queue claims nothing.
+func TestAdmitClaimed_refusalGivesBackTheClaimedSlot(t *testing.T) {
+	var a Admission
+	q := NewQueue(1, 1)
+	if ok, _ := Admit(context.Background(), &a, q, Record{}, nil); !ok {
+		t.Fatal("the first request was refused")
+	}
+	if !TryClaim(q) {
+		t.Fatal("TryClaim found no free slot")
+	}
+	if TryClaim(q) || len(q) != 2 {
+		t.Fatalf("TryClaim on a full queue claimed a slot: %d held", len(q))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if ok, _ := AdmitClaimed(ctx, &a, q, Record{}, nil); ok {
+		t.Fatal("a cancelled waiter was admitted")
+	}
+	if len(q) != 1 || a.Load() != 1 {
+		t.Fatalf("after the refusal: %d slots held, load %d; want 1 and 1", len(q), a.Load())
+	}
+	if !TryClaim(nil) {
+		t.Fatal("TryClaim on an unbounded queue refused")
+	}
+}

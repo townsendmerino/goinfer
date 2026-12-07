@@ -315,7 +315,11 @@ func (f *Flags) Knobs() *decoder.Knobs {
 	if f.ExactPrefill || f.CPUExactPrefill {
 		fast = "0"
 	}
-	return &decoder.Knobs{"GOINFER_CPU_FAST_ATTENTION": fast}
+	k := decoder.Knobs{"GOINFER_CPU_FAST_ATTENTION": fast}
+	if f.Backend == "cpu" {
+		k["GOINFER_AMD64_ROW4"] = "1"
+	}
+	return &k
 }
 
 // CPUKV is the CPU KV cache precision: serve's deprecated --kv-quant when given, else --kv mapped onto the CPU cache: f16 and

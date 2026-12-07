@@ -2325,6 +2325,7 @@
     ],
     "pull": [
       "decoder",
+      "internal/runtime/sidecar",
       "tokenizer"
     ]
   }

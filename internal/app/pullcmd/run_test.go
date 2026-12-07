@@ -446,7 +446,7 @@ func TestRunCache_pruneSidecarsRefusesAFileDir(t *testing.T) {
 }
 
 // TestRunCache_pruneSidecarsMarkerFailure: a sidecar removed whose marker could not be is reported as removed, with the
-// marker's failure, and the command exits 1.
+// marker's failure; the companion after it is still removed, and the command exits 1.
 func TestRunCache_pruneSidecarsMarkerFailure(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "m.int4.cpu.v16.giw")
@@ -456,9 +456,16 @@ func TestRunCache_pruneSidecarsMarkerFailure(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(p+".verified", "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(p+".wscales", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	code, stdout, _ := run(t, runCacheV17, "prune-sidecars", "-apply", "-dir", dir)
-	if code != 1 || !strings.Contains(stdout, "removed v16") || !strings.Contains(stdout, "marker not removed") {
+	if code != 1 || !strings.Contains(stdout, "removed v16") || !strings.Contains(stdout, "FAILED") ||
+		!strings.Contains(stdout, ".verified") || !strings.Contains(stdout, "2 of 3 file(s) removed") {
 		t.Errorf("-apply with an unremovable marker: exit %d, stdout:\n%s", code, stdout)
+	}
+	if _, err := os.Stat(p + ".wscales"); !os.IsNotExist(err) {
+		t.Errorf("the companion after the failed marker was not removed (stat err %v)", err)
 	}
 }
 
@@ -480,5 +487,222 @@ func TestRunCache_pruneSidecarsReportsUnreadable(t *testing.T) {
 	code, stdout, stderr := run(t, runCacheV17, "prune-sidecars", "-dir", dir)
 	if code != 1 || !strings.Contains(stderr, "locked") || !strings.Contains(stdout, "incomplete") {
 		t.Errorf("unreadable subdirectory: exit %d, stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+}
+
+// TestRunCache_pruneSidecarsCompanions: the files a build writes beside a sidecar (its LoRA record, its weight-scales
+// marker, its verified marker, the LoRA record's write temp, a bundle a publish moved aside) go with a stale sidecar as
+// one unit: the dry run lists them and deletes nothing, -apply deletes them, and the bytes reported include them. The
+// same names left after their stale sidecar is already gone are found and deleted too. A current sidecar's companions,
+// a hand-named bundle's, and files that only end like a companion stay.
+func TestRunCache_pruneSidecarsCompanions(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, n int) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, make([]byte, n), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	oldGIW := write("m.int4.cpu.v16.giw", 4096)
+	gone := []string{
+		oldGIW,
+		write("m.int4.cpu.v16.giw.verified", 1024),
+		write("m.int4.cpu.v16.giw.lora.json", 1024),
+		write("m.int4.cpu.v16.giw.lora.json.tmp", 1024),
+		write("m.int4.cpu.v16.giw.wscales", 1024),
+		write("m.int4.cpu.v16.giw.replaced-41-1700000000", 1024),
+		// orphans: their v15 sidecar was removed earlier
+		write("m.int4.cpu.v15.giw.lora.json", 1024),
+		write("m.int4.cpu.v15.giw.wscales", 1024),
+		write("m.int4.cpu.v15.giw.verified", 1024),
+	}
+	kept := []string{
+		write("m.int4.cpu.v17.giw", 4096),
+		write("m.int4.cpu.v17.giw.lora.json", 512),
+		write("m.int4.cpu.v17.giw.wscales", 512),
+		write("m.int4.cpu.v17.giw.verified", 512),
+		write("m.int4.cpu.v17.giw.replaced-41-1700000000", 512),
+		write("m.int4.cpu.v18.giw.lora.json", 512), // a newer build's
+		write("bundle.giw.lora.json", 512),         // a hand-named bundle's
+		write("m.int4.cpu.giw.wscales", 512),       // a legacy unversioned sidecar's
+		write("adapter.lora.json", 512),            // look-alikes with no versioned sidecar name in front
+		write("notes.wscales", 512),
+		write("m.int4.cpu.v16.lora.json", 512),
+		write("m.int4.cpu.v16.giw.lora.json.bak", 512),
+		write("m.int4.cpu.v16.giw.wscales.old", 512),
+		write("m.int4.cpu.v16.giw.replaced-x", 512),
+		write("m.int4.cpu.v16.4242-00c0ffee.tmp.giw.verified", 512), // a transcode temp's marker
+	}
+	code, stdout, _ := run(t, runCacheV17, "prune-sidecars", "-dir", dir)
+	if code != 0 {
+		t.Fatalf("dry run: exit %d, stdout:\n%s", code, stdout)
+	}
+	for _, p := range gone {
+		if !strings.Contains(stdout, p+"\n") && !strings.Contains(stdout, p+" ") {
+			t.Errorf("dry run does not list %s; stdout:\n%s", filepath.Base(p), stdout)
+		}
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("the dry run deleted %s: %v", filepath.Base(p), err)
+		}
+	}
+	for _, p := range kept {
+		if strings.Contains(stdout, p+"\n") || strings.Contains(stdout, p+" ") {
+			t.Errorf("dry run lists %s, which stays; stdout:\n%s", filepath.Base(p), stdout)
+		}
+	}
+	if !strings.Contains(stdout, "12.0 KiB to reclaim") {
+		t.Errorf("dry run total: want 12.0 KiB to reclaim (the sidecar and its 8 companions); stdout:\n%s", stdout)
+	}
+	code, stdout, _ = run(t, runCacheV17, "prune-sidecars", "-apply", "-dir", dir)
+	if code != 0 || !strings.Contains(stdout, "12.0 KiB reclaimed") {
+		t.Errorf("-apply: exit %d, want 0 and 12.0 KiB reclaimed; stdout:\n%s", code, stdout)
+	}
+	for _, p := range gone {
+		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+			t.Errorf("-apply left %s (lstat err %v)", filepath.Base(p), err)
+		}
+	}
+	for _, p := range kept {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("-apply touched %s: %v", filepath.Base(p), err)
+		}
+	}
+	if code, stdout, _ = run(t, runCacheV17, "prune-sidecars", "-dir", dir); code != 0 || !strings.Contains(stdout, "No stale") {
+		t.Errorf("after -apply: exit %d, stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsCountsFailuresNotLines: a failed path whose name holds a newline is one failure in the
+// summary, not one per line of its error.
+func TestRunCache_pruneSidecarsCountsFailuresNotLines(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a\nb.int4.cpu.v16.giw")
+	if err := os.WriteFile(p, make([]byte, 2048), 0o644); err != nil {
+		t.Skipf("no newline in file names here: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(p+".verified", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := run(t, runCacheV17, "prune-sidecars", "-apply", "-dir", dir)
+	if code != 1 || !strings.Contains(stdout, "1 of 2 file(s) removed") || !strings.Contains(stdout, "; 1 failed.") {
+		t.Errorf("-apply with an unremovable marker under a name with a newline: exit %d, stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsSidecarFailure: when a stale sidecar itself cannot be removed, its companions are not tried,
+// and the summary says so: removed, failed and not tried add up to the files listed.
+func TestRunCache_pruneSidecarsSidecarFailure(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not deny removal here")
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	for _, f := range []string{p, p + ".wscales", p + ".lora.json"} {
+		if err := os.WriteFile(f, make([]byte, 2048), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	code, stdout, _ := run(t, runCacheV17, "prune-sidecars", "-apply", "-dir", dir)
+	if code != 1 || !strings.Contains(stdout, "0 of 3 file(s) removed") || !strings.Contains(stdout, "; 1 failed, 2 not tried.") {
+		t.Errorf("-apply with an unremovable sidecar: exit %d, stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsVanishedCompanion: a companion that is gone by the time its removal comes (another prune, a
+// manual delete) is not reported as removed, and the summary counts only what this run removed.
+func TestRunCache_pruneSidecarsVanishedCompanion(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	for _, f := range []string{p, p + ".wscales", p + ".lora.json"} {
+		if err := os.WriteFile(f, make([]byte, 2048), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removeAfterVanish := func(root string, s pull.StaleSidecar, v int) ([]string, error) {
+		if err := os.Remove(p + ".lora.json"); err != nil {
+			t.Fatal(err)
+		}
+		return pull.RemoveStaleSidecar(root, s, v)
+	}
+	code, stdout, _ := run(t, func(args []string) int { return runPruneSidecars(args, 17, removeAfterVanish) }, "-apply", "-dir", dir)
+	if code != 0 || !strings.Contains(stdout, "1 stale sidecar(s) and 1 companion file(s) removed, 4.0 KiB reclaimed; 1 listed file(s) already gone.") ||
+		strings.Contains(stdout, p+".lora.json") {
+		t.Errorf("-apply with a companion gone before its removal: exit %d, stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsRefusedOrphans: an entry whose sidecar is already gone, refused as a whole, is one failure,
+// and every companion listed under it is not tried.
+func TestRunCache_pruneSidecarsRefusedOrphans(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "m.int4.cpu.v15.giw")
+	for _, f := range []string{p + ".wscales", p + ".lora.json"} {
+		if err := os.WriteFile(f, make([]byte, 2048), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	elsewhere := t.TempDir()
+	refuse := func(_ string, s pull.StaleSidecar, v int) ([]string, error) {
+		return pull.RemoveStaleSidecar(elsewhere, s, v) // a root the entry is not under: refused, nothing removed
+	}
+	code, stdout, _ := run(t, func(args []string) int { return runPruneSidecars(args, 17, refuse) }, "-apply", "-dir", dir)
+	if code != 1 || !strings.Contains(stdout, "0 of 2 file(s) removed, 0 B reclaimed; 1 failed, 2 not tried.") {
+		t.Errorf("-apply with a refused orphans entry: exit %d, stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsOrphansLine: an entry whose sidecar was already gone at listing is reported, after -apply,
+// under the sidecar's name as already gone, with the companions it removed.
+func TestRunCache_pruneSidecarsOrphansLine(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "m.int4.cpu.v15.giw")
+	if err := os.WriteFile(p+".wscales", make([]byte, 2048), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := run(t, runCacheV17, "prune-sidecars", "-apply", "-dir", dir)
+	want := "removed v15           -  " + p + "  (already gone: its companion files only)\n"
+	if code != 0 || !strings.Contains(stdout, want) || !strings.Contains(stdout, p+".wscales\n") ||
+		!strings.Contains(stdout, "0 stale sidecar(s) and 1 companion file(s) removed, 2.0 KiB reclaimed.") {
+		t.Errorf("-apply of an orphans entry: exit %d, stdout:\n%s\nwant the line %q", code, stdout, want)
+	}
+}
+
+// TestRunCache_pruneSidecarsVanishedSidecar: a sidecar gone between listing and removal stops its entry (its removal
+// fails), and the summary counts that one failure and its companions as not tried; a later run lists them as orphans.
+func TestRunCache_pruneSidecarsVanishedSidecar(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "m.int4.cpu.v16.giw")
+	for _, f := range []string{p, p + ".wscales"} {
+		if err := os.WriteFile(f, make([]byte, 2048), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	vanish := func(root string, s pull.StaleSidecar, v int) ([]string, error) {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		return pull.RemoveStaleSidecar(root, s, v)
+	}
+	code, stdout, _ := run(t, func(args []string) int { return runPruneSidecars(args, 17, vanish) }, "-apply", "-dir", dir)
+	if code != 1 || !strings.Contains(stdout, "0 of 2 file(s) removed, 0 B reclaimed; 1 failed, 1 not tried.") {
+		t.Errorf("-apply with a sidecar gone before its removal: exit %d, stdout:\n%s", code, stdout)
+	}
+	if code, stdout, _ = run(t, runCacheV17, "prune-sidecars", "-dir", dir); code != 0 || !strings.Contains(stdout, "already gone") {
+		t.Errorf("the next dry run: exit %d, want the companion listed as an orphan; stdout:\n%s", code, stdout)
 	}
 }

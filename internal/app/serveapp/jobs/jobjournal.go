@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -17,6 +18,23 @@ const (
 	dirPerm  = 0o700
 	filePerm = 0o600
 )
+
+// MaxLineBytes bounds one journal line, its newline included: Record never writes a longer one, and LoadJournal
+// refuses one (or, as the cut-off last line, drops it) without holding more than this much of it in memory.
+//
+// A record is a Job. Every field but two is small and fixed in shape: the id the server mints, the served model's name,
+// the state, timestamps, and the usage, timings and cost blocks. PromptIDs grows with the prompt, at most 11 bytes a
+// token in JSON ("2147483647,"), so a prompt of maxWholePromptTokens takes 11.5 MB and is journaled whole with room
+// to spare. Error grows with the error's text. Record keeps the bound itself (fitLine): a longer record is written
+// without its prompt ids and with its error cut to maxFittedErrorBytes.
+const MaxLineBytes = 16 << 20
+
+// maxWholePromptTokens is the prompt length MaxLineBytes is sized for: 11 bytes a token leaves 4.5 MiB of the bound to
+// the other fields.
+const maxWholePromptTokens = 1 << 20
+
+// maxFittedErrorBytes is the most of Error a record that would exceed MaxLineBytes keeps.
+const maxFittedErrorBytes = 4 << 10
 
 // Journal is the optional durability layer: one JSONL line per job state transition, appended to <dir>/jobs.jsonl. Each
 // line is a FULL snapshot of the job at that point, not a diff, so reconstruction on restart is "keep the last line per id".
@@ -37,7 +55,7 @@ func NewJournal(dir string) (*Journal, map[string]*Job, error) {
 		return nil, nil, fmt.Errorf("job journal: mkdir %s: %w", dir, err)
 	}
 	path := filepath.Join(dir, "jobs.jsonl")
-	restored, goodBytes, torn, unterminated, err := loadJournal(path)
+	restored, goodBytes, torn, unterminated, err := loadJournal(path, MaxLineBytes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,13 +96,13 @@ func (jj *Journal) Close() error {
 }
 
 // Record appends one line (a full job snapshot) and fsyncs when State is terminal, the point where losing this line matters
-// (mirroring sessions.go's "fsync on terminal states"; this is the record an operator reads after a halt).
+// (mirroring sessions.go's "fsync on terminal states"; this is the record an operator reads after a halt). A record
+// longer than MaxLineBytes is fitted first (fitLine).
 func (jj *Journal) Record(j Job) error {
-	line, err := json.Marshal(j)
+	line, err := fitLine(j, MaxLineBytes)
 	if err != nil {
-		return fmt.Errorf("marshal: %w", err)
+		return err
 	}
-	line = append(line, '\n')
 	jj.mu.Lock()
 	defer jj.mu.Unlock()
 	if _, err := jj.f.Write(line); err != nil {
@@ -99,6 +117,30 @@ func (jj *Journal) Record(j Job) error {
 	return nil
 }
 
+// fitLine marshals j as one journal line of at most limit bytes, the newline included. A longer record is written
+// without its prompt ids and with Error cut to maxFittedErrorBytes: the record still says what happened to the job,
+// and only a replay of its prompt is lost. A record that is still too long is an error and is not written.
+func fitLine(j Job, limit int) ([]byte, error) {
+	line, err := json.Marshal(j)
+	if err != nil {
+		return nil, fmt.Errorf("marshal: %w", err)
+	}
+	if len(line) >= limit {
+		j.PromptIDs = nil
+		if len(j.Error) > maxFittedErrorBytes {
+			j.Error = strings.ToValidUTF8(j.Error[:maxFittedErrorBytes], "")
+		}
+		if line, err = json.Marshal(j); err != nil {
+			return nil, fmt.Errorf("marshal: %w", err)
+		}
+		if len(line) >= limit {
+			return nil, fmt.Errorf("record of %d bytes without its prompt ids exceeds the journal's %d-byte line bound", len(line)+1, limit)
+		}
+		fmt.Fprintf(os.Stderr, "job journal: record %s exceeds the %d-byte line bound; journaled without its prompt ids\n", j.ID, limit)
+	}
+	return append(line, '\n'), nil
+}
+
 // LoadJournal replays every line in path (absent ⇒ empty map, not an error — the first run ever),
 // keeping the LAST line per id, then rewrites any job still "pending" or "running" to "interrupted":
 // a job with no terminal line ended with the process (crashed, killed, lost power), queued or
@@ -107,15 +149,35 @@ func (jj *Journal) Record(j Job) error {
 //
 // A last line that does not parse and has no newline is the record a crash cut off mid-write: it is
 // skipped. Any other line that does not parse, the last included when its newline was written, is
-// corruption and an error, since a restart depends on the journal.
+// corruption and an error, since a restart depends on the journal. A line longer than MaxLineBytes is
+// treated the same way, without reading more than MaxLineBytes of it into memory: Record never writes one.
 func LoadJournal(path string) (map[string]*Job, error) {
-	out, _, _, _, err := loadJournal(path)
+	out, _, _, _, err := loadJournal(path, MaxLineBytes)
 	return out, err
+}
+
+// readLine reads the next line of r, its newline included, holding at most limit bytes of it: past that it discards
+// the rest of the line and reports long, with n the line's full length. err is io.EOF at the end of the file.
+func readLine(r *bufio.Reader, limit int) (line []byte, n int64, long bool, err error) {
+	for {
+		frag, ferr := r.ReadSlice('\n')
+		n += int64(len(frag))
+		if !long {
+			if len(line)+len(frag) > limit {
+				long, line = true, nil
+			} else {
+				line = append(line, frag...)
+			}
+		}
+		if ferr != bufio.ErrBufferFull {
+			return line, n, long, ferr
+		}
+	}
 }
 
 // loadJournal is LoadJournal, also reporting whether the last line was torn and, if so, the byte length of the
 // journal before it (where a writer should truncate), and whether the file ends without a newline.
-func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn, unterminated bool, err error) {
+func loadJournal(path string, maxLine int) (out map[string]*Job, goodBytes int64, torn, unterminated bool, err error) {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		return map[string]*Job{}, 0, false, false, nil
@@ -128,14 +190,25 @@ func loadJournal(path string) (out map[string]*Job, goodBytes int64, torn, unter
 	out = map[string]*Job{}
 	r := bufio.NewReader(f)
 	var off int64
+	var lineNo int
 	var badErr error // the parse error of the latest line that did not parse; an error once another line follows it
 	for {
-		line, rerr := r.ReadBytes('\n')
-		if len(line) > 0 {
-			unterminated = line[len(line)-1] != '\n'
+		line, n, long, rerr := readLine(r, maxLine)
+		if n > 0 {
+			lineNo++
+			unterminated = rerr == io.EOF
 			start := off
-			off += int64(len(line))
-			if body := bytes.TrimSpace(line); len(body) > 0 {
+			off += n
+			if long {
+				if badErr != nil {
+					return nil, 0, false, false, badErr
+				}
+				badErr = fmt.Errorf("job journal: line %d of %s is %d bytes, over the %d-byte bound on a journal line", lineNo, path, n, maxLine)
+				if !unterminated { // only the cut-off last line may be anything at all
+					return nil, 0, false, false, badErr
+				}
+				goodBytes = start
+			} else if body := bytes.TrimSpace(line); len(body) > 0 {
 				if badErr != nil {
 					return nil, 0, false, false, badErr
 				}

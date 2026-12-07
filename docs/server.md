@@ -67,9 +67,10 @@ finished, and loads any complete one; `goinfer-chat cache` prints the same list.
 Each load of a `.gguf` (and of a safetensors directory, by default) writes a `.giw` sidecar beside the model, named with
 the format version (`<model>.<quant>.<target>.v<N>.giw`). A build that reads a newer format writes a new one and never
 opens the old, which stays on disk. `goinfer-chat cache prune-sidecars` lists those older versions under the pull cache
-and the space they hold; `-apply` deletes them with their `.verified` markers, and `-dir <dir>` looks under another
-models directory instead. It never touches this build's version or a newer one, a legacy name without a version (an older
-build still reads it), or a transcode in progress. A sidecar hard-linked to a name that stays is listed as freeing nothing.
+and the space they hold; `-apply` deletes them with their companion files (`.verified`, `.lora.json`, `.wscales`, a
+moved-aside `.replaced-*` copy), and those companions too where their old sidecar is already gone; `-dir <dir>` looks
+under another models directory instead. It never touches this build's version or a newer one, a legacy name without a
+version (an older build still reads it), a transcode in progress, or the companion files of any of them. A sidecar hard-linked to a name that stays is listed as freeing nothing.
 A symlinked `-dir` or cache root is followed. A root that is not a directory, or cannot be read, is an error, not an empty
 list; a directory under it that cannot be read is named, and the run exits 1 because the listing is incomplete. Hard-linked
 stale names count their file once in the total. Run `-apply` while no
@@ -283,6 +284,12 @@ model unroutable immediately and frees its device memory once in-flight requests
 finish, returning `200` if that completes within `--unload-drain-wait` (default 5s)
 and `202` otherwise. `--max-queue N` (default 8) bounds each model's queue: a full queue
 returns 429 + Retry-After (no continuous batching). A batch line that finds the queue full waits for space instead.
+Waiting batch lines of one model take freed places oldest first; an interactive request that finds a free place still takes
+it ahead of them. No line waits past its batch's completion window, counted from the batch's creation: OpenAI's
+`completion_window` where it parses as a duration (`"24h"`), otherwise 24 hours, the limit Anthropic documents for a
+message batch. A line still waiting then ends expired: on `/v1/batches` it goes to the error file with code
+`batch_expired` and the batch ends `"expired"`; on `/v1/messages/batches` its result is `{"type": "expired"}` and
+`request_counts.expired` counts it. A line already admitted runs to its end.
 
 **Admin: would this load fit?** `POST /admin/models/fit` takes the load's body (`path`, and `quant` / `lora` when the load
 would name them) and answers what `POST /admin/models/load` would do with it, without loading anything. It resolves the
@@ -315,7 +322,23 @@ loads, so a sidecar that is current by header and does not load is priced here a
 `docs/tasks/parked/task-concurrency-2026-09.md`, 2026-09-26; default 4 by owner decision, and `1` restores strict
 serialization). Each generation runs on its own session KV, so each
 conversation's output is byte-identical to serving it alone, and admission stays FIFO. N is capped by `--kv-sessions`
-(each running generation holds a session). A weight-streaming or vision model always runs one.
+(each running generation holds a session). A vision model always runs one.
+
+**Concurrent generations on a weight-streaming model.** A `--stream-weights` model runs `--max-concurrent` generations
+too, through the dense layer pager and the expert pager in either `--moe-pager` mode, and every reply stays
+byte-identical to serving it alone. The layer pager and `mmap` mode only hint residency on the read-only `.giw` mapping,
+so a page one generation releases faults back with the same bytes for another; `pool` mode holds its lock across each
+generation's expert FFN, so its gain is the rest of the forward running side by side.
+- The cost is memory over `--weight-cache`. A layer or expert one generation releases while another reads it faults back
+  outside the pager's count and stays mapped until it is paged in and released again, so with several generations the
+  layer pager and `mmap` mode can map up to the whole model. `pool` mode's owned buffers stay at the budget whatever N
+  is.
+- Those are clean, file-backed pages of the `.giw`, never more than the file, the most the same `.giw` maps when it is
+  loaded without `--stream-weights`. Neither the load's memory check nor the per-request check counts a `.giw`'s weight
+  pages, streamed or not: they are never swapped, and the kernel can drop them under memory pressure without writing
+  anything. Each generation's KV is one of the `--kv-sessions` sessions the server keeps anyway, and the per-request
+  check already splits its margin among the generations running at once.
+- To hold a streamed model's resident weights to `--weight-cache`, run it with `--max-concurrent 1`.
 
 **`--cpu-batch auto|on|off` (default `auto`) batches those generations' decode tokens** (MC3c step 2, 2026-09-27).
 Concurrent CPU generations of one model join their decode tokens into one batched forward, which reads each weight once

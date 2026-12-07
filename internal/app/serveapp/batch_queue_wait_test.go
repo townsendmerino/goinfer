@@ -163,3 +163,62 @@ func TestBatchLines_haltStopsAWaitingLine(t *testing.T) {
 		t.Fatalf("%d of 4 lines ended", len(got))
 	}
 }
+
+// TestBatchLines_waitingLinesAreAdmittedOldestFirst: a line that has waited for queue space longer is admitted before
+// lines that arrived after it, however often those try.
+func TestBatchLines_waitingLinesAreAdmittedOldestFirst(t *testing.T) {
+	s, url, release := batchQueueServer(t, 1)   // one place behind the held turn
+	first := submitMessageBatch(t, s, url, 1)   // takes that place, waits for the turn
+	earlier := submitMessageBatch(t, s, url, 1) // waits for a place
+	time.Sleep(600 * time.Millisecond)          // long enough to have backed off to its slowest retry
+	later := submitMessageBatch(t, s, url, 4)   // four lines waiting behind it
+	time.Sleep(30 * time.Millisecond)
+	release()
+	for _, b := range []*stores.BatchRecord{first, earlier, later} {
+		if got := lineResults(b, b.ResultCount(), 20*time.Second); len(got) != b.ResultCount() {
+			t.Fatal("a batch never finished")
+		}
+	}
+	started := func(b *stores.BatchRecord, i int) time.Time {
+		t.Helper()
+		r := b.ResultAt(i)
+		id, _ := r.Body["id"].(string)
+		j, ok := s.jobs.Snapshot(id)
+		if r.ErrType != "" || !ok || j.Started == nil {
+			t.Fatalf("line %s: %q %q, job %q found %v", r.CustomID, r.ErrType, r.ErrMsg, id, ok)
+		}
+		return *j.Started
+	}
+	e := started(earlier, 0)
+	for i := range later.ResultCount() {
+		if l := started(later, i); l.Before(e) {
+			t.Errorf("line %s of the later batch started %v before the line that had waited longer", later.ResultAt(i).CustomID, e.Sub(l))
+		}
+	}
+}
+
+// TestBatchLines_waitExpiresAtTheCompletionWindow: a line still waiting, for queue space or for the turn, when its batch's
+// completion window ends is reported expired, while the turn is still held.
+func TestBatchLines_waitExpiresAtTheCompletionWindow(t *testing.T) {
+	s, _, release := batchQueueServer(t, 1)
+	defer release()
+	var req anthropicReq
+	if err := json.Unmarshal([]byte(`{"model":"m","max_tokens":4,"messages":[{"role":"user","content":"hi"}]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	b := s.batches.Create("anthropic_messages", "", "200ms", "", []string{"r0", "r1", "r2"})
+	runBatchPool(3, func(i int) { runBatchMessageLine(s, b, i, req) })
+	got := lineResults(b, 3, 5*time.Second)
+	if len(got) != 3 {
+		t.Fatalf("%d of 3 lines ended with the turn held past the completion window", len(got))
+	}
+	for _, r := range got {
+		if r.ErrType != stores.ErrTypeExpired {
+			t.Errorf("line %s: %q %q; want %s", r.CustomID, r.ErrType, r.ErrMsg, stores.ErrTypeExpired)
+		}
+	}
+	b.Finalize(func(files ...stores.NewFile) []*stores.StoredFile { return nil })
+	if n := b.AnthropicObject()["request_counts"].(map[string]any)["expired"]; n != 3 {
+		t.Errorf("request_counts.expired = %v; want 3", n)
+	}
+}
