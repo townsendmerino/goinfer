@@ -665,9 +665,8 @@ without `--accept-slow`.
 one layer ahead and drops what is behind, while the embedding and head stay resident. Own-forward
 families are excluded.
 
-Serve runs `--max-concurrent` generations of a streamed model at once. The budget is then per stream, not a total: each
-generation keeps its own window, and an expert evicted under another's read faults back uncounted, up
-to the whole `.giw` ([server.md](server.md), "Concurrent generations on a weight-streaming model").
+Serve runs `--max-concurrent` generations of a streamed model at once. The budget then no longer caps the total: a layer or
+expert released under another generation's read faults back uncounted, up to the whole `.giw` ([server.md](server.md), "Concurrent generations on a weight-streaming model").
 
 ## 3. The GPU backends
 

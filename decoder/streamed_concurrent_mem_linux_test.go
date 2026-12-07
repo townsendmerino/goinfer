@@ -76,11 +76,11 @@ func scMeasure(t *testing.T, m *Model, n, maxTok int) (peak, after int64) {
 
 // TestStreamedConcurrent_mappedWeightBytes measures what bounds a streamed model's mapped weight bytes with N streams at
 // once, at a 1-byte weight cache (the pager's floor): the peak of the pager's spans mapped into this process while N
-// generations run. Each layer-pager stream holds its own window and prefetch, one layer another stream released under
-// it, and up to a large folio (2 MiB) mapped whole past each end; the pread pool's mapping use does not grow with N;
-// mmap mode's is logged (it can reach every expert). Experts and layers are several MiB: the kernel maps a file's large
-// folios whole on a fault, so a member smaller than a folio shares pages with its neighbours and no pager releases it
-// alone.
+// generations run. No pager bounds it below the paged bytes once streams release what others are reading (both the
+// layer pager and mmap mode can reach the whole model; the figures depend on the host's timing and are logged), and the
+// pread pool's mapping use does not grow with N. Experts and layers are several MiB: the kernel maps a file's large
+// folios (up to 2 MiB) whole on a fault, so a member smaller than a folio shares pages with its neighbours and no pager
+// releases it alone.
 func TestStreamedConcurrent_mappedWeightBytes(t *testing.T) {
 	const maxTok, folio = 32, 2 << 20
 	for _, c := range scCases() {
@@ -104,13 +104,7 @@ func TestStreamedConcurrent_mappedWeightBytes(t *testing.T) {
 				if peak > total {
 					t.Errorf("N=%d: peak %d over the %d paged bytes", n, peak, total)
 				}
-				switch {
-				case m.layerPager != nil:
-					p := m.layerPager
-					if bound := int64(n) * (int64(p.Window()+p.Ahead()+1)*unit + 2*folio); peak > bound {
-						t.Errorf("N=%d: peak %d over %d streams' windows (%d)", n, peak, n, bound)
-					}
-				case m.pager.PoolMode():
+				if m.pager != nil && m.pager.PoolMode() {
 					if n == 1 {
 						alone = peak
 					} else if peak > alone+folio {

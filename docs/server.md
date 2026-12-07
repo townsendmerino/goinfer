@@ -322,10 +322,10 @@ too, through the dense layer pager and the expert pager in either `--moe-pager` 
 byte-identical to serving it alone. The layer pager and `mmap` mode only hint residency on the read-only `.giw` mapping,
 so a page one generation releases faults back with the same bytes for another; `pool` mode holds its lock across each
 generation's expert FFN, so its gain is the rest of the forward running side by side.
-- The cost is memory over `--weight-cache`. Each generation keeps its own window of layers resident, and an expert one
-  generation evicts while another reads it faults back outside the pager's count. With N generations the dense pager
-  holds about N times its window, and `mmap` mode can map up to every expert. `pool` mode's owned buffers stay at the
-  budget whatever N is.
+- The cost is memory over `--weight-cache`. A layer or expert one generation releases while another reads it faults back
+  outside the pager's count and stays mapped until it is paged in and released again, so with several generations the
+  layer pager and `mmap` mode can map up to the whole model. `pool` mode's owned buffers stay at the budget whatever N
+  is.
 - Those are clean, file-backed pages of the `.giw`, never more than the file, the most the same `.giw` maps when it is
   loaded without `--stream-weights`. Neither the load's memory check nor the per-request check counts a `.giw`'s weight
   pages, streamed or not: they are never swapped, and the kernel can drop them under memory pressure without writing
