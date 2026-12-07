@@ -44,9 +44,7 @@ var (
 	touchedVetWhole = map[string][]string{
 		"": {"goinfer_testhooks", "realckpt goinfer_testhooks"},
 	}
-	touchedLocalOnly = map[string]string{
-		"scripts/test_bench_peer_vision.py": "PIL",
-	}
+	touchedLocalOnly      = map[string]string{}
 	touchedTestDeclRe     = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
 	touchedRootModRe      = regexp.MustCompile(`(?m)^module\s+(\S+)`)
 	touchedTestScriptRe   = regexp.MustCompile(`^test_\w+\.py$`)

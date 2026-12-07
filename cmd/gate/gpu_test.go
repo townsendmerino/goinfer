@@ -579,8 +579,14 @@ func TestBuildPTX_towerBaseDoesNotDependOnTheCheckoutDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	headers, _ := filepath.Glob(filepath.Join(src, "*.cuh"))
-	files := append([]string{"build_ptx.sh", "nvrtc_compile.py", "tower_base.cu"}, headers...)
+	files := append([]string{"build_ptx.sh", "tower_base.cu"}, headers...)
 	root := t.TempDir()
+	nvrtcBin := filepath.Join(root, "nvrtc-compile")
+	build := exec.Command("go", "build", "-o", nvrtcBin, "./cmd/nvrtc-compile")
+	build.Dir = src
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build nvrtc-compile: %v\n%s", err, out)
+	}
 	for _, name := range []string{"a", "bb", "ccc", "x/y/z", "goinfer-nvrtc-a", "checkout-with-a-longer-name"} {
 		dir := filepath.Join(root, name, "backend", "cuda")
 		if err := os.MkdirAll(filepath.Join(dir, "testdata"), 0o755); err != nil {
@@ -597,7 +603,7 @@ func TestBuildPTX_towerBaseDoesNotDependOnTheCheckoutDirectory(t *testing.T) {
 		}
 		cmd := exec.Command("./build_ptx.sh", "tower_base")
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "NVRTC_LIB="+ent[0], "CUDA_INC="+ent[1])
+		cmd.Env = append(os.Environ(), "NVRTC_LIB="+ent[0], "CUDA_INC="+ent[1], "NVRTC_COMPILE_BIN="+nvrtcBin)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("build_ptx.sh in %s: %v\n%s", name, err, out)
 		}

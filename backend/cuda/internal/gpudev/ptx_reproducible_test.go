@@ -106,8 +106,11 @@ func TestPTXReproducible(t *testing.T) {
 		}
 		t.Skip(msg)
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not found; nvrtc_compile.py needs it")
+	nvrtcBin := filepath.Join(t.TempDir(), "nvrtc-compile")
+	build := exec.Command("go", "build", "-o", nvrtcBin, "./cmd/nvrtc-compile")
+	build.Dir = filepath.Join("..", "..")
+	if b, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build nvrtc-compile: %v\n%s", err, b)
 	}
 
 	for _, dir := range kernelDirs {
@@ -125,7 +128,7 @@ func TestPTXReproducible(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				out := filepath.Join(t.TempDir(), name+".ptx")
-				cmd := exec.Command("python3", "nvrtc_compile.py", src, out, ptxArch)
+				cmd := exec.Command(nvrtcBin, src, out, ptxArch)
 				if incDir != "" {
 					cmd.Args = append(cmd.Args, incDir)
 				}
@@ -133,7 +136,7 @@ func TestPTXReproducible(t *testing.T) {
 					"NVRTC_SO="+filepath.Join(libDir, "libnvrtc.so.12"),
 					"LD_LIBRARY_PATH="+libDir+string(os.PathListSeparator)+os.Getenv("LD_LIBRARY_PATH"))
 				if b, err := cmd.CombinedOutput(); err != nil {
-					t.Fatalf("nvrtc_compile.py %s: %v\n%s", src, err, b)
+					t.Fatalf("nvrtc-compile %s: %v\n%s", src, err, b)
 				}
 				rebuilt, err := os.ReadFile(out)
 				if err != nil {

@@ -270,7 +270,7 @@ is *unchanged* across the same pair (124.9 vs Ollama 125.9, parity), which point
 path rather than the forward — but that is a lead, not a finding.
 
 Raw cells: `docs/measurements/b5-reanchor-61b1e03.json`. Reproduce with
-`BENCH_MODELS=phi3-mini BENCH_CONFIGS=temp1.0_notrunc python3 scripts/bench_peer.py <out>`.
+`BENCH_MODELS=phi3-mini BENCH_CONFIGS=temp1.0_notrunc go run ./cmd/repotool bench-peer <out>`.
 
 **2026-08-27, two findings — and the second demotes this from "regression" to "not established".**
 
@@ -335,7 +335,7 @@ this is a decode-path question and the sampled framing has been a distraction fr
 **2026-08-27, running: the anchor commit BUILT AND MEASURED TODAY, which separates the two
 confounded causes instead of bisecting into them.** The reason the greedy number was missing is
 that it never existed historically; the reason it was expensive is that a targeted cell used to
-drag a ~40-minute sweep behind it. Both are now fixed — `scripts/bench_peer.py` gained `BENCH_BACKENDS`
+drag a ~40-minute sweep behind it. Both are now fixed — `cmd/repotool/bench_peer_run.go` gained `BENCH_BACKENDS`
 and `BENCH_DEPTHS=none`, so this question costs **4 cells** rather than 13, and `ca29d6c` is built
 from a worktree with the aikit its own `go.mod` pins (**v1.16.0**, against HEAD's v1.28.0).
 
@@ -683,7 +683,7 @@ remains unexplained and is now a separate open question**, not a side effect of 
 **Follow-up 1 RUNNING (2026-08-27): the temperature ladder, and how it will be read.** T ∈ {0.2,
 0.4, 0.6, 0.8, 1.0}, temp-only/no-truncation, optFwd ON vs OFF on the same HEAD binary, n=6,
 phi3-mini/CUDA, peer kept in both arms as drift control. Raw: `g26-tsweep-optfwd-{on,off}.json`.
-Configs added to `scripts/bench_peer.py` as a ladder because two endpoints cannot locate a crossover.
+Configs added to `cmd/repotool/bench_peer_config.go` as a ladder because two endpoints cannot locate a crossover.
 
 Read Δ = (OFF − ON)/ON at each T. **Δ > 0 means the feature LOSES at that temperature** (turning it
 off is faster); Δ < 0 means it wins.
@@ -950,7 +950,7 @@ groups were seeded from conversation, and **the rate is much lower**, which is t
 | E1 v1.0 gate as written criteria | **open** | prose item, no tree anchor |
 | E2 four per-family demotions | **DONE 2026-08-15 `c3e43c8`** — and NO demotions | all four validated at T3, so the judgment the entry anticipated never had to be made: gpt2 `full-forward-oracle`, granitemoehybrid + nemotron_h `real-model-oracle`, kimi_k2 `shared-path (via deepseek_v3)`. **The tripwire now enforces 23/23, up from 19/23.** The two hybrids needed loader fixes first — neither could load its RELEASED checkpoint, and granite was roping a NoPE model (see the commit; the demotion rule's "unfinished does not qualify" is what forced fixing over demoting) |
 | E3 freeze re-declaration | **DONE `cda8cfe`** | re-declared as a proof requirement, with decider and date |
-| E4 `scripts/bench_compare.sh` fix or retire | **FIXED** | it now opens with *"goinfer's OWN numbers only. NOT a peer comparison"* and points at `scripts/bench_peer.py`, which drives both sides |
+| E4 `scripts/bench_compare.sh` fix or retire | **FIXED** | it now opens with *"goinfer's OWN numbers only. NOT a peer comparison"* and points at `cmd/repotool/bench_peer_run.go`, which drives both sides |
 | E5 promo drafts | **unverifiable** | held in conversation, nothing in the tree to check |
 | E6 aikit release | **CLOSED 2026-08-12** — superseded by events, not by reversal | aikit cut `v1.17.0`/`gpu/v0.28.0` (`ada417e`); goinfer is on it (`f33fcaf`). The release met E6's own "a reason a consumer can receive" test |
 | G1 LFM2.5 family | **open** | no LFM2 code in the tree |
@@ -987,7 +987,7 @@ D3's refresh in the rebase worktree and getting `goldens=7`.)*
 | C1 | `588052b` (the drain fix) | matches — Metal-verified, CUDA arm untested |
 | D2 | design recorded in-entry, no branch | matches; no external source to drift from |
 | E2 | `testdata/parity_manifest.json` | matched when written; **resolved 2026-08-15** — all four are now `validated`. What the description got wrong was not its status but its FRAMING: it called them "demotion judgments", inheriting the campaign doc's "validation + recording, NOT engineering". Two of the four were engineering, and only a released checkpoint could say so |
-| E4 | `scripts/bench_compare.sh` | **stale** — the entry says "status unconfirmed, may still measure the two sides differently"; the script now refuses that use and points at `scripts/bench_peer.py`. Corrected in the status sweep above |
+| E4 | `scripts/bench_compare.sh` | **stale** — the entry says "status unconfirmed, may still measure the two sides differently"; the script now refuses that use and points at `cmd/repotool/bench_peer_run.go`. Corrected in the status sweep above |
 | E6 | aikit tree + `gpu/v0.27.0` | **now stale by design** — the tag it pinned is superseded by `gpu/v0.28.0`. Re-checked at the bump: `be049df` is an ancestor of `gpu/v0.27.0`, and across `gpu/v0.27.0..gpu/v0.28.0` the quantized GEMV PTX is byte-identical |
 | G1 | `docs/completed/scoping-lfm2.md` | matches |
 | P1, P2, P4, P5, P8 | audit lines + the cited source | match; each carries a measured figure or an explicit ESTIMATE label |
@@ -1444,7 +1444,7 @@ answer retires the largest remaining item on the page.
 ## G33 RESULT · prefetch is aimed at the wrong 10% — the misses are CAPACITY, not prediction
 
 Tier 1 ran 2026-08-28. Trace `docs/measurements/g33-routing-trace.json` (2730 decisions, 30 MoE
-layers x 91 positions = 27 prompt + 64 generated), replay `scripts/g33_replay.py`.
+layers x 91 positions = 27 prompt + 64 generated), replay `docs/measurements/g33_replay.py`.
 
 **VALIDATION GATE PASSED EXACTLY.** The offline per-layer LRU replay reproduces **16611 hits / 5229
 misses / 76.1%** — the measured hardware figures, to the token. The cache is a plain per-layer LRU
@@ -1509,7 +1509,7 @@ genuinely different — but the answer is not the one the framing implies.
 layers, topK 8, 30 slots) through G33's per-layer LRU, which reproduces the measured 76.1% hit rate
 — that validation gate is why these numbers mean anything. A block verify of width K runs the target
 over K draft positions in ONE pass, so at layer L all K positions' routing is computed together and
-the **union** is requested at once. Script: `scripts/g34_blockverify_replay.py`.
+the **union** is requested at once. Script: `docs/measurements/g34_blockverify_replay.py`.
 
 **Result 1 — batching does NOT reduce misses. It increases them.**
 
@@ -1716,7 +1716,7 @@ dispatch-count framing treated as a fixed unit.
 - The **89.7 tok/s** baseline in `docs/completed/gpu-assessment.md` §0.0 is superseded twice over:
   fresh-and-unmodified is **104.8**, and **118.4** after this change. Both are goinfer-vs-goinfer on this
   box. **No peer was run in this session**, so nothing here licenses restating any "% of Ollama"
-  figure — that needs a same-session interleaved `scripts/bench_peer.py` run.
+  figure — that needs a same-session interleaved `cmd/repotool/bench_peer_run.go` run.
 - The profiler's values go garbage after the first repetition (residual epilogues accumulate R times).
   Deliberate: both arms are equally garbage and NVIDIA f32 has no denormal/NaN timing cliff to bias
   the comparison. It is a timing harness; the parity tests are the correctness gate.

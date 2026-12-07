@@ -70,6 +70,10 @@ echo "build_ptx: NVRTC_LIB=$NVRTC_LIB"
 echo "build_ptx: CUDA_INC=${CUDA_INC:-<none — kernels use no CUDA headers>}"
 echo "build_ptx: ARCH=$ARCH"
 
+NVRTC_BIN="$(mktemp "${TMPDIR:-/tmp}/nvrtc-compile.XXXXXX")"
+trap 'rm -f "$NVRTC_BIN"' EXIT
+(cd ../.. && go build -o "$NVRTC_BIN" ./cmd/nvrtc-compile)
+
 want=("$@")
 built=0
 for d in "${DIRS[@]}"; do
@@ -85,7 +89,7 @@ for d in "${DIRS[@]}"; do
 		out="$d/testdata/$k.ptx"
 		LD_LIBRARY_PATH="$NVRTC_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 			NVRTC_SO="$NVRTC_LIB/libnvrtc.so.12" \
-			python3 nvrtc_compile.py "$src" "$out" "$ARCH" ${CUDA_INC:+"$CUDA_INC"}
+			"$NVRTC_BIN" "$src" "$out" "$ARCH" ${CUDA_INC:+"$CUDA_INC"}
 		built=$((built + 1))
 	done
 	shopt -u nullglob

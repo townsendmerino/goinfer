@@ -1126,8 +1126,8 @@ func TestMetalDeviceSuite(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := string(raw)
-		if !strings.Contains(s, "timing_lock.py") {
-			t.Fatalf("script missing timing_lock.py")
+		if !strings.Contains(s, "timing-lock") {
+			t.Fatalf("script missing timing-lock")
 		}
 		if !strings.Contains(s, `[ "$REV" = "origin/main" ]`) {
 			t.Fatalf("script missing origin/main guard")

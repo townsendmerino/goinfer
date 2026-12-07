@@ -49,8 +49,8 @@ sources:
   - "internal/runtime/whisper/decoder.go"
   - "internal/runtime/whisper/longform.go"
   - "internal/app/serveapp/speech.go"
-  - "scripts/s14f_grade.py"
-  - "scripts/s14i_served.py"
+  - "docs/measurements/s14-whisper/s14f_grade.py"
+  - "docs/measurements/s14-whisper/s14i_served.py"
 ---
 
 ## The problem
