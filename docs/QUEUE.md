@@ -1444,7 +1444,7 @@ answer retires the largest remaining item on the page.
 ## G33 RESULT · prefetch is aimed at the wrong 10% — the misses are CAPACITY, not prediction
 
 Tier 1 ran 2026-08-28. Trace `docs/measurements/g33-routing-trace.json` (2730 decisions, 30 MoE
-layers x 91 positions = 27 prompt + 64 generated), replay `scripts/g33_replay.py`.
+layers x 91 positions = 27 prompt + 64 generated), replay `docs/measurements/g33_replay.py`.
 
 **VALIDATION GATE PASSED EXACTLY.** The offline per-layer LRU replay reproduces **16611 hits / 5229
 misses / 76.1%** — the measured hardware figures, to the token. The cache is a plain per-layer LRU
@@ -1509,7 +1509,7 @@ genuinely different — but the answer is not the one the framing implies.
 layers, topK 8, 30 slots) through G33's per-layer LRU, which reproduces the measured 76.1% hit rate
 — that validation gate is why these numbers mean anything. A block verify of width K runs the target
 over K draft positions in ONE pass, so at layer L all K positions' routing is computed together and
-the **union** is requested at once. Script: `scripts/g34_blockverify_replay.py`.
+the **union** is requested at once. Script: `docs/measurements/g34_blockverify_replay.py`.
 
 **Result 1 — batching does NOT reduce misses. It increases them.**
 

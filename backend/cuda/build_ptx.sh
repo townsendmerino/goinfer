@@ -75,10 +75,14 @@ exec 9>"$STAGE/../lock"
 flock 9
 find "$STAGE" -maxdepth 1 -type f \( -name '*.cu' -o -name '*.cuh' \) -delete
 find "$STAGE/out" -maxdepth 1 -type f -name '*.ptx' -delete
-cp ./*.cu ./*.cuh nvrtc_compile.py "$STAGE"/
+cp ./*.cu ./*.cuh "$STAGE"/
+NVRTC_BIN="${NVRTC_COMPILE_BIN:-$STAGE/nvrtc-compile}"
+if [ -z "${NVRTC_COMPILE_BIN:-}" ]; then
+	go build -o "$NVRTC_BIN" ./cmd/nvrtc-compile
+fi
 nvrtc() {
 	(cd "$STAGE" && LD_LIBRARY_PATH="$NVRTC_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-		NVRTC_SO="$NVRTC_LIB/libnvrtc.so.12" python3 nvrtc_compile.py "$@")
+		NVRTC_SO="$NVRTC_LIB/libnvrtc.so.12" "$NVRTC_BIN" "$@")
 }
 
 mkdir -p testdata
