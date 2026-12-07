@@ -11,6 +11,10 @@ import (
 
 const tlBusyRC = 75
 
+func tlHoldExclusive(_ string, _ float64) (func(), error) {
+	return func() {}, nil
+}
+
 func tlDayHold(_ string, _ float64, _ bool, _ io.Writer) (func(), int) {
 	return nil, 0
 }

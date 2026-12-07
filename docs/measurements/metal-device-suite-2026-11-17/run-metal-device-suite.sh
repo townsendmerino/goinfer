@@ -17,7 +17,7 @@ export PATH=/usr/local/go/bin:/opt/homebrew/bin:/usr/local/bin:$PATH
 [ "$(uname -s)" = Darwin ] || { echo "FATAL: not macOS; every Metal test would skip"; exit 2; }
 # Re-enter under the timing lock once; the child sees GOINFER_TIMING_LOCK and carries on.
 if [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
-  exec python3 "$SRC/scripts/timing_lock.py" run --wait 3600 --label metal-device-suite -- bash "$0" "$@"
+  exec go -C "$SRC" run ./cmd/repotool timing-lock run --wait 3600 --label metal-device-suite -- bash "$0" "$@"
 fi
 mkdir -p "$LOG" "$(dirname "$WT")"
 cd "$SRC" || exit 2

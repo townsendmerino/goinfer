@@ -35,6 +35,10 @@ GOINFER_NORM_ULP_NOISE	diagnostic: docs/env-vars.md — ULP noise on norms, obse
 GOINFER_NVRTC_DIRS	startup: cmd/gate — extra NVRTC search directories
 GOINFER_P13_OFF	diagnostic: docs/env-vars.md — keep the source mapping; the control arm
 GOINFER_REQUIRE_FIXTURES	startup: cmd/gate — fail instead of skip on a missing fixture
+GOINFER_SERVE_CPU_OLD	startup: cmd/repotool — baseline CPU serve binary for bench-peer A/B
+GOINFER_SERVE_CUDA_OLD	startup: cmd/repotool — baseline CUDA serve binary for bench-peer A/B
+GOINFER_SERVE_METAL_OLD	startup: cmd/repotool — baseline Metal serve binary for bench-peer A/B
+GOINFER_SERVE_WEBGPU_OLD	startup: cmd/repotool — baseline WebGPU serve binary for bench-peer A/B
 GOINFER_SWAP_GUARD	startup: serve, chat — swap-guard threshold
 GOINFER_SHA_LINT_REPOS	startup: cmd/repotool — colon-separated sibling repo paths for citation-lint
 GOINFER_TIMING_LOCK	startup: cmd/repotool — timing-lock inheritance token (scripts/timing_lock.py)

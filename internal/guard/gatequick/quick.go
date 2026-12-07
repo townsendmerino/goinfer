@@ -125,31 +125,41 @@ func RunQuick(argv []string, w io.Writer) int {
 		fmt.Fprintf(os.Stderr, "gate quick: %v\n", err)
 		return 2
 	}
-	o.TimingLock = "scripts/timing_lock.py"
+	o.TimingLock = "cmd/repotool"
 	if o.Full && !*noRecord {
 		o.RecordDir = QuickRecordDirDefault
 	}
 	return quickMain(qc, o, w)
 }
 
-// quickUnderSharedLock runs quick again under `scripts/timing_lock.py run --shared` and returns its exit code, with ok true: quick
+// quickUnderSharedLock runs quick again under `repotool timing-lock run --shared` and returns its exit code, with ok true: quick
 // loads every core, so it holds the timing lock shared for its whole run (a timed run waits for it, and it does not start under
 // one; 75 when a timed run holds it). Under a holder already (a loader, or a timed run such as a night job) the wrapper inherits
 // its hold. ok is false, and the caller goes on in this process, when skip is set (-ignore-timing-lock, or this is the re-run,
-// -under-timing-lock) or the tree has no lock script.
+// -under-timing-lock) or the tree has no cmd/repotool package.
 func quickUnderSharedLock(root string, argv []string, skip bool) (int, bool) {
-	script := filepath.Join(root, "scripts", "timing_lock.py")
 	if skip {
 		return 0, false
 	}
-	if _, err := os.Stat(script); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "cmd", "repotool")); err != nil {
 		return 0, false
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return 0, false
 	}
-	cmd := exec.Command("python3", append([]string{script, "run", "--shared", "--label", "gate quick", "--", exe, "quick", "-under-timing-lock"}, argv...)...)
+	tmpDir, err := os.MkdirTemp("", "gatequick-repotool-*")
+	if err != nil {
+		return 0, false
+	}
+	defer os.RemoveAll(tmpDir)
+	tlBin := filepath.Join(tmpDir, "repotool")
+	build := exec.Command("go", "build", "-o", tlBin, "./cmd/repotool")
+	build.Dir = root
+	if err := build.Run(); err != nil {
+		return 0, false
+	}
+	cmd := exec.Command(tlBin, append([]string{"timing-lock", "run", "--shared", "--label", "gate quick", "--", exe, "quick", "-under-timing-lock"}, argv...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return exitCode(cmd.Run()), true
 }
@@ -180,7 +190,12 @@ func quickMain(qc *quickConfig, o quickOpts, w io.Writer) int {
 		lockNote = "held shared by this run (a timed run waits for it)"
 	} else if o.TimingLock != "" {
 		if _, err := os.Stat(filepath.Join(qc.Root, o.TimingLock)); err == nil {
-			cmd := exec.Command("python3", o.TimingLock, "status")
+			var cmd *exec.Cmd
+			if o.TimingLock == "cmd/repotool" {
+				cmd = exec.Command("go", "run", "./cmd/repotool", "timing-lock", "status")
+			} else {
+				cmd = exec.Command("python3", o.TimingLock, "status")
+			}
 			cmd.Dir = qc.Root
 			out, err := cmd.CombinedOutput()
 			msg := strings.TrimSpace(string(out))

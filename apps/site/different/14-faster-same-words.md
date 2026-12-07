@@ -54,7 +54,7 @@ sources:
   - "docs/measurements/spec-vs-batching-metal-2026-09-27.md"
   - "docs/spec/02-cache-ngram.md"
   - "docs/server.md"
-  - "scripts/bench_spec_copy.py"
+  - "docs/measurements/concurrency-w7/bench_spec_copy.py"
   - "internal/app/serveapp/openai.go"
 ---
 
@@ -103,9 +103,9 @@ The record is [on GitHub](https://github.com/townsendmerino/goinfer/blob/main/do
 
 ```sh
 GOINFER_SERVE_CPU=<serve binary> BENCH_W7_MODEL=~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf \
-  python3 scripts/bench_spec_copy.py copy.json --key spec --clients 1 --serve-args='-spec=ngram -embed-int4=false'
+  python3 docs/measurements/concurrency-w7/bench_spec_copy.py copy.json --key spec --clients 1 --serve-args='-spec=ngram -embed-int4=false'
 GOINFER_SERVE_CPU=<serve binary> BENCH_W7_MODEL=~/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf \
-  python3 scripts/bench_w7_plain.py chat.json --clients 1 --engines goinfer --backend metal --key spec --fixed-nonce --serve-args='-spec=ngram -embed-int4=false'
+  python3 docs/measurements/concurrency-w7/bench_w7_plain.py chat.json --clients 1 --engines goinfer --backend metal --key spec --fixed-nonce --serve-args='-spec=ngram -embed-int4=false'
 ```
 
 ## What we got wrong

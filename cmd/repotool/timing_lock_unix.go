@@ -313,6 +313,15 @@ func tlHeldByOther() *tlHolder {
 	return &holder
 }
 
+// tlHoldExclusive acquires the exclusive timing lock for a timed benchmark harness.
+func tlHoldExclusive(label string, waitS float64) (func(), error) {
+	lk, err := tlAcquire(label, waitS, label, false)
+	if err != nil {
+		return nil, err
+	}
+	return lk.Release, nil
+}
+
 // tlDayHold acquires the timing lock shared for a day tool (interoperable with scripts/timing_lock.py).
 func tlDayHold(tool string, waitS float64, ignore bool, errOut io.Writer) (func(), int) {
 	if ignore {
