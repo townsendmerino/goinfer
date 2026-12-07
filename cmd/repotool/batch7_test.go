@@ -143,12 +143,6 @@ func TestTouched_planAndScriptTests(t *testing.T) {
 		t.Fatalf("expected pull scan test for docs/capability-matrix.json, got %v", tests)
 	}
 
-	// Changing scripts/timing_lock.py selects scripts/test_timing_lock.py.
-	st := c.scriptTests(map[string]bool{"scripts/timing_lock.py": true})
-	if st["scripts/test_timing_lock.py"] == "" {
-		t.Fatalf("expected timing_lock tests, got %v", st)
-	}
-
 	// Helper sanity checks.
 	if !touchedNamesFile("run scripts/foo.py now", "foo.py") || touchedNamesFile("run test_foo.py", "foo.py") {
 		t.Fatal("touchedNamesFile boundary check failed")

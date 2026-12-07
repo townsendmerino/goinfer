@@ -70,7 +70,7 @@ The usual answer is CPU offload: some layers stay in the card's memory (VRAM) an
 
 With `-moe-cache-experts`, the small part of the model that every token needs stays on the GPU. The experts sit in host memory, and the experts each token needs are copied to the GPU before they run. Every expert still runs on the GPU, so no expert work is done on the CPU.
 
-This is the command that produced the number below. The benchmark script ([`scripts/bench_peer.py`](https://github.com/townsendmerino/goinfer/blob/main/scripts/bench_peer.py)) starts it, using the CUDA build of the server:
+This is the command that produced the number below. The benchmark harness ([`cmd/repotool/bench_peer_run.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/bench_peer_run.go)) starts it, using the CUDA build of the server:
 
 ```sh
 goinfer-serve -model bench=$HOME/models/gemma4-26b-int4.giw -backend cuda -moe-cache-experts -ctx 2048

@@ -18,6 +18,10 @@ func main() {
 	switch sub {
 	case "asset-registry":
 		code = runAssetRegistry(args)
+	case "bench-peer":
+		code = runBenchPeer(args)
+	case "bench-peer-prefill":
+		code = runBenchPeerPrefill(args)
 	case "book-link-lint":
 		code = runBookLinkLint(args)
 	case "book-pager":
@@ -77,5 +81,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|migrate-citations|night|power|site-release-data|task-docs|timing-lock|touched|void-rule> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-prefill|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|mem-darwin|migrate-citations|night|power|site-release-data|task-docs|timing-lock|touched|void-rule> [args...]")
 }

@@ -71,7 +71,7 @@ sources:
   - docs/measurements/noise-registry.md
   - docs/measurements/peer-claim-2026-09-25.md
   - "docs/measurements/peer-sweep-2026-09-29.md"
-  - scripts/bench_peer.py
+  - cmd/repotool/bench_peer_run.go
 ---
 
 ## The problem
@@ -97,7 +97,7 @@ A number enters a benchmark table only if it names all of these:
 
 Since the prefill mistake, it also records the machine's load beside the number.
 
-The harness is [`scripts/bench_peer.py`](https://github.com/townsendmerino/goinfer/blob/main/scripts/bench_peer.py). It drives each engine through its own HTTP server. It times the generation rate from the first streamed token, so prompt processing is excluded on both sides and neither engine's own accounting is trusted. Runs of the two engines are interleaved, with a server restart between them. The results file starts with a header naming the GPU driver, the OS kernel, the goinfer commit and the other engine's version. It also records the load average and GPU temperature at the start of each measurement. The harness refuses to start on a machine that is not idle. It checks that both engines hold the same weights tensor by tensor (each weight array compared), not by file hash, because repacking a file changes its hash.
+The harness is [`cmd/repotool/bench_peer_run.go`](https://github.com/townsendmerino/goinfer/blob/main/cmd/repotool/bench_peer_run.go). It drives each engine through its own HTTP server. It times the generation rate from the first streamed token, so prompt processing is excluded on both sides and neither engine's own accounting is trusted. Runs of the two engines are interleaved, with a server restart between them. The results file starts with a header naming the GPU driver, the OS kernel, the goinfer commit and the other engine's version. It also records the load average and GPU temperature at the start of each measurement. The harness refuses to start on a machine that is not idle. It checks that both engines hold the same weights tensor by tensor (each weight array compared), not by file hash, because repacking a file changes its hash.
 
 A published row looks like this: the 1.5B model at depth 128, on the RTX 2070 SUPER with NVIDIA driver 595.91.07, on 2026-09-25. goinfer's three runs read 253.1 / 252.9 / 252.9 tok/s, Ollama's 195.1 / 195.1 / 195.0, and the three paired ratios 1.297 1.296 1.297.
 
@@ -135,9 +135,9 @@ Everything here is one client at a time. The multi-client results in [Batching t
 
 ## Use it
 
-- To compare goinfer with another engine, run `bench_peer.py` on an idle machine, with the checkpoints under `~/models` on local disk. The results file carries its own header:
-  `GOINFER_SERVE=/path/to/cuda-serve OLLAMA_BIN=~/ollama-0325/bin/ollama python3 scripts/bench_peer.py results.json`
+- To compare goinfer with another engine, run `go run ./cmd/repotool bench-peer` on an idle machine, with the checkpoints under `~/models` on local disk. The results file carries its own header:
+  `GOINFER_SERVE=/path/to/cuda-serve OLLAMA_BIN=~/ollama-0325/bin/ollama go run ./cmd/repotool bench-peer results.json`
 - To compare two goinfer builds, add the older binary and interleave it in the same run:
-  `GOINFER_SERVE_CPU_OLD=/path/to/old-serve GOINFER_SERVE_CPU=/path/to/new-serve BENCH_ENGINES=goinfer,goinfer_old,ollama BENCH_BACKENDS=cpu python3 scripts/bench_peer.py results.json`
+  `GOINFER_SERVE_CPU_OLD=/path/to/old-serve GOINFER_SERVE_CPU=/path/to/new-serve BENCH_ENGINES=goinfer,goinfer_old,ollama BENCH_BACKENDS=cpu go run ./cmd/repotool bench-peer results.json`
 - `scripts/bench_compare.sh` runs in-process benchmarks and never drives another engine. Use it for goinfer against goinfer, and do not put its output beside another engine's number.
 - The rules are in [`docs/benchmarks.md`](https://github.com/townsendmerino/goinfer/blob/main/docs/benchmarks.md) (Methodology) and the spreads in the noise registry. `scripts/power.py` reads that registry and says how many runs a comparison needs to resolve its bar.
