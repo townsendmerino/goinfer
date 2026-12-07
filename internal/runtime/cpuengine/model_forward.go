@@ -256,7 +256,9 @@ func (m *Engine) LogitsFromHidden(h []float32, cache *Cache) []float32 {
 		b = nil
 	}
 	t0 := CostStart(cache)
-	ApplyNorm(hp.Norm, h, h, m.W.FinalNorm, b, m.W.Arch.HiddenDim)
+	if len(m.W.FinalNorm) > 0 {
+		ApplyNorm(hp.Norm, h, h, m.W.FinalNorm, b, m.W.Arch.HiddenDim)
+	}
 	if cache.Cost != nil {
 		m.CountFinalNorm(cache, 1, b, t0)
 		t0 = time.Now()

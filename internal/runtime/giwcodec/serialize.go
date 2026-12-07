@@ -285,6 +285,9 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 		wr.F32(outResQuery)
 		numLayers = wr.Arch.Inkling2.PhysLayers
 	}
+	if wr.Arch != nil && wr.Arch.Qwen4 != nil {
+		wr.writeQwen4Head(wr.Arch.Qwen4Head)
+	}
 
 	wr.U32(uint32(numLayers))
 	return wr.Err
@@ -501,6 +504,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 		}
 		wantLayers = arch.Inkling2.PhysLayers
 	}
+	if arch != nil && arch.Qwen4 != nil {
+		arch.Qwen4Head = r.readQwen4Head()
+	}
 	n := int(r.U32())
 	if n < 0 || n > MaxSerializedLayers {
 		return nil, &SerializeError{"implausible layer count"}
@@ -580,6 +586,11 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 			return e
 		}
 		if e := shapeReq("Inkling2Head.OutputResQuery", len(arch.Inkling2Head.OutputResQuery), arch.HiddenDim); e != nil {
+			return e
+		}
+	}
+	if arch.Qwen4 != nil {
+		if e := validateQwen4Head(arch); e != nil {
 			return e
 		}
 	}

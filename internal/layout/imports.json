@@ -172,6 +172,7 @@
           "internal/runtime/families",
           "internal/runtime/hybridattn",
           "internal/runtime/inkling2",
+          "internal/runtime/qwen4",
           "internal/runtime/kvmgr",
           "internal/runtime/logs",
           "internal/runtime/mamba2",
@@ -1711,6 +1712,7 @@
       "internal/runtime/mamba2",
       "internal/runtime/normact",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/rope",
       "internal/runtime/thp",
       "internal/runtime/wbuild"
@@ -1782,6 +1784,10 @@
     ],
     "internal/runtime/prequant": [
       "decoder"
+    ],
+    "internal/runtime/qwen4": [
+      "decoder/arch",
+      "internal/runtime/archparts"
     ],
     "internal/runtime/residency": [
       "decoder/arch",
@@ -2050,6 +2056,7 @@
       "internal/runtime/normact",
       "internal/runtime/paging",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/rope",
       "internal/runtime/sampling",
@@ -2293,6 +2300,9 @@
       "internal/runtime/prequant",
       "internal/testpath",
       "tokenizer"
+    ],
+    "internal/runtime/qwen4": [
+      "internal/runtime/archparts"
     ],
     "internal/runtime/rope": [
       "internal/testpath"

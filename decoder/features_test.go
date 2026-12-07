@@ -119,6 +119,8 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// Bailing Hybrid (Ling 3.0): FeatKDA is declared by no backend, so the family is CPU-only although FeatMLA and FeatMoE
 	// are ordinary DeepSeek-shaped features.
 	"bailing_hybrid": {darch.FeatMLA, darch.FeatMoE, darch.FeatKDA},
+	"qwen4_moe":      {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
+	"qwen4_moe_text": {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen3_5_moe":    {darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatDeltaNet},
 	// Qwen3.8 dense (qwen3_5): the MoE sibling's profile MINUS the two MoE features. The
 	// remaining three are unchanged and each was checked against the released 27B rather
@@ -297,6 +299,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
+	"qwen4_moe":        {},
+	"qwen4_moe_text":   {},
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one

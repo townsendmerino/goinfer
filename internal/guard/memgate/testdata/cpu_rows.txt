@@ -392,6 +392,12 @@ testdata/qwen3vlmoe-tiny int4/kv-i8
 testdata/qwen3vlmoe-tiny int4/kvquant-f16
 testdata/qwen3vlmoe-tiny int8int8
 testdata/qwen3vlmoe-tiny int8int8/g32
+testdata/qwen4-moe-tiny f32
+testdata/qwen4-moe-tiny f32/g32
+testdata/qwen4-moe-tiny int4
+testdata/qwen4-moe-tiny int4/g32
+testdata/qwen4-moe-tiny int8int8
+testdata/qwen4-moe-tiny int8int8/g32
 testdata/smollm3-tiny f32
 testdata/smollm3-tiny f32/g32
 testdata/smollm3-tiny int4

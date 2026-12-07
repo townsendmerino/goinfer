@@ -112,6 +112,32 @@
     }
   },
   {
+    "name": "qwen4_moe",
+    "model_types": [
+      "qwen4_moe",
+      "qwen4_moe_text"
+    ],
+    "display_name": "Qwen4-MoE",
+    "description": "Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert",
+    "summary": "Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "gated-linear hybrid (Gated DeltaNet)",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "partial",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "deepseek_v2",
     "model_types": [
       "deepseek_v2"

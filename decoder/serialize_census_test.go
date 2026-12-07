@@ -112,6 +112,8 @@ var censusList = []string{
 	// inkling2-loop-tiny: Inkling2Head, Inkling2LayerWeights (clips, rel bias, convs, depth-mix queries, loop controllers),
 	// and physical-layer deduplication across loop visits.
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
+	// qwen4-moe-tiny: Qwen4Head (4-stream gated residual hyper-connections, QSA indexer, PLE n-gram embedding).
+	"testdata/qwen4-moe-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

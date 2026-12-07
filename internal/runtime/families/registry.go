@@ -63,6 +63,8 @@ var Registry = map[string]Adapter{
 	"mellum":           mellumArchitecture,        // JetBrains Mellum2: MoE + sliding/full interleave + YaRN
 	"qwen3_5_moe":      qwen35Architecture,        // Qwen3.5/3.6-MoE: Gated DeltaNet (linear) + softmax hybrid + MoE
 	"qwen3_5_moe_text": qwen35Architecture,        // the text-only checkpoint's model_type
+	"qwen4_moe":        qwen4Architecture,         // Qwen4-MoE (e.g. Qwen4-35B-A3B): 4-stream gated residual, 3:1 Gated DeltaNet + QSA block-sparse attention, SparseMoE, and PLE n-gram layers
+	"qwen4_moe_text":   qwen4Architecture,         // the text-only Qwen4-MoE checkpoint's model_type
 	"qwen3_5":          qwen35DenseArchitecture,   // Qwen3.8 dense (Gated DeltaNet + softmax hybrid, plain SwiGLU FFN)
 	"qwen3_5_text":     qwen35DenseArchitecture,   // the text_config's own model_type, for text-only checkpoints
 	"qwen3_next":       qwen3NextArchitecture,     // Qwen3-Next: same DeltaNet/softmax/MoE hybrid shape as qwen3_5_moe, but layer_types is COMPUTED (full_attention_interval) and partial_rotary_factor is a top-level field, not nested

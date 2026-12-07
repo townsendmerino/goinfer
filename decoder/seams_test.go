@@ -57,7 +57,9 @@ func gateH(t *testing.T, m *Model, ids []int) error {
 	if !hp.Norm.Bias {
 		b = nil
 	}
-	applyNorm(hp.Norm, want, want, m.w.FinalNorm, b, m.w.Arch.HiddenDim) // the head's norm, not the seam's own path
+	if len(m.w.FinalNorm) > 0 {
+		applyNorm(hp.Norm, want, want, m.w.FinalNorm, b, m.w.Arch.HiddenDim) // the head's norm, not the seam's own path
+	}
 	got, err := m.HiddenLast(ids)
 	if err != nil {
 		return err
@@ -258,7 +260,7 @@ func TestSeams_subCaptureRefusedWhereGateSCannotRun(t *testing.T) {
 	}
 	// The four the owner's condition names; three are gitignored, so a box without them (CI) reports them NOT RUN. gemma4-moe-kv-tiny32 is
 	// gemma4-moe-kv-tiny at CUDA's int4 widths (the windowed-KV expert-cache test's fixture): the same shape, refused for the same reason. gemma4-moe-tiny-k3 is the same MoE at top-3 routing.
-	want := []string{"gemma4-emodel-tiny", "gemma4-moe-kv-tiny", "gemma4-moe-kv-tiny32", "gemma4-moe-tiny", "gemma4-moe-tiny-k3", "gemma4-moe-unified-tiny"}
+	want := []string{"gemma4-emodel-tiny", "gemma4-moe-kv-tiny", "gemma4-moe-kv-tiny32", "gemma4-moe-tiny", "gemma4-moe-tiny-k3", "gemma4-moe-unified-tiny", "qwen4-moe-tiny"}
 	wantPresent := 0
 	for _, w := range want {
 		switch {

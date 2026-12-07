@@ -104,6 +104,10 @@ func ShapeOf(p *Program) (Shape, error) {
 				}
 			case OpGemma4Attn:
 				attention, qk = true, true
+			case OpQwen4:
+				if err := qkNorm.see("QK-norm", l, "yes"); err != nil {
+					return Shape{}, err
+				}
 			case OpProjO:
 				if err := outBias.see("output bias", l, yes(o.Proj.Bias)); err != nil {
 					return Shape{}, err
