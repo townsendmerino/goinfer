@@ -20,6 +20,26 @@ func TestTouched_everyEntryMatchesTree(t *testing.T) {
 			t.Fatalf("empty entry in tsExcluded: %q -> %q", name, why)
 		}
 	}
+	c := &touchedCtx{root: root, scans: tsScans, out: &bytes.Buffer{}, errOut: &bytes.Buffer{}}
+	for pkg, pinned := range touchedPinnedTests {
+		declared := make(map[string]bool)
+		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(pkg)))
+		if err != nil {
+			t.Fatalf("read pinned package %s: %v", pkg, err)
+		}
+		for _, e := range entries {
+			if strings.HasSuffix(e.Name(), "_test.go") {
+				for n := range c.testNames(pkg + "/" + e.Name()) {
+					declared[n] = true
+				}
+			}
+		}
+		for _, name := range pinned {
+			if !declared[name] {
+				t.Fatalf("touchedPinnedTests[%q] names %q, which is not declared in %s", pkg, name, pkg)
+			}
+		}
+	}
 }
 
 func TestTouched_everyScriptTestIsInWorkflowOrLocalOnly(t *testing.T) {
@@ -141,6 +161,28 @@ func TestTouched_planAndScriptTests(t *testing.T) {
 	tests, _ := c.plan(map[string]bool{"docs/capability-matrix.json": true}, nil, nil)
 	if tests[touchedPkgKey{mod: "", dir: "pull"}] == "" {
 		t.Fatalf("expected pull scan test for docs/capability-matrix.json, got %v", tests)
+	}
+
+	// Changing a leaf package that triggers the 150-test cap in decoder must still include
+	// every pinned guard/oracle test, and must run qualityscan with -tags quality_scan.
+	var cuts []touchedCut
+	leafTests, _ := c.plan(map[string]bool{"internal/runtime/families/arch.go": true}, nil, &cuts)
+	decSel := leafTests[touchedPkgKey{mod: "", dir: "decoder"}]
+	if decSel == "" {
+		t.Fatalf("expected decoder tests for internal/runtime/families/arch.go")
+	}
+	decRe := regexp.MustCompile(decSel)
+	for _, pinned := range touchedPinnedTests["decoder"] {
+		if !decRe.MatchString(pinned) {
+			t.Fatalf("pinned decoder test %q dropped from selection (cuts=%d)", pinned, len(cuts))
+		}
+	}
+	qsKey := touchedPkgKey{mod: "", dir: "internal/guard/qualityscan"}
+	if _, ok := leafTests[qsKey]; !ok {
+		t.Fatalf("expected internal/guard/qualityscan to be scheduled for Go changes, got %v", leafTests)
+	}
+	if got := touchedPkgTags["internal/guard/qualityscan"]; got != "quality_scan" {
+		t.Fatalf("touchedPkgTags[internal/guard/qualityscan] = %q, want quality_scan", got)
 	}
 
 	// Helper sanity checks.
