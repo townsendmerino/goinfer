@@ -349,11 +349,13 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 		if gLogitScale != 0 {
 			lmMult = 1 / gLogitScale
 		}
-		gIn := gNH * gHd
-		rd.rm.Mamba = &kernels.MambaRunParams{
-			NHeads: gNH, Hp: gHd, Dn: gDS, NGroups: gNG, DConv: gK,
-			DInner: gIn, ConvDim: gIn + 2*gNG*gDS, ProjDim: 2*gIn + 2*gNG*gDS + gNH,
-			GSize: gNG * gDS, Repeat: gNH / gNG, NormGroups: 1,
+		if gNH > 0 && gNG > 0 {
+			gIn := gNH * gHd
+			rd.rm.Mamba = &kernels.MambaRunParams{
+				NHeads: gNH, Hp: gHd, Dn: gDS, NGroups: gNG, DConv: gK,
+				DInner: gIn, ConvDim: gIn + 2*gNG*gDS, ProjDim: 2*gIn + 2*gNG*gDS + gNH,
+				GSize: gNG * gDS, Repeat: gNH / gNG, NormGroups: 1,
+			}
 		}
 	}
 	// Every other family's logit scale (dense Granite's, which divides; Cohere's, which multiplies) is the same fold:

@@ -273,9 +273,9 @@ var admissionGolden = map[string][]string{
 	"olmo3":         {"cuda", "metal", "webgpu"},
 	"exaone4":       {"cuda", "metal", "webgpu"},
 	"glm4":          {"cuda", "metal", "webgpu"},
-	"starcoder2":    {"cuda", "metal", "webgpu"},
-	"granitemoe":    {"webgpu"}, // Granite's residual_multiplier (0.22) is folded in webgpu; Metal/CUDA tables decline non-unit residual scales
-	"gpt_bigcode":   {"cuda", "metal", "webgpu"},
+	"starcoder2":    {"metal", "webgpu"}, // CUDA has no non-gated GELU-tanh block
+	"granitemoe":    {"webgpu"},          // Granite's residual_multiplier (0.22) is folded in webgpu; Metal/CUDA tables decline non-unit residual scales
+	"gpt_bigcode":   {"metal", "webgpu"}, // CUDA has no learned position embeddings or non-gated GELU-tanh block
 	"qwen":          {"cuda", "metal", "webgpu"},
 	"aion_instruct": {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
