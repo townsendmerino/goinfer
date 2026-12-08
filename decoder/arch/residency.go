@@ -31,6 +31,8 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 		// from the ordinary MoE checks.
 	case a.Llama4 != nil:
 		return archparts.RunnerShapeOwnForward
+	case a.NSA != nil:
+		return archparts.RunnerShapeOwnForward
 	case a.LFM2 != nil:
 		// LFM2/LFM2.5: its short-convolution layers (opShortConv) are not bridged. Declining HERE and not only via FeatShortConv is
 		// deliberate: decodeRunnerEligible is an ARCH-SHAPE predicate, and 22 of 30 layers run a gated short

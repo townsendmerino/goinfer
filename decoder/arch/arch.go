@@ -187,6 +187,9 @@ type Architecture struct {
 	Inkling2 *archparts.Inkling2Params
 	// Inkling2Head is the model-level tensors the forward reads besides the embedding, the final norm and the head.
 	Inkling2Head *archparts.Inkling2HeadWeights
+	// NSA, when non-nil, enables Native Sparse Attention / MoBA (model_type "llama-nsa"): mean-pooled block compression,
+	// top-K block selection, optional sliding-window branch, and 3-way sigmoid gating via self_attn.g_proj.
+	NSA *archparts.NSAParams
 }
 
 // AttnChunkStart returns the first key position a query at pos may attend on this layer, or 0

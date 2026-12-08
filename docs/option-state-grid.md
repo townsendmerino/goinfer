@@ -31,6 +31,8 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `FlashDecodeHD96` | n/a | n/a | n/a | tested: `TestFlashDecodeHD96_laneCUDA` | n/a | tested: `TestFlashDecodeHD96_laneCUDA` | n/a |
 | `FlashDecodeSoftcap` | n/a | n/a | n/a | tested: `TestGemma2Softcap_lanesCUDA` | n/a | tested: `TestGemma2Softcap_lanesCUDA` | n/a |
 | `KVDemote` | n/a | n/a | n/a | n/a | tested: `TestKV7_demoteAndPromote` | n/a | n/a |
+| `KVDiskBytes` | n/a | n/a | n/a | n/a | tested: `TestKV7_optionKVDiskBytes_resident` | n/a | n/a |
+| `KVDiskDir` | n/a | n/a | n/a | n/a | tested: `TestKV7_optionKVDiskBytes_resident` | n/a | n/a |
 | `KVHostBytes` | n/a | n/a | n/a | n/a | tested: `TestKV7_optionKVHostBytes_resident` | n/a | n/a |
 | `KVPrecision` | n/a | n/a | n/a | tested: `TestOptionPathMetal_kvPrecision`; CUDA f16 tested: `TestKV16_everyAttentionPathStaysCloseToF32`; CUDA i8 tested: `TestKV8_G2exact_readersMatchTheCPUOnOneCache` | tested: `TestPrefill_int8KVOnThePass`; CUDA f16 tested: `TestKV16_everyAttentionPathStaysCloseToF32`; CUDA i8 tested: `TestKV8_G2exact_readersMatchTheCPUOnOneCache` | tested: `TestOptionPathMetal_kvPrecision`; CUDA i8 tested: `TestKV8_verifyIsSequentialDecode` | tested: `TestOptionPathMetal_kvPrecision`; CUDA f16 tested: `TestKV7_restoreFull`; CUDA i8 tested: `TestKV7_restoreFull` |
 | `KVQuant` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | n/a | n/a | tested: `TestOptionPath_specVerify` | tested: `TestKVI8_snapshotRoundtrip` |
@@ -72,6 +74,14 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `KVDemote`: rows are promoted as a request takes its slot, before the prefill; decode extends the slot's own rows
 - `KVDemote`: promotion acts as a request takes its slot, before any speculative step
 - `KVDemote`: a session's own KV is the CPU path's; this is the resident slot's
+- `KVDiskBytes`: disk spillover holds evicted GPU resident snapshots; the CPU path keeps its own session LRU
+- `KVDiskBytes`: eviction to disk and promotion back happen between requests around prefill; decode extends the slot's own rows
+- `KVDiskBytes`: disk spillover acts during snapshot eviction and restore around prefill, before any speculative step
+- `KVDiskBytes`: a session's own KV is the CPU path's; this is the resident slot's
+- `KVDiskDir`: disk spillover holds evicted GPU resident snapshots; the CPU path keeps its own session LRU
+- `KVDiskDir`: eviction to disk and promotion back happen between requests around prefill; decode extends the slot's own rows
+- `KVDiskDir`: disk spillover acts during snapshot eviction and restore around prefill, before any speculative step
+- `KVDiskDir`: a session's own KV is the CPU path's; this is the resident slot's
 - `KVHostBytes`: snapshots hold a GPU resident's KV in host memory; the CPU path keeps its own session LRU
 - `KVHostBytes`: a snapshot is taken after the prefill, before the first decode step, and restored before the prefill; decode extends the slot's own rows
 - `KVHostBytes`: snapshots act as a request takes its slot and as its prefill ends, before any speculative step

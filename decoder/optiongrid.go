@@ -334,6 +334,24 @@ var ogGrid = map[string]map[ogPath]ogCell{
 			pathSessionLifecycle: ogNACell("a session's own KV is the CPU path's; this is the resident slot's"),
 		},
 	),
+	"KVDiskBytes": ogMerge(
+		ogCPUNA("disk spillover holds evicted GPU resident snapshots; the CPU path keeps its own session LRU"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogNACell("eviction to disk and promotion back happen between requests around prefill; decode extends the slot's own rows"),
+			pathResidentPrefill:  ogTestedBy("TestKV7_optionKVDiskBytes_resident"),
+			pathSpecVerify:       ogNACell("disk spillover acts during snapshot eviction and restore around prefill, before any speculative step"),
+			pathSessionLifecycle: ogNACell("a session's own KV is the CPU path's; this is the resident slot's"),
+		},
+	),
+	"KVDiskDir": ogMerge(
+		ogCPUNA("disk spillover holds evicted GPU resident snapshots; the CPU path keeps its own session LRU"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogNACell("eviction to disk and promotion back happen between requests around prefill; decode extends the slot's own rows"),
+			pathResidentPrefill:  ogTestedBy("TestKV7_optionKVDiskBytes_resident"),
+			pathSpecVerify:       ogNACell("disk spillover acts during snapshot eviction and restore around prefill, before any speculative step"),
+			pathSessionLifecycle: ogNACell("a session's own KV is the CPU path's; this is the resident slot's"),
+		},
+	),
 	"KVDemote": ogMerge(
 		ogCPUNA("a released slot is a GPU resident's; the CPU path keeps its own session LRU"),
 		map[ogPath]ogCell{

@@ -2276,6 +2276,7 @@
       "internal/runtime/cpuengine"
     ],
     "internal/runtime/kvsnap": [
+      "decoder/resident",
       "internal/runtime/kvmgr"
     ],
     "internal/runtime/mamba2": [
@@ -2293,6 +2294,9 @@
       "internal/runtime/prequant",
       "internal/testpath",
       "tokenizer"
+    ],
+    "internal/runtime/residency": [
+      "internal/runtime/kvmgr"
     ],
     "internal/runtime/rope": [
       "internal/testpath"

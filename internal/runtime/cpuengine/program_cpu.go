@@ -83,18 +83,8 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 					q[j] *= scale
 				}
 			case opAttention:
-				switch o.Attn.Order {
-				case attnSinksF64:
-					AttendSinksToken(o.Attn, q, k, v, ctx, cache, arch, lw, l, pos)
-				case attnQuery:
-					cache.Append(l, k, v)
-					AttendQueryP(o.Attn, q, ctx, scr.ScoresBuf(cache.StoredRows(l, arch.NumKVHeads*hd)), cache, l, pos, arch)
-				default:
-					ap := o.Attn
-					ap.Sinks = lw.AttnSinks // gpt-oss's learned sinks; nil for every other family
-					if err := attendToken(ap, q, k, v, ctx, cache, scr, arch, l, pos); err != nil {
-						return nil, err
-					}
+				if err := m.walkTokenAttention(o.Attn, arch, lw, l, pos, m.reg(regX, h, scr), q, k, v, ctx, cache, scr); err != nil {
+					return nil, err
 				}
 			case opOutGate:
 				gates := scr.gateBuf(lw.GProj.Rows())

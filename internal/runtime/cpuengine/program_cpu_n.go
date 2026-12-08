@@ -173,33 +173,9 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					}
 				}
 			case opAttention:
-				if o.Attn.Order != attnBatchedAcc64 {
-					return nil, fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's batched walker", l, o.Attn.Order)
-				}
-				isLocal := cache.isLocal(l)
-				for i := range K {
-					ki, vi := row(k, i, kvDim), row(v, i, kvDim)
-					if cache.Seams.KVRoundF16 { // the f16 exactness gate's reference
-						roundF16InPlace(ki)
-						roundF16InPlace(vi)
-					}
-					if !isLocal {
-						cache.Append(l, ki, vi) // a local layer's write waits until its window is read (commitBatch)
-					}
-				}
-				ap := o.Attn
-				ap.Sinks = lw.AttnSinks
-				switch {
-				case isLocal:
-					base, nRows := cache.BatchReadLocal(l, startPos, K, k, v, alk, alv)
-					AttendBatchedHeadsP(q, ctx, alk[:nRows*kvDim], alv[:nRows*kvDim], base, cache, l, startPos, K, ap, arch, useAcc64, attnPool)
-					cache.CommitBatch(l, startPos, K, k, v)
-				case cache.Quant.widened():
-					nKeys := cache.DequantGlobalLayer(l, kvDim, alk, alv)
-					AttendBatchedHeadsP(q, ctx, alk[:nKeys*kvDim], alv[:nKeys*kvDim], 0, cache, l, startPos, K, ap, arch, useAcc64, attnPool)
-				default:
-					keys, vals, rs := cache.LayerRows(l, kvDim)
-					AttendBatchedHeadsKV(q, ctx, keys, vals, nil, nil, rs, 0, cache, l, startPos, K, ap, arch, useAcc64, attnPool)
+				var aerr error
+				if gbuf, aerr = walkBatchAttention(be, ws, o.Attn, arch, lw, l, startPos, K, kvDim, qDim, reg(regX), q, k, v, ctx, alk, alv, cache, gbuf, useAcc64, attnPool); aerr != nil {
+					return nil, aerr
 				}
 			case opOutGate:
 				gRows := lw.GProj.Rows()
@@ -507,6 +483,22 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 					}
 				}
 			case opAttention:
+				if arch.NSA != nil {
+					gRows := lw.GProj.Rows()
+					gb := make([]float32, len(caches)*gRows)
+					MatmulWS(be, &ws, &lw.GProj, reg(regX), gb, len(caches))
+					for b, c := range caches {
+						kb, vb := row(k, b, kvDim), row(v, b, kvDim)
+						if c.Seams.KVRoundF16 {
+							roundF16InPlace(kb)
+							roundF16InPlace(vb)
+						}
+						c.Append(l, kb, vb)
+						pos := c.StoredRows(l, kvDim) - 1
+						AttendNSAToken(arch, l, pos, row(q, b, qDim), row(gb, b, gRows), row(ctx, b, qDim), c, nil)
+					}
+					break
+				}
 				if o.Attn.Order != attnBatchedAcc64 {
 					return nil, fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's multi-sequence walker", l, o.Attn.Order)
 				}

@@ -55,6 +55,7 @@ const (
 	// other), and Laguna's per-layer query-head count, a separate property a gate kernel does not cover.
 	FeatAttnOutputGateSoftplus ResidentFeature = "attn-output-gate-softplus" // ctx *= softplus(g_proj·h) (Laguna)
 	FeatAttnOutputGateSigmoid  ResidentFeature = "attn-output-gate-sigmoid"  // ctx *= sigmoid(g_proj·h) (Spark-X2.5)
+	FeatNSA                    ResidentFeature = "nsa"                       // Native Sparse Attention / MoBA (llama-nsa)
 	FeatPerLayerQueryHeads     ResidentFeature = "per-layer-query-heads"     // the query head count varies by layer (Laguna XS)
 	FeatShortConv              ResidentFeature = "short-conv"                // LFM2 gated short-convolution mixer replacing attention on most layers (depthwise causal conv, a per-layer rolling window of the last K-1 inputs: stateful)
 	FeatGemma4EModel           ResidentFeature = "gemma4-e-model"            // Gemma-4 E2B/E4B: per-layer embeddings (PLE, hidden_size_per_layer_input>0), cross-layer shared KV, per-layer FFN width; the Gemma 4 program walk injects PLE per layer. A backend without the PLE branch would skip it and mis-run
@@ -206,6 +207,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	// count where its config gives one.
 	add(a.Laguna != nil, FeatAttnOutputGateSoftplus)
 	add(a.AttnGate == GateSigmoid, FeatAttnOutputGateSigmoid)
+	add(a.NSA != nil, FeatNSA)
 	add(a.Laguna != nil && len(a.Laguna.HeadsPerLayer) > 0, FeatPerLayerQueryHeads)
 	// Gemma-4 E-model (E2B/E4B) shape: PLE, cross-layer shared KV and variable per-layer FFN width, all co-present. PLE alone catches every
 	// real E-model; the shared-KV and FFN disjuncts make the decline complete against a PLE-less variant.
@@ -255,6 +257,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 	for _, f := range a.ResidentFeatures() {
 		switch {
 		case f == FeatPerLayerQueryHeads:
+		case f == FeatNSA:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue
