@@ -57,7 +57,7 @@ type mambaLayer struct {
 // buildMamba returns the model's Mamba-2 geometry, or nil for a model with no Mamba layer. Granite-4.0-H declines: its
 // embedding and residual multipliers are not folded on Metal.
 func buildMamba(m residentModel) (*mambaParams, error) {
-	if _, ok := m.BackendView().Granite(); ok {
+	if g, ok := m.BackendView().Granite(); ok && g.NHeads > 0 {
 		return nil, fmt.Errorf("metal: Granite-4.0-H's embedding and residual multipliers are not folded on Metal; it runs on the CPU")
 	}
 	np, ok := m.BackendView().Nemotron()

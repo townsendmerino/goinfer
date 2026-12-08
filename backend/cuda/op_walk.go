@@ -74,7 +74,7 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 		return nil
 	}
 	checkRes := func(sub string, res *program.ResidualParams, wantTwo bool) error {
-		if res.Two != wantTwo || res.Scale != 0 {
+		if res.Two != wantTwo || (res.Scale != 0 && res.Scale != 1 && sub != "attention" && sub != "MoE") {
 			return fmt.Errorf("the %s residual has Two=%v (want %v) and scale %g", sub, res.Two, wantTwo, res.Scale)
 		}
 		return nil

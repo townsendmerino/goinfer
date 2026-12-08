@@ -150,6 +150,12 @@ func (s *buildState) admit() error {
 	mo, isMoE := bv.MoE()
 	nE, topK, moeInter, sharedInter := mo.NumExperts, mo.TopK, mo.IntermediateDim, mo.SharedIntermediateDim
 	moeSig, moeNorm, sharedUngated, moeScale := mo.RouterSigmoid, mo.NormTopKProb, mo.SharedUngated, mo.RoutedScale
+	if g, ok := bv.Granite(); ok && g.ResidMul != 0 && g.ResidMul != 1 {
+		if moeScale == 0 {
+			moeScale = 1
+		}
+		moeScale *= float64(g.ResidMul)
+	}
 	nGroup, topkGroup := mo.NGroup, mo.TopkGroup
 	// Gemma-4 enable_moe_block sets arch.MoE (so isMoE is true) but is NOT the generic MoE: it runs
 	// gemma4MoeMLP (parallel dense‖MoE + join), so it bypasses the generic-MoE admission checks below
@@ -849,6 +855,9 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		L.invF = r.up32(h.invFreq)
 		L.mscale = float32(m.BackendView().Layer(l).RopeMscale())
 	} else {
+		if g, ok := bv.Granite(); ok && g.ResidMul != 0 && g.ResidMul != 1 {
+			h.o.scale = float32(g.ResidMul)
+		}
 		L.q, L.o = r.upW(h.q), r.upW(h.o)
 		if bv.Layer(l).KVSrc() == l {
 			L.k = r.upW(h.k) // a KV-shared layer has no k_proj; v below (K=V layers have none)

@@ -21,15 +21,15 @@ kernel void gemv_wf32_a8(device const float* wf[[buffer(0)]], device const char*
 // optional +bias selection score, optional DeepSeek group-limiting, top-k, optional
 // norm_topk_prob renorm and routed_scale. Writes idx[k] (u32) + wgt[k] (f32 = un-biased
 // score). Mirrors decoder.routeExperts / groupLimit exactly (softmax sum is f32 here vs the
-// CPU's f64 — a cosmetic near-tie difference, Metal has no double). nE<=256, nGroup<=64.
+// CPU's f64 — a cosmetic near-tie difference, Metal has no double). nE<=512, nGroup<=64.
 kernel void moe_route(device const float* logits[[buffer(0)]], device const float* bias[[buffer(1)]],
     device uint* outIdx[[buffer(2)]], device float* outWgt[[buffer(3)]], constant uint& nE[[buffer(4)]],
     constant uint& k[[buffer(5)]], constant uint& sigmoid[[buffer(6)]], constant uint& norm[[buffer(7)]],
     constant float& scale[[buffer(8)]], constant uint& nGroup[[buffer(9)]], constant uint& topkGroup[[buffer(10)]],
     uint tid[[thread_position_in_grid]]) {
     if (tid != 0u) return;
-    float score[256];
-    float sel[256];
+    float score[512];
+    float sel[512];
     if (sigmoid != 0u) {
         for (uint i=0u;i<nE;i++) score[i] = 1.0f/(1.0f+exp(-logits[i]));
     } else {
@@ -84,11 +84,11 @@ kernel void route_gptoss(device const float* logits[[buffer(0)]], device const f
     constant uint& k[[buffer(5)]],
     uint tid[[thread_position_in_grid]]) {
     if (tid != 0u) return;
-    float sc[256];
+    float sc[512];
     for (uint i=0u;i<nE;i++) sc[i] = logits[i] + bias[i];
-    bool taken[256];
+    bool taken[512];
     for (uint i=0u;i<nE;i++) taken[i]=false;
-    float chosen[256];
+    float chosen[512];
     for (uint j=0u;j<k;j++) {
         int best=-1; float bv=-INFINITY;
         for (uint i=0u;i<nE;i++) if (!taken[i] && sc[i]>bv) { bv=sc[i]; best=int(i); }
@@ -133,8 +133,8 @@ kernel void moe_route_sg(device const float* logits[[buffer(0)]], device const f
     constant uint& k[[buffer(5)]], constant uint& sigmoid[[buffer(6)]], constant uint& norm[[buffer(7)]],
     constant float& scale[[buffer(8)]], constant uint& nGroup[[buffer(9)]], constant uint& topkGroup[[buffer(10)]],
     uint lane[[thread_index_in_threadgroup]]) {
-    threadgroup float score[256];
-    threadgroup float sel[256];
+    threadgroup float score[512];
+    threadgroup float sel[512];
     threadgroup float gscore[64];
     if (sigmoid != 0u) {
         for (uint i=lane;i<nE;i+=32u) score[i] = 1.0f/(1.0f+exp(-logits[i]));
@@ -185,9 +185,9 @@ kernel void route_gptoss_sg(device const float* logits[[buffer(0)]], device cons
     device uint* outIdx[[buffer(2)]], device float* outWgt[[buffer(3)]], constant uint& nE[[buffer(4)]],
     constant uint& k[[buffer(5)]],
     uint lane[[thread_index_in_threadgroup]]) {
-    threadgroup float sc[256];
-    float chosen[256];
-    bool taken[256]; // the same in every lane: best is uniform
+    threadgroup float sc[512];
+    float chosen[512];
+    bool taken[512]; // the same in every lane: best is uniform
     for (uint i=0u;i<nE;i++) taken[i]=false;
     for (uint i=lane;i<nE;i+=32u) sc[i] = logits[i] + bias[i];
     threadgroup_barrier(mem_flags::mem_threadgroup);

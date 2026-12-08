@@ -28,10 +28,10 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Gemma 4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite 4.2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
-| Granite-MoE | ✅ | CPU | CPU | CPU |
+| Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
+| Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | CPU | ✅ resident | ✅ resident |
 | LFM3 | ✅ | CPU | ✅ resident | ✅ resident |
 | Laguna | ✅ | CPU | CPU | CPU |
@@ -63,7 +63,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen4-MoE | ✅ | CPU | CPU | CPU |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Spark-X2.5 | ✅ | CPU | CPU | CPU |
+| Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
 | StarCoder / GPTBigCode | ✅ | CPU | CPU | ✅ resident |
 | StarCoder2 | ✅ | CPU | CPU | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -117,19 +117,13 @@ admission runs.
 | GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | GPT-2 | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
-| Granite-4.0-H | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Granite-4.0-H | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): cuda does not implement a residual scale (0.22) |
-| Granite-4.0-H | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): metal does not implement a residual scale (0.22) |
-| Granite-MoE | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Granite-MoE | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 5 (residual): cuda does not implement a residual scale (0.22) |
-| Granite-MoE | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 5 (residual): metal does not implement a residual scale (0.22) |
+| Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
-| Kimi K2 | Metal | router capacity: 384 experts, the kernel routes 256 |
 | LFM2.5 | WebGPU | missing: `short-conv` |
 | LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |
 | Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
-| Laguna | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Laguna | Metal | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
+| Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
+| Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
@@ -143,7 +137,6 @@ admission runs.
 | Qwen4-MoE | CUDA | layer 0: operation 0 (qwen4): cuda has no step for it |
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
-| Spark-X2.5 | CUDA, Metal | runner shape: local and global RoPE tables differ in length |
 | StarCoder / GPTBigCode | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | StarCoder / GPTBigCode | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | StarCoder2 | WebGPU | missing: `non-gated-gelu-tanh` |

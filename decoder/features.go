@@ -169,7 +169,7 @@ func (m *Model) FeaturesOutsideProgram() []ResidentFeature { return m.w.Arch.Fea
 var residentBackendMoECap = map[string]struct{ experts, groups int }{
 	"webgpu": {experts: 512, groups: 32}, // gpu/moe.go: MAXE 512, array<f32,512> score/sel / array<f32,32> gscore
 	"cuda":   {experts: 512, groups: 64}, // cuda/moe.cu: MOE_MAX_E 512 / MOE_MAX_G 64. 256→512 raised deliberately (see below)
-	"metal":  {experts: 256, groups: 64}, // metal/moe.go: float score[256]/sel[256], gscore[64]/keep[64]; guarded at build (moe.go:375-376)
+	"metal":  {experts: 512, groups: 64}, // metal/kernels/moe_msl.go: float score[512]/sel[512], gscore[64]/keep[64]
 }
 
 // ResidentBackendMoECap returns backend's declared router-kernel capacity; ok is false for a backend with no fixed-size router.

@@ -72,7 +72,7 @@ func TestSupport_metalClaimsOlmoHybridsDeltaNet(t *testing.T) {
 // a table that does not claim them.
 func metalWithoutDeltaParams() *Support {
 	c := *Metal
-	c.DeltaNegEigval, c.DeltaONormEps = false, false
+	c.DeltaNegEigval, c.DeltaONormEps, c.ResidualScale = false, false, false
 	c.FFN = maps.Clone(Metal.FFN)
 	c.FFN[FfnGated] = []ActKind{ActSiLU, ActGeluTanh}
 	return &c

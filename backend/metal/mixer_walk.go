@@ -88,9 +88,10 @@ func (r *resident) checkWalkNorm(st layerStep, n *program.NormParams, slot progr
 	return nil
 }
 
-// checkWalkResidual is why residual add res of step st is not one the walk emits, or nil: one output, unscaled.
+// checkWalkResidual is why residual add res of step st is not one the walk emits, or nil: one output, unscaled
+// (except on stepAttention and stepMoE, where Granite.ResidMul is folded into OProj scales and MoE routedScale).
 func checkWalkResidual(st layerStep, res *program.ResidualParams) error {
-	if res.Two || res.Scale != 0 {
+	if res.Two || (res.Scale != 0 && res.Scale != 1 && st != stepAttention && st != stepMoE) {
 		return fmt.Errorf("the %v step's residual add is of two outputs (%v) or scaled (%g), which the walk does not emit", st, res.Two, res.Scale)
 	}
 	return nil

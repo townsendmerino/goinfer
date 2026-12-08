@@ -507,11 +507,11 @@ func (r *cudaResident) upW(h hostW) cudaWQ {
 	w := cudaWQ{kind: h.kind, W: r.upu32(h.wpk), N: h.N, K: h.K}
 	switch h.kind {
 	case "int4":
-		w.ws16 = r.upu16(h.ws16)
+		w.ws16 = r.upu16(scaleU16(h.ws16, h.scale))
 	case "q4k":
 		// scales and minimums live inside the super-blocks
 	default:
-		w.ws = r.up32(h.ws)
+		w.ws = r.up32(scaleF32(h.ws, h.scale))
 	}
 	return w
 }
@@ -1352,6 +1352,8 @@ type hostW struct {
 	// per-expert output scale table upNativeExperts uploads.
 	native   bool
 	outScale []float32
+	// scale, when neither 0 nor 1, multiplies every weight scale at upload (used to fold Granite.ResidMul into OProj).
+	scale float32
 }
 
 // packWeight quantizes/repacks a projection into the resident device layout, or errors
