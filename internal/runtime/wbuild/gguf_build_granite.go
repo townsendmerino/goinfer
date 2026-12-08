@@ -116,15 +116,16 @@ func (b *ggufBuild) loadGranite(gp *archparts.GraniteParams) (*darch.Weights, er
 		for ei := range arch.MoE.NumExperts {
 			l.Experts[ei] = archparts.ExpertWeights{Gate: gate[ei], Up: up[ei], Down: down[ei]}
 		}
-		sInter := arch.MoE.SharedIntermediateDim
-		if l.SharedExpert.Gate, e = mat(p+"ffn_gate_shexp.weight", sInter, hidden); e != nil {
-			return e
-		}
-		if l.SharedExpert.Up, e = mat(p+"ffn_up_shexp.weight", sInter, hidden); e != nil {
-			return e
-		}
-		if l.SharedExpert.Down, e = mat(p+"ffn_down_shexp.weight", hidden, sInter); e != nil {
-			return e
+		if sInter := arch.MoE.SharedIntermediateDim; sInter > 0 {
+			if l.SharedExpert.Gate, e = mat(p+"ffn_gate_shexp.weight", sInter, hidden); e != nil {
+				return e
+			}
+			if l.SharedExpert.Up, e = mat(p+"ffn_up_shexp.weight", sInter, hidden); e != nil {
+				return e
+			}
+			if l.SharedExpert.Down, e = mat(p+"ffn_down_shexp.weight", hidden, sInter); e != nil {
+				return e
+			}
 		}
 		return nil
 	}

@@ -399,7 +399,7 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	if err = embMat(&w.Embed, "token_embd.weight", cfg.VocabSize, hidden); err != nil {
 		return nil, err
 	}
-	if w.FinalNorm, err = vnorm("output_norm.weight", hidden); err != nil {
+	if err = loadFinalNormGGUF(g, arch, hidden, w, vnorm, vec); err != nil {
 		return nil, err
 	}
 	// Separate output head when present; else tied to the embedding.
@@ -436,6 +436,24 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 	return b.load()
 }
 
+func loadFinalNormGGUF(g *gguf.GGUFFile, arch *darch.Architecture, hidden int, w *darch.Weights, vnorm, vec func(string, int) ([]float32, error)) error {
+	var err error
+	if arch.Name == "olmo" && !g.Has("output_norm.weight") {
+		w.FinalNorm = make([]float32, hidden)
+		for j := range hidden {
+			w.FinalNorm[j] = 1
+		}
+	} else if w.FinalNorm, err = vnorm("output_norm.weight", hidden); err != nil {
+		return err
+	}
+	if arch.Norm == darch.NormLayer && g.Has("output_norm.bias") {
+		if w.FinalNormBias, err = vec("output_norm.bias", hidden); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // releaseTensor drops a converted tensor's pages, and its `.scale` companion's (either name, scaleNames), from the mapping (GGUFFile.ReleaseTensors),
 // so a build does not hold the whole source resident beside the weights built from it. Every builder that reads a tensor
 // releases it (TestWbuild_everyTensorReadReleases); the fit guard prices the source on that basis (ggufInFlightSourceBytes).
@@ -454,7 +472,7 @@ func releaseTensor(g *gguf.GGUFFile, name string) {
 // and the output is fluent-looking garbage, not NaN. Unknown archs default to NEOX (no permute), the common modern case.
 func GGUFQKPermuted(archName string) bool {
 	switch archName {
-	case "llama", "granite":
+	case "llama", "granite", "granitemoe", "arcee", "olmo":
 		return true
 	default:
 		return false

@@ -79,6 +79,17 @@ var ggufRegistry = map[string]ggufConfigAdapter{
 	"llama4":         ggufLlama4Config,
 	"gpt-oss":        ggufGptOssConfig,
 	"inkling2_loop":  func(g *gguf.GGUFFile) (*Config, error) { return ggufInkling2Config(g, "inkling2_loop") },
+	"glm4":           ggufGlm4Config,
+	"olmo2":          ggufOlmo2Config,
+	"exaone4":        ggufExaone4Config,
+	"starcoder2":     ggufStarcoder2Config,
+	"granitemoe":     ggufGraniteMoeConfig,
+	"arcee":          ggufArceeConfig,
+	"seed_oss":       ggufSeedOssConfig,
+	"ernie4_5":       ggufErnie45Config,
+	"stablelm":       ggufStablelmConfig,
+	"olmo":           ggufOlmoConfig,
+	"hunyuan-dense":  ggufHunyuanDenseConfig,
 }
 
 func knownGGUFArchitectures() string {

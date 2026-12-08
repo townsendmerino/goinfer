@@ -301,7 +301,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "ReLU² (non-gated)",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -373,7 +373,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -397,7 +397,7 @@
     "norm": "RMSNorm, post-only",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -446,7 +446,7 @@
     "norm": "RMSNorm, sandwich",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -707,7 +707,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1027,7 +1027,7 @@
     "norm": "LayerNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1051,7 +1051,7 @@
     "norm": "RMSNorm, post-only",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1381,7 +1381,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1453,7 +1453,7 @@
     "norm": "LayerNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1501,7 +1501,7 @@
     "norm": "LayerNorm, pre-norm",
     "activation": "GELU-tanh (non-gated)",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1621,7 +1621,7 @@
     "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
