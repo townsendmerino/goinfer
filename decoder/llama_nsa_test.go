@@ -1,10 +1,13 @@
 package decoder
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -21,16 +24,44 @@ func TestLlamaNSATiny_textParity(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	var g struct {
-		PromptIDs       []int     `json:"prompt_ids"`
-		Argmax          int       `json:"argmax"`
-		LastLogits      []float64 `json:"last_logits"`
-		NNew            int       `json:"n_new"`
-		ContinuationIDs []int     `json:"continuation_ids"`
+		Config          json.RawMessage `json:"config"`
+		PromptIDs       []int           `json:"prompt_ids"`
+		Argmax          int             `json:"argmax"`
+		LastLogits      []float64       `json:"last_logits"`
+		NNew            int             `json:"n_new"`
+		ContinuationIDs []int           `json:"continuation_ids"`
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatalf("parse golden: %v", err)
 	}
-	m, err := Load("testdata/llama-nsa-tiny", Options{Quant: "f32"})
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), g.Config, 0o600); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+	gzf, err := os.Open("testdata/llama_nsa_tiny.safetensors.gz")
+	if err != nil {
+		t.Fatalf("open weights gz: %v", err)
+	}
+	defer gzf.Close()
+	gr, err := gzip.NewReader(gzf)
+	if err != nil {
+		t.Fatalf("gzip reader: %v", err)
+	}
+	defer gr.Close()
+	out, err := os.Create(filepath.Join(dir, "model.safetensors"))
+	if err != nil {
+		t.Fatalf("create model.safetensors: %v", err)
+	}
+	if _, err := io.Copy(out, gr); err != nil {
+		_ = out.Close()
+		t.Fatalf("decompress weights: %v", err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatalf("close model.safetensors: %v", err)
+	}
+
+	m, err := Load(dir, Options{Quant: "f32"})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
