@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -929,4 +930,169 @@ func TestKVPages_prefillAndUploadStopTheExecutor(t *testing.T) {
 	if r.execReq != nil {
 		t.Error("an upload pass of 76 rows, after pipelined positions 70 to 74, did not stop the executor first")
 	}
+}
+
+func TestKVSnap_MetalRoundTripAndDiskSpill(t *testing.T) {
+	// 1. Direct SnapshotKV -> Marshal -> Unmarshal -> RestoreKV bit-identicality (f16 and i8 KV).
+	for _, i8 := range []bool{false, true} {
+		name := "f16"
+		if i8 {
+			name = "i8"
+		}
+		t.Run("direct/"+name, func(t *testing.T) {
+			a, r := kv2Resident(t, i8)
+			const pre, suf = 128, 12
+			preamble := kv2Embs(r, pre, 77)
+			suffix := kv2Embs(r, suf, 88)
+			other := kv2Embs(r, pre, 99)
+
+			if err := r.useKVSlot(0); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.PrefillLast(context.Background(), preamble, 0); err != nil {
+				t.Fatal(err)
+			}
+			wantKV := kv2Slot(t, r, 0, pre)
+			wantLogits, err := a.PrefillLast(context.Background(), suffix, pre)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLogits = slices.Clone(wantLogits)
+
+			snap, err := a.SnapshotKV(0, pre)
+			if err != nil {
+				t.Fatalf("SnapshotKV: %v", err)
+			}
+			if snap.Rows() != pre || snap.Bytes() != a.KVSnapshotBytes(pre) {
+				t.Fatalf("snap rows=%d bytes=%d, want %d / %d", snap.Rows(), snap.Bytes(), pre, a.KVSnapshotBytes(pre))
+			}
+
+			var wire bytes.Buffer
+			if err := a.MarshalKVSnapshot(snap, &wire); err != nil {
+				t.Fatalf("MarshalKVSnapshot: %v", err)
+			}
+			snap.Release()
+
+			rebuilt, err := a.UnmarshalKVSnapshot(&wire)
+			if err != nil {
+				t.Fatalf("UnmarshalKVSnapshot: %v", err)
+			}
+			defer rebuilt.Release()
+
+			// Overwrite slot 0 with a different prompt so restore must actually repopulate KV.
+			if _, err := a.PrefillLast(context.Background(), other, 0); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.RestoreKV(rebuilt, 0, pre); err != nil {
+				t.Fatalf("RestoreKV: %v", err)
+			}
+			if b, p := kv2RowsEqual(kv2Slot(t, r, 0, pre), wantKV, kv2RowBytes(r), 0, pre); b >= 0 {
+				t.Fatalf("restored KV differs from original at buffer %d row %d", b, p)
+			}
+			gotLogits, err := a.PrefillLast(context.Background(), suffix, pre)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range wantLogits {
+				if math.Float32bits(wantLogits[i]) != math.Float32bits(gotLogits[i]) {
+					t.Fatalf("logit %d differs after snapshot restore: got %g want %g", i, gotLogits[i], wantLogits[i])
+				}
+			}
+		})
+	}
+
+	// 2. End-to-end decoder.Load with KVHostBytes + KVDiskBytes + KVDiskDir on 1-slot Metal.
+	t.Run("e2e/disk_spill_and_promote", func(t *testing.T) {
+		const (
+			fx        = "../../testdata/llama-attnfa-tiny"
+			promptLen = 2112
+			prefixLen = 2048
+		)
+		mkPrompt := func(seed int) []int {
+			p := make([]int, promptLen)
+			for i := range p {
+				p[i] = 10 + (seed*97+i*31)%200
+			}
+			return p
+		}
+		promptA := mkPrompt(1)
+		promptB := mkPrompt(2)
+		promptA2 := append(slices.Clone(promptA[:prefixLen]), mkPrompt(3)[:40]...)
+
+		runGreedy := func(m *decoder.Model, prompt []int, n int) []int {
+			t.Helper()
+			ch, gen := m.Generate(context.Background(), prompt, n, decoder.SamplingParams{Temperature: 0})
+			var toks []int
+			for tok := range ch {
+				toks = append(toks, tok)
+			}
+			if err := gen.Err(); err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+			return toks
+		}
+
+		// Reference: cold run of promptA2 with snapshots disabled.
+		refM, err := decoder.Load(fx, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+		})
+		if err != nil {
+			t.Fatalf("load ref: %v", err)
+		}
+		defer refM.Close()
+		wantToks := runGreedy(refM, promptA2, 4)
+
+		// Measure one snapshot size so KVHostBytes holds 1 snapshot and spills the 2nd.
+		probeM, err := decoder.Load(fx, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+			KVHostBytes:     1 << 28,
+		})
+		if err != nil {
+			t.Fatalf("load probe: %v", err)
+		}
+		runGreedy(probeM, promptA, 1)
+		probeSt, ok := probeM.KVSnapshotStats()
+		probeM.Close()
+		if !ok || probeSt.Used <= 0 {
+			t.Fatalf("probe snapshot not taken: ok=%v stats=%+v", ok, probeSt)
+		}
+		oneSnap := probeSt.Used
+
+		// Run with host budget = 1.5 * oneSnap and disk budget = 64 MiB.
+		m, err := decoder.Load(fx, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+			KVHostBytes:     oneSnap + oneSnap/2,
+			KVDiskBytes:     64 << 20,
+			KVDiskDir:       t.TempDir(),
+		})
+		if err != nil {
+			t.Fatalf("load spill: %v", err)
+		}
+		defer m.Close()
+
+		runGreedy(m, promptA, 1)
+		runGreedy(m, promptB, 1)
+		stMid, _ := m.KVSnapshotStats()
+		if stMid.Spilled < 1 || stMid.DiskHeld < 1 {
+			t.Fatalf("expected promptA snapshot to spill to disk after promptB: stats=%+v", stMid)
+		}
+
+		gotToks := runGreedy(m, promptA2, 4)
+		stEnd, _ := m.KVSnapshotStats()
+		if stEnd.DiskPromoted < 1 || stEnd.Restored < 1 {
+			t.Fatalf("expected promptA snapshot to promote from disk and restore: stats=%+v", stEnd)
+		}
+		if !slices.Equal(gotToks, wantToks) {
+			t.Fatalf("tokens after disk-promoted restore = %v, want %v", gotToks, wantToks)
+		}
+	})
 }

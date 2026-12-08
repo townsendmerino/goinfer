@@ -130,6 +130,16 @@ func (s metalKVSub) KVCopierAvailable() bool             { return true }
 func (s metalKVSub) CopyKV(src, dst, start, end int) error {
 	return s.a.CopyKV(src, dst, start, end)
 }
+func (s metalKVSub) KVSnapshotterAvailable() bool { return true }
+func (s metalKVSub) SnapshotKV(slot, end int) (dresident.KVSnapshot, error) {
+	return s.a.SnapshotKV(slot, end)
+}
+func (s metalKVSub) RestoreKV(snap dresident.KVSnapshot, slot, end int) error {
+	return s.a.RestoreKV(snap, slot, end)
+}
+func (s metalKVSub) KVSnapshotBytes(end int) int64     { return s.a.KVSnapshotBytes(end) }
+func (s metalKVSub) KVSnapshotRollback() int           { return s.a.KVSnapshotRollback() }
+func (s metalKVSub) KVSnapshotRecurrent() bool         { return s.a.KVSnapshotRecurrent() }
 func (s metalKVSub) RecurrentCheckpointBytes() int64   { return s.a.RecurrentCheckpointBytes() }
 func (s metalKVSub) SaveRecurrentCheckpoint() error    { return s.a.SaveRecurrentCheckpoint() }
 func (s metalKVSub) RestoreRecurrentCheckpoint() error { return s.a.RestoreRecurrentCheckpoint() }
