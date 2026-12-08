@@ -15,7 +15,7 @@
   "status": "experimental",
   "validated_at": "be40af4e3",
   "date": "2026-12-07",
-  "reference": "transformers 5.16.1 float32 (allenai/olmicro-275m-base modeling_olmicro.py, tiny random)",
+  "reference": "refforward v0.24.0 f64, anchored to the float32 golden from allenai/olmicro-275m-base modeling_olmicro.py (transformers 5.16.1) and compared in float64 with a run of that code (OlmicroForCausalLM, tiny random)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

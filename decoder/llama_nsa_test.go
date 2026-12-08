@@ -15,28 +15,36 @@ import (
 )
 
 // TestLlamaNSATiny_textParity verifies the llama-nsa CPU forward (mean-pooled block compression,
-// top-K block selection, sliding-window branch, and 3-way sigmoid gating) against the independent
-// float64 PyTorch reference golden (decoder/testdata/llama_nsa_tiny_text_golden.json) on both
-// sequential single-token and batched-prefill paths, plus a 6-token greedy continuation.
+// top-K block selection, sliding-window branch, and 3-way sigmoid gating) against refforward's float64
+// golden (decoder/testdata/llama_nsa_tiny_text_golden.json, generated in refforward_goldens_test.go) on both
+// sequential single-token and batched-prefill paths, plus a 6-token greedy continuation. refforward's
+// implementation follows fla-org/native-sparse-attention's ops/naive.py and was compared in float64 with a
+// run of it; the released Triton kernel was not run (refforward's docs/anchors.md, "C14 llama-nsa"). The
+// checkpoint is two committed files, testdata/llama_nsa_tiny_config.json and
+// testdata/llama_nsa_tiny.safetensors.gz, unpacked here into a temporary directory; the golden's generator
+// unpacks the same two.
 func TestLlamaNSATiny_textParity(t *testing.T) {
 	raw, err := os.ReadFile("testdata/llama_nsa_tiny_text_golden.json")
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	var g struct {
-		Config          json.RawMessage `json:"config"`
-		PromptIDs       []int           `json:"prompt_ids"`
-		Argmax          int             `json:"argmax"`
-		LastLogits      []float64       `json:"last_logits"`
-		NNew            int             `json:"n_new"`
-		ContinuationIDs []int           `json:"continuation_ids"`
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float64 `json:"last_logits"`
+		NNew            int       `json:"n_new"`
+		ContinuationIDs []int     `json:"continuation_ids"`
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatalf("parse golden: %v", err)
 	}
 
+	cfg, err := os.ReadFile("testdata/llama_nsa_tiny_config.json")
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), g.Config, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), cfg, 0o600); err != nil {
 		t.Fatalf("write config.json: %v", err)
 	}
 	gzf, err := os.Open("testdata/llama_nsa_tiny.safetensors.gz")

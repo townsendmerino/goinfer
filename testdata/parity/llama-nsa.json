@@ -14,7 +14,7 @@
   "status": "experimental",
   "validated_at": null,
   "date": "2026-12-07",
-  "reference": "PyTorch float64 (fla-org/native-sparse-attention naive.py, decoder/testdata/llama-nsa-tiny)",
+  "reference": "refforward v0.24.0 f64, anchored to the previous committed float64 golden (4e-15) and compared in float64 with a run of fla-org/native-sparse-attention ops/naive.py inside the zen-E/NSA-1B model class (LlamaNSAForCausalLM, tiny random); the released Triton kernel was not run",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

@@ -17,25 +17,21 @@ var directReferenceFamilies = []string{
 	"gpt-oss",
 	"gpt2",
 	"inkling2_loop",
-	"lfm3",
-	"llama-nsa",
 	"llama4_text",
 	"mellum",
 	"mixtral",
-	"olmicro",
 	"qwen2",
 	"qwen2_5_vl",
 	"qwen3",
 	"qwen3_5_moe",
 	"qwen3_asr",
 	"qwen3_next",
-	"qwen4_moe",
 	"voxtral",
 }
 
 // directReferenceCeiling is the most entries directReferenceFamilies may hold. It only goes down, with the list; raising
 // it is the maintainer's decision.
-const directReferenceCeiling = 19
+const directReferenceCeiling = 15
 
 // referenceProblems returns one line for each way refs (family to its record's `reference`) and the direct list disagree
 // with the rule that a parity reference names refforward: a family off the list whose reference does not, and a listed
