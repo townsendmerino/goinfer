@@ -72,6 +72,8 @@ const (
 	// per-head kernel with its grid collapsed to one whole-vector Q block and one K block is valid only for MHA (nH==nKV) and must decline
 	// otherwise.
 	FeatQKNormWhole ResidentFeature = "qk-norm-whole"
+	// FeatQKNormPostRoPE is per-head QK-norm applied AFTER RoPE (Hunyuan-V1-Dense).
+	FeatQKNormPostRoPE ResidentFeature = "qk-norm-post-rope"
 	// FeatKDA is Kimi Delta Attention's linear-attention mixer: a delta-rule recurrence like Gated DeltaNet (FeatDeltaNet) but with a
 	// per-channel decay (one value per row of the state matrix) where Gated DeltaNet's is one scalar per head. A different recurrence, so its
 	// own feature, not a FeatDeltaNet variant.
@@ -150,6 +152,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.NormPlacement == NormSandwich4, FeatSandwichNorm)
 	add(a.NormPlacement == NormPostOnly, FeatPostOnlyNorm)
 	add(a.QKNormWhole, FeatQKNormWhole)
+	add(a.QKNorm && a.QKNormPostRoPE, FeatQKNormPostRoPE)
 	add(a.NormPlacement == NormParallel, FeatParallelBlock)
 	// Per-layer NoPE (Cohere2 global layers skip RoPE). A backend that ropes every layer would corrupt the NoPE layers, so it is a distinct
 	// implemented-or-decline capability, not FeatPerLayerRoPE (differing rope tables).

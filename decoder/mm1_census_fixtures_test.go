@@ -90,6 +90,7 @@ var censusFixtures = []string{
 	"testdata/gptoss_tiny.gguf",
 	"testdata/granitemoe-tiny",
 	"testdata/helium-tiny",
+	"testdata/hunyuan-dense-tiny",
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	"testdata/internlm2-tiny",
 	"testdata/internlm3-tiny",
@@ -98,6 +99,7 @@ var censusFixtures = []string{
 	"testdata/laguna-xs21-tiny",
 	"testdata/lfm3-tiny",
 	"testdata/olmicro-tiny",
+	"testdata/olmo-tiny",
 	"testdata/olmo2-tiny",
 	"testdata/qwen1-tiny",
 	"testdata/qwen3_5-tiny",
@@ -106,6 +108,7 @@ var censusFixtures = []string{
 	"testdata/qwen4-moe-tiny",
 	"testdata/seed-oss-tiny",
 	"testdata/spark2-5-tiny",
+	"testdata/stablelm-tiny",
 	"testdata/starcoder2-tiny",
 }
 

@@ -242,6 +242,13 @@ testdata/nemotron-tiny int4/ssm
 testdata/nemotron3nano-tiny int4
 testdata/nemotron3nano-tiny int4/slots2
 testdata/nemotron3nano-tiny int4/ssm
+testdata/olmo-tiny f32
+testdata/olmo-tiny int4
+testdata/olmo-tiny int4/kv-f16
+testdata/olmo-tiny int4/kvprecision-i8
+testdata/olmo-tiny int4/slots2
+testdata/olmo-tiny int4/ssm
+testdata/olmo-tiny int8int8
 testdata/olmo2-tiny f32
 testdata/olmo2-tiny int4
 testdata/olmo2-tiny int4/kv-f16

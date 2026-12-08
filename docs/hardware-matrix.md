@@ -32,6 +32,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
 | Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Hunyuan-V1 Dense | ✅ | CPU | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -47,6 +48,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmicro | ✅ | CPU | ✅ resident | ✅ resident |
 | Olmo 2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -68,6 +70,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
+| StableLM-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | StarCoder / GPTBigCode | ✅ | CPU | ✅ resident | ✅ resident |
 | StarCoder2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -121,6 +124,7 @@ admission runs.
 | GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
+| Hunyuan-V1 Dense | WebGPU | missing: `qk-norm-post-rope` |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | LFM2.5 | WebGPU | missing: `short-conv` |
 | LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |

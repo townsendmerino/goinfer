@@ -40,18 +40,21 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// plain RoPE at the same theta, genuinely different local/global tables. `Olmo3RotaryEmbedding.forward` in the pinned
 	// transformers takes an explicit layer_type argument and returns different (cos, sin) per call, so a single shared table
 	// cannot be what runs. See registry.go's olmo3Architecture comment for the full account.
-	"olmo2":       {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
-	"olmo3":       {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
-	"exaone4":     {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
-	"glm4":        {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
-	"starcoder2":  {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
-	"granitemoe":  {darch.FeatLogitScale, darch.FeatMoE},
-	"arcee":       {darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2},
-	"seed_oss":    {},
-	"ernie4_5":    {darch.FeatPairwiseRoPE},
-	"helium":      {darch.FeatPairwiseRoPE},
-	"gpt_bigcode": {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
-	"qwen":        {},
+	"olmo2":            {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmo3":            {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
+	"exaone4":          {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
+	"glm4":             {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
+	"starcoder2":       {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
+	"granitemoe":       {darch.FeatLogitScale, darch.FeatMoE},
+	"arcee":            {darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2},
+	"seed_oss":         {},
+	"ernie4_5":         {darch.FeatPairwiseRoPE},
+	"helium":           {darch.FeatPairwiseRoPE},
+	"stablelm":         {darch.FeatLayerNorm, darch.FeatPartialRotary},
+	"olmo":             {darch.FeatLayerNorm},
+	"hunyuan_v1_dense": {darch.FeatQKNorm, darch.FeatQKNormPostRoPE},
+	"gpt_bigcode":      {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
+	"qwen":             {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
@@ -277,22 +280,25 @@ var admissionGolden = map[string][]string{
 	// two beyond already-declared features; olmo_hybrid's FeatDeltaNet+FeatNoPE are also declared on webgpu.
 	// Its full-attention layer uses a plain q projection, not qwen3.5's double-width q-gate
 	// (Architecture.qwen35.AttnGate).
-	"olmo2":         {"cuda", "metal", "webgpu"},
-	"olmo3":         {"cuda", "metal", "webgpu"},
-	"exaone4":       {"cuda", "metal", "webgpu"},
-	"glm4":          {"cuda", "metal", "webgpu"},
-	"starcoder2":    {"cuda", "metal"},           // CUDA & Metal implement LayerNorm bias, OutBias, and non-gated GELU-tanh; webgpu lacks them
-	"granitemoe":    {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
-	"arcee":         {"cuda", "metal", "webgpu"},
-	"seed_oss":      {"cuda", "metal", "webgpu"},
-	"ernie4_5":      {"cuda", "metal", "webgpu"},
-	"helium":        {"cuda", "metal", "webgpu"},
-	"gpt_bigcode":   {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
-	"qwen":          {"cuda", "metal", "webgpu"},
-	"aion_instruct": {"cuda", "metal", "webgpu"},
-	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
-	"internlm2":     {"cuda", "metal", "webgpu"},
-	"internlm3":     {"cuda", "metal", "webgpu"},
+	"olmo2":            {"cuda", "metal", "webgpu"},
+	"olmo3":            {"cuda", "metal", "webgpu"},
+	"exaone4":          {"cuda", "metal", "webgpu"},
+	"glm4":             {"cuda", "metal", "webgpu"},
+	"starcoder2":       {"cuda", "metal"},           // CUDA & Metal implement LayerNorm bias, OutBias, and non-gated GELU-tanh; webgpu lacks them
+	"granitemoe":       {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
+	"arcee":            {"cuda", "metal", "webgpu"},
+	"seed_oss":         {"cuda", "metal", "webgpu"},
+	"ernie4_5":         {"cuda", "metal", "webgpu"},
+	"helium":           {"cuda", "metal", "webgpu"},
+	"stablelm":         {"cuda", "metal", "webgpu"},
+	"olmo":             {"cuda", "metal", "webgpu"},
+	"hunyuan_v1_dense": {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"gpt_bigcode":      {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
+	"qwen":             {"cuda", "metal", "webgpu"},
+	"aion_instruct":    {"cuda", "metal", "webgpu"},
+	"olmo_hybrid":      {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
+	"internlm2":        {"cuda", "metal", "webgpu"},
+	"internlm3":        {"cuda", "metal", "webgpu"},
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},

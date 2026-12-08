@@ -30,21 +30,22 @@ const (
 
 // AttentionWalk is the structured parameter and topology view of one SublayerAttention span, decoded from its []Op.
 type AttentionWalk struct {
-	InputForm     NormForm
-	InputNorm     NormParams
-	CoreKind      OpKind
-	QKNorm        bool
-	QKNormParams  QKNormParams
-	G4VNorm       bool
-	Gated         bool
-	OutGate       bool
-	OutGateParams OutGateParams
-	Rope          bool
-	AttnTemp      bool
-	OutBias       bool
-	OutMode       SublayerOutMode
-	PostNorm      NormParams
-	Residual      ResidualParams
+	InputForm      NormForm
+	InputNorm      NormParams
+	CoreKind       OpKind
+	QKNorm         bool
+	QKNormPostRoPE bool
+	QKNormParams   QKNormParams
+	G4VNorm        bool
+	Gated          bool
+	OutGate        bool
+	OutGateParams  OutGateParams
+	Rope           bool
+	AttnTemp       bool
+	OutBias        bool
+	OutMode        SublayerOutMode
+	PostNorm       NormParams
+	Residual       ResidualParams
 }
 
 // FFNWalk is the structured parameter and topology view of one FFN sublayer span (SublayerDenseFFN,
@@ -92,6 +93,9 @@ func DecodeAttentionSublayer(ops []Op, parallel bool) (AttentionWalk, error) {
 		case OpProjQKV:
 		case OpQKNorm:
 			w.QKNorm = true
+			if w.Rope {
+				w.QKNormPostRoPE = true
+			}
 			w.QKNormParams = o.QKNorm
 		case OpRope:
 			w.Rope = true

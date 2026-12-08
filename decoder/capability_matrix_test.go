@@ -248,6 +248,23 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-8, RoPEGlobalBase: 100000,
 			HiddenAct: "silu",
 		}
+	case "stablelm":
+		return &Config{
+			ModelType: "stablelm", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, LayerNormEpsilon: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu", PartialRotaryFactor: 0.5, AttentionBias: true,
+		}
+	case "olmo":
+		return &Config{
+			ModelType: "olmo", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 4, IntermediateDim: 32, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "hunyuan_v1_dense":
+		return &Config{
+			ModelType: "hunyuan_v1_dense", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -707,6 +724,9 @@ var familyDocs = map[string]familyDoc{
 	"seed_oss":            {"Seed-OSS", "ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP", "safetensors", "text"},
 	"ernie4_5":            {"ERNIE 4.5", "Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP", "safetensors", "text"},
 	"helium":              {"Helium 1", "Kyutai Helium-1 (2B): RMSNorm (1e-8), GQA, pairwise RoPE, SwiGLU MLP", "safetensors", "text"},
+	"stablelm":            {"StableLM-2", "Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP", "safetensors", "text"},
+	"olmo":                {"OLMo 1", "Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP", "safetensors", "text"},
+	"hunyuan_v1_dense":    {"Hunyuan-V1 Dense", "Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP", "safetensors", "text"},
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
@@ -814,6 +834,9 @@ var siteDocs = map[string]siteDoc{
 	"seed_oss":         {"ByteDance's Seed-OSS dense models (36B).", []string{"chat"}},
 	"ernie4_5":         {"Baidu's ERNIE 4.5 dense models (0.3B).", []string{"chat"}},
 	"helium":           {"Kyutai's Helium-1 dense models (2B).", []string{"chat"}},
+	"stablelm":         {"Stability AI's StableLM-2 dense models (1.6B and 12B).", []string{"chat"}},
+	"olmo":             {"Ai2's OLMo 1 open dense models (1B and 7B).", []string{"chat"}},
+	"hunyuan_v1_dense": {"Tencent's Hunyuan-V1 dense models (0.5B through 7B).", []string{"chat"}},
 	"aion_instruct":    {"Microsoft's Aion 1.0 Instruct, 2.3B.", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
