@@ -155,10 +155,15 @@ func TestHistory_bothClientShapesRenderTheReasoning(t *testing.T) {
 		t.Errorf("a reminder beside the tool_result made the history rule treat it as a new query and drop the reasoning:\n%s", p[max(0, len(p)-500):])
 	}
 
-	// Before the last REAL query the reasoning is dropped (the template's own rule), however it arrived.
+	// Prefix stability across a new user query (G10): Qwen3 retains the prior turn's reasoning so
+	// appending a new user question leaves the earlier prefix byte-identical for KV cache reuse.
 	next := append(slices.Clone(anTurns), chat.Turn{Role: "assistant", Content: "It is 18C."}, chat.Turn{Role: "user", Content: "And Rome?"})
-	if p := tm.RenderTools("", next, tools); strings.Contains(p, "need the weather") {
-		t.Errorf("reasoning from a finished loop must not be replayed once a new user query arrives:\n%s", p[max(0, len(p)-500):])
+	nextPrompt := tm.RenderTools("", next, tools)
+	if !strings.Contains(nextPrompt, "need the weather") {
+		t.Errorf("reasoning from turn 1 must be retained across a new user query for KV prefix reuse:\n%s", nextPrompt[max(0, len(nextPrompt)-500):])
+	}
+	if genIdx := strings.LastIndex(anPrompt, "<|im_start|>assistant\n"); !strings.HasPrefix(nextPrompt, anPrompt[:genIdx]) {
+		t.Errorf("appending a new user query mutated the earlier prefix")
 	}
 
 	// -thinking asis is the pre-thinking bytes: the reasoning is ignored there.
