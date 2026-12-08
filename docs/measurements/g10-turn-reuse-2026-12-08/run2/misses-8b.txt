@@ -1,0 +1,4 @@
+reuse-8b-B-off.jsonl conv 0 request 4: reused 302 of 302+26; previous reply '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Lisbon"}}\n</tool_call>'; spelled as text: <tool_call>, </tool_call>
+reuse-8b-B-off.jsonl conv 3 request 5: reused 349 of 349+25; previous reply '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Madrid"}}\n</tool_call>'; spelled as text: <tool_call>, </tool_call>
+reuse-8b-B-on.jsonl conv 0 request 3: reused 373 of 373+25; previous reply '<think>\n</think>\n\nThe current temperature in Lisbon is 33°C, and in Helsinki, it is 2°C.'
+3 misses, 2 after a reply that spelled a special token out as text

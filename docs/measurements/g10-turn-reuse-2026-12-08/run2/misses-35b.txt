@@ -1,0 +1,2 @@
+reuse-35b-B-on.jsonl conv 3 request 5: reused 529 of 529+24; previous reply '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Prague"}}\n</tool_call>'; spelled as text: <tool_call>
+1 misses, 1 after a reply that spelled a special token out as text

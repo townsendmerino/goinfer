@@ -29,4 +29,31 @@ An earlier attempt the same morning, against the template rule only, is void: it
 
 ## Result
 
-(filled in after the run)
+Run 1 (`run1/`, 11:51–12:12 PST, branch at `c78e631e`, `main` at `e2821a0f`, template rule at `11af829ab`) measured all three
+arms. Its 8B thinking-on rows showed Qwen3's thinking-on prompt leaves the block to the model, which sometimes writes none, so
+the branch now renders a Qwen3 thinking-on history turn with a block only when it has reasoning (`HistQwen3Think`). Run 2
+(`run2/`, 12:26–12:30 PST, branch at `9880ae64`) re-measured the branch with `-log-token-ids`, and `explain.py` reads each miss
+from the generated ids. Qwen3.5's rule did not change between the runs, so run 1's 35B rows and answer check stand.
+
+**Reuse.** Requests whose reused tokens equal the previous request's prompt plus reply, exactly:
+
+| model | thinking | `main` (#1667), run 1: in a turn | new question | branch, run 2: in a turn | new question |
+|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B | off | 0/18 (short 197–422) | 0/8 (short 271–387) | **20/20** | **8/8** |
+| Qwen3.6-35B-A3B | on | 5/17 (short 197–661) | 8/8 | 17/18 (short 24) | 8/8 |
+| Qwen3-8B, `--kv i8` | off | 0/21 (short 23–30) | 0/8 (short 6–31) | 21/23 (short 25, 26) | **8/8** |
+| Qwen3-8B, `--kv i8` | on | 17/17 | 7/8 (short 25) | 17/17 | 7/8 (short 25) |
+
+The answer check's branch arm adds 149/149 in a turn and 60/60 at a new question on the 35B with thinking off.
+
+Every branch miss is the model's output, not the rendering (`run2/misses-*.txt`):
+- Three (two 8B thinking off, one 35B thinking on): the model spelled `<tool_call>` out as plain-text tokens (`<`, `tool`,
+  `_call`, `>`) instead of the special token. The text is the same; the history re-encodes it to the special id, so the next
+  request reuses the prompt and re-prefills that one reply. Only carrying the generated ids back avoids it.
+- One (8B thinking on): Qwen3 wrote `<think>\n</think>\n\n`, an empty block with one newline. With no reasoning returned, that is
+  indistinguishable from a reply with no block, which is the more common case under Qwen3's thinking-on prompt.
+
+**Answers** (run 1, 35B, thinking off): template rule 53/60 correct, branch 55/60; malformed calls 0 and 0. Turn 1 matched in
+30 of 30 pairs (the determinism check). Discordant pairs: turn 2 none; turn 3 the template right and the branch wrong 2, the
+other way 4. The branch is above T − 2, so it is kept. At each new question the template rule reused 0 of 20,498 tokens and the
+branch 21,126 of 21,126.

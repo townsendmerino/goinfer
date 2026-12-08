@@ -1,0 +1,20 @@
+2026-12-08 12:26:15 PST start: B 9880ae64f
+  decode path: cuda-resident (int4)
+12:26:29 think=off conv 1/4 ok2=True ok3=False turn2 first: prompt 302 reused 272 elapsed 3s eta 10s
+12:26:32 think=off conv 2/4 ok2=False ok3=True turn2 first: prompt 352 reused 320 elapsed 6s eta 6s
+12:26:35 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 298 reused 272 elapsed 9s eta 3s
+12:26:38 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 349 reused 319 elapsed 13s eta 0s
+12:27:07 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 420 reused 373 elapsed 28s eta 85s
+12:27:19 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 699 reused 671 elapsed 41s eta 41s
+12:27:30 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 497 reused 475 elapsed 52s eta 17s
+12:27:45 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 648 reused 622 elapsed 66s eta 0s
+  decode path: cuda-resident (int4)
+12:28:14 think=off conv 1/4 ok2=True ok3=True turn2 first: prompt 309 reused 279 elapsed 9s eta 26s
+12:28:25 think=off conv 2/4 ok2=True ok3=True turn2 first: prompt 364 reused 332 elapsed 20s eta 20s
+12:28:35 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 305 reused 279 elapsed 30s eta 10s
+12:28:45 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 368 reused 338 elapsed 40s eta 0s
+12:28:59 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 396 reused 366 elapsed 14s eta 42s
+12:29:17 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 527 reused 495 elapsed 32s eta 32s
+12:29:31 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 389 reused 363 elapsed 46s eta 15s
+12:29:49 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 529 reused 499 elapsed 65s eta 0s
+2026-12-08 12:29:52 PST end
