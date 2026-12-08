@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -254,20 +255,41 @@ func TestThinkModes_idsMatchHF(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			want := c.IDs
+			if on, _ := tm.Reasoning().EffectiveOn(tm.ThinkMode()); strings.HasPrefix(g.Checkpoint, "qwen3.5") && !on {
+				want = withHistoryEmptyBlocks(want) // the deliberate departure TestThinkModes_matchHF states
+			}
 			ran++
-			if len(ids) != len(c.IDs) {
-				t.Errorf("%s %s/%s tools=%v: %d ids, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, len(ids), len(c.IDs))
+			if len(ids) != len(want) {
+				t.Errorf("%s %s/%s tools=%v: %d ids, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, len(ids), len(want))
 				continue
 			}
 			for i := range ids {
-				if ids[i] != c.IDs[i] {
-					t.Errorf("%s %s/%s tools=%v: id[%d]=%d, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, i, ids[i], c.IDs[i])
+				if ids[i] != want[i] {
+					t.Errorf("%s %s/%s tools=%v: id[%d]=%d, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, i, ids[i], want[i])
 					break
 				}
 			}
 		}
 	}
 	t.Logf("%d prompts tokenized and compared against HF ids", ran)
+}
+
+// withHistoryEmptyBlocks inserts a thinking-off Qwen3.5 prompt's closing empty block (its last four ids, after the final
+// "<|im_start|>assistant\n" three) after every earlier "<|im_start|>assistant\n" in ids.
+func withHistoryEmptyBlocks(ids []int) []int {
+	n := len(ids)
+	head, block := ids[n-7:n-4], ids[n-4:]
+	var out []int
+	for i := 0; i < n-7; i++ {
+		if i+3 <= n-7 && slices.Equal(ids[i:i+3], head) {
+			out = append(append(out, head...), block...)
+			i += 2
+			continue
+		}
+		out = append(out, ids[i])
+	}
+	return append(out, ids[n-7:]...)
 }
 
 // TestThinkModes_delimitersDecodeToTheirSurfaceForm: the splitter works on DECODED text, so the real tokenizer must decode
