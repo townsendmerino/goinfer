@@ -25,6 +25,17 @@ func (t *Template) historyKind() histKind {
 	return t.reason.Hist
 }
 
+// historyKindFor is historyKind resolved against turns: Qwen3.5's rule keeps the empty think block on every assistant turn
+// when thinking is effectively off and the history has no reasoning (chatcore.HistQwen35Uniform).
+func (t *Template) historyKindFor(turns []Turn) histKind {
+	k := t.historyKind()
+	if k != histQwen35 {
+		return k
+	}
+	on, ok := t.reason.EffectiveOn(t.think)
+	return chatcore.ResolveQwen35(k, ok && !on, toCoreTurns(turns))
+}
+
 func lastQueryIndex(turns []Turn) int {
 	return chatcore.LastQueryIndex(toCoreTurns(turns))
 }

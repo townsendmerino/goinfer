@@ -133,6 +133,23 @@ func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 				t.Fatalf("thinking=%v turn %d: %d prompts and %d scopes captured", thinking, turn+1, len(*prompts), len(*scopes))
 			}
 			p, k := (*prompts)[turn], (*scopes)[turn].Keep
+			if !thinking {
+				// Thinking off with no reasoning in the history renders every assistant turn with the empty block
+				// (chatcore.HistQwen35Uniform): nothing is rewritten, so there is no Keep and the next turn extends the whole prompt.
+				if k != 0 {
+					t.Errorf("thinking=false turn %d: Keep %d, want 0 (the next turn rewrites nothing)", turn+1, k)
+				}
+				if turn > 0 {
+					prev := (*prompts)[turn-1]
+					if len(p) < len(prev) || !slices.Equal(p[:len(prev)], prev) {
+						t.Errorf("thinking=false turn %d: the request does not repeat all of turn %d's prompt", turn+1, turn)
+					}
+				}
+				if next != "" {
+					msgs = append(msgs, map[string]any{"role": "assistant", "content": reply}, map[string]any{"role": "user", "content": next})
+				}
+				continue
+			}
 			if k <= 0 || k >= len(p) {
 				t.Fatalf("thinking=%v turn %d: Keep %d for a %d-id prompt, want inside it", thinking, turn+1, k, len(p))
 			}
@@ -160,12 +177,16 @@ func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 func TestB35Keep_everyRouteSetsKeep(t *testing.T) {
 	ts, prompts, scopes := keepServer(t, "Sure.", true)
 	user := []map[string]any{{"role": "user", "content": "What does Add(2, 3) return?"}}
+	// A tool request renders with thinking off (constrainedTemplate); reasoning in its history keeps Qwen3.5's own rule, which
+	// rewrites the generation tail, so the route has a Keep to compute.
+	withReasoning := []map[string]any{{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello.", "reasoning_content": "greet back"},
+		{"role": "user", "content": "What does Add(2, 3) return?"}}
 	for _, c := range []struct {
 		route string
 		body  map[string]any
 	}{
 		{"/v1/chat/completions", map[string]any{"model": "m", "messages": user, "max_tokens": 16}},
-		{"/v1/chat/completions", map[string]any{"model": "m", "messages": user, "max_tokens": 16,
+		{"/v1/chat/completions", map[string]any{"model": "m", "messages": withReasoning, "max_tokens": 16,
 			"tools": []map[string]any{{"type": "function", "function": map[string]any{"name": execTool.Name, "description": execTool.Description,
 				"parameters": json.RawMessage(execTool.Parameters)}}}}},
 		{"/v1/responses", map[string]any{"model": "m", "input": "What does Add(2, 3) return?", "max_output_tokens": 16}},

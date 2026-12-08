@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -315,4 +316,116 @@ func toolResponseRun(s string) string {
 		return s[i:]
 	}
 	return s[i : i+j+len(end)]
+}
+
+// histTemplates returns each pinned checkpoint's template keyed by checkpoint, Mellum2.1's included.
+func histTemplates(t *testing.T) map[string]*Template {
+	t.Helper()
+	out := map[string]*Template{}
+	gs := loadHistGoldens(t)
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "chat_think_goldens", "mellum21_think_history.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mg []histGolden
+	if err := json.Unmarshal(raw, &mg); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range append(gs, mg...) {
+		tm, err := Detect(Meta{ChatTemplate: g.ChatTemplate})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[g.Checkpoint] = tm
+	}
+	return out
+}
+
+// A new user message must not change how the previous turn renders when thinking is off and no reasoning is in the history:
+// the KV cache holds request one's prompt plus its reply, and request two (that reply as an assistant turn, then a new user
+// message) must start with exactly those bytes, or the server re-prefills from the previous turn's first assistant message.
+// The previous turn makes several tool calls, the shape that loses the prefix under Qwen3.5's after-the-last-query rule.
+// Qwen3's and Mellum2.1's rules render no block on a reply-less history turn at all, so they keep everything up to the reply
+// and lose only the reply's own empty block, as they do on every request inside a turn: that is the template's, unchanged.
+func TestThinkHistory_newUserMessageKeepsThePrefix(t *testing.T) {
+	call := func(city string) []ToolCall {
+		return []ToolCall{{Name: "get_weather", Arguments: json.RawMessage(`{"city":"` + city + `"}`)}}
+	}
+	turn1 := []Turn{
+		{Role: "user", Content: "Weather in Paris and Rome?"},
+		{Role: "assistant", ToolCalls: call("Paris")},
+		{Role: "tool", Content: "18C", ToolName: "get_weather"},
+		{Role: "assistant", ToolCalls: call("Rome")},
+		{Role: "tool", Content: "24C", ToolName: "get_weather"},
+	}
+	const answer = "Paris 18C, Rome 24C."
+	turn2 := append(slices.Clone(turn1), Turn{Role: "assistant", Content: answer}, Turn{Role: "user", Content: "And Oslo?"})
+	tmpls := histTemplates(t)
+	for _, ckpt := range []string{"qwen3.5-0.8b", "qwen3.5-9b", "qwen3-4b", "mellum2.1"} {
+		tmpl := tmpls[ckpt]
+		if tmpl == nil {
+			t.Fatalf("%s: no pinned template", ckpt)
+		}
+		for _, f := range []ToolFormat{ToolFormatAuto, ToolFormatHermes} {
+			tm := tmpl.WithToolFormat(f).WithThinking(ThinkOff)
+			for name, render := range map[string]func([]Turn) string{
+				"tools": func(ts []Turn) string { return tm.RenderTools("", ts, goldenTools) },
+				"text":  func(ts []Turn) string { return tm.Render("", ts) },
+			} {
+				first, second := render(turn1), render(turn2)
+				cached := first + answer + "<|im_end|>"
+				if !strings.HasPrefix(ckpt, "qwen3.5") {
+					const offBlock = "<think>\n\n</think>\n\n"
+					if !strings.HasSuffix(first, offBlock) {
+						t.Fatalf("%s: the thinking-off generation prompt must end in the empty block, got %q", ckpt, first[max(0, len(first)-40):])
+					}
+					cached = strings.TrimSuffix(first, offBlock) + answer + "<|im_end|>"
+				}
+				if !strings.HasPrefix(second, cached) {
+					i := 0
+					for i < len(cached) && cached[i] == second[i] {
+						i++
+					}
+					lo := max(0, i-60)
+					t.Errorf("%s / %s / tool format %v: request two does not extend request one's prompt and reply; first difference at byte %d of %d\n cached %q\n second %q",
+						ckpt, name, f, i, len(cached), cached[lo:min(len(cached), i+60)], second[lo:min(len(second), i+60)])
+				}
+			}
+		}
+	}
+}
+
+// The Qwen3.5 departure from its template is exactly the empty block on an assistant turn before the last query, and only with
+// thinking effectively off and no reasoning in the history; with thinking on, or any reasoning to replay, the template's rule holds.
+func TestThinkHistory_qwen35UniformBlockIsScoped(t *testing.T) {
+	tmpl := histTemplates(t)["qwen3.5-9b"]
+	const kept = "<|im_start|>assistant\n<think>\n\n</think>\n\nIt is 18C."
+	const dropped = "<|im_start|>assistant\nIt is 18C."
+	turns := []Turn{
+		{Role: "user", Content: "Weather in Paris?"},
+		{Role: "assistant", Content: "It is 18C."},
+		{Role: "user", Content: "And Rome?"},
+	}
+	withTagged := slices.Clone(turns)
+	withTagged[1].Content = "<think>\n\n</think>\n\nIt is 18C."
+	withReasoning := slices.Clone(turns)
+	withReasoning[1].Reasoning = "look it up"
+	for _, c := range []struct {
+		name  string
+		mode  ThinkMode
+		turns []Turn
+		want  string
+	}{
+		{"off, no reasoning", ThinkOff, turns, kept},
+		{"off, an empty tagged block in content", ThinkOff, withTagged, kept},
+		{"off, reasoning in the history", ThinkOff, withReasoning, dropped},
+		{"on, no reasoning", ThinkOn, turns, dropped},
+	} {
+		for _, got := range []string{tmpl.WithThinking(c.mode).Render("", c.turns), tmpl.WithThinking(c.mode).RenderTools("", c.turns, goldenTools),
+			tmpl.WithToolFormat(ToolFormatTemplate).WithThinking(c.mode).RenderTools("", c.turns, goldenTools)} {
+			if !strings.Contains(got, c.want) {
+				t.Errorf("%s: want %q in\n%q", c.name, c.want, got)
+			}
+		}
+	}
 }

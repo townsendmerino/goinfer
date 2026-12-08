@@ -103,9 +103,9 @@ func (t *Template) RenderToolsSegments(system string, turns []Turn, tools []Tool
 			segs = append(segs, Segment{Text: t.bos, Special: true})
 		}
 		if t.usesNativeTools() {
-			segs = append(segs, toolwire.RenderQwen35XML(t.has, system, toCoreTurns(turns), toCoreTools(tools), t.historyKind())...)
+			segs = append(segs, toolwire.RenderQwen35XML(t.has, system, toCoreTurns(turns), toCoreTools(tools), t.historyKindFor(turns))...)
 		} else {
-			segs = append(segs, toolwire.RenderChatML(t.has, system, toCoreTurns(turns), toCoreTools(tools), t.historyKind(), t.groupsToolResults)...)
+			segs = append(segs, toolwire.RenderChatML(t.has, system, toCoreTurns(turns), toCoreTools(tools), t.historyKindFor(turns), t.groupsToolResults)...)
 		}
 		return append(segs, t.thinkSuffixSegs()...)
 	case "mistral":

@@ -15,6 +15,10 @@ const (
 	HistQwen35
 	HistGemma4
 	HistMellum21
+	// HistQwen35Uniform is HistQwen35 with thinking off and no reasoning in the history: every assistant turn renders the
+	// empty think block, wherever the last query is. The template drops it before the last query; keeping it makes a new
+	// user message leave the earlier turns' bytes unchanged, so the KV prefix survives the turn boundary. ResolveQwen35.
+	HistQwen35Uniform
 )
 
 // DetectHistoryKind classifies a ChatML-family template's assistant-turn reasoning replay rule.
@@ -84,9 +88,36 @@ func SplitTagged(content string) (reasoning, rest string, ok bool) {
 	return reasoning, rest, true
 }
 
+// ResolveQwen35 returns HistQwen35Uniform for HistQwen35 when thinking is off and no assistant turn carries reasoning
+// (a field or a non-empty tagged block in its content), else kind.
+func ResolveQwen35(kind HistKind, thinkingOff bool, turns []Turn) HistKind {
+	if kind != HistQwen35 || !thinkingOff {
+		return kind
+	}
+	for _, t := range turns {
+		if t.Role != "assistant" {
+			continue
+		}
+		if strings.TrimSpace(t.Reasoning) != "" {
+			return kind
+		}
+		if r, _, ok := SplitTagged(t.Content); ok && strings.TrimSpace(r) != "" {
+			return kind
+		}
+	}
+	return HistQwen35Uniform
+}
+
 // QwenAssistant applies the Qwen/Mellum assistant-turn history rule at turn idx of n (lq is LastQueryIndex).
 func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning, content string) {
 	content, reasoning = t.Content, t.Reasoning
+	if kind == HistQwen35Uniform {
+		content = strings.TrimSpace(content)
+		if _, rest, ok := SplitTagged(content); ok {
+			content = rest
+		}
+		return true, "", content
+	}
 	if kind == HistQwen35 {
 		content = strings.TrimSpace(content)
 	}

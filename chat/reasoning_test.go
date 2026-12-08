@@ -59,6 +59,8 @@ var goldenTools = []Tool{{Name: "get_weather", Description: "Weather for a city"
 // TestThinkModes_matchHF pins the PROMPT half, per checkpoint: Detect runs on the real chat template text, and every
 // thinking setting renders byte-for-byte what HuggingFace renders from that same template. One checkpoint proving nothing
 // about another is the lesson here — the 0.8B and 9B differ only in which way the enable_thinking test points.
+// One departure, deliberate: Qwen3.5 with thinking effectively off and no reasoning in the history writes the empty block on
+// every history assistant turn (chatcore.HistQwen35Uniform), so the want there is HF's bytes with exactly that block added.
 func TestThinkModes_matchHF(t *testing.T) {
 	ran := 0
 	for _, g := range loadThinkGoldens(t) {
@@ -74,10 +76,16 @@ func TestThinkModes_matchHF(t *testing.T) {
 				continue // below
 			}
 			system, turns := convTurns(c.Conv)
-			got := tmpl.WithThinking(goldenMode[c.Mode]).Render(system, turns)
+			tm := tmpl.WithThinking(goldenMode[c.Mode])
+			got, want := tm.Render(system, turns), c.Prompt
+			if on, _ := tm.Reasoning().EffectiveOn(tm.ThinkMode()); strings.HasPrefix(g.Checkpoint, "qwen3.5") && !on {
+				const gen = "<|im_start|>assistant\n"
+				i := strings.LastIndex(want, gen)
+				want = strings.ReplaceAll(want[:i], gen, gen+"<think>\n\n</think>\n\n") + want[i:]
+			}
 			ran++
-			if got != c.Prompt {
-				t.Errorf("%s %s enable_thinking=%s:\n got %q\nwant %q", g.Checkpoint, c.Conv, c.Mode, got, c.Prompt)
+			if got != want {
+				t.Errorf("%s %s enable_thinking=%s:\n got %q\nwant %q", g.Checkpoint, c.Conv, c.Mode, got, want)
 			}
 		}
 	}
@@ -131,7 +139,8 @@ func TestThinkModes_chatmlToolsEndLikeText(t *testing.T) {
 }
 
 // ThinkAsIs is today's bytes: it must equal the generic rendering for every checkpoint, and be a strict prefix of
-// every thinking rendering of a ChatML-family template (a suffix is only ever appended).
+// every thinking rendering of a ChatML-family template (a suffix is only ever appended), once the empty think blocks Qwen3.5
+// writes on history turns with thinking off (chatcore.HistQwen35Uniform) are taken out of the history.
 func TestThinkModes_asIsIsTodaysBytes(t *testing.T) {
 	for _, g := range loadThinkGoldens(t) {
 		tmpl, _ := Detect(Meta{ChatTemplate: g.ChatTemplate})
@@ -151,7 +160,13 @@ func TestThinkModes_asIsIsTodaysBytes(t *testing.T) {
 				continue
 			}
 			for _, m := range []ThinkMode{ThinkTemplate, ThinkOn, ThinkOff} {
-				if got := tmpl.WithThinking(m).Render(system, turns); !strings.HasPrefix(got, asis) {
+				got := tmpl.WithThinking(m).Render(system, turns)
+				if g.Checkpoint != "qwen3-4b" {
+					const gen = "<|im_start|>assistant\n"
+					i := strings.LastIndex(got, gen)
+					got = strings.ReplaceAll(got[:i], gen+"<think>\n\n</think>\n\n", gen) + got[i:]
+				}
+				if !strings.HasPrefix(got, asis) {
 					t.Errorf("%s %s mode %s: %q does not extend the as-is prompt %q", g.Checkpoint, conv, m, got, asis)
 				}
 			}
