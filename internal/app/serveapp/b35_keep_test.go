@@ -119,12 +119,14 @@ func keepServer(t *testing.T, reply string, recurrent bool) (*httptest.Server, *
 	return ts, &prompts, &scopes
 }
 
+// Each turn continues from the previous one: it repeats the previous prompt's first Keep ids, or the whole previous prompt when
+// Keep is 0 (nothing in it is rewritten). Qwen3.5's history keeps the think block the model generated after (chatcore.QwenAssistant),
+// so with thinking off the whole prompt carries over and there is no Keep; with thinking on and no reasoning sent back, the reply
+// re-encodes "<think>\n" + "\n</think>" and the prompt's last newline id can merge into the next turn's, which is what Keep is for.
 func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 	const reply = "Sure, here it is."
-	tails := map[bool]string{false: "<think>\n\n</think>\n\n", true: "<think>\n"}
 	for _, thinking := range []bool{false, true} {
 		ts, prompts, scopes := keepServer(t, reply, true)
-		tk := keepTokenizer(t)
 		msgs := []map[string]any{{"role": "user", "content": "What does Add(2, 3) return?"}}
 		for turn, next := range []string{"And Add(4, 5)?", "And Sub(9, 1)?", ""} {
 			postScripted(t, ts.URL+"/v1/chat/completions", map[string]any{"model": "m", "messages": msgs, "max_tokens": 32,
@@ -133,21 +135,18 @@ func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 				t.Fatalf("thinking=%v turn %d: %d prompts and %d scopes captured", thinking, turn+1, len(*prompts), len(*scopes))
 			}
 			p, k := (*prompts)[turn], (*scopes)[turn].Keep
-			if k <= 0 || k >= len(p) {
-				t.Fatalf("thinking=%v turn %d: Keep %d for a %d-id prompt, want inside it", thinking, turn+1, k, len(p))
-			}
-			if tail, _ := tk.Decode(p[k:]); tail != tails[thinking] {
-				t.Errorf("thinking=%v turn %d: the prompt past Keep reads %q, want the generation tail %q", thinking, turn+1, tail, tails[thinking])
+			if k < 0 || k >= len(p) || (!thinking && k != 0) {
+				t.Errorf("thinking=%v turn %d: Keep %d for a %d-id prompt", thinking, turn+1, k, len(p))
 			}
 			if turn > 0 {
 				prev, pk := (*prompts)[turn-1], (*scopes)[turn-1].Keep
-				if !slices.Equal(p[:pk], prev[:pk]) {
-					t.Errorf("thinking=%v turn %d: the request does not repeat turn %d's first %d ids (its Keep)", thinking, turn+1, turn, pk)
+				if pk == 0 {
+					pk = len(prev)
 				}
-				// Why Keep exists: the template rewrites the end of the previous prompt, so its whole length is not a prefix of this one.
-				if len(p) >= len(prev) && slices.Equal(p[:len(prev)], prev) {
-					t.Errorf("thinking=%v turn %d: the request repeats all of turn %d's prompt; the tail is not rewritten and the case proves nothing", thinking, turn+1, turn)
+				if len(p) < pk || !slices.Equal(p[:pk], prev[:pk]) {
+					t.Errorf("thinking=%v turn %d: the request does not repeat turn %d's first %d ids (Keep, or all of it)", thinking, turn+1, turn, pk)
 				}
+				t.Logf("thinking=%v turn %d: repeats %d of turn %d's %d ids (Keep %d)", thinking, turn+1, pk, turn, len(prev), (*scopes)[turn-1].Keep)
 			}
 			if next != "" {
 				msgs = append(msgs, map[string]any{"role": "assistant", "content": reply}, map[string]any{"role": "user", "content": next})
@@ -176,8 +175,16 @@ func TestB35Keep_everyRouteSetsKeep(t *testing.T) {
 		if len(*scopes) != n+1 {
 			t.Fatalf("%s: %d generations, want 1", c.route, len(*scopes)-n)
 		}
-		if k, p := (*scopes)[n].Keep, (*prompts)[n]; k <= 0 || k >= len(p) {
-			t.Errorf("%s (tools %v): Keep %d for a %d-id prompt", c.route, c.body["tools"] != nil, k, len(p))
+		k, p := (*scopes)[n].Keep, (*prompts)[n]
+		if c.body["tools"] != nil {
+			// A tool request renders with thinking off (constrainedTemplate), whose history rewrites nothing: no Keep.
+			if k != 0 {
+				t.Errorf("%s (tools): Keep %d for a %d-id prompt, want 0", c.route, k, len(p))
+			}
+			continue
+		}
+		if k <= 0 || k >= len(p) {
+			t.Errorf("%s: Keep %d for a %d-id prompt", c.route, k, len(p))
 		}
 	}
 }

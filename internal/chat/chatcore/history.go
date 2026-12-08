@@ -86,12 +86,12 @@ func SplitTagged(content string) (reasoning, rest string, ok bool) {
 
 // QwenAssistant applies the Qwen/Mellum assistant-turn history rule at turn idx of n (lq is LastQueryIndex).
 //
-// Prefix stability across user turn boundaries: HF's upstream Qwen3.5/3.6 and Qwen3 templates gate
-// <think> blocks on idx > LastQueryIndex(turns) (and HistQwen35 emits an empty <think>\n\n</think>\n\n
-// even when reasoning is empty), which rewrites every assistant turn of the prior turn when a new user
-// message arrives and invalidates the KV prefix. Emitting the <think> block iff reasoning != "" —
-// independent of lq — keeps rendered prefixes byte-identical across new user turns for both thinking-off
-// and thinking-on conversations.
+// Qwen3 and Qwen3.5 render every assistant turn with its think block, empty when the turn has no reasoning, wherever the
+// last query is: those are the bytes the model generated after (the thinking-off generation prompt writes the empty block,
+// a thinking-on reply writes its own), so each request extends the previous prompt and reply and the KV prefix survives
+// tool calls and new user turns alike. The upstream templates drop the block before the last query and the empty one
+// after the query on Qwen3; docs/measurements/g10-turn-reuse-2026-12-08/README.md has the answer check. Mellum2.1 keeps
+// its template's rule (reasoning after the last query only).
 func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning, content string) {
 	content, reasoning = t.Content, t.Reasoning
 	if kind == HistQwen35 {
@@ -105,16 +105,13 @@ func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning
 	if kind == HistQwen35 {
 		reasoning = strings.TrimSpace(reasoning)
 	}
-	if reasoning == "" {
-		return false, "", content
-	}
 	switch kind {
 	case HistQwen35:
 		return true, reasoning, content
 	case HistQwen3:
 		return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 	case HistMellum21:
-		if idx > lq {
+		if reasoning != "" && idx > lq {
 			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 		}
 	}

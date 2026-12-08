@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,10 +75,13 @@ func TestThinkModes_matchHF(t *testing.T) {
 				continue // below
 			}
 			system, turns := convTurns(c.Conv)
-			got := tmpl.WithThinking(goldenMode[c.Mode]).Render(system, turns)
+			got, want := tmpl.WithThinking(goldenMode[c.Mode]).Render(system, turns), c.Prompt
+			if strings.HasPrefix(g.Checkpoint, "qwen3") {
+				want = withQwenHistoryBlocks(want) // the G10 departure: TestQwenHistory_eachRequestExtendsThePrevious
+			}
 			ran++
-			if got != c.Prompt {
-				t.Errorf("%s %s enable_thinking=%s:\n got %q\nwant %q", g.Checkpoint, c.Conv, c.Mode, got, c.Prompt)
+			if got != want {
+				t.Errorf("%s %s enable_thinking=%s:\n got %q\nwant %q", g.Checkpoint, c.Conv, c.Mode, got, want)
 			}
 		}
 	}
@@ -131,7 +135,8 @@ func TestThinkModes_chatmlToolsEndLikeText(t *testing.T) {
 }
 
 // ThinkAsIs is today's bytes: it must equal the generic rendering for every checkpoint, and be a strict prefix of
-// every thinking rendering of a ChatML-family template (a suffix is only ever appended).
+// every thinking rendering of a ChatML-family template (a suffix is only ever appended), once the empty think blocks
+// Qwen3 and Qwen3.5 write on history turns (chatcore.QwenAssistant) are taken out of the history.
 func TestThinkModes_asIsIsTodaysBytes(t *testing.T) {
 	for _, g := range loadThinkGoldens(t) {
 		tmpl, _ := Detect(Meta{ChatTemplate: g.ChatTemplate})
@@ -151,7 +156,11 @@ func TestThinkModes_asIsIsTodaysBytes(t *testing.T) {
 				continue
 			}
 			for _, m := range []ThinkMode{ThinkTemplate, ThinkOn, ThinkOff} {
-				if got := tmpl.WithThinking(m).Render(system, turns); !strings.HasPrefix(got, asis) {
+				got := tmpl.WithThinking(m).Render(system, turns)
+				const gen = "<|im_start|>assistant\n"
+				i := strings.LastIndex(got, gen)
+				got = strings.ReplaceAll(got[:i], gen+"<think>\n\n</think>\n\n", gen) + got[i:]
+				if !strings.HasPrefix(got, asis) {
 					t.Errorf("%s %s mode %s: %q does not extend the as-is prompt %q", g.Checkpoint, conv, m, got, asis)
 				}
 			}
@@ -239,20 +248,55 @@ func TestThinkModes_idsMatchHF(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			want := c.IDs
+			if strings.HasPrefix(g.Checkpoint, "qwen3") {
+				want = withQwenHistoryBlockIDs(t, tk, want) // the G10 departure TestThinkModes_matchHF states
+			}
 			ran++
-			if len(ids) != len(c.IDs) {
-				t.Errorf("%s %s/%s tools=%v: %d ids, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, len(ids), len(c.IDs))
+			if len(ids) != len(want) {
+				t.Errorf("%s %s/%s tools=%v: %d ids, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, len(ids), len(want))
 				continue
 			}
 			for i := range ids {
-				if ids[i] != c.IDs[i] {
-					t.Errorf("%s %s/%s tools=%v: id[%d]=%d, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, i, ids[i], c.IDs[i])
+				if ids[i] != want[i] {
+					t.Errorf("%s %s/%s tools=%v: id[%d]=%d, HF %d", g.Checkpoint, c.Conv, c.Mode, c.Tools, i, ids[i], want[i])
 					break
 				}
 			}
 		}
 	}
 	t.Logf("%d prompts tokenized and compared against HF ids", ran)
+}
+
+// withQwenHistoryBlockIDs is withQwenHistoryBlocks on token ids: the empty block's ids after every history assistant header
+// not already followed by <think>; the last header, the generation prompt's, is left as it is.
+func withQwenHistoryBlockIDs(t *testing.T, tk *tokenizer.Tokenizer, ids []int) []int {
+	t.Helper()
+	head, err := tk.EncodeSegments([]Segment{{Text: "<|im_start|>", Special: true}, {Text: "assistant\n"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, err := tk.EncodeSegments([]Segment{{Text: "<think>", Special: true}, {Text: "\n\n"}, {Text: "</think>", Special: true}, {Text: "\n\n"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heads []int
+	for i := 0; i+len(head) <= len(ids); i++ {
+		if slices.Equal(ids[i:i+len(head)], head) {
+			heads = append(heads, i)
+		}
+	}
+	var out []int
+	from := 0
+	for _, h := range heads[:max(0, len(heads)-1)] {
+		at := h + len(head)
+		out = append(out, ids[from:at]...)
+		if at >= len(ids) || ids[at] != block[0] {
+			out = append(out, block...)
+		}
+		from = at
+	}
+	return append(out, ids[from:]...)
 }
 
 // TestThinkModes_delimitersDecodeToTheirSurfaceForm: the splitter works on DECODED text, so the real tokenizer must decode

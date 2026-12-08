@@ -3,6 +3,7 @@ package chat
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -205,6 +206,32 @@ var gemmaOwnOrderDiffers = map[string]bool{
 	"text_noreason": true, "text_sequential": true, "call_pending": true, "call_unanswered_then_assistant": true,
 }
 
+// withQwenHistoryBlocks is an HF-rendered Qwen3 / Qwen3.5 prompt with the empty think block added to every history assistant
+// turn that has none: goinfer renders each history turn with the block the model generated after (chatcore.QwenAssistant).
+// The generation prompt at the end is left as it is.
+func withQwenHistoryBlocks(s string) string {
+	const head, block = "<|im_start|>assistant\n", "<think>\n\n</think>\n\n"
+	end := strings.LastIndex(s, head)
+	if end < 0 {
+		return s
+	}
+	var b strings.Builder
+	rest := s[:end]
+	for {
+		i := strings.Index(rest, head)
+		if i < 0 {
+			b.WriteString(rest)
+			break
+		}
+		b.WriteString(rest[:i+len(head)])
+		rest = rest[i+len(head):]
+		if !strings.HasPrefix(rest, "<think>") {
+			b.WriteString(block)
+		}
+	}
+	return b.String() + s[end:]
+}
+
 // qwenPrefixStableDiffers names the Qwen3 / Qwen3.5 history cases where goinfer deliberately diverges from HF's
 // idx > LastQueryIndex(turns) rule so that appending a new user turn never mutates earlier turns and breaks KV
 // prefix reuse (for both thinking-off empty blocks and thinking-on non-empty reasoning). TestQwen35AndQwen3_prefixStableAcrossNewUserTurn
@@ -275,12 +302,16 @@ func TestThinkHistory_toolLoopUserTurnIsNotAQuery(t *testing.T) {
 	}
 }
 
-// TestQwen35AndQwen3_prefixStableAcrossNewUserTurn pins the G10 prefix-stability guarantee:
-// after a multi-tool assistant turn, appending a new user message must leave the entire rendered
-// prefix of all prior turns byte-for-byte identical — for both thinking-off (no empty <think>
-// blocks) and thinking-on (retained non-empty reasoning), across plain chat, Hermes tool loops,
-// and Qwen3.5 XML tool loops.
-func TestQwen35AndQwen3_prefixStableAcrossNewUserTurn(t *testing.T) {
+// TestQwenHistory_eachRequestExtendsThePrevious pins G10 on Qwen3 and Qwen3.5: a request extends the previous one's prompt
+// plus the reply the model generated after it, minus nothing, inside a tool loop and at a new user question, in both thinking
+// modes. For each consecutive pair it checks that the history before the reply is unchanged, that the reply renders with the
+// think block the model generated ("<think>\n" + reasoning + "\n</think>\n\n", empty with no reasoning), and that the previous
+// generation prompt's own tail is the start of that block, so the KV holding prompt and reply is a prefix of the next prompt.
+// A thinking-on reply whose reasoning the client does not send back keeps the whole prompt and loses only the reply.
+func TestQwenHistory_eachRequestExtendsThePrevious(t *testing.T) {
+	call := func(city string) []ToolCall {
+		return []ToolCall{{Name: "get_weather", Arguments: json.RawMessage(`{"city":"` + city + `"}`)}}
+	}
 	for _, ckpt := range []string{"qwen3.5-0.8b", "qwen3.5-9b", "qwen3-4b"} {
 		var tmpl *Template
 		for _, g := range loadHistGoldens(t) {
@@ -292,38 +323,51 @@ func TestQwen35AndQwen3_prefixStableAcrossNewUserTurn(t *testing.T) {
 			t.Fatalf("golden %s not found", ckpt)
 		}
 		for _, tc := range []struct {
-			name      string
-			mode      ThinkMode
-			reasoning string
+			name     string
+			mode     ThinkMode
+			think    func(i int) string // the reasoning the model generated for reply i
+			sentBack bool
 		}{
-			{"think_off_empty_reasoning", ThinkOff, ""},
-			{"think_on_with_reasoning", ThinkOn, "need Paris weather first"},
+			{"off", ThinkOff, func(int) string { return "" }, true},
+			{"on", ThinkOn, func(i int) string { return fmt.Sprintf("step %d: decide what to do", i) }, true},
+			{"on, empty reasoning", ThinkOn, func(int) string { return "" }, true},
+			{"on, reasoning not sent back", ThinkOn, func(i int) string { return fmt.Sprintf("step %d", i) }, false},
 		} {
 			for _, tf := range []ToolFormat{ToolFormatAuto, ToolFormatTemplate} {
 				tm := tmpl.WithToolFormat(tf).WithThinking(tc.mode)
-				turn1 := []Turn{
-					{Role: "user", Content: "Weather in Paris?"},
-					{Role: "assistant", Reasoning: tc.reasoning, ToolCalls: []ToolCall{{Name: "get_weather", Arguments: json.RawMessage(`{"city":"Paris"}`)}}},
-					{Role: "tool", Content: "18C", ToolName: "get_weather"},
+				replies := []Turn{
+					{Role: "assistant", ToolCalls: call("Paris")},
+					{Role: "assistant", ToolCalls: call("Rome")},
+					{Role: "assistant", Content: "Paris 18C, Rome 24C."},
+					{Role: "assistant", Content: "Rome is warmer."},
 				}
-				turn2 := append(append([]Turn(nil), turn1...),
-					Turn{Role: "assistant", Reasoning: tc.reasoning, Content: "It is 18C in Paris."},
-					Turn{Role: "user", Content: "And Tokyo?"},
-				)
-				p1 := tm.RenderTools("Be concise.", turn1, goldenTools)
-				p2 := tm.RenderTools("Be concise.", turn2, goldenTools)
-				// Strip the trailing generation prompt (<|im_start|>assistant\n...) from p1: everything
-				// before it is the shared history prefix that p2 MUST start with byte-for-byte.
-				genIdx := strings.LastIndex(p1, "<|im_start|>assistant\n")
-				if genIdx <= 0 {
-					t.Fatalf("%s/%s/%v: missing generation prompt in %q", ckpt, tc.name, tf, p1)
-				}
-				prefix := p1[:genIdx]
-				if !strings.HasPrefix(p2, prefix) {
-					t.Errorf("%s/%s/%v: appending a new user turn mutated the earlier prefix!\nwant prefix: %q\ngot  p2    : %q", ckpt, tc.name, tf, prefix, p2[:min(len(p2), len(prefix)+80)])
-				}
-				if tc.reasoning == "" && strings.Contains(p2[:strings.LastIndex(p2, "<|im_start|>assistant\n")], "<think>") {
-					t.Errorf("%s/%s/%v: thinking-off history must not emit empty <think> blocks:\n%s", ckpt, tc.name, tf, p2)
+				after := []Turn{{Role: "tool", Content: "18C", ToolName: "get_weather"}, {Role: "tool", Content: "24C", ToolName: "get_weather"},
+					{Role: "user", Content: "Which is warmer?"}, {Role: "user", Content: "And Oslo?"}}
+				turns := []Turn{{Role: "user", Content: "Weather in Paris and Rome?"}}
+				for i, r := range replies {
+					prev := tm.RenderTools("Be concise.", turns, goldenTools)
+					start := strings.LastIndex(prev, "<|im_start|>assistant\n") + len("<|im_start|>assistant\n")
+					genTail := prev[start:]
+					if tc.sentBack {
+						r.Reasoning = tc.think(i)
+					}
+					turns = append(turns, r, after[i])
+					next := tm.RenderTools("Be concise.", turns, goldenTools)
+					where := fmt.Sprintf("%s / %s / tool format %v / request %d", ckpt, tc.name, tf, i+2)
+					if !strings.HasPrefix(next, prev[:start]) {
+						t.Errorf("%s: the history before the reply changed", where)
+						continue
+					}
+					block := "<think>\n" + r.Reasoning + "\n</think>\n\n"
+					if !strings.HasPrefix(block, genTail) {
+						t.Errorf("%s: the generation prompt's tail %q is not the start of the reply's think block %q", where, genTail, block)
+					}
+					if tc.sentBack && !strings.HasPrefix(next[start:], block) {
+						t.Errorf("%s: the reply renders as %q, want it to start with the block the model generated, %q", where, next[start:min(len(next), start+60)], block)
+					}
+					if !tc.sentBack && !strings.HasPrefix(next, prev) {
+						t.Errorf("%s: without its reasoning the reply must still keep the whole previous prompt", where)
+					}
 				}
 			}
 		}
