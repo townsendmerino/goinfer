@@ -109,6 +109,31 @@ would have found this, because the defect isn't in goinfer's code — the tight 
 actually run against real, independently-produced numbers before it can catch something it
 doesn't control.
 
+**A NEW FAMILY'S GOLDEN COMES FROM REFFORWARD, AND PYTHON RUNS ONCE, TO ANCHOR IT.**
+[refforward](https://github.com/townsendmerino/refforward) is a pure-Go float64 reference forward that shares no code
+with goinfer. The order of work for a new family:
+
+1. **Anchor golden.** Build the tiny fixture and compute its Hugging Face golden (float32 or float64, eager attention, no
+   KV cache). Commit the script that did both; this is the only Python the family needs.
+2. **refforward.** Implement the architecture there, with an anchor test that reproduces that golden (argmax, continuation
+   ids and last-token logits within tolerance). Record the fixture, the script and the commit that holds it in
+   refforward's `docs/anchors.md`, and tag a version.
+3. **goinfer.** Add the family with a committed inputs file and a pinned
+   `//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@vX.Y.Z decode ...` line beside the test that
+   reads the golden, and a parity record whose `reference` names refforward, its version and the anchor
+   (`docs/parity-coverage-policy.md`, "Derived references").
+
+`TestParityManifest_referenceNamesRefforward` enforces step 3: a record whose `reference` does not name refforward is red
+unless the family is on `directReferenceFamilies`, a list that only shrinks.
+
+The incident: on 2026-12-07 and 2026-12-08, 23 families landed with goldens generated directly by transformers and
+PyTorch scripts that were never committed, so neither repository could regenerate them and none of the architectures
+existed in refforward. Seventeen were later re-derived from the committed fixtures with a generic script (worst max-abs
+difference 2.7e-07, argmax and continuations exact), which proved the numbers but not how the fixtures were built.
+The re-run also showed that several records say "float64" for goldens that carry float32 precision: they differ from a
+float64 re-run by about 1e-07, and only stablelm and gpt_bigcode agree to 1e-15. **A reference string written by hand is
+a claim; a `//go:generate` line is a procedure.**
+
 Heavy tests need `GOINFER_HEAVY_TESTS=1` and their assets; `testdata/assets.json` is the
 registry and `go run ./cmd/gate` is the runner (`census`, `heavy`, `parity`, `composition`,
 `selector`, `gpu`, `mutation`).

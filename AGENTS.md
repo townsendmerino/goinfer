@@ -19,6 +19,10 @@ page adds no rule. It lists the ones an agent that did not load `CLAUDE.md` has 
 - **A golden is never regenerated to turn a test green.** A moved decision census is a red run first, and the commit says
   which groups moved and why before `-census.update` (`internal/runtime/mem/CLAUDE.md`). A ratchet or pin that may only
   shrink is not raised without the owner's word.
+- **A new family's golden comes from a pinned refforward tag, not from a Python script.** Python (transformers, PyTorch)
+  runs once, to anchor the architecture in [refforward](https://github.com/townsendmerino/refforward); that script is
+  committed and named in refforward's `docs/anchors.md`. `TestParityManifest_referenceNamesRefforward` refuses a parity
+  record whose `reference` does not name refforward (`CLAUDE.md`, "Tests"; the model-bring-up skill has the order of work).
 - **CI runs no CUDA or Metal device test.** A change to a GPU backend is not verified by a green CI run or by goldens run on
   another architecture: say which device tests ran, on which box, or say that none did.
 - **A number enters a doc only with its provenance,** and a comparison with a peer goes through `scripts/bench_peer.py`
