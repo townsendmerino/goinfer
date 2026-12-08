@@ -44,9 +44,9 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"olmo3":       {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
 	"exaone4":     {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
 	"glm4":        {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
-	"starcoder2":  {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatOutBias, darch.FeatSlidingWindow},
+	"starcoder2":  {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
 	"granitemoe":  {darch.FeatLogitScale, darch.FeatMoE, darch.FeatSSM},
-	"gpt_bigcode": {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatOutBias},
+	"gpt_bigcode": {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
 	"qwen":        {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
@@ -273,9 +273,9 @@ var admissionGolden = map[string][]string{
 	"olmo3":         {"cuda", "metal", "webgpu"},
 	"exaone4":       {"cuda", "metal", "webgpu"},
 	"glm4":          {"cuda", "metal", "webgpu"},
-	"starcoder2":    {"metal", "webgpu"}, // CUDA has no non-gated GELU-tanh block
-	"granitemoe":    {"webgpu"},          // Granite's residual_multiplier (0.22) is folded in webgpu; Metal/CUDA tables decline non-unit residual scales
-	"gpt_bigcode":   {"metal", "webgpu"}, // CUDA has no learned position embeddings or non-gated GELU-tanh block
+	"starcoder2":    {"metal"},  // CUDA lacks non-gated GELU-tanh; webgpu lacks non-gated GELU-tanh/out-bias
+	"granitemoe":    {"webgpu"}, // Granite's residual_multiplier (0.22) is folded in webgpu; Metal/CUDA tables decline non-unit residual scales
+	"gpt_bigcode":   {"metal"},  // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
 	"qwen":          {"cuda", "metal", "webgpu"},
 	"aion_instruct": {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
