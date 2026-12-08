@@ -226,26 +226,35 @@ func buildGraniteWeights(cfg *config.Config, arch *darch.Architecture, st *safet
 			lw.QProj, lw.KProj = q(lw.QProj), q(lw.KProj)
 			lw.VProj, lw.OProj = q(lw.VProj), q(lw.OProj)
 		}
-		// MoE FFN (every layer): router (f32) + fused routed experts + ungated shared.
-		if lw.Router, e = LoadMat(st, tn("block_sparse_moe.router.layer.weight"), arch.MoE.NumExperts, hidden); e != nil {
+		// MoE FFN (every layer): router (f32) + fused routed experts + optional ungated shared.
+		routerName := tn("block_sparse_moe.router.layer.weight")
+		if _, te := st.Tensor(routerName); te != nil {
+			routerName = tn("block_sparse_moe.router.weight")
+		}
+		if lw.Router, e = LoadMat(st, routerName, arch.MoE.NumExperts, hidden); e != nil {
 			return e
 		}
-		if lw.Experts, e = LoadFusedExperts(st, tn("block_sparse_moe.input_linear.weight"), tn("block_sparse_moe.output_linear.weight"), arch.MoE.NumExperts, inter, hidden, quant, needCanonical, skipRow4, sink, h); e != nil {
+		inName, outName := tn("block_sparse_moe.input_linear.weight"), tn("block_sparse_moe.output_linear.weight")
+		if _, te := st.Tensor(inName); te != nil {
+			inName, outName = tn("block_sparse_moe.experts.gate_up_proj"), tn("block_sparse_moe.experts.down_proj")
+		}
+		if lw.Experts, e = LoadFusedExperts(st, inName, outName, arch.MoE.NumExperts, inter, hidden, quant, needCanonical, skipRow4, sink, h); e != nil {
 			return e
 		}
-		sInter := arch.MoE.SharedIntermediateDim
-		gu, gerr := st.TensorF32(tn("shared_mlp.input_linear.weight"), 2*sInter, hidden)
-		if gerr != nil {
-			return gerr
+		if sInter := arch.MoE.SharedIntermediateDim; sInter > 0 {
+			gu, gerr := st.TensorF32(tn("shared_mlp.input_linear.weight"), 2*sInter, hidden)
+			if gerr != nil {
+				return gerr
+			}
+			dn, derr := st.TensorF32(tn("shared_mlp.output_linear.weight"), hidden, sInter)
+			if derr != nil {
+				return derr
+			}
+			half := sInter * hidden
+			lw.SharedExpert.Gate = q(linalg.WrapF32(slices.Clone(gu[:half]), sInter, hidden))
+			lw.SharedExpert.Up = q(linalg.WrapF32(slices.Clone(gu[half:]), sInter, hidden))
+			lw.SharedExpert.Down = q(linalg.WrapF32(slices.Clone(dn), hidden, sInter))
 		}
-		dn, derr := st.TensorF32(tn("shared_mlp.output_linear.weight"), hidden, sInter)
-		if derr != nil {
-			return derr
-		}
-		half := sInter * hidden
-		lw.SharedExpert.Gate = q(linalg.WrapF32(slices.Clone(gu[:half]), sInter, hidden))
-		lw.SharedExpert.Up = q(linalg.WrapF32(slices.Clone(gu[half:]), sInter, hidden))
-		lw.SharedExpert.Down = q(linalg.WrapF32(slices.Clone(dn), hidden, sInter))
 		return nil
 	}
 	return finishLayers(w, arch, loadLayer, sink, id, abort)

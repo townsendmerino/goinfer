@@ -160,6 +160,7 @@ testdata/granite-dense-tiny int4/slots2
 testdata/granite-dense-tiny int4/ssm
 testdata/granite-dense-tiny int8int8
 testdata/granite-dense-tiny int8int8/g32
+testdata/granitemoe-tiny int4/ssm
 testdata/internlm2-tiny f32
 testdata/internlm2-tiny int4
 testdata/internlm2-tiny int4/kv-f16
@@ -244,6 +245,14 @@ testdata/olmo_hybrid-tiny int4/slots2
 testdata/olmo_hybrid-tiny int4/ssm
 testdata/olmo_hybrid-tiny int8int8
 testdata/phi3-tiny int8int8/g32
+testdata/qwen1-tiny f32
+testdata/qwen1-tiny int4
+testdata/qwen1-tiny int4/kv-f16
+testdata/qwen1-tiny int4/kvprecision-i8
+testdata/qwen1-tiny int4/slots2
+testdata/qwen1-tiny int4/ssm
+testdata/qwen1-tiny int8int8
+testdata/qwen1-tiny int8int8/g32
 testdata/qwen25vl-tiny f32
 testdata/qwen25vl-tiny int4
 testdata/qwen25vl-tiny int4/kv-f16

@@ -24,9 +24,9 @@
       }
     },
     {
-      "text": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 95.1% of the pulls as Ollama ships them; 0.0% run as text only.",
+      "text": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 96.8% of the pulls as Ollama ships them; 0.0% run as text only.",
       "source": {
-        "path": "docs/measurements/ollama-coverage-2026-12-07.md",
+        "path": "docs/measurements/ollama-coverage-2026-12-07b.md",
         "heading": "Result"
       }
     }

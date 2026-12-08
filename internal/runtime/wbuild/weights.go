@@ -105,11 +105,8 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 			return nil, ErrDirNoStream{Family: arch.Name}
 		}
 	}
-	if arch.Name == "gpt2" {
-		if lora != nil {
-			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the gpt2 (Conv1D/fused-QKV) layout")
-		}
-		return buildGPT2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, &h) // Conv1D layout + fused QKV need a dedicated path
+	if w, ok, err := buildOllamaSweepWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, lora, sink, id, abort, &h); ok {
+		return w, err
 	}
 	if arch.Granite != nil {
 		if lora != nil {
