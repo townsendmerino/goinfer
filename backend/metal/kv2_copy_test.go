@@ -5,10 +5,12 @@ package metal
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"testing"
@@ -1064,7 +1066,7 @@ func TestKVSnap_MetalRoundTripAndDiskSpill(t *testing.T) {
 		}
 		oneSnap := probeSt.Used
 
-		// Run with host budget = 1.5 * oneSnap and disk budget = 64 MiB.
+		// Budget holds one snapshot in RAM and spills older ones to disk.
 		m, err := decoder.Load(fx, decoder.Options{
 			Backend:         "metal",
 			Quant:           "int4",
@@ -1093,6 +1095,124 @@ func TestKVSnap_MetalRoundTripAndDiskSpill(t *testing.T) {
 		}
 		if !slices.Equal(gotToks, wantToks) {
 			t.Fatalf("tokens after disk-promoted restore = %v, want %v", gotToks, wantToks)
+		}
+	})
+
+	// 3. Sliding-window model (Gemma 2) with non-zero window base: spill to disk and promote back.
+	t.Run("e2e/windowed_gemma2_disk_spill", func(t *testing.T) {
+		dir := t.TempDir()
+		srcDir := "../../testdata/gemma2-tiny"
+		entries, err := os.ReadDir(srcDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			b, err := os.ReadFile(filepath.Join(srcDir, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if e.Name() == "config.json" {
+				var cfg map[string]any
+				if err := json.Unmarshal(b, &cfg); err != nil {
+					t.Fatal(err)
+				}
+				cfg["max_position_embeddings"] = 4096
+				cfg["sliding_window"] = 512
+				b, err = json.Marshal(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, e.Name()), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		const (
+			promptLen = 2112
+			prefixLen = 2048
+		)
+		mkPrompt := func(seed int) []int {
+			p := make([]int, promptLen)
+			for i := range p {
+				p[i] = 10 + (seed*97+i*31)%200
+			}
+			return p
+		}
+		promptA := mkPrompt(11)
+		promptB := mkPrompt(22)
+		promptA2 := append(slices.Clone(promptA[:prefixLen]), mkPrompt(33)[:40]...)
+
+		runGreedy := func(m *decoder.Model, prompt []int, n int) []int {
+			t.Helper()
+			ch, gen := m.Generate(context.Background(), prompt, n, decoder.SamplingParams{Temperature: 0})
+			var toks []int
+			for tok := range ch {
+				toks = append(toks, tok)
+			}
+			if err := gen.Err(); err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+			return toks
+		}
+
+		refM, err := decoder.Load(dir, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+		})
+		if err != nil {
+			t.Fatalf("load ref: %v", err)
+		}
+		defer refM.Close()
+		wantToks := runGreedy(refM, promptA2, 4)
+
+		probeM, err := decoder.Load(dir, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+			KVHostBytes:     1 << 28,
+		})
+		if err != nil {
+			t.Fatalf("load probe: %v", err)
+		}
+		runGreedy(probeM, promptA, 1)
+		probeSt, ok := probeM.KVSnapshotStats()
+		probeM.Close()
+		if !ok || probeSt.Used <= 0 {
+			t.Fatalf("windowed probe snapshot not taken: ok=%v stats=%+v", ok, probeSt)
+		}
+		oneSnap := probeSt.Used
+
+		m, err := decoder.Load(dir, decoder.Options{
+			Backend:         "metal",
+			Quant:           "int4",
+			ResidentContext: 4096,
+			ResidentKVSlots: 1,
+			KVHostBytes:     oneSnap + oneSnap/2,
+			KVDiskBytes:     64 << 20,
+			KVDiskDir:       t.TempDir(),
+		})
+		if err != nil {
+			t.Fatalf("load spill: %v", err)
+		}
+		defer m.Close()
+
+		runGreedy(m, promptA, 1)
+		runGreedy(m, promptB, 1)
+		stMid, _ := m.KVSnapshotStats()
+		if stMid.Spilled < 1 || stMid.DiskHeld < 1 {
+			t.Fatalf("expected windowed snapshot to spill to disk: stats=%+v", stMid)
+		}
+		gotToks := runGreedy(m, promptA2, 4)
+		stEnd, _ := m.KVSnapshotStats()
+		if stEnd.DiskPromoted < 1 || stEnd.Restored < 1 {
+			t.Fatalf("expected windowed snapshot to promote from disk and restore: stats=%+v", stEnd)
+		}
+		if !slices.Equal(gotToks, wantToks) {
+			t.Fatalf("windowed tokens after disk-promoted restore = %v, want %v", gotToks, wantToks)
 		}
 	})
 }
