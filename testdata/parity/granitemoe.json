@@ -11,12 +11,12 @@
     "internal/runtime/wbuild/weights_ollama_sweep.go"
   ],
   "deps_hash": "sha256:371668905180252597f7314e7b5da1c1cbbe3e925f7de4bf44f64bfbebd47c3b",
-  "status": "experimental",
-  "validated_at": "64801ef35",
-  "date": "2026-12-07",
-  "reference": "transformers 5.15.0 float64 (GraniteMoeForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 float32 (ibm-granite/granite-3.1-1b-a400m-instruct)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,
