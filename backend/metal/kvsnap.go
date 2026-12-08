@@ -27,7 +27,7 @@ type metalSnapWireHeader struct {
 	CtxCap    int32
 	NumLayers uint32
 	ElemBytes uint32
-	Flags     uint32 // bit 0: kvI8, bit 1: hasMLA
+	Flags     uint32 // bit 0: kvI8, bit 1: hasMLA, bit 2: hasRec
 	DataBytes int64
 }
 
@@ -41,6 +41,7 @@ type metalKVSnapshot struct {
 	elemBytes int
 	kvI8      bool
 	hasMLA    bool
+	hasRec    bool
 	data      atomic.Pointer[[]byte]
 }
 
@@ -56,6 +57,9 @@ func (s *metalKVSnapshot) Bytes() int64 {
 
 func (s *metalKVSnapshot) Serves(end int) bool {
 	if s.data.Load() == nil || end <= 0 || end > s.rows || end%kvmgr.BlockRows != 0 {
+		return false
+	}
+	if s.hasRec && end != s.rows {
 		return false
 	}
 	if !s.matches(s.r) {
@@ -75,7 +79,34 @@ func (s *metalKVSnapshot) matches(r *resident) bool {
 		s.elemBytes == r.kvElemBytes() &&
 		s.kvI8 == r.kvI8 &&
 		s.hasMLA == (r.mla != nil) &&
+		s.hasRec == r.kvSnapRecurrentOK() &&
 		s.winSpan == r.kvSnapWinSpan()
+}
+
+func (r *resident) kvSnapRecurrentOK() bool {
+	return (r.dnet != nil || r.mamba != nil) && r.sconv == nil && r.ink == nil
+}
+
+func (r *resident) recurrentSlotBufs(slot int) []Buffer {
+	var bufs []Buffer
+	for i := range r.layers {
+		L := &r.layers[i]
+		switch {
+		case L.delta != nil:
+			if slot >= 0 && slot < len(L.delta.slotWin) {
+				bufs = append(bufs, L.delta.slotWin[slot], L.delta.slotState[slot])
+			} else {
+				bufs = append(bufs, L.delta.win, L.delta.state)
+			}
+		case L.mamba != nil:
+			if slot >= 0 && slot < len(L.mamba.slotWin) {
+				bufs = append(bufs, L.mamba.slotWin[slot], L.mamba.slotSSM[slot])
+			} else {
+				bufs = append(bufs, L.mamba.win, L.mamba.ssm)
+			}
+		}
+	}
+	return bufs
 }
 
 func (r *resident) kvSnapWinGroup() *kvGroup {
@@ -108,8 +139,11 @@ func kvSnapWindowLo(end, win int) int {
 func (r *resident) kvSnapDeclineReason() string {
 	switch {
 	case len(r.kvRefs) == 0 || len(r.kvSlotSt) == 0:
-		return "no paged KV pool"
-	case r.recurrentModel():
+		if !r.kvSnapRecurrentOK() {
+			return "no paged KV pool"
+		}
+		return ""
+	case r.recurrentModel() && !r.kvSnapRecurrentOK():
 		return "recurrent state is not part of a Metal KV snapshot"
 	default:
 		return ""
@@ -142,6 +176,11 @@ func (r *resident) kvSnapExactBytes(end, winLo int) int64 {
 			total += nBlk * int64(kvmgr.BlockRows*L.geom.nKV*4) * 2 // KS + VS
 		}
 	}
+	if r.kvSnapRecurrentOK() {
+		for _, b := range r.recurrentSlotBufs(0) {
+			total += int64(b.Len()) * 4
+		}
+	}
 	return total
 }
 
@@ -163,7 +202,7 @@ func (a *metalResident) KVSnapshotRollback() int {
 }
 
 // KVSnapshotRecurrent implements resident.KVSubsystem.
-func (a *metalResident) KVSnapshotRecurrent() bool { return false }
+func (a *metalResident) KVSnapshotRecurrent() bool { return a.r.kvSnapRecurrentOK() }
 
 // SnapshotKV implements resident.KVSubsystem: copies rows [0, end) (and [winLo, end) for windowed
 // layers) of slot from Metal's shared KV pool into a self-contained host byte buffer.
@@ -183,28 +222,35 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 	}
 	r.stopExec()
 	r.kvReap(true)
-	if st := &r.kvSlotSt[slot]; st.released || st.stopped || st.valid < end {
-		return nil, &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d holds %d valid rows, need %d", slot, st.valid, end)}
+	hasKV := len(r.kvRefs) > 0 && len(r.kvSlotSt) > 0
+	if hasKV {
+		if st := &r.kvSlotSt[slot]; st.released || st.stopped || st.valid < end {
+			return nil, &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d holds %d valid rows, need %d", slot, st.valid, end)}
+		}
 	}
 
 	winSpan := r.kvSnapWinSpan()
 	winLo := 0
-	if wg := r.kvSnapWinGroup(); wg != nil {
-		winLo = max(wg.kvBase[slot], kvSnapWindowLo(end, wg.win))
-		if winLo > end {
-			winLo = end
+	if hasKV {
+		if wg := r.kvSnapWinGroup(); wg != nil {
+			winLo = max(wg.kvBase[slot], kvSnapWindowLo(end, wg.win))
+			if winLo > end {
+				winLo = end
+			}
 		}
 	}
 
 	endBlk := end / kvmgr.BlockRows
-	for _, g := range r.kvGs {
-		loBlk := 0
-		if g.win > 0 {
-			loBlk = winLo / kvmgr.BlockRows
-		}
-		for b := loBlk; b < endBlk; b++ {
-			if *g.kvRow(slot, b) == 0 {
-				return nil, &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d holds no block for rows from %d", slot, b*kvmgr.BlockRows)}
+	if hasKV {
+		for _, g := range r.kvGs {
+			loBlk := 0
+			if g.win > 0 {
+				loBlk = winLo / kvmgr.BlockRows
+			}
+			for b := loBlk; b < endBlk; b++ {
+				if *g.kvRow(slot, b) == 0 {
+					return nil, &residency.KVCopyDecline{Reason: fmt.Sprintf("slot %d holds no block for rows from %d", slot, b*kvmgr.BlockRows)}
+				}
 			}
 		}
 	}
@@ -251,6 +297,15 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 			}
 		}
 	}
+	if r.kvSnapRecurrentOK() {
+		for _, b := range r.recurrentSlotBufs(slot) {
+			nb := b.Len() * 4
+			if err := gpu.Download(b, data[off:off+nb]); err != nil {
+				return nil, err
+			}
+			off += nb
+		}
+	}
 	s := &metalKVSnapshot{
 		r:         r,
 		rows:      end,
@@ -261,6 +316,7 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 		elemBytes: r.kvElemBytes(),
 		kvI8:      r.kvI8,
 		hasMLA:    r.mla != nil,
+		hasRec:    r.kvSnapRecurrentOK(),
 	}
 	s.data.Store(&data)
 	return s, nil
@@ -296,136 +352,148 @@ func (a *metalResident) RestoreKV(snap dres.KVSnapshot, slot, end int) error {
 	r.stopExec()
 	r.kvReap(true)
 
-	endBlk := end / kvmgr.BlockRows
-	snapEndBlk := s.rows / kvmgr.BlockRows
+	hasKV := len(r.kvRefs) > 0 && len(r.kvSlotSt) > 0
+	off := 0
+	if hasKV {
+		endBlk := end / kvmgr.BlockRows
+		snapEndBlk := s.rows / kvmgr.BlockRows
 
-	type groupPlan struct {
-		g      *kvGroup
-		loBlk  int
-		newIDs []uint32
-		reused []bool
-	}
-	plans := make([]groupPlan, len(r.kvGs))
-	rollback := func(upTo int) {
-		for i := 0; i <= upTo; i++ {
-			p := plans[i]
-			for j, id := range p.newIDs {
-				if id != 0 && !p.reused[j] {
-					p.g.kvUnref(id)
+		type groupPlan struct {
+			g      *kvGroup
+			loBlk  int
+			newIDs []uint32
+			reused []bool
+		}
+		plans := make([]groupPlan, len(r.kvGs))
+		rollback := func(upTo int) {
+			for i := 0; i <= upTo; i++ {
+				p := plans[i]
+				for j, id := range p.newIDs {
+					if id != 0 && !p.reused[j] {
+						p.g.kvUnref(id)
+					}
 				}
 			}
 		}
-	}
 
-	// Acquire private blocks for every group before mutating any table.
-	for gi, g := range r.kvGs {
-		loBlk := 0
-		if g.win > 0 {
-			loBlk = max(s.winLo, kvSnapWindowLo(end, g.win)) / kvmgr.BlockRows
+		// Acquire private blocks for every group before mutating any table.
+		for gi, g := range r.kvGs {
+			loBlk := 0
+			if g.win > 0 {
+				loBlk = max(s.winLo, kvSnapWindowLo(end, g.win)) / kvmgr.BlockRows
+			}
+			nBlk := endBlk - loBlk
+			p := groupPlan{
+				g:      g,
+				loBlk:  loBlk,
+				newIDs: make([]uint32, nBlk),
+				reused: make([]bool, nBlk),
+			}
+			plans[gi] = p
+			for j := range nBlk {
+				b := loBlk + j
+				if cur := *g.kvRow(slot, b); cur != 0 && g.kvRefs[cur] == 1 {
+					p.newIDs[j] = cur
+					p.reused[j] = true
+					continue
+				}
+				id, err := r.kvTake(g, slot, b, false)
+				if err != nil {
+					rollback(gi)
+					return err
+				}
+				p.newIDs[j] = id
+			}
 		}
-		nBlk := endBlk - loBlk
-		p := groupPlan{
-			g:      g,
-			loBlk:  loBlk,
-			newIDs: make([]uint32, nBlk),
-			reused: make([]bool, nBlk),
+
+		planOf := make(map[*kvGroup]*groupPlan, len(plans))
+		for i := range plans {
+			p := &plans[i]
+			planOf[p.g] = p
+			for b := 0; b < p.loBlk && b < p.g.kvTabBlocks; b++ {
+				e := p.g.kvRow(slot, b)
+				p.g.kvUnref(*e)
+				*e = 0
+			}
+			for j, id := range p.newIDs {
+				b := p.loBlk + j
+				e := p.g.kvRow(slot, b)
+				if !p.reused[j] {
+					p.g.kvUnref(*e)
+					*e = id
+				}
+			}
+			if p.g.win > 0 {
+				p.g.kvBase[slot] = p.loBlk * kvmgr.BlockRows
+			}
 		}
-		plans[gi] = p
-		for j := range nBlk {
-			b := loBlk + j
-			if cur := *g.kvRow(slot, b); cur != 0 && g.kvRefs[cur] == 1 {
-				p.newIDs[j] = cur
-				p.reused[j] = true
+		r.kvTrim(slot, end)
+
+		for l := range r.layers {
+			L := &r.layers[l]
+			if L.kvShared || r.kvSlotBytes[l] == 0 {
 				continue
 			}
-			id, err := r.kvTake(g, slot, b, false)
-			if err != nil {
-				rollback(gi)
-				return err
+			g := r.kvGroupOf(l)
+			p := planOf[g]
+			snapLoBlk := 0
+			if g.win > 0 {
+				snapLoBlk = s.winLo / kvmgr.BlockRows
 			}
-			p.newIDs[j] = id
-		}
-	}
+			skipHead := p.loBlk - snapLoBlk
+			skipTail := snapEndBlk - endBlk
 
-	planOf := make(map[*kvGroup]*groupPlan, len(plans))
-	for i := range plans {
-		p := &plans[i]
-		planOf[p.g] = p
-		for b := 0; b < p.loBlk && b < p.g.kvTabBlocks; b++ {
-			e := p.g.kvRow(slot, b)
-			p.g.kvUnref(*e)
-			*e = 0
-		}
-		for j, id := range p.newIDs {
-			b := p.loBlk + j
-			e := p.g.kvRow(slot, b)
-			if !p.reused[j] {
-				p.g.kvUnref(*e)
-				*e = id
+			planes := 2
+			if L.mla != nil {
+				planes = 1
 			}
-		}
-		if p.g.win > 0 {
-			p.g.kvBase[slot] = p.loBlk * kvmgr.BlockRows
-		}
-	}
-	r.kvTrim(slot, end)
-
-	off := 0
-	for l := range r.layers {
-		L := &r.layers[l]
-		if L.kvShared || r.kvSlotBytes[l] == 0 {
-			continue
-		}
-		g := r.kvGroupOf(l)
-		p := planOf[g]
-		snapLoBlk := 0
-		if g.win > 0 {
-			snapLoBlk = s.winLo / kvmgr.BlockRows
-		}
-		skipHead := p.loBlk - snapLoBlk
-		skipTail := snapEndBlk - endBlk
-
-		planes := 2
-		if L.mla != nil {
-			planes = 1
-		}
-		blockBytes := r.kvNullBytes[l]
-		off += skipHead * blockBytes * planes
-		for _, id := range p.newIDs {
-			if err := gpu.Upload(r.kc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
-				return err
-			}
-			off += blockBytes
-			if L.mla == nil {
-				if err := gpu.Upload(r.vc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
+			blockBytes := r.kvNullBytes[l]
+			off += skipHead * blockBytes * planes
+			for _, id := range p.newIDs {
+				if err := gpu.Upload(r.kc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
 					return err
 				}
 				off += blockBytes
+				if L.mla == nil {
+					if err := gpu.Upload(r.vc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
+						return err
+					}
+					off += blockBytes
+				}
+			}
+			off += skipTail * blockBytes * planes
+			if r.kvI8 && L.geom != nil {
+				sb := kvmgr.BlockRows * L.geom.nKV * 4
+				off += skipHead * sb * 2
+				for _, id := range p.newIDs {
+					if err := gpu.Upload(r.ks[l].At(int(id)*sb), data[off:off+sb]); err != nil {
+						return err
+					}
+					off += sb
+					if err := gpu.Upload(r.vs[l].At(int(id)*sb), data[off:off+sb]); err != nil {
+						return err
+					}
+					off += sb
+				}
+				off += skipTail * sb * 2
 			}
 		}
-		off += skipTail * blockBytes * planes
-		if r.kvI8 && L.geom != nil {
-			sb := kvmgr.BlockRows * L.geom.nKV * 4
-			off += skipHead * sb * 2
-			for _, id := range p.newIDs {
-				if err := gpu.Upload(r.ks[l].At(int(id)*sb), data[off:off+sb]); err != nil {
-					return err
-				}
-				off += sb
-				if err := gpu.Upload(r.vs[l].At(int(id)*sb), data[off:off+sb]); err != nil {
-					return err
-				}
-				off += sb
+
+		st := &r.kvSlotSt[slot]
+		st.released, st.stopped = false, false
+		st.valid = end
+		r.kvUseTick++
+		st.use = r.kvUseTick
+	}
+	if r.kvSnapRecurrentOK() {
+		for _, b := range r.recurrentSlotBufs(slot) {
+			nb := b.Len() * 4
+			if err := gpu.Upload(b, data[off:off+nb]); err != nil {
+				return err
 			}
-			off += skipTail * sb * 2
+			off += nb
 		}
 	}
-
-	st := &r.kvSlotSt[slot]
-	st.released, st.stopped = false, false
-	st.valid = end
-	r.kvUseTick++
-	st.use = r.kvUseTick
 	return nil
 }
 
@@ -446,6 +514,9 @@ func (a *metalResident) MarshalKVSnapshot(h dres.KVSnapshot, w io.Writer) error 
 	}
 	if s.hasMLA {
 		flags |= 2
+	}
+	if s.hasRec {
+		flags |= 4
 	}
 	hdr := metalSnapWireHeader{
 		Version:   metalSnapWireVersion,
@@ -478,11 +549,13 @@ func (a *metalResident) UnmarshalKVSnapshot(rd io.Reader) (dres.KVSnapshot, erro
 	r := a.r
 	kvI8 := hdr.Flags&1 != 0
 	hasMLA := hdr.Flags&2 != 0
+	hasRec := hdr.Flags&4 != 0
 	if int(hdr.CtxCap) != r.ctxCap ||
 		int(hdr.NumLayers) != len(r.layers) ||
 		int(hdr.ElemBytes) != r.kvElemBytes() ||
 		kvI8 != r.kvI8 ||
 		hasMLA != (r.mla != nil) ||
+		hasRec != r.kvSnapRecurrentOK() ||
 		int(hdr.WinSpan) != r.kvSnapWinSpan() {
 		return nil, errors.New("metal: spilled KVSnapshot geometry does not match resident")
 	}
@@ -507,6 +580,7 @@ func (a *metalResident) UnmarshalKVSnapshot(rd io.Reader) (dres.KVSnapshot, erro
 		elemBytes: int(hdr.ElemBytes),
 		kvI8:      kvI8,
 		hasMLA:    hasMLA,
+		hasRec:    hasRec,
 	}
 	s.data.Store(&data)
 	return s, nil
