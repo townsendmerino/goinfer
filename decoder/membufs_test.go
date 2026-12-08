@@ -112,7 +112,7 @@ func stateSpecsByFamily(a *darch.Architecture, l int) []StateSpec {
 		return []StateSpec{{Name: "window", Floats: (p.DConv - 1) * p.Mixer().ConvDim()}, {Name: "state", Floats: p.NHeads * p.HeadDim * p.DState}}
 	}
 	switch {
-	case a.Qwen35 != nil && a.IsLinearLayer(l):
+	case a.Qwen35 != nil && a.Qwen4 == nil && a.IsLinearLayer(l):
 		p := a.Qwen35
 		keyDim, valueDim := p.NumKeyHeads*p.KeyHeadDim, p.NumValueHeads*p.ValueHeadDim
 		return []StateSpec{{Name: "window", Floats: (p.ConvKernel - 1) * (2*keyDim + valueDim)}, {Name: "state", Floats: p.NumValueHeads * p.KeyHeadDim * p.ValueHeadDim}}

@@ -72,6 +72,7 @@ const (
 	attnGemma4       = program.AttnGemma4
 	attnInkling2     = program.AttnInkling2
 	opInkling2       = program.OpInkling2
+	opQwen4          = program.OpQwen4
 	ffnGated         = program.FfnGated
 	ffnNonGated      = program.FfnNonGated
 	ffnMoE           = program.FfnMoE

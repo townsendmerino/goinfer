@@ -86,7 +86,7 @@ func ArmLoad(loadPath string, opts decoder.Options, advice string, read decoder.
 	if !on {
 		return nil, func(err error) error { return err }, func() {}
 	}
-	return armLoad(loadPath, opts, advice, []Source{{"swap", read, threshold}}, fmt.Sprintf("swap +%d MB over baseline", thresholdMB))
+	return armLoad(loadPath, opts, advice, []Source{{Name: "swap", Read: read, Threshold: threshold}}, fmt.Sprintf("swap +%d MB over baseline", thresholdMB))
 }
 
 // armLoad is ArmLoad over the sources Select chose: any one of them passing its threshold closes the abort channel, and the abort message
@@ -99,7 +99,7 @@ func armLoad(loadPath string, opts decoder.Options, advice string, srcs []Source
 	var trippedUsed, trippedDelta int64
 
 	logs.Infof("swap guard (load): armed for %s: %s", loadPath, banner)
-	watch := Start(srcs, 0, func(src Source, used, delta int64) {
+	watch := Start("swap guard (load)", srcs, 0, func(src Source, used, delta int64) {
 		mu.Lock()
 		first := !tripped
 		if first {

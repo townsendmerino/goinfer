@@ -476,7 +476,7 @@ func runCommentsOnlyChecks(goFiles []string) []CommentsOnlyCheck {
 			step("step", label, cmd)
 		}
 	}
-	step("step", "citation lint", exec.Command("python3", "scripts/queue_citation_lint.py"))
+	step("step", "citation lint", exec.Command("go", "run", "./cmd/repotool", "citation-lint"))
 	return out
 }
 

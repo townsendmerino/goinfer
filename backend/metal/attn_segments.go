@@ -191,6 +191,22 @@ func (r *resident) attnOutGate(e *Encoder, a *attnEnc) {
 	e.Dispatch(r.pDnAttnGate, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd)
 }
 
+// attnOutGateProj projects the pre-attention normed input (r.aq/r.aSc, untouched since attnInputNorm) through L.gW/L.gS into
+// r.dnAGate and applies sigmoid gating to r.ctx in place: element-wise (Olmicro: gRows == nH*hd) or head-wise (gRows == nH).
+func (r *resident) attnOutGateProj(e *Encoder, a *attnEnc) {
+	L := a.L
+	if L.gW8 {
+		e.Dispatch(r.pGemvW8, L.gRows*32, 32, r.aq, r.aSc, L.gW, L.gS, r.dnAGate, r.uH)
+	} else {
+		e.DispatchTG(r.pSA, L.gRows*32, 256, r.H*2, L.gW, L.gS, r.aq, r.aSc, r.dnAGate, r.uH)
+	}
+	if L.gRows == r.nH {
+		e.Dispatch(r.pAttnGateHead, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd, a.g.uHd)
+		return
+	}
+	e.Dispatch(r.pDnAttnGate, a.nHhd, 256, r.ctx, r.dnAGate, a.g.uNHhd)
+}
+
 // attnOutForm is how the output tail ends: into the residual with the output projection's dispatch (attnOutFused, with its bias
 // where attnOutFusedBias), or into the oO scratch and added after (attnOutScratch), with a post-attention norm between where
 // attnOutScratchNorm.

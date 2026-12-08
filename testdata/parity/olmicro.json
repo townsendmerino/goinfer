@@ -1,0 +1,26 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant",
+    "deltanet"
+  ],
+  "own": [
+    "internal/runtime/cpuengine/forward_qwen35.go",
+    "decoder/olmicro_test.go",
+    "internal/runtime/families/arch_olmicro.go",
+    "decoder/config/config_olmohybrid.go"
+  ],
+  "deps_hash": "sha256:876697be966726734640e1763670059959eee2634c1cb7fd37c4545ada5d2edd",
+  "status": "experimental",
+  "validated_at": "be40af4e3",
+  "date": "2026-12-07",
+  "reference": "transformers 5.16.1 float32 (allenai/olmicro-275m-base modeling_olmicro.py, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

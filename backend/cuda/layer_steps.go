@@ -16,19 +16,20 @@ import (
 type cudaStep uint8
 
 const (
-	stepQKV      cudaStep = iota + 1 // static: segA, the input norm through the QK-norm and v-norm
-	stepAttnGap                      // dynamic: decodeAttnGap, rope, the KV store into the bound slot, attention by lane
-	stepMLA                          // dynamic: segAMLA
-	stepOutFFN                       // static: segB, the output projection and its residual, then the FFN up to the router readback
-	stepDeltaNet                     // static: deltaNetMixer then segBFFN, one captured segment
-	stepMamba                        // static: mambaMixer
-	stepFFNOnly                      // static: nonGatedMLP
-	stepInkling2                     // dynamic: inkling2Visit
-	stepTail                         // dynamic, then static: layerTail, the router readback and expert DMA, then segC
+	stepQKV       cudaStep = iota + 1 // static: segA, the input norm through the QK-norm and v-norm
+	stepAttnGap                       // dynamic: decodeAttnGap, rope, the KV store into the bound slot, attention by lane
+	stepMLA                           // dynamic: segAMLA
+	stepOutFFN                        // static: segB, the output projection and its residual, then the FFN up to the router readback
+	stepDeltaNet                      // static: deltaNetMixer then segBFFN, one captured segment
+	stepShortConv                     // static: shortConvMixer then segBFFN
+	stepMamba                         // static: mambaMixer
+	stepFFNOnly                       // static: nonGatedMLP
+	stepInkling2                      // dynamic: inkling2Visit
+	stepTail                          // dynamic, then static: layerTail, the router readback and expert DMA, then segC
 )
 
 var cudaStepNames = [...]string{stepQKV: "qkv", stepAttnGap: "attnGap", stepMLA: "mla", stepOutFFN: "outFFN",
-	stepDeltaNet: "deltaNet", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepTail: "tail"}
+	stepDeltaNet: "deltaNet", stepShortConv: "shortConv", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepTail: "tail"}
 
 func (s cudaStep) String() string {
 	if int(s) < len(cudaStepNames) && cudaStepNames[s] != "" {
@@ -56,18 +57,20 @@ var cudaSublayerSteps = []struct {
 	{[]program.Sublayer{program.SublayerMLA, program.SublayerMoE}, false, mlaSteps},
 	{[]program.Sublayer{program.SublayerDeltaNet, program.SublayerDenseFFN}, false, deltaNetSteps},
 	{[]program.Sublayer{program.SublayerDeltaNet, program.SublayerMoE}, false, deltaNetSteps},
+	{[]program.Sublayer{program.SublayerShortConv, program.SublayerDenseFFN}, false, shortConvSteps},
 	{[]program.Sublayer{program.SublayerMamba}, false, mambaSteps},         // Nemotron-H's Mamba-2 block
 	{[]program.Sublayer{program.SublayerNonGatedFFN}, false, ffnOnlySteps}, // Nemotron-H's MLP block
 	{[]program.Sublayer{program.SublayerInkling2}, false, inkling2Steps},   // Inkling 2 visit
 }
 
 var (
-	attnSteps     = []cudaStep{stepQKV, stepAttnGap, stepOutFFN, stepTail}
-	mlaSteps      = []cudaStep{stepMLA, stepOutFFN, stepTail}
-	deltaNetSteps = []cudaStep{stepDeltaNet, stepTail}
-	mambaSteps    = []cudaStep{stepMamba, stepTail}
-	ffnOnlySteps  = []cudaStep{stepFFNOnly, stepTail}
-	inkling2Steps = []cudaStep{stepInkling2}
+	attnSteps      = []cudaStep{stepQKV, stepAttnGap, stepOutFFN, stepTail}
+	mlaSteps       = []cudaStep{stepMLA, stepOutFFN, stepTail}
+	deltaNetSteps  = []cudaStep{stepDeltaNet, stepTail}
+	shortConvSteps = []cudaStep{stepShortConv, stepTail}
+	mambaSteps     = []cudaStep{stepMamba, stepTail}
+	ffnOnlySteps   = []cudaStep{stepFFNOnly, stepTail}
+	inkling2Steps  = []cudaStep{stepInkling2}
 )
 
 // cudaSublayersOf is a layer's sublayer pattern, program.SublayersOf's kinds checked by program.CheckSublayerClaims, and whether
@@ -118,6 +121,8 @@ func loadedSublayers(L *cudaLayer) []program.Sublayer {
 	switch {
 	case L.dnQKV.N > 0:
 		s = append(s, program.SublayerDeltaNet)
+	case L.sconv != nil:
+		s = append(s, program.SublayerShortConv)
 	case L.mbIn.N > 0:
 		s = append(s, program.SublayerMamba)
 	case L.mlaQA.N > 0 || L.mlaQ.N > 0:
@@ -226,6 +231,11 @@ func (r *cudaResident) runStep(st cudaStep, Ly *cudaLayer, l, pos, ropePos int, 
 			return e
 		}
 		return r.segBFFN(Ly, l, r.x)
+	case stepShortConv:
+		if e := r.shortConvMixer(Ly, l); e != nil {
+			return e
+		}
+		return r.segBFFN(Ly, l, r.x)
 	case stepMamba:
 		return r.mambaMixer(Ly)
 	case stepFFNOnly:
@@ -300,8 +310,14 @@ func cudaPrefillStepsOf(ops []program.Op) []prefillStep {
 	var steps []prefillStep
 	switch pattern[0] {
 	case program.SublayerAttention:
+		if slices.ContainsFunc(ops, func(o program.Op) bool { return o.Kind == program.OpOutGate }) {
+			return nil
+		}
 		steps = append(steps, pstepAttn)
 	case program.SublayerDeltaNet:
+		if slices.ContainsFunc(ops, func(o program.Op) bool { return o.Kind == program.OpNorm && o.Norm.Slot == program.SlotPostAttn }) {
+			return nil
+		}
 		steps = append(steps, pstepDeltaNet)
 	default:
 		return nil

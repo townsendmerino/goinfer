@@ -181,6 +181,25 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
 			HiddenAct: "silu",
 		}
+	case "olmo2":
+		return &Config{
+			ModelType: "olmo2", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
+	case "exaone4":
+		return &Config{
+			ModelType: "exaone4", VocabSize: 128, HiddenDim: 16, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu", SlidingWindow: 8, SlidingWindowPattern: 4,
+			LayerTypes: []string{"sliding_attention", "sliding_attention", "sliding_attention", "full_attention"},
+		}
+	case "glm4":
+		return &Config{
+			ModelType: "glm4", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1.5e-5, RoPEGlobalBase: 500000,
+			HiddenAct: "silu", AttentionBias: true, PartialRotaryFactor: 0.5,
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -205,6 +224,15 @@ func representativeConfig(modelType string) *Config {
 			LinearConvKernelDim: 4, LinearKeyHeadDim: 8, LinearValueHeadDim: 16,
 			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
 			RopeParameters: json.RawMessage(`{"rope_theta":null}`),
+		}
+	case "olmicro":
+		return &Config{
+			ModelType: "olmicro", VocabSize: 128, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 16, IntermediateDim: 128, RMSNormEps: 1e-6, EmbeddingNormEps: 1e-6,
+			EmbedScale: 8, HiddenAct: "silu", UseAttentionGate: true, UseHeadQKNorm: true,
+			LayerTypes:          []string{"linear_attention", "linear_attention", "linear_attention", "full_attention"},
+			LinearConvKernelDim: 4, LinearKeyHeadDim: 8, LinearValueHeadDim: 16,
+			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
 		}
 	case "smollm3":
 		// SmolLM3-3B: llama dense + per-layer NoPE (no_rope_layers). NumLayers=4 with the
@@ -302,6 +330,23 @@ func representativeConfig(modelType string) *Config {
 			}
 		}
 		return cfg
+	case "qwen4_moe", "qwen4_moe_text":
+		return &Config{
+			ModelType: modelType, VocabSize: 256, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 16, HiddenAct: "silu", RMSNormEps: 1e-6,
+			LayerTypes:          []string{"linear_attention", "linear_attention", "linear_attention", "full_attention"},
+			LinearConvKernelDim: 4, LinearKeyHeadDim: 16, LinearValueHeadDim: 16,
+			LinearNumKeyHeads: 2, LinearNumValueHeads: 4,
+			NumExperts: 4, NumExpertsPerTok: 2, MoeIntermediateSize: 32, SharedExpertIntermediateSize: 32,
+			RopeParameters: json.RawMessage(`{"rope_type":"default","rope_theta":1000000.0,"partial_rotary_factor":0.25}`),
+			Qwen4: &dconfig.Qwen4Config{
+				HCCount: 4, HCLowrank: 16,
+				PLELayerIDs: []int{2}, PLEEmbedDim: 32, PLEConvKernelSize: 3,
+				NgramSize: 2, HeadsPerNgram: 2, NgramVocabSizeBase: 64, MakeNgramVocabSizeDivisibleBy: 1, Seed: 42,
+				IndexerNHeads: 4, IndexerKVHeads: 1, IndexerHeadDim: 16, IndexerBudget: 2, IndexerCompressRatio: 2,
+				OutputGateType: "sigmoid",
+			},
+		}
 	case "qwen3_5_moe", "qwen3_5_moe_text":
 		return &Config{
 			ModelType: modelType, VocabSize: 256, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
@@ -387,6 +432,15 @@ func representativeConfig(modelType string) *Config {
 				BlockSize: 2, QKClip: 6, RelClip: 3, LogFloor: 4, LogAlpha: 0.5, SituBeta: 2, SituLinearBeta: 3, PaddedVocab: 96,
 				LoopStart: 2, LoopEnd: 4, LoopPasses: 3, GateRank: 8},
 		}
+	case "aion_instruct":
+		return &Config{
+			ModelType: "aion_instruct", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 32, VocabSize: 256, IntermediateDim: 128, RMSNormEps: 1e-6,
+			SlidingWindow: 4,
+			LayerTypes:    []string{"sliding_attention", "full_attention", "sliding_attention", "sliding_attention"},
+			RopeParameters: json.RawMessage(`{"full_attention":{"rope_type":"yarn","rope_theta":32000,"factor":16,"original_max_position_embeddings":4,"beta_fast":32,"beta_slow":1},` +
+				`"sliding_attention":{"rope_type":"default","rope_theta":32000}}`),
+		}
 	case "llama-nsa", "llama_nsa":
 		return &Config{
 			ModelType: "llama-nsa", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
@@ -431,6 +485,16 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000000,
 			HiddenAct:           "silu",
 			AttentionMultiplier: 0.5,
+		}
+	case "lfm3", "lfm3_vl":
+		return &Config{
+			ModelType: "lfm3", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, NormEps: 1e-5,
+			ConvLCache: 7, ConvDim: 64, ConvBias: false, UseSandwichNorm: true,
+			SlidingWindow: 4,
+			LayerTypes:    []string{"conv", "full_attention", "conv", "sliding_attention"},
+			RopeParameters: json.RawMessage(`{"full_attention":{"rope_type":"default","rope_theta":1000000,"partial_rotary_factor":0.5},` +
+				`"sliding_attention":{"rope_type":"default","rope_theta":10000}}`),
 		}
 	case "lfm2", "lfm2_vl":
 		// LFM2/LFM2.5 (and LFM2-VL's text_config, S10): a conv/attention hybrid whose per-layer kind rides on LayerTypes.
@@ -583,8 +647,13 @@ var familyDocs = map[string]familyDoc{
 	"qwen3_vl_moe":        {"Qwen3-VL MoE", "Qwen3-VL-30B-A3B: qwen3_moe (QK-norm, 128 experts top 8, no shared expert) + interleaved m-RoPE; the Qwen3-VL vision tower with DeepStack", "safetensors", "text (+ vision tower)"},
 	"llama":               {"Llama", "Meta Llama 2/3 dense (single-base RoPE)", "safetensors, GGUF, GPTQ, AWQ", "text"},
 	"smollm3":             {"SmolLM3", "HuggingFaceTB SmolLM3-3B: llama dense + per-layer NoPE on every 4th layer, tied embeddings", "safetensors", "text"},
+	"olmo2":               {"Olmo 2", "Ai2 Olmo 2 (1B/7B/13B/32B): post-only RMSNorm, whole-vector QK-norm, full attention with standard RoPE", "safetensors", "text"},
 	"olmo3":               {"Olmo 3", "Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only", "safetensors", "text"},
+	"exaone4":             {"EXAONE 4.0", "LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid", "safetensors", "text"},
+	"glm4":                {"GLM-4", "Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE", "safetensors", "text"},
+	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
+	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
 	// "Llama: llama, internlm3" rather than open a second row that competes for the same
@@ -600,6 +669,8 @@ var familyDocs = map[string]familyDoc{
 	"cohere2":          {"Command-R7B", "Cohere2 Command-R7B / Command-A (cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm)", "safetensors", "text"},
 	"mixtral":          {"Mixtral", "Mistral + sparse MoE FFN (router + top-k experts)", "safetensors, GGUF", "text"},
 	"mellum":           {"Mellum2", "JetBrains Mellum2 code model (MoE + sliding/full interleave + YaRN)", "safetensors, GGUF", "text"},
+	"qwen4_moe":        {"Qwen4-MoE", "Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert", "safetensors", "text"},
+	"qwen4_moe_text":   {"Qwen4-MoE", "Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert", "safetensors", "text"},
 	"qwen3_5_moe":      {"Qwen3.5-MoE", "Qwen3.5/3.6 hybrid: Gated DeltaNet + softmax + MoE", "safetensors, GGUF", "text"},
 	"qwen3_5_moe_text": {"Qwen3.5-MoE", "Qwen3.5/3.6 hybrid: Gated DeltaNet + softmax + MoE", "safetensors, GGUF", "text"},
 	"qwen3_5":          {"Qwen3.8", "Qwen3.8 dense: the same Gated DeltaNet + softmax 3:1 hybrid as Qwen3.5-MoE, with a plain SwiGLU in place of the router", "safetensors, GGUF", "text (+ vision tower)"},
@@ -626,6 +697,8 @@ var familyDocs = map[string]familyDoc{
 	"gpt_oss":          {"gpt-oss", "OpenAI gpt-oss 20b/120b sparse MoE: per-head attention sinks + clamped interleaved-SwiGLU + alternating sliding/full + YaRN (MXFP4 experts; GPU-resident on BOTH Metal and CUDA since 2026-08-31 — the CUDA half validated on the real 20B, resident on an 8 GB card via --moe-cache-experts)", "safetensors, GGUF", "text"},
 	"lfm2":             {"LFM2.5", "Liquid AI LFM2/LFM2.5 hybrid: a gated short convolution on most layers, GQA + QK-norm on the rest (CPU-only — no backend implements FeatShortConv)", "safetensors", "text (+ vision tower)"},
 	"lfm2_vl":          {"LFM2.5", "Liquid AI LFM2/LFM2.5 hybrid: a gated short convolution on most layers, GQA + QK-norm on the rest (CPU-only — no backend implements FeatShortConv)", "safetensors", "text (+ vision tower)"},
+	"lfm3":             {"LFM3", "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)", "safetensors", "text"},
+	"lfm3_vl":          {"LFM3", "Liquid AI LFM3 tri-hybrid: gated short convolution + sliding/full GQA with head-wise sigmoid gate, zero-tail partial RoPE, and sandwich norms (CPU-only)", "safetensors", "text"},
 }
 
 // siteDoc is what goinfer.dev's model pages say about a family in plain words. Keyed by
@@ -643,7 +716,9 @@ var siteTasks = map[string]bool{"chat": true, "code": true, "vision": true, "aud
 
 var siteDocs = map[string]siteDoc{
 	"olmo_hybrid":      {"Ai2's 7B hybrid: mostly linear-attention layers, a few full-attention ones, no position encoding at all.", []string{"chat"}},
+	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
+	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},
 	"qwen3_5_moe":      {"Qwen3.5 and 3.6 mixture-of-experts on hybrid attention.", []string{"chat"}},
 	"qwen3_5":          {"Qwen3.8 dense: the same hybrid attention, without the experts. Reads images (verified on Qwen3.5-0.8B).", []string{"chat", "vision"}},
 	"deepseek_v2":      {"DeepSeek-V2 and V2-Lite: a compressed attention cache plus experts.", []string{"chat"}},
@@ -661,6 +736,7 @@ var siteDocs = map[string]siteDoc{
 	"granite":          {"IBM's Granite 4.2 dense, 3B to 30B.", []string{"chat"}},
 	"internlm2":        {"Shanghai AI Lab's InternLM2.", []string{"chat"}},
 	"lfm2":             {"Liquid AI's LFM2 and LFM2.5: short convolutions mixed with attention. LFM2.5-VL reads images (SigLIP2 tower).", []string{"chat", "vision"}},
+	"lfm3":             {"Liquid AI's LFM3 (1.7B): short convolutions mixed with sliding and full attention, text only on the CPU.", []string{"chat"}},
 	"laguna":           {"poolside's Laguna coding models.", []string{"code"}},
 	"flint":            {"Cognichip's Flint 36B mixture-of-experts (about 3B active per token), built for chip design and RTL/Verilog.", []string{"chat", "code"}},
 	"inkling2_loop":    {"Thinking Machines' Inkling-2-Mini, a looped mixture-of-experts (24 layers, 48 layer visits a token), text only, on the CPU.", []string{"chat", "code"}},
@@ -670,7 +746,11 @@ var siteDocs = map[string]siteDoc{
 	"mistral3":         {"Ministral 3, 3B to 14B. Reads images (Pixtral tower).", []string{"chat", "vision"}},
 	"mistral":          {"Mistral-style dense models with a sliding attention window.", []string{"chat"}},
 	"mixtral":          {"Mistral's mixture-of-experts.", []string{"chat"}},
+	"olmo2":            {"Ai2's Olmo 2, 1B through 32B.", []string{"chat"}},
 	"olmo3":            {"Ai2's Olmo 3, 7B and 32B.", []string{"chat"}},
+	"exaone4":          {"LG AI Research's EXAONE 4.0, 1.2B and 32B.", []string{"chat"}},
+	"glm4":             {"Zhipu's GLM-4 dense, 9B and 32B (0414).", []string{"chat"}},
+	"aion_instruct":    {"Microsoft's Aion 1.0 Instruct, 2.3B.", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
 	"qwen2":            {"Qwen2 and Qwen2.5, including the Coder models most of goinfer's numbers are measured on.", []string{"chat", "code"}},

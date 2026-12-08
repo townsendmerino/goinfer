@@ -87,6 +87,7 @@ func serverBanner(s *server, cfg config) []string {
 		HasSpeech:   len(s.speech) > 0,
 		Web:         cfg.web,
 		AllowAdmin:  cfg.allowAdmin,
+		LogRequests: cfg.logRequests,
 		LoadSummary: loadSum,
 	})
 }

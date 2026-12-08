@@ -81,6 +81,9 @@ var censusFixtures = []string{
 	"selftestdata/llama-tiny",
 	"selftestdata/qwen35-tiny",
 	"selftestdata/qwen35vl-tiny",
+	"testdata/aion-instruct-tiny",
+	"testdata/exaone4-tiny",
+	"testdata/glm4-tiny",
 	"testdata/gptoss_tiny.gguf",
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	"testdata/internlm2-tiny",
@@ -88,9 +91,13 @@ var censusFixtures = []string{
 	"testdata/laguna-m1-tiny",
 	"testdata/laguna-xs2-tiny",
 	"testdata/laguna-xs21-tiny",
+	"testdata/lfm3-tiny",
+	"testdata/olmicro-tiny",
+	"testdata/olmo2-tiny",
 	"testdata/qwen3_5-tiny",
 	"testdata/qwen3_5-tiny-normw",
 	"testdata/qwen3_5_moe-tiny",
+	"testdata/qwen4-moe-tiny",
 	"testdata/spark2-5-tiny",
 }
 

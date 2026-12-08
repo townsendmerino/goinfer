@@ -21,6 +21,7 @@
     "decoder/config/config.go",
     "decoder/config/config_gemma4.go",
     "decoder/config/config_inkling2.go",
+    "decoder/config/config_qwen4.go",
     "decoder/backend.go",
     "decoder/blockspec.go",
     "internal/runtime/specdecode/blockspec.go",

@@ -620,6 +620,19 @@ func nearestDir(dir string) string {
 	}
 }
 
+// NeedBytes is what fetching set into dir still needs on disk: DownloadSet refuses when dir's filesystem has less free.
+func NeedBytes(set []File, dir string) int64 {
+	var n int64
+	for _, f := range set {
+		n += bytesLeft(f, dir)
+	}
+	return n
+}
+
+// FreeBytes is the free space of the filesystem dir will be on (its nearest existing ancestor's), and whether it could be
+// read.
+func FreeBytes(dir string) (int64, bool) { return freeDiskBytes(nearestDir(dir)) }
+
 // SetBytes is the total size of a set of files.
 func SetBytes(set []File) int64 {
 	var n int64
@@ -637,11 +650,7 @@ func DownloadSet(ctx context.Context, repo string, set []File, dir string, progr
 	if len(set) == 0 {
 		return "", fmt.Errorf("%s: nothing to download", repo)
 	}
-	var need int64
-	for _, f := range set {
-		need += bytesLeft(f, dir)
-	}
-	if err := checkDiskSpace(repo, need, dir); err != nil {
+	if err := checkDiskSpace(repo, NeedBytes(set, dir), dir); err != nil {
 		return "", err
 	}
 	total := SetBytes(set)
@@ -865,6 +874,30 @@ func CacheDir(repo string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(root, filepath.FromSlash(repo)), nil
+}
+
+// Head returns up to the first n bytes of f in repo (fewer when f is shorter), so a caller can read a GGUF's header before
+// deciding to fetch the rest. It asks for a byte range and stops reading at n when a server ignores the Range. The bytes
+// are not verified: the digest covers the whole file.
+func Head(ctx context.Context, repo string, f File, n int64) ([]byte, error) {
+	if !safeRepoPath(f.Path) {
+		return nil, fmt.Errorf("reading %s from %s: unsafe path", f.Path, repo)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, resolveURL(repo, f.Path), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", n-1))
+	resp, err := clientFrom(ctx).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("reading the head of %s: %w", f.Path, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("reading the head of %s: %s", f.Path, resp.Status)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, n))
 }
 
 // Download streams f from repo into dir, verifying the sha256 HF declared for it, and returns the

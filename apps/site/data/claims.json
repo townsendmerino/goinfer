@@ -6,27 +6,27 @@
       "text": "Ollama v0.32.5",
       "source": {
         "path": "docs/measurements/peer-claim-2026-09-25.md",
-        "heading": "Cells a–f in detail (nobara-pc, 2026-09-25)"
+        "heading": "Cells a\u2013f in detail (nobara-pc, 2026-09-25)"
       }
     },
     {
       "text": "Ollama v0.32.5",
       "source": {
         "path": "docs/measurements/peer-claim-2026-09-25.md",
-        "heading": "Cells g–i in detail (MacBook, 2026-09-25)"
+        "heading": "Cells g\u2013i in detail (MacBook, 2026-09-25)"
       }
     },
     {
       "text": "Ollama v0.32.5",
       "source": {
         "path": "docs/measurements/peer-sweep-2026-09-29.md",
-        "heading": "Results — nobara-pc, cells a–f (graded 2026-09-30)"
+        "heading": "Results \u2014 nobara-pc, cells a\u2013f (graded 2026-09-30)"
       }
     },
     {
-      "text": "Of the 60 most-pulled models in Ollama's library on 2026-10-09, goinfer runs the families behind 94.2% of the pulls as Ollama ships them; 0.0% run as text only.",
+      "text": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 95.1% of the pulls as Ollama ships them; 0.0% run as text only.",
       "source": {
-        "path": "docs/measurements/ollama-coverage-2026-10-09.md",
+        "path": "docs/measurements/ollama-coverage-2026-12-07.md",
         "heading": "Result"
       }
     }
@@ -42,13 +42,13 @@
       "runs": "515.0 / 515.3 / 514.7",
       "peer_runs": "265.0 / 264.6 / 264.9",
       "ratio_raw": "1.943",
-      "ratio": "1.94×",
+      "ratio": "1.94\u00d7",
       "verdict": "ahead",
       "why": "",
       "date": "2026-11-20",
       "source": {
         "path": "docs/measurements/peer-reanchor-2026-11-19/README.md",
-        "heading": "Night 2, 2026-11-20 00:34–02:22 PST, graded 04:20 PST"
+        "heading": "Night 2, 2026-11-20 00:34\u201302:22 PST, graded 04:20 PST"
       }
     },
     {
@@ -67,7 +67,7 @@
       "date": "2026-11-22",
       "source": {
         "path": "docs/measurements/peer-cpu-v0.25.0-2026-11-22/README.md",
-        "heading": "Run, 2026-11-22 13:43–14:15 PST, graded 14:16 PST"
+        "heading": "Run, 2026-11-22 13:43\u201314:15 PST, graded 14:16 PST"
       }
     },
     {
@@ -78,7 +78,7 @@
       "value": 198.5,
       "peer": 145.2,
       "ratio_raw": "1.366",
-      "ratio": "1.37×",
+      "ratio": "1.37\u00d7",
       "verdict": "ahead",
       "why": "Greedy, the median of 3 pairs. Every arm was sent the same seed, context (4096) and sampling fields.",
       "date": "2026-10-17",
@@ -97,9 +97,9 @@
       "runs": "259.8 / 259.5 / 259.8",
       "peer_runs": "183.5 / 183.4 / 183.6",
       "ratio_raw": "1.415",
-      "ratio": "1.42×",
+      "ratio": "1.42\u00d7",
       "verdict": "ahead",
-      "why": "At the int8 output head, the default since 2026-11-20 for 1B+ models (#1179). The median of 3 pairs, every pair 1.415 to 1.416. At the int4 head it was 1.51×.",
+      "why": "At the int8 output head, the default since 2026-11-20 for 1B+ models (#1179). The median of 3 pairs, every pair 1.415 to 1.416. At the int4 head it was 1.51\u00d7.",
       "date": "2026-11-20",
       "source": {
         "path": "docs/measurements/peer-reanchor-2026-11-19/int8head-2026-11-20/README.md",
@@ -114,7 +114,7 @@
       "value": 22.2,
       "peer": 23.9,
       "ratio_raw": "0.927",
-      "ratio": "0.93×",
+      "ratio": "0.93\u00d7",
       "verdict": "behind",
       "why": "At the int8 output head, the default since 2026-11-20 for 1B+ models (#1179). The median of 3 pairs, every pair 0.926 to 0.928. At the int4 head it was level (1.012).",
       "date": "2026-11-20",
@@ -131,7 +131,7 @@
       "value": 93.4,
       "peer": 85.1,
       "ratio_raw": "1.099",
-      "ratio": "1.10×",
+      "ratio": "1.10\u00d7",
       "verdict": "ahead",
       "why": "Greedy, the median of 3 pairs. Every arm was sent the same seed, context (4096) and sampling fields.",
       "date": "2026-10-17",
@@ -150,13 +150,13 @@
       "runs": "114.5 / 114.4 / 114.3",
       "peer_runs": "126.0 / 125.9 / 126.0",
       "ratio_raw": "0.909",
-      "ratio": "0.91×",
+      "ratio": "0.91\u00d7",
       "verdict": "behind",
-      "why": "At its default, --quant q4k. The earlier 1.14× compared a raw completion with broken output and is withdrawn.",
+      "why": "At its default, --quant q4k. The earlier 1.14\u00d7 compared a raw completion with broken output and is withdrawn.",
       "date": "2026-11-20",
       "source": {
         "path": "docs/measurements/peer-reanchor-2026-11-19/README.md",
-        "heading": "Night 2, 2026-11-20 00:34–02:22 PST, graded 04:20 PST"
+        "heading": "Night 2, 2026-11-20 00:34\u201302:22 PST, graded 04:20 PST"
       }
     },
     {
@@ -167,13 +167,13 @@
       "value": 50.2,
       "peer": 22.2,
       "ratio_raw": "2.266",
-      "ratio": "2.27×",
+      "ratio": "2.27\u00d7",
       "verdict": "ahead",
       "why": "Graded ahead of Ollama on every pair of runs. goinfer runs every expert on the card, with 41 cached per layer and the rest copied from host memory as they are needed; Ollama offloads to the CPU. Different checkpoints (goinfer's int4 bundle against the Q4_K_M GGUF), so this compares approaches, not kernels. Context capped at 2,048. On 2026-09-29 the same cell read 39.3 against 22.3.",
       "date": "2026-11-20",
       "source": {
         "path": "docs/measurements/peer-reanchor-2026-11-19/README.md",
-        "heading": "Night 2, 2026-11-20 00:34–02:22 PST, graded 04:20 PST"
+        "heading": "Night 2, 2026-11-20 00:34\u201302:22 PST, graded 04:20 PST"
       }
     },
     {
@@ -186,13 +186,13 @@
       "runs": "8.9 / 8.9 / 8.9",
       "peer_runs": "10.7 / 10.7 / 10.7",
       "ratio_raw": "0.833",
-      "ratio": "0.83×",
+      "ratio": "0.83\u00d7",
       "verdict": "behind",
       "why": "At its default, --quant q4k, at the v0.25.0 release binary. Ollama is CPU-forced (num_gpu 0) so both run on the CPU.",
       "date": "2026-11-22",
       "source": {
         "path": "docs/measurements/peer-cpu-v0.25.0-2026-11-22/README.md",
-        "heading": "Run, 2026-11-22 13:43–14:15 PST, graded 14:16 PST"
+        "heading": "Run, 2026-11-22 13:43\u201314:15 PST, graded 14:16 PST"
       }
     },
     {
@@ -205,7 +205,7 @@
       "runs": "9.8 / 9.8 / 9.8",
       "peer_runs": "10.2 / 10.2 / 10.2",
       "ratio_raw": "0.960",
-      "ratio": "0.96×",
+      "ratio": "0.96\u00d7",
       "verdict": "behind",
       "why": "At its default, int4, at the v0.25.0 release binary. Ollama is CPU-forced (num_gpu 0) so both run on the CPU. Both rates are corrected for the three harmony header tokens neither engine streams; the ratio is the same uncorrected.",
       "date": "2026-11-22",

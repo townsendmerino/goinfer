@@ -302,3 +302,54 @@ func TestGitSource_preMoveRevisionReadsTheInternalRegroup(t *testing.T) {
 		t.Fatalf("list at the pre-move revision = %v, %v; want [routes.go]", names, err)
 	}
 }
+
+// TestAikitPin: the pin is the direct requirement's version, the major version read from the module path, the highest
+// major winning, and an indirect requirement is not a pin.
+func TestAikitPin(t *testing.T) {
+	const mod = "github.com/townsendmerino/aikit"
+	for name, tc := range map[string]struct{ gomod, want string }{
+		"v1, in a block":        {"module x\n\nrequire (\n\t" + mod + " v1.82.0\n)\n", "v1.82.0"},
+		"v2, in a block":        {"module x\n\nrequire (\n\t" + mod + "/v2 v2.1.0\n)\n", "v2.1.0"},
+		"v2, on one line":       {"module x\n\nrequire " + mod + "/v2 v2.1.0\n", "v2.1.0"},
+		"both majors direct":    {"require (\n\t" + mod + " v1.92.0\n\t" + mod + "/v2 v2.1.0\n)\n", "v2.1.0"},
+		"v1 indirect beside v2": {"require (\n\t" + mod + " v1.82.0 // indirect\n\t" + mod + "/v2 v2.1.0\n)\n", "v2.1.0"},
+		"only indirect":         {"require (\n\t" + mod + "/v2 v2.1.0 // indirect\n)\n", ""},
+		"another aikit module":  {"require (\n\t" + mod + "-extras v0.3.0\n)\n", ""},
+		"none":                  {"module x\n", ""},
+	} {
+		if got := aikitPin([]byte(tc.gomod)); got != tc.want {
+			t.Errorf("%s: aikitPin = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+// TestChangelogOwed_pinUnderAMajorPath: a head whose go.mod requires aikit/v2 owes a line naming that version, and a head
+// whose aikit requirement the check cannot read owes an item no section line clears.
+func TestChangelogOwed_pinUnderAMajorPath(t *testing.T) {
+	base, _ := states(t)
+	headWith := func(gomod string) *ClState {
+		t.Helper()
+		files := baseFiles()
+		files["go.mod"] = gomod
+		root := t.TempDir()
+		writeTree(t, root, files)
+		h, err := readClState(dirSource{root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	v2 := headWith("module x\n\nrequire (\n\tgithub.com/townsendmerino/aikit/v2 v2.1.0\n)\n")
+	if got := owedSet(ChangelogOwed(base, v2, "", noWaive)); !strings.Contains(got, "pin:aikit v2.1.0") {
+		t.Errorf("a move to aikit/v2 v2.1.0 that no line names: owed %q, want pin:aikit v2.1.0", got)
+	}
+	if got := owedSet(ChangelogOwed(base, v2, "now on aikit v2.1.0", noWaive)); strings.Contains(got, "pin:") {
+		t.Errorf("a line naming aikit v2.1.0 did not clear the pin: owed %q", got)
+	}
+	gone := headWith("module x\n")
+	for _, sec := range []string{"", "aikit v1.60.0, aikit v2.1.0"} {
+		if got := owedSet(ChangelogOwed(base, gone, sec, noWaive)); !strings.Contains(got, "pin:aikit") {
+			t.Errorf("a head with no readable aikit requirement (section %q): owed %q, want pin:aikit", sec, got)
+		}
+	}
+}

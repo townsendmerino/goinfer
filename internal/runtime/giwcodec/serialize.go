@@ -275,6 +275,9 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 		}
 	}
 
+	if wr.Arch != nil && wr.Arch.EmbedNormEps > 0 {
+		wr.F32(wr.Arch.EmbedNorm)
+	}
 	numLayers := len(w.Layers)
 	if wr.Arch != nil && wr.Arch.Inkling2 != nil {
 		var embedNorm, outResQuery []float32
@@ -284,6 +287,9 @@ func (wr *Writer) WriteHeadGlobals(w *darch.Weights, id string) error {
 		wr.F32(embedNorm)
 		wr.F32(outResQuery)
 		numLayers = wr.Arch.Inkling2.PhysLayers
+	}
+	if wr.Arch != nil && wr.Arch.Qwen4 != nil {
+		wr.writeQwen4Head(wr.Arch.Qwen4Head)
 	}
 
 	wr.U32(uint32(numLayers))
@@ -490,6 +496,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 			arch.Gemma4.FFNPerLayer = ffn
 		}
 	}
+	if arch != nil && arch.EmbedNormEps > 0 {
+		arch.EmbedNorm = r.F32()
+	}
 	wantLayers := 0
 	if arch != nil {
 		wantLayers = arch.NumLayers
@@ -500,6 +509,9 @@ func WalkSerializedWeights(data []byte, crcAlreadyVerified bool, beforeWalk func
 			OutputResQuery: r.F32(),
 		}
 		wantLayers = arch.Inkling2.PhysLayers
+	}
+	if arch != nil && arch.Qwen4 != nil {
+		arch.Qwen4Head = r.readQwen4Head()
 	}
 	n := int(r.U32())
 	if n < 0 || n > MaxSerializedLayers {
@@ -572,6 +584,11 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 			return e
 		}
 	}
+	if arch.EmbedNormEps > 0 {
+		if e := shapeReq("EmbedNorm", len(arch.EmbedNorm), arch.HiddenDim); e != nil {
+			return e
+		}
+	}
 	if arch.Inkling2 != nil {
 		if arch.Inkling2Head == nil {
 			return &SerializeError{"Inkling2Head: absent"}
@@ -580,6 +597,11 @@ func ValidateShapes(w *darch.Weights, arch *darch.Architecture) *SerializeError 
 			return e
 		}
 		if e := shapeReq("Inkling2Head.OutputResQuery", len(arch.Inkling2Head.OutputResQuery), arch.HiddenDim); e != nil {
+			return e
+		}
+	}
+	if arch.Qwen4 != nil {
+		if e := validateQwen4Head(arch); e != nil {
 			return e
 		}
 	}

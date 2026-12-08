@@ -83,6 +83,7 @@ var identityTiny = []identityAsset{
 	{Family: "gemma", Name: "gemma1-tiny", Path: "testdata/gemma1-tiny", Golden: "testdata/gemma1_forward_golden.json"},
 	{Family: "gemma2", Name: "tiny", Path: "testdata/gemma2-tiny", Golden: "testdata/gemma2_forward_golden.json"},
 	{Family: "olmo_hybrid", Name: "tiny", Path: "testdata/olmo_hybrid-tiny", Golden: "testdata/olmo_hybrid_forward_golden.json"},
+	{Family: "olmicro", Name: "tiny", Path: "decoder/testdata/olmicro-tiny", Golden: "decoder/testdata/olmicro_tiny_text_golden.json"},
 	{Family: "phi3", Name: "tiny", Path: "testdata/phi3-tiny", Golden: "testdata/phi3_tiny_text_golden.json"},
 	{Family: "qwen2", Name: "0.5b", Path: "testdata/qwen2.5-0.5b", Golden: "testdata/qwen2_forward_golden.json"},
 	{Family: "qwen2_5_vl", Name: "tiny-text", Path: "testdata/qwen25vl-tiny", Golden: "testdata/qwen25vl_tiny_text_golden.json"},
@@ -96,8 +97,14 @@ var identityTiny = []identityAsset{
 	{Family: "qwen3_next", Name: "tiny", Path: "testdata/qwen3next-tiny", Golden: "testdata/qwen3next_tiny_text_golden.json"},
 	{Family: "qwen3_vl", Name: "tiny-text", Path: "testdata/qwen3vl-tiny", Golden: "testdata/qwen3vl_tiny_text_golden.json"},
 	{Family: "qwen3_vl_moe", Name: "tiny", Path: "testdata/qwen3vlmoe-tiny", Golden: "testdata/qwen3vlmoe_tiny_golden.json"},
+	{Family: "qwen4_moe", Name: "tiny", Path: "decoder/testdata/qwen4-moe-tiny", Golden: "decoder/testdata/qwen4_moe_tiny_text_golden.json"},
 	{Family: "smollm3", Name: "tiny", Path: "testdata/smollm3-tiny", Golden: "testdata/smollm3_forward_golden.json"},
 	{Family: "spark2_5", Name: "tiny", Path: "decoder/testdata/spark2-5-tiny", Golden: "decoder/testdata/spark2_5_tiny_text_golden.json"},
+	{Family: "aion_instruct", Name: "tiny", Path: "decoder/testdata/aion-instruct-tiny", Golden: "decoder/testdata/aion_instruct_tiny_text_golden.json"},
+	{Family: "lfm3", Name: "tiny", Path: "decoder/testdata/lfm3-tiny", Golden: "decoder/testdata/lfm3_tiny_text_golden.json"},
+	{Family: "glm4", Name: "tiny", Path: "decoder/testdata/glm4-tiny", Golden: "decoder/testdata/glm4_tiny_text_golden.json"},
+	{Family: "exaone4", Name: "tiny", Path: "decoder/testdata/exaone4-tiny", Golden: "decoder/testdata/exaone4_tiny_text_golden.json"},
+	{Family: "olmo2", Name: "tiny", Path: "decoder/testdata/olmo2-tiny", Golden: "decoder/testdata/olmo2_tiny_text_golden.json"},
 }
 
 // identityNoTiny: manifest families with no tiny fixture of their own, and why.

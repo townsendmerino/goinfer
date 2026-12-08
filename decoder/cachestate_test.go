@@ -7,6 +7,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/giwkv"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
+	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 	"reflect"
 	"slices"
 	"testing"
@@ -32,6 +33,7 @@ var markState = map[cacheState]func(c *KVCache){
 	stateMamba2:      func(c *KVCache) { c.c.Mamba = []*mamba2State{} },
 	stateKDA:         func(c *KVCache) { c.c.KDA = []*kdaState{} },
 	stateInkling2:    func(c *KVCache) { c.c.Ink = []*inkling2.ConvState{} },
+	stateQwen4:       func(c *KVCache) { c.c.Qwen4 = []*qwen4.State{} },
 	stateImageBlocks: func(c *KVCache) { c.c.ImgBlocks = [][2]int{{1, 3}} },
 	stateMRoPE:       func(c *KVCache) { c.c.MRopePos = [][3]int{{0, 0, 0}, {1, 1, 1}, {1, 2, 2}}; c.c.MRopeDelta = -1 },
 	stateDeepstack:   func(c *KVCache) { c.c.Deepstack = &deepstackRows{} },

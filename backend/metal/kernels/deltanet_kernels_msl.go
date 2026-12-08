@@ -238,6 +238,40 @@ kernel void delta_attn_gate(device float* ctx[[buffer(0)]], device const float* 
     ctx[t] = ctx[t] / (1.0f + exp(-gate[t]));
 }
 
+// delta_attn_gate_head: head-wise ctx[t] *= sigmoid(gate[t / hd]), in place, before o_proj.
+kernel void delta_attn_gate_head(device float* ctx[[buffer(0)]], device const float* gate[[buffer(1)]],
+    constant uint& n[[buffer(2)]], constant uint& hd[[buffer(3)]], uint t[[thread_position_in_grid]]) {
+    if (t >= n) return;
+    ctx[t] = ctx[t] / (1.0f + exp(-gate[t / hd]));
+}
+
+// short_conv_step: LFM2/LFM3 gated depthwise causal short convolution (NO activation).
+// proj is [3*convDim] = [B | C | x]; convW is [convDim, K]; win is [(K-1)*convDim] (oldest first).
+kernel void short_conv_step(
+    device const float* proj[[buffer(0)]], device const float* convW[[buffer(1)]],
+    device float* win[[buffer(2)]], device float* out[[buffer(3)]],
+    constant uint& convDim[[buffer(4)]], constant uint& K[[buffer(5)]],
+    uint c[[thread_position_in_grid]]) {
+    if (c >= convDim) return;
+    float B = proj[c];
+    float C = proj[convDim + c];
+    float x = proj[2 * convDim + c];
+    float bx = B * x;
+    float acc = 0.0f;
+    uint wbase = c * K;
+    for (uint j = 0; j + 1 < K; j++) {
+        acc += win[j * convDim + c] * convW[wbase + j];
+    }
+    acc += bx * convW[wbase + (K - 1)];
+    if (K > 1) {
+        for (uint j = 0; j + 2 < K; j++) {
+            win[j * convDim + c] = win[(j + 1) * convDim + c];
+        }
+        win[(K - 2) * convDim + c] = bx;
+    }
+    out[c] = C * acc;
+}
+
 // ---- D-B01: the mixer over M prompt rows in one dispatch each (metal/prefill_deltanet.go) ----
 // Each kernel below is the decode kernel above with its body copied VERBATIM and only the row
 // addressing added: a token loop where the stage is a recurrence (conv's window, rule's state),

@@ -1,0 +1,32 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/qwen4_test.go",
+    "internal/runtime/archparts/qwen4.go",
+    "internal/runtime/families/arch_qwen4.go",
+    "internal/runtime/giwcodec/serialize_qwen4.go",
+    "internal/runtime/qwen4/forward.go",
+    "internal/runtime/qwen4/gated_residual.go",
+    "internal/runtime/qwen4/gdn_moe.go",
+    "internal/runtime/qwen4/ple.go",
+    "internal/runtime/qwen4/qsa.go",
+    "internal/runtime/qwen4/state.go",
+    "internal/runtime/wbuild/weights_qwen4.go"
+  ],
+  "deps_hash": "sha256:30bd45868632e32eb1220cd505c3c63d61aebd43ac37d2291c75c67e8f744b2c",
+  "status": "experimental",
+  "validated_at": "68e430f68",
+  "date": "2026-12-07",
+  "reference": "transformers Qwen4MoeForCausalLM float32 (tiny synthetic fixture)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

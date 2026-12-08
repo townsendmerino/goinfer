@@ -21,6 +21,10 @@ func SwapUsed() (usedBytes int64, ok bool) {
 	return parseSwapUsedLinuxMeminfo(readMeminfo())
 }
 
+// SwapTotal reads /proc/meminfo's SwapTotal as bytes, or (0, false) when it is missing or unparseable. Zero is a machine with
+// no swap configured.
+func SwapTotal() (totalBytes int64, ok bool) { return meminfoFieldOK(readMeminfo(), "SwapTotal:") }
+
 // parseSwapUsedLinuxMeminfo is separated from the file read so it is unit-testable with real,
 // committed /proc/meminfo content — readMeminfo / meminfoField's own split, applied here.
 func parseSwapUsedLinuxMeminfo(meminfo string) (usedBytes int64, ok bool) {

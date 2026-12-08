@@ -56,7 +56,7 @@ func TestSelect_darwinTwoSources(t *testing.T) {
 			run := []Source{srcs[0], srcs[1]}
 			run[0].Read, run[1].Read = script(0, c.ownEnd), script(base, c.sysTo)
 			var tripped atomic.Value
-			w := Start(run, 0, func(src Source, _, _ int64) { tripped.CompareAndSwap(nil, src.Name) }, nil)
+			w := Start("swap guard", run, 0, func(src Source, _, _ int64) { tripped.CompareAndSwap(nil, src.Name) }, nil)
 			deadline := time.Now().Add(2 * time.Second)
 			for time.Now().Before(deadline) && tripped.Load() == nil && ticks.Load() < 200 {
 				time.Sleep(5 * time.Millisecond)

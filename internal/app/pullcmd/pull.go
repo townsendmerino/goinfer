@@ -46,7 +46,8 @@ transfer starts, and lands in the user cache dir unless -o says otherwise:
 %[2]s
 Point --model at
 the result; a plain .gguf is transcoded to a sidecar .giw cache automatically on first use,
-so there is no separate conversion step to run.
+so there is no separate conversion step to run. Before the transfer, pull reads the file's header
+and says how large that sidecar will be, and warns when the disk will not hold it beside the download.
 
 Anonymous only. A gated repo is detected up front and named, rather than failing after a
 multi-gigabyte transfer — a community GGUF re-upload of the same model is usually ungated.
@@ -72,21 +73,17 @@ multi-gigabyte transfer — a community GGUF re-upload of the same model is usua
 // itself).
 func resolveRunRef(refArg string) (ref pull.Ref, resolvedArg string, note string, err error) {
 	if c, ok := pull.Recommended(refArg); ok {
+		// pull.RecommendedRef builds the Ref from the checkpoint, not by round-tripping through ParseRef(c.Ref()), so the
+		// registry's SHA256 and size ride along as Pin and Bytes: an upstream re-upload is refused, not verified against
+		// whatever HF's API reports that day. A directory entry takes the same plan-and-verify path as
+		// owner/repo:safetensors, refused before any weight byte moves if the repo no longer matches its tree digest.
+		ref, _ := pull.RecommendedRef(refArg)
+		download := ""
 		if c.IsDirectory() {
-			// A safetensors checkpoint directory: the same plan-and-verify path as owner/repo:safetensors, with the tree
-			// digest this build pins riding in Pin; pullCheckpoint refuses before any weight byte moves if the repo no longer matches.
-			note = fmt.Sprintf("%s → %s (%s, %.2f GB download) — %s\n", refArg, c.Ref(), c.Quant, float64(c.Bytes)/1e9, c.GoodFor)
-			return pull.Ref{Repo: c.Repo, Checkpoint: true, Pin: c.SHA256, Bytes: c.Bytes}, c.Ref(), note, nil
+			download = " download"
 		}
-		// Build the Ref directly from the checkpoint rather than round-tripping through
-		// ParseRef(c.Ref()) — that string is just "repo:file", and ParseRef only ever sets Pin for
-		// a "demo:" ref (pull.go's Curated() branch), so the registry's own SHA256/Bytes would be
-		// dropped for every recommended checkpoint.
-		// Without Pin, an upstream re-upload verifies against whatever HF's API reports THAT
-		// DAY instead of the digest this build vouches for (the exact hazard Pin exists to
-		// close, per Ref's own doc comment).
-		note = fmt.Sprintf("%s → %s (%s, %.2f GB) — %s\n", refArg, c.Ref(), c.Quant, float64(c.Bytes)/1e9, c.GoodFor)
-		return pull.Ref{Repo: c.Repo, File: c.File, Pin: c.SHA256, Bytes: c.Bytes}, c.Ref(), note, nil
+		note = fmt.Sprintf("%s → %s (%s, %.2f GB%s) — %s\n", refArg, c.Ref(), c.Quant, float64(c.Bytes)/1e9, download, c.GoodFor)
+		return ref, c.Ref(), note, nil
 	}
 	refArg = strings.TrimPrefix(refArg, "hf:")
 	ref, err = pull.ParseRef(refArg)
@@ -218,6 +215,9 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	}
 	if n := pull.MMProjNote(f.Path); n != "" {
 		fmt.Fprintln(os.Stderr, n)
+	}
+	if !*embed {
+		fmt.Fprint(os.Stderr, sidecarNote(ctx, ref.Repo, set, dir))
 	}
 
 	start := time.Now()

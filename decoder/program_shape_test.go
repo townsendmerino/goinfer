@@ -42,6 +42,14 @@ func TestProgramShape_matchesTheAccessors(t *testing.T) {
 			t.Errorf("%s: unexpected load failure: %v", name, err)
 			continue
 		}
+		if shapeTestNotResidentShape[name] {
+			if _, err := program.ShapeOf(m.Program()); err == nil {
+				t.Errorf("%s: ShapeOf succeeded, want a decline (non-pre-norm placement on a recurrent layer)", name)
+			}
+			m.Close()
+			skipped++
+			continue
+		}
 		base := programShapeDiffs(m)
 		if len(base) > 0 {
 			t.Errorf("%s: %v", name, base)
@@ -136,6 +144,8 @@ func ownMixer(ops []program.Op) (program.Mixer, bool) {
 			return program.MixerKDA, true
 		case program.OpShortConv:
 			return program.MixerShortConv, true
+		case program.OpQwen4:
+			return program.MixerQwen4, true
 		}
 	}
 	return 0, false
@@ -179,6 +189,10 @@ var shapeTestNotDecoders = map[string]bool{
 	"embeddinggemma2-tiny": true, "gemma4-audio-tiny": true, "gemma4-vision-tiny": true, "glm-ocr-vision-tiny": true,
 	"qwen3vl-vision-tiny": true, "siglip-tiny": true, "whisper-tiny-rand": true, "whisper-tiny-ts": true,
 }
+
+// shapeTestNotResidentShape are decoder fixtures whose layer placement ShapeOf intentionally declines because resident encoders
+// shapeTestNotResidentShape lists tracked fixtures whose layer shape is not yet a resident shape.
+var shapeTestNotResidentShape = map[string]bool{}
 
 // sublayersAccept reports whether program.SublayersOf and program.CheckSublayerClaims accept every layer of p, as Metal's walker
 // derives its steps.

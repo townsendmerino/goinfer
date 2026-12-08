@@ -56,6 +56,9 @@ func (m *Engine) RunLayers(id int, cache *Cache) ([]float32, error) {
 			h[i] *= scale
 		}
 	}
+	if len(arch.EmbedNorm) > 0 {
+		normact.RMS(h, arch.EmbedNorm, 1, hidden, arch.EmbedNormEps, false)
+	}
 	// Learned absolute position embedding (GPT-2): add wpe[pos], where pos is
 	// this token's absolute position (the cache advances on Append inside
 	// attention, so cache.Pos() here is still this step's position).
@@ -256,7 +259,9 @@ func (m *Engine) LogitsFromHidden(h []float32, cache *Cache) []float32 {
 		b = nil
 	}
 	t0 := CostStart(cache)
-	ApplyNorm(hp.Norm, h, h, m.W.FinalNorm, b, m.W.Arch.HiddenDim)
+	if len(m.W.FinalNorm) > 0 {
+		ApplyNorm(hp.Norm, h, h, m.W.FinalNorm, b, m.W.Arch.HiddenDim)
+	}
 	if cache.Cost != nil {
 		m.CountFinalNorm(cache, 1, b, t0)
 		t0 = time.Now()

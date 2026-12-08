@@ -247,7 +247,7 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 			if lnmod, e6 := r.dev.CompileLibrary(layernormQuantPTX); e6 == nil {
 				load(&r.bLN, lnmod, "layernorm_quant_batched")
 			}
-			r.prefillReady = ok
+			r.prefillReady = ok && r.act != int32(decoder.ActGelu)
 		}
 	}
 	// Gemma 3 image-block prefill attention (decoder.ResidentPrefillSubsystem): own module, prefill_batched.ptx untouched. A

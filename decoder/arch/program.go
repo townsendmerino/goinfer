@@ -61,6 +61,13 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 	if a.Inkling2 != nil {
 		return a.inkling2LayerOps(l)
 	}
+	if a.Qwen4 != nil {
+		w := 0
+		if a.IsLinearLayer(l) {
+			w = -1
+		}
+		return []op{{Kind: opQwen4, In: regH, Out: regH, Attn: attentionParams{Window: w}}}
+	}
 	if a.Gemma4 != nil {
 		return a.gemma4LayerOps(l, hasExperts)
 	}
@@ -71,7 +78,15 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		return a.nemotronLayerOps(l, input, ffn)
 	}
 	if a.LFM2 != nil && a.IsConvLayer(l) {
-		return []op{input(slotPreAttn), {Kind: opShortConv, In: regX, Out: regA}, {Kind: opResidual}, input(slotPreMLP), ffn(regA), {Kind: opResidual}}
+		ops := []op{input(slotPreAttn), {Kind: opShortConv, In: regX, Out: regA}}
+		if postNorm {
+			ops = append(ops, post(slotPostAttn))
+		}
+		ops = append(ops, op{Kind: opResidual}, input(slotPreMLP), ffn(regA))
+		if postNorm {
+			ops = append(ops, post(slotPostMLP))
+		}
+		return append(ops, op{Kind: opResidual})
 	}
 	if a.MLA != nil {
 		mixer := op{Kind: opMLA, In: regX, Out: regA, MLA: a.mlaOpParamsAt(l)}

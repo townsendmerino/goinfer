@@ -1031,7 +1031,10 @@ jobs:
         run: |
           go test ./decoder/ -timeout 30m -tags goinfer_testhooks -run '^TestDecisionCensus$' -census.update || true
           mkdir -p census-out
-          git ls-files --modified --others --exclude-standard -- testdata/census | xargs -r -I{} cp {} census-out/
+          while IFS= read -r f; do
+            mkdir -p "census-out/$(dirname "$f")"
+            cp "$f" "census-out/$f"
+          done < <(git ls-files --modified --others --exclude-standard -- testdata/census)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
@@ -1237,7 +1240,10 @@ jobs:
         run: |
           go test ./decoder/ -timeout 30m -tags goinfer_testhooks -run '^TestDecisionCensus$' -census.update || true
           mkdir -p census-out
-          git ls-files --modified --others --exclude-standard -- testdata/census | xargs -r -I{} cp {} census-out/
+          while IFS= read -r f; do
+            mkdir -p "census-out/$(dirname "$f")"
+            cp "$f" "census-out/$f"
+          done < <(git ls-files --modified --others --exclude-standard -- testdata/census)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:

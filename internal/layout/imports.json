@@ -172,6 +172,7 @@
           "internal/runtime/families",
           "internal/runtime/hybridattn",
           "internal/runtime/inkling2",
+          "internal/runtime/qwen4",
           "internal/runtime/kvmgr",
           "internal/runtime/logs",
           "internal/runtime/mamba2",
@@ -1449,7 +1450,8 @@
       "internal/config",
       "internal/runtime/mem",
       "internal/runtime/modelload",
-      "internal/runtime/prequant"
+      "internal/runtime/prequant",
+      "pull"
     ],
     "internal/app/loadflags": [
       "decoder",
@@ -1457,6 +1459,8 @@
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "internal/config",
+      "internal/runtime/sidecar",
       "pull"
     ],
     "internal/app/serveapp": [
@@ -1711,6 +1715,7 @@
       "internal/runtime/mamba2",
       "internal/runtime/normact",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/rope",
       "internal/runtime/thp",
       "internal/runtime/wbuild"
@@ -1782,6 +1787,10 @@
     ],
     "internal/runtime/prequant": [
       "decoder"
+    ],
+    "internal/runtime/qwen4": [
+      "decoder/arch",
+      "internal/runtime/archparts"
     ],
     "internal/runtime/residency": [
       "decoder/arch",
@@ -2050,6 +2059,7 @@
       "internal/runtime/normact",
       "internal/runtime/paging",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/rope",
       "internal/runtime/sampling",
@@ -2098,13 +2108,16 @@
       "decoder",
       "decoder/fit",
       "internal/runtime/giw",
-      "internal/runtime/modelload"
+      "internal/runtime/modelload",
+      "pull"
     ],
     "internal/app/loadflags": [
       "decoder",
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "internal/config",
+      "internal/runtime/sidecar",
       "pull"
     ],
     "internal/app/serveapp": [
@@ -2294,6 +2307,10 @@
       "internal/runtime/prequant",
       "internal/testpath",
       "tokenizer"
+    ],
+    "internal/runtime/qwen4": [
+      "decoder/arch",
+      "internal/runtime/archparts"
     ],
     "internal/runtime/residency": [
       "internal/runtime/kvmgr"

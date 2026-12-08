@@ -84,6 +84,7 @@ const (
 	FeatNonGatedActUnknown     = darch.FeatNonGatedActUnknown
 	FeatGatedActUnknown        = darch.FeatGatedActUnknown
 	FeatInkling2               = darch.FeatInkling2
+	FeatQwen4                  = darch.FeatQwen4
 	KVRetainFull               = darch.KVRetainFull
 	KVRetainWindow             = darch.KVRetainWindow
 	KVRetainChunk              = darch.KVRetainChunk

@@ -171,6 +171,8 @@ func (b *residentBuild) bindPipelines() {
 	r.pGumbel1, r.pGumbel2 = pipe("gumbel_stage1"), pipe("gumbel_stage2")
 	r.gumbelNB = gumbelBlocks(V)
 	r.pQKNorm, r.pRmsF32 = pipe("qk_norm"), pipe("rmsnorm_f32")
+	r.pDnAttnGate, r.pAttnGateHead = pipe("delta_attn_gate"), pipe("delta_attn_gate_head")
+	r.embedNorm, r.embedNormEps = m.Weights().Arch.EmbedNorm, m.Weights().Arch.EmbedNormEps
 	r.qkNorm = shape.QKNorm
 	r.qkNormWhole = shape.QKNormWhole // Olmo 3/Olmo Hybrid
 	r.sandwich = shape.Sandwich
@@ -239,6 +241,12 @@ func (b *residentBuild) buildMixers() error {
 	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil { // Gated-DeltaNet mixer; nil otherwise; error ⇒ decline
 		return err
 	}
+	if r.sconv, err = buildShortConv(m); err != nil { // LFM2/LFM3 gated short-conv; nil otherwise; error ⇒ decline
+		return err
+	}
+	if r.sconv != nil {
+		r.pScStep = pipe("short_conv_step")
+	}
 	if r.mamba, err = buildMamba(m); err != nil { // Mamba-2 mixer; nil otherwise; error ⇒ decline
 		return err
 	}
@@ -255,7 +263,7 @@ func (b *residentBuild) buildMixers() error {
 	if r.dnet != nil {
 		r.pDnConv, r.pDnGates = pipe("delta_conv"), pipe("delta_gates")
 		r.pDnNorm, r.pDnRule, r.pDnGNorm = pipe("delta_norm"), pipe("delta_rule"), pipe("delta_gnorm")
-		r.pDnQSplit, r.pDnAttnGate = pipe("delta_qsplit"), pipe("delta_attn_gate")
+		r.pDnQSplit = pipe("delta_qsplit")
 		r.pDnConvSeq, r.pDnGatesRows, r.pDnNormRows = pipe("delta_conv_seq"), pipe("delta_gates_rows"), pipe("delta_norm_rows")
 		r.pDnRuleSeq, r.pDnGNormRows, r.pDnProjW8Rows = pipe("delta_rule_seq"), pipe("delta_gnorm_rows"), pipe("delta_proj_w8_rows")
 		r.pDnRuleSeqTG, r.pDnConvSeqReg = pipe("delta_rule_seq_tg"), pipe("delta_conv_seq_reg")
@@ -499,6 +507,15 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 			return e
 		}
 		L.delta = DL
+	} else if mixer == decoder.MixerShortConv {
+		if r.sconv == nil {
+			return fmt.Errorf("metal: layer %d is a short-conv layer but the model gives no LFM2 geometry", l)
+		}
+		SL, e := buildShortConvLayer(d, m, l, H, r.sconv)
+		if e != nil {
+			return e
+		}
+		L.sconv = SL
 	} else if mixer == decoder.MixerMamba {
 		// Mamba-2 mixer layer (mamba.go): no attention projections, no KV cache, no geometry, as for DeltaNet.
 		if r.mamba == nil {
@@ -607,6 +624,22 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 			L.qkvW, L.qkvS = fuse(&lw.QProj, &lw.KProj, &lw.VProj) // fused QKV
 		}
 		L.oW, L.oS = mk(&lw.OProj)
+		if lw.GProj.Rows() > 0 {
+			if lw.GProj.Kind() == "f32" {
+				qm, qerr := quantizeShortConvMat(&lw.GProj)
+				if qerr != nil {
+					return qerr
+				}
+				var berr error
+				if L.gW, L.gS, berr = int8BufOn(mem.LineDense, d, &qm); berr != nil {
+					return berr
+				}
+				L.gW8 = true
+			} else {
+				L.gW, L.gS = mk(&lw.GProj)
+			}
+			L.gRows = lw.GProj.Rows()
+		}
 		if r.outBias {
 			L.oBias = NewBufferFloatsOn(mem.LineDense, d, lw.OBias)
 		}
@@ -1202,7 +1235,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	r.attnFAPartialLen = maxAttnFAPartial
 	r.decode = decodeShape{H: H, V: V, I: I, nH: nH, nHhd: maxNHhd, kvDim: maxKvDim, guDim: guDim, faPartial: maxAttnFAPartial,
 		q4k: r.q4kLane, attnScale: m.AttnScale(), normEps: m.NormEps(), act: uint32(m.BackendView().GatedAct()), addOne: addOne, window: uint32(win),
-		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, mamba: r.mamba, mla: r.mla}
+		gumbelNB: r.gumbelNB, nL: nL, pleP: r.pleP, dnet: r.dnet, sconv: r.sconv, mamba: r.mamba, mla: r.mla}
 	if r.layerNormBias {
 		r.decode.lnHasBias = 1
 	}
@@ -1224,6 +1257,7 @@ func (b *residentBuild) sizeDecodeScratch() error {
 		if g := L.geom; g != nil {
 			r.decode.layers[l].attn, r.decode.layers[l].window = true, L.window
 			r.decode.qGate = r.decode.qGate || L.qGate
+			r.decode.outGateDim = max(r.decode.outGateDim, L.gRows)
 			if !seen[g] {
 				seen[g] = true
 				r.decode.geoms = append(r.decode.geoms, g)

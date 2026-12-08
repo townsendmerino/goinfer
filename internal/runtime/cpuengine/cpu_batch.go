@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
 // CPUBatchCacheEligible is decodeMultiStep's per-cache scope: append-forever KV at any precision (no sliding-window ring) with no
@@ -67,6 +68,9 @@ func (m *Engine) DecodeMultiStep(ids []int, caches []*Cache) ([][]float32, error
 			for j := range hb {
 				hb[j] *= float32(s)
 			}
+		}
+		if len(m.W.Arch.EmbedNorm) > 0 {
+			normact.RMS(hb, m.W.Arch.EmbedNorm, 1, hidden, m.W.Arch.EmbedNormEps, false)
 		}
 	}
 	h, err := m.WalkMulti(prog, h, caches)

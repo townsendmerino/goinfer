@@ -23,6 +23,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
@@ -742,16 +743,7 @@ func (m *Model) NewCache(capHint int) *KVCache {
 // the projected vision features) and drive runLayersFromEmbed per position.
 func (m *Model) embedToken(id int, dst []float32) {
 	m.w.Embed.Row(id, dst)
-	if emb := m.program().Embed; emb.Scale != 0 && emb.Scale != 1 {
-		scale := float32(emb.Scale)
-		for i := range dst {
-			dst[i] *= scale
-		}
-	}
-	// NOTE: GPT-2 learned positional embedding is position-dependent, so it is
-	// applied in runLayers (which knows cache.Pos()), not here. embedToken is the
-	// position-independent token embedding; the interleaver adds pos if a future
-	// learned-pos family goes multimodal (none today do).
+	m.w.Arch.ApplyEmbedScaleNorm(dst, normact.RMS)
 }
 
 // Generate streams generated token ids over the returned channel until EOS, a stop id, maxTokens, or ctx cancellation. prompt

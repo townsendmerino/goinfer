@@ -1,0 +1,24 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/config/config_llama.go",
+    "decoder/glm4_exaone4_olmo2_test.go",
+    "internal/runtime/families/arch_glm4_exaone4_olmo2.go"
+  ],
+  "deps_hash": "sha256:14fdd0d5c82914e40da2f7ca67083553fd5aecca1f712c46bc033aabfcacac5b",
+  "status": "experimental",
+  "validated_at": "ad9d2896e",
+  "date": "2026-12-07",
+  "reference": "transformers 5.15.0 float64 (Olmo2ForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

@@ -290,7 +290,7 @@ func (r *resident) canUseF16Lane(l int) bool {
 		return false
 	}
 	L := &r.layers[l]
-	return L.moe == nil && L.g4moe == nil && !L.recurrent() && !L.qGate
+	return L.moe == nil && L.g4moe == nil && !L.recurrent() && !L.qGate && L.gRows == 0
 }
 
 // attnFACoreCount is the GPU core count attention_fa's split count targets (kvHead x S >= 2x the core count): 14, the
@@ -550,6 +550,8 @@ func (r *resident) encodeAttentionResidualWith(e *Encoder, l int, x Buffer, uPos
 	r.attnCore(e, &a)
 	if a.L.qGate {
 		r.attnOutGate(e, &a)
+	} else if a.L.gRows > 0 {
+		r.attnOutGateProj(e, &a)
 	}
 	out := attnOutFused
 	switch {

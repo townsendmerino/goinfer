@@ -53,6 +53,7 @@ type buildState struct {
 	dnConvK, dnHK, dnHV, dnNK, dnNV int
 	dnAttnGate, dnetOK              bool
 	dnetP                           *dnetParams
+	sconvP                          *shortConvParams
 	mambaP                          *mambaParams
 	inkP                            *inkling2Params
 
@@ -238,6 +239,10 @@ func (s *buildState) admit() error {
 	// Per-32 ACTIVATION quantization (decoder.Options.ActQuantGroup, actgroup.cu): implemented for the
 	// plain dense RMSNorm decode path. Every path whose kernels read ONE activation scale per vector
 	// declines by name rather than reading a per-group buffer as a per-vector one.
+	sconvP, err := buildShortConvParams(m)
+	if err != nil {
+		return decline(err)
+	}
 	actG32 := m.ActQuantGroup() == 32
 	if actG32 {
 		switch {
@@ -251,6 +256,8 @@ func (s *buildState) admit() error {
 			return decline(fmt.Errorf("per-32 activations: the Gemma 4 path is not implemented"))
 		case dnetOK:
 			return decline(fmt.Errorf("per-32 activations: the Gated DeltaNet path is not implemented"))
+		case sconvP != nil:
+			return decline(fmt.Errorf("per-32 activations: the short-conv path is not implemented"))
 		case layerNorm, postOnly, parallelBlock:
 			return decline(fmt.Errorf("per-32 activations: LayerNorm / post-norm-only / parallel-block families are not implemented"))
 		case H%32 != 0 || I%32 != 0:
@@ -266,6 +273,7 @@ func (s *buildState) admit() error {
 	s.qLoRA, s.kvLoRA, s.qkNope, s.qkRope, s.vHead, s.interleave = qLoRA, kvLoRA, qkNope, qkRope, vHead, interleave
 	s.mlaAttnScale, s.mlaRopeScale, s.mlaOK = mlaAttnScale, mlaRopeScale, mlaOK
 	s.dnConvK, s.dnHK, s.dnHV, s.dnNK, s.dnNV, s.dnAttnGate, s.dnetOK, s.dnetP = dnConvK, dnHK, dnHV, dnNK, dnNV, dnAttnGate, dnetOK, dnetP
+	s.sconvP = sconvP
 	s.mambaP = mambaP
 	s.inkP = inkP
 	s.sandwich, s.postOnly, s.qkNormWhole, s.layerNorm, s.parallelBlock = sandwich, postOnly, qkNormWhole, layerNorm, parallelBlock
@@ -665,6 +673,24 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 		r.dnHeadP, r.dnBt, r.dnAt = r.af(dp.nv*2), r.af(dp.nv), r.af(dp.nv)
 		r.dnZOut, r.dnCore, r.dnGated = r.af(dp.valueDim), r.af(dp.valueDim), r.af(dp.valueDim)
 		r.dnGq, r.dnGSc = r.ai(dp.valueDim/4), r.af(1)
+	} else if slices.ContainsFunc(s.hls, func(h hlayer) bool { return h.attnGate.N > 0 && h.attnGate.N != s.nH }) {
+		dmod, de := r.dev.CompileLibrary(deltaNetPTX)
+		if de != nil {
+			return fmt.Errorf("cuda: JIT deltanet.ptx: %w", de)
+		}
+		pl, pe := r.dev.NewComputePipeline(dmod, "delta_attn_gate")
+		if pe != nil {
+			return fmt.Errorf("cuda: deltanet kernel %q: %w", "delta_attn_gate", pe)
+		}
+		r.dnAttnGate = pl
+	}
+	needHeadGate := slices.ContainsFunc(s.hls, func(h hlayer) bool { return h.attnGate.N == s.nH })
+	needGeluErf := r.act == int32(program.ActGelu)
+	if s.sconvP != nil || needHeadGate || needGeluErf {
+		r.sconv = s.sconvP
+		if err := r.loadShortConvKernels(s.sconvP, needHeadGate, needGeluErf); err != nil {
+			return err
+		}
 	}
 	if mambaP != nil {
 		needNonGated := false
@@ -790,6 +816,14 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		}
 		L.dnWin = r.upOn(mem.LineState, make([]float32, r.recFloats[l].win))
 		L.dnState = r.upOn(mem.LineState, make([]float32, r.recFloats[l].state))
+	} else if h.mixer == decoder.MixerShortConv {
+		winElems := max((s.sconvP.convK-1)*s.sconvP.convDim, 1)
+		L.sconv = &cudaShortConv{
+			in:    r.upW(h.sconv.in),
+			out:   r.upW(h.sconv.out),
+			convW: r.up32(h.sconv.convW),
+			win:   r.upOn(mem.LineState, make([]float32, winElems)),
+		}
 	} else if h.mixer == decoder.MixerMamba {
 		// Nemotron-H Mamba-2 block: the two int8 projections, the small tables, and the conv window and SSM state, zeroed at build and by resetState.
 		L.mbIn, L.mbOut = r.upW(h.mamba.in), r.upW(h.mamba.out)
@@ -822,6 +856,9 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		L.invF = r.up32(h.invFreq)
 		L.mscale = float32(m.BackendView().Layer(l).RopeMscale()) // YaRN attention_factor; 1.0 for every family without it
 		L.qGate = h.qGate
+		if h.attnGate.N > 0 {
+			L.attnGate = r.upW(h.attnGate)
+		}
 	}
 	if h.mixer == decoder.MixerNone {
 		L.u, L.d = r.upW(h.u), r.upW(h.d)
@@ -842,20 +879,20 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		// bundle's value. Zero, the skip sentinel segB's dense tail checks, for every non-gemma4 family.
 		L.layerScalar = bv.Layer(l).Gemma4DenseScalar()
 	}
-	if (r.sandwich || r.postOnly) && h.mixer != decoder.MixerDeltaNet {
-		// h.mixer == decoder.MixerDeltaNet: postOnly is model-level, but Olmo Hybrid's DeltaNet layers use NormPre2 and were never given
-		// postAttnNorm/postMLPNorm (see the validation loop's DeltaNet continue).
+	if r.sandwich || (r.postOnly && h.mixer != decoder.MixerDeltaNet) {
+		// Olmo Hybrid's DeltaNet layers use NormPre2 (no postAttnNorm/postMLPNorm), whereas Olmicro's DeltaNet layers use
+		// NormSandwich4 and carry both.
 		L.postAttnNorm, L.postMLPNorm = r.up32(h.postAttnNorm), r.up32(h.postMLPNorm)
 	}
 	// Both of these are ATTENTION side tables: a DeltaNet mixer layer has neither, and
 	// its nil slices would become 0-byte allocations (a hard error, not a no-op).
-	if h.hasBias && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerMLA {
+	if h.hasBias && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerShortConv && h.mixer != decoder.MixerMLA {
 		L.qb, L.kb, L.vb, L.hasBias = r.up32(h.qb), r.up32(h.kb), r.up32(h.vb), true
 	}
-	if h.hasOBias && h.mixer != decoder.MixerDeltaNet {
+	if h.hasOBias && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerShortConv {
 		L.ob, L.hasOBias = r.up32(h.ob), true
 	}
-	if r.qkNorm && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerMLA {
+	if r.qkNorm && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerShortConv && h.mixer != decoder.MixerMLA {
 		L.qNorm = r.up32(h.qNorm)
 		if len(h.kNorm) > 0 { // empty on a KV-shared layer, and Alloc(0) is an error
 			L.kNorm = r.up32(h.kNorm)
@@ -903,7 +940,7 @@ func (s *buildState) layerGeometry(r *cudaResident, l int, h *hlayer, L *cudaLay
 	// rotary.
 	L.hd, L.nKV, L.rhalf = bv.Layer(l).HeadDim(), bv.Layer(l).KVHeads(), bv.Layer(l).RotaryDim()/2
 	L.qDim, L.kvDim = nH*L.hd, L.nKV*L.hd
-	if h.mixer == decoder.MixerDeltaNet || h.mixer == decoder.MixerMamba || h.mixer == decoder.MixerNone {
+	if h.mixer == decoder.MixerDeltaNet || h.mixer == decoder.MixerShortConv || h.mixer == decoder.MixerMamba || h.mixer == decoder.MixerNone {
 		// A recurrent mixer or a feed-forward-only block has no attention geometry to validate or rope table to bind. A non-zero kvDim would
 		// make the KV allocator below size a cache this layer never reads, wasting VRAM on the family that most needs it.
 		L.hd, L.nKV, L.rhalf, L.qDim, L.kvDim = 0, 0, 0, 0, 0
@@ -1010,7 +1047,7 @@ func (s *buildState) sizeAttnScratch(r *cudaResident) error {
 	// maxQDim (from per-layer qDim) against nH*maxHd (from the accessors independently): a
 	// mismatch means the per-layer geometry drifted from its source. GPU OOB writes don't
 	// reliably fault, so assert at plan time rather than wait for a parity red.
-	if dnetP != nil || mambaP != nil {
+	if dnetP != nil || mambaP != nil || s.sconvP != nil {
 		// A DeltaNet layer reports zero attention geometry, so it must not drag maxQDim/maxHd
 		// to zero for the SOFTMAX layers that share this scratch. Recompute over the
 		// attention layers only, and check the invariant against those.
@@ -1037,6 +1074,9 @@ func (s *buildState) sizeAttnScratch(r *cudaResident) error {
 			// until delta_qsplit separates them into qB and the gate.
 			r.dnQg, r.dnAGate = r.af(2*maxQDim), r.af(maxQDim)
 		}
+	}
+	if r.dnAGate == (Buffer{}) && slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.attnGate.N > 0 }) {
+		r.dnAGate = r.af(maxQDim)
 	}
 	if !r.isMLA && maxQDim != nH*maxHd {
 		return fmt.Errorf("cuda: scratch maxQDim=%d != nH*maxHd=%d*%d=%d — per-layer geometry inconsistent with the accessors", maxQDim, nH, maxHd, nH*maxHd)

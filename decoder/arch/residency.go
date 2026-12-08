@@ -34,13 +34,8 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 	case a.NSA != nil:
 		return archparts.RunnerShapeOwnForward
 	case a.LFM2 != nil:
-		// LFM2/LFM2.5: its short-convolution layers (opShortConv) are not bridged. Declining HERE and not only via FeatShortConv is
-		// deliberate: decodeRunnerEligible is an ARCH-SHAPE predicate, and 22 of 30 layers run a gated short
-		// convolution with a rolling window that no uniform-layer runner can express, a property of the family
-		// rather than of any backend's kernels. It also keeps the capability matrix honest: its GPU-resident
-		// column is generated from this predicate, and without this case LFM2 would fall through to
-		// ropeResidentCompatible and read "yes".
-		return archparts.RunnerShapeOwnForward
+		// LFM2/LFM3 fall through to the per-backend gates: table-driven backends admit opShortConv via their support
+		// table (program.Metal, program.CUDA), while feature-set backends decline via FeatShortConv.
 	case a.Inkling2 != nil:
 		// Inkling 2 falls through to the per-backend gates: table-driven backends admit opInkling2 via their support
 		// table (program.Metal, program.CUDA), while feature-set backends decline via FeatInkling2.

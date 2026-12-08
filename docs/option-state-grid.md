@@ -162,6 +162,7 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 | Mamba-2 state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | KDA state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | Inkling 2 conv windows | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
+| Qwen4 state | inexact → cold | cleared | refused | inexact → cold | refused | kept | inexact → cold | cleared | exact | exact |
 | image blocks | inexact → cold | cleared | refused | inexact → cold | transient | exact | cold on mismatch | cleared | kept | cold on mismatch |
 | m-RoPE positions | inexact → cold | cleared | refused | inexact → cold | transient | caller-bound | caller-bound | cleared | kept | cold on mismatch |
 | deepstack rows | transient | transient | transient | transient | transient | transient | transient | transient | transient | transient |
@@ -243,6 +244,16 @@ Every `KVCache` field belongs to one of these kinds, or is declared geometry, a 
 - Inkling 2 conv windows × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
 - Inkling 2 conv windows × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
 - Inkling 2 conv windows × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
+- Qwen4 state × partial rewind: mutated in place per token; no per-position history to rewind to
+- Qwen4 state × full reset: resetRecurrent (audit C-01, C-03)
+- Qwen4 state × snapshot: the snapshot format does not carry recurrent state
+- Qwen4 state × session prefix reuse: follows the rewind; rewindForReuse goes cold
+- Qwen4 state × speculative rollback: specRollbackSafe refuses every model with recurrent state on a loop that rolls back with TruncateTo; BlockSpec on a resident whose fold path serves every recurrent layer (RecurrentSpecAvailable, SP2: Gated DeltaNet on CUDA) verifies without writing it and folds the committed rows in
+- Qwen4 state × publish: the state is not in any block: it stays live in the resident, which is why such a model has one slot (residentSlotCount)
+- Qwen4 state × share: a strict extension of the whole sequence continues from where the state stopped; a request that matches it only through its checkpoint restarts from there (lcCkptRestore); on a resident whose prefix snapshots carry the state (KVSnapshotterAvailable.KVSnapshotRecurrent: CUDA, Gated-DeltaNet and Mamba-2), a prompt that repeats a snapshot's exact prefix restores it and continues (B35, kvsnap.go); anything else is cold
+- Qwen4 state × evict: the resident re-zeroes it at position 0 of the prefill that follows; the sequence's checkpoint record goes with it
+- Qwen4 state × checkpoint save: the resident copies every recurrent layer's state and conv window at c, the end of the prompt (RecurrentCheckpointBytes); one that cannot copy every recurrent kind the model has keeps none
+- Qwen4 state × checkpoint restore: copied back whole at c, conv window included; the prefill continues from c
 - image blocks × partial rewind: the blocks are position ranges with no per-position rewind; a rewind below one would let new text attend bidirectionally
 - image blocks × full reset: resetMultimodal (audit M-25)
 - image blocks × snapshot: the snapshot format does not carry image blocks

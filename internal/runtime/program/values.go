@@ -26,6 +26,7 @@ const (
 	OpPLE                          // the residual in place: Gemma 4's per-layer-embedding branch
 	OpLayerScale                   // the residual in place: × the layer's learned output scalar, when it has one
 	OpInkling2                     // the residual in place: one Inkling 2 layer visit (inkling2Visit), on the token's attention-residual blocks and the visit's KV and conv state
+	OpQwen4                        // the 4-stream gated-residual hidden state in place: one Qwen4-MoE layer (optional PLE + attn HC + GDN/QSA + MLP HC + SparseMoE)
 )
 
 const (

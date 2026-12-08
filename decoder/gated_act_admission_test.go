@@ -18,8 +18,9 @@ func plainGatedArch(act ActKind) *darch.Architecture {
 }
 
 // TestGatedAct_onlyTanhAndSiLUAdmitted pins what GatedAct may hand a resident kernel for a gated MLP: 0 (GELU-tanh) and 1
-// (SiLU), the two ordinals the kernels know. Every other ordinal, including one past the last ActKind, must fail the feature check
-// (or a table backend's operation table) on every backend, and the check each backend's BuildResident runs itself.
+// (SiLU) everywhere, plus 3 (exact-erf GELU) on cuda and metal. Every other ordinal, including one past the last ActKind,
+// must fail the feature check (or a table backend's operation table) on every backend, and the check each backend's
+// BuildResident runs itself.
 func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 	for act := ActKind(0); act <= darch.ActGelu+2; act++ {
 		a := plainGatedArch(act)
@@ -37,8 +38,9 @@ func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 			} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); admitted != (len(missing) == 0) {
 				t.Errorf("act %d on %s: ResidentEligible=%v but MissingResidentFeatures=%v", act, be, admitted, missing)
 			}
-			if kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU; admitted != kernelKnows {
-				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d reaches a kernel that knows 0 and 1)",
+			kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU || (act == darch.ActGelu && (be == "cuda" || be == "metal"))
+			if admitted != kernelKnows {
+				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d)",
 					act, act, be, admitted, kernelKnows, m.BackendView().GatedAct())
 			}
 		}
@@ -93,13 +95,20 @@ func TestGatedAct_metalModelPathAndGemma4MoE(t *testing.T) {
 	}
 }
 
-// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch is refused by every backend, and the reason names the feature.
+// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch is admitted on cuda and metal (which implement ActGelu
+// in their gated kernels) and refused by webgpu, whose decline names the feature.
 func TestGatedGELUErf_declinesByName(t *testing.T) {
 	a := plainGatedArch(darch.ActGelu)
 	if got := a.ResidentFeatures(); !slices.Equal(got, []darch.ResidentFeature{darch.FeatGatedGELUErf}) {
 		t.Fatalf("gated ActGelu derives %v, want only %q", got, darch.FeatGatedGELUErf)
 	}
 	for _, be := range gatedActBackends {
+		if be == "cuda" || be == "metal" {
+			if !ResidentEligible(a, be) {
+				t.Errorf("%s declines a gated exact-erf GELU arch: %q", be, residentGateReason(a, be))
+			}
+			continue
+		}
 		if ResidentEligible(a, be) {
 			t.Errorf("%s admits a gated exact-erf GELU arch; its gated kernel would run tanh-GELU or SiLU", be)
 		}
@@ -131,23 +140,20 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 		t.Fatalf("load spark2-5-tiny: %v", err)
 	}
 	for _, be := range gatedActBackends {
+		if tb := residentBackendTables[be]; tb != nil {
+			// Metal and CUDA implement both sigmoid OpOutGate and exact-erf ActGelu in FfnGated.
+			if why := residentGateReason(a, be); why != "" {
+				t.Errorf("%s: residentGateReason = %q, want admitted", be, why)
+			}
+			if gaps := tb.Gaps(m.Program()); len(gaps) != 0 {
+				t.Errorf("%s: the loaded spark2-5-tiny's gaps %v, want none", be, gaps)
+			}
+			continue
+		}
 		if ResidentEligible(a, be) {
 			t.Errorf("%s admits spark2_5", be)
 		}
 		why := residentGateReason(a, be)
-		if tb := residentBackendTables[be]; tb != nil {
-			// A table names each gap by its operation: the output gate and the gated FFN's activation, neither hiding the other,
-			// on the representative config and on the loaded checkpoint.
-			for _, w := range []string{"(out-gate)", tableGatedGELUGap} {
-				if !strings.Contains(why, w) {
-					t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, w)
-				}
-				if gaps := strings.Join(tb.Gaps(m.Program()), "; "); !strings.Contains(gaps, w) {
-					t.Errorf("%s: the loaded spark2-5-tiny's gaps %q, want them to name %q", be, gaps, w)
-				}
-			}
-			continue
-		}
 		for _, f := range []darch.ResidentFeature{darch.FeatGatedGELUErf, darch.FeatAttnOutputGateSigmoid} {
 			if !strings.Contains(why, string(f)) {
 				t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, f)

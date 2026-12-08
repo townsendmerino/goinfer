@@ -13,6 +13,7 @@ import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
 // isWebGPUBackend reports whether a Backend.Name() string names the webgpu backend. NOT a plain
@@ -291,7 +292,7 @@ func webgpuActGroupShapeDecline(backend string, actGroup int, a *darch.Architect
 	}
 	for _, f := range a.ResidentFeatures() {
 		switch f {
-		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatInkling2, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
+		case darch.FeatMoE, darch.FeatMLA, darch.FeatSSM, darch.FeatDeltaNet, darch.FeatKDA, darch.FeatInkling2, darch.FeatQwen4, darch.FeatGemma4EModel, darch.FeatAttnSink, darch.FeatLayerNorm:
 			return fmt.Sprintf("ActQuantGroup %d: webgpu's per-32 activation kernels cover the dense decode path, and this model needs %s", actGroup, f)
 		}
 	}
@@ -954,13 +955,8 @@ func (m *Model) embedResident(id int) []float32 { return m.embedResidentInto(id,
 // embedIsTableRow reports whether embedResidentInto is exactly m.w.Embed.Row: no embedding multiplier of either kind is
 // applied. A resident that gathers the next token's embedding itself (GreedyChainAvailable) is exact only then.
 func (m *Model) embedIsTableRow() bool {
-	if sc := m.w.Arch.EmbedScale; sc != 0 && sc != 1 {
-		return false
-	}
-	if g := m.w.Arch.Granite; g != nil && g.EmbMul != 0 && g.EmbMul != 1 {
-		return false
-	}
-	return true
+	sc := m.w.Arch.EffectiveEmbedScale()
+	return (sc == 0 || sc == 1) && len(m.w.Arch.EmbedNorm) == 0
 }
 
 // embedResidentInto is embedResident with a caller-owned destination: dst is reused when its
@@ -990,21 +986,7 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	}
 	h := row[:hidden]
 	m.w.Embed.Row(id, h)
-	// Gemma's √hidden embedding multiplier (Architecture.EmbedScale), mirroring runLayers.
-	// Applied here rather than on the GPU so the resident stream starts where the CPU's does.
-	if sc := m.w.Arch.EmbedScale; sc != 0 && sc != 1 {
-		f := float32(sc)
-		for i := range h {
-			h[i] *= f
-		}
-	}
-	// Granite embedding_multiplier — the resident residual stream starts at emb·EmbMul
-	// (the only Granite scalar applied outside the resident runner / weight folds).
-	if g := m.w.Arch.Granite; g != nil && g.EmbMul != 0 && g.EmbMul != 1 {
-		for i := range h {
-			h[i] *= g.EmbMul
-		}
-	}
+	m.w.Arch.ApplyEmbedScaleNorm(h, normact.RMS)
 	if n > hidden {
 		tail := row[hidden:]
 		e := m.cpuEngine()
@@ -1032,20 +1014,19 @@ const (
 	MixerNone                           // no mixer: a feed-forward-only block (Nemotron-H's MLP and MoE blocks)
 	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
 	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
+	MixerShortConv                      // LFM2/LFM3 gated short-convolution mixer
 )
 
 // Recurrent reports whether the mixer keeps per-sequence recurrent state instead of a KV cache.
-func (x ResidentMixer) Recurrent() bool { return x == MixerDeltaNet || x == MixerMamba }
+func (x ResidentMixer) Recurrent() bool {
+	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv
+}
 
-// BackendReport renders the load banner's backend field. It NEVER names a backend that is not executing: when the
-// requested one was unavailable it reads "requested metal → running on cpu: <reason>" instead of "metal" (see
-// backendNames). Appends int4LayoutSummary when non-empty (the repacked-only int4 policy, wantsCanonicalInt4 in
-// decoder/weightmat.go): the visible counterpart to a load-time decision that is otherwise invisible until a
-// resident or staged build declines for a reason that traces back to it.
+// BackendReport renders the load banner's backend field with int4LayoutSummary when non-empty.
 func (m *Model) BackendReport() string {
 	s := BackendSummary(m.reqBackend, m.effBackend, m.beDecline)
 	if layout := m.int4LayoutSummary(); layout != "" {
-		s += " [" + layout + "]"
+		return s + " [" + layout + "]"
 	}
 	return s
 }

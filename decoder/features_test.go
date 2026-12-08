@@ -40,12 +40,16 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// plain RoPE at the same theta, genuinely different local/global tables. `Olmo3RotaryEmbedding.forward` in the pinned
 	// transformers takes an explicit layer_type argument and returns different (cos, sin) per call, so a single shared table
 	// cannot be what runs. See registry.go's olmo3Architecture comment for the full account.
-	"olmo3": {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
+	"olmo2":   {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmo3":   {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
+	"exaone4": {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
+	"glm4":    {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
 	// projection, not qwen3.5's double-width q-gate (Architecture.qwen35.AttnGate).
 	"olmo_hybrid": {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmicro":     {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
 	// InternLM3 is a llama alias: same descriptor, so the same (empty) feature profile.
 	// Its dynamic-NTK rope resolves to no scaling at all in-window, so it does not even
 	// need FeatRopeMscale.
@@ -86,12 +90,13 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"mistral": {darch.FeatSlidingWindow},
 	// Ministral 3: no sliding window on the real releases, so the only feature this family needs is the attn-temp query
 	// scale (see FeatAttnTemp's own comment). Otherwise a plain GQA+YaRN model.
-	"mistral3":   {darch.FeatAttnTemp},
-	"ministral3": {darch.FeatAttnTemp},
-	"qwen3":      {darch.FeatQKNorm},
-	"mellum":     {darch.FeatMoE, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
-	"mixtral":    {darch.FeatMoE},
-	"qwen2_moe":  {darch.FeatMoE, darch.FeatMoEGatedShared}, // sigmoid-gated always-on shared expert
+	"mistral3":      {darch.FeatAttnTemp},
+	"ministral3":    {darch.FeatAttnTemp},
+	"qwen3":         {darch.FeatQKNorm},
+	"aion_instruct": {darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
+	"mellum":        {darch.FeatMoE, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatRopeMscale, darch.FeatSlidingWindow},
+	"mixtral":       {darch.FeatMoE},
+	"qwen2_moe":     {darch.FeatMoE, darch.FeatMoEGatedShared}, // sigmoid-gated always-on shared expert
 	// qwen3_moe: qwen3's QK-norm attention + a routed MoE FFN with NO shared expert (confirmed
 	// against the real Qwen3-30B-A3B config.json), so unlike qwen2_moe it does NOT need
 	// FeatMoEGatedShared.
@@ -121,6 +126,8 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"bailing_hybrid": {darch.FeatMLA, darch.FeatMoE, darch.FeatKDA},
 	"llama-nsa":      {darch.FeatNSA},
 	"llama_nsa":      {darch.FeatNSA},
+	"qwen4_moe":      {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
+	"qwen4_moe_text": {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen3_5_moe":    {darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatDeltaNet},
 	// Qwen3.8 dense (qwen3_5): the MoE sibling's profile MINUS the two MoE features. The
 	// remaining three are unchanged and each was checked against the released 27B rather
@@ -142,7 +149,9 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// LFM2/LFM2.5: FeatShortConv is what keeps this CPU-only. Strip it and the profile is
 	// {FeatQKNorm} — which every resident backend implements, so all three would admit a
 	// family none of them can run. Same shape as laguna's FeatAttnOutputGateSoftplus above.
-	"lfm2": {darch.FeatQKNorm, darch.FeatShortConv},
+	"lfm2":    {darch.FeatQKNorm, darch.FeatShortConv},
+	"lfm3":    {darch.FeatAttnOutputGateSigmoid, darch.FeatPartialRotary, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatShortConv, darch.FeatSlidingWindow},
+	"lfm3_vl": {darch.FeatAttnOutputGateSigmoid, darch.FeatPartialRotary, darch.FeatPerLayerRoPE, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatShortConv, darch.FeatSlidingWindow},
 	// inkling2_loop: attention-residual blocks, relative-bias attention with short convolutions, SITU MoE, a final softcap and
 	// sliding layers. FeatInkling2 keeps non-table backends from reading it as plain attention+MoE; table backends admit via OpInkling2.
 	"inkling2_loop":    {darch.FeatFinalLogitSoftcap, darch.FeatInkling2, darch.FeatMoE, darch.FeatSlidingWindow},
@@ -227,12 +236,15 @@ var admissionGolden = map[string][]string{
 	// spark2_5: same reasoning as laguna directly above — its sigmoid attention output gate is
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
-	"spark2_5": {},
+	"spark2_5": {"cuda", "metal"},
+	"olmicro":  {"cuda", "metal"},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
-	"lfm2":          {},
+	"lfm2":          {"cuda", "metal"},
 	"inkling2_loop": {"cuda", "metal"}, // CUDA and Metal implement OpInkling2; WebGPU declines it
-	"lfm2_vl":       {},                // the same lfm2 decoder
+	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
+	"lfm3":          {"cuda", "metal"},
+	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
 	"gpt2":          {"metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
@@ -257,10 +269,14 @@ var admissionGolden = map[string][]string{
 	// two beyond already-declared features; olmo_hybrid's FeatDeltaNet+FeatNoPE are also declared on webgpu.
 	// Its full-attention layer uses a plain q projection, not qwen3.5's double-width q-gate
 	// (Architecture.qwen35.AttnGate).
-	"olmo3":       {"cuda", "metal", "webgpu"},
-	"olmo_hybrid": {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
-	"internlm2":   {"cuda", "metal", "webgpu"},
-	"internlm3":   {"cuda", "metal", "webgpu"},
+	"olmo2":         {"cuda", "metal", "webgpu"},
+	"olmo3":         {"cuda", "metal", "webgpu"},
+	"exaone4":       {"cuda", "metal", "webgpu"},
+	"glm4":          {"cuda", "metal", "webgpu"},
+	"aion_instruct": {"cuda", "metal", "webgpu"},
+	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
+	"internlm2":     {"cuda", "metal", "webgpu"},
+	"internlm3":     {"cuda", "metal", "webgpu"},
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
@@ -301,6 +317,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
+	"qwen4_moe":        {},
+	"qwen4_moe_text":   {},
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one
@@ -366,13 +384,13 @@ func TestResidentAdmission_matrix(t *testing.T) {
 func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
-		program.OpAttention, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
-		program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2}
+		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
+		program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
 	}
 	ffn := map[program.FFNForm][]program.ActKind{
-		program.FfnGated:       {program.ActSiLU, program.ActGeluTanh},
+		program.FfnGated:       {program.ActSiLU, program.ActGeluTanh, program.ActGelu},
 		program.FfnNonGated:    {program.ActGeluTanh, program.ActSiLU, program.ActReLU2},
 		program.FfnMoE:         {program.ActSiLU, program.ActGeluTanh},
 		program.FfnGptOss:      {program.ActSiLU, program.ActGeluTanh},
