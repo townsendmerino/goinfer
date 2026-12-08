@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	gc "github.com/eitamring/gocudrv/cuda"
+	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // emResidualRows loads dir on CUDA and returns every prompt row's f32 residual after the last layer (ResidualAll). slots != ""
@@ -51,6 +53,14 @@ func emResidualRows(t *testing.T, dir string, on bool, slots string) [][]float32
 		s = s*1664525 + 1013904223
 		embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
 	}
+	var fourByteUploads int
+	if on {
+		testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
+			if ev.Op == gpu.TraceUpload && ev.Bytes == 4 {
+				fourByteUploads++
+			}
+		})
+	}
 	before := cudaMoeExpertMajorRuns
 	rows, err := r.ResidualAll(context.Background(), embs, 0)
 	if err != nil {
@@ -58,6 +68,9 @@ func emResidualRows(t *testing.T, dir string, on bool, slots string) [][]float32
 	}
 	if ran := cudaMoeExpertMajorRuns != before; ran != on {
 		t.Fatalf("expert-major ran = %v with the flag %v: the arm is not the one named", ran, on)
+	}
+	if on && fourByteUploads != 0 {
+		t.Fatalf("expert-major issued %d 4-byte synchronous slot uploads; want 0 (pre-uploaded slot table)", fourByteUploads)
 	}
 	return rows
 }
