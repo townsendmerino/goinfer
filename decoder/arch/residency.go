@@ -44,7 +44,7 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 	// attention), so it bypasses the standard GQA gates below. Admitted only
 	// under ssmResident (GOINFER_SSM_RESIDENT, ssmResidentEnv).
 	if a.Granite != nil {
-		if !ssmResident {
+		if a.Granite.NHeads > 0 && !ssmResident {
 			return archparts.RunnerShapeBringUp
 		}
 		return ""

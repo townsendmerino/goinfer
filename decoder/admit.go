@@ -43,6 +43,9 @@ func Admit(f AdmitFacts) Admission {
 		key = "webgpu"
 	}
 	ad := Admission{Shape: f.Arch.RunnerShapeDeclineSSM(f.SSMResident)}
+	if ad.Shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda") {
+		ad.Shape = ""
+	}
 	if residentDeclared(key) {
 		ad.Gates = residentGateReasons(f.Arch, f.program, key, admitActSafe(f, key))
 	}
@@ -110,11 +113,7 @@ func admitResident(f AdmitFacts, ad Admission) string {
 // runner can express the arch and the load-time precision policy admits it.
 func admitRunner(f AdmitFacts, shape string) string {
 	a := f.Arch
-	// Narrow backend-specific overrides: webgpu implements Nemotron MoE blocks; metal/cuda key RoPE geometry per layer.
-	eligible := shape == "" ||
-		(a.Nemotron != nil && a.MoE != nil && isWebGPUBackend(f.Backend)) ||
-		(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda"))
-	if !eligible {
+	if shape != "" && !(a.Nemotron != nil && a.MoE != nil && isWebGPUBackend(f.Backend)) {
 		return "arch is not eligible for the resident decode runner: " + shape
 	}
 	// Nemotron-H resident is default-on at int4 only: its int4 disagreements with f32 are all at near-tied positions.

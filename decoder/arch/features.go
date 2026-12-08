@@ -194,7 +194,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.MoE != nil && a.MoE.SharedIntermediateDim > 0 && !a.MoE.SharedUngated, FeatMoEGatedShared)
 	add(a.MoE != nil && a.MoE.NGroup > 1 && a.MoE.GroupMaxScore, FeatMoEGroupMax)
 	add(a.MLA != nil, FeatMLA)
-	add(a.Granite != nil || a.Nemotron != nil, FeatSSM)
+	add((a.Granite != nil && a.Granite.NHeads > 0) || a.Nemotron != nil, FeatSSM)
 	add(a.Qwen35 != nil, FeatDeltaNet)
 	add(a.KDA != nil, FeatKDA)
 	add(a.Inkling2 != nil, FeatInkling2)

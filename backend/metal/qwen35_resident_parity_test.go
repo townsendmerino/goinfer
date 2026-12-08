@@ -30,6 +30,7 @@ func TestQwen35ResidentParityMetal(t *testing.T) {
 		{"exaone4-tiny", "int4"},
 		{"olmo2-tiny", "int4"},
 		{"starcoder2-tiny", "int4"},
+		{"granitemoe-tiny", "int4"},
 		{"gpt-bigcode-tiny", "int4"},
 		{"qwen1-tiny", "int4"},
 	} {

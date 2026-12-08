@@ -219,6 +219,12 @@ func buildMoE(d *Device, m residentModel, plan metalCtxPlan, pipe func(string) P
 	}
 	nE, k, inter, sharedInter := spec.NumExperts, spec.TopK, spec.IntermediateDim, spec.SharedIntermediateDim
 	sigmoid, norm, sharedUngated, scale := spec.RouterSigmoid, spec.NormTopKProb, spec.SharedUngated, spec.RoutedScale
+	if g, ok := m.BackendView().Granite(); ok && g.ResidMul != 0 && g.ResidMul != 1 {
+		if scale == 0 {
+			scale = 1
+		}
+		scale *= float64(g.ResidMul)
+	}
 	nGroup, topkGroup := spec.NGroup, spec.TopkGroup
 	// Gemma 4's enable_moe_block (gemma4_text, 26B-A4B) sets arch.MoE, so MoE reports ok, but it is
 	// not the generic Mixtral/Qwen shape this path implements: it is a parallel dense||MoE FFN with gelu-tanh

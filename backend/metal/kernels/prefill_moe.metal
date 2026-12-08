@@ -48,8 +48,8 @@ kernel void moe_route_batch(
     device uint* rowIdx = outIdx + m * k;
     device float* rowWgt = outWgt + m * k;
 
-    float score[256];
-    float sel[256];
+    float score[512];
+    float sel[512];
     if (sigmoid != 0u) {
         for (uint i=0u;i<nE;i++) score[i] = 1.0f/(1.0f+exp(-rowLogits[i]));
     } else {
@@ -98,11 +98,11 @@ kernel void route_gptoss_batch(device const float* logits[[buffer(0)]], device c
     device const float* rowLogits = logits + m * nE;
     device uint* rowIdx = outIdx + m * k;
     device float* rowWgt = outWgt + m * k;
-    float sc[256];
+    float sc[512];
     for (uint i=0u;i<nE;i++) sc[i] = rowLogits[i] + bias[i];
-    bool taken[256];
+    bool taken[512];
     for (uint i=0u;i<nE;i++) taken[i]=false;
-    float chosen[256];
+    float chosen[512];
     for (uint j=0u;j<k;j++) {
         int best=-1; float bv=-INFINITY;
         for (uint i=0u;i<nE;i++) if (!taken[i] && sc[i]>bv) { bv=sc[i]; best=int(i); }

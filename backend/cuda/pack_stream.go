@@ -238,6 +238,28 @@ func (r *cudaResident) streamBlocks(N, block int, pack func(st *packStage, r0, r
 	}
 }
 
+func scaleU16(src []uint16, scale float32) []uint16 {
+	if scale == 0 || scale == 1 {
+		return src
+	}
+	out := make([]uint16, len(src))
+	for i, v := range src {
+		out[i] = wpack.F32ToF16(linalg.F16ToF32(v) * scale)
+	}
+	return out
+}
+
+func scaleF32(src []float32, scale float32) []float32 {
+	if scale == 0 || scale == 1 {
+		return src
+	}
+	out := make([]float32, len(src))
+	for i, v := range src {
+		out[i] = v * scale
+	}
+	return out
+}
+
 // streamW is upW for a planned weight: it allocates the weight's device buffers (the same sizes upW allocates for a packed one), then packs row blocks into
 // staging blocks (streamBlocks) and uploads each at its offset. Every block holds whole rows, and each row's packed words and scales depend on that row
 // alone, so the device bytes are the bytes packWeight produces. An upload error is recorded as upW's are (recordUpload).
@@ -271,8 +293,14 @@ func (r *cudaResident) streamW(h hostW) cudaWQ {
 			wide := st.floats(n)
 			linalg.F16ToF32Slice(wide, s16[r0*gpr:r0*gpr+n])
 			gs := st.halves(n)
-			for i, v := range wide {
-				gs[i] = wpack.F32ToF16(v)
+			if h.scale != 0 && h.scale != 1 {
+				for i, v := range wide {
+					gs[i] = wpack.F32ToF16(v * h.scale)
+				}
+			} else {
+				for i, v := range wide {
+					gs[i] = wpack.F32ToF16(v)
+				}
 			}
 			st.outH = gs
 		}, func(st *packStage, r0, rows int) {
@@ -288,6 +316,13 @@ func (r *cudaResident) streamW(h hostW) cudaWQ {
 				wpack.PackI8Into(words, q8[r0*K:(r0+rows)*K])
 				st.outW = words
 			}, func(st *packStage, r0, rows int) { putWords(st, r0, wpr) })
+			if h.scale != 0 && h.scale != 1 {
+				scaled := make([]float32, len(sc))
+				for i, v := range sc {
+					scaled[i] = v * h.scale
+				}
+				sc = scaled
+			}
 			w.ws = r.up32(sc)
 			return w
 		}
@@ -316,6 +351,11 @@ func (r *cudaResident) streamW(h hostW) cudaWQ {
 				}
 			}
 			q8, sc := linalg.QuantizeRowsInt8(src, rows, K)
+			if h.scale != 0 && h.scale != 1 {
+				for i, v := range sc {
+					sc[i] = v * h.scale
+				}
+			}
 			words := st.words(rows * wpr)
 			wpack.PackI8Into(words, q8)
 			st.outW, st.outS = words, sc

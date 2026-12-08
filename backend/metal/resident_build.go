@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/backend/metal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
@@ -489,6 +490,30 @@ type layerBuild struct {
 	kEqV           bool // false for isDelta (no geometry) and qGate (this family never has K=V); set by buildMixer otherwise
 }
 
+// uploadScaledOProj uploads OProj with a non-alias writable scale buffer and folds residMul into its scales in place.
+func (b *residentBuild) uploadScaledOProj(wm *linalg.WeightMat, residMul float32) (Buffer, Buffer, error) {
+	if _, _, _, isI8 := wm.Int8(); isI8 && (b.r.w8 || b.r.w8Attn) {
+		w, s, err := int8BufAOn(mem.LineDense, b.d, nil, wm)
+		if err != nil {
+			return Buffer{}, Buffer{}, err
+		}
+		sc := s.Floats()
+		for i, v := range sc {
+			sc[i] = v * residMul
+		}
+		return w, s, nil
+	}
+	w, s, err := int4BufAOn(mem.LineDense, b.d, nil, wm)
+	if err != nil {
+		return Buffer{}, Buffer{}, err
+	}
+	sc := s.U16s()
+	for i, h := range sc {
+		sc[i] = kernels.F32ToF16(linalg.F16ToF32(h) * residMul)
+	}
+	return w, s, nil
+}
+
 // buildMixer uploads the layer's mixer: a DeltaNet, Mamba-2 or MLA block, a gated or plain attention's projections and
 // qk-norms, and an attention layer's sinks. An MLA layer's latent KV pool is allocated here.
 func (b *residentBuild) buildMixer(lb *layerBuild) error {
@@ -623,7 +648,14 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		} else {
 			L.qkvW, L.qkvS = fuse(&lw.QProj, &lw.KProj, &lw.VProj) // fused QKV
 		}
-		L.oW, L.oS = mk(&lw.OProj)
+		if g, ok := bv.Granite(); ok && g.ResidMul != 0 && g.ResidMul != 1 && !r.q4kLane {
+			var oe error
+			if L.oW, L.oS, oe = b.uploadScaledOProj(&lw.OProj, float32(g.ResidMul)); oe != nil {
+				return oe
+			}
+		} else {
+			L.oW, L.oS = mk(&lw.OProj)
+		}
 		if lw.GProj.Rows() > 0 {
 			if lw.GProj.Kind() == "f32" {
 				qm, qerr := quantizeShortConvMat(&lw.GProj)

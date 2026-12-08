@@ -45,7 +45,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"exaone4":     {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
 	"glm4":        {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
 	"starcoder2":  {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
-	"granitemoe":  {darch.FeatLogitScale, darch.FeatMoE, darch.FeatSSM},
+	"granitemoe":  {darch.FeatLogitScale, darch.FeatMoE},
 	"gpt_bigcode": {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
 	"qwen":        {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
@@ -255,8 +255,8 @@ var admissionGolden = map[string][]string{
 	// evidence of the two; webgpu with the sink threaded through every attention kernel plus gpu/moe.go's MoE kernels
 	// (gpu.TestGptOssResidentParityWebGPU).
 	"gpt_oss":          {"cuda", "metal", "webgpu"},
-	"granitemoehybrid": {"webgpu"},                  // feature-admitted on WebGPU; Metal's and CUDA's tables have no residual scale (residual_multiplier); the runner-shape bring-up gate keeps it on the CPU everywhere (hardware matrix)
-	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; the 384-expert router cap keeps it off Metal (hardware matrix)
+	"granitemoehybrid": {"cuda", "metal", "webgpu"}, // feature-admitted everywhere; the runner-shape bring-up gate keeps it on the CPU (hardware matrix)
+	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; all three backends now route up to 512 experts
 	"bailing_hybrid":   {},                          // FeatKDA undeclared everywhere -- new this pass
 	"llama-nsa":        {},                          // FeatNSA undeclared everywhere -- CPU-only sparse attention
 	"llama_nsa":        {},                          // underscore alias for llama-nsa
@@ -277,9 +277,9 @@ var admissionGolden = map[string][]string{
 	"olmo3":         {"cuda", "metal", "webgpu"},
 	"exaone4":       {"cuda", "metal", "webgpu"},
 	"glm4":          {"cuda", "metal", "webgpu"},
-	"starcoder2":    {"metal"},  // CUDA lacks non-gated GELU-tanh; webgpu lacks non-gated GELU-tanh/out-bias
-	"granitemoe":    {"webgpu"}, // Granite's residual_multiplier (0.22) is folded in webgpu; Metal/CUDA tables decline non-unit residual scales
-	"gpt_bigcode":   {"metal"},  // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
+	"starcoder2":    {"metal"},                   // CUDA lacks non-gated GELU-tanh; webgpu lacks non-gated GELU-tanh/out-bias
+	"granitemoe":    {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
+	"gpt_bigcode":   {"metal"},                   // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
 	"qwen":          {"cuda", "metal", "webgpu"},
 	"aion_instruct": {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
@@ -435,8 +435,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		s.DeltaONormEps || s.SandwichNorm || s.PostOnlyNorm || s.ParallelBlock || s.LayerNorm || s.OutBias || s.LearnedPos {
 		t.Errorf("metal's step table claims a parameter its per-row kernels do not run: %+v", *s)
 	}
-	if m.AttnChunk || m.ResidualScale {
-		t.Errorf("metal claims a chunked attention %v or a residual scale %v; neither has a kernel", m.AttnChunk, m.ResidualScale)
+	if m.AttnChunk {
+		t.Errorf("metal claims chunked attention %v; no kernel implements it", m.AttnChunk)
 	}
 	if !m.DeltaNegEigval || !m.DeltaONormEps { // delta_gates' betaScale and the gated norm's own epsilon
 		t.Errorf("metal claims DeltaNet's widened write gate %v and its own output-norm epsilon %v; both have kernels", m.DeltaNegEigval, m.DeltaONormEps)
@@ -688,28 +688,25 @@ func TestResidentMoECapacity_routerCap(t *testing.T) {
 	if miss := missingFeatures(arch.ResidentFeatures(), residentBackendFeatures["webgpu"]); len(miss) != 0 {
 		t.Fatalf("kimi_k2 is missing WebGPU features %v — this test can no longer isolate the router cap", miss)
 	}
-	// The cap is 512 (MOE_MAX_E / MAXE) on the two backends whose router scratch was widened, so Kimi-K2's 384 is
-	// ADMITTED there: K2 is the shipped family a 256 cap would decline.
+	// The cap is 512 (MOE_MAX_E / MAXE) on all three backends whose router scratch was widened, so Kimi-K2's 384 is
+	// ADMITTED everywhere: K2 is the shipped family a 256 cap would decline.
 	if !residentMoECapacityOK(arch, "webgpu") {
 		t.Error("kimi_k2 (384 experts) must now pass the WebGPU router cap (raised to 512)")
 	}
 	if !residentMoECapacityOK(arch, "cuda") {
 		t.Error("kimi_k2 (384 experts) must now pass the CUDA router cap (raised to 512)")
 	}
-	// ...and WebGPU + CUDA are where that actually matters: both declare FeatMLA, so
-	// K2 is genuinely resident-eligible there now. On metal it still declines on both features
-	// (needs FeatMLA) and router capacity (shader 256).
+	if !residentMoECapacityOK(arch, "metal") {
+		t.Error("kimi_k2 (384 experts) must now pass the Metal router cap (raised to 512)")
+	}
 	if !ResidentEligible(arch, "webgpu") {
 		t.Error("kimi_k2 must be WebGPU-resident-eligible once the router cap admits 384")
 	}
 	if !ResidentEligible(arch, "cuda") {
 		t.Error("kimi_k2 must now be resident-eligible on CUDA with FeatMLA declared")
 	}
-
-	// Metal is DECLARED in the cap map (its router shader is a fixed 256-entry array and rejects above it, metal/moe.go's
-	// router kernel); an absent entry would read "uncapped", which is false.
-	if residentMoECapacityOK(arch, "metal") {
-		t.Error("kimi_k2 (384 experts) must fail Metal's router cap — its shader is still float score[256]")
+	if !ResidentEligible(arch, "metal") {
+		t.Error("kimi_k2 must now be resident-eligible on Metal once the router cap admits 384")
 	}
 
 	// Boundary: at/under the cap the same arch is admitted (proves it's the count, not the family).
