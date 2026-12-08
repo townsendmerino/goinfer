@@ -253,7 +253,7 @@ var admissionGolden = map[string][]string{
 	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
 	"lfm3":          {"cuda", "metal"},
 	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
-	"gpt2":          {"metal"},
+	"gpt2":          {"cuda", "metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
 	// evidence of the two; webgpu with the sink threaded through every attention kernel plus gpu/moe.go's MoE kernels
@@ -281,13 +281,13 @@ var admissionGolden = map[string][]string{
 	"olmo3":         {"cuda", "metal", "webgpu"},
 	"exaone4":       {"cuda", "metal", "webgpu"},
 	"glm4":          {"cuda", "metal", "webgpu"},
-	"starcoder2":    {"metal"},                   // CUDA lacks non-gated GELU-tanh; webgpu lacks non-gated GELU-tanh/out-bias
+	"starcoder2":    {"cuda", "metal"},           // CUDA & Metal implement LayerNorm bias, OutBias, and non-gated GELU-tanh; webgpu lacks them
 	"granitemoe":    {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
 	"arcee":         {"cuda", "metal", "webgpu"},
 	"seed_oss":      {"cuda", "metal", "webgpu"},
 	"ernie4_5":      {"cuda", "metal", "webgpu"},
 	"helium":        {"cuda", "metal", "webgpu"},
-	"gpt_bigcode":   {"metal"}, // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
+	"gpt_bigcode":   {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
 	"qwen":          {"cuda", "metal", "webgpu"},
 	"aion_instruct": {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
