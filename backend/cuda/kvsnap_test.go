@@ -233,3 +233,109 @@ func TestKV7_optionKVHostBytes_resident(t *testing.T) {
 		})
 	}
 }
+
+// TestKV7_optionKVDiskBytes_resident verifies CUDA KVSnapshotSpiller (MarshalKVSnapshot /
+// UnmarshalKVSnapshot) and end-to-end local SSD spillover (Options.KVDiskBytes + KVDiskDir) on a
+// 1-slot CUDA resident: an evicted host prefix snapshot spills to disk, promotes back on a later
+// prefix hit, and yields the exact same greedy tokens as a cold run.
+func TestKV7_optionKVDiskBytes_resident(t *testing.T) {
+	const fx = "../../testdata/llama-attnfa-tiny"
+	requireDeviceAndFixture(t, fx)
+	dir := kv2WideFixture(t, fx, 4096)
+
+	// 1. Direct MarshalKVSnapshot -> UnmarshalKVSnapshot -> RestoreKV round-trip and geometry check.
+	t.Run("direct/marshal_unmarshal", func(t *testing.T) {
+		g := kv2Load(t, dir, decoder.Options{ResidentKVSlots: 2, ResidentContext: 4096, KVPrecision: "f16"})
+		const end = 192
+		pre := g.toks(end+16, 51)
+		g.fill(0, pre, 0, false)
+		snap, err := g.r.SnapshotKV(0, end)
+		if err != nil {
+			t.Fatalf("SnapshotKV(0, %d): %v", end, err)
+		}
+		var wire bytes.Buffer
+		if err := g.r.MarshalKVSnapshot(snap, &wire); err != nil {
+			snap.Release()
+			t.Fatalf("MarshalKVSnapshot: %v", err)
+		}
+		snap.Release()
+
+		// Geometry mismatch must be rejected on unmarshal.
+		g.r.ctxCap++
+		if _, err := g.r.UnmarshalKVSnapshot(bytes.NewReader(wire.Bytes())); err == nil {
+			g.r.ctxCap--
+			t.Fatal("UnmarshalKVSnapshot accepted mismatched ctxCap")
+		}
+		g.r.ctxCap--
+
+		rebuilt, err := g.r.UnmarshalKVSnapshot(&wire)
+		if err != nil {
+			t.Fatalf("UnmarshalKVSnapshot: %v", err)
+		}
+		defer rebuilt.Release()
+
+		// Overwrite slot 0 with another sequence, restore rebuilt snapshot, and compare against slot 1 cold.
+		g.fill(0, g.toks(256, 52), 0, false)
+		g.fill(1, pre[:end], 0, false)
+		if err := g.r.RestoreKV(rebuilt, 0, end); err != nil {
+			t.Fatalf("RestoreKV(rebuilt): %v", err)
+		}
+		tail := g.toks(8, 53)
+		want := g.fill(1, tail, end, false)
+		got := g.fill(0, tail, end, false)
+		if len(got) != len(want) {
+			t.Fatalf("continuation length %d, want %d", len(got), len(want))
+		}
+		for i := range want {
+			if !slices.Equal(got[i], want[i]) {
+				t.Fatalf("continuation logits at step %d after spilled snapshot restore differ from cold slot", i)
+			}
+		}
+	})
+
+	// 2. End-to-end decoder.Load with KVHostBytes + KVDiskBytes + KVDiskDir on 1-slot CUDA.
+	t.Run("e2e/disk_spill_and_promote", func(t *testing.T) {
+		baseOpts := decoder.Options{ResidentKVSlots: 1, ResidentContext: 4096, KVPrecision: "f16"}
+
+		// Reference cold run with snapshots disabled.
+		ref := kv2Load(t, dir, baseOpts)
+		pre := ref.toks(2432, 61)
+		promptA := append(slices.Clone(pre), ref.toks(16, 62)...)
+		promptB := ref.toks(2448, 63)
+		promptA2 := append(slices.Clone(pre), ref.toks(40, 64)...)
+		want, _ := kv2Generate(t, ref.m, promptA2, 6)
+
+		// Measure one snapshot's host bytes so KVHostBytes holds one snapshot and spills the second.
+		probeOpts := baseOpts
+		probeOpts.KVHostBytes = 1 << 28
+		probe := kv2Load(t, dir, probeOpts)
+		kv2Generate(t, probe.m, promptA, 2)
+		probeSt, ok := probe.m.KVSnapshotStats()
+		if !ok || probeSt.Used <= 0 {
+			t.Fatalf("VOID: probe snapshot not taken: ok=%v stats=%+v", ok, probeSt)
+		}
+		oneSnap := probeSt.Used
+
+		spillOpts := baseOpts
+		spillOpts.KVHostBytes = oneSnap + oneSnap/2
+		spillOpts.KVDiskBytes = 64 << 20
+		spillOpts.KVDiskDir = t.TempDir()
+		g := kv2Load(t, dir, spillOpts)
+
+		kv2Generate(t, g.m, promptA, 2)
+		kv2Generate(t, g.m, promptB, 2)
+		stMid, _ := g.m.KVSnapshotStats()
+		if stMid.Spilled < 1 || stMid.DiskHeld < 1 {
+			t.Fatalf("expected promptA snapshot to spill to disk after promptB: stats=%+v", stMid)
+		}
+
+		got, gen := kv2Generate(t, g.m, promptA2, 6)
+		stEnd, _ := g.m.KVSnapshotStats()
+		if stEnd.DiskPromoted < 1 || stEnd.Restored < 1 || gen.KVSnapRestored != 2432 {
+			t.Fatalf("expected disk promotion and 2432-row restore: stats=%+v restored=%d", stEnd, gen.KVSnapRestored)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("reply after disk-promoted restore = %v, want %v", got, want)
+		}
+	})
+}
