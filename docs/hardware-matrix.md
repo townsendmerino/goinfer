@@ -21,6 +21,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | EXAONE 4.0 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Flint | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| GLM-4 Chat | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GPT-2 | ✅ | CPU | ✅ resident | ✅ resident |
@@ -33,6 +34,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Hunyuan-V1 Dense | ✅ | CPU | ✅ resident | ✅ resident |
+| Hunyuan-V1 MoE | ✅ | CPU | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -49,6 +51,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| OLMoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmicro | ✅ | CPU | ✅ resident | ✅ resident |
 | Olmo 2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -74,6 +77,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | StarCoder / GPTBigCode | ✅ | CPU | ✅ resident | ✅ resident |
 | StarCoder2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| dots.llm1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | gpt-oss | ✅ | ✅ resident | ✅ resident | ✅ resident |
 
 Resident acceleration above is CAPABILITY (does the backend implement the family's
@@ -125,6 +129,7 @@ admission runs.
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Hunyuan-V1 Dense | WebGPU | missing: `qk-norm-post-rope` |
+| Hunyuan-V1 MoE | WebGPU | missing: `qk-norm-post-rope` |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | LFM2.5 | WebGPU | missing: `short-conv` |
 | LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |

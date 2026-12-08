@@ -661,6 +661,29 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		if extra.UseQKVBias {
 			c.AttentionBias = true
 		}
+	case "hunyuan_v1_moe":
+		var extra struct {
+			MoeTopK         json.RawMessage `json:"moe_topk"`
+			NumSharedExpert json.RawMessage `json:"num_shared_expert"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		firstInt := func(raw json.RawMessage) int {
+			var n int
+			if json.Unmarshal(raw, &n) == nil {
+				return n
+			}
+			var arr []int
+			if json.Unmarshal(raw, &arr) == nil && len(arr) > 0 {
+				return arr[0]
+			}
+			return 0
+		}
+		if c.NumExpertsPerTok == 0 {
+			c.NumExpertsPerTok = firstInt(extra.MoeTopK)
+		}
+		if c.NSharedExperts == 0 {
+			c.NSharedExperts = firstInt(extra.NumSharedExpert)
+		}
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
 	return &c, nil

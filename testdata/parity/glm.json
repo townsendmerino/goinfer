@@ -1,0 +1,24 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/wave9_moe_test.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go",
+    "internal/runtime/families/arch_wave9_moe.go"
+  ],
+  "deps_hash": "sha256:a82925c9448639de31254972dc7509804beefe4375f2e8de675249162be4c73e",
+  "status": "experimental",
+  "validated_at": "cf57c156f",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 float64 (GlmForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

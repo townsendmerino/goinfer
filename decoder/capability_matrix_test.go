@@ -265,6 +265,32 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
 			HiddenAct: "silu",
 		}
+	case "hunyuan_v1_moe":
+		return &Config{
+			ModelType: "hunyuan_v1_moe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, NumExperts: 4, NumExpertsPerTok: 2,
+			NSharedExperts: 1, RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "olmoe":
+		return &Config{
+			ModelType: "olmoe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 4, IntermediateDim: 32, NumExperts: 4, NumExpertsPerTok: 2,
+			RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "dots1":
+		return &Config{
+			ModelType: "dots1", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, MoeIntermediateSize: 16,
+			NRoutedExperts: 4, NumExpertsPerTok: 2, NSharedExperts: 1, FirstKDenseReplace: 1,
+			NGroup: 2, TopkGroup: 1, RoutedScalingFactor: 1.5, RMSNormEps: 1e-6, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
+	case "glm":
+		return &Config{
+			ModelType: "glm", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, PartialRotaryFactor: 0.5,
+			AttentionBias: true, RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -727,6 +753,10 @@ var familyDocs = map[string]familyDoc{
 	"stablelm":            {"StableLM-2", "Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
 	"olmo":                {"OLMo 1", "Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
 	"hunyuan_v1_dense":    {"Hunyuan-V1 Dense", "Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"hunyuan_v1_moe":      {"Hunyuan-V1 MoE", "Tencent Hunyuan-A13B MoE: RMSNorm, GQA, post-RoPE per-head QK-norm, top-k SwiGLU MoE + ungated shared MLP", "safetensors", "text"},
+	"olmoe":               {"OLMoE", "Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE", "safetensors", "text"},
+	"dots1":               {"dots.llm1", "RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm, GQA, per-head QK-norm, dense prefix, sigmoid/bias/group MoE + ungated shared expert", "safetensors", "text"},
+	"glm":                 {"GLM-4 Chat", "THUDM GLM-4-9B-Chat: Pre2 RMSNorm, GQA with QKV biases, 50% partial pairwise RoPE, fused gate_up SwiGLU", "safetensors", "text"},
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
@@ -837,6 +867,10 @@ var siteDocs = map[string]siteDoc{
 	"stablelm":         {"Stability AI's StableLM-2 dense models (1.6B and 12B).", []string{"chat"}},
 	"olmo":             {"Ai2's OLMo 1 open dense models (1B and 7B).", []string{"chat"}},
 	"hunyuan_v1_dense": {"Tencent's Hunyuan-V1 dense models (0.5B through 7B).", []string{"chat"}},
+	"hunyuan_v1_moe":   {"Tencent's Hunyuan-A13B sparse MoE model.", []string{"chat"}},
+	"olmoe":            {"Ai2's OLMoE-1B-7B open mixture-of-experts model.", []string{"chat"}},
+	"dots1":            {"RedNote's dots.llm1 142B-A14B sparse MoE model.", []string{"chat"}},
+	"glm":              {"THUDM's GLM-4-9B-Chat dense model.", []string{"chat"}},
 	"aion_instruct":    {"Microsoft's Aion 1.0 Instruct, 2.3B.", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
