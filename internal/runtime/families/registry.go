@@ -58,6 +58,10 @@ var Registry = map[string]Adapter{
 	"stablelm":            stablelmArchitecture,       // Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases + GQA + partial RoPE + SwiGLU MLP
 	"olmo":                olmoArchitecture,           // Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm + MHA/GQA + NeoX RoPE + SwiGLU MLP
 	"hunyuan_v1_dense":    hunyuanV1DenseArchitecture, // Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm + GQA + post-RoPE per-head QK-norm + SwiGLU MLP
+	"hunyuan_v1_moe":      hunyuanV1MoeArchitecture,   // Tencent Hunyuan-V1 MoE (Hunyuan-A13B): RMSNorm + GQA + post-RoPE per-head QK-norm + top-k SwiGLU MoE + ungated shared MLP
+	"olmoe":               olmoeArchitecture,          // Ai2 OLMoE (1B-7B): Pre2 RMSNorm + GQA + whole-vector QK-norm + top-k SwiGLU MoE
+	"dots1":               dots1Architecture,          // RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm + GQA + per-head QK-norm + dense prefix + sigmoid/bias/group MoE + ungated shared expert
+	"glm":                 glmArchitecture,            // THUDM GLM-4-9B-Chat: Pre2 RMSNorm + GQA with QKV biases + 50% partial pairwise RoPE + fused gate_up_proj SwiGLU
 	"olmo_hybrid":         olmoHybridArchitecture,     // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
 	"olmicro":             olmicroArchitecture,        // Olmicro (Ai2, 275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,

@@ -63,6 +63,10 @@ func TestQwen35ResidentParityCUDA(t *testing.T) {
 		{"stablelm-tiny", "int4"},
 		{"olmo-tiny", "int4"},
 		{"hunyuan-dense-tiny", "int4"},
+		{"olmoe-tiny", "int4"},
+		{"dots1-tiny", "int4"},
+		{"glm1-tiny", "int4"},
+		{"hunyuan-moe-tiny", "int4"},
 	} {
 		t.Run(fx.name, func(t *testing.T) {
 			qwen35ResidentParityCUDA(t, "../../decoder/testdata/"+fx.name, fx.quant)

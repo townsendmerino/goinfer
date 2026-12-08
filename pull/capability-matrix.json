@@ -452,6 +452,30 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "glm",
+    "model_types": [
+      "glm"
+    ],
+    "display_name": "GLM-4 Chat",
+    "description": "THUDM GLM-4-9B-Chat: Pre2 RMSNorm, GQA with QKV biases, 50% partial pairwise RoPE, fused gate_up SwiGLU",
+    "summary": "THUDM's GLM-4-9B-Chat dense model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "partial",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "glm4_moe",
     "model_types": [
       "glm4_moe"
@@ -708,6 +732,30 @@
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "hunyuan_v1_moe",
+    "model_types": [
+      "hunyuan_v1_moe"
+    ],
+    "display_name": "Hunyuan-V1 MoE",
+    "description": "Tencent Hunyuan-A13B MoE: RMSNorm, GQA, post-RoPE per-head QK-norm, top-k SwiGLU MoE + ungated shared MLP",
+    "summary": "Tencent's Hunyuan-A13B sparse MoE model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1028,6 +1076,30 @@
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "olmoe",
+    "model_types": [
+      "olmoe"
+    ],
+    "display_name": "OLMoE",
+    "description": "Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE",
+    "summary": "Ai2's OLMoE-1B-7B open mixture-of-experts model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse, no-shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1529,6 +1601,30 @@
     "modality": "text (+ audio encoder)",
     "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "dots1",
+    "model_types": [
+      "dots1"
+    ],
+    "display_name": "dots.llm1",
+    "description": "RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm, GQA, per-head QK-norm, dense prefix, sigmoid/bias/group MoE + ungated shared expert",
+    "summary": "RedNote's dots.llm1 142B-A14B sparse MoE model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "gpt-oss",

@@ -142,6 +142,11 @@ var censusList = []string{
 	"testdata/stablelm-tiny",
 	"testdata/olmo-tiny",
 	"testdata/hunyuan-dense-tiny",
+	// Wave 9 MoE + dense families: olmoe, dots1, glm, hunyuan_v1_moe.
+	"testdata/olmoe-tiny",
+	"testdata/dots1-tiny",
+	"testdata/glm1-tiny",
+	"testdata/hunyuan-moe-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

@@ -500,10 +500,13 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *safete
 	}
 	prefix := families.GlmOcrPrefix
 	embedName, finalNormName := s.Embed, s.FinalNorm
-	if arch.Name == "glm4" {
+	if arch.Name == "glm4" || arch.Name == "glm" {
 		prefix = "model."
 		embedName = prefix + "embed_tokens.weight"
 		finalNormName = prefix + "norm.weight"
+		if arch.Name == "glm" {
+			s = &families.LlamaTensorSchema
+		}
 	}
 	if w.Embed, err = loadEmbedTable(st, embedName, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); err != nil {
 		return nil, err
@@ -524,14 +527,18 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *safete
 		if l.PreAttnNorm, e = st.TensorF32(p+s.PreAttnNorm, hidden); e != nil {
 			return e
 		}
-		if l.PostAttnNorm, e = st.TensorF32(p+s.PostAttnNorm, hidden); e != nil {
-			return e
+		if s.PostAttnNorm != "" {
+			if l.PostAttnNorm, e = st.TensorF32(p+s.PostAttnNorm, hidden); e != nil {
+				return e
+			}
 		}
 		if l.PreMLPNorm, e = st.TensorF32(p+s.PreMLPNorm, hidden); e != nil {
 			return e
 		}
-		if l.PostMLPNorm, e = st.TensorF32(p+s.PostMLPNorm, hidden); e != nil {
-			return e
+		if s.PostMLPNorm != "" {
+			if l.PostMLPNorm, e = st.TensorF32(p+s.PostMLPNorm, hidden); e != nil {
+				return e
+			}
 		}
 		if l.QProj, e = LoadMat(st, p+s.QProj, qDim, hidden); e != nil {
 			return e

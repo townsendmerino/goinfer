@@ -10,7 +10,7 @@
     "internal/runtime/families/arch_internlm2.go",
     "decoder/config/config_llama.go"
   ],
-  "deps_hash": "sha256:510a095892c8b107825fd4c8d2ce53f83646839da64a139e206f1cad27a6a960",
+  "deps_hash": "sha256:05283cbf67862723ddc947f4ee19bf76ee69c80f126a42410c32f0d1d3529c75",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",

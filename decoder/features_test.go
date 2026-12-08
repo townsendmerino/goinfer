@@ -53,6 +53,10 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"stablelm":         {darch.FeatLayerNorm, darch.FeatPartialRotary},
 	"olmo":             {darch.FeatLayerNorm},
 	"hunyuan_v1_dense": {darch.FeatQKNorm, darch.FeatQKNormPostRoPE},
+	"hunyuan_v1_moe":   {darch.FeatMoE, darch.FeatQKNorm, darch.FeatQKNormPostRoPE},
+	"olmoe":            {darch.FeatMoE, darch.FeatQKNormWhole},
+	"dots1":            {darch.FeatMoE, darch.FeatQKNorm},
+	"glm":              {darch.FeatPairwiseRoPE, darch.FeatPartialRotary},
 	"gpt_bigcode":      {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
 	"qwen":             {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
@@ -293,6 +297,10 @@ var admissionGolden = map[string][]string{
 	"stablelm":         {"cuda", "metal", "webgpu"},
 	"olmo":             {"cuda", "metal", "webgpu"},
 	"hunyuan_v1_dense": {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"hunyuan_v1_moe":   {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"olmoe":            {"cuda", "metal", "webgpu"},
+	"dots1":            {"cuda", "metal", "webgpu"},
+	"glm":              {"cuda", "metal", "webgpu"},
 	"gpt_bigcode":      {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
 	"qwen":             {"cuda", "metal", "webgpu"},
 	"aion_instruct":    {"cuda", "metal", "webgpu"},
