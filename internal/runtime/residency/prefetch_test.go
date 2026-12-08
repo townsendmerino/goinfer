@@ -54,3 +54,46 @@ func TestHost_PrefetchLookahead(t *testing.T) {
 		t.Fatal("expected error from PrefetchLookahead")
 	}
 }
+
+func TestPrefetchWindow_MultiLayerLifecycle(t *testing.T) {
+	t.Parallel()
+	slots := kvmgr.NewSlots(1)
+	res := &fakePrefetchResident{}
+	h := &Host{Resident: res, KV: &slots}
+
+	// Simulate 4 layers with lookahead=1.
+	w := NewPrefetchWindow(h, 0, 1, 4, fakeScout{ids: []int32{0, 2}})
+	defer w.Close()
+
+	for l := range 4 {
+		if err := w.PrefetchNext(l); err != nil {
+			t.Fatalf("layer %d PrefetchNext: %v", l, err)
+		}
+		w.FinishLayer(l)
+	}
+	// Layers 0, 1, 2 should prefetch targets 1, 2, 3; layer 3 is at the end so no prefetch.
+	if len(res.calls) != 3 {
+		t.Fatalf("got %d PrefetchKVBlocks calls, want 3: %+v", len(res.calls), res.calls)
+	}
+	for i, wantLayer := range []int{1, 2, 3} {
+		if res.calls[i].layer != wantLayer {
+			t.Fatalf("call %d target layer = %d, want %d", i, res.calls[i].layer, wantLayer)
+		}
+	}
+	if len(w.inFlight) != 0 {
+		t.Fatalf("expected all in-flight prefetches released, got %v", w.inFlight)
+	}
+
+	// Early-exit Close() releases any in-flight layers cleanly.
+	w2 := NewPrefetchWindow(h, 0, 2, 6, fakeScout{ids: []int32{1}})
+	if err := w2.PrefetchNext(0); err != nil {
+		t.Fatalf("w2 PrefetchNext(0): %v", err)
+	}
+	if err := w2.PrefetchNext(1); err != nil {
+		t.Fatalf("w2 PrefetchNext(1): %v", err)
+	}
+	w2.Close()
+	if len(w2.inFlight) != 0 {
+		t.Fatalf("Close left in-flight entries: %v", w2.inFlight)
+	}
+}
