@@ -141,6 +141,7 @@ func tsBuildScans() []tsScan {
 		{"decoder", "TestParityManifest_coreClosed", tsJoin(tsNT("decoder", "internal/runtime/cpuengine"), tsF("testdata/parity/*.json"))},
 		{"decoder", "TestParityManifest_loadersClosed", tsJoin(tsNT("decoder", "decoder/quant", "decoder/config", "internal/runtime/families", "internal/runtime/wbuild"), tsF("testdata/parity/*.json"))},
 		{"decoder", "TestTextParity_hashedWithItsUsers", tsJoin(tsT("decoder"), tsF("testdata/parity/*.json"))},
+		{"decoder", "TestParityManifest_referenceNamesRefforward", tsF("decoder/parity_reference_test.go", "testdata/parity/*.json")},
 		{"decoder", "TestTranscode_writesViaTempThenRenames", tsF("decoder/sidecar.go", "internal/runtime/sidecar/sidecar.go")},
 		{"decoder", "TestTranscodeDir_writesViaTempThenRenames", tsF("decoder/sidecar.go", "internal/runtime/sidecar/sidecar.go")},
 		{"decoder", "TestStreamableFamilyClosures_onlyReadPerLayerTensors", tsF("decoder/gguf.go", "internal/runtime/wbuild/gguf.go", "internal/runtime/wbuild/gguf_build*.go")},
