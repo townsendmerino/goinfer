@@ -239,6 +239,9 @@ func (lv ResidentLayerView) KVHeads() int        { return lv.m.w.Arch.KVHeadsAt(
 func (lv ResidentLayerView) KVSrc() int          { return lv.m.w.Arch.Gemma4KVSrcAt(lv.i) }
 func (lv ResidentLayerView) RopeGlobal() bool    { return lv.m.w.Arch.IsGlobalLayer(lv.i) }
 func (lv ResidentLayerView) RopeMscale() float64 { return lv.m.w.Arch.RoPEMscale(lv.i) }
+func (lv ResidentLayerView) IsLocal() bool {
+	return lv.m.w.Arch.SlidingWindow > 0 && !lv.m.w.Arch.IsGlobalLayer(lv.i)
+}
 
 func (lv ResidentLayerView) RotaryDim() int {
 	if lv.m.w.Arch.Gemma4 != nil || lv.m.w.Arch.RoPEZeroTail {
@@ -250,13 +253,8 @@ func (lv ResidentLayerView) RotaryDim() int {
 	return lv.m.BackendView().RotaryDim()
 }
 
-func (lv ResidentLayerView) IsLocal() bool {
-	return lv.m.w.Arch.SlidingWindow > 0 && !lv.m.w.Arch.IsGlobalLayer(lv.i)
-}
-
 func (lv ResidentLayerView) RopeInvFreq() []float32 {
-	a := lv.m.w.Arch
-	i := lv.i
+	a, i := lv.m.w.Arch, lv.i
 	if a.Gemma4 != nil {
 		hd, rot, base := a.HeadDim, a.HeadDim, a.RoPELocalBase
 		if a.IsGlobalLayer(i) {
@@ -273,27 +271,24 @@ func (lv ResidentLayerView) RopeInvFreq() []float32 {
 }
 
 func (lv ResidentLayerView) VFromK() bool {
-	i := lv.i
 	if lv.m.w.Arch.Gemma4 == nil {
 		return false
 	}
-	if lv.m.w.Arch.Gemma4.KVShared && lv.m.w.Arch.IsGlobalLayer(i) {
+	if lv.m.w.Arch.Gemma4.KVShared && lv.m.w.Arch.IsGlobalLayer(lv.i) {
 		return true
 	}
-	return i >= 0 && i < len(lv.m.w.Layers) && lv.m.w.Layers[i].VFromK
+	return lv.i >= 0 && lv.i < len(lv.m.w.Layers) && lv.m.w.Layers[lv.i].VFromK
 }
 
 func (lv ResidentLayerView) Gemma4DenseScalar() float32 {
-	i := lv.i
-	if lv.m.w.Arch.Gemma4 == nil || i < 0 || i >= len(lv.m.w.Layers) {
+	if lv.m.w.Arch.Gemma4 == nil || lv.i < 0 || lv.i >= len(lv.m.w.Layers) {
 		return 0
 	}
-	return lv.m.w.Layers[i].LayerScalar
+	return lv.m.w.Layers[lv.i].LayerScalar
 }
 
 func (lv ResidentLayerView) Gemma4MoEBundle() (b Gemma4MoEResidentBundle, ok bool) {
-	m := lv.m
-	l := lv.i
+	m, l := lv.m, lv.i
 	if m.w.Arch.Gemma4 == nil || l < 0 || l >= len(m.w.Layers) {
 		return b, false
 	}

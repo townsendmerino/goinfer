@@ -18,8 +18,9 @@ func plainGatedArch(act ActKind) *darch.Architecture {
 }
 
 // TestGatedAct_onlyTanhAndSiLUAdmitted pins what GatedAct may hand a resident kernel for a gated MLP: 0 (GELU-tanh) and 1
-// (SiLU), the two ordinals the kernels know. Every other ordinal, including one past the last ActKind, must fail the feature check
-// (or a table backend's operation table) on every backend, and the check each backend's BuildResident runs itself.
+// (SiLU) everywhere, plus 3 (exact-erf GELU) on cuda and metal. Every other ordinal, including one past the last ActKind,
+// must fail the feature check (or a table backend's operation table) on every backend, and the check each backend's
+// BuildResident runs itself.
 func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 	for act := ActKind(0); act <= darch.ActGelu+2; act++ {
 		a := plainGatedArch(act)
@@ -37,8 +38,9 @@ func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 			} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); admitted != (len(missing) == 0) {
 				t.Errorf("act %d on %s: ResidentEligible=%v but MissingResidentFeatures=%v", act, be, admitted, missing)
 			}
-			if kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU; admitted != kernelKnows {
-				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d reaches a kernel that knows 0 and 1)",
+			kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU || (act == darch.ActGelu && (be == "cuda" || be == "metal"))
+			if admitted != kernelKnows {
+				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d)",
 					act, act, be, admitted, kernelKnows, m.BackendView().GatedAct())
 			}
 		}

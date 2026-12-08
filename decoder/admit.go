@@ -110,17 +110,10 @@ func admitResident(f AdmitFacts, ad Admission) string {
 // runner can express the arch and the load-time precision policy admits it.
 func admitRunner(f AdmitFacts, shape string) string {
 	a := f.Arch
-	eligible := shape == ""
-	if !eligible && a.Nemotron != nil && a.MoE != nil && isWebGPUBackend(f.Backend) {
-		// webgpu implements the Nemotron MoE block (its residency switch and nemoKMoE dispatch), so it overrides the runner shape's
-		// blanket MoE-block decline, which stays for cuda and metal: a narrow backend-specific override, not a general escape hatch.
-		eligible = true
-	}
-	if !eligible && shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda") {
-		// Metal and CUDA key their RoPE geometry per layer (len(Layer(l).RopeInvFreq())),
-		// so differing local/global RoPE table lengths are handled natively.
-		eligible = true
-	}
+	// Narrow backend-specific overrides: webgpu implements Nemotron MoE blocks; metal/cuda key RoPE geometry per layer.
+	eligible := shape == "" ||
+		(a.Nemotron != nil && a.MoE != nil && isWebGPUBackend(f.Backend)) ||
+		(shape == archparts.RunnerShapeRoPE && (f.Backend == "metal" || f.Backend == "cuda"))
 	if !eligible {
 		return "arch is not eligible for the resident decode runner: " + shape
 	}
