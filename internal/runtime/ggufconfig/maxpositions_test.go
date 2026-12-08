@@ -117,6 +117,17 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 		{"llama4", dense("llama4")},
 		{"gpt-oss", dense("gpt-oss")},
 		{"flint", dense("flint")},
+		{"glm4", dense("glm4")},
+		{"olmo2", dense("olmo2")},
+		{"exaone4", dense("exaone4")},
+		{"starcoder2", dense("starcoder2")},
+		{"granitemoe", dense("granitemoe")},
+		{"arcee", dense("arcee")},
+		{"seed_oss", dense("seed_oss")},
+		{"ernie4_5", dense("ernie4_5")},
+		{"stablelm", dense("stablelm")},
+		{"olmo", dense("olmo")},
+		{"hunyuan-dense", dense("hunyuan-dense")},
 	}
 	// The architecture list comes from ggufRegistry (knownGGUFArchitectures), not a hand count (audit-2026-09-10
 	// G-13(c)). A hard-coded "18" let a 20th case with no MaxPositions pass untouched.

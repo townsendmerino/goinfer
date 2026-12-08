@@ -9,7 +9,7 @@
     "decoder/config/config_llama.go",
     "decoder/aion_instruct_test.go"
   ],
-  "deps_hash": "sha256:50e72c650dceb7dd936e5a375ff8ba821dcc7820185aacbeb661f05700792a05",
+  "deps_hash": "sha256:ab13c1e1626052ada5f3098fcfc044b967c5c37c38bcf951999523c206834cd6",
   "status": "experimental",
   "validated_at": "d36dca34e",
   "date": "2026-12-07",
