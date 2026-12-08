@@ -27,7 +27,7 @@ type metalSnapWireHeader struct {
 	CtxCap    int32
 	NumLayers uint32
 	ElemBytes uint32
-	Flags     uint32 // bit 0: kvI8
+	Flags     uint32 // bit 0: kvI8, bit 1: hasMLA
 	DataBytes int64
 }
 
@@ -40,6 +40,7 @@ type metalKVSnapshot struct {
 	numLayers int
 	elemBytes int
 	kvI8      bool
+	hasMLA    bool
 	data      atomic.Pointer[[]byte]
 }
 
@@ -73,6 +74,7 @@ func (s *metalKVSnapshot) matches(r *resident) bool {
 		s.numLayers == len(r.layers) &&
 		s.elemBytes == r.kvElemBytes() &&
 		s.kvI8 == r.kvI8 &&
+		s.hasMLA == (r.mla != nil) &&
 		s.winSpan == r.kvSnapWinSpan()
 }
 
@@ -109,8 +111,6 @@ func (r *resident) kvSnapDeclineReason() string {
 		return "no paged KV pool"
 	case r.recurrentModel():
 		return "recurrent state is not part of a Metal KV snapshot"
-	case r.mla != nil:
-		return "MLA latent rows are not snapshotted on Metal"
 	default:
 		return ""
 	}
@@ -133,7 +133,11 @@ func (r *resident) kvSnapExactBytes(end, winLo int) int64 {
 		if nBlk <= 0 {
 			continue
 		}
-		total += nBlk * int64(r.kvNullBytes[l]) * 2 // K + V
+		planes := int64(2) // K + V
+		if L.mla != nil {
+			planes = 1 // MLA stores latent rows in kc (vc aliases kc)
+		}
+		total += nBlk * int64(r.kvNullBytes[l]) * planes
 		if r.kvI8 && L.geom != nil {
 			total += nBlk * int64(kvmgr.BlockRows*L.geom.nKV*4) * 2 // KS + VS
 		}
@@ -225,10 +229,12 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 				return nil, err
 			}
 			off += blockBytes
-			if err := gpu.Download(r.vc[l].At(id*blockBytes), data[off:off+blockBytes]); err != nil {
-				return nil, err
+			if L.mla == nil {
+				if err := gpu.Download(r.vc[l].At(id*blockBytes), data[off:off+blockBytes]); err != nil {
+					return nil, err
+				}
+				off += blockBytes
 			}
-			off += blockBytes
 		}
 		if r.kvI8 && L.geom != nil {
 			sb := kvmgr.BlockRows * L.geom.nKV * 4
@@ -254,6 +260,7 @@ func (a *metalResident) SnapshotKV(slot, end int) (dres.KVSnapshot, error) {
 		numLayers: len(r.layers),
 		elemBytes: r.kvElemBytes(),
 		kvI8:      r.kvI8,
+		hasMLA:    r.mla != nil,
 	}
 	s.data.Store(&data)
 	return s, nil
@@ -378,19 +385,25 @@ func (a *metalResident) RestoreKV(snap dres.KVSnapshot, slot, end int) error {
 		skipHead := p.loBlk - snapLoBlk
 		skipTail := snapEndBlk - endBlk
 
+		planes := 2
+		if L.mla != nil {
+			planes = 1
+		}
 		blockBytes := r.kvNullBytes[l]
-		off += skipHead * blockBytes * 2
+		off += skipHead * blockBytes * planes
 		for _, id := range p.newIDs {
 			if err := gpu.Upload(r.kc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
 				return err
 			}
 			off += blockBytes
-			if err := gpu.Upload(r.vc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
-				return err
+			if L.mla == nil {
+				if err := gpu.Upload(r.vc[l].At(int(id)*blockBytes), data[off:off+blockBytes]); err != nil {
+					return err
+				}
+				off += blockBytes
 			}
-			off += blockBytes
 		}
-		off += skipTail * blockBytes * 2
+		off += skipTail * blockBytes * planes
 		if r.kvI8 && L.geom != nil {
 			sb := kvmgr.BlockRows * L.geom.nKV * 4
 			off += skipHead * sb * 2
@@ -431,6 +444,9 @@ func (a *metalResident) MarshalKVSnapshot(h dres.KVSnapshot, w io.Writer) error 
 	if s.kvI8 {
 		flags |= 1
 	}
+	if s.hasMLA {
+		flags |= 2
+	}
 	hdr := metalSnapWireHeader{
 		Version:   metalSnapWireVersion,
 		Rows:      int32(s.rows),
@@ -461,10 +477,12 @@ func (a *metalResident) UnmarshalKVSnapshot(rd io.Reader) (dres.KVSnapshot, erro
 	}
 	r := a.r
 	kvI8 := hdr.Flags&1 != 0
+	hasMLA := hdr.Flags&2 != 0
 	if int(hdr.CtxCap) != r.ctxCap ||
 		int(hdr.NumLayers) != len(r.layers) ||
 		int(hdr.ElemBytes) != r.kvElemBytes() ||
 		kvI8 != r.kvI8 ||
+		hasMLA != (r.mla != nil) ||
 		int(hdr.WinSpan) != r.kvSnapWinSpan() {
 		return nil, errors.New("metal: spilled KVSnapshot geometry does not match resident")
 	}
@@ -488,6 +506,7 @@ func (a *metalResident) UnmarshalKVSnapshot(rd io.Reader) (dres.KVSnapshot, erro
 		numLayers: int(hdr.NumLayers),
 		elemBytes: int(hdr.ElemBytes),
 		kvI8:      kvI8,
+		hasMLA:    hasMLA,
 	}
 	s.data.Store(&data)
 	return s, nil
