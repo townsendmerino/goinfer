@@ -95,13 +95,20 @@ func TestGatedAct_metalModelPathAndGemma4MoE(t *testing.T) {
 	}
 }
 
-// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch is refused by every backend, and the reason names the feature.
+// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch is admitted on cuda and metal (which implement ActGelu
+// in their gated kernels) and refused by webgpu, whose decline names the feature.
 func TestGatedGELUErf_declinesByName(t *testing.T) {
 	a := plainGatedArch(darch.ActGelu)
 	if got := a.ResidentFeatures(); !slices.Equal(got, []darch.ResidentFeature{darch.FeatGatedGELUErf}) {
 		t.Fatalf("gated ActGelu derives %v, want only %q", got, darch.FeatGatedGELUErf)
 	}
 	for _, be := range gatedActBackends {
+		if be == "cuda" || be == "metal" {
+			if !ResidentEligible(a, be) {
+				t.Errorf("%s declines a gated exact-erf GELU arch: %q", be, residentGateReason(a, be))
+			}
+			continue
+		}
 		if ResidentEligible(a, be) {
 			t.Errorf("%s admits a gated exact-erf GELU arch; its gated kernel would run tanh-GELU or SiLU", be)
 		}
