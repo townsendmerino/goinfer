@@ -160,7 +160,12 @@ testdata/granite-dense-tiny int4/slots2
 testdata/granite-dense-tiny int4/ssm
 testdata/granite-dense-tiny int8int8
 testdata/granite-dense-tiny int8int8/g32
+testdata/granitemoe-tiny int4
+testdata/granitemoe-tiny int4/kv-f16
+testdata/granitemoe-tiny int4/kvprecision-i8
+testdata/granitemoe-tiny int4/slots2
 testdata/granitemoe-tiny int4/ssm
+testdata/granitemoe-tiny int8int8
 testdata/internlm2-tiny f32
 testdata/internlm2-tiny int4
 testdata/internlm2-tiny int4/kv-f16
