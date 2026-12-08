@@ -6,10 +6,11 @@ package decoder
 // frozen; each <name>_inputs.json holds the golden's metadata, prompt ids and key order, so a golden
 // changes only when its checkpoint, its inputs or the refforward version pinned on its line changes. refforward's
 // docs/anchors.md names the Python that built each fixture and its original HF golden, and the commit to
-// recover it from. The fifteen dense families pinned at v0.22.0 are the exception: the scripts that built their
-// fixtures and first goldens were not committed, and anchors.md ("C12 dense decoder goldens") says what stands behind
-// each. Their inputs files carry expect_continuation_ids, the first golden's greedy continuation, so a regeneration
-// that moves a token fails instead of writing.
+// recover it from. The fifteen dense families pinned at v0.22.0 and the four sparse MoE families pinned at v0.23.0 are
+// the exception: the scripts that built their fixtures and first goldens were not committed, and anchors.md ("C12 dense
+// decoder goldens", "C13 sparse MoE decoder goldens") says what stands behind each. Their inputs files carry
+// expect_continuation_ids, the first golden's greedy continuation, so a regeneration that moves a token fails instead
+// of writing.
 // Regenerate them all (about 15 s) with
 //
 //	GOWORK=off go generate -run refforward ./decoder/
@@ -93,3 +94,7 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/starcoder2-tiny -inputs testdata/starcoder2_tiny_text_inputs.json -out testdata/starcoder2_tiny_text_golden.json -emit argmax=argmax,n_new=n_new,continuation_ids=continuation_ids,last_logits=last_logits -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/gpt-bigcode-tiny -inputs testdata/gpt_bigcode_tiny_text_inputs.json -out testdata/gpt_bigcode_tiny_text_golden.json -emit argmax=argmax,n_new=n_new,continuation_ids=continuation_ids,last_logits=last_logits -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/qwen1-tiny -inputs testdata/qwen_tiny_text_inputs.json -out testdata/qwen_tiny_text_golden.json -emit argmax=argmax,n_new=n_new,continuation_ids=continuation_ids,last_logits=last_logits -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/granitemoe-tiny -inputs testdata/granitemoe_tiny_text_inputs.json -out testdata/granitemoe_tiny_text_golden.json -emit argmax=argmax,n_new=n_new,continuation_ids=continuation_ids,last_logits=last_logits -n-new 6
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/olmoe-tiny -inputs testdata/olmoe_tiny_text_inputs.json -out testdata/olmoe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/dots1-tiny -inputs testdata/dots1_tiny_text_inputs.json -out testdata/dots1_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/hunyuan-moe-tiny -inputs testdata/hunyuan_v1_moe_tiny_text_inputs.json -out testdata/hunyuan_v1_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
