@@ -304,7 +304,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/0.99915"
   },
   {
     "name": "cohere",
@@ -376,7 +376,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "exaone4",
@@ -400,7 +400,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "flint",
@@ -449,7 +449,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/0.99956"
   },
   {
     "name": "glm",
@@ -1078,7 +1078,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "olmoe",
@@ -1126,7 +1126,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "olmo3",
@@ -1528,7 +1528,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "gpt_bigcode",
@@ -1576,7 +1576,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "voxtral",
@@ -1720,7 +1720,7 @@
     "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "nemotron_h",
