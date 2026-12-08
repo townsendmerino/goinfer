@@ -1,0 +1,45 @@
+{
+  "transformers_version": "5.15.0",
+  "architectures": null,
+  "output_hidden_states": false,
+  "return_dict": true,
+  "dtype": null,
+  "chunk_size_feed_forward": 0,
+  "is_encoder_decoder": false,
+  "id2label": {
+    "0": "LABEL_0",
+    "1": "LABEL_1"
+  },
+  "label2id": {
+    "LABEL_0": 0,
+    "LABEL_1": 1
+  },
+  "problem_type": null,
+  "vocab_size": 256,
+  "hidden_size": 64,
+  "intermediate_size": 128,
+  "num_hidden_layers": 2,
+  "num_attention_heads": 4,
+  "num_key_value_heads": 2,
+  "hidden_act": "gelu_pytorch_tanh",
+  "max_position_embeddings": 64,
+  "initializer_range": 0.018042,
+  "norm_epsilon": 1e-05,
+  "use_cache": true,
+  "bos_token_id": 50256,
+  "eos_token_id": 50256,
+  "pad_token_id": null,
+  "rope_parameters": {
+    "rope_theta": 100000.0,
+    "rope_type": "default"
+  },
+  "sliding_window": 16,
+  "attention_dropout": 0.0,
+  "residual_dropout": 0.0,
+  "embedding_dropout": 0.0,
+  "use_bias": true,
+  "tie_word_embeddings": true,
+  "_name_or_path": "",
+  "model_type": "starcoder2",
+  "output_attentions": false
+}

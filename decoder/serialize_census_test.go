@@ -125,6 +125,14 @@ var censusList = []string{
 	"testdata/exaone4-tiny",
 	// olmo2-tiny: NormPostOnly, whole-vector QK-norm, full attention with standard RoPE.
 	"testdata/olmo2-tiny",
+	// starcoder2-tiny: LayerNorm with biases, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP.
+	"testdata/starcoder2-tiny",
+	// granitemoe-tiny: pure GQA + routed SwiGLU MoE + Granite multipliers (no Mamba, no shared expert).
+	"testdata/granitemoe-tiny",
+	// gpt-bigcode-tiny: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP.
+	"testdata/gpt-bigcode-tiny",
+	// qwen1-tiny: RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up).
+	"testdata/qwen1-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

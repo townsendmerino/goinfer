@@ -1104,7 +1104,7 @@ func NewCacheForArch(a *darch.Architecture, capHint int, kvI8, kvH bool, knobs K
 		c.ManualPos = true
 		c.Conv = layerStates(a.NumLayers, a.IsConvLayer, NewShortConvState)
 	}
-	if a.Granite != nil {
+	if a.Granite != nil && a.Granite.NHeads > 0 {
 		c.ManualPos = true
 		mp := archparts.Mamba2Params{NHeads: a.Granite.NHeads, HeadDim: a.Granite.HeadDim, DState: a.Granite.DState, NGroups: a.Granite.NGroups, DConv: a.Granite.DConv, Hidden: a.HiddenDim}
 		c.Mamba = layerStates(a.NumLayers, a.IsMambaLayer, func() *Mamba2State { return NewMamba2State(mp) })

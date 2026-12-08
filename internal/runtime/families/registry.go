@@ -64,6 +64,9 @@ var Registry = map[string]Adapter{
 	"mistral3":         ministral3Architecture,    // Ministral 3 (3B/8B/14B): Mistral GQA + YaRN + Llama4-style attention-temperature tuning on every layer, text_config extracted from the Mistral3ForConditionalGeneration VL wrapper
 	"ministral3":       ministral3Architecture,    // the nested text_config's own model_type (a plain, unwrapped Ministral3Config save carries this directly, not "mistral3")
 	"gpt2":             gpt2Architecture,          // GPT-2: LayerNorm, learned pos, non-gated GELU MLP, fused QKV
+	"gpt_bigcode":      gptBigCodeArchitecture,    // StarCoder 1 / SQLCoder: LayerNorm, learned pos, MQA fused c_attn (nn.Linear), non-gated GELU-tanh MLP
+	"starcoder2":       starcoder2Architecture,    // StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP
+	"qwen":             qwen1Architecture,         // Qwen 1 (1.8B–72B): RMSNorm, MHA fused c_attn+bias, NeoX RoPE, SwiGLU (w2 gate, w1 up, intermediate_size/2)
 	"cohere":           cohereArchitecture,        // Cohere / Command-R (+ Aya): bias-free LayerNorm + parallel attn/MLP block + logit_scale + GPT-J interleaved RoPE
 	"cohere2":          cohere2Architecture,       // Cohere2 / Command-R7B (+ Command-A): cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm
 	"mixtral":          mixtralArchitecture,       // Llama + sparse MoE FFN (router + top-k experts)
@@ -81,6 +84,7 @@ var Registry = map[string]Adapter{
 	"flint":            flintArchitecture,         // Flint (Cognichip): hybrid sliding-window + NoPE full attention with per-head attention sinks + dense prefix + sigmoid-routed MoE + ungated shared expert
 	"spark2_5":         spark25Architecture,       // Spark-X2.5 (XHToken): fused QKV, sigmoid head-wise attention output gate, 1:3 full/sliding (512) with layer-dependent partial RoPE, gated exact-GELU MLP, plain sequential (non-parallel) block
 	"granitemoehybrid": graniteArchitecture,       // Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer + Granite multipliers
+	"granitemoe":       granitemoeArchitecture,    // Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite multipliers (no Mamba, no shared expert)
 	"granite":          graniteDenseArchitecture,  // Granite 4.2 (3B/8B/30B) dense: llama skeleton + Granite's four scalar multipliers
 	"lfm2":             lfm2Architecture,          // LFM2 / LFM2.5: gated short-conv + GQA hybrid (layer_types), tied head, per-head RMSNorm QK-norm
 	"lfm2_vl":          lfm2Architecture,          // LFM2-VL / LFM2.5-VL: the lfm2 decoder of an Lfm2VlForConditionalGeneration, text_config extracted; its SigLIP2 tower is multimodal/aikit's

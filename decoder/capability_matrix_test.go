@@ -200,6 +200,30 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1.5e-5, RoPEGlobalBase: 500000,
 			HiddenAct: "silu", AttentionBias: true, PartialRotaryFactor: 0.5,
 		}
+	case "starcoder2":
+		return &Config{
+			ModelType: "starcoder2", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, IntermediateDim: 32, LayerNormEpsilon: 1e-5, RoPEGlobalBase: 100000,
+			HiddenAct: "gelu_pytorch_tanh", AttentionBias: true, SlidingWindow: 8,
+		}
+	case "granitemoe":
+		return &Config{
+			ModelType: "granitemoe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, IntermediateDim: 32, RMSNormEps: 1e-6, RoPEGlobalBase: 10000,
+			NumLocalExperts: 4, NumExpertsPerTok: 2, EmbeddingMultiplier: 2.0,
+			ResidualMultiplier: 0.22, AttentionMultiplier: 0.25, LogitsScaling: 2.0,
+		}
+	case "gpt_bigcode":
+		return &Config{
+			ModelType: "gpt_bigcode", VocabSize: 128, NEmbd: 16, NLayer: 2, NHead: 4,
+			NumKVHeads: 1, NPositions: 32, NInner: 32, LayerNormEpsilon: 1e-5,
+			ActivationFunction: "gelu_pytorch_tanh",
+		}
+	case "qwen":
+		return &Config{
+			ModelType: "qwen", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			IntermediateDim: 64, LayerNormEpsilon: 1e-6, RoPEGlobalBase: 10000, MaxPositions: 64,
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -651,6 +675,10 @@ var familyDocs = map[string]familyDoc{
 	"olmo3":               {"Olmo 3", "Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only", "safetensors", "text"},
 	"exaone4":             {"EXAONE 4.0", "LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid", "safetensors", "text"},
 	"glm4":                {"GLM-4", "Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE", "safetensors", "text"},
+	"starcoder2":          {"StarCoder2", "BigCode StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP", "safetensors", "text"},
+	"granitemoe":          {"Granite-MoE", "IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)", "safetensors", "text"},
+	"gpt_bigcode":         {"StarCoder / GPTBigCode", "BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP", "safetensors", "text"},
+	"qwen":                {"Qwen 1", "Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)", "safetensors", "text"},
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
@@ -750,6 +778,10 @@ var siteDocs = map[string]siteDoc{
 	"olmo3":            {"Ai2's Olmo 3, 7B and 32B.", []string{"chat"}},
 	"exaone4":          {"LG AI Research's EXAONE 4.0, 1.2B and 32B.", []string{"chat"}},
 	"glm4":             {"Zhipu's GLM-4 dense, 9B and 32B (0414).", []string{"chat"}},
+	"starcoder2":       {"BigCode's StarCoder2 code models, 3B through 15B.", []string{"code"}},
+	"granitemoe":       {"IBM's Granite 3.0 and 3.1 mixture-of-experts, 1B and 3B.", []string{"chat"}},
+	"gpt_bigcode":      {"BigCode's StarCoder 1, SantaCoder, and SQLCoder.", []string{"code"}},
+	"qwen":             {"Alibaba's Qwen 1 dense models, 1.8B through 72B.", []string{"chat"}},
 	"aion_instruct":    {"Microsoft's Aion 1.0 Instruct, 2.3B.", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
