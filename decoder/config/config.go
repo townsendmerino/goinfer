@@ -628,6 +628,9 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		} else if c.NHead > 0 {
 			c.NumKVHeads = c.NHead
 		}
+		if c.MaxPositions == 0 && c.NPositions > 0 {
+			c.MaxPositions = c.NPositions
+		}
 	case "qwen":
 		var extra struct {
 			RotaryEmbBase float64 `json:"rotary_emb_base"`
