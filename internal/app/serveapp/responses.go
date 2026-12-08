@@ -107,13 +107,15 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 		tm = lm.constrainedTemplate(ts)
 	}
 	system, turns, carriers := messagesToTurnsCarried(messages)
-	ids, idsOut, err := lm.encodePrompt(tm, system, turns, nil, s.idsCheckFor(lm, r, carriers))
+	ns := requestNamespace(r)
+	ck := s.idsCheckFor(lm, r, carriers)
+	enc, err := lm.encodePromptIn(tm, system, turns, nil, ck, ns)
 	if err != nil {
 		writeServerErr(w, "encode: "+err.Error())
 		return
 	}
-	s.noteIDs(r, idsOut)
-	gr, err := lm.prepareTurn(sm, tm, system, turns, nil, ids)
+	s.noteIDs(r, enc.Outcome)
+	gr, err := lm.prepareTurn(sm, tm, system, turns, nil, enc, ck, ns)
 	if err != nil {
 		writeResponsesPrepareErr(w, err, req.Stream, id, lm.name, created)
 		return
@@ -299,13 +301,15 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
 		tm = lm.constrainedTemplate(ts)
 	}
-	ids, idsOut, err := lm.encodePrompt(tm, system, turns, tools, s.idsCheckFor(lm, r, carriers))
+	ns := requestNamespace(r)
+	ck := s.idsCheckFor(lm, r, carriers)
+	enc, err := lm.encodePromptIn(tm, system, turns, tools, ck, ns)
 	if err != nil {
 		writeServerErr(w, "encode: "+err.Error())
 		return
 	}
-	s.noteIDs(r, idsOut)
-	gr, err := lm.prepareTurn(sm, tm, system, turns, tools, ids)
+	s.noteIDs(r, enc.Outcome)
+	gr, err := lm.prepareTurn(sm, tm, system, turns, tools, enc, ck, ns)
 	if err != nil {
 		writeResponsesPrepareErr(w, err, req.Stream, id, lm.name, created)
 		return

@@ -134,8 +134,9 @@ func nextByte(s string, i int) byte {
 
 func jsonStructural(c byte) bool { return c != 0 && strings.IndexByte("{}[]:,", c) >= 0 }
 
-// alignedAt is aligned for a reply whose bytes stand at at[] in the rendered text: each special piece on exactly one special
-// segment, and no ordinary run over a special segment.
+// alignedAt is aligned for a reply whose bytes stand at at[] in the rendered text: each special piece must sit on
+// exactly one special segment, while ordinary runs may cover a template special segment (a spelled-out special token
+// inside the assistant turn's span).
 func (p *segPlan) alignedAt(at []int, ps []piece) bool {
 	x := 0
 	for _, pc := range ps {
@@ -144,12 +145,6 @@ func (p *segPlan) alignedAt(at []int, ps []piece) bool {
 			i := p.segAt(a)
 			if p.starts[i] != a || p.starts[i+1] != b || !p.segs[i].Special {
 				return false
-			}
-		} else if b > a {
-			for i := p.segAt(a); i < len(p.segs) && p.starts[i] < b; i++ {
-				if p.segs[i].Special {
-					return false
-				}
 			}
 		}
 		x += len(pc.text)

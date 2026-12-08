@@ -45,44 +45,147 @@ func Identity(tk *tokenizer.Tokenizer, fp string) string {
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
+// PromptEncoding is the result of EncodePromptCached: the encoded prompt token IDs, the client-carrier Outcome, and
+// Prefix for encoding a leading segment prefix using the same substituted regions (for recurrent message boundaries).
+type PromptEncoding struct {
+	IDs     []int
+	Outcome Outcome
+	tk      *tokenizer.Tokenizer
+	pl      *segPlan
+	regs    []region
+}
+
+// Prefix encodes the first segCount segments of the prompt using the same substituted regions that produced IDs.
+// It returns (nil, nil) when no regions were substituted so the caller can use its plain segment encoder.
+func (e *PromptEncoding) Prefix(segCount int) ([]int, error) {
+	if e == nil || e.pl == nil || len(e.regs) == 0 || segCount <= 0 || segCount > len(e.pl.segs) {
+		return nil, nil
+	}
+	limit := e.pl.starts[segCount]
+	var kept []region
+	for _, r := range e.regs {
+		if r.b <= limit {
+			kept = append(kept, r)
+		}
+	}
+	if len(kept) == 0 {
+		return nil, nil
+	}
+	return encodeRegionsUpTo(e.tk, e.pl, kept, limit)
+}
+
 // EncodePrompt renders and tokenizes a prompt as the generation routes do: RenderToolsSegments when tools are given, else
 // RenderSegments, then EncodeSegments (calling rawFallback when tm is nil). With a check, each assistant turn that carries a
 // verified blob whose ids decode exactly to the turn's text as rendered is tokenized as those ids; every other turn, and
 // every byte outside the carried regions, is tokenized exactly as without the check.
 func EncodePrompt(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ck *Check, rawFallback func() ([]int, error)) ([]int, Outcome, error) {
-	var out Outcome
+	enc, err := EncodePromptCached(tk, tm, system, turns, tools, ck, "", nil, rawFallback)
+	if err != nil {
+		return nil, enc.Outcome, err
+	}
+	return enc.IDs, enc.Outcome, nil
+}
+
+// EncodePromptCached is EncodePrompt with an optional server-side ReplyCache for namespace ns: any assistant turn without
+// a client carrier whose rendered text and preceding token prefix match a cached reply that spelled a special token out
+// as plain text reuses the model's generated IDs.
+func EncodePromptCached(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ck *Check, ns string, cache *ReplyCache, rawFallback func() ([]int, error)) (*PromptEncoding, error) {
+	res := &PromptEncoding{}
 	if tm == nil {
 		if ck != nil {
 			for _, k := range sortedKeys(ck.Carriers) {
-				out.Note(ck.ReasonBeforeRender(ck.Carriers[k], ReasonSpecial))
+				res.Outcome.Note(ck.ReasonBeforeRender(ck.Carriers[k], ReasonSpecial))
 			}
 		}
 		ids, err := rawFallback()
-		return ids, out, err
+		res.IDs = ids
+		return res, err
 	}
 	render := func(turns []chat.Turn) []chat.Segment { return codec.Segments(tm, system, turns, tools) }
 	segs := render(turns)
-	if ck == nil {
+	if ck == nil && cache.Empty() {
 		ids, err := codec.Encode(tk, segs)
-		return ids, out, err
+		res.IDs = ids
+		return res, err
 	}
 	pl := newSegPlan(segs)
-	var regs []region
-	for _, k := range sortedKeys(ck.Carriers) {
-		reason, reg := turnRegion(tk, ck, ck.Carriers[k], k, turns, render, pl, NewFormat(tm))
-		if reason == "" && len(regs) > 0 && reg.a < regs[len(regs)-1].b {
-			reason = ReasonDecode // two carriers claim the same bytes; cannot happen for turns rendered in order
-		}
-		out.Note(reason)
-		if reason == "" {
-			regs = append(regs, reg)
-			if reg.formatted {
-				out.Formatted++
+	fm := NewFormat(tm)
+	carried := map[int]region{}
+	carriedTurn := map[int]bool{}
+	if ck != nil {
+		lastEnd := 0
+		for _, k := range sortedKeys(ck.Carriers) {
+			carriedTurn[k] = true
+			reason, reg := turnRegion(tk, ck, ck.Carriers[k], k, turns, render, pl, fm)
+			if reason == "" && reg.a < lastEnd {
+				reason = ReasonDecode // two carriers claim the same bytes; cannot happen for turns rendered in order
+			}
+			res.Outcome.Note(reason)
+			if reason == "" {
+				carried[k] = reg
+				lastEnd = reg.b
+				if reg.formatted {
+					res.Outcome.Formatted++
+				}
 			}
 		}
 	}
-	ids, err := encodeRegions(tk, pl, regs)
-	return ids, out, err
+	entries := cache.snapshot(ns)
+	if len(entries) == 0 {
+		var regs []region
+		if ck != nil {
+			for _, k := range sortedKeys(ck.Carriers) {
+				if reg, ok := carried[k]; ok {
+					regs = append(regs, reg)
+				}
+			}
+		}
+		ids, err := encodeRegionsUpTo(tk, pl, regs, len(pl.text))
+		res.IDs, res.tk, res.pl, res.regs = ids, tk, pl, regs
+		return res, err
+	}
+
+	var outIDs []int
+	var regs []region
+	pos := 0
+	var lead *chat.Segment
+	for k := range turns {
+		if reg, ok := carried[k]; ok {
+			segIDs, err := encodeStretch(tk, pl, pos, reg.a, lead)
+			if err != nil {
+				return res, err
+			}
+			outIDs = append(outIDs, segIDs...)
+			outIDs = append(outIDs, reg.ids...)
+			regs = append(regs, reg)
+			pos, lead = reg.b, nextLead(tk, pl, reg)
+			continue
+		}
+		if carriedTurn[k] || turns[k].Role != "assistant" {
+			continue
+		}
+		p, sfx, _, changed := turnDiffBounds(k, turns, render, pl.text)
+		if !changed {
+			continue
+		}
+		matched, segIDs, reg, err := matchCachedReply(tk, pl, fm, p, sfx, pos, lead, outIDs, entries)
+		if err != nil {
+			return res, err
+		}
+		if matched {
+			outIDs = append(outIDs, segIDs...)
+			outIDs = append(outIDs, reg.ids...)
+			regs = append(regs, reg)
+			pos, lead = reg.b, nextLead(tk, pl, reg)
+		}
+	}
+	tail, err := encodeStretch(tk, pl, pos, len(pl.text), lead)
+	if err != nil {
+		return res, err
+	}
+	outIDs = append(outIDs, tail...)
+	res.IDs, res.tk, res.pl, res.regs = outIDs, tk, pl, regs
+	return res, nil
 }
 
 func sortedKeys(m map[int]*Carrier) []int {
@@ -174,8 +277,8 @@ func pieces(tk *tokenizer.Tokenizer, ids []int) (ps []piece, ok bool) {
 	return ps, true
 }
 
-// aligned reports whether pieces laid down from byte a of the rendered text put each special id exactly on a special segment
-// and every run inside text that is not special.
+// aligned reports whether pieces laid down from byte a of the rendered text put each special id on an exact special
+// segment. Ordinary runs may cover a template special segment (a spelled-out special token inside the assistant turn).
 func (p *segPlan) aligned(a int, ps []piece) bool {
 	x := a
 	for _, pc := range ps {
@@ -185,16 +288,95 @@ func (p *segPlan) aligned(a int, ps []piece) bool {
 			if p.starts[i] != x || p.starts[i+1] != end || !p.segs[i].Special {
 				return false
 			}
-		} else if end > x {
-			for i := p.segAt(x); i < len(p.segs) && p.starts[i] < end; i++ {
-				if p.segs[i].Special {
-					return false
-				}
-			}
 		}
 		x = end
 	}
 	return true
+}
+
+// turnDiffBounds renders turns with turn k's content, reasoning, and tool calls emptied and returns the common prefix p,
+// common suffix sfx, emptied length lenE, and whether the render changed at all.
+func turnDiffBounds(k int, turns []chat.Turn, render func([]chat.Turn) []chat.Segment, T string) (p, sfx, lenE int, changed bool) {
+	empty := slices.Clone(turns)
+	empty[k].Content, empty[k].Reasoning, empty[k].ToolCalls = "", "", nil
+	E := newSegPlan(render(empty)).text
+	if T == E {
+		return 0, 0, len(E), false
+	}
+	for p < len(T) && p < len(E) && T[p] == E[p] {
+		p++
+	}
+	for sfx < len(T) && sfx < len(E) && T[len(T)-1-sfx] == E[len(E)-1-sfx] {
+		sfx++
+	}
+	return p, sfx, len(E), true
+}
+
+// matchCachedReply searches entries (most recent first) for a cached reply whose decoded text covers through the end
+// of turn k's diff range at or after pos, aligns with the template's special segments, and whose preceding token
+// prefix hash matches outIDs + stretch(pos, a). The reply may start after p when the previous prompt opened a
+// generation block (such as "<think>\n") that emptying the turn removed.
+func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, pos int, lead *chat.Segment, outIDs []int, entries []cachedReply) (bool, []int, region, error) {
+	T := pl.text
+	turnEnd := len(T) - sfx
+	tryCandidate := func(a, end int, e cachedReply) (bool, []int, region, error) {
+		if a < pos || a >= turnEnd || end < turnEnd || end > len(T) {
+			return false, nil, region{}, nil
+		}
+		segIDs, err := encodeStretch(tk, pl, pos, a, lead)
+		if err != nil {
+			return false, nil, region{}, err
+		}
+		if sumIDs(outIDs, segIDs) != e.prefixHash {
+			return false, nil, region{}, nil
+		}
+		return true, segIDs, region{a: a, b: end, ids: e.ids}, nil
+	}
+	for _, e := range entries {
+		D := e.text
+		if len(D) == 0 || len(D) > len(T)-pos {
+			continue
+		}
+		// Exact text matches ending at or past turnEnd (within turn k's diff range).
+		startFrom := max(pos, p-len(D)+1)
+		maxStart := min(turnEnd-1, len(T)-len(D))
+		for from := startFrom; from <= maxStart; {
+			i := strings.Index(T[from:], D)
+			if i < 0 {
+				break
+			}
+			a := from + i
+			if a > maxStart {
+				break
+			}
+			end := a + len(D)
+			if end >= turnEnd && pl.aligned(a, e.ps) {
+				ok, segIDs, reg, err := tryCandidate(a, end, e)
+				if err != nil || ok {
+					return ok, segIDs, reg, err
+				}
+			}
+			from = a + 1
+		}
+		// Template-owned formatting alignment (JSON whitespace in tool calls, newlines next to think tags).
+		for a := min(turnEnd-1, len(T)); a >= max(pos, p-len(D)); a-- {
+			end, at, differs, ok := fm.Align(D, T[a:])
+			if !ok || !differs {
+				continue
+			}
+			end += a
+			for i := range at {
+				at[i] += a
+			}
+			if end >= turnEnd && pl.alignedAt(at, e.ps) {
+				hit, segIDs, reg, err := tryCandidate(a, end, e)
+				if err != nil || hit {
+					return hit, segIDs, reg, err
+				}
+			}
+		}
+	}
+	return false, nil, region{}, nil
 }
 
 // turnRegion decides whether turn k uses its carried ids, and where they go. The turn's rendered bytes are located by rendering
@@ -300,53 +482,64 @@ func turnRegion(tk *tokenizer.Tokenizer, ck *Check, c *Carrier, k int, turns []c
 	return ReasonDecode, region{}
 }
 
-// encodeRegions tokenizes the rendered prompt with each region's ids in place of its bytes. Text between regions is
+func nextLead(tk *tokenizer.Tokenizer, pl *segPlan, r region) *chat.Segment {
+	if r.b <= 0 || len(r.ids) == 0 || !tk.IsMarker(r.ids[len(r.ids)-1]) {
+		return nil
+	}
+	if i := pl.segAt(r.b - 1); pl.starts[i+1] == r.b && pl.segs[i].Special {
+		return &pl.segs[i]
+	}
+	return nil
+}
+
+func encodeStretch(tk *tokenizer.Tokenizer, pl *segPlan, x, y int, lead *chat.Segment) ([]int, error) {
+	var part []chat.Segment
+	if lead != nil {
+		part = append(part, *lead)
+	}
+	if x < y {
+		for i := pl.segAt(x); i < len(pl.segs) && pl.starts[i] < y; i++ {
+			s := pl.segs[i]
+			lo, hi := max(x, pl.starts[i]), min(y, pl.starts[i+1])
+			if lo < hi {
+				part = append(part, chat.Segment{Text: pl.text[lo:hi], Special: s.Special})
+			}
+		}
+	}
+	ids, err := tk.EncodeSegments(part, false)
+	if err != nil {
+		return nil, err
+	}
+	if lead != nil {
+		one, err := tk.EncodeSegments([]chat.Segment{*lead}, false)
+		if err != nil {
+			return nil, err
+		}
+		ids = ids[len(one):]
+	}
+	return ids, nil
+}
+
+// encodeRegionsUpTo tokenizes pl.text[:limit] with each region's ids in place of its bytes. Text between regions is
 // tokenized as EncodeSegments tokenizes it, a segment cut by a region's edge as text of its own; after a region that ends on
-// a special token, that token leads the next stretch, so a token that swallows the whitespace after it still does.
-func encodeRegions(tk *tokenizer.Tokenizer, pl *segPlan, regs []region) ([]int, error) {
+// a marker token, that token leads the next stretch, so a token that swallows the whitespace after it still does.
+func encodeRegionsUpTo(tk *tokenizer.Tokenizer, pl *segPlan, regs []region, limit int) ([]int, error) {
 	var out []int
 	pos := 0
 	var lead *chat.Segment
-	stretch := func(x, y int) error {
-		var part []chat.Segment
-		if lead != nil {
-			part = append(part, *lead)
-		}
-		if x < y {
-			for i := pl.segAt(x); i < len(pl.segs) && pl.starts[i] < y; i++ {
-				s := pl.segs[i]
-				lo, hi := max(x, pl.starts[i]), min(y, pl.starts[i+1])
-				if lo < hi {
-					part = append(part, chat.Segment{Text: pl.text[lo:hi], Special: s.Special})
-				}
-			}
-		}
-		ids, err := tk.EncodeSegments(part, false)
-		if err != nil {
-			return err
-		}
-		if lead != nil {
-			one, err := tk.EncodeSegments([]chat.Segment{*lead}, false)
-			if err != nil {
-				return err
-			}
-			ids = ids[len(one):]
-		}
-		out = append(out, ids...)
-		return nil
-	}
 	for _, r := range regs {
-		if err := stretch(pos, r.a); err != nil {
+		segIDs, err := encodeStretch(tk, pl, pos, r.a, lead)
+		if err != nil {
 			return nil, err
 		}
+		out = append(out, segIDs...)
 		out = append(out, r.ids...)
-		pos, lead = r.b, nil
-		if i := pl.segAt(r.b - 1); pl.starts[i+1] == r.b && pl.segs[i].Special {
-			lead = &pl.segs[i]
-		}
+		pos, lead = r.b, nextLead(tk, pl, r)
 	}
-	if err := stretch(pos, len(pl.text)); err != nil {
+	tail, err := encodeStretch(tk, pl, pos, limit, lead)
+	if err != nil {
 		return nil, err
 	}
+	out = append(out, tail...)
 	return out, nil
 }

@@ -62,9 +62,39 @@ func (lm *loadedModel) idsIdentity() string {
 	return lm.caches.idsIdent
 }
 
-// encodePrompt renders and tokenizes a prompt as the generation routes do, substituting verified carried token ids where valid.
+// replyCache returns this model's bounded cache of recent replies that spelled a special token out as plain text.
+func (lm *loadedModel) replyCache() *carriedids.ReplyCache {
+	lm.caches.repliesOnce.Do(func() {
+		lm.caches.replies = carriedids.NewReplyCache(0)
+	})
+	return lm.caches.replies
+}
+
+// recordReply records a completed generation's reply when it spelled an added/special token out as plain text.
+func (lm *loadedModel) recordReply(ns string, promptIDs, genIDs []int) {
+	if lm.tk == nil || len(promptIDs) == 0 || len(genIDs) == 0 {
+		return
+	}
+	lm.replyCache().Record(lm.tk, ns, promptIDs, genIDs)
+}
+
+// encodePrompt renders and tokenizes a prompt as the generation routes do, substituting verified carried token ids
+// and cached spelled-special replies where valid.
 func (lm *loadedModel) encodePrompt(tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ck *idsCheck) ([]int, idsOutcome, error) {
-	return carriedids.EncodePrompt(lm.tk, tm, system, turns, tools, ck, func() ([]int, error) {
+	ns := ""
+	if ck != nil {
+		ns = ck.NS
+	}
+	enc, err := lm.encodePromptIn(tm, system, turns, tools, ck, ns)
+	if err != nil {
+		return nil, enc.Outcome, err
+	}
+	return enc.IDs, enc.Outcome, nil
+}
+
+// encodePromptIn is encodePrompt returning the full PromptEncoding for namespace ns (for recurrent boundary helpers).
+func (lm *loadedModel) encodePromptIn(tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ck *idsCheck, ns string) (*carriedids.PromptEncoding, error) {
+	return carriedids.EncodePromptCached(lm.tk, tm, system, turns, tools, ck, ns, lm.replyCache(), func() ([]int, error) {
 		return lm.promptForT(nil, system, turns)
 	})
 }
