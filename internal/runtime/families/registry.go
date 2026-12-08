@@ -51,6 +51,10 @@ var Registry = map[string]Adapter{
 	"olmo3":               olmo3Architecture,        // Olmo 3 (7B/32B): NormPostOnly (no pre-norm at all) + whole-vector QK-norm + sliding/full 3:1 + YaRN
 	"exaone4":             exaone4Architecture,      // EXAONE 4.0 (1.2B/32B): NormPostOnly + per-head QK-norm + optional 3:1 sliding/NoPE-full hybrid
 	"glm4":                glm4Architecture,         // GLM-4 dense (9B/32B-0414): Sandwich4 RMSNorm + fused gate_up_proj + QKV bias + partial pairwise RoPE
+	"arcee":               arceeArchitecture,        // Arcee AFM (4.5B): RMSNorm + GQA + NeoX RoPE + non-gated ReLU² MLP
+	"seed_oss":            seedOssArchitecture,      // ByteDance Seed-OSS (36B): RMSNorm + GQA with QKV biases + NeoX RoPE + SwiGLU MLP
+	"ernie4_5":            ernie45Architecture,      // Baidu ERNIE-4.5 dense (0.3B): RMSNorm + GQA + pairwise RoPE + SwiGLU MLP
+	"helium":              heliumArchitecture,       // Kyutai Helium-1 (2B): RMSNorm (1e-8) + GQA + pairwise RoPE + SwiGLU MLP
 	"olmo_hybrid":         olmoHybridArchitecture,   // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
 	"olmicro":             olmicroArchitecture,      // Olmicro (Ai2, 275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,

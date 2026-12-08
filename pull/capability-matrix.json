@@ -283,6 +283,30 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "arcee",
+    "model_types": [
+      "arcee"
+    ],
+    "display_name": "Arcee AFM",
+    "description": "Arcee AFM (4.5B): RMSNorm, GQA, NeoX RoPE, non-gated ReLU² MLP",
+    "summary": "Arcee's AFM dense models (AFM-4.5B) with non-gated ReLU² MLP.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "ReLU² (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "cohere",
     "model_types": [
       "cohere"
@@ -329,6 +353,30 @@
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "ernie4_5",
+    "model_types": [
+      "ernie4_5"
+    ],
+    "display_name": "ERNIE 4.5",
+    "description": "Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP",
+    "summary": "Baidu's ERNIE 4.5 dense models (0.3B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "exaone4",
@@ -615,6 +663,30 @@
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "helium",
+    "model_types": [
+      "helium"
+    ],
+    "display_name": "Helium 1",
+    "description": "Kyutai Helium-1 (2B): RMSNorm (1e-8), GQA, pairwise RoPE, SwiGLU MLP",
+    "summary": "Kyutai's Helium-1 dense models (2B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "inkling2_loop",
@@ -1239,6 +1311,30 @@
     "tied_lm_head": false,
     "loaders": "safetensors",
     "modality": "text (+ vision tower)",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "seed_oss",
+    "model_types": [
+      "seed_oss"
+    ],
+    "display_name": "Seed-OSS",
+    "description": "ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP",
+    "summary": "ByteDance's Seed-OSS dense models (36B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },

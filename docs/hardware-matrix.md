@@ -12,10 +12,12 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Family | CPU | WebGPU | CUDA | Metal |
 |---|---|---|---|---|
 | Aion 1.0 Instruct | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Arcee AFM | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| ERNIE 4.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | EXAONE 4.0 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Flint | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -29,6 +31,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Granite 4.2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
 | Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -62,6 +65,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3.5-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen4-MoE | ✅ | CPU | CPU | CPU |
+| Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
 | StarCoder / GPTBigCode | ✅ | CPU | CPU | ✅ resident |

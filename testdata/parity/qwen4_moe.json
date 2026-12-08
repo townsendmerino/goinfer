@@ -17,7 +17,7 @@
     "internal/runtime/qwen4/state.go",
     "internal/runtime/wbuild/weights_qwen4.go"
   ],
-  "deps_hash": "sha256:e156f8e2b4a1a44c55c2ed6291c351f85c2cfa07a6b50259b36ea27510bc4653",
+  "deps_hash": "sha256:a5819ac942620495b1f9fa84e28c79c11ea0126a557de7905bf8c857f887a425",
   "status": "experimental",
   "validated_at": "68e430f68",
   "date": "2026-12-07",
