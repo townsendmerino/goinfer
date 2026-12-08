@@ -15,6 +15,9 @@ const (
 	HistQwen35
 	HistGemma4
 	HistMellum21
+	// HistQwen3Think is HistQwen3 with thinking on: the generation prompt leaves the think block to the model, which may write
+	// none, so a history turn has one only when it has reasoning. Template resolves HistQwen3 to it by thinking mode.
+	HistQwen3Think
 )
 
 // DetectHistoryKind classifies a ChatML-family template's assistant-turn reasoning replay rule.
@@ -86,12 +89,11 @@ func SplitTagged(content string) (reasoning, rest string, ok bool) {
 
 // QwenAssistant applies the Qwen/Mellum assistant-turn history rule at turn idx of n (lq is LastQueryIndex).
 //
-// Qwen3 and Qwen3.5 render every assistant turn with its think block, empty when the turn has no reasoning, wherever the
-// last query is: those are the bytes the model generated after (the thinking-off generation prompt writes the empty block,
-// a thinking-on reply writes its own), so each request extends the previous prompt and reply and the KV prefix survives
-// tool calls and new user turns alike. The upstream templates drop the block before the last query and the empty one
-// after the query on Qwen3; docs/measurements/g10-turn-reuse-2026-12-08/README.md has the answer check. Mellum2.1 keeps
-// its template's rule (reasoning after the last query only).
+// A Qwen3 or Qwen3.5 assistant turn renders the think block the model generated after, wherever the last query is: its
+// reasoning when it has some, and the empty block when it has none but the generation prompt writes the block (Qwen3.5 in
+// both modes, Qwen3 with thinking off; HistQwen3Think has none). So each request extends the previous prompt and reply, and
+// the KV prefix survives tool calls and new user turns alike. The upstream templates drop the block before the last query;
+// docs/measurements/g10-turn-reuse-2026-12-08/README.md has the reuse and answer checks. Mellum2.1 keeps its template's rule.
 func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning, content string) {
 	content, reasoning = t.Content, t.Reasoning
 	if kind == HistQwen35 {
@@ -110,6 +112,11 @@ func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning
 		return true, reasoning, content
 	case HistQwen3:
 		return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
+	case HistQwen3Think:
+		if reasoning != "" {
+			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
+		}
+		return false, "", strings.TrimLeft(content, "\n")
 	case HistMellum21:
 		if reasoning != "" && idx > lq {
 			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")

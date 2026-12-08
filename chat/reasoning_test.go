@@ -75,8 +75,9 @@ func TestThinkModes_matchHF(t *testing.T) {
 				continue // below
 			}
 			system, turns := convTurns(c.Conv)
-			got, want := tmpl.WithThinking(goldenMode[c.Mode]).Render(system, turns), c.Prompt
-			if strings.HasPrefix(g.Checkpoint, "qwen3") {
+			tm := tmpl.WithThinking(goldenMode[c.Mode])
+			got, want := tm.Render(system, turns), c.Prompt
+			if qwenPromptWritesBlock(tm, g.Checkpoint) {
 				want = withQwenHistoryBlocks(want) // the G10 departure: TestQwenHistory_eachRequestExtendsThePrevious
 			}
 			ran++
@@ -249,7 +250,7 @@ func TestThinkModes_idsMatchHF(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := c.IDs
-			if strings.HasPrefix(g.Checkpoint, "qwen3") {
+			if qwenPromptWritesBlock(tm, g.Checkpoint) {
 				want = withQwenHistoryBlockIDs(t, tk, want) // the G10 departure TestThinkModes_matchHF states
 			}
 			ran++

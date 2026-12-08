@@ -207,8 +207,8 @@ var gemmaOwnOrderDiffers = map[string]bool{
 }
 
 // withQwenHistoryBlocks is an HF-rendered Qwen3 / Qwen3.5 prompt with the empty think block added to every history assistant
-// turn that has none: goinfer renders each history turn with the block the model generated after (chatcore.QwenAssistant).
-// The generation prompt at the end is left as it is.
+// turn that has none, as goinfer renders it when the generation prompt writes the block (chatcore.QwenAssistant; see
+// qwenPromptWritesBlock). The generation prompt at the end is left as it is.
 func withQwenHistoryBlocks(s string) string {
 	const head, block = "<|im_start|>assistant\n", "<think>\n\n</think>\n\n"
 	end := strings.LastIndex(s, head)
@@ -230,6 +230,13 @@ func withQwenHistoryBlocks(s string) string {
 		}
 	}
 	return b.String() + s[end:]
+}
+
+// qwenPromptWritesBlock reports whether ckpt's generation prompt in mode m writes the think block, so goinfer's history keeps
+// an empty one on every assistant turn: always on Qwen3.5, with thinking off on Qwen3.
+func qwenPromptWritesBlock(tm *Template, ckpt string) bool {
+	on, _ := tm.Reasoning().EffectiveOn(tm.ThinkMode())
+	return strings.HasPrefix(ckpt, "qwen3.5") || (strings.HasPrefix(ckpt, "qwen3") && !on)
 }
 
 // qwenPrefixStableDiffers names the Qwen3 / Qwen3.5 history cases where goinfer deliberately diverges from HF's
@@ -305,9 +312,10 @@ func TestThinkHistory_toolLoopUserTurnIsNotAQuery(t *testing.T) {
 // TestQwenHistory_eachRequestExtendsThePrevious pins G10 on Qwen3 and Qwen3.5: a request extends the previous one's prompt
 // plus the reply the model generated after it, minus nothing, inside a tool loop and at a new user question, in both thinking
 // modes. For each consecutive pair it checks that the history before the reply is unchanged, that the reply renders with the
-// think block the model generated ("<think>\n" + reasoning + "\n</think>\n\n", empty with no reasoning), and that the previous
-// generation prompt's own tail is the start of that block, so the KV holding prompt and reply is a prefix of the next prompt.
-// A thinking-on reply whose reasoning the client does not send back keeps the whole prompt and loses only the reply.
+// think block the model generated ("<think>\n" + reasoning + "\n</think>\n\n"; with no reasoning, the empty block when the
+// generation prompt writes the block and none when it leaves it to the model, as Qwen3's thinking-on prompt does), and that
+// the previous generation prompt's own tail is the start of that block, so the KV holding prompt and reply is a prefix of the
+// next prompt. A thinking-on reply whose reasoning the client does not send back keeps the whole prompt, losing only the reply.
 func TestQwenHistory_eachRequestExtendsThePrevious(t *testing.T) {
 	call := func(city string) []ToolCall {
 		return []ToolCall{{Name: "get_weather", Arguments: json.RawMessage(`{"city":"` + city + `"}`)}}
@@ -359,6 +367,9 @@ func TestQwenHistory_eachRequestExtendsThePrevious(t *testing.T) {
 						continue
 					}
 					block := "<think>\n" + r.Reasoning + "\n</think>\n\n"
+					if r.Reasoning == "" && !strings.HasPrefix(genTail, "<think>") {
+						block = ""
+					}
 					if !strings.HasPrefix(block, genTail) {
 						t.Errorf("%s: the generation prompt's tail %q is not the start of the reply's think block %q", where, genTail, block)
 					}

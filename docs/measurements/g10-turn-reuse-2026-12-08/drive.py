@@ -97,7 +97,7 @@ def main():
             ok3 = new in c3 and a3 is not None and str(temp(new, i)) in (a3 or "")
             rec = {"i": i, "think": THINK, "cities": cs, "new": new, "temps": temps, "kind2": kind2, "a1": a1, "calls1": c1, "a2": a2, "calls2": c2,
                    "a3": a3, "calls3": c3, "ok2": bool(ok2), "ok3": bool(ok3), "bad_calls": b1 + b2 + b3,
-                   "turn_starts": [0, n1, n2], "requests": log}
+                   "turn_starts": [0, n1, n2], "requests": log, "messages": msgs}
             f.write(json.dumps(rec) + "\n")
             f.flush()
             el = time.time() - t_start
