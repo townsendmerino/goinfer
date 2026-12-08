@@ -13,7 +13,7 @@
   "status": "experimental",
   "validated_at": "d36dca34e",
   "date": "2026-12-07",
-  "reference": "HF f32 (aion-instruct-tiny seeded fixture, modeling_aion_instruct.py, transformers 5.16.1)",
+  "reference": "refforward v0.22.0 f64, anchored to the HF f32 golden from upstream modeling_aion_instruct.py (aion-instruct-tiny seeded fixture, transformers 5.16.1), not re-run",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

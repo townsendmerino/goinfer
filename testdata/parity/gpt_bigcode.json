@@ -14,7 +14,7 @@
   "status": "experimental",
   "validated_at": "64801ef35",
   "date": "2026-12-07",
-  "reference": "transformers 5.15.0 float64 (GPTBigCodeForCausalLM, tiny random)",
+  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (GPTBigCodeForCausalLM, tiny random)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

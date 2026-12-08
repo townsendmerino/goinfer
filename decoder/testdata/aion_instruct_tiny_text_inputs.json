@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "note": "tiny-random AionInstructForCausalLM built with microsoft/Aion-1.0-Instruct-2.3B modeling_aion_instruct.py (transformers 5.16.1). float64 reference logits from refforward v0.22.0 (go generate -run refforward ./decoder/). The first golden was that module's float32 logits; it is refforward's anchor and was not re-run (its docs/anchors.md, \"C12 dense decoder goldens\").",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88,
+   3,
+   71
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  75,
+  75,
+  75,
+  75,
+  75,
+  75
+ ]
+}

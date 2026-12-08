@@ -12,7 +12,7 @@
   "status": "validated",
   "validated_at": "24f3f7604",
   "date": "2026-12-08",
-  "reference": "transformers 5.15.0 bf16 (arcee-ai/AFM-4.5B)",
+  "reference": "transformers 5.15.0 bf16 (arcee-ai/AFM-4.5B); tiny golden: refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (ArceeForCausalLM, tiny random)",
   "machine": "linux-amd64",
   "method": "full-forward-oracle",
   "metrics": {

@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "prompt_ids": [
+   1,
+   7,
+   13,
+   42
+  ]
+ },
+ "key_order": [
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  237,
+  237,
+  237,
+  237,
+  237,
+  237,
+  237,
+  237
+ ]
+}
