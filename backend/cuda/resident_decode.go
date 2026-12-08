@@ -83,7 +83,7 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 		}
 	} else {
 		aw := &Ly.walk.Attn
-		if e := r.emitInputNorm(aw.InputForm, r.x, Ly.preNorm, r.aq, r.aSc); e != nil {
+		if e := r.emitInputNormBias(aw.InputForm, r.x, Ly.preNorm, Ly.preNormBias, r.aq, r.aSc); e != nil {
 			return e
 		}
 		if aw.Gated {
@@ -369,7 +369,7 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 	case program.SublayerMoE:
 		return r.moeMLPPre(Ly, x)
 	case program.SublayerNonGatedFFN:
-		return r.nonGatedMLPOf(Ly, Ly.postNorm, x)
+		return r.nonGatedMLPOf(Ly, Ly.postNorm, Ly.postNormBias, x)
 	}
 	rawIn := fw.InputMode == program.FFNInRaw
 	// This layer's own FFN width: Gemma 4 E-models mix 6144 and 12288, and the

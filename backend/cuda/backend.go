@@ -75,7 +75,9 @@ type hlayer struct {
 	postPLENorm               []float32 // the PLE branch's post-norm weight [hidden]
 	qb, kb, vb                []float32
 	ob                        []float32 // attention output-projection bias (GPT-2 / gpt-oss)
+	ub, db                    []float32 // non-gated MLP up/down biases (GPT-2 / StarCoder2 / GPTBigCode)
 	preNorm, postNorm         []float32
+	preNormBias, postNormBias []float32 // LayerNorm biases (nil when bias-free)
 	qNorm, kNorm              []float32
 	postAttnNorm, postMLPNorm []float32 // Gemma sandwich (nil unless the arch declares it)
 	invFreq                   []float32 // per-layer RoPE table

@@ -23,7 +23,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | GLM-4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| GPT-2 | ✅ | CPU | CPU | ✅ resident |
+| GPT-2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Gemma | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma 2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Gemma 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -68,8 +68,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
-| StarCoder / GPTBigCode | ✅ | CPU | CPU | ✅ resident |
-| StarCoder2 | ✅ | CPU | CPU | ✅ resident |
+| StarCoder / GPTBigCode | ✅ | CPU | ✅ resident | ✅ resident |
+| StarCoder2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | gpt-oss | ✅ | ✅ resident | ✅ resident | ✅ resident |
 
@@ -119,7 +119,6 @@ admission runs.
 | Family | CPU on | Why |
 |---|---|---|
 | GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
-| GPT-2 | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
@@ -142,9 +141,7 @@ admission runs.
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
 | StarCoder / GPTBigCode | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
-| StarCoder / GPTBigCode | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | StarCoder2 | WebGPU | missing: `non-gated-gelu-tanh` |
-| StarCoder2 | CUDA | layer 0: operation 7 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

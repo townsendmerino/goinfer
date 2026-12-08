@@ -381,7 +381,8 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		qkNorm: shape.QKNorm, qkNormWhole: qkNormWhole, rmsAddOne: bv.RMSAddOne(),
 		act: int32(bv.GatedAct()), sandwich: sandwich, postOnly: postOnly,
 		layerNorm: layerNorm, parallelBlock: parallelBlock, logitScale: logitScale, actG32: actG32,
-		moe: isMoE, nE: nE, topK: topK, moeInter: moeInter,
+		mambaState: mambaState{mamba: mambaP, learnedPos: shape.LearnedPos, posEmbed: bv.PosEmbed()},
+		moe:        isMoE, nE: nE, topK: topK, moeInter: moeInter,
 		moeScale: float32(moeScale), nGroup: nGroup, topkGroup: topkGroup,
 		sharedInter: sharedInter,
 		gemma4Moe:   isG4MoE, gemma4Dense: isGemma4, g4cap: os.Getenv("GOINFER_G4_CAPTURE") != "",
@@ -393,7 +394,6 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		giwExperts: m.MoEExpertsUnpinned() && s.inkP != nil, giwOffset: m.MmapByteOffset,
 		cacheProf: os.Getenv("GOINFER_MOE_CACHE_PROF") != "",
 		dnet:      dnetP,
-		mamba:     mambaP,
 		isMLA:     mlaOK, mlaRank: kvLoRA, mlaLatDim: kvLoRA + qkRope,
 		mlaQKHead: qkNope + qkRope, mlaQKNope: qkNope, mlaQKRope: qkRope,
 		mlaVHead: vHead, mlaQLoRA: qLoRA, mlaInterleave: interleave,
@@ -772,6 +772,9 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	r.lmW = r.upW(hlm)
 	r.closeWeightArena() // the final norm is not in the walk that sized it
 	r.finalNorm = r.up32(hFinal)
+	if len(s.w.FinalNormBias) > 0 {
+		r.finalNormBias = r.up32(s.w.FinalNormBias)
+	}
 	if r.ink != nil {
 		r.ink.outputResQuery = r.up32(r.ink.params.outputResQuery)
 	}
@@ -806,11 +809,17 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		// error), but Olmo Hybrid's DeltaNet layers reach NormPre2 through NormPlacementLinear and carry a real one, required
 		// non-empty above.
 		L.preNorm = r.up32(h.preNorm)
+		if len(h.preNormBias) > 0 {
+			L.preNormBias = r.up32(h.preNormBias)
+		}
 	}
 	if h.ffn && h.mixer != decoder.MixerNone && ((!r.postOnly && !r.parallelBlock) || h.mixer == decoder.MixerDeltaNet) {
 		// parallelBlock (Cohere/Command-R) has no pre-MLP norm tensor (h.postNorm is 0-length, the same Alloc(0) hazard);
 		// segBFFN reuses segA's r.aq/r.aSc as the MLP input (see Model.ParallelBlockResident).
 		L.postNorm = r.up32(h.postNorm)
+		if len(h.postNormBias) > 0 {
+			L.postNormBias = r.up32(h.postNormBias)
+		}
 	}
 	if h.mixer == decoder.MixerDeltaNet {
 		// Gated-DeltaNet mixer layer: no q/k/v/o, rope table or KV cache. It has two persistent state buffers instead, zeroed at
@@ -907,6 +916,12 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 	}
 	if h.hasOBias && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerShortConv {
 		L.ob, L.hasOBias = r.up32(h.ob), true
+	}
+	if len(h.ub) > 0 {
+		L.ub = r.up32(h.ub)
+	}
+	if len(h.db) > 0 {
+		L.db = r.up32(h.db)
 	}
 	if r.qkNorm && h.mixer != decoder.MixerDeltaNet && h.mixer != decoder.MixerShortConv && h.mixer != decoder.MixerMLA {
 		L.qNorm = r.up32(h.qNorm)

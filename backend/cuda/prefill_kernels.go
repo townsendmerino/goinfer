@@ -179,9 +179,17 @@ func (r *cudaResident) bNormB(x, w Buffer, N int, qOut, sOut Buffer, M int) erro
 }
 
 func (r *cudaResident) bLayerNormQuantB(x, w Buffer, N, M int, qOut, sOut Buffer) error {
-	if r.bLN != (Pipeline{}) && r.zeroBias != (Buffer{}) {
+	return r.bLayerNormQuantBiasB(x, w, Buffer{}, N, M, qOut, sOut)
+}
+
+func (r *cudaResident) bLayerNormQuantBiasB(x, w, b Buffer, N, M int, qOut, sOut Buffer) error {
+	bias := b
+	if bias == (Buffer{}) {
+		bias = r.zeroBias
+	}
+	if r.bLN != (Pipeline{}) && bias != (Buffer{}) {
 		return r.launch(r.bLN, LaunchConfig{GridX: uint32(M), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32((256 + N) * 4)},
-			Arg(x), Arg(w), Arg(r.zeroBias), gpu.ArgValue(int32(N)), gpu.ArgValue(r.eps), Arg(qOut), Arg(sOut))
+			Arg(x), Arg(w), Arg(bias), gpu.ArgValue(int32(N)), gpu.ArgValue(r.eps), Arg(qOut), Arg(sOut))
 	}
 	// Fallback: loop M rows with r.fLN (layernorm_quant from glue.ptx)
 	for m := range M {
