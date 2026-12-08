@@ -6,10 +6,11 @@
   ],
   "own": [
     "decoder/ollama_text_sweep_test.go",
+    "internal/runtime/families/arch_granitemoehybrid.go",
     "internal/runtime/families/arch_ollama_text_sweep.go",
     "internal/runtime/wbuild/weights_ollama_sweep.go"
   ],
-  "deps_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "deps_hash": "sha256:b9c00f484122ac0969401feebda0e4ec3b7cd1e121c0760bc15e8bfe2e4c2416",
   "status": "experimental",
   "validated_at": "64801ef35",
   "date": "2026-12-07",
