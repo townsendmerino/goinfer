@@ -200,6 +200,10 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 	}
 	ngramHeads := (q4.NgramSize - 1) * q4.HeadsPerNgram
 	p.HeadDim = q4.PLEEmbedDim / ngramHeads
+	need, err := qwen4NgramRowsIndexed(p.HeadOffsets, p.HeadVocabSizes, ngramHeads)
+	if err != nil {
+		return nil, fmt.Errorf("decoder(qwen4_moe): %sple_embedding: %w", prefix, err)
+	}
 
 	monoName := prefix + "ple_embedding.ngram_embedding.weight"
 	if have[monoName] {
@@ -209,6 +213,9 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 		}
 		if len(t.Shape) != 2 || t.Shape[1] != p.HeadDim {
 			return nil, fmt.Errorf("decoder(qwen4_moe): %s shape %v, want [*, %d]", monoName, t.Shape, p.HeadDim)
+		}
+		if int64(t.Shape[0]) < need {
+			return nil, fmt.Errorf("decoder(qwen4_moe): %s has %d rows, the hash heads index %d", monoName, t.Shape[0], need)
 		}
 		p.NgramRows = t.Shape[0]
 		if t.Elements() <= qwen4InMemoryNgramLimit {
@@ -251,16 +258,30 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 		return nil, fmt.Errorf("decoder(qwen4_moe): missing %s (or sharded ngram_embedding_parts.<k> / ngram_embedding.shard_<k>)", monoName)
 	}
 	// A shard lost from the middle ends the walk early; refuse a table shorter than the rows the hash heads index.
-	var need int64
-	for h := range min(len(p.HeadOffsets), len(p.HeadVocabSizes)) {
-		need = max(need, p.HeadOffsets[h]+p.HeadVocabSizes[h])
-	}
 	if rowStart < need {
 		return nil, fmt.Errorf("decoder(qwen4_moe): sharded n-gram table under %sple_embedding has %d rows in %d contiguous shards, the hash heads index %d",
 			prefix, rowStart, len(p.DiskShards), need)
 	}
 	p.NgramRows = int(rowStart)
 	return p, nil
+}
+
+// qwen4NgramRowsIndexed checks the hash-head tables qwen4.pleForward indexes for every one of heads (an offset and a vocab
+// size per head, the offset non-negative and the size positive, since the forward reduces the hash modulo it) and returns
+// the n-gram table rows they reach: the largest offset plus vocab size.
+func qwen4NgramRowsIndexed(offsets, vocabSizes []int64, heads int) (int64, error) {
+	if len(offsets) != heads || len(vocabSizes) != heads {
+		return 0, fmt.Errorf("ngram_heads_offsets has %d entries and ngram_heads_vocab_sizes %d, want %d, one per hash head",
+			len(offsets), len(vocabSizes), heads)
+	}
+	var need int64
+	for h := range heads {
+		if offsets[h] < 0 || vocabSizes[h] <= 0 {
+			return 0, fmt.Errorf("hash head %d has offset %d and vocab size %d, want an offset >= 0 and a size > 0", h, offsets[h], vocabSizes[h])
+		}
+		need = max(need, offsets[h]+vocabSizes[h])
+	}
+	return need, nil
 }
 
 // qwen4NgramShardNames are the spellings of a sharded PLE n-gram table's row blocks, as fmt patterns over the PLE prefix and the
