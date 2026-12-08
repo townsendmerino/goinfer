@@ -125,8 +125,12 @@ func keepServer(t *testing.T, reply string, recurrent bool) (*httptest.Server, *
 // re-encodes "<think>\n" + "\n</think>" and the prompt's last newline id can merge into the next turn's, which is what Keep is for.
 func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 	const reply = "Sure, here it is."
+	// The prompt past Keep: nothing with thinking off; with thinking on, the "\n" after the open <think>, the one id the next
+	// turn's "<think>\n\n</think>" encodes differently.
+	tails := map[bool]string{false: "", true: "\n"}
 	for _, thinking := range []bool{false, true} {
 		ts, prompts, scopes := keepServer(t, reply, true)
+		tk := keepTokenizer(t)
 		msgs := []map[string]any{{"role": "user", "content": "What does Add(2, 3) return?"}}
 		for turn, next := range []string{"And Add(4, 5)?", "And Sub(9, 1)?", ""} {
 			postScripted(t, ts.URL+"/v1/chat/completions", map[string]any{"model": "m", "messages": msgs, "max_tokens": 32,
@@ -135,8 +139,13 @@ func TestB35Keep_chatTurnsContinueFromKeep(t *testing.T) {
 				t.Fatalf("thinking=%v turn %d: %d prompts and %d scopes captured", thinking, turn+1, len(*prompts), len(*scopes))
 			}
 			p, k := (*prompts)[turn], (*scopes)[turn].Keep
-			if k < 0 || k >= len(p) || (!thinking && k != 0) {
+			if k < 0 || k >= len(p) || (!thinking && k != 0) || (thinking && k == 0) {
 				t.Errorf("thinking=%v turn %d: Keep %d for a %d-id prompt", thinking, turn+1, k, len(p))
+			}
+			if thinking {
+				if tail, _ := tk.Decode(p[k:]); tail != tails[thinking] {
+					t.Errorf("thinking=%v turn %d: the prompt past Keep reads %q, want %q", thinking, turn+1, tail, tails[thinking])
+				}
 			}
 			if turn > 0 {
 				prev, pk := (*prompts)[turn-1], (*scopes)[turn-1].Keep

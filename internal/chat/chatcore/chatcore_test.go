@@ -98,3 +98,27 @@ func TestTypedParam_andArgsMatchSchema(t *testing.T) {
 		t.Error("extra property accepted when additionalProperties=false")
 	}
 }
+
+// HistQwen3Think (Qwen3, thinking on) renders a think block only for a turn with reasoning, after trimming newlines the way the
+// template's reasoning_content.strip('\n') does: a newline-only reasoning is no reasoning, so it renders no empty block.
+func TestQwenAssistant_qwen3ThinkBlockOnlyWithReasoning(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		turn      Turn
+		block     bool
+		reasoning string
+		content   string
+	}{
+		{"reasoning", Turn{Role: "assistant", Reasoning: "\ncheck the weather\n", Content: "\nIt is 18C."}, true, "check the weather", "It is 18C."},
+		{"no reasoning", Turn{Role: "assistant", Content: "It is 18C."}, false, "", "It is 18C."},
+		{"newline-only reasoning", Turn{Role: "assistant", Reasoning: "\n\n", Content: "It is 18C."}, false, "", "It is 18C."},
+		{"empty tagged block in content", Turn{Role: "assistant", Content: "<think>\n\n</think>\n\nIt is 18C."}, false, "", "It is 18C."},
+	} {
+		for _, idx := range []int{1, 3} { // before and after the last query: the rule does not depend on it
+			block, r, content := QwenAssistant(HistQwen3Think, c.turn, idx, 2, 4)
+			if block != c.block || r != c.reasoning || content != c.content {
+				t.Errorf("%s at %d: block=%v reasoning=%q content=%q, want %v %q %q", c.name, idx, block, r, content, c.block, c.reasoning, c.content)
+			}
+		}
+	}
+}

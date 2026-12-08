@@ -46,6 +46,10 @@ from the generated ids. Qwen3.5's rule did not change between the runs, so run 1
 
 The answer check's branch arm adds 149/149 in a turn and 60/60 at a new question on the 35B with thinking off.
 
+Against the registered pass (every thinking-off request exact): **met on the 35B** (28 of 28 here, 209 of 209 in the answer
+check); **not literally met on the 8B**: 29 of 31, every new question exact, 21 of 23 in a turn. Both 8B misses follow a reply
+that spelled `<tool_call>` out as text, below, which no history rendering can reproduce.
+
 Every branch miss is the model's output, not the rendering (`run2/misses-*.txt`):
 - Three (two 8B thinking off, one 35B thinking on): the model spelled `<tool_call>` out as plain-text tokens (`<`, `tool`,
   `_call`, `>`) instead of the special token. The text is the same; the history re-encodes it to the special id, so the next

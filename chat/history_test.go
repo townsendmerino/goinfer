@@ -339,6 +339,7 @@ func TestQwenHistory_eachRequestExtendsThePrevious(t *testing.T) {
 			{"off", ThinkOff, func(int) string { return "" }, true},
 			{"on", ThinkOn, func(i int) string { return fmt.Sprintf("step %d: decide what to do", i) }, true},
 			{"on, empty reasoning", ThinkOn, func(int) string { return "" }, true},
+			{"on, newline-only reasoning", ThinkOn, func(int) string { return "\n" }, true},
 			{"on, reasoning not sent back", ThinkOn, func(i int) string { return fmt.Sprintf("step %d", i) }, false},
 		} {
 			for _, tf := range []ToolFormat{ToolFormatAuto, ToolFormatTemplate} {
@@ -366,12 +367,16 @@ func TestQwenHistory_eachRequestExtendsThePrevious(t *testing.T) {
 						t.Errorf("%s: the history before the reply changed", where)
 						continue
 					}
-					block := "<think>\n" + r.Reasoning + "\n</think>\n\n"
-					if r.Reasoning == "" && !strings.HasPrefix(genTail, "<think>") {
+					reasoning := strings.TrimSpace(r.Reasoning)
+					block := "<think>\n" + reasoning + "\n</think>\n\n"
+					if reasoning == "" && !strings.HasPrefix(genTail, "<think>") {
 						block = ""
 					}
 					if !strings.HasPrefix(block, genTail) {
 						t.Errorf("%s: the generation prompt's tail %q is not the start of the reply's think block %q", where, genTail, block)
+					}
+					if block == "" && strings.HasPrefix(next[start:], "<think>") {
+						t.Errorf("%s: the generation prompt leaves the block to the model and the reply has no reasoning, but it renders %q", where, next[start:min(len(next), start+40)])
 					}
 					if tc.sentBack && !strings.HasPrefix(next[start:], block) {
 						t.Errorf("%s: the reply renders as %q, want it to start with the block the model generated, %q", where, next[start:min(len(next), start+60)], block)

@@ -113,8 +113,8 @@ func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning
 	case HistQwen3:
 		return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 	case HistQwen3Think:
-		if reasoning != "" {
-			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
+		if r := strings.Trim(reasoning, "\n"); r != "" {
+			return true, r, strings.TrimLeft(content, "\n")
 		}
 		return false, "", strings.TrimLeft(content, "\n")
 	case HistMellum21:
