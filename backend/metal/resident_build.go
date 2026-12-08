@@ -625,7 +625,19 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		}
 		L.oW, L.oS = mk(&lw.OProj)
 		if lw.GProj.Rows() > 0 {
-			L.gW, L.gS = mk(&lw.GProj)
+			if lw.GProj.Kind() == "f32" {
+				qm, qerr := quantizeShortConvMat(&lw.GProj)
+				if qerr != nil {
+					return qerr
+				}
+				var berr error
+				if L.gW, L.gS, berr = int8BufOn(mem.LineDense, d, &qm); berr != nil {
+					return berr
+				}
+				L.gW8 = true
+			} else {
+				L.gW, L.gS = mk(&lw.GProj)
+			}
 			L.gRows = lw.GProj.Rows()
 		}
 		if r.outBias {

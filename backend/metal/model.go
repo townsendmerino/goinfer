@@ -101,6 +101,7 @@ var prefillFeatures = map[darch.ResidentFeature]bool{
 	darch.FeatPartialRotary:     true,
 	darch.FeatSandwichNorm:      true,
 	darch.FeatGatedGELU:         true,
+	darch.FeatGatedGELUErf:      true,
 	darch.FeatAttnLogitSoftcap:  true, // compiled into attention_prefill; a capped model takes no fused or steel kernel (prefillFusedOn)
 	darch.FeatRMSAddOne:         true,
 	darch.FeatEmbedScale:        true,
@@ -183,6 +184,7 @@ type residLayer struct {
 	// LFM3/Spark head-wise [nH, H]). gRows is its row count; zero when the layer has no separate gate.
 	gW, gS Buffer
 	gRows  int
+	gW8    bool // true when gW/gS was quantized to per-row int8 from an unquantized f32 GProj
 
 	// mamba non-nil marks a Mamba-2 mixer layer (mamba.go): like delta, no KV cache, no q/k/v/o, no geom. A layer with
 	// neither and a nil geom has no mixer at all (decoder.MixerNone: Nemotron-H's MLP blocks).

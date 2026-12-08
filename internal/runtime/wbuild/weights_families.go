@@ -489,10 +489,17 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *safete
 	q := func(m linalg.WeightMat) linalg.WeightMat {
 		return h.QuantizeLayerWM(m, quant, needCanonical, skipRow4)
 	}
-	if w.Embed, err = loadEmbedTable(st, s.Embed, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); err != nil {
+	prefix := families.GlmOcrPrefix
+	embedName, finalNormName := s.Embed, s.FinalNorm
+	if arch.Name == "glm4" {
+		prefix = "model."
+		embedName = prefix + "embed_tokens.weight"
+		finalNormName = prefix + "norm.weight"
+	}
+	if w.Embed, err = loadEmbedTable(st, embedName, vocab, hidden, quant.EmbeddingWith(embedInt4), needCanonical, sink, h); err != nil {
 		return nil, err
 	}
-	if w.FinalNorm, err = st.TensorF32(s.FinalNorm, hidden); err != nil {
+	if w.FinalNorm, err = st.TensorF32(finalNormName, hidden); err != nil {
 		return nil, err
 	}
 	if err := loadLMHead(st, s.LMHead, w, arch, func(n string) (linalg.WeightMat, error) {
@@ -503,7 +510,7 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *safete
 
 	loadLayer := func(i int) error {
 		l := &w.Layers[i]
-		p := fmt.Sprintf("%slayers.%d.", families.GlmOcrPrefix, i)
+		p := fmt.Sprintf("%slayers.%d.", prefix, i)
 		var e error
 		if l.PreAttnNorm, e = st.TensorF32(p+s.PreAttnNorm, hidden); e != nil {
 			return e
@@ -529,6 +536,17 @@ func buildGlmOcrWeights(cfg *config.Config, arch *darch.Architecture, st *safete
 			return e
 		}
 		l.VProj = q(l.VProj)
+		if arch.QKVBias {
+			if l.QBias, e = st.TensorF32(p+"self_attn.q_proj.bias", qDim); e != nil {
+				return e
+			}
+			if l.KBias, e = st.TensorF32(p+"self_attn.k_proj.bias", kvDim); e != nil {
+				return e
+			}
+			if l.VBias, e = st.TensorF32(p+"self_attn.v_proj.bias", kvDim); e != nil {
+				return e
+			}
+		}
 		if l.OProj, e = LoadMat(st, p+s.OProj, hidden, qDim); e != nil {
 			return e
 		}
