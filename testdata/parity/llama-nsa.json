@@ -6,15 +6,20 @@
   ],
   "own": [
     "decoder/config/config_llama.go",
+    "decoder/llama_nsa_test.go",
     "internal/runtime/families/arch_llama_nsa.go",
     "internal/runtime/cpuengine/nsa.go"
   ],
   "deps_hash": "sha256:886e18ca1e3015ca42526af8df9fe8d249e8a93b1f2a43ec21f32aaafa69cc4d",
   "status": "experimental",
   "validated_at": null,
-  "date": null,
-  "reference": "fla-org/native-sparse-attention (zen-E/NSA-1B, zen-E/MoBA-1B; unit-tested pending real-checkpoint oracle)",
-  "machine": null,
-  "method": "unit-test",
-  "metrics": null
+  "date": "2026-12-07",
+  "reference": "PyTorch float64 (fla-org/native-sparse-attention naive.py, decoder/testdata/llama-nsa-tiny)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.00000,
+    "cosine_mean": 1.00000
+  }
 }

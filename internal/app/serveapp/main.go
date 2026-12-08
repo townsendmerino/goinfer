@@ -423,6 +423,10 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 		fmt.Fprintln(os.Stderr, kvErr)
 		os.Exit(2)
 	}
+	if cfg.kvDiskBytes, kvErr = parseKVDiskBytes(cfg.kvDiskBytesFlag); kvErr != nil {
+		fmt.Fprintln(os.Stderr, kvErr)
+		os.Exit(2)
+	}
 	cfg.kvDemote = kvDemoteAsked(cfg.kvHostBytesFlag)
 	if cfg.kvShareOff && cfg.kvShare != "off" {
 		fmt.Fprintln(os.Stderr, "KV sharing: off — this server answers the network without -api-key, so one client's time to first token must not reveal what another sent; set -api-key to share a common prompt between conversations")

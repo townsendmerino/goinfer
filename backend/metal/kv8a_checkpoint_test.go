@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"math"
@@ -412,5 +413,72 @@ func TestHiddenLastAndResidualAll_refuseStoppedSlotWithoutPanic(t *testing.T) {
 	}
 	if _, err := a.ResidualAll(context.Background(), embs, 2); !errors.Is(err, decoder.ErrKVPoolFull) {
 		t.Errorf("ResidualAll on stopped slot: got %v, want ErrKVPoolFull", err)
+	}
+}
+
+// TestKVSnap_MetalRecurrent verifies that Metal KVSnapshotter and KVSnapshotSpiller carry
+// recurrent conv windows and states (Gated-DeltaNet on qwen3next-tiny and Mamba-2 on
+// nemotron-tiny), producing bit-identical continuation logits after marshal/unmarshal/restore.
+func TestKVSnap_MetalRecurrent(t *testing.T) {
+	requireMetal(t)
+	for _, fx := range kv8aFixtures {
+		t.Run(fx, func(t *testing.T) {
+			m, a := kv8aLoad(t, fx)
+			defer m.Close()
+			if !a.KVSnapshotRecurrent() {
+				t.Fatalf("%s: KVSnapshotRecurrent() = false, want true", fx)
+			}
+			_, _, _, _, _, _, vocab := m.Dims()
+			const pre = 128
+			runSeq := func(seed, start, n int) []float32 {
+				var logits []float32
+				for i := range n {
+					tok := 2 + (seed*97+(start+i)*31)%(vocab-4)
+					var err error
+					logits, err = a.Forward(m.EmbedResidentForTest(tok), start+i)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				return slices.Clone(logits)
+			}
+			a.Reset()
+			runSeq(3, 0, pre)
+			snap, err := a.SnapshotKV(0, pre)
+			if err != nil {
+				t.Fatalf("SnapshotKV: %v", err)
+			}
+			if !snap.Serves(pre) || snap.Serves(pre-64) {
+				t.Fatalf("Serves(%d)=%v Serves(%d)=%v, want true/false for recurrent snapshot", pre, snap.Serves(pre), pre-64, snap.Serves(pre-64))
+			}
+			if snap.Bytes() != a.KVSnapshotBytes(pre) {
+				t.Fatalf("snap bytes=%d, want %d", snap.Bytes(), a.KVSnapshotBytes(pre))
+			}
+			wantLogits := runSeq(9, pre, 4)
+
+			var wire bytes.Buffer
+			if err := a.MarshalKVSnapshot(snap, &wire); err != nil {
+				t.Fatalf("MarshalKVSnapshot: %v", err)
+			}
+			snap.Release()
+			rebuilt, err := a.UnmarshalKVSnapshot(&wire)
+			if err != nil {
+				t.Fatalf("UnmarshalKVSnapshot: %v", err)
+			}
+			defer rebuilt.Release()
+
+			// Clobber KV and recurrent state with a different sequence, then restore.
+			a.Reset()
+			runSeq(4, 0, pre)
+			if err := a.RestoreKV(rebuilt, 0, pre); err != nil {
+				t.Fatalf("RestoreKV: %v", err)
+			}
+			gotLogits := runSeq(9, pre, 4)
+			for i := range wantLogits {
+				if math.Float32bits(wantLogits[i]) != math.Float32bits(gotLogits[i]) {
+					t.Fatalf("%s: logit %d differs after recurrent snapshot restore: got %g want %g", fx, i, gotLogits[i], wantLogits[i])
+				}
+			}
+		})
 	}
 }
