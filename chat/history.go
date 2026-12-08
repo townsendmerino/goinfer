@@ -18,9 +18,16 @@ var (
 	detectGroupedToolResults = chatcore.DetectGroupedToolResults
 )
 
+// historyKind is the family's history rule for t's thinking mode: Qwen3 with thinking on leaves the think block to the
+// model, so its history renders one only for a turn with reasoning (chatcore.HistQwen3Think).
 func (t *Template) historyKind() histKind {
 	if t == nil || t.reason == nil || t.think == ThinkAsIs {
 		return histNone
+	}
+	if h := t.reason.Hist; h == histQwen3 {
+		if on, ok := t.reason.EffectiveOn(t.think); ok && on {
+			return chatcore.HistQwen3Think
+		}
 	}
 	return t.reason.Hist
 }

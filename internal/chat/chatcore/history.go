@@ -15,6 +15,9 @@ const (
 	HistQwen35
 	HistGemma4
 	HistMellum21
+	// HistQwen3Think is HistQwen3 with thinking on: the generation prompt leaves the think block to the model, which may write
+	// none, so a history turn has one only when it has reasoning. Template resolves HistQwen3 to it by thinking mode.
+	HistQwen3Think
 )
 
 // DetectHistoryKind classifies a ChatML-family template's assistant-turn reasoning replay rule.
@@ -86,12 +89,11 @@ func SplitTagged(content string) (reasoning, rest string, ok bool) {
 
 // QwenAssistant applies the Qwen/Mellum assistant-turn history rule at turn idx of n (lq is LastQueryIndex).
 //
-// Prefix stability across user turn boundaries: HF's upstream Qwen3.5/3.6 and Qwen3 templates gate
-// <think> blocks on idx > LastQueryIndex(turns) (and HistQwen35 emits an empty <think>\n\n</think>\n\n
-// even when reasoning is empty), which rewrites every assistant turn of the prior turn when a new user
-// message arrives and invalidates the KV prefix. Emitting the <think> block iff reasoning != "" —
-// independent of lq — keeps rendered prefixes byte-identical across new user turns for both thinking-off
-// and thinking-on conversations.
+// A Qwen3 or Qwen3.5 assistant turn renders the think block the model generated after, wherever the last query is: its
+// reasoning when it has some, and the empty block when it has none but the generation prompt writes the block (Qwen3.5 in
+// both modes, Qwen3 with thinking off; HistQwen3Think has none). So each request extends the previous prompt and reply, and
+// the KV prefix survives tool calls and new user turns alike. The upstream templates drop the block before the last query;
+// docs/measurements/g10-turn-reuse-2026-12-08/README.md has the reuse and answer checks. Mellum2.1 keeps its template's rule.
 func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning, content string) {
 	content, reasoning = t.Content, t.Reasoning
 	if kind == HistQwen35 {
@@ -105,16 +107,18 @@ func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning
 	if kind == HistQwen35 {
 		reasoning = strings.TrimSpace(reasoning)
 	}
-	if reasoning == "" {
-		return false, "", content
-	}
 	switch kind {
 	case HistQwen35:
 		return true, reasoning, content
 	case HistQwen3:
 		return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
+	case HistQwen3Think:
+		if r := strings.Trim(reasoning, "\n"); r != "" {
+			return true, r, strings.TrimLeft(content, "\n")
+		}
+		return false, "", strings.TrimLeft(content, "\n")
 	case HistMellum21:
-		if idx > lq {
+		if reasoning != "" && idx > lq {
 			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 		}
 	}
