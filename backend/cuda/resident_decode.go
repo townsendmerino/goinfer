@@ -163,7 +163,7 @@ func (r *cudaResident) segA(Ly *cudaLayer, l int) error {
 			return err
 		}
 	}
-	if Ly.walk.Attn.QKNorm { // per-head (or, for QKNormWhole, whole-vector) Q/K RMSNorm before RoPE
+	if Ly.walk.Attn.QKNorm && !Ly.walk.Attn.QKNormPostRoPE { // per-head (or, for QKNormWhole, whole-vector) Q/K RMSNorm before RoPE
 		addOne := int32(0)
 		if Ly.walk.Attn.QKNormParams.AddOne {
 			addOne = 1
@@ -431,7 +431,7 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 			// consumes the same normed+quantized activation the attention branch computed.
 			gq, gSc = r.aq, r.aSc
 		default:
-			if err := r.emitInputNorm(fw.InputNorm.Form, x, Ly.postNorm, r.mq, r.mSc); err != nil {
+			if err := r.emitInputNormBias(fw.InputNorm.Form, x, Ly.postNorm, Ly.postNormBias, r.mq, r.mSc); err != nil {
 				return err
 			}
 		}

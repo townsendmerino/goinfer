@@ -37,6 +37,9 @@ func TestQwen35ResidentParityMetal(t *testing.T) {
 		{"seed-oss-tiny", "int4"},
 		{"ernie4-5-tiny", "int4"},
 		{"helium-tiny", "int4"},
+		{"stablelm-tiny", "int4"},
+		{"olmo-tiny", "int4"},
+		{"hunyuan-dense-tiny", "int4"},
 	} {
 		t.Run(fx.name, func(t *testing.T) {
 			qwen35ResidentParityMetal(t, "../../decoder/testdata/"+fx.name, fx.quant)

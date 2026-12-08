@@ -397,8 +397,18 @@ func mergeLoRAMat(lora LoRAMerger, name string, data []float32, fresh bool, out,
 // loadModelNorms loads the model-level final norm and optional post-scale embedding norm.
 func loadModelNorms(st *safetensors.SafetensorsFile, mp func(string) string, s *archparts.TensorSchema, hd int, w *darch.Weights, arch *darch.Architecture) error {
 	var err error
-	if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
+	if arch.Name == "olmo" {
+		w.FinalNorm = make([]float32, hd)
+		for i := range w.FinalNorm {
+			w.FinalNorm[i] = 1
+		}
+	} else if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
 		return err
+	}
+	if arch.Name == "stablelm" {
+		if w.FinalNormBias, err = st.TensorF32(mp("model.norm.bias"), hd); err != nil {
+			return err
+		}
 	}
 	if s.EmbedNorm != "" {
 		if arch.EmbedNorm, err = st.TensorF32(mp(s.EmbedNorm), hd); err != nil {

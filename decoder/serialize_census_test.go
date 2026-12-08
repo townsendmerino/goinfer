@@ -138,6 +138,10 @@ var censusList = []string{
 	"testdata/seed-oss-tiny",
 	"testdata/ernie4-5-tiny",
 	"testdata/helium-tiny",
+	// Wave 7 dense families: stablelm (LayerNorm+bias+partial RoPE), olmo (parameter-free LayerNorm), hunyuan_v1_dense (post-RoPE QK-norm).
+	"testdata/stablelm-tiny",
+	"testdata/olmo-tiny",
+	"testdata/hunyuan-dense-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

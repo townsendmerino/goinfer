@@ -689,6 +689,30 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "hunyuan_v1_dense",
+    "model_types": [
+      "hunyuan_v1_dense"
+    ],
+    "display_name": "Hunyuan-V1 Dense",
+    "description": "Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP",
+    "summary": "Tencent's Hunyuan-V1 dense models (0.5B through 7B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "inkling2_loop",
     "model_types": [
       "inkling2_loop"
@@ -980,6 +1004,30 @@
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "olmo",
+    "model_types": [
+      "olmo"
+    ],
+    "display_name": "OLMo 1",
+    "description": "Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP",
+    "summary": "Ai2's OLMo 1 open dense models (1B and 7B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
@@ -1385,6 +1433,30 @@
     "modality": "text",
     "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "stablelm",
+    "model_types": [
+      "stablelm"
+    ],
+    "display_name": "StableLM-2",
+    "description": "Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP",
+    "summary": "Stability AI's StableLM-2 dense models (1.6B and 12B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "partial",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "gpt_bigcode",

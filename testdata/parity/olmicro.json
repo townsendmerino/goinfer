@@ -11,7 +11,7 @@
     "internal/runtime/families/arch_olmicro.go",
     "decoder/config/config_olmohybrid.go"
   ],
-  "deps_hash": "sha256:c285b900df4da625dea0c971b9cc5f45b03c3c31cd92434b03b33cf9b642e391",
+  "deps_hash": "sha256:f1e0fa5eb92bada4f26fecbe097d2d6e36ce8c559365598ed71ea594d9202eb5",
   "status": "experimental",
   "validated_at": "be40af4e3",
   "date": "2026-12-07",

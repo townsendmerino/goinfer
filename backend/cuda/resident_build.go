@@ -1361,7 +1361,7 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 		// reuses as its own input (FeatParallelBlock: segA's r.aq/r.aSc); the fused path has nowhere to hand it back.
 		r.fuseQKV = false
 	}
-	if r.isMLA || r.ink != nil {
+	if r.layerNorm || r.isMLA || r.ink != nil {
 		r.fuseQKV = false
 	}
 	if r.actG32 {

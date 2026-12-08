@@ -141,7 +141,7 @@ func (a *Architecture) mixerOps(l int) []op {
 // AttentionOps is the generic attention sublayer, regX → regA.
 func (a *Architecture) AttentionOps(l int) []op {
 	ops := []op{{Kind: opProjQKV, In: regX, Proj: projParams{Bias: a.QKVBias}}}
-	if a.QKNorm {
+	if a.QKNorm && !a.QKNormPostRoPE {
 		ops = append(ops, op{Kind: opQKNorm, QKNorm: qkNormParams{Form: qkRMS, Whole: a.QKNormWhole, Eps: a.NormEps, AddOne: a.RMSAddOne}})
 	}
 	if !a.LearnedPosEmbed && !a.IsNoPELayer(l) && len(a.RoPEInvFreq(l)) > 0 { // an empty table rotates nothing (Nemotron-H)
@@ -149,6 +149,9 @@ func (a *Architecture) AttentionOps(l int) []op {
 			Kernel: ropeAtKernel, InvFreq: a.RoPEInvFreq(l), Mscale: a.RoPEMscale(l), Interleave: a.RoPEInterleave,
 			MRopeSection: a.MRopeSection, MRopeInterleaved: a.MRopeInterleaved,
 		}})
+	}
+	if a.QKNorm && a.QKNormPostRoPE {
+		ops = append(ops, op{Kind: opQKNorm, QKNorm: qkNormParams{Form: qkRMS, Whole: a.QKNormWhole, Eps: a.NormEps, AddOne: a.RMSAddOne}})
 	}
 	if a.AttnTempBeta != 0 {
 		ops = append(ops, op{Kind: opAttnTemp, Temp: attnTempParams{Beta: a.AttnTempBeta, OrigMaxPos: a.AttnTempOrigMaxPos}})

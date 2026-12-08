@@ -649,6 +649,18 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		if c.MaxPositions == 0 && extra.SeqLength > 0 {
 			c.MaxPositions = extra.SeqLength
 		}
+	case "stablelm":
+		var extra struct {
+			LayerNormEps float64 `json:"layer_norm_eps"`
+			UseQKVBias   bool    `json:"use_qkv_bias"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		if c.LayerNormEpsilon == 0 && extra.LayerNormEps > 0 {
+			c.LayerNormEpsilon = extra.LayerNormEps
+		}
+		if extra.UseQKVBias {
+			c.AttentionBias = true
+		}
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
 	return &c, nil

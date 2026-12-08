@@ -47,6 +47,7 @@ type Architecture struct {
 	// QKNormWhole (Olmo 3/Olmo Hybrid): when QKNorm is also set, normalize the whole projected q/k vector as one RMSNorm
 	// (rows=1, dim=nHeads*headDim, one statistic) instead of per head (rows=nHeads, dim=headDim).
 	QKNormWhole     bool
+	QKNormPostRoPE  bool // Hunyuan-V1-Dense: apply per-head QK-norm AFTER RoPE instead of before
 	LearnedPosEmbed bool // GPT-2: add a learned position embedding and SKIP RoPE
 	// NoPositionEncoding (Olmo Hybrid): the family has no positional encoding on any layer, neither RoPE nor learned (the
 	// released rope_parameters is {"rope_theta": null}). It is the fourth legitimate "no RoPEGlobalBase" case in
