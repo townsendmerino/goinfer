@@ -4,8 +4,19 @@
 // uses f64 — the same trade the SwiGLU path already shipped, and it clears the 3% near-tie bar.
 #define ACT_GELU_TANH 0u
 #define ACT_SILU      1u
+#define ACT_GELU      3u
+// erf_approx: Abramowitz & Stegun 7.1.26 rational approximation (max error < 1.5e-7, float32 precision).
+// MSL has no built-in erf(); -ax*ax <= 0 so exp() never overflows for any finite input.
+inline float erf_approx(float x) {
+    float ax = fabs(x);
+    float t = 1.0f / (1.0f + 0.3275911f * ax);
+    float p = t * (0.254829592f + t * (-0.284496736f + t * (1.421413741f + t * (-1.453152027f + t * 1.061405429f))));
+    float r = 1.0f - p * exp(-ax * ax);
+    return x < 0.0f ? -r : r;
+}
 inline float glu_act(float x, uint act) {
     if (act == ACT_SILU) return x/(1.0f+exp(-x));
+    if (act == ACT_GELU) return 0.5f*x*(1.0f+erf_approx(x*0.7071067811865475f));
     // GELU-tanh. CLAMP the tanh argument: for a massive-activation gate (Gemma's <bos> hits
     // x~12 → arg~73), MSL's tanh overflows its internal exp() to NaN, which quantizes to 0 and
     // silently drops the channel that BUILDS the massive activation (the entire dormant-Gemma
@@ -20,6 +31,7 @@ inline float glu_act(float x, uint act) {
 // mechanism confirmed for rmsnorm_quant's rsqrt (see that round's commit). Not used by act_quant.
 inline float glu_act_pinned(float x, uint act) {
     if (act == ACT_SILU) return x/(1.0f+exp(-x));
+    if (act == ACT_GELU) return 0.5f*x*(1.0f+erf_approx(x*0.7071067811865475f));
     float a = 0.7978845608028654f*(x+0.044715f*x*x*x);
     return 0.5f*x*(1.0f+precise::tanh(clamp(a, -15.0f, 15.0f)));
 }

@@ -1,811 +1,813 @@
 {
- "snapshot": "docs/measurements/ollama-coverage-2026-10-09.md",
- "read": "2026-10-09",
- "headline": "Of the 60 most-pulled models in Ollama's library on 2026-10-09, goinfer runs the families behind 94.2% of the pulls as Ollama ships them; 0.0% run as text only.",
- "rows": [
-  {
-   "rank": 1,
-   "tag": "llama3.1",
-   "pulls_m": 120.2,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 2,
-   "tag": "deepseek-r1",
-   "pulls_m": 93.6,
-   "ollama_caps": [
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen2",
-    "qwen3",
-    "llama",
-    "deepseek_v3"
-   ],
-   "note": "distills plus the 671B",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 3,
-   "tag": "nomic-embed-text",
-   "pulls_m": 88.7,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "encoder:nomic-bert"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 4,
-   "tag": "llama3.2",
-   "pulls_m": 85.2,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 5,
-   "tag": "qwen2.5",
-   "pulls_m": 42.0,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "qwen2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 6,
-   "tag": "gemma3",
-   "pulls_m": 41.0,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [
-    "gemma3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 7,
-   "tag": "qwen3",
-   "pulls_m": 39.5,
-   "ollama_caps": [
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 8,
-   "tag": "gemma2",
-   "pulls_m": 34.4,
-   "ollama_caps": [],
-   "families": [
-    "gemma2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 9,
-   "tag": "mistral",
-   "pulls_m": 33.8,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "mistral"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 10,
-   "tag": "gemma4",
-   "pulls_m": 26.7,
-   "ollama_caps": [
-    "vision",
-    "tools",
-    "thinking",
-    "audio"
-   ],
-   "families": [
-    "gemma4"
-   ],
-   "note": "images yes; audio input not yet",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 11,
-   "tag": "llama3",
-   "pulls_m": 25.5,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 12,
-   "tag": "qwen2.5-coder",
-   "pulls_m": 22.2,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "qwen2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 13,
-   "tag": "qwen3.5",
-   "pulls_m": 21.9,
-   "ollama_caps": [
-    "vision",
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen3_5",
-    "qwen3_5_moe"
-   ],
-   "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 14,
-   "tag": "phi3",
-   "pulls_m": 18.2,
-   "ollama_caps": [],
-   "families": [
-    "phi3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 15,
-   "tag": "mxbai-embed-large",
-   "pulls_m": 15.6,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "encoder:bert"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 16,
-   "tag": "llava",
-   "pulls_m": 15.1,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [],
-   "note": "",
-   "unverified": false,
-   "needs": "llava_next"
-  },
-  {
-   "rank": 17,
-   "tag": "gpt-oss",
-   "pulls_m": 13.6,
-   "ollama_caps": [
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "gpt-oss"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 18,
-   "tag": "qwen3-coder",
-   "pulls_m": 9.9,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "qwen3_moe"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 19,
-   "tag": "gemma",
-   "pulls_m": 8.3,
-   "ollama_caps": [],
-   "families": [
-    "gemma"
-   ],
-   "note": "Gemma 1",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 20,
-   "tag": "glm-ocr",
-   "pulls_m": 8.1,
-   "ollama_caps": [
-    "vision",
-    "tools"
-   ],
-   "families": [
-    "glm_ocr"
-   ],
-   "note": "images from the safetensors checkpoint only (no GGUF); the vision tower runs on the CPU; tool calls are not rendered; parity tier experimental",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 21,
-   "tag": "qwen",
-   "pulls_m": 8.0,
-   "ollama_caps": [],
-   "families": [],
-   "note": "Qwen 1",
-   "unverified": false,
-   "needs": "qwen"
-  },
-  {
-   "rank": 22,
-   "tag": "phi4",
-   "pulls_m": 7.7,
-   "ollama_caps": [],
-   "families": [
-    "phi3"
-   ],
-   "note": "Phi-4 uses the phi3 architecture",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 23,
-   "tag": "bge-m3",
-   "pulls_m": 7.6,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "encoder:xlm-roberta"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 24,
-   "tag": "llama2",
-   "pulls_m": 7.6,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 25,
-   "tag": "qwen3.6",
-   "pulls_m": 7.0,
-   "ollama_caps": [
-    "vision",
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen3_5",
-    "qwen3_5_moe"
-   ],
-   "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 26,
-   "tag": "codellama",
-   "pulls_m": 6.9,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 27,
-   "tag": "qwen3-vl",
-   "pulls_m": 6.6,
-   "ollama_caps": [
-    "vision",
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen3_vl"
-   ],
-   "note": "images from the safetensors checkpoint only (no GGUF); verified on Qwen3-VL-2B",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 28,
-   "tag": "qwen2",
-   "pulls_m": 6.3,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "qwen2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 29,
-   "tag": "tinyllama",
-   "pulls_m": 6.1,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 30,
-   "tag": "mistral-nemo",
-   "pulls_m": 5.7,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "mistral"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 31,
-   "tag": "minicpm-v",
-   "pulls_m": 5.5,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [],
-   "note": "",
-   "unverified": false,
-   "needs": "minicpmv"
-  },
-  {
-   "rank": 32,
-   "tag": "llama3.2-vision",
-   "pulls_m": 5.4,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [],
-   "note": "cross-attention (mllama)",
-   "unverified": false,
-   "needs": "mllama"
-  },
-  {
-   "rank": 33,
-   "tag": "qwen2.5vl",
-   "pulls_m": 5.3,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [
-    "qwen2_5_vl"
-   ],
-   "note": "safetensors only",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 34,
-   "tag": "deepseek-coder",
-   "pulls_m": 4.7,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 35,
-   "tag": "qwen3-embedding",
-   "pulls_m": 4.2,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "qwen3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 36,
-   "tag": "llama3.3",
-   "pulls_m": 4.2,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 37,
-   "tag": "dolphin3",
-   "pulls_m": 4.2,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 38,
-   "tag": "smollm2",
-   "pulls_m": 4.1,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 39,
-   "tag": "deepseek-v3",
-   "pulls_m": 3.8,
-   "ollama_caps": [],
-   "families": [
-    "deepseek_v3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 40,
-   "tag": "olmo2",
-   "pulls_m": 3.8,
-   "ollama_caps": [],
-   "families": [],
-   "note": "goinfer has olmo3, not olmo2",
-   "unverified": false,
-   "needs": "olmo2"
-  },
-  {
-   "rank": 41,
-   "tag": "all-minilm",
-   "pulls_m": 3.7,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "encoder:minilm"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 42,
-   "tag": "qwen3.8",
-   "pulls_m": 3.5,
-   "ollama_caps": [
-    "vision",
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "qwen3_5",
-    "qwen3_5_moe"
-   ],
-   "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 43,
-   "tag": "codegemma",
-   "pulls_m": 3.2,
-   "ollama_caps": [],
-   "families": [
-    "gemma"
-   ],
-   "note": "the Gemma 1 architecture",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 44,
-   "tag": "deepseek-coder-v2",
-   "pulls_m": 3.2,
-   "ollama_caps": [],
-   "families": [
-    "deepseek_v2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 45,
-   "tag": "mistral-small",
-   "pulls_m": 3.2,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "mistral"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 46,
-   "tag": "snowflake-arctic-embed",
-   "pulls_m": 3.1,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "encoder:arctic"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 47,
-   "tag": "orca-mini",
-   "pulls_m": 3.1,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 48,
-   "tag": "granite3.1-moe",
-   "pulls_m": 3.0,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [],
-   "note": "granitemoe; goinfer has granite and granitemoehybrid",
-   "unverified": false,
-   "needs": "granitemoe"
-  },
-  {
-   "rank": 49,
-   "tag": "starcoder2",
-   "pulls_m": 3.0,
-   "ollama_caps": [],
-   "families": [],
-   "note": "",
-   "unverified": false,
-   "needs": "starcoder2"
-  },
-  {
-   "rank": 50,
-   "tag": "nemotron-3-super",
-   "pulls_m": 3.0,
-   "ollama_caps": [
-    "tools",
-    "thinking"
-   ],
-   "families": [
-    "nemotron_h"
-   ],
-   "note": "family matches; the Super MoE variant is unchecked",
-   "unverified": true,
-   "needs": ""
-  },
-  {
-   "rank": 51,
-   "tag": "mixtral",
-   "pulls_m": 2.9,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "mixtral"
-   ],
-   "note": "parity tier experimental",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 52,
-   "tag": "llama2-uncensored",
-   "pulls_m": 2.7,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 53,
-   "tag": "falcon3",
-   "pulls_m": 2.6,
-   "ollama_caps": [],
-   "families": [
-    "llama"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 54,
-   "tag": "translategemma",
-   "pulls_m": 2.6,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [
-    "gemma3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 55,
-   "tag": "mistral-small3.2",
-   "pulls_m": 2.5,
-   "ollama_caps": [
-    "vision",
-    "tools"
-   ],
-   "families": [
-    "mistral3"
-   ],
-   "note": "the Pixtral tower is verified on Ministral 3 3B (same architecture); safetensors only",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 56,
-   "tag": "embeddinggemma",
-   "pulls_m": 2.4,
-   "ollama_caps": [
-    "embedding"
-   ],
-   "families": [
-    "gemma3"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 57,
-   "tag": "minimax-m2.7",
-   "pulls_m": 2.4,
-   "ollama_caps": [
-    "tools",
-    "thinking"
-   ],
-   "families": [],
-   "note": "minimax_m2",
-   "unverified": false,
-   "needs": "minimax_m2"
-  },
-  {
-   "rank": 58,
-   "tag": "llava-llama3",
-   "pulls_m": 2.3,
-   "ollama_caps": [
-    "vision"
-   ],
-   "families": [],
-   "note": "",
-   "unverified": false,
-   "needs": "llava"
-  },
-  {
-   "rank": 59,
-   "tag": "qwq",
-   "pulls_m": 2.3,
-   "ollama_caps": [
-    "tools"
-   ],
-   "families": [
-    "qwen2"
-   ],
-   "note": "",
-   "unverified": false,
-   "needs": ""
-  },
-  {
-   "rank": 60,
-   "tag": "gemma3n",
-   "pulls_m": 2.3,
-   "ollama_caps": [],
-   "families": [],
-   "note": "",
-   "unverified": false,
-   "needs": "gemma3n"
-  }
- ]
+  "snapshot": "docs/measurements/ollama-coverage-2026-12-07.md",
+  "read": "2026-12-07",
+  "headline": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 95.1% of the pulls as Ollama ships them; 0.0% run as text only.",
+  "rows": [
+    {
+      "rank": 1,
+      "tag": "llama3.1",
+      "pulls_m": 121.7,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 2,
+      "tag": "nomic-embed-text",
+      "pulls_m": 100.4,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "encoder:nomic-bert"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 3,
+      "tag": "deepseek-r1",
+      "pulls_m": 95.8,
+      "ollama_caps": [
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen2",
+        "qwen3",
+        "llama",
+        "deepseek_v3"
+      ],
+      "note": "distills plus the 671B",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 4,
+      "tag": "llama3.2",
+      "pulls_m": 89.2,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 5,
+      "tag": "qwen2.5",
+      "pulls_m": 49.1,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "qwen2"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 6,
+      "tag": "qwen3",
+      "pulls_m": 46.1,
+      "ollama_caps": [
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 7,
+      "tag": "gemma3",
+      "pulls_m": 42.5,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [
+        "gemma3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 8,
+      "tag": "gemma2",
+      "pulls_m": 38.3,
+      "ollama_caps": [],
+      "families": [
+        "gemma2"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 9,
+      "tag": "mistral",
+      "pulls_m": 34.4,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "mistral"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 10,
+      "tag": "gemma4",
+      "pulls_m": 30.7,
+      "ollama_caps": [
+        "vision",
+        "tools",
+        "thinking",
+        "audio"
+      ],
+      "families": [
+        "gemma4"
+      ],
+      "note": "images yes; audio input not yet",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 11,
+      "tag": "qwen3.5",
+      "pulls_m": 28.8,
+      "ollama_caps": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen3_5",
+        "qwen3_5_moe"
+      ],
+      "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 12,
+      "tag": "llama3",
+      "pulls_m": 26.1,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 13,
+      "tag": "qwen2.5-coder",
+      "pulls_m": 24.9,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "qwen2"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 14,
+      "tag": "phi3",
+      "pulls_m": 18.5,
+      "ollama_caps": [],
+      "families": [
+        "phi3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 15,
+      "tag": "mxbai-embed-large",
+      "pulls_m": 17.8,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "encoder:bert"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 16,
+      "tag": "gpt-oss",
+      "pulls_m": 16.3,
+      "ollama_caps": [
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "gpt-oss"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 17,
+      "tag": "llava",
+      "pulls_m": 15.5,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [],
+      "note": "",
+      "unverified": false,
+      "needs": "llava_next"
+    },
+    {
+      "rank": 18,
+      "tag": "qwen3-coder",
+      "pulls_m": 11.7,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "qwen3_moe"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 19,
+      "tag": "glm-ocr",
+      "pulls_m": 9.6,
+      "ollama_caps": [
+        "vision",
+        "tools"
+      ],
+      "families": [
+        "glm_ocr"
+      ],
+      "note": "images from the safetensors checkpoint only (no GGUF); the vision tower runs on the CPU; tool calls are not rendered; parity tier experimental",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 20,
+      "tag": "bge-m3",
+      "pulls_m": 9.3,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "encoder:xlm-roberta"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 21,
+      "tag": "codellama",
+      "pulls_m": 8.7,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 22,
+      "tag": "qwen3.8",
+      "pulls_m": 8.6,
+      "ollama_caps": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen3_5",
+        "qwen3_5_moe"
+      ],
+      "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 23,
+      "tag": "gemma",
+      "pulls_m": 8.5,
+      "ollama_caps": [],
+      "families": [
+        "gemma"
+      ],
+      "note": "Gemma 1",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 24,
+      "tag": "qwen",
+      "pulls_m": 8.5,
+      "ollama_caps": [],
+      "families": [],
+      "note": "Qwen 1",
+      "unverified": false,
+      "needs": "qwen"
+    },
+    {
+      "rank": 25,
+      "tag": "qwen3.6",
+      "pulls_m": 8.1,
+      "ollama_caps": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen3_5",
+        "qwen3_5_moe"
+      ],
+      "note": "images from safetensors, dense sizes only; Ollama's GGUF and the MoE sizes run as text",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 26,
+      "tag": "phi4",
+      "pulls_m": 7.9,
+      "ollama_caps": [],
+      "families": [
+        "phi3"
+      ],
+      "note": "Phi-4 uses the phi3 architecture",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 27,
+      "tag": "qwen3-vl",
+      "pulls_m": 7.8,
+      "ollama_caps": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "qwen3_vl"
+      ],
+      "note": "images from the safetensors checkpoint only (no GGUF); verified on Qwen3-VL-2B",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 28,
+      "tag": "llama2",
+      "pulls_m": 7.7,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 29,
+      "tag": "tinyllama",
+      "pulls_m": 7.0,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 30,
+      "tag": "qwen2.5vl",
+      "pulls_m": 6.9,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [
+        "qwen2_5_vl"
+      ],
+      "note": "safetensors only",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 31,
+      "tag": "qwen2",
+      "pulls_m": 6.4,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "qwen2"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 32,
+      "tag": "minicpm-v",
+      "pulls_m": 5.8,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [],
+      "note": "",
+      "unverified": false,
+      "needs": "minicpmv"
+    },
+    {
+      "rank": 33,
+      "tag": "mistral-nemo",
+      "pulls_m": 5.8,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "mistral"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 34,
+      "tag": "llama3.2-vision",
+      "pulls_m": 5.7,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [],
+      "note": "cross-attention (mllama)",
+      "unverified": false,
+      "needs": "mllama"
+    },
+    {
+      "rank": 35,
+      "tag": "qwen3-embedding",
+      "pulls_m": 5.0,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "qwen3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 36,
+      "tag": "deepseek-coder",
+      "pulls_m": 5.0,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 37,
+      "tag": "llama3.3",
+      "pulls_m": 4.5,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 38,
+      "tag": "dolphin3",
+      "pulls_m": 4.3,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 39,
+      "tag": "smollm2",
+      "pulls_m": 4.3,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 40,
+      "tag": "all-minilm",
+      "pulls_m": 4.1,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "encoder:minilm"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 41,
+      "tag": "deepseek-v3",
+      "pulls_m": 3.9,
+      "ollama_caps": [],
+      "families": [
+        "deepseek_v3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 42,
+      "tag": "olmo2",
+      "pulls_m": 3.8,
+      "ollama_caps": [],
+      "families": [
+        "olmo2"
+      ],
+      "note": "safetensors only",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 43,
+      "tag": "deepseek-coder-v2",
+      "pulls_m": 3.5,
+      "ollama_caps": [],
+      "families": [
+        "deepseek_v2"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 44,
+      "tag": "codegemma",
+      "pulls_m": 3.4,
+      "ollama_caps": [],
+      "families": [
+        "gemma"
+      ],
+      "note": "the Gemma 1 architecture",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 45,
+      "tag": "snowflake-arctic-embed",
+      "pulls_m": 3.3,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "encoder:arctic"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 46,
+      "tag": "orca-mini",
+      "pulls_m": 3.2,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 47,
+      "tag": "mistral-small",
+      "pulls_m": 3.2,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "mistral"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 48,
+      "tag": "starcoder2",
+      "pulls_m": 3.1,
+      "ollama_caps": [],
+      "families": [],
+      "note": "",
+      "unverified": false,
+      "needs": "starcoder2"
+    },
+    {
+      "rank": 49,
+      "tag": "granite3.1-moe",
+      "pulls_m": 3.1,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [],
+      "note": "granitemoe; goinfer has granite and granitemoehybrid",
+      "unverified": false,
+      "needs": "granitemoe"
+    },
+    {
+      "rank": 50,
+      "tag": "nemotron-3-super",
+      "pulls_m": 3.1,
+      "ollama_caps": [
+        "tools",
+        "thinking"
+      ],
+      "families": [
+        "nemotron_h"
+      ],
+      "note": "family matches; the Super MoE variant is unchecked",
+      "unverified": true,
+      "needs": ""
+    },
+    {
+      "rank": 51,
+      "tag": "embeddinggemma",
+      "pulls_m": 3.1,
+      "ollama_caps": [
+        "embedding"
+      ],
+      "families": [
+        "gemma3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 52,
+      "tag": "translategemma",
+      "pulls_m": 3.0,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [
+        "gemma3"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 53,
+      "tag": "mixtral",
+      "pulls_m": 3.0,
+      "ollama_caps": [
+        "tools"
+      ],
+      "families": [
+        "mixtral"
+      ],
+      "note": "parity tier experimental",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 54,
+      "tag": "devstral-small-2",
+      "pulls_m": 2.9,
+      "ollama_caps": [
+        "vision",
+        "tools"
+      ],
+      "families": [
+        "mistral3"
+      ],
+      "note": "images from the safetensors checkpoint only (no GGUF); vision tower runs on CPU float32",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 55,
+      "tag": "llama2-uncensored",
+      "pulls_m": 2.8,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 56,
+      "tag": "falcon3",
+      "pulls_m": 2.7,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 57,
+      "tag": "gemma3n",
+      "pulls_m": 2.6,
+      "ollama_caps": [
+        "vision"
+      ],
+      "families": [],
+      "note": "",
+      "unverified": false,
+      "needs": "gemma3n"
+    },
+    {
+      "rank": 58,
+      "tag": "mistral-small3.2",
+      "pulls_m": 2.6,
+      "ollama_caps": [
+        "vision",
+        "tools"
+      ],
+      "families": [
+        "mistral3"
+      ],
+      "note": "the Pixtral tower is verified on Ministral 3 3B (same architecture); safetensors only",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 59,
+      "tag": "smollm",
+      "pulls_m": 2.5,
+      "ollama_caps": [],
+      "families": [
+        "llama"
+      ],
+      "note": "",
+      "unverified": false,
+      "needs": ""
+    },
+    {
+      "rank": 60,
+      "tag": "sqlcoder",
+      "pulls_m": 2.5,
+      "ollama_caps": [],
+      "families": [],
+      "note": "StarCoder (gpt_bigcode)",
+      "unverified": false,
+      "needs": "gpt_bigcode"
+    }
+  ]
 }

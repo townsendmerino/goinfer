@@ -16,7 +16,9 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| EXAONE 4.0 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Flint | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| GLM-4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GPT-2 | ✅ | CPU | CPU | ✅ resident |
@@ -41,6 +43,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmicro | ✅ | CPU | ✅ resident | ✅ resident |
+| Olmo 2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo Hybrid | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Phi-3 / Phi-4 | ✅ | CPU | CPU | CPU |
@@ -131,8 +134,7 @@ admission runs.
 | Qwen4-MoE | CUDA | layer 0: operation 0 (qwen4): cuda has no step for it |
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
-| Spark-X2.5 | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 8 (ffn): cuda has no GELU activation in its gated block |
-| Spark-X2.5 | Metal | runner shape: local and global RoPE tables differ in length; layer 0: operation 8 (ffn): metal has no GELU activation in its gated block |
+| Spark-X2.5 | CUDA, Metal | runner shape: local and global RoPE tables differ in length |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

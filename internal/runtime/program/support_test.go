@@ -1,6 +1,7 @@
 package program
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -67,11 +68,13 @@ func TestSupport_metalClaimsOlmoHybridsDeltaNet(t *testing.T) {
 	}
 }
 
-// metalWithoutDeltaParams is Metal's table without its two DeltaNet parameters, so the parameter checks still have a table that
-// does not claim them.
+// metalWithoutDeltaParams is Metal's table without its DeltaNet parameters and gated ActGelu, so the parameter checks still have
+// a table that does not claim them.
 func metalWithoutDeltaParams() *Support {
 	c := *Metal
 	c.DeltaNegEigval, c.DeltaONormEps = false, false
+	c.FFN = maps.Clone(Metal.FFN)
+	c.FFN[FfnGated] = []ActKind{ActSiLU, ActGeluTanh}
 	return &c
 }
 

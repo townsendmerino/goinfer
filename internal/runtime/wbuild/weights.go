@@ -129,9 +129,9 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		}
 		return buildPhi3Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h) // split fused qkv_proj + gate_up_proj → generic forward
 	}
-	if arch.Name == "glm_ocr" {
+	if arch.Name == "glm_ocr" || arch.Name == "glm4" {
 		if lora != nil {
-			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the glm_ocr (fused gate_up) layout")
+			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the %s (fused gate_up) layout", arch.Name)
 		}
 		return buildGlmOcrWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h) // split fused gate_up_proj; the MTP layer is never requested
 	}

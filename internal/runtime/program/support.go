@@ -164,7 +164,7 @@ var Metal = &Support{
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
 		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2},
 	FFN: map[FFNForm][]ActKind{
-		FfnGated:       {ActSiLU, ActGeluTanh},
+		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
 		FfnNonGated:    {ActGeluTanh, ActSiLU, ActReLU2},
 		FfnMoE:         {ActSiLU, ActGeluTanh},
 		FfnGptOss:      {ActSiLU, ActGeluTanh},
@@ -253,7 +253,7 @@ var CUDA = &Support{
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
 		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2},
 	FFN: map[FFNForm][]ActKind{
-		FfnGated:       {ActSiLU, ActGeluTanh},
+		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
 		FfnNonGated:    {ActReLU2},
 		FfnMoE:         {ActSiLU},
 		FfnGptOss:      {ActSiLU},

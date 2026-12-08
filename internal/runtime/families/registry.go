@@ -45,7 +45,10 @@ var Registry = map[string]Adapter{
 	"qwen3_vl_moe":        qwen3VLMoeArchitecture,   // Qwen3-VL-30B-A3B: qwen3_moe + qwen3_vl's interleaved m-RoPE; DeepStack images through the dense Qwen3-VL's path
 	"llama":               llamaArchitecture,        // Llama-2/3 dense (single-base RoPE, no QK-norm)
 	"smollm3":             smollm3Architecture,      // SmolLM3-3B: llama dense + per-layer NoPE (no_rope_layers) on every 4th layer, tied embeddings
+	"olmo2":               olmo2Architecture,        // Olmo 2 (1B/7B/13B/32B): NormPostOnly + whole-vector QK-norm + full attention + standard RoPE
 	"olmo3":               olmo3Architecture,        // Olmo 3 (7B/32B): NormPostOnly (no pre-norm at all) + whole-vector QK-norm + sliding/full 3:1 + YaRN
+	"exaone4":             exaone4Architecture,      // EXAONE 4.0 (1.2B/32B): NormPostOnly + per-head QK-norm + optional 3:1 sliding/NoPE-full hybrid
+	"glm4":                glm4Architecture,         // GLM-4 dense (9B/32B-0414): Sandwich4 RMSNorm + fused gate_up_proj + QKV bias + partial pairwise RoPE
 	"olmo_hybrid":         olmoHybridArchitecture,   // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
 	"olmicro":             olmicroArchitecture,      // Olmicro (Ai2, 275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,
