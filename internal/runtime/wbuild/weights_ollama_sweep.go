@@ -10,6 +10,34 @@ import (
 	"github.com/townsendmerino/goinfer/decoder/config"
 )
 
+// buildOllamaSweepWeights dispatches the dedicated safetensors loaders for gpt2, starcoder2,
+// gpt_bigcode, and qwen so BuildWeightsFromSafetensorsTo stays within its length ceiling.
+func buildOllamaSweepWeights(cfg *config.Config, arch *darch.Architecture, st *safetensors.SafetensorsFile, quant QuantMode, embedInt4, needCanonical, skipRow4 bool, lora LoRAMerger, sink *StreamWriter, id string, abort <-chan struct{}, h *Hooks) (*darch.Weights, bool, error) {
+	switch arch.Name {
+	case "gpt2", "gpt_bigcode", "starcoder2", "qwen":
+		if lora != nil {
+			return nil, true, fmt.Errorf("decoder: LoRA merge unsupported for the %s layout", arch.Name)
+		}
+	default:
+		return nil, false, nil
+	}
+	var (
+		w   *darch.Weights
+		err error
+	)
+	switch arch.Name {
+	case "gpt2":
+		w, err = buildGPT2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, h)
+	case "gpt_bigcode":
+		w, err = buildGPTBigCodeWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, h)
+	case "starcoder2":
+		w, err = buildStarcoder2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, h)
+	case "qwen":
+		w, err = buildQwen1Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, h)
+	}
+	return w, true, err
+}
+
 // buildStarcoder2Weights loads StarCoder2 (model_type "starcoder2"): LayerNorm with biases,
 // GQA attention with optional QKV/O biases, and non-gated GELU-tanh MLP (c_fc -> c_proj) with
 // optional biases. Streams one layer at a time when sink != nil.
