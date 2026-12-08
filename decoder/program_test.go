@@ -274,6 +274,9 @@ func TestProgram_P_plants(t *testing.T) {
 	}{
 		{"drop layer 0's second residual", func(_ *darch.Architecture, ops []op) ([]op, bool) {
 			idx := indexesOf(ops, opResidual)
+			if len(idx) == 0 {
+				return ops, false
+			}
 			i := idx[len(idx)-1] // the parallel block has one
 			if len(idx) > 1 {
 				i = idx[1]
@@ -281,6 +284,9 @@ func TestProgram_P_plants(t *testing.T) {
 			return append(ops[:i:i], ops[i+1:]...), true
 		}},
 		{"swap layer 0's qk-norm and rope, or its first norm and the operation after it", func(_ *darch.Architecture, ops []op) ([]op, bool) {
+			if len(ops) < 2 {
+				return ops, false
+			}
 			qn, rp := indexesOf(ops, opQKNorm), indexesOf(ops, opRope)
 			i, j := 0, 1 // the input norm and the operation after it (proj-qkv, or a whole sublayer such as MLA)
 			if len(qn) > 0 && len(rp) > 0 {

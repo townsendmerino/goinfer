@@ -151,12 +151,13 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		return buildLlama4Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h) // per-layer dense/MoE + transposed fused experts
 	}
 	if arch.GPTOSS != nil {
-		// gpt-oss safetensors: MXFP4 experts as paired U8 *_blocks/*_scales tensors with
-		// an INTERLEAVED gate_up, per-expert biases, and per-head attention sinks. The
-		// GGUF path reads the same family through a different layout entirely (llama.cpp's
-		// converter separates gate/up and re-packs the nibbles), so it gets its own loader
-		// rather than a shared one with branches.
+		// gpt-oss safetensors: MXFP4 paired U8 blocks/scales, interleaved gate_up, per-head sinks.
+		// GGUF reads a different layout, so it keeps its own loader rather than branching here
+		// (llama.cpp's converter separates gate/up and re-packs the nibbles).
 		return buildGptOssWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, &h)
+	}
+	if arch.Qwen4 != nil {
+		return buildQwen4Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, &h)
 	}
 	// LoRA merge-at-load validation is deferred until tn is defined (below) so it validates the same prefixed names merge
 	// looks up.

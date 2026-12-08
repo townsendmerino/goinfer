@@ -136,6 +136,32 @@
     }
   },
   {
+    "name": "qwen4_moe",
+    "model_types": [
+      "qwen4_moe",
+      "qwen4_moe_text"
+    ],
+    "display_name": "Qwen4-MoE",
+    "description": "Alibaba Qwen4-MoE (35B-A3B): 4-stream gated residual hyper-connections, Gated DeltaNet + QSA block-sparse attention, disk-paged PLE n-gram embedding, sparse MoE + gated shared expert",
+    "summary": "Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "gated-linear hybrid (Gated DeltaNet)",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "partial",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "deepseek_v2",
     "model_types": [
       "deepseek_v2"
@@ -231,6 +257,30 @@
     "modality": "text",
     "gpu_residency_eligible": false,
     "parity": "real-oracle 100.0%/0.99295"
+  },
+  {
+    "name": "aion_instruct",
+    "model_types": [
+      "aion_instruct"
+    ],
+    "display_name": "Aion 1.0 Instruct",
+    "description": "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only",
+    "summary": "Microsoft's Aion 1.0 Instruct, 2.3B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "interleave",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": true,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "cohere",

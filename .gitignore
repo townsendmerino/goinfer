@@ -55,6 +55,10 @@ demo/chat/dist/
 # transformers 4.57 layout; scripts/pin_qwen3vlmoe_tiny.py), committed so G-S10q-a runs in CI.
 !testdata/qwen3vlmoe-tiny/
 !testdata/qwen3vlmoe-tiny/model.safetensors
+# EXCEPTION: qwen4-moe-tiny is a deterministic random-weight Qwen4-MoE checkpoint (4-stream gated residual,
+# GDN + QSA block-sparse attention, PLE n-gram embedding, MoE) committed so TestQwen4MoeTiny_textParity runs in CI.
+!decoder/testdata/qwen4-moe-tiny/
+!decoder/testdata/qwen4-moe-tiny/model.safetensors
 # EXCEPTION: glm-ocr-tiny is a 760 KB deterministic random-weight GLM-OCR text decoder
 # (scripts/pin_glm_ocr_tiny.py), real tensor layout (model.language_model.*, lm_head.weight) plus a
 # fake multi-token-prediction layer at layers.<NumLayers> that the loader must skip. Committed on
@@ -335,6 +339,9 @@ decoder/testdata/spark2-5-tiny/*.py
 
 # LFM3 (lfm3) tiny fixture: weights and config.json tracked for CI T1 parity.
 !decoder/testdata/lfm3-tiny/model.safetensors
+
+# Aion 1.0 Instruct (aion_instruct) tiny fixture: weights and config.json tracked for CI T1 parity.
+!decoder/testdata/aion-instruct-tiny/model.safetensors
 
 # Flint (flint) tiny fixture (~1.5 MB, scripts/pin_flint_tiny.py): weights and config.json are
 # tracked so the T1 forward and window-boundary gates run in CI; the fetched upstream

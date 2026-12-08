@@ -103,8 +103,6 @@ func TestLocal_anHFQuantResolvesToItsVerifiedCopy(t *testing.T) {
 	if err := os.WriteFile(want, body, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Advance mtime past Windows's 15.6 ms filesystem tick so a same-size overwrite
-	// does not hit a cached verification entry from the corrupt write above.
 	future := time.Now().Add(2 * time.Second)
 	if err := os.Chtimes(want, future, future); err != nil {
 		t.Fatal(err)

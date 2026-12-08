@@ -61,6 +61,13 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 	if a.Inkling2 != nil {
 		return a.inkling2LayerOps(l)
 	}
+	if a.Qwen4 != nil {
+		w := 0
+		if a.IsLinearLayer(l) {
+			w = -1
+		}
+		return []op{{Kind: opQwen4, In: regH, Out: regH, Attn: attentionParams{Window: w}}}
+	}
 	if a.Gemma4 != nil {
 		return a.gemma4LayerOps(l, hasExperts)
 	}

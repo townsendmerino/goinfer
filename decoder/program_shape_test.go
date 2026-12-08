@@ -144,6 +144,8 @@ func ownMixer(ops []program.Op) (program.Mixer, bool) {
 			return program.MixerKDA, true
 		case program.OpShortConv:
 			return program.MixerShortConv, true
+		case program.OpQwen4:
+			return program.MixerQwen4, true
 		}
 	}
 	return 0, false

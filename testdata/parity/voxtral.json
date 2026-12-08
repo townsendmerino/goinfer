@@ -12,7 +12,7 @@
   "programs": [
     "testdata/voxtral-tiny"
   ],
-  "deps_hash": "sha256:a710c6216cd88f11bb5f64a431fe4ac2d6c2703b1aa79114a72856cdf826849e",
+  "deps_hash": "sha256:563f73deca2537663f2cf9dbd46670c425b82bbd35dfbe85dfae3f6fa6904bd5",
   "status": "validated",
   "validated_at": "8494de25",
   "date": "2026-10-09",

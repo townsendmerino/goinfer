@@ -125,6 +125,11 @@ func Buffers(op Op, s LayerShape) []Buf {
 			out = rows(out, "ink-prelude", s.Hidden, "ink-bank", ik.MaxBank*s.Hidden, "ink-msgs", 4*s.Hidden)
 		}
 		return out
+	case OpQwen4:
+		if op.Attn.Window < 0 {
+			return rows(nil, "qwen4-hc", 4*s.Hidden)
+		}
+		return rows(kv(0), "qwen4-hc", 4*s.Hidden)
 	case OpMLA:
 		m := s.MLA
 		return rows([]Buf{{Name: "latent", Unit: PerPosition, Prec: PrecF32, Elems: s.MLALatent}},

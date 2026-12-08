@@ -8,6 +8,8 @@ import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
+	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
@@ -17,15 +19,13 @@ import (
 //
 // pleID is the token id behind h for the embedding stage's PLE inputs (Gemma 4); an image row passes the pad id.
 func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Cache) ([]float32, error) {
-	arch := m.W.Arch
-	scr := cache.Scr
+	arch, scr := m.W.Arch, cache.Scr
 	if m.LayerPager != nil {
 		defer m.LayerPager.FinishLayers()
 	}
-	pos := cache.Pos() // this position, stable across layers in one forward
+	pos, ink := cache.Pos(), inkling2.NewToken(arch)
 	var t attnTimer
-	ink := inkling2.NewToken(arch) // Inkling 2's per-token attention-residual blocks; nil on every other family
-	var g4 *gemma4Token            // Gemma 4's per-token state: its PLE inputs are computed from the embedding, before layer 0
+	var g4 *gemma4Token // Gemma 4's per-token state: its PLE inputs are computed from the embedding, before layer 0
 	if arch.Gemma4 != nil {
 		g4 = m.newGemma4Token(prog, h, pleID, pos, &scr.G4)
 		if activeHooks().G4TraceHidden != nil {
@@ -190,10 +190,13 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 				copy(m.reg(o.Out, h, scr), kdaMixerStep(m.Be, m.reg(o.In, h, scr), lw.KDA, kp, arch.HiddenDim, o.KDA.Eps, cache.KDA[l]))
 				lastFFN = false
 			case opInkling2:
-				if ink == nil {
-					return nil, fmt.Errorf("decoder: layer %d: an Inkling 2 visit on a model without Inkling 2 geometry", l)
+				if err := m.walkInkling2(ink, lw, o, cache, l, pos, h); err != nil {
+					return nil, err
 				}
-				inkling2.Visit(inkling2Host{m.Be, cache, m.Pager}, arch, lw, o, cache.Ink[l], ink, l, pos, h)
+			case program.OpQwen4:
+				if err := m.walkQwen4(l, h, pleID, pos, cache); err != nil {
+					return nil, err
+				}
 			default:
 				return nil, fmt.Errorf("decoder: layer %d: operation %v is not implemented on the CPU's per-token walker", l, o.Kind)
 			}
@@ -210,9 +213,27 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 	}
 	inkling2.Final(arch, ink, h)
 	if cache.ManualPos {
-		cache.Advance() // a layer that stores no K/V row (a latent, a recurrent state) does not step the position
+		cache.Advance()
 	}
 	return h, nil
+}
+
+func (m *Engine) walkInkling2(ink *inkling2.Token, lw *darch.LayerWeights, o *op, cache *Cache, l, pos int, h []float32) error {
+	if ink == nil {
+		return fmt.Errorf("decoder: layer %d: an Inkling 2 visit on a model without Inkling 2 geometry", l)
+	}
+	inkling2.Visit(inkling2Host{m.Be, cache, m.Pager}, m.W.Arch, lw, o, cache.Ink[l], ink, l, pos, h)
+	return nil
+}
+
+func (m *Engine) walkQwen4(l int, h []float32, pleID, pos int, cache *Cache) error {
+	if m.W.Arch.Qwen4 == nil {
+		return fmt.Errorf("decoder: OpQwen4 on a model without Qwen4 geometry")
+	}
+	if len(cache.Qwen4) == 0 || cache.Qwen4[0] == nil {
+		cache.Qwen4 = []*qwen4.State{qwen4.NewState(m.W.Arch)}
+	}
+	return qwen4.RunLayer(l, h, pleID, pos, m.W, cache.Qwen4[0])
 }
 
 // captureLayer is the hidden-state seam the block drafters read: the residual AFTER layer l is complete (HF's
@@ -229,7 +250,7 @@ func (m *Engine) captureLayer(cache *Cache, l int, h []float32) {
 // FinalNorm applies the head stage's norm to one row in place: the norm logitsFromHidden applies before the head, for the seams
 // that stop before it (the hidden states).
 func (m *Engine) FinalNorm(x []float32) {
-	if m.Seams.SeamPlant == PlantHiddenNoNorm {
+	if m.Seams.SeamPlant == PlantHiddenNoNorm || len(m.W.FinalNorm) == 0 {
 		return
 	}
 	hp := &m.Program().Head

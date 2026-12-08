@@ -41,6 +41,21 @@ var (
 	touchedPkgTags = map[string]string{
 		"internal/guard/qualityscan": "quality_scan",
 	}
+	// touchedPinnedTests names fast guard/oracle tests in slow packages that are always
+	// included whenever that package is selected for testing, so touchedNamingCap never
+	// drops them.
+	touchedPinnedTests = map[string][]string{
+		"decoder": {
+			"TestAdmit_table",
+			"TestCapabilityMatrix",
+			"TestGatedGELUErf_sparkNamesIt",
+			"TestHardwareMatrix_fresh",
+			"TestMetalDecodeScratch_fromTheDeclarations",
+			"TestMetalTable_noOverclaim",
+			"TestParityManifest_fresh",
+			"TestSupportTable_fresh",
+		},
+	}
 	touchedVetWhole = map[string][]string{
 		"": {"goinfer_testhooks", "realckpt goinfer_testhooks"},
 	}
@@ -848,6 +863,9 @@ func (c *touchedCtx) plan(changed map[string]bool, runFor map[string]string, cut
 				}
 			}
 		}
+		for _, n := range touchedPinnedTests[name] {
+			names[n] = true
+		}
 		if len(names) > 0 {
 			tests[key] = "^(" + strings.Join(sortedKeys(names), "|") + ")$"
 		} else {
@@ -1186,6 +1204,9 @@ func (c *touchedCtx) checkModuleTests(
 		}
 		runArgs = append(runArgs, rel)
 		stepName := "test " + name
+		if pt, ok := touchedPkgTags[name]; ok {
+			stepName += " (-tags " + pt + ")"
+		}
 		if sel != "" {
 			shortSel := sel
 			if len(shortSel) > 40 {

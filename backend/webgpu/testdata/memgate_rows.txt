@@ -31,6 +31,14 @@ selftestdata/qwen35vl-tiny int4
 selftestdata/qwen35vl-tiny int4/slots2
 selftestdata/qwen35vl-tiny int4/ssm
 selftestdata/qwen35vl-tiny int8int8
+testdata/aion-instruct-tiny f32
+testdata/aion-instruct-tiny int4
+testdata/aion-instruct-tiny int4/kv-f16
+testdata/aion-instruct-tiny int4/kvprecision-i8
+testdata/aion-instruct-tiny int4/slots2
+testdata/aion-instruct-tiny int4/ssm
+testdata/aion-instruct-tiny int8int8
+testdata/aion-instruct-tiny int8int8/g32
 testdata/cohere-tiny f32
 testdata/cohere-tiny int4
 testdata/cohere-tiny int4/kv-f16

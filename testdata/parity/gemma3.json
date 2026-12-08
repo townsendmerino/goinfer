@@ -10,7 +10,7 @@
   "programs": [
     "testdata/gemma3-vl-tiny"
   ],
-  "deps_hash": "sha256:718d41d2ebf5b5adbd10a73eb979dc2b1ab6de8f32700d6c4baa9c8cb5d8fd60",
+  "deps_hash": "sha256:4469484559da1b11eaf708b57072ecde550557f34dd21153309468041b90c7e6",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",
