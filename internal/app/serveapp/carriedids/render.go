@@ -164,11 +164,11 @@ func EncodePromptCached(tk *tokenizer.Tokenizer, tm *chat.Template, system strin
 		if carriedTurn[k] || turns[k].Role != "assistant" {
 			continue
 		}
-		p, sfx, _, changed := turnDiffBounds(k, turns, render, pl.text)
+		p, sfx, segMin, segMax, changed := turnDiffBounds(k, turns, render, pl)
 		if !changed {
 			continue
 		}
-		matched, segIDs, reg, err := matchCachedReply(tk, pl, fm, p, sfx, pos, lead, outIDs, entries)
+		matched, segIDs, reg, err := matchCachedReply(tk, pl, fm, p, sfx, segMin, segMax, pos, lead, outIDs, entries)
 		if err != nil {
 			return res, err
 		}
@@ -277,9 +277,19 @@ func pieces(tk *tokenizer.Tokenizer, ids []int) (ps []piece, ok bool) {
 	return ps, true
 }
 
-// aligned reports whether pieces laid down from byte a of the rendered text put each special id on an exact special
-// segment. Ordinary runs may cover a template special segment (a spelled-out special token inside the assistant turn).
+// aligned reports whether pieces laid down from byte a of the rendered text put each special id exactly on a special segment
+// and every run inside text that is not special.
 func (p *segPlan) aligned(a int, ps []piece) bool {
+	return p.alignedSpan(a, 0, 0, ps)
+}
+
+// alignedReply is aligned for a verified ReplyCache entry: ordinary runs may cover template special segments strictly
+// inside [minSp, maxSp) (the assistant turn's own diff span), never outside it (such as turn markers).
+func (p *segPlan) alignedReply(a, minSp, maxSp int, ps []piece) bool {
+	return p.alignedSpan(a, minSp, maxSp, ps)
+}
+
+func (p *segPlan) alignedSpan(a, minSp, maxSp int, ps []piece) bool {
 	x := a
 	for _, pc := range ps {
 		end := x + len(pc.text)
@@ -288,20 +298,29 @@ func (p *segPlan) aligned(a int, ps []piece) bool {
 			if p.starts[i] != x || p.starts[i+1] != end || !p.segs[i].Special {
 				return false
 			}
+		} else if end > x {
+			for i := p.segAt(x); i < len(p.segs) && p.starts[i] < end; i++ {
+				if p.segs[i].Special && !(minSp < maxSp && p.starts[i] >= minSp && p.starts[i+1] <= maxSp) {
+					return false
+				}
+			}
 		}
 		x = end
 	}
 	return true
 }
 
-// turnDiffBounds renders turns with turn k's content, reasoning, and tool calls emptied and returns the common prefix p,
-// common suffix sfx, emptied length lenE, and whether the render changed at all.
-func turnDiffBounds(k int, turns []chat.Turn, render func([]chat.Turn) []chat.Segment, T string) (p, sfx, lenE int, changed bool) {
+// turnDiffBounds renders turns with turn k's content, reasoning, and tool calls emptied and returns the byte-level
+// common prefix p and suffix sfx, plus the segment-level interior span [segMin, segMax) of segments that belong to
+// turn k (excluding unchanged framing segments such as <|im_start|> and <|im_end|>).
+func turnDiffBounds(k int, turns []chat.Turn, render func([]chat.Turn) []chat.Segment, pl *segPlan) (p, sfx, segMin, segMax int, changed bool) {
 	empty := slices.Clone(turns)
 	empty[k].Content, empty[k].Reasoning, empty[k].ToolCalls = "", "", nil
-	E := newSegPlan(render(empty)).text
+	eSegs := render(empty)
+	T := pl.text
+	E := newSegPlan(eSegs).text
 	if T == E {
-		return 0, 0, len(E), false
+		return 0, 0, 0, 0, false
 	}
 	for p < len(T) && p < len(E) && T[p] == E[p] {
 		p++
@@ -309,14 +328,23 @@ func turnDiffBounds(k int, turns []chat.Turn, render func([]chat.Turn) []chat.Se
 	for sfx < len(T) && sfx < len(E) && T[len(T)-1-sfx] == E[len(E)-1-sfx] {
 		sfx++
 	}
-	return p, sfx, len(E), true
+	si := 0
+	for si < len(pl.segs) && si < len(eSegs) && pl.segs[si] == eSegs[si] {
+		si++
+	}
+	sj := 0
+	for sj < len(pl.segs)-si && sj < len(eSegs)-si && pl.segs[len(pl.segs)-1-sj] == eSegs[len(eSegs)-1-sj] {
+		sj++
+	}
+	return p, sfx, pl.starts[si], pl.starts[len(pl.segs)-sj], true
 }
 
 // matchCachedReply searches entries (most recent first) for a cached reply whose decoded text covers through the end
-// of turn k's diff range at or after pos, aligns with the template's special segments, and whose preceding token
-// prefix hash matches outIDs + stretch(pos, a). The reply may start after p when the previous prompt opened a
-// generation block (such as "<think>\n") that emptying the turn removed.
-func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, pos int, lead *chat.Segment, outIDs []int, entries []cachedReply) (bool, []int, region, error) {
+// of turn k's diff range at or after pos, aligns with the template's special segments (permitting spelled-out special
+// tokens only within turn k's interior segment span [segMin, segMax)), and whose preceding token prefix hash matches
+// outIDs + stretch(pos, a). The reply may start after p when the previous prompt opened a generation block (such as
+// "<think>\n") that emptying the turn removed.
+func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, segMin, segMax, pos int, lead *chat.Segment, outIDs []int, entries []cachedReply) (bool, []int, region, error) {
 	T := pl.text
 	turnEnd := len(T) - sfx
 	tryCandidate := func(a, end int, e cachedReply) (bool, []int, region, error) {
@@ -350,7 +378,7 @@ func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, p
 				break
 			}
 			end := a + len(D)
-			if end >= turnEnd && pl.aligned(a, e.ps) {
+			if end >= turnEnd && pl.alignedReply(a, segMin, segMax, e.ps) {
 				ok, segIDs, reg, err := tryCandidate(a, end, e)
 				if err != nil || ok {
 					return ok, segIDs, reg, err
@@ -368,7 +396,7 @@ func matchCachedReply(tk *tokenizer.Tokenizer, pl *segPlan, fm Format, p, sfx, p
 			for i := range at {
 				at[i] += a
 			}
-			if end >= turnEnd && pl.alignedAt(at, e.ps) {
+			if end >= turnEnd && pl.alignedReplyAt(at, segMin, segMax, e.ps) {
 				hit, segIDs, reg, err := tryCandidate(a, end, e)
 				if err != nil || hit {
 					return hit, segIDs, reg, err

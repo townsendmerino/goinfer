@@ -90,3 +90,38 @@ func TestReplyCache_evictionAndNamespaceIsolation(t *testing.T) {
 		t.Errorf("cached ids = %v, want %v", ns2[0].ids, spelled)
 	}
 }
+
+func TestAlignedStrictVsReplySpan(t *testing.T) {
+	pl := newSegPlan([]chat.Segment{
+		{Text: "<|im_start|>", Special: true},
+		{Text: "assistant\n", Special: false},
+		{Text: "<tool_call>", Special: true},
+		{Text: "ab", Special: false},
+		{Text: "</tool_call>", Special: true},
+		{Text: "<|im_end|>", Special: true},
+		{Text: "\n", Special: false},
+	})
+	turnStart := pl.starts[2] // "<tool_call>"
+	turnEnd := pl.starts[5]   // right before "<|im_end|>"
+
+	// Ordinary run covering "<tool_call>" inside [turnStart, turnEnd).
+	spelledCall := []piece{{special: false, text: "<tool_call>ab"}, {special: true, text: "</tool_call>"}}
+	if pl.aligned(turnStart, spelledCall) {
+		t.Errorf("strict aligned accepted ordinary tokens covering special <tool_call>")
+	}
+	if !pl.alignedReply(turnStart, turnStart, turnEnd, spelledCall) {
+		t.Errorf("alignedReply rejected ordinary tokens covering special <tool_call> inside [turnStart, turnEnd)")
+	}
+
+	// Ordinary run attempting to cover turn-boundary marker "<|im_end|>" outside [turnStart, turnEnd) must fail even in alignedReply.
+	crossTurnEnd := []piece{{special: false, text: "<tool_call>ab</tool_call><|im_end|>"}}
+	if pl.alignedReply(turnStart, turnStart, turnEnd, crossTurnEnd) {
+		t.Errorf("alignedReply accepted ordinary tokens covering turn-boundary <|im_end|> outside [turnStart, turnEnd)")
+	}
+
+	// Ordinary run attempting to cover "<|im_start|>" before turnStart must fail even in alignedReply.
+	crossTurnStart := []piece{{special: false, text: "<|im_start|>assistant\n<tool_call>ab"}}
+	if pl.alignedReply(0, turnStart, turnEnd, crossTurnStart) {
+		t.Errorf("alignedReply accepted ordinary tokens covering turn-boundary <|im_start|> before turnStart")
+	}
+}

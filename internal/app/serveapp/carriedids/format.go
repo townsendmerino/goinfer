@@ -134,10 +134,19 @@ func nextByte(s string, i int) byte {
 
 func jsonStructural(c byte) bool { return c != 0 && strings.IndexByte("{}[]:,", c) >= 0 }
 
-// alignedAt is aligned for a reply whose bytes stand at at[] in the rendered text: each special piece must sit on
-// exactly one special segment, while ordinary runs may cover a template special segment (a spelled-out special token
-// inside the assistant turn's span).
+// alignedAt is aligned for a reply whose bytes stand at at[] in the rendered text: each special piece on exactly one special
+// segment, and no ordinary run over a special segment.
 func (p *segPlan) alignedAt(at []int, ps []piece) bool {
+	return p.alignedAtSpan(at, 0, 0, ps)
+}
+
+// alignedReplyAt is alignedAt for a verified ReplyCache entry: ordinary runs may cover template special segments
+// strictly inside [minSp, maxSp) (the assistant turn's own diff span), never outside it (such as turn markers).
+func (p *segPlan) alignedReplyAt(at []int, minSp, maxSp int, ps []piece) bool {
+	return p.alignedAtSpan(at, minSp, maxSp, ps)
+}
+
+func (p *segPlan) alignedAtSpan(at []int, minSp, maxSp int, ps []piece) bool {
 	x := 0
 	for _, pc := range ps {
 		a, b := at[x], at[x+len(pc.text)]
@@ -145,6 +154,12 @@ func (p *segPlan) alignedAt(at []int, ps []piece) bool {
 			i := p.segAt(a)
 			if p.starts[i] != a || p.starts[i+1] != b || !p.segs[i].Special {
 				return false
+			}
+		} else if b > a {
+			for i := p.segAt(a); i < len(p.segs) && p.starts[i] < b; i++ {
+				if p.segs[i].Special && !(minSp < maxSp && p.starts[i] >= minSp && p.starts[i+1] <= maxSp) {
+					return false
+				}
 			}
 		}
 		x += len(pc.text)

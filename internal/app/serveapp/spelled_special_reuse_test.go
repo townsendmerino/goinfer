@@ -545,8 +545,8 @@ func TestSpelledSpecial_messagesAndResponsesRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("responses_with_carry_ids", func(t *testing.T) {
-		h := newSpelledHarness(t, "qwen3-4b", false, true)
+	t.Run("responses_no_carrier", func(t *testing.T) {
+		h := newSpelledHarness(t, "qwen3-4b", false, false)
 		spelledReply := h.setScriptedSegments(t, []chat.Segment{
 			{Text: "<tool_call>\n{\"name\": \"exec_command\", \"arguments\": {\"cmd\": \"ls\"}}\n", Special: false},
 			{Text: "</tool_call>", Special: true},
@@ -561,7 +561,6 @@ func TestSpelledSpecial_messagesAndResponsesRoutes(t *testing.T) {
 			"model":             "m",
 			"max_output_tokens": 128,
 			"tools":             tools,
-			"include":           []string{"reasoning.encrypted_content"},
 			"input":             []map[string]any{{"role": "user", "content": "List files."}},
 		})
 		p1 := (*h.prompts)[0]
@@ -590,12 +589,63 @@ func TestSpelledSpecial_messagesAndResponsesRoutes(t *testing.T) {
 			"model":             "m",
 			"max_output_tokens": 128,
 			"tools":             tools,
-			"include":           []string{"reasoning.encrypted_content"},
 			"input":             echo,
 		})
 		p2 := (*h.prompts)[1]
 		if !slices.Equal(p2[:min(len(p2), len(slot1))], slot1) {
-			t.Fatalf("/v1/responses turn 2 with -carry-ids did not reuse turn 1 prompt + spelled reply")
+			t.Fatalf("/v1/responses turn 2 without carrier did not reuse turn 1 prompt + spelled reply")
+		}
+	})
+
+	// Client-carried blobs keep their strict special-segment alignment check (no loosening of -carry-ids).
+	t.Run("responses_carried_blob_stays_strict", func(t *testing.T) {
+		h := newSpelledHarness(t, "qwen3-4b", false, true)
+		h.setScriptedSegments(t, []chat.Segment{
+			{Text: "<tool_call>\n{\"name\": \"exec_command\", \"arguments\": {\"cmd\": \"ls\"}}\n", Special: false},
+			{Text: "</tool_call>", Special: true},
+		})
+		tools := []map[string]any{{
+			"type":        "function",
+			"name":        execTool.Name,
+			"description": execTool.Description,
+			"parameters":  json.RawMessage(execTool.Parameters),
+		}}
+		evs := postScripted(t, h.ts.URL+"/v1/responses", map[string]any{
+			"model":             "m",
+			"max_output_tokens": 128,
+			"tools":             tools,
+			"include":           []string{"reasoning.encrypted_content"},
+			"input":             []map[string]any{{"role": "user", "content": "List files."}},
+		})
+		outItems, _ := evs[0]["output"].([]any)
+		var echo []any
+		echo = append(echo, map[string]any{"role": "user", "content": "List files."})
+		for _, raw := range outItems {
+			m := raw.(map[string]any)
+			cp := map[string]any{}
+			for k, v := range m {
+				if k != "status" {
+					cp[k] = v
+				}
+			}
+			echo = append(echo, cp)
+		}
+		echo = append(echo, map[string]any{
+			"type":    "function_call_output",
+			"call_id": outItems[len(outItems)-1].(map[string]any)["call_id"],
+			"output":  "a.go",
+		})
+
+		h.setScriptedPlain(t, "Done.")
+		postScripted(t, h.ts.URL+"/v1/responses", map[string]any{
+			"model":             "m",
+			"max_output_tokens": 128,
+			"tools":             tools,
+			"include":           []string{"reasoning.encrypted_content"},
+			"input":             echo,
+		})
+		if !strings.Contains(h.reqLog.String(), "ids_fallback=special") {
+			t.Errorf("request log %q missing ids_fallback=special; client-carried blob alignment was loosened", h.reqLog.String())
 		}
 	})
 }
