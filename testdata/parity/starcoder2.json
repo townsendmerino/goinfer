@@ -10,12 +10,12 @@
     "internal/runtime/wbuild/weights_ollama_sweep.go"
   ],
   "deps_hash": "sha256:eb4e21215ef2971fb1ebe98d4e707c07d6382a876864ac0baaa7ca9c96d02126",
-  "status": "experimental",
-  "validated_at": "64801ef35",
-  "date": "2026-12-07",
-  "reference": "transformers 5.15.0 float64 (Starcoder2ForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 float32 (bigcode/starcoder2-3b)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

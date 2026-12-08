@@ -10,12 +10,12 @@
     "internal/runtime/families/arch_wave7_dense.go"
   ],
   "deps_hash": "sha256:361fd3c1c40ff2bb286db8f99406943d5eadf65254ed7d688b51a491199a0da2",
-  "status": "experimental",
-  "validated_at": "f5e6ad813",
+  "status": "validated",
+  "validated_at": "24f3f7604",
   "date": "2026-12-08",
-  "reference": "transformers 5.15.0 float64 (OlmoForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "reference": "transformers 5.15.0 float32 (allenai/OLMo-1B-hf)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

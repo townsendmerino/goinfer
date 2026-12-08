@@ -9,12 +9,12 @@
     "internal/runtime/families/arch_modern_dense_wave4.go"
   ],
   "deps_hash": "sha256:e2aed094a8835aeaf881ae2bdf5ba9f612b394f6ea6b34ece5d2ef065a61ad10",
-  "status": "experimental",
-  "validated_at": "f4f5fefc8",
-  "date": "2026-12-07",
-  "reference": "transformers 5.15.0 float64 (Ernie4_5ForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 float32 (baidu/ERNIE-4.5-0.3B-PT)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,
