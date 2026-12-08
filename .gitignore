@@ -340,6 +340,10 @@ decoder/testdata/spark2-5-tiny/*.py
 # LFM3 (lfm3) tiny fixture: weights and config.json tracked for CI T1 parity.
 !decoder/testdata/lfm3-tiny/model.safetensors
 
+# llama-nsa: scratch checkpoint directory that the llama-nsa //go:generate line in decoder/refforward_goldens_test.go
+# unpacks from llama_nsa_tiny.safetensors.gz and llama_nsa_tiny_config.json, and removes when refforward succeeds.
+decoder/testdata/.llama-nsa-tiny/
+
 # Aion 1.0 Instruct (aion_instruct) tiny fixture: weights and config.json tracked for CI T1 parity.
 !decoder/testdata/aion-instruct-tiny/model.safetensors
 

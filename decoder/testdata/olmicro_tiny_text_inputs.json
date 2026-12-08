@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "note": "tiny-random OlmicroForCausalLM built with allenai/olmicro-275m-base modeling_olmicro.py (transformers 5.16.1). float64 reference logits from refforward v0.24.0 (go generate -run refforward ./decoder/). The first golden was that module's float32 logits; it is refforward's anchor, and refforward was compared in float64 with a run of the module (its docs/anchors.md, \"C14 olmicro\").",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88,
+   3,
+   71
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  39,
+  190,
+  9,
+  180,
+  90,
+  146
+ ]
+}
