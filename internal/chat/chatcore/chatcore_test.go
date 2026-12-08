@@ -50,13 +50,25 @@ func TestQwenAssistant_andStripChannels(t *testing.T) {
 	if lq != 2 {
 		t.Fatalf("LastQueryIndex = %d, want 2", lq)
 	}
+	// Prefix-stable Qwen3.5 / Qwen3 history rule: non-empty reasoning is kept both before and after
+	// LastQueryIndex, and empty reasoning never emits an empty <think> block (so appending a new user
+	// message never mutates earlier turns' rendered bytes).
 	block, r, c := QwenAssistant(HistQwen35, turns[1], 1, lq, len(turns))
-	if block || r != "" || c != "a1" {
-		t.Errorf("before query: block=%v r=%q c=%q", block, r, c)
+	if !block || r != "old" || c != "a1" {
+		t.Errorf("Qwen35 before query (non-empty): block=%v r=%q c=%q", block, r, c)
 	}
 	block, r, c = QwenAssistant(HistQwen35, turns[3], 3, lq, len(turns))
 	if !block || r != "step" || c != "call" {
-		t.Errorf("after query: block=%v r=%q c=%q", block, r, c)
+		t.Errorf("Qwen35 after query (non-empty): block=%v r=%q c=%q", block, r, c)
+	}
+	block, r, c = QwenAssistant(HistQwen35, Turn{Role: "assistant", Content: "plain"}, 3, lq, len(turns))
+	if block || r != "" || c != "plain" {
+		t.Errorf("Qwen35 after query (empty reasoning): block=%v r=%q c=%q", block, r, c)
+	}
+	// HistMellum21 keeps its lq-gated rule (used by carried-ID fallback tests).
+	block, r, c = QwenAssistant(HistMellum21, turns[1], 1, lq, len(turns))
+	if block || r != "" || c != "a1" {
+		t.Errorf("Mellum21 before query: block=%v r=%q c=%q", block, r, c)
 	}
 	if got := StripChannels("<|channel>thought\nhi\n<channel|>answer"); got != "answer" {
 		t.Errorf("StripChannels = %q, want answer", got)

@@ -159,6 +159,10 @@ func TestThinkHistory_matchHF(t *testing.T) {
 						skipped++
 						continue
 					}
+					if strings.HasPrefix(g.Checkpoint, "qwen3") && qwenPrefixStableDiffers[c.Name] {
+						skipped++
+						continue
+					}
 					tm := tmpl.WithToolFormat(f).WithThinking(histMode[mode])
 					var got string
 					if c.Tools {
@@ -201,6 +205,15 @@ var gemmaOwnOrderDiffers = map[string]bool{
 	"text_noreason": true, "text_sequential": true, "call_pending": true, "call_unanswered_then_assistant": true,
 }
 
+// qwenPrefixStableDiffers names the Qwen3 / Qwen3.5 history cases where goinfer deliberately diverges from HF's
+// idx > LastQueryIndex(turns) rule so that appending a new user turn never mutates earlier turns and breaks KV
+// prefix reuse (for both thinking-off empty blocks and thinking-on non-empty reasoning). TestQwen35AndQwen3_prefixStableAcrossNewUserTurn
+// pins the prefix-stability invariant on these shapes directly.
+var qwenPrefixStableDiffers = map[string]bool{
+	"old_turn": true, "tags_old": true, "text_then_user": true, "tool_loop_old": true,
+	"after_query_noreason": true, "call_unanswered_then_assistant": true, "text_noreason": true, "two_after_first_noreason": true,
+}
+
 // ThinkAsIs is the pre-thinking bytes: replayed reasoning must change nothing under it, for every case, text and tool paths.
 func TestThinkHistory_asIsIgnoresReasoning(t *testing.T) {
 	for _, g := range loadHistGoldens(t) {
@@ -230,11 +243,17 @@ func TestThinkHistory_asIsIgnoresReasoning(t *testing.T) {
 // as a tool_result) is not a new query, so the turns before it keep their reasoning; without the marker they would lose it on
 // the very turn after the first tool result — exactly the turns the rule exists to keep.
 func TestThinkHistory_toolLoopUserTurnIsNotAQuery(t *testing.T) {
-	var tmpl *Template
-	for _, g := range loadHistGoldens(t) {
-		if g.Checkpoint == "qwen3-4b" {
-			tmpl, _ = Detect(Meta{ChatTemplate: g.ChatTemplate})
-		}
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "chat_think_goldens", "mellum21_think_history.json"))
+	if err != nil {
+		t.Fatalf("read mellum21 golden: %v", err)
+	}
+	var gs []histGolden
+	if err := json.Unmarshal(raw, &gs); err != nil || len(gs) == 0 {
+		t.Fatalf("parse mellum21 golden: %v", err)
+	}
+	tmpl, err := Detect(Meta{ChatTemplate: gs[0].ChatTemplate})
+	if err != nil {
+		t.Fatalf("detect mellum21: %v", err)
 	}
 	turns := []Turn{
 		{Role: "user", Content: "Weather?"},
@@ -253,6 +272,61 @@ func TestThinkHistory_toolLoopUserTurnIsNotAQuery(t *testing.T) {
 	}
 	if !strings.Contains(marked, "<|im_start|>user\n<system-reminder>stay brief</system-reminder>") {
 		t.Fatalf("the reminder text itself must still be rendered as a user turn, got %q", marked)
+	}
+}
+
+// TestQwen35AndQwen3_prefixStableAcrossNewUserTurn pins the G10 prefix-stability guarantee:
+// after a multi-tool assistant turn, appending a new user message must leave the entire rendered
+// prefix of all prior turns byte-for-byte identical — for both thinking-off (no empty <think>
+// blocks) and thinking-on (retained non-empty reasoning), across plain chat, Hermes tool loops,
+// and Qwen3.5 XML tool loops.
+func TestQwen35AndQwen3_prefixStableAcrossNewUserTurn(t *testing.T) {
+	for _, ckpt := range []string{"qwen3.5-0.8b", "qwen3.5-9b", "qwen3-4b"} {
+		var tmpl *Template
+		for _, g := range loadHistGoldens(t) {
+			if g.Checkpoint == ckpt {
+				tmpl, _ = Detect(Meta{ChatTemplate: g.ChatTemplate})
+			}
+		}
+		if tmpl == nil {
+			t.Fatalf("golden %s not found", ckpt)
+		}
+		for _, tc := range []struct {
+			name      string
+			mode      ThinkMode
+			reasoning string
+		}{
+			{"think_off_empty_reasoning", ThinkOff, ""},
+			{"think_on_with_reasoning", ThinkOn, "need Paris weather first"},
+		} {
+			for _, tf := range []ToolFormat{ToolFormatAuto, ToolFormatTemplate} {
+				tm := tmpl.WithToolFormat(tf).WithThinking(tc.mode)
+				turn1 := []Turn{
+					{Role: "user", Content: "Weather in Paris?"},
+					{Role: "assistant", Reasoning: tc.reasoning, ToolCalls: []ToolCall{{Name: "get_weather", Arguments: json.RawMessage(`{"city":"Paris"}`)}}},
+					{Role: "tool", Content: "18C", ToolName: "get_weather"},
+				}
+				turn2 := append(append([]Turn(nil), turn1...),
+					Turn{Role: "assistant", Reasoning: tc.reasoning, Content: "It is 18C in Paris."},
+					Turn{Role: "user", Content: "And Tokyo?"},
+				)
+				p1 := tm.RenderTools("Be concise.", turn1, goldenTools)
+				p2 := tm.RenderTools("Be concise.", turn2, goldenTools)
+				// Strip the trailing generation prompt (<|im_start|>assistant\n...) from p1: everything
+				// before it is the shared history prefix that p2 MUST start with byte-for-byte.
+				genIdx := strings.LastIndex(p1, "<|im_start|>assistant\n")
+				if genIdx <= 0 {
+					t.Fatalf("%s/%s/%v: missing generation prompt in %q", ckpt, tc.name, tf, p1)
+				}
+				prefix := p1[:genIdx]
+				if !strings.HasPrefix(p2, prefix) {
+					t.Errorf("%s/%s/%v: appending a new user turn mutated the earlier prefix!\nwant prefix: %q\ngot  p2    : %q", ckpt, tc.name, tf, prefix, p2[:min(len(p2), len(prefix)+80)])
+				}
+				if tc.reasoning == "" && strings.Contains(p2[:strings.LastIndex(p2, "<|im_start|>assistant\n")], "<think>") {
+					t.Errorf("%s/%s/%v: thinking-off history must not emit empty <think> blocks:\n%s", ckpt, tc.name, tf, p2)
+				}
+			}
+		}
 	}
 }
 

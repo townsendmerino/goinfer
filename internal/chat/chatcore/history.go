@@ -85,6 +85,13 @@ func SplitTagged(content string) (reasoning, rest string, ok bool) {
 }
 
 // QwenAssistant applies the Qwen/Mellum assistant-turn history rule at turn idx of n (lq is LastQueryIndex).
+//
+// Prefix stability across user turn boundaries: HF's upstream Qwen3.5/3.6 and Qwen3 templates gate
+// <think> blocks on idx > LastQueryIndex(turns) (and HistQwen35 emits an empty <think>\n\n</think>\n\n
+// even when reasoning is empty), which rewrites every assistant turn of the prior turn when a new user
+// message arrives and invalidates the KV prefix. Emitting the <think> block iff reasoning != "" —
+// independent of lq — keeps rendered prefixes byte-identical across new user turns for both thinking-off
+// and thinking-on conversations.
 func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning, content string) {
 	content, reasoning = t.Content, t.Reasoning
 	if kind == HistQwen35 {
@@ -98,18 +105,16 @@ func QwenAssistant(kind HistKind, t Turn, idx, lq, n int) (block bool, reasoning
 	if kind == HistQwen35 {
 		reasoning = strings.TrimSpace(reasoning)
 	}
-	after := idx > lq
+	if reasoning == "" {
+		return false, "", content
+	}
 	switch kind {
 	case HistQwen35:
-		if after {
-			return true, reasoning, content
-		}
+		return true, reasoning, content
 	case HistQwen3:
-		if after && (idx == n-1 || reasoning != "") {
-			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
-		}
+		return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 	case HistMellum21:
-		if after && reasoning != "" {
+		if idx > lq {
 			return true, strings.Trim(reasoning, "\n"), strings.TrimLeft(content, "\n")
 		}
 	}
