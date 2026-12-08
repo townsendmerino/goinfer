@@ -284,6 +284,16 @@
    "summary": "Host memory for prefix snapshots on a GPU-resident model: after a cold first prefill of a long prompt its KV is copied to host memory, and a later request starting with the same ids restores it. `auto` (default) is a tenth of RAM, at most 8 GiB; `0` turns it off; or a byte count with an optional K, M or G. Held only while a snapshot is. Named: also keeps released rows (CUDA; experimental)."
   },
   {
+   "name": "kv-disk-bytes",
+   "group": "Sessions and KV cache",
+   "summary": "Local disk byte budget for spilling evicted host KV prefix snapshots on GPU-resident models (CUDA and Metal): `0` (default) turns spillover off; or a byte count with an optional K, M, G or T. Evicted snapshots spill to disk and promote back on a prefix hit."
+  },
+  {
+   "name": "kv-disk-dir",
+   "group": "Sessions and KV cache",
+   "summary": "Directory for spilled host KV prefix snapshots when `--kv-disk-bytes` is non-zero (default: temporary `goinfer-kvsnap` directory)."
+  },
+  {
    "name": "kv-share",
    "group": "Sessions and KV cache",
    "summary": "on|off: whether a new conversation on a GPU-resident model copies KV rows another conversation computed (a shared system prompt) instead of prefilling them. Off whatever this says when the server answers the network without -api-key."
