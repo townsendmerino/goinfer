@@ -10,6 +10,9 @@ cd "$(git rev-parse --show-toplevel)"
 echo "==> quality_scan (-tags quality_scan)"
 go test -count=1 -tags quality_scan ./internal/guard/qualityscan/
 
+echo "==> internal/layout import arrows"
+go test -count=1 ./internal/layout -run '^TestLayout_arrows$'
+
 echo "==> decoder fast guard/oracle tests"
 go test -count=1 ./decoder -run '^(TestMetalDecodeScratch_fromTheDeclarations|TestAdmit_table|TestSupportTable_fresh|TestCapabilityMatrix|TestHardwareMatrix_fresh|TestParityManifest_fresh|TestGatedGELUErf_sparkNamesIt|TestMetalTable_noOverclaim)$'
 
