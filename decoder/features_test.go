@@ -128,6 +128,8 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// Bailing Hybrid (Ling 3.0): FeatKDA is declared by no backend, so the family is CPU-only although FeatMLA and FeatMoE
 	// are ordinary DeepSeek-shaped features.
 	"bailing_hybrid": {darch.FeatMLA, darch.FeatMoE, darch.FeatKDA},
+	"llama-nsa":      {darch.FeatNSA},
+	"llama_nsa":      {darch.FeatNSA},
 	"qwen4_moe":      {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen4_moe_text": {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen3_5_moe":    {darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatDeltaNet},
@@ -256,6 +258,8 @@ var admissionGolden = map[string][]string{
 	"granitemoehybrid": {"webgpu"},                  // feature-admitted on WebGPU; Metal's and CUDA's tables have no residual scale (residual_multiplier); the runner-shape bring-up gate keeps it on the CPU everywhere (hardware matrix)
 	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; the 384-expert router cap keeps it off Metal (hardware matrix)
 	"bailing_hybrid":   {},                          // FeatKDA undeclared everywhere -- new this pass
+	"llama-nsa":        {},                          // FeatNSA undeclared everywhere -- CPU-only sparse attention
+	"llama_nsa":        {},                          // underscore alias for llama-nsa
 	// GLM-OCR: every backend has pairwise rope kernels (cuda.TestGlmOcrResidentParityCUDA, metal.TestGlmOcrResidentParityMetal,
 	// gpu.TestGlmOcrResidentParityWebGPU). On NeoX kernels it read resident-vs-CPU cosine -0.34 on glm-ocr-tiny.
 	"glm_ocr":      {"cuda", "metal", "webgpu"},

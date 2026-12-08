@@ -465,6 +465,12 @@ func representativeConfig(modelType string) *Config {
 			RopeParameters: json.RawMessage(`{"full_attention":{"rope_type":"yarn","rope_theta":32000,"factor":16,"original_max_position_embeddings":4,"beta_fast":32,"beta_slow":1},` +
 				`"sliding_attention":{"rope_type":"default","rope_theta":32000}}`),
 		}
+	case "llama-nsa", "llama_nsa":
+		return &Config{
+			ModelType: "llama-nsa", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
+			BlockSize: 16, BlockCounts: 16, WindowSize: 128,
+		}
 	case "spark2_5":
 		// Mirrors testdata/spark2-5-tiny (the spark2_5_tiny pin script (refforward's docs/anchors.md)): decoupled head_dim
 		// (32, not hidden/heads=16), 1:3 sliding:full interleave with a window smaller than a
@@ -703,6 +709,8 @@ var familyDocs = map[string]familyDoc{
 	"flint":            {"Flint", "Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert", "safetensors, GGUF", "text"},
 	"inkling2_loop":    {"Inkling 2 Mini", "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal", "GGUF", "text"},
 	"spark2_5":         {"Spark-X2.5", "XHToken Spark-X2.5 (1.7B/4B): fused QKV, sigmoid head-wise attention output gate, 1:3 sliding:full interleave with layer-dependent partial RoPE, gated exact-GELU MLP", "safetensors", "text"},
+	"llama-nsa":        {"Llama-NSA / MoBA", "Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate", "safetensors", "text"},
+	"llama_nsa":        {"Llama-NSA / MoBA", "Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate", "safetensors", "text"},
 	"granitemoehybrid": {"Granite-4.0-H", "IBM Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer", "safetensors, GGUF", "text"},
 	"granite":          {"Granite 4.2", "IBM Granite 4.2 dense (3B/8B/30B): llama skeleton + Granite's scalar multipliers", "safetensors, GGUF", "text"},
 	"nemotron_h":       {"Nemotron-H", "NVIDIA Nemotron-H/Nemotron 3 Nano single-op-per-block hybrid (mamba | attention | relu² MLP | MoE-FFN)", "safetensors, GGUF", "text"},
@@ -788,6 +796,7 @@ var siteDocs = map[string]siteDoc{
 	"voxtral":          {"Mistral's Voxtral Mini 3B, speech understanding and transcription. Takes an audio clip in a chat message (verified on Voxtral Mini 3B: two English clips transcribed token for token against transformers).", []string{"audio"}},
 	"smollm3":          {"Hugging Face's SmolLM3, 3B.", []string{"chat"}},
 	"spark2_5":         {"XHToken's Spark-X2.5, 1.7B and 4B.", []string{"chat"}},
+	"llama-nsa":        {"Native Sparse Attention and MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B).", []string{"chat"}},
 	"gpt-oss":          {"OpenAI's open-weight gpt-oss, 20B and 120B.", []string{"chat"}},
 	"granitemoehybrid": {"IBM's Granite 4.0-H: Mamba-2 layers plus attention and experts.", []string{"chat"}},
 	"nemotron_h":       {"NVIDIA's Nemotron-H and Nemotron 3 Nano: a Mamba-2 hybrid.", []string{"chat"}},

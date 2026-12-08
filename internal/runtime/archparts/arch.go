@@ -175,3 +175,12 @@ type LagunaParams struct {
 	// vendor's gate_per_head = (gating == "per-head").
 	GatePerHead bool
 }
+
+// NSAParams describes Native Sparse Attention / MoBA (model_type "llama-nsa").
+// BlockSize is the token span per compressed/selected block, BlockCounts is the top-K selected block budget,
+// and WindowSize is the sliding-window branch width (0 = selection-only MoBA mode; >0 = full 3-branch NSA).
+type NSAParams struct {
+	BlockSize   int
+	BlockCounts int
+	WindowSize  int
+}

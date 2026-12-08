@@ -158,8 +158,14 @@ type Config struct {
 	InterleaveMoeLayerStep int     `json:"interleave_moe_layer_step"`
 	AttnTemperatureTuning  bool    `json:"attn_temperature_tuning"`
 	FloorScale             float64 `json:"floor_scale"`
-	AttnScaleL4            float64 `json:"attn_scale"`
-	AttentionChunkSize     int     `json:"attention_chunk_size"`
+
+	// Native Sparse Attention / MoBA (model_type "llama-nsa": zen-E/NSA-1B, zen-E/MoBA-1B):
+	// block-sparse attention with mean-pooled block compression, top-K block selection, and optional sliding window.
+	BlockSize          int     `json:"block_size,omitempty"`
+	BlockCounts        int     `json:"block_counts,omitempty"`
+	WindowSize         int     `json:"window_size,omitempty"`
+	AttnScaleL4        float64 `json:"attn_scale"`
+	AttentionChunkSize int     `json:"attention_chunk_size"`
 
 	// Granite-4.0-H (GraniteMoeHybrid): the Mamba-2 mixer dims (per-layer kind in
 	// LayerTypes = "mamba" | "attention"), the shared-expert width, and the four

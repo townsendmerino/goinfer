@@ -1,0 +1,20 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/config/config_llama.go",
+    "internal/runtime/families/arch_llama_nsa.go",
+    "internal/runtime/cpuengine/nsa.go"
+  ],
+  "deps_hash": "sha256:05f9aff63dde46b8ff3dd39e02778a4d5a67376a443e41d919a543351b980362",
+  "status": "experimental",
+  "validated_at": null,
+  "date": null,
+  "reference": "fla-org/native-sparse-attention (zen-E/NSA-1B, zen-E/MoBA-1B; unit-tested pending real-checkpoint oracle)",
+  "machine": null,
+  "method": "unit-test",
+  "metrics": null
+}

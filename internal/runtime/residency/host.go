@@ -31,6 +31,8 @@ type Host struct {
 	AllowanceOverride int
 	InPlaceCapOff     bool
 	KVHostBytesOpt    int64
+	KVDiskBytesOpt    int64
+	KVDiskDirOpt      string
 	ReuseFloor        int
 	PrefillTailMin    int
 	Stderr            io.Writer
