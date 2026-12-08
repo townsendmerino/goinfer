@@ -213,12 +213,17 @@ func (r *cudaResident) loadNonGatedKernel() error {
 	if ne != nil {
 		return fmt.Errorf("cuda: JIT nongated_act.ptx: %w", ne)
 	}
-	pl, pe := r.dev.NewComputePipeline(ng, "relu2_quant")
-	if pe != nil {
-		return fmt.Errorf("cuda: non-gated kernel %q: %w", "relu2_quant", pe)
+	var lerr error
+	load := func(dst *Pipeline, m Library, name string) {
+		pl, pe := r.dev.NewComputePipeline(m, name)
+		if pe != nil {
+			lerr = fmt.Errorf("cuda: non-gated kernel %q: %w", name, pe)
+			return
+		}
+		*dst = pl
 	}
-	r.relu2QuantP = pl
-	return nil
+	load(&r.relu2QuantP, ng, "relu2_quant")
+	return lerr
 }
 
 // nonGatedMLP runs a feed-forward-only block: the pre-norm and up GEMV, relu2_quant (squared ReLU and the symmetric int8 quantization the down GEMV reads),
