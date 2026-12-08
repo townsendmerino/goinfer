@@ -47,6 +47,10 @@ type LRU struct {
 	// prompt's length by any other. A session loaded from disk or faulted back from the cold tier has none (0)
 	// before the request that takes it. PickFor reads it.
 	first map[*decoder.Session]int
+
+	// ephemeral marks sessions committed by read-only side requests so capacity evictions drop them ahead of
+	// non-ephemeral conversations and main turns are not tie-blocked by ephemeral forks.
+	ephemeral map[*decoder.Session]bool
 }
 
 // coldSession is a demoted session: its KV lives in a .giw-kv blob on disk and its RAM is freed. Only its token
@@ -93,6 +97,9 @@ func (l *LRU) Busy(s *decoder.Session) bool { return l.busy[s] }
 
 // FirstPrompt returns the recorded first-prompt length for resident session s (0 when unknown).
 func (l *LRU) FirstPrompt(s *decoder.Session) int { return l.first[s] }
+
+// Ephemeral reports whether s currently holds a read-only side request's state.
+func (l *LRU) Ephemeral(s *decoder.Session) bool { return l.ephemeral[s] }
 
 // Dir is the folder this LRU writes its cold blobs to, as EnableTiering set it ("" while tiering is off).
 func (l *LRU) Dir() string { return l.dir }
@@ -172,23 +179,41 @@ func (l *LRU) mark(s *decoder.Session) {
 //
 // With size 0 reuse is disabled: every call gets a throwaway session.
 func (l *LRU) Acquire(prompt []int) *decoder.Session {
+	return l.AcquireScope(prompt, false)
+}
+
+// AcquireScope is Acquire that marks read-only side requests ephemeral: when a spare or ephemeral slot is free, a
+// read-only request leaves active conversations untouched and copies any shareable prefix into the ephemeral slot;
+// subsequent evictions drop idle ephemeral sessions ahead of main conversations.
+func (l *LRU) AcquireScope(prompt []int, readOnly bool) *decoder.Session {
 	if l.size == 0 {
 		return l.newSession()
 	}
+	hasSpare := len(l.order) < l.size || l.hasIdleEphemeral()
 	lists, firsts := make([][]int, len(l.order)), make([]int, len(l.order))
 	for i, s := range l.order {
-		if !l.busy[s] { // a busy session's tokens are being written by its own generation: never read them
-			lists[i], firsts[i] = s.Tokens(), l.first[s]
+		if l.busy[s] { // a busy session's tokens are being written by its own generation: never read them
+			continue
 		}
+		if readOnly {
+			if hasSpare && !l.ephemeral[s] {
+				continue
+			}
+		} else if l.ephemeral[s] {
+			continue
+		}
+		lists[i], firsts[i] = s.Tokens(), l.first[s]
 	}
 	var s *decoder.Session
 	own := false
-	if i := PickFor(lists, firsts, prompt, len(l.order) < l.size); i >= 0 {
+	wasMain := false
+	if i := PickFor(lists, firsts, prompt, hasSpare); i >= 0 {
 		own = scheduler.KeepsFirst(firsts[i], scheduler.CommonPrefix(lists[i], prompt))
+		wasMain = !l.ephemeral[l.order[i]] && own
 		moveToFront(l.order, i)
 		l.mark(l.order[0])
 		s = l.order[0]
-	} else if l.tiering() {
+	} else if !readOnly && l.tiering() {
 		// No resident match. With tiered KV, the continuation may belong to a session
 		// we demoted to disk — fault it back rather than re-prefilling from cold.
 		s = l.faultBack(prompt)
@@ -216,8 +241,25 @@ func (l *LRU) Acquire(prompt []int) *decoder.Session {
 		}
 		l.first[s] = len(prompt)
 	}
+	if readOnly && !wasMain {
+		if l.ephemeral == nil {
+			l.ephemeral = map[*decoder.Session]bool{}
+		}
+		l.ephemeral[s] = true
+	} else if !readOnly {
+		delete(l.ephemeral, s)
+	}
 	l.checkout(s)
 	return s
+}
+
+func (l *LRU) hasIdleEphemeral() bool {
+	for _, s := range l.order {
+		if !l.busy[s] && l.ephemeral[s] {
+			return true
+		}
+	}
+	return false
 }
 
 // donorFor is the idle session that can give prompt the most rows by copy (decoder.Session.SharedHit), and how many: a
@@ -269,11 +311,20 @@ func (l *LRU) Checkin(s *decoder.Session) {
 		l.mark(s)
 	} else {
 		delete(l.first, s)
+		delete(l.ephemeral, s)
 	}
 }
 
-// coldestIdle is the index of the least recently used session no generation holds, or -1 when every one is busy.
-func (l *LRU) coldestIdle() int { return scheduler.ColdestIdle(l.busyFlags()) }
+// coldestIdle is the index of the least recently used session no generation holds, preferring ephemeral side-request
+// sessions before non-ephemeral conversations, or -1 when every one is busy.
+func (l *LRU) coldestIdle() int {
+	for i, s := range slices.Backward(l.order) {
+		if !l.busy[s] && l.ephemeral[s] {
+			return i
+		}
+	}
+	return scheduler.ColdestIdle(l.busyFlags())
+}
 
 // fresh returns an empty session at the front: a new one if there's room, else the evicted-and-reset coldest session
 // (reusing its backing arrays). With tiered KV the coldest is first demoted to disk (so its KV survives, faultable on
@@ -364,6 +415,7 @@ func (l *LRU) tierOut(i int) (*decoder.Session, bool) {
 	l.order = append(l.order[:i], l.order[i+1:]...)
 	delete(l.touched, s)
 	delete(l.first, s)
+	delete(l.ephemeral, s)
 	l.evictColdOverflow()
 	return s, true
 }
@@ -422,6 +474,7 @@ func (l *LRU) makeRoom() {
 	}
 	delete(l.touched, l.order[i]) // couldn't tier: drop the coldest idle session to free the slot
 	delete(l.first, l.order[i])
+	delete(l.ephemeral, l.order[i])
 	l.order = append(l.order[:i], l.order[i+1:]...)
 }
 

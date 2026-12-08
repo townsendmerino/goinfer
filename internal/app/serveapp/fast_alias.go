@@ -1,6 +1,7 @@
 package serveapp
 
 import (
+	"context"
 	"net/http"
 	"strings"
 )
@@ -61,4 +62,32 @@ func (s *server) fastRoute(r *http.Request, model *string) (fast bool) {
 		tr.mu.Unlock()
 	}
 	return true
+}
+
+type kvReadOnlyKey struct{}
+
+func withKVReadOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, kvReadOnlyKey{}, true)
+}
+
+func kvReadOnlyFrom(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	ro, _ := ctx.Value(kvReadOnlyKey{}).(bool)
+	return ro
+}
+
+func kvReadOnlyHeader(r *http.Request) bool {
+	v := strings.TrimSpace(r.Header.Get("X-Goinfer-KV-Read-Only"))
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
+// routeKVReadOnly marks r's context read-only for KV eviction and snapshot admission when the request routed through
+// the fast alias or set X-Goinfer-KV-Read-Only.
+func routeKVReadOnly(r *http.Request, fast bool) *http.Request {
+	if fast || kvReadOnlyHeader(r) {
+		return r.WithContext(withKVReadOnly(r.Context()))
+	}
+	return r
 }

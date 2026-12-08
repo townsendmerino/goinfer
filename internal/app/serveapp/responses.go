@@ -32,9 +32,11 @@ func (s *server) handleResponses(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if s.fastRoute(r, &req.Model) {
+	fast := s.fastRoute(r, &req.Model)
+	if fast {
 		req.ApplyFast()
 	}
+	r = routeKVReadOnly(r, fast)
 	req.Tools = dropUnrunnableTools(w, req.Tools)
 	s.withModel(w, req.Model, func(lm *loadedModel) { s.serveResponsesWith(w, r, req, lm) })
 }

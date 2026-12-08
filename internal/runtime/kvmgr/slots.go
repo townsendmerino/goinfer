@@ -10,11 +10,12 @@ import "slices"
 
 // Slots is the manager's view of a backend with n KV slots.
 type Slots struct {
-	m    *Manager
-	seqs []*Seq
-	uses []uint64
-	pend []pending
-	live []bool
+	m     *Manager
+	seqs  []*Seq
+	uses  []uint64
+	pend  []pending
+	live  []bool
+	ephem []bool
 	// floors is, per slot, the shortest prefix its rows serve (SetFloor).
 	floors []int
 	cur    int
@@ -23,21 +24,31 @@ type Slots struct {
 
 // pending is what Acquired recorded for a slot, for the Commit that ends the same generation.
 type pending struct {
-	ok        bool
-	reuse     int
-	promptLen int
-	sum       uint64      // a fingerprint of the prompt, so a Commit of another prompt does not take these classes
-	prefix    []ClassRun  // the classes of the reused rows, read before the slot was forgotten
-	first     int         // the reused sequence's first prompt length (Seq.first), 0 when none was reused
-	keep      int         // the checkpoint KeepCheckpoint carries to the Commit, 0 for none
-	keepKey   Hash        // its key: the committed sequence must have the same root and tokens through keep
-	keepImgs  []ImageSpan // the image spans that start before keep, which the committed sequence's must equal
+	ok          bool
+	reuse       int
+	promptLen   int
+	sum         uint64      // a fingerprint of the prompt, so a Commit of another prompt does not take these classes
+	prefix      []ClassRun  // the classes of the reused rows, read before the slot was forgotten
+	first       int         // the reused sequence's first prompt length (Seq.first), 0 when none was reused
+	keep        int         // the checkpoint KeepCheckpoint carries to the Commit, 0 for none
+	keepKey     Hash        // its key: the committed sequence must have the same root and tokens through keep
+	keepImgs    []ImageSpan // the image spans that start before keep, which the committed sequence's must equal
+	mainInPlace bool        // the generation continues a non-ephemeral conversation in place
+	ephem       bool        // the committed sequence belongs to a read-only side request
 }
 
 // NewSlots returns the adapter for n slots (at least one).
 func NewSlots(n int) *Slots {
 	n = max(n, 1)
-	return &Slots{m: New(0), seqs: make([]*Seq, n), uses: make([]uint64, n), pend: make([]pending, n), live: make([]bool, n), floors: make([]int, n)}
+	return &Slots{
+		m:      New(0),
+		seqs:   make([]*Seq, n),
+		uses:   make([]uint64, n),
+		pend:   make([]pending, n),
+		live:   make([]bool, n),
+		ephem:  make([]bool, n),
+		floors: make([]int, n),
+	}
 }
 
 // Manager is the block manager under the adapter.
@@ -53,15 +64,15 @@ func (a *Slots) Resize(n int) {
 	if n == len(a.seqs) {
 		return
 	}
-	keep, kept, live, floor := a.seqs[a.cur], a.pend[a.cur], a.live[a.cur], a.floors[a.cur]
+	keep, kept, live, ephem, floor := a.seqs[a.cur], a.pend[a.cur], a.live[a.cur], a.ephem[a.cur], a.floors[a.cur]
 	for i := range a.seqs {
 		if i != a.cur {
 			a.drop(i)
 		}
 	}
 	a.seqs, a.uses, a.pend, a.live, a.cur = make([]*Seq, n), make([]uint64, n), make([]pending, n), make([]bool, n), 0
-	a.floors = make([]int, n)
-	a.seqs[0], a.pend[0], a.live[0], a.floors[0] = keep, kept, live, floor
+	a.ephem, a.floors = make([]bool, n), make([]int, n)
+	a.seqs[0], a.pend[0], a.live[0], a.ephem[0], a.floors[0] = keep, kept, live, ephem, floor
 	if keep != nil {
 		keep.slot = 0
 		for i, id := range keep.table {
@@ -92,6 +103,9 @@ func (a *Slots) Touch(slot int) {
 
 // Use is slot's last-use tick (0: never used).
 func (a *Slots) Use(slot int) uint64 { return a.uses[slot] }
+
+// Ephemeral reports whether slot's sequence was committed by a read-only side request and is evicted ahead of main conversations.
+func (a *Slots) Ephemeral(slot int) bool { return a.ephem[slot] }
 
 // Seq is the sequence slot holds, or nil when it holds nothing known.
 func (a *Slots) Seq(slot int) *Seq { return a.seqs[slot] }
@@ -174,9 +188,33 @@ func (a *Slots) KeepsFirst(slot int, prompt []int) bool {
 // however much it gives up: the rows it discards are its own abandoned history. Only a request that diverges inside the
 // first prompt, such as a new conversation sharing a preamble, is held to PickSlotWithin's rule and allowance.
 func PickSlotFor(scores, lens, firsts []int, uses []uint64, busy []bool, allowance int) int {
-	return pickSlot(scores, lens, uses, busy, allowance, func(i int) bool {
+	return PickSlotEphemeral(scores, lens, firsts, uses, busy, nil, allowance)
+}
+
+// PickSlotEphemeral is PickSlotFor that evicts free ephemeral slots (oldest use first) ahead of non-ephemeral
+// conversation slots when no empty slot is free, and prefers a non-ephemeral continuation over an ephemeral fork.
+func PickSlotEphemeral(scores, lens, firsts []int, uses []uint64, busy, ephemeral []bool, allowance int) int {
+	return pickSlot(scores, lens, uses, busy, ephemeral, allowance, func(i int) bool {
 		return i < len(firsts) && firsts[i] > 0 && scores[i] >= firsts[i]-1
 	})
+}
+
+// PickSpareSlot returns a free empty slot, else the least recently used free ephemeral slot, or -1 when every free slot
+// holds a non-ephemeral conversation.
+func PickSpareSlot(lens []int, uses []uint64, busy, ephemeral []bool) int {
+	free := func(i int) bool { return i >= len(busy) || !busy[i] }
+	for i, l := range lens {
+		if free(i) && l == 0 {
+			return i
+		}
+	}
+	lru := -1
+	for i := range uses {
+		if free(i) && i < len(ephemeral) && ephemeral[i] && (lru < 0 || uses[i] < uses[lru]) {
+			lru = i
+		}
+	}
+	return lru
 }
 
 // RollbackFloor is the least a window group's rollback budget can be: its base compacts in 64-token steps, so it keeps
@@ -192,18 +230,30 @@ const RollbackFloor = 448
 // one. busy (nil: none) marks slots another running generation holds; they are never picked. -1 when every slot is
 // busy.
 func PickSlotWithin(scores, lens []int, uses []uint64, busy []bool, allowance int) int {
-	return pickSlot(scores, lens, uses, busy, allowance, nil)
+	return pickSlot(scores, lens, uses, busy, nil, allowance, nil)
 }
 
 // pickSlot is PickSlotWithin, except that a best-scoring slot for which own (nil: none) is true is taken in place
-// whatever the request gives up of it.
-func pickSlot(scores, lens []int, uses []uint64, busy []bool, allowance int, own func(int) bool) int {
+// whatever the request gives up of it, and free ephemeral slots are evicted ahead of non-ephemeral ones.
+func pickSlot(scores, lens []int, uses []uint64, busy, ephemeral []bool, allowance int, own func(int) bool) int {
 	free := func(i int) bool { return i >= len(busy) || !busy[i] }
-	best := -1
+	isEphem := func(i int) bool { return i < len(ephemeral) && ephemeral[i] }
+	bestMain, bestEphem := -1, -1
 	for i, s := range scores {
-		if free(i) && s > 0 && (best < 0 || s > scores[best]) {
-			best = i
+		if !free(i) || s <= 0 {
+			continue
 		}
+		if isEphem(i) {
+			if bestEphem < 0 || s > scores[bestEphem] {
+				bestEphem = i
+			}
+		} else if bestMain < 0 || s > scores[bestMain] {
+			bestMain = i
+		}
+	}
+	best := bestMain
+	if best < 0 {
+		best = bestEphem
 	}
 	if best >= 0 {
 		keep, cut := scores[best], lens[best]-scores[best]
@@ -211,10 +261,8 @@ func pickSlot(scores, lens []int, uses []uint64, busy []bool, allowance int, own
 			return best
 		}
 	}
-	for i, l := range lens {
-		if free(i) && l == 0 {
-			return i
-		}
+	if spare := PickSpareSlot(lens, uses, busy, ephemeral); spare >= 0 {
+		return spare
 	}
 	lru := -1
 	for i := range uses {
@@ -233,8 +281,19 @@ func (a *Slots) Acquired(slot, reuse int, prompt []int) {
 	if s := a.seqs[slot]; s != nil && reuse > 0 {
 		p.prefix = clipClasses(s.classes, reuse)
 		p.first = s.first
+		p.mainInPlace = !a.ephem[slot] && ((s.first > 0 && reuse >= s.first-1) || (s.ckpt > 0 && reuse >= s.ckpt))
 	}
 	a.pend[slot] = p
+}
+
+// MarkReadOnly records that the generation announced in slot is a read-only side request: unless it continues an
+// existing non-ephemeral conversation in place, its committed sequence is marked ephemeral for eviction ahead of main slots.
+func (a *Slots) MarkReadOnly(slot int) {
+	p := a.pend[slot]
+	if p.ok && !p.mainInPlace {
+		p.ephem = true
+		a.pend[slot] = p
+	}
 }
 
 // KeepCheckpoint records slot's recurrent checkpoint beside what Acquired recorded, for a generation that saves none of its own
@@ -303,6 +362,7 @@ func (a *Slots) SetCheckpoint(slot, c int) {
 
 func (a *Slots) drop(slot int) {
 	a.live[slot] = false
+	a.ephem[slot] = false
 	s := a.seqs[slot]
 	if s == nil {
 		return
@@ -356,4 +416,5 @@ func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 		a.m.unref(s.table[i])
 	}
 	a.seqs[slot] = s
+	a.ephem[slot] = p.ephem
 }
