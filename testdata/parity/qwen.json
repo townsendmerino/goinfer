@@ -13,7 +13,7 @@
   "status": "experimental",
   "validated_at": "64801ef35",
   "date": "2026-12-07",
-  "reference": "PyTorch float64 QWenLMHeadModel reference (tiny random)",
+  "reference": "refforward v0.22.0 f64, anchored to the PyTorch float64 QWenLMHeadModel reference golden (tiny random); the released modeling_qwen.py was read, not run",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

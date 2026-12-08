@@ -13,7 +13,7 @@
   "status": "experimental",
   "validated_at": "f5e6ad813",
   "date": "2026-12-08",
-  "reference": "transformers 5.15.0 float64 (HunYuanDenseV1ForCausalLM, tiny random)",
+  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HunYuanDenseV1ForCausalLM, tiny random)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

@@ -7,6 +7,10 @@ golden stores. It builds nothing and writes nothing: it only proves that a
 committed golden is what transformers computes on the committed fixture.
 
     python3 verify_tiny_goldens.py <goinfer>/decoder/testdata [family ...]
+
+It lists only the families whose goldens still come straight from transformers.
+The thirteen dense families it first covered now take their goldens from
+refforward v0.22.0; their entries are in this file at commit f93563dc0.
 """
 
 import json
@@ -18,19 +22,6 @@ from transformers import AutoModelForCausalLM
 
 # family -> (fixture dir, golden file), all under decoder/testdata.
 PAIRS = {
-    "arcee": ("arcee-tiny", "arcee_tiny_text_golden.json"),
-    "seed_oss": ("seed-oss-tiny", "seed_oss_tiny_text_golden.json"),
-    "ernie4_5": ("ernie4-5-tiny", "ernie4_5_tiny_text_golden.json"),
-    "helium": ("helium-tiny", "helium_tiny_text_golden.json"),
-    "glm4": ("glm4-tiny", "glm4_tiny_text_golden.json"),
-    "glm": ("glm1-tiny", "glm_tiny_text_golden.json"),
-    "stablelm": ("stablelm-tiny", "stablelm_tiny_text_golden.json"),
-    "olmo": ("olmo-tiny", "olmo_tiny_text_golden.json"),
-    "olmo2": ("olmo2-tiny", "olmo2_tiny_text_golden.json"),
-    "exaone4": ("exaone4-tiny", "exaone4_tiny_text_golden.json"),
-    "hunyuan_v1_dense": ("hunyuan-dense-tiny", "hunyuan_v1_dense_tiny_text_golden.json"),
-    "starcoder2": ("starcoder2-tiny", "starcoder2_tiny_text_golden.json"),
-    "gpt_bigcode": ("gpt-bigcode-tiny", "gpt_bigcode_tiny_text_golden.json"),
     "granitemoe": ("granitemoe-tiny", "granitemoe_tiny_text_golden.json"),
     "olmoe": ("olmoe-tiny", "olmoe_tiny_text_golden.json"),
     "dots1": ("dots1-tiny", "dots1_tiny_text_golden.json"),
