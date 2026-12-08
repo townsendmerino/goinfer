@@ -133,6 +133,11 @@ var censusList = []string{
 	"testdata/gpt-bigcode-tiny",
 	// qwen1-tiny: RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up).
 	"testdata/qwen1-tiny",
+	// Wave 4 modern dense families: arcee (non-gated ReLU²), seed_oss (QKV bias), ernie4_5 & helium (pairwise RoPE).
+	"testdata/arcee-tiny",
+	"testdata/seed-oss-tiny",
+	"testdata/ernie4-5-tiny",
+	"testdata/helium-tiny",
 }
 
 // censusExcluded names a committed model fixture the census deliberately does NOT round-trip, with the reason. Every

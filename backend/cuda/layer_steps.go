@@ -47,6 +47,7 @@ var cudaSublayerSteps = []struct {
 	steps    []cudaStep
 }{
 	{[]program.Sublayer{program.SublayerAttention, program.SublayerDenseFFN}, false, attnSteps},
+	{[]program.Sublayer{program.SublayerAttention, program.SublayerNonGatedFFN}, false, attnSteps},                                               // Arcee (attention + non-gated ReLU² MLP)
 	{[]program.Sublayer{program.SublayerAttention, program.SublayerDenseFFN}, true, attnSteps},                                                   // a parallel block
 	{[]program.Sublayer{program.SublayerAttention, program.SublayerDenseFFN, program.SublayerLayerScale}, false, attnSteps},                      // Gemma 4's dense layer
 	{[]program.Sublayer{program.SublayerAttention, program.SublayerDenseFFN, program.SublayerPLE, program.SublayerLayerScale}, false, attnSteps}, // Gemma 4's E-model layer

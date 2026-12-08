@@ -1,0 +1,23 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/modern_dense_wave4_test.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go"
+  ],
+  "deps_hash": "sha256:4278d5f056463db02b9d0edc033c09ab94f1837cda26b342a5804f58db1fab97",
+  "status": "experimental",
+  "validated_at": "f4f5fefc8",
+  "date": "2026-12-07",
+  "reference": "transformers 5.15.0 float64 (Ernie4_5ForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

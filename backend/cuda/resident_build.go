@@ -706,6 +706,10 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 		if e := r.loadMambaKernels(mambaP, needNonGated); e != nil {
 			return e
 		}
+	} else if slices.ContainsFunc(hls, func(h hlayer) bool { return h.ffn && !h.isMoE && h.g.N == 0 && h.u.N > 0 }) {
+		if e := r.loadNonGatedKernel(); e != nil {
+			return e
+		}
 	}
 	if s.inkP != nil {
 		if e := r.loadInkling2Kernels(s.inkP); e != nil {
@@ -875,8 +879,11 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 	} else if !h.isMoE && h.ffn {
 		// A routed layer has no dense FFN to upload: its hostW's are empty, and
 		// Alloc(0) is an error rather than a harmless no-op.
-		L.g, L.u, L.d = r.upW(h.g), r.upW(h.u), r.upW(h.d)
-		L.ffnI = L.g.N
+		if h.g.N > 0 {
+			L.g = r.upW(h.g)
+		}
+		L.u, L.d = r.upW(h.u), r.upW(h.d)
+		L.ffnI = L.u.N
 		if g4OneFFNWidthForTest && l > 0 {
 			L.ffnI = r.layers[0].ffnI
 		}

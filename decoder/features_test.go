@@ -46,6 +46,10 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"glm4":        {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
 	"starcoder2":  {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
 	"granitemoe":  {darch.FeatLogitScale, darch.FeatMoE},
+	"arcee":       {darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2},
+	"seed_oss":    {},
+	"ernie4_5":    {darch.FeatPairwiseRoPE},
+	"helium":      {darch.FeatPairwiseRoPE},
 	"gpt_bigcode": {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
 	"qwen":        {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
@@ -279,7 +283,11 @@ var admissionGolden = map[string][]string{
 	"glm4":          {"cuda", "metal", "webgpu"},
 	"starcoder2":    {"metal"},                   // CUDA lacks non-gated GELU-tanh; webgpu lacks non-gated GELU-tanh/out-bias
 	"granitemoe":    {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
-	"gpt_bigcode":   {"metal"},                   // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
+	"arcee":         {"cuda", "metal", "webgpu"},
+	"seed_oss":      {"cuda", "metal", "webgpu"},
+	"ernie4_5":      {"cuda", "metal", "webgpu"},
+	"helium":        {"cuda", "metal", "webgpu"},
+	"gpt_bigcode":   {"metal"}, // same as gpt2: Metal only (CUDA/webgpu lack learned-pos or non-gated GELU-tanh/out-bias)
 	"qwen":          {"cuda", "metal", "webgpu"},
 	"aion_instruct": {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon

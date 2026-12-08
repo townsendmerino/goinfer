@@ -284,6 +284,14 @@ testdata/granite-dense-tiny int4/windowed
 testdata/granite-dense-tiny int4/windowed+expert-cache
 testdata/granite-dense-tiny int8int8
 testdata/granite-dense-tiny int8int8/g32
+testdata/granitemoe-tiny int4
+testdata/granitemoe-tiny int4/expert-cache
+testdata/granitemoe-tiny int4/kv-i8
+testdata/granitemoe-tiny int4/slots2
+testdata/granitemoe-tiny int4/slots4
+testdata/granitemoe-tiny int4/ssm
+testdata/granitemoe-tiny int4/windowed
+testdata/granitemoe-tiny int4/windowed+expert-cache
 testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf f32
 testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf int4
 testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf int4/expert-cache

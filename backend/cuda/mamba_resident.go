@@ -157,11 +157,9 @@ func (r *cudaResident) loadMambaKernels(p *mambaParams, needNonGated bool) error
 	load(&r.mbSSMP, mod, "mamba_ssm")
 	load(&r.mbGNormP, mod, "mamba_gnorm")
 	if needNonGated {
-		ng, ne := r.dev.CompileLibrary(nongatedActPTX)
-		if ne != nil {
-			return fmt.Errorf("cuda: JIT nongated_act.ptx: %w", ne)
+		if err := r.loadNonGatedKernel(); err != nil {
+			return err
 		}
-		load(&r.relu2QuantP, ng, "relu2_quant")
 	}
 	if lerr != nil {
 		return lerr
@@ -206,11 +204,32 @@ func (r *cudaResident) mambaMixer(Ly *cudaLayer) error {
 	return r.doG(Ly.mbOut, r.mbGq, r.mbGSc, nullBias, r.x, 1)
 }
 
+// loadNonGatedKernel compiles nongated_act.ptx and binds relu2_quant for non-gated ReLU² FFN layers.
+func (r *cudaResident) loadNonGatedKernel() error {
+	if r.relu2QuantP != (Pipeline{}) {
+		return nil
+	}
+	ng, ne := r.dev.CompileLibrary(nongatedActPTX)
+	if ne != nil {
+		return fmt.Errorf("cuda: JIT nongated_act.ptx: %w", ne)
+	}
+	pl, pe := r.dev.NewComputePipeline(ng, "relu2_quant")
+	if pe != nil {
+		return fmt.Errorf("cuda: non-gated kernel %q: %w", "relu2_quant", pe)
+	}
+	r.relu2QuantP = pl
+	return nil
+}
+
 // nonGatedMLP runs a feed-forward-only block: the pre-norm and up GEMV, relu2_quant (squared ReLU and the symmetric int8 quantization the down GEMV reads),
 // and the down GEMV accumulating into x.
 func (r *cudaResident) nonGatedMLP(Ly *cudaLayer) error {
+	return r.nonGatedMLPOf(Ly, Ly.preNorm, r.x)
+}
+
+func (r *cudaResident) nonGatedMLPOf(Ly *cudaLayer, normW, x Buffer) error {
 	nullBias := ArgNull()
-	if e := r.rms(r.x, Ly.preNorm, r.aq, r.aSc); e != nil {
+	if e := r.rms(x, normW, r.aq, r.aSc); e != nil {
 		return e
 	}
 	if e := r.doG(Ly.u, r.aq, r.aSc, nullBias, r.uO, 0); e != nil {
@@ -220,7 +239,7 @@ func (r *cudaResident) nonGatedMLP(Ly *cudaLayer) error {
 		Arg(r.uO), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(Ly.ffnI)), Arg(r.dq), Arg(r.dSc), Arg(r.dScr)); e != nil {
 		return e
 	}
-	return r.doG(Ly.d, r.dq, r.dSc, nullBias, r.x, 1)
+	return r.doG(Ly.d, r.dq, r.dSc, nullBias, x, 1)
 }
 
 // resetMambaState zeroes every Mamba layer's conv window and SSM state, which a fresh sequence must not inherit. No-op without Mamba layers.

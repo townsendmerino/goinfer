@@ -368,6 +368,8 @@ func (r *cudaResident) segBFFN(Ly *cudaLayer, l int, x Buffer) error {
 		return r.gemma4MoeMLPPre(Ly, l, x)
 	case program.SublayerMoE:
 		return r.moeMLPPre(Ly, x)
+	case program.SublayerNonGatedFFN:
+		return r.nonGatedMLPOf(Ly, Ly.postNorm, x)
 	}
 	rawIn := fw.InputMode == program.FFNInRaw
 	// This layer's own FFN width: Gemma 4 E-models mix 6144 and 12288, and the

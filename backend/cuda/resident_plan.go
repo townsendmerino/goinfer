@@ -236,11 +236,13 @@ func (s *buildState) planLayerProjs(l int, hl *hlayer, lw *darch.LayerWeights, g
 	} else if !hl.isMoE && hl.ffn && hl.mixer != decoder.MixerNone {
 		// A routed layer carries no dense FFN — GateProj/UpProj/DownProj are empty, and
 		// packing them would fail on a zero shape rather than mean anything.
-		proj = append(proj,
-			struct {
+		if lw.GateProj.Rows() > 0 {
+			proj = append(proj, struct {
 				dst *hostW
 				src *linalg.WeightMat
-			}{&hl.g, &lw.GateProj},
+			}{&hl.g, &lw.GateProj})
+		}
+		proj = append(proj,
 			struct {
 				dst *hostW
 				src *linalg.WeightMat

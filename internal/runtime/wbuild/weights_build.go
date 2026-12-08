@@ -327,9 +327,11 @@ func (b *stBuild) loadLayer(i int) error {
 		}
 		return nil
 	}
-	// Gated MLP (GeGLU / SwiGLU — same weights, activation differs).
-	if l.GateProj, err = loadProj(tn(i, s.GateProj), cfg.IntermediateDim, hd, true); err != nil {
-		return err
+	// Dense MLP (gated GeGLU/SwiGLU, or non-gated ReLU²/GELU when arch.NonGatedMLP is set).
+	if !arch.NonGatedMLP {
+		if l.GateProj, err = loadProj(tn(i, s.GateProj), cfg.IntermediateDim, hd, true); err != nil {
+			return err
+		}
 	}
 	if l.UpProj, err = loadProj(tn(i, s.UpProj), cfg.IntermediateDim, hd, true); err != nil {
 		return err
