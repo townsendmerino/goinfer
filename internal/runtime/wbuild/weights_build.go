@@ -146,20 +146,8 @@ func (b *stBuild) loadLayer(i int) error {
 		// than a silently mis-shaped gate. See applyGateRow for why the checkpoint,
 		// not config.gating, is authoritative here.
 		if s.GProj != "" {
-			perHead, perElem := arch.HeadsAt(i), lqDim
-			rows := perHead
-			if arch.Laguna != nil && !arch.Laguna.GatePerHead {
-				rows = perElem
-			}
-			if l.GProj, err = loadProj(tn(i, s.GProj), rows, hd, false); err != nil {
-				if rows == perHead {
-					rows = perElem
-				} else {
-					rows = perHead
-				}
-				if l.GProj, err = loadProj(tn(i, s.GProj), rows, hd, false); err != nil {
-					return fmt.Errorf("decoder(laguna): layer %d g_proj is neither per-head [%d,%d] nor per-element [%d,%d]: %w", i, perHead, hd, perElem, hd, err)
-				}
+			if l.GProj, err = b.loadGProj(i, lqDim); err != nil {
+				return err
 			}
 		}
 		// Projection bias (Qwen2 q/k/v; o_proj stays biasless). Gated on QKVBias so
@@ -423,4 +411,35 @@ func (b *stBuild) finish() (*darch.Weights, error) {
 		}
 	}
 	return finishLayers(w, arch, loadLayer, sink, id, b.abort)
+}
+
+func (b *stBuild) loadGProj(i, lqDim int) (linalg.WeightMat, error) {
+	name := b.tn(i, b.s.GProj)
+	if b.arch.NSA != nil {
+		rows := b.arch.HeadsAt(i) * 3
+		m, err := b.loadProj(name, rows, b.hd, false)
+		if err != nil {
+			return linalg.WeightMat{}, fmt.Errorf("decoder(llama-nsa): layer %d g_proj [%d,%d]: %w", i, rows, b.hd, err)
+		}
+		return m, nil
+	}
+	perHead, perElem := b.arch.HeadsAt(i), lqDim
+	rows := perHead
+	if b.arch.Laguna != nil && !b.arch.Laguna.GatePerHead {
+		rows = perElem
+	}
+	m, err := b.loadProj(name, rows, b.hd, false)
+	if err == nil {
+		return m, nil
+	}
+	if rows == perHead {
+		rows = perElem
+	} else {
+		rows = perHead
+	}
+	m, err = b.loadProj(name, rows, b.hd, false)
+	if err != nil {
+		return linalg.WeightMat{}, fmt.Errorf("decoder(laguna): layer %d g_proj is neither per-head [%d,%d] nor per-element [%d,%d]: %w", i, perHead, b.hd, perElem, b.hd, err)
+	}
+	return m, nil
 }

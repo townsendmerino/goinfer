@@ -192,6 +192,9 @@ type Architecture struct {
 	Inkling2 *archparts.Inkling2Params
 	// Inkling2Head is the model-level tensors the forward reads besides the embedding, the final norm and the head.
 	Inkling2Head *archparts.Inkling2HeadWeights
+	// NSA, when non-nil, enables Native Sparse Attention / MoBA (model_type "llama-nsa"): mean-pooled block compression,
+	// top-K block selection, optional sliding-window branch, and 3-way sigmoid gating via self_attn.g_proj.
+	NSA *archparts.NSAParams
 	// Qwen4, when non-nil, marks a Qwen4-MoE decoder (qwen4_moe / qwen4_moe_text): 4-stream gated residual
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params

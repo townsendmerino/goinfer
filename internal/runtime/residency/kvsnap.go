@@ -4,6 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -39,6 +42,34 @@ func (h *Host) KVSnapshotsSupported() bool { return h.Snapshotter() != nil }
 
 // KVHostBytes returns the host memory budget for prefix snapshots this model was loaded with (Options.KVHostBytes), 0 when off.
 func (h *Host) KVHostBytes() int64 { return (*h.KVSnaps).Budget() }
+
+// ConfigureDisk enables local SSD spillover on KVSnaps when KVDiskBytesOpt > 0 and Resident implements resident.KVSnapshotSpiller.
+func (h *Host) ConfigureDisk() {
+	if h == nil || h.KVSnaps == nil || *h.KVSnaps == nil || h.KVDiskBytesOpt <= 0 || h.ShareOff || h.Resident == nil {
+		return
+	}
+	sp, ok := h.Resident.(resident.KVSnapshotSpiller)
+	if !ok {
+		return
+	}
+	dir := h.KVDiskDirOpt
+	if dir == "" {
+		dir = filepath.Join(os.TempDir(), "goinfer-kvsnap")
+	}
+	if err := (*h.KVSnaps).ConfigureDisk(dir, h.KVDiskBytesOpt, snapshotCodecAdapter{sp}); err != nil {
+		fmt.Fprintf(h.stderr(), "[kvsnap] disk spill disabled: %v\n", err)
+	}
+}
+
+type snapshotCodecAdapter struct{ sp resident.KVSnapshotSpiller }
+
+func (c snapshotCodecAdapter) Marshal(snap resident.KVSnapshot, w io.Writer) error {
+	return c.sp.MarshalKVSnapshot(snap, w)
+}
+
+func (c snapshotCodecAdapter) Unmarshal(r io.Reader) (resident.KVSnapshot, error) {
+	return c.sp.UnmarshalKVSnapshot(r)
+}
 
 // Snapshotter is the resident's snapshot capability, nil when snapshots are off for this model or the resident has none.
 func (h *Host) Snapshotter() resident.KVSubsystem {

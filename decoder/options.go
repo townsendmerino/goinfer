@@ -194,6 +194,13 @@ type Options struct {
 	// nothing is held while no snapshot is. Pinned memory is allocated when a snapshot is taken and freed when it is dropped.
 	// serve sets it from -kv-host-bytes.
 	KVHostBytes int64
+	// KVDiskBytes is the local SSD spillover budget in bytes for prefix snapshots evicted from KVHostBytes.
+	// 0 turns disk spillover off. When positive and the resident implements KVSnapshotSpiller, evicted host
+	// snapshots are written to KVDiskDir and promoted back into host memory on a later prefix hit.
+	KVDiskBytes int64 `json:",omitempty"`
+	// KVDiskDir is the directory for spilled prefix snapshot files when KVDiskBytes > 0.
+	// Empty uses a subdirectory under os.TempDir.
+	KVDiskDir string `json:",omitempty"`
 	// KVDemote keeps a released idle conversation's rows in host memory under the KVHostBytes budget, for a resident that implements
 	// KVDemoterAvailable, and brings them back when it returns (docs/measurements/kv7-demote-2026-11/README.md). The copy waits on the
 	// request taking the blocks, so it is off until a timed reading says otherwise. serve sets it when -kv-host-bytes names a budget. KVShareOff
