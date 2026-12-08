@@ -120,4 +120,14 @@ func TestKVDiskBytes_parseAndValidate(t *testing.T) {
 	if err := (&config{kvDiskBytesFlag: "bad"}).validate(); err == nil || !strings.Contains(err.Error(), "kv-disk-bytes") {
 		t.Errorf("validate accepted a bad -kv-disk-bytes: %v", err)
 	}
+	on := config{kvHostBytes: 4 << 30, kvHostBytesHow: "-kv-host-bytes 4G", kvDiskBytes: 16 << 30, kvDiskDir: "/nvme/kv"}
+	var gotLine string
+	for _, l := range modelBannerFrom(bannerFacts{Resident: true, Snapshots: true}, on) {
+		if strings.HasPrefix(l, "prefix snapshot disk spillover:") {
+			gotLine = l
+		}
+	}
+	if !strings.Contains(gotLine, "budget 16.00 GiB") || !strings.Contains(gotLine, "/nvme/kv") {
+		t.Errorf("disk spillover banner line = %q, want budget 16.00 GiB and /nvme/kv", gotLine)
+	}
 }
