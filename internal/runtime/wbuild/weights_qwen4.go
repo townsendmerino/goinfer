@@ -221,10 +221,17 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 		return p, nil
 	}
 
-	// Sharded n-gram embedding (split_ngram_parts): collect ngram_embedding_parts.0..last in order.
+	// Sharded n-gram embedding: row blocks 0..last in order, under one of qwen4NgramShardNames' spellings.
+	spell := qwen4NgramShardNames[0]
+	for _, s := range qwen4NgramShardNames {
+		if have[fmt.Sprintf(s, prefix, 0)] {
+			spell = s
+			break
+		}
+	}
 	var rowStart int64
 	for part := 0; ; part++ {
-		name := fmt.Sprintf("%sple_embedding.ngram_embedding_parts.%d.weight", prefix, part)
+		name := fmt.Sprintf(spell, prefix, part)
 		if !have[name] {
 			break
 		}
@@ -241,8 +248,25 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 		rowStart += int64(t.Shape[0])
 	}
 	if len(p.DiskShards) == 0 {
-		return nil, fmt.Errorf("decoder(qwen4_moe): missing %s (or sharded ngram_embedding_parts.*)", monoName)
+		return nil, fmt.Errorf("decoder(qwen4_moe): missing %s (or sharded ngram_embedding_parts.<k> / ngram_embedding.shard_<k>)", monoName)
+	}
+	// A shard lost from the middle ends the walk early; refuse a table shorter than the rows the hash heads index.
+	var need int64
+	for h := range min(len(p.HeadOffsets), len(p.HeadVocabSizes)) {
+		need = max(need, p.HeadOffsets[h]+p.HeadVocabSizes[h])
+	}
+	if rowStart < need {
+		return nil, fmt.Errorf("decoder(qwen4_moe): sharded n-gram table under %sple_embedding has %d rows in %d contiguous shards, the hash heads index %d",
+			prefix, rowStart, len(p.DiskShards), need)
 	}
 	p.NgramRows = int(rowStart)
 	return p, nil
+}
+
+// qwen4NgramShardNames are the spellings of a sharded PLE n-gram table's row blocks, as fmt patterns over the PLE prefix and the
+// block index: the ngram_embedding_parts ModuleList (split_ngram_parts) and the ngram_embedding.shard_<k> layout the released
+// checkpoints use. One checkpoint uses one spelling.
+var qwen4NgramShardNames = []string{
+	"%sple_embedding.ngram_embedding_parts.%d.weight",
+	"%sple_embedding.ngram_embedding.shard_%d.weight",
 }
