@@ -93,3 +93,41 @@ func TestKVDemoteAsked(t *testing.T) {
 		}
 	}
 }
+
+func TestKVDiskBytes_parseAndValidate(t *testing.T) {
+	for _, tc := range []struct {
+		in  string
+		n   int64
+		bad bool
+	}{
+		{"", 0, false},
+		{"0", 0, false},
+		{"4096", 4096, false},
+		{"64K", 64 << 10, false},
+		{"512MiB", 512 << 20, false},
+		{"16G", 16 << 30, false},
+		{"1T", 1 << 40, false},
+		{"auto", 0, true},
+		{"-1", 0, true},
+		{"1.5G", 0, true},
+		{"junk", 0, true},
+	} {
+		got, err := parseKVDiskBytes(tc.in)
+		if (err != nil) != tc.bad || (err == nil && got != tc.n) {
+			t.Errorf("parseKVDiskBytes(%q) = %d, %v; want %d, bad=%v", tc.in, got, err, tc.n, tc.bad)
+		}
+	}
+	if err := (&config{kvDiskBytesFlag: "bad"}).validate(); err == nil || !strings.Contains(err.Error(), "kv-disk-bytes") {
+		t.Errorf("validate accepted a bad -kv-disk-bytes: %v", err)
+	}
+	on := config{kvHostBytes: 4 << 30, kvHostBytesHow: "-kv-host-bytes 4G", kvDiskBytes: 16 << 30, kvDiskDir: "/nvme/kv"}
+	var gotLine string
+	for _, l := range modelBannerFrom(bannerFacts{Resident: true, Snapshots: true}, on) {
+		if strings.HasPrefix(l, "prefix snapshot disk spillover:") {
+			gotLine = l
+		}
+	}
+	if !strings.Contains(gotLine, "budget 16.00 GiB") || !strings.Contains(gotLine, "/nvme/kv") {
+		t.Errorf("disk spillover banner line = %q, want budget 16.00 GiB and /nvme/kv", gotLine)
+	}
+}

@@ -65,6 +65,8 @@ type Config struct {
 	KVHostBytes    int64
 	KVHostBytesHow string
 	KVDemote       bool
+	KVDiskBytes    int64
+	KVDiskDir      string
 	MaxConcurrent  int
 	PrefillChunk   int
 	CPUBatch       int
@@ -196,6 +198,13 @@ func ModelLines(f Facts, cfg Config) []string {
 				"(taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)", mem.GiB(cfg.KVHostBytes), cfg.KVHostBytesHow))
 			if cfg.KVDemote {
 				out = append(out, "released conversations: kept in that budget where the backend can, and brought back when they return")
+			}
+			if cfg.KVDiskBytes > 0 {
+				dir := cfg.KVDiskDir
+				if dir == "" {
+					dir = "temp dir"
+				}
+				out = append(out, fmt.Sprintf("prefix snapshot disk spillover: budget %s (%s); evicted host snapshots spill to disk and promote back on a prefix hit", mem.GiB(cfg.KVDiskBytes), dir))
 			}
 		}
 	}

@@ -62,3 +62,31 @@ func kvDemoteAsked(flag string) bool {
 	n, auto, err := parseKVHostBytes(flag)
 	return err == nil && !auto && n > 0
 }
+
+// parseKVDiskBytes reads -kv-disk-bytes: "" or "0" for off, else a byte count with an optional K, M, G or T
+// suffix (powers of 1024, an optional trailing "iB" or "B" accepted).
+func parseKVDiskBytes(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "0" {
+		return 0, nil
+	}
+	t := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(s), "b"), "i")
+	mult := int64(1)
+	if t != "" {
+		switch t[len(t)-1] {
+		case 'k':
+			mult, t = 1<<10, t[:len(t)-1]
+		case 'm':
+			mult, t = 1<<20, t[:len(t)-1]
+		case 'g':
+			mult, t = 1<<30, t[:len(t)-1]
+		case 't':
+			mult, t = 1<<40, t[:len(t)-1]
+		}
+	}
+	v, perr := strconv.ParseInt(t, 10, 64)
+	if perr != nil || v < 0 || (mult > 1 && v > (1<<62)/mult) {
+		return 0, fmt.Errorf("-kv-disk-bytes wants 0 or a byte count with an optional K, M, G or T (got %q)", s)
+	}
+	return v * mult, nil
+}

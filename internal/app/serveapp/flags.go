@@ -139,7 +139,7 @@ func (s *modelSpec) options(cfg *config) decoder.Options {
 	ov := loadflags.Overrides{Quant: s.quant, LoRA: s.lora, KV: s.kvPrec, KVQuant: s.kvQuant, Stream: s.stream,
 		WeightCacheGB: s.weightCache, EmbedInt4: s.embedInt4, Ctx: s.ctxSize, Serve: &loadflags.ServeLoad{
 			KVQuant: cfg.kvQuant, KVSessions: cfg.kvSessions, KVSessionsSet: cfg.kvSessionsSet, PrefillChunk: cfg.prefillChunk,
-			KVShareOff: cfg.kvShareOff, KVHostBytes: cfg.kvHostBytes, KVDemote: cfg.kvDemote, CPUBatch: cfg.cpuBatch}}
+			KVShareOff: cfg.kvShareOff, KVHostBytes: cfg.kvHostBytes, KVDemote: cfg.kvDemote, KVDiskBytes: cfg.kvDiskBytes, KVDiskDir: cfg.kvDiskDir, CPUBatch: cfg.cpuBatch}}
 	if s.head != nil || isClefDir(s.path) { // a decision head (JEV or Clef) loads at the decision models' default unless a quant was chosen
 		q := decide.HeadQuant(s.explicitQuant(cfg), s.quant != nil || cfg.load.QuantSet)
 		ov.Quant = &q
@@ -231,6 +231,9 @@ type config struct {
 	kvHostBytes       int64         // the resolved budget for prefix snapshots (0: off); a config built without the flag keeps none
 	kvHostBytesHow    string        // how it was reached, for the startup line
 	kvDemote          bool          // the flag names a budget, not auto: released conversations' rows wait in it too
+	kvDiskBytesFlag   string        // -kv-disk-bytes: 0 (off) or a byte count for local SSD spillover
+	kvDiskBytes       int64         // resolved SSD spillover budget (0: off)
+	kvDiskDir         string        // -kv-disk-dir: directory for spilled host KV snapshots ("" = temp dir)
 	jobDir            string        // -job-dir: optional dir for the job journal (one JSONL line per state transition); "" = in-memory job tracking only, no durability
 	maxInflight       int           // -max-inflight: global cap on concurrent inference handlers (bounds pre-queue work; 0 = unbounded)
 	maxBodyBytes      int64         // -max-body-bytes: request-body cap (0 = derive from the model's context window)
@@ -383,6 +386,8 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 		return nil
 	})
 	fs.StringVar(&cfg.kvHostBytesFlag, "kv-host-bytes", "auto", "host memory the server may hold as prefix snapshots on a GPU-resident model: after a cold first prefill of a long prompt, the prompt's KV is copied to host memory, and a later request that starts with the same ids restores it instead of prefilling it. auto (the default) is a tenth of the machine's RAM, at most 8 GiB; 0 turns it off; or a byte count with an optional K, M or G. Memory is held only while a snapshot is, so an idle server holds none. A budget named here (not auto) also keeps a released idle conversation's rows in host memory on CUDA, and they come back when it returns; that is experimental, and a slot holding a wrapped upload is not kept. -kv-share off turns snapshots off too")
+	fs.StringVar(&cfg.kvDiskBytesFlag, "kv-disk-bytes", "0", "local disk byte budget for spilling evicted host KV prefix snapshots on a GPU-resident model (CUDA and Metal): 0 (the default) turns spillover off; or a byte count with an optional K, M, G or T. When host RAM fills under -kv-host-bytes, evicted snapshots spill to disk and promote back on a prefix hit")
+	fs.StringVar(&cfg.kvDiskDir, "kv-disk-dir", "", "directory for spilled host KV prefix snapshots when -kv-disk-bytes > 0 (default: a temporary goinfer-kvsnap directory)")
 	fs.StringVar(&cfg.kvShare, "kv-share", "on", "on|off: whether a conversation may reuse KV rows another conversation computed, such as a shared system prompt, on a GPU-resident model (on: a new conversation copies the shared rows instead of prefilling them; off: a request reuses only its own conversation's rows). Sharing makes time to first token reveal something about what another client sent, so it is off whatever this says when the server answers the network without -api-key (an -allowed-hosts name on a loopback bind)")
 	fs.IntVar(&cfg.prefillChunk, "prefill-chunk", 512, "on a GPU-resident model running several generations at once, prefill a long prompt that arrives while others are decoding in chunks of this many tokens, one decode step between chunks, instead of stalling them for the whole prompt (replies are unchanged: Metal's prefill is chunk-invariant; 512 keeps the other decoders' longest stall well below a whole prompt's); 0 = off")
 	fs.IntVar(&cfg.maxInflight, "max-inflight", 128, "global cap on concurrent inference requests, bounding the pre-queue stage (JSON+image decode, tokenization, template render, vision Forward) that runs before the per-model queue; a full cap returns 503 Retry-After (0 = unbounded)")
@@ -410,6 +415,9 @@ func (cfg *config) validate() error {
 		return fmt.Errorf("-kv-share must be on or off (got %q)", cfg.kvShare)
 	}
 	if _, _, err := parseKVHostBytes(cfg.kvHostBytesFlag); err != nil {
+		return err
+	}
+	if _, err := parseKVDiskBytes(cfg.kvDiskBytesFlag); err != nil {
 		return err
 	}
 	if cfg.spec != "" && cfg.spec != "ngram" {
