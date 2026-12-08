@@ -84,7 +84,9 @@ var censusFixtures = []string{
 	"testdata/aion-instruct-tiny",
 	"testdata/exaone4-tiny",
 	"testdata/glm4-tiny",
+	"testdata/gpt-bigcode-tiny",
 	"testdata/gptoss_tiny.gguf",
+	"testdata/granitemoe-tiny",
 	"testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf",
 	"testdata/internlm2-tiny",
 	"testdata/internlm3-tiny",
@@ -94,11 +96,13 @@ var censusFixtures = []string{
 	"testdata/lfm3-tiny",
 	"testdata/olmicro-tiny",
 	"testdata/olmo2-tiny",
+	"testdata/qwen1-tiny",
 	"testdata/qwen3_5-tiny",
 	"testdata/qwen3_5-tiny-normw",
 	"testdata/qwen3_5_moe-tiny",
 	"testdata/qwen4-moe-tiny",
 	"testdata/spark2-5-tiny",
+	"testdata/starcoder2-tiny",
 }
 
 // censusFixtureRoots are the directories, from this package, that hold the census's fixtures.

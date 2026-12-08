@@ -605,6 +605,42 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		q4.applyDefaults(c.HiddenDim)
 		c.Qwen4 = q4
 	}
+	switch c.ModelType {
+	case "starcoder2":
+		var extra struct {
+			NormEpsilon float64 `json:"norm_epsilon"`
+			UseBias     *bool   `json:"use_bias"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		if c.LayerNormEpsilon == 0 && extra.NormEpsilon > 0 {
+			c.LayerNormEpsilon = extra.NormEpsilon
+		}
+		if extra.UseBias == nil || *extra.UseBias {
+			c.AttentionBias = true
+		}
+	case "gpt_bigcode":
+		var extra struct {
+			MultiQuery *bool `json:"multi_query"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		if extra.MultiQuery == nil || *extra.MultiQuery {
+			c.NumKVHeads = 1
+		} else if c.NHead > 0 {
+			c.NumKVHeads = c.NHead
+		}
+	case "qwen":
+		var extra struct {
+			RotaryEmbBase float64 `json:"rotary_emb_base"`
+			SeqLength     int     `json:"seq_length"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		if c.RoPEGlobalBase == 0 && extra.RotaryEmbBase > 0 {
+			c.RoPEGlobalBase = extra.RotaryEmbBase
+		}
+		if c.MaxPositions == 0 && extra.SeqLength > 0 {
+			c.MaxPositions = extra.SeqLength
+		}
+	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
 	return &c, nil
 }

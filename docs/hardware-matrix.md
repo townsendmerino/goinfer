@@ -28,6 +28,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Gemma 4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite 4.2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
+| Granite-MoE | ✅ | CPU | CPU | CPU |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
@@ -47,6 +48,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Olmo 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo Hybrid | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Phi-3 / Phi-4 | ✅ | CPU | CPU | CPU |
+| Qwen 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2 / Qwen2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2.5-VL | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -61,6 +63,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen4-MoE | ✅ | CPU | CPU | CPU |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | CPU | CPU | CPU |
+| StarCoder / GPTBigCode | ✅ | CPU | CPU | ✅ resident |
+| StarCoder2 | ✅ | CPU | CPU | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | gpt-oss | ✅ | ✅ resident | ✅ resident | ✅ resident |
 
@@ -115,6 +119,9 @@ admission runs.
 | Granite-4.0-H | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Granite-4.0-H | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): cuda does not implement a residual scale (0.22) |
 | Granite-4.0-H | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): metal does not implement a residual scale (0.22) |
+| Granite-MoE | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
+| Granite-MoE | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 5 (residual): cuda does not implement a residual scale (0.22) |
+| Granite-MoE | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 5 (residual): metal does not implement a residual scale (0.22) |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | Kimi K2 | Metal | router capacity: 384 experts, the kernel routes 256 |
 | LFM2.5 | WebGPU | missing: `short-conv` |
@@ -135,6 +142,10 @@ admission runs.
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
 | Spark-X2.5 | CUDA, Metal | runner shape: local and global RoPE tables differ in length |
+| StarCoder / GPTBigCode | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
+| StarCoder / GPTBigCode | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
+| StarCoder2 | WebGPU | missing: `non-gated-gelu-tanh` |
+| StarCoder2 | CUDA | layer 0: operation 7 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

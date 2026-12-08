@@ -111,6 +111,24 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		}
 		return buildGPT2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, &h) // Conv1D layout + fused QKV need a dedicated path
 	}
+	if arch.Name == "gpt_bigcode" {
+		if lora != nil {
+			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the gpt_bigcode (fused-QKV) layout")
+		}
+		return buildGPTBigCodeWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h)
+	}
+	if arch.Name == "starcoder2" {
+		if lora != nil {
+			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the starcoder2 layout")
+		}
+		return buildStarcoder2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h)
+	}
+	if arch.Name == "qwen" {
+		if lora != nil {
+			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the qwen (fused-QKV) layout")
+		}
+		return buildQwen1Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h)
+	}
 	if arch.Granite != nil {
 		if lora != nil {
 			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the granitemoehybrid (Mamba-2 + fused-MoE) layout")

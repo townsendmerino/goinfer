@@ -1,7 +1,7 @@
 {
-  "snapshot": "docs/measurements/ollama-coverage-2026-12-07.md",
+  "snapshot": "docs/measurements/ollama-coverage-2026-12-07b.md",
   "read": "2026-12-07",
-  "headline": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 95.1% of the pulls as Ollama ships them; 0.0% run as text only.",
+  "headline": "Of the 60 most-pulled models in Ollama's library on 2026-12-07, goinfer runs the families behind 96.8% of the pulls as Ollama ships them; 0.0% run as text only.",
   "rows": [
     {
       "rank": 1,
@@ -334,10 +334,12 @@
       "tag": "qwen",
       "pulls_m": 8.5,
       "ollama_caps": [],
-      "families": [],
-      "note": "Qwen 1",
+      "families": [
+        "qwen"
+      ],
+      "note": "Qwen 1; safetensors only",
       "unverified": false,
-      "needs": "qwen"
+      "needs": ""
     },
     {
       "rank": 25,
@@ -647,10 +649,12 @@
       "tag": "starcoder2",
       "pulls_m": 3.1,
       "ollama_caps": [],
-      "families": [],
-      "note": "",
+      "families": [
+        "starcoder2"
+      ],
+      "note": "safetensors only",
       "unverified": false,
-      "needs": "starcoder2"
+      "needs": ""
     },
     {
       "rank": 49,
@@ -659,10 +663,12 @@
       "ollama_caps": [
         "tools"
       ],
-      "families": [],
-      "note": "granitemoe; goinfer has granite and granitemoehybrid",
+      "families": [
+        "granitemoe"
+      ],
+      "note": "safetensors only",
       "unverified": false,
-      "needs": "granitemoe"
+      "needs": ""
     },
     {
       "rank": 50,
@@ -804,10 +810,12 @@
       "tag": "sqlcoder",
       "pulls_m": 2.5,
       "ollama_caps": [],
-      "families": [],
-      "note": "StarCoder (gpt_bigcode)",
+      "families": [
+        "gpt_bigcode"
+      ],
+      "note": "StarCoder (gpt_bigcode); safetensors only",
       "unverified": false,
-      "needs": "gpt_bigcode"
+      "needs": ""
     }
   ]
 }

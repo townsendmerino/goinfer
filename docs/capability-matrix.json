@@ -972,6 +972,30 @@
     }
   },
   {
+    "name": "qwen",
+    "model_types": [
+      "qwen"
+    ],
+    "display_name": "Qwen 1",
+    "description": "Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)",
+    "summary": "Alibaba's Qwen 1 dense models, 1.8B through 72B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "qwen2",
     "model_types": [
       "qwen2"
@@ -1242,6 +1266,54 @@
     "parity": "full-oracle 100.0%/1.00000"
   },
   {
+    "name": "gpt_bigcode",
+    "model_types": [
+      "gpt_bigcode"
+    ],
+    "display_name": "StarCoder / GPTBigCode",
+    "description": "BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP",
+    "summary": "BigCode's StarCoder 1, SantaCoder, and SQLCoder.",
+    "tasks": [
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "learned/none",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "GELU-tanh (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "starcoder2",
+    "model_types": [
+      "starcoder2"
+    ],
+    "display_name": "StarCoder2",
+    "description": "BigCode StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP",
+    "summary": "BigCode's StarCoder2 code models, 3B through 15B.",
+    "tasks": [
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "GELU-tanh (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "voxtral",
     "model_types": [
       "voxtral"
@@ -1336,6 +1408,30 @@
       "needs": "~8 GB resident at --quant int4; see docs/quantization.md on MoE and low-bit. Tokenizer: pre=\"dbrx\", measured cl100k-shaped (tokenizer/gguf.go) — no PreTokenizerDecline",
       "tools": "not yet measured"
     }
+  },
+  {
+    "name": "granitemoe",
+    "model_types": [
+      "granitemoe"
+    ],
+    "display_name": "Granite-MoE",
+    "description": "IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)",
+    "summary": "IBM's Granite 3.0 and 3.1 mixture-of-experts, 1B and 3B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "state-space hybrid (Mamba-2)",
+    "moe": "sparse, no-shared",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "nemotron_h",

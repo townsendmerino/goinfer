@@ -1,0 +1,24 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/ollama_text_sweep_test.go",
+    "internal/runtime/families/arch_ollama_text_sweep.go",
+    "internal/runtime/wbuild/weights_ollama_sweep.go"
+  ],
+  "deps_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "status": "experimental",
+  "validated_at": "64801ef35",
+  "date": "2026-12-07",
+  "reference": "transformers 5.15.0 float64 (GraniteMoeForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}
