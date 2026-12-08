@@ -387,3 +387,51 @@ func TestSlots_floor(t *testing.T) {
 		t.Errorf("after a resize, below the floor of the slot it kept, a prefix scores %d", got)
 	}
 }
+
+func TestSlots_ephemeralEvictionAndMarkReadOnly(t *testing.T) {
+	root := Root{Model: "m", Precision: "f16"}
+	cm := ClassMap{}
+
+	a := NewSlots(2)
+	mainToks := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	a.Acquired(0, 0, mainToks[:6])
+	a.Commit(0, root, mainToks, nil, 6, cm)
+	a.Touch(0)
+	if a.Ephemeral(0) {
+		t.Fatalf("main slot marked ephemeral")
+	}
+
+	sideToks := []int{9, 10, 11, 12}
+	a.Acquired(1, 0, sideToks[:3])
+	a.MarkReadOnly(1)
+	a.Commit(1, root, sideToks, nil, 3, cm)
+	a.Touch(1)
+	if !a.Ephemeral(1) {
+		t.Fatalf("read-only slot not marked ephemeral")
+	}
+
+	// Slot 1 is newer (uses[1] > uses[0]), yet PickSlotEphemeral and PickSpareSlot must pick slot 1 ahead of slot 0.
+	lens := []int{a.Len(0), a.Len(1)}
+	uses := []uint64{a.Use(0), a.Use(1)}
+	ephem := []bool{a.Ephemeral(0), a.Ephemeral(1)}
+	if got := PickSpareSlot(lens, uses, nil, ephem); got != 1 {
+		t.Fatalf("PickSpareSlot = %d, want 1", got)
+	}
+	if got := PickSlotEphemeral([]int{0, 0}, lens, nil, uses, nil, ephem, BlockRows); got != 1 {
+		t.Fatalf("PickSlotEphemeral = %d, want 1", got)
+	}
+
+	// A non-ephemeral continuation wins over an ephemeral fork with equal or slightly higher score.
+	if got := PickSlotEphemeral([]int{8, 9}, []int{8, 12}, []int{6, 0}, uses, nil, ephem, BlockRows); got != 0 {
+		t.Fatalf("PickSlotEphemeral main vs ephemeral fork = %d, want 0", got)
+	}
+
+	// An in-place read-only request on a non-ephemeral main slot keeps the slot non-ephemeral.
+	ext := append(slices.Clone(mainToks), 20, 21)
+	a.Acquired(0, len(mainToks), ext)
+	a.MarkReadOnly(0)
+	a.Commit(0, root, append(ext, 22), nil, len(ext), cm)
+	if a.Ephemeral(0) {
+		t.Fatalf("in-place read-only continuation turned main slot ephemeral")
+	}
+}

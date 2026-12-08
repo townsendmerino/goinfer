@@ -128,7 +128,7 @@ func (h *Host) RestoreSnapshot(prompt []int, adapterID uint64, sc KVScope, acq *
 
 // SnapshotPrompt takes an end-of-prompt snapshot of prompt's full blocks from slot before decode begins.
 func (h *Host) SnapshotPrompt(slot int, prompt []int, adapterID uint64, sc KVScope, acq KVAcquired) {
-	if h.hasRecurrentState() {
+	if h.hasRecurrentState() || sc.ReadOnly {
 		return
 	}
 	if q, ok := h.KVBoundaryPlan(prompt, sc, adapterID); ok {
@@ -164,7 +164,7 @@ func (h *Host) KVBoundaryPlan(prompt []int, sc KVScope, adapterID uint64) (q int
 // KVMarkGuard returns the width of the resident's marked passes and whether a snapshot mark may be planned for this request.
 func (h *Host) KVMarkGuard(sc KVScope, adapterID uint64) (align int, ok bool) {
 	align, hasMark := h.stepMarkAlign()
-	if h.Snapshotter() == nil || !hasMark || adapterID != 0 || sc.Off || h.ShareOff || h.ReuseDisabled || h.SnapshotsBlocked() {
+	if h.Snapshotter() == nil || !hasMark || adapterID != 0 || sc.Off || sc.ReadOnly || h.ShareOff || h.ReuseDisabled || h.SnapshotsBlocked() {
 		return 0, false
 	}
 	return align, true
@@ -298,6 +298,9 @@ func (h *Host) KVKeepMark(slot int, prompt []int, from int, adapterID uint64, sc
 	}
 	return &PrefillMark{Q: q, Cut: recurrent, At: func(pos int) {
 		acq.MarkFired = true
+		if !recurrent {
+			acq.PreambleRows = pos
+		}
 		h.SnapshotRows(slot, prompt, pos, adapterID, sc, *acq)
 	}}
 }
@@ -374,7 +377,7 @@ func (h *Host) SnapshotRows(slot int, prompt []int, b int, adapterID uint64, sc 
 		IDs:      slices.Clone(prompt[:b]),
 		Classes:  kvsnap.ClipRuns(cold, b),
 		Handle:   snap,
-		Preamble: recurrent && acq.PreambleRows == b && b > 0,
+		Preamble: acq.PreambleRows == b && b > 0,
 	}
 	st.Add(x, replaced, d, need)
 	used := st.Stats().Used
