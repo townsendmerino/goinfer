@@ -310,6 +310,10 @@ through Metal's expert cache with no flag, and a MoE that fits stays resident.
 
 Evidence and caveats: [docs/bigger-than-memory.md](docs/bigger-than-memory.md).
 
+A separate browser estimate (not a measurement from this repo) for GPT-OSS 20B at the badge default (MXFP4, 8K):
+
+[![VRAM](https://quantized.uk/api/badge.svg?model=gpt-oss-20b)](https://quantized.uk/quant-hub/gpt-oss-20b/)
+
 ## Performance next to Ollama
 
 Every row is a dated record on one machine, not a promise for yours.
