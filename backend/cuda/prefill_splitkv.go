@@ -3,6 +3,8 @@
 package cuda
 
 import (
+	"cmp"
+
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 )
@@ -34,7 +36,53 @@ func (r *cudaResident) loadPrefillSplitKV() {
 	load(&r.psVsum, "splitkv_vsum_rows")
 	if !ok {
 		r.psScores, r.psSoftmax, r.psVsum = Pipeline{}, Pipeline{}, Pipeline{}
+		return
 	}
+	// The folded kernels are optional: without both, every layer keeps the unfolded ones.
+	sf, e1 := r.dev.NewComputePipeline(mod, "splitkv_scores_fold")
+	vf, e2 := r.dev.NewComputePipeline(mod, "splitkv_vsum_fold")
+	if e1 == nil && e2 == nil {
+		r.psFold.scores, r.psFold.vsum = sf, vf
+	}
+}
+
+// splitKVFold is the query-head-folded form of the row-batched exact attention (splitkv_scores_fold, splitkv_vsum_fold):
+// the query heads of a KV head share one read of its keys and values, and each output is the unfolded kernels' bit for bit.
+type splitKVFold struct {
+	scores, vsum Pipeline // zero when they did not load
+	off          bool     // test seam: keep the unfolded kernels
+	rowsPerBlock int      // test seam: rows that share a staged key tile (0: splitKVFoldRows)
+	launches     int      // launch groups that took the folded kernels, for tests
+}
+
+const (
+	splitKVFoldRows   = 8        // rows of a launch group that share one staged key tile
+	splitKVFoldMaxG   = 16       // SF_MAX_G in prefill_splitkv.cu
+	splitKVFoldShared = 48 << 10 // the shared memory a block may ask for without an opt-in
+)
+
+// splitKVFoldTile returns the keys one block of splitkv_scores_fold stages for g query heads a KV head at head dim hd, or
+// 0 when no tile fits the block's thread and shared-memory limits.
+func splitKVFoldTile(g, hd int) int {
+	for _, kt := range []int{64, 32, 16, 8} {
+		if g*kt <= 1024 && (kt+g)*hd*4 <= splitKVFoldShared {
+			return kt
+		}
+	}
+	return 0
+}
+
+// foldTile reports the key tile layer Ly's row groups take on the folded kernels, or 0 when the layer keeps the unfolded
+// ones: the folded kernels serve a causal layer with no sliding window and no image blocks whose query heads share KV heads.
+func (f *splitKVFold) foldTile(Ly *cudaLayer, nH, nBlocks int) int {
+	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || Ly.window > 0 || nBlocks > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 {
+		return 0
+	}
+	g := nH / Ly.nKV
+	if g < 2 || g > splitKVFoldMaxG {
+		return 0
+	}
+	return splitKVFoldTile(g, Ly.hd)
 }
 
 func (r *cudaResident) prefillSplitKVReady() bool {
@@ -155,9 +203,34 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 	if nBlocks > 0 {
 		blocksArg = Arg(imgBlk)
 	}
+	kt := r.psFold.foldTile(Ly, r.nH, nBlocks)
+	rt := cmp.Or(r.psFold.rowsPerBlock, splitKVFoldRows)
+	g := r.nH / max(Ly.nKV, 1)
 	for row0 := 0; row0 < M; row0 += R {
 		n := min(R, M-row0)
 		widest := startPos + row0 + n // the last row of the group attends this many keys before its window
+		if kt > 0 {
+			if e := r.launch(r.psFold.scores, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + kt - 1) / kt), GridZ: uint32((n + rt - 1) / rt),
+				BlockX: uint32(g * kt), BlockY: 1, BlockZ: 1, SharedMemBytes: uint32((kt + g) * Ly.hd * 4)},
+				r.kvScaled(l, Arg(qBb), Arg(r.kvK(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(rt)), gpu.ArgValue(int32(kt)),
+					gpu.ArgValue(r.attnScale), Arg(scB), gpu.ArgValue(int32(stride)))...); e != nil {
+				return e
+			}
+			if e := r.launch(r.psSoftmax, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(n), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
+				Arg(scB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(Ly.window), gpu.ArgValue(int32(row0)),
+				gpu.ArgValue(int32(stride)), Arg(invB), r.sinkArg(l), blocksArg, gpu.ArgValue(int32(nBlocks))); e != nil {
+				return e
+			}
+			if e := r.launch(r.psFold.vsum, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd + dTile - 1) / dTile), GridZ: uint32(n), BlockX: dTile, BlockY: 1, BlockZ: 1},
+				r.kvScaled(l, Arg(scB), Arg(r.kvV(l)), Arg(r.kvT(l)), Arg(invB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(stride)), Arg(cctxB))...); e != nil {
+				return e
+			}
+			r.psLaunches++
+			r.psFold.launches++
+			continue
+		}
 		if Ly.window > 0 && int(Ly.window) < widest {
 			widest = int(Ly.window)
 		}

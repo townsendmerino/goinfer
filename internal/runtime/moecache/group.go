@@ -1,6 +1,9 @@
 package moecache
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // Pair identifies one (row, routing-rank) assignment to an expert, with optional routing weight.
 type Pair struct {
@@ -71,4 +74,23 @@ func SlotBatchEntries(slots [][]uint32, topK, maxPairs int) []uint32 {
 		}
 	}
 	return out
+}
+
+// AdmissionOrder sorts one pass's distinct experts into the order to admit them to c: the experts resident now first, so
+// each is used before an admission evicts it, then the rest by ascending pair count (ties by ID), so the pass ends with its
+// most-used experts resident for the next one. The order depends only on the cache state and the routing.
+func AdmissionOrder(experts []uint32, byExpert map[uint32][]Pair, c *SlotCache) {
+	slices.SortFunc(experts, func(a, b uint32) int {
+		ra, rb := c.Resident(a), c.Resident(b)
+		switch {
+		case ra != rb:
+			if ra {
+				return -1
+			}
+			return 1
+		case !ra && len(byExpert[a]) != len(byExpert[b]):
+			return cmp.Compare(len(byExpert[a]), len(byExpert[b]))
+		}
+		return cmp.Compare(a, b)
+	})
 }

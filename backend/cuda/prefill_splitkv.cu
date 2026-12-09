@@ -136,3 +136,99 @@ extern "C" __global__ void splitkv_vsum_rows(
 #endif
     ctx[(long)m * nH * hd + (long)h * hd + d] = acc * invStore[(long)z * nH + h];
 }
+
+// The folded kernels below are splitkv_scores_rows and splitkv_vsum_rows for a causal layer with no sliding window and no
+// image blocks, with the query heads that share a KV head served from one read of that head's keys or values. A
+// (row, head, key) score and a (row, head, dim) output keep their own accumulator and the same operand order, so each
+// value is the unfolded kernels' bit for bit (TestPrefillSplitKV_rowsEqualAttnBatched); only how many accumulators one
+// load feeds changes. With no window a row's key index is its position, so one key tile serves every row of a block.
+
+#define SF_MAX_G 16 // query heads per KV head splitkv_vsum_fold carries; the caller checks nH/nKV against it
+
+// splitkv_scores_fold: grid nKV x ceil(maxKeys/kt) x ceil(nRows/rt), block (nH/nKV)*kt threads (thread = head-in-group g,
+// key-in-tile ki), shared (kt + nH/nKV) * hd floats. A block stages its kt keys of one KV head once, then for each of its rt
+// rows stages the group's query heads and each thread folds one score in d order.
+extern "C" __global__ void splitkv_scores_fold(
+    const float* __restrict__ q, const KV_T* __restrict__ kc, const int* __restrict__ kvt,
+    int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt, int kt, float scale,
+    float* __restrict__ scStore, int stride KV_SCALE_PARAMS) {
+    int kvh = blockIdx.x; if (kvh >= nKV) return;
+    int G = nH / nKV, kvDim = nKV * hd;
+    int i0 = blockIdx.y * kt;
+    int zb = blockIdx.z * rt;
+    int zEnd = zb + rt < nRows ? zb + rt : nRows;
+    int nKeysMax = startPos + row0 + zEnd; // the block's last row attends this many keys
+    if (i0 >= nKeysMax) return;            // block-uniform
+    int t = threadIdx.x, nt = blockDim.x;
+    int g = t / kt, ki = t % kt;
+    extern __shared__ __align__(16) float sh[];
+    float* ks = sh;           // [kt][hd]
+    float* qs = sh + kt * hd; // [G][hd]
+    int d4n = hd >> 2;
+    for (int j = t; j < kt * d4n; j += nt) {
+        int key = j / d4n, jj = j % d4n, s = i0 + key;
+        float4 kk = make_float4(0.f, 0.f, 0.f, 0.f);
+        if (s < nKeysMax) kk = KV_LD4VS(kc + KV_ROW(kvt, s) * kvDim + (long)kvh * hd, jj, kscl[KV_ROW(kvt, s) * nKV + kvh]);
+        ((float4*)(ks + key * hd))[jj] = kk;
+    }
+    for (int z = zb; z < zEnd; z++) {
+        int m = row0 + z, nKeys = startPos + m + 1;
+        __syncthreads(); // the tile is staged, and the row before has finished reading qs
+        const float* qh = q + (long)m * nH * hd + (long)kvh * G * hd;
+        for (int j = t; j < G * hd; j += nt) qs[j] = qh[j];
+        __syncthreads();
+        int s = i0 + ki;
+        if (g < G && s < nKeys) {
+            const float4* q4 = (const float4*)(qs + g * hd);
+            const float4* k4 = (const float4*)(ks + ki * hd);
+            float dot = 0.f;
+            for (int j = 0; j < d4n; j++) {
+                float4 qq = q4[j], kk = k4[j];
+                dot = __fmaf_rn(qq.x, kk.x, dot);
+                dot = __fmaf_rn(qq.y, kk.y, dot);
+                dot = __fmaf_rn(qq.z, kk.z, dot);
+                dot = __fmaf_rn(qq.w, kk.w, dot);
+            }
+            scStore[((long)z * nH + kvh * G + g) * stride + s] = __fmul_rn(dot, scale);
+        }
+    }
+}
+
+// splitkv_vsum_fold: grid nKV x ceil(hd/32) x R, block 32. Each thread owns one output dim of one row for every query head
+// of a KV head: one read of v[s][d] feeds nH/nKV accumulators, each folding sum_s sc[s]*v[s][d] in ascending s.
+extern "C" __global__ void splitkv_vsum_fold(
+    const float* __restrict__ scStore, const KV_T* __restrict__ vc, const int* __restrict__ kvt,
+    const float* __restrict__ invStore, int nH, int nKV, int hd, int startPos, int row0,
+    int stride, float* __restrict__ ctx KV_SCALE_PARAMS) {
+    int kvh = blockIdx.x; if (kvh >= nKV) return;
+    int d = blockIdx.y * blockDim.x + threadIdx.x;
+    if (d >= hd) return;
+    int z = blockIdx.z, m = row0 + z;
+    int nKeys = startPos + m + 1;
+    int G = nH / nKV, kvDim = nKV * hd, h0 = kvh * G;
+    const float* sc = scStore + ((long)z * nH + h0) * stride; // head g of the group at sc + g*stride
+    float acc[SF_MAX_G];
+    for (int gi = 0; gi < G; gi++) acc[gi] = 0.f;
+    for (int s = 0; s < nKeys;) {
+        const int e = KV_RUN_END(s, nKeys);
+        const KV_T* vp = vc + KV_ROW(kvt, s) * kvDim + (long)kvh * hd + d;
+        for (; s + 8 <= e; s += 8, vp += 8 * (long)kvDim) {
+            float v[8];
+#pragma unroll
+            for (int j = 0; j < 8; j++) v[j] = KV_LDS(vp + (long)j * kvDim, vscl[KV_ROW(kvt, s + j) * nKV + kvh]);
+            for (int gi = 0; gi < G; gi++) {
+                const float* sg = sc + (long)gi * stride + s;
+                float a = acc[gi];
+#pragma unroll
+                for (int j = 0; j < 8; j++) a = __fmaf_rn(sg[j], v[j], a);
+                acc[gi] = a;
+            }
+        }
+        for (; s < e; s++, vp += kvDim) {
+            float v = KV_LDS(vp, vscl[KV_ROW(kvt, s) * nKV + kvh]);
+            for (int gi = 0; gi < G; gi++) acc[gi] = __fmaf_rn(sc[(long)gi * stride + s], v, acc[gi]);
+        }
+    }
+    for (int gi = 0; gi < G; gi++)
+        ctx[(long)m * nH * hd + (long)(h0 + gi) * hd + d] = __fmul_rn(acc[gi], invStore[(long)z * nH + h0 + gi]);
+}

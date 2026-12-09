@@ -14,7 +14,7 @@ import (
 // TestPrefillSplitKV_rowsEqualAttnBatched (KV3 tiled exact, gate G1): the three row-batched kernels write the context attn_batched
 // writes, bit for bit at every (row, head, dim), over head dims 20 to 512 (a multiple of 4, which attn_batched's float4 read of q needs too), MHA and GQA, a causal past,
 // a sliding window that opens partway through the rows, a sink, launch groups of one row, of a ragged count and of every row, and
-// both KV element types. Every span is under attn_batched's shared-memory bound, which is the only place the two can be compared.
+// both KV element types, and the folded kernels (splitkv_scores_fold, splitkv_vsum_fold) on every case without a window. Every span is under attn_batched's shared-memory bound, which is the only place the two can be compared.
 func TestPrefillSplitKV_rowsEqualAttnBatched(t *testing.T) {
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)
@@ -66,6 +66,7 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 		return f
 	}
 	fnSc, fnSm, fnVs := fn("splitkv_scores_rows"), fn("splitkv_softmax_rows"), fn("splitkv_vsum_rows")
+	fnScF, fnVsF := fn("splitkv_scores_fold"), fn("splitkv_vsum_fold")
 	stream := mustStream(t, cx)
 
 	var rng uint32 = 20261013
@@ -76,8 +77,8 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 			t.Fatalf("launch: %v", e)
 		}
 	}
-	checked := 0
-	for _, g := range []struct{ nH, nKV, hd int }{{4, 2, 64}, {4, 4, 128}, {8, 4, 256}, {4, 1, 512}, {3, 3, 20}} {
+	checked, folded := 0, 0
+	for _, g := range []struct{ nH, nKV, hd int }{{4, 2, 64}, {4, 4, 128}, {8, 4, 256}, {4, 1, 512}, {3, 3, 20}, {16, 2, 256}} {
 		for _, tc := range []struct{ startPos, M, window int }{{0, 40, 0}, {7, 33, 0}, {0, 300, 0}, {5, 200, 37}, {100, 70, 150}, {300, 16, 0}} {
 			for _, withSink := range []bool{false, true} {
 				nH, nKV, hd := g.nH, g.nKV, g.hd
@@ -195,6 +196,55 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 					dInv.Close()
 					dCtx.Close()
 				}
+				// The folded kernels (no window): the query heads of a KV head share one read of its keys and values. Row groups of one
+				// row, a ragged count and every row; rows a block of 1, 3 and 16; key tiles that fit the shared-memory limit.
+				if G := nH / nKV; window == 0 && nH%nKV == 0 {
+					for _, fc := range []struct{ R, rt, kt int }{{1, 1, 32}, {7, 3, 16}, {M, 16, 32}, {M, 1, 8}} {
+						R, rt, kt := fc.R, fc.rt, fc.kt
+						for (kt+G)*hd*4 > 48<<10 {
+							kt /= 2
+						}
+						stride := nTot + 3
+						dSc, dInv, dCtx := mustAlloc[float32](t, cx, R*nH*stride), mustAlloc[float32](t, cx, R*nH), mustAlloc[float32](t, cx, M*qDim)
+						for row0 := 0; row0 < M; row0 += R {
+							n := min(R, M-row0)
+							widest := startPos + row0 + n
+							launch(fnScF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((widest + kt - 1) / kt), GridZ: uint32((n + rt - 1) / rt), BlockX: uint32(G * kt), BlockY: 1, BlockZ: 1, SharedMemBytes: uint32((kt + G) * hd * 4)},
+								gc.Arg(dQ), gc.Arg(dKc), gc.Arg(dKvt), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
+								gc.ArgValue(int32(row0)), gc.ArgValue(int32(n)), gc.ArgValue(int32(rt)), gc.ArgValue(int32(kt)), gc.ArgValue(scale), gc.Arg(dSc), gc.ArgValue(int32(stride)))
+							launch(fnSm, gc.LaunchConfig{GridX: uint32(nH), GridY: uint32(n), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
+								gc.Arg(dSc), gc.ArgValue(int32(nH)), gc.ArgValue(int32(startPos)), gc.ArgValue(int32(0)), gc.ArgValue(int32(row0)),
+								gc.ArgValue(int32(stride)), gc.Arg(dInv), sinkArg, gc.ArgDevicePtr(0), gc.ArgValue(int32(0)))
+							launch(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd + 31) / 32), GridZ: uint32(n), BlockX: 32, BlockY: 1, BlockZ: 1},
+								gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
+								gc.ArgValue(int32(row0)), gc.ArgValue(int32(stride)), gc.Arg(dCtx))
+						}
+						if e := stream.Synchronize(bg); e != nil {
+							t.Fatal(e)
+						}
+						got := make([]float32, M*qDim)
+						if e := gc.CopyDtoH(bg, got, dCtx); e != nil {
+							t.Fatal(e)
+						}
+						name := fmt.Sprintf("folded nH=%d nKV=%d hd=%d start=%d M=%d sink=%v R=%d rt=%d kt=%d", nH, nKV, hd, startPos, M, withSink, R, rt, kt)
+						mism := 0
+						for i := range got {
+							if math.Float32bits(got[i]) != math.Float32bits(ref[i]) {
+								if mism == 0 {
+									t.Errorf("%s: row %d elem %d: folded %v, attn_batched %v", name, i/qDim, i%qDim, got[i], ref[i])
+								}
+								mism++
+							}
+						}
+						if mism > 0 {
+							t.Errorf("%s: %d of %d floats differ", name, mism, len(got))
+						}
+						folded++
+						dSc.Close()
+						dInv.Close()
+						dCtx.Close()
+					}
+				}
 				dRef.Close()
 				dKc.Close()
 				dVc.Close()
@@ -206,5 +256,8 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 			}
 		}
 	}
-	t.Logf("%d cases bit-identical to attn_batched", checked)
+	if folded == 0 {
+		t.Fatal("no folded case ran")
+	}
+	t.Logf("%d cases bit-identical to attn_batched, and %d folded cases", checked, folded)
 }

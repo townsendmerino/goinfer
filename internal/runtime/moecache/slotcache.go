@@ -66,6 +66,9 @@ func (c *SlotCache) Admit(e uint32) (slot int, hit bool) {
 	return victim, false
 }
 
+// Resident reports whether expert e holds a slot now. It does not count as a use.
+func (c *SlotCache) Resident(e uint32) bool { return c.slotOf[e] >= 0 }
+
 // Unadmit marks slot empty and clears expert e's residency mapping after a failed transfer so a subsequent Admit
 // re-transfers the weights.
 func (c *SlotCache) Unadmit(slot int, e uint32) {

@@ -165,3 +165,71 @@ func TestClaimBatch_panicsWhenAMissWouldEvictAnEarlierHit(t *testing.T) {
 	}()
 	ClaimBatch([]int{1, 2, 3}, []int{0, 1}, map[int]int{0: 0, 1: 1}, []int{0, 1})
 }
+
+// TestAdmissionOrder_laterPassHitsTheCache runs passes whose experts outnumber the slots through a cache, as an expert-major
+// prefill does. In ascending ID order no pass after the first takes a hit: the experts the pass before left resident are
+// evicted before they are reached. In AdmissionOrder each later pass takes a hit on every slot, residents lead the order,
+// and the order is a permutation of the pass's experts.
+func TestAdmissionOrder_laterPassHitsTheCache(t *testing.T) {
+	const nExperts, nSlots, rows, topK, passes = 64, 8, 96, 4, 4
+	routing := func(pass int) []uint32 {
+		idx := make([]uint32, rows*topK)
+		s := uint32(pass*977 + 1)
+		for m := range rows {
+			for j := range topK {
+				s = s*1664525 + 1013904223
+				// Experts 0..15 take most pairs in every pass, so the most-used experts recur; rank j draws from its own residue class
+				// so a row's experts are distinct.
+				e := (s >> 8) % 16
+				if (s>>4)%4 == 0 {
+					e = (s >> 8) % nExperts
+				}
+				idx[m*topK+j] = e/topK*topK + uint32(j)
+			}
+		}
+		return idx
+	}
+	run := func(ordered bool) (laterHits uint64) {
+		c := NewSlotCache(nExperts, nSlots)
+		for p := range passes {
+			experts, byExpert := GroupByExpert(routing(p), rows, topK)
+			if len(experts) <= 2*nSlots {
+				t.Fatalf("VOID: pass %d routes to %d experts, not more than twice the %d slots", p, len(experts), nSlots)
+			}
+			if ordered {
+				want := slices.Clone(experts)
+				nRes := 0
+				for _, e := range experts {
+					if c.Resident(e) {
+						nRes++
+					}
+				}
+				AdmissionOrder(experts, byExpert, c)
+				for i, e := range experts {
+					if c.Resident(e) != (i < nRes) {
+						t.Fatalf("pass %d: position %d of the order holds expert %d (resident %v); the %d residents must lead", p, i, e, c.Resident(e), nRes)
+					}
+				}
+				got := slices.Clone(experts)
+				slices.Sort(got)
+				if !slices.Equal(got, want) {
+					t.Fatalf("pass %d: the order is not a permutation of the pass's experts", p)
+				}
+			}
+			h0 := c.Hits()
+			for _, e := range experts {
+				c.Admit(e)
+			}
+			if p > 0 {
+				laterHits += c.Hits() - h0
+			}
+		}
+		return laterHits
+	}
+	if h := run(false); h != 0 {
+		t.Fatalf("ascending order took %d hits after the first pass; the test's premise is that it takes none", h)
+	}
+	if h, want := run(true), uint64((passes-1)*nSlots); h != want {
+		t.Fatalf("AdmissionOrder took %d hits after the first pass, want %d (every slot, every later pass)", h, want)
+	}
+}

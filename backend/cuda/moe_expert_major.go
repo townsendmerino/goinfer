@@ -80,6 +80,9 @@ func (r *cudaResident) prefillSharedExpertRowsEligible(Ly *cudaLayer) bool {
 	return true
 }
 
+// moeRouteRowsBlock is moe_route_rows's block width: one thread a row.
+const moeRouteRowsBlock = 32
+
 // moeExpertMajorState is the working set of one prefillMoEExpertMajorRun: the per-row quantized activations and routing
 // weights, and the rank-indexed accumulators that are folded in rank order.
 type moeExpertMajorState struct {
@@ -176,9 +179,11 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	}
 
 	experts, byExpert := moecache.GroupByExpert(st.hostIdx, M, r.topK)
+	c := Ly.expCache
+	// Any order of experts gives the same residual: each (row, rank) output has its own scratch row and the fold runs in rank order.
+	moecache.AdmissionOrder(experts, byExpert, c)
 	tp = r.profMoeLap(moeRoutePart, tp)
 
-	c := Ly.expCache
 	gu := 2 * r.moeInter
 	// admitExpert makes expert e resident in a cache slot (one DMA if it missed) and returns its slot-index device view.
 	admitExpert := func(e uint32) (Buffer, error) {
@@ -255,16 +260,29 @@ func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer,
 			return e
 		}
 	}
+	// The batched router takes every row's logits in one GEMV launch and routes them in one more; each row's values are the
+	// per-row kernels', bit for bit (TestMoERows_routerEqualsPerRow).
+	routeRows := !r.routeRowsOff && r.bRouterRows != (Pipeline{}) && r.bRouteRows != (Pipeline{})
+	var logits Buffer
+	if routeRows {
+		logits = r.af(M * r.nE)
+		defer r.dev.ReleaseBuf(logits)
+	}
 	for m := range M {
+		if batchedNorm && routeRows {
+			break // nothing is left to do row by row
+		}
 		if e := ctx.Err(); e != nil {
 			return e
 		}
 		qOff, sOff := st.mqAll.At(m*hidden/4*4), st.mScAll.At(m*4)
 		if !batchedNorm {
-			xm := xB.At(m * hidden * 4)
-			if e := r.rms(xm, Ly.postNorm, qOff, sOff); e != nil {
+			if e := r.rms(xB.At(m*hidden*4), Ly.postNorm, qOff, sOff); e != nil {
 				return e
 			}
+		}
+		if routeRows {
+			continue
 		}
 		if e := r.launch(r.fRouterGemv, LaunchConfig{GridX: uint32(r.nE), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
@@ -277,6 +295,22 @@ func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer,
 			gpu.ArgValue(int32(r.nE)), gpu.ArgValue(int32(r.topK)), gpu.ArgValue(r.moeSigmoid),
 			gpu.ArgValue(r.moeNormTopK), gpu.ArgValue(r.moeScale),
 			gpu.ArgValue(int32(r.nGroup)), gpu.ArgValue(int32(r.topkGroup))); e != nil {
+			return e
+		}
+	}
+	if routeRows {
+		if e := r.launch(r.bRouterRows, LaunchConfig{GridX: uint32(r.nE), GridY: uint32(M), GridZ: 1,
+			BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+			Arg(Ly.routerW), Arg(st.mqAll), Arg(st.mScAll), gpu.ArgValue(int32(r.nE)),
+			gpu.ArgValue(int32(r.hidden)), Arg(logits)); e != nil {
+			return e
+		}
+		if e := r.launch(r.bRouteRows, LaunchConfig{GridX: uint32((M + moeRouteRowsBlock - 1) / moeRouteRowsBlock), GridY: 1, GridZ: 1,
+			BlockX: moeRouteRowsBlock, BlockY: 1, BlockZ: 1},
+			Arg(logits), Arg(Ly.routerB), Arg(idxAll), Arg(st.wgtAll),
+			gpu.ArgValue(int32(r.nE)), gpu.ArgValue(int32(r.topK)), gpu.ArgValue(r.moeSigmoid),
+			gpu.ArgValue(r.moeNormTopK), gpu.ArgValue(r.moeScale),
+			gpu.ArgValue(int32(r.nGroup)), gpu.ArgValue(int32(r.topkGroup)), gpu.ArgValue(int32(M))); e != nil {
 			return e
 		}
 	}
