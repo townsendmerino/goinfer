@@ -398,6 +398,7 @@ type moeState struct {
 	pfUse, pfLoad                                           []gpu.Event                                      // per cache slot: the last launch queued that reads it, and its queued copy (prefillDMAExpert)
 	pfUsed                                                  []bool                                           // per cache slot: pfUse was recorded in this expert-major call
 	pfDMAMode                                               int                                              // race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy
+	pfSlow                                                  int                                              // race hunt: extra launches of each expert's gate||up GEMV before its real three, to make r.stream lag the copies
 	pfDMAVerify                                             func(l, slot int, e uint32, what string, at int) // race hunt: called for a slot whose device bytes differ from its source at the end of a run
 	pfDMAMissed                                             []pfDMAMiss                                      // race hunt: the misses of the current run
 	bMoeTile                                                Pipeline                                         // gemv_w4a8_moe_tile (moe_rows.cu); zero when it did not load

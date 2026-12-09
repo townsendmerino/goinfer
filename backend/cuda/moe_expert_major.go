@@ -475,6 +475,14 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 			return ae
 		}
 		p0, n := start[i], len(byExpert[e])
+		for range r.pfSlow { // the same plain store as the launch below, so the result is unchanged
+			if le := r.launchMoeGroup(gu, n,
+				Arg(Ly.expGU.W), Arg(st.mqAll), Arg(Ly.expGU.ws16), Arg(st.mScAll), Arg(emSlot),
+				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),
+				Arg(dRow.At(p0*4)), ArgNull(), gpu.ArgValue(int32(n)), Arg(tmpGU)); le != nil {
+				return le
+			}
+		}
 		if le := r.launchMoeGroup(gu, n,
 			Arg(Ly.expGU.W), Arg(st.mqAll), Arg(Ly.expGU.ws16), Arg(st.mScAll), Arg(emSlot),
 			gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),

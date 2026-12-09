@@ -28,6 +28,7 @@ var (
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
 	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
+	decompSlow    = flag.Int("decomp.slow", 0, "race hunt: extra launches of each expert's gate||up GEMV, so the compute stream lags the copies")
 	decompDMAMode = flag.Int("decomp.dmamode", 0, "race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy, 5 scales through the stage, 6 scales last, 7 both")
 	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
@@ -185,6 +186,7 @@ func TestPrefillDecomp(t *testing.T) {
 		}
 		rf.prefillDMAOff = was
 		rf.pfDMAMode = *decompDMAMode
+		rf.pfSlow = *decompSlow
 		bad := 0
 		if *decompVerify {
 			rf.pfDMAVerify = func(l, slot int, e uint32, what string, at int) {
@@ -205,8 +207,8 @@ func TestPrefillDecomp(t *testing.T) {
 				fmt.Fprintf(os.Stderr, "[stress] %d of %d cells done, %d differ, %d slot mismatches, elapsed %.0f s\n", i+1, *decompStress, differ, bad, time.Since(t0).Seconds())
 			}
 		}
-		t.Logf("stress mode=%d off=%q slots=%d N=%d: %d of %d cells differ from the waited-upload logits; %d slot mismatches; mean cell %.3f s",
-			*decompDMAMode, *decompOff, rf.cacheSlots, len(rows), differ, *decompStress, bad, wall.Seconds()/float64(*decompStress))
+		t.Logf("stress mode=%d slow=%d off=%q slots=%d N=%d: %d of %d cells differ from the waited-upload logits; %d slot mismatches; mean cell %.3f s",
+			*decompDMAMode, *decompSlow, *decompOff, rf.cacheSlots, len(rows), differ, *decompStress, bad, wall.Seconds()/float64(*decompStress))
 		return
 	}
 	if *decompPairs != "" {
