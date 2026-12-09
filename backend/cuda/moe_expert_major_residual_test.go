@@ -5,6 +5,7 @@ package cuda
 import (
 	"context"
 	"flag"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -248,4 +249,95 @@ func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 		t.Fatalf("expert-major differs from the per-row path on %d of %d residual elements (%d of %d rows)", diff, total, rowsDiff, len(off))
 	}
 	t.Logf("expert-major equals the per-row path on all %d residual elements of %d rows", total, len(off))
+}
+
+// TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes holds the expert-major prefill with its cache misses queued on
+// the DMA stream to the same prefill uploading each miss and waiting, on the f32 residual of every row, through the
+// prefill itself. Three slots a layer, so nearly every miss overwrites a slot an expert a few launches back still reads,
+// and two passes, so the second meets the cache the first left. The queued arm must issue queued copies and the waited
+// arm none, or the two arms are one path.
+func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
+	floatActOffForTest = true
+	t.Cleanup(func() { floatActOffForTest = false })
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	if _, err := gc.GetDevice(0); err != nil {
+		t.Skipf("no device: %v", err)
+	}
+	for _, dir := range []string{"../../testdata/qwen3moe-tiny", "../../testdata/qwen3next-tiny", "../../testdata/glm-tiny"} {
+		t.Run(dir, func(t *testing.T) {
+			if _, err := os.Stat(dir); err != nil && !sharedExpertFixtures[dir] {
+				t.Skipf("no fixture at %s: %v", dir, err)
+			}
+			t.Setenv("GOINFER_MOE_CACHE_EXPERTS", "1")
+			t.Setenv("GOINFER_MOE_CACHE_SLOTS", "3")
+			t.Setenv("GOINFER_CUDA_MOE_EXPERT_MAJOR", "1")
+			mc, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
+			if err != nil {
+				t.Fatalf("cuda load: %v", err)
+			}
+			defer mc.Close()
+			r := mustResident(t, mc)
+			if !r.cacheExperts || !r.overlap {
+				t.Fatalf("cacheExperts=%v overlap=%v: the load has no DMA stream to queue on", r.cacheExperts, r.overlap)
+			}
+			_, _, _, _, _, _, vocab := mc.Dims()
+			const M = 40
+			embs := make([][]float32, 2*M)
+			var s uint32 = 977
+			for i := range embs {
+				s = s*1664525 + 1013904223
+				embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
+			}
+			arm := func(waited bool) (rows [][]float32, queued int) {
+				r.prefillDMAOff = waited
+				defer func() { r.prefillDMAOff = false }()
+				t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the trace hook ends with the arm
+					testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
+						if ev.Op == gpu.TraceUploadAsync {
+							queued++
+						}
+					})
+					r.Reset()
+					before := cudaMoeExpertMajorRuns
+					for p := 0; p < 2; p++ {
+						out, e := r.ResidualAll(context.Background(), embs[p*M:(p+1)*M], p*M)
+						if e != nil {
+							t.Fatalf("ResidualAll pass %d: %v", p, e)
+						}
+						for _, row := range out {
+							rows = append(rows, slices.Clone(row))
+						}
+					}
+					if cudaMoeExpertMajorRuns == before {
+						t.Fatal("the prefill did not take the expert-major path")
+					}
+				})
+				return rows, queued
+			}
+			want, q0 := arm(true)
+			got, q1 := arm(false)
+			if q0 != 0 || q1 == 0 {
+				t.Fatalf("queued copies: %d in the waited arm (want 0), %d in the queued arm (want some)", q0, q1)
+			}
+			if len(want) != 2*M || len(got) != len(want) {
+				t.Fatalf("rows: %d waited, %d queued, want %d", len(want), len(got), 2*M)
+			}
+			diff, total := 0, 0
+			for m := range want {
+				for i := range want[m] {
+					if math.Float32bits(want[m][i]) != math.Float32bits(got[m][i]) {
+						diff++
+					}
+				}
+				total += len(want[m])
+			}
+			if diff != 0 {
+				t.Errorf("queued copies differ from waited ones on %d of %d residual elements", diff, total)
+			} else {
+				t.Logf("queued copies (%d) equal waited ones on all %d residual elements of %d rows", q1, total, len(want))
+			}
+		})
+	}
 }
