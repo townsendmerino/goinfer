@@ -26,7 +26,7 @@ var (
 	decompCtx     = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
 	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
-	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: route (the batched MoE router)")
+	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: route (the batched MoE router), dma (the expert copies queued under the launches)")
 )
 
 type decompTraceCounts struct {
@@ -126,6 +126,8 @@ func TestPrefillDecomp(t *testing.T) {
 	for f := range strings.SplitSeq(*decompOff, ",") {
 		switch strings.TrimSpace(f) {
 		case "":
+		case "dma":
+			rf.prefillDMAOff = true
 		case "route":
 			rf.routeRowsOff = true
 		default:
