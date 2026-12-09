@@ -378,3 +378,255 @@ template [[host_name("gemm_w8f16_m64n32")]] kernel decltype(gemm_w4f16_tile<64, 
 template [[host_name("gemm_w8f16_m32n32")]] kernel decltype(gemm_w4f16_tile<32, 32, true>) gemm_w4f16_tile<32, 32, true>;
 template [[host_name("gemm_w8f16_m16n32")]] kernel decltype(gemm_w4f16_tile<16, 32, true>) gemm_w4f16_tile<16, 32, true>;
 
+
+// gemm_w4f16_store_rm / gemm_w4f16_swiglu_rm (PF9): the same GEMMs as gemm_w4f16_store / gemm_w4f16_swiglu with the operand tiles
+// staged row-major ([row][k], row stride GEMM_RM_LD = 36 halves, a bank-conflict-free pad) instead of 8x8 blocks, and the
+// accumulators written straight from their lane registers. Every output still accumulates K in ordered 8-wide chunks into an f32
+// simdgroup_float8x8 from the same f16 operands and the same dequant expression, so the logits are bit-identical
+// (TestPF9_GemmRowMajorBitIdentical). Grids and arguments are the old kernels' own.
+#define GEMM_RM_LD 36
+inline void gemm_epilogue_reg(simdgroup_float8x8 acc, uint mb, uint nb, uint M, uint N,
+    device half* C, device const float* bias, uint mode, ushort fm, ushort fn) {
+    const uint m = mb + fm;
+    if (m >= M) return;
+    for (ushort c = 0; c < 2; c++) {
+        const uint n = nb + fn + c;
+        if (n < N) {
+            const uint o = m*N + n;
+            float v = acc.thread_elements()[c];
+            if (mode == 1u) v += bias[n];
+            if (mode == 2u) v += float(C[o]);
+            C[o] = half(v);
+        }
+    }
+}
+
+kernel void gemm_w4f16_store_rm(device const half* A[[buffer(0)]], device const uint* W[[buffer(1)]],
+    device const half* WS[[buffer(2)]], device half* C[[buffer(3)]],
+    constant uint& M[[buffer(4)]], constant uint& N[[buffer(5)]], constant uint& K[[buffer(6)]],
+    device const float* bias[[buffer(7)]], constant uint& mode[[buffer(8)]],
+    uint2 tgp[[threadgroup_position_in_grid]], ushort tid[[thread_index_in_threadgroup]],
+    ushort sg[[simdgroup_index_in_threadgroup]], ushort lane[[thread_index_in_simdgroup]]) {
+    threadgroup half sa[64*GEMM_RM_LD];
+    threadgroup half sb[64*GEMM_RM_LD];
+
+    const uint2 tile = tgp;
+    const uint n0 = tile.x*64u, m0 = tile.y*64u;
+    const uint wpr = K/8u, gpr = K/32u;
+    const ushort fh = sg & 1, th = sg >> 1;
+    simdgroup_float8x8 acc[16];
+    for (ushort i = 0; i < 16; i++) acc[i] = make_filled_simdgroup_matrix<float,8,8>(0.0f);
+
+    const ushort fr = tid >> 1, kh = tid & 1;
+    const uint ncol = n0 + fr;
+    const bool wok = ncol < N;
+    const ushort tr = tid >> 1, kh2 = tid & 1;
+    const uint mrow = m0 + tr;
+    const bool aok = mrow < M;
+
+    threadgroup half4* wp = (threadgroup half4*)(sa + fr*GEMM_RM_LD + kh*16);
+    threadgroup half4* ap = (threadgroup half4*)(sb + tr*GEMM_RM_LD + kh2*16);
+
+    if (m0 + 64u <= M && n0 + 64u <= N) {
+        device const uint2* w_ptr = (device const uint2*)(W + ncol*wpr + kh*2u);
+        device const half* ws_ptr = WS + ncol*gpr;
+        device const half4* a_ptr = (device const half4*)(A + mrow*K + kh2*16u);
+        for (uint k0 = 0; k0 < K; k0 += 32u) {
+            if (k0 > 0u) threadgroup_barrier(mem_flags::mem_threadgroup);
+            const uint2 wv = *w_ptr;
+            const half2 hs = half2(*ws_ptr);
+            for (ushort w = 0; w < 2; w++) {
+                const uint word = wv[w];
+                const half2 v0 = gemm_dq2(word, 0, hs), v1 = gemm_dq2(word, 1, hs);
+                const half2 v2 = gemm_dq2(word, 2, hs), v3 = gemm_dq2(word, 3, hs);
+                wp[w*2]     = half4(v0.x, v1.x, v2.x, v3.x);
+                wp[w*2 + 1] = half4(v0.y, v1.y, v2.y, v3.y);
+            }
+            ap[0] = a_ptr[0]; ap[1] = a_ptr[1];
+            ap[2] = a_ptr[2]; ap[3] = a_ptr[3];
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+
+            #pragma clang loop unroll(full)
+            for (ushort ik = 0; ik < 4; ik++) {
+                simdgroup_half8x8 a[4], b[4];
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++) simdgroup_load(a[t], sb + (th*32 + t*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort f = 0; f < 4; f++) simdgroup_load(b[f], sa + (fh*32 + f*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD, ulong2(0, 0), true);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++)
+                    for (ushort f = 0; f < 4; f++)
+                        simdgroup_multiply_accumulate(acc[t*4 + f], a[t], b[f], acc[t*4 + f]);
+            }
+            w_ptr += 2;
+            ws_ptr += 1;
+            a_ptr += 8;
+        }
+    } else {
+        for (uint k0 = 0; k0 < K; k0 += 32u) {
+            if (k0 > 0u) threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (wok) {
+                const uint2 wv = *(device const uint2*)(W + ncol*wpr + k0/8u + kh*2u);
+                const half2 hs = half2(WS[ncol*gpr + k0/32u]);
+                for (ushort w = 0; w < 2; w++) {
+                    const uint word = wv[w];
+                    const half2 v0 = gemm_dq2(word, 0, hs), v1 = gemm_dq2(word, 1, hs);
+                    const half2 v2 = gemm_dq2(word, 2, hs), v3 = gemm_dq2(word, 3, hs);
+                    wp[w*2]     = half4(v0.x, v1.x, v2.x, v3.x);
+                    wp[w*2 + 1] = half4(v0.y, v1.y, v2.y, v3.y);
+                }
+            } else {
+                wp[0] = half4(0.0h); wp[1] = half4(0.0h); wp[2] = half4(0.0h); wp[3] = half4(0.0h);
+            }
+            if (aok) {
+                device const half4* s4 = (device const half4*)(A + mrow*K + k0 + kh2*16u);
+                ap[0] = s4[0]; ap[1] = s4[1]; ap[2] = s4[2]; ap[3] = s4[3];
+            } else {
+                ap[0] = half4(0.0h); ap[1] = half4(0.0h); ap[2] = half4(0.0h); ap[3] = half4(0.0h);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+
+            #pragma clang loop unroll(full)
+            for (ushort ik = 0; ik < 4; ik++) {
+                simdgroup_half8x8 a[4], b[4];
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++) simdgroup_load(a[t], sb + (th*32 + t*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort f = 0; f < 4; f++) simdgroup_load(b[f], sa + (fh*32 + f*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD, ulong2(0, 0), true);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++)
+                    for (ushort f = 0; f < 4; f++)
+                        simdgroup_multiply_accumulate(acc[t*4 + f], a[t], b[f], acc[t*4 + f]);
+            }
+        }
+    }
+
+    const ushort qid = lane >> 2;
+    const ushort fm = (qid & 4) + ((lane >> 1) & 3);
+    const ushort fn = (qid & 2) * 2 + (lane & 1) * 2;
+    for (ushort t = 0; t < 4; t++)
+        for (ushort f = 0; f < 4; f++)
+            gemm_epilogue_reg(acc[t*4 + f], m0 + (th*4 + t)*8u, n0 + (fh*4 + f)*8u, M, N, C, bias, mode, fm, fn);
+}
+
+kernel void gemm_w4f16_swiglu_rm(device const half* A[[buffer(0)]], device const uint* W[[buffer(1)]],
+    device const half* WS[[buffer(2)]], device half* C[[buffer(3)]],
+    constant uint& M[[buffer(4)]], constant uint& I[[buffer(5)]], constant uint& K[[buffer(6)]],
+    constant uint& act[[buffer(7)]],
+    uint2 tgp[[threadgroup_position_in_grid]], ushort tid[[thread_index_in_threadgroup]],
+    ushort sg[[simdgroup_index_in_threadgroup]], ushort lane[[thread_index_in_simdgroup]]) {
+    threadgroup half sab[2*64*GEMM_RM_LD];
+    threadgroup half* sa = sab;
+    threadgroup half* sb = sab + 64*GEMM_RM_LD;
+    threadgroup half* gu = sab;
+
+    const uint2 tile = tgp;
+    const uint i0 = tile.x*32u, m0 = tile.y*64u;
+    const uint wpr = K/8u, gpr = K/32u;
+    const ushort fh = sg & 1, th = sg >> 1;
+    simdgroup_float8x8 acc[16];
+    for (ushort i = 0; i < 16; i++) acc[i] = make_filled_simdgroup_matrix<float,8,8>(0.0f);
+
+    const ushort fr = tid >> 1, kh = tid & 1;
+    const bool wok = i0 + (fr & 31u) < I;
+    const uint ncol = fr < 32 ? i0 + fr : I + i0 + (fr - 32u);
+    const ushort tr = tid >> 1, kh2 = tid & 1;
+    const uint mrow = m0 + tr;
+    const bool aok = mrow < M;
+
+    threadgroup half4* wp = (threadgroup half4*)(sa + fr*GEMM_RM_LD + kh*16);
+    threadgroup half4* ap = (threadgroup half4*)(sb + tr*GEMM_RM_LD + kh2*16);
+
+    if (m0 + 64u <= M && i0 + 32u <= I) {
+        device const uint2* w_ptr = (device const uint2*)(W + ncol*wpr + kh*2u);
+        device const half* ws_ptr = WS + ncol*gpr;
+        device const half4* a_ptr = (device const half4*)(A + mrow*K + kh2*16u);
+        for (uint k0 = 0; k0 < K; k0 += 32u) {
+            if (k0 > 0u) threadgroup_barrier(mem_flags::mem_threadgroup);
+            const uint2 wv = *w_ptr;
+            const half2 hs = half2(*ws_ptr);
+            for (ushort w = 0; w < 2; w++) {
+                const uint word = wv[w];
+                const half2 v0 = gemm_dq2(word, 0, hs), v1 = gemm_dq2(word, 1, hs);
+                const half2 v2 = gemm_dq2(word, 2, hs), v3 = gemm_dq2(word, 3, hs);
+                wp[w*2]     = half4(v0.x, v1.x, v2.x, v3.x);
+                wp[w*2 + 1] = half4(v0.y, v1.y, v2.y, v3.y);
+            }
+            ap[0] = a_ptr[0]; ap[1] = a_ptr[1]; ap[2] = a_ptr[2]; ap[3] = a_ptr[3];
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+
+            #pragma clang loop unroll(full)
+            for (ushort ik = 0; ik < 4; ik++) {
+                simdgroup_half8x8 a[4], b[4];
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++) simdgroup_load(a[t], sb + (th*32 + t*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort f = 0; f < 4; f++) simdgroup_load(b[f], sa + (fh*32 + f*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD, ulong2(0, 0), true);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++)
+                    for (ushort f = 0; f < 4; f++)
+                        simdgroup_multiply_accumulate(acc[t*4 + f], a[t], b[f], acc[t*4 + f]);
+            }
+            w_ptr += 2;
+            ws_ptr += 1;
+            a_ptr += 8;
+        }
+    } else {
+        for (uint k0 = 0; k0 < K; k0 += 32u) {
+            if (k0 > 0u) threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (wok) {
+                const uint2 wv = *(device const uint2*)(W + ncol*wpr + k0/8u + kh*2u);
+                const half2 hs = half2(WS[ncol*gpr + k0/32u]);
+                for (ushort w = 0; w < 2; w++) {
+                    const uint word = wv[w];
+                    const half2 v0 = gemm_dq2(word, 0, hs), v1 = gemm_dq2(word, 1, hs);
+                    const half2 v2 = gemm_dq2(word, 2, hs), v3 = gemm_dq2(word, 3, hs);
+                    wp[w*2]     = half4(v0.x, v1.x, v2.x, v3.x);
+                    wp[w*2 + 1] = half4(v0.y, v1.y, v2.y, v3.y);
+                }
+            } else {
+                wp[0] = half4(0.0h); wp[1] = half4(0.0h); wp[2] = half4(0.0h); wp[3] = half4(0.0h);
+            }
+            if (aok) {
+                device const half4* s4 = (device const half4*)(A + mrow*K + k0 + kh2*16u);
+                ap[0] = s4[0]; ap[1] = s4[1]; ap[2] = s4[2]; ap[3] = s4[3];
+            } else {
+                ap[0] = half4(0.0h); ap[1] = half4(0.0h); ap[2] = half4(0.0h); ap[3] = half4(0.0h);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+
+            #pragma clang loop unroll(full)
+            for (ushort ik = 0; ik < 4; ik++) {
+                simdgroup_half8x8 a[4], b[4];
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++) simdgroup_load(a[t], sb + (th*32 + t*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort f = 0; f < 4; f++) simdgroup_load(b[f], sa + (fh*32 + f*8)*GEMM_RM_LD + ik*8, GEMM_RM_LD, ulong2(0, 0), true);
+                simdgroup_barrier(mem_flags::mem_none);
+                for (ushort t = 0; t < 4; t++)
+                    for (ushort f = 0; f < 4; f++)
+                        simdgroup_multiply_accumulate(acc[t*4 + f], a[t], b[f], acc[t*4 + f]);
+            }
+        }
+    }
+
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const ushort qid = lane >> 2;
+    const ushort fm = (qid & 4) + ((lane >> 1) & 3);
+    const ushort fn = (qid & 2) * 2 + (lane & 1) * 2;
+    for (ushort t = 0; t < 4; t++)
+        for (ushort f = 0; f < 4; f++) {
+            const ushort r = (th*4 + t)*8 + fm, c0 = (fh*4 + f)*8 + fn;
+            gu[r*64 + c0]     = half(acc[t*4 + f].thread_elements()[0]);
+            gu[r*64 + c0 + 1] = half(acc[t*4 + f].thread_elements()[1]);
+        }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (ushort e = tid; e < 64*32; e += 128) {
+        const ushort r = e / 32, j = e % 32;
+        const uint m = m0 + r, i = i0 + j;
+        if (m < M && i < I) {
+            float g = float(gu[r*64 + j]), u = float(gu[r*64 + 32 + j]);
+            C[m*I + i] = half(glu_act_f16(g, act)*u);
+        }
+    }
+}
