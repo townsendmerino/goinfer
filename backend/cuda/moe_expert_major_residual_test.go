@@ -318,8 +318,8 @@ func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
 			}
 			want, q0 := arm(true)
 			got, q1 := arm(false)
-			if q0 != 0 || q1 == 0 {
-				t.Fatalf("queued copies: %d in the waited arm (want 0), %d in the queued arm (want some)", q0, q1)
+			if q1 <= q0 { // the waited arm's count is the prefill's own queued copies, which both arms make
+				t.Fatalf("queued copies: %d in the waited arm, %d in the queued arm (want more: the expert copies)", q0, q1)
 			}
 			if len(want) != 2*M || len(got) != len(want) {
 				t.Fatalf("rows: %d waited, %d queued, want %d", len(want), len(got), 2*M)
