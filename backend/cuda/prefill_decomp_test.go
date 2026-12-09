@@ -123,8 +123,7 @@ func TestPrefillDecomp(t *testing.T) {
 	defer mc.Close()
 	rf := mustResident(t, mc)
 	if *decompSplitKV {
-		prefillSplitKVForceForTest = true
-		t.Cleanup(func() { prefillSplitKVForceForTest = false })
+		testgate.SetForTest(t, &prefillSplitKVForceForTest, true)
 	}
 	for f := range strings.SplitSeq(*decompOff, ",") {
 		if f = strings.TrimSpace(f); f != "" {

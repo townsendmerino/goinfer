@@ -377,13 +377,14 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 		tm = lm.constrainedTemplate(ts)
 	}
 	system, turns := messagesToTurns(req.Messages)
-	ids, err := lm.promptForT(tm, system, turns)
+	ns := requestNamespace(r)
+	enc, err := lm.encodePromptIn(tm, system, turns, nil, nil, ns)
 	if err != nil {
 		writeServerErr(w, "encode: "+err.Error())
 		return
 	}
 	req.Sampling.ConfidenceOK = true // written back below
-	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, nil, ids)
+	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, nil, enc, nil, ns)
 	if err != nil {
 		writePrepareErr(w, err)
 		return
