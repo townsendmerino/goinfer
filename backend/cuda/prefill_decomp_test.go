@@ -29,7 +29,7 @@ var (
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
-	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), tile (the grouped expert GEMV with four weight rows a warp)")
+	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router)")
 )
 
 type decompTraceCounts struct {
@@ -176,8 +176,6 @@ func decompSetLever(t *testing.T, rf *cudaResident, lever string, off bool) {
 		rf.psFold.boundOnly = off
 	case "route":
 		rf.routeRowsOff = off
-	case "tile":
-		rf.moeTileOff = off
 	default:
 		t.Fatalf("unknown lever %q", lever)
 	}

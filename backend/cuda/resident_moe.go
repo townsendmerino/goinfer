@@ -394,8 +394,6 @@ type moeState struct {
 	moeRowsOff                                              bool     // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
 	bRouterRows, bRouteRows                                 Pipeline // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
 	routeRowsOff                                            bool     // test seam: route the expert-major path's rows one launch pair a row
-	bMoeTile                                                Pipeline // gemv_w4a8_moe_tile (moe_rows.cu); zero when it did not load
-	moeTileOff                                              bool     // test seam: the grouped path launches gemv_w4a8_moe_rows (the A/B reference)
 	fRoute, fRouterGemv, fMoEGemv, fMoEWacc, fSharedCombine Pipeline
 	fMoEWaccBias                                            Pipeline // gpt-oss: wacc + per-expert down bias
 	fRouterF32, fScaleWgt, fRmsNW, fScaleVec                Pipeline // gemma4 MoE (router_f32 module)

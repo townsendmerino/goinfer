@@ -243,10 +243,6 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 				if e8 != nil || e9 != nil {
 					r.bMoeRows, r.bGluRows = Pipeline{}, Pipeline{}
 				}
-				// The grouped GEMV with several weight rows a warp. Optional: without it the grouped path keeps gemv_w4a8_moe_rows.
-				if r.bMoeTile, e8 = r.dev.NewComputePipeline(rmod, "gemv_w4a8_moe_tile"); e8 != nil {
-					r.bMoeTile = Pipeline{}
-				}
 				// The batched router. Optional: without both, expert-major routes row by row.
 				r.bRouterRows, e8 = r.dev.NewComputePipeline(rmod, "gemv_f32_a8_rows")
 				r.bRouteRows, e9 = r.dev.NewComputePipeline(rmod, "moe_route_rows")
