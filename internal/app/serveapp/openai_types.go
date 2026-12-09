@@ -1,6 +1,8 @@
 package serveapp
 
 import (
+	"context"
+
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
@@ -61,11 +63,17 @@ type genRequest struct {
 	boundary      int
 	keep          int
 	msgBoundary   int
+	readOnly      bool
 	fromModel     []string
 	callPostCheck bool
 	clock         *jobs.TurnClock
 }
 
-func (gr *genRequest) kvScope() kvScope {
-	return kvScope{Boundary: gr.boundary, Keep: gr.keep, MsgBoundary: gr.msgBoundary}
+func (gr *genRequest) kvScopeFor(ctx context.Context) kvScope {
+	return kvScope{
+		Boundary:    gr.boundary,
+		Keep:        gr.keep,
+		MsgBoundary: gr.msgBoundary,
+		ReadOnly:    gr.readOnly || kvReadOnlyFrom(ctx),
+	}
 }

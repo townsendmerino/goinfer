@@ -15,6 +15,34 @@ type SessionPool interface {
 	Checkin(s *decoder.Session)
 }
 
+type scopedSessionPool interface {
+	AcquireScope(prompt []int, readOnly bool) *decoder.Session
+}
+
+type poolReadOnlyKey struct{}
+
+func withPoolReadOnly(ctx context.Context, readOnly bool) context.Context {
+	if !readOnly {
+		return ctx
+	}
+	return context.WithValue(ctx, poolReadOnlyKey{}, true)
+}
+
+func poolReadOnlyFrom(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	ro, _ := ctx.Value(poolReadOnlyKey{}).(bool)
+	return ro
+}
+
+func acquireSession(p SessionPool, prompt []int, readOnly bool) *decoder.Session {
+	if sp, ok := p.(scopedSessionPool); ok {
+		return sp.AcquireScope(prompt, readOnly)
+	}
+	return p.Acquire(prompt)
+}
+
 // Local is the Engine a loaded model generates on in this process: the GPU-resident paths, or a session from Pool with
 // its speculative variants.
 type Local struct {
@@ -31,7 +59,8 @@ type Local struct {
 // Start begins one generation on d.
 func (d Local) Start(ctx context.Context, req Request) *Stream {
 	if req.Lazy != nil && req.Masker == nil && req.Media == nil && !req.NoSpeculation && (d.Drafter != nil || d.Speculative) {
-		return lazyTurn(decoder.WithKVScope(ctx, req.Scope), req, req.Lazy, d.lazyFree, d.lazyConstrained) // the scope plain resident Generate takes
+		lctx := withPoolReadOnly(decoder.WithKVScope(ctx, req.Scope), req.Scope.ReadOnly)
+		return lazyTurn(lctx, req, req.Lazy, d.lazyFree, d.lazyConstrained) // the scope plain resident Generate takes
 	}
 	return GenerationStream(d.generate(ctx, req))
 }
@@ -50,7 +79,7 @@ func (d Local) lazyFree(ctx context.Context, prompt []int, max int, sp decoder.S
 		s, g, err := d.Model.GenerateNgramSpeculativeAdaptive(cost.Off(ctx), prompt, max, &decoder.NgramDrafter{}, &decoder.AdaptiveDepth{MaxDraft: 8}, sp)
 		return s, g, nil, err
 	}
-	sess := d.Pool.Acquire(prompt)
+	sess := acquireSession(d.Pool, prompt, poolReadOnlyFrom(ctx))
 	s, g, err := sess.GenerateNgramSpeculativeAdaptive(cost.Off(ctx), prompt, max, &decoder.NgramDrafter{}, &decoder.AdaptiveDepth{MaxDraft: 8}, sp)
 	if err != nil {
 		d.Pool.Checkin(sess)
@@ -67,7 +96,7 @@ func (d Local) lazyConstrained(ctx context.Context, prompt []int, max int, sp de
 		s, g := d.Model.Generate(ctx, prompt, max, sp)
 		return s, g, nil, nil
 	}
-	sess := d.Pool.Acquire(prompt)
+	sess := acquireSession(d.Pool, prompt, poolReadOnlyFrom(ctx))
 	s, g := sess.Generate(ctx, prompt, max, sp)
 	return s, g, func() { d.Pool.Checkin(sess) }, nil
 }
@@ -80,7 +109,7 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 		if d.media != nil {
 			m = d.media
 		}
-		stream, gen = generateMedia(cost.Off(ctx), m, req)
+		stream, gen = generateMedia(cost.Off(decoder.WithKVScope(ctx, req.Scope)), m, req)
 		return stream, gen, nil
 	}
 	// GPU-resident models take the stateless path. Generate engages the resident DecodeRunner only with no session
@@ -108,13 +137,13 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 			// Pretrained block drafter (--drafter): a whole block per round, verified in one batched pass.
 			// GenerateStream validates the sampler and returns an error before touching any state, so a request with
 			// temperature or penalties falls back exactly.
-			if s, gn, err := dr.GenerateStream(cost.Off(ctx), req.PromptIDs, req.MaxTokens, req.Sampling); err == nil {
+			if s, gn, err := dr.GenerateStream(cost.Off(gctx), req.PromptIDs, req.MaxTokens, req.Sampling); err == nil {
 				stream, gen = s, gn
 			} else {
 				stream, gen = d.Model.Generate(gctx, req.PromptIDs, req.MaxTokens, req.Sampling)
 			}
 		} else if d.Speculative && req.Masker == nil {
-			if s, gn, err := d.Model.GenerateNgramSpeculativeAdaptive(cost.Off(ctx), req.PromptIDs, req.MaxTokens, &decoder.NgramDrafter{}, &decoder.AdaptiveDepth{MaxDraft: 8}, req.Sampling); err == nil {
+			if s, gn, err := d.Model.GenerateNgramSpeculativeAdaptive(cost.Off(gctx), req.PromptIDs, req.MaxTokens, &decoder.NgramDrafter{}, &decoder.AdaptiveDepth{MaxDraft: 8}, req.Sampling); err == nil {
 				stream, gen = s, gn
 			} else {
 				stream, gen = d.Model.Generate(gctx, req.PromptIDs, req.MaxTokens, req.Sampling)
@@ -129,7 +158,7 @@ func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, ge
 	// only the new suffix is prefilled. The session is checked out for this generation, and its check-in (done) runs once the shell has drained the stream (the generation goroutine
 	// reconciles the session before closing it), so the next acquire, or a background demote or save, sees a
 	// consistent session.
-	sess := d.Pool.Acquire(req.PromptIDs)
+	sess := acquireSession(d.Pool, req.PromptIDs, req.Scope.ReadOnly)
 	done = func() { d.Pool.Checkin(sess) }
 	switch {
 	case req.NoSpeculation:
