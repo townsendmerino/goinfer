@@ -387,3 +387,171 @@ func TestMoERows_plantedRankSwapIsCaught(t *testing.T) {
 		t.Logf("planted rank swap: %d of %d residual elements differ, as they must", d, n)
 	}
 }
+
+// TestMoERows_routerEqualsPerRow: gemv_f32_a8_rows and moe_route_rows against gemv_f32_a8 and moe_route (moe.ptx), one launch a
+// row: every logit, routed expert id and routing weight, bit for bit, for softmax and sigmoid scoring, a selection bias,
+// renormalized and scaled weights and group-limited routing, at expert counts on and off the block width.
+func TestMoERows_routerEqualsPerRow(t *testing.T) {
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	dev, err := gc.GetDevice(0)
+	if err != nil {
+		t.Skipf("no device: %v", err)
+	}
+	cx, err := dev.Primary()
+	if err != nil {
+		t.Skipf("primary ctx: %v", err)
+	}
+	defer cx.Close()
+	bg := context.Background()
+	fn := func(ptx []byte, name string) *gc.Function {
+		t.Helper()
+		mod, err := cx.LoadModule(ptx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := mod.Function(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	fnGemv, fnRoute := fn(moePTX, "gemv_f32_a8"), fn(moePTX, "moe_route")
+	fnGemvRows, fnRouteRows := fn(moeRowsPTX, "gemv_f32_a8_rows"), fn(moeRowsPTX, "moe_route_rows")
+	stream := mustStream(t, cx)
+	var rng uint32 = 20261209
+	next := func() uint32 { rng = rng*1664525 + 1013904223; return rng }
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	sync := func() { t.Helper(); must(stream.Synchronize(bg)); must(cx.Synchronize(bg)) }
+
+	const M = 37
+	type routeCfg struct {
+		k, sigmoid, norm int32
+		scale            float32
+		nGroup, topkG    int32
+		bias             bool
+	}
+	logitsChecked, routesChecked := 0, 0
+	for _, g := range []struct{ nE, K int }{{256, 2048}, {128, 896}, {60, 96}} {
+		w := make([]float32, g.nE*g.K)
+		for i := range w {
+			w[i] = float32(int32(next()>>8)%2000-1000) / 9000
+		}
+		aWords := g.K / 4
+		act := make([]int32, M*aWords)
+		for i := range act {
+			var p int32
+			for b := range 4 {
+				p |= (int32(int8(next()>>24)) & 0xff) << (8 * uint(b))
+			}
+			act[i] = p
+		}
+		scale := make([]float32, M)
+		for i := range scale {
+			scale[i] = float32(next()>>10%1000+1) / 40000
+		}
+		dW, dA, dSc := mustAlloc[float32](t, cx, len(w)), mustAlloc[int32](t, cx, len(act)), mustAlloc[float32](t, cx, M)
+		must(gc.CopyHtoD(bg, dW, w))
+		must(gc.CopyHtoD(bg, dA, act))
+		must(gc.CopyHtoD(bg, dSc, scale))
+		dLogits := mustAlloc[float32](t, cx, M*g.nE)
+		sync()
+		must(fnGemvRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32(g.nE), GridY: M, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+			gc.Arg(dW), gc.Arg(dA), gc.Arg(dSc), gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.K)), gc.Arg(dLogits)))
+		sync()
+		got := make([]float32, M*g.nE)
+		must(gc.CopyDtoH(bg, got, dLogits))
+		// The per-row reference logits, kept on the device row by row for the route reference below.
+		rowLogits := make([]*gc.Buffer[float32], M)
+		distinct := map[uint32]bool{}
+		for m := range M {
+			rA, rS := mustAlloc[int32](t, cx, aWords), mustAlloc[float32](t, cx, 1)
+			rowLogits[m] = mustAlloc[float32](t, cx, g.nE)
+			must(gc.CopyHtoD(bg, rA, act[m*aWords:(m+1)*aWords]))
+			must(gc.CopyHtoD(bg, rS, scale[m:m+1]))
+			sync()
+			must(fnGemv.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32(g.nE), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+				gc.Arg(dW), gc.Arg(rA), gc.Arg(rS), gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.K)), gc.Arg(rowLogits[m])))
+			sync()
+			want := make([]float32, g.nE)
+			must(gc.CopyDtoH(bg, want, rowLogits[m]))
+			for n, wv := range want {
+				distinct[math.Float32bits(wv)] = true
+				if gv := got[m*g.nE+n]; math.Float32bits(gv) != math.Float32bits(wv) {
+					t.Fatalf("nE=%d K=%d row %d expert %d: batched logit %v, per-row %v", g.nE, g.K, m, n, gv, wv)
+				}
+				logitsChecked++
+			}
+			rA.Close()
+			rS.Close()
+		}
+		if len(distinct) < M*g.nE/2 {
+			t.Fatalf("VOID: nE=%d K=%d: the reference logits hold only %d distinct values", g.nE, g.K, len(distinct))
+		}
+
+		cfgs := []routeCfg{{k: 8}, {k: 8, norm: 1, bias: true}, {k: 6, sigmoid: 1, norm: 1, scale: 2.5}, {k: 3, sigmoid: 1, bias: true}}
+		if g.nE%4 == 0 {
+			cfgs = append(cfgs, routeCfg{k: 4, sigmoid: 1, norm: 1, scale: 2.5, nGroup: 4, topkG: 2, bias: true})
+		}
+		for _, c := range cfgs {
+			bias := make([]float32, g.nE)
+			if c.bias {
+				for i := range bias {
+					bias[i] = float32(int32(next()>>8)%2000-1000) / 20000
+				}
+			}
+			dBias := mustAlloc[float32](t, cx, g.nE)
+			must(gc.CopyHtoD(bg, dBias, bias))
+			k := int(c.k)
+			dIdx, dWgt := mustAlloc[uint32](t, cx, M*k), mustAlloc[float32](t, cx, M*k)
+			sync()
+			must(fnRouteRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32((M + moeRouteRowsBlock - 1) / moeRouteRowsBlock), GridY: 1, GridZ: 1, BlockX: moeRouteRowsBlock, BlockY: 1, BlockZ: 1},
+				gc.Arg(dLogits), gc.Arg(dBias), gc.Arg(dIdx), gc.Arg(dWgt), gc.ArgValue(int32(g.nE)), gc.ArgValue(c.k), gc.ArgValue(c.sigmoid), gc.ArgValue(c.norm),
+				gc.ArgValue(c.scale), gc.ArgValue(c.nGroup), gc.ArgValue(c.topkG), gc.ArgValue(int32(M))))
+			sync()
+			gotIdx, gotWgt := make([]uint32, M*k), make([]float32, M*k)
+			must(gc.CopyDtoH(bg, gotIdx, dIdx))
+			must(gc.CopyDtoH(bg, gotWgt, dWgt))
+			experts := map[uint32]bool{}
+			for m := range M {
+				rIdx, rWgt := mustAlloc[uint32](t, cx, k), mustAlloc[float32](t, cx, k)
+				must(fnRoute.LaunchOn(bg, stream, gc.LaunchConfig{GridX: 1, GridY: 1, GridZ: 1, BlockX: 1, BlockY: 1, BlockZ: 1},
+					gc.Arg(rowLogits[m]), gc.Arg(dBias), gc.Arg(rIdx), gc.Arg(rWgt), gc.ArgValue(int32(g.nE)), gc.ArgValue(c.k), gc.ArgValue(c.sigmoid), gc.ArgValue(c.norm),
+					gc.ArgValue(c.scale), gc.ArgValue(c.nGroup), gc.ArgValue(c.topkG)))
+				sync()
+				wantIdx, wantWgt := make([]uint32, k), make([]float32, k)
+				must(gc.CopyDtoH(bg, wantIdx, rIdx))
+				must(gc.CopyDtoH(bg, wantWgt, rWgt))
+				for j := range k {
+					experts[wantIdx[j]] = true
+					if gotIdx[m*k+j] != wantIdx[j] || math.Float32bits(gotWgt[m*k+j]) != math.Float32bits(wantWgt[j]) {
+						t.Fatalf("nE=%d %+v row %d rank %d: batched (%d, %v), per-row (%d, %v)", g.nE, c, m, j, gotIdx[m*k+j], gotWgt[m*k+j], wantIdx[j], wantWgt[j])
+					}
+					routesChecked++
+				}
+				rIdx.Close()
+				rWgt.Close()
+			}
+			if len(experts) < 8 {
+				t.Fatalf("VOID: nE=%d %+v: the rows route to only %d distinct experts", g.nE, c, len(experts))
+			}
+			dBias.Close()
+			dIdx.Close()
+			dWgt.Close()
+		}
+		for _, b := range rowLogits {
+			b.Close()
+		}
+		dW.Close()
+		dA.Close()
+		dSc.Close()
+		dLogits.Close()
+	}
+	t.Logf("batched router equals the per-row kernels on %d logits and %d routed (expert, weight) pairs", logitsChecked, routesChecked)
+}

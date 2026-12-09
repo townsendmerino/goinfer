@@ -160,7 +160,8 @@ var (
 
 // TestMoEExpertMajorCUDA_residualIdenticalReal is TestMoEExpertMajorCUDA_residualIdentical's comparison on a real checkpoint
 // loaded as serve loads it with C' expert staging (-emres.model): the expert-major prefill against the per-row path on the f32
-// residual of every prompt row, over more rows than one pass, so a later pass's experts meet the cache an earlier one left.
+// residual of every prompt row, over more rows than one pass, so a later pass's experts meet the cache an earlier one left
+// (the expert-major arm must take hits there).
 func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 	if *emresModel == "" {
 		t.Skip("set -emres.model to a real MoE checkpoint")
@@ -201,11 +202,21 @@ func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 		if ran := cudaMoeExpertMajorRuns != before; ran != on {
 			t.Fatalf("expert-major ran = %v with the flag %v: the arm is not the one named", ran, on)
 		}
+		var hits, misses uint64
+		for i := range r.layers {
+			if c := r.layers[i].expCache; c != nil {
+				hits += c.Hits()
+				misses += c.Misses()
+			}
+		}
 		if len(rows) <= r.prefillPassRows() {
 			t.Fatalf("%d rows fit one pass of %d: raise -emres.rows so a second pass meets the first one's cache", len(rows), r.prefillPassRows())
 		}
-		t.Logf("expert-major=%v: %d rows, pass width %d, %d cache slots, load %v, prefill %v", on, len(rows), r.prefillPassRows(), r.cacheSlots,
-			t1.Sub(t0).Round(time.Millisecond), time.Since(t1).Round(time.Millisecond))
+		if on && hits == 0 {
+			t.Errorf("expert-major took no cache hits over %d passes: a pass does not reach the experts the one before left resident", (len(rows)+r.prefillPassRows()-1)/r.prefillPassRows())
+		}
+		t.Logf("expert-major=%v: %d rows, pass width %d, %d cache slots, %d hits, %d misses, load %v, prefill %v", on, len(rows), r.prefillPassRows(), r.cacheSlots,
+			hits, misses, t1.Sub(t0).Round(time.Millisecond), time.Since(t1).Round(time.Millisecond))
 		return rows
 	}
 	off := arm(false)

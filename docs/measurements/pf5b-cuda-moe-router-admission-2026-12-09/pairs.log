@@ -1,0 +1,87 @@
+2026-12-09 11:47:04 identities start; load 2.98 avail 58GB vram 402 MiB
+2026-12-09 11:48:25 identities rc=0; 13 pass, 0 fail
+2026-12-09 11:48:25 pairs start; old 5ad550dbb1f4aa9a new 1f947d04e04fe7d2
+2026-12-09 11:48:25 start pair1-old arm=old K=2048; load 2.97 avail 58GB vram 402 MiB
+2026-12-09 11:49:50 done pair1-old rc=0 cold N=2048 unprofiled wall 11.46s (178.7 tok/s, 5.60 ms/token);
+2026-12-09 11:49:50 start pair1-new arm=new K=2048; load 3.12 avail 59GB vram 402 MiB
+2026-12-09 11:50:37 done pair1-new rc=0 cold N=2048 unprofiled wall 7.444s (275.1 tok/s, 3.63 ms/token);
+2026-12-09 11:50:37 pairs done 1 of 10
+2026-12-09 11:50:37 start pair2-new arm=new K=2048; load 2.31 avail 58GB vram 402 MiB
+2026-12-09 11:51:25 done pair2-new rc=0 cold N=2048 unprofiled wall 7.452s (274.8 tok/s, 3.64 ms/token);
+2026-12-09 11:51:25 start pair2-old arm=old K=2048; load 2.17 avail 58GB vram 402 MiB
+2026-12-09 11:52:28 done pair2-old rc=0 cold N=2048 unprofiled wall 11.488s (178.3 tok/s, 5.61 ms/token);
+2026-12-09 11:52:28 pairs done 2 of 10
+2026-12-09 11:52:28 start pair3-old arm=old K=2048; load 1.78 avail 58GB vram 402 MiB
+2026-12-09 11:53:31 done pair3-old rc=0 cold N=2048 unprofiled wall 11.49s (178.2 tok/s, 5.61 ms/token);
+2026-12-09 11:53:31 start pair3-new arm=new K=2048; load 2.48 avail 58GB vram 402 MiB
+2026-12-09 11:54:19 done pair3-new rc=0 cold N=2048 unprofiled wall 7.414s (276.2 tok/s, 3.62 ms/token);
+2026-12-09 11:54:19 pairs done 3 of 10
+2026-12-09 11:54:19 start pair4-new arm=new K=2048; load 2.35 avail 58GB vram 402 MiB
+2026-12-09 11:55:06 done pair4-new rc=0 cold N=2048 unprofiled wall 7.458s (274.6 tok/s, 3.64 ms/token);
+2026-12-09 11:55:06 start pair4-old arm=old K=2048; load 2.15 avail 58GB vram 402 MiB
+2026-12-09 11:56:09 done pair4-old rc=0 cold N=2048 unprofiled wall 11.473s (178.5 tok/s, 5.60 ms/token);
+2026-12-09 11:56:09 pairs done 4 of 10
+2026-12-09 11:56:09 start pair5-old arm=old K=2048; load 2.11 avail 58GB vram 402 MiB
+2026-12-09 11:57:12 done pair5-old rc=0 cold N=2048 unprofiled wall 11.503s (178.0 tok/s, 5.62 ms/token);
+2026-12-09 11:57:12 start pair5-new arm=new K=2048; load 2.58 avail 58GB vram 402 MiB
+2026-12-09 11:58:00 done pair5-new rc=0 cold N=2048 unprofiled wall 7.43s (275.6 tok/s, 3.63 ms/token);
+2026-12-09 11:58:00 pairs done 5 of 10
+2026-12-09 11:58:00 start pair6-new arm=new K=2048; load 1.94 avail 58GB vram 402 MiB
+2026-12-09 11:58:47 done pair6-new rc=0 cold N=2048 unprofiled wall 7.449s (274.9 tok/s, 3.64 ms/token);
+2026-12-09 11:58:47 start pair6-old arm=old K=2048; load 2.02 avail 58GB vram 402 MiB
+2026-12-09 11:59:50 done pair6-old rc=0 cold N=2048 unprofiled wall 11.466s (178.6 tok/s, 5.60 ms/token);
+2026-12-09 11:59:50 pairs done 6 of 10
+2026-12-09 11:59:50 start pair7-old arm=old K=2048; load 1.65 avail 58GB vram 402 MiB
+2026-12-09 12:00:53 done pair7-old rc=0 cold N=2048 unprofiled wall 11.478s (178.4 tok/s, 5.60 ms/token);
+2026-12-09 12:00:53 start pair7-new arm=new K=2048; load 2.24 avail 58GB vram 402 MiB
+2026-12-09 12:01:41 done pair7-new rc=0 cold N=2048 unprofiled wall 7.453s (274.8 tok/s, 3.64 ms/token);
+2026-12-09 12:01:41 pairs done 7 of 10
+2026-12-09 12:01:41 start pair8-new arm=new K=2048; load 2.09 avail 59GB vram 402 MiB
+2026-12-09 12:02:28 done pair8-new rc=0 cold N=2048 unprofiled wall 7.45s (274.9 tok/s, 3.64 ms/token);
+2026-12-09 12:02:28 start pair8-old arm=old K=2048; load 2.16 avail 58GB vram 402 MiB
+2026-12-09 12:03:31 done pair8-old rc=0 cold N=2048 unprofiled wall 11.493s (178.2 tok/s, 5.61 ms/token);
+2026-12-09 12:03:31 pairs done 8 of 10
+2026-12-09 12:03:32 start pair9-old arm=old K=2048; load 2.10 avail 59GB vram 402 MiB
+2026-12-09 12:04:35 done pair9-old rc=0 cold N=2048 unprofiled wall 11.471s (178.5 tok/s, 5.60 ms/token);
+2026-12-09 12:04:35 start pair9-new arm=new K=2048; load 1.88 avail 58GB vram 402 MiB
+2026-12-09 12:05:22 done pair9-new rc=0 cold N=2048 unprofiled wall 7.448s (275.0 tok/s, 3.64 ms/token);
+2026-12-09 12:05:22 pairs done 9 of 10
+2026-12-09 12:05:22 start pair10-new arm=new K=2048; load 2.16 avail 58GB vram 402 MiB
+2026-12-09 12:06:10 done pair10-new rc=0 cold N=2048 unprofiled wall 7.454s (274.7 tok/s, 3.64 ms/token);
+2026-12-09 12:06:10 start pair10-old arm=old K=2048; load 2.28 avail 58GB vram 402 MiB
+2026-12-09 12:07:13 done pair10-old rc=0 cold N=2048 unprofiled wall 11.477s (178.4 tok/s, 5.60 ms/token);
+2026-12-09 12:07:13 pairs done 10 of 10
+2026-12-09 12:07:13 start admit-only arm=new-route-off K=2048; load 2.25 avail 59GB vram 402 MiB
+2026-12-09 12:08:13 done admit-only rc=0 cold N=2048 unprofiled wall 10.679s (191.8 tok/s, 5.21 ms/token);
+2026-12-09 12:08:13 decomposition, new arm, cells 2048,8192,16384 with 2048 appended (about 25 min)
+2026-12-09 12:08:13 start decomp-new arm=new K=2048,8192,16384; load 2.06 avail 59GB vram 402 MiB
+2026-12-09 12:29:52 done decomp-new rc=0 cold N=2048 unprofiled wall 7.515s (272.5 tok/s, 3.67 ms/token);cold N=8192 unprofiled wall 42.851s (191.2 tok/s, 5.23 ms/token);app 2048@6144 unprofiled wall 14.558s (140.7 tok/s, 7.11 ms/token);cold N=16384 unprofiled wall 1m53.29s (144.6 tok/s, 6.91 ms/token);app 2048@14336 unprofiled wall 19.381s (105.7 tok/s, 9.46 ms/token);
+    prefill_decomp_test.go:137: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="route" splitkvForced=false VmHWM=36392.0MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:149: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+    prefill_decomp_test.go:155: cold N=2048 unprofiled wall 10.679s (191.8 tok/s, 5.21 ms/token)
+    prefill_decomp_test.go:155: cold N=2048      1.357556203s 897.487667ms 142.220574ms 19.090066ms 8.370184237s 10.786538747s    77.6%  (attn 8.3% rec 1.3%)
+    prefill_decomp_test.go:155: cold N=2048      moeFFN parts: route 3.632888523s admit 1.898239185s expert 2.032346265s fold 43.281897ms shared 727.414988ms (sum 8.334170858s of moeFFN 8.370184237s)
+    prefill_decomp_test.go:155: cold N=2048      ops: launches=291939 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0) syncUp=41490(17460.02MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1498(7383.06MiB) peakLive=305.15MiB moeHits=4435 moeMisses=10297 logits=19a448a385cf36a5 VmHWM=36445.6MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:137: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36407.3MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:149: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+    prefill_decomp_test.go:155: cold N=2048 unprofiled wall 7.515s (272.5 tok/s, 3.67 ms/token)
+    prefill_decomp_test.go:155: cold N=2048      1.357744347s 900.720974ms 142.309125ms 19.049416ms 5.155004661s 7.574828523s    68.1%  (attn 11.9% rec 1.9%)
+    prefill_decomp_test.go:155: cold N=2048      moeFFN parts: route 349.844825ms admit 1.963603804s expert 2.033386775s fold 43.410079ms shared 728.708921ms (sum 5.118954404s of moeFFN 5.155004661s)
+    prefill_decomp_test.go:155: cold N=2048      ops: launches=129195 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0) syncUp=42742(17988.20MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1578(7459.65MiB) peakLive=305.15MiB moeHits=4434 moeMisses=10610 logits=c290088560a161c3 VmHWM=36986.1MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:155: cold N=8192 unprofiled wall 42.851s (191.2 tok/s, 5.23 ms/token)
+    prefill_decomp_test.go:155: cold N=8192      5.466468861s 16.513252826s 573.03417ms 76.993533ms 20.559085776s 43.188835166s    47.6%  (attn 38.2% rec 1.3%)
+    prefill_decomp_test.go:155: cold N=8192      moeFFN parts: route 1.410411526s admit 7.733683936s expert 8.171818151s fold 173.501846ms shared 2.925584131s (sum 20.41499959s of moeFFN 20.559085776s)
+    prefill_decomp_test.go:155: cold N=8192      ops: launches=514899 (fastGemm=0 fastAttn=0 exactAttn=80 splitAttnGroups=0) syncUp=168280(70706.32MiB) asyncUp=0(0.00MiB) down=321(10.95MiB) alloc=6312(29832.04MiB) peakLive=305.15MiB moeHits=17739 moeMisses=41813 logits=0363b154e3493bc5 VmHWM=37021.8MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:158: app 2048@6144 unprofiled wall 14.558s (140.7 tok/s, 7.11 ms/token)
+    prefill_decomp_test.go:158: app 2048@6144    1.36709283s 7.987980466s 143.541139ms 19.31606ms 5.122620721s 14.640551216s    35.0%  (attn 54.6% rec 1.0%)
+    prefill_decomp_test.go:158: app 2048@6144    moeFFN parts: route 351.97304ms admit 1.919073149s expert 2.041352083s fold 43.511386ms shared 731.416627ms (sum 5.087326285s of moeFFN 5.122620721s)
+    prefill_decomp_test.go:158: app 2048@6144    ops: launches=128478 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0) syncUp=41686(17505.20MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1578(7457.83MiB) peakLive=305.15MiB moeHits=4444 moeMisses=10361 logits=0363b154e3493bc5 VmHWM=37021.9MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:155: cold N=16384 unprofiled wall 1m53.29s (144.6 tok/s, 6.91 ms/token)
+    prefill_decomp_test.go:155: cold N=16384     10.938826944s 1m0.419665018s 1.14694021s 153.789143ms 41.042777417s 1m53.701998732s    36.1%  (attn 53.1% rec 1.0%)
+    prefill_decomp_test.go:155: cold N=16384     moeFFN parts: route 2.81933459s admit 15.395006941s expert 16.335668881s fold 346.918888ms shared 5.855567556s (sum 40.752496856s of moeFFN 41.042777417s)
+    prefill_decomp_test.go:155: cold N=16384     ops: launches=1031131 (fastGemm=0 fastAttn=0 exactAttn=110 splitAttnGroups=740) syncUp=335484(140921.20MiB) asyncUp=0(0.00MiB) down=641(20.95MiB) alloc=12634(59977.97MiB) peakLive=369.16MiB moeHits=35454 moeMisses=83372 logits=fffac7b05f4e5a9d VmHWM=37024.1MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:158: app 2048@14336 unprofiled wall 19.381s (105.7 tok/s, 9.46 ms/token)
+    prefill_decomp_test.go:158: app 2048@14336   1.368777523s 12.770124147s 143.276641ms 19.355796ms 5.138829437s 19.440363544s    26.4%  (attn 65.7% rec 0.7%)
+    prefill_decomp_test.go:158: app 2048@14336   moeFFN parts: route 353.205588ms admit 1.927098234s expert 2.044462832s fold 43.327456ms shared 733.070549ms (sum 5.101164659s of moeFFN 5.138829437s)
+    prefill_decomp_test.go:158: app 2048@14336   ops: launches=129598 (fastGemm=0 fastAttn=0 exactAttn=0 splitAttnGroups=320) syncUp=41998(17636.83MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1582(7583.99MiB) peakLive=369.16MiB moeHits=4426 moeMisses=10439 logits=fffac7b05f4e5a9d VmHWM=37024.2MiB VmSwap=0.0MiB
+2026-12-09 12:29:52 ALL DONE
