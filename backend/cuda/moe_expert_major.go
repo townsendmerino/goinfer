@@ -17,7 +17,8 @@ import (
 // reorders processing (not admission capacity) to group by expert: route every row in the chunk first, bucket (row,
 // rank) pairs by expert, then for each distinct expert admit/DMA it once and run every row assigned to it. No new
 // GEMV/SwiGLU/down-proj kernel: gemv_w4a8_moe(_wacc) and glu_quant are the per-row path's own kernels (moe.ptx, the
-// audited artifact, is untouched), called with a dedicated one-entry "current slot" index instead of the live r.slotIdx.
+// audited artifact, is untouched), called with a sub-view into a pre-uploaded slot-index identity table instead of the
+// live r.slotIdx.
 //
 // Bit-identity with the per-row path is required, and it is a statement about one operation. The per-row path adds each
 // routed expert into the residual inside gemv_w4a8_moe_wacc, whose epilogue in the shipped moe.ptx is a single fused
@@ -28,8 +29,9 @@ import (
 // that differs from the per-row path in the last bit of the residual, and TestMoEExpertMajorCUDA_residualIdentical is the
 // gate that sees it (the logits do not: an int8 requantization sits between).
 //
-// A shared expert (Ly.hasShared) runs after the fold, row by row through sharedExpert on the row's own quantized activation:
-// per row that is moeMLPPost's order, routed sum then shared expert, with the same kernels.
+// A shared expert (Ly.hasShared) runs after the fold on the M rows' quantized activations via exact batched GEMVs and
+// glu_quant_rows (or per row if ineligible): per row that is moeMLPPost's order, routed sum then shared expert, with
+// bit-identical arithmetic.
 //
 // It refuses (falls through to the per-row path, as moeMLPBatch does) on any per-expert bias table (gpt-oss: its bias
 // lookup is keyed by the live per-token slot index, which this scheme does not use the same way and was never verified
@@ -63,6 +65,21 @@ func (r *cudaResident) prefillMoERowsEligible() bool {
 	return !r.moeRowsOff && r.bMoeRows != (Pipeline{}) && r.bGluRows != (Pipeline{}) && r.gptOssSw == (Pipeline{}) && r.hidden%32 == 0 && r.moeInter%32 == 0
 }
 
+// prefillSharedExpertRowsEligible reports whether layer Ly's shared expert can batch across M rows using exact batched
+// GEMVs and glu_quant_rows while remaining bit-identical to sharedExpert per row.
+func (r *cudaResident) prefillSharedExpertRowsEligible(Ly *cudaLayer) bool {
+	if r.actG32 || r.bGluRows == (Pipeline{}) || r.gptOssSw != (Pipeline{}) || r.sharedInter <= 0 || r.sharedInter%4 != 0 {
+		return false
+	}
+	if !batchableKind(Ly.shGU.kind, false) || !batchableKind(Ly.shDown.kind, false) {
+		return false
+	}
+	if !Ly.walk.FFN.FFN.MoE.SharedUngated && !batchableKind(Ly.shGateW.kind, false) {
+		return false
+	}
+	return true
+}
+
 // moeExpertMajorState is the working set of one prefillMoEExpertMajorRun: the per-row quantized activations and routing
 // weights, and the rank-indexed accumulators that are folded in rank order.
 type moeExpertMajorState struct {
@@ -70,7 +87,22 @@ type moeExpertMajorState struct {
 	mqAll, mScAll, wgtAll     Buffer   // per-row scratch: mqAll[row]=quantized activation, mScAll[row]=its scale, wgtAll[row*topK+j]=routing weight
 	scratch                   []Buffer // rank-indexed [M,hidden] unweighted expert outputs, len topK
 	hostIdx                   []uint32 // [M*topK], this chunk's routed expert ids
-	emSlot                    Buffer   // 1-element: the CURRENTLY-resident expert's cache slot, for gemv_w4a8_moe's idx[0]
+	emSlots                   Buffer   // [cacheSlots]: identity slot table [0, 1, ..., cacheSlots-1], indexed via Buffer.At(slot*4)
+}
+
+// uploadSlotTable allocates and uploads an identity slot table [0, 1, ..., n-1] once so per-expert launches bind
+// emSlots.At(slotNo*4) without a synchronous pageable host upload per expert.
+func (r *cudaResident) uploadSlotTable(au func(int) Buffer) (Buffer, error) {
+	n := max(r.cacheSlots, 1)
+	ids := make([]uint32, n)
+	for i := range ids {
+		ids[i] = uint32(i)
+	}
+	buf := au(n)
+	if err := gpu.Upload(buf, ids); err != nil {
+		return Buffer{}, err
+	}
+	return buf, nil
 }
 
 // prefillMoEExpertMajorEligible reports whether layer Ly can take the expert-major path at all, checked once per layer
@@ -96,26 +128,36 @@ func (r *cudaResident) prefillMoEExpertMajorEligible(Ly *cudaLayer) bool {
 func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, M, hidden int) error {
 	defer r.onLine(mem.LineScratch)()
 	st := &moeExpertMajorState{M: M, hidden: hidden, moeInter: r.moeInter, topK: r.topK}
-	var scratch []Buffer
-	af := func(n int) Buffer { b := r.af(n); scratch = append(scratch, b); return b }
-	ai := func(n int) Buffer { b := r.ai(n); scratch = append(scratch, b); return b }
-	au := func(n int) Buffer { b := r.au32(n); scratch = append(scratch, b); return b }
-	defer func() {
-		for _, b := range scratch {
+	var actScratch, routeScratch []Buffer
+	releaseList := func(list *[]Buffer) {
+		for _, b := range *list {
 			r.dev.ReleaseBuf(b)
 		}
+		clear(*list)
+		*list = (*list)[:0]
+	}
+	defer func() {
+		releaseList(&routeScratch)
+		releaseList(&actScratch)
 	}()
+	afAct := func(n int) Buffer { b := r.af(n); actScratch = append(actScratch, b); return b }
+	aiAct := func(n int) Buffer { b := r.ai(n); actScratch = append(actScratch, b); return b }
+	afRoute := func(n int) Buffer { b := r.af(n); routeScratch = append(routeScratch, b); return b }
+	auRoute := func(n int) Buffer { b := r.au32(n); routeScratch = append(routeScratch, b); return b }
 
-	st.mqAll = ai(M * hidden / 4)
-	st.mScAll = af(M)
-	st.wgtAll = af(M * r.topK)
-	idxAll := au(M * r.topK) // the route kernel writes each row's expert ids here; read back ONCE after the loop
-	st.emSlot = au(1)
+	st.mqAll = aiAct(M * hidden / 4)
+	st.mScAll = afAct(M)
+	st.wgtAll = afRoute(M * r.topK)
+	idxAll := auRoute(M * r.topK) // the route kernel writes each row's expert ids here; read back ONCE after the loop
+	var slotErr error
+	if st.emSlots, slotErr = r.uploadSlotTable(auRoute); slotErr != nil {
+		return slotErr
+	}
 	st.scratch = make([]Buffer, r.topK)
 	grouped := r.prefillMoERowsEligible()
 	if grouped {
 		// One allocation, rank j at offset j*M*hidden: the grouped down GEMV addresses a (row, rank) output by one row index.
-		all := af(r.topK * M * hidden)
+		all := afRoute(r.topK * M * hidden)
 		for j := range st.scratch {
 			st.scratch[j] = all.At(j * M * hidden * 4)
 		}
@@ -123,7 +165,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 		for j := range st.scratch {
 			// Not zeroed: every (row, rank) is routed to exactly one expert, whose plain-store GEMV below writes all of that row's
 			// hidden elements before the fold reads them.
-			st.scratch[j] = af(M * hidden)
+			st.scratch[j] = afRoute(M * hidden)
 		}
 	}
 	st.hostIdx = make([]uint32, M*r.topK)
@@ -136,8 +178,8 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 
 	c := Ly.expCache
 	gu := 2 * r.moeInter
-	// admitExpert makes expert e resident in a cache slot (one DMA if it missed) and points emSlot at it.
-	admitExpert := func(e uint32) error {
+	// admitExpert makes expert e resident in a cache slot (one DMA if it missed) and returns its slot-index device view.
+	admitExpert := func(e uint32) (Buffer, error) {
 		slotNo, hit := c.Admit(e)
 		if !hit {
 			r.expBatch = r.expBatch[:0]
@@ -149,14 +191,14 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			}
 			if ue != nil {
 				c.Unadmit(slotNo, e)
-				return ue
+				return Buffer{}, ue
 			}
 		}
-		return gpu.Upload(st.emSlot, []uint32{uint32(slotNo)})
+		return st.emSlots.At(slotNo * 4), nil
 	}
 	var ce error
 	if grouped {
-		ce = r.moeExpertsGrouped(ctx, Ly, st, experts, byExpert, admitExpert, M, gu, af, ai, au)
+		ce = r.moeExpertsGrouped(ctx, Ly, st, experts, byExpert, admitExpert, M, gu)
 	} else {
 		ce = r.moeExpertsPerPair(ctx, Ly, st, experts, byExpert, admitExpert, hidden, gu)
 	}
@@ -173,13 +215,23 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			return e
 		}
 	}
+	// Release the routed rank accumulators and routing tables before running the shared expert so shared-expert scratch
+	// sits underneath the routed phase's peak VRAM footprint.
+	releaseList(&routeScratch)
+
 	if Ly.walk.FFN.FFN.MoE.SharedIntermediateDim > 0 {
-		for m := range M {
-			if e := ctx.Err(); e != nil {
+		if r.prefillSharedExpertRowsEligible(Ly) {
+			if e := r.moeSharedExpertRows(ctx, Ly, st.mqAll, st.mScAll, xB, M, hidden); e != nil {
 				return e
 			}
-			if e := r.sharedExpert(Ly, st.mqAll.At(m*hidden/4*4), st.mScAll.At(m*4), xB.At(m*hidden*4)); e != nil {
-				return e
+		} else {
+			for m := range M {
+				if e := ctx.Err(); e != nil {
+					return e
+				}
+				if e := r.sharedExpert(Ly, st.mqAll.At(m*hidden/4*4), st.mScAll.At(m*4), xB.At(m*hidden*4)); e != nil {
+					return e
+				}
 			}
 		}
 	}
@@ -190,16 +242,22 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 // moeRouteRows is phase 1 of prefillMoEExpertMajorRun: it routes every row of the chunk, its quantized activation stored into
 // st.mqAll/st.mScAll and its expert ids and weights into idxAll/st.wgtAll, then reads the ids back to st.hostIdx once.
 func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, st *moeExpertMajorState, idxAll Buffer, M, hidden int) error {
-	// --- Phase 1: route every row, storing its quantized activation directly into mqAll/mScAll (r.rms and the
-	// router GEMV both take explicit destination buffers, so this is a plain retarget, no extra copy). ---
+	batchedNorm := !r.actG32 && !r.layerNorm && r.bRms != (Pipeline{})
+	if batchedNorm {
+		if e := r.bRmsB(xB, Ly.postNorm, hidden, st.mqAll, st.mScAll, M); e != nil {
+			return e
+		}
+	}
 	for m := range M {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
-		xm := xB.At(m * hidden * 4)
 		qOff, sOff := st.mqAll.At(m*hidden/4*4), st.mScAll.At(m*4)
-		if e := r.rms(xm, Ly.postNorm, qOff, sOff); e != nil {
-			return e
+		if !batchedNorm {
+			xm := xB.At(m * hidden * 4)
+			if e := r.rms(xm, Ly.postNorm, qOff, sOff); e != nil {
+				return e
+			}
 		}
 		if e := r.launch(r.fRouterGemv, LaunchConfig{GridX: uint32(r.nE), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
@@ -214,10 +272,6 @@ func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer,
 			gpu.ArgValue(int32(r.nGroup)), gpu.ArgValue(int32(r.topkGroup))); e != nil {
 			return e
 		}
-		// No per-row Sync or Download: each row's route output lands in its own slice of idxAll/wgtAll, and the loop is launches
-		// only, in stream order. r.rLogits, the one scratch every row reuses, is written by row m's router GEMV and read by row
-		// m's route kernel before row m+1's GEMV overwrites it. The weights never come to the host; it only buckets by expert
-		// id.
 	}
 	if e := r.stream.Sync(); e != nil {
 		return e
@@ -228,19 +282,96 @@ func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer,
 	return nil
 }
 
+// launchGluSplitRows dispatches glu_quant_rows over rows of a contiguous [rows, 2*inter] gate||up buffer (gate at 0,
+// up at inter), matching launchGluSplit bit for bit on each row.
+func (r *cudaResident) launchGluSplitRows(gu Buffer, inter, rows int, outQ, outSc, outScr Buffer) error {
+	return r.launch(r.bGluRows, LaunchConfig{GridX: uint32(rows), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 32 * 4},
+		Arg(gu), gpu.ArgValue(int32(2*inter)), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(inter)), gpu.ArgValue(int32(inter)),
+		gpu.ArgValue(r.act), Arg(outQ), Arg(outSc), Arg(outScr))
+}
+
+// moeSharedExpertRows batches layer Ly's always-on shared expert across all M rows using exact batched GEMVs and
+// glu_quant_rows so shGU, shDown, and shGateW are read once per chunk instead of M times while preserving per-row
+// bit-identity with sharedExpert.
+func (r *cudaResident) moeSharedExpertRows(ctx interface{ Err() error }, Ly *cudaLayer, mqAll, mScAll, xB Buffer, M, hidden int) error {
+	var shScratch []Buffer
+	defer func() {
+		for _, b := range shScratch {
+			r.dev.ReleaseBuf(b)
+		}
+	}()
+	af := func(n int) Buffer { b := r.af(n); shScratch = append(shScratch, b); return b }
+	ai := func(n int) Buffer { b := r.ai(n); shScratch = append(shScratch, b); return b }
+
+	bGemvExact := func(wt cudaWQ, a, as, dst Buffer, accum int32) error {
+		prev := r.forceExactKernels
+		r.forceExactKernels = true
+		err := r.bGemvRows(wt, a, as, ArgNull(), dst, M, accum)
+		r.forceExactKernels = prev
+		return err
+	}
+
+	shGUAll := af(M * 2 * r.sharedInter)
+	shQAll := ai(M * r.sharedInter / 4)
+	shScAll := af(M)
+	shScrAll := af(M * r.sharedInter)
+
+	if e := bGemvExact(Ly.shGU, mqAll, mScAll, shGUAll, 0); e != nil {
+		return e
+	}
+	if e := r.launchGluSplitRows(shGUAll, r.sharedInter, M, shQAll, shScAll, shScrAll); e != nil {
+		return e
+	}
+	if Ly.walk.FFN.FFN.MoE.SharedUngated {
+		return bGemvExact(Ly.shDown, shQAll, shScAll, xB, 1)
+	}
+	shDownAll := af(M * hidden)
+	shGlAll := af(M)
+	if e := bGemvExact(Ly.shDown, shQAll, shScAll, shDownAll, 0); e != nil {
+		return e
+	}
+	if e := bGemvExact(Ly.shGateW, mqAll, mScAll, shGlAll, 0); e != nil {
+		return e
+	}
+	for m := range M {
+		if e := ctx.Err(); e != nil {
+			return e
+		}
+		if e := r.launch(r.fSharedCombine, g1cfg(hidden, 256),
+			Arg(xB.At(m*hidden*4)), Arg(shDownAll.At(m*hidden*4)), Arg(shGlAll.At(m*4)),
+			gpu.ArgValue(int32(hidden)), gpu.ArgValue(int32(0))); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
 // moeExpertsGrouped runs prefillMoEExpertMajorRun's experts on the grouped kernels (moe_rows.cu): the chunk's (row, rank) pairs
-// sorted by expert, three launches per expert into the rank-major scratch. Scratch it allocates goes through af, ai and au, so
-// the caller releases it.
-func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaLayer, st *moeExpertMajorState, experts []uint32, byExpert map[uint32][]moecache.Pair, admitExpert func(uint32) error, M, gu int, af, ai, au func(int) Buffer) error {
-	// Grouped (moe_rows.cu): the chunk's (row, rank) pairs sorted by expert, so an expert's pairs are one contiguous range; three launches
-	// per expert (gate||up, glu_quant, down) in place of three per pair. Each output element is the per-pair kernels' value, bit for bit.
+// sorted by expert, three launches per expert into the rank-major scratch. Temporary buffers are sized to maxPairs (rather than M)
+// and released before the function returns.
+func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaLayer, st *moeExpertMajorState, experts []uint32, byExpert map[uint32][]moecache.Pair, admitExpert func(uint32) (Buffer, error), M, gu int) error {
+	var grpScratch []Buffer
+	defer func() {
+		for _, b := range grpScratch {
+			r.dev.ReleaseBuf(b)
+		}
+	}()
+	af := func(n int) Buffer { b := r.af(n); grpScratch = append(grpScratch, b); return b }
+	ai := func(n int) Buffer { b := r.ai(n); grpScratch = append(grpScratch, b); return b }
+	au := func(n int) Buffer { b := r.au32(n); grpScratch = append(grpScratch, b); return b }
+
 	nPairs := M * r.topK
 	pairRow := make([]uint32, 0, nPairs)  // activation row of pair p
 	pairDst := make([]uint32, 0, nPairs)  // output row of pair p in the rank-major scratch: rank*M + row
 	start := make([]int, 0, len(experts)) // first pair of each expert
+	maxPairs := 1
 	for _, e := range experts {
 		start = append(start, len(pairRow))
-		for _, s := range byExpert[e] {
+		pairs := byExpert[e]
+		if len(pairs) > maxPairs {
+			maxPairs = len(pairs)
+		}
+		for _, s := range pairs {
 			pairRow = append(pairRow, uint32(s.Row))
 			rank := s.Rank
 			if moeRowsPlantRankSwapForTest {
@@ -256,32 +387,31 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 	if ue := gpu.Upload(dDst, pairDst); ue != nil {
 		return ue
 	}
-	tmpGU := af(M * gu) // gate||up of the pairs of the expert being run, compact
-	tq := ai(M * r.moeInter / 4)
-	tsc := af(M)
-	tscr := af(M * r.moeInter)
+	tmpGU := af(maxPairs * gu) // gate||up of the pairs of the expert being run, compact
+	tq := ai(maxPairs * r.moeInter / 4)
+	tsc := af(maxPairs)
+	tscr := af(maxPairs * r.moeInter)
 	for i, e := range experts {
 		if ce := ctx.Err(); ce != nil {
 			return ce
 		}
-		if ae := admitExpert(e); ae != nil {
+		emSlot, ae := admitExpert(e)
+		if ae != nil {
 			return ae
 		}
 		p0, n := start[i], len(byExpert[e])
 		tiles := uint32((n + moeRowsTile - 1) / moeRowsTile)
 		if le := r.launch(r.bMoeRows, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: tiles, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-			Arg(Ly.expGU.W), Arg(st.mqAll), Arg(Ly.expGU.ws16), Arg(st.mScAll), Arg(st.emSlot),
+			Arg(Ly.expGU.W), Arg(st.mqAll), Arg(Ly.expGU.ws16), Arg(st.mScAll), Arg(emSlot),
 			gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),
 			Arg(dRow.At(p0*4)), ArgNull(), gpu.ArgValue(int32(n)), Arg(tmpGU)); le != nil {
 			return le
 		}
-		if le := r.launch(r.bGluRows, LaunchConfig{GridX: uint32(n), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 32 * 4},
-			Arg(tmpGU), gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(r.moeInter)), gpu.ArgValue(int32(r.moeInter)),
-			gpu.ArgValue(r.act), Arg(tq), Arg(tsc), Arg(tscr)); le != nil {
+		if le := r.launchGluSplitRows(tmpGU, r.moeInter, n, tq, tsc, tscr); le != nil {
 			return le
 		}
 		if le := r.launch(r.bMoeRows, LaunchConfig{GridX: uint32((r.hidden + 7) / 8), GridY: tiles, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-			Arg(Ly.expDown.W), Arg(tq), Arg(Ly.expDown.ws16), Arg(tsc), Arg(st.emSlot),
+			Arg(Ly.expDown.W), Arg(tq), Arg(Ly.expDown.ws16), Arg(tsc), Arg(emSlot),
 			gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(r.moeInter/8)), gpu.ArgValue(int32(r.moeInter/32)),
 			ArgNull(), Arg(dDst.At(p0*4)), gpu.ArgValue(int32(n)), Arg(st.scratch[0])); le != nil {
 			return le
@@ -293,18 +423,19 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 
 // moeExpertsPerPair runs prefillMoEExpertMajorRun's experts one (row, rank) pair at a time on the per-row kernels, each down
 // projection stored unweighted into its rank's scratch row.
-func (r *cudaResident) moeExpertsPerPair(ctx interface{ Err() error }, Ly *cudaLayer, st *moeExpertMajorState, experts []uint32, byExpert map[uint32][]moecache.Pair, admitExpert func(uint32) error, hidden, gu int) error {
+func (r *cudaResident) moeExpertsPerPair(ctx interface{ Err() error }, Ly *cudaLayer, st *moeExpertMajorState, experts []uint32, byExpert map[uint32][]moecache.Pair, admitExpert func(uint32) (Buffer, error), hidden, gu int) error {
 	for _, e := range experts {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
-		if ae := admitExpert(e); ae != nil {
+		emSlot, ae := admitExpert(e)
+		if ae != nil {
 			return ae
 		}
 		for _, s := range byExpert[e] {
 			qOff, sOff := st.mqAll.At(s.Row*hidden/4*4), st.mScAll.At(s.Row*4)
 			if e := r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(Ly.expGU.W), Arg(qOff), Arg(Ly.expGU.ws16), Arg(sOff), Arg(st.emSlot), gpu.ArgValue(int32(0)),
+				Arg(Ly.expGU.W), Arg(qOff), Arg(Ly.expGU.ws16), Arg(sOff), Arg(emSlot), gpu.ArgValue(int32(0)),
 				gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),
 				Arg(r.moeGU)); e != nil {
 				return e
@@ -315,7 +446,7 @@ func (r *cudaResident) moeExpertsPerPair(ctx interface{ Err() error }, Ly *cudaL
 			// The down projection, stored unweighted: gemv_w4a8_moe is gemv_w4a8_moe_wacc's reduction with dst = facc*aScale.
 			dstOff := st.scratch[s.Rank].At(s.Row * hidden * 4)
 			if e := r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((r.hidden + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
-				Arg(Ly.expDown.W), Arg(r.moeQ), Arg(Ly.expDown.ws16), Arg(r.moeSc), Arg(st.emSlot), gpu.ArgValue(int32(0)),
+				Arg(Ly.expDown.W), Arg(r.moeQ), Arg(Ly.expDown.ws16), Arg(r.moeSc), Arg(emSlot), gpu.ArgValue(int32(0)),
 				gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(r.hidden)),
 				gpu.ArgValue(int32(r.moeInter/8)), gpu.ArgValue(int32(r.moeInter/32)), Arg(dstOff)); e != nil {
 				return e
