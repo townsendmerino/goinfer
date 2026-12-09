@@ -1,0 +1,12 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+cuda: prefill width 2048 rows (465 MiB of scratch; 811 MiB free beyond the 173 MiB kept beside a pass); passes take up to 4096 rows
+    prefill_decomp_test.go:115: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 4096 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=4096 fastFloor=512 cacheExperts=true cacheSlots=64 VmHWM=36387.9MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:127: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+    prefill_decomp_test.go:133: warm cold N=4096: cuda prefill: out of device memory for M=4096 scratch (cuda prefill: batched path declined (arch/geometry); cuda prefill: M-sized scratch did not fit): cuda: executor job panicked: cuda: device allocation failed (typed-len, 268435456 bytes): cuMemAlloc_v2: CUDA_ERROR_OUT_OF_MEMORY
