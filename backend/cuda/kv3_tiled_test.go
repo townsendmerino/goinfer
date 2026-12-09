@@ -200,7 +200,8 @@ func TestKV3Tiled_withoutTheRowKernelsTheExactPassDeclines(t *testing.T) {
 
 // TestKV3Tiled_spanScratchMatchesThePass (G7): the buffers a pass asks for are PrefillScratchBytes(M) plus
 // prefillSpanScratchPass(M, keys), exactly, for passes below and past the bound, fused-served and not; PrefillSpanScratchBytes, the
-// bound admission adds, is at least the pass's own figure.
+// bound admission adds, is at least the pass's own figure. With the levers off the layer takes the folded kernels at every depth
+// (foldEveryDepth), so every such pass must carry the score scratch and the bound must price it.
 func TestKV3Tiled_spanScratchMatchesThePass(t *testing.T) {
 	const base = "../../testdata/llama-attnfa-tiny"
 	requireDeviceAndFixture(t, base)
@@ -229,10 +230,11 @@ func TestKV3Tiled_spanScratchMatchesThePass(t *testing.T) {
 				} else {
 					fmt.Fprintf(os.Stderr, "[kv3-tiled] scratch levers=%v start=%d M=%d: %d B + span %d B = the pass's allocations\n", levers, start, M, base, span)
 				}
-				// the cases that must and must not carry the score scratch
-				routes := start+M > 12160 && (!levers || M < attnFusedMinRows)
+				// the cases that must and must not carry the score scratch: with no fused attention to serve the layer, every pass
+				// (the folded kernels at every depth); with it, only an exact pass past the bound
+				routes := !levers || (start+M > 12160 && M < attnFusedMinRows)
 				if (span > 0) != routes {
-					t.Errorf("levers=%v start=%d M=%d: span scratch %d B, want it present exactly when the pass is exact past the bound (%v)", levers, start, M, span, routes)
+					t.Errorf("levers=%v start=%d M=%d: span scratch %d B, want it present exactly when the pass takes the row kernels (%v)", levers, start, M, span, routes)
 				}
 			}
 		}
