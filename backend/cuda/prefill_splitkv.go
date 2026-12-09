@@ -34,8 +34,72 @@ func (r *cudaResident) loadPrefillSplitKV() {
 	load(&r.psVsum, "splitkv_vsum_rows")
 	if !ok {
 		r.psScores, r.psSoftmax, r.psVsum = Pipeline{}, Pipeline{}, Pipeline{}
+		return
+	}
+	// The folded kernels are optional: without both, every layer keeps the unfolded ones.
+	sf, e1 := r.dev.NewComputePipeline(mod, "splitkv_scores_fold")
+	vf, e2 := r.dev.NewComputePipeline(mod, "splitkv_vsum_fold")
+	if e1 == nil && e2 == nil {
+		r.psFold.scores, r.psFold.vsum = sf, vf
 	}
 }
+
+// splitKVFold is the query-head-folded form of the row-batched exact attention (splitkv_scores_fold, splitkv_vsum_fold):
+// the query heads of a KV head share one read of its keys and values, and each output is the unfolded kernels' bit for bit.
+type splitKVFold struct {
+	scores, vsum Pipeline          // zero when they did not load
+	off          bool              // test seam: keep the unfolded kernels
+	shapeForTest *splitKVFoldShape // test seam: the kernel instance to launch in place of the table's
+	launches     int               // launch groups that took the folded kernels, for tests
+}
+
+// splitKVFoldShape names one instance of the folded kernels: the rows a scores block serves from one read of a key, and
+// the rows a value-sum thread owns. prefill_splitkv.cu's entry kernels hold the instances that exist.
+type splitKVFoldShape struct{ scRows, vsRows int }
+
+const splitKVFoldDims = 4 // SF_DT in prefill_splitkv.cu: the output dims a value-sum thread owns
+
+const splitKVFoldShared = 48 << 10 // the shared memory a block may ask for without an opt-in
+
+// splitKVFoldShapeFor returns the instance for g query heads a KV head at head dim hd; ok is false when there is none.
+// The scores block stages scRows*g*hd floats of q, so a wide head takes fewer rows a block.
+func splitKVFoldShapeFor(g, hd int) (sh splitKVFoldShape, ok bool) {
+	var scRows []int
+	switch g {
+	case 8:
+		sh, scRows = splitKVFoldShape{vsRows: 1}, []int{4, 2, 1}
+	case 4:
+		sh, scRows = splitKVFoldShape{vsRows: 2}, []int{4, 2}
+	case 2:
+		sh, scRows = splitKVFoldShape{vsRows: 4}, []int{8, 4}
+	default:
+		return sh, false
+	}
+	for _, rt := range scRows {
+		if rt*g*hd*4 <= splitKVFoldShared {
+			sh.scRows = rt
+			return sh, true
+		}
+	}
+	return sh, false
+}
+
+// foldShape reports the folded-kernel instance layer Ly's row groups take, or ok false when the layer keeps the unfolded
+// kernels: the folded ones serve a causal layer with no sliding window and no image blocks whose query heads share KV
+// heads, at a head dim and a score stride that are multiples of 4 (their float4 reads).
+func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKVFoldShape, bool) {
+	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || Ly.window > 0 || nBlocks > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 || stride%4 != 0 {
+		return splitKVFoldShape{}, false
+	}
+	if f.shapeForTest != nil {
+		return *f.shapeForTest, true
+	}
+	return splitKVFoldShapeFor(nH/Ly.nKV, Ly.hd)
+}
+
+// splitKVStride is the score-store stride for a widest row of keys keys: a multiple of 4, so each (row, head) slice starts
+// on a float4 boundary, which the folded value sum reads its scores by.
+func splitKVStride(keys int) int { return (keys + 3) &^ 3 }
 
 func (r *cudaResident) prefillSplitKVReady() bool {
 	return r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{}))
@@ -103,6 +167,7 @@ func (r *cudaResident) prefillSplitKVPlan(M, keys int, fused func(hd int) bool, 
 	if stride == 0 {
 		return 0, 0
 	}
+	stride = splitKVStride(stride)
 	return stride, min(M, max(1, prefillSplitKVBudget/4/(r.nH*stride)))
 }
 
@@ -120,7 +185,8 @@ func (r *cudaResident) PrefillSpanScratchBytes(rows, keys int) int64 {
 	if r.prefillSpanScratchPass(rows, keys) == 0 && !(prefillSplitKVForceForTest && rows > 0 && keys > 0) {
 		return 0
 	}
-	return scratchBufBytes(max(min(rows*r.nH*keys, prefillSplitKVBudget/4), r.nH*keys)) + scratchBufBytes(rows*r.nH)
+	stride := splitKVStride(keys)
+	return scratchBufBytes(max(min(rows*r.nH*stride, prefillSplitKVBudget/4), r.nH*stride)) + scratchBufBytes(rows*r.nH)
 }
 
 // prefillSpanScratchPass is what one pass of rows rows whose last row attends keys keys allocates beyond PrefillScratchBytes(rows):
@@ -155,9 +221,34 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 	if nBlocks > 0 {
 		blocksArg = Arg(imgBlk)
 	}
+	fold, folded := r.psFold.foldShape(Ly, r.nH, nBlocks, stride)
+	g := r.nH / max(Ly.nKV, 1)
 	for row0 := 0; row0 < M; row0 += R {
 		n := min(R, M-row0)
 		widest := startPos + row0 + n // the last row of the group attends this many keys before its window
+		if folded {
+			if e := r.launch(r.psFold.scores, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + fold.scRows - 1) / fold.scRows),
+				BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(fold.scRows * g * Ly.hd * 4)},
+				r.kvScaled(l, Arg(qBb), Arg(r.kvK(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.scRows)),
+					gpu.ArgValue(r.attnScale), Arg(scB), gpu.ArgValue(int32(stride)))...); e != nil {
+				return e
+			}
+			if e := r.launch(r.psSoftmax, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(n), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
+				Arg(scB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(Ly.window), gpu.ArgValue(int32(row0)),
+				gpu.ArgValue(int32(stride)), Arg(invB), r.sinkArg(l), blocksArg, gpu.ArgValue(int32(nBlocks))); e != nil {
+				return e
+			}
+			if e := r.launch(r.psFold.vsum, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd/splitKVFoldDims + dTile - 1) / dTile), GridZ: uint32((n + fold.vsRows - 1) / fold.vsRows), BlockX: dTile, BlockY: 1, BlockZ: 1},
+				r.kvScaled(l, Arg(scB), Arg(r.kvV(l)), Arg(r.kvT(l)), Arg(invB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.vsRows)),
+					gpu.ArgValue(int32(stride)), Arg(cctxB))...); e != nil {
+				return e
+			}
+			r.psLaunches++
+			r.psFold.launches++
+			continue
+		}
 		if Ly.window > 0 && int(Ly.window) < widest {
 			widest = int(Ly.window)
 		}

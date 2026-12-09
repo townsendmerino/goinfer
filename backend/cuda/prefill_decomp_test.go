@@ -26,7 +26,7 @@ var (
 	decompCtx     = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
 	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
-	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: route (the batched MoE router)")
+	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), route (the batched MoE router)")
 )
 
 type decompTraceCounts struct {
@@ -46,6 +46,7 @@ type decompTraceCounts struct {
 	exactAttn    int
 	fastGemm     int
 	splitAttn    int    // prefillSplitKVAttn row groups (three launches each): the exact attention past the single-launch key bound
+	foldAttn     int    // the row groups among them on the query-head-folded kernels
 	logitsHash   uint64 // FNV-64a of the pass's last-row logits bits: equal across two arms of an exact lever
 }
 
@@ -126,6 +127,8 @@ func TestPrefillDecomp(t *testing.T) {
 	for f := range strings.SplitSeq(*decompOff, ",") {
 		switch strings.TrimSpace(f) {
 		case "":
+		case "fold":
+			rf.psFold.off = true
 		case "route":
 			rf.routeRowsOff = true
 		default:
@@ -239,8 +242,8 @@ func runDecompCell(t *testing.T, rf *cudaResident, label string, rows, prefix []
 		t.Logf("%-16s moeFFN parts: route %v admit %v expert %v fold %v shared %v (sum %v of moeFFN %v)",
 			label, mp[moeRoutePart], mp[moeAdmitPart], mp[moeExpertPart], mp[moeFoldPart], mp[moeSharedPart], parts, best.moe)
 	}
-	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d logits=%016x VmHWM=%.1fMiB VmSwap=%.1fMiB",
-		label, tc.launches, tc.fastGemm, tc.fastAttn, tc.exactAttn, tc.splitAttn,
+	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d folded=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d logits=%016x VmHWM=%.1fMiB VmSwap=%.1fMiB",
+		label, tc.launches, tc.fastGemm, tc.fastAttn, tc.exactAttn, tc.splitAttn, tc.foldAttn,
 		tc.syncUploads, float64(tc.syncUploadB)/(1<<20),
 		tc.asyncUploads, float64(tc.asyncUploadB)/(1<<20),
 		tc.downloads, float64(tc.downloadB)/(1<<20),
@@ -255,7 +258,7 @@ func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos 
 			c.ResetStats()
 		}
 	}
-	fa0, ea0, fg0, ps0 := rf.fastAttnLaunches, rf.exactAttnLaunches, rf.fastGemmLaunches, rf.psLaunches
+	fa0, ea0, fg0, ps0, pf0 := rf.fastAttnLaunches, rf.exactAttnLaunches, rf.fastGemmLaunches, rf.psLaunches, rf.psFold.launches
 	var tc decompTraceCounts
 	live := map[uint64]int64{} // device pointer -> bytes, for buffers allocated during the pass
 	var liveB int64
@@ -296,6 +299,7 @@ func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos 
 	tc.exactAttn = rf.exactAttnLaunches - ea0
 	tc.fastGemm = rf.fastGemmLaunches - fg0
 	tc.splitAttn = rf.psLaunches - ps0
+	tc.foldAttn = rf.psFold.launches - pf0
 	for i := range rf.layers {
 		if c := rf.layers[i].expCache; c != nil {
 			tc.moeHits += c.Hits()

@@ -1028,6 +1028,7 @@ type prefillKernels struct {
 	zeroBias                    Buffer   // [hidden] zeros for bias-free layernorm_quant_batched
 	psScores, psSoftmax, psVsum Pipeline // the exact batched-prefill attention past attn_batched's shared-memory bound (prefill_splitkv.cu)
 	psLaunches                  int      // launch groups of it, for tests
+	psFold                      splitKVFold
 	// L2: the fused prefill attention, one instantiation per supported head
 	// dim. Zero-valued unless GOINFER_CUDA_FAST_PREFILL selected it AND the module loaded; every selection site
 	// treats the zero Pipeline as "use attn_batched".
