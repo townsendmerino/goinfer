@@ -85,17 +85,27 @@ func splitKVFoldShapeFor(g, hd int) (sh splitKVFoldShape, ok bool) {
 	return sh, false
 }
 
-// foldShape reports the folded-kernel instance layer Ly's row groups take, or ok false when the layer keeps the unfolded
-// kernels: the folded ones serve a causal layer with no sliding window and no image blocks whose query heads share KV
-// heads, at a head dim and a score stride that are multiples of 4 (their float4 reads).
-func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKVFoldShape, bool) {
-	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || Ly.window > 0 || nBlocks > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 || stride%4 != 0 {
+// splitKVFoldServes reports the folded-kernel instance a layer's geometry takes, whether or not the kernels loaded: they
+// serve a causal layer with no sliding window whose query heads share KV heads, at a head dim that is a multiple of 4.
+func splitKVFoldServes(Ly *cudaLayer, nH int) (splitKVFoldShape, bool) {
+	if Ly.window > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 {
 		return splitKVFoldShape{}, false
 	}
-	if f.shapeForTest != nil {
+	return splitKVFoldShapeFor(nH/Ly.nKV, Ly.hd)
+}
+
+// foldShape reports the folded-kernel instance layer Ly's row groups take, or ok false when the layer keeps the unfolded
+// kernels: the folded ones must have loaded and serve the layer (splitKVFoldServes), the pass must carry no image blocks,
+// and the score stride must be a multiple of 4 (their float4 reads).
+func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKVFoldShape, bool) {
+	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || nBlocks > 0 || stride%4 != 0 {
+		return splitKVFoldShape{}, false
+	}
+	sh, ok := splitKVFoldServes(Ly, nH)
+	if ok && f.shapeForTest != nil {
 		return *f.shapeForTest, true
 	}
-	return splitKVFoldShapeFor(nH/Ly.nKV, Ly.hd)
+	return sh, ok
 }
 
 // splitKVStride is the score-store stride for a widest row of keys keys: a multiple of 4, so each (row, head) slice starts
@@ -125,15 +135,29 @@ func (r *cudaResident) prefillSplitKVServes(Ly *cudaLayer, maxNWin int, blocks b
 }
 
 // foldEveryDepth reports whether layer Ly's ordinary passes take the folded kernels below attn_batched's bound as well.
-// They write attn_batched's bits, so the choice is speed against the score scratch, and it is taken only where the
-// load already prices that scratch: a context whose own span is past the bound (PrefillSpanScratchBytes at the full
-// context, in the margin). A shorter context keeps attn_batched and allocates nothing more.
+// They write attn_batched's bits and are faster at every span, at the price of the score scratch, which
+// PrefillSpanScratchBytes then counts for every prompt and the load margin for every context. While planning (before any
+// module loads) it answers as a build whose modules load.
 func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
-	if r.psFold.boundOnly || r.ctxCap <= 0 || !splitKVRequired(r.ctxCap) {
+	if r.psFold.boundOnly || r.psFold.off {
 		return false
+	}
+	if r.planning {
+		_, ok := splitKVFoldServes(Ly, r.nH)
+		return ok
 	}
 	_, ok := r.psFold.foldShape(Ly, r.nH, 0, 0)
 	return ok
+}
+
+// anyFoldEveryDepth reports whether any layer takes the folded kernels at every depth.
+func (r *cudaResident) anyFoldEveryDepth() bool {
+	for l := range r.layers {
+		if r.foldEveryDepth(&r.layers[l]) {
+			return true
+		}
+	}
+	return false
 }
 
 // prefillPastBoundExact reports whether a prompt whose last row attends keys keys has a layer that takes the row-batched kernels:
@@ -195,9 +219,10 @@ func (r *cudaResident) prefillSplitKVPlan(M, keys int, fused func(hd int) bool, 
 //
 // A prompt whose last pass routes no layer to the row kernels routes none in any pass: a shorter span is further under the bound,
 // and the fused attention that serves the last pass serves every pass at or above the fast floor (a pass under it is under the
-// bound). prefillSplitKVForceForTest routes every span, so it always takes the bound.
+// bound). A layer the folded kernels serve at every depth (foldEveryDepth) can take them in a pass the last pass's fused
+// question does not describe, and prefillSplitKVForceForTest routes every span, so both always take the bound.
 func (r *cudaResident) PrefillSpanScratchBytes(rows, keys int) int64 {
-	if r.prefillSpanScratchPass(rows, keys) == 0 && !(prefillSplitKVForceForTest && rows > 0 && keys > 0) {
+	if r.prefillSpanScratchPass(rows, keys) == 0 && !((prefillSplitKVForceForTest || r.anyFoldEveryDepth()) && rows > 0 && keys > 0) {
 		return 0
 	}
 	stride := splitKVStride(keys)
