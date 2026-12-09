@@ -128,16 +128,20 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	}
 	st.hostIdx = make([]uint32, M*r.topK)
 
+	tp := r.profTic() // the moePart timer: each lap charges the time since the previous one
 	if e := r.moeRouteRows(ctx, Ly, xB, st, idxAll, M, hidden); e != nil {
 		return e
 	}
 
 	experts, byExpert := moecache.GroupByExpert(st.hostIdx, M, r.topK)
+	tp = r.profMoeLap(moeRoutePart, tp)
 
 	c := Ly.expCache
 	gu := 2 * r.moeInter
 	// admitExpert makes expert e resident in a cache slot (one DMA if it missed) and points emSlot at it.
 	admitExpert := func(e uint32) error {
+		tp = r.profMoeLap(moeExpertPart, tp)
+		defer func() { tp = r.profMoeLap(moeAdmitPart, tp) }()
 		slotNo, hit := c.Admit(e)
 		if !hit {
 			r.expBatch = r.expBatch[:0]
@@ -163,6 +167,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	if ce != nil {
 		return ce
 	}
+	tp = r.profMoeLap(moeExpertPart, tp)
 
 	// --- Phase 3: fold each row in RANK order with the per-row kernel's own fused multiply-add: topK launches, each over all
 	// M rows on one stream, so launch order is per-row term order (the per-row path's j = 0..topK-1). ---
@@ -173,6 +178,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			return e
 		}
 	}
+	tp = r.profMoeLap(moeFoldPart, tp)
 	if Ly.walk.FFN.FFN.MoE.SharedIntermediateDim > 0 {
 		for m := range M {
 			if e := ctx.Err(); e != nil {
@@ -183,6 +189,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			}
 		}
 	}
+	r.profMoeLap(moeSharedPart, tp)
 	cudaMoeExpertMajorRuns++
 	return nil
 }
