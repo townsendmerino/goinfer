@@ -67,7 +67,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 		poolKeys = ps.poolKeys
 	}
 	if (ps.Pool == nil || ps.PoolWant != wantFusedPool) && prog.AnyOp(func(o *op) bool { return o.Kind == opAttention || o.Kind == opGatedAttn }) {
-		ps.Pool = newHeadWorkerPoolK(m.Knobs, PrefillAttnWorkersK(m.Knobs, poolK, poolKeys, hd, arch.MaxHeads()), poolK, poolKeys, hd, wantFusedPool)
+		ps.Pool = newHeadWorkerPoolK(m.Knobs, PrefillAttnWorkersK(m.Knobs, poolK, poolKeys, hd, arch.MaxHeads()), nKV, poolK, poolKeys, hd, wantFusedPool)
 		ps.PoolWant = wantFusedPool
 	}
 	attnPool := ps.Pool
