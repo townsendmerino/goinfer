@@ -414,7 +414,7 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 	r.forceExactKernels = tail != tailLastLogits && !(tail == tailKVOnly && r.chunkOrdinary) ||
 		// Gated-DeltaNet: the fast levers' projection error feeds the recurrent state and compounds token after token, so they
 		// stay off.
-		r.recurrent() ||
+		r.recurrent() && r.fastGemmProbe == 0 ||
 		// Gemma 4 E-model: the fast levers have no fidelity evidence on this family, and a real E2B prompt above the floor
 		// diverged from the sequential path. It batches on the exact kernels, bit-identical to decode at every length, until the
 		// levers pass a fidelity gate of their own.
@@ -427,7 +427,7 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 		// bit-identical to the sequential path (prefill_g32.cu).
 		r.actG32 ||
 		// a prompt with a layer on the row-batched attention past its bound (prefillPastBoundExact)
-		r.prefillPastBoundExact(r.passPromptLen)
+		r.prefillPastBoundExact(r.passPromptLen) && r.fastGemmProbe == 0
 	if c := &r.stepChunk; rows != nil && c.rows > 0 {
 		// A step's prefill chunk: the floor is its prompt's, and its class is the one its own pass takes as a pass of an ordinary
 		// prompt (chunkOrdinary), so only the model-wide reasons above make it exact. The step's other rows stay exact.

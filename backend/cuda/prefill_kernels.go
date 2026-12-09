@@ -312,6 +312,12 @@ func (r *cudaResident) useAttnFused(hd, M int) (uint32, bool) {
 	return sh, true
 }
 
+// The values of cudaResident.fastGemmProbe.
+const (
+	fastGemmProbeAll    = 1
+	fastGemmProbeScoped = 2
+)
+
 // gemmMMAMinRows: tensor cores lose below a warp's worth of rows, so M<16 takes gemv_w4a8_rn, the exact path. 16 is two
 // m8n8k16 M-tiles. The kernel's tile geometry is launchgeom's GemmMMA*.
 const gemmMMAMinRows = 16

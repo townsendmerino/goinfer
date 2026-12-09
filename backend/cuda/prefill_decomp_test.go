@@ -335,3 +335,97 @@ func parseDecompKiB(line string) float64 {
 	v, _ := strconv.ParseFloat(fields[1], 64)
 	return v
 }
+
+// pf4Depths are the lengths the PF4 probe reads the last row's logits at, as one prompt prefilled in appended pieces.
+var pf4Depths = []int{2048, 8192, 16384, 24576}
+
+// TestPF4_fastGemmProbe reads how far the tensor-core GEMM moves a recurrent MoE model's prefill logits from the exact
+// kernels', on real text, to 24,576 tokens: every batched projection on it (all), and with the DeltaNet input projections
+// kept exact (scoped). The routed and shared experts stay exact in both. A probe for the owner's decision, not a gate:
+// the rule it prints is docs/measurements/pf4-cuda-35b-gemm-probe-2026-12-09/README.md's. It runs only with PF4_REAL=1.
+func TestPF4_fastGemmProbe(t *testing.T) {
+	testgate.RequireHeavy(t)
+	if os.Getenv("PF4_REAL") == "" {
+		t.Skip("set PF4_REAL=1")
+	}
+	path, gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw"), modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	requireDeviceAndFile(t, gguf)
+	nMax := pf4Depths[len(pf4Depths)-1]
+	mc, err := loadLikeServe(t, path, "-moe-cache-experts", "-ctx", "32768")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	if !rf.fastGemm || !rf.recurrent() {
+		t.Fatalf("fastGemm=%v recurrent=%v: the probe reads the fast GEMM on a recurrent model", rf.fastGemm, rf.recurrent())
+	}
+	_, _, _, _, _, _, vocab := mc.Dims()
+	tokens := kv0TextTokens(t, gguf)(vocab)
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Minute)
+	defer cancel()
+	start := time.Now()
+	read := func(seed int, name string, mode int, embs [][]float32) (logits [][]float32, launches int) {
+		rf.fastGemmProbe = mode
+		defer func() { rf.fastGemmProbe = 0 }()
+		rf.Reset()
+		l0, prev := rf.fastGemmLaunches, 0
+		for _, d := range pf4Depths {
+			t0 := time.Now()
+			out, e := rf.PrefillLast(ctx, embs[prev:d], prev)
+			if e != nil {
+				t.Fatalf("seed %d %s rows [%d, %d): %v", seed, name, prev, d, e)
+			}
+			logits = append(logits, slices.Clone(out))
+			fmt.Fprintf(os.Stderr, "[pf4] seed %d %-6s rows [%5d, %5d): %.2f s (%.2f ms/token); run %.0f s\n",
+				seed, name, prev, d, time.Since(t0).Seconds(), 1000*time.Since(t0).Seconds()/float64(d-prev), time.Since(start).Seconds())
+			prev = d
+		}
+		return logits, rf.fastGemmLaunches - l0
+	}
+	pass, ambiguous := map[string]bool{"all": true, "scoped": true}, map[string]bool{}
+	for _, seed := range []int{4242, 9001} {
+		ids := tokens(nMax, seed)
+		embs := make([][]float32, len(ids))
+		for i, id := range ids {
+			embs[i] = slices.Clone(mc.EmbedResidentForTest(id))
+		}
+		want, n0 := read(seed, "exact", 0, embs)
+		if n0 != 0 {
+			t.Fatalf("seed %d: the exact arm launched %d tensor-core GEMMs: it is not the reference", seed, n0)
+		}
+		for _, arm := range []struct {
+			name string
+			mode int
+		}{{"all", fastGemmProbeAll}, {"scoped", fastGemmProbeScoped}} {
+			got, n := read(seed, arm.name, arm.mode, embs)
+			if n == 0 {
+				t.Fatalf("seed %d %s: no tensor-core GEMM launch: the arm did not run the path the probe reads", seed, arm.name)
+			}
+			for i, d := range pf4Depths {
+				cos, same := kv0Cosine(got[i], want[i]), kv0Argmax(got[i]) == kv0Argmax(want[i])
+				ld, worst := kv0LogitsDiff(want[i], got[i])
+				verdict := "PASS"
+				switch {
+				case cos < 0.99 || !same:
+					verdict, pass[arm.name] = "FAIL", false
+				case cos < 0.992:
+					verdict, ambiguous[arm.name] = "AMBIGUOUS", true
+				}
+				fmt.Fprintf(os.Stderr, "[pf4] seed %d %-6s depth %5d: %d tensor-core launches in the arm; logits differing %d of %d (worst %.3g); cosine %.6f, argmax equal %v: %s\n",
+					seed, arm.name, d, n, ld, len(got[i]), worst, cos, same, verdict)
+			}
+		}
+	}
+	for _, name := range []string{"all", "scoped"} {
+		switch {
+		case !pass[name]:
+			t.Logf("PF4 probe %s: FAIL (a cell under cosine 0.99 or with a different argmax)", name)
+		case ambiguous[name]:
+			t.Logf("PF4 probe %s: AMBIGUOUS (no cell under 0.99, at least one under 0.992)", name)
+		default:
+			t.Logf("PF4 probe %s: PASS (every cell at cosine 0.992 or better with equal argmax)", name)
+		}
+	}
+}

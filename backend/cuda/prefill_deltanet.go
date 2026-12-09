@@ -36,7 +36,11 @@ func (r *cudaResident) prefillDeltaNetRows(Ly *cudaLayer, xB, aqB, aScB Buffer, 
 		w   cudaWQ
 		dst Buffer
 	}{{Ly.dnQKV, b.mix}, {Ly.dnB, b.bt}, {Ly.dnA, b.at}, {Ly.dnZ, b.z}} {
-		if e := r.bGemvB(p.w, aqB, aScB, nullBias, p.dst, M, 0); e != nil {
+		exact := r.forceExactKernels
+		r.forceExactKernels = exact || r.fastGemmProbe == fastGemmProbeScoped
+		e := r.bGemvB(p.w, aqB, aScB, nullBias, p.dst, M, 0)
+		r.forceExactKernels = exact
+		if e != nil {
 			return e
 		}
 	}

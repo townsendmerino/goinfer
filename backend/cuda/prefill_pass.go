@@ -976,6 +976,10 @@ type prefillRun struct {
 	// drafter's own forward (cuda/drafter.go) never touches it: a proposal need not be bit-identical to anything,
 	// only the target's verify of it.
 	forceExactKernels bool
+	// fastGemmProbe is a test seam for the fidelity probe of the fast GEMM on a recurrent model and past the row-batched
+	// attention's bound: fastGemmProbeAll lifts both exclusions, fastGemmProbeScoped also keeps the DeltaNet input
+	// projections exact. Zero in every served model.
+	fastGemmProbe int
 	// stepChunk is a ragged step's prefill chunk for the duration of its pass (StepRagged); zero otherwise. Executor thread.
 	stepChunk raggedChunk
 	// chunkOrdinary is set by prefillChunked for the duration of a multi-chunk prefill whose FINAL tail is the ordinary tailLastLogits: its non-final passes (tailKVOnly) are part of that
