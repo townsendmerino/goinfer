@@ -34,6 +34,7 @@ type decompTraceCounts struct {
 	downloadB    int64
 	allocs       int
 	allocB       int64
+	peakLiveB    int64 // the most device bytes allocated during the pass and not yet freed at one time: the pass's peak scratch
 	moeHits      uint64
 	moeMisses    uint64
 	fastAttn     int
@@ -219,12 +220,12 @@ func runDecompCell(t *testing.T, rf *cudaResident, label string, rows, prefix []
 		t.Logf("%-16s moeFFN parts: route %v admit %v expert %v fold %v shared %v (sum %v of moeFFN %v)",
 			label, mp[moeRoutePart], mp[moeAdmitPart], mp[moeExpertPart], mp[moeFoldPart], mp[moeSharedPart], parts, best.moe)
 	}
-	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) moeHits=%d moeMisses=%d VmHWM=%.1fMiB VmSwap=%.1fMiB",
+	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d VmHWM=%.1fMiB VmSwap=%.1fMiB",
 		label, tc.launches, tc.fastGemm, tc.fastAttn, tc.exactAttn, tc.splitAttn,
 		tc.syncUploads, float64(tc.syncUploadB)/(1<<20),
 		tc.asyncUploads, float64(tc.asyncUploadB)/(1<<20),
 		tc.downloads, float64(tc.downloadB)/(1<<20),
-		tc.allocs, float64(tc.allocB)/(1<<20),
+		tc.allocs, float64(tc.allocB)/(1<<20), float64(tc.peakLiveB)/(1<<20),
 		tc.moeHits, tc.moeMisses, hwm, swap)
 }
 
@@ -237,6 +238,8 @@ func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos 
 	}
 	fa0, ea0, fg0, ps0 := rf.fastAttnLaunches, rf.exactAttnLaunches, rf.fastGemmLaunches, rf.psLaunches
 	var tc decompTraceCounts
+	live := map[uint64]int64{} // device pointer -> bytes, for buffers allocated during the pass
+	var liveB int64
 	testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
 		switch ev.Op {
 		case gpu.TraceLaunch:
@@ -253,6 +256,12 @@ func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos 
 		case gpu.TraceAlloc:
 			tc.allocs++
 			tc.allocB += int64(ev.Bytes)
+			live[ev.Dst] = int64(ev.Bytes)
+			liveB += int64(ev.Bytes)
+			tc.peakLiveB = max(tc.peakLiveB, liveB)
+		case gpu.TraceFree:
+			liveB -= live[ev.Dst] // zero for a buffer allocated before the pass
+			delete(live, ev.Dst)
 		}
 	})
 	if _, e := rf.PrefillLast(context.Background(), rows, startPos); e != nil {
