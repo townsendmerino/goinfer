@@ -199,16 +199,33 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 
 	gu := 2 * r.moeInter
 	// admitExpert makes expert e resident in a cache slot (one DMA if it missed) and returns its slot-index device view.
+	// With the overlap resources it queues the miss on the DMA stream and the expert's launches wait for it on the
+	// device (prefillDMAExpert), so the copy runs under the launches already queued; without them it uploads and waits.
+	dma := r.prefillDMABegin()
+	prevSlot := -1
 	admitExpert := func(e uint32) (Buffer, error) {
+		if dma && prevSlot >= 0 {
+			// the launches queued since the last admit are the last readers of prevSlot so far
+			if ee := r.stream.Record(r.pfUse[prevSlot]); ee != nil {
+				return Buffer{}, ee
+			}
+			r.pfUsed[prevSlot] = true
+		}
 		slotNo, hit := c.Admit(e)
+		prevSlot = slotNo
 		if !hit {
 			tp = r.profMoeLap(moeExpertPart, tp)
-			r.expBatch = r.expBatch[:0]
-			r.appendExpertSlot(&Ly.expGU, int(e), slotNo)
-			r.appendExpertSlot(&Ly.expDown, int(e), slotNo)
-			ue := gpu.UploadBatch(r.expBatch)
-			if pe := r.permuteQueued(ue != nil); ue == nil {
-				ue = pe
+			var ue error
+			if dma {
+				ue = r.prefillDMAExpert(Ly, int(e), slotNo)
+			} else {
+				r.expBatch = r.expBatch[:0]
+				r.appendExpertSlot(&Ly.expGU, int(e), slotNo)
+				r.appendExpertSlot(&Ly.expDown, int(e), slotNo)
+				ue = gpu.UploadBatch(r.expBatch)
+				if pe := r.permuteQueued(ue != nil); ue == nil {
+					ue = pe
+				}
 			}
 			if ue != nil {
 				c.Unadmit(slotNo, e)
@@ -508,4 +525,79 @@ func (r *cudaResident) moeExpertsPerPair(ctx interface{ Err() error }, Ly *cudaL
 	}
 
 	return nil
+}
+
+// prefillDMABegin reports whether this expert-major call queues its cache misses on the DMA stream (prefillDMAExpert),
+// and prepares the per-slot events and the staging buffer for it. It needs the overlap resources decode's C′ path
+// builds, and, for a bundle whose expert bytes are pageable, a staging buffer that holds one expert. The caller's
+// route phase has read the routing back, so both streams are idle here.
+func (r *cudaResident) prefillDMABegin() bool {
+	if !r.overlap || r.prefillDMAOff || r.evMiss == nil {
+		return false
+	}
+	if n := r.prefillDMAStageNeed(); n > 0 && (r.dmaStage == nil || n > len(r.dmaStage.Slice())) {
+		return false
+	}
+	for len(r.pfUse) < r.cacheSlots {
+		u, e1 := r.dev.NewEvent()
+		l, e2 := r.dev.NewEvent()
+		if e1 != nil || e2 != nil {
+			return false
+		}
+		r.pfUse, r.pfLoad = append(r.pfUse, u), append(r.pfLoad, l)
+	}
+	if r.dmaQ.Sync() != nil {
+		return false
+	}
+	r.dmaStageOff = 0
+	r.pfUsed = append(r.pfUsed[:0], make([]bool, r.cacheSlots)...)
+	return true
+}
+
+// prefillDMAStageNeed is the staging bytes one expert of the widest routed layer takes: the weight words of a bundle
+// whose expert bytes are pageable, which dmaExpertSlot copies through the pinned staging buffer.
+func (r *cudaResident) prefillDMAStageNeed() int {
+	need := 0
+	for i := range r.layers {
+		L := &r.layers[i]
+		if !L.isMoE {
+			continue
+		}
+		n := 0
+		for _, w := range []*cudaWQ{&L.expGU, &L.expDown} {
+			if w.giw != nil && len(w.giw.w) > 0 && w.giw.w[0].Buffer() == (Buffer{}) {
+				n += w.perExpertW * 4
+			}
+		}
+		need = max(need, n)
+	}
+	return need
+}
+
+// prefillDMAExpert queues expert e's copy into slot on the DMA stream and makes r.stream wait for it on the device, with
+// no host wait: the copy runs while the launches queued before it execute. The copy itself waits for the last launch
+// queued so far that reads the slot's previous occupant (pfUse), so it cannot overwrite weights a queued launch has yet
+// to read. A staging buffer that cannot take the expert is drained first, which bounds how far the copies run ahead.
+func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
+	if r.pfUsed[slot] {
+		if err := r.dmaQ.Wait(r.pfUse[slot]); err != nil {
+			return err
+		}
+	}
+	if n := r.prefillDMAStageNeed(); n > 0 && r.dmaStageOff+n > len(r.dmaStage.Slice()) {
+		if err := r.dmaQ.Sync(); err != nil {
+			return err
+		}
+		r.dmaStageOff = 0
+	}
+	if err := r.dmaExpertSlot(&Ly.expGU, e, slot); err != nil {
+		return err
+	}
+	if err := r.dmaExpertSlot(&Ly.expDown, e, slot); err != nil {
+		return err
+	}
+	if err := r.dmaQ.Record(r.pfLoad[slot]); err != nil {
+		return err
+	}
+	return r.stream.Wait(r.pfLoad[slot])
 }
