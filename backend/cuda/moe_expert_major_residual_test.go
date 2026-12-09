@@ -154,14 +154,13 @@ func TestMoEExpertMajorCUDA_residualIdentical(t *testing.T) {
 
 var (
 	emresModel = flag.String("emres.model", "", "a real MoE checkpoint for TestMoEExpertMajorCUDA_residualIdenticalReal (a path, or a name under the models folder)")
-	emresRows  = flag.Int("emres.rows", 1100, "prompt rows for TestMoEExpertMajorCUDA_residualIdenticalReal")
-	emresCtx   = flag.Int("emres.ctx", 8192, "-ctx for TestMoEExpertMajorCUDA_residualIdenticalReal")
+	emresRows  = flag.Int("emres.rows", 2100, "prompt rows for TestMoEExpertMajorCUDA_residualIdenticalReal")
+	emresCtx   = flag.Int("emres.ctx", 32768, "-ctx for TestMoEExpertMajorCUDA_residualIdenticalReal")
 )
 
 // TestMoEExpertMajorCUDA_residualIdenticalReal is TestMoEExpertMajorCUDA_residualIdentical's comparison on a real checkpoint
 // loaded as serve loads it with C' expert staging (-emres.model): the expert-major prefill against the per-row path on the f32
-// residual of every prompt row. -emres.rows above the plan's pass width covers a second pass, whose experts meet a cache the
-// first one filled.
+// residual of every prompt row, over more rows than one pass, so a later pass's experts meet the cache an earlier one left.
 func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 	if *emresModel == "" {
 		t.Skip("set -emres.model to a real MoE checkpoint")
@@ -201,6 +200,9 @@ func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 		}
 		if ran := cudaMoeExpertMajorRuns != before; ran != on {
 			t.Fatalf("expert-major ran = %v with the flag %v: the arm is not the one named", ran, on)
+		}
+		if len(rows) <= r.prefillPassRows() {
+			t.Fatalf("%d rows fit one pass of %d: raise -emres.rows so a second pass meets the first one's cache", len(rows), r.prefillPassRows())
 		}
 		t.Logf("expert-major=%v: %d rows, pass width %d, %d cache slots, load %v, prefill %v", on, len(rows), r.prefillPassRows(), r.cacheSlots,
 			t1.Sub(t0).Round(time.Millisecond), time.Since(t1).Round(time.Millisecond))
