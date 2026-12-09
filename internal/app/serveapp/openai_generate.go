@@ -617,7 +617,7 @@ func (lm *loadedModel) drive(parent context.Context, gr genRequest, gens *stores
 	gr.clock.Start()
 	st := lm.genEngine().Start(cost.WithCounter(ctx, gr.clock.CostCounter()), engine.Request{
 		PromptIDs: gr.promptIDs, MaxTokens: gr.maxTokens, Sampling: decoder.SamplingParams(gr.sp), Masker: gr.masker, Lazy: gr.lazy,
-		NoSpeculation: gr.conf != nil, Scope: gr.kvScope(),
+		NoSpeculation: gr.conf != nil, Scope: gr.kvScopeFor(parent),
 	})
 	defer st.Close()
 	finish, n, stopHit := lm.streamTokens(parent, cancel, st.Tokens(), gr, st.Report, onText)
@@ -695,7 +695,7 @@ func (lm *loadedModel) driveVL(parent context.Context, gr genRequest, vi visionI
 	gr.clock.Start()
 	st := lm.genEngine().Start(cost.WithCounter(ctx, gr.clock.CostCounter()), engine.Request{
 		PromptIDs: gr.promptIDs, MaxTokens: gr.maxTokens, Sampling: decoder.SamplingParams(gr.sp),
-		Media: viMedia(vi, spans, grids, lm),
+		Scope: gr.kvScopeFor(parent), Media: viMedia(vi, spans, grids, lm),
 	})
 	defer st.Close()
 	if vi.ReplyPrefix != "" {

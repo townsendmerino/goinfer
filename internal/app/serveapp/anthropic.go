@@ -67,9 +67,11 @@ func (s *server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", "messages must not be empty")
 		return
 	}
-	if s.fastRoute(r, &req.Model) {
+	fast := s.fastRoute(r, &req.Model)
+	if fast {
 		req.ApplyFast()
 	}
+	r = routeKVReadOnly(r, fast)
 	s.withModelAnthropic(w, req.Model, func(lm *loadedModel) { s.serveMessagesWith(w, r, req, lm) })
 }
 

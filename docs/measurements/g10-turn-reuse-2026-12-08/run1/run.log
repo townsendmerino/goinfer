@@ -1,0 +1,115 @@
+2026-12-08 11:51:09 PST start: B c78e631e2, M e2821a0fb, T 11af829ab
+2026-12-08 11:51:22 PST built T, M, B
+  decode path: cuda-resident (int4)
+  context: 32768 tokens (--ctx; model maximum 40960) · KV i8 (requested i8, lossy: about f16's quality on a 7B at 8K keys, a measurable loss on a 1.5B; decode up to 28% slower than f16 at short context, prefill near f16's)
+  fit: 32768-token cap needs 2.32 GiB KV (weights 4.80 GiB, budget 40.83 GiB, 38.50 GiB left for a request's own prefill)
+2026-12-08 11:51:32 PST serving M Qwen3-8B-Q4_K_M.gguf (pid 2722633)
+11:51:35 think=off conv 1/4 ok2=True ok3=False turn2 first: prompt 290 reused 239 elapsed 3s eta 9s
+11:51:39 think=off conv 2/4 ok2=True ok3=True turn2 first: prompt 336 reused 277 elapsed 7s eta 7s
+11:51:42 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 286 reused 238 elapsed 10s eta 3s
+11:51:45 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 333 reused 277 elapsed 13s eta 0s
+11:52:14 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 420 reused 373 elapsed 28s eta 85s
+11:52:26 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 699 reused 671 elapsed 41s eta 41s
+11:52:37 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 497 reused 475 elapsed 52s eta 17s
+11:52:51 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 648 reused 622 elapsed 66s eta 0s
+  decode path: cuda-resident (int4)
+  context: 32768 tokens (--ctx; model maximum 40960) · KV i8 (requested i8, lossy: about f16's quality on a 7B at 8K keys, a measurable loss on a 1.5B; decode up to 28% slower than f16 at short context, prefill near f16's)
+  fit: 32768-token cap needs 2.32 GiB KV (weights 4.80 GiB, budget 41.03 GiB, 38.71 GiB left for a request's own prefill)
+2026-12-08 11:53:02 PST serving B Qwen3-8B-Q4_K_M.gguf (pid 2722711)
+11:53:05 think=off conv 1/4 ok2=True ok3=False turn2 first: prompt 302 reused 272 elapsed 3s eta 10s
+11:53:08 think=off conv 2/4 ok2=False ok3=True turn2 first: prompt 352 reused 320 elapsed 6s eta 6s
+11:53:11 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 298 reused 272 elapsed 9s eta 3s
+11:53:14 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 349 reused 319 elapsed 13s eta 0s
+11:53:26 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 396 reused 370 elapsed 12s eta 36s
+11:53:37 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 432 reused 374 elapsed 23s eta 23s
+11:53:45 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 294 reused 247 elapsed 31s eta 10s
+11:53:54 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 504 reused 478 elapsed 40s eta 0s
+  decode path: cuda-resident (int4)
+  context: 32768 tokens (--ctx; model maximum 262144) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys))
+  fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.74 GiB, 27.49 GiB left for a request's own prefill)
+2026-12-08 11:54:14 PST serving M qwen3.6-35b-a3b-q4_k_m.gguf (pid 2722895)
+11:54:37 think=off conv 1/4 ok2=True ok3=False turn2 first: prompt 297 reused 0 elapsed 23s eta 69s
+11:55:05 think=off conv 2/4 ok2=True ok3=True turn2 first: prompt 348 reused 0 elapsed 51s eta 51s
+11:55:28 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 295 reused 0 elapsed 74s eta 25s
+11:55:56 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 344 reused 0 elapsed 102s eta 0s
+11:56:20 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 394 reused 364 elapsed 23s eta 70s
+11:56:49 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 524 reused 492 elapsed 53s eta 53s
+11:57:12 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 387 reused 361 elapsed 76s eta 25s
+11:57:39 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 463 reused 433 elapsed 103s eta 0s
+  decode path: cuda-resident (int4)
+  context: 32768 tokens (--ctx; model maximum 262144) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys))
+  fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.89 GiB, 27.64 GiB left for a request's own prefill)
+2026-12-08 11:58:02 PST serving B qwen3.6-35b-a3b-q4_k_m.gguf (pid 2723001)
+11:58:11 think=off conv 1/4 ok2=True ok3=True turn2 first: prompt 309 reused 279 elapsed 9s eta 26s
+11:58:22 think=off conv 2/4 ok2=True ok3=True turn2 first: prompt 364 reused 332 elapsed 20s eta 20s
+11:58:32 think=off conv 3/4 ok2=True ok3=True turn2 first: prompt 305 reused 279 elapsed 30s eta 10s
+11:58:42 think=off conv 4/4 ok2=True ok3=False turn2 first: prompt 368 reused 338 elapsed 40s eta 0s
+11:58:56 think=on conv 1/4 ok2=True ok3=True turn2 first: prompt 396 reused 366 elapsed 14s eta 42s
+11:59:14 think=on conv 2/4 ok2=True ok3=True turn2 first: prompt 527 reused 495 elapsed 32s eta 32s
+11:59:28 think=on conv 3/4 ok2=True ok3=True turn2 first: prompt 389 reused 363 elapsed 46s eta 15s
+11:59:47 think=on conv 4/4 ok2=True ok3=True turn2 first: prompt 529 reused 499 elapsed 65s eta 0s
+11:59:55 think=off conv 1/30 ok2=True ok3=True turn2 first: prompt 309 reused 279 elapsed 9s eta 251s
+12:00:07 think=off conv 2/30 ok2=True ok3=True turn2 first: prompt 364 reused 332 elapsed 20s eta 279s
+12:00:16 think=off conv 3/30 ok2=True ok3=True turn2 first: prompt 305 reused 279 elapsed 30s eta 267s
+12:00:26 think=off conv 4/30 ok2=True ok3=False turn2 first: prompt 368 reused 338 elapsed 40s eta 257s
+12:00:36 think=off conv 5/30 ok2=True ok3=True turn2 first: prompt 310 reused 278 elapsed 49s eta 247s
+12:00:47 think=off conv 6/30 ok2=True ok3=True turn2 first: prompt 359 reused 333 elapsed 61s eta 242s
+12:00:56 think=off conv 7/30 ok2=True ok3=False turn2 first: prompt 310 reused 280 elapsed 69s eta 226s
+12:01:07 think=off conv 8/30 ok2=True ok3=True turn2 first: prompt 365 reused 333 elapsed 80s eta 221s
+12:01:15 think=off conv 9/30 ok2=True ok3=True turn2 first: prompt 305 reused 279 elapsed 89s eta 207s
+12:01:26 think=off conv 10/30 ok2=True ok3=False turn2 first: prompt 372 reused 342 elapsed 99s eta 198s
+12:01:35 think=off conv 11/30 ok2=True ok3=True turn2 first: prompt 310 reused 278 elapsed 109s eta 188s
+12:01:45 think=off conv 12/30 ok2=True ok3=True turn2 first: prompt 360 reused 334 elapsed 119s eta 178s
+12:01:54 think=off conv 13/30 ok2=True ok3=True turn2 first: prompt 309 reused 279 elapsed 127s eta 167s
+12:02:05 think=off conv 14/30 ok2=True ok3=True turn2 first: prompt 363 reused 331 elapsed 139s eta 159s
+12:02:15 think=off conv 15/30 ok2=True ok3=True turn2 first: prompt 303 reused 277 elapsed 148s eta 148s
+12:02:25 think=off conv 16/30 ok2=True ok3=True turn2 first: prompt 362 reused 332 elapsed 158s eta 139s
+12:02:35 think=off conv 17/30 ok2=True ok3=True turn2 first: prompt 310 reused 278 elapsed 168s eta 129s
+12:02:46 think=off conv 18/30 ok2=True ok3=True turn2 first: prompt 367 reused 341 elapsed 180s eta 120s
+12:02:55 think=off conv 19/30 ok2=True ok3=True turn2 first: prompt 308 reused 278 elapsed 188s eta 109s
+12:03:06 think=off conv 20/30 ok2=True ok3=True turn2 first: prompt 360 reused 328 elapsed 199s eta 100s
+12:03:15 think=off conv 21/30 ok2=True ok3=True turn2 first: prompt 304 reused 278 elapsed 208s eta 89s
+12:03:25 think=off conv 22/30 ok2=True ok3=False turn2 first: prompt 364 reused 334 elapsed 218s eta 79s
+12:03:34 think=off conv 23/30 ok2=True ok3=True turn2 first: prompt 308 reused 276 elapsed 228s eta 69s
+12:03:44 think=off conv 24/30 ok2=True ok3=True turn2 first: prompt 358 reused 332 elapsed 238s eta 59s
+12:03:53 think=off conv 25/30 ok2=True ok3=True turn2 first: prompt 308 reused 278 elapsed 246s eta 49s
+12:04:04 think=off conv 26/30 ok2=True ok3=True turn2 first: prompt 368 reused 336 elapsed 258s eta 40s
+12:04:13 think=off conv 27/30 ok2=True ok3=True turn2 first: prompt 305 reused 279 elapsed 266s eta 30s
+12:04:23 think=off conv 28/30 ok2=True ok3=False turn2 first: prompt 360 reused 330 elapsed 276s eta 20s
+12:04:32 think=off conv 29/30 ok2=True ok3=True turn2 first: prompt 310 reused 278 elapsed 286s eta 10s
+12:04:42 think=off conv 30/30 ok2=True ok3=True turn2 first: prompt 360 reused 334 elapsed 296s eta 0s
+  decode path: cuda-resident (int4)
+  context: 32768 tokens (--ctx; model maximum 262144) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys))
+  fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.80 GiB, 27.55 GiB left for a request's own prefill)
+2026-12-08 12:05:05 PST serving T qwen3.6-35b-a3b-q4_k_m.gguf (pid 2723163)
+12:05:19 think=off conv 1/30 ok2=True ok3=False turn2 first: prompt 297 reused 0 elapsed 14s eta 405s
+12:05:36 think=off conv 2/30 ok2=True ok3=True turn2 first: prompt 348 reused 0 elapsed 31s eta 432s
+12:05:50 think=off conv 3/30 ok2=True ok3=True turn2 first: prompt 293 reused 0 elapsed 44s eta 399s
+12:06:06 think=off conv 4/30 ok2=True ok3=True turn2 first: prompt 352 reused 0 elapsed 60s eta 393s
+12:06:21 think=off conv 5/30 ok2=True ok3=True turn2 first: prompt 298 reused 0 elapsed 75s eta 377s
+12:06:38 think=off conv 6/30 ok2=True ok3=True turn2 first: prompt 343 reused 0 elapsed 93s eta 370s
+12:06:52 think=off conv 7/30 ok2=True ok3=True turn2 first: prompt 298 reused 0 elapsed 107s eta 350s
+12:07:08 think=off conv 8/30 ok2=True ok3=True turn2 first: prompt 349 reused 0 elapsed 122s eta 336s
+12:07:21 think=off conv 9/30 ok2=True ok3=True turn2 first: prompt 293 reused 0 elapsed 136s eta 317s
+12:07:37 think=off conv 10/30 ok2=True ok3=False turn2 first: prompt 356 reused 0 elapsed 152s eta 303s
+12:07:52 think=off conv 11/30 ok2=True ok3=True turn2 first: prompt 298 reused 0 elapsed 167s eta 288s
+12:08:08 think=off conv 12/30 ok2=True ok3=True turn2 first: prompt 344 reused 0 elapsed 183s eta 274s
+12:08:22 think=off conv 13/30 ok2=True ok3=True turn2 first: prompt 297 reused 0 elapsed 197s eta 257s
+12:08:39 think=off conv 14/30 ok2=True ok3=True turn2 first: prompt 347 reused 0 elapsed 213s eta 244s
+12:08:53 think=off conv 15/30 ok2=True ok3=True turn2 first: prompt 291 reused 0 elapsed 227s eta 227s
+12:09:08 think=off conv 16/30 ok2=True ok3=False turn2 first: prompt 346 reused 0 elapsed 243s eta 213s
+12:09:23 think=off conv 17/30 ok2=True ok3=True turn2 first: prompt 298 reused 0 elapsed 258s eta 197s
+12:09:39 think=off conv 18/30 ok2=True ok3=True turn2 first: prompt 351 reused 0 elapsed 274s eta 183s
+12:09:53 think=off conv 19/30 ok2=True ok3=False turn2 first: prompt 296 reused 0 elapsed 288s eta 166s
+12:10:08 think=off conv 20/30 ok2=True ok3=True turn2 first: prompt 344 reused 0 elapsed 303s eta 152s
+12:10:22 think=off conv 21/30 ok2=True ok3=True turn2 first: prompt 292 reused 0 elapsed 317s eta 136s
+12:10:38 think=off conv 22/30 ok2=True ok3=False turn2 first: prompt 348 reused 0 elapsed 332s eta 121s
+12:10:53 think=off conv 23/30 ok2=True ok3=True turn2 first: prompt 296 reused 0 elapsed 348s eta 106s
+12:11:08 think=off conv 24/30 ok2=True ok3=True turn2 first: prompt 342 reused 0 elapsed 363s eta 91s
+12:11:22 think=off conv 25/30 ok2=True ok3=False turn2 first: prompt 296 reused 0 elapsed 377s eta 75s
+12:11:38 think=off conv 26/30 ok2=True ok3=True turn2 first: prompt 352 reused 0 elapsed 393s eta 60s
+12:11:51 think=off conv 27/30 ok2=True ok3=True turn2 first: prompt 293 reused 0 elapsed 406s eta 45s
+12:12:07 think=off conv 28/30 ok2=True ok3=False turn2 first: prompt 344 reused 0 elapsed 422s eta 30s
+12:12:22 think=off conv 29/30 ok2=True ok3=True turn2 first: prompt 298 reused 0 elapsed 437s eta 15s
+12:12:39 think=off conv 30/30 ok2=True ok3=True turn2 first: prompt 344 reused 0 elapsed 454s eta 0s
+2026-12-08 12:12:42 PST end

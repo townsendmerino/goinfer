@@ -61,6 +61,33 @@ type prefillProf struct {
 	gemv, attn, glue time.Duration
 	rec              time.Duration // the Gated-DeltaNet recurrence (prefillDeltaNetRows), apart from attention
 	moe              time.Duration // the whole routed-expert FFN of an MoE layer (route, expert DMA, expert GEMVs, fold), which gemv no longer includes
+	// moePart splits moe for a layer on prefillMoEExpertMajorRun, indexed by moeProfPart. The parts sum to that layer's moe
+	// time; a layer on another MoE path adds to moe only.
+	moePart [moeProfParts]time.Duration
+}
+
+// moeProfPart names one part of prefillMoEExpertMajorRun's time in prefillProf.moePart.
+type moeProfPart int
+
+const (
+	moeRoutePart  moeProfPart = iota // norm, router GEMV, top-k and the id readback for every row, then the host bucketing
+	moeAdmitPart                     // an admitted expert's weight uploads (and its slot-index upload, where the path has one)
+	moeExpertPart                    // the pair tables' upload and the admitted experts' gate||up, activation and down launches
+	moeFoldPart                      // the rank-order fold into the residual
+	moeSharedPart                    // the shared expert
+	moeProfParts
+)
+
+// profMoeLap syncs the stream, adds the time since t0 to the named part and returns the next part's start time (the zero
+// Time, with no sync, when profiling is off).
+func (r *cudaResident) profMoeLap(part moeProfPart, t0 time.Time) time.Time {
+	if r.prof == nil {
+		return time.Time{}
+	}
+	_ = r.stream.Sync()
+	now := time.Now()
+	r.prof.moePart[part] += now.Sub(t0)
+	return now
 }
 
 type profCat int

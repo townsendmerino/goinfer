@@ -50,9 +50,8 @@ func TestQwenAssistant_andStripChannels(t *testing.T) {
 	if lq != 2 {
 		t.Fatalf("LastQueryIndex = %d, want 2", lq)
 	}
-	// Prefix-stable Qwen3.5 / Qwen3 history rule: non-empty reasoning is kept both before and after
-	// LastQueryIndex, and empty reasoning never emits an empty <think> block (so appending a new user
-	// message never mutates earlier turns' rendered bytes).
+	// Qwen3.5 / Qwen3 render every assistant turn with its think block, before and after LastQueryIndex: the reasoning
+	// when there is some, the empty block when there is none (the bytes the model generated after).
 	block, r, c := QwenAssistant(HistQwen35, turns[1], 1, lq, len(turns))
 	if !block || r != "old" || c != "a1" {
 		t.Errorf("Qwen35 before query (non-empty): block=%v r=%q c=%q", block, r, c)
@@ -62,8 +61,12 @@ func TestQwenAssistant_andStripChannels(t *testing.T) {
 		t.Errorf("Qwen35 after query (non-empty): block=%v r=%q c=%q", block, r, c)
 	}
 	block, r, c = QwenAssistant(HistQwen35, Turn{Role: "assistant", Content: "plain"}, 3, lq, len(turns))
-	if block || r != "" || c != "plain" {
+	if !block || r != "" || c != "plain" {
 		t.Errorf("Qwen35 after query (empty reasoning): block=%v r=%q c=%q", block, r, c)
+	}
+	block, r, c = QwenAssistant(HistQwen3, Turn{Role: "assistant", Content: "plain"}, 1, lq, len(turns))
+	if !block || r != "" || c != "plain" {
+		t.Errorf("Qwen3 before query (empty reasoning): block=%v r=%q c=%q", block, r, c)
 	}
 	// HistMellum21 keeps its lq-gated rule (used by carried-ID fallback tests).
 	block, r, c = QwenAssistant(HistMellum21, turns[1], 1, lq, len(turns))
@@ -93,5 +96,29 @@ func TestTypedParam_andArgsMatchSchema(t *testing.T) {
 	badObj := map[string]json.RawMessage{"city": json.RawMessage(`"Paris"`), "extra": json.RawMessage(`1`)}
 	if ArgsMatchSchema(badObj, schema) {
 		t.Error("extra property accepted when additionalProperties=false")
+	}
+}
+
+// HistQwen3Think (Qwen3, thinking on) renders a think block only for a turn with reasoning, after trimming newlines the way the
+// template's reasoning_content.strip('\n') does: a newline-only reasoning is no reasoning, so it renders no empty block.
+func TestQwenAssistant_qwen3ThinkBlockOnlyWithReasoning(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		turn      Turn
+		block     bool
+		reasoning string
+		content   string
+	}{
+		{"reasoning", Turn{Role: "assistant", Reasoning: "\ncheck the weather\n", Content: "\nIt is 18C."}, true, "check the weather", "It is 18C."},
+		{"no reasoning", Turn{Role: "assistant", Content: "It is 18C."}, false, "", "It is 18C."},
+		{"newline-only reasoning", Turn{Role: "assistant", Reasoning: "\n\n", Content: "It is 18C."}, false, "", "It is 18C."},
+		{"empty tagged block in content", Turn{Role: "assistant", Content: "<think>\n\n</think>\n\nIt is 18C."}, false, "", "It is 18C."},
+	} {
+		for _, idx := range []int{1, 3} { // before and after the last query: the rule does not depend on it
+			block, r, content := QwenAssistant(HistQwen3Think, c.turn, idx, 2, 4)
+			if block != c.block || r != c.reasoning || content != c.content {
+				t.Errorf("%s at %d: block=%v reasoning=%q content=%q, want %v %q %q", c.name, idx, block, r, content, c.block, c.reasoning, c.content)
+			}
+		}
 	}
 }

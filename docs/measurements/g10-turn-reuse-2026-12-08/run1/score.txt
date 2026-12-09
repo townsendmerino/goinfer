@@ -1,0 +1,7 @@
+A (template): correct 53/60 (turn 2 30, turn 3 23), malformed calls 0
+B (branch): correct 55/60 (turn 2 30, turn 3 25), malformed calls 0
+identical answers A vs B: turn 1 30/30 (rendered the same in both arms: a determinism check), turn 2 29/30, turn 3 21/30
+ok2 discordant pairs: A right B wrong 0, B right A wrong 0
+ok3 discordant pairs: A right B wrong 2, B right A wrong 4
+A: turn-start reuse 0/20498 tokens (0.0% of the previous prompt plus reply); turn-start request wall: median 3.8s
+B: turn-start reuse 21126/21126 tokens (100.0% of the previous prompt plus reply); turn-start request wall: median 1.2s

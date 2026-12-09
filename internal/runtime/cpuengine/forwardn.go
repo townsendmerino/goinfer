@@ -308,7 +308,7 @@ func AttendBatchedHeadsKV(q, ctx, keys, vals []float32, keysH, valsH []uint16, r
 	// Matmul per head (package-level MatmulBT when the head loop is serial, the worker's serial Workspace when not).
 
 	// The fused schedule is eligible only on the f32 path (it would break acc64's bit-identity), without a tree mask, logit softcap,
-	// or attention sinks. Each worker uses its own ws.Fused, never a shared one, since each gathers a different kv head's V.
+	// or attention sinks. A worker writes only its own ws.Fused; the gathered K and V it reads may be another slot's (f32Heads).
 	a.fusedOK = !useAcc64 && cache.TreeMask == nil && ap.Softcap == 0 && ap.Sinks == nil
 	// attnGroupedOK is this call's eligibility for the grouped path, checked once per call since none of it depends on qhead.
 	// treeMask excludes speculative verify (kvAttend.groupedHeads has no per-(row,column) mask); K != 1 excludes prefill/batched M>1
@@ -526,8 +526,7 @@ func (a *kvAttend) oneHeadTile(qhead, t0, kt int, kvWS, ws *HeadWorkerScratch, m
 			fs.lo[i] = a.ap.Start(pos) - a.base
 			fs.hi[i] = a.cache.attendHi(pos) - a.base
 		}
-		if attendTileFused(mm, qh[:kt*hd], kvWS.KH[:nKeys*hd], vBlk, ch[:kt*hd],
-			fs.sBlk, fs.tmp, fs.acc, fs.mRun, fs.lRun,
+		if attn.AttendTileFused(mm, qh[:kt*hd], kvWS.KH[:nKeys*hd], vBlk, ch[:kt*hd], fs.sc,
 			kt, hd, nKeys, a.scale, fs.lo[:kt], fs.hi[:kt]) {
 			for i := range kt { // scatter this tile's ctx_head into ctx[K,qDim]
 				b := (t0+i)*qDim + qhead*hd
@@ -767,9 +766,9 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 	atomic.AddInt64(&AttnGroupedRuns, int64(nKV))
 }
 
-// gatherKV fills ws's kh/vt for one kv head on the f32 path. It is a pure function of (keys, vals, kvh), so two workers gathering
-// the same kvh into their own buffers produce identical bytes, which is why f32Heads's serial and fan-out arms are bit-identical,
-// not merely close (TestAttendF32Fanout_bitIdentical).
+// gatherKV fills ws's kh/vt for one kv head on the f32 path. It is a pure function of (keys, vals, kvh), so the slot it fills
+// does not reach the result: f32Heads's serial arm gathers every kv head into one slot in turn and its fan-out arm gathers each
+// into a slot of its own, and the two are bit-identical, not merely close (TestAttendF32Fanout_bitIdentical).
 func (a *kvAttend) gatherKV(ws *HeadWorkerScratch, kvh int) {
 	keys, vals, hd, rs, nKeys := a.keys, a.vals, a.hd, a.rs, a.nKeys
 	// The fused schedule needs V block-major (a key-range slice of the [hd, nKeys]
@@ -791,67 +790,60 @@ func (a *kvAttend) gatherKV(ws *HeadWorkerScratch, kvh int) {
 	}
 }
 
-// f32Heads is the f32 path (the default for prefill above FastAttnMinPrompt).
-func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
-	nH, nKV, group := a.nH, a.nKV, a.group
-	// Fan out over query heads, as the acc64 path does. Every pool slot already owns a full-size kh/vt pair (prefillAttnWorkersK
-	// budgets 2*nKeys*hd per slot), so a worker gathers into its own buffers and nothing is shared across the group. Heads are
-	// assigned in contiguous runs so a worker walks whole kv groups and re-gathers only when kvh changes: at most nKV + workers
-	// gathers, not nH. MatmulBT already fans out over output columns internally; head-level fan-out is what parallelises the gather,
-	// the softmax and the scatter.
-	// When the pool has more workers than query heads (e.g. 16 workers on a 12-head model) and the prompt spans
-	// multiple query tiles, gather each KV head once into pool[kvh] and steal (qhead, tile) units across all
-	// workers in reverse tile order (largest causal tiles first). Zero extra memory, bit-identical per tile.
-	if len(pool) > nH && nKV <= len(pool) && a.K*a.nKeys >= attnHeadsParThreshold {
-		tile := AttendTileForK(a.cache.Knobs, &pool[0], a.K, a.nKeys, a.hd)
-		for w := 1; w < len(pool); w++ {
-			if tw := AttendTileForK(a.cache.Knobs, &pool[w], a.K, a.nKeys, a.hd); tw < tile {
-				tile = tw
-			}
-		}
-		if a.K > tile {
-			nTiles := (a.K + tile - 1) / tile
-			var gwg sync.WaitGroup
-			for kvh := 1; kvh < nKV; kvh++ {
-				gwg.Go(func() { a.gatherKV(&pool[kvh], kvh) })
-			}
-			a.gatherKV(&pool[0], 0)
-			gwg.Wait()
+// attnStealUnits is how many (query head, row tile) units f32Heads cuts a wave into for each worker. A worker that
+// finishes early takes the next unit, so a sweep ends within about one unit of an even split whatever the head count,
+// and a worker on a slower core takes fewer units instead of holding the sweep back.
+const attnStealUnits = 16
 
-			total := nH * nTiles
-			nWorkers := min(len(pool), total)
-			var next atomic.Int64
-			runWorker := func(w int) {
-				ws := &pool[w]
-				mm := ws.mmWS.MatmulBT
-				for {
-					idx := int(next.Add(1) - 1)
-					if idx >= total {
-						return
-					}
-					ti := nTiles - 1 - (idx / nH)
-					qhead := idx % nH
-					t0 := ti * tile
-					a.oneHeadTile(qhead, t0, min(tile, a.K-t0), &pool[qhead/group], ws, mm)
-				}
-			}
-			var wg sync.WaitGroup
-			for w := 1; w < nWorkers; w++ {
-				wg.Go(func() { runWorker(w) })
-			}
-			runWorker(0)
-			wg.Wait()
-			return
+// attnStealMinTile is the shortest row tile f32Heads cuts for the sake of balance. The fused kernel folds this many
+// rows at a time, so a shorter tile uses the cache no better and only adds calls.
+const attnStealMinTile = 32
+
+// attnStealTile is the row tile for a wave of `heads` query heads over K rows on `workers` workers: slotTile, the most
+// the pool's slots hold, cut down until the wave has about attnStealUnits units a worker.
+func attnStealTile(K, heads, workers, slotTile int) int {
+	want := K * heads / (attnStealUnits * workers) / attnStealMinTile * attnStealMinTile
+	return max(1, min(slotTile, max(want, attnStealMinTile)))
+}
+
+// kvSlots is how many of the pool's leading slots can hold a gathered kv head for this sweep: the slots whose gather
+// buffers (kh, and the V layout gatherKV fills) hold nKeys keys. The pool decides, as it decides the row tile
+// (AttendTileForK): a prefill pool carries the buffers in as many slots as the model has kv heads, a hand-built one may
+// carry them in every slot or in one. Never below 1, so a pool that cannot hold this sweep fails at its first gather.
+func (a *kvAttend) kvSlots(pool []HeadWorkerScratch) int {
+	need := a.nKeys * a.hd
+	n := 0
+	for i := range pool {
+		p := &pool[i]
+		v := p.VT
+		if a.fusedOK && p.Fused != nil {
+			v = p.Fused.vBlk
 		}
+		if len(p.KH) < need || len(v) < need {
+			break
+		}
+		n++
 	}
-	workers := 1
-	if len(pool) > 1 && nH > 1 && a.K*a.nKeys >= attnHeadsParThreshold {
-		workers = min(len(pool), nH)
-	}
-	if workers <= 1 {
+	return max(n, 1)
+}
+
+// f32Heads is the f32 path (the default for prefill above FastAttnMinPrompt).
+//
+// With one pool slot it walks the heads in order and the Matmul keeps its own column fan-out. With more it fans out over
+// (query head, row tile) units that every worker claims one at a time. The kv heads are taken in waves of kvSlots: a
+// wave gathers each of its kv heads once, into the pool slot of that index, and its units read that slot's K and V
+// while each worker writes only its own slot's Q, score and context scratch. So a model with more kv heads than
+// workers (plain multi-head attention) balances as a grouped one does, no slot holds more than one kv head, and a slot
+// past the kv head count needs no gather buffers.
+//
+// Every arm gives the same bits: a unit is a pure function of (query head, rows), its ctx write is a disjoint slice,
+// and rows computed in one tile or several are the same rows (TestF32Heads_unitStealingMatchesSerial).
+func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
+	nKV, group := a.nKV, a.group
+	if len(pool) <= 1 || a.nH <= 1 || a.K*a.nKeys < attnHeadsParThreshold {
 		// Serial arm: one slot, and the Matmul keeps its OWN column-level
 		// fan-out (package-level MatmulBT) since no head-level fan-out is
-		// competing with it. This is the pre-A3 behaviour exactly.
+		// competing with it.
 		ws := &pool[0]
 		for kvh := range nKV {
 			a.gatherKV(ws, kvh)
@@ -861,40 +853,50 @@ func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
 		}
 		return
 	}
-	var wg sync.WaitGroup
-	headsPer := (nH + workers - 1) / workers
-	for w := 1; w < workers; w++ {
-		h0, h1 := w*headsPer, min((w+1)*headsPer, nH)
-		if h0 >= h1 {
-			continue
+	slotTile := AttendTileForK(a.cache.Knobs, &pool[0], a.K, a.nKeys, a.hd)
+	for w := 1; w < len(pool); w++ {
+		slotTile = min(slotTile, AttendTileForK(a.cache.Knobs, &pool[w], a.K, a.nKeys, a.hd))
+	}
+	wave := a.kvSlots(pool)
+	for kv0 := 0; kv0 < nKV; kv0 += wave {
+		kv1 := min(kv0+wave, nKV)
+		var gwg sync.WaitGroup
+		for kvh := kv0 + 1; kvh < kv1; kvh++ {
+			gwg.Go(func() { a.gatherKV(&pool[kvh-kv0], kvh) })
 		}
-		wg.Go(func() {
+		a.gatherKV(&pool[0], kv0)
+		gwg.Wait()
+
+		h0, heads := kv0*group, (kv1-kv0)*group
+		tile := attnStealTile(a.K, heads, len(pool), slotTile)
+		nTiles := (a.K + tile - 1) / tile
+		total := heads * nTiles
+		var next atomic.Int64
+		runWorker := func(w int) {
 			ws := &pool[w]
-			lastKVH := -1
-			for qhead := h0; qhead < h1; qhead++ {
-				if kvh := qhead / group; kvh != lastKVH {
-					a.gatherKV(ws, kvh)
-					lastKVH = kvh
+			// Serial Matmul: the fan-out is at the unit level here, and nesting MatmulBT's column fan-out inside it
+			// would oversubscribe. Bit-identical to the column-parallel form by MatmulBT's width contract.
+			mm := ws.mmWS.MatmulBT
+			for {
+				idx := int(next.Add(1) - 1)
+				if idx >= total {
+					return
 				}
-				// Serial Matmul: the fan-out is at the head level here, and
-				// nesting MatmulBT's column fan-out inside it would
-				// oversubscribe. Bit-identical to the column-parallel form
-				// by MatmulBT's width contract.
-				a.oneHead(qhead, ws, ws.mmWS.MatmulBT)
+				// The last tile first: under a causal mask its rows read the most keys, so the long units are
+				// handed out while every worker is still busy and the short ones fill the end.
+				ti := nTiles - 1 - idx/heads
+				qhead := h0 + idx%heads
+				t0 := ti * tile
+				a.oneHeadTile(qhead, t0, min(tile, a.K-t0), &pool[qhead/group-kv0], ws, mm)
 			}
-		})
-	}
-	h1_0 := min(headsPer, nH)
-	ws0 := &pool[0]
-	lastKVH0 := -1
-	for qhead := range h1_0 {
-		if kvh := qhead / group; kvh != lastKVH0 {
-			a.gatherKV(ws0, kvh)
-			lastKVH0 = kvh
 		}
-		a.oneHead(qhead, ws0, ws0.mmWS.MatmulBT)
+		var wg sync.WaitGroup
+		for w := 1; w < min(len(pool), total); w++ {
+			wg.Go(func() { runWorker(w) })
+		}
+		runWorker(0)
+		wg.Wait()
 	}
-	wg.Wait()
 }
 
 // LMHeadN projects M post-final-norm hidden rows (h is [M, HiddenDim]) to logits

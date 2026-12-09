@@ -30,9 +30,13 @@ func (lm *loadedModel) genEngine() engine.Engine {
 type sessionPool struct{ lm *loadedModel }
 
 func (p sessionPool) Acquire(prompt []int) *decoder.Session {
+	return p.AcquireScope(prompt, false)
+}
+
+func (p sessionPool) AcquireScope(prompt []int, readOnly bool) *decoder.Session {
 	p.lm.sessMu.Lock()
 	defer p.lm.sessMu.Unlock()
-	return p.lm.sessions.Acquire(prompt)
+	return p.lm.sessions.AcquireScope(prompt, readOnly)
 }
 
 func (p sessionPool) Checkin(s *decoder.Session) {

@@ -52,7 +52,10 @@ func (r *cudaResident) prefillGemma4ExpertMajorRun(ctx interface{ Err() error },
 	mScAll := af(M)
 	wgtAll := af(M * r.topK)
 	idxAll := au(M * r.topK) // the route kernel writes each row's expert ids here; read back ONCE after the loop
-	emSlot := au(1)
+	emSlots, slotErr := r.uploadSlotTable(au)
+	if slotErr != nil {
+		return slotErr
+	}
 	rankScratch := make([]Buffer, r.topK) // each (row, rank)'s unweighted expert output, expertDown_j(...)
 	for j := range rankScratch {
 		// Not zeroed: every (row, rank) is routed to exactly one expert, whose plain-store GEMV writes the whole row.
@@ -141,9 +144,7 @@ func (r *cudaResident) prefillGemma4ExpertMajorRun(ctx interface{ Err() error },
 				return ue
 			}
 		}
-		if ue := gpu.Upload(emSlot, []uint32{uint32(slotNo)}); ue != nil {
-			return ue
-		}
+		emSlot := emSlots.At(slotNo * 4)
 		for _, s := range byExpert[e] {
 			qOff, sOff := mqAll.At(s.Row*hidden/4*4), mScAll.At(s.Row*4)
 			if e := r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},

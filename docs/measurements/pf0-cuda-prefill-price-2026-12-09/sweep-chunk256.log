@@ -1,0 +1,22 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+cuda: prefill width 2048 rows (465 MiB of scratch; 811 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+    prefill_decomp_test.go:115: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 256 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=256 fastFloor=512 cacheExperts=true cacheSlots=64 VmHWM=36379.1MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:127: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=4096 unprofiled median 39.959s (102.5 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:133: cold N=4096 unprofiled wall 39.959s (102.5 tok/s, 9.76 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=4096
+[decomp] cold N=4096 profiled: gemv 2.635338033s attn 3.62099368s rec 313.312318ms glue 42.233499ms moeFFN 33.438302275s (sum 40.050179805s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:133: cold N=4096      2.635338033s 3.62099368s 313.312318ms 42.233499ms 33.438302275s 40.050179805s    83.5%  (attn 9.0% rec 0.8%)
+    prefill_decomp_test.go:133: cold N=4096      ops: launches=1602975 (fastGemm=0 fastAttn=0 exactAttn=160) syncUp=467376(157386.92MiB) asyncUp=0(0.00MiB) down=641(5.95MiB) alloc=8144(12551.33MiB) moeHits=0 moeMisses=93204 VmHWM=36544.0MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (177.12s)
+    --- PASS: TestPrefillDecomp/cold_N=4096 (39.97s)
+PASS
+ledger: 5 device(s) released in this run

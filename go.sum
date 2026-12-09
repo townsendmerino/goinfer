@@ -1,5 +1,5 @@
-github.com/townsendmerino/aikit/v2 v2.1.0 h1:7ZL1A9cLx9hOS1/8URRTV790cV4MgntgZCy9pwrNeqI=
-github.com/townsendmerino/aikit/v2 v2.1.0/go.mod h1:MdCRGlSMdZldvPYdkjawU8D7FKdgoIhN7yThNEf2Nkw=
+github.com/townsendmerino/aikit/v2 v2.1.1-0.20261209074132-4305f635f55a h1:5rFyWEN7jvrFsWAJh4Mgp7hSs4mdYwrW7i/jcQvvzVQ=
+github.com/townsendmerino/aikit/v2 v2.1.1-0.20261209074132-4305f635f55a/go.mod h1:MdCRGlSMdZldvPYdkjawU8D7FKdgoIhN7yThNEf2Nkw=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
 golang.org/x/text v0.40.0 h1:Ub2Z6/xjgF1WrYQz2nuITOEegKFtiIy+rieRJ5lHZKs=
