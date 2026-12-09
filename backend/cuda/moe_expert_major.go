@@ -170,11 +170,13 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	}
 	st.hostIdx = make([]uint32, M*r.topK)
 
+	tp := r.profTic() // the moePart timer: each lap charges the time since the previous one
 	if e := r.moeRouteRows(ctx, Ly, xB, st, idxAll, M, hidden); e != nil {
 		return e
 	}
 
 	experts, byExpert := moecache.GroupByExpert(st.hostIdx, M, r.topK)
+	tp = r.profMoeLap(moeRoutePart, tp)
 
 	c := Ly.expCache
 	gu := 2 * r.moeInter
@@ -182,6 +184,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	admitExpert := func(e uint32) (Buffer, error) {
 		slotNo, hit := c.Admit(e)
 		if !hit {
+			tp = r.profMoeLap(moeExpertPart, tp)
 			r.expBatch = r.expBatch[:0]
 			r.appendExpertSlot(&Ly.expGU, int(e), slotNo)
 			r.appendExpertSlot(&Ly.expDown, int(e), slotNo)
@@ -193,6 +196,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 				c.Unadmit(slotNo, e)
 				return Buffer{}, ue
 			}
+			tp = r.profMoeLap(moeAdmitPart, tp)
 		}
 		return st.emSlots.At(slotNo * 4), nil
 	}
@@ -205,6 +209,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	if ce != nil {
 		return ce
 	}
+	tp = r.profMoeLap(moeExpertPart, tp)
 
 	// --- Phase 3: fold each row in RANK order with the per-row kernel's own fused multiply-add: topK launches, each over all
 	// M rows on one stream, so launch order is per-row term order (the per-row path's j = 0..topK-1). ---
@@ -215,6 +220,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			return e
 		}
 	}
+	tp = r.profMoeLap(moeFoldPart, tp)
 	// Release the routed rank accumulators and routing tables before running the shared expert so shared-expert scratch
 	// sits underneath the routed phase's peak VRAM footprint.
 	releaseList(&routeScratch)
@@ -235,6 +241,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 			}
 		}
 	}
+	r.profMoeLap(moeSharedPart, tp)
 	cudaMoeExpertMajorRuns++
 	return nil
 }
