@@ -204,6 +204,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	// device (prefillDMAExpert), so the copy runs under the launches already queued; without them it uploads and waits.
 	dma := r.prefillDMABegin()
 	prevSlot := -1
+	r.pfAdmits = r.pfAdmits[:0]
 	admitExpert := func(e uint32) (Buffer, error) {
 		if dma && prevSlot >= 0 {
 			// the launches queued since the last admit are the last readers of prevSlot so far
@@ -214,6 +215,9 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 		}
 		slotNo, hit := c.Admit(e)
 		prevSlot = slotNo
+		if r.pfRunHook != nil {
+			r.pfAdmits = append(r.pfAdmits, pfAdmit{e, slotNo, hit, dma && !hit && r.pfUsed[slotNo], len(byExpert[e])})
+		}
 		if !hit {
 			tp = r.profMoeLap(moeExpertPart, tp)
 			var ue error
@@ -281,8 +285,21 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 		}
 	}
 	r.profMoeLap(moeSharedPart, tp)
+	if r.pfRunHook != nil {
+		_ = r.stream.Sync()
+		r.pfRunHook(Ly.idx, M, xB, st.hostIdx, r.pfAdmits)
+	}
 	cudaMoeExpertMajorRuns++
 	return nil
+}
+
+// pfAdmit is one admit of an expert-major run, for the race hunt's log.
+type pfAdmit struct {
+	e      uint32
+	slot   int
+	hit    bool
+	waited bool // a miss whose copy waits on the device for the slot's previous reader in this run
+	pairs  int
 }
 
 // moeRouteRows is phase 1 of prefillMoEExpertMajorRun: it routes every row of the chunk, its quantized activation stored into

@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"flag"
 	"fmt"
+	"hash/crc32"
 	"hash/fnv"
 	"math"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
@@ -30,6 +32,7 @@ var (
 	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
 	decompSlow    = flag.Int("decomp.slow", 0, "race hunt: extra launches of each expert's gate||up GEMV, so the compute stream lags the copies")
 	decompDMAMode = flag.Int("decomp.dmamode", 0, "race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy, 5 scales through the stage, 6 scales last, 7 both")
+	decompRunHash = flag.Bool("decomp.runhash", false, "race hunt: hash every row of the residual after each expert-major run, and on the first run of a cell that differs from the waited-upload run print the rows, their common experts and those experts' admits")
 	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
@@ -194,9 +197,116 @@ func TestPrefillDecomp(t *testing.T) {
 				fmt.Fprintf(os.Stderr, "[stress] VERIFY layer %d slot %d expert %d: %s at element %d\n", l, slot, e, what, at)
 			}
 		}
+		var ref [][]uint32 // per expert-major run of a cell, the CRC of each residual row after it
+		var runNo, cellNo int
+		var cellBad bool
+		if *decompRunHash {
+			tab := crc32.MakeTable(crc32.Castagnoli)
+			var buf []float32
+			record := true
+			rf.pfRunHook = func(l, M int, xB Buffer, hostIdx []uint32, admits []pfAdmit) {
+				k := runNo
+				runNo++
+				if !record && cellBad {
+					return
+				}
+				h := rf.hidden
+				if cap(buf) < M*h {
+					buf = make([]float32, M*h)
+				}
+				buf = buf[:M*h]
+				if e := gpu.Download(xB, buf); e != nil {
+					t.Fatalf("runhash: %v", e)
+				}
+				crcs := make([]uint32, M)
+				for i := range M {
+					crcs[i] = crc32.Checksum(unsafe.Slice((*byte)(unsafe.Pointer(&buf[i*h])), 4*h), tab)
+				}
+				if record {
+					ref = append(ref, crcs)
+					return
+				}
+				if k >= len(ref) || len(ref[k]) != M {
+					cellBad = true
+					fmt.Fprintf(os.Stderr, "[runhash] cell %d run %d layer %d: %d rows, the waited cell had no such run\n", cellNo, k, l, M)
+					return
+				}
+				var bad []int
+				for i := range M {
+					if crcs[i] != ref[k][i] {
+						bad = append(bad, i)
+					}
+				}
+				if len(bad) == 0 {
+					return
+				}
+				cellBad = true
+				topK := rf.topK
+				common := map[uint32]int{}
+				for _, m := range bad {
+					for j := range topK {
+						common[hostIdx[m*topK+j]]++
+					}
+				}
+				hits, waited, maxPairs := 0, 0, 0
+				pos := map[uint32]int{}
+				for i, a := range admits {
+					pos[a.e] = i
+					if a.hit {
+						hits++
+					}
+					if a.waited {
+						waited++
+					}
+					maxPairs = max(maxPairs, a.pairs)
+				}
+				fmt.Fprintf(os.Stderr, "[runhash] cell %d run %d layer %d M=%d: %d rows differ (first %v); run: %d admits, %d hits, %d copies that waited for a reader, widest expert %d pairs\n",
+					cellNo, k, l, M, len(bad), bad[:min(len(bad), 12)], len(admits), hits, waited, maxPairs)
+				type cand struct {
+					e uint32
+					n int
+				}
+				var cs []cand
+				for e, n := range common {
+					cs = append(cs, cand{e, n})
+				}
+				slices.SortFunc(cs, func(a, b cand) int { return b.n - a.n })
+				for _, c := range cs[:min(len(cs), 4)] {
+					i, ok := pos[c.e]
+					if !ok {
+						continue
+					}
+					a := admits[i]
+					prev, next := "none", "none"
+					for q := i - 1; q >= 0; q-- {
+						if admits[q].slot == a.slot {
+							prev = fmt.Sprintf("expert %d at admit %d (hit=%v, %d pairs)", admits[q].e, q, admits[q].hit, admits[q].pairs)
+							break
+						}
+					}
+					for q := i + 1; q < len(admits); q++ {
+						if admits[q].slot == a.slot {
+							next = fmt.Sprintf("expert %d at admit %d (waited=%v, %d pairs)", admits[q].e, q, admits[q].waited, admits[q].pairs)
+							break
+						}
+					}
+					fmt.Fprintf(os.Stderr, "[runhash]   expert %d is in %d of the %d differing rows and has %d pairs: admit %d of %d, slot %d, hit=%v, waited=%v; the slot's user before: %s; after: %s\n",
+						c.e, c.n, len(bad), a.pairs, i, len(admits), a.slot, a.hit, a.waited, prev, next)
+				}
+			}
+			was := rf.prefillDMAOff
+			rf.prefillDMAOff = true
+			if h, _ := run(); h != want {
+				t.Fatalf("runhash: the recording waited-upload run differs (%016x, want %016x)", h, want)
+			}
+			rf.prefillDMAOff = was
+			record = false
+			fmt.Fprintf(os.Stderr, "[runhash] recorded %d runs of the waited cell\n", len(ref))
+		}
 		differ, t0 := 0, time.Now()
 		var wall time.Duration
 		for i := range *decompStress {
+			runNo, cellNo, cellBad = 0, i+1, false
 			h, d := run()
 			wall += d
 			if h != want {
