@@ -972,8 +972,9 @@ func TestKV3_gluQuantWritesInPlace(t *testing.T) {
 		if n != 2 {
 			t.Errorf("M=%d: the pass allocated %d buffers of M x inter floats (%d B), want 2: the gate's and the up's, the product written into the gate's", M, n, int64(M)*int64(r.inter)*4)
 		}
-		if want := r.PrefillScratchBytes(M); want != seen {
-			t.Errorf("M=%d: PrefillScratchBytes %d B, the pass allocated %d B", M, want, seen)
+		// The exact attention's score store is priced beside the pass (prefillSpanScratchPass), not in PrefillScratchBytes.
+		if base, span := r.PrefillScratchBytes(M), r.prefillSpanScratchPass(M, M); base+span != seen {
+			t.Errorf("M=%d: PrefillScratchBytes %d B + the span scratch %d B, the pass allocated %d B", M, base, span, seen)
 		}
 	}
 }
