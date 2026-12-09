@@ -23,7 +23,7 @@ type Request struct {
 	NoSpeculation bool
 	Scope         decoder.KVScope // the request's KV sharing scope, handed to the decoder as it is
 	// Media is the request's image or audio input, nil for a text request. A media request takes its generator only:
-	// no session, no speculation, and Masker, NoSpeculation and Scope are not read.
+	// no session, no speculation, and Masker and NoSpeculation are not read.
 	Media *Media
 }
 

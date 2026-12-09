@@ -79,10 +79,13 @@ func TestPrefillAttnWorkerBudget(t *testing.T) {
 		if got < 1 {
 			t.Errorf("K=%d: workers = %d, must never be below 1", K, got)
 		}
-		if limit := cpuengine.PrefillAttnWorkerCap(); got > limit || got > nH {
-			t.Errorf("K=%d: workers = %d exceeds the worker/head cap (%d/%d)", K, got, limit, nH)
-		}
+		// The pool hands out (head, row tile) units, so the head count binds only on a sweep of one row tile: a longer one
+		// has that many tiles a head for the workers to claim.
 		tile := attnRowTile(K, K)
+		units := nH * ((K + tile - 1) / tile)
+		if limit := cpuengine.PrefillAttnWorkerCap(); got > limit || got > units {
+			t.Errorf("K=%d: workers = %d exceeds the worker cap (%d) or the sweep's %d (head, row tile) units", K, got, limit, units)
+		}
 		perSlot := 4 * (tile*K + 2*K*hd + 2*tile*hd)
 		t.Logf("K=%-6d tile=%-5d workers=%d  per-slot %.1f MB, total %.1f MB",
 			K, tile, got, float64(perSlot)/(1<<20), float64(perSlot*got)/(1<<20))
@@ -218,7 +221,7 @@ func TestNewHeadWorkerPool_skipsMaterializedWhenFused(t *testing.T) {
 			t.Fatal("TAUTOLOGY GUARD: fused scratch is nil with fusion enabled — skipping vt/scores would be a correctness bug here, not a savings, if this ever fired")
 		}
 		if pool[0].KH == nil {
-			t.Error("kh must stay allocated — the fused path still reads it (attendTileFused's kh argument; only V moves to vBlk)")
+			t.Error("kh must stay allocated — the fused path still reads it (attn.AttendTileFused's kh argument; only V moves to vBlk)")
 		}
 	})
 
