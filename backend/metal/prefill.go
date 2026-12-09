@@ -118,7 +118,8 @@ func (r *resident) swigluFused(Mpad int) bool {
 // prefillState holds the lazily compiled prefill pipelines (ensurePrefill); a decode-only run never builds it.
 type prefillState struct {
 	pGemmStore, pRms, pRes, pSw, pRope, pKv, pAttn, pQK, pRmsQ Pipeline
-	pGemmSwiglu                                                Pipeline // gemm_w4f16_swiglu, gemm_w8f16_swiglu on a native int8 resident
+	pGemmSwiglu                                                Pipeline // gemm_w4f16_swiglu_rm, gemm_w8f16_swiglu on a native int8 resident
+	pGemmStoreBlk, pGemmSwigluBlk                              Pipeline // the 8x8-block-staged gemm_w4f16_store / gemm_w4f16_swiglu the row-major pair (PF9) replaced; kept for the A/B
 	pKvI8, pDeqI8                                              Pipeline // an int8 cache's store and dequantize-to-scratch (kv_i8_prefill.go)
 	pLN, pLNQ                                                  Pipeline // Part B: layernorm_f16 / layernorm_quant_f16 (bias-free LayerNorm)
 	pAttnImg                                                   Pipeline // attention_prefill with a bidirectional image block
@@ -237,7 +238,8 @@ func (r *resident) ensurePrefill() {
 		return pp
 	}
 	r.pf = &prefillState{
-		pGemmStore: p("gemm_w4f16_store"), pGemmSwiglu: p("gemm_w4f16_swiglu"), pRms: p("rmsnorm_f16"),
+		pGemmStore: p("gemm_w4f16_store_rm"), pGemmSwiglu: p("gemm_w4f16_swiglu_rm"),
+		pGemmStoreBlk: p("gemm_w4f16_store"), pGemmSwigluBlk: p("gemm_w4f16_swiglu"), pRms: p("rmsnorm_f16"),
 		pGemmM32N64: p("gemm_w4f16_m32n64"), pGemmM64N32: p("gemm_w4f16_m64n32"), pGemmM32N32: p("gemm_w4f16_m32n32"), pGemmM16N32: p("gemm_w4f16_m16n32"),
 		pLN: p("layernorm_f16"), pLNQ: p("layernorm_quant_f16"),
 		pRes: p("residual_f16"), pSw: p("swiglu_f16"), pRope: p(ropeF16Name(r.pairwiseRoPE, false)), pRopeM: p(ropeF16Name(r.pairwiseRoPE, true)),

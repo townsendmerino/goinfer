@@ -132,3 +132,97 @@ func TestGemmTile_selector(t *testing.T) {
 		}
 	}
 }
+
+// TestPF9_GemmRowMajorBitIdentical is PF9's kernel gate: gemm_w4f16_store_rm and gemm_w4f16_swiglu_rm (operand tiles staged
+// row-major) against the 8x8-block-staged gemm_w4f16_store and gemm_w4f16_swiglu they replace in production, at prefill GEMM
+// shapes with ragged rows, a ragged N and a ragged I, in all three store epilogues and all three gate activations. Every f16
+// output must match bit for bit.
+func TestPF9_GemmRowMajorBitIdentical(t *testing.T) {
+	d, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	defer d.ReleaseObjects()
+	defer d.ReleaseAll()
+	lib, err := d.CompileLibrary(prefillKernels, MSL3_1)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pipe := func(name string) Pipeline {
+		p, err := d.NewComputePipeline(lib, name)
+		if err != nil {
+			t.Fatalf("pipeline %s: %v", name, err)
+		}
+		return p
+	}
+	refS, newS := pipe("gemm_w4f16_store"), pipe("gemm_w4f16_store_rm")
+	refG, newG := pipe("gemm_w4f16_swiglu"), pipe("gemm_w4f16_swiglu_rm")
+	cq := d.NewCommandQueue()
+	seed := uint32(90021)
+	rnd := func() uint32 { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed }
+	checked := 0
+	for _, sh := range []struct{ N, K int }{{2048, 1536}, {1536, 1536}, {1536, 4096}, {520, 512}, {8, 64}, {72, 96}} {
+		N, K := sh.N, sh.K
+		wbuf := d.NewBufferLen(2 * N * K / 8) // 2N rows: the swiglu pass reads gate rows then up rows
+		wv := wbuf.U32s()[:2*N*K/8]
+		for i := range wv {
+			wv[i] = rnd()
+		}
+		sc := make([]uint16, 2*N*K/32)
+		for i := range sc {
+			sc[i] = f32ToF16(float32(int(rnd()%2001)-1000) * 2e-5)
+		}
+		ws := NewBufferU16s(d, sc)
+		bias := make([]float32, N)
+		for i := range bias {
+			bias[i] = float32(int(rnd()%2001)-1000) * 1e-3
+		}
+		bB, uN, uK := NewBufferFloats(d, bias), NewBufferU32(d, uint32(N)), NewBufferU32(d, uint32(K))
+		for _, rows := range []int{1, 7, 8, 33, 64, 65, 127, 200, 512} {
+			av := make([]uint16, rows*K)
+			for i := range av {
+				av[i] = f32ToF16(float32(int(rnd()%2001)-1000) * 1e-3)
+			}
+			resid := make([]uint16, rows*N)
+			for i := range resid {
+				resid[i] = f32ToF16(float32(int(rnd()%2001)-1000) * 1e-2)
+			}
+			a, uM := NewBufferU16s(d, av), NewBufferU32(d, uint32(rows))
+			for mode := range uint32(3) {
+				uMode := NewBufferU32(d, mode)
+				run := func(p Pipeline) []uint16 {
+					c := NewBufferU16s(d, resid)
+					e := cq.Begin()
+					e.Dispatch2D(p, (N+63)/64, (rows+63)/64, 128, 1, a, wbuf, ws, c, uM, uN, uK, bB, uMode)
+					e.End()
+					if err := e.Err(); err != nil {
+						t.Fatalf("store N %d K %d rows %d mode %d: %v", N, K, rows, mode, err)
+					}
+					return slices.Clone(c.U16s()[:rows*N])
+				}
+				if want, got := run(refS), run(newS); !slices.Equal(want, got) {
+					t.Errorf("store N %d K %d rows %d mode %d: rm differs from the block kernel", N, K, rows, mode)
+				}
+				checked += rows * N
+			}
+			for _, act := range []uint32{1, 2, 3} {
+				uAct := NewBufferU32(d, act)
+				run := func(p Pipeline) []uint16 {
+					c := NewBufferU16s(d, make([]uint16, rows*N))
+					e := cq.Begin()
+					e.Dispatch2D(p, (N+31)/32, (rows+63)/64, 128, 1, a, wbuf, ws, c, uM, uN, uK, uAct)
+					e.End()
+					if err := e.Err(); err != nil {
+						t.Fatalf("swiglu I %d K %d rows %d act %d: %v", N, K, rows, act, err)
+					}
+					return slices.Clone(c.U16s()[:rows*N])
+				}
+				if want, got := run(refG), run(newG); !slices.Equal(want, got) {
+					t.Errorf("swiglu I %d K %d rows %d act %d: rm differs from the block kernel", N, K, rows, act)
+				}
+				checked += rows * N
+			}
+		}
+	}
+	t.Logf("%d outputs compared bit for bit", checked)
+}
