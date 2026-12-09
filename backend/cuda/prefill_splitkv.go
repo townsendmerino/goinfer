@@ -49,6 +49,7 @@ func (r *cudaResident) loadPrefillSplitKV() {
 type splitKVFold struct {
 	scores, vsum Pipeline          // zero when they did not load
 	off          bool              // test seam: keep the unfolded kernels
+	boundOnly    bool              // test seam: keep attn_batched below its bound
 	shapeForTest *splitKVFoldShape // test seam: the kernel instance to launch in place of the table's
 	launches     int               // launch groups that took the folded kernels, for tests
 }
@@ -116,9 +117,23 @@ func (r *cudaResident) fusedLoadedFor(hd int) bool {
 }
 
 // prefillSplitKVServes reports whether an exact-attention layer whose widest row attends maxNWin keys takes the row-batched
-// kernels: exactly where attn_batched's shared memory cannot hold the row (splitKVRequired), as decode chooses its split-KV.
-func (r *cudaResident) prefillSplitKVServes(maxNWin int) bool {
-	return r.prefillSplitKVReady() && (splitKVRequired(maxNWin) || prefillSplitKVForceForTest)
+// kernels: where attn_batched's shared memory cannot hold the row (splitKVRequired), as decode chooses its split-KV, and at
+// every span for a layer the folded kernels serve at every depth (foldEveryDepth). Ly is nil for a caller with no layer
+// to name, and blocks says the pass carries image blocks; either keeps the bound alone.
+func (r *cudaResident) prefillSplitKVServes(Ly *cudaLayer, maxNWin int, blocks bool) bool {
+	return r.prefillSplitKVReady() && (splitKVRequired(maxNWin) || prefillSplitKVForceForTest || (Ly != nil && !blocks && r.foldEveryDepth(Ly)))
+}
+
+// foldEveryDepth reports whether layer Ly's ordinary passes take the folded kernels below attn_batched's bound as well.
+// They write attn_batched's bits, so the choice is speed against the score scratch, and it is taken only where the
+// load already prices that scratch: a context whose own span is past the bound (PrefillSpanScratchBytes at the full
+// context, in the margin). A shorter context keeps attn_batched and allocates nothing more.
+func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
+	if r.psFold.boundOnly || r.ctxCap <= 0 || !splitKVRequired(r.ctxCap) {
+		return false
+	}
+	_, ok := r.psFold.foldShape(Ly, r.nH, 0, 0)
+	return ok
 }
 
 // prefillPastBoundExact reports whether a prompt whose last row attends keys keys has a layer that takes the row-batched kernels:
@@ -159,7 +174,7 @@ func (r *cudaResident) prefillSplitKVPlan(M, keys int, fused func(hd int) bool, 
 		if len(blocks) > 0 {
 			maxNWin = launchgeom.ImgBlocksMaxNWin(maxNWin, int(Ly.window), blocks) // the widest row an image block gives this layer, as attn_img_batched sizes it
 		}
-		if !r.prefillSplitKVServes(maxNWin) || (fused != nil && fused(Ly.hd)) {
+		if !r.prefillSplitKVServes(Ly, maxNWin, len(blocks) > 0) || (fused != nil && fused(Ly.hd)) {
 			continue
 		}
 		stride = max(stride, maxNWin)

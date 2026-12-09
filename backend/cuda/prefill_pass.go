@@ -535,7 +535,7 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 	if laneFrom == 0 {
 		// every row is a lane row: the exact attention launch is skipped and the lane below writes the whole context buffer
 	} else if img {
-		if psStride > 0 && r.prefillSplitKVServes(maxNWin) {
+		if psStride > 0 && r.prefillSplitKVServes(Ly, maxNWin, true) {
 			if r.spanPass && Ly.window > 0 {
 				// the row-batched kernels keep Gemma 3's window rule, which drops a span row's reach-back to its span start
 				return fmt.Errorf("cuda prefill: layer %d (sliding) span attention at %d keys needs the row-batched kernels: %w", l, maxNWin, errPrefillDeclined)
@@ -602,7 +602,7 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			attnErr = r.launch(r.bAttnFused128, fcfg, r.kvScaled(l, attnArgs...)...)
 			r.fastAttnLaunches++
 		}
-	} else if psStride > 0 && r.prefillSplitKVServes(maxNWin) {
+	} else if psStride > 0 && r.prefillSplitKVServes(Ly, maxNWin, false) {
 		attnErr = r.prefillSplitKVAttn(l, startPos, M, qBb, cctxB, psScB, psInvB, psStride, psRows, Buffer{}, 0)
 	} else {
 		attnErr = r.launch(r.bAttn, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(M), GridZ: 1,
