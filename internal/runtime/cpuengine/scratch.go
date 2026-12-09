@@ -212,8 +212,9 @@ func (s *DecodeScratch) gateBuf(n int) []float32 {
 
 // HeadWorkerScratch holds one worker's per-head attention scratch: qh/scores/ch (+ avAcc) for the acc64 path's independent
 // per-head compute, and kh/vt for the f32 path's per-kvh K/V gather. The f32 path is the default for prefill above
-// fastAttnMinPrompt, so kh/vt are touched on every prefill of a real prompt, each worker gathering into its own pair; the budget
-// in prefillAttnWorkersK charges 2*nKeys*hd per slot for them.
+// fastAttnMinPrompt, and gathers a wave's kv heads into the leading slots only (kvAttend.f32Heads), so a prefill pool gives the
+// gather buffers to as many slots as the model has kv heads and to no more (newHeadWorkerPoolK). The budget in
+// prefillAttnWorkersK charges 2*nKeys*hd for every slot all the same: an upper bound.
 type HeadWorkerScratch struct {
 	QH, KH, VT, Scores, CH []float32
 	AvAcc                  []float64
@@ -227,13 +228,14 @@ type HeadWorkerScratch struct {
 	GroupAvAcc            []float64
 	GroupScoresCombined   []float32
 	// mmWS is this slot's private matmul Workspace, threshold pinned so high that MatmulBT through it is always serial. The f32
-	// attention path fans out over query heads and MatmulBT also fans out over its output columns; nesting them oversubscribes (6 head
-	// workers each spawning GOMAXPROCS column goroutines), so the head-parallel arm takes its matmul through here and keeps the
-	// fan-out at one level. Numerically inert: MatmulBT's per-element result is independent of fan-out width by contract (aikit
+	// attention path fans out over (query head, row tile) units and MatmulBT also fans out over its output columns; nesting them
+	// oversubscribes (6 workers each spawning GOMAXPROCS column goroutines), so the fan-out arm takes its matmul through here and
+	// keeps the fan-out at one level. Numerically inert: MatmulBT's per-element result is independent of fan-out width by contract (aikit
 	// TestParallelWidth_bitIdentical), so both arms share one golden.
 	mmWS *linalg.Workspace
-	// fused is this slot's fused-attention scratch, or nil when the fused schedule is off. Per worker, not shared: each worker gathers
-	// its own kv head's V into vBlk, so a shared buffer would be a data race producing silently wrong output rather than a crash.
+	// Fused is this slot's fused-attention scratch, or nil when the fused schedule is off. Its kernel scratch and row bounds are
+	// this worker's alone: sharing them would be a data race that gives silently wrong output, not a crash. Its vBlk, in the slots
+	// that have one, holds the V of the kv head a wave gathered there, and every worker reads it (kvAttend.f32Heads).
 	Fused *fusedScratch
 }
 
@@ -275,9 +277,10 @@ func decodeAttnWorkerCap() int {
 // prefillAttnCapOverride, when positive, replaces PrefillAttnWorkerCap's default (a test hook; 0 is the default).
 var prefillAttnCapOverride atomic.Int32
 
-// PrefillAttnWorkerCap caps the per-head prefill (K > 1) fan-out: prefillAttnWorkersMax for the architecture, no more than
-// GOMAXPROCS and never below attnWorkerCap. The head count and PrefillAttnScratchBudget still bind after it. Every head is
-// computed whole by one worker, so no number changes. The measurement, with its memory, is goinfer
+// PrefillAttnWorkerCap caps the prefill (K > 1) attention fan-out: prefillAttnWorkersMax for the architecture, no more than
+// GOMAXPROCS and never below attnWorkerCap. The head count and PrefillAttnScratchBudget still bind after it. The worker count
+// decides which worker computes a head's rows and never the order a row is computed in, so no number changes
+// (TestPrefillAttnPoolInvariance). The measurement, with its memory, is goinfer
 // docs/measurements/ks12-x86-prefill-attn-cap-2026-12-04/README.md.
 func PrefillAttnWorkerCap() int {
 	if n := prefillAttnCapOverride.Load(); n > 0 {
@@ -315,8 +318,8 @@ func AttnRowTileK(k KnobSource, K, nKeys int) int {
 // silently.
 const PrefillAttnScratchBudget = 256 << 20 // 256 MiB
 
-// PrefillAttnWorkers sizes the head-parallel pool for a K>1 (prefill) sweep: PrefillAttnWorkerCap, the head count and the scratch
-// budget above, whichever binds first. It returns 1 (serial) when even two slots would not fit. GOINFER_PREFILL_ATTN_WORKERS
+// PrefillAttnWorkers sizes the head-parallel pool for a K>1 (prefill) sweep: PrefillAttnWorkerCap, the sweep's count of (head,
+// row tile) units and the scratch budget above, whichever binds first. It returns 1 (serial) when even two slots would not fit. GOINFER_PREFILL_ATTN_WORKERS
 // overrides it (an A/B handle and escape hatch); 1 forces the serial path.
 func PrefillAttnWorkers(K, nKeys, hd, nH int) int { return PrefillAttnWorkersK(nil, K, nKeys, hd, nH) }
 
@@ -332,13 +335,15 @@ func PrefillAttnWorkersK(k KnobSource, K, nKeys, hd, nH int) int {
 	// avAcc is hd float64, noise beside these. Tiling is why this is linear in nKeys, and therefore why long prompts still fan out.
 	t := AttnRowTileK(k, K, nKeys)
 	perSlot := 4 * (t*nKeys + 2*nKeys*hd + 2*t*hd)
-	// NewHeadWorkerPool allocates a fusedScratch (sBlk+tmp+acc+mRun+lRun+vBlk) alongside the materialized shape above whenever the
+	// NewHeadWorkerPool allocates a fusedScratch (the kernel's scratch and vBlk) alongside the materialized shape above whenever the
 	// fused schedule is enabled, so the budget must count it or it oversubscribes (mostly vBlk, hd*nKeys floats, the same order as
 	// kh/vt). It is charged whenever fusion could apply, not only when this call will use it, matching the budget's other worst-case
 	// assumptions. vt itself goes unused once fusion is active, but dropping it needs the caller's useAcc64/treeMask state, which is
-	// unavailable here, and getting it wrong risks a nil vt where fusion does not apply.
+	// unavailable here, and getting it wrong risks a nil vt where fusion does not apply. The gather buffers (kh, vt, vBlk) are
+	// charged to every slot though only as many slots as the model has kv heads hold them (newHeadWorkerPoolK): the kv head
+	// count is not known here either, so the charge is an upper bound.
 	if knobFusedAttention(k) {
-		perSlot += 4 * (t*FusedKeyBlock + 2*t*hd + 2*t + hd*nKeys)
+		perSlot += fusedScratchBytes(K, t, hd, nKeys)
 	}
 	if perSlot <= 0 {
 		return 1
@@ -375,8 +380,8 @@ func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 
 		// attendBatchedHeads computes fusedOK = !useAcc64 && treeMask == nil and never reads ws.Fused, so an unconditional per-call
 		// allocation churned 4*hd*nKeys bytes per slot per layer per token (zero-filled, never read, linear in context) through the GC.
 		if wantFused && knobFusedAttention(s.Knobs) {
-			if t := AttnRowTileK(s.Knobs, K, nKeys); p.Fused == nil || !p.Fused.fits(t, hd, nKeys) {
-				p.Fused = newFusedScratch(t, hd, nKeys)
+			if t := AttnRowTileK(s.Knobs, K, nKeys); p.Fused == nil || !p.Fused.fits(K, t, hd, nKeys) {
+				p.Fused = newFusedScratch(K, t, hd, nKeys)
 			}
 		} else {
 			p.Fused = nil
@@ -453,34 +458,50 @@ func (s *DecodeScratch) headScoresPool(n, nKeys int) []HeadWorkerScratch {
 // wantFused is the caller's promise that every call using this pool will have fusedOK true (attendBatchedHeads:
 // !useAcc64 && cache.treeMask == nil), i.e. useAcc64 and cache.treeMask are fixed for the pool's whole lifetime. Under that
 // promise vt and scores are skipped whenever fusion is also enabled (knobSet.fusedAttention): vt is unused once fusion is active,
-// and scores (tile*nKeys, larger than vt's nKeys*hd) is unused whenever the fused path is taken, since attendTileFused writes ch
+// and scores (tile*nKeys, larger than vt's nKeys*hd) is unused whenever the fused path is taken, since attn.AttendTileFused writes ch
 // directly. `fused`'s own allocation stays gated on knobSet.fusedAttention alone, so callers that pass wantFused=false because
 // they legitimately mix useAcc64 states against one pool (TestA3FanoutUtilization) keep exercising the same arm. A caller that
 // does not hold the promise must pass false: getting it wrong risks a nil-slice access in the prefill hot path every model goes
 // through.
+//
+// Every slot of this pool can hold a gathered kv head; the batched forward's own pool gives the gather buffers to no more
+// slots than the model has kv heads (newHeadWorkerPoolK).
 func NewHeadWorkerPool(n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch {
-	return newHeadWorkerPoolK(nil, n, K, nKeys, hd, wantFused)
+	return newHeadWorkerPoolK(nil, n, n, K, nKeys, hd, wantFused)
 }
 
-// NewHeadWorkerPoolK is NewHeadWorkerPool reading the given model's knobs (nil = the live environment).
-func newHeadWorkerPoolK(k KnobSource, n, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch {
+// newHeadWorkerPoolK is NewHeadWorkerPool reading the given model's knobs (nil = the live environment), with the gather
+// buffers (kh, and vt or the fused scratch's block-major V, nKeys*hd floats each) in the first min(n, kvSlots) slots only.
+// The f32 path gathers a wave of kv heads into the leading slots and every worker reads them there, and the acc64 path
+// gathers nothing, so a slot past the kv head count would hold two key-sized buffers no code touches: with 2 kv heads
+// and 12 workers, 10 of the 12 pairs.
+func newHeadWorkerPoolK(k KnobSource, n, kvSlots, K, nKeys, hd int, wantFused bool) []HeadWorkerScratch {
 	n = max(min(n, PrefillAttnWorkerCap()), 1)
+	kvSlots = max(min(kvSlots, n), 1)
 	// Slots are sized for one row tile, not the whole prompt: kvAttend.oneHead walks its query rows in tiles of exactly this many, so
 	// anything larger would be allocated and never touched.
 	t := AttnRowTileK(k, K, nKeys)
 	skipMaterialized := wantFused && knobFusedAttention(k)
 	pool := make([]HeadWorkerScratch, n)
 	for i := range pool {
+		gather := 0 // this slot's gather width in keys
+		if i < kvSlots {
+			gather = nKeys
+		}
 		p := HeadWorkerScratch{
 			mmWS:  SerialMMWorkspace(),
-			Fused: fusedIfEnabled(k, t, hd, nKeys),
+			Fused: fusedIfEnabled(k, K, t, hd, gather),
 			QH:    make([]float32, t*hd),
-			KH:    make([]float32, nKeys*hd),
 			CH:    make([]float32, t*hd),
 			AvAcc: make([]float64, hd),
 		}
+		if gather > 0 {
+			p.KH = make([]float32, gather*hd)
+		}
 		if !skipMaterialized {
-			p.VT = make([]float32, nKeys*hd)
+			if gather > 0 {
+				p.VT = make([]float32, gather*hd)
+			}
 			p.Scores = make([]float32, t*nKeys)
 		}
 		pool[i] = p
