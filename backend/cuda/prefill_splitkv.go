@@ -136,10 +136,11 @@ func (r *cudaResident) prefillSplitKVServes(Ly *cudaLayer, maxNWin int, blocks b
 
 // foldEveryDepth reports whether layer Ly's ordinary passes take the folded kernels below attn_batched's bound as well.
 // They write attn_batched's bits and are faster at every span, at the price of the score scratch, which
-// PrefillSpanScratchBytes then counts for every prompt and the load margin for every context. While planning (before any
-// module loads) it answers as a build whose modules load.
+// PrefillSpanScratchBytes then counts for every prompt and the load margin for every context. A layer whose head dim the
+// fused attention may serve (fusedMayServe) keeps the bound, so its passes and their price stay as they are. While
+// planning (before any module loads) it answers as a build whose modules load.
 func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
-	if r.psFold.boundOnly || r.psFold.off {
+	if r.psFold.boundOnly || r.psFold.off || r.fusedMayServe(Ly.hd) {
 		return false
 	}
 	if r.planning {
@@ -148,6 +149,13 @@ func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
 	}
 	_, ok := r.psFold.foldShape(Ly, r.nH, 0, 0)
 	return ok
+}
+
+// fusedMayServe reports whether some ordinary pass of this model can take the fused attention at head dim hd: the lever on
+// with no attention cap, a head dim attn_fused.cu emits, and none of the model-wide classes choosePassKernels keeps exact.
+// It reads nothing a module load decides, so the plan and the loaded build answer alike.
+func (r *cudaResident) fusedMayServe(hd int) bool {
+	return r.fastAttn && r.attnCap == 0 && (hd == 64 || hd == 128) && !r.recurrent() && !r.eModel && !r.actG32
 }
 
 // anyFoldEveryDepth reports whether any layer takes the folded kernels at every depth.
