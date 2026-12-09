@@ -99,6 +99,110 @@ __global__ void gemv_w4a8_moe_rows(const unsigned int* __restrict__ W, const int
     }
 }
 
+#define MT_WR 4 // weight rows one warp carries in gemv_w4a8_moe_tile
+
+// gemv_w4a8_moe_tile: gemv_w4a8_moe_rows with MT_WR weight rows a warp, so one read of a pair's activation words feeds
+// MT_WR accumulators. Each (weight row, pair) keeps gemv_w4a8_moe_rows' accumulator per lane, its operand order and its
+// shuffle tree, so every output element is that kernel's bit for bit. grid.x walks ceil(N / (warps a block * MT_WR)).
+__global__ void gemv_w4a8_moe_tile(const unsigned int* __restrict__ W, const int* __restrict__ a,
+                                   const __half* __restrict__ gs, const float* __restrict__ aScale,
+                                   const unsigned int* __restrict__ slotIdx, int N, int Kwords, int Kgroups,
+                                   const unsigned int* __restrict__ aIdx, const unsigned int* __restrict__ dIdx,
+                                   int nPairs, float* __restrict__ dst) {
+    int row0 = (blockIdx.x * (blockDim.x / 32) + (threadIdx.x / 32)) * MT_WR;
+    if (row0 >= N) return;
+    int lane = threadIdx.x & 31;
+    int p0 = blockIdx.y * MR_ROWS;
+    int np = nPairs - p0;
+    if (np > MR_ROWS) np = MR_ROWS;
+    const unsigned int* wr[MT_WR];
+    const __half* sr[MT_WR];
+#pragma unroll
+    for (int r = 0; r < MT_WR; r++) {
+        int row = row0 + r < N ? row0 + r : row0; // a row past N reads row0 and is not written
+        long wrow = (long)slotIdx[0] * N + row;
+        wr[r] = W + wrow * Kwords;
+        sr[r] = gs + wrow * Kgroups;
+    }
+    const int* ar[MR_ROWS];
+    long arow[MR_ROWS];
+    float facc[MT_WR][MR_ROWS];
+#pragma unroll
+    for (int j = 0; j < MR_ROWS; j++) {
+        arow[j] = 0;
+        ar[j] = a;
+        if (j < np) {
+            arow[j] = aIdx ? (long)aIdx[p0 + j] : (long)(p0 + j);
+            ar[j] = a + (long)arow[j] * 2 * Kwords;
+        }
+#pragma unroll
+        for (int r = 0; r < MT_WR; r++) facc[r][j] = 0.f;
+    }
+    int base = 0;
+    for (; base + 64 <= Kwords; base += 64) {
+        int wi = base + lane, wj = wi + 32;
+        int l0[MT_WR], h0[MT_WR], l1[MT_WR], h1[MT_WR];
+        float s0[MT_WR], s1[MT_WR];
+#pragma unroll
+        for (int r = 0; r < MT_WR; r++) {
+            unsigned int w0 = wr[r][wi], w1 = wr[r][wj];
+            s0[r] = __half2float(sr[r][wi >> 2]); s1[r] = __half2float(sr[r][wj >> 2]);
+            l0[r] = (int)__vsub4(w0 & 0x0F0F0F0Fu, 0x08080808u); h0[r] = (int)__vsub4((w0 >> 4) & 0x0F0F0F0Fu, 0x08080808u);
+            l1[r] = (int)__vsub4(w1 & 0x0F0F0F0Fu, 0x08080808u); h1[r] = (int)__vsub4((w1 >> 4) & 0x0F0F0F0Fu, 0x08080808u);
+        }
+#pragma unroll
+        for (int j = 0; j < MR_ROWS; j++) {
+            if (j < np) {
+                int a0 = ar[j][2 * wi], a1 = ar[j][2 * wi + 1], a2 = ar[j][2 * wj], a3 = ar[j][2 * wj + 1];
+#pragma unroll
+                for (int r = 0; r < MT_WR; r++) {
+                    int q0 = 0, q1 = 0;
+                    q0 = __dp4a(l0[r], a0, q0);
+                    q0 = __dp4a(h0[r], a1, q0);
+                    q1 = __dp4a(l1[r], a2, q1);
+                    q1 = __dp4a(h1[r], a3, q1);
+                    facc[r][j] = __fadd_rn(facc[r][j], __fmaf_rn(s0[r], (float)q0, __fmul_rn(s1[r], (float)q1)));
+                }
+            }
+        }
+    }
+    for (; base < Kwords; base += 32) {
+        int wi = base + lane;
+        if (wi < Kwords) { // ragged tail: Kwords need NOT be a multiple of 32
+#pragma unroll
+            for (int r = 0; r < MT_WR; r++) {
+                unsigned int word = wr[r][wi];
+                float s = __half2float(sr[r][wi >> 2]);
+                int l = (int)__vsub4(word & 0x0F0F0F0Fu, 0x08080808u), h = (int)__vsub4((word >> 4) & 0x0F0F0F0Fu, 0x08080808u);
+#pragma unroll
+                for (int j = 0; j < MR_ROWS; j++) {
+                    if (j < np) {
+                        int q = 0;
+                        q = __dp4a(l, ar[j][2 * wi], q);
+                        q = __dp4a(h, ar[j][2 * wi + 1], q);
+                        facc[r][j] = __fmaf_rn((float)q, s, facc[r][j]);
+                    }
+                }
+            }
+        }
+    }
+#pragma unroll
+    for (int r = 0; r < MT_WR; r++) {
+#pragma unroll
+        for (int j = 0; j < MR_ROWS; j++) {
+            if (j < np) {
+                float f = facc[r][j];
+#pragma unroll
+                for (int off = 16; off > 0; off >>= 1) f = __fadd_rn(f, __shfl_down_sync(0xffffffffu, f, off));
+                if (lane == 0 && row0 + r < N) {
+                    long drow = dIdx ? (long)dIdx[p0 + j] : (long)(p0 + j);
+                    dst[drow * N + row0 + r] = __fmul_rn(f, aScale[arow[j]]);
+                }
+            }
+        }
+    }
+}
+
 #define ACT_GELU_TANH 0
 #define ACT_SILU      1
 

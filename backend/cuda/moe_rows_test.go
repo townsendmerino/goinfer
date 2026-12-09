@@ -4,10 +4,12 @@ package cuda
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -554,4 +556,177 @@ func TestMoERows_routerEqualsPerRow(t *testing.T) {
 		dLogits.Close()
 	}
 	t.Logf("batched router equals the per-row kernels on %d logits and %d routed (expert, weight) pairs", logitsChecked, routesChecked)
+}
+
+// TestMoERows_tileEqualsRows holds gemv_w4a8_moe_tile to gemv_w4a8_moe_rows bit for bit: weight-row counts that are and
+// are not multiples of the tile's four rows and of a block's 32, a ragged K, full and partial pair tiles, and both index
+// modes (pairs gathered by aIdx and written compact; pairs read compact and scattered by dIdx).
+func TestMoERows_tileEqualsRows(t *testing.T) {
+	moeTileCompare(t, []moeTileShape{{40, 96}, {37, 2048}, {1, 64}, {130, 512}, {1024, 2048}, {2048, 512}}, []int{1, 7, 8, 9, 38}, 1)
+}
+
+// TestMoERows_timeTile times the two kernels on one expert's pairs at the shapes of a 35B routed expert (gate||up
+// 1024 x 2048, down 2048 x 512), best of five launches each. A measurement, not a gate: it runs only with
+// GOINFER_MOEROWS_TIME=1.
+func TestMoERows_timeTile(t *testing.T) {
+	if os.Getenv("GOINFER_MOEROWS_TIME") == "" {
+		t.Skip("set GOINFER_MOEROWS_TIME=1")
+	}
+	moeTileCompare(t, []moeTileShape{{1024, 2048}, {2048, 512}}, []int{8, 38, 64, 500}, 5)
+}
+
+type moeTileShape struct{ N, K int }
+
+// moeTileCompare launches both grouped GEMVs on random weights and activations for each shape and pair count, in both
+// index modes, and fails on any float that differs. With reps over 1 it prints each kernel's best wall.
+func moeTileCompare(t *testing.T, shapes []moeTileShape, pairCounts []int, reps int) {
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	dev, err := gc.GetDevice(0)
+	if err != nil {
+		t.Skipf("no device: %v", err)
+	}
+	cx, err := dev.Primary()
+	if err != nil {
+		t.Skipf("primary ctx: %v", err)
+	}
+	defer cx.Close()
+	bg := context.Background()
+	rowsMod, err := cx.LoadModule(moeRowsPTX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fnRows, err := rowsMod.Function("gemv_w4a8_moe_rows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fnTile, err := rowsMod.Function("gemv_w4a8_moe_tile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := mustStream(t, cx)
+	var rng uint32 = 20261209
+	next := func() uint32 { rng = rng*1664525 + 1013904223; return rng }
+	for _, g := range shapes {
+		const nSlots, slot = 3, 1
+		kw, kg := g.K/8, g.K/32
+		mats := make([]linalg.WeightMat, nSlots)
+		ptrs := make([]*linalg.WeightMat, nSlots)
+		for e := range mats {
+			f := make([]float32, g.N*g.K)
+			for i := range f {
+				f[i] = float32(int32(next()>>8)%2000-1000) / 700
+			}
+			mats[e] = linalg.QuantizeInt4(f, g.N, g.K, 32)
+			ptrs[e] = &mats[e]
+		}
+		stack, err := packWeightStack(ptrs...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dW, dGs := mustAlloc[uint32](t, cx, len(stack.wpk)), mustAlloc[uint16](t, cx, len(stack.ws16))
+		dSlot := mustAlloc[uint32](t, cx, 1)
+		const nRows = 1024
+		act := make([]int32, nRows*2*kw)
+		for i := range act {
+			act[i] = int32(next())
+		}
+		scale := make([]float32, nRows)
+		for i := range scale {
+			scale[i] = float32(next()>>10%1000+1) / 40000
+		}
+		dA, dSc := mustAlloc[int32](t, cx, len(act)), mustAlloc[float32](t, cx, nRows)
+		for _, e := range []error{gc.CopyHtoD(bg, dW, stack.wpk), gc.CopyHtoD(bg, dGs, stack.ws16), gc.CopyHtoD(bg, dSlot, []uint32{slot}), gc.CopyHtoD(bg, dA, act), gc.CopyHtoD(bg, dSc, scale)} {
+			if e != nil {
+				t.Fatal(e)
+			}
+		}
+		for _, nP := range pairCounts {
+			for _, scatter := range []bool{false, true} {
+				// gather: pair p reads activation row idx[p] and writes output row p. scatter: reads row p, writes row idx[p].
+				idx := make([]uint32, nP)
+				for p := range idx {
+					idx[p] = next() % nRows
+				}
+				outRows := nP
+				if scatter {
+					perm := make([]uint32, nRows)
+					for i := range perm {
+						perm[i] = uint32(i)
+					}
+					for p := range idx { // distinct output rows
+						j := p + int(next()%uint32(nRows-p))
+						perm[p], perm[j] = perm[j], perm[p]
+						idx[p] = perm[p]
+					}
+					outRows = nRows
+				}
+				dIdx := mustAlloc[uint32](t, cx, nP)
+				dOutR, dOutT := mustAlloc[float32](t, cx, outRows*g.N), mustAlloc[float32](t, cx, outRows*g.N)
+				zero := make([]float32, outRows*g.N)
+				for _, e := range []error{gc.CopyHtoD(bg, dIdx, idx), gc.CopyHtoD(bg, dOutR, zero), gc.CopyHtoD(bg, dOutT, zero)} {
+					if e != nil {
+						t.Fatal(e)
+					}
+				}
+				if e := cx.Synchronize(bg); e != nil {
+					t.Fatal(e)
+				}
+				aIdx, oIdx := gc.Arg(dIdx), gc.ArgDevicePtr(0)
+				if scatter {
+					aIdx, oIdx = gc.ArgDevicePtr(0), gc.Arg(dIdx)
+				}
+				tiles := uint32((nP + moeRowsTile - 1) / moeRowsTile)
+				timed := func(f *gc.Function, gridX uint32, out *gc.Buffer[float32]) time.Duration {
+					best := time.Duration(math.MaxInt64)
+					for range reps {
+						t0 := time.Now()
+						if e := f.LaunchOn(bg, stream, gc.LaunchConfig{GridX: gridX, GridY: tiles, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+							gc.Arg(dW), gc.Arg(dA), gc.Arg(dGs), gc.Arg(dSc), gc.Arg(dSlot), gc.ArgValue(int32(g.N)), gc.ArgValue(int32(kw)), gc.ArgValue(int32(kg)),
+							aIdx, oIdx, gc.ArgValue(int32(nP)), gc.Arg(out)); e != nil {
+							t.Fatal(e)
+						}
+						if e := stream.Synchronize(bg); e != nil {
+							t.Fatal(e)
+						}
+						best = min(best, time.Since(t0))
+					}
+					return best
+				}
+				tR := timed(fnRows, uint32((g.N+7)/8), dOutR)
+				tT := timed(fnTile, uint32((g.N+8*moeTileRows-1)/(8*moeTileRows)), dOutT)
+				a, b := make([]float32, outRows*g.N), make([]float32, outRows*g.N)
+				if e := gc.CopyDtoH(bg, a, dOutR); e != nil {
+					t.Fatal(e)
+				}
+				if e := gc.CopyDtoH(bg, b, dOutT); e != nil {
+					t.Fatal(e)
+				}
+				mism, nonzero := 0, 0
+				for i := range a {
+					if math.Float32bits(a[i]) != math.Float32bits(b[i]) {
+						mism++
+					}
+					if a[i] != 0 {
+						nonzero++
+					}
+				}
+				if reps > 1 {
+					fmt.Fprintf(os.Stderr, "[moerows-time] N=%d K=%d pairs=%d scatter=%v: rows %v tile %v (%.2fx), %d of %d floats differ\n", g.N, g.K, nP, scatter, tR, tT, float64(tR)/float64(tT), mism, len(a))
+				}
+				if mism > 0 || nonzero < nP*g.N/2 {
+					t.Errorf("N=%d K=%d pairs=%d scatter=%v: %d of %d floats differ (%d nonzero in the reference, want most of %d)", g.N, g.K, nP, scatter, mism, len(a), nonzero, nP*g.N)
+				}
+				dIdx.Close()
+				dOutR.Close()
+				dOutT.Close()
+			}
+		}
+		dW.Close()
+		dGs.Close()
+		dSlot.Close()
+		dA.Close()
+		dSc.Close()
+	}
 }
