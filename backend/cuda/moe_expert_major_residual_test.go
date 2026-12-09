@@ -254,8 +254,8 @@ func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 // TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes holds the expert-major prefill with its cache misses queued on
 // the DMA stream to the same prefill uploading each miss and waiting, on the f32 residual of every row, through the
 // prefill itself. Three slots a layer, so nearly every miss overwrites a slot an expert a few launches back still reads,
-// and two passes, so the second meets the cache the first left. The queued arm must issue queued copies and the waited
-// arm none, or the two arms are one path.
+// and two passes, so the second meets the cache the first left. The queued arm must issue more queued copies than the
+// waited arm (whose only ones are the pass's KV table uploads), or the two arms are one path.
 func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
 	floatActOffForTest = true
 	t.Cleanup(func() { floatActOffForTest = false })
