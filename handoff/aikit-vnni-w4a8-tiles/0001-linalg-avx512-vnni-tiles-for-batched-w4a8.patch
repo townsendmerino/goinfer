@@ -1,0 +1,867 @@
+From 61f883f5a5914322d36c7bb2f59deb81b94e9508 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 02:45:40 +0000
+Subject: [PATCH] linalg: AVX-512 VNNI tiles for batched W4A8, bit-identical to
+ the per-row fold
+
+On an AVX-512 VNNI core a batched W4A8 product ran dotW4A8FoldAVX512VNNI once
+per output. w4a8TileRows declined there, correctly: the AVX2 tile is built on
+the AVX2 fold, whose int32 lane partials are grouped differently, so running
+it at M>1 would make a result depend on M. But the per-row kernel is bound by
+its single VFMADD231PS chain, and the batched path on such a core ended up
+slower than the same build forced down to AVX2 (goinfer int4 prefill, 512
+tokens, Qwen2.5-0.5B dimensions: 1.56x slower than under aikit_noavx512).
+
+w4a8TileRowsVNNI adds two tiles built on the VNNI fold itself:
+
+- dotW4A8Tile16PairVNNI: sixteen activation rows as eight ZMM row pairs, read
+  from a tile packed once per sixteen rows and weight block (packW4A8Tile16),
+  so one VPDPBUSD, one VCVTDQ2PS and one VFMADD231PS serve two rows.
+- dotW4A8Tile8RowVNNI: eight rows, YMM, for a remainder of 8 to 15 rows.
+
+Weight rows are taken in 256 KB blocks, so a block is read from L2 by every
+tile. Rows past the last multiple of eight stay on dotW4A8.
+
+Bit-identity. The per-row kernel forms eight exact int32 lane partials per
+32-weight group, converts them, and folds them by the group scale into one
+8-lane f32 accumulator in ascending group order. The tiles produce the same
+int32 by another exact route, sum_4 (act+128)(nib-8) - 128 sum_4 (nib-8), with
+the activation biased to unsigned and the correction seeded once per weight
+group, then run the same f32 sequence per row, each row in its own 8-lane
+accumulator (or accumulator half), and the same reduce.
+
+Gates: TestDotW4A8TileVNNI_bitIdenticalToFold (both kernels against the fold:
+full-range and extreme inputs, the packed layout, break-it-first),
+TestW4A8TileRowsVNNI_bitIdenticalToPerRow (M on both sides of each tile, a
+ragged final group, more than one weight block, zero activation scales, a
+column sub-range), TestMatmulBTW4A8_MConsistent with M swept to 25, and the
+guard-page sweep. TestW4A8TileRowsIndexHoisted_isBitIdentical compared two
+arms that both took zero rows on a VNNI core; it now skips there.
+goinfer's gate on this contract is cpuengine's TestMatmulInt4_MConsistent.
+
+Measured on a 4-vCPU Intel Xeon (Emerald Rapids) cloud VM, a shared host:
+- serial span at M=512: 3.2-3.6x the per-row span (66-76 against about 20
+  GMAC/s) for K x N of 896x4864, 4864x896, 1536x8960, 8960x1536, 3584x18944.
+- goinfer CPU prefill, int4, random-weight checkpoints with Qwen2.5
+  dimensions, interleaved A B B A, logits bit-identical in every run:
+  0.5B, 512 tokens: median 2.51x over 10 pairs, 10 of 10 faster;
+  1.5B, 512 tokens: median 2.81x over 4 pairs;
+  0.5B, 64 tokens: median 2.63x over 6 pairs; 12 tokens: 1.43x over 6 pairs.
+Not measured: an AMD Zen 4/5 core, or a Cascade Lake or Ice Lake core, where
+the 512-bit FMA frequency licence may take back part of the gain. An AVX2-only
+core runs the code it ran before.
+
+Scratch: one pooled 16*K-byte tile per worker. w8a8TileRect still declines on
+a VNNI core, so batched W8A8 there remains per-dot.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ CHANGELOG.md                                  |  11 +
+ docs/internal/perf-dead-ends.md               |  12 +-
+ linalg/dot_w4a8_tile_avx512vnni_amd64.s       | 242 ++++++++++++++++++
+ linalg/dot_w4a8_tile_avx512vnni_amd64_test.go | 216 ++++++++++++++++
+ linalg/matmul_quant_mconsistent_test.go       |   6 +-
+ linalg/quant_w4a8_tile_amd64.go               |  17 +-
+ linalg/quant_w4a8_tile_amd64_bceopt_test.go   |   4 +-
+ linalg/quant_w4a8_tile_avx512vnni_amd64.go    | 128 +++++++++
+ linalg/w4a8_kernels_amd64_test.go             |  30 ++-
+ linalg/w4a8_kernels_test.go                   |   2 +
+ 10 files changed, 654 insertions(+), 14 deletions(-)
+ create mode 100644 linalg/dot_w4a8_tile_avx512vnni_amd64.s
+ create mode 100644 linalg/dot_w4a8_tile_avx512vnni_amd64_test.go
+ create mode 100644 linalg/quant_w4a8_tile_avx512vnni_amd64.go
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 5018ae2..7c2f36a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -9,6 +9,17 @@ excluded from that promise and may change in any release until it graduates.
+ 
+ ## [Unreleased]
+ 
++### Changed
++
++- `linalg` (amd64, AVX-512 VNNI+VL): a batched W4A8 product (`MatmulBTW4A8*`, group 32, M >= 8) now runs two tile
++  kernels built on the VNNI fold where it ran `dotW4A8FoldAVX512VNNI` once per output: `dotW4A8Tile16PairVNNI`
++  (sixteen activation rows as eight ZMM row pairs, read from a packed tile biased to unsigned, against weight rows
++  taken in 256 KB blocks) and `dotW4A8Tile8RowVNNI` (eight rows, YMM). Each output is bit-identical to the per-row
++  kernel's, so a result still does not depend on M (`TestDotW4A8TileVNNI_bitIdenticalToFold`,
++  `TestW4A8TileRowsVNNI_bitIdenticalToPerRow`, and `TestMatmulBTW4A8_MConsistent` now sweeps M to 25). Scratch: one
++  pooled 16*K-byte tile per worker. On a 4-vCPU Intel Xeon (Emerald Rapids) cloud VM the serial span is 3.2-3.6x
++  faster at M = 512 across K x N from 896 x 4864 to 8960 x 1536; an AVX2-only core is unaffected.
++
+ ## [2.1.0] — 2026-12-06
+ 
+ `perfgate` VERDICT: PASS — no regression vs v2.0.0 above each shape's floor — 69/103 shapes resolve the 5.0% class
+diff --git a/docs/internal/perf-dead-ends.md b/docs/internal/perf-dead-ends.md
+index c11cce3..d7bac05 100644
+--- a/docs/internal/perf-dead-ends.md
++++ b/docs/internal/perf-dead-ends.md
+@@ -660,14 +660,18 @@ analysis kept predicting load-reduction wins that do not exist on arm64.
+   `MatmulBTW4A8` variant used to be the example here; it SHIPPED on 2026-08-26 —
+   `dot_w4a8_avx512vnni_amd64.s`, +1.23-1.28x on a cloud Xeon — so it belongs in
+   (c), hardware-gated for VERIFICATION rather than for existence. Corrected per
+-  audit §4. Note also that `w4a8TileRows` deliberately DECLINES on a VNNI host:
+-  the VNNI kernel folds through two f32 accumulators where the AVX2 one uses
+-  one, so letting the M>1 tile run there would make the result depend on M.)
++  audit §4. Note also that the AVX2 tile deliberately DECLINES on a VNNI host:
++  the VNNI fold's int32 lane partials are grouped differently from the AVX2
++  fold's, so letting the AVX2 tile run there at M>1 would make the result
++  depend on M. A VNNI host runs `w4a8TileRowsVNNI` instead, a tile built on the
++  VNNI fold and bit-identical to it per output.)
+ - **(b) deferred WITH measurement** — built or profiled, the number says "not now": item
+   23 (packedFill m-blocking, a wash-risk restructure for a sub-gap win); softmax-scale
+   fusion §4.4 (revisit after SIMD `expF32`).
+ - **(c) hardware-gated** — dead on the boxes we have, needs a different one: AVX-512/VNNI
+-  (Zen 4+ / Cascade Lake+); native I8MM (item 36, M2+ — `apple-m1pro` predates
++  (Zen 4+ / Cascade Lake+; the batched W4A8 tile exists, `w4a8TileRowsVNNI`, measured on a
++  cloud Xeon only, and `w8a8TileRect` still declines there, so batched W8A8 runs the per-dot
++  kernel); native I8MM (item 36, M2+ — `apple-m1pro` predates
+   FEAT_I8MM); item 24's amd64 side (needs the AVX2 packed path, deferred).
+ 
+ Someone reading "open" should be able to tell which of these it is before spending a day
+diff --git a/linalg/dot_w4a8_tile_avx512vnni_amd64.s b/linalg/dot_w4a8_tile_avx512vnni_amd64.s
+new file mode 100644
+index 0000000..60f2e52
+--- /dev/null
++++ b/linalg/dot_w4a8_tile_avx512vnni_amd64.s
+@@ -0,0 +1,242 @@
++// AVX-512 VNNI W4A8 prefill tiles: eight activation rows (dotW4A8Tile8RowVNNI,
++// YMM), or sixteen as eight ZMM row pairs (dotW4A8Tile16PairVNNI), against one
++// canonical int4 weight row, with one f32 fold accumulator per row.
++//
++// BIT-IDENTICAL TO dotW4A8FoldAVX512VNNI, output for output. That kernel forms,
++// per 32-weight group, eight exact int32 lane partials Σ_4 (nib-8)·act (lane l
++// covers weights 4l..4l+3 of the group), converts them to f32, and folds them
++// by the group's scale into one 8-lane accumulator in ascending group order,
++// then reduces with VEXTRACTF128 / VADDPS / VHADDPS / VHADDPS. This tile
++// produces the same eight int32 per (row, group) by a different exact route and
++// runs the same f32 sequence on them:
++//
++//	Σ_4 (act+128)·(nib-8) - 128·Σ_4 (nib-8) = Σ_4 act·(nib-8)
++//
++// The weight operand is the centred nibble (signed, VPDPBUSD's s8 side) and the
++// activation is biased to unsigned by XOR 0x80, so the correction term depends
++// on the weight group alone. It is formed once per group as -128·Σ_4 (nib-8)
++// (one VPDPBUSD of the constant 128 against the negated weights) and seeds each
++// row's lane register, so a row costs one VPDPBUSD where the per-row kernel
++// spends two plus a shift and a subtract. Every step up to VCVTDQ2PS is int32
++// and exact: |(act+128)·(nib-8)| <= 255·8, four per lane.
++//
++// The nibble unpack is VPMOVZXBW then (w | w<<4) & 0x0F0F: byte b of the packed
++// row becomes the byte pair [b&15, b>>4], which is weights 2i, 2i+1 in order,
++// the same order the per-row kernel's VPUNPCKLBW/VPUNPCKHBW pair produces.
++//
++// The per-row accumulators are what the per-row kernel lacks: its single
++// VFMADD231PS chain bounds it at one group per FMA latency, and here every
++// row's chain advances per group. group is fixed at 32; nGroups is K/32 and a
++// ragged final group is the caller's. Only called when cpufeat.HasAVX512VNNIVL.
++
++#include "textflag.h"
++
++DATA w4a8VNNIMask0F<>+0(SB)/8, $0x0F0F0F0F0F0F0F0F
++DATA w4a8VNNIMask0F<>+8(SB)/8, $0x0F0F0F0F0F0F0F0F
++DATA w4a8VNNIMask0F<>+16(SB)/8, $0x0F0F0F0F0F0F0F0F
++DATA w4a8VNNIMask0F<>+24(SB)/8, $0x0F0F0F0F0F0F0F0F
++GLOBL w4a8VNNIMask0F<>(SB), RODATA|NOPTR, $32
++
++DATA w4a8VNNIConst8<>+0(SB)/8, $0x0808080808080808
++DATA w4a8VNNIConst8<>+8(SB)/8, $0x0808080808080808
++DATA w4a8VNNIConst8<>+16(SB)/8, $0x0808080808080808
++DATA w4a8VNNIConst8<>+24(SB)/8, $0x0808080808080808
++GLOBL w4a8VNNIConst8<>(SB), RODATA|NOPTR, $32
++
++DATA w4a8VNNIBias80<>+0(SB)/8, $0x8080808080808080
++DATA w4a8VNNIBias80<>+8(SB)/8, $0x8080808080808080
++DATA w4a8VNNIBias80<>+16(SB)/8, $0x8080808080808080
++DATA w4a8VNNIBias80<>+24(SB)/8, $0x8080808080808080
++GLOBL w4a8VNNIBias80<>(SB), RODATA|NOPTR, $32
++
++// One activation row's share of a group: bias to unsigned, VPDPBUSD onto the
++// group's correction seed (Y9), convert, fold by the group scale (Y10).
++#define W4A8_VNNI_ROW(actmem, acc) \
++	VPXORD      actmem, Y11, Y16 \
++	VMOVDQA64   Y9, Y17          \
++	VPDPBUSD    Y8, Y16, Y17     \
++	VCVTDQ2PS   Y17, Y17         \
++	VFMADD231PS Y10, Y17, acc
++
++// The per-row kernel's horizontal reduce, on one accumulator.
++#define W4A8_VNNI_REDUCE(accy, accx, off) \
++	VEXTRACTF128 $1, accy, X15  \
++	VADDPS       X15, accx, accx \
++	VHADDPS      accx, accx, accx \
++	VHADDPS      accx, accx, accx \
++	VMOVSS       accx, off(DX)
++
++// func dotW4A8Tile8RowVNNI(act *int8, actStride int, packed *byte, scales *float32, dst *float32, nGroups int)
++TEXT ·dotW4A8Tile8RowVNNI(SB), NOSPLIT, $0-48
++	MOVQ act+0(FP), SI
++	MOVQ actStride+8(FP), R11
++	MOVQ packed+16(FP), DI
++	MOVQ scales+24(FP), BX
++	MOVQ dst+32(FP), DX
++	MOVQ nGroups+40(FP), CX
++
++	LEAQ (R11)(R11*2), R12 // 3·stride
++	LEAQ (SI)(R12*1), R8   // row 3
++	LEAQ (R8)(R12*1), R9   // row 6
++
++	VMOVDQU w4a8VNNIBias80<>(SB), Y11
++	VMOVDQU w4a8VNNIMask0F<>(SB), Y13
++	VMOVDQU w4a8VNNIConst8<>(SB), Y14
++	VPXOR   Y12, Y12, Y12
++
++	VXORPS Y0, Y0, Y0
++	VXORPS Y1, Y1, Y1
++	VXORPS Y2, Y2, Y2
++	VXORPS Y3, Y3, Y3
++	VXORPS Y4, Y4, Y4
++	VXORPS Y5, Y5, Y5
++	VXORPS Y6, Y6, Y6
++	VXORPS Y7, Y7, Y7
++
++	TESTQ CX, CX
++	JE    reduce
++
++loop:
++	// 16 packed bytes -> 32 centred weights in k order (Y8), and the group's
++	// correction seed -128·Σ_4 w per lane (Y9).
++	VPMOVZXBW (DI), Y15
++	VPSLLW    $4, Y15, Y10
++	VPOR      Y10, Y15, Y15
++	VPAND     Y13, Y15, Y15
++	VPSUBB    Y14, Y15, Y8
++	VPSUBB    Y8, Y12, Y10
++	VPXOR     Y9, Y9, Y9
++	VPDPBUSD  Y10, Y11, Y9
++
++	VBROADCASTSS (BX), Y10
++
++	W4A8_VNNI_ROW((SI), Y0)
++	W4A8_VNNI_ROW((SI)(R11*1), Y1)
++	W4A8_VNNI_ROW((SI)(R11*2), Y2)
++	W4A8_VNNI_ROW((R8), Y3)
++	W4A8_VNNI_ROW((R8)(R11*1), Y4)
++	W4A8_VNNI_ROW((R8)(R11*2), Y5)
++	W4A8_VNNI_ROW((R9), Y6)
++	W4A8_VNNI_ROW((R9)(R11*1), Y7)
++
++	ADDQ $16, DI
++	ADDQ $4, BX
++	ADDQ $32, SI
++	ADDQ $32, R8
++	ADDQ $32, R9
++	DECQ CX
++	JNE  loop
++
++reduce:
++	W4A8_VNNI_REDUCE(Y0, X0, 0)
++	W4A8_VNNI_REDUCE(Y1, X1, 4)
++	W4A8_VNNI_REDUCE(Y2, X2, 8)
++	W4A8_VNNI_REDUCE(Y3, X3, 12)
++	W4A8_VNNI_REDUCE(Y4, X4, 16)
++	W4A8_VNNI_REDUCE(Y5, X5, 20)
++	W4A8_VNNI_REDUCE(Y6, X6, 24)
++	W4A8_VNNI_REDUCE(Y7, X7, 28)
++
++	VZEROUPPER
++	RET
++
++// The 16-row tile: sixteen activation rows as eight pairs, each pair's two
++// rows side by side in one ZMM, against one canonical int4 weight row.
++//
++// The activations are read from a tile the caller packed (packW4A8Tile16):
++// per group, eight 64-byte cells, cell p holding rows 2p and 2p+1 of that
++// group, each already XORed with 0x80. The group's centred weights and its
++// correction seed are duplicated into both halves of a ZMM, so one VPDPBUSD,
++// one VCVTDQ2PS and one VFMADD231PS serve two rows, and the tile is one linear
++// stream. Each 8-lane half of an accumulator is one row's fold, advanced by the
++// same operations in the same group order as dotW4A8FoldAVX512VNNI, and reduced
++// the same way, so each output is that kernel's, bit for bit.
++
++#define W4A8_VNNI_PAIR(off, acc) \
++	VMOVDQU64   off(SI), Z16  \
++	VMOVDQA64   Z9, Z17       \
++	VPDPBUSD    Z8, Z16, Z17  \
++	VCVTDQ2PS   Z17, Z17      \
++	VFMADD231PS Z10, Z17, acc
++
++// Reduce both rows of one pair accumulator: the high half is taken out before
++// any VEX instruction touches the low half (a VEX write clears bits 128 up).
++#define W4A8_VNNI_REDUCE2(accz, accy, accx, off) \
++	VEXTRACTF64X4 $1, accz, Y15   \
++	VEXTRACTF128  $1, accy, X14   \
++	VADDPS        X14, accx, accx \
++	VHADDPS       accx, accx, accx \
++	VHADDPS       accx, accx, accx \
++	VMOVSS        accx, off(DX)   \
++	VEXTRACTF128  $1, Y15, X14    \
++	VADDPS        X14, X15, X15   \
++	VHADDPS       X15, X15, X15   \
++	VHADDPS       X15, X15, X15   \
++	VMOVSS        X15, (off+4)(DX)
++
++// func dotW4A8Tile16PairVNNI(tile *byte, packed *byte, scales *float32, dst *float32, nGroups int)
++TEXT ·dotW4A8Tile16PairVNNI(SB), NOSPLIT, $0-40
++	MOVQ tile+0(FP), SI
++	MOVQ packed+8(FP), DI
++	MOVQ scales+16(FP), BX
++	MOVQ dst+24(FP), DX
++	MOVQ nGroups+32(FP), CX
++
++	VMOVDQU w4a8VNNIBias80<>(SB), Y11
++	VMOVDQU w4a8VNNIMask0F<>(SB), Y13
++	VMOVDQU w4a8VNNIConst8<>(SB), Y14
++	VPXOR   Y12, Y12, Y12
++
++	VPXORD Z0, Z0, Z0
++	VPXORD Z1, Z1, Z1
++	VPXORD Z2, Z2, Z2
++	VPXORD Z3, Z3, Z3
++	VPXORD Z4, Z4, Z4
++	VPXORD Z5, Z5, Z5
++	VPXORD Z6, Z6, Z6
++	VPXORD Z7, Z7, Z7
++
++	TESTQ CX, CX
++	JE    reduce16
++
++loop16:
++	VPMOVZXBW (DI), Y15
++	VPSLLW    $4, Y15, Y10
++	VPOR      Y10, Y15, Y15
++	VPAND     Y13, Y15, Y15
++	VPSUBB    Y14, Y15, Y8
++	VPSUBB    Y8, Y12, Y10
++	VPXOR     Y9, Y9, Y9
++	VPDPBUSD  Y10, Y11, Y9
++
++	VINSERTI64X4 $1, Y8, Z8, Z8
++	VINSERTI64X4 $1, Y9, Z9, Z9
++	VBROADCASTSS (BX), Z10
++
++	W4A8_VNNI_PAIR(0, Z0)
++	W4A8_VNNI_PAIR(64, Z1)
++	W4A8_VNNI_PAIR(128, Z2)
++	W4A8_VNNI_PAIR(192, Z3)
++	W4A8_VNNI_PAIR(256, Z4)
++	W4A8_VNNI_PAIR(320, Z5)
++	W4A8_VNNI_PAIR(384, Z6)
++	W4A8_VNNI_PAIR(448, Z7)
++
++	ADDQ $16, DI
++	ADDQ $4, BX
++	ADDQ $512, SI
++	DECQ CX
++	JNE  loop16
++
++reduce16:
++	W4A8_VNNI_REDUCE2(Z0, Y0, X0, 0)
++	W4A8_VNNI_REDUCE2(Z1, Y1, X1, 8)
++	W4A8_VNNI_REDUCE2(Z2, Y2, X2, 16)
++	W4A8_VNNI_REDUCE2(Z3, Y3, X3, 24)
++	W4A8_VNNI_REDUCE2(Z4, Y4, X4, 32)
++	W4A8_VNNI_REDUCE2(Z5, Y5, X5, 40)
++	W4A8_VNNI_REDUCE2(Z6, Y6, X6, 48)
++	W4A8_VNNI_REDUCE2(Z7, Y7, X7, 56)
++
++	VZEROUPPER
++	RET
+diff --git a/linalg/dot_w4a8_tile_avx512vnni_amd64_test.go b/linalg/dot_w4a8_tile_avx512vnni_amd64_test.go
+new file mode 100644
+index 0000000..f5271f3
+--- /dev/null
++++ b/linalg/dot_w4a8_tile_avx512vnni_amd64_test.go
+@@ -0,0 +1,216 @@
++//go:build amd64
++
++package linalg
++
++import (
++	"math"
++	"math/rand/v2"
++	"testing"
++
++	"github.com/townsendmerino/aikit/v2/internal/cpufeat"
++)
++
++// w4a8VNNITileCase is one tile input: sixteen activation rows K apart, one canonical int4 weight row and its
++// group scales. fill picks the activation and packed-byte values: random full range, or the extremes that
++// maximize a lane partial's magnitude in each sign.
++func w4a8VNNITileCase(r *rand.Rand, nG int, fill string) (act []int8, packed []byte, scales []float32) {
++	K := nG * 32
++	act = make([]int8, 16*K)
++	packed = make([]byte, K/2)
++	scales = make([]float32, nG)
++	for i := range act {
++		switch fill {
++		case "min":
++			act[i] = -128
++		case "max":
++			act[i] = 127
++		default:
++			act[i] = int8(r.IntN(256) - 128)
++		}
++	}
++	for i := range packed {
++		switch fill {
++		case "min":
++			packed[i] = 0x00 // both nibbles 0: weight -8
++		case "max":
++			packed[i] = 0xFF // both nibbles 15: weight 7
++		default:
++			packed[i] = byte(r.IntN(256))
++		}
++	}
++	for i := range scales {
++		scales[i] = float32(r.NormFloat64()) * 0.01
++	}
++	return act, packed, scales
++}
++
++// TestDotW4A8TileVNNI_bitIdenticalToFold asserts that dotW4A8Tile8RowVNNI and dotW4A8Tile16PairVNNI give, for
++// every activation row, dotW4A8FoldAVX512VNNI's output bit for bit, across group counts, full-range nibbles and
++// activations, and the all-(-128)·(-8) and all-127·7 extremes; that packW4A8Tile16 writes the layout the pair
++// kernel reads; and, break-it-first, that one changed activation moves its own row's output alone and one changed
++// weight nibble moves every row's.
++func TestDotW4A8TileVNNI_bitIdenticalToFold(t *testing.T) {
++	if !cpufeat.HasAVX512VNNIVL {
++		t.Skip("no AVX-512 VNNI+VL")
++	}
++	r := rand.New(rand.NewPCG(7, 13))
++	for _, nG := range []int{1, 2, 3, 7, 48, 280, 301} {
++		for _, fill := range []string{"random", "min", "max"} {
++			K := nG * 32
++			act, packed, scales := w4a8VNNITileCase(r, nG, fill)
++			var want [16]float32
++			for m := range 16 {
++				want[m] = dotW4A8FoldAVX512VNNI(&act[m*K], &packed[0], &scales[0], nG)
++			}
++
++			// The eight-row kernel, on rows spread a non-contiguous stride apart so an indexing slip reads
++			// the wrong bytes.
++			stride := K + 32
++			spread := make([]int8, 8*stride)
++			for m := range 8 {
++				copy(spread[m*stride:], act[(m+8)*K:(m+9)*K])
++			}
++			var got8 [8]float32
++			dotW4A8Tile8RowVNNI(&spread[0], stride, &packed[0], &scales[0], &got8[0], nG)
++			for m := range 8 {
++				if math.Float32bits(got8[m]) != math.Float32bits(want[m+8]) {
++					t.Fatalf("nGroups=%d %s row %d: eight-row tile %v (%#08x), fold %v (%#08x)", nG, fill, m, got8[m], math.Float32bits(got8[m]), want[m+8], math.Float32bits(want[m+8]))
++				}
++			}
++
++			tile := make([]byte, nG*w4a8VNNITileBytes)
++			packW4A8Tile16(tile, act, K, nG)
++			for g := range nG {
++				for m := range 16 {
++					for k := range 32 {
++						cell := g*w4a8VNNITileBytes + (m/2)*64 + (m%2)*32 + k
++						if w := byte(act[m*K+g*32+k]) ^ 0x80; tile[cell] != w {
++							t.Fatalf("nGroups=%d %s: packed tile group %d row %d byte %d is %#02x, want %#02x", nG, fill, g, m, k, tile[cell], w)
++						}
++					}
++				}
++			}
++			var got16 [16]float32
++			dotW4A8Tile16PairVNNI(&tile[0], &packed[0], &scales[0], &got16[0], nG)
++			for m := range 16 {
++				if math.Float32bits(got16[m]) != math.Float32bits(want[m]) {
++					t.Fatalf("nGroups=%d %s row %d: pair tile %v (%#08x), fold %v (%#08x)", nG, fill, m, got16[m], math.Float32bits(got16[m]), want[m], math.Float32bits(want[m]))
++				}
++			}
++		}
++	}
++
++	// break-it-first, on inputs where every product is non-zero.
++	const nG = 4
++	const K = nG * 32
++	act := make([]int8, 16*K)
++	for i := range act {
++		act[i] = 3
++	}
++	packed := make([]byte, K/2)
++	for i := range packed {
++		packed[i] = 0x99
++	}
++	scales := []float32{0.5, 0.25, 0.75, 1.0}
++	run := func() (out8 [8]float32, out16 [16]float32) {
++		tile := make([]byte, nG*w4a8VNNITileBytes)
++		packW4A8Tile16(tile, act, K, nG)
++		dotW4A8Tile8RowVNNI(&act[0], K, &packed[0], &scales[0], &out8[0], nG)
++		dotW4A8Tile16PairVNNI(&tile[0], &packed[0], &scales[0], &out16[0], nG)
++		return out8, out16
++	}
++	clean8, clean16 := run()
++	const row = 5
++	act[row*K+70]++
++	one8, one16 := run()
++	act[row*K+70]--
++	for m := range 16 {
++		if moved := clean16[m] != one16[m]; moved != (m == row) {
++			t.Fatalf("break-it-first: pair tile row %d moved=%v after row %d's activation changed", m, moved, row)
++		}
++		if m < 8 {
++			if moved := clean8[m] != one8[m]; moved != (m == row) {
++				t.Fatalf("break-it-first: eight-row tile row %d moved=%v after row %d's activation changed", m, moved, row)
++			}
++		}
++	}
++	packed[35] ^= 0x10
++	w8, w16 := run()
++	for m := range 16 {
++		if clean16[m] == w16[m] || (m < 8 && clean8[m] == w8[m]) {
++			t.Fatalf("break-it-first: row %d output did not move when a weight nibble was changed", m)
++		}
++	}
++}
++
++// TestW4A8TileRowsVNNI_bitIdenticalToPerRow asserts that w4a8Span, which hands an AVX-512 VNNI core's leading
++// rows to w4a8TileRowsVNNI, writes exactly what the per-row w4a8SpanRows writes: across batch sizes on both sides
++// of the sixteen-row and eight-row tiles, a ragged final group, a weight matrix of more than one
++// w4a8VNNIBlockBytes block, a zero activation scale in a tiled row and in a leftover row, and a column sub-range
++// that leaves the rest of dst untouched.
++func TestW4A8TileRowsVNNI_bitIdenticalToPerRow(t *testing.T) {
++	if !cpufeat.HasAVX512VNNIVL {
++		t.Skip("no AVX-512 VNNI+VL")
++	}
++	const group = 32
++	r := rand.New(rand.NewPCG(11, 17))
++	shapes := []struct{ K, N int }{
++		{32, 5},
++		{100, 9},    // three full groups and a four-wide ragged tail
++		{896, 130},  // one block
++		{4864, 250}, // 2432 bytes a row: three blocks
++	}
++	for _, sh := range shapes {
++		K, N := sh.K, sh.N
++		nGroups, bpr := groupsFor(K, group)
++		if sh.K == 4864 && N*bpr <= 2*w4a8VNNIBlockBytes {
++			t.Fatalf("K=%d N=%d spans %d bytes, not more than two blocks of %d", K, N, N*bpr, w4a8VNNIBlockBytes)
++		}
++		w4 := make([]byte, N*bpr)
++		for i := range w4 {
++			w4[i] = byte(r.IntN(256))
++		}
++		wScales := make([]float32, N*nGroups)
++		for i := range wScales {
++			wScales[i] = float32(r.NormFloat64()) * 0.01
++		}
++		for _, M := range []int{7, 8, 9, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48} {
++			aq := make([]int8, M*K)
++			for i := range aq {
++				aq[i] = int8(r.IntN(256) - 128)
++			}
++			aScales := make([]float32, M)
++			for i := range aScales {
++				aScales[i] = 0.001 + r.Float32()
++			}
++			aScales[3] = 0   // tiled whenever M >= 8
++			aScales[M-1] = 0 // a leftover row at M%8 != 0
++			j0, j1 := 0, N
++			if N > 4 {
++				j0, j1 = 1, N-2
++			}
++			const untouched = float32(-7)
++			want := make([]float32, M*N)
++			got := make([]float32, M*N)
++			for i := range want {
++				want[i], got[i] = untouched, untouched
++			}
++			w4a8SpanRows(aq, aScales, w4, wScales, want, K, N, group, nGroups, bpr, 0, M, j0, j1)
++			if n := w4a8TileRows(aq, aScales, w4, wScales, make([]float32, M*N), M, K, N, group, nGroups, bpr, j0, j1); n != M&^7 {
++				t.Fatalf("K=%d N=%d M=%d: w4a8TileRows took %d rows, want %d", K, N, M, n, M&^7)
++			}
++			w4a8Span(aq, aScales, w4, wScales, got, M, K, N, group, nGroups, bpr, j0, j1)
++			for i := range M {
++				for j := range N {
++					g, w := got[i*N+j], want[i*N+j]
++					if math.Float32bits(g) != math.Float32bits(w) {
++						t.Fatalf("K=%d N=%d M=%d: out[%d,%d] tiled %v (%#08x), per-row %v (%#08x)", K, N, M, i, j, g, math.Float32bits(g), w, math.Float32bits(w))
++					}
++					if (j < j0 || j >= j1) && g != untouched {
++						t.Fatalf("K=%d N=%d M=%d: out[%d,%d] outside columns [%d,%d) was written", K, N, M, i, j, j0, j1)
++					}
++				}
++			}
++		}
++	}
++}
+diff --git a/linalg/matmul_quant_mconsistent_test.go b/linalg/matmul_quant_mconsistent_test.go
+index aa60699..939f195 100644
+--- a/linalg/matmul_quant_mconsistent_test.go
++++ b/linalg/matmul_quant_mconsistent_test.go
+@@ -10,8 +10,10 @@ import (
+ // (docs/task-simd-audit.md S-01) processes activation rows four at a time and
+ // hands the remainder to a narrower kernel, so 4 and 8 exercise the pure tile,
+ // 1/5/9 the 1-row remainder, 2/6 the 2-row, 3/7 the 3-row. M=1 is also the
+-// value the whole contract is anchored to.
+-var mconsistentMs = []int{1, 2, 3, 4, 5, 7, 8, 9}
++// value the whole contract is anchored to. 15, 16, 17, 24 and 25 straddle the
++// AVX-512 VNNI W4A8 tiles (w4a8TileRowsVNNI): sixteen rows, then eight, then the
++// per-row remainder.
++var mconsistentMs = []int{1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 24, 25}
+ 
+ // quantMConsistentCase is one weight shape, quantized once and swept over
+ // mconsistentMs — the quantization is the expensive part and is M-independent
+diff --git a/linalg/quant_w4a8_tile_amd64.go b/linalg/quant_w4a8_tile_amd64.go
+index cf3ba7e..e81d603 100644
+--- a/linalg/quant_w4a8_tile_amd64.go
++++ b/linalg/quant_w4a8_tile_amd64.go
+@@ -27,11 +27,12 @@ func dotW4A8Tile4RowW16AVX2(act *int8, actStride int, w16 *int16, scales *float3
+ // so a weight row is unpacked once per panel pass rather than once per four activation rows.
+ var w16RowPool = sync.Pool{New: func() any { b := make([]int16, 0); return &b }}
+ 
+-// w4a8TileRows runs the AVX2 activation-blocked tile over the first M&^3
++// w4a8TileRows runs this core's activation-blocked tile over the leading
+ // activation rows for every column of this span, and returns how many rows it
+-// took. The leftover M%4 rows are the caller's.
++// took: w4a8TileRowsVNNI on an AVX-512 VNNI core, else the AVX2 tile over the
++// first M&^3 rows. The leftover rows are the caller's.
+ //
+-// THE cpufeat.HasAVX512VNNIVL EXCLUSION IS NOT REDUNDANT, and it is the subtle part.
++// THE cpufeat.HasAVX512VNNIVL EXCLUSION OF THE AVX2 TILE IS NOT REDUNDANT, and it is the subtle part.
+ // dotW4A8 prefers dotW4A8FoldAVX512VNNI over the AVX2 kernel where VNNI exists,
+ // and that kernel's int32 lane partials come from VPDPBUSD's 4-byte lanes where the
+ // AVX2 one's come from VPMADDWD pairs — a different summation order, so the two are
+@@ -40,9 +41,15 @@ var w16RowPool = sync.Pool{New: func() any { b := make([]int16, 0); return &b }}
+ // built on the AVX2 fold. Letting it run at M>1 on a VNNI host while M=1 kept the
+ // VNNI kernel would make the result depend on M, which is precisely the property
+ // TestMatmulBTW4A8_MConsistent exists to forbid and which goinfer's speculative
+-// verify relies on. Neither project box has VNNI, so this could not have been
+-// caught by measurement here; it is excluded by construction instead.
++// verify relies on. A VNNI core therefore takes the tile built on its own fold,
++// w4a8TileRowsVNNI, and never this one.
+ func w4a8TileRows(aq []int8, aScales []float32, w4 []byte, wScales, dst []float32, M, K, N, group, nGroups, bpr, j0, j1 int) int {
++	if cpufeat.HasAVX512VNNIVL {
++		if group != 32 {
++			return 0
++		}
++		return w4a8TileRowsVNNI(aq, aScales, w4, wScales, dst, M, K, N, nGroups, bpr, j0, j1)
++	}
+ 	return w4a8TileRowsPanel(aq, aScales, w4, wScales, dst, M, K, N, group, nGroups, bpr, j0, j1, w4a8TilePanelBytes)
+ }
+ 
+diff --git a/linalg/quant_w4a8_tile_amd64_bceopt_test.go b/linalg/quant_w4a8_tile_amd64_bceopt_test.go
+index d7fb4f3..787f2a8 100644
+--- a/linalg/quant_w4a8_tile_amd64_bceopt_test.go
++++ b/linalg/quant_w4a8_tile_amd64_bceopt_test.go
+@@ -122,8 +122,8 @@ func (c w4a8TileRowsCase) run(fn func(aq []int8, aScales []float32, w4 []byte, w
+ }
+ 
+ func TestW4A8TileRowsIndexHoisted_isBitIdentical(t *testing.T) {
+-	if !cpufeat.HasAVX2 {
+-		t.Skip("no AVX2 on this core; w4a8TileRows never dispatches")
++	if !cpufeat.HasAVX2 || cpufeat.HasAVX512VNNIVL {
++		t.Skip("the index-hoisted variant is the AVX2 tile's; it claims no rows without AVX2 or on an AVX-512 VNNI core")
+ 	}
+ 	rng := rand.New(rand.NewPCG(48, 8))
+ 	// K values include both 32-aligned (no ragged tail) and ragged (K%32 != 0,
+diff --git a/linalg/quant_w4a8_tile_avx512vnni_amd64.go b/linalg/quant_w4a8_tile_avx512vnni_amd64.go
+new file mode 100644
+index 0000000..015a7b1
+--- /dev/null
++++ b/linalg/quant_w4a8_tile_avx512vnni_amd64.go
+@@ -0,0 +1,128 @@
++//go:build amd64
++
++package linalg
++
++import (
++	"encoding/binary"
++	"sync"
++	"unsafe"
++)
++
++// dotW4A8Tile8RowVNNI computes eight W4A8 outputs in one call — eight activation rows, actStride bytes apart,
++// against one canonical int4 weight row — into dst[0..7] (before the activation scale), each bit-identical to
++// dotW4A8FoldAVX512VNNI on that row. nGroups is K/32 and any ragged final group is the caller's. Only safe when
++// cpufeat.HasAVX512VNNIVL. See dot_w4a8_tile_avx512vnni_amd64.s.
++//
++//go:noescape
++func dotW4A8Tile8RowVNNI(act *int8, actStride int, packed *byte, scales *float32, dst *float32, nGroups int)
++
++// dotW4A8Tile16PairVNNI computes sixteen W4A8 outputs in one call — the sixteen activation rows of a tile packed
++// by packW4A8Tile16 against one canonical int4 weight row — into dst[0..15] (before the activation scale), each
++// bit-identical to dotW4A8FoldAVX512VNNI on that row. nGroups is K/32. Only safe when cpufeat.HasAVX512VNNIVL.
++//
++//go:noescape
++func dotW4A8Tile16PairVNNI(tile *byte, packed *byte, scales *float32, dst *float32, nGroups int)
++
++// w4a8VNNITileBytes is one packed tile's size per 32-weight group: sixteen rows of 32 activations.
++const w4a8VNNITileBytes = 16 * 32
++
++// w4a8VNNIBlockBytes bounds the packed weight rows one pass of the activation tiles sweeps, so the block stays in
++// the core's L2 while every tile reads it; the activation rows stream past once per block.
++const w4a8VNNIBlockBytes = 256 << 10
++
++// w4a8VNNITilePool holds the packed tile a span's worker fills (16*K bytes, 143 KB at K = 8960).
++var w4a8VNNITilePool = sync.Pool{New: func() any { b := make([]byte, 0); return &b }}
++
++// packW4A8Tile16 packs sixteen activation rows (K apart in aq) for dotW4A8Tile16PairVNNI: per group, eight 64-byte
++// cells, cell p holding that group's 32 activations of row 2p then of row 2p+1, each byte XORed with 0x80 (the
++// row's int8 value plus 128, as an unsigned byte).
++func packW4A8Tile16(tile []byte, aq []int8, K, nGroups int) {
++	const bias = 0x8080808080808080
++	for r := range 16 {
++		row := unsafe.Slice((*byte)(unsafe.Pointer(&aq[r*K])), nGroups*32)
++		off := (r>>1)*64 + (r&1)*32
++		for g := range nGroups {
++			src := row[g*32 : g*32+32]
++			dst := tile[g*w4a8VNNITileBytes+off : g*w4a8VNNITileBytes+off+32]
++			binary.LittleEndian.PutUint64(dst[0:], binary.LittleEndian.Uint64(src[0:])^bias)
++			binary.LittleEndian.PutUint64(dst[8:], binary.LittleEndian.Uint64(src[8:])^bias)
++			binary.LittleEndian.PutUint64(dst[16:], binary.LittleEndian.Uint64(src[16:])^bias)
++			binary.LittleEndian.PutUint64(dst[24:], binary.LittleEndian.Uint64(src[24:])^bias)
++		}
++	}
++}
++
++// w4a8TileRowsVNNI runs the AVX-512 VNNI tiles over the leading activation rows for every column of this span and
++// returns how many rows they took: sixteen at a time, then one eight-row tile when at least eight remain. The
++// leftover rows are the caller's, through dotW4A8, which selects dotW4A8FoldAVX512VNNI on the same hosts. Both
++// tiles match that kernel bit for bit, so the result does not depend on M (TestMatmulBTW4A8_MConsistent).
++//
++// The span's weight rows are taken in blocks of w4a8VNNIBlockBytes and every tile runs over one block before the
++// next, so a block is read from L2 by each tile and the activations pass once per block.
++func w4a8TileRowsVNNI(aq []int8, aScales []float32, w4 []byte, wScales, dst []float32, M, K, N, nGroups, bpr, j0, j1 int) int {
++	if M < 8 || K < 32 || j0 >= j1 {
++		return 0
++	}
++	m16 := M &^ 15
++	mFull := M &^ 7
++	nFull := K / 32
++	done := nFull * 32
++	var out [16]float32
++	var tile []byte
++	if m16 > 0 {
++		tp := w4a8VNNITilePool.Get().(*[]byte)
++		if cap(*tp) < nFull*w4a8VNNITileBytes {
++			*tp = make([]byte, nFull*w4a8VNNITileBytes)
++		}
++		tile = (*tp)[:nFull*w4a8VNNITileBytes]
++		defer w4a8VNNITilePool.Put(tp)
++	}
++	// finish writes one tile's outputs for column j: the ragged final group as dotW4A8 mops it up after its
++	// kernel, then the activation scale.
++	finish := func(i, n, j int, prow []byte, srow []float32) {
++		for m := range n {
++			aScale := aScales[i+m]
++			if aScale == 0 {
++				dst[(i+m)*N+j] = 0
++				continue
++			}
++			total := out[m]
++			if done < K {
++				arow := aq[(i+m)*K : (i+m)*K+K]
++				var acc int32
++				for k := done; k < K; k++ {
++					b := prow[k>>1]
++					nib := b & 0x0F
++					if k&1 == 1 {
++						nib = b >> 4
++					}
++					acc += int32(arow[k]) * int32(int(nib)-8)
++				}
++				total += float32(acc) * srow[nFull]
++			}
++			dst[(i+m)*N+j] = total * aScale
++		}
++	}
++	nb := max(1, w4a8VNNIBlockBytes/bpr)
++	for jb := j0; jb < j1; jb += nb {
++		je := min(jb+nb, j1)
++		for i := 0; i < m16; i += 16 {
++			packW4A8Tile16(tile, aq[i*K:], K, nFull)
++			for j := jb; j < je; j++ {
++				prow := w4[j*bpr : j*bpr+bpr]
++				srow := wScales[j*nGroups : j*nGroups+nGroups]
++				dotW4A8Tile16PairVNNI(&tile[0], &prow[0], &srow[0], &out[0], nFull)
++				finish(i, 16, j, prow, srow)
++			}
++		}
++		if m16 < mFull {
++			for j := jb; j < je; j++ {
++				prow := w4[j*bpr : j*bpr+bpr]
++				srow := wScales[j*nGroups : j*nGroups+nGroups]
++				dotW4A8Tile8RowVNNI(&aq[m16*K], K, &prow[0], &srow[0], &out[0], nFull)
++				finish(m16, 8, j, prow, srow)
++			}
++		}
++	}
++	return mFull
++}
+diff --git a/linalg/w4a8_kernels_amd64_test.go b/linalg/w4a8_kernels_amd64_test.go
+index 1f89fa5..7c0875e 100644
+--- a/linalg/w4a8_kernels_amd64_test.go
++++ b/linalg/w4a8_kernels_amd64_test.go
+@@ -7,6 +7,7 @@ import (
+ 
+ func w4a8Adapters() []kernreg.Adapter {
+ 	avx2 := func() bool { return cpufeat.HasAVX2 }
++	vnni := func() bool { return cpufeat.HasAVX512VNNIVL }
+ 	// row is the adapter of a single-row kernel taking (act, packed, scales, nGroups).
+ 	row := func(sym string, needs func() bool, groups []int, k func(act *int8, packed *byte, scales *float32, nGroups int) float32) kernreg.Adapter {
+ 		return kernreg.Adapter{
+@@ -41,7 +42,7 @@ func w4a8Adapters() []kernreg.Adapter {
+ 		row("dotW4A8Fold2AccAVX2", avx2, w4a8Groups(2, 2), dotW4A8Fold2AccAVX2),
+ 		row("dotW4A8SplitHalfAVX2", avx2, w4a8Groups(1, 1), dotW4A8SplitHalfAVX2),
+ 		// Tests nGroups for zero itself.
+-		row("dotW4A8FoldAVX512VNNI", func() bool { return cpufeat.HasAVX512VNNIVL }, w4a8Groups(0, 1), dotW4A8FoldAVX512VNNI),
++		row("dotW4A8FoldAVX512VNNI", vnni, w4a8Groups(0, 1), dotW4A8FoldAVX512VNNI),
+ 		{
+ 			// Two groups per pass, then a one-group tail; zero is handled.
+ 			Symbol: "dotW4A8SplitHalfScaledAVX2", Needs: avx2, Lengths: w4a8Groups(0, 1),
+@@ -101,6 +102,33 @@ func w4a8Adapters() []kernreg.Adapter {
+ 				return dst
+ 			},
+ 		},
++		{
++			// Eight activation rows against one canonical int4 weight row: 8 outputs. Tests
++			// nGroups for zero itself.
++			Symbol: "dotW4A8Tile8RowVNNI", Needs: vnni, Lengths: w4a8Indices(len(w4a8TileShapes(0))),
++			Call: func(p *kernreg.Placer, i int) any {
++				s := w4a8TileShapes(0)[i]
++				K := 32 * s.nGroups
++				stride := K + s.actPad
++				act := kernreg.Put(p, "act", seqI8(7*stride+K, 1))
++				packed, scales := kernreg.Put(p, "packed", seqU8(16*s.nGroups, 2)), kernreg.Put(p, "scales", seqF32(s.nGroups, 3))
++				dst := kernreg.Put(p, "dst", make([]float32, 8))
++				dotW4A8Tile8RowVNNI(ptr(act), stride, ptr(packed), ptr(scales), ptr(dst), s.nGroups)
++				return dst
++			},
++		},
++		{
++			// A packed sixteen-row tile (512 bytes per group) against one canonical int4 weight
++			// row: 16 outputs. Tests nGroups for zero itself.
++			Symbol: "dotW4A8Tile16PairVNNI", Needs: vnni, Lengths: w4a8Groups(0, 1),
++			Call: func(p *kernreg.Placer, g int) any {
++				tile := kernreg.Put(p, "tile", seqU8(w4a8VNNITileBytes*g, 1))
++				packed, scales := kernreg.Put(p, "packed", seqU8(16*g, 2)), kernreg.Put(p, "scales", seqF32(g, 3))
++				dst := kernreg.Put(p, "dst", make([]float32, 16))
++				dotW4A8Tile16PairVNNI(ptr(tile), ptr(packed), ptr(scales), ptr(dst), g)
++				return dst
++			},
++		},
+ 		{
+ 			Symbol: "dotW4A8Row4FoldAVX2", Needs: avx2, Lengths: w4a8Groups(1, 1),
+ 			Call: func(p *kernreg.Placer, g int) any {
+diff --git a/linalg/w4a8_kernels_test.go b/linalg/w4a8_kernels_test.go
+index 79d8279..a67a2be 100644
+--- a/linalg/w4a8_kernels_test.go
++++ b/linalg/w4a8_kernels_test.go
+@@ -16,6 +16,8 @@ var w4a8Rows = []kernreg.Row{
+ 	{Symbol: "dotW4A8SplitHalfTile4RowAVX2", Arch: "amd64", Dispatch: "w4a8SplitHalfTileRows", Oracle: "TestMatmulBTW4A8SplitHalfTile_bitIdenticalToCanonical"},
+ 	{Symbol: "unpackW4A8RowI16AVX2", Arch: "amd64", Dispatch: "w4a8TileRowsPanel", Oracle: "TestDotW4A8Tile4RowW16_bitIdenticalToFold"},
+ 	{Symbol: "dotW4A8Tile4RowW16AVX2", Arch: "amd64", Dispatch: "w4a8TileRowsPanel", Oracle: "TestW4A8TileRowsIndexHoisted_isBitIdentical"},
++	{Symbol: "dotW4A8Tile8RowVNNI", Arch: "amd64", Dispatch: "w4a8TileRowsVNNI", Oracle: "TestDotW4A8TileVNNI_bitIdenticalToFold"},
++	{Symbol: "dotW4A8Tile16PairVNNI", Arch: "amd64", Dispatch: "w4a8TileRowsVNNI", Oracle: "TestDotW4A8TileVNNI_bitIdenticalToFold"},
+ 	{Symbol: "dotW4A8Row4FoldAVX2", Arch: "amd64", Dispatch: "w4a8BatchRow4Span", Oracle: "TestDotW4A8Row4FoldAVX2_bitIdenticalToCanonical"},
+ 	{Symbol: "dotW4A8Row4FoldF16AVX2", Arch: "amd64", Dispatch: "w4a8Row4SpanF16", Oracle: "TestDotW4A8Row4FoldAVX2_bitIdenticalToCanonical"},
+ 	{Symbol: "unpackW4A8Row4QuadI16AVX2", Arch: "amd64", Dispatch: "w4a8Row4TileRowsPanel", Oracle: "TestW4A8F16_everyPathMatchesF32"},
+-- 
+2.43.0
+

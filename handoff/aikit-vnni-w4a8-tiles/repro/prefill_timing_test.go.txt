@@ -1,0 +1,99 @@
+package decoder
+
+// Times a CPU prefill on the checkpoint PF_MODEL names and prints an FNV-64a hash of the logits. Copy into decoder/ as
+// a _test.go file to use it; it is not part of the tree.
+
+import (
+	"cmp"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/internal/cost"
+)
+
+func pfInts(env string, def []int) []int {
+	s := os.Getenv(env)
+	if s == "" {
+		return def
+	}
+	var out []int
+	for f := range strings.SplitSeq(s, ",") {
+		v, _ := strconv.Atoi(strings.TrimSpace(f))
+		out = append(out, v)
+	}
+	return out
+}
+
+func TestScratchPrefill(t *testing.T) {
+	path := os.Getenv("PF_MODEL")
+	if path == "" {
+		t.Skip("PF_MODEL unset")
+	}
+	quant := cmp.Or(os.Getenv("PF_QUANT"), "int4")
+	m, err := Load(path, Options{Backend: "cpu", Quant: quant, ExactPrefill: os.Getenv("PF_EXACT") == "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	vocab := m.w.Arch.VocabSize
+	reps := pfInts("PF_REPS", []int{3})[0]
+	fmt.Printf("PF GOMAXPROCS=%d quant=%s model=%s\n", runtime.GOMAXPROCS(0), quant, path)
+	for _, K := range pfInts("PF_K", []int{512}) {
+		prompt := make([]int, K)
+		for i := range prompt {
+			prompt[i] = (i*131 + 7) % vocab
+		}
+		// warm
+		{
+			cache := m.NewCache(K + 4)
+			if _, err := m.prefillLogits(context.Background(), prompt[:min(K, 64)], cache); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for rep := range reps {
+			c := cost.New()
+			cache := m.NewCache(K + 4)
+			ctx := context.Background()
+			if os.Getenv("PF_COST") == "1" {
+				ctx = cost.WithCounter(ctx, c)
+			}
+			t0 := time.Now()
+			logits, err := m.prefillLogits(ctx, prompt, cache)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := time.Since(t0)
+			h := fnv.New64a()
+			var b4 [4]byte
+			for _, v := range logits {
+				binary.LittleEndian.PutUint32(b4[:], math.Float32bits(v))
+				h.Write(b4[:])
+			}
+			fmt.Printf("PF K=%d rep=%d wall %.1f ms (%.1f tok/s) logits=%d hash=%016x\n", K, rep, float64(d.Microseconds())/1000, float64(K)/d.Seconds(), len(logits), h.Sum64())
+			if os.Getenv("PF_COST") == "1" && rep == reps-1 {
+				r := c.Report()
+				if p := r.Prefill; p != nil {
+					names := make([]string, 0, len(p.Ops))
+					for k := range p.Ops {
+						names = append(names, k)
+					}
+					slices.SortFunc(names, func(a, b string) int { return cmp.Compare(p.Ops[b].TimeNs, p.Ops[a].TimeNs) })
+					for _, k := range names {
+						o := p.Ops[k]
+						fmt.Printf("PF   op=%-14s calls %6d  %9.1f ms  %5.1f%%\n", k, o.Calls, float64(o.TimeNs)/1e6, 100*float64(o.TimeNs)/float64(max(p.Totals.TimeNs, 1)))
+					}
+				}
+			}
+		}
+	}
+}

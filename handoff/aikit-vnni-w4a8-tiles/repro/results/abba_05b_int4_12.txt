@@ -1,0 +1,12 @@
+A 128.2 hash=fb1a26854d41ecc3
+B 58.6 hash=fb1a26854d41ecc3
+B 64.5 hash=fb1a26854d41ecc3
+A 95.0 hash=fb1a26854d41ecc3
+A 78.5 hash=fb1a26854d41ecc3
+B 58.3 hash=fb1a26854d41ecc3
+B 57.5 hash=fb1a26854d41ecc3
+A 78.9 hash=fb1a26854d41ecc3
+A 84.8 hash=fb1a26854d41ecc3
+B 60.0 hash=fb1a26854d41ecc3
+B 55.2 hash=fb1a26854d41ecc3
+A 79.7 hash=fb1a26854d41ecc3
