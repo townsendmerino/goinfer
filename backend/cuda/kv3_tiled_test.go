@@ -55,7 +55,9 @@ func TestKV3Tiled_forcedRouteEqualsAttnBatched_tiny(t *testing.T) {
 				name := fmt.Sprintf("kv=%s gemm=%v n=%d", kv, gemm, n)
 				e := g.embs(g.tokens(n, n))
 				arm := func(force bool) ([]float32, kv0KV, int, int) {
-					prefillSplitKVForceForTest = force
+					// the reference arm is attn_batched: a layer the folded kernels serve takes them at every depth unless held to the bound
+					prefillSplitKVForceForTest, g.r.psFold.boundOnly = force, !force
+					defer func() { g.r.psFold.boundOnly = false }()
 					g.poison(n)
 					p0, m0 := g.r.psLaunches, g.r.fastGemmLaunches
 					lg := g.prefill(e, 0)
@@ -65,7 +67,7 @@ func TestKV3Tiled_forcedRouteEqualsAttnBatched_tiny(t *testing.T) {
 				got, gotKV, gotPS, _ := arm(true)
 				kv3NoNaN(t, name, want, wantKV)
 				if wantPS != 0 || gotPS == 0 {
-					t.Fatalf("%s: row-batched launch groups: %d unforced (want 0), %d forced (want some)", name, wantPS, gotPS)
+					t.Fatalf("%s: row-batched launch groups: %d in the reference arm (want 0), %d forced (want some)", name, wantPS, gotPS)
 				}
 				if gemm && n >= 512 && wantGemm == 0 {
 					t.Fatalf("%s: the tensor-core GEMM did not run: this arm is not the mixed class it names", name)
@@ -154,8 +156,8 @@ func TestKV3Tiled_pastBoundPromptRunsExact_tiny(t *testing.T) {
 		lg := g.prefill(e, 0)
 		return lg, g.snapshot(n), g.r.psLaunches - p0, g.r.fastGemmLaunches - m0
 	}
-	if _, _, ps, mma := pass(3900, true); ps != 0 || mma == 0 {
-		t.Fatalf("below the bound: %d row-batched groups (want 0), %d tensor-core launches (want some)", ps, mma)
+	if _, _, _, mma := pass(3900, true); mma == 0 {
+		t.Fatalf("below the bound: %d tensor-core launches (want some)", mma)
 	}
 	const n = 12400
 	want, wantKV, _, _ := pass(n, false)
@@ -419,6 +421,9 @@ func TestG46_gemma3GEMMFidelityLadder(t *testing.T) {
 	if !gemm0 {
 		t.Fatalf("the tensor-core GEMM is off at load: the default arm would not read it")
 	}
+	// G46 reads the tensor-core GEMM beside attn_batched, as registered: the folded kernels, which write attn_batched's bits
+	// (TestKV3Families_forcedRouteEqualsAttnBatched), are held to the bound for this rig.
+	g.r.psFold.boundOnly = true
 	checkpoint := make(map[int]bool, len(g46Depths))
 	for _, d := range g46Depths {
 		if splitKVRequired(d) {
