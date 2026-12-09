@@ -1,0 +1,28 @@
+=== RUN   TestMoEExpertMajorCUDA_residualIdenticalReal
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 329 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=false: 2100 rows, pass width 1024, 56 cache slots, 556861 hits, 115139 misses, load 14.877s, prefill 30.551s
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 329 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=true: 2100 rows, pass width 1024, 56 cache slots, 3203 hits, 14739 misses, load 13.692s, prefill 8.468s
+    moe_expert_major_residual_test.go:250: expert-major equals the per-row path on all 4300800 residual elements of 2100 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdenticalReal (72.27s)
+=== RUN   TestPrefillMoE_real26B
+decoder: gemma4-26b-int4.giw is not in memory: reading its 14.6 GB once before the load
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 8192
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: windowed KV: 576 more positions from free VRAM (225 MB of 4458 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 4.16 GiB free — capping to 39 (3.75 GiB)
+[moe-prefill] ~/models/gemma4-26b-int4.giw: layers=30 moe=30 (r.moe=true r.gemma4Moe=true cacheExperts=true)
+[moe-prefill] ~/models/gemma4-26b-int4.giw: 0/262144 logits differ (max |diff| 0)
+--- PASS: TestPrefillMoE_real26B (25.00s)
+PASS
+ledger: 7 device(s) released in this run
