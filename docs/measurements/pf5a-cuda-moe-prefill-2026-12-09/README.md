@@ -6,6 +6,9 @@
 it.** The rule is the repository's standing one (`CLAUDE.md`, "Measurement discipline"); the design below was fixed in
 `run-pairs.sh` before the run.
 
+The change merged as pull request 1679 (`e41b89472`) on 2026-12-09 while this gate was running. This record is its
+reading on Qwen3.6-35B-A3B, taken on that commit with the split harness beside it.
+
 **Answer.** On Qwen3.6-35B-A3B (int4 bundle, expert staging, `-ctx 32768`) on an RTX 2070 SUPER (8 GB), a cold
 2,048-token prefill goes from 12.39 s to 11.49 s (median of ten interleaved pairs, 1.077×, ten of ten faster) and a
 cold 16,384-token one from 152.7 s to 145.4 s. The residual of every row is the per-row path's, bit for bit. It is a
