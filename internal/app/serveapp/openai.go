@@ -313,9 +313,11 @@ func (s *server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if s.fastRoute(r, &req.Model) {
+	fast := s.fastRoute(r, &req.Model)
+	if fast {
 		req.ApplyFast()
 	}
+	r = routeKVReadOnly(r, fast)
 	req.Tools = dropUnrunnableTools(w, req.Tools)
 	if err := validateN(req.N); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
@@ -375,13 +377,14 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 		tm = lm.constrainedTemplate(ts)
 	}
 	system, turns := messagesToTurns(req.Messages)
-	ids, err := lm.promptForT(tm, system, turns)
+	ns := requestNamespace(r)
+	enc, err := lm.encodePromptIn(tm, system, turns, nil, nil, ns)
 	if err != nil {
 		writeServerErr(w, "encode: "+err.Error())
 		return
 	}
 	req.Sampling.ConfidenceOK = true // written back below
-	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, nil, ids)
+	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, nil, enc, nil, ns)
 	if err != nil {
 		writePrepareErr(w, err)
 		return
@@ -480,7 +483,8 @@ func (s *server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	s.fastRoute(r, &req.Model) // /v1/completions renders no template, so the alias has nothing to turn off there
+	fast := s.fastRoute(r, &req.Model) // /v1/completions renders no template, so the alias has nothing to turn off there
+	r = routeKVReadOnly(r, fast)
 	if err := validateN(req.N); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

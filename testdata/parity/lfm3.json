@@ -9,11 +9,11 @@
     "decoder/config/config_lfm2.go",
     "decoder/lfm3_test.go"
   ],
-  "deps_hash": "sha256:97c58bd4b4e057aba27f577db357c2132ab8573ea184b995fed214ba21120457",
+  "deps_hash": "sha256:5bfa7b1033f7a9fbb15e6e91a356dafed54f2786bf82d9d655af7bb6c6a5ff2c",
   "status": "experimental",
   "validated_at": "be40af4e3",
   "date": "2026-12-07",
-  "reference": "HF f32 (lfm3-tiny seeded fixture, LiquidAI/LFM3-1.7B modeling_lfm3.py, transformers 5.16.1)",
+  "reference": "refforward v0.24.0 f64, anchored to the float32 golden from LiquidAI/LFM3-1.7B modeling_lfm3.py (transformers 5.16.1) and compared in float64 with a run of that code (Lfm3ForCausalLM, tiny random)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

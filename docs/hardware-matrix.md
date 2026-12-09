@@ -12,41 +12,52 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Family | CPU | WebGPU | CUDA | Metal |
 |---|---|---|---|---|
 | Aion 1.0 Instruct | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Arcee AFM | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Command-R7B | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | DeepSeek-V3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| ERNIE 4.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | EXAONE 4.0 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Flint | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| GLM-4 Chat | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| GPT-2 | ✅ | CPU | CPU | ✅ resident |
+| GPT-2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Gemma | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma 2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Gemma 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma 4 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite 4.2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
+| Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Hunyuan-V1 Dense | ✅ | CPU | ✅ resident | ✅ resident |
+| Hunyuan-V1 MoE | ✅ | CPU | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Kimi K2 | ✅ | ✅ resident | ✅ resident | CPU |
+| Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM2.5 | ✅ | CPU | ✅ resident | ✅ resident |
 | LFM3 | ✅ | CPU | ✅ resident | ✅ resident |
 | Laguna | ✅ | CPU | CPU | CPU |
 | Ling 3.0 | ✅ | CPU | CPU | CPU |
 | Llama | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Llama 4 | ✅ | CPU | CPU | CPU |
+| Llama-NSA / MoBA | ✅ | CPU | CPU | CPU |
 | Mellum2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Ministral 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| OLMoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmicro | ✅ | CPU | ✅ resident | ✅ resident |
 | Olmo 2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Olmo Hybrid | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Phi-3 / Phi-4 | ✅ | CPU | CPU | CPU |
+| Qwen 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2 / Qwen2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen2.5-VL | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -59,9 +70,14 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3.5-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen4-MoE | ✅ | CPU | CPU | CPU |
+| Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Spark-X2.5 | ✅ | CPU | CPU | CPU |
+| Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
+| StableLM-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| StarCoder / GPTBigCode | ✅ | CPU | ✅ resident | ✅ resident |
+| StarCoder2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| dots.llm1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | gpt-oss | ✅ | ✅ resident | ✅ resident | ✅ resident |
 
 Resident acceleration above is CAPABILITY (does the backend implement the family's
@@ -110,31 +126,31 @@ admission runs.
 | Family | CPU on | Why |
 |---|---|---|
 | GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
-| GPT-2 | CUDA | the embedding stage: cuda does not implement learned position embeddings; layer 0: operation 6 (ffn): cuda has no GELU-tanh activation in its non-gated block |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
-| Granite-4.0-H | WebGPU | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Granite-4.0-H | CUDA | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): cuda does not implement a residual scale (0.22) |
-| Granite-4.0-H | Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset); layer 0: operation 2 (residual): metal does not implement a residual scale (0.22) |
+| Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
+| Hunyuan-V1 Dense | WebGPU | missing: `qk-norm-post-rope` |
+| Hunyuan-V1 MoE | WebGPU | missing: `qk-norm-post-rope` |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
-| Kimi K2 | Metal | router capacity: 384 experts, the kernel routes 256 |
 | LFM2.5 | WebGPU | missing: `short-conv` |
 | LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |
 | Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
-| Laguna | CUDA | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
-| Laguna | Metal | runner shape: local and global RoPE tables differ in length; layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
+| Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
+| Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
 | Ling 3.0 | CUDA | layer 0: operation 1 (kda): cuda has no step for it |
 | Ling 3.0 | Metal | layer 0: operation 1 (kda): metal has no step for it |
 | Llama 4 | WebGPU | runner shape: own forward, not bridged |
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
 | Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
+| Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
 | Olmicro | WebGPU | missing: `attn-output-gate-sigmoid` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Qwen4-MoE | WebGPU | missing: `qwen4` |
 | Qwen4-MoE | CUDA | layer 0: operation 0 (qwen4): cuda has no step for it |
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
-| Spark-X2.5 | CUDA, Metal | runner shape: local and global RoPE tables differ in length |
+| StarCoder / GPTBigCode | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
+| StarCoder2 | WebGPU | missing: `non-gated-gelu-tanh` |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

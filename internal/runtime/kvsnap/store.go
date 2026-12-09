@@ -50,6 +50,7 @@ type Store struct {
 	used   int64
 	tick   uint64
 	list   []*Entry
+	disk   *diskTier
 	st     resident.KVSnapshotStats
 }
 
@@ -196,7 +197,14 @@ func (s *Store) roomLocked(need int64) bool {
 		return false
 	}
 	for s.used+need > s.budget {
-		s.removeLocked(s.list[len(s.list)-1])
+		victim := s.list[len(s.list)-1]
+		if s.disk != nil {
+			if spilled, evicted := s.disk.spill(victim); spilled {
+				s.st.Spilled++
+				s.st.DiskEvicted += evicted
+			}
+		}
+		s.removeLocked(victim)
 	}
 	return true
 }
@@ -293,6 +301,9 @@ func (s *Store) ReleaseAll() {
 	for len(s.list) > 0 {
 		s.removeLocked(s.list[0])
 	}
+	if s.disk != nil {
+		s.disk.clear()
+	}
 }
 
 // Stats returns a copy of s's current snapshot statistics.
@@ -301,6 +312,11 @@ func (s *Store) Stats() resident.KVSnapshotStats {
 	defer s.mu.Unlock()
 	out := s.st
 	out.Budget, out.Used, out.Held = s.budget, s.used, len(s.list)
+	if s.disk != nil {
+		out.DiskBudget = s.disk.budget
+		out.DiskUsed = s.disk.used
+		out.DiskHeld = len(s.disk.entries)
+	}
 	out.Declined = make(map[string]int, len(s.st.Declined))
 	maps.Copy(out.Declined, s.st.Declined)
 	for _, x := range s.list {
@@ -316,6 +332,13 @@ func (s *Store) Stats() resident.KVSnapshotStats {
 
 // SelectRestore picks the best servable snapshot in s for prompt that beats currentReuse, recording decline counters when candidates fail window, class, or tail rules.
 func (s *Store) SelectRestore(root kvmgr.Root, prompt []int, currentReuse, minTail int, cm kvmgr.ClassMap, recurrent bool) (*Entry, int) {
+	if e, q := s.selectFromRAM(root, prompt, currentReuse, minTail, cm, recurrent); e != nil {
+		return e, q
+	}
+	return s.promoteFromDisk(root, prompt, currentReuse, minTail, cm, recurrent)
+}
+
+func (s *Store) selectFromRAM(root kvmgr.Root, prompt []int, currentReuse, minTail int, cm kvmgr.ClassMap, recurrent bool) (*Entry, int) {
 	cands := s.Candidates(root, prompt)
 	if len(cands) == 0 {
 		return nil, 0
@@ -358,6 +381,53 @@ func (s *Store) SelectRestore(root kvmgr.Root, prompt []int, currentReuse, minTa
 		s.Decline("class")
 	}
 	return nil, 0
+}
+
+func (s *Store) promoteFromDisk(root kvmgr.Root, prompt []int, currentReuse, minTail int, cm kvmgr.ClassMap, recurrent bool) (*Entry, int) {
+	s.mu.Lock()
+	if s.disk == nil {
+		s.mu.Unlock()
+		return nil, 0
+	}
+	codec := s.disk.codec
+	de, cq := s.disk.selectAndDetach(root, prompt, currentReuse, minTail, cm, recurrent)
+	s.mu.Unlock()
+	if de == nil {
+		return nil, 0
+	}
+
+	snap, err := readSpilledSnapshot(de.path, codec)
+	if err != nil {
+		s.DeclineDetail("disk", err.Error())
+		return nil, 0
+	}
+	if !snap.Serves(cq) {
+		snap.Release()
+		return nil, 0
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.roomLocked(snap.Bytes()) {
+		snap.Release()
+		s.st.Declined["disk_fit"]++
+		return nil, 0
+	}
+	s.tick++
+	e := &Entry{
+		Root:     de.root,
+		IDs:      de.ids,
+		Classes:  de.classes,
+		Handle:   snap,
+		Preamble: de.preamble,
+		restores: de.restores,
+		last:     s.tick,
+		created:  de.created,
+	}
+	s.list = append([]*Entry{e}, s.list...)
+	s.used += snap.Bytes()
+	s.st.DiskPromoted++
+	return e, cq
 }
 
 // CheckAdmission decides whether taking a snapshot of prompt[:b] under root is admitted, returning any shorter snapshot to replace and false when already covered ("held").

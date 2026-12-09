@@ -155,6 +155,8 @@ type ServeLoad struct {
 	KVShareOff    bool   // no request takes KV rows another conversation computed
 	KVHostBytes   int64  // the prefix-snapshot budget; 0 = off
 	KVDemote      bool   // keep a released conversation's rows under that budget
+	KVDiskBytes   int64  // local SSD spillover budget for evicted host prefix snapshots; 0 = off
+	KVDiskDir     string // directory for spilled KV snapshots; "" = os.TempDir()/goinfer-kvsnap
 	CPUBatch      int    // --cpu-batch: decoder.CPUBatchAuto, CPUBatchOn or CPUBatchOff
 }
 
@@ -220,6 +222,8 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		o.KVShareOff = sv.KVShareOff
 		o.KVHostBytes = sv.KVHostBytes
 		o.KVDemote = sv.KVDemote
+		o.KVDiskBytes = sv.KVDiskBytes
+		o.KVDiskDir = sv.KVDiskDir
 		o.CPUBatchDecode = sv.CPUBatch
 	}
 	return o

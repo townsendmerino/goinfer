@@ -11,11 +11,11 @@
     "internal/runtime/families/arch_olmicro.go",
     "decoder/config/config_olmohybrid.go"
   ],
-  "deps_hash": "sha256:1bcf41eac60c7e32c14c4bad43cb5098f15386fe1496e13dca4aeeaf7e4a1bdc",
+  "deps_hash": "sha256:c50d3399a3a8e19e27cef88cd161de6b181c54694b46ec2adb7bb59a020fa1b7",
   "status": "experimental",
   "validated_at": "be40af4e3",
   "date": "2026-12-07",
-  "reference": "transformers 5.16.1 float32 (allenai/olmicro-275m-base modeling_olmicro.py, tiny random)",
+  "reference": "refforward v0.24.0 f64, anchored to the float32 golden from allenai/olmicro-275m-base modeling_olmicro.py (transformers 5.16.1) and compared in float64 with a run of that code (OlmicroForCausalLM, tiny random)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

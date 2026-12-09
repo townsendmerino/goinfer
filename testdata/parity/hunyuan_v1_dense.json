@@ -1,0 +1,24 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/wave7_dense_test.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go",
+    "internal/runtime/families/arch_wave7_dense.go"
+  ],
+  "deps_hash": "sha256:a26df944acd5709e9ff5cfb7ca3fb9de522a295e63a7be249be7aa2373351948",
+  "status": "experimental",
+  "validated_at": "f5e6ad813",
+  "date": "2026-12-08",
+  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HunYuanDenseV1ForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

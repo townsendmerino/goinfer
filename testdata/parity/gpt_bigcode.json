@@ -1,0 +1,25 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/ollama_text_sweep_test.go",
+    "internal/runtime/families/arch_gpt2.go",
+    "internal/runtime/families/arch_ollama_text_sweep.go",
+    "internal/runtime/wbuild/weights_ollama_sweep.go"
+  ],
+  "deps_hash": "sha256:295945840c1f503279c5cd21461058dee6f2e93ba070b1481d0573630aa0e130",
+  "status": "experimental",
+  "validated_at": "64801ef35",
+  "date": "2026-12-07",
+  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (GPTBigCodeForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -385,4 +386,177 @@ func TestKSD1_speed(t *testing.T) {
 	}
 	slices.Sort(ratios)
 	fmt.Fprintf(os.Stderr, "[D1-G3] median new/old %.4f\n", ratios[1])
+}
+
+// pf9E2BGIW is the Gemma 4 E2B int4 Metal sidecar the PF9 timed tests load (GOINFER_PF9_E2B_GIW).
+func pf9E2BGIW() string {
+	if p := os.Getenv("GOINFER_PF9_E2B_GIW"); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "models", "gemma4-e2b.int4.metal.giw")
+}
+
+// TestPF9_PriceAttention prices the attention share of one PrefillLast pass and records which attention kernels it
+// dispatched (prefillAttnRanForTest) and the pass chunk width (PrefillBlockRows). Full pass against the same pass with the
+// attention dispatch skipped, A B B A over 5 pairs after a warm pair; share = 1 - skip/full. A timed run: hold the timing lock.
+//
+//	GOINFER_PF9_PRICE=1 go run ./cmd/repotool timing-lock run --wait 600 --label pf9-price -- go test -tags goinfer_testhooks -run TestPF9_PriceAttention -v ./backend/metal/
+func TestPF9_PriceAttention(t *testing.T) {
+	if os.Getenv("GOINFER_PF9_PRICE") != "1" {
+		t.Skip("set GOINFER_PF9_PRICE=1 (timed run under the timing lock)")
+	}
+	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
+		t.Fatal("must hold timing lock")
+	}
+	home, _ := os.UserHomeDir()
+	models := []struct {
+		label, path string
+		ctx         int
+		ks          []int
+	}{
+		{"Gemma-4-E2B", pf9E2BGIW(), 2560, []int{512, 2048}},
+		{"Olmo-2-1B", filepath.Join(home, "models", "olmo-2-0425-1b-instruct.int4.metal.v19.giw"), 4096, []int{512, 3900}},
+	}
+	if only := os.Getenv("GOINFER_PF9_PRICE_ONLY"); only != "" {
+		models = slices.DeleteFunc(models, func(m struct {
+			label, path string
+			ctx         int
+			ks          []int
+		}) bool {
+			return m.label != only
+		})
+	}
+	for _, mc := range models {
+		m, err := decoder.Load(mc.path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: mc.ctx})
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoder.SetKnobEnvForTest(t, m, "GOINFER_METAL_FAST_PREFILL_FLOOR", "0")
+		a := m.ResidentForwardForTest().(*metalResident)
+		fmt.Fprintf(os.Stderr, "[PF9-PRICE] %s: PrefillBlockRows=%d ensure\n", mc.label, a.PrefillBlockRows())
+		for _, K := range mc.ks {
+			embs := make([][]float32, K)
+			for i := range embs {
+				embs[i] = m.EmbedResidentForTest(100 + (i*131+7)%(a.r.V-200))
+			}
+			run := func(skip bool) float64 {
+				prefillAttnSkipForTest = skip
+				defer func() { prefillAttnSkipForTest = false }()
+				a.Reset()
+				t0 := time.Now()
+				if _, err := a.PrefillLast(context.Background(), embs, 0); err != nil {
+					t.Fatal(err)
+				}
+				return float64(time.Since(t0).Microseconds()) / 1e3
+			}
+			prefillAttnRanForTest = map[string]int{}
+			run(false)
+			ran := maps.Clone(prefillAttnRanForTest)
+			prefillAttnRanForTest = nil
+			run(true)
+			var fulls, skips []float64
+			for i := range 5 {
+				var f, s float64
+				if i%2 == 0 {
+					f, s = run(false), run(true)
+				} else {
+					s, f = run(true), run(false)
+				}
+				fulls, skips = append(fulls, f), append(skips, s)
+			}
+			slices.Sort(fulls)
+			slices.Sort(skips)
+			f, s := fulls[2], skips[2]
+			fmt.Fprintf(os.Stderr, "[PF9-PRICE] %s K=%d: full=%.1f ms, no-attn=%.1f ms, attention=%.1f ms (%.1f%%), kernels=%v\n",
+				mc.label, K, f, s, f-s, 100*(1-s/f), ran)
+		}
+		m.Close()
+	}
+}
+
+// TestPF9_GemmABBA is PF9's in-process A/B: the production pass with the row-major GEMM pair (gemm_w4f16_store_rm,
+// gemm_w4f16_swiglu_rm) against the same pass with the block-staged pair they replaced (prefillState.pGemmStoreBlk and
+// pGemmSwigluBlk swapped in), 10 pairs in alternating A B / B A order after a warm pair. The logits must be bit-identical and the
+// row-sized scratch the pass allocates (prefillScratchSeen) must not be higher. A timed run: hold the timing lock.
+func TestPF9_GemmABBA(t *testing.T) {
+	if os.Getenv("GOINFER_PF9_ABBA") != "1" {
+		t.Skip("set GOINFER_PF9_ABBA=1 (timed run under the timing lock)")
+	}
+	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
+		t.Fatal("must hold timing lock")
+	}
+	home, _ := os.UserHomeDir()
+	for _, mc := range []struct {
+		label, path string
+		ctx         int
+		ks          []int
+	}{
+		{"Olmo-2-1B", filepath.Join(home, "models", "olmo-2-0425-1b-instruct.int4.metal.v19.giw"), 4096, []int{512, 3900}},
+		{"Gemma-4-E2B", pf9E2BGIW(), 2560, []int{512}},
+	} {
+		m, err := decoder.Load(mc.path, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: mc.ctx})
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoder.SetKnobEnvForTest(t, m, "GOINFER_METAL_FAST_PREFILL_FLOOR", "0")
+		a := m.ResidentForwardForTest().(*metalResident)
+		r := a.r
+		r.ensurePrefill()
+		rm := [2]Pipeline{r.pf.pGemmStore, r.pf.pGemmSwiglu}
+		blk := [2]Pipeline{r.pf.pGemmStoreBlk, r.pf.pGemmSwigluBlk}
+		for _, K := range mc.ks {
+			embs := make([][]float32, K)
+			for i := range embs {
+				embs[i] = m.EmbedResidentForTest(100 + (i*131+7)%(r.V-200))
+			}
+			run := func(newGemm bool) (float64, []float32, int64) {
+				sel := blk
+				if newGemm {
+					sel = rm
+				}
+				r.pf.pGemmStore, r.pf.pGemmSwiglu = sel[0], sel[1]
+				a.Reset()
+				s0 := prefillScratchSeen.Load()
+				t0 := time.Now()
+				lg, err := a.PrefillLast(context.Background(), embs, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ms := float64(time.Since(t0).Microseconds()) / 1e3
+				return ms, slices.Clone(lg), prefillScratchSeen.Load() - s0
+			}
+			run(false)
+			run(true)
+			wins := 0
+			var sumB, sumN float64
+			var scrB, scrN int64
+			for i := range 10 {
+				var b, n float64
+				var lb, ln []float32
+				if i%2 == 0 {
+					b, lb, scrB = run(false)
+					n, ln, scrN = run(true)
+				} else {
+					n, ln, scrN = run(true)
+					b, lb, scrB = run(false)
+				}
+				if !slices.Equal(lb, ln) {
+					t.Fatalf("%s K=%d pair %d: logits not bit-identical", mc.label, K, i)
+				}
+				if n < b {
+					wins++
+				}
+				sumB, sumN = sumB+b, sumN+n
+				fmt.Fprintf(os.Stderr, "[PF9-ABBA] %s K=%d pair %d: block=%.1f ms rm=%.1f ms\n", mc.label, K, i, b, n)
+			}
+			fmt.Fprintf(os.Stderr, "[PF9-ABBA] %s K=%d: rm faster in %d/10 pairs, mean block=%.1f rm=%.1f ms (%.3fx), scratch block=%d rm=%d bytes, logits bit-identical\n",
+				mc.label, K, wins, sumB/10, sumN/10, sumB/sumN, scrB, scrN)
+			if scrN > scrB {
+				t.Errorf("%s K=%d: scratch rose %d -> %d", mc.label, K, scrB, scrN)
+			}
+		}
+		r.pf.pGemmStore, r.pf.pGemmSwiglu = rm[0], rm[1]
+		m.Close()
+	}
 }

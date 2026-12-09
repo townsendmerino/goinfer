@@ -22,6 +22,8 @@ func (cfg config) bannerConfig() banner.Config {
 		KVHostBytes:    cfg.kvHostBytes,
 		KVHostBytesHow: cfg.kvHostBytesHow,
 		KVDemote:       cfg.kvDemote,
+		KVDiskBytes:    cfg.kvDiskBytes,
+		KVDiskDir:      cfg.kvDiskDir,
 		MaxConcurrent:  cfg.maxConcurrent,
 		PrefillChunk:   cfg.prefillChunk,
 		CPUBatch:       cfg.cpuBatch,

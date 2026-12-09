@@ -64,6 +64,8 @@ func (m *Model) resHost() *residency.Host {
 		AllowanceOverride: kvAllowanceOverride,
 		InPlaceCapOff:     kvInPlaceCapOff,
 		KVHostBytesOpt:    m.opts.KVHostBytes,
+		KVDiskBytesOpt:    m.opts.KVDiskBytes,
+		KVDiskDirOpt:      m.opts.KVDiskDir,
 		PrefillTailMin:    m.prefillTailMinRows(),
 		Stderr:            stderrKV,
 		SnapMinPrompt:     kvSnapMinPrompt,

@@ -45,7 +45,7 @@ type stBuild struct {
 // the per-tensor dequant/re-quant is the cost.
 // loadLayer loads layer i's tensors into w.Layers[i].
 func (b *stBuild) loadLayer(i int) error {
-	cfg, arch, s, st, quant, needCanonical, skipRow4, sink, hd, headDim, qDim, kvDim, w, have, tn, fusedExperts, switchMLPExperts, loadMatQ, loadProj, loadF32Merged, loadMatMerged, optNorm := b.cfg, b.arch, b.s, b.st, b.quant, b.needCanonical, b.skipRow4, b.sink, b.hd, b.headDim, b.qDim, b.kvDim, b.w, b.have, b.tn, b.fusedExperts, b.switchMLPExperts, b.loadMatQ, b.loadProj, b.loadF32Merged, b.loadMatMerged, b.optNorm
+	cfg, arch, s, st, quant, needCanonical, skipRow4, sink, hd, headDim, qDim, kvDim, w, have, tn, fusedExperts, switchMLPExperts, loadMatQ, loadProj, loadF32Merged, loadMatMerged := b.cfg, b.arch, b.s, b.st, b.quant, b.needCanonical, b.skipRow4, b.sink, b.hd, b.headDim, b.qDim, b.kvDim, b.w, b.have, b.tn, b.fusedExperts, b.switchMLPExperts, b.loadMatQ, b.loadProj, b.loadF32Merged, b.loadMatMerged
 	l := &w.Layers[i]
 	var err error
 	// qwen3_5_moe: per-layer kind decides the attention tensor set (Gated
@@ -146,20 +146,8 @@ func (b *stBuild) loadLayer(i int) error {
 		// than a silently mis-shaped gate. See applyGateRow for why the checkpoint,
 		// not config.gating, is authoritative here.
 		if s.GProj != "" {
-			perHead, perElem := arch.HeadsAt(i), lqDim
-			rows := perHead
-			if arch.Laguna != nil && !arch.Laguna.GatePerHead {
-				rows = perElem
-			}
-			if l.GProj, err = loadProj(tn(i, s.GProj), rows, hd, false); err != nil {
-				if rows == perHead {
-					rows = perElem
-				} else {
-					rows = perHead
-				}
-				if l.GProj, err = loadProj(tn(i, s.GProj), rows, hd, false); err != nil {
-					return fmt.Errorf("decoder(laguna): layer %d g_proj is neither per-head [%d,%d] nor per-element [%d,%d]: %w", i, perHead, hd, perElem, hd, err)
-				}
+			if l.GProj, err = b.loadGProj(i, lqDim); err != nil {
+				return err
 			}
 		}
 		// Projection bias (Qwen2 q/k/v; o_proj stays biasless). Gated on QKVBias so
@@ -205,25 +193,7 @@ func (b *stBuild) loadLayer(i int) error {
 			}
 		}
 	}
-	// Block norms — Pre2 has only Pre*; Sandwich4 adds Post*. A hybrid whose norm
-	// tensor NAMES (not just placement) differ between linear and full-attention
-	// layers — Olmo Hybrid — uses the *Linear suffixes on isLinearLayer(i)
-	// layers instead (see their own comment on tensorSchema).
-	preAttn, postAttn, preMLP, postMLP := s.PreAttnNorm, s.PostAttnNorm, s.PreMLPNorm, s.PostMLPNorm
-	hasLinearNormOverride := s.PreAttnNormLinear != "" || s.PostAttnNormLinear != "" || s.PreMLPNormLinear != "" || s.PostMLPNormLinear != ""
-	if hasLinearNormOverride && arch.IsLinearLayer(i) {
-		preAttn, postAttn, preMLP, postMLP = s.PreAttnNormLinear, s.PostAttnNormLinear, s.PreMLPNormLinear, s.PostMLPNormLinear
-	}
-	if l.PreAttnNorm, err = optNorm(i, preAttn); err != nil {
-		return err
-	}
-	if l.PostAttnNorm, err = optNorm(i, postAttn); err != nil {
-		return err
-	}
-	if l.PreMLPNorm, err = optNorm(i, preMLP); err != nil {
-		return err
-	}
-	if l.PostMLPNorm, err = optNorm(i, postMLP); err != nil {
+	if err = b.loadBlockNorms(i, l); err != nil {
 		return err
 	}
 	// Gemma 4 FFN: the dense gated MLP is always present (the parallel dense
@@ -339,9 +309,11 @@ func (b *stBuild) loadLayer(i int) error {
 		}
 		return nil
 	}
-	// Gated MLP (GeGLU / SwiGLU — same weights, activation differs).
-	if l.GateProj, err = loadProj(tn(i, s.GateProj), cfg.IntermediateDim, hd, true); err != nil {
-		return err
+	// Dense MLP (gated GeGLU/SwiGLU, or non-gated ReLU²/GELU when arch.NonGatedMLP is set).
+	if !arch.NonGatedMLP {
+		if l.GateProj, err = loadProj(tn(i, s.GateProj), cfg.IntermediateDim, hd, true); err != nil {
+			return err
+		}
 	}
 	if l.UpProj, err = loadProj(tn(i, s.UpProj), cfg.IntermediateDim, hd, true); err != nil {
 		return err
@@ -423,4 +395,75 @@ func (b *stBuild) finish() (*darch.Weights, error) {
 		}
 	}
 	return finishLayers(w, arch, loadLayer, sink, id, b.abort)
+}
+
+func (b *stBuild) loadGProj(i, lqDim int) (linalg.WeightMat, error) {
+	name := b.tn(i, b.s.GProj)
+	if b.arch.NSA != nil {
+		rows := b.arch.HeadsAt(i) * 3
+		m, err := b.loadProj(name, rows, b.hd, false)
+		if err != nil {
+			return linalg.WeightMat{}, fmt.Errorf("decoder(llama-nsa): layer %d g_proj [%d,%d]: %w", i, rows, b.hd, err)
+		}
+		return m, nil
+	}
+	perHead, perElem := b.arch.HeadsAt(i), lqDim
+	rows := perHead
+	if b.arch.Laguna != nil && !b.arch.Laguna.GatePerHead {
+		rows = perElem
+	}
+	m, err := b.loadProj(name, rows, b.hd, false)
+	if err == nil {
+		return m, nil
+	}
+	if rows == perHead {
+		rows = perElem
+	} else {
+		rows = perHead
+	}
+	m, err = b.loadProj(name, rows, b.hd, false)
+	if err != nil {
+		return linalg.WeightMat{}, fmt.Errorf("decoder(laguna): layer %d g_proj is neither per-head [%d,%d] nor per-element [%d,%d]: %w", i, perHead, b.hd, perElem, b.hd, err)
+	}
+	return m, nil
+}
+
+// loadBlockNorms loads layer i's pre/post attention and MLP norm weights (and LayerNorm biases when present).
+// Parameter-free LayerNorm families (olmo) synthesize unit weights.
+func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
+	s, arch, hd := b.s, b.arch, b.hd
+	preAttn, postAttn, preMLP, postMLP := s.PreAttnNorm, s.PostAttnNorm, s.PreMLPNorm, s.PostMLPNorm
+	hasLinearNormOverride := s.PreAttnNormLinear != "" || s.PostAttnNormLinear != "" || s.PreMLPNormLinear != "" || s.PostMLPNormLinear != ""
+	if hasLinearNormOverride && arch.IsLinearLayer(i) {
+		preAttn, postAttn, preMLP, postMLP = s.PreAttnNormLinear, s.PostAttnNormLinear, s.PreMLPNormLinear, s.PostMLPNormLinear
+	}
+	if arch.Name == "olmo" {
+		l.PreAttnNorm, l.PreMLPNorm = make([]float32, hd), make([]float32, hd)
+		for j := range hd {
+			l.PreAttnNorm[j], l.PreMLPNorm[j] = 1, 1
+		}
+		return nil
+	}
+	var err error
+	if l.PreAttnNorm, err = b.optNorm(i, preAttn); err != nil {
+		return err
+	}
+	if l.PostAttnNorm, err = b.optNorm(i, postAttn); err != nil {
+		return err
+	}
+	if l.PreMLPNorm, err = b.optNorm(i, preMLP); err != nil {
+		return err
+	}
+	if l.PostMLPNorm, err = b.optNorm(i, postMLP); err != nil {
+		return err
+	}
+	if arch.Name == "stablelm" {
+		if l.PreAttnNormBias, err = b.st.TensorF32(b.tn(i, "input_layernorm.bias"), hd); err != nil {
+			return err
+		}
+		if l.PreMLPNormBias, err = b.st.TensorF32(b.tn(i, "post_attention_layernorm.bias"), hd); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -1,0 +1,10 @@
+RSSDIAG start 2026-12-09 07:11:04 PST
+DIAG thp base 1: peak RSS 906.5 MiB (anon 891.6, file 14.9, huge pages 822.0) threads 15 | heap sys 1009.6 MB  sys 1020.8 MB | last scav 0 KiB work (bg), 2784 KiB work (eager), 294000 KiB now, 100% util (forced) | scav lines 33
+DIAG thp final 1: peak RSS 949.3 MiB (anon 933.9, file 15.4, huge pages 858.0) threads 17 | heap sys 945.8 MB  sys 956.6 MB | last scav 0 KiB work (bg), 2408 KiB work (eager), 261040 KiB now, 99% util (forced) | scav lines 27
+DIAG thp base 2: peak RSS 910.1 MiB (anon 894.9, file 15.2, huge pages 820.0) threads 15 | heap sys 1009.9 MB  sys 1020.6 MB | last scav 0 KiB work (bg), 1816 KiB work (eager), 293424 KiB now, 99% util (forced) | scav lines 33
+DIAG thp final 2: peak RSS 948.9 MiB (anon 933.7, file 15.2, huge pages 856.0) threads 14 | heap sys 942.0 MB  sys 952.8 MB | last scav 0 KiB work (bg), 99056 KiB work (eager), 257264 KiB now, 99% util (forced) | scav lines 27
+DIAG nothp base 1: peak RSS 910.0 MiB (anon 895.0, file 15.0, huge pages 0.0) threads 15 | heap sys 1018.0 MB  sys 1028.8 MB | last scav 0 KiB work (bg), 1872 KiB work (eager), 302160 KiB now, 99% util (forced) | scav lines 33
+DIAG nothp final 1: peak RSS 901.5 MiB (anon 886.2, file 15.3, huge pages 0.0) threads 15 | heap sys 942.1 MB  sys 952.3 MB | last scav 0 KiB work (bg), 864 KiB work (eager), 257696 KiB now, 100% util (forced) | scav lines 28
+DIAG nothp base 2: peak RSS 911.0 MiB (anon 895.9, file 15.1, huge pages 0.0) threads 16 | heap sys 1006.0 MB  sys 1016.9 MB | last scav 0 KiB work (bg), 1712 KiB work (eager), 289552 KiB now, 100% util (forced) | scav lines 32
+DIAG nothp final 2: peak RSS 898.6 MiB (anon 883.3, file 15.3, huge pages 0.0) threads 16 | heap sys 945.9 MB  sys 956.8 MB | last scav 0 KiB work (bg), 760 KiB work (eager), 261448 KiB now, 99% util (forced) | scav lines 29
+RSSDIAG end 07:14:00 PST

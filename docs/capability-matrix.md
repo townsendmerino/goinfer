@@ -56,15 +56,21 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Aion 1.0 Instruct** — Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only
 
+> **Arcee AFM** — Arcee AFM (4.5B): RMSNorm, GQA, NeoX RoPE, non-gated ReLU² MLP
+
 > **Command-R** — Cohere Command-R / Aya (bias-free LayerNorm + parallel attn/MLP block + logit-scale + GPT-J RoPE)
 
 > **Command-R7B** — Cohere2 Command-R7B / Command-A (cohere1 stack + interleaved sliding-window + NoPE on the global layers, no QK-norm)
+
+> **ERNIE 4.5** — Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP
 
 > **EXAONE 4.0** — LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid
 
 > **Flint** — Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert
 
 > **GLM-4** — Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE
+
+> **GLM-4 Chat** — THUDM GLM-4-9B-Chat: Pre2 RMSNorm, GQA with QKV biases, 50% partial pairwise RoPE, fused gate_up SwiGLU
 
 > **GLM-4.5/4.6** — Zhipu GLM-4.5/4.6 DeepSeek-style MoE (sigmoid routing + dense prefix)
 
@@ -82,6 +88,12 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Granite 4.2** — IBM Granite 4.2 dense (3B/8B/30B): llama skeleton + Granite's scalar multipliers
 
+> **Helium 1** — Kyutai Helium-1 (2B): RMSNorm (1e-8), GQA, pairwise RoPE, SwiGLU MLP
+
+> **Hunyuan-V1 Dense** — Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP
+
+> **Hunyuan-V1 MoE** — Tencent Hunyuan-A13B MoE: RMSNorm, GQA, post-RoPE per-head QK-norm, top-k SwiGLU MoE + ungated shared MLP
+
 > **Inkling 2 Mini** — thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal
 
 > **InternLM2** — InternLM2 dense — llama math, renamed tensors + grouped fused wqkv
@@ -96,6 +108,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Llama 4** — Meta Llama 4 (Scout/Maverick) text decoder: iRoPE (RoPE/NoPE interleave) + L2 QK-norm + attn-temp + dense/MoE interleave (top-1 sigmoid + shared)
 
+> **Llama-NSA / MoBA** — Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate
+
 > **Mellum2** — JetBrains Mellum2 code model (MoE + sliding/full interleave + YaRN)
 
 > **Ministral 3** — Ministral 3 (3B/8B/14B): Mistral GQA + YaRN + Llama4-style attention-temperature tuning, no sliding window
@@ -104,11 +118,17 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Mixtral** — Mistral + sparse MoE FFN (router + top-k experts)
 
+> **OLMo 1** — Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP
+
+> **OLMoE** — Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE
+
 > **Olmo 2** — Ai2 Olmo 2 (1B/7B/13B/32B): post-only RMSNorm, whole-vector QK-norm, full attention with standard RoPE
 
 > **Olmo 3** — Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only
 
 > **Phi-3 / Phi-4** — Microsoft Phi-3/Phi-4 dense (fused qkv/gate-up, partial rotary)
+
+> **Qwen 1** — Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)
 
 > **Qwen2 / Qwen2.5** — Alibaba Qwen2/2.5 dense (q/k/v bias)
 
@@ -126,22 +146,35 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Qwen3-VL MoE** — Qwen3-VL-30B-A3B: qwen3_moe (QK-norm, 128 experts top 8, no shared expert) + interleaved m-RoPE; the Qwen3-VL vision tower with DeepStack
 
+> **Seed-OSS** — ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP
+
 > **SmolLM3** — HuggingFaceTB SmolLM3-3B: llama dense + per-layer NoPE on every 4th layer, tied embeddings
 
 > **Spark-X2.5** — XHToken Spark-X2.5 (1.7B/4B): fused QKV, sigmoid head-wise attention output gate, 1:3 sliding:full interleave with layer-dependent partial RoPE, gated exact-GELU MLP
 
+> **StableLM-2** — Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP
+
+> **StarCoder / GPTBigCode** — BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP
+
+> **StarCoder2** — BigCode StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP
+
 > **Voxtral** — Mistral Voxtral Mini 3B: a Llama decoder (tensors under language_model.*, head_dim 128) fed by a Whisper-style audio tower, four-frame stacking and a two-linear projector
+
+> **dots.llm1** — RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm, GQA, per-head QK-norm, dense prefix, sigmoid/bias/group MoE + ungated shared expert
 
 > **gpt-oss** — OpenAI gpt-oss 20b/120b sparse MoE: per-head attention sinks + clamped interleaved-SwiGLU + alternating sliding/full + YaRN (MXFP4 experts; GPU-resident on BOTH Metal and CUDA since 2026-08-31 — the CUDA half validated on the real 20B, resident on an 8 GB card via --moe-cache-experts)
 
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Aion 1.0 Instruct | `aion_instruct` | dense | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Arcee AFM | `arcee` | dense | none | no | full | RMSNorm, pre-norm | ReLU² (non-gated) | no | safetensors, GGUF | text | yes | full-oracle 100.0%/0.99915 |
 | Command-R | `cohere` | dense | none | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Command-R7B | `cohere2` | dense | interleave | no | full | LayerNorm, parallel | SwiGLU | yes | safetensors | text | yes | full-oracle 100.0%/1.00000 |
-| EXAONE 4.0 | `exaone4` | dense | interleave | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| ERNIE 4.5 | `ernie4_5` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
+| EXAONE 4.0 | `exaone4` | dense | interleave | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Flint | `flint` | sparse +shared | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
-| GLM-4 | `glm4` | dense | none | no | partial | RMSNorm, sandwich | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| GLM-4 | `glm4` | dense | none | no | partial | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/0.99956 |
+| GLM-4 Chat | `glm` | dense | none | no | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | GLM-4.5/4.6 | `glm4_moe` | sparse +shared | none | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | GLM-OCR | `glm_ocr`, `glm_ocr_text` | dense | none | no | m-RoPE | RMSNorm, sandwich | SwiGLU | no | safetensors | text (+ vision tower, CPU) | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | GPT-2 | `gpt2` | dense | none | no | learned/none | LayerNorm, pre-norm | GELU-tanh (non-gated) | yes | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
@@ -150,6 +183,9 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Gemma 3 | `gemma3`, `gemma3_text` | dense | interleave | yes | dual-base | RMSNorm, sandwich | GeGLU | yes | safetensors, GGUF | text (+ vision via VL text_config) | yes | full-oracle 100.0%/0.99972 |
 | Gemma 4 | `gemma4`, `gemma4_text`, `gemma4_unified_text` | dense ‖ sparse, no-shared | interleave | yes | dual-base | RMSNorm, sandwich | GeGLU | yes | safetensors, GGUF | text (+ vision tower) | yes | full-oracle 100.0%/0.98972 |
 | Granite 4.2 | `granite` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
+| Helium 1 | `helium` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Hunyuan-V1 Dense | `hunyuan_v1_dense` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Hunyuan-V1 MoE | `hunyuan_v1_moe` | sparse +shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Inkling 2 Mini | `inkling2_loop` | sparse, no-shared | interleave | no | none | RMSNorm, pre-norm | SITU (gated) | no | GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | InternLM2 | `internlm2` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | LFM2.5 | `lfm2`, `lfm2_vl` | dense | none | yes | full | RMSNorm, pre-norm | SwiGLU | yes | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
@@ -157,13 +193,17 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Laguna | `laguna` | sparse +shared | interleave | yes | partial | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | real-oracle 100.0%/0.99390 |
 | Llama | `internlm3`, `llama` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF, GPTQ, AWQ | text | yes | full-oracle 100.0%/1.00000 |
 | Llama 4 | `llama4_text` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | experimental: tiny-oracle 100.0%/1.00000 +coherent |
+| Llama-NSA / MoBA | `llama-nsa`, `llama_nsa` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | experimental: tiny-oracle 100.0%/1.00000 |
 | Mellum2 | `mellum` | sparse, no-shared | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99969 |
 | Ministral 3 | `ministral3`, `mistral3` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
 | Mistral | `mistral` | dense | all-layer | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Mixtral | `mixtral` | sparse, no-shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
-| Olmo 2 | `olmo2` | dense | none | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| OLMo 1 | `olmo` | dense | none | no | full | LayerNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
+| OLMoE | `olmoe` | sparse, no-shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Olmo 2 | `olmo2` | dense | none | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Olmo 3 | `olmo3` | dense | interleave | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
 | Phi-3 / Phi-4 | `phi3` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
+| Qwen 1 | `qwen` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Qwen2 / Qwen2.5 | `qwen2` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Qwen2-MoE | `qwen2_moe` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99953 |
 | Qwen2.5-VL | `qwen2_5_vl` | dense | none | no | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
@@ -172,18 +212,26 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Qwen3-MoE | `qwen3_moe` | sparse, no-shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99910 |
 | Qwen3-VL | `qwen3_vl` | dense | none | yes | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
 | Qwen3-VL MoE | `qwen3_vl_moe` | sparse, no-shared | none | yes | m-RoPE | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Seed-OSS | `seed_oss` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | SmolLM3 | `smollm3` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
-| Spark-X2.5 | `spark2_5` | dense | interleave | no | partial | RMSNorm, pre-norm | GELU (gated) | no | safetensors | text | no | full-oracle 100.0%/1.00000 |
+| Spark-X2.5 | `spark2_5` | dense | interleave | no | partial | RMSNorm, pre-norm | GELU (gated) | no | safetensors | text | yes | full-oracle 100.0%/1.00000 |
+| StableLM-2 | `stablelm` | dense | none | no | partial | LayerNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
+| StarCoder / GPTBigCode | `gpt_bigcode` | dense | none | no | learned/none | LayerNorm, pre-norm | GELU-tanh (non-gated) | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| StarCoder2 | `starcoder2` | dense | none | no | full | LayerNorm, pre-norm | GELU-tanh (non-gated) | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Voxtral | `voxtral` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ audio encoder) | yes | full-oracle 100.0%/1.00000 |
+| dots.llm1 | `dots1` | sparse +shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | gpt-oss | `gpt_oss` | sparse, no-shared | interleave | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99848 |
 
 ## state-space hybrid (Mamba-2)
 
 > **Granite-4.0-H** — IBM Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer
 
+> **Granite-MoE** — IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)
+
 | Family | model_type(s) | MoE | Sliding window | QK-norm | RoPE | Norm | Activation | Tied head | Loaders | Modality | GPU-resident | Parity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Granite-4.0-H | `granitemoehybrid` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | real-oracle 100.0%/0.99591 |
+| Granite-MoE | `granitemoe` | sparse, no-shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 
 ## state-space hybrid (Mamba-2, single-op)
 

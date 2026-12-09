@@ -23,7 +23,7 @@ require (
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/townsendmerino/aikit v1.82.0 // indirect
-	github.com/townsendmerino/aikit/v2 v2.1.0 // indirect
+	github.com/townsendmerino/aikit/v2 v2.1.1-0.20261209074132-4305f635f55a // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect

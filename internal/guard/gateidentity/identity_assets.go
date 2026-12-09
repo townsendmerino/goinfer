@@ -105,6 +105,21 @@ var identityTiny = []identityAsset{
 	{Family: "glm4", Name: "tiny", Path: "decoder/testdata/glm4-tiny", Golden: "decoder/testdata/glm4_tiny_text_golden.json"},
 	{Family: "exaone4", Name: "tiny", Path: "decoder/testdata/exaone4-tiny", Golden: "decoder/testdata/exaone4_tiny_text_golden.json"},
 	{Family: "olmo2", Name: "tiny", Path: "decoder/testdata/olmo2-tiny", Golden: "decoder/testdata/olmo2_tiny_text_golden.json"},
+	{Family: "starcoder2", Name: "tiny", Path: "decoder/testdata/starcoder2-tiny", Golden: "decoder/testdata/starcoder2_tiny_text_golden.json"},
+	{Family: "granitemoe", Name: "tiny", Path: "decoder/testdata/granitemoe-tiny", Golden: "decoder/testdata/granitemoe_tiny_text_golden.json"},
+	{Family: "gpt_bigcode", Name: "tiny", Path: "decoder/testdata/gpt-bigcode-tiny", Golden: "decoder/testdata/gpt_bigcode_tiny_text_golden.json"},
+	{Family: "qwen", Name: "tiny", Path: "decoder/testdata/qwen1-tiny", Golden: "decoder/testdata/qwen_tiny_text_golden.json"},
+	{Family: "arcee", Name: "tiny", Path: "decoder/testdata/arcee-tiny", Golden: "decoder/testdata/arcee_tiny_text_golden.json"},
+	{Family: "seed_oss", Name: "tiny", Path: "decoder/testdata/seed-oss-tiny", Golden: "decoder/testdata/seed_oss_tiny_text_golden.json"},
+	{Family: "ernie4_5", Name: "tiny", Path: "decoder/testdata/ernie4-5-tiny", Golden: "decoder/testdata/ernie4_5_tiny_text_golden.json"},
+	{Family: "helium", Name: "tiny", Path: "decoder/testdata/helium-tiny", Golden: "decoder/testdata/helium_tiny_text_golden.json"},
+	{Family: "stablelm", Name: "tiny", Path: "decoder/testdata/stablelm-tiny", Golden: "decoder/testdata/stablelm_tiny_text_golden.json"},
+	{Family: "olmo", Name: "tiny", Path: "decoder/testdata/olmo-tiny", Golden: "decoder/testdata/olmo_tiny_text_golden.json"},
+	{Family: "hunyuan_v1_dense", Name: "tiny", Path: "decoder/testdata/hunyuan-dense-tiny", Golden: "decoder/testdata/hunyuan_v1_dense_tiny_text_golden.json"},
+	{Family: "olmoe", Name: "tiny", Path: "decoder/testdata/olmoe-tiny", Golden: "decoder/testdata/olmoe_tiny_text_golden.json"},
+	{Family: "dots1", Name: "tiny", Path: "decoder/testdata/dots1-tiny", Golden: "decoder/testdata/dots1_tiny_text_golden.json"},
+	{Family: "glm", Name: "tiny", Path: "decoder/testdata/glm1-tiny", Golden: "decoder/testdata/glm_tiny_text_golden.json"},
+	{Family: "hunyuan_v1_moe", Name: "tiny", Path: "decoder/testdata/hunyuan-moe-tiny", Golden: "decoder/testdata/hunyuan_v1_moe_tiny_text_golden.json"},
 }
 
 // identityNoTiny: manifest families with no tiny fixture of their own, and why.
@@ -112,6 +127,7 @@ var identityNoTiny = map[string]string{
 	"deepseek_v2": "no deepseek_v2 tiny fixture (deepseek-tiny is model_type deepseek_v3; v2's gate is the real V2-Lite)",
 	"qwen3_asr":   "its tiny checkpoint (testdata/qwen3asr-tiny) keeps its golden as golden.zip, the text path AND the audio composition, not the JSON text golden this tool reads; its gates are decoder TestQwen3ASR_tiny*",
 	"voxtral":     "its tiny checkpoint (testdata/voxtral-tiny) keeps its golden as golden.zip, the text path AND the audio composition, not the JSON text golden this tool reads; its gates are decoder TestVoxtral_tiny*",
+	"llama-nsa":   "experimental sparse-attention family (zen-E/NSA-1B, zen-E/MoBA-1B); unit-tested pending tiny/real checkpoint oracle",
 }
 
 // identityReal: small real checkpoints under the models dir (~/models). Never /Volumes or /srv/models:

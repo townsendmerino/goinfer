@@ -11,7 +11,6 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
-	"github.com/townsendmerino/goinfer/internal/codec"
 )
 
 var (
@@ -57,12 +56,13 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
 		tm = lm.constrainedTemplate(ts)
 	}
-	ids, err := codec.EncodePrompt(lm.tk, tm, system, turns, tools)
+	ns := requestNamespace(r)
+	enc, err := lm.encodePromptIn(tm, system, turns, tools, nil, ns)
 	if err != nil {
 		writeServerErr(w, "encode: "+err.Error())
 		return
 	}
-	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, tools, ids)
+	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, tools, enc, nil, ns)
 	if err != nil {
 		writePrepareErr(w, err)
 		return

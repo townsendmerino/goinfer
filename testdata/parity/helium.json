@@ -1,0 +1,23 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/modern_dense_wave4_test.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go"
+  ],
+  "deps_hash": "sha256:9a6689f845c8f82fef0fb3135da3cf08736aa107fad97d7c29961a934bc0351f",
+  "status": "experimental",
+  "validated_at": "f4f5fefc8",
+  "date": "2026-12-07",
+  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HeliumForCausalLM, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

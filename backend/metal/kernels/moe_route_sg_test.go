@@ -48,6 +48,7 @@ func TestMoERouteSG_bitIdentical(t *testing.T) {
 		{nE: 160, k: 6, scale: 16},
 		{nE: 256, k: 8, norm: 1, scale: 2.5},
 		{nE: 256, k: 8, sigmoid: 1, norm: 1, scale: 2.5, nGroup: 8, topkGroup: 4, bias: true},
+		{nE: 384, k: 8, sigmoid: 1, norm: 1, scale: 2.827, bias: true}, // Kimi K2 expert count (>256, up to 512)
 		{nE: 160, k: 6, sigmoid: 1, norm: 1, nGroup: 8, topkGroup: 3, bias: true},
 		{nE: 60, k: 4, sigmoid: 1, norm: 1, nGroup: 8, topkGroup: 2, bias: true}, // gsz 7: the last 4 experts are in no group
 		{nE: 16, k: 6, sigmoid: 1, norm: 1, nGroup: 8, topkGroup: 2},             // 4 unmasked experts, 6 picks

@@ -23,11 +23,15 @@ func (L *cudaLayer) routedFFN() bool {
 
 // emitInputNorm launches the single-row input normalisation form on src with weight nrm into quantized activation (qOut, sOut).
 func (r *cudaResident) emitInputNorm(form program.NormForm, src, nrm, qOut, sOut Buffer) error {
+	return r.emitInputNormBias(form, src, nrm, Buffer{}, qOut, sOut)
+}
+
+func (r *cudaResident) emitInputNormBias(form program.NormForm, src, nrm, bias, qOut, sOut Buffer) error {
 	switch form {
 	case program.NormCopy:
 		return r.launch(r.fQ, r.actCfg(256, 256*4, r.hidden), Arg(src), gpu.ArgValue(int32(r.hidden)), Arg(qOut), Arg(sOut))
 	case program.NormLayer:
-		return r.layerNormQuant(src, nrm, qOut, sOut)
+		return r.bLayerNormQuantBiasB(src, nrm, bias, r.hidden, 1, qOut, sOut)
 	default:
 		return r.rms(src, nrm, qOut, sOut)
 	}
@@ -74,7 +78,7 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 		return nil
 	}
 	checkRes := func(sub string, res *program.ResidualParams, wantTwo bool) error {
-		if res.Two != wantTwo || res.Scale != 0 {
+		if res.Two != wantTwo || (res.Scale != 0 && res.Scale != 1 && sub != "attention" && sub != "MoE") {
 			return fmt.Errorf("the %s residual has Two=%v (want %v) and scale %g", sub, res.Two, wantTwo, res.Scale)
 		}
 		return nil
@@ -153,8 +157,8 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 					return err
 				}
 			case program.SublayerNonGatedFFN:
-				if fw.FFN.Form != program.FfnNonGated || fw.FFN.Act != program.ActReLU2 {
-					return fmt.Errorf("the non-gated FFN step has (%v, %v), want (non-gated, ReLU2)", fw.FFN.Form, fw.FFN.Act)
+				if fw.FFN.Form != program.FfnNonGated || (fw.FFN.Act != program.ActReLU2 && fw.FFN.Act != program.ActGeluTanh) {
+					return fmt.Errorf("the non-gated FFN step has (%v, %v), want (non-gated, ReLU2|GELU-tanh)", fw.FFN.Form, fw.FFN.Act)
 				}
 				if fw.OutMode != program.OutFusedResidual {
 					return fmt.Errorf("the non-gated FFN step's output mode is %d, want fused residual", fw.OutMode)

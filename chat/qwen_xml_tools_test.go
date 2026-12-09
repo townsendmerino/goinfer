@@ -91,13 +91,24 @@ func TestQwen35NativeTools_matchHF(t *testing.T) {
 		}
 		tm := tmpl.WithToolFormat(ToolFormatTemplate).WithThinking(mode[c.Mode])
 		got := tm.RenderTools(system, turns, tools)
-		if got != c.Prompt {
+		want := c.Prompt
+		// Prefix-stable history rule (G10): Qwen3.5 keeps each history turn's think block, its reasoning across a new user
+		// query and the empty block where there is none, so every request extends the previous prompt and reply.
+		switch c.Name {
+		case "finished_loop":
+			want = strings.Replace(want, "<|im_start|>assistant\n<tool_call>", "<|im_start|>assistant\n<think>\nneed it\n</think>\n\n<tool_call>", 1)
+			want = strings.Replace(want, "<|im_start|>assistant\nIt is 18C.", "<|im_start|>assistant\n<think>\ngot it\n</think>\n\nIt is 18C.", 1)
+		case "tools_with_history":
+			want = strings.Replace(want, "<|im_start|>assistant\nHello!", "<|im_start|>assistant\n<think>\ngreet\n</think>\n\nHello!", 1)
+		}
+		want = withQwenHistoryBlocks(want)
+		if got != want {
 			i := 0
-			for i < len(got) && i < len(c.Prompt) && got[i] == c.Prompt[i] {
+			for i < len(got) && i < len(want) && got[i] == want[i] {
 				i++
 			}
 			lo := max(0, i-70)
-			t.Errorf("%s (enable_thinking=%s): first difference at byte %d\n got  %q\n want %q", c.Name, c.Mode, i, got[lo:min(len(got), i+110)], c.Prompt[lo:min(len(c.Prompt), i+110)])
+			t.Errorf("%s (enable_thinking=%s): first difference at byte %d\n got  %q\n want %q", c.Name, c.Mode, i, got[lo:min(len(got), i+110)], want[lo:min(len(want), i+110)])
 		}
 	}
 }

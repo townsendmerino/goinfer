@@ -40,10 +40,25 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// plain RoPE at the same theta, genuinely different local/global tables. `Olmo3RotaryEmbedding.forward` in the pinned
 	// transformers takes an explicit layer_type argument and returns different (cos, sin) per call, so a single shared table
 	// cannot be what runs. See registry.go's olmo3Architecture comment for the full account.
-	"olmo2":   {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
-	"olmo3":   {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
-	"exaone4": {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
-	"glm4":    {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
+	"olmo2":            {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmo3":            {darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, darch.FeatRopeMscale, darch.FeatSlidingWindow, darch.FeatPerLayerRoPE},
+	"exaone4":          {darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNorm, darch.FeatSlidingWindow},
+	"glm4":             {darch.FeatPairwiseRoPE, darch.FeatPartialRotary, darch.FeatSandwichNorm},
+	"starcoder2":       {darch.FeatLayerNorm, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias, darch.FeatSlidingWindow},
+	"granitemoe":       {darch.FeatLogitScale, darch.FeatMoE},
+	"arcee":            {darch.FeatNonGatedMLP, darch.FeatNonGatedReLU2},
+	"seed_oss":         {},
+	"ernie4_5":         {darch.FeatPairwiseRoPE},
+	"helium":           {darch.FeatPairwiseRoPE},
+	"stablelm":         {darch.FeatLayerNorm, darch.FeatPartialRotary},
+	"olmo":             {darch.FeatLayerNorm},
+	"hunyuan_v1_dense": {darch.FeatQKNorm, darch.FeatQKNormPostRoPE},
+	"hunyuan_v1_moe":   {darch.FeatMoE, darch.FeatQKNorm, darch.FeatQKNormPostRoPE},
+	"olmoe":            {darch.FeatMoE, darch.FeatQKNormWhole},
+	"dots1":            {darch.FeatMoE, darch.FeatQKNorm},
+	"glm":              {darch.FeatPairwiseRoPE, darch.FeatPartialRotary},
+	"gpt_bigcode":      {darch.FeatLayerNorm, darch.FeatLearnedPos, darch.FeatNonGatedGELUTanh, darch.FeatNonGatedMLP, darch.FeatOutBias},
+	"qwen":             {},
 	// Olmo Hybrid: qwen3_5's own FeatDeltaNet (shared math), plus olmo3's FeatPostOnlyNorm/FeatQKNormWhole (its
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
@@ -124,6 +139,8 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// Bailing Hybrid (Ling 3.0): FeatKDA is declared by no backend, so the family is CPU-only although FeatMLA and FeatMoE
 	// are ordinary DeepSeek-shaped features.
 	"bailing_hybrid": {darch.FeatMLA, darch.FeatMoE, darch.FeatKDA},
+	"llama-nsa":      {darch.FeatNSA},
+	"llama_nsa":      {darch.FeatNSA},
 	"qwen4_moe":      {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen4_moe_text": {darch.FeatDeltaNet, darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatQwen4, darch.FeatRMSAddOne},
 	"qwen3_5_moe":    {darch.FeatMoE, darch.FeatMoEGatedShared, darch.FeatPartialRotary, darch.FeatQKNorm, darch.FeatRMSAddOne, darch.FeatDeltaNet},
@@ -243,15 +260,17 @@ var admissionGolden = map[string][]string{
 	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
 	"lfm3":          {"cuda", "metal"},
 	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
-	"gpt2":          {"metal"},
+	"gpt2":          {"cuda", "metal"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
 	// evidence of the two; webgpu with the sink threaded through every attention kernel plus gpu/moe.go's MoE kernels
 	// (gpu.TestGptOssResidentParityWebGPU).
 	"gpt_oss":          {"cuda", "metal", "webgpu"},
-	"granitemoehybrid": {"webgpu"},                  // feature-admitted on WebGPU; Metal's and CUDA's tables have no residual scale (residual_multiplier); the runner-shape bring-up gate keeps it on the CPU everywhere (hardware matrix)
-	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; the 384-expert router cap keeps it off Metal (hardware matrix)
+	"granitemoehybrid": {"cuda", "metal", "webgpu"}, // feature-admitted everywhere; the runner-shape bring-up gate keeps it on the CPU (hardware matrix)
+	"kimi_k2":          {"cuda", "metal", "webgpu"}, // feature-admitted; all three backends now route up to 512 experts
 	"bailing_hybrid":   {},                          // FeatKDA undeclared everywhere -- new this pass
+	"llama-nsa":        {},                          // FeatNSA undeclared everywhere -- CPU-only sparse attention
+	"llama_nsa":        {},                          // underscore alias for llama-nsa
 	// GLM-OCR: every backend has pairwise rope kernels (cuda.TestGlmOcrResidentParityCUDA, metal.TestGlmOcrResidentParityMetal,
 	// gpu.TestGlmOcrResidentParityWebGPU). On NeoX kernels it read resident-vs-CPU cosine -0.34 on glm-ocr-tiny.
 	"glm_ocr":      {"cuda", "metal", "webgpu"},
@@ -265,14 +284,29 @@ var admissionGolden = map[string][]string{
 	// two beyond already-declared features; olmo_hybrid's FeatDeltaNet+FeatNoPE are also declared on webgpu.
 	// Its full-attention layer uses a plain q projection, not qwen3.5's double-width q-gate
 	// (Architecture.qwen35.AttnGate).
-	"olmo2":         {"cuda", "metal", "webgpu"},
-	"olmo3":         {"cuda", "metal", "webgpu"},
-	"exaone4":       {"cuda", "metal", "webgpu"},
-	"glm4":          {"cuda", "metal", "webgpu"},
-	"aion_instruct": {"cuda", "metal", "webgpu"},
-	"olmo_hybrid":   {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
-	"internlm2":     {"cuda", "metal", "webgpu"},
-	"internlm3":     {"cuda", "metal", "webgpu"},
+	"olmo2":            {"cuda", "metal", "webgpu"},
+	"olmo3":            {"cuda", "metal", "webgpu"},
+	"exaone4":          {"cuda", "metal", "webgpu"},
+	"glm4":             {"cuda", "metal", "webgpu"},
+	"starcoder2":       {"cuda", "metal"},           // CUDA & Metal implement LayerNorm bias, OutBias, and non-gated GELU-tanh; webgpu lacks them
+	"granitemoe":       {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
+	"arcee":            {"cuda", "metal", "webgpu"},
+	"seed_oss":         {"cuda", "metal", "webgpu"},
+	"ernie4_5":         {"cuda", "metal", "webgpu"},
+	"helium":           {"cuda", "metal", "webgpu"},
+	"stablelm":         {"cuda", "metal", "webgpu"},
+	"olmo":             {"cuda", "metal", "webgpu"},
+	"hunyuan_v1_dense": {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"hunyuan_v1_moe":   {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"olmoe":            {"cuda", "metal", "webgpu"},
+	"dots1":            {"cuda", "metal", "webgpu"},
+	"glm":              {"cuda", "metal", "webgpu"},
+	"gpt_bigcode":      {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
+	"qwen":             {"cuda", "metal", "webgpu"},
+	"aion_instruct":    {"cuda", "metal", "webgpu"},
+	"olmo_hybrid":      {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
+	"internlm2":        {"cuda", "metal", "webgpu"},
+	"internlm3":        {"cuda", "metal", "webgpu"},
 	// Dense Granite 4.2: empty feature profile (see archFeatureProfile's note), so it is
 	// admitted everywhere llama is — same backends, same reason.
 	"granite":     {"cuda", "metal", "webgpu"},
@@ -423,8 +457,8 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 		s.DeltaONormEps || s.SandwichNorm || s.PostOnlyNorm || s.ParallelBlock || s.LayerNorm || s.OutBias || s.LearnedPos {
 		t.Errorf("metal's step table claims a parameter its per-row kernels do not run: %+v", *s)
 	}
-	if m.AttnChunk || m.ResidualScale {
-		t.Errorf("metal claims a chunked attention %v or a residual scale %v; neither has a kernel", m.AttnChunk, m.ResidualScale)
+	if m.AttnChunk {
+		t.Errorf("metal claims chunked attention %v; no kernel implements it", m.AttnChunk)
 	}
 	if !m.DeltaNegEigval || !m.DeltaONormEps { // delta_gates' betaScale and the gated norm's own epsilon
 		t.Errorf("metal claims DeltaNet's widened write gate %v and its own output-norm epsilon %v; both have kernels", m.DeltaNegEigval, m.DeltaONormEps)
@@ -676,28 +710,25 @@ func TestResidentMoECapacity_routerCap(t *testing.T) {
 	if miss := missingFeatures(arch.ResidentFeatures(), residentBackendFeatures["webgpu"]); len(miss) != 0 {
 		t.Fatalf("kimi_k2 is missing WebGPU features %v — this test can no longer isolate the router cap", miss)
 	}
-	// The cap is 512 (MOE_MAX_E / MAXE) on the two backends whose router scratch was widened, so Kimi-K2's 384 is
-	// ADMITTED there: K2 is the shipped family a 256 cap would decline.
+	// The cap is 512 (MOE_MAX_E / MAXE) on all three backends whose router scratch was widened, so Kimi-K2's 384 is
+	// ADMITTED everywhere: K2 is the shipped family a 256 cap would decline.
 	if !residentMoECapacityOK(arch, "webgpu") {
 		t.Error("kimi_k2 (384 experts) must now pass the WebGPU router cap (raised to 512)")
 	}
 	if !residentMoECapacityOK(arch, "cuda") {
 		t.Error("kimi_k2 (384 experts) must now pass the CUDA router cap (raised to 512)")
 	}
-	// ...and WebGPU + CUDA are where that actually matters: both declare FeatMLA, so
-	// K2 is genuinely resident-eligible there now. On metal it still declines on both features
-	// (needs FeatMLA) and router capacity (shader 256).
+	if !residentMoECapacityOK(arch, "metal") {
+		t.Error("kimi_k2 (384 experts) must now pass the Metal router cap (raised to 512)")
+	}
 	if !ResidentEligible(arch, "webgpu") {
 		t.Error("kimi_k2 must be WebGPU-resident-eligible once the router cap admits 384")
 	}
 	if !ResidentEligible(arch, "cuda") {
 		t.Error("kimi_k2 must now be resident-eligible on CUDA with FeatMLA declared")
 	}
-
-	// Metal is DECLARED in the cap map (its router shader is a fixed 256-entry array and rejects above it, metal/moe.go's
-	// router kernel); an absent entry would read "uncapped", which is false.
-	if residentMoECapacityOK(arch, "metal") {
-		t.Error("kimi_k2 (384 experts) must fail Metal's router cap — its shader is still float score[256]")
+	if !ResidentEligible(arch, "metal") {
+		t.Error("kimi_k2 must now be resident-eligible on Metal once the router cap admits 384")
 	}
 
 	// Boundary: at/under the cap the same arch is admitted (proves it's the count, not the family).

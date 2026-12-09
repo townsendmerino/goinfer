@@ -4,11 +4,13 @@ package metal
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -215,5 +217,98 @@ func TestKVPages_mlaThroughTheTable(t *testing.T) {
 	}
 	if n := differ(inOrder, run(false, true)); n == 0 {
 		t.Error("two table entries swapped under a filled cache moved no logit: MLA does not read the table")
+	}
+}
+
+// TestKVSnap_MetalMLADeepSeek verifies MLA latent KV SnapshotKV -> MarshalKVSnapshot ->
+// UnmarshalKVSnapshot -> RestoreKV bit-identicality on Metal (DeepSeek V3).
+func TestKVSnap_MetalMLADeepSeek(t *testing.T) {
+	if _, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no metal device: %v", err)
+	}
+	dir := t.TempDir()
+	srcDir := p3FixtureDir("deepseek-tiny")
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		b, err := os.ReadFile(filepath.Join(srcDir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Name() == "config.json" {
+			var cfg map[string]any
+			if err := json.Unmarshal(b, &cfg); err != nil {
+				t.Fatal(err)
+			}
+			cfg["max_position_embeddings"] = 256
+			b, err = json.Marshal(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(dir, e.Name()), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	m, err := decoder.Load(dir, decoder.Options{
+		Backend:         "metal",
+		Quant:           "int4",
+		ResidentContext: 256,
+		ResidentKVSlots: 1,
+	})
+	if err != nil {
+		t.Fatalf("load mla: %v", err)
+	}
+	defer m.Close()
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("not Metal-resident: %s", m.ResidentDecline())
+	}
+	const pre = 128
+	runSeq := func(seed, start, n int) []float32 {
+		var logits []float32
+		for i := range n {
+			tok := 2 + (seed*97+(start+i)*31)%120
+			var err error
+			logits, err = a.Forward(m.EmbedResidentForTest(tok), start+i)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return slices.Clone(logits)
+	}
+	runSeq(5, 0, pre)
+	snap, err := a.SnapshotKV(0, pre)
+	if err != nil {
+		t.Fatalf("SnapshotKV: %v", err)
+	}
+	if snap.Rows() != pre || snap.Bytes() != a.KVSnapshotBytes(pre) {
+		t.Fatalf("MLA snap rows=%d bytes=%d, want %d / %d", snap.Rows(), snap.Bytes(), pre, a.KVSnapshotBytes(pre))
+	}
+	wantLogits := runSeq(7, pre, 4)
+
+	var wire bytes.Buffer
+	if err := a.MarshalKVSnapshot(snap, &wire); err != nil {
+		t.Fatalf("MarshalKVSnapshot: %v", err)
+	}
+	snap.Release()
+	rebuilt, err := a.UnmarshalKVSnapshot(&wire)
+	if err != nil {
+		t.Fatalf("UnmarshalKVSnapshot: %v", err)
+	}
+	defer rebuilt.Release()
+
+	runSeq(6, 0, pre)
+	if err := a.RestoreKV(rebuilt, 0, pre); err != nil {
+		t.Fatalf("RestoreKV: %v", err)
+	}
+	gotLogits := runSeq(7, pre, 4)
+	for i := range wantLogits {
+		if math.Float32bits(wantLogits[i]) != math.Float32bits(gotLogits[i]) {
+			t.Fatalf("MLA logit %d differs after snapshot restore: got %g want %g", i, gotLogits[i], wantLogits[i])
+		}
 	}
 }

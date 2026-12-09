@@ -47,6 +47,7 @@ type Architecture struct {
 	// QKNormWhole (Olmo 3/Olmo Hybrid): when QKNorm is also set, normalize the whole projected q/k vector as one RMSNorm
 	// (rows=1, dim=nHeads*headDim, one statistic) instead of per head (rows=nHeads, dim=headDim).
 	QKNormWhole     bool
+	QKNormPostRoPE  bool // Hunyuan-V1-Dense: apply per-head QK-norm AFTER RoPE instead of before
 	LearnedPosEmbed bool // GPT-2: add a learned position embedding and SKIP RoPE
 	// NoPositionEncoding (Olmo Hybrid): the family has no positional encoding on any layer, neither RoPE nor learned (the
 	// released rope_parameters is {"rope_theta": null}). It is the fourth legitimate "no RoPEGlobalBase" case in
@@ -192,6 +193,9 @@ type Architecture struct {
 	Inkling2 *archparts.Inkling2Params
 	// Inkling2Head is the model-level tensors the forward reads besides the embedding, the final norm and the head.
 	Inkling2Head *archparts.Inkling2HeadWeights
+	// NSA, when non-nil, enables Native Sparse Attention / MoBA (model_type "llama-nsa"): mean-pooled block compression,
+	// top-K block selection, optional sliding-window branch, and 3-way sigmoid gating via self_attn.g_proj.
+	NSA *archparts.NSAParams
 	// Qwen4, when non-nil, marks a Qwen4-MoE decoder (qwen4_moe / qwen4_moe_text): 4-stream gated residual
 	// hyper-connections, Gated DeltaNet + QSA block-sparse attention, SparseMoE, and optional PLE n-gram layers.
 	Qwen4     *archparts.Qwen4Params

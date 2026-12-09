@@ -108,7 +108,7 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 		l := &w.Layers[i]
 		p := fmt.Sprintf("blk.%d.", i)
 		var err error
-		if l.PreAttnNorm, err = vnorm(p+"attn_norm.weight", hidden); err != nil {
+		if err = b.loadPreAttnNormGGUF(p, l); err != nil {
 			return err
 		}
 		if arch.MLA != nil {
@@ -136,6 +136,11 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			if l.OProj, err = mat(p+"attn_output.weight", hidden, qDim); err != nil {
 				return err
 			}
+			if arch.OutBias && g.Has(p+"attn_output.bias") {
+				if l.OBias, err = vec(p+"attn_output.bias", hidden); err != nil {
+					return err
+				}
+			}
 		} else {
 			if l.QProj, err = loadQK(p+"attn_q.weight", qDim, arch.NumHeads); err != nil {
 				return err
@@ -148,6 +153,11 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			}
 			if l.OProj, err = mat(p+"attn_output.weight", hidden, qDim); err != nil {
 				return err
+			}
+			if arch.OutBias && g.Has(p+"attn_output.bias") {
+				if l.OBias, err = vec(p+"attn_output.bias", hidden); err != nil {
+					return err
+				}
 			}
 			// q/k/v projection bias (Qwen2): the q and k biases are per-output-row, so
 			// llama.cpp's RoPE row permutation applies to them exactly as to the q/k
@@ -169,15 +179,19 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			// llama.cpp permutes the q/k weights for its RoPE, so the matching
 			// per-head-dim norm weights are un-permuted the same way.
 			if arch.QKNorm {
-				qn, kerr := vnorm(p+"attn_q_norm.weight", hd)
+				qLen, kLen := hd, hd
+				if arch.QKNormWhole {
+					qLen, kLen = qDim, kvDim
+				}
+				qn, kerr := vnorm(p+"attn_q_norm.weight", qLen)
 				if kerr != nil {
 					return kerr
 				}
-				kn, kerr := vnorm(p+"attn_k_norm.weight", hd)
+				kn, kerr := vnorm(p+"attn_k_norm.weight", kLen)
 				if kerr != nil {
 					return kerr
 				}
-				if permuteQK {
+				if permuteQK && !arch.QKNormWhole {
 					qn, kn = GGUFInvPermuteVec(qn), GGUFInvPermuteVec(kn)
 				}
 				l.QNorm, l.KNorm = qn, kn
@@ -188,26 +202,8 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 				}
 			}
 		}
-		// Pre-MLP norm. GLM4_MOE has no ffn_norm — llama.cpp stores its (positionally
-		// pre-MLP, Pre2) post_attention_layernorm under the ATTN_POST_NORM name; every
-		// other family here uses ffn_norm.
-		preMLPNorm := "ffn_norm.weight"
-		if arch.Name == "glm4_moe" {
-			preMLPNorm = "post_attention_norm.weight"
-		}
-		if l.PreMLPNorm, err = vnorm(p+preMLPNorm, hidden); err != nil {
+		if err = b.loadPostAndMLPNormsGGUF(p, l); err != nil {
 			return err
-		}
-		// Sandwich norms (Gemma 3): a post-attention and a post-FFN RMSNorm in
-		// addition to the pre-norms. GGUF names them post_attention_norm /
-		// post_ffw_norm.
-		if arch.NormPlacement == darch.NormSandwich4 {
-			if l.PostAttnNorm, err = vnorm(p+"post_attention_norm.weight", hidden); err != nil {
-				return err
-			}
-			if l.PostMLPNorm, err = vnorm(p+"post_ffw_norm.weight", hidden); err != nil {
-				return err
-			}
 		}
 		if arch.MoE != nil && i >= arch.FirstKDense {
 			// Sparse MoE: router + stacked per-expert SwiGLU at the narrower
@@ -258,31 +254,7 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			}
 			return nil
 		}
-		if arch.Name == "phi3" {
-			// Phi-3/Phi-4: fused ffn_up [2*inter, hidden] is gate‖up (no separate
-			// ffn_gate); ffn_down is unfused.
-			inter := arch.IntermediateDim
-			if l.GateProj, err = fusedSplit(p+"ffn_up.weight", 2*inter, hidden, 0, inter); err != nil {
-				return err
-			}
-			if l.UpProj, err = fusedSplit(p+"ffn_up.weight", 2*inter, hidden, inter, inter); err != nil {
-				return err
-			}
-			if l.DownProj, err = mat(p+"ffn_down.weight", hidden, inter); err != nil {
-				return err
-			}
-			return nil
-		}
-		if l.GateProj, err = mat(p+"ffn_gate.weight", arch.IntermediateDim, hidden); err != nil {
-			return err
-		}
-		if l.UpProj, err = mat(p+"ffn_up.weight", arch.IntermediateDim, hidden); err != nil {
-			return err
-		}
-		if l.DownProj, err = mat(p+"ffn_down.weight", hidden, arch.IntermediateDim); err != nil {
-			return err
-		}
-		return nil
+		return b.loadDenseFFNGGUF(p, l)
 	}
 	if sink != nil {
 		// Build, write and free a window of layers at a time (streamLayers): peak RAM is one window, not the model.
@@ -295,4 +267,108 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 		return nil, err
 	}
 	return w, nil
+}
+
+func (b *ggufBuild) loadPreAttnNormGGUF(p string, l *darch.LayerWeights) error {
+	arch, g, hidden := b.arch, b.g, b.hidden
+	if arch.NormPlacement == darch.NormPostOnly {
+		return nil
+	}
+	if arch.Name == "olmo" && !g.Has(p+"attn_norm.weight") {
+		l.PreAttnNorm = make([]float32, hidden)
+		for j := range hidden {
+			l.PreAttnNorm[j] = 1
+		}
+		return nil
+	}
+	var err error
+	if l.PreAttnNorm, err = b.vnorm(p+"attn_norm.weight", hidden); err != nil {
+		return err
+	}
+	if arch.Norm == darch.NormLayer && g.Has(p+"attn_norm.bias") {
+		if l.PreAttnNormBias, err = b.vec(p+"attn_norm.bias", hidden); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *ggufBuild) loadPostAndMLPNormsGGUF(p string, l *darch.LayerWeights) error {
+	arch, g, hidden := b.arch, b.g, b.hidden
+	var err error
+	if arch.NormPlacement != darch.NormPostOnly {
+		if arch.Name == "olmo" && !g.Has(p+"ffn_norm.weight") {
+			l.PreMLPNorm = make([]float32, hidden)
+			for j := range hidden {
+				l.PreMLPNorm[j] = 1
+			}
+		} else {
+			preMLPNorm := "ffn_norm.weight"
+			if arch.Name == "glm4_moe" || arch.Name == "seed_oss" {
+				preMLPNorm = "post_attention_norm.weight"
+			}
+			if l.PreMLPNorm, err = b.vnorm(p+preMLPNorm, hidden); err != nil {
+				return err
+			}
+			if arch.Norm == darch.NormLayer && g.Has(p+"ffn_norm.bias") {
+				if l.PreMLPNormBias, err = b.vec(p+"ffn_norm.bias", hidden); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if arch.NormPlacement == darch.NormSandwich4 || arch.NormPlacement == darch.NormPostOnly {
+		if l.PostAttnNorm, err = b.vnorm(p+"post_attention_norm.weight", hidden); err != nil {
+			return err
+		}
+		if l.PostMLPNorm, err = b.vnorm(p+"post_ffw_norm.weight", hidden); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *ggufBuild) loadDenseFFNGGUF(p string, l *darch.LayerWeights) error {
+	arch, g, hidden := b.arch, b.g, b.hidden
+	inter := arch.IntermediateDim
+	var err error
+	if arch.NonGatedMLP {
+		if l.UpProj, err = b.mat(p+"ffn_up.weight", inter, hidden); err != nil {
+			return err
+		}
+		if l.DownProj, err = b.mat(p+"ffn_down.weight", hidden, inter); err != nil {
+			return err
+		}
+		if g.Has(p + "ffn_up.bias") {
+			if l.UpBias, err = b.vec(p+"ffn_up.bias", inter); err != nil {
+				return err
+			}
+			if l.DownBias, err = b.vec(p+"ffn_down.bias", hidden); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if arch.Name == "phi3" || (arch.Name == "glm4" && !g.Has(p+"ffn_gate.weight")) {
+		if l.GateProj, err = b.fusedSplit(p+"ffn_up.weight", 2*inter, hidden, 0, inter); err != nil {
+			return err
+		}
+		if l.UpProj, err = b.fusedSplit(p+"ffn_up.weight", 2*inter, hidden, inter, inter); err != nil {
+			return err
+		}
+		if l.DownProj, err = b.mat(p+"ffn_down.weight", hidden, inter); err != nil {
+			return err
+		}
+		return nil
+	}
+	if l.GateProj, err = b.mat(p+"ffn_gate.weight", inter, hidden); err != nil {
+		return err
+	}
+	if l.UpProj, err = b.mat(p+"ffn_up.weight", inter, hidden); err != nil {
+		return err
+	}
+	if l.DownProj, err = b.mat(p+"ffn_down.weight", hidden, inter); err != nil {
+		return err
+	}
+	return nil
 }

@@ -4,7 +4,11 @@ package cuda
 
 import (
 	"context"
+	"encoding/binary"
+	"flag"
 	"fmt"
+	"hash/fnv"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -13,23 +17,56 @@ import (
 	"time"
 
 	gc "github.com/eitamring/gocudrv/cuda"
+	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
-// TestPrefillDecomp splits batched-prefill time into GEMV / attention / glue on the real dense
-// qwen2.5-coder-1.5b, at 128/512/2048. It decides which lever matters BEFORE any attribution of the
-// residual gap. Category boundaries are stream syncs (r.prof), so the category sum runs a bit over the
-// pipelined wall time — that over-count is the price of per-kernel attribution and is reported too.
+var (
+	decompKV      = flag.String("decomp.kv", "", "optional -kv flag passed to loadLikeServe (for example, i8 or f16)")
+	decompCtx     = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
+	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
+	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
+	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: route (the batched MoE router)")
+)
+
+type decompTraceCounts struct {
+	launches     int
+	syncUploads  int
+	syncUploadB  int64
+	asyncUploads int
+	asyncUploadB int64
+	downloads    int
+	downloadB    int64
+	allocs       int
+	allocB       int64
+	peakLiveB    int64 // the most device bytes allocated during the pass and not yet freed at one time: the pass's peak scratch
+	moeHits      uint64
+	moeMisses    uint64
+	fastAttn     int
+	exactAttn    int
+	fastGemm     int
+	splitAttn    int    // prefillSplitKVAttn row groups (three launches each): the exact attention past the single-launch key bound
+	logitsHash   uint64 // FNV-64a of the pass's last-row logits bits: equal across two arms of an exact lever
+}
+
+// TestPrefillDecomp splits batched-prefill time into GEMV / attention / recurrence / glue / MoE FFN (and an expert-major
+// MoE FFN into route / admit / expert / fold / shared), along with attention launches by kernel, transfer counts,
+// expert-cache admissions, and VmHWM/VmSwap, for cold prompts and optional warm-prefix appends.
+// Category boundaries are stream syncs (r.prof), so the category sum runs slightly above pipelined wall time.
 //
-//	GOINFER_HEAVY_TESTS=1 go test -tags cuda -run TestPrefillDecomp -v
+//	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' -run TestPrefillDecomp -v ./backend/cuda/
 func TestPrefillDecomp(t *testing.T) {
 	if os.Getenv("GOINFER_HEAVY_TESTS") == "" {
 		t.Skip("set GOINFER_HEAVY_TESTS=1 (loads a 1.5B model)")
 	}
 	name := "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
-	if v := os.Getenv("GOINFER_DECOMP_MODEL"); v != "" { // e.g. qwen2.5-coder-0.5b-instruct-q4_k_m.gguf (hd64)
+	if v := os.Getenv("GOINFER_DECOMP_MODEL"); v != "" {
 		name = v
 	}
-	path := modelPath(name)
+	path := name
+	if !strings.Contains(name, "/") {
+		path = modelPath(name)
+	}
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)
 	}
@@ -40,46 +77,9 @@ func TestPrefillDecomp(t *testing.T) {
 		t.Skipf("no fixture at %s", path)
 	}
 	quant := "int4"
-	if v := os.Getenv("GOINFER_DECOMP_QUANT"); v != "" { // e.g. q4k: Phi-3's default load, the per-32 lane
+	if v := os.Getenv("GOINFER_DECOMP_QUANT"); v != "" {
 		quant = v
 	}
-	flags := []string{"-backend", "cuda", "-quant", quant}
-	if os.Getenv("GOINFER_DECOMP_MOECACHE") != "" { // an MoE checkpoint that does not fit the card: the shipped configuration holds its experts in pinned host memory
-		ctxLen := 8192
-		if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_CTX")); err == nil && v > 0 {
-			ctxLen = v
-		}
-		flags = append(flags, "-moe-cache-experts", "-ctx", strconv.Itoa(ctxLen))
-	}
-	mc, err := loadLikeServe(t, path, flags...)
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	defer mc.Close()
-	rf := mustResident(t, mc)
-	_, _, _, _, _, _, vocab := mc.Dims()
-
-	build := func(n int) [][]float32 {
-		embs := make([][]float32, n)
-		var s uint32 = uint32(n*2654435761 + 1)
-		for i := range embs {
-			s = s*1664525 + 1013904223
-			embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
-		}
-		return embs
-	}
-
-	t.Logf("%-6s %10s %10s %10s %10s %10s %8s", "N", "gemv", "attn", "glue", "moeFFN", "catSum", "moeFFN%")
-	runs := 3
-	if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_RUNS")); err == nil && v > 0 {
-		runs = v
-	}
-	// Depths overridable (GOINFER_DECOMP_K=128,512,2048,3900): the fixed list stops
-	// at 2048, but the question this instrument is asked -- what share of
-	// CUDA prefill is attention, and therefore what a fused/FlashAttention schedule
-	// could reach -- is a LONG-CONTEXT question. Attention is O(K^2) and the weight
-	// matmuls are O(K), so a share read at 2048 systematically understates it at
-	// 3900.
 	depths := []int{128, 512, 2048}
 	if v := os.Getenv("GOINFER_DECOMP_K"); v != "" {
 		depths = depths[:0]
@@ -89,33 +89,242 @@ func TestPrefillDecomp(t *testing.T) {
 			}
 		}
 	}
-	for _, n := range depths {
-		embs := build(n)
-		// warm once (JIT/caches), then take the best of `runs` by category sum. The warm pass is the unprofiled, pipelined wall time.
-		w0 := time.Now()
-		if _, e := rf.PrefillLast(context.Background(), embs, 0); e != nil {
-			t.Fatalf("warm n=%d: %v", n, e)
-		}
-		wall := time.Since(w0)
-		fmt.Fprintf(os.Stderr, "[decomp] N=%d unprofiled pass done in %v; %d profiled run(s) next\n", n, wall.Round(time.Millisecond), runs)
-		t.Logf("N=%d unprofiled wall %v (%.1f tok/s, %.2f ms/token)", n, wall.Round(time.Millisecond), float64(n)/wall.Seconds(), 1000*wall.Seconds()/float64(n))
-		var best prefillProf
-		bestSum := time.Duration(1<<62 - 1)
-		for range runs {
-			rf.prof = &prefillProf{}
-			if _, e := rf.PrefillLast(context.Background(), embs, 0); e != nil {
-				t.Fatalf("prof n=%d: %v", n, e)
-			}
-			p := rf.prof
-			rf.prof = nil
-			sum := p.gemv + p.attn + p.glue + p.moe
-			if sum < bestSum {
-				best, bestSum = *p, sum
-			}
-		}
-		sum := best.gemv + best.attn + best.glue + best.moe
-		fmt.Fprintf(os.Stderr, "[decomp] N=%d profiled: gemv %v attn %v glue %v moeFFN %v (sum %v)\n", n, best.gemv, best.attn, best.glue, best.moe, sum)
-		t.Logf("%-6d %10v %10v %10v %10v %10v %7.1f%%  (attn %.1f%%)", n, best.gemv, best.attn, best.glue, best.moe, sum,
-			100*float64(best.moe)/float64(sum), 100*float64(best.attn)/float64(sum))
+	if len(depths) == 0 {
+		t.Fatal("GOINFER_DECOMP_K produced no depths")
 	}
+
+	flags := []string{"-backend", "cuda", "-quant", quant}
+	if *decompKV != "" {
+		flags = append(flags, "-kv", *decompKV)
+	}
+	ctxLen := *decompCtx
+	if os.Getenv("GOINFER_DECOMP_MOECACHE") != "" {
+		if ctxLen <= 0 {
+			ctxLen = 8192
+		}
+		if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_CTX")); err == nil && v > 0 {
+			ctxLen = v
+		}
+		ctxLen = max(ctxLen, slices.Max(depths)+64)
+		flags = append(flags, "-moe-cache-experts", "-ctx", strconv.Itoa(ctxLen))
+	} else if ctxLen > 0 {
+		flags = append(flags, "-ctx", strconv.Itoa(max(ctxLen, slices.Max(depths)+64)))
+	} else if maxK := slices.Max(depths); maxK+64 > 4096 {
+		flags = append(flags, "-ctx", strconv.Itoa(maxK+64))
+	}
+
+	mc, err := loadLikeServe(t, path, flags...)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	if *decompSplitKV {
+		testgate.SetForTest(t, &prefillSplitKVForceForTest, true)
+	}
+	for f := range strings.SplitSeq(*decompOff, ",") {
+		switch strings.TrimSpace(f) {
+		case "":
+		case "route":
+			rf.routeRowsOff = true
+		default:
+			t.Fatalf("-decomp.off: unknown lever %q", f)
+		}
+	}
+	batched, why := rf.PrefillPath()
+	hwm0, swap0 := readDecompProcMemMiB()
+	t.Logf("model=%s decode=%q batched=%v path=%q passRows=%d fastFloor=%d cacheExperts=%v cacheSlots=%d off=%q splitkvForced=%v VmHWM=%.1fMiB VmSwap=%.1fMiB",
+		name, mc.DecodePath(), batched, why, rf.prefillPassRows(), rf.FastPrefillFloor(), rf.cacheExperts, rf.cacheSlots, *decompOff, *decompSplitKV, hwm0, swap0)
+
+	_, _, _, _, _, _, vocab := mc.Dims()
+	maxK := slices.Max(depths)
+	embs := make([][]float32, maxK)
+	var s uint32 = uint32(maxK*2654435761 + 1)
+	for i := range embs {
+		s = s*1664525 + 1013904223
+		embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % max(vocab-1, 1)))
+	}
+
+	t.Logf("%-16s %10s %10s %10s %10s %10s %10s %8s", "cell", "gemv", "attn", "rec", "glue", "moeFFN", "catSum", "moeFFN%")
+	runs := 3
+	if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_RUNS")); err == nil && v > 0 {
+		runs = v
+	}
+	for _, n := range depths {
+		runDecompCell(t, rf, fmt.Sprintf("cold N=%d", n), embs[:n], nil, 0, runs)
+		if app := *decompAppend; app > 0 && n > app {
+			prefix := n - app
+			runDecompCell(t, rf, fmt.Sprintf("app %d@%d", app, prefix), embs[prefix:n], embs[:prefix], prefix, runs)
+		}
+	}
+}
+
+func runDecompCell(t *testing.T, rf *cudaResident, label string, rows, prefix [][]float32, startPos, runs int) {
+	t.Helper()
+	ctx := context.Background()
+	n := len(rows)
+	prepare := func() {
+		rf.Reset()
+		if len(prefix) > 0 {
+			if _, e := rf.PrefillLast(ctx, prefix, 0); e != nil {
+				t.Fatalf("%s prefix (%d): %v", label, len(prefix), e)
+			}
+		}
+	}
+
+	// Warm once for JIT and steady allocations, then record median unprofiled wall time across runs.
+	prepare()
+	if _, e := rf.PrefillLast(ctx, rows, startPos); e != nil {
+		t.Fatalf("warm %s: %v", label, e)
+	}
+	walls := make([]time.Duration, runs)
+	for i := range runs {
+		prepare()
+		w0 := time.Now()
+		if _, e := rf.PrefillLast(ctx, rows, startPos); e != nil {
+			t.Fatalf("wall %s run %d: %v", label, i, e)
+		}
+		walls[i] = time.Since(w0)
+	}
+	slices.Sort(walls)
+	wall := walls[len(walls)/2]
+	fmt.Fprintf(os.Stderr, "[decomp] %s unprofiled median %v (%.1f tok/s); %d profiled run(s) next\n",
+		label, wall.Round(time.Millisecond), float64(n)/wall.Seconds(), runs)
+	t.Logf("%s unprofiled wall %v (%.1f tok/s, %.2f ms/token)",
+		label, wall.Round(time.Millisecond), float64(n)/wall.Seconds(), 1000*wall.Seconds()/float64(n))
+
+	var tc decompTraceCounts
+	t.Run(strings.ReplaceAll(label, " ", "_"), func(t *testing.T) {
+		prepare()
+		tc = traceDecompPass(t, rf, rows, startPos)
+	})
+
+	var best prefillProf
+	bestSum := time.Duration(1<<62 - 1)
+	for range runs {
+		prepare()
+		rf.prof = &prefillProf{}
+		_, e := rf.PrefillLast(ctx, rows, startPos)
+		p := rf.prof
+		rf.prof = nil
+		if e != nil {
+			t.Fatalf("prof %s: %v", label, e)
+		}
+		sum := p.gemv + p.attn + p.rec + p.glue + p.moe
+		if sum < bestSum {
+			best, bestSum = *p, sum
+		}
+	}
+	sum := best.gemv + best.attn + best.rec + best.glue + best.moe
+	hwm, swap := readDecompProcMemMiB()
+	pct := func(d time.Duration) float64 {
+		if sum <= 0 {
+			return 0
+		}
+		return 100 * float64(d) / float64(sum)
+	}
+	fmt.Fprintf(os.Stderr, "[decomp] %s profiled: gemv %v attn %v rec %v glue %v moeFFN %v (sum %v)\n",
+		label, best.gemv, best.attn, best.rec, best.glue, best.moe, sum)
+	t.Logf("%-16s %10v %10v %10v %10v %10v %10v %7.1f%%  (attn %.1f%% rec %.1f%%)",
+		label, best.gemv, best.attn, best.rec, best.glue, best.moe, sum,
+		pct(best.moe), pct(best.attn), pct(best.rec))
+	if mp := best.moePart; mp != ([moeProfParts]time.Duration{}) {
+		var parts time.Duration
+		for _, d := range mp {
+			parts += d
+		}
+		fmt.Fprintf(os.Stderr, "[decomp] %s moeFFN parts: route %v admit %v expert %v fold %v shared %v (sum %v of moeFFN %v)\n",
+			label, mp[moeRoutePart], mp[moeAdmitPart], mp[moeExpertPart], mp[moeFoldPart], mp[moeSharedPart], parts, best.moe)
+		t.Logf("%-16s moeFFN parts: route %v admit %v expert %v fold %v shared %v (sum %v of moeFFN %v)",
+			label, mp[moeRoutePart], mp[moeAdmitPart], mp[moeExpertPart], mp[moeFoldPart], mp[moeSharedPart], parts, best.moe)
+	}
+	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d logits=%016x VmHWM=%.1fMiB VmSwap=%.1fMiB",
+		label, tc.launches, tc.fastGemm, tc.fastAttn, tc.exactAttn, tc.splitAttn,
+		tc.syncUploads, float64(tc.syncUploadB)/(1<<20),
+		tc.asyncUploads, float64(tc.asyncUploadB)/(1<<20),
+		tc.downloads, float64(tc.downloadB)/(1<<20),
+		tc.allocs, float64(tc.allocB)/(1<<20), float64(tc.peakLiveB)/(1<<20),
+		tc.moeHits, tc.moeMisses, tc.logitsHash, hwm, swap)
+}
+
+func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos int) decompTraceCounts {
+	t.Helper()
+	for i := range rf.layers {
+		if c := rf.layers[i].expCache; c != nil {
+			c.ResetStats()
+		}
+	}
+	fa0, ea0, fg0, ps0 := rf.fastAttnLaunches, rf.exactAttnLaunches, rf.fastGemmLaunches, rf.psLaunches
+	var tc decompTraceCounts
+	live := map[uint64]int64{} // device pointer -> bytes, for buffers allocated during the pass
+	var liveB int64
+	testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
+		switch ev.Op {
+		case gpu.TraceLaunch:
+			tc.launches++
+		case gpu.TraceUpload:
+			tc.syncUploads++
+			tc.syncUploadB += int64(ev.Bytes)
+		case gpu.TraceUploadAsync:
+			tc.asyncUploads++
+			tc.asyncUploadB += int64(ev.Bytes)
+		case gpu.TraceDownload:
+			tc.downloads++
+			tc.downloadB += int64(ev.Bytes)
+		case gpu.TraceAlloc:
+			tc.allocs++
+			tc.allocB += int64(ev.Bytes)
+			live[ev.Dst] = int64(ev.Bytes)
+			liveB += int64(ev.Bytes)
+			tc.peakLiveB = max(tc.peakLiveB, liveB)
+		case gpu.TraceFree:
+			liveB -= live[ev.Dst] // zero for a buffer allocated before the pass
+			delete(live, ev.Dst)
+		}
+	})
+	logits, e := rf.PrefillLast(context.Background(), rows, startPos)
+	if e != nil {
+		t.Fatalf("trace prefill: %v", e)
+	}
+	h := fnv.New64a()
+	for _, v := range logits {
+		_ = binary.Write(h, binary.LittleEndian, math.Float32bits(v))
+	}
+	tc.logitsHash = h.Sum64()
+	tc.fastAttn = rf.fastAttnLaunches - fa0
+	tc.exactAttn = rf.exactAttnLaunches - ea0
+	tc.fastGemm = rf.fastGemmLaunches - fg0
+	tc.splitAttn = rf.psLaunches - ps0
+	for i := range rf.layers {
+		if c := rf.layers[i].expCache; c != nil {
+			tc.moeHits += c.Hits()
+			tc.moeMisses += c.Misses()
+		}
+	}
+	return tc
+}
+
+func readDecompProcMemMiB() (hwmMiB, swapMiB float64) {
+	b, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return 0, 0
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		switch {
+		case strings.HasPrefix(line, "VmHWM:"):
+			hwmMiB = parseDecompKiB(line) / 1024
+		case strings.HasPrefix(line, "VmSwap:"):
+			swapMiB = parseDecompKiB(line) / 1024
+		}
+	}
+	return hwmMiB, swapMiB
+}
+
+func parseDecompKiB(line string) float64 {
+	fields := strings.Fields(line)
+	if len(fields) < 2 {
+		return 0
+	}
+	v, _ := strconv.ParseFloat(fields[1], 64)
+	return v
 }

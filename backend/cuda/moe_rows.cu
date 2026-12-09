@@ -143,4 +143,99 @@ __global__ void glu_quant_rows(const float* __restrict__ gu, int gStride, int gO
     }
 }
 
+// MRR_NEG_INF, MRR_MAX_E and MRR_MAX_G are moe.cu's MOE_NEG_INF, MOE_MAX_E and MOE_MAX_G: moe_route_rows keeps moe_route's
+// scratch sizes, and the build declines a router over them.
+#define MRR_NEG_INF (-__int_as_float(0x7f800000))
+#define MRR_MAX_E 512
+#define MRR_MAX_G 64
+
+// gemv_f32_a8_rows: the router projection gemv_f32_a8 (moe.cu) for M activation rows in one launch.
+//   dst[m*N + n] = (sum over K of W[n, k] * A[m, k]) * aScale[m]
+// A is int8 packed four per int, K/4 ints per row. One block per (output row n = blockIdx.x, activation row m = blockIdx.y),
+// at gemv_f32_a8's block width: the per-thread stride, the chained multiply-add over a word's four bytes, the shared-memory
+// tree and the final multiply by the scale are that kernel's sequence in moe.ptx, written as explicit intrinsics.
+__global__ void gemv_f32_a8_rows(const float* __restrict__ W, const int* __restrict__ a,
+                                 const float* __restrict__ aScale, int N, int K, float* __restrict__ dst) {
+    int n = blockIdx.x, m = blockIdx.y;
+    if (n >= N) return;
+    const float* wr = W + (long)n * K;
+    const int* ar = a + (long)m * (K / 4);
+    int t = threadIdx.x, nt = blockDim.x;
+    float acc = 0.f;
+    for (int k4 = t; k4 < K / 4; k4 += nt) {
+        int packed = ar[k4];
+        #pragma unroll
+        for (int b = 0; b < 4; b++) {
+            int q = (int)(char)((packed >> (8 * b)) & 0xff);
+            acc = __fmaf_rn(wr[4 * k4 + b], (float)q, acc);
+        }
+    }
+    extern __shared__ float red[];
+    red[t] = acc; __syncthreads();
+    for (int o = nt >> 1; o > 0; o >>= 1) { if (t < o) red[t] = __fadd_rn(red[t], red[t + o]); __syncthreads(); }
+    if (t == 0) dst[(long)m * N + n] = __fmul_rn(red[0], aScale[m]);
+}
+
+// moe_route_rows: moe_route (moe.cu) for M rows in one launch, one thread per row over a flat grid. Row m reads
+// logits[m*nE ..], and writes outIdx[m*k ..] and outWgt[m*k ..]; the statements per row are moe_route's, in its order.
+__global__ void moe_route_rows(const float* __restrict__ logitsAll, const float* __restrict__ bias,
+                               unsigned int* __restrict__ outIdxAll, float* __restrict__ outWgtAll,
+                               int nE, int k, int sigmoid, int norm, float scale,
+                               int nGroup, int topkGroup, int M) {
+    int m = blockIdx.x * blockDim.x + threadIdx.x;
+    if (m >= M) return;
+    const float* logits = logitsAll + (long)m * nE;
+    unsigned int* outIdx = outIdxAll + (long)m * k;
+    float* outWgt = outWgtAll + (long)m * k;
+    float score[MRR_MAX_E];
+    float sel[MRR_MAX_E];
+    if (sigmoid) {
+        for (int i = 0; i < nE; i++) score[i] = 1.0f / (1.0f + __expf(-logits[i]));
+    } else {
+        float mx = logits[0];
+        for (int i = 1; i < nE; i++) mx = fmaxf(mx, logits[i]);
+        float sum = 0.f;
+        for (int i = 0; i < nE; i++) { float e = __expf(logits[i] - mx); score[i] = e; sum += e; }
+        float inv = 1.0f / sum;
+        for (int i = 0; i < nE; i++) score[i] *= inv;
+    }
+    for (int i = 0; i < nE; i++) sel[i] = score[i] + bias[i];
+
+    if (nGroup > 1) {
+        int gsz = nE / nGroup;
+        float gscore[MRR_MAX_G];
+        for (int g = 0; g < nGroup; g++) {
+            float t1 = MRR_NEG_INF, t2 = MRR_NEG_INF;
+            for (int i = g * gsz; i < (g + 1) * gsz; i++) {
+                float v = sel[i];
+                if (v > t1) { t2 = t1; t1 = v; }
+                else if (v > t2) { t2 = v; }
+            }
+            gscore[g] = t1 + t2;
+        }
+        bool keep[MRR_MAX_G];
+        for (int g = 0; g < nGroup; g++) keep[g] = false;
+        for (int j = 0; j < topkGroup; j++) {
+            int bg = 0; float bv = MRR_NEG_INF; bool found = false;
+            for (int g = 0; g < nGroup; g++) if (!keep[g] && gscore[g] > bv) { bv = gscore[g]; bg = g; found = true; }
+            if (found) keep[bg] = true;
+        }
+        for (int g = 0; g < nGroup; g++)
+            if (!keep[g])
+                for (int i = g * gsz; i < (g + 1) * gsz; i++) sel[i] = MRR_NEG_INF;
+    }
+
+    float wsum = 0.f;
+    for (int j = 0; j < k; j++) {
+        int best = 0; float bv = MRR_NEG_INF;
+        for (int i = 0; i < nE; i++) if (sel[i] > bv) { bv = sel[i]; best = i; }
+        outIdx[j] = (unsigned int)best;
+        outWgt[j] = score[best];
+        wsum += score[best];
+        sel[best] = MRR_NEG_INF;
+    }
+    if (norm && wsum > 0.f) for (int j = 0; j < k; j++) outWgt[j] /= wsum;
+    if (scale != 0.f && scale != 1.f) for (int j = 0; j < k; j++) outWgt[j] *= scale;
+}
+
 } // extern "C"

@@ -9,16 +9,16 @@
     "decoder/glm4_exaone4_olmo2_test.go",
     "internal/runtime/families/arch_glm4_exaone4_olmo2.go"
   ],
-  "deps_hash": "sha256:4e88592cfce3c01b8ec611bd96b3d125c8afa9cf4dd9d938d708a7d760f59aeb",
-  "status": "experimental",
-  "validated_at": "ad9d2896e",
-  "date": "2026-12-07",
-  "reference": "transformers 5.15.0 float64 (Glm4ForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "deps_hash": "sha256:58a64c12cb9cf350e1b1ea7a4588d15cb6e707f3f5d1849a918720d0480ef301",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 bf16 (THUDM/GLM-4-9B-0414); tiny golden: refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (Glm4ForCausalLM, tiny random)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.0,
-    "cosine_mean": 1.0
+    "cosine_min": 0.999559,
+    "cosine_mean": 0.999918
   }
 }

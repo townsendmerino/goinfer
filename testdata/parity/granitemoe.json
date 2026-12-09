@@ -1,0 +1,25 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/ollama_text_sweep_test.go",
+    "internal/runtime/families/arch_granitemoehybrid.go",
+    "internal/runtime/families/arch_ollama_text_sweep.go",
+    "internal/runtime/wbuild/weights_ollama_sweep.go"
+  ],
+  "deps_hash": "sha256:197bfe9dac719b7278c72ba38ec9e7b9463ba4afb3a38756413fe541744b5518",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 float32 (ibm-granite/granite-3.1-1b-a400m-instruct); tiny golden: refforward v0.23.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (GraniteMoeForCausalLM, tiny random)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

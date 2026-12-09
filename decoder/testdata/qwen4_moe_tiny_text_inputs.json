@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "note": "tiny-random Qwen4MoeForCausalLM built with transformers main modeling_qwen4_moe.py. float64 reference logits from refforward v0.24.0 (go generate -run refforward ./decoder/). The first golden was that module's float32 logits; it is refforward's anchor, and refforward was compared in float64 with a run of the module (its docs/anchors.md, \"C14 qwen4_moe\").",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   2,
+   13,
+   88,
+   3,
+   71,
+   19,
+   55,
+   120
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  167,
+  26,
+  154,
+  245,
+  56,
+  148
+ ]
+}

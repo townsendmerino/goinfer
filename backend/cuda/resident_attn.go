@@ -200,6 +200,29 @@ func (r *cudaResident) decodeRopeStore(Ly *cudaLayer, l, pos, ropePos int, qTemp
 		gpu.ArgValue(Ly.mscale), gpu.ArgValue(qTempScale)); err != nil {
 		return err
 	}
+	if Ly.walk.Attn.QKNorm && Ly.walk.Attn.QKNormPostRoPE {
+		addOne := int32(0)
+		if Ly.walk.Attn.QKNormParams.AddOne {
+			addOne = 1
+		}
+		if err := r.launch(r.fQKN, LaunchConfig{GridX: uint32(r.nH + ropeNKV), GridY: 1, GridZ: 1,
+			BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 8},
+			Arg(r.qB), Arg(r.kB), Arg(Ly.qNorm), Arg(Ly.kNorm),
+			gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(ropeNKV)), gpu.ArgValue(int32(Ly.hd)),
+			gpu.ArgValue(r.eps), gpu.ArgValue(addOne)); err != nil {
+			return err
+		}
+		if ropeNKV > 0 {
+			// Re-store the post-RoPE-normed K through the paged KV table using rope_kv at ropePos=0, mscale=1, qTempScale=1 (exact identity rotation).
+			if err := r.launch(r.ropeKV, g1cfg(r.nH*Ly.rhalf+ropeNKV*Ly.rhalf+ropeNKV*(Ly.hd-2*Ly.rhalf), 256),
+				Arg(r.qB), Arg(r.kB), Arg(r.vB), Arg(Ly.invF), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(r.kvT(l)),
+				gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(ropeNKV)), gpu.ArgValue(int32(Ly.hd)),
+				gpu.ArgValue(int32(pos)), gpu.ArgValue(int32(0)), gpu.ArgValue(int32(Ly.rhalf)),
+				gpu.ArgValue(float32(1)), gpu.ArgValue(float32(1))); err != nil {
+				return err
+			}
+		}
+	}
 	return r.kvStore8(l, r.kB, r.vB, ropeNKV, Ly.hd, pos, 1)
 }
 

@@ -1,0 +1,39 @@
+{
+ "meta": {
+  "note": "tiny-random Glm4ForCausalLM, text forward. float64 reference logits from refforward v0.22.0 (go generate -run refforward ./decoder/). The checkpoint and its first golden came from transformers 5.15.0; that golden is refforward's anchor (its docs/anchors.md, \"C12 dense decoder goldens\").",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   200,
+   13,
+   88,
+   3,
+   71,
+   9,
+   17,
+   60,
+   33,
+   2,
+   88
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  96,
+  96,
+  58,
+  58,
+  58,
+  58
+ ]
+}

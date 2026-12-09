@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "note": "tiny-random LlamaNSAForCausalLM (llama-nsa: compressed + top-K selected + sliding-window branches). float64 reference logits from refforward v0.24.0 (go generate -run refforward ./decoder/). The first golden came from a PyTorch re-implementation of fla-org/native-sparse-attention ops/naive.py whose script was not kept; refforward reproduces it to 4e-15 and was compared in float64 with a run of naive.py inside the zen-E/NSA-1B model class. The released Triton kernel was not run (refforward's docs/anchors.md, \"C14 llama-nsa\").",
+  "prompt_ids": [
+   2,
+   17,
+   45,
+   88,
+   13,
+   199,
+   7,
+   64,
+   120,
+   31,
+   5,
+   211,
+   90,
+   42
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  156,
+  29,
+  129,
+  5,
+  163,
+  5
+ ]
+}

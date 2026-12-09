@@ -55,6 +55,7 @@ const (
 	// other), and Laguna's per-layer query-head count, a separate property a gate kernel does not cover.
 	FeatAttnOutputGateSoftplus ResidentFeature = "attn-output-gate-softplus" // ctx *= softplus(g_proj·h) (Laguna)
 	FeatAttnOutputGateSigmoid  ResidentFeature = "attn-output-gate-sigmoid"  // ctx *= sigmoid(g_proj·h) (Spark-X2.5)
+	FeatNSA                    ResidentFeature = "nsa"                       // Native Sparse Attention / MoBA (llama-nsa)
 	FeatPerLayerQueryHeads     ResidentFeature = "per-layer-query-heads"     // the query head count varies by layer (Laguna XS)
 	FeatShortConv              ResidentFeature = "short-conv"                // LFM2 gated short-convolution mixer replacing attention on most layers (depthwise causal conv, a per-layer rolling window of the last K-1 inputs: stateful)
 	FeatGemma4EModel           ResidentFeature = "gemma4-e-model"            // Gemma-4 E2B/E4B: per-layer embeddings (PLE, hidden_size_per_layer_input>0), cross-layer shared KV, per-layer FFN width; the Gemma 4 program walk injects PLE per layer. A backend without the PLE branch would skip it and mis-run
@@ -71,6 +72,8 @@ const (
 	// per-head kernel with its grid collapsed to one whole-vector Q block and one K block is valid only for MHA (nH==nKV) and must decline
 	// otherwise.
 	FeatQKNormWhole ResidentFeature = "qk-norm-whole"
+	// FeatQKNormPostRoPE is per-head QK-norm applied AFTER RoPE (Hunyuan-V1-Dense).
+	FeatQKNormPostRoPE ResidentFeature = "qk-norm-post-rope"
 	// FeatKDA is Kimi Delta Attention's linear-attention mixer: a delta-rule recurrence like Gated DeltaNet (FeatDeltaNet) but with a
 	// per-channel decay (one value per row of the state matrix) where Gated DeltaNet's is one scalar per head. A different recurrence, so its
 	// own feature, not a FeatDeltaNet variant.
@@ -149,6 +152,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.NormPlacement == NormSandwich4, FeatSandwichNorm)
 	add(a.NormPlacement == NormPostOnly, FeatPostOnlyNorm)
 	add(a.QKNormWhole, FeatQKNormWhole)
+	add(a.QKNorm && a.QKNormPostRoPE, FeatQKNormPostRoPE)
 	add(a.NormPlacement == NormParallel, FeatParallelBlock)
 	// Per-layer NoPE (Cohere2 global layers skip RoPE). A backend that ropes every layer would corrupt the NoPE layers, so it is a distinct
 	// implemented-or-decline capability, not FeatPerLayerRoPE (differing rope tables).
@@ -193,7 +197,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.MoE != nil && a.MoE.SharedIntermediateDim > 0 && !a.MoE.SharedUngated, FeatMoEGatedShared)
 	add(a.MoE != nil && a.MoE.NGroup > 1 && a.MoE.GroupMaxScore, FeatMoEGroupMax)
 	add(a.MLA != nil, FeatMLA)
-	add(a.Granite != nil || a.Nemotron != nil, FeatSSM)
+	add((a.Granite != nil && a.Granite.NHeads > 0) || a.Nemotron != nil, FeatSSM)
 	add(a.Qwen35 != nil, FeatDeltaNet)
 	add(a.KDA != nil, FeatKDA)
 	add(a.Inkling2 != nil, FeatInkling2)
@@ -210,6 +214,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	// count where its config gives one.
 	add(a.Laguna != nil, FeatAttnOutputGateSoftplus)
 	add(a.AttnGate == GateSigmoid, FeatAttnOutputGateSigmoid)
+	add(a.NSA != nil, FeatNSA)
 	add(a.Laguna != nil && len(a.Laguna.HeadsPerLayer) > 0, FeatPerLayerQueryHeads)
 	// Gemma-4 E-model (E2B/E4B) shape: PLE, cross-layer shared KV and variable per-layer FFN width, all co-present. PLE alone catches every
 	// real E-model; the shared-KV and FFN disjuncts make the decline complete against a PLE-less variant.
@@ -259,6 +264,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 	for _, f := range a.ResidentFeatures() {
 		switch {
 		case f == FeatPerLayerQueryHeads:
+		case f == FeatNSA:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue

@@ -137,6 +137,7 @@ type cudaLayer struct {
 	q, k, v, o, g, u, d cudaWQ
 	qb, kb, vb          Buffer // QKV bias (absent ⇒ none)
 	ob                  Buffer // attention output-projection bias (GPT-2 c_proj, gpt-oss o_proj); absent ⇒ none
+	ub, db              Buffer // non-gated MLP up/down biases (GPT-2 / StarCoder2 / GPTBigCode); absent ⇒ none
 	hasOBias            bool
 	qNorm, kNorm        Buffer // per-head QK-norm weights (absent ⇒ arch has none)
 	window              int32  // sliding-window span for THIS layer; 0 = full causal
@@ -164,8 +165,9 @@ type cudaLayer struct {
 	kvSrc    int
 	// vNorm: scale-less v_norm on this layer's V before it is stored. HF and the CPU apply it on EVERY Gemma 4 layer
 	// that owns its K/V, K=V or not. Implies kEqV or a real v_proj.
-	vNorm             bool
-	preNorm, postNorm Buffer
+	vNorm                     bool
+	preNorm, postNorm         Buffer
+	preNormBias, postNormBias Buffer // LayerNorm biases (absent ⇒ zero bias)
 	// Gemma sandwich norms (absent unless NormSandwich4): applied to the SUBLAYER OUTPUT before
 	// the residual add, not to a GEMV input.
 	postAttnNorm, postMLPNorm Buffer
@@ -507,11 +509,11 @@ func (r *cudaResident) upW(h hostW) cudaWQ {
 	w := cudaWQ{kind: h.kind, W: r.upu32(h.wpk), N: h.N, K: h.K}
 	switch h.kind {
 	case "int4":
-		w.ws16 = r.upu16(h.ws16)
+		w.ws16 = r.upu16(scaleU16(h.ws16, h.scale))
 	case "q4k":
 		// scales and minimums live inside the super-blocks
 	default:
-		w.ws = r.up32(h.ws)
+		w.ws = r.up32(scaleF32(h.ws, h.scale))
 	}
 	return w
 }
@@ -1232,7 +1234,7 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 		// row (what every other model passes) would silently read the previous token's inputs: refuse by length, here, for every entry point.
 		return fmt.Errorf("cuda: Gemma 4 E-model embedding row has %d floats, want %d (hidden %d + %d layers x PLE width %d)", len(emb), r.embLen, r.hidden, r.nLayers, r.pleP)
 	}
-	if e := r.uploadEmb(emb); e != nil {
+	if e := r.uploadEmb(emb, pos); e != nil {
 		return e
 	}
 	if r.cacheProf {
@@ -1264,7 +1266,7 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 		if e := r.inkling2Final(); e != nil {
 			return e
 		}
-		if e := r.norm(r.x, r.finalNorm, r.aq, r.aSc); e != nil {
+		if e := r.normBias(r.x, r.finalNorm, r.finalNormBias, r.aq, r.aSc); e != nil {
 			return e
 		}
 		if e := r.doG(r.lmW, r.aq, r.aSc, nullBias, r.logits, 0); e != nil {
@@ -1277,8 +1279,8 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 
 // uploadEmb copies the token's embedding row into r.x as a copy on r.stream: stream order puts it after every launch queued before it
 // (the previous token's, which read r.x) and before every launch after it, with no device synchronization around it.
-func (r *cudaResident) uploadEmb(emb []float32) error {
-	return gpu.UploadPageableAsync(r.stream, r.x, r.applyInkling2EmbedNorm(emb))
+func (r *cudaResident) uploadEmb(emb []float32, pos int) error {
+	return gpu.UploadPageableAsync(r.stream, r.x, r.applyLearnedPos(r.applyInkling2EmbedNorm(emb), pos))
 }
 
 // step returns full logits — the general contract (sampler / constrained decode / logprobs).
@@ -1352,6 +1354,8 @@ type hostW struct {
 	// per-expert output scale table upNativeExperts uploads.
 	native   bool
 	outScale []float32
+	// scale, when neither 0 nor 1, multiplies every weight scale at upload (used to fold Granite.ResidMul into OProj).
+	scale float32
 }
 
 // packWeight quantizes/repacks a projection into the resident device layout, or errors

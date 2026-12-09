@@ -105,11 +105,8 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 			return nil, ErrDirNoStream{Family: arch.Name}
 		}
 	}
-	if arch.Name == "gpt2" {
-		if lora != nil {
-			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the gpt2 (Conv1D/fused-QKV) layout")
-		}
-		return buildGPT2Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, &h) // Conv1D layout + fused QKV need a dedicated path
+	if w, ok, err := buildOllamaSweepWeights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, lora, sink, id, abort, &h); ok {
+		return w, err
 	}
 	if arch.Granite != nil {
 		if lora != nil {
@@ -129,7 +126,7 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		}
 		return buildPhi3Weights(cfg, arch, st, quant, embedInt4, needCanonical, skipRow4, sink, id, abort, &h) // split fused qkv_proj + gate_up_proj → generic forward
 	}
-	if arch.Name == "glm_ocr" || arch.Name == "glm4" {
+	if arch.Name == "glm_ocr" || arch.Name == "glm4" || arch.Name == "glm" {
 		if lora != nil {
 			return nil, fmt.Errorf("decoder: LoRA merge unsupported for the %s (fused gate_up) layout", arch.Name)
 		}
@@ -400,8 +397,18 @@ func mergeLoRAMat(lora LoRAMerger, name string, data []float32, fresh bool, out,
 // loadModelNorms loads the model-level final norm and optional post-scale embedding norm.
 func loadModelNorms(st *safetensors.SafetensorsFile, mp func(string) string, s *archparts.TensorSchema, hd int, w *darch.Weights, arch *darch.Architecture) error {
 	var err error
-	if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
+	if arch.Name == "olmo" {
+		w.FinalNorm = make([]float32, hd)
+		for i := range w.FinalNorm {
+			w.FinalNorm[i] = 1
+		}
+	} else if w.FinalNorm, err = st.TensorF32(mp(s.FinalNorm), hd); err != nil {
 		return err
+	}
+	if arch.Name == "stablelm" {
+		if w.FinalNormBias, err = st.TensorF32(mp("model.norm.bias"), hd); err != nil {
+			return err
+		}
 	}
 	if s.EmbedNorm != "" {
 		if arch.EmbedNorm, err = st.TensorF32(mp(s.EmbedNorm), hd); err != nil {

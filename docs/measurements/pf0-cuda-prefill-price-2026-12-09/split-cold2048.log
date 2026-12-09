@@ -1,0 +1,60 @@
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:123: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:123: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (4 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny
+    moe_expert_major_residual_test.go:99: no fixture at ../../testdata/gemma4-moe-tiny: stat ../../testdata/gemma4-moe-tiny: no such file or directory
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3
+    moe_expert_major_residual_test.go:99: no fixture at ../../testdata/gemma4-moe-tiny-k3: stat ../../testdata/gemma4-moe-tiny-k3: no such file or directory
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (7 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (7 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:123: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny
+cuda: prefill width 2048 rows (5 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:123: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdentical (3.85s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny (1.81s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3 (0.63s)
+    --- SKIP: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny (0.00s)
+    --- SKIP: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3 (0.00s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny (0.73s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny (0.61s)
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 329 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:117: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 VmHWM=36540.6MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:129: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=2048 unprofiled median 12.392s (165.3 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:135: cold N=2048 unprofiled wall 12.392s (165.3 tok/s, 6.05 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=2048
+[decomp] cold N=2048 profiled: gemv 1.354590645s attn 894.816357ms rec 141.820223ms glue 19.110458ms moeFFN 10.094382945s (sum 12.504720628s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:135: cold N=2048      1.354590645s 894.816357ms 141.820223ms 19.110458ms 10.094382945s 12.504720628s    80.7%  (attn 7.2% rec 1.1%)
+[decomp] cold N=2048 moeFFN parts: route 3.883417784s admit 2.929705857s expert 2.025276444s fold 43.199349ms shared 1.057307327s (sum 9.938906761s of moeFFN 10.094382945s)
+    prefill_decomp_test.go:135: cold N=2048      moeFFN parts: route 3.883417784s admit 2.929705857s expert 2.025276444s fold 43.199349ms shared 1.057307327s (sum 9.938906761s of moeFFN 10.094382945s)
+    prefill_decomp_test.go:135: cold N=2048      ops: launches=701139 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0) syncUp=73882(24944.12MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1018(6275.66MiB) moeHits=0 moeMisses=14732 VmHWM=36577.3MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (65.20s)
+    --- PASS: TestPrefillDecomp/cold_N=2048 (12.43s)
+PASS
+ledger: 18 device(s) released in this run

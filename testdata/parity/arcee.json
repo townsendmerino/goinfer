@@ -1,0 +1,23 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/modern_dense_wave4_test.go",
+    "internal/runtime/families/arch_modern_dense_wave4.go"
+  ],
+  "deps_hash": "sha256:9a6689f845c8f82fef0fb3135da3cf08736aa107fad97d7c29961a934bc0351f",
+  "status": "validated",
+  "validated_at": "24f3f7604",
+  "date": "2026-12-08",
+  "reference": "transformers 5.15.0 bf16 (arcee-ai/AFM-4.5B); tiny golden: refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (ArceeForCausalLM, tiny random)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 0.999154,
+    "cosine_mean": 0.999885
+  }
+}

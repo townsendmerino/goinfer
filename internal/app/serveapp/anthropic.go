@@ -67,9 +67,11 @@ func (s *server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", "messages must not be empty")
 		return
 	}
-	if s.fastRoute(r, &req.Model) {
+	fast := s.fastRoute(r, &req.Model)
+	if fast {
 		req.ApplyFast()
 	}
+	r = routeKVReadOnly(r, fast)
 	s.withModelAnthropic(w, req.Model, func(lm *loadedModel) { s.serveMessagesWith(w, r, req, lm) })
 }
 
@@ -132,13 +134,15 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 			tm = lm.constrainedTemplate(ts)
 		}
 	}
-	ids, idsOut, err := lm.encodePrompt(tm, system, turns, tools, s.idsCheckFor(lm, r, carriers))
+	ns := requestNamespace(r)
+	ck := s.idsCheckFor(lm, r, carriers)
+	enc, err := lm.encodePromptIn(tm, system, turns, tools, ck, ns)
 	if err != nil {
 		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "encode: "+err.Error())
 		return
 	}
-	s.noteIDs(r, idsOut)
-	if gr, err = lm.prepareTurn(sm, tm, system, turns, tools, ids); err != nil {
+	s.noteIDs(r, enc.Outcome)
+	if gr, err = lm.prepareTurn(sm, tm, system, turns, tools, enc, ck, ns); err != nil {
 		writeAnthropicPrepareErr(w, err)
 		return
 	}

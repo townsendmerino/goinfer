@@ -200,6 +200,97 @@ func representativeConfig(modelType string) *Config {
 			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1.5e-5, RoPEGlobalBase: 500000,
 			HiddenAct: "silu", AttentionBias: true, PartialRotaryFactor: 0.5,
 		}
+	case "starcoder2":
+		return &Config{
+			ModelType: "starcoder2", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, IntermediateDim: 32, LayerNormEpsilon: 1e-5, RoPEGlobalBase: 100000,
+			HiddenAct: "gelu_pytorch_tanh", AttentionBias: true, SlidingWindow: 8,
+		}
+	case "granitemoe":
+		return &Config{
+			ModelType: "granitemoe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, IntermediateDim: 32, RMSNormEps: 1e-6, RoPEGlobalBase: 10000,
+			NumLocalExperts: 4, NumExpertsPerTok: 2, EmbeddingMultiplier: 2.0,
+			ResidualMultiplier: 0.22, AttentionMultiplier: 0.25, LogitsScaling: 2.0,
+		}
+	case "gpt_bigcode":
+		return &Config{
+			ModelType: "gpt_bigcode", VocabSize: 128, NEmbd: 16, NLayer: 2, NHead: 4,
+			NumKVHeads: 1, NPositions: 32, NInner: 32, LayerNormEpsilon: 1e-5,
+			ActivationFunction: "gelu_pytorch_tanh",
+		}
+	case "qwen":
+		return &Config{
+			ModelType: "qwen", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			IntermediateDim: 64, LayerNormEpsilon: 1e-6, RoPEGlobalBase: 10000, MaxPositions: 64,
+		}
+	case "arcee":
+		return &Config{
+			ModelType: "arcee", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "relu2",
+		}
+	case "seed_oss":
+		return &Config{
+			ModelType: "seed_oss", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-6, RoPEGlobalBase: 10000,
+			HiddenAct: "silu", AttentionBias: true,
+		}
+	case "ernie4_5":
+		return &Config{
+			ModelType: "ernie4_5", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
+			HiddenAct: "silu",
+		}
+	case "helium":
+		return &Config{
+			ModelType: "helium", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-8, RoPEGlobalBase: 100000,
+			HiddenAct: "silu",
+		}
+	case "stablelm":
+		return &Config{
+			ModelType: "stablelm", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, LayerNormEpsilon: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu", PartialRotaryFactor: 0.5, AttentionBias: true,
+		}
+	case "olmo":
+		return &Config{
+			ModelType: "olmo", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 4, IntermediateDim: 32, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "hunyuan_v1_dense":
+		return &Config{
+			ModelType: "hunyuan_v1_dense", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
+	case "hunyuan_v1_moe":
+		return &Config{
+			ModelType: "hunyuan_v1_moe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, NumExperts: 4, NumExpertsPerTok: 2,
+			NSharedExperts: 1, RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "olmoe":
+		return &Config{
+			ModelType: "olmoe", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 4, HeadDim: 4, IntermediateDim: 32, NumExperts: 4, NumExpertsPerTok: 2,
+			RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
+	case "dots1":
+		return &Config{
+			ModelType: "dots1", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, MoeIntermediateSize: 16,
+			NRoutedExperts: 4, NumExpertsPerTok: 2, NSharedExperts: 1, FirstKDenseReplace: 1,
+			NGroup: 2, TopkGroup: 1, RoutedScalingFactor: 1.5, RMSNormEps: 1e-6, RoPEGlobalBase: 10000,
+			HiddenAct: "silu",
+		}
+	case "glm":
+		return &Config{
+			ModelType: "glm", VocabSize: 128, HiddenDim: 16, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 4, IntermediateDim: 32, PartialRotaryFactor: 0.5,
+			AttentionBias: true, RMSNormEps: 1e-5, RoPEGlobalBase: 10000, HiddenAct: "silu",
+		}
 	case "olmo3":
 		// Olmo 3: NormPostOnly + QKNormWhole + sliding/full 3:1 + YaRN-on-full-only. Explicit
 		// LayerTypes (one full among four) so the interleave AND the YaRN-only-on-full split are
@@ -441,6 +532,12 @@ func representativeConfig(modelType string) *Config {
 			RopeParameters: json.RawMessage(`{"full_attention":{"rope_type":"yarn","rope_theta":32000,"factor":16,"original_max_position_embeddings":4,"beta_fast":32,"beta_slow":1},` +
 				`"sliding_attention":{"rope_type":"default","rope_theta":32000}}`),
 		}
+	case "llama-nsa", "llama_nsa":
+		return &Config{
+			ModelType: "llama-nsa", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, RMSNormEps: 1e-5, RoPEGlobalBase: 500000,
+			BlockSize: 16, BlockCounts: 16, WindowSize: 128,
+		}
 	case "spark2_5":
 		// Mirrors testdata/spark2-5-tiny (the spark2_5_tiny pin script (refforward's docs/anchors.md)): decoupled head_dim
 		// (32, not hidden/heads=16), 1:3 sliding:full interleave with a window smaller than a
@@ -641,10 +738,25 @@ var familyDocs = map[string]familyDoc{
 	"qwen3_vl_moe":        {"Qwen3-VL MoE", "Qwen3-VL-30B-A3B: qwen3_moe (QK-norm, 128 experts top 8, no shared expert) + interleaved m-RoPE; the Qwen3-VL vision tower with DeepStack", "safetensors", "text (+ vision tower)"},
 	"llama":               {"Llama", "Meta Llama 2/3 dense (single-base RoPE)", "safetensors, GGUF, GPTQ, AWQ", "text"},
 	"smollm3":             {"SmolLM3", "HuggingFaceTB SmolLM3-3B: llama dense + per-layer NoPE on every 4th layer, tied embeddings", "safetensors", "text"},
-	"olmo2":               {"Olmo 2", "Ai2 Olmo 2 (1B/7B/13B/32B): post-only RMSNorm, whole-vector QK-norm, full attention with standard RoPE", "safetensors", "text"},
+	"olmo2":               {"Olmo 2", "Ai2 Olmo 2 (1B/7B/13B/32B): post-only RMSNorm, whole-vector QK-norm, full attention with standard RoPE", "safetensors, GGUF", "text"},
 	"olmo3":               {"Olmo 3", "Ai2 Olmo 3 (7B/32B): no pre-norm at all (post-only), whole-vector QK-norm, sliding/full 3:1 + YaRN on full layers only", "safetensors", "text"},
-	"exaone4":             {"EXAONE 4.0", "LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid", "safetensors", "text"},
-	"glm4":                {"GLM-4", "Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE", "safetensors", "text"},
+	"exaone4":             {"EXAONE 4.0", "LG AI Research EXAONE 4.0 (1.2B/32B): post-only RMSNorm, per-head QK-norm, optional 3:1 sliding/NoPE-full hybrid", "safetensors, GGUF", "text"},
+	"glm4":                {"GLM-4", "Zhipu GLM-4 dense (9B/32B-0414): 4-norm sandwich RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE", "safetensors, GGUF", "text"},
+	"starcoder2":          {"StarCoder2", "BigCode StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP", "safetensors, GGUF", "text"},
+	"granitemoe":          {"Granite-MoE", "IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)", "safetensors, GGUF", "text"},
+	"gpt_bigcode":         {"StarCoder / GPTBigCode", "BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP", "safetensors", "text"},
+	"qwen":                {"Qwen 1", "Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)", "safetensors", "text"},
+	"arcee":               {"Arcee AFM", "Arcee AFM (4.5B): RMSNorm, GQA, NeoX RoPE, non-gated ReLU² MLP", "safetensors, GGUF", "text"},
+	"seed_oss":            {"Seed-OSS", "ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"ernie4_5":            {"ERNIE 4.5", "Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"helium":              {"Helium 1", "Kyutai Helium-1 (2B): RMSNorm (1e-8), GQA, pairwise RoPE, SwiGLU MLP", "safetensors", "text"},
+	"stablelm":            {"StableLM-2", "Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"olmo":                {"OLMo 1", "Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"hunyuan_v1_dense":    {"Hunyuan-V1 Dense", "Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP", "safetensors, GGUF", "text"},
+	"hunyuan_v1_moe":      {"Hunyuan-V1 MoE", "Tencent Hunyuan-A13B MoE: RMSNorm, GQA, post-RoPE per-head QK-norm, top-k SwiGLU MoE + ungated shared MLP", "safetensors", "text"},
+	"olmoe":               {"OLMoE", "Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE", "safetensors", "text"},
+	"dots1":               {"dots.llm1", "RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm, GQA, per-head QK-norm, dense prefix, sigmoid/bias/group MoE + ungated shared expert", "safetensors", "text"},
+	"glm":                 {"GLM-4 Chat", "THUDM GLM-4-9B-Chat: Pre2 RMSNorm, GQA with QKV biases, 50% partial pairwise RoPE, fused gate_up SwiGLU", "safetensors", "text"},
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
@@ -675,6 +787,8 @@ var familyDocs = map[string]familyDoc{
 	"flint":            {"Flint", "Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert", "safetensors, GGUF", "text"},
 	"inkling2_loop":    {"Inkling 2 Mini", "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal", "GGUF", "text"},
 	"spark2_5":         {"Spark-X2.5", "XHToken Spark-X2.5 (1.7B/4B): fused QKV, sigmoid head-wise attention output gate, 1:3 sliding:full interleave with layer-dependent partial RoPE, gated exact-GELU MLP", "safetensors", "text"},
+	"llama-nsa":        {"Llama-NSA / MoBA", "Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate", "safetensors", "text"},
+	"llama_nsa":        {"Llama-NSA / MoBA", "Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate", "safetensors", "text"},
 	"granitemoehybrid": {"Granite-4.0-H", "IBM Granite-4.0-H: Mamba-2 + attention hybrid + MoE-on-every-layer", "safetensors, GGUF", "text"},
 	"granite":          {"Granite 4.2", "IBM Granite 4.2 dense (3B/8B/30B): llama skeleton + Granite's scalar multipliers", "safetensors, GGUF", "text"},
 	"nemotron_h":       {"Nemotron-H", "NVIDIA Nemotron-H/Nemotron 3 Nano single-op-per-block hybrid (mamba | attention | relu² MLP | MoE-FFN)", "safetensors, GGUF", "text"},
@@ -742,6 +856,21 @@ var siteDocs = map[string]siteDoc{
 	"olmo3":            {"Ai2's Olmo 3, 7B and 32B.", []string{"chat"}},
 	"exaone4":          {"LG AI Research's EXAONE 4.0, 1.2B and 32B.", []string{"chat"}},
 	"glm4":             {"Zhipu's GLM-4 dense, 9B and 32B (0414).", []string{"chat"}},
+	"starcoder2":       {"BigCode's StarCoder2 code models, 3B through 15B.", []string{"code"}},
+	"granitemoe":       {"IBM's Granite 3.0 and 3.1 mixture-of-experts, 1B and 3B.", []string{"chat"}},
+	"gpt_bigcode":      {"BigCode's StarCoder 1, SantaCoder, and SQLCoder.", []string{"code"}},
+	"qwen":             {"Alibaba's Qwen 1 dense models, 1.8B through 72B.", []string{"chat"}},
+	"arcee":            {"Arcee's AFM dense models (AFM-4.5B) with non-gated ReLU² MLP.", []string{"chat"}},
+	"seed_oss":         {"ByteDance's Seed-OSS dense models (36B).", []string{"chat"}},
+	"ernie4_5":         {"Baidu's ERNIE 4.5 dense models (0.3B).", []string{"chat"}},
+	"helium":           {"Kyutai's Helium-1 dense models (2B).", []string{"chat"}},
+	"stablelm":         {"Stability AI's StableLM-2 dense models (1.6B and 12B).", []string{"chat"}},
+	"olmo":             {"Ai2's OLMo 1 open dense models (1B and 7B).", []string{"chat"}},
+	"hunyuan_v1_dense": {"Tencent's Hunyuan-V1 dense models (0.5B through 7B).", []string{"chat"}},
+	"hunyuan_v1_moe":   {"Tencent's Hunyuan-A13B sparse MoE model.", []string{"chat"}},
+	"olmoe":            {"Ai2's OLMoE-1B-7B open mixture-of-experts model.", []string{"chat"}},
+	"dots1":            {"RedNote's dots.llm1 142B-A14B sparse MoE model.", []string{"chat"}},
+	"glm":              {"THUDM's GLM-4-9B-Chat dense model.", []string{"chat"}},
 	"aion_instruct":    {"Microsoft's Aion 1.0 Instruct, 2.3B.", []string{"chat"}},
 	"phi3":             {"Microsoft's Phi-3 and Phi-4.", []string{"chat"}},
 	"glm_ocr":          {"Zhipu's GLM-OCR document model. Reads an image of a page: text, a table or a formula out, or, given a schema, JSON that matches it (goinfer-chat --image invoice.png --schema invoice.schema.json). Verified on the real checkpoint, token-identical to transformers at f32. Images up to 6,144 image tokens, about 4.8 megapixels (the default); --vision-max-pixels lowers the cap, and the CPU vision tower's cost falls with it.", []string{"chat", "vision"}},
@@ -756,6 +885,7 @@ var siteDocs = map[string]siteDoc{
 	"voxtral":          {"Mistral's Voxtral Mini 3B, speech understanding and transcription. Takes an audio clip in a chat message (verified on Voxtral Mini 3B: two English clips transcribed token for token against transformers).", []string{"audio"}},
 	"smollm3":          {"Hugging Face's SmolLM3, 3B.", []string{"chat"}},
 	"spark2_5":         {"XHToken's Spark-X2.5, 1.7B and 4B.", []string{"chat"}},
+	"llama-nsa":        {"Native Sparse Attention and MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B).", []string{"chat"}},
 	"gpt-oss":          {"OpenAI's open-weight gpt-oss, 20B and 120B.", []string{"chat"}},
 	"granitemoehybrid": {"IBM's Granite 4.0-H: Mamba-2 layers plus attention and experts.", []string{"chat"}},
 	"nemotron_h":       {"NVIDIA's Nemotron-H and Nemotron 3 Nano: a Mamba-2 hybrid.", []string{"chat"}},

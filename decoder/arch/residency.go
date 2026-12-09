@@ -31,6 +31,8 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 		// from the ordinary MoE checks.
 	case a.Llama4 != nil:
 		return archparts.RunnerShapeOwnForward
+	case a.NSA != nil:
+		return archparts.RunnerShapeOwnForward
 	case a.LFM2 != nil:
 		// LFM2/LFM3 fall through to the per-backend gates: table-driven backends admit opShortConv via their support
 		// table (program.Metal, program.CUDA), while feature-set backends decline via FeatShortConv.
@@ -42,7 +44,7 @@ func (a *Architecture) RunnerShapeDeclineSSM(ssmResident bool) string {
 	// attention), so it bypasses the standard GQA gates below. Admitted only
 	// under ssmResident (GOINFER_SSM_RESIDENT, ssmResidentEnv).
 	if a.Granite != nil {
-		if !ssmResident {
+		if a.Granite.NHeads > 0 && !ssmResident {
 			return archparts.RunnerShapeBringUp
 		}
 		return ""

@@ -283,6 +283,30 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "arcee",
+    "model_types": [
+      "arcee"
+    ],
+    "display_name": "Arcee AFM",
+    "description": "Arcee AFM (4.5B): RMSNorm, GQA, NeoX RoPE, non-gated ReLU² MLP",
+    "summary": "Arcee's AFM dense models (AFM-4.5B) with non-gated ReLU² MLP.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "ReLU² (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/0.99915"
+  },
+  {
     "name": "cohere",
     "model_types": [
       "cohere"
@@ -331,6 +355,30 @@
     "parity": "full-oracle 100.0%/1.00000"
   },
   {
+    "name": "ernie4_5",
+    "model_types": [
+      "ernie4_5"
+    ],
+    "display_name": "ERNIE 4.5",
+    "description": "Baidu ERNIE-4.5 dense (0.3B): RMSNorm, GQA, pairwise RoPE, SwiGLU MLP",
+    "summary": "Baidu's ERNIE 4.5 dense models (0.3B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
     "name": "exaone4",
     "model_types": [
       "exaone4"
@@ -349,10 +397,10 @@
     "norm": "RMSNorm, post-only",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "flint",
@@ -396,6 +444,30 @@
     "qk_norm": false,
     "rope_style": "partial",
     "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/0.99956"
+  },
+  {
+    "name": "glm",
+    "model_types": [
+      "glm"
+    ],
+    "display_name": "GLM-4 Chat",
+    "description": "THUDM GLM-4-9B-Chat: Pre2 RMSNorm, GQA with QKV biases, 50% partial pairwise RoPE, fused gate_up SwiGLU",
+    "summary": "THUDM's GLM-4-9B-Chat dense model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "partial",
+    "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors",
@@ -617,6 +689,78 @@
     "parity": "full-oracle 100.0%/1.00000"
   },
   {
+    "name": "helium",
+    "model_types": [
+      "helium"
+    ],
+    "display_name": "Helium 1",
+    "description": "Kyutai Helium-1 (2B): RMSNorm (1e-8), GQA, pairwise RoPE, SwiGLU MLP",
+    "summary": "Kyutai's Helium-1 dense models (2B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "hunyuan_v1_dense",
+    "model_types": [
+      "hunyuan_v1_dense"
+    ],
+    "display_name": "Hunyuan-V1 Dense",
+    "description": "Tencent Hunyuan-V1 dense (0.5B-7B): RMSNorm, GQA, post-RoPE per-head QK-norm, SwiGLU MLP",
+    "summary": "Tencent's Hunyuan-V1 dense models (0.5B through 7B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "hunyuan_v1_moe",
+    "model_types": [
+      "hunyuan_v1_moe"
+    ],
+    "display_name": "Hunyuan-V1 MoE",
+    "description": "Tencent Hunyuan-A13B MoE: RMSNorm, GQA, post-RoPE per-head QK-norm, top-k SwiGLU MoE + ungated shared MLP",
+    "summary": "Tencent's Hunyuan-A13B sparse MoE model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "inkling2_loop",
     "model_types": [
       "inkling2_loop"
@@ -790,6 +934,31 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000 +coherent"
   },
   {
+    "name": "llama-nsa",
+    "model_types": [
+      "llama-nsa",
+      "llama_nsa"
+    ],
+    "display_name": "Llama-NSA / MoBA",
+    "description": "Native Sparse Attention / MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B): mean-pooled block compression, top-K block selection, optional sliding window, 3-way sigmoid gate",
+    "summary": "Native Sparse Attention and MoBA over Llama (zen-E/NSA-1B, zen-E/MoBA-1B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "mellum",
     "model_types": [
       "mellum"
@@ -888,6 +1057,54 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "olmo",
+    "model_types": [
+      "olmo"
+    ],
+    "display_name": "OLMo 1",
+    "description": "Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP",
+    "summary": "Ai2's OLMo 1 open dense models (1B and 7B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "olmoe",
+    "model_types": [
+      "olmoe"
+    ],
+    "display_name": "OLMoE",
+    "description": "Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE",
+    "summary": "Ai2's OLMoE-1B-7B open mixture-of-experts model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse, no-shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "olmo2",
     "model_types": [
       "olmo2"
@@ -906,10 +1123,10 @@
     "norm": "RMSNorm, post-only",
     "activation": "SwiGLU",
     "tied_lm_head": false,
-    "loaders": "safetensors",
+    "loaders": "safetensors, GGUF",
     "modality": "text",
     "gpu_residency_eligible": true,
-    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "olmo3",
@@ -970,6 +1187,30 @@
       "needs": "~3 GB resident at --quant int4",
       "tools": "not yet measured"
     }
+  },
+  {
+    "name": "qwen",
+    "model_types": [
+      "qwen"
+    ],
+    "display_name": "Qwen 1",
+    "description": "Alibaba Qwen 1 (1.8B-72B): RMSNorm, MHA fused c_attn with bias, NeoX RoPE, SwiGLU (w2 gate, w1 up)",
+    "summary": "Alibaba's Qwen 1 dense models, 1.8B through 72B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "qwen2",
@@ -1194,6 +1435,30 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "seed_oss",
+    "model_types": [
+      "seed_oss"
+    ],
+    "display_name": "Seed-OSS",
+    "description": "ByteDance Seed-OSS (36B): RMSNorm, GQA with QKV biases, NeoX RoPE, SwiGLU MLP",
+    "summary": "ByteDance's Seed-OSS dense models (36B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "smollm3",
     "model_types": [
       "smollm3"
@@ -1238,7 +1503,79 @@
     "tied_lm_head": false,
     "loaders": "safetensors",
     "modality": "text",
-    "gpu_residency_eligible": false,
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "stablelm",
+    "model_types": [
+      "stablelm"
+    ],
+    "display_name": "StableLM-2",
+    "description": "Stability AI StableLM-2 (1.6B/12B): LayerNorm with biases, GQA, QKV bias, partial NeoX RoPE, SwiGLU MLP",
+    "summary": "Stability AI's StableLM-2 dense models (1.6B and 12B).",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "partial",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "gpt_bigcode",
+    "model_types": [
+      "gpt_bigcode"
+    ],
+    "display_name": "StarCoder / GPTBigCode",
+    "description": "BigCode StarCoder 1 / SantaCoder / SQLCoder: LayerNorm, learned pos, MQA fused c_attn, non-gated GELU-tanh MLP",
+    "summary": "BigCode's StarCoder 1, SantaCoder, and SQLCoder.",
+    "tasks": [
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "learned/none",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "GELU-tanh (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "starcoder2",
+    "model_types": [
+      "starcoder2"
+    ],
+    "display_name": "StarCoder2",
+    "description": "BigCode StarCoder2 (3B/7B/15B): LayerNorm, GQA, sliding window, QKV/O/MLP biases, non-gated GELU-tanh MLP",
+    "summary": "BigCode's StarCoder2 code models, 3B through 15B.",
+    "tasks": [
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "LayerNorm, pre-norm",
+    "activation": "GELU-tanh (non-gated)",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
   },
   {
@@ -1264,6 +1601,30 @@
     "modality": "text (+ audio encoder)",
     "gpu_residency_eligible": true,
     "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "dots1",
+    "model_types": [
+      "dots1"
+    ],
+    "display_name": "dots.llm1",
+    "description": "RedNote dots.llm1 (142B-A14B): Pre2 RMSNorm, GQA, per-head QK-norm, dense prefix, sigmoid/bias/group MoE + ungated shared expert",
+    "summary": "RedNote's dots.llm1 142B-A14B sparse MoE model.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
     "name": "gpt-oss",
@@ -1336,6 +1697,30 @@
       "needs": "~8 GB resident at --quant int4; see docs/quantization.md on MoE and low-bit. Tokenizer: pre=\"dbrx\", measured cl100k-shaped (tokenizer/gguf.go) — no PreTokenizerDecline",
       "tools": "not yet measured"
     }
+  },
+  {
+    "name": "granitemoe",
+    "model_types": [
+      "granitemoe"
+    ],
+    "display_name": "Granite-MoE",
+    "description": "IBM Granite 3.0/3.1 MoE (1B/3B): GQA + routed SwiGLU MoE + Granite scalar multipliers (no Mamba, no shared expert)",
+    "summary": "IBM's Granite 3.0 and 3.1 mixture-of-experts, 1B and 3B.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "state-space hybrid (Mamba-2)",
+    "moe": "sparse, no-shared",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "full-oracle 100.0%/1.00000"
   },
   {
     "name": "nemotron_h",
