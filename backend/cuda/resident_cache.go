@@ -258,6 +258,18 @@ func (r *cudaResident) waitMiss(j int) error {
 	return r.stream.Wait(r.evMiss[r.missEv[j]])
 }
 
+// dmaScales (race hunt) queues piece i's scales into w's slot at byte sAt: through the pinned staging buffer in modes 5 and
+// 7, else straight from the mapping.
+func (r *cudaResident) dmaScales(w *cudaWQ, g *giwStack, i, sAt, ns int) error {
+	if (r.pfDMAMode == 5 || r.pfDMAMode == 7) && g.s[i].Buffer() == (Buffer{}) && r.dmaStage != nil && r.dmaStageOff+ns <= len(r.dmaStage.Slice()) {
+		off := r.dmaStageOff
+		copy(r.dmaStage.Slice()[off:off+ns], g.s[i].Bytes())
+		r.dmaStageOff += ns
+		return r.dmaQ.UploadAsyncAt(w.ws16.At(sAt), r.dmaStage, off, ns)
+	}
+	return r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns)
+}
+
 // dmaExpertSlot enqueues one expert's weight+scales copy on dmaQ, stream-ordered and unsynchronized —
 // the overlap-mode twin of appendExpertSlot.
 func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
@@ -277,9 +289,9 @@ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
 				return err
 			}
 			wAt += nw
-			if g.s != nil {
+			if g.s != nil && r.pfDMAMode < 6 {
 				ns := len(g.s[i].Bytes())
-				if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
+				if err := r.dmaScales(w, g, i, sAt, ns); err != nil {
 					return err
 				}
 				sAt += ns
@@ -291,10 +303,21 @@ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
 			r.profSBytes += uint64(w.perExpertS * 2)
 			r.profSCalls++
 		}
-		if w.native {
-			return nil
+		if !w.native {
+			if err := r.permuteSlot(r.dmaQ, w, slot); err != nil {
+				return err
+			}
 		}
-		return r.permuteSlot(r.dmaQ, w, slot)
+		if g.s != nil && r.pfDMAMode >= 6 { // race hunt: the scales last, straight before the caller's Record
+			for i := e * g.per; i < (e+1)*g.per; i++ {
+				ns := len(g.s[i].Bytes())
+				if err := r.dmaScales(w, g, i, sAt, ns); err != nil {
+					return err
+				}
+				sAt += ns
+			}
+		}
+		return nil
 	}
 	wOff, wLen := e*w.perExpertW*4, w.perExpertW*4
 	sOff, sLen := e*w.perExpertS*2, w.perExpertS*2

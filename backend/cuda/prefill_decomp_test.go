@@ -28,7 +28,7 @@ var (
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
 	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
-	decompDMAMode = flag.Int("decomp.dmamode", 0, "race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy")
+	decompDMAMode = flag.Int("decomp.dmamode", 0, "race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy, 5 scales through the stage, 6 scales last, 7 both")
 	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")

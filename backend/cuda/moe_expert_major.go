@@ -576,6 +576,9 @@ func (r *cudaResident) prefillDMAStageNeed() int {
 		for _, w := range []*cudaWQ{&L.expGU, &L.expDown} {
 			if w.giw != nil && len(w.giw.w) > 0 && w.giw.w[0].Buffer() == (Buffer{}) {
 				n += w.perExpertW * 4
+				if r.pfDMAMode == 5 || r.pfDMAMode == 7 {
+					n += w.perExpertS * 2
+				}
 			}
 		}
 		need = max(need, n)
