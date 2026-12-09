@@ -1,6 +1,6 @@
 # PF4 probe: the tensor-core GEMM on Qwen3.6-35B-A3B's batched prefill (registration, 2026-12-09)
 
-Registered 2026-12-09 13:52 PST, before the probe's first run. Tier 1, by day, on an RTX 2070 SUPER, 8 GB.
+Registered 2026-12-09 13:51 PST, before the probe's first run. Tier 1, by day, on an RTX 2070 SUPER, 8 GB.
 
 ## Question
 
