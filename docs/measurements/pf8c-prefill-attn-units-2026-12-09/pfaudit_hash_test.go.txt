@@ -1,0 +1,91 @@
+//go:build goinfer_testhooks
+
+package decoder
+
+// The hash harness of docs/measurements/pf8c-prefill-attn-units-2026-12-09, kept there as text: the bits of a real checkpoint's
+// batched CPU prefill logits, as one hash a prompt, so two builds can be compared end to end.
+
+import (
+	"context"
+	"encoding/binary"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+func TestPFAuditHash(t *testing.T) {
+	testgate.RequireMeasure(t)
+	f := strings.Split(os.Getenv("PFA_MODEL"), "=")
+	if len(f) != 3 {
+		t.Fatalf("PFA_MODEL: want name=path=quant")
+	}
+	name, path, quant := f[0], os.ExpandEnv(f[1]), f[2]
+	if p, err := strconv.Atoi(os.Getenv("PFA_PROCS")); err == nil && p > 0 {
+		runtime.GOMAXPROCS(p)
+	}
+	var depths []int
+	for s := range strings.SplitSeq(os.Getenv("PFA_DEPTHS"), ",") {
+		if d, err := strconv.Atoi(s); err == nil && d > 0 {
+			depths = append(depths, d)
+		}
+	}
+	if len(depths) == 0 {
+		depths = []int{512, 3900}
+	}
+	maxDepth := 0
+	for _, d := range depths {
+		maxDepth = max(maxDepth, d)
+	}
+	m, err := Load(path, Options{Backend: "cpu", Quant: quant})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	tk, err := tokenizer.LoadGGUF(path)
+	if err != nil {
+		t.Fatalf("tokenizer: %v", err)
+	}
+	// Two prompts: the one the timed runs use, and a spread of token ids so the keys are not near-copies of each other.
+	text, err := tk.Encode("Continue this text. "+strings.Repeat(" the", maxDepth+64), true)
+	if err != nil || len(text) < maxDepth {
+		t.Fatalf("encode: %d tokens, err %v", len(text), err)
+	}
+	spread := make([]int, maxDepth)
+	for i := range spread {
+		spread[i] = 1000 + (i*7919+13)%30000
+	}
+	fmt.Printf("PFAHASH GOMAXPROCS=%d GOARCH=%s model=%s quant=%s\n", runtime.GOMAXPROCS(0), runtime.GOARCH, name, quant)
+	for _, p := range []struct {
+		name string
+		ids  []int
+	}{{"text", text}, {"spread", spread}} {
+		for _, d := range depths {
+			t0 := time.Now()
+			lg, err := m.PrefillLogitsForTest(context.Background(), p.ids[:d], m.NewCache(d+8))
+			if err != nil {
+				t.Fatalf("%s depth %d: %v", p.name, d, err)
+			}
+			h := fnv.New64a()
+			var b [4]byte
+			arg := 0
+			for i, v := range lg {
+				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+				h.Write(b[:])
+				if v > lg[arg] {
+					arg = i
+				}
+			}
+			fmt.Printf("PFAHASH %s prompt=%s depth=%d logits=%d fnv64a=%016x argmax=%d  (%.1f s)\n", name, p.name, d, len(lg),
+				h.Sum64(), arg, time.Since(t0).Seconds())
+		}
+	}
+}
