@@ -4,8 +4,11 @@ package cuda
 
 import (
 	"context"
+	"encoding/binary"
 	"flag"
 	"fmt"
+	"hash/fnv"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -19,9 +22,11 @@ import (
 )
 
 var (
-	decompKV     = flag.String("decomp.kv", "", "optional -kv flag passed to loadLikeServe (for example, i8 or f16)")
-	decompCtx    = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
-	decompAppend = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
+	decompKV      = flag.String("decomp.kv", "", "optional -kv flag passed to loadLikeServe (for example, i8 or f16)")
+	decompCtx     = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
+	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
+	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
+	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: route (the batched MoE router)")
 )
 
 type decompTraceCounts struct {
@@ -40,7 +45,8 @@ type decompTraceCounts struct {
 	fastAttn     int
 	exactAttn    int
 	fastGemm     int
-	splitAttn    int // prefillSplitKVAttn row groups (three launches each): the exact attention past the single-launch key bound
+	splitAttn    int    // prefillSplitKVAttn row groups (three launches each): the exact attention past the single-launch key bound
+	logitsHash   uint64 // FNV-64a of the pass's last-row logits bits: equal across two arms of an exact lever
 }
 
 // TestPrefillDecomp splits batched-prefill time into GEMV / attention / recurrence / glue / MoE FFN (and an expert-major
@@ -113,10 +119,23 @@ func TestPrefillDecomp(t *testing.T) {
 	}
 	defer mc.Close()
 	rf := mustResident(t, mc)
+	if *decompSplitKV {
+		prefillSplitKVForceForTest = true
+		t.Cleanup(func() { prefillSplitKVForceForTest = false })
+	}
+	for f := range strings.SplitSeq(*decompOff, ",") {
+		switch strings.TrimSpace(f) {
+		case "":
+		case "route":
+			rf.routeRowsOff = true
+		default:
+			t.Fatalf("-decomp.off: unknown lever %q", f)
+		}
+	}
 	batched, why := rf.PrefillPath()
 	hwm0, swap0 := readDecompProcMemMiB()
-	t.Logf("model=%s decode=%q batched=%v path=%q passRows=%d fastFloor=%d cacheExperts=%v cacheSlots=%d VmHWM=%.1fMiB VmSwap=%.1fMiB",
-		name, mc.DecodePath(), batched, why, rf.prefillPassRows(), rf.FastPrefillFloor(), rf.cacheExperts, rf.cacheSlots, hwm0, swap0)
+	t.Logf("model=%s decode=%q batched=%v path=%q passRows=%d fastFloor=%d cacheExperts=%v cacheSlots=%d off=%q splitkvForced=%v VmHWM=%.1fMiB VmSwap=%.1fMiB",
+		name, mc.DecodePath(), batched, why, rf.prefillPassRows(), rf.FastPrefillFloor(), rf.cacheExperts, rf.cacheSlots, *decompOff, *decompSplitKV, hwm0, swap0)
 
 	_, _, _, _, _, _, vocab := mc.Dims()
 	maxK := slices.Max(depths)
@@ -220,13 +239,13 @@ func runDecompCell(t *testing.T, rf *cudaResident, label string, rows, prefix []
 		t.Logf("%-16s moeFFN parts: route %v admit %v expert %v fold %v shared %v (sum %v of moeFFN %v)",
 			label, mp[moeRoutePart], mp[moeAdmitPart], mp[moeExpertPart], mp[moeFoldPart], mp[moeSharedPart], parts, best.moe)
 	}
-	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d VmHWM=%.1fMiB VmSwap=%.1fMiB",
+	t.Logf("%-16s ops: launches=%d (fastGemm=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d) syncUp=%d(%.2fMiB) asyncUp=%d(%.2fMiB) down=%d(%.2fMiB) alloc=%d(%.2fMiB) peakLive=%.2fMiB moeHits=%d moeMisses=%d logits=%016x VmHWM=%.1fMiB VmSwap=%.1fMiB",
 		label, tc.launches, tc.fastGemm, tc.fastAttn, tc.exactAttn, tc.splitAttn,
 		tc.syncUploads, float64(tc.syncUploadB)/(1<<20),
 		tc.asyncUploads, float64(tc.asyncUploadB)/(1<<20),
 		tc.downloads, float64(tc.downloadB)/(1<<20),
 		tc.allocs, float64(tc.allocB)/(1<<20), float64(tc.peakLiveB)/(1<<20),
-		tc.moeHits, tc.moeMisses, hwm, swap)
+		tc.moeHits, tc.moeMisses, tc.logitsHash, hwm, swap)
 }
 
 func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos int) decompTraceCounts {
@@ -264,9 +283,15 @@ func traceDecompPass(t *testing.T, rf *cudaResident, rows [][]float32, startPos 
 			delete(live, ev.Dst)
 		}
 	})
-	if _, e := rf.PrefillLast(context.Background(), rows, startPos); e != nil {
+	logits, e := rf.PrefillLast(context.Background(), rows, startPos)
+	if e != nil {
 		t.Fatalf("trace prefill: %v", e)
 	}
+	h := fnv.New64a()
+	for _, v := range logits {
+		_ = binary.Write(h, binary.LittleEndian, math.Float32bits(v))
+	}
+	tc.logitsHash = h.Sum64()
 	tc.fastAttn = rf.fastAttnLaunches - fa0
 	tc.exactAttn = rf.exactAttnLaunches - ea0
 	tc.fastGemm = rf.fastGemmLaunches - fg0
