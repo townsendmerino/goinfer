@@ -27,6 +27,9 @@ var (
 	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
+	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
+	decompDMAMode = flag.Int("decomp.dmamode", 0, "race hunt: 1 host-side pfUse wait, 2 no stage, 3 stream sync before the run's frees, 4 host-sync each copy")
+	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches), tile (the grouped expert GEMV with four weight rows a warp)")
@@ -153,6 +156,58 @@ func TestPrefillDecomp(t *testing.T) {
 	runs := 3
 	if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_RUNS")); err == nil && v > 0 {
 		runs = v
+	}
+	if *decompStress > 0 {
+		rows := embs[:depths[0]]
+		hash := func(logits []float32) uint64 {
+			h := fnv.New64a()
+			var b [4]byte
+			for _, v := range logits {
+				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+				h.Write(b[:])
+			}
+			return h.Sum64()
+		}
+		run := func() (uint64, time.Duration) {
+			rf.Reset()
+			t0 := time.Now()
+			logits, e := rf.PrefillLast(context.Background(), rows, 0)
+			if e != nil {
+				t.Fatalf("stress: %v", e)
+			}
+			return hash(logits), time.Since(t0)
+		}
+		was := rf.prefillDMAOff
+		rf.prefillDMAOff = true
+		want, _ := run()
+		if h, _ := run(); h != want {
+			t.Fatalf("stress: two waited-upload runs differ (%016x, %016x)", want, h)
+		}
+		rf.prefillDMAOff = was
+		rf.pfDMAMode = *decompDMAMode
+		bad := 0
+		if *decompVerify {
+			rf.pfDMAVerify = func(l, slot int, e uint32, what string, at int) {
+				bad++
+				fmt.Fprintf(os.Stderr, "[stress] VERIFY layer %d slot %d expert %d: %s at element %d\n", l, slot, e, what, at)
+			}
+		}
+		differ, t0 := 0, time.Now()
+		var wall time.Duration
+		for i := range *decompStress {
+			h, d := run()
+			wall += d
+			if h != want {
+				differ++
+				fmt.Fprintf(os.Stderr, "[stress] cell %d DIFFERS: %016x, want %016x\n", i+1, h, want)
+			}
+			if (i+1)%10 == 0 {
+				fmt.Fprintf(os.Stderr, "[stress] %d of %d cells done, %d differ, %d slot mismatches, elapsed %.0f s\n", i+1, *decompStress, differ, bad, time.Since(t0).Seconds())
+			}
+		}
+		t.Logf("stress mode=%d off=%q slots=%d N=%d: %d of %d cells differ from the waited-upload logits; %d slot mismatches; mean cell %.3f s",
+			*decompDMAMode, *decompOff, rf.cacheSlots, len(rows), differ, *decompStress, bad, wall.Seconds()/float64(*decompStress))
+		return
 	}
 	if *decompPairs != "" {
 		runDecompPairs(t, rf, *decompPairs, embs[:depths[0]])

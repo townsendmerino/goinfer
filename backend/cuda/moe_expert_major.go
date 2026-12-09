@@ -3,6 +3,7 @@
 package cuda
 
 import (
+	"fmt"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
@@ -243,6 +244,9 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
 	}
 	if ce != nil {
 		return ce
+	}
+	if dma {
+		r.pfDMACheck(Ly)
 	}
 	tp = r.profMoeLap(moeExpertPart, tp)
 
@@ -487,6 +491,11 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 			return le
 		}
 	}
+	if r.pfDMAMode == 3 {
+		if se := r.stream.Sync(); se != nil {
+			return se
+		}
+	}
 	cudaMoeRowsRuns++
 	return nil
 }
@@ -580,15 +589,24 @@ func (r *cudaResident) prefillDMAStageNeed() int {
 // to read. A staging buffer that cannot take the expert is drained first, which bounds how far the copies run ahead.
 func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
 	if r.pfUsed[slot] {
-		if err := r.dmaQ.Wait(r.pfUse[slot]); err != nil {
+		if r.pfDMAMode == 1 {
+			if err := r.pfUse[slot].Sync(); err != nil {
+				return err
+			}
+		} else if err := r.dmaQ.Wait(r.pfUse[slot]); err != nil {
 			return err
 		}
 	}
-	if n := r.prefillDMAStageNeed(); n > 0 && r.dmaStageOff+n > len(r.dmaStage.Slice()) {
+	if r.pfDMAMode == 2 {
+		r.dmaStageOff = len(r.dmaStage.Slice()) // no piece fits: every copy is the direct one
+	} else if n := r.prefillDMAStageNeed(); n > 0 && r.dmaStageOff+n > len(r.dmaStage.Slice()) {
 		if err := r.dmaQ.Sync(); err != nil {
 			return err
 		}
 		r.dmaStageOff = 0
+	}
+	if r.pfDMAVerify != nil {
+		r.pfDMAMissed = append(r.pfDMAMissed, pfDMAMiss{slot, uint32(e)})
 	}
 	if err := r.dmaExpertSlot(&Ly.expGU, e, slot); err != nil {
 		return err
@@ -599,5 +617,82 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
 	if err := r.dmaQ.Record(r.pfLoad[slot]); err != nil {
 		return err
 	}
+	if r.pfDMAMode == 4 {
+		if err := r.pfLoad[slot].Sync(); err != nil {
+			return err
+		}
+	}
 	return r.stream.Wait(r.pfLoad[slot])
+}
+
+type pfDMAMiss struct {
+	slot int
+	e    uint32
+}
+
+// pfDMACheck (race hunt) drains both streams and compares every slot this run filled, and still holds, with its source:
+// the mapping's words permuted as w4_nibble_permute permutes them, and its scales.
+func (r *cudaResident) pfDMACheck(Ly *cudaLayer) {
+	if r.pfDMAVerify == nil || len(r.pfDMAMissed) == 0 {
+		return
+	}
+	_ = r.stream.Sync()
+	_ = r.dmaQ.Sync()
+	c := Ly.expCache
+	for _, m := range r.pfDMAMissed {
+		if !c.Resident(m.e) { // evicted later in the run; an expert is admitted once a run, so a resident one is still in its slot
+			continue
+		}
+		for wi, w := range []*cudaWQ{&Ly.expGU, &Ly.expDown} {
+			g := w.giw
+			if g == nil {
+				continue
+			}
+			var srcW, srcS []byte
+			for i := int(m.e) * g.per; i < (int(m.e)+1)*g.per; i++ {
+				srcW = append(srcW, g.w[i].Bytes()...)
+				if g.s != nil {
+					srcS = append(srcS, g.s[i].Bytes()...)
+				}
+			}
+			gotW := make([]uint32, len(srcW)/4)
+			if e := gpu.Download(w.W.At(m.slot*w.perExpertW*4), gotW); e != nil {
+				r.pfDMAVerify(Ly.idx, m.slot, m.e, "download W: "+e.Error(), wi)
+				continue
+			}
+			for i := range gotW {
+				x := uint32(srcW[4*i]) | uint32(srcW[4*i+1])<<8 | uint32(srcW[4*i+2])<<16 | uint32(srcW[4*i+3])<<24
+				var o uint32
+				for k := 0; k < 8; k++ {
+					p := 2 * k
+					if k >= 4 {
+						p = 2*(k-4) + 1
+					}
+					o |= ((x >> (4 * k)) & 0xF) << (4 * p)
+				}
+				if !w.native && gotW[i] != o || w.native && gotW[i] != x {
+					what := "W differs"
+					if gotW[i] == x {
+						what = "W not permuted"
+					}
+					r.pfDMAVerify(Ly.idx, m.slot, m.e, fmt.Sprintf("stack %d: %s", wi, what), i)
+					break
+				}
+			}
+			if len(srcS) > 0 {
+				gotS := make([]uint16, len(srcS)/2)
+				if e := gpu.Download(w.ws16.At(m.slot*w.perExpertS*2), gotS); e != nil {
+					r.pfDMAVerify(Ly.idx, m.slot, m.e, "download S: "+e.Error(), wi)
+					continue
+				}
+				for i := range gotS {
+					if gotS[i] != uint16(srcS[2*i])|uint16(srcS[2*i+1])<<8 {
+						r.pfDMAVerify(Ly.idx, m.slot, m.e, fmt.Sprintf("stack %d: scales differ", wi), i)
+						break
+					}
+				}
+			}
+		}
+	}
+	r.pfDMAMissed = r.pfDMAMissed[:0]
 }
