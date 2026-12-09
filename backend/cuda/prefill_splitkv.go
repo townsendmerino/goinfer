@@ -3,8 +3,6 @@
 package cuda
 
 import (
-	"cmp"
-
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
 )
@@ -49,41 +47,57 @@ func (r *cudaResident) loadPrefillSplitKV() {
 // splitKVFold is the query-head-folded form of the row-batched exact attention (splitkv_scores_fold, splitkv_vsum_fold):
 // the query heads of a KV head share one read of its keys and values, and each output is the unfolded kernels' bit for bit.
 type splitKVFold struct {
-	scores, vsum Pipeline // zero when they did not load
-	off          bool     // test seam: keep the unfolded kernels
-	rowsPerBlock int      // test seam: rows that share a staged key tile (0: splitKVFoldRows)
-	launches     int      // launch groups that took the folded kernels, for tests
+	scores, vsum Pipeline          // zero when they did not load
+	off          bool              // test seam: keep the unfolded kernels
+	shapeForTest *splitKVFoldShape // test seam: the kernel instance to launch in place of the table's
+	launches     int               // launch groups that took the folded kernels, for tests
 }
 
-const (
-	splitKVFoldRows   = 8        // rows of a launch group that share one staged key tile
-	splitKVFoldMaxG   = 16       // SF_MAX_G in prefill_splitkv.cu
-	splitKVFoldShared = 48 << 10 // the shared memory a block may ask for without an opt-in
-)
+// splitKVFoldShape names one instance of the folded kernels: the rows a scores block serves from one read of a key, and
+// the output dims and rows a value-sum thread owns. prefill_splitkv.cu's entry kernels hold the instances that exist.
+type splitKVFoldShape struct{ scRows, vsDims, vsRows int }
 
-// splitKVFoldTile returns the keys one block of splitkv_scores_fold stages for g query heads a KV head at head dim hd, or
-// 0 when no tile fits the block's thread and shared-memory limits.
-func splitKVFoldTile(g, hd int) int {
-	for _, kt := range []int{64, 32, 16, 8} {
-		if g*kt <= 1024 && (kt+g)*hd*4 <= splitKVFoldShared {
-			return kt
+const splitKVFoldShared = 48 << 10 // the shared memory a block may ask for without an opt-in
+
+// splitKVFoldShapeFor returns the instance for g query heads a KV head at head dim hd; ok is false when there is none.
+// The scores block stages scRows*g*hd floats of q, so a wide head takes fewer rows a block.
+func splitKVFoldShapeFor(g, hd int) (sh splitKVFoldShape, ok bool) {
+	var scRows []int
+	switch g {
+	case 8:
+		sh, scRows = splitKVFoldShape{vsDims: 4, vsRows: 1}, []int{4, 2, 1}
+	case 4:
+		sh, scRows = splitKVFoldShape{vsDims: 4, vsRows: 2}, []int{4, 2}
+	case 2:
+		sh, scRows = splitKVFoldShape{vsDims: 4, vsRows: 4}, []int{8, 4}
+	default:
+		return sh, false
+	}
+	for _, rt := range scRows {
+		if rt*g*hd*4 <= splitKVFoldShared {
+			sh.scRows = rt
+			return sh, true
 		}
 	}
-	return 0
+	return sh, false
 }
 
-// foldTile reports the key tile layer Ly's row groups take on the folded kernels, or 0 when the layer keeps the unfolded
-// ones: the folded kernels serve a causal layer with no sliding window and no image blocks whose query heads share KV heads.
-func (f *splitKVFold) foldTile(Ly *cudaLayer, nH, nBlocks int) int {
-	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || Ly.window > 0 || nBlocks > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 {
-		return 0
+// foldShape reports the folded-kernel instance layer Ly's row groups take, or ok false when the layer keeps the unfolded
+// kernels: the folded ones serve a causal layer with no sliding window and no image blocks whose query heads share KV
+// heads, at a head dim and a score stride that are multiples of 4 (their float4 reads).
+func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKVFoldShape, bool) {
+	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || Ly.window > 0 || nBlocks > 0 || Ly.nKV <= 0 || nH%Ly.nKV != 0 || Ly.hd%4 != 0 || stride%4 != 0 {
+		return splitKVFoldShape{}, false
 	}
-	g := nH / Ly.nKV
-	if g < 2 || g > splitKVFoldMaxG {
-		return 0
+	if f.shapeForTest != nil {
+		return *f.shapeForTest, true
 	}
-	return splitKVFoldTile(g, Ly.hd)
+	return splitKVFoldShapeFor(nH/Ly.nKV, Ly.hd)
 }
+
+// splitKVStride is the score-store stride for a widest row of keys keys: a multiple of 4, so each (row, head) slice starts
+// on a float4 boundary, which the folded value sum reads its scores by.
+func splitKVStride(keys int) int { return (keys + 3) &^ 3 }
 
 func (r *cudaResident) prefillSplitKVReady() bool {
 	return r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{}))
@@ -151,6 +165,7 @@ func (r *cudaResident) prefillSplitKVPlan(M, keys int, fused func(hd int) bool, 
 	if stride == 0 {
 		return 0, 0
 	}
+	stride = splitKVStride(stride)
 	return stride, min(M, max(1, prefillSplitKVBudget/4/(r.nH*stride)))
 }
 
@@ -168,7 +183,8 @@ func (r *cudaResident) PrefillSpanScratchBytes(rows, keys int) int64 {
 	if r.prefillSpanScratchPass(rows, keys) == 0 && !(prefillSplitKVForceForTest && rows > 0 && keys > 0) {
 		return 0
 	}
-	return scratchBufBytes(max(min(rows*r.nH*keys, prefillSplitKVBudget/4), r.nH*keys)) + scratchBufBytes(rows*r.nH)
+	stride := splitKVStride(keys)
+	return scratchBufBytes(max(min(rows*r.nH*stride, prefillSplitKVBudget/4), r.nH*stride)) + scratchBufBytes(rows*r.nH)
 }
 
 // prefillSpanScratchPass is what one pass of rows rows whose last row attends keys keys allocates beyond PrefillScratchBytes(rows):
@@ -203,17 +219,16 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 	if nBlocks > 0 {
 		blocksArg = Arg(imgBlk)
 	}
-	kt := r.psFold.foldTile(Ly, r.nH, nBlocks)
-	rt := cmp.Or(r.psFold.rowsPerBlock, splitKVFoldRows)
+	fold, folded := r.psFold.foldShape(Ly, r.nH, nBlocks, stride)
 	g := r.nH / max(Ly.nKV, 1)
 	for row0 := 0; row0 < M; row0 += R {
 		n := min(R, M-row0)
 		widest := startPos + row0 + n // the last row of the group attends this many keys before its window
-		if kt > 0 {
-			if e := r.launch(r.psFold.scores, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + kt - 1) / kt), GridZ: uint32((n + rt - 1) / rt),
-				BlockX: uint32(g * kt), BlockY: 1, BlockZ: 1, SharedMemBytes: uint32((kt + g) * Ly.hd * 4)},
+		if folded {
+			if e := r.launch(r.psFold.scores, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + fold.scRows - 1) / fold.scRows),
+				BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(fold.scRows * g * Ly.hd * 4)},
 				r.kvScaled(l, Arg(qBb), Arg(r.kvK(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
-					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(rt)), gpu.ArgValue(int32(kt)),
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.scRows)),
 					gpu.ArgValue(r.attnScale), Arg(scB), gpu.ArgValue(int32(stride)))...); e != nil {
 				return e
 			}
@@ -222,9 +237,10 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 				gpu.ArgValue(int32(stride)), Arg(invB), r.sinkArg(l), blocksArg, gpu.ArgValue(int32(nBlocks))); e != nil {
 				return e
 			}
-			if e := r.launch(r.psFold.vsum, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd + dTile - 1) / dTile), GridZ: uint32(n), BlockX: dTile, BlockY: 1, BlockZ: 1},
+			if e := r.launch(r.psFold.vsum, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd/fold.vsDims + dTile - 1) / dTile), GridZ: uint32((n + fold.vsRows - 1) / fold.vsRows), BlockX: dTile, BlockY: 1, BlockZ: 1},
 				r.kvScaled(l, Arg(scB), Arg(r.kvV(l)), Arg(r.kvT(l)), Arg(invB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
-					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(stride)), Arg(cctxB))...); e != nil {
+					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.vsDims)), gpu.ArgValue(int32(fold.vsRows)),
+					gpu.ArgValue(int32(stride)), Arg(cctxB))...); e != nil {
 				return e
 			}
 			r.psLaunches++
