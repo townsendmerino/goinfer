@@ -28,6 +28,7 @@ var (
 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
+	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router)")
 )
 
@@ -110,6 +111,9 @@ func TestPrefillDecomp(t *testing.T) {
 		}
 		ctxLen = max(ctxLen, slices.Max(depths)+64)
 		flags = append(flags, "-moe-cache-experts", "-ctx", strconv.Itoa(ctxLen))
+		if *decompSlots > 0 {
+			flags = append(flags, "-moe-cache-slots", strconv.Itoa(*decompSlots))
+		}
 	} else if ctxLen > 0 {
 		flags = append(flags, "-ctx", strconv.Itoa(max(ctxLen, slices.Max(depths)+64)))
 	} else if maxK := slices.Max(depths); maxK+64 > 4096 {
