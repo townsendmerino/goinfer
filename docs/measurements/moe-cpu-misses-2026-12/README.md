@@ -9,7 +9,8 @@ layer, top-8 of 256 experts, 40 layers. About 70 of the 320 routed experts of a 
 
 ## How the design got here
 
-A first projection put the gain at 1.10x, under the 1.15x floor set for building it, and the design was dropped. It was
+The first projection of the gain said 1.40x. A later replay of one recorded decode's routing put it at 1.10x, under the
+1.15x floor set for building it, and the design was dropped. It was
 reopened the same day: the floor was a bar for the investment, while a lossless opt-in merges at a median of 1.05x with at
 least 9 of 10 timed pairs faster. The prototype was built and the timed A/B below decides.
 
@@ -92,12 +93,17 @@ positions part at the same layers as in run 2.
 ## Amendment 2 (after run 2): F3 corrected
 
 **This bar was also changed after data had been seen.** F3 allowed for a rounding boundary in the MoE input only, and the
-path has a second int8 vector per expert. Corrected: **a layer may part by more than 1e-5 only where an int8 vector
-differs: the MoE input or an expert's gated intermediate.**
+path has a second int8 vector per expert. Corrected: **at the first layer that parts by more than 1e-5, either the
+quantized MoE input differs, or, with identical input codes, at least one expert's gated intermediate differs, every
+differing code differs by exactly 1, and at most 2 codes differ per expert.** Anything else fails.
 
-On the captured data it is met at all 8 positions: five part with differing input codes, one (position 16) with a differing
-intermediate, and two agree on all 40 layers. `TestMoECPUMissesStep` now applies the corrected rule. No computation changed,
-so run 2's speed and F2' readings were not repeated.
+The first wording allowed any difference in an intermediate. It was tightened after review: the intermediates come from the
+CPU path under test, so a wrong gate or up computation would have passed. The new wording is stricter, and the captured data
+meets it: one code, off by 1.
+
+On the captured data F3 is met at all 8 positions: five part with differing input codes, one (position 16) with the single
+intermediate code, and two agree on all 40 layers. `TestMoECPUMissesStep` applies this rule. No computation changed, so run
+2's speed and F2' readings were not repeated.
 
 On the final binary, with the corrected test (`final.log`): the Step test passes at all 8 positions, and F1 reads a worst
 relative L2 of 1.1e-7 over 24 positions, 50 experts computed on the CPU.

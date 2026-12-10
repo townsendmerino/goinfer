@@ -184,8 +184,8 @@ func TestMoERows_realMellumIdentityAndAB(t *testing.T) {
 // The CPU path rounds its float sums differently from the card, and the int8 activation quantization turns any rounding
 // difference into a large one: the first code that crosses a rounding boundary moves the logits by several percent, as
 // does moving each input element of the card's own path by one unit in the last place. So the outputs are graded two
-// ways: against that null arm (TestMoECPUMissesAB), and one step at a time from the same state, where no layer may part
-// from the card unless one of its int8 vectors does, the MoE input or an expert's gated intermediate
+// ways: against that null arm (TestMoECPUMissesAB), and one step at a time from the same state, where a layer may part
+// from the card only where its quantized MoE input differs, or an expert's gated intermediate differs by a rounding step
 // (TestMoECPUMissesStep).
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' ./backend/cuda/ -run 'TestMoECPUMisses(AB|Step)' -v -timeout 30m
@@ -342,7 +342,9 @@ func TestMoECPUMissesAB(t *testing.T) {
 
 // TestMoECPUMissesStep takes one decode step at 8 positions from the same state in both arms, the CPU arm with an empty
 // expert cache so that every routed expert runs on the CPU, and compares the residual after every layer. The layers must
-// agree within 1e-5 up to the first one where the quantized MoE input or an expert's quantized intermediate differs.
+// agree within 1e-5 up to the first one that parts. There, if the quantized MoE inputs are identical, the difference must
+// be a rounding flip: some expert's quantized intermediate differs, each differing code by exactly 1, and at most 2 codes
+// an expert. The intermediates come from the path under test, so any difference alone would excuse a wrong gate or up.
 func TestMoECPUMissesStep(t *testing.T) {
 	g := loadCPUMissRig(t)
 	r := g.r
@@ -441,16 +443,28 @@ func TestMoECPUMissesStep(t *testing.T) {
 				}
 			}
 		}
-		experts := 0
+		experts, largest, most := 0, 0, 0
 		for j := range r.topK {
-			if !slices.Equal(e0[n][j], e1[n][j]) {
+			if len(e0[n][j]) != r.moeInter || len(e1[n][j]) != r.moeInter {
+				t.Fatalf("position %d: layer %d rank %d: intermediate not captured", p*stride, n, j)
+			}
+			codes := 0
+			for i, a := range e0[n][j] {
+				if d := int(a) - int(e1[n][j][i]); d != 0 {
+					codes++
+					largest = max(largest, d, -d)
+				}
+			}
+			if codes > 0 {
 				experts++
 			}
+			most = max(most, codes)
 		}
-		fmt.Fprintf(os.Stderr, "[cpumiss] step at %3d: %2d layers within 1e-5; layer %d parts by %.3g with %d of %d input codes and %d of %d expert intermediates different\n",
-			p*stride, n, n, relL2(h1[n], h0[n]), differ, r.hidden, experts, r.topK)
-		if differ == 0 && experts == 0 {
-			t.Errorf("position %d: layer %d parts from the card with identical int8 vectors", p*stride, n)
+		fmt.Fprintf(os.Stderr, "[cpumiss] step at %3d: %2d layers within 1e-5; layer %d parts by %.3g with %d of %d input codes and %d of %d expert intermediates different (largest step %d, most codes in one expert %d)\n",
+			p*stride, n, n, relL2(h1[n], h0[n]), differ, r.hidden, experts, r.topK, largest, most)
+		if differ == 0 && (experts == 0 || largest != 1 || most > 2) {
+			t.Errorf("position %d: layer %d parts from the card with an identical quantized MoE input and no rounding flip to explain it: %d experts differ, largest step %d, most codes in one expert %d",
+				p*stride, n, experts, largest, most)
 		}
 	}
 	fmt.Fprintf(os.Stderr, "[cpumiss] %d layer steps (%d experts computed on the CPU) within 1e-5 of the card\n", checked, checked*r.topK)
