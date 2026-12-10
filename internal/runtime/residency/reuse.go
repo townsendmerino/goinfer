@@ -317,6 +317,9 @@ type KVAcquired struct {
 	CkptRestored                 int
 	CkptDur                      time.Duration
 	CkptDeclined                 string
+	// CkptSeed is the logits kept beside the checkpoint an exact repeat of its prompt restored (Reuse == len(prompt)): they start
+	// decode in place of a prefill, and the generation saves no checkpoint. nil otherwise. The caller must not modify it.
+	CkptSeed []float32
 }
 
 // AcquireIn is residentAcquireSlot for a request under scope sc. When another slot's published blocks hold
@@ -341,7 +344,7 @@ func (h *Host) AcquireIn(prompt []int, imgs []ImageClaim, adapterID uint64, busy
 			h.CheckpointRestore(prompt, &acq) // before the manager records what the request skips
 		}
 		a.Acquired(a.Bound(), acq.Reuse, prompt)
-		if sc.ReadOnly {
+		if sc.ReadOnly || acq.CkptSeed != nil { // an exact repeat saves no checkpoint of its own: it keeps the one it restored
 			a.KeepCheckpoint(a.Bound())
 			a.MarkReadOnly(a.Bound())
 		}
@@ -582,10 +585,10 @@ func (h *Host) CommitIDs(prompt, generated []int, newBlocks []ImageBlock, adapte
 		images = append(kept, KVSpansOfBlocks(newBlocks)...)
 	}
 	a.Commit(a.Bound(), h.KVRootIn(adapterID, h.KVNSOf(a.Bound())), ids, images, len(prompt), h.KVClassMap())
-	if c := *h.CkptPrompt; c != nil && len(c) <= len(prompt) && slices.Equal(c, prompt[:len(c)]) {
-		a.SetCheckpoint(a.Bound(), len(c)) // this generation saved the state at c, the end of this prompt or a cut inside it
+	if c := h.Ckpt.Prompt; c != nil && len(c) <= len(prompt) && slices.Equal(c, prompt[:len(c)]) {
+		a.SetCheckpoint(a.Bound(), len(c), h.Ckpt.Seed) // this generation saved the state at c, the end of this prompt or a cut inside it
 	}
-	(*h.CkptPrompt) = nil
+	*h.Ckpt = SavedCheckpoint{}
 }
 
 // PublishPrompt publishes the full blocks of prompt, which the generation in slot has just finished
@@ -605,7 +608,7 @@ func (h *Host) ForgetIDs() {
 	if h.DrafterSynced != nil {
 		*h.DrafterSynced = nil
 	} // any resident write invalidates a block drafter's own reuse too
-	(*h.CkptPrompt) = nil
+	*h.Ckpt = SavedCheckpoint{}
 	if *h.KV != nil {
 		(*h.KV).Forget((*h.KV).Bound())
 	}

@@ -456,6 +456,7 @@ func (v fakeSeqView) Images() []kvmgr.ImageSpan { return nil }
 func (v fakeSeqView) Classes() []kvmgr.ClassRun { return nil }
 func (v fakeSeqView) Recurrent() bool           { return v.kv.recurrent }
 func (v fakeSeqView) Checkpoint() int           { return 0 }
+func (v fakeSeqView) CheckpointSeeded() bool    { return false }
 func (v fakeSeqView) Floor() int                { return 0 }
 func (v fakeSeqView) Truncate(target int) bool {
 	return target >= 0 && target <= len(v.kv.hist) && v.kv.truncate(target)

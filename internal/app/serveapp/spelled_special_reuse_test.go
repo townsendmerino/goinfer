@@ -433,7 +433,7 @@ func TestSpelledSpecial_recurrentStrictExtensionAndBounds(t *testing.T) {
 	root := kvmgr.Root{Model: "qwen3.5"}
 	slots.Acquired(0, 0, p1)
 	slots.Commit(0, root, slot1, nil, len(p1), kvmgr.ClassMap{})
-	slots.SetCheckpoint(0, len(p1))
+	slots.SetCheckpoint(0, len(p1), nil)
 
 	// Turn 2: echo reasoning + tool_calls + tool result.
 	h.setScriptedSegments(t, []chat.Segment{

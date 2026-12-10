@@ -69,6 +69,10 @@ type Seq struct {
 	// ckptKey is its key, (chain hash at ckpt, ckpt) as the task doc's §5.7 keys a checkpoint store.
 	ckpt    int
 	ckptKey Hash
+	// ckptSeed is the logits of the row at ckpt-1, kept beside a checkpoint saved at the end of a prompt: a request equal to the
+	// tokens through ckpt restores the state and starts decode from them with nothing to prefill (scoreRecurrentTokens). nil for
+	// none. The caller must not modify it.
+	ckptSeed []float32
 }
 
 // Len is the number of positions the sequence holds.
@@ -88,6 +92,9 @@ func (s *Seq) Root() Root { return s.root }
 
 // Checkpoint is the position of the sequence's recurrent checkpoint and its key; position 0 when it has none.
 func (s *Seq) Checkpoint() (int, Hash) { return s.ckpt, s.ckptKey }
+
+// CheckpointSeed is the logits kept beside the sequence's checkpoint (Slots.SetCheckpoint), nil for none. The caller must not modify it.
+func (s *Seq) CheckpointSeed() []float32 { return s.ckptSeed }
 
 // Table is the sequence's blocks in logical order. The caller must not modify it.
 func (s *Seq) Table() []int32 { return s.table }

@@ -64,6 +64,8 @@ func (c cpuSequenceState) Recurrent() bool {
 
 func (c cpuSequenceState) Checkpoint() int { return 0 }
 
+func (c cpuSequenceState) CheckpointSeeded() bool { return false }
+
 func (c cpuSequenceState) Floor() int { return 0 }
 
 func (c cpuSequenceState) ReusablePrefix(prefix int) int {
@@ -202,6 +204,13 @@ func (r residentSequenceState) Checkpoint() int {
 		return in.Checkpoint()
 	}
 	return 0
+}
+
+func (r residentSequenceState) CheckpointSeeded() bool {
+	if in := r.inner(); in != nil {
+		return in.CheckpointSeeded()
+	}
+	return false
 }
 
 func (r residentSequenceState) Floor() int {
