@@ -42,8 +42,8 @@ __global__ void gemv_w4a8_moe_rows(const unsigned int* __restrict__ W, const int
     for (int r = 0; r < MR_WR; r++) {
         int row = row0 + r < N ? row0 + r : row0; // a row past N reads row0 and is not written
         long wrow = (long)slotIdx[0] * N + row;
-        wr[r] = W + wrow * Kwords;
-        sr[r] = gs + wrow * Kgroups;
+        wr[r] = &W[wrow * Kwords];
+        sr[r] = &gs[wrow * Kgroups];
     }
     const int* ar[MR_ROWS];
     long arow[MR_ROWS];
