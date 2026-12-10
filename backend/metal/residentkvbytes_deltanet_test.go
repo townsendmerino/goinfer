@@ -90,7 +90,18 @@ const mambaSlotFixture = "../../testdata/nemotron-tiny"
 // recurrentSlotFixtures is every tracked fixture whose recurrent state Metal keeps per KV slot.
 var recurrentSlotFixtures = append(slices.Clone(deltaNetSlotFixtures), mambaSlotFixture)
 
-// slotState is KV slot s's own conv window and state for every recurrent layer, Gated-DeltaNet's and Mamba-2's, in layer order.
+// shortConvSlotFixtures are the tracked short-conv models (LFM2, LFM3), whose conv window is per-slot state with no checkpoint.
+var shortConvSlotFixtures = []string{"../../testdata/lfm2-tiny", "../../decoder/testdata/lfm3-tiny"}
+
+// slotStateFixtures are recurrentSlotFixtures and the short-conv models: the gates on the slots' own state run on them, the
+// checkpoint's gates do not.
+var slotStateFixtures = append(slices.Clone(recurrentSlotFixtures), shortConvSlotFixtures...)
+
+// slotPlantFixtures are one Gated-DeltaNet, the Mamba-2 and the short-conv models.
+var slotPlantFixtures = append([]string{deltaNetSlotFixtures[0], mambaSlotFixture}, shortConvSlotFixtures...)
+
+// slotState is KV slot s's own conv window and state for every recurrent layer, Gated-DeltaNet's and Mamba-2's, and its conv window for every
+// short-conv layer, in layer order.
 func slotState(r *resident, s int) []Buffer {
 	var out []Buffer
 	for l := range r.layers {
@@ -99,6 +110,9 @@ func slotState(r *resident, s int) []Buffer {
 		}
 		if M := r.layers[l].mamba; M != nil {
 			out = append(out, M.slotWin[s], M.slotSSM[s])
+		}
+		if S := r.layers[l].sconv; S != nil {
+			out = append(out, S.slotWin[s])
 		}
 	}
 	return out
@@ -196,7 +210,7 @@ func recurrentInterleaved(t *testing.T, a *metalResident, A, B, refA, refB [][]f
 // Gated-DeltaNet or Mamba-2 model that asked for two KV slots, the resident has two, and two sequences decoded one token each
 // in turn on slots 0 and 1 each equal the same sequence decoded alone on a one-slot resident, every logit of every position.
 func TestRecurrentSlots_sequencesKeepTheirOwnState(t *testing.T) {
-	for _, dir := range recurrentSlotFixtures {
+	for _, dir := range slotStateFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			two := recurrentSlotsResident(t, dir, 2)
 			if n := two.r.kvSlotCount(); n != 2 {
@@ -215,7 +229,7 @@ func TestRecurrentSlots_sequencesKeepTheirOwnState(t *testing.T) {
 // TestRecurrentSlots_sharedStateGoesRed is D4a-2's and D6a-2's plant: both slots bound to slot 0's window and state, as one
 // shared state would be, and the interleaved sequences no longer equal their solo runs.
 func TestRecurrentSlots_sharedStateGoesRed(t *testing.T) {
-	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
+	for _, dir := range slotPlantFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			two := recurrentSlotsResident(t, dir, 2)
 			if n := two.r.kvSlotCount(); n != 2 {
@@ -227,6 +241,9 @@ func TestRecurrentSlots_sharedStateGoesRed(t *testing.T) {
 				}
 				if M := two.r.layers[l].mamba; M != nil {
 					M.slotWin[1], M.slotSSM[1] = M.slotWin[0], M.slotSSM[0]
+				}
+				if S := two.r.layers[l].sconv; S != nil {
+					S.slotWin[1] = S.slotWin[0]
 				}
 			}
 			one := recurrentSlotsResident(t, dir, 1)
@@ -246,7 +263,7 @@ func TestRecurrentSlots_sharedStateGoesRed(t *testing.T) {
 // TestSupport_recurrentSlotsCover's alone, since no tracked fixture resident on Metal has one; a backend whose table lists
 // none (WebGPU) is TestResidentKVSlotsRequestFor_recurrentSlotsByTable's.
 func TestRecurrentSlots_keepsOneSlotAtTheDefaultRequest(t *testing.T) {
-	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
+	for _, dir := range slotPlantFixtures {
 		def := recurrentSlotsBuild(t, recurrentSlotsLoad(t, dir, decoder.Options{ResidentKVSlots: 4, ResidentKVSlotsDefault: true}))
 		if n := def.r.kvSlotCount(); n != 1 {
 			t.Errorf("%s at the caller's default request has %d KV slots; want 1", dir, n)
@@ -259,7 +276,7 @@ func TestRecurrentSlots_keepsOneSlotAtTheDefaultRequest(t *testing.T) {
 // state's price equals the buffers allocRecurrentSlots allocates. At a ceiling one byte short of the second slot's price,
 // slot 0's state included, the build keeps one slot.
 func TestRecurrentSlots_eachSlotPricesItsState(t *testing.T) {
-	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
+	for _, dir := range slotPlantFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) { recurrentSlotPrice(t, dir) })
 	}
 }
@@ -298,7 +315,8 @@ func recurrentSlotPrice(t *testing.T, dir string) {
 }
 
 // TestRecurrentState_everyBufferReadsTheList: slot 0, every further slot and the checkpoint are all sized from the one list. Moving
-// both of its entries moves every buffer of each copy, and the state line then holds exactly those three copies.
+// every one of its entries moves every buffer of each copy, and the state line then holds exactly those copies: three, or two for a
+// short-conv model, which keeps no checkpoint.
 func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 	const extra = 8
 	stateSpecsOf = func(m residentModel, l int) []decoder.StateSpec {
@@ -309,16 +327,17 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 		return specs
 	}
 	t.Cleanup(func() { stateSpecsOf = residentModel.StateSpecs })
-	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
+	for _, dir := range slotPlantFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			m := recurrentSlotsLoad(t, dir, decoder.Options{ResidentKVSlots: 2})
 			a := recurrentSlotsBuild(t, m)
-			if a.r.ckptBytes == 0 || a.r.kvSlotCount() != 2 {
-				t.Fatalf("checkpoint %d bytes on %d slots; this case needs a checkpoint on two slots", a.r.ckptBytes, a.r.kvSlotCount())
+			ckpt := !slices.Contains(shortConvSlotFixtures, dir)
+			if a.r.kvSlotCount() != 2 || (a.r.ckptBytes != 0) != ckpt {
+				t.Fatalf("checkpoint %d bytes on %d slots; this case needs two slots, and a checkpoint only where the model keeps one (%v)", a.r.ckptBytes, a.r.kvSlotCount(), ckpt)
 			}
 			var want []int
 			for l := range a.r.layers {
-				if a.r.layers[l].delta != nil || a.r.layers[l].mamba != nil {
+				if a.r.layers[l].delta != nil || a.r.layers[l].mamba != nil || a.r.layers[l].sconv != nil {
 					for _, spec := range stateSpecsOf(m, l) {
 						want = append(want, spec.Floats)
 					}
@@ -331,7 +350,11 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 				}
 				return out
 			}
-			for name, bufs := range map[string][]Buffer{"slot 0": slotState(a.r, 0), "slot 1": slotState(a.r, 1), "the checkpoint": a.r.ckptBufs} {
+			copies := map[string][]Buffer{"slot 0": slotState(a.r, 0), "slot 1": slotState(a.r, 1)}
+			if ckpt {
+				copies["the checkpoint"] = a.r.ckptBufs
+			}
+			for name, bufs := range copies {
 				if got := lens(bufs); !slices.Equal(got, want) {
 					t.Errorf("%s's buffers are %v floats; the moved list holds %v", name, got, want)
 				}
@@ -342,20 +365,36 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 					leased += le.Requested
 				}
 			}
-			if want := 3 * metalRecurrentSlotBytes(m); leased != want {
-				t.Errorf("the state line leased %d bytes; three copies of the moved list are %d", leased, want)
+			if want := int64(len(copies)) * metalRecurrentSlotBytes(m); leased != want {
+				t.Errorf("the state line leased %d bytes; %d copies of the moved list are %d", leased, len(copies), want)
+			}
+			if ckpt {
+				return
+			}
+			// A short-conv model's reset zeroes the whole of each of the bound slot's windows, not the first floats of it.
+			for _, b := range slotState(a.r, 0) {
+				for i := range b.Floats() {
+					b.Floats()[i] = 1
+				}
+			}
+			a.Reset()
+			for _, b := range slotState(a.r, 0) {
+				if i := slices.IndexFunc(b.Floats(), func(v float32) bool { return v != 0 }); i >= 0 {
+					t.Fatalf("a reset left element %d of a %d-float buffer set", i, b.Len())
+				}
 			}
 		})
 	}
 }
 
 // TestRecurrentSlots_decoderChoosesAmongSlots: through decoder.Load on Metal, a Gated-DeltaNet model that asked for two slots
-// reports two to the decoder's slot choice (Model.ResidentKVSlots, residentSlotCount), and so does a Mamba-2 hybrid (OP4m-d6a).
+// reports two to the decoder's slot choice (Model.ResidentKVSlots, residentSlotCount), and so do a Mamba-2 hybrid (OP4m-d6a) and a
+// short-conv model.
 func TestRecurrentSlots_decoderChoosesAmongSlots(t *testing.T) {
 	for _, c := range []struct {
 		dir  string
 		want int
-	}{{deltaNetSlotFixtures[0], 2}, {deltaNetSlotFixtures[1], 2}, {mambaSlotFixture, 2}} {
+	}{{deltaNetSlotFixtures[0], 2}, {deltaNetSlotFixtures[1], 2}, {mambaSlotFixture, 2}, {shortConvSlotFixtures[0], 2}, {shortConvSlotFixtures[1], 2}} {
 		m := recurrentSlotsLoad(t, c.dir, decoder.Options{Backend: "metal", ResidentKVSlots: 2})
 		if !m.ResidentActive() {
 			t.Fatalf("%s: not resident (%s)", c.dir, m.ResidentDecline())
@@ -369,7 +408,7 @@ func TestRecurrentSlots_decoderChoosesAmongSlots(t *testing.T) {
 // TestRecurrentSlots_resetZeroesTheBoundSlot: after a sequence leaves slot 1's recurrent windows and states non-zero, a reset
 // with slot 1 bound zeroes them, and leaves slot 0's, dirtied by its own sequence, as they were.
 func TestRecurrentSlots_resetZeroesTheBoundSlot(t *testing.T) {
-	for _, dir := range []string{deltaNetSlotFixtures[0], mambaSlotFixture} {
+	for _, dir := range slotPlantFixtures {
 		t.Run(filepath.Base(dir), func(t *testing.T) { recurrentSlotReset(t, dir) })
 	}
 }
@@ -469,5 +508,85 @@ func recurrentSlotCheckpoint(t *testing.T, dir string) {
 	}
 	if err := two.RestoreRecurrentCheckpoint(); err == nil {
 		t.Error("restoring a checkpoint after the slot's reset was not refused")
+	}
+}
+
+// TestRecurrentSlots_snapshotHoldsTheSlotItNames: a snapshot taken, and restored, with another slot bound holds and writes the slot it
+// names, so that slot's sequence continues as if never moved and the bound slot's state is untouched.
+func TestRecurrentSlots_snapshotHoldsTheSlotItNames(t *testing.T) {
+	for _, dir := range slotPlantFixtures {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			// The default context: an asked-for one is bounded to a fixture's own 64 positions, under a snapshot block and a suffix.
+			if _, err := CreateSystemDefaultDevice(); err != nil {
+				t.Skipf("no metal device: %v", err)
+			}
+			m, err := decoder.Load(dir, decoder.Options{Quant: "int4", ResidentKVSlots: 2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { m.Close() })
+			two := recurrentSlotsBuild(t, m)
+			const pre, suf = 64, 4
+			A, B := recurrentSeqs(two.r, pre+suf)
+			bind := func(s int) {
+				if err := two.r.useKVSlot(s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run := func(embs [][]float32, from int) []float32 { // Forward, which maps the slot's blocks and resets at position 0
+				var lg []float32
+				for i, e := range embs {
+					var err error
+					if lg, err = two.Forward(e, from+i); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return slices.Clone(lg)
+			}
+			same := func(x, y [][]float32) bool {
+				return slices.EqualFunc(x, y, func(a, b []float32) bool {
+					return slices.EqualFunc(a, b, func(u, v float32) bool { return math.Float32bits(u) == math.Float32bits(v) })
+				})
+			}
+			state := func(s int) [][]float32 {
+				two.r.stopExec()
+				var out [][]float32
+				for _, b := range slotState(two.r, s) {
+					out = append(out, slices.Clone(b.Floats()))
+				}
+				return out
+			}
+			bind(1)
+			run(A[:pre], 0)
+			saved := state(1)
+			bind(0)
+			run(B[:pre], 0)
+			snap, err := two.SnapshotKV(1, pre) // slot 0 is bound
+			if err != nil {
+				t.Fatalf("SnapshotKV(1, %d): %v", pre, err)
+			}
+			defer snap.Release()
+			bind(1)
+			want := run(A[pre:], pre)
+			run(B[:pre], 0) // another conversation takes slot 1
+			bind(0)
+			left := state(0)
+			if same(state(1), saved) {
+				t.Fatal("slot 1's state is as saved before the restore: the case cannot see one")
+			}
+			if err := two.RestoreKV(snap, 1, pre); err != nil { // slot 0 is bound
+				t.Fatalf("RestoreKV(1, %d): %v", pre, err)
+			}
+			if !same(state(1), saved) {
+				t.Error("slot 1's state after the restore differs from the state the snapshot was taken at")
+			}
+			if !same(state(0), left) {
+				t.Error("a restore into slot 1 changed the bound slot 0's state")
+			}
+			bind(1)
+			if got := run(A[pre:], pre); !same([][]float32{got}, [][]float32{want}) {
+				t.Error("slot 1's sequence after the restore differs from the one that continued without it")
+			}
+		})
 	}
 }

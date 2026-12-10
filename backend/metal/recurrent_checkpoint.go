@@ -43,7 +43,9 @@ var ckptFits = func(m residentModel, plan metalCtxPlan, bytes int64) (bool, stri
 // allocRecurrentCheckpoint allocates the checkpoint once the resident is built. It keeps none, and says why on stderr, when the
 // memory guard's budget cannot also hold it.
 func (r *resident) allocRecurrentCheckpoint(m residentModel, plan metalCtxPlan) {
-	if r.dnet == nil && r.mamba == nil {
+	// A model with a short-conv layer keeps none: memprice.RecurrentCheckpointBuffers prices no short-conv window, and a copy of the
+	// other layers' state alone would not restore the sequence.
+	if r.dnet == nil && r.mamba == nil || r.sconv != nil {
 		return
 	}
 	bytes := metalRecurrentSlotBytes(m)
