@@ -14,7 +14,7 @@ import (
 // shape, determinism, pooling position, guards — and run against a base Qwen3 decoder, which shares
 // the architecture (and here the exact 1024×28 geometry) of Qwen3-Embedding-0.6B. The SEMANTIC gates
 // (cosine vs the HF sentence-transformers reference, retrieval top-k) need the embedding-tuned
-// checkpoint plus a pinned golden and live in cmd/serve; see scripts/pin_qwen3_embedding.py.
+// checkpoint plus a pinned golden and live in cmd/serve; the golden's generator, scripts/pin_qwen3_embedding.py, was removed (git history).
 
 func loadQwen3ForEmbed(t *testing.T) *Model {
 	t.Helper()

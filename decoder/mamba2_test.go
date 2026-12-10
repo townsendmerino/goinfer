@@ -11,7 +11,7 @@ import (
 )
 
 // TestMamba2_parity gates goinfer's sequential Mamba-2 scan against an isolated HF
-// GraniteMoeHybrid mamba mixer (scripts/pin_granite_mamba.py) — the "one genuinely
+// GraniteMoeHybrid mamba mixer (the granite_mamba pin script (refforward's docs/anchors.md)) — the "one genuinely
 // new thing" for the Granite family, validated in isolation before any loader, the
 // way deltanet's parity was first proven. Bit-exact-ish (f32 reductions reorder), so
 // gate on cosine + max-abs.
@@ -19,7 +19,7 @@ func TestMamba2_parity(t *testing.T) {
 	const golden = "../testdata/granite_mamba_golden.json"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_granite_mamba.py")
+		t.Skipf("no golden — run the granite_mamba pin script (refforward's docs/anchors.md)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

@@ -206,7 +206,7 @@ func moeStepResident(t *testing.T, dir string, on bool) *resident {
 // time on its own slot as today (ForwardArgmax). A B B A over 10 pairs after one warm run each; both arms' tokens must be
 // equal, and on a recurrent resident every run starts from a refill (stepCellFill). The cell starts only under the void rule's start terms (stepCellStartVoid), read after the load maps the file and
 // before the resident allocates; the reclaimable reading is recorded beside them. Swap growth over the whole cell is the
-// runner's to judge (scripts/void_rule.py watch and end). A pair voids the cell when the test process itself pages (its own
+// runner's to judge (`go run ./cmd/repotool void-rule watch` and `end`). A pair voids the cell when the test process itself pages (its own
 // major faults rise during the pair) or system swap in use grows; system-wide pageouts are recorded as context only. A
 // pair whose starting 1-minute load is above half the cores plus GOMAXPROCS voids the cell. Pass: a median rate ratio, step ÷
 // sequential, of at least 1.05 with at least 9 of 10 pairs faster; fail: a median under 1.00; parked otherwise. A fail or a
@@ -277,7 +277,7 @@ func cellPaging(t *testing.T) (swapMiB float64, pageouts int64) {
 }
 
 // stepCellStartVoid is why a timed cell may not start, or "" when it may: the void rule's start terms
-// (docs/measurements/noise-registry.md §8, scripts/void_rule.py start). The 1-minute load must not be above half of ncpu, and
+// (docs/measurements/noise-registry.md §8, `go run ./cmd/repotool void-rule start`). The 1-minute load must not be above half of ncpu, and
 // available, the fit guard's reading (probe.Reading.Available), must cover need with no margin.
 func stepCellStartVoid(load1 float64, ncpu int, available, need int64) string {
 	if limit := float64(ncpu) / 2; load1 > limit {
@@ -410,7 +410,7 @@ func op4mStepSpeed(t *testing.T, c stepSpeedCell) {
 		t.Skipf("set %s_TIMING=1 and %s_MODEL (a timed run under the timing lock)", env, env)
 	}
 	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
-		t.Fatal("not under the timing lock: run through scripts/timing_lock.py run")
+		t.Fatal("not under the timing lock: run through go run ./cmd/repotool timing-lock run")
 	}
 	if strings.HasPrefix(path, "/Volumes/") || strings.HasPrefix(path, "/srv/models") {
 		t.Fatalf("%s is on the archive, not the bench set: a timing from it measures the disk", path)

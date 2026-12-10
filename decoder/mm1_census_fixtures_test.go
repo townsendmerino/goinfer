@@ -209,7 +209,7 @@ func committedCensusFixtures(t *testing.T) (fixtures []string, committed map[str
 
 // The census reads a declared list so that a box's extra fixtures cannot move it. A committed fixture left off the list would
 // leave the census quietly, and a listed one that is not committed, or not on disk here, would make this box's census differ from
-// CI's. scripts/touched_scans.py runs the census when a file under a fixture whose name has "tiny" in it changes, so every
+// CI's. repotool touched runs the census when a file under a fixture whose name has "tiny" in it changes, so every
 // fixture's does.
 func TestCensusFixtures_areTheCommittedOnes(t *testing.T) {
 	fixtures, committed := committedCensusFixtures(t)
@@ -226,7 +226,7 @@ func TestCensusFixtures_areTheCommittedOnes(t *testing.T) {
 	}
 	for _, p := range censusFixtures {
 		if !strings.Contains(path.Base(p), "tiny") {
-			t.Errorf("censusFixtures lists %s, whose name has no \"tiny\": touched_scans.py would not run the census when it changes", p)
+			t.Errorf("censusFixtures lists %s, whose name has no \"tiny\": repotool touched would not run the census when it changes", p)
 		}
 		for f := range committed { // a committed file of a directory fixture (its index, a weight) gone from disk changes what is read
 			if strings.HasPrefix(f, p+"/") {

@@ -20,7 +20,7 @@ var twoGeomPrompt = []int{1, 7, 42, 100, 5, 200, 13, 88}
 func twoGeomParity(t *testing.T, dir string) (minCos, maxMaxAbs float64, exact, n int, admitted bool) {
 	t.Setenv("GOINFER_GEMMA4_RESIDENT", "1")
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_dense_twogeom.py or scripts/dbg_twogeom_variants.py", dir)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", dir)
 	}
 	mc, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
 	if err != nil {

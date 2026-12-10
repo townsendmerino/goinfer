@@ -13,13 +13,13 @@ import (
 // multi-mmap + name-resolution path yields byte-equal tensors to the single
 // file. The fixture is per-machine (~536 MB, gitignored); regenerate with:
 //
-//	.venv/bin/python scripts/shard_checkpoint.py
+//	go run ./cmd/repotool shard-checkpoint
 const gemmaShardedDir = "../testdata/gemma-3-270m-sharded"
 
 func TestLoadWeights_shardedChecksums(t *testing.T) {
 	g := loadGemmaGolden(t) // skips if golden absent
 	if _, err := os.Stat(filepath.Join(gemmaShardedDir, shardIndexFile)); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no sharded fixture at %s — generate with scripts/shard_checkpoint.py", gemmaShardedDir)
+		t.Skipf("no sharded fixture at %s — generate with go run ./cmd/repotool shard-checkpoint", gemmaShardedDir)
 	}
 
 	w, err := LoadWeights(gemmaShardedDir)

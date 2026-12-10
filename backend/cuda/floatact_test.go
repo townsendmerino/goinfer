@@ -18,7 +18,7 @@ import (
 func TestGemma4MoE_floatParity(t *testing.T) {
 	const dir = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s): run scripts/pin_gemma4_moe_forward.py", dir)
+		t.Skipf("no fixture (%s): its generator was removed and is in git history", dir)
 	}
 	mc, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
 	if err != nil {

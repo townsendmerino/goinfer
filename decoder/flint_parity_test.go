@@ -36,7 +36,7 @@ func loadFlintGolden(t *testing.T) flintGolden {
 	t.Helper()
 	raw, err := os.ReadFile("../testdata/flint_tiny_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no flint golden — run python3 scripts/pin_flint_tiny.py")
+		t.Skip("no flint golden — build it with the flint_tiny pin script (refforward's docs/anchors.md)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -67,7 +67,7 @@ func TestFlint_tinyForwardParity(t *testing.T) {
 	g := loadFlintGolden(t)
 	const ckpt = "../testdata/flint-tiny"
 	if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run python3 scripts/pin_flint_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — build it with the flint_tiny pin script (refforward's docs/anchors.md)", ckpt)
 	}
 
 	m, err := Load(ckpt, Options{Quant: "f32"})
@@ -206,7 +206,7 @@ func TestFlint_tinyForwardParity(t *testing.T) {
 func TestFlint_windowBoundaryParity(t *testing.T) {
 	g := loadFlintGolden(t)
 	if g.Window513.SlidingWindow != 513 || len(g.Window513.Checkpoints) == 0 {
-		t.Fatal("golden missing window_513 checkpoints — re-run python3 scripts/pin_flint_tiny.py")
+		t.Fatal("golden missing window_513 checkpoints — re-pin with the flint_tiny pin script (refforward's docs/anchors.md)")
 	}
 
 	const srcDir = "../testdata/flint-tiny"

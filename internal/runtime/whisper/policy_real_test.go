@@ -24,7 +24,7 @@ func TestWhisperSmall_policy(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_WHISPER_POLREF")
 	if ref == "" {
-		t.Skip("set GOINFER_WHISPER_POLREF to scripts/pin_whisper_policy_real.py's output directory")
+		t.Skip("set GOINFER_WHISPER_POLREF to the reference output directory (its generator was removed; see git history)")
 	}
 	dir := os.Getenv("GOINFER_WHISPER_DIR")
 	if dir == "" {

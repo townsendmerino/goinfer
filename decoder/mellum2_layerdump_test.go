@@ -24,7 +24,7 @@ var layerDumpPositions = []int{10, 300, 600, 900, 1000, 1030, 1100, 1300, 1440}
 // int8int8 path TestMellum2_windowParity runs (runLayers per token, ForwardCapture at the dumped positions, which is byte-identical to
 // forward). It also recomputes the window golden's sample-256 logit cosine from this run's own final logits, so the dump is proved to be
 // of the run that measured the number under study. Only runs with GOINFER_MELLUM_GOLDEN_PREFIX set (it writes beside that pair).
-// The reader is scripts/diff_mellum_layers.py; this test asserts nothing about the model, only that the dump was made from the same
+// The reader is scripts/diff_mellum_layers.py (removed; git history); this test asserts nothing about the model, only that the dump was made from the same
 // forward (argmax equals the golden's, for the default quant) and writes a file.
 func TestMellum2_layerDump(t *testing.T) {
 	prefix := os.Getenv("GOINFER_MELLUM_GOLDEN_PREFIX")
@@ -121,7 +121,7 @@ func TestMellum2_layerDump(t *testing.T) {
 	t.Logf("this run: argmax %d (golden %d), sample-256 logit cosine %.5f", got, g.Argmax, cos)
 	suffix := "_layers_goinfer.json.gz"
 	if quant != "int8int8" {
-		// another quant may legitimately pick another argmax: it is reported, and the reader (scripts/diff_mellum_layers.py) reads the quant from the dump
+		// another quant may legitimately pick another argmax: it is reported, and the reader (scripts/diff_mellum_layers.py (removed; git history)) reads the quant from the dump
 		suffix = "_layers_goinfer_" + map[bool]string{true: "f32", false: quant}[quant == ""] + ".json.gz"
 		if got != g.Argmax {
 			t.Logf("quant %q: argmax %d differs from the int8int8 golden's %d (reported, not an error)", quant, got, g.Argmax)

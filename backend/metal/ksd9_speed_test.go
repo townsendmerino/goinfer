@@ -29,7 +29,7 @@ func TestKSD9_layerMajorSpeed(t *testing.T) {
 		t.Skip("set GOINFER_KSD9_TIMING=1 and GOINFER_KSD9_MODEL (a timed run under the timing lock)")
 	}
 	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
-		t.Fatal("not under the timing lock: run through scripts/timing_lock.py run")
+		t.Fatal("not under the timing lock: run through go run ./cmd/repotool timing-lock run")
 	}
 	slots := os.Getenv("GOINFER_METAL_MOE_SLOTS")
 	if slots == "" {

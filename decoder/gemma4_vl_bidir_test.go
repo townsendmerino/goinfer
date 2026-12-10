@@ -14,7 +14,7 @@ import (
 // TestGemma4VLBidir_textParity is the P0 invariant for the batched path, mirroring TestGemma4VL_textParity's shape: on
 // a use_bidirectional_attention="vision" checkpoint, a TEXT-ONLY forward (no image) must still match HF. HF's own
 // forward degrades block_sequence_ids to an all -1 tensor when there is no multimodal content, which makes
-// blockwise_overlay unconditionally false, i.e. plain causal (scripts/pin_gemma4_vl_bidir_tiny.py's docstring has the
+// blockwise_overlay unconditionally false, i.e. plain causal (the docstring of scripts/pin_gemma4_vl_bidir_tiny.py, in git history, has the
 // citation). This test checks BOTH the sequential path (m.forward, via the Gemma 4 program walk) AND the batched path
 // (runLayersGemma4FromEmbedN with imgLen=0) against the HF golden, and against each other. An M=K batched matmul is not
 // guaranteed the reduction order of K separate M=1 calls, so the bound is a tight tolerance, not bit-exactness.
@@ -23,13 +23,13 @@ func TestGemma4VLBidir_textParity(t *testing.T) {
 	const ckpt = "../testdata/gemma4-vl-bidir-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_gemma4_vl_bidir_tiny.py")
+		t.Skipf("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_gemma4_vl_bidir_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — build it with the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -115,7 +115,7 @@ func TestGemma4VLBidir_textParity(t *testing.T) {
 
 // TestGemma4VLBidir_imageParity is the real gate: a multimodal prompt whose image block is longer than the checkpoint's
 // sliding_window and positioned so the block's own start falls outside the last block position's causal window
-// (scripts/pin_gemma4_vl_bidir_image.py's docstring has the reasoning), a shape only a genuine blockwise-OR-causal mask
+// (the docstring of scripts/pin_gemma4_vl_bidir_image.py, in git history, has the reasoning), a shape only a genuine blockwise-OR-causal mask
 // gets right. It also asserts the fixture is non-vacuous: the sequential path (prefillLogitsGemma4VL, strictly causal),
 // run on the SAME inputs, must reproduce the golden's own causal_only_last_logits (goinfer's causal path is correct on
 // this shape) while genuinely DISAGREEING with the bidirectional golden (a causal-only kernel would fail this gate, not
@@ -125,13 +125,13 @@ func TestGemma4VLBidir_imageParity(t *testing.T) {
 	const ckpt = "../testdata/gemma4-vl-bidir-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no image golden — run scripts/pin_gemma4_vl_bidir_image.py")
+		t.Skipf("no image golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_gemma4_vl_bidir_tiny.py")
+		t.Skipf("no checkpoint — build it with the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md)")
 	}
 	var g struct {
 		InputIDs             []int     `json:"input_ids"`

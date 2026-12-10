@@ -11,7 +11,7 @@ import (
 )
 
 // TestGemma4_12B_trace drives the 12B GGUF over the HF trace's prompt and dumps a last-position per-layer residual trace and
-// the layer 4/5 q/k/v, for an offline cosine diff against the HF reference (scripts/diff_gemma4_12b.py). Debug aid for the
+// the layer 4/5 q/k/v, for an offline cosine diff against the HF reference (scripts/diff_gemma4_12b.py (removed; git history)). Debug aid for the
 // K=V forward, gated on G4_TRACE so it never runs in normal CI.
 //
 //	G4_ALLOW_KV=1 G4_TRACE=1 go test ./decoder/ -run TestGemma4_12B_trace -v
@@ -22,7 +22,7 @@ func TestGemma4_12B_trace(t *testing.T) {
 	}
 	hfRaw, err := os.ReadFile("../testdata/gemma4_12b_trace.json")
 	if err != nil {
-		t.Skipf("no HF trace: %v (run scripts/dump_gemma4_12b_trace.py)", err)
+		t.Skipf("no HF trace: %v (its generator was removed (see git history))", err)
 	}
 	var hf struct {
 		IDs    []int `json:"ids"`

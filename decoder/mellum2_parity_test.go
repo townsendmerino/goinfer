@@ -23,7 +23,7 @@ func runMellum2Golden(t *testing.T, goldenPath string, cosFloor float64, emit bo
 	}
 	raw, err := os.ReadFile(goldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — run scripts/pin_mellum2.py", goldenPath)
+		t.Skipf("no golden at %s — its generator was removed (see git history)", goldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -104,7 +104,7 @@ func TestMellum2_windowParity(t *testing.T) {
 }
 
 // mellum2GoldenPath is the golden pair the two parity tests read. Default: the 2.0 pair (testdata/mellum2_{forward,window}_golden.json). GOINFER_MELLUM_GOLDEN_PREFIX
-// (e.g. ../testdata/mellum21) selects another checkpoint's pair, pinned by scripts/pin_mellum2.py from that checkpoint's own Hugging Face weights; with it set the tests never write the
+// (e.g. ../testdata/mellum21) selects another checkpoint's pair, pinned (by scripts/pin_mellum2.py, removed, in git history) from that checkpoint's own Hugging Face weights; with it set the tests never write the
 // 2.0 family's parity-manifest row.
 func mellum2GoldenPath(kind string) string {
 	prefix := "../testdata/mellum2"

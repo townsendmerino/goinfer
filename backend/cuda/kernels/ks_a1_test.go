@@ -185,7 +185,7 @@ type ksA1Arm struct {
 
 // TestKSA1_gemvTiming is A1-G0: every prototype checked against a float64 host reference (G-Q1's bar), then timed against
 // the shipped gemv_w8a8_g32 at the same shape and a streaming-read ceiling, kernels interleaved within each batch.
-// Run under the timing lock: python3 scripts/timing_lock.py run --label ks-a1-g0 -- go test -tags 'cuda goinfer_testhooks' -run TestKSA1_gemvTiming -v ./cuda/
+// Run under the timing lock: go run ./cmd/repotool timing-lock run --label ks-a1-g0 -- go test -tags 'cuda goinfer_testhooks' -run TestKSA1_gemvTiming -v ./cuda/
 func TestKSA1_gemvTiming(t *testing.T) {
 	if os.Getenv("GOINFER_KSA1_TIMING") == "" {
 		t.Skip("A1-G0 is a timed reading: set GOINFER_KSA1_TIMING=1 and run under the timing lock")

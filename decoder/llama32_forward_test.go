@@ -19,7 +19,7 @@ import (
 // tokenizer encodes the prompt, then the generic forward (with llama3-scaled
 // RoPE, derived head_dim, tied head) reproduces HF's next-token logits.
 //
-// Regenerate:  .venv/bin/python scripts/pin_llama_forward.py testdata/llama3.2-1b llama32
+// The golden's generator, scripts/pin_llama_forward.py, was removed (git history).
 const (
 	llama32ModelDir        = "../testdata/llama3.2-1b"
 	llama32ForwardGolden   = "../testdata/llama32_forward_golden.json"
@@ -32,7 +32,7 @@ func TestLlama32_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(llama32ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Llama-3.2 golden at %s — regenerate with scripts/pin_llama_forward.py", llama32ForwardGolden)
+		t.Skipf("no Llama-3.2 golden at %s — its generator was removed (see git history)", llama32ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

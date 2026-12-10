@@ -6,7 +6,7 @@
 //  1. GOINFER_S10M_STEP=ids writes <out>/ids.json: the prompt serve builds for glm_ocr/table.png with an explicit system
 //     message (chat.Ministral, the image first, multimodal.PixtralImageBlock spliced as serve does).
 //
-//  2. scripts/pin_pixtral_real.py reads it and writes HF's logits (<out>/hf_last_logits.f32, golden.json's "c").
+//  2. scripts/pin_pixtral_real.py (removed; git history) reads it and writes HF's logits (<out>/hf_last_logits.f32, golden.json's "c").
 //
 //  3. GOINFER_S10M_STEP=compare runs goinfer end to end (its own preprocessing, aikit's tower, the projector, the causal
 //     span prefill, one span per merged row) and grades it. PASS: last-position logit cosine >= 0.999, argmax equal, and

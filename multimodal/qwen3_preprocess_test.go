@@ -15,7 +15,7 @@ import (
 func TestQwen3Preprocess_bitExact(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/qwen35vl_preprocess_golden.json")
 	if err != nil {
-		t.Skipf("no golden — run scripts/pin_qwen35_vl_preprocess.py (%v)", err)
+		t.Skipf("no golden (its generator was removed; see git history) (%v)", err)
 	}
 	img, err := os.ReadFile("../testdata/qwen35vl_preprocess_image.png")
 	if err != nil {
