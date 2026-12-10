@@ -17,6 +17,8 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // OP2b on CUDA, step 2c: the sites that tested r.dnet read "recurrent", so a Mamba-2 resident is
@@ -206,6 +208,10 @@ func TestRecurrentStatePlanned_matchesTheBuild(t *testing.T) {
 // settings, and Mamba-2.
 var recurrentSlotFixtures = []string{"qwen35-tiny", "olmo_hybrid-tiny", "nemotron-tiny"}
 
+// slotStateFixtures are recurrentSlotFixtures and the short-conv models, whose window is per-slot state with no checkpoint: the gates
+// on the slots' own state run on them, the checkpoint's gates do not.
+var slotStateFixtures = append(slices.Clone(recurrentSlotFixtures), "lfm2-tiny", "../../decoder/testdata/lfm3-tiny")
+
 func recurrentSlotsLoad(t *testing.T, fixture string, o decoder.Options) (*decoder.Model, *cudaResident) {
 	t.Helper()
 	requireCUDADevice(t)
@@ -291,7 +297,7 @@ func recurrentSlotInterleaved(t *testing.T, r *cudaResident, A, B, refA, refB []
 // and two sequences decoded one token each in turn each equal the same sequence decoded alone on a one-slot resident, every logit
 // of every position.
 func TestRecurrentSlots_sequencesKeepTheirOwnState(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			_, two := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
 			if n := two.KVSlots(); n != 2 {
@@ -318,7 +324,7 @@ func recurrentSlotPlantShared(r *cudaResident) {
 
 // TestRecurrentSlots_sharedStateGoesRed is S-1's plant, past the first red: the slots exist, and slot 1 is bound to slot 0's pair.
 func TestRecurrentSlots_sharedStateGoesRed(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			_, two := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
 			recurrentSlotPlantShared(two)
@@ -357,7 +363,7 @@ func TestRecurrentSlots_expertCacheKeepsOne(t *testing.T) {
 
 // TestRecurrentSlots_keepsOneSlotAtTheDefaultRequest: a recurrent model whose slot count is only the caller's default keeps one slot, so a default load keeps its bytes.
 func TestRecurrentSlots_keepsOneSlotAtTheDefaultRequest(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		_, r := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 4, ResidentKVSlotsDefault: true})
 		if n := r.KVSlots(); n != 1 {
 			t.Errorf("%s at the caller's default request has %d KV slots; want 1", fixture, n)
@@ -450,7 +456,7 @@ func recurrentSlotReset(t *testing.T, r *cudaResident, A, B, refA [][]float32, d
 // TestRecurrentSlots_resetIsTheSlotsOwn is S-2. Its plant zeroes every slot's pair on a reset, with the slots otherwise apart, so only the reset can be what goes red.
 // Mamba-2's own reset seam leaves the bound slot dirty: the check that the reset does anything.
 func TestRecurrentSlots_resetIsTheSlotsOwn(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			m, r := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
 			A, B := recurrentSlotSeqs(m, 12)
@@ -711,7 +717,7 @@ func TestRecurrentSlots_decoderChoosesAmongSlots(t *testing.T) {
 		}
 		return toks, g
 	}
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			m, _ := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
 			if got := m.ResidentKVSlots(); got != 2 {
@@ -749,7 +755,7 @@ func TestRecurrentSlots_decoderChoosesAmongSlots(t *testing.T) {
 // TestRecurrentSlots_snapshotHoldsTheSlotItNames is S-5, Gated-DeltaNet only: a snapshot taken and restored with another slot bound
 // holds and writes the slot it names, so that slot's sequence continues as if never moved.
 func TestRecurrentSlots_snapshotHoldsTheSlotItNames(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		for _, plant := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/plant=%v", fixture, plant), func(t *testing.T) { recurrentSlotSnapshotOfUnbound(t, fixture, plant) })
 		}
@@ -796,6 +802,9 @@ func recurrentSlotSnapshotOfUnbound(t *testing.T, fixture string, plant bool) {
 			p := r.layers[d.layer].recurrentOf(1)
 			if err := gpu.Download(p.win, buf[d.winOff:d.winOff+d.winWords]); err != nil {
 				t.Fatal(err)
+			}
+			if d.stW == 0 {
+				continue
 			}
 			if err := gpu.Download(p.state, buf[d.stOff:d.stOff+d.stW]); err != nil {
 				t.Fatal(err)
@@ -1181,11 +1190,21 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 		return specs
 	}
 	t.Cleanup(func() { stateSpecsOf = residentModel.StateSpecs })
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		t.Run(fixture, func(t *testing.T) {
 			m, r := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2})
-			if r.KVSlots() != 2 || len(r.ckptCopies) == 0 {
-				t.Fatalf("%d slots and %d checkpoint copies (%s); this case needs a second slot and a checkpoint", r.KVSlots(), len(r.ckptCopies), r.ckptDeclined)
+			if r.KVSlots() != 2 || (r.ckptCovers() && len(r.ckptCopies) == 0) {
+				t.Fatalf("%d slots and %d checkpoint copies (%s); this case needs a second slot, and a checkpoint where the model keeps one", r.KVSlots(), len(r.ckptCopies), r.ckptDeclined)
+			}
+			if !r.ckptCovers() && len(r.ckptCopies) != 0 {
+				t.Fatalf("%d checkpoint copies on a model with a short-conv layer, which keeps none", len(r.ckptCopies))
+			}
+			// pairBufs is a pair's buffers the list sizes: a short-conv layer's window alone.
+			pairBufs := func(L *cudaLayer, p recurrentPair) []Buffer {
+				if L.mixer == decoder.MixerShortConv {
+					return []Buffer{p.win}
+				}
+				return []Buffer{p.win, p.state}
 			}
 			var want []int
 			var chargedOne int64
@@ -1211,15 +1230,18 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 			var live, slot1 []Buffer
 			for l := range r.layers {
 				if L := &r.layers[l]; L.isRecurrent() {
-					p := L.recurrentLive()
-					live = append(live, p.win, p.state)
+					live = append(live, pairBufs(L, L.recurrentLive())...)
 					if len(L.recSlots) != 2 {
 						t.Fatalf("layer %d holds %d slot pairs, want 2", l, len(L.recSlots))
 					}
-					slot1 = append(slot1, L.recSlots[1].win, L.recSlots[1].state)
+					slot1 = append(slot1, pairBufs(L, L.recSlots[1])...)
 				}
 			}
-			for name, bufs := range map[string][]Buffer{"the live pair": live, "slot 1": slot1, "the checkpoint": r.ckptCopies[0].bufs} {
+			copies := map[string][]Buffer{"the live pair": live, "slot 1": slot1}
+			if len(r.ckptCopies) > 0 {
+				copies["the checkpoint"] = r.ckptCopies[0].bufs
+			}
+			for name, bufs := range copies {
 				if got := lens(bufs); !slices.Equal(got, want) {
 					t.Errorf("%s's buffers are %v floats; the moved list holds %v", name, got, want)
 				}
@@ -1244,8 +1266,7 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 			// A reset zeroes the whole of each live buffer, not the first floats of it.
 			for l := range r.layers {
 				if L := &r.layers[l]; L.isRecurrent() {
-					p := L.recurrentLive()
-					for _, b := range []Buffer{p.win, p.state} {
+					for _, b := range pairBufs(L, L.recurrentLive()) {
 						ones := make([]float32, b.Len())
 						for i := range ones {
 							ones[i] = 1
@@ -1261,8 +1282,7 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 			}
 			for l := range r.layers {
 				if L := &r.layers[l]; L.isRecurrent() {
-					p := L.recurrentLive()
-					for _, b := range []Buffer{p.win, p.state} {
+					for _, b := range pairBufs(L, L.recurrentLive()) {
 						got := make([]float32, b.Len())
 						if err := r.do(func() error { return gpu.Download(b, got) }); err != nil {
 							t.Fatal(err)
@@ -1279,9 +1299,9 @@ func TestRecurrentState_everyBufferReadsTheList(t *testing.T) {
 }
 
 // TestRecurrentState_listEqualsKernelGeometry: with the list unmoved, the sizes the build allocates from it are the sizes the kernels'
-// geometry (dnetParams, mambaParams) implies, layer by layer, so reading the list changed no buffer.
+// geometry (dnetParams, mambaParams, shortConvParams) implies, layer by layer, so reading the list changed no buffer.
 func TestRecurrentState_listEqualsKernelGeometry(t *testing.T) {
-	for _, fixture := range recurrentSlotFixtures {
+	for _, fixture := range slotStateFixtures {
 		_, r := recurrentSlotsLoad(t, fixture, decoder.Options{})
 		seen := 0
 		for l := range r.layers {
@@ -1291,6 +1311,8 @@ func TestRecurrentState_listEqualsKernelGeometry(t *testing.T) {
 				want = recurrentFloats{r.dnet.winFloats(), r.dnet.stateElems}
 			case L.mixer == decoder.MixerMamba:
 				want = recurrentFloats{r.mamba.winFloats(), r.mamba.ssmFloats()}
+			case L.mixer == decoder.MixerShortConv:
+				want = recurrentFloats{win: (r.sconv.convK - 1) * r.sconv.convDim}
 			default:
 				continue
 			}
@@ -1317,7 +1339,7 @@ func TestRecurrentFloatsOf_refusesAListThatIsNotAWindowAndAState(t *testing.T) {
 		"kda windows": {{Name: "window-q", Floats: 4}, {Name: "state", Floats: 4}},
 	} {
 		stateSpecsOf = func(residentModel, int) []decoder.StateSpec { return specs }
-		if rf, err := recurrentFloatsOf(nil, 3); err == nil {
+		if rf, err := recurrentFloatsOf(nil, 3, false); err == nil {
 			t.Errorf("%s: got %+v, want an error", name, rf)
 		} else if !strings.Contains(err.Error(), "layer 3") {
 			t.Errorf("%s: the error does not name the layer: %v", name, err)
@@ -1326,7 +1348,15 @@ func TestRecurrentFloatsOf_refusesAListThatIsNotAWindowAndAState(t *testing.T) {
 	stateSpecsOf = func(residentModel, int) []decoder.StateSpec {
 		return []decoder.StateSpec{{Name: "window", Floats: 5}, {Name: "state", Floats: 7}}
 	}
-	if rf, err := recurrentFloatsOf(nil, 0); err != nil || rf != (recurrentFloats{5, 7}) {
+	if rf, err := recurrentFloatsOf(nil, 0, false); err != nil || rf != (recurrentFloats{5, 7}) {
 		t.Errorf("a window and a state: %+v, %v", rf, err)
+	}
+	// A short convolution's list is a window alone: a window and a state is refused for it, as a window alone is for the others.
+	if rf, err := recurrentFloatsOf(nil, 2, true); err == nil {
+		t.Errorf("a short convolution given a window and a state: got %+v, want an error", rf)
+	}
+	testgate.SetForTest(t, &stateSpecsOf, func(residentModel, int) []decoder.StateSpec { return []decoder.StateSpec{{Name: "window", Floats: 5}} })
+	if rf, err := recurrentFloatsOf(nil, 0, true); err != nil || rf != (recurrentFloats{win: 5}) {
+		t.Errorf("a short convolution's window: %+v, %v", rf, err)
 	}
 }

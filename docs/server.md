@@ -813,7 +813,8 @@ recognised by its tokens, not by who sent it. The design is a private task doc.
   - On an 8 GB card the 7B starts at about 4,980 tokens with 4 slots (1.35× at 4 clients against 2 slots at 8192).
   - The build makes the final trim against real free VRAM, and it logs both steps.
   - An explicit `--ctx` is never shrunk: it keeps that context and the slots that fit beside it.
-- **One slot:** the recurrent families (Gated DeltaNet, Mamba-2, LFM2), and a CUDA load with expert streaming on.
+- **One slot:** a recurrent family on a backend that keeps its state once per layer rather than once per slot (`RecurrentSlots` in
+  `internal/runtime/program/support.go`), and a CUDA load with expert streaming on.
 
 **Decisions (`POST /v1/systemone`).** This is TypeSafe's decisions wire shape: a state and named questions with a
 closed answer set, returning a probability distribution per question. goinfer answers it by **label scoring on the
