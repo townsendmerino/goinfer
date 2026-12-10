@@ -879,6 +879,11 @@ func (r *cudaResident) Close() error {
 		return nil
 	}
 	r.reqCh <- func() error {
+		_ = r.drainCPUCopies() // copies may still read the page-locked stacks freed below
+		if r.cpu.sum != nil {
+			_ = r.cpu.sum.Close()
+			r.cpu.sum = nil
+		}
 		// Page-locked host memory must be freed before the context (its free reaches the
 		// context's executor), so it goes first and out of the device ledger.
 		if r.logitsPinned != nil {

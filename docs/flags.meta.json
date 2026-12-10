@@ -126,6 +126,11 @@
    "summary": "With `--moe-cache-experts` on CUDA, upload expert slots from pageable pages instead of a pinned host copy: a packed-experts file, or an Inkling 2 `.giw` sidecar's own mapping. About 12 GiB less host memory on Gemma 4 26B, slower by design (0.82x decode at short context, 0.75x at long). Off by default; named by the memory refusal when the copy does not fit."
   },
   {
+   "name": "moe-cpu-misses",
+   "group": "Memory and swap safety",
+   "summary": "With `--moe-cache-experts` on CUDA, compute the experts that miss the expert cache on the host CPU while their copies run behind, instead of waiting for them: faster decode where that wait dominates, at the cost of CPU cores. Tokens can differ from the card's own, and between two runs at temperature 0. int4 SiLU experts only. Off by default."
+  },
+  {
    "name": "native-experts",
    "group": "Memory and swap safety",
    "type": "bool",

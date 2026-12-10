@@ -1,0 +1,40 @@
+=== RUN   TestMoECPUMissesAB
+[mx] loading ~/models/qwen3.6-35b-a3b-int4.giw (loadavg 1.52 2.72 2.46, MemAvailable 61426460 kB, VRAM free 7393 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[mx] loaded in 14.537s: 56 expert slots per layer, overlap true, 40 layers, top-8 of 256 (loadavg 1.96 2.75 2.47, MemAvailable 43091324 kB, VRAM free 501 MiB)
+[cpumiss] pair  1 cpu=false 22.790 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 1.81 2.69 2.45, MemAvailable 43051964 kB, VRAM free 501 MiB)
+[cpumiss] pair  1 cpu=true  18.428 ms/tok, 70.5 misses/tok, 70.5 experts/tok on the CPU (loadavg 1.91 2.69 2.46, MemAvailable 43072248 kB, VRAM free 501 MiB)
+[cpumiss] pair  2 cpu=true  18.450 ms/tok, 70.2 misses/tok, 70.2 experts/tok on the CPU (loadavg 1.91 2.69 2.46, MemAvailable 43051628 kB, VRAM free 501 MiB)
+[cpumiss] pair  2 cpu=false 22.786 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 2.24 2.75 2.48, MemAvailable 43070460 kB, VRAM free 501 MiB)
+[cpumiss] pair  3 cpu=false 22.790 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 2.38 2.77 2.48, MemAvailable 43092064 kB, VRAM free 501 MiB)
+[cpumiss] pair  3 cpu=true  18.400 ms/tok, 70.5 misses/tok, 70.5 experts/tok on the CPU (loadavg 2.38 2.77 2.48, MemAvailable 43098268 kB, VRAM free 501 MiB)
+[cpumiss] pair  4 cpu=true  18.447 ms/tok, 70.2 misses/tok, 70.2 experts/tok on the CPU (loadavg 2.59 2.81 2.50, MemAvailable 43128200 kB, VRAM free 501 MiB)
+[cpumiss] pair  4 cpu=false 22.792 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.50 2.99 2.56, MemAvailable 43126944 kB, VRAM free 501 MiB)
+[cpumiss] pair  5 cpu=false 22.776 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.50 2.99 2.56, MemAvailable 43129304 kB, VRAM free 501 MiB)
+[cpumiss] pair  5 cpu=true  18.334 ms/tok, 70.5 misses/tok, 70.5 experts/tok on the CPU (loadavg 3.70 3.04 2.58, MemAvailable 43145132 kB, VRAM free 501 MiB)
+[cpumiss] pair  6 cpu=true  18.430 ms/tok, 70.2 misses/tok, 70.2 experts/tok on the CPU (loadavg 3.97 3.11 2.60, MemAvailable 43141576 kB, VRAM free 501 MiB)
+[cpumiss] pair  6 cpu=false 22.776 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.97 3.11 2.60, MemAvailable 43138964 kB, VRAM free 501 MiB)
+[cpumiss] pair  7 cpu=false 22.783 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 3.89 3.11 2.61, MemAvailable 43137368 kB, VRAM free 501 MiB)
+[cpumiss] pair  7 cpu=true  18.304 ms/tok, 70.5 misses/tok, 70.5 experts/tok on the CPU (loadavg 3.66 3.07 2.60, MemAvailable 43136252 kB, VRAM free 501 MiB)
+[cpumiss] pair  8 cpu=true  18.371 ms/tok, 70.2 misses/tok, 70.2 experts/tok on the CPU (loadavg 3.66 3.07 2.60, MemAvailable 43142700 kB, VRAM free 501 MiB)
+[cpumiss] pair  8 cpu=false 22.775 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 5.13 3.39 2.70, MemAvailable 43135068 kB, VRAM free 501 MiB)
+[cpumiss] pair  9 cpu=false 22.780 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 5.13 3.39 2.70, MemAvailable 43138780 kB, VRAM free 501 MiB)
+[cpumiss] pair  9 cpu=true  18.372 ms/tok, 70.5 misses/tok, 70.5 experts/tok on the CPU (loadavg 5.12 3.41 2.71, MemAvailable 43140728 kB, VRAM free 501 MiB)
+[cpumiss] pair 10 cpu=true  18.439 ms/tok, 70.2 misses/tok, 70.2 experts/tok on the CPU (loadavg 6.95 3.82 2.85, MemAvailable 43131896 kB, VRAM free 501 MiB)
+[cpumiss] pair 10 cpu=false 22.795 ms/tok, 70.2 misses/tok, 0.0 experts/tok on the CPU (loadavg 6.95 3.82 2.85, MemAvailable 43137928 kB, VRAM free 501 MiB)
+[cpumiss] mean ms/tok: card 22.784, CPU misses 18.398; ratios [1.235 1.236 1.236 1.236 1.237 1.239 1.240 1.240 1.242 1.245]
+[cpumiss] median 1.238x, CPU arm faster in 10 of 10 pairs: merge bar (median >= 1.05, >= 9 pairs) met
+[cpumiss] fidelity: greedy token equal at 249 of 256 positions, logits relative L2 median 0.0832, max 0.306
+    moe_cpumiss_ab_test.go:130: greedy token equal at 249 of 256 positions, under 99%
+    moe_cpumiss_ab_test.go:133: median relative L2 0.0832, over 0.01
+--- FAIL: TestMoECPUMissesAB (106.24s)
+FAIL
+ledger: 5 device(s) released in this run

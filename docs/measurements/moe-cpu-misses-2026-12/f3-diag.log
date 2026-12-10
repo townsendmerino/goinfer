@@ -1,0 +1,25 @@
+=== RUN   TestZZF3Diag
+[mx] loading ~/models/qwen3.6-35b-a3b-int4.giw (loadavg 2.03 3.36 3.34, MemAvailable 61354204 kB, VRAM free 7393 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[mx] loaded in 18.435s: 56 expert slots per layer, overlap true, 40 layers, top-8 of 256 (loadavg 3.45 3.58 3.41, MemAvailable 42921764 kB, VRAM free 501 MiB)
+[f3] pos   0: layer 19 parts by 0.00652: input codes equal false, 8 experts with differing intermediate codes; with equal input: 0 experts flipped, worst act relL2 7.44e-07, worst contribution relL2 where codes equal 2.39e-06
+[f3] pos 16 layer 2 rank 6 expert 14 elem 309: code -34 vs -35, act/scale -34.5000000 vs -34.5000038, scale 0.00245263893 vs 0.00245263823
+[f3] pos 16 layer 2 rank 6: 1 of 512 codes differ, act relL2 2.44e-07, out relL2 0.00216
+[f3] pos  16: layer 2 parts by 3.99e-05: input codes equal true, 1 experts with differing intermediate codes; with equal input: 1 experts flipped, worst act relL2 2.76e-07, worst contribution relL2 where codes equal 1.29e-06
+[f3] pos  32: all layers within 1e-5; with equal input: 0 experts flipped, worst act relL2 6.99e-07, worst contribution relL2 where codes equal 4.59e-06
+[f3] pos  48: all layers within 1e-5; with equal input: 0 experts flipped, worst act relL2 5.61e-07, worst contribution relL2 where codes equal 3.5e-06
+[f3] pos  64: layer 35 parts by 0.00514: input codes equal false, 8 experts with differing intermediate codes; with equal input: 0 experts flipped, worst act relL2 1.12e-06, worst contribution relL2 where codes equal 1.84e-06
+[f3] pos  80: layer 15 parts by 0.0132: input codes equal false, 8 experts with differing intermediate codes; with equal input: 0 experts flipped, worst act relL2 5.02e-07, worst contribution relL2 where codes equal 2.09e-06
+[f3] pos  96: layer 18 parts by 0.00233: input codes equal false, 8 experts with differing intermediate codes; with equal input: 0 experts flipped, worst act relL2 1.1e-06, worst contribution relL2 where codes equal 3.78e-06
+[f3] pos 112: layer 23 parts by 0.0043: input codes equal false, 8 experts with differing intermediate codes; with equal input: 0 experts flipped, worst act relL2 8.4e-07, worst contribution relL2 where codes equal 3.06e-06
+--- PASS: TestZZF3Diag (58.21s)
+PASS
+ledger: 5 device(s) released in this run

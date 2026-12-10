@@ -1,0 +1,19 @@
+=== RUN   TestMoECPUMisses_tinyMatchesTheCard
+    moe_expert_major_test.go:174: 50 experts computed on the CPU over 24 positions; worst relative L2 1.11e-07
+--- PASS: TestMoECPUMisses_tinyMatchesTheCard (1.49s)
+=== RUN   TestMoECPUMissesStep
+[mx] loading ~/models/qwen3.6-35b-a3b-int4.giw (loadavg 1.39 3.15 3.48, MemAvailable 61235396 kB, VRAM free 7393 MiB)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+[mx] loaded in 13.413s: 56 expert slots per layer, overlap true, 40 layers, top-8 of 256 (loadavg 1.85 3.20 3.49, MemAvailable 42997156 kB, VRAM free 501 MiB)
+[cpumiss] step at   0: 19 layers within 1e-5; layer 19 parts by 0.00652 with 8 of 2048 input codes and 8 of 8 expert intermediates different
+[cpumiss] step at  16:  2 layers within 1e-5; layer 2 parts by 3.99e-05 with 0 of 2048 input codes and 1 of 8 expert intermediates different
+[cpumiss] step at  32: all 40 layers within 1e-5
+[cpumiss] step at  48: all 40 layers within 1e-5
+[cpumiss] step at  64: 35 layers within 1e-5; layer 35 parts by 0.00514 with 44 of 2048 input codes and 8 of 8 expert intermediates different
+[cpumiss] step at  80: 15 layers within 1e-5; layer 15 parts by 0.0132 with 290 of 2048 input codes and 8 of 8 expert intermediates different
+[cpumiss] step at  96: 18 layers within 1e-5; layer 18 parts by 0.00233 with 1 of 2048 input codes and 8 of 8 expert intermediates different
+[cpumiss] step at 112: 23 layers within 1e-5; layer 23 parts by 0.0043 with 16 of 2048 input codes and 8 of 8 expert intermediates different
+[cpumiss] 192 layer steps (1536 experts computed on the CPU) within 1e-5 of the card
+--- PASS: TestMoECPUMissesStep (52.96s)
+PASS
+ledger: 6 device(s) released in this run
