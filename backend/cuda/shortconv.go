@@ -158,18 +158,18 @@ func (r *cudaResident) shortConvMixer(Ly *cudaLayer, l int) error {
 		gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(p.convDim/4)), gpu.ArgValue(int32(1)))
 }
 
+// resetShortConvState zeroes every short-conv layer's bound window, the whole of each buffer as the state list sized it.
 func (r *cudaResident) resetShortConvState() error {
 	if r.sconv == nil {
 		return nil
 	}
-	nWin := max((r.sconv.convK-1)*r.sconv.convDim, 1)
-	zero := make([]float32, nWin)
+	zero := zeroFloats()
 	for i := range r.layers {
 		L := &r.layers[i]
 		if L.mixer != decoder.MixerShortConv || L.sconv == nil {
 			continue
 		}
-		if e := gpu.Upload(L.sconv.win, zero); e != nil {
+		if e := gpu.Upload(L.sconv.win, zero(L.sconv.win.Len())); e != nil {
 			return e
 		}
 	}

@@ -5,6 +5,7 @@ package cuda
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/decoder"
@@ -35,7 +36,7 @@ var ckptFreeVRAM = func(r *cudaResident) (uint64, error) { return cudaFreeVRAM(r
 // the setup job.
 func (r *cudaResident) allocRecurrentCheckpoint() {
 	defer r.onLine(mem.LineState)()
-	if !r.recurrent() {
+	if !r.ckptCovers() {
 		return
 	}
 	if r.recurrentLiveBytes() == 0 {
@@ -68,6 +69,12 @@ func (r *cudaResident) allocRecurrentCheckpoint() {
 	r.ckptBytes = int64(len(r.ckptCopies)) * charged
 	r.bindCheckpoint(0)
 	logs.InfoText(ckptKeptLine(r.ckptBytes, len(r.ckptCopies)*len(r.ckptSave)))
+}
+
+// ckptCovers reports whether the model has recurrent state and the checkpoint copies all of it. It copies Gated-DeltaNet and Mamba-2
+// state only: memprice.RecurrentCheckpointBuffers prices no short-conv window, so a model with a short-conv layer keeps none.
+func (r *cudaResident) ckptCovers() bool {
+	return r.recurrent() && !slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv })
 }
 
 // recurrentLiveBytes is every recurrent layer's live state and conv window in bytes: the buffers the checkpoint copies, sized as the

@@ -310,7 +310,7 @@ func (r *cudaResident) resetMambaState() error {
 
 // recurrent reports whether the resident carries per-sequence recurrent state (Gated-DeltaNet or Mamba-2) that a KV slot does not hold: the batched
 // decode step, the prefix snapshot and the KV copy decline it, a verify pass runs one token at a time, and a fast-lever prefill is off.
-func (r *cudaResident) recurrent() bool { return r.dnet != nil || r.mamba != nil }
+func (r *cudaResident) recurrent() bool { return r.dnet != nil || r.mamba != nil || r.sconv != nil }
 
 // batchedVerifyOK reports whether ForwardN may run its rows as one weight-stationary pass: batched kernels exist and no recurrent state would have to
 // advance token by token. VerifyPath reports the same answer.

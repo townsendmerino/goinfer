@@ -285,6 +285,9 @@ func (r *cudaResident) snapshotKV(slot, end int) (*cudaKVSnapshot, error) {
 			s.Release()
 			return nil, err
 		}
+		if d.stW == 0 {
+			continue
+		}
 		if err := gpu.Download(pair.state, buf[d.stOff:d.stOff+d.stW]); err != nil {
 			s.Release()
 			return nil, err
@@ -407,6 +410,9 @@ func (r *cudaResident) restoreKVRows(s *cudaKVSnapshot, slot, from, end int) (ma
 		}
 		if err := gpu.Upload(pair.win, buf[d.winOff:d.winOff+d.winWords]); err != nil {
 			return true, err
+		}
+		if d.stW == 0 {
+			continue
 		}
 		if err := gpu.Upload(pair.state, buf[d.stOff:d.stOff+d.stW]); err != nil {
 			return true, err
