@@ -8,9 +8,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"unsafe"
-
-	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // scShape is a synthetic Llama- or Mixtral-shaped checkpoint whose streamed weights are large enough to page: every int8
@@ -191,37 +188,4 @@ func TestStreamedConcurrent_matchAlone(t *testing.T) {
 			}
 		})
 	}
-}
-
-// scPagedSpans is every span the model's pager pages: each routed expert's (the span the decode kernel reads, as the
-// expert pager registers it) or each streamed layer's.
-func scPagedSpans(m *Model) [][]byte {
-	if m.layerPager != nil {
-		var out [][]byte
-		for _, l := range m.layerPager.Spans() {
-			out = append(out, l...)
-		}
-		return out
-	}
-	if len(m.mmap) == 0 {
-		return nil
-	}
-	base := uintptr(unsafe.Pointer(&m.mmap[0]))
-	end := base + uintptr(len(m.mmap))
-	var out [][]byte
-	for li := range m.w.Layers {
-		for ei := range m.w.Layers[li].Experts {
-			ex := &m.w.Layers[li].Experts[ei]
-			for _, wm := range [...]*linalg.WeightMat{&ex.Gate, &ex.Up, &ex.Down} {
-				s := wm.MappedSpanRow4(base, end)
-				if len(s) == 0 {
-					s = wm.MappedSpan(base, end)
-				}
-				if len(s) > 0 {
-					out = append(out, s)
-				}
-			}
-		}
-	}
-	return out
 }

@@ -67,16 +67,9 @@ func RecurrentKeepWith(encode func([]chat.Turn) ([]int, error), turns []chat.Tur
 	return k
 }
 
-// RecurrentMsgBoundary returns how many leading token IDs of ids precede the final turn's content in a multi-turn conversation.
-func RecurrentMsgBoundary(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ids []int) int {
-	if tk == nil || tm == nil || len(turns) < 2 {
-		return 0
-	}
-	return RecurrentMsgBoundaryWith(tk, tm, system, turns, tools, ids, nil)
-}
-
-// RecurrentMsgBoundaryWith is RecurrentMsgBoundary with an optional encodePrefix callback (returning nil to fall back
-// to tk.EncodeSegments) that encodes the first k rendered segments with any carried or cached substitutions intact.
+// RecurrentMsgBoundaryWith returns how many leading token IDs of ids precede the final turn's content in a multi-turn
+// conversation. The optional encodePrefix callback (nil, or returning nil, falls back to tk.EncodeSegments) encodes the first
+// k rendered segments with any carried or cached substitutions intact.
 func RecurrentMsgBoundaryWith(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool, ids []int, encodePrefix func(segCount int) ([]int, error)) int {
 	if tk == nil || tm == nil || len(turns) < 2 {
 		return 0

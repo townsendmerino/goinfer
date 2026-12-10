@@ -101,7 +101,7 @@ exit 0
 	_, cgoOS := platformEnv(target{cgo: true}, runtime.GOOS, runtime.GOARCH)
 	want := map[string]outcome{
 		"staticcheck version": ok, "canary/linux": ok, "canary/" + cgoOS + "-cgo": ok,
-		"staticcheck/root": ok, "staticcheck/gpu": ok, "staticcheck/demo/agent": ok, "staticcheck/cuda": fail, "staticcheck/metal": ok,
+		"staticcheck/root": ok, "staticcheck/root-tags": ok, "staticcheck/root-darwin": ok, "staticcheck/apps": ok, "staticcheck/gpu": ok, "staticcheck/demo/agent": ok, "staticcheck/cuda": fail, "staticcheck/metal": ok,
 		"canary/darwin": ok,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -111,8 +111,8 @@ exit 0
 		t.Errorf("run = %s exit %d, want FAIL exit 1", r.outcome, r.exit)
 	}
 	only := checks(repoRoot, bin, map[string]bool{"root": true})
-	if r := reconcile(only); r.outcome != ok || r.na != 4 {
-		t.Errorf("-only root: run = %s with %d n/a, want PASS with 4 n/a", r.outcome, r.na)
+	if r := reconcile(only); r.outcome != ok || r.na != 7 {
+		t.Errorf("-only root: run = %s with %d n/a, want PASS with 7 n/a", r.outcome, r.na)
 	}
 }
 
