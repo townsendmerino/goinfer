@@ -8,7 +8,7 @@
 //     own template through chat.Detect (as serve does), an explicit system message, the image block first
 //     (multimodal.Lfm2VLImageBlock spliced as serve does).
 //
-//  2. scripts/pin_lfm2vl_real.py reads it and writes HF's logits (<out>/hf_last_logits.f32, golden.json's "c"), and
+//  2. scripts/pin_lfm2vl_real.py (removed; git history) reads it and writes HF's logits (<out>/hf_last_logits.f32, golden.json's "c"), and
 //     records whether HF's own chat template and processor give the same ids.
 //
 //  3. GOINFER_S10L_STEP=compare runs goinfer end to end (its own preprocessing, aikit's tower per tile, the projector, the

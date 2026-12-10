@@ -27,7 +27,7 @@ import (
 // real serve stack: an OpenAI `image_url` data-URI part plus the task prompt -> handleChat -> preprocess -> lazily-loaded
 // tower -> GenerateQwenVL, temperature 0. The three images are the procedurally rendered documents of
 // scripts/gen_glm_ocr_doc_images.py (not real scans); the references are transformers 5.12.0 f32 greedy
-// (scripts/pin_glm_ocr_e2e.py).
+// (the removed scripts/pin_glm_ocr_e2e.py, in git history).
 //
 //	(a) the prompt ids serve builds (the chat.GlmOCR renderer + multimodal.GlmOcrImageBlock + the tokenizer) are EXACTLY the
 //	    ids HF's processor builds from the checkpoint's own chat_template.jinja, for each image and task prompt (cheap: the

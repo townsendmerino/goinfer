@@ -59,7 +59,7 @@ func TestGemma3ResidentReal_imageBlockAtomicity(t *testing.T) {
 		PixelValues     []float32 `json:"pixel_values"`
 	}
 	if err := decoder.ReadGoldenJSONForTest(golden, &g); err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma3_real.py", err)
+		t.Skipf("no golden (%v) — restore the committed file; its generator was removed and is in git history", err)
 	}
 
 	if err := gc.Init(); err != nil {

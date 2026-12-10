@@ -35,7 +35,7 @@ func TestPrefillMoE_bitIdentical(t *testing.T) {
 }
 
 // TestPrefillMoE_real26B is the same assertion against M26, the Gemma-4-26B-A4B kind-4 .giw bundle, loaded
-// with -moe-cache-experts as scripts/bench_peer.py launches it.
+// with -moe-cache-experts as `go run ./cmd/repotool bench-peer` launches it.
 //
 // It is NOT redundant with the fixture gate above. No fixture here carries K=V and MoE in the SAME model:
 // gemma4-moe-kv-tiny is the one that would, and it declines residency ("moeInter(16) and hidden(64) both

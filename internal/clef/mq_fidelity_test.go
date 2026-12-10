@@ -14,11 +14,11 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 )
 
-// The multi-question run harness (D13 addendum, decisions-d13-clef-multiquestion-2026-10-03.md): goinfer's Clef pipeline over the five-question records scripts/pin_clef_mq.py built
+// The multi-question run harness (D13 addendum, decisions-d13-clef-multiquestion-2026-10-03.md): goinfer's Clef pipeline over the five-question records the removed scripts/pin_clef_mq.py (git history) built
 // and referenced, one row per record with every question's probabilities. Not a gate: with CLEF_MQ_ARM unset it skips, and the verdict is the grader's (grade_mq.py).
 //
 //	CLEF_MQ_ARM      f32 | int8int8   (the quant the backbone loads at; the head is always f32)
-//	CLEF_MQ_DIR      the directory holding records.jsonl and probs_f32.jsonl from pin_clef_mq.py
+//	CLEF_MQ_DIR      the directory holding records.jsonl and probs_f32.jsonl from that script
 //	CLEF_MQ_OUT      the jsonl to append to (rows already there are skipped)
 //	CLEF_MODEL_DIR   the checkpoint (default ~/models/clef-flash; never the archive)
 //	CLEF_MQ_WALL     wall-clock deadline in minutes (default 25)

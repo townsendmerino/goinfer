@@ -58,7 +58,7 @@ func TestGemma3ImgPrefillResidentReal_gate(t *testing.T) {
 		LastLogits      []float32 `json:"last_logits"`
 	}
 	if err := decoder.ReadGoldenJSONForTest(golden, &g); err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma3_real.py", err)
+		t.Skipf("no golden (%v) — restore the committed file; its generator was removed and is in git history", err)
 	}
 
 	if err := gc.Init(); err != nil {

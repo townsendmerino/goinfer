@@ -25,7 +25,7 @@ import (
 //
 // Both skip until the golden and the embedding-tuned checkpoint are present:
 //.
-// venv/bin/python scripts/pin_qwen3_embedding.py     # writes testdata/qwen3_embedding_golden.json
+// venv/bin/python scripts/pin_qwen3_embedding.py     # writes testdata/qwen3_embedding_golden.json (the script was removed; see git history)
 //	# and place Qwen3-Embedding-0.6B GGUF in $HOME/models/
 //
 // Skipping is deliberate and visible — see TestQwen3Embedding_gatesAreWired, which fails loudly if
@@ -61,7 +61,7 @@ func loadEmbedGolden(t *testing.T) *embedGolden {
 	t.Helper()
 	b, err := os.ReadFile(qwen3EmbedGolden)
 	if err != nil {
-		t.Skipf("no golden at %s — pin it with: .venv/bin/python scripts/pin_qwen3_embedding.py", qwen3EmbedGolden)
+		t.Skipf("no golden at %s (its generator was removed; see git history)", qwen3EmbedGolden)
 	}
 	var g embedGolden
 	if err := json.Unmarshal(b, &g); err != nil {
@@ -280,7 +280,7 @@ func TestQwen3Embedding_gatesAreWired(t *testing.T) {
 		t.Skip("no Qwen3-Embedding checkpoint present — parity gates skip (certified at pin time; the committed golden is the record)")
 	}
 	if _, err := os.Stat(qwen3EmbedGolden); err != nil {
-		t.Fatalf("Qwen3-Embedding checkpoint is present but %s is not pinned — run scripts/pin_qwen3_embedding.py so the parity gates actually run, not silently skip", qwen3EmbedGolden)
+		t.Fatalf("Qwen3-Embedding checkpoint is present but %s is not pinned (its generator was removed; see git history): the parity gates would silently skip", qwen3EmbedGolden)
 	}
 }
 

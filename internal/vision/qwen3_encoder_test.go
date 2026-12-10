@@ -166,18 +166,18 @@ func checkQwen3Tower(t *testing.T, ckpt string, g qwen3Golden, relBar float64) {
 
 // TestQwen3VisionEncoder_parity is the small form of G0: a tiny random tower of the real structure
 // (non-zero biases, non-unit norm weights, merger fc1 scaled x8, two images packed in one call). Both
-// the tiny checkpoint and golden are committed (the checkpoint built by internal/vision/testdata/oracle/pin_qwen35_vision.py, the golden by refforward).
+// the tiny checkpoint and golden are committed (the checkpoint built by the removed internal/vision/testdata/oracle/pin_qwen35_vision.py, in git history; the golden by refforward).
 func TestQwen3VisionEncoder_parity(t *testing.T) {
 	const ckpt = "testdata/qwen35vl-vision-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Fatalf("no %s (%v); restore the committed fixture (internal/vision/testdata/oracle/pin_qwen35_vision.py builds it)", ckpt, err)
+		t.Fatalf("no %s (%v); restore the committed fixture from git", ckpt, err)
 	}
 	checkQwen3Tower(t, ckpt, readQwen3Golden(t, "testdata/qwen35vl_vision_golden.json"), 5e-6)
 }
 
 // TestQwen3VisionEncoder_realParity is the pre-registered G0 on the real Qwen3.5-0.8B tower: four
 // grids (square, non-square, tall, tiny). Assets: the checkpoint and a golden written OUTSIDE the
-// repo by `pin_qwen35_vision.py --real` (AIKIT_QWEN35_08B / AIKIT_QWEN35VL_TOWER_GOLDEN override).
+// repo by that script's `--real` mode (AIKIT_QWEN35_08B / AIKIT_QWEN35VL_TOWER_GOLDEN override).
 func TestQwen3VisionEncoder_realParity(t *testing.T) {
 	ckpt := os.Getenv("AIKIT_QWEN35_08B")
 	if ckpt == "" {

@@ -15,7 +15,7 @@ import (
 // interleaved A B B A over 10 pairs after 3 warm runs of each; delta_conv_seq against delta_conv_seq_reg the same way, read
 // only. A timed run: hold the timing lock.
 //
-//	GOINFER_KSD3_TIMING=1 python3 scripts/timing_lock.py run --label ksd3-g3 -- go test -count=1 -run '^TestKSD3_scanKernelTiming$' -v ./metal/
+//	GOINFER_KSD3_TIMING=1 go run ./cmd/repotool timing-lock run --label ksd3-g3 -- go test -count=1 -run '^TestKSD3_scanKernelTiming$' -v ./metal/
 func TestKSD3_scanKernelTiming(t *testing.T) {
 	if os.Getenv("GOINFER_KSD3_TIMING") == "" {
 		t.Skip("set GOINFER_KSD3_TIMING=1 (a timed run, by day, under the timing lock)")

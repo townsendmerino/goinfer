@@ -8,7 +8,7 @@
 //     (testdata/embeddinggemma2-audio/mid.wav) through chat.Gemma4 and the image-block splice serve uses, the block
 //     multimodal.Gemma4AudioBlock(n) with n = audio.Gemma4SoftTokens(frames).
 //
-//  2. scripts/pin_gemma4_e2b_audio_full.py reads it and writes HF's logits (<out>/hf_last_logits.f32, hf_argmax.json).
+//  2. scripts/pin_gemma4_e2b_audio_full.py (removed; git history) reads it and writes HF's logits (<out>/hf_last_logits.f32, hf_argmax.json).
 //
 //  3. GOINFER_S5B_STEP=compare runs goinfer's prefill (the soft tokens from aikit's log-mel and tower, spliced by
 //     prefillLogitsGemma4VL's own loop) and grades it. PASS: last-position logit cosine >= 0.999, argmax equal, and

@@ -13,7 +13,7 @@ import (
 func TestGGUFRouter_staysF32AtQuant(t *testing.T) {
 	const gguf = "../testdata/glm-tiny.gguf"
 	if _, err := os.Stat(gguf); err != nil {
-		t.Skipf("no tiny GLM GGUF at %s — run scripts/pin_glm_tiny_gguf.py", gguf)
+		t.Skipf("no tiny GLM GGUF at %s — its generator was removed (see git history)", gguf)
 	}
 	for _, quant := range []string{"int8", "int8int8", "int4", "int4mix"} {
 		t.Run("quant="+quant, func(t *testing.T) {

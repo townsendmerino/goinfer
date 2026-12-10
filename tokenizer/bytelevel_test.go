@@ -15,9 +15,9 @@ import (
 // Get the tokenizers + regenerate the goldens:
 //
 //	hf download Qwen/Qwen3-1.7B --local-dir testdata/qwen3-1.7b
-//	.venv/bin/python scripts/pin_qwen3_tokenizer.py
+//	.venv/bin/python scripts/pin_qwen3_tokenizer.py   (removed; git history)
 //	hf download NousResearch/Meta-Llama-3-8B tokenizer.json tokenizer_config.json --local-dir testdata/llama3-tokenizer
-//	.venv/bin/python scripts/pin_llama3_tokenizer.py
+//	.venv/bin/python scripts/pin_llama3_tokenizer.py  (removed; git history)
 
 // TestByteLevel_qwen3GoldenParity: Qwen normalizes NFC, takes one digit per
 // token, and adds no BOS (ids_bos == ids).

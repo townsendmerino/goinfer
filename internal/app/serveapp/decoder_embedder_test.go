@@ -26,7 +26,7 @@ import (
 // which shares Qwen3-Embedding-0.6B's architecture and geometry (1024×28). The SEMANTIC gates
 // (cosine > 0.9999 vs the HF sentence-transformers reference, retrieval top-k) require the
 // embedding-tuned checkpoint plus a pinned golden — see TestQwen3Embedding_vectorParity below and
-// scripts/pin_qwen3_embedding.py.
+// scripts/pin_qwen3_embedding.py, which was removed (git history).
 
 // The whole integration rests on this: a decoder-backed embedder must satisfy the same aikit
 // interface the encoder-backed one does, so everything downstream of server.embed is unchanged.

@@ -11,7 +11,7 @@ import (
 )
 
 // TestGptOssGGUF_parity gates the gpt-oss forward against an HF reference on a TINY
-// model (scripts/gptoss_tiny_golden.py). The GGUF fixture is F32 — no quant — so any
+// model (its generator, scripts/gptoss_tiny_golden.py, was removed (git history)). The GGUF fixture is F32 — no quant — so any
 // divergence is the FORWARD or the LOADER, not quant noise: the per-head attention
 // SINK in the softmax, the clamped interleaved-SwiGLU experts (+ per-expert biases),
 // the router-logit bias, the alternating sliding/full attention (seq_len 8 > window
@@ -23,13 +23,13 @@ func TestGptOssGGUF_parity(t *testing.T) {
 	const gguf = "testdata/gptoss_tiny.gguf"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/gptoss_tiny_golden.py")
+		t.Skipf("no golden — its generator was removed (see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(gguf); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no GGUF fixture at %s — run scripts/gptoss_tiny_golden.py", gguf)
+		t.Skipf("no GGUF fixture at %s — its generator was removed (see git history)", gguf)
 	}
 	var g struct {
 		InputIDs []int     `json:"input_ids"`
