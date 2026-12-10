@@ -73,6 +73,20 @@ func (s metalPrefillSub) PrefillAvailable() bool { return true }
 func (s metalPrefillSub) PrefillLast(ctx context.Context, embeddings [][]float32, startPos int) ([]float32, error) {
 	return s.a.PrefillLast(ctx, embeddings, startPos)
 }
+
+// PrefillMarkedAvailable is true only for a model whose snapshots carry recurrent state. The decoder cuts such a model's prefill at
+// every mark and snapshots between the segments, so no Metal pass has to call back. A model without recurrent state would also be
+// given marks inside a pass, which Metal does not have.
+func (s metalPrefillSub) PrefillMarkedAvailable() bool { return s.a.KVSnapshotRecurrent() }
+
+// PrefillMarkAlign is the cache's rows: one pass can hold a whole segment, so a cut needs only the final-pass minimum of rows
+// before it.
+func (s metalPrefillSub) PrefillMarkAlign() int { return s.a.ctxCap() }
+
+// PrefillLastMarked is PrefillLast and never calls at: a mark inside one pass is not at a pass boundary.
+func (s metalPrefillSub) PrefillLastMarked(ctx context.Context, embeddings [][]float32, startPos, _ int, _ func(int)) ([]float32, error) {
+	return s.a.PrefillLast(ctx, embeddings, startPos)
+}
 func (s metalPrefillSub) PrefillRowsAvailable() bool { return true }
 func (s metalPrefillSub) PrefillLastRows(ctx context.Context, n, startPos int, rows func(lo, hi int) [][]float32) ([]float32, error) {
 	return s.a.PrefillLastRows(ctx, n, startPos, rows)
