@@ -1,0 +1,103 @@
+package attn
+
+import (
+	"fmt"
+	"hash/fnv"
+	"math"
+	"math/rand/v2"
+	"os"
+	"testing"
+
+	"github.com/townsendmerino/aikit/v2/linalg"
+)
+
+// TestPFAVX2Hash prints one FNV-64a hash over the output bits of MatmulBT (serial and fanned out) across a grid of
+// shapes, and one over AttendTileFused across prefill and decode shapes with trimmed and untrimmed scratch. It is a
+// before/after instrument, not a gate: the same line from an old and a new build means the same bits on that machine.
+func TestPFAVX2Hash(t *testing.T) {
+	if os.Getenv("PFAVX2_HASH") == "" {
+		t.Skip("set PFAVX2_HASH=1")
+	}
+	rng := rand.New(rand.NewPCG(41, 42))
+	rv := func(n int) []float32 {
+		v := make([]float32, n)
+		for i := range v {
+			v[i] = float32((rng.Float64()*2 - 1) * math.Exp2(float64(rng.IntN(13)-6)))
+		}
+		return v
+	}
+	h := fnv.New64a()
+	put := func(v []float32) {
+		var b [4]byte
+		for _, x := range v {
+			u := math.Float32bits(x)
+			b[0], b[1], b[2], b[3] = byte(u), byte(u>>8), byte(u>>16), byte(u>>24)
+			h.Write(b[:])
+		}
+	}
+	shapes := 0
+	ws := &linalg.Workspace{}
+	ws.SetThreshold(1 << 62)
+	for _, M := range []int{1, 2, 3, 4, 5, 6, 7, 31, 32, 33, 64, 65} {
+		for _, K := range []int{1, 3, 4, 5, 8, 60, 63, 64, 66, 96, 128, 131, 512, 768, 771, 1024} {
+			for _, N := range []int{1, 3, 4, 5, 7, 8, 9, 31, 32, 33, 96, 513} {
+				if M*K*N > 12_000_000 {
+					continue
+				}
+				a, b := rv(M*K), rv(N*K)
+				dst := rv(M * N) // overwritten: MatmulBT's output contract
+				linalg.MatmulBT(a, b, dst, M, K, N)
+				put(dst)
+				dst2 := rv(M * N)
+				ws.MatmulBT(a, b, dst2, M, K, N)
+				put(dst2)
+				dst3 := rv(M * N)
+				linalg.MatmulBTInto(dst3, a, b, M, K, N)
+				put(dst3)
+				shapes++
+			}
+		}
+	}
+	mmHash := h.Sum64()
+	h = fnv.New64a()
+	cases := 0
+	for _, hd := range []int{32, 64, 96, 128} {
+		for _, c := range []struct{ nKeys, kt, pos int }{
+			{1, 1, 0}, {7, 7, 0}, {64, 64, 0}, {100, 33, 67}, {512, 512, 0}, {513, 1, 512}, {600, 77, 300},
+			{1100, 96, 1004}, {1100, 96, 400}, {2048, 130, 900}, {3900, 64, 3836}, {3900, 250, 2000},
+		} {
+			for _, scale := range []float64{1 / math.Sqrt(float64(hd)), 0.37} {
+				for _, window := range []int{0, 300} { // 0: every key up to the row; else a sliding window
+					for _, trim := range []bool{true, false} {
+						qh, kh, vals := rv(c.kt*hd), rv(c.nKeys*hd), rv(c.nKeys*hd)
+						vBlk, khG := make([]float32, hd*c.nKeys), make([]float32, c.nKeys*hd)
+						GatherVBlockMajor(khG, vBlk, kh, vals, 0, hd, hd, c.nKeys)
+						lo, hi := make([]int, c.kt), make([]int, c.kt)
+						for i := range c.kt {
+							hi[i] = c.pos + i
+							if window > 0 {
+								lo[i] = max(0, hi[i]-window)
+							}
+						}
+						sc := NewFusedAttnScratch(c.kt, hd)
+						if !trim {
+							sc.VPart = nil
+						}
+						ch := rv(c.kt * hd)
+						if !AttendTileFused(ws.MatmulBT, qh, khG, vBlk, ch, sc, c.kt, hd, c.nKeys, scale, lo, hi) {
+							t.Fatal("declined")
+						}
+						put(ch)
+						ch2 := rv(c.kt * hd)
+						if !AttendTileFusedContractExp(linalg.MatmulBT, qh, khG, vBlk, ch2, sc, c.kt, hd, c.nKeys, scale, lo, hi) {
+							t.Fatal("declined")
+						}
+						put(ch2)
+						cases++
+					}
+				}
+			}
+		}
+	}
+	fmt.Printf("PFAVX2HASH matmulbt shapes=%d fnv64a=%016x | fused cases=%d fnv64a=%016x | kernels %v\n", shapes, mmHash, cases, h.Sum64(), linalg.ActiveKernels().Active)
+}
