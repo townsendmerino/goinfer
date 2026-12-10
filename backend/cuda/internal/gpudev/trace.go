@@ -32,6 +32,8 @@ type TraceEvent struct {
 	Bytes  int
 	Src    []byte
 	Line   string
+	// Pageable is set by UploadAsyncAtFrom when its source MappedHostBuffer is pageable memory with no device mapping.
+	Pageable bool
 }
 
 // TraceForTest (when set; tests only) is called with every operation above, on the issuing thread, before it is issued: a

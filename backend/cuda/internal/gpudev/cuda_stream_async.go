@@ -212,7 +212,7 @@ func (q Queue) UploadAsyncAtFrom(dst Buffer, src *MappedHostBuffer, srcOff, n in
 	}
 	dptr := dst.b.DevicePtr() + cudasys.CUdeviceptr(dst.off)
 	if TraceForTest != nil {
-		TraceForTest(TraceEvent{Op: TraceUploadAsync, Dst: uint64(dptr), Bytes: n})
+		TraceForTest(TraceEvent{Op: TraceUploadAsync, Dst: uint64(dptr), Bytes: n, Pageable: src.Buffer() == (Buffer{})})
 	}
 	err := q.d.onThread(func(drv *cudasys.Driver) error {
 		return cudaresult.MemcpyHtoDAsync(drv, dptr, &s[srcOff], uint64(n), q.s.Raw())

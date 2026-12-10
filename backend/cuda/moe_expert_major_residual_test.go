@@ -341,3 +341,97 @@ func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
 		})
 	}
 }
+
+// TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged holds the queued expert copies of a --moe-experts-unpinned
+// load, whose expert stacks are pageable file mappings, to the rule that no copy on the DMA stream reads pageable memory:
+// every such expert goes through the pinned staging buffer. The prefill runs both arms (waited and queued) over the same
+// rows; the queued arm must queue more copies than the waited one (so the lever ran), none of them from a pageable source, and
+// its f32 residual must equal the waited arm's bit for bit.
+func TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged(t *testing.T) {
+	testgate.SetForTest(t, &floatActOffForTest, true)
+	requireCUDADevice(t)
+	const dir = "../../testdata/qwen3moe-tiny"
+	if _, err := os.Stat(dir); err != nil && !sharedExpertFixtures[dir] {
+		t.Skipf("no fixture at %s: %v", dir, err)
+	}
+	t.Setenv("GOINFER_MOE_CACHE_EXPERTS", "1")
+	t.Setenv("GOINFER_MOE_CACHE_SLOTS", "3")
+	t.Setenv("GOINFER_CUDA_MOE_EXPERT_MAJOR", "1")
+	mc, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4", MoEExpertsUnpinned: true})
+	if err != nil {
+		t.Fatalf("cuda load: %v", err)
+	}
+	defer mc.Close()
+	r := mustResident(t, mc)
+	if !r.cacheExperts || !r.overlap {
+		t.Fatalf("cacheExperts=%v overlap=%v: the load has no DMA stream to queue on", r.cacheExperts, r.overlap)
+	}
+	if r.pageableStacks == 0 {
+		t.Fatal("the --moe-experts-unpinned load built no pageable expert stack: the test would not exercise one")
+	}
+	_, _, _, _, _, _, vocab := mc.Dims()
+	const M = 40
+	embs := make([][]float32, 2*M)
+	var s uint32 = 977
+	for i := range embs {
+		s = s*1664525 + 1013904223
+		embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
+	}
+	arm := func(waited bool) (rows [][]float32, queued, pageable int) {
+		r.prefillDMAOff = waited
+		defer func() { r.prefillDMAOff = false }()
+		t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the trace hook ends with the arm
+			testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
+				if ev.Op == gpu.TraceUploadAsync {
+					queued++
+					if ev.Pageable {
+						pageable++
+					}
+				}
+			})
+			r.Reset()
+			before := cudaMoeExpertMajorRuns
+			for p := 0; p < 2; p++ {
+				out, e := r.ResidualAll(context.Background(), embs[p*M:(p+1)*M], p*M)
+				if e != nil {
+					t.Fatalf("ResidualAll pass %d: %v", p, e)
+				}
+				for _, row := range out {
+					rows = append(rows, slices.Clone(row))
+				}
+			}
+			if cudaMoeExpertMajorRuns == before {
+				t.Fatal("the prefill did not take the expert-major path")
+			}
+		})
+		return rows, queued, pageable
+	}
+	want, q0, p0 := arm(true)
+	got, q1, p1 := arm(false)
+	if q1 <= q0 {
+		t.Fatalf("queued copies: %d in the waited arm, %d in the queued arm (want more: the expert copies)", q0, q1)
+	}
+	if p0 != 0 || p1 != 0 {
+		t.Errorf("asynchronous copies from pageable memory: %d of %d in the waited arm, %d of %d in the queued arm (want 0: expert copies are staged through pinned memory)", p0, q0, p1, q1)
+	}
+	if len(want) != 2*M || len(got) != len(want) {
+		t.Fatalf("rows: %d waited, %d queued, want %d", len(want), len(got), 2*M)
+	}
+	diff, total := 0, 0
+	for m := range want {
+		for i := range want[m] {
+			if math.Float32bits(want[m][i]) != math.Float32bits(got[m][i]) {
+				diff++
+			}
+		}
+		total += len(want[m])
+	}
+	if diff != 0 {
+		t.Errorf("queued copies differ from waited ones on %d of %d residual elements", diff, total)
+	}
+	stage := 0
+	if r.dmaStage != nil {
+		stage = len(r.dmaStage.Slice())
+	}
+	t.Logf("pageableStacks=%d, staging buffer %d bytes; async copies waited=%d queued=%d; pageable-source copies waited=%d queued=%d; %d residual elements compared", r.pageableStacks, stage, q0, q1, p0, p1, total)
+}
