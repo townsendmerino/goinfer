@@ -65,15 +65,14 @@ func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, ar
 		return gbuf, fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's batched walker", l, ap.Order)
 	}
 	isLocal := cache.isLocal(l)
-	for i := range K {
-		ki, vi := k[i*kvDim:(i+1)*kvDim], v[i*kvDim:(i+1)*kvDim]
-		if cache.Seams.KVRoundF16 {
-			roundF16InPlace(ki)
-			roundF16InPlace(vi)
+	if cache.Seams.KVRoundF16 {
+		for i := range K {
+			roundF16InPlace(k[i*kvDim : (i+1)*kvDim])
+			roundF16InPlace(v[i*kvDim : (i+1)*kvDim])
 		}
-		if !isLocal {
-			cache.Append(l, ki, vi)
-		}
+	}
+	if !isLocal {
+		cache.AppendRows(l, K, k[:K*kvDim], v[:K*kvDim])
 	}
 	ap.Sinks = lw.AttnSinks
 	switch {
