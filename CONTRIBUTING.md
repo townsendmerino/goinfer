@@ -28,12 +28,12 @@ variants your change touches, for example `go vet -tags realckpt ./...` and `go 
 
 Run the smallest check that can answer the question; the day loop is seconds, not minutes.
 
-- `python3 scripts/touched.py` builds, vets and tests what your diff touches, runs every source-scan test that reads a changed
+- `go run ./cmd/repotool touched` builds, vets and tests what your diff touches, runs every source-scan test that reads a changed
   file, and ends with a `VERDICT:` line. Do not run whole-package `go test` of `decoder/` or a GPU suite as a routine check.
 - `gofmt -l .` in every module you touched must print nothing.
 - `go run ./cmd/lint` runs the same pinned staticcheck as CI, proves it analysed something with a canary, and ends with a
   `VERDICT:` line. An empty staticcheck result by itself proves nothing, since it looks the same when the tool never ran.
-- Before a push, run the citation lint (`python3 scripts/queue_citation_lint.py`, ends in a `VERDICT:` line; the pre-push hook
+- Before a push, run the citation lint (`go run ./cmd/repotool citation-lint`, ends in a `VERDICT:` line; the pre-push hook
   runs it too). If the lint reports a missing module cache, download the modules it names; do not pass `--update`.
 - Register a new check at the lowest tier that can answer it: tier 0 (seconds, deterministic counters, bit-identity on tiny
   fixtures) by default, tier 1 for one small real model, tier 2 only for a published number or a small-effect decision.
@@ -50,7 +50,7 @@ GPU backend. Say in the pull request which device tests ran, on what hardware, o
 
 A number enters a doc only with its provenance: machine, checkpoint and quantization, greedy or seeded, pinned versions, date,
 thermal state and the local-disk path of the checkpoint. Read the methodology in [`docs/benchmarks.md`](docs/benchmarks.md)
-first. Comparisons with another engine go through `scripts/bench_peer.py`, interleaved in one session; a ratio across two
+first. Comparisons with another engine go through `go run ./cmd/repotool bench-peer`, interleaved in one session; a ratio across two
 sessions is not a ratio. A guard threshold (swap, fit, memory), a default and a parity gate are the maintainer's to change.
 
 ## Comments

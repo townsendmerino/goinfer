@@ -8,6 +8,6 @@ an entry never conflict.
 - **Content:** the entry exactly as it should read in the CHANGELOG: one `- **...**` bullet, continuation lines indented
   two spaces, ending in a newline. Name any new route, `serve` flag, model family or aikit pin it brings, as
   `gate changelog` checks (RELEASING.md, step 9).
-- **Preview:** `python3 scripts/changelog.py render` prints every entry as the next release will show it.
-- **At release:** `python3 scripts/changelog.py release vX.Y.Z --date YYYY-MM-DD` writes `CHANGELOG.md`'s `[vX.Y.Z]`
+- **Preview:** `go run ./cmd/repotool changelog render` prints every entry as the next release will show it.
+- **At release:** `go run ./cmd/repotool changelog release vX.Y.Z --date YYYY-MM-DD` writes `CHANGELOG.md`'s `[vX.Y.Z]`
   section from these files and removes them (RELEASING.md).

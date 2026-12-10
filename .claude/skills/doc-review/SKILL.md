@@ -100,7 +100,7 @@ needed. Do not invent another location, and never move a working doc back into g
    `path:line` citations in it.** Archived docs that name it: leave alone.
 6. `docs/README.md`: if the doc had a map row, move or remove it. The headings store no counts any more (PW3, #324);
    `go run ./cmd/repotool task-docs check` prints them from the tree, so there is nothing to recount.
-7. **Citation lint**: `python3 scripts/queue_citation_lint.py`, exit code read directly, never
+7. **Citation lint**: `go run ./cmd/repotool citation-lint`, exit code read directly, never
    through a pipe. `--update` for drifted line numbers. Never delete a citation to make a red go
    green. Rows keyed to a moved doc retire on their own. The Cowork VM's Python is 3.10 and the
    script needs 3.12 — if it fails to parse, say so; the pre-push hook on the Mac runs it.
@@ -127,7 +127,7 @@ doc is not already at the right location for its verdict:
    - **Leave these alone even if they cite the old path** — frozen/historical by this repo's own
      convention: `docs/completed/*.md`, `docs/measurements/*.md`, anything under `testdata/`,
      `CHANGELOG.md`. Editing a frozen record to match a live move defeats the point of freezing it.
-3. `python3 scripts/queue_citation_lint.py`, exit code read directly. `--update` if the move
+3. `go run ./cmd/repotool citation-lint`, exit code read directly. `--update` if the move
    drifted a citation's index key. **A `--update` run from inside a fresh git worktree can
    mis-resolve aikit SHA citations** it can't find via the default sibling-checkout lookup, flipping
    SHAs that were fine before your edit to UNRESOLVED — that is a worktree-location artifact, not a

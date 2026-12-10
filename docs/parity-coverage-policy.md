@@ -222,9 +222,9 @@ push**:
 | `testdata/olmo_hybrid-tiny/` | Olmo Hybrid | ~940 KB | the olmo_hybrid_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/qwen3moe-tiny/` | Qwen3.5 MoE / Gated DeltaNet | ~1.2 MB | the qwen3moe_tiny pin script (refforward's docs/anchors.md) |
 | `testdata/smollm3-tiny/` | SmolLM3 | ~694 KB | the smollm3_tiny pin script (refforward's docs/anchors.md) |
-| `testdata/dflash_qwen3_4b_ref.safetensors` | DFlash reference trace (P10 kill-gate 1; T3-in-practice — also needs the gitignored drafter weights) | ~2.6 MB | `scripts/pin_dflash_trace.py` |
-| `testdata/dspark_qwen3_4b_ref.safetensors` | DSpark reference trace (same gate/caveat as DFlash's) | ~2.5 MB | `scripts/pin_dflash_trace.py` |
-| `testdata/glm-tiny.gguf` | GLM4 MoE, synthetic GGUF (`TestStreamTranscodeMatchesResident`, .giw round-trip) | ~829 KB | the glm_tiny pin script (refforward's docs/anchors.md) + `scripts/pin_glm_tiny_gguf.py` |
+| `testdata/dflash_qwen3_4b_ref.safetensors` | DFlash reference trace (P10 kill-gate 1; T3-in-practice — also needs the gitignored drafter weights) | ~2.6 MB | `scripts/pin_dflash_trace.py` (removed; provenance in git history) |
+| `testdata/dspark_qwen3_4b_ref.safetensors` | DSpark reference trace (same gate/caveat as DFlash's) | ~2.5 MB | `scripts/pin_dflash_trace.py` (removed; provenance in git history) |
+| `testdata/glm-tiny.gguf` | GLM4 MoE, synthetic GGUF (`TestStreamTranscodeMatchesResident`, .giw round-trip) | ~829 KB | the glm_tiny pin script (refforward's docs/anchors.md) + `scripts/pin_glm_tiny_gguf.py` (removed; provenance in git history) |
 
 **N-59 (docs/audit-2026-09-10.md):** this table used to list only the first three — accurate the
 day it was written, stale since the five v0.17.0 tiny fixtures and `lfm2-tiny`/`llama-tiny`/
@@ -713,8 +713,8 @@ the wrong thing. The gap that matters is real and modest: 24× against 5×.
 The cheap way to get it right is not to fit a distribution but to **transplant** one — impose real
 per-row group scales on random weights, sampling whole rows so within-row correlation survives.
 That only works if the geometry rule above kept K real, which is the second reason to follow it.
-See `scripts/pin_gemma4_moe_scaled.py`, which refuses to write a fixture with any untransplanted
-tensor, and pins its own output hash because gates asserting bit-identity cannot afford a fixture
+The removed `scripts/pin_gemma4_moe_scaled.py` (in git history; its fixture stays committed) refused to write a fixture with any untransplanted
+tensor, and pinned its own output hash because gates asserting bit-identity cannot afford a fixture
 that drifts between machines.
 
 **A gate whose value depends on an axis must PRINT its composition along that axis.** The
@@ -1684,7 +1684,7 @@ the checkpoint's own `modeling_internlm2.py` helper functions). The patched mode
 continuation also decodes to `"Paris . The capital of France is Paris"` — coherent and
 correct, versus whatever the corrupted-RoPE run produced.
 
-**Fix:** `scripts/pin_internlm2_real.py` now patches every layer's `rotary_emb.inv_freq` to
+**Fix:** `scripts/pin_internlm2_real.py` (since removed) patched every layer's `rotary_emb.inv_freq` to
 the correct formula right after `from_pretrained`, before capturing the reference (a
 no-op, harmlessly re-assigning the same value, if a future transformers fixes the
 underlying bug — logged rather than asserted, since that's not worth failing golden
