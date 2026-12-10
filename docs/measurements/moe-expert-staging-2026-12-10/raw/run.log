@@ -1,0 +1,113 @@
+=== READINGS start {"t": "2026-12-10 09:48:16", "t_epoch": 1796924896.0371644, "load1": 2.1259765625, "ncores": 32, "available_mb": 60045, "reclaimable_mb": 60046, "swap_mb": 3737.09375, "swapin_mb": 6471.953125, "swapout_mb": 11427.390625}
+WINDOW start 2026-12-10 09:48:16 PST / 17:48:16 UTC, about 15 minutes
+MACHINE AMD Ryzen 9 5900XT 16-Core Processor, 32 logical CPUs, 62 GiB RAM; GPU NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 8192 MiB
+BINARY sha256 bc079e8481695e73; model ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf (9138716608 bytes)
+== slots 0 (0: serve's own plan) 09:48:16 PST, loadavg 2.13 3.06 2.66
+=== RUN   TestStagingAB
+[ink0] loading ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf flags [-backend cuda -quant int4 -direct-load -moe-cache-experts] (loadavg 2.13 3.06 2.66, MemAvailable 61475876 kB, VRAM free 7393 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[cuda] C′ cache: 128 slots/layer would need 7.40 GiB VRAM but only 5.14 GiB free — capping to 82 (4.76 GiB)
+cuda: prefill width 2048 rows (124 MiB of scratch; 211 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[ink0] loaded ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf in 4.387s (decoder.Load 4.125s), quant int4, resident KV "f16" (loadavg 2.04 3.02 2.65, MemAvailable 59578068 kB, VRAM free 385 MiB)
+[ink0] chat template stop ids [200006]
+[stage] cuda-native-kvserve: 82 slots per physical layer, top-8 of 128, staging buffer 25.5 MB, prompt 127 tokens, 10 rounds
+[stage] round -1 arm S: start loadavg 2.04 3.02 2.65, MemAvailable 59585364 kB, VRAM free 385 MiB; 1.5301 s = 41.828 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 4133 misses, 10276.1 MB staged
+[stage] round 0 arm D: start loadavg 2.02 2.99 2.64, MemAvailable 59568408 kB, VRAM free 385 MiB; 1.4775 s = 43.317 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 0 arm S: start loadavg 1.94 2.95 2.64, MemAvailable 59475024 kB, VRAM free 385 MiB; 1.4953 s = 42.799 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 0 arm A: start loadavg 1.87 2.92 2.63, MemAvailable 59379088 kB, VRAM free 385 MiB; 1.4949 s = 42.812 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 1 arm A: start loadavg 1.96 2.92 2.63, MemAvailable 59275536 kB, VRAM free 385 MiB; 1.4944 s = 42.826 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 1 arm S: start loadavg 2.12 2.94 2.64, MemAvailable 59184624 kB, VRAM free 385 MiB; 1.4877 s = 43.019 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 1 arm D: start loadavg 2.35 2.97 2.65, MemAvailable 59097452 kB, VRAM free 385 MiB; 1.4822 s = 43.180 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 2 arm D: start loadavg 2.32 2.96 2.65, MemAvailable 59017676 kB, VRAM free 385 MiB; 1.4856 s = 43.080 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 2 arm S: start loadavg 2.30 2.94 2.64, MemAvailable 58931700 kB, VRAM free 385 MiB; 1.4924 s = 42.883 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 2 arm A: start loadavg 2.30 2.94 2.64, MemAvailable 58840148 kB, VRAM free 385 MiB; 1.5004 s = 42.655 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 3 arm A: start loadavg 2.51 2.98 2.65, MemAvailable 58746264 kB, VRAM free 385 MiB; 1.5020 s = 42.610 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 3 arm S: start loadavg 2.39 2.94 2.65, MemAvailable 58655492 kB, VRAM free 385 MiB; 1.5038 s = 42.559 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 3 arm D: start loadavg 2.28 2.91 2.64, MemAvailable 58551424 kB, VRAM free 385 MiB; 1.4913 s = 42.917 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 4 arm D: start loadavg 2.18 2.88 2.63, MemAvailable 58452532 kB, VRAM free 385 MiB; 1.4894 s = 42.969 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 4 arm S: start loadavg 2.32 2.90 2.64, MemAvailable 58370960 kB, VRAM free 385 MiB; 1.5061 s = 42.495 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 4 arm A: start loadavg 2.38 2.90 2.64, MemAvailable 58269192 kB, VRAM free 385 MiB; 1.4979 s = 42.727 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 5 arm A: start loadavg 2.38 2.90 2.64, MemAvailable 58270808 kB, VRAM free 385 MiB; 1.5085 s = 42.425 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 5 arm S: start loadavg 2.43 2.90 2.64, MemAvailable 58276988 kB, VRAM free 385 MiB; 1.5054 s = 42.513 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 5 arm D: start loadavg 2.63 2.94 2.65, MemAvailable 58278044 kB, VRAM free 385 MiB; 1.4899 s = 42.956 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 6 arm D: start loadavg 2.50 2.90 2.64, MemAvailable 58275728 kB, VRAM free 385 MiB; 1.4933 s = 42.858 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 6 arm S: start loadavg 2.78 2.96 2.66, MemAvailable 58263804 kB, VRAM free 385 MiB; 1.4987 s = 42.703 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 6 arm A: start loadavg 2.96 2.99 2.67, MemAvailable 58293908 kB, VRAM free 385 MiB; 1.5073 s = 42.459 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 7 arm A: start loadavg 2.80 2.96 2.66, MemAvailable 58296040 kB, VRAM free 385 MiB; 1.4978 s = 42.729 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 7 arm S: start loadavg 3.14 3.02 2.69, MemAvailable 58296952 kB, VRAM free 385 MiB; 1.5068 s = 42.474 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 7 arm D: start loadavg 3.14 3.02 2.69, MemAvailable 58321016 kB, VRAM free 385 MiB; 1.4851 s = 43.094 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 8 arm D: start loadavg 3.21 3.04 2.70, MemAvailable 58317396 kB, VRAM free 385 MiB; 1.4952 s = 42.802 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] round 8 arm S: start loadavg 3.19 3.04 2.70, MemAvailable 58306860 kB, VRAM free 385 MiB; 1.5014 s = 42.628 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 8 arm A: start loadavg 3.18 3.04 2.70, MemAvailable 58302260 kB, VRAM free 385 MiB; 1.5043 s = 42.544 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 9 arm A: start loadavg 3.16 3.04 2.70, MemAvailable 58295792 kB, VRAM free 385 MiB; 1.4998 s = 42.671 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 9 arm S: start loadavg 3.15 3.04 2.70, MemAvailable 58302972 kB, VRAM free 385 MiB; 1.5092 s = 42.405 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 7550.8 MB staged
+[stage] round 9 arm D: start loadavg 3.30 3.07 2.72, MemAvailable 58274224 kB, VRAM free 385 MiB; 1.4835 s = 43.140 tok/s; decode hits 23593 misses 983 (15.36/tok); with prefill 3086 misses, 0.0 MB staged
+[stage] RESULT cuda-native-kvserve: 10 valid rounds, 0 void; median decode seconds D 1.4875 S 1.5026 A 1.5001
+[stage] RESULT cuda-native-kvserve: D/S median R = 0.9907, S faster in 0 of 10; per round [0.9881 0.9963 0.9954 0.9917 0.9890 0.9897 0.9964 0.9856 0.9959 0.9830]
+[stage] RESULT cuda-native-kvserve: D/A median R = 0.9911, A faster in 0 of 10; per round [0.9883 0.9918 0.9901 0.9928 0.9944 0.9876 0.9907 0.9915 0.9940 0.9891]
+[stage] RESULT cuda-native-kvserve: S/A median R = 0.9992, A faster in 5 of 10; per round [1.0003 0.9955 0.9947 1.0012 1.0055 0.9979 0.9943 1.0060 0.9980 1.0063]
+[ink0] wrote ~/goinfer-logs/moe-expert-staging/stage-cuda-native-kvserve.json
+--- PASS: TestStagingAB (148.13s)
+PASS
+ledger: 5 device(s) released in this run
+== slots 0 exit 0 09:50:44 PST
+== slots 24 (0: serve's own plan) 09:50:44 PST, loadavg 3.35 3.09 2.72
+=== RUN   TestStagingAB
+[ink0] loading ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf flags [-backend cuda -quant int4 -direct-load -moe-cache-experts -moe-cache-slots 24] (loadavg 3.35 3.09 2.72, MemAvailable 61473728 kB, VRAM free 7393 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (124 MiB of scratch; 3625 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[ink0] loaded ~/models/inkling-2-mini/Inkling-2-Mini-UD-Q2_K_XL.gguf in 4.071s (decoder.Load 3.837s), quant int4, resident KV "f16" (loadavg 3.35 3.09 2.72, MemAvailable 59628360 kB, VRAM free 3799 MiB)
+[ink0] chat template stop ids [200006]
+[stage] cuda-slots24-native-kvserve: 24 slots per physical layer, top-8 of 128, staging buffer 25.5 MB, prompt 127 tokens, 10 rounds
+[stage] round -1 arm S: start loadavg 3.35 3.09 2.72, MemAvailable 59621732 kB, VRAM free 3799 MiB; 3.0904 s = 20.709 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20832 misses, 53263.1 MB staged
+[stage] round 0 arm D: start loadavg 2.91 3.00 2.70, MemAvailable 59535420 kB, VRAM free 3799 MiB; 2.8641 s = 22.345 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 0 arm S: start loadavg 2.76 2.97 2.69, MemAvailable 59402788 kB, VRAM free 3799 MiB; 3.0359 s = 21.081 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 0 arm A: start loadavg 2.95 3.00 2.71, MemAvailable 59280384 kB, VRAM free 3799 MiB; 3.0496 s = 20.986 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 1 arm A: start loadavg 3.03 3.02 2.72, MemAvailable 59164676 kB, VRAM free 3799 MiB; 3.0038 s = 21.306 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 1 arm S: start loadavg 2.95 3.00 2.71, MemAvailable 59028348 kB, VRAM free 3799 MiB; 3.0351 s = 21.086 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 1 arm D: start loadavg 2.89 2.98 2.71, MemAvailable 58907248 kB, VRAM free 3799 MiB; 2.8629 s = 22.355 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 2 arm D: start loadavg 2.98 3.00 2.72, MemAvailable 58755788 kB, VRAM free 3799 MiB; 2.8602 s = 22.376 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 2 arm S: start loadavg 3.29 3.07 2.74, MemAvailable 58628312 kB, VRAM free 3799 MiB; 3.0057 s = 21.293 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 2 arm A: start loadavg 3.48 3.12 2.76, MemAvailable 58484192 kB, VRAM free 3799 MiB; 3.0265 s = 21.147 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 3 arm A: start loadavg 3.60 3.15 2.77, MemAvailable 58342396 kB, VRAM free 3799 MiB; 3.0005 s = 21.330 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 3 arm S: start loadavg 3.44 3.13 2.77, MemAvailable 58245524 kB, VRAM free 3799 MiB; 3.0339 s = 21.095 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 3 arm D: start loadavg 3.31 3.11 2.77, MemAvailable 58255812 kB, VRAM free 3799 MiB; 2.8604 s = 22.375 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 4 arm D: start loadavg 3.28 3.10 2.77, MemAvailable 58260412 kB, VRAM free 3799 MiB; 2.8659 s = 22.332 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 4 arm S: start loadavg 3.40 3.13 2.78, MemAvailable 58272724 kB, VRAM free 3799 MiB; 3.0353 s = 21.085 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 4 arm A: start loadavg 3.21 3.10 2.77, MemAvailable 58269544 kB, VRAM free 3799 MiB; 3.0384 s = 21.064 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 5 arm A: start loadavg 2.95 3.04 2.76, MemAvailable 58259968 kB, VRAM free 3799 MiB; 3.0899 s = 20.713 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 5 arm S: start loadavg 2.96 3.04 2.76, MemAvailable 58263252 kB, VRAM free 3799 MiB; 3.0341 s = 21.094 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 5 arm D: start loadavg 2.80 3.01 2.75, MemAvailable 58270108 kB, VRAM free 3799 MiB; 2.8626 s = 22.357 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 6 arm D: start loadavg 2.82 3.01 2.76, MemAvailable 58266088 kB, VRAM free 3799 MiB; 2.8626 s = 22.357 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 6 arm S: start loadavg 2.84 3.01 2.76, MemAvailable 58250604 kB, VRAM free 3799 MiB; 3.0712 s = 20.839 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 6 arm A: start loadavg 2.86 3.01 2.76, MemAvailable 58252616 kB, VRAM free 3799 MiB; 3.0283 s = 21.134 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 7 arm A: start loadavg 2.82 2.99 2.76, MemAvailable 58242588 kB, VRAM free 3799 MiB; 3.0401 s = 21.052 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 7 arm S: start loadavg 2.91 3.01 2.76, MemAvailable 58240768 kB, VRAM free 3799 MiB; 3.0778 s = 20.794 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 7 arm D: start loadavg 2.92 3.01 2.77, MemAvailable 58238016 kB, VRAM free 3799 MiB; 2.8683 s = 22.313 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 8 arm D: start loadavg 3.01 3.02 2.77, MemAvailable 58215892 kB, VRAM free 3799 MiB; 2.8649 s = 22.339 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] round 8 arm S: start loadavg 3.17 3.06 2.79, MemAvailable 58232232 kB, VRAM free 3799 MiB; 3.0489 s = 20.991 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 8 arm A: start loadavg 2.91 3.00 2.77, MemAvailable 58221664 kB, VRAM free 3799 MiB; 3.0352 s = 21.086 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 9 arm A: start loadavg 2.83 2.99 2.77, MemAvailable 58226596 kB, VRAM free 3799 MiB; 3.0547 s = 20.951 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 9 arm S: start loadavg 2.77 2.97 2.77, MemAvailable 58230244 kB, VRAM free 3799 MiB; 3.0121 s = 21.247 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 53068.2 MB staged
+[stage] round 9 arm D: start loadavg 2.96 3.00 2.78, MemAvailable 58230680 kB, VRAM free 3799 MiB; 2.8637 s = 22.349 tok/s; decode hits 16663 misses 7913 (123.64/tok); with prefill 20756 misses, 0.0 MB staged
+[stage] RESULT cuda-slots24-native-kvserve: 10 valid rounds, 0 void; median decode seconds D 2.8633 S 3.0352 A 3.0368
+[stage] RESULT cuda-slots24-native-kvserve: D/S median R = 0.9433, S faster in 0 of 10; per round [0.9434 0.9433 0.9516 0.9428 0.9442 0.9435 0.9321 0.9319 0.9397 0.9507]
+[stage] RESULT cuda-slots24-native-kvserve: D/A median R = 0.9437, A faster in 0 of 10; per round [0.9392 0.9531 0.9451 0.9533 0.9432 0.9265 0.9453 0.9435 0.9439 0.9375]
+[stage] RESULT cuda-slots24-native-kvserve: S/A median R = 1.0018, A faster in 5 of 10; per round [0.9955 1.0104 0.9932 1.0111 0.9990 0.9819 1.0142 1.0124 1.0045 0.9861]
+[ink0] wrote ~/goinfer-logs/moe-expert-staging/stage-cuda-slots24-native-kvserve.json
+--- PASS: TestStagingAB (263.93s)
+PASS
+ledger: 5 device(s) released in this run
+== slots 24 exit 0 09:55:08 PST
+WINDOW end 09:55:08 PST
+=== READINGS end {"t": "2026-12-10 09:55:08", "t_epoch": 1796925308.3866403, "load1": 3.04541015625, "ncores": 32, "available_mb": 60018, "reclaimable_mb": 60016, "swap_mb": 3735.296875, "swapin_mb": 6471.9609375, "swapout_mb": 11427.390625}
