@@ -194,7 +194,10 @@ func TestKernelLocalMemoryCensus(t *testing.T) {
 	// moe_route is untouched. LOCAL_SIZE_BYTES is read from the compiled shipped artifact, so it
 	// tracks the PTX rather than the source constant — MOE_MAX_E cannot change without moving it.
 	pinned := map[string]int{
-		"moe_route":       4416, // two float[MOE_MAX_E] at MOE_MAX_E=512, plus the group scratch
+		"moe_route": 4416, // two float[MOE_MAX_E] at MOE_MAX_E=512, plus the group scratch
+		// moe_rows.ptx: moe_route for a pass's rows in one launch, with moe_route's scratch a thread. It equals the maximum, so
+		// the pool the forced moe_route pays covers it (kernels.TestMoERouteRowsSharesMoERoutePool measures that).
+		"moe_route_rows":  4416,
 		"rope_kv":         32,
 		"rope_kv_batched": 32,
 		// The ragged step's twin of rope_kv_batched (prefill_batched.cu): the same 28 B cosf/sinf slow-path scratch, so the same
@@ -259,15 +262,15 @@ func TestKernelLocalMemoryCensus(t *testing.T) {
 	//
 	// route_gptoss is the one exception, and it declares more. It is bound only on gpt-oss,
 	// and backend.go forces it in the same warm-up wherever it is bound; that launch is checked below.
-	// Every other kernel runs where moe_route alone is forced, so moe_route must be the maximum of
-	// the rest.
+	// Every other kernel runs where moe_route alone is forced, so none of the rest may declare more
+	// than moe_route. One that declares exactly its bytes is covered by the same pool.
 	maxFn, maxLocal := "", -1
 	for _, r := range rows {
 		if r.fn != "route_gptoss" && r.local > maxLocal {
 			maxFn, maxLocal = r.fn, r.local
 		}
 	}
-	if maxFn != "moe_route" {
+	if maxLocal > pinned["moe_route"] {
 		t.Errorf("%s declares %d B/thread, more than moe_route's %d — cuda/backend.go forces "+
 			"moe_route before allocSlots to pay the deferred local-memory reservation, and that is "+
 			"sound only while moe_route is the maximum. Force %s there instead, or force both, and "+
