@@ -2254,6 +2254,9 @@
       "internal/diag/sb2census",
       "internal/runtime/mem"
     ],
+    "internal/guard/modzip": [
+      "internal/testpath"
+    ],
     "internal/guard/swapguard": [
       "decoder",
       "internal/runtime/mem/probe"

@@ -1,7 +1,7 @@
 // mem1-libload loads a model as a library caller does, decoder.Load with only a Quant set, and prints the greedy tokens
 // for decoder's TestLoad_productionDefaultTakesTheSidecar: a test binary loads directly, so the default needs a program.
 //
-//	go run ./testdata/mem1-libload <model> <quant>
+//	go run ./testdata/mem1-libload/main.go <model> <quant>
 package main
 
 import (
