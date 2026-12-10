@@ -87,6 +87,10 @@ func TestFakeServeHelper(t *testing.T) {
 	fmt.Println("  fit: 2 KV slots at a 32768-token cap hold 1.8 GB KV (weights 1.1 GB, budget 5.0 GB)")
 	fmt.Println("  KV plan: 2 conversations x 32768 positions")
 
+	// A request whose prompt starts with FAKE_SERVE_HANG_PROMPT is never answered, and every other one gets the 503. It is
+	// picked by prompt, not arrival order: a client can give up on a request before this server has counted it.
+	hangPrompt := os.Getenv("FAKE_SERVE_HANG_PROMPT")
+
 	var mu sync.Mutex
 	reqCount := 0
 	reqDelayS := 0.25
@@ -95,6 +99,7 @@ func TestFakeServeHelper(t *testing.T) {
 			reqDelayS = f
 		}
 	}
+	refuseAfter, _ := time.ParseDuration(os.Getenv("FAKE_SERVE_503_AFTER")) // unset: at once
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/models", func(w http.ResponseWriter, r *http.Request) {
@@ -132,14 +137,20 @@ func TestFakeServeHelper(t *testing.T) {
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
-		if n == 1 {
-			fmt.Println("swap guard: TRIPPED — system swap grew 0.95 GB over baseline (2.18 GB used now)")
+		const tripped = "swap guard: TRIPPED — system swap grew 0.95 GB over baseline (2.18 GB used now)"
+		switch {
+		case hangPrompt != "" && strings.HasPrefix(c, hangPrompt):
+			fmt.Println(tripped)
+			<-r.Context().Done() // only the client giving up ends it
+		case hangPrompt == "" && n == 1:
+			fmt.Println(tripped)
 			time.Sleep(time.Duration(reqDelayS * float64(time.Second)))
 			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"goinfer"}}],"usage":{"prompt_tokens":20189}}`))
-			return
+		default:
+			time.Sleep(refuseAfter)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"error":"halted","reason":"swap guard tripped"}`))
 		}
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"error":"halted","reason":"swap guard tripped"}`))
 	})
 
 	_ = http.ListenAndServe(addr, mux)
@@ -275,7 +286,7 @@ func TestMemDarwin(t *testing.T) {
 	}
 	serveCmd := []string{exe, "-test.run=^TestFakeServeHelper$", "--"}
 
-	runCell := func(t *testing.T, name string, reqTimeout time.Duration) (map[string]any, string) {
+	runCell := func(t *testing.T, name string, reqTimeout, req2Timeout time.Duration) (map[string]any, string) {
 		t.Helper()
 		dir := t.TempDir()
 		recPath := filepath.Join(dir, "record.jsonl")
@@ -285,19 +296,20 @@ func TestMemDarwin(t *testing.T) {
 		_ = os.MkdirAll(outDir, 0o755)
 		var logBuf bytes.Buffer
 		rec := mdRunCell(mdCellOpts{
-			name:       name,
-			serveCmd:   serveCmd,
-			box:        newFakeMDBox(f64ptr(1200), 1.5),
-			text:       sampleText,
-			port:       mdFreePort(t),
-			outDir:     outDir,
-			gap:        200 * time.Millisecond,
-			interval:   50 * time.Millisecond,
-			reqTimeout: reqTimeout,
-			settle:     50 * time.Millisecond,
-			modelPath:  "/m.giw",
-			extra:      []string{"-ctx", "32768"},
-			logOut:     &logBuf,
+			name:        name,
+			serveCmd:    serveCmd,
+			box:         newFakeMDBox(f64ptr(1200), 1.5),
+			text:        sampleText,
+			port:        mdFreePort(t),
+			outDir:      outDir,
+			gap:         200 * time.Millisecond,
+			interval:    50 * time.Millisecond,
+			reqTimeout:  reqTimeout,
+			req2Timeout: req2Timeout,
+			settle:      50 * time.Millisecond,
+			modelPath:   "/m.giw",
+			extra:       []string{"-ctx", "32768"},
+			logOut:      &logBuf,
 		})
 		return rec, recPath
 	}
@@ -322,7 +334,7 @@ func TestMemDarwin(t *testing.T) {
 	t.Run("cellRecordsRequestsGuardLinesAndDeltas", func(t *testing.T) {
 		t.Setenv("FAKE_SERVE_EXIT", "")
 		t.Setenv("FAKE_SERVE_REQ_S", "0.25")
-		rec, recPath := runCell(t, "metal:1.5b", 15*time.Second)
+		rec, recPath := runCell(t, "metal:1.5b", 15*time.Second, 0)
 		r1 := rec["request1"].(map[string]any)
 		r2 := rec["request2"].(map[string]any)
 		if r1["status"] != 200 || r2["status"] != 503 {
@@ -367,8 +379,12 @@ func TestMemDarwin(t *testing.T) {
 
 	t.Run("requestPastTimeoutRecordedAsHang", func(t *testing.T) {
 		t.Setenv("FAKE_SERVE_EXIT", "")
-		t.Setenv("FAKE_SERVE_REQ_S", "2.0")
-		rec, _ := runCell(t, "metal:1.5b", 300*time.Millisecond)
+		// Request 1 is never answered, so it times out however fast the machine is. Request 2's 503 comes later than request
+		// 1's budget allows, and its own budget only has to catch a real hang.
+		firstLine, _, _ := strings.Cut(sampleText, "\n")
+		t.Setenv("FAKE_SERVE_HANG_PROMPT", firstLine)
+		t.Setenv("FAKE_SERVE_503_AFTER", "500ms")
+		rec, _ := runCell(t, "metal:1.5b", 300*time.Millisecond, time.Minute)
 		r1 := rec["request1"].(map[string]any)
 		r2 := rec["request2"].(map[string]any)
 		if r1["status"] != nil || !strings.Contains(strings.ToLower(r1["error"].(string)), "deadline") && !strings.Contains(strings.ToLower(r1["error"].(string)), "timeout") {
@@ -381,7 +397,7 @@ func TestMemDarwin(t *testing.T) {
 
 	t.Run("serverExitRecordedAsVoidWithLog", func(t *testing.T) {
 		t.Setenv("FAKE_SERVE_EXIT", "1")
-		rec, _ := runCell(t, "metal:1.5b", 10*time.Second)
+		rec, _ := runCell(t, "metal:1.5b", 10*time.Second, 0)
 		if !strings.Contains(rec["void"].(string), "did not come up (exit 3)") {
 			t.Fatalf("void = %v", rec["void"])
 		}
@@ -394,7 +410,7 @@ func TestMemDarwin(t *testing.T) {
 	t.Run("towerCellSendsTwoDifferentImages", func(t *testing.T) {
 		t.Setenv("FAKE_SERVE_EXIT", "")
 		t.Setenv("FAKE_SERVE_REQ_S", "0.1")
-		rec, recPath := runCell(t, "tower:qwen3vl-2b", 15*time.Second)
+		rec, recPath := runCell(t, "tower:qwen3vl-2b", 15*time.Second, 0)
 		r1 := rec["request1"].(map[string]any)
 		r2 := rec["request2"].(map[string]any)
 		if r1["status"] != 200 || r2["status"] != 503 {

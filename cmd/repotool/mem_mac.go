@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"compress/zlib"
 	"encoding/base64"
 	"encoding/binary"
@@ -649,10 +650,12 @@ type mdCellOpts struct {
 	gap        time.Duration
 	interval   time.Duration
 	reqTimeout time.Duration
-	settle     time.Duration
-	modelPath  string
-	extra      []string
-	logOut     io.Writer
+	// req2Timeout is request 2's client timeout; zero means reqTimeout.
+	req2Timeout time.Duration
+	settle      time.Duration
+	modelPath   string
+	extra       []string
+	logOut      io.Writer
 }
 
 func mdRunCell(opts mdCellOpts) map[string]any {
@@ -752,7 +755,7 @@ func mdRunCell(opts mdCellOpts) map[string]any {
 	rec["points"] = points
 
 	sampler.setPhase("request 2")
-	req2 := mdRequest(opts.port, mdMessages(opts.name, opts.text, true), opts.reqTimeout, proc)
+	req2 := mdRequest(opts.port, mdMessages(opts.name, opts.text, true), cmp.Or(opts.req2Timeout, opts.reqTimeout), proc)
 	rec["request2"] = req2
 	mdLog(opts.logOut, fmt.Sprintf("cell %s: request 2 %v in %v s", opts.name, req2["status"], req2["s"]))
 	rec["server_alive_after"] = proc.poll() == nil
