@@ -99,6 +99,9 @@ On the captured data it is met at all 8 positions: five part with differing inpu
 intermediate, and two agree on all 40 layers. `TestMoECPUMissesStep` now applies the corrected rule. No computation changed,
 so run 2's speed and F2' readings were not repeated.
 
+On the final binary, with the corrected test (`final.log`): the Step test passes at all 8 positions, and F1 reads a worst
+relative L2 of 1.1e-7 over 24 positions, 50 experts computed on the CPU.
+
 ## Costs
 
 - **Page-locked host memory:** the layer's int8 MoE input (hidden bytes), its scale and routing weights (4 + 4·topK bytes)
