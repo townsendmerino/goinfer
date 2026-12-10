@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -201,6 +202,42 @@ func TestKV8a_restoreEqualsCold(t *testing.T) {
 			t.Errorf("turn 2 restored from the checkpoint %v, a cold run %v", got, want)
 		case plant && same:
 			t.Errorf("a restore that copies nothing gave the cold reply: the comparison cannot see the state")
+		}
+	}
+}
+
+// The prompt sent again unchanged (a retry or a regenerate): the live state holds the reply and cannot step back, so the turn
+// restores the checkpoint saved at the prompt's end and starts decode from the logits kept beside it, prefilling nothing. Its reply
+// equals the first turn's and a cold run's; a third send restores the same checkpoint, which the second turn kept. A restore that
+// copies nothing must change the reply, or the comparison cannot see the state.
+func TestKV8a_exactRepeatSeedsDecodeFromTheCheckpoint(t *testing.T) {
+	for _, plant := range []bool{false, true} {
+		m, rf := loadRecurrentFake(t, true, false)
+		p1, _ := kv8aTurns(m, nil)
+		r1, g1 := kv8aRun(t, m, p1)
+		if !g1.CheckpointSaved || g1.PrefillReused != 0 {
+			t.Fatalf("turn 1: saved %v, reused %d; want a cold prefill and a save", g1.CheckpointSaved, g1.PrefillReused)
+		}
+		rf.noRestore = plant
+		for turn := 2; turn <= 3; turn++ {
+			rf.events = nil
+			got, g := kv8aRun(t, m, p1)
+			prefills := slices.ContainsFunc(rf.events, func(e string) bool { return strings.HasPrefix(e, "prefill") })
+			if g.PrefillReused != len(p1) || g.CheckpointRestored != len(p1) || rf.restores != turn-1 || prefills || g.CheckpointSaved {
+				t.Fatalf("plant=%v turn %d: reused %d, restored at %d, %d restores, prefilled %v, saved %v; want every row reused from the checkpoint at %d, no prefill, no save",
+					plant, turn, g.PrefillReused, g.CheckpointRestored, rf.restores, prefills, g.CheckpointSaved, len(p1))
+			}
+			same := slices.Equal(got, r1)
+			t.Logf("plant=%v turn %d: %v, turn 1 %v", plant, turn, got, r1)
+			switch {
+			case !plant && !same:
+				t.Errorf("turn %d of the same prompt replied %v, turn 1 (cold) %v", turn, got, r1)
+			case plant && same:
+				t.Errorf("a restore that copies nothing gave turn 1's reply: the comparison cannot see the state")
+			}
+			if plant {
+				break
+			}
 		}
 	}
 }

@@ -33,6 +33,7 @@ type pending struct {
 	keep        int         // the checkpoint KeepCheckpoint carries to the Commit, 0 for none
 	keepKey     Hash        // its key: the committed sequence must have the same root and tokens through keep
 	keepImgs    []ImageSpan // the image spans that start before keep, which the committed sequence's must equal
+	keepSeed    []float32   // the logits kept beside that checkpoint
 	mainInPlace bool        // the generation continues a non-ephemeral conversation in place
 	ephem       bool        // the committed sequence belongs to a read-only side request
 }
@@ -135,7 +136,8 @@ type Request struct {
 //
 //   - the match is on token ids, never text;
 //   - the roots must be equal: the same model, namespace, adapter and KV precision;
-//   - at least one token is always left to compute, because its logits seed decode;
+//   - at least one token is always left to compute, because its logits seed decode, except on a recurrent sequence's exact
+//     repeat of its checkpoint's prompt when the checkpoint keeps those logits (scoreRecurrentTokens);
 //   - an image span is taken whole or not at all, and only when the request claims the same image at the same
 //     place: image placeholder ids are the same for every image, so ids alone prove nothing about one;
 //   - a recurrent model continues a strict extension of the whole sequence from where its state stopped. A request that
@@ -303,7 +305,7 @@ func (a *Slots) MarkReadOnly(slot int) {
 func (a *Slots) KeepCheckpoint(slot int) {
 	if s := a.seqs[slot]; s != nil && s.ckpt > 0 {
 		p := a.pend[slot]
-		p.keep, p.keepKey, p.keepImgs = s.ckpt, s.ckptKey, imagesBefore(s.images, s.ckpt)
+		p.keep, p.keepKey, p.keepImgs, p.keepSeed = s.ckpt, s.ckptKey, imagesBefore(s.images, s.ckpt), s.ckptSeed
 		a.pend[slot] = p
 	}
 }
@@ -347,17 +349,18 @@ func (a *Slots) SetFloor(slot, floor int) { a.floors[slot] = floor }
 func (a *Slots) RaiseFloor(slot, floor int) { a.floors[slot] = max(a.floors[slot], floor) }
 
 // SetCheckpoint records that the resident holds a recurrent checkpoint for slot's sequence at position c, the end of the
-// prompt the sequence's last generation prefilled. c outside (0, Len] records none. A later Commit or Forget drops it.
-func (a *Slots) SetCheckpoint(slot, c int) {
+// prompt the sequence's last generation prefilled, with seed the logits of row c-1 when the generation kept them (nil for none).
+// c outside (0, Len] records none. A later Commit or Forget drops it; seed becomes the sequence's and must not be modified.
+func (a *Slots) SetCheckpoint(slot, c int, seed []float32) {
 	s := a.seqs[slot]
 	if s == nil {
 		return
 	}
 	if c <= 0 || c > len(s.tokens) {
-		s.ckpt, s.ckptKey = 0, Hash{}
+		s.ckpt, s.ckptKey, s.ckptSeed = 0, Hash{}, nil
 		return
 	}
-	s.ckpt, s.ckptKey = c, checkpointKey(s.rootHash, s.tokens[:c])
+	s.ckpt, s.ckptKey, s.ckptSeed = c, checkpointKey(s.rootHash, s.tokens[:c]), seed
 }
 
 func (a *Slots) drop(slot int) {
@@ -398,12 +401,12 @@ func (a *Slots) commit(slot int, root Root, tokens []int, images []ImageSpan, pr
 	if p.ok && p.first > 0 && p.reuse >= p.first-1 {
 		s.first = p.first // a continuation of the same conversation: it kept that conversation's first prompt
 	}
-	if p.ok && p.promptLen == promptLen && promptLen <= len(tokens) && p.reuse < promptLen && p.sum == fingerprint(tokens[:promptLen]) {
+	if p.ok && p.promptLen == promptLen && promptLen <= len(tokens) && p.reuse <= promptLen && p.sum == fingerprint(tokens[:promptLen]) {
 		s.classes = RecordTurnClasses(p.prefix, p.reuse, promptLen, len(tokens), cm.PassAt(p.reuse, promptLen-p.reuse, promptLen))
 	}
 	if p.keep > 0 && p.keep <= len(tokens) && checkpointKey(s.rootHash, tokens[:p.keep]) == p.keepKey &&
 		slices.Equal(imagesBefore(images, p.keep), p.keepImgs) {
-		s.ckpt, s.ckptKey = p.keep, p.keepKey
+		s.ckpt, s.ckptKey, s.ckptSeed = p.keep, p.keepKey, p.keepSeed
 	}
 	for i := 0; i*BlockRows < len(tokens); i++ {
 		id, _ := a.m.alloc(int32(slot), int32(i)) // an unlimited manager always has a block

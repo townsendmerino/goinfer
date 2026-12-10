@@ -18,7 +18,7 @@ type Host struct {
 	KV                **kvmgr.Slots
 	KVNS              *[]string
 	KVSnaps           **kvsnap.Store
-	CkptPrompt        *[]int
+	Ckpt              *SavedCheckpoint
 	DrafterSynced     *any
 	Arch              *darch.Architecture
 	BackendName       string
