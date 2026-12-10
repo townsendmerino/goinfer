@@ -477,30 +477,22 @@ func (c *Cache) Append(layer int, k, v []float32) int {
 			c.Stride[layer] = len(k) + c.RowPad // the per-layer row stride, learned on first append (the pad: setRowPad)
 		}
 		st := c.Stride[layer]
-		if c.Quant == KVQF16 {
+		switch {
+		case c.Quant == KVQF16:
 			if len(c.KeysH[layer])+st > cap(c.KeysH[layer]) {
 				c.regrowLayer(layer)
 			}
-			o := len(c.KeysH[layer])
-			c.KeysH[layer] = growU16(c.KeysH[layer], st)
-			c.ValsH[layer] = growU16(c.ValsH[layer], st)
-			narrowF16Into(c.KeysH[layer][o:o+len(k)], k)
-			narrowF16Into(c.ValsH[layer][o:o+len(v)], v)
-		} else if c.Quant == KVI8 {
+			c.appendRowF16(layer, st, k, v)
+		case c.Quant == KVI8:
 			if len(c.KeysQ[layer])+len(k) > cap(c.KeysQ[layer]) {
 				c.regrowLayer(layer)
 			}
 			c.appendQuant(layer, k, v)
-		} else {
+		default:
 			if len(c.KeysBuf[layer])+st > cap(c.KeysBuf[layer]) {
 				c.regrowLayer(layer)
 			}
-			c.KeysBuf[layer] = append(c.KeysBuf[layer], k...)
-			c.ValsBuf[layer] = append(c.ValsBuf[layer], v...)
-			if c.RowPad > 0 {
-				c.KeysBuf[layer] = growF32(c.KeysBuf[layer], c.RowPad)
-				c.ValsBuf[layer] = growF32(c.ValsBuf[layer], c.RowPad)
-			}
+			c.appendRowF32(layer, k, v)
 		}
 	}
 	// pos advances once per last-layer append so all layers stay in lockstep —
@@ -510,6 +502,103 @@ func (c *Cache) Append(layer int, k, v []float32) int {
 		c.PosN++
 	}
 	return c.PosN
+}
+
+// appendRowF16 stores one position's K and V, narrowed to f16, at the end of a global f16 layer whose rows are st apart.
+func (c *Cache) appendRowF16(layer, st int, k, v []float32) {
+	o := len(c.KeysH[layer])
+	c.KeysH[layer] = growU16(c.KeysH[layer], st)
+	c.ValsH[layer] = growU16(c.ValsH[layer], st)
+	narrowF16Into(c.KeysH[layer][o:o+len(k)], k)
+	narrowF16Into(c.ValsH[layer][o:o+len(v)], v)
+}
+
+// appendRowF32 stores one position's K and V at the end of a global f32 layer, then its row pad.
+func (c *Cache) appendRowF32(layer int, k, v []float32) {
+	c.KeysBuf[layer] = append(c.KeysBuf[layer], k...)
+	c.ValsBuf[layer] = append(c.ValsBuf[layer], v...)
+	if c.RowPad > 0 {
+		c.KeysBuf[layer] = growF32(c.KeysBuf[layer], c.RowPad)
+		c.ValsBuf[layer] = growF32(c.ValsBuf[layer], c.RowPad)
+	}
+}
+
+// appendRoom is how many more rows, st elements apart, a global f32 or f16 layer holds within its capacity.
+func (c *Cache) appendRoom(layer, st int) int {
+	if c.Quant == KVQF16 {
+		return min(cap(c.KeysH[layer])-len(c.KeysH[layer]), cap(c.ValsH[layer])-len(c.ValsH[layer])) / st
+	}
+	return min(cap(c.KeysBuf[layer])-len(c.KeysBuf[layer]), cap(c.ValsBuf[layer])-len(c.ValsBuf[layer])) / st
+}
+
+// AppendRows is Append for n consecutive positions: k and v hold n rows of kvDim each, one after another. It leaves the
+// cache exactly as n calls of Append would (the stored rows, the capacities, the growths and when they happen, the position
+// count), but it copies the rows of a global f32 or f16 layer on several goroutines (parallelRows). A prefill's K/V write is
+// otherwise one goroutine's memory bandwidth and first-touch page faults, and that is large where the KV row is wide (Phi-3-mini:
+// 3,072 floats a row, 12 times a Qwen2.5-Coder-1.5B's). Ring and int8 layers take Append row by row.
+func (c *Cache) AppendRows(layer, n int, k, v []float32) {
+	if n <= 0 {
+		return
+	}
+	kvDim := len(k) / n
+	if c.Rings[layer] != nil || c.Quant == KVI8 {
+		for i := range n {
+			c.Append(layer, k[i*kvDim:(i+1)*kvDim], v[i*kvDim:(i+1)*kvDim])
+		}
+		return
+	}
+	if c.Stride[layer] == 0 {
+		c.Stride[layer] = kvDim + c.RowPad
+	}
+	st := c.Stride[layer]
+	f16 := c.Quant == KVQF16
+	for done := 0; done < n; {
+		room := c.appendRoom(layer, st)
+		if room == 0 {
+			c.regrowLayer(layer)
+			if room = c.appendRoom(layer, st); room == 0 {
+				// The growth policy gave no room (the context ceiling): the row goes through the runtime's append, as Append's does.
+				kr, vr := k[done*kvDim:(done+1)*kvDim], v[done*kvDim:(done+1)*kvDim]
+				if f16 {
+					c.appendRowF16(layer, st, kr, vr)
+				} else {
+					c.appendRowF32(layer, kr, vr)
+				}
+				done++
+				continue
+			}
+		}
+		take := min(room, n-done)
+		base, from := 0, done
+		if f16 {
+			base = len(c.KeysH[layer])
+			c.KeysH[layer] = c.KeysH[layer][:base+take*st]
+			c.ValsH[layer] = c.ValsH[layer][:base+take*st]
+			kd, vd := c.KeysH[layer], c.ValsH[layer]
+			parallelRows(take, kvDim, func(lo, hi int) {
+				for r := lo; r < hi; r++ {
+					narrowF16Into(kd[base+r*st:base+r*st+kvDim], k[(from+r)*kvDim:(from+r+1)*kvDim])
+					narrowF16Into(vd[base+r*st:base+r*st+kvDim], v[(from+r)*kvDim:(from+r+1)*kvDim])
+				}
+			})
+		} else {
+			base = len(c.KeysBuf[layer])
+			c.KeysBuf[layer] = c.KeysBuf[layer][:base+take*st]
+			c.ValsBuf[layer] = c.ValsBuf[layer][:base+take*st]
+			kd, vd := c.KeysBuf[layer], c.ValsBuf[layer]
+			parallelRows(take, kvDim, func(lo, hi int) {
+				for r := lo; r < hi; r++ {
+					copy(kd[base+r*st:base+r*st+kvDim], k[(from+r)*kvDim:(from+r+1)*kvDim])
+					copy(vd[base+r*st:base+r*st+kvDim], v[(from+r)*kvDim:(from+r+1)*kvDim])
+				}
+			})
+		}
+		done += take
+	}
+	if !c.ManualPos && layer == c.NumLayers-1 {
+		c.releaseRegrown()
+		c.PosN += n
+	}
 }
 
 // releaseRegrown returns the capacity regrowLayer dropped to the OS once it reaches kvRegrowReleaseBytes. It runs where a

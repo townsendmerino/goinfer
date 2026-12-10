@@ -1,0 +1,56 @@
+diff --git a/internal/runtime/cpuengine/forwardn.go b/internal/runtime/cpuengine/forwardn.go
+index 49828de64..2ba251924 100644
+--- a/internal/runtime/cpuengine/forwardn.go
++++ b/internal/runtime/cpuengine/forwardn.go
+@@ -860,12 +860,14 @@ func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
+ 	wave := a.kvSlots(pool)
+ 	for kv0 := 0; kv0 < nKV; kv0 += wave {
+ 		kv1 := min(kv0+wave, nKV)
++		eG := pfReg("sub:attn-gather")
+ 		var gwg sync.WaitGroup
+ 		for kvh := kv0 + 1; kvh < kv1; kvh++ {
+ 			gwg.Go(func() { a.gatherKV(&pool[kvh-kv0], kvh) })
+ 		}
+ 		a.gatherKV(&pool[0], kv0)
+ 		gwg.Wait()
++		eG()
+ 
+ 		h0, heads := kv0*group, (kv1-kv0)*group
+ 		tile := attnStealTile(a.K, heads, len(pool), slotTile)
+@@ -890,12 +892,14 @@ func (a *kvAttend) f32Heads(pool []HeadWorkerScratch) {
+ 				a.oneHeadTile(qhead, t0, min(tile, a.K-t0), &pool[qhead/group-kv0], ws, mm)
+ 			}
+ 		}
++		eU := pfReg("sub:attn-units")
+ 		var wg sync.WaitGroup
+ 		for w := 1; w < min(len(pool), total); w++ {
+ 			wg.Go(func() { runWorker(w) })
+ 		}
+ 		runWorker(0)
+ 		wg.Wait()
++		eU()
+ 	}
+ }
+ 
+diff --git a/internal/runtime/cpuengine/nsa.go b/internal/runtime/cpuengine/nsa.go
+index 4f820822b..105118140 100644
+--- a/internal/runtime/cpuengine/nsa.go
++++ b/internal/runtime/cpuengine/nsa.go
+@@ -65,6 +65,7 @@ func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, ar
+ 		return gbuf, fmt.Errorf("decoder: layer %d: attention order %d is not implemented on the CPU's batched walker", l, ap.Order)
+ 	}
+ 	isLocal := cache.isLocal(l)
++	eApp := pfReg("sub:attn-append")
+ 	for i := range K {
+ 		ki, vi := k[i*kvDim:(i+1)*kvDim], v[i*kvDim:(i+1)*kvDim]
+ 		if cache.Seams.KVRoundF16 {
+@@ -75,6 +76,9 @@ func walkBatchAttention(be Backend, ws *linalg.Workspace, ap attentionParams, ar
+ 			cache.Append(l, ki, vi)
+ 		}
+ 	}
++	eApp()
++	eAtt := pfReg("sub:attn-attend")
++	defer eAtt()
+ 	ap.Sinks = lw.AttnSinks
+ 	switch {
+ 	case isLocal:
