@@ -85,8 +85,8 @@ about 3%, and less than that by what the fan-out cannot recover.
   untimed pass (`pfaudit_test.go.txt` of PF8c), under the exclusive timing lock (`window.sh`). Reading j of A's i-th process is
   matched with reading j of F's i-th: 10 pairs a cell (PF8c's `pairs.py`); nothing is pooled.
 - **Cell validity:** `repotool void-rule` through PF8c's `cell.sh`: start only with the 1-minute load average not above half the
-  core count (here 16) and the available memory not below the need, void when system swap grows at all, plus all-CPU busy not
-  above 10% over 3 s. A void process voids its cell, which runs again whole, once, after the others.
+  core count (16 cores, so 8.0) and the available memory not below the need, void when system swap grows at all, plus all-CPU
+  busy not above 5% over 3 s. A void process voids its cell, which runs again whole, once, after the others.
 - **Never-swap:** the void rule's swap term.
 - **Stopping rule:** fixed N, one window, no early stop, no second window because of how the first reads.
 - **Cost:** about 40 minutes of lock time (16 timed processes, then six memory processes). Each log opens and closes with its
