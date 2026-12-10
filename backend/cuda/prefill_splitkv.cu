@@ -178,7 +178,7 @@ __device__ __forceinline__ void sk_scores_tile(
         float4 kk = KV_LD4VS(ks, j, kscl[KV_ROW(kvt, s) * nKV + kvh]);
 #pragma unroll
         for (int a = 0; a < RT * G; a++) {
-            float4 qq = ((const float4*)(qt + a * hd))[j];
+            float4 qq = ((const float4*)&qt[a * hd])[j];
             float x = dot[a];
             x = __fmaf_rn(qq.x, kk.x, x);
             x = __fmaf_rn(qq.y, kk.y, x);
@@ -195,20 +195,23 @@ __device__ __forceinline__ void sk_scores_tile(
     }
 }
 
+// SK_KEY names an instance of the folded kernels in their entry switches: g query heads a KV head, rt rows a block or a thread.
+#define SK_KEY(g, rt) ((int)(g) * 16 + (rt))
+
 // splitkv_scores_fold: grid nKV x ceil(maxKeys/blockDim) x ceil(nRows/rt), shared rt*(nH/nKV)*hd floats. hd is a multiple of 4.
 extern "C" __global__ void splitkv_scores_fold(
     const float* __restrict__ q, const KV_T* __restrict__ kc, const int* __restrict__ kvt,
     int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt, float scale,
     float* __restrict__ scStore, int stride KV_SCALE_PARAMS) {
 #define SK_SC(G, RT) sk_scores_tile<G, RT>(q, kc, kvt, nH, nKV, hd, startPos, row0, nRows, scale, scStore, stride KV_SCALE_ARGS)
-    switch ((nH / nKV) * 16 + rt) {
-    case 2 * 16 + 4: SK_SC(2, 4); break;
-    case 2 * 16 + 8: SK_SC(2, 8); break;
-    case 4 * 16 + 2: SK_SC(4, 2); break;
-    case 4 * 16 + 4: SK_SC(4, 4); break;
-    case 8 * 16 + 1: SK_SC(8, 1); break;
-    case 8 * 16 + 2: SK_SC(8, 2); break;
-    case 8 * 16 + 4: SK_SC(8, 4); break;
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(2, 4): SK_SC(2, 4); break;
+    case SK_KEY(2, 8): SK_SC(2, 8); break;
+    case SK_KEY(4, 2): SK_SC(4, 2); break;
+    case SK_KEY(4, 4): SK_SC(4, 4); break;
+    case SK_KEY(8, 1): SK_SC(8, 1); break;
+    case SK_KEY(8, 2): SK_SC(8, 2); break;
+    case SK_KEY(8, 4): SK_SC(8, 4); break;
     }
 #undef SK_SC
 }
@@ -301,10 +304,10 @@ extern "C" __global__ void splitkv_vsum_fold(
     const float* __restrict__ invStore, int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt,
     int stride, float* __restrict__ ctx KV_SCALE_PARAMS) {
 #define SK_VS(G, RT) sk_vsum_tile<G, RT>(scStore, vc, kvt, invStore, nH, nKV, hd, startPos, row0, nRows, stride, ctx KV_SCALE_ARGS)
-    switch ((nH / nKV) * 16 + rt) {
-    case 2 * 16 + 4: SK_VS(2, 4); break;
-    case 4 * 16 + 2: SK_VS(4, 2); break;
-    case 8 * 16 + 1: SK_VS(8, 1); break;
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(2, 4): SK_VS(2, 4); break;
+    case SK_KEY(4, 2): SK_VS(4, 2); break;
+    case SK_KEY(8, 1): SK_VS(8, 1); break;
     }
 #undef SK_VS
 }
