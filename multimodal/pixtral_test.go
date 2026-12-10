@@ -9,7 +9,7 @@ import (
 
 // S10, Ministral 3: the projector against the refforward Mistral3MultiModalProjector
 // golden (GOWORK=off go generate -run refforward ./multimodal/; config and embedded weights from
-// scripts/pin_pixtral_projector.py): random weights, a randomised norm, two images of different patch grids in one call. Relative max|diff| <= 5e-6, the tiny
+// the removed scripts/pin_pixtral_projector.py, in git history): random weights, a randomised norm, two images of different patch grids in one call. Relative max|diff| <= 5e-6, the tiny
 // towers' bar. Planted: the merger laid out position-major instead of HF's channel-major unfold must miss.
 
 type pixtralProjGolden struct {

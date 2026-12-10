@@ -15,7 +15,7 @@ import (
 // G-S14a: aikit's Whisper front end against transformers 5.15.0's WhisperFeatureExtractor, both of its
 // paths. Bars per case: the shape, the largest absolute difference <= 5e-05 against each reference path, the mean <= 1e-06, and the valid-frame count equal to the extractor's mask. The
 // reference paths differ from each other by up to 3.1e-05 on these inputs (the golden's meta.json), so 5e-05 is about 1.6 times their own spread. Six planted defects must each put some
-// case over the bar. The golden is scripts/pin_whisper_features.py's.
+// case over the bar. The golden's generator, scripts/pin_whisper_features.py, was removed (git history).
 
 const whisperMaxBar, whisperMeanBar = 5e-5, 1e-6
 
@@ -39,7 +39,7 @@ func loadWhisperGolden(t *testing.T) *whisperGolden {
 	t.Helper()
 	zr, err := zip.OpenReader("../testdata/whisper_features_golden.zip")
 	if err != nil {
-		t.Skipf("no golden (%v): run scripts/pin_whisper_features.py", err)
+		t.Skipf("no golden (%v): its generator was removed (see git history)", err)
 	}
 	t.Cleanup(func() { _ = zr.Close() })
 	g := &whisperGolden{files: map[string][]byte{}}

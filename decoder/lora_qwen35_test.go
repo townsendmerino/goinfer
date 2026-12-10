@@ -18,7 +18,7 @@ import (
 // the adapter applied unmerged (refforward, refforward_goldens_test.go). The adapter targets every module
 // autotrust's JEV recipe does (the DeltaNet in_proj_qkv/in_proj_z/out_proj, the full-attention q/k/v/o_proj, and the MLP)
 // on all four layers of the tiny checkpoint, three linear-attention and one full-attention. It was written by PEFT
-// (scripts/pin_qwen35_lora.py), so the tensor names are PEFT's, and its B is non-zero so the adapter changes the output.
+// (its generator, scripts/pin_qwen35_lora.py, was removed (git history)), so the tensor names are PEFT's, and its B is non-zero so the adapter changes the output.
 // The observable is PromptHidden, the vector Route B's head reads. Each prompt must match the reference to relative
 // L2 1e-5, and the base must sit at least 100x that far from it, or the gate could not tell a merge from none.
 func TestLoRA_mergeAtLoad_qwen35MatchesPEFT(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 )
 
 // G-S14b1 and G-S14b2: aikit's Qwen3-ASR front end against transformers 5.15.0's
-// Qwen3ASRFeatureExtractor, and its audio encoder and projector against the refforward golden on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py,
+// Qwen3ASRFeatureExtractor, and its audio encoder and projector against the refforward golden on a tiny random-weight checkpoint in the real layout. Goldens: the removed scripts/pin_qwen3asr_features.py (git history),
 // GOWORK=off go generate -run refforward ./multimodal/ (fixture builder named in refforward's docs/anchors.md).
 
 const (

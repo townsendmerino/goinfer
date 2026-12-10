@@ -1,6 +1,6 @@
 // Package testgate holds the skip gates tests share across goinfer's modules: the heavy opt-in, the device probe's
 // verdict, the model directory and the measure opt-in; and SetForTest, the one way a test sets a package-level switch. Each skip message begins with a fixed token (SkipHeavy, SkipDevice, SkipAsset, SkipMeasure), which
-// cmd/gate's skip buckets and scripts/cuda_device_suite.py classify before their wording patterns.
+// cmd/gate's skip buckets and `repotool cuda-device-suite` classify before their wording patterns.
 //
 // It is imported only by _test.go files (TestNoProductionImporter), so its environment reads are not production reads.
 package testgate

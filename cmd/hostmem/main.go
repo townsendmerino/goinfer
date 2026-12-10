@@ -1,6 +1,6 @@
 // Command hostmem prints this machine's memory as internal/mem/probe reads it, so every reader uses one number: the available
-// figure the fit guard decides loads by, or with -reclaimable the figure the timed runs' start checks (scripts/night.py,
-// scripts/bench_peer.py) and the void rule decide validity by.
+// figure the fit guard decides loads by, or with -reclaimable the figure the timed runs' start checks (`repotool night`,
+// `repotool bench-peer`) and the void rule decide validity by.
 //
 //	hostmem          available bytes
 //	hostmem -mb      available MiB, rounded down

@@ -27,13 +27,13 @@ func loadGemma4VLTinySequential(t *testing.T) (*Model, gemma4VLBidirImageGolden)
 	const ckpt = "../testdata/gemma4-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no image golden — run scripts/pin_gemma4_vl_image.py")
+		t.Skip("no image golden — its generator was removed (see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no checkpoint — run scripts/pin_gemma4_vl_tiny.py")
+		t.Skip("no checkpoint — its generator was removed (see git history)")
 	}
 	var g gemma4VLBidirImageGolden
 	if err := json.Unmarshal(raw, &g); err != nil {
@@ -56,13 +56,13 @@ func loadGemma4VLBidirTiny(t *testing.T) (*Model, gemma4VLBidirImageGolden) {
 	const ckpt = "../testdata/gemma4-vl-bidir-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no image golden — run scripts/pin_gemma4_vl_bidir_image.py")
+		t.Skip("no image golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no checkpoint — run scripts/pin_gemma4_vl_bidir_tiny.py")
+		t.Skip("no checkpoint — build it with the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md)")
 	}
 	var g gemma4VLBidirImageGolden
 	if err := json.Unmarshal(raw, &g); err != nil {
@@ -220,7 +220,7 @@ func TestGenerateGemma4VL_sequentialEModelUploadsOwningLayers(t *testing.T) {
 // decode runs resident (Generation.DecodeResident).
 func TestGenerateGemma4VL_eModelDecodesResident(t *testing.T) {
 	if _, err := os.Stat(gemma4EModelDir); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_gemma4_emodel_tiny.py", gemma4EModelDir)
+		t.Skipf("no tiny checkpoint (%s) — build it with the gemma4_emodel_tiny pin script (refforward's docs/anchors.md)", gemma4EModelDir)
 	}
 	m, err := Load(gemma4EModelDir, Options{})
 	if err != nil {

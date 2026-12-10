@@ -277,7 +277,7 @@ func TestHeavyMainGroups_aTestWithNoHeavyCheckRunsOnlyInTheParityCell(t *testing
 // A call to testgate.RequireHeavy is a heavy check as much as the variable's name in a literal, through a helper too.
 func TestReachableLiterals_aRequireHeavyCallIsAHeavyCheck(t *testing.T) {
 	dir := t.TempDir()
-	// The fixture's lines are indented so a line-anchored scan of this file (scripts/test_touched.py) does not read its
+	// The fixture's lines are indented so a line-anchored scan of this file (cmd/repotool's touched scan) does not read its
 	// functions as this file's own; the Go parser does not care.
 	src := `	package cuda
 

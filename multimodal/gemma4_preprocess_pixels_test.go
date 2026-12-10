@@ -17,7 +17,7 @@ import (
 // vision.Gemma4Preprocess (bicubic, the default since aikit v1.58.0) gives transformers' Gemma4ImageProcessor's pixels
 // bit for bit, processor defaults, on four repo images none of which is at its target size: the same patch count,
 // the same positions, the same SHA-256 over the patches as float32 (the rescale to the bit) and as uint8 (testdata/gemma4-preprocess-pixels.json,
-// scripts/pin_gemma4_preprocess_pixels.py). The bilinear resampler, run beside it, must differ: the control that
+// its generator, scripts/pin_gemma4_preprocess_pixels.py, was removed; see git history). The bilinear resampler, run beside it, must differ: the control that
 // shows the hash sees a resampler change.
 func TestGemma4Preprocess_matchesTransformers(t *testing.T) {
 	raceSubset(t)

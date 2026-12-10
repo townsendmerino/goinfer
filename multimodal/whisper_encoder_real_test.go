@@ -11,7 +11,7 @@ import (
 )
 
 // G-S14d2 (small) and G-S14d3 (large-v3): a real Whisper checkpoint's encoder, goinfer float32 on the CPU, against
-// transformers float32 (scripts/pin_whisper_real.py: the reference is proved real by transcribing the LibriSpeech clip) on the LibriSpeech clip and 25 s of synthetic signal. Bar: every one of
+// transformers float32 (the removed scripts/pin_whisper_real.py, in git history: the reference was proved real by transcribing the LibriSpeech clip) on the LibriSpeech clip and 25 s of synthetic signal. Bar: every one of
 // the 1500 frames' cosine >= 0.9999; the largest absolute difference is recorded. The Go front end's features are run through the encoder as well and recorded beside.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_WHISPER_REF=<pin output dir> [GOINFER_WHISPER_DIR=<checkpoint>] go test ./multimodal/ -run TestWhisperEncoder_real -v -timeout 30m
@@ -21,7 +21,7 @@ func TestWhisperEncoder_real(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_WHISPER_REF")
 	if ref == "" {
-		t.Skip("set GOINFER_WHISPER_REF to scripts/pin_whisper_real.py's output directory")
+		t.Skip("set GOINFER_WHISPER_REF to the reference output directory (its generator was removed; see git history)")
 	}
 	dir := os.Getenv("GOINFER_WHISPER_DIR")
 	if dir == "" {

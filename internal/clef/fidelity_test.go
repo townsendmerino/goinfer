@@ -18,7 +18,7 @@ import (
 // D13's fidelity harness (docs/measurements/decisions-d13-clef-fidelity-2026-10-03.md): one ARM of goinfer's Clef pipeline over the 150 D10 records, loaded through
 // the same modelload path serve uses, one row per record written as it finishes, so a run is resumable and watchable. It is a RUN HARNESS, not a gate: without
 // CLEF_FIDELITY_ARM it skips, and it asserts only that the rows it wrote are well formed. The verdict is the grader's (decisions-d13-clef-fidelity-2026-10/grade.py),
-// against the reference rows scripts/pin_clef_d10.py wrote.
+// against the reference rows the removed scripts/pin_clef_d10.py (git history) wrote.
 //
 //	CLEF_FIDELITY_ARM    f32 | int8int8 | int4   (the quant the backbone loads at; the head is always f32)
 //	CLEF_FIDELITY_OUT    the jsonl to append to (rows already there are skipped)

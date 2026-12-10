@@ -13,7 +13,7 @@ import (
 )
 
 // G-S14f2: openai/whisper-small, goinfer float32 on the CPU against transformers 5.15.0 float32 on the LibriSpeech clip. The reference is
-// scripts/pin_whisper_decoder_real.py's. Bars: (a) the detected language is the reference's; (b) the logits at the last prompt position, cosine >= 0.9999 and the same argmax; (c) the greedy
+// the removed scripts/pin_whisper_decoder_real.py's (git history). Bars: (a) the detected language is the reference's; (b) the logits at the last prompt position, cosine >= 0.9999 and the same argmax; (c) the greedy
 // transcription byte-equal (ids and decoded text); (d) teacher-forced on the reference's own tokens, worst cosine >= 0.9999 and no position where the argmax (after the same suppression) differs.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_WHISPER_REF=<pin output dir> [GOINFER_WHISPER_DIR=<checkpoint>] go test -tags realckpt ./internal/runtime/whisper/ -run TestWhisperSmall_real -v -timeout 30m
@@ -23,7 +23,7 @@ func TestWhisperSmall_real(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_WHISPER_REF")
 	if ref == "" {
-		t.Skip("set GOINFER_WHISPER_REF to scripts/pin_whisper_decoder_real.py's output directory")
+		t.Skip("set GOINFER_WHISPER_REF to the reference output directory (its generator was removed; see git history)")
 	}
 	dir := os.Getenv("GOINFER_WHISPER_DIR")
 	if dir == "" {

@@ -89,7 +89,7 @@ func TestKSD7_prefillIdentity(t *testing.T) {
 // resident's PrefillLast wall time with the per-weight dequant (A) and the half2 one (B), two residents in one process, A B B A
 // over 10 pairs after 2 warm runs each; the first runs' logits must be byte-equal. A timed run: hold the timing lock.
 //
-//	GOINFER_KSD7_TIMING=1 python3 scripts/timing_lock.py run --label ksd7-g2 -- go test -tags goinfer_testhooks -count=1 -run '^TestKSD7_prefillSpeed$' -v ./metal/
+//	GOINFER_KSD7_TIMING=1 go run ./cmd/repotool timing-lock run --label ksd7-g2 -- go test -tags goinfer_testhooks -count=1 -run '^TestKSD7_prefillSpeed$' -v ./metal/
 func TestKSD7_prefillSpeed(t *testing.T) {
 	if os.Getenv("GOINFER_KSD7_TIMING") == "" {
 		t.Skip("set GOINFER_KSD7_TIMING=1 (a timed run under the timing lock)")

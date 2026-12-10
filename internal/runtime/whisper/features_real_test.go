@@ -12,7 +12,7 @@ import (
 )
 
 // G-S14g1: LongestFeatures against transformers 5.15.0's WhisperFeatureExtractor(truncation=False, padding="longest") on three clips
-// (scripts/pin_whisper_longest.py). Bars: the same shape, max |diff| <= 1e-4, mean |diff| <= 1e-6. Each planted defect must break the bar.
+// (the removed scripts/pin_whisper_longest.py, in git history). Bars: the same shape, max |diff| <= 1e-4, mean |diff| <= 1e-6. Each planted defect must break the bar.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_WHISPER_LONGREF=<pin output dir> go test -tags realckpt ./internal/runtime/whisper/ -run TestLongestFeatures -v
 func TestLongestFeatures_matchesExtractor(t *testing.T) {
@@ -21,7 +21,7 @@ func TestLongestFeatures_matchesExtractor(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_WHISPER_LONGREF")
 	if ref == "" {
-		t.Skip("set GOINFER_WHISPER_LONGREF to scripts/pin_whisper_longest.py's output directory")
+		t.Skip("set GOINFER_WHISPER_LONGREF to the reference output directory (its generator was removed; see git history)")
 	}
 	rd := func(name string) []float32 {
 		b, err := os.ReadFile(filepath.Join(ref, name))

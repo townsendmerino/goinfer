@@ -12,7 +12,7 @@ import (
 
 // TestQwenVisionEncoder_crosscheck runs the aikit v1.8.1 Qwen2.5-VL vision tower
 // (LoadQwenVisionEncoder/Forward) on goinfer's OWN tiny checkpoint + pinned image
-// golden (scripts/pin_qwen25vl_image.py) — a cross-repo consistency check that the
+// golden (its generator, scripts/pin_qwen25vl_image.py, was removed; see git history) — a cross-repo consistency check that the
 // encoder goinfer depends on produces what goinfer's decoder gate expects. Stage
 // isolated: ForwardViT vs the ViT pre-merge hidden, Forward vs the merged features
 // (the embeddings that replace <image> placeholders). aikit gates the same encoder
@@ -22,7 +22,7 @@ func TestQwenVisionEncoder_crosscheck(t *testing.T) {
 	const ckpt = "../testdata/qwen25vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen25vl_image.py")
+		t.Skipf("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

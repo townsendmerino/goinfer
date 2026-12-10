@@ -20,7 +20,7 @@ func TestGenerateVL_streams(t *testing.T) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no image golden — run scripts/pin_gemma3_vl_image.py")
+		t.Skip("no image golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

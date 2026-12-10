@@ -11,7 +11,7 @@ import (
 )
 
 // The encoder gate: the prompt text, the token ids and every span identical to the
-// official encoder's on all 150 recorded items (testdata/decisions/clef/encoder.jsonl, pinned by scripts/pin_clef_d10.py from the
+// official encoder's on all 150 recorded items (testdata/decisions/clef/encoder.jsonl, pinned by the removed scripts/pin_clef_d10.py (git history) from the
 // checkpoint's own joint_schema_model.py, with its tokenizer calls instrumented).
 //
 // THE REPLAY TOKENIZER. The dump records, per item, the full input_ids and every fragment the reference tokenized (text and token
@@ -46,7 +46,7 @@ func readJSONL[T any](t *testing.T, path string) []T {
 	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
-		t.Fatalf("no fixture (a skip would hide this; scripts/pin_clef_d10.py): %v", err)
+		t.Fatalf("no fixture (a skip would hide this; restore it from git): %v", err)
 	}
 	defer f.Close()
 	var out []T

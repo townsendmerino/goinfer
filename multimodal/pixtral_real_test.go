@@ -13,7 +13,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/vision"
 )
 
-// S10, Ministral 3 (Pixtral), G-S10m-a and G-S10m-b, against transformers' references from scripts/pin_pixtral_real.py (nobara;
+// S10, Ministral 3 (Pixtral), G-S10m-a and G-S10m-b, against transformers' references from the removed scripts/pin_pixtral_real.py (git history;
 // GOINFER_PIXTRAL_REAL_ARTIFACTS, default ~/goinfer-logs/pixtral-real) and the real checkpoint (GOINFER_MINISTRAL3,
 // default ~/models/ministral3-3b-bf16).
 //
@@ -63,7 +63,7 @@ func pixtralRealArtifacts(t *testing.T) (art, model string, g pixtralRealGolden)
 	}
 	raw, err := os.ReadFile(filepath.Join(art, "golden.json"))
 	if err != nil {
-		t.Skipf("no artifacts: %v (scripts/pin_pixtral_real.py)", err)
+		t.Skipf("no artifacts: %v (their generator was removed; see git history)", err)
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)

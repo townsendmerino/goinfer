@@ -183,7 +183,7 @@ func TestAudioEncoderSpeed_record(t *testing.T) {
 	}
 }
 
-// TestWhisperSmall_clipsOnDevice is G-S14t5's goinfer arm: internal/whisper's TestWhisperSmall_clips with the encoder on the CUDA device, writing {id: {text, lang}} for scripts/s14f_grade.py.
+// TestWhisperSmall_clipsOnDevice is G-S14t5's goinfer arm: internal/whisper's TestWhisperSmall_clips with the encoder on the CUDA device, writing {id: {text, lang}} for docs/measurements/s14-whisper/s14f_grade.py.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_S14F_DIR=<wav dir> GOINFER_S14F_OUT=<json> go test -tags 'cuda realckpt' . -run TestWhisperSmall_clipsOnDevice -v -timeout 30m
 func TestWhisperSmall_clipsOnDevice(t *testing.T) {

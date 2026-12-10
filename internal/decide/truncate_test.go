@@ -53,7 +53,7 @@ func jevTokenizer(t *testing.T) *tokenizer.Tokenizer {
 }
 
 // TestTruncateState_matchesReference: Route B's state truncation against jev_core's, run by transformers with JEV-9B's
-// own tokenizer (scripts/pin_decisions_truncation.py). Eight states: ASCII, common CJK, emoji and accented text cut
+// own tokenizer (its generator, scripts/pin_decisions_truncation.py, was removed; see git history). Eight states: ASCII, common CJK, emoji and accented text cut
 // mid-character, rare ideographs that tokenize to raw bytes, a seam with multi-byte text on both sides, and exactly
 // 1024 and 1025 tokens. Each must give the reference's kept text byte for byte, and the whole bare-v1 prompt must
 // encode to the reference's token ids. Two of the cases put U+FFFD in the kept text, so the replacement is exercised,
@@ -62,7 +62,7 @@ func jevTokenizer(t *testing.T) *tokenizer.Tokenizer {
 func TestTruncateState_matchesReference(t *testing.T) {
 	raw, err := os.ReadFile("../../testdata/decisions/truncation_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden: run scripts/pin_decisions_truncation.py")
+		t.Skip("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatal(err)

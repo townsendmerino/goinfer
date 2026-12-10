@@ -17,7 +17,7 @@ import (
 // 32 tokens — matching HF here proves the all-layer sliding-window path, not
 // just the llama-equivalent forward. Reuses Gemma's M5 window machinery.
 //
-// Regenerate:  PIN_PROMPT="<long text>" .venv/bin/python scripts/pin_llama_forward.py testdata/tinymistral-248m mistral
+// The golden's generator, scripts/pin_llama_forward.py, was removed (git history).
 const (
 	mistralModelDir        = "../testdata/tinymistral-248m"
 	mistralForwardGolden   = "../testdata/mistral_forward_golden.json"
@@ -30,7 +30,7 @@ func TestMistral_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(mistralForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Mistral golden at %s — regenerate with scripts/pin_llama_forward.py", mistralForwardGolden)
+		t.Skipf("no Mistral golden at %s — its generator was removed (see git history)", mistralForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
