@@ -1,0 +1,162 @@
+diff --git a/backend/cuda/resident_cache.go b/backend/cuda/resident_cache.go
+index 13b21d69c..285d62e4a 100644
+--- a/backend/cuda/resident_cache.go
++++ b/backend/cuda/resident_cache.go
+@@ -257,6 +257,9 @@ func (r *cudaResident) waitMiss(j int) error {
+ 	return r.stream.Wait(r.evMiss[r.missEv[j]])
+ }
+ 
++// stageScalesForMeasure makes arm A of the staging measurement copy the scales through dmaStage too.
++var stageScalesForMeasure bool
++
+ // dmaExpertSlot enqueues one expert's weight+scales copy on dmaQ, stream-ordered and unsynchronized —
+ // the overlap-mode twin of appendExpertSlot.
+ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
+@@ -278,7 +281,14 @@ func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
+ 			wAt += nw
+ 			if g.s != nil {
+ 				ns := len(g.s[i].Bytes())
+-				if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
++				if stageScalesForMeasure && g.s[i].Buffer() == (Buffer{}) && r.dmaStage != nil && r.dmaStageOff+ns <= len(r.dmaStage.Slice()) {
++					off := r.dmaStageOff
++					copy(r.dmaStage.Slice()[off:off+ns], g.s[i].Bytes())
++					r.dmaStageOff += ns
++					if err := r.dmaQ.UploadAsyncAt(w.ws16.At(sAt), r.dmaStage, off, ns); err != nil {
++						return err
++					}
++				} else if err := r.dmaQ.UploadAsyncAtFrom(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
+ 					return err
+ 				}
+ 				sAt += ns
+diff --git a/backend/cuda/staging_ab_test.go b/backend/cuda/staging_ab_test.go
+new file mode 100644
+index 000000000..f2d33be02
+--- /dev/null
++++ b/backend/cuda/staging_ab_test.go
+@@ -0,0 +1,126 @@
++//go:build cuda && goinfer_testhooks
++
++package cuda
++
++import (
++	"fmt"
++	"os"
++	"slices"
++	"testing"
++)
++
++// TestStagingAB times the C' decode in three arms on one load. D uploads every missed expert from the mapping (no staging
++// buffer), S copies the weights through the page-locked buffer, A copies the weights and the scales through it. Rounds
++// alternate D S A and A S D.
++func TestStagingAB(t *testing.T) {
++	g := ink0Load(t, "cuda")
++	r, ok := g.mc.ResidentForwardForTest().(*cudaResident)
++	if !ok || !r.cacheExperts || r.ink == nil || !r.overlap || r.dmaStage == nil {
++		t.Fatalf("the load has no staged expert fill (resident %v)", ok)
++	}
++	stage := r.dmaStage
++	t.Cleanup(func() { r.dmaStage, stageScalesForMeasure = stage, false })
++	ids := g.depthPrompt(t, ink0Depth)
++	rounds := ink0EnvInt(t, "GOINFER_STAGE_ROUNDS", 10)
++	fmt.Fprintf(os.Stderr, "[stage] %s: %d slots per physical layer, top-%d of %d, staging buffer %.1f MB, prompt %d tokens, %d rounds\n",
++		g.tag, r.cacheSlots, r.topK, r.nE, float64(len(stage.Slice()))/1e6, len(ids), rounds)
++
++	// routeRecord runs before a call resets the offset, so it reads what the call before it staged.
++	staged := 0
++	r.routeRecord = func(int, []uint32) { staged += r.dmaStageOff }
++	defer func() { r.routeRecord = nil }()
++
++	type cell struct {
++		ink0DecodeCell
++		Round    int     `json:"round"`
++		StagedMB float64 `json:"staged_mb"`
++		AllMiss  uint64  `json:"misses_with_prefill"`
++	}
++	run := func(arm string, round int) cell {
++		r.dmaStage, stageScalesForMeasure = stage, arm == "A"
++		if arm == "D" {
++			r.dmaStage = nil
++		}
++		r.dmaStageOff, staged = 0, 0
++		_, m0 := r.CacheStatsForTest()
++		c := ink0Decode(t, g, r, ids, "on", false)
++		_, m1 := r.CacheStatsForTest()
++		staged += r.dmaStageOff
++		r.dmaStage, stageScalesForMeasure = stage, false
++		c.Arm = arm
++		out := cell{c, round, float64(staged) / 1e6, m1 - m0}
++		note := ""
++		if c.Void {
++			note = " VOID"
++		}
++		fmt.Fprintf(os.Stderr, "[stage] round %d arm %s%s: start %s; %.4f s = %.3f tok/s; decode hits %d misses %d (%.2f/tok); with prefill %d misses, %.1f MB staged\n",
++			round, arm, note, c.Box, c.WallS, c.TokS, c.Hits, c.Misses, float64(c.Misses)/ink0DecodeN, out.AllMiss, out.StagedMB)
++		return out
++	}
++	warm := run("S", -1)
++	cells := []cell{warm}
++	secs := map[string][]float64{}
++	valid, void := 0, 0
++	for k := 0; valid < rounds && k < 2*rounds; k++ {
++		order := []string{"D", "S", "A"}
++		if k%2 == 1 {
++			order = []string{"A", "S", "D"}
++		}
++		round := map[string]cell{}
++		bad := false
++		for _, arm := range order {
++			c := run(arm, k)
++			cells = append(cells, c)
++			round[arm] = c
++			bad = bad || c.Void
++		}
++		if bad {
++			void++
++			fmt.Fprintf(os.Stderr, "[stage] round %d VOID (load above %.1f): listed, not counted\n", k, mxVoidLoad)
++			continue
++		}
++		valid++
++		for arm, c := range round {
++			secs[arm] = append(secs[arm], c.WallS)
++		}
++	}
++
++	first := cells[1]
++	for _, c := range cells {
++		if !slices.Equal(c.Gen, warm.Gen) {
++			t.Errorf("round %d arm %s generated other tokens than the warm-up", c.Round, c.Arm)
++		}
++		if c.Round >= 0 && (c.Misses != first.Misses || c.AllMiss != first.AllMiss) {
++			t.Errorf("round %d arm %s missed %d (with prefill %d), the first measured cell %d (%d)", c.Round, c.Arm, c.Misses, c.AllMiss, first.Misses, first.AllMiss)
++		}
++		switch {
++		case c.Arm == "D" && c.StagedMB != 0:
++			t.Errorf("round %d arm D staged %.1f MB", c.Round, c.StagedMB)
++		case c.Arm != "D" && c.StagedMB == 0:
++			t.Errorf("round %d arm %s staged nothing", c.Round, c.Arm)
++		}
++	}
++
++	median := func(v []float64) float64 {
++		s := slices.Sorted(slices.Values(v))
++		n := len(s)
++		return (s[(n-1)/2] + s[n/2]) / 2
++	}
++	fmt.Fprintf(os.Stderr, "[stage] RESULT %s: %d valid rounds, %d void; median decode seconds D %.4f S %.4f A %.4f\n",
++		g.tag, valid, void, median(secs["D"]), median(secs["S"]), median(secs["A"]))
++	ratios := map[string]any{}
++	for _, p := range [][2]string{{"D", "S"}, {"D", "A"}, {"S", "A"}} {
++		var q []float64
++		faster := 0
++		for i := range secs[p[0]] {
++			q = append(q, secs[p[0]][i]/secs[p[1]][i])
++			if secs[p[0]][i] > secs[p[1]][i] {
++				faster++
++			}
++		}
++		fmt.Fprintf(os.Stderr, "[stage] RESULT %s: %s/%s median R = %.4f, %s faster in %d of %d; per round %.4f\n",
++			g.tag, p[0], p[1], median(q), p[1], faster, len(q), q)
++		ratios[p[0]+"/"+p[1]] = map[string]any{"r": median(q), "w": faster, "n": len(q), "per_round": q}
++	}
++	g.writeJSON(t, "stage-"+g.tag+".json", map[string]any{"slots": r.cacheSlots, "buffer_bytes": len(stage.Slice()), "ratios": ratios, "cells": cells})
++}
