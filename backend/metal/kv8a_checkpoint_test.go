@@ -651,7 +651,7 @@ func TestKV8ShortConv_snapshotRestoreEqualsColdAndPlantsAreRed(t *testing.T) {
 
 // TestKV8ShortConv_servedSlotsKeepTheirConversations is the served path on a short-conv model: through Generate, two conversations on
 // two KV slots, and the first one's next turn reuses its own rows and replies as a cold prefill of that turn does, with every short-conv
-// window and K/V row bit-identical. Metal offers no marked prefill, so no prefix snapshot is taken here: the reuse is the slot's own.
+// window and K/V row bit-identical. The load keeps no snapshot store, so the reuse is the slot's own.
 func TestKV8ShortConv_servedSlotsKeepTheirConversations(t *testing.T) {
 	requireMetal(t)
 	const n1, reply, message = 192, 8, 12

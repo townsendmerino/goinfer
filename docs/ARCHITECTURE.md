@@ -184,8 +184,8 @@ residents keep three kinds:
   prompt ends, before the reply (CUDA keeps one per slot where they fit; Metal keeps one). A request
   whose prompt matches the sequence only through the checkpoint restarts from it instead of from zero.
   A load whose memory plan cannot hold the copy keeps none.
-- **Host snapshots (CUDA, KV7's store, below).** A snapshot carries the state with its KV rows, for
-  Gated-DeltaNet and Mamba-2, so a snapshot restores to exactly the row it was taken at and no other.
+- **Host snapshots (CUDA and Metal, KV7's store, below).** A snapshot carries the state with its KV rows, for
+  Gated-DeltaNet, Mamba-2 and short-conv (LFM2/LFM3), so a snapshot restores to exactly the row it was taken at and no other.
   A recurrent model's prefill is cut at each snapshot point, rounded down to a 64-row block: the end
   of the prompt less its generation tail (`KVScope.Keep`), the start of its last message
   (`KVScope.MsgBoundary`) and the end of its system-and-tools preamble (`KVScope.Boundary`).
@@ -579,22 +579,22 @@ backends").
   groups by row width and retention). Preamble blocks are shared by reference and copied on write, and one
   conversation can use the whole pool, so a single request's context is bounded by the pool, not by a slot. WebGPU keeps
   fixed slots.
-- **Host memory (KV7), CUDA only.** One budget, `--kv-host-bytes` (`decoder.Options.KVHostBytes`; by default a tenth of the
+- **Host memory (KV7), CUDA and Metal.** One budget, `--kv-host-bytes` (`decoder.Options.KVHostBytes`; by default a tenth of the
   machine's RAM, at most 8 GiB; the fit guard counts it), holds two things in host memory, each only while it is held:
   - *Prefix snapshots* (`decoder.kvSnapStore`): after a cold first prefill of 2,048 ids or more, the KV rows of the
     prompt's full blocks (and, for a recurrent model, its state at each snapshot point) are copied out, keyed like the
     index (namespace, model, adapter, KV precision). A later request that starts with the same ids restores them by device
     copy and prefills only the rest. They are prefill-class rows copied before any decode step, so the reply is the cold
     one. The least recently restored snapshot goes first, and a longer prompt of a held prefix replaces the shorter.
-  - *Host demotion* (`backend/cuda/kvdemote.go`, off unless `--kv-host-bytes` names a budget, experimental): when the pool
+  - *Host demotion* (CUDA only: `backend/cuda/kvdemote.go`, off unless `--kv-host-bytes` names a budget, experimental): when the pool
     takes the blocks of an idle conversation, its rows are copied to host memory first and brought back when it returns,
     bit-identical. It is per slot, not a block-granular host pool, and it is not done for windowed KV or a recurrent model.
 - **The sequence contract.** `kvmgr.SequenceState` is the live KV state of one sequence, in a CPU session or a resident slot:
   its tokens, root, image spans, kernel classes, whether it is recurrent and where its checkpoint is (`Checkpoint`), its
   floor, how much of a prefix is still physically servable (`ReusablePrefix`) and whether a cut-back is exact (`Truncate`).
   Prefix scoring, sharing and turn rewinding run on it, so CPU and resident KV share one set of rules.
-- **Not yet.** A disk tier and a block-granular host pool (the rest of KV7), and Metal's host memory: snapshots and
-  demotion are CUDA's. The plan is in the KV architecture task doc in the maintainer's notes.
+- **Not yet.** A disk tier and a block-granular host pool (the rest of KV7), and host demotion on Metal. The plan is in
+  the KV architecture task doc in the maintainer's notes.
 
 ### Fitting to the machine
 
