@@ -195,10 +195,17 @@ func (s *stepEnc) attnRows(l int, L *residLayer) {
 			e.DispatchTG(b.bt, b.qkvRows/16*128, 128, tgb, L.qkvW, L.qkvS, b.aT, b.aScB, b.qkvB, r.uH, b.uQKV, b.uM, L.qkvBias, b.uMode[1])
 		}
 	}
-	if r.qkNorm { // Qwen3's per-head Q/K RMSNorm before RoPE, decode's qk_norm over every row, at its width
+	// decode's per-head Q/K RMSNorm (qk_norm) over every row at its width, on the side of RoPE the program puts it
+	qkNorm := func() {
 		e.Dispatch(r.pQKNormRows, B*(r.nH+g.nKV)*tgReduceAttn, tgReduceAttn, b.qkvB, L.qNorm, L.kNorm, r.uNH, g.uNKV, g.uHd, g.uNHhd, r.uEps, r.uAddOne, b.uQKV)
 	}
+	if r.qkNorm && !L.walk.Attn.QKNormPostRoPE {
+		qkNorm()
+	}
 	e.Dispatch(r.pRope2Rows, B*(r.nH*g.half+g.nKV*g.half), 64, b.qkvB, L.invf, g.uHd, b.posB, g.uQtotal, g.uKtotal, g.uHalf, L.mscale, g.uNHhd, b.qtB, b.uQKV, b.uM)
+	if r.qkNorm && L.walk.Attn.QKNormPostRoPE {
+		qkNorm()
+	}
 	// KV store and attention, each row over its OWN sequence's blocks: one pool, read from its start, and the row's table in kvTab
 	// (tabOffB). One dispatch stores every row's K/V; one runs every per-head-kernel row's attention.
 	kcPool, vcPool := r.kc[l].At(0), r.vc[l].At(0)
