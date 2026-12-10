@@ -22,7 +22,7 @@ const (
 		"machine cannot exec, and the shell still reports exit 0. Run the repo's lint, which sets GOOS for the analysis " +
 		"under the pinned binary and proves it analysed: goinfer `go run ./cmd/lint`, tack `go run ./tools/lint`."
 	msgTL1 = "TL1: never delete the timing lock (~/.goinfer-timing.lock): its holder keeps its flock on the deleted file, and the " +
-		"next run takes a new one beside it, so two timed runs share the box. Run `python3 scripts/timing_lock.py status` " +
+		"next run takes a new one beside it, so two timed runs share the box. Run `go run ./cmd/repotool timing-lock status` " +
 		"and wait for the holder."
 	msgPX1 = "PX1: claude-guard could not parse this command (an unclosed quote, $( ), backtick or heredoc script, or " +
 		"nesting too deep), so it cannot tell what would run, and it refuses rather than guess. Bash could not parse it " +
