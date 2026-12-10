@@ -535,6 +535,177 @@ func TestKV8Mamba_snapshotRestoreEqualsColdAndPlantsAreRed(t *testing.T) {
 	}
 }
 
+// kv8ShortConvFixtures are the short-conv models the snapshot gates run on: LFM2 (short-conv and full attention) and LFM3 (short-conv,
+// full and sliding-window attention, a head-wise output gate).
+var kv8ShortConvFixtures = []string{"lfm2-tiny", "../decoder/testdata/lfm3-tiny"}
+
+// kv8ShortConvLoad loads a short-conv fixture with a prefix-snapshot store and the default context: an asked-for context is bounded by
+// the fixture's own window, 64 or 128 positions, too short for a snapshot block and a suffix.
+func kv8ShortConvLoad(t *testing.T, fixture string) (*decoder.Model, *cudaResident) {
+	t.Helper()
+	m, err := decoder.Load(filepath.Join("../../testdata", fixture), decoder.Options{Backend: "cuda", Quant: "int4", KVHostBytes: 1 << 30})
+	if err != nil {
+		t.Fatalf("load %s: %v", fixture, err)
+	}
+	t.Cleanup(func() { m.Close() })
+	r, ok := m.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Fatalf("%s not CUDA-resident: %s", fixture, m.ResidentDecline())
+	}
+	if r.ctxCap < 2560 {
+		t.Fatalf("%s: a %d-position cache, under the 2,560 these gates use", fixture, r.ctxCap)
+	}
+	return m, r
+}
+
+// kv8ShortConvLive downloads every short-conv layer's live conv window, and counts them.
+func kv8ShortConvLive(t *testing.T, r *cudaResident) (bufs [][]float32, n int) {
+	t.Helper()
+	if err := r.do(func() error {
+		if e := r.stream.Sync(); e != nil {
+			return e
+		}
+		for l := range r.layers {
+			if Ly := &r.layers[l]; Ly.mixer == decoder.MixerShortConv {
+				v := make([]float32, Ly.sconv.win.Len())
+				if e := gpu.Download(Ly.sconv.win, v); e != nil {
+					return e
+				}
+				bufs, n = append(bufs, v), n+1
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return bufs, n
+}
+
+// TestKV8ShortConv_snapshotRestoreEqualsColdAndPlantsAreRed is the Mamba-2 gate above on a short-conv model: a snapshot taken between two
+// calls of the per-token prefill, restored after another prompt has taken the slot, leaves the logits, every short-conv window and the
+// attention K/V rows bit-identical to a cold prefill's. The snapshot's bytes are the store's price, and a snapshot whose conv windows were
+// zeroed, and one that holds no recurrent state, each differ.
+func TestKV8ShortConv_snapshotRestoreEqualsColdAndPlantsAreRed(t *testing.T) {
+	requireCUDADevice(t)
+	for _, fixture := range kv8ShortConvFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			const nA, mark, n2, shared = 192, 128, 200, 136
+			load := func() (*decoder.Model, *cudaResident) {
+				m, r := kv8ShortConvLoad(t, fixture)
+				if !r.KVSnapshotRecurrent() {
+					t.Fatalf("%s: snapshots do not carry the short-conv windows", fixture)
+				}
+				return m, r
+			}
+			m0, _ := load()
+			_, _, _, _, _, _, vocab := m0.Dims()
+			a := kv8aIDs(1, nA, vocab)
+			b := append(slices.Clone(a[:shared]), kv8aIDs(2, n2-shared, vocab)...)
+			other := kv8aIDs(3, 150, vocab)
+			type out struct {
+				logits  []float32
+				win, kv [][]float32
+			}
+			read := func(r *cudaResident, lg []float32) out {
+				win, n := kv8ShortConvLive(t, r)
+				if n == 0 {
+					t.Fatal("compared no short-conv window: the fixture must have short-conv layers")
+				}
+				kv := kv8aKV(t, r, n2)
+				if len(kv) == 0 {
+					t.Fatal("compared no attention K/V rows: the fixture must have attention layers")
+				}
+				return out{slices.Clone(lg), win, kv}
+			}
+			same := func(x, y out) bool {
+				return logitsDiffer(x.logits, y.logits) == 0 && kv8aSame(x.win, y.win) && kv8aSame(x.kv, y.kv)
+			}
+			cm, cr := load()
+			cold := read(cr, kv8aPrefill(t, cm, cr, b, 0))
+			for _, plant := range []string{"", "the conv windows zeroed", "no recurrent state"} {
+				m, r := load()
+				kv8aPrefill(t, m, r, a[:mark], 0)
+				snap, err := r.SnapshotKV(0, mark)
+				if err != nil {
+					t.Fatalf("SnapshotKV(0, %d): %v", mark, err)
+				}
+				s := snap.(*cudaKVSnapshot)
+				if want := r.KVSnapshotBytes(mark); s.Bytes() != want {
+					t.Fatalf("the snapshot holds %d bytes, KVSnapshotBytes(%d) prices %d", s.Bytes(), mark, want)
+				}
+				_, nsc := kv8ShortConvLive(t, r)
+				if len(s.rec) != nsc {
+					t.Fatalf("the snapshot holds %d recurrent layers, the model has %d short-conv layers", len(s.rec), nsc)
+				}
+				kv8aPrefill(t, m, r, a[mark:], mark)
+				kv8aPrefill(t, m, r, other, 0) // another conversation takes the slot
+				switch plant {
+				case "the conv windows zeroed":
+					buf := s.hostRows()
+					for _, d := range s.rec {
+						clear(buf[d.winOff : d.winOff+d.winWords])
+					}
+				case "no recurrent state":
+					s.rec = nil
+				}
+				if err := r.RestoreKV(snap, 0, mark); err != nil {
+					t.Fatalf("RestoreKV(%d): %v", mark, err)
+				}
+				got := read(r, kv8aPrefill(t, m, r, b[mark:], mark))
+				snap.Release()
+				switch ok := same(cold, got); {
+				case plant == "" && !ok:
+					t.Errorf("the restore at %d then the suffix differs from a cold prefill (logits, short-conv windows or K/V rows)", mark)
+				case plant != "" && ok:
+					t.Errorf("plant %q: a restore with %s equals a cold prefill, so the comparison cannot see it", plant, plant)
+				}
+			}
+		})
+	}
+}
+
+// TestKV8ShortConv_servedRestoreEqualsCold is the served path on a short-conv model: turn 1 leaves a snapshot at Keep, and turn 2, which
+// shares its first rows, restores it and replies as a cold prefill of turn 2 does, with every short-conv window and K/V row bit-identical.
+func TestKV8ShortConv_servedRestoreEqualsCold(t *testing.T) {
+	requireCUDADevice(t)
+	for _, fixture := range kv8ShortConvFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			m, r := kv8ShortConvLoad(t, fixture)
+			if !m.KeepsRecurrentSnapshots() {
+				t.Fatalf("%s: snapshots do not carry the short-conv windows", fixture)
+			}
+			_, _, _, _, _, _, vocab := m.Dims()
+			const nA, nB, shared = 2400, 2500, 2397 // past the host's 2,048-token floor for a snapshot (snapMinPrompt)
+			keepQ := (nA - 4) / 64 * 64
+			a := kv8aIDs(1, nA, vocab)
+			b := append(slices.Clone(a[:shared]), kv8aIDs(2, nB-shared, vocab)...)
+			if _, g := msgGen(t, m, a, decoder.KVScope{Keep: nA - 4}); g.PrefillReused != 0 {
+				t.Fatalf("turn 1 reused %d rows, want a cold prefill", g.PrefillReused)
+			}
+			got, g := msgGen(t, m, b, decoder.KVScope{Keep: nB - 4})
+			if g.PrefillReused != keepQ || g.KVSnapRestored != keepQ {
+				t.Fatalf("turn 2 reused %d rows, snapshot restored %d: want Keep's %d", g.PrefillReused, g.KVSnapRestored, keepQ)
+			}
+			warmWin, _ := kv8ShortConvLive(t, r)
+			warmKV := kv8aKV(t, r, nB)
+			cm, cr := kv8ShortConvLoad(t, fixture)
+			want, cg := msgGen(t, cm, b, decoder.KVScope{})
+			if cg.PrefillReused != 0 {
+				t.Fatalf("the cold arm reused %d rows", cg.PrefillReused)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("reply after the restore %v, cold %v", got, want)
+			}
+			if coldWin, _ := kv8ShortConvLive(t, cr); !kv8aSame(warmWin, coldWin) {
+				t.Errorf("the short-conv windows after the restore at %d differ from a cold prefill's", keepQ)
+			}
+			if !kv8aSame(warmKV, kv8aKV(t, cr, nB)) {
+				t.Errorf("the attention K/V rows after the restore at %d differ from a cold prefill's", keepQ)
+			}
+		})
+	}
+}
+
 // TestKVSnapHost_aSnapshotPinsNothing is KV8-overlap's O1 and O2 (docs/measurements/kv8-overlap-2026-11/README.md): taking a snapshot allocates no page-locked
 // host buffer (locking costs about 0.5 ms a MiB, six times the copy), it holds exactly Bytes() of host memory, and a released snapshot holds none and serves nothing.
 func TestKVSnapHost_aSnapshotPinsNothing(t *testing.T) {

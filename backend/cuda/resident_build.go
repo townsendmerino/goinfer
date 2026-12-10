@@ -836,12 +836,11 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 		L.dnWin = r.upOn(mem.LineState, make([]float32, r.recFloats[l].win))
 		L.dnState = r.upOn(mem.LineState, make([]float32, r.recFloats[l].state))
 	} else if h.mixer == decoder.MixerShortConv {
-		winElems := max((s.sconvP.convK-1)*s.sconvP.convDim, 1)
 		L.sconv = &cudaShortConv{
 			in:    r.upW(h.sconv.in),
 			out:   r.upW(h.sconv.out),
 			convW: r.up32(h.sconv.convW),
-			win:   r.upOn(mem.LineState, make([]float32, winElems)),
+			win:   r.upOn(mem.LineState, make([]float32, r.recFloats[l].win)),
 		}
 	} else if h.mixer == decoder.MixerMamba {
 		// Nemotron-H Mamba-2 block: the two int8 projections, the small tables, and the conv window and SSM state, zeroed at build and by resetState.

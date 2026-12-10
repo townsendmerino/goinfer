@@ -199,8 +199,8 @@ func (r *cudaResident) postAllocPlan(hls []hlayer, mp *memPlanRun) {
 			*v, *ok = left, read
 		}
 	}
-	derived(&in.Ckpt, &in.CkptOK, r.recurrent() && r.recurrentLiveBytes() > 0)
-	if r.recurrent() && r.recurrentLiveBytes() > 0 {
+	derived(&in.Ckpt, &in.CkptOK, r.ckptCovers() && r.recurrentLiveBytes() > 0)
+	if r.ckptCovers() && r.recurrentLiveBytes() > 0 {
 		reserve := r.ckptReserve()
 		if plant("ckpt") {
 			reserve = 0
