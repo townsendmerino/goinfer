@@ -209,27 +209,6 @@ func (r *cudaResident) initOverlap() error {
 	for j := range r.missEv {
 		r.missEv[j] = -1
 	}
-	maxExpBytes := 0
-	for i := range r.layers {
-		L := &r.layers[i]
-		if !L.isMoE {
-			continue
-		}
-		layerBytes := 0
-		for _, w := range []*cudaWQ{&L.expGU, &L.expDown} {
-			if w.giw != nil && len(w.giw.w) > 0 && w.giw.w[0].Buffer() == (Buffer{}) {
-				layerBytes += w.perExpertW*4 + w.perExpertS*2
-			}
-		}
-		if layerBytes > maxExpBytes {
-			maxExpBytes = layerBytes
-		}
-	}
-	if maxExpBytes > 0 {
-		if hb, e := gpu.NewHostBufferOn[uint8](r.dev, mem.LineScratch, r.topK*maxExpBytes); e == nil {
-			r.dmaStage = hb
-		}
-	}
 	return nil
 }
 
@@ -258,21 +237,14 @@ func (r *cudaResident) waitMiss(j int) error {
 }
 
 // dmaExpertSlot enqueues one expert's weight+scales copy on dmaQ, stream-ordered and unsynchronized —
-// the overlap-mode twin of appendExpertSlot.
+// the overlap-mode twin of appendExpertSlot. Pageable stacks upload straight from their mapping: a copy through a
+// page-locked buffer first does not make decode faster (docs/measurements/moe-expert-staging-2026-12-10/README.md).
 func (r *cudaResident) dmaExpertSlot(w *cudaWQ, e, slot int) error {
 	if g := w.giw; g != nil {
 		wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
 		for i := e * g.per; i < (e+1)*g.per; i++ {
-			src := g.w[i].Bytes()
-			nw := len(src)
-			if g.w[i].Buffer() == (Buffer{}) && r.dmaStage != nil && r.dmaStageOff+nw <= len(r.dmaStage.Slice()) {
-				off := r.dmaStageOff
-				copy(r.dmaStage.Slice()[off:off+nw], src)
-				r.dmaStageOff += nw
-				if err := r.dmaQ.UploadAsyncAt(w.W.At(wAt), r.dmaStage, off, nw); err != nil {
-					return err
-				}
-			} else if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
+			nw := len(g.w[i].Bytes())
+			if err := r.dmaQ.UploadAsyncAtFrom(w.W.At(wAt), g.w[i], 0, nw); err != nil {
 				return err
 			}
 			wAt += nw
@@ -443,8 +415,6 @@ type expertStream struct {
 	missEv      []int              // per rank: index into evMiss, or -1 for a hit
 	slotIdxHost *HostBuffer[uint8] // pinned source of the per-token slot-id upload (UploadAsync needs pinned)
 	rIdxHost    *HostBuffer[uint8] // pinned destination for async router-index D2H in overlap mode
-	dmaStage    *HostBuffer[uint8] // pinned staging buffer for pageable giw expert sources (native mmap)
-	dmaStageOff int                // bytes consumed in dmaStage during the current loadRoutedExperts call
 	cacheProf   bool               // GOINFER_MOE_CACHE_PROF: time the per-layer routing round trip
 	profStall   time.Duration
 	profHost    time.Duration
@@ -699,9 +669,6 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 	// Every admit made in THIS call is provisional until the batch lands. On any error below they are rolled back, so
 	// a failed upload cannot leave the cache asserting residency for bytes that were never copied.
 	r.pendingAdmits = r.pendingAdmits[:0]
-	// dmaStage starts over: r.stream waited on every copy the previous call staged (waitMiss) before the router this call
-	// waited for, so the device has read them all.
-	r.dmaStageOff = 0
 	for j := 0; j < r.topK; j++ {
 		e := r.hostIdx[j]
 		slot, hit := c.Admit(e)
