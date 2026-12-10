@@ -20,6 +20,9 @@ const prefillAttnWorkersMax = MaxAttnWorkers
 // record for what to look at.
 var ActivationFanoutEnabled = true
 
+// activationFanoutWorkersMax keeps the activation and row fan-out (activationFanoutWorkers) at the M1 Pro's P-core count.
+const activationFanoutWorkersMax = MaxAttnWorkers
+
 // activationFanoutThreshold gates parallelElementwise's fan-out: below 8192 elements the
 // goroutine-wake stagger costs more than a short shard's work, so the range runs serially.
 const activationFanoutThreshold = 8192
