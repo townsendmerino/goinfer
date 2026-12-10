@@ -77,7 +77,7 @@ func spanRigsVLDefect(rigs []*spanRig, d int) {
 func loadSpanRig(t *testing.T, dir string, minCos float64) *spanRig {
 	t.Helper()
 	if _, err := os.Stat(dir + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s): run scripts/pin_gemma4_vl_bidir_tiny.py / pin_gemma4_vl_bidir_scaled.py", dir)
+		t.Skipf("no fixture (%s): its generator was removed and is in git history", dir)
 	}
 	mg, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
 	if err != nil {

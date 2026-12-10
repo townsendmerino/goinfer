@@ -462,7 +462,7 @@ func skipOptions(words []string, argOpts string) []string {
 }
 
 // commands expands a command line into the segments it runs: assignments are lifted off each segment, reserved words and
-// wrappers (env, sudo, timeout, `timing_lock.py run … --`) are unwrapped, and `bash -c '…'` and `ssh host …` are parsed
+// wrappers (env, sudo, timeout, `repotool timing-lock run … --`) are unwrapped, and `bash -c '…'` and `ssh host …` are parsed
 // inside, to depth 4. An `export NAME=value` applies to the segments after it.
 func commands(s string) ([]segment, bool) {
 	return commandsDepth(s, 0, map[string]string{})
@@ -498,7 +498,7 @@ func commandsDepth(s string, depth int, exported map[string]string) ([]segment, 
 				}
 				continue
 			}
-			if strings.HasSuffix(base, "timing_lock.py") || (strings.HasPrefix(base, "python") && len(words) > 1 && strings.HasSuffix(words[1], "timing_lock.py")) {
+			if timingLockRun(base, words) {
 				if i := slices.Index(words, "--"); i >= 0 {
 					words = words[i+1:]
 					continue
@@ -541,6 +541,25 @@ func commandsDepth(s string, depth int, exported map[string]string) ([]segment, 
 		out = append(out, seg)
 	}
 	return out, true
+}
+
+// timingLockRun reports whether words start the timing-lock wrapper, whose command follows `--`: `repotool timing-lock run`,
+// as a built binary or `go run ./cmd/repotool`, or the older `[python3] timing_lock.py`.
+func timingLockRun(base string, words []string) bool {
+	if strings.HasSuffix(base, "timing_lock.py") || (strings.HasPrefix(base, "python") && len(words) > 1 && strings.HasSuffix(words[1], "timing_lock.py")) {
+		return true
+	}
+	if base == "go" && len(words) > 2 && words[1] == "run" {
+		words = words[2:]
+		i := slices.IndexFunc(words, func(w string) bool { return filepath.Base(w) == "repotool" })
+		if i < 0 {
+			return false
+		}
+		words = words[i:]
+	} else if base != "repotool" {
+		return false
+	}
+	return len(words) > 2 && words[1] == "timing-lock" && words[2] == "run"
 }
 
 func liftEnv(words []string, env map[string]string) []string {

@@ -14,10 +14,9 @@ import (
 // 270M checkpoint is ~340 MB); the test SKIPS cleanly when they're absent,
 // so a fresh checkout stays green — the same convention encoder/ uses.
 //
-// Get the checkpoint + regenerate the golden:
+// Get the checkpoint (the golden's generator, scripts/pin_gemma.py, was removed (git history)):
 //
 //	huggingface-cli download google/gemma-3-270m --local-dir testdata/gemma-3-270m
-//	.venv/bin/python scripts/pin_gemma.py
 const (
 	gemmaModelDir   = "../testdata/gemma-3-270m"
 	gemmaGoldenPath = "../testdata/gemma_golden.json"
@@ -38,7 +37,7 @@ type gemmaTensorGolden struct {
 	SumSq float64 `json:"sum_sq"`
 }
 
-// checksumF64 reproduces pin_gemma.py's reduction exactly: float64 sum and
+// checksumF64 reproduces the golden's reduction exactly: float64 sum and
 // sum-of-squares over the (already widened) f32 values.
 func checksumF64(xs []float32) (sum, sumSq float64) {
 	for _, v := range xs {
@@ -159,7 +158,7 @@ func loadGemmaGolden(t *testing.T) *gemmaGolden {
 	t.Helper()
 	b, err := os.ReadFile(gemmaGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — regenerate with scripts/pin_gemma.py", gemmaGoldenPath)
+		t.Skipf("no golden at %s — its generator was removed (see git history)", gemmaGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

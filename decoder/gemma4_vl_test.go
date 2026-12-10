@@ -11,7 +11,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// TestGemma4VL_textParity loads the tiny Gemma 4 VL checkpoint (scripts/pin_gemma4_vl_tiny.py) through goinfer's loader and
+// TestGemma4VL_textParity loads the tiny Gemma 4 VL checkpoint (its generator, scripts/pin_gemma4_vl_tiny.py, was removed (git history)) through goinfer's loader and
 // forward and asserts the TEXT-ONLY path matches the HF golden. Same P0 invariant as Gemma 3's TestGemma3VL_textParity: a VL
 // checkpoint's text decoder (vision_tower/embed_vision ignored) loads and runs exactly like a plain gemma4.
 //
@@ -23,13 +23,13 @@ func TestGemma4VL_textParity(t *testing.T) {
 	const ckpt = "../testdata/gemma4-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_gemma4_vl_tiny.py")
+		t.Skipf("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_gemma4_vl_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — its generator was removed (see git history)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
@@ -95,13 +95,13 @@ func TestGemma4VL_imageParity(t *testing.T) {
 	const ckpt = "../testdata/gemma4-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no image golden — run scripts/pin_gemma4_vl_image.py")
+		t.Skipf("no image golden — its generator was removed (see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_gemma4_vl_tiny.py")
+		t.Skipf("no checkpoint — its generator was removed (see git history)")
 	}
 	var g struct {
 		InputIDs        []int     `json:"input_ids"`

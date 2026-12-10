@@ -21,7 +21,7 @@ func TestBuildResident_glmMoE_routerNotDeclined(t *testing.T) {
 	const gguf = "../../testdata/glm-tiny.gguf"
 	m, err := decoder.Load(gguf, decoder.Options{Quant: "int8int8"})
 	if err != nil {
-		t.Skipf("no tiny GLM GGUF at %s (or load failed: %v) — run scripts/pin_glm_tiny_gguf.py", gguf, err)
+		t.Skipf("no tiny GLM GGUF at %s (or load failed: %v) — restore the committed fixture", gguf, err)
 	}
 	defer m.Close()
 	b := &metalBackend{}

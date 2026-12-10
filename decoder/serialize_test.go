@@ -288,7 +288,7 @@ func TestSerializeQwen35_roundTrip(t *testing.T) {
 func TestSerializeGemma4MoE_roundTrip(t *testing.T) {
 	const ckpt = "../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no gemma4-moe checkpoint at %s — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no gemma4-moe checkpoint at %s — build it with the gemma4_moe_forward pin script (refforward's docs/anchors.md)", ckpt)
 	}
 	m1, err := Load(ckpt, Options{Quant: "int8int8"})
 	if err != nil {

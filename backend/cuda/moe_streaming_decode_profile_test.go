@@ -148,7 +148,7 @@ func TestMoEStreamingDecodeProfile(t *testing.T) {
 // The MX harness (goinfer-notes, tasks/task-moe-expert-ideas-2026-11.md) prices four ideas for an MoE model bigger than the card
 // against this build's own decode: TestMXCostMap splits a decode token into expert transfers, expert compute and the rest, and
 // times a speculative verify of M rows; TestMXRouteTrace writes the routing trace and the trunk features the offline replay and
-// the MTP acceptance read (scripts/mx_route_replay.py, scripts/mx_mtp_accept.py). Both load the model the way serve does with
+// the MTP acceptance read (scripts/mx_route_replay.py and scripts/mx_mtp_accept.py, removed; git history). Both load the model the way serve does with
 // -moe-cache-experts, print each cell's box state as it starts, and stream progress to stderr.
 //
 //	GOINFER_HEAVY_TESTS=1 go test -count=1 -timeout 30m -tags 'cuda goinfer_testhooks' -run '^TestMXCostMap$' -v ./cuda/

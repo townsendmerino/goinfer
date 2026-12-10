@@ -501,7 +501,7 @@ func TestPrefillG32_q4kRowsShapeTable(t *testing.T) {
 // 16, against M launches of decode's gemv_q4k_g32 (the floor a verify of M rows starts from), and which shape q4kRowsShape
 // picks at each M. A timed run: hold the timing lock.
 //
-//	GOINFER_G32_SHAPE_SPEED=1 python3 scripts/timing_lock.py run --label q4k-rows-shapes -- go test -count=1 -tags 'cuda goinfer_testhooks' -run '^TestPrefillG32_q4kShapesSpeed$' -v ./backend/cuda/
+//	GOINFER_G32_SHAPE_SPEED=1 go run ./cmd/repotool timing-lock run --label q4k-rows-shapes -- go test -count=1 -tags 'cuda goinfer_testhooks' -run '^TestPrefillG32_q4kShapesSpeed$' -v ./backend/cuda/
 func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
 	if os.Getenv("GOINFER_G32_SHAPE_SPEED") == "" {
 		t.Skip("GOINFER_G32_SHAPE_SPEED is not set")
@@ -904,7 +904,7 @@ func op6cHostOK(needBytes int64) (load float64, availMB int64, ok bool) {
 // 10 pairs alternating A B / B A (5 A B B A blocks). A cell started under heavy load is void and its pair re-run in order, at most
 // 4 a P. The metric is the median per-pair A / B. Run under the exclusive timing lock.
 //
-//	GOINFER_HEAVY_TESTS=1 python3 scripts/timing_lock.py run --label op6c-gate3 -- go test -tags 'cuda goinfer_testhooks' -run TestOP6C_q4kPassSpeed -v -timeout 40m ./backend/cuda/
+//	GOINFER_HEAVY_TESTS=1 go run ./cmd/repotool timing-lock run --label op6c-gate3 -- go test -tags 'cuda goinfer_testhooks' -run TestOP6C_q4kPassSpeed -v -timeout 40m ./backend/cuda/
 func TestOP6C_q4kPassSpeed(t *testing.T) {
 	ps := []int{128, 3900}
 	m, rf, prompts, path := op6cLoad(t, ps[len(ps)-1], 1)

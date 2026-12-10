@@ -662,7 +662,7 @@ func representativeConfig(modelType string) *Config {
 			VocabSize: 128, IntermediateDim: 128, RMSNormEps: 1e-5, RoPEGlobalBase: 10000,
 		}
 	case "glm_ocr", "glm_ocr_text":
-		// Mirrors testdata/glm-ocr-tiny (scripts/pin_glm_ocr_tiny.py): head_dim 32 EXPLICIT and
+		// Mirrors testdata/glm-ocr-tiny (the glm_ocr_tiny pin script (refforward's docs/anchors.md)): head_dim 32 EXPLICIT and
 		// != hidden/heads (16), GQA, full-width pairwise rotary with the real [16,24,24] m-RoPE
 		// sections scaled to the tiny half-width ([4,6,6] over 16 frequencies). The matrix shows
 		// rope_style "interleave" only if the descriptor really sets ropeInterleave.

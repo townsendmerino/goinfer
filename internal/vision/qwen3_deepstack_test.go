@@ -111,7 +111,7 @@ func TestQwen3Deepstack_tiny(t *testing.T) {
 // TestQwen3VisionEncoder_realDeepstack is G-S10b's real half (goinfer's task-multimodal-support-2026-10.md, S10): the
 // Qwen3-VL-2B tower (AIKIT_QWEN3VL_2B, default ~/models/qwen3-vl-2b-instruct) against transformers on the four F2a
 // images, from HF's own pixel values (AIKIT_QWEN3VL_TOWER_ARTIFACTS, written by goinfer's
-// scripts/pin_qwen3vl_tower_real.py). Every stage, the embed (patch embed plus position rows, block 0's input), each
+// the removed scripts/pin_qwen3vl_tower_real.py, in git history). Every stage, the embed (patch embed plus position rows, block 0's input), each
 // block, the main merger and each DeepStack set, at worst-row cosine >= 0.9999; the first stage under it is named, and
 // a worst stage in 0.999-0.9999 is ambiguous (parked).
 func TestQwen3VisionEncoder_realDeepstack(t *testing.T) {

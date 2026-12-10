@@ -80,7 +80,7 @@ func TestMXFP4_referenceValues(t *testing.T) {
 	}
 }
 
-// mxfp4Golden is the fixture produced by scripts/extract_mxfp4_golden.py from a real gpt-oss:20b
+// mxfp4Golden is the fixture produced (by scripts/extract_mxfp4_golden.py, removed, in git history) from a real gpt-oss:20b
 // MXFP4 tensor: the raw block bytes plus the reference `gguf`-library dequant as float32 bits.
 type mxfp4Golden struct {
 	Tensor   string   `json:"tensor"`
@@ -93,12 +93,12 @@ type mxfp4Golden struct {
 // reference `gguf` library's dequant BIT-FOR-BIT on real gpt-oss:20b tensor bytes. Verifying the
 // unpack against the reference before writing the forward is what let cpubrrr's forward work on
 // the first run; this test is that check. The fixture is committed so it runs in CI (a skip for a
-// missing asset is a blocker, not a pass — regenerate with scripts/extract_mxfp4_golden.py).
+// missing asset is a blocker, not a pass — its generator is in git history).
 func TestMXFP4_bitExactGolden(t *testing.T) {
 	const path = "testdata/mxfp4_golden.json"
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Skipf("no golden at %s — regenerate: python3 scripts/extract_mxfp4_golden.py > %s", path, path)
+		t.Skipf("no golden at %s — its generator was removed (see git history)", path)
 	}
 	var g mxfp4Golden
 	if err := json.Unmarshal(raw, &g); err != nil {

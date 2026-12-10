@@ -180,7 +180,7 @@ func TestInt4_forwardParity(t *testing.T) {
 	}
 	dirs := int4FixtureDirs(t)
 	if len(dirs) == 0 {
-		t.Skip("no tiny fixtures present — regenerate with scripts/pin_*.py")
+		t.Skip("no tiny fixtures present — build them with their pin scripts (refforward's docs/anchors.md)")
 	}
 
 	if os.Getenv("GOINFER_INT4_GOLDEN_UPDATE") != "" {

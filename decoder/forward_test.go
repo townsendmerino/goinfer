@@ -17,9 +17,7 @@ import (
 // of indices within tolerance, global stats close, and — when the per-machine
 // full-logit dump is present — full-vector cosine ≥ 1 − 1e-4.
 //
-// Regenerate the oracle:
-//
-//	.venv/bin/python scripts/pin_gemma_forward.py
+// The oracle is pinned by the gemma_forward pin script (refforward's docs/anchors.md).
 const (
 	gemmaForwardGoldenPath = "../testdata/gemma_forward_golden.json"
 	gemmaForwardFullPath   = "../testdata/gemma_forward_full.json"
@@ -44,7 +42,7 @@ type forwardGolden struct {
 func TestForward_logitParity(t *testing.T) {
 	raw, err := os.ReadFile(gemmaForwardGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no forward golden at %s — regenerate with scripts/pin_gemma_forward.py", gemmaForwardGoldenPath)
+		t.Skipf("no forward golden at %s — regenerate with the gemma_forward pin script (refforward's docs/anchors.md)", gemmaForwardGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

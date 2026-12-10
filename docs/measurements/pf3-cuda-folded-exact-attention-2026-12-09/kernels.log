@@ -1,0 +1,23 @@
+=== RUN   TestPrefillSplitKV_rowsEqualAttnImgBatched
+    prefill_splitkv_img_test.go:193: 84 cases bit-identical to attn_img_batched; 28 plants (blocks withheld) all differ
+--- PASS: TestPrefillSplitKV_rowsEqualAttnImgBatched (0.52s)
+=== RUN   TestPrefillSplitKV_rowsEqualAttnBatched
+=== RUN   TestPrefillSplitKV_rowsEqualAttnBatched/kv=f32
+    prefill_splitkv_test.go:272: 252 cases bit-identical to attn_batched, and 120 folded cases
+=== RUN   TestPrefillSplitKV_rowsEqualAttnBatched/kv=f16
+    prefill_splitkv_test.go:272: 252 cases bit-identical to attn_batched, and 120 folded cases
+--- PASS: TestPrefillSplitKV_rowsEqualAttnBatched (1.49s)
+    --- PASS: TestPrefillSplitKV_rowsEqualAttnBatched/kv=f32 (0.62s)
+    --- PASS: TestPrefillSplitKV_rowsEqualAttnBatched/kv=f16 (0.70s)
+=== RUN   TestPrefillSplitKV_timeAtDepth
+[splitkv-time] kv=f32 unfolded: scores 24.217534ms softmax 495.983µs vsum 8.866216ms (sum 33.579733ms) for 64 rows at 13376 keys
+[splitkv-time] kv=f32 folded scRows=1: scores 6.385972ms vsum 2.374852ms (with softmax 9.256807ms), 0 of 262144 floats differ
+[splitkv-time] kv=f32 folded scRows=2: scores 3.559898ms vsum 2.377292ms (with softmax 6.433173ms), 0 of 262144 floats differ
+[splitkv-time] kv=f32 folded scRows=4: scores 2.822714ms vsum 2.377002ms (with softmax 5.695699ms), 0 of 262144 floats differ
+[splitkv-time] kv=f16 unfolded: scores 24.448265ms softmax 502.062µs vsum 9.515659ms (sum 34.465986ms) for 64 rows at 13376 keys
+[splitkv-time] kv=f16 folded scRows=1: scores 4.487332ms vsum 2.642983ms (with softmax 7.632377ms), 0 of 262144 floats differ
+[splitkv-time] kv=f16 folded scRows=2: scores 3.059136ms vsum 2.640453ms (with softmax 6.201651ms), 0 of 262144 floats differ
+[splitkv-time] kv=f16 folded scRows=4: scores 2.687134ms vsum 2.644284ms (with softmax 5.83348ms), 0 of 262144 floats differ
+--- PASS: TestPrefillSplitKV_timeAtDepth (0.70s)
+PASS
+rc=0

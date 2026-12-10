@@ -15,7 +15,7 @@ import (
 // digits at 3 per piece), newlines and runs of them, leading/trailing/repeated spaces, CJK, and
 // EVERY added token 59246-59281 — alone, flanked, doubled and embedded in the real chat-template
 // shape — including the ones tokenizer.json marks special=false (<think>, </think>, the tool tags,
-// <|begin_of_video|>, the box tags, <|image|>, <|video|>). The golden (scripts/pin_glm_ocr_tokenizer.py)
+// <|begin_of_video|>, the box tags, <|image|>, <|video|>). The golden (its generator, scripts/pin_glm_ocr_tokenizer.py, was removed; see git history)
 // is HF's output with add_special_tokens=False, so this pins text->ids, not a template.
 //
 // The 6.8 MB tokenizer.json is not committed: the test skips cleanly without
@@ -23,7 +23,7 @@ import (
 func TestGlmOcrTokenizer_matchesHF(t *testing.T) {
 	raw, err := os.ReadFile("testdata/glm_ocr_tokenizer_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_glm_ocr_tokenizer.py")
+		t.Skip("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatal(err)

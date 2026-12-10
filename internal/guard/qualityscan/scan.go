@@ -1,5 +1,5 @@
 // Package qualityscan holds the scans that keep a code-quality pattern from coming back once it has been fixed, and the
-// ratchets that keep one from growing. CI's lint lane runs them on every pull request, the day loop (scripts/touched.py)
+// ratchets that keep one from growing. CI's lint lane runs them on every pull request, the day loop (`go run ./cmd/repotool touched`)
 // whenever a Go file changes, and .github/workflows/quality-scans.yml nightly:
 //
 //	go test -tags quality_scan -v ./internal/guard/qualityscan/

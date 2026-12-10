@@ -1,0 +1,829 @@
+=== RUN   TestBuildScratchAccounting
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (117 MiB of scratch; 6177 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestBuildScratchAccounting/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cuda: prefill width 2048 rows (117 MiB of scratch; 6177 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting] qwen2.5-coder-0.5b-instruct-q4_k_m.gguf    device before KV   328 MiB | Plan   323 + slack    1 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV   480 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 204 MiB margin
+=== RUN   TestBuildScratchAccounting/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+cuda: prefill width 2048 rows (210 MiB of scratch; 5045 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf    device before KV   932 MiB | Plan   927 + slack    1 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1008 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 230 MiB margin
+=== RUN   TestBuildScratchAccounting/qwen2.5-7b-instruct-q4_k_m.gguf
+cuda: prefill width 2048 rows (450 MiB of scratch; 1051 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting] qwen2.5-7b-instruct-q4_k_m.gguf            device before KV  4028 MiB | Plan  4022 + slack    2 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1904 MiB) | post-KV scratch    2, first-use    0 MiB, against the 290 MiB margin
+=== RUN   TestBuildScratchAccounting/gemma-3-4b-it
+cuda: prefill width 1024 rows (208 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    build_scratch_accounting_test.go:39: [margin accounting] gemma-3-4b-it                              device before KV  2368 MiB | Plan  2364 + slack    0 -> residual    4 MiB | ctx planned 16256 final 16256 (1 slots, KV  4352 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 311 MiB margin
+=== RUN   TestBuildScratchAccounting/qwen25vl-3b-instruct
+cuda: prefill width 2048 rows (258 MiB of scratch; 3897 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting] qwen25vl-3b-instruct                       device before KV  1792 MiB | Plan  1787 + slack    1 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1296 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 239 MiB margin
+=== RUN   TestBuildScratchAccounting/gemma-4-E2B_q4_0-it.gguf
+cuda: prefill width 2048 rows (464 MiB of scratch; 4959 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting] gemma-4-E2B_q4_0-it.gguf                   device before KV  1390 MiB | Plan  1386 + slack    0 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV   636 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 339 MiB margin
+=== RUN   TestBuildScratchAccounting/Qwen3-8B-Q4_K_M.gguf
+cuda: prefill width 1024 rows (176 MiB of scratch; 211 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    build_scratch_accounting_test.go:39: [margin accounting] Qwen3-8B-Q4_K_M.gguf                       device before KV  4326 MiB | Plan  4321 + slack    1 -> residual    4 MiB | ctx planned  8512 final  8512 (1 slots, KV  2448 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 261 MiB margin
+--- PASS: TestBuildScratchAccounting (44.66s)
+    --- PASS: TestBuildScratchAccounting/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf (1.12s)
+    --- PASS: TestBuildScratchAccounting/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf (3.19s)
+    --- PASS: TestBuildScratchAccounting/qwen2.5-7b-instruct-q4_k_m.gguf (8.10s)
+    --- PASS: TestBuildScratchAccounting/gemma-3-4b-it (8.64s)
+    --- PASS: TestBuildScratchAccounting/qwen25vl-3b-instruct (5.80s)
+    --- PASS: TestBuildScratchAccounting/gemma-4-E2B_q4_0-it.gguf (6.55s)
+    --- PASS: TestBuildScratchAccounting/Qwen3-8B-Q4_K_M.gguf (9.46s)
+=== RUN   TestBuildScratchAccounting_plantedDefect
+cuda: prefill width 2048 rows (117 MiB of scratch; 6177 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (210 MiB of scratch; 5045 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (210 MiB of scratch; 4923 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf    device before KV   932 MiB | Plan   927 + slack    1 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1008 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 230 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf    device before KV  1054 MiB | Plan   927 + slack    1 -> residual  126 MiB | ctx planned 16384 final 16384 (1 slots, KV  1008 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 230 MiB margin
+cuda: prefill width 2048 rows (450 MiB of scratch; 1051 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (450 MiB of scratch; 635 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] qwen2.5-7b-instruct-q4_k_m.gguf            device before KV  4028 MiB | Plan  4022 + slack    2 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1904 MiB) | post-KV scratch    2, first-use    0 MiB, against the 290 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] qwen2.5-7b-instruct-q4_k_m.gguf            device before KV  4446 MiB | Plan  4022 + slack    2 -> residual  422 MiB | ctx planned 16384 final 16384 (1 slots, KV  1904 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 290 MiB margin
+cuda: prefill width 1024 rows (208 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+cuda: resident context 15296, trimmed from 16256 at the build, so one KV slot fits beside the weights (4470 MB free, less 311 MB reserved)
+cuda: prefill width 1024 rows (208 MiB of scratch; 215 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] gemma-3-4b-it                              device before KV  2368 MiB | Plan  2364 + slack    0 -> residual    4 MiB | ctx planned 16256 final 16256 (1 slots, KV  4352 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 311 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] gemma-3-4b-it                              device before KV  2688 MiB | Plan  2364 + slack    0 -> residual  324 MiB | ctx planned 16256 final 15296 (1 slots, KV  4080 MiB) | post-KV scratch    2, first-use    0 MiB, against the 311 MiB margin
+cuda: prefill width 2048 rows (258 MiB of scratch; 3897 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (258 MiB of scratch; 3731 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] qwen25vl-3b-instruct                       device before KV  1792 MiB | Plan  1787 + slack    1 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV  1296 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 239 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] qwen25vl-3b-instruct                       device before KV  1958 MiB | Plan  1787 + slack    1 -> residual  170 MiB | ctx planned 16384 final 16384 (1 slots, KV  1296 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 239 MiB margin
+cuda: prefill width 2048 rows (464 MiB of scratch; 4959 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (464 MiB of scratch; 4765 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] gemma-4-E2B_q4_0-it.gguf                   device before KV  1390 MiB | Plan  1386 + slack    0 -> residual    4 MiB | ctx planned 16384 final 16384 (1 slots, KV   636 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 339 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] gemma-4-E2B_q4_0-it.gguf                   device before KV  1584 MiB | Plan  1386 + slack    0 -> residual  198 MiB | ctx planned 16384 final 16384 (1 slots, KV   636 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 339 MiB margin
+cuda: prefill width 1024 rows (176 MiB of scratch; 211 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+cuda: prefill width 512 rows (88 MiB of scratch; 103 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    build_scratch_accounting_test.go:39: [margin accounting clean  ] Qwen3-8B-Q4_K_M.gguf                       device before KV  4326 MiB | Plan  4321 + slack    1 -> residual    4 MiB | ctx planned  8512 final  8512 (1 slots, KV  2448 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 261 MiB margin
+    build_scratch_accounting_test.go:39: [margin accounting planted] Qwen3-8B-Q4_K_M.gguf                       device before KV  4434 MiB | Plan  4321 + slack    1 -> residual  112 MiB | ctx planned  8512 final  8512 (1 slots, KV  2448 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 261 MiB margin
+--- PASS: TestBuildScratchAccounting_plantedDefect (81.51s)
+=== RUN   TestBuildScratchAccounting_serveShape
+cuda: prefill width 2048 rows (117 MiB of scratch; 6177 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: resident context 6208, not 16384, so the 4 requested KV slots fit (--kv-sessions); an explicit --ctx keeps a longer context with fewer slots
+cuda: KV pool: 24832 positions (388 blocks of 64) for 4 conversations; one conversation can use up to 24832 positions, and each is guaranteed 6208
+cuda: prefill width 512 rows (117 MiB of scratch; 153 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    build_scratch_accounting_test.go:39: [margin accounting serve] qwen2.5-7b-instruct-q4_k_m.gguf            device before KV  4028 MiB | Plan  4022 + slack    2 -> residual    4 MiB | ctx planned  6208 final 24832 (4 slots, KV  2804 MiB) | post-KV scratch   -0, first-use    0 MiB, against the 290 MiB margin
+--- PASS: TestBuildScratchAccounting_serveShape (9.33s)
+=== RUN   TestKSH6C_headroomQwen3
+cuda: prefill width 1024 rows (176 MiB of scratch; 209 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[H6] Qwen3-8B q4_k_m, unpinned: context 16384, KV f16 true, expert cache false (0 slots); free after the load 382.2 MiB (cuMemGetInfo); nvidia-smi used 639 → 7415 MiB over the load; a 512-row pass 88.0 MiB of scratch at 15872 keys
+[H6] Qwen3-8B q4_k_m, unpinned: a 15872-token prefill (16.173s, passes of 1024 rows, learned cap 0) and 64 decode tokens: nvidia-smi peak used 7591 MiB over 969 samples, 176 MiB above the post-load figure; the run's minimum free ≈ 206.2 MiB (cuMemGetInfo after the load less that peak rise); free at the end 382.2 MiB
+[H6C-G4] the run's minimum free 206.2 MiB against the bar 167 MiB
+--- PASS: TestKSH6C_headroomQwen3 (28.46s)
+=== RUN   TestKSH6C_postPoolBreakdown
+    ksh6c_breakdown_test.go:28: set KSH6C_MODEL
+--- SKIP: TestKSH6C_postPoolBreakdown (0.00s)
+=== RUN   TestKV3R_allocSequence
+    ksh6c_breakdown_test.go:179: set KV3R_MODEL and KV3R_OUT
+--- SKIP: TestKV3R_allocSequence (0.00s)
+=== RUN   TestKSH6C_marginPriced
+    ksh6c_margin_test.go:76: set GOINFER_HEAVY_TESTS=1 and KSH6C_MARGIN=1
+--- SKIP: TestKSH6C_marginPriced (0.00s)
+=== RUN   TestKSH6C_marginPriced7B8B
+    ksh6c_margin_test.go:76: set GOINFER_HEAVY_TESTS=1 and KSH6C_MARGIN=1
+--- SKIP: TestKSH6C_marginPriced7B8B (0.00s)
+=== RUN   TestKSH6C_marginPriced26B
+    ksh6c_margin_test.go:76: set GOINFER_HEAVY_TESTS=1 and KSH6C_MARGIN=1
+--- SKIP: TestKSH6C_marginPriced26B (0.00s)
+=== RUN   TestKSH6C_marginAtTheReturnedContext
+=== RUN   TestKSH6C_marginAtTheReturnedContext/a_genuine_pin
+=== RUN   TestKSH6C_marginAtTheReturnedContext/the_model_window_at_the_floor
+=== RUN   TestKSH6C_marginAtTheReturnedContext/the_plan,_one_slot
+=== RUN   TestKSH6C_marginAtTheReturnedContext/the_plan,_four_slots
+--- PASS: TestKSH6C_marginAtTheReturnedContext (0.00s)
+    --- PASS: TestKSH6C_marginAtTheReturnedContext/a_genuine_pin (0.00s)
+    --- PASS: TestKSH6C_marginAtTheReturnedContext/the_model_window_at_the_floor (0.00s)
+    --- PASS: TestKSH6C_marginAtTheReturnedContext/the_plan,_one_slot (0.00s)
+    --- PASS: TestKSH6C_marginAtTheReturnedContext/the_plan,_four_slots (0.00s)
+=== RUN   TestKSH6C_planSeesTheMoEPool
+    ksh6c_review_test.go:59: set KSH6C_S6=1 (it needs a fresh process: the context keeps the pool once paid)
+--- SKIP: TestKSH6C_planSeesTheMoEPool (0.00s)
+=== RUN   TestKSH6C_moeModelPaysItsPool
+    ksh6c_s5_test.go:22: set KSH6C_S5=1 (it needs a fresh process: the context keeps the pool once paid)
+--- SKIP: TestKSH6C_moeModelPaysItsPool (0.00s)
+=== RUN   TestMoEExpertsUnpinned_identityAndPricing
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestMoEExpertsUnpinned_identityAndPricing (0.13s)
+=== RUN   TestMoEExpertsUnpinned_refusesMemoryBackedOrMissingDirs
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: cuda: --moe-experts-unpinned: /dev/shm/unpinned-3297784581 is tmpfs, whose pages are memory: the packed experts would still be held in RAM) — continuing on the CPU/staged path
+--- PASS: TestMoEExpertsUnpinned_refusesMemoryBackedOrMissingDirs (0.03s)
+=== RUN   TestKV3_prefillDigest
+    kv3_digest_test.go:29: set GOINFER_HEAVY_TESTS=1 and KV3_DIGEST=1
+--- SKIP: TestKV3_prefillDigest (0.00s)
+=== RUN   TestKV3Families_forcedRouteEqualsAttnBatched
+=== RUN   TestKV3Families_forcedRouteEqualsAttnBatched/gemma4-dense-twogeom-tiny
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=false n=300         logits differing 0 of 256, KV differing 0 of 633600 (2 groups)
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=false n=1000        logits differing 0 of 256, KV differing 0 of 2112000 (2 groups)
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=false n=2600        logits differing 0 of 256, KV differing 0 of 5491200 (4 groups)
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=true n=300          logits differing 0 of 256, KV differing 0 of 633600 (2 groups)
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=true n=1000         logits differing 0 of 256, KV differing 0 of 2112000 (2 groups)
+[kv3-families] gemma4-dense-twogeom-tiny  gemm=true n=2600         logits differing 0 of 256, KV differing 0 of 5491200 (4 groups)
+=== RUN   TestKV3Families_forcedRouteEqualsAttnBatched/gemma4-dense-scaled
+cuda: prefill width 2048 rows (172 MiB of scratch; 6645 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] gemma4-dense-scaled        gemm=false n=300         logits differing 0 of 256, KV differing 0 of 4300800 (12 groups)
+[kv3-families] gemma4-dense-scaled        gemm=false n=1000        logits differing 0 of 256, KV differing 0 of 14336000 (12 groups)
+[kv3-families] gemma4-dense-scaled        gemm=false n=2600        logits differing 0 of 256, KV differing 0 of 37273600 (24 groups)
+[kv3-families] gemma4-dense-scaled        gemm=true n=300          logits differing 0 of 256, KV differing 0 of 4300800 (12 groups)
+[kv3-families] gemma4-dense-scaled        gemm=true n=1000         logits differing 0 of 256, KV differing 0 of 14336000 (12 groups)
+[kv3-families] gemma4-dense-scaled        gemm=true n=2600         logits differing 0 of 256, KV differing 0 of 37273600 (24 groups)
+=== RUN   TestKV3Families_forcedRouteEqualsAttnBatched/qwen35-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] qwen35-tiny                gemm=false n=300         logits differing 0 of 256, KV differing 0 of 19200 (1 groups)
+[kv3-families] qwen35-tiny                gemm=false n=1000        logits differing 0 of 256, KV differing 0 of 64000 (1 groups)
+[kv3-families] qwen35-tiny                gemm=false n=2600        logits differing 0 of 256, KV differing 0 of 166400 (2 groups)
+[kv3-families] qwen35-tiny                gemm=true n=300          logits differing 0 of 256, KV differing 0 of 19200 (1 groups)
+[kv3-families] qwen35-tiny                gemm=true n=1000         logits differing 0 of 256, KV differing 0 of 64000 (1 groups)
+[kv3-families] qwen35-tiny                gemm=true n=2600         logits differing 0 of 256, KV differing 0 of 166400 (2 groups)
+--- PASS: TestKV3Families_forcedRouteEqualsAttnBatched (5.08s)
+    --- PASS: TestKV3Families_forcedRouteEqualsAttnBatched/gemma4-dense-twogeom-tiny (0.49s)
+    --- PASS: TestKV3Families_forcedRouteEqualsAttnBatched/gemma4-dense-scaled (2.50s)
+    --- PASS: TestKV3Families_forcedRouteEqualsAttnBatched/qwen35-tiny (2.09s)
+=== RUN   TestKV3Families_pastBoundBatchedEqualsPerToken
+=== RUN   TestKV3Families_pastBoundBatchedEqualsPerToken/gemma4-dense-twogeom-tiny
+cuda: prefill width 2048 rows (126 MiB of scratch; 6873 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] past the bound gemma4-dense-twogeom-tiny  logits differing 0 of 256 (worst 0), KV differing 0 of 26188800; batched 0.38 s (25 groups), per-token 5.69 s
+=== RUN   TestKV3Families_pastBoundBatchedEqualsPerToken/qwen35-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] past the bound qwen35-tiny                logits differing 0 of 256 (worst 0), KV differing 0 of 793600; batched 1.68 s (25 groups), per-token 4.04 s
+--- PASS: TestKV3Families_pastBoundBatchedEqualsPerToken (14.97s)
+    --- PASS: TestKV3Families_pastBoundBatchedEqualsPerToken/gemma4-dense-twogeom-tiny (7.80s)
+    --- PASS: TestKV3Families_pastBoundBatchedEqualsPerToken/qwen35-tiny (7.17s)
+=== RUN   TestKV3Families_imageBlockForcedRouteEqualsAttnImgBatched
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[kv3-families] image block forced route: logits differing 0 of 262, KV differing 0 of 44800 (2 groups)
+--- PASS: TestKV3Families_imageBlockForcedRouteEqualsAttnImgBatched (0.04s)
+=== RUN   TestKV3Families_imageBlockPastTheBound
+cuda: prefill width 2048 rows (69 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestKV3Families_imageBlockPastTheBound (0.17s)
+=== RUN   TestKV3_shmemGuardEquivalence
+--- PASS: TestKV3_shmemGuardEquivalence (0.00s)
+=== RUN   TestKV3_batchedPrefillPastTheSpanBound_tiny
+=== RUN   TestKV3_batchedPrefillPastTheSpanBound_tiny/f32
+cuda: prefill width 2048 rows (24 MiB of scratch; 6909 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:183: KV precision f32
+[kv3] tiny f32 n=12400 seed=0      cosine 0.999861 argmax equal true (reference margin 0.1151, near tie false), fused attention launches 14
+[kv3] tiny f32 n=12400 seed=0      control (last 8 tokens replaced) cosine 0.823451: the comparison sees it
+[kv3] tiny f32 n=12400 seed=1      cosine 0.999872 argmax equal true (reference margin 0.1346, near tie false), fused attention launches 14
+[kv3] tiny f32 n=12400 seed=1      control (last 8 tokens replaced) cosine 0.807009: the comparison sees it
+[kv3] tiny f32 n=12400 seed=2      cosine 0.999898 argmax equal true (reference margin 0.1159, near tie false), fused attention launches 14
+[kv3] tiny f32 n=12400 seed=2      control (last 8 tokens replaced) cosine 0.767123: the comparison sees it
+[kv3] tiny f32 n=14000 seed=0      cosine 0.999903 argmax equal true (reference margin 0.2392, near tie false), fused attention launches 14
+[kv3] tiny f32 n=14000 seed=0      control (last 8 tokens replaced) cosine 0.810080: the comparison sees it
+[kv3] tiny f32 n=14000 seed=1      cosine 0.999906 argmax equal true (reference margin 0.4077, near tie false), fused attention launches 14
+[kv3] tiny f32 n=14000 seed=1      control (last 8 tokens replaced) cosine 0.810191: the comparison sees it
+[kv3] tiny f32 n=14000 seed=2      cosine 0.999877 argmax equal true (reference margin 0.3411, near tie false), fused attention launches 14
+[kv3] tiny f32 n=14000 seed=2      control (last 8 tokens replaced) cosine 0.724037: the comparison sees it
+[kv3] tiny f32 n=16384 seed=0      cosine 0.999917 argmax equal true (reference margin 0.1554, near tie false), fused attention launches 16
+[kv3] tiny f32 n=16384 seed=0      control (last 8 tokens replaced) cosine 0.810550: the comparison sees it
+[kv3] tiny f32 n=16384 seed=1      cosine 0.999916 argmax equal true (reference margin 0.1743, near tie false), fused attention launches 16
+[kv3] tiny f32 n=16384 seed=1      control (last 8 tokens replaced) cosine 0.782905: the comparison sees it
+[kv3] tiny f32 n=16384 seed=2      cosine 0.999894 argmax equal true (reference margin 0.1322, near tie false), fused attention launches 16
+[kv3] tiny f32 n=16384 seed=2      control (last 8 tokens replaced) cosine 0.759240: the comparison sees it
+=== RUN   TestKV3_batchedPrefillPastTheSpanBound_tiny/f16
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:183: KV precision f16
+[kv3] tiny f16 n=12400 seed=0      cosine 0.999911 argmax equal true (reference margin 0.1353, near tie false), fused attention launches 14
+[kv3] tiny f16 n=12400 seed=0      control (last 8 tokens replaced) cosine 0.822103: the comparison sees it
+[kv3] tiny f16 n=12400 seed=1      cosine 0.999911 argmax equal true (reference margin 0.1234, near tie false), fused attention launches 14
+[kv3] tiny f16 n=12400 seed=1      control (last 8 tokens replaced) cosine 0.805493: the comparison sees it
+[kv3] tiny f16 n=12400 seed=2      cosine 0.999911 argmax equal true (reference margin 0.1115, near tie false), fused attention launches 14
+[kv3] tiny f16 n=12400 seed=2      control (last 8 tokens replaced) cosine 0.767733: the comparison sees it
+[kv3] tiny f16 n=14000 seed=0      cosine 0.999888 argmax equal true (reference margin 0.2416, near tie false), fused attention launches 14
+[kv3] tiny f16 n=14000 seed=0      control (last 8 tokens replaced) cosine 0.809480: the comparison sees it
+[kv3] tiny f16 n=14000 seed=1      cosine 0.999904 argmax equal true (reference margin 0.4105, near tie false), fused attention launches 14
+[kv3] tiny f16 n=14000 seed=1      control (last 8 tokens replaced) cosine 0.809644: the comparison sees it
+[kv3] tiny f16 n=14000 seed=2      cosine 0.999891 argmax equal true (reference margin 0.3438, near tie false), fused attention launches 14
+[kv3] tiny f16 n=14000 seed=2      control (last 8 tokens replaced) cosine 0.723619: the comparison sees it
+[kv3] tiny f16 n=16384 seed=0      cosine 0.999927 argmax equal true (reference margin 0.1508, near tie false), fused attention launches 16
+[kv3] tiny f16 n=16384 seed=0      control (last 8 tokens replaced) cosine 0.810331: the comparison sees it
+[kv3] tiny f16 n=16384 seed=1      cosine 0.999961 argmax equal true (reference margin 0.1674, near tie false), fused attention launches 16
+[kv3] tiny f16 n=16384 seed=1      control (last 8 tokens replaced) cosine 0.782679: the comparison sees it
+[kv3] tiny f16 n=16384 seed=2      cosine 0.999954 argmax equal true (reference margin 0.1191, near tie false), fused attention launches 16
+[kv3] tiny f16 n=16384 seed=2      control (last 8 tokens replaced) cosine 0.760013: the comparison sees it
+--- PASS: TestKV3_batchedPrefillPastTheSpanBound_tiny (131.57s)
+    --- PASS: TestKV3_batchedPrefillPastTheSpanBound_tiny/f32 (66.02s)
+    --- PASS: TestKV3_batchedPrefillPastTheSpanBound_tiny/f16 (65.55s)
+=== RUN   TestKV3_batchedPrefillPastTheSpanBound_real1p5B
+=== RUN   TestKV3_batchedPrefillPastTheSpanBound_real1p5B/f16
+cuda: prefill width 2048 rows (210 MiB of scratch; 5381 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:219: KV precision f16
+[kv3] per-token reference: 5331 of 12500 rows
+[kv3] per-token reference: 8459 of 12500 rows
+[kv3] per-token reference: 10912 of 12500 rows
+[kv3] 1.5B f16 n=12500 window=0    cosine 0.997410 argmax equal true (reference margin 1.0646, near tie false), fused attention launches 196
+[kv3] 1.5B f16 n=12500 window=0    control (last 8 tokens replaced) cosine 0.720440: the comparison sees it
+--- PASS: TestKV3_batchedPrefillPastTheSpanBound_real1p5B (121.82s)
+    --- PASS: TestKV3_batchedPrefillPastTheSpanBound_real1p5B/f16 (121.82s)
+=== RUN   TestKV3_prefillScratchBytes_matchesThePass
+cuda: prefill width 2048 rows (24 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:237: KV precision f16
+[kv3] tiny M=16: scratch 192768 B (0.2 MiB) = the pass's allocations
+[kv3] tiny M=300: scratch 3614400 B (3.4 MiB) = the pass's allocations
+[kv3] tiny M=512: scratch 6168576 B (5.9 MiB) = the pass's allocations
+--- PASS: TestKV3_prefillScratchBytes_matchesThePass (0.10s)
+=== RUN   TestKV3_residentReportsItsChunks
+cuda: prefill width 2048 rows (24 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:257: KV precision f16
+--- PASS: TestKV3_residentReportsItsChunks (0.03s)
+=== RUN   TestKV3_admissionPricesTheChunk
+cuda: prefill width 2048 rows (210 MiB of scratch; 5381 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_longprefill_test.go:294: KV precision f16
+    kv3_longprefill_test.go:299: whole-prompt price 1.65 GB, per-chunk price 0.325 GB (device scratch for 2048 rows plus the suffix's host embeddings)
+--- PASS: TestKV3_admissionPricesTheChunk (3.15s)
+=== RUN   TestKV3_chunkerKeepsPassStartsOnTheGrid
+--- PASS: TestKV3_chunkerKeepsPassStartsOnTheGrid (0.01s)
+=== RUN   TestKV3_gluQuantWritesInPlace
+cuda: prefill width 2048 rows (9 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 128 rows
+    kv3_longprefill_test.go:952: KV precision f16
+    kv3_longprefill_test.go:976: M=16: PrefillScratchBytes 38144 B, the pass allocated 42496 B
+    kv3_longprefill_test.go:976: M=100: PrefillScratchBytes 238400 B, the pass allocated 400000 B
+--- FAIL: TestKV3_gluQuantWritesInPlace (0.04s)
+=== RUN   TestKV3Tiled_forcedRouteEqualsAttnBatched_tiny
+cuda: prefill width 2048 rows (24 MiB of scratch; 6957 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:48: KV precision f32
+[kv3-tiled] forced route kv=f32 gemm=false n=300    logits differing 0 of 256, KV differing 0 of 307200 (2 row-batched groups)
+[kv3-tiled] forced route kv=f32 gemm=false n=1000   logits differing 0 of 256, KV differing 0 of 1024000 (2 row-batched groups)
+[kv3-tiled] forced route kv=f32 gemm=false n=3900   logits differing 0 of 256, KV differing 0 of 3993600 (6 row-batched groups)
+[kv3-tiled] forced route kv=f32 gemm=true n=300     logits differing 0 of 256, KV differing 0 of 307200 (2 row-batched groups)
+[kv3-tiled] forced route kv=f32 gemm=true n=1000    logits differing 0 of 256, KV differing 0 of 1024000 (2 row-batched groups)
+[kv3-tiled] forced route kv=f32 gemm=true n=3900    logits differing 0 of 256, KV differing 0 of 3993600 (6 row-batched groups)
+cuda: prefill width 2048 rows (88 MiB of scratch; 6937 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:48: KV precision f16
+[kv3-tiled] forced route kv=f16 gemm=false n=300    logits differing 0 of 256, KV differing 0 of 307200 (2 row-batched groups)
+[kv3-tiled] forced route kv=f16 gemm=false n=1000   logits differing 0 of 256, KV differing 0 of 1024000 (2 row-batched groups)
+[kv3-tiled] forced route kv=f16 gemm=false n=3900   logits differing 0 of 256, KV differing 0 of 3993600 (6 row-batched groups)
+[kv3-tiled] forced route kv=f16 gemm=true n=300     logits differing 0 of 256, KV differing 0 of 307200 (2 row-batched groups)
+[kv3-tiled] forced route kv=f16 gemm=true n=1000    logits differing 0 of 256, KV differing 0 of 1024000 (2 row-batched groups)
+[kv3-tiled] forced route kv=f16 gemm=true n=3900    logits differing 0 of 256, KV differing 0 of 3993600 (6 row-batched groups)
+--- PASS: TestKV3Tiled_forcedRouteEqualsAttnBatched_tiny (0.90s)
+=== RUN   TestKV3Tiled_batchedEqualsPerToken_tiny
+cuda: prefill width 2048 rows (24 MiB of scratch; 6909 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:95: KV precision f32
+[kv3-tiled] past the bound kv=f32 n=12400   logits differing 0 of 256 (worst 0), KV differing 0 of 12697600; batched 0.30 s (50 groups), per-token 5.57 s
+[kv3-tiled] past the bound kv=f32 n=16384   logits differing 0 of 256 (worst 0), KV differing 0 of 16777216; batched 0.49 s (80 groups), per-token 9.07 s
+cuda: prefill width 2048 rows (24 MiB of scratch; 6865 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:95: KV precision f16
+[kv3-tiled] past the bound kv=f16 n=12400   logits differing 0 of 256 (worst 0), KV differing 0 of 12697600; batched 0.29 s (50 groups), per-token 5.46 s
+[kv3-tiled] past the bound kv=f16 n=16384   logits differing 0 of 256 (worst 0), KV differing 0 of 16777216; batched 0.47 s (80 groups), per-token 8.95 s
+--- PASS: TestKV3Tiled_batchedEqualsPerToken_tiny (31.12s)
+=== RUN   TestKV3Tiled_pastBoundPromptRunsExact_tiny
+cuda: prefill width 2048 rows (24 MiB of scratch; 6925 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:147: KV precision f32
+[kv3-tiled] past the bound, GEMM lever on: 50 row-batched groups, 0 tensor-core launches; logits differing 0 of 256, KV differing 0 of 12697600
+--- PASS: TestKV3Tiled_pastBoundPromptRunsExact_tiny (0.73s)
+=== RUN   TestKV3Tiled_withoutTheRowKernelsTheExactPassDeclines
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:183: KV precision f16
+--- PASS: TestKV3Tiled_withoutTheRowKernelsTheExactPassDeclines (1.01s)
+=== RUN   TestKV3Tiled_spanScratchMatchesThePass
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv3_tiled_test.go:208: KV precision f16
+[kv3-tiled] scratch levers=true start=0 M=8: 96384 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=0 M=16: 192768 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=0 M=300: 3614400 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=0 M=512: 6168576 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=12300 M=8: 96384 B + span 1575552 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=12300 M=16: 192768 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=12300 M=300: 3614400 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=true start=12300 M=512: 6168576 B + span 0 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=0 M=8: 96384 B + span 1152 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=0 M=16: 192768 B + span 4352 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=0 M=300: 3614400 B + span 1444800 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=0 M=512: 6168576 B + span 4202496 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=12300 M=8: 96384 B + span 1575552 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=12300 M=16: 192768 B + span 4194560 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=12300 M=300: 3614400 B + span 60822208 B = the pass's allocations
+[kv3-tiled] scratch levers=false start=12300 M=512: 6168576 B + span 67114096 B = the pass's allocations
+--- PASS: TestKV3Tiled_spanScratchMatchesThePass (0.11s)
+=== RUN   TestKV3Tiled_forcedRouteOnGemma3
+    kv3_tiled_test.go:256: set KV3_TILED_SPEED=1
+--- SKIP: TestKV3Tiled_forcedRouteOnGemma3 (0.00s)
+=== RUN   TestKV3Tiled_batchedEqualsPerToken_real
+    kv3_tiled_test.go:307: set KV3_TILED_REAL=1
+--- SKIP: TestKV3Tiled_batchedEqualsPerToken_real (0.00s)
+=== RUN   TestKV4_oneConversationUsesThePool
+cuda: KV pool: 65536 positions (1024 blocks of 64) for 4 conversations; one conversation can use up to 65536 positions, and each is guaranteed 16384
+cuda: prefill width 2048 rows (24 MiB of scratch; 6715 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_capacity_test.go:53: share 16384 positions, pool 65536, one conversation's cap 65536
+    kv4_capacity_test.go:68: reached 65536 positions (100.0% of the pool), budget 2048 clamped true
+--- PASS: TestKV4_oneConversationUsesThePool (8.39s)
+=== RUN   TestKV4_pressureFollowsD5
+cuda: KV pool: 65536 positions (1024 blocks of 64) for 4 conversations; one conversation can use up to 65536 positions, and each is guaranteed 16384
+cuda: prefill width 2048 rows (24 MiB of scratch; 6715 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: KV pool: released slot 1's 240 blocks (idle, the least recently used) for slot 0, which is past its share of 256
+cuda: KV pool: released slot 2's 240 blocks (idle, the least recently used) for slot 1, which is past its share of 256
+cuda: KV pool: released slot 1's 240 blocks (idle, the least recently used) for slot 0, which is past its share of 256
+cuda: KV pool: stopped slot 0, 520 blocks past its share of 256, for slot 2 within its share
+cuda: KV pool: 65536 positions (1024 blocks of 64) for 4 conversations; one conversation can use up to 65536 positions, and each is guaranteed 16384
+cuda: prefill width 2048 rows (24 MiB of scratch; 6447 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_capacity_test.go:158: share 16384 positions; the borrower held 776 blocks when the conversation within its share arrived
+--- PASS: TestKV4_pressureFollowsD5 (1.09s)
+=== RUN   TestKV4_batchedStepEvictsTheLeastRecentlyWrittenIdleSlot
+cuda: KV pool: 65536 positions (1024 blocks of 64) for 4 conversations; one conversation can use up to 65536 positions, and each is guaranteed 16384
+cuda: prefill width 2048 rows (24 MiB of scratch; 6715 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: KV pool: released slot 0's 240 blocks (idle, the least recently used) for slot 1, which is past its share of 256
+--- PASS: TestKV4_batchedStepEvictsTheLeastRecentlyWrittenIdleSlot (0.39s)
+=== RUN   TestKV4_scrambledTables
+=== RUN   TestKV4_scrambledTables/llama-tiny/kv=f32
+cuda: prefill width 2048 rows (69 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-tiny/kv=f16
+cuda: prefill width 2048 rows (69 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6969 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny/kv=f32
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6897 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny/kv=f16
+cuda: prefill width 2048 rows (24 MiB of scratch; 6957 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6957 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6929 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/mistral-tiny-window/kv=f32
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/mistral-tiny-window/kv=f16
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma3-vl-tiny/kv=f32
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma3-vl-tiny/kv=f16
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 40 positions (window 16 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/cohere2-tiny/kv=f32
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/cohere2-tiny/kv=f16
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma2-tiny/kv=f32
+cuda: windowed KV: sliding-window layers hold 28 positions (window 4 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 28 positions (window 4 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma2-tiny/kv=f16
+cuda: windowed KV: sliding-window layers hold 28 positions (window 4 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 28 positions (window 4 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 28 positions (window 4 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed true, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/cohere-tiny/kv=f32
+cuda: prefill width 2048 rows (69 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/cohere-tiny/kv=f16
+cuda: prefill width 2048 rows (69 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6969 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen25vl-tiny/kv=f32
+cuda: prefill width 2048 rows (69 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6965 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen25vl-tiny/kv=f16
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen3moe-tiny/kv=f32
+cuda: prefill width 2048 rows (68 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6969 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen3moe-tiny/kv=f16
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/deepseek-tiny/kv=f32
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/deepseek-tiny/kv=f16
+cuda: prefill width 2048 rows (69 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen35-tiny/kv=f32
+cuda: recurrent checkpoint: 0.0 MiB on the device (12 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (12 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6973 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen35-tiny/kv=f16
+cuda: recurrent checkpoint: 0.0 MiB on the device (12 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (12 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (12 buffers, KV8a)
+cuda: prefill width 2048 rows (72 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma4-moe-kv-tiny32/kv=f32
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: prefill width 2048 rows (110 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: prefill width 2048 rows (110 MiB of scratch; 6901 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/gemma4-moe-kv-tiny32/kv=f16
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: prefill width 2048 rows (110 MiB of scratch; 6961 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: prefill width 2048 rows (110 MiB of scratch; 6961 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: prefill width 2048 rows (110 MiB of scratch; 6937 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny+flash/kv=f32
+cuda: prefill width 2048 rows (24 MiB of scratch; 6933 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6881 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 162, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny+flash/kv=f16
+cuda: prefill width 2048 rows (24 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6913 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 162, split-KV 0
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny+splitkv/kv=f32
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6897 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 160
+=== RUN   TestKV4_scrambledTables/llama-attnfa-tiny+splitkv/kv=f16
+cuda: prefill width 2048 rows (24 MiB of scratch; 6957 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6957 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (24 MiB of scratch; 6929 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 93 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 160
+=== RUN   TestKV4_scrambledTables/mixtral-tiny/kv=f32
+cuda: prefill width 2048 rows (5 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 6915 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/mixtral-tiny/kv=f16
+cuda: prefill width 2048 rows (5 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen3moe-tiny+experts/kv=f32
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6975 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 78 steps, 1 slots, windowed false, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/qwen3moe-tiny+experts/kv=f16
+cuda: prefill width 2048 rows (68 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6977 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:203: 78 steps, 1 slots, windowed false, f16 true; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/flint-tiny/kv=f32
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed true, f16 false; flash-decode launches 0, split-KV 0
+=== RUN   TestKV4_scrambledTables/flint-tiny/kv=f16
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+cuda: windowed KV: sliding-window layers hold 32 positions (window 8 + 24 slack; a follow-up may diverge 16 before the newest and reuse its prefix) instead of the context's 4096
+    kv4_identity_test.go:203: 87 steps, 2 slots, windowed true, f16 true; flash-decode launches 0, split-KV 0
+--- PASS: TestKV4_scrambledTables (7.14s)
+    --- PASS: TestKV4_scrambledTables/llama-tiny/kv=f32 (0.10s)
+    --- PASS: TestKV4_scrambledTables/llama-tiny/kv=f16 (0.12s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny/kv=f32 (0.11s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny/kv=f16 (0.13s)
+    --- PASS: TestKV4_scrambledTables/mistral-tiny-window/kv=f32 (0.11s)
+    --- PASS: TestKV4_scrambledTables/mistral-tiny-window/kv=f16 (0.13s)
+    --- PASS: TestKV4_scrambledTables/gemma3-vl-tiny/kv=f32 (0.11s)
+    --- PASS: TestKV4_scrambledTables/gemma3-vl-tiny/kv=f16 (0.13s)
+    --- PASS: TestKV4_scrambledTables/cohere2-tiny/kv=f32 (0.13s)
+    --- PASS: TestKV4_scrambledTables/cohere2-tiny/kv=f16 (0.15s)
+    --- PASS: TestKV4_scrambledTables/gemma2-tiny/kv=f32 (0.14s)
+    --- PASS: TestKV4_scrambledTables/gemma2-tiny/kv=f16 (0.17s)
+    --- PASS: TestKV4_scrambledTables/cohere-tiny/kv=f32 (0.10s)
+    --- PASS: TestKV4_scrambledTables/cohere-tiny/kv=f16 (0.13s)
+    --- PASS: TestKV4_scrambledTables/qwen25vl-tiny/kv=f32 (0.08s)
+    --- PASS: TestKV4_scrambledTables/qwen25vl-tiny/kv=f16 (0.10s)
+    --- PASS: TestKV4_scrambledTables/qwen3moe-tiny/kv=f32 (0.27s)
+    --- PASS: TestKV4_scrambledTables/qwen3moe-tiny/kv=f16 (0.28s)
+    --- PASS: TestKV4_scrambledTables/deepseek-tiny/kv=f32 (0.58s)
+    --- PASS: TestKV4_scrambledTables/deepseek-tiny/kv=f16 (0.59s)
+    --- PASS: TestKV4_scrambledTables/qwen35-tiny/kv=f32 (0.35s)
+    --- PASS: TestKV4_scrambledTables/qwen35-tiny/kv=f16 (0.38s)
+    --- PASS: TestKV4_scrambledTables/gemma4-moe-kv-tiny32/kv=f32 (0.29s)
+    --- PASS: TestKV4_scrambledTables/gemma4-moe-kv-tiny32/kv=f16 (0.31s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny+flash/kv=f32 (0.14s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny+flash/kv=f16 (0.18s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny+splitkv/kv=f32 (0.10s)
+    --- PASS: TestKV4_scrambledTables/llama-attnfa-tiny+splitkv/kv=f16 (0.13s)
+    --- PASS: TestKV4_scrambledTables/mixtral-tiny/kv=f32 (0.25s)
+    --- PASS: TestKV4_scrambledTables/mixtral-tiny/kv=f16 (0.28s)
+    --- PASS: TestKV4_scrambledTables/qwen3moe-tiny+experts/kv=f32 (0.12s)
+    --- PASS: TestKV4_scrambledTables/qwen3moe-tiny+experts/kv=f16 (0.15s)
+    --- PASS: TestKV4_scrambledTables/flint-tiny/kv=f32 (0.37s)
+    --- PASS: TestKV4_scrambledTables/flint-tiny/kv=f16 (0.40s)
+=== RUN   TestKV4_scrambledTablesCanFail
+cuda: prefill width 2048 rows (69 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6949 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    kv4_identity_test.go:234: the planted defect shows at step 0 (prompt)
+--- PASS: TestKV4_scrambledTablesCanFail (0.10s)
+=== RUN   TestKV4_windowedFlashAndSplitKV
+=== RUN   TestKV4_windowedFlashAndSplitKV/f32/flash
+cuda: prefill width 2048 rows (24 MiB of scratch; 6901 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: windowed KV: sliding-window layers hold 4608 positions (window 4096 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 16384
+cuda: windowed KV: 576 more positions from free VRAM (2 MB of 7038 MB free); a follow-up may now diverge 1024 before the newest
+    kv4_identity_test.go:362: base 3881, 60 blocks behind it released; f16 false
+=== RUN   TestKV4_windowedFlashAndSplitKV/f32/splitkv
+cuda: prefill width 2048 rows (24 MiB of scratch; 6909 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: windowed KV: sliding-window layers hold 4608 positions (window 4096 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 16384
+cuda: windowed KV: 576 more positions from free VRAM (2 MB of 7054 MB free); a follow-up may now diverge 1024 before the newest
+    kv4_identity_test.go:362: base 3881, 60 blocks behind it released; f16 false
+=== RUN   TestKV4_windowedFlashAndSplitKV/f16/flash
+cuda: prefill width 2048 rows (24 MiB of scratch; 6933 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: windowed KV: sliding-window layers hold 4608 positions (window 4096 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 16384
+cuda: windowed KV: 576 more positions from free VRAM (1 MB of 7078 MB free); a follow-up may now diverge 1024 before the newest
+    kv4_identity_test.go:362: base 3881, 60 blocks behind it released; f16 true
+=== RUN   TestKV4_windowedFlashAndSplitKV/f16/splitkv
+cuda: prefill width 2048 rows (24 MiB of scratch; 6941 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: windowed KV: sliding-window layers hold 4608 positions (window 4096 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 16384
+cuda: windowed KV: 576 more positions from free VRAM (1 MB of 7094 MB free); a follow-up may now diverge 1024 before the newest
+    kv4_identity_test.go:362: base 3881, 60 blocks behind it released; f16 true
+--- PASS: TestKV4_windowedFlashAndSplitKV (1.29s)
+    --- PASS: TestKV4_windowedFlashAndSplitKV/f32/flash (0.33s)
+    --- PASS: TestKV4_windowedFlashAndSplitKV/f32/splitkv (0.32s)
+    --- PASS: TestKV4_windowedFlashAndSplitKV/f16/flash (0.32s)
+    --- PASS: TestKV4_windowedFlashAndSplitKV/f16/splitkv (0.32s)
+=== RUN   TestKV4_sharedPreambleStoredOnce
+=== RUN   TestKV4_sharedPreambleStoredOnce/f32
+cuda: prefill width 2048 rows (24 MiB of scratch; 6653 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: kv copy: slot 0 -> 1 shares rows [0, 16384), 256 blocks; 258 of 1280 full-pool blocks in use
+cuda: kv copy: slot 0 -> 2 shares rows [0, 16384), 256 blocks; 260 of 1280 full-pool blocks in use
+cuda: kv copy: slot 0 -> 3 shares rows [0, 16384), 256 blocks; 262 of 1280 full-pool blocks in use
+    kv4_share_test.go:120: full pool: 264 blocks in use after 4 conversations sharing a 16384-token preamble (limit 268; 1032 if each stored its own)
+cuda: prefill width 2048 rows (24 MiB of scratch; 6561 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestKV4_sharedPreambleStoredOnce/i8
+cuda: prefill width 2048 rows (24 MiB of scratch; 6889 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: kv copy: slot 0 -> 1 shares rows [0, 16384), 256 blocks; 258 of 1280 full-pool blocks in use
+cuda: kv copy: slot 0 -> 2 shares rows [0, 16384), 256 blocks; 260 of 1280 full-pool blocks in use
+cuda: kv copy: slot 0 -> 3 shares rows [0, 16384), 256 blocks; 262 of 1280 full-pool blocks in use
+    kv4_share_test.go:120: full pool: 264 blocks in use after 4 conversations sharing a 16384-token preamble (limit 268; 1032 if each stored its own)
+cuda: prefill width 2048 rows (24 MiB of scratch; 6861 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestKV4_sharedPreambleStoredOnce (1.63s)
+    --- PASS: TestKV4_sharedPreambleStoredOnce/f32 (0.78s)
+    --- PASS: TestKV4_sharedPreambleStoredOnce/i8 (0.85s)
+=== RUN   TestKSH6C_chargedKVArithmetic
+--- PASS: TestKSH6C_chargedKVArithmetic (0.00s)
+=== RUN   TestKSH6C_marginParts
+--- PASS: TestKSH6C_marginParts (0.00s)
+=== RUN   TestKSH6C_roundingBoundHolds
+    margin_test.go:167: 79872 configurations; the closest came 2129920 B under the bound
+--- PASS: TestKSH6C_roundingBoundHolds (0.00s)
+=== RUN   TestMoEDMAOverlapAB
+decoder: gemma4-26b-int4.giw is not in memory: reading its 14.6 GB once before the load
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 3.53 GiB free — capping to 32 (3.11 GiB)
+cuda: prefill width 1024 rows (208 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_dma_overlap_ab_test.go:53: loaded 26B .giw in 18s, cacheSlots=32
+    moe_dma_overlap_ab_test.go:112: bit-identical: 48 tokens x 262144 logits, Float32bits equal
+    moe_dma_overlap_ab_test.go:137: pair 0: off 40.55 tok/s | on 48.43 tok/s | on/off speedup 1.194x
+    moe_dma_overlap_ab_test.go:137: pair 1: off 40.56 tok/s | on 48.37 tok/s | on/off speedup 1.193x
+    moe_dma_overlap_ab_test.go:137: pair 2: off 40.21 tok/s | on 48.36 tok/s | on/off speedup 1.203x
+    moe_dma_overlap_ab_test.go:137: pair 3: off 40.55 tok/s | on 48.35 tok/s | on/off speedup 1.192x
+    moe_dma_overlap_ab_test.go:137: pair 4: off 40.42 tok/s | on 48.38 tok/s | on/off speedup 1.197x
+    moe_dma_overlap_ab_test.go:137: pair 5: off 40.47 tok/s | on 48.39 tok/s | on/off speedup 1.196x
+    moe_dma_overlap_ab_test.go:137: pair 6: off 40.84 tok/s | on 48.40 tok/s | on/off speedup 1.185x
+    moe_dma_overlap_ab_test.go:137: pair 7: off 40.58 tok/s | on 48.38 tok/s | on/off speedup 1.192x
+    moe_dma_overlap_ab_test.go:155: paired median speedup 1.193x (min 1.185, max 1.203) over 8 pairs; pooled off 40.52 vs on 48.38 tok/s — SHIP (>=3%)
+--- PASS: TestMoEDMAOverlapAB (42.12s)
+=== RUN   TestMoEExpertMajorGemma4CUDA_bitIdentical
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_gemma4_test.go:96: gemma4 expert-major bit-identical to the per-row path on all 256 logits
+--- PASS: TestMoEExpertMajorGemma4CUDA_bitIdentical (0.09s)
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 10240 residual elements of 40 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 10240 residual elements of 40 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6971 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdentical (0.69s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny (0.10s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3 (0.11s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny (0.13s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3 (0.12s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny (0.13s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny (0.10s)
+=== RUN   TestMoEExpertMajorCUDA_residualIdenticalReal
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=false: 2100 rows, pass width 1024, 56 cache slots, 556861 hits, 115139 misses, load 13.694s, prefill 29.739s
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=true: 2100 rows, pass width 1024, 56 cache slots, 3203 hits, 14739 misses, load 13.736s, prefill 7.66s
+    moe_expert_major_residual_test.go:250: expert-major equals the per-row path on all 4300800 residual elements of 2100 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdenticalReal (69.46s)
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_test.go:99: expert-major bit-identical to the per-row path on all 512 logits
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny-k3
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_test.go:99: expert-major bit-identical to the per-row path on all 512 logits
+--- PASS: TestMoEExpertMajorCUDA_bitIdentical (0.14s)
+    --- PASS: TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny (0.07s)
+    --- PASS: TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny-k3 (0.07s)
+=== RUN   TestMoEResidentParity
+cuda: prefill width 2048 rows (5 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_parity_test.go:122: MoE resident vs CPU: 11/12 exact | worst near-tie 0.253% | hard fails 0 | min cosine 0.997913
+--- PASS: TestMoEResidentParity (0.03s)
+=== RUN   TestMoEPerLayerHitRate
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 3.53 GiB free — capping to 32 (3.11 GiB)
+cuda: prefill width 1024 rows (208 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_perlayer_hitrate_test.go:62: loaded 26B .giw in 14s, cacheSlots=32 (per layer, auto-capped to free VRAM)
+    moe_perlayer_hitrate_test.go:85: generated 200 tokens in 3.258s (61.39 tok/s)
+    moe_perlayer_hitrate_test.go:123: per-layer hit rate over 30 MoE layers, 32 slots/layer:
+    moe_perlayer_hitrate_test.go:125:   layer 10:  87.69% (1403 hits / 197 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  9:  91.81% (1469 hits / 131 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  8:  93.50% (1496 hits / 104 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 11:  94.06% (1505 hits / 95 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 12:  96.44% (1543 hits / 57 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 15:  97.31% (1557 hits / 43 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 20:  97.56% (1561 hits / 39 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 19:  97.62% (1562 hits / 38 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 17:  97.69% (1563 hits / 37 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 14:  97.75% (1564 hits / 36 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 13:  97.81% (1565 hits / 35 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 18:  97.88% (1566 hits / 34 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 24:  97.88% (1566 hits / 34 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 25:  97.88% (1566 hits / 34 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  1:  97.88% (1566 hits / 34 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 16:  97.94% (1567 hits / 33 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  7:  98.00% (1568 hits / 32 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 21:  98.00% (1568 hits / 32 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  3:  98.00% (1568 hits / 32 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 26:  98.12% (1570 hits / 30 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 23:  98.12% (1570 hits / 30 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 22:  98.19% (1571 hits / 29 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 29:  98.31% (1573 hits / 27 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  5:  98.38% (1574 hits / 26 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 27:  98.38% (1574 hits / 26 misses)
+    moe_perlayer_hitrate_test.go:125:   layer 28:  98.38% (1574 hits / 26 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  2:  98.44% (1575 hits / 25 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  6:  98.56% (1577 hits / 23 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  0:  98.75% (1580 hits / 20 misses)
+    moe_perlayer_hitrate_test.go:125:   layer  4:  99.06% (1585 hits / 15 misses)
+    moe_perlayer_hitrate_test.go:127: overall (pooled) hit rate: 97.18% | per-layer mean 97.18% stdev 2.40 pp | spread [min 87.69%, max 99.06%]
+    moe_perlayer_hitrate_test.go:135: spread (min to max) 11.38 pp — see the measurement record for the bounded-upside estimate this alone does not give.
+--- PASS: TestMoEPerLayerHitRate (18.50s)
+=== RUN   TestMoERouteDemandThresholdChild
+    moe_route_demand_test.go:31: GOINFER_A9_LEAVE_FREE unset — this is the worker half of TestMoERouteDemandThreshold
+--- SKIP: TestMoERouteDemandThresholdChild (0.00s)
+=== RUN   TestMoERouteDemandThreshold
+    moe_route_demand_test.go:235: DRAIN-GROUP-SKIP: bisects by ballooning the device to as little as 64 MiB free, refusals included — deferred to the drain tier (GOINFER_DRAIN_GROUP=1), which runs in its own process so an exhausted device cannot reach the main tier. See A13.
+--- SKIP: TestMoERouteDemandThreshold (0.00s)
+=== RUN   TestMoERows_realMellumIdentityAndAB
+decoder: mellum2.1-thinking.int4.e4h.cuda.v19.giw is not in memory: reading its 6.9 GB once before the load
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 8192
+cuda: windowed KV: 576 more positions from free VRAM (47 MB of 6266 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 5.85 GiB VRAM but only 6.04 GiB free — capping to 60 (5.58 GiB)
+[rows-ab] loaded in 8.756s
+[rows-ab] SLOTS 60 expert-cache slots per layer (serve's own plan for these flags is the figure to compare)
+[rows-ab] residual 512 rows grouped=false: 2.389s (0 grouped layer passes)
+[rows-ab] residual 512 rows grouped=true: 891ms (28 grouped layer passes)
+    moe_rows_real_test.go:127: real Mellum2.1: grouped == per-pair on all 1179648 residual elements of 512 rows
+[rows-ab] run 1/4 grouped=false starting: loadavg 3.33 2.80 2.42, MemAvailable 54131932 kB, VRAM free 469 MiB
+[rows-ab] run 1/4 grouped=false: 13.706s (298.9 tok/s, 3.35 ms/token)
+[rows-ab] run 2/4 grouped=true starting: loadavg 2.81 2.71 2.40, MemAvailable 54108252 kB, VRAM free 469 MiB
+[rows-ab] run 2/4 grouped=true: 6.02s (680.4 tok/s, 1.47 ms/token)
+[rows-ab] run 3/4 grouped=true starting: loadavg 2.75 2.70 2.39, MemAvailable 54068612 kB, VRAM free 469 MiB
+[rows-ab] run 3/4 grouped=true: 6.013s (681.2 tok/s, 1.47 ms/token)
+[rows-ab] run 4/4 grouped=false starting: loadavg 2.61 2.67 2.39, MemAvailable 54060136 kB, VRAM free 469 MiB
+[rows-ab] run 4/4 grouped=false: 13.763s (297.6 tok/s, 3.36 ms/token)
+    moe_rows_real_test.go:174: M=4096 cold prefill: per-pair 13.734s (298.2 tok/s), grouped 6.017s (680.8 tok/s): 2.28x
+--- PASS: TestMoERows_realMellumIdentityAndAB (52.45s)
+=== RUN   TestMoERows_kernelsEqualPerPair
+    moe_rows_test.go:282: 228 (pair or row) outputs sets bit-identical to the per-pair kernels
+--- PASS: TestMoERows_kernelsEqualPerPair (0.10s)
+=== RUN   TestMoERows_residualIdenticalToPerPair
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=5: grouped == per-pair on all 320 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=40: grouped == per-pair on all 2560 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=133: grouped == per-pair on all 8512 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=5: grouped == per-pair on all 320 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=40: grouped == per-pair on all 2560 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=133: grouped == per-pair on all 8512 residual elements (4 grouped layers)
+--- PASS: TestMoERows_residualIdenticalToPerPair (0.38s)
+=== RUN   TestMoERows_plantedRankSwapIsCaught
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:387: planted rank swap: 2560 of 2560 residual elements differ, as they must
+--- PASS: TestMoERows_plantedRankSwapIsCaught (0.06s)
+=== RUN   TestMoERows_routerEqualsPerRow
+    moe_rows_test.go:556: batched router equals the per-row kernels on 16428 logits and 3219 routed (expert, weight) pairs
+--- PASS: TestMoERows_routerEqualsPerRow (0.06s)
+=== RUN   TestMoEStreamingDecodeProfile
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 3.53 GiB free — capping to 32 (3.11 GiB)
+cuda: prefill width 1024 rows (208 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_streaming_decode_profile_test.go:69: loaded 26B .giw in 12s, cacheSlots=32
+    moe_streaming_decode_profile_test.go:98: generated 48 tokens in 970ms (49.48 tok/s), C′ hit rate 92.0% (10598 hits / 922 misses)
+    moe_streaming_decode_profile_test.go:103: C′ round trip over 1440 layer-calls: stall 3.619ms (11.3%) | host 12.649ms (39.5%) | dma 15.728ms (49.2%) = 32ms of 970ms generation (3.3%), 667µs/token
+    moe_streaming_decode_profile_test.go:110: dma-of-total-token time: 1.6%
+    moe_streaming_decode_profile_test.go:124: decode classes over 48 tokens (sum 20.112ms/tok vs 20.212ms/tok wall):
+    moe_streaming_decode_profile_test.go:125:   attn   3.969ms/tok (19.7%)
+    moe_streaming_decode_profile_test.go:126:   dense  2.004ms/tok (10.0%)
+    moe_streaming_decode_profile_test.go:127:   router 1.741ms/tok (8.7%)
+    moe_streaming_decode_profile_test.go:128:   clear  313µs/tok (1.6%)
+    moe_streaming_decode_profile_test.go:129:   rt     775µs/tok (3.9%)  (loadRoutedExperts: stall+host+dma)
+    moe_streaming_decode_profile_test.go:130:   segC   9.442ms/tok (46.9%)
+    moe_streaming_decode_profile_test.go:131:   head   1.867ms/tok (9.3%)
+    moe_streaming_decode_profile_test.go:140: overlap ceilings: C1(dense only) 328µs/tok = 1.6% | C2(dense+segC prefix) 328µs/tok = 1.6% | S(removable syncs) 388µs/tok = 1.9% | C2+S = 3.6%
+--- PASS: TestMoEStreamingDecodeProfile (14.99s)
+=== RUN   TestPipelineLint_boundKernelsAreLaunched
+    pipeline_lint_test.go:76: pipeline lint: 131 Pipeline fields, 0 bound-and-dead, 0 launched-but-unbound
+--- PASS: TestPipelineLint_boundKernelsAreLaunched (1.60s)
+=== RUN   TestPrefillMoE_bitIdentical
+=== RUN   TestPrefillMoE_bitIdentical/gemma4-moe-kv-tiny
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: gemma4 MoE int4 needs moeInter(16) and hidden(64) both multiples of 32) — continuing on the CPU/staged path
+    prefill_moe_test.go:83: not CUDA-resident (<nil>)
+=== RUN   TestPrefillMoE_bitIdentical/gemma4-moe-scaled
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (338 MiB of scratch; 6183 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[moe-prefill] ../../testdata/gemma4-moe-scaled: layers=4 moe=4 (r.moe=true r.gemma4Moe=true cacheExperts=false)
+[moe-prefill] ../../testdata/gemma4-moe-scaled: 0/4096 logits differ (max |diff| 0)
+--- PASS: TestPrefillMoE_bitIdentical (2.65s)
+    --- SKIP: TestPrefillMoE_bitIdentical/gemma4-moe-kv-tiny (0.00s)
+    --- PASS: TestPrefillMoE_bitIdentical/gemma4-moe-scaled (2.65s)
+=== RUN   TestPrefillMoE_real26B
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 8192
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: windowed KV: 576 more positions from free VRAM (225 MB of 4458 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 4.16 GiB free — capping to 39 (3.75 GiB)
+[moe-prefill] ~/models/gemma4-26b-int4.giw: layers=30 moe=30 (r.moe=true r.gemma4Moe=true cacheExperts=true)
+[moe-prefill] ~/models/gemma4-26b-int4.giw: 0/262144 logits differ (max |diff| 0)
+--- PASS: TestPrefillMoE_real26B (13.93s)
+FAIL
+ledger: 233 device(s) released in this run
+rc=1

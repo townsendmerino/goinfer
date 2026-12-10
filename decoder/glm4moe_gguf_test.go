@@ -5,7 +5,7 @@ import (
 )
 
 // TestGlm4MoeGGUF_parity gates the GLM-4.5 GGUF loader against the SAME HF golden
-// the safetensors path uses. The fixture (scripts/pin_glm_tiny_gguf.py) is F32 — no
+// the safetensors path uses. The fixture (its generator, scripts/pin_glm_tiny_gguf.py, was removed (git history)) is F32 — no
 // quant — so any divergence is the LOADER (the glm4moe.* metadata read, the
 // dense/MoE per-layer split, the exp_probs_b router bias, the ungated ffn_*_shexp
 // shared expert, the post_attention_norm pre-MLP name), not quant noise. It is the
@@ -13,7 +13,7 @@ import (
 func TestGlm4MoeGGUF_parity(t *testing.T) {
 	textParity{
 		golden: "../testdata/glm_tiny_text_golden.json", ckpt: "../testdata/glm-tiny.gguf",
-		pin:   "the glm_tiny pin script (refforward's docs/anchors.md) and scripts/pin_glm_tiny_gguf.py",
+		pin:   "the glm_tiny pin script (refforward's docs/anchors.md); the GGUF's generator was removed (see git history)",
 		label: "glm4_moe GGUF parity",
 		check: func(t *testing.T, m *Model) {
 			if m.w.Arch.Name != "glm4_moe" {

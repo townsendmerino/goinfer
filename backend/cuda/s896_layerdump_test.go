@@ -25,7 +25,7 @@ import (
 //   - "cpu": the off arm's CPU prefill with the DeepStack sets (KVCache.SetCaptureLayersForTest), the residual after each layer and its DeepStack add;
 //   - "cuda": the on arm's resident DeepStack prefill (cudaResident.SetBatchedCapture), the same convention.
 //
-// and writes the ids, the m-RoPE positions, the merged image rows, the DeepStack sets and both arms' [layers][rows*hidden] residuals for scripts/s896_hf_layers.py to difference against
+// and writes the ids, the m-RoPE positions, the merged image rows, the DeepStack sets and both arms' [layers][rows*hidden] residuals for scripts/s896_hf_layers.py (removed; git history) to difference against
 // Hugging Face's float32 text model fed the SAME embeddings, positions and sets. Options and tower are G-S10j round 3's (serve's loadflags defaults, the CUDA tower). Nothing is graded here.
 // GOINFER_S896_DIR (default ~/goinfer-logs/s896), GOINFER_S896_IMAGES (comma list under testdata/, default the 896 square and the 4x6 control), GOINFER_S896_KNOBS (NAME=VALUE,...).
 func TestS896_layerDump(t *testing.T) {

@@ -2,7 +2,7 @@ package probe
 
 // Reading is one sample of the machine's memory, in bytes, in two figures for two uses. Available decides loads (the fit guard
 // reads it through Available). Reclaimable decides whether a timed run's machine state is valid: the start checks of
-// scripts/night.py and scripts/bench_peer.py and the void rule read it through cmd/hostmem -reclaimable
+// `repotool night`, `repotool bench-peer` and the void rule read it through cmd/hostmem -reclaimable
 // (docs/measurements/hostmem-available-2026-10/README.md). On macOS Available is the kernel's own free percentage (kern.memorystatus_level, the figure
 // memory_pressure prints, as Level) times physical memory, less PressureBuffer: it counts app memory as available, since the kernel
 // can compress it, so a load it admits may compress or swap other apps. Reclaimable is what the kernel can hand back without

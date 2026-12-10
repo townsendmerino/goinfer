@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The valid-frame counts are the sums of transformers 5.15.0's WhisperFeatureExtractor attention mask (goinfer's scripts/pin_whisper_features.py).
+// The valid-frame counts are the sums of transformers 5.15.0's WhisperFeatureExtractor attention mask (goinfer's scripts/pin_whisper_features.py, which was removed; see git history).
 func TestWhisperValidFrames(t *testing.T) {
 	for _, c := range []struct{ n, want int }{
 		{1, 1}, {159, 1}, {160, 1}, {161, 2}, {800, 5}, {16000, 100}, {93680, 586}, {480000, 3000}, {500000, 3000}, {0, 0},
