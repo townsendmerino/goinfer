@@ -282,6 +282,9 @@ registered instrument. What would settle it under the rule is a new registration
 allowed by this one), on a machine not in use; until then the maintainer has the choice of leaving the merge as it is
 or turning the row fan-out off on arm64 (`RowFanoutMinElems` and `parallelRows` have no architecture switch today).
 
+A registered confirmation of the slow cell (`confirm.md`, run after this record's window) was not steady (the base
+arm's readings spanned 1.402×), so it decides nothing; all six of its pairs read the new build faster.
+
 Arm G's result is in `cap.md` (merged as goinfer #1689 with the maintainer's approval; it changes nothing on arm64).
 
 ## What is structural and what is kernel-bound
@@ -329,4 +332,4 @@ audit.
 - `mem.py`: the memory runs of a window log, three arms.
 - `prof.sh`, `ops_regions.py`, `opcpu.py`, `instrument.patch.txt`: the pricing pass.
 - `amd64/window.log`, `amd64/hash-F.log`, `amd64/price-base` (the pricing pass's per-operation summaries);
-  `arm64/window.log`, `arm64/hash-F.log`, `arm64/opcpu-base`, `arm64/opcpu-rows`, `arm64/recheck-1.5B-3900`.
+  `arm64/window.log`, `arm64/hash-F.log`, `arm64/opcpu-base`, `arm64/opcpu-rows`, `arm64/recheck-1.5B-3900`; `confirm.md`, `confirm.sh`, `confirm.py`, `arm64/confirm.log`.

@@ -1,0 +1,35 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+cuda: prefill width 2048 rows (529 MiB of scratch; 567 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    prefill_decomp_test.go:139: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=2048 fastFloor=512 cacheExperts=true cacheSlots=51 off="" splitkvForced=false VmHWM=36394.9MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:151: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=2048 unprofiled median 5.301s (386.3 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:161: cold N=2048 unprofiled wall 5.301s (386.3 tok/s, 2.59 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=2048
+[decomp] cold N=2048 profiled: gemv 1.553901163s attn 107.150232ms rec 139.357995ms glue 18.597213ms moeFFN 3.505983977s (sum 5.32499058s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:161: cold N=2048      1.553901163s 107.150232ms 139.357995ms 18.597213ms 3.505983977s 5.32499058s    65.8%  (attn 2.0% rec 2.6%)
+[decomp] cold N=2048 moeFFN parts: route 334.426985ms admit 1.113191919s expert 1.267211664s fold 42.14152ms shared 729.676841ms (sum 3.486648929s of moeFFN 3.505983977s)
+    prefill_decomp_test.go:161: cold N=2048      moeFFN parts: route 334.426985ms admit 1.113191919s expert 1.267211664s fold 42.14152ms shared 729.676841ms (sum 3.486648929s of moeFFN 3.505983977s)
+    prefill_decomp_test.go:161: cold N=2048      ops: launches=107553 (fastGemm=0 fastAttn=0 exactAttn=0 splitAttnGroups=40 folded=40) syncUp=24621(10394.45MiB) asyncUp=0(0.00MiB) down=41(3.45MiB) alloc=791(7523.10MiB) peakLive=674.30MiB moeHits=2040 moeMisses=6110 logits=c290088560a161c3 VmHWM=37013.3MiB VmSwap=0.0MiB
+[decomp] cold N=16384 unprofiled median 49.989s (327.8 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:161: cold N=16384 unprofiled wall 49.989s (327.8 tok/s, 3.05 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=16384
+[decomp] cold N=16384 profiled: gemv 12.501666374s attn 8.427176227s rec 1.123035379s glue 149.613555ms moeFFN 28.15201404s (sum 50.353505575s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:161: cold N=16384     12.501666374s 8.427176227s 1.123035379s 149.613555ms 28.15201404s 50.353505575s    55.9%  (attn 16.7% rec 2.2%)
+[decomp] cold N=16384 moeFFN parts: route 2.68721768s admit 8.862501255s expert 10.245411328s fold 338.051754ms shared 5.784830719s (sum 27.918012736s of moeFFN 28.15201404s)
+    prefill_decomp_test.go:161: cold N=16384     moeFFN parts: route 2.68721768s admit 8.862501255s expert 10.245411328s fold 338.051754ms shared 5.784830719s (sum 27.918012736s of moeFFN 28.15201404s)
+    prefill_decomp_test.go:161: cold N=16384     ops: launches=860874 (fastGemm=0 fastAttn=0 exactAttn=0 splitAttnGroups=1480 folded=1480) syncUp=192604(81052.00MiB) asyncUp=0(0.00MiB) down=321(20.95MiB) alloc=6328(60168.27MiB) peakLive=674.31MiB moeHits=16303 moeMisses=47894 logits=fffac7b05f4e5a9d VmHWM=37061.8MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (241.53s)
+    --- PASS: TestPrefillDecomp/cold_N=2048 (5.33s)
+    --- PASS: TestPrefillDecomp/cold_N=16384 (50.02s)
+PASS
+ledger: 5 device(s) released in this run
+rc=0

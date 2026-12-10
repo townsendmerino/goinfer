@@ -1,0 +1,56 @@
+=== RUN   TestPF4_fastGemmProbe
+decoder: qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw is not in memory: reading its 20.0 GB once before the load
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[pf4] seed 4242 exact  rows [    0,  2048): 7.74 s (3.78 ms/token); run 8 s
+[pf4] seed 4242 exact  rows [ 2048,  8192): 23.32 s (3.80 ms/token); run 31 s
+[pf4] seed 4242 exact  rows [ 8192, 16384): 35.28 s (4.31 ms/token); run 66 s
+[pf4] seed 4242 exact  rows [16384, 24576): 41.91 s (5.12 ms/token); run 108 s
+[pf4] seed 4242 all    rows [    0,  2048): 6.65 s (3.25 ms/token); run 115 s
+[pf4] seed 4242 all    rows [ 2048,  8192): 21.26 s (3.46 ms/token); run 136 s
+[pf4] seed 4242 all    rows [ 8192, 16384): 32.49 s (3.97 ms/token); run 169 s
+[pf4] seed 4242 all    rows [16384, 24576): 39.12 s (4.77 ms/token); run 208 s
+[pf4] seed 4242 all    depth  2048: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 5.68); cosine 0.885698, argmax equal true: FAIL
+[pf4] seed 4242 all    depth  8192: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.47); cosine 0.988189, argmax equal true: FAIL
+[pf4] seed 4242 all    depth 16384: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 10.2); cosine 0.864452, argmax equal true: FAIL
+[pf4] seed 4242 all    depth 24576: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.26); cosine 0.989495, argmax equal true: FAIL
+[pf4] seed 4242 scoped rows [    0,  2048): 7.01 s (3.43 ms/token); run 215 s
+[pf4] seed 4242 scoped rows [ 2048,  8192): 22.31 s (3.63 ms/token); run 237 s
+[pf4] seed 4242 scoped rows [ 8192, 16384): 33.91 s (4.14 ms/token); run 271 s
+[pf4] seed 4242 scoped rows [16384, 24576): 40.56 s (4.95 ms/token); run 312 s
+[pf4] seed 4242 scoped depth  2048: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 9.3); cosine 0.817522, argmax equal true: FAIL
+[pf4] seed 4242 scoped depth  8192: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.02); cosine 0.987421, argmax equal true: FAIL
+[pf4] seed 4242 scoped depth 16384: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 3.31); cosine 0.968260, argmax equal true: FAIL
+[pf4] seed 4242 scoped depth 24576: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.07); cosine 0.991305, argmax equal true: AMBIGUOUS
+[pf4] seed 9001 exact  rows [    0,  2048): 7.30 s (3.57 ms/token); run 319 s
+[pf4] seed 9001 exact  rows [ 2048,  8192): 23.34 s (3.80 ms/token); run 342 s
+[pf4] seed 9001 exact  rows [ 8192, 16384): 35.35 s (4.32 ms/token); run 378 s
+[pf4] seed 9001 exact  rows [16384, 24576): 42.03 s (5.13 ms/token); run 420 s
+[pf4] seed 9001 all    rows [    0,  2048): 6.60 s (3.22 ms/token); run 426 s
+[pf4] seed 9001 all    rows [ 2048,  8192): 21.24 s (3.46 ms/token); run 448 s
+[pf4] seed 9001 all    rows [ 8192, 16384): 32.55 s (3.97 ms/token); run 480 s
+[pf4] seed 9001 all    rows [16384, 24576): 39.21 s (4.79 ms/token); run 519 s
+[pf4] seed 9001 all    depth  2048: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 1.33); cosine 0.992827, argmax equal true: PASS
+[pf4] seed 9001 all    depth  8192: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 1.24); cosine 0.993132, argmax equal true: PASS
+[pf4] seed 9001 all    depth 16384: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.65); cosine 0.983185, argmax equal true: FAIL
+[pf4] seed 9001 all    depth 24576: 3120 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 1.65); cosine 0.993780, argmax equal true: PASS
+[pf4] seed 9001 scoped rows [    0,  2048): 6.96 s (3.40 ms/token); run 526 s
+[pf4] seed 9001 scoped rows [ 2048,  8192): 22.33 s (3.63 ms/token); run 549 s
+[pf4] seed 9001 scoped rows [ 8192, 16384): 33.97 s (4.15 ms/token); run 583 s
+[pf4] seed 9001 scoped rows [16384, 24576): 40.62 s (4.96 ms/token); run 623 s
+[pf4] seed 9001 scoped depth  2048: 1680 tensor-core launches in the arm; logits differing 248319 of 248320 (worst 1.18); cosine 0.993640, argmax equal true: PASS
+[pf4] seed 9001 scoped depth  8192: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 1.66); cosine 0.993421, argmax equal true: PASS
+[pf4] seed 9001 scoped depth 16384: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 2.01); cosine 0.991518, argmax equal true: AMBIGUOUS
+[pf4] seed 9001 scoped depth 24576: 1680 tensor-core launches in the arm; logits differing 248320 of 248320 (worst 1.93); cosine 0.993873, argmax equal true: PASS
+    prefill_decomp_test.go:527: PF4 probe all: FAIL (a cell under cosine 0.99 or with a different argmax)
+    prefill_decomp_test.go:527: PF4 probe scoped: FAIL (a cell under cosine 0.99 or with a different argmax)
+--- PASS: TestPF4_fastGemmProbe (688.70s)
+PASS
+ledger: 7 device(s) released in this run
