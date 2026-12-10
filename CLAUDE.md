@@ -42,7 +42,7 @@ accessor; a new diagnostic is a test hook. The list only shrinks (`docs/env-vars
 
 **A change to any guard threshold (swap, fit, memory) needs the maintainer's word, the same as a bypass flag.** The swap guard's
 default is 512 MB. A night plan that pins another value records who approved it and when (`swap_guard_approved_by` and
-`swap_guard_approved_on`, which `night.py add` enforces); only the maintainer writes `swap_guard_approved_by`, and an agent that
+`swap_guard_approved_on`, which `repotool night add` enforces); only the maintainer writes `swap_guard_approved_by`, and an agent that
 writes it has made the slip a bypass flag is (the timed-run skill, § "Guard thresholds").
 
 **Never `git add -A` / `git add .`.** It sweeps generated fixture metadata into git, and dir-only skip-guards then read a
@@ -55,11 +55,11 @@ someone else's in-flight work: commit *your* hunks, leave theirs in the tree.
 ## Models and benchmarks
 
 **Every timed run reads its checkpoint from fast local disk on the machine doing the timing, never from an archive or a network
-share; a row measured from one is void.** `bench_peer.py` refuses those paths; `docs/benchmarks.md` § "Model storage" is the authority.
+share; a row measured from one is void.** `repotool bench-peer` refuses those paths; `docs/benchmarks.md` § "Model storage" is the authority.
 
 `docs/benchmarks.md` is provenance-gated: a number enters a table only with machine, checkpoint+quant, greedy/seed, pinned
 versions, date, thermal note and local-disk path; read its Methodology first. Peer comparisons go through
-`scripts/bench_peer.py`, same-session interleaved; `scripts/bench_compare.sh` is for goinfer-vs-goinfer only (it times
+`go run ./cmd/repotool bench-peer`, same-session interleaved; `scripts/bench_compare.sh` is for goinfer-vs-goinfer only (it times
 in-process kernels, so beside a peer it divides a kernel throughput by an end-to-end one). A cross-session ratio is not a
 ratio (`docs/measurements/noise-registry.md`, TE3). CUDA rows are anchored to an NVIDIA driver version; a driver change
 needs a deliberate re-anchor, not a carry-forward.
@@ -84,7 +84,7 @@ changing this code next week act differently because of it? Keep it. Does it exp
 Do not restate the signature or a sibling's comment, list which backends or callers take a path, or narrate the body; a
 longer design explanation goes to the doc it cites or `docs/code-notes/<package>.md`. The comments around you do not set
 the style: do not rewrite comments in a file you are only passing through, or add to the history in one. Directive comments
-(`//go:build`, `//go:embed`, `//nolint`, `// Output:`) are code. `scripts/comment_census.py diff` (pre-push, a warning)
+(`//go:build`, `//go:embed`, `//nolint`, `// Output:`) are code. `go run ./cmd/repotool comment-census diff` (pre-push, a warning)
 lists added comments that carry a history marker.
 
 ## Go style and structure
@@ -140,7 +140,7 @@ Maintainer decision, 2026-10-30: match the process to what the result decides.
 - **Full measurement discipline** (pre-registration, registered gates, stopping rules, a measurement record) only when a
   number will be published, or will settle a direction: adopt or kill a feature, choose a model, a default or a guard threshold.
 - **Ordinary engineering** (refactors, test moves, tooling, bug fixes, docs): a red-first test where behavior changes,
-  `touched.py` and the lint passing, and a PR. No registration section and no measurement record.
+  `repotool touched` and the lint passing, and a PR. No registration section and no measurement record.
 - **A registration is short:** about one screen at most (question, metric, threshold, stopping rule, what each outcome
   means). History goes in the record, not the registration.
 - **When unsure which applies, take the lighter one and say so in the PR.**
@@ -151,7 +151,7 @@ Maintainer decision, 2026-10-30: match the process to what the result decides.
 counters, bit-identity on tiny fixtures) by default; tier 1 (one small real model, by day, wall time stated first); tier 2
 only for a published number or a small-effect decision. Never re-measure an unchanged arm; stop when the answer is clear;
 fit-check every load before a timed run or night job. **Tier 1 GPU runs hold the timing lock exclusively**
-(`timing_lock.py run`), so two sessions' GPU checks do not share the card. Never-swap gates, fit checks on an 8 GB CUDA card, the desktop
+(`repotool timing-lock run`), so two sessions' GPU checks do not share the card. Never-swap gates, fit checks on an 8 GB CUDA card, the desktop
 compositor's CUDA context and `cuMemAlloc`'s 2 MiB rounding: the timed-run skill, § "Testing tiers".
 
 ## Day loop
@@ -169,9 +169,9 @@ A change that forces a long run by day is a modularity bug: say so, naming the e
 
 **Read the timed-run skill, `.claude/skills/timed-run/SKILL.md`, before any timed run, night job or gate
 registration;** it has the full rules and the gate-tiers table. In short: timed runs go by day, through the timing lock
-(`timing_lock.py run`, or a harness that takes it), one per box, with the start and expected finish time stated first.
-Night (`night.py`) is only for a job the fit guard refuses while the owner's desktop apps are open, or one over about 2 hours.
-Any other build or test you run holds the lock shared (`timing_lock.py run --shared --label <what> -- <cmd>`); never delete
+(`repotool timing-lock run`, or a harness that takes it), one per box, with the start and expected finish time stated first.
+Night (`repotool night`) is only for a job the fit guard refuses while the owner's desktop apps are open, or one over about 2 hours.
+Any other build or test you run holds the lock shared (`go run ./cmd/repotool timing-lock run --shared --label <what> -- <cmd>`); never delete
 the lock file; a command that touches the other box checks its lock in the same command and ends if held. Comparisons run
 A B B A in one session on one box; a cell started under heavy load is void (re-run, listed, never averaged). An explicit
 instruction from the maintainer to run now means run now.
@@ -189,13 +189,13 @@ log). Archive logs somewhere durable, never `/tmp`. Prefer committed increments 
 
 ## Citations and the pre-push hook
 
-`scripts/queue_citation_lint.py` is a pre-push hook that refuses a red push (the generated index sits beside the queue, in the notes checkout); it ends with
+The citation lint, `go run ./cmd/repotool citation-lint`, runs in the pre-push hook, which refuses a red push (the generated index sits beside the queue, in the notes checkout); it ends with
 a VERDICT line, so never read its exit code through a pipe. A backtick-quoted path under a **gitignored** directory is a
 forbidden destination, in any repo: describe the record in prose. **Cite code by declaration, never by line**
 (`chat/chat.go:Template.Render`); a dated record (audit, review, measurement write-up) is instead pinned with
 `<!-- citations-at: <commit> -->` (the commit its numbers were true at) and its `path:line` citations are checked there;
 `path:line` in an unpinned doc is red. `CANNOT SEARCH — no module cache` is a missing download (after an aikit bump, or in
-a fresh worktree): `python3 scripts/queue_citation_lint.py --pinned-modules | xargs go mod download`, never `--update`.
+a fresh worktree): `go run ./cmd/repotool citation-lint --pinned-modules | xargs go mod download`, never `--update`.
 
 <!-- citation-lint: allow-path file.go the placeholder in this repo's own descriptions of the citation forms (file.go:NNN, file.go:NN), not a citation -->
 <!-- citation-lint: allow-path path.go the placeholder in the symbol-citation examples (path.go:Name, path.go:Type.Method), not a citation -->
@@ -207,9 +207,9 @@ Task docs, queues and plans live in the maintainer's private notes checkout (a s
 ledger under its status block: `<!-- ledger -->`, then `| id | state | next | evidence |`, one row per item (open, active,
 blocked, decision, done, killed, moved: the row names where; prose below is history). **Change the row when the work lands**
 (a commit in the notes checkout; the goinfer commit subject names the item ID); a move leaves a link back in the destination.
-**Closing the last row archives the doc:** `python3 scripts/task_docs.py archive <doc> --status <file>` prints the plan; read
+**Closing the last row archives the doc:** `go run ./cmd/repotool task-docs archive <doc> --status <file>` prints the plan; read
 it, then add `--apply --stage` (in the notes layout it moves inside the notes repository and leaves no stub). A new task doc
-starts with a ledger, and commit subjects name items by an ID the doc owns (`KV4`, not a bare `S4`). `task_docs.py rank` and
+starts with a ledger, and commit subjects name items by an ID the doc owns (`KV4`, not a bare `S4`). `repotool task-docs rank` and
 `check` list recent and closable docs.
 
 ## Measurement discipline

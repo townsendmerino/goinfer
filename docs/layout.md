@@ -91,7 +91,7 @@ packages it may import; `TestLayout_arrows` enforces it. Aliases are deleted whe
 
 **The subpackages so far.** `decoder/fit` (the Order below), `decoder/config` (DC1) and `decoder/quant`. `quant` has no Order
 of its own: it holds the FP8, GPTQ, AWQ, NVFP4 and MLX config parsing and reconstruction behind `Reconstructor` and
-`RowStreamReconstructor`, and `decoder` calls it directly, through `decoder/gptq.go`'s config parsing. The rules are
+`RowStreamReconstructor`, and the weight builders call it directly, through `internal/runtime/wbuild/gptq.go`'s config parsing. The rules are
 `fit-leaf` (may import `internal/runtime/mem`), `config-leaf` and `quant-leaf` (no goinfer package). `quant-leaf` forbids goinfer
 packages only, so `quant` importing `aikit/embed` for `SafetensorsFile` is inside it; the rule is right and the layout row
 now says so.
@@ -144,10 +144,13 @@ In the other direction 13 non-test `decoder` files call it (`model.go`, `prefill
 | `cmd/serve/` | `goinfer-serve`, the server | root |
 | `cmd/gate/` | the gate runner (`go run ./cmd/gate`), backed by leaf packages `internal/guard/gate{core,hygiene,quick,identity,release}` (enforced by `gate*-leaf` rules in `internal/layout/imports.json` and `TestGraders_arePure`) | root |
 | `cmd/lint/` | CI's staticcheck, pinned and verified | root |
+| `cmd/repotool/` | the repository tools (`go run ./cmd/repotool <subcommand>`): the day loop (`touched`), the timing lock and night queue (`timing-lock`, `night`), the citation and book lints, task-doc ledgers, the peer benchmark harness (`bench-peer`, `bench-peer-prefill`), the changelog and site-build steps | root |
+| `cmd/testcmdtags/` | checks that a `go test` command line's tags compile the tests it names | root |
 | `cmd/hostmem/`, `cmd/prequant/` | prints the memory figure the fit guard uses; builds a `.giw` bundle from a GGUF | root |
 | `cmd/claude-guard/` | the Claude Code PreToolUse hook that refuses commands the repo rules forbid | root |
 | `demo/chat/` | `goinfer-chat`, the single-shot chat binary (`build-embed.sh` bakes a model in) | root |
 | `backend/{webgpu,cuda,metal}/cmd/{chat,serve}/` | the same two programs built with a backend | the backend module |
+| `backend/cuda/cmd/nvrtc-compile/` | compiles a `.cu` kernel to PTX through NVRTC (`backend/cuda/build_ptx.sh`) | `backend/cuda` |
 | `demo/agent/cmd/` | `agent-web`, `stdlib-agent`, `ken-stub` | `demo/agent` |
 | `apps/site/cmd/build/` | the website generator (`site.yml` builds and deploys it) | `site` |
 | `apps/examples/{confidence,embed,invoice,structured}/` | runnable library examples, each a `main` package with a test | root |
@@ -195,21 +198,25 @@ records. The queues, task docs, plans and the generated citation index are in a 
 
 ## scripts/
 
-About 316 files, referenced by path from CI, skills, the night runner and docs: do not rename or move them. By prefix:
+58 files: shell glue, the git hooks, a few fixture generators and their prompt data. The repository tools that used to be
+Python scripts here are `go run ./cmd/repotool <subcommand>` (the script name with hyphens: `touched`, `timing-lock`,
+`night`, `citation-lint`, `bench-peer`, `task-docs`, ...). Files are referenced by path from CI, skills, the night runner
+and docs: do not rename or move them. By prefix:
 
 | Prefix or name | What it is |
 |---|---|
-| `pin_*` (about 160) | regenerate a tiny fixture or a golden from the HuggingFace reference; the file names the fixture |
-| `bench_*` | benchmark drivers; `bench_peer.py` is the same-session peer comparison, `bench_compare.sh` goinfer-versus-goinfer |
-| `test_*` | tests of the scripts themselves (Python) |
-| `touched.py`, `touched_scans.py` | the day loop: build, vet and test what the diff touches |
-| `timing_lock.py`, `night.py`, `install-night-agent.sh` | the timing lock and the night queue |
-| `hostmem.py`, `mem_darwin.py` | memory: `cmd/hostmem`'s figures for the scripts, and the Mac memory instrument (a served model through two long prompts) |
-| `queue_citation_lint.py`, `book_link_lint.py`, `comment_census.py`, `readme_counts_check.py`, `doc_id_collisions.py`, `ci_checks.py` | lints (some run from the pre-push hook, `pre-push.sh`) |
-| `task_docs.py`, `doc_review_staleness.py` | task-doc ledgers and archiving (the docs are read from the notes checkout) |
-| `webui*` | browser gates for the web UI |
-| `s14*`, `s896*`, `g31*`, `q3vlmoe*`, `gemma4*` and other task-named files | one-off graders and probes from a named task |
-| `make_work.sh` | creates `go.work` from `go.work.example` |
+| `pre-push.sh`, `pre_push_range.sh`, `install-git-hooks.sh` | the pre-push hook and its installer |
+| `make_work.sh`, `worktree_fixtures.sh` | creates `go.work` from `go.work.example`; copies the gitignored test fixtures into a fresh worktree |
+| `refresh_parity_hashes.sh`, `preflight_family.sh`, `regen_matrices.sh` | the parity-hash refresh, the model-family preflight, and the generated capability tables |
+| `bench_compare.sh`, `readbw*.c`, `prompts*.json`, `s896_prompts.json`, `w4_transcript_*.json` | goinfer-versus-goinfer benchmarks, a DRAM read-bandwidth probe, and benchmark prompt data (the peer comparison is `cmd/repotool bench-peer`) |
+| `install-night-agent.sh`, `serve_logged.sh`, `swap_killwatch.sh` | the night-queue service installer, a server wrapper that keeps its log, and an out-of-process swap kill switch |
+| `ci_docs_only.sh`, `ci_fail_summary.sh`, `ci_skip_count.sh`, `check_asset_vcs.sh`, `check_release_assets.sh`, `apidiff_check.sh`, `readme_smoke.sh` | CI and release checks |
+| `build_book_src.sh`, `build_webgpu_serve.sh` | build steps for the book site and the WebGPU server |
+| `webui*`, `webui-gate/` | browser gates for the web UI |
+| `aikit_surface/` | the rules for the aikit API-surface check |
+| `layout/` | the scripts that made the Tier 2 layout moves |
+| `*.py` (`chatml_tiny_fixture.py`, `mk_phi3_synth.py`, `gptoss_hf_oracle.py`, `inkling2/`, ...) | fixture and input generators kept for a committed fixture; new goldens come from refforward (`CLAUDE.md` § Tests) |
+| `s10j_served_reference.sh` and other task-named files | one-off graders and probes from a named task |
 
 ## Release files
 
