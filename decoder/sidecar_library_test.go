@@ -244,9 +244,9 @@ func TestLoad_productionDefaultTakesTheSidecar(t *testing.T) {
 		t.Skip("builds and runs a program")
 	}
 	src := tokenizerTinyGGUF(t, t.TempDir())
-	out, err := exec.Command("go", "run", "./testdata/mem1-libload", src, mem1Quant).CombinedOutput()
+	out, err := exec.Command("go", "run", "./testdata/mem1-libload/main.go", src, mem1Quant).CombinedOutput()
 	if err != nil {
-		t.Fatalf("go run ./testdata/mem1-libload: %v\n%s", err, out)
+		t.Fatalf("go run ./testdata/mem1-libload/main.go: %v\n%s", err, out)
 	}
 	want := SidecarPath(src, mem1Quant, "cpu", false)
 	if _, err := os.Stat(want); err != nil {

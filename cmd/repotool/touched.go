@@ -383,9 +383,12 @@ func (c *touchedCtx) testsNoWorkflowRuns(changed map[string]bool) []string {
 	return out
 }
 
+// moduleOf is the module directory d belongs to, "" for the root. The go.mod in docs/ and in a testdata directory only
+// keeps that directory out of the module zip, so their files count as the enclosing module's.
 func (c *touchedCtx) moduleOf(d string) string {
 	for d != "" && d != "." {
-		if _, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(d), "go.mod")); err == nil {
+		zipOnly := d == "docs" || path.Base(d) == "testdata"
+		if _, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(d), "go.mod")); err == nil && !zipOnly {
 			return d
 		}
 		next := path.Dir(d)

@@ -17,6 +17,10 @@ A map of the tree. Paths are relative to the repository root; every row was chec
 Seven modules are developed together; an eighth `go.mod`, `.github/actions/staticcheck/`, only pins the CI linter build
 (`go run ./cmd/lint` uses it) and is not part of the workspace.
 
+The `go.mod` in `docs/` and in the testdata directories that hold model files declares nothing to build: it keeps that
+directory out of the root module's zip, so `go get` does not download it (`internal/guard/modzip` holds the list). A new
+model fixture goes under one of those directories.
+
 | Path | Module path | Published |
 |---|---|---|
 | `.` | `github.com/townsendmerino/goinfer` | tagged `vX.Y.Z` |
