@@ -57,8 +57,8 @@ R is the median over rounds of D's decode seconds divided by the arm's; above 1,
   about staging the scales is not answered by this load.
 - Staging added about 15 µs a missed expert at 82 slots and 22 µs at 24 (a miss uploads about 2.5 MB).
 - **Valid.** 10 rounds counted at each setting, none void; every cell generated the warm-up's tokens; the measured cells missed
-  the same number of times; D staged no byte, and S and A staged 7.5 GB (82 slots) or 53.1 GB (24 slots) a cell. The 1-minute
-  load stayed between 1.9 and 3.4, and the swap counters did not move.
+  the same number of times; D staged no byte, and S and A staged 7.6 GB (82 slots) or 53.1 GB (24 slots) a cell. The 1-minute
+  load stayed between 1.9 and 3.4, and the box swapped nothing out during the run.
 
 **Provenance.** The test binary (go1.27.2, linux/amd64, sha256 `bc079e8481695e73`) is commit `0099294cf`, the reset, with
 `instrument.patch.txt`, which applies to that commit. NVIDIA driver 620.70.06. Checkpoint
