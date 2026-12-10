@@ -507,7 +507,7 @@ func TestStepCallers_multimodalAndHiddenCallLog(t *testing.T) {
 
 // TestStepCallers_gemma4SpanPrefillCallLog: a bidirectional Gemma 4 image turn on a resident with SpanPrefillAvailable takes one span
 // prefill over the whole prompt, the image run its one block, then decodes on the resident from the prompt's end. Its fixture is
-// generated (scripts/pin_gemma4_vl_bidir_tiny.py), so the call is checked by its form rather than a recorded log.
+// generated (the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md)), so the call is checked by its form rather than a recorded log.
 func TestStepCallers_gemma4SpanPrefillCallLog(t *testing.T) {
 	m, g := loadGemma4VLBidirTiny(t)
 	rf := &callLogResident{fakeResident: &fakeResident{vocab: m.w.Arch.VocabSize}}

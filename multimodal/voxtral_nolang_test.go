@@ -11,7 +11,7 @@ import (
 )
 
 // G-S14e4a (ii): VoxtralPrompt with no language, on the real tekken.json, is transformers 5.15.0's own
-// apply_transcription_request(language=None) request id for id, for a 3 s clip, the registered 5.9 s clip and the 36 s two-window clip (scripts/pin_voxtral_nolang.py; tokenizer and processor only).
+// apply_transcription_request(language=None) request id for id, for a 3 s clip, the registered 5.9 s clip and the 36 s two-window clip (the removed scripts/pin_voxtral_nolang.py, in git history; tokenizer and processor only).
 func TestVoxtralPrompt_noLanguageMatchesProcessor(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "testdata", "voxtral_nolang_ids.json"))
 	if err != nil {

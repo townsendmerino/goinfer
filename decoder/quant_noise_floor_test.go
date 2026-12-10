@@ -31,7 +31,7 @@ func TestQuantNoiseFloor_gemma4MoE(t *testing.T) {
 		ckpt = e
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no fixture (%s) — build it with the gemma4_moe_forward pin script (refforward's docs/anchors.md)", ckpt)
 	}
 	prompt := []int{1, 7, 42, 100, 5, 200, 13, 88}
 

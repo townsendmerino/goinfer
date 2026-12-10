@@ -16,7 +16,7 @@ func TestProjector_parity(t *testing.T) {
 	}
 	raw, err := os.ReadFile("../testdata/gemma3_vl_tiny_image_golden.json")
 	if err != nil {
-		t.Skipf("no image golden (%v); run scripts/pin_gemma3_vl_image.py", err)
+		t.Skipf("no image golden (%v); its generator was removed (see git history)", err)
 	}
 	var g struct {
 		VisionLHS     []float32 `json:"vision_last_hidden_state"`

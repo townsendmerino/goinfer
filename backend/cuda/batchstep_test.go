@@ -25,7 +25,7 @@ import (
 // Two fixtures carry Forward's host tail, which the bit comparison of a logits row checks was applied exactly once:
 // gemma4-dense-twogeom-tiny has a final-logit softcap and granite-dense-tiny a logit scale. The subtest asserts the
 // transform is armed on the loaded model, so a fixture that lost it fails rather than passing on the identity. The Gemma 4
-// fixture is generated (scripts/pin_gemma4_dense_twogeom.py), so that subtest skips where it has not been pinned. The
+// fixture is a local build (its generator was removed; see git history), so that subtest skips where it is absent. The
 func TestCUDAStepBatch_matchesForward(t *testing.T) {
 	type cfg struct {
 		path   string

@@ -163,7 +163,7 @@ func gradeSeam(cr cellResult, ran int, out string) groupVerdict {
 	return groupVerdict{State: groupPass, Line: "serve↔decoder↔backend seam: residency is actually reached, backend names validate"}
 }
 
-// repoInput is what the repo-hygiene group read: the citation lint's exit and output, the CI step list scripts/ci_checks.py
+// repoInput is what the repo-hygiene group read: the citation lint's exit and output, the CI step list `repotool ci-checks`
 // derived from ci.yml (or why it could not), whether the host is Darwin, and each step it ran, in order.
 type repoInput struct {
 	LintOK  bool           `json:"lint_ok"`
@@ -183,7 +183,7 @@ type ciStepResult struct {
 	Out  string `json:"out,omitempty"`
 }
 
-// ciRow is one row of scripts/ci_checks.py's list: a job, a step name, its kind, an environment override ("-" for none)
+// ciRow is one row of `repotool ci-checks`'s list: a job, a step name, its kind, an environment override ("-" for none)
 // and its command. Runner names a step this host cannot reproduce (kind "runner:<why>").
 type ciRow struct {
 	Job, Name, Kind, Env, Cmd string

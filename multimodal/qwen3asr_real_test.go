@@ -12,7 +12,7 @@ import (
 
 // G-S14b3: Qwen3-ASR-0.6B's audio encoder and projector, goinfer float32 on the CPU, against transformers
 // float32 on three clips (the LibriSpeech clip, 12 s of synthetic signal, 46.8 s of the LibriSpeech clip tiled so that several attention windows span the clip). The reference is
-// scripts/pin_qwen3asr_real.py's, which converts the checkpoint by a pure rename (transformers 5.15.0 cannot read it as shipped) and proves the conversion by transcribing the clip.
+// the removed scripts/pin_qwen3asr_real.py's (git history), which converted the checkpoint by a pure rename (transformers 5.15.0 cannot read it as shipped) and proved the conversion by transcribing the clip.
 // Bar: every output token's cosine >= 0.9999 and the token count exact. (a) feeds the encoder the reference's own features, isolating the encoder; (b) feeds it the Go front end's, recorded.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_QWEN3ASR_REF=<pin output dir> [GOINFER_QWEN3ASR_DIR=<checkpoint>] go test ./multimodal/ -run TestQwenASREncoder_real -v -timeout 30m
@@ -22,7 +22,7 @@ func TestQwenASREncoder_real(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_QWEN3ASR_REF")
 	if ref == "" {
-		t.Skip("set GOINFER_QWEN3ASR_REF to scripts/pin_qwen3asr_real.py's output directory")
+		t.Skip("set GOINFER_QWEN3ASR_REF to the reference output directory (its generator was removed; see git history)")
 	}
 	dir := os.Getenv("GOINFER_QWEN3ASR_DIR")
 	if dir == "" {

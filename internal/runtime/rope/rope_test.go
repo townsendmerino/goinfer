@@ -12,14 +12,14 @@ import (
 )
 
 // TestMRoPEPositions gates the get_rope_index port against the pinned HF golden
-// (scripts/pin_qwen25vl_image.py): the 3D (t,h,w) positions for a text+image
+// (its generator, scripts/pin_qwen25vl_image.py, was removed; see git history): the 3D (t,h,w) positions for a text+image
 // sequence must match HF token-for-token — text scalar, image block on the merged
 // grid, scalar resuming from the block max + 1.
 func TestMRoPEPositions(t *testing.T) {
 	const golden = "../../../testdata/qwen25vl_tiny_image_golden.json"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen25vl_image.py")
+		t.Skipf("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

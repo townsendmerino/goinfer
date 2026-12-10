@@ -28,7 +28,7 @@ import (
 func TestGIWRoundTripPreservesRouterBias(t *testing.T) {
 	gguf := filepath.Join("..", "testdata", "glm-tiny.gguf")
 	if _, err := os.Stat(gguf); err != nil {
-		t.Skipf("no tiny GLM GGUF at %s — run scripts/pin_glm_tiny_gguf.py", gguf)
+		t.Skipf("no tiny GLM GGUF at %s — its generator was removed (see git history)", gguf)
 	}
 	// The tiny fixture carries no tokenizer, so go through the weights serializer
 	// directly (StreamTranscodeGGUF → LoadSerializedWeights) rather than the full.
@@ -59,7 +59,7 @@ func TestGIWRoundTripPreservesRouterBias(t *testing.T) {
 func TestStreamTranscode_ctxCancel_M21(t *testing.T) {
 	gguf := filepath.Join("..", "testdata", "glm-tiny.gguf")
 	if _, err := os.Stat(gguf); err != nil {
-		t.Skipf("no tiny GLM GGUF at %s — run scripts/pin_glm_tiny_gguf.py", gguf)
+		t.Skipf("no tiny GLM GGUF at %s — its generator was removed (see git history)", gguf)
 	}
 	checkStreamTranscodeCancelled(t, gguf, "glm-tiny")
 }
@@ -173,7 +173,7 @@ func giwFixture(t *testing.T) string {
 	t.Helper()
 	gguf := filepath.Join("..", "testdata", "glm-tiny.gguf")
 	if _, err := os.Stat(gguf); err != nil {
-		t.Skipf("no tiny GLM GGUF at %s — run scripts/pin_glm_tiny_gguf.py", gguf)
+		t.Skipf("no tiny GLM GGUF at %s — its generator was removed (see git history)", gguf)
 	}
 	return gguf
 }

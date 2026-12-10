@@ -48,7 +48,7 @@ func TestParseTokenizerJSON_hostileIDs(t *testing.T) {
 // Get the checkpoint + regenerate the golden:
 //
 //	huggingface-cli download google/gemma-3-270m --local-dir testdata/gemma-3-270m
-//	.venv/bin/python scripts/pin_gemma_tokenizer.py
+//	.venv/bin/python scripts/pin_gemma_tokenizer.py  (removed; git history)
 const (
 	gemmaModelDir      = "../testdata/gemma-3-270m"
 	gemmaTokGoldenPath = "../testdata/gemma_tokenizer_golden.json"
@@ -77,7 +77,7 @@ func loadTokGolden(t *testing.T) tokGolden {
 	t.Helper()
 	raw, err := os.ReadFile(gemmaTokGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — regenerate with scripts/pin_gemma_tokenizer.py", gemmaTokGoldenPath)
+		t.Skipf("no golden at %s (its generator was removed; see git history)", gemmaTokGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

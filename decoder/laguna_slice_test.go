@@ -59,13 +59,13 @@ func lagunaSliceOracle(t *testing.T, tag string) {
 
 	raw, err := readGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_laguna_slice.py")
+		t.Skipf("no golden — run go generate -tags realckpt -run refforward ./decoder/ (xs2); the xs21 golden's generator was removed (see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no slice checkpoint at %s — run scripts/pin_laguna_slice.py", ckpt)
+		t.Skipf("no slice checkpoint at %s — its generator was removed (see git history)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

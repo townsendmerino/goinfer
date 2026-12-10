@@ -11,7 +11,7 @@ import (
 )
 
 // The gate side of the shared asset registry (testdata/assets.json). Every heavy gate resolves its asset
-// through assetPath, and the sweep's preflight (scripts/asset_registry.py) applies the same predicate the
+// through assetPath, and the sweep's preflight (`repotool asset-registry`) applies the same predicate the
 // registry states, instead of each re-implementing "is this asset present" (a directory satisfies bash
 // `-e`; GOINFER_QWEN35_GOLDEN needs a readable manifest.json INSIDE its directory). The two implementations
 // are checked against each other by TestAssetRegistry_agreesWithPreflight rather than assumed to match.

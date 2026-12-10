@@ -13,7 +13,7 @@
 // argmax, and the mean and worst KL(reference || arm) over the steps, which end at the reference's end of turn. A tower
 // arm inside its own noise arms is the decoder's sensitivity to a perturbation of that size; one above them costs more
 // than its size alone explains. Two controls come first: the reference's features again (zero) and the same features
-// negated (far from zero). A measurement; scripts/gs18g2_grade.py grades its GOINFER_G3_OUT lines.
+// negated (far from zero). A measurement; scripts/gs18g2_grade.py (removed; git history) grades its GOINFER_G3_OUT lines.
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_G3_FEATS=<phase 1 file> [GOINFER_GEMMA3_4B=<dir>] [GOINFER_G3_BACKEND=metal] \
 //	  [GOINFER_G3_PROMPT=<text>] [GOINFER_G3_IMAGE=<label>] [GOINFER_G3_OUT=<jsonl>] \

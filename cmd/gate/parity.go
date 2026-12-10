@@ -176,7 +176,7 @@ var emitGates = []gateCheck{
 	{"laguna", "TestLagunaReal_oracle"},
 	{"qwen3_5", "TestQwen38Real_oracle"},
 	{"qwen2_5_vl", "TestQwen25VLReal_gate"},
-	{"qwen3_vl", "TestQwen3VLReal_gate"}, // Qwen3-VL-2B text forward against HF f32; the image prompt is TestQwen3VLImageReal (needs scripts/pin_qwen3vl_image_real.py output, so not a required gate)
+	{"qwen3_vl", "TestQwen3VLReal_gate"}, // Qwen3-VL-2B text forward against HF f32; the image prompt is TestQwen3VLImageReal (needs a pinned HF image reference whose generator was removed, so not a required gate)
 }
 
 // assetNeverBuilt names required gates whose asset has NEVER been built anywhere, so no invocation can
@@ -285,7 +285,7 @@ func assetPreflight(w io.Writer) map[string]string {
 	return env
 }
 
-// parseExports reads `export NAME="value"` lines, the format asset_registry.py writes for the shell
+// parseExports reads `export NAME="value"` lines, the format `repotool asset-registry` writes for the shell
 // to source.
 func parseExports(path string) map[string]string {
 	out := map[string]string{}
@@ -548,9 +548,9 @@ var awaitingFirstConfirmation = map[string]string{
 // hole wearing a reason.
 var realckptNotRequired = map[string]string{
 	"TestVoxtralReal_gate": "voxtral is required through the tiny gates (decoder TestVoxtral_tinyTextParity and TestVoxtral_tinyCompositionParity); this adds the real Voxtral Mini 3B, whose reference " +
-		"needs scripts/pin_voxtral_real.py's output directory (GOINFER_VOXTRAL_REF), not a plain registered asset",
+		"needs a pinned HF reference directory (GOINFER_VOXTRAL_REF; its generator was removed and is in git history), not a plain registered asset",
 	"TestQwen3ASRReal_gate": "qwen3_asr is required through the tiny gates (decoder TestQwen3ASR_tinyTextParity and TestQwen3ASR_tinyCompositionParity); this adds the real Qwen3-ASR-0.6B, whose reference " +
-		"needs scripts/pin_qwen3asr_real.py's output directory (GOINFER_QWEN3ASR_REF), not a plain registered asset",
+		"needs a pinned HF reference directory (GOINFER_QWEN3ASR_REF; its generator was removed and is in git history), not a plain registered asset",
 	"TestGemma3Real_gate": "unregistered asset (GEMMA3_4B, not even GOINFER_-prefixed); gemma3 is " +
 		"required through TestGGUF_gemma3_parity + TestForward_logitParity",
 	"TestGemma4_26B_gate": "unregistered asset (GOINFER_GEMMA4_26B); gemma4 is required through " +

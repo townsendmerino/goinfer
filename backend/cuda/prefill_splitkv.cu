@@ -136,3 +136,178 @@ extern "C" __global__ void splitkv_vsum_rows(
 #endif
     ctx[(long)m * nH * hd + (long)h * hd + d] = acc * invStore[(long)z * nH + h];
 }
+
+// The folded kernels below are splitkv_scores_rows and splitkv_vsum_rows for a causal layer with no sliding window and no
+// image blocks, with the query heads that share a KV head served from one read of that head's keys or values. A
+// (row, head, key) score and a (row, head, dim) output keep their own accumulator and the same operand order, so each
+// value is the unfolded kernels' bit for bit (TestPrefillSplitKV_rowsEqualAttnBatched); only how many accumulators one
+// load feeds changes. With no window a row's key index is its position. The group width G and the rows a block or thread
+// serves (RT) are compile-time so every accumulator is a register; the entry kernels pick the instance from their
+// arguments and return without writing when there is none (the caller asks only for those below).
+
+#define SF_DT 4 // output dims a value-sum thread owns: one float4 read of a value row
+
+// One thread per key of one KV head for RT rows: RT*G scores from one read of the key. Shared: RT*G*hd floats of q.
+template <int G, int RT>
+__device__ __forceinline__ void sk_scores_tile(
+    const float* __restrict__ q, const KV_T* __restrict__ kc, const int* __restrict__ kvt,
+    int nH, int nKV, int hd, int startPos, int row0, int nRows, float scale,
+    float* __restrict__ scStore, int stride KV_SCALE_PARAMS) {
+    int kvh = blockIdx.x; if (kvh >= nKV) return;
+    int zb = blockIdx.z * RT;
+    int zEnd = zb + RT < nRows ? zb + RT : nRows;
+    int nKeysMax = startPos + row0 + zEnd; // the block's last row attends this many keys
+    int s0 = blockIdx.y * blockDim.x;
+    if (s0 >= nKeysMax) return;            // block-uniform
+    extern __shared__ __align__(16) float qt[]; // [RT][G][hd]
+    int rowQ = G * hd;
+    for (int j = threadIdx.x; j < RT * rowQ; j += blockDim.x) {
+        int r = j / rowQ, z = zb + r;
+        qt[j] = z < zEnd ? q[(long)(row0 + z) * nH * hd + (long)kvh * rowQ + (j - r * rowQ)] : 0.f;
+    }
+    __syncthreads();
+    int s = s0 + threadIdx.x;
+    if (s >= nKeysMax) return;
+    int kvDim = nKV * hd;
+    const KV_T* ks = kc + KV_ROW(kvt, s) * kvDim + (long)kvh * hd;
+    float dot[RT * G];
+#pragma unroll
+    for (int a = 0; a < RT * G; a++) dot[a] = 0.f;
+    int d4 = hd >> 2;
+    for (int j = 0; j < d4; j++) {
+        float4 kk = KV_LD4VS(ks, j, kscl[KV_ROW(kvt, s) * nKV + kvh]);
+#pragma unroll
+        for (int a = 0; a < RT * G; a++) {
+            float4 qq = ((const float4*)&qt[a * hd])[j];
+            float x = dot[a];
+            x = __fmaf_rn(qq.x, kk.x, x);
+            x = __fmaf_rn(qq.y, kk.y, x);
+            x = __fmaf_rn(qq.z, kk.z, x);
+            x = __fmaf_rn(qq.w, kk.w, x);
+            dot[a] = x;
+        }
+    }
+#pragma unroll
+    for (int a = 0; a < RT * G; a++) {
+        int z = zb + a / G;
+        if (z < zEnd && s < startPos + row0 + z + 1)
+            scStore[((long)z * nH + kvh * G + a % G) * stride + s] = __fmul_rn(dot[a], scale);
+    }
+}
+
+// SK_KEY names an instance of the folded kernels in their entry switches: g query heads a KV head, rt rows a block or a thread.
+#define SK_KEY(g, rt) ((int)(g) * 16 + (rt))
+
+// splitkv_scores_fold: grid nKV x ceil(maxKeys/blockDim) x ceil(nRows/rt), shared rt*(nH/nKV)*hd floats. hd is a multiple of 4.
+extern "C" __global__ void splitkv_scores_fold(
+    const float* __restrict__ q, const KV_T* __restrict__ kc, const int* __restrict__ kvt,
+    int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt, float scale,
+    float* __restrict__ scStore, int stride KV_SCALE_PARAMS) {
+#define SK_SC(G, RT) sk_scores_tile<G, RT>(q, kc, kvt, nH, nKV, hd, startPos, row0, nRows, scale, scStore, stride KV_SCALE_ARGS)
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(2, 4): SK_SC(2, 4); break;
+    case SK_KEY(2, 8): SK_SC(2, 8); break;
+    case SK_KEY(4, 2): SK_SC(4, 2); break;
+    case SK_KEY(4, 4): SK_SC(4, 4); break;
+    case SK_KEY(8, 1): SK_SC(8, 1); break;
+    case SK_KEY(8, 2): SK_SC(8, 2); break;
+    case SK_KEY(8, 4): SK_SC(8, 4); break;
+    }
+#undef SK_SC
+}
+
+// One thread per SF_DT output dims of one KV head for RT rows: RT*G*SF_DT accumulators, each folding sum_s sc[s]*v[s][d]
+// in ascending s, from one read of v[s][d..d+SF_DT) and one of each row and head's score. stride is a multiple of 4.
+template <int G, int RT>
+__device__ __forceinline__ void sk_vsum_tile(
+    const float* __restrict__ scStore, const KV_T* __restrict__ vc, const int* __restrict__ kvt,
+    const float* __restrict__ invStore, int nH, int nKV, int hd, int startPos, int row0, int nRows,
+    int stride, float* __restrict__ ctx KV_SCALE_PARAMS) {
+    int kvh = blockIdx.x; if (kvh >= nKV) return;
+    int d0 = (blockIdx.y * blockDim.x + threadIdx.x) * SF_DT;
+    if (d0 >= hd) return;
+    int zb = blockIdx.z * RT;
+    int zEnd = zb + RT < nRows ? zb + RT : nRows;
+    int kvDim = nKV * hd, h0 = kvh * G;
+    int nKeysMin = startPos + row0 + zb + 1; // every row of the tile attends these
+    const float* sc[RT * G];                 // a row past the group's end reads the tile's first row and is not written
+#pragma unroll
+    for (int a = 0; a < RT * G; a++) {
+        int z = zb + a / G; if (z >= zEnd) z = zb;
+        sc[a] = scStore + ((long)z * nH + h0 + a % G) * stride;
+    }
+    float acc[RT * G * SF_DT];
+#pragma unroll
+    for (int a = 0; a < RT * G * SF_DT; a++) acc[a] = 0.f;
+    for (int s = 0; s < nKeysMin;) {
+        const int e = KV_RUN_END(s, nKeysMin);
+        const KV_T* vp = vc + KV_ROW(kvt, s) * kvDim + (long)kvh * hd + d0;
+        for (; s + 4 <= e; s += 4, vp += 4 * (long)kvDim) {
+            float v[4][SF_DT];
+#pragma unroll
+            for (int k = 0; k < 4; k++) {
+                const KV_T* vk = vp + (long)k * kvDim;
+                float4 t = KV_LD4VS(vk, 0, vscl[KV_ROW(kvt, s + k) * nKV + kvh]);
+                v[k][0] = t.x; v[k][1] = t.y; v[k][2] = t.z; v[k][3] = t.w;
+            }
+#pragma unroll
+            for (int a = 0; a < RT * G; a++) {
+                float4 w = *(const float4*)(sc[a] + s);
+#pragma unroll
+                for (int dd = 0; dd < SF_DT; dd++) {
+                    float x = acc[a * SF_DT + dd];
+                    x = __fmaf_rn(w.x, v[0][dd], x);
+                    x = __fmaf_rn(w.y, v[1][dd], x);
+                    x = __fmaf_rn(w.z, v[2][dd], x);
+                    x = __fmaf_rn(w.w, v[3][dd], x);
+                    acc[a * SF_DT + dd] = x;
+                }
+            }
+        }
+        for (; s < e; s++, vp += kvDim) {
+#pragma unroll
+            for (int dd = 0; dd < SF_DT; dd++) {
+                float v = KV_LDS(vp + dd, vscl[KV_ROW(kvt, s) * nKV + kvh]);
+#pragma unroll
+                for (int a = 0; a < RT * G; a++) acc[a * SF_DT + dd] = __fmaf_rn(sc[a][s], v, acc[a * SF_DT + dd]);
+            }
+        }
+    }
+    // Row r of the tile attends r more keys than its first row.
+    for (int s = nKeysMin; s < nKeysMin + RT - 1; s++) {
+        const KV_T* vp = vc + KV_ROW(kvt, s) * kvDim + (long)kvh * hd + d0;
+#pragma unroll
+        for (int a = 0; a < RT * G; a++) {
+            int r = a / G;
+            if (zb + r < zEnd && s < nKeysMin + r) {
+#pragma unroll
+                for (int dd = 0; dd < SF_DT; dd++)
+                    acc[a * SF_DT + dd] = __fmaf_rn(sc[a][s], KV_LDS(vp + dd, vscl[KV_ROW(kvt, s) * nKV + kvh]), acc[a * SF_DT + dd]);
+            }
+        }
+    }
+#pragma unroll
+    for (int a = 0; a < RT * G; a++) {
+        int z = zb + a / G;
+        if (z < zEnd) {
+            float inv = invStore[(long)z * nH + h0 + a % G];
+#pragma unroll
+            for (int dd = 0; dd < SF_DT; dd++)
+                ctx[(long)(row0 + z) * nH * hd + (long)(h0 + a % G) * hd + d0 + dd] = __fmul_rn(acc[a * SF_DT + dd], inv);
+        }
+    }
+}
+
+// splitkv_vsum_fold: grid nKV x ceil(hd/(SF_DT*blockDim)) x ceil(nRows/rt). hd is a multiple of SF_DT.
+extern "C" __global__ void splitkv_vsum_fold(
+    const float* __restrict__ scStore, const KV_T* __restrict__ vc, const int* __restrict__ kvt,
+    const float* __restrict__ invStore, int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt,
+    int stride, float* __restrict__ ctx KV_SCALE_PARAMS) {
+#define SK_VS(G, RT) sk_vsum_tile<G, RT>(scStore, vc, kvt, invStore, nH, nKV, hd, startPos, row0, nRows, stride, ctx KV_SCALE_ARGS)
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(2, 4): SK_VS(2, 4); break;
+    case SK_KEY(4, 2): SK_VS(4, 2); break;
+    case SK_KEY(8, 1): SK_VS(8, 1); break;
+    }
+#undef SK_VS
+}

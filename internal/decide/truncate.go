@@ -8,7 +8,7 @@ import (
 
 // MaxStateTokens is jev_core's MAX_STATE_TOKENS: the reference decide() cuts a longer state to its first 60% and last
 // 40% of tokens, decodes that back to text and renders the prompt from it. A trained head reads prompts built that way,
-// so Route B does the same (scripts/pin_decisions_truncation.py pins it against transformers).
+// so Route B does the same (a golden pins it against transformers; decide's truncate_test.go).
 const MaxStateTokens = 1024
 
 // StateDecoder is what Route B needs from a tokenizer beyond Tokenizer: decoding plain-encoded ids back to text the way

@@ -17,7 +17,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
 )
 
-// inkling2TinyDir is a random-initialized transformers Inkling2LoopForCausalLM at toy sizes (scripts/inkling2/pin_tiny.py),
+// inkling2TinyDir is a random-initialized transformers Inkling2LoopForCausalLM at toy sizes (its generator, scripts/inkling2/pin_tiny.py, was removed (git history)),
 // converted to GGUF by llama.cpp's own convert_hf_to_gguf (scripts/inkling2/convert_tiny.py, F32): 6 physical layers, the
 // core [2, 4) run three passes (10 visits), blocks of 2, a sliding window of 4 and a full-layer bias extent of 8 under a
 // 12-token prompt, so the window, the extent, the log scaling (floor 4) and every conv tap are exercised.

@@ -322,7 +322,7 @@ func tlHoldExclusive(label string, waitS float64) (func(), error) {
 	return lk.Release, nil
 }
 
-// tlDayHold acquires the timing lock shared for a day tool (interoperable with scripts/timing_lock.py).
+// tlDayHold acquires the timing lock shared for a day tool.
 func tlDayHold(tool string, waitS float64, ignore bool, errOut io.Writer) (func(), int) {
 	if ignore {
 		return nil, tlDayCheck(tool, 0, true, errOut)

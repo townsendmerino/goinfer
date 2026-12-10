@@ -11,7 +11,7 @@ import (
 )
 
 // G-S14h1: the decode policy (conditioning on earlier text, the thresholds, silence skipping) against transformers' generate on the tiny random-weight Whisper
-// (testdata/whisper-tiny-ts; scripts/pin_whisper_policy_tiny.py), temperature=(0.0,) so no sampled attempt is reachable.
+// (testdata/whisper-tiny-ts; its generator, scripts/pin_whisper_policy_tiny.py, was removed; see git history), temperature=(0.0,) so no sampled attempt is reachable.
 
 type polGolden struct {
 	Cases map[string]struct {

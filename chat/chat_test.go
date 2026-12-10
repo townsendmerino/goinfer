@@ -40,7 +40,7 @@ func loadGoldens(t *testing.T) []goldenFile {
 	t.Helper()
 	paths, _ := filepath.Glob("../testdata/chat_goldens/*.json")
 	if len(paths) == 0 {
-		t.Skip("no chat goldens; run scripts/gen_chat_goldens.py")
+		t.Skip("no chat goldens (committed in testdata/chat_goldens; their generator was removed, see git history)")
 	}
 	var gs []goldenFile
 	for _, p := range paths {

@@ -10,7 +10,7 @@ import (
 )
 
 // S10, LFM2.5-VL: the preprocessing layout against HF's
-// Lfm2VlProcessor on 21 image sizes (scripts/pin_lfm2vl_tiny.py), and the projector against the refforward
+// Lfm2VlProcessor on 21 image sizes (the removed scripts/pin_lfm2vl_tiny.py, in git history), and the projector against the refforward
 // Lfm2VlMultiModalProjector golden at toy size (GOWORK=off go generate -run refforward ./multimodal/). The goldens carry everything (the projector's weights too), so these run in CI.
 
 type lfm2vlLayoutGolden struct {

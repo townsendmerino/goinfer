@@ -27,7 +27,7 @@ func loadGemma3VLTiny(t *testing.T) (*Model, gemma3VLGolden) {
 	const ckpt = "../testdata/gemma3-vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no image golden — run scripts/pin_gemma3_vl_image.py")
+		t.Skip("no image golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -201,7 +201,7 @@ func loadQwen25VLTiny(t *testing.T) (*Model, qwen25vlGolden) {
 	const ckpt = "../testdata/qwen25vl-tiny"
 	raw, err := os.ReadFile(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_qwen25vl_image.py")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
