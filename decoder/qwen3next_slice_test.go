@@ -41,13 +41,13 @@ func TestQwen3NextSlice_realWeightOracle(t *testing.T) {
 
 	raw, err := readGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_slice_oracle.py (SLICE_TAG=q3next SLICE_PREFIX=qwen3next SLICE_GZIP=1)")
+		t.Skipf("no golden — run go generate -tags realckpt -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(ckpt, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no slice checkpoint at %s — run scripts/pin_slice_oracle.py", ckpt)
+		t.Skipf("no slice checkpoint at %s — its generator was removed (see git history)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`

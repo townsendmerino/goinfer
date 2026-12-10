@@ -38,10 +38,15 @@ type target struct {
 
 var targets = []target{
 	{name: "root", args: []string{"./..."}},
-	{name: "gpu", args: []string{"-tags", "gpu goinfer_testhooks", "./backend/webgpu/..."}, workspace: []string{"backend/webgpu", "demo/agent"}, cgo: true},
+	// The tagged test files, which the untagged run never reads; the untagged run stays, because only it can see that a
+	// production declaration is used by tests alone.
+	{name: "root-tags", args: []string{"-tags", "goinfer_testhooks realckpt quality_scan", "./..."}},
+	{name: "root-darwin", args: []string{"-tags", "goinfer_testhooks realckpt quality_scan", "./..."}, platform: "darwin/arm64"},
+	{name: "gpu", args: []string{"-tags", "gpu goinfer_testhooks realckpt", "./backend/webgpu/..."}, workspace: []string{"backend/webgpu", "demo/agent"}, cgo: true},
 	{name: "demo/agent", args: []string{"./demo/agent/..."}, workspace: []string{"backend/webgpu", "demo/agent"}},
-	{name: "cuda", args: []string{"-tags", "cuda goinfer_testhooks", "./backend/cuda/..."}, workspace: []string{"backend/cuda"}},
-	{name: "metal", args: []string{"-tags", "goinfer_testhooks", "./backend/metal/..."}, workspace: []string{"backend/webgpu", "backend/metal"}, platform: "darwin/arm64"},
+	{name: "apps", args: []string{"./apps/sdktest/...", "./apps/site/..."}, workspace: []string{"apps/sdktest", "apps/site"}},
+	{name: "cuda", args: []string{"-tags", "cuda goinfer_testhooks realckpt", "./backend/cuda/..."}, workspace: []string{"backend/cuda"}},
+	{name: "metal", args: []string{"-tags", "goinfer_testhooks realckpt", "./backend/metal/..."}, workspace: []string{"backend/webgpu", "backend/metal"}, platform: "darwin/arm64"},
 }
 
 // ciEnv is the platform CI's staticcheck jobs run on (ubuntu-24.04).

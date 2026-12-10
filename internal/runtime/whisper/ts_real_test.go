@@ -23,7 +23,7 @@ func TestWhisperSmall_timestamps(t *testing.T) {
 	}
 	ref := os.Getenv("GOINFER_WHISPER_TSREF")
 	if ref == "" {
-		t.Skip("set GOINFER_WHISPER_TSREF to scripts/pin_whisper_ts_real.py's output directory")
+		t.Skip("set GOINFER_WHISPER_TSREF to the reference output directory (its generator was removed; see git history)")
 	}
 	dir := os.Getenv("GOINFER_WHISPER_DIR")
 	if dir == "" {

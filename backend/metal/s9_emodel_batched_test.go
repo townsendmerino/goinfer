@@ -29,11 +29,11 @@ import (
 func TestS9EModelBatched_tiny(t *testing.T) {
 	const steps, bar = 8, 0.975
 	if _, err := os.Stat(eModelDir); err != nil {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_emodel_tiny.py", eModelDir)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", eModelDir)
 	}
 	raw, err := os.ReadFile(eModelGolden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma4_emodel_tiny.py", err)
+		t.Skipf("no golden (%v) — go generate -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs []int `json:"prompt_ids"`
@@ -43,7 +43,7 @@ func TestS9EModelBatched_tiny(t *testing.T) {
 	}
 	m, err := decoder.Load(eModelDir, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 256})
 	if err != nil {
-		t.Fatalf("load: %v (the fixture is per-machine: scripts/pin_gemma4_emodel_tiny.py)", err)
+		t.Fatalf("load: %v (the fixture is per-machine; its generator was removed and is in git history)", err)
 	}
 	defer m.Close()
 	a, ok := m.ResidentForwardForTest().(*metalResident)

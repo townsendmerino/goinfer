@@ -9,14 +9,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/carriedids"
 )
 
 // -log-requests: one line per generation request on stderr: route, model, status, prompt and completion tokens, time to first
@@ -149,31 +148,10 @@ func b2i(b bool) int {
 	return 0
 }
 
-// canonicalIDs reports whether ids are, run by run between added tokens, the tokenizer's own encoding of their text.
+// canonicalIDs reports whether ids are, run by run between added tokens, the tokenizer's own encoding of their text
+// with special tokens recognized (carriedids.Canonical).
 func canonicalIDs(lm *loadedModel, ids []int) bool {
-	if lm.tk == nil {
-		return true
-	}
-	for i := 0; i < len(ids); {
-		if lm.tk.IsAdded(ids[i]) {
-			i++
-			continue
-		}
-		j := i
-		for j < len(ids) && !lm.tk.IsAdded(ids[j]) {
-			j++
-		}
-		text, err := lm.tk.DecodeContinuation(ids[i:j])
-		if err != nil {
-			return false
-		}
-		enc, err := lm.tk.EncodeSegments([]chat.Segment{{Text: text}}, false)
-		if err != nil || !slices.Equal(enc, ids[i:j]) {
-			return false
-		}
-		i = j
-	}
-	return true
+	return carriedids.Canonical(lm.tk, ids)
 }
 
 // tokenIDLog is --log-token-ids' file: one JSON line per generation, appended under a lock.

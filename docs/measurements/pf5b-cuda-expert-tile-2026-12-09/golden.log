@@ -1,0 +1,9 @@
+## re-record (-prefilllaunch.update)
+    prefill_tails_identity_test.go:336: 609 loads, 419 resident, 189 with a step; 7042 lines in 3m0s
+--- PASS: TestPrefillLaunch_sequencesHoldTheGolden (180.02s)
+rc=0
+## read without the flag
+    prefill_tails_identity_test.go:336: 609 loads, 419 resident, 189 with a step; 7042 lines in 2m59s
+--- PASS: TestPrefillLaunch_sequencesHoldTheGolden (179.13s)
+rc=0
+## git status of the golden after the re-record: 0 changed

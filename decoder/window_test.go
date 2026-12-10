@@ -18,9 +18,7 @@ import (
 // M3/M4 left untested — their sequences were far below the 512 window, so
 // local==causal there.
 //
-// Regenerate the oracle:
-//
-//	.venv/bin/python scripts/pin_gemma_window.py
+// The oracle's generator, scripts/pin_gemma_window.py, was removed (git history).
 const (
 	gemmaWindowGoldenPath = "../testdata/gemma_window_golden.json"
 	gemmaWindowFullPath   = "../testdata/gemma_window_full.json"
@@ -33,7 +31,7 @@ func TestForward_slidingWindowParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(gemmaWindowGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no window golden at %s — regenerate with scripts/pin_gemma_window.py", gemmaWindowGoldenPath)
+		t.Skipf("no window golden at %s — its generator was removed (see git history)", gemmaWindowGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

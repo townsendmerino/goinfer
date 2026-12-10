@@ -370,6 +370,50 @@ func adCasesSplitKVRows() []adCase {
 	return cs
 }
 
+// The folded row-batched exact attention (splitkv_scores_fold and splitkv_vsum_fold in prefill_splitkv.cu, with splitkv_softmax_rows between them):
+// a causal layer with no window and no image blocks, a KV head's keys and values read once for the query heads that share it. Each head grouping
+// runs every instance the entry kernels hold for it: rt rows a scores block, and the grouping's one value-sum instance. A case hashes what the
+// unfolded chain's case does.
+func adCasesSplitKVFold() []adCase {
+	var cs []adCase
+	// By query heads a KV head: the scores instances, and the rows a value-sum thread owns.
+	instances := map[int]struct {
+		sc []int
+		vs int
+	}{2: {[]int{4, 8}, 4}, 4: {[]int{2, 4}, 2}, 8: {[]int{1, 2, 4}, 1}}
+	shapes := []struct{ hd, nH, nKV int }{{64, 4, 2}, {128, 8, 2}, {256, 8, 4}, {256, 16, 2}, {512, 4, 1}}
+	for kvi, m := range adSplitRow {
+		for _, g := range shapes {
+			inst := instances[g.nH/g.nKV]
+			for _, sm := range [][2]int{{0, 40}, {100, 60}} {
+				for _, rt := range inst.sc {
+					for _, sink := range []bool{false, true} {
+						f16, nH, nKV, hd, startPos, M := kvi == 1, g.nH, g.nKV, g.hd, sm[0], sm[1]
+						id := fmt.Sprintf("%s/hd%d_h%d_kv%d/s%d_m%d/rt%d/%s", adKVNames[kvi], hd, nH, nKV, startPos, M, rt, adSinkText(sink))
+						cs = append(cs, adCase{"splitkv_scores_fold", "splitkv_scores_fold/" + id, func(r *adRig) [][]float32 {
+							nTot, kvDim, group := startPos+M, nKV*hd, nH/nKV
+							stride := (nTot + 3) &^ 3 // a multiple of 4: the value sum reads a row's scores four at a time
+							q := r.f32(adRand(M*nH*hd, 81, 1))
+							kc, vc := r.kv(adRand(nTot*kvDim, 82, 1), f16), r.kv(adRand(nTot*kvDim, 83, 1), f16)
+							sc, inv, ctx := r.zeros(M*nH*stride), r.zeros(M*nH), r.zeros(M*nH*hd)
+							null := gc.KernelArg(gc.ArgDevicePtr(0))
+							r.launch(m, "splitkv_scores_fold", adCfg(nKV, (nTot+127)/128, (M+rt-1)/rt, 128, rt*group*hd*4), gc.Arg(q), kc, r.kvt(nTot), adI(nH), adI(nKV), adI(hd),
+								adI(startPos), adI(0), adI(M), adI(rt), gc.ArgValue(adScale(hd)), gc.Arg(sc), adI(stride))
+							raw := r.read(sc, M*nH*stride)
+							r.launch(m, "splitkv_softmax_rows", adCfg(nH, M, 1, 128, 128*4), gc.Arg(sc), adI(nH), adI(startPos), adI(0), adI(0),
+								adI(stride), gc.Arg(inv), adSink(r, nH, sink), null, adI(0))
+							r.launch(m, "splitkv_vsum_fold", adCfg(nKV, (hd/4+31)/32, (M+inst.vs-1)/inst.vs, 32, 0), gc.Arg(sc), vc, r.kvt(nTot), gc.Arg(inv), adI(nH), adI(nKV), adI(hd),
+								adI(startPos), adI(0), adI(M), adI(inst.vs), adI(stride), gc.Arg(ctx))
+							return [][]float32{raw, r.read(sc, M*nH*stride), r.read(inv, M*nH), r.read(ctx, M*nH*hd)}
+						}})
+					}
+				}
+			}
+		}
+	}
+	return cs
+}
+
 // attn_block_full (attn_block.cu): the drafter's non-causal block attention. attn_img_batched (attn_img_prefill.cu): Gemma 3's image blocks.
 // attn_span_batched (the same file): Gemma 4's spans, whose window reaches back to the span start; window 4 is shorter than every span.
 // All three read an f32 cache only.
@@ -650,7 +694,7 @@ func adCasesMLA() []adCase {
 // adAllCases is every driven kernel at every shape, in a fixed order.
 func adAllCases() []adCase {
 	var cs []adCase
-	for _, f := range []func() []adCase{adCasesAttention, adCasesBatched, adCasesRagged, adCasesFlashRagged, adCasesSplitRagged, adCasesSplitKV, adCasesSplitKVRows, adCasesBlockAndImage, adCasesFlash, adCasesFused, adCasesMLA} {
+	for _, f := range []func() []adCase{adCasesAttention, adCasesBatched, adCasesRagged, adCasesFlashRagged, adCasesSplitRagged, adCasesSplitKV, adCasesSplitKVRows, adCasesSplitKVFold, adCasesBlockAndImage, adCasesFlash, adCasesFused, adCasesMLA} {
 		cs = append(cs, f()...)
 	}
 	return cs
@@ -663,7 +707,8 @@ func adDrivenKernels(cs []adCase) map[string]bool {
 		// driven inside a chain case, after the score kernel that names it
 		"splitkv_softmax": true, "splitkv_vsum": true, "splitkv_vsum_partial": true, "splitkv_vsum_combine": true,
 		"splitkv_softmax_rows": true, "splitkv_vsum_rows": true, "splitkv_softmax_ragged": true, "splitkv_vsum_ragged": true,
-		"fa_combine": true, "fa_combine_rows": true, "fa_combine_ragged": true,
+		"splitkv_vsum_fold": true,
+		"fa_combine":        true, "fa_combine_rows": true, "fa_combine_ragged": true,
 	}
 	for _, c := range cs {
 		out[c.kernel] = true

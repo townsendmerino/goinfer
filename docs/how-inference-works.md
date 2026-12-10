@@ -16,7 +16,7 @@
 > weights) are definitional arithmetic about bit widths and cannot go stale. So a
 > retired benchmark number never needs correcting here; it needs correcting in the
 > book and wherever else the repo quotes it. What this page does carry is line-anchored
-> citations, and those are maintained by `scripts/queue_citation_lint.py`, which
+> citations, and those are maintained by `go run ./cmd/repotool citation-lint`, which
 > re-keys them by content when the code moves.
 
 ## The one-sentence version
@@ -60,9 +60,10 @@ turned back into text.
 This is the heart of it. Given the list of token IDs so far, how do we predict the
 next one? The computation that does this is called the **forward pass** (data
 flows *forward* through the network). In this repo, for a single new token, it's
-[`Model.forward`](../decoder/model.go) — a small wrapper that runs the
-layer stack ([`runLayers`](../decoder/model.go)) and then projects to scores
-([`logitsFromHidden`](../decoder/model.go)). Here are its stages.
+[`Model.forward`](../decoder/model_forward.go) — a small wrapper over the CPU engine's
+[`Engine.Forward`](../internal/runtime/cpuengine/model_forward.go), which runs the
+layer stack ([`Engine.RunLayers`](../internal/runtime/cpuengine/model_forward.go)) and then projects to scores
+([`Engine.LogitsFromHidden`](../internal/runtime/cpuengine/model_forward.go)). Here are its stages.
 
 ### 2a. Each token becomes a vector (the embedding)
 
@@ -72,7 +73,7 @@ numbers (a **vector**, maybe 4,096 numbers long). That vector is the model's
 learned "meaning" of that token. Words used in similar ways end up with similar
 vectors.
 
-The lookup is literally one line: [`m.w.Embed.Row(id, h)`](../decoder/model.go)
+The lookup is literally one line: [`m.W.Embed.Row(id, h)`](../internal/runtime/cpuengine/model_forward.go)
 — "go fetch row `id` from the embedding table and put it in `h`." From here on,
 the token *is* that vector, called the **hidden state** (`h` in the code). The
 entire job of the network is to repeatedly transform this vector so that, by the
@@ -84,14 +85,14 @@ This is the "deep" in "deep learning." The model has dozens of **layers** stacke
 on top of each other (could be 32, 80, more). The vector enters layer 1, gets
 transformed, the result enters layer 2, gets transformed, and so on. Each layer
 does the same two operations, and this loop is
-[`runLayersFromEmbed`](../decoder/model.go):
+[`Engine.RunLayersFromEmbed`](../internal/runtime/cpuengine/model_forward.go):
 
 1. **Attention** — "look at the other words and pull in relevant context."
 2. **MLP** (also called the feed-forward network) — "think about what you just
    gathered."
 
 Each of those is wrapped so its output is *added back* onto the input rather than
-replacing it (a "residual connection" — line 397-428). The intuition: each layer
+replacing it (a "residual connection", [`AddResidual`](../internal/runtime/cpuengine/model_forward.go)). The intuition: each layer
 makes a small *edit* to the running vector rather than rewriting it from scratch.
 This is why you can stack so many — each contributes a refinement.
 
@@ -114,30 +115,30 @@ matches get high weight; the token then pulls in a weighted blend of those
 tokens' Values. That blend gets added back into its hidden state. That's it —
 that's how "river" reaches forward and disambiguates "bank."
 
-In this repo that's [`causalAttention`](../decoder/attention.go).
+In this repo that's [`attendToken`](../internal/runtime/cpuengine/program_cpu.go).
 "Causal" means each token may only look *backward*, never at future tokens (you
 can't peek at the answer you're trying to predict). The actual
 matching-and-blending kernel `attendToken` calls is
-[`attendBatchedHeads`](../decoder/forwardn.go).
+[`AttendBatchedHeadsP`](../internal/runtime/cpuengine/forwardn.go).
 
 Two refinements you'll see in the code, worth knowing because they're everywhere
 in modern models:
 - **Multiple "heads"** — instead of one Query/Key/Value comparison, there are
   many running in parallel (one head might track grammar, another long-range
-  topic). [internal/runtime/cpuengine/program_cpu.go:attendToken](../decoder/program_cpu.go).
+  topic). [internal/runtime/cpuengine/program_cpu.go:attendToken](../internal/runtime/cpuengine/program_cpu.go).
 - **Position information (RoPE)** — raw attention has no sense of word *order*
   ("dog bites man" = "man bites dog"). So the model rotates the Query/Key vectors
   by an amount that depends on each token's position, encoding *where* each word
-  is. [internal/runtime/cpuengine/program_cpu.go:applyRope](../decoder/program_cpu.go).
+  is. [internal/runtime/cpuengine/program_cpu.go:applyRope](../internal/runtime/cpuengine/program_cpu.go).
 
 ### 2d. The MLP — the "thinking" step
 
-After attention gathers context, the **MLP** ([mlp.go](../decoder/mlp.go))
+After attention gathers context, the **MLP** ([mlp.go](../internal/runtime/cpuengine/mlp.go))
 processes that enriched vector through a couple of big matrix multiplications with
 a nonlinear squashing function in between. Loosely: attention is *gathering
 information from neighbors*, the MLP is *computing on it*. This is where a lot of
 the model's stored "knowledge" lives. The standard form here is
-[`gatedMLP`](../decoder/mlp.go).
+[`GatedMLPAct`](../internal/runtime/cpuengine/mlp.go).
 
 (There's an important variant, **Mixture of Experts**, covered in the engineering
 section — it's central to this repo's recent work.)
@@ -146,7 +147,7 @@ section — it's central to this repo's recent work.)
 
 After the vector exits the last layer, it has been refined into a representation
 of "what should come next." The final step,
-[`logitsFromHidden`](../decoder/model.go), multiplies it against the
+[`Engine.LogitsFromHidden`](../internal/runtime/cpuengine/model_forward.go), multiplies it against the
 vocabulary table to produce one score for *every* token in the vocabulary —
 100,000 numbers, where a high score means "this token is a likely next one."
 These raw scores are called **logits**.
@@ -163,19 +164,19 @@ Now we have 100,000 scores. How do we choose one? That's
 [`SampleWithInfo`](../internal/runtime/sampling/sampler.go).
 
 - The simplest choice: just take the highest-scoring token. That's **greedy /
-  argmax** ([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/sampling/sampler.go)) — deterministic, the
+  argmax** ([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/runtime/sampling/sampler.go)) — deterministic, the
   model's single best guess.
 - More commonly we add controlled randomness so output isn't robotic.
   **Temperature** flattens or sharpens the scores (high temperature = more
   adventurous, low = more predictable). Then we usually restrict the random draw
   to the top few candidates — **top-k** (only the k best), **top-p / nucleus**
   (the smallest set covering p% of the probability) — to avoid picking something
-  absurd ([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/sampling/sampler.go)).
+  absurd ([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/runtime/sampling/sampler.go)).
 
 The scores are turned into actual probabilities via **softmax** (exponentiate and
 normalize so they sum to 1), and one token is drawn. There are also **penalties**
 to discourage the model from repeating itself
-([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/sampling/sampler.go)).
+([internal/runtime/sampling/sampler.go:Sampler.SampleWithInfo](../internal/runtime/sampling/sampler.go)).
 
 The output is a single integer — the next token.
 
@@ -218,14 +219,14 @@ So we don't. We compute each token's Key and Value once and **stash them in a
 cache**, then reuse them forever. That's the
 [KVCache](../decoder/kvcache.go), and it's why generation stays roughly
 linear instead of exploding. The cache is appended to on every step
-([internal/runtime/cpuengine/program_cpu.go:attendToken](../decoder/program_cpu.go)).
+([internal/runtime/cpuengine/program_cpu.go:attendToken](../internal/runtime/cpuengine/program_cpu.go)).
 
 The catch: this cache *grows with context length* and becomes the dominant memory
 consumer for long conversations. So a big chunk of this repo is clever ways to
 shrink it:
 - **int8 KV quantization** — store the cached Keys/Values as 8-bit integers
   instead of 32-bit floats, ~4× smaller, with a per-head scale factor to
-  reconstruct them ([internal/runtime/cpuengine/kvcache.go:quantizeHeads](../decoder/kvcache.go)).
+  reconstruct them ([internal/runtime/cpuengine/kvcache.go:quantizeHeads](../internal/runtime/cpuengine/kvcache.go)).
 - **Ring buffers for sliding-window layers** — some layers only ever need the
   last *W* tokens, so the cache for them is a fixed-size circular buffer that
   overwrites old entries instead of growing forever
@@ -252,14 +253,14 @@ faster.
 
 Some modern models replace the single MLP with *many* parallel MLPs called
 **experts**, plus a little **router** that, for each token, picks just the top few
-experts to actually run ([`moeMLP`](../decoder/mlp.go),
-[`routeExperts`](../decoder/mlp.go)). The payoff: the model can have
+experts to actually run ([`moeMLP`](../internal/runtime/cpuengine/mlp.go),
+[`RouteExperts`](../internal/runtime/cpuengine/mlp.go)). The payoff: the model can have
 huge total knowledge (many experts) while only doing a little work per token (a
 few experts). The cost: all those experts have to *exist in memory* even though
 most go unused each step.
 
 goinfer's answer is **expert demand-paging**
-([moepaging.go](../decoder/moepaging.go)): keep experts on disk (memory-mapped)
+([moepaging.go](../internal/runtime/paging/moepaging.go)): keep experts on disk (memory-mapped)
 and page them into RAM only as the router calls for them, under a memory budget.
 This is the path GLM, DeepSeek, and the other MoE families travel.
 
@@ -283,7 +284,7 @@ Rather than one tangled code path, this repo uses a **registry**
 "adapter" describing its quirks, and the engine resolves the right one at load
 time. Most families share a generic forward pass; the genuinely different ones
 (the Gated DeltaNet hybrid in
-[forward_qwen35.go](../decoder/forward_qwen35.go), the Mamba-2 hybrid in
+[forward_qwen35.go](../internal/runtime/cpuengine/forward_qwen35.go), the Mamba-2 hybrid in
 [forward_granite.go](../decoder/forward_granite.go)) get their own. This registry
 is *the* extension point — adding a new model family is mostly "write a new
 adapter."

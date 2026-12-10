@@ -1896,7 +1896,7 @@ the f16-MMA batched pass declines and the sequential per-token loop runs instead
 64 (2026-09-20, R3, docs/completed/red-october.md and docs/measurements/metal-prefill-floor-
 2026-09-20.md): the §3.2 pooled gate SHIPS at K=64 alone (critA/B/C all true, S model) and at
 K=64+128 pooled together, and the batched arm beats sequential on served TTFT by 3.83x at
-K=64 and 4.66x at K=128 (bench_peer_prefill.py, three arms interleaved, n=6) — both well past
+K=64 and 4.66x at K=128 (bench_peer_prefill.py, now `repotool bench-peer-prefill`; three arms interleaved, n=6) — both well past
 the >=2x ships band, not just the fidelity precondition. K=64 is the smaller of the two
 registered candidates {64, 128}, so it is the new floor per the brief's own decision rule.
 Previously lowered to 256 (2026-09-12, audit-metal-2026-09-12.md M-02).
@@ -5208,8 +5208,9 @@ G-02 changed and the re-bake should be refused pending investigation.
 Regenerate too on a hardware change (different Mac). Runs on every `go test` for the two
 COMMITTED models (mixtral-tiny, llama-attnfa-tiny — no heavy-model dependency, always
 available). gemma4-dense-scaled (449 MB) is NOT committed — over GitHub's practical push
-limit, unlike the tiny ones — so it's a local-only fixture regenerated deterministically via
-`scripts/pin_gemma4_dense_scaled.py`; when it's absent this test skips it and still fully
+limit, unlike the tiny ones — so it's a local-only fixture, built deterministically by
+scripts/pin_gemma4_dense_scaled.py (removed; `git show 036f568c1^:scripts/pin_gemma4_dense_scaled.py`
+recovers it); when it's absent this test skips it and still fully
 checks the other two (keyed comparison, not positional — see below), rather than failing
 opaquely or silently losing coverage for the always-available fixtures too (fixed 2026-09-21;
 every OTHER consumer of that fixture already skipped gracefully, this test was the outlier).
@@ -5242,7 +5243,7 @@ Moved from `backend/metal/snapshot_golden_test.go` (the comment above `TestMetal
 R2: attention_fa, DEFAULT ON past attnFADepthFloor=1024 (backend/metal/model.go; 1536 until B-P03). Every other
 fixture here has head_dim != 128 (mixtral-tiny: 8, gemma4-dense-scaled: 256), so
 canUseAttnFA's hd==128 guard declines on both, regardless of depth — neither can ever
-cover this kernel. llama-attnfa-tiny (scripts/pin_llama_attnfa_tiny.py) is a plain dense
+cover this kernel. llama-attnfa-tiny (committed; its generator was removed) is a plain dense
 GQA Llama shaped to clear every other guard too (no sandwich/postOnly/parallelBlock/
 attnSink/kvI8/lora/MoE/DeltaNet/qGate/window — see canUseAttnFA). Checkpoints straddle
 the floor exactly: curNKeys = pos+1, so pos=1022 (curNKeys=1023) is the last declining
@@ -5260,7 +5261,7 @@ gemma4-dense-scaled (449 MB) is NOT committed — GitHub's practical push limit 
 under that, so it can't be, unlike mixtral-tiny/llama-attnfa-tiny — and every OTHER
 consumer of this fixture (backend/metal/gemma4_dense_scaled_test.go, the cuda/gpu prefill tests,
 decoder/gemma4_moe_forward_test.go) already skips gracefully when it's absent, pointing
-at scripts/pin_gemma4_dense_scaled.py (deterministic, seed 0) to regenerate it. This test
+at scripts/pin_gemma4_dense_scaled.py (deterministic, seed 0; since removed, in git history) to regenerate it. This test
 was the one outlier that didn't, so a fresh machine got an opaque t.Fatalf instead of a
 clean skip. Skipping one model here must not cost the OTHER (committed, always-available)
 fixtures' coverage — see the schema-tolerant comparison below, keyed by (Model,Quant,Depth)

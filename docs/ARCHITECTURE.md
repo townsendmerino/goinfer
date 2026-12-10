@@ -103,7 +103,7 @@ there rather than running as a silent zero. A family's specifics are fields, not
   - final softcap and logit scale;
   - Gemma 4's per-layer embeddings and per-layer geometry: head width, KV heads, KV sharing.
 
-**Sparse MoE is configuration too.** One `moeMLP` (`decoder/mlp.go`) handles the router, the
+**Sparse MoE is configuration too.** One `moeMLP` (`internal/runtime/cpuengine/mlp.go`) handles the router, the
 experts and the shared expert.
 
 - **Routing** goes through `routeExperts`. It scores with softmax or sigmoid, and supports an optional
@@ -136,18 +136,18 @@ Mixtral, Gemma 3 and 4, Phi, GPT-2, gpt-oss, GLM-4.5/4.6, Laguna and Flint.
 Olmo Hybrid (on Metal at int4 only; on WebGPU read only on the M1 Pro's adapter).
 - Cached per layer: K/V on the softmax layers, and a recurrent matrix state (`deltaState`) on the
   linear-attention layers.
-- Code: `decoder/forward_qwen35.go` and `decoder/deltanet.go`.
+- Code: `internal/runtime/cpuengine/forward_qwen35.go` and `decoder/deltanet.go`.
 
 **latent KV (MLA)** — DeepSeek-V2, DeepSeek-V3, Kimi K2 and Ling 3.0.
 - Cached per layer: one low-rank latent (`KVCache.mlaLatent`). Per-head K/V are rebuilt from it at
   each step, with RoPE on a separate slice.
-- Code: `decoder/forward_deepseek.go`. Ling 3.0 (`bailing_hybrid`) alternates MLA with Kimi Delta
-  Attention (`decoder/kda.go`, `kdaState`); its layer program is `decoder/arch/program.go:Architecture.LayerOps`.
+- Code: `internal/runtime/cpuengine/forward_deepseek.go`. Ling 3.0 (`bailing_hybrid`) alternates MLA with Kimi Delta
+  Attention (`internal/runtime/cpuengine/kda.go`, `kdaState`); its layer program is `decoder/arch/program.go:Architecture.LayerOps`.
 
 **Mamba-2 hybrid** — Granite-4.0-H (`granitemoehybrid`) and Nemotron-H (`nemotron_h`).
 - Cached per layer: K/V on the attention layers, and a conv window plus SSM state (`mamba2State`) on
   the Mamba layers.
-- Code: `decoder/forward_granite.go`, `decoder/forward_nemotron.go` and `decoder/mamba2.go`, which
+- Code: `decoder/forward_granite.go`, `internal/runtime/cpuengine/forward_nemotron.go` and `internal/runtime/cpuengine/mamba2.go`, which
   is a sequential scan.
 
 LFM2 is filed under softmax-GQA but carries a fifth kind of state: the rolling window of its gated
@@ -316,7 +316,7 @@ Speculation is refused where it could not be exact:
 - any other `LogitProcessor`;
 - configurations whose decode and verify would run different kernels (`SpecDecodeConflict`).
 
-A DSpark drafter (`decoder/dspark.go`) is in the tree with no caller. Two drafter heads were removed
+A DSpark drafter (`internal/runtime/blockdraft/dspark.go`) is in the tree with no caller. Two drafter heads were removed
 because they did not pay, and their records stay:
 - EAGLE-3 on 2026-09-24 (`be9aeea8`; `docs/spec/05-eagle3-head.md`);
 - the MTP head adapter on 2026-09-25 (`1869c724`; `docs/spec/09-mtp-heads.md`, whose Gate 1 section
@@ -334,9 +334,9 @@ Vision in, text out, and on serve only (`--vision`).
   `GenerateQwenVL` with m-RoPE positions, `GenerateGemma4VL`). The text decoder is unchanged.
 - **Qwen3-VL** loads as a text-only decoder, and a `mistral3` checkpoint's tower is ignored.
 - **Where towers run.** Each backend's resident towers are its own, registered through `vision.RegisterResident` and
-  `vision.RegisterQwenResident`: on CUDA, `backend/cuda/tower_base.go` with `vision_register.go`, `siglip_vision.go`,
-  `qwen25_vision.go`, `grid_vision.go` and `gemma4_vision.go`; on Metal, `backend/metal/vl_towers.go`, `grid_vision.go` and
-  `gemma4_vision.go`; SigLIP on WebGPU. aikit's own GPU towers are not imported. The other towers run on the CPU.
+  `vision.RegisterQwenResident`: on CUDA, `backend/cuda/vision_register.go` with `backend/cuda/internal/towers/` (`tower_base.go`, `siglip_vision.go`,
+  `qwen25_vision.go`, `grid_vision.go` and `gemma4_vision.go`); on Metal, `backend/metal/internal/towers/` (`vl_towers.go`, `grid_vision.go` and
+  `gemma4_vision.go`); SigLIP on WebGPU. aikit's own GPU towers are not imported. The other towers run on the CPU.
 - **Where the decode runs after the image.** Resident for Gemma 3, Qwen2.5-VL and Gemma 4 26B/31B (the CPU's
   image-block prefill is uploaded with `UploadKV`; CUDA also prefills the image resident), and for GLM-OCR on CUDA.
   **Not resident:** Qwen3.5+ (a recurrent family refuses every resident branch), Gemma 4 E2B/E4B, and GLM-OCR off CUDA.
@@ -540,7 +540,7 @@ A resident backend keeps its own cache on the device, laid out its own way: CUDA
 `--ctx` pins the resident context, and `--fit=off` keeps the flat 4096. A paged-MoE load keeps
 4096 on Metal, so that the expert cache gets the memory.
 
-**The KV manager** (`internal/runtime/kvmgr`, wired in `decoder/resident_reuse.go`) owns what the resident
+**The KV manager** (`internal/runtime/kvmgr`, wired in `internal/runtime/residency/reuse.go`) owns what the resident
 slots hold; the backends own the bytes. Per slot it keeps one sequence: its token ids, its image
 spans, the adapter and KV precision it was built under, and which kernel class wrote each row. It
 decides which slot a prompt takes and how many leading tokens it may skip (below, "Across the
@@ -594,7 +594,7 @@ backends").
   floor, how much of a prefix is still physically servable (`ReusablePrefix`) and whether a cut-back is exact (`Truncate`).
   Prefix scoring, sharing and turn rewinding run on it, so CPU and resident KV share one set of rules.
 - **Not yet.** A disk tier and a block-granular host pool (the rest of KV7), and Metal's host memory: snapshots and
-  demotion are CUDA's. See [tasks/task-kv-architecture-2026-10.md](tasks/task-kv-architecture-2026-10.md).
+  demotion are CUDA's. The plan is in the KV architecture task doc in the maintainer's notes.
 
 ### Fitting to the machine
 
@@ -651,7 +651,7 @@ of available RAM). A `.gguf` is transcoded to its sidecar first; a baked-in chat
 streamed and says so. Streaming is bit-exact, because a fault re-reads the same bytes; the cost is
 fault latency.
 
-**MoE expert paging** (`expertPager`, `decoder/moepaging.go`) touches only the experts the router
+**MoE expert paging** (`ExpertPager`, `internal/runtime/paging/moepaging.go`) touches only the experts the router
 picks. `--moe-pager` chooses between two modes:
 - **`mmap`**, the Linux default: one LRU spans every layer. It issues `madvise` WILLNEED as the
   router chooses and DONTNEED on eviction.
@@ -661,7 +661,7 @@ picks. `--moe-pager` chooses between two modes:
 A 35B-A3B runs in about 16–20 GB this way. A load whose predicted rate is under 2 tok/s is refused
 without `--accept-slow`.
 
-**Dense streaming** (`layerPager`, `decoder/layerpaging.go`) keeps a window of layers. It prefetches
+**Dense streaming** (`LayerPager`, `internal/runtime/paging/layerpaging.go`) keeps a window of layers. It prefetches
 one layer ahead and drops what is behind, while the embedding and head stay resident. Own-forward
 families are excluded.
 

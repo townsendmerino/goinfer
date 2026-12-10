@@ -75,7 +75,7 @@ func TestMoERows_kernelsEqualPerPair(t *testing.T) {
 	}
 
 	checked := 0
-	for _, g := range []struct{ N, K int }{{1792, 2304}, {2304, 896}, {40, 96}} {
+	for _, g := range []struct{ N, K int }{{1792, 2304}, {2304, 896}, {40, 96}, {37, 2048}, {130, 512}} {
 		const nSlots, slot = 3, 1
 		kw, kg := g.K/8, g.K/32
 		mats := make([]linalg.WeightMat, nSlots)
@@ -156,7 +156,7 @@ func TestMoERows_kernelsEqualPerPair(t *testing.T) {
 			if e := cx.Synchronize(bg); e != nil {
 				t.Fatal(e)
 			}
-			if e := fnRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32((g.N + 7) / 8), GridY: uint32((nP + moeRowsTile - 1) / moeRowsTile), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+			if e := fnRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32((g.N + 8*moeRowsWR - 1) / (8 * moeRowsWR)), GridY: uint32((nP + moeRowsTile - 1) / moeRowsTile), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
 				gc.Arg(dW), gc.Arg(dA), gc.Arg(dGs), gc.Arg(dSc), gc.Arg(dSlot), gc.ArgValue(int32(g.N)), gc.ArgValue(int32(kw)), gc.ArgValue(int32(kg)),
 				gc.Arg(dAIdx), gc.Arg(dDIdx), gc.ArgValue(int32(nP)), gc.Arg(dOut)); e != nil {
 				t.Fatal(e)

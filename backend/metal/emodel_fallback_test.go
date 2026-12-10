@@ -20,7 +20,7 @@ import (
 func loadEModelExact(t *testing.T, n int) (*decoder.Model, *metalResident, [][]float32) {
 	t.Helper()
 	if _, err := os.Stat(eModelDir); err != nil {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_emodel_tiny.py", eModelDir)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", eModelDir)
 	}
 	t.Setenv("GOINFER_METAL_FUSED_ATTENTION", "0")
 	m, err := decoder.Load(eModelDir, decoder.Options{Backend: "metal", Quant: "int4", ResidentContext: 512})

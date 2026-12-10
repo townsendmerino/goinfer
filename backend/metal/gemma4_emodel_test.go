@@ -24,7 +24,7 @@ func eModelPrompt(t *testing.T) []int {
 	t.Helper()
 	raw, err := os.ReadFile(eModelGolden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma4_emodel_tiny.py", err)
+		t.Skipf("no golden (%v) — go generate -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int `json:"prompt_ids"`
@@ -54,7 +54,7 @@ var eModelPLEDropToken bool
 func runEModelG1(t *testing.T) eModelG1 {
 	t.Helper()
 	if _, err := os.Stat(eModelDir); err != nil {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_emodel_tiny.py", eModelDir)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", eModelDir)
 	}
 	prompt := eModelPrompt(t)
 	mg, err := decoder.Load(eModelDir, decoder.Options{Quant: "int4"})

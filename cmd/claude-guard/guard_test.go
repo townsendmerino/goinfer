@@ -50,6 +50,10 @@ var cases = []struct {
 	{"SC1", "env GOOS=linux staticcheck ./cuda/..."},
 	{"SC1", "export GOOS=linux; staticcheck ./..."},
 	{"SC1", "python3 scripts/timing_lock.py run --shared --label x -- env GOOS=linux staticcheck ./..."},
+	{"SC1", "go run ./cmd/repotool timing-lock run --shared --label x -- env GOOS=linux staticcheck ./..."},
+	{"SC1", "repotool timing-lock run --shared --label x -- env GOOS=linux staticcheck ./..."},
+	{"SC1", "~/go/bin/repotool timing-lock run -- GOOS=linux staticcheck ./..."},
+	{"", "go run ./cmd/repotool timing-lock run --shared --label x -- staticcheck ./..."},
 	{"", "staticcheck ./..."},
 	{"", "GOOS=linux go vet -tags cuda ./cuda/..."},
 	{"", "go run ./cmd/lint"},
@@ -61,6 +65,7 @@ var cases = []struct {
 	{"TL1", "mv ~/.goinfer-timing.lock /tmp/x"},
 	{"TL1", "ssh nobara 'rm -f ~/.goinfer-timing.lock'"},
 	{"", "python3 scripts/timing_lock.py status"},
+	{"", "go run ./cmd/repotool timing-lock status"},
 	{"", "cat ~/.goinfer-timing.lock"},
 	{"", "ls -la ~/.goinfer-timing.lock && rm -f /tmp/other.lock"},
 
@@ -87,6 +92,8 @@ var cases = []struct {
 	// 4: assignments after a wrapper, wrapper options with values, shell and ssh options.
 	{"SC1", "sudo GOOS=linux staticcheck ./..."},
 	{"SC1", "python3 scripts/timing_lock.py run --shared -- GOOS=linux staticcheck ./..."},
+	{"SC1", "go run ./cmd/repotool timing-lock run --shared -- GOOS=linux staticcheck ./..."},
+	{"SC1", "repotool timing-lock run --shared -- GOOS=linux staticcheck ./..."},
 	{"GA1", "sudo -u root git add -A"},
 	{"GA1", "nice -n 10 git add -A"},
 	{"GA1", "timeout -s INT 10 git add -A"},

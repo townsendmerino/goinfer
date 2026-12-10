@@ -64,6 +64,7 @@ type genRequest struct {
 	keep          int
 	msgBoundary   int
 	readOnly      bool
+	namespace     string
 	fromModel     []string
 	callPostCheck bool
 	clock         *jobs.TurnClock

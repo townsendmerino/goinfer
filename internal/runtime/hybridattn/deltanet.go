@@ -266,24 +266,11 @@ func (ds *DeltaScratch) Step(
 	return out
 }
 
-// DeltaNetCore is one token's sequential middle of the Gated DeltaNet layer, from the projections' outputs to
-// out_proj's input: the depthwise causal conv (+ SiLU) over convWin, the gated delta-rule recurrence (state in s),
-// and the gated RMSNorm (× SiLU(z)). mixed is retained in convWin, so the caller must not reuse its storage.
-func DeltaNetCore(
-	core, mixed, bt, at, z []float32,
-	convW, dtBias, negExpA, normW []float32,
-	p DeltaNetParams,
-	eps float64,
-	s []float32,
-	convWin *[][]float32,
-	timers *DeltaNetTimers,
-) {
-	var sc *DeltaScratch
-	sc.Core(core, mixed, bt, at, z, convW, dtBias, negExpA, normW, p, eps, s, convWin, timers)
-}
-
-// Core is DeltaNetCore with its conv output and recurrence buffers taken from ds; once convWin holds K-1 rows it slides
-// without allocating. While the capture hook is installed the buffers are allocated per call, since the hook may keep them.
+// Core is one token's sequential middle of the Gated DeltaNet layer, from the projections' outputs to out_proj's input: the
+// depthwise causal conv (+ SiLU) over convWin, the gated delta-rule recurrence (state in s), and the gated RMSNorm
+// (× SiLU(z)). mixed is retained in convWin, so the caller must not reuse its storage. The conv output and recurrence buffers
+// come from ds (nil allocates them); once convWin holds K-1 rows it slides without allocating. While the capture hook is
+// installed the buffers are allocated per call, since the hook may keep them.
 func (ds *DeltaScratch) Core(
 	core, mixed, bt, at, z []float32,
 	convW, dtBias, negExpA, normW []float32,

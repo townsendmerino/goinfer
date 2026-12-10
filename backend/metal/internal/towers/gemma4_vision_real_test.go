@@ -20,7 +20,7 @@ func g4vReadF32(t *testing.T, path string) []float32 {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (scripts/pin_embeddinggemma2_vision.py writes it)", err)
+		t.Fatalf("%v (restore the committed golden)", err)
 	}
 	v := make([]float32, len(raw)/4)
 	for i := range v {

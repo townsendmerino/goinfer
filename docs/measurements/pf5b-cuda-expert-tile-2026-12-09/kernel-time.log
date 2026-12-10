@@ -1,0 +1,23 @@
+=== RUN   TestMoERows_tileEqualsRows
+--- PASS: TestMoERows_tileEqualsRows (0.33s)
+=== RUN   TestMoERows_timeTile
+[moerows-time] N=1024 K=2048 pairs=8 scatter=false: rows 29.02µs tile 20.11µs (1.44x), 0 of 8192 floats differ
+[moerows-time] N=1024 K=2048 pairs=8 scatter=true: rows 24µs tile 21.31µs (1.13x), 0 of 1048576 floats differ
+[moerows-time] N=1024 K=2048 pairs=38 scatter=false: rows 60.26µs tile 41.821µs (1.44x), 0 of 38912 floats differ
+[moerows-time] N=1024 K=2048 pairs=38 scatter=true: rows 58.96µs tile 40.111µs (1.47x), 0 of 1048576 floats differ
+[moerows-time] N=1024 K=2048 pairs=64 scatter=false: rows 96.041µs tile 63.71µs (1.51x), 0 of 65536 floats differ
+[moerows-time] N=1024 K=2048 pairs=64 scatter=true: rows 95.5µs tile 65.37µs (1.46x), 0 of 1048576 floats differ
+[moerows-time] N=1024 K=2048 pairs=500 scatter=false: rows 725.693µs tile 419.172µs (1.73x), 0 of 512000 floats differ
+[moerows-time] N=1024 K=2048 pairs=500 scatter=true: rows 702.123µs tile 428.412µs (1.64x), 0 of 1048576 floats differ
+[moerows-time] N=2048 K=512 pairs=8 scatter=false: rows 27.611µs tile 22µs (1.26x), 0 of 16384 floats differ
+[moerows-time] N=2048 K=512 pairs=8 scatter=true: rows 20.62µs tile 15.43µs (1.34x), 0 of 2097152 floats differ
+[moerows-time] N=2048 K=512 pairs=38 scatter=false: rows 51.041µs tile 38.18µs (1.34x), 0 of 77824 floats differ
+[moerows-time] N=2048 K=512 pairs=38 scatter=true: rows 47.8µs tile 38.63µs (1.24x), 0 of 2097152 floats differ
+[moerows-time] N=2048 K=512 pairs=64 scatter=false: rows 75.03µs tile 58.12µs (1.29x), 0 of 131072 floats differ
+[moerows-time] N=2048 K=512 pairs=64 scatter=true: rows 75.34µs tile 60.74µs (1.24x), 0 of 2097152 floats differ
+[moerows-time] N=2048 K=512 pairs=500 scatter=false: rows 538.842µs tile 398.682µs (1.35x), 0 of 1024000 floats differ
+[moerows-time] N=2048 K=512 pairs=500 scatter=true: rows 541.642µs tile 416.621µs (1.30x), 0 of 2097152 floats differ
+--- PASS: TestMoERows_timeTile (0.30s)
+PASS
+ledger: 0 device(s) released in this run
+rc=0

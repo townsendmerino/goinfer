@@ -184,7 +184,7 @@ func TestGPU_vramNoteFiresOnlyOnExactZeroCosine(t *testing.T) {
 	}
 }
 
-// ci_checks.py packs a multi-line step with \n escapes, which the shell expanded via printf '%b'.
+// `repotool ci-checks` packs a multi-line step with \n escapes, which the shell expanded via printf '%b'.
 func TestGPU_unescapeCIMatchesPrintfB(t *testing.T) {
 	got := unescapeCI(`unformatted=$(gofmt -l .)\nif [ -n "$unformatted" ]; then\n  exit 1\nfi`)
 	if strings.Count(got, "\n") != 3 {

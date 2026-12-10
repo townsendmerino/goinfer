@@ -699,7 +699,8 @@ intermediate 9728 / vocab 151936`, `rope_theta 1e6`, `rms_norm_eps 1e-6`,
 
 ### The fixture, and what it already says
 
-`testdata/dflash_qwen3_4b_golden.json` (committed; weights are not) — `scripts/pin_dflash_trace.py`,
+`testdata/dflash_qwen3_4b_golden.json` (committed; weights are not) — `scripts/pin_dflash_trace.py` (since removed; refforward's
+`docs/anchors.md` names the commit that has it),
 f32, greedy, two fixed prompts recorded verbatim. Per trace: prompt ids, the anchor, the 16 block
 ids, per-tensor stats (`shape/mean/std/min/max/first8`) for `fused_context`, `block_in`,
 `layer_out.{0..4}` and `trunk_out`, plus the 15 drafted ids, top-8 logits per drafted position, and
@@ -2510,7 +2511,7 @@ acceptance for the Qwen3.8-27B pair: GSM8K 5.46 / MATH-500 5.28 / HumanEval 4.39
 Everything expensive already exists and is gated: the capture seam (CPU + resident), `fc` +
 `hidden_norm` fusion, `attn_block_full`, batched verify + `PrefillLastNArgmax`, `DFlashContext`
 K/V, the resident trunk, the acceptance guard, the kill-gate harness, and the reference-loop
-pattern (`scripts/ref_dspark_accept.py`). New work, if the gates pass:
+pattern (`scripts/ref_dspark_accept.py`, removed in `888c02542`; `git show 888c02542^:scripts/ref_dspark_accept.py`). New work, if the gates pass:
 
 - the two-tap conv — elementwise, two taps; the open question is where `k_{t,0}/k_{t,1}` come
   from ("dynamic" implies generated per position, presumably from the hidden state — read the

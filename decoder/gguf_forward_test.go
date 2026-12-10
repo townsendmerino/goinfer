@@ -28,7 +28,7 @@ func testGGUFParity(t *testing.T, ggufPath string, minCosine float64) {
 	}
 	raw, err := os.ReadFile(llamaForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no llama golden at %s — regenerate with scripts/pin_llama_forward.py", llamaForwardGolden)
+		t.Skipf("no llama golden at %s — its generator was removed (see git history)", llamaForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -324,7 +324,7 @@ func TestGGUF_int8_resident(t *testing.T) {
 	}
 	raw, err := os.ReadFile(llamaForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no llama golden at %s — regenerate with scripts/pin_llama_forward.py", llamaForwardGolden)
+		t.Skipf("no llama golden at %s — its generator was removed (see git history)", llamaForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -382,7 +382,7 @@ func TestGGUF_int4_resident(t *testing.T) {
 	}
 	raw, err := os.ReadFile(llamaForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no llama golden at %s — regenerate with scripts/pin_llama_forward.py", llamaForwardGolden)
+		t.Skipf("no llama golden at %s — its generator was removed (see git history)", llamaForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

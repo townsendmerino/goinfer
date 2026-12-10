@@ -5,7 +5,7 @@
 // predict each path token; this does the same on a CUDA resident (the paged-experts build for the 30B), along the route a served
 // image turn takes for a MoE decoder: the CPU prefill, the UploadKV bridge, then the resident's m-RoPE decode. The pinned
 // <out>.seqs.json (ids and path per sequence) is read, never written; the output is <out>.cuda.f32, [positions, vocab] float32,
-// graded against the Hugging Face logits by scripts/q3vlmoe_cuda_grade.py.
+// graded against the Hugging Face logits by scripts/q3vlmoe_cuda_grade.py (removed; git history).
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_Q3M_DIR=<checkpoint dir> GOINFER_Q3M_OUT=<prefix> [GOINFER_Q3M_PAGED=0 for a model that fits] \
 //	go test -tags 'cuda goinfer_testhooks' ./cuda/ -run '^TestQwen3VLMoe_cudaLogits$' -v -timeout 120m

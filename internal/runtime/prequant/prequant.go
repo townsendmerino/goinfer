@@ -31,11 +31,6 @@ func TranscodeTimed(ctx context.Context, in, out, quant string, embedInt4 bool, 
 	return decoder.TranscodeGIWTimed(ctx, in, out, quant, embedInt4, target)
 }
 
-// TranscodeLoRA is decoder.TranscodeGIWLoRA.
-func TranscodeLoRA(ctx context.Context, dir, adapter, out, quant string, embedInt4 bool, target decoder.GIWTarget) error {
-	return decoder.TranscodeGIWLoRA(ctx, dir, adapter, out, quant, embedInt4, target)
-}
-
 // TranscodeLoRATimed is decoder.TranscodeGIWLoRATimed.
 func TranscodeLoRATimed(ctx context.Context, dir, adapter, out, quant string, embedInt4 bool, target decoder.GIWTarget) (Phases, error) {
 	return decoder.TranscodeGIWLoRATimed(ctx, dir, adapter, out, quant, embedInt4, target)

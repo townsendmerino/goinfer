@@ -358,7 +358,7 @@ func TestDeclaresNativeTools_gemma4(t *testing.T) {
 }
 
 // Several tool results in a row are ONE user turn, in the template of every Qwen family goinfer's Hermes renderer serves — compared here byte
-// for byte against Qwen2.5-Coder's own template (testdata/chat_goldens/tools_qwen25_grouped.json, scripts/pin_qwen25_tools.py). The template
+// for byte against Qwen2.5-Coder's own template (testdata/chat_goldens/tools_qwen25_grouped.json, its generator, scripts/pin_qwen25_tools.py, was removed; see git history). The template
 // is read through Detect, because whether to group is read from the template's text: a bare ChatML() has no template and keeps a user turn
 // per result.
 func TestChatMLTools_groupedResultsMatchQwen25(t *testing.T) {

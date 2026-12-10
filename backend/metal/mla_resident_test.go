@@ -82,7 +82,7 @@ func TestMLAResident_guards(t *testing.T) {
 }
 
 // TestMLAResident_tier1V2LiteSlice is OP2a's tier 1: the first two
-// layers of DeepSeek-V2-Lite-Chat's Q4_K_M GGUF (layer 0 dense, layer 1 MoE; scripts/slice_gguf_layers.py), resident on
+// layers of DeepSeek-V2-Lite-Chat's Q4_K_M GGUF (layer 0 dense, layer 1 MoE; `go run ./cmd/repotool slice-gguf-layers`), resident on
 // Metal against the CPU at int4, by G2-R's bars with the dense 1.5B control (residentTier1).
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags goinfer_testhooks -count=1 -timeout 10m -run '^TestMLAResident_tier1V2LiteSlice$' -v ./metal/

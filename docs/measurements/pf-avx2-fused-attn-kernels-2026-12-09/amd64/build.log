@@ -1,0 +1,12 @@
+go: downloading go1.27.5 (linux/amd64)
+BUILD start 2026-12-09 17:21:31 PST go version go1.27.5 linux/amd64
+dec-base.test: aikit v2.1.1-0.20261209074132-4305f635f55a GOMODCACHE/github.com/townsendmerino/aikit/v2@v2.1.1-0.20261209074132-4305f635f55a
+dec-main.test: aikit  B/aikit-base
+dec-final.test: aikit  B/aikit
+2200fda735d7f86a  B/bin/attn-base.test
+2b5b3d1f1e641438  B/bin/attn-new.test
+81c9b0e19153325c  B/bin/dec-base.test
+87ca1c08cac2bff3  B/bin/dec-final.test
+8013e70ac3d8d42e  B/bin/dec-main.test
+6a20724b5497a068  B/bin/repotool
+BUILD end 17:22:04 PST

@@ -37,17 +37,16 @@ func (r *cudaResident) loadPrefillSplitKV() {
 		return
 	}
 	// The folded kernels are optional: without both, every layer keeps the unfolded ones.
-	sf, e1 := r.dev.NewComputePipeline(mod, "splitkv_scores_fold")
-	vf, e2 := r.dev.NewComputePipeline(mod, "splitkv_vsum_fold")
-	if e1 == nil && e2 == nil {
-		r.psFold.scores, r.psFold.vsum = sf, vf
+	load(&r.psScoresFold, "splitkv_scores_fold")
+	load(&r.psVsumFold, "splitkv_vsum_fold")
+	if !ok {
+		r.psScoresFold, r.psVsumFold = Pipeline{}, Pipeline{}
 	}
 }
 
 // splitKVFold is the query-head-folded form of the row-batched exact attention (splitkv_scores_fold, splitkv_vsum_fold):
 // the query heads of a KV head share one read of its keys and values, and each output is the unfolded kernels' bit for bit.
 type splitKVFold struct {
-	scores, vsum Pipeline          // zero when they did not load
 	off          bool              // test seam: keep the unfolded kernels
 	boundOnly    bool              // test seam: keep attn_batched below its bound
 	shapeForTest *splitKVFoldShape // test seam: the kernel instance to launch in place of the table's
@@ -97,13 +96,13 @@ func splitKVFoldServes(Ly *cudaLayer, nH int) (splitKVFoldShape, bool) {
 // foldShape reports the folded-kernel instance layer Ly's row groups take, or ok false when the layer keeps the unfolded
 // kernels: the folded ones must have loaded and serve the layer (splitKVFoldServes), the pass must carry no image blocks,
 // and the score stride must be a multiple of 4 (their float4 reads).
-func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKVFoldShape, bool) {
-	if f.off || f.scores == (Pipeline{}) || f.vsum == (Pipeline{}) || nBlocks > 0 || stride%4 != 0 {
+func (r *cudaResident) foldShape(Ly *cudaLayer, nBlocks, stride int) (splitKVFoldShape, bool) {
+	if r.psFold.off || r.psScoresFold == (Pipeline{}) || r.psVsumFold == (Pipeline{}) || nBlocks > 0 || stride%4 != 0 {
 		return splitKVFoldShape{}, false
 	}
-	sh, ok := splitKVFoldServes(Ly, nH)
-	if ok && f.shapeForTest != nil {
-		return *f.shapeForTest, true
+	sh, ok := splitKVFoldServes(Ly, r.nH)
+	if ok && r.psFold.shapeForTest != nil {
+		return *r.psFold.shapeForTest, true
 	}
 	return sh, ok
 }
@@ -112,8 +111,11 @@ func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKV
 // on a float4 boundary, which the folded value sum reads its scores by.
 func splitKVStride(keys int) int { return (keys + 3) &^ 3 }
 
+// prefillSplitKVReady reports whether the row-batched exact attention can serve this model: its kernels loaded (while
+// planning, a build whose modules load) and the model has no attention softcap. prefill_splitkv.cu has no capped build, so a
+// capped layer keeps attn_batched, and a capped pass past attn_batched's bound declines (checkPrefillShmem).
 func (r *cudaResident) prefillSplitKVReady() bool {
-	return r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{}))
+	return r.attnCap == 0 && (r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{})))
 }
 
 // fusedLoadedFor reports whether the fused prefill attention is loaded for head dim hd. While planning (before any module loads)
@@ -140,14 +142,14 @@ func (r *cudaResident) prefillSplitKVServes(Ly *cudaLayer, maxNWin int, blocks b
 // fused attention may serve (fusedMayServe) keeps the bound, so its passes and their price stay as they are. While
 // planning (before any module loads) it answers as a build whose modules load.
 func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
-	if r.psFold.boundOnly || r.psFold.off || r.fusedMayServe(Ly.hd) {
+	if !r.prefillSplitKVReady() || r.psFold.boundOnly || r.psFold.off || r.fusedMayServe(Ly.hd) {
 		return false
 	}
 	if r.planning {
 		_, ok := splitKVFoldServes(Ly, r.nH)
 		return ok
 	}
-	_, ok := r.psFold.foldShape(Ly, r.nH, 0, 0)
+	_, ok := r.foldShape(Ly, 0, 0)
 	return ok
 }
 
@@ -269,13 +271,13 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 	if nBlocks > 0 {
 		blocksArg = Arg(imgBlk)
 	}
-	fold, folded := r.psFold.foldShape(Ly, r.nH, nBlocks, stride)
+	fold, folded := r.foldShape(Ly, nBlocks, stride)
 	g := r.nH / max(Ly.nKV, 1)
 	for row0 := 0; row0 < M; row0 += R {
 		n := min(R, M-row0)
 		widest := startPos + row0 + n // the last row of the group attends this many keys before its window
 		if folded {
-			if e := r.launch(r.psFold.scores, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + fold.scRows - 1) / fold.scRows),
+			if e := r.launch(r.psScoresFold, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + fold.scRows - 1) / fold.scRows),
 				BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(fold.scRows * g * Ly.hd * 4)},
 				r.kvScaled(l, Arg(qBb), Arg(r.kvK(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
 					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.scRows)),
@@ -287,7 +289,7 @@ func (r *cudaResident) prefillSplitKVAttn(l, startPos, M int, qBb, cctxB, scB, i
 				gpu.ArgValue(int32(stride)), Arg(invB), r.sinkArg(l), blocksArg, gpu.ArgValue(int32(nBlocks))); e != nil {
 				return e
 			}
-			if e := r.launch(r.psFold.vsum, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd/splitKVFoldDims + dTile - 1) / dTile), GridZ: uint32((n + fold.vsRows - 1) / fold.vsRows), BlockX: dTile, BlockY: 1, BlockZ: 1},
+			if e := r.launch(r.psVsumFold, LaunchConfig{GridX: uint32(Ly.nKV), GridY: uint32((Ly.hd/splitKVFoldDims + dTile - 1) / dTile), GridZ: uint32((n + fold.vsRows - 1) / fold.vsRows), BlockX: dTile, BlockY: 1, BlockZ: 1},
 				r.kvScaled(l, Arg(scB), Arg(r.kvV(l)), Arg(r.kvT(l)), Arg(invB), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)), gpu.ArgValue(int32(Ly.hd)),
 					gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(row0)), gpu.ArgValue(int32(n)), gpu.ArgValue(int32(fold.vsRows)),
 					gpu.ArgValue(int32(stride)), Arg(cctxB))...); e != nil {

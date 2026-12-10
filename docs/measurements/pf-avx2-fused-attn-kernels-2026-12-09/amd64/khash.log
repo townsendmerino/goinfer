@@ -1,0 +1,4 @@
+aikit-base        PFAVX2HASH matmulbt shapes=2287 fnv64a=440f7810019424cc | fused cases=384 fnv64a=b52529bc1e2ca80b | kernels [avx2 f16c popcnt]
+aikit-base noavx2 PFAVX2HASH matmulbt shapes=2287 fnv64a=e76ad5f1f2f59b4a | fused cases=384 fnv64a=485afa56000a6a71 | kernels [f16c popcnt]
+aikit        PFAVX2HASH matmulbt shapes=2287 fnv64a=440f7810019424cc | fused cases=384 fnv64a=b52529bc1e2ca80b | kernels [avx2 f16c popcnt]
+aikit noavx2 PFAVX2HASH matmulbt shapes=2287 fnv64a=e76ad5f1f2f59b4a | fused cases=384 fnv64a=485afa56000a6a71 | kernels [f16c popcnt]

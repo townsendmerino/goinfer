@@ -92,7 +92,7 @@ func run(argv []string, w io.Writer) int {
 	if name == "mutation" {
 		return runMutation(rest, w)
 	}
-	// `ledger` has its own subcommands and flags (ported from scripts/gate_ledger.py).
+	// `ledger` has its own subcommands and flags.
 	if name == "ledger" {
 		return runLedger(rest, w)
 	}

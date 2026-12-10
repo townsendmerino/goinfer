@@ -213,7 +213,7 @@ func TestParity_collectsManifestRowsInStreamOrder(t *testing.T) {
 	}
 }
 
-// parseExports reads what asset_registry.py writes for the shell to source.
+// parseExports reads what `repotool asset-registry` writes for the shell to source.
 func TestParity_parseExports(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/assets.env"
@@ -230,7 +230,7 @@ func TestParity_parseExports(t *testing.T) {
 func writeFile(path, body string) error { return os.WriteFile(path, []byte(body), 0o644) }
 
 // ---------------------------------------------------------------------------
-// Composition census (migrated from scripts/sweep_composition.py).
+// Composition census.
 // ---------------------------------------------------------------------------
 
 // A gate whose test source cannot be located is UNKNOWN, never f32. Defaulting would inflate the

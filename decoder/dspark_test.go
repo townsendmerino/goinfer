@@ -27,7 +27,7 @@ import (
 // at layer 0: the same code passes the DFlash fixture, so a DSpark failure here would localize the difference rather
 // than hide it.
 //
-// Fixtures: testdata/dspark_qwen3_4b_golden.json + dspark_qwen3_4b_ref.safetensors, from scripts/pin_dspark_trace.py.
+// Fixtures: testdata/dspark_qwen3_4b_golden.json + dspark_qwen3_4b_ref.safetensors, from the dspark_trace pin script (refforward's docs/anchors.md).
 // Weights are an asset (GOINFER_DSPARK_F32): T3-in-practice, not CI, exactly as the DFlash gate.
 const (
 	dsparkRefPath    = "../testdata/dspark_qwen3_4b_ref.safetensors"
@@ -56,7 +56,7 @@ func TestDSpark_referenceParity(t *testing.T) {
 	dir := assetPath(t, "GOINFER_DSPARK_F32")
 	raw, err := os.ReadFile(dsparkGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — run scripts/pin_dspark_trace.py", dsparkGoldenPath)
+		t.Skipf("no golden at %s — the dspark_trace pin script (refforward's docs/anchors.md)", dsparkGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -67,7 +67,7 @@ func TestDSpark_referenceParity(t *testing.T) {
 	}
 	ref, err := safetensors.OpenSafetensorsMmap(dsparkRefPath)
 	if err != nil {
-		t.Skipf("no reference tensors (%v) — run scripts/pin_dspark_trace.py", err)
+		t.Skipf("no reference tensors (%v) — the dspark_trace pin script (refforward's docs/anchors.md)", err)
 	}
 	defer ref.Close()
 
@@ -182,7 +182,7 @@ func TestDSpark_targetEndToEnd(t *testing.T) {
 	tdir := assetPath(t, "GOINFER_QWEN3_4B")
 	raw, err := os.ReadFile(dsparkGoldenPath)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_dspark_trace.py", err)
+		t.Skipf("no golden (%v) — the dspark_trace pin script (refforward's docs/anchors.md)", err)
 	}
 	var g dsparkGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

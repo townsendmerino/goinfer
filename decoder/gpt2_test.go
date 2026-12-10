@@ -35,7 +35,7 @@ func TestGPT2_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(gpt2ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no GPT-2 golden at %s — regenerate with scripts/pin_llama_forward.py", gpt2ForwardGolden)
+		t.Skipf("no GPT-2 golden at %s — regenerate with go generate -tags realckpt -run refforward ./decoder/", gpt2ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

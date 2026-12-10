@@ -3,7 +3,7 @@
 // G-S10c: Qwen3-VL-2B on an image
 // prompt, goinfer's float32 CPU prefill (aikit's tower with DeepStack, then the decoder adding each DeepStack set after
 // its layer) against transformers' Qwen3VLForConditionalGeneration in float32, on identical inputs: HF's own ids, pixel
-// values and grid (scripts/pin_qwen3vl_image_real.py, GOINFER_S10C_OUT). PASS: last-position logit cosine >= 0.999,
+// values and grid (scripts/pin_qwen3vl_image_real.py (removed; git history), GOINFER_S10C_OUT). PASS: last-position logit cosine >= 0.999,
 // argmax equal, and argmax agreement >= 95% over the text positions after the image. Planted defects, each must fail
 // the last-position bar: (1) the DeepStack sets not added; (2) added one layer late; (3) added to the text positions
 // too (each set's mean image row at every text position).
@@ -33,7 +33,7 @@ func TestQwen3VLImageReal(t *testing.T) {
 	ckpt := assetPath(t, "GOINFER_QWEN3VL_2B")
 	out := os.Getenv("GOINFER_S10C_OUT")
 	if out == "" {
-		t.Skip("set GOINFER_S10C_OUT to pin_qwen3vl_image_real.py's output")
+		t.Skip("set GOINFER_S10C_OUT to the HF reference's output (its generator was removed (see git history))")
 	}
 	var in struct {
 		IDs   []int  `json:"input_ids"`

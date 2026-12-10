@@ -10,7 +10,7 @@ import (
 // Gemma 4 E4B's current template (google/gemma-4-E4B-it @ ee0ef602) and Nemotron 3.5 Bolt E4B's (nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
 // @ 49843eed, the template its Q4_K_M GGUF embeds) are the canonical Gemma 4 template without the closed scaffold after a thinking-off
 // generation prompt; Bolt's also writes an assistant message's text before its tool calls. The golden is Hugging Face's own rendering of
-// both templates (scripts/pin_chat_think_history.py, PIN_CKPTS=gemma-4-E4B-it,nemotron-3.5-bolt-e4b; 24 cases x 3 modes each, the
+// both templates (the removed scripts/pin_chat_think_history.py, in git history; PIN_CKPTS=gemma-4-E4B-it,nemotron-3.5-bolt-e4b; 24 cases x 3 modes each, the
 // two-turn tool conversation included). Every prompt must be byte-identical, tool declarations included.
 func TestGemma4BareOff_templateMatchesHuggingFace(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "testdata", "chat_think_goldens", "gemma4_bare_think_history.json"))

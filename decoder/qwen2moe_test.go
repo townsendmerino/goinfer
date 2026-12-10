@@ -21,7 +21,8 @@ import (
 // exercises the routed-expert sum, the shared expert, and the sigmoid gate.
 //
 //	hf download katuni4ka/tiny-random-qwen1.5-moe --local-dir testdata/tiny-qwen2-moe
-//	.venv/bin/python scripts/pin_llama_forward.py testdata/tiny-qwen2-moe qwen2moe
+//
+// The golden's generator, scripts/pin_llama_forward.py, was removed (git history).
 const (
 	qwen2moeModelDir        = "../testdata/tiny-qwen2-moe"
 	qwen2moeForwardGolden   = "../testdata/qwen2moe_forward_golden.json"
@@ -31,7 +32,7 @@ const (
 func TestQwen2Moe_forwardParity(t *testing.T) {
 	raw, err := os.ReadFile(qwen2moeForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no qwen2_moe golden at %s — regenerate with scripts/pin_llama_forward.py", qwen2moeForwardGolden)
+		t.Skipf("no qwen2_moe golden at %s — its generator was removed (see git history)", qwen2moeForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -46,7 +47,7 @@ func TestQwen2Moe_forwardParity(t *testing.T) {
 	// fixture must SKIP, like the siblings.
 	for _, f := range []string{"/model.safetensors", "/config.json"} {
 		if _, err := os.Stat(qwen2moeModelDir + f); errors.Is(err, fs.ErrNotExist) {
-			t.Skipf("qwen2_moe checkpoint at %s is missing %s — regenerate with scripts/pin_llama_forward.py",
+			t.Skipf("qwen2_moe checkpoint at %s is missing %s — its generator was removed (see git history)",
 				qwen2moeModelDir, strings.TrimPrefix(f, "/"))
 		}
 	}

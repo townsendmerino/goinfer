@@ -18,6 +18,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/engine"
 	"github.com/townsendmerino/goinfer/internal/app/connect"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/carriedids"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/stores"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
@@ -53,6 +54,8 @@ type modelCaches struct {
 	idsIdent        string
 	maxTokBytesOnce sync.Once // byte length of the longest token in the vocab (pre-tokenize guard)
 	maxTokBytes     int
+	repliesOnce     sync.Once // bounded cache of recent replies that spelled a special token out as text
+	replies         *carriedids.ReplyCache
 }
 
 // decisionState groups the /v1/systemone decision-routing state on a loadedModel (Route B head, Route C Clef, or lazy label decider).
@@ -867,6 +870,9 @@ func (lm *loadedModel) streamTokens(parent context.Context, cancel context.Cance
 	}
 	if gr.outcome != nil {
 		gr.outcome.IDs, gr.outcome.Done, gr.outcome.StopHit = ids, true, stopHit != ""
+	}
+	if stopHit == "" && parent.Err() == nil && len(ids) > 0 {
+		lm.recordReply(gr.namespace, gr.promptIDs, ids)
 	}
 	if tr != nil {
 		tr.generated(lm, gr, reportNow(report), ids)

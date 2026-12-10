@@ -1,0 +1,45 @@
+HASH start 2026-12-09 22:32:38 PST
+== base 0.5B GOMAXPROCS=default 22:32:38
+base p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=0.5B quant=int4
+base p0 PFAHASH 0.5B prompt=text depth=512 logits=151936 fnv64a=1e9c55e4e87cc068 argmax=279  (2.0 s)
+base p0 PFAHASH 0.5B prompt=text depth=3900 logits=151936 fnv64a=a56bbe4980e1dacf argmax=2  (22.6 s)
+base p0 PFAHASH 0.5B prompt=spread depth=512 logits=151936 fnv64a=07b4608cb71fe4f7 argmax=6  (2.6 s)
+base p0 PFAHASH 0.5B prompt=spread depth=3900 logits=151936 fnv64a=d4530165a50be981 argmax=1028  (31.5 s)
+base p0 --- PASS: TestPFAuditHash (59.40s)
+== final 0.5B GOMAXPROCS=default 22:33:38
+final p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=0.5B quant=int4
+final p0 PFAHASH 0.5B prompt=text depth=512 logits=151936 fnv64a=1e9c55e4e87cc068 argmax=279  (2.6 s)
+final p0 PFAHASH 0.5B prompt=text depth=3900 logits=151936 fnv64a=a56bbe4980e1dacf argmax=2  (30.5 s)
+final p0 PFAHASH 0.5B prompt=spread depth=512 logits=151936 fnv64a=07b4608cb71fe4f7 argmax=6  (2.6 s)
+final p0 PFAHASH 0.5B prompt=spread depth=3900 logits=151936 fnv64a=d4530165a50be981 argmax=1028  (31.2 s)
+final p0 --- PASS: TestPFAuditHash (67.65s)
+== base 1.5B GOMAXPROCS=default 22:34:46
+base p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=1.5B quant=int4
+base p0 PFAHASH 1.5B prompt=text depth=512 logits=151936 fnv64a=002c6af73c37a3e7 argmax=15  (9.1 s)
+base p0 PFAHASH 1.5B prompt=text depth=3900 logits=151936 fnv64a=55e057334c219388 argmax=15  (82.2 s)
+base p0 PFAHASH 1.5B prompt=spread depth=512 logits=151936 fnv64a=0fbb24d68bfdc395 argmax=28501  (9.5 s)
+base p0 PFAHASH 1.5B prompt=spread depth=3900 logits=151936 fnv64a=5a76f27fdbe935a3 argmax=8  (87.2 s)
+base p0 --- PASS: TestPFAuditHash (189.87s)
+== final 1.5B GOMAXPROCS=default 22:37:56
+final p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=1.5B quant=int4
+final p0 PFAHASH 1.5B prompt=text depth=512 logits=151936 fnv64a=002c6af73c37a3e7 argmax=15  (8.7 s)
+final p0 PFAHASH 1.5B prompt=text depth=3900 logits=151936 fnv64a=55e057334c219388 argmax=15  (83.2 s)
+final p0 PFAHASH 1.5B prompt=spread depth=512 logits=151936 fnv64a=0fbb24d68bfdc395 argmax=28501  (9.4 s)
+final p0 PFAHASH 1.5B prompt=spread depth=3900 logits=151936 fnv64a=5a76f27fdbe935a3 argmax=8  (84.6 s)
+final p0 --- PASS: TestPFAuditHash (187.66s)
+== base phi3-mini GOMAXPROCS=default 22:41:03
+base p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=phi3-mini quant=q4k
+base p0 PFAHASH phi3-mini prompt=text depth=512 logits=32064 fnv64a=48ab18999b72fee6 argmax=10694  (23.3 s)
+base p0 PFAHASH phi3-mini prompt=text depth=3900 logits=32064 fnv64a=b7640955d471d4f4 argmax=13  (217.9 s)
+base p0 PFAHASH phi3-mini prompt=spread depth=512 logits=32064 fnv64a=6408f216cfa0879b argmax=262  (23.5 s)
+base p0 PFAHASH phi3-mini prompt=spread depth=3900 logits=32064 fnv64a=4956f29010c4c5f2 argmax=29879  (215.4 s)
+base p0 --- PASS: TestPFAuditHash (481.75s)
+== final phi3-mini GOMAXPROCS=default 22:49:06
+final p0 PFAHASH GOMAXPROCS=8 GOARCH=amd64 model=phi3-mini quant=q4k
+final p0 PFAHASH phi3-mini prompt=text depth=512 logits=32064 fnv64a=48ab18999b72fee6 argmax=10694  (23.8 s)
+final p0 PFAHASH phi3-mini prompt=text depth=3900 logits=32064 fnv64a=b7640955d471d4f4 argmax=13  (219.1 s)
+final p0 PFAHASH phi3-mini prompt=spread depth=512 logits=32064 fnv64a=6408f216cfa0879b argmax=262  (23.9 s)
+final p0 PFAHASH phi3-mini prompt=spread depth=3900 logits=32064 fnv64a=4956f29010c4c5f2 argmax=29879  (218.5 s)
+final p0 --- PASS: TestPFAuditHash (486.91s)
+HASH 12 of 12 identical in the old and the new build
+HASH end 22:57:13 PST rc=0

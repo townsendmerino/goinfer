@@ -101,7 +101,7 @@ func TestServe_everyTokenizingRouteGuardsItsInputSize(t *testing.T) {
 	// Direct calls, plus the prompt builders that tokenize TRANSITIVELY: serveVisionChatWith has no tokenizer call
 	// of its own (visionPrompt does), so a check on direct calls alone passes over the route the guard protects.
 	tokenizers := []string{
-		"lm.promptForT(", "lm.tk.EncodeSegments(", "lm.tk.Encode(", "lm.encode(",
+		"lm.promptForT(", "lm.encodePrompt(", "lm.encodePromptIn(", "lm.tk.EncodeSegments(", "lm.tk.Encode(", "lm.encode(",
 		"lm.visionPrompt(", "lm.visionPromptN(", "lm.imagesPrompt(",
 	}
 

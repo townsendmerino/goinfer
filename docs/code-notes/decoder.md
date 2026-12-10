@@ -12797,7 +12797,7 @@ bash with `[ -e ]`. Two implementations of "is this asset present", free to disa
     loadInt4Model, none at all -- so one box ran different gates against different files.
 
 Now both sides read testdata/assets.json and apply the predicate it states. The two
-implementations (this file and scripts/asset_registry.py) are checked against each other by
+implementations (this file and `go run ./cmd/repotool asset-registry`) are checked against each other by
 TestAssetRegistry_agreesWithPreflight rather than assumed to match.
 ```
 
@@ -13531,7 +13531,8 @@ late — a structurally-correct-looking head sat at alpha~0.3 for weeks because 
 compared it to the reference at the tensor level.
 
 The fixture is the reference's own output, not a reimplementation of it:
-scripts/pin_dflash_trace.py runs z-lab/Qwen3-4B-DFlash-b16's shipped dflash.py
+scripts/pin_dflash_trace.py (since removed; refforward's docs/anchors.md names the commit that
+has it) runs z-lab/Qwen3-4B-DFlash-b16's shipped dflash.py
 (unmodified, MIT) and dumps the drafter's INPUTS (fused_context, block_in) alongside
 every layer output. So this test feeds the reference's inputs to our forward and
 compares layer by layer — a mismatch localizes to a layer instead of surfacing as
@@ -13604,7 +13605,8 @@ per-layer comparison below would diverge at layer 0 — the same code passes the
 fixture, so a DSpark failure here would localize the difference rather than hide it.
 
 Fixtures: testdata/dspark_qwen3_4b_golden.json + dspark_qwen3_4b_ref.safetensors, from
-scripts/pin_dspark_trace.py. Weights are an asset (GOINFER_DSPARK_F32) — T3-in-practice,
+scripts/pin_dspark_trace.py (since removed; refforward's docs/anchors.md names the commit that has
+it). Weights are an asset (GOINFER_DSPARK_F32) — T3-in-practice,
 not CI, exactly as the DFlash gate.
 ```
 
@@ -14467,7 +14469,7 @@ measured size, not a loosened bar to paper over a regression.
 Moved from `decoder/fixture_identity_test.go` (the comment above `requireFixtureIdentity`) on 2026-10-09.
 
 ```text
-The tiny parity checkpoints are gitignored and regenerated per machine by scripts/pin_*.py, but the
+The tiny parity checkpoints are gitignored and were regenerated per machine by scripts/pin_*.py (since removed), but the
 goldens recorded from them are committed — and the pin scripts do not reproduce the same random weights
 across torch/transformers versions. So a box whose checkpoint was re-pinned elsewhere compares the
 committed golden against DIFFERENT weights, and the parity test reports a meaningless cosine (−0.04 for
@@ -14759,7 +14761,7 @@ forward on actual released weights, text-only (the VL wrapper's vision path is n
 4B fits an f32 forward in RAM, so Options{} ⇒ quantNone and the gate is a TIGHT cosine vs the
 HF f32 golden (argmax + greedy continuation + cosine ≥ 0.9999). Verifies the gemma3 axis on
 real weights: sandwich (4-norm) placement + per-head QK-norm + sliding-window interleave +
-embed scale. Fixture: scripts/pin_gemma3_4b_text.py. This is the real-oracle emit gate that
+embed scale. Fixture: the go:generate lines in refforward_goldens_realckpt_test.go. This is the real-oracle emit gate that
 moves gemma3 pending → validated (batched-prefill coverage: gemma3 is canBatchN-batchable).
 ```
 
@@ -14947,7 +14949,7 @@ mirroring TestGemma4VL_textParity's shape: on a use_bidirectional_attention=
 confirmed this session that HF's own forward degrades block_sequence_ids to
 an all -1 tensor when there is no multimodal content, which makes
 blockwise_overlay unconditionally false, i.e. plain causal (see
-scripts/pin_gemma4_vl_bidir_tiny.py's docstring for the citation). This test
+the docstring of scripts/pin_gemma4_vl_bidir_tiny.py, since removed, for the citation). This test
 checks BOTH the unchanged sequential path (m.forward, via runLayersGemma4)
 AND the new batched path (runLayersGemma4FromEmbedN with imgLen=0) against
 the HF golden, and against each other — the regression check the plan
@@ -14987,8 +14989,8 @@ TestGenerateGemma4VL_eModelDecodesResident.
 Moved from `decoder/gemma4_vl_test.go` (the comment above `TestGemma4VL_textParity`) on 2026-10-09.
 
 ```text
-TestGemma4VL_textParity loads the tiny Gemma 4 VL checkpoint (scripts/
-pin_gemma4_vl_tiny.py) through goinfer's loader + forward and asserts the
+TestGemma4VL_textParity loads the tiny Gemma 4 VL checkpoint (golden: the go:generate
+lines in refforward_goldens_test.go) through goinfer's loader + forward and asserts the
 TEXT-ONLY path matches the HF golden. Same P0 invariant as Gemma 3's own
 TestGemma3VL_textParity: a VL checkpoint's text decoder (vision_tower/
 embed_vision ignored) loads and runs exactly like a plain gemma4.
@@ -15806,7 +15808,7 @@ Moved from `decoder/gemma4_12btrace_test.go` (the comment above `TestGemma4_12B_
 ```text
 TestGemma4_12B_trace drives the 12B GGUF over the HF trace's prompt and dumps a
 last-position per-layer residual trace + the layer 4/5 q/k/v, for an offline
-cosine diff against the HF reference (scripts/diff_gemma4_12b.py). Debug aid for
+cosine diff against the HF reference (scripts/diff_gemma4_12b.py, since removed). Debug aid for
 the parked K=V forward — gated on G4_TRACE so it never runs in normal CI.
 ```
 
@@ -16323,7 +16325,8 @@ Moved from `decoder/laguna_real_test.go` (the comment above `TestLagunaReal_orac
 TestLagunaReal_oracle is the T3 numeric row: the released bf16 weights matched against an
 HF bf16 forward of the SAME weights, pinned offline via scripts/pin_sequential_oracle.py
 (accelerate disk offload — the reference and goinfer are never resident at the same instant,
-the same technique scripts/pin_qwen3next_real.py already proved on an 80B model). Until this
+the same technique scripts/pin_qwen3next_real.py already proved on an 80B model). Both scripts
+are removed; the golden now comes from a go:generate line in refforward_goldens_realckpt_test.go. Until this
 gate, TestLagunaReal_gate above was coherence-only BY DESIGN: it proves the loader reads the
 real checkpoint correctly (three real surprises found that way, see the file doc comment) but
 never compared a single logit against an independent reference.
@@ -17895,7 +17898,7 @@ committed its config but not that file, so on a fresh checkout the one fixture t
 committed now). A gate whose key subtest can vanish into a skip is not a gate.
 
 Both the public path and the sequential path are compared with HF, so a mutation of either final-norm site fails. Regenerate the golden with
-scripts/pin_prompt_hidden_all.py.
+the go:generate lines in refforward_goldens_test.go.
 ```
 
 Since 2026-12-05 the goldens are refforward's (`decoder/refforward_goldens_test.go`) and that script is gone.
@@ -18003,8 +18006,8 @@ THE ORACLE SHAPE DIFFERS FROM EVERY OTHER FAMILY IN THIS BATCH. The existing tin
 no real processor in the loop. This gate instead runs the real AutoImageProcessor on a real
 image (testdata/qwen25vl_preprocess_image.png — pre-sized so smart_resize is a no-op,
 isolating decoder-on-real-weights from resize/bicubic parity, which
-pin_qwen25vl_preprocess.py already pins separately) through the real vision encoder and the
-real text decoder. Fixture: scripts/pin_qwen25vl_real.py.
+pin_qwen25vl_preprocess.py, since removed, pinned separately) through the real vision encoder and the
+real text decoder. Fixture: the go:generate lines in refforward_goldens_realckpt_test.go.
 
 SCOPED TO THE PREFILL FORWARD ONLY — NOT GREEDY CONTINUATION. Every other real-checkpoint
 gate in this session's finishing pass checks a multi-step greedy continuation using
@@ -18318,6 +18321,8 @@ Moved from `decoder/qwen3_5_realckpt_test.go` (the comment above `TestQwen38Real
 TestQwen38Real_oracle is the T3 numeric row: the released bf16 weights matched against an
 HF bf16 forward of the SAME weights, pinned offline via scripts/pin_sequential_oracle.py
 (accelerate disk offload, the same technique pin_qwen3next_real.py proved on an 80B model).
+Both scripts are removed; the golden now comes from a go:generate line in
+refforward_goldens_realckpt_test.go.
 Until this gate, TestQwen38Real_gate above was coherence-only — this doc's own manifest text
 said plainly that no bf16 reference forward had ever been run. The released checkpoint is a
 vision-language wrapper (Qwen3_5ForConditionalGeneration) even though only the text path is
@@ -18356,9 +18361,9 @@ missing since 2026-08-17, when it was blocked as "no full reference forward of a
 model fits 62GB".
 
 THAT BLOCKER WAS ABOUT CO-RESIDENCY, AND CO-RESIDENCY IS NOT REQUIRED. The reference and
-goinfer never have to be alive at the same instant: scripts/pin_qwen3next_real.py writes the
+goinfer never have to be alive at the same instant: scripts/pin_qwen3next_real.py wrote the
 bf16 logits to a JSON golden through accelerate's disk offload, and this test reads that file
-back in a separate process. Pinning offline is how every tiny golden in this repo is already
+back in a separate process. (The golden is committed; its generator was removed.) Pinning offline is how every tiny golden in this repo is already
 made; the earlier slice route generalised the SLICE when what needed generalising was the
 PINNING.
 
@@ -19238,7 +19243,7 @@ Real-model gates for Spark-X2.5-1.7B (model_type "spark2_5", Spark2_5ForCausalLM
 the T3 promotion of the spark2_5 family from Gate 1's
 tiny-random synthetic fixture to a released checkpoint. 1.7B is the smaller of the two
 released sizes (task doc's own "start with the 1.7B... then the 4B"). Fixture:
-scripts/pin_spark2_5_real.py.
+the go:generate lines in refforward_goldens_realckpt_test.go.
 
 TestSpark25Real_gate and TestSpark25Real_fitGuardLongContext need OPPOSITE fit-guard states and
 must be run as SEPARATE invocations, not together: this machine's real headroom (~8 GB) is

@@ -14,14 +14,14 @@ import (
 )
 
 // TestGatedDeltaNet_parity checks goinfer's Gated DeltaNet primitive op-for-op
-// against a traced HF layer (scripts/pin_qwen35_deltanet.py forces the exact
+// against a traced HF layer (the qwen35_deltanet pin script (refforward's docs/anchors.md) forces the exact
 // per-step recurrence). Validates the conv + gates + gated delta recurrence +
 // gated RMSNorm + out_proj end to end, independent of the model weight loader.
 func TestGatedDeltaNet_parity(t *testing.T) {
 	const path = "../testdata/qwen35_deltanet_golden.json"
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — run scripts/pin_qwen35_deltanet.py", path)
+		t.Skipf("no golden at %s — the qwen35_deltanet pin script (refforward's docs/anchors.md)", path)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

@@ -12,11 +12,11 @@ import (
 )
 
 // G-S14g2: timestamps and sequential long-form against transformers' generate(return_timestamps=True, return_segments=True) on a tiny random-weight Whisper
-// whose vocabulary has the real layout in miniature (testdata/whisper-tiny-ts; scripts/pin_whisper_ts_tiny.py). Random weights make every branch of the timestamp rules fire.
+// whose vocabulary has the real layout in miniature (testdata/whisper-tiny-ts; its generator, scripts/pin_whisper_ts_tiny.py, was removed; see git history). Random weights make every branch of the timestamp rules fire.
 
 func tsDir() string { return filepath.Join("../../../testdata/whisper-tiny-ts") }
 
-// tsClip rebuilds scripts/pin_whisper_ts_tiny.py's clip: every step is exact in float64, so the float32 samples are the reference's.
+// tsClip rebuilds that generator's clip: every step is exact in float64, so the float32 samples are the reference's.
 func tsClip(n, a, b int) []float32 {
 	out := make([]float32, n)
 	for i := range n {
