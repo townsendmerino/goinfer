@@ -17,6 +17,7 @@ import (
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 	"github.com/townsendmerino/goinfer/internal/runtime/moecache"
 )
 
@@ -184,7 +185,8 @@ func TestMoERows_realMellumIdentityAndAB(t *testing.T) {
 // difference into a large one: the first code that crosses a rounding boundary moves the logits by several percent, as
 // does moving each input element of the card's own path by one unit in the last place. So the outputs are graded two
 // ways: against that null arm (TestMoECPUMissesAB), and one step at a time from the same state, where no layer may part
-// from the card unless its quantized MoE input does (TestMoECPUMissesStep).
+// from the card unless one of its int8 vectors does, the MoE input or an expert's gated intermediate
+// (TestMoECPUMissesStep).
 //
 //	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' ./backend/cuda/ -run 'TestMoECPUMisses(AB|Step)' -v -timeout 30m
 
@@ -340,14 +342,14 @@ func TestMoECPUMissesAB(t *testing.T) {
 
 // TestMoECPUMissesStep takes one decode step at 8 positions from the same state in both arms, the CPU arm with an empty
 // expert cache so that every routed expert runs on the CPU, and compares the residual after every layer. The layers must
-// agree within 1e-5 up to the first one whose quantized MoE input differs.
+// agree within 1e-5 up to the first one where the quantized MoE input or an expert's quantized intermediate differs.
 func TestMoECPUMissesStep(t *testing.T) {
 	g := loadCPUMissRig(t)
 	r := g.r
 	const nPos, stride = 8, 16
 	ids := g.greedy(t, nPos*stride)
 
-	step := func(pos int, on bool) (residual [][]float32, codes [][]uint32) {
+	step := func(pos int, on bool) (residual [][]float32, codes [][]uint32, inter [][][]int8) {
 		g.start(t)
 		for i, id := range ids[:pos] {
 			if _, err := r.ForwardArgmax(g.token(id), len(g.prompt)+i); err != nil {
@@ -378,22 +380,47 @@ func TestMoECPUMissesStep(t *testing.T) {
 			}
 			codes[layer] = w
 		})
+		inter = make([][][]int8, r.nLayers)
+		r.expertRecord = func(layer, rank int) {
+			if inter[layer] == nil {
+				inter[layer] = make([][]int8, r.topK)
+			}
+			v := make([]int8, r.moeInter)
+			if on {
+				for i := range v {
+					v[i] = r.cpu.workers[rank].act.Q[i&^7+wpack.NibblePos(i&7)]
+				}
+			} else {
+				w := make([]uint32, r.moeInter/4)
+				if err := r.stream.Sync(); err != nil {
+					t.Error(err)
+				}
+				if err := gpu.Download(r.moeQ, w); err != nil {
+					t.Error(err)
+				}
+				for i := range v {
+					v[i] = int8(w[i/4] >> (8 * (i % 4)))
+				}
+			}
+			inter[layer][rank] = v
+		}
 		r.layerCap, r.layerCapBuf = true, nil
 		_, err := r.Forward(g.token(ids[pos]), len(g.prompt)+pos)
 		r.layerCap = false
 		r.SetRouteRecordForTest(nil)
+		r.expertRecord = nil
 		residual, r.layerCapBuf = r.layerCapBuf, nil
 		g.set(t, false)
 		if err != nil {
 			t.Fatalf("cpu=%v position %d: %v", on, pos, err)
 		}
-		return residual, codes
+		return residual, codes, inter
 	}
 
 	checked := 0
 	for p := range nPos {
-		h0, q0 := step(p*stride, false)
-		h1, q1 := step(p*stride, true)
+		h0, q0, e0 := step(p*stride, false)
+		h1, q1, e1 := step(p*stride, true)
 		if len(h0) != r.nLayers || len(h1) != r.nLayers {
 			t.Fatalf("%d and %d layer residuals, want %d", len(h0), len(h1), r.nLayers)
 		}
@@ -414,10 +441,16 @@ func TestMoECPUMissesStep(t *testing.T) {
 				}
 			}
 		}
-		fmt.Fprintf(os.Stderr, "[cpumiss] step at %3d: %2d layers within 1e-5; layer %d parts by %.3g with %d of %d input codes different\n",
-			p*stride, n, n, relL2(h1[n], h0[n]), differ, r.hidden)
-		if differ == 0 {
-			t.Errorf("position %d: layer %d parts from the card with an identical quantized MoE input", p*stride, n)
+		experts := 0
+		for j := range r.topK {
+			if !slices.Equal(e0[n][j], e1[n][j]) {
+				experts++
+			}
+		}
+		fmt.Fprintf(os.Stderr, "[cpumiss] step at %3d: %2d layers within 1e-5; layer %d parts by %.3g with %d of %d input codes and %d of %d expert intermediates different\n",
+			p*stride, n, n, relL2(h1[n], h0[n]), differ, r.hidden, experts, r.topK)
+		if differ == 0 && experts == 0 {
+			t.Errorf("position %d: layer %d parts from the card with identical int8 vectors", p*stride, n)
 		}
 	}
 	fmt.Fprintf(os.Stderr, "[cpumiss] %d layer steps (%d experts computed on the CPU) within 1e-5 of the card\n", checked, checked*r.topK)

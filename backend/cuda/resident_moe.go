@@ -208,6 +208,9 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 			Arg(x)); e != nil {
 			return e
 		}
+		if r.expertRecord != nil {
+			r.expertRecord(Ly.idx, j)
+		}
 	}
 	if r.cacheExperts {
 		r.profMark(&r.profSegC)
@@ -219,7 +222,14 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 	}
 	// After the shared expert, which gives the card work while the CPU finishes.
 	if cpu && r.cpu.started > 0 {
-		return r.addCPUExperts(x)
+		if e := r.addCPUExperts(x); e != nil {
+			return e
+		}
+		for j := 0; r.expertRecord != nil && j < r.topK; j++ {
+			if r.cpu.mask[j] {
+				r.expertRecord(Ly.idx, j)
+			}
+		}
 	}
 	return nil
 }

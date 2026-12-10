@@ -387,6 +387,9 @@ type dbgState struct {
 	// expert ids (r.hostIdx[:topK]): a measurement hook for how many DISTINCT experts a whole M-row chunk touches per
 	// layer. A field for the same reason dbgProbe is.
 	routeRecord func(layer int, ids []uint32)
+	// expertRecord, when non-nil, is called in moeMLPPost when a routed rank's expert has been issued on the card (r.moeQ
+	// then holds its quantized intermediate once r.stream drains) or finished on the CPU (r.cpu.workers[rank].act).
+	expertRecord func(layer, rank int)
 }
 
 // expertStream is cudaResident's C′ expert streaming: the per-layer device slots the routed experts are copied into, the
