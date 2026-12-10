@@ -63,6 +63,7 @@ var (
 	layernormQuantPTX        = readPTX("layernorm_quant")
 	mlaPTX                   = readPTX("mla")
 	moePTX                   = readPTX("moe")
+	moeRowsPTX               = readPTX("moe_rows")
 	inkling2PTX              = readPTX("inkling2")
 	nativeMoEPTX             = readPTX("native_moe")
 	inkling2KV16PTX          = readPTX("inkling2_kv16")

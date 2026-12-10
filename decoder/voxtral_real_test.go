@@ -20,7 +20,7 @@ import (
 )
 
 // G-S14e3: the REAL Voxtral Mini 3B, goinfer float32 on the CPU, against transformers float32
-// (scripts/pin_voxtral_real.py: the reference loads with no missing keys and is proved real by transcribing the LibriSpeech clip). Registered bars, on the LibriSpeech clip: the prompt ids equal
+// (scripts/pin_voxtral_real.py (removed; git history): the reference loads with no missing keys and is proved real by transcribing the LibriSpeech clip). Registered bars, on the LibriSpeech clip: the prompt ids equal
 // the processor's (the Tekken tokenizer and VoxtralPrompt on the real tekken.json); the tower output compared per row (1500 rows) and the projector output per row (375 rows) at cosine >=
 // 0.9999, the first and last rows named; the prompt-row logits at cosine >= 0.9999 with the argmax equal; the greedy transcription BYTE-EQUAL (token for token) to transformers'; and with the
 // reference's tokens forced, every generated position's logits at cosine >= 0.9999. The second case (the clip six times, two windows, 750 audio tokens) is RECORD ONLY: it exercises the chunking
@@ -31,7 +31,7 @@ func TestVoxtralReal_gate(t *testing.T) {
 	testgate.RequireHeavy(t)
 	ref := os.Getenv("GOINFER_VOXTRAL_REF")
 	if ref == "" {
-		t.Skip("set GOINFER_VOXTRAL_REF to scripts/pin_voxtral_real.py's output directory")
+		t.Skip("set GOINFER_VOXTRAL_REF to the HF reference's output directory (its generator was removed (see git history))")
 	}
 	dir := os.Getenv("GOINFER_VOXTRAL_DIR")
 	if dir == "" {

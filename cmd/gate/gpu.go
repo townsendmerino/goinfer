@@ -1239,7 +1239,7 @@ func (g *gpuGate) apply(v groupVerdict) {
 	g.notices = append(g.notices, v.Notices...)
 }
 
-// repoHygiene runs the checks CI runs, DERIVED from .github/workflows/ci.yml by scripts/ci_checks.py
+// repoHygiene runs the checks CI runs, DERIVED from .github/workflows/ci.yml by `repotool ci-checks`
 // rather than listed by hand, so a check CI gains appears here with no edit to this file. A hand-written
 // list is a subset of CI's, and CI then goes red on something this gate passed.
 func (g *gpuGate) repoGroup(src gpuInputs) error {
@@ -1339,7 +1339,7 @@ func withGoBin(env []string) []string {
 	return res
 }
 
-// unescapeCI expands the \n escapes ci_checks.py packs a multi-line step into, matching the shell's
+// unescapeCI expands the \n escapes `repotool ci-checks` packs a multi-line step into, matching the shell's
 // `printf '%b'`.
 func unescapeCI(s string) string {
 	r := strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\\`, `\`)

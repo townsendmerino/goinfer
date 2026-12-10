@@ -23,7 +23,7 @@ import (
 // acceptance measurement (a structurally-correct-looking head can sit at alpha~0.3 for weeks when nothing compares it
 // to the reference at the tensor level).
 //
-// The fixture is the reference's own output, not a reimplementation of it: scripts/pin_dflash_trace.py runs
+// The fixture is the reference's own output, not a reimplementation of it: the dflash_trace pin script (refforward's docs/anchors.md) runs
 // z-lab/Qwen3-4B-DFlash-b16's shipped dflash.py (unmodified, MIT) and dumps the drafter's INPUTS (fused_context,
 // block_in) alongside every layer output. So this test feeds the reference's inputs to our forward and compares layer
 // by layer: a mismatch localizes to a layer instead of surfacing as "the logits are wrong".
@@ -69,7 +69,7 @@ func TestDFlash_referenceParity(t *testing.T) {
 	dir := assetPath(t, "GOINFER_DFLASH_F32")
 	raw, err := os.ReadFile(dflashGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — run scripts/pin_dflash_trace.py", dflashGoldenPath)
+		t.Skipf("no golden at %s — the dflash_trace pin script (refforward's docs/anchors.md)", dflashGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -80,7 +80,7 @@ func TestDFlash_referenceParity(t *testing.T) {
 	}
 	ref, err := safetensors.OpenSafetensorsMmap(dflashRefPath)
 	if err != nil {
-		t.Skipf("no reference tensors at %s (%v) — run scripts/pin_dflash_trace.py", dflashRefPath, err)
+		t.Skipf("no reference tensors at %s (%v) — the dflash_trace pin script (refforward's docs/anchors.md)", dflashRefPath, err)
 	}
 	defer ref.Close()
 
@@ -191,7 +191,7 @@ func TestDFlash_targetEndToEnd(t *testing.T) {
 	tdir := assetPath(t, "GOINFER_QWEN3_4B")
 	raw, err := os.ReadFile(dflashGoldenPath)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_dflash_trace.py", err)
+		t.Skipf("no golden (%v) — the dflash_trace pin script (refforward's docs/anchors.md)", err)
 	}
 	var g dflashGolden
 	if err := json.Unmarshal(raw, &g); err != nil {

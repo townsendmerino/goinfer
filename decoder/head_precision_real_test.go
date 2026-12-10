@@ -1,10 +1,10 @@
 //go:build realckpt
 
 // Option D of the --embed-int4 decision ( registered before this code): what the int4 embedding / LM-head table costs against the
-// int8 pin. scripts/head_precision_hf.py wrote, per model, the Hugging Face float32 logits on a fixed greedy path (16 prompts x 32 positions); this teacher-forces that path through the CPU
+// int8 pin. scripts/head_precision_hf.py (removed; git history) wrote, per model, the Hugging Face float32 logits on a fixed greedy path (16 prompts x 32 positions); this teacher-forces that path through the CPU
 // backend at --quant int4 TWICE, once with EmbedInt4 false (the int8 pin) and once true, the only difference, and records per position the KL(HF || arm) and whether the arm's argmax is HF's.
 // The arms are loaded one at a time. HeadTable() must read int8 in the first and int4 in the second, or the run is void. GOINFER_HP_CONTROL=1 loads the int8 pin twice (the positive control:
-// the two arms must then be bit-identical). A model that cannot run is recorded in its result file and the others still run. Grading is scripts/head_precision_grade.py.
+// the two arms must then be bit-identical). A model that cannot run is recorded in its result file and the others still run. Grading is scripts/head_precision_grade.py (removed; git history).
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_HP_ROOT=<dump root> [GOINFER_HP_ONLY=<name>] [GOINFER_HP_CONTROL=1] go test -tags realckpt ./decoder/ -run TestHeadPrecision_real -v -timeout 150m
 package decoder
@@ -45,7 +45,7 @@ func TestHeadPrecision_real(t *testing.T) {
 	testgate.RequireHeavy(t)
 	root := os.Getenv("GOINFER_HP_ROOT")
 	if root == "" {
-		t.Skip("set GOINFER_HP_ROOT to scripts/head_precision_hf.py's output root")
+		t.Skip("set GOINFER_HP_ROOT to the HF logits' output root (its generator was removed (see git history))")
 	}
 	only := os.Getenv("GOINFER_HP_ONLY")
 	control := os.Getenv("GOINFER_HP_CONTROL") == "1"

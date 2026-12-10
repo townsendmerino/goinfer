@@ -535,7 +535,7 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 	if laneFrom == 0 {
 		// every row is a lane row: the exact attention launch is skipped and the lane below writes the whole context buffer
 	} else if img {
-		if psStride > 0 && r.prefillSplitKVServes(maxNWin) {
+		if psStride > 0 && r.prefillSplitKVServes(Ly, maxNWin, true) {
 			if r.spanPass && Ly.window > 0 {
 				// the row-batched kernels keep Gemma 3's window rule, which drops a span row's reach-back to its span start
 				return fmt.Errorf("cuda prefill: layer %d (sliding) span attention at %d keys needs the row-batched kernels: %w", l, maxNWin, errPrefillDeclined)
@@ -602,7 +602,7 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			attnErr = r.launch(r.bAttnFused128, fcfg, r.kvScaled(l, attnArgs...)...)
 			r.fastAttnLaunches++
 		}
-	} else if psStride > 0 && r.prefillSplitKVServes(maxNWin) {
+	} else if psStride > 0 && r.prefillSplitKVServes(Ly, maxNWin, false) {
 		attnErr = r.prefillSplitKVAttn(l, startPos, M, qBb, cctxB, psScB, psInvB, psStride, psRows, Buffer{}, 0)
 	} else {
 		attnErr = r.launch(r.bAttn, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(M), GridZ: 1,
@@ -1028,6 +1028,9 @@ type prefillKernels struct {
 	zeroBias                    Buffer   // [hidden] zeros for bias-free layernorm_quant_batched
 	psScores, psSoftmax, psVsum Pipeline // the exact batched-prefill attention past attn_batched's shared-memory bound (prefill_splitkv.cu)
 	psLaunches                  int      // launch groups of it, for tests
+	// The query-head-folded scores and value sum (splitkv_scores_fold, splitkv_vsum_fold): both loaded or both zero.
+	psScoresFold, psVsumFold Pipeline
+	psFold                   splitKVFold
 	// L2: the fused prefill attention, one instantiation per supported head
 	// dim. Zero-valued unless GOINFER_CUDA_FAST_PREFILL selected it AND the module loaded; every selection site
 	// treats the zero Pipeline as "use attn_batched".

@@ -25,7 +25,7 @@ const (
 func TestGemma4EModel_safetensorsParity(t *testing.T) {
 	raw, err := os.ReadFile(gemma4EModelGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_gemma4_emodel_tiny.py")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestGemma4EModel_safetensorsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(gemma4EModelDir); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_gemma4_emodel_tiny.py", gemma4EModelDir)
+		t.Skipf("no tiny checkpoint (%s) — build it with the gemma4_emodel_tiny pin script (refforward's docs/anchors.md)", gemma4EModelDir)
 	}
 	requireFixtureIdentity(t, gemma4EModelDir)
 	m, err := Load(gemma4EModelDir, Options{Quant: "f32"})
@@ -125,7 +125,7 @@ func TestGemma4EModel_safetensorsParity(t *testing.T) {
 func TestGemma4EModel_residentEmbedRow(t *testing.T) {
 	raw, err := os.ReadFile(gemma4EModelGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no golden — run scripts/pin_gemma4_emodel_tiny.py")
+		t.Skip("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestGemma4EModel_residentEmbedRow(t *testing.T) {
 		t.Fatalf("golden has %d ple_inputs rows for %d prompt ids — re-run the pin script", len(g.PLEInputs), len(g.PromptIDs))
 	}
 	if _, err := os.Stat(gemma4EModelDir); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_gemma4_emodel_tiny.py", gemma4EModelDir)
+		t.Skipf("no tiny checkpoint (%s) — build it with the gemma4_emodel_tiny pin script (refforward's docs/anchors.md)", gemma4EModelDir)
 	}
 	requireFixtureIdentity(t, gemma4EModelDir)
 	m, err := Load(gemma4EModelDir, Options{Quant: "f32"})

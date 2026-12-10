@@ -158,7 +158,7 @@ func ReportCensus(w io.Writer, cfg *GateConfig, res *Results, requireFixtures bo
 		} else {
 			fmt.Fprintf(w, "\n  %sNOTE: %d package-level failure(s) above are NOT counted in this verdict%s\n",
 				Amber, pkgFails, Off)
-			fmt.Fprintf(w, "        (parity with scripts/skip_census.py, which exits 0 on them). Read them.\n")
+			fmt.Fprintf(w, "        (this verdict exits 0 on them). Read them.\n")
 		}
 	}
 

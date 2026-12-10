@@ -283,6 +283,7 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 	var lines []string
 	start := time.Now()
 	built, steps := 0, 0
+	unnamed, firstUnnamed := 0, ""
 	last := ""
 	for i, ld := range loads {
 		if f, _, _ := strings.Cut(ld.row, " "); f != last {
@@ -316,6 +317,12 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 			for _, c := range got {
 				key := ld.row + " " + c.name
 				lines = append(lines, key+" "+c.summary)
+				if i := slices.IndexFunc(c.trace, func(l string) bool { return strings.HasPrefix(l, "launch ?") }); i >= 0 {
+					if unnamed == 0 {
+						firstUnnamed = key + ": " + c.trace[i]
+					}
+					unnamed++
+				}
 				if *prefillLaunchDump != "" {
 					name := strings.NewReplacer("/", "_", " ", "__").Replace(key) + ".txt"
 					if err := os.WriteFile(filepath.Join(*prefillLaunchDump, name), []byte(strings.Join(c.trace, "\n")+"\n"), 0o644); err != nil {
@@ -329,6 +336,11 @@ func TestPrefillLaunch_sequencesHoldTheGolden(t *testing.T) {
 	t.Logf("%d loads, %d resident, %d with a step; %d lines in %s", len(loads), built, steps, len(lines), time.Since(start).Round(time.Second))
 	if built < 40 || steps < 10 {
 		t.Errorf("%d resident builds, %d with a step: a gate that barely runs covers little", built, steps)
+	}
+	// newLaunchTrace names a pipeline by its cudaResident field (a Pipeline, or an array of them, in the struct or one it
+	// embeds). Any other launch is recorded by an ordinal, which a different kernel in the same place would also get.
+	if unnamed > 0 {
+		t.Errorf("%d call(s) launch a pipeline that is no Pipeline field of cudaResident, so the golden cannot name it; first: %s", unnamed, firstUnnamed)
 	}
 	golden := sb2census.Golden("testdata", "cuda_prefill_launch")
 	if *prefillLaunchUpdate {

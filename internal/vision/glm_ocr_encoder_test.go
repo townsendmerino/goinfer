@@ -16,7 +16,7 @@ import (
 
 // Gate O2: the GLM-OCR vision tower against the refforward GlmOcrVisionModel
 // golden (tiny: GOWORK=off go generate -run refforward ./internal/vision/; real:
-// scripts/pin_glm_ocr_vision.py real), tower-only:
+// the removed scripts/pin_glm_ocr_vision.py real, in git history), tower-only:
 //
 //	tiny  (committed): a random tower of the real structure — q/k norm, axial rotary over head_dim 64,
 //	      RMSNorm, gated MLP, biased Conv2d downsample, unbiased merger — every norm weight and bias
@@ -233,7 +233,7 @@ func readF32(t *testing.T, path string, want int) []float32 {
 
 // TestGlmOcrVisionEncoder_realParity is the pre-registered O2 gate: per-merged-row cosine >= 0.9999 at
 // f32 against HF on a small image and a page-sized one, both fed the pixel_values HF's own
-// Glm46VImageProcessor produced (dumped by `pin_glm_ocr_vision.py real`). Assets live outside the repo
+// Glm46VImageProcessor produced (dumped by that script). Assets live outside the repo
 // (AIKIT_GLM_OCR, AIKIT_GLM_OCR_TOWER_GOLDEN override the defaults); absent -> SKIP, read -v for
 // --- PASS. Estimated wall time: small ~2 s, page ~1-3 min on the 16-core Linux box.
 func TestGlmOcrVisionEncoder_realParity(t *testing.T) {
@@ -243,7 +243,7 @@ func TestGlmOcrVisionEncoder_realParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(filepath.Join(gold, "manifest.json"))
 	if err != nil {
-		t.Skipf("no real golden at %s (run goinfer scripts/pin_glm_ocr_vision.py real): %v", gold, err)
+		t.Skipf("no real golden at %s (its generator was removed; see git history): %v", gold, err)
 	}
 	var man struct {
 		Cases []glmRealCase `json:"cases"`

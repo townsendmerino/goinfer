@@ -22,7 +22,7 @@ import (
 func TestGemma4Expert_geluTanhChain(t *testing.T) {
 	const ckpt = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); err != nil {
-		t.Skipf("no fixture (%s) — scp from the box / run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no fixture (%s) — scp from the box; its generator was removed and is in git history", ckpt)
 	}
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {

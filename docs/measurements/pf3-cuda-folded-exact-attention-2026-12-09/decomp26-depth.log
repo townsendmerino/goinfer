@@ -1,0 +1,33 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 4096
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+cuda: windowed KV: 576 more positions from free VRAM (225 MB of 4618 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 4.31 GiB free — capping to 41 (3.93 GiB)
+    prefill_decomp_test.go:135: model=~/models/gemma4-26b-q4_k_m.gguf decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=512 fastFloor=512 cacheExperts=true cacheSlots=41 off="" splitkvForced=false VmHWM=26633.6MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:147: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=2048 unprofiled median 18.558s (110.4 tok/s); 2 profiled run(s) next
+    prefill_decomp_test.go:157: cold N=2048 unprofiled wall 18.558s (110.4 tok/s, 9.06 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=2048
+[decomp] cold N=2048 profiled: gemv 254.958994ms attn 2.837128428s rec 0s glue 92.788407ms moeFFN 15.380183575s (sum 18.565059404s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:157: cold N=2048      254.958994ms 2.837128428s         0s 92.788407ms 15.380183575s 18.565059404s    82.8%  (attn 15.3% rec 0.0%)
+    prefill_decomp_test.go:157: cold N=2048      ops: launches=2460043 (fastGemm=460 fastAttn=0 exactAttn=100 splitAttnGroups=20 folded=20) syncUp=37972(30209.86MiB) asyncUp=4(0.00MiB) down=121(2.88MiB) alloc=1872(7197.28MiB) peakLive=187.48MiB moeHits=0 moeMisses=9462 logits=dd0d1c9228533c73 VmHWM=32480.2MiB VmSwap=0.0MiB
+[decomp] cold N=3900 unprofiled median 36.913s (105.7 tok/s); 2 profiled run(s) next
+    prefill_decomp_test.go:157: cold N=3900 unprofiled wall 36.913s (105.7 tok/s, 9.46 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=3900
+[decomp] cold N=3900 profiled: gemv 484.778456ms attn 6.704054605s rec 0s glue 176.705889ms moeFFN 29.568480458s (sum 36.934019408s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:157: cold N=3900      484.778456ms 6.704054605s         0s 176.705889ms 29.568480458s 36.934019408s    80.1%  (attn 18.2% rec 0.0%)
+    prefill_decomp_test.go:157: cold N=3900      ops: launches=4684943 (fastGemm=920 fastAttn=0 exactAttn=200 splitAttnGroups=60 folded=60) syncUp=75756(60267.67MiB) asyncUp=8(0.00MiB) down=241(4.57MiB) alloc=3744(13816.56MiB) peakLive=187.48MiB moeHits=0 moeMisses=18877 logits=ec1985a1befd3265 VmHWM=32947.4MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (359.04s)
+    --- PASS: TestPrefillDecomp/cold_N=2048 (18.57s)
+    --- PASS: TestPrefillDecomp/cold_N=3900 (36.93s)
+PASS
+ledger: 5 device(s) released in this run
+rc=0

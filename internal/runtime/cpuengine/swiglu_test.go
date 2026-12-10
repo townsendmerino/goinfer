@@ -70,7 +70,7 @@ func TestActivateRows_siluIsSiLUTimesUp(t *testing.T) {
 // TestParallelElementwise_prefillThreshold gates the platform activation fan-out contract:
 // ActivationFanoutEnabled is on, single-token MLP decode below activationFanoutThreshold stays
 // serial (including 1.5B/7B/70B decode sizes up to 32k on non-arm64), prefill-sized work (>= 65536)
-// splits into activationFanoutWorkers contiguous shards, and activateRows is bit-identical across
+// splits into activationFanoutWorkers() contiguous shards, and activateRows is bit-identical across
 // all three gated activations with the fan-out toggled.
 func TestParallelElementwise_prefillThreshold(t *testing.T) {
 	if !ActivationFanoutEnabled {
@@ -103,8 +103,8 @@ func TestParallelElementwise_prefillThreshold(t *testing.T) {
 
 	for _, n := range []int{65536, 512 * 8960} {
 		got := collect(n)
-		if len(got) != activationFanoutWorkers {
-			t.Fatalf("n=%d: got %d shards %v, want %d", n, len(got), got, activationFanoutWorkers)
+		if len(got) != activationFanoutWorkers() {
+			t.Fatalf("n=%d: got %d shards %v, want %d", n, len(got), got, activationFanoutWorkers())
 		}
 		pos := 0
 		for _, s := range got {
@@ -126,20 +126,41 @@ func TestParallelElementwise_prefillThreshold(t *testing.T) {
 	}
 	orig := ActivationFanoutEnabled
 	defer func() { ActivationFanoutEnabled = orig }()
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(0))
 	for _, act := range []darch.ActKind{darch.ActSiLU, darch.ActGeluTanh, darch.ActGelu} {
-		serial, parallel := slices.Clone(baseGate), slices.Clone(baseGate)
+		serial := slices.Clone(baseGate)
 		ActivationFanoutEnabled = false
 		if err := activateRows(act, serial, up); err != nil {
 			t.Fatal(err)
 		}
 		ActivationFanoutEnabled = true
-		if err := activateRows(act, parallel, up); err != nil {
-			t.Fatal(err)
-		}
-		for i := range serial {
-			if math.Float32bits(parallel[i]) != math.Float32bits(serial[i]) {
-				t.Fatalf("act=%v i=%d: parallel=%v != serial=%v", act, i, parallel[i], serial[i])
+		// Every width the cap can give: the floor, a count between the floor and the cap, and the cap.
+		for _, procs := range []int{1, 12, 32} {
+			runtime.GOMAXPROCS(procs)
+			parallel := slices.Clone(baseGate)
+			if err := activateRows(act, parallel, up); err != nil {
+				t.Fatal(err)
 			}
+			for i := range serial {
+				if math.Float32bits(parallel[i]) != math.Float32bits(serial[i]) {
+					t.Fatalf("act=%v GOMAXPROCS=%d (%d shards) i=%d: parallel=%v != serial=%v", act, procs, activationFanoutWorkers(), i, parallel[i], serial[i])
+				}
+			}
+		}
+	}
+}
+
+// TestActivationFanoutWorkers_cap: the fan-out width is GOMAXPROCS up to the architecture's cap, and never under MaxAttnWorkers.
+func TestActivationFanoutWorkers_cap(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(0))
+	if activationFanoutWorkersMax < MaxAttnWorkers {
+		t.Fatalf("activationFanoutWorkersMax = %d, under MaxAttnWorkers (%d)", activationFanoutWorkersMax, MaxAttnWorkers)
+	}
+	for _, procs := range []int{1, 4, MaxAttnWorkers, 8, 12, 16, 32} {
+		runtime.GOMAXPROCS(procs)
+		want := min(max(procs, MaxAttnWorkers), activationFanoutWorkersMax)
+		if got := activationFanoutWorkers(); got != want {
+			t.Errorf("GOMAXPROCS=%d: %d workers, want %d (cap %d)", procs, got, want, activationFanoutWorkersMax)
 		}
 	}
 }

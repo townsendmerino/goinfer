@@ -32,7 +32,7 @@ func cosRows(got, want []float32, d int) (float64, float64) {
 // real google/embeddinggemma-2 (GOINFER_EG2_DIR, default ~/models/embeddinggemma-2) against sentence-transformers'
 // references: testdata/embeddinggemma2-audio/golden.json and its WAVs (committed), and GOINFER_EG2_AUDIO_ARTIFACTS
 // (default ~/goinfer-logs/embeddinggemma2-audio), HF's own log-mel and tower stages per clip
-// (scripts/pin_embeddinggemma2_audio.py):
+// (its generator, scripts/pin_embeddinggemma2_audio.py, was removed; see git history):
 //
 //	A1: aikit's log-mel has HF's valid-frame count and is within 1e-4 of HF's features on every clip.
 //	A2: fed HF's features, every stage (the subsampler, each of the 12 blocks, the tower, the embedder) is at cosine

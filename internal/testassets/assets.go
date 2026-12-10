@@ -91,7 +91,7 @@ func expandCandidate(c string) string {
 }
 
 // satisfiesAsset is THE PREDICATE, and it must stay behaviourally identical to satisfies() in
-// scripts/asset_registry.py. The reason string matters as much as the boolean: "not found" printed
+// `repotool asset-registry`. The reason string matters as much as the boolean: "not found" printed
 // for a path that exists is the single most misleading thing this can say.
 func satisfiesAsset(a assetSpec, p string) (bool, string) {
 	fi, err := os.Stat(p) // follows symlinks, as the python side's exists()/is_file() do

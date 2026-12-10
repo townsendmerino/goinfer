@@ -18,7 +18,7 @@ import (
 // match the HF float32 oracle. Also an end-to-end check that the Go byte-level
 // tokenizer reproduces the HF ids (Qwen2 prepends no BOS).
 //
-// Regenerate:  .venv/bin/python scripts/pin_llama_forward.py testdata/qwen2.5-0.5b qwen2
+// The golden's generator, scripts/pin_llama_forward.py, was removed (git history).
 const (
 	qwen2ModelDir        = "../testdata/qwen2.5-0.5b"
 	qwen2ForwardGolden   = "../testdata/qwen2_forward_golden.json"
@@ -31,7 +31,7 @@ func TestQwen2_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(qwen2ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Qwen2 golden at %s — regenerate with scripts/pin_llama_forward.py", qwen2ForwardGolden)
+		t.Skipf("no Qwen2 golden at %s — its generator was removed (see git history)", qwen2ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

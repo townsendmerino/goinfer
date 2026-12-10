@@ -1,0 +1,47 @@
+=== RUN   TestPFAudit
+PFA     0.0s GOMAXPROCS=8 NumCPU=8 GOARCH=arm64 model=1.5B quant=int4 depth=3900 reps=2 exact=false
+PFA    17.4s loaded and warmed
+PFA    34.4s 1.5B depth=3900 rep=0 mem: mallocs 20094  allocated 469.8 MB  gcs 6  heap in use 1619.1 MB  heap sys 2106.3 MB  sys 2117.1 MB
+PFA    34.4s 1.5B depth=3900 rep=0: ttft 16946.7 ms  cpu 103.34 s (user 102.59 sys 0.75)  busy 6.10 cpus  230.1 tok/s
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:8           calls   56  wall   594.548 ms  cpu   3731.083 ms  busy  6.28
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:ffn-quant  calls   56  wall    10.565 ms  cpu     48.158 ms  busy  4.56
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:9           calls   56  wall 10846.542 ms  cpu  67845.169 ms  busy  6.26
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:1           calls  112  wall    62.531 ms  cpu    313.979 ms  busy  5.02
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:qkv-mm     calls   56  wall   819.067 ms  cpu   4716.161 ms  busy  5.76
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:6           calls   56  wall  4499.301 ms  cpu  26158.342 ms  busy  5.81
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:10          calls  112  wall    34.735 ms  cpu    161.096 ms  busy  4.64
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:ffn-gateup calls   56  wall  6722.959 ms  cpu  42933.965 ms  busy  6.39
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:ffn-act    calls   56  wall   413.668 ms  cpu   1921.948 ms  busy  4.65
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:ffn-down   calls   56  wall  3698.982 ms  cpu  22939.820 ms  busy  6.20
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu sub:qkv-quant  calls   56  wall    11.238 ms  cpu     47.464 ms  busy  4.22
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:2           calls   56  wall   848.644 ms  cpu   4850.507 ms  busy  5.72
+PFA    34.4s 1.5B depth=3900 rep=0 opcpu op:4           calls   56  wall    47.764 ms  cpu    248.992 ms  busy  5.21
+PFA    51.5s 1.5B depth=3900 rep=1 mem: mallocs 20122  allocated 469.8 MB  gcs 6  heap in use 1619.3 MB  heap sys 2106.2 MB  sys 2117.1 MB
+PFA    51.5s 1.5B depth=3900 rep=1: ttft 17055.3 ms  cpu 102.49 s (user 102.08 sys 0.41)  busy 6.01 cpus  228.7 tok/s
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:ffn-down   calls   56  wall  3667.344 ms  cpu  22540.233 ms  busy  6.15
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:9           calls   56  wall 10922.214 ms  cpu  67133.942 ms  busy  6.15
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:1           calls  112  wall    62.908 ms  cpu    308.337 ms  busy  4.90
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:qkv-quant  calls   56  wall    10.584 ms  cpu     44.896 ms  busy  4.24
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:4           calls   56  wall    49.266 ms  cpu    244.793 ms  busy  4.97
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:6           calls   56  wall  4545.284 ms  cpu  26328.329 ms  busy  5.79
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:8           calls   56  wall   578.094 ms  cpu   3591.991 ms  busy  6.21
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:ffn-quant  calls   56  wall    10.443 ms  cpu     46.582 ms  busy  4.46
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:qkv-mm     calls   56  wall   805.687 ms  cpu   4547.828 ms  busy  5.64
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:2           calls   56  wall   835.404 ms  cpu   4678.551 ms  busy  5.60
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu op:10          calls  112  wall    34.505 ms  cpu    157.384 ms  busy  4.56
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:ffn-gateup calls   56  wall  6799.346 ms  cpu  42575.064 ms  busy  6.26
+PFA    51.5s 1.5B depth=3900 rep=1 opcpu sub:ffn-act    calls   56  wall   444.734 ms  cpu   1970.812 ms  busy  4.43
+PFA    51.5s 1.5B depth=3900 rep=1 prefill: tokens 3900, counted 4.37 ms/tok, read 114.2 MB/tok, 26.2 GB/s overall
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=ffn          calls     56     2.801 ms/tok      0.51 MB/tok     0.2 GB/s   64.1%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=attention    calls     56     1.165 ms/tok    112.02 MB/tok    96.1 GB/s   26.7%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=proj_qkv     calls     56     0.214 ms/tok      0.20 MB/tok     0.9 GB/s    4.9%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=proj_o       calls     56     0.148 ms/tok      0.19 MB/tok     1.3 GB/s    3.4%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=norm         calls    112     0.016 ms/tok      0.34 MB/tok    21.2 GB/s    0.4%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=rope         calls     56     0.013 ms/tok      0.20 MB/tok    15.8 GB/s    0.3%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=residual     calls    112     0.009 ms/tok      0.69 MB/tok    76.9 GB/s    0.2%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=lm_head      calls      1     0.001 ms/tok      0.06 MB/tok   107.8 GB/s    0.0%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=final_norm   calls      2     0.000 ms/tok      0.01 MB/tok    25.9 GB/s    0.0%
+PFA    51.5s 1.5B depth=3900 rep=1 prefill op=embed        calls      2     0.000 ms/tok      0.00 MB/tok    11.7 GB/s    0.0%
+PFA    51.5s done
+--- PASS: TestPFAudit (51.51s)
+PASS

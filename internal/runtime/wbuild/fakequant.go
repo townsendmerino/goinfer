@@ -7,7 +7,7 @@ import (
 )
 
 // FakeInt4WM fake-quantizes an f32 WeightMat with a 4-bit scheme (grouped along cols at
-// Int4GroupSize, matching aikit's int4 + scripts/gemma4_quant_recon.py) then stores the
+// Int4GroupSize, matching aikit's int4) then stores the
 // reconstruction at int8 — W8A8 (int8 activations) by default, or Q8 (f32 activations) under
 // GOINFER_FAKEQUANT_ACT=f32. The int8 re-quant is transparent (0.99995), so the 4-bit error
 // survives; the activation precision is the only other variable.

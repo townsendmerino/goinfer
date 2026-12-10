@@ -335,7 +335,7 @@ func TestKSE3_decodeSpeed(t *testing.T) {
 		t.Skip("set GOINFER_KSE3_TIMING=1 (a timed run under the timing lock)")
 	}
 	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
-		t.Fatal("not under the timing lock: run through scripts/timing_lock.py run")
+		t.Fatal("not under the timing lock: run through go run ./cmd/repotool timing-lock run")
 	}
 	if r, ok := probe.Read(); !ok || r.Reclaimable < 6<<30 {
 		t.Fatalf("reclaimable %.2f GiB before the load, under 6 GiB: the cell would be void", float64(r.Reclaimable)/(1<<30))

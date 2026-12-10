@@ -15,7 +15,7 @@ import (
 // gates the full MLA + sigmoid-routed DeepSeekMoE forward (last-logit cosine + greedy
 // continuation, both m.forward and Generate) against the refforward golden. Confirms the kimi_k2
 // alias + the config-scalar deltas (more experts, higher top-k, q-LoRA) flow through the
-// shipped deepseek path. The gitignored checkpoint is built by scripts/pin_kimi_tiny.py.
+// shipped deepseek path. The gitignored checkpoint is built by the kimi_tiny pin script (refforward's docs/anchors.md).
 func TestKimi_textParity(t *testing.T) {
 	const golden = "../testdata/kimi_tiny_text_golden.json"
 	const ckpt = "../testdata/kimi-tiny"
@@ -27,7 +27,7 @@ func TestKimi_textParity(t *testing.T) {
 		t.Fatalf("read golden: %v", err)
 	}
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint at %s — run scripts/pin_kimi_tiny.py", ckpt)
+		t.Skipf("no checkpoint at %s — build it with the kimi_tiny pin script (refforward's docs/anchors.md)", ckpt)
 	}
 	var g struct {
 		PromptIDs       []int     `json:"prompt_ids"`
