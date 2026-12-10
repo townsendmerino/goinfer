@@ -868,11 +868,15 @@ func TestInkling2_cudaExpertStagingEveryCall(t *testing.T) {
 		dev.ReleaseObjects()
 	}
 	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
-	native := filepath.Join(t.TempDir(), "inkling2-native-tiny.gguf")
+	dir := t.TempDir()
+	native := filepath.Join(dir, "testdata/inkling2-native-tiny.gguf") // written fixtures, in the small heavy group
+	sidecar := filepath.Join(dir, "testdata/inkling2-cuda-int4.giw")
+	if err := os.MkdirAll(filepath.Dir(native), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := testassets.WriteNativeTinyInkling2GGUF(gguf, native); err != nil {
 		t.Fatal(err)
 	}
-	sidecar := filepath.Join(t.TempDir(), "inkling2-cuda-int4.giw")
 	if err := decoder.TranscodeGIW(t.Context(), gguf, sidecar, "int4", false, decoder.GIWTargetForBackend("cuda")); err != nil {
 		t.Fatal(err)
 	}
