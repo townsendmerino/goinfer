@@ -2,8 +2,8 @@
 
 <!-- citations-at: 2be2205f9 -->
 
-**Status: the screen ran on 2026-12-09 and decides nothing. No cap meets the pick rule, nothing went to the gate, and the
-cap stays 16. The screen read this machine's clock, not the cap: see "Result". The rule was committed and pushed before
+**Status: closed on 2026-12-09. The screen ran and decides nothing: no cap meets the pick rule, nothing went to the gate,
+and the cap stays 16 by the maintainer's decision of the same day. The screen read this machine's clock, not the cap: see "Result". The rule was committed and pushed before
 the run (`41f4b7df8`) and is unchanged; everything from "Result" down was added after.**
 
 ## Rule, written before the run
@@ -139,6 +139,9 @@ than 16 heads.
 **What would answer the question.** The same screen on a steady clock: this machine with its clock boost off, which is
 how the cap of 16 was chosen, or another x86 CPU with more than 12 cores that holds its clock. Boost is a system
 setting and the maintainer's switch.
+
+**Decision, 2026-12-09:** the cap stays 16 and the screen is not run again with boost off. Above 16 the cap has little
+room to act while the scratch budget and the head count hold the worker count where the paragraph above says.
 
 ## Files
 
