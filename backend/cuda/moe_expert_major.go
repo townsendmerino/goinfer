@@ -49,8 +49,17 @@ func (r *cudaResident) prefillExpertMajorEnabled() bool {
 // refusal cannot pass as a green (TestMoEExpertMajor_bitIdentical).
 var cudaMoeExpertMajorRuns int64
 
-// moeRowsTile must equal MR_ROWS in moe_rows.cu: the pairs one warp carries per weight row, so grid.y is ceil(pairs / moeRowsTile).
-const moeRowsTile = 8
+// moeRowsTile and moeRowsWR must equal MR_ROWS and MR_WR in moe_rows.cu: the pairs and the weight rows one warp of
+// gemv_w4a8_moe_rows carries, so grid.y is ceil(pairs / moeRowsTile) and grid.x ceil(N / (8 warps * moeRowsWR)).
+const (
+	moeRowsTile = 8
+	moeRowsWR   = 4
+)
+
+// moeRowsGrid is gemv_w4a8_moe_rows' launch grid for n pairs of one expert over N weight rows, at 256 threads a block.
+func moeRowsGrid(N, n int) LaunchConfig {
+	return LaunchConfig{GridX: uint32((N + 8*moeRowsWR - 1) / (8 * moeRowsWR)), GridY: uint32((n + moeRowsTile - 1) / moeRowsTile), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
+}
 
 // moeRowsPlantRankSwapForTest (tests only) files each pair's output under the wrong rank, so TestMoERows_plantedRankSwapIsCaught can show its identity gate
 // goes red when the grouped path's indexing is wrong.
@@ -441,8 +450,7 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 			return ae
 		}
 		p0, n := start[i], len(byExpert[e])
-		tiles := uint32((n + moeRowsTile - 1) / moeRowsTile)
-		if le := r.launch(r.bMoeRows, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: tiles, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+		if le := r.launch(r.bMoeRows, moeRowsGrid(gu, n),
 			Arg(Ly.expGU.W), Arg(st.mqAll), Arg(Ly.expGU.ws16), Arg(st.mScAll), Arg(emSlot),
 			gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),
 			Arg(dRow.At(p0*4)), ArgNull(), gpu.ArgValue(int32(n)), Arg(tmpGU)); le != nil {
@@ -451,7 +459,7 @@ func (r *cudaResident) moeExpertsGrouped(ctx interface{ Err() error }, Ly *cudaL
 		if le := r.launchGluSplitRows(tmpGU, r.moeInter, n, tq, tsc, tscr); le != nil {
 			return le
 		}
-		if le := r.launch(r.bMoeRows, LaunchConfig{GridX: uint32((r.hidden + 7) / 8), GridY: tiles, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+		if le := r.launch(r.bMoeRows, moeRowsGrid(r.hidden, n),
 			Arg(Ly.expDown.W), Arg(tq), Arg(Ly.expDown.ws16), Arg(tsc), Arg(emSlot),
 			gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(r.moeInter/8)), gpu.ArgValue(int32(r.moeInter/32)),
 			ArgNull(), Arg(dDst.At(p0*4)), gpu.ArgValue(int32(n)), Arg(st.scratch[0])); le != nil {

@@ -1,0 +1,14 @@
+finished in 803s
+cuda-device-suite: 1395 passed, 3 failed, 0 device skips, 377 other skips, 1 failed package(s)
+FAILED TESTS (3):
+  github.com/townsendmerino/goinfer/backend/cuda.TestCUDAStep_tableEqualsTheFlagList
+  github.com/townsendmerino/goinfer/backend/cuda.TestPrefillLaunch_sequencesHoldTheGolden
+  github.com/townsendmerino/goinfer/backend/cuda.TestWalk_equalsLegacy
+FAILED PACKAGES (1):
+  github.com/townsendmerino/goinfer/backend/cuda
+VERDICT: RED
+exit status 1
+rev:      811db6e0fa2b190455625acc220798af5a0afb3f (811db6e0fa2b190455625acc220798af5a0afb3f)
+started:  2026-12-09 20:57:59 PST
+fixtures: fixtures from <worktree>: 0 copied (0 MB, entries <= 64 MB), 0 cloned (0 MB, larger), 0 linked (larger, could not clone), 0 symlinks kept as symlinks; worktree git status: 0 entries
+gpu:      NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 402 MiB
