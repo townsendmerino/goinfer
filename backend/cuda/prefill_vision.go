@@ -298,7 +298,7 @@ func (r *cudaResident) checkPrefillShmemImgBlocks(startPos, M int, blocks [][2]i
 			causalMaxNWin = window
 		}
 		maxNWin := launchgeom.ImgBlocksMaxNWin(causalMaxNWin, window, blocks)
-		if splitKVRequired(maxNWin) && !r.prefillSplitKVServes(maxNWin) {
+		if splitKVRequired(maxNWin) && !r.prefillSplitKVServes(nil, maxNWin, false) {
 			return fmt.Errorf("cuda prefill: layer %d image-block attention at %d attended keys "+
 				"needs %d B of shared memory, past this device's %d B limit: %w",
 				l, maxNWin, attnShmemBytes(maxNWin), singleBlockAttnShmemLimit, errPrefillDeclined)

@@ -164,7 +164,7 @@ func TestQwen35Real_loaderSlice(t *testing.T) {
 // agreement between goinfer's f32 slice forward and an HF f32 reference on the
 // SAME embed + layers 0–3 slice, asserted at EVERY layer boundary so a future
 // regression localizes to the layer that breaks. The reference is produced by
-// scripts/pin_qwen35_slice.py (HF, num_hidden_layers=4, f32, no offload) and
+// scripts/pin_qwen35_slice.py, removed (git history) (HF, num_hidden_layers=4, f32, no offload) and
 // banked at $GOINFER_QWEN35_SLICE_REF (default
 // ~/models/qwen35_real_golden/slice4_f32.json): {prompt_ids, hidden_all} where
 // hidden_all[k] is the last-position PRE-final-norm residual after layer k-1
@@ -183,7 +183,7 @@ func TestQwen35Real_gate1SliceParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(ref)
 	if err != nil {
-		t.Skipf("no slice reference at %s — run scripts/pin_qwen35_slice.py: %v", ref, err)
+		t.Skipf("no slice reference at %s — its generator was removed (see git history): %v", ref, err)
 	}
 	var g struct {
 		PromptIDs []int       `json:"prompt_ids"`

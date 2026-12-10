@@ -16,7 +16,7 @@ import (
 
 // G-S10q-a: the qwen3_vl_moe decoder against HF's
 // Qwen3VLMoeForConditionalGeneration on a tiny random checkpoint whose experts are on disk in the released transformers
-// 4.57 layout (scripts/pin_qwen3vlmoe_tiny.py; committed, so this runs in CI). Two inputs, every position at cosine
+// 4.57 layout (committed, so this runs in CI; the golden comes from go generate -run refforward ./decoder/). Two inputs, every position at cosine
 // >= 0.99999: a text prompt, and an image prompt with random merged rows and three DeepStack sets through the m-RoPE
 // image entry (the positions themselves checked against HF's get_rope_index). Planted defects, each must miss the bar:
 // the experts read without the transpose, the router not renormalised, the m-RoPE not interleaved, each DeepStack set
@@ -54,7 +54,7 @@ func loadQwen3VLMoeTiny(t *testing.T) (*Model, qwen3vlmoeGolden) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(qwen3vlmoeTiny + "/model.safetensors"); errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("no %s (it is committed: scripts/pin_qwen3vlmoe_tiny.py)", qwen3vlmoeTiny)
+		t.Fatalf("no %s (it is committed)", qwen3vlmoeTiny)
 	}
 	m, err := Load(qwen3vlmoeTiny, Options{})
 	if err != nil {

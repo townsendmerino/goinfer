@@ -1,0 +1,149 @@
+//go:build goinfer_testhooks
+
+package decoder
+
+// The timing harness of docs/measurements/pf8e-x86-prefill-attn-cap-rescreen-2026-12-09, kept there as text and copied beside the decoder
+// package's tests to build a cell binary: one model, prefill-only generations at one depth, with the process's CPU seconds.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"runtime"
+	"runtime/trace"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/aikit/v2/linalg"
+	"github.com/townsendmerino/goinfer/internal/cost"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+func pfaCPU() (user, sys float64) {
+	var ru syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
+	return float64(ru.Utime.Sec) + float64(ru.Utime.Usec)/1e6, float64(ru.Stime.Sec) + float64(ru.Stime.Usec)/1e6
+}
+
+func TestPFAudit(t *testing.T) {
+	testgate.RequireMeasure(t)
+	f := strings.Split(os.Getenv("PFA_MODEL"), "=")
+	if len(f) != 3 {
+		t.Fatalf("PFA_MODEL: want name=path=quant")
+	}
+	name, path, quant := f[0], os.ExpandEnv(f[1]), f[2]
+	atoi := func(env string, def int) int {
+		if v, err := strconv.Atoi(os.Getenv(env)); err == nil && v > 0 {
+			return v
+		}
+		return def
+	}
+	depth, reps := atoi("PFA_DEPTH", 512), atoi("PFA_REPS", 3)
+	if p := atoi("PFA_PROCS", 0); p > 0 {
+		runtime.GOMAXPROCS(p)
+	}
+	if w := atoi("PFA_WIDTH", 0); w > 0 {
+		linalg.SetParallelWidth(w)
+		defer linalg.SetParallelWidth(0)
+	}
+	if c := atoi("PFA_ATTN_CAP", 0); c > 0 {
+		cpuengine.SetAttnWorkerCapForTest(c)
+	}
+	opts := Options{Backend: "cpu", Quant: quant}
+	if os.Getenv("PFA_EXACT") == "1" {
+		opts.ExactPrefill = true
+	}
+	if kv := os.Getenv("PFA_KV"); kv != "" {
+		opts.KVQuant = kv
+	}
+	start := time.Now()
+	say := func(format string, a ...any) {
+		fmt.Printf("PFA %7.1fs "+format+"\n", append([]any{time.Since(start).Seconds()}, a...)...)
+	}
+	say("GOMAXPROCS=%d NumCPU=%d GOARCH=%s model=%s quant=%s depth=%d reps=%d exact=%v", runtime.GOMAXPROCS(0), runtime.NumCPU(),
+		runtime.GOARCH, name, quant, depth, reps, opts.ExactPrefill)
+	m, err := Load(path, opts)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	// The attention worker count the engine's rule gives this cell's shape (the first pass's rows, the whole prompt's keys), under
+	// the cap this process runs with and the knob in its environment.
+	if sh, ok := map[string][2]int{"0.5B": {14, 64}, "1.5B": {12, 128}, "phi3-mini": {32, 96}}[name]; ok {
+		rows := min(depth, cpuengine.PrefillChunkRows)
+		w := cpuengine.PrefillAttnWorkersK(nil, rows, depth, sh[1], sh[0])
+		if n, err := strconv.Atoi(os.Getenv(cpuengine.KnobPrefillWorkers)); err == nil && n > 0 {
+			w = min(n, cpuengine.PrefillAttnWorkerCap())
+		}
+		say("attention workers=%d cap=%d (heads %d, head dim %d, %d rows a pass, %d keys)", w, cpuengine.PrefillAttnWorkerCap(), sh[0], sh[1], rows, depth)
+	}
+	tk, err := tokenizer.LoadGGUF(path)
+	if err != nil {
+		t.Fatalf("tokenizer: %v", err)
+	}
+	ids, err := tk.Encode("Continue this text. "+strings.Repeat(" the", depth+64), true)
+	if err != nil || len(ids) < depth {
+		t.Fatalf("encode: %d tokens, err %v", len(ids), err)
+	}
+	// PFA_NOWARM=1 skips both warm-up generations, so a one-rep process holds exactly one generation at depth: its peak
+	// memory is then the load plus that one prompt, with no earlier generation's buffers waiting for the collector.
+	if os.Getenv("PFA_NOWARM") != "1" {
+		out, g := m.Generate(context.Background(), ids[:32], 4, SamplingParams{Temperature: 0})
+		for range out {
+		}
+		if g.err != nil {
+			t.Fatalf("warm-up: %v", g.err)
+		}
+		// One untimed pass at depth first: page in the weights at this depth's working set and warm the scratch.
+		out, g = m.Generate(context.Background(), ids[:depth], 1, SamplingParams{Temperature: 0})
+		for range out {
+		}
+		if g.err != nil {
+			t.Fatalf("warm pass: %v", g.err)
+		}
+		say("loaded and warmed")
+	} else {
+		say("loaded, not warmed")
+	}
+	for rep := range reps {
+		c := cost.New()
+		ctx := cost.WithCounter(context.Background(), c)
+		var ms0, ms1 runtime.MemStats
+		runtime.ReadMemStats(&ms0)
+		u0, s0 := pfaCPU()
+		reg := trace.StartRegion(ctx, "pfa-prefill")
+		t0 := time.Now()
+		out, g := m.Generate(ctx, ids[:depth], 1, SamplingParams{Temperature: 0})
+		n := 0
+		var wall time.Duration
+		var u1, s1 float64
+		for range out {
+			if n == 0 {
+				wall = time.Since(t0)
+				reg.End()
+				u1, s1 = pfaCPU()
+			}
+			n++
+		}
+		if g.err != nil {
+			t.Fatalf("depth %d: %v", depth, g.err)
+		}
+		runtime.ReadMemStats(&ms1)
+		say("%s depth=%d rep=%d mem: mallocs %d  allocated %.1f MB  gcs %d  heap in use %.1f MB  heap sys %.1f MB  sys %.1f MB", name, depth, rep,
+			ms1.Mallocs-ms0.Mallocs, float64(ms1.TotalAlloc-ms0.TotalAlloc)/(1<<20), ms1.NumGC-ms0.NumGC,
+			float64(ms1.HeapInuse)/(1<<20), float64(ms1.HeapSys)/(1<<20), float64(ms1.Sys)/(1<<20))
+		cpu := (u1 - u0) + (s1 - s0)
+		w := wall.Seconds()
+		say("%s depth=%d rep=%d: ttft %.1f ms  cpu %.2f s (user %.2f sys %.2f)  busy %.2f cpus  %.1f tok/s", name, depth, rep,
+			w*1000, cpu, u1-u0, s1-s0, cpu/w, float64(depth)/w)
+		if rep == reps-1 || os.Getenv("PFA_OPS") == "all" {
+			ks0PrintPhase(say, name, depth, rep, "prefill", c.Report().Prefill)
+		}
+	}
+	say("done")
+}

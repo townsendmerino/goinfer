@@ -16,7 +16,7 @@ import (
 )
 
 // P8a gate G1 (docs/measurements/p8a-qwen35-vl-2026-09/preregistration.md): the tiny Qwen3.5 image
-// fixture (scripts/pin_qwen35_vl_tiny.py) — real tower structure, the 3:1 Gated-DeltaNet hybrid,
+// fixture (its generator, scripts/pin_qwen35_vl_tiny.py, was removed (git history)) — real tower structure, the 3:1 Gated-DeltaNet hybrid,
 // interleaved m-RoPE with partial rotary. Bars: position_ids and rope_delta EXACT; image_features
 // per-row cosine >= 0.9999; last_logits cosine >= 0.9999; argmax exact and all 8 continuation
 // tokens exact.
@@ -45,13 +45,13 @@ func loadQwen35VLTiny(t *testing.T) (*Model, qwen35VLGold) {
 	t.Helper()
 	raw, err := os.ReadFile(qwen35VLGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen35_vl_tiny.py")
+		t.Skipf("no golden — run go generate -run refforward ./decoder/")
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(qwen35VLCkpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no checkpoint — run scripts/pin_qwen35_vl_tiny.py")
+		t.Skipf("no checkpoint — its generator was removed (see git history)")
 	}
 	var g qwen35VLGold
 	if err := json.Unmarshal(raw, &g); err != nil {

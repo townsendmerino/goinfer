@@ -255,7 +255,7 @@ func TestResidentNeedBytes_honorsPagingSlots(t *testing.T) {
 	// so skip rather than fail when it's absent, matching decoder's own convention for this fixture.
 	const ckpt = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no tiny checkpoint (%s) — its generator was removed and is in git history", ckpt)
 	}
 	m, err := decoder.Load(ckpt, decoder.Options{Quant: "f32"})
 	if err != nil {

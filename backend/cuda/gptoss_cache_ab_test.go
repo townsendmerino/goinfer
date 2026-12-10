@@ -32,7 +32,7 @@ import (
 func TestGptOssExpertCacheAB(t *testing.T) {
 	path := "../../decoder/testdata/gptoss_tiny.gguf"
 	if _, err := os.Stat(path); err != nil {
-		t.Skipf("no gpt-oss fixture at %s — run scripts/gptoss_tiny_golden.py", path)
+		t.Skipf("no gpt-oss fixture at %s — restore the committed fixture", path)
 	}
 	seed := []int{3, 14, 7, 42, 1, 99, 5, 60} // gptoss_tiny_golden.json input_ids
 	const steps = 8

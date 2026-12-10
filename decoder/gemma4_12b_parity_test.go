@@ -22,7 +22,7 @@ func TestGemma4_12B_logitParity(t *testing.T) {
 	testgate.RequireHeavy(t)
 	raw, err := os.ReadFile("../testdata/gemma4_12b_forward_golden.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no 12B golden; run scripts/pin_gemma4_12b.py")
+		t.Skip("no 12B golden; its generator was removed (see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

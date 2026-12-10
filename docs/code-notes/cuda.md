@@ -5070,6 +5070,25 @@ It needs no fixture and takes seconds, which is the point — the mechanism ques
 model-dependent, and answering it inside a five-minute 26B load is what made it look expensive.
 ```
 
+## TestMoERouteRowsSharesMoERoutePool
+
+`backend/cuda/kernels/moe_route_reservation_test.go:TestMoERouteRowsSharesMoERoutePool` measures the batched prefill router,
+`moe_route_rows` (`backend/cuda/moe_rows.cu`), which declares `moe_route`'s per-thread scratch (4,416 B). Each arm is a fresh
+context in a child process, both kernels launched once.
+
+```text
+MEASURED (RTX 2070 SUPER, 40 SMs, driver 620.70.06, 2026-12-09), cuMemGetInfo free before and after each launch:
+
+	arm          first launch                    second launch
+	route-first  moe_route       138 412 032 B   moe_route_rows  0 B
+	rows-first   moe_route_rows  138 412 032 B   moe_route       0 B
+```
+
+The two kernels share one local-memory pool, sized by the per-thread bytes they both declare. A build pays it by launching
+`moe_route` before it sizes the expert cache (`backend/cuda/backend.go:cudaResident.payRoutePool`), so the batched router's
+first launch, in a prefill, takes nothing. `backend/cuda/kernel_local_memory_test.go:TestKernelLocalMemoryCensus` pins both at
+4,416 B and fails if any kernel but `route_gptoss` declares more than `moe_route`.
+
 ## TestMoERouteFirstLaunchReservation.discriminate
 
 Moved from `backend/cuda/kernels/moe_route_reservation_test.go` (the comment above `base == 0 || afterPipelines == 0`) on 2026-10-09.

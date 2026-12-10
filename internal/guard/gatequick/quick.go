@@ -48,7 +48,7 @@ type quickOpts struct {
 	RecordDir  string
 	NoLint     bool
 	IgnoreLock bool
-	// UnderLock is set on quick's own re-run under `timing_lock.py run --shared` (quickUnderSharedLock): this process holds the lock.
+	// UnderLock is set on quick's own re-run under `repotool timing-lock run --shared` (quickUnderSharedLock): this process holds the lock.
 	UnderLock  bool
 	Verbose    bool
 	Progress   io.Writer // heartbeat + per-job lines; nil = os.Stderr

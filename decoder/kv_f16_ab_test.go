@@ -16,7 +16,7 @@ import (
 // ratio f32 ms/token ÷ f16 ms/token (the decode-rate ratio f16 ÷ f32), read against F3's bars; the streams are allowed
 // to differ (f16 rounds the stored rows), and how far they agree is logged, not gated.
 //
-//	GOINFER_HEAVY_TESTS=1 python3 scripts/timing_lock.py run --label f3-inproc -- \
+//	GOINFER_HEAVY_TESTS=1 go run ./cmd/repotool timing-lock run --label f3-inproc -- \
 //	  go test -tags goinfer_testhooks ./decoder/ -run TestKVF16_F3InProcessAB -v -count=1 -timeout 30m
 func TestKVF16_F3InProcessAB(t *testing.T) {
 	start := time.Now()

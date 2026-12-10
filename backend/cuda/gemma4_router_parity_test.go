@@ -31,7 +31,7 @@ import (
 func TestGemma4Router_residentIdxParity(t *testing.T) {
 	const ckpt = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", ckpt)
 	}
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)
@@ -223,7 +223,7 @@ func TestGemma4_perExpertScaleFold(t *testing.T) {
 func TestGemma4Expert_geluTanhChain(t *testing.T) {
 	const ckpt = "../../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture (%s) — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no fixture (%s) — its generator was removed and is in git history", ckpt)
 	}
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)

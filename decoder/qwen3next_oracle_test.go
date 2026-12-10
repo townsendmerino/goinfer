@@ -1,7 +1,7 @@
 //go:build realckpt
 
 // Real-checkpoint T3 for Qwen3-Next (qwen3_next, 80B-A3B hybrid). A full bf16 reference forward of the 163GB model cannot be
-// co-resident with goinfer in 62GB, and it does not have to be: scripts/pin_qwen3next_real.py writes the bf16 logits to a JSON
+// co-resident with goinfer in 62GB, and it does not have to be: scripts/pin_qwen3next_real.py (removed; git history) writes the bf16 logits to a JSON
 // golden through accelerate's disk offload, and this test reads that file back in a separate process. Pinning offline is how
 // every tiny golden in this repo is made.
 //

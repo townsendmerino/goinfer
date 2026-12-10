@@ -31,8 +31,8 @@ import (
 // The fixture keeps hidden=2816 / moe_inter=704 / head_dim 256 local, 512 global K=V — the real
 // 26B's per-expert and per-head geometry — and shrinks only expert count and depth. Its per-group
 // weight scales are TRANSPLANTED from the real 26B (a far wider spread than random init), because a
-// fused-multiply-add defect that diverged the stream badly was invisible on uniform random weights. See
-// scripts/pin_gemma4_moe_scaled.py.
+// fused-multiply-add defect that diverged the stream badly was invisible on uniform random weights. Its
+// generator, scripts/pin_gemma4_moe_scaled.py, was removed and is in git history.
 //
 // Instruments are the calibrated pair the other scaled gates use, not a picked absolute floor:
 //
@@ -52,7 +52,7 @@ func TestGemma4MoEScaled_residentParity(t *testing.T) {
 	}
 	// Stat the WEIGHTS, not the directory (the config JSONs are not gitignored; see loadG4MoECache).
 	if _, err := os.Stat(filepath.Join(dir, "model.safetensors")); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no fixture weights (%s/model.safetensors) — run scripts/pin_gemma4_moe_scaled.py", dir)
+		t.Skipf("no fixture weights (%s/model.safetensors) — its generator was removed and is in git history", dir)
 	}
 
 	mc, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})

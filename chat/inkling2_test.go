@@ -29,7 +29,7 @@ type inklingGolden struct {
 }
 
 // TestInkling2_matchesApplyChatTemplate holds the renderer to transformers' apply_chat_template over Inkling-2-Mini's own
-// chat_template.jinja (testdata/inkling2_chat_goldens.json, scripts/inkling2/pin_chat.py), byte for byte: system, several turns,
+// chat_template.jinja (testdata/inkling2_chat_goldens.json, its generator, scripts/inkling2/pin_chat.py, was removed; see git history), byte for byte: system, several turns,
 // a replayed reasoning, two efforts, declared tools (with HTML characters the template must not escape) and a tool loop.
 func TestInkling2_matchesApplyChatTemplate(t *testing.T) {
 	raw, err := os.ReadFile("testdata/inkling2_chat_goldens.json")

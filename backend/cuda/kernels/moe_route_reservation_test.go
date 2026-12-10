@@ -202,6 +202,127 @@ func TestMoERouteFirstLaunchReservation(t *testing.T) {
 
 }
 
+// routeRowsOrderEnv selects the worker half of TestMoERouteRowsSharesMoERoutePool and the order it launches in.
+const routeRowsOrderEnv = "GOINFER_A9_ROUTE_ROWS_ORDER"
+
+// TestMoERouteRowsSharesMoERoutePool measures what the first launch of moe_route_rows (moe_rows.cu, the batched prefill
+// router) takes from the device. It declares moe_route's per-thread scratch, and a build pays moe_route's pool before it
+// sizes the expert cache (payRoutePool in backend/cuda), so the batched router's first launch, in a prefill, must take
+// nothing. The control arm launches moe_route_rows first in its own context: there it must reserve what moe_route does,
+// which shows this instrument sees the kernel's reservation, and moe_route after it must take nothing.
+//
+// The reservation belongs to the context, so each arm is a child process (TestMoERouteRowsPoolChild). Measured table:
+// docs/code-notes/cuda.md#TestMoERouteRowsSharesMoERoutePool.
+func TestMoERouteRowsSharesMoERoutePool(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no CUDA device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	// moe_route's steady-state reservation (TestMoERouteFirstLaunchReservation).
+	const pinnedReservation = 138412032
+	arm := func(order string) (first, second int64) {
+		cmd := exec.Command(os.Args[0], "-test.run", "^TestMoERouteRowsPoolChild$", "-test.v")
+		cmd.Env = append(os.Environ(), routeRowsOrderEnv+"="+order)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: child failed: %v\n%s", order, err, out)
+		}
+		for ln := range strings.SplitSeq(string(out), "\n") {
+			if _, e := fmt.Sscanf(strings.TrimSpace(ln), "ROUTEPOOL first=%d second=%d", &first, &second); e == nil {
+				t.Logf("  %-11s first launch %11d B, second %11d B", order, first, second)
+				return first, second
+			}
+		}
+		t.Fatalf("%s: the child printed no ROUTEPOOL line:\n%s", order, out)
+		return 0, 0
+	}
+
+	route, rowsAfter := arm("route-first")
+	if route != pinnedReservation {
+		t.Errorf("moe_route's first launch in a fresh context reserved %d B, pinned at %d B: the arm did not start from "+
+			"an unpaid pool, or the reservation moved (TestMoERouteFirstLaunchReservation)", route, int64(pinnedReservation))
+	}
+	if rowsAfter != 0 {
+		t.Errorf("moe_route_rows's first launch after moe_route took %d B: the pool payRoutePool pays does not cover the "+
+			"batched router, so the expert cache is sized against memory a prefill is about to take. Force "+
+			"moe_route_rows in payRoutePool as well, and re-run TestMoERouteDemandThreshold", rowsAfter)
+	}
+	rows, routeAfter := arm("rows-first")
+	if rows != pinnedReservation {
+		t.Errorf("moe_route_rows alone reserved %d B where moe_route reserves %d B: the two do not declare the same pool, "+
+			"so paying moe_route's does not answer for the batched router's", rows, int64(pinnedReservation))
+	}
+	if routeAfter != 0 {
+		t.Errorf("moe_route's first launch after moe_route_rows took %d B: the two kernels do not share one pool", routeAfter)
+	}
+}
+
+// TestMoERouteRowsPoolChild is TestMoERouteRowsSharesMoERoutePool's worker: one fresh context, the two router kernels
+// launched once each in the order the environment names, and the device memory each launch took on stdout.
+func TestMoERouteRowsPoolChild(t *testing.T) {
+	order := os.Getenv(routeRowsOrderEnv)
+	if order != "route-first" && order != "rows-first" {
+		t.Skipf("%s unset: this is the worker half of TestMoERouteRowsSharesMoERoutePool", routeRowsOrderEnv)
+	}
+	dev, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no CUDA device: %v", err)
+	}
+	t.Cleanup(dev.ReleaseObjects)
+	pipe := func(ptx []byte, name string) Pipeline {
+		mod, e := dev.CompileLibrary(ptx)
+		if e != nil {
+			t.Fatalf("CompileLibrary for %s: %v", name, e)
+		}
+		p, e := dev.NewComputePipeline(mod, name)
+		if e != nil {
+			t.Fatalf("NewComputePipeline(%s): %v", name, e)
+		}
+		return p
+	}
+	fRoute, fRows := pipe(moePTXOrOverride(), "moe_route"), pipe(moeRowsPTX, "moe_route_rows")
+	q := dev.NewCommandQueue()
+	one := LaunchConfig{GridX: 1, GridY: 1, GridZ: 1, BlockX: 1, BlockY: 1, BlockZ: 1}
+	// One row over one expert, k=1, one group: the least either kernel does. The reservation is a property of the
+	// compiled kernel, not of the launch.
+	logits, idx, wgt := af1(dev), aun(dev, 1), af1(dev)
+	routeArgs := []gpu.KernelArg{Arg(logits), Arg(logits), Arg(idx), Arg(wgt),
+		gpu.ArgValue(int32(1)), gpu.ArgValue(int32(1)), gpu.ArgValue(int32(1)),
+		gpu.ArgValue(int32(0)), gpu.ArgValue(float32(1)),
+		gpu.ArgValue(int32(1)), gpu.ArgValue(int32(1))}
+	launches := map[string]func() error{
+		"route": func() error { return q.Launch(fRoute, one, routeArgs...) },
+		"rows": func() error {
+			return q.Launch(fRows, one, append(routeArgs[:len(routeArgs):len(routeArgs)], gpu.ArgValue(int32(1)))...)
+		},
+	}
+	cost := func(what string) int64 {
+		f0, _, e := dev.Context().MemInfo()
+		if e != nil {
+			t.Fatalf("MemInfo: %v", e)
+		}
+		if e := launches[what](); e != nil {
+			t.Fatalf("%s: launch: %v", what, e)
+		}
+		if e := q.Sync(); e != nil {
+			t.Fatalf("%s: sync: %v", what, e)
+		}
+		f1, _, e := dev.Context().MemInfo()
+		if e != nil {
+			t.Fatalf("MemInfo: %v", e)
+		}
+		return int64(f0) - int64(f1)
+	}
+	a, b := "route", "rows"
+	if order == "rows-first" {
+		a, b = b, a
+	}
+	first := cost(a)
+	second := cost(b)
+	fmt.Printf("ROUTEPOOL first=%d second=%d\n", first, second)
+}
+
 func af1(dev *Device) Buffer { return gpu.NewBufferLenOf[float32](dev, 1) }
 
 // smiProcessBytes reads this process's device footprint from nvidia-smi — a second instrument, on a

@@ -359,7 +359,7 @@ func TestKSE2_decodeSpeed(t *testing.T) {
 		t.Skip("set GOINFER_KSE2_TIMING=1 (a timed run under the timing lock)")
 	}
 	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
-		t.Fatal("not under the timing lock: run through scripts/timing_lock.py run")
+		t.Fatal("not under the timing lock: run through go run ./cmd/repotool timing-lock run")
 	}
 	// The void rule's memory term is read before the cell's loads: about 4 GB (the host model and a resident) plus 2 GB.
 	if r, ok := probe.Read(); !ok || r.Reclaimable < 6<<30 {

@@ -22,7 +22,7 @@ func TestQwenPreprocess_exact(t *testing.T) {
 	const imgPath = "../testdata/qwen25vl_preprocess_image.png"
 	raw, err := readGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen25vl_preprocess.py")
+		t.Skipf("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -39,7 +39,7 @@ func TestQwenPreprocess_exact(t *testing.T) {
 	}
 	imgData, err := os.ReadFile(imgPath)
 	if err != nil {
-		t.Skipf("no image — run scripts/pin_qwen25vl_preprocess.py")
+		t.Skipf("no image (its generator was removed; see git history)")
 	}
 
 	cfg := QwenDefaultPreprocess()
@@ -77,7 +77,7 @@ func TestQwenPreprocess_resize(t *testing.T) {
 	const imgPath = "../testdata/qwen25vl_preprocess_image_resize.png"
 	raw, err := readGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_qwen25vl_preprocess.py")
+		t.Skipf("no golden (its generator was removed; see git history)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -91,7 +91,7 @@ func TestQwenPreprocess_resize(t *testing.T) {
 	}
 	imgData, err := os.ReadFile(imgPath)
 	if err != nil {
-		t.Skipf("no image — run scripts/pin_qwen25vl_preprocess.py")
+		t.Skipf("no image (its generator was removed; see git history)")
 	}
 	cfg := QwenDefaultPreprocess() // standard min/max so 90×150 → 84×140 (matches the pin)
 
