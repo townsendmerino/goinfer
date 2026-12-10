@@ -1254,6 +1254,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/guard/gatequick` | `internal/guard/gatecore`, `internal/guard/gatehygiene`, `internal/guard/paritykey` | `internal/testgate`, `internal/testpath` |
 | `internal/guard/gaterelease` | `internal/guard/gatecore`, `internal/guard/gatehygiene`, `internal/guard/gatequick`, `internal/guard/paritykey` | `internal/testpath` |
 | `internal/guard/memgate` | `decoder`, `decoder/fit`, `internal/runtime/mem` | `internal/diag/sb2census` |
+| `internal/guard/modzip` |  | `internal/testpath` |
 | `internal/guard/servecheck` | `decoder`, `internal/diag/hwreport` |  |
 | `internal/guard/swapguard` | `decoder`, `internal/runtime/logs`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/archparts` | `internal/runtime/hybridattn`, `internal/runtime/mamba2` |  |
