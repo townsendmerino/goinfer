@@ -660,6 +660,9 @@ func (r *resident) useKVSlot(i int) error {
 	r.stopExec()
 	r.kvBindTables(i)
 	for l := range r.layers { // a recurrent layer's window and state are the slot's own (allocRecurrentSlots)
+		if S := r.layers[l].sconv; S != nil && i < len(S.slotWin) {
+			S.win = S.slotWin[i]
+		}
 		if D := r.layers[l].delta; D != nil && i < len(D.slotWin) {
 			D.win, D.state = D.slotWin[i], D.slotState[i]
 		}

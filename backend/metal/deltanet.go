@@ -91,11 +91,14 @@ type deltaNetLayer struct {
 	slotWin, slotState []Buffer
 }
 
-// allocRecurrentSlots gives every recurrent layer, Gated-DeltaNet and Mamba-2, its own conv window and state for each of n KV
-// slots, zeroed. Slot 0's are the pair the layer was built with. The decoder asks for more than one slot only where
-// program.Metal.RecurrentSlots lists every recurrent kind the model has, and metalSlotBytes prices each further slot's pairs.
+// allocRecurrentSlots gives every recurrent layer its own conv window, and for Gated-DeltaNet and Mamba-2 its own state, for each of
+// n KV slots, zeroed. Slot 0's are the ones the layer was built with. The decoder asks for more than one slot only where
+// program.Metal.RecurrentSlots lists every recurrent kind the model has, and metalSlotBytes prices each further slot's state.
 func (r *resident) allocRecurrentSlots(m residentModel, n int) error {
 	if err := r.allocDeltaNetSlots(m, n); err != nil {
+		return err
+	}
+	if err := r.allocShortConvSlots(m, n); err != nil {
 		return err
 	}
 	return r.allocMambaSlots(m, n)
