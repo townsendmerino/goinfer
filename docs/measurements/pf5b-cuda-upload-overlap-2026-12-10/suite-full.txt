@@ -1,0 +1,18 @@
+rev:      73ee06640760d033864e6b8148606350fd1c2c35 (73ee06640)
+started:  2026-12-10 10:42:42 PST
+fixtures: fixtures from /home/francis/mycode/goinfer/.claude/worktrees/pf-overlap: 218 copied (263 MB, entries <= 64 MB), 28 cloned (74615 MB, larger), 0 linked (larger, could not clone), 6 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.5 linux/amd64
+gpu:      NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 402 MiB
+finished: 2026-12-10 10:57:53 PST rc=1
+
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestWalk_equalsLegacy
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestCUDAStep_tableEqualsTheFlagList
+finished in 910s
+cuda-device-suite: 1496 passed, 2 failed, 0 device skips, 301 other skips, 1 failed package(s)
+FAILED TESTS (2):
+  github.com/townsendmerino/goinfer/backend/cuda.TestCUDAStep_tableEqualsTheFlagList
+  github.com/townsendmerino/goinfer/backend/cuda.TestWalk_equalsLegacy
+FAILED PACKAGES (1):
+  github.com/townsendmerino/goinfer/backend/cuda
+VERDICT: RED
+exit status 1
