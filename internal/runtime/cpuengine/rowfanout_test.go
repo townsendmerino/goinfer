@@ -6,8 +6,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-
-	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // TestParallelRows_coversEachRowOnce: above RowFanoutMinElems the rows are handed out in more than one range, the ranges cover
@@ -15,6 +13,8 @@ import (
 // in a single call.
 func TestParallelRows_coversEachRowOnce(t *testing.T) {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
+	orig := ActivationFanoutEnabled
+	defer func() { ActivationFanoutEnabled = orig }()
 	type span struct{ lo, hi int }
 	collect := func(rows, width int) []span {
 		var mu sync.Mutex
@@ -30,7 +30,7 @@ func TestParallelRows_coversEachRowOnce(t *testing.T) {
 	const width = 64
 	need := RowFanoutMinElems / width
 	for _, rows := range []int{need, need + 1, need + 7, 3 * need, 4096 + 5} {
-		testgate.SetForTest(t, &ActivationFanoutEnabled, true)
+		ActivationFanoutEnabled = true
 		got := collect(rows, width)
 		if len(got) < 2 {
 			t.Fatalf("rows=%d: %d range(s) %v, want the rows split", rows, len(got), got)
@@ -45,12 +45,12 @@ func TestParallelRows_coversEachRowOnce(t *testing.T) {
 		if pos != rows {
 			t.Fatalf("rows=%d: ranges end at %d", rows, pos)
 		}
-		testgate.SetForTest(t, &ActivationFanoutEnabled, false)
+		ActivationFanoutEnabled = false
 		if got := collect(rows, width); len(got) != 1 || got[0] != (span{0, rows}) {
 			t.Fatalf("rows=%d with the fan-out off: ranges %v, want the single [0,%d)", rows, got, rows)
 		}
 	}
-	testgate.SetForTest(t, &ActivationFanoutEnabled, true)
+	ActivationFanoutEnabled = true
 	for _, rows := range []int{0, 1, need - 1} {
 		if got := collect(rows, width); len(got) != 1 || got[0] != (span{0, rows}) {
 			t.Fatalf("rows=%d (%d elements, under %d): ranges %v, want the single [0,%d)", rows, rows*width, RowFanoutMinElems, got, rows)
