@@ -169,7 +169,7 @@ device. The three are main's own: `TestPrefillLaunch_sequencesHoldTheGolden`, `T
 
 `backend/cuda/prefill_tails_identity_test.go:TestPrefillLaunch_sequencesHoldTheGolden` is red on this tree and was red
 on main before it (the golden holds 4,667 lines and the test produces 7,042 on both; `golden-base.log.gz`,
-`golden-this-tree.log.gz`; the nightly device suite has reported it since 2026-12-06). This change alters launch sequences
+`golden-this-tree.log.gz`; the device job has reported it red on main since 2026-12-04, issue 1556). This change alters launch sequences
 on purpose wherever a layer takes the route. The golden's refresh, with each cause named, is a pull request of its own.
 
 ## Served: the four requests of the PF0 record
