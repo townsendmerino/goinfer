@@ -1238,6 +1238,18 @@ func walkDecode(t *testing.T, dir string, steps int) [][]float32 {
 	return out
 }
 
+// walkHasShortConv reports whether dir's CUDA resident has a short-conv layer, which legacyLayer cannot run.
+func walkHasShortConv(t *testing.T, dir string) bool {
+	t.Helper()
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4"})
+	if err != nil {
+		return false
+	}
+	defer m.Close()
+	rf, ok := m.ResidentForwardForTest().(*cudaResident)
+	return ok && slices.ContainsFunc(rf.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv })
+}
+
 // walkNamedDeclines are the fixtures the walk's build declines by a registered, named outcome change, which the pre-walk build
 // accepted. It is empty: Olmo Hybrid, declined by OP4cu-c1 until program.CUDA claimed its DeltaNet's two settings, builds again.
 var walkNamedDeclines = map[string]bool{}
@@ -1248,6 +1260,10 @@ func walkEqualsLegacy(t *testing.T, report func(format string, args ...any), sto
 	const steps = 24
 	for _, dir := range walkFixtures(t) {
 		walk := walkDecode(t, dir, steps)
+		if walk != nil && walkHasShortConv(t, dir) {
+			t.Logf("NOT RUN: %s: the pre-walk loop has no short-conv branch, so there is nothing to compare", filepath.Base(dir))
+			continue
+		}
 		var old [][]float32
 		func() { // the pre-walk loop, on a build that skips the walk's build checks, as the pre-walk build did
 			legacyLayerForTest = legacyLayer
@@ -1869,7 +1885,10 @@ func TestCUDAStep_tableEqualsTheFlagList(t *testing.T) {
 		}
 		built++
 		gptOss = gptOss || dir == gptOssTiny
-		excluded := r.moe || r.gemma4Moe || r.isMLA || r.recurrent()
+		// The step's table also excludes a short-conv mixer and a separate attention output gate, which the former flag list
+		// predates; the oracle names them beside it.
+		later := slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv || L.attnGate.N > 0 })
+		excluded := r.moe || r.gemma4Moe || r.isMLA || r.recurrent() || later
 		table := program.CUDAStep.Check(r.prog) == nil
 		if table == excluded {
 			t.Errorf("%s: the step's table admits %v, the former flag list excluded %v", filepath.Base(dir), table, excluded)
