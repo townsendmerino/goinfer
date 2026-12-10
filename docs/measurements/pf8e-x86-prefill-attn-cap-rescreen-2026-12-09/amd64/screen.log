@@ -1,0 +1,317 @@
+SCREEN start 2026-12-09 17:41:58 PST / 01:41:58 UTC
+MACHINE AMD Ryzen 9 5900XT 16-Core Processor, 32 logical CPUs; boost 1; governor powersave; driver amd-pstate-epp; transparent huge pages [always] madvise never; Linux 7.3.4 x86_64
+SETTINGS GOMAXPROCS=unset load cap 8 busy max 5%
+BINARY dec.test sha256 97dbd926be535d3f
+== process 1: 0.5B at 512 tokens, cap 12
+GATE c12-0.5B-512 17:42:17 PASS busy=0.2% waited=19s load1=7.9 available_mb=59962 reclaimable_mb=59962 swap_mb=3679.3046875 need_mb=1000
+CELL c12-0.5B-512 start 17:42:17 bin=dec.test
+  c12-0.5B-512 PFA     0.5s attention workers=12 cap=12 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  c12-0.5B-512 PFA     9.5s 0.5B depth=512 rep=0 mem: mallocs 16567  allocated 54.0 MB  gcs 2  heap in use 514.0 MB  heap sys 610.6 MB  sys 628.6 MB
+  c12-0.5B-512 PFA     9.5s 0.5B depth=512 rep=0: ttft 4470.5 ms  cpu 120.88 s (user 120.29 sys 0.59)  busy 27.04 cpus  114.5 tok/s
+  c12-0.5B-512 PFA    13.9s 0.5B depth=512 rep=1 mem: mallocs 16533  allocated 53.9 MB  gcs 1  heap in use 514.3 MB  heap sys 610.6 MB  sys 628.6 MB
+  c12-0.5B-512 PFA    13.9s 0.5B depth=512 rep=1: ttft 4431.5 ms  cpu 118.10 s (user 117.61 sys 0.49)  busy 26.65 cpus  115.5 tok/s
+  c12-0.5B-512 --- PASS: TestPFAudit (13.91s)
+  c12-0.5B-512 	Maximum resident set size (kbytes): 626052
+END c12-0.5B-512 17:42:31 load1=10.47 available_mb=60000 reclaimable_mb=60000 swap_mb=3679.30078125
+CELL c12-0.5B-512 end 17:42:31 valid
+== process 2: 0.5B at 512 tokens, cap 16
+GATE c16-0.5B-512 17:42:50 PASS busy=0.3% waited=19s load1=7.5 available_mb=60000 reclaimable_mb=60000 swap_mb=3679.30078125 need_mb=1000
+CELL c16-0.5B-512 start 17:42:50 bin=dec.test
+  c16-0.5B-512 PFA     0.5s attention workers=14 cap=16 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  c16-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0 mem: mallocs 16841  allocated 54.9 MB  gcs 2  heap in use 514.9 MB  heap sys 610.4 MB  sys 627.9 MB
+  c16-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0: ttft 4329.3 ms  cpu 114.66 s (user 114.15 sys 0.51)  busy 26.48 cpus  118.3 tok/s
+  c16-0.5B-512 PFA    13.4s 0.5B depth=512 rep=1 mem: mallocs 16724  allocated 54.8 MB  gcs 1  heap in use 515.3 MB  heap sys 610.7 MB  sys 628.0 MB
+  c16-0.5B-512 PFA    13.4s 0.5B depth=512 rep=1: ttft 4063.3 ms  cpu 107.94 s (user 107.43 sys 0.51)  busy 26.56 cpus  126.0 tok/s
+  c16-0.5B-512 --- PASS: TestPFAudit (13.44s)
+  c16-0.5B-512 	Maximum resident set size (kbytes): 627852
+END c16-0.5B-512 17:43:04 load1=11.15 available_mb=59993 reclaimable_mb=59993 swap_mb=3679.30078125
+CELL c16-0.5B-512 end 17:43:04 valid
+== process 3: 0.5B at 512 tokens, cap 24
+GATE c24-0.5B-512 17:43:23 PASS busy=0.1% waited=19s load1=7.98 available_mb=60000 reclaimable_mb=60000 swap_mb=3679.296875 need_mb=1000
+CELL c24-0.5B-512 start 17:43:23 bin=dec.test
+  c24-0.5B-512 PFA     0.5s attention workers=14 cap=24 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  c24-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0 mem: mallocs 16764  allocated 54.8 MB  gcs 2  heap in use 514.7 MB  heap sys 610.5 MB  sys 627.9 MB
+  c24-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0: ttft 4139.4 ms  cpu 109.52 s (user 109.00 sys 0.52)  busy 26.46 cpus  123.7 tok/s
+  c24-0.5B-512 PFA    13.6s 0.5B depth=512 rep=1 mem: mallocs 16784  allocated 54.9 MB  gcs 1  heap in use 515.5 MB  heap sys 610.5 MB  sys 628.2 MB
+  c24-0.5B-512 PFA    13.6s 0.5B depth=512 rep=1: ttft 4277.3 ms  cpu 114.05 s (user 113.52 sys 0.54)  busy 26.67 cpus  119.7 tok/s
+  c24-0.5B-512 --- PASS: TestPFAudit (13.65s)
+  c24-0.5B-512 	Maximum resident set size (kbytes): 626004
+END c24-0.5B-512 17:43:36 load1=11.9 available_mb=59977 reclaimable_mb=59977 swap_mb=3679.296875
+CELL c24-0.5B-512 end 17:43:36 valid
+== process 4: 0.5B at 512 tokens, cap 32
+GATE c32-0.5B-512 17:44:03 PASS busy=0.1% waited=27s load1=7.21 available_mb=59982 reclaimable_mb=59982 swap_mb=3679.296875 need_mb=1000
+CELL c32-0.5B-512 start 17:44:04 bin=dec.test
+  c32-0.5B-512 PFA     0.5s attention workers=14 cap=32 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  c32-0.5B-512 PFA     9.3s 0.5B depth=512 rep=0 mem: mallocs 16810  allocated 55.0 MB  gcs 2  heap in use 514.3 MB  heap sys 610.6 MB  sys 628.6 MB
+  c32-0.5B-512 PFA     9.3s 0.5B depth=512 rep=0: ttft 4300.4 ms  cpu 116.56 s (user 116.04 sys 0.52)  busy 27.10 cpus  119.1 tok/s
+  c32-0.5B-512 PFA    13.5s 0.5B depth=512 rep=1 mem: mallocs 16745  allocated 54.8 MB  gcs 1  heap in use 514.8 MB  heap sys 610.5 MB  sys 628.7 MB
+  c32-0.5B-512 PFA    13.5s 0.5B depth=512 rep=1: ttft 4178.1 ms  cpu 111.20 s (user 110.72 sys 0.48)  busy 26.61 cpus  122.5 tok/s
+  c32-0.5B-512 --- PASS: TestPFAudit (13.53s)
+  c32-0.5B-512 	Maximum resident set size (kbytes): 625720
+END c32-0.5B-512 17:44:17 load1=12.77 available_mb=59985 reclaimable_mb=59985 swap_mb=3679.296875
+CELL c32-0.5B-512 end 17:44:17 valid
+== process 5: 1.5B at 512 tokens, cap 12
+GATE c12-1.5B-512 17:44:52 PASS busy=0.1% waited=35s load1=7.12 available_mb=60012 reclaimable_mb=60012 swap_mb=3679.296875 need_mb=2200
+CELL c12-1.5B-512 start 17:44:52 bin=dec.test
+  c12-1.5B-512 PFA     1.0s attention workers=12 cap=12 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  c12-1.5B-512 PFA    19.5s 1.5B depth=512 rep=0 mem: mallocs 19354  allocated 102.7 MB  gcs 3  heap in use 1259.4 MB  heap sys 1386.9 MB  sys 1405.0 MB
+  c12-1.5B-512 PFA    19.5s 1.5B depth=512 rep=0: ttft 8194.3 ms  cpu 232.51 s (user 231.23 sys 1.27)  busy 28.37 cpus  62.5 tok/s
+  c12-1.5B-512 PFA    28.7s 1.5B depth=512 rep=1 mem: mallocs 19335  allocated 102.4 MB  gcs 3  heap in use 1258.4 MB  heap sys 1386.1 MB  sys 1405.0 MB
+  c12-1.5B-512 PFA    28.7s 1.5B depth=512 rep=1: ttft 9202.6 ms  cpu 262.54 s (user 261.34 sys 1.21)  busy 28.53 cpus  55.6 tok/s
+  c12-1.5B-512 --- PASS: TestPFAudit (28.74s)
+  c12-1.5B-512 	Maximum resident set size (kbytes): 1387944
+END c12-1.5B-512 17:45:21 load1=14.06 available_mb=60036 reclaimable_mb=60036 swap_mb=3679.28515625
+CELL c12-1.5B-512 end 17:45:21 valid
+== process 6: 1.5B at 512 tokens, cap 16
+GATE c16-1.5B-512 17:45:56 PASS busy=0.1% waited=35s load1=7.83 available_mb=60017 reclaimable_mb=60017 swap_mb=3679.28515625 need_mb=2200
+CELL c16-1.5B-512 start 17:45:56 bin=dec.test
+  c16-1.5B-512 PFA     1.0s attention workers=12 cap=16 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  c16-1.5B-512 PFA    22.9s 1.5B depth=512 rep=0 mem: mallocs 19338  allocated 102.1 MB  gcs 3  heap in use 1258.7 MB  heap sys 1338.6 MB  sys 1357.0 MB
+  c16-1.5B-512 PFA    22.9s 1.5B depth=512 rep=0: ttft 10853.9 ms  cpu 311.39 s (user 309.60 sys 1.80)  busy 28.69 cpus  47.2 tok/s
+  c16-1.5B-512 PFA    33.7s 1.5B depth=512 rep=1 mem: mallocs 19391  allocated 102.3 MB  gcs 4  heap in use 1258.4 MB  heap sys 1379.0 MB  sys 1397.0 MB
+  c16-1.5B-512 PFA    33.7s 1.5B depth=512 rep=1: ttft 10780.8 ms  cpu 309.78 s (user 308.08 sys 1.70)  busy 28.73 cpus  47.5 tok/s
+  c16-1.5B-512 --- PASS: TestPFAudit (33.71s)
+  c16-1.5B-512 	Maximum resident set size (kbytes): 1385068
+END c16-1.5B-512 17:46:30 load1=17.68 available_mb=60024 reclaimable_mb=60024 swap_mb=3679.28515625
+CELL c16-1.5B-512 end 17:46:30 valid
+== process 7: 1.5B at 512 tokens, cap 24
+GATE c24-1.5B-512 17:47:21 PASS busy=0.1% waited=51s load1=7.67 available_mb=60020 reclaimable_mb=60020 swap_mb=3679.28515625 need_mb=2200
+CELL c24-1.5B-512 start 17:47:21 bin=dec.test
+  c24-1.5B-512 PFA     0.9s attention workers=12 cap=24 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  c24-1.5B-512 PFA    24.1s 1.5B depth=512 rep=0 mem: mallocs 19417  allocated 102.1 MB  gcs 4  heap in use 1258.5 MB  heap sys 1382.8 MB  sys 1401.2 MB
+  c24-1.5B-512 PFA    24.1s 1.5B depth=512 rep=0: ttft 11611.1 ms  cpu 332.68 s (user 331.10 sys 1.58)  busy 28.65 cpus  44.1 tok/s
+  c24-1.5B-512 PFA    31.7s 1.5B depth=512 rep=1 mem: mallocs 19318  allocated 103.0 MB  gcs 2  heap in use 1259.7 MB  heap sys 1382.9 MB  sys 1401.2 MB
+  c24-1.5B-512 PFA    31.7s 1.5B depth=512 rep=1: ttft 7552.1 ms  cpu 214.41 s (user 213.32 sys 1.09)  busy 28.39 cpus  67.8 tok/s
+  c24-1.5B-512 --- PASS: TestPFAudit (31.69s)
+  c24-1.5B-512 	Maximum resident set size (kbytes): 1393524
+END c24-1.5B-512 17:47:53 load1=18.24 available_mb=60032 reclaimable_mb=60032 swap_mb=3679.28515625
+CELL c24-1.5B-512 end 17:47:53 valid
+== process 8: 1.5B at 512 tokens, cap 32
+GATE c32-1.5B-512 17:48:44 PASS busy=0.1% waited=51s load1=7.92 available_mb=60022 reclaimable_mb=60022 swap_mb=3679.28515625 need_mb=2200
+CELL c32-1.5B-512 start 17:48:44 bin=dec.test
+  c32-1.5B-512 PFA     1.0s attention workers=12 cap=32 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  c32-1.5B-512 PFA    23.9s 1.5B depth=512 rep=0 mem: mallocs 19314  allocated 102.1 MB  gcs 3  heap in use 1258.8 MB  heap sys 1386.9 MB  sys 1405.5 MB
+  c32-1.5B-512 PFA    23.9s 1.5B depth=512 rep=0: ttft 10993.0 ms  cpu 317.74 s (user 316.40 sys 1.34)  busy 28.90 cpus  46.6 tok/s
+  c32-1.5B-512 PFA    32.1s 1.5B depth=512 rep=1 mem: mallocs 19287  allocated 102.2 MB  gcs 3  heap in use 1258.8 MB  heap sys 1386.5 MB  sys 1405.5 MB
+  c32-1.5B-512 PFA    32.1s 1.5B depth=512 rep=1: ttft 8151.7 ms  cpu 232.89 s (user 231.70 sys 1.19)  busy 28.57 cpus  62.8 tok/s
+  c32-1.5B-512 --- PASS: TestPFAudit (32.12s)
+  c32-1.5B-512 	Maximum resident set size (kbytes): 1387388
+END c32-1.5B-512 17:49:16 load1=14.02 available_mb=60042 reclaimable_mb=60042 swap_mb=3679.28515625
+CELL c32-1.5B-512 end 17:49:16 valid
+== process 9: phi3-mini at 512 tokens, cap 12
+GATE c12-phi3-mini-512 17:49:51 PASS busy=0.1% waited=35s load1=7.81 available_mb=60034 reclaimable_mb=60034 swap_mb=3679.28515625 need_mb=4100
+CELL c12-phi3-mini-512 start 17:49:51 bin=dec.test
+  c12-phi3-mini-512 PFA     2.0s attention workers=12 cap=12 (heads 32, head dim 96, 512 rows a pass, 512 keys)
+  c12-phi3-mini-512 PFA    25.0s phi3-mini depth=512 rep=0 mem: mallocs 38520  allocated 874.4 MB  gcs 4  heap in use 2831.6 MB  heap sys 3722.8 MB  sys 3743.3 MB
+  c12-phi3-mini-512 PFA    25.0s phi3-mini depth=512 rep=0: ttft 11002.6 ms  cpu 300.71 s (user 298.69 sys 2.01)  busy 27.33 cpus  46.5 tok/s
+  c12-phi3-mini-512 PFA    34.8s phi3-mini depth=512 rep=1 mem: mallocs 38530  allocated 874.4 MB  gcs 3  heap in use 2832.1 MB  heap sys 3722.7 MB  sys 3743.4 MB
+  c12-phi3-mini-512 PFA    34.8s phi3-mini depth=512 rep=1: ttft 9674.5 ms  cpu 261.96 s (user 260.71 sys 1.24)  busy 27.08 cpus  52.9 tok/s
+  c12-phi3-mini-512 --- PASS: TestPFAudit (34.76s)
+  c12-phi3-mini-512 	Maximum resident set size (kbytes): 3106520
+END c12-phi3-mini-512 17:50:26 load1=15.03 available_mb=59905 reclaimable_mb=59905 swap_mb=3679.28515625
+CELL c12-phi3-mini-512 end 17:50:26 valid
+== process 10: phi3-mini at 512 tokens, cap 16
+GATE c16-phi3-mini-512 17:51:09 PASS busy=0.1% waited=43s load1=7.09 available_mb=60016 reclaimable_mb=60016 swap_mb=3679.28515625 need_mb=4100
+CELL c16-phi3-mini-512 start 17:51:09 bin=dec.test
+  c16-phi3-mini-512 PFA     1.9s attention workers=16 cap=16 (heads 32, head dim 96, 512 rows a pass, 512 keys)
+  c16-phi3-mini-512 PFA    25.1s phi3-mini depth=512 rep=0 mem: mallocs 38637  allocated 878.6 MB  gcs 4  heap in use 2836.2 MB  heap sys 3730.7 MB  sys 3751.8 MB
+  c16-phi3-mini-512 PFA    25.1s phi3-mini depth=512 rep=0: ttft 10994.3 ms  cpu 302.06 s (user 300.10 sys 1.96)  busy 27.47 cpus  46.6 tok/s
+  c16-phi3-mini-512 PFA    35.2s phi3-mini depth=512 rep=1 mem: mallocs 38637  allocated 878.6 MB  gcs 3  heap in use 2836.0 MB  heap sys 3730.7 MB  sys 3751.8 MB
+  c16-phi3-mini-512 PFA    35.2s phi3-mini depth=512 rep=1: ttft 10042.3 ms  cpu 274.07 s (user 272.14 sys 1.93)  busy 27.29 cpus  51.0 tok/s
+  c16-phi3-mini-512 --- PASS: TestPFAudit (35.24s)
+  c16-phi3-mini-512 	Maximum resident set size (kbytes): 3121816
+END c16-phi3-mini-512 17:51:45 load1=18.33 available_mb=59896 reclaimable_mb=59896 swap_mb=3679.28515625
+CELL c16-phi3-mini-512 end 17:51:45 valid
+== process 11: phi3-mini at 512 tokens, cap 24
+GATE c24-phi3-mini-512 17:52:36 PASS busy=0.1% waited=51s load1=7.95 available_mb=60019 reclaimable_mb=60019 swap_mb=3679.28515625 need_mb=4100
+CELL c24-phi3-mini-512 start 17:52:36 bin=dec.test
+  c24-phi3-mini-512 PFA     2.0s attention workers=24 cap=24 (heads 32, head dim 96, 512 rows a pass, 512 keys)
+  c24-phi3-mini-512 PFA    22.2s phi3-mini depth=512 rep=0 mem: mallocs 39865  allocated 887.0 MB  gcs 3  heap in use 2844.4 MB  heap sys 3630.8 MB  sys 3651.2 MB
+  c24-phi3-mini-512 PFA    22.2s phi3-mini depth=512 rep=0: ttft 10062.2 ms  cpu 276.27 s (user 274.82 sys 1.44)  busy 27.46 cpus  50.9 tok/s
+  c24-phi3-mini-512 PFA    31.4s phi3-mini depth=512 rep=1 mem: mallocs 39871  allocated 887.0 MB  gcs 3  heap in use 2844.7 MB  heap sys 3738.8 MB  sys 3759.3 MB
+  c24-phi3-mini-512 PFA    31.4s phi3-mini depth=512 rep=1: ttft 9150.9 ms  cpu 247.36 s (user 245.62 sys 1.74)  busy 27.03 cpus  56.0 tok/s
+  c24-phi3-mini-512 --- PASS: TestPFAudit (31.41s)
+  c24-phi3-mini-512 	Maximum resident set size (kbytes): 3116688
+END c24-phi3-mini-512 17:53:07 load1=16.47 available_mb=59898 reclaimable_mb=59898 swap_mb=3679.28515625
+CELL c24-phi3-mini-512 end 17:53:07 valid
+== process 12: phi3-mini at 512 tokens, cap 32
+GATE c32-phi3-mini-512 17:53:58 PASS busy=0.1% waited=51s load1=7.19 available_mb=60011 reclaimable_mb=60011 swap_mb=3679.28125 need_mb=4100
+CELL c32-phi3-mini-512 start 17:53:59 bin=dec.test
+  c32-phi3-mini-512 PFA     2.0s attention workers=32 cap=32 (heads 32, head dim 96, 512 rows a pass, 512 keys)
+  c32-phi3-mini-512 PFA    24.3s phi3-mini depth=512 rep=0 mem: mallocs 40031  allocated 895.4 MB  gcs 4  heap in use 2852.7 MB  heap sys 3758.7 MB  sys 3779.4 MB
+  c32-phi3-mini-512 PFA    24.3s phi3-mini depth=512 rep=0: ttft 9887.1 ms  cpu 272.06 s (user 270.75 sys 1.31)  busy 27.52 cpus  51.8 tok/s
+  c32-phi3-mini-512 PFA    33.6s phi3-mini depth=512 rep=1 mem: mallocs 40023  allocated 895.4 MB  gcs 3  heap in use 2852.7 MB  heap sys 3762.6 MB  sys 3783.4 MB
+  c32-phi3-mini-512 PFA    33.6s phi3-mini depth=512 rep=1: ttft 9288.6 ms  cpu 253.18 s (user 251.80 sys 1.37)  busy 27.26 cpus  55.1 tok/s
+  c32-phi3-mini-512 --- PASS: TestPFAudit (33.62s)
+  c32-phi3-mini-512 	Maximum resident set size (kbytes): 3218348
+END c32-phi3-mini-512 17:54:32 load1=15.76 available_mb=59939 reclaimable_mb=59939 swap_mb=3679.28125
+CELL c32-phi3-mini-512 end 17:54:32 valid
+== process 13: 0.5B at 3900 tokens, cap 32
+GATE c32-0.5B-3900 17:55:23 PASS busy=0.1% waited=51s load1=6.84 available_mb=60015 reclaimable_mb=60015 swap_mb=3679.27734375 need_mb=1000
+CELL c32-0.5B-3900 start 17:55:23 bin=dec.test
+  c32-0.5B-3900 PFA     0.5s attention workers=22 cap=32 (heads 14, head dim 64, 2048 rows a pass, 3900 keys)
+  c32-0.5B-3900 PFA    18.8s 0.5B depth=3900 rep=0 mem: mallocs 30947  allocated 242.4 MB  gcs 3  heap in use 700.4 MB  heap sys 958.5 MB  sys 977.3 MB
+  c32-0.5B-3900 PFA    18.8s 0.5B depth=3900 rep=0: ttft 8416.5 ms  cpu 205.89 s (user 204.52 sys 1.36)  busy 24.46 cpus  463.4 tok/s
+  c32-0.5B-3900 --- PASS: TestPFAudit (18.81s)
+  c32-0.5B-3900 	Maximum resident set size (kbytes): 929324
+END c32-0.5B-3900 17:55:42 load1=12.87 available_mb=60028 reclaimable_mb=60028 swap_mb=3679.27734375
+CELL c32-0.5B-3900 end 17:55:42 valid
+== process 14: 0.5B at 3900 tokens, cap 24
+GATE c24-0.5B-3900 17:56:17 PASS busy=0.1% waited=35s load1=7.17 available_mb=60033 reclaimable_mb=60033 swap_mb=3679.27734375 need_mb=1000
+CELL c24-0.5B-3900 start 17:56:17 bin=dec.test
+  c24-0.5B-3900 PFA     0.5s attention workers=22 cap=24 (heads 14, head dim 64, 2048 rows a pass, 3900 keys)
+  c24-0.5B-3900 PFA    18.0s 0.5B depth=3900 rep=0 mem: mallocs 31082  allocated 243.1 MB  gcs 3  heap in use 700.4 MB  heap sys 958.7 MB  sys 975.9 MB
+  c24-0.5B-3900 PFA    18.0s 0.5B depth=3900 rep=0: ttft 8089.6 ms  cpu 196.58 s (user 194.94 sys 1.65)  busy 24.30 cpus  482.1 tok/s
+  c24-0.5B-3900 --- PASS: TestPFAudit (18.04s)
+  c24-0.5B-3900 	Maximum resident set size (kbytes): 946152
+END c24-0.5B-3900 17:56:35 load1=9.33 available_mb=60028 reclaimable_mb=60028 swap_mb=3679.27734375
+CELL c24-0.5B-3900 end 17:56:35 valid
+== process 15: 0.5B at 3900 tokens, cap 16
+GATE c16-0.5B-3900 17:56:47 PASS busy=0.1% waited=11s load1=7.9 available_mb=60020 reclaimable_mb=60020 swap_mb=3679.27734375 need_mb=1000
+CELL c16-0.5B-3900 start 17:56:47 bin=dec.test
+  c16-0.5B-3900 PFA     0.5s attention workers=16 cap=16 (heads 14, head dim 64, 2048 rows a pass, 3900 keys)
+  c16-0.5B-3900 PFA    21.0s 0.5B depth=3900 rep=0 mem: mallocs 30291  allocated 239.6 MB  gcs 3  heap in use 698.1 MB  heap sys 959.6 MB  sys 977.0 MB
+  c16-0.5B-3900 PFA    21.0s 0.5B depth=3900 rep=0: ttft 9523.6 ms  cpu 227.22 s (user 225.89 sys 1.33)  busy 23.86 cpus  409.5 tok/s
+  c16-0.5B-3900 --- PASS: TestPFAudit (20.99s)
+  c16-0.5B-3900 	Maximum resident set size (kbytes): 890528
+END c16-0.5B-3900 17:57:08 load1=13.77 available_mb=60030 reclaimable_mb=60030 swap_mb=3679.27734375
+CELL c16-0.5B-3900 end 17:57:08 valid
+== process 16: 0.5B at 3900 tokens, cap 12
+GATE c12-0.5B-3900 17:57:43 PASS busy=0.1% waited=35s load1=7.68 available_mb=60031 reclaimable_mb=60031 swap_mb=3679.27734375 need_mb=1000
+CELL c12-0.5B-3900 start 17:57:43 bin=dec.test
+  c12-0.5B-3900 PFA     0.5s attention workers=12 cap=12 (heads 14, head dim 64, 2048 rows a pass, 3900 keys)
+  c12-0.5B-3900 PFA    20.3s 0.5B depth=3900 rep=0 mem: mallocs 29773  allocated 237.6 MB  gcs 3  heap in use 696.1 MB  heap sys 954.6 MB  sys 972.6 MB
+  c12-0.5B-3900 PFA    20.3s 0.5B depth=3900 rep=0: ttft 9984.1 ms  cpu 219.95 s (user 218.19 sys 1.76)  busy 22.03 cpus  390.6 tok/s
+  c12-0.5B-3900 --- PASS: TestPFAudit (20.26s)
+  c12-0.5B-3900 	Maximum resident set size (kbytes): 912380
+END c12-0.5B-3900 17:58:03 load1=12.85 available_mb=60026 reclaimable_mb=60026 swap_mb=3679.27734375
+CELL c12-0.5B-3900 end 17:58:03 valid
+== process 17: 1.5B at 3900 tokens, cap 32
+GATE c32-1.5B-3900 17:58:38 PASS busy=0.1% waited=35s load1=7.16 available_mb=60018 reclaimable_mb=60018 swap_mb=3679.27734375 need_mb=2200
+CELL c32-1.5B-3900 start 17:58:38 bin=dec.test
+  c32-1.5B-3900 PFA     1.1s attention workers=17 cap=32 (heads 12, head dim 128, 2048 rows a pass, 3900 keys)
+  c32-1.5B-3900 PFA    58.5s 1.5B depth=3900 rep=0 mem: mallocs 35544  allocated 479.6 MB  gcs 9  heap in use 1632.6 MB  heap sys 2134.8 MB  sys 2153.9 MB
+  c32-1.5B-3900 PFA    58.5s 1.5B depth=3900 rep=0: ttft 27033.6 ms  cpu 729.20 s (user 725.15 sys 4.04)  busy 26.97 cpus  144.3 tok/s
+  c32-1.5B-3900 --- PASS: TestPFAudit (58.50s)
+  c32-1.5B-3900 	Maximum resident set size (kbytes): 1969260
+END c32-1.5B-3900 17:59:37 load1=22.52 available_mb=59990 reclaimable_mb=59990 swap_mb=3679.265625
+CELL c32-1.5B-3900 end 17:59:37 valid
+== process 18: 1.5B at 3900 tokens, cap 24
+GATE c24-1.5B-3900 18:00:44 PASS busy=0.1% waited=67s load1=7 available_mb=60026 reclaimable_mb=60026 swap_mb=3679.265625 need_mb=2200
+CELL c24-1.5B-3900 start 18:00:44 bin=dec.test
+  c24-1.5B-3900 PFA     0.9s attention workers=17 cap=24 (heads 12, head dim 128, 2048 rows a pass, 3900 keys)
+  c24-1.5B-3900 PFA    59.5s 1.5B depth=3900 rep=0 mem: mallocs 35688  allocated 479.9 MB  gcs 9  heap in use 1633.1 MB  heap sys 2134.5 MB  sys 2154.6 MB
+  c24-1.5B-3900 PFA    59.5s 1.5B depth=3900 rep=0: ttft 27885.5 ms  cpu 757.87 s (user 753.94 sys 3.93)  busy 27.18 cpus  139.9 tok/s
+  c24-1.5B-3900 --- PASS: TestPFAudit (59.51s)
+  c24-1.5B-3900 	Maximum resident set size (kbytes): 1969956
+END c24-1.5B-3900 18:01:44 load1=22.1 available_mb=60003 reclaimable_mb=60003 swap_mb=3677.71484375
+CELL c24-1.5B-3900 end 18:01:44 valid
+== process 19: 1.5B at 3900 tokens, cap 16
+GATE c16-1.5B-3900 18:02:51 PASS busy=0.1% waited=67s load1=7.47 available_mb=60014 reclaimable_mb=60014 swap_mb=3677.71484375 need_mb=2200
+CELL c16-1.5B-3900 start 18:02:51 bin=dec.test
+  c16-1.5B-3900 PFA     0.9s attention workers=16 cap=16 (heads 12, head dim 128, 2048 rows a pass, 3900 keys)
+  c16-1.5B-3900 PFA    57.7s 1.5B depth=3900 rep=0 mem: mallocs 35387  allocated 478.7 MB  gcs 9  heap in use 1631.9 MB  heap sys 2134.2 MB  sys 2154.0 MB
+  c16-1.5B-3900 PFA    57.7s 1.5B depth=3900 rep=0: ttft 27512.0 ms  cpu 740.91 s (user 736.48 sys 4.43)  busy 26.93 cpus  141.8 tok/s
+  c16-1.5B-3900 --- PASS: TestPFAudit (57.72s)
+  c16-1.5B-3900 	Maximum resident set size (kbytes): 1982148
+END c16-1.5B-3900 18:03:49 load1=19.31 available_mb=59999 reclaimable_mb=59999 swap_mb=3677.70703125
+CELL c16-1.5B-3900 end 18:03:49 valid
+== process 20: 1.5B at 3900 tokens, cap 12
+GATE c12-1.5B-3900 18:04:48 PASS busy=0.1% waited=59s load1=7.09 available_mb=60008 reclaimable_mb=60008 swap_mb=3677.70703125 need_mb=2200
+CELL c12-1.5B-3900 start 18:04:48 bin=dec.test
+  c12-1.5B-3900 PFA     0.9s attention workers=12 cap=12 (heads 12, head dim 128, 2048 rows a pass, 3900 keys)
+  c12-1.5B-3900 PFA    58.6s 1.5B depth=3900 rep=0 mem: mallocs 35043  allocated 475.6 MB  gcs 9  heap in use 1628.7 MB  heap sys 2130.8 MB  sys 2150.4 MB
+  c12-1.5B-3900 PFA    58.6s 1.5B depth=3900 rep=0: ttft 27254.7 ms  cpu 711.63 s (user 707.31 sys 4.32)  busy 26.11 cpus  143.1 tok/s
+  c12-1.5B-3900 --- PASS: TestPFAudit (58.60s)
+  c12-1.5B-3900 	Maximum resident set size (kbytes): 1959088
+END c12-1.5B-3900 18:05:46 load1=19.18 available_mb=59988 reclaimable_mb=59988 swap_mb=3677.70703125
+CELL c12-1.5B-3900 end 18:05:46 valid
+== process 21: phi3-mini at 3900 tokens, cap 32
+GATE c32-phi3-mini-3900 18:06:38 PASS busy=0.1% waited=51s load1=7.73 available_mb=60007 reclaimable_mb=60007 swap_mb=3677.70703125 need_mb=4100
+CELL c32-phi3-mini-3900 start 18:06:38 bin=dec.test
+  c32-phi3-mini-3900 PFA     2.0s attention workers=19 cap=32 (heads 32, head dim 96, 2048 rows a pass, 3900 keys)
+  c32-phi3-mini-3900 PFA   137.5s phi3-mini depth=3900 rep=0 mem: mallocs 68932  allocated 6289.3 MB  gcs 25  heap in use 5698.2 MB  heap sys 8298.5 MB  sys 8324.5 MB
+  c32-phi3-mini-3900 PFA   137.5s phi3-mini depth=3900 rep=0: ttft 70585.2 ms  cpu 1881.62 s (user 1873.47 sys 8.15)  busy 26.66 cpus  55.3 tok/s
+  c32-phi3-mini-3900 --- PASS: TestPFAudit (137.49s)
+  c32-phi3-mini-3900 	Maximum resident set size (kbytes): 6391660
+END c32-phi3-mini-3900 18:08:55 load1=27.92 available_mb=59991 reclaimable_mb=59991 swap_mb=3677.703125
+CELL c32-phi3-mini-3900 end 18:08:55 valid
+== process 22: phi3-mini at 3900 tokens, cap 24
+GATE c24-phi3-mini-3900 18:10:11 PASS busy=0.1% waited=76s load1=7.98 available_mb=59977 reclaimable_mb=59977 swap_mb=3677.69140625 need_mb=4100
+CELL c24-phi3-mini-3900 start 18:10:11 bin=dec.test
+  c24-phi3-mini-3900 PFA     2.0s attention workers=19 cap=24 (heads 32, head dim 96, 2048 rows a pass, 3900 keys)
+  c24-phi3-mini-3900 PFA   169.4s phi3-mini depth=3900 rep=0 mem: mallocs 67854  allocated 6289.1 MB  gcs 30  heap in use 5697.7 MB  heap sys 8342.5 MB  sys 8369.1 MB
+  c24-phi3-mini-3900 PFA   169.4s phi3-mini depth=3900 rep=0: ttft 83199.9 ms  cpu 2261.13 s (user 2249.72 sys 11.41)  busy 27.18 cpus  46.9 tok/s
+  c24-phi3-mini-3900 --- PASS: TestPFAudit (169.38s)
+  c24-phi3-mini-3900 	Maximum resident set size (kbytes): 6461580
+END c24-phi3-mini-3900 18:13:00 load1=28.72 available_mb=59890 reclaimable_mb=59890 swap_mb=3677.68359375
+CELL c24-phi3-mini-3900 end 18:13:00 valid
+== process 23: phi3-mini at 3900 tokens, cap 16
+GATE c16-phi3-mini-3900 18:14:23 PASS busy=0.1% waited=83s load1=7 available_mb=59962 reclaimable_mb=59962 swap_mb=3677.68359375 need_mb=4100
+CELL c16-phi3-mini-3900 start 18:14:23 bin=dec.test
+  c16-phi3-mini-3900 PFA     1.9s attention workers=16 cap=16 (heads 32, head dim 96, 2048 rows a pass, 3900 keys)
+  c16-phi3-mini-3900 PFA   136.8s phi3-mini depth=3900 rep=0 mem: mallocs 66985  allocated 6278.2 MB  gcs 25  heap in use 5687.0 MB  heap sys 8102.9 MB  sys 8128.5 MB
+  c16-phi3-mini-3900 PFA   136.8s phi3-mini depth=3900 rep=0: ttft 68285.3 ms  cpu 1768.54 s (user 1760.12 sys 8.42)  busy 25.90 cpus  57.1 tok/s
+  c16-phi3-mini-3900 --- PASS: TestPFAudit (136.82s)
+  c16-phi3-mini-3900 	Maximum resident set size (kbytes): 6803592
+END c16-phi3-mini-3900 18:16:40 load1=25.02 available_mb=59992 reclaimable_mb=59992 swap_mb=3677.67578125
+CELL c16-phi3-mini-3900 end 18:16:40 valid
+== process 24: phi3-mini at 3900 tokens, cap 12
+GATE c12-phi3-mini-3900 18:17:48 PASS busy=0.1% waited=68s load1=7.77 available_mb=59989 reclaimable_mb=59989 swap_mb=3677.67578125 need_mb=4100
+CELL c12-phi3-mini-3900 start 18:17:48 bin=dec.test
+  c12-phi3-mini-3900 PFA     1.9s attention workers=12 cap=12 (heads 32, head dim 96, 2048 rows a pass, 3900 keys)
+  c12-phi3-mini-3900 PFA   160.8s phi3-mini depth=3900 rep=0 mem: mallocs 67150  allocated 6263.9 MB  gcs 29  heap in use 5672.5 MB  heap sys 8150.8 MB  sys 8175.9 MB
+  c12-phi3-mini-3900 PFA   160.8s phi3-mini depth=3900 rep=0: ttft 82105.8 ms  cpu 2136.88 s (user 2124.59 sys 12.30)  busy 26.03 cpus  47.5 tok/s
+  c12-phi3-mini-3900 --- PASS: TestPFAudit (160.82s)
+  c12-phi3-mini-3900 	Maximum resident set size (kbytes): 6539512
+END c12-phi3-mini-3900 18:20:29 load1=23.54 available_mb=59971 reclaimable_mb=59971 swap_mb=3677.66796875
+CELL c12-phi3-mini-3900 end 18:20:29 valid
+== process 25: 0.5B at 512 tokens, 16 workers forced
+GATE w16-0.5B-512 18:21:36 PASS busy=0.1% waited=67s load1=7.95 available_mb=59987 reclaimable_mb=59987 swap_mb=3677.66796875 need_mb=1000
+CELL w16-0.5B-512 start 18:21:36 bin=dec.test
+  w16-0.5B-512 PFA     0.5s attention workers=16 cap=16 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  w16-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0 mem: mallocs 16978  allocated 56.2 MB  gcs 2  heap in use 515.4 MB  heap sys 609.7 MB  sys 629.1 MB
+  w16-0.5B-512 PFA     9.4s 0.5B depth=512 rep=0: ttft 4467.2 ms  cpu 120.21 s (user 119.62 sys 0.59)  busy 26.91 cpus  114.6 tok/s
+  w16-0.5B-512 PFA    13.7s 0.5B depth=512 rep=1 mem: mallocs 16881  allocated 55.8 MB  gcs 1  heap in use 515.9 MB  heap sys 610.7 MB  sys 629.1 MB
+  w16-0.5B-512 PFA    13.7s 0.5B depth=512 rep=1: ttft 4222.3 ms  cpu 113.57 s (user 113.06 sys 0.51)  busy 26.90 cpus  121.3 tok/s
+  w16-0.5B-512 --- PASS: TestPFAudit (13.65s)
+  w16-0.5B-512 	Maximum resident set size (kbytes): 626496
+END w16-0.5B-512 18:21:49 load1=13.55 available_mb=60000 reclaimable_mb=60000 swap_mb=3677.66796875
+CELL w16-0.5B-512 end 18:21:50 valid
+== process 26: 0.5B at 512 tokens, 24 workers forced
+GATE w24-0.5B-512 18:22:25 PASS busy=0.1% waited=35s load1=7.55 available_mb=60007 reclaimable_mb=60007 swap_mb=3677.66796875 need_mb=1000
+CELL w24-0.5B-512 start 18:22:25 bin=dec.test
+  w24-0.5B-512 PFA     0.5s attention workers=24 cap=24 (heads 14, head dim 64, 512 rows a pass, 512 keys)
+  w24-0.5B-512 PFA    10.0s 0.5B depth=512 rep=0 mem: mallocs 17428  allocated 59.5 MB  gcs 2  heap in use 519.5 MB  heap sys 618.6 MB  sys 636.4 MB
+  w24-0.5B-512 PFA    10.0s 0.5B depth=512 rep=0: ttft 4591.6 ms  cpu 123.29 s (user 122.71 sys 0.57)  busy 26.85 cpus  111.5 tok/s
+  w24-0.5B-512 PFA    14.6s 0.5B depth=512 rep=1 mem: mallocs 17440  allocated 59.5 MB  gcs 1  heap in use 520.1 MB  heap sys 618.6 MB  sys 636.4 MB
+  w24-0.5B-512 PFA    14.6s 0.5B depth=512 rep=1: ttft 4570.1 ms  cpu 122.84 s (user 122.30 sys 0.54)  busy 26.88 cpus  112.0 tok/s
+  w24-0.5B-512 --- PASS: TestPFAudit (14.63s)
+  w24-0.5B-512 	Maximum resident set size (kbytes): 630152
+END w24-0.5B-512 18:22:39 load1=13.04 available_mb=59989 reclaimable_mb=59989 swap_mb=3677.66796875
+CELL w24-0.5B-512 end 18:22:39 valid
+== process 27: 1.5B at 512 tokens, 16 workers forced
+GATE w16-1.5B-512 18:23:14 PASS busy=0.1% waited=35s load1=7.27 available_mb=59994 reclaimable_mb=59994 swap_mb=3677.66796875 need_mb=2200
+CELL w16-1.5B-512 start 18:23:14 bin=dec.test
+  w16-1.5B-512 PFA     1.0s attention workers=16 cap=16 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  w16-1.5B-512 PFA    23.6s 1.5B depth=512 rep=0 mem: mallocs 19621  allocated 105.5 MB  gcs 3  heap in use 1262.2 MB  heap sys 1394.8 MB  sys 1413.2 MB
+  w16-1.5B-512 PFA    23.6s 1.5B depth=512 rep=0: ttft 10734.5 ms  cpu 307.93 s (user 306.50 sys 1.43)  busy 28.69 cpus  47.7 tok/s
+  w16-1.5B-512 PFA    33.3s 1.5B depth=512 rep=1 mem: mallocs 19582  allocated 105.5 MB  gcs 4  heap in use 1261.8 MB  heap sys 1394.8 MB  sys 1413.2 MB
+  w16-1.5B-512 PFA    33.3s 1.5B depth=512 rep=1: ttft 9674.8 ms  cpu 276.02 s (user 274.50 sys 1.53)  busy 28.53 cpus  52.9 tok/s
+  w16-1.5B-512 --- PASS: TestPFAudit (33.29s)
+  w16-1.5B-512 	Maximum resident set size (kbytes): 1400184
+END w16-1.5B-512 18:23:48 load1=18.51 available_mb=60005 reclaimable_mb=60005 swap_mb=3677.66796875
+CELL w16-1.5B-512 end 18:23:48 valid
+== process 28: 1.5B at 512 tokens, 24 workers forced
+GATE w24-1.5B-512 18:24:47 PASS busy=0.1% waited=59s load1=7.39 available_mb=59987 reclaimable_mb=59987 swap_mb=3677.66796875 need_mb=2200
+CELL w24-1.5B-512 start 18:24:47 bin=dec.test
+  w24-1.5B-512 PFA     0.9s attention workers=24 cap=24 (heads 12, head dim 128, 512 rows a pass, 512 keys)
+  w24-1.5B-512 PFA    24.0s 1.5B depth=512 rep=0 mem: mallocs 20225  allocated 112.3 MB  gcs 4  heap in use 1268.5 MB  heap sys 1401.7 MB  sys 1420.9 MB
+  w24-1.5B-512 PFA    24.0s 1.5B depth=512 rep=0: ttft 9811.4 ms  cpu 279.76 s (user 278.32 sys 1.44)  busy 28.51 cpus  52.2 tok/s
+  w24-1.5B-512 PFA    34.7s 1.5B depth=512 rep=1 mem: mallocs 20236  allocated 113.0 MB  gcs 3  heap in use 1268.7 MB  heap sys 1402.7 MB  sys 1420.9 MB
+  w24-1.5B-512 PFA    34.7s 1.5B depth=512 rep=1: ttft 10643.4 ms  cpu 305.02 s (user 303.18 sys 1.84)  busy 28.66 cpus  48.1 tok/s
+  w24-1.5B-512 --- PASS: TestPFAudit (34.71s)
+  w24-1.5B-512 	Maximum resident set size (kbytes): 1407364
+END w24-1.5B-512 18:25:22 load1=18.25 available_mb=60020 reclaimable_mb=60020 swap_mb=3677.66796875
+CELL w24-1.5B-512 end 18:25:22 valid
+SCREEN end 18:25:22 PST processes 28 void 0

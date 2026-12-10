@@ -133,9 +133,11 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					break
 				}
 				w, b := lw.NormWeights(o.Norm)
-				for i := range K {
-					ApplyNorm(o.Norm, row(dst, i, hidden), row(src, i, hidden), w, b, hidden)
-				}
+				parallelRows(K, hidden, func(lo, hi int) {
+					for i := lo; i < hi; i++ {
+						ApplyNorm(o.Norm, row(dst, i, hidden), row(src, i, hidden), w, b, hidden)
+					}
+				})
 			case opProjQKV:
 				x := reg(o.In)
 				if IsW8A8(&lw.QProj) && IsW8A8(&lw.KProj) && IsW8A8(&lw.VProj) {
@@ -150,20 +152,26 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					MatmulPreWS(be, ws, &lw.VProj, hq, x, v, K)
 				}
 				if o.Proj.Bias {
-					for i := range K {
-						AddBias(row(q, i, qDim), lw.QBias)
-						AddBias(row(k, i, kvDim), lw.KBias)
-						AddBias(row(v, i, kvDim), lw.VBias)
-					}
+					parallelRows(K, qDim+2*kvDim, func(lo, hi int) {
+						for i := lo; i < hi; i++ {
+							AddBias(row(q, i, qDim), lw.QBias)
+							AddBias(row(k, i, kvDim), lw.KBias)
+							AddBias(row(v, i, kvDim), lw.VBias)
+						}
+					})
 				}
 			case opQKNorm:
-				for i := range K {
-					applyQKNorm(o.QKNorm, row(q, i, qDim), row(k, i, kvDim), lw.QNorm, lw.KNorm, nH, nKV, hd)
-				}
+				parallelRows(K, qDim+kvDim, func(lo, hi int) {
+					for i := lo; i < hi; i++ {
+						applyQKNorm(o.QKNorm, row(q, i, qDim), row(k, i, kvDim), lw.QNorm, lw.KNorm, nH, nKV, hd)
+					}
+				})
 			case opRope:
-				for i := range K {
-					applyRope(&o.Rope, row(q, i, qDim), row(k, i, kvDim), nH, nKV, hd, cache.batchRowPos(startPos, i), cache.MRopePos, cache.MRopeDelta)
-				}
+				parallelRows(K, qDim+kvDim, func(lo, hi int) {
+					for i := lo; i < hi; i++ {
+						applyRope(&o.Rope, row(q, i, qDim), row(k, i, kvDim), nH, nKV, hd, cache.batchRowPos(startPos, i), cache.MRopePos, cache.MRopeDelta)
+					}
+				})
 			case opAttnTemp:
 				for i := range K {
 					scale := o.Temp.Scale(cache.batchRowPos(startPos, i))
@@ -196,9 +204,11 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				out := reg(o.Out)
 				MatmulWS(be, ws, &lw.OProj, ctx, out, K)
 				if o.Proj.Bias {
-					for i := range K {
-						AddBias(row(out, i, hidden), lw.OBias)
-					}
+					parallelRows(K, hidden, func(lo, hi int) {
+						for i := lo; i < hi; i++ {
+							AddBias(row(out, i, hidden), lw.OBias)
+						}
+					})
 				}
 			case opFFN:
 				if o.FFN.Form == ffnGemma4Dense {
@@ -231,13 +241,19 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 				}
 				m.gatedAttnBatch(&o.Gated, reg(o.In), reg(o.Out), lw, cache, l, startPos, K, q, k, v, ctx, alk, alv, attnPool, hq, ps.q35())
 			case opResidual:
+				// h, att and mlpOut are K rows of hidden each; the adds are elementwise, so a split by rows is the same add.
+				// AddScaled stays whole: its multiply-add may be fused, and nothing says the fusion is the same in its tail loop.
 				switch {
 				case o.Res.Two:
-					AddResidual2(h, att, mlpOut)
+					parallelRows(K, hidden, func(lo, hi int) {
+						AddResidual2(h[lo*hidden:hi*hidden], att[lo*hidden:hi*hidden], mlpOut[lo*hidden:hi*hidden])
+					})
 				case o.Res.Scale != 0:
 					AddScaled(h, att, float32(o.Res.Scale))
 				default:
-					AddResidual(h, att)
+					parallelRows(K, hidden, func(lo, hi int) {
+						AddResidual(h[lo*hidden:hi*hidden], att[lo*hidden:hi*hidden])
+					})
 				}
 			default:
 				return nil, fmt.Errorf("decoder: layer %d: operation %v is not implemented on the CPU's batched walker", l, o.Kind)
@@ -266,9 +282,11 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 		fb = nil
 	}
 	t0 := CostStart(cache)
-	for i := range K {
-		ApplyNorm(hp.Norm, row(h, i, hidden), row(h, i, hidden), m.W.FinalNorm, fb, hidden)
-	}
+	parallelRows(K, hidden, func(lo, hi int) {
+		for i := lo; i < hi; i++ {
+			ApplyNorm(hp.Norm, row(h, i, hidden), row(h, i, hidden), m.W.FinalNorm, fb, hidden)
+		}
+	})
 	if cache.Cost != nil {
 		m.CountFinalNorm(cache, K, fb, t0)
 	}

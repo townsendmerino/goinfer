@@ -1,0 +1,44 @@
+=== RUN   TestPFAudit
+PFA     0.0s GOMAXPROCS=8 NumCPU=8 GOARCH=arm64 model=phi3-mini quant=q4k depth=512 reps=2 exact=false
+decoder: context capped at 3842 (model allows 4096) so that KV fits: weights 2.64 GiB + KV 2.83 GiB of budget 7.72 GiB — pass -ctx to choose
+PFA     7.7s loaded and warmed
+PFA    11.3s phi3-mini depth=512 rep=0 mem: mallocs 15924  allocated 867.0 MB  gcs 1  heap in use 3163.3 MB  heap sys 4038.1 MB  sys 4050.8 MB
+PFA    11.3s phi3-mini depth=512 rep=0: ttft 3574.1 ms  cpu 24.46 s (user 24.15 sys 0.31)  busy 6.84 cpus  143.3 tok/s
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu sub:ffn-quant  calls   32  wall     0.033 ms  cpu      0.015 ms  busy  0.46
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu sub:ffn-down   calls   32  wall   681.372 ms  cpu   4782.071 ms  busy  7.02
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:1           calls   64  wall    18.090 ms  cpu     83.593 ms  busy  4.62
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:2           calls   32  wall   583.776 ms  cpu   4272.543 ms  busy  7.32
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:10          calls   64  wall    11.537 ms  cpu     47.909 ms  busy  4.15
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu sub:ffn-gateup calls   32  wall  1580.196 ms  cpu  11377.650 ms  busy  7.20
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu sub:ffn-act    calls   32  wall    46.094 ms  cpu    249.458 ms  busy  5.41
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:9           calls   32  wall  2307.862 ms  cpu  16409.693 ms  busy  7.11
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:4           calls   32  wall    12.539 ms  cpu     60.146 ms  busy  4.80
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:6           calls   32  wall   318.567 ms  cpu   1497.698 ms  busy  4.70
+PFA    11.3s phi3-mini depth=512 rep=0 opcpu op:8           calls   32  wall   288.297 ms  cpu   2042.465 ms  busy  7.08
+PFA    14.9s phi3-mini depth=512 rep=1 mem: mallocs 15942  allocated 867.0 MB  gcs 1  heap in use 3163.5 MB  heap sys 4038.1 MB  sys 4050.8 MB
+PFA    14.9s phi3-mini depth=512 rep=1: ttft 3536.7 ms  cpu 24.28 s (user 24.14 sys 0.14)  busy 6.87 cpus  144.8 tok/s
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:6           calls   32  wall   279.237 ms  cpu   1374.437 ms  busy  4.92
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:8           calls   32  wall   290.982 ms  cpu   2042.754 ms  busy  7.02
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:9           calls   32  wall  2308.909 ms  cpu  16385.235 ms  busy  7.10
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:2           calls   32  wall   577.644 ms  cpu   4241.328 ms  busy  7.34
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:10          calls   64  wall    11.827 ms  cpu     48.812 ms  busy  4.13
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu sub:ffn-quant  calls   32  wall     0.040 ms  cpu      0.036 ms  busy  0.90
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu sub:ffn-gateup calls   32  wall  1571.124 ms  cpu  11367.493 ms  busy  7.24
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu sub:ffn-act    calls   32  wall    44.405 ms  cpu    245.593 ms  busy  5.53
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu sub:ffn-down   calls   32  wall   693.162 ms  cpu   4771.593 ms  busy  6.88
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:1           calls   64  wall    17.645 ms  cpu     80.711 ms  busy  4.57
+PFA    14.9s phi3-mini depth=512 rep=1 opcpu op:4           calls   32  wall    12.814 ms  cpu     61.915 ms  busy  4.83
+PFA    14.9s phi3-mini depth=512 rep=1 prefill: tokens 512, counted 6.84 ms/tok, read 211.8 MB/tok, 31.0 GB/s overall
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=ffn          calls     32     4.510 ms/tok      3.39 MB/tok     0.8 GB/s   65.9%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=proj_qkv     calls     32     1.128 ms/tok      2.16 MB/tok     1.9 GB/s   16.5%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=proj_o       calls     32     0.568 ms/tok      0.72 MB/tok     1.3 GB/s    8.3%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=attention    calls     32     0.546 ms/tok    202.11 MB/tok   370.5 GB/s    8.0%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=norm         calls     64     0.035 ms/tok      0.79 MB/tok    22.7 GB/s    0.5%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=rope         calls     32     0.026 ms/tok      0.79 MB/tok    30.8 GB/s    0.4%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=residual     calls     64     0.023 ms/tok      1.57 MB/tok    67.2 GB/s    0.3%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=lm_head      calls      1     0.002 ms/tok      0.19 MB/tok    87.5 GB/s    0.0%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=final_norm   calls      1     0.001 ms/tok      0.01 MB/tok    23.1 GB/s    0.0%
+PFA    14.9s phi3-mini depth=512 rep=1 prefill op=embed        calls      1     0.000 ms/tok      0.00 MB/tok     9.6 GB/s    0.0%
+PFA    14.9s done
+--- PASS: TestPFAudit (14.89s)
+PASS
