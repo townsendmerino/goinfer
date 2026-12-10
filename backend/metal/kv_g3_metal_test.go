@@ -27,14 +27,13 @@ import (
 // cache; each is read back against what the model reports delivering (docs/measurements/kv-precision-2026-10/g3.md).
 var g3MetalNotBuilt = []string{
 	"phi3-tiny/auto", "phi3-tiny/f32", "phi3-tiny/f16", "phi3-tiny/i8",
-	"lfm2-tiny/auto", "lfm2-tiny/f32",
 	"gemma4-moe-kv-tiny/auto", "gemma4-moe-kv-tiny/f32",
 }
 
 // g3MetalMatrixDiffers are the no-resident cells whose CPU cache is not what the matrix's Metal cell says: the matrix reads the
 // family's Metal answer, the load runs the CPU's (G3's record).
 var g3MetalMatrixDiffers = []string{
-	"phi3-tiny/auto", "lfm2-tiny/auto", "gemma4-moe-kv-tiny/auto",
+	"gemma4-moe-kv-tiny/auto",
 }
 
 // TestKVDeliveredBytes_Metal is G3's Metal half: every Metal cell the
@@ -139,6 +138,7 @@ func TestKVDeliveredBytes_Metal(t *testing.T) {
 // block and a 4-row verify; then a batched step runs over up to three slots where the build has one. Both arms must launch the same
 // prefill attention kernels (prefillAttnRanForTest), so a case asserts which kernels it ran. A fixture with no Metal resident is
 // listed, not counted; a case a build refuses (an error) must be refused by both arms.
+// A fixture whose window the long copy cannot raise (a learned position table) takes shorter lengths that still cross a block edge.
 func TestKVPages_everyResidentFixture(t *testing.T) {
 	if _, err := CreateSystemDefaultDevice(); err != nil {
 		t.Skipf("no metal device: %v", err)
@@ -192,6 +192,13 @@ func TestKVPages_everyResidentFixture(t *testing.T) {
 				out[i] = emb(seed, i)
 			}
 			return out
+		}
+		prompt, decodeN, turn2 := prompt, decodeN, turn2
+		if r.ctxCap <= prompt+decodeN+turn2+verify { // GPT-BigCode's n_positions: a learned table, which has no rows to add
+			prompt, decodeN, turn2 = 140, 36, 40
+		}
+		if r.ctxCap <= prompt+decodeN+turn2+verify {
+			return nil, fmt.Sprintf("a resident context of %d positions, too short for the cases", r.ctxCap)
 		}
 		out := &arm{}
 		prefillAttnRanForTest = map[string]int{}
