@@ -1,6 +1,6 @@
 ---
 name: night-start-nobara
-description: "Kick off tonight's night queue on nobara-pc (Linux): preflight what night.py start does not check, start it, verify it detached, and report the start time and expected finish. Only when the owner invokes it."
+description: "Kick off tonight's night queue on nobara-pc (Linux): preflight what repotool night start does not check, start it, verify it detached, and report the start time and expected finish. Only when the owner invokes it."
 disable-model-invocation: true
 ---
 
@@ -17,26 +17,26 @@ Everything here is nobara's own queue (`~/goinfer-logs/night`). The Mac has a se
 `night-start` skill; this one never touches it.
 
 **This skill is Linux-specific.** Do not reuse its exact commands on the Mac — `pmset`/`caffeinate` don't
-exist here and aren't needed (a desktop box doesn't sleep the way a laptop does; `night.py`'s own `start`
-only runs the battery/keep-awake checks `sys.platform == "darwin"`), and this repo's own
+exist here and aren't needed (a desktop box doesn't sleep the way a laptop does; `repotool night`'s own `start`
+only runs the battery/keep-awake checks on macOS), and this repo's own
 `pkill-self-match.md` rule changes how process checks below must be written.
 
-## 1. Preflight: what `night.py start` does not check
+## 1. Preflight: what `repotool night start` does not check
 
 Run these from the repo root (`~/mycode/goinfer`). The shell is zsh: quote globs, and read an exit code
 directly, never through a pipe.
 
-1. **The plan:** `python3 scripts/night.py list` and `python3 scripts/night.py start --dry-run` (add
+1. **The plan:** `go run ./cmd/repotool night list` and `go run ./cmd/repotool night start --dry-run` (add
    `--deadline HH:MM` if one was given).
    - Both show each job with its estimate and projected start/end, and whether everything fits before the
      deadline; `--dry-run` runs the same refusal checks `start` itself would, without starting anything.
-   - `start --dry-run` refuses outright if a runner is already going — stop and report `night.py status`
+   - `start --dry-run` refuses outright if a runner is already going — stop and report `repotool night status`
      instead of starting.
    - An empty queue: say so and stop.
    - It names the command the runner runs before the first job (`before the first job: …`, from
      `~/.config/goinfer/night-hooks.toml`'s `before_queue`), or that there is none. Report it. A hooks file it cannot read
      refuses the start; a command that fails at the start of the night starts no job, and SUMMARY.md says why.
-2. **The timing lock:** `python3 scripts/timing_lock.py status` must say `free`.
+2. **The timing lock:** `go run ./cmd/repotool timing-lock status` must say `free`.
    - If a timed run holds it, every queued job that wraps a timed harness will wait for it or refuse.
    - Name the holder. **Never delete the lock file** to get past it.
 3. **Load and stray processes that would hold the idle gates all night:**
@@ -67,13 +67,13 @@ If any check fails, report it and **ask** before starting. The owner may start a
 
 ## 2. Start
 
-`python3 scripts/night.py start` (with `--deadline HH:MM` if given). It detaches the runner into its own
+`go run ./cmd/repotool night start` (with `--deadline HH:MM` if given). It detaches the runner into its own
 session (`start_new_session=True`) and prints its PID and the run directory
 `~/goinfer-logs/night/runs/<date>/`.
 
 ## 3. Verify it took
 
-- `python3 scripts/night.py status` shows a runner going and the first job running.
+- `go run ./cmd/repotool night status` shows a runner going and the first job running.
 - `ps -o pid,ppid,sid -p <runner pid>` — PPID should be 1 (detached), matching this repo's own
   "Long-running work" convention for anything backgrounded.
 - After ~30 s, `tail -3 ~/goinfer-logs/night/runs/<date>/runner.log` should show the first job starting (or
@@ -86,7 +86,7 @@ In a few lines:
   "started 22:40, 3 jobs, ~2h 10min, expect done ~00:50; deadline 06:30".
 - Which jobs will run and which will not fit before the deadline.
 - Anything preflight found (stray processes, low disk, a missing job input, a `/srv/models` path).
-- **The morning:** `python3 scripts/night.py morning` prints the summary. `night.py stop` finishes the
+- **The morning:** `go run ./cmd/repotool night morning` prints the summary. `repotool night stop` finishes the
   current job and stops; `stop --now` kills it too.
 - The Mac's queue is separate and out of scope here — if it also needs starting, that's the Mac's own
   session and its own `night-start` skill, only on the owner's word.

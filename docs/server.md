@@ -751,7 +751,7 @@ sessions to disk and restores them on restart.
 
 **GPU-resident models reuse prefixes too, by a different mechanism.** A `-backend
 cuda`/`metal`/`webgpu` resident model has no session cache (the two are mutually
-exclusive) — instead, resident prefix reuse (`decoder/resident_reuse.go`) compares
+exclusive) — instead, resident prefix reuse (`internal/runtime/residency/reuse.go`) compares
 the new prompt's committed token ids directly against the resident KV's own positions
 and prefills only the divergent suffix, reported to the client as
 `prefill_reused_tokens`. Its suffix goes through the same batched prefill path an

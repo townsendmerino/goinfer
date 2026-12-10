@@ -9,7 +9,7 @@ description: "goinfer's rules for a timed run, a benchmark, a gate registration,
 "Long-running work" and "Measurement discipline"). This is the full text, moved from `CLAUDE.md` unchanged; where the
 two differ, this one is complete. Read it before any timed run, night job, gate registration or never-swap gate. **Scope** (Francis, 2026-10-30;
 `CLAUDE.md`, "Rigor matched to stakes"): the registration and record rules here apply when a number will be published or will
-settle a direction; ordinary engineering takes a red-first test, `touched.py`, the lint and a PR.
+settle a direction; ordinary engineering takes a red-first test, `repotool touched`, the lint and a PR.
 
 ## Testing tiers: the smallest test that answers (owner rule, 2026-10-15)
 
@@ -46,7 +46,7 @@ swap on 2026-10-15, which only a per-process reading could attribute.
 - **Count a desktop compositor's CUDA context.** While anyone is logged in to the desktop, `kwin_wayland` holds one (about
   16 MiB). Plans move by that much, and the drain-group tests skip. Note it in the record; a GPU gate that needs the drain group
   runs with the desktop stopped.
-- **Tier 1 GPU runs hold the timing lock** (`timing_lock.py run`), so two sessions' GPU checks do not share the card, and
+- **Tier 1 GPU runs hold the timing lock** (`repotool timing-lock run`), so two sessions' GPU checks do not share the card, and
   nothing else runs beside a timed job.
 - **Count allocations as the driver does:** `cuMemAlloc` rounds a buffer of 2 MiB or more up to 2 MiB, so a byte counter
   checks the requested bytes and the plan prices the rounded ones.
@@ -64,16 +64,11 @@ the CUDA suite twice, and most of it re-checked what the previous run had alread
   need; the root module whole, under the lint lane's two tag sets) and tests the touched packages; in a package whose cold run is over a minute
   (`decoder`: 310 s) it runs the tests of the test file beside each touched file, the tests a file split out of it left behind (a change to
   `leaf/foo.go` runs `decoder/foo_test.go`), or the `-run` you name. It also runs every source-scan test that reads a changed file, from any package or
-  module and for any kind of file (`scripts/touched_scans.py`: a census, a switch's case labels, every route's guard; a `.cu` or a doc counts), and the
-  quality scans on any Go change. A new test that reads the repo's own source goes in that table, or `scripts/test_touched.py` fails. A census that
+  module and for any kind of file (`cmd/repotool/touched_scans.go`: a census, a switch's case labels, every route's guard; a `.cu` or a doc counts), and the
+  quality scans on any Go change. A new test that reads the repo's own source goes in that table, or `cmd/repotool/batch7_test.go` fails. A census that
   pins another package's declarations without reading source goes there too, and nothing finds that one for you. An entry the tree has moved away
   from fails the run. The site's tests are in that table: they run for a path `site.yml` runs for and for a file a site page or data file names (a
-  page lists its sources, and the site build fails when one moves). A change to a script or a workflow runs the script tests CI runs that name it, by
-  its file name or by importing it (`script_tests` in `touched.py`): a change to `touched.py` runs the lock's and the day tools' tests too, not only
-  `test_touched.py`. A changed test that no workflow runs is a named skip. A test CI's runner cannot run for want of a module (`LOCAL_ONLY` in
-  `touched.py`: the vision bench test needs Pillow) is selected like the others, runs where that module imports, and is a named skip where it
-  does not. A changed changelog fragment runs the lint lane's render, and a changed Go file its comment census. It takes seconds (about 40 for a change under `internal/runtime`); a script change takes as long as the
-  tests that name it (about a minute for `touched.py`: 41 s, 13 s and 4 s). It is not a gate.
+  page lists its sources, and the site build fails when one moves). A changed changelog fragment runs the lint lane's render, and a changed Go file its comment census. It takes seconds (about 40 for a change under `internal/runtime`). It is not a gate.
 - **Do not run `go run ./cmd/gate quick`, a whole-module or whole-package `go test`, or the CUDA suite by day.** CI runs them on every push, and the heavy tier is
   its own run with a stated wall time (see "Run budget"). `gate quick` is the pre-tag tier (RELEASING.md): run it when cutting a release or when the owner asks.
 - **One run of each thing a push requires, once, immediately before the push, after the last merge of `main`.** The parity refresh
@@ -91,7 +86,7 @@ The old rule sent every timed run to the night queue, and the cost was days of w
 fit-refused night jobs, a queue nobody started, and results graded a day late.
 
 - **Timed runs go by day by default, on both boxes.** They still go through the timing lock (a harness that takes it, or
-  `python3 scripts/timing_lock.py run --label <name> -- <cmd>`) and, when queued, through `night.py`, as before.
+  `go run ./cmd/repotool timing-lock run --label <name> -- <cmd>`) and, when queued, through `repotool night`, as before.
 - **State the expected wall time before starting** (cells × runs × per-cell time, plus idle-gate waits), as a start time
   and an expected finish time. This replaces the old ~10-minute day cap.
 - **Night is only for two cases:**
@@ -110,20 +105,20 @@ fit-refused night jobs, a queue nobody started, and results graded a day late.
 - **Night jobs:**
 
   ```sh
-  python3 scripts/night.py add <name> --est <minutes> --by "<who>, <campaign>" --doc <task doc> -- bash docs/measurements/<campaign>/run-<x>.sh
+  go run ./cmd/repotool night add <name> --est <minutes> --by "<who>, <campaign>" --doc <task doc> -- bash docs/measurements/<campaign>/run-<x>.sh
   ```
 
   A night case adds `--not-before 22:00`. A job whose own fit check can refuse exits 75 on that refusal and is queued
   with `--retry-until HH:MM`; `--fit-need-gb` gives the memory the heavy-load gate checks. Tell the owner what you queued
   and the total (`add` prints it). The queue is per machine: queue a job on the box that has to measure it.
-  - **A box running `night.py serve` runs its queue itself** (B38; `scripts/install-night-agent.sh` installs it as a
+  - **A box running `repotool night serve` runs its queue itself** (B38; `scripts/install-night-agent.sh` installs it as a
     launchd agent or a systemd user service). Each job starts when its gates allow: its `--not-before` hour, the
     heavy-load rule above, and the timing lock free through a settle that holds the lock. A job that exits 75 is
     re-queued until its `--retry-until`; a night job whose night ends without a start moves to the next night. **Do not
-    start a second runner, wait on it, or poll it.** `night.py status` says `running <job>`, `settling for <job>` or `idle`;
+    start a second runner, wait on it, or poll it.** `repotool night status` says `running <job>`, `settling for <job>` or `idle`;
     `pause` / `resume` are the owner's.
-  - **A box without it:** do not start the queue; the owner does (`night.py start`).
-- **One copy of each run.** `night.py list` shows every queued command; check it before adding. If a queued job
+  - **A box without it:** do not start the queue; the owner does (`repotool night start`).
+- **One copy of each run.** `repotool night list` shows every queued command; check it before adding. If a queued job
   already answers your question (the same gate or suite on tonight's tree, or a superset of it), do not queue another
   — name that job in your report to the owner. `add` refuses an identical command from the same directory outright.
   By day the same goes for a check that already passed at this commit: cite its log, do not re-run it. A repeat
@@ -134,29 +129,29 @@ fit-refused night jobs, a queue nobody started, and results graded a day late.
 - **A night job must run with nobody watching.** Use the `docs/measurements/<campaign>/run-*.sh` shape: pinned revs
   or pre-built binaries (the tree may move before tonight), durable log/record paths, no prompts, nothing that
   needs a Claude session alive. Its output also lands in `~/goinfer-logs/night/runs/<date>/<name>.log`, and on Linux its memory beside it, once
-  a second, in `<name>.mem.tsv` (`scripts/job_mem.py`: the goinfer servers in the job's tree, system swap, MemAvailable, the user slice's
+  a second, in `<name>.mem.tsv` (`cmd/repotool/job_mem.go`: the goinfer servers in the job's tree, system swap, MemAvailable, the user slice's
   `memory.current` and `memory.events`). A job that serves a model keeps the server's log by starting it as `<binary>.logged`, a symlink
-  to `scripts/serve_logged.sh`, which writes `<name>.serve.log` there. `night.py` marks a job FAILED when
+  to `scripts/serve_logged.sh`, which writes `<name>.serve.log` there. `repotool night` marks a job FAILED when
   its own output carries a failure marker (`--- FAIL`, a `FAIL` line, `FAILED`, `VOID`) even if it exits 0; a line a job prints on
   purpose, such as a plant's red run, is tagged `[expected]`. Still exit non-zero on any failure.
 - **One timed run per box** (TE9, `docs/completed/task-test-efficiency-2026-09.md`).
-  - The `bench_peer*.py` harnesses and every `night.py` job hold `~/.goinfer-timing.lock` for their whole run
-    (`scripts/timing_lock.py`). A second timed run refuses, naming the holder, and the holder's children inherit it.
+  - The `repotool bench-peer*` harnesses and every `repotool night` job hold `~/.goinfer-timing.lock` for their whole run
+    (`go run ./cmd/repotool timing-lock`). A second timed run refuses, naming the holder, and the holder's children inherit it.
   - A `run-*.sh` whose timed step is not one of those harnesses (a `go test` measurement gate, a sweep loop) wraps it:
-    `python3 scripts/timing_lock.py run --label <name> -- <cmd>`.
-  - A refusal means another run is measuring on this box. Wait for it (`timing_lock.py status` names it); never delete
+    `go run ./cmd/repotool timing-lock run --label <name> -- <cmd>`.
+  - A refusal means another run is measuring on this box. Wait for it (`repotool timing-lock status` names it); never delete
     the lock file to get past it: its holder keeps its flock on the deleted file, and the next run takes a new one beside it.
-  - **Work that only adds load holds it shared:** `timing_lock.py run --shared -- <cmd>` (`acquire(shared=True)` in Python) for
+  - **Work that only adds load holds it shared:** `repotool timing-lock run --shared -- <cmd>` for
     a gate, a test run, or a screen that times another box. Loaders run together. A timed run (exclusive, the default) waits
     for every loader and refuses naming them, and no loader starts under a timed run.
-  - **The day tools hold it shared.** `touched.py`, `go run ./cmd/lint`, `refresh_parity_hashes.sh` and `gate quick` hold the lock shared while
+  - **The day tools hold it shared.** `repotool touched`, `go run ./cmd/lint`, `refresh_parity_hashes.sh` and `gate quick` hold the lock shared while
     they run, so a timed run waits for them, and they refuse while a timed run holds it, naming the holder (exit 75): a
     build or test run beside it contaminates its timings. `bench_compare.sh` takes the lock
     itself. `--wait SECONDS` waits for the holder, and `--ignore-timing-lock` overrides, for emergencies only, and the
     overlap then goes in that run's record. Any other build or test you run by hand holds it shared the same way:
-    `python3 scripts/timing_lock.py run --shared --label <what> -- <cmd>`.
+    `go run ./cmd/repotool timing-lock run --shared --label <what> -- <cmd>`.
   - **A command that touches the other box checks that box's lock in the same command, and ends if it is held:**
-    `ssh <box> 'cd <repo> && python3 scripts/timing_lock.py status' && ssh <box> '<the work>'` — one invocation, not a
+    `ssh <box> 'cd <repo> && go run ./cmd/repotool timing-lock status' && ssh <box> '<the work>'` — one invocation, not a
     check in one call and the work in the next. An ssh session takes no lock of its own, so nothing else stops it: on
     2026-10-13 the Mac's session read a 2.78 GB checkpoint on nobara in the middle of a timed I3 cell
     (`docs/measurements/integration-harness-2026-10/i3-night-2026-10-13.md`).
@@ -179,7 +174,7 @@ fit-refused night jobs, a queue nobody started, and results graded a day late.
   carries to the next night instead of running into the owner's morning.
 - **Pre-registration is unchanged.** The rule and its bands are written and committed before the run, even when
   the run is twelve hours away.
-- **Morning:** `python3 scripts/night.py morning` prints the latest `SUMMARY.md` (who queued each job, its doc,
+- **Morning:** `go run ./cmd/repotool night morning` prints the latest `SUMMARY.md` (who queued each job, its doc,
   outcome, and the tail of anything that failed). Grade against the pre-registration and commit the records. A job
   that failed or timed out gets fixed, then re-run by day, unless it is one of the two night cases.
 - **The owner can override.** "Run it now" means run it now.
@@ -198,8 +193,8 @@ five. The release tier (`RELEASING.md`: the full parity sweep and the peer matri
 | `scripts/refresh_parity_hashes.sh` | day | the goldens-gated refresh | completes | about 4 min |
 | `go run ./cmd/gate identity <old> <new>` | day | byte identity of full logits at the last validated build and this one, per family (TE6(b)): validation is inherited by identity | all families, all steps | families x steps x per-prompt time; state it first |
 | a kernel speed question | day | a whole-token in-process A/B, interleaved in one process; act on it only when its interval or pair signs resolve 1 (TE5(b)) | stops at a resolved direction; an unresolved one goes to the served gate | tens of seconds to minutes |
-| a served or peer gate (`bench_peer*.py`) | day (night only for the two night cases) | same-session interleaved cells, A B B A, with a cell started under heavy load void (see "Run budget"); two arms for a new/old ratio (TE5(a)); one timed run per box (the timing lock, TE9) | fixed N, pre-registered, plus the registered skip of the order-reversed pass 2 only when pass 1 clears the bar by more than the two passes' own spread. TE4's sequential stopping rules did not survive their own tests (SEQ-v1 killed on order sensitivity, SEQ-v2 failed its screen), so no ad hoc early stop | cells x runs x per-cell time plus idle-gate waits (about 45% of cell wall is decode being timed; see the census) |
-| a prefill/decode fidelity gate | day (night only for the two night cases) | `internal/fidelity` margin-required non-inferiority, N from `scripts/power.py fidelity` (TE12) | a fixed, hashed prompt set; no "wins in half" rule | from the previous run's positions log |
+| a served or peer gate (`repotool bench-peer*`) | day (night only for the two night cases) | same-session interleaved cells, A B B A, with a cell started under heavy load void (see "Run budget"); two arms for a new/old ratio (TE5(a)); one timed run per box (the timing lock, TE9) | fixed N, pre-registered, plus the registered skip of the order-reversed pass 2 only when pass 1 clears the bar by more than the two passes' own spread. TE4's sequential stopping rules did not survive their own tests (SEQ-v1 killed on order sensitivity, SEQ-v2 failed its screen), so no ad hoc early stop | cells x runs x per-cell time plus idle-gate waits (about 45% of cell wall is decode being timed; see the census) |
+| a prefill/decode fidelity gate | day (night only for the two night cases) | `internal/fidelity` margin-required non-inferiority, N from `go run ./cmd/repotool power fidelity` (TE12) | a fixed, hashed prompt set; no "wins in half" rule | from the previous run's positions log |
 | the two env-gated correctness gates (draft≠target speculative parity, expert-paging bit-exactness): `docs/measurements/b13-dark-gates-2026-10-06/run-dark-gates.sh` | day | each `go test -run` in a detached worktree of `origin/main`, a SKIP counted as a failure (B13) | both run; each has its own `-timeout` | 62 s warm, about 6 min cold (the 35B giw loads twice), measured 2026-10-06 |
 | a `go test` measurement gate | day (night only for the two night cases) | resumable and content-keyed where it is a reference (`TestPrefillGateReference`, TE6(a)); a timed A/B is deliberately not resumed | resume skips finished cells only | the gate's own prior wall, from the record |
 | `go run ./cmd/gate parity`, `gate gpu`, the heavy tier | day / release (night when over about 2 hours) | the named-gate checksets | complete | from the census and the task doc; state the wall time before starting |
@@ -208,11 +203,11 @@ The measurement standards in `CLAUDE.md` did not change; these designs make them
 
 ## Guard thresholds
 
-**A change to any guard threshold (swap, fit, memory) needs Francis's word, the same as a bypass flag.** The swap guard's default is 512 MB. Nobara's run plans set `swap_guard_mb` 4096 only as Francis's decision of 2026-10-17, made after the fact (an agent first set it on 2026-10-13 without approval), and only until a build carries the per-process guard (the server's own `VmSwap` over its pid and descendants at 512 MB, system-wide swap at a 4096 MB backstop: Francis's decision, 2026-10-17); a plan then drops `swap_guard_mb` and takes the default. No other plan, script or box takes 4096 on its own. `night.py add` refuses a run plan that pins a build carrying the guard (dba04134 or later) and sets `swap_guard_mb` unless the plan records `"swap_guard_approved_by": "Francis"` and `"swap_guard_approved_on"` with a date; plans pinning older builds are unaffected. Only Francis adds `swap_guard_approved_by`. An agent writing it is the same slip as typing a bypass flag. The commit that adds it cites where Francis gave the word.
+**A change to any guard threshold (swap, fit, memory) needs Francis's word, the same as a bypass flag.** The swap guard's default is 512 MB. Nobara's run plans set `swap_guard_mb` 4096 only as Francis's decision of 2026-10-17, made after the fact (an agent first set it on 2026-10-13 without approval), and only until a build carries the per-process guard (the server's own `VmSwap` over its pid and descendants at 512 MB, system-wide swap at a 4096 MB backstop: Francis's decision, 2026-10-17); a plan then drops `swap_guard_mb` and takes the default. No other plan, script or box takes 4096 on its own. `repotool night add` refuses a run plan that pins a build carrying the guard (dba04134 or later) and sets `swap_guard_mb` unless the plan records `"swap_guard_approved_by": "Francis"` and `"swap_guard_approved_on"` with a date; plans pinning older builds are unaffected. Only Francis adds `swap_guard_approved_by`. An agent writing it is the same slip as typing a bypass flag. The commit that adds it cites where Francis gave the word.
 
 ## Long-running work
 
-A run over about 2 hours goes on the night queue (above), and `night.py` detaches its jobs itself.
+A run over about 2 hours goes on the night queue (above), and `repotool night` detaches its jobs itself.
 Anything over a few minutes that you do launch must be **detached** — `setsid nohup … </dev/null &` — because a
 plain background shell dies at session boundaries. Verify it took: `ps -o pid,ppid,sid` should
 show **PPID 1**.

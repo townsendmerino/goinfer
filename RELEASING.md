@@ -142,7 +142,7 @@ git push origin main v0.10.1        # published BEFORE any submodule go-gets it
 ```
 
 > **If `git commit -am` says "nothing to commit", that is expected — tag HEAD instead.** This step
-> assumes the CHANGELOG's `[vX]` section is written *here*: `python3 scripts/changelog.py release vX --date YYYY-MM-DD`
+> assumes the CHANGELOG's `[vX]` section is written *here*: `go run ./cmd/repotool changelog release vX --date YYYY-MM-DD`
 > collects the entries in `changelog.d/` (one file per change since the last release) into it, under `[Unreleased]`, and
 > removes them; the Highlights are then rewritten by the tagger as before. When that move already landed
 > in an earlier commit (it usually has, if the release was staged over more than one sitting) and
@@ -457,7 +457,7 @@ GOINFER_GATE_BACKEND=cuda go run ./cmd/gate gpu    # explicit
 
 **As a night job** (the timing lock, an idle GPU and about 2 h 20 min rule out running it by day): `docs/measurements/gate-gpu-night-2026-10-06/run-gate-gpu.sh` tests a detached worktree of `origin/main` with the
 gitignored fixtures linked in and a `go.work` (the cuda module must build against THIS tree's root, not the last published tag), counts a missing PASS verdict as a failure, and writes `provenance.txt`
-and the log to `~/goinfer-logs/gate-gpu-night-<date>/`. Queue it with `python3 scripts/night.py add gate-gpu-cuda --est 150 --by "<who>, <release>" --doc a private queue -- bash docs/measurements/gate-gpu-night-2026-10-06/run-gate-gpu.sh`.
+and the log to `~/goinfer-logs/gate-gpu-night-<date>/`. Queue it with `go run ./cmd/repotool night add gate-gpu-cuda --est 150 --by "<who>, <release>" --doc a private queue -- bash docs/measurements/gate-gpu-night-2026-10-06/run-gate-gpu.sh`.
 
 **What it costs, measured:** everything outside the heavy real-model tier took **4 min 54 s** on 2026-10-06; the heavy tier (`GOINFER_HEAVY_TESTS=1`, set by the gate itself) is now about 2 h 15 min. Its main group runs as two
 processes split by test name, each about an hour under its own 120 m timeout, then the fresh-process tests (about 11 min) and the drain
