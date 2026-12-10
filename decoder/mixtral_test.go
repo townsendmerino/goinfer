@@ -33,7 +33,7 @@ func TestMixtral_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(mixtralForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Mixtral golden at %s — regenerate with scripts/pin_llama_forward.py", mixtralForwardGolden)
+		t.Skipf("no Mixtral golden at %s — regenerate with go generate -run refforward ./decoder/", mixtralForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

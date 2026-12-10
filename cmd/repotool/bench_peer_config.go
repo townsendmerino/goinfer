@@ -826,7 +826,7 @@ func bpMissingPrompts(plan []bpPlanItem, prompts map[string]bpPromptEntry, promp
 	}
 	if len(gone) > 0 {
 		sort.Strings(gone)
-		return fmt.Errorf("no prompt for %s in %s: calibrate them (scripts/bench_prompts_calibrate.py) or narrow the plan (BENCH_PHASES, BENCH_DEPTHS)",
+		return fmt.Errorf("no prompt for %s in %s: calibrate them (go run ./cmd/repotool bench-prompts-calibrate) or narrow the plan (BENCH_PHASES, BENCH_DEPTHS)",
 			strings.Join(gone, ", "), promptsPath)
 	}
 	return nil

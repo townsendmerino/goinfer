@@ -18,9 +18,7 @@ import (
 // single forward (M3) can't see. Also decodes the ids back through the M2
 // tokenizer and compares the string, exercising the whole stack end to end.
 //
-// Regenerate the oracle:
-//
-//	.venv/bin/python scripts/pin_gemma_generate.py
+// The oracle's generator, scripts/pin_gemma_generate.py, was removed (git history).
 const gemmaGenerateGoldenPath = "../testdata/gemma_generate_golden.json"
 
 type generateGolden struct {
@@ -36,7 +34,7 @@ func TestDecode_greedyContinuationParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(gemmaGenerateGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no generate golden at %s — regenerate with scripts/pin_gemma_generate.py", gemmaGenerateGoldenPath)
+		t.Skipf("no generate golden at %s — its generator was removed (see git history)", gemmaGenerateGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -115,7 +113,7 @@ func TestGenerate_streamMatchesGolden(t *testing.T) {
 	}
 	raw, err := os.ReadFile(gemmaGenerateGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no generate golden at %s — regenerate with scripts/pin_gemma_generate.py", gemmaGenerateGoldenPath)
+		t.Skipf("no generate golden at %s — its generator was removed (see git history)", gemmaGenerateGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

@@ -19,7 +19,7 @@ import (
 func TestQuantInt8_accuracy(t *testing.T) {
 	raw, err := os.ReadFile(gemmaForwardGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no forward golden at %s — regenerate with scripts/pin_gemma_forward.py", gemmaForwardGoldenPath)
+		t.Skipf("no forward golden at %s — regenerate with the gemma_forward pin script (refforward's docs/anchors.md)", gemmaForwardGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -89,7 +89,7 @@ func TestQuantInt8_accuracy(t *testing.T) {
 func TestQuantInt4_accuracy(t *testing.T) {
 	raw, err := os.ReadFile(gemmaForwardGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no forward golden at %s — regenerate with scripts/pin_gemma_forward.py", gemmaForwardGoldenPath)
+		t.Skipf("no forward golden at %s — regenerate with the gemma_forward pin script (refforward's docs/anchors.md)", gemmaForwardGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
@@ -168,7 +168,7 @@ func TestQuantInt4_accuracy(t *testing.T) {
 func TestQuantInt8I8_accuracy(t *testing.T) {
 	raw, err := os.ReadFile(gemmaForwardGoldenPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no forward golden at %s — regenerate with scripts/pin_gemma_forward.py", gemmaForwardGoldenPath)
+		t.Skipf("no forward golden at %s — regenerate with the gemma_forward pin script (refforward's docs/anchors.md)", gemmaForwardGoldenPath)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

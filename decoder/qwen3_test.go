@@ -17,7 +17,7 @@ import (
 // the HF float32 oracle. The Go byte-level BPE tokenizer is G3, so the test
 // feeds the golden's HF token ids to isolate the forward pass.
 //
-// Regenerate:  .venv/bin/python scripts/pin_qwen3_forward.py
+// The golden's generator, scripts/pin_qwen3_forward.py, was removed (git history).
 const (
 	qwen3ModelDir        = "../testdata/qwen3-1.7b"
 	qwen3ForwardGolden   = "../testdata/qwen3_forward_golden.json"
@@ -30,7 +30,7 @@ func TestQwen3_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(qwen3ForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Qwen3 golden at %s — regenerate with scripts/pin_qwen3_forward.py", qwen3ForwardGolden)
+		t.Skipf("no Qwen3 golden at %s — its generator was removed (see git history)", qwen3ForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

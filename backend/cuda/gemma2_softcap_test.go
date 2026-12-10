@@ -106,6 +106,12 @@ func TestGemma2Softcap_prefillBitIdentical(t *testing.T) {
 			if rf.attnCap == 0 || !rf.prefillReady {
 				t.Fatalf("attnCap %v, prefillReady %v: this test no longer exercises the capped batched prefill", rf.attnCap, rf.prefillReady)
 			}
+			// The row-batched exact kernels apply no cap, so no layer of a capped model routes to them, below attn_batched's bound or past it.
+			for l := range rf.layers {
+				if Ly := &rf.layers[l]; rf.foldEveryDepth(Ly) || rf.prefillSplitKVServes(Ly, 1<<15, false) {
+					t.Fatalf("layer %d of a capped model routes to the row-batched exact attention, which has no capped build", l)
+				}
+			}
 			_, nLayers, _, _, _, _, vocab := mc.Dims()
 			const n = 40
 			embs := make([][]float32, n)

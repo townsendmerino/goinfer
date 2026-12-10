@@ -1,0 +1,19 @@
+=== RUN   TestKSH6C_marginPriced26B
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7111 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestKSH6C_marginPriced26B/gemma4-26b-q4_k_m.gguf
+cuda: decode activations: f32 into every int4 projection (gemv_w4f32)
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 3.53 GiB free — capping to 32 (3.11 GiB)
+cuda: prefill width 1024 rows (144 MiB of scratch; 265 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[H6C-G2] gemma4-26b-q4_k_m.gguf: post-pool 40 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 61 buffers, 1880.00 MiB charged against kvChargedBytes 1880.00 MiB; margin 244.8 MiB planned, 244.8 MiB on the built resident (at 4096 positions)
+[H6C-G5] gemma4-26b-q4_k_m.gguf: context 4096 (planned 4096), 1 KV slots, margin 244.8 MiB
+--- PASS: TestKSH6C_marginPriced26B (26.35s)
+    --- PASS: TestKSH6C_marginPriced26B/gemma4-26b-q4_k_m.gguf (24.93s)
+PASS
+ledger: 7 device(s) released in this run
+rc=0

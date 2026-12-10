@@ -13,7 +13,7 @@ import (
 // TestQwen3VLPreprocess_againstHF is S10's owed preprocessing record:
 // goinfer's QwenPreprocess with Qwen3-VL-2B's own preprocessor config (uncapped, so the grids match the processor's)
 // against transformers' Qwen2VLImageProcessor pixel values for the four F2a images (written by
-// scripts/pin_qwen3vl_tower_real.py on nobara; GOINFER_QWEN3VL_TOWER_ARTIFACTS, default ~/goinfer-logs/qwen3vl-tower).
+// the removed scripts/pin_qwen3vl_tower_real.py, in git history; GOINFER_QWEN3VL_TOWER_ARTIFACTS, default ~/goinfer-logs/qwen3vl-tower).
 // It reports the grid and the pixel differences; it fails only on a grid mismatch, which would make the image a
 // different number of tokens. Real images are resized, which the bit-exact grid-aligned gate
 // (TestQwen3Preprocess_bitExact) never exercises.

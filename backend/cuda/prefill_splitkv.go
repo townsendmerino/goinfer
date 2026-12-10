@@ -112,8 +112,11 @@ func (f *splitKVFold) foldShape(Ly *cudaLayer, nH, nBlocks, stride int) (splitKV
 // on a float4 boundary, which the folded value sum reads its scores by.
 func splitKVStride(keys int) int { return (keys + 3) &^ 3 }
 
+// prefillSplitKVReady reports whether the row-batched exact attention can serve this model: its kernels loaded (while
+// planning, a build whose modules load) and the model has no attention softcap. prefill_splitkv.cu has no capped build, so a
+// capped layer keeps attn_batched, and a capped pass past attn_batched's bound declines (checkPrefillShmem).
 func (r *cudaResident) prefillSplitKVReady() bool {
-	return r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{}))
+	return r.attnCap == 0 && (r.planning || (r.psScores != (Pipeline{}) && r.psSoftmax != (Pipeline{}) && r.psVsum != (Pipeline{})))
 }
 
 // fusedLoadedFor reports whether the fused prefill attention is loaded for head dim hd. While planning (before any module loads)
@@ -140,7 +143,7 @@ func (r *cudaResident) prefillSplitKVServes(Ly *cudaLayer, maxNWin int, blocks b
 // fused attention may serve (fusedMayServe) keeps the bound, so its passes and their price stay as they are. While
 // planning (before any module loads) it answers as a build whose modules load.
 func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
-	if r.psFold.boundOnly || r.psFold.off || r.fusedMayServe(Ly.hd) {
+	if !r.prefillSplitKVReady() || r.psFold.boundOnly || r.psFold.off || r.fusedMayServe(Ly.hd) {
 		return false
 	}
 	if r.planning {

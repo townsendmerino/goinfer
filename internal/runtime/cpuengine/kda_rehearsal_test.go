@@ -14,7 +14,7 @@ import (
 // fla-org/flash-linear-attention's actual reference implementation (not a from-scratch
 // reimplementation compared to itself).
 //
-// Regenerate: python3 scripts/pin_kda_rehearsal.py -> testdata/kda_rehearsal_golden.json
+// testdata/kda_rehearsal_golden.json's generator, scripts/pin_kda_rehearsal.py, was removed (git history).
 func TestKDARehearsal_matchesReference(t *testing.T) {
 	raw, err := os.ReadFile("../../../testdata/kda_rehearsal_golden.json")
 	if err != nil {

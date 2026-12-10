@@ -12,11 +12,11 @@ import (
 
 const gemma4BidirDir = "../testdata/gemma4-vl-bidir-tiny"
 
-// needGemma4Bidir skips when the gitignored bidirectional fixture is absent (scripts/pin_gemma4_vl_bidir_tiny.py makes it).
+// needGemma4Bidir skips when the gitignored bidirectional fixture is absent (the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md) makes it).
 func needGemma4Bidir(t *testing.T) {
 	t.Helper()
 	if _, err := os.Stat(gemma4BidirDir + "/model.safetensors"); err != nil {
-		t.Skipf("no checkpoint at %s — run scripts/pin_gemma4_vl_bidir_tiny.py", gemma4BidirDir)
+		t.Skipf("no checkpoint at %s — build it with the gemma4_vl_bidir_tiny pin script (refforward's docs/anchors.md)", gemma4BidirDir)
 	}
 }
 

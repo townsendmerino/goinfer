@@ -25,7 +25,7 @@ SUPER, driver `595.91.07`, Nobara 44 / kernel 7.2.0, CUDA 13.2) against **Ollama
 deliberately withdrawn. **The nobara CUDA and x86 CPU peer rows were re-anchored again on 2026-11-19/20, after the driver moved to `595.112.07` (kernel 7.3.0)** ([`measurements/peer-reanchor-2026-11-19/README.md`](measurements/peer-reanchor-2026-11-19/README.md)). Mac CPU decode was last measured 2026-08-24 until the 2026-09-17 dense
 re-run below updated it (§ "Re-run 2026-09-17 — MacBook"); Mac Metal decode picked up two new
 cells (0.5B, phi3-mini) the same night and re-confirmed the existing 1.5B/7B anchor unchanged.
-**Peer prefill has a harness since 2026-09-01** (`scripts/bench_peer_prefill.py`): the CUDA and Metal time-to-first-token
+**Peer prefill has a harness since 2026-09-01** (now `go run ./cmd/repotool bench-peer-prefill`): the CUDA and Metal time-to-first-token
 rows in the table come from it. *(Until 2026-10-05 this sentence said peer prefill had no harness.)* **Not covered, and it
 says so in place:** the Mellum2 MoE prefill row is a Linux row from June the re-anchor never scoped; it is marked stale
 and sits in `legacy-benchmarks.md` §A. The SigLIP vision-prefill row was the same kind of stale
@@ -108,7 +108,7 @@ sweep: 10 of 12 CUDA cells level or ahead, and behind on Apple Silicon at depth.
 > rules forced a deliberate re-anchor of every Linux row; that work is **finished** (closed
 > 2026-08-31) and parity was re-established before any timing — `gate gpu` PASS at `a161bd6`,
 > 24/24 PTX byte-identical. The chronology, per-leg discharge notes and the retirements are in
-> [`legacy-benchmarks.md`](legacy-benchmarks.md). Re-measure with `scripts/bench_peer.py` (peer
+> [`legacy-benchmarks.md`](legacy-benchmarks.md). Re-measure with `go run ./cmd/repotool bench-peer` (peer
 > Ollama v0.32.5 at `~/ollama-0325`, both sides over HTTP, interleaved) — **not**
 > `bench_compare.sh`, which by its own design note never drives the peer.
 
@@ -138,7 +138,7 @@ A measurement enters a table **only if it satisfies all of**:
 
   On the SAME cell the two engines differ by up to **9 points** — goinfer at 1.0000 where Ollama
   reads 1.0909 — so a chunk-counted paired difference carries a residual in the peer's favour rather
-  than cancelling. `bench_peer.py` now takes each side's reported `usage` where the engine gives one
+  than cancelling. The peer harness (`go run ./cmd/repotool bench-peer`) now takes each side's reported `usage` where the engine gives one
   and records `tokens_per_chunk` per cell, so this is a checked number and not an assumption. **Read
   that column on every peer run.**
 
@@ -207,7 +207,7 @@ A measurement enters a table **only if it satisfies all of**:
   one expensive rather than merely wrong. See the withdrawn G15 in a private queue.
 
   **macOS qualifier, added 2026-09-17.** The rule above was written against the Linux rig, which
-  is headless and idles at load 0.00 — on that box, `BENCH_MAX_LOADAVG=1.0` (`scripts/bench_peer.py`'s
+  is headless and idles at load 0.00 — on that box, `BENCH_MAX_LOADAVG=1.0` (the peer harness's
   default) is trivially achievable and "idle" means what it says. The MacBook is not that box: a
   full desktop session (WindowServer, Dock, an IDE, this repo's own agent sessions) carries a
   nonzero floor that does not go away by closing windows — **measured 2026-09-17**, a "quiet as it
@@ -221,7 +221,7 @@ A measurement enters a table **only if it satisfies all of**:
   corruption and scope leakage, not about a loaded box, so the lesson does not transfer unmodified.
   **Mac rows therefore use `BENCH_MAX_LOADAVG=2.0`** (roughly 20% aggregate utilization on this
   10-core M1 Pro) instead of the Linux-implicit near-zero floor, and compensate with more
-  repetitions on the cells cheap enough to afford it (`BENCH_RUNS`, see `gen_params()`'s own
+  repetitions on the cells cheap enough to afford it (`BENCH_RUNS`, see `cmd/repotool/bench_peer_config.go:bpGenParams`'s own
   §B5/phi3-mini precedent for why the run count itself has to be recorded, not just raised) —
   **statistical averaging over environmental purity**, on the theory that discarding outliers from
   more samples finds the real number faster than gating harder ever will on a machine that will
@@ -244,7 +244,7 @@ caught one of its own early runs comparing a **Qwen1.5-1.8B q4** against the
 **Qwen2.5-1.5B** target (a 191 tok/s number) and discarded it. Same-checkpoint,
 same-quant, same-machine is the whole discipline.
 
-Reproduce a row with [`scripts/bench_peer.py`](../scripts/bench_peer.py), which drives both engines over
+Reproduce a row with `go run ./cmd/repotool bench-peer` ([`cmd/repotool/bench_peer_run.go`](../cmd/repotool/bench_peer_run.go)), the peer harness, which drives both engines over
 their own HTTP servers ([Reproduce it](#reproduce-it)). [`scripts/bench_compare.sh`](../scripts/bench_compare.sh) is for
 goinfer-against-goinfer work only: it drives no peer.
 
@@ -326,8 +326,8 @@ pinned versions, dated, thermal note, verified-idle box).
 
 - **2026-10-17: sampled configs send temperature, top_p and top_k to every arm.** Since goinfer `352fea05`, a request that
   omits a sampling field gets the model's recommended value where the checkpoint carries one (`docs/server.md`, "Sampling
-  defaults"); Ollama already applied its own (top_k 40, top_p 0.9). `scripts/bench_peer.py`'s sampled configs now send all
-  three to every arm, "off" values included (top_p 1.0, top_k 0), and `scripts/test_bench_peer_sampling.py` holds every
+  defaults"); Ollama already applied its own (top_k 40, top_p 0.9). The peer harness's sampled configs now send all
+  three to every arm, "off" values included (top_p 1.0, top_k 0), and `cmd/repotool/bench_peer_test.go:TestBenchPeer_SamplingAndQuant` holds every
   arm's payload to it.
   - **A sampled-config reading taken after `352fea05` and before this change is not comparable**, with peers or with
     goinfer before `352fea05`, for a model that carries recommended values: goinfer's arm took e.g. top_k 64 on a Gemma 4
@@ -2759,9 +2759,9 @@ Three cautions, since this is a storage-regime number and those rot in specific 
   exists — and record what moved from the package manager's own log (`dnf history info <id>`), not
   from memory. A stale row that still reads as current is the failure mode this page exists to
   prevent, and the window between "the stack moved" and "the numbers are back" is exactly where it
-  happens. Re-measure with `scripts/bench_peer.py`; `bench_compare.sh` does not drive the peer and
+  happens. Re-measure with `go run ./cmd/repotool bench-peer`; `bench_compare.sh` does not drive the peer and
   cannot produce a comparison.
-- **Re-measure the table with `scripts/bench_peer.py` at each tag.** A number more than one minor
+- **Re-measure the table with `go run ./cmd/repotool bench-peer` at each tag.** A number more than one minor
   version stale is re-measured or struck — never silently carried forward. (`bench_compare.sh` measures goinfer's own
   kernels in-process and cannot refresh a peer row.)
 - **Re-verify the capability matrix against peer release notes at each tag** (cheap —
@@ -2775,7 +2775,7 @@ Three cautions, since this is a storage-regime number and those rot in specific 
 
 ## Reproduce it
 
-**A row of the tables above** is reproduced with `scripts/bench_peer.py`. It drives goinfer and the peer each over their own
+**A row of the tables above** is reproduced with `go run ./cmd/repotool bench-peer`. It drives goinfer and the peer each over their own
 HTTP server (goinfer `/v1/chat/completions`, Ollama `/api/chat`), one cell at a time, interleaved, with a server restart
 between cells, sampling sent explicitly to both, and the machine's state stamped into the results file. It refuses a box
 that is not idle. Decode speed is timed client-side from the first streamed token, so prefill is excluded on both sides.
@@ -2784,12 +2784,12 @@ that is not idle. Decode speed is timed client-side from the first streamed toke
 # a cell: 0.5B and 1.5B on the CPU, goinfer against Ollama, depth 128, 3 runs
 GOINFER_SERVE_CPU=/path/to/serve-cpu OLLAMA_BIN=/path/to/ollama \
   BENCH_BACKENDS=cpu BENCH_DEPTHS=none BENCH_MODELS=0.5B,1.5B BENCH_ENGINES=goinfer,ollama BENCH_RUNS=3 \
-  python3 scripts/bench_peer.py results.json
+  go run ./cmd/repotool bench-peer results.json
 ```
 
-Its docstring lists every knob (`BENCH_BACKENDS`, `BENCH_MODELS`, `BENCH_ENGINES`, `BENCH_DEPTHS`, `BENCH_CTX`,
+Its configuration (`cmd/repotool/bench_peer_config.go:bpLoadConfig`) reads every knob (`BENCH_BACKENDS`, `BENCH_MODELS`, `BENCH_ENGINES`, `BENCH_DEPTHS`, `BENCH_CTX`,
 `BENCH_QUANT_OVERRIDE`, and one serve binary per backend). The checkpoints are read from local disk, never from the model
-archive, and the peer must load the same weights (`scripts/gguf_same_weights.py` compares them tensor by tensor). A worked
+archive, and the peer must load the same weights (`go run ./cmd/repotool gguf-same-weights` compares them tensor by tensor). A worked
 example with the binaries, the environment and a per-cell idle wait is
 [`docs/measurements/peer-claim-2026-09-25-mac/run-mac-cells.sh`](measurements/peer-claim-2026-09-25-mac/run-mac-cells.sh).
 

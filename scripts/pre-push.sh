@@ -2,7 +2,7 @@
 #
 # pre-push: refuse to push when gofmt, the main-branch rule (scripts/pre_push_range.sh) or the committed citation lint fails.
 #
-# It invokes scripts/queue_citation_lint.py — the SAME entry point CI runs — rather than
+# It invokes `go run ./cmd/repotool citation-lint` — the SAME entry point CI runs — rather than
 # reimplementing any part of it. Same reasoning as the claims rule: the check that counts is the
 # committed one, invoked as itself. A hook with its own copy of the logic would be a second
 # implementation to drift, and would let this pass while CI fails.
@@ -15,7 +15,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 # The checks build and run Go (the parity gate compiles decoder/), so the hook holds the timing lock shared for its whole run,
 # as the day tools do (CLAUDE.md, "Run budget"): a timed run waits for it, and a push does not start under one. The hook
-# re-runs itself under `timing_lock.py run --shared`, which passes stdin (the refs) through; a hold already inherited from a
+# re-runs itself under `repotool timing-lock run --shared`, which passes stdin (the refs) through; a hold already inherited from a
 # holder (GOINFER_TIMING_LOCK set) is used as it is.
 if [ -z "${GOINFER_TIMING_LOCK:-}" ]; then
     if [ ! -d cmd/repotool ]; then

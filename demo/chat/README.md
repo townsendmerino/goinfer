@@ -229,8 +229,8 @@ Every Gemma 4 forward is parity-gated against the HuggingFace bf16 reference
 (argmax-exact + logit cosine). Text models only — the 26B-A4B MoE and 31B
 multimodal vision towers are out of scope.
 
-See [`demo/chat/README.md`](demo/chat/README.md) for commands, canned demos, and
-how the single-file binary is built.
+See [Commands](#commands) and [Canned demos](#canned-demos-demo) above, and
+[Build it yourself](#build-it-yourself) for how the single-file binary is built.
 
 ## A Go struct the model cannot violate
 

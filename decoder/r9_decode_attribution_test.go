@@ -118,7 +118,7 @@ func TestR9_decodeAttribution(t *testing.T) {
 			if err != nil {
 				t.Fatalf("load tokenizer: %v", err)
 			}
-			// A calibrated-shape filler prompt (scripts/bench_prompts_calibrate.py's own
+			// A calibrated-shape filler prompt (repotool bench-prompts-calibrate's own
 			// convention: " the" repeats at ~1 token/word) tokenized for real by this model's own
 			// tokenizer -- content doesn't matter for a timing run, real tokenization does.
 			text := "Continue this text. " + strings.Repeat(" the", promptDepth)
@@ -435,7 +435,7 @@ func TestR9_cpuTuningAB(t *testing.T) {
 }
 
 // ks0Models is KS0's model table (goinfer-notes tasks/task-cpu-kernel-speed-2026-12.md, § "KS0"): each model at the quant
-// bench_peer.py serves it at on CPU. KS0_MODELS (comma-separated names) narrows it.
+// repotool bench-peer serves it at on CPU. KS0_MODELS (comma-separated names) narrows it.
 var ks0Models = []struct{ name, path, quant string }{
 	{"0.5B", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", "int4"},
 	{"1.5B", "$HOME/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "int4"},

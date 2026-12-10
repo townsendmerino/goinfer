@@ -14,7 +14,7 @@ import (
 )
 
 // TestGemma4MoEFFN_parity gates the Gemma 4 parallel dense+MoE FFN sub-block
-// (gemma4MoEFFN) against the HF oracle in isolation (scripts/pin_gemma4_moe_ffn.py:
+// (gemma4MoEFFN) against the HF oracle in isolation (the gemma4_moe_ffn pin script (refforward's docs/anchors.md):
 // a real Gemma4TextDecoderLayer with attention zeroed, so input→output is purely
 // the FFN sub-block + layer_scalar). f32 golden — any divergence is the router
 // pre-norm/scale, per-expert scale, the three parallel-branch norms, the gelu-tanh
@@ -24,7 +24,7 @@ func TestGemma4MoEFFN_parity(t *testing.T) {
 	const path = "../testdata/gemma4_moe_ffn_golden.json"
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden — run scripts/pin_gemma4_moe_ffn.py")
+		t.Skipf("no golden — run the gemma4_moe_ffn pin script (refforward's docs/anchors.md)")
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

@@ -6,8 +6,8 @@
 // The oracle runs a REAL image: TestQwen25VL_e2eChain is already encoder→decoder, but on SYNTHETIC pixel_values with no real
 // processor in the loop. This gate runs the real AutoImageProcessor on a real image (testdata/qwen25vl_preprocess_image.png,
 // pre-sized so smart_resize is a no-op, isolating decoder-on-real-weights from resize/bicubic parity, which
-// pin_qwen25vl_preprocess.py pins separately) through the real vision encoder and the real text decoder. Fixture:
-// scripts/pin_qwen25vl_real.py.
+// a separate golden pins) through the real vision encoder and the real text decoder. Fixture:
+// go generate -tags realckpt -run refforward ./decoder/.
 //
 // SCOPED TO THE PREFILL FORWARD ONLY, NOT GREEDY CONTINUATION. Decoding PAST an image block (m-RoPE position continuation
 // from the image grid's max position) is a different code path from plain-text m.forward(id, cache); building it here would
@@ -35,7 +35,7 @@ func TestQwen25VLReal_gate(t *testing.T) {
 	const golden = "../testdata/qwen25vl_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen25vl_real.py", err)
+		t.Skipf("no golden (%v) — run go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		InputIDs     []int     `json:"input_ids"`

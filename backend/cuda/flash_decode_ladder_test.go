@@ -17,7 +17,7 @@ import (
 // TestFlashDecodeKernelLadder times ONE layer's decode attention, exact split-KV (3 launches) versus the flash-decode
 // lane at each S, on the real geometry and a real-size KV, arms interleaved round by round with the start rotated,
 // N launches per timing, medians over rounds. It is a KERNEL-level instrument (it informs the lane's S and its
-// gate); the registered speed decision is served tok/s via bench_peer.py, not this.
+// gate); the registered speed decision is served tok/s via `go run ./cmd/repotool bench-peer`, not this.
 //
 // K/V/q are synthetic random f32 (attention cost does not depend on values; the softmax path is data-independent
 // apart from exp).

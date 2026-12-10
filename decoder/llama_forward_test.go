@@ -18,7 +18,7 @@ import (
 // oracle. Like the Qwen3 test it feeds the golden's HF token ids to isolate the
 // forward pass from the tokenizer.
 //
-// Regenerate:  .venv/bin/python scripts/pin_llama_forward.py
+// The golden's generator, scripts/pin_llama_forward.py, was removed (git history).
 const (
 	llamaModelDir        = "../testdata/tinyllama-1.1b"
 	llamaForwardGolden   = "../testdata/llama_forward_golden.json"
@@ -31,7 +31,7 @@ func TestLlama_forwardParity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(llamaForwardGolden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no Llama golden at %s — regenerate with scripts/pin_llama_forward.py", llamaForwardGolden)
+		t.Skipf("no Llama golden at %s — its generator was removed (see git history)", llamaForwardGolden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
