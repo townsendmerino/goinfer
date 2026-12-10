@@ -64,6 +64,13 @@ pairs under 0.95: 0; under 0.97: 0
 base span: 1.402 (largest over smallest of the six base readings, 19023.6 to 26672.8 ms)
 **Outcome: not steady.** The base span is over 1.15×, so the run decides nothing.
 
+**Other work on the machine during the run.** From about 21:59:30 to 22:02:30 PST another task on the same laptop
+moved goinfer's aikit pin: it ran `go get`, `go mod tidy`, one package's tests and a `go build`. It did not take the
+timing lock, so each process's start gate was the only guard. It overlapped process A4 (21:59:48 to 22:01:23) and ended
+within a minute of A5's start (22:02:43). It does not change the outcome. The base span is set by A2 (26,673 ms, at
+21:47) against A4 (19,024 ms), and A4 is the fast reading. A5's 21,091 ms, and so its pair with F5 (1.176), may be
+inflated by it.
+
 **Reading, which decides nothing under the rule.** The machine's speed moved by about 40% over the half hour. The
 first four processes read 25 to 27 s at about 160 to 170 CPU seconds a pass, and the last eight read 18 to 21 s at 112
 to 140. Between those two states no base process is matched with a new one that ran in the other state, and every
