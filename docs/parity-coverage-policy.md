@@ -235,12 +235,18 @@ synthetic models (no license, no real data) except the DFlash/DSpark reference t
 upstream's own output, not weights. Each is committed because it is the *only* CI-runnable proof
 of its family's numerics (or, for DFlash/DSpark, the oracle a kill-gate compares against).
 
-**Everything else is generator-reproducible per-machine, and that is also a choice.** The
-other tiny/scaled fixtures (`gemma4-dense-scaled-*`, `tiny-qwen2-moe`, the `*-vl-tiny`
-vision checkpoints, `qwen35-tiny`, the `*-tiny` families listed in `.gitignore`) keep their
-**`*_golden.json` tracked** but their **checkpoint gitignored** — regenerated locally by the
-matching `scripts/pin_*.py`. Those families' CPU parity is therefore T3-in-practice (an
-asset-gated `t.Skip` in CI) until someone promotes the fixture into the committed set above.
+**Everything else is fetched per machine, and that is also a choice.** The other tiny/scaled
+fixtures (`tiny-qwen2-moe`, the `*-vl-tiny` vision checkpoints, `qwen35-tiny`, the `*-tiny`
+families listed in `.gitignore`) keep their **golden tracked** but their **checkpoint
+gitignored**. goinfer no longer builds these checkpoints (owner decision, 2026-12-09: refforward is now the
+reference source, so the Python builders stay deleted). The source of a tiny checkpoint is the
+[refforward](https://github.com/townsendmerino/refforward) repository, which commits it in its own
+`testdata/` beside the anchor golden it was checked against, byte-identical to goinfer's copy; its
+builder is named in refforward's `docs/anchors.md` and survives only in git history. A fixture that
+is in neither repository (`gemma4-dense-scaled-*`, `gemma4-moe-scaled`, `gemma4-vl-tiny`,
+`gemma4-vl-bidir-tiny`) is carried between machines or not at all. These families' CPU parity is
+therefore T3-in-practice (an asset-gated `t.Skip` in CI) until someone promotes the fixture into the
+committed set above.
 
 **The rule for promoting a fixture into the committed set:** it is a deterministic
 random-weight model of KB–few-MB, *and* we want that family's CPU forward-parity to fail CI
@@ -1372,26 +1378,30 @@ arm64 run rendered 8 f32 green and 31 skips — and read as "partly covered" whe
 
 **Remedies, cheapest-and-best first — the price is measured, not estimated:**
 
-1. **Regenerate on demand — the best permanent fix, zero repo cost.** `pin_*_tiny.py` is **seeded**
-   (`torch.manual_seed(0)`), deterministic, and runs in **seconds** with no network. So the right
-   behaviour is for the gate to **generate what is missing, or fail naming the exact command**, rather
-   than skip. A fixture that is one deterministic command away should never render as a silent skip.
-   This costs nothing in the repo and removes the trap at its root (the skip), not just its symptom.
+1. **Fetch from refforward on demand — the best permanent fix, zero repo cost.** A tiny checkpoint
+   goinfer gitignores is committed in refforward's `testdata/` under the same directory name, and the
+   module zip carries it: `go mod download github.com/townsendmerino/refforward@<version>` puts it in
+   the module cache, at the version the golden's `//go:generate` line pins. So the right behaviour is
+   for the gate to **copy what is missing from there, or fail naming that command**, rather than skip;
+   the golden is then regenerated, when it must be, by that `//go:generate` line. A fixture that is one
+   command away should never render as a silent skip. This costs nothing in the repo and removes the
+   trap at its root (the skip), not just its symptom. Nothing is rebuilt from Python: a new or changed
+   tiny checkpoint lands in refforward first, with its anchor golden, and goinfer pins the new version.
 2. **`rsync` ~38M between machines — works today, minutes.** Measured 2026-08-13 (box→mac): the 14
    synthetic dirs the arm64 machine lacked, ~38M, a few minutes. Needs both machines up. This is the
-   *today* fix; regeneration (1) is the *standing* one.
+   *today* fix; fetching from refforward (1) is the *standing* one.
 3. **Commit the fixtures — the MOST EXPENSIVE, despite reading as "permanent."** `testdata/` ships in
    the module, so ~38M reaches **every `go get`, every proxy copy, and every clone, forever** — for a
    runtime whose whole pitch is "deploy by copying one static binary." Do **not** pick this because it
-   is labelled permanent: regeneration (1) is permanent *and* free. Committing is justified only for
-   the rare fixture that is both CI-load-bearing and cannot be regenerated (the `mixtral-tiny` case —
+   is labelled permanent: fetching from refforward (1) is permanent *and* free. Committing is justified only for
+   the rare fixture that is both CI-load-bearing and must not wait on a fetch (the `mixtral-tiny` case —
    see "The committed set (chosen, not accidental)"), never as the default answer to a skip.
 
 **Not part of this gap — a separate, arch-INDEPENDENT tier:** the *real* checkpoints
 (`qwen2.5-0.5b`, `qwen3-1.7b`, `tinymistral-248m`, `gpt2`, `llama-3.2-1b`, `gemma-3-270m`) are absent
 on **both** machines (they need HF downloads and are not kept), so those families skip on amd64 too.
 Their skip *is* the legitimate kind (no local checkpoint, not one command away). Do not conflate them
-with the arch trap: transferring or regenerating synthetic fixtures does not fetch these, and their
+with the arch trap: transferring or fetching synthetic fixtures does not fetch these, and their
 absence is not an arm64-specific coverage hole.
 
 ## A census reports its denominator, not just its numerator

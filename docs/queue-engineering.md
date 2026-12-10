@@ -528,18 +528,21 @@ end of this entry.** As filed:
   - **Owed, on a GPU box, after merge:** one real f32 checkpoint's anonymous and file-backed resident memory, against its bundle size.
 
 **B28 · the peer harness cannot yet run Gemma 2: G2-P (OP1) waits for it, on both backends** — filed 2026-10-16 (owner, from OP1 on
-CUDA). **Not started; not blocking** the CUDA or Metal softcap declarations, which rest on G2-K, G2-D and G2-L
-(docs/completed/task-forward-architecture-2026-10.md §4.6a).
+CUDA). **UNBLOCKED 2026-12-09 for the arms G2-P decides on** (owner): the harness has a `gemma2-2b` key and calibrated prompts, so
+goinfer GPU against goinfer CPU runs today; only the read against Ollama still needs the import below. Not started; not blocking the
+CUDA or Metal softcap declarations, which rest on G2-K, G2-D and G2-L (docs/completed/task-forward-architecture-2026-10.md §4.6a).
 
 G2-P is OP1's peer cell: Gemma 2 decoded by goinfer on the GPU, by goinfer on the CPU (the do-nothing arm) and by Ollama, depth 128
 and 2048, `go run ./cmd/repotool bench-peer`, same-session interleaved. The harness cannot run it today, on either backend:
-- **No model key.** `MODELS` in the peer harness had no `gemma2-2b`, with the GGUF Ollama ships as `gemma2:2b` loaded by both
+- **Model key: DONE 2026-11-15.** `MODELS` in the peer harness had no `gemma2-2b`, with the GGUF Ollama ships as `gemma2:2b` loaded by both
   engines and `go run ./cmd/repotool gguf-same-weights` reporting every tensor identical. (A `gemma2-2b` key on a Q8_0 GGUF was
   added 2026-11-15 for OP1-o2: `cmd/repotool/bench_peer_config.go:bpDefaultModels`.)
-- **No calibrated prompts.** `go run ./cmd/repotool bench-prompts-calibrate` had not produced Gemma 2's prompts, so a depth cell's token count
+- **Calibrated prompts: DONE 2026-11-15.** `go run ./cmd/repotool bench-prompts-calibrate` had not produced Gemma 2's prompts, so a depth cell's token count
   is not what it says. (`scripts/prompts.json` has `gemma2-2b` depth-128 and depth-2048 prompts since 2026-11-15.)
-- **No Ollama import** of that GGUF under a name the harness can ask for.
-- **Needs, when it starts:** the three above on nobara and on the Mac, then one timed run per box under the timing lock, to the
+- **Open: no Ollama import** of that GGUF under a name the harness can ask for (the key's Ollama tag is `g22b-none`, no
+  counterpart), and the key's Q8_0 file is not the GGUF Ollama ships as `gemma2:2b`, so the same-weights check is owed with it. Only
+  the read against Ollama needs this.
+- **Needs, when it starts:** the model file and prompts on nobara and on the Mac (the Ollama import too, for the read), then one timed run per box under the timing lock, to the
   registration in §4.6 (G2-P: ship at 1.02x or more against our CPU at both depths, a read against Ollama). The depth-2048 cell
   on CUDA runs the exact split-KV lane, because flash-decode is kept off a capped layer.
 **B41 · One available-memory reading that counts reclaimable memory as free, in the fit guard and every start check** — filed 2026-10-21
