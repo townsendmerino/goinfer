@@ -426,8 +426,8 @@ func TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged(t *testing.T
 		t.Errorf("queued copies differ from waited ones on %d of %d residual elements", diff, total)
 	}
 	stage := 0
-	if r.dmaStage != nil {
-		stage = len(r.dmaStage.Slice())
+	if r.pfStage != nil {
+		stage = len(r.pfStage.Slice())
 	}
 	t.Logf("pageableStacks=%d, staging buffer %d bytes; async copies waited=%d queued=%d; pageable-source copies waited=%d queued=%d; %d residual elements compared", r.pageableStacks, stage, q0, q1, p0, p1, total)
 }

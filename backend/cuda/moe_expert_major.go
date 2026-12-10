@@ -526,15 +526,20 @@ func (r *cudaResident) moeExpertsPerPair(ctx interface{ Err() error }, Ly *cudaL
 }
 
 // prefillDMABegin reports whether this expert-major call queues its cache misses on the DMA stream (prefillDMAExpert),
-// and prepares the per-slot events and the staging buffer for it. It needs the overlap resources decode's C′ path
-// builds, and, for a bundle whose expert bytes are pageable, a staging buffer that holds one expert's weights and scales. The caller's
-// route phase has read the routing back, so both streams are idle here.
+// and prepares the per-slot events and, for a load whose expert bytes are pageable, its own pinned staging buffer (pfStage,
+// topK experts' pageable bytes, allocated on the first such call). It needs the overlap resources decode's C′ path builds;
+// a staging buffer it cannot allocate sends the call to the waited path. The caller's route phase has read the routing
+// back, so both streams are idle here.
 func (r *cudaResident) prefillDMABegin() bool {
 	if !r.overlap || r.prefillDMAOff || r.evMiss == nil {
 		return false
 	}
-	if n := r.prefillDMAStageNeed(); n > 0 && (r.dmaStage == nil || n > len(r.dmaStage.Slice())) {
-		return false
+	if n := r.prefillDMAStageNeed(); n > 0 && r.pfStage == nil {
+		hb, err := gpu.NewHostBufferOn[uint8](r.dev, mem.LineScratch, r.topK*n)
+		if err != nil {
+			return false
+		}
+		r.pfStage = hb
 	}
 	for len(r.pfUse) < r.cacheSlots {
 		u, e1 := r.dev.NewEvent()
@@ -547,7 +552,7 @@ func (r *cudaResident) prefillDMABegin() bool {
 	if r.dmaQ.Sync() != nil {
 		return false
 	}
-	r.dmaStageOff = 0
+	r.pfStageOff = 0
 	r.pfUsed = append(r.pfUsed[:0], make([]bool, r.cacheSlots)...)
 	return true
 }
@@ -644,16 +649,16 @@ func (r *cudaResident) prefillDMACopy(dst Buffer, src *gpu.MappedHostBuffer, src
 	if src.Buffer() != (Buffer{}) {
 		return r.dmaQ.UploadAsyncAtFrom(dst, src, srcOff, n)
 	}
-	off, room := r.dmaStageOff, 0
-	if r.dmaStage != nil {
-		room = len(r.dmaStage.Slice())
+	off, room := r.pfStageOff, 0
+	if r.pfStage != nil {
+		room = len(r.pfStage.Slice())
 	}
 	if off+n > room {
 		return fmt.Errorf("cuda: prefill expert staging overrun: %d bytes at %d of a %d-byte buffer", n, off, room)
 	}
-	copy(r.dmaStage.Slice()[off:off+n], src.Bytes()[srcOff:srcOff+n])
-	r.dmaStageOff += n
-	return r.dmaQ.UploadAsyncAt(dst, r.dmaStage, off, n)
+	copy(r.pfStage.Slice()[off:off+n], src.Bytes()[srcOff:srcOff+n])
+	r.pfStageOff += n
+	return r.dmaQ.UploadAsyncAt(dst, r.pfStage, off, n)
 }
 
 // prefillDMAExpert queues expert e's copy into slot on the DMA stream and makes r.stream wait for it on the device, with
@@ -666,11 +671,11 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
 			return err
 		}
 	}
-	if n := r.prefillDMAStageNeed(); n > 0 && r.dmaStageOff+n > len(r.dmaStage.Slice()) {
+	if n := r.prefillDMAStageNeed(); n > 0 && r.pfStageOff+n > len(r.pfStage.Slice()) {
 		if err := r.dmaQ.Sync(); err != nil {
 			return err
 		}
-		r.dmaStageOff = 0
+		r.pfStageOff = 0
 	}
 	if err := r.prefillDMASlot(&Ly.expGU, e, slot); err != nil {
 		return err
