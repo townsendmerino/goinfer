@@ -179,8 +179,8 @@ func Rows(t *testing.T, backend string) {
 	}
 }
 
-// Reuse: the decoder grants a slot holding a wrapped upload exactly the prefixes it covers, and each reply equals a
-// cold prefill's. The replies are short and the weights random, so the grant is the sharper reading; Rows reads the
+// Reuse checks that the decoder grants a slot holding a wrapped upload exactly the prefixes it covers, and that each
+// reply equals a cold prefill's. The replies are short and the weights random, so the grant is the sharper reading; Rows reads the
 // logits.
 func Reuse(t *testing.T, backend string) {
 	skipShort(t)
