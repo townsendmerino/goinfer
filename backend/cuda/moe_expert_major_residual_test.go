@@ -98,8 +98,7 @@ func TestMoEExpertMajorCUDA_residualIdentical(t *testing.T) {
 	}
 	// The W4A8 decode, which this test holds to the W4A8 CPU or prefill path; the float-activation decode a Gemma 4 MoE
 	// takes by default has its own gate (TestGemma4MoE_floatParity).
-	floatActOffForTest = true
-	t.Cleanup(func() { floatActOffForTest = false })
+	testgate.SetForTest(t, &floatActOffForTest, true)
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)
 	}
@@ -257,8 +256,7 @@ func TestMoEExpertMajorCUDA_residualIdenticalReal(t *testing.T) {
 // and two passes, so the second meets the cache the first left. The queued arm must issue more queued copies than the
 // waited arm (whose only ones are the pass's KV table uploads), or the two arms are one path.
 func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
-	floatActOffForTest = true
-	t.Cleanup(func() { floatActOffForTest = false })
+	testgate.SetForTest(t, &floatActOffForTest, true)
 	if err := gc.Init(); err != nil {
 		t.Skipf("cuInit: %v", err)
 	}
@@ -291,9 +289,8 @@ func TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes(t *testing.T) {
 				embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
 			}
 			arm := func(waited bool) (rows [][]float32, queued int) {
-				r.prefillDMAOff = waited
-				defer func() { r.prefillDMAOff = false }()
-				t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the trace hook ends with the arm
+				t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the seam and the trace hook end with the arm
+					testgate.SetForTest(t, &r.prefillDMAOff, waited)
 					testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
 						if ev.Op == gpu.TraceUploadAsync {
 							queued++
@@ -378,9 +375,8 @@ func TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged(t *testing.T
 		embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
 	}
 	arm := func(waited bool) (rows [][]float32, queued, pageable int) {
-		r.prefillDMAOff = waited
-		defer func() { r.prefillDMAOff = false }()
-		t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the trace hook ends with the arm
+		t.Run(fmt.Sprintf("waited=%v", waited), func(t *testing.T) { // a subtest, so the seam and the trace hook end with the arm
+			testgate.SetForTest(t, &r.prefillDMAOff, waited)
 			testgate.SetForTest(t, &gpu.TraceForTest, func(ev gpu.TraceEvent) {
 				if ev.Op == gpu.TraceUploadAsync {
 					queued++
