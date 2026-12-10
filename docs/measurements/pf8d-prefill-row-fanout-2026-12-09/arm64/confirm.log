@@ -1,0 +1,176 @@
+CONFIRM start 2026-12-09 21:37:34 PST / 05:37:34 UTC
+MACHINE Apple M1 Pro, 8 CPUs, 16 GB; Now drawing from 'AC Power'; macOS 26.7.3 arm64
+SETTINGS GOMAXPROCS=unset load cap half the logical CPUs busy max 10% arms A1 F1 F2 A2 A3 F3 F4 A4 A5 F5 F6 A6
+BINARY A dec-base.test sha256 d4cdc31f2ef91dd33a977de2185ff99410239d0217bd2cf79ce092c3e4c1e93c
+BINARY F dec-final.test sha256 e1c71e479f64005502cf8d7e174b326d4b4703dfee83b3acce9fd0315223b868
+LAUNCH load { 3.22 5.07 5.21 }; processes above half a core: 
+== process 1: 1.5B at 3900 tokens, A1 (dec-base.test)
+GATE A1-1.5B-3900 21:38:04 PASS busy=8.3% waited=29s load1=3.02 available_mb=13262 reclaimable_mb=8678 swap_mb=2962.75 need_mb=2200
+CELL A1-1.5B-3900 start 21:38:04 bin=dec-base.test
+  A1-1.5B-3900 PFA    52.5s 1.5B depth=3900 rep=0 mem: mallocs 15730  allocated 470.7 MB  gcs 8  heap in use 1619.1 MB  heap sys 2106.3 MB  sys 2117.2 MB
+  A1-1.5B-3900 PFA    52.5s 1.5B depth=3900 rep=0: ttft 25381.7 ms  cpu 159.99 s (user 158.80 sys 1.19)  busy 6.30 cpus  153.7 tok/s
+  A1-1.5B-3900 PFA    80.7s 1.5B depth=3900 rep=1 mem: mallocs 15722  allocated 471.1 MB  gcs 9  heap in use 1619.0 MB  heap sys 2106.4 MB  sys 2117.2 MB
+  A1-1.5B-3900 PFA    80.7s 1.5B depth=3900 rep=1: ttft 28145.9 ms  cpu 163.43 s (user 161.80 sys 1.63)  busy 5.81 cpus  138.6 tok/s
+  A1-1.5B-3900 PFA   106.5s 1.5B depth=3900 rep=2 mem: mallocs 15669  allocated 469.8 MB  gcs 9  heap in use 1619.8 MB  heap sys 2106.4 MB  sys 2117.2 MB
+  A1-1.5B-3900 PFA   106.5s 1.5B depth=3900 rep=2: ttft 25781.2 ms  cpu 163.05 s (user 162.11 sys 0.94)  busy 6.32 cpus  151.3 tok/s
+  A1-1.5B-3900 --- PASS: TestPFAudit (106.50s)
+  A1-1.5B-3900           2362081280  maximum resident set size
+  A1-1.5B-3900           2200979520  peak memory footprint
+END A1-1.5B-3900 21:39:50 load1=8.31 available_mb=13262 reclaimable_mb=8447 swap_mb=2946.75
+CELL A1-1.5B-3900 end 21:39:50 valid
+== process 2: 1.5B at 3900 tokens, F1 (dec-final.test)
+GATE F1-1.5B-3900 21:40:54 PASS busy=5.3% waited=63s load1=3.92 available_mb=13262 reclaimable_mb=8223 swap_mb=2858.6875 need_mb=2200
+CELL F1-1.5B-3900 start 21:40:54 bin=dec-final.test
+  F1-1.5B-3900 PFA    53.1s 1.5B depth=3900 rep=0 mem: mallocs 18770  allocated 470.3 MB  gcs 9  heap in use 1619.1 MB  heap sys 2106.3 MB  sys 2116.8 MB
+  F1-1.5B-3900 PFA    53.1s 1.5B depth=3900 rep=0: ttft 27491.1 ms  cpu 165.77 s (user 164.02 sys 1.75)  busy 6.03 cpus  141.9 tok/s
+  F1-1.5B-3900 PFA    78.2s 1.5B depth=3900 rep=1 mem: mallocs 18729  allocated 468.9 MB  gcs 9  heap in use 1618.9 MB  heap sys 2106.3 MB  sys 2116.8 MB
+  F1-1.5B-3900 PFA    78.2s 1.5B depth=3900 rep=1: ttft 25096.7 ms  cpu 168.93 s (user 168.21 sys 0.72)  busy 6.73 cpus  155.4 tok/s
+  F1-1.5B-3900 PFA   103.2s 1.5B depth=3900 rep=2 mem: mallocs 18744  allocated 469.4 MB  gcs 8  heap in use 1619.1 MB  heap sys 2106.2 MB  sys 2116.8 MB
+  F1-1.5B-3900 PFA   103.2s 1.5B depth=3900 rep=2: ttft 24964.0 ms  cpu 168.58 s (user 167.89 sys 0.69)  busy 6.75 cpus  156.2 tok/s
+  F1-1.5B-3900 --- PASS: TestPFAudit (103.23s)
+  F1-1.5B-3900           2361982976  maximum resident set size
+  F1-1.5B-3900           2201684008  peak memory footprint
+END F1-1.5B-3900 21:42:37 load1=8.33 available_mb=13098 reclaimable_mb=7245 swap_mb=2434.6875
+CELL F1-1.5B-3900 end 21:42:38 valid
+== process 3: 1.5B at 3900 tokens, F2 (dec-final.test)
+GATE F2-1.5B-3900 21:43:50 PASS busy=5.3% waited=72s load1=3.93 available_mb=13262 reclaimable_mb=7061 swap_mb=2426.6875 need_mb=2200
+CELL F2-1.5B-3900 start 21:43:50 bin=dec-final.test
+  F2-1.5B-3900 PFA    50.9s 1.5B depth=3900 rep=0 mem: mallocs 18726  allocated 469.5 MB  gcs 8  heap in use 1619.0 MB  heap sys 2106.3 MB  sys 2116.8 MB
+  F2-1.5B-3900 PFA    50.9s 1.5B depth=3900 rep=0: ttft 26221.0 ms  cpu 171.69 s (user 170.35 sys 1.34)  busy 6.55 cpus  148.7 tok/s
+  F2-1.5B-3900 PFA    76.3s 1.5B depth=3900 rep=1 mem: mallocs 18723  allocated 469.0 MB  gcs 9  heap in use 1618.9 MB  heap sys 2106.3 MB  sys 2116.8 MB
+  F2-1.5B-3900 PFA    76.3s 1.5B depth=3900 rep=1: ttft 25361.5 ms  cpu 167.53 s (user 166.71 sys 0.82)  busy 6.61 cpus  153.8 tok/s
+  F2-1.5B-3900 PFA   113.4s 1.5B depth=3900 rep=2 mem: mallocs 18803  allocated 471.3 MB  gcs 12  heap in use 1618.9 MB  heap sys 2106.3 MB  sys 2116.8 MB
+  F2-1.5B-3900 PFA   113.4s 1.5B depth=3900 rep=2: ttft 37090.8 ms  cpu 142.59 s (user 140.45 sys 2.14)  busy 3.84 cpus  105.1 tok/s
+  F2-1.5B-3900 --- PASS: TestPFAudit (113.41s)
+  F2-1.5B-3900           2362097664  maximum resident set size
+  F2-1.5B-3900           2201602112  peak memory footprint
+END F2-1.5B-3900 21:45:43 load1=10.02 available_mb=13262 reclaimable_mb=6736 swap_mb=2394.6875
+CELL F2-1.5B-3900 end 21:45:43 valid
+== process 4: 1.5B at 3900 tokens, A2 (dec-base.test)
+GATE A2-1.5B-3900 21:47:23 PASS busy=3.8% waited=99s load1=3.96 available_mb=13262 reclaimable_mb=6738 swap_mb=2394.6875 need_mb=2200
+CELL A2-1.5B-3900 start 21:47:23 bin=dec-base.test
+  A2-1.5B-3900 PFA    53.7s 1.5B depth=3900 rep=0 mem: mallocs 15701  allocated 469.8 MB  gcs 8  heap in use 1619.6 MB  heap sys 2110.3 MB  sys 2121.3 MB
+  A2-1.5B-3900 PFA    53.7s 1.5B depth=3900 rep=0: ttft 25916.3 ms  cpu 165.86 s (user 164.67 sys 1.20)  busy 6.40 cpus  150.5 tok/s
+  A2-1.5B-3900 PFA    80.4s 1.5B depth=3900 rep=1 mem: mallocs 15677  allocated 469.6 MB  gcs 9  heap in use 1619.2 MB  heap sys 2110.3 MB  sys 2121.3 MB
+  A2-1.5B-3900 PFA    80.4s 1.5B depth=3900 rep=1: ttft 26672.8 ms  cpu 162.81 s (user 162.17 sys 0.65)  busy 6.10 cpus  146.2 tok/s
+  A2-1.5B-3900 PFA   116.9s 1.5B depth=3900 rep=2 mem: mallocs 15751  allocated 470.9 MB  gcs 12  heap in use 1620.3 MB  heap sys 2110.3 MB  sys 2121.3 MB
+  A2-1.5B-3900 PFA   116.9s 1.5B depth=3900 rep=2: ttft 36444.1 ms  cpu 154.53 s (user 153.42 sys 1.11)  busy 4.24 cpus  107.0 tok/s
+  A2-1.5B-3900 --- PASS: TestPFAudit (116.87s)
+  A2-1.5B-3900           2362261504  maximum resident set size
+  A2-1.5B-3900           2203322456  peak memory footprint
+END A2-1.5B-3900 21:49:20 load1=11.67 available_mb=13262 reclaimable_mb=6208 swap_mb=2370.6875
+CELL A2-1.5B-3900 end 21:49:20 valid
+== process 5: 1.5B at 3900 tokens, A3 (dec-base.test)
+GATE A3-1.5B-3900 21:51:17 PASS busy=2.6% waited=117s load1=3.47 available_mb=13262 reclaimable_mb=5982 swap_mb=2370.6875 need_mb=2200
+CELL A3-1.5B-3900 start 21:51:17 bin=dec-base.test
+  A3-1.5B-3900 PFA    45.5s 1.5B depth=3900 rep=0 mem: mallocs 15660  allocated 469.4 MB  gcs 8  heap in use 1619.0 MB  heap sys 2106.3 MB  sys 2117.6 MB
+  A3-1.5B-3900 PFA    45.5s 1.5B depth=3900 rep=0: ttft 21779.1 ms  cpu 140.12 s (user 139.17 sys 0.94)  busy 6.43 cpus  179.1 tok/s
+  A3-1.5B-3900 PFA    66.2s 1.5B depth=3900 rep=1 mem: mallocs 15646  allocated 470.1 MB  gcs 7  heap in use 1618.9 MB  heap sys 2106.3 MB  sys 2117.6 MB
+  A3-1.5B-3900 PFA    66.2s 1.5B depth=3900 rep=1: ttft 20616.1 ms  cpu 136.27 s (user 135.87 sys 0.40)  busy 6.61 cpus  189.2 tok/s
+  A3-1.5B-3900 PFA    86.7s 1.5B depth=3900 rep=2 mem: mallocs 15629  allocated 469.3 MB  gcs 6  heap in use 1618.9 MB  heap sys 2106.2 MB  sys 2117.6 MB
+  A3-1.5B-3900 PFA    86.7s 1.5B depth=3900 rep=2: ttft 20493.2 ms  cpu 135.30 s (user 134.90 sys 0.40)  busy 6.60 cpus  190.3 tok/s
+  A3-1.5B-3900 --- PASS: TestPFAudit (86.69s)
+  A3-1.5B-3900           2361982976  maximum resident set size
+  A3-1.5B-3900           2201585704  peak memory footprint
+END A3-1.5B-3900 21:52:43 load1=5.6 available_mb=13262 reclaimable_mb=6214 swap_mb=2362.6875
+CELL A3-1.5B-3900 end 21:52:44 valid
+== process 6: 1.5B at 3900 tokens, F3 (dec-final.test)
+GATE F3-1.5B-3900 21:54:06 PASS busy=2.9% waited=82s load1=3.46 available_mb=13262 reclaimable_mb=5952 swap_mb=2062.4375 need_mb=2200
+CELL F3-1.5B-3900 start 21:54:06 bin=dec-final.test
+  F3-1.5B-3900 PFA    40.4s 1.5B depth=3900 rep=0 mem: mallocs 18734  allocated 470.9 MB  gcs 7  heap in use 1620.0 MB  heap sys 2110.3 MB  sys 2121.1 MB
+  F3-1.5B-3900 PFA    40.4s 1.5B depth=3900 rep=0: ttft 19626.7 ms  cpu 124.18 s (user 123.24 sys 0.94)  busy 6.33 cpus  198.7 tok/s
+  F3-1.5B-3900 PFA    59.7s 1.5B depth=3900 rep=1 mem: mallocs 18673  allocated 469.5 MB  gcs 6  heap in use 1619.4 MB  heap sys 2110.4 MB  sys 2121.1 MB
+  F3-1.5B-3900 PFA    59.7s 1.5B depth=3900 rep=1: ttft 19293.9 ms  cpu 122.58 s (user 122.03 sys 0.56)  busy 6.35 cpus  202.1 tok/s
+  F3-1.5B-3900 PFA    78.8s 1.5B depth=3900 rep=2 mem: mallocs 18734  allocated 470.2 MB  gcs 7  heap in use 1620.0 MB  heap sys 2110.0 MB  sys 2121.1 MB
+  F3-1.5B-3900 PFA    78.8s 1.5B depth=3900 rep=2: ttft 19106.3 ms  cpu 122.34 s (user 121.83 sys 0.50)  busy 6.40 cpus  204.1 tok/s
+  F3-1.5B-3900 --- PASS: TestPFAudit (78.84s)
+  F3-1.5B-3900           2362408960  maximum resident set size
+  F3-1.5B-3900           2202830912  peak memory footprint
+END F3-1.5B-3900 21:55:25 load1=7.83 available_mb=13098 reclaimable_mb=6478 swap_mb=2046.4375
+CELL F3-1.5B-3900 end 21:55:25 valid
+== process 7: 1.5B at 3900 tokens, F4 (dec-final.test)
+GATE F4-1.5B-3900 21:56:29 PASS busy=4.6% waited=64s load1=3.92 available_mb=13262 reclaimable_mb=6372 swap_mb=2038.4375 need_mb=2200
+CELL F4-1.5B-3900 start 21:56:29 bin=dec-final.test
+  F4-1.5B-3900 PFA    38.2s 1.5B depth=3900 rep=0 mem: mallocs 18684  allocated 470.0 MB  gcs 6  heap in use 1619.1 MB  heap sys 2106.3 MB  sys 2117.0 MB
+  F4-1.5B-3900 PFA    38.2s 1.5B depth=3900 rep=0: ttft 18802.5 ms  cpu 128.28 s (user 127.45 sys 0.83)  busy 6.82 cpus  207.4 tok/s
+  F4-1.5B-3900 PFA    56.7s 1.5B depth=3900 rep=1 mem: mallocs 18735  allocated 470.8 MB  gcs 6  heap in use 1619.3 MB  heap sys 2106.3 MB  sys 2117.0 MB
+  F4-1.5B-3900 PFA    56.7s 1.5B depth=3900 rep=1: ttft 18561.1 ms  cpu 126.89 s (user 126.50 sys 0.38)  busy 6.84 cpus  210.1 tok/s
+  F4-1.5B-3900 PFA    75.4s 1.5B depth=3900 rep=2 mem: mallocs 18723  allocated 470.0 MB  gcs 7  heap in use 1618.9 MB  heap sys 2106.0 MB  sys 2117.0 MB
+  F4-1.5B-3900 PFA    75.4s 1.5B depth=3900 rep=2: ttft 18674.0 ms  cpu 127.11 s (user 126.71 sys 0.40)  busy 6.81 cpus  208.8 tok/s
+  F4-1.5B-3900 --- PASS: TestPFAudit (75.45s)
+  F4-1.5B-3900           2361671680  maximum resident set size
+  F4-1.5B-3900           2202978368  peak memory footprint
+END F4-1.5B-3900 21:57:45 load1=7.05 available_mb=13262 reclaimable_mb=6344 swap_mb=2022.375
+CELL F4-1.5B-3900 end 21:57:45 valid
+== process 8: 1.5B at 3900 tokens, A4 (dec-base.test)
+GATE A4-1.5B-3900 21:59:48 PASS busy=8.9% waited=123s load1=3.23 available_mb=13262 reclaimable_mb=5901 swap_mb=1982.375 need_mb=2200
+CELL A4-1.5B-3900 start 21:59:48 bin=dec-base.test
+  A4-1.5B-3900 PFA    54.2s 1.5B depth=3900 rep=0 mem: mallocs 15673  allocated 469.5 MB  gcs 7  heap in use 1619.1 MB  heap sys 2110.4 MB  sys 2121.1 MB
+  A4-1.5B-3900 PFA    54.2s 1.5B depth=3900 rep=0: ttft 19023.6 ms  cpu 111.99 s (user 110.94 sys 1.06)  busy 5.89 cpus  205.0 tok/s
+  A4-1.5B-3900 PFA    72.9s 1.5B depth=3900 rep=1 mem: mallocs 15639  allocated 469.6 MB  gcs 6  heap in use 1619.0 MB  heap sys 2110.3 MB  sys 2121.1 MB
+  A4-1.5B-3900 PFA    72.9s 1.5B depth=3900 rep=1: ttft 18614.7 ms  cpu 113.87 s (user 113.21 sys 0.67)  busy 6.12 cpus  209.5 tok/s
+  A4-1.5B-3900 PFA    94.5s 1.5B depth=3900 rep=2 mem: mallocs 15658  allocated 469.0 MB  gcs 7  heap in use 1619.0 MB  heap sys 2110.1 MB  sys 2121.1 MB
+  A4-1.5B-3900 PFA    94.5s 1.5B depth=3900 rep=2: ttft 21611.1 ms  cpu 115.81 s (user 114.77 sys 1.04)  busy 5.36 cpus  180.5 tok/s
+  A4-1.5B-3900 --- PASS: TestPFAudit (94.50s)
+  A4-1.5B-3900           2362130432  maximum resident set size
+  A4-1.5B-3900           2202732632  peak memory footprint
+END A4-1.5B-3900 22:01:23 load1=8.71 available_mb=13262 reclaimable_mb=6678 swap_mb=1982.375
+CELL A4-1.5B-3900 end 22:01:23 valid
+== process 9: 1.5B at 3900 tokens, A5 (dec-base.test)
+GATE A5-1.5B-3900 22:02:43 PASS busy=3.6% waited=80s load1=3.94 available_mb=13262 reclaimable_mb=6624 swap_mb=1982.375 need_mb=2200
+CELL A5-1.5B-3900 start 22:02:43 bin=dec-base.test
+  A5-1.5B-3900 PFA    44.1s 1.5B depth=3900 rep=0 mem: mallocs 15683  allocated 469.6 MB  gcs 7  heap in use 1619.0 MB  heap sys 2110.3 MB  sys 2121.4 MB
+  A5-1.5B-3900 PFA    44.1s 1.5B depth=3900 rep=0: ttft 21328.4 ms  cpu 137.45 s (user 136.50 sys 0.95)  busy 6.44 cpus  182.9 tok/s
+  A5-1.5B-3900 PFA    65.2s 1.5B depth=3900 rep=1 mem: mallocs 15661  allocated 469.0 MB  gcs 7  heap in use 1619.1 MB  heap sys 2110.3 MB  sys 2121.4 MB
+  A5-1.5B-3900 PFA    65.2s 1.5B depth=3900 rep=1: ttft 21090.8 ms  cpu 131.78 s (user 131.12 sys 0.67)  busy 6.25 cpus  184.9 tok/s
+  A5-1.5B-3900 PFA    85.8s 1.5B depth=3900 rep=2 mem: mallocs 15658  allocated 469.1 MB  gcs 7  heap in use 1618.9 MB  heap sys 2110.0 MB  sys 2121.4 MB
+  A5-1.5B-3900 PFA    85.8s 1.5B depth=3900 rep=2: ttft 20572.5 ms  cpu 132.38 s (user 131.84 sys 0.55)  busy 6.44 cpus  189.6 tok/s
+  A5-1.5B-3900 --- PASS: TestPFAudit (85.81s)
+  A5-1.5B-3900           2361933824  maximum resident set size
+  A5-1.5B-3900           2202699816  peak memory footprint
+END A5-1.5B-3900 22:04:09 load1=8.44 available_mb=13262 reclaimable_mb=6495 swap_mb=1958.375
+CELL A5-1.5B-3900 end 22:04:09 valid
+== process 10: 1.5B at 3900 tokens, F5 (dec-final.test)
+GATE F5-1.5B-3900 22:05:13 PASS busy=2.7% waited=64s load1=3.67 available_mb=13098 reclaimable_mb=6407 swap_mb=1958.375 need_mb=2200
+CELL F5-1.5B-3900 start 22:05:13 bin=dec-final.test
+  F5-1.5B-3900 PFA    37.0s 1.5B depth=3900 rep=0 mem: mallocs 18677  allocated 469.1 MB  gcs 6  heap in use 1619.2 MB  heap sys 2106.2 MB  sys 2117.6 MB
+  F5-1.5B-3900 PFA    37.0s 1.5B depth=3900 rep=0: ttft 18026.5 ms  cpu 122.87 s (user 122.07 sys 0.79)  busy 6.82 cpus  216.3 tok/s
+  F5-1.5B-3900 PFA    54.8s 1.5B depth=3900 rep=1 mem: mallocs 18726  allocated 470.1 MB  gcs 6  heap in use 1619.5 MB  heap sys 2106.3 MB  sys 2117.6 MB
+  F5-1.5B-3900 PFA    54.8s 1.5B depth=3900 rep=1: ttft 17714.6 ms  cpu 118.09 s (user 117.67 sys 0.42)  busy 6.67 cpus  220.2 tok/s
+  F5-1.5B-3900 PFA    72.8s 1.5B depth=3900 rep=2 mem: mallocs 18699  allocated 469.7 MB  gcs 6  heap in use 1619.7 MB  heap sys 2106.3 MB  sys 2117.6 MB
+  F5-1.5B-3900 PFA    72.8s 1.5B depth=3900 rep=2: ttft 17932.1 ms  cpu 116.00 s (user 115.34 sys 0.65)  busy 6.47 cpus  217.5 tok/s
+  F5-1.5B-3900 --- PASS: TestPFAudit (72.75s)
+  F5-1.5B-3900           2362081280  maximum resident set size
+  F5-1.5B-3900           2203748392  peak memory footprint
+END F5-1.5B-3900 22:06:26 load1=6.22 available_mb=13098 reclaimable_mb=6299 swap_mb=1950.375
+CELL F5-1.5B-3900 end 22:06:26 valid
+== process 11: 1.5B at 3900 tokens, F6 (dec-final.test)
+GATE F6-1.5B-3900 22:07:13 PASS busy=7.7% waited=47s load1=3.88 available_mb=13098 reclaimable_mb=6226 swap_mb=1950.375 need_mb=2200
+CELL F6-1.5B-3900 start 22:07:13 bin=dec-final.test
+  F6-1.5B-3900 PFA    36.4s 1.5B depth=3900 rep=0 mem: mallocs 18685  allocated 469.2 MB  gcs 6  heap in use 1619.2 MB  heap sys 2106.2 MB  sys 2117.0 MB
+  F6-1.5B-3900 PFA    36.4s 1.5B depth=3900 rep=0: ttft 18014.8 ms  cpu 115.48 s (user 114.36 sys 1.13)  busy 6.41 cpus  216.5 tok/s
+  F6-1.5B-3900 PFA    54.4s 1.5B depth=3900 rep=1 mem: mallocs 18678  allocated 469.2 MB  gcs 6  heap in use 1619.1 MB  heap sys 2106.2 MB  sys 2117.0 MB
+  F6-1.5B-3900 PFA    54.4s 1.5B depth=3900 rep=1: ttft 17942.0 ms  cpu 116.25 s (user 115.53 sys 0.72)  busy 6.48 cpus  217.4 tok/s
+  F6-1.5B-3900 PFA    73.3s 1.5B depth=3900 rep=2 mem: mallocs 18757  allocated 470.7 MB  gcs 6  heap in use 1619.1 MB  heap sys 2106.3 MB  sys 2117.0 MB
+  F6-1.5B-3900 PFA    73.3s 1.5B depth=3900 rep=2: ttft 18847.0 ms  cpu 117.58 s (user 116.60 sys 0.97)  busy 6.24 cpus  206.9 tok/s
+  F6-1.5B-3900 --- PASS: TestPFAudit (73.26s)
+  F6-1.5B-3900           2362310656  maximum resident set size
+  F6-1.5B-3900           2202077272  peak memory footprint
+END F6-1.5B-3900 22:08:26 load1=7.62 available_mb=13098 reclaimable_mb=6431 swap_mb=1942.375
+CELL F6-1.5B-3900 end 22:08:26 valid
+== process 12: 1.5B at 3900 tokens, A6 (dec-base.test)
+GATE A6-1.5B-3900 22:09:29 PASS busy=8.7% waited=63s load1=3.74 available_mb=13262 reclaimable_mb=5867 swap_mb=1918.375 need_mb=2200
+CELL A6-1.5B-3900 start 22:09:29 bin=dec-base.test
+  A6-1.5B-3900 PFA    43.0s 1.5B depth=3900 rep=0 mem: mallocs 15703  allocated 470.7 MB  gcs 7  heap in use 1619.1 MB  heap sys 2110.2 MB  sys 2120.8 MB
+  A6-1.5B-3900 PFA    43.0s 1.5B depth=3900 rep=0: ttft 21672.6 ms  cpu 126.80 s (user 125.29 sys 1.51)  busy 5.85 cpus  180.0 tok/s
+  A6-1.5B-3900 PFA    64.4s 1.5B depth=3900 rep=1 mem: mallocs 15683  allocated 470.3 MB  gcs 7  heap in use 1619.0 MB  heap sys 2110.3 MB  sys 2120.8 MB
+  A6-1.5B-3900 PFA    64.4s 1.5B depth=3900 rep=1: ttft 21371.0 ms  cpu 127.17 s (user 126.16 sys 1.01)  busy 5.95 cpus  182.5 tok/s
+  A6-1.5B-3900 PFA    85.4s 1.5B depth=3900 rep=2 mem: mallocs 15684  allocated 469.8 MB  gcs 7  heap in use 1619.0 MB  heap sys 2110.3 MB  sys 2120.8 MB
+  A6-1.5B-3900 PFA    85.4s 1.5B depth=3900 rep=2: ttft 20986.1 ms  cpu 133.74 s (user 133.11 sys 0.63)  busy 6.37 cpus  185.8 tok/s
+  A6-1.5B-3900 --- PASS: TestPFAudit (85.38s)
+  A6-1.5B-3900           2361851904  maximum resident set size
+  A6-1.5B-3900           2203027520  peak memory footprint
+END A6-1.5B-3900 22:10:55 load1=8.95 available_mb=13098 reclaimable_mb=6464 swap_mb=1846.375
+CELL A6-1.5B-3900 end 22:10:55 valid
+CONFIRM end 22:10:55 PST
+RUN-MAC confirm done 22:10:55 PST
