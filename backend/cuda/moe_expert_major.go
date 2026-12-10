@@ -553,7 +553,8 @@ func (r *cudaResident) prefillDMABegin() bool {
 }
 
 // prefillDMAStageNeed is the staging bytes one expert of the widest routed layer takes: its weight words and group scales
-// where they are pageable, which prefillDMASlot copies through the pinned staging buffer.
+// where they are pageable (a .giw mapping, or a --moe-experts-unpinned stack), which prefillDMASlot copies through the
+// pinned staging buffer.
 func (r *cudaResident) prefillDMAStageNeed() int {
 	need := 0
 	for i := range r.layers {
@@ -569,48 +570,57 @@ func (r *cudaResident) prefillDMAStageNeed() int {
 			if g := w.giw; g != nil && len(g.s) > 0 && g.s[0].Buffer() == (Buffer{}) {
 				n += w.perExpertS * 2
 			}
+			n += w.pageableSrcExpertBytes()
 		}
 		need = max(need, n)
 	}
 	return need
 }
 
+// pageableSrcExpertBytes is the bytes one expert takes of w's pageable srcW and srcS (0 for a pinned or a .giw stack).
+func (w *cudaWQ) pageableSrcExpertBytes() int {
+	n := 0
+	if w.srcW != nil && w.srcW.Buffer() == (Buffer{}) {
+		n += w.perExpertW * 4
+	}
+	if w.srcS != nil && w.srcS.Buffer() == (Buffer{}) {
+		n += w.perExpertS * 2
+	}
+	return n
+}
+
 // prefillDMASlot queues expert e's bytes of w into slot on dmaQ. Every pageable piece, weights and scales alike, goes
-// through the pinned staging buffer, so no copy on dmaQ reads pageable memory: the driver's handling of an asynchronous
-// copy from pageable memory, which may stage it on the driver's side while dmaQ waits on another stream's event, is not
-// relied on. The caller drains the staging buffer before an expert that would not fit (prefillDMAExpert).
+// through the pinned staging buffer (prefillDMACopy), so no copy on dmaQ reads pageable memory: the driver's handling of an
+// asynchronous copy from pageable memory, which may stage it on the driver's side while dmaQ waits on another stream's
+// event, is not relied on. The caller drains the staging buffer before an expert that would not fit (prefillDMAExpert).
 func (r *cudaResident) prefillDMASlot(w *cudaWQ, e, slot int) error {
 	g := w.giw
 	if g == nil {
-		return r.dmaExpertSlot(w, e, slot) // srcW/srcS are pinned mappings
-	}
-	piece := func(dst Buffer, src *gpu.MappedHostBuffer) (int, error) {
-		b := src.Bytes()
-		n := len(b)
-		if src.Buffer() != (Buffer{}) {
-			return n, r.dmaQ.UploadAsyncAtFrom(dst, src, 0, n)
+		wLen, sLen := w.perExpertW*4, w.perExpertS*2
+		if err := r.prefillDMACopy(w.W.At(slot*wLen), w.srcW, e*wLen, wLen); err != nil {
+			return err
 		}
-		off, room := r.dmaStageOff, 0
-		if r.dmaStage != nil {
-			room = len(r.dmaStage.Slice())
+		if err := r.prefillDMACopy(w.ws16.At(slot*sLen), w.srcS, e*sLen, sLen); err != nil {
+			return err
 		}
-		if off+n > room {
-			return 0, fmt.Errorf("cuda: prefill expert staging overrun: %d bytes at %d of a %d-byte buffer", n, off, room)
+		if r.cacheProf {
+			r.profWBytes += uint64(wLen)
+			r.profWCalls++
+			r.profSBytes += uint64(sLen)
+			r.profSCalls++
 		}
-		copy(r.dmaStage.Slice()[off:off+n], b)
-		r.dmaStageOff += n
-		return n, r.dmaQ.UploadAsyncAt(dst, r.dmaStage, off, n)
+		return nil
 	}
 	wAt, sAt := slot*w.perExpertW*4, slot*w.perExpertS*2
 	for i := e * g.per; i < (e+1)*g.per; i++ {
-		nw, err := piece(w.W.At(wAt), g.w[i])
-		if err != nil {
+		nw := len(g.w[i].Bytes())
+		if err := r.prefillDMACopy(w.W.At(wAt), g.w[i], 0, nw); err != nil {
 			return err
 		}
 		wAt += nw
 		if g.s != nil {
-			ns, err := piece(w.ws16.At(sAt), g.s[i])
-			if err != nil {
+			ns := len(g.s[i].Bytes())
+			if err := r.prefillDMACopy(w.ws16.At(sAt), g.s[i], 0, ns); err != nil {
 				return err
 			}
 			sAt += ns
@@ -626,6 +636,24 @@ func (r *cudaResident) prefillDMASlot(w *cudaWQ, e, slot int) error {
 		return nil
 	}
 	return r.permuteSlot(r.dmaQ, w, slot)
+}
+
+// prefillDMACopy queues n bytes of src from srcOff into dst on dmaQ. A pinned source is copied directly; a pageable one is
+// copied into the pinned staging buffer first and queued from there, which prefillDMAStageNeed has priced.
+func (r *cudaResident) prefillDMACopy(dst Buffer, src *gpu.MappedHostBuffer, srcOff, n int) error {
+	if src.Buffer() != (Buffer{}) {
+		return r.dmaQ.UploadAsyncAtFrom(dst, src, srcOff, n)
+	}
+	off, room := r.dmaStageOff, 0
+	if r.dmaStage != nil {
+		room = len(r.dmaStage.Slice())
+	}
+	if off+n > room {
+		return fmt.Errorf("cuda: prefill expert staging overrun: %d bytes at %d of a %d-byte buffer", n, off, room)
+	}
+	copy(r.dmaStage.Slice()[off:off+n], src.Bytes()[srcOff:srcOff+n])
+	r.dmaStageOff += n
+	return r.dmaQ.UploadAsyncAt(dst, r.dmaStage, off, n)
 }
 
 // prefillDMAExpert queues expert e's copy into slot on the DMA stream and makes r.stream wait for it on the device, with

@@ -221,6 +221,7 @@ func (r *cudaResident) initOverlap() error {
 			if w.giw != nil && len(w.giw.w) > 0 && w.giw.w[0].Buffer() == (Buffer{}) {
 				layerBytes += w.perExpertW*4 + w.perExpertS*2
 			}
+			layerBytes += w.pageableSrcExpertBytes()
 		}
 		if layerBytes > maxExpBytes {
 			maxExpBytes = layerBytes
@@ -444,7 +445,7 @@ type expertStream struct {
 	missEv      []int              // per rank: index into evMiss, or -1 for a hit
 	slotIdxHost *HostBuffer[uint8] // pinned source of the per-token slot-id upload (UploadAsync needs pinned)
 	rIdxHost    *HostBuffer[uint8] // pinned destination for async router-index D2H in overlap mode
-	dmaStage    *HostBuffer[uint8] // pinned staging buffer for pageable giw expert sources (native mmap)
+	dmaStage    *HostBuffer[uint8] // pinned staging buffer for pageable expert sources (a native or .giw mapping, an unpinned stack)
 	dmaStageOff int                // bytes consumed in dmaStage during the current loadRoutedExperts call
 	cacheProf   bool               // GOINFER_MOE_CACHE_PROF: time the per-layer routing round trip
 	profStall   time.Duration
