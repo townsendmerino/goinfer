@@ -273,12 +273,6 @@ func HoldRows(t testing.TB, path string, built []string, update bool) {
 	}
 }
 
-// KVPricedOver is a Gap's Bytes for a KV line the plan's formula prices over what the geometry holds: exactly that difference.
-func KVPricedOver(f map[string]int64) int64 { return max(f["kvFormula"]-f["kvHeld"], 0) }
-
-// KVPricedUnder is a Gap's Bytes for a KV line the plan's formula prices under what the geometry holds: exactly that difference.
-func KVPricedUnder(f map[string]int64) int64 { return max(f["kvHeld"]-f["kvFormula"], 0) }
-
 // Gap is a known red: the rows it holds on, the line, the fix that removes it, and how many bytes it accounts for. Gaps on one line
 // add up; a finding past their sum stays red, so a gap cannot hide a second one on the same line.
 type Gap struct {

@@ -916,11 +916,6 @@ type STFileForTest = stFile
 // OpenSTFileForTest opens path as a streaming safetensors file for tests.
 func OpenSTFileForTest(path string) (*STFileForTest, error) { return openSTFile(path) }
 
-// STRowsForTest constructs a DrafterRows reader for tests.
-func STRowsForTest(st *safetensors.SafetensorsFile, sf *STFileForTest, name string, rows, cols int) (DrafterRows, error) {
-	return stRows(st, sf, name, rows, cols)
-}
-
 // STHandle returns the underlying safetensors file handle (for release/alignment tests).
 func STHandle(d *DFlash) *safetensors.SafetensorsFile { return d.st }
 

@@ -54,16 +54,3 @@ func RunLayer(l int, h []float32, id, pos int, w *darch.Weights, s *State) error
 	}
 	return nil
 }
-
-// RunToken executes one full Qwen4-MoE forward pass for token id and writes the final
-// collapsed hidden state ([HiddenDim], ready for LMHead without an extra FinalNorm) into dst.
-func RunToken(dst []float32, id int, w *darch.Weights, s *State) error {
-	w.Embed.Row(id, dst)
-	pos := s.Pos
-	for l := range w.Arch.NumLayers {
-		if err := RunLayer(l, dst, id, pos, w, s); err != nil {
-			return err
-		}
-	}
-	return nil
-}

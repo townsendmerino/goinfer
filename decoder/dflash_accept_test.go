@@ -17,7 +17,6 @@ package decoder
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"testing"
 
@@ -390,24 +389,7 @@ func dflashRun(t *testing.T, m *Model, d *DFlashDrafter, tk *tokenizer.Tokenizer
 	return out
 }
 
-// dflashMeanStd is a tiny helper kept for the log line's readability.
-func dflashMeanStd(xs []int) (mean, std float64) {
-	if len(xs) == 0 {
-		return 0, 0
-	}
-	for _, x := range xs {
-		mean += float64(x)
-	}
-	mean /= float64(len(xs))
-	for _, x := range xs {
-		d := float64(x) - mean
-		std += d * d
-	}
-	return mean, math.Sqrt(std / float64(len(xs)))
-}
-
 var _ = fmt.Sprintf
-var _ = dflashMeanStd
 
 // BenchmarkDFlashTrunk times ONE block draft, the cost that decides increment 4's architecture. If the CPU trunk is
 // cheap relative to a resident GPU target step, the target can go resident while the drafter stays on CPU; if not, the
