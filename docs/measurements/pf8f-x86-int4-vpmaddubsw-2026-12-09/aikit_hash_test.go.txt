@@ -1,0 +1,80 @@
+package linalg
+
+import (
+	"fmt"
+	"hash/fnv"
+	"math"
+	"math/rand/v2"
+	"os"
+	"testing"
+)
+
+// TestPFInt4Hash prints one FNV-64a hash over the output bits of the int4 W4A8 matmul across a grid of shapes: the
+// canonical path serial and fanned out over four workers, and the row4 repacked path where the shape allows it. It is
+// a before/after instrument, not a gate: the same line from an old and a new build means the same bits on that machine.
+func TestPFInt4Hash(t *testing.T) {
+	if os.Getenv("PFINT4_HASH") == "" {
+		t.Skip("set PFINT4_HASH=1")
+	}
+	rng := rand.New(rand.NewPCG(71, 72))
+	h := fnv.New64a()
+	put := func(v []float32) {
+		var b [4]byte
+		for _, x := range v {
+			u := math.Float32bits(x)
+			b[0], b[1], b[2], b[3] = byte(u), byte(u>>8), byte(u>>16), byte(u>>24)
+			h.Write(b[:])
+		}
+	}
+	const group = 32
+	shapes, row4 := 0, 0
+	for _, M := range []int{1, 2, 3, 4, 5, 7, 8, 9, 31, 32, 33, 64, 67} {
+		for _, K := range []int{32, 33, 64, 96, 100, 160, 513, 1000, 1536, 4864} {
+			for _, N := range []int{1, 3, 4, 5, 8, 9, 64, 129, 260} {
+				if M*K*N > 40_000_000 {
+					continue
+				}
+				a := make([]float32, M*K)
+				for i := range a {
+					a[i] = float32(rng.NormFloat64()) * float32(math.Exp2(float64(rng.IntN(7)-3)))
+					if rng.IntN(29) == 0 {
+						a[i] = 0
+					}
+				}
+				if M > 3 && M%5 == 0 { // a zero activation row: the aScale == 0 path
+					for k := range K {
+						a[2*K+k] = 0
+					}
+				}
+				w := make([]float32, N*K)
+				for i := range w {
+					w[i] = float32(rng.NormFloat64())
+				}
+				q4, q4s := QuantizeGroupsInt4(w, N, K, group)
+				f16RoundScales(q4s)
+				dst := make([]float32, M*N)
+				var ws Workspace
+				ws.SetThreshold(1 << 62)
+				matmulBTW4A8Into(&ws, a, q4, q4s, dst, M, K, N, group)
+				put(dst)
+				var wp Workspace
+				wp.SetWorkers(4)
+				wp.SetThreshold(0)
+				dst2 := make([]float32, M*N)
+				matmulBTW4A8Into(&wp, a, q4, q4s, dst2, M, K, N, group)
+				put(dst2)
+				shapes++
+				if K%group == 0 && N%4 == 0 {
+					wm := wrapInt4F32(q4, q4s, N, K, group)
+					if wm.RepackInt4Row4() {
+						dst3 := make([]float32, M*N)
+						wm.MatmulBTW4A8Into(&ws, a, dst3, M)
+						put(dst3)
+						row4++
+					}
+				}
+			}
+		}
+	}
+	fmt.Printf("PFINT4HASH shapes=%d row4=%d fnv64a=%016x\n", shapes, row4, h.Sum64())
+}
