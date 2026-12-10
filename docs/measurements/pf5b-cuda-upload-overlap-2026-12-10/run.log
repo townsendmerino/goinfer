@@ -1,0 +1,8 @@
+2026-12-10 09:59:07 PST start identity (head b01113dfd); load 0.97 avail 59 GB vram 402 MiB
+2026-12-10 10:01:56 PST done identity rc=0; load 2.24 avail 59 GB vram 402 MiB
+2026-12-10 10:01:56 PST start pairs-dma; load 2.24 avail 59 GB vram 402 MiB
+2026-12-10 10:04:36 PST done pairs-dma rc=0; load 2.06 avail 59 GB vram 402 MiB
+2026-12-10 10:04:36 PST start decomp; load 2.06 avail 59 GB vram 402 MiB
+2026-12-10 10:11:35 PST done decomp rc=0; load 1.14 avail 59 GB vram 402 MiB
+2026-12-10 10:11:35 PST start served-o1; load 1.14 avail 59 GB vram 402 MiB
+2026-12-10 10:13:40 PST done; load 1.35 avail 59 GB vram 402 MiB

@@ -1,0 +1,47 @@
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny
+    moe_expert_major_residual_test.go:339: queued copies (156) equal waited ones on all 5120 residual elements of 80 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny
+    moe_expert_major_residual_test.go:339: queued copies (48) equal waited ones on all 5120 residual elements of 80 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny
+    moe_expert_major_residual_test.go:339: queued copies (68) equal waited ones on all 5120 residual elements of 80 rows
+--- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes (1.91s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny (1.40s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=true (0.01s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=false (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny (0.22s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=true (0.01s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=false (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny (0.21s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=true (0.00s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=false (0.00s)
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged
+    moe_expert_major_residual_test.go:436: pageableStacks=8, staging buffer 6912 bytes; async copies waited=2 queued=156; pageable-source copies waited=0 queued=0; 5120 residual elements compared
+--- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged (0.24s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=true (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=false (0.01s)
+PASS
+ledger: 8 device(s) released in this run

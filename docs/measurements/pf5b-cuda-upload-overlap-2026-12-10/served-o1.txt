@@ -1,0 +1,15 @@
+2026-12-10 10:11:35 cell o1 serve 473ea1472abeb0d6 extra="" start; load 1.14 1.52 1.98; avail 59 GB; VRAM 402 MiB
+2026-12-10 10:11:51   loaded; load 1.10 1.50 1.97; avail 41 GB; VRAM 7297 MiB
+2026-12-10 10:12:40   r1 p16384 out=1: wall 48.524096s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2e
+2026-12-10 10:13:16   r2 p24576 out=1: wall 32.952579s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse":{"own_to; text-sha 3973e022e932
+2026-12-10 10:13:29   r3 p26624 out=1: wall 9.785416s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse":{"own_to; text-sha 3973e022e932
+2026-12-10 10:13:34   r4 p26624 out=64: wall 2.622809s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reuse":{"own_t; text-sha 911c867b688b
+    server:   routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+    server: expert cache: 56 slots/layer; this turn 33613 hits, 115467 misses (22.5% hit)
+    server: request: POST /v1/completions model=m status=200 prompt_tokens=16375 completion_tokens=1 ttft=48472ms total=48523ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.638
+    server: expert cache: 56 slots/layer; this turn 17899 hits, 56591 misses (24.0% hit)
+    server: request: POST /v1/completions model=m status=200 prompt_tokens=24553 completion_tokens=1 ttft=32899ms total=32952ms reused=16376 slot=16376 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.562
+    server: expert cache: 56 slots/layer; this turn 5668 hits, 15394 misses (26.9% hit)
+    server: request: POST /v1/completions model=m status=200 prompt_tokens=26623 completion_tokens=1 ttft=9742ms total=9784ms reused=24554 slot=24554 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.752
+    server: expert cache: 56 slots/layer; this turn 14341 hits, 6139 misses (70.0% hit)
+    server: request: POST /v1/completions model=m status=200 prompt_tokens=26623 completion_tokens=64 ttft=12ms total=2622ms reused=26623 slot=26624 div=26623 canon=1 ids=- ids_fallback=- kv=f32 ckpt_restore=26623 ckpt_restore_ms=0.746

@@ -388,12 +388,17 @@ type moeState struct {
 	// It gates compiling fScaleVec, the dense per-layer-output-scalar kernel (segB's dense tail), which has nothing
 	// router-specific about it.
 	gemma4Dense                                             bool
-	sharedInter                                             int      // width of the always-on shared expert (0 ⇒ none)
-	bMoeFold                                                Pipeline // moe_fold_wacc (moe_fold.cu); zero when it did not load
-	bMoeRows, bGluRows                                      Pipeline // gemv_w4a8_moe_rows, glu_quant_rows (moe_rows.cu); zero when they did not load
-	moeRowsOff                                              bool     // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
-	bRouterRows, bRouteRows                                 Pipeline // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
-	routeRowsOff                                            bool     // test seam: route the expert-major path's rows one launch pair a row
+	sharedInter                                             int                    // width of the always-on shared expert (0 ⇒ none)
+	bMoeFold                                                Pipeline               // moe_fold_wacc (moe_fold.cu); zero when it did not load
+	bMoeRows, bGluRows                                      Pipeline               // gemv_w4a8_moe_rows, glu_quant_rows (moe_rows.cu); zero when they did not load
+	moeRowsOff                                              bool                   // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
+	bRouterRows, bRouteRows                                 Pipeline               // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
+	routeRowsOff                                            bool                   // test seam: route the expert-major path's rows one launch pair a row
+	prefillDMAOff                                           bool                   // test seam: the expert-major prefill uploads each miss and waits, as without the overlap resources
+	pfUse, pfLoad                                           []gpu.Event            // per cache slot: the last launch queued that reads it, and its queued copy (prefillDMAExpert)
+	pfUsed                                                  []bool                 // per cache slot: pfUse was recorded in this expert-major call
+	pfStage                                                 *gpu.HostBuffer[uint8] // pinned staging for the expert-major prefill's pageable expert copies (prefillDMACopy)
+	pfStageOff                                              int                    // bytes of pfStage queued since dmaQ last drained
 	fRoute, fRouterGemv, fMoEGemv, fMoEWacc, fSharedCombine Pipeline
 	fMoEWaccBias                                            Pipeline // gpt-oss: wacc + per-expert down bias
 	fRouterF32, fScaleWgt, fRmsNW, fScaleVec                Pipeline // gemma4 MoE (router_f32 module)
