@@ -7,7 +7,7 @@
 set -u
 D=$(cd "$(dirname "$0")" && pwd); O=$1; mkdir -p "$O"
 echo "SCREEN start $(date '+%Y-%m-%d %H:%M:%S %Z') / $(date -u '+%H:%M:%S UTC')"
-echo "MACHINE $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //'), $(nproc) logical CPUs; boost $(cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null); governor $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null); driver $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null); transparent huge pages $(cat /sys/kernel/mm/transparent_hugepage/enabled); $(uname -sr) $(uname -m)"
+echo "MACHINE $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //'), $(nproc) logical CPUs; boost $(cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null); governor $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null); driver $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null); transparent huge pages $(cat /sys/kernel/mm/transparent_hugepage/enabled); $(uname -s) $(uname -r | cut -d- -f1) $(uname -m)"
 echo "SETTINGS GOMAXPROCS=${GOMAXPROCS:-unset} load cap ${PF_LOAD_CAP:-half the logical CPUs} busy max ${PF_BUSY_MAX:-10}%"
 echo "BINARY dec.test sha256 $(sha256sum "$PF_BIN/dec.test" | cut -c1-16)"
 n=0; void=0
