@@ -15,7 +15,7 @@ import (
 
 // TestReal_parity is Gate 2: the real google/embeddinggemma-2 checkpoint
 // (GOINFER_EG2_DIR, default ~/models/embeddinggemma-2, never the archive) against the sentence-transformers reference
-// that scripts/pin_embeddinggemma2_real.py records (GOINFER_EG2_GOLDEN, default testdata/embeddinggemma2-real). For each
+// that the removed scripts/pin_embeddinggemma2_real.py (git history) recorded (GOINFER_EG2_GOLDEN, default testdata/embeddinggemma2-real). For each
 // of its 48 texts, under the prompt the reference applied (query, document, none, two other named prompts; four
 // documents longer than the sliding window): goinfer's input ids equal the reference's exactly, and its embedding has
 // cosine >= 0.9999 with the reference's (the pre-registered bar). The regime: CPU, float32, not GPU-resident; the
@@ -35,7 +35,7 @@ func TestReal_parity(t *testing.T) {
 	}
 	raw, err := os.ReadFile(golden)
 	if err != nil {
-		t.Fatalf("no reference golden (scripts/pin_embeddinggemma2_real.py writes it): %v", err)
+		t.Fatalf("no reference golden (its generator was removed; see git history): %v", err)
 	}
 	var g struct {
 		ModelRevision string `json:"model_revision"`

@@ -35,7 +35,7 @@ func TestQwen25VLResidentReal_gate(t *testing.T) {
 	const golden = "../../testdata/qwen25vl_real_golden.json.gz"
 	raw, err := readGolden(golden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_qwen25vl_real.py", err)
+		t.Skipf("no golden (%v) — go generate -tags realckpt -run refforward ./decoder/", err)
 	}
 	var g struct {
 		InputIDs     []int     `json:"input_ids"`

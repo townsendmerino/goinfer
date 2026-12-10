@@ -11,7 +11,7 @@
 //
 //   - GOINFER_Q3M_STEP=logits, for each arm (GOINFER_Q3M_ARMS, default int8int8,int4; CPU): teacher-forces every sequence
 //     (ids + path[:-1], the image features from goinfer's own tower) and writes <out>.<arm>.f32, the float32 logits
-//     predicting each path token, [positions, vocab]. Nothing is graded here (scripts/q3vlmoe_grade.py).
+//     predicting each path token, [positions, vocab]. Nothing is graded here (scripts/q3vlmoe_grade.py (removed; git history)).
 //
 //     GOINFER_HEAVY_TESTS=1 GOINFER_Q3M_DIR=<checkpoint dir> GOINFER_Q3M_OUT=<prefix> GOINFER_Q3M_STEP=paths|logits \
 //     go test -tags realckpt ./decoder/ -run TestQwen3VLMoe_goinferLogits -v -timeout 180m

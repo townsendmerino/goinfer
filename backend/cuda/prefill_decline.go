@@ -126,7 +126,7 @@ func (r *cudaResident) checkPrefillShmem(startPos, M int, fused func(hd int) boo
 			}
 			return fmt.Errorf("cuda prefill: layer %d attention at %d attended keys needs %d B of "+
 				"shared memory, past this device's %d B limit — the row-batched exact attention does not serve "+
-				"this pass (its module did not load) and neither does the fused attention (it needs head dim 64 "+
+				"this pass (its module did not load, or the model has an attention softcap) and neither does the fused attention (it needs head dim 64 "+
 				"or 128, an ordinary last-row prefill, 16 rows or more, no image block), so this prompt length needs the sequential path: %w",
 				l, maxNWin, attnShmemBytes(maxNWin), singleBlockAttnShmemLimit, errPrefillDeclined)
 		}

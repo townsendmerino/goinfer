@@ -1,0 +1,35 @@
+rev:      5c3a8178b17b7f7aa696c1c6263666554176b161 (5c3a8178b17b7f7aa696c1c6263666554176b161)
+started:  2026-12-09 16:25:00 PST
+fixtures: fixtures from <worktree>: 218 copied (263 MB, entries <= 64 MB), 28 cloned (74615 MB, larger), 0 linked (larger, could not clone), 6 symlinks kept as symlinks; worktree git status: 0 entries
+go:       go version go1.27.4 linux/amd64
+gpu:      NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 402 MiB
+finished: 2026-12-09 16:40:32 PST rc=1
+
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical/gemma2-tiny
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical/gemma2-hd-tiny
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestKernelLocalMemoryCensus
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestPrefillLaunch_sequencesHoldTheGolden
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestBackendMemoryCensus_cuda
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestWalk_equalsLegacy
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda.TestCUDAStep_tableEqualsTheFlagList
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda/kernels.TestAttnKernelDigests_tableCoversTheSource
+--- FAIL: github.com/townsendmerino/goinfer/backend/cuda/kernels.TestKernelFMALint
+finished in 930s
+cuda-device-suite: 1474 passed, 10 failed, 0 device skips, 300 other skips, 2 failed package(s)
+FAILED TESTS (10):
+  github.com/townsendmerino/goinfer/backend/cuda.TestBackendMemoryCensus_cuda
+  github.com/townsendmerino/goinfer/backend/cuda.TestCUDAStep_tableEqualsTheFlagList
+  github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical
+  github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical/gemma2-hd-tiny
+  github.com/townsendmerino/goinfer/backend/cuda.TestGemma2Softcap_prefillBitIdentical/gemma2-tiny
+  github.com/townsendmerino/goinfer/backend/cuda.TestKernelLocalMemoryCensus
+  github.com/townsendmerino/goinfer/backend/cuda.TestPrefillLaunch_sequencesHoldTheGolden
+  github.com/townsendmerino/goinfer/backend/cuda.TestWalk_equalsLegacy
+  github.com/townsendmerino/goinfer/backend/cuda/kernels.TestAttnKernelDigests_tableCoversTheSource
+  github.com/townsendmerino/goinfer/backend/cuda/kernels.TestKernelFMALint
+FAILED PACKAGES (2):
+  github.com/townsendmerino/goinfer/backend/cuda
+  github.com/townsendmerino/goinfer/backend/cuda/kernels
+VERDICT: RED
+exit status 1

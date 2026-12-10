@@ -70,7 +70,7 @@ func TestResample_passthroughAndLength(t *testing.T) {
 
 // TestResample_matchesResamplePoly is G-S5e option (b)'s filter check: scipy.signal.resample_poly's output on a deterministic
 // signal (a 440 Hz and a 7.9 kHz tone, a 12 kHz one above the output's Nyquist, noise) at 44.1, 48, 22.05 and 8 kHz, pinned
-// by scripts/pin_resample_poly_golden.py. Every sample within 1e-6.
+// by the removed scripts/pin_resample_poly_golden.py (git history). Every sample within 1e-6.
 func TestResample_matchesResamplePoly(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/resample_poly_golden.json")
 	if err != nil {

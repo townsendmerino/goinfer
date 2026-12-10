@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// opsGolden is testdata/ops_golden.json, written by scripts/inkling2/pin_ops.py from transformers' own Inkling2Loop modules.
+// opsGolden is testdata/ops_golden.json, written by the removed scripts/inkling2/pin_ops.py (git history) from transformers' own Inkling2Loop modules.
 type opsGolden struct {
 	Clip struct {
 		X, Scale, Y []float32

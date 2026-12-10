@@ -15,8 +15,8 @@ import (
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
-// G-S14f3's goinfer arm: every WAV in $GOINFER_S14F_DIR (scripts/s14c4_data.py's) through the Transcriber, short-form greedy, language detected, and
-// {id: {text, lang}} written to $GOINFER_S14F_OUT, the shape scripts/s14f_hf.py writes; scripts/s14f_grade.py compares them.
+// G-S14f3's goinfer arm: every WAV in $GOINFER_S14F_DIR (built by the removed scripts/s14c4_data.py, git history) through the Transcriber, short-form greedy, language detected, and
+// {id: {text, lang}} written to $GOINFER_S14F_OUT, the shape the removed scripts/s14f_hf.py wrote and scripts/s14f_grade.py compared (git history).
 //
 //	GOINFER_HEAVY_TESTS=1 GOINFER_S14F_DIR=<wav dir> GOINFER_S14F_OUT=<json> [GOINFER_S14F_LIMIT=<clips>] [GOINFER_WHISPER_DIR=<checkpoint>] go test -tags realckpt ./internal/runtime/whisper/ -run TestWhisperSmall_clips -v -timeout 60m
 func TestWhisperSmall_clips(t *testing.T) {

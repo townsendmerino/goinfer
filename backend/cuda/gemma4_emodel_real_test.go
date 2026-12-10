@@ -289,7 +289,7 @@ func TestGemma4EModel_realE4BNonInferiority(t *testing.T) {
 
 // TestGemma4EModel_realE4BAnchorDump is an EXPLORATORY dump, not a gate. G-E4B-C1 failed, and a G3 comparison of two int4 implementations cannot say which of them, if either, is wrong.
 // This writes, for the CPU's own greedy sequence on each of G3's prompts, both arms' top-8 (id, logit) at every position, so that an HF float32 forward over the SAME ids
-// (scripts/anchor_e4b_hf.py) can say, at every position where the arms disagree, which one HF sides with. Output: $E4B_ANCHOR_DIR (default ~/goinfer-logs/e4b-anchor/dump.json).
+// (docs/measurements/multimodal-support-2026-10/s6-e4b/anchor_e4b_hf.py) can say, at every position where the arms disagree, which one HF sides with. Output: $E4B_ANCHOR_DIR (default ~/goinfer-logs/e4b-anchor/dump.json).
 func TestGemma4EModel_realE4BAnchorDump(t *testing.T) {
 	testgate.RequireMeasure(t)
 	testgate.RequireHeavy(t)
@@ -396,7 +396,7 @@ func TestGemma4EModel_realE4BAnchorDump(t *testing.T) {
 }
 
 // TestGemma4EModel_realE4BF32Dump is an EXPLORATORY follow-up to TestGemma4EModel_realE4BAnchorDump, not a gate. The anchor read both int4 arms about equally far from HF float32 and much further than from each other, which a shared
-// deviation or plain int4 sensitivity could both produce. This removes quantization: goinfer's CPU forward in float32 (Options.Quant "f32") teacher-forced over the SAME ids, written in the dump's shape so scripts/anchor_e4b_hf.py can
+// deviation or plain int4 sensitivity could both produce. This removes quantization: goinfer's CPU forward in float32 (Options.Quant "f32") teacher-forced over the SAME ids, written in the dump's shape so anchor_e4b_hf.py can
 // compare it with HF float32. If the implementation is right, float32 against float32 is near-identical; if it is not, the gap is the bug.
 // The float32 load needs about 30 GB of host memory. When the fit guard refuses it (decoder.ErrWontFitResident), as it does inside a long-lived
 // gate process whose earlier tests have taken memory, the test skips with the guard's arithmetic; run it alone to get the dump.

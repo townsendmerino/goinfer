@@ -125,7 +125,7 @@ func TestGemma4MoE_forwardParity(t *testing.T) {
 	gemma4MoEForwardParity(t,
 		"../testdata/gemma4_moe_forward_golden.json",
 		"../testdata/gemma4-moe-tiny",
-		"scripts/pin_gemma4_moe_forward.py")
+		"the gemma4_moe_forward pin script (refforward's docs/anchors.md) for the checkpoint, go generate -run refforward ./decoder/ for the golden")
 }
 
 // TestGemma4MoEUnified_forwardParity is the Phase-4 loader gate: the real 26B-A4B
@@ -152,7 +152,7 @@ func TestGemma4DenseTwoGeom_forwardParity(t *testing.T) {
 	gemma4MoEForwardParity(t,
 		"../testdata/gemma4_dense_twogeom_golden.json",
 		"../testdata/gemma4-dense-twogeom-tiny",
-		"scripts/pin_gemma4_dense_twogeom.py")
+		"the gemma4_dense_twogeom pin script (refforward's docs/anchors.md) for the checkpoint, go generate -run refforward ./decoder/ for the golden")
 }
 
 // TestGemma4DenseScaled_forwardParity is the SCALED dense oracle (hidden 1024, 12 layers, 5:1
@@ -164,7 +164,7 @@ func TestGemma4DenseScaled_forwardParity(t *testing.T) {
 	gemma4MoEForwardParity(t,
 		"../testdata/gemma4_dense_scaled_golden.json",
 		"../testdata/gemma4-dense-scaled",
-		"scripts/pin_gemma4_dense_scaled.py")
+		"go generate -run refforward ./decoder/ for the golden; the checkpoint's generator was removed (see git history)")
 }
 
 // TestGemma4MoEKV_forwardParity is the Phase-4 gate for the K=V global layers the

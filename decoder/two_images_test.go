@@ -18,7 +18,7 @@ import (
 )
 
 // S11: two images in one prompt, against the
-// two-image goldens scripts/pin_two_images_tiny.py pinned from HF (transformers 5.15.0). Each layout is graded at the
+// two-image goldens refforward pins from HF (go generate -run refforward ./decoder/). Each layout is graded at the
 // family's existing single-image bar, at the last position and at every position; each planted defect must miss it.
 
 // twoImageLayout is one layout of a two-image golden.
@@ -50,7 +50,7 @@ func loadTwoImageGolden(t *testing.T, golden, ckpt string) twoImageGolden {
 	var g twoImageGolden
 	raw, err := readTwoImageGolden(golden)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden %s: run scripts/pin_two_images_tiny.py", golden)
+		t.Skipf("no golden %s: run go generate -run refforward ./decoder/", golden)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

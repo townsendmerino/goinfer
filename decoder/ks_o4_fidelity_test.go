@@ -190,7 +190,7 @@ func TestKSO4_gptossFidelity(t *testing.T) {
 		verdict = "AMBIGUOUS"
 	}
 	if mode == "pilot" {
-		fmt.Fprintf(&report, "pilot: size N with `python3 scripts/power.py fidelity --from-positions %s` (registered: 10 <= N <= 24 a cell); the pilot grades nothing\n",
+		fmt.Fprintf(&report, "pilot: size N with `go run ./cmd/repotool power fidelity --from-positions %s` (registered: 10 <= N <= 24 a cell); the pilot grades nothing\n",
 			filepath.Join(out, "pilot-positions.jsonl"))
 	} else {
 		fmt.Fprintf(&report, "VERDICT %s %s\n", verdict, strings.Join(v.Reasons, "; "))

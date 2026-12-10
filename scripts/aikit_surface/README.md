@@ -1,8 +1,10 @@
 # aikit linalg surface rewrite
 
 goinfer's side of aikit's linalg surface rework (the notes task `task-aikit-linalg-surface-2026-11`, rows LS2 and LS4).
-The aikit changes wait on aikit's `linalg-surface-2026-11` branch; goinfer's bump is this rewrite, re-run on `main`'s
-head when that branch lands (LS8), not a kept branch.
+**Done:** the rewrite was re-run on `main`'s head and landed with the aikit v1.80.0 bump (LS8). The Python scripts this
+page names (`aikit_surface_rewrite.py`, `kind_string_fix.py`, `ls6_fix.py`, `step4_fix.py`, `ls3_census_fix.py`,
+`ls3_census_code.py`) were removed afterwards as completed one-offs and stay in git history; the `*.rules` files are kept
+as the record of each move. The rest of this page is that record, as it read before the bump.
 
     python3 scripts/aikit_surface/aikit_surface_rewrite.py scripts/aikit_surface/*.rules -- .
 

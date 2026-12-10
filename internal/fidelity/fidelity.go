@@ -16,7 +16,7 @@
 //     WorstCasePrompts gives the prompt count that excludes it.
 //   - Prompt sets are hashed (PromptSetHash), so a reference is never scored against logits for different text.
 //
-// Sizing is scripts/power.py's job (its `fidelity` subcommand uses the same formulas as this package).
+// Sizing is `go run ./cmd/repotool power`'s job (its `fidelity` subcommand uses the same formulas as this package).
 package fidelity
 
 import (

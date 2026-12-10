@@ -412,7 +412,7 @@ func TestKSD8_9BSpeed(t *testing.T) {
 		t.Skip("set GOINFER_KSD8_TIMING=1 (a timed run under the timing lock)")
 	}
 	if os.Getenv("GOINFER_TIMING_LOCK") == "" {
-		t.Fatal("not under the timing lock: run through scripts/timing_lock.py run")
+		t.Fatal("not under the timing lock: run through go run ./cmd/repotool timing-lock run")
 	}
 	m, r := ksd8Load9B(t)
 	defer m.Close()

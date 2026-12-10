@@ -2,7 +2,7 @@
 // binary's own output, its usage text and its answers on stdout, is the binary's, and stays out of here.
 //
 // Contract. With no logger set, a message is its text and a newline on stderr, whatever its level. That text is an interface, not decoration:
-// scripts/bench_peer.py reads a server's fit and decode-path lines from its log, and a test that swaps os.Stderr sees it. Set, which
+// `repotool bench-peer` reads a server's fit and decode-path lines from its log, and a test that swaps os.Stderr sees it. Set, which
 // decoder.SetLogger calls, hands everything to a *slog.Logger instead: the same text as the record's message, at the level the call names,
 // attributed to the call's source line, and nothing on stderr. The Text functions take a string that already holds its own newlines, written
 // as it is by default and trimmed for a logger.

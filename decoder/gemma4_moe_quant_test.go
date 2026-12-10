@@ -27,9 +27,9 @@ import (
 func TestGemma4MoE_quantizedLoad(t *testing.T) {
 	const ckpt = "../testdata/gemma4-moe-tiny"
 	if _, err := os.Stat(ckpt); errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no tiny checkpoint (%s) — run scripts/pin_gemma4_moe_forward.py", ckpt)
+		t.Skipf("no tiny checkpoint (%s) — build it with the gemma4_moe_forward pin script (refforward's docs/anchors.md)", ckpt)
 	}
-	// tiny-checkpoint dims (scripts/pin_gemma4_moe_forward.py defaults: num_experts=4, top-2-of-4,
+	// tiny-checkpoint dims (the gemma4_moe_forward pin script (refforward's docs/anchors.md) defaults: num_experts=4, top-2-of-4,
 	// moe_intermediate_size=64, hidden_size=intermediate_size=256).
 	const nExpert, moeInter, hidden, denseInter = 4, 64, 256, 256
 	prompt := []int{1, 7, 42, 100, 5, 200, 13, 88}

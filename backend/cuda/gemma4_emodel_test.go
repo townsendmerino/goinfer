@@ -27,7 +27,7 @@ func requireEModelFixture(t testing.TB) {
 	t.Helper()
 	for _, f := range []string{"config.json", "model.safetensors"} {
 		if _, err := os.Stat(eModelDir + "/" + f); err != nil {
-			t.Skipf("no complete fixture (%s/%s: %v) — run scripts/pin_gemma4_emodel_tiny.py", eModelDir, f, err)
+			t.Skipf("no complete fixture (%s/%s: %v) — its generator was removed and is in git history", eModelDir, f, err)
 		}
 	}
 }
@@ -38,7 +38,7 @@ func eModelPrompt(t *testing.T) []int {
 	t.Helper()
 	raw, err := os.ReadFile(eModelGolden)
 	if err != nil {
-		t.Skipf("no golden (%v) — run scripts/pin_gemma4_emodel_tiny.py", err)
+		t.Skipf("no golden (%v) — go generate -run refforward ./decoder/", err)
 	}
 	var g struct {
 		PromptIDs       []int `json:"prompt_ids"`

@@ -1,0 +1,66 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:142: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="depth" splitkvForced=false VmHWM=36388.7MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:154: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=2048 unprofiled median 7.46s (274.5 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:160: cold N=2048 unprofiled wall 7.46s (274.5 tok/s, 3.64 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=2048
+[decomp] cold N=2048 profiled: gemv 1.358052034s attn 899.526179ms rec 142.263667ms glue 19.158256ms moeFFN 5.121705822s (sum 7.540705958s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:160: cold N=2048      1.358052034s 899.526179ms 142.263667ms 19.158256ms 5.121705822s 7.540705958s    67.9%  (attn 11.9% rec 1.9%)
+[decomp] cold N=2048 moeFFN parts: route 350.625033ms admit 1.930682044s expert 2.032594387s fold 43.314703ms shared 728.521568ms (sum 5.085737735s of moeFFN 5.121705822s)
+    prefill_decomp_test.go:160: cold N=2048      moeFFN parts: route 350.625033ms admit 1.930682044s expert 2.032594387s fold 43.314703ms shared 728.521568ms (sum 5.085737735s of moeFFN 5.121705822s)
+    prefill_decomp_test.go:160: cold N=2048      ops: launches=129195 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0 folded=0) syncUp=42742(17988.20MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1578(7459.65MiB) peakLive=305.15MiB moeHits=4434 moeMisses=10610 logits=c290088560a161c3 VmHWM=36778.4MiB VmSwap=0.0MiB
+[decomp] cold N=8192 unprofiled median 42.859s (191.1 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:160: cold N=8192 unprofiled wall 42.859s (191.1 tok/s, 5.23 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=8192
+[decomp] cold N=8192 profiled: gemv 5.465233118s attn 16.517050362s rec 572.879351ms glue 77.379388ms moeFFN 20.461720851s (sum 43.09426307s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:160: cold N=8192      5.465233118s 16.517050362s 572.879351ms 77.379388ms 20.461720851s 43.09426307s    47.5%  (attn 38.3% rec 1.3%)
+[decomp] cold N=8192 moeFFN parts: route 1.413101275s admit 7.623939999s expert 8.176022156s fold 173.162403ms shared 2.928949288s (sum 20.315175121s of moeFFN 20.461720851s)
+    prefill_decomp_test.go:160: cold N=8192      moeFFN parts: route 1.413101275s admit 7.623939999s expert 8.176022156s fold 173.162403ms shared 2.928949288s (sum 20.315175121s of moeFFN 20.461720851s)
+    prefill_decomp_test.go:160: cold N=8192      ops: launches=514899 (fastGemm=0 fastAttn=0 exactAttn=80 splitAttnGroups=0 folded=0) syncUp=168280(70706.32MiB) asyncUp=0(0.00MiB) down=321(10.95MiB) alloc=6312(29832.04MiB) peakLive=305.15MiB moeHits=17739 moeMisses=41813 logits=0363b154e3493bc5 VmHWM=36808.6MiB VmSwap=0.0MiB
+[decomp] app 2048@6144 unprofiled median 14.548s (140.8 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:163: app 2048@6144 unprofiled wall 14.548s (140.8 tok/s, 7.10 ms/token)
+=== RUN   TestPrefillDecomp/app_2048@6144
+[decomp] app 2048@6144 profiled: gemv 1.371017172s attn 7.984926894s rec 143.131993ms glue 19.277554ms moeFFN 5.090020695s (sum 14.608374308s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:163: app 2048@6144    1.371017172s 7.984926894s 143.131993ms 19.277554ms 5.090020695s 14.608374308s    34.8%  (attn 54.7% rec 1.0%)
+[decomp] app 2048@6144 moeFFN parts: route 352.630359ms admit 1.883537326s expert 2.041987864s fold 43.258572ms shared 732.048017ms (sum 5.053462138s of moeFFN 5.090020695s)
+    prefill_decomp_test.go:163: app 2048@6144    moeFFN parts: route 352.630359ms admit 1.883537326s expert 2.041987864s fold 43.258572ms shared 732.048017ms (sum 5.053462138s of moeFFN 5.090020695s)
+    prefill_decomp_test.go:163: app 2048@6144    ops: launches=128478 (fastGemm=0 fastAttn=0 exactAttn=20 splitAttnGroups=0 folded=0) syncUp=41686(17505.20MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1578(7457.83MiB) peakLive=305.15MiB moeHits=4444 moeMisses=10361 logits=0363b154e3493bc5 VmHWM=36808.7MiB VmSwap=0.0MiB
+[decomp] cold N=16384 unprofiled median 1m29.325s (183.4 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:160: cold N=16384 unprofiled wall 1m29.325s (183.4 tok/s, 5.45 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=16384
+[decomp] cold N=16384 profiled: gemv 10.92850491s attn 36.707599804s rec 1.145670103s glue 153.95834ms moeFFN 40.848603461s (sum 1m29.784336618s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:160: cold N=16384     10.92850491s 36.707599804s 1.145670103s 153.95834ms 40.848603461s 1m29.784336618s    45.5%  (attn 40.9% rec 1.3%)
+[decomp] cold N=16384 moeFFN parts: route 2.826189747s admit 15.191946781s expert 16.339606555s fold 346.358083ms shared 5.854596843s (sum 40.558698009s of moeFFN 40.848603461s)
+    prefill_decomp_test.go:160: cold N=16384     moeFFN parts: route 2.826189747s admit 15.191946781s expert 16.339606555s fold 346.358083ms shared 5.854596843s (sum 40.558698009s of moeFFN 40.848603461s)
+    prefill_decomp_test.go:160: cold N=16384     ops: launches=1031131 (fastGemm=0 fastAttn=0 exactAttn=110 splitAttnGroups=740 folded=740) syncUp=335484(140921.20MiB) asyncUp=0(0.00MiB) down=641(20.95MiB) alloc=12634(59977.97MiB) peakLive=369.16MiB moeHits=35454 moeMisses=83372 logits=fffac7b05f4e5a9d VmHWM=36808.9MiB VmSwap=0.0MiB
+[decomp] app 2048@14336 unprofiled median 8.7s (235.4 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:163: app 2048@14336 unprofiled wall 8.7s (235.4 tok/s, 4.25 ms/token)
+=== RUN   TestPrefillDecomp/app_2048@14336
+[decomp] app 2048@14336 profiled: gemv 1.364543877s attn 2.119063116s rec 143.100397ms glue 19.181288ms moeFFN 5.113465328s (sum 8.759354006s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:163: app 2048@14336   1.364543877s 2.119063116s 143.100397ms 19.181288ms 5.113465328s 8.759354006s    58.4%  (attn 24.2% rec 1.6%)
+[decomp] app 2048@14336 moeFFN parts: route 353.639279ms admit 1.90504385s expert 2.042857815s fold 43.303913ms shared 732.642426ms (sum 5.077487283s of moeFFN 5.113465328s)
+    prefill_decomp_test.go:163: app 2048@14336   moeFFN parts: route 353.639279ms admit 1.90504385s expert 2.042857815s fold 43.303913ms shared 732.642426ms (sum 5.077487283s of moeFFN 5.113465328s)
+    prefill_decomp_test.go:163: app 2048@14336   ops: launches=129598 (fastGemm=0 fastAttn=0 exactAttn=0 splitAttnGroups=320 folded=320) syncUp=41998(17636.83MiB) asyncUp=0(0.00MiB) down=81(3.45MiB) alloc=1582(7583.99MiB) peakLive=369.16MiB moeHits=4426 moeMisses=10439 logits=fffac7b05f4e5a9d VmHWM=36812.9MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (1110.45s)
+    --- PASS: TestPrefillDecomp/cold_N=2048 (7.50s)
+    --- PASS: TestPrefillDecomp/cold_N=8192 (42.94s)
+    --- PASS: TestPrefillDecomp/app_2048@6144 (42.88s)
+    --- PASS: TestPrefillDecomp/cold_N=16384 (89.42s)
+    --- PASS: TestPrefillDecomp/app_2048@14336 (89.36s)
+PASS
+ledger: 5 device(s) released in this run
+rc=0

@@ -25,7 +25,7 @@ import (
 func TestGemma4DenseScaled_metalParity(t *testing.T) {
 	const dir = "../../testdata/gemma4-dense-scaled"
 	if _, err := os.Stat(dir); err != nil {
-		t.Skipf("no fixture (%s) — scp from the box / run scripts/pin_gemma4_dense_scaled.py", dir)
+		t.Skipf("no fixture (%s) — scp from the box; its generator was removed and is in git history", dir)
 	}
 	t.Setenv("GOINFER_GEMMA4_RESIDENT", "1")
 	mg, err := decoder.Load(dir, decoder.Options{Quant: "int4"})

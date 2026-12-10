@@ -19,7 +19,7 @@ import (
 // TestGemma4E2BAudioTower is G-S5a:
 // Gemma 4 E2B's audio tower and embed_audio, from E2B's own checkpoint (GOINFER_GEMMA4_E2B, default
 // ~/models/gemma-4-E2B-unq), through aikit's audio package, against transformers' reference
-// (scripts/pin_gemma4_e2b_audio.py; its artifacts in GOINFER_E2B_AUDIO_ARTIFACTS, default
+// (the removed scripts/pin_gemma4_e2b_audio.py, in git history; its artifacts in GOINFER_E2B_AUDIO_ARTIFACTS, default
 // ~/goinfer-logs/gemma4-e2b-audio) on the three committed clips. Fed HF's log-mel, every stage (the subsampler, each
 // block, the tower, the embedder) must be at soft-token cosine >= 0.9999; the first stage under it is named, and a worst
 // stage in 0.999-0.9999 is ambiguous (parked). Also recorded, not graded by G-S5a: aikit's own log-mel against HF's, the
@@ -44,7 +44,7 @@ func TestGemma4E2BAudioTower(t *testing.T) {
 	}
 	raw, err := os.ReadFile(filepath.Join(art, "golden.json"))
 	if err != nil {
-		t.Skipf("no reference: %v (run scripts/pin_gemma4_e2b_audio.py)", err)
+		t.Skipf("no reference: %v (its generator was removed; see git history)", err)
 	}
 	var g struct {
 		Clips []struct {

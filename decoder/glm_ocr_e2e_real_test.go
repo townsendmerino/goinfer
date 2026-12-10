@@ -29,7 +29,7 @@ import (
 // GLM-OCR end to end on the REAL checkpoint. Goinfer at f32 (Options{}, no
 // Quant) reads three PROCEDURALLY RENDERED documents (scripts/gen_glm_ocr_doc_images.py: an invoice, a ruled table, a page
 // with an equation; not real scans) through its OWN preprocessing, tower and decoder (GenerateQwenVL, the entry point serve
-// uses), and must produce the SAME 64 greedy tokens as transformers 5.12.0 f32 CPU eager (scripts/pin_glm_ocr_e2e.py,
+// uses), and must produce the SAME 64 greedy tokens as transformers 5.12.0 f32 CPU eager (scripts/pin_glm_ocr_e2e.py, removed (git history),
 // golden_<name>.json.gz). The input ids fed in are HF's; that serve's own prompt construction reproduces them is the
 // serveapp gate (internal/serveapp/glm_ocr_vision_real_test.go).
 //
@@ -157,7 +157,7 @@ func glmOcrReadGolden(t *testing.T, name string) (*glmOcrGolden, []byte) {
 	var g glmOcrGolden
 	raw, err := readGolden(filepath.Join(glmOcrE2EDocs, "golden_"+name+".json.gz")) // gunzips on a .gz suffix (CLAUDE.md)
 	if err != nil {
-		t.Fatalf("golden for %s: %v (scripts/pin_glm_ocr_e2e.py writes it)", name, err)
+		t.Fatalf("golden for %s: %v (its generator was removed; see git history)", name, err)
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
@@ -348,7 +348,7 @@ func TestGlmOcrE2E_f32(t *testing.T) {
 	}
 }
 
-// TestGlmOcrE2E_f32_hfPixels is the same gate with HF's OWN pixel_values (dumped by pin_glm_ocr_e2e.py) fed to goinfer's
+// TestGlmOcrE2E_f32_hfPixels is the same gate with HF's OWN pixel_values (dumped by the golden's generator) fed to goinfer's
 // tower: a divergence in TestGlmOcrE2E_f32 that vanishes here came from preprocessing (PIL-style bicubic vs torchvision's);
 // one that stays here is the model path.
 func TestGlmOcrE2E_f32_hfPixels(t *testing.T) {

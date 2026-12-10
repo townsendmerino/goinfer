@@ -16,12 +16,12 @@ import (
 // sliding layers), validated against the committed golden pinned from the HF
 // source for Mellum2's rope params. Independent of the 12B checkpoint.
 //
-// Regenerate: .venv/bin/python scripts/pin_mellum_rope.py
+// Its generator, scripts/pin_mellum_rope.py, was removed (git history).
 func TestYarn_matchesHF(t *testing.T) {
 	path := testpath.Testdata(t, "mellum_rope_golden.json")
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no golden at %s — regenerate with scripts/pin_mellum_rope.py", path)
+		t.Skipf("no golden at %s (its generator was removed; see git history)", path)
 	}
 	if err != nil {
 		t.Fatalf("read golden: %v", err)

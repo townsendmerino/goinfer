@@ -26,7 +26,7 @@ func loadTiny(t *testing.T) (*Model, tinyGolden) {
 	t.Helper()
 	raw, err := os.ReadFile(tinyDir + "/golden.json")
 	if err != nil {
-		t.Fatalf("the committed tiny fixture is missing (scripts/pin_embeddinggemma2_tiny.py writes it): %v", err)
+		t.Fatalf("the committed tiny fixture is missing (restore it from git): %v", err)
 	}
 	var g tinyGolden
 	if err := json.Unmarshal(raw, &g); err != nil {
@@ -122,7 +122,7 @@ func TestTiny_parity(t *testing.T) {
 			}
 		}
 		if len(c.F64) != len(emb) {
-			t.Fatalf("case %d: golden has no float64 reference (re-pin with scripts/pin_embeddinggemma2_tiny.py)", ci)
+			t.Fatalf("case %d: golden has no float64 reference (its generator was removed; see git history)", ci)
 		}
 		if gErr > 1.5*rErr+1e-7 {
 			t.Errorf("case %d: embedding is %.3e from the float64 reference, over 1.5x the float32 reference's own %.3e plus 1e-7", ci, gErr, rErr)

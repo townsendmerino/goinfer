@@ -1,0 +1,53 @@
+=== RUN   TestPrefillDecomp
+decoder: qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw is not in memory: reading its 20.0 GB once before the load
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:135: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36883.2MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:147: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+=== RUN   TestPrefillDecomp/peak_off=true
+=== RUN   TestPrefillDecomp/peak_off=false
+[pairs] depth pair 1 off=true: 7.459 s (load 1.79)
+[pairs] depth pair 1 off=false: 6.669 s (load 1.73)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:153: pair  1: off 7.459 s on 6.669 s ratio 1.118
+[pairs] depth pair 2 off=false: 6.672 s (load 2.02)
+[pairs] depth pair 2 off=true: 7.462 s (load 1.93)
+    prefill_decomp_test.go:153: pair  2: off 7.462 s on 6.672 s ratio 1.119
+[pairs] depth pair 3 off=true: 7.459 s (load 1.86)
+[pairs] depth pair 3 off=false: 6.672 s (load 1.95)
+    prefill_decomp_test.go:153: pair  3: off 7.459 s on 6.672 s ratio 1.118
+[pairs] depth pair 4 off=false: 6.667 s (load 2.43)
+[pairs] depth pair 4 off=true: 7.451 s (load 2.58)
+    prefill_decomp_test.go:153: pair  4: off 7.451 s on 6.667 s ratio 1.118
+[pairs] depth pair 5 off=true: 7.468 s (load 2.45)
+[pairs] depth pair 5 off=false: 6.701 s (load 2.63)
+    prefill_decomp_test.go:153: pair  5: off 7.468 s on 6.701 s ratio 1.115
+[pairs] depth pair 6 off=false: 6.675 s (load 2.50)
+[pairs] depth pair 6 off=true: 7.458 s (load 2.70)
+    prefill_decomp_test.go:153: pair  6: off 7.458 s on 6.675 s ratio 1.117
+[pairs] depth pair 7 off=true: 7.458 s (load 2.52)
+[pairs] depth pair 7 off=false: 6.697 s (load 2.72)
+    prefill_decomp_test.go:153: pair  7: off 7.458 s on 6.697 s ratio 1.114
+[pairs] depth pair 8 off=false: 6.695 s (load 2.77)
+[pairs] depth pair 8 off=true: 7.492 s (load 2.87)
+    prefill_decomp_test.go:153: pair  8: off 7.492 s on 6.695 s ratio 1.119
+[pairs] depth pair 9 off=true: 7.486 s (load 3.12)
+[pairs] depth pair 9 off=false: 6.695 s (load 2.80)
+    prefill_decomp_test.go:153: pair  9: off 7.486 s on 6.695 s ratio 1.118
+[pairs] depth pair 10 off=false: 6.689 s (load 2.65)
+[pairs] depth pair 10 off=true: 7.480 s (load 2.40)
+    prefill_decomp_test.go:153: pair 10: off 7.480 s on 6.689 s ratio 1.118
+    prefill_decomp_test.go:153: pairs depth, cold N=2048: on faster in 10 of 10, median off/on 1.118 (min 1.114 max 1.119); logits 19a448a385cf36a5 in every cell; peak live scratch off 305.15 MiB on 369.20 MiB
+    prefill_decomp_test.go:153: pairs depth: peak live scratch is higher with the lever on (387130080 bytes against 319969000); -decomp.peakok says the owner accepted it
+--- PASS: TestPrefillDecomp (201.17s)
+    --- PASS: TestPrefillDecomp/peak_off=true (7.46s)
+    --- PASS: TestPrefillDecomp/peak_off=false (6.68s)
+PASS
+ledger: 5 device(s) released in this run

@@ -31,7 +31,7 @@ import (
 //   - "on": the resident DeepStack prefill, teacher-forced along the teacher path;
 //   - "onx_<name>" (GOINFER_S896G_PLANTED=late,notadded,textrows): ON with one of the planted DeepStack defects, the red controls the gate must see.
 //
-// The teacher path is run 1's OFF greedy continuation; run 2 reads it from GOINFER_S896G_TEACHER_DIR so every arm of a unit is forced along the same tokens. Nothing is graded here (scripts/s896_gate_grade.py).
+// The teacher path is run 1's OFF greedy continuation; run 2 reads it from GOINFER_S896G_TEACHER_DIR so every arm of a unit is forced along the same tokens. Nothing is graded here (its grader, scripts/s896_gate_grade.py, was removed; git history).
 // Env: GOINFER_S896G_DIR (output), GOINFER_S896G_PROMPTS (prompts per image, default all 16), GOINFER_S896G_KNOBS (NAME=VALUE,...), GOINFER_S896G_TEACHER_DIR, GOINFER_S896G_PLANTED (a comma list, below).
 func TestS896_gateDump(t *testing.T) {
 	if os.Getenv("GOINFER_HEAVY_TESTS") != "1" {
