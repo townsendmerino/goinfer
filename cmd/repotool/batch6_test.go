@@ -446,3 +446,46 @@ func TestTaskDocs_layouts(t *testing.T) {
 		}
 	})
 }
+
+// TestTaskDocs_checkDanglingPrefix covers the dangling-path scan in both layouts: without a notes checkout the
+// task-doc path is docs/tasks/ with no legacy prefix, and in the notes layout a path is found with or without the
+// legacy docs/ prefix.
+func TestTaskDocs_checkDanglingPrefix(t *testing.T) {
+	t.Run("noNotesCheckout", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "goinfer")
+		tdInitGit(t, root)
+		writeTestFile(t, root, "docs/completed/task-cuda-cgofree-spike.md", "# Spike\n\n"+tdTestHeader+"\n")
+		writeTestFile(t, root, "docs/tasks/task-alpha.md", tdTestLedgerDoc)
+		writeTestFile(t, root, "docs/guide.md", "see docs/tasks/task-alpha.md and docs/tasks/task-gone.md\n")
+		tdCommitAll(t, root, "init")
+		_, out, errOut := tdRun(root, "--main", "HEAD", "check")
+		parts := strings.SplitN(out, "no longer exists:", 2)
+		if len(parts) != 2 {
+			t.Fatalf("no dangling section; out=%s err=%s", out, errOut)
+		}
+		if !strings.Contains(parts[1], "docs/tasks/task-gone.md") || strings.Contains(parts[1], "task-alpha.md") {
+			t.Fatalf("dangling section wrong:\n%s", parts[1])
+		}
+	})
+
+	t.Run("notesBarePath", func(t *testing.T) {
+		base, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		repo, notes := filepath.Join(base, "goinfer"), filepath.Join(base, "goinfer-notes")
+		tdInitGit(t, repo)
+		tdInitGit(t, notes)
+		writeTestFile(t, notes, "tasks/task-alpha.md", tdTestLedgerDoc)
+		writeTestFile(t, notes, "completed/task-cuda-cgofree-spike.md", "# Spike\n\n"+tdTestHeader+"\n")
+		writeTestFile(t, notes, "tasks/task-beta.md", "# Beta\n\nsee tasks/task-alpha.md and tasks/task-bare-gone.md\n")
+		tdCommitAll(t, notes, "init")
+		writeTestFile(t, repo, "README.md", "x\n")
+		tdCommitAll(t, repo, "init")
+		_, out, _ := tdRun(repo, "--main", "HEAD", "check")
+		after := strings.SplitN(out, "no longer exists:", 2)[1]
+		if !strings.Contains(after, "tasks/task-bare-gone.md") || strings.Contains(after, "task-alpha.md") {
+			t.Fatalf("dangling section wrong:\n%s", after)
+		}
+	})
+}
