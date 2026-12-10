@@ -51,7 +51,7 @@ func (m *Model) resHost() *residency.Host {
 		KV:                &m.kv,
 		KVNS:              &m.kvNS,
 		KVSnaps:           &m.kvSnaps,
-		CkptPrompt:        &m.resCkptPrompt,
+		Ckpt:              &m.resCkpt,
 		DrafterSynced:     &m.resDrafterSynced,
 		Arch:              arch,
 		BackendName:       beName,

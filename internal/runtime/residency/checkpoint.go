@@ -32,13 +32,31 @@ func (h *Host) RecurrentCheckpointer() resident.KVSubsystem {
 	return kv
 }
 
+// SavedCheckpoint is the recurrent checkpoint the running generation saved: the prompt whose end (or a cut inside it) the
+// resident's copy holds, and the logits of that prompt's last row when the save was taken at its end (CheckpointSave). The
+// commit records both on the generation's sequence (kvmgr.Slots.SetCheckpoint).
+type SavedCheckpoint struct {
+	Prompt []int
+	Seed   []float32
+}
+
 // CheckpointRestore makes the live recurrent state the checkpoint's when the acquire scored a restart from it: a recurrent
 // reuse shorter than the slot's sequence. It falls back to a cold prefill (reuse 0) when the suffix is shorter than the resident's
 // final-pass minimum, where the suffix would run other kernels than a cold prefill runs over those rows, and when the restore fails.
+// An exact repeat of the checkpoint's prompt (reuse == len(prompt)) has no suffix: it restores when the checkpoint keeps the logits
+// of the prompt's last row, and acq.CkptSeed carries them to decode.
 func (h *Host) CheckpointRestore(prompt []int, acq *KVAcquired) {
 	rc := h.RecurrentCheckpointer()
+	var seed []float32
+	if a := h.KVSlots(); acq.Reuse == len(prompt) {
+		if sq := a.Seq(a.Bound()); sq != nil {
+			if c, _ := sq.Checkpoint(); c == len(prompt) {
+				seed = sq.CheckpointSeed()
+			}
+		}
+	}
 	nextReuse, restore, declined := kvmgr.DecideRecurrentCheckpoint(
-		acq.Reuse, acq.SlotLen, len(prompt), h.PrefillTailMin, h.hasRecurrentState(), rc != nil,
+		acq.Reuse, acq.SlotLen, len(prompt), h.PrefillTailMin, h.hasRecurrentState(), rc != nil, seed != nil,
 	)
 	if declined != "" {
 		acq.Reuse, acq.CkptDeclined = nextReuse, declined
@@ -53,14 +71,19 @@ func (h *Host) CheckpointRestore(prompt []int, acq *KVAcquired) {
 		return
 	}
 	acq.CkptRestored, acq.CkptDur = acq.Reuse, time.Since(t0)
+	if acq.Reuse == len(prompt) {
+		acq.CkptSeed = seed
+	}
 }
 
 // CheckpointSave saves the live recurrent state as the checkpoint for prompt, which the generation has just prefilled, and
-// returns how long the copy took. A model or resident without one, or a failed copy, records nothing: the next request cannot
-// restore from it. A read-only request under sc saves nothing either. The slot's checkpoint survives its commit only through
-// AcquireIn, which records it for the commit (KeepCheckpoint): a path that skips that acquire keeps none.
-func (h *Host) CheckpointSave(prompt []int, sc KVScope) (time.Duration, bool) {
-	(*h.CkptPrompt) = nil
+// returns how long the copy took. seed is the logits of prompt's last row, kept beside the copy so an exact repeat of prompt
+// restores with nothing to prefill; nil keeps none (a save at a cut, whose last row's logits were not computed). A model or
+// resident without a checkpoint, or a failed copy, records nothing: the next request cannot restore from it. A read-only request
+// under sc saves nothing either. The slot's checkpoint survives its commit only through AcquireIn, which records it for the
+// commit (KeepCheckpoint): a path that skips that acquire keeps none.
+func (h *Host) CheckpointSave(prompt []int, sc KVScope, seed []float32) (time.Duration, bool) {
+	*h.Ckpt = SavedCheckpoint{}
 	rc := h.RecurrentCheckpointer()
 	if rc == nil || sc.ReadOnly {
 		return 0, false
@@ -70,6 +93,6 @@ func (h *Host) CheckpointSave(prompt []int, sc KVScope) (time.Duration, bool) {
 		fmt.Fprintf(h.stderr(), "recurrent checkpoint: save at row %d failed: %v\n", len(prompt), err)
 		return 0, false
 	}
-	(*h.CkptPrompt) = slices.Clone(prompt)
+	*h.Ckpt = SavedCheckpoint{Prompt: slices.Clone(prompt), Seed: slices.Clone(seed)}
 	return time.Since(t0), true
 }
