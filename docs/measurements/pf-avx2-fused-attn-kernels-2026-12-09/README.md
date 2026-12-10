@@ -7,8 +7,9 @@
 A follow-up to [PF8c](../pf8c-prefill-attn-units-2026-12-09/README.md), which left amd64 with no assembly for the fused
 tile's matmul epilogue and softmax passes. aikit's branch `pf-fused-avx2` (`34de1b9`, from aikit `653f3bc`) adds them:
 `dotFMA3x4Fold`, `fusedScaleMaxAVX2` and `fusedSubAVX2`. Whether those kernels ship is aikit's decision, by the rule in
-follow-up 16 of its `docs/internal/cpu-acceleration.md`, written there before this run. This record holds that rule's
-timed window, and the question that is goinfer's: what moving the aikit pin does to the time to first token.
+follow-up 16 of its CPU-acceleration record (under the internal docs of the aikit repository), written there before this
+run. This record holds that rule's timed window, and the question that is goinfer's: what moving the aikit pin does to
+the time to first token.
 
 ## Rule, written before the run
 
