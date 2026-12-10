@@ -1,0 +1,25 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+cuda: prefill width 2048 rows (529 MiB of scratch; 809 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    prefill_decomp_test.go:142: model=~/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 2048 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=2048 fastFloor=512 cacheExperts=true cacheSlots=64 off="" splitkvForced=false VmHWM=36384.8MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:154: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[decomp] cold N=4096 unprofiled median 11.947s (342.8 tok/s); 1 profiled run(s) next
+    prefill_decomp_test.go:160: cold N=4096 unprofiled wall 11.947s (342.8 tok/s, 2.92 ms/token)
+=== RUN   TestPrefillDecomp/cold_N=4096
+[decomp] cold N=4096 profiled: gemv 3.130279846s attn 435.380007ms rec 281.424756ms glue 37.33102ms moeFFN 8.179494692s (sum 12.063910321s)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:160: cold N=4096      3.130279846s 435.380007ms 281.424756ms 37.33102ms 8.179494692s 12.063910321s    67.8%  (attn 3.6% rec 2.3%)
+[decomp] cold N=4096 moeFFN parts: route 675.266614ms admit 2.101682079s expert 3.83097931s fold 84.586774ms shared 1.431710797s (sum 8.124225574s of moeFFN 8.179494692s)
+    prefill_decomp_test.go:160: cold N=4096      moeFFN parts: route 675.266614ms admit 2.101682079s expert 3.83097931s fold 84.586774ms shared 1.431710797s (sum 8.124225574s of moeFFN 8.179494692s)
+    prefill_decomp_test.go:160: cold N=4096      ops: launches=215307 (fastGemm=0 fastAttn=0 exactAttn=0 splitAttnGroups=120 folded=120) syncUp=45226(19057.14MiB) asyncUp=0(0.00MiB) down=81(5.95MiB) alloc=1582(15044.22MiB) peakLive=674.32MiB moeHits=5097 moeMisses=11231 logits=542e4f5bd2f582b0 VmHWM=36559.1MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (66.02s)
+    --- PASS: TestPrefillDecomp/cold_N=4096 (11.98s)
+PASS
+ledger: 5 device(s) released in this run
+rc=0
