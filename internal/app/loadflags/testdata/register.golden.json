@@ -91,6 +91,12 @@
       "Type": "*flag.intValue"
     },
     {
+      "Name": "moe-cpu-misses",
+      "Usage": "with -moe-cache-experts on CUDA: compute the experts that miss the expert cache on the host CPU while their copies into the cache run behind, instead of waiting for the copies. Faster decode where that wait dominates, at the cost of CPU cores. Tokens can differ from the card's own, and from one run to the next at temperature 0: the CPU rounds its sums differently, and which side computes an expert depends on what the cache already holds (docs/measurements/moe-cpu-misses-2026-12/). int4 SiLU experts only; a load it cannot serve says so and runs without it.",
+      "DefValue": "false",
+      "Type": "*flag.boolValue"
+    },
+    {
       "Name": "moe-experts-unpinned",
       "Usage": "with -moe-cache-experts on CUDA: upload the expert slots from pageable pages of a packed-experts file written beside the model (unlinked while mapped; not on tmpfs) instead of a pinned host copy. Saves that copy's host memory (about 12 GiB on Gemma 4 26B) and is slower by design: measured 0.82x decode at short context and 0.75x at long on the 26B (docs/measurements/mem10-2026-11/). The fit guard names it when the pinned copy is what does not fit. An Inkling 2 model loaded from its .giw sidecar uploads from the sidecar's own mapping instead and writes no file: about 0.94x the packed file's decode, with half its file-backed memory and a load of seconds.",
       "DefValue": "false",
@@ -235,6 +241,12 @@
       "Usage": "per-layer expert slots to keep resident for a paged MoE model (CUDA: --moe-cache-experts; Metal: the GOINFER_METAL_MOE_SLOTS env var's replacement). On CUDA this is an UPPER BOUND: the runtime measures free VRAM and lowers it if the request does not fit, logging what it chose (\"C′ cache: … capping to N\"). On Metal an EXPLICIT value here is NOT auto-lowered — the request is used as given, and a model that does not fit at that count declines to the CPU path instead (the load-time memory guard, metal/backend.go). 0 keeps the built-in default: CUDA asks for all and auto-caps; Metal auto-sizes from free RAM, up to 64 a layer, when it pages (--moe-cache-experts, or by default when the experts do not fit resident), else every expert stays resident, unpaged. More slots ⇒ higher LRU hit rate ⇒ fewer per-token transfers, at more memory cost",
       "DefValue": "0",
       "Type": "*flag.intValue"
+    },
+    {
+      "Name": "moe-cpu-misses",
+      "Usage": "with -moe-cache-experts on CUDA: compute the experts that miss the expert cache on the host CPU while their copies into the cache run behind, instead of waiting for the copies. Faster decode where that wait dominates, at the cost of CPU cores. Tokens can differ from the card's own, and from one run to the next at temperature 0: the CPU rounds its sums differently, and which side computes an expert depends on what the cache already holds (docs/measurements/moe-cpu-misses-2026-12/). int4 SiLU experts only; a load it cannot serve says so and runs without it.",
+      "DefValue": "false",
+      "Type": "*flag.boolValue"
     },
     {
       "Name": "moe-experts-unpinned",

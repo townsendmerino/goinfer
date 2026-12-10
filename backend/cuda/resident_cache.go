@@ -223,6 +223,11 @@ func (r *cudaResident) recordRouted() error {
 			return e
 		}
 	}
+	if r.cpu.on {
+		if e := r.recordCPUInputs(); e != nil {
+			return e
+		}
+	}
 	return r.stream.Record(r.evRoute)
 }
 
@@ -382,6 +387,9 @@ type dbgState struct {
 	// expert ids (r.hostIdx[:topK]): a measurement hook for how many DISTINCT experts a whole M-row chunk touches per
 	// layer. A field for the same reason dbgProbe is.
 	routeRecord func(layer int, ids []uint32)
+	// expertRecord, when non-nil, is called in moeMLPPost when a routed rank's expert has been issued on the card (r.moeQ
+	// then holds its quantized intermediate once r.stream drains) or finished on the CPU (r.cpu.workers[rank].act).
+	expertRecord func(layer, rank int)
 }
 
 // expertStream is cudaResident's C′ expert streaming: the per-layer device slots the routed experts are copied into, the
@@ -430,6 +438,7 @@ type expertStream struct {
 	// are appended here and issued together later, so a "weight upload took Xµs" figure would name something that no
 	// longer happens.
 	expBatch []gpu.HostCopy
+	cpu      cpuMisses // the CPU computing a layer's missed experts (moe_cpumiss.go); off by default
 	// pendingAdmits are the slot claims loadRoutedExperts made before its DMA, rolled back if the upload fails so the
 	// cache cannot assert residency for bytes never copied.
 	pendingAdmits []pendingAdmit
@@ -663,6 +672,14 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 	if r.routeRecord != nil {
 		r.routeRecord(L.idx, r.hostIdx[:r.topK])
 	}
+	cpu := r.cpu.on && r.overlap
+	if cpu {
+		r.cpu.wg.Wait() // a failed visit's workers still read r.cpu.q
+		r.cpu.started = 0
+		clear(r.cpu.mask)
+	} else if e := r.drainCPUCopies(); e != nil {
+		return e
+	}
 	c := L.expCache
 	c.RecordStageDemand(r.hostIdx[:r.topK])
 	r.expBatch = r.expBatch[:0] // reused across layers; the slice keeps its capacity
@@ -683,7 +700,15 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 				r.profHost += time.Since(t0)
 				td = time.Now()
 			}
-			if r.overlap {
+			if cpu {
+				// The CPU computes this rank; the copies only warm the cache.
+				r.startCPUExpert(L, j, int(e))
+				if err := r.queueCPUCopies(L, int(e), slot); err != nil {
+					r.cpu.wg.Wait()
+					r.rollbackAdmits(c)
+					return err
+				}
+			} else if r.overlap {
 				// Both copies on dmaQ, then the event this rank's launches will wait on. A later rank
 				// routed to the same expert is ordered behind this rank's wait by the stream itself.
 				k := len(r.pendingAdmits) - 1
@@ -707,7 +732,20 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 				r.profDMA += time.Since(td) // overlap: enqueue time, not transfer time
 				t0 = time.Now()
 			}
+		} else if cpu {
+			if err := r.waitSlot(L.idx, slot); err != nil {
+				r.cpu.wg.Wait()
+				r.rollbackAdmits(c)
+				return err
+			}
 		}
+	}
+	if cpu { // the card's launches name each slot through r.cpu.ident, so no slot table is sent
+		if r.cacheProf {
+			r.profHost += time.Since(t0)
+			r.profCalls++
+		}
+		return nil
 	}
 	if r.overlap {
 		// The slot-id table rides r.stream, ordered before segC by the stream; its pinned source is
@@ -778,6 +816,9 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 		if len(moeLayers) == 0 {
 			return fmt.Errorf("cuda: no routed layer holds an expert cache")
 		}
+		if err := r.drainCPUCopies(); err != nil { // before the slot stacks are freed
+			return err
+		}
 		nGeom, strides := r.slotLayerGeom(moeLayers)
 		nL := int64(nGeom)
 		free, _, e := r.dev.Context().MemInfo()
@@ -816,6 +857,9 @@ func (r *cudaResident) ResizeExpertCache(reserve int64) (slots int, err error) {
 			c := moecache.NewSlotCache(r.nE, fit)
 			c.CopyStatsFrom(old)
 			r.layers[i].expCache = c
+		}
+		if r.cpu.ident != (Buffer{}) {
+			return r.initCPUSlots()
 		}
 		return nil
 	})

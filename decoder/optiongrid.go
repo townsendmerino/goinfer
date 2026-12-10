@@ -221,6 +221,16 @@ var ogGrid = map[string]map[ogPath]ogCell{
 	),
 	// The CUDA expert cache's slots uploaded from pageable pages (docs/measurements/mem10-2026-11/README.md, "MEM10 opt-in: `--moe-experts-unpinned`"): the same bytes, so
 	// every resident path is bit-identical to the pinned load on the paths it touches.
+	// The CUDA expert cache's misses computed on the host CPU (docs/measurements/moe-cpu-misses-2026-12/README.md): a decode option.
+	"MoECPUMisses": ogMerge(
+		ogCPUNA("a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogTestedBy("TestMoECPUMisses_tinyMatchesTheCard"),
+			pathResidentPrefill:  ogNACell("a batched prefill takes the expert-major path, on the card; the per-row loop it replaces runs decode's own steps"),
+			pathSpecVerify:       ogNACell("verify rows take the batched pass, on the card; a recurrent family's verify loops over decode steps, which are the decode cell"),
+			pathSessionLifecycle: ogNACell("a session's prefix, KV and snapshot hold no expert bytes; copies in flight are drained before the slots are freed"),
+		},
+	),
 	"MoEExpertsUnpinned": ogMerge(
 		ogCPUNA("a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights"),
 		map[ogPath]ogCell{

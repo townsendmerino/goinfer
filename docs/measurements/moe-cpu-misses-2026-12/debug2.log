@@ -1,0 +1,65 @@
+=== RUN   TestZZCPUMissDebug
+[mx] loading ~/models/qwen3.6-35b-a3b-int4.giw (loadavg 1.12 1.41 1.84, MemAvailable 61400468 kB, VRAM free 7393 MiB)
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[mx] loaded in 14.494s: 56 expert slots per layer, overlap true, 40 layers, top-8 of 256 (loadavg 1.65 1.50 1.87, MemAvailable 43028568 kB, VRAM free 501 MiB)
+[zz] card vs card with 1-ulp input noise: median 0.0737 max 0.133 first over 1e-4 at 0; positions 0-3: 0.0668 0.0737 0.0659 0.0679
+[zz] card prefill vs card decode at  1 tokens in: relative L2 0
+[zz] card prefill vs card decode at  8 tokens in: relative L2 0
+[zz] card prefill vs card decode at 16 tokens in: relative L2 0
+[zz] card prefill vs card decode at 32 tokens in: relative L2 0
+[zz] card prefill vs card decode at 48 tokens in: relative L2 0
+[zz] card vs cpu: median 0.0727 max 0.135 first over 1e-4 at 2; positions 0-3: 8.15e-08 8.48e-08 0.0505 0.0656
+[zz] cpu=false: 0 experts on the CPU, 40 layer snapshots
+[zz] cpu=true: 320 experts on the CPU, 40 layer snapshots
+[zz] layer  0: residual relative L2 7.04e-08, same experts
+[zz] layer  1: residual relative L2 8.95e-08, same experts
+[zz] layer  2: residual relative L2 9.67e-08, same experts
+[zz] layer  3: residual relative L2 1.35e-07, same experts
+[zz] layer  4: residual relative L2 2.83e-07, same experts
+[zz] layer  5: residual relative L2 2.98e-07, same experts
+[zz] layer  6: residual relative L2 2.98e-07, same experts
+[zz] layer  7: residual relative L2 3.04e-07, same experts
+[zz] layer  8: residual relative L2 3.14e-07, same experts
+[zz] layer  9: residual relative L2 3.35e-07, same experts
+[zz] layer 10: residual relative L2 4.08e-07, same experts
+[zz] layer 11: residual relative L2 4.88e-07, same experts
+[zz] layer 12: residual relative L2 7.38e-07, same experts
+[zz] layer 13: residual relative L2 7.33e-07, same experts
+[zz] layer 14: residual relative L2 6.8e-07, same experts
+[zz] layer 15: residual relative L2 6.33e-07, same experts
+[zz] layer 16: residual relative L2 6.05e-07, same experts
+[zz] layer 17: residual relative L2 6.09e-07, same experts
+[zz] layer 18: residual relative L2 6.05e-07, same experts
+[zz] layer 19: residual relative L2 0.00652, same experts
+[zz] layer 20: residual relative L2 0.0154, same experts
+[zz] layer 21: residual relative L2 0.0219, same experts
+[zz] layer 22: residual relative L2 0.0262, same experts
+[zz] layer 23: residual relative L2 0.0346, same experts
+[zz] layer 24: residual relative L2 0.039, same experts
+[zz] layer 25: residual relative L2 0.0379, same experts
+[zz] layer 26: residual relative L2 0.0427, DIFFERENT experts: card [51 52 88 106 137 159 167 189] cpu [51 52 88 103 106 137 159 167]
+[zz] layer 27: residual relative L2 0.0474, same experts
+[zz] layer 28: residual relative L2 0.0474, same experts
+[zz] layer 29: residual relative L2 0.0601, DIFFERENT experts: card [20 35 104 166 201 230 242 248] cpu [20 104 124 166 201 230 242 248]
+[zz] layer 30: residual relative L2 0.0529, same experts
+[zz] layer 31: residual relative L2 0.0581, same experts
+[zz] layer 32: residual relative L2 0.0541, same experts
+[zz] layer 33: residual relative L2 0.0588, same experts
+[zz] layer 34: residual relative L2 0.0588, DIFFERENT experts: card [9 21 45 51 63 86 186 205] cpu [9 21 45 63 85 86 186 205]
+[zz] layer 35: residual relative L2 0.0701, same experts
+[zz] layer 36: residual relative L2 0.0735, DIFFERENT experts: card [14 45 55 67 73 83 98 148] cpu [14 23 45 55 67 83 98 148]
+[zz] layer 37: residual relative L2 0.0702, same experts
+[zz] layer 38: residual relative L2 0.0602, same experts
+[zz] layer 39: residual relative L2 0.0699, DIFFERENT experts: card [27 37 73 88 106 127 138 235] cpu [27 37 73 88 127 138 223 235]
+[zz] one step, cold cache: logits relative L2 0.0602
+--- PASS: TestZZCPUMissDebug (28.10s)
+PASS
+ledger: 5 device(s) released in this run

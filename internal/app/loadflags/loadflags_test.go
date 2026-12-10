@@ -67,6 +67,7 @@ func TestOptions_everyFlagReachesOptions(t *testing.T) {
 		"weight-cache":         {"--weight-cache=2.5", func(o decoder.Options, _ *Flags) bool { return o.WeightCacheBytes == 2_500_000_000 }},
 		"moe-cache-experts":    {"--moe-cache-experts", func(o decoder.Options, _ *Flags) bool { return o.MoECacheExperts }},
 		"moe-experts-unpinned": {"--moe-experts-unpinned", func(o decoder.Options, _ *Flags) bool { return o.MoEExpertsUnpinned }},
+		"moe-cpu-misses":       {"--moe-cpu-misses", func(o decoder.Options, _ *Flags) bool { return o.MoECPUMisses }},
 		"moe-cache-slots":      {"--moe-cache-slots=7", func(o decoder.Options, _ *Flags) bool { return o.MoECacheSlots == 7 }},
 		// Default is true: the row probes the opt-out.
 		"native-experts": {"--native-experts=false", func(o decoder.Options, _ *Flags) bool { return !o.NativeExperts && !o.NativeExpertsDefault }},

@@ -157,9 +157,19 @@ func (r *cudaResident) launchGluSplitExpert(gu Buffer, inter int, outQ, outSc, o
 // when this runs.
 func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 	gu := 2 * r.moeInter
+	cpu := r.cpu.on && r.overlap
 	for j := 0; j < r.topK; j++ {
+		if cpu && r.cpu.mask[j] {
+			continue // the CPU computes it (addCPUExperts)
+		}
 		if e := r.waitMiss(j); e != nil {
 			return e
+		}
+		// idx[slot] names rank j's expert (or cache slot) and wgt[slot] weighs it. The CPU path sends no slot table: idx is
+		// the identity table at the rank's slot and slot is 0.
+		idx, wgt, slot := r.expIdx(), r.rWgt, j
+		if cpu {
+			idx, wgt, slot = r.cpu.ident.At(4*int(r.hostSlot[j])), r.rWgt.At(4*j), 0
 		}
 		// gate‖up for the routed expert, in ONE indexed GEMV: the stack interleaves each
 		// expert's gate and up rows (packWeightStack(g0,u0,g1,u1,...)), so one row range of
@@ -167,7 +177,7 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 		if e := r.launch(r.fMoEGemv, LaunchConfig{GridX: uint32((gu + 7) / 8), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1},
 			Arg(Ly.expGU.W), Arg(r.mq), Arg(Ly.expGU.ws16), Arg(r.mSc),
-			Arg(r.expIdx()), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(gu)),
+			Arg(idx), gpu.ArgValue(int32(slot)), gpu.ArgValue(int32(gu)),
 			gpu.ArgValue(int32(gu)), gpu.ArgValue(int32(r.hidden/8)), gpu.ArgValue(int32(r.hidden/32)),
 			Arg(r.moeGU)); e != nil {
 			return e
@@ -193,17 +203,33 @@ func (r *cudaResident) moeMLPPost(Ly *cudaLayer, x Buffer) error {
 		} else if e := r.launch(r.fMoEWacc, LaunchConfig{GridX: uint32((r.hidden + 7) / 8), GridY: 1, GridZ: 1,
 			BlockX: 256, BlockY: 1, BlockZ: 1},
 			Arg(Ly.expDown.W), Arg(r.moeQ), Arg(Ly.expDown.ws16), Arg(r.moeSc),
-			Arg(r.expIdx()), Arg(r.rWgt), gpu.ArgValue(int32(j)), gpu.ArgValue(int32(r.hidden)),
+			Arg(idx), Arg(wgt), gpu.ArgValue(int32(slot)), gpu.ArgValue(int32(r.hidden)),
 			gpu.ArgValue(int32(r.hidden)), gpu.ArgValue(int32(r.moeInter/8)), gpu.ArgValue(int32(r.moeInter/32)),
 			Arg(x)); e != nil {
 			return e
+		}
+		if r.expertRecord != nil {
+			r.expertRecord(Ly.idx, j)
 		}
 	}
 	if r.cacheExperts {
 		r.profMark(&r.profSegC)
 	}
 	if Ly.walk.FFN.FFN.MoE.SharedIntermediateDim > 0 {
-		return r.sharedExpert(Ly, r.mq, r.mSc, x)
+		if e := r.sharedExpert(Ly, r.mq, r.mSc, x); e != nil {
+			return e
+		}
+	}
+	// After the shared expert, which gives the card work while the CPU finishes.
+	if cpu && r.cpu.started > 0 {
+		if e := r.addCPUExperts(x); e != nil {
+			return e
+		}
+		for j := 0; r.expertRecord != nil && j < r.topK; j++ {
+			if r.cpu.mask[j] {
+				r.expertRecord(Ly.idx, j)
+			}
+		}
 	}
 	return nil
 }
