@@ -29,15 +29,9 @@ func ContextDeltaRulePipeline(x *Context) **wgpu.ComputePipeline { return &x.del
 
 func ContextDevice(x *Context) **wgpu.Device { return &x.device }
 
-func ContextEnsureAttn(x *Context) error { return x.ensureAttn() }
-
 func ContextEnsureAttnFunc(x *Context) func() error { return x.ensureAttn }
 
-func ContextEnsureDeltaGNorm(x *Context) error { return x.ensureDeltaGNorm() }
-
 func ContextEnsureDeltaGNormFunc(x *Context) func() error { return x.ensureDeltaGNorm }
-
-func ContextEnsureDeltaGates(x *Context) error { return x.ensureDeltaGates() }
 
 func ContextEnsureDeltaGatesFunc(x *Context) func() error { return x.ensureDeltaGates }
 
@@ -45,59 +39,31 @@ func ContextEnsureDeltaNorm(x *Context) error { return x.ensureDeltaNorm() }
 
 func ContextEnsureDeltaNormFunc(x *Context) func() error { return x.ensureDeltaNorm }
 
-func ContextEnsureDeltaRule(x *Context) error { return x.ensureDeltaRule() }
-
 func ContextEnsureDeltaRuleFunc(x *Context) func() error { return x.ensureDeltaRule }
-
-func ContextEnsureFuse(x *Context) error { return x.ensureFuse() }
 
 func ContextEnsureFuseFunc(x *Context) func() error { return x.ensureFuse }
 
-func ContextEnsureFusedRows(x *Context) error { return x.ensureFusedRows() }
-
 func ContextEnsureFusedRowsFunc(x *Context) func() error { return x.ensureFusedRows }
-
-func ContextEnsureGEMVBias(x *Context) error { return x.ensureGEMVBias() }
 
 func ContextEnsureGEMVBiasFunc(x *Context) func() error { return x.ensureGEMVBias }
 
-func ContextEnsureGptOssGluQuant(x *Context) error { return x.ensureGptOssGluQuant() }
-
 func ContextEnsureGptOssGluQuantFunc(x *Context) func() error { return x.ensureGptOssGluQuant }
-
-func ContextEnsureLayer(x *Context) error { return x.ensureLayer() }
 
 func ContextEnsureLayerFunc(x *Context) func() error { return x.ensureLayer }
 
-func ContextEnsureMRoPERows(x *Context) error { return x.ensureMRoPERows() }
-
 func ContextEnsureMRoPERowsFunc(x *Context) func() error { return x.ensureMRoPERows }
-
-func ContextEnsureMambaConv(x *Context) error { return x.ensureMambaConv() }
 
 func ContextEnsureMambaConvFunc(x *Context) func() error { return x.ensureMambaConv }
 
-func ContextEnsureMambaGNorm(x *Context) error { return x.ensureMambaGNorm() }
-
 func ContextEnsureMambaGNormFunc(x *Context) func() error { return x.ensureMambaGNorm }
-
-func ContextEnsureMambaSSM(x *Context) error { return x.ensureMambaSSM() }
 
 func ContextEnsureMambaSSMFunc(x *Context) func() error { return x.ensureMambaSSM }
 
-func ContextEnsurePrefillBatched(x *Context) error { return x.ensurePrefillBatched() }
-
 func ContextEnsurePrefillBatchedFunc(x *Context) func() error { return x.ensurePrefillBatched }
-
-func ContextEnsureQuantize(x *Context) error { return x.ensureQuantize() }
 
 func ContextEnsureQuantizeFunc(x *Context) func() error { return x.ensureQuantize }
 
-func ContextEnsureRelu2(x *Context) error { return x.ensureRelu2() }
-
 func ContextEnsureRelu2Func(x *Context) func() error { return x.ensureRelu2 }
-
-func ContextEnsureTiled(x *Context) error { return x.ensureTiled() }
 
 func ContextEnsureTiledFunc(x *Context) func() error { return x.ensureTiled }
 

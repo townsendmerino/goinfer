@@ -45,9 +45,6 @@ func (p *ProseStreamer) FenceAware() *ProseStreamer {
 	return p
 }
 
-// Done reports whether the tool-call opener has been encountered.
-func (p *ProseStreamer) Done() bool { return p.done }
-
 // Push feeds the next generated chunk and returns prose safe to emit immediately.
 func (p *ProseStreamer) Push(chunk string) string {
 	if p.done || p.held {

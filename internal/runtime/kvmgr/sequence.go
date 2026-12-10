@@ -267,25 +267,6 @@ func RewindSequence(seq SequenceState, req Request, clean bool) int {
 	return matched
 }
 
-// RewindPrefix applies the token-prefix rewind contract over plain slices and a truncate callback: clean caches are
-// untouched, an adapter change resets to 0, at least one prompt token is left to compute, and an inexact cut resets to
-// 0 and returns 0.
-func RewindPrefix(tokens, prompt []int, clean, adapterChanged bool, truncate func(int) bool) int {
-	if clean {
-		return 0
-	}
-	if adapterChanged {
-		truncate(0)
-		return 0
-	}
-	matched := SafeReuseLen(CommonPrefixLen(tokens, prompt), len(prompt), 0, nil)
-	if !truncate(matched) {
-		truncate(0)
-		return 0
-	}
-	return matched
-}
-
 // ReconcileSequence reconciles a sequence's committed token list seq against the backing KV position pos after a turn.
 // A turn cut off mid-write (pos < len(seq)) clamps to pos unless the store carries recurrent state, which cannot be
 // rolled back and resets to 0; an inexact truncation at the final length also resets to 0.

@@ -235,6 +235,23 @@ jobs:
           version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
       - name: staticcheck
         run: staticcheck ./...
+      # The run above reads no tagged test file and no darwin file. These two do; cmd/lint holds the same list.
+      - name: staticcheck (tagged test files)
+        run: staticcheck -tags 'goinfer_testhooks realckpt quality_scan' ./...
+      - name: staticcheck (darwin files of the root module)
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+        run: staticcheck -tags 'goinfer_testhooks realckpt quality_scan' ./...
+
+      # -tags embed and -tags prequant bake a model into the chat binary and are otherwise built only at release. The
+      # placeholders satisfy //go:embed so the files type-check.
+      - name: vet (embed, prequant)
+        run: |
+          touch internal/app/chatapp/model.gguf internal/app/chatapp/model.giw
+          go vet -tags embed ./internal/app/chatapp
+          go vet -tags prequant ./internal/app/chatapp
+          rm internal/app/chatapp/model.gguf internal/app/chatapp/model.giw
 
       # API compatibility against the SIGNED-OFF Hard tier (docs/api-tiers.md, v1.0 gate §3).
       # It runs on THIS job because it needs the full history the citation lint already requires:
@@ -799,7 +816,7 @@ jobs:
         with:
           version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
       - name: staticcheck -tags gpu
-        run: staticcheck -tags 'gpu goinfer_testhooks' ./backend/webgpu/...
+        run: staticcheck -tags 'gpu goinfer_testhooks realckpt' ./backend/webgpu/...
       - name: staticcheck demo/agent
         run: staticcheck ./demo/agent/...
 
@@ -858,10 +875,17 @@ jobs:
           cache-dependency-path: apps/sdktest/go.sum
 
       - name: workspace (resolve unpublished goinfer locally)
-        run: go work init . ./apps/sdktest
+        run: go work init . ./apps/sdktest ./apps/site
 
       - name: vet
         run: go vet ./apps/sdktest/...
+
+      # apps/sdktest and the website generator (apps/site) are linted nowhere else.
+      - uses: ./.github/actions/staticcheck
+        with:
+          version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
+      - name: staticcheck apps
+        run: staticcheck ./apps/sdktest/... ./apps/site/...
 
       - name: test
         run: go test -v ./apps/sdktest/...
@@ -916,7 +940,7 @@ jobs:
         with:
           version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
       - name: staticcheck -tags cuda
-        run: staticcheck -tags 'cuda goinfer_testhooks' ./backend/cuda/...
+        run: staticcheck -tags 'cuda goinfer_testhooks realckpt' ./backend/cuda/...
 
       # The two cuda && realckpt test files (audio_encoder_real_test.go, lora_cost_measure_test.go) are built by no other step: vet compiles them.
       - name: vet -tags cuda realckpt
@@ -1417,7 +1441,7 @@ jobs:
           version: "2026.2.1" # v0.8.1, built against golang.org/x/tools v0.51.0 (Go 1.27.2: see the action)
       - name: staticcheck -tags goinfer_testhooks (metal module)
         if: ${{ !cancelled() }}
-        run: staticcheck -tags goinfer_testhooks ./backend/metal/...
+        run: staticcheck -tags 'goinfer_testhooks realckpt' ./backend/metal/...
 
       # DEVICE TESTS CANNOT RUN HERE. The macos-latest runner's paravirtual Metal/objc layer
       # SIGSEGVs inside purego's objc_msgSend the moment a test touches the device (measured: a
