@@ -1,0 +1,321 @@
+=== RUN   TestInkling2_cudaResidentParity
+=== RUN   TestInkling2_cudaResidentParity/int8int8
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:499: pos 0: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.993261 cos(cpu,f32)=0.993261
+    mamba_resident_test.go:499: pos 1: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.853155 cos(cpu,f32)=0.853155
+    mamba_resident_test.go:499: pos 2: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.987567 cos(cpu,f32)=0.987567
+    mamba_resident_test.go:499: pos 3: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.937075 cos(cpu,f32)=0.937075
+    mamba_resident_test.go:499: pos 4: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.973382 cos(cpu,f32)=0.973382
+    mamba_resident_test.go:499: pos 5: cos(gpu,cpu)=0.999927 cos(gpu,f32)=0.982422 cos(cpu,f32)=0.983277
+    mamba_resident_test.go:499: pos 6: cos(gpu,cpu)=0.999913 cos(gpu,f32)=0.972038 cos(cpu,f32)=0.972387
+    mamba_resident_test.go:499: pos 7: cos(gpu,cpu)=0.999848 cos(gpu,f32)=0.986044 cos(cpu,f32)=0.985755
+    mamba_resident_test.go:499: pos 8: cos(gpu,cpu)=0.999677 cos(gpu,f32)=0.943652 cos(cpu,f32)=0.943655
+    mamba_resident_test.go:499: pos 9: cos(gpu,cpu)=0.999624 cos(gpu,f32)=0.795239 cos(cpu,f32)=0.799715
+    mamba_resident_test.go:499: pos 10: cos(gpu,cpu)=0.999534 cos(gpu,f32)=0.920774 cos(cpu,f32)=0.921879
+    mamba_resident_test.go:499: pos 11: cos(gpu,cpu)=0.999562 cos(gpu,f32)=0.892806 cos(cpu,f32)=0.896148
+=== RUN   TestInkling2_cudaResidentParity/int4
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:499: pos 0: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.603070 cos(cpu,f32)=0.603070
+    mamba_resident_test.go:499: pos 1: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.715720 cos(cpu,f32)=0.715720
+    mamba_resident_test.go:499: pos 2: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.854228 cos(cpu,f32)=0.854228
+    mamba_resident_test.go:499: pos 3: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.529694 cos(cpu,f32)=0.529694
+    mamba_resident_test.go:499: pos 4: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.531342 cos(cpu,f32)=0.531342
+    mamba_resident_test.go:499: pos 5: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.683899 cos(cpu,f32)=0.683899
+    mamba_resident_test.go:499: pos 6: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.699180 cos(cpu,f32)=0.699180
+    mamba_resident_test.go:499: pos 7: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.536883 cos(cpu,f32)=0.536883
+    mamba_resident_test.go:499: pos 8: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.519231 cos(cpu,f32)=0.519231
+    mamba_resident_test.go:499: pos 9: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.634721 cos(cpu,f32)=0.634721
+    mamba_resident_test.go:499: pos 10: cos(gpu,cpu)=0.999927 cos(gpu,f32)=0.657838 cos(cpu,f32)=0.657978
+    mamba_resident_test.go:499: pos 11: cos(gpu,cpu)=0.999867 cos(gpu,f32)=0.188409 cos(cpu,f32)=0.190561
+=== RUN   TestInkling2_cudaResidentParity/int4_cache2
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:499: pos 0: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.603070 cos(cpu,f32)=0.603070
+    mamba_resident_test.go:499: pos 1: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.715720 cos(cpu,f32)=0.715720
+    mamba_resident_test.go:499: pos 2: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.854228 cos(cpu,f32)=0.854228
+    mamba_resident_test.go:499: pos 3: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.529694 cos(cpu,f32)=0.529694
+    mamba_resident_test.go:499: pos 4: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.531342 cos(cpu,f32)=0.531342
+    mamba_resident_test.go:499: pos 5: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.683899 cos(cpu,f32)=0.683899
+    mamba_resident_test.go:499: pos 6: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.699180 cos(cpu,f32)=0.699180
+    mamba_resident_test.go:499: pos 7: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.536883 cos(cpu,f32)=0.536883
+    mamba_resident_test.go:499: pos 8: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.519231 cos(cpu,f32)=0.519231
+    mamba_resident_test.go:499: pos 9: cos(gpu,cpu)=1.000000 cos(gpu,f32)=0.634721 cos(cpu,f32)=0.634721
+    mamba_resident_test.go:499: pos 10: cos(gpu,cpu)=0.999927 cos(gpu,f32)=0.657838 cos(cpu,f32)=0.657978
+    mamba_resident_test.go:499: pos 11: cos(gpu,cpu)=0.999867 cos(gpu,f32)=0.188409 cos(cpu,f32)=0.190561
+--- PASS: TestInkling2_cudaResidentParity (3.09s)
+    --- PASS: TestInkling2_cudaResidentParity/int8int8 (1.11s)
+    --- PASS: TestInkling2_cudaResidentParity/int4 (1.37s)
+    --- PASS: TestInkling2_cudaResidentParity/int4_cache2 (0.27s)
+=== RUN   TestInkling2_cudaNativeExperts
+=== RUN   TestInkling2_cudaNativeExperts/int8int8
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:650: cache false pos 0: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 1: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 2: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 3: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 4: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 5: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 6: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 7: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 8: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 9: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 10: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 11: cos(gpu, cpu) = 1.000000
+goinfer: batched prefill declined for a 12-token prompt, falling back to the per-token path (slower TTFT; each distinct reason is reported once): cuda prefill: Inkling 2 visits run sequentially: cuda prefill: batched path declined (arch/geometry)
+=== RUN   TestInkling2_cudaNativeExperts/int4
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:650: cache false pos 0: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 1: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 2: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 3: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 4: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 5: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 6: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 7: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 8: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 9: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 10: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache false pos 11: cos(gpu, cpu) = 1.000000
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    mamba_resident_test.go:650: cache true pos 0: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 1: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 2: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 3: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 4: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 5: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 6: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 7: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 8: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 9: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 10: cos(gpu, cpu) = 1.000000
+    mamba_resident_test.go:650: cache true pos 11: cos(gpu, cpu) = 1.000000
+--- PASS: TestInkling2_cudaNativeExperts (0.92s)
+    --- PASS: TestInkling2_cudaNativeExperts/int8int8 (0.24s)
+    --- PASS: TestInkling2_cudaNativeExperts/int4 (0.50s)
+=== RUN   TestInkling2_cudaGIWSidecar
+=== RUN   TestInkling2_cudaGIWSidecar/int8_cachefalse
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestInkling2_cudaGIWSidecar/int4_cachefalse
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6899 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestInkling2_cudaGIWSidecar/int4_cachetrue
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (67 MiB of scratch; 6967 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestInkling2_cudaGIWSidecar (2.89s)
+    --- PASS: TestInkling2_cudaGIWSidecar/int8_cachefalse (1.32s)
+    --- PASS: TestInkling2_cudaGIWSidecar/int4_cachefalse (0.45s)
+    --- PASS: TestInkling2_cudaGIWSidecar/int4_cachetrue (0.89s)
+=== RUN   TestInkling2_cudaKVF16
+=== RUN   TestInkling2_cudaKVF16/cachefalse
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+=== RUN   TestInkling2_cudaKVF16/cachetrue
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+cuda: prefill width 2048 rows (11 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 256 rows
+--- PASS: TestInkling2_cudaKVF16 (1.56s)
+    --- PASS: TestInkling2_cudaKVF16/cachefalse (0.68s)
+    --- PASS: TestInkling2_cudaKVF16/cachetrue (0.70s)
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 10240 residual elements of 40 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 10240 residual elements of 40 rows
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (126 MiB of scratch; 6943 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6971 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_residual_test.go:136: expert-major equals the per-row path on all 2560 residual elements of 40 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdentical (3.92s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny (0.68s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3moe-tiny-k3 (0.64s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny (0.67s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/gemma4-moe-tiny-k3 (0.66s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/qwen3next-tiny (0.65s)
+    --- PASS: TestMoEExpertMajorCUDA_residualIdentical/../../testdata/glm-tiny (0.62s)
+=== RUN   TestMoEExpertMajorCUDA_residualIdenticalReal
+decoder: qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw is not in memory: reading its 20.0 GB once before the load
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=false: 2100 rows, pass width 1024, 56 cache slots, 556861 hits, 115139 misses, load 27.221s, prefill 29.678s
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.24 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 327 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    moe_expert_major_residual_test.go:218: expert-major=true: 2100 rows, pass width 1024, 56 cache slots, 3203 hits, 14739 misses, load 13.684s, prefill 5.553s
+    moe_expert_major_residual_test.go:250: expert-major equals the per-row path on all 4300800 residual elements of 2100 rows
+--- PASS: TestMoEExpertMajorCUDA_residualIdenticalReal (80.67s)
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny
+    moe_expert_major_residual_test.go:336: queued copies (156) equal waited ones on all 5120 residual elements of 80 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny
+cuda: recurrent checkpoint: 0.0 MiB on the device (10 buffers, KV8a)
+cuda: prefill width 2048 rows (71 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny
+    moe_expert_major_residual_test.go:336: queued copies (48) equal waited ones on all 5120 residual elements of 80 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny
+cuda: prefill width 2048 rows (69 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny
+    moe_expert_major_residual_test.go:336: queued copies (68) equal waited ones on all 5120 residual elements of 80 rows
+--- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes (0.64s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny (0.21s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=true (0.01s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3moe-tiny/waited=false (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny (0.23s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=true (0.01s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/qwen3next-tiny/waited=false (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny (0.21s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=true (0.00s)
+        --- PASS: TestMoEExpertMajorCUDA_queuedCopiesEqualTheWaitedOnes/../../testdata/glm-tiny/waited=false (0.00s)
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=true
+=== RUN   TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=false
+=== NAME  TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged
+    moe_expert_major_residual_test.go:432: pageableStacks=8, staging buffer 6912 bytes; async copies waited=2 queued=156; pageable-source copies waited=0 queued=0; 5120 residual elements compared
+--- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged (0.23s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=true (0.01s)
+    --- PASS: TestMoEExpertMajorCUDA_queuedCopiesFromUnpinnedStacksAreStaged/waited=false (0.01s)
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_test.go:99: expert-major bit-identical to the per-row path on all 512 logits
+=== RUN   TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny-k3
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_expert_major_test.go:99: expert-major bit-identical to the per-row path on all 512 logits
+--- PASS: TestMoEExpertMajorCUDA_bitIdentical (0.84s)
+    --- PASS: TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny (0.42s)
+    --- PASS: TestMoEExpertMajorCUDA_bitIdentical/../../testdata/qwen3moe-tiny-k3 (0.42s)
+=== RUN   TestMoERows_realMellumIdentityAndAB
+decoder: mellum2.1-thinking.int4.e4h.cuda.v19.giw is not in memory: reading its 6.9 GB once before the load
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 8192
+cuda: windowed KV: 576 more positions from free VRAM (47 MB of 6266 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 5.85 GiB VRAM but only 6.04 GiB free — capping to 60 (5.58 GiB)
+[rows-ab] loaded in 9.645s
+[rows-ab] SLOTS 60 expert-cache slots per layer (serve's own plan for these flags is the figure to compare)
+[rows-ab] residual 512 rows grouped=false: 2.027s (0 grouped layer passes)
+[rows-ab] residual 512 rows grouped=true: 776ms (28 grouped layer passes)
+    moe_rows_real_test.go:127: real Mellum2.1: grouped == per-pair on all 1179648 residual elements of 512 rows
+[rows-ab] run 1/4 grouped=false starting: loadavg 2.33 2.65 2.41, MemAvailable 54353400 kB, VRAM free 469 MiB
+[rows-ab] run 1/4 grouped=false: 13.598s (301.2 tok/s, 3.32 ms/token)
+[rows-ab] run 2/4 grouped=true starting: loadavg 2.20 2.61 2.40, MemAvailable 54379868 kB, VRAM free 469 MiB
+[rows-ab] run 2/4 grouped=true: 5.044s (812.0 tok/s, 1.23 ms/token)
+[rows-ab] run 3/4 grouped=true starting: loadavg 2.11 2.59 2.39, MemAvailable 54393188 kB, VRAM free 469 MiB
+[rows-ab] run 3/4 grouped=true: 5.049s (811.3 tok/s, 1.23 ms/token)
+[rows-ab] run 4/4 grouped=false starting: loadavg 2.02 2.56 2.38, MemAvailable 54411008 kB, VRAM free 469 MiB
+[rows-ab] run 4/4 grouped=false: 13.596s (301.3 tok/s, 3.32 ms/token)
+    moe_rows_real_test.go:174: M=4096 cold prefill: per-pair 13.597s (301.2 tok/s), grouped 5.047s (811.6 tok/s): 2.69x
+--- PASS: TestMoERows_realMellumIdentityAndAB (50.70s)
+=== RUN   TestMoERows_kernelsEqualPerPair
+    moe_rows_test.go:282: 352 (pair or row) outputs sets bit-identical to the per-pair kernels
+--- PASS: TestMoERows_kernelsEqualPerPair (0.29s)
+=== RUN   TestMoERows_residualIdenticalToPerPair
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=5: grouped == per-pair on all 320 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=40: grouped == per-pair on all 2560 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny M=133: grouped == per-pair on all 8512 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=5: grouped == per-pair on all 320 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=40: grouped == per-pair on all 2560 residual elements (4 grouped layers)
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:358: ../../testdata/qwen3moe-tiny-k3 M=133: grouped == per-pair on all 8512 residual elements (4 grouped layers)
+--- PASS: TestMoERows_residualIdenticalToPerPair (2.44s)
+=== RUN   TestMoERows_plantedRankSwapIsCaught
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+cuda: prefill width 2048 rows (68 MiB of scratch; 6979 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    moe_rows_test.go:387: planted rank swap: 2560 of 2560 residual elements differ, as they must
+--- PASS: TestMoERows_plantedRankSwapIsCaught (0.41s)
+=== RUN   TestMoERows_routerEqualsPerRow
+    moe_rows_test.go:556: batched router equals the per-row kernels on 16428 logits and 3219 routed (expert, weight) pairs
+--- PASS: TestMoERows_routerEqualsPerRow (0.23s)
+=== RUN   TestPrefillMoE_bitIdentical
+=== RUN   TestPrefillMoE_bitIdentical/gemma4-moe-kv-tiny
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: gemma4 MoE int4 needs moeInter(16) and hidden(64) both multiples of 32) — continuing on the CPU/staged path
+    prefill_moe_test.go:83: not CUDA-resident (<nil>)
+=== RUN   TestPrefillMoE_bitIdentical/gemma4-moe-scaled
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: prefill width 2048 rows (338 MiB of scratch; 6183 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[moe-prefill] ../../testdata/gemma4-moe-scaled: layers=4 moe=4 (r.moe=true r.gemma4Moe=true cacheExperts=false)
+[moe-prefill] ../../testdata/gemma4-moe-scaled: 0/4096 logits differ (max |diff| 0)
+--- PASS: TestPrefillMoE_bitIdentical (2.87s)
+    --- SKIP: TestPrefillMoE_bitIdentical/gemma4-moe-kv-tiny (0.00s)
+    --- PASS: TestPrefillMoE_bitIdentical/gemma4-moe-scaled (2.87s)
+=== RUN   TestPrefillMoE_real26B
+decoder: gemma4-26b-int4.giw is not in memory: reading its 14.6 GB once before the load
+cuda: windowed KV: sliding-window layers hold 1536 positions (window 1024 + 512 slack; a follow-up may diverge 448 before the newest and reuse its prefix) instead of the context's 8192
+cuda: decode activations: int8 (W4A8): turned off by a test
+cuda: windowed KV: 576 more positions from free VRAM (225 MB of 4458 MB free); a follow-up may now diverge 1024 before the newest
+[cuda] C′ cache: 64 slots/layer would need 6.09 GiB VRAM but only 4.16 GiB free — capping to 39 (3.75 GiB)
+[moe-prefill] /home/francis/models/gemma4-26b-int4.giw: layers=30 moe=30 (r.moe=true r.gemma4Moe=true cacheExperts=true)
+[moe-prefill] /home/francis/models/gemma4-26b-int4.giw: 0/262144 logits differ (max |diff| 0)
+--- PASS: TestPrefillMoE_real26B (21.94s)
+PASS
+ledger: 88 device(s) released in this run

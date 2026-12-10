@@ -43,7 +43,6 @@ backend/cuda/mamba_guards_test.go 24 -- assignments before the ratchet; move to 
 backend/cuda/mamba_resident_test.go 6 -- assignments before the ratchet; move to testgate.SetForTest when next touched
 backend/cuda/margin_test.go 17 -- assignments before the ratchet; move to testgate.SetForTest when next touched
 backend/cuda/moe_expert_major_gemma4_test.go 2 -- assignments before the ratchet; move to testgate.SetForTest when next touched
-backend/cuda/moe_expert_major_residual_test.go 2 -- assignments before the ratchet; move to testgate.SetForTest when next touched
 backend/cuda/moe_rows_test.go 2 -- assignments before the ratchet; move to testgate.SetForTest when next touched
 backend/cuda/pack_stream_test.go 10 -- assignments before the ratchet; move to testgate.SetForTest when next touched
 backend/cuda/prefill_moe_test.go 2 -- assignments before the ratchet; move to testgate.SetForTest when next touched
