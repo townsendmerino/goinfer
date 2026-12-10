@@ -20,6 +20,10 @@ var ActivationFanoutEnabled = true
 // sizes (docs/measurements/ks9-amd64-act-fanout-2026-12-03/README.md).
 const activationFanoutThreshold = 65536
 
+// activationFanoutWorkersMax is the most goroutines the activation and row fan-out take (activationFanoutWorkers): the cap
+// prefill's head fan-out has here (prefillAttnWorkersMax).
+const activationFanoutWorkersMax = 16
+
 // FusedGateUpDefault the fused gate+up+SwiGLU fork/join (cpu_gateup_fused.go): one barrier per layer instead of two,
 // with the activation folded into it. Bit-identical, and a gain on every measured model
 // (docs/measurements/cpu-decode-roofline-2026-09-23.md). On.
