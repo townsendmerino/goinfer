@@ -383,12 +383,22 @@ func (c *touchedCtx) testsNoWorkflowRuns(changed map[string]bool) []string {
 	return out
 }
 
-// moduleOf is the module directory d belongs to, "" for the root. The go.mod in docs/ and in a testdata directory only
-// keeps that directory out of the module zip, so their files count as the enclosing module's.
+// zipOnly reports whether the file f lies under docs/ or a testdata directory whose go.mod keeps it out of the module
+// zip. No module can list a package there, so such a .go file gets gofmt and nothing else.
+func (c *touchedCtx) zipOnly(f string) bool {
+	for d := path.Dir(f); d != "." && d != "/"; d = path.Dir(d) {
+		if d == "docs" || path.Base(d) == "testdata" {
+			if _, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(d), "go.mod")); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (c *touchedCtx) moduleOf(d string) string {
 	for d != "" && d != "." {
-		zipOnly := d == "docs" || path.Base(d) == "testdata"
-		if _, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(d), "go.mod")); err == nil && !zipOnly {
+		if _, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(d), "go.mod")); err == nil {
 			return d
 		}
 		next := path.Dir(d)
@@ -801,6 +811,9 @@ func (c *touchedCtx) plan(changed map[string]bool, runFor map[string]string, cut
 
 	byDir := make(map[string][]string)
 	for _, f := range append(append([]string(nil), goFiles...), embedFiles...) {
+		if c.zipOnly(f) {
+			continue
+		}
 		d := path.Dir(f)
 		if d == "." {
 			d = ""
@@ -1328,6 +1341,9 @@ func (c *touchedCtx) run(runFor map[string]string) int {
 
 	mods := make(map[string][]string)
 	for _, f := range goFiles {
+		if c.zipOnly(f) {
+			continue
+		}
 		d := path.Dir(f)
 		if d == "." {
 			d = ""
