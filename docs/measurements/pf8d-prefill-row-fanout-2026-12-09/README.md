@@ -2,10 +2,14 @@
 
 <!-- citations-at: 3bc142bfd -->
 
-**Status: arm F holds all four conditions on the amd64 machine (20 of 20 pairs, 1.032× to 1.076× a cell, hashes and
-memory as required). The laptop ran on battery for the whole of 2026-12-09, so its timed window did not run; by the
-rule's stopping clause F is parked: opened without merging, for the maintainer. The rule below was written and pushed
-before the window.**
+**Status: merged as goinfer #1688 by the maintainer on 2026-12-09 at 20:10 PST, before the laptop's window ran (20:21 to
+21:21 PST). On the amd64 machine arm F holds all four conditions (20 of 20 pairs, 1.032× to 1.076× a cell).**
+
+**On arm64 the merged change does not meet its rule.** The laptop's window read 14 of 20 pairs faster, and one cell,
+the 1.5B at 3,900 tokens, read 0.830× (slower in 4 of 4 pairs). By the rule's table that is "it does not ship as it
+is". The four 512-token and 0.5B cells read 1.020× to 1.069×. A recheck of the slow cell after the window did not
+reproduce it (base and new within 3% either way); see "The laptop" below. The rule was written and pushed before
+either window and is unchanged.
 
 ## What was priced first
 
@@ -188,10 +192,56 @@ more than 0.1 MiB in any cell; the count of allocations rose by 7% to 16% (0.5B 
 
 ### The laptop (Apple M1 Pro)
 
-**The timed window did not run.** The laptop drew from its battery at every check from 17:25 PST to the end of the
-session, and a cell starts only on AC power. Nothing timed was read there, so condition 3 is not shown on arm64.
+The laptop was on battery until about 19:57 PST, so its window ran after the amd64 one, and after the change had been
+merged: 20:21 to 21:21 PST on AC power, under the exclusive timing lock, arms `A1 F1 F2 A2 A3 F3 F4 A4`. 40 timed
+processes, 40 valid by the void rule, none void, no cell run again; the 1-minute load average at a process's start was
+2.4 to 4.0 (the cap is 4.0) and a process waited up to 271 s for the idle gate. Log: `arm64/window.log`.
 
-What was read there, none of it a timed cell:
+`pairs.py arm64/window.log A F md`:
+
+| cell | base ms | F ms | median ratio | pairs (base / F) | faster | busy CPUs base → F |
+|---|---|---|---|---|---|---|
+| 0.5B @3,900 | 6563.9 | 6449.7 | 1.020× | 0.374, 1.011, 1.047, 1.029 | 3 of 4 | 5.84 → 5.48 |
+| **1.5B @3,900** | 21830.6 | 25797.2 | **0.830×** | 0.835, 0.668, 0.908, 0.824 | **0 of 4** | 6.47 → 6.05 |
+| 0.5B @512 | 581.8 | 564.7 | 1.069× | 1.074, 0.988, 1.076, 1.063 | 3 of 4 | 6.04 → 6.45 |
+| 1.5B @512 | 1568.5 | 1535.1 | 1.043× | 1.240, 1.001, 1.044, 1.042 | 4 of 4 | 6.21 → 6.67 |
+| Phi-3-mini @512 | 3854.2 | 3763.3 | 1.023× | 1.022, 1.014, 1.029, 1.023 | 4 of 4 | 6.21 → 6.52 |
+
+**14 of 20 pairs faster. The bar is 18.**
+
+| condition | reading on arm64 | holds |
+|---|---|---|
+| same bits | `hash.sh` at the default `GOMAXPROCS` of 8: 12 of 12 hashes identical (`arm64/hash-F.log`, read earlier the same day) | yes |
+| memory not higher | peak memory footprint at 3,900 tokens, new median against old: 0.9950 (0.5B: 703.7 → 700.2 MiB), 1.0008 (1.5B: 1629.8 → 1631.1 MiB) | yes |
+| at least 18 of 20 pairs | 14 of 20; one cell's median slower by 17% | **no** |
+| replaces code | as on amd64 | yes |
+
+**What the slow cell's readings look like.** In the 1.5B at 3,900 tokens the base build's own time moved inside the
+cell: its four processes read 16.6, 21.5, 22.5 and 22.1 s, and the CPU time of one pass rose from 108 to about 143 s for
+the same work. The F processes between them read 19.8, 32.3 (its last pass with 3.2 CPUs busy), 24.8 and 26.8 s, at up
+to 169 s of CPU a pass. The last four processes, A F F A, are 22.5, 24.8, 26.8, 22.1 s: F slower by 10% and 21% between
+two base readings that agree. In the 0.5B at 3,900 tokens one F process read two of its three passes at 18 s with 2.3
+CPUs busy (the 0.374 pair). The void rule passed every one of these: system swap did not grow and each start gate was
+met. What slowed the machine in that half hour is not known.
+
+**Recheck of that cell, after the window** (not a timed cell under the rule, which allows one window a machine and no
+second because of how the first reads; it changes no outcome). 21:25 to 21:31 PST, exclusive timing lock, the
+instrumented builds of the same two commits, four processes base, F, F, base, two passes each
+(`arm64/recheck-1.5B-3900`):
+
+| process | first-token ms | CPU s a pass | RoPE + norm + residual, ms a token | feed-forward, ms a token |
+|---|---|---|---|---|
+| base | 16913, 16511 | 104.3, 105.2 | 0.165 | 2.588 |
+| F | 16922, 16651 | 106.4, 106.2 | 0.040 | 2.716 |
+| F | 16947, 17055 | 103.3, 102.5 | 0.037 | 2.791 |
+| base | 17420, 17498 | 102.3, 102.3 | 0.164 | 2.772 |
+
+Here the machine is in the state of the cell's first base process (16.6 s), the two builds are within 3% of each other
+either way, and the row operations themselves are 4× faster in the F build. The slowdown of the window is not
+reproduced; nor is a gain shown on this cell, where the row operations are 3.9% of a pass and the feed-forward time
+moves by 5% between processes of one build.
+
+Read there earlier the same day, on battery, none of it a timed cell:
 
 - **Same bits:** `hash.sh` at the default `GOMAXPROCS` of 8: 12 of 12 hashes identical in the base and the F build
   (`arm64/hash-F.log`).
@@ -214,17 +264,25 @@ What was read there, none of it a timed cell:
 | whole prefill, base → F | 1.047 → 0.971 | 3.058 → 2.921 | 7.361 → 6.944 | 1.734 → 1.532 | 4.598 → 4.490 |
 
   The three row operations fall from 0.081 to 0.026 ms a token on the 0.5B at 512 tokens and from 0.335 to 0.083 on
-  Phi-3-mini. The whole-prefill line is two processes minutes apart on a machine in use and decides nothing; the timed
-  window is what is owed.
+  Phi-3-mini. The whole-prefill line is two processes minutes apart on a machine in use and decides nothing.
 
 ### Outcome
 
-Arm F holds all four conditions on the amd64 machine. On the laptop its hashes are identical and its timed pairs were
-not read, so by the stopping rule's last clause and the table's fourth row **F is parked: its pull request is opened
-without merging and the decision is the maintainer's.** What closes it is the laptop's window as registered (on AC
-power, `window.sh` with arms `A1 F1 F2 A2 A3 F3 F4 A4`, about 75 minutes).
+The change was merged by the maintainer (goinfer #1688, 2026-12-09 20:10 PST) before the laptop's window ran, on the
+amd64 result. What the rule's table gives with both windows in:
 
-Arm G's result is in `cap.md` on the branch `pf-ffn-actcap`.
+- **amd64:** all four conditions hold.
+- **arm64:** same bits and memory hold; 14 of 20 pairs, and one cell's median slower by more than 1%. That is the
+  table's last row: **"it does not ship as it is."** The second-to-last clause ("fewer than 16 of 20 on every machine")
+  is not met, since amd64 passes; the slower cell alone gives the row.
+
+So by its own rule the merged change is not shown to be a gain on arm64, and its registered window read one cell 17%
+slower. The recheck above points at the machine's state in that cell and not at the fan-out, but a recheck is not the
+registered instrument. What would settle it under the rule is a new registration for arm64 (a second window is not
+allowed by this one), on a machine not in use; until then the maintainer has the choice of leaving the merge as it is
+or turning the row fan-out off on arm64 (`RowFanoutMinElems` and `parallelRows` have no architecture switch today).
+
+Arm G's result is in `cap.md` (merged as goinfer #1689 with the maintainer's approval; it changes nothing on arm64).
 
 ## What is structural and what is kernel-bound
 
@@ -257,7 +315,9 @@ audit.
 
 ## Not verified
 
-- No timed pair on arm64 (above).
+- Whether the row fan-out is slower, equal or faster on the 1.5B at 3,900 tokens on arm64: the window says slower, the
+  recheck says equal, and neither was read on an idle machine.
+- What slowed the laptop between 20:36 and 21:00 PST.
 - Phi-3-mini at 3,900 tokens was not priced or timed.
 - The 5900XT's default of 32 threads was not timed (the clock collapse named under Design); the hashes were read there.
 - The new tests ran on arm64 and were vetted for amd64; on amd64 they run in CI.
@@ -269,4 +329,4 @@ audit.
 - `mem.py`: the memory runs of a window log, three arms.
 - `prof.sh`, `ops_regions.py`, `opcpu.py`, `instrument.patch.txt`: the pricing pass.
 - `amd64/window.log`, `amd64/hash-F.log`, `amd64/price-base` (the pricing pass's per-operation summaries);
-  `arm64/hash-F.log`, `arm64/opcpu-base`, `arm64/opcpu-rows`.
+  `arm64/window.log`, `arm64/hash-F.log`, `arm64/opcpu-base`, `arm64/opcpu-rows`, `arm64/recheck-1.5B-3900`.

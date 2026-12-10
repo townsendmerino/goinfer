@@ -6,6 +6,8 @@
 the table below the cap is recommended. It changes a worker cap, so it is opened for the maintainer and is not merged by
 this record's rule. The rule was written and pushed before the window.**
 
+**Merged as goinfer #1689 on 2026-12-09 with the maintainer's approval of the cap.**
+
 **The decision.** Whether CPU prefill on amd64 takes commit `59d94495e` (`activationFanoutWorkers`: `GOMAXPROCS` up to
 the architecture's `activationFanoutWorkersMax`, 16 off arm64 and 6 on it, never under 6; it sets how many goroutines
 the activation's fan-out and `parallelRows` split over), against arm F, `3bc142bfd`, where the count is 6 everywhere.
