@@ -180,7 +180,7 @@ Three things that make the June plan's assumptions stale, in the direction of *m
    real-checkpoint parity gate: `backend/cuda/qwen25vl_resident_real_test.go`, cosine 0.99+/exact argmax on
    a forced-trajectory decode step past a real image block, mropeDelta confirmed nonzero so the
    m-RoPE split is genuinely exercised). **Gemma 3 (`GenerateVL`) closed 2026-09-08**: needed no
-   m-RoPE work — plain `Forward` suffices — real-checkpoint gate built (`scripts/pin_gemma3_real.py`
+   m-RoPE work — plain `Forward` suffices — real-checkpoint gate built (`scripts/pin_gemma3_real.py`, since removed,
    + `backend/cuda/gemma3_resident_real_test.go`, a pre-sized 896×896 test image so goinfer's bilinear
    resize vs HF's bicubic is a non-issue), decode-step cosine **0.998167**, exact argmax, tighter
    than Qwen's (no m-RoPE noise to contend with). **Measured decode-only speedup (text-decoder
@@ -388,7 +388,7 @@ number is published without provenance.
   cosine 1.000000 against a real HF forward on a fixture designed to fail under either the wrong
   (old) claim or a causal-only forward — see that file's own doc comments for the correctness
   proof (a query's valid key range is always a single contiguous interval, never two disjoint
-  ones) and `scripts/pin_gemma4_vl_bidir_image.py` for the discriminating fixture.
+  ones) and `scripts/pin_gemma4_vl_bidir_image.py` (removed; in git history) for the discriminating fixture.
 
   Video: frame-sampling into the same `embed_vision(...)` image path per-frame, not a separate
   temporal mechanism (confirmed for `gemma4_unified`; the plain `gemma4` family reuses the same
@@ -425,7 +425,8 @@ number is published without provenance.
   checkpoint (exercises every component including the real clamp — golden via `GOWORK=off go generate -run refforward ./internal/vision/`, fixture builder named in refforward's `docs/anchors.md`),
   and cosine **1.000000000** (max|diff| ≈6.9e-6, pure f32 rounding noise across 16 layers) against
   the REAL `google/gemma-4-E2B-it` vision-tower weights on synthetic patches, matched f32 precision
-  both sides (`scripts/pin_gemma4_vision_real.py`). The aspect-ratio tiling rule
+  both sides (then `scripts/pin_gemma4_vision_real.py`; now a go:generate line in
+  `internal/vision/refforward_goldens_realckpt_test.go`). The aspect-ratio tiling rule
   (`Gemma4AspectRatioSize`) is cross-checked numerically against the real
   `get_aspect_ratio_preserving_size` formula on five width/height/budget combinations — exact
   match. Pixel-level resize parity (PIL bicubic vs this repo's bilinear) is a known, explicitly
@@ -500,8 +501,8 @@ number is published without provenance.
   was itself a later pass after their original CPU-only `GenerateVL`/`GenerateQwenVL` shipped first.
 
   **Gated at cosine 1.000000, exact argmax** against a real, non-degenerate tiny
-  `Gemma4ForConditionalGeneration` fixture (`scripts/pin_gemma4_vl_tiny.py` +
-  `scripts/pin_gemma4_vl_image.py`, `decoder/gemma4_vl_test.go`) — both the text-only path and the
+  `Gemma4ForConditionalGeneration` fixture (built by `scripts/pin_gemma4_vl_tiny.py` + `scripts/pin_gemma4_vl_image.py`, both since
+  removed; `decoder/gemma4_vl_test.go`) — both the text-only path and the
   full image→embed→splice→logits path. The fixture deliberately carries `num_kv_shared_layers=2`
   (of 4 layers, alternating sliding/full types) and norms/layer_scalar strengthened away from HF's
   identity-init defaults, not an incidental choice — see the next paragraph.
@@ -567,8 +568,8 @@ number is published without provenance.
   path, `decoder/kvcache.go`, or the loader/`Architecture` layer.
 
   **Gated at cosine 1.000000, exact argmax**, on a real, non-degenerate, self-verifying-non-vacuous
-  fixture (`scripts/pin_gemma4_vl_bidir_tiny.py` + `pin_gemma4_vl_bidir_image.py`,
-  `decoder/gemma4_vl_bidir_test.go`): `layer_types` mixing both sliding and full attention (the
+  fixture (built by `scripts/pin_gemma4_vl_bidir_tiny.py` + `pin_gemma4_vl_bidir_image.py`, both since
+  removed; `decoder/gemma4_vl_bidir_test.go`): `layer_types` mixing both sliding and full attention (the
   masking correction above applies to both), an image block deliberately longer than
   `sliding_window` and positioned so the block's own start falls outside the last block position's
   causal window — the exact shape that distinguishes a real blockwise-OR-causal mask from a
@@ -611,7 +612,7 @@ number is published without provenance.
   E2B/E4B path — which declines resident admission entirely (PLE feature gate) — is untouched.
 
   **Gated on real hardware** (this box's RTX 2070 SUPER, not just a tiny synthetic fixture): a new
-  SCALED checkpoint (`scripts/pin_gemma4_vl_bidir_scaled.py` → `testdata/gemma4-vl-bidir-scaled/`)
+  SCALED checkpoint (`scripts/pin_gemma4_vl_bidir_scaled.py`, since removed, → `testdata/gemma4-vl-bidir-scaled/`)
   combining `pin_gemma4_dense_scaled.py`'s real geometry (hidden 1024, 12 layers, 5:1 sliding/full,
   head_dim 256 local / 512 global, K=V on the two global layers — the geometry a tiny hd=16
   fixture can't exercise, per that script's own documented history) with a vision tower and
@@ -715,7 +716,8 @@ number is published without provenance.
   (`MRoPEComponentInterleaved`, `internal/runtime/rope/rope.go`, pinned directly against the real HF slicing
   logic, not a re-derivation of it). Tiny-golden text-only parity: cosine 1.0, exact argmax +
   continuation (`decoder/qwen3vl_test.go`, the qwen3vl_tiny pin script (refforward's docs/anchors.md)). Real-checkpoint gate
-  written (`decoder/qwen3vl_real_test.go`, `scripts/pin_qwen3vl_real.py`,
+  written (`decoder/qwen3vl_real_test.go`, golden from a go:generate line in
+  `decoder/refforward_goldens_realckpt_test.go`,
   `GOINFER_QWEN3VL_2B`/`testdata/assets.json`) but **not yet run — `Qwen/Qwen3-VL-2B-Instruct` is
   not present on this box as of 2026-09-08**; the gate skips cleanly rather than being silently
   absent, and this is a real, tracked gap, not a forgotten one.

@@ -25,7 +25,7 @@ page adds no rule. It lists the ones an agent that did not load `CLAUDE.md` has 
   record whose `reference` does not name refforward (`CLAUDE.md`, "Tests"; the model-bring-up skill has the order of work).
 - **CI runs no CUDA or Metal device test.** A change to a GPU backend is not verified by a green CI run or by goldens run on
   another architecture: say which device tests ran, on which box, or say that none did.
-- **A number enters a doc only with its provenance,** and a comparison with a peer goes through `scripts/bench_peer.py`
+- **A number enters a doc only with its provenance,** and a comparison with a peer goes through `go run ./cmd/repotool bench-peer`
   (`CLAUDE.md`, "Models and benchmarks"). Describe a dataset from the file, not from memory.
 - **A gate, a default, a guard threshold and a tag are the owner's.** Do not promote a parity gate, change a default or add a
   family to a delivered-precision list without the gate that list names.

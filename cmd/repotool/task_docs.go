@@ -757,7 +757,13 @@ func (c *tdCtx) cmdCheck(args []string) int {
 		head  string
 		strip string
 	}
-	scans := []scanSpec{{c.store(), regexp.QuoteMeta(c.legacy) + "?" + regexp.QuoteMeta(c.tasks), c.legacy}}
+	// head matches a task-doc path with or without the legacy prefix; it is used both as RE2 and as git grep -E
+	// (POSIX ERE), so it uses only syntax the two share.
+	head := regexp.QuoteMeta(c.tasks)
+	if c.legacy != "" {
+		head = "(" + regexp.QuoteMeta(c.legacy) + ")?" + head
+	}
+	scans := []scanSpec{{c.store(), head, c.legacy}}
 	if c.notes != "" {
 		scans = append(scans, scanSpec{c.root, "docs/tasks/", "docs/"})
 	}

@@ -51,7 +51,7 @@ than 60 days:
   `git -C ../goinfer-notes log --since=<date> --name-only -- tasks queues plans` for the working record), and the
   sessions' memory index. A keyword hit is a lead, not a recurrence: read the commit or record and decide whether the same
   failure happened again, or only the same word.
-- Note whether a script or guard now enforces the rule (`cmd/lint`, `touched.py`, the citation lint, `claude-guard`, a
+- Note whether a script or guard now enforces the rule (`cmd/lint`, `repotool touched`, the citation lint, `claude-guard`, a
   test). An enforced rule's prose can shrink to the command that enforces it.
 
 | rule (file, section) | incident date | recurred since? (evidence) | enforced by | proposal |

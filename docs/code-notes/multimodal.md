@@ -353,7 +353,7 @@ Moved from `multimodal/gemma4_audio_e2b_real_test.go` (the comment at the pre-re
 TestGemma4E2BAudioTower is G-S5a of docs/completed/task-multimodal-support-2026-10.md (S5, registered before this ran):
 Gemma 4 E2B's audio tower and embed_audio, from E2B's own checkpoint (GOINFER_GEMMA4_E2B, default
 ~/models/gemma-4-E2B-unq), through aikit's audio package, against transformers' reference
-(scripts/pin_gemma4_e2b_audio.py; its artifacts in GOINFER_E2B_AUDIO_ARTIFACTS, default
+(scripts/pin_gemma4_e2b_audio.py, since removed and kept in git history; its artifacts in GOINFER_E2B_AUDIO_ARTIFACTS, default
 ~/goinfer-logs/gemma4-e2b-audio) on the three committed clips. Fed HF's log-mel, every stage (the subsampler, each
 block, the tower, the embedder) must be at soft-token cosine >= 0.9999; the first stage under it is named, and a worst
 stage in 0.999-0.9999 is ambiguous (parked). Also recorded, not graded by G-S5a: aikit's own log-mel against HF's, the
@@ -367,7 +367,7 @@ Moved from `multimodal/qwen3asr_real_test.go` (the comment at the pre-registrati
 ```text
 G-S14b3 of docs/completed/task-multimodal-support-2026-10.md (registered before this code): Qwen3-ASR-0.6B's audio encoder and projector, goinfer float32 on the CPU, against transformers
 float32 on three clips (the LibriSpeech clip, 12 s of synthetic signal, 46.8 s of the LibriSpeech clip tiled so that several attention windows span the clip). The reference is
-scripts/pin_qwen3asr_real.py's, which converts the checkpoint by a pure rename (transformers 5.15.0 cannot read it as shipped) and proves the conversion by transcribing the clip.
+scripts/pin_qwen3asr_real.py's (since removed and kept in git history), which converts the checkpoint by a pure rename (transformers 5.15.0 cannot read it as shipped) and proves the conversion by transcribing the clip.
 Bar: every output token's cosine >= 0.9999 and the token count exact. (a) feeds the encoder the reference's own features, isolating the encoder; (b) feeds it the Go front end's, recorded.
 ```
 
@@ -386,7 +386,7 @@ Moved from `multimodal/qwen3asr_test.go` (the comment at the pre-registration li
 
 ```text
 G-S14b1 and G-S14b2 of docs/completed/task-multimodal-support-2026-10.md (registered before this code): aikit's Qwen3-ASR front end against transformers 5.15.0's
-Qwen3ASRFeatureExtractor, and its audio encoder and projector against the transformers modules on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py,
+Qwen3ASRFeatureExtractor, and its audio encoder and projector against the transformers modules on a tiny random-weight checkpoint in the real layout. Goldens: scripts/pin_qwen3asr_features.py (since removed; its golden is committed),
 the qwen3asr_tiny pin script (refforward's docs/anchors.md).
 ```
 
@@ -396,7 +396,7 @@ Moved from `multimodal/whisper_encoder_real_test.go` (the comment at the pre-reg
 
 ```text
 G-S14d2 (small) and G-S14d3 (large-v3) of docs/completed/task-multimodal-support-2026-10.md (registered before this code): a real Whisper checkpoint's encoder, goinfer float32 on the CPU, against
-transformers float32 (scripts/pin_whisper_real.py: the reference is proved real by transcribing the LibriSpeech clip) on the LibriSpeech clip and 25 s of synthetic signal. Bar: every one of
+transformers float32 (scripts/pin_whisper_real.py, since removed and kept in git history: the reference is proved real by transcribing the LibriSpeech clip) on the LibriSpeech clip and 25 s of synthetic signal. Bar: every one of
 the 1500 frames' cosine >= 0.9999; the largest absolute difference is recorded. The Go front end's features are run through the encoder as well and recorded beside.
 ```
 
@@ -408,7 +408,7 @@ Moved from `multimodal/whisper_features_golden_test.go` (the comment at the pre-
 G-S14a (docs/completed/task-multimodal-support-2026-10.md, registered before this code): aikit's Whisper front end against transformers 5.15.0's WhisperFeatureExtractor, both of its
 paths. Bars per case: the shape, the largest absolute difference <= 5e-05 against each reference path, the mean <= 1e-06, and the valid-frame count equal to the extractor's mask. The
 reference paths differ from each other by up to 3.1e-05 on these inputs (the golden's meta.json), so 5e-05 is about 1.6 times their own spread. Six planted defects must each put some
-case over the bar. The golden is scripts/pin_whisper_features.py's.
+case over the bar. The golden is scripts/pin_whisper_features.py's (committed; the script was removed).
 ```
 
 ## TestGemma4AudioResample
@@ -426,7 +426,7 @@ Moved from `multimodal/pixtral_real_test.go` (the comment at the top of the file
 
 ```text
 S10, Ministral 3 (Pixtral), G-S10m-a and G-S10m-b (docs/completed/task-multimodal-support-2026-10.md, registered
-2026-10-09 before any code), against transformers' references from scripts/pin_pixtral_real.py (nobara;
+2026-10-09 before any code), against transformers' references from scripts/pin_pixtral_real.py (since removed and kept in git history; nobara;
 ```
 
 ## TestGemma3PromptBlock

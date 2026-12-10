@@ -177,7 +177,7 @@ below is declaring it (§3), not proving it.
   longer exists. That clause is now struck at its own site, and this line is what replaces it, so
   the obligation is recorded rather than merely the old plan removed. Scope: the same legs the
   2026-08-27 re-anchor covered (§B4.1/§B4.2, §B5.1, §B6.3, §B7.1, §B8) re-run at the RC commit, on
-  `scripts/bench_peer.py` — **not** `bench_compare.sh`, which drives no peer.
+  `go run ./cmd/repotool bench-peer` — **not** `bench_compare.sh`, which drives no peer.
 
 ## 3. API freeze and compatibility — the declaration §0 says is owed
 

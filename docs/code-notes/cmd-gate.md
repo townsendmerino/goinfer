@@ -349,7 +349,7 @@ group as one process per model family, so no process holds two large checkpoints
 - **An all-skip family process is noted, not vacuous.** A family whose checkpoints are absent (archived to `/srv/models`) skips whole;
   the tier's skip census names each test, as it did when those skips sat inside a half.
 - **Running one group:** `go run ./cmd/gate cuda-heavy -list` prints the partition; `-group <label>` runs chosen groups alone with
-  their memory sampled (under `timing_lock.py run` on the CUDA box).
+  their memory sampled (under `go run ./cmd/repotool timing-lock run` on the CUDA box).
 - **A single test can exceed the goal on its own.** Grouping cannot split one test. The 2026-10-15 readings are in
   `docs/measurements/b23-cuda-heavy-split-2026-10-15.md`.
 
@@ -543,7 +543,7 @@ was a strict SUBSET of CI's: no staticcheck at all, vet without the goinfer_test
 narrower packages, no build. So CI went red on `staticcheck -tags cuda` and stayed red for three
 commits, and running this gate — the thing you run INSTEAD of remembering — would not have caught
 it either. Adding staticcheck would fix the instance and leave the class open: the next check CI
-gains reopens the gap. So the list is DERIVED from .github/workflows/ci.yml by ci_checks.py, and a
+gains reopens the gap. So the list is DERIVED from .github/workflows/ci.yml by `go run ./cmd/repotool ci-checks`, and a
 check CI adds appears here with no edit to this file.
 ```
 

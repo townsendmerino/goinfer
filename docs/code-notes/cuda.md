@@ -4390,7 +4390,7 @@ Moved from `backend/cuda/gemma4_emodel_real_test.go` (the comment above `TestGem
 ```text
 TestGemma4EModel_realE4BAnchorDump is an EXPLORATORY dump, not a gate. G-E4B-C1 failed (CUDA against the CPU: 87.59% teacher-forced, 3/8 free-run passes, against the E2B's 94.48% and 7/8), and a G3 comparison
 of two int4 implementations cannot say which of them, if either, is wrong. This writes, for the CPU's own greedy sequence on each of G3's prompts, both arms' top-8 (id, logit) at every position, so that an HF
-float32 forward over the SAME ids (scripts/anchor_e4b_hf.py) can say, at every position where the arms disagree, which one HF sides with. Output: $E4B_ANCHOR_DIR (default ~/goinfer-logs/e4b-anchor/dump.json).
+float32 forward over the SAME ids (docs/measurements/multimodal-support-2026-10/s6-e4b/anchor_e4b_hf.py) can say, at every position where the arms disagree, which one HF sides with. Output: $E4B_ANCHOR_DIR (default ~/goinfer-logs/e4b-anchor/dump.json).
 ```
 
 ## TestGemma4EModel_realE4BF32Dump
@@ -4399,7 +4399,7 @@ Moved from `backend/cuda/gemma4_emodel_real_test.go` (the comment above `TestGem
 
 ```text
 TestGemma4EModel_realE4BF32Dump is an EXPLORATORY follow-up to TestGemma4EModel_realE4BAnchorDump, not a gate. The anchor read both int4 arms about 77% from HF float32 (CPU 77.70%, CUDA 77.01%) against 87.59% from each other, which a shared
-deviation or plain int4 sensitivity could both produce. This removes quantization: goinfer's CPU forward in float32 (Options.Quant "f32") teacher-forced over the SAME ids, written in the dump's shape so scripts/anchor_e4b_hf.py can
+deviation or plain int4 sensitivity could both produce. This removes quantization: goinfer's CPU forward in float32 (Options.Quant "f32") teacher-forced over the SAME ids, written in the dump's shape so docs/measurements/multimodal-support-2026-10/s6-e4b/anchor_e4b_hf.py can
 compare it with HF float32. If the implementation is right, float32 against float32 is near-identical; if it is not, the gap is the bug.
 ```
 
@@ -4640,7 +4640,8 @@ The fixture keeps hidden=2816 / moe_inter=704 / head_dim 256 local, 512 global K
 26B's per-expert and per-head geometry — and shrinks only expert count and depth. Its per-group
 weight scales are TRANSPLANTED from the real 26B (log2std 0.32, 24.1x spread on experts vs 0.27 /
 5.0x for random init), because a fused-multiply-add defect that cost 84% stream divergence in
-v0.9.0 was invisible on uniform random weights. See scripts/pin_gemma4_moe_scaled.py.
+v0.9.0 was invisible on uniform random weights. The fixture's builder, scripts/pin_gemma4_moe_scaled.py,
+was removed; `git show 036f568c1^:scripts/pin_gemma4_moe_scaled.py` recovers it.
 ```
 
 ## TestGemma4MoEScaled_residentParity.amendment
@@ -6325,7 +6326,7 @@ Moved from `backend/cuda/prefill_moe_test.go` (the comment above `TestPrefillMoE
 
 ```text
 TestPrefillMoE_real26B is the same assertion against the model this was built for — M26, the
-Gemma-4-26B-A4B kind-4 .giw bundle, loaded with -moe-cache-experts exactly as scripts/bench_peer.py
+Gemma-4-26B-A4B kind-4 .giw bundle, loaded with -moe-cache-experts exactly as `go run ./cmd/repotool bench-peer`
 launches it.
 
 It is NOT redundant with the fixture gate above, and the difference is the point. No fixture here

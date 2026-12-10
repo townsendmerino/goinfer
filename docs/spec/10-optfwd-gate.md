@@ -139,7 +139,7 @@ because another job started on the box ten minutes in. All five were discarded. 
 most measurements: contention adds variance, and variance is the quantity under test. I predicted the
 contaminated CVs were inflated and the true values lower — **measured clean, they are slightly
 HIGHER** (3.29 vs 2.71, 7.86 vs 7.45), so this variance is the feature's own hit/miss lottery and not
-the neighbouring job. `bench_peer.py` now re-checks idle before every cell and REFUSES on timeout
+the neighbouring job. `bench_peer.py` (now `go run ./cmd/repotool bench-peer`) re-checks idle before every cell and REFUSES on timeout
 rather than measuring anyway.
 
 ## What must be measured before building
