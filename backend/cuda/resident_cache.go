@@ -99,7 +99,6 @@ func (r *cudaResident) permuteQueued(drop bool) error {
 func (r *cudaResident) rollbackAdmits(c *expertCache) {
 	c.Rollback(r.pendingAdmits)
 	r.pendingAdmits = r.pendingAdmits[:0]
-	r.dmaStageOff = 0
 }
 
 // allocSlotStacks allocates the slot stacks of every routed layer in moeLayers, r.cacheSlots deep. record keeps each
@@ -700,6 +699,9 @@ func (r *cudaResident) loadRoutedExperts(L *cudaLayer) error {
 	// Every admit made in THIS call is provisional until the batch lands. On any error below they are rolled back, so
 	// a failed upload cannot leave the cache asserting residency for bytes that were never copied.
 	r.pendingAdmits = r.pendingAdmits[:0]
+	// dmaStage starts over: r.stream waited on every copy the previous call staged (waitMiss) before the router this call
+	// waited for, so the device has read them all.
+	r.dmaStageOff = 0
 	for j := 0; j < r.topK; j++ {
 		e := r.hostIdx[j]
 		slot, hit := c.Admit(e)
