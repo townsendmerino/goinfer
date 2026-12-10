@@ -139,6 +139,9 @@ func (r *cudaResident) prefillMoEExpertMajorEligible(Ly *cudaLayer) bool {
 // nowhere safe to fall back to without redoing routing.
 func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, M, hidden int) error {
 	defer r.onLine(mem.LineScratch)()
+	if err := r.drainCPUCopies(); err != nil { // this path writes the expert slots
+		return err
+	}
 	st := &moeExpertMajorState{M: M, hidden: hidden, moeInter: r.moeInter, topK: r.topK}
 	var actScratch, routeScratch []Buffer
 	releaseList := func(list *[]Buffer) {
