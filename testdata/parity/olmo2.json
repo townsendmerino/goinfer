@@ -9,7 +9,7 @@
     "decoder/glm4_exaone4_olmo2_test.go",
     "internal/runtime/families/arch_glm4_exaone4_olmo2.go"
   ],
-  "deps_hash": "sha256:54c4d2319c2b042b01f9bc0734e3a0fa53b66bf6471c93b066e424dac565de29",
+  "deps_hash": "sha256:1a2000280f3becbadd3ff9697119ae0e8e3eb0cbf30447a4d160f1653320f07b",
   "status": "validated",
   "validated_at": "24f3f7604",
   "date": "2026-12-08",
