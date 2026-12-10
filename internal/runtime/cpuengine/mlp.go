@@ -3,6 +3,7 @@ package cpuengine
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -262,6 +263,42 @@ func parallelElementwise(n int, fn func(lo, hi int)) {
 			fn(lo, hi)
 		})
 	}
+	wg.Wait()
+}
+
+// RowFanoutMinElems is the element count (rows times the row's width) at and above which parallelRows fans out. Below it a whole
+// operation costs tens of microseconds, the order of waking the workers. It is the count aikit's activation quantizer splits its
+// rows at.
+const RowFanoutMinElems = 1 << 16
+
+// parallelRows runs fn over [0, rows) on up to activationFanoutWorkers goroutines, the caller's among them, when rows*width
+// elements reach RowFanoutMinElems; otherwise it runs fn(0, rows) on the caller's. The ranges are handed out from a shared counter,
+// about four to a worker, so a worker that wakes late takes fewer and the caller works instead of waiting for it.
+//
+// fn must compute each row from that row alone (no read of another row's output, no shared accumulator). Which goroutine takes a
+// range then does not enter the arithmetic, so the result is bit-identical to fn(0, rows): TestWalkBatch_rowFanoutBitIdentical.
+func parallelRows(rows, width int, fn func(lo, hi int)) {
+	workers := min(activationFanoutWorkers, runtime.GOMAXPROCS(0), rows)
+	if !ActivationFanoutEnabled || workers < 2 || rows*width < RowFanoutMinElems {
+		fn(0, rows)
+		return
+	}
+	grain := max(1, rows/(4*workers))
+	var next atomic.Int64
+	run := func() {
+		for {
+			lo := int(next.Add(int64(grain))) - grain
+			if lo >= rows {
+				return
+			}
+			fn(lo, min(lo+grain, rows))
+		}
+	}
+	var wg sync.WaitGroup
+	for range workers - 1 {
+		wg.Go(run)
+	}
+	run()
 	wg.Wait()
 }
 

@@ -1,0 +1,165 @@
+diff --git a/internal/runtime/cpuengine/program_cpu_n.go b/internal/runtime/cpuengine/program_cpu_n.go
+index 0acf3a424..917c90ed9 100644
+--- a/internal/runtime/cpuengine/program_cpu_n.go
++++ b/internal/runtime/cpuengine/program_cpu_n.go
+@@ -3,6 +3,10 @@ package cpuengine
+ import (
+ 	"context"
+ 	"fmt"
++	"runtime/trace"
++	"sync"
++	"syscall"
++	"time"
+ 
+ 	"github.com/townsendmerino/aikit/v2/linalg"
+ 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+@@ -25,6 +29,70 @@ func (c *Cache) batchRowPos(startPos, i int) int {
+ // fastAttn and floorK are runLayersFromEmbedNFloor's: the f32 attention kernel is a choice of the request, not of the model, so
+ // it is the walker's input; the program's attention order names the exact kernel the request may replace. rows carries each row's
+ // token id and the prompt's bidirectional spans; Gemma 4's operations need it, and every other family passes nil.
++// pfReg is local audit instrumentation: around an operation of the batched walk, a trace region when the execution tracer is
++// on, and with PfOpsOn the operation's wall time and the process's CPU time (getrusage) while it ran. The walk is one
++// goroutine, so the process's CPU time inside an operation is that operation's workers'.
++var (
++	PfOpsOn bool
++	pfOpsMu sync.Mutex
++	pfOps   = map[string]*PfOp{}
++)
++
++type PfOp struct {
++	Calls     int
++	Wall, CPU time.Duration
++}
++
++func pfCPUNow() time.Duration {
++	var ru syscall.Rusage
++	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
++	return time.Duration(ru.Utime.Sec)*time.Second + time.Duration(ru.Utime.Usec)*time.Microsecond +
++		time.Duration(ru.Stime.Sec)*time.Second + time.Duration(ru.Stime.Usec)*time.Microsecond
++}
++
++// PfOpsTake returns the counters since the last call and clears them.
++func PfOpsTake() map[string]*PfOp {
++	pfOpsMu.Lock()
++	defer pfOpsMu.Unlock()
++	m := pfOps
++	pfOps = map[string]*PfOp{}
++	return m
++}
++
++func pfReg(name string) func() {
++	on, tr := PfOpsOn, trace.IsEnabled()
++	if !on && !tr {
++		return func() {}
++	}
++	var r *trace.Region
++	if tr {
++		r = trace.StartRegion(context.Background(), name)
++	}
++	var t0 time.Time
++	var c0 time.Duration
++	if on {
++		t0, c0 = time.Now(), pfCPUNow()
++	}
++	return func() {
++		if on {
++			c1, d := pfCPUNow(), time.Since(t0)
++			pfOpsMu.Lock()
++			o := pfOps[name]
++			if o == nil {
++				o = &PfOp{}
++				pfOps[name] = o
++			}
++			o.Calls++
++			o.Wall += d
++			o.CPU += c1 - c0
++			pfOpsMu.Unlock()
++		}
++		if r != nil {
++			r.End()
++		}
++	}
++}
++
+ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float32, cache *Cache, fastAttn bool, floorK int, ps *PrefillPassScratch, rows *BatchRows) ([]float32, error) {
+ 	arch := m.W.Arch
+ 	be := m.Be
+@@ -125,6 +193,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
+ 				return nil, errNoGemma4State(l, o)
+ 			}
+ 			t0 := CostStart(cache)
++			endReg := pfReg(fmt.Sprintf("op:%d", int(o.Kind)))
+ 			switch o.Kind {
+ 			case opNorm:
+ 				src, dst := reg(o.In), reg(o.Out)
+@@ -144,10 +213,14 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
+ 					qkvOps[2] = linalg.BatchOp{W: &lw.VProj, Dst: v}
+ 					MatmulW8A8Batch(be, ws, x, K, lw.QProj.Cols(), qkvOps[:], lw.QProj.ActQuantGroup())
+ 				} else {
++					e := pfReg("sub:qkv-quant")
+ 					hq.prepareWS(be, ws, &lw.QProj, x, K)
++					e()
++					e = pfReg("sub:qkv-mm")
+ 					MatmulPreWS(be, ws, &lw.QProj, hq, x, q, K)
+ 					MatmulPreWS(be, ws, &lw.KProj, hq, x, k, K)
+ 					MatmulPreWS(be, ws, &lw.VProj, hq, x, v, K)
++					e()
+ 				}
+ 				if o.Proj.Bias {
+ 					for i := range K {
+@@ -242,6 +315,7 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
+ 			default:
+ 				return nil, fmt.Errorf("decoder: layer %d: operation %v is not implemented on the CPU's batched walker", l, o.Kind)
+ 			}
++			endReg()
+ 			if cache.Cost != nil {
+ 				m.countOpN(cache, o, lw, l, K, causalRows(cache, l, startPos, K), t0)
+ 			}
+@@ -344,14 +418,22 @@ func (m *Engine) ffnBatch(p *ffnParams, x, out []float32, outReg opReg, lw *darc
+ 		guOps[1] = linalg.BatchOp{W: &lw.UpProj, Dst: up}
+ 		MatmulW8A8Batch(be, ws, x, K, lw.GateProj.Cols(), guOps[:], lw.GateProj.ActQuantGroup())
+ 	} else {
++		e := pfReg("sub:ffn-quant")
+ 		hq.prepareWS(be, ws, &lw.GateProj, x, K)
++		e()
++		e = pfReg("sub:ffn-gateup")
+ 		MatmulPreWS(be, ws, &lw.GateProj, hq, x, gate, K)
+ 		MatmulPreWS(be, ws, &lw.UpProj, hq, x, up, K)
++		e()
+ 	}
++	e := pfReg("sub:ffn-act")
+ 	if err := activateRows(p.Act, gate, up); err != nil {
+ 		return err
+ 	}
++	e()
++	e = pfReg("sub:ffn-down")
+ 	MatmulWS(be, ws, &lw.DownProj, gate, out, K)
++	e()
+ 	return nil
+ }
+ 
+--- a/decoder/pfaudit_test.go
++++ b/decoder/pfaudit_test.go
+@@ -100,7 +100,9 @@
+ 	} else {
+ 		say("loaded, not warmed")
+ 	}
++	cpuengine.PfOpsOn = os.Getenv("PFA_OPCPU") == "1"
+ 	for rep := range reps {
++		cpuengine.PfOpsTake()
+ 		c := cost.New()
+ 		ctx := cost.WithCounter(context.Background(), c)
+ 		var ms0, ms1 runtime.MemStats
+@@ -131,6 +133,12 @@
+ 		w := wall.Seconds()
+ 		say("%s depth=%d rep=%d: ttft %.1f ms  cpu %.2f s (user %.2f sys %.2f)  busy %.2f cpus  %.1f tok/s", name, depth, rep,
+ 			w*1000, cpu, u1-u0, s1-s0, cpu/w, float64(depth)/w)
++		if cpuengine.PfOpsOn {
++			for k, o := range cpuengine.PfOpsTake() {
++				say("%s depth=%d rep=%d opcpu %-14s calls %4d  wall %9.3f ms  cpu %10.3f ms  busy %5.2f", name, depth, rep, k, o.Calls,
++					o.Wall.Seconds()*1000, o.CPU.Seconds()*1000, o.CPU.Seconds()/max(o.Wall.Seconds(), 1e-9))
++			}
++		}
+ 		if rep == reps-1 || os.Getenv("PFA_OPS") == "all" {
+ 			ks0PrintPhase(say, name, depth, rep, "prefill", c.Report().Prefill)
+ 		}
