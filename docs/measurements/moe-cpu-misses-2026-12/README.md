@@ -108,6 +108,9 @@ intermediate code, and two agree on all 40 layers. `TestMoECPUMissesStep` applie
 On the final binary, with the corrected test (`final.log`): the Step test passes at all 8 positions, and F1 reads a worst
 relative L2 of 1.1e-7 over 24 positions, 50 experts computed on the CPU.
 
+After the rule was tightened, on a build with `main` merged in (`final-review.log`): both pass again; position 16 reads a largest
+step of 1 and at most one differing code in an expert.
+
 ## Costs
 
 - **Page-locked host memory:** the layer's int8 MoE input (hidden bytes), its scale and routing weights (4 + 4·topK bytes)
