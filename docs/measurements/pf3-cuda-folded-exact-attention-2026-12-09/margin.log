@@ -1,0 +1,42 @@
+=== RUN   TestKSH6C_marginPriced
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6981 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (69 MiB of scratch; 7111 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestKSH6C_marginPriced/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+cuda: prefill width 2048 rows (117 MiB of scratch; 6501 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[H6C-G2] qwen2.5-coder-0.5b-instruct-q4_k_m.gguf: post-pool 25 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 49 buffers, 288.00 MiB charged against kvChargedBytes 288.00 MiB; margin 204.1 MiB planned, 204.1 MiB on the built resident (at 16384 positions)
+[H6C-G5] qwen2.5-coder-0.5b-instruct-q4_k_m.gguf: context 16384 (planned 16384), 1 KV slots, margin 204.1 MiB
+[H6C-G3] qwen2.5-coder-0.5b-instruct-q4_k_m.gguf: planned 16384, the build's exact figure allows 16384 (ceiling 16384); the rounding bound 8363 positions, Plan's dense residual 341 positions; 0 below, 8427 allowed
+=== RUN   TestKSH6C_marginPriced/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+cuda: prefill width 2048 rows (210 MiB of scratch; 5625 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[H6C-G2] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf: post-pool 25 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 57 buffers, 560.00 MiB charged against kvChargedBytes 560.00 MiB; margin 230.3 MiB planned, 230.3 MiB on the built resident (at 16384 positions)
+[H6C-G5] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf: context 16384 (planned 16384), 1 KV slots, margin 230.3 MiB
+[H6C-G3] qwen2.5-coder-1.5b-instruct-q4_k_m.gguf: planned 16384, the build's exact figure allows 16384 (ceiling 16384); the rounding bound 4169 positions, Plan's dense residual 146 positions; 0 below, 4233 allowed
+=== RUN   TestKSH6C_marginPriced/gemma-3-4b-it
+cuda: prefill width 1024 rows (208 MiB of scratch; 261 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[H6C-G2] gemma-3-4b-it: post-pool 25 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 69 buffers, 4488.00 MiB charged against kvChargedBytes 4488.00 MiB; margin 310.5 MiB planned, 310.5 MiB on the built resident (at 16384 positions)
+[H6C-G5] gemma-3-4b-it: context 16384 (planned 16384), 1 KV slots, margin 310.5 MiB
+[H6C-G3] gemma-3-4b-it: planned 16384, the build's exact figure allows 16384 (ceiling 16384); the rounding bound 520 positions, Plan's dense residual 15 positions; 0 below, 584 allowed
+=== RUN   TestKSH6C_marginPriced/qwen25vl-3b-instruct
+cuda: prefill width 2048 rows (258 MiB of scratch; 4605 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[H6C-G2] qwen25vl-3b-instruct: post-pool 25 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 73 buffers, 720.00 MiB charged against kvChargedBytes 720.00 MiB; margin 239.0 MiB planned, 239.0 MiB on the built resident (at 16384 positions)
+[H6C-G5] qwen25vl-3b-instruct: context 16384 (planned 16384), 1 KV slots, margin 239.0 MiB
+[H6C-G3] qwen25vl-3b-instruct: planned 16384, the build's exact figure allows 16384 (ceiling 16384); the rounding bound 4153 positions, Plan's dense residual 114 positions; 0 below, 4217 allowed
+=== RUN   TestKSH6C_marginPriced/gemma-4-E2B_q4_0-it.gguf
+cuda: prefill width 2048 rows (464 MiB of scratch; 5091 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+[H6C-G2] gemma-4-e2b-gguf/gemma-4-E2B_q4_0-it.gguf: post-pool 26 buffers, 2.00 MiB charged against postPoolBytes 2.00 MiB; pools 31 buffers, 636.00 MiB charged against kvChargedBytes 636.00 MiB; margin 339.0 MiB planned, 339.0 MiB on the built resident (at 16384 positions)
+[H6C-G5] gemma-4-e2b-gguf/gemma-4-E2B_q4_0-it.gguf: context 16384 (planned 16384), 1 KV slots, margin 339.0 MiB
+[H6C-G3] gemma-4-e2b-gguf/gemma-4-E2B_q4_0-it.gguf: planned 16384, the build's exact figure allows 16384 (ceiling 16384); the rounding bound 1764 positions, Plan's dense residual 114 positions; 0 below, 1828 allowed
+--- PASS: TestKSH6C_marginPriced (29.09s)
+    --- PASS: TestKSH6C_marginPriced/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf (1.71s)
+    --- PASS: TestKSH6C_marginPriced/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf (3.58s)
+    --- PASS: TestKSH6C_marginPriced/gemma-3-4b-it (7.68s)
+    --- PASS: TestKSH6C_marginPriced/qwen25vl-3b-instruct (8.32s)
+    --- PASS: TestKSH6C_marginPriced/gemma-4-E2B_q4_0-it.gguf (6.44s)
+PASS
+ledger: 20 device(s) released in this run
+rc=0
