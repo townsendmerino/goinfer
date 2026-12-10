@@ -19,14 +19,15 @@ type fakeSeqState struct {
 	truncOK   func(int) bool
 }
 
-func (f *fakeSeqState) Len() int            { return len(f.tokens) }
-func (f *fakeSeqState) Tokens() []int       { return f.tokens }
-func (f *fakeSeqState) Root() Root          { return f.root }
-func (f *fakeSeqState) Images() []ImageSpan { return f.images }
-func (f *fakeSeqState) Classes() []ClassRun { return f.classes }
-func (f *fakeSeqState) Recurrent() bool     { return f.recurrent }
-func (f *fakeSeqState) Checkpoint() int     { return f.ckpt }
-func (f *fakeSeqState) Floor() int          { return f.floor }
+func (f *fakeSeqState) Len() int               { return len(f.tokens) }
+func (f *fakeSeqState) Tokens() []int          { return f.tokens }
+func (f *fakeSeqState) Root() Root             { return f.root }
+func (f *fakeSeqState) Images() []ImageSpan    { return f.images }
+func (f *fakeSeqState) Classes() []ClassRun    { return f.classes }
+func (f *fakeSeqState) Recurrent() bool        { return f.recurrent }
+func (f *fakeSeqState) Checkpoint() int        { return f.ckpt }
+func (f *fakeSeqState) CheckpointSeeded() bool { return false }
+func (f *fakeSeqState) Floor() int             { return f.floor }
 
 func (f *fakeSeqState) ReusablePrefix(prefix int) int {
 	if prefix <= 0 || prefix > len(f.tokens) {
@@ -182,13 +183,13 @@ func TestSequenceState_ScoreRewindReconcileAndShare(t *testing.T) {
 	}
 
 	// DecideRecurrentCheckpoint enforces checkpoint availability and final-pass tail minimum.
-	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 80, 16, true, true); next != 64 || !restore || why != "" {
+	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 80, 16, true, true, false); next != 64 || !restore || why != "" {
 		t.Fatalf("DecideRecurrentCheckpoint valid = (%d, %v, %q), want (64, true, \"\")", next, restore, why)
 	}
-	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 72, 16, true, true); next != 0 || restore || why != "suffix under the final-pass minimum" {
+	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 72, 16, true, true, false); next != 0 || restore || why != "suffix under the final-pass minimum" {
 		t.Fatalf("DecideRecurrentCheckpoint short tail = (%d, %v, %q)", next, restore, why)
 	}
-	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 80, 16, true, false); next != 0 || restore || why != "no checkpoint kept" {
+	if next, restore, why := DecideRecurrentCheckpoint(64, 100, 80, 16, true, false, false); next != 0 || restore || why != "no checkpoint kept" {
 		t.Fatalf("DecideRecurrentCheckpoint missing = (%d, %v, %q)", next, restore, why)
 	}
 }

@@ -69,9 +69,9 @@ type Model struct {
 	// cpuBatch: the batched CPU decode's coordinator (cpu_batch.go) — several CPU generations' decode tokens joined into one
 	// batched forward. nil unless EnableCPUBatch enabled it; Options.CPUBatchDecode chooses when it may.
 	cpuBatch *cpuBatcher
-	// resCkptPrompt is the prompt whose end the resident's recurrent checkpoint holds, saved by the running generation and
-	// recorded on its sequence by the commit (residentCheckpointSave, residentCommitIDs); nil otherwise.
-	resCkptPrompt []int
+	// resCkpt is the recurrent checkpoint the running generation saved, recorded on its sequence by the commit
+	// (residentCheckpointSave, residentCommitIDs); the zero value otherwise.
+	resCkpt residency.SavedCheckpoint
 	// opts is the Options the model was loaded with: the accessors for each load option read it, and ResolveKV reads it for the
 	// precision each cache delivers (KVPrecisionReport).
 	opts Options
@@ -836,6 +836,34 @@ type genRun struct {
 	completed      bool
 }
 
+// prefillResident prefills r.prompt into the slot acq bound, past its reused rows, and saves the recurrent checkpoint at its end
+// with the logits that start decode. An exact repeat restored from a seeded checkpoint (acq.CkptSeed) has its state at the prompt's
+// end and those logits already: it prefills and saves nothing, and the commit keeps the checkpoint it restored. It reports false when
+// the prefill failed, with r.g.err set unless the KV pool ran out (kvPoolFullEnds).
+func (r *genRun) prefillResident(scope KVScope, acq *kvAcquired) bool {
+	m := r.m
+	r.resCost = m.residentCostFor(cost.FromContext(r.ctx), false)
+	if acq.CkptSeed != nil {
+		r.logits = slices.Clone(acq.CkptSeed)
+		return true
+	}
+	mk := m.resHost().KVPrefillMark(acq.Slot, r.prompt, acq.Reuse, kvAdapterID(r.lora), scope, acq) // the boundary snapshot, taken between two passes
+	r.err = costSpan(r.resCost, cost.FromContext(r.ctx), cost.Prefill, func() (int, error) {
+		var perr error
+		r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.Reuse, r.lora != nil, mk)
+		return prefillComputed(len(r.prompt), acq.Reuse), perr
+	})
+	if r.err != nil {
+		if !kvPoolFullEnds(r.g, r.err, 0) {
+			r.g.err = r.err
+		}
+		return false
+	}
+	m.resHost().SnapshotPrompt(acq.Slot, r.prompt, kvAdapterID(r.lora), scope, *acq)                // before the first decode step writes past the prompt
+	r.g.CheckpointSave, r.g.CheckpointSaved = m.resHost().CheckpointSave(r.prompt, scope, r.logits) // likewise: the state at the prompt's end
+	return true
+}
+
 func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation, cache *KVCache, newCache func() *KVCache, prompt []int, prefillFrom, maxTokens int, sp SamplingParams, commit func(int)) {
 	r := &genRun{m: m, ctx: ctx, out: out, g: g, cache: cache, newCache: newCache, prompt: prompt, prefillFrom: prefillFrom, maxTokens: maxTokens, sp: sp, commit: commit}
 	if r.g.err = m.checkPromptIDs("decoder.Generate", r.prompt, nil); r.g.err != nil {
@@ -987,21 +1015,9 @@ func (m *Model) generateInto(ctx context.Context, out chan<- int, g *Generation,
 			scope = residency.ScopeWithCheckpoint(scope, m.resHost().RecurrentCheckpointer() != nil) // recurrent checkpoint: this path restores, and saves after its prefill
 			acq = m.resHost().AcquireIn(r.prompt, nil, kvAdapterID(r.lora), nil, scope)              // binds the resident KV slot this prompt will use
 			m.resHost().ForgetIDs()
-			mk := m.resHost().KVPrefillMark(acq.Slot, r.prompt, acq.Reuse, kvAdapterID(r.lora), scope, &acq) // the boundary snapshot, taken between two passes
-			r.resCost = m.residentCostFor(cost.FromContext(r.ctx), false)
-			r.err = costSpan(r.resCost, cost.FromContext(r.ctx), cost.Prefill, func() (int, error) {
-				var perr error
-				r.logits, perr = m.residentPrefillSeedMarked(r.ctx, r.prompt, acq.Reuse, r.lora != nil, mk)
-				return prefillComputed(len(r.prompt), acq.Reuse), perr
-			})
-			if r.err != nil {
-				if !kvPoolFullEnds(r.g, r.err, 0) {
-					r.g.err = r.err
-				}
+			if !r.prefillResident(scope, &acq) {
 				return
 			}
-			m.resHost().SnapshotPrompt(acq.Slot, r.prompt, kvAdapterID(r.lora), scope, acq)       // before the first decode step writes past the prompt
-			r.g.CheckpointSave, r.g.CheckpointSaved = m.resHost().CheckpointSave(r.prompt, scope) // likewise: the state at the end of the prompt
 		}
 		r.g.PrefillReused, r.g.PrefillSlot, r.g.PrefillMatch = acq.Reuse, acq.SlotLen, acq.Match
 		r.g.PrefillShared, r.g.KVCopy, r.g.KVCopyDeclined = acq.Shared, acq.CopyDur, acq.Declined
