@@ -2,7 +2,9 @@
 
 <!-- citations-at: c64975a96 -->
 
-**Status: the rule below was written before the timed runs and committed first. Nothing after "Rule" is written yet.**
+**Status: stopped at stage 1 on 2026-12-09. On the Ryzen 9 5900XT the new tile's inner loop is 1.02x to 1.03x the old one, under the 1.2x bar set for going on, so no kernel window, no goinfer window and no pin move were run. The rule below is unchanged and was never reached.**
+
+**Stage-1 reading** (`stage1-inner-loop-5900XT.log`, one weight row against four activation rows, cache-resident, one thread pinned to core 2, exclusive timing lock, 5 old/new pairs a size): K 1,536 66.6 to 68.2 GMAC/s (1.024x), K 4,480 67.9 to 69.7 (1.027x), K 8,960 68.7 to 69.9 (1.018x); every pair 1.02 to 1.04. The bit-identical kernel is the same loop that aikit's branch holds. The Intel Core i5-8257U read about 1.3x on the same loop, but its clock was unstable and it is not the registered machine. On Zen 3 both loops sit near 68 GMAC/s: the two multiplies per row and group (`VPMADDWD` twice before, `VPMADDUBSW` and `VPMADDWD` now) fill the multiply pipes, so removing the shuffles buys almost nothing.
 
 PF8d priced a raw-nibble `VPMADDUBSW` int4 prefill tile on x86 at no more than about 15% of a prefill on a Ryzen 9
 5900XT at 12 threads, counted on paper. aikit's branch `int4-vpmaddubsw` builds it: the AVX2 W4A8 tile keeps activation
