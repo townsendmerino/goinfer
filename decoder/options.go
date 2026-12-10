@@ -45,6 +45,11 @@ type Options struct {
 	// the copy's host memory (about 12 GiB on Gemma 4 26B) is not held, at a measured decode cost of 0.82x at short context and 0.75x at long
 	// (docs/measurements/mem10-2026-11/ab-registration.md). Off by default; the fit guard names it when the pinned copy is what does not fit.
 	MoEExpertsUnpinned bool
+	// MoECPUMisses makes a CUDA expert cache (MoECacheExperts) compute on the host CPU the routed experts that miss its slots, while their
+	// copies into the cache run behind, instead of waiting for those copies. It takes CPU cores and host memory bandwidth. The CPU rounds its
+	// sums differently from the card and which side computes an expert depends on what the cache holds, so tokens can differ from the card's own
+	// and between two runs (docs/measurements/moe-cpu-misses-2026-12/README.md). Off by default; int4 SiLU experts only.
+	MoECPUMisses bool
 	// FlashDecodeSoftcap lets a model with an attention softcap (Gemma 2) take CUDA's flash-decode lane, in its capped variant, for decode and
 	// verify rows past the lane's key floor. Off by default: such a model decodes on the exact split-KV lane, and the flash-decode lane's
 	// outputs differ from it; whether it becomes the default is the owner's call (docs/measurements/op1o2-fa-softcap-2026-11/README.md). No

@@ -1402,6 +1402,11 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 			return decline(fmt.Errorf("cuda: overlap: %w", e))
 		}
 	}
+	if s.m.MoECPUMisses() {
+		if e := r.do(r.enableCPUMisses); e != nil {
+			return decline(fmt.Errorf("cuda: --moe-cpu-misses: %w", e))
+		}
+	}
 	// A model the batched prefill's guards batch has steps on every layer; a layer without would send it to the sequential
 	// path with nothing said, so the build declines naming the layer.
 	if !prefillStepsBuildChecksOffForTest && r.prefillFlagsDecline() == nil {

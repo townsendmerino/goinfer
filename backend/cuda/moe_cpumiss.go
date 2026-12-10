@@ -12,6 +12,7 @@ import (
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/wpack"
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
+	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -72,6 +73,21 @@ func (r *cudaResident) SetCPUMissesForTest(on bool) bool {
 		return false
 	}
 	return ok
+}
+
+// enableCPUMisses turns the CPU path on for a load that asked for it (Options.MoECPUMisses), or says that it cannot serve
+// the load. It runs on the executor.
+func (r *cudaResident) enableCPUMisses() error {
+	if !r.cpuMissesEligible() {
+		logs.Warnf("cuda: --moe-cpu-misses is not used: it needs --moe-cache-experts' overlap path over int4 SiLU experts, without CUDA graphs")
+		return nil
+	}
+	if err := r.initCPUMisses(); err != nil {
+		return err
+	}
+	r.cpu.on = true
+	logs.Infof("cuda: the CPU computes the experts that miss the expert cache (--moe-cpu-misses)")
+	return nil
 }
 
 // cpuMissesEligible is whether the CPU path computes what the card would: the overlap path over a plain int4 SiLU MoE in

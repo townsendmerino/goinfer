@@ -38,6 +38,7 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 | `KVQuant` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedPrefill` | tested: `TestOptionPath_cpuBatchedDecode` | n/a | n/a | tested: `TestOptionPath_specVerify` | tested: `TestKVI8_snapshotRoundtrip` |
 | `KVShareOff` | n/a | n/a | n/a | n/a | tested: `TestKV2_optionKVShareOff_resident` | n/a | tested: `TestSessionLRU_sharesAPreamble` |
 | `Knobs` | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| `MoECPUMisses` | n/a | n/a | n/a | tested: `TestMoECPUMisses_tinyMatchesTheCard` | n/a | n/a | n/a |
 | `MoECacheExperts` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
 | `MoECacheSlots` | n/a | n/a | n/a | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_bitExactMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` | tested: `TestMoECacheExperts_specAndSessionMetal` |
 | `MoEExpertsUnpinned` | n/a | n/a | n/a | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | tested: `TestMoEExpertsUnpinned_identityAndPricing` | n/a |
@@ -92,6 +93,10 @@ Regenerate: `go test ./decoder -run OptionStateGrid -update`. Design record and 
 - `KVShareOff`: a copy happens once, as a request takes its slot and before its prompt is prefilled; decode extends the slot's own rows
 - `KVShareOff`: sharing acts as a request takes its slot, before any speculative step
 - `Knobs`: routes per-model operator knobs by name to the code that reads each (knobs.go); each knob is an environment read listed in testdata/env_reads.txt and owned there
+- `MoECPUMisses`: a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights
+- `MoECPUMisses`: a batched prefill takes the expert-major path, on the card; the per-row loop it replaces runs decode's own steps
+- `MoECPUMisses`: verify rows take the batched pass, on the card; a recurrent family's verify loops over decode steps, which are the decode cell
+- `MoECPUMisses`: a session's prefix, KV and snapshot hold no expert bytes; copies in flight are drained before the slots are freed
 - `MoECacheExperts`: "CUDA and Metal residency; the CPU's expert paging is StreamWeights"
 - `MoECacheSlots`: "Only meaningful with MoECacheExperts", a residency option
 - `MoEExpertsUnpinned`: a CUDA expert-cache option (with MoECacheExperts); the CPU's expert paging is StreamWeights
