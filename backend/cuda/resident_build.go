@@ -771,6 +771,7 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	}
 	r.lmW = r.upW(hlm)
 	r.closeWeightArena() // the final norm is not in the walk that sized it
+	r.uploadNoRotation()
 	r.finalNorm = r.up32(hFinal)
 	if len(s.w.FinalNormBias) > 0 {
 		r.finalNormBias = r.up32(s.w.FinalNormBias)
@@ -780,6 +781,18 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	}
 	endWeights()
 	return nil
+}
+
+// uploadNoRotation uploads the zero inverse frequencies a post-RoPE QK-norm family's batched passes store K under again, after the
+// norm (memprice.CUDADerivedTableBytes prices them on the dense line).
+func (r *cudaResident) uploadNoRotation() {
+	hd, need := 0, false
+	for l := range r.layers {
+		hd, need = max(hd, r.layers[l].hd), need || r.layers[l].qkNormPostRoPE()
+	}
+	if need {
+		r.noRotation = r.up32(make([]float32, hd))
+	}
 }
 
 // uploadLayer uploads layer l's planned weights and per-layer state into a cudaLayer, sets its attention geometry

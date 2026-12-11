@@ -365,27 +365,11 @@ func (p *prefillPass) stepAttn(l int, Ly *cudaLayer, g *prefillLayerGeom) error 
 		return e
 	}
 	r.profToc(gemvCat, t)
-	// per-head Q/K RMSNorm BEFORE rope (Qwen3): in place on qBb/kBb, one block per (head,token).
-	// Bit-identical to the decode qk_norm applied per token (same f64 reduction, same addOne).
-	if aw.QKNorm {
+	// per-head Q/K RMSNorm BEFORE rope (Qwen3), in place on qBb/kBb. A post-RoPE family's norm follows the rotation instead:
+	// ordAttn's, or the step rows' in stepAttnRows.
+	if aw.QKNorm && !aw.QKNormPostRoPE {
 		t = r.profTic()
-		addOne := int32(0)
-		if aw.QKNormParams.AddOne {
-			addOne = 1
-		}
-		qkNH, qkNKV, qkHD := r.nH, nKV, hd
-		if aw.QKNormParams.Whole {
-			qkNH, qkNKV, qkHD = 1, 1, r.nH*hd
-		}
-		kNormW := Ly.kNorm
-		if Ly.kvShared {
-			// Q only: nKV=0 launches no K blocks, and a shared layer has no k_norm weight to bind (an empty Buffer is a nil deref).
-			qkNKV, kNormW = 0, Ly.qNorm
-		}
-		if e := r.launch(r.bQKN, LaunchConfig{GridX: uint32(qkNH + qkNKV), GridY: uint32(M), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 8},
-			Arg(qBb), Arg(kBb), Arg(Ly.qNorm), Arg(kNormW),
-			gpu.ArgValue(int32(qkNH)), gpu.ArgValue(int32(qkNKV)), gpu.ArgValue(int32(qkHD)),
-			gpu.ArgValue(r.eps), gpu.ArgValue(addOne), gpu.ArgValue(int32(M))); e != nil {
+		if e := r.qkNormRows(Ly, qBb, kBb, nKV, hd, M); e != nil {
 			return e
 		}
 		r.profToc(glueCat, t)
@@ -492,6 +476,18 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			return qe
 		}
 		ropeErr = r.launch(r.bRopeKV, ropeCfg, append(append([]gpu.KernelArg{}, ropeArgs...), qTemp)...)
+	}
+	if ropeErr == nil && Ly.qkNormPostRoPE() {
+		// rope_kv stored K unnormed, so after the norm it runs again to store K as attention reads it. Under zero inverse
+		// frequencies it rotates by zero, which leaves q, k and the V rows as they are.
+		ropeErr = r.qkNormRows(Ly, qBb, kBb, ropeNKV, hd, M)
+		if ropeErr == nil && ropeNKV > 0 {
+			ropeErr = r.launch(r.bRopeKV, ropeCfg,
+				Arg(qBb), Arg(kBb), Arg(vBb), Arg(r.noRotation), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(r.kvT(l)),
+				gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(ropeNKV)), gpu.ArgValue(int32(hd)),
+				gpu.ArgValue(int32(startPos)), gpu.ArgValue(int32(rhalf)), gpu.ArgValue(int32(M)),
+				gpu.ArgValue(float32(1)), ArgNull())
+		}
 	}
 	if ropeErr == nil {
 		ropeErr = r.kvStore8(l, kBb, vBb, ropeNKV, hd, startPos, M)

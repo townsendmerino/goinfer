@@ -139,7 +139,8 @@ func CUDAKVParts(a *darch.Architecture, ctx int, prec string, windowedKV bool, b
 	return perBlock*blocks + windowed + 2*4*blocks, null
 }
 
-// CUDADerivedTableBytes returns the RoPE inverse-frequency and zero router-bias tables CUDA derives and uploads on the dense line.
+// CUDADerivedTableBytes returns the RoPE inverse-frequency and zero router-bias tables CUDA derives and uploads on the dense line,
+// with the zero table a post-RoPE QK-norm family's batched passes rotate by.
 func CUDADerivedTableBytes(w *darch.Weights, prog *program.Program) int64 {
 	if w == nil || w.Arch == nil || prog == nil {
 		return 0
@@ -157,7 +158,11 @@ func CUDADerivedTableBytes(w *darch.Weights, prog *program.Program) int64 {
 		nE = w.Arch.MoE.NumExperts
 	}
 	var n int64
+	maxHd := 0
 	for l, ops := range layers {
+		if x, _ := program.MixerOf(ops); x == program.MixerAttention {
+			maxHd = max(maxHd, w.Arch.HeadDimAt(l))
+		}
 		if x, _ := program.MixerOf(ops); x == program.MixerAttention || x == program.MixerMLA {
 			if hybrid {
 				n += 4 * int64(LayerRotaryDim(w.Arch, l)/2)
@@ -168,6 +173,9 @@ func CUDADerivedTableBytes(w *darch.Weights, prog *program.Program) int64 {
 		if lw := &w.Layers[l]; isMoE && (len(lw.Experts) > 0 || lw.Gemma4MoE != nil) && len(lw.RouterBias) == 0 {
 			n += 4 * int64(nE)
 		}
+	}
+	if w.Arch.QKNorm && w.Arch.QKNormPostRoPE {
+		n += 4 * int64(maxHd)
 	}
 	return n
 }
