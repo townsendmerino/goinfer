@@ -482,3 +482,417 @@ func TestKVSnap_MetalRecurrent(t *testing.T) {
 		})
 	}
 }
+
+// kv8ShortConvFixtures are the short-conv models the snapshot gates run on: LFM2 (short-conv and full attention) and LFM3 (short-conv,
+// full and sliding-window attention, a head-wise output gate).
+var kv8ShortConvFixtures = []string{"lfm2-tiny", "../decoder/testdata/lfm3-tiny"}
+
+// kv8ShortConvLoad loads a short-conv fixture with a prefix-snapshot store and the default context: an asked-for context is bounded by
+// the fixture's own window, 64 or 128 positions, too short for a snapshot block and a suffix.
+func kv8ShortConvLoad(t *testing.T, fixture string) (*decoder.Model, *metalResident) {
+	t.Helper()
+	m, err := decoder.Load(filepath.Join("../../testdata", fixture), decoder.Options{Backend: "metal", Quant: "int4", KVHostBytes: 1 << 30})
+	if err != nil {
+		t.Fatalf("load %s: %v", fixture, err)
+	}
+	t.Cleanup(func() { m.Close() })
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("%s not Metal-resident: %s", fixture, m.ResidentDecline())
+	}
+	if a.r.ctxCap < 2560 {
+		t.Fatalf("%s: a %d-position cache, under the 2,560 these gates use", fixture, a.r.ctxCap)
+	}
+	return m, a
+}
+
+// kv8ShortConvLive copies every short-conv layer's live conv window, the bound slot's, after the work in flight.
+func kv8ShortConvLive(t *testing.T, a *metalResident) [][]float32 {
+	t.Helper()
+	a.r.stopExec()
+	var out [][]float32
+	for l := range a.r.layers {
+		if S := a.r.layers[l].sconv; S != nil {
+			out = append(out, slices.Clone(S.win.Floats()))
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("compared no short-conv window: the fixture must have short-conv layers")
+	}
+	return out
+}
+
+// kv8ShortConvKV is every attention layer's K and V rows of the bound slot up to n, read through the slot's block table: from row 0,
+// or for a sliding-window layer from the first row position n attends to.
+func kv8ShortConvKV(t *testing.T, a *metalResident, n int) [][]byte {
+	t.Helper()
+	r := a.r
+	r.stopExec()
+	if r.kvI8 {
+		t.Fatal("this reader takes float K/V caches")
+	}
+	var out [][]byte
+	for l := range r.layers {
+		L := &r.layers[l]
+		if L.geom == nil || L.kvShared || r.kvSlotBytes[l] == 0 {
+			continue
+		}
+		g := r.kvGroupOf(l)
+		lo := 0
+		if g.win > 0 {
+			lo = max(0, n-(g.win-1))
+		}
+		row := L.geom.kvDim * r.kvElemBytes()
+		for _, base := range []Buffer{r.kc[l], r.vc[l]} {
+			var rows []byte
+			block := make([]byte, r.kvNullBytes[l])
+			for b := lo / decoder.KVBlockRows; b*decoder.KVBlockRows < n; b++ {
+				id := int(*g.kvRow(r.kvSlot, b))
+				if id == 0 {
+					t.Fatalf("layer %d: slot %d holds no block for row %d", l, r.kvSlot, b*decoder.KVBlockRows)
+				}
+				if err := gpu.Download(base.At(id*len(block)), block); err != nil {
+					t.Fatal(err)
+				}
+				first, end := max(lo-b*decoder.KVBlockRows, 0), min(n-b*decoder.KVBlockRows, decoder.KVBlockRows)
+				rows = append(rows, block[first*row:end*row]...)
+			}
+			out = append(out, rows)
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("compared no attention K/V rows: the fixture must have attention layers")
+	}
+	return out
+}
+
+func kv8ShortConvSameKV(a, b [][]byte) bool { return slices.EqualFunc(a, b, bytes.Equal) }
+
+// TestKV8ShortConv_snapshotRestoreEqualsColdAndPlantsAreRed: on a short-conv model a snapshot taken between two calls of the prefill,
+// restored after another prompt has taken the slot, leaves the logits, every short-conv window and the attention K/V rows bit-identical
+// to a cold prefill's. The snapshot's bytes are the store's price, and a restore with the conv windows zeroed, and one that leaves the
+// windows as the other prompt left them (a snapshot with no recurrent state), each differ.
+func TestKV8ShortConv_snapshotRestoreEqualsColdAndPlantsAreRed(t *testing.T) {
+	requireMetal(t)
+	for _, fixture := range kv8ShortConvFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			const nA, mark, n2, shared = 192, 128, 200, 136
+			load := func() (*decoder.Model, *metalResident) {
+				m, a := kv8ShortConvLoad(t, fixture)
+				if !a.KVSnapshotRecurrent() {
+					t.Fatalf("%s: snapshots do not carry the short-conv windows", fixture)
+				}
+				return m, a
+			}
+			m0, _ := load()
+			_, _, _, _, _, _, vocab := m0.Dims()
+			ids := kv8aIDs(1, nA, vocab)
+			b := append(slices.Clone(ids[:shared]), kv8aIDs(2, n2-shared, vocab)...)
+			other := kv8aIDs(3, 150, vocab)
+			type out struct {
+				logits []float32
+				win    [][]float32
+				kv     [][]byte
+			}
+			read := func(a *metalResident, lg []float32) out {
+				logits := slices.Clone(lg)
+				return out{logits, kv8ShortConvLive(t, a), kv8ShortConvKV(t, a, n2)}
+			}
+			same := func(x, y out) bool {
+				return kv8aSame([][]float32{x.logits}, [][]float32{y.logits}) && kv8aSame(x.win, y.win) && kv8ShortConvSameKV(x.kv, y.kv)
+			}
+			cm, ca := load()
+			cold := read(ca, kv8aPrefill(t, cm, ca, b, 0))
+			for _, plant := range []string{"", "the conv windows zeroed", "no recurrent state"} {
+				m, a := load()
+				kv8aPrefill(t, m, a, ids[:mark], 0)
+				snap, err := a.SnapshotKV(0, mark)
+				if err != nil {
+					t.Fatalf("SnapshotKV(0, %d): %v", mark, err)
+				}
+				if want := a.KVSnapshotBytes(mark); snap.Bytes() != want {
+					t.Fatalf("the snapshot holds %d bytes, KVSnapshotBytes(%d) prices %d", snap.Bytes(), mark, want)
+				}
+				live := kv8ShortConvLive(t, a)
+				if n := len(a.r.recurrentSlotBufs(0)); n != len(live) {
+					t.Fatalf("the snapshot copies %d recurrent buffers, the model has %d short-conv windows", n, len(live))
+				}
+				winBytes := 0
+				for _, w := range live {
+					winBytes += 4 * len(w)
+				}
+				kv8aPrefill(t, m, a, ids[mark:], mark)
+				kv8aPrefill(t, m, a, other, 0) // another conversation takes the slot
+				if plant == "the conv windows zeroed" {
+					data := *snap.(*metalKVSnapshot).data.Load()
+					clear(data[len(data)-winBytes:])
+				}
+				left := kv8ShortConvLive(t, a)
+				if err := a.RestoreKV(snap, 0, mark); err != nil {
+					t.Fatalf("RestoreKV(%d): %v", mark, err)
+				}
+				if plant == "no recurrent state" {
+					for i, b := range a.r.recurrentSlotBufs(0) {
+						copy(b.Floats(), left[i])
+					}
+				}
+				got := read(a, kv8aPrefill(t, m, a, b[mark:], mark))
+				snap.Release()
+				switch ok := same(cold, got); {
+				case plant == "" && !ok:
+					t.Errorf("the restore at %d then the suffix differs from a cold prefill (logits, short-conv windows or K/V rows)", mark)
+				case plant != "" && ok:
+					t.Errorf("plant %q: a restore with %s equals a cold prefill, so the comparison cannot see it", plant, plant)
+				}
+			}
+		})
+	}
+}
+
+// TestKV8ShortConv_servedSlotsKeepTheirConversations is the served path on a short-conv model: through Generate, two conversations on
+// two KV slots, and the first one's next turn reuses its own rows and replies as a cold prefill of that turn does, with every short-conv
+// window and K/V row bit-identical. The load keeps no snapshot store, so the reuse is the slot's own.
+func TestKV8ShortConv_servedSlotsKeepTheirConversations(t *testing.T) {
+	requireMetal(t)
+	const n1, reply, message = 192, 8, 12
+	gen := func(t *testing.T, m *decoder.Model, prompt []int) ([]int, *decoder.Generation) {
+		t.Helper()
+		ch, g := m.Generate(context.Background(), prompt, reply, decoder.SamplingParams{})
+		var ids []int
+		for id := range ch {
+			ids = append(ids, id)
+		}
+		if err := g.Err(); err != nil {
+			t.Fatalf("generate: %v", err)
+		}
+		return ids, g
+	}
+	for _, fixture := range kv8ShortConvFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			load := func() (*decoder.Model, *metalResident) {
+				m, err := decoder.Load(filepath.Join("../../testdata", fixture), decoder.Options{Backend: "metal", Quant: "int4", ResidentKVSlots: 2})
+				if err != nil {
+					t.Fatalf("load %s: %v", fixture, err)
+				}
+				t.Cleanup(func() { m.Close() })
+				a, ok := m.ResidentForwardForTest().(*metalResident)
+				if !ok {
+					t.Fatalf("%s not Metal-resident: %s", fixture, m.ResidentDecline())
+				}
+				return m, a
+			}
+			m, a := load()
+			if n := m.ResidentKVSlots(); n != 2 {
+				t.Fatalf("%d KV slots on a short-conv model that asked for 2", n)
+			}
+			_, _, _, _, _, _, vocab := m.Dims()
+			first := kv8aIDs(1, n1, vocab)
+			out, g := gen(t, m, first)
+			if g.PrefillReused != 0 || len(out) != reply {
+				t.Fatalf("turn 1 reused %d rows and replied %d tokens, want a cold %d", g.PrefillReused, len(out), reply)
+			}
+			gen(t, m, kv8aIDs(2, n1, vocab)) // another conversation, on the other slot
+			second := append(append(slices.Clone(first), out...), kv8aIDs(3, message, vocab)...)
+			got, g := gen(t, m, second)
+			if want := n1 + reply; g.PrefillReused != want { // turn 1's prompt and its whole reply
+				t.Fatalf("turn 2 reused %d rows, want its own slot's %d", g.PrefillReused, want)
+			}
+			warmWin, warmKV := kv8ShortConvLive(t, a), kv8ShortConvKV(t, a, len(second))
+			cm, ca := load()
+			want, cg := gen(t, cm, second)
+			if cg.PrefillReused != 0 {
+				t.Fatalf("the cold arm reused %d rows", cg.PrefillReused)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("reply on the reused slot %v, cold %v", got, want)
+			}
+			if !kv8aSame(warmWin, kv8ShortConvLive(t, ca)) {
+				t.Error("the short-conv windows after the reused turn differ from a cold prefill's")
+			}
+			if !kv8ShortConvSameKV(warmKV, kv8ShortConvKV(t, ca, len(second))) {
+				t.Error("the attention K/V rows after the reused turn differ from a cold prefill's")
+			}
+		})
+	}
+}
+
+// The served path of a recurrent model's prefix snapshots: Generate takes them between the segments of a cold prefill (Metal offers
+// marks to these models only), and a later turn restores one and equals a cold prefill of that turn.
+
+// kv8ServedFixtures are the recurrent models: Gated-DeltaNet, Mamba-2 and the two short-conv shapes.
+var kv8ServedFixtures = append(slices.Clone(kv8aFixtures), kv8ShortConvFixtures...)
+
+// kv8ServedLoad loads fixture with a prefix-snapshot store and the default context, which holds the prompts past the store's
+// 2,048-token floor that these tests use.
+func kv8ServedLoad(t *testing.T, fixture string) (*decoder.Model, *metalResident) {
+	t.Helper()
+	m, err := decoder.Load(filepath.Join("../../testdata", fixture), decoder.Options{Backend: "metal", Quant: "int4", KVHostBytes: 1 << 30})
+	if err != nil {
+		t.Fatalf("load %s: %v", fixture, err)
+	}
+	t.Cleanup(func() { m.Close() })
+	a, ok := m.ResidentForwardForTest().(*metalResident)
+	if !ok {
+		t.Fatalf("%s not Metal-resident: %s", fixture, m.ResidentDecline())
+	}
+	if a.r.ctxCap < 2560 {
+		t.Fatalf("%s: a %d-position cache, under the 2,560 these gates use", fixture, a.r.ctxCap)
+	}
+	return m, a
+}
+
+// kv8ServedGen generates eight tokens for prompt under sc.
+func kv8ServedGen(t *testing.T, m *decoder.Model, prompt []int, sc decoder.KVScope) ([]int, *decoder.Generation) {
+	t.Helper()
+	ch, gen := m.Generate(decoder.WithKVScope(context.Background(), sc), prompt, 8, decoder.SamplingParams{})
+	var ids []int
+	for id := range ch {
+		ids = append(ids, id)
+	}
+	if err := gen.Err(); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	return ids, gen
+}
+
+// kv8ServedState is what a turn leaves: its reply, every live recurrent buffer, and the attention K/V rows of its prompt.
+type kv8ServedState struct {
+	reply []int
+	rec   [][]float32
+	kv    [][]byte
+}
+
+func kv8ServedRead(t *testing.T, a *metalResident, reply []int, n int) kv8ServedState {
+	t.Helper()
+	a.r.stopExec()
+	var rec [][]float32
+	for _, b := range a.r.recurrentSlotBufs(-1) {
+		rec = append(rec, slices.Clone(b.Floats()))
+	}
+	if len(rec) == 0 {
+		t.Fatal("compared no recurrent state: the fixture must have recurrent layers")
+	}
+	return kv8ServedState{reply: reply, rec: rec, kv: kv8ShortConvKV(t, a, n)}
+}
+
+func kv8ServedEqual(t *testing.T, what string, got, want kv8ServedState) {
+	t.Helper()
+	if !slices.Equal(got.reply, want.reply) {
+		t.Errorf("%s: reply %v, cold %v", what, got.reply, want.reply)
+	}
+	if !kv8aSame(got.rec, want.rec) {
+		t.Errorf("%s: the recurrent state differs from a cold prefill's", what)
+	}
+	if !kv8ShortConvSameKV(got.kv, want.kv) {
+		t.Errorf("%s: the attention K/V rows differ from a cold prefill's", what)
+	}
+}
+
+// kv8ServedCold is prompt on a fresh model with no snapshot point asked for, so its prefill is not cut.
+func kv8ServedCold(t *testing.T, fixture string, prompt []int) kv8ServedState {
+	t.Helper()
+	m, a := kv8ServedLoad(t, fixture)
+	reply, g := kv8ServedGen(t, m, prompt, decoder.KVScope{})
+	if g.PrefillReused != 0 {
+		t.Fatalf("the cold arm reused %d rows", g.PrefillReused)
+	}
+	if st, _ := m.KVSnapshotStats(); len(st.Snapshots) != 0 {
+		t.Fatalf("the cold arm took %d snapshots, want an uncut prefill", len(st.Snapshots))
+	}
+	return kv8ServedRead(t, a, reply, len(prompt))
+}
+
+func kv8ServedHeld(m *decoder.Model) []int {
+	st, _ := m.KVSnapshotStats()
+	var held []int
+	for _, s := range st.Snapshots {
+		held = append(held, s.Rows)
+	}
+	slices.Sort(held)
+	return held
+}
+
+// TestKV8Served_metalRestoreAtKeepEqualsCold: turn 1 leaves a snapshot at Keep, taken between the two segments its prefill was cut
+// into, and turn 2, which shares the rows under it, restores it. Both turns equal an uncut cold prefill of the same prompt in reply,
+// recurrent state and K/V rows.
+func TestKV8Served_metalRestoreAtKeepEqualsCold(t *testing.T) {
+	requireMetal(t)
+	for _, fixture := range kv8ServedFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			m, a := kv8ServedLoad(t, fixture)
+			if !m.KeepsRecurrentSnapshots() {
+				t.Fatalf("%s: snapshots do not carry the recurrent state", fixture)
+			}
+			_, _, _, _, _, _, vocab := m.Dims()
+			const nA, nB, shared = 2400, 2500, 2397
+			keepQ := (nA - 4) / 64 * 64
+			first := kv8aIDs(1, nA, vocab)
+			second := append(slices.Clone(first[:shared]), kv8aIDs(2, nB-shared, vocab)...)
+
+			reply, g := kv8ServedGen(t, m, first, decoder.KVScope{Keep: nA - 4})
+			if g.PrefillReused != 0 {
+				t.Fatalf("turn 1 reused %d rows, want a cold prefill", g.PrefillReused)
+			}
+			if held, want := kv8ServedHeld(m), []int{keepQ}; !slices.Equal(held, want) {
+				t.Fatalf("turn 1 left snapshots of %v rows, want %v", held, want)
+			}
+			kv8ServedEqual(t, "turn 1, cut at Keep", kv8ServedRead(t, a, reply, nA), kv8ServedCold(t, fixture, first))
+
+			reply, g = kv8ServedGen(t, m, second, decoder.KVScope{Keep: nB - 4})
+			if g.PrefillReused != keepQ || g.KVSnapRestored != keepQ {
+				t.Fatalf("turn 2 reused %d rows, snapshot restored %d: want Keep's %d", g.PrefillReused, g.KVSnapRestored, keepQ)
+			}
+			kv8ServedEqual(t, "turn 2, restored", kv8ServedRead(t, a, reply, nB), kv8ServedCold(t, fixture, second))
+		})
+	}
+}
+
+// TestKV8Served_metalRestoreAtPreambleAndMessageEqualsCold: one cold prefill takes the preamble's, the last message's and Keep's
+// snapshots in turn, and a later request that parts after the preamble, or after the message's start, restores that one and equals a
+// cold prefill of its own prompt. The marks are the host's and the same for every recurrent family, so this runs on the two quick
+// fixtures; TestKV8Served_metalRestoreAtKeepEqualsCold holds the cut and restore on all four.
+func TestKV8Served_metalRestoreAtPreambleAndMessageEqualsCold(t *testing.T) {
+	requireMetal(t)
+	for _, fixture := range kv8aFixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			const nA, nB, preamble, msg = 2400, 2500, 700, 1500
+			preQ, msgQ, keepQ := preamble/64*64, msg/64*64, (nA-4)/64*64
+			for _, c := range []struct {
+				name           string
+				shared, wantAt int
+			}{{"preamble", preamble + 3, preQ}, {"message", msg + 3, msgQ}} {
+				t.Run(c.name, func(t *testing.T) {
+					m, a := kv8ServedLoad(t, fixture)
+					_, _, _, _, _, _, vocab := m.Dims()
+					first := kv8aIDs(1, nA, vocab)
+					second := append(slices.Clone(first[:c.shared]), kv8aIDs(2, nB-c.shared, vocab)...)
+					kv8ServedGen(t, m, first, decoder.KVScope{Keep: nA - 4, MsgBoundary: msg, Boundary: preamble})
+					if held, want := kv8ServedHeld(m), []int{preQ, msgQ, keepQ}; !slices.Equal(held, want) {
+						t.Fatalf("turn 1 left snapshots of %v rows, want %v", held, want)
+					}
+					reply, g := kv8ServedGen(t, m, second, decoder.KVScope{Keep: nB - 4, MsgBoundary: 1700, Boundary: preamble})
+					if g.PrefillReused != c.wantAt || g.KVSnapRestored != c.wantAt {
+						t.Fatalf("turn 2 reused %d rows, snapshot restored %d: want %d", g.PrefillReused, g.KVSnapRestored, c.wantAt)
+					}
+					kv8ServedEqual(t, "turn 2, restored", kv8ServedRead(t, a, reply, nB), kv8ServedCold(t, fixture, second))
+				})
+			}
+		})
+	}
+}
+
+// TestKV8Served_metalOffersMarksToRecurrentModelsOnly: a model with no recurrent state keeps its prefill uncut, so its snapshot
+// stays the one taken at the prompt's end.
+func TestKV8Served_metalOffersMarksToRecurrentModelsOnly(t *testing.T) {
+	requireMetal(t)
+	m, a := kv8ServedLoad(t, "llama-tiny")
+	if a.ResidentSubsystems().Prefill.PrefillMarkedAvailable() {
+		t.Error("llama-tiny: a resident with no recurrent state offers marked prefill")
+	}
+	_, _, _, _, _, _, vocab := m.Dims()
+	const n = 2400
+	kv8ServedGen(t, m, kv8aIDs(1, n, vocab), decoder.KVScope{Boundary: 700, Keep: n - 4})
+	if held, want := kv8ServedHeld(m), []int{n / 64 * 64}; !slices.Equal(held, want) {
+		t.Fatalf("snapshots of %v rows, want the end-of-prompt one, %v", held, want)
+	}
+}

@@ -6,8 +6,9 @@ cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--check" ]; then
 	listed=$(sed -n '/^use (/,/^)/p' go.work.example | sed '1d;$d' | sed 's/^[[:space:]]*//; s#^\./##' | grep -v '^$' | sort)
-	# .github/actions/staticcheck pins the CI linter build and is not a workspace module.
-	found=$(find . -name go.mod -not -path './testdata/*' -not -path './.github/*' -not -path './.git/*' \
+	# .github/actions/staticcheck pins the CI linter build and is not a workspace module. The go.mod in docs/ and in a
+	# testdata directory only keeps that directory out of the module zip.
+	found=$(find . -name go.mod -not -path './docs/*' -not -path '*/testdata/*' -not -path './.github/*' -not -path './.git/*' \
 		| sed 's#/go.mod$##; s#^\./##' | sort)
 	if [ "$listed" = "$found" ]; then
 		echo "go.work.example matches the go.mod files in the tree" >&2

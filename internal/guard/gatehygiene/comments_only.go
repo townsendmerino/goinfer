@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -500,12 +501,27 @@ func (v vetTarget) tagSets() []string {
 	return []string{""}
 }
 
+// zipOnly reports whether dir lies under docs/ or a testdata directory whose go.mod keeps it out of the module zip.
+func zipOnly(root, dir string) bool {
+	for d := filepath.ToSlash(dir); d != "." && d != "/"; d = path.Dir(d) {
+		if d == "docs" || path.Base(d) == "testdata" {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(d), "go.mod")); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func touchedPackages(goFiles []string) []vetTarget {
 	root, _ := os.Getwd()
 	seen := map[string]bool{}
 	var out []vetTarget
 	for _, f := range goFiles {
 		dir := filepath.Dir(f)
+		if zipOnly(root, dir) {
+			continue // no module can list a package there; gofmt has already read the file
+		}
 		mod := dir
 		for mod != "." {
 			if _, err := os.Stat(filepath.Join(root, mod, "go.mod")); err == nil {

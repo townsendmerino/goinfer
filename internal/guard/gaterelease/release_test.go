@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -326,7 +327,9 @@ func TestRelModules_areTheTaggedModulesOfTheTree(t *testing.T) {
 		if dir == "" {
 			dir = "."
 		}
-		if !untagged[dir] {
+		// The go.mod in docs/ and in a testdata directory only keeps that directory out of the module zip.
+		zipOnly := dir == "docs" || path.Base(dir) == "testdata"
+		if !untagged[dir] && !zipOnly {
 			inTree = append(inTree, dir)
 		}
 	}

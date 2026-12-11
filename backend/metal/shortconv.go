@@ -28,6 +28,8 @@ type shortConvLayer struct {
 	outW, outS Buffer // [H, convDim] per-row int8
 	convW      Buffer // [convDim, K] f32 depthwise taps
 	win        Buffer // rolling conv window of depth convK-1 (oldest first, mem.LineState)
+	// slotWin is each KV slot's own window, slot 0's first; win is the bound slot's (useKVSlot). Empty on a one-slot build.
+	slotWin []Buffer
 }
 
 func buildShortConv(m residentModel) (*shortConvParams, error) {
@@ -86,15 +88,49 @@ func buildShortConvLayer(d *Device, m residentModel, l, hidden int, p *shortConv
 	if err != nil {
 		return nil, fmt.Errorf("metal: layer %d out_proj: %w", l, err)
 	}
-	winElems := max((p.convK-1)*p.convDim, 1)
+	win, err := stateWindowOn(d, m, l)
+	if err != nil {
+		return nil, err
+	}
 	return &shortConvLayer{
 		inW:   inW,
 		inS:   inS,
 		outW:  outW,
 		outS:  outS,
 		convW: NewBufferFloatsOn(mem.LineDense, d, sc.ConvW),
-		win:   NewBufferFloatsOn(mem.LineState, d, make([]float32, winElems)),
+		win:   win,
 	}, nil
+}
+
+// stateWindowOn allocates layer l's zeroed conv window from stateSpecsOf: a short convolution keeps a window and no state.
+func stateWindowOn(d *Device, m residentModel, l int) (Buffer, error) {
+	specs := stateSpecsOf(m, l)
+	if len(specs) != 1 || specs[0].Name != "window" {
+		return Buffer{}, fmt.Errorf("metal: layer %d's recurrent state is %v, and the short convolution holds a window", l, specs)
+	}
+	return NewBufferFloatsOn(mem.LineState, d, make([]float32, max(specs[0].Floats, 1))), nil
+}
+
+// allocShortConvSlots is allocRecurrentSlots for the short-conv layers.
+func (r *resident) allocShortConvSlots(m residentModel, n int) error {
+	if r.sconv == nil || n < 2 {
+		return nil
+	}
+	for i := range r.layers {
+		S := r.layers[i].sconv
+		if S == nil {
+			continue
+		}
+		S.slotWin = []Buffer{S.win}
+		for range n - 1 {
+			win, err := stateWindowOn(r.d, m, i)
+			if err != nil {
+				return err
+			}
+			S.slotWin = append(S.slotWin, win)
+		}
+	}
+	return nil
 }
 
 // encodeShortConvCoreOn runs the LFM2/LFM3 gated short-conv mixer from the pre-normed activation
@@ -111,15 +147,32 @@ func (r *resident) encodeShortConvCoreOn(e *Encoder, L *residLayer, x, win Buffe
 	e.Dispatch(r.pRes, r.H, 256, x, r.oO)
 }
 
+// resetShortConv zeroes every short-conv layer's bound conv window, the whole of each buffer as the state list sized it.
 func (r *resident) resetShortConv() {
 	if r.sconv == nil {
 		return
 	}
-	nWin := (r.sconv.convK - 1) * r.sconv.convDim
 	for i := range r.layers {
-		if S := r.layers[i].sconv; S != nil && nWin > 0 {
-			win := S.win.Floats()
-			clear(win[:min(nWin, len(win))])
+		if S := r.layers[i].sconv; S != nil {
+			clear(S.win.Floats())
 		}
+	}
+}
+
+// resetShortConvSlot is resetShortConv for KV slot s: the slot's own windows, or the layers' one on a one-slot build.
+func (r *resident) resetShortConvSlot(s int) {
+	if r.sconv == nil {
+		return
+	}
+	for i := range r.layers {
+		S := r.layers[i].sconv
+		if S == nil {
+			continue
+		}
+		win := S.win
+		if s < len(S.slotWin) {
+			win = S.slotWin[s]
+		}
+		clear(win.Floats())
 	}
 }
