@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,20 +50,30 @@ func TestPanicGuard_webLoadPanicIsAnErrorEventAndTheServerKeepsServing(t *testin
 	}
 }
 
+// panicWriter is a ResponseWriter whose write panics.
+type panicWriter struct{ http.ResponseWriter }
+
+func (panicWriter) Write([]byte) (int, error) { panic("write") }
+
+// panicTower is a vision tower whose free panics.
+type panicTower struct{ visionTower }
+
+func (panicTower) Close() { panic("tower close") }
+
 // An SSE heartbeat whose write panics ends without taking the process down, and its stop still returns.
 func TestPanicGuard_sseHeartbeatPanicEndsTheHeartbeatOnly(t *testing.T) {
 	old := streamframe.HeartbeatInterval
 	streamframe.HeartbeatInterval = time.Millisecond
 	t.Cleanup(func() { streamframe.HeartbeatInterval = old })
-	stop := sseHeartbeat(streamframe.NewSSEWriterRaw(nil, nil)) // no ResponseWriter: the first ping dereferences nil
+	stop := sseHeartbeat(streamframe.NewSSEWriterRaw(panicWriter{}, nil))
 	time.Sleep(20 * time.Millisecond)
 	stop()
 }
 
 // A drain whose checkpoint or free panics closes its done channel and leaves the model marked draining.
 func TestPanicGuard_startDrainPanicKeepsTheModelMarkedDraining(t *testing.T) {
-	s := &server{cfg: config{sessionDir: t.TempDir(), kvSessions: 1}}
-	lm := &loadedModel{modelIdentity: modelIdentity{name: "m"}} // no session LRU: the checkpoint dereferences nil
+	s := &server{}
+	lm := &loadedModel{modelIdentity: modelIdentity{name: "m"}, modelModalities: modelModalities{vision: panicTower{}}}
 	select {
 	case <-s.startDrain(lm, nil, true):
 	case <-time.After(10 * time.Second):

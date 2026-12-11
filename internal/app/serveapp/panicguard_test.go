@@ -51,12 +51,25 @@ func TestBatches_lineCountIsCapped(t *testing.T) {
 	}
 }
 
+// panicsOnAdmission is a model that panics when a request claims a place in its queue: the claim sends on a closed channel.
+func panicsOnAdmission(t *testing.T) *loadedModel {
+	q := make(chan struct{})
+	close(q)
+	return &loadedModel{modelIdentity: modelIdentity{tk: scriptTokenizer(t), name: "m"}, modelConcurrency: modelConcurrency{queue: q}}
+}
+
 // A panic in a spawned goroutine is not recovered by net/http: it ends the process. Each test below drives the REAL goroutine body
-// (runBatchChatLine, runJob, finalizeBatch) with a server that is missing what the body dereferences, so the panic is the code's own,
-// and fails if the body loses its recovery.
+// (runBatchChatLine, runJob, finalizeBatch) with state that makes the body itself panic, and fails if the body loses its recovery.
+//
+// A test's deliberate panic must be one Go raises (a closed channel, a nil map, an explicit panic), never a nil dereference or
+// another hardware fault: on a Windows host with AMX the fault overruns the goroutine's stack and ends the test binary
+// (golang/go#81238).
 func TestPanicGuard_runBatchChatLineFailsAloneAndTheBatchStillFinalizes(t *testing.T) {
-	// A registered model with nothing loaded behind it: the line resolves it, then dereferences what a real model has.
-	s := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{"m": {modelIdentity: modelIdentity{name: "m"}}}}}
+	js, err := jobs.NewStore("", 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{"m": panicsOnAdmission(t)}}, serverStores: serverStores{jobs: js}}
 	bs := stores.NewBatchStore(4)
 	b := bs.Create("openai_chat", "/v1/chat/completions", "24h", "file_x", []string{"a", "b"})
 	good := chatReq{} // an empty request fails validation before it reaches the registry: line b is an ordinary 400
@@ -80,8 +93,7 @@ func TestPanicGuard_runJobFailsTheJobAndClosesItsStream(t *testing.T) {
 	s := &server{serverStores: serverStores{jobs: js}}
 	js.CreatePending("job_p", "m", nil)
 	released := false
-	// lm is nil: tryEnter dereferences it, which is the panic.
-	runJob(s, nil, func() { released = true }, genRequest{id: "job_p"}, admissionRecord{}, 1)
+	runJob(s, panicsOnAdmission(t), func() { released = true }, genRequest{id: "job_p"}, admissionRecord{}, 1)
 	if !released {
 		t.Error("the model was not released after the panic: an /admin unload would wait on it forever")
 	}
@@ -100,7 +112,8 @@ func TestPanicGuard_runJobFailsTheJobAndClosesItsStream(t *testing.T) {
 }
 
 func TestPanicGuard_finalizeBatchMarksTheBatchFailed(t *testing.T) {
-	s := &server{serverStores: serverStores{batches: stores.NewBatchStore(4)}} // no file store: assembling the output file dereferences it
+	// A zero FileStore: storing the output file writes to its nil map.
+	s := &server{serverStores: serverStores{batches: stores.NewBatchStore(4), files: &stores.FileStore{}}}
 	b := s.batches.Create("openai_chat", "/v1/chat/completions", "24h", "f", []string{"a"})
 	b.SetResult(0, stores.LineError("a", 400, "invalid_request_error", "x"))
 	b.DoneLine()

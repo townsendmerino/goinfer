@@ -78,8 +78,8 @@ func TestBatchStore_activeLineBudgetIsReservedAndReleased(t *testing.T) {
 	if got := bs.ActiveLineCount(); got != 0 {
 		t.Fatalf("active lines after every line failed validation = %d, want 0", got)
 	}
-	// A registered model with nothing loaded behind it: the line panics past validation, and recoverBatchLine fails it.
-	ps := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{"m": {modelIdentity: modelIdentity{name: "m"}}}}, serverStores: serverStores{batches: bs}}
+	// The line panics past validation, and recoverBatchLine fails it.
+	ps := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{"m": panicsOnAdmission(t)}}, serverStores: serverStores{batches: bs, jobs: js}}
 	b3 := bs.Create("openai_chat", "/v1/chat/completions", "", "f", []string{"p"})
 	runBatchChatLine(ps, b3, 0, chatReq{Model: "m", Messages: []chatMessage{{Role: "user", Content: json.RawMessage(`"hi"`)}}})
 	if r := b3.ResultAt(0); r.StatusCode != http.StatusInternalServerError {
