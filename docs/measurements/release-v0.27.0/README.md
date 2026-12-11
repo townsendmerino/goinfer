@@ -29,6 +29,8 @@ fixtures placed by `scripts/worktree_fixtures.sh`, go1.27.5 (`GOTOOLCHAIN` pinne
 | the failing test alone, once and 50 times | 11:01:58 to 11:02:00 | 1 pass; then 6 of 50 fail | none | `rerun-moe-allformats-alone.log` |
 | the failing test alone, 100 times at `55e0d04a6`, then 100 times at `a932c0499` | 11:02:09 to 11:02:12 | 10 of 100 fail; 12 of 100 fail | none | `rerun-moe-allformats-flake-control.log` |
 | the failing test alone, 40 times, by hand | about 11:03 | 3 of 40 fail, with each run's subtest order | none | `rerun-moe-allformats-x40.log` |
+| after the gate: a scratch test, not in the candidate tree, replaying `mxfp4`'s data for each of the 64 sets of formats that can run before it | 11:08 | 1 set of 64 fails, the gate's failure bit for bit; the kernel's error is at float32 rounding | none | `native-moe-subsets.log` |
+| after the gate: the same scratch test, every format over 200 seeds | 11:08 | every format within about 2 float32 roundoffs of its sum of magnitudes | none | `native-moe-seeds.log` |
 
 In the deferred-tests row 163 cells were selected: 156 ran, none replayed from the test cache, and 7 are the CUDA module's,
 which does not build on darwin. A skip is not a pass. `chain.sh` ran the three launchers, `run-relgate-gpu-mac.sh`, `qf-mac.sh`
@@ -60,12 +62,17 @@ other six formats pass.
   format draws its random weight bytes from one generator seeded with 42, so the bytes `mxfp4` gets depend on which formats ran
   before it, and Go picks a map's iteration order at random. In the 40-run log every run whose order began with `iq2_xs` failed
   (3 of 3) and no other run did (37 of 37); the deferred-tests cell's failing run began with `iq2_xs` too. The other two rerun
-  logs keep counts, not orders. One order in seven is about 14 percent, in line with the rates above.
-- **The tolerance.** The test allows 1e-4 of the result plus 1e-4 absolute, not an error scaled to the sum of the magnitudes it
-  adds up. The sum of magnitudes for row 34 in the failing order was not measured, so whether the kernel's result is within
-  float32 rounding of the reference for that data is a reading, not a measurement. (The wrong value, -0.00030517578, is exactly
-  5 × 2^-14, and 2^-14 is the spacing of float32 values between 512 and 1024: a float32 sum whose partial sums reach that size
-  lands on such a multiple.)
+  logs keep counts, not orders. The formats other than `mxfp4` each draw a fixed number of bytes, so `mxfp4`'s data depends
+  only on which set of formats ran before it.
+- **The kernel is correct to float32 accumulation; the tolerance asked for more.** Measured after the gate run, on this Mac's
+  GPU, with a scratch test that is not in the candidate tree. Replaying all 64 sets of formats that can run before `mxfp4`,
+  exactly one fails, `iq1_s`, `iq2_xs` and `nvfp4` before it, and it reproduces the gate's failure bit for bit
+  (`native-moe-subsets.log`). For row 34 the sum of magnitudes Σ|w·a| is 10,850.4, and the kernel's difference from the CPU
+  reference is 1.9e-8 of it, below one float32 unit roundoff (2^-24, about 6e-8). The worst row of that set's output is 5.14e-8
+  of its sum, and the worst over all 64 sets 8.4e-8. The test allows 1e-4 of the result plus 1e-4 absolute, and the result here
+  is a residue of about 1e-4 left by terms in the thousands, so the bar asked for more than float32 can give. Over 200 seeds,
+  every format is within about 2 roundoffs of its sum of magnitudes, and every format but `nvfp4` exceeds the old bar on some
+  draw (`native-moe-seeds.log`).
 
 **Why it is not fixed before the tag.** Any fix is under `backend/metal`, which makes both GPU-gate records and the parity sweep
 stale and voids both deferred-tests records at the new commit, on both machines. It was decided on 2026-12-11 to accept the red
