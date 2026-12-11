@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "release": "v0.27.0",
+ "accepted": [
+  {
+   "record": "darwin-arm64-20261211T184109Z-a932c049.json",
+   "item": "backend/metal/kernels: TestMetalNativeMoEKernels_allFormats/mxfp4 (plain row 34: got -0.00030517578, want -9.8521996e-05, diff 0.000207 over the test's 1e-4 tolerance; an intermittent failure of a test added since v0.26.0, present at 55e0d04a6 too: 12 of 100 runs alone at a932c0499, 10 of 100 at 55e0d04a6, the same row and values every time. Every failing run whose subtest order was logged began with iq2_xs: the test ranges over a Go map while all formats draw their data from one seeded generator, so mxfp4's data follows the map's random order. Whether the kernel's result for that data is within float32 rounding of the reference was not measured)",
+   "class": "test-bug",
+   "evidence": "docs/measurements/release-v0.27.0/candidate-a932c0499/rerun-moe-allformats-x40.log",
+   "accepted_by": "Francis",
+   "accepted_on": "2026-12-11"
+  }
+ ]
+}
