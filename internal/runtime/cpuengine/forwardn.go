@@ -603,6 +603,7 @@ func (a *kvAttend) groupedHeads(kvh int, ws *HeadWorkerScratch) {
 	group, hd, nKeys := a.group, a.hd, a.nKeys
 	qh0 := kvh * group
 	q := a.q[qh0*hd : qh0*hd+group*hd]
+	ws.growGrouped(group*nKeys, group*hd) // the batched forward's pool carries none until a one-row exact pass needs it
 	gScores := ws.GroupScores[:group*nKeys]
 	if a.f16 {
 		attn.MatmulQKAcc64GroupF16(q, a.keysH, gScores, group, hd, nKeys, kvh*hd, a.rs)
@@ -679,6 +680,7 @@ func (a *kvAttend) groupedLayer(pool []HeadWorkerScratch) {
 
 	runWorker := func(w int) {
 		ws := &pool[w]
+		ws.growGrouped(group*qkGrain, group*hd) // the batched forward's pool carries none until a one-row exact pass needs it
 		for {
 			idx := int(qkNext.Add(1) - 1)
 			if idx >= int(totalQK) {
