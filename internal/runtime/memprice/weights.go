@@ -1,7 +1,6 @@
 package memprice
 
 import (
-	"slices"
 	"unsafe"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -329,13 +328,24 @@ func HostCopyBytes(w *darch.Weights, slots int, in func([]byte) bool) int64 {
 
 // KQuantLane returns the weight matrices backend's q4k lane uploads as native Q5_K/Q6_K blocks in place of int8 copies.
 func KQuantLane(backend string, w *darch.Weights, quant string, actQuantGroup int, nativeOff bool) []*linalg.WeightMat {
+	var ws []*linalg.WeightMat
+	eachKQuantLane(backend, w, quant, actQuantGroup, nativeOff, func(wm *linalg.WeightMat) bool {
+		ws = append(ws, wm)
+		return true
+	})
+	return ws
+}
+
+// eachKQuantLane calls yield on each weight of backend's q4k lane, in KQuantLane's order, until yield returns false. It is
+// the one definition of the lane, and it allocates nothing itself, so a per-weight query (KQuantNativeKind, which the CUDA
+// build asks about every projection) costs no garbage.
+func eachKQuantLane(backend string, w *darch.Weights, quant string, actQuantGroup int, nativeOff bool, yield func(*linalg.WeightMat) bool) {
 	if nativeOff || w == nil || len(w.KQuant) == 0 || quant != "q4k" || (backend != "metal" && backend != "cuda") {
-		return nil
+		return
 	}
 	if backend == "cuda" && actQuantGroup != 32 {
-		return nil
+		return
 	}
-	var ws []*linalg.WeightMat
 	for l := range w.Layers {
 		lw := &w.Layers[l]
 		ps := []*linalg.WeightMat{&lw.QProj, &lw.KProj, &lw.VProj, &lw.OProj, &lw.GateProj, &lw.UpProj, &lw.DownProj}
@@ -348,15 +358,14 @@ func KQuantLane(backend string, w *darch.Weights, quant string, actQuantGroup in
 			}
 		}
 		for _, wm := range ps {
-			if _, ok := w.KQuantOf(wm); ok {
-				ws = append(ws, wm)
+			if _, ok := w.KQuantOf(wm); ok && !yield(wm) {
+				return
 			}
 		}
 	}
 	if _, ok := w.KQuantOf(&w.LMHead); ok && backend == "cuda" && w.LMHead.Rows() > 0 {
-		ws = append(ws, &w.LMHead)
+		yield(&w.LMHead)
 	}
-	return ws
 }
 
 // KQuantSavings returns the device bytes backend's q4k lane saves by uploading native Q5_K/Q6_K blocks instead of int8 copies.
@@ -371,9 +380,14 @@ func KQuantSavings(backend string, w *darch.Weights, quant string, actQuantGroup
 
 // KQuantNativeKind returns "q5k" or "q6k" when backend's q4k lane uploads wm as native file blocks, else "".
 func KQuantNativeKind(backend string, w *darch.Weights, quant string, actQuantGroup int, nativeOff bool, wm *linalg.WeightMat) string {
-	if slices.Contains(KQuantLane(backend, w, quant, actQuantGroup, nativeOff), wm) {
+	kind := ""
+	eachKQuantLane(backend, w, quant, actQuantGroup, nativeOff, func(l *linalg.WeightMat) bool {
+		if l != wm {
+			return true
+		}
 		s, _ := w.KQuantOf(wm)
-		return s.Kind
-	}
-	return ""
+		kind = s.Kind
+		return false
+	})
+	return kind
 }
