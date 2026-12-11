@@ -538,7 +538,9 @@ func (r *resident) encodeAttentionResidualWith(e *Encoder, l int, x Buffer, uPos
 	} else {
 		r.attnProjQKV(e, &a)
 	}
-	if r.qkNorm { // Qwen3: per-head Q/K RMSNorm before RoPE — qGate layers set these at build instead
+	// per-head Q/K RMSNorm, on the side of RoPE the program puts it (Hunyuan: after; qGate layers set theirs at build)
+	normAfterRope := a.L.walk.Attn.QKNormPostRoPE
+	if r.qkNorm && !normAfterRope {
 		r.attnQKNorm(e, &a, r.qkNormWhole)
 	}
 	if r.attnVNormNeeded(&a) {
@@ -546,6 +548,9 @@ func (r *resident) encodeAttentionResidualWith(e *Encoder, l int, x Buffer, uPos
 	}
 	if !r.learnedPos { // GPT-2: no RoPE at all — position rides the learned embedding added at input
 		r.attnRope(e, &a)
+	}
+	if r.qkNorm && normAfterRope {
+		r.attnQKNorm(e, &a, r.qkNormWhole)
 	}
 	r.attnCore(e, &a)
 	if a.L.qGate {
