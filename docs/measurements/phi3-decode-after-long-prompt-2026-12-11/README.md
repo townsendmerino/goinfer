@@ -169,7 +169,7 @@ nothing else). The checkpoint is `Phi-3-mini-4k-instruct-q4.gguf`, in the folder
 Each cell is a fresh process of `TestKS0_attribution` with `KS0_DEPTHS=3900 KS0_DECODE=24 KS0_REPS=1 GOINFER_DECODE_TIMING=1`, run under
 `/usr/bin/time -l`. The exclusive timing lock was held for the whole of the second and third windows' cells.
 
-**Files.** `harness/window.sh` (first window), `harness/window2.sh` and `window2-inner.sh` (never ran a cell; one status-message string in `window2.sh` was reworded after the run), `harness/window3.sh` and
+**Files.** `harness/window.sh` (first window), `harness/window2.sh` and `window2-inner.sh` (never ran a cell; status-message strings in `window2.sh` were reworded after the run, and no other script was touched), `harness/window3.sh` and
 `window3-inner.sh` (the run), `harness/run-night.sh` (a night form of the first window; no log of it exists), `harness/gate.py` (the earlier record's busy gate, unchanged), `harness/status.py`, `harness/idle-baseline.sh`; `harness/ks0_attribution_test.go.txt` (the test file the binary was built with, kept with a `.txt` suffix so the Go tools do not build it here) and `harness/ks0_attribution_test.go.patch` (its difference from the tree's); `logs/counters.tsv` (every cell's counters and readings), `logs/table.md` (the per-cell table above), `logs/w3-cell-N-main.raw` (each
 cell's full output), `logs/window.log`, `logs/window2.log`, `logs/window3.log`, `logs/idle-baseline.tsv`, `logs/vmstat-readings.txt`. The scripts are kept as written;
 `harness/run-night.sh` carries absolute paths of the machine they ran on, and so does one line of each cell's raw output. Two build products are left out of the record: the
