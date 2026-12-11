@@ -1,0 +1,3 @@
+vm_stat readings taken by hand, page size 16384 bytes (before window 3 started, and after it ended, app open):
+12:42:26 PST  Pageouts 1399808  Swapins 14321581  Swapouts 22377399  Compressions 715206544  Decompressions 529818828
+13:39:14 PST  Pageouts 1401469  Swapins 14329493  Swapouts 22377399  Compressions 715404646  Decompressions 529989413   (first row of idle-baseline.tsv)
