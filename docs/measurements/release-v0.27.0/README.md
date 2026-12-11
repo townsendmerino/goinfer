@@ -28,12 +28,14 @@ fixtures placed by `scripts/worktree_fixtures.sh`, go1.27.5 (`GOTOOLCHAIN` pinne
 | Metal device suite (evidence, not a gate row) | 10:41:18 to 11:01:40 | **GREEN**: 1,353 pass, 0 fail, 292 skip, 0 device skips | none | `metal-device-suite/verdict.log`, `metal-device-suite/provenance.txt` |
 | the failing test alone, once and 50 times | 11:01:58 to 11:02:00 | 1 pass; then 6 of 50 fail | none | `rerun-moe-allformats-alone.log` |
 | the failing test alone, 100 times at `55e0d04a6`, then 100 times at `a932c0499` | 11:02:09 to 11:02:12 | 10 of 100 fail; 12 of 100 fail | none | `rerun-moe-allformats-flake-control.log` |
-| the failing test alone, 40 times, by hand | about 11:02 | 3 of 40 fail, with each run's subtest order | none | `rerun-moe-allformats-x40.log` |
+| the failing test alone, 40 times, by hand | about 11:03 | 3 of 40 fail, with each run's subtest order | none | `rerun-moe-allformats-x40.log` |
 
 In the deferred-tests row 163 cells were selected: 156 ran, none replayed from the test cache, and 7 are the CUDA module's,
 which does not build on darwin. A skip is not a pass. `chain.sh` ran the three launchers, `run-relgate-gpu-mac.sh`, `qf-mac.sh`
-and `run-device-suite-mac.sh`, one after another. The 40-run log does not record its commit; the test and everything it runs
-are the same at both candidates (below).
+and `run-device-suite-mac.sh`, one after another. The 40-run log does not record its commit or command: it ran at `a932c0499`,
+in the deferred-tests row's own worktree (`git rev-parse --short=9 HEAD` printed `a932c0499` in the same command, and the only
+entry `git status` listed was the row's own record file), under the exclusive timing lock, as
+`go test -count=40 -timeout 10m -run '^TestMetalNativeMoEKernels_allFormats$' -v ./backend/metal/kernels/`.
 
 ### Last night's red, as it reads now
 
