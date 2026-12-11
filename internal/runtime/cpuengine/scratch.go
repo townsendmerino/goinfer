@@ -432,6 +432,18 @@ func (s *DecodeScratch) HeadWorkerPool(n, K, nKeys, hd int, wantFused, useAcc64 
 	return s.HeadPool[:n]
 }
 
+// growGrouped makes the slot's grouped-kernel scratch hold at least scores floats (GroupScores) and ctx floats (GroupCtx and
+// GroupAvAcc). DecodeScratch.HeadWorkerPool sizes it up front; newHeadWorkerPoolK leaves it empty, so a batched pass that takes
+// the grouped kernels (one row, exact attention) grows it here, in the slot its own worker owns.
+func (p *HeadWorkerScratch) growGrouped(scores, ctx int) {
+	if cap(p.GroupScores) < scores {
+		p.GroupScores = make([]float32, growCap(cap(p.GroupScores), scores))
+	}
+	if cap(p.GroupCtx) < ctx || cap(p.GroupAvAcc) < ctx {
+		p.GroupCtx, p.GroupAvAcc = make([]float32, ctx), make([]float64, ctx)
+	}
+}
+
 // headScoresPool is HeadWorkerPool for the per-head scalar attention (attendSinksToken, attendQueryP): n slots (capped at
 // MaxAttnWorkers) whose scores are nKeys long. It grows nothing else, so the score buffers are all it adds.
 func (s *DecodeScratch) headScoresPool(n, nKeys int) []HeadWorkerScratch {
