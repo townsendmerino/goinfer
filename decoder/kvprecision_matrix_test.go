@@ -71,9 +71,7 @@ func kvMatrixOpts(p kvMatrixPathSpec, v string) Options {
 	o := Options{Backend: p.backend}
 	if p.backend == "cpu" {
 		o.Backend = ""
-		if v != "auto" {
-			o.KVQuant = v
-		}
+		o.KVQuant = v
 	} else {
 		o.KVPrecision = v
 	}
@@ -235,6 +233,8 @@ func renderKVMatrix(cells map[[3]string]kvMatrixCell) []byte {
 	w("or the load **refuses** and says why; `auto` is the backend's pick, with the reason when it is not the request. `TestKVPrecisionDelivered`\n")
 	w("checks every cell, loads every CPU cell and checks the cache it builds, and fails a cell that moves from delivered back to refused.\n")
 	w("Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (host) cache, which a load uses when no resident runner is active.\n")
+	w("The `auto` cells are what `goinfer-serve` and `goinfer-chat` build with `--kv auto` or no `--kv`; a library load that leaves\n")
+	w("`Options.KVQuant` empty keeps an f32 CPU cache.\n")
 	w("\n## Measured cost of the lossy cells\n\n")
 	w("- **int8 on CUDA** (the dense llama, mistral, qwen2, qwen3 and phi3 families): delivered on request, never an `auto` pick. G4 against an f32 cache,\n")
 	w("  teacher-forced on held-out prompt set B, with int8's prefill on the tensor-core tiles (nobara, RTX 2070 SUPER, driver 595.112.07, 2026-11-08):\n")
@@ -256,6 +256,10 @@ func renderKVMatrix(cells map[[3]string]kvMatrixCell) []byte {
 	w("  2026-12-04): mean KL 0.0110 nats against a 0.010 bar (FAIL; median 0.0014), 10 of 256 argmax flips (parked). Outputs differ from f32 KV.\n")
 	w("  It halves the KV (1.69 to 0.94 GiB at 4,096 positions), which buys about 7 expert-cache slots: 38 to 46 on that card, decode 14.95 to\n")
 	w("  15.98 tok/s. `--kv f32` keeps the f32 cache. `inkling2` keeps f32 under `auto`: nothing of it has been measured.\n")
+	w("- **f16 on the CPU** (`auto` for the families whose CPU attention reads an f16 cache): a maintainer decision of 2026-12-06, to halve the\n")
+	w("  KV bytes at long context and to match Metal and CUDA. Its quality gate against an f32 cache passed at 3,900 keys on Qwen2.5-Coder-0.5B\n")
+	w("  (`int4`) and Phi-3 mini (`q4k`), teacher-forced on held-out prompt set B (2026-11-23): `docs/measurements/cpu-kv-f16-2026-11-23/README.md`\n")
+	w("  and `docs/measurements/cpu-kv-f16-read-2026-11-23/README.md`. Those are the two models the gate has run on. `--kv f32` keeps the f32 cache.\n")
 	for _, p := range kvMatrixPaths {
 		w("\n## %s\n\n| family (fixture) |", p.name)
 		for _, v := range kvMatrixValues {

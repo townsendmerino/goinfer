@@ -329,8 +329,8 @@ func (f *Flags) Knobs() *decoder.Knobs {
 	return &k
 }
 
-// CPUKV is the CPU KV cache precision: serve's deprecated --kv-quant when given, else --kv mapped onto the CPU cache: f16 and
-// i8 select those caches, and auto (the default) and f32 the f32 reference. auto moves to f16 only after the gates read.
+// CPUKV is the CPU KV cache precision: serve's deprecated --kv-quant when given, else --kv mapped onto the CPU cache: f32, f16
+// and i8 select those caches, and auto (the default) is passed on for the decoder to resolve per family (decoder.ResolveKV).
 // (Both Options fields remain; only the command line unified.)
 func CPUKV(kvQuant, kv string) string {
 	if kvQuant != "" {
