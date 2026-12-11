@@ -1072,6 +1072,11 @@ to ignore.**
   through. `GET /v1/models` advertises it in the model's own entry (`fast_model`); the alias is not an entry of its own, so a listing is still one model. A
   model served under the alias's name takes the name. `-log-requests` ends a request that named the alias with ` fast=1`. `connect`
   points Claude Code's small/fast model and opencode's `small_model` at it. A request under the model's own name is unchanged.
+  A request through the alias is also read-only for the KV cache, and so is a request under any name that sends the header
+  `X-Goinfer-KV-Read-Only: 1` (or `true`), for a client that cannot change the model name: it reuses the prefix the cache
+  holds, saves no recurrent checkpoint and no prefix snapshot, and leaves the slot's checkpoint in place when it continues
+  the same conversation; on the CPU, a session that holds only such requests is evicted first. The header changes nothing
+  else: thinking and the output limit stay the request's.
 - **The KV precision a request ran at.** `--kv f32`, `f16` or `i8` is delivered on the path the load resolves to, or the load refuses
   at startup and says why (`docs/kv-precision-matrix.md` has every backend and family; `auto` is the backend's pick). The banner's
   context line prints each cache's precision with the one requested, and `-log-requests` gives every generating request ` kv=<f32|f16|i8|n/a>`,
