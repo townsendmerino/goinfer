@@ -348,6 +348,21 @@
    "notes": "H4's rented sweep is the route."
   },
   {
+   "id": "cuda-tc80-prefill-gemm",
+   "gate": "CUDA's tensor-core prompt GEMM for compute capability 8.0 and newer (gemm_w4a8_tc80, in place of gemm_w4a8_mma)",
+   "kind": "cuda-device",
+   "predicates": [],
+   "selected_when": "a CUDA-resident int4 load on a device of compute capability 8.0 or newer (Ampere and later), on a prompt of at least the fast-prefill floor (512 positions, fastPrefillFloor) and a pass of 16 rows or more; an older device does not compile the module and keeps gemm_w4a8_mma",
+   "files": [
+    "goinfer/backend/cuda/hwinfo.go",
+    "goinfer/backend/cuda/prefill_kernels.go",
+    "goinfer/backend/cuda/kernels.go"
+   ],
+   "our_machines": "never: the 2070 SUPER is compute capability 7.5",
+   "last_executed": [],
+   "notes": "Selected by computeAtLeast(8, 0) in tc80Module, which reads the compute-capability attributes; those predicates are listed once, under cuda-hwinfo-report. The startup self-test does not reach it: its longest fixture prompt is 264 positions (decoder/selftest_gpu.go), under the 512-position floor. The kernel's contributor ran its device tests (TestGemmTC80_vsExact, TestGemmTC80_dispatchThroughPrefill, bit-identical to gemm_w4a8_mma) on an RTX 5060 Ti 16 GB (sm_120) for pull request #1465; no project machine has run it and no record of that run is committed, so last_executed is empty. H4's rented sweep is the route."
+  },
+  {
    "id": "cuda-old-driver",
    "gate": "PTX ISA 8.8 on a driver older than 595",
    "kind": "driver-os",
@@ -798,7 +813,7 @@
   },
   {
    "id": "cuda-hwinfo-report",
-   "gate": "check --hardware's CUDA device facts: name, compute capability, SM count, memory, driver CUDA version (report only: selects no code path)",
+   "gate": "check --hardware's CUDA device facts: name, compute capability, SM count, memory, driver CUDA version (a report; the compute capability also selects gemm_w4a8_tc80, cuda-tc80-prefill-gemm)",
    "kind": "cuda-device",
    "predicates": [
     "cuda:DeviceAttributeComputeCapabilityMajor",

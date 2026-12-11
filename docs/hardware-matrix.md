@@ -199,12 +199,13 @@ How it ran: **native** is real hardware; **ci-pool** is a GitHub runner whose CP
 | GitHub windows-11-arm runner: Azure Cobalt 100 (Neoverse N2), 4 CPUs, windows/arm64, go1.27.0 | ci-pool | 1 | 2026-10-04 |
 | GitHub windows-11-arm runner: Azure Cobalt 100 (ARMv8, Microsoft), 4 logical CPUs, Windows 10.0.26200, windows/arm64, go1.27.0 | ci-pool | 1 | 2026-10-04 |
 
-**10 of 32 hardware-selected paths have no record of ever executing:**
+**11 of 33 hardware-selected paths have no record of ever executing:**
 
 - `cpu-popcnt`: POPCNT Hamming distance
 - `cuda-compute-mode`: CUDA graphs tenancy check (device compute mode)
 - `cuda-uva`: CUDA unified addressing check for mapped host buffers
 - `cuda-non-turing`: CUDA on any architecture but Turing (PTX JIT to another SASS)
+- `cuda-tc80-prefill-gemm`: CUDA's tensor-core prompt GEMM for compute capability 8.0 and newer (gemm_w4a8_tc80, in place of gemm_w4a8_mma)
 - `cuda-old-driver`: PTX ISA 8.8 on a driver older than 595
 - `cuda-vram-above-8gb`: CUDA configurations selected only with more than 8 GB of VRAM
 - `metal-unused-queries`: Metal device queries aikit/gpu exposes and goinfer does not call
