@@ -5,6 +5,8 @@ do not edit by hand. The contract: an explicit `--kv f32`, `f16` or `i8` is deli
 or the load **refuses** and says why; `auto` is the backend's pick, with the reason when it is not the request. `TestKVPrecisionDelivered`
 checks every cell, loads every CPU cell and checks the cache it builds, and fails a cell that moves from delivered back to refused.
 Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (host) cache, which a load uses when no resident runner is active.
+The `auto` cells are what `goinfer-serve` and `goinfer-chat` build with `--kv auto` or no `--kv`; a library load that leaves
+`Options.KVQuant` empty keeps an f32 CPU cache.
 
 ## Measured cost of the lossy cells
 
@@ -28,6 +30,10 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
   2026-12-04): mean KL 0.0110 nats against a 0.010 bar (FAIL; median 0.0014), 10 of 256 argmax flips (parked). Outputs differ from f32 KV.
   It halves the KV (1.69 to 0.94 GiB at 4,096 positions), which buys about 7 expert-cache slots: 38 to 46 on that card, decode 14.95 to
   15.98 tok/s. `--kv f32` keeps the f32 cache. `inkling2` keeps f32 under `auto`: nothing of it has been measured.
+- **f16 on the CPU** (`auto` for the families whose CPU attention reads an f16 cache): a maintainer decision of 2026-12-06, to halve the
+  KV bytes at long context and to match Metal and CUDA. Its quality gate against an f32 cache passed at 3,900 keys on Qwen2.5-Coder-0.5B
+  (`int4`) and Phi-3 mini (`q4k`), teacher-forced on held-out prompt set B (2026-11-23): `docs/measurements/cpu-kv-f16-2026-11-23/README.md`
+  and `docs/measurements/cpu-kv-f16-read-2026-11-23/README.md`. Those are the two models the gate has run on. `--kv f32` keeps the f32 cache.
 
 ## CUDA resident
 
@@ -105,12 +111,12 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 
 | family (fixture) | `--kv auto` | `--kv f32` | `--kv f16` | `--kv i8` |
 |---|---|---|---|---|
-| dense (llama) (`llama-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| dense (phi3) (`phi3-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| MoE (`qwen3moe-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| sliding window (`gemma2-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| pairwise RoPE (`cohere-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| m-RoPE (VL) (`qwen25vl-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
+| dense (llama) (`llama-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| dense (phi3) (`phi3-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| MoE (`qwen3moe-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| sliding window (`gemma2-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| pairwise RoPE (`cohere-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| m-RoPE (VL) (`qwen25vl-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
 | MLA (`deepseek-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gated DeltaNet hybrid, MoE (`qwen35-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gated DeltaNet hybrid (`qwen3next-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
@@ -123,12 +129,12 @@ Each family is one tiny fixture under `testdata/`; the CPU column is the CPU (ho
 
 | family (fixture) | `--kv auto` | `--kv f32` | `--kv f16` | `--kv i8` |
 |---|---|---|---|---|
-| dense (llama) (`llama-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| dense (phi3) (`phi3-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| MoE (`qwen3moe-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| sliding window (`gemma2-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| pairwise RoPE (`cohere-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
-| m-RoPE (VL) (`qwen25vl-tiny`) | f32 (auto is f32 on the CPU) | f32 | f16 | i8 |
+| dense (llama) (`llama-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| dense (phi3) (`phi3-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| MoE (`qwen3moe-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| sliding window (`gemma2-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| pairwise RoPE (`cohere-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
+| m-RoPE (VL) (`qwen25vl-tiny`) | f16 (auto is f16 on the CPU for this family) | f32 | f16 | i8 |
 | MLA (`deepseek-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gated DeltaNet hybrid, MoE (`qwen35-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |
 | Gated DeltaNet hybrid (`qwen3next-tiny`) | f32 (auto is f32 on the CPU) | f32 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 | refused: this family's own forward loop keeps an f32 CPU cache until phase 4 |

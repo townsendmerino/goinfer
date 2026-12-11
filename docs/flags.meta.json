@@ -176,7 +176,7 @@
   {
    "name": "kv",
    "group": "Backend, precision and context",
-   "summary": "KV cache precision. `auto` (the default) is f16 on Metal, and on CUDA for each family group whose quality gate cleared it (the rest stay f32 with the reason in the banner; the KV precision matrix names which), f32 elsewhere; `f32` is bit-exact; `f16` and `i8` are lossy and smaller (`f16` applies to GPU-resident models only). CUDA `i8`'s measured cost: the KV precision matrix.",
+   "summary": "KV cache precision. `auto` (the default) is f16 on Metal, on CUDA for each family group whose quality gate cleared it (the rest stay f32 with the reason in the banner) and on the CPU for the families that use the batched attention kernel; f32 elsewhere. The KV precision matrix names which families. `f32` is bit-exact; `f16` and `i8` are lossy and smaller. CUDA `i8`'s measured cost: the KV precision matrix.",
    "type": "auto | f32 | f16 | i8"
   },
   {

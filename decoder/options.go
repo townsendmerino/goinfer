@@ -69,8 +69,8 @@ type Options struct {
 	// at VRAM cost. Only meaningful with MoECacheExperts.
 	MoECacheSlots int
 	// KVQuant selects the CPU KV cache storage precision: "" / "f32" (default, bit-exact, the reference), "f16" (each stored row
-	// rounded to binary16, half the bytes; the generic loop, Architecture.kvF16OK, else f32) or "i8" (per-(position,
-	// KV-head) symmetric int8, 4x smaller; declined where Architecture.kvInt8OK says no). The lossy two are opt-in.
+	// rounded to binary16, half the bytes; the generic loop, Architecture.kvF16OK, else f32), "i8" (per-(position, KV-head)
+	// symmetric int8, 4x smaller; declined where Architecture.kvInt8OK says no) or "auto" (f16 where kvF16OK, else f32).
 	KVQuant string
 	// StreamWeights enables on-demand weight residency (idea #2): for an mmap-backed.
 	// giw MoE model, expert weights are paged out of the mapping under a RAM budget
