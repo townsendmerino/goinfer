@@ -13,6 +13,7 @@ are not committed; `docs/releases/v0.27.0-checklist.md` § 5 says what they foun
 | CUDA GPU gate | the Linux CUDA box | pending | pending |
 | linux deferred tests (`gate quick -full`) | the Linux CUDA box | pending | pending |
 | §C1 parity sweep | the Linux CUDA box | pending | pending |
+| Q4_K verify-shape timing (evidence for one sentence of the release notes; not a gate row, not a benchmark row) | RTX 2070 SUPER | one run, 2026-12-10, at `273a79f0b` | none; the log is `q4k-shapes-2070s-run1.log` (below) |
 
 ## The Mac's rows
 
@@ -111,6 +112,32 @@ the committed `lfm2-tiny` fixture is at `testdata/lfm2-tiny` (`backend/metal/qwe
 
 The logs, launchers and provenance files carry the home-directory paths of the machine they ran on (worktree, run directory,
 module cache), as the `v0.26.0` logs do. They are kept as written.
+
+## The Q4_K verify-shape timing on an RTX 2070 SUPER (evidence for the release notes)
+
+`q4k-shapes-2070s-run1.log` is one run of `TestPrefillG32_q4kShapesSpeed` (`backend/cuda/actgroup_phi3_resident_test.go`), the
+evidence for the release notes' "Known gaps" sentence on the Q4_K verify shape. It is not a gate row and not a row of
+`docs/benchmarks.md`.
+
+- **From the log itself.** It started on 2026-12-10 at 14:46:08 PST and ended at 14:49:22. The card is an NVIDIA GeForce RTX
+  2070 SUPER on driver 620.70.06, at 50 °C, with 402 MiB of it in use before the test. At the start the 1-minute load average
+  was 2.32 (5-minute 0.57) and 5 users were logged in. The test prints "µs a pass, best of five interleaved rounds" with the
+  columns decode×M, base, r4m16, pf_r2m4, pf_r2m8, pp_r2m4@80, pp_r2m4@3 and the shape `q4kRowsShape` picks, for five weight
+  shapes (N × K from 17408 × 5120 down to 1024 × 5120) at 1 to 16 rows.
+- **From issue #1579.** The maintainer's comment of 2026-12-10 22:52 UTC (14:52 PST, three minutes after the log ends) names the
+  test and says it ran unchanged at `273a79f0b`. The log itself names no commit.
+- **From the tree.** `git diff --stat 273a79f0b a932c0499 -- backend/cuda/actgroup_phi3_resident_test.go
+  backend/cuda/prefill_g32.cu backend/cuda/testdata/prefill_g32.ptx backend/cuda/prefill_kernels.go
+  backend/cuda/prefill_scratch.go backend/cuda/internal/launchgeom/launchgeom.go backend/cuda/actgroup.cu` prints nothing: the
+  test, the kernels' source, the PTX the module embeds (`testdata/prefill_g32.ptx`), `q4kRowsShape` and its floor
+  (`ppMinWeights`), the binding and the launch geometry are byte-identical at the candidate. The `base` column is the kernel
+  `v0.26.0` ran for a Q4_K rows pass: there `bGemvRowsG32` launched `bQ4KRows`, bound to the entry `gemv_q4k_g32_rows`, which
+  `prefill_g32.cu` builds at 2 output rows a warp (`RN`) and 8 activation rows a tile (`MT`); that entry's PTX is the same at
+  `v0.26.0` and at the candidate.
+- **Not established.** The exact command line; whether the timing lock was held; whether a desktop session was logged in (402
+  MiB in use and 5 users fit one: `v0.26.0`'s CUDA GPU-gate provenance shows 392 MiB in use, on a run its README says had a
+  desktop session logged in throughout). It is one run. The test
+  times each kernel alone, 100 launches back to back on one random weight, not inside a model's speculative verify.
 
 ## The Linux CUDA box's rows
 

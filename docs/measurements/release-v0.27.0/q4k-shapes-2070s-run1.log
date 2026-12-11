@@ -1,0 +1,101 @@
+start: Thu Dec 10 14:46:08 PST 2026
+ 14:46:08 up 6 days, 23:08,  5 users,  load average: 2.32, 0.57, 0.22
+               total        used        free      shared  buff/cache   available
+Mem:              62           4          17           0          41          58
+name, driver_version, temperature.gpu, memory.used [MiB], clocks.current.sm [MHz], clocks.current.memory [MHz]
+NVIDIA GeForce RTX 2070 SUPER, 620.70.06, 50.53, 402 MiB, 300 MHz, 405 MHz
+=== RUN   TestPrefillG32_q4kShapesSpeed
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7113 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (69 MiB of scratch; 7109 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    actgroup_phi3_resident_test.go:517: µs a pass, best of five interleaved rounds; columns: decode×M | base | r4m16 | pf_r2m4 | pf_r2m8 | pp_r2m4@80 | pp_r2m4@3 | picked (q4kRowsShape)
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 1:   123.5 |   172.9 |   223.2 |   125.5 |   126.3 |   125.8 |  1163.4 | pp_r2m4@80 125.8
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 2:   247.6 |   209.0 |   264.6 |   132.3 |   133.6 |   133.0 |  1602.7 | pp_r2m4@80 133.0
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 3:   371.9 |   247.6 |   295.0 |   166.3 |   169.4 |   170.7 |  2064.1 | pp_r2m4@80 170.7
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 4:   495.9 |   289.5 |   323.5 |   209.1 |   211.8 |   215.6 |  2532.7 | pp_r2m4@80 215.6
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 5:   620.0 |   333.3 |   350.3 |   285.3 |   255.9 |   301.5 |  3664.5 | pf_r2m8 255.9
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 6:   743.8 |   380.3 |   371.0 |   326.5 |   300.3 |   336.4 |  4134.0 | pf_r2m8 300.3
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 7:   867.4 |   425.4 |   394.4 |   370.7 |   344.4 |   380.9 |  4608.6 | pf_r2m8 344.4
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 8:   991.6 |   472.7 |   419.9 |   415.0 |   388.2 |   424.8 |  5100.2 | pf_r2m8 388.2
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M= 9:  1115.5 |   604.7 |   448.6 |   488.5 |   463.3 |   503.7 |  6149.0 | r4m16 448.6
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=10:  1239.3 |   645.6 |   477.1 |   531.6 |   508.0 |   544.3 |  6617.5 | r4m16 477.1
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=11:  1363.0 |   689.1 |   500.7 |   575.6 |   552.5 |   589.2 |  7094.3 | r4m16 500.7
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=12:  1486.5 |   730.9 |   526.0 |   617.7 |   595.5 |   633.2 |  7587.4 | r4m16 526.0
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=13:  1612.3 |   774.4 |   556.6 |   690.1 |   641.4 |   710.7 |  8639.3 | r4m16 556.6
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=14:  1735.1 |   820.3 |   581.6 |   734.2 |   687.1 |   753.5 |  9138.4 | r4m16 581.6
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=15:  1859.1 |   866.5 |   610.1 |   777.0 |   732.4 |   803.6 |  9613.2 | r4m16 610.1
+    actgroup_phi3_resident_test.go:579: N=17408 K=5120 M=16:  1982.5 |   908.6 |   633.1 |   820.2 |   777.1 |   842.6 | 10105.3 | r4m16 633.1
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 1:   124.7 |   148.5 |   173.9 |   126.6 |   128.2 |   128.5 |   961.9 | pp_r2m4@80 128.5
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 2:   252.2 |   177.5 |   199.1 |   139.4 |   141.1 |   167.5 |  1340.6 | pp_r2m4@80 167.5
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 3:   373.3 |   215.2 |   215.8 |   163.3 |   165.8 |   194.2 |  1749.1 | pp_r2m4@80 194.2
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 4:   497.4 |   259.0 |   240.2 |   201.8 |   202.5 |   216.0 |  2197.5 | pp_r2m4@80 216.0
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 5:   622.3 |   308.4 |   264.9 |   305.4 |   243.4 |   342.4 |  3070.6 | pf_r2m8 243.4
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 6:   746.3 |   357.8 |   288.8 |   318.2 |   284.4 |   371.1 |  3440.8 | pf_r2m8 284.4
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 7:   871.2 |   406.3 |   309.8 |   353.2 |   325.4 |   402.4 |  3837.7 | pf_r2m8 325.4
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 8:   995.2 |   455.0 |   332.7 |   394.2 |   367.1 |   437.8 |  4277.8 | pf_r2m8 367.1
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M= 9:  1119.0 |   582.6 |   354.7 |   493.7 |   455.0 |   561.9 |  5152.6 | r4m16 354.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=10:  1243.6 |   613.5 |   378.5 |   506.9 |   479.2 |   594.0 |  5517.8 | r4m16 378.5
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=11:  1372.3 |   651.4 |   400.2 |   547.8 |   521.1 |   628.0 |  5957.1 | r4m16 400.2
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=12:  1492.6 |   703.8 |   421.8 |   591.4 |   566.3 |   662.2 |  6396.4 | r4m16 421.8
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=13:  1616.9 |   756.8 |   445.3 |   695.4 |   606.9 |   786.1 |  7268.9 | r4m16 445.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=14:  1741.2 |   807.5 |   466.7 |   710.3 |   651.2 |   817.0 |  7636.9 | r4m16 466.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=15:  1865.1 |   853.5 |   489.3 |   747.5 |   692.4 |   850.1 |  8031.9 | r4m16 489.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=17408 M=16:  1990.1 |   902.7 |   513.9 |   787.5 |   731.8 |   883.2 |  8466.7 | r4m16 513.9
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 1:    45.9 |    64.9 |    85.8 |    48.0 |    49.2 |    46.7 |   414.1 | pf_r2m4 48.0
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 2:    92.7 |    78.4 |    95.9 |    54.7 |    55.9 |    51.8 |   567.5 | pf_r2m4 54.7
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 3:   139.3 |    93.5 |   104.5 |    65.4 |    67.3 |    65.4 |   729.7 | pf_r2m4 65.4
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 4:   185.7 |   108.8 |   114.2 |    80.2 |    81.7 |    81.6 |   894.0 | pf_r2m4 80.2
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 5:   232.2 |   125.6 |   122.2 |   112.0 |    97.0 |   115.0 |  1296.4 | pf_r2m8 97.0
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 6:   278.9 |   142.9 |   131.0 |   125.0 |   112.9 |   126.7 |  1461.1 | pf_r2m8 112.9
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 7:   325.3 |   159.4 |   138.7 |   140.6 |   128.9 |   142.2 |  1627.8 | pf_r2m8 128.9
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 8:   371.7 |   175.9 |   148.2 |   156.1 |   144.9 |   157.7 |  1802.2 | pf_r2m8 144.9
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M= 9:   417.8 |   222.3 |   157.0 |   183.0 |   176.3 |   187.4 |  2171.6 | r4m16 157.0
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=10:   464.8 |   237.0 |   167.6 |   199.6 |   192.0 |   200.4 |  2336.1 | r4m16 167.6
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=11:   510.6 |   253.3 |   176.2 |   215.5 |   206.9 |   216.6 |  2504.4 | r4m16 176.2
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=12:   557.1 |   269.1 |   186.6 |   230.5 |   223.0 |   232.3 |  2680.3 | r4m16 186.6
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=13:   603.8 |   285.3 |   194.6 |   257.8 |   240.6 |   260.6 |  3052.6 | r4m16 194.6
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=14:   649.9 |   302.9 |   203.7 |   273.3 |   257.0 |   279.0 |  3216.7 | r4m16 203.7
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=15:   697.1 |   318.8 |   212.6 |   288.1 |   273.2 |   292.6 |  3379.8 | r4m16 212.6
+    actgroup_phi3_resident_test.go:579: N=6144 K=5120 M=16:   742.9 |   335.7 |   222.7 |   303.9 |   288.2 |   307.3 |  3556.2 | r4m16 222.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 1:    46.9 |    58.8 |    89.1 |    48.7 |    49.6 |    47.1 |   354.9 | pf_r2m4 48.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 2:    93.3 |    71.5 |    99.6 |    55.7 |    58.8 |    54.2 |   493.3 | pf_r2m4 55.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 3:   139.9 |    86.5 |   108.0 |    64.5 |    66.5 |    70.8 |   641.9 | pf_r2m4 64.5
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 4:   186.3 |   102.6 |   117.4 |    79.1 |    79.2 |    78.9 |   803.3 | pf_r2m4 79.1
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 5:   232.9 |   118.9 |   124.9 |   112.7 |    94.6 |   116.8 |  1129.5 | pf_r2m8 94.6
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 6:   279.7 |   134.7 |   133.6 |   123.9 |   109.8 |   125.1 |  1272.4 | pf_r2m8 109.8
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 7:   325.8 |   150.6 |   141.9 |   139.8 |   125.3 |   137.4 |  1424.9 | pf_r2m8 125.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 8:   373.1 |   167.5 |   149.3 |   155.6 |   141.3 |   152.7 |  1605.4 | pf_r2m8 141.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M= 9:   420.9 |   207.5 |   157.3 |   182.3 |   170.2 |   186.4 |  1917.0 | r4m16 157.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=10:   465.9 |   219.1 |   167.9 |   196.4 |   184.8 |   197.3 |  2060.6 | r4m16 167.9
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=11:   512.7 |   235.0 |   173.4 |   211.8 |   199.9 |   210.7 |  2215.0 | r4m16 173.4
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=12:   558.8 |   250.5 |   181.0 |   226.5 |   215.4 |   224.5 |  2384.5 | r4m16 181.0
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=13:   605.8 |   266.8 |   190.7 |   251.0 |   230.8 |   255.3 |  2698.1 | r4m16 190.7
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=14:   652.7 |   282.2 |   199.3 |   266.3 |   246.2 |   267.5 |  2819.2 | r4m16 199.3
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=15:   698.6 |   296.0 |   206.8 |   278.3 |   260.9 |   280.8 |  2969.2 | r4m16 206.8
+    actgroup_phi3_resident_test.go:579: N=5120 K=6144 M=16:   744.6 |   312.0 |   216.7 |   292.8 |   276.9 |   294.6 |  3141.9 | r4m16 216.7
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 1:     9.6 |    10.9 |    13.2 |     7.7 |     8.1 |     7.5 |    66.8 | pf_r2m4 7.7
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 2:    19.0 |    14.3 |    14.8 |    11.0 |    11.3 |    10.6 |    94.0 | pf_r2m4 11.0
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 3:    28.5 |    17.7 |    15.8 |    14.2 |    14.5 |    13.8 |   121.2 | pf_r2m4 14.2
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 4:    37.9 |    21.2 |    17.0 |    17.4 |    17.7 |    17.0 |   149.6 | pf_r2m4 17.4
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 5:    47.3 |    24.6 |    18.5 |    22.9 |    21.0 |    22.6 |   217.1 | pf_r2m8 21.0
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 6:    56.7 |    28.0 |    20.4 |    25.9 |    24.3 |    25.5 |   245.4 | pf_r2m8 24.3
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 7:    66.1 |    31.4 |    22.3 |    29.0 |    27.6 |    28.6 |   274.1 | pf_r2m8 27.6
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 8:    75.5 |    34.9 |    24.2 |    32.3 |    30.9 |    31.8 |   303.7 | pf_r2m8 30.9
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M= 9:    85.0 |    43.5 |    26.2 |    37.7 |    36.9 |    37.7 |   367.9 | r4m16 26.2
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=10:    94.4 |    46.7 |    28.0 |    40.9 |    40.0 |    40.6 |   396.4 | r4m16 28.0
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=11:   103.9 |    50.1 |    30.1 |    44.2 |    43.2 |    43.6 |   425.0 | r4m16 30.1
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=12:   113.3 |    53.5 |    32.0 |    47.4 |    46.3 |    46.7 |   454.4 | r4m16 32.0
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=13:   122.8 |    56.9 |    33.9 |    52.7 |    49.4 |    52.7 |   518.4 | r4m16 33.9
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=14:   132.2 |    60.4 |    35.7 |    55.8 |    52.5 |    55.7 |   546.5 | r4m16 35.7
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=15:   141.6 |    63.8 |    37.4 |    59.0 |    55.6 |    58.8 |   575.3 | r4m16 37.4
+    actgroup_phi3_resident_test.go:579: N=1024 K=5120 M=16:   151.0 |    67.2 |    39.4 |    62.2 |    58.9 |    61.8 |   604.7 | r4m16 39.4
+--- PASS: TestPrefillG32_q4kShapesSpeed (193.94s)
+PASS
+ledger: 4 device(s) released in this run
+rc=0
+end: Thu Dec 10 14:49:22 PST 2026
+temperature.gpu, clocks.current.sm [MHz], clocks.current.memory [MHz]
+61.88, 1935 MHz, 7000 MHz
