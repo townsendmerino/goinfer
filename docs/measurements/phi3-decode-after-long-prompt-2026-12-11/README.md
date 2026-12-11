@@ -72,7 +72,7 @@ they are recorded, the result states how many cells had any, and those cells' va
 in the result.
 
 **Note, 2026-12-11 13:45 PST, on the paging rule.** The clause "a cell during which pageouts or swapouts rose is void" was added to this
-deviation by the release's coordination on 2026-12-11, without a measured baseline of how many page-outs a cell of this size produces on
+deviation on 2026-12-11 without a measured baseline of how many page-outs a cell of this size produces on
 this machine, and that is why it fired on every cell below. The cells are not reclassified after the fact: the result is reported on the
 rule as written.
 
@@ -95,8 +95,8 @@ registered rule.
 - **Load at start:** one-minute load average 1.16 to 4.00 (median 3.71); the busy gate read 1.0 to 9.7% busy over 3 s at each start, on AC
   power, with no thermal warning at any start or at the end.
 - **Cache mode:** every run printed `Options.KVQuant="" resolves to f16=false int8=false`, so the cache was f32 (a library load, as in both arms of
-  the earlier record). The registration's two extra cells at `KVQuant=auto` (f16) were to follow six valid cells and were not run; the
-  `--kv f32` extra cells of the coordinator's brief do not apply, because the cache was f32 already.
+  the earlier record). The registration's two extra cells at `KVQuant=auto` (f16) were to follow six valid cells and were not run; the two
+  extra `--kv f32` cells planned for the case of a default cache other than f32 do not apply, because the cache was f32 already.
 - **Compressions:** 25 cells had none; cell 18 had 198,102 (and 149,166 decompressions, 132 swap-ins, 242 page-outs, swap used 578 to 570
   MiB): it read 167.82 ms `fwd`, inside the other 25's range, and 63.2 s to first token, the longest of the 26.
 
