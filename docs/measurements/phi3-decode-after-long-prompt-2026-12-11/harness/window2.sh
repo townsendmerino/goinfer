@@ -8,7 +8,7 @@ echo "window 2 waiting $(date '+%H:%M:%S %Z'), limit $(date -r $limit '+%H:%M:%S
 last=0
 while :; do
   now=$(date +%s)
-  [ $now -lt $limit ] || { echo "LIMIT passed $(date +%T) with no memory"; python3 $H/status.py STATE "waiting limit (15:30 PST) passed with no valid cell; the prepared night command is below for the coordinator" WAITING "limit passed $(date +%H:%M)"; exit 3; }
+  [ $now -lt $limit ] || { echo "LIMIT passed $(date +%T) with no memory"; python3 $H/status.py STATE "waiting limit (15:30 PST) passed with no valid cell; the prepared night command is below" WAITING "limit passed $(date +%H:%M)"; exit 3; }
   if grep -q '^VALID' $L/window.log 2>/dev/null; then echo "window 1 produced valid cells; window 2 not needed"; exit 0; fi
   rec=$($H/hostmem -reclaimable -mb)
   if [ $((now-last)) -ge 60 ]; then last=$now; python3 $H/status.py STATE "waiting for memory (Francis closes apps about 12:45 PST)" WAITING "reclaimable $rec MiB, need $NEED MiB, missing $((NEED>rec?NEED-rec:0)) MiB (read $(date +%H:%M) PST); wait limit 15:30 PST"; fi
