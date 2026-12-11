@@ -1,0 +1,23 @@
+... metal-device-suite: 60s elapsed, 166 tests finished, last: TestAttention_ShippedKernelShapes
+... metal-device-suite: 120s elapsed, 483 tests finished, last: TestKSC1_gemvTiming
+... metal-device-suite: 180s elapsed, 536 tests finished, last: TestKSO1_smallShapeReading
+... metal-device-suite: 240s elapsed, 612 tests finished, last: TestKVDeliveredBytes_Metal
+... metal-device-suite: 300s elapsed, 648 tests finished, last: TestKVPages_windowGroup
+... metal-device-suite: 360s elapsed, 648 tests finished, last: TestKVPages_windowGroup
+... metal-device-suite: 420s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 480s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 540s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 600s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 660s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 720s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 780s elapsed, 649 tests finished, last: TestKVWindow_retentionIsBitIdentical
+... metal-device-suite: 840s elapsed, 797 tests finished, last: TestMC3StepWallVsGPU
+... metal-device-suite: 900s elapsed, 1115 tests finished, last: TestQ4KStep_promptMatchesSequential
+... metal-device-suite: 960s elapsed, 1318 tests finished, last: TestMultiSeqWalk_plantsGoRed
+... metal-device-suite: 1020s elapsed, 1497 tests finished, last: TestAttnFABlk96_tableAndWindowPlantsGoRed/edge_without_the_table
+... metal-device-suite: 1080s elapsed, 1530 tests finished, last: TestPrefillGemmW4
+... metal-device-suite: 1140s elapsed, 1585 tests finished, last: TestMLAKernels_rope
+... metal-device-suite: 1200s elapsed, 1606 tests finished, last: TestProfileKernels
+finished in 1222s
+metal-device-suite: 1353 passed, 0 failed, 0 device skips, 292 other skips, 0 failed package(s)
+VERDICT: GREEN

@@ -1,0 +1,29 @@
+rerun start 2026-12-11 11:01:58 PST (one run alone, the gate cell's flags, then count=50)
+# /Users/francistownsend-merino/goinfer-bench/relgate-v0270-a932-qf-wt/backend/metal: go test -json-less -v -count=1 -tags goinfer_testhooks -run '^TestMetalNativeMoEKernels_allFormats$' ./kernels
+=== RUN   TestMetalNativeMoEKernels_allFormats
+=== RUN   TestMetalNativeMoEKernels_allFormats/q2_0
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_s
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_xxs
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_xs
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq1_s
+=== RUN   TestMetalNativeMoEKernels_allFormats/nvfp4
+=== RUN   TestMetalNativeMoEKernels_allFormats/mxfp4
+--- PASS: TestMetalNativeMoEKernels_allFormats (0.06s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/q2_0 (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/iq2_s (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/iq2_xxs (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/iq2_xs (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/iq1_s (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/nvfp4 (0.00s)
+    --- PASS: TestMetalNativeMoEKernels_allFormats/mxfp4 (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/metal/kernels	0.450s
+rc1=0
+## count=50
+   6         native_moe_test.go:115: plain row 34: got -0.00030517578, want -9.8521996e-05 (diff 0.00020665378542616963 > tol 0.00010000985219958238)
+   6     --- FAIL: TestMetalNativeMoEKernels_allFormats/mxfp4 (0.00s)
+   3 --- FAIL: TestMetalNativeMoEKernels_allFormats (0.00s)
+   3 --- FAIL: TestMetalNativeMoEKernels_allFormats (0.01s)
+   2 FAIL
+   1 FAIL	github.com/townsendmerino/goinfer/backend/metal/kernels	0.572s
+rerun end 2026-12-11 11:02:00 PST
