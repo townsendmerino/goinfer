@@ -645,7 +645,8 @@ type decodeKernels struct {
 
 // decodeScratch is cudaResident's per-token device scratch and the pinned logits readback.
 type decodeScratch struct {
-	vNormUnit Buffer // [maxHd] of 1.0 — unit weight so qk_norm (x*inv*w, addOne=0) computes scale-less v_norm (Gemma 4: every layer with vNorm). nil unless any layer has vNorm.
+	vNormUnit  Buffer // [maxHd] of 1.0 — unit weight so qk_norm (x*inv*w, addOne=0) computes scale-less v_norm (Gemma 4: every layer with vNorm). nil unless any layer has vNorm.
+	noRotation Buffer // [widest head dim] zeros as inverse frequencies: rope_kv under them rotates by zero and so only stores K/V. nil unless a layer's QK-norm follows RoPE.
 	// per-token scratch (device).
 	x, aSc, qB, kB, vB, cctx, cSc, oO, mSc, gO, uO, dSc, dScr, dO, logits Buffer
 	aq, cq, mq, dq, argIdx                                                Buffer

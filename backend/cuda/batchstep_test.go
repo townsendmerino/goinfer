@@ -5,6 +5,7 @@ package cuda
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -887,5 +888,131 @@ func TestCUDAStepRagged_soloChunk(t *testing.T) {
 	}
 	if !bitsEqual(got, outs[len(outs)-1]) {
 		t.Fatal("the prompt prefilled as a solo chunk and a mixed step is not bit-identical to its own two passes")
+	}
+}
+
+// TestCUDAQKNormPostRoPE_batchedEqualsDecode holds a post-RoPE-norm family's batched prefill and batched step to the same
+// rows decoded one token at a time, logit for logit, and the decode that follows each, which reads the K/V it stored. Both
+// Hunyuan fixtures have non-uniform norm weights, so a norm applied on the other side of the rotation changes the logits. The
+// MoE build has no batched step, so it holds the prefill only.
+func TestCUDAQKNormPostRoPE_batchedEqualsDecode(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		step bool // the build serves a batched step
+	}{{"hunyuan-dense-tiny", true}, {"hunyuan-moe-tiny", false}} {
+		t.Run(c.name, func(t *testing.T) {
+			requireCUDADevice(t)
+			dir := filepath.Join("../../decoder/testdata", c.name)
+			if _, err := os.Stat(filepath.Join(dir, "model.safetensors")); err != nil {
+				t.Skipf("no fixture: %v", err)
+			}
+			m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4", ResidentKVSlots: 4})
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			defer m.Close()
+			r, ok := m.ResidentForwardForTest().(*cudaResident)
+			if !ok {
+				t.Fatalf("not CUDA-resident: %s", m.ResidentDecline())
+			}
+			if err := r.prefillStaticDecline(); err != nil {
+				t.Fatalf("the prompt does not run on the batched pass, so this holds nothing: %v", err)
+			}
+			if _, hi := r.BatchStepRange(); (hi >= 3) != c.step {
+				t.Fatalf("BatchStepRange hi = %d, want a batched step: %v", hi, c.step)
+			}
+			_, _, _, _, _, _, vocab := m.Dims()
+			const refSlot = 3
+			seq := func(b, n int) [][]float32 {
+				embs := make([][]float32, n)
+				for i := range embs {
+					embs[i] = m.EmbedResidentForTest((i*29 + b*11 + 7) % vocab)
+				}
+				return embs
+			}
+			bind := func(slot int) {
+				t.Helper()
+				if err := r.UseKVSlot(slot); err != nil {
+					t.Fatal(err)
+				}
+			}
+			forward := func(emb []float32, pos int) []float32 {
+				t.Helper()
+				l, err := r.Forward(emb, pos)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return slices.Clone(l)
+			}
+			// decode is the reference: embs one token at a time in the reference slot, every row's logits.
+			decode := func(embs [][]float32) [][]float32 {
+				bind(refSlot)
+				out := make([][]float32, len(embs))
+				for i, e := range embs {
+					out[i] = forward(e, i)
+				}
+				return out
+			}
+			same := func(what string, want, got []float32) {
+				t.Helper()
+				diff := 0
+				for k := range min(len(want), len(got)) {
+					if math.Float32bits(want[k]) != math.Float32bits(got[k]) {
+						diff++
+					}
+				}
+				if diff != 0 || len(want) != len(got) {
+					t.Errorf("%s: %d of %d logits differ from decoding a token at a time", what, diff, len(want))
+				}
+			}
+
+			const n = 9
+			embs := seq(0, n+1)
+			want := decode(embs)
+			bind(0)
+			// Two passes, so the second one starts past position 0.
+			const split = 4
+			got, err := r.PrefillLastN(embs[:split], 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rest, err := r.PrefillLastN(embs[split:n], split)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, l := range append(got, rest...) {
+				same(fmt.Sprintf("batched prefill, position %d", i), want[i], l)
+			}
+			same("the decode after the batched prefill", want[n], forward(embs[n], n))
+
+			if !c.step {
+				return
+			}
+			depths := []int{5, 12, 8}
+			seqs := make([]decoder.ResidentBatchSeq, len(depths))
+			wants, next := make([][][]float32, len(depths)), make([][]float32, len(depths))
+			for b, d := range depths {
+				embs := seq(b+1, d+2)
+				wants[b], next[b] = decode(embs), embs[d+1]
+				bind(b)
+				for i := range d {
+					forward(embs[i], i)
+				}
+				seqs[b] = decoder.ResidentBatchSeq{Slot: b, Pos: d, Emb: embs[d]}
+			}
+			launches := r.raggedAttnLaunches
+			out, err := r.StepBatch(seqs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.raggedAttnLaunches == launches {
+				t.Fatal("no attn_ragged launch: the step's rows did not run as a batch")
+			}
+			for b, d := range depths {
+				same(fmt.Sprintf("batched step, sequence %d", b), wants[b][d], out[b].Logits)
+				bind(b)
+				same(fmt.Sprintf("the decode after the batched step, sequence %d", b), wants[b][d+1], forward(next[b], d+1))
+			}
+		})
 	}
 }

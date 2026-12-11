@@ -398,6 +398,20 @@ func (r *cudaResident) stepAttnRows(Ly *cudaLayer, l int, rows []stepRow, from i
 		gpu.ArgValue(int32(Ly.rhalf)), gpu.ArgValue(int32(n)), gpu.ArgValue(Ly.mscale), qTemp); e != nil {
 		return e
 	}
+	if Ly.qkNormPostRoPE() {
+		// The norm, then the rows' K stored again under zero inverse frequencies (ordAttn's reason).
+		if e := r.qkNormRows(Ly, q0, k0, ropeNKV, Ly.hd, n); e != nil {
+			return e
+		}
+		if ropeNKV > 0 {
+			if e := r.launch(r.bRopeKVRagged, LaunchConfig{GridX: uint32((ropeN + 255) / 256), GridY: uint32(n), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+				Arg(q0), Arg(k0), Arg(v0), Arg(r.noRotation), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(tabs), gpu.ArgValue(int32(tabStride)),
+				Arg(rag.slot), Arg(rag.pos), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(ropeNKV)), gpu.ArgValue(int32(Ly.hd)),
+				gpu.ArgValue(int32(Ly.rhalf)), gpu.ArgValue(int32(n)), gpu.ArgValue(float32(1)), ArgNull()); e != nil {
+				return e
+			}
+		}
+	}
 	if r.kvI8 {
 		for m := from; m < len(rows); m++ {
 			view(m)

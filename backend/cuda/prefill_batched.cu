@@ -89,7 +89,7 @@ extern "C" __global__ void rmsnorm_f32_batched(float* __restrict__ x, const floa
 }
 
 // qk_norm_batched: M tokens (grid.y = m, grid.x = head in [0, nH+nKV)). Per-head Q/K RMSNorm over
-// hd, in place, BEFORE rope_kv_batched — a per-token copy of qk_norm (fused_qkv.cu). The DOUBLE
+// hd, in place, before the rope kernel or, for a post-RoPE family, after it — a per-token copy of qk_norm (fused_qkv.cu). The DOUBLE
 // sum-of-squares reduction and the (1+w) addOne path are byte-for-byte the M=1 kernel's, so batched
 // qk-norm is bit-identical to the sequential decode qk-norm applied token by token (Qwen3 parity).
 extern "C" __global__ void qk_norm_batched(
