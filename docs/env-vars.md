@@ -189,7 +189,9 @@ the draining path. The routing readback waits on an event recorded after the rou
 draining the stream; cache misses are DMA'd on a second stream while the kernels issued after the
 router (Gemma-4's dense branch, then the hit-expert ranks of segC) execute; each MoE rank waits
 device-side only if it missed. Launch order and arithmetic are unchanged, so it is bit-identical to
-the draining path. Off under `GOINFER_CUDA_GRAPHS`. Ceiling, decision
+the draining path. It governs a MoE prompt's expert uploads too: with it on, the expert-major prefill
+queues each cache miss's upload on the upload stream under the expert kernels already queued, and `0`
+makes the prefill upload each miss and wait for the copy, as before 2026-12-10. Off under `GOINFER_CUDA_GRAPHS`. Ceiling, decision
 rule and A/B: `docs/measurements/moe-streaming-decode-overlap-ceiling-2026-09-22.md`),
 `GOINFER_CUDA_MOE_EXPERT_MAJOR` (CUDA: DEFAULT ON since 2026-09-21 — expert-major restructuring of
 the batched prefill MoE FFN, both the generic path (`backend/cuda/moe_expert_major.go`) and Gemma-4's own
