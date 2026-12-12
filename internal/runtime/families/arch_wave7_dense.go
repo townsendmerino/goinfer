@@ -59,10 +59,14 @@ func olmoArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema
 }
 
 // hunyuanV1DenseArchitecture implements Tencent Hunyuan-V1 dense (model_type "hunyuan_v1_dense": 0.5B/1.8B/4B/7B):
-// Pre-norm RMSNorm, GQA, NeoX RoPE, per-head QK-norm applied AFTER RoPE (query_layernorm/key_layernorm), and SwiGLU MLP.
+// Pre-norm RMSNorm, GQA, NeoX RoPE on an alpha-rescaled base (applyHunyuanRoPEAlpha), per-head QK-norm applied AFTER RoPE
+// (query_layernorm/key_layernorm), and SwiGLU MLP.
 func hunyuanV1DenseArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
 	a, err := denseWave4Base(cfg, "hunyuan_v1_dense", 10000, 1e-5)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := applyHunyuanRoPEAlpha(cfg, &a); err != nil {
 		return nil, nil, err
 	}
 	a.QKNorm = true

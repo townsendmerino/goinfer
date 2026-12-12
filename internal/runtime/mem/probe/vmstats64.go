@@ -42,8 +42,16 @@ func fromLevel(level int, physical int64) int64 {
 	return max(physical*int64(level)/100-PressureBuffer, 0)
 }
 
-// decodeTaskVM decodes the leading fields of struct task_vm_info (mach/task_info.h) that TaskVM reports.
+// taskVMInfoRev3Bytes covers struct task_vm_info through ledger_phys_footprint_peak, which revision 3 of the struct added.
+const taskVMInfoRev3Bytes = 176
+
+// decodeTaskVM decodes the fields of struct task_vm_info (mach/task_info.h) that TaskVM reports. b holds the kernel's reply from
+// its first byte; PhysFootprintPeak is read only from a reply that reaches it.
 func decodeTaskVM(b []byte) TaskVM {
 	u := func(off int) int64 { return int64(binary.LittleEndian.Uint64(b[off:])) }
-	return TaskVM{Resident: u(16), Internal: u(48), Compressed: u(120), CompressedPeak: u(128), PhysFootprint: u(144)}
+	t := TaskVM{Resident: u(16), Internal: u(48), Compressed: u(120), CompressedPeak: u(128), PhysFootprint: u(144)}
+	if len(b) >= taskVMInfoRev3Bytes {
+		t.PhysFootprintPeak = u(168)
+	}
+	return t
 }

@@ -6,12 +6,14 @@ package decoder
 // frozen; each <name>_inputs.json holds the golden's metadata, prompt ids and key order, so a golden
 // changes only when its checkpoint, its inputs or the refforward version pinned on its line changes. refforward's
 // docs/anchors.md names the Python that built each fixture and its original HF golden, and the commit to
-// recover it from. The fifteen dense families pinned at v0.22.0, the four sparse MoE families pinned at v0.23.0 and the
+// recover it from. The fourteen dense families pinned at v0.22.0, the three sparse MoE families pinned at v0.23.0 and the
 // four families pinned at v0.24.0 (lfm3, olmicro, qwen4_moe, llama-nsa) are the exception: the scripts that built their
 // fixtures and first goldens were not committed, and anchors.md ("C12 dense decoder goldens", "C13 sparse MoE decoder
 // goldens", and a "C14" section per v0.24.0 family) says what stands behind each. Their inputs files carry
 // expect_continuation_ids, the first golden's greedy continuation, so a regeneration that moves a token fails instead
-// of writing.
+// of writing. The two Hunyuan-V1 families are pinned at v0.25.0: their weights are of that group, and their configs
+// carry the released rotary scaling, set by scripts/pin_hunyuan_tiny_rope_alpha.py, which also wrote the Hugging Face
+// goldens refforward anchors on (anchors.md, "HunYuan V1 rope alpha").
 //
 // llama-nsa's line is a shell command, so it needs sh and gunzip: its weights are committed as
 // testdata/llama_nsa_tiny.safetensors.gz and its config as testdata/llama_nsa_tiny_config.json, the same two files
@@ -92,7 +94,7 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/glm1-tiny -inputs testdata/glm_tiny_text_inputs.json -out testdata/glm_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/stablelm-tiny -inputs testdata/stablelm_tiny_text_inputs.json -out testdata/stablelm_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/olmo-tiny -inputs testdata/olmo_tiny_text_inputs.json -out testdata/olmo_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
-//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/hunyuan-dense-tiny -inputs testdata/hunyuan_v1_dense_tiny_text_inputs.json -out testdata/hunyuan_v1_dense_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.25.0 decode -ckpt testdata/hunyuan-dense-tiny -inputs testdata/hunyuan_v1_dense_tiny_text_inputs.json -out testdata/hunyuan_v1_dense_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/glm4-tiny -inputs testdata/glm4_tiny_text_inputs.json -out testdata/glm4_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/olmo2-tiny -inputs testdata/olmo2_tiny_text_inputs.json -out testdata/olmo2_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.22.0 decode -ckpt testdata/exaone4-tiny -inputs testdata/exaone4_tiny_text_inputs.json -out testdata/exaone4_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
@@ -103,7 +105,7 @@ package decoder
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/granitemoe-tiny -inputs testdata/granitemoe_tiny_text_inputs.json -out testdata/granitemoe_tiny_text_golden.json -emit argmax=argmax,n_new=n_new,continuation_ids=continuation_ids,last_logits=last_logits -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/olmoe-tiny -inputs testdata/olmoe_tiny_text_inputs.json -out testdata/olmoe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/dots1-tiny -inputs testdata/dots1_tiny_text_inputs.json -out testdata/dots1_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
-//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.23.0 decode -ckpt testdata/hunyuan-moe-tiny -inputs testdata/hunyuan_v1_moe_tiny_text_inputs.json -out testdata/hunyuan_v1_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
+//go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.25.0 decode -ckpt testdata/hunyuan-moe-tiny -inputs testdata/hunyuan_v1_moe_tiny_text_inputs.json -out testdata/hunyuan_v1_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,continuation_ids=continuation_ids -n-new 8
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/lfm3-tiny -inputs testdata/lfm3_tiny_text_inputs.json -out testdata/lfm3_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/olmicro-tiny -inputs testdata/olmicro_tiny_text_inputs.json -out testdata/olmicro_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.24.0 decode -ckpt testdata/qwen4-moe-tiny -inputs testdata/qwen4_moe_tiny_text_inputs.json -out testdata/qwen4_moe_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6

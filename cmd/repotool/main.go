@@ -20,6 +20,8 @@ func main() {
 		code = runAssetRegistry(args)
 	case "bench-peer":
 		code = runBenchPeer(args)
+	case "bench-peer-grade":
+		code = runBenchPeerGrade(args)
 	case "bench-peer-prefill":
 		code = runBenchPeerPrefill(args)
 	case "bench-prompts-calibrate":
@@ -91,5 +93,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-prefill|bench-prompts-calibrate|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|touched|void-rule> [args...]")
+	fmt.Fprintln(os.Stderr, "usage: repotool <asset-registry|bench-peer|bench-peer-grade|bench-peer-prefill|bench-prompts-calibrate|book-link-lint|book-pager|build-search-index|changelog|ci-checks|ci-flakes|ci-pr-covered|ci-test-summary|citation-lint|comment-census|comment-diet|cuda-device-suite|cuda-device-suite-issue|device-suite-heartbeat|doc-id-collisions|doc-review-staleness|gguf-same-weights|mem-darwin|migrate-citations|night|power|shard-checkpoint|site-release-data|slice-checkpoint-layers|slice-gguf-layers|task-docs|timing-lock|touched|void-rule> [args...]")
 }

@@ -3,11 +3,58 @@
 package probe
 
 import (
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
+
+// TestReadTask_peakFootprintIsAHighWaterMark maps and touches 96 MiB, then unmaps it. The footprint rises with the mapping and
+// falls with the unmapping; PhysFootprintPeak rises with it and does not fall, so a read after the memory is gone still
+// gives the peak.
+func TestReadTask_peakFootprintIsAHighWaterMark(t *testing.T) {
+	const size = 96 << 20
+	read := func(when string) TaskVM {
+		v, ok := ReadTask(os.Getpid())
+		if !ok {
+			t.Fatalf("no task reading %s", when)
+		}
+		return v
+	}
+	before := read("before the mapping")
+	if before.PhysFootprintPeak < before.PhysFootprint || before.PhysFootprint <= 0 {
+		t.Fatalf("before the mapping: peak %d under footprint %d", before.PhysFootprintPeak, before.PhysFootprint)
+	}
+	mem, err := unix.Mmap(-1, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_ANON|unix.MAP_PRIVATE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < size; i += 4096 {
+		mem[i] = 1
+	}
+	held := read("with the mapping held")
+	if err := unix.Munmap(mem); err != nil {
+		t.Fatal(err)
+	}
+	after := read("after the unmapping")
+	t.Logf("footprint %d -> %d -> %d MiB, peak %d -> %d -> %d MiB", before.PhysFootprint>>20, held.PhysFootprint>>20,
+		after.PhysFootprint>>20, before.PhysFootprintPeak>>20, held.PhysFootprintPeak>>20, after.PhysFootprintPeak>>20)
+	if held.PhysFootprint-before.PhysFootprint < size*3/4 {
+		t.Errorf("footprint rose %d bytes under a %d byte mapping", held.PhysFootprint-before.PhysFootprint, size)
+	}
+	if held.PhysFootprintPeak < held.PhysFootprint {
+		t.Errorf("peak %d under the footprint %d it was read with", held.PhysFootprintPeak, held.PhysFootprint)
+	}
+	if held.PhysFootprint-after.PhysFootprint < size*3/4 {
+		t.Errorf("footprint fell %d bytes after unmapping %d", held.PhysFootprint-after.PhysFootprint, size)
+	}
+	if after.PhysFootprintPeak < held.PhysFootprintPeak {
+		t.Errorf("peak fell from %d to %d after the unmapping", held.PhysFootprintPeak, after.PhysFootprintPeak)
+	}
+}
 
 // TestRead_matchesMemoryPressure reads both numbers: memory_pressure's "System-wide memory free percentage", read before and after
 // this package's reading, and the reading. Available must be that percentage of physical memory less 500 MiB, computed here from

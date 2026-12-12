@@ -15,8 +15,11 @@ type ProcMemory struct {
 
 // ReadProcMemory reads pid's ProcMemory. ok is false where the file cannot be read: a process that has exited, or a
 // system without /proc.
-func ReadProcMemory(pid int) (m ProcMemory, ok bool) {
-	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "status"))
+func ReadProcMemory(pid int) (m ProcMemory, ok bool) { return ReadProcMemoryAt("/proc", pid) }
+
+// ReadProcMemoryAt is ReadProcMemory under another root than /proc, for a caller that walks a process tree it was handed.
+func ReadProcMemoryAt(procRoot string, pid int) (m ProcMemory, ok bool) {
+	b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "status"))
 	if err != nil {
 		return ProcMemory{}, false
 	}

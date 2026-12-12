@@ -362,6 +362,8 @@ func tsBuildExtraScans() []tsScan {
 		tsScan{"multimodal", "TestRaceSubset_runsInFullSomewhere", tsF(".github/workflows/ci.yml")},
 		tsScan{"internal/runtime/kvmgr", "TestOracle_runsInFullSomewhere", tsF(".github/workflows/ci.yml")},
 		tsScan{"cmd/repotool", "TestCUDADeviceSuite", tsF("internal/testgate/testgate.go")},
+		tsScan{"cmd/repotool", "TestBenchPeerGrade_reproducesNovemberRows", tsF(
+			"docs/measurements/peer-reanchor-2026-11-19/results/*.jsonl", "docs/measurements/peer-reanchor-2026-11-19/results/*/*.json")},
 		// cmd/lint
 		tsScan{"cmd/lint", "TestTargets_matchCI", tsF(".github/workflows/ci.yml")},
 		tsScan{"cmd/lint", "TestPinnedVersion", tsF(".github/actions/staticcheck/go.mod")},
