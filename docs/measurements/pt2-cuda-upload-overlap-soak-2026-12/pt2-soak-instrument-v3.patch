@@ -1,5 +1,160 @@
+diff --git a/backend/cuda/internal/gpudev/pt2_transfer_test.go b/backend/cuda/internal/gpudev/pt2_transfer_test.go
+new file mode 100644
+index 000000000..42c3f739d
+--- /dev/null
++++ b/backend/cuda/internal/gpudev/pt2_transfer_test.go
+@@ -0,0 +1,149 @@
++//go:build linux
++
++package gpudev
++
++import (
++	"bytes"
++	"fmt"
++	"io"
++	"math/bits"
++	"os"
++	"strconv"
++	"testing"
++	"time"
++)
++
++// TestPT2Transfer (PT2 debug, not for merge) is a bare transfer check with no model logic: it uploads 1 MiB chunks of a
++// page-locked host buffer to random places in a device buffer with UploadBatch, as the expert cache's waited upload does,
++// reads each back, and compares. PT2_XFER_FILE fills the source (real weights); PT2_XFER_MIN minutes; PT2_XFER_SRC_GIB;
++// PT2_XFER_DEV_MIB.
++func TestPT2Transfer(t *testing.T) {
++	file := os.Getenv("PT2_XFER_FILE")
++	if file == "" {
++		t.Skip("set PT2_XFER_FILE")
++	}
++	atoi := func(k string, d int) int {
++		if v, err := strconv.Atoi(os.Getenv(k)); err == nil && v > 0 {
++			return v
++		}
++		return d
++	}
++	mins, srcGiB, devMiB := atoi("PT2_XFER_MIN", 20), atoi("PT2_XFER_SRC_GIB", 16), atoi("PT2_XFER_DEV_MIB", 3584)
++	const chunk = 1 << 20
++	d, _, _ := setup(t, "vadd")
++	src, err := d.NewMappedHostBuffer(srcGiB << 30)
++	if err != nil {
++		t.Fatalf("source: %v", err)
++	}
++	defer src.Close()
++	f, err := os.Open(file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := f.Seek(1<<30, io.SeekStart); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := io.ReadFull(f, src.Bytes()); err != nil {
++		t.Fatalf("fill: %v", err)
++	}
++	f.Close()
++	sb := src.Bytes()
++	nSrc := len(sb) / chunk
++	dev := d.NewBufferBytes(devMiB << 20)
++	defer d.ReleaseBuf(dev)
++	const batch = 32
++	var rb [batch]*HostBuffer[uint8]
++	for i := range rb {
++		if rb[i], err = NewHostBuffer[uint8](d, chunk); err != nil {
++			t.Fatal(err)
++		}
++		defer rb[i].Close()
++	}
++	fmt.Fprintf(os.Stderr, "[xfer] source %d GiB page-locked from %s, device buffer %d MiB, %d-chunk batches, %d min\n", srcGiB, file, devMiB, batch, mins)
++	var s uint64 = 0x9E3779B97F4A7C15
++	rnd := func(n int) int { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return int(s % uint64(n)) }
++	start, last := time.Now(), time.Now()
++	var up, bad int
++	next := 0
++	copies := make([]HostCopy, batch)
++	var srcIdx, slot [batch]int
++	for time.Since(start) < time.Duration(mins)*time.Minute && bad < 5 {
++		used := map[int]bool{}
++		for i := range batch {
++			srcIdx[i] = next
++			next = (next + 1) % nSrc
++			for {
++				slot[i] = rnd(devMiB)
++				if !used[slot[i]] {
++					used[slot[i]] = true
++					break
++				}
++			}
++			copies[i] = HostCopy{Dst: dev.At(slot[i] * chunk), Src: sb[srcIdx[i]*chunk : (srcIdx[i]+1)*chunk]}
++		}
++		if err := UploadBatch(copies); err != nil {
++			t.Fatalf("upload: %v", err)
++		}
++		for i := range batch {
++			if err := ReadToHost(dev.At(slot[i]*chunk), rb[i]); err != nil {
++				t.Fatalf("readback: %v", err)
++			}
++		}
++		for i := range batch {
++			got, want := rb[i].Slice(), copies[i].Src
++			up++
++			if bytes.Equal(got, want) {
++				continue
++			}
++			bad++
++			n, first := 0, -1
++			for k := range got {
++				if got[k] != want[k] {
++					n += bits.OnesCount8(got[k] ^ want[k])
++					if first < 0 {
++						first = k
++					}
++				}
++			}
++			fmt.Fprintf(os.Stderr, "[xfer] MISMATCH %d: source chunk %d, device MiB %d: %d bits differ, first at byte %d: got %02x want %02x; %.0f GiB uploaded, %.0f s\n",
++				bad, srcIdx[i], slot[i], n, first, got[first], want[first], float64(up)/1024, time.Since(start).Seconds())
++			g2, _ := NewHostBuffer[uint8](d, chunk)
++			_ = ReadToHost(dev.At(slot[i]*chunk), g2)
++			fmt.Fprintf(os.Stderr, "[xfer]   second readback: byte %02x (equals source: %v); source byte now %02x\n", g2.Slice()[first], bytes.Equal(g2.Slice(), want), sb[srcIdx[i]*chunk+first])
++			// the same chunk again, 200 times to the same place and 200 times to other places
++			again := func(sameSlot bool) (int, int) {
++				flips, same := 0, 0
++				for range 200 {
++					sl := slot[i]
++					if !sameSlot {
++						sl = rnd(devMiB)
++					}
++					if err := UploadBatch([]HostCopy{{Dst: dev.At(sl * chunk), Src: want}}); err != nil {
++						t.Fatalf("upload: %v", err)
++					}
++					_ = ReadToHost(dev.At(sl*chunk), g2)
++					if !bytes.Equal(g2.Slice(), want) {
++						flips++
++						if g2.Slice()[first] == got[first] {
++							same++
++						}
++					}
++				}
++				return flips, same
++			}
++			f1, s1 := again(true)
++			f2, s2 := again(false)
++			fmt.Fprintf(os.Stderr, "[xfer]   the same chunk again: same place 200 uploads, %d wrong (%d with the same byte); other places 200 uploads, %d wrong (%d with the same byte)\n", f1, s1, f2, s2)
++			g2.Close()
++		}
++		if time.Since(last) > 30*time.Second {
++			last = time.Now()
++			el := time.Since(start).Seconds()
++			fmt.Fprintf(os.Stderr, "[xfer] heartbeat: %.0f GiB uploaded and read back, %.2f GiB/s, %d mismatches, elapsed %.0f s of %d\n", float64(up)/1024, float64(up)/1024/el, bad, el, mins*60)
++		}
++	}
++	fmt.Fprintf(os.Stderr, "[xfer] RESULT: %.0f GiB uploaded and read back in %.0f s, %d mismatches\n", float64(up)/1024, time.Since(start).Seconds(), bad)
++	if bad > 0 {
++		t.Fatalf("%d of %d uploaded chunks read back different from their source", bad, up)
++	}
++}
 diff --git a/backend/cuda/moe_expert_major.go b/backend/cuda/moe_expert_major.go
-index 76c3543c8..4b16fcc47 100644
+index 76c3543c8..8642eb993 100644
 --- a/backend/cuda/moe_expert_major.go
 +++ b/backend/cuda/moe_expert_major.go
 @@ -3,7 +3,10 @@
@@ -77,7 +232,7 @@ index 76c3543c8..4b16fcc47 100644
  	tp = r.profMoeLap(moeExpertPart, tp)
  
  	// --- Phase 3: fold each row in RANK order with the per-row kernel's own fused multiply-add: topK launches, each over all
-@@ -278,10 +311,242 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+@@ -278,10 +311,299 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
  		}
  	}
  	r.profMoeLap(moeSharedPart, tp)
@@ -198,12 +353,68 @@ index 76c3543c8..4b16fcc47 100644
 +					}
 +					r.pfDMAVerify(Ly.idx, m.slot, m.e, fmt.Sprintf("stack %d: %s", wi, what), i)
 +					if !permuted && w.srcW != nil {
-+						r.pfDetail(Ly.idx, m, wi, "W", unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW)), w.srcW.Bytes(), func() []byte {
-+							if e := gpu.ReadToHost(w.W.At(m.slot*w.perExpertW*4), hw); e != nil {
++						gotB := unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW))
++						slotBuf := w.W.At(m.slot * w.perExpertW * 4)
++						first := r.pfDetail(Ly.idx, m, wi, "W", gotB, w.srcW.Bytes(), func() []byte {
++							if e := gpu.ReadToHost(slotBuf, hw); e != nil {
 +								return nil
 +							}
-+							return unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW))
++							return gotB
 +						})
++						if first >= 0 {
++							// The probe: the same expert uploaded again and read back, n times each: from its place in the pinned
++							// source to the same slot, to another place on the card, and from copies of its bytes elsewhere in host
++							// memory (page-locked, then pageable) to the same slot. flips counts uploads that read back different
++							// from the source bytes as the CPU reads them now; same counts those with the first event's wrong byte.
++							bad := gotB[first]
++							want := srcW
++							run := func(dst Buffer, src []byte, n int) (flips, same int, where map[int]int) {
++								where = map[int]int{}
++								for range n {
++									if e := gpu.UploadBatch([]gpu.HostCopy{{Dst: dst, Src: src}}); e != nil {
++										return -1, -1, where
++									}
++									if e := gpu.ReadToHost(dst, hw); e != nil {
++										return -1, -1, where
++									}
++									if !bytes.Equal(gotB, want) {
++										flips++
++										if gotB[first] == bad {
++											same++
++										}
++										for k := range gotB {
++											if gotB[k] != want[k] {
++												where[k]++
++												break
++											}
++										}
++									}
++								}
++								return
++							}
++							const n = 1000
++							f1, s1, w1 := run(slotBuf, want, n)
++							scratch := r.dev.NewBufferBytes(len(want))
++							f2, s2, w2 := run(scratch, want, n)
++							f3, s3 := -1, -1
++							var w3 map[int]int
++							if hb, he := gpu.NewHostBuffer[uint8](r.dev, len(want)); he == nil {
++								copy(hb.Slice(), want)
++								f3, s3, w3 = run(slotBuf, hb.Slice(), n)
++								_ = hb.Close()
++							}
++							heap := bytes.Clone(want)
++							f4, s4, w4 := run(slotBuf, heap, n)
++							f5, s5, w5 := run(slotBuf, want, n) // the first arm again, last, so the slot ends with its source
++							r.dev.ReleaseBuf(scratch)
++							fmt.Fprintf(os.Stderr, "[verify-probe] layer %d slot %d expert %d stack %d, %d uploads each, wrong readbacks (with the event's byte) and first differing byte -> count:\n"+
++								"[verify-probe]   pinned source -> same slot:        %d (%d) %v\n"+
++								"[verify-probe]   pinned source -> other card place: %d (%d) %v\n"+
++								"[verify-probe]   page-locked copy -> same slot:     %d (%d) %v\n"+
++								"[verify-probe]   pageable copy -> same slot:        %d (%d) %v\n"+
++								"[verify-probe]   pinned source -> same slot, again: %d (%d) %v\n",
++								Ly.idx, m.slot, m.e, wi, n, f1, s1, w1, f2, s2, w2, f3, s3, w3, f4, s4, w4, f5, s5, w5)
++						}
 +					}
 +					break
 +				}
@@ -250,7 +461,7 @@ index 76c3543c8..4b16fcc47 100644
 +// pfDetail (PT2, debug patch) describes a slot whose bytes differ from expert m.e's part of the whole pinned stack src:
 +// how many bytes differ and where, the runs of differing bytes, which other expert's source the differing span equals, a
 +// sample, and whether a second readback still differs.
-+func (r *cudaResident) pfDetail(l int, m pfDMAMiss, wi int, kind string, got, src []byte, reread func() []byte) {
++func (r *cudaResident) pfDetail(l int, m pfDMAMiss, wi int, kind string, got, src []byte, reread func() []byte) (firstByte int) {
 +	n := len(got)
 +	want := src[int(m.e)*n : (int(m.e)+1)*n]
 +	first, last, cnt, runs := -1, -1, 0, 0
@@ -278,7 +489,7 @@ index 76c3543c8..4b16fcc47 100644
 +	fmt.Fprintf(os.Stderr, "[verify-detail] layer %d slot %d expert %d stack %d %s: %d of %d bytes differ, span [%d,%d], %d runs, first runs %v\n",
 +		l, m.slot, m.e, wi, kind, cnt, n, first, last, runs, runList)
 +	if first < 0 {
-+		return
++		return -1
 +	}
 +	hi := min(last+1, first+64)
 +	fmt.Fprintf(os.Stderr, "[verify-detail]   got  %x\n[verify-detail]   want %x\n", got[first:hi], want[first:hi])
@@ -315,12 +526,13 @@ index 76c3543c8..4b16fcc47 100644
 +	if g2 := reread(); g2 != nil {
 +		fmt.Fprintf(os.Stderr, "[verify-detail]   second readback equals the source: %v\n", bytes.Equal(g2, want))
 +	}
++	return first
 +}
 +
  // moeRouteRows is phase 1 of prefillMoEExpertMajorRun: it routes every row of the chunk, its quantized activation stored into
  // st.mqAll/st.mScAll and its expert ids and weights into idxAll/st.wgtAll, then reads the ids back to st.hostIdx once.
  func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, st *moeExpertMajorState, idxAll Buffer, M, hidden int) error {
-@@ -680,6 +945,9 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
+@@ -680,6 +1002,9 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
  		}
  		r.pfStageOff = 0
  	}

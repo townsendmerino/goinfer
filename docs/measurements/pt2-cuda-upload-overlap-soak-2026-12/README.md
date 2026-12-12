@@ -424,7 +424,7 @@ expert-major path's slot cache, so a clean run with that path off is the expecte
 - **Question.** When a waited cell differs, does a cache slot hold bytes other than its expert's source, and if so which
   bytes, whose, and do they stay?
 - **Instrument.** `run-soak.sh G`: the third control's loop with `-decomp.dmaverify`, on the tag plus
-  `pt2-soak-instrument-v2.patch` (sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
+  `pt2-soak-instrument-v2.patch` (replaced in this folder by `pt2-soak-instrument-v3.patch`, which contains it; sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
   `a693ee500f4a…`). The patch adds two things to the first one. The slot check, which ran only after overlap uploads,
   now also runs after waited ones: at the end of each run for the slots still resident, and for every slot just before
   a waited upload overwrites it, so no upload escapes by being evicted. And a slot that differs is described: how many
@@ -475,3 +475,55 @@ What that supports (inference):
   Neither machine memory nor the card's has error correction, and the kernel log shows no machine-check, bus or driver
   error report for today (PCIe replay count 0).
 - v0.26.0 runs the same copies, so tonight's v0.26.0 jobs now also test this: a differing cell there fits hardware.
+
+## A bare transfer test, 2026-12-12: clean, and what that does and does not clear
+
+11:04 to 11:44 PST, under the exclusive timing lock (`bare-transfer-2026-12-12/xfer1.log`; the test is
+`pt2_transfer_test.go` in `pt2-soak-instrument-v3.patch`). No model logic: 1 MiB chunks of a 16 GiB page-locked host
+buffer, filled with real bytes of the 35B's bundle (from 1 GiB into the file), are uploaded 32 at a time with the same
+`UploadBatch` call to random places in a 3,584 MiB device buffer, read back, and compared.
+
+**9,707 GiB (9.48 TiB) uploaded and compared in 2,400 s, 0 mismatches.** Each source chunk was uploaded about 590 times.
+
+What it shows: over those 16 GiB of host pages and that device buffer, nothing flips a bit at 1 in 200 uploads or
+more. What it does not show: the soaks moved about 6.3 TiB (fourth control) and 8.4 TiB (third) of expert bytes for 1
+and 2 events, about one event in 5 TiB, so a clean 9.5 TiB has a chance near 15% even if the bare path flips bits at
+the soaks' rate. And if the cause is a place in host memory, only a process whose pinned pages include that place can
+see it: this test held 16 GiB pinned (the box had about 44 GB available; a soak process pins about 18 GiB and peaks
+near 37 GiB resident), on whatever physical pages it was given. **A clean run at this footprint does not clear host
+memory, the transfer or the card.** It also ran no kernels beside the copies, which a soak does.
+
+## What the box and the earlier records say (read only)
+
+- **No error reporting for memory on this box:** the kernel's EDAC core is loaded with no memory controller registered,
+  `HardwareCorrupted` is 0 kB, and the kernel log since the boot of 2026-12-03 has no machine-check or EDAC error line.
+  Board MSI X570-A PRO, firmware H.R4 (08/13/2026), 64 GB in four DIMM entries; their speed and voltage need root.
+- **Two things changed nine and eight days before the first wrong result.** The CPU: a Ryzen 7 3700X until 2026-11-30,
+  a Ryzen 9 5900XT since that evening's boot (`docs/benchmarks.md`, the rig table). The driver: 595.112.07 in the gate
+  records of 2026-11-21 and 2026-11-28, 620.70.06 from the records of 2026-12-01 on.
+- **Before 2026-11-30 no record holds a 35B CUDA prefill to a logits hash.** The hash in `TestPrefillDecomp` and
+  `-decomp.pairs` were added on 2026-12-09. What exists before is decode-token and served-text identity on short
+  prompts: about 150 to 170 comparisons, most of them `TestPagerDeterminism` passes (five 48-token greedy runs of a
+  23-token prompt, twice, in two arms, by the test's code), all identical apart from a prefix-reuse bug of 2026-09-02
+  that was fixed.
+- **Between 2026-11-30 and the first wrong result:** about 30 served pairs (2026-12-08) and under 80 hashed prefill cells
+  on 2026-12-09 itself, all identical.
+- **What that does and does not show:** at 1 in 320 a clean 160 cells happens about 60% of the time, and a 48-token
+  greedy text is a weaker detector than a logits hash, so the records neither show that the old CPU and driver were
+  clean nor that the defect is new. 2026-12-09 is the first day enough hashed cells ran to see one.
+
+## Fifth control, 2026-12-12: does the flip follow the host memory, the card, or neither? (registered before its first cell; run at the maintainer's word to find the cause)
+
+- **Instrument.** `run-soak.sh H`: the fourth control on the tag plus `pt2-soak-instrument-v3.patch` (sha256
+  `774920d4f6ab…`; binary sha256 `9bd8421d6826…`). At a slot mismatch in the weights, in the process where it happened, the
+  patch uploads the same expert again and reads it back, 1,000 times each: from its place in the pinned source to the
+  same slot; to another place on the card; from a page-locked copy of its bytes elsewhere in host memory to the same
+  slot; from a pageable copy to the same slot; and the first arm again.
+- **Planted red** (`plant-red-v3.log`): the planted 64 bytes are named and the probe runs; every arm reads 0, as it
+  should for a plant that is not a property of the memory.
+- **Count.** As the fourth control: up to 16 processes of 60 cells, no new process after 9,600 s, by day under the
+  exclusive timing lock; it stops after the first process with a mismatch.
+- **Outcomes.** **Flips from the pinned source to either card place, none from the copies:** the place in host memory,
+  as the card reads it. **Flips only into the same slot, from any source:** that place on the card. **Flips in every
+  arm:** the data pattern or the transfer. **No flips in 5,000 uploads:** the event is not a standing property of that
+  memory or that data at 1 in 1,000 or more; a transient remains. **No event in the run:** nothing is concluded.

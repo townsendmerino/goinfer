@@ -8,12 +8,13 @@
 #   run-soak.sh D    the second control: C's loop with -decomp.off fold,depth,route
 #   run-soak.sh E    the third control: the patched binary, overlap off, a drain and a residual hash after every run
 #   run-soak.sh G    the fourth control: E with the slot check after every waited upload (pt2-soak-instrument-v2.patch)
+#   run-soak.sh H    the fifth control: G plus the re-upload probe at a slot mismatch (pt2-soak-instrument-v3.patch)
 #   run-soak.sh F    the v0.26.0 control: a test-only loop of waited cells on a v0.26.0 test binary
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G}
+JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G|H}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -113,7 +114,7 @@ if [ "$JOB" = F ]; then
   exit 0
 fi
 
-if [ "$JOB" = E ] || [ "$JOB" = G ]; then
+if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ]; then
   # --- The third control (README.md): the patched binary with the overlap off and the per-run hashes on. Every cell takes the
   # waited upload, and each expert-major run still ends with a drain of the compute stream and a hash of its residual rows.
   # No -decomp.dmaverify: the slot check runs only with the overlap on. Blocks of 120 cells; it stops after the first block
@@ -124,6 +125,12 @@ if [ "$JOB" = E ] || [ "$JOB" = G ]; then
     # Job G (README.md, "Fourth control"): E with the slot check on. The binary is the tag plus pt2-soak-instrument-v2.patch,
     # which compares each slot with its source at the end of the run and again just before the slot is overwritten.
     EBIN=cuda-test-pt2v; ESHA=a693ee500f4af02101198b8c5b320f75e2a61df7ebbc1d61df819ba276cb5a9c; EVER="-decomp.dmaverify"
+    E_BLOCKS=${PT2_E_BLOCKS:-16}; E_CELLS=${PT2_E_CELLS:-60}; E_BUDGET_S=${PT2_E_BUDGET_S:-9600}
+  fi
+  if [ "$JOB" = H ]; then
+    # Job H (README.md, "Fifth control"): G on the tag plus pt2-soak-instrument-v3.patch, which at a slot mismatch uploads
+    # the same expert again from its source, to another card place, and from copies elsewhere in host memory.
+    EBIN=cuda-test-pt2p; ESHA=9bd8421d68261464bc70c8c4795d2d373264391e67e01a1871b23509850dd609; EVER="-decomp.dmaverify"
     E_BLOCKS=${PT2_E_BLOCKS:-16}; E_CELLS=${PT2_E_CELLS:-60}; E_BUDGET_S=${PT2_E_BUDGET_S:-9600}
   fi
   check_sha "$S/bin/$EBIN" "$ESHA"
@@ -149,7 +156,7 @@ if [ "$JOB" = E ] || [ "$JOB" = G ]; then
     say "block $k done: rc=$rc; $done_n of $E_CELLS cells ran, $d differ, $v slot mismatches, $(grep -a '^\[stress\] N=' "$L" | tail -1 | sed -n 's/.* \([0-9]* slots compared\).*/\1/p'); cells $(grep -a '^\[stress\] N=' "$L" | sed 's/.*: [a-zA-Z]*; \([0-9.]*\) s;.*/\1/' | sort -n | sed -n '1p;$p' | tr '\n' ' ')s; $(grep -a -o 'recorded [0-9]* runs' "$L" | head -1); $(banner "$L" | tail -1)"
     if [ "$d" -gt 0 ] || [ "$v" -gt 0 ]; then
       cp "$L" "$OUT/keep/"
-      grep -a -E '^\[stress\] cell [0-9]* DIFFERS|^\[runhash\]|^\[stress\] VERIFY|^\[verify-detail\]' "$L" | head -60 | cut -c1-420 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"
+      grep -a -E '^\[stress\] cell [0-9]* DIFFERS|^\[runhash\]|^\[stress\] VERIFY|^\[verify-detail\]|^\[verify-probe\]' "$L" | head -80 | cut -c1-420 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"
       say "a waited cell differs or a slot does not hold its source; stopping after this block, as registered"
       break
     fi

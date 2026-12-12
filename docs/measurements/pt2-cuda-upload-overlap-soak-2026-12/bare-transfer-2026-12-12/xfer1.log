@@ -1,0 +1,14 @@
+[xfer] source 16 GiB page-locked from /home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw, device buffer 3584 MiB, 32-chunk batches, 40 min
+[xfer] heartbeat: 121 GiB uploaded and read back, 4.04 GiB/s, 0 mismatches, elapsed 30 s of 2400
+[xfer] heartbeat: 243 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 60 s of 2400
+[xfer] heartbeat: 1093 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 270 s of 2400
+[xfer] heartbeat: 2308 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 570 s of 2400
+[xfer] heartbeat: 3523 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 870 s of 2400
+[xfer] heartbeat: 4737 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 1170 s of 2400
+[xfer] heartbeat: 5952 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 1470 s of 2400
+[xfer] heartbeat: 7164 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 1770 s of 2400
+[xfer] heartbeat: 8375 GiB uploaded and read back, 4.05 GiB/s, 0 mismatches, elapsed 2070 s of 2400
+[xfer] heartbeat: 9587 GiB uploaded and read back, 4.04 GiB/s, 0 mismatches, elapsed 2370 s of 2400
+[xfer] RESULT: 9707 GiB uploaded and read back in 2400 s, 0 mismatches
+--- PASS: TestPT2Transfer (2409.42s)
+PASS
