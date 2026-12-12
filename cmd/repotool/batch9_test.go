@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -641,6 +642,63 @@ func TestCitationLint_NotesCheckout(t *testing.T) {
 	if !strings.Contains(out, "no queue, so no index to write") {
 		t.Fatalf("missing no-queue update message:\n%s", out)
 	}
+}
+
+// A name that ends in a decimal model size is not read as a path with a file extension, so the
+// gitignored-destination rule passes it; every name that carries an extension is still reported.
+func TestCitationLint_GitignoredDestinationModelSize(t *testing.T) {
+	h := newCLTestHarness(t, true)
+	h.write(".gitignore", "/bin/\n/scratch/\n")
+	clTestGit(t, h.repo, "add", ".gitignore")
+	clTestGit(t, h.repo, "commit", "-q", "-m", "ignore bin and scratch")
+
+	const doc = "docs/task-sizes.md"
+	list := func(paths []string) string {
+		var b strings.Builder
+		b.WriteString("# Binaries\n\n")
+		for _, p := range paths {
+			b.WriteString("- `" + p + "`\n")
+		}
+		return b.String()
+	}
+	sizes := []string{
+		"bin/goinfer-chat-0.5b",
+		"bin/goinfer-chat-0.8b",
+		"bin/goinfer-chat-1.5b",
+		"bin/Qwen2.5-0.5B",
+		"bin/goinfer-chat-20b",
+	}
+	extensions := []string{
+		"bin/goinfer-chat-0.5b.gguf",
+		"bin/goinfer-chat-0.5bb",
+		"bin/goinfer-chat-0.5m",
+		"bin/model.5B",
+		"bin/notes.7z",
+		"bin/run.log",
+		"bin/x.h5",
+		"scratch/qwen-0.5b/out.json",
+	}
+
+	h.doc(list(sizes), "task-sizes.md", true)
+	if hits := h.ctx.gitignoredDestinations(); len(hits) != 0 {
+		t.Errorf("a name ending in a model size was reported as a gitignored destination: %v", hits)
+	}
+	if out := h.assertGreen(false); !strings.Contains(out, "GITIGNORED DESTINATIONS: none.") {
+		t.Errorf("the run did not state that no gitignored destination is cited:\n%s", out)
+	}
+
+	h.doc(list(append(slices.Clone(sizes), extensions...)), "task-sizes.md", true)
+	var got []string
+	for _, hit := range h.ctx.gitignoredDestinations() {
+		if hit[0] != doc {
+			t.Errorf("hit %v names doc %q, want %q", hit, hit[0], doc)
+		}
+		got = append(got, hit[1])
+	}
+	if !slices.Equal(got, extensions) {
+		t.Errorf("gitignored destinations reported:\n  got  %v\n  want %v", got, extensions)
+	}
+	h.assertRed(false, "FORBIDDEN DESTINATION", doc+"  ->  bin/run.log", doc+"  ->  bin/model.5B")
 }
 
 func TestMigrateCitations_ConvertAndLocate(t *testing.T) {

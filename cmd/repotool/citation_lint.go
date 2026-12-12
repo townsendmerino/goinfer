@@ -1023,7 +1023,7 @@ func (c *clCtx) gitignoredDestinations() [][2]string {
 		}
 		for _, m := range clIgnoredDestRe.FindAllStringSubmatch(string(raw), -1) {
 			p := m[1]
-			if strings.Contains(p, "*") || tracked[p] {
+			if strings.Contains(p, "*") || tracked[p] || clModelSizeTailRe.MatchString(p) {
 				continue
 			}
 			cands[p] = append(cands[p], relSlash)
