@@ -19,7 +19,8 @@ llama.cpp b988 (`a37cc46`) at 16 threads, Q4_K_M GGUF checkpoints on local NVMe,
 - **Validity:** all 20 cells are valid and none was void.
 
 This is a report, not a release gate: two passes a row, with the rules and the grader written and committed before the run
-(commit 5352ba6c6 on the record's working branch). The 2026-12-05 reading is [`ks16-x86-llamacpp-2026-12-05`](../ks16-x86-llamacpp-2026-12-05/README.md).
+(commit 3feeb6382 in this tree). The registration was first committed at 11:41:48 PST on 2026-12-11, before any cell, as
+`5352ba6c6` on the record's working branch, and was brought into this tree unchanged with that author time. The 2026-12-05 reading is [`ks16-x86-llamacpp-2026-12-05`](../ks16-x86-llamacpp-2026-12-05/README.md).
 Each r on either date is measured inside its own session. Setting the two dates side by side compares two same-session
 ratios across sessions; it is not a ratio across sessions.
 
@@ -97,7 +98,8 @@ not measured. A load the fit or swap guard refuses is reported as refused.
   (see "Prep") ran under the shared lock, before boost was switched.
 - **Thermal note:** the harness reads the clock 4 times a second on every busy CPU. Each cell's median clock was 3.22 to
   3.28 GHz while reading a prompt and while decoding, the same as on 2026-12-05 (3.27 GHz medians). Single ticks went as
-  low as 1.0 GHz in goinfer's phi3-mini and 7B prompt phases; those cells' medians stayed at 3.23 to 3.28 GHz. The CPU
+  low as 1.01 GHz in goinfer's phi3-mini prompt phase and 1.44 GHz in its 7B one; those cells' medians stayed at 3.23 to
+  3.28 GHz. The CPU
   package read 41 °C at idle seven minutes after the window.
 - **goinfer:** `a932c0499` (`vcs.modified=false`), aikit **v2.2.1**, built `CGO_ENABLED=1`, `GOAMD64=v1`, no build tags
   (`serve-a932c0499.buildinfo`). On 2026-12-05 it was `8afb553bc` with aikit v1.88.0.
@@ -182,7 +184,7 @@ Verdicts: 20 BEHIND, 1 AHEAD, 2 AMBIGUOUS, 0 LEVEL (2026-12-05: 22 BEHIND, 1 AMB
 no decode row was dropped.
 
 **Movement.** Every first-token row and every long-prompt decode row moved: goinfer is 1.10 to 2.31× its 2026-12-05
-speed to the first token and 1.15 to 1.43× in decode at 3,900 tokens. Decode at 128 and 512 tokens moved 1.01 to 1.03×
+speed to the first token and 1.15 to 1.43× in decode at 3,900 tokens. Decode at 128 and 512 tokens moved 1.00 to 1.03×
 (unchanged by the registered description), except phi3-mini's (1.06× and 1.12×). gpt-oss's first token is unchanged
 (1.02×). llama.cpp's own speed is within 0.99 to 1.02× of 2026-12-05 on every row but one. That one is gpt-oss's
 ungraded first token, at 1.05×: llama.cpp was faster on that row this time, so the same-pass r stands.
@@ -240,3 +242,7 @@ llama.cpp ran between 2026-12-05 and this one.
 | `prep.sh`, `banner.py` | The build, the llama.cpp identity check and the five banner loads. They produced `prep.log`, `serve-a932c0499.buildinfo`, `llamacpp-identity.txt` and `banners/`. |
 | `run.sh` | The unattended driver: wait for the gate queue, prep, the boost request, the window, the restore request, then grading. `driver.log` is its log, and `status.py` wrote its status lines. |
 | `window.log` | Every cell as it ran. |
+
+Status-message strings in `run.sh` (and one timing-lock label in it) were reworded after the run to name no machine or
+person; nothing measured depends on them. Machine output (the logs, `banners/`, `llamacpp-identity.txt`, `prep.log` and
+the build information) is kept as written, including the home-directory paths of the machine it ran on.
