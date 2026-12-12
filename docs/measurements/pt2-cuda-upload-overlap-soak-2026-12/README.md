@@ -5,7 +5,8 @@ three wrong results on the shipped binaries, two of them in cells that took the 
 quoted as clean. The control of 2026-12-12 answers its question: a cold 2,048-token prefill gave different logits in a
 process where the overlap was never on. So the overlap is not needed for a wrong result, and the cause is not known.
 The second control gave another one with the folded attention and the batched router off as well, so none of those is
-needed either.** The registration
+needed either. The third control gave four with the compute stream drained after every expert-major run, and named
+where they start: layer 9's MoE run, in rows routed to expert 22, twice with the same wrong logits.** The registration
 follows unchanged from "Question" to "Files"; the result and the control come after it.
 
 ## Question
@@ -346,3 +347,41 @@ differ. About 760 clean cells there (a 5% chance at 1 in 250) would support a mi
   the cause. **960 clean cells:** a 2% chance at the waited cells' rate (4 in 1,011) and 5% at the pooled one (4 in
   1,319), so it would support a wait that is missing in the waited path and that the drain supplies. **A broken process
   or a failed check:** nothing is concluded.
+
+## Third control result, 2026-12-12
+
+08:32 to 09:24 PST, `run-soak.sh E`, by day under the exclusive timing lock; 382 MiB of the card in use at the start;
+1,024-row passes, 56 slots, banner `off="dma"`, reference logits `19a448a385cf36a5` in all four processes
+(`control-2026-12-12/control-e-run.log`; the fourth process's log is `control-2026-12-12/E-block4.log.gz`).
+
+**Four waited cells differ, with a drain at the end of every run.** Processes 1 to 3 are clean (360 cells). Process 4
+has 4 differing cells in 120: cells 45 and 46, and cells 102 and 103. The control stopped after that process, as
+registered: 480 cells, 4 differing, in two events of two consecutive cells.
+
+By the rule: the drains do not hide the defect. Job A's 1,200 clean cells are about its overlap cells, not about its
+drains, and the earlier inference that the defect is hidden by draining the streams is withdrawn.
+
+What the per-run report shows (facts from the log):
+
+- **Both events are the same event.** Cells 45 and 102 have the same wrong logits, `615e1f55378915e3`; cells 46 and 103
+  have the same wrong logits, `ba3a957083d153bb`. The four differing gate cells of the unpatched binary each had a hash
+  of their own, but their cells alternate two arms, so their cache state at the cell differs.
+- **It starts in layer 9's expert-major run.** In cells 45 and 102 the first differing run is layer 9 in the second
+  1,024-row pass: 4 rows differ (643, 657, 753, 892). In cells 46 and 103 it is layer 9 in the first pass: 3 rows
+  differ (476, 753, 981). Every run before it has the reference hash in every row.
+- **Expert 22 is in every differing row, in all four cells.** In cells 45 and 102 it was admitted in that run as a miss
+  (admit 176 of 200), into a slot whose user before was expert 214, 56 admits earlier; it serves 20 rows there and 4
+  differ. In the next cell the same expert is a hit in the same slot (slot 44, then slot 18) and its rows differ again;
+  the cell after that is identical. No other expert is in every differing row.
+- **The differing cells are the four fastest of the 480:** 6.056, 6.056, 6.090 and 6.092 s, against 6.117 to 6.168 s for
+  all 476 identical cells.
+
+What that supports (inference): the wrong result is a slot of layer 9's cache that holds something other than expert
+22's stack after a waited upload, stays that way until the slot is reused, and is the same wrong content both times. A
+flipped bit in the card's memory or a copy caught halfway would not give the same logits twice, so the card as a random
+source is less likely than it was, and a copy that is skipped or addressed wrongly is more likely. The shorter cell
+time fits a skipped copy, and it fits a cell that routes differently after its first wrong row; the log does not
+separate those. Job A's verifier compared slots only in overlap cells, so it never looked at a slot after a waited
+upload. Why only 4 of expert 22's 20 rows differ is not explained.
+
+Totals for waited cells: 8 differing in 1,491 (4 in 1,011 on the unpatched binary, 4 in 480 here), in 6 events.
