@@ -65,8 +65,8 @@ func TestBPMemWatch_linuxSumsVmHWMOverTheTree(t *testing.T) {
 	}
 }
 
-// TestBPParseNvidiaApps reads nvidia-smi's per-process list as an RTX 2070 SUPER's driver printed it, and refuses a line
-// whose memory the driver could not attribute.
+// TestBPParseNvidiaApps reads nvidia-smi's per-process list as an RTX 2070 SUPER's driver printed it. A process the
+// driver could not attribute reads -1, and a line that is not a pid and a number is refused.
 func TestBPParseNvidiaApps(t *testing.T) {
 	got, err := bpParseNvidiaApps("2109, 22\n1779, 1490\n")
 	if err != nil || !reflect.DeepEqual(got, map[int]int64{2109: 22, 1779: 1490}) {
@@ -75,7 +75,10 @@ func TestBPParseNvidiaApps(t *testing.T) {
 	if got, err := bpParseNvidiaApps(""); err != nil || len(got) != 0 {
 		t.Errorf("no compute processes: %v, %v; want an empty map", got, err)
 	}
-	for _, bad := range []string{"2109, [N/A]\n", "2109, /usr/bin/kwin_wayland, 22 MiB\n", "No running processes found\n"} {
+	if got, err := bpParseNvidiaApps("2109, [N/A]\n1779, 1490\n"); err != nil || !reflect.DeepEqual(got, map[int]int64{2109: -1, 1779: 1490}) {
+		t.Errorf("an unattributed process: %v, %v; want it at -1 beside the other's figure", got, err)
+	}
+	for _, bad := range []string{"2109, /usr/bin/kwin_wayland, 22 MiB\n", "No running processes found\n", "2109, -5\n"} {
 		if got, err := bpParseNvidiaApps(bad); err == nil {
 			t.Errorf("%q parsed as %v, want an error", bad, got)
 		}
@@ -91,51 +94,133 @@ func TestBPParsePsTree(t *testing.T) {
 	}
 }
 
-// TestBPMemWatch_peaksAndGoneProcesses drives the watch with a scripted source: the device figure is the highest sample
-// of the tree's own processes, a run's reading never falls, a child that exits is listed as gone and leaves the sum, and a
-// server that is gone at the end is an error, not a zero.
-func TestBPMemWatch_peaksAndGoneProcesses(t *testing.T) {
-	tree := []bpProc{{10, "srv"}, {11, "runner"}}
-	host := map[int]int64{10: 1024, 11: 4096}
-	device := map[int]int64{10: 100, 11: 3000, 77: 22}
-	var devErr error
-	src := bpMemSource{
+// bpScriptedMem is a memory source a test moves by hand.
+type bpScriptedMem struct {
+	tree   []bpProc
+	host   map[int]int64
+	device map[int]int64
+	devErr error
+}
+
+func (m *bpScriptedMem) source() bpMemSource {
+	return bpMemSource{
 		HostKind:   "fake",
-		Tree:       func(int) []bpProc { return tree },
-		HostPeak:   func(pid int) (int64, int64, bool) { kb, ok := host[pid]; return kb, 0, ok },
+		Tree:       func(int) []bpProc { return m.tree },
+		HostPeak:   func(pid int) (int64, int64, bool) { kb, ok := m.host[pid]; return kb, 0, ok },
 		DeviceKind: "fake device",
-		Device:     func() (map[int]int64, error) { return device, devErr },
+		Device:     func() (map[int]int64, error) { return m.device, m.devErr },
 	}
-	w := newBPMemWatch(src, 10)
+}
+
+// TestBPMemWatch_peaks: the host figure is the tree's sum at the last read with each process at its highest reading, the
+// device figure is the highest sample of the tree's own processes, and a helper that exited before the first run is
+// listed without failing the reading.
+func TestBPMemWatch_peaks(t *testing.T) {
+	m := &bpScriptedMem{
+		tree:   []bpProc{{10, "srv"}, {11, "runner"}, {12, "probe"}},
+		host:   map[int]int64{10: 1024, 11: 4096, 12: 512},
+		device: map[int]int64{10: 100, 11: 3000, 77: 22},
+	}
+	w := newBPMemWatch(m.source(), 10)
+	w.sample()
+	m.tree = m.tree[:2]
 	w.Mark()
-	device = map[int]int64{10: 100, 11: 2000, 77: 4000}
-	host[11] = 2048
-	w.Mark()
-	tree = tree[:1]
+	m.device = map[int]int64{10: 100, 11: 2000, 77: -1}
+	m.host[11] = 2048
 	w.Mark()
 	rec := w.Finish()
-	if runs := rec["host_peak_mib_runs"].([]any); !reflect.DeepEqual(runs, []any{5.0, 5.0, 1.0}) {
-		t.Errorf("host_peak_mib_runs = %v, want [5 5 1]: a process's peak never falls, and a process that is gone leaves the sum", runs)
+	if rec["host_peak_mib"] != 5.0 || !reflect.DeepEqual(rec["host_peak_mib_runs"], []any{5.0, 5.0}) || rec["host_error"] != nil {
+		t.Errorf("host: %v runs %v error %v; want 5 MiB at every read: a process's peak never falls", rec["host_peak_mib"], rec["host_peak_mib_runs"], rec["host_error"])
 	}
-	if runs := rec["device_peak_mib_runs"].([]any); !reflect.DeepEqual(runs, []any{int64(3100), int64(3100), int64(3100)}) || rec["device_peak_mib"] != int64(3100) {
-		t.Errorf("device runs = %v, peak %v; want 3100 throughout: the tree's own processes at their highest sample, another process's memory left out", runs, rec["device_peak_mib"])
+	if rec["device_peak_mib"] != int64(3100) || !reflect.DeepEqual(rec["device_peak_mib_runs"], []any{int64(3100), int64(3100)}) || rec["device_error"] != nil {
+		t.Errorf("device: %v runs %v error %v; want 3100 throughout: the tree's processes at their highest sample, and another process's memory, attributed or not, left out",
+			rec["device_peak_mib"], rec["device_peak_mib_runs"], rec["device_error"])
 	}
-	if gone := rec["host_gone"].([]map[string]any); len(gone) != 1 || gone[0]["pid"] != 11 || gone[0]["peak_mib"] != 4.0 {
-		t.Errorf("host_gone = %v, want the runner at its 4 MiB peak", gone)
+	gone, _ := rec["host_gone"].([]map[string]any)
+	if len(gone) != 1 || gone[0]["pid"] != 12 || gone[0]["during_runs"] != false {
+		t.Errorf("host_gone = %v, want the helper that exited before the first run, listed as that", gone)
 	}
-	if rec["host_peak_mib"] != 1.0 {
-		t.Errorf("host_peak_mib = %v, want 1 (the server alone)", rec["host_peak_mib"])
+}
+
+// TestBPMemWatch_incompleteReadingsAreErrors: a reading that is not whole gives an error and no figure. The cases are a
+// process seen during the runs that exited before the last read (at the end of a run, or between two), a server gone at
+// the last read, a tree that never
+// appeared in the device's list, a device sample that failed among good ones, and a tree process the driver could not
+// attribute.
+func TestBPMemWatch_incompleteReadingsAreErrors(t *testing.T) {
+	scripted := func() *bpScriptedMem {
+		return &bpScriptedMem{
+			tree:   []bpProc{{10, "srv"}, {11, "runner"}},
+			host:   map[int]int64{10: 1024, 11: 4096},
+			device: map[int]int64{10: 100, 11: 3000},
+		}
 	}
 
-	devErr = errors.New("nvidia-smi: no per-process memory in \"10, [N/A]\"")
-	w = newBPMemWatch(src, 10)
+	m := scripted()
+	w := newBPMemWatch(m.source(), 10)
 	w.Mark()
-	tree = nil
-	rec = w.Finish()
-	if e, _ := rec["device_error"].(string); !strings.Contains(e, "[N/A]") || rec["device_peak_mib"] != nil {
-		t.Errorf("a device read that failed: error %q, peak %v; want the error and no figure", e, rec["device_peak_mib"])
+	m.tree = m.tree[:1]
+	w.Mark()
+	rec := w.Finish()
+	if e, _ := rec["host_error"].(string); !strings.Contains(e, "seen during the runs: 11 runner (4 MiB at its last read)") || rec["host_peak_mib"] != nil ||
+		rec["host_lower_bound_mib"] != 5.0 || !reflect.DeepEqual(rec["host_peak_mib_runs"], []any{nil, nil}) {
+		t.Errorf("a runner that exited after a run: error %q, figure %v, lower bound %v, runs %v; want the error naming it, no figure, a 5 MiB lower bound and no run readings",
+			e, rec["host_peak_mib"], rec["host_lower_bound_mib"], rec["host_peak_mib_runs"])
 	}
+
+	m = scripted()
+	w = newBPMemWatch(m.source(), 10)
+	w.Measure()
+	m.tree = append(m.tree, bpProc{12, "runner"})
+	m.host[12] = 2048
+	w.sample()
+	m.tree = m.tree[:2]
+	w.Mark()
+	rec = w.Finish()
+	if e, _ := rec["host_error"].(string); !strings.Contains(e, "12 runner (2 MiB at its last read)") || rec["host_peak_mib"] != nil || rec["host_lower_bound_mib"] != 7.0 {
+		t.Errorf("a runner that started and exited between two runs: error %q, figure %v, lower bound %v; want the error naming it, no figure and a 7 MiB lower bound",
+			e, rec["host_peak_mib"], rec["host_lower_bound_mib"])
+	}
+
+	m = scripted()
+	w = newBPMemWatch(m.source(), 10)
+	w.Mark()
+	m.tree = nil
+	rec = w.Finish()
 	if e, _ := rec["host_error"].(string); e == "" || rec["host_peak_mib"] != nil {
 		t.Errorf("a server gone before the last read: host_error %q, host_peak_mib %v; want an error and no figure", e, rec["host_peak_mib"])
+	}
+
+	m = scripted()
+	m.device = map[int]int64{77: 22}
+	w = newBPMemWatch(m.source(), 10)
+	w.Mark()
+	rec = w.Finish()
+	if e, _ := rec["device_error"].(string); !strings.Contains(e, "did not run on the card") || rec["device_peak_mib"] != nil ||
+		!reflect.DeepEqual(rec["device_peak_mib_runs"], []any{nil}) {
+		t.Errorf("a tree that never appeared on the card: error %q, figure %v, runs %v; want an error and no figure, never 0", e, rec["device_peak_mib"], rec["device_peak_mib_runs"])
+	}
+
+	m = scripted()
+	w = newBPMemWatch(m.source(), 10)
+	w.Mark()
+	m.devErr = errors.New("nvidia-smi: no answer in 5s")
+	w.sample()
+	m.devErr = nil
+	w.Mark()
+	rec = w.Finish()
+	if e, _ := rec["device_error"].(string); !strings.Contains(e, "1 of 4 samples failed") || !strings.Contains(e, "no answer in 5s") || rec["device_peak_mib"] != nil ||
+		rec["device_peak_seen_mib"] != int64(3100) || !reflect.DeepEqual(rec["device_peak_mib_runs"], []any{nil, nil}) {
+		t.Errorf("one failed sample among four: error %q, figure %v, seen %v, runs %v; want the error, no figure, and what was seen kept apart",
+			e, rec["device_peak_mib"], rec["device_peak_seen_mib"], rec["device_peak_mib_runs"])
+	}
+
+	m = scripted()
+	m.device = map[int]int64{10: 100, 11: -1}
+	w = newBPMemWatch(m.source(), 10)
+	w.Mark()
+	rec = w.Finish()
+	if e, _ := rec["device_error"].(string); !strings.Contains(e, "could not attribute memory to process 11 (runner)") || rec["device_peak_mib"] != nil {
+		t.Errorf("a tree process the driver could not attribute: error %q, figure %v; want the error naming it and no figure", e, rec["device_peak_mib"])
 	}
 }

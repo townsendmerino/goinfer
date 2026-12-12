@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -155,20 +156,92 @@ func bpgFloats(v any) (xs []float64, ok bool) {
 	return xs, true
 }
 
-// bpgArm is one engine's readings for a cell. A cell run as A B B A blocks has one record a block, in block order.
+// bpgArm is one engine's readings for a cell. A cell run as A B B A blocks has one record a block, in block order, and
+// a block that recorded no runs keeps its place.
 type bpgArm struct {
 	recs []map[string]any
 }
 
 func (a *bpgArm) counts(i int) map[string]any { return bpgObj(a.recs[i]["counts"]) }
 
-func (a *bpgArm) runs() []float64 {
-	var out []float64
-	for _, r := range a.recs {
-		xs, _ := bpgFloats(r["runs"])
-		out = append(out, xs...)
+func (a *bpgArm) blocked() bool {
+	_, ok := a.recs[0]["block"]
+	return ok
+}
+
+// bpgPairRuns pairs goinfer's runs with a peer's. Arms without blocks pair run i with run i. Arms with blocks pair inside
+// each block, by its index, and why names the first block that one arm lacks, ran empty, or ran a different number of
+// times: its runs pair with nothing, and the row is void.
+func bpgPairRuns(g, p *bpgArm, peer string) (gr, pr []float64, why string) {
+	runsOf := func(rec map[string]any) []float64 {
+		xs, _ := bpgFloats(rec["runs"])
+		return xs
 	}
-	return out
+	if !g.blocked() && !p.blocked() {
+		return runsOf(g.recs[len(g.recs)-1]), runsOf(p.recs[len(p.recs)-1]), ""
+	}
+	byBlock := func(a *bpgArm) map[float64]map[string]any {
+		m := map[float64]map[string]any{}
+		for _, r := range a.recs {
+			n, _ := r["block"].(float64)
+			m[n] = r
+		}
+		return m
+	}
+	gb, pb := byBlock(g), byBlock(p)
+	blocks := slices.Collect(maps.Keys(gb))
+	for n := range pb {
+		if _, ok := gb[n]; !ok {
+			blocks = append(blocks, n)
+		}
+	}
+	slices.Sort(blocks)
+	for _, n := range blocks {
+		x, y := runsOf(gb[n]), runsOf(pb[n])
+		switch {
+		case len(x) == 0:
+			why = cmp.Or(why, fmt.Sprintf("block %v: goinfer has no runs", n))
+		case len(y) == 0:
+			why = cmp.Or(why, fmt.Sprintf("block %v: %s has no runs", n, peer))
+		case len(x) != len(y):
+			why = cmp.Or(why, fmt.Sprintf("block %v: goinfer has %d runs, %s has %d", n, len(x), peer, len(y)))
+		default:
+			gr, pr = append(gr, x...), append(pr, y...)
+		}
+	}
+	return gr, pr, why
+}
+
+// onCPU reports whether any of a goinfer arm's blocks decoded on the CPU.
+func (a *bpgArm) onCPU() bool {
+	for i := range a.recs {
+		if dp, _ := a.counts(i)["decode_path"].(string); strings.HasPrefix(dp, "cpu") {
+			return true
+		}
+	}
+	return false
+}
+
+// bpgQuantWhy is the reason two arms are not one quant class, or "": the harness marked a record unmatched, or the
+// classes it recorded differ.
+func bpgQuantWhy(g, p map[string]any, peer string) string {
+	gc, _ := g["quant_class"].(string)
+	pc, _ := p["quant_class"].(string)
+	if g["quant_matched"] == false || p["quant_matched"] == false || (gc != "" && pc != "" && gc != pc) {
+		return fmt.Sprintf("quant classes differ: goinfer %s, %s %s", cmp.Or(gc, "unrecorded"), peer, cmp.Or(pc, "unrecorded"))
+	}
+	return ""
+}
+
+// bpgZeroWhy is the reason a list of readings cannot be a divisor or a spread, or "".
+func bpgZeroWhy(who string, xs []float64) string {
+	if len(xs) == 0 {
+		return who + ": no runs recorded"
+	}
+	if slices.ContainsFunc(xs, func(x float64) bool { return !(x > 0) }) {
+		return who + ": a reading of zero"
+	}
+	return ""
 }
 
 // tokens is the arm's reported token total: the record's own figure, or the sum over its blocks.
@@ -247,16 +320,16 @@ func bpgTruthy(v any) bool {
 }
 
 // bpgMemReading is one arm's peak memory of one kind (host or device): the registered figure, and the peak so far at the
-// end of each run.
+// end of each run. missing says why the arm has no usable reading; the figures are then left out.
 type bpgMemReading struct {
 	kind    any
-	peak    float64
+	peak    any
 	runs    []float64
 	missing string
 }
 
 // bpgReadMem reads an arm's `mem` records for the host figure (prefix "host") or the device one ("device"). Blocks give
-// the highest peak and their runs end to end.
+// the highest peak and their runs end to end. A reading with an error, without a figure, or of zero is missing.
 func bpgReadMem(mems []map[string]any, prefix string) bpgMemReading {
 	var rd bpgMemReading
 	if len(mems) == 0 {
@@ -264,24 +337,31 @@ func bpgReadMem(mems []map[string]any, prefix string) bpgMemReading {
 		return rd
 	}
 	rd.kind = mems[0][prefix+"_kind"]
+	best := 0.0
 	for _, m := range mems {
 		if e, _ := m[prefix+"_error"].(string); e != "" {
-			rd.missing = e
+			rd.missing = cmp.Or(rd.missing, e)
 		}
 		peak, ok := m[prefix+"_peak_mib"].(float64)
-		if !ok {
+		runs, runsOK := bpgFloats(m[prefix+"_peak_mib_runs"])
+		switch {
+		case !ok:
 			rd.missing = cmp.Or(rd.missing, "no "+prefix+" reading")
-			continue
-		}
-		rd.peak = max(rd.peak, peak)
-		runs, ok := bpgFloats(m[prefix+"_peak_mib_runs"])
-		if !ok {
+		case !runsOK && m[prefix+"_peak_mib_runs"] != nil:
 			rd.missing = cmp.Or(rd.missing, "a run has no "+prefix+" reading")
+		case peak <= 0 || slices.ContainsFunc(runs, func(x float64) bool { return x <= 0 }):
+			rd.missing = cmp.Or(rd.missing, "a "+prefix+" reading of zero")
 		}
+		best = max(best, peak)
 		rd.runs = append(rd.runs, runs...)
 	}
-	if len(rd.runs) == 0 && rd.missing == "" {
-		rd.runs = []float64{rd.peak}
+	if rd.missing != "" {
+		rd.runs = nil
+		return rd
+	}
+	rd.peak = best
+	if len(rd.runs) == 0 {
+		rd.runs = []float64{best}
 	}
 	return rd
 }
@@ -301,8 +381,23 @@ func bpgMemLabel(goinfer, peer []float64) string {
 	return "LEVEL"
 }
 
+// bpgGoneBeforeRuns counts the processes an arm's memory records list as having exited before the first run.
+func bpgGoneBeforeRuns(mems []map[string]any) int {
+	n := 0
+	for _, m := range mems {
+		gone, _ := m["host_gone"].([]any)
+		for _, g := range gone {
+			if bpgObj(g)["during_runs"] == false {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 // bpgMemRows appends a row's memory comparisons, mem_host and mem_device, for the kinds either arm read. A row that is
-// void for speed is void for memory.
+// void for speed is void for memory, and an arm without a whole reading makes the comparison MISSING with the reason and
+// no figure for that arm.
 func bpgMemRows(row *bpgRow, g, p []map[string]any, void bool) {
 	if len(g) == 0 && len(p) == 0 {
 		return
@@ -327,6 +422,9 @@ func bpgMemRows(row *bpgRow, g, p []map[string]any, void bool) {
 			m.set("why", fmt.Sprintf("goinfer: %s; peer: %s", cmp.Or(rg.missing, "ok"), cmp.Or(rp.missing, "ok")))
 		default:
 			m.set("label", bpgMemLabel(rg.runs, rp.runs))
+		}
+		if ng, np := bpgGoneBeforeRuns(g), bpgGoneBeforeRuns(p); prefix == "host" && ng+np > 0 {
+			m.set("exited_before_runs", []int{ng, np})
 		}
 		row.set("mem_"+prefix, m)
 	}
@@ -361,7 +459,9 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 				r.set(k, c[k])
 			}
 			rows = append(rows, r)
-			continue
+			if _, blocked := c["block"]; !blocked {
+				continue
+			}
 		}
 		k := bpgKeyOf(c)
 		if _, blocked := c["block"]; blocked && by[k] != nil {
@@ -405,16 +505,23 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 				}
 				continue
 			}
-			gr, pr := g.runs(), p.runs()
+			gr, pr, why := bpgPairRuns(g, p, peer)
+			if zero := cmp.Or(bpgZeroWhy("goinfer", gr), bpgZeroWhy(peer, pr)); zero != "" {
+				row.set("outcome", "VOID")
+				row.set("why", cmp.Or(why, zero))
+				rows = append(rows, row)
+				continue
+			}
+			for _, r := range g.recs {
+				why = cmp.Or(why, bpgQuantWhy(r, p.recs[0], peer))
+			}
 			rs := bpgRatios(gr, pr)
 			sg, sp := bpgSpread(gr), bpgSpread(pr)
 			capped := sg > bpgSpreadCap || sp > bpgSpreadCap
 			gates := []any{g.gate(), p.gate()}
 			dpath := g.counts(0)["decode_path"]
-			dp, _ := dpath.(string)
-			onCPU := k.backend != "cpu" && strings.HasPrefix(dp, "cpu")
 			sv := []any{g.swapVoid(), p.swapVoid()}
-			ok := !onCPU && !bpgTruthy(sv[0]) && !bpgTruthy(sv[1]) &&
+			ok := why == "" && !(k.backend != "cpu" && g.onCPU()) && !bpgTruthy(sv[0]) && !bpgTruthy(sv[1]) &&
 				!slices.ContainsFunc(gates, func(v any) bool { return v != "ok" && v != "short" })
 			outcome := bpgOutcome(rs, capped)
 			switch {
@@ -440,6 +547,9 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 			row.set("swap_void", sv)
 			row.set("machine_g", g.machine())
 			row.set("machine_p", p.machine())
+			if why != "" {
+				row.set("why", why)
+			}
 			bpgMemRows(row, g.mems(), p.mems(), !ok)
 			rows = append(rows, row)
 		}
@@ -449,10 +559,15 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 
 // bpgFirstToken grades one first-token result file: for each cell a row for each peer the file has. Pair i is the peer's
 // request i over goinfer's, so a ratio above 1 is goinfer first. An arm that carries the gates (a token gate, a decode
-// path, a swap reading) is held to them, and an arm with an error or no timings makes the row VOID.
+// path, a swap reading) is held to them. A session the harness refused, an arm with an error or no timings, and arms of
+// different quant classes make the row VOID with the reason.
 func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 	cells, _ := doc["cells"].([]any)
 	backend, _ := bpgObj(doc["header"])["backend"].(string)
+	refused, _ := doc["refused"].(string)
+	if refused != "" {
+		refused = "the harness refused the session: " + refused
+	}
 	var peers []string
 	for _, peer := range bpgFirstTokenPeers {
 		if slices.ContainsFunc(cells, func(c any) bool { return bpgObj(c)[peer] != nil }) {
@@ -482,14 +597,15 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 			row.set("model", c["model"])
 			row.set("K", c["depth"])
 			row.set("peer", peer)
-			if why := cmp.Or(armErr(g, "goinfer"), armErr(p, peer)); why != "" {
+			gms, _ := bpgFloats(g["ttft_ms_all"])
+			pms, _ := bpgFloats(p["ttft_ms_all"])
+			if why := cmp.Or(refused, armErr(g, "goinfer"), armErr(p, peer), bpgZeroWhy("goinfer", gms), bpgZeroWhy(peer, pms)); why != "" {
 				row.set("outcome", "VOID")
 				row.set("why", why)
 				rows = append(rows, row)
 				continue
 			}
-			gms, _ := bpgFloats(g["ttft_ms_all"])
-			pms, _ := bpgFloats(p["ttft_ms_all"])
+			quantWhy := bpgQuantWhy(g, p, peer)
 			rs := bpgRatios(pms, gms)
 			sg, sp := bpgSpread(gms), bpgSpread(pms)
 			capped := sg > bpgSpreadCap || sp > bpgSpreadCap
@@ -497,8 +613,8 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 			gates := []any{bpgObj(g["token_gate"])["verdict"], bpgObj(p["token_gate"])["verdict"]}
 			dp, _ := g["decode_path"].(string)
 			sv := []any{bpgObj(g["swap"])["swap_void"], bpgObj(p["swap"])["swap_void"]}
-			ok := !gated || (!(backend != "cpu" && strings.HasPrefix(dp, "cpu")) && !bpgTruthy(sv[0]) && !bpgTruthy(sv[1]) &&
-				!slices.ContainsFunc(gates, func(v any) bool { return v != "ok" && v != "short" }))
+			ok := quantWhy == "" && (!gated || (!(backend != "cpu" && strings.HasPrefix(dp, "cpu")) && !bpgTruthy(sv[0]) && !bpgTruthy(sv[1]) &&
+				!slices.ContainsFunc(gates, func(v any) bool { return v != "ok" && v != "short" })))
 			outcome := bpgOutcome(rs, capped)
 			switch {
 			case !ok:
@@ -516,6 +632,9 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 			row.set("spread_p", bpgRound(100*sp, 1))
 			row.set("outcome", outcome)
 			row.set("capped", capped)
+			if quantWhy != "" {
+				row.set("why", quantWhy)
+			}
 			if gated {
 				row.set("prompt_tokens", []any{g["prompt_tokens"], p["prompt_tokens"]})
 				row.set("token_gates", gates)
@@ -561,12 +680,14 @@ func bpgGradeFile(path string) (rows []*bpgRow, firstToken, graded bool, err err
 }
 
 // bpgGrade grades each path and writes a "## dir/file" line, then that file's rows. A directory is its result files: the
-// decode files by name, then the first-token files by name.
+// decode files by name, then the first-token files by name. A row that cannot be written is replaced by an error line and
+// reported once every file has been graded.
 func bpgGrade(paths []string, w io.Writer) error {
 	type graded struct {
 		label string
 		rows  []*bpgRow
 	}
+	var failed error
 	for _, p := range paths {
 		files := []string{p}
 		st, err := os.Stat(p)
@@ -599,13 +720,14 @@ func bpgGrade(paths []string, w io.Writer) error {
 			for _, r := range g.rows {
 				line, err := json.Marshal(r)
 				if err != nil {
-					return err
+					failed = cmp.Or(failed, fmt.Errorf("%s: a row could not be written: %w", g.label, err))
+					line, _ = json.Marshal(map[string]any{"file": filepath.Base(g.label), "error": err.Error()})
 				}
 				fmt.Fprintln(w, string(line))
 			}
 		}
 	}
-	return nil
+	return failed
 }
 
 func runBenchPeerGrade(args []string) int {

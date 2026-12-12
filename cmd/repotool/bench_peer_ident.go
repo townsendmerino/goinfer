@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -49,12 +50,81 @@ func bpBinSHA256(bin string) any {
 	return nil
 }
 
+// bpOllamaIdent identifies an Ollama install: its version, the hash of the binary, and the hashes of the inference
+// libraries it ships beside it (lib/ollama under the install's root), which hold the code its runner executes.
 func bpOllamaIdent(bin string) map[string]any {
-	return map[string]any{"ollama_bin": bin, "version": bpOllamaVersion(bin), "sha256": bpBinSHA256(bin)}
+	out := map[string]any{"ollama_bin": bin, "version": bpOllamaVersion(bin), "sha256": bpBinSHA256(bin), "libs_sha256": nil}
+	real := bpRealBin(bin)
+	if real == "" {
+		return out
+	}
+	libs := map[string]any{}
+	root := filepath.Join(filepath.Dir(real), "..", "lib", "ollama")
+	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && bpLlamaLibRe.MatchString(d.Name()) {
+			rel, _ := filepath.Rel(root, path)
+			libs[rel] = bpFileSHA256(path)
+		}
+		return nil
+	})
+	if len(libs) > 0 {
+		out["libs_sha256"] = libs
+	}
+	return out
+}
+
+// bpIdentityGaps lists what the provenance record could not say about the engines a session runs: for each, the
+// version, build and binary hash the peer refresh pins before a timed cell.
+func bpIdentityGaps(prov map[string]any, engines, backends []string) []string {
+	var gaps []string
+	need := func(who string, rec any, fields ...string) {
+		m, _ := rec.(map[string]any)
+		for _, f := range fields {
+			if m[f] == nil {
+				gaps = append(gaps, who+": no "+f)
+			}
+		}
+	}
+	for _, e := range engines {
+		switch e {
+		case "goinfer", "goinfer_exact", "goinfer_old":
+			key := "serve_binaries"
+			if e == "goinfer_old" {
+				key = "serve_binaries_old"
+			}
+			bins, _ := prov[key].(map[string]any)
+			for _, be := range backends {
+				need(e+" ("+be+")", bins[be], "sha256", "version")
+			}
+		case "ollama":
+			need(e, prov["peer"], "version", "sha256")
+		case "ollama_old":
+			need(e, prov["peer_old"], "version", "sha256")
+		case "llamacpp":
+			need(e, prov["peer_llamacpp"], "version", "sha256", "build_flags")
+		case "mlx":
+			need(e, prov["peer_mlx"], "version", "sha256")
+		}
+	}
+	return slices.Compact(gaps)
+}
+
+// bpRequireIdentity refuses a session whose provenance has identity gaps, unless the session allows them.
+func bpRequireIdentity(cfg *bpConfig, prov map[string]any, engines, backends []string) error {
+	gaps := bpIdentityGaps(prov, engines, backends)
+	if len(gaps) == 0 {
+		return nil
+	}
+	if cfg.AllowNoIdentity {
+		prov["identity_gaps"] = gaps
+		fmt.Fprintf(os.Stdout, "# identity gaps allowed (-allow-missing-identity): %s\n", strings.Join(gaps, "; "))
+		return nil
+	}
+	return fmt.Errorf("REFUSED: the record cannot identify every engine: %s. Fix the paths (for llama.cpp's build options, -llamacpp-cmake-cache), or pass -allow-missing-identity for an untimed smoke cell", strings.Join(gaps, "; "))
 }
 
 var (
-	bpLlamaLibRe    = regexp.MustCompile(`^lib(?:llama|ggml|mtmd)[\w.-]*\.(?:so|dylib)$`)
+	bpLlamaLibRe    = regexp.MustCompile(`^lib(?:llama|ggml|mtmd|ollama)[\w.-]*\.(?:so|dylib)$`)
 	bpCMakeFlagRe   = regexp.MustCompile(`^(CMAKE_BUILD_TYPE|CMAKE_C_FLAGS|CMAKE_CXX_FLAGS|CMAKE_CUDA_FLAGS|GGML_\w+|LLAMA_\w+):(BOOL|STRING)=(.*)$`)
 	bpSystemInfoRe  = regexp.MustCompile(`(?m)^.*system_info:\s*(.+)$`)
 	bpSkipCMakeDirs = []string{"_INSTALL_DIR", "_BACKEND_DIR"}

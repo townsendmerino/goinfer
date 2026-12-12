@@ -230,8 +230,33 @@ func TestBenchPeerGrade_memoryRows(t *testing.T) {
 	failed["device_kind"], failed["device_error"] = bpMemDeviceCUDA, "nvidia-smi: no per-process memory in \"1779, [N/A]\""
 	rows = bpgGradeDecode(t, g, bpgCell("ollama", []float64{100, 100, 100}, failed, nil))
 	device, _ := rows["ollama"]["mem_device"].(map[string]any)
-	if why, _ := device["why"].(string); device["label"] != "MISSING" || !strings.Contains(why, "[N/A]") || bpgLabel(rows["ollama"], "mem_host") != "LOWER" {
-		t.Errorf("a failed device reading: %v; want MISSING with the error, and the host label still given", device)
+	if why, _ := device["why"].(string); device["label"] != "MISSING" || !strings.Contains(why, "[N/A]") || device["peer_mib"] != nil ||
+		len(device["pairs"].([]any)) != 0 || bpgLabel(rows["ollama"], "mem_host") != "LOWER" {
+		t.Errorf("a failed device reading: %v; want MISSING with the error and no figure for that arm, and the host label still given", device)
+	}
+
+	lost := bpgMem([]float64{1500, 1500, 1500}, nil)
+	lost["host_peak_mib"], lost["host_peak_mib_runs"] = nil, []any{nil, nil, nil}
+	lost["host_error"], lost["host_lower_bound_mib"] = "exited before the last read, after being part of a run: 4242 ollama (1400 MiB at its last read)", 1500.0
+	rows = bpgGradeDecode(t, g, bpgCell("ollama", []float64{100, 100, 100}, lost, nil))
+	host, _ = rows["ollama"]["mem_host"].(map[string]any)
+	if why, _ := host["why"].(string); host["label"] != "MISSING" || !strings.Contains(why, "4242 ollama") || host["peer_mib"] != nil {
+		t.Errorf("a peer whose runner exited before the last read: %v; want MISSING naming the process and no figure", host)
+	}
+
+	zero := bpgMem([]float64{1500, 1500, 1500}, []float64{0, 0, 0})
+	for _, c := range []struct {
+		name          string
+		goinfer, peer map[string]any
+	}{
+		{"the peer's device reading is zero", g["counts"].(map[string]any)["mem"].(map[string]any), zero},
+		{"goinfer's device reading is zero", zero, bpgMem([]float64{1500, 1500, 1500}, []float64{2500, 2500, 2500})},
+	} {
+		rows = bpgGradeDecode(t, bpgCell("goinfer", []float64{200, 201, 202}, c.goinfer, nil), bpgCell("ollama", []float64{100, 100, 100}, c.peer, nil))
+		device, _ = rows["ollama"]["mem_device"].(map[string]any)
+		if why, _ := device["why"].(string); rows["ollama"]["outcome"] != "AHEAD" || device["label"] != "MISSING" || !strings.Contains(why, "reading of zero") {
+			t.Errorf("%s: outcome %v, mem_device %v; want the row graded and the device comparison MISSING for a zero", c.name, rows["ollama"]["outcome"], device)
+		}
 	}
 
 	rows = bpgGradeDecode(t, bpgCell("goinfer", []float64{200, 201, 202}, nil, nil), bpgCell("ollama", []float64{100, 100, 100}, nil, nil))
@@ -241,14 +266,14 @@ func TestBenchPeerGrade_memoryRows(t *testing.T) {
 }
 
 // TestBenchPeerGrade_bridgeAndBlocks: the old Ollama beside the current one is reported with its pairs and not graded,
-// a cell without it gets no row for it, and a cell run as A B B A blocks pairs its runs end to end in block order.
+// a cell without it gets no row for it, and a cell run as A B B A blocks pairs its runs inside each block, by index.
 func TestBenchPeerGrade_bridgeAndBlocks(t *testing.T) {
 	block := func(engine string, n int, runs ...float64) map[string]any {
 		return bpgCell(engine, runs, nil, map[string]any{"block": n})
 	}
 	rows := bpgGradeDecode(t,
 		block("goinfer", 0, 200, 202), block("ollama", 0, 100, 100), block("ollama", 1, 100, 100), block("goinfer", 1, 204, 206),
-		bpgCell("ollama_old", []float64{50, 50, 50, 50}, nil, nil),
+		block("ollama_old", 1, 51, 51), block("ollama_old", 0, 50, 50),
 		bpgCell("goinfer", []float64{300}, nil, map[string]any{"depth": 3900}), bpgCell("ollama", []float64{100}, nil, map[string]any{"depth": 3900}))
 	if r := rows["ollama"]; r["depth"] != 3900.0 {
 		t.Fatalf("rows keyed by peer keep the last cell: %v", r)
@@ -257,8 +282,68 @@ func TestBenchPeerGrade_bridgeAndBlocks(t *testing.T) {
 		t.Fatalf("the cell without the old Ollama got a row for it, or the one with it got none: %v", rows["ollama_old"])
 	}
 	old := rows["ollama_old"]
-	if old["outcome"] != "REPORTED" || !reflect.DeepEqual(old["pairs"], []any{4.0, 4.04, 4.08, 4.12}) {
-		t.Errorf("bridge row = %v; want REPORTED with goinfer's four runs in block order over the old Ollama's", old)
+	if old["outcome"] != "REPORTED" || !reflect.DeepEqual(old["pairs"], []any{4.0, 4.04, 4.0, 4.039}) {
+		t.Errorf("bridge row = %v; want REPORTED, with each block's goinfer runs over the same block's old-Ollama runs", old)
+	}
+}
+
+// TestBenchPeerGrade_voids: a block one arm did not run voids the row instead of shifting the pairs, as does a later
+// block decoded on the CPU; a run of zero, arms the harness marked as different quant classes, and a first-token session
+// the harness refused are VOID with the reason, and grading goes on to the rows after them.
+func TestBenchPeerGrade_voids(t *testing.T) {
+	block := func(engine string, n int, extra map[string]any, runs ...float64) map[string]any {
+		c := bpgCell(engine, runs, nil, map[string]any{"block": n})
+		maps.Copy(c, extra)
+		return c
+	}
+	noRuns := block("ollama", 1, map[string]any{"error": "server did not come up"})
+	rows := bpgGradeDecode(t, block("goinfer", 0, nil, 200, 202), block("ollama", 0, nil, 100, 100), block("goinfer", 1, nil, 204, 206), noRuns)
+	if r := rows["ollama"]; r["outcome"] != "VOID" || r["why"] != "block 1: ollama has no runs" || !reflect.DeepEqual(r["pairs"], []any{2.0, 2.02}) {
+		t.Errorf("a block the peer did not run: %v; want VOID naming the block, with only block 0 paired", r)
+	}
+
+	cpuBlock := block("goinfer", 1, nil, 204, 206)
+	cpuBlock["counts"].(map[string]any)["decode_path"] = "cpu (int4)"
+	rows = bpgGradeDecode(t, block("goinfer", 0, nil, 200, 202), block("ollama", 0, nil, 100, 100), cpuBlock, block("ollama", 1, nil, 100, 100))
+	if r := rows["ollama"]; r["outcome"] != "VOID" {
+		t.Errorf("a second block decoded on the CPU: outcome %v, want VOID", r["outcome"])
+	}
+
+	rows = bpgGradeDecode(t,
+		bpgCell("goinfer", []float64{200, 201, 202}, nil, nil), bpgCell("ollama", []float64{100, 0, 100}, nil, nil),
+		bpgCell("llamacpp", []float64{100, 100, 100}, nil, nil))
+	if r := rows["ollama"]; r["outcome"] != "VOID" || r["why"] != "ollama: a reading of zero" {
+		t.Errorf("a peer run of zero: %v; want VOID with the reason", r)
+	}
+	if r := rows["llamacpp"]; r["outcome"] != "AHEAD" {
+		t.Errorf("the row after a void one: %v; want it graded", r)
+	}
+
+	rows = bpgGradeDecode(t,
+		bpgCell("goinfer", []float64{200, 201, 202}, nil, map[string]any{"quant_matched": false, "quant_class": "8-bit"}),
+		bpgCell("ollama", []float64{100, 100, 100}, nil, map[string]any{"quant_class": "4-bit"}))
+	if r := rows["ollama"]; r["outcome"] != "VOID" || r["why"] != "quant classes differ: goinfer 8-bit, ollama 4-bit" {
+		t.Errorf("arms of different quant classes: %v; want VOID with the classes", r)
+	}
+
+	arm := func(ms []float64, class string) map[string]any {
+		return map[string]any{"ttft_ms_all": ms, "ttft_ms_median": ms[0], "quant_class": class, "quant_matched": true}
+	}
+	doc := map[string]any{
+		"header": map[string]any{"backend": "cuda"},
+		"cells": []map[string]any{{"model": "1.5B", "depth": 512,
+			"goinfer": arm([]float64{100, 100}, "4-bit"), "ollama": arm([]float64{200, 200}, "4-bit"), "llamacpp": arm([]float64{200, 200}, "8-bit")}},
+	}
+	rows = bpgGradeDoc(t, doc)
+	if rows["ollama"]["outcome"] != "AHEAD" || rows["llamacpp"]["outcome"] != "VOID" || rows["llamacpp"]["why"] != "quant classes differ: goinfer 4-bit, llamacpp 8-bit" {
+		t.Errorf("first token, llama.cpp of another class: ollama %v, llamacpp %v; want AHEAD and VOID with the classes", rows["ollama"], rows["llamacpp"])
+	}
+	doc["refused"] = "REFUSING: goinfer 1.5B TTFT barely moved across depths"
+	rows = bpgGradeDoc(t, doc)
+	for _, peer := range []string{"ollama", "llamacpp"} {
+		if why, _ := rows[peer]["why"].(string); rows[peer]["outcome"] != "VOID" || !strings.Contains(why, "the harness refused the session: REFUSING: goinfer 1.5B") || rows[peer]["pairs"] != nil {
+			t.Errorf("a refused session, vs %s: %v; want VOID with the refusal and no pairs", peer, rows[peer])
+		}
 	}
 }
 

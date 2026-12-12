@@ -50,9 +50,10 @@ func bpFakeArg(args []string, name string) string {
 	return ""
 }
 
-// bpFakeEngine serves the chat endpoint of the engine kind names. BP_FAKE_PROMPT_TOKENS overrides the prompt-token count
-// it reports (the prompt's word count otherwise), BP_FAKE_NO_TEXT makes it stream no text, BP_FAKE_DECODE_PATH is the
-// decode path a goinfer fake logs, and BP_FAKE_VERSION is what --version prints.
+// bpFakeEngine serves the chat endpoint of the engine kind names. An OpenAI-style fake reports usage only when the
+// request asks for it. BP_FAKE_PROMPT_TOKENS overrides the prompt-token count it reports (the prompt's word count
+// otherwise), BP_FAKE_NO_TEXT makes it stream no text, BP_FAKE_REASONING makes it stream its text in the reasoning field,
+// BP_FAKE_DECODE_PATH is the decode path a goinfer fake logs, and BP_FAKE_VERSION is what --version prints.
 func bpFakeEngine(kind string, args []string) int {
 	if slices.Contains(args, "--version") {
 		v := os.Getenv("BP_FAKE_VERSION")
@@ -115,6 +116,10 @@ func bpFakeEngine(kind string, args []string) int {
 		time.Sleep(time.Millisecond)
 	}
 	noText := os.Getenv("BP_FAKE_NO_TEXT") != ""
+	openAIField, ollamaField := "content", "content"
+	if os.Getenv("BP_FAKE_REASONING") != "" {
+		openAIField, ollamaField = "reasoning_content", "thinking"
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"status":"ok"}`) })
 	mux.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
@@ -123,10 +128,13 @@ func bpFakeEngine(kind string, args []string) int {
 		emit(w, "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n")
 		for range int(n) {
 			if !noText {
-				emit(w, "data: {\"choices\":[{\"delta\":{\"content\":\"tok \"}}]}\n\n")
+				emit(w, "data: {\"choices\":[{\"delta\":{\"%s\":\"tok \"}}]}\n\n", openAIField)
 			}
 		}
-		emit(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d}}\n\ndata: [DONE]\n\n", promptTokens(body), int(n))
+		if so, _ := body["stream_options"].(map[string]any); so["include_usage"] == true {
+			emit(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d}}\n\n", promptTokens(body), int(n))
+		}
+		emit(w, "data: [DONE]\n\n")
 	})
 	mux.HandleFunc("/api/chat", func(w http.ResponseWriter, r *http.Request) {
 		body := read(r)
@@ -134,7 +142,7 @@ func bpFakeEngine(kind string, args []string) int {
 		n, _ := opts["num_predict"].(float64)
 		for range int(n) {
 			if !noText {
-				emit(w, "{\"message\":{\"content\":\"tok \"},\"done\":false}\n")
+				emit(w, "{\"message\":{\"%s\":\"tok \"},\"done\":false}\n", ollamaField)
 			}
 		}
 		emit(w, "{\"done\":true,\"eval_count\":%d,\"prompt_eval_count\":%d,\"eval_duration\":1000}\n", int(n), promptTokens(body))
@@ -260,7 +268,7 @@ var bpFakeEntry = bpPromptEntry{Text: "one two three four five six seven eight n
 func TestBenchPeerPrefill_everyArmGetsTheSameRequest(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "fake.jsonl")
 	cfg := bpFakeConfig(t, log)
-	o := bppOpts{Backend: "metal", N: 3, NGen: 1}
+	o := bppOpts{Backend: "metal", N: 3, NGen: 1, OllamaNumGPU: 99}
 	arms, err := bppPlanArms("goinfer,ollama,llamacpp,mlx", "metal")
 	if err != nil {
 		t.Fatal(err)
@@ -300,9 +308,11 @@ func TestBenchPeerPrefill_everyArmGetsTheSameRequest(t *testing.T) {
 			if engine == "ollama" {
 				fields, _ = b["options"].(map[string]any)
 				budget = fields["num_predict"]
-				if fields["num_ctx"] != 4096.0 {
-					t.Errorf("ollama num_ctx = %v, want 4096", fields["num_ctx"])
+				if fields["num_ctx"] != 4096.0 || fields["num_gpu"] != 99.0 {
+					t.Errorf("ollama num_ctx = %v, num_gpu = %v; want 4096, and every layer offloaded on a GPU cell", fields["num_ctx"], fields["num_gpu"])
 				}
+			} else if so, _ := b["stream_options"].(map[string]any); so["include_usage"] != true {
+				t.Errorf("%s request does not ask for usage, so its prompt tokens would go unreported: %v", engine, b["stream_options"])
 			}
 			if fields["seed"] != 1.0 || fields["temperature"] != 0.0 || budget != 1.0 {
 				t.Errorf("%s request: seed %v temperature %v budget %v, want 1, 0 and 1", engine, fields["seed"], fields["temperature"], budget)
@@ -378,8 +388,98 @@ func TestBenchPeerPrefill_tokenGate(t *testing.T) {
 		t.Errorf("a server streaming no text: %d timings, gate %v; want none and a void gate", len(res.Rates), gate)
 	}
 	rec, _ := bppArmRecord(cfg, bppArm{Engine: "llamacpp"}, o, []string{"goinfer", "llamacpp"}, "m", bpFakeEntry, bpStartCleanResult{Cell: res}, nil, time.Second)
-	if rec["error"] != "no timings" || rec["quant_class"] != "4-bit" {
-		t.Errorf("record of an arm without timings: error %v quant_class %v", rec["error"], rec["quant_class"])
+	if rec["error"] != "no timings" || rec["quant_class"] != "4-bit" || rec["checkpoint"] != cfg.Models["m"][0] || rec["checkpoint_bytes"] == nil {
+		t.Errorf("record of an arm without timings: error %v quant_class %v checkpoint %v (%v bytes); want the error, the class and the file the arm loaded",
+			rec["error"], rec["quant_class"], rec["checkpoint"], rec["checkpoint_bytes"])
+	}
+}
+
+// TestBenchPeerPrefill_reasoningIsAFirstToken: a server that streams its first text in the reasoning field is timed at
+// that text, on the OpenAI-style route and on Ollama's.
+func TestBenchPeerPrefill_reasoningIsAFirstToken(t *testing.T) {
+	o := bppOpts{Backend: "cpu", N: 2, NGen: 1}
+	cfg := bpFakeConfig(t, "")
+	dir := t.TempDir()
+	cfg.Llamacpp = bpFakeBin(t, dir, "llama-server", "llamacpp", "", "BP_FAKE_REASONING=1")
+	cfg.Ollama = bpFakeBin(t, dir, "ollama", "ollama", "", "BP_FAKE_REASONING=1")
+	for _, engine := range []string{"llamacpp", "ollama"} {
+		res := bppRunArm(cfg, &bpActiveProc{}, bppArm{Engine: engine}, o, "m", 512, bpFakeEntry)
+		if gate, _ := res.Counts["token_gate"].(map[string]any); res.Err != "" || len(res.Rates) != o.N || gate["verdict"] != "ok" {
+			t.Errorf("%s streaming reasoning text: err %q, %d timings, gate %v; want %d timings and an ok gate", engine, res.Err, len(res.Rates), gate, o.N)
+		}
+	}
+}
+
+// TestBenchPeerPrefill_ollamaNumGPU: a CPU cell sends Ollama num_gpu 0 whatever the session's setting, and a GPU cell
+// whose session sets none sends none.
+func TestBenchPeerPrefill_ollamaNumGPU(t *testing.T) {
+	for _, c := range []struct {
+		backend string
+		numGPU  int
+		want    any
+	}{{"cpu", 99, 0.0}, {"metal", 0, nil}} {
+		log := filepath.Join(t.TempDir(), "fake.jsonl")
+		cfg := bpFakeConfig(t, log)
+		o := bppOpts{Backend: c.backend, N: 1, NGen: 1, OllamaNumGPU: c.numGPU}
+		res := bppRunArm(cfg, &bpActiveProc{}, bppArm{Engine: "ollama"}, o, "m", 512, bpFakeEntry)
+		if res.Err != "" {
+			t.Fatalf("%s: %s", c.backend, res.Err)
+		}
+		_, bodies := bpFakeRequests(t, log)
+		for _, b := range bodies["ollama"] {
+			if got := b["options"].(map[string]any)["num_gpu"]; got != c.want {
+				t.Errorf("%s cell, session num_gpu %d: request num_gpu = %v, want %v", c.backend, c.numGPU, got, c.want)
+			}
+		}
+		rec, _ := bppArmRecord(cfg, bppArm{Engine: "ollama"}, o, []string{"goinfer", "ollama"}, "m", bpFakeEntry, bpStartCleanResult{Cell: res}, nil, time.Second)
+		if got := rec["sent"].(map[string]any)["num_gpu"]; (c.backend == "cpu") != (got == nil) && c.numGPU != 0 {
+			t.Errorf("%s cell: the record's sent fields carry num_gpu %v", c.backend, got)
+		}
+	}
+}
+
+// TestBenchPeerPrefill_refusesAnUnidentifiedEngine: a session whose record cannot name an engine's version or build is
+// refused before any server starts; allowing the gaps lists them in the record; and engines that say who they are leave
+// none.
+func TestBenchPeerPrefill_refusesAnUnidentifiedEngine(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "fake.jsonl")
+	cfg := bpFakeConfig(t, log)
+	cfg.PromptsPath = filepath.Join(t.TempDir(), "prompts.json")
+	b, _ := json.Marshal(map[string]bpPromptEntry{"m:512": bpFakeEntry})
+	if err := os.WriteFile(cfg.PromptsPath, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out.json")
+	arms, _ := bppPlanArms("goinfer,llamacpp", "cpu")
+	rc, err := bppRun(cfg, &bpActiveProc{}, arms, bppOpts{Backend: "cpu", N: 1, NGen: 1}, []string{"m"}, []int{512}, out, 0.8, false)
+	if rc != 1 || err == nil || !strings.Contains(err.Error(), "llamacpp: no build_flags") || !strings.Contains(err.Error(), "goinfer (cpu): no version") {
+		t.Fatalf("a session with unidentified engines: rc %d, err %v; want rc 1 naming llama.cpp's build flags and goinfer's version", rc, err)
+	}
+	if _, statErr := os.Stat(log); statErr == nil {
+		t.Error("the refused session started a server")
+	}
+	if _, statErr := os.Stat(out); statErr == nil {
+		t.Error("the refused session wrote a result file")
+	}
+
+	engines := []string{"goinfer", "ollama", "llamacpp"}
+	prov := bpProvenance(cfg, t.TempDir())
+	cfg.AllowNoIdentity = true
+	if err := bpRequireIdentity(cfg, prov, engines, []string{"cpu"}); err != nil {
+		t.Errorf("the gaps allowed: %v", err)
+	}
+	if gaps, _ := prov["identity_gaps"].([]string); !slices.Contains(gaps, "llamacpp: no build_flags") || slices.ContainsFunc(gaps, func(g string) bool { return strings.HasPrefix(g, "ollama") }) {
+		t.Errorf("identity_gaps = %v; want llama.cpp's build flags listed and nothing for Ollama, which gave a version and a hash", gaps)
+	}
+
+	named := bpFakeConfig(t, "", "BP_FAKE_VERSION=goinfer v0.0.0-test")
+	cache := filepath.Join(t.TempDir(), "CMakeCache.txt")
+	if err := os.WriteFile(cache, []byte("CMAKE_BUILD_TYPE:STRING=Release\nGGML_CUDA:BOOL=ON\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	named.LlamacppCMakeCache = cache
+	if gaps := bpIdentityGaps(bpProvenance(named, t.TempDir()), engines, []string{"cpu"}); len(gaps) != 0 {
+		t.Errorf("engines that give a version, a hash and build options: gaps %v, want none", gaps)
 	}
 }
 
@@ -418,12 +518,14 @@ func TestBenchPeerPrefill_refusesMismatchedQuantClasses(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "out.json")
 	arms, _ := bppPlanArms("goinfer,llamacpp", "cpu")
-	if rc := bppRun(cfg, &bpActiveProc{}, arms, bppOpts{Backend: "cpu", N: 1, NGen: 1}, []string{"m"}, []int{512}, out, 0.8, false); rc != 1 {
-		t.Errorf("mismatched quant classes: rc %d, want 1", rc)
+	rc, err := bppRun(cfg, &bpActiveProc{}, arms, bppOpts{Backend: "cpu", N: 1, NGen: 1}, []string{"m"}, []int{512}, out, 0.8, false)
+	if rc != 1 || err == nil || !strings.Contains(err.Error(), "the arms do not share a quant class") {
+		t.Errorf("mismatched quant classes: rc %d, err %v; want rc 1 from the quant-class refusal", rc, err)
 	}
 	arms, _ = bppPlanArms("goinfer,ollama_old", "cpu")
-	if rc := bppRun(cfg, &bpActiveProc{}, arms, bppOpts{Backend: "cpu", N: 1, NGen: 1}, []string{"m"}, []int{512}, out, 0.8, false); rc != 1 {
-		t.Errorf("ollama_old without a binary: rc %d, want 1", rc)
+	rc, err = bppRun(cfg, &bpActiveProc{}, arms, bppOpts{Backend: "cpu", N: 1, NGen: 1}, []string{"m"}, []int{512}, out, 0.8, false)
+	if rc != 1 || err == nil || !strings.Contains(err.Error(), "no second Ollama binary is configured") {
+		t.Errorf("ollama_old without a binary: rc %d, err %v; want rc 1 from the missing-binary refusal", rc, err)
 	}
 	if _, err := os.Stat(log); err == nil {
 		t.Error("a refused session started a server")
@@ -436,6 +538,21 @@ func TestBenchPeerPrefill_refusesMismatchedQuantClasses(t *testing.T) {
 	}
 	if arms, _ := bppPlanArms("", "metal"); !slices.Equal(bppArmNames(arms), []string{"goinfer_exact", "goinfer", "ollama"}) {
 		t.Errorf("default arms on metal = %v", bppArmNames(arms))
+	}
+}
+
+// TestBenchPeer_refusesArgumentsAfterTheOutputPath: Go's flag parsing stops at the output path, so a flag written after
+// it would be dropped without a word; both modes refuse the command line instead.
+func TestBenchPeer_refusesArgumentsAfterTheOutputPath(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.json")
+	if rc := runBenchPeerPrefill([]string{"-backend", "cpu", out, "-ngen", "4"}); rc != 2 {
+		t.Errorf("bench-peer-prefill with a flag after the output path: rc %d, want 2", rc)
+	}
+	if rc := runBenchPeer([]string{out, "-ollama-old-bin", "/nonexistent"}); rc != 2 {
+		t.Errorf("bench-peer with a flag after the output path: rc %d, want 2", rc)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("a refused command line wrote a result file")
 	}
 }
 

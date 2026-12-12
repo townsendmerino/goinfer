@@ -2798,10 +2798,14 @@ example with the binaries, the environment and a per-cell idle wait is
 same prompts, seed, context and sampling fields to each (`cmd/repotool/bench_peer_prefill.go:bppRunArm`). Both modes record
 each engine's peak memory in the cell's `mem` field (`cmd/repotool/bench_peer_mem.go:bpMemWatch`): on Linux the sum of `VmHWM`
 over the server's process tree, on macOS the tree's peak physical footprint, and on CUDA the peak of its per-process memory
-from `nvidia-smi`, sampled once a second. A second Ollama release runs beside the current one as the engine `ollama_old`
-(`-ollama-old-bin`, `-ollama-old-models`). `go run ./cmd/repotool bench-peer-grade <results dir>` grades the result files:
-one row for each goinfer cell against each peer, with the speed outcome and the memory label
-(`cmd/repotool/bench_peer_grade.go:bpgDecode`, `bpgFirstToken`).
+from `nvidia-smi`, sampled once a second. A reading that is not whole is recorded as an error with no figure: a process
+seen during the runs that exited before the last read, a failed device sample, or a server that never appeared on the card.
+A second Ollama release runs beside the current one as the engine `ollama_old` (`-ollama-old-bin`, `-ollama-old-models`).
+Both modes refuse a session whose record cannot give every engine's version and binary hash, and llama.cpp's build options
+(`cmd/repotool/bench_peer_ident.go:bpRequireIdentity`; `-allow-missing-identity` is for an untimed smoke cell), and flags go
+before the output path. `go run ./cmd/repotool bench-peer-grade <results dir>` grades the result files: one row for each
+goinfer cell against each peer, with the speed outcome and the memory label (`cmd/repotool/bench_peer_grade.go:bpgDecode`,
+`bpgFirstToken`).
 
 **goinfer against itself** (a before/after on one machine) can use `BENCH_ENGINES=goinfer,goinfer_old` with the same
 harness, or `scripts/bench_compare.sh`, which runs in-process Go benchmarks (`BenchmarkDecode`, `BenchmarkPrefillLong`,

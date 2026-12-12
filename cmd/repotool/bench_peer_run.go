@@ -441,13 +441,15 @@ type bpCellServer struct {
 }
 
 // bpCellSpec is one cell's server: which engine serves which model, and what every request to it carries.
-// GoinferArgs and RequireBackend apply to a goinfer arm only. LogPrefix leads the server log's file name.
+// GoinferArgs and RequireBackend apply to a goinfer arm only. OllamaNumGPU, when not zero, is the num_gpu an Ollama
+// request carries on a GPU cell; zero leaves the offload to Ollama. LogPrefix leads the server log's file name.
 type bpCellSpec struct {
 	Engine, Model, Backend, Config string
 	Depth, NGen, Ctx               int
 	LogPrefix                      string
 	GoinferArgs                    []string
 	RequireBackend                 bool
+	OllamaNumGPU                   int
 }
 
 func bpIsGoinfer(engine string) bool {
@@ -552,7 +554,13 @@ func bpStartCellServer(cfg *bpConfig, sp bpCellSpec, promptNext func() string) (
 		}
 		argv = []string{bin, "serve"}
 		srv.port, srv.url, srv.parse = ports.Ollama, fmt.Sprintf("http://127.0.0.1:%d/api/chat", ports.Ollama), bpParseOllama
-		srv.mkPayload = func() map[string]any { return bpOllamaPayload(tag, promptNext(), scfg, sp.Backend, sp.NGen, sp.Ctx) }
+		srv.mkPayload = func() map[string]any {
+			p := bpOllamaPayload(tag, promptNext(), scfg, sp.Backend, sp.NGen, sp.Ctx)
+			if sp.OllamaNumGPU != 0 && sp.Backend != "cpu" {
+				p["options"].(map[string]any)["num_gpu"] = sp.OllamaNumGPU
+			}
+			return p
+		}
 
 	case sp.Engine == "llamacpp":
 		var ngl []string
@@ -699,6 +707,7 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 	}
 	phases["warmup_s"] = math.Round(time.Since(tWarm).Seconds()*100) / 100
 	pi = 0
+	mem.Measure()
 
 	tRuns := time.Now()
 	decodeS := 0.0
@@ -1181,10 +1190,56 @@ func bpSentFields(scfg bpSamplingCfg, engine string) map[string]any {
 	return scfg.Goinfer
 }
 
-// bpRecordQuant writes an arm's quant, quant_class and quant_matched into its record. A goinfer arm's quant is the one
-// its decode path names, else the one it was asked for; for it the return value is the refusal when the session's peers
-// load another class.
+// bpArmCheckpoint is the file or directory an engine loads for a model: goinfer's own bundle or the shared GGUF, the
+// blob an Ollama tag resolves to in that Ollama's store, or the MLX directory. It is empty when the engine has none.
+func bpArmCheckpoint(cfg *bpConfig, engine, model string) string {
+	entry := cfg.Models[model]
+	switch {
+	case bpIsGoinfer(engine):
+		return cmp.Or(cfg.GoinferMoePath[model], entry[0])
+	case engine == "ollama":
+		return bpOllamaBlob(cfg.OllamaModels, entry[1])
+	case engine == "ollama_old":
+		return bpOllamaBlob(cfg.OllamaOldModels, entry[1])
+	case engine == "mlx":
+		return cfg.MlxModels[model]
+	}
+	return entry[0]
+}
+
+// bpPathBytes is the size of a file, or of the files directly inside a directory.
+func bpPathBytes(path string) (int64, bool) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return 0, false
+	}
+	if !st.IsDir() {
+		return st.Size(), true
+	}
+	ents, err := os.ReadDir(path)
+	if err != nil {
+		return 0, false
+	}
+	var n int64
+	for _, e := range ents {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
+			n += info.Size()
+		}
+	}
+	return n, true
+}
+
+// bpRecordQuant writes an arm's checkpoint, quant, quant_class and quant_matched into its record. A goinfer arm's quant
+// is the one its decode path names, else the one it was asked for; for it the return value is the refusal when the
+// session's peers load another class.
 func bpRecordQuant(rec map[string]any, cfg *bpConfig, engine, model, decodePath string, engines []string) (unmatched string) {
+	rec["checkpoint"], rec["checkpoint_bytes"] = nil, nil
+	if path := bpArmCheckpoint(cfg, engine, model); path != "" {
+		rec["checkpoint"] = path
+		if n, ok := bpPathBytes(path); ok {
+			rec["checkpoint_bytes"] = n
+		}
+	}
 	if bpIsGoinfer(engine) {
 		label := bpDecodePathQuant(decodePath)
 		if label == "" {
@@ -1247,8 +1302,8 @@ func runBenchPeer(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: repotool bench-peer [flags] <results.json>")
+	if fs.NArg() != 1 {
+		fmt.Fprintln(os.Stderr, "usage: repotool bench-peer [flags] <results.json> (flags go before the output path)")
 		return 2
 	}
 	outPath := fs.Arg(0)
@@ -1292,6 +1347,16 @@ func runBenchPeer(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	var backends []string
+	for _, item := range plan {
+		if !slices.Contains(backends, item.Backend) {
+			backends = append(backends, item.Backend)
+		}
+	}
+	if err := bpRequireIdentity(cfg, bpProvenance(cfg, clFindRepoRoot()), engines, backends); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	models, _ := bpPlanModels(os.Getenv("BENCH_MODELS"), cfg.Models)
 	selectedPaths := bpSelectedBenchPaths(models, bpPlanVision(os.Getenv("BENCH_VISION")), cfg.VisionModelPath, cfg.Models, cfg.GoinferMoePath)
 	if err := bpPreflight(cfg, selectedPaths, nil, nil, nil, nil, nil, os.Stdout); err != nil {
@@ -1300,6 +1365,9 @@ func runBenchPeer(args []string) int {
 	}
 
 	out, done := bpLoadResumeState(outPath, cfg)
+	if gaps := bpIdentityGaps(out[0], engines, backends); len(gaps) > 0 {
+		out[0]["identity_gaps"] = gaps
+	}
 
 	quads := bpEnvInt("BENCH_ABBA", 0)
 	plan = bpABBAPlan(plan, quads)

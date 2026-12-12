@@ -117,3 +117,29 @@ func TestBPMlxAndServeIdent(t *testing.T) {
 		t.Errorf("serve ident = %v", id)
 	}
 }
+
+// TestBPOllamaIdent identifies an Ollama install laid out as its Linux archive unpacks: bin/ollama, and the inference
+// libraries its runner loads under lib/ollama.
+func TestBPOllamaIdent(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"bin", "lib/ollama/cuda_v12"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(root, "bin", "ollama")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'ollama version is 0.40.22'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"libggml-base.so": "base", "cuda_v12/libggml-cuda.so": "cuda", "cuda_v12/libcublas.so.12": "vendor"} {
+		if err := os.WriteFile(filepath.Join(root, "lib", "ollama", name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := bpOllamaIdent(bin)
+	libs, _ := id["libs_sha256"].(map[string]any)
+	if id["version"] != "0.40.22" || id["sha256"] != bpFileSHA256(bin) || len(libs) != 2 ||
+		libs["libggml-base.so"] != bpFileSHA256(filepath.Join(root, "lib", "ollama", "libggml-base.so")) || libs[filepath.Join("cuda_v12", "libggml-cuda.so")] == nil {
+		t.Errorf("ollama ident = %v; want version 0.40.22, the binary's hash and the two ggml libraries by hash", id)
+	}
+}

@@ -154,6 +154,7 @@ type bpConfig struct {
 	OllamaOld           string
 	OllamaOldModels     string
 	LlamacppCMakeCache  string
+	AllowNoIdentity     bool
 	Ports               bpPorts
 	StopSettle          time.Duration
 	Probes              bpProbes
@@ -196,6 +197,7 @@ func (c *bpConfig) memSource(backend string) bpMemSource {
 // bpFlags are the settings both peer harnesses take as flags rather than from the environment.
 type bpFlags struct {
 	ollamaOld, ollamaOldModels, llamacppCMakeCache *string
+	allowNoIdentity                                *bool
 	mlxModels                                      bpKeyValues
 }
 
@@ -218,6 +220,7 @@ func bpRegisterFlags(fs *flag.FlagSet) *bpFlags {
 	f.ollamaOld = fs.String("ollama-old-bin", "", "a second Ollama binary, run as the engine ollama_old beside the one OLLAMA_BIN names")
 	f.ollamaOldModels = fs.String("ollama-old-models", "", "ollama_old's model store (default: OLLAMA_MODELS)")
 	f.llamacppCMakeCache = fs.String("llamacpp-cmake-cache", "", "the CMakeCache.txt of the llama.cpp build, for its recorded build flags (default: beside the binary or one directory up)")
+	f.allowNoIdentity = fs.Bool("allow-missing-identity", false, "run although an engine's version, build or binary hash could not be read (a smoke cell; never a timed run)")
 	fs.Var(f.mlxModels, "mlx-model", "model=path of an MLX checkpoint for the mlx engine; repeat for each model")
 	return f
 }
@@ -226,6 +229,7 @@ func (f *bpFlags) apply(cfg *bpConfig) {
 	cfg.OllamaOld = bpExpandHome(*f.ollamaOld)
 	cfg.OllamaOldModels = cmp.Or(bpExpandHome(*f.ollamaOldModels), cfg.OllamaModels)
 	cfg.LlamacppCMakeCache = bpExpandHome(*f.llamacppCMakeCache)
+	cfg.AllowNoIdentity = *f.allowNoIdentity
 	for k, v := range f.mlxModels {
 		cfg.MlxModels[k] = bpExpandHome(v)
 	}

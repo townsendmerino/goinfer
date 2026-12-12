@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -171,10 +172,12 @@ func bppArmNames(arms []bppArm) []string {
 }
 
 // bppOpts are one first-token session's settings: the backend, the timed requests a cell (N), the token budget of each
-// request (NGen) and whether each arm's prompt cache is checked first.
+// request (NGen), the num_gpu an Ollama request carries on a GPU cell (zero sends none) and whether each arm's prompt
+// cache is checked first.
 type bppOpts struct {
 	Backend       string
 	N, NGen       int
+	OllamaNumGPU  int
 	VerifyNoCache bool
 }
 
@@ -262,7 +265,7 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 	spec := bpCellSpec{
 		Engine: arm.Engine, Model: model, Backend: o.Backend, Config: "greedy", Depth: depth, NGen: o.NGen,
 		Ctx: bpCellCtx(cfg.DeepCtx, cfg.CtxPin), LogPrefix: "prefill-",
-		GoinferArgs: arm.GoinferArgs, RequireBackend: arm.Engine != "goinfer_exact",
+		GoinferArgs: arm.GoinferArgs, RequireBackend: arm.Engine != "goinfer_exact", OllamaNumGPU: o.OllamaNumGPU,
 	}
 	srv, startErr := bpStartCellServer(cfg, spec, func() string { return prompt })
 	if startErr != "" {
@@ -311,6 +314,7 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 	var ttfts []float64
 	var ptoks []*int
 	var lastErr error
+	mem.Measure()
 	for i := range o.N {
 		t, ok, p, err := send(i)
 		if err != nil {
@@ -348,8 +352,12 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 // them what the gates and the grader read. unmatched is the refusal when goinfer loaded a quant class the peers do not share.
 func bppArmRecord(cfg *bpConfig, arm bppArm, o bppOpts, engines []string, model string, pe bpPromptEntry, res bpStartCleanResult, swapVoids []string, elapsed time.Duration) (rec map[string]any, unmatched string) {
 	scfg := bpConfigs["greedy"]
+	sent := maps.Clone(bpSentFields(scfg, arm.Engine))
+	if (arm.Engine == "ollama" || arm.Engine == "ollama_old") && o.OllamaNumGPU != 0 && o.Backend != "cpu" {
+		sent["num_gpu"] = o.OllamaNumGPU
+	}
 	rec = map[string]any{
-		"sent": bpSentFields(scfg, arm.Engine), "ngen": o.NGen, "ctx": nil,
+		"sent": sent, "ngen": o.NGen, "ctx": nil,
 		"machine": res.Machine, "secs": math.Round(elapsed.Seconds()*10) / 10,
 	}
 	if arm.Engine != "mlx" {
@@ -459,6 +467,7 @@ func runBenchPeerPrefill(args []string) int {
 	nFlag := fs.Int("n", 6, "timed requests per cell, each a distinct prompt")
 	ngenFlag := fs.Int("ngen", 1, "token budget of each request, sent to every engine")
 	backendFlag := fs.String("backend", "cuda", "cuda|cpu|metal")
+	numGPUFlag := fs.Int("ollama-num-gpu", 99, "num_gpu sent to Ollama on a GPU cell (99 offloads every layer); 0 sends none and leaves the offload to Ollama")
 	enginesFlag := fs.String("engines", "", "comma-separated engines in run order: goinfer, goinfer_exact, ollama, ollama_old, llamacpp, mlx (default: goinfer,ollama; on metal goinfer_exact,goinfer,ollama)")
 	verifyNoCache := fs.Bool("verify-nocache", true, "run repeat-vs-fresh cache check")
 	cacheBar := fs.Float64("cache-bar", 0.80, "repeat/fresh threshold")
@@ -467,8 +476,8 @@ func runBenchPeerPrefill(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: repotool bench-peer-prefill [flags] <out.json>")
+	if fs.NArg() != 1 {
+		fmt.Fprintln(os.Stderr, "usage: repotool bench-peer-prefill [flags] <out.json> (flags go before the output path)")
 		return 2
 	}
 	outPath := fs.Arg(0)
@@ -499,7 +508,7 @@ func runBenchPeerPrefill(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
-	opts := bppOpts{Backend: *backendFlag, N: *nFlag, NGen: *ngenFlag, VerifyNoCache: *verifyNoCache}
+	opts := bppOpts{Backend: *backendFlag, N: *nFlag, NGen: *ngenFlag, OllamaNumGPU: *numGPUFlag, VerifyNoCache: *verifyNoCache}
 	var depths []int
 	for s := range strings.SplitSeq(*depthsFlag, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(s))
@@ -513,55 +522,55 @@ func runBenchPeerPrefill(args []string) int {
 	for s := range strings.SplitSeq(*modelsFlag, ",") {
 		models = append(models, strings.TrimSpace(s))
 	}
-	return bppRun(cfg, active, arms, opts, models, depths, outPath, *cacheBar, *requireScaling)
+	rc, err := bppRun(cfg, active, arms, opts, models, depths, outPath, *cacheBar, *requireScaling)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	return rc
 }
 
 // bppRun runs a first-token session: every model at every depth on every arm, each arm a freshly started server under
 // the cell validity rule, and writes the result file after each arm. It refuses before the first cell when a model or a
-// prompt is missing, when a checkpoint sits on an archive disk, or when the arms' quant classes differ.
-func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, models []string, depths []int, outPath string, cacheBar float64, requireScaling bool) int {
+// prompt is missing, when a checkpoint sits on an archive disk, when the arms' quant classes differ, or when an engine
+// cannot be identified. The error is the refusal, or what stopped the session; the int is the exit code.
+func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, models []string, depths []int, outPath string, cacheBar float64, requireScaling bool) (int, error) {
 	engines := bppArmNames(arms)
 	if slices.Contains(engines, "ollama_old") && cfg.OllamaOld == "" {
-		fmt.Fprintln(os.Stderr, "REFUSED: -engines names ollama_old, and no second Ollama binary is configured (-ollama-old-bin)")
-		return 1
+		return 1, errors.New("REFUSED: -engines names ollama_old, and no second Ollama binary is configured (-ollama-old-bin)")
 	}
 	if _, ok := cfg.Serve[o.Backend]; !ok {
-		fmt.Fprintf(os.Stderr, "-backend: %q is not cuda|cpu|metal|webgpu\n", o.Backend)
-		return 2
+		return 2, fmt.Errorf("-backend: %q is not cuda|cpu|metal|webgpu", o.Backend)
 	}
 	prompts, err := bpLoadPrompts(cfg.PromptsPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "load prompts %s: %v\n", cfg.PromptsPath, err)
-		return 1
+		return 1, fmt.Errorf("load prompts %s: %v", cfg.PromptsPath, err)
 	}
 	var plan []bpPlanItem
 	for _, mk := range models {
 		if _, ok := cfg.Models[mk]; !ok {
-			fmt.Fprintf(os.Stderr, "-models: unknown model %q\n", mk)
-			return 2
+			return 2, fmt.Errorf("-models: unknown model %q", mk)
 		}
 		for _, d := range depths {
 			plan = append(plan, bpPlanItem{Phase: "A", Model: mk, Depth: d})
 		}
 	}
 	if err := bpMissingPrompts(plan, prompts, cfg.PromptsPath); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return 1, err
 	}
 	for _, mk := range models {
 		why := bpQuantMismatch(mk, engines, "", cfg)
 		if why != "" && !cfg.AllowUnmatched {
-			fmt.Fprintf(os.Stderr, "REFUSED: the arms do not share a quant class: %s. Match goinfer's quant to the peer's (BENCH_QUANT_OVERRIDE), or set BENCH_UNMATCHED=1 to run and mark every cell unmatched.\n", why)
-			return 1
+			return 1, fmt.Errorf("REFUSED: the arms do not share a quant class: %s. Match goinfer's quant to the peer's (BENCH_QUANT_OVERRIDE), or set BENCH_UNMATCHED=1 to run and mark every cell unmatched", why)
 		}
 		fmt.Fprintf(os.Stdout, "# quant %s: %s\n", mk, cmp.Or(why, "the arms share a quant class (or goinfer's is chosen at load: checked per cell)"))
 	}
-	if err := bpPreflight(cfg, bpSelectedBenchPaths(models, false, "", cfg.Models, cfg.GoinferMoePath), nil, nil, nil, nil, nil, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-
 	hdr := bpProvenance(cfg, clFindRepoRoot())
+	if err := bpRequireIdentity(cfg, hdr, engines, []string{o.Backend}); err != nil {
+		return 1, err
+	}
+	if err := bpPreflight(cfg, bpSelectedBenchPaths(models, false, "", cfg.Models, cfg.GoinferMoePath), nil, nil, nil, nil, nil, os.Stdout); err != nil {
+		return 1, err
+	}
 	hdr["mode"] = "first-token"
 	hdr["backend"], hdr["engines"], hdr["n"], hdr["ngen"] = o.Backend, engines, o.N, o.NGen
 	payload := map[string]any{"header": hdr}
@@ -582,9 +591,8 @@ func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, model
 				return bppRunArm(cfg, active, arm, o, item.Model, item.Depth, pe)
 			})
 			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
 				_ = write()
-				return 1
+				return 1, err
 			}
 			rec, unmatched := bppArmRecord(cfg, arm, o, engines, item.Model, pe, res, swapVoids, time.Since(t0))
 			cell[arm.Engine] = rec
@@ -602,12 +610,10 @@ func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, model
 				"ttft_ms_all": rec["ttft_ms_all"], "token_gate": rec["token_gate"], "error": rec["error"]})
 			fmt.Fprintln(os.Stdout, string(line))
 			if err := write(); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				return 1
+				return 1, err
 			}
 			if unmatched != "" && !cfg.AllowUnmatched {
-				fmt.Fprintf(os.Stderr, "REFUSED after this arm: goinfer loaded a quant the peers do not share: %s. The arm is recorded with quant_matched false; match the quants, or set BENCH_UNMATCHED=1.\n", unmatched)
-				return 1
+				return 1, fmt.Errorf("REFUSED after this arm: goinfer loaded a quant the peers do not share: %s. The arm is recorded with quant_matched false; match the quants, or set BENCH_UNMATCHED=1", unmatched)
 			}
 		}
 	}
@@ -616,16 +622,14 @@ func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, model
 	if err != nil {
 		payload["refused"] = err.Error()
 		_ = write()
-		fmt.Fprintln(os.Stderr, err)
-		return 2
+		return 2, err
 	}
 	payload["scaling_check"], payload["marginal"] = scaling, marg
 	if err := write(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return 1, err
 	}
 	fmt.Fprintf(os.Stdout, "\nwrote %s\n", outPath)
-	return 0
+	return 0, nil
 }
 
 func bppComputeScalingAndMarginal(engines, modelList []string, results []map[string]any, requireScaling bool) (map[string]any, map[string]any, error) {
