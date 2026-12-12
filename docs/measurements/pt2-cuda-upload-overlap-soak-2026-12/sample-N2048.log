@@ -1,0 +1,23 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6915 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.18 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 263 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    prefill_decomp_test.go:144: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=512 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36389.5MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:156: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[runhash] recorded 160 runs of the waited cell
+[stress] N=2048 cell 1 of 5: same; 8.206 s; start load 2.94 avail 40.9 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 8960 slots compared; elapsed 8 s
+[stress] N=2048 cell 2 of 5: same; 8.206 s; start load 3.10 avail 40.9 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 17920 slots compared; elapsed 16 s
+[stress] N=2048 cell 3 of 5: same; 8.203 s; start load 3.02 avail 40.9 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 26880 slots compared; elapsed 25 s
+[stress] N=2048 cell 4 of 5: same; 8.209 s; start load 2.71 avail 40.9 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 35840 slots compared; elapsed 33 s
+[stress] N=2048 cell 5 of 5: same; 8.199 s; start load 2.81 avail 40.9 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 44800 slots compared; elapsed 41 s
+    prefill_decomp_test.go:351: stress off="" slots=56 N=2048: 0 of 5 cells differ from the waited-upload logits (19a448a385cf36a5); 0 slot mismatches over 44800 slots compared (44240 misses skipped, evicted later in their run); mean cell 8.204 s
+--- PASS: TestPrefillDecomp (81.06s)
+PASS
+ledger: 5 device(s) released in this run
+rc=0

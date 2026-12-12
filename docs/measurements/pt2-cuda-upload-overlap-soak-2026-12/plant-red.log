@@ -1,0 +1,58 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6915 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.18 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 263 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    prefill_decomp_test.go:144: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=512 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36398.0MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:156: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[runhash] recorded 160 runs of the waited cell
+[plant] miss 1999: layer 14 slot 47 holds expert 187's gate/up bytes in place of expert 186's
+[stress] VERIFY layer 14 slot 47 expert 186: stack 0: W differs at element 0
+[stress] VERIFY layer 14 slot 47 expert 186: stack 0: scales differ at element 0
+[runhash] cell 1 run 14 layer 14 M=512: 4 rows differ (first [181 242 460 467]); run: 151 admits, 51 hits, 95 copies that waited for a reader, widest expert 439 pairs
+[runhash]   expert 186 is in 4 of the 4 differing rows and has 4 pairs: admit 95 of 151, slot 47, hit=false, waited=true; the slot's user before: expert 188 at admit 39 (hit=true, 2 pairs); after: none
+[runhash]   expert 49 is in 4 of the 4 differing rows and has 439 pairs: admit 150 of 151, slot 13, hit=false, waited=true; the slot's user before: expert 167 at admit 94 (hit=false, 4 pairs); after: none
+[runhash]   expert 66 is in 3 of the 4 differing rows and has 316 pairs: admit 147 of 151, slot 16, hit=false, waited=true; the slot's user before: expert 237 at admit 91 (hit=false, 3 pairs); after: none
+[runhash]   expert 242 is in 3 of the 4 differing rows and has 203 pairs: admit 144 of 151, slot 23, hit=false, waited=true; the slot's user before: expert 199 at admit 88 (hit=false, 3 pairs); after: none
+[plant] miss 3999: layer 33 slot 27 holds expert 139's gate/up bytes in place of expert 138's
+[stress] VERIFY layer 33 slot 27 expert 138: stack 0: W differs at element 0
+[stress] VERIFY layer 33 slot 27 expert 138: stack 0: scales differ at element 0
+[plant] miss 5999: layer 8 slot 43 holds expert 113's gate/up bytes in place of expert 112's
+[stress] VERIFY layer 8 slot 43 expert 112: stack 0: W differs at element 0
+[stress] VERIFY layer 8 slot 43 expert 112: stack 0: scales differ at element 0
+[plant] miss 7999: layer 29 slot 40 holds expert 54's gate/up bytes in place of expert 53's
+[plant] miss 9999: layer 6 slot 20 holds expert 182's gate/up bytes in place of expert 181's
+[plant] miss 11999: layer 24 slot 27 holds expert 135's gate/up bytes in place of expert 134's
+[stress] VERIFY layer 24 slot 27 expert 134: stack 0: W differs at element 0
+[stress] VERIFY layer 24 slot 27 expert 134: stack 0: scales differ at element 0
+[plant] miss 13999: layer 3 slot 3 holds expert 124's gate/up bytes in place of expert 123's
+[plant] miss 15999: layer 21 slot 34 holds expert 254's gate/up bytes in place of expert 253's
+[stress] cell 1 DIFFERS: 3d0902fd67ad0033, want 19a448a385cf36a5
+[stress] cell 1: logits kept at /home/francis/goinfer-bench/pt2-soak/plant/keep/differing-N2048-cell1-3d0902fd67ad0033.logits.f32
+[stress] N=2048 cell 1 of 5: DIFFERS; 8.109 s; start load 2.73 avail 40.9 GB; so far 1 differ, 8 slot mismatches (8 in this cell), 8960 slots compared; elapsed 8 s
+[plant] miss 17999: layer 0 slot 40 holds expert 164's gate/up bytes in place of expert 163's
+[stress] VERIFY layer 0 slot 40 expert 163: stack 0: W differs at element 0
+[stress] VERIFY layer 0 slot 40 expert 163: stack 0: scales differ at element 0
+[runhash] cell 2 run 0 layer 0 M=512: 121 rows differ (first [2 7 12 14 25 33 40 41 57 61 71 77]); run: 230 admits, 56 hits, 174 copies that waited for a reader, widest expert 147 pairs
+[runhash]   expert 163 is in 121 of the 121 differing rows and has 121 pairs: admit 227 of 230, slot 40, hit=false, waited=true; the slot's user before: expert 22 at admit 171 (hit=false, 12 pairs); after: none
+[runhash]   expert 160 is in 52 of the 121 differing rows and has 147 pairs: admit 229 of 230, slot 47, hit=false, waited=true; the slot's user before: expert 34 at admit 173 (hit=false, 15 pairs); after: none
+[runhash]   expert 83 is in 48 of the 121 differing rows and has 83 pairs: admit 222 of 230, slot 17, hit=false, waited=true; the slot's user before: expert 196 at admit 166 (hit=false, 10 pairs); after: none
+[runhash]   expert 237 is in 46 of the 121 differing rows and has 117 pairs: admit 225 of 230, slot 46, hit=false, waited=true; the slot's user before: expert 102 at admit 169 (hit=false, 11 pairs); after: none
+[plant] miss 19999: layer 16 slot 40 holds expert 223's gate/up bytes in place of expert 222's
+[stress] cell 2 DIFFERS: 0b58a93e62f290e1, want 19a448a385cf36a5
+[stress] cell 2: logits kept at /home/francis/goinfer-bench/pt2-soak/plant/keep/differing-N2048-cell2-0b58a93e62f290e1.logits.f32
+[stress] N=2048 cell 2 of 5: DIFFERS; 8.108 s; start load 2.59 avail 40.9 GB; so far 2 differ, 10 slot mismatches (2 in this cell), 17920 slots compared; elapsed 16 s
+[stress] N=2048 cell 3 of 5: same; 8.230 s; start load 2.72 avail 40.9 GB; so far 2 differ, 10 slot mismatches (0 in this cell), 26880 slots compared; elapsed 24 s
+[stress] N=2048 cell 4 of 5: same; 8.233 s; start load 2.62 avail 40.9 GB; so far 2 differ, 10 slot mismatches (0 in this cell), 35840 slots compared; elapsed 33 s
+[stress] N=2048 cell 5 of 5: same; 8.215 s; start load 2.57 avail 40.9 GB; so far 2 differ, 10 slot mismatches (0 in this cell), 44800 slots compared; elapsed 41 s
+    prefill_decomp_test.go:351: stress off="" slots=56 N=2048: 2 of 5 cells differ from the waited-upload logits (19a448a385cf36a5); 10 slot mismatches over 44800 slots compared (44249 misses skipped, evicted later in their run); mean cell 8.179 s
+    prefill_decomp_test.go:354: stress: 2 differing cells and 10 slot mismatches
+--- FAIL: TestPrefillDecomp (81.08s)
+FAIL
+ledger: 5 device(s) released in this run
+rc=1
