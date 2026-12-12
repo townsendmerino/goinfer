@@ -2,9 +2,11 @@ package decoder
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/ggufconfig"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/paging"
@@ -13,9 +15,13 @@ import (
 
 // SidecarPreflight is what the load of a .gguf through a sidecar .giw that is not built yet decides before it writes the
 // file: the checks the .giw load makes once the bundle is mapped, asked of the source's header (PreflightSidecarLoad). The
-// load still makes them on the bundle; these only move a refusal ahead of the write. The zero value, for a source whose
-// header does not read or that is not a .gguf, refuses nothing: every unknown proceeds.
+// load still makes them on the bundle, against the memory available then; these only move a refusal ahead of the write.
 type SidecarPreflight struct {
+	// HeaderErr is why nothing was priced: src is not a .gguf, or its header does not open, parse, validate or resolve, or
+	// names a tensor the reader cannot take whole from the file (a file cut short). Every other field is then zero. A
+	// load goes on to its build, which reports the file (every unknown proceeds); a caller that only reports, as fit
+	// does, must not read the zero Fit as an answer.
+	HeaderErr error
 	// SidecarBytes is the projected size of the sidecar, the file the load writes and then maps its weights from; 0 when
 	// the header does not price.
 	SidecarBytes int64
@@ -39,24 +45,37 @@ func PreflightSidecarLoad(src string, opts Options) SidecarPreflight {
 
 // preflightSidecarAt is PreflightSidecarLoad with the available-memory reading passed in (read is called once).
 func preflightSidecarAt(src string, opts Options, read func() int64) SidecarPreflight {
-	var p SidecarPreflight
+	unpriced := func(err error) SidecarPreflight { return SidecarPreflight{HeaderErr: err} }
 	if !strings.HasSuffix(src, ".gguf") {
-		return p
+		return unpriced(fmt.Errorf("decoder: %s is not a .gguf", filepath.Base(src)))
 	}
 	opts = opts.withAutoBackend()
 	g, err := OpenGGUFMmap(src)
 	if err != nil {
-		return p
+		return unpriced(err)
 	}
 	defer g.Close()
+	for _, name := range g.Names() { // resolves each tensor's extent in the file; reads no tensor data
+		if _, _, err := g.RowDequantizer(name); err != nil {
+			return unpriced(fmt.Errorf("decoder: %s: %w", filepath.Base(src), err))
+		}
+	}
+	// The transcode's own order: the config, its dimension bounds, then the architecture.
 	cfg, err := ggufConfig(g)
 	if err != nil {
-		return p
+		return unpriced(err)
+	}
+	if err := ggufconfig.ValidateDims(cfg); err != nil {
+		return unpriced(err)
 	}
 	arch, _, err := resolveArchitecture(cfg)
-	if err != nil || arch == nil {
-		return p
+	if err != nil {
+		return unpriced(err)
 	}
+	if arch == nil {
+		return unpriced(fmt.Errorf("decoder: %s resolves to no architecture", filepath.Base(src)))
+	}
+	var p SidecarPreflight
 	p.SidecarBytes, _ = sidecar.ProjectedGGUFSidecarBytes(g, opts.Quant)
 	avail := read()
 	d := decideGIWFitAt(cfg, opts, func() int64 { return avail })
@@ -67,8 +86,11 @@ func preflightSidecarAt(src string, opts Options, read func() int64) SidecarPref
 	}
 	onCPU := decodesOnCPUBeforeLoad(cfg, opts)
 	if arch.MoE != nil && mem.QuantPages(opts.Quant) && (opts.StreamWeights || onCPU) {
-		e := paging.GGUFExpertBounds(g, cfg.NumLayers, arch.MoE.NumExperts)
+		e := paging.GGUFExpertBounds(g, arch.NumLayers, arch.MoE.NumExperts, opts.Quant)
 		budget := paging.PagerBudget(mem.WeightCacheBudget(opts.WeightCacheBytes, mem.HostMachine(avail)), e.Total, e.MaxExpert)
+		if opts.StreamWeights { // a pager's pool never holds fewer than the experts one token routes to
+			budget = max(budget, int64(arch.MoE.TopK)*e.MaxExpert)
+		}
 		if rate, ok := mem.PredictMoEWorkingSet(e.Total, e.Experts, e.Layers, arch.MoE.TopK, e.Dense, budget); ok {
 			p.MoETokPerSec = rate
 			if p.Refusal = moeWorkingSetRefusal(filepath.Base(src), rate, opts); p.Refusal != nil {
@@ -100,8 +122,8 @@ func giwFitAnswer(cfg *Config, opts Options, d giwFit, avail int64) FitAnswer {
 type SidecarRefusal = sidecar.Refusal
 
 // EnsureSidecarForLoad is EnsureCachedGIW for the load of src under opts, whose sidecar is built for backend. Where the
-// sidecar has to be built, the load's own checks run first on the source's header (PreflightSidecarLoad): a load that will
-// be refused is refused before the file is written (a *SidecarRefusal), and one whose mapped weights exceed available
+// sidecar has to be built, the load's own checks run first on the source's header (PreflightSidecarLoad): a load they
+// refuse is refused before the file is written (a *SidecarRefusal), and one whose mapped weights exceed available
 // memory says so before the build's first line. onBuild, when non-nil, is then called once, before the build starts: where
 // a caller arms what watches it. A safetensors directory is not checked: its failed build falls back to the direct load,
 // so a refusal there would change which load runs.

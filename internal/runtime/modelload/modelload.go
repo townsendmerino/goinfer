@@ -222,7 +222,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		declineErr := err
 		opts.StreamWeights = true
 		if loadPath, err = ensureGIW(); err != nil {
-			return nil, fmt.Errorf("load model (%s): %w (auto weight-streaming retry also failed: %v)", src, declineErr, err)
+			return nil, fmt.Errorf("load model (%s): %w (auto weight-streaming retry also failed: %w)", src, declineErr, err)
 		}
 		if tk, err = Tokenizer(loadPath); err != nil {
 			return nil, fmt.Errorf("load tokenizer (%s): %w", loadPath, err)

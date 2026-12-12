@@ -6,17 +6,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/fit"
+	"github.com/townsendmerino/goinfer/internal/guard/swapguard"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
+	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 	"github.com/townsendmerino/goinfer/internal/testassets"
 )
 
@@ -226,14 +232,28 @@ func TestLoad_giwGuardRefusesBeforeTheSidecarIsWritten(t *testing.T) {
 }
 
 // The swap tripwire is armed for the sidecar build before the build's first line and before any sidecar file exists; a
-// trip cancels the build, the load returns the guard's abort without loading, and nothing is left on disk. A second load,
-// which finds the sidecar built, arms no build watch.
+// trip after the build's first write cancels the build, the load returns the guard's abort without loading, and the
+// temporary file that write made is removed. A second load builds the sidecar under a watch armed before the transcode
+// line.
 func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 	src, rec := moeSource(t)
 	opts := decoder.Options{Backend: "cpu", Quant: "int4"}
 	var armedAt []int // the count of messages logged when the watch was armed
-	var filesAtArm []string
+	var filesAtArm, filesAtTrip []string
 	stopped := 0
+	var tripNow func() // the armed watch's cancel, when the watch is one that trips
+	// The build's first write goes through, then the watch trips: every later write meets a cancelled build.
+	ctx := sidecar.WithTestHooks(context.Background(), sidecar.TestHooks{WrapSink: func(w io.Writer) io.Writer {
+		return sinkFunc(func(p []byte) (int, error) {
+			n, err := w.Write(p)
+			if trip := tripNow; trip != nil {
+				tripNow = nil
+				filesAtTrip = giwFiles(filepath.Dir(src))
+				trip()
+			}
+			return n, err
+		})
+	}})
 	watch := func(trip bool) func(string, func()) (func(error) error, func()) {
 		return func(path string, cancel func()) (func(error) error, func()) {
 			if path != src {
@@ -244,7 +264,7 @@ func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 			rec.mu.Unlock()
 			filesAtArm = giwFiles(filepath.Dir(src))
 			if trip {
-				cancel()
+				tripNow = cancel
 			}
 			wrap := func(err error) error {
 				if err != nil && trip {
@@ -263,7 +283,7 @@ func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 		loads++
 		return origLoad(path, o, advice)
 	}
-	_, err := Load(context.Background(), Request{Spec: src, Opts: opts, startBuildGuard: watch(true)})
+	_, err := Load(ctx, Request{Spec: src, Opts: opts, startBuildGuard: watch(true)})
 	if !errors.Is(err, decoder.ErrLoadAborted) || !strings.Contains(fmt.Sprint(err), "TRIPPED-BUILD") {
 		t.Fatalf("a tripped build watch returned %v, want the guard's abort; log:\n%s", err, rec)
 	}
@@ -276,13 +296,16 @@ func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 	if len(filesAtArm) > 0 {
 		t.Errorf("sidecar files %v existed when the build watch was armed", filesAtArm)
 	}
+	if !slices.ContainsFunc(filesAtTrip, func(name string) bool { return strings.HasSuffix(name, ".tmp.giw") }) {
+		t.Errorf("at the trip the directory held %v: want the build's temporary sidecar, or the removal below shows nothing", filesAtTrip)
+	}
 	if left := giwFiles(filepath.Dir(src)); len(left) > 0 {
 		t.Errorf("the aborted build left %v beside the source", left)
 	}
 
 	armedAt, stopped = nil, 0
 	rec.reset()
-	res, err := Load(context.Background(), Request{Spec: src, Opts: opts, startBuildGuard: watch(false)})
+	res, err := Load(ctx, Request{Spec: src, Opts: opts, startBuildGuard: watch(false)})
 	if err != nil {
 		t.Fatalf("load: %v\nlog:\n%s", err, rec)
 	}
@@ -304,5 +327,112 @@ func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 	res.Model.Close()
 	if len(armedAt) != 0 {
 		t.Errorf("a load that found its sidecar built armed the build watch %d times", len(armedAt))
+	}
+}
+
+// sinkFunc is an io.Writer over a function.
+type sinkFunc func([]byte) (int, error)
+
+func (f sinkFunc) Write(p []byte) (int, error) { return f(p) }
+
+// The build watch the load arms in production (swapguard.ArmBuild, here over a reader that reports swap growth once the
+// build has written its first bytes) trips while the sidecar is half written: the temporary file that existed at the trip
+// is removed, the load returns the guard's abort about the build, and nothing is loaded. It waits on the watch's own
+// sampling period, a few seconds.
+func TestLoad_swapGuardTripDuringTheBuildRemovesThePartialSidecar(t *testing.T) {
+	src, rec := moeSource(t)
+	t.Setenv("GOINFER_SWAP_GUARD", "500")
+	var wrote atomic.Bool
+	tripped := make(chan struct{})
+	var atTrip []string
+	read := func() (int64, bool) {
+		if wrote.Load() {
+			return 2 << 30, true
+		}
+		return 1 << 30, true
+	}
+	guard := func(path string, cancel func()) (func(error) error, func()) {
+		return swapguard.ArmBuild(path, func() {
+			atTrip = giwFiles(filepath.Dir(src))
+			cancel()
+			close(tripped)
+		}, read)
+	}
+	// The build's first write goes through, then waits for the trip: every later write meets a cancelled build.
+	ctx := sidecar.WithTestHooks(context.Background(), sidecar.TestHooks{WrapSink: func(w io.Writer) io.Writer {
+		return sinkFunc(func(p []byte) (int, error) {
+			n, err := w.Write(p)
+			if wrote.CompareAndSwap(false, true) {
+				select {
+				case <-tripped:
+				case <-time.After(30 * time.Second):
+					t.Error("the build watch did not trip within 30 s of the build's first write")
+				}
+			}
+			return n, err
+		})
+	}})
+	origLoad := firstLoad
+	t.Cleanup(func() { firstLoad = origLoad })
+	loads := 0
+	firstLoad = func(path string, o decoder.Options, advice string) (*decoder.Model, error) {
+		loads++
+		return origLoad(path, o, advice)
+	}
+
+	res, err := Load(ctx, Request{Spec: src, Opts: decoder.Options{Backend: "cpu", Quant: "int4"}, startBuildGuard: guard})
+	if err == nil {
+		res.Model.Close()
+		t.Fatalf("a build whose watch tripped loaded; log:\n%s", rec)
+	}
+	if !errors.Is(err, decoder.ErrLoadAborted) {
+		t.Errorf("the load returned %v, want an error satisfying errors.Is(decoder.ErrLoadAborted)", err)
+	}
+	for _, want := range []string{"sidecar build aborted", "swap grew 1.07 GB over baseline", "moe.gguf", "the partial file was removed"} {
+		if !strings.Contains(fmt.Sprint(err), want) {
+			t.Errorf("the abort %q does not state %q", err, want)
+		}
+	}
+	if !slices.ContainsFunc(atTrip, func(name string) bool { return strings.HasSuffix(name, ".tmp.giw") }) {
+		t.Errorf("at the trip the directory held %v: want the build's temporary sidecar, or the removal below shows nothing", atTrip)
+	}
+	if left := giwFiles(filepath.Dir(src)); len(left) > 0 {
+		t.Errorf("the aborted build left %v beside the source", left)
+	}
+	if loads != 0 {
+		t.Errorf("the model was loaded %d times after its sidecar build was aborted", loads)
+	}
+}
+
+// A sidecar build stopped by the swap guard inside the automatic streaming retry is still the guard's abort to a caller
+// that asks errors.Is(err, decoder.ErrLoadAborted), beside the fit decline that started the retry.
+func TestLoad_streamingRetryKeepsTheBuildAbort(t *testing.T) {
+	src, _ := moeSource(t)
+	origLoad := firstLoad
+	t.Cleanup(func() { firstLoad = origLoad })
+	firstLoad = func(string, decoder.Options, string) (*decoder.Model, error) {
+		return nil, fit.NewDeclineError("does not fit resident RAM", true)
+	}
+	guard := func(_ string, cancel func()) (func(error) error, func()) {
+		cancel()
+		return func(err error) error {
+			if err != nil {
+				return fmt.Errorf("TRIPPED-BUILD: %w", decoder.ErrLoadAborted)
+			}
+			return nil
+		}, func() {}
+	}
+	_, err := Load(context.Background(), Request{Spec: src, Opts: decoder.Options{Backend: "cpu", Quant: "int4"}, DirectLoad: true, startBuildGuard: guard})
+	if err == nil {
+		t.Fatal("the load succeeded")
+	}
+	if !errors.Is(err, decoder.ErrLoadAborted) {
+		t.Errorf("the retry's aborted build is lost to errors.Is(decoder.ErrLoadAborted): %v", err)
+	}
+	if _, ok := errors.AsType[*fit.FitDeclineError](err); !ok {
+		t.Errorf("the fit decline that started the retry is lost: %v", err)
+	}
+	if left := giwFiles(filepath.Dir(src)); len(left) > 0 {
+		t.Errorf("the aborted retry left %v beside the source", left)
 	}
 }
