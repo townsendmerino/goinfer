@@ -62,8 +62,9 @@ section named.
   (`probe-sources.log`). So its "0 slot mismatches" was not a check of slot contents on this model. The reading was not
   confirmed by re-running that build ("The slot verifier, and what the earlier one checked").
 - **C5, "declared those two results a fluke and chose to ship the overlap".** The decision to ship is not changed by
-  this correction. The description of the two results as a fluke rests on C1, C3 and C4, the reasons this paragraph
-  gives before it. The sentence is left as written for the maintainer.
+  this correction. Of the reasons this paragraph gives before it for describing the two results as a fluke, three are
+  the claims corrected in C1, C3 and C4; the fourth, the code read, PT2 does not contradict. The sentence is left as
+  written for the maintainer.
 - **C6, "It reproduced nothing".** True as a reading of this record's 22 gate cells and four served responses, and not
   evidence that the gate cannot give a differing cell. The same gate (`TestPrefillDecomp -decomp.pairs=dma`) on the
   v0.27.0 test binary stopped at a differing cell in 2 of 32 processes on the night of 2026-12-11, and in 1 of 18 with
