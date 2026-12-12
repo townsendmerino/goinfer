@@ -2,6 +2,31 @@
 
 <!-- citations-at: 73ee06640760d033864e6b8148606350fd1c2c35 -->
 
+> **Correction, 2026-12-12: the two wrong results of 2026-12-09 are not shown to come from the upload overlap, and what
+> this record offered as evidence that they did not come back does not hold.** A night soak and a day control on the
+> unpatched v0.27.0 binaries, on the same model and card and in the same 1,024-row regime
+> (`docs/measurements/pt2-cuda-upload-overlap-soak-2026-12/README.md`, called PT2 below, with its section names in
+> quotes), found:
+> - **Wrong results of the same kind recur, and the overlap is not needed for one.** 3 of 966 gate cells (a cold
+>   2,048-token prefill each) had different logits, about 1 in 320. All three took the waited upload, and one was in a
+>   process where the overlap was never on ("Control result, 2026-12-12"). One served cell of 27 had a wrong cold
+>   16,375-token prefill; that cell had the overlap on ("Result, night of 2026-12-11").
+> - **The cause is not known.** The defect is not shown to be in the overlap, and switching the overlap off is not shown
+>   to remove it. The overlap is not cleared either: 0 differing cells of 308 with the overlap on, against 3 of 658
+>   waited cells, is what chance gives about one time in three if the rate is the same in both ("What the four wrong
+>   results have in common, and what they rule out").
+> - **490 identical cells are weak evidence.** At about 1 in 320, 490 cells are all identical about one time in five
+>   (the same section).
+> - **The slot verifier of the 2026-12-09 soak compared no slot on this model,** by a read of its code that was not
+>   confirmed by re-running that build ("The slot verifier, and what the earlier one checked"). Its comparison of
+>   logits stands.
+>
+> PT2 soaked one model on one card at one pass width, and it is still being added to: a second control was registered
+> in it on 2026-12-12 and has no result as of this correction. The claims corrected are marked C1 to C6 where they
+> stand below, with their wording left in place. This record's speed figures, its readings as taken and the decision of
+> 2026-12-10 to ship are not changed here; what the stated reasons for that decision rested on is marked (C5), and its
+> wording is left to the maintainer.
+
 **Status: graded on 2026-12-10. The conditions of the bit-identical speed rule hold, so the change ships under it, on by
 default.** The rule is the repository's standing one (`CLAUDE.md`, "Measurement discipline").
 
@@ -10,12 +35,43 @@ default.** The rule is the repository's standing one (`CLAUDE.md`, "Measurement 
 cold 16,384-token one from 56.1 s to 46.5 s. Served, the first request of the PF0 set (cold 16,375 tokens) goes from
 62.3 s to 48.5 s; llama.cpp reads 45.4 s.
 
-**The two wrong results of 2026-12-09 were not reproduced and are not explained.** An earlier build of this change gave
+**The two wrong results of 2026-12-09 were not reproduced and are not explained.** *(C1)* An earlier build of this change gave
 one gate cell with different logits and one served response with a different text, both between 14:40 and 15:05 PST on
-2026-12-09. 490 cells since then, on the same build and later ones, were all identical, including a soak with a slot
-verifier. A code read found the event protocol sound. On 2026-12-10 the maintainer declared those two results a fluke and
-chose to ship the overlap. This record's gate is the same bit-identical rule as before. It reproduced nothing: every cell
-had the same logits and every served response the same text.
+2026-12-09. *(C2)* 490 cells since then, on the same build and later ones, were all identical, *(C3)* including a soak with a slot
+verifier. *(C4)* A code read found the event protocol sound. On 2026-12-10 the maintainer declared those two results a fluke and
+chose to ship the overlap. *(C5)* This record's gate is the same bit-identical rule as before. It reproduced nothing: every cell
+had the same logits and every served response the same text. *(C6)*
+
+**Corrections to the paragraph above, 2026-12-12.** The marks C1 to C6 were added to it and no other word of it was
+changed. Each correction is from PT2 (`docs/measurements/pt2-cuda-upload-overlap-soak-2026-12/README.md`), in the
+section named.
+
+- **C1, "were not reproduced".** True of the cells run by 2026-12-10, and not true since. On the unpatched v0.27.0
+  binaries, 3 of 966 gate cells had different logits and one served cell of 27 had a wrong cold prefill ("Result, night
+  of 2026-12-11", "Control result, 2026-12-12"). "Are not explained" stands: the cause is not known.
+- **C2, "an earlier build of this change gave".** The build that gave the two results carried this change. That this
+  change produced them is not shown. A cold prefill differed in a process where the overlap was never on, so the
+  overlap is not needed for a wrong result ("Control result, 2026-12-12"), and which change the defect came with is not
+  known ("What the four wrong results have in common, and what they rule out"). The overlap is not cleared: whether
+  it makes a wrong result more or less likely is open (the same section).
+- **C3, "490 cells since then ... were all identical".** The count stands: they are 490 cells with identical logits.
+  They do not show that the results would not come back. At the rate PT2 measured, about 1 in 320 gate cells, 490 cells
+  are all identical about one time in five ("What the four wrong results have in common, and what they rule out").
+- **C4, "including a soak with a slot verifier".** By a read of its code, that soak's verifier skipped every expert
+  stack whose source is not a `.giw` mapping, and the 35B's 80 expert stacks are pinned host copies
+  (`probe-sources.log`). So its "0 slot mismatches" was not a check of slot contents on this model. The reading was not
+  confirmed by re-running that build ("The slot verifier, and what the earlier one checked").
+- **C5, "declared those two results a fluke and chose to ship the overlap".** The decision to ship is not changed by
+  this correction. The description of the two results as a fluke rests on C1, C3 and C4, the reasons this paragraph
+  gives before it. The sentence is left as written for the maintainer.
+- **C6, "It reproduced nothing".** True as a reading of this record's 22 gate cells and four served responses, and not
+  evidence that the gate cannot give a differing cell. The same gate (`TestPrefillDecomp -decomp.pairs=dma`) on the
+  v0.27.0 test binary stopped at a differing cell in 2 of 32 processes on the night of 2026-12-11, and in 1 of 18 with
+  the overlap never on ("Result, night of 2026-12-11", "Control result, 2026-12-12"). For the served cell, PT2 found
+  that the text hash of a one-token response is a weak detector, and three of the four requests return one token; the
+  server's expert-cache counts are the stronger one. This record's served cell passes that check too: its counts in
+  `served-o1.txt` equal the reference counts of PT2's `night-2026-12-11/jobB-served-expert-counts.txt` in all four
+  requests.
 
 ## What changed
 
@@ -42,6 +98,11 @@ stream reads pageable memory. On the 35B every expert stack is a pinned host cop
 | memory not higher | peak device bytes live in a pass: 369.20 MiB in both arms (`pairs-dma.log`). The per-slot events are 112 events for 56 slots. The pinned staging buffer exists only on a load with pageable expert sources: 6,912 bytes on the `qwen3moe-tiny` fixture loaded unpinned, none on the 35B |
 | faster on at least 9 of 10 timed pairs | 10 of 10; ratios 1.249 to 1.254, median 1.251 (`pairs-dma.log`) |
 | replaces code | the overlap is the path whenever the overlap resources exist. The waited upload remains for a load without them (CUDA graphs, `GOINFER_MOE_DMA_OVERLAP=0`) and as the test seam's off arm |
+
+**Correction, 2026-12-12, to the "same bits" row.** Its readings stand as taken. Its 22 cells and four served responses
+are a sample of a prefill that, on the v0.27.0 binaries, gave different logits in about 1 gate cell in 320, once in a
+process where the overlap was never on (C6 above). So the row does not show that a cold prefill of the 35B always
+returns the same bits.
 
 Pairs: ten interleaved pairs in one process, `TestPrefillDecomp -decomp.pairs=dma` at cold 2,048, order off on / on off
 alternating. The timed number is the unprofiled wall. Each cell started at a 1-minute load average between 2.1 and 2.5,
