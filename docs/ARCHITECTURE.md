@@ -417,9 +417,13 @@ references. `modelload.Load` runs these steps:
    forcing a direct load. `--stream-weights` always needs the `.giw`. Where the sidecar has to be
    built, the checks the `.giw` load makes run first on the `.gguf`'s header
    (`decoder.PreflightSidecarLoad`: KV and scratch against available memory, and a CPU MoE's
-   working-set floor), so a load that will be refused is refused before the file is written; a CPU
-   load whose mapped weights are larger than available memory says so and goes on. The build then
-   runs under the swap guard (`swapguard.StartBuild`), and a trip cancels it.
+   working-set floor), so a load those checks refuse is refused before the file is written; a CPU
+   load whose mapped weights are larger than available memory says so and goes on. The header's
+   working-set rate is an upper bound of the one the load computes on the file, so a MoE close
+   under the floor can still be refused after the write, as can a GPU load that falls back to the
+   CPU, a safetensors directory (not checked first), and a load whose available memory falls
+   during the build. The build then runs under the swap guard (`swapguard.StartBuild`), and a trip
+   cancels it.
 3. It loads the tokenizer, from the `.giw`'s metadata half, the GGUF itself, or `tokenizer.json`.
 4. It calls `decoder.Load`. A direct `.gguf` build and a `.giw` load run under the swap guard
    (`internal/guard/swapguard`); a streamed load and a safetensors directory loaded directly do not. If swap
@@ -1278,7 +1282,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/runtime/loraload` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/cpuengine`, `internal/runtime/wbuild` |  |
 | `internal/runtime/mamba2` | `internal/runtime/hybridattn` |  |
 | `internal/runtime/memprice` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/kvmgr`, `internal/runtime/mem`, `internal/runtime/program`, `internal/runtime/rope` |  |
-| `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `pull`, `tokenizer` | `internal/testassets`, `internal/testpath` |
+| `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `pull`, `tokenizer` | `internal/runtime/sidecar`, `internal/testassets`, `internal/testpath` |
 | `internal/runtime/paging` | `decoder/arch`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/prequant` | `decoder` |  |
 | `internal/runtime/qwen4` | `decoder/arch`, `internal/runtime/archparts` |  |

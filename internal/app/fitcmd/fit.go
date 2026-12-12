@@ -261,8 +261,8 @@ type fitSource struct {
 // backend's. On Metal it is modelload.Plan's route, a .gguf's or a safetensors directory's: a current sidecar is opened, and a source
 // whose sidecar the load would build first stands in for it (sidecarFor), priced as that bundle holds it. Elsewhere a fresh .gguf
 // sidecar is opened, a cpu-target one on "cpu" (it can be row4-only, which only that backend reads), a canonical GPU one with no
-// backend. Without one it is path: on "cpu", standing in for the sidecar the load builds first (sidecarFor) unless directLoad
-// (-direct-load) asks for the direct build; elsewhere opened directly.
+// backend. Without one it is path: on "cpu", standing in for the sidecar the load builds first (sidecarFor); elsewhere
+// opened directly. directLoad (-direct-load) is the cpu line of the direct build: path, opened directly, sidecar or none.
 func sourceFor(path, quant, explicitQuant, backend string, directLoad bool) (fitSource, error) {
 	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: decoder.Options{Quant: quant, Backend: backend}, ExplicitQuant: explicitQuant,
 		DirectLoad: directLoad && backend == "cpu"})
@@ -282,6 +282,9 @@ func sourceFor(path, quant, explicitQuant, backend string, directLoad bool) (fit
 	if !strings.HasSuffix(path, ".gguf") {
 		return s, nil
 	}
+	if backend == "cpu" && directLoad {
+		return s, nil // the load -direct-load makes builds from path, whatever sidecar exists
+	}
 	if cached, ok := sidecarIfFresh(path, s.quant, backend); ok {
 		s.path = cached
 		if backend == "cpu" {
@@ -295,7 +298,8 @@ func sourceFor(path, quant, explicitQuant, backend string, directLoad bool) (fit
 
 // planSidecarLoad is fit's cpu line for a .gguf whose load builds its sidecar .giw first and maps the weights from it: that
 // load's own checks, made on the file's header as the load makes them before it writes the sidecar
-// (decoder.PreflightSidecarLoad), so the line and the load agree. The error is the load's refusal.
+// (decoder.PreflightSidecarLoad), so the line and the load agree. The error is the load's refusal, or why the header could
+// not be priced.
 func planSidecarLoad(src fitSource, a Args) (fit.Plan, error) {
 	opts := decoder.Options{Quant: src.quant, ActQuantGroup: src.group, Backend: "cpu"}
 	if a.CtxPinned {
@@ -309,7 +313,10 @@ func planSidecarLoad(src fitSource, a Args) (fit.Plan, error) {
 	}
 	pre := decoder.PreflightSidecarLoad(src.path, opts)
 	p := fit.Plan{Backend: "cpu", Placement: fit.PlacementResident, Ctx: pre.Fit.Ctx, KVBytes: pre.Fit.KVBytes, FreeBytes: pre.Fit.AvailBytes}
-	if pre.Refusal != nil {
+	switch {
+	case pre.HeaderErr != nil: // nothing was priced: the load's build fails on the same file
+		return p, pre.HeaderErr
+	case pre.Refusal != nil:
 		return p, pre.Refusal
 	}
 	weights := "weights mapped from a sidecar .giw the load writes beside the file first"
