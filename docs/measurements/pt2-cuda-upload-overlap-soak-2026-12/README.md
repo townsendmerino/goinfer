@@ -6,7 +6,10 @@ quoted as clean. The control of 2026-12-12 answers its question: a cold 2,048-to
 process where the overlap was never on. So the overlap is not needed for a wrong result, and the cause is not known.
 The second control gave another one with the folded attention and the batched router off as well, so none of those is
 needed either. The third control gave four with the compute stream drained after every expert-major run, and named
-where they start: layer 9's MoE run, in rows routed to expert 22, twice with the same wrong logits.** The registration
+where they start: layer 9's MoE run, in rows routed to expert 22, twice with the same wrong logits. The fourth control
+read the slot back: one bit of one byte of a 1 MiB expert stack on the card differs from its source after a waited
+upload. No goinfer code path on the upload writes one bit, so the evidence now points away from goinfer's logic and at
+the transfer or the memory at either end; that is not yet shown.** The registration
 follows unchanged from "Question" to "Files"; the result and the control come after it.
 
 ## Question
@@ -436,3 +439,39 @@ expert-major path's slot cache, so a clean run with that path off is the expecte
 - **Outcomes.** **A slot mismatch with a differing cell:** the upload path left wrong bytes; the detail says which.
   **A differing cell and no mismatch:** the slots hold their sources, so the wrong rows come from the kernels or their
   scratch, not from the cache. **Clean:** the check's readbacks may hide it; nothing is concluded beyond the count.
+
+## Fourth control result, 2026-12-12
+
+09:56 to 11:00 PST, `run-soak.sh G`, by day under the exclusive timing lock; 382 MiB in use at the start; 1,024-row
+passes, 56 slots, `off="dma"`, reference logits `19a448a385cf36a5` in all six processes
+(`control-2026-12-12/control-g-run.log`; the sixth process's log is `control-2026-12-12/G-block6.log.gz`).
+
+**A differing cell, and a slot that does not hold its source.** Processes 1 to 5 are clean (300 cells, 886,620 slots
+compared a process). In process 6, cell 20 differs (`4b93101331e135a8`); cells 19 and 21 are identical. The control
+stopped after that process: 360 cells, 1 differing.
+
+What the check reports for that cell (facts from the log):
+
+- **One bit.** Layer 33, slot 12, expert 108, the gate-and-up weight stack: 1 byte of 1,048,576 differs from the source,
+  at byte 212,568 of the slot: the card holds `9a`, the source holds `8a`. Every other byte of that stack, the scales,
+  and the down stack are equal.
+- **It is in the card's memory, not in the readback:** a second readback gives the same byte. The check found it twice,
+  at the end of the run and again just before the slot was overwritten.
+- **It was a fresh waited upload.** Expert 108 was a miss in that run (admit 172 of 188). The first differing run of the
+  cell is that layer's run; 10 rows differ, and expert 108 is in all 10 (it serves 133 rows).
+- Over the six processes about 5.3 million slot comparisons found no other difference.
+
+What that supports (inference):
+
+- The wrong results are single flipped weight bits in a cache slot. One int4 weight changes, so only the rows whose
+  activation at that column survives quantization differ: 3 or 4 rows in the third control, 10 here, 3 for the 64
+  planted bytes.
+- goinfer's waited upload is a synchronous copy between two context synchronizations. A wrong address, a wrong length,
+  a skipped copy or a copy caught halfway each leave a span of wrong bytes, not one bit. So the upload logic is an
+  unlikely cause. A stray write from a kernel is not excluded by this, but none writes single bits.
+- The third control's two events had the same wrong logits with the same expert in two different slots (44, then 18).
+  If those were also one flipped bit, the flip followed the data or its place in host memory, not a place on the card:
+  that fits a read of host memory, or a data-dependent error on the way, better than a bad cell of the card's memory.
+  Neither machine memory nor the card's has error correction, and the kernel log shows no machine-check, bus or driver
+  error report for today (PCIe replay count 0).
+- v0.26.0 runs the same copies, so tonight's v0.26.0 jobs now also test this: a differing cell there fits hardware.

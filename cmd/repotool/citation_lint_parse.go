@@ -46,6 +46,11 @@ var (
 	clMigAnchorRe      = regexp.MustCompile(`(\]\([^)\s]*\.(?:go|py|sh))#L\d+(?:-L\d+)?\)`)
 )
 
+// clModelSizeTailRe matches a name that ends in a decimal model size (0.5b, 1.5B). Its last dot is a decimal
+// point between digits, not the start of a file extension, so gitignoredDestinations does not take the name
+// for a path.
+var clModelSizeTailRe = regexp.MustCompile(`[0-9]\.[0-9]+[bB]$`)
+
 func clIsWordByte(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
 }

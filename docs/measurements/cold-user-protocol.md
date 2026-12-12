@@ -49,6 +49,13 @@ the source's comments — the 2026-09-06 run flagged this itself rather than let
    transcoded to, B33), but not a streamed load or a safetensors directory loaded without a sidecar, and
    it says so on stderr as such a load starts (`swap guard (load): not armed`). A watcher you run
    yourself is the only protection for those loads, which is why it must not trip on noise.
+   **Amended 2026-12-12: the stop reads the process under test, not the system.** Stop a scenario when the
+   process under test swaps: its own `VmSwap` in `/proc/<pid>/status` rises (Linux), or its own compressed
+   memory rises (macOS, which keeps no per-process swap figure; `top -l 1 -pid <pid> -stats pid,cmprs`).
+   This replaces the 2026-10-06 stop on `pswpout` / Swapouts increasing: system-wide pageouts are recorded
+   in the friction log with their times, as smaller swap-used movement already is, and do not stop a
+   scenario. The stop on swap-used growing more than 512 MB over the baseline stays as written. The reason
+   and the two runs behind it are under "Protocol amendments, after the run of 2026-12-12".
 3. Record a friction log with **timestamps**, tagged `Guessed` / `Wanted and absent` / `Error`,
    plus a numbers table per scenario. The timestamps are what make "half the time if…" checkable.
 4. Record `--version` output for every binary used. (This exists *because* of R2; the 2026-09-06
@@ -209,7 +216,54 @@ shipped — a protocol that changes without a record of why is not reproducible 
   `~/mycode/gocudrv-fork`, with `~/mycode/goinfer/...` directories granted and a goinfer skill loaded. The tester
   declared all of it, and the owner accepted the contamination for that run
   ([`cold-user-2026-10-01-nobara-pc.md`](cold-user-2026-10-01-nobara-pc.md)).
+  **Amended 2026-12-12:** the folder the session is opened in is never a checkout of the project; see the launch
+  amendment under "Protocol amendments, after the run of 2026-12-12".
 - **Scenario F's resend leg conflicts with the server's one-image-per-request limit.** Sending the same image again
   in the same conversation fails with `400: v1 supports 1 image per request, got 2` while the first image is still in
   history, so run 3 had to drop it to text first, and the leg then measured a new request, not reuse. Rewrite the leg,
   or keep it, once a conversation can carry more than one image.
+
+### Protocol amendments, after the run of 2026-12-12 (v0.27.0, a Linux amd64 laptop, CPU only)
+
+Four amendments, decided 2026-12-12 after the cold-user run on v0.27.0 and read against the run of 2026-12-07
+(v0.26.0) on the same machine: four cores, 15.8 GB of memory and 511 MB of swap, with a desktop session logged in.
+Each run's record is the `cold-user-*.md` file of its date in this directory (the 2026-12-12 one was not yet committed
+on the day of these amendments, so it is cited here by date).
+
+- **Rule 2 stops on the swap of the process under test.** A scenario stops when the process under test swaps: on Linux
+  its own `VmSwap` (`/proc/<pid>/status`, for the tool's process and any process it starts) rises. macOS keeps no
+  per-process swap figure, and until now this page read only the system-wide Swapouts counter there; the equivalent
+  reading is the process's own compressed memory (`task_info`'s `compressed`: its pages in the compressor, in memory or
+  swapped to disk), which is what goinfer's own guard reads on macOS (`docs/env-vars.md`, the `GOINFER_SWAP_GUARD` row;
+  `docs/measurements/hostmem-available-2026-10/README.md`, "Amendment A1"), and `top -l 1 -pid <pid> -stats pid,cmprs`
+  prints it. System-wide pageouts (`pswpout` / Swapouts) and movement in system swap-used are recorded with their
+  times and do not stop a scenario. The reason: on a box with little swap and a busy desktop, page-cache pressure pages
+  out other processes whether or not the tool under test uses memory, so the 2026-10-06 trigger stopped scenarios for
+  reasons that were not the product's, and two testers on one machine split on its letter. The 2026-12-07 run stopped
+  scenario B on +2 pages and again on +59, and scenario F on +209, with the server's own `VmSwap` at 0 kB where it was
+  read; the 2026-12-12 run recorded +7,851 pages in B with the server's `VmSwap` at 0 kB, called it a small movement
+  and went on, and said that was its own reading of the rule. Kept from 2026-10-06: the stop on swap-used growing more
+  than the guard's default, 512 MB, over the baseline. On a machine with less swap than that it cannot fire, as both
+  records note of this one, and the process's own reading is then the only stop.
+- **The session is opened in the empty work folder, never from inside a checkout of the project.** This amends the
+  launch amendment after run 3, which already puts the launch command (make the folder, `cd` into it, open the session
+  there) before the prompt, and adds two things to it. The folder the session starts in is never a checkout: the
+  2026-12-12 run was started from one, so the harness loaded the checkout's agent rules and a private overlay beside
+  them into the tester's context before the brief (module layout, the swap guard's default, a table of machines), and
+  the run's contamination note says so. And where the machine requires a folder to be trusted before a session can
+  open in it, the owner does that once for the work folder before the run; a run does not start from a checkout as a
+  way around it. The reason: what a session loads from its start folder is prior contact by construction, the same as
+  the pre-granted directories of run 2, and the tester cannot decline it.
+- **Scenario D asks `fit` first, then makes the plain load, and records both.** D first runs `goinfer-chat fit <path>`
+  on the model and records its verdict. It then makes the plain load the tool itself suggests (the command `pull`
+  prints as "run it") and records everything the tool printed before and while it wrote the sidecar. D's first line
+  still says whether the tool told the user before the machine did, and it says it for the plain load. The reason: the
+  2026-12-12 run found the two disagree. `fit` answered NOT PLANNED in under a second; the plain load of the same file
+  printed no refusal and no memory line, and was writing a 12.3 GB sidecar when the tester's watcher stopped it. The
+  2026-12-07 run asked `fit` and never made the plain load, so its "yes" was for a path that a user who runs the
+  printed command does not take.
+- **The next run repeats the `-stream-weights` leg.** The next run exercises `-stream-weights` on a model larger than
+  memory even if the plain load stops D by rule 2: it is its own leg with its own time box (the 25 minutes a scenario
+  has, counted from the leg's start), and rule 2 applies inside it as it does anywhere. The reason: no cold run has
+  reached that path since 2026-12-07, when it refused up front on free disk (a projected 14.1 GB sidecar against 5.2 GB
+  free); on 2026-12-12 D stopped at the plain load before it.
