@@ -34,8 +34,9 @@ Each unreleased change is a file in [`changelog.d/`](changelog.d/), collected in
   GGUF keeps its low-bit experts as the file stores them (`--native-experts=false`). On CUDA, queuing a MoE prompt's expert
   uploads under running kernels is on by default although two wrong results from an earlier build of it are unexplained
   (`GOINFER_MOE_DMA_OVERLAP=0` turns it off). After upgrading, each cached model converts once more on its first load (`.giw`
-  v19), and each saved session starts cold once. goinfer is still slower than llama.cpp on an x86 CPU, and on CUDA where tokens
-  are added to a long conversation with a large MoE.
+  v19), and each saved session starts cold once. goinfer is still slower than llama.cpp on an x86 CPU, on 20 of the 23 rows we
+  compared (by less than before; it is ahead on one), and on CUDA where tokens are added to a long conversation with a large
+  MoE.
 - **Sharded safetensors checkpoints whose index names the wrong shard for a tensor still load, as in v0.26.0.** A tensor is
   taken from the shard `model.safetensors.index.json` names when that shard holds it, and otherwise from the one other listed
   shard that holds it, as Hugging Face `transformers` does; `ibm-granite/granite-4.2-3b` downloaded from its 2026-09-02
