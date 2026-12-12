@@ -3,8 +3,11 @@
 package kernels
 
 import (
+	"hash/fnv"
+	"maps"
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -12,6 +15,9 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/nativetab"
 )
 
+// TestMetalNativeMoEKernels_allFormats checks both entries of every native kind against the CPU reference within
+// nativeMoEBar of the row's Σ|w·a|. Each kind draws its weights from a generator seeded by its name, so its data does not
+// depend on map order or on which other kinds exist.
 func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 	d, err := CreateSystemDefaultDevice()
 	if err != nil {
@@ -29,6 +35,10 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 	tabsBuf := gpu.NewBufferOf(d, blob)
 
 	q := d.NewCommandQueue()
+	// nativeMoEBar bounds |gpu − cpu| / Σ|w·a|: an error relative to |cpu| is unbounded where a row's terms cancel, and the
+	// f32 accumulation error is proportional to Σ|w·a|, not to the result. It is the CUDA stage-K gate's bar, well above
+	// the error f32 accumulation over these 256 columns reaches and far below what one wrong block or table entry adds.
+	const nativeMoEBar = 1e-5
 	rng := rand.New(rand.NewSource(42))
 	const nE, rows, cols = 3, 35, 256 // non-multiple-of-32 rows + full 256 cols (covers every block size)
 	act := make([]float32, cols)
@@ -46,8 +56,12 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 	uRows := NewBufferU32(d, rows)
 	uN := NewBufferU32(d, rows)
 
-	for kind, k := range nativetab.Kernels {
+	for _, kind := range slices.Sorted(maps.Keys(nativetab.Kernels)) {
+		k := nativetab.Kernels[kind]
 		t.Run(string(kind), func(t *testing.T) {
+			h := fnv.New64a()
+			h.Write([]byte(kind))
+			rng := rand.New(rand.NewSource(int64(h.Sum64())))
 			rb, ok := linalg.GGMLRowBytes(kind, cols)
 			if !ok {
 				t.Fatalf("GGMLRowBytes(%s, %d) = false", kind, cols)
@@ -79,12 +93,15 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 				t.Fatalf("WrapGGML: %v", err)
 			}
 			want := make([]float32, rows)
+			absDot := make([]float64, rows) // Σ|w·a| per row
 			rowBuf := make([]float32, cols)
 			for r := range rows {
 				wm.Row(r, rowBuf)
 				var s float64
 				for c := range cols {
-					s += float64(rowBuf[c]) * float64(act[c])
+					p := float64(rowBuf[c]) * float64(act[c])
+					s += p
+					absDot[r] += math.Abs(p)
 				}
 				want[r] = float32(s)
 			}
@@ -109,9 +126,9 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 			}
 			got := dstBuf.Floats()
 			for r := range rows {
-				diff := math.Abs(float64(got[r] - want[r]))
-				tol := 1e-4*math.Abs(float64(want[r])) + 1e-4
-				if diff > tol || math.IsNaN(diff) {
+				diff := math.Abs(float64(got[r]) - float64(want[r]))
+				tol := nativeMoEBar * absDot[r]
+				if !(diff <= tol) {
 					t.Fatalf("plain row %d: got %g, want %g (diff %g > tol %g)", r, got[r], want[r], diff, tol)
 				}
 			}
@@ -136,9 +153,9 @@ func TestMetalNativeMoEKernels_allFormats(t *testing.T) {
 			got = dstBuf.Floats()
 			for r := range rows {
 				exp := initDst[r] + wgt[0]*want[r]
-				diff := math.Abs(float64(got[r] - exp))
-				tol := 1e-4*math.Abs(float64(exp)) + 1e-4
-				if diff > tol || math.IsNaN(diff) {
+				diff := math.Abs(float64(got[r]) - float64(exp))
+				tol := nativeMoEBar * (float64(wgt[0])*absDot[r] + math.Abs(float64(initDst[r])))
+				if !(diff <= tol) {
 					t.Fatalf("wacc row %d: got %g, want %g (diff %g > tol %g)", r, got[r], exp, diff, tol)
 				}
 			}
