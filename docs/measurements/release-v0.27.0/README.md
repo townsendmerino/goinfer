@@ -10,9 +10,10 @@ are not committed; `docs/releases/v0.27.0-checklist.md` § 5 says what they foun
 |---|---|---|---|
 | Metal GPU gate | Apple M1 Pro | **PASS**: 10 pass, 2 skip, 0 fail | `docs/measurements/gpu-gate/metal-20261211T174959Z-a932c049.json` |
 | darwin deferred tests (`gate quick -full`) | Apple M1 Pro | **FAIL**, one red, accepted 2026-12-11: an intermittent test failure | `docs/measurements/quick-full/darwin-arm64-20261211T184109Z-a932c049.json` |
-| CUDA GPU gate | the Linux CUDA box | pending | pending |
-| linux deferred tests (`gate quick -full`) | the Linux CUDA box | pending | pending |
-| §C1 parity sweep | the Linux CUDA box | pending | pending |
+| CUDA GPU gate | amd64 Linux, RTX 2070 SUPER | **PASS**: 14 pass, 1 skip, 0 fail | `docs/measurements/gpu-gate/cuda-20261211T232932Z-a932c049.json` |
+| linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | **PASS**: 4,748 pass, 658 skip, 0 fail | `docs/measurements/quick-full/linux-amd64-20261211T183911Z-a932c049.json` |
+| §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | **PASS**: 96 required gates green, 0 blockers, 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261211T210635Z-a932c049.json` |
+| the CPU suites under Intel SDE (Pre-flight step 10; not a gate row) | amd64 Linux | no unexpected failure | none |
 | Q4_K verify-shape timing (evidence for one sentence of the release notes; not a gate row, not a benchmark row) | RTX 2070 SUPER | one run, 2026-12-10, at `273a79f0b` | none; the log is `q4k-shapes-2070s-run1.log` (below) |
 
 ## The Mac's rows
@@ -139,14 +140,73 @@ evidence for the release notes' "Known gaps" sentence on the Q4_K verify shape. 
   desktop session logged in throughout). It is one run. The test
   times each kernel alone, 100 launches back to back on one random weight, not inside a model's speculative verify.
 
-## The Linux CUDA box's rows
+## The Linux rows
 
-*Pending: the CUDA GPU gate, the linux deferred tests, the §C1 parity sweep and the CPU suites under Intel SDE (Pre-flight
-step 10) are running at `a932c0499`. This section is written when their records arrive.*
+One amd64 Linux machine with an NVIDIA GeForce RTX 2070 SUPER (8 GB) on driver 620.70.06, 2026-12-11 (PST). Every run used one
+worktree at `a932c0499` (`git rev-parse HEAD` is that commit and `git status --short` is empty at each run's start and end,
+recorded in each provenance file), go1.27.5 (`GOTOOLCHAIN` pinned in `cuda-launchers/env.sh`) and models under `~/models`. The
+worktree's `go.work` has no `use` line for aikit and `go.mod` no `replace`, so every run resolved aikit `v2.2.1` from the module
+cache (`go list -m`, read on the machine on 2026-12-11). The runs went one after another; their launchers are in
+`cuda-launchers/`.
 
 | row | at (PST) | result | record | log |
 |---|---|---|---|---|
-| CUDA GPU gate (`go run ./cmd/gate gpu`, the heavy tier on) | pending | pending | pending | pending |
-| linux deferred tests (`go run ./cmd/gate quick -full -base v0.26.0`) | pending | pending | pending | pending |
-| §C1 parity sweep (`go run ./cmd/gate parity`) | pending | pending | pending | pending |
-| Pre-flight step 10, the CPU suites under Intel SDE | pending | pending | none (`gate release` has no SDE row) | pending |
+| linux deferred tests (`go run ./cmd/gate quick -full -base v0.26.0 -timeout 120m`) | 09:45:33 to 10:39:11 | **GREEN**: 4,748 pass, 658 skip, 0 fail; 171 cells, 167 ran, none replayed from the test cache, 4 not runnable here (the Metal module); lint 24 of 24; goldens 84 passed, 3 skipped; clean tree | `docs/measurements/quick-full/linux-amd64-20261211T183911Z-a932c049.json` | `gate-quick-full-linux.log`, `gate-quick-full-linux.provenance.txt` |
+| §C1 parity sweep (`go run ./cmd/gate parity`, `REALCKPT=1`) | 10:40:12 to 13:06:36 | **PASS**: all 96 required gates green, 0 blockers, 2 coverage gaps. `./decoder/ ./tokenizer/` 1,348 pass, 73 skip, 0 fail in 48 min; the real-checkpoint cell 49 pass, 10 skip, 0 fail in 1 h 38 min; clean tree | `docs/measurements/parity-sweep/parity-20261211T210635Z-a932c049.json` | `parity-sweep.log`, `parity-sweep.provenance.txt` |
+| CUDA GPU gate (`go run ./cmd/gate gpu`, the heavy tier on, through `docs/measurements/gate-gpu-night-2026-10-06/run-gate-gpu.sh`) | 13:07:37 to 15:29:37 | **PASS**: 10 groups declared and reported; 14 pass, 1 skip, 0 fail; the heavy tier ran 718 tests and skipped 72; clean tree | `docs/measurements/gpu-gate/cuda-20261211T232932Z-a932c049.json` | `gate-gpu-cuda.log`, `gate-gpu-cuda.provenance.txt` |
+| the CUDA towers with the heavy tests on (evidence, not a gate row): `GOINFER_HEAVY_TESTS=1 go test -count=1 -tags 'cuda goinfer_testhooks' -v ./backend/cuda/internal/towers/` | 15:30:38 to 15:38:51 | `ok`: 65 pass, 2 skip, 0 fail, counting subtests | none | `towers-heavy/towers-heavy.log`, `towers-heavy/provenance.txt` |
+| Pre-flight step 10, the CPU suites under Intel SDE 10.13.1 (evidence, not a gate row) | 15:39:52 to 16:08:58 | **no unexpected failure** on the three emulated CPUs (hsw, icx, spr). Registered recipe: `linalg` 201 / 190 / 190 pass, decoder 160 / 159 / 159 pass; the GGUF K-quant leg (`-run ^TestGGUF_`): decoder 17 pass on each; 0 fail and 0 timeouts in every leg | none (`gate release` has no SDE row) | `sde/` (`summary.txt`, `summary-kquant.txt`, the per-CPU logs, `provenance.txt`) |
+
+The deferred-tests run held the timing lock shared, as its log says. At the GPU gate's start the 1-minute load average was 5.65,
+just after the parity sweep, and `loginctl` listed 6 sessions. `kwin_wayland` held a 22 MiB CUDA context at the start and end
+of every run (466 MiB of the card in use by others at the gate's start). The SDE run built the decoder test binary at the candidate and
+`linalg` from an aikit worktree at `v2.2.1` (`provenance.txt` names its commit). The per-test JSON logs each run wrote stay on
+the machine; the summary logs here are what the gates printed.
+
+### Last night's reds, as they read now
+
+All four Linux reds at `55e0d04a6` pass at `a932c0499`. Each result was read from the per-test JSON logs of these runs:
+
+- `TestPrefillChunked_bitIdenticalReal0p5B` (the CPU engine's panic) passes in the deferred-tests row, in its own cell (16 min
+  44 s), and in the parity sweep's `./decoder/ ./tokenizer/` cell, which this time ran to its end: the gates the panic stopped
+  there at `55e0d04a6` ran, and every required gate is green.
+- `TestGraniteDenseReal_gate` (the load refusal) passes in the parity sweep. The machine's Granite 4.2 3B checkpoint keeps the
+  index as first published (sha256 `281a9fd788ed108b66ec5fc6e4147c882a9a3c2e8571930029ad19103b23eca8`): reading its two shards'
+  headers, 101 of its 363 entries name a shard that does not hold the tensor, so the pass is aikit `v2.2.1`'s fallback at work.
+- `TestKSO1C_laneBytes` passes in the GPU gate's heavy tier (`cuda-heavy-small`); it skips in the deferred tests' `backend/cuda
+  [checkpoint]` cell and in the GPU gate's parity cell.
+- `TestTowerGolden_webgpu` (the driver anchor) passes in the deferred tests' `backend/webgpu [checkpoint]` cell and in the GPU
+  gate's WebGPU suite (Vulkan).
+
+### Skips, compared with `v0.26.0`
+
+- **CUDA GPU gate.** The one skip is the gate's own: 28 CI hygiene steps that run only on darwin (`v0.26.0`: 26); the Mac's
+  run covers them. The heavy tier ran 718 tests and skipped 72 (`v0.26.0`: 692 and 64). Four heavy groups skipped whole because
+  their checkpoints are not on the machine, the same four as `v0.26.0`: `qwen1.5-moe` (1 test), `deepseek-v2-lite` (1),
+  `qwen3.5-9b` (4) and `flint` (1). In the drain group, `TestAllocFloor` and `TestMoERouteDemandThreshold` skipped themselves on
+  the desktop's CUDA context, as at `v0.26.0`; the gate prints the group as PASS.
+- **KV10.** `TestKV10_longContextFidelity` passes and prints "DEGRADES" at depth 3,900 and "FAILS" at depth 65,536. Those are the
+  registered bands labelling a logged reading (`kv10Judge` in `backend/cuda/kv3_longprefill_test.go`); only a NaN or Inf fails
+  the test. The readings (minimum cosine 0.993464 and 0.985323, mean KL 1.491e-02 and 1.241e-02 nats) are the same as in
+  `v0.26.0`'s log and as the test's recorded values.
+- **Swap.** The heavy groups' peak process swap was 353 MB (`gemma3-4b`), 210 MB (`7b-8b`), 84 MB (`gemma4-26b`) and 66 MB
+  (`small`); every other group that ran read 0 MB, and the four skipped groups have no reading.
+- **Deferred tests.** 658 skips: `missing-fixture` 9, `no-gpu-device` 14, `heavy-model` 417, `integration-env` 133, other 85
+  (`v0.26.0`: 631 skips; 8, 12, 405, 127, 79). One cell is printed UNVERIFIED because every test in it skipped,
+  `constrain [checkpoint]`, as at `v0.26.0`. Lint is 24 steps (`v0.26.0`: 25), goldens 84 passed and 3 skipped (`v0.26.0`: 61
+  and 3).
+- **Towers by hand.** The two skips are `TestS17LeverA_wholeTower` and `TestSiglipCUDA_speed`, measurements that run only with
+  `GOINFER_MEASURE_TESTS=1`.
+
+### The two coverage gaps
+
+Both are required gates whose asset has never been built, reported and not counted as blockers, and they are the same two as
+`v0.26.0`'s sweep: `TestQwen3NextReal_oracle` (the gate's note, of 2026-09-18, prices it at about 59.3 GB against a fit ceiling of about 43.4 GB
+on this machine) and `TestNemotron35LightningReal_oracle` (the note says its 60 GB bf16 checkpoint is not on the machine). The gate also lists 3 first-run gates
+with no confirmed prior result (`TestBailingHybridReal_gate`, which passes, and the two above; `v0.26.0`: 2) and warns that 79
+ledger entries were confirmed before their gate last changed (`v0.26.0`: 78); neither blocks.
+
+### Paths in the logs
+
+The gate logs, provenance files and SDE summaries carry the home-directory paths of the machine they ran on (worktree, run
+directory, models root), as the `v0.26.0` logs do. They are kept as written.
