@@ -424,7 +424,7 @@ expert-major path's slot cache, so a clean run with that path off is the expecte
 - **Question.** When a waited cell differs, does a cache slot hold bytes other than its expert's source, and if so which
   bytes, whose, and do they stay?
 - **Instrument.** `run-soak.sh G`: the third control's loop with `-decomp.dmaverify`, on the tag plus
-  `pt2-soak-instrument-v2.patch` (replaced in this folder by `pt2-soak-instrument-v3.patch`, which contains it; sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
+  `pt2-soak-instrument-v2.patch` (replaced in this folder by `pt2-soak-instrument-v4.patch` (which contains v3), which contains it; sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
   `a693ee500f4a…`). The patch adds two things to the first one. The slot check, which ran only after overlap uploads,
   now also runs after waited ones: at the end of each run for the slots still resident, and for every slot just before
   a waited upload overwrites it, so no upload escapes by being evicted. And a slot that differs is described: how many
@@ -479,7 +479,7 @@ What that supports (inference):
 ## A bare transfer test, 2026-12-12: clean, and what that does and does not clear
 
 11:04 to 11:44 PST, under the exclusive timing lock (`bare-transfer-2026-12-12/xfer1.log`; the test is
-`pt2_transfer_test.go` in `pt2-soak-instrument-v3.patch`). No model logic: 1 MiB chunks of a 16 GiB page-locked host
+`pt2_transfer_test.go` in `pt2-soak-instrument-v4.patch` (which contains v3)). No model logic: 1 MiB chunks of a 16 GiB page-locked host
 buffer, filled with real bytes of the 35B's bundle (from 1 GiB into the file), are uploaded 32 at a time with the same
 `UploadBatch` call to random places in a 3,584 MiB device buffer, read back, and compared.
 
@@ -514,7 +514,7 @@ memory, the transfer or the card.** It also ran no kernels beside the copies, wh
 
 ## Fifth control, 2026-12-12: does the flip follow the host memory, the card, or neither? (registered before its first cell; run at the maintainer's word to find the cause)
 
-- **Instrument.** `run-soak.sh H`: the fourth control on the tag plus `pt2-soak-instrument-v3.patch` (sha256
+- **Instrument.** `run-soak.sh H`: the fourth control on the tag plus `pt2-soak-instrument-v4.patch` (which contains v3) (sha256
   `774920d4f6ab…`; binary sha256 `9bd8421d6826…`). At a slot mismatch in the weights, in the process where it happened, the
   patch uploads the same expert again and reads it back, 1,000 times each: from its place in the pinned source to the
   same slot; to another place on the card; from a page-locked copy of its bytes elsewhere in host memory to the same
@@ -564,3 +564,17 @@ What that supports (inference):
 
 Not shown: which memory. That needs either a process that keeps running after its first event, to see whether repeats
 hit the same source byte in different slots (next), or a memory test of the machine, which is the maintainer's to run.
+
+## Sixth control, 2026-12-12: do repeats in one process hit the same source byte? (registered before its first cell; run at the maintainer's word to find the cause)
+
+- **Instrument.** `run-soak.sh I`: the fifth control on the tag plus `pt2-soak-instrument-v4.patch` (sha256
+  `235ce4cc2f11…`; binary sha256 `3e1bd02ba378…`). Two additions: a process whose first 60 cells hold an event goes on in the
+  same process to 480 cells, and every event prints the host address of the source byte and the device address of the
+  slot byte. Planted red: `plant-red-v4.log` (the plant is named, the addresses print, the process goes on).
+- **Count.** Up to 12 processes of 60 cells, no new process after 7,200 s; a process with an event runs to 480 cells
+  (about 80 minutes). By day under the exclusive timing lock; latest finish about 3 h 25 min after the start.
+- **Outcomes, for a process with two or more events.** **The same source byte (same host address) in different
+  slots:** the page of host memory under that byte, as the card reads it. **The same device address with different
+  experts:** that page of the card's memory. **Different host and device addresses, all at page offset 3,672 and bit
+  4:** neither a fixed host page nor a fixed card page; something else with a page's alignment in the transfer. **One
+  event only, or none:** nothing is added.
