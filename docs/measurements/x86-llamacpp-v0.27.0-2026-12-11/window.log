@@ -1,0 +1,74 @@
+MODEL 1 of 5: 1.5B, 0.0 min
+CELL 1.5B-Gdef-p1 16:24:14-16:24:50 idle 100.0 load 0.01 boost 0 ok | hwm 1544 MiB | clk prefill {'ticks': 72, 'ghz': 3.27, 'min': 2.67, 'busy': 25.2} decode {'ticks': 58, 'ghz': 3.27, 'min': 3.01, 'busy': 11.3}
+  @128 ttft ms 475.9/463.0/466.0/466.5 | tok/s 35.0/34.8/34.8/34.8 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1354.7/1357.7/1359.3 | tok/s 33.3/33.2/33.4 | tokens [64, 64, 64]
+  @3900 ttft ms 11395.0 | tok/s 27.0 | tokens [64]
+CELL 1.5B-Ldef-p1 16:25:07-16:25:38 idle 99.9 load 7.52 boost 0 ok | hwm 2177 MiB | clk prefill {'ticks': 60, 'ghz': 3.27, 'min': 3.13, 'busy': 16.0} decode {'ticks': 46, 'ghz': 3.27, 'min': 3.13, 'busy': 16.1}
+  @128 ttft ms 296.0/292.7/295.0/293.0 | tok/s 46.1/46.0/45.8/45.8 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1176.8/1175.5/1174.9 | tok/s 43.2/43.1/43.4 | tokens [64, 64, 64]
+  @3900 ttft ms 10450.1 | tok/s 36.0 | tokens [64]
+CELL 1.5B-Ldef-p2 16:25:57-16:26:27 idle 99.9 load 7.78 boost 0 ok | hwm 2182 MiB | clk prefill {'ticks': 61, 'ghz': 3.27, 'min': 3.12, 'busy': 16.0} decode {'ticks': 45, 'ghz': 3.27, 'min': 3.14, 'busy': 16.1}
+  @128 ttft ms 288.0/284.7/297.5/284.7 | tok/s 46.1/45.4/46.6/46.5 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1169.1/1162.8/1173.3 | tok/s 43.9/43.9/43.7 | tokens [64, 64, 64]
+  @3900 ttft ms 10646.4 | tok/s 36.0 | tokens [64]
+CELL 1.5B-Gdef-p2 16:26:46-16:27:21 idle 99.9 load 7.93 boost 0 ok | hwm 1545 MiB | clk prefill {'ticks': 67, 'ghz': 3.27, 'min': 2.81, 'busy': 25.3} decode {'ticks': 62, 'ghz': 3.27, 'min': 3.09, 'busy': 11.5}
+  @128 ttft ms 472.6/462.4/469.2/459.8 | tok/s 34.6/35.0/34.9/34.9 | tokens [64, 64, 64, 64]
+  @512 ttft ms 1370.9/1353.8/1362.0 | tok/s 33.3/33.3/33.3 | tokens [64, 64, 64]
+  @3900 ttft ms 11332.6 | tok/s 27.0 | tokens [64]
+MODEL 2 of 5: 0.5B, 3.1 min
+CELL 0.5B-Gdef-p1 16:27:52-16:28:07 idle 97.1 load 7.4 boost 0 ok | hwm 619 MiB | clk prefill {'ticks': 25, 'ghz': 3.27, 'min': 2.77, 'busy': 20.8} decode {'ticks': 25, 'ghz': 3.24, 'min': 3.04, 'busy': 7.5}
+  @128 ttft ms 173.8/174.9/173.4/147.4 | tok/s 84.5/84.5/85.0/83.8 | tokens [64, 64, 64, 64]
+  @512 ttft ms 447.2/443.1/442.8 | tok/s 78.7/78.8/79.0 | tokens [64, 64, 64]
+  @3900 ttft ms 4310.2 | tok/s 58.4 | tokens [64]
+CELL 0.5B-Ldef-p1 16:28:16-16:28:30 idle 99.9 load 7.55 boost 0 ok | hwm 874 MiB | clk prefill {'ticks': 29, 'ghz': 3.27, 'min': 3.16, 'busy': 16.0} decode {'ticks': 18, 'ghz': 3.26, 'min': 3.07, 'busy': 16.1}
+  @128 ttft ms 134.6/134.7/135.3/138.1 | tok/s 113.9/113.2/113.2/112.6 | tokens [64, 64, 64, 64]
+  @512 ttft ms 551.1/554.6/547.2 | tok/s 109.9/109.5/109.5 | tokens [64, 64, 64]
+  @3900 ttft ms 5019.2 | tok/s 79.2 | tokens [64]
+CELL 0.5B-Ldef-p2 16:28:37-16:28:50 idle 99.9 load 7.57 boost 0 ok | hwm 875 MiB | clk prefill {'ticks': 27, 'ghz': 3.27, 'min': 3.19, 'busy': 16.0} decode {'ticks': 20, 'ghz': 3.22, 'min': 3.03, 'busy': 16.1}
+  @128 ttft ms 134.3/134.0/134.3/144.8 | tok/s 115.6/115.9/115.3/115.4 | tokens [64, 64, 64, 64]
+  @512 ttft ms 553.7/545.6/544.2 | tok/s 110.2/110.0/110.0 | tokens [64, 64, 64]
+  @3900 ttft ms 4998.8 | tok/s 79.3 | tokens [64]
+CELL 0.5B-Gdef-p2 16:28:57-16:29:11 idle 99.9 load 7.5 boost 0 ok | hwm 626 MiB | clk prefill {'ticks': 23, 'ghz': 3.27, 'min': 2.71, 'busy': 21.3} decode {'ticks': 28, 'ghz': 3.27, 'min': 3.0, 'busy': 7.9}
+  @128 ttft ms 175.0/172.6/172.0/169.8 | tok/s 84.6/84.5/85.1/84.8 | tokens [64, 64, 64, 64]
+  @512 ttft ms 475.1/474.7/439.9 | tok/s 79.1/78.3/78.2 | tokens [64, 64, 64]
+  @3900 ttft ms 4342.9 | tok/s 59.1 | tokens [64]
+MODEL 3 of 5: phi3-mini, 5.0 min
+CELL phi3-mini-Gdef-p1 16:29:22-16:30:30 idle 99.9 load 7.86 boost 0 ok | hwm 5963 MiB | clk prefill {'ticks': 149, 'ghz': 3.23, 'min': 1.01, 'busy': 24.6} decode {'ticks': 90, 'ghz': 3.27, 'min': 2.86, 'busy': 10.2}
+  @128 ttft ms 982.9/984.7/980.2 | tok/s 16.0/16.1/16.0 | tokens [64, 64, 64]
+  @512 ttft ms 3359.6 | tok/s 15.0 | tokens [64]
+  @3900 ttft ms 31661.0 | tok/s 9.7 | tokens [64]
+CELL phi3-mini-Ldef-p1 16:31:11-16:32:06 idle 99.9 load 7.4 boost 0 ok | hwm 5864 MiB | clk prefill {'ticks': 117, 'ghz': 3.27, 'min': 3.1, 'busy': 16.0} decode {'ticks': 73, 'ghz': 3.27, 'min': 3.09, 'busy': 16.1}
+  @128 ttft ms 779.8/787.1/784.7 | tok/s 20.0/20.0/20.0 | tokens [64, 64, 64]
+  @512 ttft ms 2790.5 | tok/s 18.4 | tokens [64]
+  @3900 ttft ms 24517.4 | tok/s 11.5 | tokens [64]
+CELL phi3-mini-Ldef-p2 16:32:37-16:33:30 idle 100.0 load 7.76 boost 0 ok | hwm 5871 MiB | clk prefill {'ticks': 118, 'ghz': 3.27, 'min': 3.15, 'busy': 16.0} decode {'ticks': 72, 'ghz': 3.27, 'min': 3.2, 'busy': 16.1}
+  @128 ttft ms 774.5/757.9/766.6 | tok/s 20.1/20.1/20.1 | tokens [64, 64, 64]
+  @512 ttft ms 2775.2 | tok/s 18.4 | tokens [64]
+  @3900 ttft ms 24487.0 | tok/s 11.5 | tokens [64]
+CELL phi3-mini-Gdef-p2 16:33:57-16:35:02 idle 99.9 load 7.58 boost 0 ok | hwm 5988 MiB | clk prefill {'ticks': 146, 'ghz': 3.27, 'min': 1.99, 'busy': 25.0} decode {'ticks': 87, 'ghz': 3.27, 'min': 2.83, 'busy': 10.2}
+  @128 ttft ms 999.1/996.7/996.5 | tok/s 16.0/16.0/16.0 | tokens [64, 64, 64]
+  @512 ttft ms 3405.1 | tok/s 15.0 | tokens [64]
+  @3900 ttft ms 30380.7 | tok/s 10.0 | tokens [64]
+MODEL 4 of 5: 7B, 10.8 min
+CELL 7B-Gdef-p1 16:35:51-16:36:51 idle 99.9 load 7.57 boost 0 ok | hwm 4377 MiB | clk prefill {'ticks': 75, 'ghz': 3.24, 'min': 1.44, 'busy': 27.3} decode {'ticks': 125, 'ghz': 3.28, 'min': 2.95, 'busy': 17.9}
+  @128 ttft ms 2023.0/2013.5/2020.2 | tok/s 10.0/10.0/10.0 | tokens [64, 64, 64]
+  @512 ttft ms 6118.7/6384.2 | tok/s 9.8/9.8 | tokens [64, 64]
+CELL 7B-Ldef-p1 16:37:36-16:38:30 idle 100.0 load 7.98 boost 0 ok | hwm 8145 MiB | clk prefill {'ticks': 56, 'ghz': 3.28, 'min': 3.19, 'busy': 16.0} decode {'ticks': 113, 'ghz': 3.27, 'min': 3.06, 'busy': 16.1}
+  @128 ttft ms 1227.2/1225.4/1221.3 | tok/s 11.0/11.0/11.0 | tokens [64, 64, 64]
+  @512 ttft ms 5159.7/5137.1 | tok/s 10.8/10.8 | tokens [64, 64]
+CELL 7B-Ldef-p2 16:38:57-16:39:50 idle 99.9 load 7.59 boost 0 ok | hwm 8147 MiB | clk prefill {'ticks': 56, 'ghz': 3.27, 'min': 2.98, 'busy': 16.0} decode {'ticks': 113, 'ghz': 3.27, 'min': 3.11, 'busy': 16.1}
+  @128 ttft ms 1274.7/1222.8/1214.7 | tok/s 11.0/11.0/11.0 | tokens [64, 64, 64]
+  @512 ttft ms 5184.2/5170.4 | tok/s 10.8/10.8 | tokens [64, 64]
+CELL 7B-Gdef-p2 16:40:17-16:41:17 idle 99.9 load 7.48 boost 0 ok | hwm 4401 MiB | clk prefill {'ticks': 78, 'ghz': 3.23, 'min': 2.38, 'busy': 27.7} decode {'ticks': 124, 'ghz': 3.28, 'min': 2.56, 'busy': 18.0}
+  @128 ttft ms 2028.7/2023.4/2021.5 | tok/s 10.0/10.0/10.0 | tokens [64, 64, 64]
+  @512 ttft ms 6732.2/6587.2 | tok/s 9.9/9.8 | tokens [64, 64]
+MODEL 5 of 5: G20, 17.1 min
+CELL G20-Gdef-p1 16:41:56-16:42:21 idle 100.0 load 7.82 boost 0 ok | hwm 10344 MiB | clk prefill {'ticks': 23, 'ghz': 3.27, 'min': 3.27, 'busy': 9.5} decode {'ticks': 46, 'ghz': 3.28, 'min': 3.27, 'busy': 14.3}
+  @128 ttft ms 1995.7/1994.3/1985.0 | tok/s 16.5/16.5/16.5 | tokens [64, 64, 64]
+CELL G20-Ldef-p1 16:42:32-16:42:58 idle 99.9 load 7.86 boost 0 ok | hwm 21701 MiB | clk prefill {'ticks': 10, 'ghz': 3.27, 'min': 3.17, 'busy': 16.0} decode {'ticks': 39, 'ghz': 3.27, 'min': 3.19, 'busy': 16.1}
+  @128 ttft ms 859.0/855.0/861.1 | tok/s 19.1/19.1/19.1 | tokens [64, 64, 64]
+CELL G20-Ldef-p2 16:43:11-16:43:31 idle 99.9 load 7.61 boost 0 ok | hwm 21693 MiB | clk prefill {'ticks': 10, 'ghz': 3.28, 'min': 3.27, 'busy': 16.0} decode {'ticks': 39, 'ghz': 3.27, 'min': 3.16, 'busy': 16.1}
+  @128 ttft ms 858.3/859.4/858.2 | tok/s 19.1/19.0/19.0 | tokens [64, 64, 64]
+CELL G20-Gdef-p2 16:43:42-16:44:12 idle 99.9 load 7.44 boost 0 ok | hwm 10371 MiB | clk prefill {'ticks': 24, 'ghz': 3.27, 'min': 3.27, 'busy': 9.7} decode {'ticks': 45, 'ghz': 3.28, 'min': 3.24, 'busy': 14.4}
+  @128 ttft ms 2004.6/1983.8/1998.3 | tok/s 16.4/16.4/16.4 | tokens [64, 64, 64]
+WINDOW END 20.0 min

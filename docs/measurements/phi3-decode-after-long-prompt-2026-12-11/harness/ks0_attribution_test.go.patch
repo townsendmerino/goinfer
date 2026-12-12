@@ -1,0 +1,16 @@
+--- a/decoder/ks0_attribution_test.go
++++ b/decoder/ks0_attribution_test.go
+@@ -89,11 +89,12 @@
+ 			continue
+ 		}
+ 		say("model %d/%d %s: loading %s at %s", mi+1, len(models), mc.name, path, mc.quant)
+-		m, err := Load(path, Options{Backend: "cpu", Quant: mc.quant})
++		m, err := Load(path, Options{Backend: "cpu", Quant: mc.quant, KVQuant: os.Getenv("KS0_KV")})
+ 		if err != nil {
+ 			t.Errorf("%s: load: %v", mc.name, err)
+ 			continue
+ 		}
++		say("KV cache: Options.KVQuant=%q resolves to f16=%v int8=%v", os.Getenv("KS0_KV"), m.kvH, m.kvI8)
+ 		tk, err := tokenizer.LoadGGUF(path)
+ 		if err != nil {
+ 			m.Close()

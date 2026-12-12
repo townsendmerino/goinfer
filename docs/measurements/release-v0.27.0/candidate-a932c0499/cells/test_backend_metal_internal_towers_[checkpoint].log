@@ -1,0 +1,11 @@
+# go test -json -count=1 -tags goinfer_testhooks -timeout 45m -run ^(TestG4AMetal_realParity|TestG4VMetal_realParity)$ github.com/townsendmerino/goinfer/backend/metal/internal/towers
+# (in /Users/francistownsend-merino/goinfer-bench/relgate-v0270-a932-qf-wt/backend/metal)
+
+=== RUN   TestG4AMetal_realParity
+    gemma4_audio_real_test.go:31: set GOINFER_EG2_REAL=1 (loads the real checkpoint)
+--- SKIP: TestG4AMetal_realParity (0.00s)
+=== RUN   TestG4VMetal_realParity
+    gemma4_vision_real_test.go:59: set GOINFER_EG2_REAL=1 (loads the real checkpoint)
+--- SKIP: TestG4VMetal_realParity (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/metal/internal/towers	0.326s

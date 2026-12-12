@@ -26,7 +26,9 @@ SSD. Greedy.
   arm64 kernel fingerprints match with the branch linked.
 - **Not explained:** decode right after the 3,900-token prompt read 180/181 ms a token in A and 257/198 in B, every lane together, though decode runs the
   same M = 1 code in both arms. Peak footprint is 85 MiB higher at 512 tokens while maximum resident size is level, and the new code's scratch is
-  4·K bytes. Neither is tested here.
+  4·K bytes. Neither is tested here. A rerun at `a932c0499`
+  ([`phi3-decode-after-long-prompt-2026-12-11`](../phi3-decode-after-long-prompt-2026-12-11/README.md)) read that decode at 160 to 168
+  ms a token in 26 runs, none of them valid under its registered rule; the 257 ms reading did not recur in them.
 
 **Files.** `window.sh` ran it, `gate.py` is the busy gate, `t4_kill_bench_test.go.txt` is the kill arm's benchmark (built into both arms with
 `go test -overlay`), `grade.py` grades it (`grade.txt`), `kill.txt` and `window.log.gz` are the raw output.
