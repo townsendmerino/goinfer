@@ -415,3 +415,24 @@ The proposal was the tag's waited loop with `GOINFER_CUDA_MOE_EXPERT_MAJOR=0`, 8
 identical, before the sample's 9-minute timeout). 800 cells would be 8.2 hours; 170 minutes holds about 270 cells, and
 a clean 270 has a 23% chance at the waited cells' rate. The third control has also put the defect inside the
 expert-major path's slot cache, so a clean run with that path off is the expected result. It is not registered here.
+
+## Fourth control, 2026-12-12: is the slot wrong, and which bytes? (registered before its first cell; run at the maintainer's word)
+
+- **Question.** When a waited cell differs, does a cache slot hold bytes other than its expert's source, and if so which
+  bytes, whose, and do they stay?
+- **Instrument.** `run-soak.sh G`: the third control's loop with `-decomp.dmaverify`, on the tag plus
+  `pt2-soak-instrument-v2.patch` (sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
+  `a693ee500f4a…`). The patch adds two things to the first one. The slot check, which ran only after overlap uploads,
+  now also runs after waited ones: at the end of each run for the slots still resident, and for every slot just before
+  a waited upload overwrites it, so no upload escapes by being evicted. And a slot that differs is described: how many
+  bytes, in which runs of bytes, whether the span equals another expert's source or occurs elsewhere in the stack, and
+  whether a second readback still differs.
+- **Planted red** (`plant-red-v2.log`): 64 bytes of one slot overwritten after its waited upload. The check names the
+  layer, slot and expert and the 63 differing bytes, and the cell differs in 3 rows of that layer's run, the same shape
+  as the differing cells of the third control. A first version of the check, at the run's end only, missed the same
+  plant because the slot was evicted later in its run; that is why the overwrite-time check was added.
+- **Count.** Up to 16 processes of 60 cells at about 10.0 s a cell, no new process after 9,600 s: at most about 2 h 45
+  min by day under the exclusive timing lock. It stops after the first process with a differing cell or a slot mismatch.
+- **Outcomes.** **A slot mismatch with a differing cell:** the upload path left wrong bytes; the detail says which.
+  **A differing cell and no mismatch:** the slots hold their sources, so the wrong rows come from the kernels or their
+  scratch, not from the cache. **Clean:** the check's readbacks may hide it; nothing is concluded beyond the count.

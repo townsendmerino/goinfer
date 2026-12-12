@@ -1,0 +1,610 @@
+diff --git a/backend/cuda/moe_expert_major.go b/backend/cuda/moe_expert_major.go
+index 76c3543c8..4b16fcc47 100644
+--- a/backend/cuda/moe_expert_major.go
++++ b/backend/cuda/moe_expert_major.go
+@@ -3,7 +3,10 @@
+ package cuda
+ 
+ import (
++	"bytes"
+ 	"fmt"
++	"os"
++	"unsafe"
+ 
+ 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+ 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
+@@ -204,6 +207,7 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+ 	// device (prefillDMAExpert), so the copy runs under the launches already queued; without them it uploads and waits.
+ 	dma := r.prefillDMABegin()
+ 	prevSlot := -1
++	r.pfAdmits = r.pfAdmits[:0]
+ 	admitExpert := func(e uint32) (Buffer, error) {
+ 		if dma && prevSlot >= 0 {
+ 			// the launches queued since the last admit are the last readers of prevSlot so far
+@@ -214,12 +218,35 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+ 		}
+ 		slotNo, hit := c.Admit(e)
+ 		prevSlot = slotNo
++		if r.pfRunHook != nil {
++			r.pfAdmits = append(r.pfAdmits, pfAdmit{e, slotNo, hit, dma && !hit && r.pfUsed[slotNo], len(byExpert[e])})
++		}
+ 		if !hit {
+ 			tp = r.profMoeLap(moeExpertPart, tp)
+ 			var ue error
+ 			if dma {
+ 				ue = r.prefillDMAExpert(Ly, int(e), slotNo)
+ 			} else {
++				if r.pfDMAVerify != nil { // PT2: the slot's last waited upload is checked just before it is overwritten
++					if r.pfSlotExp == nil {
++						r.pfSlotExp = map[int][]int32{}
++					}
++					se := r.pfSlotExp[Ly.idx]
++					if se == nil {
++						se = make([]int32, r.cacheSlots)
++						for i := range se {
++							se[i] = -1
++						}
++						r.pfSlotExp[Ly.idx] = se
++					}
++					if old := se[slotNo]; old >= 0 {
++						_ = r.stream.Sync()
++						if r.pfCheckSlot(Ly, pfDMAMiss{slotNo, uint32(old)}) {
++							r.pfDMAChecked++
++						}
++					}
++					se[slotNo] = int32(e)
++				}
+ 				r.expBatch = r.expBatch[:0]
+ 				r.appendExpertSlot(&Ly.expGU, int(e), slotNo)
+ 				r.appendExpertSlot(&Ly.expDown, int(e), slotNo)
+@@ -227,6 +254,9 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+ 				if pe := r.permuteQueued(ue != nil); ue == nil {
+ 					ue = pe
+ 				}
++				if ue == nil && r.pfDMAVerify != nil { // PT2: a waited upload's slot is checked at the run's end too
++					r.pfDMAMissed = append(r.pfDMAMissed, pfDMAMiss{slotNo, e})
++				}
+ 			}
+ 			if ue != nil {
+ 				c.Unadmit(slotNo, e)
+@@ -245,6 +275,9 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+ 	if ce != nil {
+ 		return ce
+ 	}
++	if dma || len(r.pfDMAMissed) > 0 {
++		r.pfDMACheck(Ly)
++	}
+ 	tp = r.profMoeLap(moeExpertPart, tp)
+ 
+ 	// --- Phase 3: fold each row in RANK order with the per-row kernel's own fused multiply-add: topK launches, each over all
+@@ -278,10 +311,242 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+ 		}
+ 	}
+ 	r.profMoeLap(moeSharedPart, tp)
++	if r.pfRunHook != nil {
++		_ = r.stream.Sync()
++		r.pfRunHook(Ly.idx, M, xB, st.hostIdx, r.pfAdmits)
++	}
+ 	cudaMoeExpertMajorRuns++
+ 	return nil
+ }
+ 
++// pfAdmit is one admit of an expert-major run, for the PT2 soak's log (debug patch, not for merge).
++type pfAdmit struct {
++	e      uint32
++	slot   int
++	hit    bool
++	waited bool // a miss whose copy waits on the device for the slot's previous reader in this run
++	pairs  int
++}
++
++type pfDMAMiss struct {
++	slot int
++	e    uint32
++}
++
++// pfPermuteWord is w4_nibble_permute on one word: nibble k goes to 2k for k < 4 and to 2(k-4)+1 otherwise.
++func pfPermuteWord(x uint32) uint32 {
++	var o uint32
++	for k := 0; k < 8; k++ {
++		p := 2 * k
++		if k >= 4 {
++			p = 2*(k-4) + 1
++		}
++		o |= ((x >> (4 * k)) & 0xF) << (4 * p)
++	}
++	return o
++}
++
++// pfDMACheck (PT2 soak, debug patch) drains both streams and compares every slot this run filled, and still holds, with its
++// source: a pinned host stack's bytes as they are, or a .giw mapping's words permuted as w4_nibble_permute permutes them, and
++// the scales. It counts the slots it compared in pfDMAChecked, so a caller can tell a clean check from one that compared nothing.
++func (r *cudaResident) pfDMACheck(Ly *cudaLayer) {
++	if r.pfDMAVerify == nil || len(r.pfDMAMissed) == 0 {
++		return
++	}
++	_ = r.stream.Sync()
++	_ = r.dmaQ.Sync()
++	c := Ly.expCache
++	for _, m := range r.pfDMAMissed {
++		if !c.Resident(m.e) { // evicted later in the run; an expert is admitted once a run, so a resident one is still in its slot
++			r.pfDMAEvicted++
++			continue
++		}
++		if r.pfCheckSlot(Ly, m) {
++			r.pfDMAChecked++
++		}
++	}
++	r.pfDMAMissed = r.pfDMAMissed[:0]
++}
++
++// pfCheckSlot (PT2, debug patch) compares slot m.slot of Ly's two expert stacks with expert m.e's source and reports each
++// difference to pfDMAVerify. The caller has drained the streams. It reports whether it compared anything.
++func (r *cudaResident) pfCheckSlot(Ly *cudaLayer, m pfDMAMiss) bool {
++	compared := false
++	{
++		for wi, w := range []*cudaWQ{&Ly.expGU, &Ly.expDown} {
++			var srcW, srcS []byte
++			permuted := false
++			switch g := w.giw; {
++			case g != nil:
++				for i := int(m.e) * g.per; i < (int(m.e)+1)*g.per; i++ {
++					srcW = append(srcW, g.w[i].Bytes()...)
++					if g.s != nil {
++						srcS = append(srcS, g.s[i].Bytes()...)
++					}
++				}
++				permuted = !w.native
++			case w.srcW != nil:
++				wLen, sLen := w.perExpertW*4, w.perExpertS*2
++				srcW = w.srcW.Bytes()[int(m.e)*wLen : (int(m.e)+1)*wLen]
++				if w.srcS != nil && sLen > 0 {
++					srcS = w.srcS.Bytes()[int(m.e)*sLen : (int(m.e)+1)*sLen]
++				}
++			default:
++				continue
++			}
++			hw := r.pfDMAGotW[len(srcW)/4]
++			if hw == nil { // page-locked, so the readback is a direct copy; kept until the process ends
++				var he error
++				if hw, he = gpu.NewHostBuffer[uint32](r.dev, len(srcW)/4); he != nil {
++					r.pfDMAVerify(Ly.idx, m.slot, m.e, "host buffer W: "+he.Error(), wi)
++					continue
++				}
++				if r.pfDMAGotW == nil {
++					r.pfDMAGotW = map[int]*gpu.HostBuffer[uint32]{}
++				}
++				r.pfDMAGotW[len(srcW)/4] = hw
++			}
++			gotW := hw.Slice()
++			if e := gpu.ReadToHost(w.W.At(m.slot*w.perExpertW*4), hw); e != nil {
++				r.pfDMAVerify(Ly.idx, m.slot, m.e, "download W: "+e.Error(), wi)
++				continue
++			}
++			compared = true
++			// An unpermuted slot is its source byte for byte (the host is little-endian); the word loop below runs only to
++			// name the first differing word, or for a permuted slot.
++			sameW := !permuted && len(gotW) > 0 && bytes.Equal(unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW)), srcW)
++			for i := 0; !sameW && i < len(gotW); i++ {
++				x := uint32(srcW[4*i]) | uint32(srcW[4*i+1])<<8 | uint32(srcW[4*i+2])<<16 | uint32(srcW[4*i+3])<<24
++				want := x
++				if permuted {
++					want = pfPermuteWord(x)
++				}
++				if gotW[i] != want {
++					what := "W differs"
++					if permuted && gotW[i] == x {
++						what = "W not permuted"
++					}
++					r.pfDMAVerify(Ly.idx, m.slot, m.e, fmt.Sprintf("stack %d: %s", wi, what), i)
++					if !permuted && w.srcW != nil {
++						r.pfDetail(Ly.idx, m, wi, "W", unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW)), w.srcW.Bytes(), func() []byte {
++							if e := gpu.ReadToHost(w.W.At(m.slot*w.perExpertW*4), hw); e != nil {
++								return nil
++							}
++							return unsafe.Slice((*byte)(unsafe.Pointer(&gotW[0])), 4*len(gotW))
++						})
++					}
++					break
++				}
++			}
++			if len(srcS) > 0 {
++				hs := r.pfDMAGotS[len(srcS)/2]
++				if hs == nil {
++					var he error
++					if hs, he = gpu.NewHostBuffer[uint16](r.dev, len(srcS)/2); he != nil {
++						r.pfDMAVerify(Ly.idx, m.slot, m.e, "host buffer S: "+he.Error(), wi)
++						continue
++					}
++					if r.pfDMAGotS == nil {
++						r.pfDMAGotS = map[int]*gpu.HostBuffer[uint16]{}
++					}
++					r.pfDMAGotS[len(srcS)/2] = hs
++				}
++				gotS := hs.Slice()
++				if e := gpu.ReadToHost(w.ws16.At(m.slot*w.perExpertS*2), hs); e != nil {
++					r.pfDMAVerify(Ly.idx, m.slot, m.e, "download S: "+e.Error(), wi)
++					continue
++				}
++				sameS := bytes.Equal(unsafe.Slice((*byte)(unsafe.Pointer(&gotS[0])), 2*len(gotS)), srcS)
++				for i := 0; !sameS && i < len(gotS); i++ {
++					if gotS[i] != uint16(srcS[2*i])|uint16(srcS[2*i+1])<<8 {
++						r.pfDMAVerify(Ly.idx, m.slot, m.e, fmt.Sprintf("stack %d: scales differ", wi), i)
++						if w.srcS != nil {
++							r.pfDetail(Ly.idx, m, wi, "S", unsafe.Slice((*byte)(unsafe.Pointer(&gotS[0])), 2*len(gotS)), w.srcS.Bytes(), func() []byte {
++								if e := gpu.ReadToHost(w.ws16.At(m.slot*w.perExpertS*2), hs); e != nil {
++									return nil
++								}
++								return unsafe.Slice((*byte)(unsafe.Pointer(&gotS[0])), 2*len(gotS))
++							})
++						}
++						break
++					}
++				}
++			}
++		}
++	}
++	return compared
++}
++
++// pfDetail (PT2, debug patch) describes a slot whose bytes differ from expert m.e's part of the whole pinned stack src:
++// how many bytes differ and where, the runs of differing bytes, which other expert's source the differing span equals, a
++// sample, and whether a second readback still differs.
++func (r *cudaResident) pfDetail(l int, m pfDMAMiss, wi int, kind string, got, src []byte, reread func() []byte) {
++	n := len(got)
++	want := src[int(m.e)*n : (int(m.e)+1)*n]
++	first, last, cnt, runs := -1, -1, 0, 0
++	var runList []string
++	rs := -1
++	for i := 0; i <= n; i++ {
++		d := i < n && got[i] != want[i]
++		if d {
++			if first < 0 {
++				first = i
++			}
++			last = i
++			cnt++
++			if rs < 0 {
++				rs = i
++			}
++		} else if rs >= 0 {
++			runs++
++			if len(runList) < 12 {
++				runList = append(runList, fmt.Sprintf("[%d,%d)", rs, i))
++			}
++			rs = -1
++		}
++	}
++	fmt.Fprintf(os.Stderr, "[verify-detail] layer %d slot %d expert %d stack %d %s: %d of %d bytes differ, span [%d,%d], %d runs, first runs %v\n",
++		l, m.slot, m.e, wi, kind, cnt, n, first, last, runs, runList)
++	if first < 0 {
++		return
++	}
++	hi := min(last+1, first+64)
++	fmt.Fprintf(os.Stderr, "[verify-detail]   got  %x\n[verify-detail]   want %x\n", got[first:hi], want[first:hi])
++	// page alignment of the span, in the slot and in the source
++	fmt.Fprintf(os.Stderr, "[verify-detail]   span offsets mod 4096: slot-relative %d..%d; source-absolute %d..%d; slot byte offset in stack %d\n",
++		first%4096, last%4096, (int(m.e)*n+first)%4096, (int(m.e)*n+last)%4096, m.slot*n)
++	var eq, eqAll []int
++	for e := 0; (e+1)*n <= len(src); e++ {
++		o := src[e*n : (e+1)*n]
++		if e != int(m.e) && bytes.Equal(got[first:last+1], o[first:last+1]) {
++			eq = append(eq, e)
++		}
++		if bytes.Equal(got, o) {
++			eqAll = append(eqAll, e)
++		}
++	}
++	zero := true
++	for _, b := range got[first : last+1] {
++		if b != 0 {
++			zero = false
++			break
++		}
++	}
++	fmt.Fprintf(os.Stderr, "[verify-detail]   the differing span equals the source of experts %v; the whole slot equals experts %v; span all zero: %v\n", eq, eqAll, zero)
++	// is the span some other offset of the same expert's source (a mis-addressed copy)?
++	if span := got[first : last+1]; len(span) >= 16 {
++		if k := bytes.Index(src, span); k >= 0 {
++			fmt.Fprintf(os.Stderr, "[verify-detail]   the span's bytes occur in the source stack at byte %d (expert %d, offset %d)\n", k, k/n, k%n)
++		} else {
++			fmt.Fprintf(os.Stderr, "[verify-detail]   the span's bytes occur nowhere in this source stack\n")
++		}
++	}
++	_ = r.stream.Sync()
++	if g2 := reread(); g2 != nil {
++		fmt.Fprintf(os.Stderr, "[verify-detail]   second readback equals the source: %v\n", bytes.Equal(g2, want))
++	}
++}
++
+ // moeRouteRows is phase 1 of prefillMoEExpertMajorRun: it routes every row of the chunk, its quantized activation stored into
+ // st.mqAll/st.mScAll and its expert ids and weights into idxAll/st.wgtAll, then reads the ids back to st.hostIdx once.
+ func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, st *moeExpertMajorState, idxAll Buffer, M, hidden int) error {
+@@ -680,6 +945,9 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
+ 		}
+ 		r.pfStageOff = 0
+ 	}
++	if r.pfDMAVerify != nil {
++		r.pfDMAMissed = append(r.pfDMAMissed, pfDMAMiss{slot, uint32(e)})
++	}
+ 	if err := r.prefillDMASlot(&Ly.expGU, e, slot); err != nil {
+ 		return err
+ 	}
+diff --git a/backend/cuda/prefill_decomp_test.go b/backend/cuda/prefill_decomp_test.go
+index 0b3c42621..4f186a3d6 100644
+--- a/backend/cuda/prefill_decomp_test.go
++++ b/backend/cuda/prefill_decomp_test.go
+@@ -7,6 +7,7 @@ import (
+ 	"encoding/binary"
+ 	"flag"
+ 	"fmt"
++	"hash/crc32"
+ 	"hash/fnv"
+ 	"math"
+ 	"os"
+@@ -15,6 +16,7 @@ import (
+ 	"strings"
+ 	"testing"
+ 	"time"
++	"unsafe"
+ 
+ 	gc "github.com/eitamring/gocudrv/cuda"
+ 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+@@ -27,6 +29,9 @@ var (
+ 	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
+ 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
+ 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
++	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
++	decompRunHash = flag.Bool("decomp.runhash", false, "race hunt: hash every row of the residual after each expert-major run, and on the first run of a cell that differs from the waited-upload run print the rows, their common experts and those experts' admits")
++	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
+ 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
+ 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
+ 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
+@@ -153,6 +158,206 @@ func TestPrefillDecomp(t *testing.T) {
+ 	if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_RUNS")); err == nil && v > 0 {
+ 		runs = v
+ 	}
++	if *decompStress > 0 {
++		rows := embs[:depths[0]]
++		hash := func(logits []float32) uint64 {
++			h := fnv.New64a()
++			var b [4]byte
++			for _, v := range logits {
++				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
++				h.Write(b[:])
++			}
++			return h.Sum64()
++		}
++		var last []float32 // the last run's logits, kept for a differing cell's dump
++		run := func() (uint64, time.Duration) {
++			rf.Reset()
++			t0 := time.Now()
++			logits, e := rf.PrefillLast(context.Background(), rows, 0)
++			if e != nil {
++				t.Fatalf("stress: %v", e)
++			}
++			last = logits
++			return hash(logits), time.Since(t0)
++		}
++		box := func() string {
++			la, _ := os.ReadFile("/proc/loadavg")
++			avail := "?"
++			if mi, e := os.ReadFile("/proc/meminfo"); e == nil {
++				for ln := range strings.SplitSeq(string(mi), "\n") {
++					if f := strings.Fields(ln); len(f) >= 2 && f[0] == "MemAvailable:" {
++						if kb, e := strconv.Atoi(f[1]); e == nil {
++							avail = fmt.Sprintf("%.1f GB", float64(kb)/1048576)
++						}
++					}
++				}
++			}
++			l1 := "?"
++			if f := strings.Fields(string(la)); len(f) > 0 {
++				l1 = f[0]
++			}
++			return "load " + l1 + " avail " + avail
++		}
++		keep := os.Getenv("GOINFER_STRESS_KEEP") // a folder: a differing cell's logits go there
++		was := rf.prefillDMAOff
++		rf.prefillDMAOff = true
++		want, _ := run()
++		if h, _ := run(); h != want {
++			t.Fatalf("stress: two waited-upload runs differ (%016x, %016x)", want, h)
++		}
++		rf.prefillDMAOff = was
++		bad := 0
++		if *decompVerify {
++			rf.pfDMAVerify = func(l, slot int, e uint32, what string, at int) {
++				bad++
++				fmt.Fprintf(os.Stderr, "[stress] VERIFY layer %d slot %d expert %d: %s at element %d\n", l, slot, e, what, at)
++			}
++		}
++		var ref [][]uint32 // per expert-major run of a cell, the CRC of each residual row after it
++		var runNo, cellNo int
++		var cellBad bool
++		if *decompRunHash {
++			tab := crc32.MakeTable(crc32.Castagnoli)
++			var buf []float32
++			record := true
++			rf.pfRunHook = func(l, M int, xB Buffer, hostIdx []uint32, admits []pfAdmit) {
++				k := runNo
++				runNo++
++				if !record && cellBad {
++					return
++				}
++				h := rf.hidden
++				if cap(buf) < M*h {
++					buf = make([]float32, M*h)
++				}
++				buf = buf[:M*h]
++				if e := gpu.Download(xB, buf); e != nil {
++					t.Fatalf("runhash: %v", e)
++				}
++				crcs := make([]uint32, M)
++				for i := range M {
++					crcs[i] = crc32.Checksum(unsafe.Slice((*byte)(unsafe.Pointer(&buf[i*h])), 4*h), tab)
++				}
++				if record {
++					ref = append(ref, crcs)
++					return
++				}
++				if k >= len(ref) || len(ref[k]) != M {
++					cellBad = true
++					fmt.Fprintf(os.Stderr, "[runhash] cell %d run %d layer %d: %d rows, the waited cell had no such run\n", cellNo, k, l, M)
++					return
++				}
++				var bad []int
++				for i := range M {
++					if crcs[i] != ref[k][i] {
++						bad = append(bad, i)
++					}
++				}
++				if len(bad) == 0 {
++					return
++				}
++				cellBad = true
++				topK := rf.topK
++				common := map[uint32]int{}
++				for _, m := range bad {
++					for j := range topK {
++						common[hostIdx[m*topK+j]]++
++					}
++				}
++				hits, waited, maxPairs := 0, 0, 0
++				pos := map[uint32]int{}
++				for i, a := range admits {
++					pos[a.e] = i
++					if a.hit {
++						hits++
++					}
++					if a.waited {
++						waited++
++					}
++					maxPairs = max(maxPairs, a.pairs)
++				}
++				fmt.Fprintf(os.Stderr, "[runhash] cell %d run %d layer %d M=%d: %d rows differ (first %v); run: %d admits, %d hits, %d copies that waited for a reader, widest expert %d pairs\n",
++					cellNo, k, l, M, len(bad), bad[:min(len(bad), 12)], len(admits), hits, waited, maxPairs)
++				type cand struct {
++					e uint32
++					n int
++				}
++				var cs []cand
++				for e, n := range common {
++					cs = append(cs, cand{e, n})
++				}
++				slices.SortFunc(cs, func(a, b cand) int { return b.n - a.n })
++				for _, c := range cs[:min(len(cs), 4)] {
++					i, ok := pos[c.e]
++					if !ok {
++						continue
++					}
++					a := admits[i]
++					prev, next := "none", "none"
++					for q := i - 1; q >= 0; q-- {
++						if admits[q].slot == a.slot {
++							prev = fmt.Sprintf("expert %d at admit %d (hit=%v, %d pairs)", admits[q].e, q, admits[q].hit, admits[q].pairs)
++							break
++						}
++					}
++					for q := i + 1; q < len(admits); q++ {
++						if admits[q].slot == a.slot {
++							next = fmt.Sprintf("expert %d at admit %d (waited=%v, %d pairs)", admits[q].e, q, admits[q].waited, admits[q].pairs)
++							break
++						}
++					}
++					fmt.Fprintf(os.Stderr, "[runhash]   expert %d is in %d of the %d differing rows and has %d pairs: admit %d of %d, slot %d, hit=%v, waited=%v; the slot's user before: %s; after: %s\n",
++						c.e, c.n, len(bad), a.pairs, i, len(admits), a.slot, a.hit, a.waited, prev, next)
++				}
++			}
++			was := rf.prefillDMAOff
++			rf.prefillDMAOff = true
++			if h, _ := run(); h != want {
++				t.Fatalf("runhash: the recording waited-upload run differs (%016x, want %016x)", h, want)
++			}
++			rf.prefillDMAOff = was
++			record = false
++			fmt.Fprintf(os.Stderr, "[runhash] recorded %d runs of the waited cell\n", len(ref))
++		}
++		differ, t0 := 0, time.Now()
++		var wall time.Duration
++		rf.pfDMAChecked, rf.pfDMAEvicted = 0, 0
++		for i := range *decompStress {
++			runNo, cellNo, cellBad = 0, i+1, false
++			at, bad0 := box(), bad
++			h, d := run()
++			wall += d
++			verdict := "same"
++			if h != want {
++				differ++
++				verdict = "DIFFERS"
++				fmt.Fprintf(os.Stderr, "[stress] cell %d DIFFERS: %016x, want %016x\n", i+1, h, want)
++				if keep != "" {
++					raw := make([]byte, 4*len(last))
++					for k, v := range last {
++						binary.LittleEndian.PutUint32(raw[4*k:], math.Float32bits(v))
++					}
++					f := fmt.Sprintf("%s/differing-N%d-cell%d-%016x.logits.f32", keep, len(rows), i+1, h)
++					if e := os.WriteFile(f, raw, 0o644); e != nil {
++						fmt.Fprintf(os.Stderr, "[stress] cell %d: could not keep the logits: %v\n", i+1, e)
++					} else {
++						fmt.Fprintf(os.Stderr, "[stress] cell %d: logits kept at %s\n", i+1, f)
++					}
++				}
++			}
++			fmt.Fprintf(os.Stderr, "[stress] N=%d cell %d of %d: %s; %.3f s; start %s; so far %d differ, %d slot mismatches (%d in this cell), %d slots compared; elapsed %.0f s\n",
++				len(rows), i+1, *decompStress, verdict, d.Seconds(), at, differ, bad, bad-bad0, rf.pfDMAChecked, time.Since(t0).Seconds())
++		}
++		t.Logf("stress off=%q slots=%d N=%d: %d of %d cells differ from the waited-upload logits (%016x); %d slot mismatches over %d slots compared (%d misses skipped, evicted later in their run); mean cell %.3f s",
++			*decompOff, rf.cacheSlots, len(rows), differ, *decompStress, want, bad, rf.pfDMAChecked, rf.pfDMAEvicted, wall.Seconds()/float64(*decompStress))
++		if differ > 0 || bad > 0 {
++			t.Errorf("stress: %d differing cells and %d slot mismatches", differ, bad)
++		}
++		if *decompVerify && rf.pfDMAChecked == 0 {
++			t.Errorf("stress: -decomp.dmaverify compared no slot, so the verifier checked nothing")
++		}
++		return
++	}
+ 	if *decompPairs != "" {
+ 		runDecompPairs(t, rf, *decompPairs, embs[:depths[0]])
+ 		return
+diff --git a/backend/cuda/resident_moe.go b/backend/cuda/resident_moe.go
+index 1d5064f86..871c98e2a 100644
+--- a/backend/cuda/resident_moe.go
++++ b/backend/cuda/resident_moe.go
+@@ -414,17 +414,25 @@ type moeState struct {
+ 	// It gates compiling fScaleVec, the dense per-layer-output-scalar kernel (segB's dense tail), which has nothing
+ 	// router-specific about it.
+ 	gemma4Dense                                             bool
+-	sharedInter                                             int                    // width of the always-on shared expert (0 ⇒ none)
+-	bMoeFold                                                Pipeline               // moe_fold_wacc (moe_fold.cu); zero when it did not load
+-	bMoeRows, bGluRows                                      Pipeline               // gemv_w4a8_moe_rows, glu_quant_rows (moe_rows.cu); zero when they did not load
+-	moeRowsOff                                              bool                   // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
+-	bRouterRows, bRouteRows                                 Pipeline               // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
+-	routeRowsOff                                            bool                   // test seam: route the expert-major path's rows one launch pair a row
+-	prefillDMAOff                                           bool                   // test seam: the expert-major prefill uploads each miss and waits, as without the overlap resources
+-	pfUse, pfLoad                                           []gpu.Event            // per cache slot: the last launch queued that reads it, and its queued copy (prefillDMAExpert)
+-	pfUsed                                                  []bool                 // per cache slot: pfUse was recorded in this expert-major call
+-	pfStage                                                 *gpu.HostBuffer[uint8] // pinned staging for the expert-major prefill's pageable expert copies (prefillDMACopy)
+-	pfStageOff                                              int                    // bytes of pfStage queued since dmaQ last drained
++	sharedInter                                             int                                                           // width of the always-on shared expert (0 ⇒ none)
++	bMoeFold                                                Pipeline                                                      // moe_fold_wacc (moe_fold.cu); zero when it did not load
++	bMoeRows, bGluRows                                      Pipeline                                                      // gemv_w4a8_moe_rows, glu_quant_rows (moe_rows.cu); zero when they did not load
++	moeRowsOff                                              bool                                                          // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
++	bRouterRows, bRouteRows                                 Pipeline                                                      // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
++	routeRowsOff                                            bool                                                          // test seam: route the expert-major path's rows one launch pair a row
++	prefillDMAOff                                           bool                                                          // test seam: the expert-major prefill uploads each miss and waits, as without the overlap resources
++	pfUse, pfLoad                                           []gpu.Event                                                   // per cache slot: the last launch queued that reads it, and its queued copy (prefillDMAExpert)
++	pfUsed                                                  []bool                                                        // per cache slot: pfUse was recorded in this expert-major call
++	pfStage                                                 *gpu.HostBuffer[uint8]                                        // pinned staging for the expert-major prefill's pageable expert copies (prefillDMACopy)
++	pfStageOff                                              int                                                           // bytes of pfStage queued since dmaQ last drained
++	pfRunHook                                               func(l, M int, xB Buffer, hostIdx []uint32, admits []pfAdmit) // PT2 soak (debug patch): called after each expert-major run, the compute stream drained
++	pfAdmits                                                []pfAdmit                                                     // PT2 soak: the admits of the current run, in order
++	pfDMAVerify                                             func(l, slot int, e uint32, what string, at int)              // PT2 soak: called for a slot whose device bytes differ from its source at the end of a run
++	pfDMAMissed                                             []pfDMAMiss                                                   // PT2 soak: the misses of the current run
++	pfDMAChecked, pfDMAEvicted                              int                                                           // PT2 soak: slots pfDMACheck compared with their source, and misses it skipped because the expert was evicted later in the run
++	pfDMAGotW                                               map[int]*gpu.HostBuffer[uint32]                               // PT2 soak: pfDMACheck's page-locked readback buffers, by length
++	pfDMAGotS                                               map[int]*gpu.HostBuffer[uint16]
++	pfSlotExp                                               map[int][]int32 // PT2 soak: per layer, the expert each slot's last waited upload carried, -1 for none
+ 	fRoute, fRouterGemv, fMoEGemv, fMoEWacc, fSharedCombine Pipeline
+ 	fMoEWaccBias                                            Pipeline // gpt-oss: wacc + per-expert down bias
+ 	fRouterF32, fScaleWgt, fRmsNW, fScaleVec                Pipeline // gemma4 MoE (router_f32 module)

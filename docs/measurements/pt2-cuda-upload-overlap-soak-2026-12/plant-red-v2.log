@@ -1,0 +1,18 @@
+[stress] VERIFY layer 10 slot 55 expert 63: stack 0: W differs at element 1024
+[verify-detail] layer 10 slot 55 expert 63 stack 0 W: 63 of 1048576 bytes differ, span [4096,4159], 2 runs, first runs [[4096,4132) [4133,4160)]
+[verify-detail]   got  a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5
+[verify-detail]   want a628a98df826975b958a96b699947b5684efd4776868ca65865a8b87a7d7eab86c95cb82a5cf8c6656b55ca9f97b76556889ba8a96621c69a857a79c88b87b82
+[verify-detail]   span offsets mod 4096: slot-relative 0..63; source-absolute 0..63; slot byte offset in stack 57671680
+[verify-detail]   the differing span equals the source of experts []; the whole slot equals experts []; span all zero: false
+[verify-detail]   the span's bytes occur nowhere in this source stack
+[verify-detail]   second readback equals the source: false
+[runhash] cell 1 run 50 layer 10 M=1024: 3 rows differ (first [126 459 720]); run: 191 admits, 56 hits, 0 copies that waited for a reader, widest expert 925 pairs
+[stress] cell 1 DIFFERS: e113a553338ff6cb, want 19a448a385cf36a5
+[stress] cell 1: logits kept at /home/francis/goinfer-bench/pt2-soak/plant2/differing-N2048-cell1-e113a553338ff6cb.logits.f32
+[stress] N=2048 cell 1 of 4: DIFFERS; 10.021 s; start load 1.44 avail 41.0 GB; so far 1 differ, 1 slot mismatches (1 in this cell), 14763 slots compared; elapsed 10 s
+[stress] N=2048 cell 2 of 4: same; 10.032 s; start load 1.54 avail 41.0 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 29544 slots compared; elapsed 20 s
+[stress] N=2048 cell 3 of 4: same; 10.036 s; start load 1.99 avail 41.0 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 44321 slots compared; elapsed 30 s
+[stress] N=2048 cell 4 of 4: same; 10.046 s; start load 2.38 avail 41.0 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 59098 slots compared; elapsed 40 s
+    prefill_decomp_test.go:351: stress off="dma" slots=56 N=2048: 1 of 4 cells differ from the waited-upload logits (19a448a385cf36a5); 1 slot mismatches over 59098 slots compared (23258 misses skipped, evicted later in their run); mean cell 10.034 s
+    prefill_decomp_test.go:354: stress: 1 differing cells and 1 slot mismatches
+--- FAIL: TestPrefillDecomp (78.74s)
