@@ -102,7 +102,7 @@ const (
 
 // readTask reads pid's task_vm_info through its task name port (task_name_for_pid needs no entitlement for the user's own
 // processes, where task_for_pid does). The offsets are struct task_vm_info's: resident_size 16, internal 48, compressed 120,
-// compressed_peak 128, phys_footprint 144.
+// compressed_peak 128, phys_footprint 144, ledger_phys_footprint_peak 168.
 func readTask(pid int) (TaskVM, bool) {
 	h := machOnce()
 	var port uint32
@@ -114,7 +114,7 @@ func readTask(pid int) (TaskVM, bool) {
 	if h.taskInfo(port, taskVMInfo, unsafe.Pointer(&buf[0]), &n) != 0 || int(n)*4 < taskVMInfoBytes {
 		return TaskVM{}, false
 	}
-	return decodeTaskVM(buf[:taskVMInfoBytes]), true
+	return decodeTaskVM(buf[:int(n)*4]), true
 }
 
 // jetsamAvailable is vm.page_pageable_external_count + vm.page_free_count times the page size: what XNU counts as available pages

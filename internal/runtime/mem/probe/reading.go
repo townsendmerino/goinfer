@@ -22,9 +22,11 @@ type Reading struct {
 const PressureBuffer = 500 << 20
 
 // TaskVM is another process's memory as task_info(TASK_VM_INFO) reports it, in bytes. Compressed is its pages in the compressor, held
-// in memory or swapped to disk: macOS keeps no separate per-process disk-swap figure.
+// in memory or swapped to disk: macOS keeps no separate per-process disk-swap figure. PhysFootprintPeak is the largest
+// PhysFootprint the process has had since it started, so one late read gives a run's peak; it is 0 where the kernel's reply
+// stops short of it.
 type TaskVM struct {
-	Resident, Internal, Compressed, CompressedPeak, PhysFootprint int64
+	Resident, Internal, Compressed, CompressedPeak, PhysFootprint, PhysFootprintPeak int64
 }
 
 // ReadTask reads pid's TaskVM; ok is false where the platform has none or the query was refused.
