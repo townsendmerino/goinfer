@@ -579,6 +579,13 @@ hit the same source byte in different slots (next), or a memory test of the mach
   4:** neither a fixed host page nor a fixed card page; something else with a page's alignment in the transfer. **One
   event only, or none:** nothing is added.
 
+## Sixth control result, 2026-12-12: stopped for the reboot, no event
+
+12:36 to 14:00 PST, `run-soak.sh I` (`control-2026-12-12/control-i-run.log`). Seven processes of 60 cells were clean and
+the eighth had 45 clean cells when the run was stopped by hand, at the maintainer's word, so that he could reboot to
+turn the memory profile off. **465 cells, no differing cell, no slot mismatch,** so no address was printed and the
+question of repeats in one process is not answered. The count joins the rate below.
+
 ## The memory-speed test (registered before its first cell; to run after the maintainer turns the memory profile off)
 
 - **What was learned first, by the maintainer with root (2026-12-12):** the firmware's memory profile (DOCP) is on. Four
@@ -592,10 +599,10 @@ hit the same source byte in different slots (next), or a memory test of the mach
   1,024-row regime, at most 400 MiB of the card in use at the start, exclusive timing lock.
 - **Count.** 8 processes of 120 cells, 960 cells, about 105 minutes. It stops after the first process with a differing
   cell.
-- **The rate it is held against.** At 3,600 MT/s the waited-cell loops of 2026-12-11 and 12 gave 8 events in 2,451
+- **The rate it is held against.** At 3,600 MT/s the waited-cell loops of 2026-12-11 and 12 gave 8 events in 2,556
   cells (the unpatched binary 4 in 1,011; the third control 2 events in 480; the fourth 1 in 360; the fifth 1 in 240;
-  the sixth none in its first 360), about 1 in 306.
-- **Outcomes.** **960 clean cells:** a 4% chance if the rate were unchanged, so it supports the memory speed as the
+  the sixth none in 465), about 1 in 320.
+- **Outcomes.** **960 clean cells:** a 5% chance if the rate were unchanged, so it supports the memory speed as the
   cause; it is not proof, and the step back up (2,933, then 3,200) is what would show where it breaks. **A differing
   cell:** turning the profile off is not enough; the sticks or the board are next (two sticks at a time).
   **The record of the run states the memory speed the box booted with, as the maintainer reports it,** because nothing
