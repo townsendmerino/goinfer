@@ -1,0 +1,9 @@
+The lighthouse keeper's log for the third week of March recorded little that anyone would call remarkable, and yet it is the only account we have of how the harbour looked before the breakwater was built. On Monday the wind stood in the north-east and the fishing fleet, eleven boats in all, stayed inside the bar; the keeper counted them twice, as was his habit, and wrote the number in the margin beside the barometer reading of 29.84 inches. On Tuesday the glass fell to 29.61 and by noon a grey swell was breaking across the outer reef, so that the supply cutter from the mainland, due at two o'clock, did not arrive until Thursday. He trimmed the lamp at dusk, wound the clockwork that turned the lens, and noted that the oil in the lower tank stood at 412 gallons, enough for nine weeks at the winter rate of burning.
+
+Wednesday's entry is the longest. A schooner, the Mary Ellen out of Whitby, carrying coal and salted herring, had mistaken the channel in the dark and grounded on the sandbank half a mile to the south. The keeper lit the signal fire, rang the fog bell for forty minutes, and rowed out with his son in the small boat as soon as the tide allowed. They took off the master, the mate and four hands, none of them hurt, and brought them back to the station, where his wife gave them tea, bread and what was left of Sunday's mutton. The schooner floated free on the morning flood with her rudder damaged but her hull sound, and was towed into the harbour by two of the fishing boats, whose crews later asked the owners for a share of the cargo and were refused.
+
+def tide_height(hours_since_high, amplitude=2.4, period=12.42):
+    import math
+    return amplitude * math.cos(2 * math.pi * hours_since_high / period)
+
+In summary, the three facts a reader should keep from the log are these: first,
