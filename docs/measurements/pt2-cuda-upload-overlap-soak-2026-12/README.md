@@ -527,3 +527,40 @@ memory, the transfer or the card.** It also ran no kernels beside the copies, wh
   as the card reads it. **Flips only into the same slot, from any source:** that place on the card. **Flips in every
   arm:** the data pattern or the transfer. **No flips in 5,000 uploads:** the event is not a standing property of that
   memory or that data at 1 in 1,000 or more; a transient remains. **No event in the run:** nothing is concluded.
+
+## Fifth control result, 2026-12-12
+
+11:47 to 12:30 PST, `run-soak.sh H`, by day under the exclusive timing lock; 382 MiB in use at the start; 1,024-row
+passes, 56 slots (`control-2026-12-12/control-h-run.log`; the fourth process's log is
+`control-2026-12-12/H-block4.log.gz`). Processes 1 to 3 are clean (180 cells). In process 4, cell 46 differs
+(`4a1806e98888cdca`, one row of layer 4's run) and the slot check names one slot. 240 cells, 1 differing.
+
+- **One bit again:** layer 4, slot 52, expert 215, the down weight stack: 1 byte of 524,288 differs, at byte 269,912 of
+  the slot: the card holds `b4`, the source holds `a4`. A second readback agrees.
+- **The same place in a page and the same bit as the fourth control's event.** There: byte 212,568, `8a` read as `9a`.
+  Here: byte 269,912, `a4` read as `b4`. Both are bit 4 of a byte going from 0 to 1, and both bytes sit at offset 3,672
+  of a 4 KiB page (212,568 = 51 x 4,096 + 3,672; 269,912 = 65 x 4,096 + 3,672), in the slot and in the source stack
+  alike, because both are page-aligned. The two events are in different processes, layers, experts, stacks and slots.
+  By chance two flips agree in page offset and bit once in about 33,000.
+- **The probe: 0 wrong readbacks in 5,000 uploads** of that expert straight after the event: 2,000 from its place in
+  the pinned source to the same slot, 1,000 to another place on the card, 1,000 from a page-locked copy and 1,000 from
+  a pageable copy to the same slot.
+
+What that supports (inference):
+
+- The flips are not random: something with a 4 KiB page's alignment has one weak bit. Candidates are one physical page
+  of host memory that the card reads through, or one physical page of the card's memory. A flip that goes with the
+  data's content is excluded (different data both times), and so is goinfer's logic, which has nothing page-shaped at
+  that offset.
+- The third control's two events (the same expert, the same wrong logits, slots 44 and 18) favour the host page: the
+  expert's source bytes stay on the same host pages for the life of the process, while the slot changed. A page of the
+  card's memory would give the same slot twice.
+- Against a host page as a standing fault: 2,000 more reads of the same source bytes gave no flip, where the third
+  control's process had 2 in about 120 uploads of its expert. So if it is that page, the misread depends on conditions
+  the probe does not reproduce (its uploads are back to back, with no kernels between).
+- The counts fit one page: an event needs the weak page to be among the process's pinned expert pages (about 18 GiB of
+  64) and to hold a 0 at that bit. 3 of the 14 long processes of the third, fourth and fifth controls had events (21%),
+  and each of those had about one event per 60 cells.
+
+Not shown: which memory. That needs either a process that keeps running after its first event, to see whether repeats
+hit the same source byte in different slots (next), or a memory test of the machine, which is the maintainer's to run.
