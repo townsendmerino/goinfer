@@ -3,7 +3,9 @@
 **Status: both jobs ran on the night of 2026-12-11. Job A is clean: 1,200 of 1,200 cells identical. Job B is not clean:
 three wrong results on the shipped binaries, two of them in cells that took the waited upload. Nothing from job B is
 quoted as clean. The control of 2026-12-12 answers its question: a cold 2,048-token prefill gave different logits in a
-process where the overlap was never on. So the overlap is not needed for a wrong result, and the cause is not known.** The registration
+process where the overlap was never on. So the overlap is not needed for a wrong result, and the cause is not known.
+The second control gave another one with the folded attention and the batched router off as well, so none of those is
+needed either.** The registration
 follows unchanged from "Question" to "Files"; the result and the control come after it.
 
 ## Question
@@ -273,3 +275,35 @@ clean about one time in five. The tag's test binary can switch three more levers
 **Correction to the cell ordinals above.** A gate process runs two unprofiled reference prefills, then two traced ones,
 then its 20 graded cells. The differing cells of gate processes 1 and 10 and of the first control's process 18 are the
 9th, 8th and 9th graded cell, which is the 13th, 12th and 13th prefill of the process, not the 11th, 10th and 11th.
+
+## Second control result, 2026-12-12
+
+06:50 to 08:07 PST, `run-soak.sh D`, by day under the exclusive timing lock; 382 MiB of the card in use at the start;
+every process planned 1,024-row passes and 56 slots. The flags took: all 18 banners print `off="fold,depth,route"`,
+every cell took 10.06 to 10.15 s against 6.05 s with the levers on, and the reference hash is `19a448a385cf36a5` in
+every process, as expected (`control-2026-12-12/control-d-run.log`).
+
+**A waited cell differs with the overlap never on and the three levers off.** Processes 1 to 17 are clean (340 cells).
+Process 18 stopped at pair 7's first cell, its 13th graded cell, with logits `51350a38cc76aef9`
+(`control-2026-12-12/D-waited-018.log`). 352 cells had the reference logits before it. The control stopped there.
+
+By the rule: none of the folded attention kernels, their use below the bound, or the batched router is needed for a
+wrong result. The defect is in what remains, or outside goinfer.
+
+**Counts so far, gate cells on the unpatched v0.27.0 test binary:** 4 differing in 1,319 (2 in 617, 1 in 349, 1 in 353),
+about 1 in 330, all four in cells that took the waited upload. The differing cells are the 9th, 8th, 9th and 13th
+graded cell of their process, so the clustering noted above is weaker than it looked.
+
+**What remains.** In a cell of the second control the prefill still runs: the expert-major MoE path with its grouped
+expert kernels (the four-row kernel has no switch in the tag's test), the per-row router, the waited expert uploads, the
+exact attention and the weight GEMVs, on one card and one driver. The tag reads one more switch from the environment,
+`GOINFER_CUDA_MOE_EXPERT_MAJOR`, which was not used here.
+
+**What a check on v0.26.0 would need.** That tag's `TestPrefillDecomp` has no loop and no logits hash: it runs one
+unprofiled pass a depth and then profiled runs, whose stream drains may hide a timing defect. So there is no cell on
+that tag that can be looped and hashed without new code. `PrefillLast`, `Reset`, the serve-like load and the seeded
+embeddings are all there, so a loop is one new test file in a v0.26.0 tree and no product change. Its bundle format is
+version 18 against the tag's 19, so the 35B has to load from its GGUF or a bundle built by that tag, and its plan (pass
+width, slots) has to be read from its own banner before any count. A cold 2,048-token prefill took 12.46 s on the tree
+of 2026-12-08 (the PF0 record), so about 990 cells, the count at which a clean run has a 5% chance at 1 in 330, is about
+3.5 hours. Not run.
