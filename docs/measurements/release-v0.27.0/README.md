@@ -221,7 +221,7 @@ agreement is printed but is not a bar. Two of their comparisons did not run in a
 
 - **The CUDA test skipped whole in the GPU gate.** Its first statement skips unless `GOINFER_DNET_PARITY_CUDA` is set, and the
   gate's `cuda-parity` cell (`cudaParityCell` in `cmd/gate/grade_gpu_cuda.go`) sets only `CGO_ENABLED=0`. The cell's JSON log
-  reads `qwen35_resident_parity_test.go:30: qwen3.5 DeltaNet resident parity (set GOINFER_DNET_PARITY_CUDA=1)`, then
+  reads the test's skip message, `qwen3.5 DeltaNet resident parity (set GOINFER_DNET_PARITY_CUDA=1)`, then
   `--- SKIP: TestQwen35ResidentParityCUDA (0.00s)`. The same cell definition was in force at `55e0d04a6`.
 - **The Metal test's LFM2.5 row skipped** in the darwin deferred tests' `backend/metal` cell (`cells/test_backend_metal.log.gz`)
   and in the Metal device suite, where the test's other 23 rows pass: it reads `no qwen3_5 fixture at

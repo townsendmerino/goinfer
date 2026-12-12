@@ -5,7 +5,7 @@ cell does not set it (its environment is `CGO_ENABLED=0` only). The gate's cuda-
 log directory, not committed) has:
 
 - `--- PASS: TestPrefillG32_q4kShapesMatchDecode (0.35s)`, with `1728 cases, every output bit-equal to the decode kernel's`;
-- `qwen35_resident_parity_test.go:30: qwen3.5 DeltaNet resident parity (set GOINFER_DNET_PARITY_CUDA=1)` and
+- the skip message `qwen3.5 DeltaNet resident parity (set GOINFER_DNET_PARITY_CUDA=1)` and
   `--- SKIP: TestQwen35ResidentParityCUDA (0.00s)`.
 
 So the GPU gate at `a932c0499` (and, by the same cell definition, at `55e0d04a6`) did not compare these families' GPU output with the CPU's.
