@@ -385,3 +385,33 @@ separate those. Job A's verifier compared slots only in overlap cells, so it nev
 upload. Why only 4 of expert 22's 20 rows differ is not explained.
 
 Totals for waited cells: 8 differing in 1,491 (4 in 1,011 on the unpatched binary, 4 in 480 here), in 6 events.
+
+## The v0.26.0 control (registered before its first cell; not queued when this was written)
+
+- **Question.** Does v0.26.0 give a cold 2,048-token prefill whose logits differ, in the same regime? That says whether
+  the defect is a regression between the two tags or older.
+- **Instrument.** `run-soak.sh F`. v0.26.0's `TestPrefillDecomp` has no loop and no hash, so the cell is one new test
+  file, `pt2_waited_loop_test.go.txt` here (sha256 `4364457c1a6a…`; copied into `backend/cuda` of a v0.26.0 tree as
+  a `_test.go` file, never pushed), built with `go test -c -tags 'cuda goinfer_testhooks'` into a binary of sha256
+  `ab22af2e815e…` (aikit v1.82.0). It loads the q4_k_m GGUF as serve does with `-moe-cache-experts -ctx 32768`, takes
+  one reference prefill of `TestPrefillDecomp`'s seeded rows, and holds each following cold prefill to its logits hash.
+  No product file is changed. That tag's prefill has no upload overlap, so every cell is a waited one.
+- **Preparation, 2026-12-12 by day** (`v026-prep/`): the build loads the 35B in 31 s and plans the same regime, 1,024-row
+  passes and 56 slots; its reference logits are `19a448a385cf36a5`, the same as v0.27.0's; 3 of 3 cells identical at
+  12.35 s a cell (`sample-gguf.log`); a planted red, the last cell's rows built from another seed, fails as it should
+  (`plant-red.log`: `a54d37238376af62`, rc=1).
+- **Count.** Two jobs of 500 cells, about 105 minutes each at 12.4 s a cell. Each job is one process and stops at its
+  first differing cell.
+- **Rule.** **A differing cell:** v0.26.0 does it too, so it is not a regression of v0.27.0; the card and the driver stay
+  possible. **1,000 clean cells:** at the waited cells' rate on v0.27.0 (8 in 1,491) that has a chance under 1%, so the
+  defect came in between the tags. A v0.26.0 cell takes twice as long, so if the defect arrives per second and not per
+  cell a clean run is stronger still. **A broken process, or a plan other than 1,024-row passes and 56 slots:** nothing
+  is concluded.
+
+## The expert-major-off control: sampled, and not registered
+
+The proposal was the tag's waited loop with `GOINFER_CUDA_MOE_EXPERT_MAJOR=0`, 800 cells in 170 minutes at an assumed
+12 s a cell. The switch takes, and a cell then takes **36.9 s** (`v026-prep/expert-major-off-sample.log`: 9 cells, all
+identical, before the sample's 9-minute timeout). 800 cells would be 8.2 hours; 170 minutes holds about 270 cells, and
+a clean 270 has a 23% chance at the waited cells' rate. The third control has also put the defect inside the
+expert-major path's slot cache, so a clean run with that path off is the expected result. It is not registered here.

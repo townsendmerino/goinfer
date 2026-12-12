@@ -7,11 +7,12 @@
 #   run-soak.sh C    the control of 2026-12-12: job B's gate cell with the overlap never on (by day, under the timing lock)
 #   run-soak.sh D    the second control: C's loop with -decomp.off fold,depth,route
 #   run-soak.sh E    the third control: the patched binary, overlap off, a drain and a residual hash after every run
+#   run-soak.sh F    the v0.26.0 control: a test-only loop of waited cells on a v0.26.0 test binary
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B|C|D|E}
+JOB=${1:?usage: run-soak.sh A|B|C|D|E|F}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -83,6 +84,31 @@ if [ "$JOB" = A ]; then
     exit 1
   fi
   say "job A clean: $cells of $cells cells bit-identical"
+  exit 0
+fi
+
+if [ "$JOB" = F ]; then
+  # --- The v0.26.0 control (README.md): the test-only loop pt2_waited_loop_test.go.txt built into a v0.26.0 test binary. One
+  # process: a reference prefill, then F_CELLS cold 2,048-token prefills held to its logits. The test stops at the first
+  # differing cell. That tag's prefill has no upload overlap.
+  F_CELLS=${PT2_F_CELLS:-500}
+  SHA_V026=ab22af2e815ecb003f1596b3e65cde42eefff7e3190d8c07cf389bd79fd47a51
+  check_sha "$S/bin/cuda-test-v026" "$SHA_V026"
+  u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
+  [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use; not started"; exit 75; }
+  L=$OUT/F-v026.log
+  say "start; binary cuda-test-v026 $SHA_V026; one process of $F_CELLS waited cells of a cold 2048-token prefill; $(box)"
+  ( while sleep 20; do echo "v0.26.0 loop: $(grep -a '^\[pt2loop\] cell' "$L" 2>/dev/null | tail -1 | cut -c11-)" > "$STATE"; done ) & W=$!
+  env GOINFER_HEAVY_TESTS=1 PT2_MODEL=$(basename "$GGUF") PT2_CELLS=$F_CELLS GOINFER_MOE_DMA_OVERLAP=0 "$S/bin/cuda-test-v026" \
+    -test.run '^TestPT2WaitedLoop$' -test.v -test.timeout 170m > "$L" 2>&1
+  rc=$?; kill $W 2>/dev/null; echo "rc=$rc" >> "$L"; echo "finished" > "$STATE"
+  same=$(grep -a -c '^\[pt2loop\] cell [0-9]* of [0-9]*: same' "$L"); d=$(grep -a -c '^\[pt2loop\] cell [0-9]* of [0-9]* DIFFERS' "$L")
+  say "banner: $(grep -a -m1 '^\[pt2loop\] model=' "$L" | cut -c11-260); $(grep -a -m1 '^\[pt2loop\] reference' "$L" | cut -c11-)"
+  say "RESULT v0.26.0 loop: rc=$rc; $same cells with the reference logits, $d differing; cells $(grep -a '^\[pt2loop\] cell' "$L" | sed -n 's/.*; \([0-9.]*\) s.*/\1/p' | sort -n | sed -n '1p;$p' | tr '\n' ' ')s; log $L"
+  grep -a -q 'passRows=1024 cacheExperts=true cacheSlots=56 ' "$L" || { cp "$L" "$OUT/keep/"; say "FAIL: the plan is not 1,024-row passes and 56 slots; nothing is counted"; exit 1; }
+  if [ "$d" -gt 0 ]; then cp "$L" "$OUT/keep/"; say "$(grep -a 'DIFFERS' "$L" | head -1 | cut -c1-200)"; say "FAIL: a cell differs on v0.26.0"; exit 1; fi
+  if [ "$rc" -ne 0 ] || [ "$same" -ne "$F_CELLS" ]; then cp "$L" "$OUT/keep/"; say "FAIL: the loop broke (rc=$rc): $(grep -a -E 'panic|timed out|load:|prefill:' "$L" | tail -2 | cut -c1-300 | tr '\n' ' ')"; exit 1; fi
+  say "v0.26.0 loop clean: $same cells identical"
   exit 0
 fi
 

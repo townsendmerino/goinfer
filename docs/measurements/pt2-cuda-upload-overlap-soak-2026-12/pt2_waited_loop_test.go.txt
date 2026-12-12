@@ -1,0 +1,100 @@
+//go:build cuda && goinfer_testhooks
+
+package cuda
+
+import (
+	"context"
+	"encoding/binary"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"os"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	gc "github.com/eitamring/gocudrv/cuda"
+)
+
+// TestPT2WaitedLoop repeats one cold prefill of the same seeded rows (TestPrefillDecomp's rows) and holds each
+// cell's logits hash to the first cell's. It stops at the first differing cell. Test-only: see the PT2 record,
+// docs/measurements/pt2-cuda-upload-overlap-soak-2026-12/README.md on main.
+//
+//	PT2_MODEL (file under ~/models), PT2_CELLS, PT2_K (rows, default 2048), PT2_CTX (default 32768),
+//	PT2_SEED_DELTA (the planted red: a non-zero value changes the rows of the last cell)
+func TestPT2WaitedLoop(t *testing.T) {
+	name := os.Getenv("PT2_MODEL")
+	if os.Getenv("GOINFER_HEAVY_TESTS") == "" || name == "" {
+		t.Skip("set GOINFER_HEAVY_TESTS=1 and PT2_MODEL")
+	}
+	atoi := func(k string, d int) int {
+		if v, err := strconv.Atoi(os.Getenv(k)); err == nil && v > 0 {
+			return v
+		}
+		return d
+	}
+	cells, n, ctxLen, delta := atoi("PT2_CELLS", 3), atoi("PT2_K", 2048), atoi("PT2_CTX", 32768), atoi("PT2_SEED_DELTA", 0)
+	path := modelPath(name)
+	if err := gc.Init(); err != nil {
+		t.Fatalf("cuInit: %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("no model at %s", path)
+	}
+	t0 := time.Now()
+	mc, err := loadLikeServe(t, path, "-backend", "cuda", "-quant", "int4", "-moe-cache-experts", "-ctx", strconv.Itoa(ctxLen))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	_, _, _, _, _, _, vocab := mc.Dims()
+	build := func(seedN int) [][]float32 {
+		embs := make([][]float32, n)
+		var s uint32 = uint32(seedN*2654435761 + 1)
+		for i := range embs {
+			s = s*1664525 + 1013904223
+			embs[i] = slices.Clone(mc.EmbedResidentForTest(int(s>>8) % (vocab - 1)))
+		}
+		return embs
+	}
+	rows := build(n)
+	fmt.Fprintf(os.Stderr, "[pt2loop] model=%s load=%.1fs passRows=%d cacheExperts=%v cacheSlots=%d overlap=%v cells=%d K=%d ctx=%d\n",
+		path, time.Since(t0).Seconds(), rf.prefillPassRows(), rf.cacheExperts, rf.cacheSlots, rf.overlap, cells, n, ctxLen)
+	cell := func(r [][]float32) (uint64, time.Duration) {
+		rf.Reset()
+		c0 := time.Now()
+		logits, e := rf.PrefillLast(context.Background(), r, 0)
+		if e != nil {
+			t.Fatalf("prefill: %v", e)
+		}
+		h := fnv.New64a()
+		var b [4]byte
+		for _, v := range logits {
+			binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+			h.Write(b[:])
+		}
+		return h.Sum64(), time.Since(c0)
+	}
+	want, d := cell(rows)
+	fmt.Fprintf(os.Stderr, "[pt2loop] reference %016x %.3f s\n", want, d.Seconds())
+	start := time.Now()
+	for i := 1; i <= cells; i++ {
+		r := rows
+		if delta != 0 && i == cells {
+			r = build(n + delta)
+		}
+		var load float64
+		if b, e := os.ReadFile("/proc/loadavg"); e == nil {
+			fmt.Sscanf(string(b), "%f", &load)
+		}
+		h, d := cell(r)
+		if h != want {
+			fmt.Fprintf(os.Stderr, "[pt2loop] cell %d of %d DIFFERS: logits %016x, want %016x; %.3f s\n", i, cells, h, want, d.Seconds())
+			t.Fatalf("cell %d of %d: logits %016x, want %016x", i, cells, h, want)
+		}
+		fmt.Fprintf(os.Stderr, "[pt2loop] cell %d of %d: same; %.3f s; load %.2f; elapsed %.0f s\n", i, cells, d.Seconds(), load, time.Since(start).Seconds())
+	}
+	fmt.Fprintf(os.Stderr, "[pt2loop] %d of %d cells identical (%016x)\n", cells, cells, want)
+}

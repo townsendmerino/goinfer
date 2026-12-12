@@ -1,0 +1,11 @@
+    prefill_decomp_test.go:139: model=qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36884.1MiB VmSwap=0.0MiB
+[pairs] dma pair 1 off=true: 36.880 s (load 4.05)
+[pairs] dma pair 1 off=false: 36.868 s (load 3.68)
+[pairs] dma pair 2 off=false: 36.837 s (load 4.12)
+[pairs] dma pair 2 off=true: 36.897 s (load 4.24)
+[pairs] dma pair 3 off=true: 36.924 s (load 4.09)
+[pairs] dma pair 3 off=false: 36.896 s (load 4.31)
+[pairs] dma pair 4 off=false: 36.855 s (load 4.16)
+[pairs] dma pair 4 off=true: 36.818 s (load 4.18)
+[pairs] dma pair 5 off=true: 36.867 s (load 3.80)
+panic: test timed out after 9m0s

@@ -1,0 +1,20 @@
+=== RUN   TestPT2WaitedLoop
+decoder: fit is tight — qwen3.6-35b-a3b-q4_k_m.gguf needs ~37.28 GiB of host memory while building the CUDA expert cache (19.42 GiB weights + 17.86 GiB pinned copy of the experts and packing); this machine currently has 58.34 GiB of memory available (budget 40.84 GiB = 70% of that) (91% of budget). Re-run goinfer-serve with -stream-weights: it caches the model as a sidecar .giw once, then pages weights out of it on demand instead of holding them all resident.
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (20 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (5 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (8 MiB of scratch; 7002 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.26 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 350 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[pt2loop] model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.gguf load=31.1s passRows=1024 cacheExperts=true cacheSlots=56 overlap=false cells=3 K=2048 ctx=32768
+[pt2loop] reference 19a448a385cf36a5 12.379 s
+[pt2loop] cell 1 of 3: same; 12.350 s; load 6.23; elapsed 12 s
+[pt2loop] cell 2 of 3: same; 12.356 s; load 5.42; elapsed 25 s
+[pt2loop] cell 3 of 3: same; 12.355 s; load 4.97; elapsed 37 s
+[pt2loop] 3 of 3 cells identical (19a448a385cf36a5)
+--- PASS: TestPT2WaitedLoop (82.85s)
+PASS
+ledger: 5 device(s) released in this run
