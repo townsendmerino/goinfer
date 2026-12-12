@@ -2,7 +2,8 @@
 
 **Status: both jobs ran on the night of 2026-12-11. Job A is clean: 1,200 of 1,200 cells identical. Job B is not clean:
 three wrong results on the shipped binaries, two of them in cells that took the waited upload. Nothing from job B is
-quoted as clean. A control with the overlap never on is registered below, before its first cell.** The registration
+quoted as clean. The control of 2026-12-12 answers its question: a cold 2,048-token prefill gave different logits in a
+process where the overlap was never on. So the overlap is not needed for a wrong result, and the cause is not known.** The registration
 follows unchanged from "Question" to "Files"; the result and the control come after it.
 
 ## Question
@@ -143,8 +144,8 @@ tag plus the patch, with both streams drained at the end of every run.
 
 | # | where | arm of the differing cell | what differs | kept |
 |---|---|---|---|---|
-| 1 | gate process 1, pair 5, the 11th cell | waited upload; the cell before it was also waited | logits `ebab3ea042a4d839`, want `19a448a385cf36a5` | `night-2026-12-11/B-pairs-001.log` |
-| 2 | gate process 10, pair 4, the 9th cell | waited upload; the cell before it was an overlap cell | logits `383112a9e1fff0e8` | `night-2026-12-11/B-pairs-010.log` |
+| 1 | gate process 1, pair 5, the 11th cell of the process (2 profiled, then 8 identical) | waited upload; the cell before it was also waited | logits `ebab3ea042a4d839`, want `19a448a385cf36a5` | `night-2026-12-11/B-pairs-001.log` |
+| 2 | gate process 10, pair 4, the 10th cell of the process | waited upload; the cell before it was an overlap cell | logits `383112a9e1fff0e8` | `night-2026-12-11/B-pairs-010.log` |
 | 3 | served cell 5 of 26, overlap on | request r4's text (64 tokens out) | text `453bf661b284f163`, want `911c867b688b927a` | `night-2026-12-11/S-on-005-*`, with the waited cell's `S-waited-*` |
 
 - Gate cells: 32 processes; 308 overlap cells and 307 waited cells have the reference logits; 2 processes stopped at a
@@ -186,3 +187,64 @@ does not.
   regime or the switch:** nothing is concluded.
 - Every process records load, available memory, swap and VRAM at its start, the test prints the load at each cell's
   start, and a line every 30 seconds records the box. No cell is voided for load: nothing is timed.
+
+## Control result, 2026-12-12
+
+05:16 to 06:04 PST, `run-soak.sh C`, by day under the exclusive timing lock; 382 MiB of the card in use at the start;
+every process planned 1,024-row passes and 56 slots; every cell took 6.00 to 6.07 s, the waited upload's time, so the
+switch took (`control-2026-12-12/control-run.log`).
+
+**A waited cell differs with the overlap never on.** Processes 1 to 17 are clean (340 cells). Process 18 stopped at
+pair 5's first cell, the 11th cell of the process, with logits `4422619bb63757b9` against `19a448a385cf36a5`
+(`control-2026-12-12/C-waited-018.log`). 348 waited cells had the reference logits before it. The control stopped
+there, as registered.
+
+By the rule: the overlap is not needed for a wrong result. Switching it off would not remove the defect.
+
+## What the four wrong results have in common, and what they rule out
+
+Facts, from the logs:
+
+- All four are on the unpatched v0.27.0 binaries, on Qwen3.6-35B-A3B (int4 bundle for the test binary, the GGUF for
+  serve), `-ctx 32768`, 56 cache slots, 1,024-row passes, in a cold prefill that runs unprofiled.
+- Gate cells: 3 differing cells in 966 that ran to a verdict (2 in 617 at night, 1 in 349 in the control), about 1 in
+  320. All three are waited cells; 308 overlap cells are clean. One of the three is in a process that never had the
+  overlap on.
+- Each differing cell has its own logits hash, and the cells before it in the same process, with the same input, are
+  identical. So this is not a second deterministic result.
+- The three differing gate cells are the 11th, 10th and 11th cell of their process, 85 to 96 s after the process
+  started. The served one is in the first request after the load.
+- The served cell's first prefill had the overlap on and nothing before it in the process.
+- Job A ran 1,200 cells in the same regime with none differing. It drains both streams twice in every expert-major run
+  and reads memory back to the host.
+- No GPU error report was found in the kernel log that could be read.
+
+What this rules out:
+
+- **The overlap as a necessary cause** (the control).
+- **A decode-only cause for the served result**: the difference is already in r1's routing counts.
+- **A cache slot left wrong by an earlier overlap cell, as the general cause**: the served cell has no earlier cell, and
+  the control has no overlap cell at all. Inference, for gate process 1 as well: at 2,048 tokens every one of a layer's
+  56 slots is refilled in every run (job A compares 56 slots a run), so a slot cannot survive a whole waited cell.
+
+What it does not rule out, with the reading marked as inference:
+
+- **Whether the overlap makes it more or less likely.** 0 of 308 overlap cells against 3 of 658 waited cells is what
+  chance gives about one time in three if the rate is the same (inference from the counts).
+- **A timing-dependent defect in the unprofiled prefill, outside the overlap.** Job A's clean 1,200 cells would be a
+  1-in-40 event at the gate cells' rate, so its drains probably hide the defect, which fits a race and not a wrong
+  kernel (inference). The clustering at the 10th and 11th cell is unexplained; it may be chance (about 1 in 100 by a
+  rough count made after seeing it) or a process-age effect such as a collection cycle on the host.
+- **The card or the driver.** Every run here is on one RTX 2070 SUPER with driver 620.70.06. Job A's count argues
+  against errors that arrive at a steady rate regardless of the code, weakly.
+- **Which change it came with.** The first wrong results are from 2026-12-09, the day the batched router, the folded
+  attention at every depth and the four-row expert kernel merged. The task ledger says the two results of that day were
+  on a build without the four-row kernel. Nothing here says whether a build before those changes, or v0.26, does it.
+- **Other models and other pass widths.** Only this model in the 1,024-row regime has been soaked. The 21 cells run at
+  512 rows on 2026-12-11 are too few to say anything.
+
+What this record supports about v0.27.0 as shipped: on this model and card, a cold 2,048-token CUDA prefill gives a
+wrong result about once in 320 times, and a cold 16,375-token served prefill did once in 27; the upload overlap is not
+the cause, so its "known gap" is misattributed; and the 490 clean cells of the PF5b record, at this rate, would be
+clean about one time in five. The tag's test binary can switch three more levers off in one process
+(`-decomp.off fold,depth,route`), which is the cheapest next control; none was run here.
