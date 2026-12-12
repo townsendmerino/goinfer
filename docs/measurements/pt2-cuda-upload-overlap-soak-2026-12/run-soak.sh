@@ -1,0 +1,177 @@
+#!/bin/bash
+# PT2: a soak of the CUDA expert-major prefill's upload overlap at v0.27.0 on Qwen3.6-35B-A3B. README.md beside this file is
+# the registration. A count of bit-identical cells; nothing here is a timing.
+#
+#   run-soak.sh A    the verifier soak: v0.27.0 plus pt2-soak-instrument.patch (slot verifier, per-run hashes, stress loop)
+#   run-soak.sh B    the shipped code, no patch: the tag's own -decomp.pairs=dma in a loop, then served requests
+#
+# Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
+# job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
+set -u
+JOB=${1:?usage: run-soak.sh A|B}
+S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
+WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
+MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
+GGUF=$HOME/models/qwen3.6-35b-a3b-q4_k_m.gguf
+PROMPTS=$S/prompts                                        # the four served prompts of the PF0 set, copied before the run
+SHA_PT2=e4526bff6dd3616a885745640e575a39847050e2f41c70aaf4dfaa01f8d07ba4
+SHA_TAG=13ff2154e14cfa7dcd6ca2b66b67617e43327bc15bb866e18d33d4d3684a2538
+SHA_SERVE=27bb6396a3ca547350bef732accd03810e69acaecb7355fc17b8e2dc311682a4
+# Sizes (the registration's fixed N). Job A: "<prompt tokens>:<cells>" a block, one process a block.
+A_BLOCKS=${PT2_A_BLOCKS:-"2048:340 1024:120 2048:340 4096:60 2048:340"}
+B_PAIR_RUNS=${PT2_B_PAIR_RUNS:-32}             # processes of the tag's ten interleaved pairs at cold 2,048
+B_SERVED_CELLS=${PT2_B_SERVED_CELLS:-26}    # served cells with the overlap on, four requests each
+B_BUDGET_S=${PT2_B_BUDGET_S:-9900}                # job B starts no new process past this many seconds
+
+export TMPDIR=$S/tmp
+OUT=$S/out/job$JOB-$(date +%Y%m%d-%H%M%S)
+mkdir -p "$OUT" "$OUT/keep" "$TMPDIR"
+T0=$(date +%s)
+box() { echo "load $(cut -d' ' -f1-3 /proc/loadavg); avail $(awk '/MemAvailable/ {printf "%.1f GB", $2/1048576}' /proc/meminfo); swap used $(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {printf "%.0f MiB", (t-f)/1024}' /proc/meminfo); VRAM $(nvidia-smi --query-gpu=memory.used --format=csv,noheader 2>/dev/null)"; }
+say() { echo "$(date '+%F %T %Z') [pt2 $JOB] $*" | tee -a "$OUT/run.log"; }
+wait_vram() { for _ in $(seq 90); do u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits); [ "$u" -lt 900 ] && break; sleep 1; done; }
+check_sha() { # <file> <want>
+  local got; got=$(sha256sum "$1" | cut -d' ' -f1)
+  [ "$got" = "$2" ] || { say "FAIL: $1 is $got, the registration names $2"; exit 1; }
+}
+case "$MODEL$GGUF" in */srv/models/*|*/Volumes/*) say "FAIL: a model path is on the archive"; exit 1;; esac
+[ -r "$MODEL" ] && [ -r "$GGUF" ] || { say "FAIL: a checkpoint is missing under ~/models"; exit 1; }
+[ -d "$WT/backend/cuda" ] || { say "FAIL: no tree at $WT"; exit 1; }
+
+STATE=$OUT/state; echo "starting" > "$STATE"
+heartbeat() { # one line at least every 30 s: what is running, elapsed, differing so far, the box
+  while sleep 30; do
+    echo "$(date '+%F %T %Z') [pt2 $JOB] heartbeat: $(cat "$STATE" 2>/dev/null); elapsed $(( $(date +%s) - T0 )) s; $(box)" | tee -a "$OUT/run.log"
+  done
+}
+heartbeat & HB=$!
+trap 'kill $HB 2>/dev/null' EXIT
+
+dec() { env GOINFER_HEAVY_TESTS=1 GOINFER_DECOMP_MODEL=$MODEL GOINFER_DECOMP_MOECACHE=1 GOINFER_DECOMP_RUNS=1 "$@"; }
+banner() { grep -m1 -E 'C′ cache:' "$1" | cut -c1-200; grep -m1 -o 'passRows=[0-9]* .*cacheSlots=[0-9]*' "$1"; }
+
+cells=0; differ=0; mism=0; compared=0; broken=0
+if [ "$JOB" = A ]; then
+  check_sha "$S/bin/cuda-test-pt2" "$SHA_PT2"
+  cd "$WT/backend/cuda" || exit 1
+  say "start; binary cuda-test-pt2 $SHA_PT2; blocks: $A_BLOCKS; $(box)"
+  k=0
+  for blk in $A_BLOCKS; do
+    k=$((k+1)); N=${blk%%:*}; n=${blk##*:}; L=$OUT/A-block$k-N$N.log
+    wait_vram
+    say "block $k: $n cells of a cold $N-token prefill; $(box)"
+    ( while sleep 20; do echo "block $k (N=$N, $n cells): $(grep -a '^\[stress\] N=' "$L" 2>/dev/null | tail -1 | cut -c10-); cells done before this block $cells, differing $differ, slot mismatches $mism" > "$STATE"; done ) & W=$!
+    dec GOINFER_DECOMP_K=$N GOINFER_STRESS_KEEP=$OUT/keep "$S/bin/cuda-test-pt2" -test.run '^TestPrefillDecomp$' -test.v \
+      -test.timeout 150m -decomp.ctx 32768 -decomp.stress "$n" -decomp.dmaverify -decomp.runhash > "$L" 2>&1
+    rc=$?; kill $W 2>/dev/null; echo "rc=$rc" >> "$L"
+    done_n=$(grep -a -c '^\[stress\] N=' "$L"); d=$(grep -a -c '^\[stress\] cell [0-9]* DIFFERS' "$L"); m=$(grep -a -c '^\[stress\] VERIFY' "$L")
+    c=$(grep -a '^\[stress\] N=' "$L" | tail -1 | sed -n 's/.* \([0-9]*\) slots compared.*/\1/p'); c=${c:-0}
+    cells=$((cells+done_n)); differ=$((differ+d)); mism=$((mism+m)); compared=$((compared+c))
+    say "block $k done: rc=$rc; $done_n of $n cells ran, $d differ, $m slot mismatches, $c slots compared; $(banner "$L" | tr '\n' ' ')"
+    if [ "$done_n" -ne "$n" ] || { [ "$rc" -ne 0 ] && [ "$d" -eq 0 ] && [ "$m" -eq 0 ]; }; then
+      broken=$((broken+1)); say "block $k did not finish as a clean or a differing block (rc=$rc): $(grep -a -E 'panic|Fatal|stress: |runhash: |timed out' "$L" | tail -2 | cut -c1-300 | tr '\n' ' ')"
+    fi
+    [ "$d" -gt 0 ] || [ "$m" -gt 0 ] && { grep -a -E '^\[stress\] (cell [0-9]* DIFFERS|VERIFY)|^\[runhash\]' "$L" | head -40 | cut -c1-400 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"; }
+  done
+  echo "finished" > "$STATE"
+  say "RESULT job A: $cells cells ran with the overlap on, the verifier and the per-run hashes; $differ differ from the waited upload's logits; $mism slot mismatches over $compared slots compared; $broken blocks broken; logs and kept cells in $OUT"
+  if [ "$differ" -gt 0 ] || [ "$mism" -gt 0 ] || [ "$broken" -gt 0 ] || [ "$compared" -eq 0 ]; then
+    say "FAIL: job A is not clean ($differ differing cells, $mism slot mismatches, $broken broken blocks, $compared slots compared)"
+    exit 1
+  fi
+  say "job A clean: $cells of $cells cells bit-identical"
+  exit 0
+fi
+
+[ "$JOB" = B ] || { say "FAIL: unknown job $JOB"; exit 1; }
+check_sha "$S/bin/cuda-test-tag" "$SHA_TAG"
+check_sha "$S/bin/serve-tag" "$SHA_SERVE"
+for p in p16384 p24576 p26624; do [ -r "$PROMPTS/$p.txt" ] || { say "FAIL: no $PROMPTS/$p.txt"; exit 1; }; done
+say "start; binaries cuda-test-tag $SHA_TAG, serve-tag $SHA_SERVE; $B_PAIR_RUNS pair processes, $B_SERVED_CELLS served cells; $(box)"
+left() { [ $(( $(date +%s) - T0 )) -lt "$B_BUDGET_S" ]; }
+
+# --- B1: the tag's own gate, -decomp.pairs=dma at cold 2,048: a process is 2 profiled cells, then 10 overlap and 10 waited
+# cells, each one's logits hash held to the first. The test stops at the first differing cell; the loop keeps that process's
+# whole log and starts the next process. A process that fails only its speed rule is counted as identical cells.
+cd "$WT/backend/cuda" || exit 1
+on=0; off=0; pdiffer=0; pbroken=0; pruns=0; slow=0
+for i in $(seq "$B_PAIR_RUNS"); do
+  left || { say "pairs: budget reached after $pruns processes"; break; }
+  L=$OUT/B-pairs-$(printf %03d "$i").log; wait_vram
+  echo "pairs process $i of $B_PAIR_RUNS; so far $on overlap cells and $off waited cells identical, $pdiffer processes with a differing cell" > "$STATE"
+  echo "# start $(date '+%F %T %Z'); $(box)" > "$L"
+  dec GOINFER_DECOMP_K=2048 "$S/bin/cuda-test-tag" -test.run '^TestPrefillDecomp$' -test.v -test.timeout 30m -decomp.ctx 32768 -decomp.pairs=dma >> "$L" 2>&1
+  rc=$?; echo "rc=$rc" >> "$L"; pruns=$((pruns+1))
+  a=$(grep -a -c '^\[pairs\] dma pair [0-9]* off=false' "$L"); b=$(grep -a -c '^\[pairs\] dma pair [0-9]* off=true' "$L")
+  on=$((on+a)); off=$((off+b))
+  if grep -a -q 'logits [0-9a-f]*, want [0-9a-f]*' "$L"; then
+    pdiffer=$((pdiffer+1)); cp "$L" "$OUT/keep/"
+    say "pairs process $i: A CELL DIFFERS: $(grep -a 'logits [0-9a-f]*, want [0-9a-f]*' "$L" | head -1 | cut -c1-300); whole log kept in $OUT/keep"
+  elif [ "$rc" -ne 0 ] && [ "$a" -eq 10 ] && [ "$b" -eq 10 ]; then
+    slow=$((slow+1)); say "pairs process $i: 20 cells identical; the test's speed or peak rule did not hold (not graded here): $(grep -a -E 'faster in|peak live scratch is higher' "$L" | tail -1 | cut -c1-200)"
+  elif [ "$rc" -ne 0 ]; then
+    pbroken=$((pbroken+1)); cp "$L" "$OUT/keep/"; say "pairs process $i broke (rc=$rc) after $a overlap and $b waited cells: $(grep -a -E 'panic|prefill_decomp_test.go:[0-9]*: (pairs|load)|timed out' "$L" | tail -1 | cut -c1-300)"
+  else
+    say "pairs process $i: 10 overlap and 10 waited cells identical ($(grep -a -o 'logits [0-9a-f]* in every cell' "$L" | head -1)); $(banner "$L" | tail -1)"
+  fi
+done
+
+# --- B2: served. The four requests of the PF0 set against the shipped serve binary: one cell with the waited upload
+# (GOINFER_MOE_DMA_OVERLAP=0) gives the four reference text hashes, then cells with the default (overlap on).
+GURL=http://127.0.0.1:18087
+served_cell() { # <name> <env assignment or ''>  -> prints the four text hashes on one line, or "broken"
+  local c=$1 pid w out h hs=""
+  wait_vram
+  env $2 "$S/bin/serve-tag" -addr 127.0.0.1:18087 -ctx 32768 -backend cuda -moe-cache-experts -model "m=$GGUF" -log-requests > "$OUT/$c-server.log" 2>&1 &
+  pid=$!
+  for _ in $(seq 400); do
+    kill -0 $pid 2>/dev/null || { echo broken; return; }
+    grep -q '^loaded "' "$OUT/$c-server.log" && [ "$(curl -s -o /dev/null -w '%{http_code}' $GURL/v1/models)" = 200 ] && break
+    sleep 1
+  done
+  echo "$(date '+%F %T %Z') cell $c env=\"$2\" loaded; $(box); $(grep -a -m1 -E '^fit:|fit:' "$OUT/$c-server.log" | cut -c1-200)" >> "$OUT/served.log"
+  for r in "r1 p16384 1" "r2 p24576 1" "r3 p26624 1" "r4 p26624 64"; do
+    set -- $r; out=$OUT/$c-$1.json
+    jq -n --rawfile p "$PROMPTS/$2.txt" --argjson n "$3" '{model:"m", prompt:$p, max_tokens:$n, temperature:0}' > "$OUT/req.json"
+    echo "$(date '+%F %T %Z') cell $c $1 start; $(box)" >> "$OUT/served.log"
+    w=$(curl -s --max-time 1800 -o "$out" -w '%{time_total}' -X POST -H 'Content-Type: application/json' -d @"$OUT/req.json" $GURL/v1/completions)
+    h=$(jq -j '.choices[0].text' "$out" 2>/dev/null | sha256sum | cut -c1-16)
+    jq -e '.choices[0].text' "$out" >/dev/null 2>&1 || h=noreply
+    echo "$(date '+%F %T %Z') cell $c $1 $2 out=$3: wall ${w}s; usage $(jq -c '.usage' "$out" 2>&1 | cut -c1-110); text-sha $h" >> "$OUT/served.log"
+    hs="$hs $h"; sleep 2
+  done
+  rm -f "$OUT/req.json"
+  kill $pid 2>/dev/null; for _ in $(seq 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done; kill -9 $pid 2>/dev/null
+  echo $hs
+}
+sreq=0; sdiffer=0; sbroken=0; scells=0; REF=""
+if left; then
+  echo "served: the waited-upload reference cell" > "$STATE"
+  REF=$(served_cell S-waited GOINFER_MOE_DMA_OVERLAP=0)
+  say "served reference (waited upload): $REF"
+  case "$REF" in *broken*|*noreply*|"") sbroken=$((sbroken+1)); say "served: the reference cell broke; no served cell is compared"; REF="";; esac
+fi
+if [ -n "$REF" ]; then
+  for i in $(seq "$B_SERVED_CELLS"); do
+    left || { say "served: budget reached after $scells cells"; break; }
+    c=S-on-$(printf %03d "$i")
+    echo "served cell $i of $B_SERVED_CELLS; so far $sreq requests compared, $sdiffer differ" > "$STATE"
+    H=$(served_cell "$c" PT2_NOOP=1); scells=$((scells+1))
+    if [ "$H" = "$REF" ]; then
+      sreq=$((sreq+4)); rm -f "$OUT/$c-r"?.json; say "served cell $i: four responses identical to the waited upload's"
+    else
+      case "$H" in *broken*|*noreply*) sbroken=$((sbroken+1)); say "served cell $i broke: $H (server log and responses kept)";;
+      *) set -- $H; j=0; for want in $REF; do j=$((j+1)); eval got=\${$j}; sreq=$((sreq+1)); [ "$got" = "$want" ] || { sdiffer=$((sdiffer+1)); say "served cell $i request r$j DIFFERS: text $got, want $want (response and server log kept as $c-*)"; }; done;;
+      esac
+      cp "$OUT/$c-"* "$OUT/keep/" 2>/dev/null
+    fi
+  done
+fi
+echo "finished" > "$STATE"
+say "RESULT job B (shipped binaries, no verifier): pairs: $pruns processes, $on overlap cells and $off waited cells with the reference logits, $pdiffer processes stopped at a differing cell, $pbroken broken, $slow with only the speed rule unmet; served: $scells cells, $sreq responses compared with the waited upload's, $sdiffer differ, $sbroken broken; logs in $OUT"
+if [ "$pdiffer" -gt 0 ] || [ "$sdiffer" -gt 0 ] || [ "$pbroken" -gt 0 ] || [ "$sbroken" -gt 0 ] || [ "$on" -eq 0 ]; then
+  say "FAIL: job B is not clean ($pdiffer pair processes and $sdiffer served responses differ; $pbroken + $sbroken broken)"
+  exit 1
+fi
+say "job B clean: $on overlap cells and $sreq served responses identical"
+exit 0

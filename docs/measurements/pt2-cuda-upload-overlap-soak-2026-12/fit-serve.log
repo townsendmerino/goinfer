@@ -1,0 +1,7 @@
+  head table: int8
+  sampling: gguf general.sampling recommends temperature 1, top_p 0.95, top_k 20, applied to the fields a request leaves out
+  context: 32768 tokens (--ctx; model maximum 262144) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys))
+  fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.65 GiB, 27.40 GiB left for a request's own prefill)
+  KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+  KV pool: 32,768 tokens in blocks of 64 (f32, 1.29 GiB; group: full); no conversation takes another's KV rows (one KV slot); one conversation can use all of it.
+  session reuse: on the GPU cache, one conversation — the most recent one's prefix is reused; switching to another conversation re-prefills its whole prompt (--kv-sessions 4 asked for more, but this backend or model family keeps one GPU KV slot, or the memory guard allowed only one)
