@@ -1,0 +1,52 @@
+=== RUN   TestGGUF_hadamardRotatedWeightsDeclinedByName
+--- PASS: TestGGUF_hadamardRotatedWeightsDeclinedByName (0.05s)
+=== RUN   TestGGUF_hostileDims_typedError
+=== RUN   TestGGUF_hostileDims_typedError/overflow-negative
+=== RUN   TestGGUF_hostileDims_typedError/huge-positive
+--- PASS: TestGGUF_hostileDims_typedError (0.02s)
+    --- PASS: TestGGUF_hostileDims_typedError/overflow-negative (0.01s)
+    --- PASS: TestGGUF_hostileDims_typedError/huge-positive (0.00s)
+=== RUN   TestGGUF_Q8_0_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q8_0.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q8_0_parity (3.22s)
+=== RUN   TestGGUF_gemma3_parity
+    gguf_forward_test.go:139: gguf gemma3 Q8_0: argmax=9079 (want 9079) | cosine vs f32 = NaN
+--- PASS: TestGGUF_gemma3_parity (0.59s)
+=== RUN   TestGGUF_qwen3_parity
+    gguf_forward_test.go:201: gguf qwen3 Q8_0: argmax=12095 (want 12095) | cosine vs f32 = NaN
+--- PASS: TestGGUF_qwen3_parity (3.07s)
+=== RUN   TestGGUF_qwen2_parity
+    gguf_forward_test.go:268: gguf qwen2 Q8_0: argmax=12095 (want 12095) | cosine vs f32 = NaN
+--- PASS: TestGGUF_qwen2_parity (1.23s)
+=== RUN   TestGGUF_Q4_0_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q4_0.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q4_0_parity (2.18s)
+=== RUN   TestGGUF_Q4_K_M_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q4_K_M_parity (2.11s)
+=== RUN   TestGGUF_Q5_K_M_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q5_K_M.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q5_K_M_parity (2.74s)
+=== RUN   TestGGUF_Q3_K_M_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q3_K_M.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q3_K_M_parity (2.65s)
+=== RUN   TestGGUF_Q2_K_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q2_K.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q2_K_parity (2.65s)
+=== RUN   TestGGUF_Q6_K_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q6_K.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q6_K_parity (2.82s)
+=== RUN   TestGGUF_Q4_K_S_parity
+    gguf_forward_test.go:72: gguf ../testdata/tinyllama-gguf/tinyllama-1.1b-chat-v1.0.Q4_K_S.gguf: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_Q4_K_S_parity (2.72s)
+=== RUN   TestGGUF_int8_resident
+    gguf_forward_test.go:371: gguf Q8_0 + int8 resident: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_int8_resident (2.26s)
+=== RUN   TestGGUF_int4_resident
+    gguf_forward_test.go:429: gguf + int4 resident: argmax=3681 (want 3681) | cosine vs f32 = NaN
+--- PASS: TestGGUF_int4_resident (2.91s)
+=== RUN   TestGGUF_graniteDenseUnpermutesQK
+--- PASS: TestGGUF_graniteDenseUnpermutesQK (0.02s)
+=== RUN   TestGGUF_llamaUnpermutesQK
+--- PASS: TestGGUF_llamaUnpermutesQK (0.00s)
+PASS
