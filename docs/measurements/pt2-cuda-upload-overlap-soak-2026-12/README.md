@@ -248,3 +248,28 @@ wrong result about once in 320 times, and a cold 16,375-token served prefill did
 the cause, so its "known gap" is misattributed; and the 490 clean cells of the PF5b record, at this rate, would be
 clean about one time in five. The tag's test binary can switch three more levers off in one process
 (`-decomp.off fold,depth,route`), which is the cheapest next control; none was run here.
+
+## Second control, 2026-12-12: are the folded attention or the batched router needed? (registered before its first cell)
+
+- **Question.** With the overlap never on and three more levers off in every cell, does the shipped test binary still
+  produce a cold 2,048-token prefill whose logits differ? The levers are the ones the tag's binary can switch off in one
+  process: `-decomp.off fold,depth,route` (the query-head-folded attention kernels, their use below the single-launch
+  bound, and the batched MoE router).
+- **Instrument.** The first control's loop with that flag added: `run-soak.sh D`. No new code. Each cell is held to the
+  process's first cell's logits hash; the three levers are bit-identical, so that hash is expected to be
+  `19a448a385cf36a5`, and the result says so if it is not. The run checks that the flags took: each process's banner must
+  print `off="fold,depth,route"`, and no cell may take under 7.0 s (a waited cell with the levers on takes 6.05 s; the
+  per-row router alone added about 4 s when it was measured). Either check failing stops the control.
+- **Regime.** As the first control: at most 400 MiB of the card in use at the start, 1,024-row passes.
+- **Count.** Up to 32 processes of 20 graded cells, and no new process after 6,000 s, so the run is under 110 minutes by
+  day under the exclusive timing lock. A cell with the levers off is slower, so the budget is expected to end it near
+  21 processes (420 cells); the result gives the count that ran.
+- **Rule.** Stop at the first differing cell. **A differing cell:** none of the three levers is needed; the defect is in
+  what remains. **A clean run:** suggestive that one of the three is involved, not proof. At the gate cells' rate so far
+  (3 in 966, 1 in 322), a clean run has a 27% chance at 420 cells and 14% at 640; if the defect arrives per second of
+  prefill and not per cell, the slower cells make a clean run less likely than that. **A broken process or a failed
+  check:** nothing is concluded.
+
+**Correction to the cell ordinals above.** A gate process runs two unprofiled reference prefills, then two traced ones,
+then its 20 graded cells. The differing cells of gate processes 1 and 10 and of the first control's process 18 are the
+9th, 8th and 9th graded cell, which is the 13th, 12th and 13th prefill of the process, not the 11th, 10th and 11th.
