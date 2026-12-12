@@ -1,0 +1,15 @@
+source tree: a37cc46104eb50900d5ab4a9ba02a0abdac039db Wed Oct 21 23:26:22 2026 +0200
+source tree status (tracked files): 0 changed
+--version:
+version: 0.7.0-dev (build 988, commit a37cc46)
+built with GNU 16.2.1 for Linux x86_64
+files loaded (resolved), sha256, mtime:
+c62421a4d933b1356a8163ce0816ab51449562c33b60bb531e73d9656a6151cc 2026-09-04 11:57:54 /home/francis/mycode/peers/llama.cpp/build/bin/llama-server
+37ab3510091154e65dcaf4f3ea935df9ee5fe6ebba40d7193ee9408ba5d3ce0a 2026-11-11 16:07:53 /home/francis/mycode/peers/llama.cpp/build/bin/libllama-server-impl.so
+a9334315b2f6c6d2ad2ec29b38955c71ef3c9f22da3d495d4ff97bac9f2ed1e1 2026-11-11 16:07:28 /home/francis/mycode/peers/llama.cpp/build/bin/libllama-common.so.0.7.0
+16cb7c91f81bdc5fa7c551696b5c9473c30dddb52a167c493fd356dbe1a57fe2 2026-11-11 16:07:32 /home/francis/mycode/peers/llama.cpp/build/bin/libmtmd.so.0.7.0
+4959f585985a441b7a9a048719c93a8b2eaae9942e3b6c4f6a1caf90fce0731e 2026-11-11 16:06:54 /home/francis/mycode/peers/llama.cpp/build/bin/libllama.so.0.7.0
+7de56359cd131a09fcb26f5ad22864d9dfb459be07ab9a5d07c1094910f42dbf 2026-11-11 16:06:39 /home/francis/mycode/peers/llama.cpp/build/bin/libggml.so.0.27.0
+4f97d2c93cc86fbdb7d239b1f56f13815d606b1f41b908d0bb0cf62db6ebcb6a 2026-11-11 16:06:27 /home/francis/mycode/peers/llama.cpp/build/bin/libggml-cpu.so.0.27.0
+7b7f20900b7bb2a7b865f22f6dd967fd1efdfb562f7de15561f74071155270ac 2026-11-11 16:06:38 /home/francis/mycode/peers/llama.cpp/build/bin/libggml-cuda.so.0.27.0
+6b9965d996067d9b48919511fc2f6685ce5e3b5abfbaf2bb23ff17fa890a7e4b 2026-11-11 16:01:46 /home/francis/mycode/peers/llama.cpp/build/bin/libggml-base.so.0.27.0

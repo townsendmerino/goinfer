@@ -1,0 +1,11 @@
+driver start 2026-12-11T11:41:52-08:00
+gate queue empty and runner idle at 2026-12-11T16:14:11-08:00
+prep rc=0 at 2026-12-11T16:14:42-08:00
+BANNER 1.5B: up in 1 s, exit None
+BANNER 0.5B: up in 1 s, exit None
+BANNER phi3-mini: up in 1 s, exit None
+BANNER 7B: up in 5 s, exit None
+BANNER G20: up in 20 s, exit None
+boost reads 0 at 2026-12-11T16:24:08-08:00
+window rc=0 at 2026-12-11T16:44:12-08:00, 19 min
+grade rc=0

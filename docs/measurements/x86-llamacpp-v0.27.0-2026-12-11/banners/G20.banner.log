@@ -1,0 +1,29 @@
+/home/francis/goinfer-bench/rel27-x86-peers/serve-a932c0499 -model bench=/home/francis/models/gpt-oss-20b-MXFP4.gguf -backend cpu -addr 127.0.0.1:8099 -ctx 4096
+stream-weights: transcoding gpt-oss-20b-MXFP4.gguf → gpt-oss-20b-MXFP4.int4.cpu-amd64.v19.giw (int4, one-time — minutes + ~model-size on disk)…
+decoder: predicted mapped-MoE decode rate ~1359.49 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+stream-weights: cache ready (11747 MB) in 19s: stream 18.3s, self-check 0.0s
+swap guard (load): armed for /home/francis/models/gpt-oss-20b-MXFP4.int4.cpu-amd64.v19.giw: server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+swap guard (load): baseline 0.00 GB (server swap), 78.65 GB of swap free
+swap guard (load): baseline 4.04 GB (system swap), 78.65 GB of swap free
+decoder: predicted mapped-MoE decode rate ~1359.49 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+loaded "bench": 24-layer model (vocab 201088) in 39ms [chat: harmony, reasoning: analysis channel split from the answer (gpt-oss always reasons; -thinking cannot turn it off)]
+  decode path: cpu (int4) [int4 layout: canonical (qkv)]
+  prefill path: batched shape (CPU forwardLayersN, one weight stream for the whole prompt) — describes weight streaming, not throughput; this path is single-threaded
+  head table: int8
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 131072 tokens (model maximum) · KV f32 (requested auto: auto is f32 on the CPU) — the CPU path has no --ctx cap: KV is allocated per request, so this is a ceiling, not memory held
+  fit: 4096-token cap needs 0.20 GiB KV (weights 11.46 GiB, budget 40.52 GiB, 40.32 GiB left for a request's own prefill)
+  session reuse: on (4 conversations kept prefilled)
+  features: tools: parse-only (a named tool_choice cannot be constrained on this template) · structured output
+"bench" concurrency: 4 generations at once, each on its own session KV (-max-concurrent); decode runs as independent workers (-cpu-batch auto batches models with 2 GiB or more of weights)
+swap guard: armed — server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+swap guard: baseline 0.00 GB (server swap), 78.65 GB of swap free
+swap guard: baseline 4.04 GB (system swap), 78.65 GB of swap free
+goinfer serving on http://127.0.0.1:8099 [chat:[bench]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+  request log: off (-log-requests prints one line per request: route, model, status, tokens, reused prefill, ttft and total ms)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 64.0 MiB (text) / 96.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+
+shutting down…
