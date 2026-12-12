@@ -1,0 +1,12 @@
+55e0d04a6d79c46e38dd6d2d3520ea2ff30f909c
+start 2026-12-11 11:02:09 PST: count=100 at the OLD candidate (flake-rate control, not a gate row)
+  10         native_moe_test.go:115: plain row 34: got -0.00030517578, want -9.8521996e-05 (diff 0.00020665378542616963 > tol 0.00010000985219958238)
+  10 --- FAIL: TestMetalNativeMoEKernels_allFormats 
+   2 FAIL
+   1 FAIL	github.com/townsendmerino/goinfer/backend/metal/kernels	1.052s
+## candidate a932c0499 count=100
+  12         native_moe_test.go:115: plain row 34: got -0.00030517578, want -9.8521996e-05 (diff 0.00020665378542616963 > tol 0.00010000985219958238)
+  12 --- FAIL: TestMetalNativeMoEKernels_allFormats 
+   2 FAIL
+   1 FAIL	github.com/townsendmerino/goinfer/backend/metal/kernels	0.843s
+end 2026-12-11 11:02:12 PST

@@ -1,1 +1,0 @@
-- The startup GPU self-test now checks q4k loads, with a tiny Q4_K model built into the binary (about 0.65 MB), against the same bars as the other quants: a model whose q4k kernels disagree with the CPU's runs on the CPU, with the reason on its decode path. A load whose self-test compares nothing now says so in a warning.

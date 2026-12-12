@@ -1072,6 +1072,11 @@ to ignore.**
   through. `GET /v1/models` advertises it in the model's own entry (`fast_model`); the alias is not an entry of its own, so a listing is still one model. A
   model served under the alias's name takes the name. `-log-requests` ends a request that named the alias with ` fast=1`. `connect`
   points Claude Code's small/fast model and opencode's `small_model` at it. A request under the model's own name is unchanged.
+  A request through the alias is also read-only for the KV cache, and so is a request under any name that sends the header
+  `X-Goinfer-KV-Read-Only: 1` (or `true`), for a client that cannot change the model name: it reuses the prefix the cache
+  holds, saves no recurrent checkpoint and no prefix snapshot, and leaves the slot's checkpoint in place when it continues
+  the same conversation; on the CPU, a session that holds only such requests is evicted first. The header changes nothing
+  else: thinking and the output limit stay the request's.
 - **The KV precision a request ran at.** `--kv f32`, `f16` or `i8` is delivered on the path the load resolves to, or the load refuses
   at startup and says why (`docs/kv-precision-matrix.md` has every backend and family; `auto` is the backend's pick). The banner's
   context line prints each cache's precision with the one requested, and `-log-requests` gives every generating request ` kv=<f32|f16|i8|n/a>`,
@@ -1296,7 +1301,10 @@ must agree with the CPU's to cosine 0.995 and relative L2 0.10 (the bars the res
 resident is dropped and it continues on the CPU path**, with the reason on its decode path and one `WARN: self-test:` line; nothing crashes. A checkpoint that cannot go resident on that backend at that quant (Phi-3 on CUDA, a
 MoE at int8 on CUDA) is named in the result and counts as unchecked, never as passed. **Cost: about 0.9 s once per process and quant** on an RTX 2070 SUPER (0.6 s of it the 264-position Qwen3.5 fixture), and about 1.8 s
 when `check --hardware` runs it cold, because the device context is then created for it; the first figure is far over the 5 ms the plan hoped for, and `-no-selftest` skips it. On that card the margins are cosine 0.9994
-and relative L2 0.035 (int4), and 0.9999 and 0.017 (int8int8): the report prints the observed worst figures beside the bars. **CUDA, WebGPU and Metal are covered.** On Metal the same four checkpoints take about 0.5 s at int4 and 0.2 s at int8int8 once per process and quant (about 1.4 s cold in `check --hardware`), with margins on an
+and relative L2 0.035 (int4), and 0.9999 and 0.017 (int8int8): the report prints the observed worst figures beside the bars. **CUDA, WebGPU and Metal are covered,
+up to the fixtures' length.** The longest fixture prompt is 264 positions, and CUDA's fast prefill starts at a prompt of 512, so the kernels a prompt that long
+takes (the fused attention, and the tensor-core GEMMs `gemm_w4a8_mma` and, on compute capability 8.0 and newer, `gemm_w4a8_tc80`) are not checked at start;
+`gemm_w4a8_tc80` has never run on a machine of this project's (`docs/hardware-matrix.md`). On Metal the same four checkpoints take about 0.5 s at int4 and 0.2 s at int8int8 once per process and quant (about 1.4 s cold in `check --hardware`), with margins on an
 M1 Pro of cosine 0.99937 and relative L2 0.0358 (int4, all four checkpoints) and 0.99971 and 0.0243 (int8int8). At int8int8 Metal re-quantizes the two Qwen3.5 hybrids to int4 (it has no native int8 path
 for DeltaNet), so those two are named as re-quantized and not compared: judging an int4 resident against the CPU at int8int8 would decline a healthy Mac. int4mix is not probed (it is GGUF-only and the
 checkpoints are not). **Those bars were measured on that one Mac**; other Apple GPUs (M2, M3, M4) are held to them unmeasured, with the same risk of a false decline as below. On WebGPU the same four checkpoints take 1.2-1.4 s once per process and quant,

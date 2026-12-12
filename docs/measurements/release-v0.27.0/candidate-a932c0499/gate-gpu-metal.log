@@ -1,0 +1,68 @@
+
+[1m== provenance ==[0m
+  repo        a932c0499
+  date (UTC)  2026-12-11T17:42:48Z
+  host        Darwin arm64
+  backend     metal
+  models      /Users/francistownsend-merino/models
+  webgpu      adapter present (backend=metal)
+  gpu         Apple M1 Pro
+
+[1m== 0. clean GPU ==[0m
+  [33mSKIP[0m  clean-GPU check (no nvidia-smi; on Metal check Activity Monitor by hand)
+
+[1m== 1. seam (runs anywhere — no GPU, no model download) ==[0m
+  [32mPASS[0m  serve↔decoder↔backend seam: residency is actually reached, backend names validate
+
+[1m== 2. Metal suite ==[0m
+   ... metal-suite: 1m0s elapsed, 221 tests finished, last: TestKV2_G0splitInvariance | in flight: TestKV2_scheduleIndependenceMetal (0s)
+   ... metal-suite: 2m0s elapsed, 425 tests finished, last: TestQ4KStep_phi3Tier1 | in flight: TestQ4KStep_promptMatchesSequential (1s)
+  [32mPASS[0m  full metal suite
+      ok  	github.com/townsendmerino/goinfer/backend/metal	131.878s
+
+[1m== 2c. resident PARITY gates (-tags goinfer_testhooks — the forward is asserted here) ==[0m
+  [32mPASS[0m  resident parity gates (dense, gemma3, gemma4 MoE, qwen3.5, mellum, gpt-oss, paging bit-exactness)
+
+[1m== 3. cgo-free ==[0m
+  [32mPASS[0m  metal/cmd/serve builds CGO_ENABLED=0 and links no Metal framework (dlopen'd via purego-objc)
+
+[1m== 4. lifecycle ==[0m
+  [32mPASS[0m  Close() frees — sawtooth not staircase, and frees with a second model resident
+          close_leak_test.go:95: trajectory: base 1030 MB → peak 1047 MB → end 903 MB (growth -127 MB over 4 cycles); CurrentAllocatedSize 655360 → 17432576 bytes, one resident 716308480
+          close_leak_test.go:293: A+B alive → closed A: A ledger now 0 buf/0 obj (want 0/0), B ledger 661 buf/94 obj (unchanged from 661/94); device CurrentAllocatedSize 1449000960 → 733413376 bytes; B bit-identical. RSS 2062 MB (informational)
+
+[1m== 4b. prefill (f16-MMA TTFT — a shipped path, and it shipped NaN) ==[0m
+  [32mPASS[0m  prefill matches sequential decode and emits finite logits (no NaN)
+          prefill_gemma_test.go:89: gemma prefill last-token argmax matches sequential ✓ (cosine 0.9998)
+          prefill_moe_parity_test.go:31: moe prefill last-token argmax matches sequential ✓ (cosine 0.9999)
+          prefill_moe_parity_test.go:45: moe prefill last-token argmax matches sequential ✓ (cosine 0.9998)
+          prefill_moe_parity_test.go:45: moe prefill last-token argmax matches sequential ✓ (cosine 0.9994)
+          prefill_parity_test.go:77: prefill last-token argmax matches sequential ✓ (cosine 0.9980)
+          prefill_parity_test.go:98: prefill 140 tokens: sequential 873.58 ms vs PrefillLast 69.24 ms => 12.6x faster TTFT
+
+[1m== W. WebGPU suite + resident parity (adapter-detected, -tags 'gpu goinfer_testhooks') ==[0m
+   ... webgpu-suite: 1m0s elapsed, 137 tests finished, last: TestNewDecodeRunner_refusesLayerNormWithActG32 | in flight: TestMambaGatedNorm_parity (0s)
+  [32mPASS[0m  webgpu suite (backend=metal)
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu	16.208s
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels	54.662s
+   ... webgpu-parity: 1m0s elapsed, 89 tests finished, last: TestDecodeTokenFusedBatched_parity | in flight: TestDecodeToken_parity (0s)
+  [32mPASS[0m  webgpu resident parity gates (qwen3.5 DeltaNet dense; MoE/granite/nemotron opt-in fixtures)
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu	48.993s
+      ok  	github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels	32.860s
+
+[1m== 5. repo hygiene (derived from .github/workflows/ci.yml) ==[0m
+  [32mPASS[0m  VERDICT: PASS — citation lint: every citation resolves
+  [33mSKIP[0m  33 linux-only CI hygiene step(s) — wrong platform for this host
+  [32mPASS[0m  10 CI hygiene check(s) reproduced locally, derived from ci.yml
+
+[1m== verdict ==[0m
+  check groups: 9 declared -> 9 reported   |   verdicts within them: 10 pass, 2 skip, 0 fail
+
+  [33mSkipped — a skip is not a pass; this gate does NOT cover:[0m
+    - SKIPPED: clean-GPU check (no nvidia-smi; on Metal check Activity Monitor by hand)
+    - SKIPPED: 33 linux-only CI hygiene step(s) — wrong platform for this host
+
+  [32mPASS[0m — metal on Darwin @ a932c0499 (2026-12-11T17:49:59Z)
+  Paste this block for the tag. The OTHER box must pass its own run: no machine has both GPUs.
+
+  record: /Users/francistownsend-merino/goinfer-logs/relgate-2026-12-11/gate-gpu/records/metal-20261211T174959Z-a932c049.json (commit it with the release; `gate gpu-records` reads it)

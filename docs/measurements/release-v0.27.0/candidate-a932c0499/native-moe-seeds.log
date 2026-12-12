@@ -1,0 +1,11 @@
+=== RUN   TestScratchAllKindsSeeds
+    zz_flake_scratch_test.go:211: iq1_s    200 seeds: plain max |d|/Σ|wa| 5.67e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 5.03e-08  plain max rel (|want|>1e-3) 0.000192
+    zz_flake_scratch_test.go:211: iq2_s    200 seeds: plain max |d|/Σ|wa| 4.85e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 5.92e-08  plain max rel (|want|>1e-3) 0.00197
+    zz_flake_scratch_test.go:211: iq2_xs   200 seeds: plain max |d|/Σ|wa| 4.85e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 5.12e-08  plain max rel (|want|>1e-3) 0.000285
+    zz_flake_scratch_test.go:211: iq2_xxs  200 seeds: plain max |d|/Σ|wa| 5.24e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 4.06e-08  plain max rel (|want|>1e-3) 0.000445
+    zz_flake_scratch_test.go:211: mxfp4    200 seeds: plain max |d|/Σ|wa| 1e-07  wacc max |d|/(wgt·Σ|wa|+|init|) 9.22e-08  plain max rel (|want|>1e-3) 0.000466
+    zz_flake_scratch_test.go:211: nvfp4    200 seeds: plain max |d|/Σ|wa| 9.84e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 1.22e-07  plain max rel (|want|>1e-3) 9.23e-05
+    zz_flake_scratch_test.go:211: q2_0     200 seeds: plain max |d|/Σ|wa| 7.45e-08  wacc max |d|/(wgt·Σ|wa|+|init|) 6.66e-08  plain max rel (|want|>1e-3) 0.000142
+--- PASS: TestScratchAllKindsSeeds (0.84s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/metal/kernels	1.146s

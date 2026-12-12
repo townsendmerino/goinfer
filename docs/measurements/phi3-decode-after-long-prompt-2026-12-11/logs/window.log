@@ -1,0 +1,262 @@
+window start 11:38:29 PST / 19:38:29 UTC, hard stop 12:23:29 PST
+GATE cell1-main 11:38:33 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.57 1.89 2.45 }
+VOID-LOADMEM cell1-main 11:38:33 loadavg1=1.57 reclaimable_mib=7900 need_mib=10150
+GATE cell1-main 11:38:51 PASS busy=4.2% waited=4s ac=True thermwarn=False loadavg={ 1.60 1.88 2.44 }
+VOID-LOADMEM cell1-main 11:38:51 loadavg1=1.60 reclaimable_mib=7694 need_mib=10150
+GATE cell1-main 11:39:10 PASS busy=5.5% waited=4s ac=True thermwarn=False loadavg={ 1.49 1.84 2.41 }
+VOID-LOADMEM cell1-main 11:39:10 loadavg1=1.49 reclaimable_mib=7617 need_mib=10150
+GATE cell1-main 11:39:29 PASS busy=5.2% waited=4s ac=True thermwarn=False loadavg={ 1.38 1.80 2.38 }
+VOID-LOADMEM cell1-main 11:39:29 loadavg1=1.38 reclaimable_mib=7434 need_mib=10150
+GATE cell1-main 11:40:50 VOID busy=10.7% waited=65s ac=True thermwarn=False loadavg={ 3.78 2.48 2.58 }
+VOID-GATE cell1-main 11:40:50
+GATE cell1-main 11:40:53 PASS busy=6.2% waited=4s ac=True thermwarn=False loadavg={ 3.78 2.48 2.58 }
+VOID-LOADMEM cell1-main 11:40:53 loadavg1=3.78 reclaimable_mib=6545 need_mib=10150
+GATE cell1-main 11:41:21 PASS busy=4.0% waited=12s ac=True thermwarn=False loadavg={ 2.93 2.40 2.55 }
+VOID-LOADMEM cell1-main 11:41:21 loadavg1=2.93 reclaimable_mib=6579 need_mib=10150
+GATE cell1-main 11:41:40 PASS busy=6.8% waited=4s ac=True thermwarn=False loadavg={ 2.42 2.31 2.52 }
+VOID-LOADMEM cell1-main 11:41:40 loadavg1=2.42 reclaimable_mib=6520 need_mib=10150
+GATE cell1-main 11:41:59 PASS busy=4.5% waited=4s ac=True thermwarn=False loadavg={ 2.15 2.26 2.49 }
+VOID-LOADMEM cell1-main 11:41:59 loadavg1=2.15 reclaimable_mib=6439 need_mib=10150
+GATE cell1-main 11:42:18 PASS busy=6.4% waited=4s ac=True thermwarn=False loadavg={ 1.89 2.19 2.46 }
+VOID-LOADMEM cell1-main 11:42:18 loadavg1=1.89 reclaimable_mib=6402 need_mib=10150
+GATE cell1-main 11:42:37 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.71 2.13 2.43 }
+VOID-LOADMEM cell1-main 11:42:37 loadavg1=1.71 reclaimable_mib=6390 need_mib=10150
+GATE cell1-main 11:42:56 PASS busy=3.3% waited=4s ac=True thermwarn=False loadavg={ 1.62 2.09 2.41 }
+VOID-LOADMEM cell1-main 11:42:56 loadavg1=1.62 reclaimable_mib=6220 need_mib=10150
+GATE cell1-main 11:43:14 PASS busy=3.6% waited=4s ac=True thermwarn=False loadavg={ 1.53 2.03 2.39 }
+VOID-LOADMEM cell1-main 11:43:14 loadavg1=1.53 reclaimable_mib=5991 need_mib=10150
+GATE cell1-main 11:43:33 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.51 2.00 2.36 }
+VOID-LOADMEM cell1-main 11:43:33 loadavg1=1.51 reclaimable_mib=6087 need_mib=10150
+GATE cell1-main 11:44:01 PASS busy=6.8% waited=13s ac=True thermwarn=False loadavg={ 1.64 1.99 2.35 }
+VOID-LOADMEM cell1-main 11:44:01 loadavg1=1.64 reclaimable_mib=6113 need_mib=10150
+GATE cell1-main 11:44:29 PASS busy=3.8% waited=12s ac=True thermwarn=False loadavg={ 1.72 1.98 2.33 }
+VOID-LOADMEM cell1-main 11:44:29 loadavg1=1.72 reclaimable_mib=6101 need_mib=10150
+GATE cell1-main 11:45:14 PASS busy=8.3% waited=30s ac=True thermwarn=False loadavg={ 1.88 1.99 2.32 }
+VOID-LOADMEM cell1-main 11:45:14 loadavg1=1.88 reclaimable_mib=5681 need_mib=10150
+GATE cell1-main 11:45:33 PASS busy=4.2% waited=4s ac=True thermwarn=False loadavg={ 1.98 2.01 2.32 }
+VOID-LOADMEM cell1-main 11:45:33 loadavg1=1.98 reclaimable_mib=5691 need_mib=10150
+GATE cell1-main 11:46:45 PASS busy=4.4% waited=56s ac=True thermwarn=False loadavg={ 2.03 2.03 2.30 }
+VOID-LOADMEM cell1-main 11:46:45 loadavg1=2.03 reclaimable_mib=5711 need_mib=10150
+GATE cell1-main 11:47:04 PASS busy=5.1% waited=4s ac=True thermwarn=False loadavg={ 2.30 2.09 2.32 }
+VOID-LOADMEM cell1-main 11:47:04 loadavg1=2.30 reclaimable_mib=5746 need_mib=10150
+GATE cell1-main 11:47:22 PASS busy=3.7% waited=4s ac=True thermwarn=False loadavg={ 2.16 2.07 2.30 }
+VOID-LOADMEM cell1-main 11:47:22 loadavg1=2.16 reclaimable_mib=5745 need_mib=10150
+GATE cell1-main 11:47:41 PASS busy=5.7% waited=4s ac=True thermwarn=False loadavg={ 1.83 2.00 2.27 }
+VOID-LOADMEM cell1-main 11:47:41 loadavg1=1.83 reclaimable_mib=5714 need_mib=10150
+GATE cell1-main 11:48:00 PASS busy=6.6% waited=4s ac=True thermwarn=False loadavg={ 1.67 1.95 2.25 }
+VOID-LOADMEM cell1-main 11:48:00 loadavg1=1.67 reclaimable_mib=5667 need_mib=10150
+GATE cell1-main 11:48:19 PASS busy=8.6% waited=4s ac=True thermwarn=False loadavg={ 1.52 1.90 2.23 }
+VOID-LOADMEM cell1-main 11:48:19 loadavg1=1.52 reclaimable_mib=5562 need_mib=10150
+GATE cell1-main 11:48:38 PASS busy=8.6% waited=4s ac=True thermwarn=False loadavg={ 1.38 1.84 2.20 }
+VOID-LOADMEM cell1-main 11:48:38 loadavg1=1.38 reclaimable_mib=5583 need_mib=10150
+GATE cell1-main 11:48:57 PASS busy=9.4% waited=4s ac=True thermwarn=False loadavg={ 1.32 1.80 2.17 }
+VOID-LOADMEM cell1-main 11:48:57 loadavg1=1.32 reclaimable_mib=5530 need_mib=10150
+GATE cell1-main 11:49:16 PASS busy=4.5% waited=4s ac=True thermwarn=False loadavg={ 1.31 1.77 2.15 }
+VOID-LOADMEM cell1-main 11:49:16 loadavg1=1.31 reclaimable_mib=5550 need_mib=10150
+GATE cell1-main 11:49:35 PASS busy=4.4% waited=4s ac=True thermwarn=False loadavg={ 1.38 1.76 2.14 }
+VOID-LOADMEM cell1-main 11:49:35 loadavg1=1.38 reclaimable_mib=5556 need_mib=10150
+GATE cell1-main 11:50:37 PASS busy=4.1% waited=48s ac=True thermwarn=False loadavg={ 2.36 1.92 2.17 }
+VOID-LOADMEM cell1-main 11:50:37 loadavg1=2.36 reclaimable_mib=5312 need_mib=10150
+GATE cell1-main 11:50:56 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.97 1.86 2.14 }
+VOID-LOADMEM cell1-main 11:50:56 loadavg1=1.97 reclaimable_mib=5307 need_mib=10150
+GATE cell1-main 11:51:15 PASS busy=4.7% waited=4s ac=True thermwarn=False loadavg={ 1.69 1.80 2.12 }
+VOID-LOADMEM cell1-main 11:51:15 loadavg1=1.69 reclaimable_mib=5223 need_mib=10150
+GATE cell1-main 11:51:34 PASS busy=7.7% waited=4s ac=True thermwarn=False loadavg={ 1.63 1.78 2.10 }
+VOID-LOADMEM cell1-main 11:51:34 loadavg1=1.63 reclaimable_mib=5306 need_mib=10150
+GATE cell1-main 11:51:53 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.53 1.75 2.08 }
+VOID-LOADMEM cell1-main 11:51:53 loadavg1=1.53 reclaimable_mib=5308 need_mib=10150
+GATE cell1-main 11:52:12 PASS busy=9.3% waited=4s ac=True thermwarn=False loadavg={ 1.73 1.78 2.08 }
+VOID-LOADMEM cell1-main 11:52:12 loadavg1=1.73 reclaimable_mib=5335 need_mib=10150
+GATE cell1-main 11:52:31 PASS busy=4.8% waited=4s ac=True thermwarn=False loadavg={ 1.45 1.71 2.05 }
+VOID-LOADMEM cell1-main 11:52:31 loadavg1=1.45 reclaimable_mib=5318 need_mib=10150
+GATE cell1-main 11:52:49 PASS busy=3.1% waited=4s ac=True thermwarn=False loadavg={ 1.80 1.78 2.07 }
+VOID-LOADMEM cell1-main 11:52:49 loadavg1=1.80 reclaimable_mib=5296 need_mib=10150
+GATE cell1-main 11:53:08 PASS busy=8.3% waited=4s ac=True thermwarn=False loadavg={ 1.72 1.76 2.05 }
+VOID-LOADMEM cell1-main 11:53:08 loadavg1=1.72 reclaimable_mib=5285 need_mib=10150
+GATE cell1-main 11:53:36 PASS busy=3.9% waited=12s ac=True thermwarn=False loadavg={ 1.90 1.79 2.06 }
+VOID-LOADMEM cell1-main 11:53:36 loadavg1=1.90 reclaimable_mib=5278 need_mib=10150
+GATE cell1-main 11:53:55 PASS busy=9.8% waited=4s ac=True thermwarn=False loadavg={ 1.73 1.76 2.04 }
+VOID-LOADMEM cell1-main 11:53:55 loadavg1=1.73 reclaimable_mib=5262 need_mib=10150
+GATE cell1-main 11:54:14 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.52 1.71 2.01 }
+VOID-LOADMEM cell1-main 11:54:14 loadavg1=1.52 reclaimable_mib=5297 need_mib=10150
+GATE cell1-main 11:54:33 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.40 1.67 1.99 }
+VOID-LOADMEM cell1-main 11:54:33 loadavg1=1.40 reclaimable_mib=5295 need_mib=10150
+GATE cell1-main 11:54:52 PASS busy=3.7% waited=4s ac=True thermwarn=False loadavg={ 1.52 1.68 1.99 }
+VOID-LOADMEM cell1-main 11:54:52 loadavg1=1.52 reclaimable_mib=5283 need_mib=10150
+GATE cell1-main 11:55:10 PASS busy=5.3% waited=4s ac=True thermwarn=False loadavg={ 1.54 1.67 1.98 }
+VOID-LOADMEM cell1-main 11:55:10 loadavg1=1.54 reclaimable_mib=5280 need_mib=10150
+GATE cell1-main 11:55:29 PASS busy=4.3% waited=4s ac=True thermwarn=False loadavg={ 1.80 1.71 1.99 }
+VOID-LOADMEM cell1-main 11:55:29 loadavg1=1.80 reclaimable_mib=5221 need_mib=10150
+GATE cell1-main 11:55:57 PASS busy=4.7% waited=13s ac=True thermwarn=False loadavg={ 1.62 1.68 1.96 }
+VOID-LOADMEM cell1-main 11:55:57 loadavg1=1.62 reclaimable_mib=5055 need_mib=10150
+GATE cell1-main 11:56:16 PASS busy=6.6% waited=4s ac=True thermwarn=False loadavg={ 1.58 1.66 1.95 }
+VOID-LOADMEM cell1-main 11:56:16 loadavg1=1.58 reclaimable_mib=5104 need_mib=10150
+GATE cell1-main 11:56:35 PASS busy=6.2% waited=4s ac=True thermwarn=False loadavg={ 1.58 1.66 1.95 }
+VOID-LOADMEM cell1-main 11:56:35 loadavg1=1.58 reclaimable_mib=5126 need_mib=10150
+GATE cell1-main 11:56:54 PASS busy=3.6% waited=4s ac=True thermwarn=False loadavg={ 1.36 1.60 1.92 }
+VOID-LOADMEM cell1-main 11:56:54 loadavg1=1.36 reclaimable_mib=5138 need_mib=10150
+GATE cell1-main 11:57:12 PASS busy=4.9% waited=4s ac=True thermwarn=False loadavg={ 1.39 1.60 1.91 }
+VOID-LOADMEM cell1-main 11:57:13 loadavg1=1.39 reclaimable_mib=5153 need_mib=10150
+GATE cell1-main 11:57:31 PASS busy=6.8% waited=4s ac=True thermwarn=False loadavg={ 1.30 1.57 1.89 }
+VOID-LOADMEM cell1-main 11:57:31 loadavg1=1.30 reclaimable_mib=5149 need_mib=10150
+GATE cell1-main 11:57:50 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.60 1.62 1.90 }
+VOID-LOADMEM cell1-main 11:57:50 loadavg1=1.60 reclaimable_mib=5123 need_mib=10150
+GATE cell1-main 11:58:18 PASS busy=3.2% waited=13s ac=True thermwarn=False loadavg={ 1.94 1.69 1.92 }
+VOID-LOADMEM cell1-main 11:58:18 loadavg1=1.94 reclaimable_mib=5086 need_mib=10150
+GATE cell1-main 11:58:37 PASS busy=3.3% waited=4s ac=True thermwarn=False loadavg={ 1.73 1.66 1.90 }
+VOID-LOADMEM cell1-main 11:58:37 loadavg1=1.73 reclaimable_mib=5087 need_mib=10150
+GATE cell1-main 11:58:55 PASS busy=3.3% waited=4s ac=True thermwarn=False loadavg={ 1.46 1.60 1.87 }
+VOID-LOADMEM cell1-main 11:58:55 loadavg1=1.46 reclaimable_mib=5074 need_mib=10150
+GATE cell1-main 11:59:14 PASS busy=3.2% waited=4s ac=True thermwarn=False loadavg={ 1.19 1.53 1.84 }
+VOID-LOADMEM cell1-main 11:59:14 loadavg1=1.19 reclaimable_mib=5082 need_mib=10150
+GATE cell1-main 11:59:33 PASS busy=7.2% waited=4s ac=True thermwarn=False loadavg={ 1.69 1.61 1.86 }
+VOID-LOADMEM cell1-main 11:59:33 loadavg1=1.69 reclaimable_mib=5080 need_mib=10150
+GATE cell1-main 11:59:52 PASS busy=2.5% waited=4s ac=True thermwarn=False loadavg={ 1.69 1.61 1.86 }
+VOID-LOADMEM cell1-main 11:59:52 loadavg1=1.69 reclaimable_mib=5053 need_mib=10150
+GATE cell1-main 12:00:11 PASS busy=8.2% waited=4s ac=True thermwarn=False loadavg={ 1.62 1.60 1.85 }
+VOID-LOADMEM cell1-main 12:00:11 loadavg1=1.62 reclaimable_mib=4991 need_mib=10150
+GATE cell1-main 12:00:30 PASS busy=4.7% waited=4s ac=True thermwarn=False loadavg={ 1.44 1.56 1.83 }
+VOID-LOADMEM cell1-main 12:00:30 loadavg1=1.44 reclaimable_mib=4978 need_mib=10150
+GATE cell1-main 12:00:49 PASS busy=3.4% waited=4s ac=True thermwarn=False loadavg={ 1.43 1.55 1.82 }
+VOID-LOADMEM cell1-main 12:00:49 loadavg1=1.43 reclaimable_mib=4979 need_mib=10150
+GATE cell1-main 12:01:08 PASS busy=3.3% waited=4s ac=True thermwarn=False loadavg={ 1.53 1.56 1.82 }
+VOID-LOADMEM cell1-main 12:01:08 loadavg1=1.53 reclaimable_mib=4910 need_mib=10150
+GATE cell1-main 12:01:27 PASS busy=3.2% waited=4s ac=True thermwarn=False loadavg={ 1.38 1.52 1.80 }
+VOID-LOADMEM cell1-main 12:01:27 loadavg1=1.38 reclaimable_mib=4863 need_mib=10150
+GATE cell1-main 12:01:45 PASS busy=3.9% waited=4s ac=True thermwarn=False loadavg={ 1.27 1.49 1.78 }
+VOID-LOADMEM cell1-main 12:01:45 loadavg1=1.27 reclaimable_mib=4876 need_mib=10150
+GATE cell1-main 12:02:04 PASS busy=4.7% waited=4s ac=True thermwarn=False loadavg={ 1.21 1.46 1.76 }
+VOID-LOADMEM cell1-main 12:02:04 loadavg1=1.21 reclaimable_mib=4878 need_mib=10150
+GATE cell1-main 12:02:23 PASS busy=3.1% waited=4s ac=True thermwarn=False loadavg={ 1.15 1.43 1.74 }
+VOID-LOADMEM cell1-main 12:02:23 loadavg1=1.15 reclaimable_mib=4945 need_mib=10150
+GATE cell1-main 12:02:42 PASS busy=6.2% waited=4s ac=True thermwarn=False loadavg={ 1.35 1.45 1.74 }
+VOID-LOADMEM cell1-main 12:02:42 loadavg1=1.35 reclaimable_mib=4965 need_mib=10150
+GATE cell1-main 12:03:01 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.40 1.46 1.74 }
+VOID-LOADMEM cell1-main 12:03:01 loadavg1=1.40 reclaimable_mib=4883 need_mib=10150
+GATE cell1-main 12:03:20 PASS busy=3.2% waited=4s ac=True thermwarn=False loadavg={ 1.38 1.45 1.73 }
+VOID-LOADMEM cell1-main 12:03:20 loadavg1=1.38 reclaimable_mib=4900 need_mib=10150
+GATE cell1-main 12:03:39 PASS busy=2.5% waited=4s ac=True thermwarn=False loadavg={ 1.69 1.52 1.75 }
+VOID-LOADMEM cell1-main 12:03:39 loadavg1=1.69 reclaimable_mib=4918 need_mib=10150
+GATE cell1-main 12:03:58 PASS busy=3.5% waited=4s ac=True thermwarn=False loadavg={ 1.82 1.56 1.76 }
+VOID-LOADMEM cell1-main 12:03:58 loadavg1=1.82 reclaimable_mib=4914 need_mib=10150
+GATE cell1-main 12:04:43 PASS busy=2.9% waited=30s ac=True thermwarn=False loadavg={ 1.85 1.60 1.76 }
+VOID-LOADMEM cell1-main 12:04:43 loadavg1=1.85 reclaimable_mib=4668 need_mib=10150
+GATE cell1-main 12:05:02 PASS busy=9.8% waited=4s ac=True thermwarn=False loadavg={ 1.66 1.57 1.75 }
+VOID-LOADMEM cell1-main 12:05:02 loadavg1=1.66 reclaimable_mib=4672 need_mib=10150
+GATE cell1-main 12:05:21 PASS busy=2.3% waited=4s ac=True thermwarn=False loadavg={ 1.63 1.57 1.74 }
+VOID-LOADMEM cell1-main 12:05:21 loadavg1=1.63 reclaimable_mib=4692 need_mib=10150
+GATE cell1-main 12:05:40 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.70 1.59 1.74 }
+VOID-LOADMEM cell1-main 12:05:40 loadavg1=1.70 reclaimable_mib=4714 need_mib=10150
+GATE cell1-main 12:05:59 PASS busy=3.1% waited=4s ac=True thermwarn=False loadavg={ 1.62 1.58 1.74 }
+VOID-LOADMEM cell1-main 12:05:59 loadavg1=1.62 reclaimable_mib=4701 need_mib=10150
+GATE cell1-main 12:06:18 PASS busy=6.9% waited=4s ac=True thermwarn=False loadavg={ 1.52 1.56 1.73 }
+VOID-LOADMEM cell1-main 12:06:18 loadavg1=1.52 reclaimable_mib=4604 need_mib=10150
+GATE cell1-main 12:06:36 PASS busy=3.6% waited=4s ac=True thermwarn=False loadavg={ 1.37 1.52 1.71 }
+VOID-LOADMEM cell1-main 12:06:37 loadavg1=1.37 reclaimable_mib=4479 need_mib=10150
+GATE cell1-main 12:06:55 PASS busy=3.2% waited=4s ac=True thermwarn=False loadavg={ 1.39 1.52 1.70 }
+VOID-LOADMEM cell1-main 12:06:56 loadavg1=1.39 reclaimable_mib=4538 need_mib=10150
+GATE cell1-main 12:07:23 PASS busy=3.1% waited=13s ac=True thermwarn=False loadavg={ 1.35 1.49 1.69 }
+VOID-LOADMEM cell1-main 12:07:23 loadavg1=1.35 reclaimable_mib=4608 need_mib=10150
+GATE cell1-main 12:07:42 PASS busy=4.5% waited=4s ac=True thermwarn=False loadavg={ 1.31 1.48 1.67 }
+VOID-LOADMEM cell1-main 12:07:42 loadavg1=1.31 reclaimable_mib=4579 need_mib=10150
+GATE cell1-main 12:08:01 PASS busy=7.6% waited=4s ac=True thermwarn=False loadavg={ 1.62 1.54 1.69 }
+VOID-LOADMEM cell1-main 12:08:01 loadavg1=1.62 reclaimable_mib=4577 need_mib=10150
+GATE cell1-main 12:08:29 PASS busy=3.8% waited=12s ac=True thermwarn=False loadavg={ 1.56 1.53 1.68 }
+VOID-LOADMEM cell1-main 12:08:29 loadavg1=1.56 reclaimable_mib=4531 need_mib=10150
+GATE cell1-main 12:08:48 PASS busy=2.7% waited=4s ac=True thermwarn=False loadavg={ 1.48 1.51 1.67 }
+VOID-LOADMEM cell1-main 12:08:48 loadavg1=1.48 reclaimable_mib=4505 need_mib=10150
+GATE cell1-main 12:09:07 PASS busy=2.5% waited=4s ac=True thermwarn=False loadavg={ 1.49 1.51 1.67 }
+VOID-LOADMEM cell1-main 12:09:07 loadavg1=1.49 reclaimable_mib=4364 need_mib=10150
+GATE cell1-main 12:09:25 PASS busy=2.2% waited=4s ac=True thermwarn=False loadavg={ 1.45 1.50 1.66 }
+VOID-LOADMEM cell1-main 12:09:25 loadavg1=1.45 reclaimable_mib=4588 need_mib=10150
+GATE cell1-main 12:09:44 PASS busy=3.1% waited=4s ac=True thermwarn=False loadavg={ 1.19 1.43 1.63 }
+VOID-LOADMEM cell1-main 12:09:44 loadavg1=1.19 reclaimable_mib=4571 need_mib=10150
+GATE cell1-main 12:10:03 PASS busy=6.4% waited=4s ac=True thermwarn=False loadavg={ 1.13 1.40 1.62 }
+VOID-LOADMEM cell1-main 12:10:03 loadavg1=1.13 reclaimable_mib=4523 need_mib=10150
+GATE cell1-main 12:10:22 PASS busy=2.1% waited=4s ac=True thermwarn=False loadavg={ 1.09 1.38 1.60 }
+VOID-LOADMEM cell1-main 12:10:22 loadavg1=1.09 reclaimable_mib=4534 need_mib=10150
+GATE cell1-main 12:10:41 PASS busy=3.8% waited=4s ac=True thermwarn=False loadavg={ 1.00 1.34 1.58 }
+VOID-LOADMEM cell1-main 12:10:41 loadavg1=1.00 reclaimable_mib=4565 need_mib=10150
+GATE cell1-main 12:11:00 PASS busy=3.3% waited=4s ac=True thermwarn=False loadavg={ 1.00 1.32 1.57 }
+VOID-LOADMEM cell1-main 12:11:00 loadavg1=1.00 reclaimable_mib=4496 need_mib=10150
+GATE cell1-main 12:11:19 PASS busy=2.7% waited=4s ac=True thermwarn=False loadavg={ 1.02 1.30 1.56 }
+VOID-LOADMEM cell1-main 12:11:19 loadavg1=1.02 reclaimable_mib=4506 need_mib=10150
+GATE cell1-main 12:11:38 PASS busy=3.5% waited=4s ac=True thermwarn=False loadavg={ 1.01 1.28 1.54 }
+VOID-LOADMEM cell1-main 12:11:38 loadavg1=1.01 reclaimable_mib=4439 need_mib=10150
+GATE cell1-main 12:11:57 PASS busy=2.8% waited=4s ac=True thermwarn=False loadavg={ 1.08 1.28 1.54 }
+VOID-LOADMEM cell1-main 12:11:57 loadavg1=1.08 reclaimable_mib=4250 need_mib=10150
+GATE cell1-main 12:12:15 PASS busy=6.5% waited=4s ac=True thermwarn=False loadavg={ 1.21 1.29 1.54 }
+VOID-LOADMEM cell1-main 12:12:15 loadavg1=1.21 reclaimable_mib=4535 need_mib=10150
+GATE cell1-main 12:12:34 PASS busy=2.8% waited=4s ac=True thermwarn=False loadavg={ 1.22 1.29 1.53 }
+VOID-LOADMEM cell1-main 12:12:34 loadavg1=1.22 reclaimable_mib=4616 need_mib=10150
+GATE cell1-main 12:12:53 PASS busy=1.6% waited=4s ac=True thermwarn=False loadavg={ 1.17 1.28 1.52 }
+VOID-LOADMEM cell1-main 12:12:53 loadavg1=1.17 reclaimable_mib=4655 need_mib=10150
+GATE cell1-main 12:13:12 PASS busy=8.1% waited=4s ac=True thermwarn=False loadavg={ 1.41 1.32 1.53 }
+VOID-LOADMEM cell1-main 12:13:12 loadavg1=1.41 reclaimable_mib=4580 need_mib=10150
+GATE cell1-main 12:13:31 PASS busy=2.6% waited=4s ac=True thermwarn=False loadavg={ 2.46 1.57 1.61 }
+VOID-LOADMEM cell1-main 12:13:31 loadavg1=2.46 reclaimable_mib=4506 need_mib=10150
+GATE cell1-main 12:13:50 PASS busy=3.4% waited=4s ac=True thermwarn=False loadavg={ 2.12 1.55 1.60 }
+VOID-LOADMEM cell1-main 12:13:50 loadavg1=2.12 reclaimable_mib=4499 need_mib=10150
+GATE cell1-main 12:14:09 PASS busy=3.0% waited=4s ac=True thermwarn=False loadavg={ 2.02 1.56 1.60 }
+VOID-LOADMEM cell1-main 12:14:09 loadavg1=2.02 reclaimable_mib=4521 need_mib=10150
+GATE cell1-main 12:14:28 PASS busy=2.8% waited=4s ac=True thermwarn=False loadavg={ 1.93 1.57 1.60 }
+VOID-LOADMEM cell1-main 12:14:28 loadavg1=1.93 reclaimable_mib=4508 need_mib=10150
+GATE cell1-main 12:14:46 PASS busy=4.2% waited=4s ac=True thermwarn=False loadavg={ 1.60 1.51 1.58 }
+VOID-LOADMEM cell1-main 12:14:46 loadavg1=1.60 reclaimable_mib=4376 need_mib=10150
+GATE cell1-main 12:15:05 PASS busy=4.9% waited=4s ac=True thermwarn=False loadavg={ 1.64 1.53 1.59 }
+VOID-LOADMEM cell1-main 12:15:05 loadavg1=1.64 reclaimable_mib=4485 need_mib=10150
+GATE cell1-main 12:15:42 PASS busy=4.8% waited=21s ac=True thermwarn=False loadavg={ 1.93 1.64 1.62 }
+VOID-LOADMEM cell1-main 12:15:42 loadavg1=1.93 reclaimable_mib=4802 need_mib=10150
+GATE cell1-main 12:16:01 PASS busy=6.0% waited=4s ac=True thermwarn=False loadavg={ 1.79 1.62 1.62 }
+VOID-LOADMEM cell1-main 12:16:01 loadavg1=1.81 reclaimable_mib=4799 need_mib=10150
+GATE cell1-main 12:16:20 PASS busy=2.5% waited=4s ac=True thermwarn=False loadavg={ 1.71 1.61 1.61 }
+VOID-LOADMEM cell1-main 12:16:20 loadavg1=1.71 reclaimable_mib=4696 need_mib=10150
+GATE cell1-main 12:16:39 PASS busy=4.0% waited=4s ac=True thermwarn=False loadavg={ 1.59 1.59 1.60 }
+VOID-LOADMEM cell1-main 12:16:39 loadavg1=1.59 reclaimable_mib=4639 need_mib=10150
+GATE cell1-main 12:16:57 PASS busy=4.7% waited=4s ac=True thermwarn=False loadavg={ 1.47 1.56 1.59 }
+VOID-LOADMEM cell1-main 12:16:57 loadavg1=1.47 reclaimable_mib=4591 need_mib=10150
+GATE cell1-main 12:17:16 PASS busy=2.4% waited=4s ac=True thermwarn=False loadavg={ 1.57 1.58 1.60 }
+VOID-LOADMEM cell1-main 12:17:16 loadavg1=1.57 reclaimable_mib=4719 need_mib=10150
+GATE cell1-main 12:17:35 PASS busy=4.3% waited=4s ac=True thermwarn=False loadavg={ 1.41 1.54 1.58 }
+VOID-LOADMEM cell1-main 12:17:35 loadavg1=1.41 reclaimable_mib=4798 need_mib=10150
+GATE cell1-main 12:17:54 PASS busy=3.7% waited=4s ac=True thermwarn=False loadavg={ 1.35 1.52 1.57 }
+VOID-LOADMEM cell1-main 12:17:54 loadavg1=1.35 reclaimable_mib=4796 need_mib=10150
+GATE cell1-main 12:18:13 PASS busy=7.3% waited=4s ac=True thermwarn=False loadavg={ 1.26 1.49 1.56 }
+VOID-LOADMEM cell1-main 12:18:13 loadavg1=1.26 reclaimable_mib=4757 need_mib=10150
+GATE cell1-main 12:18:32 PASS busy=2.2% waited=4s ac=True thermwarn=False loadavg={ 1.44 1.52 1.57 }
+VOID-LOADMEM cell1-main 12:18:32 loadavg1=1.44 reclaimable_mib=4748 need_mib=10150
+GATE cell1-main 12:18:50 PASS busy=2.3% waited=4s ac=True thermwarn=False loadavg={ 1.31 1.48 1.55 }
+VOID-LOADMEM cell1-main 12:18:50 loadavg1=1.31 reclaimable_mib=4766 need_mib=10150
+GATE cell1-main 12:19:09 PASS busy=4.2% waited=4s ac=True thermwarn=False loadavg={ 1.22 1.45 1.54 }
+VOID-LOADMEM cell1-main 12:19:09 loadavg1=1.22 reclaimable_mib=4798 need_mib=10150
+GATE cell1-main 12:19:28 PASS busy=9.2% waited=4s ac=True thermwarn=False loadavg={ 1.17 1.43 1.53 }
+VOID-LOADMEM cell1-main 12:19:28 loadavg1=1.17 reclaimable_mib=4756 need_mib=10150
+GATE cell1-main 12:19:56 PASS busy=2.7% waited=12s ac=True thermwarn=False loadavg={ 1.59 1.50 1.55 }
+VOID-LOADMEM cell1-main 12:19:56 loadavg1=1.59 reclaimable_mib=4762 need_mib=10150
+GATE cell1-main 12:20:15 PASS busy=2.6% waited=4s ac=True thermwarn=False loadavg={ 1.40 1.46 1.54 }
+VOID-LOADMEM cell1-main 12:20:15 loadavg1=1.40 reclaimable_mib=4732 need_mib=10150
+GATE cell1-main 12:20:33 PASS busy=2.8% waited=4s ac=True thermwarn=False loadavg={ 1.31 1.44 1.53 }
+VOID-LOADMEM cell1-main 12:20:33 loadavg1=1.31 reclaimable_mib=4759 need_mib=10150
+GATE cell1-main 12:20:52 PASS busy=2.6% waited=4s ac=True thermwarn=False loadavg={ 1.36 1.44 1.53 }
+VOID-LOADMEM cell1-main 12:20:52 loadavg1=1.36 reclaimable_mib=4764 need_mib=10150
+GATE cell1-main 12:21:11 PASS busy=4.8% waited=4s ac=True thermwarn=False loadavg={ 1.50 1.46 1.53 }
+VOID-LOADMEM cell1-main 12:21:11 loadavg1=1.50 reclaimable_mib=4739 need_mib=10150
+GATE cell1-main 12:21:30 PASS busy=6.7% waited=4s ac=True thermwarn=False loadavg={ 1.50 1.46 1.53 }
+VOID-LOADMEM cell1-main 12:21:30 loadavg1=1.50 reclaimable_mib=4685 need_mib=10150
+GATE cell1-main 12:21:49 PASS busy=3.7% waited=4s ac=True thermwarn=False loadavg={ 1.39 1.44 1.52 }
+VOID-LOADMEM cell1-main 12:21:49 loadavg1=1.39 reclaimable_mib=4653 need_mib=10150
+GATE cell1-main 12:22:08 PASS busy=2.9% waited=4s ac=True thermwarn=False loadavg={ 1.55 1.48 1.53 }
+VOID-LOADMEM cell1-main 12:22:08 loadavg1=1.55 reclaimable_mib=4651 need_mib=10150
+GATE cell1-main 12:22:27 PASS busy=2.4% waited=4s ac=True thermwarn=False loadavg={ 1.52 1.48 1.52 }
+VOID-LOADMEM cell1-main 12:22:27 loadavg1=1.52 reclaimable_mib=4625 need_mib=10150
+GATE cell1-main 12:22:46 PASS busy=3.5% waited=4s ac=True thermwarn=False loadavg={ 1.37 1.44 1.51 }
+VOID-LOADMEM cell1-main 12:22:46 loadavg1=1.37 reclaimable_mib=4751 need_mib=10150
+GATE cell1-main 12:23:22 PASS busy=2.4% waited=21s ac=True thermwarn=False loadavg={ 1.77 1.53 1.54 }
+VOID-LOADMEM cell1-main 12:23:22 loadavg1=1.77 reclaimable_mib=4721 need_mib=10150
+DEADLINE before cell1-main 12:23:37
+main cells done: valid=0 voids=127 12:23:37
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+window end 12:23:37 PST voids=127
+rc=0
