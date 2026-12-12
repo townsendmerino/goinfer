@@ -148,7 +148,7 @@ In the other direction 13 non-test `decoder` files call it (`model.go`, `prefill
 | `cmd/serve/` | `goinfer-serve`, the server | root |
 | `cmd/gate/` | the gate runner (`go run ./cmd/gate`), backed by leaf packages `internal/guard/gate{core,hygiene,quick,identity,release}` (enforced by `gate*-leaf` rules in `internal/layout/imports.json` and `TestGraders_arePure`) | root |
 | `cmd/lint/` | CI's staticcheck, pinned and verified | root |
-| `cmd/repotool/` | the repository tools (`go run ./cmd/repotool <subcommand>`): the day loop (`touched`), the timing lock and night queue (`timing-lock`, `night`), the citation and book lints, task-doc ledgers, the peer benchmark harness (`bench-peer`, `bench-peer-prefill`), the changelog and site-build steps | root |
+| `cmd/repotool/` | the repository tools (`go run ./cmd/repotool <subcommand>`): the day loop (`touched`), the timing lock and night queue (`timing-lock`, `night`), the citation and book lints, task-doc ledgers, the peer benchmark harness and its grader (`bench-peer`, `bench-peer-prefill`, `bench-peer-grade`), the changelog and site-build steps | root |
 | `cmd/testcmdtags/` | checks that a `go test` command line's tags compile the tests it names | root |
 | `cmd/hostmem/`, `cmd/prequant/` | prints the memory figure the fit guard uses; builds a `.giw` bundle from a GGUF | root |
 | `cmd/claude-guard/` | the Claude Code PreToolUse hook that refuses commands the repo rules forbid | root |

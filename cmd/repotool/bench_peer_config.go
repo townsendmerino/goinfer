@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -148,10 +151,84 @@ type bpConfig struct {
 	ServeLogDir         string
 	PromptsPath         string
 	FitNeed             map[string]int
+	OllamaOld           string
+	OllamaOldModels     string
+	LlamacppCMakeCache  string
+	Ports               bpPorts
+	StopSettle          time.Duration
+	Probes              bpProbes
 	FreeMemOverrideUsed bool
 	LoadSkipSaid        bool
 	MemSkipSaid         bool
 	EndMemSkipSaid      bool
+}
+
+// bpPorts is where each engine's server listens. A zero field takes the harness's fixed port.
+type bpPorts struct {
+	Goinfer, Ollama, Llamacpp, Mlx int
+}
+
+func (c *bpConfig) ports() bpPorts {
+	return bpPorts{Goinfer: cmp.Or(c.Ports.Goinfer, bpGPort), Ollama: cmp.Or(c.Ports.Ollama, bpOPort),
+		Llamacpp: cmp.Or(c.Ports.Llamacpp, bpLPort), Mlx: cmp.Or(c.Ports.Mlx, bpMPort)}
+}
+
+// bpProbes are the machine readings a cell takes. A nil field reads the machine the harness runs on.
+type bpProbes struct {
+	Swap func() *bpSwapWatch
+	Mem  func(backend string) bpMemSource
+}
+
+func (c *bpConfig) swapWatch() *bpSwapWatch {
+	if c.Probes.Swap != nil {
+		return c.Probes.Swap()
+	}
+	return newBPSwapWatch(nil, nil, nil)
+}
+
+func (c *bpConfig) memSource(backend string) bpMemSource {
+	if c.Probes.Mem != nil {
+		return c.Probes.Mem(backend)
+	}
+	return bpHostMemSource(backend)
+}
+
+// bpFlags are the settings both peer harnesses take as flags rather than from the environment.
+type bpFlags struct {
+	ollamaOld, ollamaOldModels, llamacppCMakeCache *string
+	mlxModels                                      bpKeyValues
+}
+
+// bpKeyValues collects a repeated key=value flag.
+type bpKeyValues map[string]string
+
+func (m bpKeyValues) String() string { return fmt.Sprint(map[string]string(m)) }
+
+func (m bpKeyValues) Set(v string) error {
+	k, val, ok := strings.Cut(v, "=")
+	if !ok || strings.TrimSpace(k) == "" || strings.TrimSpace(val) == "" {
+		return fmt.Errorf("want key=value, got %q", v)
+	}
+	m[strings.TrimSpace(k)] = strings.TrimSpace(val)
+	return nil
+}
+
+func bpRegisterFlags(fs *flag.FlagSet) *bpFlags {
+	f := &bpFlags{mlxModels: bpKeyValues{}}
+	f.ollamaOld = fs.String("ollama-old-bin", "", "a second Ollama binary, run as the engine ollama_old beside the one OLLAMA_BIN names")
+	f.ollamaOldModels = fs.String("ollama-old-models", "", "ollama_old's model store (default: OLLAMA_MODELS)")
+	f.llamacppCMakeCache = fs.String("llamacpp-cmake-cache", "", "the CMakeCache.txt of the llama.cpp build, for its recorded build flags (default: beside the binary or one directory up)")
+	fs.Var(f.mlxModels, "mlx-model", "model=path of an MLX checkpoint for the mlx engine; repeat for each model")
+	return f
+}
+
+func (f *bpFlags) apply(cfg *bpConfig) {
+	cfg.OllamaOld = bpExpandHome(*f.ollamaOld)
+	cfg.OllamaOldModels = cmp.Or(bpExpandHome(*f.ollamaOldModels), cfg.OllamaModels)
+	cfg.LlamacppCMakeCache = bpExpandHome(*f.llamacppCMakeCache)
+	for k, v := range f.mlxModels {
+		cfg.MlxModels[k] = bpExpandHome(v)
+	}
 }
 
 func bpExpandHome(p string) string {
@@ -361,6 +438,7 @@ func bpLoadConfig(outPath string) (*bpConfig, error) {
 		ServeLogDir:         logDir,
 		PromptsPath:         promptsPath,
 		FitNeed:             map[string]int{},
+		StopSettle:          3 * time.Second,
 	}, nil
 }
 
@@ -470,13 +548,13 @@ func bpMlxPayload(modelID, prompt string, cfg bpSamplingCfg, ngen int) map[strin
 	return p
 }
 
-func bpGoinferCmd(serveBin, gpath, backend string, ctx int, extra []string) []string {
-	cmd := []string{serveBin, "-model", "bench=" + gpath, "-backend", backend, "-addr", fmt.Sprintf("127.0.0.1:%d", bpGPort), "-ctx", strconv.Itoa(ctx)}
+func bpGoinferCmd(serveBin, gpath, backend string, port, ctx int, extra []string) []string {
+	cmd := []string{serveBin, "-model", "bench=" + gpath, "-backend", backend, "-addr", fmt.Sprintf("127.0.0.1:%d", port), "-ctx", strconv.Itoa(ctx)}
 	return append(cmd, extra...)
 }
 
-func bpLlamacppCmd(llamacppBin, path string, ctx int, nglArgs []string, deepCtx int) []string {
-	cmd := []string{llamacppBin, "--model", path, "--port", strconv.Itoa(bpLPort), "--host", "127.0.0.1", "--ctx-size", strconv.Itoa(ctx)}
+func bpLlamacppCmd(llamacppBin, path string, port, ctx int, nglArgs []string, deepCtx int) []string {
+	cmd := []string{llamacppBin, "--model", path, "--port", strconv.Itoa(port), "--host", "127.0.0.1", "--ctx-size", strconv.Itoa(ctx)}
 	cmd = append(cmd, nglArgs...)
 	if deepCtx != 0 {
 		cmd = append(cmd, "-fa", "off")
@@ -563,7 +641,7 @@ func bpPlanEngines(raw string) ([]string, error) {
 	if raw == "" {
 		return []string{"goinfer", "ollama"}, nil
 	}
-	known := map[string]bool{"goinfer": true, "goinfer_old": true, "ollama": true, "llamacpp": true, "mlx": true}
+	known := map[string]bool{"goinfer": true, "goinfer_old": true, "ollama": true, "ollama_old": true, "llamacpp": true, "mlx": true}
 	var picked, unknown []string
 	for _, e := range strings.Split(raw, ",") {
 		if t := strings.TrimSpace(e); t != "" {
@@ -574,7 +652,7 @@ func bpPlanEngines(raw string) ([]string, error) {
 		}
 	}
 	if len(unknown) > 0 {
-		return nil, fmt.Errorf("BENCH_ENGINES: unknown engine(s) %v; known: [goinfer goinfer_old ollama llamacpp mlx]", unknown)
+		return nil, fmt.Errorf("BENCH_ENGINES: unknown engine(s) %v; known: [goinfer goinfer_old ollama ollama_old llamacpp mlx]", unknown)
 	}
 	return picked, nil
 }
@@ -1084,8 +1162,11 @@ func bpPeerQuant(engine, modelKey string, cfg *bpConfig) (string, string) {
 		return fmt.Sprintf("mlx %d-bit", bits), fmt.Sprintf("%d-bit", bits)
 	}
 	src := path
-	if engine == "ollama" {
+	switch engine {
+	case "ollama":
 		src = bpOllamaBlob(cfg.OllamaModels, tag)
+	case "ollama_old":
+		src = bpOllamaBlob(cfg.OllamaOldModels, tag)
 	}
 	if src == "" {
 		return "", fmt.Sprintf("no manifest for Ollama tag %q", tag)
@@ -1137,7 +1218,7 @@ func bpQuantMismatch(modelKey string, engines []string, goinferLabel string, cfg
 	}
 	var bad []string
 	for _, e := range engines {
-		if e == "goinfer" || e == "goinfer_old" {
+		if bpIsGoinfer(e) {
 			continue
 		}
 		if e == "mlx" {
