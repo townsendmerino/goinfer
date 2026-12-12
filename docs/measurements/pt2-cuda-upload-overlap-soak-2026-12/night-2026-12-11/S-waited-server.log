@@ -1,0 +1,44 @@
+decoder: predicted mapped-MoE decode rate ~1533.07 tok/s (a prior, not a measurement — see moeHitRatePrior's own doc comment)
+swap guard (load): armed for /home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw: server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+swap guard (load): baseline 0.00 GB (server swap), 78.79 GB of swap free
+swap guard (load): baseline 3.91 GB (system swap), 78.79 GB of swap free
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7128 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7132 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7132 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 7000 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.26 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 348 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+loaded "m": 40-layer model (vocab 248320) in 14.797s [chat: chatml, thinking: template default on, serving template, tools: goinfer's own form (-tool-format template for the model's own)]
+  decode path: cuda-resident (int4)
+  prefill path: batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)
+  head table: int8
+  sampling: gguf general.sampling recommends temperature 1, top_p 0.95, top_k 20, applied to the fields a request leaves out
+  context: 32768 tokens (--ctx; model maximum 262144) · KV f32 (requested auto: f16 KV is delivered on request (--kv f16); auto keeps f32: the hybrids' quality gate did not pass (mean KL 1.21x f32's at 3,900 keys))
+  fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.54 GiB, 27.29 GiB left for a request's own prefill)
+  KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+  KV pool: 32,768 tokens in blocks of 64 (f32, 1.29 GiB; group: full); no conversation takes another's KV rows (one KV slot); one conversation can use all of it.
+  session reuse: on the GPU cache, one conversation — the most recent one's prefix is reused; switching to another conversation re-prefills its whole prompt (--kv-sessions 4 asked for more, but this backend or model family keeps one GPU KV slot, or the memory guard allowed only one)
+  prefix snapshots: budget 6.27 GiB (auto: 1/10 of 62.70 GiB of RAM, at most 8.00 GiB), 0 B held; host memory is held only while a snapshot is (taken after a cold first prefill of 2048 ids or more; /admin/status reports the use)
+  features: tools (constrainable call form) · structured output
+"m" concurrency: one generation at a time — -max-concurrent 4 needs a resident that batches decode (a dense family on 2+ resident KV slots, no speculation or adapter)
+swap guard: armed — server swap (VmSwap of this process and its descendants) +512 MB over baseline, system swap +4096 MB as a backstop
+swap guard: baseline 0.00 GB (server swap), 78.79 GB of swap free
+swap guard: baseline 3.91 GB (system swap), 78.79 GB of swap free
+goinfer serving on http://127.0.0.1:18087 [chat:[m]]
+  routes: /v1/chat/completions /v1/completions /v1/responses /v1/messages /v1/embeddings
+  web UI: off (-web enables a browser UI at / for chat and model pulls)
+warning: no -api-key set — any web page open in your browser can silently send requests to this API while it's running. Set -api-key (or $GOINFER_API_KEY) to require authentication.
+request body cap: 64.0 MiB (text) / 96.0 MiB (vision) / 64.0 MiB (embeddings) / 64.0 MiB (batch files) [derived from context window]
+expert cache: 56 slots/layer; this turn 33613 hits, 115467 misses (22.5% hit)
+request: POST /v1/completions model=m status=200 prompt_tokens=16375 completion_tokens=1 ttft=62596ms total=62659ms reused=0 slot=0 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.739
+expert cache: 56 slots/layer; this turn 17899 hits, 56591 misses (24.0% hit)
+request: POST /v1/completions model=m status=200 prompt_tokens=24553 completion_tokens=1 ttft=40050ms total=40113ms reused=16376 slot=16376 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.746
+expert cache: 56 slots/layer; this turn 5668 hits, 15394 misses (26.9% hit)
+request: POST /v1/completions model=m status=200 prompt_tokens=26623 completion_tokens=1 ttft=11611ms total=11662ms reused=24554 slot=24554 div=- canon=1 ids=- ids_fallback=- kv=f32 ckpt_save_ms=0.631
+expert cache: 56 slots/layer; this turn 14341 hits, 6139 misses (70.0% hit)
+request: POST /v1/completions model=m status=200 prompt_tokens=26623 completion_tokens=64 ttft=13ms total=3060ms reused=26623 slot=26624 div=26623 canon=1 ids=- ids_fallback=- kv=f32 ckpt_restore=26623 ckpt_restore_ms=0.760
+
+shutting down…

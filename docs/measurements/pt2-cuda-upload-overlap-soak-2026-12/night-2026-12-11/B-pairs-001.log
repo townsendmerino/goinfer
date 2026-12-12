@@ -1,0 +1,35 @@
+# start 2026-12-12 00:08:30 PST; load 1.21 1.76 1.81; avail 58.4 GB; swap used 3703 MiB; VRAM 382 MiB
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7134 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 7000 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 4.26 GiB free — capping to 56 (3.75 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 348 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:139: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56 off="" splitkvForced=false VmHWM=36382.1MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:151: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+=== RUN   TestPrefillDecomp/peak_off=true
+=== RUN   TestPrefillDecomp/peak_off=false
+[pairs] dma pair 1 off=true: 6.068 s (load 1.98)
+[pairs] dma pair 1 off=false: 4.842 s (load 1.90)
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:157: pair  1: off 6.068 s on 4.842 s ratio 1.253
+[pairs] dma pair 2 off=false: 4.842 s (load 1.83)
+[pairs] dma pair 2 off=true: 6.071 s (load 1.76)
+    prefill_decomp_test.go:157: pair  2: off 6.071 s on 4.842 s ratio 1.254
+[pairs] dma pair 3 off=true: 6.067 s (load 2.10)
+[pairs] dma pair 3 off=false: 4.845 s (load 2.01)
+    prefill_decomp_test.go:157: pair  3: off 6.067 s on 4.845 s ratio 1.252
+[pairs] dma pair 4 off=false: 4.843 s (load 1.93)
+[pairs] dma pair 4 off=true: 6.070 s (load 1.86)
+    prefill_decomp_test.go:157: pair  4: off 6.070 s on 4.843 s ratio 1.253
+    prefill_decomp_test.go:157: pairs dma pair 5 off=true: logits ebab3ea042a4d839, want 19a448a385cf36a5
+--- FAIL: TestPrefillDecomp (89.19s)
+    --- PASS: TestPrefillDecomp/peak_off=true (6.06s)
+    --- PASS: TestPrefillDecomp/peak_off=false (4.84s)
+FAIL
+ledger: 5 device(s) released in this run
+rc=1
