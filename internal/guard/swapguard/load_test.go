@@ -185,3 +185,52 @@ func TestLoadSwapGuard_aTripDuringTheLoadAbortsItAndNothingLaterHidesIt(t *testi
 		t.Errorf("VOID: with the polls removed the load did not run to the end (built %d, err %v), so the abort above proves nothing", built, err)
 	}
 }
+
+// The watch around a sidecar build: a trip calls the cancel the build runs under, and wrapErr turns the build's error after
+// it into the abort, naming the build and the growth; before a trip, and for a build that finished, it changes nothing.
+func TestBuildSwapGuard_tripCancelsTheBuildAndWrapsItsError(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "500")
+	const baseline = 1_000_000_000
+	r := &scriptedSwapReader{seq: []int64{baseline, baseline + 100_000_000, baseline + 600_000_000, baseline + 600_000_000}}
+	cancelled := make(chan struct{})
+	old := PollInterval
+	PollInterval = time.Millisecond
+	defer func() { PollInterval = old }()
+	wrapErr, stop := ArmBuild("m.gguf", func() { close(cancelled) }, r.Read)
+	defer stop()
+
+	buildErr := errors.New("write: context canceled")
+	if got := wrapErr(buildErr); got != buildErr {
+		t.Fatalf("before a trip a build error must pass through unchanged, got %v", got)
+	}
+	r.waitTicks(t, 3)
+	select {
+	case <-cancelled:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the trip did not cancel the build")
+	}
+	if wrapErr(nil) != nil {
+		t.Error("a build that finished despite the trip must stay a success")
+	}
+	wrapped := wrapErr(buildErr)
+	if !errors.Is(wrapped, decoder.ErrLoadAborted) {
+		t.Fatalf("the build's error after a trip is %v, want one satisfying errors.Is(ErrLoadAborted)", wrapped)
+	}
+	for _, want := range []string{"sidecar build aborted", "swap grew 0.60 GB", "m.gguf"} {
+		if !strings.Contains(wrapped.Error(), want) {
+			t.Errorf("the abort %q does not state %q", wrapped, want)
+		}
+	}
+}
+
+func TestBuildSwapGuard_off(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "off")
+	calls := 0
+	wrapErr, stop := ArmBuild("m.gguf", func() { t.Error("cancelled with the guard off") }, func() (int64, bool) { calls++; return 1 << 40, true })
+	defer stop()
+	time.Sleep(20 * time.Millisecond)
+	someErr := errors.New("unrelated")
+	if got := wrapErr(someErr); got != someErr || calls != 0 {
+		t.Fatalf("off: wrapErr gave %v after %d reads, want a passthrough and no read", got, calls)
+	}
+}

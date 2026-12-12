@@ -38,6 +38,12 @@ func predictMoEWorkingSet(m *Model, total int64, nExperts int, budget int64) (to
 	return mem.PredictMoEWorkingSet(total, nExperts, len(m.w.Layers), m.w.Arch.MoE.TopK, m.ResidentDenseWeightBytes(), budget)
 }
 
-func moeWorkingSetRefusal(modelName string, predicted float64, acceptSlow bool) error {
-	return mem.MoEWorkingSetRefusal(modelName, predicted, moeSlowTokPerSecThreshold, acceptSlow)
+// moeWorkingSetRefusal is the refusal of a paged or mapped CPU MoE load under opts whose predicted rate is below the floor,
+// nil when it proceeds (Options.AcceptSlowMoE, or an unknown prediction).
+func moeWorkingSetRefusal(modelName string, predicted float64, opts Options) error {
+	floor := moeSlowTokPerSecThreshold
+	if opts.moeSlowFloor > 0 {
+		floor = opts.moeSlowFloor
+	}
+	return mem.MoEWorkingSetRefusal(modelName, predicted, floor, opts.AcceptSlowMoE)
 }

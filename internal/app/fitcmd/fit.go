@@ -15,7 +15,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,6 +25,7 @@ import (
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/decoder/fit"
 	"github.com/townsendmerino/goinfer/internal/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
 	"github.com/townsendmerino/goinfer/pull"
@@ -41,6 +41,8 @@ const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed 
   fit <file.gguf|dir> -ctx 32768 report at a specific context (refused if it doesn't fit, not
                                   silently shrunk — pass a smaller -ctx to see what DOES fit)
   fit <file.gguf|dir> -quant int8int8
+  fit <file.gguf> -direct-load   price the cpu line as the load -direct-load makes (the weights built in
+                                 the heap) instead of the default load through a sidecar .giw
   fit <file.gguf|dir> -profile testdata/machines/<box>.json [-backend B] [-json]
                                  price it against a recorded machine as Load's own check would,
                                  without loading it; exit 0 when it proceeds, 4 when refused
@@ -49,7 +51,9 @@ const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed 
                                   not free like the report above; off by default
 
 This loads the checkpoint (unlike a future header-only version): real bytes, real quantization,
-same load time %[1]s itself would pay. It reports EVERY backend compiled into this binary —
+same load time %[1]s itself would pay. The one line that loads nothing is the cpu line of a .gguf
+whose sidecar .giw is not built yet: it is that load's own checks, read from the file's header, as the
+load makes them before it writes the sidecar. It reports EVERY backend compiled into this binary —
 a CPU-only build only ever reports "cpu"; the metal/cuda release assets report their own GPU
 backend too. WebGPU is planned correctly (tasks/task-fit-to-hardware.md Phase 3, M-32 fixed) but has
 no live free-memory probe yet — WebGPU exposes no portable query for it — so it reports "no
@@ -74,6 +78,7 @@ func Run(args []string) int {
 	moeCache := fs.Bool("moe-cache-experts", false, "with -profile: the load builds a CUDA expert cache")
 	stream := fs.Bool("stream-weights", false, "with -profile: the load streams its weights")
 	asJSON := fs.Bool("json", false, "with -profile: print the answer as one line of JSON")
+	directLoad := fs.Bool("direct-load", false, "price the cpu line as the load -direct-load makes, the weights built in the heap, instead of the default load through a sidecar .giw")
 	measure := fs.Bool("measure", false, "self-measure decode rate on the best admitted backend (tasks/task-fit-to-hardware.md §5) — a real load + short decode, not free")
 
 	var path string
@@ -155,7 +160,7 @@ func Run(args []string) int {
 	for _, backend := range decoder.CompiledBackends() {
 		l := line{backend: backend}
 		if l.free, l.known = freeBytesFor(backend, hostFreeBeforeLoad); l.known {
-			src, err := sourceFor(path, *quant, explicitQuant, backend)
+			src, err := sourceFor(path, *quant, explicitQuant, backend, *directLoad)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", self(), err)
 				return 1
@@ -177,6 +182,11 @@ func Run(args []string) int {
 			lines[i].plan, lines[i].loadErr, planned[i] = c.Plan, err, true
 			continue
 		}
+		if lines[i].backend == "cpu" && lines[i].src.sidecarFor == "cpu" {
+			lines[i].plan, lines[i].loadErr = planSidecarLoad(lines[i].src, fa)
+			planned[i] = true
+			continue
+		}
 		src := lines[i].src
 		m, err := decoder.Load(src.path, fitLoadOptions(src, residentCtx))
 		for j := i; j < len(lines); j++ {
@@ -191,7 +201,7 @@ func Run(args []string) int {
 		}
 	}
 
-	fmt.Printf("%s, ctx=%d%s\n\n", path, *ctx, pinnedNote(ctxPinned))
+	fmt.Printf("%s, ctx=%d%s\n\n", path, *ctx, ctxNote(ctxPinned))
 	printed := map[string]bool{}
 	failed := false
 	var admitted []string // in CompiledBackends() order; "cpu" always eligible, sorted last
@@ -251,9 +261,11 @@ type fitSource struct {
 // backend's. On Metal it is modelload.Plan's route, a .gguf's or a safetensors directory's: a current sidecar is opened, and a source
 // whose sidecar the load would build first stands in for it (sidecarFor), priced as that bundle holds it. Elsewhere a fresh .gguf
 // sidecar is opened, a cpu-target one on "cpu" (it can be row4-only, which only that backend reads), a canonical GPU one with no
-// backend. Without one it is path, opened directly.
-func sourceFor(path, quant, explicitQuant, backend string) (fitSource, error) {
-	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: decoder.Options{Quant: quant, Backend: backend}, ExplicitQuant: explicitQuant})
+// backend. Without one it is path: on "cpu", standing in for the sidecar the load builds first (sidecarFor) unless directLoad
+// (-direct-load) asks for the direct build; elsewhere opened directly.
+func sourceFor(path, quant, explicitQuant, backend string, directLoad bool) (fitSource, error) {
+	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: decoder.Options{Quant: quant, Backend: backend}, ExplicitQuant: explicitQuant,
+		DirectLoad: directLoad && backend == "cpu"})
 	if err != nil {
 		return fitSource{}, err
 	}
@@ -275,8 +287,54 @@ func sourceFor(path, quant, explicitQuant, backend string) (fitSource, error) {
 		if backend == "cpu" {
 			s.loadBackend = "cpu"
 		}
+	} else if backend == "cpu" && pl.Build != "" {
+		s.sidecarFor = "cpu"
 	}
 	return s, nil
+}
+
+// planSidecarLoad is fit's cpu line for a .gguf whose load builds its sidecar .giw first and maps the weights from it: that
+// load's own checks, made on the file's header as the load makes them before it writes the sidecar
+// (decoder.PreflightSidecarLoad), so the line and the load agree. The error is the load's refusal.
+func planSidecarLoad(src fitSource, a Args) (fit.Plan, error) {
+	opts := decoder.Options{Quant: src.quant, ActQuantGroup: src.group, Backend: "cpu"}
+	if a.CtxPinned {
+		opts.ResidentContext = a.Ctx
+	}
+	if a.KVF16 {
+		opts.KVPrecision = "f16"
+	}
+	if a.KVI8 {
+		opts.KVQuant = "i8"
+	}
+	pre := decoder.PreflightSidecarLoad(src.path, opts)
+	p := fit.Plan{Backend: "cpu", Placement: fit.PlacementResident, Ctx: pre.Fit.Ctx, KVBytes: pre.Fit.KVBytes, FreeBytes: pre.Fit.AvailBytes}
+	if pre.Refusal != nil {
+		return p, pre.Refusal
+	}
+	weights := "weights mapped from a sidecar .giw the load writes beside the file first"
+	if pre.SidecarBytes > 0 {
+		weights = fmt.Sprintf("weights %s, mapped from a sidecar .giw of that size the load writes beside the file first", mem.GiB(pre.SidecarBytes))
+	}
+	f := pre.Fit
+	room := fmt.Sprintf("the %s the load's guard leaves of %s available", mem.GiB(f.BudgetBytes), mem.GiB(f.AvailBytes))
+	switch {
+	case f.Unpriced != "":
+		p.Reason = fmt.Sprintf("%s; its KV and scratch are not priced: %s", weights, f.Unpriced)
+	case f.CtxCapped:
+		p.Reason = fmt.Sprintf("%s; KV + scratch %s fits %s at %d positions, where the load caps its context (the model allows %d; -ctx pins one)",
+			weights, mem.GiB(f.NeedBytes), room, f.Ctx, f.MaxCtx)
+	case f.CtxPinned:
+		p.Reason = fmt.Sprintf("%s; KV + scratch %s at %d positions fits %s", weights, mem.GiB(f.NeedBytes), f.Ctx, room)
+	default:
+		p.Reason = fmt.Sprintf("%s; KV + scratch %s at the model's own %d positions, which a load without -ctx prices, fits %s",
+			weights, mem.GiB(f.NeedBytes), f.Ctx, room)
+	}
+	if pre.Warning != "" {
+		p.Placement = fit.PlacementWeightPaged
+		p.Reason += "; the weights are larger than the memory available, so they cannot all stay in memory: decoding re-reads them from disk and can be slow"
+	}
+	return p, nil
 }
 
 // sameSource reports whether two backends are planned on one load.
@@ -435,11 +493,12 @@ func quantLabel(q string) string {
 	return q
 }
 
-func pinnedNote(pinned bool) string {
+// ctxNote says where the header's context came from: the caller's -ctx, a pin, or fit's own default.
+func ctxNote(pinned bool) string {
 	if pinned {
 		return " (pinned — refused rather than shrunk if it doesn't fit)"
 	}
-	return ""
+	return " (fit's default, not the model's window; -ctx N plans another)"
 }
 
 func self() string {
@@ -481,7 +540,7 @@ type CUDALine struct {
 
 // PlanCUDA is fit's CUDA line for path under a, as Run prints it (planCUDA on sourceFor's source).
 func PlanCUDA(path string, a Args) (CUDALine, error) {
-	src, err := sourceFor(path, a.Quant, a.ExplicitQuant, "cuda")
+	src, err := sourceFor(path, a.Quant, a.ExplicitQuant, "cuda", false)
 	if err != nil {
 		return CUDALine{}, err
 	}

@@ -2,7 +2,9 @@
 // decoder.Model and its tokenizer, so the apps cannot drift apart on it. The steps, in order:
 // resolve a reference, pick the path to load (sidecar .giw or streaming transcode for a .gguf),
 // load the tokenizer, load the model under the swap guard, retry once with streaming on a dense
-// fit decline, and refuse an explicit --quant a prequant .giw cannot honour.
+// fit decline, and refuse an explicit --quant a prequant .giw cannot honour. A sidecar that has to be
+// built is built only once the load's own checks have passed on the source's header, and under the
+// swap guard too.
 package modelload
 
 import (
@@ -86,6 +88,8 @@ type Request struct {
 	ExplicitQuant string
 	// GuardAdvice is appended to the swap guard's abort message: what the user can do instead.
 	GuardAdvice string
+	// startBuildGuard, when set, replaces swapguard.StartBuild: a test's own watch of the sidecar build.
+	startBuildGuard func(src string, cancel func()) (wrapErr func(error) error, stop func())
 }
 
 // Result is a loaded model.
@@ -135,8 +139,19 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	}
 	opts.EmbedInt4, opts.EmbedInt4Default = decoder.EmbedInt4For(src, opts), false // the sidecar's cache key carries the head
 	opts.NativeExperts, opts.NativeExpertsDefault = decoder.NativeExpertsFor(src, opts), false
+	// ensureGIW is the sidecar .giw of src, built first where it is missing or stale: the load's checks run on the source's
+	// header before the build writes anything, and the build runs under the swap tripwire, armed once the checks pass.
 	ensureGIW := func() (string, error) {
-		return prequant.EnsureCachedGIW(ctx, src, opts.Quant, opts.Backend, opts.EmbedInt4)
+		buildCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		startGuard := swapguard.StartBuild
+		if req.startBuildGuard != nil {
+			startGuard = req.startBuildGuard
+		}
+		wrapErr, stop := func(err error) error { return err }, func() {}
+		p, err := decoder.EnsureSidecarForLoad(buildCtx, src, opts.Backend, opts, func() { wrapErr, stop = startGuard(src, cancel) })
+		stop()
+		return p, wrapErr(err)
 	}
 
 	// Weight streaming needs the read-only mmap only a .giw provides, so a .gguf is transcoded to a
@@ -153,12 +168,22 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	switch route {
 	case routeStreamSidecar, routeSidecar:
 		if loadPath, err = ensureGIW(); err != nil {
+			if refused, ok := errors.AsType[*decoder.SidecarRefusal](err); ok {
+				return nil, fmt.Errorf("load model (%s): %w", src, refused.Err)
+			}
+			if errors.Is(err, decoder.ErrLoadAborted) {
+				return nil, err
+			}
 			return nil, sidecarBuildError(route, src, err)
 		}
 	case routeDirSidecar:
-		if p, gerr := ensureGIW(); gerr == nil {
+		p, gerr := ensureGIW()
+		switch {
+		case gerr == nil:
 			loadPath = p
-		} else {
+		case errors.Is(gerr, decoder.ErrLoadAborted):
+			return nil, gerr // the direct load holds more than the build did
+		default:
 			logs.Warnf("note: loading %s directly: its sidecar .giw could not be built (%v)", src, gerr)
 		}
 	default:

@@ -43,6 +43,7 @@ func loadEmbedded(_ bool, opts decoder.Options) (*session, error) {
 	if opts.LoRA != "" {
 		return nil, fmt.Errorf("--lora is not supported on a prequant build: the bundle's weights are pre-quantized and aliased from the binary image, with no base to merge an adapter into (rebuild with a safetensors base via --model, or use a non-prequant build)")
 	}
+	bakedInGuardNotice()
 	t0 := time.Now()
 	weightsBlob, tokGGUF, err := giw.Read(modelGIW)
 	if err != nil {

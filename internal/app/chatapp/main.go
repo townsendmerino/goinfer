@@ -588,6 +588,7 @@ func loadFromPath(spec string, opts decoder.Options, directLoad bool, explicitQu
 //
 //lint:ignore U1000 called only from embed.go (//go:build embed && !prequant).
 func loadFromBytes(raw []byte, opts decoder.Options) (*session, error) {
+	bakedInGuardNotice()
 	t0 := time.Now()
 	tk, err := tokenizer.LoadGGUFBytes(raw)
 	if err != nil {
@@ -599,6 +600,14 @@ func loadFromBytes(raw []byte, opts decoder.Options) (*session, error) {
 		return nil, fmt.Errorf("load model: %w", err)
 	}
 	return newSession(tk, model, opts, time.Since(t0)), nil
+}
+
+// bakedInGuardNotice says, before a baked-in model loads from this binary's image, that the load-time swap tripwire does
+// not watch it: that watch is armed by modelload.Load, which such a load does not go through. Without the line a quiet
+// load reads the same guarded or not.
+func bakedInGuardNotice() {
+	fmt.Fprintln(os.Stderr, "swap guard (load): not armed for the baked-in model — the load-time watch covers a --model .gguf or .giw, "+
+		"not the model in this binary's image, so a swap-growing load is not stopped here")
 }
 
 // newSession assembles the REPL session and prints the load summary to stderr.

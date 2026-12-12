@@ -583,6 +583,10 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 // alike (Options.attnSoftcapOff).
 func SetAttnSoftcapOffForTest(o *Options, on bool) { o.attnSoftcapOff = on }
 
+// SetMoESlowFloorForTest makes a load under o refuse a paged or mapped CPU MoE whose predicted rate is under floor tok/s
+// instead of under the registered floor (Options.moeSlowFloor): a tiny fixture always predicts a fast rate.
+func SetMoESlowFloorForTest(o *Options, floor float64) { o.moeSlowFloor = floor }
+
 // StartAttnScoreStatsForTest counts every attention score m's CPU forward caps from now until the returned stop is called,
 // and stop reports how many, how many had |score| > 15, and the largest |score|, all before the cap. Start and stop outside
 // a forward: the forward reads the setting once per call.

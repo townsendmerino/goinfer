@@ -2111,6 +2111,7 @@
       "decoder/fit",
       "internal/runtime/giw",
       "internal/runtime/modelload",
+      "internal/testassets",
       "pull"
     ],
     "internal/app/loadflags": [
@@ -2309,7 +2310,9 @@
     "internal/runtime/modelload": [
       "decoder",
       "decoder/fit",
+      "internal/runtime/logs",
       "internal/runtime/prequant",
+      "internal/testassets",
       "internal/testpath",
       "tokenizer"
     ],

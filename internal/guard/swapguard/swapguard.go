@@ -7,7 +7,8 @@
 // channel the build observes through Options.LoadAbort (checked between layers by parallelLayers) and
 // WrapErr turns the resulting decoder.ErrLoadAborted into a message that names the swap growth and the fit
 // guard's own priced terms (decoder.FitDescribe), plus caller-specific advice — the flag names differ per
-// command, so the caller supplies them.
+// command, so the caller supplies them. StartBuild arms the same watch around the sidecar .giw build that precedes
+// such a load.
 package swapguard
 
 import (
@@ -92,39 +93,95 @@ func ArmLoad(loadPath string, opts decoder.Options, advice string, read decoder.
 // armLoad is ArmLoad over the sources Select chose: any one of them passing its threshold closes the abort channel, and the abort message
 // names it.
 func armLoad(loadPath string, opts decoder.Options, advice string, srcs []Source, banner string) (abort <-chan struct{}, wrapErr func(error) error, stop func()) {
-	abortCh := make(chan struct{})
-	var mu sync.Mutex
-	var tripped bool
-	var trippedName string
-	var trippedUsed, trippedDelta int64
-
-	logs.Infof("swap guard (load): armed for %s: %s", loadPath, banner)
-	watch := Start("swap guard (load)", srcs, 0, func(src Source, used, delta int64) {
-		mu.Lock()
-		first := !tripped
-		if first {
-			tripped, trippedName, trippedUsed, trippedDelta = true, src.Name, used, delta
-		}
-		mu.Unlock()
-		if first {
-			close(abortCh) // the actual signal parallelLayers' abort select observes
-		}
-		logs.Warnf("swap guard (load): TRIPPED — %s grew %.2f GB over baseline (%.2f GB used now); aborting the load of %s", src.Name, float64(delta)/1e9, float64(used)/1e9, loadPath)
-	}, nil)
-
+	t := armTrip("swap guard (load)", "the load of "+loadPath, loadPath, srcs, banner, nil)
 	wrap := func(err error) error {
 		if err == nil || !errors.Is(err, decoder.ErrLoadAborted) {
 			return err
 		}
-		mu.Lock()
-		name, used, delta := trippedName, trippedUsed, trippedDelta
-		mu.Unlock()
-		reason := fmt.Sprintf("%s grew %.2f GB over baseline during load (%.2f GB now)", name, float64(delta)/1e9, float64(used)/1e9)
+		reason, _ := t.reason("load")
 		if desc, derr := decoder.FitDescribe(loadPath, opts); derr == nil {
 			return fmt.Errorf("load aborted: %s — %s; %s: %w", reason, desc, advice, err)
 		}
 		return fmt.Errorf("load aborted: %s; %s: %w", reason, advice, err)
 	}
+	return t.abort, wrap, t.watch.Stop
+}
 
-	return abortCh, wrap, watch.Stop
+// trip is one armed watch and what tripped it first.
+type trip struct {
+	abort chan struct{} // closed by the first trip
+	watch *Watch
+
+	mu          sync.Mutex
+	tripped     bool
+	name        string
+	used, delta int64
+}
+
+// reason says what tripped the watch, as the growth during what it watched; tripped is false while nothing has.
+func (t *trip) reason(during string) (text string, tripped bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return fmt.Sprintf("%s grew %.2f GB over baseline during %s (%.2f GB now)", t.name, float64(t.delta)/1e9, during, float64(t.used)/1e9), t.tripped
+}
+
+// armTrip starts a watch over srcs under label, armed for path: the first source past its threshold is recorded, closes
+// abort and calls onTrip (when non-nil), and each trip is logged as aborting what.
+func armTrip(label, what, path string, srcs []Source, banner string, onTrip func()) *trip {
+	t := &trip{abort: make(chan struct{})}
+	logs.Infof("%s: armed for %s: %s", label, path, banner)
+	t.watch = Start(label, srcs, 0, func(src Source, used, delta int64) {
+		t.mu.Lock()
+		first := !t.tripped
+		if first {
+			t.tripped, t.name, t.used, t.delta = true, src.Name, used, delta
+		}
+		t.mu.Unlock()
+		if first {
+			close(t.abort) // the signal parallelLayers' abort select observes
+			if onTrip != nil {
+				onTrip()
+			}
+		}
+		logs.Warnf("%s: TRIPPED — %s grew %.2f GB over baseline (%.2f GB used now); aborting %s", label, src.Name, float64(delta)/1e9, float64(used)/1e9, what)
+	}, nil)
+	return t
+}
+
+// StartBuild is StartLoad for the sidecar .giw build that a load of src makes before it loads: the same sources and
+// thresholds, with a baseline of its own, armed around the build alone. A trip calls cancel, which must cancel the context
+// the build runs under (the transcode checks it at every write and removes what it wrote), and wrapErr turns the build's
+// error after a trip into the abort message, an error satisfying errors.Is(err, decoder.ErrLoadAborted). stop is called
+// once the build has returned.
+func StartBuild(src string, cancel func()) (wrapErr func(error) error, stop func()) {
+	if testing.Testing() && os.Getenv("GOINFER_SWAP_GUARD") == "" {
+		return func(err error) error { return err }, func() {}
+	}
+	own, why := probe.SelfSwapReader()
+	srcs, banner, on := Select(own, why, probe.SwapUsed)
+	if !on {
+		return func(err error) error { return err }, func() {}
+	}
+	return armBuild(src, cancel, srcs, banner)
+}
+
+// ArmBuild is StartBuild over one injected reader at the GOINFER_SWAP_GUARD threshold, as ArmLoad is StartLoad's.
+func ArmBuild(src string, cancel func(), read decoder.SwapReader) (wrapErr func(error) error, stop func()) {
+	threshold, thresholdMB, on := ThresholdBytes()
+	if !on {
+		return func(err error) error { return err }, func() {}
+	}
+	return armBuild(src, cancel, []Source{{Name: "swap", Read: read, Threshold: threshold}}, fmt.Sprintf("swap +%d MB over baseline", thresholdMB))
+}
+
+func armBuild(src string, cancel func(), srcs []Source, banner string) (wrapErr func(error) error, stop func()) {
+	t := armTrip("swap guard (sidecar build)", "the sidecar .giw build of "+src, src, srcs, banner, cancel)
+	wrap := func(err error) error {
+		reason, tripped := t.reason("the sidecar .giw build of " + src)
+		if err == nil || !tripped {
+			return err
+		}
+		return fmt.Errorf("sidecar build aborted: %s, and the partial file was removed; free memory or use a smaller model or quant: %w", reason, decoder.ErrLoadAborted)
+	}
+	return wrap, t.watch.Stop
 }
