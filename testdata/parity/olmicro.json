@@ -12,12 +12,12 @@
     "decoder/config/config_olmohybrid.go"
   ],
   "deps_hash": "sha256:863048055cfde91684c988d9aa7d42d55776e21f40de940cc36b1152417eb350",
-  "status": "experimental",
-  "validated_at": "be40af4e3",
-  "date": "2026-12-07",
-  "reference": "refforward v0.24.0 f64, anchored to the float32 golden from allenai/olmicro-275m-base modeling_olmicro.py (transformers 5.16.1) and compared in float64 with a run of that code (OlmicroForCausalLM, tiny random)",
-  "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "status": "validated",
+  "validated_at": "a455010d4",
+  "date": "2026-12-12",
+  "reference": "transformers 5.15.0 and 5.16.1 float32 (allenai/olmicro-275m-base); tiny golden: refforward v0.24.0 f64, anchored to the float32 golden from allenai/olmicro-275m-base modeling_olmicro.py (transformers 5.16.1) and compared in float64 with a run of that code (OlmicroForCausalLM, tiny random)",
+  "machine": "linux-amd64",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

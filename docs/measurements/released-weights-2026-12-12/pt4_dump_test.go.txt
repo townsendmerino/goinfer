@@ -1,0 +1,72 @@
+package decoder
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"testing"
+)
+
+// TestPT4DumpLogits writes goinfer's CPU f32 logits, and the residual after every layer, for each position of a token-id
+// prompt: PT4_CKPT (checkpoint dir), PT4_IDS (JSON list of ids), PT4_OUT (prefix; writes <prefix>.logits.f32 and
+// <prefix>.hidden.f32, little-endian float32, row-major [pos][vocab] and [pos][layer][hidden]).
+func TestPT4DumpLogits(t *testing.T) {
+	ckpt, idsPath, out := os.Getenv("PT4_CKPT"), os.Getenv("PT4_IDS"), os.Getenv("PT4_OUT")
+	if ckpt == "" || idsPath == "" || out == "" {
+		t.Skip("PT4_CKPT, PT4_IDS, PT4_OUT not set")
+	}
+	raw, err := os.ReadFile(idsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int
+	if err := json.Unmarshal(raw, &ids); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(ckpt, Options{Backend: "cpu", Quant: os.Getenv("PT4_QUANT"), KVQuant: "f32"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	a := m.w.Arch
+	t.Logf("arch=%s layers=%d positions=%d", a.Name, a.NumLayers, len(ids))
+	layers := make([]int, a.NumLayers)
+	for i := range layers {
+		layers[i] = i
+	}
+	lf, err := os.Create(out + ".logits.f32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lf.Close()
+	hf, err := os.Create(out + ".hidden.f32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hf.Close()
+	put := func(f *os.File, v []float32) {
+		b := make([]byte, 4*len(v))
+		for i, x := range v {
+			binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(x))
+		}
+		if _, err := f.Write(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache := m.NewCache(len(ids) + 1)
+	for p, id := range ids {
+		logits, hidden, err := m.ForwardCapture(id, cache, layers)
+		if err != nil {
+			t.Fatalf("forward pos %d: %v", p, err)
+		}
+		put(lf, logits)
+		for _, h := range hidden {
+			put(hf, h)
+		}
+		if p%16 == 0 {
+			t.Logf("heartbeat pos %d/%d argmax=%d", p, len(ids), argmaxF32(logits))
+		}
+	}
+	t.Logf("wrote %d positions", len(ids))
+}
