@@ -15,6 +15,7 @@ are not committed; `docs/releases/v0.27.0-checklist.md` § 5 says what they foun
 | §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | **PASS**: 96 required gates green, 0 blockers, 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261211T210635Z-a932c049.json` |
 | the CPU suites under Intel SDE (Pre-flight step 10; not a gate row) | amd64 Linux | no unexpected failure | none |
 | GPU output against the CPU's on tiny checkpoints, where the gates skipped it (by hand; not a gate row) | RTX 2070 SUPER; Apple M1 Pro | every run passes | none; `resident-parity-by-hand/` (below) |
+| x86 CPU against llama.cpp (evidence for the release notes; not a gate row) | AMD Ryzen 9 5900XT, boost off | 20 rows behind, 1 ahead, 2 ambiguous of 23; 20 of 20 cells valid | none; `docs/measurements/x86-llamacpp-v0.27.0-2026-12-11/README.md` |
 | Q4_K verify-shape timing (evidence for one sentence of the release notes; not a gate row, not a benchmark row) | RTX 2070 SUPER | one run, 2026-12-10, at `273a79f0b` | none; the log is `q4k-shapes-2070s-run1.log` (below) |
 
 ## The Mac's rows
