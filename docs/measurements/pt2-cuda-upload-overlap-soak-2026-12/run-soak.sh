@@ -10,12 +10,13 @@
 #   run-soak.sh G    the fourth control: E with the slot check after every waited upload (pt2-soak-instrument-v2.patch)
 #   run-soak.sh H    the fifth control: G plus the re-upload probe at a slot mismatch (pt2-soak-instrument-v3.patch)
 #   run-soak.sh I    the sixth control: H, and a process with an event goes on to 480 cells (pt2-soak-instrument-v4.patch)
+#   run-soak.sh J    the memory-speed test: E's loop and binary again, after the firmware's memory profile is turned off
 #   run-soak.sh F    the v0.26.0 control: a test-only loop of waited cells on a v0.26.0 test binary
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G|H|I}
+JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G|H|I|J}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -115,7 +116,7 @@ if [ "$JOB" = F ]; then
   exit 0
 fi
 
-if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ]; then
+if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$JOB" = J ]; then
   # --- The third control (README.md): the patched binary with the overlap off and the per-run hashes on. Every cell takes the
   # waited upload, and each expert-major run still ends with a drain of the compute stream and a hash of its residual rows.
   # No -decomp.dmaverify: the slot check runs only with the overlap on. Blocks of 120 cells; it stops after the first block

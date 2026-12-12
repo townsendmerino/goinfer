@@ -578,3 +578,25 @@ hit the same source byte in different slots (next), or a memory test of the mach
   experts:** that page of the card's memory. **Different host and device addresses, all at page offset 3,672 and bit
   4:** neither a fixed host page nor a fixed card page; something else with a page's alignment in the transfer. **One
   event only, or none:** nothing is added.
+
+## The memory-speed test (registered before its first cell; to run after the maintainer turns the memory profile off)
+
+- **What was learned first, by the maintainer with root (2026-12-12):** the firmware's memory profile (DOCP) is on. Four
+  dual-rank 16 GiB sticks (F4-3600C19-16GVRB), two a channel, run at 3,600 MT/s. No memory, machine-check or bus error
+  is reported, and the card's PCIe link is Gen3 x16 with clean error counters. The CPU, and with it the memory
+  controller, changed on 2026-11-30.
+- **Question.** With the profile off (2,133 MT/s) and nothing else changed, does the same loop still give a differing
+  cell?
+- **Instrument.** `run-soak.sh J`: the third control's loop and binary, unchanged (the tag plus the first patch, sha256
+  `e4526bff6dd3…`; waited cells, a drain and a residual hash after every run; 6.1 s a cell). Same model file, same
+  1,024-row regime, at most 400 MiB of the card in use at the start, exclusive timing lock.
+- **Count.** 8 processes of 120 cells, 960 cells, about 105 minutes. It stops after the first process with a differing
+  cell.
+- **The rate it is held against.** At 3,600 MT/s the waited-cell loops of 2026-12-11 and 12 gave 8 events in 2,451
+  cells (the unpatched binary 4 in 1,011; the third control 2 events in 480; the fourth 1 in 360; the fifth 1 in 240;
+  the sixth none in its first 360), about 1 in 306.
+- **Outcomes.** **960 clean cells:** a 4% chance if the rate were unchanged, so it supports the memory speed as the
+  cause; it is not proof, and the step back up (2,933, then 3,200) is what would show where it breaks. **A differing
+  cell:** turning the profile off is not enough; the sticks or the board are next (two sticks at a time).
+  **The record of the run states the memory speed the box booted with, as the maintainer reports it,** because nothing
+  readable without root shows it.
