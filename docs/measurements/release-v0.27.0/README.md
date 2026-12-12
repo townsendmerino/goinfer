@@ -14,6 +14,7 @@ are not committed; `docs/releases/v0.27.0-checklist.md` § 5 says what they foun
 | linux deferred tests (`gate quick -full`) | amd64 Linux, RTX 2070 SUPER | **PASS**: 4,748 pass, 658 skip, 0 fail | `docs/measurements/quick-full/linux-amd64-20261211T183911Z-a932c049.json` |
 | §C1 parity sweep | amd64 Linux, RTX 2070 SUPER | **PASS**: 96 required gates green, 0 blockers, 2 coverage gaps | `docs/measurements/parity-sweep/parity-20261211T210635Z-a932c049.json` |
 | the CPU suites under Intel SDE (Pre-flight step 10; not a gate row) | amd64 Linux | no unexpected failure | none |
+| GPU output against the CPU's on tiny checkpoints, where the gates skipped it (by hand; not a gate row) | RTX 2070 SUPER; Apple M1 Pro | every run passes | none; `resident-parity-by-hand/` (below) |
 | Q4_K verify-shape timing (evidence for one sentence of the release notes; not a gate row, not a benchmark row) | RTX 2070 SUPER | one run, 2026-12-10, at `273a79f0b` | none; the log is `q4k-shapes-2070s-run1.log` (below) |
 
 ## The Mac's rows
@@ -210,3 +211,44 @@ ledger entries were confirmed before their gate last changed (`v0.26.0`: 78); ne
 
 The gate logs, provenance files and SDE summaries carry the home-directory paths of the machine they ran on (worktree, run
 directory, models root), as the `v0.26.0` logs do. They are kept as written.
+
+## Comparisons the gates did not make, run by hand
+
+`TestQwen35ResidentParityCUDA` and `TestQwen35ResidentParityMetal` decode 128 fixed tokens on tiny checkpoints through the GPU's
+resident runner and through the CPU, at the same weight quant, and hold three bars: drift (the first token's cosine minus the
+worst) at most 0.02, a worst cosine of at least 0.95, and a replay after `Reset` with self-cosine at least 0.9999999. Argmax
+agreement is printed but is not a bar. Two of their comparisons did not run in any gate at `a932c0499`:
+
+- **The CUDA test skipped whole in the GPU gate.** Its first statement skips unless `GOINFER_DNET_PARITY_CUDA` is set, and the
+  gate's `cuda-parity` cell (`cudaParityCell` in `cmd/gate/grade_gpu_cuda.go`) sets only `CGO_ENABLED=0`. The cell's JSON log
+  reads `qwen35_resident_parity_test.go:30: qwen3.5 DeltaNet resident parity (set GOINFER_DNET_PARITY_CUDA=1)`, then
+  `--- SKIP: TestQwen35ResidentParityCUDA (0.00s)`. The same cell definition was in force at `55e0d04a6`.
+- **The Metal test's LFM2.5 row skipped** in the darwin deferred tests' `backend/metal` cell (`cells/test_backend_metal.log.gz`)
+  and in the Metal device suite, where the test's other 23 rows pass: it reads `no qwen3_5 fixture at
+  ../../decoder/testdata/lfm2-tiny (…): stat ../../decoder/testdata/lfm2-tiny/model.safetensors: no such file or directory`.
+  The committed fixture is `testdata/lfm2-tiny` (`Lfm2ForCausalLM`).
+- **Aion 1.0 Instruct has no row in either test.** Its only GPU-side coverage is Metal-against-Metal tests in the device suite.
+
+All were run by hand at `a932c0499` on 2026-12-11, clean worktrees, under the exclusive timing lock, with no bar, fixture or flag
+changed; the LFM2.5 and Aion runs pass each fixture through the test's `env` subtest. Every run passes. The notes and logs are in
+`resident-parity-by-hand/` (CUDA at the top, `NOTE.md` and `provenance.txt`; Metal in `metal/`, with its own `NOTE.md`).
+
+| run | machine, go | quant | worst cosine over 128 tokens | argmax agree | drift | log |
+|---|---|---|---|---|---|---|
+| the CUDA test with `GOINFER_DNET_PARITY_CUDA=1`, 23 subtests: 23 pass, 0 fail, 0 skip (16:46 PST) | RTX 2070 SUPER, go1.27.5 | int4; `qwen3_5-tiny` int8int8 | 0.981931 to 1.000000 | 117 to 128 of 128 | at most 0.0175 | `resident-parity.log` |
+| LFM2.5 (`testdata/lfm2-tiny`) through the CUDA `env` subtest | RTX 2070 SUPER, go1.27.5 | int8int8 | 0.999952 | 128 | 0.0000 | `resident-parity-lfm2-env.log` |
+| Aion (`decoder/testdata/aion-instruct-tiny`) through the CUDA `env` subtest (16:48 PST) | RTX 2070 SUPER, go1.27.5 | int8int8 | 0.999823 | 128 | 0.0002 | `resident-parity-aion-env.log` |
+| LFM2.5 through the Metal `env` subtest (16:40 PST) | Apple M1 Pro, **go1.27.2** | int4 | 0.999950 | 128 | 0.0000 | `metal/lfm2-metal-parity.log` |
+| Aion through the Metal `env` subtest (16:48 PST) | Apple M1 Pro, go1.27.5 | int4 | 0.999557 | 126 | 0.0003 | `metal/aion-metal-parity.log` |
+
+Every replay after `Reset` read self-cosine 1.000000000. The four loosest CUDA families, all int4 against an int4 CPU arm:
+`olmicro-tiny` (worst cosine 0.981931, 117 of 128, drift 0.0175 against the 0.02 bar), `qwen3_5_moe-tiny` (0.991248, 127 of
+128, drift 0.0087), `lfm3-tiny` (0.991717, 121 of 128, drift 0.0079) and `olmoe-tiny` (0.997801, 126 of 128, drift 0.0022). The
+Metal LFM2.5 run used go1.27.2, the workspace toolchain, where every other run here and every gate used go1.27.5. Each run is a
+tiny fixture: the int8int8 runs are the quant the CUDA `env` subtest uses, not the quant the product serves these models at.
+
+**Open question, not a finding.** The CUDA log prints `[resident] BuildResident declined (ok=false err=resident path declined:
+cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only …) — continuing on the CPU/staged path`
+once in the first subtest (`qwen3_5-tiny`, int8int8) and, byte for byte, in the LFM2.5 and Aion runs, none of which has MoE
+experts. Each of those subtests then logged `resident decode path: cuda-resident (int8int8)` and passed the test's own
+resident check. Where the line comes from was not traced.
