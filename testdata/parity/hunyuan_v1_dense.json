@@ -6,6 +6,7 @@
   ],
   "own": [
     "decoder/wave7_dense_test.go",
+    "internal/runtime/families/arch_hunyuan_rope.go",
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/families/arch_wave7_dense.go"
   ],
