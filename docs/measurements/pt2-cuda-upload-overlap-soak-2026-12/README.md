@@ -327,3 +327,22 @@ A run that would separate them, not made: the patched binary with the overlap of
 `-decomp.runhash`, so every cell is a waited one and each expert-major run still ends with a drain of the compute
 stream. A differing cell there says the drains do not hide it, and the per-run hash names the first run and layer that
 differ. About 760 clean cells there (a 5% chance at 1 in 250) would support a missing wait in the waited path.
+
+## Third control, 2026-12-12: do the drains hide it? (registered before its first cell; run at the maintainer's word)
+
+- **Question.** In waited cells, with the compute stream drained at the end of every expert-major run, does a cold
+  2,048-token prefill still give different logits? This is the run the qualification above describes.
+- **Instrument.** Job A's binary (the tag plus the patch, sha256 `e4526bff6dd3…`), `run-soak.sh E`:
+  `-decomp.off dma -decomp.stress 120 -decomp.runhash`. Every graded cell takes the waited upload and is held to the
+  logits of two reference prefills in the same process; after each run the patch drains the compute stream and hashes
+  every residual row, so a differing cell names its first differing run and layer. The slot verifier is not used: it
+  runs only with the overlap on. No new code. The run checks that the banner prints `off="dma"` and 1,024-row passes
+  and that no cell takes under 5.5 s (an overlap cell takes 4.84 s); either failing stops it. Started only with at most
+  400 MiB of the card in use.
+- **Count.** Up to 8 processes of 120 cells, 960 cells, and no new process after 6,300 s: about 112 minutes by day under
+  the exclusive timing lock, at an expected 6.6 s a cell.
+- **Rule.** It stops after the first process that holds a differing cell. **A differing cell:** the drains do not hide
+  the defect, so job A's clean count is about its overlap cells, and the per-run report is kept for whoever looks for
+  the cause. **960 clean cells:** a 2% chance at the waited cells' rate (4 in 1,011) and 5% at the pooled one (4 in
+  1,319), so it would support a wait that is missing in the waited path and that the drain supplies. **A broken process
+  or a failed check:** nothing is concluded.

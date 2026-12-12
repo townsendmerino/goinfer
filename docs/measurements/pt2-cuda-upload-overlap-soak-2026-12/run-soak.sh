@@ -6,11 +6,12 @@
 #   run-soak.sh B    the shipped code, no patch: the tag's own -decomp.pairs=dma in a loop, then served requests
 #   run-soak.sh C    the control of 2026-12-12: job B's gate cell with the overlap never on (by day, under the timing lock)
 #   run-soak.sh D    the second control: C's loop with -decomp.off fold,depth,route
+#   run-soak.sh E    the third control: the patched binary, overlap off, a drain and a residual hash after every run
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B|C|D}
+JOB=${1:?usage: run-soak.sh A|B|C|D|E}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -82,6 +83,48 @@ if [ "$JOB" = A ]; then
     exit 1
   fi
   say "job A clean: $cells of $cells cells bit-identical"
+  exit 0
+fi
+
+if [ "$JOB" = E ]; then
+  # --- The third control (README.md): the patched binary with the overlap off and the per-run hashes on. Every cell takes the
+  # waited upload, and each expert-major run still ends with a drain of the compute stream and a hash of its residual rows.
+  # No -decomp.dmaverify: the slot check runs only with the overlap on. Blocks of 120 cells; it stops after the first block
+  # that holds a differing cell, and starts no block after 6,300 s.
+  E_BLOCKS=${PT2_E_BLOCKS:-8}; E_CELLS=${PT2_E_CELLS:-120}; E_BUDGET_S=${PT2_E_BUDGET_S:-6300}
+  check_sha "$S/bin/cuda-test-pt2" "$SHA_PT2"
+  u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
+  [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use; not started"; exit 75; }
+  cd "$WT/backend/cuda" || exit 1
+  say "start; binary cuda-test-pt2 $SHA_PT2; up to $E_BLOCKS blocks of $E_CELLS waited cells with per-run hashes; $(box)"
+  ecells=0; ediffer=0; ebroken=0
+  for k in $(seq "$E_BLOCKS"); do
+    [ $(( $(date +%s) - T0 )) -lt "$E_BUDGET_S" ] || { say "budget reached after $((k-1)) blocks"; break; }
+    L=$OUT/E-block$k.log; wait_vram
+    say "block $k: $E_CELLS waited cells of a cold 2048-token prefill; $(box)"
+    ( while sleep 20; do echo "block $k of $E_BLOCKS: $(grep -a '^\[stress\] N=' "$L" 2>/dev/null | tail -1 | cut -c10-); cells done before this block $ecells, differing $ediffer" > "$STATE"; done ) & W=$!
+    dec GOINFER_DECOMP_K=2048 GOINFER_STRESS_KEEP=$OUT/keep "$S/bin/cuda-test-pt2" -test.run '^TestPrefillDecomp$' -test.v \
+      -test.timeout 60m -decomp.ctx 32768 -decomp.off dma -decomp.stress "$E_CELLS" -decomp.runhash > "$L" 2>&1
+    rc=$?; kill $W 2>/dev/null; echo "rc=$rc" >> "$L"
+    grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
+    fast=$(grep -a '^\[stress\] N=' "$L" | awk '{ for (i=1;i<=NF;i++) if ($i=="s;") { if ($(i-1)+0 < 5.5) c++ ; break } } END { print c+0 }')
+    [ "$fast" -eq 0 ] || { say "STOP: block $k has $fast cells under 5.5 s, so the overlap was not off; nothing is counted"; ebroken=$((ebroken+1)); break; }
+    done_n=$(grep -a -c '^\[stress\] N=' "$L"); d=$(grep -a -c '^\[stress\] cell [0-9]* DIFFERS' "$L")
+    ecells=$((ecells+done_n)); ediffer=$((ediffer+d))
+    say "block $k done: rc=$rc; $done_n of $E_CELLS cells ran, $d differ; cells $(grep -a '^\[stress\] N=' "$L" | sed 's/.*: [a-zA-Z]*; \([0-9.]*\) s;.*/\1/' | sort -n | sed -n '1p;$p' | tr '\n' ' ')s; $(grep -a -o 'recorded [0-9]* runs' "$L" | head -1); $(banner "$L" | tail -1)"
+    if [ "$d" -gt 0 ]; then
+      cp "$L" "$OUT/keep/"
+      grep -a -E '^\[stress\] cell [0-9]* DIFFERS|^\[runhash\]' "$L" | head -30 | cut -c1-420 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"
+      say "a waited cell differs with a drain at the end of every run; stopping after this block, as registered"
+      break
+    fi
+    if [ "$done_n" -ne "$E_CELLS" ] || [ "$rc" -ne 0 ]; then ebroken=$((ebroken+1)); cp "$L" "$OUT/keep/"; say "block $k broke (rc=$rc): $(grep -a -E 'panic|stress: |runhash: |timed out' "$L" | tail -2 | cut -c1-300 | tr '\n' ' ')"; fi
+  done
+  echo "finished" > "$STATE"
+  say "RESULT control E (tag plus the patch, overlap off, a drain and a residual hash after every run): $ecells waited cells ran, $ediffer differ, $ebroken blocks broken; logs in $OUT"
+  if [ "$ediffer" -gt 0 ]; then say "FAIL: a waited cell differs with the drains in place"; exit 1; fi
+  if [ "$ebroken" -gt 0 ]; then say "FAIL: the control broke; nothing is concluded"; exit 1; fi
+  say "control E clean: $ecells waited cells identical"
   exit 0
 fi
 
