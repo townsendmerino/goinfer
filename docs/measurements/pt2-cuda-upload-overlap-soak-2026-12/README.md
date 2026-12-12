@@ -307,3 +307,23 @@ version 18 against the tag's 19, so the 35B has to load from its GGUF or a bundl
 width, slots) has to be read from its own banner before any count. A cold 2,048-token prefill took 12.46 s on the tree
 of 2026-12-08 (the PF0 record), so about 990 cells, the count at which a clean run has a 5% chance at 1 in 330, is about
 3.5 hours. Not run.
+
+## Qualification, 2026-12-12: job A's clean count has two readings
+
+The list above says job A's 1,200 clean cells would be a 1-in-40 event at the gate cells' rate, "so its drains probably
+hide the defect". That used the pooled rate. Job A's graded cells are all overlap cells: the stress loop takes two waited
+prefills as its reference and then runs every cell with the overlap on. On the unpatched binary, 0 of 308 overlap gate
+cells differ, and all four differing gate cells are among 1,011 waited ones (1 in 250). So there are two readings of job
+A, and the runs so far do not separate them:
+
+- **The drains hide it.** Then the patch's stream drains are what kept 1,200 cells clean.
+- **Overlap gate cells go wrong less often, drains or no drains.** Then job A is what the unpatched overlap cells
+  already show. All four differing cells being waited ones is a 1-in-3 event if both arms share one rate (1,011 of
+  1,319 cells are waited), and a 1-in-40 event if job A's 1,200 are counted as overlap cells too.
+
+Against the second reading taken alone: the served cell's wrong cold 16,375-token prefill had the overlap on.
+
+A run that would separate them, not made: the patched binary with the overlap off (`-decomp.off dma`) and
+`-decomp.runhash`, so every cell is a waited one and each expert-major run still ends with a drain of the compute
+stream. A differing cell there says the drains do not hide it, and the per-run hash names the first run and layer that
+differ. About 760 clean cells there (a 5% chance at 1 in 250) would support a missing wait in the waited path.
