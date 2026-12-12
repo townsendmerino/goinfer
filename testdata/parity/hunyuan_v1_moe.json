@@ -7,14 +7,15 @@
   ],
   "own": [
     "decoder/wave9_moe_test.go",
+    "internal/runtime/families/arch_hunyuan_rope.go",
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/families/arch_wave9_moe.go"
   ],
-  "deps_hash": "sha256:fe9ff7442fbcc6825e02ccce060955916bb99c45220574b8343c2dbea908221f",
+  "deps_hash": "sha256:9748166f90fb64fc651a32922844bb6995f76fd9a5a13ab6bda670f0a6e3b51a",
   "status": "experimental",
-  "validated_at": "cf57c156f",
-  "date": "2026-12-08",
-  "reference": "refforward v0.23.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HunYuanMoEV1ForCausalLM, tiny random)",
+  "validated_at": "76417e573",
+  "date": "2026-12-11",
+  "reference": "refforward v0.25.0 f64, anchored to the transformers 5.16.1 float64 golden (HunYuanMoEV1ForCausalLM, tiny random, released rope_scaling)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {

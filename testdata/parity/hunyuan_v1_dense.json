@@ -6,16 +6,17 @@
   ],
   "own": [
     "decoder/wave7_dense_test.go",
+    "internal/runtime/families/arch_hunyuan_rope.go",
     "internal/runtime/families/arch_modern_dense_wave4.go",
     "internal/runtime/families/arch_wave7_dense.go"
   ],
-  "deps_hash": "sha256:40bed0bf5e90452d86ca5dc2ecd0ce3fc0b8573d0367e981347bbe17de072028",
-  "status": "experimental",
-  "validated_at": "f5e6ad813",
-  "date": "2026-12-08",
-  "reference": "refforward v0.22.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (HunYuanDenseV1ForCausalLM, tiny random)",
+  "deps_hash": "sha256:b045a836c63384f0cf5311a98471061b29ef988a125ac0bf8d3f1667c6472b90",
+  "status": "validated",
+  "validated_at": "76417e573",
+  "date": "2026-12-11",
+  "reference": "transformers 5.16.1 float32 (tencent/Hunyuan-0.5B-Instruct); tiny golden: refforward v0.25.0 f64, anchored to the transformers 5.16.1 float64 golden (HunYuanDenseV1ForCausalLM, tiny random, released rope_scaling)",
   "machine": "darwin-arm64",
-  "method": "tiny-golden",
+  "method": "full-forward-oracle",
   "metrics": {
     "argmax_pct": 100.0,
     "cosine_min": 1.0,

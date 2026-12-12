@@ -129,11 +129,14 @@ func glmArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema,
 }
 
 // hunyuanV1MoeArchitecture implements Tencent Hunyuan-V1 MoE (model_type "hunyuan_v1_moe":
-// Hunyuan-A13B): Pre2 RMSNorm, GQA with post-RoPE per-head QK-norm, NeoX RoPE, softmax
-// top-k SwiGLU MoE (norm_topk_prob=true), and ungated shared_mlp.
+// Hunyuan-A13B): Pre2 RMSNorm, GQA with post-RoPE per-head QK-norm, NeoX RoPE on an alpha-rescaled base
+// (applyHunyuanRoPEAlpha), softmax top-k SwiGLU MoE (norm_topk_prob=true), and ungated shared_mlp.
 func hunyuanV1MoeArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
 	a, err := denseWave4Base(cfg, "hunyuan_v1_moe", 10000, 1e-5)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := applyHunyuanRoPEAlpha(cfg, &a); err != nil {
 		return nil, nil, err
 	}
 	nExperts := cfg.NumExperts
