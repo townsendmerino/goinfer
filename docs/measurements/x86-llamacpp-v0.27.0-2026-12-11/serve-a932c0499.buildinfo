@@ -1,0 +1,20 @@
+/home/francis/goinfer-bench/rel27-x86-peers/serve-a932c0499: go1.27.2
+	path	github.com/townsendmerino/goinfer/cmd/serve
+	mod	github.com/townsendmerino/goinfer	v0.26.1-0.20261211171251-a932c049993e	
+	dep	github.com/townsendmerino/aikit/v2	v2.2.1	h1:gtd2PYhMkjnDtcgxZvUIg0Jtm6jRcVnojI5E6/P+aO8=
+	dep	golang.org/x/sys	v0.48.0	h1:bbX/i/6MgT9BVLM9RT1thmxL04yeTAhbEz4SyadbXoo=
+	dep	golang.org/x/text	v0.42.0	h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	CGO_ENABLED=1
+	build	CGO_CFLAGS=
+	build	CGO_CPPFLAGS=
+	build	CGO_CXXFLAGS=
+	build	CGO_LDFLAGS=
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=a932c049993e55ef908936b45602848d033e0a3e
+	build	vcs.time=2026-12-11T17:12:51Z
+	build	vcs.modified=false

@@ -1,0 +1,436 @@
+window 3 start 12:43:14 PST, phase 1 (no lock) up to 12:53:14
+desktop app gone 12:44:05, reclaimable 9280; settling 25 s
+window 3 lock held 12:44:30 PST
+GATE cell1-main 12:44:33 PASS busy=7.1% waited=3s ac=True thermwarn=False loadavg={ 1.16 1.47 1.55 }
+READY cell1-main 12:44:33 loadavg1=1.16 reclaimable_mib=10020
+first cell start 12:44:33, hard stop 13:29:33
+CELL 1 main KS0_KV='' start 12:44:33
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.6s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    44.1s phi3-mini q4k depth=3900 rep=0: ttft 37031.9 ms, decode wall 173.70 ms/tok over 24 tokens
+KS0    44.1s phi3-mini depth=3900 rep=0 SPLIT fwd 166.47 | qkv 12.71 core 117.64 o 4.18 | gate+up 17.90 act 0.67 down 11.66 | head 1.10 ms/tok
+--- PASS: TestKS0_attribution (44.08s)
+          6388269056  maximum resident set size
+          6314742800  peak memory footprint
+RESULT cell 1 void-paging fwd=166.47 wall=173.70 ttft=37031.9 peak_mib=6022 reclaimable_at_start=10020 d_pageouts=124 d_swapouts=0 d_compressions=0
+VOID cell 1 (listed, re-run)
+GATE cell2-main 12:45:21 PASS busy=7.6% waited=3s ac=True thermwarn=False loadavg={ 4.59 2.36 1.87 }
+VOID-LOADMEM cell2-main 12:45:21 loadavg1=4.59 reclaimable_mib=10037 floor_mib=7000
+GATE cell2-main 12:45:40 PASS busy=4.6% waited=3s ac=True thermwarn=False loadavg={ 3.69 2.30 1.86 }
+READY cell2-main 12:45:40 loadavg1=3.69 reclaimable_mib=10056
+CELL 2 main KS0_KV='' start 12:45:40
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.0s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    43.5s phi3-mini q4k depth=3900 rep=0: ttft 37197.9 ms, decode wall 167.63 ms/tok over 24 tokens
+KS0    43.5s phi3-mini depth=3900 rep=0 SPLIT fwd 160.61 | qkv 12.18 core 117.82 o 4.21 | gate+up 13.98 act 0.68 down 10.01 | head 1.10 ms/tok
+--- PASS: TestKS0_attribution (43.50s)
+          6336249856  maximum resident set size
+          6317478856  peak memory footprint
+RESULT cell 2 void-paging fwd=160.61 wall=167.63 ttft=37197.9 peak_mib=6024 reclaimable_at_start=10056 d_pageouts=18 d_swapouts=0 d_compressions=0
+VOID cell 2 (listed, re-run)
+GATE cell3-main 12:46:27 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 5.96 3.08 2.16 }
+VOID-LOADMEM cell3-main 12:46:27 loadavg1=5.96 reclaimable_mib=10066 floor_mib=7000
+GATE cell3-main 12:46:45 PASS busy=3.8% waited=3s ac=True thermwarn=False loadavg={ 4.55 2.94 2.14 }
+VOID-LOADMEM cell3-main 12:46:45 loadavg1=4.55 reclaimable_mib=10067 floor_mib=7000
+GATE cell3-main 12:47:03 PASS busy=3.2% waited=3s ac=True thermwarn=False loadavg={ 3.71 2.86 2.13 }
+READY cell3-main 12:47:03 loadavg1=3.71 reclaimable_mib=10065
+CELL 3 main KS0_KV='' start 12:47:03
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.8s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    43.4s phi3-mini q4k depth=3900 rep=0: ttft 37262.1 ms, decode wall 166.73 ms/tok over 24 tokens
+KS0    43.4s phi3-mini depth=3900 rep=0 SPLIT fwd 159.77 | qkv 12.21 core 117.39 o 4.13 | gate+up 13.71 act 0.64 down 9.99 | head 1.13 ms/tok
+--- PASS: TestKS0_attribution (43.37s)
+          6335610880  maximum resident set size
+          6318445512  peak memory footprint
+RESULT cell 3 void-paging fwd=159.77 wall=166.73 ttft=37262.1 peak_mib=6025 reclaimable_at_start=10065 d_pageouts=141 d_swapouts=0 d_compressions=0
+VOID cell 3 (listed, re-run)
+GATE cell4-main 12:47:50 PASS busy=9.0% waited=3s ac=True thermwarn=False loadavg={ 6.52 3.79 2.51 }
+VOID-LOADMEM cell4-main 12:47:50 loadavg1=6.52 reclaimable_mib=9985 floor_mib=7000
+GATE cell4-main 12:48:09 PASS busy=4.1% waited=3s ac=True thermwarn=False loadavg={ 5.07 3.64 2.49 }
+VOID-LOADMEM cell4-main 12:48:09 loadavg1=5.07 reclaimable_mib=9988 floor_mib=7000
+GATE cell4-main 12:48:27 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 4.17 3.51 2.46 }
+VOID-LOADMEM cell4-main 12:48:27 loadavg1=4.17 reclaimable_mib=9986 floor_mib=7000
+GATE cell4-main 12:48:46 PASS busy=5.5% waited=3s ac=True thermwarn=False loadavg={ 3.21 3.33 2.42 }
+READY cell4-main 12:48:46 loadavg1=3.21 reclaimable_mib=9996
+CELL 4 main KS0_KV='' start 12:48:46
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.8s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    44.4s phi3-mini q4k depth=3900 rep=0: ttft 38204.9 ms, decode wall 166.63 ms/tok over 24 tokens
+KS0    44.4s phi3-mini depth=3900 rep=0 SPLIT fwd 159.65 | qkv 12.15 core 116.96 o 4.16 | gate+up 14.04 act 0.68 down 9.93 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (44.35s)
+          6335660032  maximum resident set size
+          6315185144  peak memory footprint
+RESULT cell 4 void-paging fwd=159.65 wall=166.63 ttft=38204.9 peak_mib=6022 reclaimable_at_start=9996 d_pageouts=108 d_swapouts=0 d_compressions=0
+VOID cell 4 (listed, re-run)
+GATE cell5-main 12:49:34 PASS busy=3.4% waited=3s ac=True thermwarn=False loadavg={ 5.51 3.96 2.70 }
+VOID-LOADMEM cell5-main 12:49:34 loadavg1=5.51 reclaimable_mib=9939 floor_mib=7000
+GATE cell5-main 12:49:52 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 4.51 3.81 2.67 }
+VOID-LOADMEM cell5-main 12:49:52 loadavg1=4.51 reclaimable_mib=9905 floor_mib=7000
+GATE cell5-main 12:50:11 PASS busy=9.7% waited=3s ac=True thermwarn=False loadavg={ 4.42 3.85 2.71 }
+VOID-LOADMEM cell5-main 12:50:11 loadavg1=4.42 reclaimable_mib=9741 floor_mib=7000
+GATE cell5-main 12:50:38 PASS busy=4.7% waited=12s ac=True thermwarn=False loadavg={ 4.90 3.98 2.79 }
+VOID-LOADMEM cell5-main 12:50:38 loadavg1=4.90 reclaimable_mib=9672 floor_mib=7000
+GATE cell5-main 12:50:57 PASS busy=2.1% waited=3s ac=True thermwarn=False loadavg={ 3.87 3.80 2.75 }
+READY cell5-main 12:50:57 loadavg1=3.87 reclaimable_mib=9756
+CELL 5 main KS0_KV='' start 12:50:57
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.9s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    45.5s phi3-mini q4k depth=3900 rep=0: ttft 39239.8 ms, decode wall 166.66 ms/tok over 24 tokens
+KS0    45.5s phi3-mini depth=3900 rep=0 SPLIT fwd 159.69 | qkv 12.11 core 117.10 o 4.27 | gate+up 13.92 act 0.68 down 9.89 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (45.48s)
+          6335594496  maximum resident set size
+          6306534392  peak memory footprint
+RESULT cell 5 void-paging fwd=159.69 wall=166.66 ttft=39239.8 peak_mib=6014 reclaimable_at_start=9756 d_pageouts=14 d_swapouts=0 d_compressions=0
+VOID cell 5 (listed, re-run)
+GATE cell6-main 12:51:46 PASS busy=3.3% waited=3s ac=True thermwarn=False loadavg={ 6.60 4.56 3.09 }
+VOID-LOADMEM cell6-main 12:51:46 loadavg1=6.60 reclaimable_mib=9817 floor_mib=7000
+GATE cell6-main 12:52:04 PASS busy=6.9% waited=3s ac=True thermwarn=False loadavg={ 5.27 4.38 3.06 }
+VOID-LOADMEM cell6-main 12:52:04 loadavg1=5.27 reclaimable_mib=9814 floor_mib=7000
+GATE cell6-main 12:52:23 PASS busy=3.0% waited=3s ac=True thermwarn=False loadavg={ 4.18 4.18 3.01 }
+VOID-LOADMEM cell6-main 12:52:23 loadavg1=4.18 reclaimable_mib=9814 floor_mib=7000
+GATE cell6-main 12:52:42 PASS busy=4.2% waited=3s ac=True thermwarn=False loadavg={ 3.13 3.94 2.95 }
+READY cell6-main 12:52:42 loadavg1=3.13 reclaimable_mib=9826
+CELL 6 main KS0_KV='' start 12:52:42
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.0s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    47.4s phi3-mini q4k depth=3900 rep=0: ttft 41112.9 ms, decode wall 167.10 ms/tok over 24 tokens
+KS0    47.4s phi3-mini depth=3900 rep=0 SPLIT fwd 160.10 | qkv 12.13 core 117.48 o 4.27 | gate+up 13.90 act 0.68 down 9.91 | head 1.11 ms/tok
+--- PASS: TestKS0_attribution (47.45s)
+          6335152128  maximum resident set size
+          6312448944  peak memory footprint
+RESULT cell 6 void-paging fwd=160.10 wall=167.10 ttft=41112.9 peak_mib=6020 reclaimable_at_start=9826 d_pageouts=52 d_swapouts=0 d_compressions=0
+VOID cell 6 (listed, re-run)
+GATE cell7-main 12:53:33 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 6.93 4.87 3.35 }
+VOID-LOADMEM cell7-main 12:53:33 loadavg1=6.93 reclaimable_mib=9800 floor_mib=7000
+GATE cell7-main 12:53:51 PASS busy=7.0% waited=3s ac=True thermwarn=False loadavg={ 5.65 4.70 3.32 }
+VOID-LOADMEM cell7-main 12:53:51 loadavg1=5.65 reclaimable_mib=9810 floor_mib=7000
+GATE cell7-main 12:54:10 PASS busy=4.5% waited=3s ac=True thermwarn=False loadavg={ 4.45 4.49 3.28 }
+VOID-LOADMEM cell7-main 12:54:10 loadavg1=4.45 reclaimable_mib=9793 floor_mib=7000
+GATE cell7-main 12:54:28 PASS busy=4.2% waited=3s ac=True thermwarn=False loadavg={ 3.62 4.30 3.23 }
+READY cell7-main 12:54:28 loadavg1=3.62 reclaimable_mib=9804
+CELL 7 main KS0_KV='' start 12:54:28
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.0s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    51.9s phi3-mini q4k depth=3900 rep=0: ttft 45426.1 ms, decode wall 169.25 ms/tok over 24 tokens
+KS0    51.9s phi3-mini depth=3900 rep=0 SPLIT fwd 162.16 | qkv 12.66 core 118.58 o 4.25 | gate+up 14.01 act 0.70 down 10.14 | head 1.19 ms/tok
+--- PASS: TestKS0_attribution (51.87s)
+          6339821568  maximum resident set size
+          6307058680  peak memory footprint
+RESULT cell 7 void-paging fwd=162.16 wall=169.25 ttft=45426.1 peak_mib=6014 reclaimable_at_start=9804 d_pageouts=8 d_swapouts=0 d_compressions=0
+VOID cell 7 (listed, re-run)
+GATE cell8-main 12:55:32 PASS busy=3.2% waited=12s ac=True thermwarn=False loadavg={ 5.24 4.71 3.47 }
+VOID-LOADMEM cell8-main 12:55:32 loadavg1=5.24 reclaimable_mib=9633 floor_mib=7000
+GATE cell8-main 12:55:59 PASS busy=3.0% waited=12s ac=True thermwarn=False loadavg={ 3.57 4.35 3.38 }
+READY cell8-main 12:55:59 loadavg1=3.57 reclaimable_mib=9628
+CELL 8 main KS0_KV='' start 12:55:59
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    56.2s phi3-mini q4k depth=3900 rep=0: ttft 49697.9 ms, decode wall 168.91 ms/tok over 24 tokens
+KS0    56.2s phi3-mini depth=3900 rep=0 SPLIT fwd 161.84 | qkv 12.86 core 118.46 o 4.24 | gate+up 13.66 act 0.72 down 10.07 | head 1.18 ms/tok
+--- PASS: TestKS0_attribution (56.20s)
+          6339690496  maximum resident set size
+          6313890784  peak memory footprint
+RESULT cell 8 void-paging fwd=161.84 wall=168.91 ttft=49697.9 peak_mib=6021 reclaimable_at_start=9628 d_pageouts=36 d_swapouts=0 d_compressions=0
+VOID cell 8 (listed, re-run)
+GATE cell9-main 12:56:59 PASS busy=3.4% waited=3s ac=True thermwarn=False loadavg={ 5.63 4.85 3.63 }
+VOID-LOADMEM cell9-main 12:56:59 loadavg1=5.63 reclaimable_mib=9754 floor_mib=7000
+GATE cell9-main 12:57:18 PASS busy=2.4% waited=3s ac=True thermwarn=False loadavg={ 4.61 4.66 3.59 }
+VOID-LOADMEM cell9-main 12:57:18 loadavg1=4.61 reclaimable_mib=9756 floor_mib=7000
+GATE cell9-main 12:57:36 PASS busy=3.3% waited=3s ac=True thermwarn=False loadavg={ 3.70 4.45 3.54 }
+READY cell9-main 12:57:36 loadavg1=3.70 reclaimable_mib=9756
+CELL 9 main KS0_KV='' start 12:57:36
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.0s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.4s phi3-mini q4k depth=3900 rep=0: ttft 56884.4 ms, decode wall 173.19 ms/tok over 24 tokens
+KS0    63.4s phi3-mini depth=3900 rep=0 SPLIT fwd 165.95 | qkv 13.95 core 120.63 o 4.33 | gate+up 13.74 act 0.72 down 10.60 | head 1.30 ms/tok
+--- PASS: TestKS0_attribution (63.37s)
+          6340788224  maximum resident set size
+          6311220216  peak memory footprint
+RESULT cell 9 void-paging fwd=165.95 wall=173.19 ttft=56884.4 peak_mib=6018 reclaimable_at_start=9756 d_pageouts=37 d_swapouts=0 d_compressions=0
+VOID cell 9 (listed, re-run)
+GATE cell10-main 12:58:43 PASS busy=3.3% waited=3s ac=True thermwarn=False loadavg={ 6.11 5.02 3.82 }
+VOID-LOADMEM cell10-main 12:58:43 loadavg1=6.11 reclaimable_mib=9766 floor_mib=7000
+GATE cell10-main 12:59:02 PASS busy=3.3% waited=3s ac=True thermwarn=False loadavg={ 4.44 4.71 3.73 }
+VOID-LOADMEM cell10-main 12:59:02 loadavg1=4.44 reclaimable_mib=9764 floor_mib=7000
+GATE cell10-main 12:59:21 PASS busy=2.9% waited=3s ac=True thermwarn=False loadavg={ 3.73 4.53 3.69 }
+READY cell10-main 12:59:21 loadavg1=3.73 reclaimable_mib=9763
+CELL 10 main KS0_KV='' start 12:59:21
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.0s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.4s phi3-mini q4k depth=3900 rep=0: ttft 56858.3 ms, decode wall 175.79 ms/tok over 24 tokens
+KS0    63.4s phi3-mini depth=3900 rep=0 SPLIT fwd 168.43 | qkv 14.29 core 121.94 o 4.45 | gate+up 14.08 act 0.75 down 10.92 | head 1.32 ms/tok
+--- PASS: TestKS0_attribution (63.41s)
+          6339903488  maximum resident set size
+          6307632096  peak memory footprint
+RESULT cell 10 void-paging fwd=168.43 wall=175.79 ttft=56858.3 peak_mib=6015 reclaimable_at_start=9763 d_pageouts=44 d_swapouts=0 d_compressions=0
+VOID cell 10 (listed, re-run)
+GATE cell11-main 13:00:28 PASS busy=6.3% waited=3s ac=True thermwarn=False loadavg={ 6.29 5.15 3.98 }
+VOID-LOADMEM cell11-main 13:00:28 loadavg1=6.29 reclaimable_mib=9601 floor_mib=7000
+GATE cell11-main 13:00:46 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 4.77 4.88 3.91 }
+VOID-LOADMEM cell11-main 13:00:46 loadavg1=4.77 reclaimable_mib=9605 floor_mib=7000
+GATE cell11-main 13:01:05 PASS busy=3.5% waited=3s ac=True thermwarn=False loadavg={ 3.94 4.69 3.86 }
+READY cell11-main 13:01:05 loadavg1=3.94 reclaimable_mib=9676
+CELL 11 main KS0_KV='' start 13:01:05
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    64.2s phi3-mini q4k depth=3900 rep=0: ttft 57617.0 ms, decode wall 172.89 ms/tok over 24 tokens
+KS0    64.2s phi3-mini depth=3900 rep=0 SPLIT fwd 165.66 | qkv 13.95 core 120.26 o 4.32 | gate+up 13.80 act 0.75 down 10.61 | head 1.29 ms/tok
+--- PASS: TestKS0_attribution (64.19s)
+          6339674112  maximum resident set size
+          6321312736  peak memory footprint
+RESULT cell 11 void-paging fwd=165.66 wall=172.89 ttft=57617.0 peak_mib=6028 reclaimable_at_start=9676 d_pageouts=63 d_swapouts=0 d_compressions=0
+VOID cell 11 (listed, re-run)
+GATE cell12-main 13:02:13 PASS busy=4.1% waited=3s ac=True thermwarn=False loadavg={ 6.40 5.34 4.17 }
+VOID-LOADMEM cell12-main 13:02:13 loadavg1=6.40 reclaimable_mib=9736 floor_mib=7000
+GATE cell12-main 13:02:31 PASS busy=3.4% waited=3s ac=True thermwarn=False loadavg={ 4.64 5.00 4.08 }
+VOID-LOADMEM cell12-main 13:02:31 loadavg1=4.64 reclaimable_mib=9738 floor_mib=7000
+GATE cell12-main 13:02:50 PASS busy=2.8% waited=3s ac=True thermwarn=False loadavg={ 3.61 4.76 4.01 }
+READY cell12-main 13:02:50 loadavg1=3.61 reclaimable_mib=9738
+CELL 12 main KS0_KV='' start 13:02:50
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.9s phi3-mini q4k depth=3900 rep=0: ttft 57337.8 ms, decode wall 173.04 ms/tok over 24 tokens
+KS0    63.9s phi3-mini depth=3900 rep=0 SPLIT fwd 165.79 | qkv 13.95 core 120.37 o 4.34 | gate+up 13.79 act 0.76 down 10.60 | head 1.31 ms/tok
+--- PASS: TestKS0_attribution (63.86s)
+          6340263936  maximum resident set size
+          6306075640  peak memory footprint
+RESULT cell 12 void-paging fwd=165.79 wall=173.04 ttft=57337.8 peak_mib=6013 reclaimable_at_start=9738 d_pageouts=101 d_swapouts=0 d_compressions=0
+VOID cell 12 (listed, re-run)
+GATE cell13-main 13:03:57 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 5.76 5.25 4.26 }
+VOID-LOADMEM cell13-main 13:03:57 loadavg1=5.76 reclaimable_mib=9717 floor_mib=7000
+GATE cell13-main 13:04:16 PASS busy=3.2% waited=3s ac=True thermwarn=False loadavg={ 4.69 5.04 4.20 }
+VOID-LOADMEM cell13-main 13:04:16 loadavg1=4.69 reclaimable_mib=9717 floor_mib=7000
+GATE cell13-main 13:04:34 PASS busy=7.4% waited=3s ac=True thermwarn=False loadavg={ 3.73 4.81 4.13 }
+READY cell13-main 13:04:34 loadavg1=3.73 reclaimable_mib=9721
+CELL 13 main KS0_KV='' start 13:04:34
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.5s phi3-mini q4k depth=3900 rep=0: ttft 56853.5 ms, decode wall 174.84 ms/tok over 24 tokens
+KS0    63.5s phi3-mini depth=3900 rep=0 SPLIT fwd 167.51 | qkv 14.24 core 121.45 o 4.33 | gate+up 13.95 act 0.76 down 10.79 | head 1.33 ms/tok
+--- PASS: TestKS0_attribution (63.47s)
+          6340083712  maximum resident set size
+          6309516280  peak memory footprint
+RESULT cell 13 void-paging fwd=167.51 wall=174.84 ttft=56853.5 peak_mib=6017 reclaimable_at_start=9721 d_pageouts=43 d_swapouts=0 d_compressions=0
+VOID cell 13 (listed, re-run)
+GATE cell14-main 13:05:42 PASS busy=4.5% waited=3s ac=True thermwarn=False loadavg={ 6.06 5.35 4.40 }
+VOID-LOADMEM cell14-main 13:05:42 loadavg1=6.06 reclaimable_mib=9666 floor_mib=7000
+GATE cell14-main 13:06:00 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 4.79 5.11 4.32 }
+VOID-LOADMEM cell14-main 13:06:00 loadavg1=4.79 reclaimable_mib=9605 floor_mib=7000
+GATE cell14-main 13:06:19 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 3.98 4.90 4.27 }
+READY cell14-main 13:06:19 loadavg1=3.98 reclaimable_mib=9606
+CELL 14 main KS0_KV='' start 13:06:19
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    64.1s phi3-mini q4k depth=3900 rep=0: ttft 57550.3 ms, decode wall 173.01 ms/tok over 24 tokens
+KS0    64.1s phi3-mini depth=3900 rep=0 SPLIT fwd 165.76 | qkv 14.10 core 120.09 o 4.31 | gate+up 13.81 act 0.73 down 10.75 | head 1.29 ms/tok
+--- PASS: TestKS0_attribution (64.14s)
+          6340411392  maximum resident set size
+          6319182840  peak memory footprint
+RESULT cell 14 void-paging fwd=165.76 wall=173.01 ttft=57550.3 peak_mib=6026 reclaimable_at_start=9606 d_pageouts=87 d_swapouts=0 d_compressions=0
+VOID cell 14 (listed, re-run)
+GATE cell15-main 13:07:26 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 6.69 5.51 4.54 }
+VOID-LOADMEM cell15-main 13:07:26 loadavg1=6.69 reclaimable_mib=9733 floor_mib=7000
+GATE cell15-main 13:07:45 PASS busy=3.3% waited=3s ac=True thermwarn=False loadavg={ 5.28 5.26 4.47 }
+VOID-LOADMEM cell15-main 13:07:45 loadavg1=5.28 reclaimable_mib=9732 floor_mib=7000
+GATE cell15-main 13:08:04 PASS busy=3.2% waited=3s ac=True thermwarn=False loadavg={ 4.21 5.01 4.40 }
+VOID-LOADMEM cell15-main 13:08:04 loadavg1=4.21 reclaimable_mib=9731 floor_mib=7000
+GATE cell15-main 13:08:31 PASS busy=3.4% waited=12s ac=True thermwarn=False loadavg={ 2.90 4.64 4.28 }
+READY cell15-main 13:08:31 loadavg1=2.90 reclaimable_mib=9737
+CELL 15 main KS0_KV='' start 13:08:31
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.3s phi3-mini q4k depth=3900 rep=0: ttft 56804.1 ms, decode wall 173.15 ms/tok over 24 tokens
+KS0    63.3s phi3-mini depth=3900 rep=0 SPLIT fwd 165.90 | qkv 14.12 core 120.20 o 4.32 | gate+up 13.81 act 0.73 down 10.75 | head 1.29 ms/tok
+--- PASS: TestKS0_attribution (63.33s)
+          6341181440  maximum resident set size
+          6309762040  peak memory footprint
+RESULT cell 15 void-paging fwd=165.90 wall=173.15 ttft=56804.1 peak_mib=6017 reclaimable_at_start=9737 d_pageouts=28 d_swapouts=0 d_compressions=0
+VOID cell 15 (listed, re-run)
+GATE cell16-main 13:09:38 PASS busy=3.8% waited=3s ac=True thermwarn=False loadavg={ 5.01 4.98 4.44 }
+VOID-LOADMEM cell16-main 13:09:38 loadavg1=5.01 reclaimable_mib=9716 floor_mib=7000
+GATE cell16-main 13:09:56 PASS busy=3.2% waited=3s ac=True thermwarn=False loadavg={ 3.97 4.75 4.37 }
+READY cell16-main 13:09:56 loadavg1=3.97 reclaimable_mib=9734
+CELL 16 main KS0_KV='' start 13:09:56
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.5s phi3-mini q4k depth=3900 rep=0: ttft 56923.2 ms, decode wall 173.35 ms/tok over 24 tokens
+KS0    63.5s phi3-mini depth=3900 rep=0 SPLIT fwd 166.09 | qkv 14.14 core 120.23 o 4.33 | gate+up 13.89 act 0.74 down 10.79 | head 1.30 ms/tok
+--- PASS: TestKS0_attribution (63.52s)
+          6339756032  maximum resident set size
+          6309352464  peak memory footprint
+RESULT cell 16 void-paging fwd=166.09 wall=173.35 ttft=56923.2 peak_mib=6017 reclaimable_at_start=9734 d_pageouts=48 d_swapouts=0 d_compressions=0
+VOID cell 16 (listed, re-run)
+GATE cell17-main 13:11:03 PASS busy=8.1% waited=3s ac=True thermwarn=False loadavg={ 6.66 5.45 4.66 }
+VOID-LOADMEM cell17-main 13:11:04 loadavg1=6.66 reclaimable_mib=9612 floor_mib=7000
+GATE cell17-main 13:11:22 PASS busy=2.8% waited=3s ac=True thermwarn=False loadavg={ 4.83 5.11 4.56 }
+VOID-LOADMEM cell17-main 13:11:22 loadavg1=4.83 reclaimable_mib=9616 floor_mib=7000
+GATE cell17-main 13:11:41 PASS busy=4.3% waited=3s ac=True thermwarn=False loadavg={ 3.84 4.88 4.48 }
+READY cell17-main 13:11:41 loadavg1=3.84 reclaimable_mib=9617
+CELL 17 main KS0_KV='' start 13:11:41
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    64.1s phi3-mini q4k depth=3900 rep=0: ttft 57481.7 ms, decode wall 173.24 ms/tok over 24 tokens
+KS0    64.1s phi3-mini depth=3900 rep=0 SPLIT fwd 165.98 | qkv 14.14 core 120.17 o 4.35 | gate+up 13.82 act 0.76 down 10.76 | head 1.31 ms/tok
+--- PASS: TestKS0_attribution (64.05s)
+          6339739648  maximum resident set size
+          6321755104  peak memory footprint
+RESULT cell 17 void-paging fwd=165.98 wall=173.24 ttft=57481.7 peak_mib=6028 reclaimable_at_start=9617 d_pageouts=63 d_swapouts=0 d_compressions=0
+VOID cell 17 (listed, re-run)
+GATE cell18-main 13:12:48 PASS busy=3.6% waited=3s ac=True thermwarn=False loadavg={ 5.50 5.22 4.65 }
+VOID-LOADMEM cell18-main 13:12:48 loadavg1=5.50 reclaimable_mib=9729 floor_mib=7000
+GATE cell18-main 13:13:07 PASS busy=4.1% waited=3s ac=True thermwarn=False loadavg={ 4.42 4.99 4.58 }
+VOID-LOADMEM cell18-main 13:13:07 loadavg1=4.42 reclaimable_mib=9713 floor_mib=7000
+GATE cell18-main 13:13:26 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 3.64 4.78 4.51 }
+READY cell18-main 13:13:26 loadavg1=3.64 reclaimable_mib=9716
+CELL 18 main KS0_KV='' start 13:13:26
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     2.1s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    69.8s phi3-mini q4k depth=3900 rep=0: ttft 63207.1 ms, decode wall 175.14 ms/tok over 24 tokens
+KS0    69.8s phi3-mini depth=3900 rep=0 SPLIT fwd 167.82 | qkv 14.22 core 121.73 o 4.36 | gate+up 13.91 act 0.74 down 10.87 | head 1.31 ms/tok
+--- PASS: TestKS0_attribution (69.81s)
+          6333677568  maximum resident set size
+          6308615136  peak memory footprint
+RESULT cell 18 void-paging fwd=167.82 wall=175.14 ttft=63207.1 peak_mib=6016 reclaimable_at_start=9716 d_pageouts=242 d_swapouts=0 d_compressions=198102
+VOID cell 18 (listed, re-run)
+GATE cell19-main 13:14:39 PASS busy=1.6% waited=3s ac=True thermwarn=False loadavg={ 9.68 6.78 5.31 }
+VOID-LOADMEM cell19-main 13:14:39 loadavg1=9.68 reclaimable_mib=10321 floor_mib=7000
+GATE cell19-main 13:14:57 PASS busy=3.9% waited=3s ac=True thermwarn=False loadavg={ 7.68 6.48 5.23 }
+VOID-LOADMEM cell19-main 13:14:57 loadavg1=7.68 reclaimable_mib=10407 floor_mib=7000
+GATE cell19-main 13:15:16 PASS busy=1.7% waited=3s ac=True thermwarn=False loadavg={ 5.94 6.16 5.14 }
+VOID-LOADMEM cell19-main 13:15:16 loadavg1=5.94 reclaimable_mib=10421 floor_mib=7000
+GATE cell19-main 13:15:34 PASS busy=3.7% waited=3s ac=True thermwarn=False loadavg={ 4.61 5.84 5.05 }
+VOID-LOADMEM cell19-main 13:15:34 loadavg1=4.61 reclaimable_mib=10432 floor_mib=7000
+GATE cell19-main 13:15:53 PASS busy=2.6% waited=3s ac=True thermwarn=False loadavg={ 3.89 5.62 4.98 }
+READY cell19-main 13:15:53 loadavg1=3.89 reclaimable_mib=10431
+CELL 19 main KS0_KV='' start 13:15:53
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     4.2s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    65.0s phi3-mini q4k depth=3900 rep=0: ttft 56316.8 ms, decode wall 172.48 ms/tok over 24 tokens
+KS0    65.0s phi3-mini depth=3900 rep=0 SPLIT fwd 165.25 | qkv 13.85 core 119.88 o 4.32 | gate+up 13.88 act 0.76 down 10.58 | head 1.30 ms/tok
+--- PASS: TestKS0_attribution (65.00s)
+          6334955520  maximum resident set size
+          6315480032  peak memory footprint
+RESULT cell 19 void-paging fwd=165.25 wall=172.48 ttft=56316.8 peak_mib=6022 reclaimable_at_start=10431 d_pageouts=74 d_swapouts=0 d_compressions=0
+VOID cell 19 (listed, re-run)
+GATE cell20-main 13:17:01 PASS busy=2.1% waited=3s ac=True thermwarn=False loadavg={ 5.38 5.70 5.06 }
+VOID-LOADMEM cell20-main 13:17:01 loadavg1=5.38 reclaimable_mib=10392 floor_mib=7000
+GATE cell20-main 13:17:20 PASS busy=1.0% waited=3s ac=True thermwarn=False loadavg={ 4.20 5.41 4.97 }
+VOID-LOADMEM cell20-main 13:17:20 loadavg1=4.20 reclaimable_mib=10393 floor_mib=7000
+GATE cell20-main 13:17:38 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 3.57 5.21 4.91 }
+READY cell20-main 13:17:38 loadavg1=3.57 reclaimable_mib=10393
+CELL 20 main KS0_KV='' start 13:17:38
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.5s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    62.4s phi3-mini q4k depth=3900 rep=0: ttft 56441.9 ms, decode wall 173.25 ms/tok over 24 tokens
+KS0    62.4s phi3-mini depth=3900 rep=0 SPLIT fwd 165.99 | qkv 14.13 core 120.30 o 4.34 | gate+up 13.76 act 0.73 down 10.75 | head 1.29 ms/tok
+--- PASS: TestKS0_attribution (62.42s)
+          6335528960  maximum resident set size
+          6312940536  peak memory footprint
+RESULT cell 20 void-paging fwd=165.99 wall=173.25 ttft=56441.9 peak_mib=6020 reclaimable_at_start=10393 d_pageouts=58 d_swapouts=0 d_compressions=0
+VOID cell 20 (listed, re-run)
+GATE cell21-main 13:18:44 PASS busy=1.4% waited=3s ac=True thermwarn=False loadavg={ 5.84 5.57 5.07 }
+VOID-LOADMEM cell21-main 13:18:44 loadavg1=5.84 reclaimable_mib=10296 floor_mib=7000
+GATE cell21-main 13:19:03 PASS busy=1.5% waited=3s ac=True thermwarn=False loadavg={ 5.10 5.41 5.02 }
+VOID-LOADMEM cell21-main 13:19:03 loadavg1=5.10 reclaimable_mib=10298 floor_mib=7000
+GATE cell21-main 13:19:21 PASS busy=1.2% waited=3s ac=True thermwarn=False loadavg={ 4.00 5.14 4.93 }
+READY cell21-main 13:19:21 loadavg1=4.00 reclaimable_mib=10292
+CELL 21 main KS0_KV='' start 13:19:21
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.5s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    62.3s phi3-mini q4k depth=3900 rep=0: ttft 56276.4 ms, decode wall 173.84 ms/tok over 24 tokens
+KS0    62.3s phi3-mini depth=3900 rep=0 SPLIT fwd 166.57 | qkv 13.91 core 121.03 o 4.42 | gate+up 13.90 act 0.77 down 10.58 | head 1.27 ms/tok
+--- PASS: TestKS0_attribution (62.27s)
+          6335496192  maximum resident set size
+          6313546720  peak memory footprint
+RESULT cell 21 void-paging fwd=166.57 wall=173.84 ttft=56276.4 peak_mib=6021 reclaimable_at_start=10292 d_pageouts=34 d_swapouts=0 d_compressions=0
+VOID cell 21 (listed, re-run)
+GATE cell22-main 13:20:27 PASS busy=3.1% waited=3s ac=True thermwarn=False loadavg={ 5.83 5.53 5.09 }
+VOID-LOADMEM cell22-main 13:20:27 loadavg1=5.83 reclaimable_mib=10279 floor_mib=7000
+GATE cell22-main 13:20:46 PASS busy=7.3% waited=3s ac=True thermwarn=False loadavg={ 4.61 5.27 5.01 }
+VOID-LOADMEM cell22-main 13:20:46 loadavg1=4.61 reclaimable_mib=10199 floor_mib=7000
+GATE cell22-main 13:21:04 PASS busy=7.5% waited=3s ac=True thermwarn=False loadavg={ 3.89 5.07 4.94 }
+READY cell22-main 13:21:04 loadavg1=3.89 reclaimable_mib=10132
+CELL 22 main KS0_KV='' start 13:21:04
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.6s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    62.3s phi3-mini q4k depth=3900 rep=0: ttft 56234.2 ms, decode wall 173.63 ms/tok over 24 tokens
+KS0    62.3s phi3-mini depth=3900 rep=0 SPLIT fwd 166.37 | qkv 13.98 core 120.66 o 4.39 | gate+up 13.89 act 0.75 down 10.74 | head 1.28 ms/tok
+--- PASS: TestKS0_attribution (62.26s)
+          6336299008  maximum resident set size
+          6315578312  peak memory footprint
+RESULT cell 22 void-paging fwd=166.37 wall=173.63 ttft=56234.2 peak_mib=6023 reclaimable_at_start=10132 d_pageouts=32 d_swapouts=0 d_compressions=0
+VOID cell 22 (listed, re-run)
+GATE cell23-main 13:22:10 PASS busy=3.7% waited=3s ac=True thermwarn=False loadavg={ 5.38 5.28 5.03 }
+VOID-LOADMEM cell23-main 13:22:10 loadavg1=5.38 reclaimable_mib=10257 floor_mib=7000
+GATE cell23-main 13:22:29 PASS busy=1.3% waited=3s ac=True thermwarn=False loadavg={ 4.27 5.04 4.95 }
+VOID-LOADMEM cell23-main 13:22:29 loadavg1=4.27 reclaimable_mib=10257 floor_mib=7000
+GATE cell23-main 13:22:47 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 3.34 4.78 4.85 }
+READY cell23-main 13:22:47 loadavg1=3.34 reclaimable_mib=10255
+CELL 23 main KS0_KV='' start 13:22:47
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.7s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    62.3s phi3-mini q4k depth=3900 rep=0: ttft 56229.6 ms, decode wall 173.91 ms/tok over 24 tokens
+KS0    62.3s phi3-mini depth=3900 rep=0 SPLIT fwd 166.62 | qkv 13.97 core 121.02 o 4.41 | gate+up 13.88 act 0.77 down 10.61 | head 1.28 ms/tok
+--- PASS: TestKS0_attribution (62.35s)
+          6335791104  maximum resident set size
+          6314955720  peak memory footprint
+RESULT cell 23 void-paging fwd=166.62 wall=173.91 ttft=56229.6 peak_mib=6022 reclaimable_at_start=10255 d_pageouts=18 d_swapouts=0 d_compressions=0
+VOID cell 23 (listed, re-run)
+GATE cell24-main 13:23:53 PASS busy=1.9% waited=3s ac=True thermwarn=False loadavg={ 5.89 5.35 5.07 }
+VOID-LOADMEM cell24-main 13:23:53 loadavg1=5.89 reclaimable_mib=10251 floor_mib=7000
+GATE cell24-main 13:24:12 PASS busy=2.9% waited=3s ac=True thermwarn=False loadavg={ 4.88 5.15 5.00 }
+VOID-LOADMEM cell24-main 13:24:12 loadavg1=4.88 reclaimable_mib=10252 floor_mib=7000
+GATE cell24-main 13:24:31 PASS busy=1.2% waited=3s ac=True thermwarn=False loadavg={ 3.70 4.86 4.90 }
+READY cell24-main 13:24:31 loadavg1=3.70 reclaimable_mib=10253
+CELL 24 main KS0_KV='' start 13:24:31
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.6s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    63.0s phi3-mini q4k depth=3900 rep=0: ttft 56909.9 ms, decode wall 174.07 ms/tok over 24 tokens
+KS0    63.0s phi3-mini depth=3900 rep=0 SPLIT fwd 166.78 | qkv 14.30 core 120.43 o 4.45 | gate+up 13.94 act 0.77 down 10.89 | head 1.32 ms/tok
+--- PASS: TestKS0_attribution (62.97s)
+          6335528960  maximum resident set size
+          6312137648  peak memory footprint
+RESULT cell 24 void-paging fwd=166.78 wall=174.07 ttft=56909.9 peak_mib=6019 reclaimable_at_start=10253 d_pageouts=33 d_swapouts=0 d_compressions=0
+VOID cell 24 (listed, re-run)
+GATE cell25-main 13:25:37 PASS busy=7.0% waited=3s ac=True thermwarn=False loadavg={ 6.67 5.59 5.17 }
+VOID-LOADMEM cell25-main 13:25:37 loadavg1=6.67 reclaimable_mib=9846 floor_mib=7000
+GATE cell25-main 13:26:04 PASS busy=1.2% waited=12s ac=True thermwarn=False loadavg={ 6.40 5.62 5.20 }
+VOID-LOADMEM cell25-main 13:26:04 loadavg1=6.40 reclaimable_mib=9971 floor_mib=7000
+GATE cell25-main 13:26:31 PASS busy=1.2% waited=12s ac=True thermwarn=False loadavg={ 4.55 5.24 5.07 }
+VOID-LOADMEM cell25-main 13:26:31 loadavg1=4.55 reclaimable_mib=10004 floor_mib=7000
+GATE cell25-main 13:26:50 PASS busy=4.5% waited=3s ac=True thermwarn=False loadavg={ 3.77 5.02 5.00 }
+READY cell25-main 13:26:50 loadavg1=3.77 reclaimable_mib=10095
+CELL 25 main KS0_KV='' start 13:26:50
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.6s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    64.7s phi3-mini q4k depth=3900 rep=0: ttft 58619.2 ms, decode wall 173.40 ms/tok over 24 tokens
+KS0    64.7s phi3-mini depth=3900 rep=0 SPLIT fwd 166.15 | qkv 14.11 core 120.28 o 4.41 | gate+up 13.84 act 0.77 down 10.78 | head 1.29 ms/tok
+--- PASS: TestKS0_attribution (64.70s)
+          6335889408  maximum resident set size
+          6318150600  peak memory footprint
+RESULT cell 25 void-paging fwd=166.15 wall=173.40 ttft=58619.2 peak_mib=6025 reclaimable_at_start=10095 d_pageouts=84 d_swapouts=0 d_compressions=0
+VOID cell 25 (listed, re-run)
+GATE cell26-main 13:27:58 PASS busy=1.9% waited=3s ac=True thermwarn=False loadavg={ 6.47 5.71 5.27 }
+VOID-LOADMEM cell26-main 13:27:58 loadavg1=6.47 reclaimable_mib=10042 floor_mib=7000
+GATE cell26-main 13:28:26 PASS busy=1.1% waited=12s ac=True thermwarn=False loadavg={ 4.67 5.34 5.15 }
+VOID-LOADMEM cell26-main 13:28:26 loadavg1=4.67 reclaimable_mib=10009 floor_mib=7000
+GATE cell26-main 13:28:44 PASS busy=1.1% waited=3s ac=True thermwarn=False loadavg={ 3.85 5.13 5.07 }
+READY cell26-main 13:28:44 loadavg1=3.85 reclaimable_mib=10013
+CELL 26 main KS0_KV='' start 13:28:44
+decoder: fit is tight — Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 12.63 GiB of memory available (budget 8.84 GiB = 70% of that) (89% of budget). -stream-weights will not help at --quant q4k: weight paging reads only int8 and int4 weights. Or run a smaller model, or pass a smaller -ctx.
+KS0     1.9s KV cache: Options.KVQuant="" resolves to f16=false int8=false
+KS0    62.5s phi3-mini q4k depth=3900 rep=0: ttft 56190.2 ms, decode wall 173.16 ms/tok over 24 tokens
+KS0    62.5s phi3-mini depth=3900 rep=0 SPLIT fwd 165.92 | qkv 13.99 core 120.16 o 4.44 | gate+up 13.91 act 0.78 down 10.66 | head 1.30 ms/tok
+--- PASS: TestKS0_attribution (62.49s)
+          6335463424  maximum resident set size
+          6312973256  peak memory footprint
+RESULT cell 26 void-paging fwd=165.92 wall=173.16 ttft=56190.2 peak_mib=6020 reclaimable_at_start=10013 d_pageouts=71 d_swapouts=0 d_compressions=0
+VOID cell 26 (listed, re-run)
+DEADLINE before cell27-main 13:29:47
+main cells done: valid=0 voids=82 13:29:47
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+window end 13:29:47 PST valid=0 voids=82
+inner rc=0 13:29:47
+rc=0

@@ -475,7 +475,7 @@
   {
    "name": "fast-alias",
    "group": "Other",
-   "summary": "A served model `N` is also reachable as `N-fast`: the same weights, chat template and KV slot, thinking off, and nothing else different. For the side requests an agent sends for its own bookkeeping (a session title): `connect` points Claude Code's small-model setting and opencode's `small_model` at it. On by default; `false` turns the alias off."
+   "summary": "A served model `N` is also reachable as `N-fast`: the same weights, chat template and KV slot, thinking off, and read-only for the KV cache. For an agent's side requests (a session title): `connect` points Claude Code's small-model setting and opencode's `small_model` at it. The header `X-Goinfer-KV-Read-Only: 1` makes any request read-only for the cache. On by default; `false` turns the alias off."
   },
   {
    "name": "ids-key-file",

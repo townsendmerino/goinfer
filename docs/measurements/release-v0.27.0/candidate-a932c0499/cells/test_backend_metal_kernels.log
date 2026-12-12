@@ -1,0 +1,559 @@
+# go test -json -count=1 -tags goinfer_testhooks -timeout 45m github.com/townsendmerino/goinfer/backend/metal/kernels
+# (in /Users/francistownsend-merino/goinfer-bench/relgate-v0270-a932-qf-wt/backend/metal)
+
+=== RUN   TestActQuant_cpuParity
+    act_quant_bench_test.go:88: act_quant I=3072 vs CPU: cosine=1.000000000, int8 exact=3072/3072
+--- PASS: TestActQuant_cpuParity (0.08s)
+=== RUN   TestAmaxHead_nanRowsMatchTheHost
+--- PASS: TestAmaxHead_nanRowsMatchTheHost (0.01s)
+=== RUN   TestAttnFABlk96MatchesFloat64
+    attention_fa_blk96_test.go:226: 60 cases; worst cosine 1.0000000, worst max abs 1.87e-07; 0 heads outside the bar
+--- PASS: TestAttnFABlk96MatchesFloat64 (6.64s)
+=== RUN   TestAttnFABlk96_plantGoesRed
+    attention_fa_blk96_test.go:250: planted kernel: 1080 heads outside the bar, worst cosine 0.6616
+--- PASS: TestAttnFABlk96_plantGoesRed (6.60s)
+=== RUN   TestAttnFABlk96_tableAndWindowPlantsGoRed
+=== RUN   TestAttnFABlk96_tableAndWindowPlantsGoRed/edge_without_the_table
+    attention_fa_blk96_test.go:288: edge without the table: 360 heads outside the bar on the cases it touches, 0 on the rest
+--- PASS: TestAttnFABlk96_tableAndWindowPlantsGoRed/edge_without_the_table (7.13s)
+=== RUN   TestAttnFABlk96_tableAndWindowPlantsGoRed/base1_off_by_one
+    attention_fa_blk96_test.go:288: base1 off by one: 360 heads outside the bar on the cases it touches, 576 on the rest
+--- PASS: TestAttnFABlk96_tableAndWindowPlantsGoRed/base1_off_by_one (7.55s)
+=== RUN   TestAttnFABlk96_tableAndWindowPlantsGoRed/window_ignored
+    attention_fa_blk96_test.go:288: window ignored: 288 heads outside the bar on the cases it touches, 0 on the rest
+--- PASS: TestAttnFABlk96_tableAndWindowPlantsGoRed/window_ignored (7.27s)
+--- PASS: TestAttnFABlk96_tableAndWindowPlantsGoRed (21.96s)
+=== RUN   TestLayerB_attentionParity
+    attention_test.go:132: GQA online-softmax attention nH=12 nKV=2 hd=128 nKeys=96 on Metal GPU (cgo-free) vs CPU: cosine=1.0000000 maxAbs=8.94e-08 — PARITY
+--- PASS: TestLayerB_attentionParity (0.02s)
+=== RUN   TestZZ_attnKReadStagedProbe
+    attn_kread_staged_probe_test.go:37: M-09 discriminating probe (timing diagnostic, not a gate); set GOINFER_ATTN_KREAD_STAGED_PROBE=1
+--- SKIP: TestZZ_attnKReadStagedProbe (0.00s)
+=== RUN   TestZZ_attnKVWidthProbe
+    attn_kvwidth_probe_test.go:29: P4 deciding probe (timing diagnostic, not a gate); set GOINFER_ATTN_KVWIDTH_PROBE=1
+--- SKIP: TestZZ_attnKVWidthProbe (0.00s)
+=== RUN   TestZZ_attnM3ThreadWidth
+    attn_m3_probe_test.go:25: plan §M3 Metal go/no-go probe (timing diagnostic, not a gate); set GOINFER_ATTN_M3_PROBE=1
+--- SKIP: TestZZ_attnM3ThreadWidth (0.00s)
+=== RUN   TestBatchKAmortization
+    batchk_test.go:62: single-token Stage A gate/up: 166.0 us
+    batchk_test.go:69: k=1: batch-k 224.0 us  vs  k×single 166.0 us  =>  0.74x speedup, 224.00 us/token (134.8% of single)
+    batchk_test.go:69: k=2: batch-k 371.0 us  vs  k×single 333.0 us  =>  0.90x speedup, 185.50 us/token (111.4% of single)
+    batchk_test.go:69: k=4: batch-k 664.0 us  vs  k×single 667.0 us  =>  1.00x speedup, 166.00 us/token (99.5% of single)
+    batchk_test.go:69: k=8: batch-k 1551.0 us  vs  k×single 1334.0 us  =>  0.86x speedup, 193.88 us/token (116.2% of single)
+--- PASS: TestBatchKAmortization (14.36s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/qwen3.5/delta_rule_seq
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/qwen3.5/delta_rule_seq (0.05s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/qwen3.5/delta_rule_seq_tg
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/qwen3.5/delta_rule_seq_tg (0.04s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/qwen35-tiny/delta_rule_seq
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/qwen35-tiny/delta_rule_seq (0.01s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/qwen35-tiny/delta_rule_seq_tg
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/qwen35-tiny/delta_rule_seq_tg (0.02s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny/delta_rule_seq
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny/delta_rule_seq (0.02s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny/delta_rule_seq_tg
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny/delta_rule_seq_tg (0.02s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny_settings/delta_rule_seq
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny_settings/delta_rule_seq (0.02s)
+=== RUN   TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny_settings/delta_rule_seq_tg
+    deltanet_seq_test.go:190: M=1: every stage, the window and the state equal decode's run 1 times
+    deltanet_seq_test.go:190: M=7: every stage, the window and the state equal decode's run 7 times
+    deltanet_seq_test.go:190: M=33: every stage, the window and the state equal decode's run 33 times
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise/olmo_hybrid-tiny_settings/delta_rule_seq_tg (0.02s)
+--- PASS: TestDeltaNetSeqKernels_matchDecodeBitwise (0.19s)
+=== RUN   TestDeltaNetKernels_cpuParity
+    deltanet_test.go:171: DeltaNet mixer chain vs CPU on Metal, 64 steps at REAL geometry (nk=16 nv=48 hk=128 hv=128):
+    deltanet_test.go:34:   delta_conv  worst cosine=1.000000000 worst maxAbs/rms=1.18e-06
+    deltanet_test.go:34:   delta_gates worst cosine=1.000000000 worst maxAbs/rms=2.44e-07
+    deltanet_test.go:34:   delta_rule  worst cosine=1.000000000 worst maxAbs/rms=8.16e-06
+    deltanet_test.go:34:   delta_gnorm worst cosine=1.000000000 worst maxAbs/rms=2.24e-05
+--- PASS: TestDeltaNetKernels_cpuParity (0.14s)
+=== RUN   TestDeltaNorm_zeroHead
+    deltanet_test.go:288: delta_norm vs l2normScaled over 16 heads incl. a zero head and a 1e-7 head: clean
+--- PASS: TestDeltaNorm_zeroHead (0.00s)
+=== RUN   TestDeltaNetKernels_mutations
+=== RUN   TestDeltaNetKernels_mutations/invert_GVA_head_map_(headV/rep_->_headV%rep)
+    deltanet_test.go:171: DeltaNet mixer chain vs CPU on Metal, 64 steps at REAL geometry (nk=16 nv=48 hk=128 hv=128):
+    deltanet_test.go:362:   delta_conv  worst cosine=1.000000000 worst maxAbs/rms=1.18e-06
+    deltanet_test.go:362:   delta_gates worst cosine=1.000000000 worst maxAbs/rms=2.44e-07
+    deltanet_test.go:362:   delta_rule  worst cosine=-0.165485708 worst maxAbs/rms=28
+    deltanet_test.go:362:   delta_gnorm worst cosine=-0.314855468 worst maxAbs/rms=96
+--- PASS: TestDeltaNetKernels_mutations/invert_GVA_head_map_(headV/rep_->_headV%rep) (0.78s)
+=== RUN   TestDeltaNetKernels_mutations/drop_the_v-slice_offset_(vBase_dropped_from_the_v_read)
+    deltanet_test.go:171: DeltaNet mixer chain vs CPU on Metal, 64 steps at REAL geometry (nk=16 nv=48 hk=128 hv=128):
+    deltanet_test.go:362:   delta_conv  worst cosine=1.000000000 worst maxAbs/rms=1.18e-06
+    deltanet_test.go:362:   delta_gates worst cosine=1.000000000 worst maxAbs/rms=2.44e-07
+    deltanet_test.go:362:   delta_rule  worst cosine=-0.013528387 worst maxAbs/rms=24.4
+    deltanet_test.go:362:   delta_gnorm worst cosine=-0.126773633 worst maxAbs/rms=48.2
+--- PASS: TestDeltaNetKernels_mutations/drop_the_v-slice_offset_(vBase_dropped_from_the_v_read) (0.18s)
+=== RUN   TestDeltaNetKernels_mutations/collapse_the_state_row_(vd_dropped_from_the_address,_threads_alias)
+    deltanet_test.go:171: DeltaNet mixer chain vs CPU on Metal, 64 steps at REAL geometry (nk=16 nv=48 hk=128 hv=128):
+    deltanet_test.go:362:   delta_conv  worst cosine=1.000000000 worst maxAbs/rms=1.18e-06
+    deltanet_test.go:362:   delta_gates worst cosine=1.000000000 worst maxAbs/rms=2.44e-07
+    deltanet_test.go:362:   delta_rule  worst cosine=0.481028281 worst maxAbs/rms=18.6
+    deltanet_test.go:362:   delta_gnorm worst cosine=0.423872825 worst maxAbs/rms=46.1
+--- PASS: TestDeltaNetKernels_mutations/collapse_the_state_row_(vd_dropped_from_the_address,_threads_alias) (0.16s)
+=== RUN   TestDeltaNetKernels_mutations/drop_the_conv_ring_slide_(win_never_advances)
+    deltanet_test.go:171: DeltaNet mixer chain vs CPU on Metal, 64 steps at REAL geometry (nk=16 nv=48 hk=128 hv=128):
+    deltanet_test.go:362:   delta_conv  worst cosine=0.407758688 worst maxAbs/rms=13.9
+    deltanet_test.go:362:   delta_gates worst cosine=1.000000000 worst maxAbs/rms=2.44e-07
+    deltanet_test.go:362:   delta_rule  worst cosine=-0.054657690 worst maxAbs/rms=18.4
+    deltanet_test.go:362:   delta_gnorm worst cosine=-0.105821601 worst maxAbs/rms=50
+--- PASS: TestDeltaNetKernels_mutations/drop_the_conv_ring_slide_(win_never_advances) (0.70s)
+--- PASS: TestDeltaNetKernels_mutations (1.81s)
+=== RUN   TestKQRNE_matchesMetal
+    gemm_kq_test.go:181: 688632 conversions equal
+--- PASS: TestKQRNE_matchesMetal (0.01s)
+=== RUN   TestGemmKQ_stagesDecodeWeights
+    gemm_kq_test.go:259: 737280 staged weights equal to decode's, rounded to half
+--- PASS: TestGemmKQ_stagesDecodeWeights (0.03s)
+=== RUN   TestGemmKQ_segmentsMatchReference
+--- PASS: TestGemmKQ_segmentsMatchReference (2.81s)
+=== RUN   TestMC3MMA8
+    gemm_mma8_mc3_test.go:366: set GOINFER_METAL_MC3=1 (allocates ~0.5 GB of GPU buffers)
+--- SKIP: TestMC3MMA8 (0.00s)
+=== RUN   TestMC3MMA8Down
+    gemm_mma8_mc3_test.go:564: set GOINFER_METAL_MC3=1 (allocates ~0.5 GB of GPU buffers)
+--- SKIP: TestMC3MMA8Down (0.00s)
+=== RUN   TestMC3MMA8LMHead
+    gemm_mma8_mc3_test.go:695: set GOINFER_METAL_MC3=1 (allocates ~1 GB of GPU buffers)
+--- SKIP: TestMC3MMA8LMHead (0.00s)
+=== RUN   TestMC3SmallMProbe
+    gemm_smallm_mc3_test.go:142: set GOINFER_METAL_MC3=1 (allocates ~0.5 GB of GPU buffers)
+--- SKIP: TestMC3SmallMProbe (0.00s)
+=== RUN   TestMC3S0PrefillGEMMSmallM
+    gemm_smallm_mc3_test.go:320: set GOINFER_METAL_MC3=1 (allocates ~0.5 GB of GPU buffers)
+--- SKIP: TestMC3S0PrefillGEMMSmallM (0.00s)
+=== RUN   TestPrefillGemmW4
+    gemm_w4_test.go:140: prefill int4-dequant MMA GEMM 32x128x40 vs CPU: cos=1.0000000 maxAbs=0.0043 — PARITY ✓
+    gemm_w4_test.go:170: baseline single-token int4 GEMV gate/up: 168 us/token
+    gemm_w4_test.go:178: M= 64: prefill GEMM 66.3 us/row vs GEMV 168 => 2.5x faster
+    gemm_w4_test.go:178: M=256: prefill GEMM 65.4 us/row vs GEMV 168 => 2.6x faster
+    gemm_w4_test.go:178: M=512: prefill GEMM 65.4 us/row vs GEMV 168 => 2.6x faster
+--- PASS: TestPrefillGemmW4 (21.13s)
+=== RUN   TestGemmW8Tile_matchesReference
+    gemm_w8_test.go:124: 7315200 outputs within the bound of the reference; every tile equal to m64n64
+--- PASS: TestGemmW8Tile_matchesReference (31.91s)
+=== RUN   TestGemma4Kernels_libraryCompiles
+--- PASS: TestGemma4Kernels_libraryCompiles (0.00s)
+=== RUN   TestGemma4Kernels_rmsnormNW
+    gemma4_moekernels_test.go:78: rmsnorm_nw vs CPU: maxRelErr=0.00e+00, input preserved
+--- PASS: TestGemma4Kernels_rmsnormNW (0.00s)
+=== RUN   TestGemma4Kernels_scaleWgtByExpert
+    gemma4_moekernels_test.go:119: per-expert-scale fold: [0.6 0.4] * scale[[2 0]] = [1.2 0.6] (matches CPU)
+--- PASS: TestGemma4Kernels_scaleWgtByExpert (0.00s)
+=== RUN   TestGemma4Kernels_scaleVec_zeroVec
+    gemma4_moekernels_test.go:173: scale_vec (x*0.375) and zero_vec (NaN→0) match CPU
+--- PASS: TestGemma4Kernels_scaleVec_zeroVec (0.00s)
+=== RUN   TestLayerB_gemvW8A8Parity
+    gemv_test.go:135: W8A8 GEMV 256x1536 on Metal GPU (cgo-free) vs CPU: cosine=1.0000000 maxrel=0.00e+00 — PARITY
+--- PASS: TestLayerB_gemvW8A8Parity (0.02s)
+=== RUN   TestGemvW4A8Coal_cpuParity
+    gemv_w4a8_coal_bench_test.go:23: gemv_w4a8_coal 512x4096 vs CPU: cosine=1.000000000 maxrel=3.07e-05
+--- PASS: TestGemvW4A8Coal_cpuParity (0.02s)
+=== RUN   TestSAGemvBiasResid
+    gemv_w4a8_sa_bias_resid_test.go:105: gemv_w4a8_sa_bias_resid N=128 K=512 vs CPU: cos=1.0000000 maxRel=0.0000 — PARITY ✓
+--- PASS: TestSAGemvBiasResid (0.00s)
+=== RUN   TestCoalGemvBiasResid
+    gemv_w4a8_sa_bias_resid_test.go:215: gemv_w4a8_resid_bias N=64 K=3072 vs CPU: cos=1.0000000 maxRel=0.0000 — PARITY ✓
+--- PASS: TestCoalGemvBiasResid (0.00s)
+=== RUN   TestLayerB_gemvW4A8Parity
+    gemv_w4a8_test.go:145: W4A8 GEMV 256x1536 (int4, target quant) on Metal GPU (cgo-free) vs CPU: cosine=1.0000000 maxrel=0.00e+00 — PARITY
+--- PASS: TestLayerB_gemvW4A8Parity (0.01s)
+=== RUN   TestNib2HalfAllValues
+--- PASS: TestNib2HalfAllValues (0.00s)
+=== RUN   TestGemvW4F16_vsScalarReference
+=== RUN   TestGemvW4F16_vsScalarReference/K1536_qkv_gateup
+    gemv_w4f16_test.go:182: K=1536 N=64: maxAbs=9.53674e-07 cosine=1.00000000
+--- PASS: TestGemvW4F16_vsScalarReference/K1536_qkv_gateup (0.00s)
+=== RUN   TestGemvW4F16_vsScalarReference/K8960_intermediate
+    gemv_w4f16_test.go:182: K=8960 N=64: maxAbs=3.8147e-06 cosine=1.00000000
+--- PASS: TestGemvW4F16_vsScalarReference/K8960_intermediate (0.01s)
+--- PASS: TestGemvW4F16_vsScalarReference (0.01s)
+=== RUN   TestGemvW4F16_epilogues
+=== RUN   TestGemvW4F16_epilogues/bias
+    gemv_w4f16_test.go:305: bias: maxAbs=1.19209e-06
+--- PASS: TestGemvW4F16_epilogues/bias (0.00s)
+=== RUN   TestGemvW4F16_epilogues/resid
+    gemv_w4f16_test.go:326: resid: maxAbs=9.53674e-07
+--- PASS: TestGemvW4F16_epilogues/resid (0.00s)
+--- PASS: TestGemvW4F16_epilogues (0.00s)
+=== RUN   TestGemvW8A8Amax_cpuParity
+    gemv_w8a8_amax_bench_test.go:136: gemv_w8a8_amax 64 tiles vs CPU: 0 mismatches, maxAbsErr=0
+--- PASS: TestGemvW8A8Amax_cpuParity (0.02s)
+=== RUN   TestGemvW8A8Body_matchesCPU
+    gemv_w8a8_body_test.go:123: 7 kernels x 8 shapes: 249984 of 249984 outputs bit-identical to the CPU's W8A8
+--- PASS: TestGemvW8A8Body_matchesCPU (2.10s)
+=== RUN   TestGemvW8A8Coal_cpuParity
+    gemv_w8a8_coal_bench_test.go:25: gemv_w8a8_coal 512x4096 vs CPU: cosine=1.000000000 maxrel=0.00e+00
+--- PASS: TestGemvW8A8Coal_cpuParity (0.02s)
+=== RUN   TestLayerNormQuant
+    gpt2_kernels_test.go:102: LayerNorm with bias (GPT-2): cosine 0.9999882
+    gpt2_kernels_test.go:102: LayerNorm bias-free (Cohere): cosine 0.9999887
+--- PASS: TestLayerNormQuant (0.00s)
+=== RUN   TestActQuant
+    gpt2_kernels_test.go:171: act_quant GELU-tanh I=3072 vs CPU: cosine=1.0000000 — PARITY
+--- PASS: TestActQuant (0.00s)
+=== RUN   TestGptOssRoute_neverEmitsAnOutOfRangeExpert
+--- PASS: TestGptOssRoute_neverEmitsAnOutOfRangeExpert (0.11s)
+=== RUN   TestKSD1_splitKernel
+[D1-G1] hd=256 M=100 start=0 window=0: max-abs 0.000938, mean-abs 4.73e-05, finite true; two passes: 0 of 204800 differ
+[D1-G1] hd=256 M=100 start=0 window=64: max-abs 0.00121, mean-abs 4.83e-05, finite true; two passes: 0 of 204800 differ
+[D1-G1] hd=256 M=100 start=37 window=0: max-abs 0.00049, mean-abs 3.42e-05, finite true; two passes: 0 of 204800 differ
+[D1-G1] hd=256 M=100 start=37 window=64: max-abs 0.000474, mean-abs 3.9e-05, finite true; two passes: 0 of 204800 differ
+[D1-G1] hd=256 M=300 start=0 window=0: max-abs 0.000966, mean-abs 3.21e-05, finite true; two passes: 0 of 614400 differ
+[D1-G1] hd=256 M=300 start=0 window=64: max-abs 0.00114, mean-abs 4.14e-05, finite true; two passes: 0 of 614400 differ
+[D1-G1] hd=256 M=300 start=37 window=0: max-abs 0.000379, mean-abs 2.61e-05, finite true; two passes: 0 of 614400 differ
+[D1-G1] hd=256 M=300 start=37 window=64: max-abs 0.000494, mean-abs 3.82e-05, finite true; two passes: 0 of 614400 differ
+[D1-G1] hd=512 M=100 start=0 window=0: max-abs 0.00099, mean-abs 4.79e-05, finite true; two passes: 0 of 409600 differ
+[D1-G1] hd=512 M=100 start=37 window=0: max-abs 0.000481, mean-abs 3.39e-05, finite true; two passes: 0 of 409600 differ
+[D1-G1] hd=512 M=300 start=0 window=0: max-abs 0.000987, mean-abs 3.15e-05, finite true; two passes: 0 of 1228800 differ
+[D1-G1] hd=512 M=300 start=37 window=0: max-abs 0.00051, mean-abs 2.58e-05, finite true; two passes: 0 of 1228800 differ
+--- PASS: TestKSD1_splitKernel (6.64s)
+=== RUN   TestKSD2_steelHeadDims
+[D2-G2] hd=64 M=100 start=0 window=0: steel max 0.00104 mean 4.92e-05, fused max 0.00104 mean 4.98e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=100 start=0 window=64: steel max 0.00113 mean 4.84e-05, fused max 0.00113 mean 4.9e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=100 start=37 window=0: steel max 0.000453 mean 3.46e-05, fused max 0.000453 mean 3.5e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=100 start=37 window=64: steel max 0.000516 mean 3.88e-05, fused max 0.00046 mean 3.92e-05 (steel/fused 1.12, 0.99)
+[D2-G2] hd=64 M=300 start=0 window=0: steel max 0.000955 mean 3.18e-05, fused max 0.000955 mean 3.21e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=300 start=0 window=64: steel max 0.000969 mean 4.14e-05, fused max 0.000969 mean 4.18e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=300 start=37 window=0: steel max 0.000494 mean 2.58e-05, fused max 0.000494 mean 2.6e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=64 M=300 start=37 window=64: steel max 0.000482 mean 3.77e-05, fused max 0.000494 mean 3.82e-05 (steel/fused 0.97, 0.99)
+[D2-G2] hd=80 M=100 start=0 window=0: steel max 0.00096 mean 4.84e-05, fused max 0.00096 mean 4.91e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=100 start=0 window=64: steel max 0.000947 mean 5.01e-05, fused max 0.000947 mean 5.07e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=100 start=37 window=0: steel max 0.000396 mean 3.42e-05, fused max 0.000396 mean 3.45e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=100 start=37 window=64: steel max 0.000334 mean 3.84e-05, fused max 0.000334 mean 3.9e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=300 start=0 window=0: steel max 0.000849 mean 3.17e-05, fused max 0.000849 mean 3.2e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=300 start=0 window=64: steel max 0.000677 mean 4.18e-05, fused max 0.000677 mean 4.23e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=300 start=37 window=0: steel max 0.000381 mean 2.57e-05, fused max 0.000381 mean 2.59e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=80 M=300 start=37 window=64: steel max 0.000489 mean 3.79e-05, fused max 0.000489 mean 3.84e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=100 start=0 window=0: steel max 0.00113 mean 4.82e-05, fused max 0.00113 mean 4.88e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=100 start=0 window=64: steel max 0.000931 mean 4.85e-05, fused max 0.000931 mean 4.91e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=100 start=37 window=0: steel max 0.000467 mean 3.35e-05, fused max 0.00051 mean 3.4e-05 (steel/fused 0.92, 0.99)
+[D2-G2] hd=96 M=100 start=37 window=64: steel max 0.000458 mean 3.83e-05, fused max 0.000458 mean 3.88e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=300 start=0 window=0: steel max 0.000773 mean 3.12e-05, fused max 0.000773 mean 3.15e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=300 start=0 window=64: steel max 0.00097 mean 4.17e-05, fused max 0.00097 mean 4.22e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=300 start=37 window=0: steel max 0.000478 mean 2.61e-05, fused max 0.000478 mean 2.63e-05 (steel/fused 1.00, 0.99)
+[D2-G2] hd=96 M=300 start=37 window=64: steel max 0.00053 mean 3.77e-05, fused max 0.000523 mean 3.82e-05 (steel/fused 1.01, 0.99)
+--- PASS: TestKSD2_steelHeadDims (4.57s)
+=== RUN   TestKSD3_scanKernelTiming
+    ksd3_timing_test.go:21: set GOINFER_KSD3_TIMING=1 (a timed run, by day, under the timing lock)
+--- SKIP: TestKSD3_scanKernelTiming (0.00s)
+=== RUN   TestKSD4_w32MatchesViTGEMM
+[D4-G1] M=256 N=768 K=768 (aikit sg_big: true): 0 of 196608 outputs differ
+[D4-G1] M=1024 N=3072 K=768 (aikit sg_big: true): 0 of 3145728 outputs differ
+[D4-G1] M=1024 N=768 K=3072 (aikit sg_big: true): 0 of 786432 outputs differ
+[D4-G1] M=100 N=768 K=768 (aikit sg_big: false): 0 of 76800 outputs differ
+[D4-G1] M=37 N=1536 K=1536 (aikit sg_big: false): 0 of 56832 outputs differ
+[D4-G1] M=512 N=512 K=64 (aikit sg_big: true): 0 of 262144 outputs differ
+--- PASS: TestKSD4_w32MatchesViTGEMM (0.33s)
+=== RUN   TestKSD7_half2DequantExhaustive
+[KS-D7] 1048576 cases: 0 differ (0 with a finite scale: 0 of them a subnormal scale, 0 a subnormal current result); the half2 lanes disagree in 0
+--- PASS: TestKSD7_half2DequantExhaustive (0.01s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill (0.04s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill/window (0.00s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_tiled
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_tiled (0.03s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_tiled/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_tiled/window (0.00s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_img
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_img (0.03s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_img/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_img/window (0.00s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_fused
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_fused (0.07s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_fused/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_fused/window (0.01s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel (0.02s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel/window (0.00s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd64
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd64 (0.01s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd64/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd64/window (0.00s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd256
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd256 (0.02s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd256/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd256/window (0.01s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd512
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd512 (0.04s)
+=== RUN   TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd512/window
+--- PASS: TestKVPages_prefillKernelsReadTheTable/attention_prefill_steel_hd512/window (0.01s)
+--- PASS: TestKVPages_prefillKernelsReadTheTable (0.31s)
+=== RUN   TestKVPages_prefillStoreWritesTheTable
+=== RUN   TestKVPages_prefillStoreWritesTheTable/kv_store_f16
+--- PASS: TestKVPages_prefillStoreWritesTheTable/kv_store_f16 (0.00s)
+--- PASS: TestKVPages_prefillStoreWritesTheTable (0.00s)
+=== RUN   TestLayerB_fullLayerForward
+    layer_test.go:175: FULL dense decode layer (H=256 nH=4/2 hd=64 I=512, 17 dispatches in ONE command buffer) on Metal GPU (cgo-free) vs CPU: cosine=1.0000000 maxAbs=4.70e-03 — PARITY
+--- PASS: TestLayerB_fullLayerForward (0.02s)
+=== RUN   TestLayerNormF16_matchesReference
+    layernorm_f16_test.go:70: layernorm_f16 max|diff| 0.000945 (tol 4e-3) | rmsnorm_f16 control 1.17
+    layernorm_f16_test.go:88: layernorm_quant_f16 max|dequant - ref| 0.00998 (step 0.02)
+--- PASS: TestLayerNormF16_matchesReference (0.00s)
+=== RUN   TestLayernormQuant_cpuParity
+    layernorm_quant_bench_test.go:103: layernorm_quant H=4096 vs CPU: cosine=1.000000000, int8 exact=4096/4096
+--- PASS: TestLayernormQuant_cpuParity (0.00s)
+=== RUN   TestMambaGNorm_groups
+    mamba_kernels_test.go:61: gated norm, 4 groups of 32: cosine 1.000000000, max |diff| 2.38e-07
+    mamba_kernels_test.go:66: plant, one group over the full width: cosine 0.792793, max |diff| 1.58
+--- PASS: TestMambaGNorm_groups (0.00s)
+=== RUN   TestActQuant_relu2
+    mamba_kernels_test.go:129: act_quant squared ReLU: cosine 1.000000000, max |diff| 0
+--- PASS: TestActQuant_relu2 (1.15s)
+=== RUN   TestLayerA_deviceAndCompiler
+    metal_test.go:17: Metal device (cgo-free, purego): "Apple M1 Pro"
+    metal_test.go:32: compiled bfloat MSL kernel at 3.1 — landmine defused (risk #7)
+--- PASS: TestLayerA_deviceAndCompiler (0.00s)
+=== RUN   TestLayerA_vectorAddDispatch
+    metal_test.go:82: vector-add 4096 elems on Metal GPU (cgo-free): out[0]=0 out[4095]=12285 — CORRECT
+--- PASS: TestLayerA_vectorAddDispatch (0.00s)
+=== RUN   TestMLAKernels_rope
+    mla_kernels_test.go:139: interleave false: mla_store 7.78e-05, mla_qrope 2.93e-04 (bar 2e-03); planted 1.45e+00, 2.14e+00
+    mla_kernels_test.go:139: interleave true: mla_store 7.87e-05, mla_qrope 1.81e-04 (bar 2e-03); planted 1.32e+00, 2.05e+00
+--- PASS: TestMLAKernels_rope (0.58s)
+=== RUN   TestMMAPrefill
+    mma_test.go:86: simdgroup_matrix compiles + pipelines cgo-free at MSL 3.1 ✓
+    mma_test.go:125: MMA GEMM correctness: maxErr=0.00000 vs CPU (f16 inputs) ✓
+    mma_test.go:159: single-token int4 GEMV gate/up: 167.0 us
+    mma_test.go:175: M=  8: naive  64.9 us/row | blocked  89.8 us/row | GEMV 167 us/row => blocked 1.9x faster than the loop
+    mma_test.go:175: M= 64: naive  76.8 us/row | blocked  47.7 us/row | GEMV 167 us/row => blocked 3.5x faster than the loop
+    mma_test.go:175: M=256: naive  87.9 us/row | blocked  47.3 us/row | GEMV 167 us/row => blocked 3.5x faster than the loop
+    mma_test.go:175: M=512: naive  92.8 us/row | blocked  47.2 us/row | GEMV 167 us/row => blocked 3.5x faster than the loop
+--- PASS: TestMMAPrefill (68.52s)
+=== RUN   TestMoERouteSG_bitIdentical
+    moe_route_sg_test.go:134: 450 cases (268 with tied scores): idx and weight bits identical
+--- PASS: TestMoERouteSG_bitIdentical (0.53s)
+=== RUN   TestMoE_libraryCompiles
+--- PASS: TestMoE_libraryCompiles (0.00s)
+=== RUN   TestMoE_routerGEMV
+--- PASS: TestMoE_routerGEMV (0.00s)
+=== RUN   TestMoE_sharedGateCombine
+--- PASS: TestMoE_sharedGateCombine (0.00s)
+=== RUN   TestMoE_route
+=== RUN   TestMoE_route/softmax_norm
+--- PASS: TestMoE_route/softmax_norm (0.08s)
+=== RUN   TestMoE_route/softmax_nonorm_scale
+--- PASS: TestMoE_route/softmax_nonorm_scale (0.09s)
+=== RUN   TestMoE_route/sigmoid_bias
+--- PASS: TestMoE_route/sigmoid_bias (0.07s)
+=== RUN   TestMoE_route/group_limit
+--- PASS: TestMoE_route/group_limit (0.08s)
+--- PASS: TestMoE_route (0.32s)
+=== RUN   TestMoE_indexedExpertGEMV
+--- PASS: TestMoE_indexedExpertGEMV (0.01s)
+=== RUN   TestMSLSource_librariesArePinned
+--- PASS: TestMSLSource_librariesArePinned (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_xs
+--- PASS: TestMetalNativeMoEKernels_allFormats/iq2_xs (0.01s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq1_s
+--- PASS: TestMetalNativeMoEKernels_allFormats/iq1_s (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/nvfp4
+--- PASS: TestMetalNativeMoEKernels_allFormats/nvfp4 (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/mxfp4
+    native_moe_test.go:115: plain row 34: got -0.00030517578, want -9.8521996e-05 (diff 0.00020665378542616963 > tol 0.00010000985219958238)
+--- FAIL: TestMetalNativeMoEKernels_allFormats/mxfp4 (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/q2_0
+--- PASS: TestMetalNativeMoEKernels_allFormats/q2_0 (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_s
+--- PASS: TestMetalNativeMoEKernels_allFormats/iq2_s (0.00s)
+=== RUN   TestMetalNativeMoEKernels_allFormats/iq2_xxs
+--- PASS: TestMetalNativeMoEKernels_allFormats/iq2_xxs (0.00s)
+--- FAIL: TestMetalNativeMoEKernels_allFormats (0.02s)
+=== RUN   TestProfileKernels
+    profile_test.go:67: qkv gemv (2048xK1536)     28.1 us/dispatch
+    profile_test.go:67: gate/up gemv (17920xK1536)   210.0 us/dispatch
+    profile_test.go:67: gate/up SA (17920xK1536)   167.0 us/dispatch
+    profile_test.go:67: down gemv (1536xK8960)   114.1 us/dispatch
+    profile_test.go:67: o gemv (1536xK1536)       23.7 us/dispatch
+    profile_test.go:67: lm head gemv (151936xK1536)  1729.4 us/dispatch
+    profile_test.go:67: rmsnorm_quant (H1536)      8.9 us/dispatch
+    profile_test.go:67: swiglu_quant (I8960)      23.0 us/dispatch
+    profile_test.go:67: attention (nH12,nKeys32)    12.9 us/dispatch
+    profile_test.go:93: ---- per-token estimate: 28×429us + lm 1729us = 13.8 ms/token (73 tok/s) ----
+    profile_test.go:95:   gemv share/layer: qkv 28 + gate/up 210 + down 114 + o 23 us (of 429)
+--- PASS: TestProfileKernels (5.67s)
+=== RUN   TestQ4KLaneKernels
+[G-Q1] shipped kernels: worst |err|/Σ|w·a| 1.28e-07 (q4k), 1.26e-07 (int8)
+[G-Q1] planted (1) the min term dropped: worst 6.76e-02 (q4k), 9.67e-08 (int8)
+[G-Q1] planted (2) the 6-bit scale and min unpack swapped: worst 2.09e+00 (q4k), 1.43e-07 (int8)
+[G-Q1] planted (3) a super-block offset of one: worst 1.47e+00 (q4k), 2.07e-07 (int8)
+[G-Q1] planted (4) the int8 row scale dropped: worst 1.53e-07 (q4k), 5.05e+02 (int8)
+[G-Q1] planted (5) KS-C1: the high half's min term dropped: worst 2.98e-02 (q4k), 1.41e-07 (int8)
+--- PASS: TestQ4KLaneKernels (13.62s)
+=== RUN   TestQGateKernels_cpuParity
+    qgate_kernels_test.go:26: split: 0 elements differ from the CPU's; gate: worst |kernel - CPU| / |ctx| = 2.1e-07
+--- PASS: TestQGateKernels_cpuParity (0.00s)
+=== RUN   TestQGateKernels_mutations
+=== RUN   TestQGateKernels_mutations/q_and_gate_swapped
+    qgate_kernels_test.go:56: split: 9456 elements differ; gate error 1
+--- PASS: TestQGateKernels_mutations/q_and_gate_swapped (0.56s)
+=== RUN   TestQGateKernels_mutations/two_blocks,_not_interleaved_per_head
+    qgate_kernels_test.go:56: split: 8608 elements differ; gate error 1
+--- PASS: TestQGateKernels_mutations/two_blocks,_not_interleaved_per_head (0.55s)
+=== RUN   TestQGateKernels_mutations/gate_without_the_sigmoid
+    qgate_kernels_test.go:56: split: 0 elements differ; gate error 100
+--- PASS: TestQGateKernels_mutations/gate_without_the_sigmoid (0.54s)
+=== RUN   TestQGateKernels_mutations/sigmoid_of_the_wrong_sign
+    qgate_kernels_test.go:56: split: 0 elements differ; gate error 1
+--- PASS: TestQGateKernels_mutations/sigmoid_of_the_wrong_sign (0.55s)
+--- PASS: TestQGateKernels_mutations (2.19s)
+=== RUN   TestQKNorm
+    qknorm_test.go:85: qk_norm(addOne=false) vs CPU: maxAbs=1.19e-07 — PARITY ✓
+    qknorm_test.go:85: qk_norm(addOne=true) vs CPU: maxAbs=2.38e-07 — PARITY ✓
+--- PASS: TestQKNorm (0.00s)
+=== RUN   TestQKNorm_wholeVector
+    qknorm_whole_test.go:92: qk_norm whole-vector geometry (addOne=false) vs CPU: maxAbs=1.19e-07 — PARITY ✓
+Context leak detected, CoreAnalytics returned false
+    qknorm_whole_test.go:92: qk_norm whole-vector geometry (addOne=true) vs CPU: maxAbs=2.38e-07 — PARITY ✓
+--- PASS: TestQKNorm_wholeVector (0.00s)
+=== RUN   TestQuantVec_cpuParity
+    quant_vec_bench_test.go:81: quant_vec H=4096 vs CPU: cosine=1.000000000, int8 exact=4096/4096
+--- PASS: TestQuantVec_cpuParity (0.00s)
+=== RUN   TestZZ_residencyProbe
+    residency_probe_test.go:38: residency-cost diagnostic, not a gate; set GOINFER_RESIDENCY_PROBE=1 to run. Opt-in (not a permanent -skip) because its deferred arp.Drain() runs on an UNPINNED goroutine — an autorelease-pool drain without runtime.LockOSThread, the documented purego-objc hazard — so at the tail of a long metal run it can trip the spurious `fault 0x10` teardown crash, which aborts the whole test binary. Production never hits this: every serve-path ARPool.Drain runs on a LockOSThread'd executor/prefill goroutine
+--- SKIP: TestZZ_residencyProbe (0.00s)
+=== RUN   TestRmsnormF32_cpuParity
+    rmsnorm_f32_bench_test.go:74: rmsnorm_f32 H=4096 vs CPU: cosine=1.000000000 maxAbs=4.768e-07
+--- PASS: TestRmsnormF32_cpuParity (0.00s)
+=== RUN   TestRmsnormQuant_cpuParity
+    rmsnorm_quant_bench_test.go:97: rmsnorm_quant H=4096 vs CPU: cosine=1.000000000, int8 exact=4096/4096
+--- PASS: TestRmsnormQuant_cpuParity (0.00s)
+=== RUN   TestRmsnormQuantF16_cpuParity
+    rmsnorm_quant_f16_bench_test.go:100: rmsnorm_quant_f16 H=4096 vs CPU: cosine=1.000000000, int8 exact=4096/4096
+--- PASS: TestRmsnormQuantF16_cpuParity (0.00s)
+=== RUN   TestLayerB_rmsnormQuantParity
+    rmsnorm_test.go:141: RMSNorm+quant H=1536 on Metal GPU (cgo-free) vs CPU: cosine=1.0000000, int8 exact=1536/1536, scale rel=0.00e+00 — PARITY
+--- PASS: TestLayerB_rmsnormQuantParity (0.01s)
+=== RUN   TestRope2Kv_matchesRope2ThenKv
+    rope2_kv_test.go:123: rope2_kv (1 dispatch) vs rope2+kv_store (2 dispatches), nH=12 nKV=2 hd=128: qkv max|diff|=0.000e+00, kc/vc exact match
+--- PASS: TestRope2Kv_matchesRope2ThenKv (0.00s)
+=== RUN   TestRope2_matchesTwoRope
+    rope2_test.go:97: rope2 (1 dispatch) vs rope×2 (2 dispatches), nH=12 nKV=2 hd=128: max|diff|=0.000e+00 over Q+K
+--- PASS: TestRope2_matchesTwoRope (0.00s)
+=== RUN   TestRopePairwise_f32Kernels
+    rope_pairwise_test.go:112: rope_pw full rotary                              pairwise max|diff| 7.98e-06 (tol 2e-05) | NeoX control 3.39
+    rope_pairwise_test.go:112: rope_pw partial rotary 8 of 16, mscale 0.85      pairwise max|diff| 8.16e-06 (tol 2e-05) | NeoX control 3.21
+    rope_pairwise_test.go:148: rope2_pw full rotary, qTemp 1.3                  pairwise max|diff| 5.85e-07 (tol 2e-05) | NeoX control 4.82
+    rope_pairwise_test.go:148: rope2_pw partial 6 of 16, mscale 0.85, qTemp 1.3 pairwise max|diff| 4.02e-06 (tol 2e-05) | NeoX control 3.05
+--- PASS: TestRopePairwise_f32Kernels (0.00s)
+=== RUN   TestRopePairwise_f16PrefillKernels
+    rope_pairwise_test.go:252: rope_f16_pw full rotary                          pairwise max|diff| 0.000975 (tol 4e-03) | NeoX control 5.12
+    rope_pairwise_test.go:254: rope_mrope_f16_pw full rotary                    pairwise max|diff| 0.000976 (tol 4e-03) | NeoX control 4.49
+    rope_pairwise_test.go:252: rope_f16_pw partial 6 of 16, mscale 0.85         pairwise max|diff| 0.00095 (tol 4e-03) | NeoX control 3.78
+    rope_pairwise_test.go:254: rope_mrope_f16_pw partial 6 of 16, mscale 0.85   pairwise max|diff| 0.000942 (tol 4e-03) | NeoX control 4.35
+--- PASS: TestRopePairwise_f16PrefillKernels (0.01s)
+=== RUN   TestRopePartial
+    rope_partial_test.go:76: partial rope (rotaryDim=96/hd=128): maxAbs=2.16e-06, tail [96,128) untouched — PARITY ✓
+--- PASS: TestRopePartial (0.00s)
+=== RUN   TestLayerB_ropeParity
+    rope_test.go:93: RoPE nH=12 hd=128 pos=37 on Metal GPU (cgo-free) vs CPU: cosine=1.000000000 — PARITY
+--- PASS: TestLayerB_ropeParity (0.01s)
+=== RUN   TestRope_mscale
+    rope_test.go:163: scale=1 (no-op): max|diff| = 5.662e-07
+    rope_test.go:163: scale=0.85: max|diff| = 5.066e-07
+--- PASS: TestRope_mscale (0.00s)
+=== RUN   TestS17LeverB_kernelProbe
+    s17_gemm_probe_test.go:91: exploratory: set GOINFER_S17_PROBE=1
+--- SKIP: TestS17LeverB_kernelProbe (0.00s)
+=== RUN   TestSAGemvLargeK
+    sa_largek_test.go:94: Stage A GEMV (dynamic As) K=4096 vs CPU: cos=1.0000000 maxRel=0.0000 — PARITY ✓ (As-cap fix at 4096)
+--- PASS: TestSAGemvLargeK (0.02s)
+=== RUN   TestSAGemv_OutlierRegime
+    sa_outlier_test.go:64: outlier regime: aSc=551.18, 1894/2048 channels crushed to int8 0 (the near-zero regime)
+    sa_outlier_test.go:108: Metal gemv_w4a8_sa vs bit-faithful CPU W4A8 (outlier regime, K=2048): worst |Δ|=0, worst rel=0 at row 0 (metal=-5.972e+04 cpu=-5.972e+04)
+    sa_outlier_test.go:115: KERNEL FAITHFUL: Metal == CPU W4A8 even in the outlier regime — the o-proj GEMV arithmetic is correct, so the Metal-vs-CUDA divergence is upstream (attention context) or quant policy, not this kernel
+--- PASS: TestSAGemv_OutlierRegime (0.01s)
+=== RUN   TestSAQVFusion_correctnessAndThroughput
+    sa_qv_fusion_test.go:115: correctness: fused vs two-dispatch max|diff|=0.000e+00 over N=1536
+    sa_qv_fusion_test.go:171: K=1536 N=1536 (interleaved): two-dispatch (quant_vec+gemv_w4a8_sa) 35.429µs/op, fused (gemv_w4a8_sa_qv) 37.002µs/op, speedup=0.957x
+    sa_qv_fusion_test.go:174: VERDICT: fusion is a NET LOSS at these dims (0.957x) — the redundant per-threadgroup amax reduction (~N/8=192 redundant O(K) passes) outweighs the removed dispatch + memory round-trip
+--- PASS: TestSAQVFusion_correctnessAndThroughput (0.05s)
+=== RUN   TestF16ScaleRoundTrip_exhaustive
+    scale_roundtrip_test.go:38: 63490 binary16 values round-trip exactly (2046 NaN payloads exempt)
+--- PASS: TestF16ScaleRoundTrip_exhaustive (0.00s)
+=== RUN   TestMC3SimdSumTree
+    simdsum_tree_mc3_test.go:19: set GOINFER_METAL_MC3=1
+--- SKIP: TestMC3SimdSumTree (0.00s)
+=== RUN   TestSwigluQuant_MassiveChannel
+    swiglu_massive_test.go:61: act=GELU_TANH: scale=1.767 (absmax=224.469) | ch7027 int8-rt=-224.469  ref=-224.469
+    swiglu_massive_test.go:61: act=SILU: scale=1.767 (absmax=224.467) | ch7027 int8-rt=-224.467  ref=-224.467
+--- PASS: TestSwigluQuant_MassiveChannel (0.00s)
+=== RUN   TestSwigluQuant_cpuParity
+    swiglu_quant_bench_test.go:91: swiglu_quant I=4096 vs CPU: cosine=1.000000000, int8 exact=4096/4096
+--- PASS: TestSwigluQuant_cpuParity (0.00s)
+=== RUN   TestLayerB_swigluQuantParity
+    swiglu_test.go:111: SwiGLU+quant I=8960 on Metal GPU (cgo-free) vs CPU: cosine=1.0000000, int8 exact=8960/8960 — PARITY
+--- PASS: TestLayerB_swigluQuantParity (0.01s)
+=== RUN   TestLayerA_bindingTax
+    tax_test.go:56: per-command-buffer round-trip (1 dispatch, commit+wait): 160.6 µs
+    tax_test.go:57: 64 dispatches in one command buffer:                    303.3 µs
+    tax_test.go:58: marginal per-encoded-dispatch (msgSend):                2.26 µs
+    tax_test.go:59: => a token = 1 command buffer, 1 commit+wait (~161 µs fixed) + N dispatches (~2.3 µs each) — the commit/wait is amortized over the whole token, not per layer
+--- PASS: TestLayerA_bindingTax (0.03s)
+=== RUN   TestTowerAttnKernel
+[S17 A kernel] hd 64: worst |err|/max|v| 7.05e-07 over T = 1..1100
+[S17 A kernel] hd 72: worst |err|/max|v| 7.53e-07 over T = 1..1100
+[S17 A kernel] hd 80: worst |err|/max|v| 6.91e-07 over T = 1..1100
+[S17 A kernel] planted (1) the rescale skipped when the max moves: worst 7.05e-01
+[S17 A kernel] planted (2) the key mask one past the segment: worst 3.41e-03
+[S17 A kernel] planted (3) V read one key late: worst 9.76e-01
+--- PASS: TestTowerAttnKernel (1.41s)
+=== RUN   TestTowerGemmKernel
+=== RUN   TestTowerGemmKernel/tower_gemm_w32
+[S17 B kernel] tower_gemm_w32: worst |err|/(Σ|a·w|+|b|) 4.04e-07 over 8 shapes (bar 1e-05)
+[S17 B kernel] tower_gemm_w32 planted (1) the bias dropped: worst 1.06e-01
+[S17 B kernel] tower_gemm_w32 planted (2) A staged one K column late: worst 2.91e-01
+[S17 B kernel] tower_gemm_w32 planted (3) the last quarter of each K step skipped: worst 1.08e-01
+--- PASS: TestTowerGemmKernel/tower_gemm_w32 (2.95s)
+=== RUN   TestTowerGemmKernel/tower_gemm_w16
+[S17 B kernel] tower_gemm_w16: worst |err|/(Σ|a·w|+|b|) 1.99e-04 over 8 shapes (bar 1e-03)
+[S17 B kernel] tower_gemm_w16 planted (1) the bias dropped: worst 1.06e-01
+[S17 B kernel] tower_gemm_w16 planted (2) A staged one K column late: worst 2.91e-01
+[S17 B kernel] tower_gemm_w16 planted (3) the last quarter of each K step skipped: worst 1.08e-01
+--- PASS: TestTowerGemmKernel/tower_gemm_w16 (2.93s)
+=== RUN   TestTowerGemmKernel/tower_gemm_w8
+[S17 B kernel] tower_gemm_w8: worst |err|/(Σ|a·w|+|b|) 3.26e-07 over 8 shapes (bar 1e-05)
+[S17 B kernel] tower_gemm_w8 planted (1) the bias dropped: worst 1.06e-01
+[S17 B kernel] tower_gemm_w8 planted (2) A staged one K column late: worst 2.91e-01
+[S17 B kernel] tower_gemm_w8 planted (3) the last quarter of each K step skipped: worst 1.08e-01
+[S17 B kernel] tower_gemm_w8 planted (4) each group's scale from the next group: worst 6.46e-02
+--- PASS: TestTowerGemmKernel/tower_gemm_w8 (3.22s)
+--- PASS: TestTowerGemmKernel (9.09s)
+=== RUN   TestVNorm_scaleless
+    vnorm_test.go:87: v_norm(unit, addOne=0) matches CPU scale-less RMSNorm: maxAbs=2.38e-07
+    vnorm_test.go:105: convention pinned: unit weight + addOne=1 gives 2× (so v_norm MUST use addOne=0)
+--- PASS: TestVNorm_scaleless (0.00s)
+=== RUN   TestSlidingWindow
+    window_test.go:69: sliding-window: windowed over 50 keys == full over last 16: maxAbs=0.00e+00 — PARITY ✓
+--- PASS: TestSlidingWindow (0.00s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/backend/metal/kernels	225.651s

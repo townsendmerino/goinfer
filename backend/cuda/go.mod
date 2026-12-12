@@ -6,7 +6,7 @@ require (
 	github.com/ebitengine/purego v0.10.1
 	github.com/eitamring/gocudrv v0.3.2
 	github.com/townsendmerino/aikit/v2 v2.2.1
-	github.com/townsendmerino/goinfer v0.26.0
+	github.com/townsendmerino/goinfer v0.27.0
 )
 
 require (
