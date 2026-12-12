@@ -1,0 +1,243 @@
+2026-12-12 01:26:05 PST cell S-waited env="GOINFER_MOE_DMA_OVERLAP=0" loaded; load 1.64 1.98 2.09; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.54 GiB, 27.29 GiB left for a request's own prefill)
+2026-12-12 01:26:05 PST cell S-waited r1 start; load 1.64 1.98 2.09; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:27:07 PST cell S-waited r1 p16384 out=1: wall 62.659582s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:27:09 PST cell S-waited r2 start; load 2.58 2.15 2.14; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:27:50 PST cell S-waited r2 p24576 out=1: wall 40.114132s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:27:52 PST cell S-waited r3 start; load 2.43 2.16 2.14; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:28:03 PST cell S-waited r3 p26624 out=1: wall 11.663138s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:28:05 PST cell S-waited r4 start; load 2.12 2.10 2.13; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:28:08 PST cell S-waited r4 p26624 out=64: wall 3.060990s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:28:29 PST cell S-on-001 env="PT2_NOOP=1" loaded; load 1.73 2.01 2.09; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.57 GiB, 27.32 GiB left for a request's own prefill)
+2026-12-12 01:28:29 PST cell S-on-001 r1 start; load 1.73 2.01 2.09; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:29:18 PST cell S-on-001 r1 p16384 out=1: wall 48.419534s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:29:20 PST cell S-on-001 r2 start; load 1.56 1.92 2.06; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:29:53 PST cell S-on-001 r2 p24576 out=1: wall 32.968487s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:29:55 PST cell S-on-001 r3 start; load 1.43 1.85 2.03; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:30:05 PST cell S-on-001 r3 p26624 out=1: wall 9.828270s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:30:07 PST cell S-on-001 r4 start; load 1.52 1.85 2.03; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:30:09 PST cell S-on-001 r4 p26624 out=64: wall 2.634666s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:30:31 PST cell S-on-002 env="PT2_NOOP=1" loaded; load 1.34 1.78 2.00; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.56 GiB, 27.31 GiB left for a request's own prefill)
+2026-12-12 01:30:31 PST cell S-on-002 r1 start; load 1.34 1.78 2.00; avail 40.8 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:31:19 PST cell S-on-002 r1 p16384 out=1: wall 48.443640s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:31:21 PST cell S-on-002 r2 start; load 1.54 1.76 1.98; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:31:54 PST cell S-on-002 r2 p24576 out=1: wall 33.028755s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:31:56 PST cell S-on-002 r3 start; load 1.30 1.67 1.94; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:32:06 PST cell S-on-002 r3 p26624 out=1: wall 9.802474s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:32:08 PST cell S-on-002 r4 start; load 1.15 1.62 1.92; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:32:11 PST cell S-on-002 r4 p26624 out=64: wall 2.634010s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:32:32 PST cell S-on-003 env="PT2_NOOP=1" loaded; load 1.56 1.68 1.93; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.63 GiB, 27.38 GiB left for a request's own prefill)
+2026-12-12 01:32:32 PST cell S-on-003 r1 start; load 1.56 1.68 1.93; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:33:20 PST cell S-on-003 r1 p16384 out=1: wall 48.445302s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:33:22 PST cell S-on-003 r2 start; load 1.20 1.56 1.87; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:33:55 PST cell S-on-003 r2 p24576 out=1: wall 32.978361s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:33:57 PST cell S-on-003 r3 start; load 1.10 1.50 1.84; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:34:07 PST cell S-on-003 r3 p26624 out=1: wall 9.798742s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:34:09 PST cell S-on-003 r4 start; load 1.17 1.50 1.84; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:34:12 PST cell S-on-003 r4 p26624 out=64: wall 2.631423s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:34:33 PST cell S-on-004 env="PT2_NOOP=1" loaded; load 1.28 1.50 1.83; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.65 GiB, 27.40 GiB left for a request's own prefill)
+2026-12-12 01:34:33 PST cell S-on-004 r1 start; load 1.28 1.50 1.83; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:35:21 PST cell S-on-004 r1 p16384 out=1: wall 48.458149s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:35:23 PST cell S-on-004 r2 start; load 1.14 1.44 1.79; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:35:56 PST cell S-on-004 r2 p24576 out=1: wall 32.968110s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:35:58 PST cell S-on-004 r3 start; load 1.13 1.40 1.76; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:36:08 PST cell S-on-004 r3 p26624 out=1: wall 9.794189s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:36:10 PST cell S-on-004 r4 start; load 1.11 1.39 1.76; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:36:13 PST cell S-on-004 r4 p26624 out=64: wall 2.618638s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:36:34 PST cell S-on-005 env="PT2_NOOP=1" loaded; load 1.14 1.37 1.74; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.65 GiB, 27.40 GiB left for a request's own prefill)
+2026-12-12 01:36:34 PST cell S-on-005 r1 start; load 1.14 1.37 1.74; avail 40.9 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:37:22 PST cell S-on-005 r1 p16384 out=1: wall 48.424864s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:37:24 PST cell S-on-005 r2 start; load 1.16 1.35 1.71; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:37:57 PST cell S-on-005 r2 p24576 out=1: wall 32.965049s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:37:59 PST cell S-on-005 r3 start; load 1.09 1.31 1.68; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:38:09 PST cell S-on-005 r3 p26624 out=1: wall 9.792317s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:38:11 PST cell S-on-005 r4 start; load 1.08 1.30 1.67; avail 41.0 GB; swap used 3725 MiB; VRAM 7277 MiB
+2026-12-12 01:38:14 PST cell S-on-005 r4 p26624 out=64: wall 2.581205s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 453bf661b284f163
+2026-12-12 01:38:35 PST cell S-on-006 env="PT2_NOOP=1" loaded; load 2.09 1.50 1.73; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.61 GiB, 27.36 GiB left for a request's own prefill)
+2026-12-12 01:38:35 PST cell S-on-006 r1 start; load 2.09 1.50 1.73; avail 40.8 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:39:23 PST cell S-on-006 r1 p16384 out=1: wall 48.415227s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:39:25 PST cell S-on-006 r2 start; load 1.52 1.44 1.70; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:39:58 PST cell S-on-006 r2 p24576 out=1: wall 32.984458s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:40:00 PST cell S-on-006 r3 start; load 1.29 1.39 1.67; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:40:10 PST cell S-on-006 r3 p26624 out=1: wall 9.794950s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:40:12 PST cell S-on-006 r4 start; load 1.14 1.35 1.65; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:40:15 PST cell S-on-006 r4 p26624 out=64: wall 2.627231s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:40:36 PST cell S-on-007 env="PT2_NOOP=1" loaded; load 1.10 1.33 1.64; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.66 GiB, 27.41 GiB left for a request's own prefill)
+2026-12-12 01:40:36 PST cell S-on-007 r1 start; load 1.10 1.33 1.64; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:41:24 PST cell S-on-007 r1 p16384 out=1: wall 48.412263s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:41:26 PST cell S-on-007 r2 start; load 1.09 1.29 1.61; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:41:59 PST cell S-on-007 r2 p24576 out=1: wall 32.975593s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:42:01 PST cell S-on-007 r3 start; load 1.05 1.26 1.58; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:42:11 PST cell S-on-007 r3 p26624 out=1: wall 9.798152s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:42:13 PST cell S-on-007 r4 start; load 0.96 1.23 1.57; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:42:16 PST cell S-on-007 r4 p26624 out=64: wall 2.635379s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:42:37 PST cell S-on-008 env="PT2_NOOP=1" loaded; load 1.47 1.31 1.59; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.63 GiB, 27.37 GiB left for a request's own prefill)
+2026-12-12 01:42:37 PST cell S-on-008 r1 start; load 1.43 1.31 1.58; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:43:26 PST cell S-on-008 r1 p16384 out=1: wall 48.447408s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:43:28 PST cell S-on-008 r2 start; load 1.67 1.40 1.60; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:44:01 PST cell S-on-008 r2 p24576 out=1: wall 32.985944s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:44:03 PST cell S-on-008 r3 start; load 1.42 1.37 1.58; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:44:12 PST cell S-on-008 r3 p26624 out=1: wall 9.796617s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:44:14 PST cell S-on-008 r4 start; load 1.35 1.35 1.58; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:44:17 PST cell S-on-008 r4 p26624 out=64: wall 2.632144s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:44:38 PST cell S-on-009 env="PT2_NOOP=1" loaded; load 1.96 1.49 1.61; avail 40.8 GB; swap used 3727 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.55 GiB, 27.30 GiB left for a request's own prefill)
+2026-12-12 01:44:38 PST cell S-on-009 r1 start; load 1.96 1.49 1.61; avail 40.8 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:45:27 PST cell S-on-009 r1 p16384 out=1: wall 48.470334s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:45:29 PST cell S-on-009 r2 start; load 1.52 1.45 1.60; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:46:02 PST cell S-on-009 r2 p24576 out=1: wall 32.981094s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:46:04 PST cell S-on-009 r3 start; load 1.21 1.39 1.57; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:46:14 PST cell S-on-009 r3 p26624 out=1: wall 9.832270s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:46:16 PST cell S-on-009 r4 start; load 1.18 1.37 1.56; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:46:18 PST cell S-on-009 r4 p26624 out=64: wall 2.643578s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:46:39 PST cell S-on-010 env="PT2_NOOP=1" loaded; load 2.22 1.59 1.63; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.63 GiB, 27.37 GiB left for a request's own prefill)
+2026-12-12 01:46:39 PST cell S-on-010 r1 start; load 2.22 1.59 1.63; avail 40.9 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:47:28 PST cell S-on-010 r1 p16384 out=1: wall 48.435268s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:47:30 PST cell S-on-010 r2 start; load 1.60 1.51 1.60; avail 41.0 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:48:03 PST cell S-on-010 r2 p24576 out=1: wall 32.968482s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:48:05 PST cell S-on-010 r3 start; load 1.57 1.52 1.60; avail 41.0 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:48:15 PST cell S-on-010 r3 p26624 out=1: wall 9.812837s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:48:17 PST cell S-on-010 r4 start; load 1.48 1.50 1.59; avail 41.0 GB; swap used 3727 MiB; VRAM 7277 MiB
+2026-12-12 01:48:19 PST cell S-on-010 r4 p26624 out=64: wall 2.642247s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:48:41 PST cell S-on-011 env="PT2_NOOP=1" loaded; load 1.31 1.46 1.57; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.66 GiB, 27.40 GiB left for a request's own prefill)
+2026-12-12 01:48:41 PST cell S-on-011 r1 start; load 1.31 1.46 1.57; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:49:29 PST cell S-on-011 r1 p16384 out=1: wall 48.429373s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:49:31 PST cell S-on-011 r2 start; load 1.72 1.58 1.61; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:50:04 PST cell S-on-011 r2 p24576 out=1: wall 32.966594s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:50:06 PST cell S-on-011 r3 start; load 1.40 1.51 1.58; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:50:16 PST cell S-on-011 r3 p26624 out=1: wall 9.809667s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:50:18 PST cell S-on-011 r4 start; load 1.23 1.47 1.57; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:50:21 PST cell S-on-011 r4 p26624 out=64: wall 2.636876s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:50:42 PST cell S-on-012 env="PT2_NOOP=1" loaded; load 1.62 1.54 1.59; avail 40.8 GB; swap used 3728 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.54 GiB, 27.29 GiB left for a request's own prefill)
+2026-12-12 01:50:42 PST cell S-on-012 r1 start; load 1.62 1.54 1.59; avail 40.8 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:51:30 PST cell S-on-012 r1 p16384 out=1: wall 48.450658s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:51:32 PST cell S-on-012 r2 start; load 1.32 1.47 1.56; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:52:05 PST cell S-on-012 r2 p24576 out=1: wall 32.976108s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:52:07 PST cell S-on-012 r3 start; load 1.18 1.41 1.54; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:52:17 PST cell S-on-012 r3 p26624 out=1: wall 9.805468s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:52:19 PST cell S-on-012 r4 start; load 1.06 1.38 1.52; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:52:22 PST cell S-on-012 r4 p26624 out=64: wall 2.633498s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:52:43 PST cell S-on-013 env="PT2_NOOP=1" loaded; load 0.90 1.31 1.50; avail 40.9 GB; swap used 3728 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.66 GiB, 27.41 GiB left for a request's own prefill)
+2026-12-12 01:52:43 PST cell S-on-013 r1 start; load 0.90 1.31 1.50; avail 41.0 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:53:31 PST cell S-on-013 r1 p16384 out=1: wall 48.399422s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:53:33 PST cell S-on-013 r2 start; load 1.06 1.29 1.48; avail 41.0 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:54:06 PST cell S-on-013 r2 p24576 out=1: wall 32.968727s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:54:08 PST cell S-on-013 r3 start; load 1.03 1.26 1.46; avail 41.0 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:54:18 PST cell S-on-013 r3 p26624 out=1: wall 9.809214s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:54:20 PST cell S-on-013 r4 start; load 1.02 1.25 1.45; avail 41.0 GB; swap used 3728 MiB; VRAM 7277 MiB
+2026-12-12 01:54:23 PST cell S-on-013 r4 p26624 out=64: wall 2.634841s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:54:44 PST cell S-on-014 env="PT2_NOOP=1" loaded; load 1.53 1.35 1.48; avail 40.8 GB; swap used 3734 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.55 GiB, 27.29 GiB left for a request's own prefill)
+2026-12-12 01:54:44 PST cell S-on-014 r1 start; load 1.53 1.35 1.48; avail 40.8 GB; swap used 3734 MiB; VRAM 7277 MiB
+2026-12-12 01:55:32 PST cell S-on-014 r1 p16384 out=1: wall 48.414446s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:55:34 PST cell S-on-014 r2 start; load 1.47 1.37 1.48; avail 40.9 GB; swap used 3734 MiB; VRAM 7277 MiB
+2026-12-12 01:56:07 PST cell S-on-014 r2 p24576 out=1: wall 33.021165s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:56:09 PST cell S-on-014 r3 start; load 1.26 1.32 1.46; avail 41.0 GB; swap used 3734 MiB; VRAM 7277 MiB
+2026-12-12 01:56:19 PST cell S-on-014 r3 p26624 out=1: wall 9.797142s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:56:21 PST cell S-on-014 r4 start; load 1.22 1.31 1.45; avail 41.0 GB; swap used 3734 MiB; VRAM 7277 MiB
+2026-12-12 01:56:24 PST cell S-on-014 r4 p26624 out=64: wall 2.630986s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:56:45 PST cell S-on-015 env="PT2_NOOP=1" loaded; load 1.44 1.35 1.46; avail 40.8 GB; swap used 3734 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.55 GiB, 27.30 GiB left for a request's own prefill)
+2026-12-12 01:56:45 PST cell S-on-015 r1 start; load 1.44 1.35 1.46; avail 40.8 GB; swap used 3734 MiB; VRAM 7277 MiB
+2026-12-12 01:57:33 PST cell S-on-015 r1 p16384 out=1: wall 48.410982s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:57:35 PST cell S-on-015 r2 start; load 1.47 1.39 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 01:58:08 PST cell S-on-015 r2 p24576 out=1: wall 32.979276s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:58:10 PST cell S-on-015 r3 start; load 1.54 1.42 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 01:58:20 PST cell S-on-015 r3 p26624 out=1: wall 9.804555s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 01:58:22 PST cell S-on-015 r4 start; load 1.45 1.40 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 01:58:25 PST cell S-on-015 r4 p26624 out=64: wall 2.626072s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 01:58:46 PST cell S-on-016 env="PT2_NOOP=1" loaded; load 1.86 1.49 1.49; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.56 GiB, 27.30 GiB left for a request's own prefill)
+2026-12-12 01:58:46 PST cell S-on-016 r1 start; load 1.86 1.49 1.49; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 01:59:34 PST cell S-on-016 r1 p16384 out=1: wall 48.411937s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 01:59:36 PST cell S-on-016 r2 start; load 1.42 1.43 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:00:09 PST cell S-on-016 r2 p24576 out=1: wall 32.960683s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:00:11 PST cell S-on-016 r3 start; load 1.29 1.39 1.45; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:00:21 PST cell S-on-016 r3 p26624 out=1: wall 9.798242s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:00:23 PST cell S-on-016 r4 start; load 1.14 1.36 1.44; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:00:26 PST cell S-on-016 r4 p26624 out=64: wall 2.628384s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:00:47 PST cell S-on-017 env="PT2_NOOP=1" loaded; load 1.69 1.46 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.68 GiB, 27.43 GiB left for a request's own prefill)
+2026-12-12 02:00:47 PST cell S-on-017 r1 start; load 1.69 1.46 1.47; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:01:36 PST cell S-on-017 r1 p16384 out=1: wall 48.418004s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:01:38 PST cell S-on-017 r2 start; load 1.19 1.37 1.44; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:02:11 PST cell S-on-017 r2 p24576 out=1: wall 32.975790s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:02:13 PST cell S-on-017 r3 start; load 1.03 1.31 1.41; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:02:22 PST cell S-on-017 r3 p26624 out=1: wall 9.800268s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:02:24 PST cell S-on-017 r4 start; load 1.10 1.31 1.42; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:02:27 PST cell S-on-017 r4 p26624 out=64: wall 2.628842s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:02:48 PST cell S-on-018 env="PT2_NOOP=1" loaded; load 0.93 1.26 1.39; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.67 GiB, 27.42 GiB left for a request's own prefill)
+2026-12-12 02:02:48 PST cell S-on-018 r1 start; load 0.93 1.26 1.39; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:03:37 PST cell S-on-018 r1 p16384 out=1: wall 48.402482s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:03:39 PST cell S-on-018 r2 start; load 1.18 1.26 1.39; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:04:12 PST cell S-on-018 r2 p24576 out=1: wall 32.976746s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:04:14 PST cell S-on-018 r3 start; load 1.02 1.22 1.36; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:04:23 PST cell S-on-018 r3 p26624 out=1: wall 9.796255s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:04:25 PST cell S-on-018 r4 start; load 1.02 1.21 1.36; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:04:28 PST cell S-on-018 r4 p26624 out=64: wall 2.626073s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:04:49 PST cell S-on-019 env="PT2_NOOP=1" loaded; load 1.49 1.30 1.39; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.59 GiB, 27.34 GiB left for a request's own prefill)
+2026-12-12 02:04:49 PST cell S-on-019 r1 start; load 1.49 1.30 1.39; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:05:38 PST cell S-on-019 r1 p16384 out=1: wall 48.410511s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:05:40 PST cell S-on-019 r2 start; load 1.51 1.35 1.40; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:06:13 PST cell S-on-019 r2 p24576 out=1: wall 32.976378s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:06:15 PST cell S-on-019 r3 start; load 1.39 1.34 1.39; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:06:25 PST cell S-on-019 r3 p26624 out=1: wall 9.798344s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:06:27 PST cell S-on-019 r4 start; load 1.33 1.33 1.38; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:06:29 PST cell S-on-019 r4 p26624 out=64: wall 2.626262s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:06:50 PST cell S-on-020 env="PT2_NOOP=1" loaded; load 1.22 1.30 1.37; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.55 GiB, 27.30 GiB left for a request's own prefill)
+2026-12-12 02:06:50 PST cell S-on-020 r1 start; load 1.22 1.30 1.37; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:07:39 PST cell S-on-020 r1 p16384 out=1: wall 48.398288s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:07:41 PST cell S-on-020 r2 start; load 1.36 1.33 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:08:14 PST cell S-on-020 r2 p24576 out=1: wall 32.973006s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:08:16 PST cell S-on-020 r3 start; load 1.20 1.29 1.36; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:08:26 PST cell S-on-020 r3 p26624 out=1: wall 9.795774s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:08:28 PST cell S-on-020 r4 start; load 1.08 1.26 1.35; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:08:30 PST cell S-on-020 r4 p26624 out=64: wall 2.632116s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:08:51 PST cell S-on-021 env="PT2_NOOP=1" loaded; load 1.05 1.24 1.34; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.67 GiB, 27.42 GiB left for a request's own prefill)
+2026-12-12 02:08:51 PST cell S-on-021 r1 start; load 1.05 1.24 1.34; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:09:40 PST cell S-on-021 r1 p16384 out=1: wall 48.411707s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:09:42 PST cell S-on-021 r2 start; load 1.25 1.28 1.35; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:10:15 PST cell S-on-021 r2 p24576 out=1: wall 32.976292s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:10:17 PST cell S-on-021 r3 start; load 1.56 1.34 1.37; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:10:27 PST cell S-on-021 r3 p26624 out=1: wall 9.801967s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:10:29 PST cell S-on-021 r4 start; load 1.35 1.31 1.36; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:10:31 PST cell S-on-021 r4 p26624 out=64: wall 2.634711s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:10:52 PST cell S-on-022 env="PT2_NOOP=1" loaded; load 1.71 1.39 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.63 GiB, 27.38 GiB left for a request's own prefill)
+2026-12-12 02:10:52 PST cell S-on-022 r1 start; load 1.71 1.39 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:11:41 PST cell S-on-022 r1 p16384 out=1: wall 48.373571s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:11:43 PST cell S-on-022 r2 start; load 1.35 1.35 1.37; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:12:16 PST cell S-on-022 r2 p24576 out=1: wall 32.949132s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:12:18 PST cell S-on-022 r3 start; load 1.11 1.29 1.35; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:12:28 PST cell S-on-022 r3 p26624 out=1: wall 9.789364s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:12:30 PST cell S-on-022 r4 start; load 1.10 1.28 1.34; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:12:32 PST cell S-on-022 r4 p26624 out=64: wall 2.623990s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:12:53 PST cell S-on-023 env="PT2_NOOP=1" loaded; load 1.76 1.41 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.67 GiB, 27.42 GiB left for a request's own prefill)
+2026-12-12 02:12:53 PST cell S-on-023 r1 start; load 1.76 1.41 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:13:42 PST cell S-on-023 r1 p16384 out=1: wall 48.409958s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:13:44 PST cell S-on-023 r2 start; load 1.65 1.46 1.40; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:14:17 PST cell S-on-023 r2 p24576 out=1: wall 32.981767s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:14:19 PST cell S-on-023 r3 start; load 1.28 1.39 1.38; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:14:29 PST cell S-on-023 r3 p26624 out=1: wall 9.799946s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:14:31 PST cell S-on-023 r4 start; load 1.24 1.38 1.37; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:14:33 PST cell S-on-023 r4 p26624 out=64: wall 2.622590s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:14:54 PST cell S-on-024 env="PT2_NOOP=1" loaded; load 1.88 1.52 1.42; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.65 GiB, 27.39 GiB left for a request's own prefill)
+2026-12-12 02:14:54 PST cell S-on-024 r1 start; load 1.88 1.52 1.42; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:15:43 PST cell S-on-024 r1 p16384 out=1: wall 48.385644s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:15:45 PST cell S-on-024 r2 start; load 1.62 1.52 1.43; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:16:18 PST cell S-on-024 r2 p24576 out=1: wall 32.983043s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:16:20 PST cell S-on-024 r3 start; load 1.46 1.49 1.42; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:16:30 PST cell S-on-024 r3 p26624 out=1: wall 9.795361s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:16:32 PST cell S-on-024 r4 start; load 1.39 1.47 1.41; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:16:34 PST cell S-on-024 r4 p26624 out=64: wall 2.626492s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:16:56 PST cell S-on-025 env="PT2_NOOP=1" loaded; load 1.40 1.47 1.41; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.67 GiB, 27.41 GiB left for a request's own prefill)
+2026-12-12 02:16:56 PST cell S-on-025 r1 start; load 1.40 1.47 1.41; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:17:44 PST cell S-on-025 r1 p16384 out=1: wall 48.400272s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:17:46 PST cell S-on-025 r2 start; load 1.17 1.39 1.39; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:18:19 PST cell S-on-025 r2 p24576 out=1: wall 32.981682s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:18:21 PST cell S-on-025 r3 start; load 1.24 1.39 1.39; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:18:31 PST cell S-on-025 r3 p26624 out=1: wall 9.799827s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:18:33 PST cell S-on-025 r4 start; load 1.11 1.36 1.38; avail 40.9 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:18:35 PST cell S-on-025 r4 p26624 out=64: wall 2.629867s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a
+2026-12-12 02:18:57 PST cell S-on-026 env="PT2_NOOP=1" loaded; load 1.59 1.45 1.40; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB;   fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.54 GiB, 27.29 GiB left for a request's own prefill)
+2026-12-12 02:18:57 PST cell S-on-026 r1 start; load 1.59 1.45 1.40; avail 40.8 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:19:45 PST cell S-on-026 r1 p16384 out=1: wall 48.411122s; usage {"prompt_tokens":16375,"completion_tokens":1,"total_tokens":16376,"prefill_reused_tokens":0}; text-sha 0aad7da77d2ed59c
+2026-12-12 02:19:47 PST cell S-on-026 r2 start; load 1.26 1.38 1.38; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:20:20 PST cell S-on-026 r2 p24576 out=1: wall 32.979730s; usage {"prompt_tokens":24553,"completion_tokens":1,"total_tokens":24554,"prefill_reused_tokens":16376,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:20:22 PST cell S-on-026 r3 start; load 1.22 1.35 1.37; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:20:32 PST cell S-on-026 r3 p26624 out=1: wall 9.801461s; usage {"prompt_tokens":26623,"completion_tokens":1,"total_tokens":26624,"prefill_reused_tokens":24554,"prefill_reuse; text-sha 3973e022e93220f9
+2026-12-12 02:20:34 PST cell S-on-026 r4 start; load 1.09 1.31 1.36; avail 41.0 GB; swap used 3735 MiB; VRAM 7277 MiB
+2026-12-12 02:20:37 PST cell S-on-026 r4 p26624 out=64: wall 2.631041s; usage {"prompt_tokens":26623,"completion_tokens":64,"total_tokens":26687,"prefill_reused_tokens":26623,"prefill_reus; text-sha 911c867b688b927a

@@ -1,6 +1,9 @@
 # PT2: a night soak of the CUDA upload overlap at v0.27.0
 
-**Status: registered 2026-12-11, before either job started. No result yet.**
+**Status: both jobs ran on the night of 2026-12-11. Job A is clean: 1,200 of 1,200 cells identical. Job B is not clean:
+three wrong results on the shipped binaries, two of them in cells that took the waited upload. Nothing from job B is
+quoted as clean. A control with the overlap never on is registered below, before its first cell.** The registration
+follows unchanged from "Question" to "Files"; the result and the control come after it.
 
 ## Question
 
@@ -123,4 +126,63 @@ with identical logits. This reading was not confirmed by re-running that build.
 | served prompt, 26,623 tokens | `b64f73b03f5a382392488f8349a26fd1ce2baabadad9920e90fc0dd016519629` |
 
 Logs and kept cells go under `~/goinfer-bench/pt2-soak/out/job<A|B>-<start time>/` and, through the night queue, under
-`~/goinfer-logs/night/runs/<date>/`. The result is added to this record after the run.
+`~/goinfer-logs/night/runs/<date>/`.
+
+## Result, night of 2026-12-11
+
+**Regime.** Every process of both jobs planned 56 cache slots a layer and prefill passes of up to 1,024 rows, with 382 MiB
+of the card in use at its start (each process's own banner; `night-2026-12-11/jobA-run.log`, `jobB-run.log`,
+`jobB-served.log`). A desktop program was stopped before 22:00 PST, which freed the memory the fit check had found in
+use. So the night ran in the 1,024-row regime of the two wrong results of 2026-12-09, not the 512 rows of the fit check.
+
+**Job A (v0.27.0 plus the patch): clean.** 22:01 to 00:07 PST. 1,200 of 1,200 cells have the waited upload's logits;
+0 slot mismatches over 5,376,000 slots compared; 0 broken blocks. By the rule, these are 1,200 identical cells on the
+tag plus the patch, with both streams drained at the end of every run.
+
+**Job B (the shipped binaries): not clean.** 00:08 to 02:20 PST. Three wrong results:
+
+| # | where | arm of the differing cell | what differs | kept |
+|---|---|---|---|---|
+| 1 | gate process 1, pair 5, the 11th cell | waited upload; the cell before it was also waited | logits `ebab3ea042a4d839`, want `19a448a385cf36a5` | `night-2026-12-11/B-pairs-001.log` |
+| 2 | gate process 10, pair 4, the 9th cell | waited upload; the cell before it was an overlap cell | logits `383112a9e1fff0e8` | `night-2026-12-11/B-pairs-010.log` |
+| 3 | served cell 5 of 26, overlap on | request r4's text (64 tokens out) | text `453bf661b284f163`, want `911c867b688b927a` | `night-2026-12-11/S-on-005-*`, with the waited cell's `S-waited-*` |
+
+- Gate cells: 32 processes; 308 overlap cells and 307 waited cells have the reference logits; 2 processes stopped at a
+  differing cell, and both differing cells are waited cells. The inputs of a gate cell are the test's seeded token ids
+  for 2,048 tokens, the same in every cell.
+- Served: 104 responses compared, 1 differs. **The served cell went wrong in its first request, not in r4's decode.** r4
+  restored the whole prompt from a checkpoint and prefilled nothing, but the server's expert-cache counts show the
+  difference three requests earlier: cell 5's cold 16,375-token prefill (r1, overlap on, the first work after the load)
+  read 33,608 hits and 115,460 misses, where the waited cell and the other 25 overlap cells all read 33,613 and 115,467
+  (`night-2026-12-11/jobB-served-expert-counts.txt`). The sum differs too, so some row was routed to different experts:
+  the residual was already different inside r1. r1, r2 and r3 return one token each, and their texts are equal to the
+  reference; only r4's 64 tokens show it. So a one-token text hash is a weak detector, and the 103 equal responses do
+  not show that their prefills were identical; the expert counts do, for those 25 cells.
+- By the rule, nothing from job B is quoted as clean, and these three results go to the maintainer with their inputs.
+
+**What the two jobs together do not show.** Job B has no process in which the overlap was never on, so it cannot say
+whether the overlap is needed for a wrong result. Two of the three are in cells that took the waited upload. Job A's
+clean count does not vouch for the shipped binaries either: job A drains both streams at the end of every run, and job B
+does not.
+
+## Control, 2026-12-12: is the overlap needed for a wrong result? (registered before its first cell)
+
+- **Question.** With the overlap never on in the process, does the shipped test binary still produce a cold 2,048-token
+  prefill whose logits differ?
+- **Instrument.** Job B's gate cell on the same unpatched binary (`13ff2154e14c…`), with `GOINFER_MOE_DMA_OVERLAP=0` in
+  the environment, the switch the served reference cell used. The load then has no overlap resources, so both arms of
+  `-decomp.pairs=dma` take the waited upload: a process is 20 unprofiled waited cells (and 2 profiled ones), each held
+  to the first cell's logits hash. No new code. `run-soak.sh C`. The run checks that the switch took: a process with a
+  cell under 5.5 s in the arm the test calls "on" stops the control (an overlap cell takes 4.84 s, a waited one 6.07 s).
+  Such a process fails the test's speed rule at its end, which is not graded.
+- **Regime.** Started only if the card has at most 400 MiB in use; a process that does not plan 1,024-row passes stops
+  the control and is not counted.
+- **Count.** 32 processes, 640 waited cells, about 101 minutes by day under the exclusive timing lock.
+- **Rule.** Stop at the first differing cell: one is enough. **A differing cell:** the overlap is not needed for a wrong
+  result; the defect is in the v0.27.0 CUDA prefill of this model with or without the overlap, and switching the overlap
+  off would not remove it. **640 clean cells:** consistent with the overlap being needed, and not proof of it. The night
+  had 2 differing cells in 617 gate cells (0.32% a cell), both among its 309 waited cells (0.65%). If the control's
+  cells went wrong at 0.32%, a clean control has a 13% chance; at 0.65%, 1.6%. **A broken process, or a stop for the
+  regime or the switch:** nothing is concluded.
+- Every process records load, available memory, swap and VRAM at its start, the test prints the load at each cell's
+  start, and a line every 30 seconds records the box. No cell is voided for load: nothing is timed.

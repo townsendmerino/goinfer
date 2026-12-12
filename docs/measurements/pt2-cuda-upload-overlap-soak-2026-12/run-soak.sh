@@ -4,11 +4,12 @@
 #
 #   run-soak.sh A    the verifier soak: v0.27.0 plus pt2-soak-instrument.patch (slot verifier, per-run hashes, stress loop)
 #   run-soak.sh B    the shipped code, no patch: the tag's own -decomp.pairs=dma in a loop, then served requests
+#   run-soak.sh C    the control of 2026-12-12: job B's gate cell with the overlap never on (by day, under the timing lock)
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B}
+JOB=${1:?usage: run-soak.sh A|B|C}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -80,6 +81,47 @@ if [ "$JOB" = A ]; then
     exit 1
   fi
   say "job A clean: $cells of $cells cells bit-identical"
+  exit 0
+fi
+
+if [ "$JOB" = C ]; then
+  # --- The control (README.md, "Control, 2026-12-12"): job B's gate cell on the same unpatched binary, in processes where the
+  # overlap is never on. GOINFER_MOE_DMA_OVERLAP=0 leaves the load without the overlap resources, so both arms of
+  # -decomp.pairs=dma take the waited upload. It stops at the first differing cell: that answers the question.
+  C_RUNS=${PT2_C_RUNS:-32}
+  check_sha "$S/bin/cuda-test-tag" "$SHA_TAG"
+  u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
+  [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use, the night ran at 382; not started"; exit 75; }
+  cd "$WT/backend/cuda" || exit 1
+  say "start; binary cuda-test-tag $SHA_TAG; $C_RUNS all-waited processes of 20 cells; $(box)"
+  ok=0; cdiffer=0; cbroken=0; cruns=0
+  for i in $(seq "$C_RUNS"); do
+    L=$OUT/C-waited-$(printf %03d "$i").log; wait_vram
+    echo "control process $i of $C_RUNS; so far $ok waited cells identical, $cdiffer processes with a differing cell" > "$STATE"
+    echo "# start $(date '+%F %T %Z'); $(box)" > "$L"
+    dec GOINFER_MOE_DMA_OVERLAP=0 GOINFER_DECOMP_K=2048 "$S/bin/cuda-test-tag" -test.run '^TestPrefillDecomp$' -test.v -test.timeout 30m -decomp.ctx 32768 -decomp.pairs=dma >> "$L" 2>&1
+    rc=$?; echo "rc=$rc" >> "$L"; cruns=$((cruns+1))
+    n=$(grep -a -c '^\[pairs\] dma pair [0-9]* off=' "$L")
+    grep -a -q 'passRows=1024 ' "$L" || { say "STOP: process $i did not plan 1,024-row passes ($(banner "$L" | tail -1)); its $n cells are not counted"; cbroken=$((cbroken+1)); break; }
+    # the arm the test calls "on" must have run the waited upload: at the night's times an overlap cell is 4.84 s, a waited one 6.07 s
+    fast=$(grep -a '^\[pairs\] dma pair [0-9]* off=false' "$L" | awk '{ if ($6+0 < 5.5) c++ } END { print c+0 }')
+    [ "$fast" -eq 0 ] || { say "STOP: process $i has $fast cells under 5.5 s, so the overlap was not off; nothing is counted"; cbroken=$((cbroken+1)); break; }
+    ok=$((ok+n))
+    if grep -a -q 'logits [0-9a-f]*, want [0-9a-f]*' "$L"; then
+      cdiffer=$((cdiffer+1)); cp "$L" "$OUT/keep/"
+      say "control process $i: A WAITED CELL DIFFERS in a process where the overlap was never on: $(grep -a 'logits [0-9a-f]*, want [0-9a-f]*' "$L" | head -1 | cut -c1-300); whole log kept in $OUT/keep; stopping, as registered"
+      break
+    elif [ "$n" -ne 20 ]; then
+      cbroken=$((cbroken+1)); cp "$L" "$OUT/keep/"; say "control process $i broke (rc=$rc) after $n cells: $(grep -a -E 'panic|prefill_decomp_test.go:[0-9]*: (pairs|load)|timed out' "$L" | tail -1 | cut -c1-300)"
+    else
+      say "control process $i: 20 waited cells identical ($(grep -a -o 'logits [0-9a-f]* in every cell' "$L" | head -1)); cells $(grep -a '^\[pairs\]' "$L" | awk '{print $6}' | sort -n | sed -n '1p;$p' | tr '\n' ' ')s; $(banner "$L" | tail -1)"
+    fi
+  done
+  echo "finished" > "$STATE"
+  say "RESULT control (shipped test binary, the overlap never on): $cruns processes, $ok waited cells with the reference logits, $cdiffer processes stopped at a differing cell, $cbroken broken; logs in $OUT"
+  if [ "$cdiffer" -gt 0 ]; then say "FAIL: a waited cell differs with the overlap never on"; exit 1; fi
+  if [ "$cbroken" -gt 0 ]; then say "FAIL: the control broke; nothing is concluded"; exit 1; fi
+  say "control clean: $ok waited cells identical"
   exit 0
 fi
 
