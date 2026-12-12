@@ -414,7 +414,12 @@ references. `modelload.Load` runs these steps:
 1. It resolves a reference.
 2. It decides what to load. A `.gguf` becomes its sidecar `.giw` (below), unless the platform or
    `-direct-load` says otherwise — `--embed-int4` bakes into its own sidecar cache key rather than
-   forcing a direct load. `--stream-weights` always needs the `.giw`.
+   forcing a direct load. `--stream-weights` always needs the `.giw`. Where the sidecar has to be
+   built, the checks the `.giw` load makes run first on the `.gguf`'s header
+   (`decoder.PreflightSidecarLoad`: KV and scratch against available memory, and a CPU MoE's
+   working-set floor), so a load that will be refused is refused before the file is written; a CPU
+   load whose mapped weights are larger than available memory says so and goes on. The build then
+   runs under the swap guard (`swapguard.StartBuild`), and a trip cancels it.
 3. It loads the tokenizer, from the `.giw`'s metadata half, the GGUF itself, or `tokenizer.json`.
 4. It calls `decoder.Load`. A direct `.gguf` build and a `.giw` load run under the swap guard
    (`internal/guard/swapguard`); a streamed load and a safetensors directory loaded directly do not. If swap
@@ -426,8 +431,11 @@ references. `modelload.Load` runs these steps:
 6. It refuses an explicit `--quant` that a prequantized `.giw` cannot honour (`CheckGiwQuantMatch`).
 
 A few loads stay outside it: the baked-in model, chat's `--draft` model, serve's `--embed-model` and
-`--drafter`, and `cmd/prequant`. `fit` resolves through `modelload` and then loads by itself,
-through a fresh sidecar that chat or serve already built, when one exists. It never transcodes.
+`--drafter`, and `cmd/prequant`. The baked-in load prints that the swap guard is not armed for it.
+`fit` resolves through `modelload` and then loads by itself,
+through a fresh sidecar that chat or serve already built, when one exists. It never transcodes: its
+cpu line for a `.gguf` with no sidecar is `decoder.PreflightSidecarLoad`'s answer, the load a
+default `--model` makes, and `fit -direct-load` prices the direct build instead.
 
 ### `.giw`: prequantized, mapped, aliased
 
@@ -1216,7 +1224,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `engine/enginetest` | `engine` |  |
 | `internal/app/chatapp` | `chat`, `constrain`, `decoder`, `internal/app/cliutil`, `internal/app/decidecmd`, `internal/app/fitcmd`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/batchio`, `internal/codec`, `internal/diag/hwreport`, `internal/runtime/giw`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/vision`, `multimodal`, `pull`, `tokenizer` |  |
 | `internal/app/decidecmd` | `decoder`, `internal/app/loadflags`, `internal/decide`, `internal/runtime/modelload`, `internal/runtime/prequant` |  |
-| `internal/app/fitcmd` | `decoder`, `decoder/fit`, `internal/config`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `pull` | `internal/runtime/giw` |
+| `internal/app/fitcmd` | `decoder`, `decoder/fit`, `internal/config`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `pull` | `internal/runtime/giw`, `internal/testassets` |
 | `internal/app/loadflags` | `decoder`, `internal/app/cliutil`, `internal/config` |  |
 | `internal/app/pullcmd` | `internal/config`, `internal/runtime/sidecar`, `pull` |  |
 | `internal/app/serveapp` | `chat`, `constrain`, `decoder`, `decoder/fit`, `embeddinggemma2`, `engine`, `internal/app/cliutil`, `internal/app/connect`, `internal/app/loadflags`, `internal/app/pullcmd`, `internal/app/serveapp/adminsock`, `internal/app/serveapp/anthropicapi`, `internal/app/serveapp/banner`, `internal/app/serveapp/batchapi`, `internal/app/serveapp/carriedids`, `internal/app/serveapp/embedders`, `internal/app/serveapp/jobs`, `internal/app/serveapp/media`, `internal/app/serveapp/netguard`, `internal/app/serveapp/responsesapi`, `internal/app/serveapp/sessions`, `internal/app/serveapp/stores`, `internal/app/serveapp/streamframe`, `internal/app/serveapp/systemone`, `internal/app/serveapp/towerfit`, `internal/app/serveapp/towers`, `internal/app/serveapp/wirecore`, `internal/audio`, `internal/clef`, `internal/codec`, `internal/cost`, `internal/decide`, `internal/guard/servecheck`, `internal/guard/swapguard`, `internal/runtime/mem`, `internal/runtime/modelload`, `internal/runtime/prequant`, `internal/runtime/sampling`, `internal/runtime/scheduler`, `internal/runtime/whisper`, `internal/vision`, `multimodal`, `pull`, `tokenizer` | `engine/enginetest`, `internal/app/chatapp`, `internal/app/inproc`, `internal/config`, `internal/runtime/giw`, `internal/runtime/kvmgr`, `internal/testgate`, `internal/testpath` |
@@ -1270,7 +1278,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/runtime/loraload` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/cpuengine`, `internal/runtime/wbuild` |  |
 | `internal/runtime/mamba2` | `internal/runtime/hybridattn` |  |
 | `internal/runtime/memprice` | `decoder/arch`, `internal/runtime/archparts`, `internal/runtime/kvmgr`, `internal/runtime/mem`, `internal/runtime/program`, `internal/runtime/rope` |  |
-| `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `pull`, `tokenizer` | `internal/testpath` |
+| `internal/runtime/modelload` | `decoder`, `decoder/fit`, `internal/guard/swapguard`, `internal/runtime/giw`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/prequant`, `pull`, `tokenizer` | `internal/testassets`, `internal/testpath` |
 | `internal/runtime/paging` | `decoder/arch`, `internal/runtime/logs`, `internal/runtime/mem`, `internal/runtime/mem/probe` |  |
 | `internal/runtime/prequant` | `decoder` |  |
 | `internal/runtime/qwen4` | `decoder/arch`, `internal/runtime/archparts` |  |

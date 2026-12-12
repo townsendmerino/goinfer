@@ -79,7 +79,7 @@ On Linux and macOS, serving a `.gguf` now goes through a sidecar: a converted co
 
 ```sh
 goinfer-serve -model ~/models/qwen2.5-7b-instruct-q4_k_m.gguf
-# first start: "stream-weights: transcoding … (int4, one-time — minutes + ~model-size on disk)…"
+# first start: "stream-weights: transcoding … (int4, one-time — minutes + ~N GB on disk)…", N the sidecar's projected size
 # every later start: maps the sidecar instead of converting
 ```
 

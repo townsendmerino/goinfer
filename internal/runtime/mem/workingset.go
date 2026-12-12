@@ -105,3 +105,14 @@ func MoEWorkingSetRefusal(modelName string, predicted, floor float64, acceptSlow
 			"the miss rate this prediction assumes",
 		modelName, predicted, floor)
 }
+
+// MappedOverMemoryWarning is the line a CPU load of name prints before it builds a sidecar .giw of sidecarBytes whose
+// mapped weights will not fit in avail bytes of available memory, "" where they fit or either figure is unknown.
+func MappedOverMemoryWarning(name string, sidecarBytes, avail int64) string {
+	if avail <= 0 || sidecarBytes <= avail {
+		return ""
+	}
+	return fmt.Sprintf("warning: %s loads through a sidecar .giw of ~%s, written beside it first, with its weights mapped from that file, "+
+		"and %s of memory is available: the weights cannot all stay in memory, so decoding re-reads them from disk and can be slow.",
+		name, GiB(sidecarBytes), GiB(avail))
+}

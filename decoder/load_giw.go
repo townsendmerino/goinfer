@@ -117,7 +117,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 				if predicted, ok := moeWorkingSetPrediction(m); ok {
 					logs.Infof("decoder: predicted paged-MoE decode rate ~%.2f tok/s "+
 						"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
-					if rerr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts.AcceptSlowMoE); rerr != nil {
+					if rerr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); rerr != nil {
 						m.Close()
 						return nil, rerr
 					}
@@ -142,7 +142,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 		if predicted, ok := mappedMoEWorkingSetPrediction(m, resolveWeightCacheBudget(opts.WeightCacheBytes)); ok {
 			logs.Infof("decoder: predicted mapped-MoE decode rate ~%.2f tok/s "+
 				"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
-			if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts.AcceptSlowMoE); serr != nil {
+			if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); serr != nil {
 				m.Close()
 				return nil, serr
 			}

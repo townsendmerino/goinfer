@@ -3,6 +3,8 @@
 package chatapp
 
 import (
+	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -64,5 +66,31 @@ func TestLoadEmbedded_rejectsLoRAInsteadOfSilentlyIgnoringIt(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "lora") && !strings.Contains(err.Error(), "LoRA") {
 		t.Errorf("error should name LoRA as the reason, got: %v", err)
+	}
+}
+
+// The baked-in load says the load-time swap tripwire is not armed for it, before it reads the bundle. Driven through
+// loadEmbedded with the staged model.giw, whose bytes need not parse: the line comes first.
+func TestLoadEmbedded_saysTheSwapGuardIsNotArmed(t *testing.T) {
+	old := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = w
+	s, lerr := loadEmbedded(false, decoder.Options{})
+	w.Close()
+	os.Stderr = old
+	if lerr == nil {
+		s.model.Close()
+	}
+	var buf bytes.Buffer
+	buf.ReadFrom(r) //nolint:errcheck // a pipe this test wrote
+	out := buf.String()
+	if !strings.Contains(out, "swap guard (load): not armed for the baked-in model") {
+		t.Fatalf("the baked-in load printed %q, want the not-armed line", out)
+	}
+	if i, j := strings.Index(out, "swap guard (load)"), strings.Index(out, "mapping weights"); j >= 0 && i > j {
+		t.Errorf("the not-armed line came after the load began:\n%s", out)
 	}
 }

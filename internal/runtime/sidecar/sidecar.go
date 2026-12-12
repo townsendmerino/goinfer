@@ -85,7 +85,17 @@ type Ops struct {
 	// BundleGenerationConfig, when set, replaces reading the generation_config.json stamp from a bundle's header (a test's
 	// fixed stamp).
 	BundleGenerationConfig func(cache string) (string, error)
+	// BeforeBuild, when set, is asked once EnsureCached has found no fresh sidecar and the disk holds the projected one,
+	// before the build's first line and first byte: a non-nil error is the caller's refusal of the load the sidecar is
+	// for, returned as a *Refusal.
+	BeforeBuild func() error
 }
+
+// Refusal is EnsureCached's error when Ops.BeforeBuild refused: Err is the load's own refusal, and nothing was written.
+type Refusal struct{ Err error }
+
+func (r *Refusal) Error() string { return r.Err.Error() }
+func (r *Refusal) Unwrap() error { return r.Err }
 
 type TranscodePhases struct {
 	Stream, SelfCheck time.Duration
@@ -301,6 +311,7 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 	// and a sidecar can be larger than its source. freeDiskBytes returning !ok (no portable probe, or the
 	// statfs itself failed) proceeds unguarded, as fitguard.go's rule says: a missing probe must never be
 	// the reason a load that would have worked gets refused.
+	onDisk := "~model-size"
 	if fi, serr := os.Stat(ggufPath); serr == nil {
 		need, ok := ProjectedSidecarBytes(ops, ggufPath, quant)
 		if fi.IsDir() {
@@ -316,9 +327,15 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 			return "", fmt.Errorf("stream-weights: refusing to transcode %s — projected sidecar size ~%.1f GB exceeds %.1f GB free on this disk (a half-written sidecar on a full disk is worse than refusing up front); free some space and retry",
 				filepath.Base(ggufPath), float64(need)/1e9, float64(free)/1e9)
 		}
+		onDisk = "~" + diskSize(need)
 	}
-	logs.Infof("stream-weights: transcoding %s → %s (%s, one-time — minutes + ~model-size on disk)…",
-		filepath.Base(ggufPath), filepath.Base(cache), sidecarQuantLabel(quant))
+	if ops.BeforeBuild != nil {
+		if err := ops.BeforeBuild(); err != nil {
+			return "", &Refusal{Err: err}
+		}
+	}
+	logs.Infof("stream-weights: transcoding %s → %s (%s, one-time — minutes + %s on disk)…",
+		filepath.Base(ggufPath), filepath.Base(cache), sidecarQuantLabel(quant), onDisk)
 	t0 := time.Now()
 	ph, err := TranscodeTimed(ops, ctx, ggufPath, cache, quant, embedInt4, target)
 	if err != nil {
@@ -647,6 +664,14 @@ func sourceFiles(ops Ops, src string) ([]string, error) {
 func IsDir(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
+}
+
+// diskSize is n bytes as the transcode line states a file's size: GB from one up, MB under it.
+func diskSize(n int64) string {
+	if n >= 1e9 {
+		return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+	}
+	return fmt.Sprintf("%.0f MB", float64(n)/1e6)
 }
 
 func sidecarQuantLabel(q string) string {

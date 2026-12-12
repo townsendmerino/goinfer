@@ -125,6 +125,7 @@ var ogLoadOnly = map[string]string{
 	"NativeExpertsDefault":         "resolved into NativeExperts at the top of Load (NativeExpertsFor) and cleared, so no path reads it",
 	"FlashDecodeHD96Default":       "tells the backend at load that FlashDecodeHD96 is the caller's default, which CUDA and Metal apply only at a context of at most 4096",
 	"attnSoftcapOff":               "a test seam applied in withResidency at load: it zeroes the arch's attention softcap before the CPU program and the resident are built; the paths run whatever was built",
+	"moeSlowFloor":                 "a test seam read when a paged or mapped MoE load is checked against the working-set floor, before its sidecar is built and at load",
 	"MoECacheExpertsDefault":       "tells the Metal build at load that MoECacheExperts is the caller's default, so a routed MoE that does not fit resident takes the expert cache; the paths run whatever was built",
 }
 

@@ -34,14 +34,7 @@ func fitQueryAt(path string, opts Options, read func() int64) (FitAnswer, error)
 		}
 		avail := read() // once: an unpriced answer reports the reading, which the guard's own result does not carry
 		d := decideGIWFitAt(cfg, opts, func() int64 { return avail })
-		a := FitAnswer{Guard: "giw", Fits: d.err == nil, Ctx: d.ctx, CtxPinned: d.pinned, CtxCapped: d.pinCtx > 0,
-			MaxCtx: cfg.MaxPositions, NeedBytes: d.need, BudgetBytes: d.budget, KVBytes: d.kv, PinnedExpertBytes: d.pinnedExperts, AvailBytes: d.avail}
-		if !d.known {
-			a.AvailBytes, a.Unpriced = avail, unpricedReason(opts, cfg != nil, avail)
-		}
-		if d.err != nil {
-			a.Decline = d.err.Error()
-		}
+		a := giwFitAnswer(cfg, opts, d, avail)
 		a.DecodePath, a.DecodeUnknown = decodePathBeforeLoad(cfg, opts, baked)
 		if a.DecodePath == "" && a.Fits {
 			a.DecodePath, a.DecodeUnknown, a.ResidentCtx = planGIWResidency(path, opts)
@@ -94,16 +87,22 @@ func unpricedReason(opts Options, readable bool, avail int64) string {
 // backend, a GPU backend this binary does not carry (NewBackend falls back), or Metal where the architecture fails its
 // feature gate (its BuildDemand report). Anything that may go resident is decided by the backend after the weights are opened.
 func decodePathBeforeLoad(cfg *Config, opts Options, quant string) (path, unknown string) {
-	be := opts.Backend
-	cpu := be == "" || be == "cpu" || !slices.Contains(CompiledBackends(), be) ||
-		(be == "metal" && cfg != nil && !buildDemandFor(cfg, opts, 0, 0, false).Resident)
 	switch {
-	case !cpu:
-		return "", fmt.Sprintf("%s residency is decided once the weights are opened (its memory guard and plan); a .giw is opened to ask", be)
+	case !decodesOnCPUBeforeLoad(cfg, opts):
+		return "", fmt.Sprintf("%s residency is decided once the weights are opened (its memory guard and plan); a .giw is opened to ask", opts.Backend)
 	case quant == "":
 		return "", "the quant is read from the weights"
 	}
 	return fmt.Sprintf("cpu (%s)", quant), ""
+}
+
+// decodesOnCPUBeforeLoad reports whether a load under opts is known, before its weights are opened, to decode on the CPU:
+// the CPU backend, a GPU backend this binary does not carry, or Metal where the architecture fails its feature gate. False
+// where a backend decides residency once the weights are open.
+func decodesOnCPUBeforeLoad(cfg *Config, opts Options) bool {
+	be := opts.Backend
+	return be == "" || be == "cpu" || !slices.Contains(CompiledBackends(), be) ||
+		(be == "metal" && cfg != nil && !buildDemandFor(cfg, opts, 0, 0, false).Resident)
 }
 
 // planGIWResidency is a .giw load's decode path on a GPU backend: the bundle opened as Load opens it (mapped, its weights

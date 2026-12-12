@@ -2,6 +2,7 @@ package decoder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -129,7 +130,7 @@ func sidecarRoute(src string, opts Options) (string, error) {
 		backend = "cpu" // Options.Backend's default; GIWTargetForBackend reads "" as no target
 	}
 	ensure := func() (string, error) {
-		return EnsureCachedGIW(context.Background(), src, opts.Quant, backend, opts.EmbedInt4)
+		return EnsureSidecarForLoad(context.Background(), src, backend, opts, nil)
 	}
 	gguf := strings.HasSuffix(src, ".gguf")
 	switch {
@@ -137,6 +138,9 @@ func sidecarRoute(src string, opts Options) (string, error) {
 		return src, nil
 	case gguf && (opts.StreamWeights || DefaultToSidecar(false)):
 		p, err := ensure()
+		if refused, ok := errors.AsType[*SidecarRefusal](err); ok {
+			return "", refused.Err
+		}
 		if err != nil {
 			return "", fmt.Errorf("decoder: sidecar .giw for %s: %w — set Options.DirectLoad to load this .gguf straight into the heap instead", src, err)
 		}
@@ -175,9 +179,10 @@ func DirSidecarApplies(src string, opts Options) bool {
 //
 // ResidentContext 1: the check runs no request, so it allocates no KV. Unpinned, the host fit guard
 // prices the CPU's per-request ceiling over the model's whole window, prints a "context capped" line
-// belonging to no real load, and under tight memory can refuse the check outright. It loads under the transcode's seams.
+// belonging to no real load, and under tight memory can refuse the check outright. AcceptSlowMoE for the same reason: the
+// working-set refusal is about a decode rate, and is the real load's to make. It loads under the transcode's seams.
 func selfCheck(ctx context.Context, path string) error {
-	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1, seams: wbuild.LoadSeamsOf(ctx)})
+	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1, AcceptSlowMoE: true, seams: wbuild.LoadSeamsOf(ctx)})
 	if err != nil {
 		return err
 	}
