@@ -14,8 +14,8 @@ llama.cpp b988 (`a37cc46`) at 16 threads, Q4_K_M GGUF checkpoints on local NVMe,
   phi3-mini at 3,900 went from 0.60× to 0.85×, the 1.5B from 0.63× to 0.75× and the 0.5B from 0.65× to 0.74×.
 - **The largest gaps now** are on the first token at 128 tokens: the 7B at 0.61× (2.02 s against 1.22 s) and the 1.5B
   at 0.62× (466 ms against 290 ms).
-- **Peak memory, goinfer:** below llama.cpp's on every model. phi3-mini went from 8,657 MiB to 5,988 MiB (llama.cpp:
-  5,871 MiB), because the KV cache is now f16 under `--kv auto` (see Setup).
+- **Peak memory, goinfer:** below llama.cpp's on four of the five models, and 117 MiB above it on phi3-mini: 5,988 MiB
+  against 5,871, down from 8,657 MiB on 2026-12-05, because the KV cache is now f16 under `--kv auto` (see Setup).
 - **Validity:** all 20 cells are valid and none was void.
 
 This is a report, not a release gate: two passes a row, with the rules and the grader written and committed before the run
