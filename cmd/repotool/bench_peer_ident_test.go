@@ -30,7 +30,11 @@ CMAKE_AR-ADVANCED:INTERNAL=1
 // TestBPLlamaCppIdent identifies a llama.cpp build laid out as an in-tree build leaves it: the server in build/bin with
 // its shared libraries beside it and CMakeCache.txt one directory up.
 func TestBPLlamaCppIdent(t *testing.T) {
-	build := t.TempDir()
+	// The identity reports paths with symbolic links resolved, and a temporary directory can sit behind one.
+	build, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	bin := filepath.Join(build, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)

@@ -708,7 +708,7 @@ func bpgGrade(paths []string, w io.Writer) error {
 				continue
 			}
 			abs, _ := filepath.Abs(f)
-			g := graded{filepath.Join(filepath.Base(filepath.Dir(abs)), filepath.Base(f)), rows}
+			g := graded{filepath.Base(filepath.Dir(abs)) + "/" + filepath.Base(f), rows}
 			if firstToken {
 				first = append(first, g)
 			} else {
