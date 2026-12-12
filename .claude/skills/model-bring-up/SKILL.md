@@ -109,11 +109,28 @@ would have found this, because the defect isn't in goinfer's code — the tight 
 actually run against real, independently-produced numbers before it can catch something it
 doesn't control.
 
+**A TINY FIXTURE SETS EVERY CONFIG VALUE THE RELEASED CONFIGS SET AWAY FROM THE DEFAULT** (maintainer decision,
+2026-12-11: a tiny check can only see a path its fixture's config switches on). Before building a family's fixture, read
+the released checkpoints' `config.json` files, every size and variant, since they can differ. List each key whose value is
+not the reference implementation's default, and give the fixture a non-default value for each: the released value where
+that is cheap, otherwise any value that makes the path do work. A key the fixture leaves out is a path that goinfer,
+refforward and the anchor script all skip together, so the three agree with each other and are all wrong on released
+weights. The incident: Hunyuan-V1 Dense shipped in v0.27.0 passing its tiny check and missing a released checkpoint (the
+release notes, "Known gaps"). The released Hunyuan-0.5B-Instruct config sets `rope_scaling` to
+`{"type": "dynamic", "alpha": 1000.0, ...}`, which `transformers` uses to rescale the rotary base. The tiny fixture's config carried only `rope_theta` and
+`rope_type: default`, so the scaling was a no-op there, goinfer never implemented it, and refforward, anchored on the same
+fixture, did not either. The MoE sibling's fixture and its released config (Hunyuan-A13B-Instruct) had the same
+difference. **The check for a new
+fixture: diff its `config.json` against a released one and account for every key that differs or is missing.** Sizes
+shrink; switches and scalings do not. A released-weight check is still what proves a family; this rule is so the tiny
+check, which runs on every push, can see the same paths.
+
 **A NEW FAMILY'S GOLDEN COMES FROM REFFORWARD, AND PYTHON RUNS ONCE, TO ANCHOR IT.**
 [refforward](https://github.com/townsendmerino/refforward) is a pure-Go float64 reference forward that shares no code
 with goinfer. The order of work for a new family:
 
-1. **Anchor golden.** Build the tiny fixture and compute its Hugging Face golden (float32 or float64, eager attention, no
+1. **Anchor golden.** Build the tiny fixture (its config sets every value the released configs set away from the
+   default: the rule above) and compute its Hugging Face golden (float32 or float64, eager attention, no
    KV cache). Commit the script that did both; this is the only Python the family needs.
 2. **refforward.** Implement the architecture there, with an anchor test that reproduces that golden (argmax, continuation
    ids and last-token logits within tolerance). Record the fixture, the script and the commit that holds it in
