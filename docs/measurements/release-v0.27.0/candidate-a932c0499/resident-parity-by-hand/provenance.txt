@@ -1,0 +1,30 @@
+== 2026-12-11 16:46:11 PST load 1.78 7.10 7.76 memavail 58.3 GB resident parity by hand start
+git rev-parse HEAD: a932c049993e55ef908936b45602848d033e0a3e
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; compute apps: /usr/bin/kwin_wayland, 22 MiB;
+card holders before: 2109, /usr/bin/kwin_wayland, 22 MiB;
+timing lock: free to this run (inherited from pid 4167299, `bash /home/francis/goinfer-bench/rel-v0.27.0-a932c0499/launchers/run-resident-parity.sh`, started 2026-12-11T16:46:11-08:00, 0 min ago, label 'release record: TestQwen35ResidentParityCUDA by hand at a932c0499 (tier 1 GPU check)')
+### run 1: GOINFER_DNET_PARITY_CUDA=1 CGO_ENABLED=0 go test -count=1 -timeout 9m -tags 'cuda goinfer_testhooks' -v -run '^TestQwen35ResidentParityCUDA$' ./backend/cuda/
+### run 2: GOINFER_DNET_CKPT_CUDA=/home/francis/goinfer-bench/rel-v0.27.0-a932c0499/wt/testdata/lfm2-tiny, -run '^TestQwen35ResidentParityCUDA$/^env$' (the same command otherwise)
+== 2026-12-11 16:46:22 PST load 1.73 6.92 7.69 memavail 58.2 GB resident parity by hand end rc1=0 rc2=0
+git rev-parse HEAD: a932c049993e55ef908936b45602848d033e0a3e
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; compute apps: /usr/bin/kwin_wayland, 22 MiB;
+card holders after: 2109, /usr/bin/kwin_wayland, 22 MiB;
+
+Held by hand, outside the gate: the exclusive timing lock (label "release record: TestQwen35ResidentParityCUDA by hand at a932c0499 (tier 1 GPU check)"), taken 16:46:11 PST after the x86 comparison window had released it. Start and end of the whole by-hand run: 16:46:11 to 16:46:22 PST (run 1 took 8.5 s and run 2 1.4 s of test time, after a cached build).
+The card was held by the desktop compositor only (22 MiB CUDA context); no other compute process was on it before or after.
+Environment: PATH with go1.27.5, GOTOOLCHAIN=go1.27.5, CGO_ENABLED=0 (the gate's cuda-parity cell sets CGO_ENABLED=0), GOINFER_DNET_PARITY_CUDA=1; run 2 also GOINFER_DNET_CKPT_CUDA=<worktree>/testdata/lfm2-tiny. Tags: cuda goinfer_testhooks. Worktree: a932c049993e55ef908936b45602848d033e0a3e, clean. RTX 2070 SUPER 8 GB, driver 620.70.06.
+
+== 2026-12-11 16:48:43 PST load 0.23 4.34 6.61 memavail 58.3 GB Aion env run start
+git rev-parse HEAD: a932c049993e55ef908936b45602848d033e0a3e
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; compute apps: /usr/bin/kwin_wayland, 22 MiB;
+card holders before: 2109, /usr/bin/kwin_wayland, 22 MiB;
+fixture: decoder/testdata/aion-instruct-tiny, tracked in git (git ls-files lists config.json and model.safetensors), git check-ignore matches nothing
+### run 3: GOINFER_DNET_PARITY_CUDA=1 CGO_ENABLED=0 GOINFER_DNET_CKPT_CUDA=/home/francis/goinfer-bench/rel-v0.27.0-a932c0499/wt/decoder/testdata/aion-instruct-tiny go test -count=1 -timeout 9m -tags 'cuda goinfer_testhooks' -v -run '^TestQwen35ResidentParityCUDA$/^env$' ./backend/cuda/
+== 2026-12-11 16:48:45 PST load 0.23 4.34 6.61 memavail 58.3 GB Aion env run end rc=0
+git rev-parse HEAD: a932c049993e55ef908936b45602848d033e0a3e
+git status --short: (clean)
+go version go1.27.5 linux/amd64; driver 620.70.06; compute apps: /usr/bin/kwin_wayland, 22 MiB;
+card holders after: 2109, /usr/bin/kwin_wayland, 22 MiB;

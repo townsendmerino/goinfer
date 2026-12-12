@@ -1,0 +1,25 @@
+start 2026-12-11 16:48:42 PST
+a932c049993e55ef908936b45602848d033e0a3e
+check-ignore: not ignored (rc=1); tracked: decoder/testdata/aion-instruct-tiny/{config.json,model.safetensors}
+go version go1.27.5 darwin/arm64
+=== RUN   TestQwen35ResidentParityMetal
+=== RUN   TestQwen35ResidentParityMetal/env
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+metal: batched step: qkv as per-row GEMVs at B <= 0 (GEMV 0.013 ms, fragment 0.016 ms), gate|up at B <= 0 (0.015, 0.015); 0 = always the fragment
+metal: recurrent checkpoint: 0.0 MiB (6 buffers)
+    qwen35_resident_parity_test.go:58: resident decode path: metal-resident (int4)
+    qwen35_resident_parity_test.go:58:   tok    1: cosine=0.999898 maxAbs=0.01405 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok    2: cosine=0.999915 maxAbs=0.0163 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok    4: cosine=0.999847 maxAbs=0.01705 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok    8: cosine=0.999839 maxAbs=0.02113 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok   16: cosine=0.999728 maxAbs=0.02797 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok   64: cosine=0.999829 maxAbs=0.02552 argmax_match=true
+    qwen35_resident_parity_test.go:58:   tok  128: cosine=0.999836 maxAbs=0.01978 argmax_match=true
+    qwen35_resident_parity_test.go:58:   worst cosine over 128 tokens: 0.999557 (tok1 0.999898, drift 0.0003); argmax agree 126/128
+    qwen35_resident_parity_test.go:58:   replay of the first 16 tokens after Reset: worst self-cosine 1.000000000
+--- PASS: TestQwen35ResidentParityMetal (0.77s)
+    --- PASS: TestQwen35ResidentParityMetal/env (0.77s)
+PASS
+ledger: 5 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/metal	1.258s
+end 16:48:50

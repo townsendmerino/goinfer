@@ -1,0 +1,23 @@
+=== RUN   TestQwen35ResidentParityCUDA
+=== RUN   TestQwen35ResidentParityCUDA/env
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+[resident] BuildResident declined (ok=false err=resident path declined: cuda: layer 0: MoE experts are "int8"/"int8" — the resident MoE GEMVs are int4-only (load with Quant: "int4")) — continuing on the CPU/staged path
+cuda: prefill width 2048 rows (69 MiB of scratch; 7049 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    qwen35_resident_parity_test.go:100: resident decode path: cuda-resident (int8int8)
+    qwen35_resident_parity_test.go:148:   tok    1: cosine=1.000000 maxAbs=2.801e-06 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok    2: cosine=1.000000 maxAbs=2.98e-06 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok    4: cosine=1.000000 maxAbs=2.623e-06 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok    8: cosine=0.999987 maxAbs=0.00218 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok   16: cosine=0.999973 maxAbs=0.003271 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok   64: cosine=0.999994 maxAbs=0.001818 argmax_match=true
+    qwen35_resident_parity_test.go:148:   tok  128: cosine=0.999967 maxAbs=0.0047 argmax_match=true
+    qwen35_resident_parity_test.go:151:   worst cosine over 128 tokens: 0.999952 (tok1 1.000000, drift 0.0000); argmax agree 128/128
+    qwen35_resident_parity_test.go:191:   replay of the first 16 tokens after Reset: worst self-cosine 1.000000000
+--- PASS: TestQwen35ResidentParityCUDA (1.33s)
+    --- PASS: TestQwen35ResidentParityCUDA/env (1.30s)
+PASS
+ledger: 4 device(s) released in this run
+ok  	github.com/townsendmerino/goinfer/backend/cuda	1.381s

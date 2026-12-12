@@ -1,0 +1,28 @@
+TestQwen35ResidentParityMetal subtests in the Metal device suite at a932c0499 (go-test.jsonl, 10:41-11:01 PST 2026-12-11)
+pass: 23  skip: 1  fail: 0
+pass qwen3_5-tiny
+pass qwen3_5_moe-tiny
+pass olmicro-tiny
+skip lfm2-tiny
+pass lfm3-tiny
+pass spark2-5-tiny
+pass glm4-tiny
+pass exaone4-tiny
+pass olmo2-tiny
+pass starcoder2-tiny
+pass granitemoe-tiny
+pass gpt-bigcode-tiny
+pass qwen1-tiny
+pass arcee-tiny
+pass seed-oss-tiny
+pass ernie4-5-tiny
+pass helium-tiny
+pass stablelm-tiny
+pass olmo-tiny
+pass hunyuan-dense-tiny
+pass olmoe-tiny
+pass dots1-tiny
+pass glm1-tiny
+pass hunyuan-moe-tiny
+
+skip line: qwen35_resident_parity_test.go:58: no qwen3_5 fixture at ../../decoder/testdata/lfm2-tiny (committed tiny fixtures are in decoder/testdata; refforward's docs/anchors.md names their pin script): stat ../../decoder/testdata/lfm2-tiny/model.safetensors: no such file or directory
