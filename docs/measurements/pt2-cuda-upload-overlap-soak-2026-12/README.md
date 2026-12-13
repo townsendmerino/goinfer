@@ -735,3 +735,21 @@ Cells ran 6.17 to 6.23 s, against 6.13 to 6.16 s at 3,600 MT/s: about 1% slower,
 Next, and the maintainer's to choose: a second clean count at 2,133 MT/s on another boot firms this up; stepping the
 memory back up (2,933, then 3,200) with the same loop would show where it breaks. Until one of those, a CUDA result on
 this box at 3,600 MT/s that hinges on bit identity is open to the same fault.
+
+## Two repeats at 2,133 MT/s, 2026-12-12 21:36 PST, before their first cell
+
+- **What and why:** two more runs of the registered memory-speed loop (`run-soak.sh J`, unchanged: 960 cells each,
+  stop at the first wrong prefill, a differing cell or a wrong reference), at the maintainer's word, back to back
+  under one exclusive hold of the timing lock. The second does not start after a wrong prefill in the first.
+- **Settings:** as the first clean run: the profile off, 2,133 MT/s (udev, read again at 21:34 PST), the fabric clock
+  on Auto, and **the same boot** (19:39:58 PST).
+- **What they cannot answer:** three clean loops on one boot share one placement of the process's pages in physical
+  memory only in part (each process gets its own pages, but from the same boot's free lists). They do not answer
+  whether the first clean run owed something to where the pages landed after the reboot. A run on another boot stays
+  the open recommendation for that.
+- **Outcomes, with the combined count.** At the 3,600 MT/s rate (9 in 3,036, about 1 in 337), 2,880 cells and 48
+  reference prefills all clean happen about 0.02% of the time (1 in 6,000; one of the two repeats clean, with the first
+  run, 1,952 prefills, about 0.3%). **All three clean:** strong evidence that the memory speed is the cause on this
+  boot; the step back up (2,933, then 3,200) is what would show where it breaks. **A wrong prefill in either
+  repeat:** 2,133 MT/s is not enough; the sticks or the board are next (two sticks at a time), and the first clean run
+  was luck at about the 1-in-18 level it was quoted at.
