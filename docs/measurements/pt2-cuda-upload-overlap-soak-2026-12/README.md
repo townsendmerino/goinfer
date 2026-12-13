@@ -783,3 +783,22 @@ What it does not show:
 - **Where it breaks.** Nothing between 2,133 and 3,600 MT/s was run; 2,933 and 3,200 are the steps that would show it.
 - **Which part.** Memory speed is a property of the sticks, the CPU's memory controller and the board together; this
   does not separate them.
+
+## The maintainer's decision, 2026-12-13 04:44 PST: the box stays at 2,133 MT/s
+
+Asked how to run the box after the three clean runs (keep 2,133 MT/s and test another boot then 2,933 MT/s; step up
+now; or stay at 2,133 MT/s and stop testing), the maintainer chose the last. The memory profile stays off, the memory at
+2,133 MT/s with the fabric clock on Auto, and no further memory-speed loop is planned. The open points listed in the
+result above (another boot, the speed where it breaks, which part) stay open and are not being pursued.
+
+What follows from it:
+
+- **Timings on this box from before 2026-12-12 19:40 PST were taken at 3,600 MT/s.** A timing comparison across that
+  boundary is not like for like, the same as a driver change: a peer or goinfer timing row needs re-measuring at
+  2,133 MT/s before it is compared with a new one. Prefill cells in this record ran about 1% slower; CPU-bound work
+  will lose more.
+- **Bit-identity results at 3,600 MT/s are open to this fault.** A wrong cell measured on this box between the CPU
+  change (2026-11-30) and the profile change is not by itself evidence of a goinfer defect.
+- **PT2's own question** (does the v0.27.0 upload overlap give wrong prefills?) is answered by the third control and its
+  successors: the wrong prefills came with the overlap off and were traced to the host side. The v0.26.0 control stays
+  not run.
