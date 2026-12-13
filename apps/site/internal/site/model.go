@@ -123,6 +123,14 @@ type Speed struct {
 	Date      string
 }
 
+// TTFT is one measured time to first token on one machine (a TTFTClaim, read for display).
+type TTFT struct {
+	Prompt              int
+	Value, Peer         float64 // ms
+	Verdict, Ratio, Why string
+	Date                string
+}
+
 // Checkpoint is one model file a page can offer.
 type Checkpoint struct {
 	ID, Label, Repo, File, Quant, SHA256 string
@@ -132,7 +140,8 @@ type Checkpoint struct {
 	Pull                                 string
 	Fit                                  map[string]Fit // by machine key
 	Speed                                map[string]*Speed
-	Decision                             *DecisionClaim // measured decision figures; nil = unmeasured
+	TTFT                                 map[string][]*TTFT // by machine key, shortest prompt first
+	Decision                             *DecisionClaim     // measured decision figures; nil = unmeasured
 	Family                               *Family
 }
 
@@ -255,6 +264,7 @@ func Derive(in *Inputs) (*Model, error) {
 		slices.SortStableFunc(f.Checkpoints, func(a, b *Checkpoint) int { return cmp.Compare(a.Bytes, b.Bytes) })
 		for _, c := range f.Checkpoints {
 			c.Speed = map[string]*Speed{}
+			c.TTFT = map[string][]*TTFT{}
 			ck[c.ID] = c
 			m.Vetted = append(m.Vetted, c)
 		}
@@ -265,6 +275,19 @@ func Derive(in *Inputs) (*Model, error) {
 			return nil, fmt.Errorf("claim %q is about checkpoint %q, which no page carries", cl.ID, cl.Checkpoint)
 		}
 		c.Speed[cl.Machine] = &Speed{Tok: cl.Value, Peer: cl.Peer, Verdict: cl.Verdict, Ratio: cl.Ratio, Why: cl.Why, Date: cl.Date}
+	}
+	for _, t := range in.Claims.TTFT {
+		c, ok := ck[t.Checkpoint]
+		if !ok {
+			return nil, fmt.Errorf("ttft claim %q is about checkpoint %q, which no page carries", t.ID, t.Checkpoint)
+		}
+		c.TTFT[t.Machine] = append(c.TTFT[t.Machine], &TTFT{Prompt: t.Prompt, Value: t.Value, Peer: t.Peer,
+			Verdict: t.Verdict, Ratio: t.Ratio, Why: t.Why, Date: t.Date})
+	}
+	for _, c := range ck {
+		for _, rows := range c.TTFT {
+			slices.SortStableFunc(rows, func(a, b *TTFT) int { return cmp.Compare(a.Prompt, b.Prompt) })
+		}
 	}
 	for i := range in.Claims.Decisions {
 		d := &in.Claims.Decisions[i]

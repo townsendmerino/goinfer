@@ -56,6 +56,13 @@ that contains one. `NN-slug.css` and `NN-slug.js` beside a writeup are loaded on
 Add it to `claims.json` from a record, never from memory: `runs` / `peer_runs` exactly as printed, `value` / `peer` the
 medians, `ratio_raw` the record's own ratio, `date`, and `source` (file and heading). Run the build.
 
+A decode rate goes in `claims`; a time to first token goes in `ttft`, one entry per prompt length, in milliseconds, with
+every request in `runs` / `peer_runs` and the prompt length in `prompt`. Its `verdict` is `unclear` when the record's grade
+is AMBIGUOUS, and its `ratio` then still carries the raw ratio rounded.
+
+Nothing re-measures on a release: the site rebuilds from each tag with the figures here, so a figure changes only when a
+new record is added to this file.
+
 ## Not built yet
 
 The remaining writeups (the twenty are listed in the archived plan, `docs/completed/task-site-2026-09.md` section 4a; the rest are drafts for review). Deploy happens

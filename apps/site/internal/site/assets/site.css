@@ -106,6 +106,7 @@ h2.s{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,3.2vw,32p
 .vs.behind{background:var(--warn-soft);color:var(--warn)}
 .vs.na{color:var(--muted);padding-inline:0}
 .vs.level{background:var(--sunk);color:var(--ink-2)}
+.vs.unclear{border:1px dashed var(--line);color:var(--ink-2)}
 
 /* filters */
 .filters{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -173,6 +174,7 @@ h2.s{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,3.2vw,32p
 .bars .bv{font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
 .why{font-size:12px;color:var(--muted);margin-top:5px}
 .nm2{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:4px}
+.plen{font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-top:8px}
 .gaps{margin:0;padding:0;list-style:none;display:grid;gap:7px}
 .gaps li{font-size:13.5px;color:var(--ink-2);border-left:2px solid var(--warn);padding-left:10px}
 details.arch{border-top:1px solid var(--line);padding:14px 20px}

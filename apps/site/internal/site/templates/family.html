@@ -77,6 +77,24 @@
           </div>
           <p class="prose" style="margin-top:12px;font-size:12.5px">{{$m.Method}} Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
         </div>
+        <div class="blk"><h3>Measured speed · time to first token, milliseconds (shorter is faster)</h3>
+          <div class="speeds">
+            {{range machines}}{{$rows := ttftOf $c .Key}}
+            <div>
+              <div class="mach"><span><span class="yp mv" data-m="{{.Key}}">your pick · </span>{{.Name}}</span><small>{{.Path}}</small></div>
+              {{range $rows}}
+              <div class="plen">{{.Prompt}}-token prompt · {{.Date}}</div>
+              <div class="bars">
+                <span class="bl2 gi">goinfer</span><div class="track"><div class="f gi" style="width:{{msBar .Value .}}%"></div></div><span class="bv">{{ms .Value}}</span>
+                <span class="bl2 ol">Ollama</span><div class="track"><div class="f ol" style="width:{{msBar .Peer .}}%"></div></div><span class="bv">{{ms .Peer}}</span>
+              </div>
+              <div class="why"><span class="vs {{.Verdict}}">{{ttftVs .}}</span>{{if .Why}} {{.Why}}{{end}}</div>
+              {{else}}<div class="nm2">not measured</div>{{end}}
+            </div>
+            {{end}}
+          </div>
+          <p class="prose" style="margin-top:12px;font-size:12.5px">From sending the request to the first streamed token, request overhead included: six requests per engine, each with a fresh prompt so neither engine's prompt cache helps, run interleaved in one session. Graded on every pair; when either engine's own runs spread more than 5%, the cell is not graded. Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
+        </div>
       </div>
     </div>
   </section>
