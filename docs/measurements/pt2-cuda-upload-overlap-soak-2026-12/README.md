@@ -708,3 +708,30 @@ decision (see "The v0.26.0 control").
   and stepping back up (2,933, then 3,200) is what would show where it breaks. **A wrong prefill** (a differing cell
   or a wrong reference): the profile off is not enough, and the sticks or the board are next (two sticks at a time).
   Either way it is one run, on a box under suspicion.
+
+## Memory-speed test result at 2,133 MT/s, 2026-12-12: 960 of 960 cells identical
+
+Run 19:47 to 21:31 PST under the exclusive timing lock, the memory profile off (udev: 2133 configured on all four
+sticks), the fabric clock on Auto. Every process printed `passRows=1024 cacheSlots=56 off="dma"` and gave the reference
+logits `19a448a385cf36a5`; 353 MiB of the card in use at each start; load 1.4 to 3.0; 60 GB available; no swap. Log
+`control-2026-12-12/control-j2133.log`.
+
+| processes | graded cells | differing cells | wrong reference prefills |
+|---|---|---|---|
+| 8 | 960 | 0 | 0 of 16 |
+
+**Reading: the clean outcome.** 976 waited prefills with none wrong, where the rate at 3,600 MT/s (9 in 3,036, about
+1 in 337) gives a clean run of this length about 6% of the time. It supports the memory speed as the cause of the
+wrong prefills. It does not prove it:
+
+- It is one run, on a box under suspicion, after a reboot that also gave the process fresh physical pages.
+- Under the per-process reading (events came in about one process in five), 8 clean processes happen about one time
+  in six.
+- Two settings changed together: the memory speed, and the fabric clock, which went from 1,800 MHz set by hand back to
+  Auto (its value at 2,133 MT/s is not readable here).
+
+Cells ran 6.17 to 6.23 s, against 6.13 to 6.16 s at 3,600 MT/s: about 1% slower, from host-side work in the cell.
+
+Next, and the maintainer's to choose: a second clean count at 2,133 MT/s on another boot firms this up; stepping the
+memory back up (2,933, then 3,200) with the same loop would show where it breaks. Until one of those, a CUDA result on
+this box at 3,600 MT/s that hinges on bit identity is open to the same fault.

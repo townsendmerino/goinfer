@@ -1,0 +1,19 @@
+2026-12-12 19:47:22 PST [pt2 J] start; binary cuda-test-pt2 e4526bff6dd3616a885745640e575a39847050e2f41c70aaf4dfaa01f8d07ba4; up to 8 blocks of 120 waited cells with per-run hashes -decomp.slots 56; load 1.40 0.97 0.43; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 19:47:22 PST [pt2 J] block 1: 120 waited cells of a cold 2048-token prefill; load 1.40 0.97 0.43; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 20:00:21 PST [pt2 J] block 1 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.166 6.196 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 20:00:21 PST [pt2 J] block 2: 120 waited cells of a cold 2048-token prefill; load 2.22 2.37 1.59; avail 60.4 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 20:13:23 PST [pt2 J] block 2 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.200 6.227 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 20:13:23 PST [pt2 J] block 3: 120 waited cells of a cold 2048-token prefill; load 2.84 2.68 2.22; avail 60.4 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 20:26:24 PST [pt2 J] block 3 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.190 6.214 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 20:26:24 PST [pt2 J] block 4: 120 waited cells of a cold 2048-token prefill; load 2.89 2.67 2.50; avail 60.4 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 20:39:23 PST [pt2 J] block 4 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.174 6.198 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 20:39:23 PST [pt2 J] block 5: 120 waited cells of a cold 2048-token prefill; load 2.58 2.61 2.54; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 20:52:22 PST [pt2 J] block 5 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.178 6.202 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 20:52:22 PST [pt2 J] block 6: 120 waited cells of a cold 2048-token prefill; load 2.59 2.69 2.65; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 21:05:22 PST [pt2 J] block 6 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.186 6.207 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 21:05:23 PST [pt2 J] block 7: 120 waited cells of a cold 2048-token prefill; load 2.71 2.69 2.70; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 21:18:22 PST [pt2 J] block 7 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.177 6.205 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 21:18:22 PST [pt2 J] block 8: 120 waited cells of a cold 2048-token prefill; load 2.27 2.62 2.63; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 21:31:22 PST [pt2 J] block 8 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.177 6.203 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 21:31:22 PST [pt2 J] RESULT control E (tag plus the patch, overlap off, a drain and a residual hash after every run): 960 waited cells ran, 0 differ, 0 wrong reference prefills, 0 slot mismatches, 0 blocks broken; logs in /home/francis/goinfer-bench/pt2-soak/out/jobJ-20261212-194722
+2026-12-12 21:31:22 PST [pt2 J] control E clean: 960 waited cells identical
