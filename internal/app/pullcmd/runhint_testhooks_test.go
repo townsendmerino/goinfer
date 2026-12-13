@@ -14,8 +14,8 @@ import (
 )
 
 // A pulled .gguf whose default load would be refused on this machine before it writes its sidecar (here the .giw guard,
-// with 512 MiB available) gets the refusal and the fit command in place of a run command that would fail; with room it
-// gets the run command.
+// under its margin) gets the refusal and the fit command in place of a run command that would fail; with room it gets the
+// run command.
 func TestRun_pullPointsAtFitWhenTheDefaultLoadIsRefused(t *testing.T) {
 	if !prequant.DefaultToSidecar(false) {
 		t.Skip("the sidecar default, which the check before the write belongs to, is darwin and linux only")
