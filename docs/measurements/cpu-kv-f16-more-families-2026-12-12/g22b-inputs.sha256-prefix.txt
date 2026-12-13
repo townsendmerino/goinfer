@@ -1,0 +1,11 @@
+2d448a9aab89  gemma-2-2b-it-Q8_0.gguf
+12d3ae15c27c  G22B-K3900-p0.bin
+f75d4b14fc50  G22B-K3900-p1.bin
+506d4b4964cb  G22B-K3900-p2.bin
+4bb0ce7b30de  G22B-K3900-p3.bin
+55ad1c64bf70  G22B-K3900-p4.bin
+eae40f2a49ae  G22B-K3900-p5.bin
+6a60ed648d3a  G22B-K3900-p6.bin
+71f762208d1d  G22B-K3900-p7.bin
+b3ba66552598  G22B-K3900-p8.bin
+31bb47fc2405  G22B-K3900-p9.bin
