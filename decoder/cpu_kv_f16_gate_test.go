@@ -38,6 +38,10 @@ func TestCPUKVF16GateVsReference(t *testing.T) {
 	models := map[string]struct{ path, quant string }{
 		"P3M": {"$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf", "q4k"},
 		"Q05": {"$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", "int4"},
+		// The same checkpoints TestPrefillGateReference's rows of these names read, at the default quant.
+		"G22B": {"$HOME/models/gemma-2-2b-it-Q8_0.gguf", "int4"},
+		"G34B": {"$HOME/models/gemma-3-4b-it", "int4"},
+		"CR7B": {"$HOME/models/command-r7b", "int4"},
 	}
 	for cell := range strings.SplitSeq(cells, ",") {
 		parts := strings.Split(strings.TrimSpace(cell), ":")
@@ -57,7 +61,7 @@ func TestCPUKVF16GateVsReference(t *testing.T) {
 					t.Fatalf("%s K=%d: reference p%d missing: build it with TestPrefillGateReference first", name, K, pi)
 				}
 			}
-			tk, err := tokenizer.LoadGGUF(path)
+			tk, err := loadRefTokenizer(path)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,0 +1,12 @@
+eb5fd5e97ddd  gemma-3-4b-it/model-00001-of-00002.safetensors
+fdde0e5aa5ce  gemma-3-4b-it/model-00002-of-00002.safetensors
+c7a3d4671a3b  G34B-K3900-p0.bin
+81ec01396301  G34B-K3900-p1.bin
+6805ed284b45  G34B-K3900-p2.bin
+25a964a35db8  G34B-K3900-p3.bin
+c21c5abda2a4  G34B-K3900-p4.bin
+6b9d2ad45f84  G34B-K3900-p5.bin
+51dc04645d38  G34B-K3900-p6.bin
+ddb51097efd9  G34B-K3900-p7.bin
+a0476666b2a2  G34B-K3900-p8.bin
+479291b3f21f  G34B-K3900-p9.bin

@@ -1,0 +1,42 @@
+== start 2026-12-12 17:42:41 PST G34B load 4.69 7.30 7.84 MemAvailable 10938 MB swap-free 0 MB binary-commit 5f4a73aac
+=== RUN   TestCPUKVF16GateVsReference
+=== RUN   TestCPUKVF16GateVsReference/G34B-K3900
+[heartbeat] 17:47:41 load 7.61 avail 4932 MB
+[heartbeat] 17:52:41 load 7.02 avail 4485 MB
+[cpu-kv-gate] G34B K=3900: A/A bit-identical over 64 rows; KV bytes at depth 3963: f32 162324480, f16 81162240
+[cpu-kv-gate] G34B K=3900 prompt  1/10 f32(agree=93.8% HF=1 KL=0.05487) f16(agree=89.1% HF=4 KL=0.31638) diff(agree=-4.69pt KL=+0.26151) differ=true elapsed=14m38s
+[heartbeat] 17:57:41 load 8.02 avail 5379 MB
+[heartbeat] 18:02:41 load 7.53 avail 4752 MB
+[cpu-kv-gate] G34B K=3900 prompt  2/10 f32(agree=75.0% HF=6 KL=0.42674) f16(agree=71.9% HF=7 KL=0.48253) diff(agree=-3.12pt KL=+0.05579) differ=true elapsed=24m32s
+[heartbeat] 18:07:41 load 8.25 avail 5423 MB
+[heartbeat] 18:12:41 load 8.34 avail 4772 MB
+[cpu-kv-gate] G34B K=3900 prompt  3/10 f32(agree=82.8% HF=2 KL=0.18834) f16(agree=81.2% HF=4 KL=0.19779) diff(agree=-1.56pt KL=+0.00945) differ=true elapsed=34m34s
+[heartbeat] 18:17:41 load 7.91 avail 5374 MB
+[heartbeat] 18:22:41 load 7.80 avail 4812 MB
+[heartbeat] 18:27:41 load 7.41 avail 5159 MB
+[cpu-kv-gate] G34B K=3900 prompt  4/10 f32(agree=76.6% HF=10 KL=0.30870) f16(agree=78.1% HF=8 KL=0.25798) diff(agree=+1.56pt KL=-0.05072) differ=true elapsed=44m53s
+[heartbeat] 18:32:41 load 7.89 avail 5414 MB
+[heartbeat] 18:37:42 load 8.22 avail 5192 MB
+[cpu-kv-gate] G34B K=3900 prompt  5/10 f32(agree=78.1% HF=5 KL=0.21634) f16(agree=78.1% HF=4 KL=0.20386) diff(agree=+0.00pt KL=-0.01248) differ=true elapsed=55m2s
+[heartbeat] 18:42:42 load 8.70 avail 5074 MB
+[heartbeat] 18:47:42 load 8.66 avail 5194 MB
+[cpu-kv-gate] G34B K=3900 prompt  6/10 f32(agree=78.1% HF=3 KL=0.20214) f16(agree=78.1% HF=3 KL=0.20635) diff(agree=+0.00pt KL=+0.00421) differ=true elapsed=1h5m5s
+[heartbeat] 18:52:42 load 8.86 avail 5065 MB
+[heartbeat] 18:57:42 load 8.43 avail 4584 MB
+[cpu-kv-gate] G34B K=3900 prompt  7/10 f32(agree=85.9% HF=4 KL=0.16294) f16(agree=84.4% HF=3 KL=0.15385) diff(agree=-1.56pt KL=-0.00909) differ=true elapsed=1h15m16s
+[heartbeat] 19:02:42 load 8.77 avail 5088 MB
+[heartbeat] 19:07:42 load 8.32 avail 4583 MB
+[cpu-kv-gate] G34B K=3900 prompt  8/10 f32(agree=71.9% HF=3 KL=0.20659) f16(agree=73.4% HF=4 KL=0.21228) diff(agree=+1.56pt KL=+0.00570) differ=true elapsed=1h25m29s
+[heartbeat] 19:12:43 load 8.61 avail 5084 MB
+[heartbeat] 19:17:43 load 7.79 avail 4603 MB
+[cpu-kv-gate] G34B K=3900 prompt  9/10 f32(agree=85.9% HF=0 KL=0.10004) f16(agree=87.5% HF=0 KL=0.09456) diff(agree=+1.56pt KL=-0.00548) differ=true elapsed=1h35m40s
+[heartbeat] 19:22:43 load 8.04 avail 5116 MB
+[heartbeat] 19:27:43 load 8.18 avail 4612 MB
+[cpu-kv-gate] G34B K=3900 prompt 10/10 f32(agree=90.6% HF=4 KL=0.11918) f16(agree=92.2% HF=3 KL=0.10817) diff(agree=+1.56pt KL=-0.01101) differ=true elapsed=1h45m48s
+=== CPU KV F16 GATE G34B K=3900 (set b, n=10): f32(meanAgree=81.88% HF=38 meanKL=0.198587) f16(meanAgree=81.41% HF=40 meanKL=0.223375) pairedWins=6/10 critA=true [strict false] critB=true critC=false KLratio=1.1248 — DOES NOT PASS ===
+    cpu_kv_f16_gate_test.go:78: G34B K=3900: DOES NOT PASS — auto stays f32 for this family, which is a RESULT
+--- FAIL: TestCPUKVF16GateVsReference (6364.40s)
+    --- FAIL: TestCPUKVF16GateVsReference/G34B-K3900 (6364.40s)
+FAIL
+watch: exit 1 peak tree VmRSS 10698 MB, peak VmSwap 0 kB, min MemAvailable 2759 MB 
+== end 2026-12-12 19:28:46 PST G34B rc=1

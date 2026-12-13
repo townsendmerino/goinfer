@@ -1,0 +1,35 @@
+== start 2026-12-12 16:29:23 PST G22B load 1.07 1.61 0.83 MemAvailable 10831 MB swap-free 0 MB binary-commit 5f4a73aac
+=== RUN   TestCPUKVF16GateVsReference
+=== RUN   TestCPUKVF16GateVsReference/G22B-K3900
+decoder: fit is tight — gemma-2-2b-it-Q8_0.gguf needs ~1.37 GiB resident at quant int4 + 1.62 GiB KV + 2.59 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.01 GiB heap beside it = 5.60 GiB; this machine currently has 10.53 GiB of memory available (budget 7.37 GiB = 70% of that) (76% of budget). Re-run goinfer-serve with -stream-weights: it caches the model as a sidecar .giw once, then pages weights out of it on demand instead of holding them all resident.
+[heartbeat] 16:34:23 load 8.08 avail 5463 MB
+[cpu-kv-gate] G22B K=3900: A/A bit-identical over 64 rows; KV bytes at depth 3963: f32 422043648, f16 211021824
+[cpu-kv-gate] G22B K=3900 prompt  1/10 f32(agree=89.1% HF=2 KL=0.08531) f16(agree=87.5% HF=2 KL=0.09029) diff(agree=-1.56pt KL=+0.00497) differ=true elapsed=7m58s
+[heartbeat] 16:39:23 load 8.73 avail 6316 MB
+[cpu-kv-gate] G22B K=3900 prompt  2/10 f32(agree=93.8% HF=1 KL=0.09085) f16(agree=87.5% HF=1 KL=0.09075) diff(agree=-6.25pt KL=-0.00010) differ=true elapsed=13m47s
+[heartbeat] 16:44:23 load 8.19 avail 6549 MB
+[cpu-kv-gate] G22B K=3900 prompt  3/10 f32(agree=87.5% HF=0 KL=0.12069) f16(agree=85.9% HF=2 KL=0.12411) diff(agree=-1.56pt KL=+0.00342) differ=true elapsed=19m48s
+[heartbeat] 16:49:23 load 7.81 avail 6969 MB
+[heartbeat] 16:54:24 load 8.19 avail 5882 MB
+[cpu-kv-gate] G22B K=3900 prompt  4/10 f32(agree=90.6% HF=0 KL=0.08809) f16(agree=89.1% HF=1 KL=0.11846) diff(agree=-1.56pt KL=+0.03037) differ=true elapsed=27m5s
+[heartbeat] 16:59:24 load 7.92 avail 6233 MB
+[cpu-kv-gate] G22B K=3900 prompt  5/10 f32(agree=85.9% HF=0 KL=0.10665) f16(agree=84.4% HF=0 KL=0.10672) diff(agree=-1.56pt KL=+0.00007) differ=true elapsed=34m27s
+[heartbeat] 17:04:24 load 7.86 avail 6806 MB
+[heartbeat] 17:09:24 load 8.74 avail 5857 MB
+[cpu-kv-gate] G22B K=3900 prompt  6/10 f32(agree=73.4% HF=2 KL=0.14381) f16(agree=76.6% HF=1 KL=0.13732) diff(agree=+3.12pt KL=-0.00650) differ=true elapsed=41m53s
+[heartbeat] 17:14:24 load 8.69 avail 6224 MB
+[cpu-kv-gate] G22B K=3900 prompt  7/10 f32(agree=90.6% HF=2 KL=0.07784) f16(agree=95.3% HF=2 KL=0.06422) diff(agree=+4.69pt KL=-0.01363) differ=true elapsed=49m31s
+[heartbeat] 17:19:25 load 7.62 avail 6802 MB
+[heartbeat] 17:24:25 load 8.51 avail 5890 MB
+[cpu-kv-gate] G22B K=3900 prompt  8/10 f32(agree=82.8% HF=4 KL=0.16277) f16(agree=84.4% HF=4 KL=0.15853) diff(agree=+1.56pt KL=-0.00424) differ=true elapsed=57m19s
+[heartbeat] 17:29:25 load 8.37 avail 6211 MB
+[heartbeat] 17:34:25 load 8.15 avail 6178 MB
+[cpu-kv-gate] G22B K=3900 prompt  9/10 f32(agree=92.2% HF=1 KL=0.05493) f16(agree=95.3% HF=0 KL=0.05294) diff(agree=+3.12pt KL=-0.00199) differ=true elapsed=1h4m59s
+[heartbeat] 17:39:25 load 8.02 avail 5939 MB
+[cpu-kv-gate] G22B K=3900 prompt 10/10 f32(agree=93.8% HF=1 KL=0.05780) f16(agree=95.3% HF=1 KL=0.06686) diff(agree=+1.56pt KL=+0.00906) differ=true elapsed=1h12m42s
+=== CPU KV F16 GATE G22B K=3900 (set b, n=10): f32(meanAgree=87.97% HF=13 meanKL=0.098875) f16(meanAgree=88.12% HF=14 meanKL=0.101019) pairedWins=5/10 critA=true [strict false] critB=true critC=true KLratio=1.0217 — PASSES ===
+--- PASS: TestCPUKVF16GateVsReference (4367.52s)
+    --- PASS: TestCPUKVF16GateVsReference/G22B-K3900 (4367.52s)
+PASS
+watch: exit 0 peak tree VmRSS 5853 MB, peak VmSwap 0 kB, min MemAvailable 4987 MB 
+== end 2026-12-12 17:42:12 PST G22B rc=0
