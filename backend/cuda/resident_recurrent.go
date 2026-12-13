@@ -34,12 +34,15 @@ func (dp *dnetParams) ruleCfg() LaunchConfig {
 	return cfg
 }
 
+// deltaRuleShared is the shared memory a block gets without an opt-in, in bytes: the driver's default.
+const deltaRuleShared = 48 << 10
+
 // ruleErr says why delta_rule cannot run this geometry, nil when it can: it moves the state four floats at a time, and a
 // block's shared memory has to fit what the driver allows without an opt-in.
 func (dp *dnetParams) ruleErr() error {
-	if sh := dp.ruleCfg().SharedMemBytes; dp.hk%4 != 0 || sh > splitKVFoldShared {
+	if sh := dp.ruleCfg().SharedMemBytes; dp.hk%4 != 0 || sh > deltaRuleShared {
 		return fmt.Errorf("gated DeltaNet key head dim %d: the recurrence needs a multiple of 4 and at most %d bytes of shared memory a block (it asks %d)",
-			dp.hk, splitKVFoldShared, sh)
+			dp.hk, deltaRuleShared, sh)
 	}
 	return nil
 }

@@ -187,3 +187,34 @@ func TestCUDADeltaNetPrefill_matchesPerToken(t *testing.T) {
 		})
 	}
 }
+
+// TestDeltaRuleCfg_launchAndLimits pins delta_rule's launch (no device): the rows a block takes stay in one value head, and its
+// shared memory holds those rows at a stride of hk+1 beside k and q. The figures are the ones kernels.deltaRuleCfg gives the
+// kernel tests. It also holds both sides of each limit ruleErr declines at.
+func TestDeltaRuleCfg_launchAndLimits(t *testing.T) {
+	for _, c := range []struct{ nv, hk, hv, rows, shared int }{
+		{16, 128, 128, 32, 17536}, {32, 128, 128, 32, 17536}, {48, 128, 128, 32, 17536}, {30, 96, 192, 32, 13184},
+		{4, 16, 16, 16, 1216}, {4, 8, 16, 16, 640}, {4, 8, 8, 8, 352},
+	} {
+		dp := dnetParams{nv: c.nv, hk: c.hk, hv: c.hv, valueDim: c.nv * c.hv}
+		cfg := dp.ruleCfg()
+		if int(cfg.BlockX) != c.rows || int(cfg.GridX)*c.rows != dp.valueDim || int(cfg.SharedMemBytes) != c.shared {
+			t.Errorf("%+v: %d blocks of %d rows, %d bytes shared", c, cfg.GridX, cfg.BlockX, cfg.SharedMemBytes)
+		}
+		if c.hv%c.rows != 0 {
+			t.Errorf("%+v: a block crosses a value head", c)
+		}
+		if err := dp.ruleErr(); err != nil {
+			t.Errorf("%+v declined: %v", c, err)
+		}
+	}
+	for _, c := range []struct {
+		hk int
+		ok bool
+	}{{124, true}, {126, false}, {360, true}, {364, false}} {
+		dp := dnetParams{nv: 4, hk: c.hk, hv: 128, valueDim: 4 * 128}
+		if err := dp.ruleErr(); (err == nil) != c.ok {
+			t.Errorf("key head dim %d: %v, want it to run: %v", c.hk, err, c.ok)
+		}
+	}
+}
