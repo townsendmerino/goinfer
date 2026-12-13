@@ -51,7 +51,7 @@ func TestPrefillSplitKV_rowsEqualAttnBatched(t *testing.T) {
 var psFoldCases = map[int][]struct{ R, scRows, vsRows int }{
 	2: {{1, 4, 4}, {7, 8, 4}, {0, 4, 4}},
 	4: {{1, 2, 2}, {7, 4, 2}, {0, 4, 2}},
-	6: {{1, 2, 1}, {7, 4, 1}, {0, 4, 1}},
+	6: {{1, 2, 1}, {7, 2, 1}, {0, 4, 1}},
 	8: {{1, 1, 1}, {7, 2, 1}, {0, 4, 1}},
 }
 
@@ -273,10 +273,10 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 	t.Logf("%d cases bit-identical to attn_batched, and %d folded cases", checked, folded)
 }
 
-// TestPrefillSplitKV_timeAtDepth times each exact attention kernel on one launch group at a deep span (16 query heads over 2
-// KV heads and 24 over 4, head dim 256, f16 keys and values, 64 rows at 13,312 keys), the unfolded kernels and every folded instance of
-// that group width, and checks every instance's context against the unfolded kernels' bits. A measurement, not a gate: it
-// runs only with GOINFER_SPLITKV_TIME=1.
+// TestPrefillSplitKV_timeAtDepth times each exact attention kernel on one launch group at a deep span (64 rows at 13,376 keys,
+// head dim 256, f32 and f16 keys and values) for every head grouping the folded kernels serve: the unfolded kernels and every
+// folded instance of that grouping, each instance's context checked against the unfolded kernels' bits. A measurement, not a
+// gate: it runs only with GOINFER_SPLITKV_TIME=1.
 func TestPrefillSplitKV_timeAtDepth(t *testing.T) {
 	if os.Getenv("GOINFER_SPLITKV_TIME") == "" {
 		t.Skip("set GOINFER_SPLITKV_TIME=1")
@@ -304,13 +304,14 @@ func TestPrefillSplitKV_timeAtDepth(t *testing.T) {
 	for _, g := range []struct {
 		nH, nKV int
 		scRows  []int
-	}{{16, 2, []int{1, 2, 4}}, {24, 4, []int{2, 4}}} {
-		psTimeAtDepth(t, cx, "f32", prefillSplitKVPTX, g.nH, g.nKV, g.scRows, func(r func() float32) float32 { return r() })
-		psTimeAtDepth(t, cx, "f16", prefillSplitKVKV16PTX, g.nH, g.nKV, g.scRows, half)
+		vsRows  int
+	}{{8, 4, []int{4, 8}, 4}, {8, 2, []int{2, 4}, 2}, {24, 4, []int{2, 4}, 1}, {16, 2, []int{1, 2, 4}, 1}} {
+		psTimeAtDepth(t, cx, "f32", prefillSplitKVPTX, g.nH, g.nKV, g.scRows, g.vsRows, func(r func() float32) float32 { return r() })
+		psTimeAtDepth(t, cx, "f16", prefillSplitKVKV16PTX, g.nH, g.nKV, g.scRows, g.vsRows, half)
 	}
 }
 
-func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, ptx []byte, nH, nKV int, scRows []int, kvElem func(func() float32) T) {
+func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, ptx []byte, nH, nKV int, scRows []int, vsRows int, kvElem func(func() float32) T) {
 	bg := context.Background()
 	mod, err := cx.LoadModule(ptx)
 	if err != nil {
@@ -411,8 +412,8 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 	for _, rt := range scRows {
 		tScF := scoresFold(rt)
 		softmax()
-		tVsF := timed(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: R, BlockX: 32, BlockY: 1, BlockZ: 1},
-			gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(R), iv(1), iv(stride), gc.Arg(dCtx))
+		tVsF := timed(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((R + vsRows - 1) / vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
+			gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(R), iv(vsRows), iv(stride), gc.Arg(dCtx))
 		got := read()
 		mism := 0
 		for i := range got {
@@ -423,7 +424,7 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 		fmt.Fprintf(os.Stderr, "[splitkv-time] %d heads over %d, kv=%s folded scRows=%d: scores %v vsum %v (with softmax %v), %d of %d floats differ\n",
 			nH, nKV, kvName, rt, tScF, tVsF, tScF+tSm+tVsF, mism, len(got))
 		if mism > 0 {
-			t.Errorf("folded scRows=%d: %d floats differ from the unfolded kernels", rt, mism)
+			t.Errorf("%d heads over %d, kv=%s folded scRows=%d vsRows=%d: %d floats differ from the unfolded kernels", nH, nKV, kvName, rt, vsRows, mism)
 		}
 	}
 }

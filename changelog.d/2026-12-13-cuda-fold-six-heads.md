@@ -1,4 +1,4 @@
-- **CUDA reads long prompts faster on models with six query heads a KV head.** The exact prompt attention that reads each
+- **CUDA's exact prompt attention is faster on models with six query heads a KV head.** The exact prompt attention that reads each
   KV head once for the query heads sharing it now serves that grouping too, beside two, four and eight. Every output is
   the same float as before. It applies where the other groupings already took these kernels: a causal layer with no
   sliding window, past 12,160 keys on every model, and at every depth on a model the fused attention does not serve (a

@@ -553,8 +553,8 @@ func TestSplitKVFoldShape_namesKernelsThatExist(t *testing.T) {
 // attention does not serve, takes the folded kernels by its own routing and leaves the logits and every K and V row attn_batched
 // leaves, bit for bit. 300 tokens run every pass exact; 1,000 run the fast weight kernels beside the same attention.
 func TestSplitKVFold_sixHeadsEqualsAttnBatched(t *testing.T) {
-	requireDeviceAndFixture(t, "../../testdata/llama-tiny")
 	dir := writeSixHeadLlama(t)
+	requireDeviceAndFixture(t, dir)
 	for _, kv := range []string{"f32", "f16"} {
 		g := kv0LoadCtx(t, dir, kv, 2048, kv0RandomTokens)
 		if !g.r.foldEveryDepth(&g.r.layers[0]) {
@@ -563,19 +563,21 @@ func TestSplitKVFold_sixHeadsEqualsAttnBatched(t *testing.T) {
 		for _, n := range []int{300, 1000} {
 			name := fmt.Sprintf("kv=%s n=%d", kv, n)
 			e := g.embs(g.tokens(n, n))
-			arm := func(boundOnly bool) ([]float32, kv0KV, int) {
+			// the third and fourth results count the pass's folded launch groups and its attn_batched launches
+			arm := func(boundOnly bool) ([]float32, kv0KV, int, int) {
 				g.r.psFold.boundOnly = boundOnly
 				defer func() { g.r.psFold.boundOnly = false }()
 				g.poison(n)
-				f0 := g.r.psFold.launches
+				f0, b0 := g.r.psFold.launches, g.r.exactAttnLaunches
 				lg := g.prefill(e, 0)
-				return lg, g.snapshot(n), g.r.psFold.launches - f0
+				return lg, g.snapshot(n), g.r.psFold.launches - f0, g.r.exactAttnLaunches - b0
 			}
-			want, wantKV, refFolds := arm(true)
-			got, gotKV, folds := arm(false)
+			want, wantKV, refFolds, refBatched := arm(true)
+			got, gotKV, folds, batched := arm(false)
 			kv3NoNaN(t, name, want, wantKV)
-			if refFolds != 0 || folds == 0 {
-				t.Fatalf("%s: folded launch groups: %d in the reference arm (want 0), %d by default (want some)", name, refFolds, folds)
+			if refFolds != 0 || refBatched == 0 || folds == 0 || batched != 0 {
+				t.Fatalf("%s: the reference arm ran %d folded groups and %d attn_batched launches (want 0 and some), the default arm %d and %d (want some and 0)",
+					name, refFolds, refBatched, folds, batched)
 			}
 			ld, _ := kv0LogitsDiff(want, got)
 			kd, total := kv0CompareRows(wantKV, gotKV, 0, n)
