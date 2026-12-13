@@ -243,7 +243,7 @@ func runDeltaNetChain(t *testing.T, g chainGeom) chainResult {
 		launch(kNorm, gc.LaunchConfig{GridX: uint32(nk), GridY: 1, GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 2 * 128 * 4},
 			gc.Arg(dConv), gc.Arg(dQn), gc.Arg(dKn),
 			gc.ArgValue(int32(nk)), gc.ArgValue(int32(hk)), gc.ArgValue(int32(keyDim)), gc.ArgValue(qScale))
-		launch(kRule, gc.LaunchConfig1D(nv*hv, 128),
+		launch(kRule, deltaRuleCfg(nv, hk, hv),
 			gc.Arg(dQn), gc.Arg(dKn), gc.Arg(dConv), gc.Arg(dHeadP), gc.Arg(dState), gc.Arg(dCore),
 			gc.ArgValue(int32(nv)), gc.ArgValue(int32(hk)), gc.ArgValue(int32(hv)),
 			gc.ArgValue(int32(rep)), gc.ArgValue(int32(2*keyDim)))
@@ -289,6 +289,118 @@ func runDeltaNetChain(t *testing.T, g chainGeom) chainResult {
 	t.Logf("DeltaNet mixer chain vs CPU on CUDA, %d steps at REAL geometry (nk=%d nv=%d hk=%d hv=%d, beta scale %g, norm eps %g):",
 		steps, nk, nv, hk, hv, g.betaScale, g.gnormEps)
 	return chainResult{stages: worst, coreMS: coreMS[len(coreMS)/2]}
+}
+
+// deltaRuleCfg is the launch dnetParams.ruleCfg gives delta_rule: a block holds consecutive state rows of one value head.
+func deltaRuleCfg(nv, hk, hv int) gc.LaunchConfig {
+	rows := min(hv&-hv, 32)
+	cfg := gc.LaunchConfig1D(nv*hv, rows)
+	cfg.SharedMemBytes = uint32(4 * (rows*(hk+1) + 2*hk))
+	return cfg
+}
+
+// delta_rule, run once a step, leaves the same bits as delta_rule_rows scanning the same steps in one launch: the state a
+// prompt's prefill hands to decode is the state decode would have made. The shapes are the real models' (16, 32 and 48 value
+// heads of 128x128, Olmo Hybrid's 96x192) and the tiny fixtures' (a value head dim under a warp).
+func TestDeltaRule_equalsRowsScan(t *testing.T) {
+	dev, err := CreateSystemDefaultDevice()
+	if err != nil {
+		t.Skipf("no CUDA device: %v", err)
+	}
+	cx, bg := dev.Context(), context.Background()
+	mod, err := cx.LoadModule(deltaNetPTX)
+	if err != nil {
+		t.Fatalf("JIT deltanet.ptx: %v", err)
+	}
+	one, err := mod.Function("delta_rule")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := mod.Function("delta_rule_rows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := mustStream(t, cx)
+	rng := rand.New(rand.NewSource(53))
+	const M = 5
+	for _, sh := range []struct{ nk, nv, hk, hv int }{
+		{16, 16, 128, 128}, {16, 32, 128, 128}, {16, 48, 128, 128}, {30, 30, 96, 192}, {2, 4, 16, 16}, {4, 4, 8, 16}, {2, 4, 8, 8},
+	} {
+		keyDim, valueDim, rep := sh.nk*sh.hk, sh.nv*sh.hv, sh.nv/sh.nk
+		convDim, nState := 2*keyDim+valueDim, valueDim*sh.hk
+		rnd := func(n int, scale float64) []float32 {
+			v := make([]float32, n)
+			for i := range v {
+				v[i] = float32(rng.NormFloat64() * scale)
+			}
+			return v
+		}
+		up := func(v []float32) *gc.Buffer[float32] {
+			b := mustAlloc[float32](t, cx, len(v))
+			if e := copyHtoD(bg, b, v); e != nil {
+				t.Fatal(e)
+			}
+			return b
+		}
+		unit := 1 / math.Sqrt(float64(sh.hk))
+		q, k, v := rnd(M*keyDim, unit), rnd(M*keyDim, unit), rnd(M*convDim, 1)
+		headP, st0 := make([]float32, M*sh.nv*2), rnd(nState, 0.1)
+		for i := 0; i < len(headP); i += 2 {
+			headP[i], headP[i+1] = float32(rng.Float64()), float32(0.5+0.5*rng.Float64())
+		}
+		ints := func(vs ...int) (a []gc.KernelArg) {
+			for _, x := range vs {
+				a = append(a, gc.ArgValue(int32(x)))
+			}
+			return a
+		}
+		run := func(f *gc.Function, cfg gc.LaunchConfig, bufs []*gc.Buffer[float32], tail []gc.KernelArg) {
+			var a []gc.KernelArg
+			for _, b := range bufs {
+				a = append(a, gc.Arg(b))
+			}
+			if e := f.LaunchOn(bg, stream, cfg, append(a, tail...)...); e != nil {
+				t.Fatal(e)
+			}
+			if e := stream.Synchronize(bg); e != nil {
+				t.Fatal(e)
+			}
+		}
+		down := func(b *gc.Buffer[float32], n int) []float32 {
+			out := make([]float32, n)
+			if e := gc.CopyDtoH(bg, out, b); e != nil {
+				t.Fatal(e)
+			}
+			return out
+		}
+		sRows, yRows := up(st0), mustAlloc[float32](t, cx, M*valueDim)
+		run(scan, gc.LaunchConfig1D(valueDim, 128), []*gc.Buffer[float32]{up(q), up(k), up(v), up(headP), sRows, yRows},
+			ints(sh.nv, sh.hk, sh.hv, rep, 2*keyDim, keyDim, convDim, M))
+		wantY := down(yRows, M*valueDim)
+
+		sOne, yOne := up(st0), mustAlloc[float32](t, cx, valueDim)
+		for m := range M {
+			run(one, deltaRuleCfg(sh.nv, sh.hk, sh.hv), []*gc.Buffer[float32]{up(q[m*keyDim : (m+1)*keyDim]), up(k[m*keyDim : (m+1)*keyDim]),
+				up(v[m*convDim : (m+1)*convDim]), up(headP[m*sh.nv*2 : (m+1)*sh.nv*2]), sOne, yOne},
+				ints(sh.nv, sh.hk, sh.hv, rep, 2*keyDim))
+			if i, ok := firstBitDiff(wantY[m*valueDim:(m+1)*valueDim], down(yOne, valueDim)); !ok {
+				t.Errorf("%+v step %d: output %d differs from delta_rule_rows", sh, m, i)
+			}
+		}
+		if i, ok := firstBitDiff(down(sRows, nState), down(sOne, nState)); !ok {
+			t.Errorf("%+v: state %d differs from delta_rule_rows after %d steps", sh, i, M)
+		}
+	}
+}
+
+// firstBitDiff reports whether two equal-length vectors hold the same bits, and where they first do not.
+func firstBitDiff(a, b []float32) (int, bool) {
+	for i := range a {
+		if math.Float32bits(a[i]) != math.Float32bits(b[i]) {
+			return i, false
+		}
+	}
+	return 0, true
 }
 
 // negExpRef mirrors hybridattn.NegExpAFromLog: the CPU weights store −exp(A_log), precomputed at load.

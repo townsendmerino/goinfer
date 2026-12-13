@@ -3,6 +3,8 @@
 package cuda
 
 import (
+	"fmt"
+
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -21,6 +23,25 @@ type dnetParams struct {
 	convDim    int
 	stateElems int
 	qScale     float32
+}
+
+// ruleCfg is delta_rule's launch: one thread a state row, the block's rows all in one value head (the widest power of two that
+// divides hv, up to a warp), and shared memory for those rows at a stride of hk+1 beside the head's k and q.
+func (dp *dnetParams) ruleCfg() LaunchConfig {
+	rows := min(dp.hv&-dp.hv, 32)
+	cfg := g1cfg(dp.valueDim, rows)
+	cfg.SharedMemBytes = uint32(4 * (rows*(dp.hk+1) + 2*dp.hk))
+	return cfg
+}
+
+// ruleErr says why delta_rule cannot run this geometry, nil when it can: it moves the state four floats at a time, and a
+// block's shared memory has to fit what the driver allows without an opt-in.
+func (dp *dnetParams) ruleErr() error {
+	if sh := dp.ruleCfg().SharedMemBytes; dp.hk%4 != 0 || sh > splitKVFoldShared {
+		return fmt.Errorf("gated DeltaNet key head dim %d: the recurrence needs a multiple of 4 and at most %d bytes of shared memory a block (it asks %d)",
+			dp.hk, splitKVFoldShared, sh)
+	}
+	return nil
 }
 
 // deltaNetGateSettings reads a DeltaNet layer's two settings from its operation: the write gate's scale (2 where NegEigval
@@ -104,7 +125,7 @@ func (r *cudaResident) deltaNetMixer(Ly *cudaLayer, l int) error {
 		return e
 	}
 	// v is the conv output's third slice; vBase points at it rather than copying it out.
-	if e := r.launch(r.dnRule, g1cfg(dp.valueDim, 128),
+	if e := r.launch(r.dnRule, dp.ruleCfg(),
 		Arg(r.dnQn), Arg(r.dnKn), Arg(r.dnConvOut), Arg(r.dnHeadP), Arg(Ly.dnState), Arg(r.dnCore),
 		gpu.ArgValue(int32(dp.nv)), gpu.ArgValue(int32(dp.hk)), gpu.ArgValue(int32(dp.hv)),
 		gpu.ArgValue(int32(dp.rep)), gpu.ArgValue(int32(2*dp.keyDim))); e != nil {
