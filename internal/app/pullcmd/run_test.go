@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -704,5 +706,50 @@ func TestRunCache_pruneSidecarsVanishedSidecar(t *testing.T) {
 	}
 	if code, stdout, _ = run(t, runCacheV17, "prune-sidecars", "-dir", dir); code != 0 || !strings.Contains(stdout, "already gone") {
 		t.Errorf("the next dry run: exit %d, want the companion listed as an orphan; stdout:\n%s", code, stdout)
+	}
+}
+
+// TestRunCache_pruneSidecarsListsOrphanedTemporaries: a sidecar build's temporary file whose process has exited (an
+// interrupted load) is listed with its size, in a subdirectory too and with no stale sidecar beside it; a running build's
+// temporary is not. Listing removes neither, with or without -apply.
+func TestRunCache_pruneSidecarsListsOrphanedTemporaries(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exited := exec.Command(os.Args[0], "-test.run=^$")
+	if err := exited.Run(); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "org", "repo")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(sub, fmt.Sprintf("m.int4.cpu.v17.%d-0123456789abcdef.tmp.giw", exited.Process.Pid))
+	live := filepath.Join(dir, fmt.Sprintf("m.int4.cpu.v17.%d-fedcba9876543210.tmp.giw", os.Getpid()))
+	for _, p := range []string{orphan, live} {
+		if err := os.WriteFile(p, make([]byte, 3<<20), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"prune-sidecars", "-dir", dir}, {"prune-sidecars", "-apply", "-dir", dir}} {
+		code, stdout, _ := run(t, runCacheV17, args...)
+		line := ""
+		for l := range strings.SplitSeq(stdout, "\n") {
+			if strings.Contains(l, orphan) {
+				line = l
+			}
+		}
+		if code != 0 || line == "" || !strings.Contains(line, pull.HumanBytes(3<<20)) {
+			t.Errorf("%v: exit %d; want the orphaned temporary listed with its size (%s):\n%s", args, code, pull.HumanBytes(3<<20), stdout)
+		}
+		if strings.Contains(stdout, live) {
+			t.Errorf("%v: a running build's temporary is listed:\n%s", args, stdout)
+		}
+		for _, p := range []string{orphan, live} {
+			if _, err := os.Stat(p); err != nil {
+				t.Errorf("%v removed %s: %v", args, p, err)
+			}
+		}
 	}
 }

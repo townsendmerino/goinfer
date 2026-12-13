@@ -1,0 +1,20 @@
+2026-12-13 12:04:39 PST waiting for immich-go to exit
+2026-12-13 12:12:40 PST immich-go gone; waiting 5 min in case another import follows
+2026-12-13 12:17:40 PST taking the lock
+2026-12-13 12:17:40 PST pausing immich
+immich_server
+immich_machine_learning
+immich_redis Up 2 hours (healthy)
+immich_postgres Up 2 hours
+2026-12-13 12:17:40 PST dense part
+2026-12-13 12:40:31 PST dense exit 1
+2026-12-13 12:40:31 PST moe part
+Terminated                 bash run-cuda.sh moe > results/moe-run.log 2>&1
+2026-12-13 12:51:23 PST moe exit 143
+2026-12-13 12:51:23 PST resuming immich
+immich_server
+immich_machine_learning
+immich_machine_learning Up 3 hours
+immich_redis Up 3 hours (healthy)
+immich_postgres Up 3 hours
+immich_server Up 3 hours

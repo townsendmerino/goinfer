@@ -138,7 +138,28 @@ type Claims struct {
 	Facts     []Fact          `json:"facts"`
 	Claims    []Claim         `json:"claims"`
 	Decisions []DecisionClaim `json:"decisions"`
+	TTFT      []TTFTClaim     `json:"ttft"`
 	Book      []BookClaim     `json:"book"`
+}
+
+// TTFTClaim is one measured time to first token: goinfer's and Ollama's medians, in milliseconds, at one prompt length
+// on one machine. Runs and PeerRuns are every request exactly as the record prints them; RatioRaw is the record's own
+// graded ratio (greater than 1 means goinfer is faster), which may be on prompt tokens per second rather than on time.
+type TTFTClaim struct {
+	ID         string  `json:"id"`
+	Checkpoint string  `json:"checkpoint"`
+	Machine    string  `json:"machine"`
+	Prompt     int     `json:"prompt"` // the prompt length the cell was registered at, in tokens
+	Value      float64 `json:"value"`  // goinfer's median, ms
+	Peer       float64 `json:"peer"`   // Ollama's median, ms
+	Runs       string  `json:"runs"`
+	PeerRuns   string  `json:"peer_runs"`
+	RatioRaw   string  `json:"ratio_raw"`
+	Ratio      string  `json:"ratio"`   // what the page shows: RatioRaw rounded to 2 places, or a plain reason
+	Verdict    string  `json:"verdict"` // ahead | behind | level | unclear (the grade is capped by an engine's spread)
+	Why        string  `json:"why"`
+	Date       string  `json:"date"`
+	Source     Source  `json:"source"`
 }
 
 // Inputs is everything a build reads.
@@ -238,6 +259,16 @@ func (in *Inputs) Validate() error {
 			return fmt.Errorf("decision claim %q: route %q must be label or head", d.ID, d.Route)
 		case d.Source.Path == "" || d.Source.Heading == "":
 			return fmt.Errorf("decision claim %q has no source", d.ID)
+		}
+	}
+	for _, t := range in.Claims.TTFT {
+		switch {
+		case !mk[t.Machine]:
+			return fmt.Errorf("ttft claim %q names machine %q, which machines.json does not list", t.ID, t.Machine)
+		case t.Date == "" || t.Prompt <= 0 || t.Value <= 0 || t.Peer <= 0:
+			return fmt.Errorf("ttft claim %q needs a date, a prompt length and both medians", t.ID)
+		case t.Source.Path == "" || t.Source.Heading == "":
+			return fmt.Errorf("ttft claim %q has no source", t.ID)
 		}
 	}
 	return nil

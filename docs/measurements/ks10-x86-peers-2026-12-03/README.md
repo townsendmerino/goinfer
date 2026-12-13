@@ -58,6 +58,28 @@ goinfer's speed ÷ the peer's (above 1: goinfer is faster). Both passes outside 
 
 Busy CPUs while reading a prompt (sampled every 0.25 s): both peers 16 in nearly every row; goinfer 8 to 11 on the 0.5B, 13 to 18 on the 1.5B, 10 to 12 on phi3-mini, 22 to 23 on the 7B. So goinfer does not keep its 32 workers busy.
 
+### The rows goinfer.dev cites, per pass
+
+Measured 2026-12-03; added 2026-12-13 from `cells.jsonl.gz` by `grade-own.py`'s own arithmetic, and no figure changed. Each pass's figure is the
+median of its three requests; the row's figure is the mean of the two passes, and its ratio the mean of the two passes' ratios (goinfer's speed ÷
+Ollama's, so above 1 goinfer is faster). Spread is how far an engine's two passes differ, over their mean.
+
+| row | goinfer passes | goinfer | Ollama passes | Ollama | ratio passes | ratio | spreads (goinfer / Ollama) | grade |
+|---|---|---:|---|---:|---|---:|---|---|
+| 0.5B first token, 128, ms | 253.6 / 251.2 | 252.4 | 323.6 / 327.5 | 325.6 | 1.276 / 1.304 | 1.290 | 1.0% / 1.2% | AHEAD |
+| 0.5B first token, 512, ms | 969.2 / 1000.7 | 985.0 | 719.8 / 722.3 | 721.0 | 0.743 / 0.722 | 0.732 | 3.2% / 0.3% | BEHIND |
+| 0.5B first token, 3,900, ms | 20785.2 / 20754.4 | 20769.8 | 5636.2 / 5667.3 | 5651.8 | 0.271 / 0.273 | 0.272 | 0.1% / 0.6% | BEHIND |
+| 1.5B first token, 128, ms | 603.5 / 608.4 | 606.0 | 474.5 / 474.6 | 474.6 | 0.786 / 0.780 | 0.783 | 0.8% / 0.0% | BEHIND |
+| 1.5B first token, 512, ms | 1974.2 / 1970.4 | 1972.3 | 1336.9 / 1331.7 | 1334.3 | 0.677 / 0.676 | 0.677 | 0.2% / 0.4% | BEHIND |
+| 1.5B first token, 3,900, ms | 26763.8 / 26700.7 | 26732.2 | 11591.0 / 11595.3 | 11593.1 | 0.433 / 0.434 | 0.434 | 0.2% / 0.0% | BEHIND |
+| phi3-mini first token, 128, ms | 4188.0 / 4526.0 | 4357.0 | 974.2 / 974.7 | 974.5 | 0.233 / 0.215 | 0.224 | 7.8% / 0.1% | AMBIGUOUS (spread) |
+| phi3-mini first token, 512, ms | 16299.2 / 16335.9 | 16317.5 | 3820.6 / 3814.7 | 3817.6 | 0.234 / 0.234 | 0.234 | 0.2% / 0.2% | BEHIND |
+| phi3-mini first token, 3,900, ms | 127126.2 / 124428.6 | 125777.4 | 33469.7 / 33409.4 | 33439.6 | 0.263 / 0.269 | 0.266 | 2.1% / 0.2% | BEHIND |
+| 0.5B decode, 128, tok/s | 83.1 / 83.2 | 83.2 | 92.9 / 94.7 | 93.8 | 0.894 / 0.879 | 0.886 | 0.2% / 1.9% | BEHIND |
+| 1.5B decode, 128, tok/s | 34.5 / 34.6 | 34.6 | 42.4 / 42.3 | 42.3 | 0.814 / 0.819 | 0.817 | 0.2% / 0.3% | BEHIND |
+| phi3-mini decode, 128, tok/s | 14.1 / 14.2 | 14.2 | 19.5 / 19.5 | 19.5 | 0.727 / 0.727 | 0.727 | 0.1% / 0.0% | BEHIND |
+| gpt-oss 20B decode, 128, tok/s | 16.4 / 16.4 | 16.4 | 18.4 / 18.3 | 18.4 | 0.894 / 0.897 | 0.895 | 0.1% / 0.2% | BEHIND |
+
 ## Validity, and one change made after the run
 
 - `cells.jsonl.gz` has all 63 cells. Every server's own swap (`VmSwap`) is 0, none touched the GPU, and no cell's median clock was under the 2.8 GHz bar.

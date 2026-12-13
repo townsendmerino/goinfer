@@ -183,6 +183,8 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 			loadPath = p
 		case errors.Is(gerr, decoder.ErrLoadAborted):
 			return nil, gerr // the direct load holds more than the build did
+		case ctx.Err() != nil:
+			return nil, gerr // the load was interrupted, not the build refused
 		default:
 			logs.Warnf("note: loading %s directly: its sidecar .giw could not be built (%v)", src, gerr)
 		}
@@ -233,6 +235,10 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		}
 	}
 	loadTime := time.Since(t0)
+	if err := ctx.Err(); err != nil { // decoder.Load takes no context: an interrupt during it ends the load here
+		model.Close()
+		return nil, fmt.Errorf("load model (%s): %w", src, err)
+	}
 	if err := model.CheckGiwQuantMatch(req.ExplicitQuant); err != nil {
 		model.Close()
 		return nil, fmt.Errorf("--model %q: %w", req.Spec, err)

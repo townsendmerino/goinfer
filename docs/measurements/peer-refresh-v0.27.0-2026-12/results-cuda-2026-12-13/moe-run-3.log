@@ -1,0 +1,40 @@
+part      moe
+started   2026-12-13 13:12:11 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b
+state     load 12.07 5.89 4.19 MemAvailable 57323 MiB swap 2113 MiB VRAM 844 MiB
+== fit checks 2026-12-13 13:12:12 PST load 12.07 5.89 4.19 MemAvailable 57361 MiB swap 2113 MiB VRAM 844 MiB
+fit M26-ctx2048: cuda-resident (int4) | fit: 2048-token cap needs 0.72 GiB KV (weights 13.56 GiB, budget 30.50 GiB, 29.78 GiB left for a request's own prefill) | KV plan: 1 conversation x 2048 positions (4 asked for; --ctx 2048)
+fit M35-ctx32768: cuda-resident (int4) | fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 27.23 GiB, 25.98 GiB left for a request's own prefill) | KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+== fit checks done 2026-12-13 13:12:47 PST
+=== skip d-26b (not in t-26b)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 8.36 5.66 4.18 MemAvailable 57798 MiB swap 2140 MiB VRAM 844 MiB
+=== settle: load 8.36 >= 0.8, waiting (0/600s)
+=== settle: load 5.99 >= 0.8, waiting (20/600s)
+=== settle: load 4.29 >= 0.8, waiting (40/600s)
+=== settle: load 3.07 >= 0.8, waiting (60/600s)
+=== settle: load 2.20 >= 0.8, waiting (80/600s)
+=== settle: load 1.57 >= 0.8, waiting (100/600s)
+=== settle: load 1.12 >= 0.8, waiting (120/600s)
+=== settle: load 0.80 >= 0.8, waiting (140/600s)
+=== settle: load 0.64 < 0.8 after 160s
+=== 2026-12-13 13:15:29 PST START t-26b load 0.64 3.32 3.52 MemAvailable 57809 MiB swap 2139 MiB VRAM 844 MiB
+=== 2026-12-13 13:19:15 PST END t-26b rc=1 (226s)
+FAILED step t-26b rc=1
+{"depth":512,"engine":"ollama","error":"warmup failed: HTTP 500: {\"error\":\"llama-server process has terminated: exit status 1: cudaMalloc failed: out of memory\\nggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 16780264448\\nerror loading model: unable to allocate CUDA0 buffer\"}","model":"M26","token_gate":null,"ttft_ms_all":null}
+# cell VOID: swap grew +2.0 MB during the cell (> 0 MB): void; 1 in a row
+# cell VOID: swap grew +30.4 MB during the cell (> 0 MB): void; 2 in a row
+# cell VOID: swap grew +2.6 MB during the cell (> 0 MB): void; 3 in a row
+STOPPED: 3 swap voids in a row (BENCH_SWAP_VOID_STOP=3); the last: swap grew +2.6 MB during the cell (> 0 MB): void
+=== skip lc-35b (not in t-26b)
+finished  2026-12-13 13:19:15 PST rc=1 load 1.36 2.36 3.09 MemAvailable 57818 MiB swap 2167 MiB VRAM 844 MiB

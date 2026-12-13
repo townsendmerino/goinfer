@@ -83,6 +83,16 @@ pairs against Ollama, as [`results/grade.jsonl`](results/grade.jsonl) records th
 |---|---|---:|---|---:|---|---:|---|
 | cuda 1.5B @128 greedy, int8 head | 259.8 / 259.5 / 259.8 | 259.8 | 183.5 / 183.4 / 183.6 | 183.5 | 1.416 / 1.415 / 1.415 | 1.415 | AHEAD |
 
+**The TTFT cell the site's `claims.json` cites, in detail** (milliseconds from the request to the first streamed
+token, six unique-prefix requests per engine, as [`results/cuda/d-prefill.json`](results/cuda/d-prefill.json) and
+[`results/grade.jsonl`](results/grade.jsonl) record them; added 2026-12-13, no figure changed; pairs r are Ollama's
+TTFT ÷ goinfer's, so r > 1 means goinfer is faster):
+
+| K | goinfer runs (ms) | median | Ollama runs (ms) | median | pairs r | median r | spreads (goinfer / Ollama) | outcome |
+|---|---|---:|---|---:|---|---:|---|---|
+| 512 | 91.0 / 93.6 / 92.9 / 90.3 / 93.6 / 92.6 | 92.8 | 461.7 / 421.3 / 404.9 / 464.7 / 449.5 / 424.1 | 436.8 | 5.074 / 4.501 / 4.358 / 5.146 / 4.802 / 4.58 | 4.691 | 3.6% / 13.7% | AMBIGUOUS-HIGH |
+| 3900 | 663.6 / 668.2 / 663.7 / 665.6 / 667.5 / 666.6 | 666.1 | 964.1 / 974.8 / 909.8 / 926.6 / 945.6 / 975.1 | 954.9 | 1.453 / 1.459 / 1.371 / 1.392 / 1.417 / 1.463 | 1.435 | 0.7% / 6.9% | AMBIGUOUS-HIGH |
+
 **Against llama.cpp `a37cc46`** (beside):
 - **The 1.5B:** AHEAD 1.118 / 1.067 at 128 / 2048, AMBIGUOUS-HIGH 1.032 at 3900, **BEHIND 0.954** at 8000.
 - **The 7B:** AHEAD 1.044 at 128, LEVEL 0.993 at 2048, **BEHIND** 0.969 at 3900 and 0.911 at 8000.

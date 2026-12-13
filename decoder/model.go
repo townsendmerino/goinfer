@@ -755,7 +755,7 @@ func (m *Model) embedToken(id int, dst []float32) {
 // Generate is a raw completion primitive: it continues prompt verbatim and knows nothing about chat turns, roles, or a
 // checkpoint's template, so encoding a user message with no formatting makes an instruct-tuned model degenerate into
 // repetition. Rendering a template is the caller's job: see github.com/townsendmerino/goinfer/chat (chat.Detect resolves a
-// checkpoint's own template from its tokenizer metadata) and examples/embed/main.go for the whole sequence.
+// checkpoint's own template from its tokenizer metadata) and apps/examples/embed/main.go for the whole sequence.
 //
 // Sampling is greedy at Temperature 0, else temperature/top-k/top-p (see Sampler). A SamplingParams.LogitProcessor, if set,
 // masks each step's logits before sampling, the seam for constrained/structured decoding.

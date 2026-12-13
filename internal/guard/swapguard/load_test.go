@@ -187,7 +187,7 @@ func TestLoadSwapGuard_aTripDuringTheLoadAbortsItAndNothingLaterHidesIt(t *testi
 }
 
 // The watch around a sidecar build: a trip calls the cancel the build runs under, and wrapErr turns the build's error after
-// it into the abort, naming the build and the growth; before a trip, and for a build that finished, it changes nothing.
+// it into the abort, naming the build and the growth and keeping the build's own error; before a trip, and for a build that finished, it changes nothing.
 func TestBuildSwapGuard_tripCancelsTheBuildAndWrapsItsError(t *testing.T) {
 	t.Setenv("GOINFER_SWAP_GUARD", "500")
 	const baseline = 1_000_000_000
@@ -215,6 +215,9 @@ func TestBuildSwapGuard_tripCancelsTheBuildAndWrapsItsError(t *testing.T) {
 	wrapped := wrapErr(buildErr)
 	if !errors.Is(wrapped, decoder.ErrLoadAborted) {
 		t.Fatalf("the build's error after a trip is %v, want one satisfying errors.Is(ErrLoadAborted)", wrapped)
+	}
+	if !errors.Is(wrapped, buildErr) {
+		t.Errorf("the abort %v dropped the build's own error: errors.Is(wrapped, buildErr) is false", wrapped)
 	}
 	for _, want := range []string{"sidecar build aborted", "swap grew 0.60 GB", "m.gguf"} {
 		if !strings.Contains(wrapped.Error(), want) {

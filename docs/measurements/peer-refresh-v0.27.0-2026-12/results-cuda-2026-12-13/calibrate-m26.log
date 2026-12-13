@@ -1,0 +1,3 @@
+merging into /home/francis/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json (61 existing prompt(s))
+  M26 depth=512: 514 tokens (478 words)
+wrote /home/francis/goinfer-bench/pt17-cuda-2026-12-13/prompts/prompts-m26-512.json: 1 calibrated, 62 total

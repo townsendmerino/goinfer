@@ -1,0 +1,1 @@
+no prompt for M26:512 in /home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness/scripts/prompts.json: calibrate them (go run ./cmd/repotool bench-prompts-calibrate) or narrow the plan (BENCH_PHASES, BENCH_DEPTHS)

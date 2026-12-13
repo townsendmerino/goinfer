@@ -451,7 +451,7 @@ func TestSelfMeasureOptions_propagatesPlannedPlacementAndWindowedKV(t *testing.T
 	}
 	src := fitSource{path: "model.giw", quant: "int4", group: 64}
 	plan := fit.Plan{Placement: fit.PlacementExpertCached, Ctx: 40960}
-	opts := selfMeasureOptions("cuda", src, plan, true, false)
+	opts := selfMeasureOptions("cuda", src, plan, 0, true, false)
 	if !opts.MoECacheExperts {
 		t.Error("selfMeasureOptions did not enable MoECacheExperts for PlacementExpertCached")
 	}
@@ -464,11 +464,18 @@ func TestSelfMeasureOptions_propagatesPlannedPlacementAndWindowedKV(t *testing.T
 	if opts.KVPrecision != "f16" {
 		t.Errorf("selfMeasureOptions KVPrecision = %q, want f16", opts.KVPrecision)
 	}
-	resOpts := selfMeasureOptions("metal", src, fit.Plan{Placement: fit.PlacementResident, Ctx: 16384}, false, true)
+	resOpts := selfMeasureOptions("metal", src, fit.Plan{Placement: fit.PlacementResident, Ctx: 16384}, 0, false, true)
 	if resOpts.MoECacheExperts {
 		t.Error("selfMeasureOptions enabled MoECacheExperts for PlacementResident")
 	}
 	if resOpts.KVQuant != "i8" {
 		t.Errorf("selfMeasureOptions KVQuant = %q, want i8", resOpts.KVQuant)
+	}
+	cpuPlan := fit.Plan{Placement: fit.PlacementResident, Ctx: 1 << 20}
+	if got := selfMeasureOptions("cpu", src, cpuPlan, 0, false, false).ResidentContext; got != 0 {
+		t.Errorf("cpu without -ctx: ResidentContext = %d, want 0 (the load's own choice, not the plan's %d)", got, cpuPlan.Ctx)
+	}
+	if got := selfMeasureOptions("cpu", src, cpuPlan, 512, false, false).ResidentContext; got != 512 {
+		t.Errorf("cpu with -ctx 512: ResidentContext = %d, want the pin", got)
 	}
 }

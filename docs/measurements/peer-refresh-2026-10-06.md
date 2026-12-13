@@ -68,6 +68,15 @@ prompts miss each engine's prefix cache). Graded per pair as the 2026-10-05 shor
 | 512 | 1012.8 (11.3%) | 1.092 (0.987–1.097) | 1.048 (0.956–1.060) | AMBIGUOUS-HIGH (spread) | AMBIGUOUS-HIGH (spread) |
 | 3900 | 922.3 (0.2%) | 0.978 (0.977–0.979) | 0.901 (0.893–0.917) | **LEVEL** | **BEHIND** |
 
+Each engine's six requests against Ollama, in detail (milliseconds from the request to the first streamed token, as
+`prefill-long.json` records them; added 2026-12-13, no figure changed). The grade is on each engine's own prompt
+tokens per second, because the chat templates differ (goinfer's prompt is 520 / 3938 tokens, Ollama's 541 / 3959):
+
+| K | goinfer runs (ms) | median | Ollama runs (ms) | median | goinfer ÷ Ollama, tok/s, median | spreads (goinfer / Ollama) | grade |
+|---|---|---:|---|---:|---:|---|---|
+| 512 | 567.4 / 569.1 / 513.5 / 512.3 / 513.4 / 510.9 | 513.4 | 607.6 / 584.3 / 583.4 / 583.0 / 583.1 / 582.9 | 583.2 | 1.092 | 11.3% / 4.2% | AMBIGUOUS-HIGH (spread) |
+| 3900 | 4269.4 / 4272.1 / 4264.0 / 4270.1 / 4268.4 / 4272.7 | 4269.8 | 4200.5 / 4198.2 / 4196.7 / 4195.7 / 4197.9 / 4202.3 | 4198.0 | 0.978 | 0.2% / 0.2% | LEVEL |
+
 Against the old readings: K = 512 1.037 → 1.092, still AMBIGUOUS-HIGH, and still capped by goinfer's own spread (its
 first two requests read 567 and 569 ms, the other four 511–514); K = 3900 0.983 → 0.978, LEVEL both times. The
 prediction (it holds) held. New to this row: mlx-lm is ahead of goinfer at K = 3900 by about 10%. goinfer's batched

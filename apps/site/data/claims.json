@@ -55,19 +55,17 @@
       "id": "qwen2.5-coder-0.5b/cpu/decode",
       "checkpoint": "qwen2.5-coder-0.5b",
       "machine": "cpu",
-      "basis": "median-of-3",
-      "value": 58.3,
-      "peer": 56.9,
-      "runs": "58.3 / 58.1 / 58.5",
-      "peer_runs": "56.9 / 57.0 / 56.9",
-      "ratio_raw": "1.023",
-      "ratio": "level with Ollama",
-      "verdict": "level",
-      "why": "Every pair within 3% of Ollama (1.019 to 1.028), at the v0.25.0 release binary.",
-      "date": "2026-11-22",
+      "basis": "mean",
+      "value": 83.9,
+      "peer": 93.5,
+      "ratio_raw": "0.897",
+      "ratio": "0.90\u00d7",
+      "verdict": "behind",
+      "why": "Both passes 0.90. CPU boost off (a 3.3 GHz ceiling) on this machine, so every engine runs slower than it would with boost working; each engine at its default thread count (goinfer 32, Ollama 16), Ollama kept off the GPU.",
+      "date": "2026-12-04",
       "source": {
-        "path": "docs/measurements/peer-cpu-v0.25.0-2026-11-22/README.md",
-        "heading": "Run, 2026-11-22 13:43\u201314:15 PST, graded 14:16 PST"
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
       }
     },
     {
@@ -110,17 +108,17 @@
       "id": "qwen2.5-coder-1.5b/cpu/decode",
       "checkpoint": "qwen2.5-coder-1.5b",
       "machine": "cpu",
-      "basis": "none",
-      "value": 22.2,
-      "peer": 23.9,
-      "ratio_raw": "0.927",
-      "ratio": "0.93\u00d7",
+      "basis": "mean",
+      "value": 34.7,
+      "peer": 42.1,
+      "ratio_raw": "0.823",
+      "ratio": "0.82\u00d7",
       "verdict": "behind",
-      "why": "At the int8 output head, the default since 2026-11-20 for 1B+ models (#1179). The median of 3 pairs, every pair 0.926 to 0.928. At the int4 head it was level (1.012).",
-      "date": "2026-11-20",
+      "why": "Both passes 0.82. CPU boost off (a 3.3 GHz ceiling) on this machine, so every engine runs slower than it would with boost working; each engine at its default thread count (goinfer 32, Ollama 16), Ollama kept off the GPU.",
+      "date": "2026-12-04",
       "source": {
-        "path": "docs/measurements/peer-reanchor-2026-11-19/int8head-2026-11-20/README.md",
-        "heading": "2. The moved cells: registered 2026-11-20 13:00 PST, before any data"
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
       }
     },
     {
@@ -180,38 +178,34 @@
       "id": "phi3-mini-4k/cpu/decode",
       "checkpoint": "phi3-mini-4k",
       "machine": "cpu",
-      "basis": "median-of-3",
-      "value": 8.9,
-      "peer": 10.7,
-      "runs": "8.9 / 8.9 / 8.9",
-      "peer_runs": "10.7 / 10.7 / 10.7",
-      "ratio_raw": "0.833",
-      "ratio": "0.83\u00d7",
+      "basis": "mean",
+      "value": 15.2,
+      "peer": 19.5,
+      "ratio_raw": "0.782",
+      "ratio": "0.78\u00d7",
       "verdict": "behind",
-      "why": "At its default, --quant q4k, at the v0.25.0 release binary. Ollama is CPU-forced (num_gpu 0) so both run on the CPU.",
-      "date": "2026-11-22",
+      "why": "At its default, --quant q4k. CPU boost off (a 3.3 GHz ceiling) on this machine, so every engine runs slower than it would with boost working; each engine at its default thread count (goinfer 32, Ollama 16), Ollama kept off the GPU.",
+      "date": "2026-12-04",
       "source": {
-        "path": "docs/measurements/peer-cpu-v0.25.0-2026-11-22/README.md",
-        "heading": "Run, 2026-11-22 13:43\u201314:15 PST, graded 14:16 PST"
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
       }
     },
     {
       "id": "gpt-oss-20b/cpu/decode",
       "checkpoint": "gpt-oss-20b",
       "machine": "cpu",
-      "basis": "median-of-3",
-      "value": 9.8,
-      "peer": 10.2,
-      "runs": "9.8 / 9.8 / 9.8",
-      "peer_runs": "10.2 / 10.2 / 10.2",
-      "ratio_raw": "0.960",
-      "ratio": "0.96\u00d7",
+      "basis": "mean",
+      "value": 16.4,
+      "peer": 18.3,
+      "ratio_raw": "0.894",
+      "ratio": "0.89\u00d7",
       "verdict": "behind",
-      "why": "At its default, int4, at the v0.25.0 release binary. Ollama is CPU-forced (num_gpu 0) so both run on the CPU. Both rates are corrected for the three harmony header tokens neither engine streams; the ratio is the same uncorrected.",
-      "date": "2026-11-22",
+      "why": "At its default, int4. CPU boost off (a 3.3 GHz ceiling) on this machine, so every engine runs slower than it would with boost working; each engine at its default thread count (goinfer 32, Ollama 16), Ollama kept off the GPU.",
+      "date": "2026-12-04",
       "source": {
-        "path": "docs/measurements/peer-cpu-v0.25.0-2026-11-22/README.md",
-        "heading": "Review follow-ups, 2026-11-22 14:54 PST (after the PR merged)"
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
       }
     },
     {
@@ -268,6 +262,255 @@
       "source": {
         "path": "docs/measurements/decisions-d6a-2026-09-28.md",
         "heading": "The run"
+      }
+    }
+  ],
+  "ttft": [
+    {
+      "id": "qwen2.5-coder-1.5b/cuda/ttft-512",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "cuda",
+      "prompt": 512,
+      "value": 92.8,
+      "peer": 436.8,
+      "runs": "91.0 / 93.6 / 92.9 / 90.3 / 93.6 / 92.6",
+      "peer_runs": "461.7 / 421.3 / 404.9 / 464.7 / 449.5 / 424.1",
+      "ratio_raw": "4.691",
+      "ratio": "4.69\u00d7 faster, not graded",
+      "verdict": "unclear",
+      "why": "Every pair 4.36\u00d7 to 5.15\u00d7, but Ollama's own runs spread 13.7%, past the 5% the grade allows.",
+      "date": "2026-11-20",
+      "source": {
+        "path": "docs/measurements/peer-reanchor-2026-11-19/int8head-2026-11-20/README.md",
+        "heading": "2. The moved cells: registered 2026-11-20 13:00 PST, before any data"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/cuda/ttft-3900",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "cuda",
+      "prompt": 3900,
+      "value": 666.1,
+      "peer": 954.9,
+      "runs": "663.6 / 668.2 / 663.7 / 665.6 / 667.5 / 666.6",
+      "peer_runs": "964.1 / 974.8 / 909.8 / 926.6 / 945.6 / 975.1",
+      "ratio_raw": "1.435",
+      "ratio": "1.44\u00d7 faster, not graded",
+      "verdict": "unclear",
+      "why": "Every pair 1.37\u00d7 to 1.46\u00d7, but Ollama's own runs spread 6.9%, past the 5% the grade allows.",
+      "date": "2026-11-20",
+      "source": {
+        "path": "docs/measurements/peer-reanchor-2026-11-19/int8head-2026-11-20/README.md",
+        "heading": "2. The moved cells: registered 2026-11-20 13:00 PST, before any data"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/mac/ttft-512",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "mac",
+      "prompt": 512,
+      "value": 513.4,
+      "peer": 583.2,
+      "runs": "567.4 / 569.1 / 513.5 / 512.3 / 513.4 / 510.9",
+      "peer_runs": "607.6 / 584.3 / 583.4 / 583.0 / 583.1 / 582.9",
+      "ratio_raw": "1.092",
+      "ratio": "1.09\u00d7 faster, not graded",
+      "verdict": "unclear",
+      "why": "Graded on prompt tokens per second, because the chat templates differ (520 tokens against Ollama's 541). Pairs 0.99\u00d7 to 1.10\u00d7; goinfer's own runs spread 11.3% (its first two requests were slower), past the 5% the grade allows.",
+      "date": "2026-10-06",
+      "source": {
+        "path": "docs/measurements/peer-refresh-2026-10-06.md",
+        "heading": "Read 2026-10-06 (the Mac night queue, 21:54 PDT start on AC power; the job ran 21:58\u201322:14)"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/mac/ttft-3900",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "mac",
+      "prompt": 3900,
+      "value": 4269.8,
+      "peer": 4198.0,
+      "runs": "4269.4 / 4272.1 / 4264.0 / 4270.1 / 4268.4 / 4272.7",
+      "peer_runs": "4200.5 / 4198.2 / 4196.7 / 4195.7 / 4197.9 / 4202.3",
+      "ratio_raw": "0.978",
+      "ratio": "level with Ollama",
+      "verdict": "level",
+      "why": "Graded on prompt tokens per second, because the chat templates differ (3,938 tokens against Ollama's 3,959): every pair 0.977 to 0.979.",
+      "date": "2026-10-06",
+      "source": {
+        "path": "docs/measurements/peer-refresh-2026-10-06.md",
+        "heading": "Read 2026-10-06 (the Mac night queue, 21:54 PDT start on AC power; the job ran 21:58\u201322:14)"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-0.5b/cpu/ttft-128",
+      "checkpoint": "qwen2.5-coder-0.5b",
+      "machine": "cpu",
+      "prompt": 128,
+      "value": 223.3,
+      "peer": 324.4,
+      "runs": "223.6 / 223.1",
+      "peer_runs": "325.4 / 323.4",
+      "ratio_raw": "1.453",
+      "ratio": "1.45\u00d7",
+      "verdict": "ahead",
+      "why": "Both passes 1.455 and 1.450. Two passes of three requests each; the figure is the mean of the passes' medians. CPU boost off (a 3.3 GHz ceiling), so every engine runs slower than it would with boost working.",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-0.5b/cpu/ttft-512",
+      "checkpoint": "qwen2.5-coder-0.5b",
+      "machine": "cpu",
+      "prompt": 512,
+      "value": 767.6,
+      "peer": 722.3,
+      "runs": "748.9 / 786.3",
+      "peer_runs": "723.3 / 721.4",
+      "ratio_raw": "0.942",
+      "ratio": "0.94\u00d7",
+      "verdict": "behind",
+      "why": "",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-0.5b/cpu/ttft-3900",
+      "checkpoint": "qwen2.5-coder-0.5b",
+      "machine": "cpu",
+      "prompt": 3900,
+      "value": 10126.8,
+      "peer": 5680.9,
+      "runs": "10049.9 / 10203.7",
+      "peer_runs": "5676.3 / 5685.4",
+      "ratio_raw": "0.561",
+      "ratio": "0.56\u00d7",
+      "verdict": "behind",
+      "why": "",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/cpu/ttft-128",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "cpu",
+      "prompt": 128,
+      "value": 573.9,
+      "peer": 477.9,
+      "runs": "570.3 / 577.5",
+      "peer_runs": "476.5 / 479.4",
+      "ratio_raw": "0.833",
+      "ratio": "0.83\u00d7",
+      "verdict": "behind",
+      "why": "Two passes of three requests each; the figure is the mean of the passes' medians. CPU boost off (a 3.3 GHz ceiling), so every engine runs slower than it would with boost working.",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/cpu/ttft-512",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "cpu",
+      "prompt": 512,
+      "value": 1862.4,
+      "peer": 1334.8,
+      "runs": "1909.6 / 1815.3",
+      "peer_runs": "1333.6 / 1335.9",
+      "ratio_raw": "0.717",
+      "ratio": "0.72\u00d7 Ollama's speed, not graded",
+      "verdict": "unclear",
+      "why": "goinfer's two passes differ by 5.1%, past the 5% the grade allows.",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-1.5b/cpu/ttft-3900",
+      "checkpoint": "qwen2.5-coder-1.5b",
+      "machine": "cpu",
+      "prompt": 3900,
+      "value": 19426.0,
+      "peer": 11624.1,
+      "runs": "19453.4 / 19398.5",
+      "peer_runs": "11617.7 / 11630.5",
+      "ratio_raw": "0.598",
+      "ratio": "0.60\u00d7",
+      "verdict": "behind",
+      "why": "",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "phi3-mini-4k/cpu/ttft-128",
+      "checkpoint": "phi3-mini-4k",
+      "machine": "cpu",
+      "prompt": 128,
+      "value": 2193.9,
+      "peer": 974.4,
+      "runs": "2268.2 / 2119.6",
+      "peer_runs": "972.8 / 976.0",
+      "ratio_raw": "0.445",
+      "ratio": "0.45\u00d7 Ollama's speed, not graded",
+      "verdict": "unclear",
+      "why": "goinfer's two passes differ by 6.8%, past the 5% the grade allows. Two passes of three requests each; the figure is the mean of the passes' medians. CPU boost off (a 3.3 GHz ceiling), so every engine runs slower than it would with boost working.",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "phi3-mini-4k/cpu/ttft-512",
+      "checkpoint": "phi3-mini-4k",
+      "machine": "cpu",
+      "prompt": 512,
+      "value": 11520.4,
+      "peer": 3826.3,
+      "runs": "11509.7 / 11531.0",
+      "peer_runs": "3822.3 / 3830.3",
+      "ratio_raw": "0.332",
+      "ratio": "0.33\u00d7",
+      "verdict": "behind",
+      "why": "",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
+      }
+    },
+    {
+      "id": "phi3-mini-4k/cpu/ttft-3900",
+      "checkpoint": "phi3-mini-4k",
+      "machine": "cpu",
+      "prompt": 3900,
+      "value": 68029.4,
+      "peer": 33308.2,
+      "runs": "68127.6 / 67931.1",
+      "peer_runs": "33228.8 / 33387.6",
+      "ratio_raw": "0.490",
+      "ratio": "0.49\u00d7",
+      "verdict": "behind",
+      "why": "",
+      "date": "2026-12-04",
+      "source": {
+        "path": "docs/measurements/ks13-x86-peers-2026-12-04/README.md",
+        "heading": "The rows goinfer.dev cites, per pass"
       }
     }
   ],

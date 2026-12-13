@@ -722,22 +722,37 @@ func SweepTempGIW(ops Ops, out string) {
 
 // orphanedTemp reports whether name is a TempGIWPath name of stem whose process has exited.
 func orphanedTemp(name, stem string) bool {
-	mid, ok := strings.CutPrefix(name, stem+".")
+	s, pid, ok := tempName(name)
+	return ok && s == stem && !processRunning(pid)
+}
+
+// OrphanedTemp reports whether name (a file name, no directory) is a TempGIWPath name, of any sidecar, whose process has
+// exited here: the temporary file of an interrupted build, which only a repeat of the same load sweeps (SweepTempGIW). A
+// live build in another PID namespace looks exited, as it does to that sweep.
+func OrphanedTemp(name string) bool {
+	_, pid, ok := tempName(name)
+	return ok && !processRunning(pid)
+}
+
+// tempName parses a TempGIWPath name, <stem>.<pid>-<16 hex>.tmp.giw, into its stem and pid.
+func tempName(name string) (stem string, pid int, ok bool) {
+	mid, ok := strings.CutSuffix(name, tempInfix)
 	if !ok {
-		return false
+		return "", 0, false
 	}
-	if mid, ok = strings.CutSuffix(mid, tempInfix); !ok {
-		return false
+	i := strings.LastIndexByte(mid, '.')
+	if i < 0 {
+		return "", 0, false
 	}
-	pidStr, tag, ok := strings.Cut(mid, "-")
+	pidStr, tag, ok := strings.Cut(mid[i+1:], "-")
 	if !ok {
-		return false
+		return "", 0, false
 	}
 	pid, err := strconv.Atoi(pidStr)
 	if _, terr := strconv.ParseUint(tag, 16, 64); err != nil || terr != nil {
-		return false
+		return "", 0, false
 	}
-	return !processRunning(pid)
+	return mid[:i], pid, true
 }
 
 // processRunning reports whether pid names a running process in this PID namespace. An error other than "finished" (a

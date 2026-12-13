@@ -4,10 +4,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 	"github.com/townsendmerino/goinfer/pull"
 )
 
@@ -74,8 +77,9 @@ build). A sidecar in an older format is never opened again, and stays on disk un
 and, with -apply, deletes them. Each goes with the files a build writes beside it under its name (.verified,
 .lora.json, .lora.json.tmp, .wscales, and a copy a publish moved aside, .replaced-*), and those files are listed and
 deleted too where their old-format sidecar is already gone. It never touches this build's version or a newer one, a
-legacy unversioned name, a transcode in progress, or the files beside any of them. By default it looks in the pull
-cache; -dir looks under another directory instead (sidecars sit beside their source model).
+legacy unversioned name, a transcode in progress, or the files beside any of them. It also lists, and does not remove,
+the temporary file of a build whose process has exited (an interrupted load), with its size. By default it looks in the
+pull cache; -dir looks under another directory instead (sidecars sit beside their source model).
 `
 
 // runPruneSidecars is `cache prune-sidecars`: a dry run by default, -apply to delete each listed entry with remove
@@ -107,6 +111,7 @@ func runPruneSidecars(args []string, giwVersion int, remove func(string, pull.St
 		return 1
 	}
 	root, stale := listing.Root, listing.Stale
+	fmt.Print(orphanedTempLines(root))
 	// An unreadable directory may hold stale sidecars this run cannot see, so the listing is incomplete and the exit is 1.
 	for _, e := range listing.Unreadable {
 		fmt.Fprintf(os.Stderr, "%s cache prune-sidecars: could not read %v\n", self(), e)
@@ -169,6 +174,40 @@ func runPruneSidecars(args []string, giwVersion int, remove func(string, pull.St
 		fmt.Printf("\n%s removed, %s reclaimed%s.%s\n", fileUnit(tally.sidecars, tally.companions), reclaimed, rest, incomplete)
 		return exitIncomplete(incomplete)
 	}
+}
+
+// orphanedTempLines lists, under root, each sidecar build's temporary file whose process has exited (sidecar.OrphanedTemp: an
+// interrupted load) with its size, or is "" when there is none. They are listed, never removed: the same load run again
+// sweeps its own, and a build in another container on the same disk looks exited from here. A path the walk cannot read is
+// passed over; the stale listing reports it.
+func orphanedTempLines(root string) string {
+	type temp struct {
+		path  string
+		bytes int64
+	}
+	var temps []temp
+	var total int64
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() || !sidecar.OrphanedTemp(d.Name()) {
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			temps = append(temps, temp{p, info.Size()})
+			total += info.Size()
+		}
+		return nil
+	})
+	if len(temps) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Temporary sidecars of builds that are no longer running (an interrupted load), %s; not removed here: "+
+		"loading the same model again removes its own, or delete them by hand:\n", pull.HumanBytes(total))
+	for _, t := range temps {
+		fmt.Fprintf(&b, "  tmp  %10s  %s\n", pull.HumanBytes(t.bytes), t.path)
+	}
+	b.WriteString("\n")
+	return b.String()
 }
 
 // fileUnit is "N stale sidecar(s)", with " and M companion file(s)" when there are any.

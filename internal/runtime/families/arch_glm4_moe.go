@@ -1,8 +1,11 @@
 package families
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
@@ -19,9 +22,7 @@ func glm4moeArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSch
 	if err := cfg.ValidateGlm4Moe(); err != nil {
 		return nil, nil, err
 	}
-	// GLM nests rope_theta + partial_rotary_factor inside rope_parameters
-	// (rope_type "default"); there is no top-level rope_theta.
-	spec, partialRotary, err := rope.ParseFlat(cfg.RopeParameters)
+	spec, partialRotary, err := glm4moeRoPE(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("decoder(glm4_moe): %w", err)
 	}
@@ -71,4 +72,38 @@ func glm4moeArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSch
 		EmbedScale:     0,
 		TiedLMHead:     false, // finalized from lm_head.weight presence at load
 	}, &Glm4MoETensorSchema, nil
+}
+
+// glm4moeRoPE reads GLM's RoPE as HF's Glm4MoeConfig does (convert_rope_params_to_dict): the rope object is rope_scaling
+// when set, else rope_parameters; rope_theta and partial_rotary_factor inside it win, else the top-level keys the released
+// GLM-4.5 to 4.7 configs carry, else 1e4 and 0.5.
+func glm4moeRoPE(cfg *Config) (*rope.LayerSpec, float64, error) {
+	raw := cfg.RopeScaling
+	if len(raw) == 0 || string(raw) == "null" {
+		raw = cfg.RopeParameters
+	}
+	obj := map[string]json.RawMessage{}
+	if len(raw) > 0 && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return nil, 0, fmt.Errorf("rope_parameters: %w", err)
+		}
+	}
+	if _, ok := obj["rope_type"]; !ok {
+		if t, ok := obj["type"]; ok {
+			obj["rope_type"] = t
+		} else {
+			obj["rope_type"] = json.RawMessage(`"default"`)
+		}
+	}
+	if _, ok := obj["rope_theta"]; !ok {
+		obj["rope_theta"] = json.RawMessage(strconv.FormatFloat(cmp.Or(cfg.RoPEGlobalBase, 10000), 'g', -1, 64))
+	}
+	if _, ok := obj["partial_rotary_factor"]; !ok {
+		obj["partial_rotary_factor"] = json.RawMessage(strconv.FormatFloat(cmp.Or(cfg.PartialRotaryFactor, 0.5), 'g', -1, 64))
+	}
+	merged, err := json.Marshal(obj)
+	if err != nil {
+		return nil, 0, err
+	}
+	return rope.ParseFlat(merged)
 }

@@ -1,0 +1,10 @@
+# quant 0.5B: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# preflight OK: gate load · loadavg [3.02 2.98 4.27] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:670 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 118 MiB]
+  [cache-check] goinfer       0.5B:512 repeat/fresh=0.48  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 2 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[35.8,34.9]}
+  [cache-check] ollama        0.5B:512 repeat/fresh=0.53  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"ollama","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 2 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[33.6,33.4]}
+  [cache-check] llamacpp      0.5B:512 repeat/fresh=0.16  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"llamacpp","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 2 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[36.1,35.9]}
+
+wrote /home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/smoke/s-ttft.json

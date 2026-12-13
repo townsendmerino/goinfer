@@ -81,6 +81,29 @@ func vsText(s *Speed) string {
 	return s.Ratio
 }
 
+// ttftVsText is how a time to first token's verdict reads; Ratio is the record's ratio, greater than 1 when goinfer is
+// faster.
+func ttftVsText(t *TTFT) string {
+	switch t.Verdict {
+	case "ahead":
+		return t.Ratio + " faster than Ollama"
+	case "behind":
+		return t.Ratio + " Ollama's speed"
+	case "level":
+		return "level with Ollama"
+	}
+	return t.Ratio
+}
+
+// msText prints a time to first token to the one decimal its record carries ("4198.0", not "4198").
+func msText(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
+
+// msBar is a time bar's width, scaled to the longer of the row's two times: prompt lengths differ by tenfold, so the
+// rows do not share a scale.
+func msBar(v float64, t *TTFT) string {
+	return strconv.FormatFloat(v/max(t.Value, t.Peer)*100, 'f', 1, 64)
+}
+
 func barWidth(v *float64, max float64) string {
 	if v == nil || max <= 0 {
 		return "0"
@@ -165,6 +188,10 @@ func (m *Model) funcs(cfg Config) template.FuncMap {
 		"otherGap": func() string { return "Never measured on a machine like yours, so no speed is shown." },
 		"anySpeed": func(c *Checkpoint) bool { return len(c.Speed) > 0 },
 		"speedOf":  func(c *Checkpoint, key string) *Speed { return c.Speed[key] },
+		"ttftOf":   func(c *Checkpoint, key string) []*TTFT { return c.TTFT[key] },
+		"ms":       msText,
+		"msBar":    msBar,
+		"ttftVs":   ttftVsText,
 		"fitOf":    func(c *Checkpoint, key string) Fit { return c.Fit[key] },
 	}
 }

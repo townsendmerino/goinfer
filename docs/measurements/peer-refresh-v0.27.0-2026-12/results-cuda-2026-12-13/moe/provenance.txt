@@ -1,0 +1,78 @@
+part      moe
+started   2026-12-13 11:12:28 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 118 MiB;
+steps     all
+state     load 6.53 9.01 7.35 MemAvailable 59047 MiB swap 364 MiB VRAM 670 MiB
+part      moe
+started   2026-12-13 12:40:31 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     all
+state     load 0.82 1.10 3.36 MemAvailable 57171 MiB swap 1594 MiB VRAM 844 MiB
+part      moe
+started   2026-12-13 12:52:29 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b,lc-35b
+state     load 13.68 9.21 5.89 MemAvailable 57638 MiB swap 2152 MiB VRAM 844 MiB
+finished  2026-12-13 13:10:07 PST rc=1 load 1.23 1.48 2.71 MemAvailable 58222 MiB swap 2323 MiB VRAM 844 MiB
+part      moe
+started   2026-12-13 13:12:11 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b
+state     load 12.07 5.89 4.19 MemAvailable 57323 MiB swap 2113 MiB VRAM 844 MiB
+finished  2026-12-13 13:19:15 PST rc=1 load 1.36 2.36 3.09 MemAvailable 57818 MiB swap 2167 MiB VRAM 844 MiB
+part      moe
+started   2026-12-13 13:20:29 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b-ollama
+state     load 9.76 4.78 3.88 MemAvailable 57279 MiB swap 2145 MiB VRAM 844 MiB
+finished  2026-12-13 13:26:04 PST rc=0 load 0.96 2.19 2.99 MemAvailable 58670 MiB swap 3278 MiB VRAM 844 MiB

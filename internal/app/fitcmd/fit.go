@@ -43,9 +43,10 @@ const fitUsage = `%[1]s fit <path> — show how this checkpoint would be placed 
   fit <file.gguf|dir> -quant int8int8
   fit <file.gguf> -direct-load   price the cpu line as the load -direct-load makes (the weights built in
                                  the heap) instead of the default load through a sidecar .giw
-  fit <file.gguf|dir> -profile testdata/machines/<box>.json [-backend B] [-json]
+  fit <file.gguf|dir> -profile testdata/machines/<box>.json [-backend B] [-direct-load] [-json]
                                  price it against a recorded machine as Load's own check would,
-                                 without loading it; exit 0 when it proceeds, 4 when refused
+                                 without loading it; exit 0 when it proceeds, 4 when refused. On
+                                 the cpu backend it prices the load the cpu line prices
   fit <file.gguf|dir> -measure   also self-measure decode rate on the best admitted backend
                                   (tasks/task-fit-to-hardware.md §5) — a REAL load + a short decode,
                                   not free like the report above; off by default
@@ -78,7 +79,7 @@ func Run(args []string) int {
 	moeCache := fs.Bool("moe-cache-experts", false, "with -profile: the load builds a CUDA expert cache")
 	stream := fs.Bool("stream-weights", false, "with -profile: the load streams its weights")
 	asJSON := fs.Bool("json", false, "with -profile: print the answer as one line of JSON")
-	directLoad := fs.Bool("direct-load", false, "price the cpu line as the load -direct-load makes, the weights built in the heap, instead of the default load through a sidecar .giw")
+	directLoad := fs.Bool("direct-load", false, "price the cpu line (and -profile on the cpu backend) as the load -direct-load makes, the weights built in the heap, instead of the default load through a sidecar .giw")
 	measure := fs.Bool("measure", false, "self-measure decode rate on the best admitted backend (tasks/task-fit-to-hardware.md §5) — a real load + short decode, not free")
 
 	var path string
@@ -105,6 +106,12 @@ func Run(args []string) int {
 		return 1
 	}
 	path = resolved
+	explicitQuant := ""
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "quant" {
+			explicitQuant = *quant
+		}
+	})
 	if *profile != "" {
 		opts := decoder.Options{Quant: *quant, Backend: *backend, MoECacheExperts: *moeCache, StreamWeights: *stream, ResidentWindowedKV: true}
 		fs.Visit(func(f *flag.Flag) {
@@ -118,7 +125,7 @@ func Run(args []string) int {
 		if *kvI8 {
 			opts.KVQuant = "i8"
 		}
-		return runProfile(os.Stdout, path, *profile, opts, *asJSON)
+		return runProfile(os.Stdout, path, *profile, opts, profileRoute{explicitQuant: explicitQuant, directLoad: *directLoad}, *asJSON)
 	}
 	// An explicit -ctx pins it (declines rather than auto-shrinks); the default is NOT pinned.
 	ctxPinned := false
@@ -135,12 +142,6 @@ func Run(args []string) int {
 	// only "cpu" needs its free bytes captured early; freeBytesFor still queries the rest live.
 	hostFreeBeforeLoad := decoder.HostRAMAvailableBytes()
 
-	explicitQuant := ""
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "quant" {
-			explicitQuant = *quant
-		}
-	})
 	residentCtx := 0
 	if ctxPinned {
 		residentCtx = *ctx // an explicit -ctx is a pin, as it is for Load
@@ -238,7 +239,7 @@ func Run(args []string) int {
 		planOf[l.backend] = l.plan
 	}
 	if *measure {
-		selfMeasure(admitted, srcOf, planOf, *kvF16, *kvI8)
+		selfMeasure(admitted, srcOf, planOf, residentCtx, *kvF16, *kvI8)
 	}
 	if failed {
 		return 1
@@ -393,15 +394,21 @@ func planFor(m *decoder.Model, backend string, free int64, req fit.PlanRequest) 
 // GPU they compiled in, not the CPU fallback every build has.
 // selfMeasureOptions builds the decoder.Options selfMeasure loads with so that the probe executes under the same placement,
 // context, windowed-KV default, and KV precision that Plan just admitted (in particular MoECacheExperts when Plan chose
-// PlacementExpertCached, so a large MoE checkpoint does not attempt an all-resident upload and OOM during -measure).
-func selfMeasureOptions(backend string, src fitSource, plan fit.Plan, kvF16, kvI8 bool) decoder.Options {
+// PlacementExpertCached, so a large MoE checkpoint does not attempt an all-resident upload and OOM during -measure). On "cpu"
+// the context is residentCtx, the -ctx pin (0 for none), as the load fit prices takes it: an unpinned cpu plan's Ctx can be the
+// model's whole window, which pinned on this direct build is refused where the load would cap it.
+func selfMeasureOptions(backend string, src fitSource, plan fit.Plan, residentCtx int, kvF16, kvI8 bool) decoder.Options {
+	ctx := plan.Ctx
+	if backend == "cpu" {
+		ctx = residentCtx
+	}
 	opts := decoder.Options{
 		Backend:              backend,
 		Quant:                src.quant,
 		ActQuantGroup:        src.group,
 		DirectLoad:           true,
 		ResidentWindowedKV:   true,
-		ResidentContext:      plan.Ctx,
+		ResidentContext:      ctx,
 		MoECacheExperts:      plan.Placement == fit.PlacementExpertCached,
 		NativeExperts:        true,
 		NativeExpertsDefault: true,
@@ -415,7 +422,7 @@ func selfMeasureOptions(backend string, src fitSource, plan fit.Plan, kvF16, kvI
 	return opts
 }
 
-func selfMeasure(admitted []string, srcOf map[string]fitSource, planOf map[string]fit.Plan, kvF16, kvI8 bool) {
+func selfMeasure(admitted []string, srcOf map[string]fitSource, planOf map[string]fit.Plan, residentCtx int, kvF16, kvI8 bool) {
 	if len(admitted) == 0 {
 		fmt.Println("\n(measure) no backend admitted this checkpoint — nothing to probe")
 		return
@@ -429,7 +436,7 @@ func selfMeasure(admitted []string, srcOf map[string]fitSource, planOf map[strin
 	}
 
 	src := srcOf[backend] // what fit planned this backend on: the load's quant, and its sidecar when one is fresh
-	pm, err := decoder.Load(src.path, selfMeasureOptions(backend, src, planOf[backend], kvF16, kvI8))
+	pm, err := decoder.Load(src.path, selfMeasureOptions(backend, src, planOf[backend], residentCtx, kvF16, kvI8))
 	if err != nil {
 		fmt.Printf("\n(measure) %s: load failed, skipping probe: %v\n", backend, err)
 		return

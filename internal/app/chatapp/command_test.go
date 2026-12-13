@@ -1,6 +1,7 @@
 package chatapp
 
 import (
+	"context"
 	"os"
 	"reflect"
 	"strings"
@@ -86,7 +87,7 @@ func TestCommand_demoRunsOneTurnAndRestoresTheJSONSetting(t *testing.T) {
 	if jsonDemo == "" {
 		t.Fatal("no JSON demo without a system prompt to run")
 	}
-	s, err := loadFromPath(tinyChatModel(t), decoder.Options{Backend: "cpu"}, false, "")
+	s, err := loadFromPath(context.Background(), tinyChatModel(t), decoder.Options{Backend: "cpu"}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}

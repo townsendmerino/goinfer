@@ -1,0 +1,33 @@
+part      moe
+started   2026-12-13 13:20:29 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b-ollama
+state     load 9.76 4.78 3.88 MemAvailable 57279 MiB swap 2145 MiB VRAM 844 MiB
+== fit checks 2026-12-13 13:20:30 PST load 9.76 4.78 3.88 MemAvailable 57255 MiB swap 2145 MiB VRAM 844 MiB
+fit M26-ctx2048: cuda-resident (int4) | fit: 2048-token cap needs 0.72 GiB KV (weights 13.56 GiB, budget 31.01 GiB, 30.30 GiB left for a request's own prefill) | KV plan: 1 conversation x 2048 positions (4 asked for; --ctx 2048)
+fit M35-ctx32768: cuda-resident (int4) | fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 27.84 GiB, 26.58 GiB left for a request's own prefill) | KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+== fit checks done 2026-12-13 13:21:38 PST
+=== skip d-26b (not in t-26b-ollama)
+=== skip t-26b (not in t-26b-ollama)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 4.42 4.21 3.75 MemAvailable 58662 MiB swap 3317 MiB VRAM 844 MiB
+=== settle: load 4.42 >= 0.8, waiting (0/600s)
+=== settle: load 3.23 >= 0.8, waiting (20/600s)
+=== settle: load 2.31 >= 0.8, waiting (40/600s)
+=== settle: load 1.66 >= 0.8, waiting (60/600s)
+=== settle: load 1.19 >= 0.8, waiting (80/600s)
+=== settle: load 0.85 >= 0.8, waiting (100/600s)
+=== settle: load 0.61 < 0.8 after 120s
+=== 2026-12-13 13:23:42 PST START t-26b-ollama load 0.61 2.82 3.29 MemAvailable 58800 MiB swap 3298 MiB VRAM 844 MiB
+=== 2026-12-13 13:26:04 PST END t-26b-ollama rc=0 (142s)
+=== skip lc-35b (not in t-26b-ollama)
+finished  2026-12-13 13:26:04 PST rc=0 load 0.96 2.19 2.99 MemAvailable 58670 MiB swap 3278 MiB VRAM 844 MiB
