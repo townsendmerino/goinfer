@@ -391,6 +391,11 @@ Totals for waited cells: 8 differing in 1,491 (4 in 1,011 on the unpatched binar
 
 ## The v0.26.0 control (registered before its first cell; not queued when this was written)
 
+**Not run (2026-12-12 19:32 PST, the maintainer's decision).** Its two jobs were queued for the night of 2026-12-12
+and removed from the queue before they started. On a box that still gives a wrong prefill at about the earlier rate
+(see "Memory-speed test result"), a v0.26.0 result cannot tell v0.26.0 from v0.27.0. The registration below stands
+and the preparation is kept (`v026-prep/`, the loop's source, `run-soak.sh F`) for when the box is trusted again.
+
 - **Question.** Does v0.26.0 give a cold 2,048-token prefill whose logits differ, in the same regime? That says whether
   the defect is a regression between the two tags or older.
 - **Instrument.** `run-soak.sh F`. v0.26.0's `TestPrefillDecomp` has no loop and no hash, so the cell is one new test
@@ -676,5 +681,5 @@ the fabric clock set by hand to 1,800 MHz. Setting the fabric clock did not remo
 - A memory check that found no errors and this result do not conflict: see the amendment above.
 
 Next, and not this session's to change: the memory profile off (2,133 MT/s), which is the test first registered
-above, then two sticks at a time. Tonight's two v0.26.0 jobs run under the same setting as this run; a wrong cell in
-them now says nothing about v0.26.0 against v0.27.0 beyond what this result already says about the box.
+above, then two sticks at a time. The two v0.26.0 jobs queued for this night were removed at the maintainer's
+decision (see "The v0.26.0 control").
