@@ -27,6 +27,37 @@
 > 2026-12-10 to ship are not changed here; what the stated reasons for that decision rested on is marked (C5), and its
 > wording is left to the maintainer.
 
+> **Addendum, 2026-12-13: what PT2 found after the correction above.** The correction gives the counts and readings as they
+> stood after PT2's first control. Where it, C1 to C6 and the correction to the "same bits" row say otherwise, this addendum
+> has the later reading.
+> - **The count.** At 3,600 MT/s, PT2's waited-upload loops gave 9 wrong prefills in 3,036 (about 1 in 337), on the
+>   unpatched v0.27.0 test binary (4 in 1,011 waited cells) and on debug builds of it ("The memory-speed test at 2,133 MT/s,
+>   2026-12-12 19:47 PST, before any cell"). Every one had the overlap off for that prefill. The one wrong served cell of 27,
+>   with the overlap on, is unchanged.
+> - **What a wrong result is.** Where the slot check ran after waited uploads, a differing cell came with one byte of one
+>   expert's weight stack in a cache slot differing from its host source in one bit, and a second readback gave the same
+>   byte ("Fourth control result, 2026-12-12": layer 33, expert 108, `8a` read as `9a`; "Fifth control result, 2026-12-12":
+>   layer 4, expert 215, `a4` read as `b4`). Both are bit 4, at offset 3,672 of a 4 KiB page. 5,000 re-uploads of the
+>   flipped expert straight after the event, and a bare transfer test of 9.48 TiB ("A bare transfer test, 2026-12-12"),
+>   found no flip; PT2 says the bare test does not clear the host memory, the transfer or the card.
+> - **The memory speed.** The machine's memory ran at 3,600 MT/s under the firmware's memory profile. A hand-set fabric clock
+>   at that speed did not remove the fault ("Memory-speed test result, 2026-12-12"). With the profile off, at 2,133 MT/s,
+>   2,880 of 2,880 cells and 48 of 48 reference prefills were identical on one boot ("Two repeats at 2,133 MT/s, result,
+>   2026-12-13"). PT2 calls that strong evidence that the memory speed is the cause. Not shown: another boot, which of the
+>   two settings the profile changed, the speed at which it breaks, and which part (the memory, the CPU's memory controller
+>   or the board).
+> - **Decided 2026-12-13:** the machine stays at 2,133 MT/s and memory-speed testing stops ("The maintainer's decision,
+>   2026-12-13 04:44 PST"). PT2's v0.26.0 control was not run.
+> - **What this changes in the correction above.** "The cause is not known": by strong evidence it is the machine's memory
+>   speed; the part at fault is not known. "The overlap is not cleared either": no result implicates the overlap; every
+>   counted wrong prefill had it off. C3: the 490 identical cells are evidence of nothing either way; on that machine a run
+>   of 490 identical cells came out about one time in five whatever the code. C5: the two results of 2026-12-09 were not a
+>   one-off, but they point to the machine and not to this change; the decision to ship stands. C6 and the "same bits" row:
+>   their passes stand as passes; a flipped bit makes identical runs differ and cannot make different runs agree.
+> - **This record's own readings** (the pairs, the decomposition, the served cell and the device suite, 2026-12-09 and
+>   2026-12-10) were taken on that machine at 3,600 MT/s. The timings stand as measured and are not comparable with a timing
+>   there at 2,133 MT/s until the old side is measured again ("The maintainer's decision, 2026-12-13 04:44 PST").
+
 **Status: graded on 2026-12-10. The conditions of the bit-identical speed rule hold, so the change ships under it, on by
 default.** The rule is the repository's standing one (`CLAUDE.md`, "Measurement discipline").
 
