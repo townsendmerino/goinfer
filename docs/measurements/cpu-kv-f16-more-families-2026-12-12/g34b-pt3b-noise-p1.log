@@ -1,0 +1,71 @@
+== start Sun Dec 13 11:11:42 AM PST 2026 load 2.87 5.21 3.67 MemAvailable:   11086528 kB
+=== RUN   TestCPUKVF16Gemma3NoiseControl
+[pt3b-ctl] ref row 32 tok=99382 p(106,107,108)=[1.126e-09 4.476e-06 1.598e-06]
+[pt3b-ctl] ref row 33 tok=107 p(106,107,108)=[0.0006119 0.6404 0.1746]
+[pt3b-ctl] ref row 34 tok=106 p(106,107,108)=[0.9325 7.012e-07 8.671e-07]
+[pt3b-ctl] ref row 35 tok=106 p(106,107,108)=[0.9991 0.0008578 3.11e-06]
+[pt3b-ctl] ref row 36 tok=106 p(106,107,108)=[1 8.946e-07 3.44e-10]
+[pt3b-ctl] seed=none f32 quant=0 meanKL=0.05487 meanKL_without_rows35_36=0.05149 agree=93.8%
+[pt3b-ctl] seed=none f32 row 32 KL=0.09828 top1=99382 p(106,107,108)=[1.557e-09 6.61e-06 1.96e-06]
+[pt3b-ctl] seed=none f32 row 33 KL=0.05431 top1=107 p(106,107,108)=[0.0004059 0.5941 0.1195]
+[pt3b-ctl] seed=none f32 row 34 KL=0.06018 top1=106 p(106,107,108)=[0.8549 3.053e-06 1.458e-06]
+[pt3b-ctl] seed=none f32 row 35 KL=0.31912 top1=106 p(106,107,108)=[0.7228 0.1297 0.04163]
+[pt3b-ctl] seed=none f32 row 36 KL=0.00002 top1=106 p(106,107,108)=[1 5.768e-07 4.763e-07]
+[pt3b-ctl] seed=none f16 quant=2 meanKL=0.31638 meanKL_without_rows35_36=0.06276 agree=89.1%
+[pt3b-ctl] seed=none f16 row 32 KL=0.32348 top1=236761 p(106,107,108)=[1.329e-09 5.64e-06 1.749e-06]
+[pt3b-ctl] seed=none f16 row 33 KL=0.04113 top1=107 p(106,107,108)=[0.0003308 0.6803 0.1074]
+[pt3b-ctl] seed=none f16 row 34 KL=0.02943 top1=106 p(106,107,108)=[0.9609 9.623e-07 3.076e-07]
+[pt3b-ctl] seed=none f16 row 35 KL=16.07302 top1=108 p(106,107,108)=[1.027e-07 0.05994 0.9401]
+[pt3b-ctl] seed=none f16 row 36 KL=0.28382 top1=106 p(106,107,108)=[0.7529 0.1964 0.007814]
+[pt3b-ctl] seed=1 f32 quant=0 meanKL=0.22689 meanKL_without_rows35_36=0.05398 agree=90.6%
+[pt3b-ctl] seed=1 f32 row 32 KL=0.09105 top1=99382 p(106,107,108)=[9.617e-10 3.956e-06 1.113e-06]
+[pt3b-ctl] seed=1 f32 row 33 KL=0.04553 top1=107 p(106,107,108)=[0.0002646 0.6586 0.1012]
+[pt3b-ctl] seed=1 f32 row 34 KL=0.01879 top1=106 p(106,107,108)=[0.9024 1.805e-06 9.294e-07]
+[pt3b-ctl] seed=1 f32 row 35 KL=11.17398 top1=107 p(106,107,108)=[1.38e-05 0.9534 0.04536]
+[pt3b-ctl] seed=1 f32 row 36 KL=0.00027 top1=106 p(106,107,108)=[0.9997 9.947e-06 1.286e-06]
+[pt3b-ctl] seed=1 f16 quant=2 meanKL=0.21588 meanKL_without_rows35_36=0.06186 agree=90.6%
+[pt3b-ctl] seed=1 f16 row 32 KL=0.38426 top1=236761 p(106,107,108)=[2.01e-09 4.691e-06 9.293e-07]
+[pt3b-ctl] seed=1 f16 row 33 KL=0.13658 top1=107 p(106,107,108)=[8.993e-05 0.5638 0.07795]
+[pt3b-ctl] seed=1 f16 row 34 KL=0.48156 top1=106 p(106,107,108)=[0.4972 1.619e-05 6.653e-06]
+[pt3b-ctl] seed=1 f16 row 35 KL=8.55271 top1=108 p(106,107,108)=[0.0001906 0.1029 0.8879]
+[pt3b-ctl] seed=1 f16 row 36 KL=1.42866 top1=106 p(106,107,108)=[0.2396 0.04078 0.003934]
+[pt3b-ctl] seed=2 f32 quant=0 meanKL=0.16911 meanKL_without_rows35_36=0.06662 agree=87.5%
+[pt3b-ctl] seed=2 f32 row 32 KL=0.21431 top1=236761 p(106,107,108)=[1.923e-09 4.51e-06 1.166e-06]
+[pt3b-ctl] seed=2 f32 row 33 KL=0.10218 top1=107 p(106,107,108)=[0.0002426 0.6319 0.07046]
+[pt3b-ctl] seed=2 f32 row 34 KL=0.36975 top1=106 p(106,107,108)=[0.5556 7.098e-06 3.215e-06]
+[pt3b-ctl] seed=2 f32 row 35 KL=4.81943 top1=108 p(106,107,108)=[0.008015 0.007995 0.9483]
+[pt3b-ctl] seed=2 f32 row 36 KL=1.87324 top1=61103 p(106,107,108)=[0.1536 1.261e-07 2.648e-07]
+[pt3b-ctl] seed=2 f16 quant=2 meanKL=0.13186 meanKL_without_rows35_36=0.05287 agree=90.6%
+[pt3b-ctl] seed=2 f16 row 32 KL=0.04972 top1=99382 p(106,107,108)=[1.184e-09 4.96e-06 1.806e-06]
+[pt3b-ctl] seed=2 f16 row 33 KL=0.05546 top1=107 p(106,107,108)=[0.0006311 0.6335 0.1002]
+[pt3b-ctl] seed=2 f16 row 34 KL=0.03602 top1=106 p(106,107,108)=[0.8873 1.754e-06 9.939e-07]
+[pt3b-ctl] seed=2 f16 row 35 KL=1.26461 top1=108 p(106,107,108)=[0.2806 0.1065 0.5887]
+[pt3b-ctl] seed=2 f16 row 36 KL=3.89620 top1=580 p(106,107,108)=[0.02032 7.203e-05 0.006886]
+[pt3b-ctl] seed=3 f32 quant=0 meanKL=0.07014 meanKL_without_rows35_36=0.04268 agree=92.2%
+[pt3b-ctl] seed=3 f32 row 32 KL=0.01300 top1=99382 p(106,107,108)=[1.836e-09 9.518e-06 1.909e-06]
+[pt3b-ctl] seed=3 f32 row 33 KL=0.03106 top1=107 p(106,107,108)=[0.0005227 0.667 0.1198]
+[pt3b-ctl] seed=3 f32 row 34 KL=0.02703 top1=106 p(106,107,108)=[0.9217 1.757e-06 9.907e-07]
+[pt3b-ctl] seed=3 f32 row 35 KL=1.50057 top1=108 p(106,107,108)=[0.2215 0.2012 0.4482]
+[pt3b-ctl] seed=3 f32 row 36 KL=0.34267 top1=106 p(106,107,108)=[0.7099 0.005433 0.1502]
+[pt3b-ctl] seed=3 f16 quant=2 meanKL=0.09760 meanKL_without_rows35_36=0.05276 agree=92.2%
+[pt3b-ctl] seed=3 f16 row 32 KL=0.15826 top1=99382 p(106,107,108)=[1.699e-09 4.954e-06 1.453e-06]
+[pt3b-ctl] seed=3 f16 row 33 KL=0.05680 top1=107 p(106,107,108)=[0.0004268 0.6407 0.09778]
+[pt3b-ctl] seed=3 f16 row 34 KL=0.04155 top1=106 p(106,107,108)=[0.9023 1.672e-06 4.711e-07]
+[pt3b-ctl] seed=3 f16 row 35 KL=1.98780 top1=108 p(106,107,108)=[0.1361 0.0795 0.7641]
+[pt3b-ctl] seed=3 f16 row 36 KL=0.98717 top1=106 p(106,107,108)=[0.3726 0.3711 0.007452]
+[pt3b-ctl] seed=4 f32 quant=0 meanKL=0.21299 meanKL_without_rows35_36=0.05500 agree=93.8%
+[pt3b-ctl] seed=4 f32 row 32 KL=0.07141 top1=99382 p(106,107,108)=[1.135e-09 3.573e-06 9.997e-07]
+[pt3b-ctl] seed=4 f32 row 33 KL=0.04696 top1=107 p(106,107,108)=[0.0002647 0.6562 0.1048]
+[pt3b-ctl] seed=4 f32 row 34 KL=0.02567 top1=106 p(106,107,108)=[0.9087 1.514e-06 5.711e-07]
+[pt3b-ctl] seed=4 f32 row 35 KL=10.22048 top1=108 p(106,107,108)=[3.589e-05 0.2763 0.7188]
+[pt3b-ctl] seed=4 f32 row 36 KL=0.00064 top1=106 p(106,107,108)=[0.9994 0.0003293 4.24e-05]
+[pt3b-ctl] seed=4 f16 quant=2 meanKL=0.31855 meanKL_without_rows35_36=0.05910 agree=89.1%
+[pt3b-ctl] seed=4 f16 row 32 KL=0.23996 top1=236761 p(106,107,108)=[1.381e-09 3.244e-06 9.993e-07]
+[pt3b-ctl] seed=4 f16 row 33 KL=0.04892 top1=107 p(106,107,108)=[0.0003493 0.6709 0.0947]
+[pt3b-ctl] seed=4 f16 row 34 KL=0.01499 top1=106 p(106,107,108)=[0.9266 2.082e-06 6.707e-07]
+[pt3b-ctl] seed=4 f16 row 35 KL=7.20582 top1=107 p(106,107,108)=[0.0007326 0.9741 0.01773]
+[pt3b-ctl] seed=4 f16 row 36 KL=9.51742 top1=124707 p(106,107,108)=[7.356e-05 0.000143 0.0002088]
+--- PASS: TestCPUKVF16Gemma3NoiseControl (2880.03s)
+PASS
+watch: exit 0 peak VmRSS 10894 MB, min MemAvailable 5894 MB
+== end Sun Dec 13 11:59:44 AM PST 2026 rc=0
