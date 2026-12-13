@@ -3,6 +3,7 @@
 package chatapp
 
 import (
+	"context"
 	_ "embed"
 	"fmt"
 	"os"
@@ -20,7 +21,7 @@ func loadEmbedded(useTmp bool, opts decoder.Options) (*session, error) {
 			return nil, err
 		}
 		defer cleanup()
-		return loadFromPath(path, opts, true, "")
+		return loadFromPath(context.Background(), path, opts, true, "")
 	}
 	raw, err := embeddedModelBytes()
 	if err != nil {

@@ -44,9 +44,46 @@ func verdictOf(a fit.FitAnswer) string {
 	}
 }
 
-// runProfile prices path under opts as Load's memory check would on the machine profilePath records, without loading it, and
-// writes the answer to w. It returns the exit code.
-func runProfile(w io.Writer, path, profilePath string, opts decoder.Options, asJSON bool) int {
+// profileRoute is what chooses the load -profile prices on the cpu backend, as it chooses fit's cpu line: the -quant given
+// (explicitQuant, "" for the per-family default) and -direct-load.
+type profileRoute struct {
+	explicitQuant string
+	directLoad    bool
+}
+
+// profileAnswer is the memory check of the load of path under opts against avail bytes available. On the cpu backend it is the
+// load fit's cpu line prices (sourceFor): a fresh sidecar's .giw check, the sidecar load's own checks on a .gguf's header where
+// the load builds its sidecar first (a refusal of those checks is the answer's Decline), or the direct build's. -stream-weights
+// always reads through the sidecar, so -direct-load does not change its route. Another backend is priced on path as given.
+func profileAnswer(path string, opts decoder.Options, r profileRoute, avail int64) (fit.FitAnswer, error) {
+	if opts.Backend == "auto" {
+		opts.Backend = decoder.AutoBackend().Backend
+	}
+	if opts.Backend != "" && opts.Backend != "cpu" {
+		return decoder.FitQueryAvailable(path, opts, avail)
+	}
+	src, err := sourceFor(path, opts.Quant, r.explicitQuant, "cpu", r.directLoad && !opts.StreamWeights)
+	if err != nil {
+		return fit.FitAnswer{}, err
+	}
+	opts.Backend, opts.Quant, opts.ActQuantGroup = "cpu", src.quant, src.group
+	if src.sidecarFor != "cpu" {
+		return decoder.FitQueryAvailable(src.path, opts, avail)
+	}
+	pre := decoder.PreflightSidecarLoadAvailable(src.path, opts, avail)
+	if pre.HeaderErr != nil {
+		return fit.FitAnswer{}, pre.HeaderErr
+	}
+	a := pre.Fit
+	if pre.Refusal != nil {
+		a.Fits, a.Decline = false, pre.Refusal.Error()
+	}
+	return a, nil
+}
+
+// runProfile prices path under opts as Load's memory check would on the machine profilePath records (profileAnswer), without
+// loading it, and writes the answer to w. It returns the exit code.
+func runProfile(w io.Writer, path, profilePath string, opts decoder.Options, route profileRoute, asJSON bool) int {
 	if strings.HasPrefix(path, "hf:") || strings.HasPrefix(path, "demo:") {
 		fmt.Fprintf(os.Stderr, "%s: fit -profile prices a local checkpoint; %s is a reference (pull it first)\n", self(), path)
 		return 1
@@ -65,7 +102,7 @@ func runProfile(w io.Writer, path, profilePath string, opts decoder.Options, asJ
 		fmt.Fprintf(os.Stderr, "%s: %s is not a machine profile (want a testdata/machines entry): %v\n", self(), profilePath, err)
 		return 1
 	}
-	a, err := decoder.FitQueryAvailable(path, opts, p.AvailableBytes)
+	a, err := profileAnswer(path, opts, route, p.AvailableBytes)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", self(), err)
 		return 1

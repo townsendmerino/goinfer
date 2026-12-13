@@ -151,7 +151,8 @@ func armTrip(label, what, path string, srcs []Source, banner string, onTrip func
 // StartBuild is StartLoad for the sidecar .giw build that a load of src makes before it loads: the same sources and
 // thresholds, with a baseline of its own, armed around the build alone. A trip calls cancel, which must cancel the context
 // the build runs under (the transcode checks it at every write and removes what it wrote), and wrapErr turns the build's
-// error after a trip into the abort message, an error satisfying errors.Is(err, decoder.ErrLoadAborted). stop is called
+// error after a trip into the abort message, an error satisfying both errors.Is(err, decoder.ErrLoadAborted) and errors.Is
+// for the build's own error. stop is called
 // once the build has returned.
 func StartBuild(src string, cancel func()) (wrapErr func(error) error, stop func()) {
 	if testing.Testing() && os.Getenv("GOINFER_SWAP_GUARD") == "" {
@@ -181,7 +182,7 @@ func armBuild(src string, cancel func(), srcs []Source, banner string) (wrapErr 
 		if err == nil || !tripped {
 			return err
 		}
-		return fmt.Errorf("sidecar build aborted: %s, and the partial file was removed; free memory or use a smaller model or quant: %w", reason, decoder.ErrLoadAborted)
+		return fmt.Errorf("sidecar build aborted: %s, and the partial file was removed; free memory or use a smaller model or quant: %w (the build stopped with: %w)", reason, decoder.ErrLoadAborted, err)
 	}
 	return wrap, t.watch.Stop
 }
