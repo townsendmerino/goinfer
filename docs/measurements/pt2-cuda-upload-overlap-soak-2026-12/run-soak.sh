@@ -37,6 +37,15 @@ mkdir -p "$OUT" "$OUT/keep" "$TMPDIR"
 T0=$(date +%s)
 box() { echo "load $(cut -d' ' -f1-3 /proc/loadavg); avail $(awk '/MemAvailable/ {printf "%.1f GB", $2/1048576}' /proc/meminfo); swap used $(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {printf "%.0f MiB", (t-f)/1024}' /proc/meminfo); VRAM $(nvidia-smi --query-gpu=memory.used --format=csv,noheader 2>/dev/null)"; }
 say() { echo "$(date '+%F %T %Z') [pt2 $JOB] $*" | tee -a "$OUT/run.log"; }
+REF_HASH=${PT2_REF_HASH:-19a448a385cf36a5}          # the 35B's waited-upload logits at cold 2,048, 1,024-row passes, 56 slots
+# wrongref LOG: prints why the process's reference prefill is wrong, or nothing when it is right.
+wrongref() {
+  local two got
+  two=$(grep -a -o 'stress: two waited-upload runs differ ([0-9a-f]*, [0-9a-f]*)' "$1" | head -1)
+  [ -n "$two" ] && { echo "${two#stress: }"; return; }
+  got=$(grep -a -o 'differ from the waited-upload logits ([0-9a-f]*)' "$1" | head -1 | sed 's/.*(\(.*\))/\1/')
+  [ -n "$got" ] && [ "$got" != "$REF_HASH" ] && echo "reference logits $got, not $REF_HASH"
+}
 wait_vram() { for _ in $(seq 90); do u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits); [ "$u" -lt 900 ] && break; sleep 1; done; }
 check_sha() { # <file> <want>
   local got; got=$(sha256sum "$1" | cut -d' ' -f1)
@@ -151,7 +160,7 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$J
   [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use; not started"; exit 75; }
   cd "$WT/backend/cuda" || exit 1
   say "start; binary $EBIN $ESHA; up to $E_BLOCKS blocks of $E_CELLS waited cells with per-run hashes $EVER; $(box)"
-  ecells=0; ediffer=0; ebroken=0; emism=0
+  ecells=0; ediffer=0; ebroken=0; emism=0; ewrongref=0
   for k in $(seq "$E_BLOCKS"); do
     [ $(( $(date +%s) - T0 )) -lt "$E_BUDGET_S" ] || { say "budget reached after $((k-1)) blocks"; break; }
     L=$OUT/$JOB-block$k.log; wait_vram
@@ -163,6 +172,14 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$J
     grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" && { [ "$JOB" != J ] || grep -a -q 'cacheSlots=56 ' "$L"; } || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
     fast=$(grep -a '^\[stress\] N=' "$L" | awk '{ for (i=1;i<=NF;i++) if ($i=="s;") { if ($(i-1)+0 < 5.5) c++ ; break } } END { print c+0 }')
     [ "$fast" -eq 0 ] || { say "STOP: block $k has $fast cells under 5.5 s, so the overlap was not off; nothing is counted"; ebroken=$((ebroken+1)); break; }
+    # A wrong reference prefill is a wrong prefill: the process's two waited reference runs differ, or its reference is not
+    # REF_HASH (the logits every clean process of this model and regime gives). It stops the loop like a differing cell.
+    rref=$(wrongref "$L")
+    if [ -n "$rref" ]; then
+      ewrongref=$((ewrongref+1)); ecells=$((ecells+$(grep -a -c '^\[stress\] N=' "$L"))); cp "$L" "$OUT/keep/"
+      say "block $k: a WRONG REFERENCE PREFILL ($rref) after $(grep -a -c '^\[stress\] N=' "$L") graded cells; a process with a wrong prefill, so no new process starts, as registered"
+      break
+    fi
     done_n=$(grep -a -c '^\[stress\] N=' "$L"); d=$(grep -a -c '^\[stress\] cell [0-9]* DIFFERS' "$L")
     v=$(grep -a -c '^\[stress\] VERIFY' "$L")
     ecells=$((ecells+done_n)); ediffer=$((ediffer+d)); emism=$((emism+v))
@@ -176,7 +193,8 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$J
     if [ "$done_n" -ne "$E_CELLS" ] || [ "$rc" -ne 0 ]; then ebroken=$((ebroken+1)); cp "$L" "$OUT/keep/"; say "block $k broke (rc=$rc): $(grep -a -E 'panic|stress: |runhash: |timed out' "$L" | tail -2 | cut -c1-300 | tr '\n' ' ')"; fi
   done
   echo "finished" > "$STATE"
-  say "RESULT control E (tag plus the patch, overlap off, a drain and a residual hash after every run): $ecells waited cells ran, $ediffer differ, $emism slot mismatches, $ebroken blocks broken; logs in $OUT"
+  say "RESULT control E (tag plus the patch, overlap off, a drain and a residual hash after every run): $ecells waited cells ran, $ediffer differ, $ewrongref wrong reference prefills, $emism slot mismatches, $ebroken blocks broken; logs in $OUT"
+  if [ "$ewrongref" -gt 0 ]; then say "FAIL: a reference prefill was wrong"; exit 1; fi
   if [ "$ediffer" -gt 0 ] || [ "$emism" -gt 0 ]; then say "FAIL: a waited cell differs or a slot does not hold its source"; exit 1; fi
   if [ "$ebroken" -gt 0 ]; then say "FAIL: the control broke; nothing is concluded"; exit 1; fi
   say "control E clean: $ecells waited cells identical"

@@ -683,3 +683,28 @@ the fabric clock set by hand to 1,800 MHz. Setting the fabric clock did not remo
 Next, and not this session's to change: the memory profile off (2,133 MT/s), which is the test first registered
 above, then two sticks at a time. The two v0.26.0 jobs queued for this night were removed at the maintainer's
 decision (see "The v0.26.0 control").
+
+## The memory-speed test at 2,133 MT/s, 2026-12-12 19:47 PST, before any cell
+
+- **The condition is now the test's first registration** ("The memory-speed test", above): the memory profile off.
+  The maintainer turned it off at about 19:38 to 19:40 PST; the firmware's save dialog, as he showed it, read
+  "A-XMP: [Profile 1]->[Disabled]", "DRAM Frequency: [DDR4-3600]->[Auto]", "FCLK Frequency: [1800MHz]->[Auto]", and
+  nothing else. Read here at 19:43 PST from udev: all four sticks (F4-3600C19-16GVRB) report
+  `MEMORY_DEVICE_n_CONFIGURED_SPEED_MTS=2133`. The fabric clock is on Auto, as the dialog says; its value is not
+  readable here without root. The box booted at 19:39:58 PST.
+- **The amendment for 3,600 MT/s with the fabric clock at 1,800 MHz** was run and is closed by its result
+  ("Memory-speed test result", above).
+- **The rate it is held against**, with that run added: 9 events in 3,036 graded waited cells (the 2,556 above, the
+  480 graded cells of the last run, and its one wrong reference prefill counted as an event), about 1 in 337. The
+  earlier counts did not count reference prefills, so a reference prefill counted now makes the rate slightly high,
+  not low. 960 cells and the 16 reference prefills of 8 processes clean: about a 6% chance at that rate.
+- **The stop rule, fixed before any cell.** In the last run the script logged a process whose two reference prefills
+  differed as a broken process and started the next one. `run-soak.sh` now counts a process whose two reference runs
+  differ, or whose reference is not `19a448a385cf36a5`, as a process with a wrong prefill: it reports it, starts no
+  new process, and exits 1. Proved before the first cell (`control-2026-12-12/plant-wrongref.log`): the detector on
+  the last run's own logs names process 4 and passes process 5, and a planted red (an expected hash no process gives)
+  stopped the loop after its first process, with exit 1.
+- **Outcomes, as first registered.** **960 clean cells** support the memory speed as the cause; they are not proof,
+  and stepping back up (2,933, then 3,200) is what would show where it breaks. **A wrong prefill** (a differing cell
+  or a wrong reference): the profile off is not enough, and the sticks or the board are next (two sticks at a time).
+  Either way it is one run, on a box under suspicion.

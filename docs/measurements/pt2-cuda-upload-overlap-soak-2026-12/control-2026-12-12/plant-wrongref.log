@@ -1,0 +1,10 @@
+# wrongref() on the 2026-12-12 18:20 run's own logs (default REF_HASH=19a448a385cf36a5)
+process 4 (the wrong one): [two waited-upload runs differ (e9421d8b1b4875b8, 19a448a385cf36a5)]
+process 5 (clean):         []
+
+# planted red: run-soak.sh J, 3 blocks of 3 cells, PT2_REF_HASH=0123456789abcdef (a hash no process gives), exit 1
+2026-12-12 19:45:42 PST [pt2 J] start; binary cuda-test-pt2 e4526bff6dd3616a885745640e575a39847050e2f41c70aaf4dfaa01f8d07ba4; up to 3 blocks of 3 waited cells with per-run hashes -decomp.slots 56; load 2.06 0.81 0.32; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 19:45:42 PST [pt2 J] block 1: 3 waited cells of a cold 2048-token prefill; load 2.06 0.81 0.32; avail 60.3 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 19:46:36 PST [pt2 J] block 1: a WRONG REFERENCE PREFILL (reference logits 19a448a385cf36a5, not 0123456789abcdef) after 3 graded cells; a process with a wrong prefill, so no new process starts, as registered
+2026-12-12 19:46:36 PST [pt2 J] RESULT control E (tag plus the patch, overlap off, a drain and a residual hash after every run): 3 waited cells ran, 0 differ, 1 wrong reference prefills, 0 slot mismatches, 0 blocks broken; logs in /home/francis/goinfer-bench/pt2-soak/out/jobJ-20261212-194542
+2026-12-12 19:46:36 PST [pt2 J] FAIL: a reference prefill was wrong
