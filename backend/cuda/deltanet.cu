@@ -24,8 +24,8 @@
 //
 // THE STATE IS STORED TRANSPOSED RELATIVE TO THE CPU, and that is the design, not an artifact.
 // decoder/deltanet.go holds S as [hk, hv] and walks it COLUMN-wise with stride hv, in two passes.
-// Here S is [hv, hk], so thread (headV, vd) OWNS the contiguous row S[headV][vd][0:hk] and reads
-// it with stride 1 — no atomics, no cross-thread sharing, and coalesced across the vd of a warp.
+// Here S is [hv, hk], so thread (headV, vd) OWNS the contiguous row S[headV][vd][0:hk] and folds
+// it with stride 1 — no atomics and no cross-thread sharing.
 //
 // STEP 5 IS NOT THE MAMBA GATED NORM, and the two are easy to confuse because they spell the same
 // words. Mamba normalizes the GATED PRODUCT (g = y·silu(z); out = w·g/rms(g)); DeltaNet normalizes
@@ -147,8 +147,13 @@ extern "C" __global__ void delta_norm(const float* __restrict__ conv,  // [q|k|v
 //   delta  = (v[vd] − kv)·beta
 //   S[kd] += k[kd]·delta ; o += S[kd]·q[kd]
 //
-// The decay and the kv dot are fused into ONE pass over the row, and the update and the output dot
-// into a second — two passes over hk floats, against the CPU reference's two strided passes.
+// THE ROWS GO THROUGH SHARED MEMORY. A thread walking its own row in global memory loads hk·4 bytes away from its neighbour,
+// so a warp's load touches a cache line per thread, and the two passes would read and write the whole state twice. Instead a
+// block of RB = blockDim.x threads owns RB consecutive rows of ONE value head: it copies them in with coalesced float4 loads,
+// runs both passes from shared memory, and copies them back, so the state is read once and written once. Rows are hk+1 floats
+// apart in shared memory, so the threads of a warp, each on its own row at the same kd, hit different banks.
+//
+// Needs hv % RB == 0 and hk % 4 == 0, and RB·(hk+1) + 2·hk floats of dynamic shared memory (dnetParams.ruleCfg).
 //
 // vBase lets the caller point at the v slice of the whole post-conv [q|k|v] buffer instead of
 // copying it out.
@@ -159,23 +164,43 @@ extern "C" __global__ void delta_rule(const float* __restrict__ qn,    // [nk*hk
                                       float* __restrict__ state,       // [nv*hv*hk], in place, [hv,hk]
                                       float* __restrict__ yout,        // [nv*hv]
                                       int nv, int hk, int hv, int rep, int vBase) {
-    int t = blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= nv * hv) return;
-    int headV = t / hv;
-    int vd = t % hv;
-    int headK = headV / rep;              // GVA: rep value heads share one key head
-    float beta = headP[headV * 2 + 0];
-    float gt = headP[headV * 2 + 1];
-    float* S = state + (size_t)(headV * hv + vd) * hk;
-    const float* k = kn + headK * hk;
-    const float* q = qn + headK * hk;
+    extern __shared__ float sm[];
+    const int RB = blockDim.x, tid = threadIdx.x;
+    const int row0 = blockIdx.x * RB;
+    if (row0 >= nv * hv) return;
+    const int headV = row0 / hv;
+    const int headK = headV / rep;        // GVA: rep value heads share one key head
+    const int vd = row0 + tid - headV * hv;
+    const int stride = hk + 1, hk4 = hk >> 2;
+    const float beta = headP[headV * 2 + 0];
+    const float gt = headP[headV * 2 + 1];
+    float* rows = sm;                     // [RB][hk+1]
+    float* k = sm + RB * stride;          // [hk]
+    float* q = k + hk;                    // [hk]
+    float4* slab = reinterpret_cast<float4*>(state + (size_t)row0 * hk);
 
-    // UNROLL 8-WIDE, SINGLE ACCUMULATOR. The fold order is unchanged: kvdot is still one chain of
-    // __fmaf_rn in ascending kd, which is what keeps this bit-identical. Multiple accumulators would
+#pragma unroll 4
+    for (int i = tid; i < RB * hk4; i += RB) {
+        const float4 x = slab[i];
+        float* d = rows + (i / hk4) * stride + (i % hk4) * 4;
+        d[0] = x.x;
+        d[1] = x.y;
+        d[2] = x.z;
+        d[3] = x.w;
+    }
+    for (int i = tid; i < hk; i += RB) {
+        k[i] = kn[headK * hk + i];
+        q[i] = qn[headK * hk + i];
+    }
+    __syncthreads();
+
+    // UNROLL 8-WIDE, SINGLE ACCUMULATOR. The fold order is ascending kd in one chain of __fmaf_rn,
+    // which is what keeps this bit-identical to the row-batched scans. Multiple accumulators would
     // be the obvious way to expose ILP and are FORBIDDEN here — they reorder a float sum. What the
     // unroll buys is independent LOADS (S[kd], k[kd]) in flight while the dependent FMA chain
     // retires, which costs nothing numerically because the explicit intrinsics stop the compiler
     // reassociating in either direction.
+    float* S = rows + tid * stride;
     float kvdot = 0.f;
 #pragma unroll 8
     for (int kd = 0; kd < hk; kd++) {
@@ -183,7 +208,7 @@ extern "C" __global__ void delta_rule(const float* __restrict__ qn,    // [nk*hk
         S[kd] = s;
         kvdot = __fmaf_rn(s, k[kd], kvdot);
     }
-    float delta = __fmul_rn(__fadd_rn(v[vBase + headV * hv + vd], -kvdot), beta);
+    const float delta = __fmul_rn(__fadd_rn(v[vBase + headV * hv + vd], -kvdot), beta);
     float o = 0.f;
 #pragma unroll 8
     for (int kd = 0; kd < hk; kd++) {
@@ -192,6 +217,13 @@ extern "C" __global__ void delta_rule(const float* __restrict__ qn,    // [nk*hk
         o = __fmaf_rn(s, q[kd], o);
     }
     yout[headV * hv + vd] = o;
+    __syncthreads();
+
+#pragma unroll 4
+    for (int i = tid; i < RB * hk4; i += RB) {
+        const float* s4 = rows + (i / hk4) * stride + (i % hk4) * 4;
+        slab[i] = make_float4(s4[0], s4[1], s4[2], s4[3]);
+    }
 }
 
 // delta_gnorm: DeltaNet's gated RMSNorm — normalize the recurrence output, THEN gate.

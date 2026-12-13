@@ -222,6 +222,9 @@ func (s *buildState) admit() error {
 			stateElems: dnNV * dnHV * dnHK,
 			qScale:     float32(1 / math.Sqrt(float64(dnHK))),
 		}
+		if e := dnetP.ruleErr(); e != nil {
+			return decline(e)
+		}
 	}
 
 	// Mamba-2 hybrid geometry (Nemotron-H). A block of that family carries one operation (cudaMixerOf), and its non-gated MoE blocks are not built
