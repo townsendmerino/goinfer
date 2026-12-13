@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -340,5 +341,104 @@ func TestRun_cpuLineOfAGGUFThatDoesNotReadIsNotPlanned(t *testing.T) {
 		if m, _ := filepath.Glob(filepath.Join(dir, "*.giw*")); len(m) > 0 {
 			t.Errorf("%s: fit and the failed load left %v", c.name, m)
 		}
+	}
+}
+
+// fit -measure without -ctx loads the cpu probe at the context the load takes, not the window an unpinned cpu plan prices.
+// The window here is so long that the sidecar load's guard caps it at a context whose KV the probe's direct build cannot
+// also hold beside its heap weights: pinned there, the probe's load is refused; unpinned, it caps the context and decodes.
+func TestRun_measureOnCPUTakesTheLoadsContext(t *testing.T) {
+	if !decoder.DefaultToSidecar(false) {
+		t.Skip("the sidecar default is darwin and linux only")
+	}
+	src := filepath.Join(t.TempDir(), "moe.gguf")
+	if err := testassets.WriteMoETinyGGUF(src); err != nil {
+		t.Fatal(err)
+	}
+	setGGUFUint32(t, src, "glm4moe.context_length", 1<<24)
+	defer decoder.SetHostRAMAvailableForTest(8 << 30)()
+	pre := decoder.PreflightSidecarLoad(src, decoder.Options{Backend: "cpu", Quant: "int4"})
+	pinned, err := decoder.FitQuery(src, decoder.Options{Backend: "cpu", Quant: "int4", ResidentContext: pre.Fit.Ctx})
+	if err != nil || pre.Refusal != nil || !pre.Fit.CtxCapped || pinned.Fits {
+		t.Fatalf("VOID: the fixture does not separate the two contexts (cap %d capped %v, refusal %v; the direct build pinned there fits: %v, %v)",
+			pre.Fit.Ctx, pre.Fit.CtxCapped, pre.Refusal, pinned.Fits, err)
+	}
+	out := captureStdout(t, func() { Run([]string{src, "-measure"}) })
+	if !strings.Contains(out, "(measure) cpu") || !strings.Contains(out, "tok/s") || strings.Contains(out, "load failed") {
+		t.Errorf("fit -measure on the cpu line did not decode at the load's context:\n%s", out)
+	}
+}
+
+// fit -profile prices the load fit's cpu line prices: for a .gguf with no sidecar, the sidecar load's own checks on the header;
+// with -direct-load, the direct build; once the sidecar is built, the load through it. At each recorded reading the two say the
+// same thing (both go on, or both refuse, with the same text), and at 512 MiB, where the two routes differ on this fixture, the
+// profile follows the route.
+func TestProfile_pricesTheLoadFitsCPULinePrices(t *testing.T) {
+	if !decoder.DefaultToSidecar(false) {
+		t.Skip("the sidecar default is darwin and linux only")
+	}
+	profileOf := func(avail int64, args ...string) (int, profileVerdict) {
+		var code int
+		out := captureStdout(t, func() {
+			code = Run(append(args, "-profile", writeProfile(t, "box", avail), "-json"))
+		})
+		var v profileVerdict
+		if err := json.Unmarshal([]byte(out), &v); err != nil {
+			t.Fatalf("fit %v -profile: not one JSON line (%v):\n%s", args, err, out)
+		}
+		return code, v
+	}
+	lineOf := func(args ...string) (int, string) {
+		var code int
+		out := captureStdout(t, func() { code = Run(args) })
+		return code, cpuLineOf(out)
+	}
+	agree := func(label string, avail int64, fitCode int, cpu string, profCode int, v profileVerdict, guard string) {
+		t.Helper()
+		if (fitCode == 0) != (profCode == 0) || (profCode != 0 && profCode != ExitRefused) {
+			t.Errorf("%s at %d available: fit exits %d, fit -profile exits %d (%s); they disagree. cpu line:\n%s", label, avail, fitCode, profCode, v.Verdict, cpu)
+		}
+		if v.Answer.Guard != guard {
+			t.Errorf("%s at %d available: -profile priced the %q guard, want %q (the load fit's cpu line prices)", label, avail, v.Answer.Guard, guard)
+		}
+		if v.Verdict == "refused" && (v.Answer.Decline == "" || !strings.Contains(cpu, v.Answer.Decline)) {
+			t.Errorf("%s at %d available: -profile's refusal %q is not fit's cpu line:\n%s", label, avail, v.Answer.Decline, cpu)
+		}
+	}
+	for _, avail := range []int64{8 << 30, 512 << 20} {
+		dir := t.TempDir()
+		src := filepath.Join(dir, "moe.gguf")
+		if err := testassets.WriteMoETinyGGUF(src); err != nil {
+			t.Fatal(err)
+		}
+		restore := decoder.SetHostRAMAvailableForTest(avail)
+		code, cpu := lineOf(src)
+		pcode, v := profileOf(avail, src)
+		agree("no sidecar", avail, code, cpu, pcode, v, "giw")
+		if avail == 512<<20 && pcode != ExitRefused {
+			t.Errorf("no sidecar at 512 MiB: -profile says %s, want the sidecar load's refusal", v.Verdict)
+		}
+		dcode, dcpu := lineOf(src, "-direct-load")
+		dpcode, dv := profileOf(avail, src, "-direct-load")
+		agree("-direct-load", avail, dcode, dcpu, dpcode, dv, "resident")
+		if m, _ := filepath.Glob(filepath.Join(dir, "*.giw*")); len(m) > 0 {
+			t.Errorf("%d available: fit -profile wrote %v", avail, m)
+		}
+		if code == 0 {
+			res, err := modelload.Load(context.Background(), modelload.Request{Spec: src, Opts: decoder.Options{Backend: "cpu", Quant: "int4"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Model.Close()
+			code, cpu = lineOf(src)
+			if !strings.Contains(cpu, "read through its sidecar") {
+				t.Fatalf("VOID: with the sidecar built, fit's cpu line does not read through it:\n%s", cpu)
+			}
+			pcode, v = profileOf(avail, src)
+			agree("sidecar built", avail, code, cpu, pcode, v, "giw")
+			dpcode, dv = profileOf(avail, src, "-direct-load")
+			agree("sidecar built, -direct-load", avail, dcode, dcpu, dpcode, dv, "resident")
+		}
+		restore()
 	}
 }

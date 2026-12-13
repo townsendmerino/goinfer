@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/cliutil"
 	"github.com/townsendmerino/goinfer/internal/app/connect"
 	"github.com/townsendmerino/goinfer/internal/app/pullcmd"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
@@ -437,7 +438,7 @@ func parseServeFlags() (config, string, *string, *string, *string, bool) {
 // startServer builds the server, restores its sessions, builds its routes and starts the admin socket if one is
 // set, exiting 1 on a failure. The returned close func is a no-op when -admin-socket is unset.
 func startServer(cfg config, authKey string) (*server, *http.ServeMux, int64, func()) {
-	srv, err := newServer(resolveGemma3VisionQuant(cfg, os.Stderr)) // Gemma 3 on CUDA: float32 if the card holds it beside the decoder, else int8, before the plan prices the tower
+	srv, err := newStartupServer(context.Background(), resolveGemma3VisionQuant(cfg, os.Stderr)) // Gemma 3 on CUDA: float32 if the card holds it beside the decoder, else int8, before the plan prices the tower
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
@@ -581,6 +582,19 @@ func printServing(srv *server, cfg config, addr *string, authKey string, useTLS 
 // template, and KV sessions) and/or an encoder (with its tokenizer for token
 // counting). At least one must be configured.
 func newServer(cfg config) (*server, error) {
+	return newServerCtx(context.Background(), cfg)
+}
+
+// newStartupServer is newServer for the binary's startup, its loads under parent cancelled by SIGINT or SIGTERM
+// (cliutil.LoadContext), so an interrupted sidecar build removes its temporary file.
+func newStartupServer(parent context.Context, cfg config) (*server, error) {
+	ctx, stop := cliutil.LoadContext(parent, os.Stderr)
+	defer stop()
+	return newServerCtx(ctx, cfg)
+}
+
+// newServerCtx is newServer with its startup loads under ctx.
+func newServerCtx(ctx context.Context, cfg config) (*server, error) {
 	if err := embedFlagsErr(cfg); err != nil { // before any model loads
 		return nil, err
 	}
@@ -626,9 +640,8 @@ func newServer(cfg config) (*server, error) {
 		// An `hf:`/`demo:` spec is fetched (or found in the cache) inside loadDecoder (modelload.Resolve), before anything else,
 		// so the served name derives from the real filename. A plain path is returned untouched, so no existing --model changes
 		// meaning: that is what lets a reference form be added to a Hard-tier flag.
-		// Startup load: context.Background() (a Ctrl-C during startup already ends the process). The admin load path passes the
-		// request context so a disconnect cancels it.
-		lm, err := loadDecoder(context.Background(), spec, cfg)
+		// The admin load path passes the request context instead, so a disconnect cancels it.
+		lm, err := loadDecoder(ctx, spec, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -644,7 +657,7 @@ func newServer(cfg config) (*server, error) {
 	if cfg.embedPath != "" {
 		// An hf: reference is fetched (or found in the cache) first: hf:<repo>:safetensors as an encoder checkpoint, checked
 		// against what loadEncoder can load before any weight byte; hf:<repo>:<quant> as a GGUF, the decoder-as-embedder.
-		p, err := resolveEmbedModel(context.Background(), cfg.embedPath)
+		p, err := resolveEmbedModel(ctx, cfg.embedPath)
 		if err != nil {
 			return nil, fmt.Errorf("-embed-model %s: %w", cfg.embedPath, err)
 		}

@@ -43,6 +43,12 @@ func PreflightSidecarLoad(src string, opts Options) SidecarPreflight {
 	return preflightSidecarAt(src, opts, hostRAMAvailable)
 }
 
+// PreflightSidecarLoadAvailable is PreflightSidecarLoad against a recorded machine, as FitQueryAvailable is FitQuery's: the
+// available host memory is availableBytes (0 for unknown) rather than the probe's reading.
+func PreflightSidecarLoadAvailable(src string, opts Options, availableBytes int64) SidecarPreflight {
+	return preflightSidecarAt(src, opts, func() int64 { return availableBytes })
+}
+
 // preflightSidecarAt is PreflightSidecarLoad with the available-memory reading passed in (read is called once).
 func preflightSidecarAt(src string, opts Options, read func() int64) SidecarPreflight {
 	unpriced := func(err error) SidecarPreflight { return SidecarPreflight{HeaderErr: err} }

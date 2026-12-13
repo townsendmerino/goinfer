@@ -41,6 +41,7 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/constrain"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/cliutil"
 	"github.com/townsendmerino/goinfer/internal/app/decidecmd"
 	"github.com/townsendmerino/goinfer/internal/app/fitcmd"
 	"github.com/townsendmerino/goinfer/internal/app/loadflags"
@@ -409,7 +410,7 @@ func loadSession(cf *chatFlags) (*session, decoder.Options) {
 		// first use. The same path serve and fit take (internal/modelload): reference resolution, the
 		// sidecar .giw default for a .gguf, the tokenizer, the swap-guarded load and the one
 		// automatic streaming retry on a dense fit decline.
-		s, err = loadFromPath(*cf.model, opts, cf.load.DirectLoad, explicitQuant)
+		s, err = loadFromPath(context.Background(), *cf.model, opts, cf.load.DirectLoad, explicitQuant)
 	case hasEmbeddedModel && opts.StreamWeights:
 		// Refused, not ignored: paging reads a .giw FILE's mapping, and the baked-in model is in this
 		// binary's own image (the prequant build would refuse it anyway, less helpfully).
@@ -563,17 +564,20 @@ func (s *session) oneShot(prompt string) int {
 // specific: -tags prequant maps a serialized weight bundle (zero-copy); -tags
 // embed loads the embedded GGUF; the default build has no embedded model.
 
-// loadFromPath loads the tokenizer + model through internal/modelload, the path serve and fit share.
+// loadFromPath loads the tokenizer + model through internal/modelload, the path serve and fit share, under parent cancelled
+// by SIGINT or SIGTERM (cliutil.LoadContext), so an interrupted sidecar build removes its temporary file.
 // directLoad skips the .gguf sidecar default (the embedded build's --model-tmp passes true: its .gguf
 // is a temp file, and caching a sidecar from it would be wasted work).
-func loadFromPath(spec string, opts decoder.Options, directLoad bool, explicitQuant string) (*session, error) {
+func loadFromPath(parent context.Context, spec string, opts decoder.Options, directLoad bool, explicitQuant string) (*session, error) {
+	ctx, stop := cliutil.LoadContext(parent, os.Stderr)
+	defer stop()
 	advice := "use a smaller -quant"
 	if prequant.DefaultToSidecar(false) {
 		// Here a .gguf only builds directly when -direct-load / GOINFER_GGUF_DIRECT asked for it.
 		advice = "drop -direct-load (and GOINFER_GGUF_DIRECT) so the .gguf loads through its sidecar .giw, or use a smaller -quant"
 	}
 	progress("loading + quantizing…")
-	res, err := modelload.Load(context.Background(), modelload.Request{
+	res, err := modelload.Load(ctx, modelload.Request{
 		Spec: spec, Opts: opts, DirectLoad: directLoad, ExplicitQuant: explicitQuant, GuardAdvice: advice,
 	})
 	if err != nil {

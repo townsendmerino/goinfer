@@ -60,6 +60,7 @@ func longCopy(t *testing.T, src string) string {
 func TestProfile_answersAsFitQueryAvailable(t *testing.T) {
 	dir := longCopy(t, filepath.Join("../../../testdata/llama-tiny"))
 	opts := decoder.Options{Quant: "int4"}
+	route := profileRoute{explicitQuant: "int4"}
 	at := func(avail int64) fit.FitAnswer {
 		a, err := decoder.FitQueryAvailable(dir, opts, avail)
 		if err != nil {
@@ -88,7 +89,7 @@ func TestProfile_answersAsFitQueryAvailable(t *testing.T) {
 		{"unknown", 0, "unpriced", 0},
 	} {
 		var out bytes.Buffer
-		code := runProfile(&out, dir, writeProfile(t, c.name, c.avail), opts, true)
+		code := runProfile(&out, dir, writeProfile(t, c.name, c.avail), opts, route, true)
 		var v profileVerdict
 		if err := json.Unmarshal(out.Bytes(), &v); err != nil {
 			t.Fatalf("%s: output is not one JSON line: %v\n%s", c.name, err, out.String())
@@ -102,13 +103,13 @@ func TestProfile_answersAsFitQueryAvailable(t *testing.T) {
 		}
 		if c.verdict == "refused" {
 			var text bytes.Buffer
-			runProfile(&text, dir, writeProfile(t, c.name, c.avail), opts, false)
+			runProfile(&text, dir, writeProfile(t, c.name, c.avail), opts, route, false)
 			if want.Decline == "" || !strings.Contains(text.String(), want.Decline) {
 				t.Errorf("%s: the text output does not carry Load's refusal:\n%s", c.name, text.String())
 			}
 		}
 	}
-	if code := runProfile(&bytes.Buffer{}, "hf:owner/repo", writeProfile(t, "x", 1<<40), opts, true); code != 1 {
+	if code := runProfile(&bytes.Buffer{}, "hf:owner/repo", writeProfile(t, "x", 1<<40), opts, route, true); code != 1 {
 		t.Errorf("a reference was priced (exit %d): -profile must not fetch", code)
 	}
 }
