@@ -30,13 +30,13 @@ Each unreleased change is a file in [`changelog.d/`](changelog.d/), collected in
   error and answered wrongly are fixed, in Gemma 3, the DeepSeek models, tokenizers and GGUF loading among others, so some
   answers differ from v0.26.0's. aikit moves to a new module path, `github.com/townsendmerino/aikit/v2`, at v2.2.1.
   **Three defaults changed, and a flag restores each:** the CPU conversation cache is f16 where the family supports it
-  (`--kv f32`); on a Mac, a MoE whose experts do not fit uses the GPU expert cache (`--moe-cache-experts=false`); an Inkling 2
-  GGUF keeps its low-bit experts as the file stores them (`--native-experts=false`). On CUDA, queuing a MoE prompt's expert
-  uploads under running kernels is on by default although two wrong results from an earlier build of it are unexplained
-  (`GOINFER_MOE_DMA_OVERLAP=0` turns it off). After upgrading, each cached model converts once more on its first load (`.giw`
-  v19), and each saved session starts cold once. goinfer is still slower than llama.cpp on an x86 CPU, on 20 of the 23 rows we
-  compared (by less than before; it is ahead on one), and on CUDA where tokens are added to a long conversation with a large
-  MoE.
+  (`--kv f32`); on a Mac, a MoE whose experts do not fit uses the GPU expert cache (`--moe-cache-experts=false`); an
+  Inkling 2 GGUF keeps its low-bit experts as the file stores them (`--native-experts=false`). On CUDA, queuing a MoE
+  prompt's expert uploads under running kernels is on by default (`GOINFER_MOE_DMA_OVERLAP=0` turns it off). Corrected
+  2026-12-13: the two wrong results first tied to it are not shown to come from it, and the evidence points to the test
+  machine's memory speed. After upgrading, each cached model converts once more on its first load (`.giw` v19), and each
+  saved session starts cold once. goinfer is still slower than llama.cpp on an x86 CPU, on 20 of the 23 rows we compared
+  (by less than before; it is ahead on one), and on CUDA where tokens are added to a long conversation with a large MoE.
 - **Sharded safetensors checkpoints whose index names the wrong shard for a tensor still load, as in v0.26.0.** A tensor is
   taken from the shard `model.safetensors.index.json` names when that shard holds it, and otherwise from the one other listed
   shard that holds it, as Hugging Face `transformers` does; `ibm-granite/granite-4.2-3b` downloaded from its 2026-09-02
@@ -205,15 +205,26 @@ Each unreleased change is a file in [`changelog.d/`](changelog.d/), collected in
   `tencent/Hunyuan-0.5B-Instruct`, and does not match it yet. `docs/what-parity-gated-means.md` says what a match on a
   tiny checkpoint does and does not show.
 - **CUDA queues a MoE prompt's expert uploads under the expert kernels, on by default; two wrong results on an
-  earlier build are unexplained.** On a cache miss the prefill uploaded the expert and waited for the copy before
+  earlier build point to the test machine's memory, not to this change (corrected 2026-12-13).** On a cache miss the
+  prefill uploaded the expert and waited for the copy before
   queuing its kernels. It now queues the copy on the upload stream and has the device wait for it, so the copy runs
   under kernels already queued; launch order and arithmetic are unchanged. Expert bytes in pageable memory (a `.giw`
   mapping, or `--moe-experts-unpinned`) are first copied to a pinned buffer. On Qwen3.6-35B-A3B (int4,
   `--ctx 32768`) on an RTX 2070 SUPER (8 GB), a cold 2,048-token prompt goes from 6.05 to 4.84 s (1.25×, faster in 10
-  of 10 pairs, the same logits in every cell) and a cold 16,384-token one from 56.1 to 46.5 s. An earlier build of
-  this change gave one gate cell with different logits and one served response with a different text, on 2026-12-09.
-  Neither was reproduced in 490 cells since, a code read found the event protocol sound, and they are not explained.
-  It ships on a maintainer decision of 2026-12-10, which treats the two results as a fluke. Record:
+  of 10 pairs, the same logits in every cell) and a cold 16,384-token one from 56.1 to 46.5 s. An earlier build that
+  carried this change gave one gate cell with different logits and one served response with a different text, on
+  2026-12-09. This entry first said that neither was reproduced in 490 cells since, that a code read found the event
+  protocol sound and that they were not explained, and the change shipped on a maintainer decision of 2026-12-10 that
+  treated them as a fluke. **Corrected 2026-12-13:** on the same machine after the tag, cold 2,048-token prefills of this
+  model gave wrong logits 9 times in 3,036 prefills that waited for their uploads (on the v0.27.0 binaries and on debug
+  builds of them), so with this change off, and one served conversation with it on read its first prompt wrongly; where a
+  slot check ran, a wrong result was one flipped bit in an expert's weights in the card's cache. The machine's memory ran
+  at 3,600 MT/s under the firmware's memory profile. At 2,133 MT/s, 2,880 of 2,880 cells and 48 of 48 reference prefills
+  were identical on one boot: strong evidence that the memory speed is the cause, not shown on another boot or at another
+  speed, and the part at fault is not known. No result implicates this change, the 490 cells are not evidence either way,
+  and `GOINFER_MOE_DMA_OVERLAP=0` is not a remedy. They were not a one-off: results of the same kind came back after the
+  tag, with the overlap off as well as on. The evidence points to the test machine's memory and not to the change, so the
+  overlap stays on by default. Records: `docs/measurements/pt2-cuda-upload-overlap-soak-2026-12` and
   `docs/measurements/pf5b-cuda-upload-overlap-2026-12-10`.
 - **CUDA reads a MoE prompt faster through the expert cache: fewer launches, a batched router, and cached experts
   admitted first.** Three bit-identical changes to the prefill a MoE model takes on the expert cache
