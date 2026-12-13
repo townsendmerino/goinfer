@@ -1,6 +1,6 @@
 # PT3: the CPU f16 KV cache's fidelity on more families (registered 2026-12-12, before any run)
 
-**Status: Gemma 2 2B read (PASSES); the others below as they finish.** The registration is unchanged from the commit
+**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B below.** The registration is unchanged from the commit
 that added it, before any run.
 
 **Question.** Since goinfer #1610 the CPU's `--kv auto` is f16 for every family whose attention reads f16 rows. The
@@ -68,3 +68,36 @@ above it on the last five (+1.56 to +4.69 pt). Each prompt is 64 positions, so 1
 
 **Host bytes**, from the caches at depth 3,963: f32 422,043,648 B of K/V, f16 211,021,824 B (exactly half). The
 process's peak resident memory was 5.85 GB with both models loaded; it used no swap.
+
+## Gemma 3 4B (`G34B:3900`), read 2026-12-12 19:35 PST: DOES NOT PASS, on criterion (c)
+
+`gemma-3-4b-it` (safetensors) at int4, set B (10 prompts × 64 positions), binary at `5f4a73aac`, 17:42 to 19:28 PST
+under the exclusive lock, one process. Fit plan before the run: 2.31 GiB weights + 0.60 GiB KV a load, two loads
+against 10.53 GiB. Log: `g34b-fidelity.log`.
+
+Preconditions held: the caches are f16 and f32; f16's rows differ from f32's on 10 of 10 prompts; A/A bit-identical
+over 64 rows. The f32 arm against the copied reference reads 81.88% mean agreement and KL 0.1986: lower agreement than
+the three families gated so far (86.72%, 87.97%), not a disagreement, and both arms are scored against the same
+reference. The cell is scored.
+
+| | f32 | f16 | bar | |
+|---|---|---|---|---|
+| (a) hard flips | 38 | 40 | ≤ 38 + 2√38 = 50.3 | pass (not strict) |
+| (b) mean agreement | 81.88% | 81.41% (−0.47 pt) | ≥ f32 − 1.0 pt, f16 ≥ f32 on ≥ half | pass, 6 of 10 prompts |
+| (c) mean KL | 0.198587 | 0.223375 | ≤ 1.10× | **miss, 1.125×** |
+
+**Where the miss sits.** One prompt carries it. On prompt 1 the f16 arm's KL is 0.31638 against f32's 0.05487
+(+0.26151), with 4 hard flips against 1 and agreement 89.1% against 93.8%. Over the other nine prompts f16's summed KL
+is 0.993× f32's, and f16's KL is the higher on 5 of the 10. This is a description of the registered run, not a second
+reading of it: the registered criterion is the ten-prompt mean, and it misses. No re-run was made; none is proposed
+without a mechanism, and none is known. What a mechanism search could start from: Gemma 3 is the only family gated so
+far with sliding-window layers (its cache at depth 3,963 is 162 MB at f32 against Gemma 2 2B's 422 MB), and prompt 1's
+A/A check is bit-identical, so the difference on that prompt is deterministic, not noise between runs.
+
+**What this means, per the registration.** The maintainer's call: keep `auto` at f16 for this family and disclose, or
+take it out of the default. No default was changed here. The gate's own failure text ("auto stays f32 for this family")
+predates goinfer #1610; `auto` is f16 for this family today.
+
+**Host bytes**, from the caches at depth 3,963: f32 162,324,480 B of K/V, f16 81,162,240 B (exactly half). The
+process's peak resident memory was 10.70 GB with both models loaded (lowest `MemAvailable` 2.76 GB); it used no swap.
+The fit plan above does not price the 8.6 GB checkpoint being mapped while the weights are quantized.
