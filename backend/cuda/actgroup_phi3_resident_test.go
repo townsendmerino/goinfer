@@ -521,6 +521,11 @@ func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
 		coldCopies := max(2, (g32BenchColdBytes+weightBytes-1)/weightBytes)
 		err := rf.do(func() error {
 			wts := make([]cudaWQ, coldCopies)
+			defer func() {
+				for _, w := range wts {
+					rf.dev.ReleaseBuf(w.W)
+				}
+			}()
 			for i := range wts {
 				wts[i] = g32TestWeight(rf, rng, "q4k", sz.N, sz.K)
 			}
@@ -552,48 +557,58 @@ func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
 				e := rf.stream.Sync()
 				return time.Since(t0) / time.Duration(reps), e
 			}
-			for _, pass := range []struct {
+			passes := []struct {
 				name   string
 				copies int
-			}{{"warm", 1}, {"cold", coldCopies}} {
-				t.Logf("%s: %d weight copies of %.1f MiB", pass.name, pass.copies, float64(weightBytes)/(1<<20))
-				for M := 1; M <= maxM; M++ {
-					// Best of five interleaved rounds per arm: a round's mean tracks whatever else the card did, the minimum least.
-					arms := []func(next func() cudaWQ) error{func(next func() cudaWQ) error {
-						for m := range M {
-							if e := rf.doG(next(), aq.At(m*sz.K), as.At(m*rf.actScaleLen(sz.K)*4), ArgNull(), dst.At(m*sz.N*4), 0); e != nil {
-								return e
-							}
+			}{{"warm", 1}, {"cold", coldCopies}}
+			t.Logf("N=%d K=%d: a weight is %.1f MiB, the cold pass takes %d of them", sz.N, sz.K, float64(weightBytes)/(1<<20), coldCopies)
+			for M := 1; M <= maxM; M++ {
+				arms := []func(next func() cudaWQ) error{func(next func() cudaWQ) error {
+					for m := range M {
+						if e := rf.doG(next(), aq.At(m*sz.K), as.At(m*rf.actScaleLen(sz.K)*4), ArgNull(), dst.At(m*sz.N*4), 0); e != nil {
+							return e
 						}
-						return nil
-					}}
-					for i := range q4kRowsShapes {
-						arms = append(arms, func(next func() cudaWQ) error { return launch(i, next(), aq, as, ArgNull(), dst, M, 0) })
 					}
-					best := make([]time.Duration, len(arms))
-					for range 5 {
+					return nil
+				}}
+				for i := range q4kRowsShapes {
+					arms = append(arms, func(next func() cudaWQ) error { return launch(i, next(), aq, as, ArgNull(), dst, M, 0) })
+				}
+				// Best of five rounds per arm, warm and cold interleaved in each: a round's mean tracks whatever else the card did, the
+				// minimum least.
+				best := make([][]time.Duration, len(passes))
+				for p := range passes {
+					best[p] = make([]time.Duration, len(arms))
+				}
+				for range 5 {
+					for p, pass := range passes {
 						for i, f := range arms {
 							d, e := timeIt(f, pass.copies)
 							if e != nil {
 								return e
 							}
-							if best[i] == 0 || d < best[i] {
-								best[i] = d
+							if best[p][i] == 0 || d < best[p][i] {
+								best[p][i] = d
 							}
 						}
 					}
-					line := fmt.Sprintf("%s N=%d K=%d M=%2d: %7.1f", pass.name, sz.N, sz.K, M, float64(best[0].Nanoseconds())/1e3)
+				}
+				picked, _, grid := rf.q4kRowsShape(M, sz.N, sz.K)
+				for p, pass := range passes {
+					us := func(i int) float64 { return float64(best[p][i].Nanoseconds()) / 1e3 }
+					line := fmt.Sprintf("%s N=%d K=%d M=%2d: %7.1f", pass.name, sz.N, sz.K, M, us(0))
 					for i := range q4kRowsShapes {
-						line += fmt.Sprintf(" | %7.1f", float64(best[i+1].Nanoseconds())/1e3)
+						line += fmt.Sprintf(" | %7.1f", us(i+1))
 					}
-					picked, _, grid := rf.q4kRowsShape(M, sz.N, sz.K)
 					for i, sh := range q4kRowsShapes {
-						if p, ok := shapePipeline(rf, sh.name); ok && p == picked && (grid == 0) == (sh.grid == 0) {
-							line += fmt.Sprintf(" | %s %.1f", shapeLabel(rf, i), float64(best[i+1].Nanoseconds())/1e3)
+						if pl, ok := shapePipeline(rf, sh.name); ok && pl == picked && (grid == 0) == (sh.grid == 0) {
+							line += fmt.Sprintf(" | %s %.1f", shapeLabel(rf, i), us(i+1))
 							break
 						}
 					}
-					t.Log(line)
+					// One launch reads its weight once, so decode x M reads M weights: a rate above the card's memory rate says the
+					// weight came from cache.
+					t.Logf("%s | decode×M reads %.0f GB/s", line, float64(M*weightBytes)/float64(best[p][0].Nanoseconds()))
 				}
 			}
 			return nil
