@@ -16,23 +16,25 @@ import (
 // transcode's error path). The first signal also writes a line to out and gives both signals their default action back, so
 // a second one ends the process at once. stop releases the signals; call it once the load has returned.
 func LoadContext(parent context.Context, out io.Writer) (ctx context.Context, stop func()) {
-	ctx, release := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	go func() {
 		select {
-		case <-ctx.Done():
-			release()
-			if parent.Err() == nil {
-				fmt.Fprintln(out, "interrupted: stopping the load and removing what it wrote (interrupt again to exit at once)")
-			}
+		case <-sig: // only a signal reaches here, so only a signal prints
+			signal.Stop(sig)
+			fmt.Fprintln(out, "interrupted: stopping the load and removing what it wrote (interrupt again to exit at once)")
+			cancel()
 		case <-done:
 		}
 	}()
 	var once sync.Once
 	return ctx, func() {
 		once.Do(func() {
+			signal.Stop(sig)
 			close(done)
-			release()
+			cancel()
 		})
 	}
 }
