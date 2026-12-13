@@ -9,7 +9,7 @@
     "decoder/spark25_real_test.go",
     "internal/runtime/families/arch_spark2_5.go"
   ],
-  "deps_hash": "sha256:9f82cb7689909a1a435c364155e1ef790381d07989b781e8813fa8b9c76dd56c",
+  "deps_hash": "sha256:94d45a831b5ad728bcaeecfe0bf0c7e556707e6c4f887d248cfaf2bebf0792b5",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",
