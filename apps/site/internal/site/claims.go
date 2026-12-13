@@ -89,6 +89,24 @@ func medianOf(runs string) (float64, error) {
 	return v[1], nil
 }
 
+// runsMedian reads "a / b / ..." and returns the median of the runs: the middle one, or the mean of the middle two.
+func runsMedian(runs string) (float64, error) {
+	var v []float64
+	for p := range strings.SplitSeq(runs, "/") {
+		f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil {
+			return 0, fmt.Errorf("%q is not a list of runs: %w", runs, err)
+		}
+		v = append(v, f)
+	}
+	slices.Sort(v)
+	n := len(v)
+	if n%2 == 1 {
+		return v[n/2], nil
+	}
+	return (v[n/2-1] + v[n/2]) / 2, nil
+}
+
 func fnum(p *float64) string { return strconv.FormatFloat(*p, 'f', -1, 64) }
 
 // CheckClaims is the claims check: every figure the site shows must be in the repo file it cites, under the
@@ -197,6 +215,9 @@ func CheckClaims(root string, in *Inputs) error {
 			bad = append(bad, fmt.Sprintf("decision claim %s: date %q is not under %q in %s", d.ID, d.Date, d.Source.Heading, d.Source.Path))
 		}
 	}
+	for _, t := range in.Claims.TTFT {
+		bad = append(bad, checkTTFT(t, section)...)
+	}
 	// Every chapter with a "Try it" section has at least one book claim: otherwise its figures reach a reader unchecked.
 	chapters, _ := filepath.Glob(filepath.Join(root, "docs", "book", "*.md"))
 	claimed := map[string]bool{}
@@ -249,4 +270,56 @@ func CheckClaims(root string, in *Inputs) error {
 		return fmt.Errorf("the claims check failed (%d):\n  %s", len(bad), strings.Join(bad, "\n  "))
 	}
 	return nil
+}
+
+// checkTTFT is the claims check for one time to first token: both medians, both run lists, the raw ratio and the date
+// are under the cited heading, each median is the median of its runs as the record rounds it, and the shown ratio is
+// the raw one rounded.
+func checkTTFT(t TTFTClaim, section func(Source) (string, error)) []string {
+	sec, err := section(t.Source)
+	if err != nil {
+		return []string{fmt.Sprintf("ttft claim %s: %v", t.ID, err)}
+	}
+	var bad []string
+	where := fmt.Sprintf("under %q in %s", t.Source.Heading, t.Source.Path)
+	for what, tok := range map[string]string{"value": fnum(&t.Value), "peer": fnum(&t.Peer), "ratio_raw": t.RatioRaw} {
+		if !hasToken(sec, tok) && !(what != "ratio_raw" && !strings.Contains(tok, ".") && hasToken(sec, tok+".0")) {
+			bad = append(bad, fmt.Sprintf("ttft claim %s: %s %q is not %s", t.ID, what, tok, where))
+		}
+	}
+	if !strings.Contains(sec, t.Date) {
+		bad = append(bad, fmt.Sprintf("ttft claim %s: date %q is not %s", t.ID, t.Date, where))
+	}
+	for _, r := range []struct {
+		name, runs string
+		val        float64
+	}{{"value", t.Runs, t.Value}, {"peer", t.PeerRuns, t.Peer}} {
+		if !strings.Contains(sec, r.runs) {
+			bad = append(bad, fmt.Sprintf("ttft claim %s: the %s runs %q are not %s", t.ID, r.name, r.runs, where))
+			continue
+		}
+		med, err := runsMedian(r.runs)
+		// The record prints a median to one decimal: the mean of the middle two can sit on the rounding boundary.
+		if err != nil || med-r.val > 0.05+1e-9 || r.val-med > 0.05+1e-9 {
+			bad = append(bad, fmt.Sprintf("ttft claim %s: the %s is %s but the median of its runs (%s) is %v (%v)", t.ID, r.name, fnum(&r.val), r.runs, med, err))
+		}
+	}
+	want, err := round2(t.RatioRaw)
+	if err != nil {
+		return append(bad, fmt.Sprintf("ttft claim %s: ratio_raw: %v", t.ID, err))
+	}
+	switch t.Verdict {
+	case "ahead", "behind":
+		if t.Ratio != want+"×" {
+			bad = append(bad, fmt.Sprintf("ttft claim %s: shows %q but its raw ratio %s rounds to %s×", t.ID, t.Ratio, t.RatioRaw, want))
+		}
+	case "unclear":
+		if !strings.Contains(t.Ratio, want+"×") {
+			bad = append(bad, fmt.Sprintf("ttft claim %s: shows %q, which does not carry its raw ratio %s rounded (%s×)", t.ID, t.Ratio, t.RatioRaw, want))
+		}
+	case "level":
+	default:
+		bad = append(bad, fmt.Sprintf("ttft claim %s: verdict %q must be ahead, behind, level or unclear", t.ID, t.Verdict))
+	}
+	return bad
 }
