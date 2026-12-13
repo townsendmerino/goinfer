@@ -93,7 +93,7 @@
             </div>
             {{end}}
           </div>
-          <p class="prose" style="margin-top:12px;font-size:12.5px">From sending the request to the first streamed token, request overhead included: six requests per engine, each with a fresh prompt so neither engine's prompt cache helps, run interleaved in one session. Graded on every pair; when either engine's own runs spread more than 5%, the cell is not graded. Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
+          <p class="prose" style="margin-top:12px;font-size:12.5px">From sending the request to the first streamed token, request overhead included. Every request carries a fresh prompt, so no prompt cache serves it, and both engines ran in the same session on the same machine. A row is ahead or behind only when every pair agrees, and level within 3%; when either engine's own runs spread more than 5%, it is not graded. Full method in <a href="{{cfg.GitHubURL}}/blob/main/docs/benchmarks.md">benchmarks</a>.</p>
         </div>
       </div>
     </div>
