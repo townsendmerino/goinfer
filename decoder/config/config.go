@@ -555,6 +555,79 @@ func eosFromGenerationConfig(fsys fs.FS, name string) []int {
 	return gc.EOSIDs()
 }
 
+// perLayerInt reads an int field a config may give as one value or as a list with one entry per layer (Hunyuan-A13B's
+// moe_topk, num_shared_expert, moe_intermediate_size). A list must have nLayers entries, all equal: the MoE takes one
+// value for every layer, so a list that varies is refused rather than read as one of its entries. Absent or null is 0.
+func perLayerInt(key string, raw json.RawMessage, nLayers int) (int, error) {
+	if len(raw) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return 0, nil
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n, nil
+	}
+	var list []int
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return 0, fmt.Errorf("%s: want an int or a per-layer list of ints: %w", key, err)
+	}
+	if len(list) == 0 || len(list) != nLayers {
+		return 0, fmt.Errorf("%s: a per-layer list has %d entries, want num_hidden_layers=%d", key, len(list), nLayers)
+	}
+	for i, v := range list {
+		if v != list[0] {
+			return 0, fmt.Errorf("%s varies by layer (layer 0 has %d, layer %d has %d): a per-layer value is not supported", key, list[0], i, v)
+		}
+	}
+	return list[0], nil
+}
+
+// collapsePerLayer rewrites key, at the top level and inside text_config, from a per-layer list to its one value
+// (perLayerInt), so the Config field it decodes into stays an int. A config with no list there is returned unchanged.
+func collapsePerLayer(b []byte, key string) ([]byte, error) {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(b, &top) != nil {
+		return b, nil // not an object: the Config decode reports it
+	}
+	changed, err := collapseIn(top, key)
+	if err != nil {
+		return nil, err
+	}
+	if tc, ok := top["text_config"]; ok {
+		var inner map[string]json.RawMessage
+		if json.Unmarshal(tc, &inner) == nil {
+			innerChanged, err := collapseIn(inner, key)
+			if err != nil {
+				return nil, fmt.Errorf("text_config: %w", err)
+			}
+			if innerChanged {
+				if top["text_config"], err = json.Marshal(inner); err != nil {
+					return nil, err
+				}
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return b, nil
+	}
+	return json.Marshal(top)
+}
+
+func collapseIn(obj map[string]json.RawMessage, key string) (bool, error) {
+	raw, ok := obj[key]
+	if !ok || !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+		return false, nil
+	}
+	var nLayers int
+	_ = json.Unmarshal(obj["num_hidden_layers"], &nLayers)
+	v, err := perLayerInt(key, raw, nLayers)
+	if err != nil {
+		return false, err
+	}
+	obj[key] = json.RawMessage(fmt.Sprint(v))
+	return true, nil
+}
+
 // Load reads and parses config.json from fsys, and the recommended sampling from the generation_config.json beside it.
 func Load(fsys fs.FS, name string) (*Config, error) {
 	b, err := fs.ReadFile(fsys, name)
@@ -562,6 +635,9 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		return nil, fmt.Errorf("decoder: read %s: %w", name, err)
 	}
 	b = LenientJSON(b) // Python's Infinity and NaN, as released configs carry them; request bodies stay strict
+	if b, err = collapsePerLayer(b, "moe_intermediate_size"); err != nil {
+		return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
+	}
 	var c Config
 	if err := json.Unmarshal(b, &c); err != nil {
 		return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
@@ -667,22 +743,19 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 			NumSharedExpert json.RawMessage `json:"num_shared_expert"`
 		}
 		_ = json.Unmarshal(b, &extra)
-		firstInt := func(raw json.RawMessage) int {
-			var n int
-			if json.Unmarshal(raw, &n) == nil {
-				return n
-			}
-			var arr []int
-			if json.Unmarshal(raw, &arr) == nil && len(arr) > 0 {
-				return arr[0]
-			}
-			return 0
+		topK, err := perLayerInt("moe_topk", extra.MoeTopK, c.NumLayers)
+		if err != nil {
+			return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
+		}
+		shared, err := perLayerInt("num_shared_expert", extra.NumSharedExpert, c.NumLayers)
+		if err != nil {
+			return nil, fmt.Errorf("decoder: parse %s: %w", name, err)
 		}
 		if c.NumExpertsPerTok == 0 {
-			c.NumExpertsPerTok = firstInt(extra.MoeTopK)
+			c.NumExpertsPerTok = topK
 		}
 		if c.NSharedExperts == 0 {
-			c.NSharedExperts = firstInt(extra.NumSharedExpert)
+			c.NSharedExperts = shared
 		}
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
