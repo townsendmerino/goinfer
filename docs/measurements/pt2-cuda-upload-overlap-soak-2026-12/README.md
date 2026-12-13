@@ -391,6 +391,11 @@ Totals for waited cells: 8 differing in 1,491 (4 in 1,011 on the unpatched binar
 
 ## The v0.26.0 control (registered before its first cell; not queued when this was written)
 
+**Not run (2026-12-12 19:32 PST, the maintainer's decision).** Its two jobs were queued for the night of 2026-12-12
+and removed from the queue before they started. On a box that still gives a wrong prefill at about the earlier rate
+(see "Memory-speed test result"), a v0.26.0 result cannot tell v0.26.0 from v0.27.0. The registration below stands
+and the preparation is kept (`v026-prep/`, the loop's source, `run-soak.sh F`) for when the box is trusted again.
+
 - **Question.** Does v0.26.0 give a cold 2,048-token prefill whose logits differ, in the same regime? That says whether
   the defect is a regression between the two tags or older.
 - **Instrument.** `run-soak.sh F`. v0.26.0's `TestPrefillDecomp` has no loop and no hash, so the cell is one new test
@@ -424,7 +429,7 @@ expert-major path's slot cache, so a clean run with that path off is the expecte
 - **Question.** When a waited cell differs, does a cache slot hold bytes other than its expert's source, and if so which
   bytes, whose, and do they stay?
 - **Instrument.** `run-soak.sh G`: the third control's loop with `-decomp.dmaverify`, on the tag plus
-  `pt2-soak-instrument-v2.patch` (replaced in this folder by `pt2-soak-instrument-v3.patch`, which contains it; sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
+  `pt2-soak-instrument-v2.patch` (replaced in this folder by `pt2-soak-instrument-v4.patch` (which contains v3), which contains it; sha256 `37c94aec9516…`; test hooks only, never pushed as code; binary sha256
   `a693ee500f4a…`). The patch adds two things to the first one. The slot check, which ran only after overlap uploads,
   now also runs after waited ones: at the end of each run for the slots still resident, and for every slot just before
   a waited upload overwrites it, so no upload escapes by being evicted. And a slot that differs is described: how many
@@ -479,7 +484,7 @@ What that supports (inference):
 ## A bare transfer test, 2026-12-12: clean, and what that does and does not clear
 
 11:04 to 11:44 PST, under the exclusive timing lock (`bare-transfer-2026-12-12/xfer1.log`; the test is
-`pt2_transfer_test.go` in `pt2-soak-instrument-v3.patch`). No model logic: 1 MiB chunks of a 16 GiB page-locked host
+`pt2_transfer_test.go` in `pt2-soak-instrument-v4.patch` (which contains v3)). No model logic: 1 MiB chunks of a 16 GiB page-locked host
 buffer, filled with real bytes of the 35B's bundle (from 1 GiB into the file), are uploaded 32 at a time with the same
 `UploadBatch` call to random places in a 3,584 MiB device buffer, read back, and compared.
 
@@ -514,7 +519,7 @@ memory, the transfer or the card.** It also ran no kernels beside the copies, wh
 
 ## Fifth control, 2026-12-12: does the flip follow the host memory, the card, or neither? (registered before its first cell; run at the maintainer's word to find the cause)
 
-- **Instrument.** `run-soak.sh H`: the fourth control on the tag plus `pt2-soak-instrument-v3.patch` (sha256
+- **Instrument.** `run-soak.sh H`: the fourth control on the tag plus `pt2-soak-instrument-v4.patch` (which contains v3) (sha256
   `774920d4f6ab…`; binary sha256 `9bd8421d6826…`). At a slot mismatch in the weights, in the process where it happened, the
   patch uploads the same expert again and reads it back, 1,000 times each: from its place in the pinned source to the
   same slot; to another place on the card; from a page-locked copy of its bytes elsewhere in host memory to the same
@@ -527,3 +532,154 @@ memory, the transfer or the card.** It also ran no kernels beside the copies, wh
   as the card reads it. **Flips only into the same slot, from any source:** that place on the card. **Flips in every
   arm:** the data pattern or the transfer. **No flips in 5,000 uploads:** the event is not a standing property of that
   memory or that data at 1 in 1,000 or more; a transient remains. **No event in the run:** nothing is concluded.
+
+## Fifth control result, 2026-12-12
+
+11:47 to 12:30 PST, `run-soak.sh H`, by day under the exclusive timing lock; 382 MiB in use at the start; 1,024-row
+passes, 56 slots (`control-2026-12-12/control-h-run.log`; the fourth process's log is
+`control-2026-12-12/H-block4.log.gz`). Processes 1 to 3 are clean (180 cells). In process 4, cell 46 differs
+(`4a1806e98888cdca`, one row of layer 4's run) and the slot check names one slot. 240 cells, 1 differing.
+
+- **One bit again:** layer 4, slot 52, expert 215, the down weight stack: 1 byte of 524,288 differs, at byte 269,912 of
+  the slot: the card holds `b4`, the source holds `a4`. A second readback agrees.
+- **The same place in a page and the same bit as the fourth control's event.** There: byte 212,568, `8a` read as `9a`.
+  Here: byte 269,912, `a4` read as `b4`. Both are bit 4 of a byte going from 0 to 1, and both bytes sit at offset 3,672
+  of a 4 KiB page (212,568 = 51 x 4,096 + 3,672; 269,912 = 65 x 4,096 + 3,672), in the slot and in the source stack
+  alike, because both are page-aligned. The two events are in different processes, layers, experts, stacks and slots.
+  By chance two flips agree in page offset and bit once in about 33,000.
+- **The probe: 0 wrong readbacks in 5,000 uploads** of that expert straight after the event: 2,000 from its place in
+  the pinned source to the same slot, 1,000 to another place on the card, 1,000 from a page-locked copy and 1,000 from
+  a pageable copy to the same slot.
+
+What that supports (inference):
+
+- The flips are not random: something with a 4 KiB page's alignment has one weak bit. Candidates are one physical page
+  of host memory that the card reads through, or one physical page of the card's memory. A flip that goes with the
+  data's content is excluded (different data both times), and so is goinfer's logic, which has nothing page-shaped at
+  that offset.
+- The third control's two events (the same expert, the same wrong logits, slots 44 and 18) favour the host page: the
+  expert's source bytes stay on the same host pages for the life of the process, while the slot changed. A page of the
+  card's memory would give the same slot twice.
+- Against a host page as a standing fault: 2,000 more reads of the same source bytes gave no flip, where the third
+  control's process had 2 in about 120 uploads of its expert. So if it is that page, the misread depends on conditions
+  the probe does not reproduce (its uploads are back to back, with no kernels between).
+- The counts fit one page: an event needs the weak page to be among the process's pinned expert pages (about 18 GiB of
+  64) and to hold a 0 at that bit. 3 of the 14 long processes of the third, fourth and fifth controls had events (21%),
+  and each of those had about one event per 60 cells.
+
+Not shown: which memory. That needs either a process that keeps running after its first event, to see whether repeats
+hit the same source byte in different slots (next), or a memory test of the machine, which is the maintainer's to run.
+
+## Sixth control, 2026-12-12: do repeats in one process hit the same source byte? (registered before its first cell; run at the maintainer's word to find the cause)
+
+- **Instrument.** `run-soak.sh I`: the fifth control on the tag plus `pt2-soak-instrument-v4.patch` (sha256
+  `235ce4cc2f11…`; binary sha256 `3e1bd02ba378…`). Two additions: a process whose first 60 cells hold an event goes on in the
+  same process to 480 cells, and every event prints the host address of the source byte and the device address of the
+  slot byte. Planted red: `plant-red-v4.log` (the plant is named, the addresses print, the process goes on).
+- **Count.** Up to 12 processes of 60 cells, no new process after 7,200 s; a process with an event runs to 480 cells
+  (about 80 minutes). By day under the exclusive timing lock; latest finish about 3 h 25 min after the start.
+- **Outcomes, for a process with two or more events.** **The same source byte (same host address) in different
+  slots:** the page of host memory under that byte, as the card reads it. **The same device address with different
+  experts:** that page of the card's memory. **Different host and device addresses, all at page offset 3,672 and bit
+  4:** neither a fixed host page nor a fixed card page; something else with a page's alignment in the transfer. **One
+  event only, or none:** nothing is added.
+
+## Sixth control result, 2026-12-12: stopped for the reboot, no event
+
+12:36 to 14:00 PST, `run-soak.sh I` (`control-2026-12-12/control-i-run.log`). Seven processes of 60 cells were clean and
+the eighth had 45 clean cells when the run was stopped by hand, at the maintainer's word, so that he could reboot to
+turn the memory profile off. **465 cells, no differing cell, no slot mismatch,** so no address was printed and the
+question of repeats in one process is not answered. The count joins the rate below.
+
+## The memory-speed test (registered before its first cell; to run after the maintainer turns the memory profile off)
+
+- **What was learned first, by the maintainer with root (2026-12-12):** the firmware's memory profile (DOCP) is on. Four
+  dual-rank 16 GiB sticks (F4-3600C19-16GVRB), two a channel, run at 3,600 MT/s. No memory, machine-check or bus error
+  is reported, and the card's PCIe link is Gen3 x16 with clean error counters. The CPU, and with it the memory
+  controller, changed on 2026-11-30.
+- **Question.** With the profile off (2,133 MT/s) and nothing else changed, does the same loop still give a differing
+  cell?
+- **Instrument.** `run-soak.sh J`: the third control's loop and binary, unchanged (the tag plus the first patch, sha256
+  `e4526bff6dd3…`; waited cells, a drain and a residual hash after every run; 6.1 s a cell). Same model file, same
+  1,024-row regime, at most 400 MiB of the card in use at the start, exclusive timing lock.
+- **Count.** 8 processes of 120 cells, 960 cells, about 105 minutes. It stops after the first process with a differing
+  cell.
+- **The rate it is held against.** At 3,600 MT/s the waited-cell loops of 2026-12-11 and 12 gave 8 events in 2,556
+  cells (the unpatched binary 4 in 1,011; the third control 2 events in 480; the fourth 1 in 360; the fifth 1 in 240;
+  the sixth none in 465), about 1 in 320.
+- **Outcomes.** **960 clean cells:** a 5% chance if the rate were unchanged, so it supports the memory speed as the
+  cause; it is not proof, and the step back up (2,933, then 3,200) is what would show where it breaks. **A differing
+  cell:** turning the profile off is not enough; the sticks or the board are next (two sticks at a time).
+  **The record of the run states the memory speed the box booted with, as the maintainer reports it,** because nothing
+  readable without root shows it.
+
+## Amendment to the memory-speed test, 2026-12-12 18:05 PST, before any cell
+
+The test above was registered for "the profile off (2,133 MT/s) and nothing else changed". That is not the condition
+on the box, so the test is amended before its first cell.
+
+- **The condition, as the maintainer reports it** (nothing readable without root shows it): the box was rebooted twice
+  (boots at 14:18 and 16:18 PST). The memory profile is still on and the memory still runs at 3,600 MT/s on all four
+  sticks. What changed is the Infinity Fabric clock: it was on Auto and is now set by hand to 1,800 MHz, 1:1 with the
+  memory. A memory check he ran after the change found no errors. Not known here, and not claimed: what Auto had
+  chosen, which memory check ran and for how long, and whether any voltage or timing changed.
+- **The test is otherwise unchanged:** `run-soak.sh J`, the third control's loop and binary, 960 cells in 8 processes
+  of 120, stopping after the first process with a differing cell; the same model file and 1,024-row regime, at most
+  400 MiB of the card in use at the start (the run refuses to start otherwise), exclusive timing lock. It is held
+  against the same rate: 8 events in 2,556 waited cells at 3,600 MT/s with the fabric clock on Auto, about 1 in 320.
+- **Outcomes under this condition.**
+  - **960 clean cells:** a 5% chance if the rate were unchanged. It would support the fabric clock setting as what
+    removed the flips. It would not prove it: the memory speed in use when the bits flipped is unchanged, only one
+    setting differs, the reboots also gave the box fresh physical pages, and the events came in about one process in
+    five, so 8 clean processes happen about one time in six by that count alone. A second clean count on another day,
+    and tonight's 1,000 v0.26.0 cells under the same setting, are what would add to it.
+  - **A differing cell:** the fabric clock setting did not remove the fault. The memory speed and the sticks
+    themselves are then next (the profile off, then two sticks at a time), which are the maintainer's to change.
+- **A clean memory check does not stand in for this loop.** The fault showed about once in 5 TiB of copies made by the
+  card from page-locked memory, and 2,000 back-to-back re-reads of the same bytes straight after an event were clean;
+  a tester that passes says little about that access pattern.
+
+## Second amendment, 2026-12-12 18:22 PST, before any counted cell: the slot count is pinned
+
+The loop was started at 18:18 PST with 353 MiB of the card in use (the desktop's on-screen keyboard, 84 MiB on this
+boot, had been quit at the maintainer's word; on 2026-12-11 and 12 the card read 382 MiB). With that much more free,
+the loader took 58 slots and planned 512-row passes, which is not the registered regime. The run was stopped by hand
+before its first graded cell; nothing is counted from it.
+
+`run-soak.sh J` now passes the test's own `-decomp.slots 56`, and its banner check requires 1,024-row passes and 56
+slots. A three-cell check with that flag (`control-2026-12-12/regime-check-slots56.log`) planned
+`passRows=1024 cacheSlots=56`, gave the reference logits `19a448a385cf36a5`, and ran 6.15 s a cell. Nothing else in
+the amended test changes. The pin makes the slot count a request and not a cap found at load; the cells then run the
+same passes over the same 56 slots as every control above.
+
+## Memory-speed test result, 2026-12-12: a wrong prefill under the hand-set fabric clock
+
+Run 18:20 to 19:13 PST under the exclusive timing lock; every process printed `passRows=1024 cacheSlots=56 off="dma"`;
+353 MiB of the card in use at each start; load 1.8 to 3.4; 60 GB available; logs `control-2026-12-12/control-j.log`
+and `control-j-block4.log`.
+
+| process | result |
+|---|---|
+| 1, 2, 3 | 120 of 120 cells identical each |
+| 4 | **stopped before its first graded cell: its two reference prefills differ** (`e9421d8b1b4875b8`, then the reference `19a448a385cf36a5`) |
+| 5 | 120 of 120 cells identical |
+| 6 | stopped by hand seconds after its start, no cell |
+
+**Reading: the differing-cell outcome.** A cold 2,048-token prefill gave wrong logits with the memory at 3,600 MT/s and
+the fabric clock set by hand to 1,800 MHz. Setting the fabric clock did not remove the fault.
+
+- The wrong prefill was the first prefill of its process, one of the two reference runs each process makes before
+  its graded cells. The second run of that process gave the reference logits every other process gave, so the first
+  was the wrong one. Counting reference runs with cells, this run made 490 waited prefills and 1 was wrong; at the
+  earlier rate (about 1 in 320) 1.5 were expected. The count does not show a rate change in either direction.
+- This binary carries no slot check, so the byte and its page offset are not known for this event. Whether it is the
+  same bit as the fifth control's two events (bit 4 at page offset 3,672) is not shown.
+- The run script did not class a differing reference pair as a differing cell: it logged the process as broken and
+  started the next. The loop was stopped by hand at 19:13 PST, when that was read, under the registered rule (stop
+  after the first process with a wrong prefill). Process 5's 120 clean cells ran in between and are reported, not
+  discarded.
+- A memory check that found no errors and this result do not conflict: see the amendment above.
+
+Next, and not this session's to change: the memory profile off (2,133 MT/s), which is the test first registered
+above, then two sticks at a time. The two v0.26.0 jobs queued for this night were removed at the maintainer's
+decision (see "The v0.26.0 control").

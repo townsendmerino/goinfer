@@ -1,0 +1,27 @@
+[stress] VERIFY layer 10 slot 55 expert 63: stack 0: W differs at element 1024
+[verify-detail] layer 10 slot 55 expert 63 stack 0 W: 63 of 1048576 bytes differ, span [4096,4159], 2 runs, first runs [[4096,4132) [4133,4160)]
+[verify-detail]   got  a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5
+[verify-detail]   want a628a98df826975b958a96b699947b5684efd4776868ca65865a8b87a7d7eab86c95cb82a5cf8c6656b55ca9f97b76556889ba8a96621c69a857a79c88b87b82
+[verify-detail]   span offsets mod 4096: slot-relative 0..63; source-absolute 0..63; slot byte offset in stack 57671680
+[verify-detail]   the differing span equals the source of experts []; the whole slot equals experts []; span all zero: false
+[verify-detail]   the span's bytes occur nowhere in this source stack
+[verify-detail]   second readback equals the source: false
+[verify-where] layer 10 slot 55 expert 63 stack 0 byte 4096: source byte at host address 0x7f79a3f01000 (stack starts 0x7f79a0000000), slot byte at device address 0x7f795e901000 (stack starts 0x7f795b200000); bit mask 0x03
+[verify-probe] layer 10 slot 55 expert 63 stack 0, 1000 uploads each, wrong readbacks (with the event's byte) and first differing byte -> count:
+[verify-probe]   pinned source -> same slot:        0 (0) map[]
+[verify-probe]   pinned source -> other card place: 0 (0) map[]
+[verify-probe]   page-locked copy -> same slot:     0 (0) map[]
+[verify-probe]   pageable copy -> same slot:        0 (0) map[]
+[verify-probe]   pinned source -> same slot, again: 0 (0) map[]
+[runhash] cell 1 run 50 layer 10 M=1024: 3 rows differ (first [126 459 720]); run: 191 admits, 56 hits, 0 copies that waited for a reader, widest expert 925 pairs
+[stress] cell 1 DIFFERS: e113a553338ff6cb, want 19a448a385cf36a5
+[stress] cell 1: logits kept at /home/francis/goinfer-bench/pt2-soak/plant4/differing-N2048-cell1-e113a553338ff6cb.logits.f32
+[stress] N=2048 cell 1 of 3: DIFFERS; 11.206 s; start load 2.01 avail 40.7 GB; so far 1 differ, 1 slot mismatches (1 in this cell), 14763 slots compared; elapsed 11 s
+[stress] N=2048 cell 2 of 3: same; 10.066 s; start load 2.45 avail 40.8 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 29544 slots compared; elapsed 21 s
+[stress] N=2048 cell 3 of 3: same; 10.057 s; start load 2.47 avail 40.8 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 44321 slots compared; elapsed 31 s
+[stress] an event in the first 3 cells: going on in this process to 6 cells
+[stress] N=2048 cell 4 of 6: same; 10.052 s; start load 2.55 avail 40.8 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 59098 slots compared; elapsed 41 s
+[stress] N=2048 cell 5 of 6: same; 10.038 s; start load 2.63 avail 40.8 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 73875 slots compared; elapsed 51 s
+[stress] N=2048 cell 6 of 6: same; 10.063 s; start load 2.92 avail 40.8 GB; so far 1 differ, 1 slot mismatches (0 in this cell), 88652 slots compared; elapsed 62 s
+    prefill_decomp_test.go:360: stress: 1 differing cells and 1 slot mismatches
+--- FAIL: TestPrefillDecomp (100.40s)

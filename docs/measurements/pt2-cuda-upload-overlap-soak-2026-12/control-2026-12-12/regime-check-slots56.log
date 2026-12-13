@@ -1,0 +1,6 @@
+    prefill_decomp_test.go:144: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=tr
+[stress] N=2048 cell 1 of 3: same; 6.150 s; start load 3.62 avail 42.7 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 0 slots compared; elapsed 6 s
+[stress] N=2048 cell 2 of 3: same; 6.161 s; start load 3.22 avail 42.7 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 0 slots compared; elapsed 12 s
+[stress] N=2048 cell 3 of 3: same; 6.145 s; start load 3.28 avail 42.7 GB; so far 0 differ, 0 slot mismatches (0 in this cell), 0 slots compared; elapsed 18 s
+    prefill_decomp_test.go:351: stress off="dma" slots=56 N=2048: 0 of 3 cells differ from the waited-upload logits (19a448a385cf36a5); 0 slot mismatches over 0 slots compared (0 misses skipped, evicted later in their run); mean cell 6.152 s
+--- PASS: TestPrefillDecomp (53.62s)

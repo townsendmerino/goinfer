@@ -2310,8 +2310,10 @@
     "internal/runtime/modelload": [
       "decoder",
       "decoder/fit",
+      "internal/guard/swapguard",
       "internal/runtime/logs",
       "internal/runtime/prequant",
+      "internal/runtime/sidecar",
       "internal/testassets",
       "internal/testpath",
       "tokenizer"

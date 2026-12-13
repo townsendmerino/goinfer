@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,12 +21,22 @@ func moeTinyGGUF(t *testing.T) string {
 	return src
 }
 
+// moeHeaderRateSlack is how far over the load's rate the header's may stand on moeTinyGGUF's file with the experts all in
+// budget, where the rate is the bytes one token reads and nothing else. The header's bound leaves out the shared expert,
+// the dense block's FFN and the untied head, and takes two pages off projections of four to eight pages; a real model's
+// projections are hundreds of pages and its dense term is mostly the embedding and attention the header does count. A
+// tensor priced at half its stored width doubles the ratio and passes this bar at no quant.
+const moeHeaderRateSlack = 2.5
+
 // The working-set rate read from a .gguf's header before its sidecar is written is never under the rate the load computes
-// on the sidecar it then maps, at every paging quant and at a budget under, inside and over the experts: a refusal made
-// before the write is one the load would make. And the header's bounds stand on the side that keeps it so.
+// on the sidecar, mapped or paged (-stream-weights), at every paging quant and at a budget under, inside and over the
+// experts: a refusal made before the write is one the load would make. With the experts in budget it is within
+// moeHeaderRateSlack of the mapped load's, so a load is not passed before the write and refused after it for a width the
+// header misprices. And each of the header's bounds stands on the side that keeps it so.
 func TestPreflightSidecar_moeRateBoundsTheLoads(t *testing.T) {
 	src := moeTinyGGUF(t)
 	sidecarDefaultOn(t)
+	avail := func() int64 { return 8 << 30 }
 	for _, q := range []string{"int4", "int4mix", "int8", "int8int8"} {
 		m, err := Load(src, Options{Backend: "cpu", Quant: q})
 		if err != nil {
@@ -40,15 +51,21 @@ func TestPreflightSidecar_moeRateBoundsTheLoads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e := paging.GGUFExpertBounds(g, m.w.Cfg.NumLayers, m.w.Arch.MoE.NumExperts)
+		e := paging.GGUFExpertBounds(g, m.w.Arch.NumLayers, m.w.Arch.MoE.NumExperts, q)
 		g.Close()
 		if e.Total <= 0 || e.Total > total || e.MaxExpert < maxExpert || e.Experts < n || e.Layers > len(m.w.Layers) || e.Dense > m.ResidentDenseWeightBytes() {
 			t.Errorf("%s: header bounds %+v against the load's total %d, max expert %d, experts %d, layers %d, dense %d: each must be on the optimistic side",
 				q, e, total, maxExpert, n, len(m.w.Layers), m.ResidentDenseWeightBytes())
 		}
+		// The file's twelve expert projections (four experts, three each) lose at most two pages apiece to the pager's
+		// alignment, which is all the header's total may stand under the load's by: a projection priced under its stored
+		// width fails here at any quant.
+		if trim := int64(12 * 2 * os.Getpagesize()); total-e.Total > trim {
+			t.Errorf("%s: the header's expert bytes %d are %d under the load's %d, more than the %d the page trim explains", q, e.Total, total-e.Total, total, trim)
+		}
 		for _, cache := range []int64{1, total / 3, 4 * total} {
 			opts := Options{Backend: "cpu", Quant: q, WeightCacheBytes: cache}
-			pre := preflightSidecarAt(src, opts, func() int64 { return 8 << 30 })
+			pre := preflightSidecarAt(src, opts, avail)
 			load, ok := mappedMoEWorkingSetPrediction(m, cache)
 			if !ok || pre.MoETokPerSec <= 0 {
 				t.Errorf("%s, cache %d: header rate %v, load rate %v (ok %v): both must be priced", q, cache, pre.MoETokPerSec, load, ok)
@@ -57,8 +74,47 @@ func TestPreflightSidecar_moeRateBoundsTheLoads(t *testing.T) {
 			if pre.MoETokPerSec < load {
 				t.Errorf("%s, cache %d: the header predicts %.1f tok/s, under the load's %.1f: a check before the write could refuse a load that passes", q, cache, pre.MoETokPerSec, load)
 			}
+			if cache >= total && pre.MoETokPerSec > moeHeaderRateSlack*load {
+				t.Errorf("%s: with the experts in budget the header predicts %.1f tok/s, %.2f times the load's %.1f (bar %.1f): a load between the two is passed before the write and refused after it",
+					q, pre.MoETokPerSec, pre.MoETokPerSec/load, load, moeHeaderRateSlack)
+			}
+
+			opts.StreamWeights = true
+			paged, err := Load(src, opts)
+			if err != nil {
+				t.Errorf("%s, cache %d: -stream-weights load: %v", q, cache, err)
+				continue
+			}
+			pagedRate, ok := moeWorkingSetPrediction(paged)
+			paged.Close()
+			if pre := preflightSidecarAt(src, opts, avail); !ok || pre.MoETokPerSec < pagedRate {
+				t.Errorf("%s, cache %d, -stream-weights: the header predicts %.1f tok/s, the pager's load %.1f (ok %v): the header must be priced and not under it",
+					q, cache, pre.MoETokPerSec, pagedRate, ok)
+			}
 		}
 		m.Close()
+	}
+}
+
+// A source whose header cannot be priced says why and carries no answer: no refusal and no warning, so a load goes on to
+// its build, and nothing a reporter could read as a verdict.
+func TestPreflightSidecar_aHeaderThatDoesNotReadPricesNothing(t *testing.T) {
+	src := moeTinyGGUF(t)
+	avail := func() int64 { return 8 << 30 }
+	if pre := preflightSidecarAt(src, Options{Backend: "cpu", Quant: "int4"}, avail); pre.HeaderErr != nil || !pre.Fit.Fits || pre.SidecarBytes <= 0 {
+		t.Fatalf("the whole file: %+v; want it priced", pre)
+	}
+	if err := os.Truncate(src, 600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{src, filepath.Join(filepath.Dir(src), "model.safetensors")} {
+		pre := preflightSidecarAt(path, Options{Backend: "cpu", Quant: "int4"}, avail)
+		if pre.HeaderErr == nil {
+			t.Errorf("%s: no HeaderErr", filepath.Base(path))
+		}
+		if pre.Refusal != nil || pre.Warning != "" || pre.Fit != (FitAnswer{}) || pre.SidecarBytes != 0 || pre.MoETokPerSec != 0 {
+			t.Errorf("%s: an unpriced header carries %+v", filepath.Base(path), pre)
+		}
 	}
 }
 

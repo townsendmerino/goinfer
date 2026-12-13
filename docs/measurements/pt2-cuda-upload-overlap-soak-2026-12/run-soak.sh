@@ -9,12 +9,14 @@
 #   run-soak.sh E    the third control: the patched binary, overlap off, a drain and a residual hash after every run
 #   run-soak.sh G    the fourth control: E with the slot check after every waited upload (pt2-soak-instrument-v2.patch)
 #   run-soak.sh H    the fifth control: G plus the re-upload probe at a slot mismatch (pt2-soak-instrument-v3.patch)
+#   run-soak.sh I    the sixth control: H, and a process with an event goes on to 480 cells (pt2-soak-instrument-v4.patch)
+#   run-soak.sh J    the memory-speed test: E's loop and binary again, after the firmware's memory profile is turned off
 #   run-soak.sh F    the v0.26.0 control: a test-only loop of waited cells on a v0.26.0 test binary
 #
 # Runs the pre-built binaries named below and refuses any other bytes. No prompts. A differing cell is kept and counted, the
 # job goes on, and it ends with a FAIL line and a non-zero exit. Run it from the night queue, which holds the timing lock.
 set -u
-JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G|H}
+JOB=${1:?usage: run-soak.sh A|B|C|D|E|F|G|H|I|J}
 S=${PT2_DIR:-$HOME/goinfer-bench/pt2-soak}
 WT=${PT2_WT:-$HOME/goinfer-bench/pt2-soak-wt}            # v0.27.0's tree: the test binaries find their kernels from backend/cuda
 MODEL=$HOME/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw
@@ -114,7 +116,7 @@ if [ "$JOB" = F ]; then
   exit 0
 fi
 
-if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ]; then
+if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$JOB" = J ]; then
   # --- The third control (README.md): the patched binary with the overlap off and the per-run hashes on. Every cell takes the
   # waited upload, and each expert-major run still ends with a drain of the compute stream and a hash of its residual rows.
   # No -decomp.dmaverify: the slot check runs only with the overlap on. Blocks of 120 cells; it stops after the first block
@@ -133,6 +135,17 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ]; then
     EBIN=cuda-test-pt2p; ESHA=9bd8421d68261464bc70c8c4795d2d373264391e67e01a1871b23509850dd609; EVER="-decomp.dmaverify"
     E_BLOCKS=${PT2_E_BLOCKS:-16}; E_CELLS=${PT2_E_CELLS:-60}; E_BUDGET_S=${PT2_E_BUDGET_S:-9600}
   fi
+  if [ "$JOB" = I ]; then
+    # Job I (README.md, "Sixth control"): H on the tag plus pt2-soak-instrument-v4.patch; a process whose first 60 cells hold
+    # an event goes on to 480 cells, and each event reports its host and device addresses.
+    EBIN=cuda-test-pt2x; ESHA=3e1bd02ba3782c3bf7abfc9a57db8f3b7eeb113befdd07273dafa659eca35cb9; EVER="-decomp.dmaverify -decomp.stressmore 480"
+    E_BLOCKS=${PT2_E_BLOCKS:-12}; E_CELLS=${PT2_E_CELLS:-60}; E_BUDGET_S=${PT2_E_BUDGET_S:-7200}
+  fi
+  if [ "$JOB" = J ]; then
+    # Job J pins the slot count: with less of the card in use than on 2026-12-11/12 the loader takes 58 slots and
+    # 512-row passes. -decomp.slots 56 gives the registered regime; the banner check below holds it to that.
+    EVER="-decomp.slots 56"
+  fi
   check_sha "$S/bin/$EBIN" "$ESHA"
   u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
   [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use; not started"; exit 75; }
@@ -145,9 +158,9 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ]; then
     say "block $k: $E_CELLS waited cells of a cold 2048-token prefill; $(box)"
     ( while sleep 20; do echo "block $k of $E_BLOCKS: $(grep -a '^\[stress\] N=' "$L" 2>/dev/null | tail -1 | cut -c10-); cells done before this block $ecells, differing $ediffer" > "$STATE"; done ) & W=$!
     dec GOINFER_DECOMP_K=2048 GOINFER_STRESS_KEEP=$OUT/keep "$S/bin/$EBIN" -test.run '^TestPrefillDecomp$' -test.v \
-      -test.timeout 60m -decomp.ctx 32768 -decomp.off dma -decomp.stress "$E_CELLS" -decomp.runhash $EVER > "$L" 2>&1
+      -test.timeout 120m -decomp.ctx 32768 -decomp.off dma -decomp.stress "$E_CELLS" -decomp.runhash $EVER > "$L" 2>&1
     rc=$?; kill $W 2>/dev/null; echo "rc=$rc" >> "$L"
-    grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
+    grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" && { [ "$JOB" != J ] || grep -a -q 'cacheSlots=56 ' "$L"; } || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
     fast=$(grep -a '^\[stress\] N=' "$L" | awk '{ for (i=1;i<=NF;i++) if ($i=="s;") { if ($(i-1)+0 < 5.5) c++ ; break } } END { print c+0 }')
     [ "$fast" -eq 0 ] || { say "STOP: block $k has $fast cells under 5.5 s, so the overlap was not off; nothing is counted"; ebroken=$((ebroken+1)); break; }
     done_n=$(grep -a -c '^\[stress\] N=' "$L"); d=$(grep -a -c '^\[stress\] cell [0-9]* DIFFERS' "$L")
@@ -156,7 +169,7 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ]; then
     say "block $k done: rc=$rc; $done_n of $E_CELLS cells ran, $d differ, $v slot mismatches, $(grep -a '^\[stress\] N=' "$L" | tail -1 | sed -n 's/.* \([0-9]* slots compared\).*/\1/p'); cells $(grep -a '^\[stress\] N=' "$L" | sed 's/.*: [a-zA-Z]*; \([0-9.]*\) s;.*/\1/' | sort -n | sed -n '1p;$p' | tr '\n' ' ')s; $(grep -a -o 'recorded [0-9]* runs' "$L" | head -1); $(banner "$L" | tail -1)"
     if [ "$d" -gt 0 ] || [ "$v" -gt 0 ]; then
       cp "$L" "$OUT/keep/"
-      grep -a -E '^\[stress\] cell [0-9]* DIFFERS|^\[runhash\]|^\[stress\] VERIFY|^\[verify-detail\]|^\[verify-probe\]' "$L" | head -80 | cut -c1-420 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"
+      grep -a -E '^\[stress\] cell [0-9]* DIFFERS|^\[runhash\]|^\[stress\] VERIFY|^\[verify-detail\]|^\[verify-where\]|^\[verify-probe\]|^\[stress\] an event' "$L" | head -200 | cut -c1-420 | sed 's/^/    kept: /' | tee -a "$OUT/run.log"
       say "a waited cell differs or a slot does not hold its source; stopping after this block, as registered"
       break
     fi

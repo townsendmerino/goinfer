@@ -154,7 +154,7 @@ index 000000000..42c3f739d
 +	}
 +}
 diff --git a/backend/cuda/moe_expert_major.go b/backend/cuda/moe_expert_major.go
-index 76c3543c8..8642eb993 100644
+index 76c3543c8..9c783eb9f 100644
 --- a/backend/cuda/moe_expert_major.go
 +++ b/backend/cuda/moe_expert_major.go
 @@ -3,7 +3,10 @@
@@ -232,7 +232,7 @@ index 76c3543c8..8642eb993 100644
  	tp = r.profMoeLap(moeExpertPart, tp)
  
  	// --- Phase 3: fold each row in RANK order with the per-row kernel's own fused multiply-add: topK launches, each over all
-@@ -278,10 +311,299 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
+@@ -278,10 +311,301 @@ func (r *cudaResident) prefillMoEExpertMajorRun(ctx interface{ Err() error }, Ly
  		}
  	}
  	r.profMoeLap(moeSharedPart, tp)
@@ -407,6 +407,8 @@ index 76c3543c8..8642eb993 100644
 +							f4, s4, w4 := run(slotBuf, heap, n)
 +							f5, s5, w5 := run(slotBuf, want, n) // the first arm again, last, so the slot ends with its source
 +							r.dev.ReleaseBuf(scratch)
++							fmt.Fprintf(os.Stderr, "[verify-where] layer %d slot %d expert %d stack %d byte %d: source byte at host address %#x (stack starts %#x), slot byte at device address %#x (stack starts %#x); bit mask %#02x\n",
++								Ly.idx, m.slot, m.e, wi, first, uintptr(unsafe.Pointer(&want[first])), uintptr(unsafe.Pointer(&w.srcW.Bytes()[0])), uint64(slotBuf.BindAddr())+uint64(first), uint64(w.W.BindAddr()), bad^want[first])
 +							fmt.Fprintf(os.Stderr, "[verify-probe] layer %d slot %d expert %d stack %d, %d uploads each, wrong readbacks (with the event's byte) and first differing byte -> count:\n"+
 +								"[verify-probe]   pinned source -> same slot:        %d (%d) %v\n"+
 +								"[verify-probe]   pinned source -> other card place: %d (%d) %v\n"+
@@ -532,7 +534,7 @@ index 76c3543c8..8642eb993 100644
  // moeRouteRows is phase 1 of prefillMoEExpertMajorRun: it routes every row of the chunk, its quantized activation stored into
  // st.mqAll/st.mScAll and its expert ids and weights into idxAll/st.wgtAll, then reads the ids back to st.hostIdx once.
  func (r *cudaResident) moeRouteRows(ctx interface{ Err() error }, Ly *cudaLayer, xB Buffer, st *moeExpertMajorState, idxAll Buffer, M, hidden int) error {
-@@ -680,6 +1002,9 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
+@@ -680,6 +1004,9 @@ func (r *cudaResident) prefillDMAExpert(Ly *cudaLayer, e, slot int) error {
  		}
  		r.pfStageOff = 0
  	}
@@ -543,7 +545,7 @@ index 76c3543c8..8642eb993 100644
  		return err
  	}
 diff --git a/backend/cuda/prefill_decomp_test.go b/backend/cuda/prefill_decomp_test.go
-index 0b3c42621..4f186a3d6 100644
+index 0b3c42621..6e18215bd 100644
 --- a/backend/cuda/prefill_decomp_test.go
 +++ b/backend/cuda/prefill_decomp_test.go
 @@ -7,6 +7,7 @@ import (
@@ -562,17 +564,34 @@ index 0b3c42621..4f186a3d6 100644
  
  	gc "github.com/eitamring/gocudrv/cuda"
  	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-@@ -27,6 +29,9 @@ var (
- 	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
- 	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
- 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
-+	decompStress  = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
-+	decompRunHash = flag.Bool("decomp.runhash", false, "race hunt: hash every row of the residual after each expert-major run, and on the first run of a cell that differs from the waited-upload run print the rows, their common experts and those experts' admits")
-+	decompVerify  = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
- 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
- 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
- 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
-@@ -153,6 +158,206 @@ func TestPrefillDecomp(t *testing.T) {
+@@ -22,14 +24,18 @@ import (
+ )
+ 
+ var (
+-	decompKV      = flag.String("decomp.kv", "", "optional -kv flag passed to loadLikeServe (for example, i8 or f16)")
+-	decompCtx     = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
+-	decompAppend  = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
+-	decompSplitKV = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
+-	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
+-	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
+-	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
+-	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
++	decompKV         = flag.String("decomp.kv", "", "optional -kv flag passed to loadLikeServe (for example, i8 or f16)")
++	decompCtx        = flag.Int("decomp.ctx", 0, "optional -ctx override passed to loadLikeServe")
++	decompAppend     = flag.Int("decomp.append", 0, "optional append window timed at startPos = N-append when N > append")
++	decompSplitKV    = flag.Bool("decomp.splitkv", false, "route every exact-attention span to the row-batched kernels, to price them below attn_batched's bound")
++	decompPairs      = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
++	decompStress     = flag.Int("decomp.stress", 0, "race hunt: this many cold prefills of the first depth with the levers as set, each logits hash compared with a waited-upload run's")
++	decompStressMore = flag.Int("decomp.stressmore", 0, "race hunt: when the -decomp.stress cells end with a differing cell or a slot mismatch, go on in the same process to this many cells")
++	decompRunHash    = flag.Bool("decomp.runhash", false, "race hunt: hash every row of the residual after each expert-major run, and on the first run of a cell that differs from the waited-upload run print the rows, their common experts and those experts' admits")
++	decompVerify     = flag.Bool("decomp.dmaverify", false, "race hunt: compare every slot a run filled with its source at the run's end")
++	decompPeakOK     = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
++	decompSlots      = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
++	decompOff        = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
+ )
+ 
+ type decompTraceCounts struct {
+@@ -153,6 +159,211 @@ func TestPrefillDecomp(t *testing.T) {
  	if v, err := strconv.Atoi(os.Getenv("GOINFER_DECOMP_RUNS")); err == nil && v > 0 {
  		runs = v
  	}
@@ -740,7 +759,8 @@ index 0b3c42621..4f186a3d6 100644
 +		differ, t0 := 0, time.Now()
 +		var wall time.Duration
 +		rf.pfDMAChecked, rf.pfDMAEvicted = 0, 0
-+		for i := range *decompStress {
++		total := *decompStress
++		for i := 0; i < total; i++ {
 +			runNo, cellNo, cellBad = 0, i+1, false
 +			at, bad0 := box(), bad
 +			h, d := run()
@@ -764,10 +784,14 @@ index 0b3c42621..4f186a3d6 100644
 +				}
 +			}
 +			fmt.Fprintf(os.Stderr, "[stress] N=%d cell %d of %d: %s; %.3f s; start %s; so far %d differ, %d slot mismatches (%d in this cell), %d slots compared; elapsed %.0f s\n",
-+				len(rows), i+1, *decompStress, verdict, d.Seconds(), at, differ, bad, bad-bad0, rf.pfDMAChecked, time.Since(t0).Seconds())
++				len(rows), i+1, total, verdict, d.Seconds(), at, differ, bad, bad-bad0, rf.pfDMAChecked, time.Since(t0).Seconds())
++			if i == *decompStress-1 && *decompStressMore > total && (differ > 0 || bad > 0) {
++				total = *decompStressMore
++				fmt.Fprintf(os.Stderr, "[stress] an event in the first %d cells: going on in this process to %d cells\n", *decompStress, total)
++			}
 +		}
 +		t.Logf("stress off=%q slots=%d N=%d: %d of %d cells differ from the waited-upload logits (%016x); %d slot mismatches over %d slots compared (%d misses skipped, evicted later in their run); mean cell %.3f s",
-+			*decompOff, rf.cacheSlots, len(rows), differ, *decompStress, want, bad, rf.pfDMAChecked, rf.pfDMAEvicted, wall.Seconds()/float64(*decompStress))
++			*decompOff, rf.cacheSlots, len(rows), differ, total, want, bad, rf.pfDMAChecked, rf.pfDMAEvicted, wall.Seconds()/float64(total))
 +		if differ > 0 || bad > 0 {
 +			t.Errorf("stress: %d differing cells and %d slot mismatches", differ, bad)
 +		}
