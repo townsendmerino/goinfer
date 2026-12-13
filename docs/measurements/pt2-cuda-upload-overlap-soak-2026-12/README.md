@@ -646,3 +646,35 @@ slots. A three-cell check with that flag (`control-2026-12-12/regime-check-slots
 `passRows=1024 cacheSlots=56`, gave the reference logits `19a448a385cf36a5`, and ran 6.15 s a cell. Nothing else in
 the amended test changes. The pin makes the slot count a request and not a cap found at load; the cells then run the
 same passes over the same 56 slots as every control above.
+
+## Memory-speed test result, 2026-12-12: a wrong prefill under the hand-set fabric clock
+
+Run 18:20 to 19:13 PST under the exclusive timing lock; every process printed `passRows=1024 cacheSlots=56 off="dma"`;
+353 MiB of the card in use at each start; load 1.8 to 3.4; 60 GB available; logs `control-2026-12-12/control-j.log`
+and `control-j-block4.log`.
+
+| process | result |
+|---|---|
+| 1, 2, 3 | 120 of 120 cells identical each |
+| 4 | **stopped before its first graded cell: its two reference prefills differ** (`e9421d8b1b4875b8`, then the reference `19a448a385cf36a5`) |
+| 5 | 120 of 120 cells identical |
+| 6 | stopped by hand seconds after its start, no cell |
+
+**Reading: the differing-cell outcome.** A cold 2,048-token prefill gave wrong logits with the memory at 3,600 MT/s and
+the fabric clock set by hand to 1,800 MHz. Setting the fabric clock did not remove the fault.
+
+- The wrong prefill was the first prefill of its process, one of the two reference runs each process makes before
+  its graded cells. The second run of that process gave the reference logits every other process gave, so the first
+  was the wrong one. Counting reference runs with cells, this run made 490 waited prefills and 1 was wrong; at the
+  earlier rate (about 1 in 320) 1.5 were expected. The count does not show a rate change in either direction.
+- This binary carries no slot check, so the byte and its page offset are not known for this event. Whether it is the
+  same bit as the fifth control's two events (bit 4 at page offset 3,672) is not shown.
+- The run script did not class a differing reference pair as a differing cell: it logged the process as broken and
+  started the next. The loop was stopped by hand at 19:13 PST, when that was read, under the registered rule (stop
+  after the first process with a wrong prefill). Process 5's 120 clean cells ran in between and are reported, not
+  discarded.
+- A memory check that found no errors and this result do not conflict: see the amendment above.
+
+Next, and not this session's to change: the memory profile off (2,133 MT/s), which is the test first registered
+above, then two sticks at a time. Tonight's two v0.26.0 jobs run under the same setting as this run; a wrong cell in
+them now says nothing about v0.26.0 against v0.27.0 beyond what this result already says about the box.

@@ -1,0 +1,13 @@
+2026-12-12 18:20:41 PST [pt2 J] start; binary cuda-test-pt2 e4526bff6dd3616a885745640e575a39847050e2f41c70aaf4dfaa01f8d07ba4; up to 8 blocks of 120 waited cells with per-run hashes -decomp.slots 56; load 1.78 2.72 2.34; avail 60.1 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 18:20:41 PST [pt2 J] block 1: 120 waited cells of a cold 2048-token prefill; load 1.78 2.72 2.34; avail 60.1 GB; swap used 0 MiB; VRAM 353 MiB
+2026-12-12 18:33:36 PST [pt2 J] block 1 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.130 6.162 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 18:33:36 PST [pt2 J] block 2: 120 waited cells of a cold 2048-token prefill; load 2.68 2.65 2.51; avail 60.3 GB; swap used 2 MiB; VRAM 353 MiB
+2026-12-12 18:46:30 PST [pt2 J] block 2 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.136 6.156 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 18:46:30 PST [pt2 J] block 3: 120 waited cells of a cold 2048-token prefill; load 3.40 2.89 2.66; avail 60.3 GB; swap used 2 MiB; VRAM 353 MiB
+2026-12-12 18:59:26 PST [pt2 J] block 3 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.152 6.171 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 18:59:26 PST [pt2 J] block 4: 120 waited cells of a cold 2048-token prefill; load 3.58 2.98 2.77; avail 60.3 GB; swap used 2 MiB; VRAM 353 MiB
+2026-12-12 18:59:55 PST [pt2 J] block 4 done: rc=1; 0 of 120 cells ran, 0 differ, 0 slot mismatches, ; cells s; ; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 18:59:55 PST [pt2 J] block 4 broke (rc=1):     prefill_decomp_test.go:206: stress: two waited-upload runs differ (e9421d8b1b4875b8, 19a448a385cf36a5) 
+2026-12-12 18:59:55 PST [pt2 J] block 5: 120 waited cells of a cold 2048-token prefill; load 2.76 2.84 2.72; avail 60.3 GB; swap used 2 MiB; VRAM 353 MiB
+2026-12-12 19:12:47 PST [pt2 J] block 5 done: rc=0; 120 of 120 cells ran, 0 differ, 0 slot mismatches, 0 slots compared; cells 6.126 6.144 s; recorded 80 runs; passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=56
+2026-12-12 19:12:47 PST [pt2 J] block 6: 120 waited cells of a cold 2048-token prefill; load 2.29 2.69 2.70; avail 60.3 GB; swap used 2 MiB; VRAM 353 MiB
