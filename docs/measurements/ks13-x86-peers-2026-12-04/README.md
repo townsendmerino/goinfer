@@ -54,6 +54,28 @@ r is goinfer's speed ÷ the peer's in the same pass; above 1, goinfer is faster.
 
 goinfer's highest peak memory on a model, new (old), MiB: 0.5B 759 (726), 1.5B 1,845 (1,764), phi3-mini 8,652 (8,619), 7B 4,668 (4,609), gpt-oss 10,313 (10,314).
 
+### The rows goinfer.dev cites, per pass
+
+Measured 2026-12-04; added 2026-12-13 from `cells.jsonl.gz` with `grade.py`'s own arithmetic, and no figure changed. Each pass's figure is the median of
+its three requests; the row's figure is the mean of the two passes, and its ratio the mean of the two passes' ratios (goinfer's speed ÷ Ollama's, so
+above 1 goinfer is faster). Spread is how far an engine's two passes differ, over their mean.
+
+| row | goinfer passes | goinfer | Ollama passes | Ollama | ratio passes | ratio | spreads (goinfer / Ollama) | grade |
+|---|---|---:|---|---:|---|---:|---|---|
+| 0.5B first token, 128, ms | 223.6 / 223.1 | 223.3 | 325.4 / 323.4 | 324.4 | 1.455 / 1.450 | 1.453 | 0.2% / 0.6% | AHEAD |
+| 0.5B first token, 512, ms | 748.9 / 786.3 | 767.6 | 723.3 / 721.4 | 722.3 | 0.966 / 0.917 | 0.942 | 4.9% / 0.3% | BEHIND |
+| 0.5B first token, 3,900, ms | 10049.9 / 10203.7 | 10126.8 | 5676.3 / 5685.4 | 5680.9 | 0.565 / 0.557 | 0.561 | 1.5% / 0.2% | BEHIND |
+| 1.5B first token, 128, ms | 570.3 / 577.5 | 573.9 | 476.5 / 479.4 | 477.9 | 0.836 / 0.830 | 0.833 | 1.3% / 0.6% | BEHIND |
+| 1.5B first token, 512, ms | 1909.6 / 1815.3 | 1862.4 | 1333.6 / 1335.9 | 1334.8 | 0.698 / 0.736 | 0.717 | 5.1% / 0.2% | AMBIGUOUS (spread) |
+| 1.5B first token, 3,900, ms | 19453.4 / 19398.5 | 19426.0 | 11617.7 / 11630.5 | 11624.1 | 0.597 / 0.600 | 0.598 | 0.3% / 0.1% | BEHIND |
+| phi3-mini first token, 128, ms | 2268.2 / 2119.6 | 2193.9 | 972.8 / 976.0 | 974.4 | 0.429 / 0.460 | 0.445 | 6.8% / 0.3% | AMBIGUOUS (spread) |
+| phi3-mini first token, 512, ms | 11509.7 / 11531.0 | 11520.4 | 3822.3 / 3830.3 | 3826.3 | 0.332 / 0.332 | 0.332 | 0.2% / 0.2% | BEHIND |
+| phi3-mini first token, 3,900, ms | 68127.6 / 67931.1 | 68029.4 | 33228.8 / 33387.6 | 33308.2 | 0.488 / 0.491 | 0.490 | 0.3% / 0.5% | BEHIND |
+| 0.5B decode, 128, tok/s | 83.9 / 83.9 | 83.9 | 93.8 / 93.2 | 93.5 | 0.895 / 0.900 | 0.897 | 0.0% / 0.6% | BEHIND |
+| 1.5B decode, 128, tok/s | 34.6 / 34.7 | 34.7 | 42.1 / 42.1 | 42.1 | 0.821 / 0.825 | 0.823 | 0.5% / 0.0% | BEHIND |
+| phi3-mini decode, 128, tok/s | 15.2 / 15.2 | 15.2 | 19.5 / 19.5 | 19.5 | 0.781 / 0.782 | 0.782 | 0.0% / 0.1% | BEHIND |
+| gpt-oss 20B decode, 128, tok/s | 16.4 / 16.4 | 16.4 | 18.4 / 18.3 | 18.3 | 0.893 / 0.895 | 0.894 | 0.3% / 0.5% | BEHIND |
+
 ## Where the rest of the time goes
 
 The same profile as [`ks11-x86-prefill-idle-2026-12-03`](../ks11-x86-prefill-idle-2026-12-03/README.md), on today's code, right after the comparison: 12 cells, all valid, traced within 0.4% of untraced (`profile-analysis.txt`, `profile-grade.txt`).
