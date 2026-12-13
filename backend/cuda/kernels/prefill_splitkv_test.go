@@ -51,6 +51,7 @@ func TestPrefillSplitKV_rowsEqualAttnBatched(t *testing.T) {
 var psFoldCases = map[int][]struct{ R, scRows, vsRows int }{
 	2: {{1, 4, 4}, {7, 8, 4}, {0, 4, 4}},
 	4: {{1, 2, 2}, {7, 4, 2}, {0, 4, 2}},
+	6: {{1, 2, 1}, {7, 2, 1}, {0, 4, 1}},
 	8: {{1, 1, 1}, {7, 2, 1}, {0, 4, 1}},
 }
 
@@ -77,6 +78,7 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 	}
 	fnSc, fnSm, fnVs := fn("splitkv_scores_rows"), fn("splitkv_softmax_rows"), fn("splitkv_vsum_rows")
 	fnScF, fnVsF := fn("splitkv_scores_fold"), fn("splitkv_vsum_fold")
+	fnScF6, fnVsF6 := fn("splitkv_scores_fold6"), fn("splitkv_vsum_fold6")
 	stream := mustStream(t, cx)
 
 	var rng uint32 = 20261013
@@ -88,7 +90,7 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 		}
 	}
 	checked, folded := 0, 0
-	for _, g := range []struct{ nH, nKV, hd int }{{4, 2, 64}, {4, 4, 128}, {8, 4, 256}, {4, 1, 512}, {3, 3, 20}, {16, 2, 256}, {8, 2, 64}} {
+	for _, g := range []struct{ nH, nKV, hd int }{{4, 2, 64}, {4, 4, 128}, {8, 4, 256}, {4, 1, 512}, {3, 3, 20}, {16, 2, 256}, {8, 2, 64}, {24, 4, 256}} {
 		for _, tc := range []struct{ startPos, M, window int }{{0, 40, 0}, {7, 33, 0}, {0, 300, 0}, {5, 200, 37}, {100, 70, 150}, {300, 16, 0}} {
 			for _, withSink := range []bool{false, true} {
 				nH, nKV, hd := g.nH, g.nKV, g.hd
@@ -215,17 +217,21 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 							R = M
 						}
 						stride := (nTot + 7) &^ 3
+						fSc, fVs := fnScF, fnVsF
+						if G == 6 {
+							fSc, fVs = fnScF6, fnVsF6
+						}
 						dSc, dInv, dCtx := mustAlloc[float32](t, cx, R*nH*stride), mustAlloc[float32](t, cx, R*nH), mustAlloc[float32](t, cx, M*qDim)
 						for row0 := 0; row0 < M; row0 += R {
 							n := min(R, M-row0)
 							widest := startPos + row0 + n
-							launch(fnScF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
+							launch(fSc, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
 								gc.Arg(dQ), gc.Arg(dKc), gc.Arg(dKvt), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
 								gc.ArgValue(int32(row0)), gc.ArgValue(int32(n)), gc.ArgValue(int32(rt)), gc.ArgValue(scale), gc.Arg(dSc), gc.ArgValue(int32(stride)))
 							launch(fnSm, gc.LaunchConfig{GridX: uint32(nH), GridY: uint32(n), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
 								gc.Arg(dSc), gc.ArgValue(int32(nH)), gc.ArgValue(int32(startPos)), gc.ArgValue(int32(0)), gc.ArgValue(int32(row0)),
 								gc.ArgValue(int32(stride)), gc.Arg(dInv), sinkArg, gc.ArgDevicePtr(0), gc.ArgValue(int32(0)))
-							launch(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((n + fc.vsRows - 1) / fc.vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
+							launch(fVs, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((n + fc.vsRows - 1) / fc.vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
 								gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
 								gc.ArgValue(int32(row0)), gc.ArgValue(int32(n)), gc.ArgValue(int32(fc.vsRows)), gc.ArgValue(int32(stride)), gc.Arg(dCtx))
 						}
@@ -272,10 +278,10 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 	t.Logf("%d cases bit-identical to attn_batched, and %d folded cases", checked, folded)
 }
 
-// TestPrefillSplitKV_timeAtDepth times each exact attention kernel on one launch group at a deep span (16 query heads over 2
-// KV heads, head dim 256, f16 keys and values, 64 rows at 13,312 keys), the unfolded kernels and every folded instance of
-// that group width, and checks every instance's context against the unfolded kernels' bits. A measurement, not a gate: it
-// runs only with GOINFER_SPLITKV_TIME=1.
+// TestPrefillSplitKV_timeAtDepth times each exact attention kernel on one launch group at a deep span (64 rows at 13,376 keys,
+// head dim 256, f32 and f16 keys and values) for every head grouping the folded kernels serve: the unfolded kernels and every
+// folded instance of that grouping, each instance's context checked against the unfolded kernels' bits. A measurement, not a
+// gate: it runs only with GOINFER_SPLITKV_TIME=1.
 func TestPrefillSplitKV_timeAtDepth(t *testing.T) {
 	if os.Getenv("GOINFER_SPLITKV_TIME") == "" {
 		t.Skip("set GOINFER_SPLITKV_TIME=1")
@@ -300,11 +306,17 @@ func TestPrefillSplitKV_timeAtDepth(t *testing.T) {
 		}
 		return sign | uint16(10+int(v*5.99))<<10 | uint16(math.Float32bits(r())>>9)&0x3ff
 	}
-	psTimeAtDepth(t, cx, "f32", prefillSplitKVPTX, func(r func() float32) float32 { return r() })
-	psTimeAtDepth(t, cx, "f16", prefillSplitKVKV16PTX, half)
+	for _, g := range []struct {
+		nH, nKV int
+		scRows  []int
+		vsRows  int
+	}{{8, 4, []int{4, 8}, 4}, {8, 2, []int{2, 4}, 2}, {16, 2, []int{1, 2, 4}, 1}, {24, 4, []int{2, 4}, 1}} {
+		psTimeAtDepth(t, cx, "f32", prefillSplitKVPTX, g.nH, g.nKV, g.scRows, g.vsRows, func(r func() float32) float32 { return r() })
+		psTimeAtDepth(t, cx, "f16", prefillSplitKVKV16PTX, g.nH, g.nKV, g.scRows, g.vsRows, half)
+	}
 }
 
-func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, ptx []byte, kvElem func(func() float32) T) {
+func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, ptx []byte, nH, nKV int, scRows []int, vsRows int, kvElem func(func() float32) T) {
 	bg := context.Background()
 	mod, err := cx.LoadModule(ptx)
 	if err != nil {
@@ -319,9 +331,13 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 	}
 	fnSc, fnSm, fnVs := fn("splitkv_scores_rows"), fn("splitkv_softmax_rows"), fn("splitkv_vsum_rows")
 	fnScF, fnVsF := fn("splitkv_scores_fold"), fn("splitkv_vsum_fold")
+	if nH/nKV == 6 {
+		fnScF, fnVsF = fn("splitkv_scores_fold6"), fn("splitkv_vsum_fold6")
+	}
 	stream := mustStream(t, cx)
-	const nH, nKV, hd, startPos, R = 16, 2, 256, 13312, 64
-	const G, qDim, kvDim, nTot = nH / nKV, nH * hd, nKV * hd, startPos + R
+	const hd, startPos, R = 256, 13312, 64
+	const nTot = startPos + R
+	G, qDim, kvDim := nH/nKV, nH*hd, nKV*hd
 	stride := (nTot + 3) &^ 3
 	scale := float32(1.0 / math.Sqrt(float64(hd)))
 	var rng uint32 = 20261209
@@ -376,17 +392,17 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 	}
 	iv := func(v int) gc.KernelArg { return gc.ArgValue(int32(v)) }
 	scoresRows := func() time.Duration {
-		return timed(fnSc, gc.LaunchConfig{GridX: nH, GridY: uint32((nTot + 127) / 128), GridZ: R, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: hd * 4},
+		return timed(fnSc, gc.LaunchConfig{GridX: uint32(nH), GridY: uint32((nTot + 127) / 128), GridZ: R, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: hd * 4},
 			gc.Arg(dQ), gc.Arg(dKc), gc.Arg(dKvt), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(0), gc.ArgValue(scale), gc.Arg(dSc), iv(stride), gc.ArgDevicePtr(0), iv(0))
 	}
 	scoresFold := func(rt int) time.Duration {
-		return timed(fnScF, gc.LaunchConfig{GridX: nKV, GridY: uint32((nTot + 127) / 128), GridZ: uint32((R + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
+		return timed(fnScF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((nTot + 127) / 128), GridZ: uint32((R + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
 			gc.Arg(dQ), gc.Arg(dKc), gc.Arg(dKvt), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(R), iv(rt), gc.ArgValue(scale), gc.Arg(dSc), iv(stride))
 	}
 	// The softmax overwrites the scores, so every value-sum timing is preceded by a fresh scores launch and one softmax.
 	softmax := func() time.Duration {
 		t0 := time.Now()
-		if e := fnSm.LaunchOn(bg, stream, gc.LaunchConfig{GridX: nH, GridY: R, GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
+		if e := fnSm.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32(nH), GridY: R, GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
 			gc.Arg(dSc), iv(nH), iv(startPos), iv(0), iv(0), iv(stride), gc.Arg(dInv), gc.ArgDevicePtr(0), gc.ArgDevicePtr(0), iv(0)); e != nil {
 			t.Fatal(e)
 		}
@@ -397,15 +413,15 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 	}
 	tSc := scoresRows()
 	tSm := softmax()
-	tVs := timed(fnVs, gc.LaunchConfig{GridX: nH, GridY: hd / 32, GridZ: R, BlockX: 32, BlockY: 1, BlockZ: 1},
+	tVs := timed(fnVs, gc.LaunchConfig{GridX: uint32(nH), GridY: hd / 32, GridZ: R, BlockX: 32, BlockY: 1, BlockZ: 1},
 		gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(0), iv(stride), gc.Arg(dCtx), gc.ArgDevicePtr(0), iv(0))
 	ref := read()
-	fmt.Fprintf(os.Stderr, "[splitkv-time] kv=%s unfolded: scores %v softmax %v vsum %v (sum %v) for %d rows at %d keys\n", kvName, tSc, tSm, tVs, tSc+tSm+tVs, R, nTot)
-	for _, rt := range []int{1, 2, 4} {
+	fmt.Fprintf(os.Stderr, "[splitkv-time] %d heads over %d, kv=%s unfolded: scores %v softmax %v vsum %v (sum %v) for %d rows at %d keys\n", nH, nKV, kvName, tSc, tSm, tVs, tSc+tSm+tVs, R, nTot)
+	for _, rt := range scRows {
 		tScF := scoresFold(rt)
 		softmax()
-		tVsF := timed(fnVsF, gc.LaunchConfig{GridX: nKV, GridY: uint32((hd/4 + 31) / 32), GridZ: R, BlockX: 32, BlockY: 1, BlockZ: 1},
-			gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(R), iv(1), iv(stride), gc.Arg(dCtx))
+		tVsF := timed(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((R + vsRows - 1) / vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
+			gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), iv(nH), iv(nKV), iv(hd), iv(startPos), iv(0), iv(R), iv(vsRows), iv(stride), gc.Arg(dCtx))
 		got := read()
 		mism := 0
 		for i := range got {
@@ -413,10 +429,10 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 				mism++
 			}
 		}
-		fmt.Fprintf(os.Stderr, "[splitkv-time] kv=%s folded scRows=%d: scores %v vsum %v (with softmax %v), %d of %d floats differ\n",
-			kvName, rt, tScF, tVsF, tScF+tSm+tVsF, mism, len(got))
+		fmt.Fprintf(os.Stderr, "[splitkv-time] %d heads over %d, kv=%s folded scRows=%d: scores %v vsum %v (with softmax %v), %d of %d floats differ\n",
+			nH, nKV, kvName, rt, tScF, tVsF, tScF+tSm+tVsF, mism, len(got))
 		if mism > 0 {
-			t.Errorf("folded scRows=%d: %d floats differ from the unfolded kernels", rt, mism)
+			t.Errorf("%d heads over %d, kv=%s folded scRows=%d vsRows=%d: %d floats differ from the unfolded kernels", nH, nKV, kvName, rt, vsRows, mism)
 		}
 	}
 }

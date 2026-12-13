@@ -311,3 +311,31 @@ extern "C" __global__ void splitkv_vsum_fold(
     }
 #undef SK_VS
 }
+
+// Six query heads a KV head have entries of their own. The instances of one entry are compiled as one function, so another case in
+// splitkv_vsum_fold's switch changes the registers, and the speed, of the instances already there.
+
+// splitkv_scores_fold6: splitkv_scores_fold's grid, shared memory and arguments, for nH/nKV = 6.
+extern "C" __global__ void splitkv_scores_fold6(
+    const float* __restrict__ q, const KV_T* __restrict__ kc, const int* __restrict__ kvt,
+    int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt, float scale,
+    float* __restrict__ scStore, int stride KV_SCALE_PARAMS) {
+#define SK_SC(G, RT) sk_scores_tile<G, RT>(q, kc, kvt, nH, nKV, hd, startPos, row0, nRows, scale, scStore, stride KV_SCALE_ARGS)
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(6, 2): SK_SC(6, 2); break;
+    case SK_KEY(6, 4): SK_SC(6, 4); break;
+    }
+#undef SK_SC
+}
+
+// splitkv_vsum_fold6: splitkv_vsum_fold's grid and arguments, for nH/nKV = 6.
+extern "C" __global__ void splitkv_vsum_fold6(
+    const float* __restrict__ scStore, const KV_T* __restrict__ vc, const int* __restrict__ kvt,
+    const float* __restrict__ invStore, int nH, int nKV, int hd, int startPos, int row0, int nRows, int rt,
+    int stride, float* __restrict__ ctx KV_SCALE_PARAMS) {
+#define SK_VS(G, RT) sk_vsum_tile<G, RT>(scStore, vc, kvt, invStore, nH, nKV, hd, startPos, row0, nRows, stride, ctx KV_SCALE_ARGS)
+    switch (SK_KEY(nH / nKV, rt)) {
+    case SK_KEY(6, 1): SK_VS(6, 1); break;
+    }
+#undef SK_VS
+}
