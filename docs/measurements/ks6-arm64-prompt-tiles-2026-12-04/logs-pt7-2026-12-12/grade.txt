@@ -1,0 +1,7 @@
+cell  1 block  1 A 22:01:52 void-paging    fwd  179.76 ms/tok  ttft  216579.7 ms  page-outs +177 swap-outs +0 reclaimable 10204 MiB load 2.50
+cell  2 block  1 B 22:06:35 void-paging    fwd  180.51 ms/tok  ttft   56690.2 ms  page-outs +98 swap-outs +0 reclaimable 10253 MiB load 3.75
+cell  3 block  1 T 22:08:19 void-paging    fwd  160.90 ms/tok  ttft   37072.8 ms  page-outs +17 swap-outs +0 reclaimable 10253 MiB load 3.77
+cell  4 block  2 T 22:10:01 void-paging    fwd  160.79 ms/tok  ttft   37025.5 ms  page-outs +32 swap-outs +0 reclaimable 10214 MiB load 3.80
+cell  5 block  2 B 22:11:24 void-paging    fwd  180.28 ms/tok  ttft   56929.2 ms  page-outs +47 swap-outs +0 reclaimable 10216 MiB load 3.48
+cell  6 block  2 A 22:13:08 void-paging    fwd  187.05 ms/tok  ttft  258055.3 ms  page-outs +315 swap-outs +0 reclaimable 10203 MiB load 3.48
+PT7 GRADE WINDOW NOT VALID: no valid pair and no valid T cell; nothing concluded | valid cells: A n=0; B n=0; T n=0 | matched B-A ms/tok over 0 valid pairs: none | T (the 225 ms rule of 2026-12-11): fewer than six valid cells, not answered | cells not valid, listed and not averaged (6 of 6): 1A(void-paging,179.76) 2B(void-paging,180.51) 3T(void-paging,160.90) 4T(void-paging,160.79) 5B(void-paging,180.28) 6A(void-paging,187.05)
