@@ -1,6 +1,6 @@
 # PT3: the CPU f16 KV cache's fidelity on more families (registered 2026-12-12, before any run)
 
-**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B below.** The registration is unchanged from the commit
+**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B not run (its two loads do not fit).** The registration is unchanged from the commit
 that added it, before any run.
 
 **Question.** Since goinfer #1610 the CPU's `--kv auto` is f16 for every family whose attention reads f16 rows. The
@@ -101,3 +101,29 @@ predates goinfer #1610; `auto` is f16 for this family today.
 **Host bytes**, from the caches at depth 3,963: f32 162,324,480 B of K/V, f16 81,162,240 B (exactly half). The
 process's peak resident memory was 10.70 GB with both models loaded (lowest `MemAvailable` 2.76 GB); it used no swap.
 The fit plan above does not price the 8.6 GB checkpoint being mapped while the weights are quantized.
+
+## Command R7B (`CR7B:3900`): not run, the gate's two loads do not fit this machine
+
+`goinfer-chat fit -quant int4 -ctx 3964 -backend cpu` on the copied checkpoint (2026-12-12 19:35 PST, 10.66 GiB
+available): one load is 4.65 GiB resident + 0.99 GiB KV = 5.64 GiB, "fit is tight", 76% of the 7.46 GiB budget. The gate
+holds an f32-cache model and an f16-cache model in one process, so it needs 11.28 GiB, over both the budget and the
+memory available; the second load would be refused. Gemma 3 4B, planned at 2.91 GiB a load, peaked at 10.70 GB
+resident, which says the same from the other side. Not run, not shrunk.
+
+What it needs: a machine with about 16 GiB available for one process, or a gate that scores the two arms one after the
+other instead of holding both (the arms are deterministic, so the scores would be the same; that is a change to the
+instrument and is not made here). Its ten references are on this machine's disk, sha256 equal to the source's.
+
+The checkpoint copy itself (16 GB, 19:30 to 19:34 PST) could not be checksum-compared: the source machine closed the
+connection as the comparison started and stopped answering. The copy was used only for the fit plan above and has been
+deleted.
+
+## Summary
+
+| family | cell | (a) hard flips, f16 / f32 | (b) mean agreement, f16 / f32, prompts | (c) KL ratio | verdict |
+|---|---|---|---|---|---|
+| Gemma 2 2B | `G22B:3900` | 14 / 13 | 88.12% / 87.97%, 5 of 10 | 1.022 | PASSES |
+| Gemma 3 4B | `G34B:3900` | 40 / 38 | 81.41% / 81.88%, 6 of 10 | 1.125 | DOES NOT PASS (c) |
+| Command R7B | `CR7B:3900` | | | | not run: does not fit |
+
+Two things this run does not show: any speed (nothing was timed), and Gemma 3 4B at another depth or prompt set.
