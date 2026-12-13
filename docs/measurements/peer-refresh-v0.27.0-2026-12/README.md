@@ -201,6 +201,17 @@ night case); start and expected finish below, as each part starts.
 - **The expert-cache slot count follows free VRAM at load** (52, 48 or 39 slots a layer on the 35B today, 52 on the 26B),
   as the fit plan says it does. Each timed cell's serve log records its own count, and the record lists it.
 
+### Second amendment, 2026-12-13 13:15 PST: the 26B's 512-token prompt, before its first-token cell
+
+The harness at `50e68f1d8` has calibrated 26B prompts at 128 and 8,000 tokens only, so the registered 26B first token at
+512 failed at once (`no prompt for M26:512`). That is a gap in this machine's run plan, which the smoke checks did not
+exercise; no cell was measured. The prompt was calibrated by the harness's own tool (`repotool bench-prompts-calibrate`,
+the v0.27.0 serve binary, the 26B bundle, context 2,048) into a copy of the harness's prompt file, so the harness stays
+at its pinned commit: `M26:512` is the same `essay-v2` format as every other prompt and counts 514 tokens; every other
+entry of the copy equals the harness's own. The entry is [`prompt-m26-512.json`](prompt-m26-512.json); the whole copy's
+sha256 is `4f07c0bf…54a67`, and `run-cuda.sh` checks it and passes it to the `t-26b` step as `BENCH_PROMPTS`. Nothing
+else in the cell changes: 6 requests an engine, the first-token token gate, the registered bands.
+
 ## Results
 
 None yet.

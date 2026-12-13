@@ -50,6 +50,8 @@ echo "$SHA_CUDA  $SCUDA" | sha256sum -c --quiet || { echo "FATAL: $SCUDA is not 
 echo "$SHA_RT  $RT" | sha256sum -c --quiet || { echo "FATAL: $RT is not the registered build"; exit 2; }
 echo "$SHA_OLLAMA_NEW  $OLLAMA_NEW" | sha256sum -c --quiet || { echo "FATAL: $OLLAMA_NEW is not the recorded binary"; exit 2; }
 echo "$SHA_LLAMA  $LLAMA" | sha256sum -c --quiet || { echo "FATAL: $LLAMA is not the recorded build"; exit 2; }
+SHA_PM26=4f07c0bfd05e446a60d63c1a80c70aaa8d905594bc4b3ce6c6b88f4820b54a67 PM26PROMPTS=$PROMPTS/prompts-m26-512.json
+echo "$SHA_PM26  $PM26PROMPTS" | sha256sum -c --quiet || { echo "FATAL: $PM26PROMPTS is not the calibrated file"; exit 2; }
 printf '%s  %s\n' "$SHA_P16" "$PROMPTS/p16384.txt" "$SHA_P24" "$PROMPTS/p24576.txt" "$SHA_P26" "$PROMPTS/p26624.txt" | sha256sum -c --quiet \
   || { echo "FATAL: the long-conversation prompts are not the recorded ones"; exit 2; }
 drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader)
@@ -261,7 +263,7 @@ dense)
 moe)
   step d-26b "$OUT/d-26b.json" env BENCH_CTX=2048 BENCH_ENGINES=$E3 BENCH_MODELS=M26 BENCH_BACKENDS=cuda BENCH_PHASES=A BENCH_DEPTHS=none \
     "$RT" bench-peer "$OUT/d-26b.json"
-  step t-26b "$OUT/t-26b.json" env BENCH_CTX=2048 "$RT" bench-peer-prefill -models M26 -depths 512 -n 6 -engines $E3 -backend cuda "$OUT/t-26b.json"
+  step t-26b "$OUT/t-26b.json" env BENCH_CTX=2048 BENCH_PROMPTS=$PM26PROMPTS "$RT" bench-peer-prefill -models M26 -depths 512 -n 6 -engines $E3 -backend cuda "$OUT/t-26b.json"
   lc_step
   ;;
 esac
