@@ -78,6 +78,7 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 	}
 	fnSc, fnSm, fnVs := fn("splitkv_scores_rows"), fn("splitkv_softmax_rows"), fn("splitkv_vsum_rows")
 	fnScF, fnVsF := fn("splitkv_scores_fold"), fn("splitkv_vsum_fold")
+	fnScF6, fnVsF6 := fn("splitkv_scores_fold6"), fn("splitkv_vsum_fold6")
 	stream := mustStream(t, cx)
 
 	var rng uint32 = 20261013
@@ -216,17 +217,21 @@ func psRowsCases[T gc.Supported](t *testing.T, cx *gc.Context, batPTX, rowsPTX [
 							R = M
 						}
 						stride := (nTot + 7) &^ 3
+						fSc, fVs := fnScF, fnVsF
+						if G == 6 {
+							fSc, fVs = fnScF6, fnVsF6
+						}
 						dSc, dInv, dCtx := mustAlloc[float32](t, cx, R*nH*stride), mustAlloc[float32](t, cx, R*nH), mustAlloc[float32](t, cx, M*qDim)
 						for row0 := 0; row0 < M; row0 += R {
 							n := min(R, M-row0)
 							widest := startPos + row0 + n
-							launch(fnScF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
+							launch(fSc, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((widest + 127) / 128), GridZ: uint32((n + rt - 1) / rt), BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: uint32(rt * G * hd * 4)},
 								gc.Arg(dQ), gc.Arg(dKc), gc.Arg(dKvt), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
 								gc.ArgValue(int32(row0)), gc.ArgValue(int32(n)), gc.ArgValue(int32(rt)), gc.ArgValue(scale), gc.Arg(dSc), gc.ArgValue(int32(stride)))
 							launch(fnSm, gc.LaunchConfig{GridX: uint32(nH), GridY: uint32(n), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1, SharedMemBytes: 128 * 4},
 								gc.Arg(dSc), gc.ArgValue(int32(nH)), gc.ArgValue(int32(startPos)), gc.ArgValue(int32(0)), gc.ArgValue(int32(row0)),
 								gc.ArgValue(int32(stride)), gc.Arg(dInv), sinkArg, gc.ArgDevicePtr(0), gc.ArgValue(int32(0)))
-							launch(fnVsF, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((n + fc.vsRows - 1) / fc.vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
+							launch(fVs, gc.LaunchConfig{GridX: uint32(nKV), GridY: uint32((hd/4 + 31) / 32), GridZ: uint32((n + fc.vsRows - 1) / fc.vsRows), BlockX: 32, BlockY: 1, BlockZ: 1},
 								gc.Arg(dSc), gc.Arg(dVc), gc.Arg(dKvt), gc.Arg(dInv), gc.ArgValue(int32(nH)), gc.ArgValue(int32(nKV)), gc.ArgValue(int32(hd)), gc.ArgValue(int32(startPos)),
 								gc.ArgValue(int32(row0)), gc.ArgValue(int32(n)), gc.ArgValue(int32(fc.vsRows)), gc.ArgValue(int32(stride)), gc.Arg(dCtx))
 						}
@@ -305,7 +310,7 @@ func TestPrefillSplitKV_timeAtDepth(t *testing.T) {
 		nH, nKV int
 		scRows  []int
 		vsRows  int
-	}{{8, 4, []int{4, 8}, 4}, {8, 2, []int{2, 4}, 2}, {24, 4, []int{2, 4}, 1}, {16, 2, []int{1, 2, 4}, 1}} {
+	}{{8, 4, []int{4, 8}, 4}, {8, 2, []int{2, 4}, 2}, {16, 2, []int{1, 2, 4}, 1}, {24, 4, []int{2, 4}, 1}} {
 		psTimeAtDepth(t, cx, "f32", prefillSplitKVPTX, g.nH, g.nKV, g.scRows, g.vsRows, func(r func() float32) float32 { return r() })
 		psTimeAtDepth(t, cx, "f16", prefillSplitKVKV16PTX, g.nH, g.nKV, g.scRows, g.vsRows, half)
 	}
@@ -326,6 +331,9 @@ func psTimeAtDepth[T gc.Supported](t *testing.T, cx *gc.Context, kvName string, 
 	}
 	fnSc, fnSm, fnVs := fn("splitkv_scores_rows"), fn("splitkv_softmax_rows"), fn("splitkv_vsum_rows")
 	fnScF, fnVsF := fn("splitkv_scores_fold"), fn("splitkv_vsum_fold")
+	if nH/nKV == 6 {
+		fnScF, fnVsF = fn("splitkv_scores_fold6"), fn("splitkv_vsum_fold6")
+	}
 	stream := mustStream(t, cx)
 	const hd, startPos, R = 256, 13312, 64
 	const nTot = startPos + R

@@ -535,9 +535,18 @@ func TestSplitKVFoldShape_namesKernelsThatExist(t *testing.T) {
 			if sh.scRows*g*hd*4 > splitKVFoldShared {
 				t.Errorf("%d query heads a KV head at head dim %d: a scores block stages %d bytes, over the %d it may ask for", g, hd, sh.scRows*g*hd*4, splitKVFoldShared)
 			}
-			for _, want := range []string{fmt.Sprintf("SK_SC(%d, %d); break;", g, sh.scRows), fmt.Sprintf("SK_VS(%d, %d); break;", g, sh.vsRows)} {
-				if !strings.Contains(string(src), want) {
-					t.Errorf("%d query heads a KV head at head dim %d takes %+v, and prefill_splitkv.cu has no %q", g, hd, sh, want)
+			scores, vsum := "splitkv_scores_fold", "splitkv_vsum_fold"
+			if g == 6 { // the entries prefillSplitKVAttn launches for it
+				scores, vsum = "splitkv_scores_fold6", "splitkv_vsum_fold6"
+			}
+			for _, c := range []struct{ entry, want string }{
+				{scores, fmt.Sprintf("case SK_KEY(%d, %d): SK_SC(%d, %d); break;", g, sh.scRows, g, sh.scRows)},
+				{vsum, fmt.Sprintf("case SK_KEY(%d, %d): SK_VS(%d, %d); break;", g, sh.vsRows, g, sh.vsRows)},
+			} {
+				_, body, found := strings.Cut(string(src), "void "+c.entry+"(")
+				body, _, closed := strings.Cut(body, "#undef")
+				if !found || !closed || !strings.Contains(body, "\n    "+c.want) {
+					t.Errorf("%d query heads a KV head at head dim %d takes %+v, and %s in prefill_splitkv.cu has no %q", g, hd, sh, c.entry, c.want)
 				}
 			}
 		}
