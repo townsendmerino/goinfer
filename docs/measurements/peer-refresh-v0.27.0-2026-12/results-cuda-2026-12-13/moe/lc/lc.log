@@ -1,0 +1,30 @@
+2026-12-13 12:56:10 PST A1 goinfer loaded; load 1.53 4.91 4.85 MemAvailable 39827 MiB swap 2152 MiB VRAM 7179 MiB
+2026-12-13 12:56:59 PST A1 goinfer r1 p16384 out=1: wall 49.183113s; usage {"p":16375,"c":1}; text-sha 0aad7da77d2ed59c
+2026-12-13 12:57:35 PST A1 goinfer r2 p24576 out=1: wall 33.353503s; usage {"p":24553,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 12:57:47 PST A1 goinfer r3 p26624 out=1: wall 9.895774s; usage {"p":26623,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 12:57:51 PST A1 goinfer r4 p26624 out=64: wall 2.774818s; usage {"p":26623,"c":64}; text-sha 911c867b688b927a
+2026-12-13 12:58:15 PST B1 llamacpp loaded; load 1.61 3.75 4.43 MemAvailable 57535 MiB swap 2152 MiB VRAM 6681 MiB
+2026-12-13 12:59:09 PST B1 llamacpp r1 p16384 out=1: wall 53.475041s; usage {"p":16374,"c":1}; text-sha e3b0c44298fc1c14
+2026-12-13 12:59:39 PST B1 llamacpp r2 p24576 out=1: wall 27.772903s; usage {"p":24552,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 12:59:48 PST B1 llamacpp r3 p26624 out=1: wall 7.208285s; usage {"p":26622,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 12:59:52 PST B1 llamacpp r4 p26624 out=64: wall 1.903470s; usage {"p":26622,"c":60}; text-sha bb25119d690c502c
+2026-12-13 13:01:30 PST B1 llamacpp loaded; load 0.73 2.44 3.79 MemAvailable 57534 MiB swap 2165 MiB VRAM 6681 MiB
+2026-12-13 13:02:24 PST B1 llamacpp r1 p16384 out=1: wall 53.525061s; usage {"p":16374,"c":1}; text-sha e3b0c44298fc1c14
+2026-12-13 13:02:54 PST B1 llamacpp r2 p24576 out=1: wall 27.797898s; usage {"p":24552,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:03:03 PST B1 llamacpp r3 p26624 out=1: wall 7.197983s; usage {"p":26622,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:03:07 PST B1 llamacpp r4 p26624 out=64: wall 1.890587s; usage {"p":26622,"c":60}; text-sha bb25119d690c502c
+2026-12-13 13:03:14 PST B2 llamacpp loaded; load 2.06 2.25 3.56 MemAvailable 57518 MiB swap 2165 MiB VRAM 6681 MiB
+2026-12-13 13:04:08 PST B2 llamacpp r1 p16384 out=1: wall 53.547612s; usage {"p":16374,"c":1}; text-sha e3b0c44298fc1c14
+2026-12-13 13:04:38 PST B2 llamacpp r2 p24576 out=1: wall 27.800166s; usage {"p":24552,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:04:47 PST B2 llamacpp r3 p26624 out=1: wall 7.197970s; usage {"p":26622,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:04:51 PST B2 llamacpp r4 p26624 out=64: wall 1.873484s; usage {"p":26622,"c":60}; text-sha bb25119d690c502c
+2026-12-13 13:05:21 PST A2 goinfer loaded; load 1.30 1.89 3.26 MemAvailable 40137 MiB swap 2236 MiB VRAM 7179 MiB
+2026-12-13 13:06:10 PST A2 goinfer r1 p16384 out=1: wall 49.300694s; usage {"p":16375,"c":1}; text-sha 0aad7da77d2ed59c
+2026-12-13 13:06:46 PST A2 goinfer r2 p24576 out=1: wall 33.542045s; usage {"p":24553,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:06:58 PST A2 goinfer r3 p26624 out=1: wall 9.928373s; usage {"p":26623,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:07:03 PST A2 goinfer r4 p26624 out=64: wall 2.764286s; usage {"p":26623,"c":64}; text-sha 911c867b688b927a
+2026-12-13 13:08:20 PST A2 goinfer loaded; load 1.21 1.53 2.87 MemAvailable 40098 MiB swap 2324 MiB VRAM 7179 MiB
+2026-12-13 13:09:09 PST A2 goinfer r1 p16384 out=1: wall 49.128851s; usage {"p":16375,"c":1}; text-sha 0aad7da77d2ed59c
+2026-12-13 13:09:45 PST A2 goinfer r2 p24576 out=1: wall 33.354126s; usage {"p":24553,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:09:57 PST A2 goinfer r3 p26624 out=1: wall 9.897833s; usage {"p":26623,"c":1}; text-sha 3973e022e93220f9
+2026-12-13 13:10:01 PST A2 goinfer r4 p26624 out=64: wall 2.774628s; usage {"p":26623,"c":64}; text-sha 911c867b688b927a

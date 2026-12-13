@@ -1,0 +1,49 @@
+part      smoke
+started   2026-12-13 11:25:05 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 118 MiB;
+steps     all
+state     load 2.68 2.75 4.48 MemAvailable 60209 MiB swap 1430 MiB VRAM 670 MiB
+== fit checks 2026-12-13 11:25:05 PST load 2.68 2.75 4.48 MemAvailable 60231 MiB swap 1430 MiB VRAM 670 MiB
+fit 0.5B-ctx4096: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 40.97 GiB, 40.69 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit M26-ctx2048: cuda-resident (int4) | fit: 2048-token cap needs 0.72 GiB KV (weights 13.56 GiB, budget 32.50 GiB, 31.78 GiB left for a request's own prefill) | KV plan: 1 conversation x 2048 positions (4 asked for; --ctx 2048)
+fit M35-ctx32768: cuda-resident (int4) | fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 28.85 GiB, 27.59 GiB left for a request's own prefill) | KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+== fit checks done 2026-12-13 11:26:02 PST
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 3.73 3.02 4.47 MemAvailable 60105 MiB swap 1429 MiB VRAM 670 MiB
+=== settle: load 3.73 < 99 after 0s
+=== 2026-12-13 11:26:02 PST START s-decode load 3.73 3.02 4.47 MemAvailable 60099 MiB swap 1429 MiB VRAM 670 MiB
+=== 2026-12-13 11:28:04 PST END s-decode rc=0 (122s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 3.02 2.98 4.27 MemAvailable 59919 MiB swap 1428 MiB VRAM 670 MiB
+=== settle: load 3.02 < 99 after 0s
+=== 2026-12-13 11:28:04 PST START s-ttft load 3.02 2.98 4.27 MemAvailable 59918 MiB swap 1428 MiB VRAM 670 MiB
+=== 2026-12-13 11:28:26 PST END s-ttft rc=0 (22s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 2.72 2.92 4.22 MemAvailable 59882 MiB swap 1428 MiB VRAM 670 MiB
+=== settle: load 2.72 < 99 after 0s
+=== 2026-12-13 11:28:26 PST START s-26b load 2.72 2.92 4.22 MemAvailable 59877 MiB swap 1428 MiB VRAM 670 MiB
+=== 2026-12-13 11:31:55 PST END s-26b rc=0 (209s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 11.64 6.13 5.14 MemAvailable 60338 MiB swap 1510 MiB VRAM 670 MiB
+=== settle: load 11.64 < 99 after 0s
+=== 2026-12-13 11:31:55 PST START lc-35b load 11.64 6.13 5.14 MemAvailable 60340 MiB swap 1510 MiB VRAM 670 MiB
+=== 2026-12-13 11:31:55 PST lc-35b pass S1 (goinfer) attempt 1: void void: load 11.64 above the cap 8
+mv: cannot stat '/home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/smoke/lc/S1-*': No such file or directory
+jq: error: Could not open file /home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/smoke/lc/lc-requests.jsonl: No such file or directory
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 11.64 6.13 5.14 MemAvailable 60308 MiB swap 1510 MiB VRAM 670 MiB
+=== settle: load 11.64 < 99 after 0s
+=== 2026-12-13 11:31:55 PST lc-35b pass S1 (goinfer) attempt 2: void void: load 11.64 above the cap 8
+mv: cannot stat '/home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/smoke/lc/S1-*': No such file or directory
+jq: error: Could not open file /home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/smoke/lc/lc-requests.jsonl: No such file or directory
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 11.64 6.13 5.14 MemAvailable 60276 MiB swap 1510 MiB VRAM 670 MiB
+=== settle: load 11.64 < 99 after 0s
+=== 2026-12-13 11:31:55 PST lc-35b pass S1 (goinfer) attempt 3: void void: load 11.64 above the cap 8
+STOPPED lc-35b: three voids in a row at pass S1
+=== 2026-12-13 11:31:55 PST END lc-35b rc=3
+finished  2026-12-13 11:31:55 PST rc=1 load 11.64 6.13 5.14 MemAvailable 60267 MiB swap 1510 MiB VRAM 670 MiB

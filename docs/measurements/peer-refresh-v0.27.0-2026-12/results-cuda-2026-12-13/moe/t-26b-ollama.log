@@ -1,0 +1,8 @@
+# quant M26: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# preflight OK: gate load · loadavg [0.61 2.82 3.29] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:844 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 156 MiB]
+  [cache-check] goinfer       M26:512 repeat/fresh=0.24  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"M26","token_gate":{"min":521,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 257 of the 514 calibrated prompt tokens","threshold":257,"verdict":"ok"},"ttft_ms_all":[4631.4,4628.3,4631.3,4636.6,4647.7,4641.4]}
+# cell gate: loadavg 1.36 > 1.00, waiting (0/600s)
+{"depth":512,"engine":"ollama","error":"no timings","model":"M26","token_gate":{"reason":"6 of 6 requests gave no first token","rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 257 of the 514 calibrated prompt tokens","threshold":257,"verdict":"void"},"ttft_ms_all":null}
+
+wrote /home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/moe/t-26b-ollama.json

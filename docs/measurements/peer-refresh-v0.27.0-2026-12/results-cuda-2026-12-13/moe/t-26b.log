@@ -1,0 +1,11 @@
+# quant M26: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# preflight OK: gate load · loadavg [0.64 3.32 3.52] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:844 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 156 MiB]
+  [cache-check] goinfer       M26:512 repeat/fresh=0.24  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"M26","token_gate":{"min":521,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 257 of the 514 calibrated prompt tokens","threshold":257,"verdict":"ok"},"ttft_ms_all":[4652.5,4651.7,4657.9,4653.6,4674.8,4658.3]}
+# cell gate: loadavg 1.64 > 1.00, waiting (0/600s)
+# cell gate: loadavg 1.17 > 1.00, waiting (20/600s)
+{"depth":512,"engine":"ollama","error":"warmup failed: HTTP 500: {\"error\":\"llama-server process has terminated: exit status 1: cudaMalloc failed: out of memory\\nggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 16780264448\\nerror loading model: unable to allocate CUDA0 buffer\"}","model":"M26","token_gate":null,"ttft_ms_all":null}
+# cell VOID: swap grew +2.0 MB during the cell (> 0 MB): void; 1 in a row
+# cell VOID: swap grew +30.4 MB during the cell (> 0 MB): void; 2 in a row
+# cell VOID: swap grew +2.6 MB during the cell (> 0 MB): void; 3 in a row
+STOPPED: 3 swap voids in a row (BENCH_SWAP_VOID_STOP=3); the last: swap grew +2.6 MB during the cell (> 0 MB): void

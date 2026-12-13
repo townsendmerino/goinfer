@@ -1,0 +1,58 @@
+part      dense
+started   2026-12-13 12:17:40 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     all
+state     load 16.48 14.95 11.78 MemAvailable 56856 MiB swap 1598 MiB VRAM 844 MiB
+== fit checks 2026-12-13 12:17:40 PST load 16.48 14.95 11.78 MemAvailable 56853 MiB swap 1598 MiB VRAM 844 MiB
+fit 0.5B-ctx4096: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 38.62 GiB, 38.34 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit 1.5B-ctx4096: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.55 GiB KV (weights 1.12 GiB, budget 38.63 GiB, 38.08 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit 7B-ctx4096: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.98 GiB KV (weights 4.44 GiB, budget 38.63 GiB, 37.65 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit phi3-mini-ctx4096: cuda-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.13 GiB KV (weights 2.29 GiB, budget 38.76 GiB, 35.63 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit ttft-0.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.28 GiB KV (weights 0.33 GiB, budget 38.68 GiB, 38.40 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit ttft-1.5B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.55 GiB KV (weights 1.12 GiB, budget 38.69 GiB, 38.14 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit ttft-7B: cuda-resident (int4) | fit: 4 KV slots at a 4096-token cap hold 0.98 GiB KV (weights 4.44 GiB, budget 38.68 GiB, 37.70 GiB left for a request's own prefill) | KV plan: 4 conversations x 4096 positions (--ctx 4096)
+fit ttft-phi3-mini: cuda-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.13 GiB KV (weights 2.29 GiB, budget 38.75 GiB, 35.62 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+== fit checks done 2026-12-13 12:18:14 PST
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 9.65 13.42 11.39 MemAvailable 56876 MiB swap 1597 MiB VRAM 844 MiB
+=== settle: load 9.65 >= 0.8, waiting (1/600s)
+=== settle: load 6.91 >= 0.8, waiting (21/600s)
+=== settle: load 5.01 >= 0.8, waiting (41/600s)
+=== settle: load 3.59 >= 0.8, waiting (61/600s)
+=== settle: load 2.57 >= 0.8, waiting (81/600s)
+=== settle: load 1.84 >= 0.8, waiting (101/600s)
+=== settle: load 1.32 >= 0.8, waiting (121/600s)
+=== settle: load 0.94 >= 0.8, waiting (141/600s)
+=== settle: load 0.74 < 0.8 after 161s
+=== 2026-12-13 12:20:55 PST START d-short load 0.74 7.88 9.59 MemAvailable 56909 MiB swap 1597 MiB VRAM 844 MiB
+=== 2026-12-13 12:25:06 PST END d-short rc=0 (251s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 0.81 3.85 7.49 MemAvailable 56968 MiB swap 1596 MiB VRAM 844 MiB
+=== settle: load 0.81 >= 0.8, waiting (0/600s)
+=== settle: load 0.78 < 0.8 after 20s
+=== 2026-12-13 12:25:27 PST START d-bridge load 0.78 3.65 7.34 MemAvailable 56973 MiB swap 1595 MiB VRAM 844 MiB
+=== 2026-12-13 12:26:56 PST END d-bridge rc=0 (89s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 0.90 2.96 6.76 MemAvailable 56994 MiB swap 1595 MiB VRAM 844 MiB
+=== settle: load 0.90 >= 0.8, waiting (0/600s)
+=== settle: load 0.64 < 0.8 after 20s
+=== 2026-12-13 12:27:16 PST START d-deep load 0.64 2.77 6.61 MemAvailable 57037 MiB swap 1591 MiB VRAM 844 MiB
+=== 2026-12-13 12:32:42 PST END d-deep rc=0 (326s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 0.79 1.51 4.91 MemAvailable 57204 MiB swap 1550 MiB VRAM 844 MiB
+=== settle: load 0.79 < 0.8 after 0s
+=== 2026-12-13 12:32:43 PST START t-small load 0.79 1.51 4.91 MemAvailable 57199 MiB swap 1550 MiB VRAM 844 MiB
+=== 2026-12-13 12:40:31 PST END t-small rc=1 (468s)
+FAILED step t-small rc=1
+{"depth":512,"engine":"ollama","error":null,"model":"phi3-mini","token_gate":{"min":520,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[198.5,195.9,196.5,195.1,195.4,195]}
+# cell VOID: swap grew +38.8 MB during the cell (> 0 MB): void; 1 in a row
+# cell VOID: swap grew +4.5 MB during the cell (> 0 MB): void; 2 in a row
+# cell VOID: swap grew +0.6484 MB during the cell (> 0 MB): void; 3 in a row
+STOPPED: 3 swap voids in a row (BENCH_SWAP_VOID_STOP=3); the last: swap grew +0.6484 MB during the cell (> 0 MB): void
+finished  2026-12-13 12:40:31 PST rc=1 load 0.81 1.11 3.38 MemAvailable 57226 MiB swap 1594 MiB VRAM 844 MiB
