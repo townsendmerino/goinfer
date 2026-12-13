@@ -1,0 +1,14 @@
+2026-12-13 13:20:29 PST pausing immich
+immich_server
+immich_machine_learning
+immich_redis Up 3 hours (healthy)
+immich_postgres Up 3 hours
+2026-12-13 13:20:29 PST moe part, step t-26b-ollama
+2026-12-13 13:26:04 PST moe exit 0
+2026-12-13 13:26:04 PST resuming immich
+immich_server
+immich_machine_learning
+immich_machine_learning Up 3 hours
+immich_redis Up 3 hours (healthy)
+immich_postgres Up 3 hours
+immich_server Up 3 hours

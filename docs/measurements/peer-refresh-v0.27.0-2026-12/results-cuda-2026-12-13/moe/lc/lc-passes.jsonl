@@ -1,0 +1,6 @@
+{"pass":"A1","engine":"goinfer","attempt":1,"result":"ok"}
+{"pass":"B1","engine":"llamacpp","attempt":1,"result":"void void: swap grew +13.6 MB during the cell (> 0 MB): void"}
+{"pass":"B1","engine":"llamacpp","attempt":2,"result":"ok"}
+{"pass":"B2","engine":"llamacpp","attempt":1,"result":"ok"}
+{"pass":"A2","engine":"goinfer","attempt":1,"result":"void void: swap grew +160.7 MB during the cell (> 0 MB): void"}
+{"pass":"A2","engine":"goinfer","attempt":2,"result":"ok"}

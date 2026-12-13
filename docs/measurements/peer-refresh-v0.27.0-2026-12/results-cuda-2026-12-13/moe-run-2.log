@@ -1,0 +1,54 @@
+part      moe
+started   2026-12-13 12:52:29 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     t-26b,lc-35b
+state     load 13.68 9.21 5.89 MemAvailable 57638 MiB swap 2152 MiB VRAM 844 MiB
+== fit checks 2026-12-13 12:52:29 PST load 13.68 9.21 5.89 MemAvailable 57619 MiB swap 2152 MiB VRAM 844 MiB
+fit M26-ctx2048: cuda-resident (int4) | fit: 2048-token cap needs 0.72 GiB KV (weights 13.56 GiB, budget 30.62 GiB, 29.91 GiB left for a request's own prefill) | KV plan: 1 conversation x 2048 positions (4 asked for; --ctx 2048)
+fit M35-ctx32768: cuda-resident (int4) | fit: 32768-token cap needs 1.25 GiB KV (weights 18.66 GiB, budget 27.33 GiB, 26.08 GiB left for a request's own prefill) | KV plan: 1 conversation x 32768 positions (4 asked for; --ctx 32768)
+== fit checks done 2026-12-13 12:53:22 PST
+=== skip d-26b (not in t-26b,lc-35b)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 7.14 8.12 5.71 MemAvailable 57980 MiB swap 2153 MiB VRAM 844 MiB
+=== settle: load 7.14 >= 0.8, waiting (0/600s)
+=== settle: load 5.11 >= 0.8, waiting (20/600s)
+=== settle: load 3.66 >= 0.8, waiting (40/600s)
+=== settle: load 2.62 >= 0.8, waiting (60/600s)
+=== settle: load 1.87 >= 0.8, waiting (80/600s)
+=== settle: load 1.34 >= 0.8, waiting (100/600s)
+=== settle: load 0.96 >= 0.8, waiting (120/600s)
+=== settle: load 0.77 < 0.8 after 140s
+=== 2026-12-13 12:55:44 PST START t-26b load 0.77 5.09 4.91 MemAvailable 58036 MiB swap 2152 MiB VRAM 844 MiB
+=== 2026-12-13 12:55:44 PST END t-26b rc=1 (0s)
+FAILED step t-26b rc=1
+no prompt for M26:512 in /home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness/scripts/prompts.json: calibrate them (go run ./cmd/repotool bench-prompts-calibrate) or narrow the plan (BENCH_PHASES, BENCH_DEPTHS)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 0.77 5.09 4.91 MemAvailable 58024 MiB swap 2152 MiB VRAM 844 MiB
+=== settle: load 0.77 < 0.8 after 0s
+=== 2026-12-13 12:55:44 PST START lc-35b load 0.77 5.09 4.91 MemAvailable 58016 MiB swap 2152 MiB VRAM 844 MiB
+=== 2026-12-13 12:57:57 PST lc-35b pass A1 (goinfer) attempt 1: ok
+=== 2026-12-13 12:59:55 PST lc-35b pass B1 (llamacpp) attempt 1: void void: swap grew +13.6 MB during the cell (> 0 MB): void
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 2.51 3.29 4.18 MemAvailable 58111 MiB swap 2166 MiB VRAM 844 MiB
+=== settle: load 2.51 >= 0.8, waiting (0/600s)
+=== settle: load 1.80 >= 0.8, waiting (20/600s)
+=== settle: load 1.28 >= 0.8, waiting (40/600s)
+=== settle: load 0.92 >= 0.8, waiting (60/600s)
+=== settle: load 0.66 < 0.8 after 80s
+=== 2026-12-13 13:03:10 PST lc-35b pass B1 (llamacpp) attempt 2: ok
+=== 2026-12-13 13:04:54 PST lc-35b pass B2 (llamacpp) attempt 1: ok
+=== 2026-12-13 13:07:09 PST lc-35b pass A2 (goinfer) attempt 1: void void: swap grew +160.7 MB during the cell (> 0 MB): void
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 1.29 1.69 3.03 MemAvailable 58287 MiB swap 2324 MiB VRAM 844 MiB
+=== settle: load 1.29 >= 0.8, waiting (0/600s)
+=== settle: load 0.92 >= 0.8, waiting (20/600s)
+=== settle: load 0.66 < 0.8 after 40s
+=== 2026-12-13 13:10:07 PST lc-35b pass A2 (goinfer) attempt 2: ok
+=== 2026-12-13 13:10:07 PST END lc-35b rc=0 (863s)
+finished  2026-12-13 13:10:07 PST rc=1 load 1.23 1.48 2.71 MemAvailable 58222 MiB swap 2323 MiB VRAM 844 MiB

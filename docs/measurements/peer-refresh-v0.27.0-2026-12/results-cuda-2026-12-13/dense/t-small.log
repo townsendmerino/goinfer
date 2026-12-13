@@ -1,0 +1,57 @@
+# quant 0.5B: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# quant 1.5B: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# quant 7B: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# quant phi3-mini: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# preflight OK: gate load · loadavg [0.79 1.51 4.91] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:844 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 156 MiB]
+  [cache-check] goinfer       0.5B:512 repeat/fresh=0.45  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[34.9,36.1,35.5,35.1,36.1,36.3]}
+  [cache-check] ollama        0.5B:512 repeat/fresh=0.55  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"ollama","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[33.5,31.5,33.7,31.2,31.9,31.9]}
+  [cache-check] llamacpp      0.5B:512 repeat/fresh=0.14  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"llamacpp","error":null,"model":"0.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[35,36.1,34.8,33.9,35,34.7]}
+  [cache-check] goinfer       0.5B:3900 repeat/fresh=0.16  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"goinfer","error":null,"model":"0.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[290.1,290.5,289.9,289.4,289.8,287.9]}
+  [cache-check] ollama        0.5B:3900 repeat/fresh=0.08  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"ollama","error":null,"model":"0.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[240,239.1,240.8,240.3,239.9,240.2]}
+# cell gate: loadavg 2.08 > 1.00, waiting (0/600s)
+# cell gate: loadavg 1.49 > 1.00, waiting (20/600s)
+# cell gate: loadavg 1.06 > 1.00, waiting (40/600s)
+  [cache-check] llamacpp      0.5B:3900 repeat/fresh=0.03  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"llamacpp","error":null,"model":"0.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[237.3,238.7,237.7,236.7,236.9,237]}
+  [cache-check] goinfer       1.5B:512 repeat/fresh=0.32  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"1.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[89.2,89.3,90.3,90.2,88.7,90.8]}
+  [cache-check] ollama        1.5B:512 repeat/fresh=0.27  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"ollama","error":null,"model":"1.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[73.5,68.8,70.3,68.6,68,68.3]}
+  [cache-check] llamacpp      1.5B:512 repeat/fresh=0.10  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"llamacpp","error":null,"model":"1.5B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[72.6,75.1,73.7,72.5,73.1,72.9]}
+  [cache-check] goinfer       1.5B:3900 repeat/fresh=0.07  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"goinfer","error":null,"model":"1.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[652.6,650.4,652.2,650.3,652.8,652.5]}
+  [cache-check] ollama        1.5B:3900 repeat/fresh=0.04  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"ollama","error":null,"model":"1.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[563.9,564.1,566.4,565.2,564.9,564.8]}
+# cell gate: loadavg 1.79 > 1.00, waiting (0/600s)
+# cell gate: loadavg 1.28 > 1.00, waiting (20/600s)
+  [cache-check] llamacpp      1.5B:3900 repeat/fresh=0.02  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"llamacpp","error":null,"model":"1.5B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[549.2,550.9,550.5,550.4,549.8,549.8]}
+  [cache-check] goinfer       7B:512 repeat/fresh=0.18  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"7B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[406,406,407.4,406.8,408.8,408.9]}
+# cell gate: loadavg 1.15 > 1.00, waiting (0/600s)
+  [cache-check] ollama        7B:512 repeat/fresh=0.11  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"ollama","error":null,"model":"7B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[260.6,247.8,247.6,246.4,246,246.2]}
+  [cache-check] llamacpp      7B:512 repeat/fresh=0.06  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"llamacpp","error":null,"model":"7B","token_gate":{"min":541,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[266.6,267,265.8,265.7,266.3,266.7]}
+  [cache-check] goinfer       7B:3900 repeat/fresh=0.04  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"goinfer","error":null,"model":"7B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[2936,2936.4,2937.9,2942,2947.6,2944.8]}
+  [cache-check] ollama        7B:3900 repeat/fresh=0.02  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"ollama","error":null,"model":"7B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[2018.3,2020.1,2022.6,2019.7,2020.5,2020.4]}
+# cell gate: loadavg 1.94 > 1.00, waiting (0/600s)
+# cell gate: loadavg 1.39 > 1.00, waiting (20/600s)
+  [cache-check] llamacpp      7B:3900 repeat/fresh=0.01  caches; fresh prompts miss it (healthy)
+{"depth":3900,"engine":"llamacpp","error":null,"model":"7B","token_gate":{"min":3959,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 1965 of the 3931 calibrated prompt tokens","threshold":1965,"verdict":"ok"},"ttft_ms_all":[1981.3,1982.1,1980.9,1982.3,1993.7,1993.7]}
+  [cache-check] goinfer       phi3-mini:512 repeat/fresh=0.01  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"phi3-mini","token_gate":{"min":520,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[1256.1,1255.3,1248.8,1249.8,1250,1251.1]}
+  [cache-check] ollama        phi3-mini:512 repeat/fresh=0.06  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"ollama","error":null,"model":"phi3-mini","token_gate":{"min":520,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[198.5,195.9,196.5,195.1,195.4,195]}
+# cell VOID: swap grew +38.8 MB during the cell (> 0 MB): void; 1 in a row
+# cell VOID: swap grew +4.5 MB during the cell (> 0 MB): void; 2 in a row
+# cell VOID: swap grew +0.6484 MB during the cell (> 0 MB): void; 3 in a row
+STOPPED: 3 swap voids in a row (BENCH_SWAP_VOID_STOP=3); the last: swap grew +0.6484 MB during the cell (> 0 MB): void

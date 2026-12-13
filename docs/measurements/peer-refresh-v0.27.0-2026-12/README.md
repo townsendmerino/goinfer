@@ -228,4 +228,120 @@ llama.cpp is not re-run: its arm stopped on the void rule, and only a void cell 
 
 ## Results
 
-None yet.
+### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
+
+Run from 12:20 to 13:26 PST under the exclusive timing lock, with the photo server's two containers paused for each part
+and resumed after it. goinfer v0.27.0 (`3e61316ee`), Ollama v0.40.22, llama.cpp v1.1.1 (`1579b025`), Ollama 0.32.5 on the
+bridge arm; pins and hashes as in the amendment above, every checkpoint read from local NVMe. Each decode and first-token cell
+started with the 1-minute load under 1.0 (the harness's gate) and over 56 GB available; the long conversation's passes
+started at 0.66 to 2.15 (its registered cap is 8.0) with over 58 GB available. Raw records, grader output and the run logs are in
+[`results-cuda-2026-12-13/`](results-cuda-2026-12-13/); the servers' own logs are in its `serve-logs.tar.gz`. The outcome
+column is the grader's (`repotool bench-peer-grade`), by the registered bands. Memory is each server's own: host is the
+`VmHWM` summed over its process tree, device the peak of its `nvidia-smi` per-process figure; LOWER and HIGHER are
+goinfer's against the peer.
+
+**What stopped, and what was not run:**
+
+- **An attempt before the counted run is not counted.** The dense part first started at 11:49 PST. Another job on the
+  machine (a photo import, not part of this run) raised the load to about 17 a few minutes in, and the run was stopped by
+  hand at 11:59 PST with six decode cells recorded. They are kept in `dense-attempt1/` and are not graded.
+- **phi3-mini's first token: the 512-token llama.cpp arm is VOID** (three swap voids in a row, +38.8, +4.5 and +0.65 MB),
+  which stops the step, so **phi3-mini's 3,900-token first-token cells were not run.**
+- **The 26B decode against llama.cpp is VOID** (three swap voids in a row, +446, +32 and +12 MB). The goinfer and Ollama
+  arms of that cell are valid and graded.
+- **The 26B first token against llama.cpp is VOID** (three swap voids in a row, +2.0, +30.4 and +2.6 MB). **Against Ollama
+  it is VOID** as well: the first run sent `num_gpu` 99 and Ollama could not load the model (third amendment). The re-run
+  let Ollama place it and Ollama answered every request, but it ran the 26B through its bundled llama-server runner, whose
+  replies carry none of the timing fields the harness reads, so every request failed the token gate. goinfer's arm of each
+  run is valid: a median of 4,656 ms (first run) and 4,634 ms (re-run) to the first token of a 514-token prompt. For context
+  only, not graded and not the same instrument: the peers' own server logs give 1,181–1,226 ms (Ollama) and
+  1,292–1,355 ms (llama.cpp) of prompt evaluation for the same prompt.
+- **Where the swap went.** Every swap void today was on a llama.cpp load except one goinfer pass of the long conversation
+  (+160.7 MB). The system swap-out counter did not move across any valid decode cell; it moved in the voided cells and
+  during the untimed fit checks that load the 26B and the 35B (7,418 to 7,588 MB). Swap here
+  is zram first (8 GB, priority 100) with zswap on and swappiness 10; no cgroup limit applies; the largest swapped process
+  was the paused photo server (926 MB). That says what was pushed out, not why the kernel pushed it with over 50 GB free.
+  The zero-growth bar is the registered one and is unchanged.
+
+**Decode, tokens a second** (three runs an arm; pairs are goinfer ÷ peer, run by run):
+
+| model | depth | peer | goinfer tok/s | peer tok/s | pairs | outcome | host MiB goinfer / peer | device MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|---|
+| 1.5B | 128 | ollama | 265.5 | 232.3 | 1.145, 1.141, 1.143 | AHEAD | 1332.9 / 1539.1 (LOWER) | 1610 / 1242 (HIGHER) |
+| 1.5B | 128 | llamacpp | 265.5 | 228.7 | 1.161, 1.161, 1.159 | AHEAD | 1332.9 / 1493.8 (LOWER) | 1610 / 1242 (HIGHER) |
+| 1.5B | 128 | ollama_old | 265.5 | 214.6 | 1.237, 1.237, 1.238 | REPORTED | 1332.9 / 1544.7 (LOWER) | 1610 / 1236 (HIGHER) |
+| 0.5B | 3900 | ollama | 425.7 | 365.2 | 1.167, 1.165, 1.165 | AHEAD | 697.4 / 942.3 (LOWER) | 670 / 584 (HIGHER) |
+| 0.5B | 3900 | llamacpp | 425.7 | 354.8 | 1.199, 1.201, 1.199 | AHEAD | 697.4 / 896.5 (LOWER) | 670 / 584 (HIGHER) |
+| 1.5B | 3900 | ollama | 225.6 | 215.2 | 1.047, 1.048, 1.050 | AHEAD | 1441.2 / 1540.3 (LOWER) | 1812 / 1246 (HIGHER) |
+| 1.5B | 3900 | llamacpp | 225.6 | 212.5 | 1.063, 1.061, 1.061 | AHEAD | 1441.2 / 1494.1 (LEVEL) | 1812 / 1246 (HIGHER) |
+| 7B | 3900 | ollama | 73.0 | 75.0 | 0.974, 0.974, 0.975 | LEVEL | 4677.4 / 4938.1 (LOWER) | 5620 / 4670 (HIGHER) |
+| 7B | 3900 | llamacpp | 73.0 | 74.4 | 0.982, 0.981, 0.982 | LEVEL | 4677.4 / 4895.8 (LEVEL) | 5620 / 4670 (HIGHER) |
+| phi3-mini | 3900 | ollama | 73.9 | 72.4 | 1.022, 1.020, 1.020 | LEVEL | 4066.8 / 2706.5 (HIGHER) | 5872 / 3968 (HIGHER) |
+| phi3-mini | 3900 | llamacpp | 73.9 | 69.9 | 1.057, 1.057, 1.058 | AHEAD | 4066.8 / 2659.4 (HIGHER) | 5872 / 3968 (HIGHER) |
+| 0.5B | 128 | ollama | 540.9 | 385.4 | 1.398, 1.407, 1.406 | AHEAD | 668.5 / 942 (LOWER) | 670 / 582 (HIGHER) |
+| 0.5B | 128 | llamacpp | 540.9 | 375.6 | 1.440, 1.439, 1.441 | AHEAD | 668.5 / 897.3 (LOWER) | 670 / 582 (HIGHER) |
+| 7B | 128 | ollama | 82.5 | 78.8 | 1.047, 1.047, 1.048 | AHEAD | 4399.1 / 4939 (LOWER) | 5170 / 4664 (HIGHER) |
+| 7B | 128 | llamacpp | 82.5 | 78.3 | 1.054, 1.054, 1.054 | AHEAD | 4399.1 / 4895.8 (LOWER) | 5170 / 4664 (HIGHER) |
+| phi3-mini | 128 | ollama | 133.9 | 130.7 | 1.023, 1.024, 1.025 | LEVEL | 2547.6 / 2705.1 (LOWER) | 5580 / 3964 (HIGHER) |
+| phi3-mini | 128 | llamacpp | 133.9 | 130.5 | 1.025, 1.025, 1.026 | LEVEL | 2547.6 / 2660.7 (LEVEL) | 5580 / 3964 (HIGHER) |
+
+The bridge arm (1.5B at 128 tokens, Ollama 0.32.5) is reported, not graded: 214.6 tok/s against 232.3 for v0.40.22 in
+the same session, so Ollama's own release moved this cell by about 8%. The 2026-11-20 rows were read on another CPU,
+another driver and another memory speed, so no move from them is attributed here.
+
+**The 26B decode, at 128 tokens, context 2,048:**
+
+| model | depth | peer | goinfer tok/s | peer tok/s | pairs | outcome | host MiB goinfer / peer | device MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|---|
+| Gemma 4 26B-A4B | 128 | ollama | 45.9 | 29.2 | 1.570, 1.566, 1.577 | AHEAD | 26667 / 16888 (HIGHER) | 6576 / 5828 (HIGHER) |
+| Gemma 4 26B-A4B | 128 | llamacpp | | | | VOID (three swap voids) | | |
+
+**First token, milliseconds** (six requests an arm; the outcome reads the six pairs):
+
+| model | prompt tokens | peer | goinfer ms (median) | peer ms (median) | median pair | outcome | host MiB goinfer / peer | device MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|---|
+| 0.5B | 512 | ollama | 35.8 | 31.9 | 0.886 | AMBIGUOUS-LOW | 669.5 / 940.6 (LOWER) | 670 / 592 (HIGHER) |
+| 0.5B | 512 | llamacpp | 35.8 | 34.9 | 0.975 | AMBIGUOUS-LOW | 669.5 / 897.3 (LOWER) | 670 / 592 (HIGHER) |
+| 0.5B | 3900 | ollama | 289.9 | 240.1 | 0.829 | BEHIND | 1150.5 / 1212.3 (LEVEL) | 784 / 586 (HIGHER) |
+| 0.5B | 3900 | llamacpp | 289.9 | 237.2 | 0.819 | BEHIND | 1150.5 / 1159.7 (LEVEL) | 784 / 586 (HIGHER) |
+| 1.5B | 512 | ollama | 89.8 | 68.7 | 0.769 | AMBIGUOUS-LOW | 1334.3 / 1540.7 (LOWER) | 1672 / 1254 (HIGHER) |
+| 1.5B | 512 | llamacpp | 89.8 | 73.0 | 0.815 | BEHIND | 1334.3 / 1493.2 (LOWER) | 1672 / 1254 (HIGHER) |
+| 1.5B | 3900 | ollama | 652.4 | 564.8 | 0.866 | BEHIND | 2474.3 / 1848.9 (HIGHER) | 1820 / 1246 (HIGHER) |
+| 1.5B | 3900 | llamacpp | 652.4 | 550.1 | 0.843 | BEHIND | 2474.3 / 1796.5 (HIGHER) | 1820 / 1246 (HIGHER) |
+| 7B | 512 | ollama | 407.1 | 247.0 | 0.607 | AMBIGUOUS-LOW | 4426.9 / 4937.5 (LOWER) | 5294 / 4678 (HIGHER) |
+| 7B | 512 | llamacpp | 407.1 | 266.5 | 0.653 | BEHIND | 4426.9 / 4895.9 (LOWER) | 5294 / 4678 (HIGHER) |
+| 7B | 3900 | ollama | 2939.9 | 2020.2 | 0.687 | BEHIND | 6865.3 / 4940.3 (HIGHER) | 5620 / 4670 (HIGHER) |
+| 7B | 3900 | llamacpp | 2939.9 | 1982.2 | 0.675 | BEHIND | 6865.3 / 4895.6 (HIGHER) | 5620 / 4670 (HIGHER) |
+| phi3-mini | 512 | ollama | 1250.5 | 195.7 | 0.156 | BEHIND | 2548.6 / 2709.2 (LOWER) | 5668 / 3974 (HIGHER) |
+| phi3-mini | 512 | llamacpp | | | | VOID (llamacpp: no arm recorded) | | |
+| phi3-mini | 3900 | both | | | | not run (the step stopped) | | |
+| Gemma 4 26B-A4B | 512 | ollama | 4634 | | | VOID (no timings from Ollama's runner) | | |
+| Gemma 4 26B-A4B | 512 | llamacpp | 4656 | | | VOID (three swap voids) | | |
+
+phi3-mini's first token at 512 tokens is the largest gap read here: 1,251 ms against Ollama's 196. Its prefill ran the
+batched CUDA path (the serve log's `prefill path: batched`), so it is that path's speed on this `q4k` checkpoint, not a
+fallback.
+
+**The long conversation, Qwen3.6-35B-A3B** (goinfer A1 B1 B2 A2; seconds a request; r is llama.cpp ÷ goinfer, so above 1 is
+goinfer faster; graded by `grade_lc.py`):
+
+| request | goinfer s (A1, A2) | llama.cpp s (B1, B2) | pairs | outcome |
+|---|---|---|---|---|
+| r1, cold 16,375-token prompt, 1 token | 49.18, 49.13 | 53.53, 53.55 | 1.088, 1.090 | AHEAD |
+| r2, 8,178 tokens added, 1 token | 33.35, 33.35 | 27.80, 27.80 | 0.833, 0.833 | BEHIND |
+| r3, 2,070 tokens added, 1 token | 9.90, 9.90 | 7.20, 7.20 | 0.727, 0.727 | BEHIND |
+| r4, the same prompt again, 64 tokens | 2.775, 2.775 | 1.891, 1.873 | 0.681, 0.675 | BEHIND |
+
+- Peak memory: goinfer 36,529 / 36,549 MiB host and 6,666 MiB device; llama.cpp 21,176 MiB host and 5,858 MiB device. Neither
+  server's own `VmSwap` rose above 0.
+- Valid passes: B1 voided once (+13.6 MB) and A2 once (+160.7 MB); each re-run in place was valid.
+- goinfer's expert cache held 48 slots a layer in every pass (free VRAM at load), and all four of goinfer's replies equal
+  the reference texts in both passes and in the voided attempt. The smoke pass's differing r4, at 52 slots, did not recur.
+- llama.cpp counts each prompt one token shorter, returns an empty text for r1's one token and stops r4 at 60 tokens, as
+  in the smoke checks. r4 is graded on seconds a request as registered, so llama.cpp's figure covers 60 tokens against
+  goinfer's 64.
+
+Under the decision rule, the BEHIND first-token rows and the three BEHIND long-conversation requests become ranked rows in
+the speed work's ledger. Publishing to `docs/benchmarks.md` and the website waits for the other machines' sections.
+
+**Still owed:** the x86 CPU cells (boost off, the maintainer's step) and the Apple M1 Pro cells.
