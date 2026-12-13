@@ -607,3 +607,29 @@ question of repeats in one process is not answered. The count joins the rate bel
   cell:** turning the profile off is not enough; the sticks or the board are next (two sticks at a time).
   **The record of the run states the memory speed the box booted with, as the maintainer reports it,** because nothing
   readable without root shows it.
+
+## Amendment to the memory-speed test, 2026-12-12 18:05 PST, before any cell
+
+The test above was registered for "the profile off (2,133 MT/s) and nothing else changed". That is not the condition
+on the box, so the test is amended before its first cell.
+
+- **The condition, as the maintainer reports it** (nothing readable without root shows it): the box was rebooted twice
+  (boots at 14:18 and 16:18 PST). The memory profile is still on and the memory still runs at 3,600 MT/s on all four
+  sticks. What changed is the Infinity Fabric clock: it was on Auto and is now set by hand to 1,800 MHz, 1:1 with the
+  memory. A memory check he ran after the change found no errors. Not known here, and not claimed: what Auto had
+  chosen, which memory check ran and for how long, and whether any voltage or timing changed.
+- **The test is otherwise unchanged:** `run-soak.sh J`, the third control's loop and binary, 960 cells in 8 processes
+  of 120, stopping after the first process with a differing cell; the same model file and 1,024-row regime, at most
+  400 MiB of the card in use at the start (the run refuses to start otherwise), exclusive timing lock. It is held
+  against the same rate: 8 events in 2,556 waited cells at 3,600 MT/s with the fabric clock on Auto, about 1 in 320.
+- **Outcomes under this condition.**
+  - **960 clean cells:** a 5% chance if the rate were unchanged. It would support the fabric clock setting as what
+    removed the flips. It would not prove it: the memory speed in use when the bits flipped is unchanged, only one
+    setting differs, the reboots also gave the box fresh physical pages, and the events came in about one process in
+    five, so 8 clean processes happen about one time in six by that count alone. A second clean count on another day,
+    and tonight's 1,000 v0.26.0 cells under the same setting, are what would add to it.
+  - **A differing cell:** the fabric clock setting did not remove the fault. The memory speed and the sticks
+    themselves are then next (the profile off, then two sticks at a time), which are the maintainer's to change.
+- **A clean memory check does not stand in for this loop.** The fault showed about once in 5 TiB of copies made by the
+  card from page-locked memory, and 2,000 back-to-back re-reads of the same bytes straight after an event were clean;
+  a tester that passes says little about that access pattern.
