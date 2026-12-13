@@ -129,6 +129,9 @@ func Resolve(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) 
 	if err := ValidateConfigBounds(cfg); err != nil {
 		return nil, nil, err
 	}
+	if err := checkRopeTypes(cfg); err != nil {
+		return nil, nil, err
+	}
 	arch, schema, err := adapter(cfg)
 	if err != nil {
 		return nil, nil, err

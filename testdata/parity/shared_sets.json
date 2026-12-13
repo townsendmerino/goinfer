@@ -72,6 +72,7 @@
     "internal/runtime/archparts/mla_int8.go",
     "internal/runtime/archparts/residency.go",
     "internal/runtime/families/registry.go",
+    "internal/runtime/families/rope_types.go",
     "internal/runtime/families/zz_alias.go"
   ],
   "deltanet": [
