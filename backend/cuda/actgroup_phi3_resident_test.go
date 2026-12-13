@@ -499,7 +499,8 @@ func TestPrefillG32_q4kRowsShapeTable(t *testing.T) {
 
 // TestPrefillG32_q4kShapesSpeed is a diagnostic: each q4kRows shape's time at a large model's projection shapes for M = 1 to
 // 16, against M launches of decode's gemv_q4k_g32 (the floor a verify of M rows starts from), and which shape q4kRowsShape
-// picks at each M. A timed run: hold the timing lock.
+// picks at each M. Each size runs twice: "warm" relaunches one weight, which a large L2 can hold, and "cold" gives each launch
+// the next of at least g32BenchColdBytes of weight copies, as a verify walks its layers. A timed run: hold the timing lock.
 //
 //	GOINFER_G32_SHAPE_SPEED=1 go run ./cmd/repotool timing-lock run --label q4k-rows-shapes -- go test -count=1 -tags 'cuda goinfer_testhooks' -run '^TestPrefillG32_q4kShapesSpeed$' -v ./backend/cuda/
 func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
@@ -509,74 +510,91 @@ func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
 	_, rf := prefillG32Rig(t)
 	launch := q4kShapeLauncher(t, rf)
 	rng := rand.New(rand.NewSource(17))
-	const maxM, reps = 16, 100
+	const maxM, minReps = 16, 100
 	labels := "decode×M"
 	for i := range q4kRowsShapes {
 		labels += " | " + shapeLabel(rf, i)
 	}
 	t.Logf("µs a pass, best of five interleaved rounds; columns: %s | picked (q4kRowsShape)", labels)
 	for _, sz := range []struct{ N, K int }{{17408, 5120}, {5120, 17408}, {6144, 5120}, {5120, 6144}, {1024, 5120}} {
+		weightBytes := sz.N * sz.K / 256 * 36 * 4
+		coldCopies := max(2, (g32BenchColdBytes+weightBytes-1)/weightBytes)
 		err := rf.do(func() error {
-			wt := g32TestWeight(rf, rng, "q4k", sz.N, sz.K)
+			wts := make([]cudaWQ, coldCopies)
+			for i := range wts {
+				wts[i] = g32TestWeight(rf, rng, "q4k", sz.N, sz.K)
+			}
 			xb, aq, as := rf.tup32(g32Floats(rng, maxM*sz.K, 1)), rf.ti(maxM*sz.K/4), rf.tf(maxM*rf.actScaleLen(sz.K))
 			if e := rf.launch(rf.bQuant, LaunchConfig{GridX: maxM, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
 				Arg(xb), gpu.ArgValue(int32(sz.K)), Arg(aq), Arg(as), gpu.ArgValue(int32(maxM))); e != nil {
 				return e
 			}
 			dst := rf.tf(maxM * sz.N)
-			timeIt := func(f func() error) (time.Duration, error) {
-				if e := f(); e != nil {
-					return 0, e
+			// timeIt is f's mean time over passes whose launches take wts[:copies] in turn (next), after copies untimed passes.
+			timeIt := func(f func(next func() cudaWQ) error, copies int) (time.Duration, error) {
+				at := 0
+				next := func() cudaWQ { at++; return wts[at%copies] }
+				for range copies {
+					if e := f(next); e != nil {
+						return 0, e
+					}
 				}
 				if e := rf.stream.Sync(); e != nil {
 					return 0, e
 				}
+				reps := max(minReps, 2*copies)
 				t0 := time.Now()
 				for range reps {
-					if e := f(); e != nil {
+					if e := f(next); e != nil {
 						return 0, e
 					}
 				}
 				e := rf.stream.Sync()
-				return time.Since(t0) / reps, e
+				return time.Since(t0) / time.Duration(reps), e
 			}
-			for M := 1; M <= maxM; M++ {
-				// Best of five interleaved rounds per arm: a round's mean tracks whatever else the card did, the minimum least.
-				arms := []func() error{func() error {
-					for m := range M {
-						if e := rf.doG(wt, aq.At(m*sz.K), as.At(m*rf.actScaleLen(sz.K)*4), ArgNull(), dst.At(m*sz.N*4), 0); e != nil {
-							return e
+			for _, pass := range []struct {
+				name   string
+				copies int
+			}{{"warm", 1}, {"cold", coldCopies}} {
+				t.Logf("%s: %d weight copies of %.1f MiB", pass.name, pass.copies, float64(weightBytes)/(1<<20))
+				for M := 1; M <= maxM; M++ {
+					// Best of five interleaved rounds per arm: a round's mean tracks whatever else the card did, the minimum least.
+					arms := []func(next func() cudaWQ) error{func(next func() cudaWQ) error {
+						for m := range M {
+							if e := rf.doG(next(), aq.At(m*sz.K), as.At(m*rf.actScaleLen(sz.K)*4), ArgNull(), dst.At(m*sz.N*4), 0); e != nil {
+								return e
+							}
+						}
+						return nil
+					}}
+					for i := range q4kRowsShapes {
+						arms = append(arms, func(next func() cudaWQ) error { return launch(i, next(), aq, as, ArgNull(), dst, M, 0) })
+					}
+					best := make([]time.Duration, len(arms))
+					for range 5 {
+						for i, f := range arms {
+							d, e := timeIt(f, pass.copies)
+							if e != nil {
+								return e
+							}
+							if best[i] == 0 || d < best[i] {
+								best[i] = d
+							}
 						}
 					}
-					return nil
-				}}
-				for i := range q4kRowsShapes {
-					arms = append(arms, func() error { return launch(i, wt, aq, as, ArgNull(), dst, M, 0) })
-				}
-				best := make([]time.Duration, len(arms))
-				for range 5 {
-					for i, f := range arms {
-						d, e := timeIt(f)
-						if e != nil {
-							return e
-						}
-						if best[i] == 0 || d < best[i] {
-							best[i] = d
+					line := fmt.Sprintf("%s N=%d K=%d M=%2d: %7.1f", pass.name, sz.N, sz.K, M, float64(best[0].Nanoseconds())/1e3)
+					for i := range q4kRowsShapes {
+						line += fmt.Sprintf(" | %7.1f", float64(best[i+1].Nanoseconds())/1e3)
+					}
+					picked, _, grid := rf.q4kRowsShape(M, sz.N, sz.K)
+					for i, sh := range q4kRowsShapes {
+						if p, ok := shapePipeline(rf, sh.name); ok && p == picked && (grid == 0) == (sh.grid == 0) {
+							line += fmt.Sprintf(" | %s %.1f", shapeLabel(rf, i), float64(best[i+1].Nanoseconds())/1e3)
+							break
 						}
 					}
+					t.Log(line)
 				}
-				line := fmt.Sprintf("N=%d K=%d M=%2d: %7.1f", sz.N, sz.K, M, float64(best[0].Nanoseconds())/1e3)
-				for i := range q4kRowsShapes {
-					line += fmt.Sprintf(" | %7.1f", float64(best[i+1].Nanoseconds())/1e3)
-				}
-				picked, _, grid := rf.q4kRowsShape(M, sz.N, sz.K)
-				for i, sh := range q4kRowsShapes {
-					if p, ok := shapePipeline(rf, sh.name); ok && p == picked && (grid == 0) == (sh.grid == 0) {
-						line += fmt.Sprintf(" | %s %.1f", shapeLabel(rf, i), float64(best[i+1].Nanoseconds())/1e3)
-						break
-					}
-				}
-				t.Log(line)
 			}
 			return nil
 		})
@@ -585,6 +603,10 @@ func TestPrefillG32_q4kShapesSpeed(t *testing.T) {
 		}
 	}
 }
+
+// g32BenchColdBytes is how many bytes of weight copies TestPrefillG32_q4kShapesSpeed's cold pass rotates through: several times
+// any L2 these kernels run beside, so a launch does not find its weight cached.
+const g32BenchColdBytes = 256 << 20
 
 // TestPrefillG32_quantizersMatchDecode: the batched per-32 quantizers bound into bRms, bQuant and bSw equal the decode ones (fRms,
 // fQ, fSw at their decode launch shapes), row by row, in the int8 codes and in both halves of the scale row (the group scales and
