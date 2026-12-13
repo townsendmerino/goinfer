@@ -1460,7 +1460,10 @@
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "decoder",
+      "internal/app/loadflags",
       "internal/config",
+      "internal/runtime/modelload",
       "internal/runtime/sidecar",
       "pull"
     ],
@@ -2122,8 +2125,11 @@
       "internal/config"
     ],
     "internal/app/pullcmd": [
+      "decoder",
       "internal/config",
+      "internal/runtime/prequant",
       "internal/runtime/sidecar",
+      "internal/testassets",
       "pull"
     ],
     "internal/app/serveapp": [

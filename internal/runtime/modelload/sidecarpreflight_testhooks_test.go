@@ -24,6 +24,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
 	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 	"github.com/townsendmerino/goinfer/internal/testassets"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 // loadEvent is one message the load logged and the sidecar files (finished or temporary) beside the source at that moment.
@@ -132,7 +133,7 @@ func TestLoad_slowMoEIsRefusedBeforeTheSidecarIsWritten(t *testing.T) {
 			t.Errorf("the refusal reads as a failed sidecar build (%q): %v", not, err)
 		}
 	}
-	if i := rec.index("stream-weights: transcoding"); i >= 0 {
+	if i := rec.index("sidecar: transcoding"); i >= 0 {
 		t.Errorf("the sidecar build started before the refusal; log:\n%s", rec)
 	}
 	for _, e := range rec.evs {
@@ -184,7 +185,7 @@ func TestLoad_warnsBeforeTheSidecarIsWrittenWhenWeightsExceedMemory(t *testing.T
 	if fi, err := os.Stat(res.LoadPath); err != nil || fi.Size() <= avail {
 		t.Fatalf("the sidecar (%v, %v) is not larger than the %d bytes this test calls available", fi, err, avail)
 	}
-	warn, build := rec.index(warning...), rec.index("stream-weights: transcoding")
+	warn, build := rec.index(warning...), rec.index("sidecar: transcoding")
 	if warn < 0 || build < 0 {
 		t.Fatalf("warning at %d, transcode line at %d: want both; log:\n%s", warn, build, rec)
 	}
@@ -196,6 +197,9 @@ func TestLoad_warnsBeforeTheSidecarIsWrittenWhenWeightsExceedMemory(t *testing.T
 	}
 	if line := rec.evs[build].msg; !strings.Contains(line, "MB on disk") && !strings.Contains(line, "GB on disk") {
 		t.Errorf("the transcode line does not state the projected size: %q", line)
+	}
+	if i := rec.index("stream-weights:"); i >= 0 {
+		t.Errorf("a default load, which streams nothing, logged a line labelled stream-weights: %q", rec.evs[i].msg)
 	}
 
 	src, rec = moeSource(t)
@@ -223,11 +227,57 @@ func TestLoad_giwGuardRefusesBeforeTheSidecarIsWritten(t *testing.T) {
 	if !strings.Contains(err.Error(), "currently-available memory") || strings.Contains(err.Error(), "sidecar cache (") {
 		t.Errorf("the error is not the .giw guard's refusal: %v", err)
 	}
-	if i := rec.index("stream-weights: transcoding"); i >= 0 {
+	if i := rec.index("sidecar: transcoding"); i >= 0 {
 		t.Errorf("the sidecar build started before the refusal; log:\n%s", rec)
 	}
 	if left := giwFiles(filepath.Dir(src)); len(left) > 0 {
 		t.Errorf("the refused load left %v beside the source", left)
+	}
+}
+
+// A safetensors directory's load the .giw guard will refuse is refused with that refusal before its sidecar is written: it
+// neither builds the sidecar nor falls back to the direct load.
+func TestLoad_dirGIWGuardRefusesBeforeTheSidecarIsWritten(t *testing.T) {
+	if !prequant.DefaultToSidecar(false) {
+		t.Skip("the sidecar default is darwin and linux only")
+	}
+	root := t.TempDir()
+	src := filepath.Join(root, "llama-tiny")
+	if err := os.CopyFS(src, os.DirFS("../../../testdata/llama-tiny")); err != nil {
+		t.Fatal(err)
+	}
+	opts := decoder.Options{Backend: "cpu", Quant: "int8"}
+	if route, err := routeFor(src, opts, false); err != nil || route != routeDirSidecar {
+		t.Fatalf("VOID: %s routes %v (%v), want the directory's sidecar route", src, route, err)
+	}
+	rec := &loadEvents{dir: root}
+	logs.Set(slog.New(rec))
+	t.Cleanup(func() { logs.Set(nil) })
+	origLoad, origTok := firstLoad, tokenizerFor
+	t.Cleanup(func() { firstLoad, tokenizerFor = origLoad, origTok })
+	tokenizerFor = func(string) (*tokenizer.Tokenizer, error) { return nil, nil } // the fixture carries no tokenizer.json
+	loads := 0
+	firstLoad = func(path string, o decoder.Options, advice string) (*decoder.Model, error) {
+		loads++
+		return origLoad(path, o, advice)
+	}
+	t.Cleanup(decoder.SetHostRAMAvailableForTest(512 << 20)) // under the guard's margin: no context fits
+	res, err := Load(context.Background(), Request{Spec: src, Opts: opts})
+	if err == nil {
+		res.Model.Close()
+		t.Fatalf("a load with 512 MiB available succeeded; log:\n%s", rec)
+	}
+	if !strings.Contains(err.Error(), "currently-available memory") || !strings.Contains(err.Error(), src) {
+		t.Errorf("the error is not the .giw guard's refusal about the directory: %v", err)
+	}
+	if loads != 0 {
+		t.Errorf("the refused directory was loaded directly %d time(s)", loads)
+	}
+	if i := rec.index("sidecar: transcoding"); i >= 0 {
+		t.Errorf("the sidecar build started before the refusal; log:\n%s", rec)
+	}
+	if left := giwFiles(root); len(left) > 0 {
+		t.Errorf("the refused load left %v beside the directory", left)
 	}
 }
 
@@ -310,7 +360,7 @@ func TestLoad_swapGuardIsArmedBeforeTheSidecarBuild(t *testing.T) {
 		t.Fatalf("load: %v\nlog:\n%s", err, rec)
 	}
 	res.Model.Close()
-	build := rec.index("stream-weights: transcoding")
+	build := rec.index("sidecar: transcoding")
 	if len(armedAt) != 1 || stopped != 1 || build < 0 || armedAt[0] > build {
 		t.Errorf("armed at message %v (stopped %d), transcode line at %d: want the watch armed once, before that line, and stopped; log:\n%s",
 			armedAt, stopped, build, rec)

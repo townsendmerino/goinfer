@@ -328,8 +328,7 @@ goinfer-serve -stream-weights -weight-cache 6 -model ~/models/gpt-oss-20b-MXFP4.
 `goinfer-chat` takes the same two flags (`goinfer-chat --stream-weights --weight-cache 6 --model …`). On macOS and Linux
 either binary, with the flag or without it, loads a `.gguf` through a sidecar `.giw` it writes once beside it, about the
 model's size on disk: that is the default load path, so resident weights are mapped rather than copied (`-direct-load`
-skips it). The progress line reads `stream-weights: transcoding …` either way, so that line alone does not mean the weights
-are being streamed.
+skips it). The progress line reads `sidecar: transcoding …` either way: it is the sidecar build, not weight streaming.
 
 **GPU — `-moe-cache-experts`.** The non-expert core stays in VRAM and experts stream host→VRAM on
 demand: 50.2 tok/s at ctx 2048 for `gemma-4-26b-a4b` on an 8 GB RTX 2070 SUPER (2026-11-20;

@@ -32,6 +32,7 @@ type HostLoad struct {
 	NoGuard         bool // the guard is turned off for this load
 	GGUF            bool // the source is a .gguf file, not a safetensors directory: it names the remedy
 	DenseStreamable bool // a -stream-weights retry would engage the dense layer pager
+	CPUMoE          bool // a mixture-of-experts model that decodes on the CPU, which -stream-weights does not help
 	Int4Smaller     bool // int4 costs less than int8 on this machine, so a refusal may suggest it
 }
 
@@ -182,7 +183,7 @@ func (c HostCheck) stays() string {
 // Warning is what the banner prints when the load fits but only just.
 func (c HostCheck) Warning() string {
 	w := fmt.Sprintf("decoder: fit is tight — %s (%.0f%% of budget). %s", c.Arithmetic(), c.Ratio()*100, c.Remedy())
-	if c.GGUF && !QuantPages(c.Quant) { // that remedy says only what will not help
+	if c.GGUF && (!QuantPages(c.Quant) || c.CPUMoE) { // that remedy says only what will not help
 		w += " " + c.smallerLoad() + ", or pass a smaller -ctx."
 	}
 	return w
@@ -198,14 +199,19 @@ func QuantPages(quant string) bool {
 	return false
 }
 
-// Remedy names the way out. -stream-weights helps only a .gguf source; a safetensors directory's way out is a one-time .giw
-// build with cmd/prequant, which streams one layer at a time.
+// Remedy names the way out. -stream-weights helps only a .gguf source, and not a mixture-of-experts model on the CPU; a
+// safetensors directory's way out is a one-time .giw build with cmd/prequant, which streams one layer at a time.
 func (c HostCheck) Remedy() string {
 	if c.snapshotBinds() {
 		return "Lower -kv-host-bytes (the prefix-snapshot store's budget; 0 turns snapshots off)."
 	}
 	if c.GGUF && !QuantPages(c.Quant) {
 		return fmt.Sprintf("-stream-weights will not help at --quant %s: weight paging reads only int8 and int4 weights.", c.Quant)
+	}
+	if c.GGUF && c.CPUMoE {
+		return "-stream-weights will not help: this is a mixture-of-experts model decoding on the CPU, whose experts would be " +
+			"read from disk for every token, so the loader does not retry it that way. On a GPU backend its experts are held " +
+			"or cached on the device instead."
 	}
 	if c.GGUF {
 		return "Re-run goinfer-serve with -stream-weights: it caches the model as a sidecar .giw once, " +
@@ -311,7 +317,7 @@ func (c HostCheck) CapNote(ctx int) string {
 		kv = c.KV(ctx)
 	}
 	lift := ", or -stream-weights to lift"
-	if !QuantPages(c.Quant) {
+	if !QuantPages(c.Quant) || c.CPUMoE {
 		lift = ""
 	}
 	return fmt.Sprintf(

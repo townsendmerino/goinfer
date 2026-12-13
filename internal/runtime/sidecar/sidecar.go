@@ -324,7 +324,7 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 			}
 		}
 		if free, ok := ops.freeDisk(filepath.Dir(cache)); ok && free < need {
-			return "", fmt.Errorf("stream-weights: refusing to transcode %s — projected sidecar size ~%.1f GB exceeds %.1f GB free on this disk (a half-written sidecar on a full disk is worse than refusing up front); free some space and retry",
+			return "", fmt.Errorf("sidecar: refusing to transcode %s — projected sidecar size ~%.1f GB exceeds %.1f GB free on this disk (a half-written sidecar on a full disk is worse than refusing up front); free some space and retry",
 				filepath.Base(ggufPath), float64(need)/1e9, float64(free)/1e9)
 		}
 		onDisk = "~" + diskSize(need)
@@ -334,7 +334,7 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 			return "", &Refusal{Err: err}
 		}
 	}
-	logs.Infof("stream-weights: transcoding %s → %s (%s, one-time — minutes + %s on disk)…",
+	logs.Infof("sidecar: transcoding %s → %s (%s, one-time — minutes + %s on disk)…",
 		filepath.Base(ggufPath), filepath.Base(cache), sidecarQuantLabel(quant), onDisk)
 	t0 := time.Now()
 	ph, err := TranscodeTimed(ops, ctx, ggufPath, cache, quant, embedInt4, target)
@@ -342,11 +342,11 @@ func EnsureCached(ops Ops, ctx context.Context, ggufPath, quant, backend string,
 		return "", err
 	}
 	if fi, e := os.Stat(cache); e == nil {
-		logs.Infof("stream-weights: cache ready (%.0f MB) in %s: %s",
+		logs.Infof("sidecar: cache ready (%.0f MB) in %s: %s",
 			float64(fi.Size())/1048576, time.Since(t0).Round(time.Second), ph)
 	}
 	if lf, e := os.Stat(LegacyCachePath(ops, ggufPath, quant, embedInt4, target)); e == nil {
-		logs.Infof("stream-weights: note: %s (%.0f MB) is from a build that wrote unversioned sidecar names; this build leaves it alone. Delete it once no such build is in use.",
+		logs.Infof("sidecar: note: %s (%.0f MB) is from a build that wrote unversioned sidecar names; this build leaves it alone. Delete it once no such build is in use.",
 			filepath.Base(LegacyCachePath(ops, ggufPath, quant, embedInt4, target)), float64(lf.Size())/1048576)
 	}
 	return cache, nil
@@ -515,7 +515,7 @@ func adoptLegacy(ops Ops, cache, legacy, src string) bool {
 		return false
 	}
 	_ = os.Link(ops.VerifyMarkerPath(legacy), ops.VerifyMarkerPath(cache)) // best effort: the marker keeps the first load off a whole-file CRC
-	logs.Infof("stream-weights: using %s as %s (the same file: already this build's format)", filepath.Base(legacy), filepath.Base(cache))
+	logs.Infof("sidecar: using %s as %s (the same file: already this build's format)", filepath.Base(legacy), filepath.Base(cache))
 	return true
 }
 
@@ -537,16 +537,16 @@ func CacheFresh(ops Ops, cache, src string) bool {
 		return false
 	}
 	if why := scalesStale(ops, cache, src); why != "" {
-		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
+		logs.Warnf("sidecar: cache %s %s — rebuilding", filepath.Base(cache), why)
 		return false
 	}
 	if err := ops.SelfCheck(context.Background(), cache); err != nil {
-		logs.Warnf("stream-weights: cache %s is newer than the source but does not "+
+		logs.Warnf("sidecar: cache %s is newer than the source but does not "+
 			"load (%v) — rebuilding", filepath.Base(cache), err)
 		return false
 	}
 	if why := generationConfigStale(ops, cache, src); why != "" {
-		logs.Warnf("stream-weights: cache %s %s — rebuilding", filepath.Base(cache), why)
+		logs.Warnf("sidecar: cache %s %s — rebuilding", filepath.Base(cache), why)
 		return false
 	}
 	return true

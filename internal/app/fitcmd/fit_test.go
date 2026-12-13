@@ -62,6 +62,36 @@ func TestRun_noPathIsUsageError(t *testing.T) {
 	}
 }
 
+// fit -h prints the flags under the usage text, and -ctx's says what fit plans when it is not given and what giving it
+// changes.
+func TestRun_helpSaysWhatAnUnsetCtxPlans(t *testing.T) {
+	orig := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = w
+	code := Run([]string{"-h"})
+	w.Close()
+	os.Stderr = orig
+	var buf bytes.Buffer
+	buf.ReadFrom(r) //nolint:errcheck // a pipe this test wrote
+	out := buf.String()
+	if code != 2 {
+		t.Errorf("fit -h = %d, want 2", code)
+	}
+	_, ctxHelp, ok := strings.Cut(out, "\n  -ctx ")
+	if !ok {
+		t.Fatalf("fit -h lists no -ctx flag:\n%s", out)
+	}
+	ctxHelp, _, _ = strings.Cut(ctxHelp, "\n  -")
+	for _, want := range []string{"Unset", "16384 positions", "the model's own window", "a pin", "refused rather than shrunk"} {
+		if !strings.Contains(ctxHelp, want) {
+			t.Errorf("-ctx's help does not say %q:\n%s", want, ctxHelp)
+		}
+	}
+}
+
 func TestRun_missingCheckpointFails(t *testing.T) {
 	if code := Run([]string{"/no/such/checkpoint/dir"}); code != 1 {
 		t.Errorf("Run(missing path) = %d, want 1 (load error)", code)

@@ -178,9 +178,12 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		}
 	case routeDirSidecar:
 		p, gerr := ensureGIW()
+		refused, isRefusal := errors.AsType[*decoder.SidecarRefusal](gerr)
 		switch {
 		case gerr == nil:
 			loadPath = p
+		case isRefusal:
+			return nil, fmt.Errorf("load model (%s): %w", src, refused.Err) // the load's own refusal: the direct load would hold more
 		case errors.Is(gerr, decoder.ErrLoadAborted):
 			return nil, gerr // the direct load holds more than the build did
 		case ctx.Err() != nil:
@@ -253,7 +256,7 @@ const (
 	routeDirect        sourceRoute = iota
 	routeStreamSidecar             // -stream-weights on a .gguf: the sidecar is required
 	routeSidecar                   // a .gguf's default sidecar: a failed build is the load's error
-	routeDirSidecar                // a safetensors directory's sidecar: a failed build falls back to the direct load
+	routeDirSidecar                // a safetensors directory's sidecar: a failed build falls back to the direct load, a refused one does not
 )
 
 // sidecarBuildError is Load's error when the sidecar .giw a route needs cannot be built, with the way out that works on
