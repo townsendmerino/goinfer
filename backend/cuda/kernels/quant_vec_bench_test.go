@@ -4,6 +4,7 @@ package kernels
 
 import (
 	"context"
+	"fmt"
 	"math/rand"
 	"testing"
 
@@ -431,16 +432,14 @@ func benchAttnBlock(b *testing.B, nH, nKV, hd, startPos, M int) {
 
 func BenchmarkAttnBlockFull512(b *testing.B) { benchAttnBlock(b, 32, 8, 128, 512, 8) }
 
-// delta_rule is the Gated-DeltaNet recurrent update: one thread per (value head, value dim), each
-// folding the whole hk-length state row TWICE — once to decay it and accumulate k·S, once to apply
-// the delta and accumulate q·S.
+// delta_rule is the Gated-DeltaNet recurrent update: a block copies its threads' state rows into shared memory, each thread folds
+// its row TWICE — once to decay it and accumulate k·S, once to apply the delta and accumulate q·S — and the block copies them back.
 //
-// BOTH inner loops accumulate SUMS, so multiple accumulators are forbidden (they reorder a
+// BOTH folds accumulate SUMS, so multiple accumulators are forbidden (they reorder a
 // float fold). Only a single-accumulator unroll is admissible, and the explicit __fmaf_rn intrinsics
 // are what stop the compiler reassociating anyway.
 //
-// Dims are Qwen3-Next-shaped: 32 value heads over 16 key heads (rep=2), hk=hv=128, so valueDim=4096
-// threads at BlockX 128 — the geometry resident.go launches via g1cfg(dp.valueDim, 128).
+// The sub-benchmarks are the real models' state shapes, named by value heads, key head dim and value head dim.
 func benchDeltaRule(b *testing.B, nv, nk, hk, hv int) {
 	b.Helper()
 	dev, err := CreateSystemDefaultDevice()
@@ -479,8 +478,7 @@ func benchDeltaRule(b *testing.B, nv, nk, hk, hv int) {
 			b.Fatalf("CopyHtoD: %v", err)
 		}
 	}
-	cfg := gc.LaunchConfig{GridX: uint32((valueDim + 127) / 128), GridY: 1, GridZ: 1,
-		BlockX: 128, BlockY: 1, BlockZ: 1}
+	cfg := deltaRuleCfg(nv, hk, hv)
 	launch := func() error {
 		return fn.LaunchOn(bg, stream, cfg, gc.Arg(dqn), gc.Arg(dkn), gc.Arg(dv), gc.Arg(dhp),
 			gc.Arg(dstate), gc.Arg(dy), gc.ArgValue(int32(nv)), gc.ArgValue(int32(hk)),
@@ -504,4 +502,8 @@ func benchDeltaRule(b *testing.B, nv, nk, hk, hv int) {
 	b.StopTimer()
 }
 
-func BenchmarkDeltaRule(b *testing.B) { benchDeltaRule(b, 32, 16, 128, 128) }
+func BenchmarkDeltaRule(b *testing.B) {
+	for _, sh := range []struct{ nv, nk, hk, hv int }{{16, 16, 128, 128}, {32, 16, 128, 128}, {48, 16, 128, 128}, {30, 30, 96, 192}} {
+		b.Run(fmt.Sprintf("%dx%dx%d", sh.nv, sh.hk, sh.hv), func(b *testing.B) { benchDeltaRule(b, sh.nv, sh.nk, sh.hk, sh.hv) })
+	}
+}
