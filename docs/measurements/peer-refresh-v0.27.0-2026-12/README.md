@@ -201,7 +201,7 @@ night case); start and expected finish below, as each part starts.
 - **The expert-cache slot count follows free VRAM at load** (52, 48 or 39 slots a layer on the 35B today, 52 on the 26B),
   as the fit plan says it does. Each timed cell's serve log records its own count, and the record lists it.
 
-### Second amendment, 2026-12-13 13:15 PST: the 26B's 512-token prompt, before its first-token cell
+### Second amendment, 2026-12-13 13:11 PST: the 26B's 512-token prompt, before its first-token cell
 
 The harness at `50e68f1d8` has calibrated 26B prompts at 128 and 8,000 tokens only, so the registered 26B first token at
 512 failed at once (`no prompt for M26:512`). That is a gap in this machine's run plan, which the smoke checks did not
@@ -211,6 +211,20 @@ at its pinned commit: `M26:512` is the same `essay-v2` format as every other pro
 entry of the copy equals the harness's own. The entry is [`prompt-m26-512.json`](prompt-m26-512.json); the whole copy's
 sha256 is `4f07c0bf…54a67`, and `run-cuda.sh` checks it and passes it to the `t-26b` step as `BENCH_PROMPTS`. Nothing
 else in the cell changes: 6 requests an engine, the first-token token gate, the registered bands.
+
+### Third amendment, 2026-12-13 13:20 PST: the 26B first token's Ollama arm, before its re-run
+
+The `t-26b` step ran at 13:15 PST. Its goinfer arm is valid. Its Ollama arm did not load: the first-token harness sends
+Ollama `num_gpu` 99 on a GPU cell (every layer on the card) unless told otherwise, and the 26B's 16.8 GB does not fit on
+an 8 GB card, so Ollama's runner stopped with `cudaMalloc failed: out of memory`. The 26B decode cell sent no `num_gpu` and
+left the split between card and host to Ollama, which is how Ollama runs the model by default. Sending 99 there was this
+machine's run plan's error, not a limit of Ollama's. Its llama.cpp arm then voided three times in a row on system swap
+growth (+2.0, +30.4 and +2.6 MB), which stops the step, and it is reported VOID.
+
+The Ollama comparison is re-run as `t-26b-ollama`: goinfer and Ollama, interleaved in one session as every cell is, the
+same calibrated prompt, 6 requests an engine, `-ollama-num-gpu 0` so that Ollama places the model itself, as in the
+decode cell. The goinfer arm of the first `t-26b` is kept in its record and not graded, since its pair was never run.
+llama.cpp is not re-run: its arm stopped on the void rule, and only a void cell re-runs, which three in a row ends.
 
 ## Results
 

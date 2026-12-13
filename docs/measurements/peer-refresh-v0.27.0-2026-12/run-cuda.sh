@@ -264,6 +264,7 @@ moe)
   step d-26b "$OUT/d-26b.json" env BENCH_CTX=2048 BENCH_ENGINES=$E3 BENCH_MODELS=M26 BENCH_BACKENDS=cuda BENCH_PHASES=A BENCH_DEPTHS=none \
     "$RT" bench-peer "$OUT/d-26b.json"
   step t-26b "$OUT/t-26b.json" env BENCH_CTX=2048 BENCH_PROMPTS=$PM26PROMPTS "$RT" bench-peer-prefill -models M26 -depths 512 -n 6 -engines $E3 -backend cuda "$OUT/t-26b.json"
+  step t-26b-ollama "$OUT/t-26b-ollama.json" env BENCH_CTX=2048 BENCH_PROMPTS=$PM26PROMPTS "$RT" bench-peer-prefill -models M26 -depths 512 -n 6 -engines goinfer,ollama -backend cuda -ollama-num-gpu 0 "$OUT/t-26b-ollama.json"
   lc_step
   ;;
 esac
