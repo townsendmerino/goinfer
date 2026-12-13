@@ -68,6 +68,8 @@ func splitKVFoldShapeFor(g, hd int) (sh splitKVFoldShape, ok bool) {
 	switch g {
 	case 8:
 		sh, scRows = splitKVFoldShape{vsRows: 1}, []int{4, 2, 1}
+	case 6:
+		sh, scRows = splitKVFoldShape{vsRows: 1}, []int{4, 2}
 	case 4:
 		sh, scRows = splitKVFoldShape{vsRows: 2}, []int{4, 2}
 	case 2:

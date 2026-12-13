@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -512,4 +514,121 @@ func TestG46_gemma3GEMMFidelityLadder(t *testing.T) {
 	default:
 		t.Logf("G46 PASS: every cell at cosine 0.992 or better with equal argmax; run %.0f s", time.Since(start).Seconds())
 	}
+}
+
+// TestSplitKVFoldShape_namesKernelsThatExist: every instance splitKVFoldShapeFor hands out is a case of the folded kernels' entry
+// switches. An entry kernel asked for an instance it does not hold returns without writing, so a missing case would leave the
+// context of every layer of that head grouping unwritten, with no error. Reads the source; needs no device.
+func TestSplitKVFoldShape_namesKernelsThatExist(t *testing.T) {
+	src, err := os.ReadFile("prefill_splitkv.cu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := map[int]bool{}
+	for g := 1; g <= 16; g++ {
+		for _, hd := range []int{32, 64, 80, 96, 128, 192, 256, 512, 1024} {
+			sh, ok := splitKVFoldShapeFor(g, hd)
+			if !ok {
+				continue
+			}
+			served[g] = true
+			if sh.scRows*g*hd*4 > splitKVFoldShared {
+				t.Errorf("%d query heads a KV head at head dim %d: a scores block stages %d bytes, over the %d it may ask for", g, hd, sh.scRows*g*hd*4, splitKVFoldShared)
+			}
+			for _, want := range []string{fmt.Sprintf("SK_SC(%d, %d); break;", g, sh.scRows), fmt.Sprintf("SK_VS(%d, %d); break;", g, sh.vsRows)} {
+				if !strings.Contains(string(src), want) {
+					t.Errorf("%d query heads a KV head at head dim %d takes %+v, and prefill_splitkv.cu has no %q", g, hd, sh, want)
+				}
+			}
+		}
+	}
+	for _, g := range []int{2, 4, 6, 8} {
+		if !served[g] {
+			t.Errorf("no head dim takes the folded kernels at %d query heads a KV head", g)
+		}
+	}
+}
+
+// TestSplitKVFold_sixHeadsEqualsAttnBatched: a whole prefill of a model with six query heads a KV head, at a head dim the fused
+// attention does not serve, takes the folded kernels by its own routing and leaves the logits and every K and V row attn_batched
+// leaves, bit for bit. 300 tokens run every pass exact; 1,000 run the fast weight kernels beside the same attention.
+func TestSplitKVFold_sixHeadsEqualsAttnBatched(t *testing.T) {
+	requireDeviceAndFixture(t, "../../testdata/llama-tiny")
+	dir := writeSixHeadLlama(t)
+	for _, kv := range []string{"f32", "f16"} {
+		g := kv0LoadCtx(t, dir, kv, 2048, kv0RandomTokens)
+		if !g.r.foldEveryDepth(&g.r.layers[0]) {
+			t.Fatalf("kv=%s: 12 query heads over 2 at head dim 32 do not take the folded kernels at every depth", kv)
+		}
+		for _, n := range []int{300, 1000} {
+			name := fmt.Sprintf("kv=%s n=%d", kv, n)
+			e := g.embs(g.tokens(n, n))
+			arm := func(boundOnly bool) ([]float32, kv0KV, int) {
+				g.r.psFold.boundOnly = boundOnly
+				defer func() { g.r.psFold.boundOnly = false }()
+				g.poison(n)
+				f0 := g.r.psFold.launches
+				lg := g.prefill(e, 0)
+				return lg, g.snapshot(n), g.r.psFold.launches - f0
+			}
+			want, wantKV, refFolds := arm(true)
+			got, gotKV, folds := arm(false)
+			kv3NoNaN(t, name, want, wantKV)
+			if refFolds != 0 || folds == 0 {
+				t.Fatalf("%s: folded launch groups: %d in the reference arm (want 0), %d by default (want some)", name, refFolds, folds)
+			}
+			ld, _ := kv0LogitsDiff(want, got)
+			kd, total := kv0CompareRows(wantKV, gotKV, 0, n)
+			t.Logf("%s: logits differing %d of %d, KV differing %d of %d (%d folded groups)", name, ld, len(want), kd, total, folds)
+			if ld != 0 || kd != 0 {
+				t.Errorf("%s: the folded kernels differ from attn_batched: %d logits, %d KV elements", name, ld, kd)
+			}
+		}
+	}
+}
+
+// writeSixHeadLlama writes a two-layer random llama checkpoint with 12 query heads over 2 KV heads at head dim 32.
+func writeSixHeadLlama(t *testing.T) string {
+	t.Helper()
+	const hidden, inter, vocab, nH, nKV, hd = 64, 128, 256, 12, 2, 32
+	dir := t.TempDir()
+	cfg := fmt.Sprintf(`{"architectures":["LlamaForCausalLM"],"model_type":"llama","hidden_act":"silu","hidden_size":%d,"intermediate_size":%d,
+"num_hidden_layers":2,"num_attention_heads":%d,"num_key_value_heads":%d,"head_dim":%d,"vocab_size":%d,"max_position_embeddings":4096,
+"rms_norm_eps":1e-05,"rope_theta":10000.0,"tie_word_embeddings":false,"bos_token_id":1,"eos_token_id":2}`, hidden, inter, nH, nKV, hd, vocab)
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rng := rand.New(rand.NewSource(6))
+	ts := map[string]loraCUDAStTensor{}
+	mat := func(name string, rows, cols int) {
+		d := make([]float32, rows*cols)
+		for i := range d {
+			d[i] = float32(rng.NormFloat64()) * 0.1
+		}
+		ts[name] = loraCUDAStTensor{[]int{rows, cols}, d}
+	}
+	norm := func(name string) {
+		d := make([]float32, hidden)
+		for i := range d {
+			d[i] = 1
+		}
+		ts[name] = loraCUDAStTensor{[]int{hidden}, d}
+	}
+	mat("model.embed_tokens.weight", vocab, hidden)
+	mat("lm_head.weight", vocab, hidden)
+	norm("model.norm.weight")
+	for l := range 2 {
+		p := fmt.Sprintf("model.layers.%d.", l)
+		norm(p + "input_layernorm.weight")
+		norm(p + "post_attention_layernorm.weight")
+		mat(p+"self_attn.q_proj.weight", nH*hd, hidden)
+		mat(p+"self_attn.k_proj.weight", nKV*hd, hidden)
+		mat(p+"self_attn.v_proj.weight", nKV*hd, hidden)
+		mat(p+"self_attn.o_proj.weight", hidden, nH*hd)
+		mat(p+"mlp.gate_proj.weight", inter, hidden)
+		mat(p+"mlp.up_proj.weight", inter, hidden)
+		mat(p+"mlp.down_proj.weight", hidden, inter)
+	}
+	writeLoraCUDASafetensors(t, filepath.Join(dir, "model.safetensors"), ts)
+	return dir
 }

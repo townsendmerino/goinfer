@@ -209,6 +209,8 @@ extern "C" __global__ void splitkv_scores_fold(
     case SK_KEY(2, 8): SK_SC(2, 8); break;
     case SK_KEY(4, 2): SK_SC(4, 2); break;
     case SK_KEY(4, 4): SK_SC(4, 4); break;
+    case SK_KEY(6, 2): SK_SC(6, 2); break;
+    case SK_KEY(6, 4): SK_SC(6, 4); break;
     case SK_KEY(8, 1): SK_SC(8, 1); break;
     case SK_KEY(8, 2): SK_SC(8, 2); break;
     case SK_KEY(8, 4): SK_SC(8, 4); break;
@@ -307,6 +309,7 @@ extern "C" __global__ void splitkv_vsum_fold(
     switch (SK_KEY(nH / nKV, rt)) {
     case SK_KEY(2, 4): SK_VS(2, 4); break;
     case SK_KEY(4, 2): SK_VS(4, 2); break;
+    case SK_KEY(6, 1): SK_VS(6, 1); break;
     case SK_KEY(8, 1): SK_VS(8, 1); break;
     }
 #undef SK_VS
