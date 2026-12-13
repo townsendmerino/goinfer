@@ -428,30 +428,57 @@ jobs:
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
-      # MM1's census (the golden, then the in-process determinism check, which reuses its first build) on its own step: minutes under -race, and the tail skips both. They keep
-      # -race because the census starts its own goroutines (parallelEach). PW2a, docs/completed/task-subsystems-2026-10.md §12.2.
+      # MM1's census golden on its own step: one census build, about ten minutes under -race, and the tail skips it. It keeps -race
+      # because the census starts its own goroutines (parallelEach). PW2a, docs/completed/task-subsystems-2026-10.md §12.2.
       - name: census exists (zero-match guard)
         run: |
-          pattern='^TestDecisionCensus$|^TestDecisionCensus_twoRunsAgree$'
+          pattern='^TestDecisionCensus$'
           if ! listed=$(go test -list "$pattern" -tags goinfer_testhooks ./decoder/ 2>&1); then
             echo "::error::go test -list failed on ./decoder/: a build failure, not a missing test"
             echo "$listed"
             exit 1
           fi
           matched=$(echo "$listed" | grep -E '^[A-Za-z_][A-Za-z0-9_]*$' || true)
-          if [ "$(echo "$matched" | grep -c .)" != 2 ]; then
-            echo "::error::pattern '$pattern' must match exactly 2 tests in ./decoder/ (renamed or deleted?); matched: $matched"
+          if [ "$(echo "$matched" | grep -c .)" != 1 ]; then
+            echo "::error::pattern '$pattern' must match exactly 1 test in ./decoder/ (renamed or deleted?); matched: $matched"
             exit 1
           fi
       - name: test (decoder census)
         id: census
-        run: go test -race -timeout 25m -tags goinfer_testhooks -json -run '^TestDecisionCensus$|^TestDecisionCensus_twoRunsAgree$' ./decoder/ > test-census.json
+        run: go test -race -timeout 25m -tags goinfer_testhooks -json -run '^TestDecisionCensus$' ./decoder/ > test-census.json
       - name: test summary (decoder census)
         if: always() && steps.census.outcome != 'skipped'
         run: |
           go run ./cmd/repotool ci-test-summary test-census.json --top 40 || {
             echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
             grep -E '"Action":"(build-output|build-fail|fail)"' test-census.json | head -300
+            exit 1
+          }
+      # The in-process determinism check builds the census twice in one process, so under -race it alone took most of a 25-minute
+      # step. It runs without -race: the step above covers the census's goroutines under the detector with the same code, and
+      # race-weekly.yml runs this test under -race.
+      - name: census twoRunsAgree exists (zero-match guard)
+        run: |
+          pattern='^TestDecisionCensus_twoRunsAgree$'
+          if ! listed=$(go test -list "$pattern" -tags goinfer_testhooks ./decoder/ 2>&1); then
+            echo "::error::go test -list failed on ./decoder/: a build failure, not a missing test"
+            echo "$listed"
+            exit 1
+          fi
+          matched=$(echo "$listed" | grep -E '^[A-Za-z_][A-Za-z0-9_]*$' || true)
+          if [ "$(echo "$matched" | grep -c .)" != 1 ]; then
+            echo "::error::pattern '$pattern' must match exactly 1 test in ./decoder/ (renamed or deleted?); matched: $matched"
+            exit 1
+          fi
+      - name: test (decoder census, two runs in one process, no -race)
+        id: census2
+        run: go test -timeout 25m -tags goinfer_testhooks -json -run '^TestDecisionCensus_twoRunsAgree$' ./decoder/ > test-census2.json
+      - name: test summary (decoder census, two runs in one process)
+        if: always() && steps.census2.outcome != 'skipped'
+        run: |
+          go run ./cmd/repotool ci-test-summary test-census2.json --top 40 || {
+            echo "::error::repotool ci-test-summary failed; raw build/fail events follow"
+            grep -E '"Action":"(build-output|build-fail|fail)"' test-census2.json | head -300
             exit 1
           }
 
@@ -619,8 +646,9 @@ jobs:
             grep -E '"Action":"(build-output|build-fail|fail)"' test.json | head -300
             exit 1
           }
-      # One of MM1's two census tests, on its own step: each takes minutes under -race, and the tail skips both. They keep
-      # -race because the census starts its own goroutines (parallelEach). PW2a, docs/completed/task-subsystems-2026-10.md §12.2.
+      # MM1's second-process determinism check, on its own step, and the tail skips it. It builds the census twice (here and in a
+      # child), so it runs without -race, as test-decoder-a's twoRunsAgree does: test-decoder-a's golden step covers the census's
+      # goroutines under the detector, and race-weekly.yml runs this test under -race. PW2a, docs/completed/task-subsystems-2026-10.md §12.2.
       - name: census exists (zero-match guard)
         run: |
           pattern='^TestDecisionCensus_secondProcess$'
@@ -636,7 +664,7 @@ jobs:
           fi
       - name: test (decoder census)
         id: census
-        run: go test -race -timeout 25m -tags goinfer_testhooks -json -run '^TestDecisionCensus_secondProcess$' ./decoder/ > test-census.json
+        run: go test -timeout 25m -tags goinfer_testhooks -json -run '^TestDecisionCensus_secondProcess$' ./decoder/ > test-census.json
       - name: test summary (decoder census)
         if: always() && steps.census.outcome != 'skipped'
         run: |

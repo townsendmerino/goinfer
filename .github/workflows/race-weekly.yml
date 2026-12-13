@@ -24,9 +24,10 @@ permissions:
   contents: read
 
 jobs:
-  # One process cannot hold ./decoder under -race inside a test timeout on a darwin runner, so ./decoder runs as ci.yml's
-  # per-push -race job runs it: the two decision-census steps, shard b and the -skip tail, each its own leg and process,
-  # with the rest of the module in a fifth leg beside them. The tail's -skip is ci.yml's test-decoder-tail pattern, checked
+  # One process cannot hold ./decoder under -race inside a test timeout on a darwin runner, so ./decoder runs in legs, each its
+  # own process: the decision census (the golden with the in-process determinism check, then the second-process check; ci.yml
+  # runs both determinism checks without -race, so this is where they run under it), shard b and the -skip tail, with the rest
+  # of the module in a fifth leg beside them. The tail's -skip is ci.yml's test-decoder-tail pattern, checked
   # equal below, so a test is caught by exactly one decoder leg; each -run leg keeps its zero-match guard.
   race-darwin:
     name: darwin/arm64 -race (${{ matrix.leg }})
