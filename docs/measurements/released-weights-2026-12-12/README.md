@@ -5,7 +5,9 @@ The check goinfer #1665 introduced and #1725 last used: goinfer's CPU forward pa
 Not a speed measurement and not a comparison of two goinfer backends.
 
 **Result.** Olmicro and LFM3 match and their parity records move to `validated` / `full-forward-oracle`. Aion 1.0
-Instruct was not run: neither side fits the machine used at f32. It stays `experimental` / `tiny-golden`.
+Instruct was not run on the first machine: neither side fit it at f32. **Added 2026-12-13:** it was run on a second
+machine with the same method and matches; its record moves to `validated` / `full-forward-oracle` as well (section
+"Aion 1.0 Instruct, 2026-12-13" below).
 
 | family | checkpoint (repository commit) | transformers | prompt | worst cosine | mean cosine | next token |
 |---|---|---|---|---|---|---|
@@ -13,7 +15,8 @@ Instruct was not run: neither side fits the machine used at f32. It stays `exper
 | `olmicro` | same | 5.15.0 and 5.16.1 | 412 tokens | 1.000000 (1−cos 3.8e-12) | 1.000000 | 412 of 412 |
 | `lfm3` | `LiquidAI/LFM3-1.7B` (`f382538c`) | 5.16.1, see below | 11 tokens | 1.000000 (1−cos 1.1e-11) | 1.000000 | 11 of 11 |
 | `lfm3` | same | 5.16.1, see below | 423 tokens | 1.000000 (1−cos 2.7e-11) | 1.000000 | 423 of 423 |
-| `aion_instruct` | `microsoft/Aion-1.0-Instruct-2.3B` (`c29e95f3`) | not run | | | | |
+| `aion_instruct` | `microsoft/Aion-1.0-Instruct-2.3B` (`c29e95f3`) | 5.16.1, a second machine (2026-12-13) | 11 tokens | 1.000000 (1−cos 6.7e-13) | 1.000000 | 11 of 11 |
+| `aion_instruct` | same | 5.16.1, a second machine (2026-12-13) | 409 tokens | 1.000000 (1−cos 1.6e-12) | 1.000000 | 409 of 409 |
 
 Largest absolute logit difference: 1.5e-05 and 2.6e-05 (Olmicro), 5.4e-05 and 7.3e-05 (LFM3). Per layer against
 `output_hidden_states`, every residual agrees to a relative difference under 2.2e-06 (the last entry of
@@ -53,7 +56,7 @@ asserts the model's config carries the released list. This is a deviation from "
 it is the reason this section exists. The tiny golden was not affected: a config built directly, not loaded as custom
 code, is not rewritten.
 
-## Aion 1.0 Instruct: not run on this machine
+## Aion 1.0 Instruct: not run on the first machine
 
 - goinfer: `goinfer-chat fit -quant f32 -ctx 512 -backend cpu` says `NOT PLANNED @ f32`: 8.53 GiB resident + 0.36 GiB KV
   = 8.88 GiB against a budget of 7.39 GiB (70% of the 10.56 GiB available).
@@ -62,6 +65,36 @@ code, is not rewritten.
   bf16 reference would be a different check from the one above.
 
 It needs a machine with about 12 GiB available for one process. The checkpoint's sha256 is above.
+
+## Aion 1.0 Instruct, 2026-12-13: run on a second machine, matches
+
+The method above, unchanged: the same `hf_oracle.py`, the same dump test (copied into `decoder/` for the run and removed
+after), the same two prompt files, f32 on both sides, compared in float64.
+
+- **Machine:** an AMD Ryzen 9 5900XT, 64 GB of DDR4 running at 2,133 MT/s (the firmware memory profile off), CPU only
+  for this check (linux/amd64, Fedora kernel 7.3.4), go 1.27.2, goinfer at `50e68f1d8`.
+- **Reference:** Python 3.14.10, torch 2.14.0+cpu, transformers 5.16.1. The repository's model code ran as published:
+  `hf_oracle.py` printed no `RESTORING` line (Aion's released `layer_types` are not rewritten). Every floating-point buffer
+  was finite (the full- and sliding-attention RoPE tables, absmin 2.3e-06 and 3.7e-05, absmax 1).
+- **Checkpoint:** downloaded at `c29e95f3`, read from local NVMe; the weight file's sha256 equals the repository's
+  (`6c779881…984e`, as above).
+- **Fit:** `goinfer-chat fit -quant f32 -ctx 512 -backend cpu` planned `RESIDENT @ f32`, 8.53 GiB dense + 0.36 GiB KV
+  against 57.73 GiB free.
+- **Tokens:** the short prompt is 11 tokens and the long one 409 under Aion's tokenizer (it adds no BOS). The long prompt
+  is shorter than Aion's 2,048-token sliding window, so this check does not exercise the window.
+
+| prompt | worst cosine | mean cosine | next token | max \|Δlogit\| | worst residual, layers 0–26 (max relative difference) |
+|---|---|---|---|---|---|
+| 11 tokens | 1.000000 (1−cos 6.7e-13, position 0) | 1.000000 | 11 of 11 | 2.1e-05 | 2.0e-07 |
+| 409 tokens | 1.000000 (1−cos 1.6e-12, position 351) | 1.000000 | 409 of 409 | 3.9e-05 | 6.2e-07 |
+
+Layer 27's entry of `hidden_states` is taken after the final norm, as for the other two families, and is not counted.
+`testdata/parity/aion_instruct.json` moves from `experimental` / `tiny-golden` to `validated` / `full-forward-oracle`, and
+the capability matrix is regenerated. No code changed, so no `deps_hash` moved.
+
+**Memory, as observed for LFM3 below:** the fit plan priced goinfer's f32 load at 8.89 GiB, and the dump process peaked
+at 13.4 GB resident (`/usr/bin/time` maximum resident set size, no swaps). The checkpoint is bf16 on disk, 4.58 GB, and
+the plan plus the mapped file is about that figure. transformers' process peaked at 13.8 GB. Not investigated further.
 
 ## What the fit plan did not show
 
