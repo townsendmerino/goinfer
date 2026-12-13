@@ -141,6 +141,11 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$J
     EBIN=cuda-test-pt2x; ESHA=3e1bd02ba3782c3bf7abfc9a57db8f3b7eeb113befdd07273dafa659eca35cb9; EVER="-decomp.dmaverify -decomp.stressmore 480"
     E_BLOCKS=${PT2_E_BLOCKS:-12}; E_CELLS=${PT2_E_CELLS:-60}; E_BUDGET_S=${PT2_E_BUDGET_S:-7200}
   fi
+  if [ "$JOB" = J ]; then
+    # Job J pins the slot count: with less of the card in use than on 2026-12-11/12 the loader takes 58 slots and
+    # 512-row passes. -decomp.slots 56 gives the registered regime; the banner check below holds it to that.
+    EVER="-decomp.slots 56"
+  fi
   check_sha "$S/bin/$EBIN" "$ESHA"
   u=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)
   [ "$u" -le 400 ] || { say "STOP before any cell: $u MiB of the card is in use; not started"; exit 75; }
@@ -155,7 +160,7 @@ if [ "$JOB" = E ] || [ "$JOB" = G ] || [ "$JOB" = H ] || [ "$JOB" = I ] || [ "$J
     dec GOINFER_DECOMP_K=2048 GOINFER_STRESS_KEEP=$OUT/keep "$S/bin/$EBIN" -test.run '^TestPrefillDecomp$' -test.v \
       -test.timeout 120m -decomp.ctx 32768 -decomp.off dma -decomp.stress "$E_CELLS" -decomp.runhash $EVER > "$L" 2>&1
     rc=$?; kill $W 2>/dev/null; echo "rc=$rc" >> "$L"
-    grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
+    grep -a -q ' off="dma" ' "$L" && grep -a -q 'passRows=1024 ' "$L" && { [ "$JOB" != J ] || grep -a -q 'cacheSlots=56 ' "$L"; } || { say "STOP: block $k's banner does not show off=\"dma\" and 1,024-row passes ($(banner "$L" | tail -1)); nothing is counted"; ebroken=$((ebroken+1)); break; }
     fast=$(grep -a '^\[stress\] N=' "$L" | awk '{ for (i=1;i<=NF;i++) if ($i=="s;") { if ($(i-1)+0 < 5.5) c++ ; break } } END { print c+0 }')
     [ "$fast" -eq 0 ] || { say "STOP: block $k has $fast cells under 5.5 s, so the overlap was not off; nothing is counted"; ebroken=$((ebroken+1)); break; }
     done_n=$(grep -a -c '^\[stress\] N=' "$L"); d=$(grep -a -c '^\[stress\] cell [0-9]* DIFFERS' "$L")

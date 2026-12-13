@@ -633,3 +633,16 @@ on the box, so the test is amended before its first cell.
 - **A clean memory check does not stand in for this loop.** The fault showed about once in 5 TiB of copies made by the
   card from page-locked memory, and 2,000 back-to-back re-reads of the same bytes straight after an event were clean;
   a tester that passes says little about that access pattern.
+
+## Second amendment, 2026-12-12 18:22 PST, before any counted cell: the slot count is pinned
+
+The loop was started at 18:18 PST with 353 MiB of the card in use (the desktop's on-screen keyboard, 84 MiB on this
+boot, had been quit at the maintainer's word; on 2026-12-11 and 12 the card read 382 MiB). With that much more free,
+the loader took 58 slots and planned 512-row passes, which is not the registered regime. The run was stopped by hand
+before its first graded cell; nothing is counted from it.
+
+`run-soak.sh J` now passes the test's own `-decomp.slots 56`, and its banner check requires 1,024-row passes and 56
+slots. A three-cell check with that flag (`control-2026-12-12/regime-check-slots56.log`) planned
+`passRows=1024 cacheSlots=56`, gave the reference logits `19a448a385cf36a5`, and ran 6.15 s a cell. Nothing else in
+the amended test changes. The pin makes the slot count a request and not a cap found at load; the cells then run the
+same passes over the same 56 slots as every control above.
