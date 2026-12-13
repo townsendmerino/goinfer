@@ -142,6 +142,13 @@ func Verify(out string, m *Model, ws []*Writeup, drafts bool) error {
 			} else if !strings.Contains(page, "Label scoring, unmeasured.") {
 				bad = append(bad, fmt.Sprintf("checkpoint %q: no decisions row", c.ID))
 			}
+			for key, rows := range c.TTFT {
+				for _, t := range rows {
+					if !strings.Contains(page, ">"+msText(t.Value)+"<") || !strings.Contains(page, ">"+msText(t.Peer)+"<") {
+						bad = append(bad, fmt.Sprintf("checkpoint %q: its %s time to first token at %d tokens is not on its page", c.ID, key, t.Prompt))
+					}
+				}
+			}
 			for key, s := range c.Speed {
 				if s.Tok != nil && (!strings.Contains(page, num(s.Tok)) || !strings.Contains(page, s.Date)) {
 					bad = append(bad, fmt.Sprintf("checkpoint %q: its %s speed %s (%s) is not on its page", c.ID, key, num(s.Tok), s.Date))
