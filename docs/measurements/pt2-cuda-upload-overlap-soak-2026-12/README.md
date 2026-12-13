@@ -753,3 +753,33 @@ this box at 3,600 MT/s that hinges on bit identity is open to the same fault.
   boot; the step back up (2,933, then 3,200) is what would show where it breaks. **A wrong prefill in either
   repeat:** 2,133 MT/s is not enough; the sticks or the board are next (two sticks at a time), and the first clean run
   was luck at about the 1-in-18 level it was quoted at.
+
+## Two repeats at 2,133 MT/s, result, 2026-12-13: both clean
+
+Run back to back under one exclusive hold of the timing lock, on the boot of 2026-12-12 19:39:58 PST, the profile
+off (udev: 2133 configured on all four sticks), the fabric clock on Auto. Every process printed
+`passRows=1024 cacheSlots=56 off="dma"` and gave the reference logits `19a448a385cf36a5`; 353 MiB of the card in use at
+each start. Log `control-2026-12-12/control-repeat2.log`.
+
+| run (PST) | processes | graded cells | differing cells | wrong reference prefills | cell time |
+|---|---|---|---|---|---|
+| first, 19:47 to 21:31 | 8 | 960 | 0 | 0 of 16 | 6.17 to 6.23 s |
+| repeat 1, 21:35 to 23:19 | 8 | 960 | 0 | 0 of 16 | 6.17 to 6.22 s |
+| repeat 2, 23:19 to 01:03 | 8 | 960 | 0 | 0 of 16 | 6.17 to 6.22 s |
+| **at 2,133 MT/s** | **24** | **2,880** | **0** | **0 of 48** | |
+
+**Reading: all three clean.** 2,928 waited prefills with none wrong, where the 3,600 MT/s rate (9 in 3,036, about 1 in
+337) gives a clean count this long about 0.02% of the time (1 in 6,000); under the per-process reading (an event in
+about one process in five), 24 clean processes about 0.5% of the time. On this boot, the wrong prefills stopped when
+the memory speed came down from 3,600 to 2,133 MT/s. That is strong evidence that the memory speed is the cause.
+
+What it does not show:
+
+- **Whether another boot holds.** All three runs share the boot of 19:39:58, so they do not rule out that the clean
+  count owes something to how that boot's free memory was laid out. A run on another boot is still the open check.
+- **Which setting.** The profile change took the memory speed and the fabric clock together (1,800 MHz set by hand to
+  Auto); the run at 3,600 MT/s with the fabric clock at 1,800 MHz set by hand gave a wrong prefill, so the fabric clock
+  alone at 3,600 did not fix it.
+- **Where it breaks.** Nothing between 2,133 and 3,600 MT/s was run; 2,933 and 3,200 are the steps that would show it.
+- **Which part.** Memory speed is a property of the sticks, the CPU's memory controller and the board together; this
+  does not separate them.
