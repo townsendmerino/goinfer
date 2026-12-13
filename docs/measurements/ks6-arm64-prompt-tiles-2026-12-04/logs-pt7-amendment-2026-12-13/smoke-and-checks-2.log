@@ -1,0 +1,28 @@
+PT7 window2 start 2026-12-13 09:33:34 PST / 17:33:34 UTC smoke=1 log=~/goinfer-logs/pt7-phi3-decode-window2/smoke-2026-12-13-093334
+ks6-decoder-A.test: OK
+ks6-decoder-B.test: OK
+a932c0499-decoder-T.test: OK
+hostmem: OK
+PT7 refused: not on AC power
+smoke exit 75
+checks start 2026-12-13 09:33:34 PST hostmem 5aa9a524debe
+SELFTEST PASS 11 of 11
+SAMPLE pid=83758 samples=8 life_s=8.0 read_fails=0 max_compressed=0 max_compressed_peak=0
+CHECK planted green (64 MiB stand-in): valid (want valid) max_compressed=0 max_compressed_peak=0 samples=8 life_s=8.0 d_swapouts=0
+SAMPLE pid=54980 samples=5 life_s=5.0 read_fails=0 max_compressed=263651328 max_compressed_peak=540344320
+CHECK planted red (a), a long-lived process with compressed memory: void-compressed (want void-compressed) [expected] max_compressed=263651328 samples=5
+CHECK planted red (b), host swap-outs +1: void-swapout (want void-swapout) [expected]
+SAMPLE pid=85177 samples=7 life_s=7.0 read_fails=0 max_compressed=2048671744 max_compressed_peak=2590654464
+decoder: context capped at 3538 (model allows 4096) so that KV fits: weights 2.64 GiB + KV 2.60 GiB of budget 7.50 GiB — pass -ctx to choose
+DECODE SPLIT: attention 22.96 ms | MLP 42.06 ms | LM head 1.21 ms | residual 0.39 ms /token
+DECODE SPLIT MLP: gate+up matmuls 28.72 ms | activation 0.68 ms | down cpuengine.Matmul 12.62 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 12.59 ms | rope+KV+scores/softmax/AV core 3.03 ms | o cpuengine.Matmul 7.33 ms /token
+DECODE SPLIT: attention 30.10 ms | MLP 42.31 ms | LM head 1.18 ms | residual 0.53 ms /token
+DECODE SPLIT MLP: gate+up matmuls 28.65 ms | activation 0.69 ms | down cpuengine.Matmul 12.92 ms /token
+DECODE SPLIT ATTN: q/k/v matmuls 12.75 ms | rope+KV+scores/softmax/AV core 10.06 ms | o cpuengine.Matmul 7.29 ms /token
+KS0     6.2s phi3-mini depth=128 rep=0 SPLIT fwd 74.12 | qkv 12.75 core 10.06 o 7.29 | gate+up 28.65 act 0.69 down 12.92 | head 1.18 ms/tok
+--- PASS: TestKS0_attribution (6.23s)
+          2982349488  peak memory footprint
+CHECK sampler on arm B's 128-token plan process: void-capped (want valid) passed=1 capped=1 fwd=74.12 samples=7 life_s=7.0 max_compressed=2048671744 max_compressed_peak=2590654464 d_swapouts=0
+CHECKS MISMATCH 1 2026-12-13 09:33:56 PST
+exit status 1

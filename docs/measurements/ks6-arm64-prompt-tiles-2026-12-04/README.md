@@ -134,3 +134,50 @@ maintainer decision, and it has not been made.
 in its first and last lines, and nothing else is changed), `logs-pt7-2026-12-12/counters.tsv` (every cell's counters and readings) and
 `logs-pt7-2026-12-12/grade.txt` (the grader's output). The per-cell and plan raw outputs are not committed; the lines the script reads from
 them are in `window.log`.
+
+## Amendment, 2026-12-13: the void rule of the PT7 window
+
+Written 2026-12-13, before any further cell. **Decided by the maintainer on 2026-12-13:** the void clause below replaces the page-out clause
+for one more window, and no third; the reason is that the old clause voided all 32 cells of two runs on a host-wide counter that cannot say
+whose pages moved and that moves when a load of this size merely runs, while on macOS this process's memory can leave RAM only through the
+compressor, which its own `compressed` figure reads. No code, default, guard or start term changes. The shape follows the timed-run skill
+(`.claude/skills/timed-run/SKILL.md` § "Testing tiers: the smallest test that answers": never-swap gates read the test process, system-wide
+swap is context) and `docs/measurements/cold-user-protocol.md` § "Protocol amendments, after the run of 2026-12-12" (first item).
+
+**The clause.** A cell is void if (a) the test process's own `compressed` or `compressed_peak` (`task_info` `TASK_VM_INFO`, the pinned
+`hostmem -pid`), read once a second from its start to its exit, is above 0 in any sample (`void-compressed`), or (b) the host's Swapouts
+counter (`vm_stat`) is higher after the cell than before (`void-swapout`). A failed read while the process is alive, or fewer samples than
+its seconds of life minus 2, is `void-unread`. The host's page-outs, swap-ins, compressions, decompressions and swap used are recorded for
+every cell as context and void nothing. The capped-context and no-result terms stand. The whole process is read, not the 24 timed tokens,
+because the pinned binaries print nothing when decode starts; its life contains the decode, so the clause is stricter than the question.
+Not seen: compression in the last second before exit, after the last sample (`compressed_peak` covers the gaps between samples; the host
+Compressions delta beside it bounds the rest).
+
+**The 32 cells already run stay void;** none is regraded and no B / A is computed. Term (b) can be read for all 32 (swap-outs +0 in each).
+Term (a) was read for none; the host Compressions delta stands in only where it is +0 (30 cells), and for the two where it rose (cell 1 of
+2026-12-12, cell 18 of 2026-12-11) the clause cannot be evaluated.
+
+**Harness.** `run-pt7-window2.sh` (`run-pt7-window.sh` stays as run): `cell()` starts the binary under `/usr/bin/time` in the background and
+`pt7-cell.py sample` reads the child's `hostmem -pid` once a second into `cell-<n>-<arm>.task.tsv`; the verdict is `pt7-cell.py`'s `verdict()`,
+a function of the cell's numbers, whose every branch is checked by `pt7-cell.py selftest` (run by the script before any cell); `counters.tsv`
+and the RESULT line add the samples, seconds watched, failed reads and the two largest process figures. `grade-pt7.py --window2` adds the two
+process figures to each cell line; its rule still reads only `verdict == "valid"`.
+
+**Planted checks** (`check-pt7-window2.sh`, outputs in `logs-pt7-amendment-2026-12-13/`): green, a fresh 64 MiB stand-in process reads
+compressed 0 in 8 of 8 samples and grades `valid`; red (a), a long-lived process of the same user whose own `compressed` was above 0 grades
+`void-compressed`; red (b), the same numbers with host swap-outs +1 grade `void-swapout`. **What they do not prove:** that compression
+inside a real cell is caught in time; no cell was put under memory pressure. One reading on a real test process exists: by day, desktop
+applications open, arm B's own 128-token plan process read `compressed` up to 2,048,671,744 bytes within 3 s of its load (7 samples,
+`checks-2-plan-B.task.tsv`; a capped context, so not a cell). That run's `want valid` line was the check script's wrong expectation for a day
+reading; the line is now printed as `OBSERVED`. The day smoke B cell did not run: the script refused on battery power before any cell
+(`smoke-window.log`), so the night's first cell is the harness's first full cell.
+
+**Start gate, unchanged** at 10,150 MiB reclaimable. The fit line names the applications whose processes it counts, and at each held start
+the script records the five largest processes by memory, then every 5 minutes (recording only). **Stopping rule, one term added:** the window
+ends when one start has been held on the memory term for 20 minutes without a break, timed from the first check that found reclaimable under
+10,150 MiB, and reset by any check at or above it (`ready()`; a check the busy gate refuses reads no memory and resets nothing). Before the
+first cell the 20-minute first-cell wait governs as before (exit 75, the queue retries).
+
+**Outcomes, as registered 2026-12-12, with one added:** no valid cell again: **the window was not valid, nothing is concluded, and the
+decode-after-long-prompt gap is closed as not measurable on this machine by day or night**; "Not explained" stays as written and says so.
+The question, arms, blocks, metric and the stopping rule otherwise are unchanged.

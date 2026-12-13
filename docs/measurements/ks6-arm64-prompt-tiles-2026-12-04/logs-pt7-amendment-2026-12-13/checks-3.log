@@ -1,0 +1,13 @@
+checks start 2026-12-13 09:34:16 PST hostmem 5aa9a524debe
+SELFTEST PASS 11 of 11
+SAMPLE pid=85418 samples=8 life_s=8.0 read_fails=0 max_compressed=0 max_compressed_peak=0
+CHECK planted green (64 MiB stand-in): valid (want valid) max_compressed=0 max_compressed_peak=0 samples=8 life_s=8.0 d_swapouts=0
+SAMPLE pid=54980 samples=5 life_s=5.0 read_fails=0 max_compressed=892682240 max_compressed_peak=1052770304
+CHECK planted red (a), a long-lived process with compressed memory: void-compressed (want void-compressed) [expected] max_compressed=892682240 samples=5
+CHECK planted red (b), host swap-outs +1: void-swapout (want void-swapout) [expected]
+SAMPLE pid=86822 samples=0 life_s=0.0 read_fails=0 max_compressed=- max_compressed_peak=-
+    ks0_attribution_test.go:94: phi3-mini: load: decoder: Phi-3-mini-4k-instruct-q4.gguf needs ~2.64 GiB resident at quant q4k + 3.02 GiB KV + 2.23 GiB reading the checkpoint (the .gguf pages the build holds mapped at once) + 0.03 GiB heap beside it = 7.91 GiB; this machine currently has 8.95 GiB of
+--- FAIL: TestKS0_attribution (0.05s)
+            16482856  peak memory footprint
+OBSERVED sampler on arm B's 128-token plan process: void-nooutput (a reading, not a planted check: by day it depends on the host's memory) passed=0 capped=0 fwd=- samples=0 life_s=0.0 max_compressed=- max_compressed_peak=- d_swapouts=0
+CHECKS PASS 2026-12-13 09:34:32 PST

@@ -1,0 +1,8 @@
+checks start 2026-12-13 09:31:21 PST hostmem 5aa9a524debe
+SELFTEST PASS 11 of 11
+SAMPLE pid=81473 samples=8 life_s=8.0 read_fails=0 max_compressed=0 max_compressed_peak=0
+CHECK planted green (64 MiB stand-in): valid (want valid) max_compressed=0 max_compressed_peak=0 samples=8 life_s=8.0 d_swapouts=0
+SAMPLE pid=54980 samples=5 life_s=5.0 read_fails=0 max_compressed=268075008 max_compressed_peak=540344320
+CHECK planted red (a), a long-lived process with compressed memory: void-compressed (want void-compressed) [expected] max_compressed=268075008 samples=5
+CHECK planted red (b), host swap-outs +1: void-swapout (want void-swapout) [expected]
+CHECKS PASS 2026-12-13 09:31:37 PST

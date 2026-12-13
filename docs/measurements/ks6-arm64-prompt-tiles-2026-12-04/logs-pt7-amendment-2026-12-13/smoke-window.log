@@ -1,0 +1,6 @@
+PT7 window2 start 2026-12-13 09:33:34 PST / 17:33:34 UTC smoke=1 log=~/goinfer-logs/pt7-phi3-decode-window2/smoke-2026-12-13-093334
+ks6-decoder-A.test: OK
+ks6-decoder-B.test: OK
+a932c0499-decoder-T.test: OK
+hostmem: OK
+PT7 refused: not on AC power
