@@ -1,0 +1,295 @@
+== start Sun Dec 13 10:59:20 AM PST 2026 load 2.46 1.08 0.43 MemAvailable:   11336224 kB
+=== RUN   TestCPUKVF16Gemma3Diag
+[pt3b] f32 arm: meanKL=0.05487 quant=0 pos=3963
+[pt3b] f16 arm: meanKL=0.31638 quant=2 pos=3963
+[pt3b] per position: i ref_tok f32KL f16KL dKL KL(f32||f16) top1_f32 top1_f16
+[pt3b] pos  0 tok=   769 0.01407 0.02446 +0.01040 0.01330    769    769
+[pt3b] pos  1 tok=   108 0.13544 0.11471 -0.02073 0.04842    107    107
+[pt3b] pos  2 tok=  1018 0.38498 0.40322 +0.01824 0.11542   1018   7243
+[pt3b] pos  3 tok=  5988 0.12432 0.21144 +0.08712 0.14378   5988   5988
+[pt3b] pos  4 tok=236786 0.03944 0.03097 -0.00846 0.00093 236786 236786
+[pt3b] pos  5 tok=  1904 0.01032 0.00970 -0.00062 0.00018   1904   1904
+[pt3b] pos  6 tok=236772 0.00075 0.00076 +0.00001 0.00000 236772 236772
+[pt3b] pos  7 tok=  1909 0.00000 0.00002 +0.00002 0.00003   1909   1909
+[pt3b] pos  8 tok=236787 0.42182 0.58742 +0.16560 0.02316  53121  53121
+[pt3b] pos  9 tok= 26010 0.36028 0.36081 +0.00053 0.07153    562    562
+[pt3b] pos 10 tok=   562 0.00209 0.00226 +0.00017 0.00112    562    562
+[pt3b] pos 11 tok=236771 0.02874 0.01975 -0.00899 0.00049 236771 236771
+[pt3b] pos 12 tok=124675 0.69846 0.86609 +0.16763 0.11490  10778  10778
+[pt3b] pos 13 tok=236764 0.06943 0.17962 +0.11019 0.04444 236764 236764
+[pt3b] pos 14 tok=   784 0.31683 0.21935 -0.09748 0.05432    784    784
+[pt3b] pos 15 tok=  2390 0.27034 0.35406 +0.08372 0.01787   2390   2390
+[pt3b] pos 16 tok=  4852 0.03302 0.02349 -0.00953 0.00877   4852   4852
+[pt3b] pos 17 tok= 19398 0.01244 0.02004 +0.00759 0.00513  19398  19398
+[pt3b] pos 18 tok=236764 0.00767 0.02653 +0.01886 0.01208 236764 236764
+[pt3b] pos 19 tok=236743 0.01432 0.01452 +0.00021 0.00129 236743 236743
+[pt3b] pos 20 tok=236778 0.00028 0.00036 +0.00008 0.00007 236778 236778
+[pt3b] pos 21 tok=236771 0.00001 0.00001 +0.00000 0.00002 236771 236771
+[pt3b] pos 22 tok=236778 0.00001 0.00001 +0.00000 0.00000 236778 236778
+[pt3b] pos 23 tok=236825 0.00003 0.00001 -0.00002 0.00001 236825 236825
+[pt3b] pos 24 tok=236772 0.00004 0.00002 -0.00002 0.00001 236772 236772
+[pt3b] pos 25 tok=236771 0.00000 0.00000 +0.00000 0.00000 236771 236771
+[pt3b] pos 26 tok=236828 0.00001 0.00004 +0.00003 0.00001 236828 236828
+[pt3b] pos 27 tok=236772 0.00001 0.00001 -0.00000 0.00000 236772 236772
+[pt3b] pos 28 tok=236778 0.00001 0.00001 +0.00000 0.00000 236778 236778
+[pt3b] pos 29 tok=236800 0.00004 0.00018 +0.00014 0.00021 236800 236800
+[pt3b] pos 30 tok=  2192 0.01546 0.01360 -0.00186 0.00891   2192   2192
+[pt3b] pos 31 tok= 16861 0.00378 0.00351 -0.00027 0.00142  16861  16861
+[pt3b] pos 32 tok= 99382 0.09828 0.32348 +0.22519 0.07231  99382 236761
+[pt3b] pos 33 tok=   107 0.05431 0.04113 -0.01318 0.02911    107    107
+[pt3b] pos 34 tok=   106 0.06018 0.02943 -0.03075 0.11509    106    106
+[pt3b] pos 35 tok=   106 0.31912 16.07302 +15.75391 12.94598    106    108
+[pt3b] pos 36 tok=   106 0.00002 0.28382 +0.28380 0.28381    106    106
+[pt3b] pos 37 tok=   106 0.00016 0.00004 -0.00011 0.00000    106    106
+[pt3b] pos 38 tok=   106 0.00081 0.00063 -0.00017 0.00000    106    106
+[pt3b] pos 39 tok=   106 0.00042 0.00079 +0.00037 0.00001    106    106
+[pt3b] pos 40 tok=   106 0.00002 0.00037 +0.00035 0.00019    106    106
+[pt3b] pos 41 tok=   106 0.00081 0.00001 -0.00080 0.00115    106    106
+[pt3b] pos 42 tok=   106 0.00126 0.00077 -0.00049 0.00010    106    106
+[pt3b] pos 43 tok=   106 0.00053 0.00053 +0.00001 0.00000    106    106
+[pt3b] pos 44 tok=   106 0.00157 0.00042 -0.00115 0.00070    106    106
+[pt3b] pos 45 tok=   106 0.00122 0.00070 -0.00051 0.00012    106    106
+[pt3b] pos 46 tok=   106 0.00183 0.00086 -0.00097 0.00033    106    106
+[pt3b] pos 47 tok=   106 0.00172 0.00056 -0.00115 0.00058    106    106
+[pt3b] pos 48 tok=   106 0.00031 0.00080 +0.00049 0.00016    106    106
+[pt3b] pos 49 tok=   106 0.00041 0.00042 +0.00001 0.00000    106    106
+[pt3b] pos 50 tok=   106 0.00034 0.00033 -0.00000 0.00000    106    106
+[pt3b] pos 51 tok=   106 0.00053 0.00016 -0.00037 0.00018    106    106
+[pt3b] pos 52 tok=   106 0.00045 0.00023 -0.00022 0.00006    106    106
+[pt3b] pos 53 tok=   106 0.00024 0.00031 +0.00006 0.00001    106    106
+[pt3b] pos 54 tok=   106 0.00017 0.00014 -0.00003 0.00000    106    106
+[pt3b] pos 55 tok=   106 0.00044 0.00006 -0.00038 0.00030    106    106
+[pt3b] pos 56 tok=   106 0.00036 0.00019 -0.00016 0.00004    106    106
+[pt3b] pos 57 tok=   106 0.00002 0.00099 +0.00096 0.00079    106    106
+[pt3b] pos 58 tok=   106 0.00066 0.00017 -0.00050 0.00028    106    106
+[pt3b] pos 59 tok=   106 0.00035 0.00001 -0.00034 0.00050    106    106
+[pt3b] pos 60 tok=   106 0.00012 0.00016 +0.00003 0.00001    106    106
+[pt3b] pos 61 tok=   106 0.00009 0.00024 +0.00016 0.00007    106    106
+[pt3b] pos 62 tok=   106 0.00017 0.00019 +0.00002 0.00002    106    106
+[pt3b] pos 63 tok=   106 0.00033 0.00009 -0.00024 0.00013    106    106
+[pt3b] sum dKL=16.73639; top positions: 35(+15.7539) 36(+0.2838) 32(+0.2252) 12(+0.1676) 8(+0.1656) 13(+0.1102) 3(+0.0871) 15(+0.0837)
+[pt3b] per layer residual rel diff ||h16-h32||/||h32||: layer type prompt[bins [0 512 1024 2048 3072 3900]] scored(mean,max) ctx_scored(mean) top3pos
+[pt3b] L00 S prompt [7.28e-03 7.30e-03 7.12e-03 6.89e-03 7.11e-03] scored 6.68e-03 1.36e-02 ctx 2.62e-04 top [35:5.08e-03/4.90e-04 36:4.86e-03/4.30e-04 32:1.16e-02/3.40e-04]
+[pt3b] L01 S prompt [9.25e-03 9.41e-03 9.16e-03 8.73e-03 9.04e-03] scored 1.22e-02 2.45e-02 ctx 3.37e-02 top [35:8.71e-03/3.07e-02 36:9.70e-03/2.73e-02 32:1.38e-02/3.56e-02]
+[pt3b] L02 S prompt [1.24e-02 1.36e-02 1.34e-02 1.28e-02 1.24e-02] scored 1.44e-02 3.19e-02 ctx 5.82e-02 top [35:8.67e-03/7.36e-02 36:9.51e-03/5.17e-02 32:1.45e-02/6.29e-02]
+[pt3b] L03 S prompt [1.81e-02 2.05e-02 1.96e-02 1.97e-02 1.84e-02] scored 2.22e-02 5.03e-02 ctx 6.95e-02 top [35:9.67e-03/6.47e-02 36:1.23e-02/6.77e-02 32:2.05e-02/8.79e-02]
+[pt3b] L04 S prompt [1.74e-02 2.03e-02 2.25e-02 1.95e-02 2.06e-02] scored 1.92e-02 1.12e-01 ctx 7.94e-02 top [35:1.83e-02/7.35e-02 36:9.00e-03/6.96e-02 32:1.30e-02/9.45e-02]
+[pt3b] L05 G prompt [1.61e-02 2.27e-02 2.51e-02 1.90e-02 1.78e-02] scored 1.82e-02 4.51e-02 ctx 7.94e-02 top [35:1.01e-02/7.46e-02 36:1.13e-02/9.56e-02 32:1.88e-02/1.06e-01]
+[pt3b] L06 S prompt [1.63e-02 2.41e-02 2.36e-02 2.01e-02 1.88e-02] scored 2.18e-02 5.85e-02 ctx 1.12e-01 top [35:1.65e-02/1.18e-01 36:5.85e-02/1.36e-01 32:1.73e-02/1.52e-01]
+[pt3b] L07 S prompt [1.98e-02 2.83e-02 2.54e-02 2.22e-02 2.28e-02] scored 2.48e-02 7.70e-02 ctx 1.21e-01 top [35:1.73e-02/1.19e-01 36:3.62e-02/1.38e-01 32:2.96e-02/1.31e-01]
+[pt3b] L08 S prompt [2.14e-02 2.42e-02 2.30e-02 1.95e-02 2.02e-02] scored 2.21e-02 5.93e-02 ctx 1.43e-01 top [35:1.94e-02/1.26e-01 36:1.67e-02/1.26e-01 32:1.54e-02/1.61e-01]
+[pt3b] L09 S prompt [2.03e-02 2.31e-02 2.45e-02 2.09e-02 2.33e-02] scored 2.69e-02 1.67e-01 ctx 1.33e-01 top [35:1.84e-02/1.19e-01 36:3.29e-02/1.31e-01 32:1.17e-02/1.39e-01]
+[pt3b] L10 S prompt [2.03e-02 1.97e-02 2.23e-02 1.90e-02 1.73e-02] scored 1.89e-02 4.42e-02 ctx 1.56e-01 top [35:9.07e-03/1.25e-01 36:1.14e-02/1.18e-01 32:1.89e-02/1.69e-01]
+[pt3b] L11 G prompt [2.51e-02 2.99e-02 2.61e-02 2.18e-02 2.73e-02] scored 3.01e-02 5.13e-01 ctx 1.71e-01 top [35:8.80e-03/1.46e-01 36:1.14e-02/1.26e-01 32:1.07e-02/1.63e-01]
+[pt3b] L12 S prompt [2.46e-02 3.05e-02 2.68e-02 2.13e-02 2.83e-02] scored 3.35e-02 5.45e-01 ctx 1.87e-01 top [35:9.39e-03/1.11e-01 36:1.08e-02/1.25e-01 32:3.48e-02/1.80e-01]
+[pt3b] L13 S prompt [2.82e-02 3.75e-02 2.59e-02 2.32e-02 3.12e-02] scored 4.16e-02 6.89e-01 ctx 2.22e-01 top [35:2.14e-02/2.62e-01 36:1.51e-02/1.94e-01 32:3.70e-02/1.98e-01]
+[pt3b] L14 S prompt [2.71e-02 2.89e-02 2.41e-02 2.24e-02 2.64e-02] scored 2.75e-02 1.82e-01 ctx 2.57e-01 top [35:2.17e-02/2.22e-01 36:1.68e-02/1.87e-01 32:1.84e-02/2.34e-01]
+[pt3b] L15 S prompt [2.68e-02 3.36e-02 2.42e-02 2.22e-02 3.02e-02] scored 3.70e-02 4.42e-01 ctx 3.16e-01 top [35:3.01e-02/4.20e-01 36:2.37e-02/2.98e-01 32:1.69e-02/2.76e-01]
+[pt3b] L16 S prompt [2.83e-02 3.16e-02 2.54e-02 2.32e-02 2.74e-02] scored 3.44e-02 1.99e-01 ctx 2.42e-01 top [35:4.46e-02/2.60e-01 36:2.56e-02/2.44e-01 32:2.16e-02/2.51e-01]
+[pt3b] L17 G prompt [3.01e-02 3.68e-02 2.77e-02 2.49e-02 3.42e-02] scored 4.46e-02 4.50e-01 ctx 2.85e-01 top [35:4.86e-02/2.02e-01 36:3.04e-02/3.28e-01 32:3.51e-02/2.65e-01]
+[pt3b] L18 S prompt [3.07e-02 3.64e-02 2.82e-02 2.54e-02 3.42e-02] scored 4.96e-02 5.65e-01 ctx 2.62e-01 top [35:4.50e-02/4.40e-01 36:3.19e-02/3.73e-01 32:3.99e-02/1.78e-01]
+[pt3b] L19 S prompt [3.19e-02 3.58e-02 2.85e-02 2.65e-02 3.42e-02] scored 5.38e-02 6.50e-01 ctx 2.61e-01 top [35:5.03e-02/2.58e-01 36:3.88e-02/2.13e-01 32:3.63e-02/1.73e-01]
+[pt3b] L20 S prompt [3.45e-02 3.49e-02 2.97e-02 2.83e-02 3.39e-02] scored 5.39e-02 5.39e-01 ctx 2.75e-01 top [35:5.31e-02/2.53e-01 36:3.85e-02/2.50e-01 32:4.40e-02/2.23e-01]
+[pt3b] L21 S prompt [3.68e-02 3.63e-02 3.13e-02 3.05e-02 3.59e-02] scored 5.74e-02 5.67e-01 ctx 2.80e-01 top [35:5.31e-02/2.93e-01 36:4.18e-02/3.57e-01 32:4.34e-02/2.28e-01]
+[pt3b] L22 S prompt [3.87e-02 3.71e-02 3.29e-02 3.13e-02 3.49e-02] scored 5.22e-02 2.16e-01 ctx 2.36e-01 top [35:4.22e-02/3.11e-01 36:4.68e-02/2.83e-01 32:4.18e-02/1.88e-01]
+[pt3b] L23 G prompt [4.44e-02 4.39e-02 3.89e-02 3.84e-02 4.30e-02] scored 6.34e-02 2.58e-01 ctx 2.43e-01 top [35:5.30e-02/4.02e-01 36:7.51e-02/3.90e-01 32:4.82e-02/4.06e-01]
+[pt3b] L24 S prompt [4.92e-02 4.77e-02 4.26e-02 4.20e-02 4.69e-02] scored 7.14e-02 2.82e-01 ctx 3.32e-01 top [35:6.99e-02/6.09e-01 36:8.83e-02/3.62e-01 32:4.75e-02/2.44e-01]
+[pt3b] L25 S prompt [5.18e-02 4.88e-02 4.39e-02 4.33e-02 4.86e-02] scored 7.23e-02 2.92e-01 ctx 2.58e-01 top [35:8.79e-02/3.86e-01 36:1.08e-01/3.70e-01 32:4.79e-02/1.78e-01]
+[pt3b] L26 S prompt [5.50e-02 5.12e-02 4.62e-02 4.49e-02 5.04e-02] scored 7.87e-02 3.64e-01 ctx 2.63e-01 top [35:1.09e-01/4.00e-01 36:1.28e-01/3.41e-01 32:4.88e-02/1.62e-01]
+[pt3b] L27 S prompt [5.65e-02 5.17e-02 4.62e-02 4.53e-02 5.10e-02] scored 8.03e-02 3.73e-01 ctx 2.47e-01 top [35:1.33e-01/3.24e-01 36:1.57e-01/5.00e-01 32:4.93e-02/1.54e-01]
+[pt3b] L28 S prompt [5.76e-02 5.38e-02 4.58e-02 4.45e-02 5.10e-02] scored 7.94e-02 5.34e-01 ctx 2.87e-01 top [35:1.42e-01/3.33e-01 36:1.67e-01/2.81e-01 32:4.56e-02/1.85e-01]
+[pt3b] L29 G prompt [6.07e-02 5.64e-02 4.84e-02 4.73e-02 5.46e-02] scored 8.28e-02 4.91e-01 ctx 2.78e-01 top [35:1.67e-01/5.43e-01 36:1.93e-01/4.88e-01 32:4.84e-02/1.97e-01]
+[pt3b] L30 S prompt [6.50e-02 5.82e-02 5.08e-02 4.95e-02 5.67e-02] scored 8.86e-02 4.80e-01 ctx 3.10e-01 top [35:2.29e-01/4.10e-01 36:2.44e-01/5.90e-01 32:5.51e-02/2.03e-01]
+[pt3b] L31 S prompt [6.77e-02 6.08e-02 5.48e-02 5.34e-02 5.94e-02] scored 8.99e-02 3.89e-01 ctx 3.04e-01 top [35:2.62e-01/6.08e-01 36:2.72e-01/7.00e-01 32:5.43e-02/1.33e-01]
+[pt3b] L32 S prompt [6.87e-02 6.19e-02 5.55e-02 5.46e-02 5.94e-02] scored 9.23e-02 3.82e-01 ctx 2.75e-01 top [35:3.40e-01/6.63e-01 36:3.82e-01/5.68e-01 32:5.31e-02/2.47e-01]
+[pt3b] L33 S prompt [7.05e-02 6.45e-02 5.70e-02 5.54e-02 5.94e-02] scored 1.16e-01 8.11e-01 ctx 3.37e-01 top [35:8.11e-01/8.11e-01 36:7.51e-01/6.24e-01 32:5.18e-02/3.16e-01]
+[pt3b] KV stats per layer/head: maxK maxV rmsK rmsV subnormK subnormV relRoundK relRoundV (stored f16 vs f32 rel diff K V)
+[pt3b] KV L00 h0 rows=1024 maxK=24.5 maxV=176 rmsK=1.72 rmsV=15.2 subK=13 subV=1 relRoundK=2.09e-04 relRoundV=2.09e-04
+[pt3b] KV L00 h1 rows=1024 maxK=21 maxV=294 rmsK=1.3 rmsV=15.5 subK=25 subV=1 relRoundK=2.08e-04 relRoundV=2.25e-04
+[pt3b] KV L00 h2 rows=1024 maxK=55.7 maxV=217 rmsK=3.02 rmsV=15.3 subK=19 subV=0 relRoundK=2.13e-04 relRoundV=2.06e-04
+[pt3b] KV L00 h3 rows=1024 maxK=22.7 maxV=190 rmsK=1.81 rmsV=14.5 subK=12 subV=4 relRoundK=2.09e-04 relRoundV=2.05e-04
+[pt3b] KV L00 stored f16 vs f32: relK=2.11e-04 relV=2.12e-04
+[pt3b] KV L01 h0 rows=1024 maxK=25.4 maxV=23.9 rmsK=1.65 rmsV=2.26 subK=13 subV=9 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L01 h1 rows=1024 maxK=11.5 maxV=22.7 rmsK=1.7 rmsV=2.49 subK=17 subV=7 relRoundK=2.04e-04 relRoundV=2.07e-04
+[pt3b] KV L01 h2 rows=1024 maxK=14 maxV=16.9 rmsK=1.77 rmsV=1.93 subK=10 subV=11 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L01 h3 rows=1024 maxK=27.8 maxV=18.3 rmsK=1.73 rmsV=2.1 subK=23 subV=13 relRoundK=2.10e-04 relRoundV=2.08e-04
+[pt3b] KV L01 stored f16 vs f32: relK=2.87e-02 relV=5.19e-02
+[pt3b] KV L02 h0 rows=1024 maxK=103 maxV=19.9 rmsK=4.82 rmsV=2.54 subK=15 subV=10 relRoundK=2.15e-04 relRoundV=2.08e-04
+[pt3b] KV L02 h1 rows=1024 maxK=62 maxV=22.7 rmsK=4.05 rmsV=2.63 subK=16 subV=14 relRoundK=2.09e-04 relRoundV=2.06e-04
+[pt3b] KV L02 h2 rows=1024 maxK=75.6 maxV=27.8 rmsK=3.59 rmsV=2.97 subK=13 subV=5 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L02 h3 rows=1024 maxK=118 maxV=29.2 rmsK=8.55 rmsV=3.35 subK=15 subV=8 relRoundK=2.13e-04 relRoundV=2.08e-04
+[pt3b] KV L02 stored f16 vs f32: relK=2.18e-02 relV=8.20e-02
+[pt3b] KV L03 h0 rows=1024 maxK=14.8 maxV=17.5 rmsK=1.56 rmsV=2.11 subK=22 subV=5 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L03 h1 rows=1024 maxK=15.7 maxV=20.3 rmsK=1.64 rmsV=2.29 subK=10 subV=2 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L03 h2 rows=1024 maxK=13.1 maxV=20.4 rmsK=1.57 rmsV=2.44 subK=9 subV=4 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L03 h3 rows=1024 maxK=14.2 maxV=17.3 rmsK=1.53 rmsV=2.01 subK=7 subV=12 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L03 stored f16 vs f32: relK=5.61e-02 relV=9.64e-02
+[pt3b] KV L04 h0 rows=1024 maxK=28.1 maxV=13.5 rmsK=1.89 rmsV=2.21 subK=10 subV=4 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L04 h1 rows=1024 maxK=24.6 maxV=15.7 rmsK=1.79 rmsV=2 subK=7 subV=11 relRoundK=2.04e-04 relRoundV=2.08e-04
+[pt3b] KV L04 h2 rows=1024 maxK=25.6 maxV=17.3 rmsK=1.87 rmsV=2.41 subK=9 subV=8 relRoundK=2.11e-04 relRoundV=2.07e-04
+[pt3b] KV L04 h3 rows=1024 maxK=16.6 maxV=18.7 rmsK=1.59 rmsV=2.45 subK=18 subV=8 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L04 stored f16 vs f32: relK=6.12e-02 relV=1.34e-01
+[pt3b] KV L05 h0 rows=3963 maxK=23.9 maxV=12.9 rmsK=2.89 rmsV=1.27 subK=69 subV=51 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L05 h1 rows=3963 maxK=32.8 maxV=11.3 rmsK=2.76 rmsV=1.22 subK=68 subV=52 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L05 h2 rows=3963 maxK=39.1 maxV=31.2 rmsK=2.05 rmsV=1.52 subK=60 subV=38 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L05 h3 rows=3963 maxK=28.3 maxV=12.9 rmsK=2.5 rmsV=1.35 subK=51 subV=41 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L05 stored f16 vs f32: relK=6.89e-02 relV=1.46e-01
+[pt3b] KV L06 h0 rows=1024 maxK=17.4 maxV=10 rmsK=1.74 rmsV=1.29 subK=15 subV=9 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L06 h1 rows=1024 maxK=14.3 maxV=8.52 rmsK=1.67 rmsV=1.17 subK=11 subV=7 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L06 h2 rows=1024 maxK=11.4 maxV=9.48 rmsK=1.72 rmsV=1.38 subK=13 subV=12 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L06 h3 rows=1024 maxK=14.2 maxV=14.5 rmsK=1.62 rmsV=1.51 subK=9 subV=6 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L06 stored f16 vs f32: relK=7.92e-02 relV=1.65e-01
+[pt3b] KV L07 h0 rows=1024 maxK=18.9 maxV=17.5 rmsK=1.91 rmsV=1.28 subK=12 subV=13 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L07 h1 rows=1024 maxK=20.3 maxV=8.85 rmsK=1.83 rmsV=1.12 subK=17 subV=9 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L07 h2 rows=1024 maxK=17 maxV=9.5 rmsK=1.7 rmsV=1.06 subK=19 subV=17 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L07 h3 rows=1024 maxK=18.2 maxV=8.46 rmsK=1.87 rmsV=1.2 subK=13 subV=9 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L07 stored f16 vs f32: relK=9.47e-02 relV=1.63e-01
+[pt3b] KV L08 h0 rows=1024 maxK=16 maxV=11.9 rmsK=1.78 rmsV=1.07 subK=11 subV=14 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L08 h1 rows=1024 maxK=19.5 maxV=8.84 rmsK=1.81 rmsV=1 subK=12 subV=19 relRoundK=2.05e-04 relRoundV=2.08e-04
+[pt3b] KV L08 h2 rows=1024 maxK=20.1 maxV=7.11 rmsK=1.76 rmsV=0.832 subK=15 subV=24 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L08 h3 rows=1024 maxK=19.8 maxV=8.24 rmsK=1.8 rmsV=1.06 subK=16 subV=20 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L08 stored f16 vs f32: relK=8.61e-02 relV=1.78e-01
+[pt3b] KV L09 h0 rows=1024 maxK=15.5 maxV=180 rmsK=1.62 rmsV=1.6 subK=13 subV=18 relRoundK=2.06e-04 relRoundV=2.12e-04
+[pt3b] KV L09 h1 rows=1024 maxK=12.5 maxV=155 rmsK=1.6 rmsV=1.76 subK=22 subV=14 relRoundK=2.08e-04 relRoundV=1.98e-04
+[pt3b] KV L09 h2 rows=1024 maxK=13.5 maxV=133 rmsK=1.51 rmsV=1.63 subK=27 subV=17 relRoundK=2.06e-04 relRoundV=2.14e-04
+[pt3b] KV L09 h3 rows=1024 maxK=15.1 maxV=117 rmsK=1.66 rmsV=1.67 subK=13 subV=12 relRoundK=2.08e-04 relRoundV=2.01e-04
+[pt3b] KV L09 stored f16 vs f32: relK=1.09e-01 relV=1.44e-01
+[pt3b] KV L10 h0 rows=1024 maxK=12.3 maxV=6.54 rmsK=1.81 rmsV=0.67 subK=18 subV=23 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L10 h1 rows=1024 maxK=24.3 maxV=4.93 rmsK=1.82 rmsV=0.65 subK=21 subV=27 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L10 h2 rows=1024 maxK=26.9 maxV=5.72 rmsK=1.86 rmsV=0.748 subK=15 subV=18 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L10 h3 rows=1024 maxK=13 maxV=5.17 rmsK=1.72 rmsV=0.607 subK=8 subV=28 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L10 stored f16 vs f32: relK=9.88e-02 relV=2.14e-01
+[pt3b] KV L11 h0 rows=3963 maxK=22.8 maxV=346 rmsK=2.77 rmsV=0.898 subK=77 subV=99 relRoundK=2.07e-04 relRoundV=2.23e-04
+[pt3b] KV L11 h1 rows=3963 maxK=24.3 maxV=444 rmsK=2.56 rmsV=1.14 subK=28 subV=84 relRoundK=2.08e-04 relRoundV=2.11e-04
+[pt3b] KV L11 h2 rows=3963 maxK=27 maxV=214 rmsK=2.83 rmsV=0.731 subK=72 subV=123 relRoundK=2.07e-04 relRoundV=1.90e-04
+[pt3b] KV L11 h3 rows=3963 maxK=24.7 maxV=272 rmsK=2.53 rmsV=0.973 subK=55 subV=137 relRoundK=2.08e-04 relRoundV=1.98e-04
+[pt3b] KV L11 stored f16 vs f32: relK=1.17e-01 relV=1.17e-01
+[pt3b] KV L12 h0 rows=1024 maxK=11.7 maxV=82.9 rmsK=1.55 rmsV=0.758 subK=12 subV=29 relRoundK=2.08e-04 relRoundV=2.10e-04
+[pt3b] KV L12 h1 rows=1024 maxK=13.4 maxV=63.7 rmsK=1.61 rmsV=0.895 subK=22 subV=16 relRoundK=2.08e-04 relRoundV=2.04e-04
+[pt3b] KV L12 h2 rows=1024 maxK=14.5 maxV=62.4 rmsK=1.63 rmsV=0.856 subK=17 subV=20 relRoundK=2.07e-04 relRoundV=2.02e-04
+[pt3b] KV L12 h3 rows=1024 maxK=12.9 maxV=98.2 rmsK=1.61 rmsV=0.928 subK=15 subV=24 relRoundK=2.08e-04 relRoundV=2.06e-04
+[pt3b] KV L12 stored f16 vs f32: relK=1.31e-01 relV=6.42e-01
+[pt3b] KV L13 h0 rows=1024 maxK=25.2 maxV=89.2 rmsK=2.01 rmsV=1.21 subK=23 subV=11 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L13 h1 rows=1024 maxK=17.9 maxV=76.2 rmsK=1.74 rmsV=0.963 subK=12 subV=18 relRoundK=2.06e-04 relRoundV=2.15e-04
+[pt3b] KV L13 h2 rows=1024 maxK=19.7 maxV=94 rmsK=1.66 rmsV=1.08 subK=14 subV=12 relRoundK=2.08e-04 relRoundV=2.22e-04
+[pt3b] KV L13 h3 rows=1024 maxK=25.7 maxV=10.1 rmsK=2.08 rmsV=0.988 subK=19 subV=12 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L13 stored f16 vs f32: relK=1.18e-01 relV=5.02e-01
+[pt3b] KV L14 h0 rows=1024 maxK=23.4 maxV=5.32 rmsK=2.13 rmsV=0.677 subK=14 subV=20 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L14 h1 rows=1024 maxK=17.9 maxV=26.9 rmsK=2.01 rmsV=0.809 subK=13 subV=14 relRoundK=2.07e-04 relRoundV=2.06e-04
+[pt3b] KV L14 h2 rows=1024 maxK=21.7 maxV=7.93 rmsK=2.36 rmsV=0.623 subK=10 subV=19 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L14 h3 rows=1024 maxK=21.7 maxV=14.3 rmsK=2.12 rmsV=0.82 subK=10 subV=14 relRoundK=2.07e-04 relRoundV=2.06e-04
+[pt3b] KV L14 stored f16 vs f32: relK=1.31e-01 relV=3.84e-01
+[pt3b] KV L15 h0 rows=1024 maxK=15.2 maxV=31.4 rmsK=2.06 rmsV=0.728 subK=29 subV=17 relRoundK=2.09e-04 relRoundV=2.03e-04
+[pt3b] KV L15 h1 rows=1024 maxK=14.9 maxV=17.1 rmsK=2.29 rmsV=0.669 subK=20 subV=20 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L15 h2 rows=1024 maxK=17.2 maxV=17.9 rmsK=2.17 rmsV=0.557 subK=23 subV=26 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L15 h3 rows=1024 maxK=22 maxV=3.54 rmsK=2.35 rmsV=0.494 subK=29 subV=26 relRoundK=2.06e-04 relRoundV=2.06e-04
+[pt3b] KV L15 stored f16 vs f32: relK=1.48e-01 relV=5.41e-01
+[pt3b] KV L16 h0 rows=1024 maxK=14 maxV=18.3 rmsK=2.14 rmsV=0.805 subK=21 subV=21 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L16 h1 rows=1024 maxK=13.9 maxV=47.7 rmsK=1.9 rmsV=0.751 subK=22 subV=23 relRoundK=2.07e-04 relRoundV=2.06e-04
+[pt3b] KV L16 h2 rows=1024 maxK=16.3 maxV=23.5 rmsK=2.05 rmsV=0.621 subK=30 subV=18 relRoundK=2.07e-04 relRoundV=2.04e-04
+[pt3b] KV L16 h3 rows=1024 maxK=19.5 maxV=22.8 rmsK=2.02 rmsV=0.521 subK=27 subV=36 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L16 stored f16 vs f32: relK=1.46e-01 relV=5.08e-01
+[pt3b] KV L17 h0 rows=3963 maxK=51.2 maxV=61.9 rmsK=4.55 rmsV=0.405 subK=82 subV=152 relRoundK=2.07e-04 relRoundV=2.03e-04
+[pt3b] KV L17 h1 rows=3963 maxK=48.1 maxV=41.1 rmsK=4.99 rmsV=0.34 subK=82 subV=243 relRoundK=2.06e-04 relRoundV=2.15e-04
+[pt3b] KV L17 h2 rows=3963 maxK=55.1 maxV=31.6 rmsK=5.23 rmsV=0.304 subK=79 subV=204 relRoundK=2.06e-04 relRoundV=2.05e-04
+[pt3b] KV L17 h3 rows=3963 maxK=36.2 maxV=21.5 rmsK=5.04 rmsV=0.339 subK=105 subV=162 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L17 stored f16 vs f32: relK=1.38e-01 relV=3.26e-01
+[pt3b] KV L18 h0 rows=1024 maxK=16.5 maxV=56.2 rmsK=1.69 rmsV=0.933 subK=11 subV=22 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L18 h1 rows=1024 maxK=17 maxV=73.6 rmsK=1.53 rmsV=1.2 subK=14 subV=14 relRoundK=2.07e-04 relRoundV=2.09e-04
+[pt3b] KV L18 h2 rows=1024 maxK=21.6 maxV=94.6 rmsK=1.81 rmsV=1.1 subK=10 subV=16 relRoundK=2.06e-04 relRoundV=2.01e-04
+[pt3b] KV L18 h3 rows=1024 maxK=17.3 maxV=75.8 rmsK=1.72 rmsV=1.13 subK=15 subV=12 relRoundK=2.06e-04 relRoundV=2.16e-04
+[pt3b] KV L18 stored f16 vs f32: relK=1.40e-01 relV=7.39e-01
+[pt3b] KV L19 h0 rows=1024 maxK=51.4 maxV=70.1 rmsK=2.95 rmsV=0.747 subK=28 subV=21 relRoundK=2.11e-04 relRoundV=2.06e-04
+[pt3b] KV L19 h1 rows=1024 maxK=88.2 maxV=9.62 rmsK=5.13 rmsV=0.644 subK=17 subV=20 relRoundK=2.11e-04 relRoundV=2.05e-04
+[pt3b] KV L19 h2 rows=1024 maxK=29.5 maxV=9.53 rmsK=2.05 rmsV=0.62 subK=26 subV=17 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L19 h3 rows=1024 maxK=38.6 maxV=37.8 rmsK=2.54 rmsV=0.606 subK=9 subV=29 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L19 stored f16 vs f32: relK=1.01e-01 relV=4.44e-01
+[pt3b] KV L20 h0 rows=1024 maxK=31.4 maxV=51.7 rmsK=2.41 rmsV=1.26 subK=11 subV=16 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L20 h1 rows=1024 maxK=20.9 maxV=53.6 rmsK=2.04 rmsV=1.29 subK=15 subV=10 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L20 h2 rows=1024 maxK=23.8 maxV=11 rmsK=2.03 rmsV=1.33 subK=13 subV=15 relRoundK=2.10e-04 relRoundV=2.07e-04
+[pt3b] KV L20 h3 rows=1024 maxK=40.4 maxV=53.8 rmsK=2.53 rmsV=1.36 subK=18 subV=7 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L20 stored f16 vs f32: relK=1.43e-01 relV=4.59e-01
+[pt3b] KV L21 h0 rows=1024 maxK=21.8 maxV=9.51 rmsK=2.02 rmsV=1.14 subK=14 subV=9 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L21 h1 rows=1024 maxK=22.2 maxV=61.2 rmsK=2.09 rmsV=1.21 subK=12 subV=9 relRoundK=2.05e-04 relRoundV=2.05e-04
+[pt3b] KV L21 h2 rows=1024 maxK=28.5 maxV=55.6 rmsK=2.29 rmsV=1.13 subK=10 subV=13 relRoundK=2.09e-04 relRoundV=2.09e-04
+[pt3b] KV L21 h3 rows=1024 maxK=20.6 maxV=62.7 rmsK=1.95 rmsV=1.34 subK=16 subV=13 relRoundK=2.07e-04 relRoundV=2.05e-04
+[pt3b] KV L21 stored f16 vs f32: relK=1.33e-01 relV=5.27e-01
+[pt3b] KV L22 h0 rows=1024 maxK=19.8 maxV=10.2 rmsK=1.68 rmsV=1.25 subK=14 subV=11 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L22 h1 rows=1024 maxK=22.8 maxV=33.2 rmsK=2 rmsV=1.15 subK=12 subV=12 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L22 h2 rows=1024 maxK=11.8 maxV=37.4 rmsK=1.62 rmsV=0.962 subK=13 subV=23 relRoundK=2.07e-04 relRoundV=2.09e-04
+[pt3b] KV L22 h3 rows=1024 maxK=11.4 maxV=25.4 rmsK=1.6 rmsV=1.03 subK=20 subV=9 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L22 stored f16 vs f32: relK=1.36e-01 relV=3.49e-01
+[pt3b] KV L23 h0 rows=3963 maxK=81.2 maxV=10.8 rmsK=4.93 rmsV=0.918 subK=204 subV=60 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L23 h1 rows=3963 maxK=48.9 maxV=21.2 rmsK=4.14 rmsV=1.14 subK=225 subV=50 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L23 h2 rows=3963 maxK=34.3 maxV=144 rmsK=3.87 rmsV=1.02 subK=164 subV=60 relRoundK=2.09e-04 relRoundV=2.10e-04
+[pt3b] KV L23 h3 rows=3963 maxK=52.9 maxV=129 rmsK=4.39 rmsV=0.863 subK=191 subV=73 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L23 stored f16 vs f32: relK=1.27e-01 relV=2.01e-01
+[pt3b] KV L24 h0 rows=1024 maxK=14.7 maxV=6.76 rmsK=1.91 rmsV=0.967 subK=13 subV=13 relRoundK=2.10e-04 relRoundV=2.08e-04
+[pt3b] KV L24 h1 rows=1024 maxK=18.6 maxV=49.5 rmsK=1.87 rmsV=1.37 subK=27 subV=11 relRoundK=2.06e-04 relRoundV=2.06e-04
+[pt3b] KV L24 h2 rows=1024 maxK=16.8 maxV=8.06 rmsK=2.01 rmsV=1.19 subK=28 subV=11 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L24 h3 rows=1024 maxK=13.5 maxV=33.3 rmsK=1.64 rmsV=1.43 subK=15 subV=13 relRoundK=2.10e-04 relRoundV=2.06e-04
+[pt3b] KV L24 stored f16 vs f32: relK=1.53e-01 relV=2.98e-01
+[pt3b] KV L25 h0 rows=1024 maxK=14.1 maxV=42.4 rmsK=1.87 rmsV=2.35 subK=34 subV=8 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L25 h1 rows=1024 maxK=16.6 maxV=19.7 rmsK=1.88 rmsV=2.07 subK=13 subV=4 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L25 h2 rows=1024 maxK=22.7 maxV=18.6 rmsK=1.93 rmsV=2.34 subK=16 subV=7 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L25 h3 rows=1024 maxK=17.5 maxV=23.4 rmsK=1.98 rmsV=2.19 subK=8 subV=3 relRoundK=2.09e-04 relRoundV=2.07e-04
+[pt3b] KV L25 stored f16 vs f32: relK=1.40e-01 relV=2.91e-01
+[pt3b] KV L26 h0 rows=1024 maxK=18.1 maxV=8.17 rmsK=2.16 rmsV=0.943 subK=176 subV=23 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L26 h1 rows=1024 maxK=21.2 maxV=13.9 rmsK=2.14 rmsV=0.681 subK=200 subV=30 relRoundK=2.07e-04 relRoundV=2.08e-04
+[pt3b] KV L26 h2 rows=1024 maxK=19.1 maxV=5.9 rmsK=2.14 rmsV=0.895 subK=202 subV=13 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L26 h3 rows=1024 maxK=16.6 maxV=37.6 rmsK=2.15 rmsV=0.928 subK=172 subV=19 relRoundK=2.05e-04 relRoundV=2.07e-04
+[pt3b] KV L26 stored f16 vs f32: relK=1.38e-01 relV=3.12e-01
+[pt3b] KV L27 h0 rows=1024 maxK=14.6 maxV=31.2 rmsK=1.65 rmsV=0.81 subK=13 subV=15 relRoundK=2.08e-04 relRoundV=2.06e-04
+[pt3b] KV L27 h1 rows=1024 maxK=19.3 maxV=23.1 rmsK=1.76 rmsV=0.796 subK=10 subV=22 relRoundK=2.04e-04 relRoundV=2.09e-04
+[pt3b] KV L27 h2 rows=1024 maxK=16.5 maxV=17.7 rmsK=1.79 rmsV=1.07 subK=18 subV=12 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L27 h3 rows=1024 maxK=12.6 maxV=6.31 rmsK=1.63 rmsV=0.89 subK=23 subV=14 relRoundK=2.06e-04 relRoundV=2.08e-04
+[pt3b] KV L27 stored f16 vs f32: relK=1.36e-01 relV=3.15e-01
+[pt3b] KV L28 h0 rows=1024 maxK=15.3 maxV=6.62 rmsK=1.58 rmsV=0.827 subK=18 subV=12 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L28 h1 rows=1024 maxK=14.1 maxV=49.8 rmsK=1.57 rmsV=1.07 subK=18 subV=16 relRoundK=2.10e-04 relRoundV=2.09e-04
+[pt3b] KV L28 h2 rows=1024 maxK=14.1 maxV=22.5 rmsK=1.5 rmsV=1.45 subK=13 subV=9 relRoundK=2.10e-04 relRoundV=2.07e-04
+[pt3b] KV L28 h3 rows=1024 maxK=15 maxV=17.3 rmsK=1.09 rmsV=1.15 subK=12 subV=7 relRoundK=2.07e-04 relRoundV=2.09e-04
+[pt3b] KV L28 stored f16 vs f32: relK=1.53e-01 relV=3.02e-01
+[pt3b] KV L29 h0 rows=3963 maxK=44.8 maxV=39.6 rmsK=3.55 rmsV=0.637 subK=176 subV=75 relRoundK=2.06e-04 relRoundV=2.07e-04
+[pt3b] KV L29 h1 rows=3963 maxK=38.9 maxV=5.65 rmsK=3.19 rmsV=0.678 subK=134 subV=92 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L29 h2 rows=3963 maxK=35.8 maxV=5.31 rmsK=3.38 rmsV=0.731 subK=149 subV=73 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L29 h3 rows=3963 maxK=25.7 maxV=43.1 rmsK=2.69 rmsV=0.445 subK=86 subV=127 relRoundK=2.12e-04 relRoundV=2.07e-04
+[pt3b] KV L29 stored f16 vs f32: relK=1.34e-01 relV=1.85e-01
+[pt3b] KV L30 h0 rows=1024 maxK=15.2 maxV=8.71 rmsK=1.45 rmsV=1.17 subK=36 subV=16 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L30 h1 rows=1024 maxK=16.2 maxV=10.9 rmsK=1.71 rmsV=0.924 subK=36 subV=12 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L30 h2 rows=1024 maxK=13.7 maxV=11.8 rmsK=1.47 rmsV=1.26 subK=36 subV=18 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L30 h3 rows=1024 maxK=14.6 maxV=8.62 rmsK=1.65 rmsV=1.14 subK=37 subV=16 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L30 stored f16 vs f32: relK=1.47e-01 relV=2.13e-01
+[pt3b] KV L31 h0 rows=1024 maxK=17 maxV=50.1 rmsK=1.22 rmsV=2.38 subK=15 subV=11 relRoundK=2.09e-04 relRoundV=2.06e-04
+[pt3b] KV L31 h1 rows=1024 maxK=17.1 maxV=14.2 rmsK=1.9 rmsV=2.09 subK=18 subV=11 relRoundK=2.07e-04 relRoundV=2.07e-04
+[pt3b] KV L31 h2 rows=1024 maxK=19 maxV=21.7 rmsK=2.03 rmsV=2.24 subK=9 subV=8 relRoundK=2.05e-04 relRoundV=2.07e-04
+[pt3b] KV L31 h3 rows=1024 maxK=16.8 maxV=15.1 rmsK=1.96 rmsV=2.32 subK=13 subV=7 relRoundK=2.08e-04 relRoundV=2.08e-04
+[pt3b] KV L31 stored f16 vs f32: relK=1.35e-01 relV=2.99e-01
+[pt3b] KV L32 h0 rows=1024 maxK=20.5 maxV=6.94 rmsK=1.66 rmsV=0.711 subK=14 subV=22 relRoundK=2.05e-04 relRoundV=2.07e-04
+[pt3b] KV L32 h1 rows=1024 maxK=19.1 maxV=7.94 rmsK=1.67 rmsV=0.782 subK=20 subV=15 relRoundK=2.02e-04 relRoundV=2.07e-04
+[pt3b] KV L32 h2 rows=1024 maxK=27.8 maxV=11.7 rmsK=2.15 rmsV=0.742 subK=16 subV=27 relRoundK=2.10e-04 relRoundV=2.07e-04
+[pt3b] KV L32 h3 rows=1024 maxK=23.6 maxV=9.88 rmsK=1.85 rmsV=0.705 subK=12 subV=17 relRoundK=2.09e-04 relRoundV=2.08e-04
+[pt3b] KV L32 stored f16 vs f32: relK=1.22e-01 relV=2.57e-01
+[pt3b] KV L33 h0 rows=1024 maxK=24.6 maxV=10.2 rmsK=1.79 rmsV=0.728 subK=17 subV=16 relRoundK=2.10e-04 relRoundV=2.08e-04
+[pt3b] KV L33 h1 rows=1024 maxK=36.5 maxV=6.03 rmsK=2.26 rmsV=0.912 subK=14 subV=12 relRoundK=2.03e-04 relRoundV=2.07e-04
+[pt3b] KV L33 h2 rows=1024 maxK=17.1 maxV=6.75 rmsK=1.8 rmsV=0.892 subK=7 subV=14 relRoundK=2.08e-04 relRoundV=2.07e-04
+[pt3b] KV L33 h3 rows=1024 maxK=33.1 maxV=10.6 rmsK=2.2 rmsV=0.774 subK=20 subV=22 relRoundK=2.03e-04 relRoundV=2.07e-04
+[pt3b] KV L33 stored f16 vs f32: relK=1.50e-01 relV=3.65e-01
+[pt3b] variant none               meanKL(ref)=0.05487 ratio_vs_f32=1.0000 meanKL(f32||v)=0.000000 top [32:0.0983 35:0.3191 36:0.0000]
+[pt3b] variant all                meanKL(ref)=0.06833 ratio_vs_f32=1.2453 meanKL(f32||v)=0.020966 top [32:0.2436 35:0.3735 36:0.0001]
+[pt3b] variant global             meanKL(ref)=0.16944 ratio_vs_f32=3.0880 meanKL(f32||v)=0.101137 top [32:0.1804 35:7.4681 36:0.0000]
+[pt3b] variant sliding            meanKL(ref)=0.11761 ratio_vs_f32=2.1435 meanKL(f32||v)=0.058538 top [32:0.0792 35:2.3753 36:1.5947]
+[pt3b] variant allK               meanKL(ref)=0.17491 ratio_vs_f32=3.1877 meanKL(f32||v)=0.121334 top [32:0.0691 35:1.0609 36:6.5383]
+[pt3b] variant allV               meanKL(ref)=0.13584 ratio_vs_f32=2.4757 meanKL(f32||v)=0.089485 top [32:0.0018 35:1.8946 36:3.5535]
+[pt3b] variant globalK            meanKL(ref)=0.08867 ratio_vs_f32=1.6160 meanKL(f32||v)=0.034591 top [32:0.0759 35:2.2614 36:0.0032]
+[pt3b] variant globalV            meanKL(ref)=0.11805 ratio_vs_f32=2.1514 meanKL(f32||v)=0.058690 top [32:0.1265 35:4.3176 36:0.0000]
+[pt3b] variant global_pos<2876    meanKL(ref)=0.12076 ratio_vs_f32=2.2008 meanKL(f32||v)=0.066168 top [32:0.1309 35:4.2397 36:0.1589]
+[pt3b] variant global_pos>=2876   meanKL(ref)=0.14878 ratio_vs_f32=2.7116 meanKL(f32||v)=0.080702 top [32:0.1487 35:6.0778 36:0.0929]
+[pt3b] variant L5                 meanKL(ref)=0.13756 ratio_vs_f32=2.5071 meanKL(f32||v)=0.102044 top [32:0.0468 35:0.1487 36:5.2991]
+[pt3b] variant L11                meanKL(ref)=0.08156 ratio_vs_f32=1.4864 meanKL(f32||v)=0.033725 top [32:0.0695 35:1.5874 36:0.0663]
+[pt3b] variant L17                meanKL(ref)=0.09347 ratio_vs_f32=1.7034 meanKL(f32||v)=0.033132 top [32:0.0682 35:2.7639 36:0.0000]
+[pt3b] variant L23                meanKL(ref)=0.06915 ratio_vs_f32=1.2602 meanKL(f32||v)=0.008325 top [32:0.0775 35:0.9773 36:0.0000]
+[pt3b] variant L29                meanKL(ref)=0.06059 ratio_vs_f32=1.1043 meanKL(f32||v)=0.003819 top [32:0.0790 35:0.6312 36:0.0000]
+--- PASS: TestCPUKVF16Gemma3Diag (663.78s)
+PASS
+watch: exit 0 peak VmRSS 7929 MB, min MemAvailable 3223 MB
+== end Sun Dec 13 11:10:25 AM PST 2026 rc=0

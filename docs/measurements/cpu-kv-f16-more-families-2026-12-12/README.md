@@ -1,6 +1,7 @@
 # PT3: the CPU f16 KV cache's fidelity on more families (registered 2026-12-12, before any run)
 
-**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B not run (its two loads do not fit).** The registration is unchanged from the commit
+**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B not run (its two loads do not fit).**
+The Gemma 3 4B miss is one ill-conditioned row that f32-size noise also flips; `auto` stays f16 for it, decided 2026-12-13 (dated section). The registration is unchanged from the commit
 that added it, before any run.
 
 **Question.** Since goinfer #1610 the CPU's `--kv auto` is f16 for every family whose attention reads f16 rows. The
@@ -127,3 +128,71 @@ deleted.
 | Command R7B | `CR7B:3900` | | | | not run: does not fit |
 
 Two things this run does not show: any speed (nothing was timed), and Gemma 3 4B at another depth or prompt set.
+
+## Gemma 3 4B: where the KL miss comes from (2026-12-13)
+
+**Finding: the whole miss is one scored row, and f32-rounding-size noise moves that row as far as the f16 cache does.** It
+is not a defect of the f16 cache, a layer type or an overflow. No default changed.
+
+**Instrument.** Two test-only diagnostics in `decoder/cpu_kv_f16_gemma3_diag_test.go`, binary at `50e68f1d8` plus that
+file, on an Intel i5-8257U laptop, 16 GB, CPU only, 2026-12-13 10:59 to 11:59 PST, under the shared timing lock (nothing
+timed). Both read prompt 1 of set B at K = 3,900 and the copied `G34B-K3900-p0.bin` reference. Both run one int4 load, with
+the f32-cache and f16-cache arms as shallow copies of it, as gate F1's `f1Arms` does.
+`TestCPUKVF16Gemma3Diag` captures the residual after every layer at the 3,900 prompt positions, the residual and attention
+context at the 64 scored positions, and the f32 cache's K/V statistics. It also decodes the f32 arm from a copy of its
+post-prefill cache with chosen subsets of the stored rows rounded to f16. `TestCPUKVF16Gemma3NoiseControl` runs both arms
+on loads without and with `GOINFER_NORM_ULP_NOISE` = 1 to 4, which nudges every norm vector by ±1 f32 ULP: a perturbation
+about 2,000 times smaller than f16's rounding. The arms reproduce the registered prompt-1 KLs exactly (0.05487 and 0.31638).
+Logs: `g34b-pt3b-diag-p1.log`, `g34b-pt3b-noise-p1.log`. Peak resident memory 7.9 GB and 10.9 GB, no swap.
+
+**One row.** Prompt 1's f16-minus-f32 KL sums to +16.74 over its 64 rows, and row 35 carries +15.75 of it (f16 16.073, f32
+0.319). Over 640 rows that one row is 0.0246 of the 0.0248 gap in mean KL. With it removed, the ten-prompt ratio is 1.0009;
+with rows 35 and 36 removed it is 0.9986. Row 35 is the first row after the reference's own greedy continuation emits
+`<end_of_turn>` (row 34) and is fed it. The reference gives `<end_of_turn>` again p = 0.9991. The f32 arm gives it 0.72.
+The f16 arm gives it 1.0e-7 and puts 0.94 on `"\n\n"`. From row 36 on, all three repeat `<end_of_turn>`. Of the 20 Gemma set-B
+references (Gemma 2 2B and Gemma 3 4B), only Gemma 3 4B's prompts 1 and 9 run past `<end_of_turn>`. Prompt 9 carries no
+such gap: its f16 mean KL is below f32's (0.0946 against 0.1000).
+
+**The row is ill-conditioned, whichever arm.** With f32-ULP noise on the norms, row 35 leaves the reference on every seed:
+
+| norm noise | f32 arm: prompt-1 mean KL, row 35 KL | f16 arm: prompt-1 mean KL, row 35 KL |
+|---|---|---|
+| none (the registered draw) | 0.0549, 0.32 | 0.3164, 16.07 |
+| seed 1 | 0.2269, 11.17 | 0.2159, 8.55 |
+| seed 2 | 0.1691, 4.82 | 0.1319, 1.26 |
+| seed 3 | 0.0701, 1.50 | 0.0976, 1.99 |
+| seed 4 | 0.2130, 10.22 | 0.3186, 7.21 |
+
+The f16 arm is the worse one on 3 of the 5 draws and the better one on 2. The registered f32 arm's 0.055 is the low end of
+its own spread (0.055 to 0.227). The rest of prompt 1 is noise as well: without rows 35 and 36, f16's mean KL over f32's is
+1.22, 1.15, 0.79, 1.24 and 1.07 on the five draws.
+
+**The amplifier.** The int4 forward re-rounds activations to int8 at every projection (W4A8). A perturbation far below one
+int8 step still flips rounding decisions, and those compound per layer (`applyNormULPNoiseDiag`'s contract,
+`docs/code-notes/decoder.md` § "applyNormULPNoiseDiag"). Here: layer 0's stored K and V differ between the arms only by f16
+rounding (relative 2.1e-4). By layer 1 they differ by 2.9e-2 (K) and 5.2e-2 (V), and the residual stream already differs by
+0.7%. At the prompt positions the residual difference grows to 5.5–7% by layer 33, evenly over position bins
+(0–512, …, 3,072–3,900), with no step at the sliding window's edge (1,024) or at a global layer. At row 35 it stays near the
+prompt rows' level up to layer 23, then grows from 7% at layer 24 to 34% at layer 32 and 81% at layer 33.
+
+**Ruled out.**
+- *Overflow or underflow.* The f32 cache's largest |K| is 118 and largest |V| 444, against f16's 65,504. The rounding error
+  is 1.9–2.25e-4 relative on every layer and head. At most 243 elements per head are subnormal in f16.
+- *A layer type, K or V, or a position range.* Rounding subsets of the f32 arm's stored rows also moves rows 35 and 36, but
+  by an amount that does not track how much was rounded. At row 35, rounding all rows gives KL 0.37, global layers only 7.47,
+  sliding only 2.38, K only 1.06, V only 1.89, a single global layer 0.15 to 2.76. At row 36, rounding only layer 5 gives
+  5.30 and K only 6.54. Rounding the global rows older than the window, or only the newest 1,024, both move row 35 (4.24,
+  6.08).
+- *The f16 read path.* The flip comes from f16-rounded rows decoded by the f32 path, and from no f16 at all (the noise
+  arms), so it does not need the f16 kernels.
+
+**What it means.** Criterion (c) is a mean of a per-row quantity with no upper bound. Here a single row that the arm's own
+noise decides carries the whole verdict: 16 nats on one row of 640 is 0.025 of the mean. Gemma 3 4B's miss says nothing about
+the f16 cache that the f32 arm under norm noise does not also show. No fix to the cache is evident: no layer type or value
+range needs to stay f32.
+
+**Decided 2026-12-13 (the maintainer): `auto` stays f16 for Gemma 3 4B, and this section is the family's disclosure.** The
+reason: the miss is one ill-conditioned row that the f32 arm under f32-size noise also fails, so it is not evidence against
+the f16 cache, and f16 halves the cache (81 MB against 162 MB at depth 3,963). The registered verdict stays DOES NOT PASS.
+Not taken: amending the gate for future cells (an end-of-turn cut, a noise-floor arm or a clipped KL would be a new
+registration), and taking the family out of `auto` = f16.
