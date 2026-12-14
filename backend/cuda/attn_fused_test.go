@@ -72,25 +72,6 @@ func TestAttnFused_vsExact(t *testing.T) {
 	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused96 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
 		t.Skip("attn_fused pipelines not loaded (set GOINFER_CUDA_FAST_PREFILL=1)")
 	}
-	var pipe256X Pipeline
-	var pipe256XErr error
-	if e := r.do(func() error {
-		bmod, err := r.compileKV(r.kvPTX8(attnFusedBMPTX, attnFusedBMKV16PTX, attnFusedBMKV8PTX))
-		if err != nil {
-			pipe256XErr = err
-			return nil
-		}
-		p, err := r.dev.NewComputePipeline(bmod, "attn_fused_hd256_x")
-		if err != nil {
-			pipe256XErr = err
-			return nil
-		}
-		pipe256X = p
-		return nil
-	}); e != nil && pipe256XErr == nil {
-		pipe256XErr = e
-	}
-
 	type seam struct {
 		name         string
 		nH, nKV      int
@@ -99,7 +80,6 @@ func TestAttnFused_vsExact(t *testing.T) {
 		sinks        bool
 		M            int
 		startPos     int
-		hd256x       bool
 		outlierSharp bool
 		f16KV        bool
 		paged        bool
@@ -107,11 +87,10 @@ func TestAttnFused_vsExact(t *testing.T) {
 	}
 	// M ∈ {1, 7, 64, 65, 512} crosses the 64-row tile boundary from both sides; startPos ∈ {0, 5,
 	// large} covers the fresh pass and the chunked pass (prefillChunked calls with startPos > 0).
-	// hd 256 is attn_fused_hd256 (opt-in, useAttnFused256) on its 32-key tile; hd256x is attn_fused_hd256_x
-	// (split-f16 Q and P, 8 warps on the same tile). Their gqa seam is 16 query heads over 2 KV heads (8:1),
-	// and startPos 1024 puts their key tiles across a KV block boundary at an odd tile.
+	// hd 256 is attn_fused_hd256 (opt-in, useAttnFused256) on its 32-key tile and 256-thread block. Its gqa seam is 16
+	// query heads over 2 KV heads (8:1), and startPos 1024 puts its key tiles across a KV block boundary at an odd tile.
 	var cases []seam
-	addSeams := func(prefix string, hd int, hd256x bool) {
+	addSeams := func(prefix string, hd int) {
 		gq := 8
 		if hd == 256 {
 			gq = 16
@@ -119,19 +98,18 @@ func TestAttnFused_vsExact(t *testing.T) {
 		for _, M := range []int{1, 7, 64, 65, 512} {
 			for _, sp := range []int{0, 5, 1024} {
 				cases = append(cases,
-					seam{name: fmt.Sprintf("%s/M%d/sp%d/mha", prefix, M, sp), nH: 4, nKV: 4, hd: hd, M: M, startPos: sp, hd256x: hd256x},
-					seam{name: fmt.Sprintf("%s/M%d/sp%d/gqa", prefix, M, sp), nH: gq, nKV: 2, hd: hd, M: M, startPos: sp, hd256x: hd256x},
-					seam{name: fmt.Sprintf("%s/M%d/sp%d/window", prefix, M, sp), nH: 4, nKV: 2, hd: hd, window: 96, M: M, startPos: sp, hd256x: hd256x},
-					seam{name: fmt.Sprintf("%s/M%d/sp%d/sinks", prefix, M, sp), nH: 4, nKV: 2, hd: hd, sinks: true, M: M, startPos: sp, hd256x: hd256x},
-					seam{name: fmt.Sprintf("%s/M%d/sp%d/window+sinks+gqa", prefix, M, sp), nH: 8, nKV: 2, hd: hd, window: 96, sinks: true, M: M, startPos: sp, hd256x: hd256x},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/mha", prefix, M, sp), nH: 4, nKV: 4, hd: hd, M: M, startPos: sp},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/gqa", prefix, M, sp), nH: gq, nKV: 2, hd: hd, M: M, startPos: sp},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/window", prefix, M, sp), nH: 4, nKV: 2, hd: hd, window: 96, M: M, startPos: sp},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/sinks", prefix, M, sp), nH: 4, nKV: 2, hd: hd, sinks: true, M: M, startPos: sp},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/window+sinks+gqa", prefix, M, sp), nH: 8, nKV: 2, hd: hd, window: 96, sinks: true, M: M, startPos: sp},
 				)
 			}
 		}
 	}
 	for _, hd := range []int{64, 96, 128, 256} {
-		addSeams(fmt.Sprintf("hd%d", hd), hd, false)
+		addSeams(fmt.Sprintf("hd%d", hd), hd)
 	}
-	addSeams("hd256x", 256, true)
 
 	// Outlier Q/K channels (30-100x the base dims in both 128-dim halves) + sharp attention + non-identity
 	// paged KV, for both hd 256 entries. f16kv rounds K/V through f16rne so both paths see identical f16 cache
@@ -149,19 +127,6 @@ func TestAttnFused_vsExact(t *testing.T) {
 				hd:           256,
 				M:            65,
 				startPos:     100,
-				outlierSharp: true,
-				f16KV:        f16KV,
-				paged:        true,
-				reportOnly:   true,
-			},
-			seam{
-				name:         fmt.Sprintf("hd256x/outlier+sharp/%s", kvTag),
-				nH:           16,
-				nKV:          2,
-				hd:           256,
-				M:            65,
-				startPos:     100,
-				hd256x:       true,
 				outlierSharp: true,
 				f16KV:        f16KV,
 				paged:        true,
@@ -319,16 +284,11 @@ func TestAttnFused_vsExact(t *testing.T) {
 				// fused: one block per (head, 64-row query tile)
 				pipe, shmem := r.attnFusedFor(c.hd)
 				blockX := uint32(attnFusedThreads)
-				if c.hd256x {
-					if pipe256X == (Pipeline{}) {
-						return fmt.Errorf("attn_fused_hd256_x did not load: a missing kernel is not a pass (%v)", pipe256XErr)
-					}
-					pipe, shmem, blockX = pipe256X, attnFused256Shmem, 256
-				} else if c.hd == 256 {
+				if c.hd == 256 {
 					if r.bAttnFused256 == (Pipeline{}) {
 						return fmt.Errorf("attn_fused_hd256 did not load: a missing kernel is not a pass")
 					}
-					pipe, shmem = r.bAttnFused256, attnFused256Shmem
+					pipe, shmem, blockX = r.bAttnFused256, attnFused256Shmem, attnFused256Threads
 				}
 				fuCfg := LaunchConfig{GridX: uint32(c.nH), GridY: uint32((c.M + attnFusedBM - 1) / attnFusedBM),
 					GridZ: 1, BlockX: blockX, BlockY: 1, BlockZ: 1, SharedMemBytes: shmem}

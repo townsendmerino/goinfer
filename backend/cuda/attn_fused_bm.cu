@@ -144,11 +144,8 @@ __device__ __forceinline__ void stage_tile_vec(const KV_T* __restrict__ kc, cons
     constexpr int DV = HD / KV_VW;          // vector loads a key row
     constexpr int NK = BN * DV;             // K loads a tile
     constexpr int NV = (BN / 2) * DV;       // V units (two loads each) a tile
-    // Loads in flight a batch. At hd 256, Q and O already hold 192 registers a thread, so the batch is halved to keep the
-    // kernel out of local memory (TestKernelLocalMemoryCensus).
-    constexpr int KCAP = HD >= 256 ? 4 : 8, VCAP = HD >= 256 ? 2 : 4;
-    constexpr int BK = (NK / NT) < KCAP ? (NK / NT) : KCAP;
-    constexpr int BV = (NV / NT) < VCAP ? (NV / NT) : VCAP;
+    constexpr int BK = (NK / NT) < 8 ? (NK / NT) : 8;
+    constexpr int BV = (NV / NT) < 4 ? (NV / NT) : 4;
     static_assert(NK % (NT * BK) == 0 && NV % (NT * BV) == 0, "a full tile divides into whole batches");
     const int tid = threadIdx.x;
 #pragma unroll 1
@@ -494,18 +491,6 @@ extern "C" __global__ void attn_fused_bm128_hd128(const float* __restrict__ q, c
     attn_fused_impl<128, 128, 64>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
 }
 
-// attn_fused_hd256: head dim 256 on a 64-row query tile and a 32-key tile. A 64-key tile at hd 256 needs Ksh + Vtsh of
-// 70,656 bytes, over sm_75's 64 KiB a block; 32 keys need 37,376, under the 48 KiB default, so the launch needs no opt-in
-// attribute. The query tile stays at 64 rows because Q and O live in registers per warp (64 + 128 a thread at hd 256), so
-// the row count sets the register file's use, not shared memory. kStride (264 halves, 132 words) and vStride (40 halves,
-// 20 words) keep both mma-loop reads free of bank conflicts.
-extern "C" __global__ void attn_fused_hd256(const float* __restrict__ q, const KV_T* __restrict__ kc,
-                                            const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
-                                            int startPos, float scale, int window, int M,
-                                            float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
-    attn_fused_impl<256, 64, 32>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
-}
-
 // split_f32_to_half2 represents two finite float32 values as hi + lo / loScale, each packed as a half2.
 // loScale is a power of two that lifts the exact f32 residual (x - float(f16(x))) into normal f16 range without
 // overflowing f16 for the caller's input bound.
@@ -607,17 +592,18 @@ __device__ __forceinline__ void stage_tile_vec_nt(const KV_T* __restrict__ kc, c
     }
 }
 
-// attn_fused_hd256_x: split-f16 precision variant of attn_fused_hd256 on the same 64-row query tile, 32-key tile,
-// and 37,376 B dynamic shared memory (Ksh[32][264] + Vtsh[256][40] halves, under sm_75's 48 KiB default).
-// Launch contract: GridX = nH, GridY = ceil(M / 64), BlockX = 256 (8 warps: 4 query strips x 2 128-dim halves),
+// attn_fused_hd256: head dim 256 on a 64-row query tile and a 32-key tile, with Q and P each carried as two f16 halves
+// (hi + lo) through their MMAs, so neither is rounded to f16 against the exact path's f32. A 64-key tile at hd 256 would need
+// 70,656 B of Ksh + Vtsh, over sm_75's 64 KiB a block; 32 keys need 37,376 B (Ksh[32][264] + Vtsh[256][40] halves), under
+// the 48 KiB default, so the launch needs no opt-in attribute.
+// Launch contract: GridX = nH, GridY = ceil(M / 64), BlockX = 256 (8 warps: 4 query strips x 2 halves of the head),
 // SharedMemBytes = 37,376.
 //
-// Splitting the 256 head dims across two warps halves per-thread O accumulators (64 regs) and Q fragments (32 hi + 32 lo),
-// keeping both Q and P split-f16 in registers with no local-memory spills and 8 active warps per SM.
-// Q is split as qScale * (qHi + qLo / 2048) with exact power-of-two qScale when max|q| > 32768; P is split as
-// pHi + pLo / 2^25 so normal weights retain ~22-23 bits and subnormal tail weights stay representable down to ~1e-12.
-// After QK^T finishes, Ksh's 16,896 B buffer is reused for the 16,384 B partial-score exchange between the two dim halves.
-extern "C" __global__ void __launch_bounds__(256, 1) attn_fused_hd256_x(
+// Splitting the head across two warps halves each thread's O accumulators (64 registers) and Q fragments (32 hi + 32 lo),
+// which keeps the kernel out of local memory. Q is split as qScale * (qHi + qLo / 2048), with an exact power-of-two qScale
+// when max|q| > 32768; P is split as pHi + pLo / 2^25, so normal weights keep about 22 bits and small tail weights stay
+// representable down to about 1e-12. After QK^T, Ksh's buffer holds the partial-score exchange between the two halves.
+extern "C" __global__ void __launch_bounds__(256, 1) attn_fused_hd256(
     const float* __restrict__ q, const KV_T* __restrict__ kc,
     const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
     int startPos, float scale, int window, int M,

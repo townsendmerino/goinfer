@@ -347,6 +347,9 @@ func (r *cudaResident) useAttnFused(hd, M int) (uint32, bool) {
 	return sh, true
 }
 
+// attnFused256Threads is attn_fused_hd256's block: 8 warps, 4 query strips of 16 rows times 2 halves of the head.
+const attnFused256Threads = 256
+
 // attnFused256Shmem is attn_fused_hd256's dynamic shared memory: Ksh[32][256+KPAD] plus Vtsh[256][32+KPAD], in halves.
 const attnFused256Shmem = 2 * (32*(256+attnFusedKPAD) + 256*(32+attnFusedKPAD))
 

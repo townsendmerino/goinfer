@@ -621,6 +621,15 @@ func adCasesFlash() []adCase {
 	return cs
 }
 
+// adFusedThreads is a fused attention kernel's block: 32 threads a 16-row warp strip, and attn_fused_hd256's two warps a
+// strip (one per half of the head).
+func adFusedThreads(hd, bm int) int {
+	if hd == 256 {
+		return 2 * bm / 16 * 32
+	}
+	return bm / 16 * 32
+}
+
 // attn_fused_hd{64,96,128} and the six attn_fused_bm* tile variants (hd 64 and 128 only): the tensor-core prefill kernels.
 func adCasesFused() []adCase {
 	type k struct {
@@ -658,7 +667,7 @@ func adCasesFused() []adCase {
 								kc, vc := r.kv(adRand(nTot*kvDim, 82, 1), f16), r.kv(adRand(nTot*kvDim, 83, 1), f16)
 								ctx := r.zeros(M * nH * hd)
 								shared := 2 * (bn*(hd+attnFusedKPAD) + hd*(bn+attnFusedKPAD))
-								r.launch(m, name, adCfg(nH, (M+bm-1)/bm, 1, bm/16*32, shared), gc.Arg(q), kc, vc, r.kvt(nTot),
+								r.launch(m, name, adCfg(nH, (M+bm-1)/bm, 1, adFusedThreads(hd, bm), shared), gc.Arg(q), kc, vc, r.kvt(nTot),
 									adI(nH), adI(nKV), adI(hd), adI(startPos), gc.ArgValue(adScale(hd)), adI(window), adI(M), gc.Arg(ctx), adSink(r, nH, sink))
 								return [][]float32{r.read(ctx, M*nH*hd)}
 							}})

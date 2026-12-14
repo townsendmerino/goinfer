@@ -11,6 +11,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,7 +20,10 @@ import (
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/fidelity"
 	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 var (
@@ -939,8 +943,7 @@ func pt14LaunchExact(r *cudaResident, l, startPos, M int, qB, out Buffer) error 
 // TestPT14_sensitivity reads how far the 35B's last-row logits move under a known perturbation of attention alone
 // (PT14_REAL=1), beside the two fused kernels, at 2,048 tokens where the served exact path is attn_batched bit for bit. Each
 // perturbed arm overwrites every hd 256 fused launch's output: with attn_batched's output times (1 + eps*g), g a fixed-seed
-// standard normal per element; with attn_fused_hd256_x's output; or keeps attn_fused_hd256's. All are compared with the
-// served exact arm. A per-layer line reports attn_fused_hd256_x against attn_batched on the same inputs.
+// standard normal per element, or keeps attn_fused_hd256's. All are compared with the served exact arm.
 func TestPT14_sensitivity(t *testing.T) {
 	testgate.RequireHeavy(t)
 	if os.Getenv("PT14_REAL") == "" {
@@ -955,17 +958,6 @@ func TestPT14_sensitivity(t *testing.T) {
 	}
 	defer mc.Close()
 	rf := mustResident(t, mc)
-	var pipeX Pipeline
-	if e := rf.do(func() error {
-		bmod, err := rf.compileKV(rf.kvPTX8(attnFusedBMPTX, attnFusedBMKV16PTX, attnFusedBMKV8PTX))
-		if err != nil {
-			return err
-		}
-		pipeX, err = rf.dev.NewComputePipeline(bmod, "attn_fused_hd256_x")
-		return err
-	}); e != nil {
-		t.Fatalf("attn_fused_hd256_x: %v", e)
-	}
 	_, _, _, _, _, _, vocab := mc.Dims()
 	tokens := kv0TextTokens(t, gguf)(vocab)
 	const n = 2048
@@ -1020,50 +1012,309 @@ func TestPT14_sensitivity(t *testing.T) {
 			}))
 		}
 		rep("attn_fused_hd256", run(true, nil))
-		var worstX float64 = 1
-		rep("attn_fused_hd256_x", run(true, func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error {
-			Ly := &r.layers[l]
-			args := []gpu.KernelArg{Arg(q), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)),
-				gpu.ArgValue(int32(Ly.hd)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(r.attnScale), gpu.ArgValue(Ly.window), gpu.ArgValue(int32(M)),
-				Arg(ctx), r.sinkArg(l)}
-			if e := r.launch(pipeX, LaunchConfig{GridX: uint32(r.nH), GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1, BlockX: 256,
-				BlockY: 1, BlockZ: 1, SharedMemBytes: attnFused256Shmem}, r.kvScaled(l, args...)...); e != nil {
-				return e
+	}
+}
+
+// TestPT14_refProbe prices a CPU reference for a PT14 fidelity gate (PT14_REF=<safetensors dir>): the checkpoint loaded
+// weight-only int8 with f32 activations and the exact attention (GOINFER_CPU_FAST_ATTENTION=0 in the environment), then one
+// batched prefill of each length in PT14_REF_N (default 512,2048), timed, with the process's peak resident memory.
+func TestPT14_refProbe(t *testing.T) {
+	testgate.RequireHeavy(t)
+	dir := os.Getenv("PT14_REF")
+	if dir == "" {
+		t.Skip("set PT14_REF")
+	}
+	gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	t0 := time.Now()
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cpu", Quant: "int8", DirectLoad: true})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer m.Close()
+	fmt.Fprintf(os.Stderr, "[ref] load %.1f s; %s\n", time.Since(t0).Seconds(), pt14VmHWM())
+	_, _, _, _, _, _, vocab := m.Dims()
+	tokens := kv0TextTokens(t, gguf)(vocab)
+	ns := []int{512, 2048}
+	if v := os.Getenv("PT14_REF_N"); v != "" {
+		ns = ns[:0]
+		for _, f := range strings.Split(v, ",") {
+			n, err := strconv.Atoi(f)
+			if err != nil {
+				t.Fatalf("PT14_REF_N: %v", err)
 			}
-			qDim := r.nH * Ly.hd
-			exB := r.tf(M * qDim)
-			defer r.dev.ReleaseBuf(exB)
-			if e := pt14LaunchExact(r, l, startPos, M, q, exB); e != nil {
-				return e
+			ns = append(ns, n)
+		}
+	}
+	for _, n := range ns {
+		ids := tokens(n, 4242)
+		t1 := time.Now()
+		out, err := m.PrefillLogitsForTest(context.Background(), ids, m.NewCache(n+64))
+		if err != nil {
+			t.Fatalf("prefill %d: %v", n, err)
+		}
+		s := time.Since(t1).Seconds()
+		fmt.Fprintf(os.Stderr, "[ref] prefill %5d tokens: %.1f s (%.1f tokens/s), argmax %d; %s\n", n, s, float64(n)/s, kv0Argmax(out), pt14VmHWM())
+	}
+}
+
+func pt14VmHWM() string {
+	b, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return err.Error()
+	}
+	var parts []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(l, "VmHWM:") || strings.HasPrefix(l, "VmRSS:") || strings.HasPrefix(l, "VmSwap:") {
+			parts = append(parts, strings.Join(strings.Fields(l), " "))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// pt14Corpora returns two token streams, the repository's non-test Go source and its docs' Markdown, each its files in path
+// order, encoded until it holds at least need tokens.
+func pt14Corpora(t *testing.T, ggufPath string, need int) [2][]int {
+	tk, err := tokenizer.LoadGGUF(ggufPath)
+	if err != nil {
+		t.Fatalf("tokenizer: %v", err)
+	}
+	var out [2][]int
+	for ci, pick := range []func(string) bool{
+		func(p string) bool {
+			return strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") && !strings.Contains(p, "testdata/")
+		},
+		func(p string) bool { return strings.HasPrefix(p, "docs/") && strings.HasSuffix(p, ".md") },
+	} {
+		var files []string
+		if err := filepath.WalkDir("../..", func(p string, d os.DirEntry, err error) error {
+			rel := "/" + strings.TrimPrefix(p, "../../")
+			if err == nil && !d.IsDir() && pick(rel[1:]) && !strings.Contains(rel, "/.") {
+				files = append(files, p)
 			}
-			if e := r.stream.Sync(); e != nil {
-				return e
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(files)
+		var sb strings.Builder
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
 			}
-			ex, fu := make([]float32, M*qDim), make([]float32, M*qDim)
-			if e := gpu.Download(exB, ex); e != nil {
-				return e
-			}
-			if e := gpu.Download(ctx, fu); e != nil {
-				return e
-			}
-			w := 1.0
-			for m := range M {
-				for h := range r.nH {
-					off := m*qDim + h*Ly.hd
-					var dot, na, nb float64
-					for d := range Ly.hd {
-						a, b := float64(ex[off+d]), float64(fu[off+d])
-						dot, na, nb = dot+a*b, na+a*a, nb+b*b
-					}
-					if na > 0 && nb > 0 {
-						w = math.Min(w, dot/math.Sqrt(na*nb))
-					}
+			sb.Write(b)
+			if sb.Len() >= 200_000 {
+				ids, err := tk.Encode(sb.String(), false)
+				if err != nil {
+					t.Fatalf("encode: %v", err)
+				}
+				out[ci] = append(out[ci], ids...)
+				sb.Reset()
+				if len(out[ci]) >= need {
+					break
 				}
 			}
-			worstX = math.Min(worstX, w)
-			fmt.Fprintf(os.Stderr, "[sens-x] layer %2d pass@%5d: worst per-(row, head) cosine against attn_batched %.8f\n", l, startPos, w)
-			return nil
-		}))
-		fmt.Fprintf(os.Stderr, "[sens] seed %d: attn_fused_hd256_x worst per-layer cosine %.8f\n", seed, worstX)
+		}
+		if len(out[ci]) < need {
+			t.Fatalf("corpus %d holds %d tokens, need %d", ci, len(out[ci]), need)
+		}
 	}
+	return out
+}
+
+// TestPT14_gate is the PT14 fidelity gate (docs/measurements/pt14f-hd256-gate-2026-12-14/README.md registers it): the served
+// prefill (the exact arm) against GOINFER_CUDA_FAST_PREFILL=hd256's attn_fused_hd256 (the candidate) on Qwen3.6-35B-A3B,
+// both scored against the text's own next tokens. Each prompt is a disjoint window of the repository's Go source or docs:
+// K tokens prefilled, then the next PT14_POS tokens teacher-forced by decode from the arm's own state, each position
+// recording whether the arm's argmax is the true token and the true token's negative log-likelihood (fidelity.Position's
+// KL against a one-hot reference). PT14_GATE=pilot|gate, PT14_GATE_OUT=<dir>, PT14_GATE_N prompts a cell, PT14_GATE_K the
+// cells' K. Pilot windows come from each corpus's end and gate windows from its start, so the two sets share no text.
+func TestPT14_gate(t *testing.T) {
+	testgate.RequireHeavy(t)
+	mode, outDir := os.Getenv("PT14_GATE"), os.Getenv("PT14_GATE_OUT")
+	if mode == "" {
+		t.Skip("set PT14_GATE=pilot|gate and PT14_GATE_OUT")
+	}
+	if (mode != "pilot" && mode != "gate") || outDir == "" {
+		t.Fatalf("PT14_GATE=%q PT14_GATE_OUT=%q", mode, outDir)
+	}
+	envInt := func(k string, def int) int {
+		if v, err := strconv.Atoi(os.Getenv(k)); err == nil && v > 0 {
+			return v
+		}
+		return def
+	}
+	n, nPos := envInt("PT14_GATE_N", 2), envInt("PT14_POS", 32)
+	ks := []int{8192, 24576}
+	if v := os.Getenv("PT14_GATE_K"); v != "" {
+		ks = ks[:0]
+		for _, f := range strings.Split(v, ",") {
+			k, err := strconv.Atoi(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ks = append(ks, k)
+		}
+	}
+	path, gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw"), modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	requireDeviceAndFile(t, gguf)
+	need := 0
+	for _, k := range ks {
+		need += (n + 1) / 2 * (k + nPos)
+	}
+	corp := pt14Corpora(t, gguf, need)
+	// Windows: corpus i%2 for prompt i, consecutive and disjoint within a corpus across both cells.
+	var cursor [2]int
+	window := func(ci, l int) []int {
+		c := corp[ci]
+		var w []int
+		if mode == "gate" {
+			w = c[cursor[ci] : cursor[ci]+l]
+		} else {
+			w = c[len(c)-cursor[ci]-l : len(c)-cursor[ci]]
+		}
+		cursor[ci] += l
+		return w
+	}
+	type promptW struct {
+		id  string
+		ids []int
+	}
+	cellsW := make([][]promptW, len(ks))
+	var all [][]int
+	for i, k := range ks {
+		for p := range n {
+			ci := p % 2
+			w := window(ci, k+nPos)
+			cellsW[i] = append(cellsW[i], promptW{fmt.Sprintf("k%d/%s%d", k, [2]string{"go", "md"}[ci], p/2), w})
+			all = append(all, w)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "[gate] mode %s, cells %v, %d prompts a cell, %d positions a prompt, prompt-set hash %s\n",
+		mode, ks, n, nPos, fidelity.PromptSetHash(all))
+
+	mc, err := loadLikeServe(t, path, "-moe-cache-experts", "-ctx", "32768")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	if !rf.recurrent() || !rf.fastAttn || rf.bAttnFused256 == (Pipeline{}) || rf.kvI8 {
+		t.Fatalf("recurrent=%v fastAttn=%v hd256 loaded=%v kvI8=%v", rf.recurrent(), rf.fastAttn, rf.bAttnFused256 != (Pipeline{}), rf.kvI8)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
+	defer cancel()
+	start := time.Now()
+	score := func(logits []float32, target int) fidelity.Position {
+		mx := math.Inf(-1)
+		for _, v := range logits {
+			mx = math.Max(mx, float64(v))
+		}
+		var sum float64
+		for _, v := range logits {
+			sum += math.Exp(float64(v) - mx)
+		}
+		return fidelity.Position{Agree: kv0Argmax(logits) == target, KL: mx + math.Log(sum) - float64(logits[target])}
+	}
+	arm := func(on bool, ids []int, embs [][]float32, k int) ([]fidelity.Position, []int) {
+		rf.fastAttn256 = on
+		defer func() { rf.fastAttn256 = false }()
+		rf.Reset()
+		fa0 := rf.fastAttnLaunches
+		logits, e := rf.PrefillLast(ctx, embs[:k], 0)
+		if e != nil {
+			t.Fatalf("prefill: %v", e)
+		}
+		if fa := rf.fastAttnLaunches - fa0; (fa > 0) != on {
+			t.Fatalf("arm on=%v launched %d fused attentions", on, fa)
+		}
+		var ps []fidelity.Position
+		var am []int
+		for j := range nPos {
+			ps = append(ps, score(logits, ids[k+j]))
+			am = append(am, kv0Argmax(logits))
+			if j+1 < nPos {
+				if logits, e = rf.Forward(embs[k+j], k+j); e != nil {
+					t.Fatalf("decode %d: %v", j, e)
+				}
+				logits = slices.Clone(logits)
+			}
+		}
+		return ps, am
+	}
+	var cells []fidelity.Cell
+	done, total := 0, len(ks)*n
+	for i, k := range ks {
+		cell := fidelity.Cell{Name: fmt.Sprintf("k%d", k)}
+		for p, pw := range cellsW[i] {
+			embs := make([][]float32, len(pw.ids))
+			for j, id := range pw.ids {
+				embs[j] = slices.Clone(mc.EmbedResidentForTest(id))
+			}
+			var ex, ca []fidelity.Position
+			var amE, amC []int
+			if p%2 == 0 {
+				ex, amE = arm(false, pw.ids, embs, k)
+				ca, amC = arm(true, pw.ids, embs, k)
+			} else {
+				ca, amC = arm(true, pw.ids, embs, k)
+				ex, amE = arm(false, pw.ids, embs, k)
+			}
+			cell.Prompts = append(cell.Prompts, fidelity.Prompt{ID: pw.id, Candidate: ca, Exact: ex})
+			same, agE, agC := 0, 0, 0
+			var nllE, nllC float64
+			for j := range nPos {
+				if amE[j] == amC[j] {
+					same++
+				}
+				agE, agC = agE+int(b2i(ex[j].Agree)), agC+int(b2i(ca[j].Agree))
+				nllE, nllC = nllE+ex[j].KL, nllC+ca[j].KL
+			}
+			done++
+			el := time.Since(start)
+			fmt.Fprintf(os.Stderr, "[gate] %d/%d %s: agree exact %d candidate %d of %d; mean NLL exact %.4f candidate %.4f; arms' argmax equal %d of %d; %.0f s elapsed, ~%.0f s left\n",
+				done, total, pw.id, agE, agC, nPos, nllE/float64(nPos), nllC/float64(nPos), same, nPos, el.Seconds(),
+				el.Seconds()/float64(done)*float64(total-done))
+		}
+		cells = append(cells, cell)
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(outDir, mode+"-positions.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fidelity.WritePositions(f, cells); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	crit := fidelity.Criteria{AgreeMarginPts: 1, KLMargin: 0.01, Alpha: 0.05}
+	v, err := fidelity.NonInferior(cells, crit)
+	if err != nil {
+		t.Fatalf("grade: %v", err)
+	}
+	for _, c := range cells {
+		s := v.PerCell[c.Name]
+		fmt.Fprintf(os.Stderr, "[gate] cell %s: %d prompts, agreement candidate %.2f%% exact %.2f%% (difference %.2f, lower bound %.2f); mean NLL candidate %.5f exact %.5f (ratio %.5f, upper bound %.5f)\n",
+			c.Name, s.Prompts, s.AgreeCandPct, s.AgreeExactPct, s.AgreeDiffPts, s.AgreeDiffLCB, s.MeanKLCand, s.MeanKLExact, s.KLRatio, s.KLRatioUCB)
+	}
+	p := v.Pooled
+	fmt.Fprintf(os.Stderr, "[gate] pooled: %d prompts, %d positions, agreement difference %.3f (lower bound %.3f), NLL ratio %.5f (upper bound %.5f), discordant positions %d\n",
+		p.Prompts, p.Positions, p.AgreeDiffPts, p.AgreeDiffLCB, p.KLRatio, p.KLRatioUCB, p.DiscordantPositions)
+	verdict := "FAIL"
+	switch {
+	case v.Pass:
+		verdict = "PASS"
+	case p.AgreeDiffLCB > -2*crit.AgreeMarginPts && p.KLRatioUCB <= 1+2*crit.KLMargin:
+		verdict = "AMBIGUOUS"
+	}
+	if mode == "pilot" {
+		fmt.Fprintf(os.Stderr, "[gate] pilot reading (not a verdict): %s %v\n", verdict, v.Reasons)
+		return
+	}
+	fmt.Fprintf(os.Stderr, "[gate] VERDICT %s %v\n", verdict, v.Reasons)
 }
