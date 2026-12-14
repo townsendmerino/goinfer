@@ -1,0 +1,23 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6537 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.81 GiB free — capping to 48 (3.20 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 445 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:141: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/96/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=48 off="" splitkvForced=false VmHWM=36371.5MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:153: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+=== RUN   TestPrefillDecomp/app_2048@2048_trace
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:171: app 2048@2048 ops: launches=129535 (fastAttn=0 exactAttn=0 splitAttnGroups=80 folded=80) asyncUp=45028(18996.19MiB) moeHits=3827 moeMisses=11257 peakLive=369.17MiB logits=542e4f5bd2f582b0
+[round] app 2048@2048 round=1 kind=U load=1.05 availGiB=40.3 wall=5.213
+[round] app 2048@2048 round=1 kind=C load=1.04 availGiB=40.3 wall=5.229 gemv=1.358 attn=0.336 rec=0.142 glue=0.019 moe=3.346 catSum=5.201
+[round] app 2048@2048 round=1 kind=F load=1.03 availGiB=40.3 wall=6.253 gemv=1.357 attn=0.336 rec=0.142 glue=0.019 moe=4.371 catSum=6.226 route=0.353 admit=1.766 expert=1.447 fold=0.043 shared=0.726
+    prefill_decomp_test.go:171: app 2048@2048 rounds done: logits 542e4f5bd2f582b0 in every pass; VmHWM=36531.2MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (74.44s)
+    --- PASS: TestPrefillDecomp/app_2048@2048_trace (10.20s)
+PASS
+ledger: 5 device(s) released in this run

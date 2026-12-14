@@ -1,0 +1,24 @@
+=== fidelity qwen7 max start 2026-12-14 12:43:56 PST
+loadavg: 1.06 1.08 1.52
+MemAvailable:   60688396 kB
+620.70.06, 844 MiB, 68.25, 1905 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (465 MiB of scratch; 593 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:213: PLAN /home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf: resident context 16384 positions; 
+NULLARM K=16352 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m13.984998418s)
+FIDELITY K=16352 prompt=0: cos=0.99977882 maxAbs=3.0339e-01 argmax=14359/14359 match=true decode=5/32 firstDiv=4 (fastAttn=224 fastGemm=1568)
+NULLARM K=16352 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m14.46075698s)
+FIDELITY K=16352 prompt=1: cos=0.99993557 maxAbs=4.0617e-01 argmax=760/760 match=true decode=32/32 firstDiv=-1 (fastAttn=224 fastGemm=1568)
+NULLARM K=16352 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m14.376367101s)
+FIDELITY K=16352 prompt=2: cos=0.99992327 maxAbs=3.1734e-01 argmax=15/15 match=true decode=22/32 firstDiv=12 (fastAttn=224 fastGemm=1568)
+NULLARM K=16352 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m14.404974763s)
+FIDELITY K=16352 prompt=3: cos=0.99991941 maxAbs=4.0134e-01 argmax=1959/1959 match=true decode=32/32 firstDiv=-1 (fastAttn=224 fastGemm=1568)
+NULLARM K=16352 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m14.429613477s)
+FIDELITY K=16352 prompt=4: cos=0.99984850 maxAbs=4.4879e-01 argmax=82/82 match=true decode=32/32 firstDiv=-1 (fastAttn=224 fastGemm=1568)
+    q4k_phi3_resident_test.go:412: FIDELITY SUMMARY K=16352: prompts=5 minCos=0.99977882 worstMaxAbs=4.4879e-01 argmax=5/5 decode32=123/160
+--- PASS: TestQ4KFastPrefill_modelFidelity (2033.86s)
+PASS
+ledger: 3 device(s) released in this run
+=== fidelity qwen7 exit 0 end 2026-12-14 13:17:50 PST
