@@ -107,6 +107,7 @@ var Settings = []Setting{
 	{Name: "direct-load", Flag: "direct-load", Apps: Chat | Serve, Env: "GOINFER_GGUF_DIRECT", EnvRole: EnvStartup, Option: "DirectLoad", Default: "false", Doc: "docs/flags.md", Help: directLoadHelp},
 	{Name: "fit", Flag: "fit", Apps: Chat | Serve, Option: "DisableFit", Default: "true", Doc: "docs/flags.md", Help: fitHelp},
 	{Name: "exact-prefill", Flag: "exact-prefill", Apps: Chat | Serve, Option: "ExactPrefill", Default: "false", Doc: "docs/flags.md", Help: ExactPrefillHelp},
+	{Name: "fast-prefill-q4k", Flag: "fast-prefill-q4k", Apps: Chat | Serve, Option: "FastPrefillQ4K", Default: "false", Doc: "docs/flags.md", Help: FastPrefillQ4KHelp},
 	{Name: "cpu-exact-prefill", Flag: "cpu-exact-prefill", Apps: Chat | Serve, Default: "false", Doc: "docs/flags.md", Help: CPUExactPrefillHelp},
 	{Name: "windowed-kv", Flag: "windowed-kv", Apps: Chat | Serve, Option: "ResidentWindowedKV", Default: "true", Doc: "docs/flags.md", Help: WindowedKVHelp},
 	{Name: "moe-step", Flag: "moe-step", Apps: Chat | Serve, Option: "ResidentMoEStep", Default: "true", Doc: "docs/flags.md", Help: MoEStepHelp},

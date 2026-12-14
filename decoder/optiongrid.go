@@ -427,6 +427,17 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathSpecVerify:       ogTestedBy("TestOptionPath_specVerify"),
 		pathSessionLifecycle: ogNACell("selects prefill numerics; a session's reuse rules do not depend on them"),
 	},
+	// A q4k-lane model's CUDA prefill on the fast levers; the option changes only whether choosePassKernels lets such a model's
+	// ordinary prefill take them.
+	"FastPrefillQ4K": ogMerge(
+		ogCPUNA("a CUDA prefill option; the CPU has no q4k fast prefill"),
+		map[ogPath]ogCell{
+			pathResidentDecode:   ogNACell("selects how a prompt is ingested; decode is one token"),
+			pathResidentPrefill:  ogTestedBy("TestFastPrefillQ4K_optionReachesThePass"),
+			pathSpecVerify:       ogNACell("verify forces the exact kernels at every tail but an ordinary prefill's (choosePassKernels)"),
+			pathSessionLifecycle: ogNACell("selects prefill numerics; a session's reuse rules do not depend on them"),
+		},
+	),
 	"CPUBatchDecode": ogMerge(
 		ogResidentNA("chooses the CPU's MC3c batching; a resident batches through its own MC3"),
 		map[ogPath]ogCell{

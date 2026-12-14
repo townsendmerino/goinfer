@@ -184,3 +184,47 @@ func TestChoosePassKernels_g32OptIn(t *testing.T) {
 		})
 	}
 }
+
+// fastPrefillOptsModel is a residentModel that answers only the two prefill options selectFastPrefill reads.
+type fastPrefillOptsModel struct {
+	residentModel
+	exact, q4k bool
+}
+
+func (m fastPrefillOptsModel) ExactPrefill() bool   { return m.exact }
+func (m fastPrefillOptsModel) FastPrefillQ4K() bool { return m.q4k }
+
+// TestFastPrefillQ4K_optionReachesThePass holds Options.FastPrefillQ4K (--fast-prefill-q4k) to its contract through
+// selectFastPrefill, which a load calls, and choosePassKernels, which a pass calls: omitted, an actG32 model's pass is
+// exact; given, it takes the levers; with Options.ExactPrefill (--exact-prefill) as well, exact wins. An int4 model is
+// unaffected by it.
+func TestFastPrefillQ4K_optionReachesThePass(t *testing.T) {
+	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "")
+	for _, tc := range []struct {
+		name               string
+		actG32, q4k, exact bool
+		wantFast           bool
+	}{
+		{"q4k model, flag omitted", true, false, false, false},
+		{"q4k model, --fast-prefill-q4k", true, true, false, true},
+		{"q4k model, both flags: exact wins", true, true, true, false},
+		{"int4 model, flag omitted", false, false, false, true},
+		{"int4 model, --fast-prefill-q4k", false, true, false, true},
+		{"int4 model, --exact-prefill", false, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &cudaResident{actG32: tc.actG32}
+			r.selectFastPrefill(fastPrefillOptsModel{exact: tc.exact, q4k: tc.q4k})
+			r.choosePassKernels(0, 1024, tailLastLogits, nil)
+			if got := !r.forceExactKernels && r.fastAttn && r.fastGemm; got != tc.wantFast {
+				t.Errorf("pass fast=%v (forceExactKernels=%v fastAttn=%v fastGemm=%v fastG32=%v), want %v",
+					got, r.forceExactKernels, r.fastAttn, r.fastGemm, r.fastG32, tc.wantFast)
+			}
+			if tc.actG32 {
+				if got := r.gemmG32MMAEligible("q4k", 3072, 1024); got != tc.wantFast {
+					t.Errorf("gemmG32MMAEligible = %v, want %v", got, tc.wantFast)
+				}
+			}
+		})
+	}
+}

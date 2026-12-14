@@ -330,10 +330,7 @@ func (s *buildState) bindFastPrefill(r *cudaResident, m residentModel) {
 	// L2 fused prefill attention: default on above fastPrefillFloor;
 	// GOINFER_CUDA_FAST_PREFILL=0 or Options.ExactPrefill keeps the exact path. Own module, prefill_batched.ptx untouched. A
 	// load failure is not fatal: bAttnFused* stay zero and every selection site falls back to attn_batched, the exact path.
-	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
-	if m.ExactPrefill() { // Options.ExactPrefill: this model's prefill stays on the exact path
-		r.fastAttn, r.fastGemm, r.fastG32 = false, false, false
-	}
+	r.selectFastPrefill(m)
 	if (r.fastAttn || r.fastGemm) && r.prefillReady {
 		// The tensor-core prefill attention loads its cache's build: f32, f16 or int8 (the _kv8 twins stage K and V as f16 from the int8 cache and
 		// its scales, docs/measurements/cuda-kv-i8-2026-11/s6-registration.md); its launches pass the layer's scale pools (kvScaled).
