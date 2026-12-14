@@ -18,11 +18,7 @@ conditions() {
 	nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader
 }
 
-# The machine's photo server is paused for the run (it skews timings) unless an import is uploading; it resumes on exit.
-if [ -x "$HOME/bin/immich-pause" ] && ! pgrep -x immich-go >/dev/null; then
-	"$HOME/bin/immich-pause" >"$OUT/immich.log" 2>&1 && echo "paused $(date '+%F %T %Z')" >>"$OUT/immich.log"
-	trap '"$HOME/bin/immich-resume" >>"$OUT/immich.log" 2>&1; echo "resumed $(date "+%F %T %Z")" >>"$OUT/immich.log"' EXIT
-fi
+# (Box-specific: a local background service that loads the CPU and GPU was paused here for the run and resumed on exit.)
 
 (
 	echo "=== build start $(date '+%F %T %Z') at $(git -C "$ROOT" rev-parse HEAD)"

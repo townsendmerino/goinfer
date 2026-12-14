@@ -1,0 +1,46 @@
+=== fidelity phi3 start 2026-12-14 12:10:16 PST
+loadavg: 3.68 1.93 1.55
+MemAvailable:   60527556 kB
+620.70.06, 844 MiB, 54.81, 1815 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (290 MiB of scratch; 1239 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:212: PLAN /home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf: resident context 4096 positions; 
+NULLARM K=512 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.327513692s)
+FIDELITY K=512 prompt=0: cos=0.99996965 maxAbs=3.3791e-01 argmax=29892/29892 match=true decode=8/32 firstDiv=5 (fastAttn=32 fastGemm=224)
+NULLARM K=512 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.33483752s)
+FIDELITY K=512 prompt=1: cos=0.99999146 maxAbs=2.3236e-01 argmax=310/310 match=true decode=2/32 firstDiv=2 (fastAttn=32 fastGemm=224)
+NULLARM K=512 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.333581035s)
+FIDELITY K=512 prompt=2: cos=0.99999478 maxAbs=1.9343e-01 argmax=607/607 match=true decode=32/32 firstDiv=-1 (fastAttn=32 fastGemm=224)
+NULLARM K=512 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.333975647s)
+FIDELITY K=512 prompt=3: cos=0.99990024 maxAbs=1.9177e-01 argmax=29896/29896 match=true decode=32/32 firstDiv=-1 (fastAttn=32 fastGemm=224)
+NULLARM K=512 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.333761125s)
+FIDELITY K=512 prompt=4: cos=0.99975439 maxAbs=4.4998e-01 argmax=7698/7698 match=true decode=27/32 firstDiv=19 (fastAttn=32 fastGemm=224)
+    q4k_phi3_resident_test.go:398: FIDELITY SUMMARY K=512: prompts=5 minCos=0.99975439 worstMaxAbs=4.4998e-01 argmax=5/5 decode32=101/160
+NULLARM K=1024 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.845844263s)
+FIDELITY K=1024 prompt=0: cos=0.99997665 maxAbs=2.2680e-01 argmax=13/13 match=true decode=32/32 firstDiv=-1 (fastAttn=32 fastGemm=224)
+NULLARM K=1024 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.845640183s)
+FIDELITY K=1024 prompt=1: cos=0.99992895 maxAbs=1.4008e-01 argmax=29900/29900 match=true decode=26/32 firstDiv=24 (fastAttn=32 fastGemm=224)
+NULLARM K=1024 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.843272993s)
+FIDELITY K=1024 prompt=2: cos=0.99998980 maxAbs=2.0089e-01 argmax=9370/9370 match=true decode=32/32 firstDiv=-1 (fastAttn=32 fastGemm=224)
+NULLARM K=1024 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.85814168s)
+FIDELITY K=1024 prompt=3: cos=0.99996900 maxAbs=2.6945e-01 argmax=29899/29899 match=true decode=32/32 firstDiv=-1 (fastAttn=32 fastGemm=224)
+NULLARM K=1024 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.860746011s)
+FIDELITY K=1024 prompt=4: cos=0.99992782 maxAbs=2.0363e-01 argmax=30122/30122 match=true decode=29/32 firstDiv=29 (fastAttn=32 fastGemm=224)
+    q4k_phi3_resident_test.go:398: FIDELITY SUMMARY K=1024: prompts=5 minCos=0.99992782 worstMaxAbs=2.6945e-01 argmax=5/5 decode32=151/160
+NULLARM K=4064 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 39.483860551s)
+FIDELITY K=4064 prompt=0: cos=0.99983514 maxAbs=3.5341e-01 argmax=13/13 match=true decode=32/32 firstDiv=-1 (fastAttn=64 fastGemm=448)
+NULLARM K=4064 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 39.535504826s)
+FIDELITY K=4064 prompt=1: cos=0.99990728 maxAbs=3.1177e-01 argmax=650/650 match=true decode=32/32 firstDiv=-1 (fastAttn=64 fastGemm=448)
+NULLARM K=4064 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 39.532516724s)
+FIDELITY K=4064 prompt=2: cos=0.99994284 maxAbs=4.4376e-01 argmax=29872/29872 match=true decode=30/32 firstDiv=20 (fastAttn=64 fastGemm=448)
+NULLARM K=4064 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 39.53843247s)
+FIDELITY K=4064 prompt=3: cos=0.99979864 maxAbs=4.2615e-01 argmax=29900/29900 match=true decode=28/32 firstDiv=2 (fastAttn=64 fastGemm=448)
+NULLARM K=4064 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 39.537457146s)
+FIDELITY K=4064 prompt=4: cos=0.99994239 maxAbs=3.5178e-01 argmax=29889/29889 match=true decode=32/32 firstDiv=-1 (fastAttn=64 fastGemm=448)
+    q4k_phi3_resident_test.go:398: FIDELITY SUMMARY K=4064: prompts=5 minCos=0.99979864 worstMaxAbs=4.4376e-01 argmax=5/5 decode32=154/160
+--- PASS: TestQ4KFastPrefill_modelFidelity (482.97s)
+PASS
+ledger: 2 device(s) released in this run
+=== fidelity phi3 exit 0 end 2026-12-14 12:18:19 PST

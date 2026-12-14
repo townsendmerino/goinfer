@@ -1,0 +1,39 @@
+=== fidelity qwen7 start 2026-12-14 12:26:43 PST
+loadavg: 1.34 2.87 2.60
+MemAvailable:   60657816 kB
+620.70.06, 844 MiB, 67.75, 1905 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (465 MiB of scratch; 593 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:213: PLAN /home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf: resident context 16384 positions; 
+NULLARM K=512 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.744870972s)
+FIDELITY K=512 prompt=0: cos=0.99985040 maxAbs=2.3370e-01 argmax=63/63 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=512 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.756533141s)
+FIDELITY K=512 prompt=1: cos=0.99997586 maxAbs=3.4184e-01 argmax=624/624 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=512 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.756515761s)
+FIDELITY K=512 prompt=2: cos=0.99981927 maxAbs=2.6695e-01 argmax=64/64 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=512 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.757751587s)
+FIDELITY K=512 prompt=3: cos=0.99932213 maxAbs=5.8708e-01 argmax=13/13 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=512 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 1.756660243s)
+FIDELITY K=512 prompt=4: cos=0.99995518 maxAbs=3.3827e-01 argmax=279/279 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+    q4k_phi3_resident_test.go:412: FIDELITY SUMMARY K=512: prompts=5 minCos=0.99932213 worstMaxAbs=5.8708e-01 argmax=5/5 decode32=160/160
+NULLARM K=1024 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.754622116s)
+FIDELITY K=1024 prompt=0: cos=0.99936077 maxAbs=3.3241e-01 argmax=34/34 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=1024 prompt=1: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.752723908s)
+FIDELITY K=1024 prompt=1: cos=0.99978588 maxAbs=4.0439e-01 argmax=12/12 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=1024 prompt=2: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.753080949s)
+FIDELITY K=1024 prompt=2: cos=0.99984059 maxAbs=2.8072e-01 argmax=432/432 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=1024 prompt=3: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.755886452s)
+FIDELITY K=1024 prompt=3: cos=0.99979047 maxAbs=2.9080e-01 argmax=884/884 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+NULLARM K=1024 prompt=4: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3.753443512s)
+FIDELITY K=1024 prompt=4: cos=0.99979780 maxAbs=2.3895e-01 argmax=7559/7559 match=true decode=32/32 firstDiv=-1 (fastAttn=28 fastGemm=196)
+    q4k_phi3_resident_test.go:412: FIDELITY SUMMARY K=1024: prompts=5 minCos=0.99936077 worstMaxAbs=4.0439e-01 argmax=5/5 decode32=160/160
+NULLARM K=16352 prompt=0: exact vs exact cos=1.00000000 maxAbs=0.0000e+00 argmax=true decode=32/32 (exact prefill 3m14.006232184s)
+FIDELITY K=16352 prompt=0: cos=0.99977882 maxAbs=3.0339e-01 argmax=14359/14359 match=true decode=5/32 firstDiv=4 (fastAttn=224 fastGemm=1568)
+FIDELITY K=16352 prompt=1: cos=0.99993557 maxAbs=4.0617e-01 argmax=760/760 match=true decode=32/32 firstDiv=-1 (fastAttn=224 fastGemm=1568)
+    q4k_phi3_resident_test.go:412: FIDELITY SUMMARY K=16352: prompts=2 minCos=0.99977882 worstMaxAbs=4.0617e-01 argmax=2/2 decode32=37/64
+--- PASS: TestQ4KFastPrefill_modelFidelity (693.28s)
+PASS
+ledger: 3 device(s) released in this run
+=== fidelity qwen7 exit 0 end 2026-12-14 12:38:16 PST

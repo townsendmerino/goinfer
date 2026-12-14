@@ -87,4 +87,88 @@ reported beside it.
 
 ## Results
 
-Not yet run.
+**Verdict: PASS.** Every requested device test also passes (below). Every registered cell of both Qwen models passes the bar, and so does every cell of the Phi-3 control.
+The do-nothing arm was bit-identical (cosine 1, max|diff| 0, 32/32 decode) on all 45 prompts where it ran, so no cell is
+void. The lever split never triggered.
+
+| model | K | prompts | min cosine (bar 0.999) | argmax | decode agreement (reported) | do-nothing arm | verdict |
+|---|---|---|---|---|---|---|---|
+| Phi-3-mini q4 (control, hd=96) | 512 | 5 | 0.99975439 | 5/5 | 101/160 | 5/5 identical | PASS |
+| | 1024 | 5 | 0.99992782 | 5/5 | 151/160 | 5/5 identical | PASS |
+| | 4064 | 5 | 0.99979864 | 5/5 | 154/160 | 5/5 identical | PASS |
+| Qwen2.5-Coder-1.5B Q4_K_M | 512 | 5 | 0.99975869 | 5/5 | 125/160 | 5/5 identical | PASS |
+| | 1024 | 5 | 0.99974217 | 5/5 | 129/160 | 5/5 identical | PASS |
+| | 16352 (registered) | 5 | 0.99984503 | 5/5 | 120/160 | 5/5 identical | PASS |
+| | 16352 (amended) | 2 | 0.99984503 | 2/2 | 37/64 | 1/1 identical | PASS |
+| Qwen2.5-7B Q4_K_M | 512 | 5 | 0.99932213 | 5/5 | 160/160 | 5/5 identical | PASS |
+| | 1024 | 5 | 0.99936077 | 5/5 | 160/160 | 5/5 identical | PASS |
+| | 16352 (registered) | 5 | 0.99977882 | 5/5 | 123/160 | 5/5 identical | PASS |
+| | 16352 (amended) | 2 | 0.99977882 | 2/2 | 37/64 | 1/1 identical | PASS |
+
+- The closest cell to the bar is Qwen 7B at K=512 (prompt 3, cosine 0.99932). It is 0.0003 above the bar, and its 32-token
+  continuations match the exact arm on all five prompts.
+- The registered and amended max cells agree exactly on their shared prompts 0 and 1. The fast path is therefore
+  deterministic as well as the exact one.
+- Decode agreement is reported only. A divergence starts at a token where the two arms' top-2 logits are close, and both
+  arms then continue greedily from different text. Phi-3 at K=512 reproduces the 101 of 160 that #1756 reported.
+- Every fast arm launched both levers (q4k fast attention and `gemm_g32_mma`). The exact arms launched neither.
+- Exact prefill at K=16352 took 28.3 s on Qwen 1.5B and 194 s on Qwen 7B. Phi-3's exact prefill took 1.33 s at 512, 3.85 s at
+  1024 and 39.5 s at 4064. These are fidelity runs, and the times are context only.
+
+**What this answers, and what it does not.** At q4k, with fast prefill opted in, the last-row output stays within the Phi-3
+bar on two hd=128 grouped-query Qwen models up to their 16k resident context. It is evidence about the bar as written:
+last-row cosine and argmax on five prose prompts. It is not evidence that generations are unchanged. Long continuations do
+diverge, as they do on Phi-3. It also does not decide whether q4k fast prefill should be on by default. That decision is the
+maintainer's, and this record changes nothing about it.
+
+### Device tests (PR #1758 final head c5d1ca2de, and PF5b)
+
+Logs: `device-tests.log.gz` (run 1), `device-attnfused.log` (run 2), `device-g32-kernels.log` (after run 3).
+
+- PF7 selectors (run 1, `./backend/cuda/`): `--- PASS` for `TestGemmMMA_selectorKeepsExactBelowFloor`,
+  `TestFastPrefillFloor_selectorHonoursIt`, `TestGemmG32MMA_selector` (its nine subtests), `TestChoosePassKernels_g32OptIn`
+  (13 knob/actG32 subtests), `TestFastPrefillQ4K_optionReachesThePass` (6 subtests) and
+  `TestFusedAttnNote_namesOnlyLoadedG32Gemm`.
+- The other two `TestGemmG32MMA_*` tests live outside `./backend/cuda/`, so the requested command line never reached them:
+  `TestGemmG32MMA_vsExact` (`backend/cuda/kernels`, the kernel's device test) and `TestGemmG32MMA_matchesCuDefines`
+  (`backend/cuda/internal/launchgeom`). They ran afterwards under the lock (`run-g32-kernels.sh`, `device-g32-kernels.log`):
+  `--- PASS: TestGemmG32MMA_vsExact (0.38s)`, with nine subtests (Q4_K, Q5_K and Q6_K at N64/K256/M16, N130/K512/M65 and
+  N192/K1024/M129), and `--- PASS: TestGemmG32MMA_matchesCuDefines (0.00s)`. Both ran 13:27:52–13:27:54 PST at
+  c5fd5deb6, with a 1-minute load of 1.13.
+- Censuses: `--- PASS: TestBackendMemoryCensus_cuda (6.17s)` and its three plants. The device agrees with the census blob
+  that #1758 restored. `TestBackendAdmissionCensus_cuda` also passes.
+- `--- PASS: TestMoERows_gemma4RouterEqualsPerRow (0.37s)`.
+- `TestAttnFused_vsExact`: in run 1 it printed `--- SKIP` (`SKIP-HEAVY`), because #1758's command line does not set
+  `GOINFER_HEAVY_TESTS=1`. Re-run in run 2 with that set and `GOINFER_CUDA_MODEL` naming Qwen 1.5B:
+  `--- PASS: TestAttnFused_vsExact (5.07s)`, 226 subtests passed, none skipped.
+- Phi-3 (`GOINFER_HEAVY_TESTS=1`): `--- PASS: TestQ4K_phi3ResidentMatchesCPU (103.53s)`,
+  `--- PASS: TestQ4KFastPrefill_phi3FidelityAndSpeed (231.60s)` and `--- PASS: TestFastPrefillQ4K_phi3LoadOptIn (5.84s)`.
+  The fidelity part gave K=512 minCos 0.99975439, argmax 5/5, decode 101/160; K=3900 minCos 0.99986156, argmax 2/2,
+  decode 59/64. The speed part gave A B B A K=512 (10 pairs) median 6.80x, 10/10 pairs faster (asserted); K=3900 (2 pairs)
+  median 17.03x (reported).
+- PF5b (#1754): `--- PASS: TestMoEExpertMajorGemma4CUDA_bitIdentical (1.62s)` and
+  `--- PASS: TestMoEExpertMajorCUDA_residualIdentical (3.88s)`. All six fixture subtests ran. The two generated gemma4-moe-tiny
+  fixtures were copied into the worktree, gitignored and not committed.
+
+### Provenance
+
+- **Hardware and driver:** RTX 2070 SUPER, 8 GB, NVIDIA driver 620.70.06, 16-core host.
+- **Code:** branch `pf7-fidelity-qwen`. Run 1 at fae701b89 and run 2 at 0eaaa61a7, both carrying PR #1758's final head
+  c5d1ca2de merged in. Run 3 at c5fd5deb6. The test code is identical across all three runs; only scripts and this record
+  changed between them.
+- **Models:** paths and sha256 prefixes in the registration table, all on local NVMe under `~/models`.
+- **Date:** 2026-12-14. Run 1 held the exclusive timing lock 12:09:56–12:24:32 PST, run 2 12:24:36–12:38:21, and run 3
+  12:38:40–13:17:50.
+- **Load at each model's start:** 1-minute load 0.88–3.68 (void threshold 8.0), and `MemAvailable` about 60 GB on every
+  start, so no void.
+- **GPU state:** temperature 54–71 °C at the starts, 844 MiB in use before each load. The desktop compositor `kwin_wayland`
+  held 157 MiB throughout.
+- **Lock overlaps:** none inside the runs. One build of this branch ran unlocked from 11:13:30 to 11:15:05 PST, during
+  another run's untimed model load and warm pass. That run's record notes it.
+
+### What happened during the runs
+
+- The Qwen processes of run 1 were stopped by PID at 12:18:19, before any cell output (`fidelity-qwen*.stopped.log`), as
+  the amendment describes.
+- An earlier launch at 12:02 built and exited without running anything. Its script used `exit` inside a `{ }` group. It was
+  fixed in fae701b89.
