@@ -185,3 +185,25 @@ func TestKVSnapshotBoundary_noMarkOffAPassBoundary(t *testing.T) {
 		t.Fatalf("a continuation fired the mark (%d, was %d)", f.marks, before)
 	}
 }
+
+// A first turn that ends within the rollback slack of its boundary takes a preamble snapshot, so abandoned sessions leave
+// preambles behind. Under budget pressure the store still evicts least recently used first: the stale preambles go before
+// the live conversation's most recent snapshot.
+func TestKVSnapshotBoundary_stalePreamblesDoNotEvictTheLiveTurn(t *testing.T) {
+	const stale, live, next = 1024, 768, 512 // rows each snapshot holds; the fake prices a row at 1 KiB
+	m, _ := loadWithSnapFakeMarked(t, (3*stale+live)*1024, "", step2Floor, step2Align, 64, false)
+	_, _, _, _, _, _, vocab := m.Dims()
+
+	for seed := range 3 { // three sessions' first turns: the stable section plus a short message, then abandoned
+		step2Gen(t, m, snapToks(step2Boundary+40, 51+seed, vocab), step2Boundary)
+	}
+	b35Held(t, m, stale, stale, stale)
+	step2Gen(t, m, snapToks(live+20, 61, vocab), 0) // the live conversation's turn, no boundary: not a preamble
+	b35Held(t, m, live, stale, stale, stale)
+
+	step2Gen(t, m, snapToks(next+20, 71, vocab), 0) // needs room: one snapshot must go
+	b35Held(t, m, next, live, stale, stale)
+	if st, _ := m.KVSnapshotStats(); st.Used > st.Budget {
+		t.Fatalf("used %d exceeds budget %d", st.Used, st.Budget)
+	}
+}

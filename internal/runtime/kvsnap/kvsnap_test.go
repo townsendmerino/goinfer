@@ -163,3 +163,37 @@ func TestKVSnapStore_checkAdmissionPreservesMsgBoundaryFrom(t *testing.T) {
 		t.Fatalf("CheckAdmission replaced msgRows anchor %d, want nil", replaced.Rows())
 	}
 }
+
+// Preamble status does not exempt a snapshot from least-recently-used eviction: stale first-turn preambles of abandoned
+// sessions go before the live conversation's most recent snapshot.
+func TestKVSnapStore_evictsStalePreamblesBeforeTheLiveTurn(t *testing.T) {
+	st := NewStore(100)
+	root := kvmgr.Root{Model: "m"}
+	var stale []*Entry
+	var staleSnaps []*fixedSizeSnap
+	for range 3 {
+		f := &fixedSizeSnap{rows: 64, bytes: 25}
+		x := &Entry{Root: root, Handle: f, IDs: make([]int, 64), Preamble: true}
+		st.Add(x, nil, 0, 0)
+		stale, staleSnaps = append(stale, x), append(staleSnaps, f)
+	}
+	liveSnap := &fixedSizeSnap{rows: 128, bytes: 20}
+	live := &Entry{Root: root, Handle: liveSnap, IDs: make([]int, 128)}
+	st.Add(live, nil, 0, 0) // used = 95; LRU order: [live, stale[2], stale[1], stale[0]]
+
+	if !st.Reserve(10, true) {
+		t.Fatal("Reserve(10) failed under a 100-byte budget")
+	}
+	if !st.Holds(live) || liveSnap.released != 0 {
+		t.Fatalf("the most recently used snapshot was evicted (holds=%v, released=%d) ahead of stale preambles", st.Holds(live), liveSnap.released)
+	}
+	if st.Holds(stale[0]) || staleSnaps[0].released != 1 {
+		t.Fatalf("the least recently used preamble was kept (holds=%v, released=%d)", st.Holds(stale[0]), staleSnaps[0].released)
+	}
+	if !st.Holds(stale[1]) || !st.Holds(stale[2]) {
+		t.Fatal("more snapshots evicted than the reservation needed")
+	}
+	if used := st.Stats().Used; used > st.Budget() {
+		t.Fatalf("used %d exceeds budget %d", used, st.Budget())
+	}
+}
