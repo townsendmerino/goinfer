@@ -140,7 +140,11 @@ func (h *Host) SnapshotPrompt(slot int, prompt []int, adapterID uint64, sc KVSco
 			return
 		}
 	}
-	h.SnapshotRows(slot, prompt, len(prompt)/kvmgr.BlockRows*kvmgr.BlockRows, adapterID, sc, acq)
+	b := len(prompt) / kvmgr.BlockRows * kvmgr.BlockRows
+	if sc.Boundary >= kvsnap.MinShared && sc.Boundary < len(prompt) && len(prompt)-sc.Boundary <= snapSlackOf(h.Snapshotter()) {
+		acq.PreambleRows = b
+	}
+	h.SnapshotRows(slot, prompt, b, adapterID, sc, acq)
 }
 
 // KVBoundaryPlan computes the prefill position at which this request should take its boundary or Keep snapshot instead of at the end of the prompt.
@@ -186,12 +190,18 @@ func (h *Host) KVMsgMark(slot int, prompt []int, from int, adapterID uint64, sc 
 		MinTail:     minTail,
 		Recurrent:   recurrent,
 	})
-	if !ok || q <= from || (keep != nil && q >= keep.Q) || !kvsnap.CutSegmentOK(q-from, align, minTail) {
+	if !ok {
 		return nil
 	}
 	st := *h.KVSnaps
 	if c := st.Covering(h.KVRootIn(0, sc.Namespace), prompt, q, 0); c != nil && kvsnap.HoldsTarget(c, q, recurrent) {
-		st.Decline("held")
+		acq.MsgRows = q
+		if q > from && (keep == nil || q < keep.Q) && kvsnap.CutSegmentOK(q-from, align, minTail) {
+			st.Decline("held")
+		}
+		return nil
+	}
+	if q <= from || (keep != nil && q >= keep.Q) || !kvsnap.CutSegmentOK(q-from, align, minTail) {
 		return nil
 	}
 	return &PrefillMark{Q: q, Cut: true, At: func(pos int) {
@@ -329,7 +339,8 @@ func (h *Host) SnapshotRows(slot int, prompt []int, b int, adapterID uint64, sc 
 	case n < h.snapMinPrompt():
 		st.Decline("short")
 		return
-	case acq.Reuse > 0 && acq.SnapRows == 0:
+	case acq.Reuse > 0 && acq.SnapRows == 0 && !acq.MarkFired &&
+		(recurrent || st.Covering(h.KVRootIn(0, sc.Namespace), prompt, b, snapSlackOf(sn)) != nil):
 		st.Decline("not cold")
 		return
 	}

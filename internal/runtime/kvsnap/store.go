@@ -188,6 +188,20 @@ func (s *Store) removeLocked(x *Entry) {
 	}
 }
 
+// evictionVictimLocked chooses the next snapshot to evict: the least-recently-used non-preamble entry first so prefix
+// anchors survive multi-turn churn, falling back to the oldest preamble entry when needed so the byte budget always holds.
+func (s *Store) evictionVictimLocked() *Entry {
+	for i := len(s.list) - 1; i >= 0; i-- {
+		if !s.list[i].Preamble {
+			return s.list[i]
+		}
+	}
+	if len(s.list) == 0 {
+		return nil
+	}
+	return s.list[len(s.list)-1]
+}
+
 func (s *Store) roomLocked(need int64) bool {
 	var droppable int64
 	for _, x := range s.list {
@@ -197,7 +211,10 @@ func (s *Store) roomLocked(need int64) bool {
 		return false
 	}
 	for s.used+need > s.budget {
-		victim := s.list[len(s.list)-1]
+		victim := s.evictionVictimLocked()
+		if victim == nil {
+			return false
+		}
 		if s.disk != nil {
 			if spilled, evicted := s.disk.spill(victim); spilled {
 				s.st.Spilled++
@@ -439,7 +456,7 @@ func (s *Store) CheckAdmission(root kvmgr.Root, prompt []int, b int, from *Entry
 	case from != nil && recurrent && HoldsTarget(from, b, recurrent):
 		s.Decline("held")
 		return nil, false
-	case from != nil && from.Rows() < b && !from.Preamble:
+	case from != nil && from.Rows() < b && !from.Preamble && !(recurrent && msgRows > 0 && from.Rows() == msgRows):
 		return from, true
 	case from != nil:
 		return nil, true

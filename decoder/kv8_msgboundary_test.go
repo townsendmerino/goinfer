@@ -239,8 +239,9 @@ func TestKV8Preamble_takenOnceAndOnlyWhereItCounts(t *testing.T) {
 	}
 }
 
-// With three snapshots to keep, the budget's least-recently-used rule drops the oldest, the preamble's: room for two keeps the two deepest, room
-// for none takes none, and used bytes never pass the budget.
+// With three snapshots to keep, the budget evicts non-preamble snapshots ahead of the preamble anchor: room for two keeps
+// the preamble and Keep, room for one evicts the preamble too so Keep still fits, room for none takes none, and used bytes
+// never pass the budget.
 func TestKV8Preamble_theBudgetHoldsWithThreeSnapshots(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -248,7 +249,8 @@ func TestKV8Preamble_theBudgetHoldsWithThreeSnapshots(t *testing.T) {
 		held   []int
 	}{
 		{"room for three", (640 + 960 + 1216) * 1024, []int{640, 960, 1216}},
-		{"room for two", (960 + 1216) * 1024, []int{960, 1216}},
+		{"room for two", (960 + 1216) * 1024, []int{640, 1216}},
+		{"room for one", 1300 * 1024, []int{1216}},
 		{"room for none", 600 * 1024, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
