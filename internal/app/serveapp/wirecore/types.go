@@ -267,6 +267,8 @@ type CompletionReq struct {
 // PrefillReuse summarizes how many leading prompt tokens skipped prefill and from which cache tier.
 type PrefillReuse struct {
 	Tokens, Shared, Host, Promoted int
+	Slot, Match                    int
+	Known                          bool
 }
 
 // ReuseOf extracts PrefillReuse counters from rep.
@@ -274,7 +276,33 @@ func ReuseOf(rep *engine.Report) PrefillReuse {
 	if rep == nil {
 		return PrefillReuse{}
 	}
-	return PrefillReuse{Tokens: rep.PrefillReused, Shared: rep.PrefillShared, Host: rep.KVSnapRestored + rep.KVPromotedRows, Promoted: rep.KVPromotedBlocks}
+	return PrefillReuse{
+		Tokens:   rep.PrefillReused,
+		Shared:   rep.PrefillShared,
+		Host:     rep.KVSnapRestored + rep.KVPromotedRows,
+		Promoted: rep.KVPromotedBlocks,
+		Slot:     rep.PrefillSlot,
+		Match:    rep.PrefillMatch,
+		Known:    true,
+	}
+}
+
+// KVBlock is the per-turn KV cache summary emitted beside "timings" on /v1/messages: the same four values the request
+// log prints as reused, slot, div (match when match < slot) and kv. Match < Slot means the prompt diverged from the
+// cached prefix at token Match.
+type KVBlock struct {
+	Reused    int    `json:"reused"`
+	Slot      int    `json:"slot"`
+	Match     int    `json:"match"`
+	Precision string `json:"precision,omitempty"`
+}
+
+// KV formats r and precision as a KVBlock, or nil when the generation reported no KV reuse state (e.g. a scripted engine).
+func (r PrefillReuse) KV(precision string) *KVBlock {
+	if !r.Known {
+		return nil
+	}
+	return &KVBlock{Reused: r.Tokens, Slot: r.Slot, Match: r.Match, Precision: precision}
 }
 
 // Sources formats r as the vendor prefill_reuse object, or nil when no tokens were reused.

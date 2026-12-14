@@ -221,6 +221,9 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 		"stop_sequence": seq,
 		"usage":         anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp),
 	}
+	if kv := res.reused.KV(lm.kvPrecision()); kv != nil {
+		msg["kv"] = kv
+	}
 	if e := emptyAnswerOf(gr, res.finish, res.stopHit, len(calls), res.nComp); e != nil {
 		msg["goinfer_empty_answer"] = e
 	}
