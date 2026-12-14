@@ -249,6 +249,12 @@ func (s *buildState) bindPrefillKernels(r *cudaResident, bv decoder.BackendModel
 				if e8 != nil || e9 != nil {
 					r.bRouterRows, r.bRouteRows = Pipeline{}, Pipeline{}
 				}
+				// Gemma 4's batched pure-f32 router. Optional: without both, its prefill routes row by row.
+				r.bRmsNWRows, e8 = r.dev.NewComputePipeline(rmod, "rmsnorm_nw_rows")
+				r.bRouterF32Rows, e9 = r.dev.NewComputePipeline(rmod, "gemv_f32_f32_rows")
+				if e8 != nil || e9 != nil {
+					r.bRmsNWRows, r.bRouterF32Rows = Pipeline{}, Pipeline{}
+				}
 			}
 			if lnmod, e6 := r.dev.CompileLibrary(layernormQuantPTX); e6 == nil {
 				load(&r.bLN, lnmod, "layernorm_quant_batched")

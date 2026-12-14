@@ -643,7 +643,7 @@ func (p *prefillPass) stepMoE(l int, Ly *cudaLayer) error {
 			return e
 		}
 	} else if g4moe && r.prefillGemma4ExpertMajorEligible(Ly) {
-		if e := r.prefillGemma4ExpertMajorRun(ctx, Ly, xB, M, hidden); e != nil {
+		if e := r.prefillGemma4ExpertMajorRun(p, Ly); e != nil {
 			return e
 		}
 	} else {

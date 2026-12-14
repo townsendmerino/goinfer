@@ -178,6 +178,11 @@ func decompSetLever(t *testing.T, rf *cudaResident, lever string, off bool) {
 		rf.routeRowsOff = off
 	case "dma":
 		rf.prefillDMAOff = off
+	case "g4pf5b":
+		rf.moeRowsOff = off
+		rf.routeRowsOff = off
+		rf.prefillDMAOff = off
+		rf.g4BatchOff = off
 	default:
 		t.Fatalf("unknown lever %q", lever)
 	}

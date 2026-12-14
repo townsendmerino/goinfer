@@ -419,7 +419,9 @@ type moeState struct {
 	bMoeRows, bGluRows                                      Pipeline               // gemv_w4a8_moe_rows, glu_quant_rows (moe_rows.cu); zero when they did not load
 	moeRowsOff                                              bool                   // test seam: run the expert-major path's per-pair launches (the A/B and identity reference)
 	bRouterRows, bRouteRows                                 Pipeline               // gemv_f32_a8_rows, moe_route_rows (moe_rows.cu); zero when they did not load
+	bRmsNWRows, bRouterF32Rows                              Pipeline               // rmsnorm_nw_rows, gemv_f32_f32_rows (moe_rows.cu); zero when they did not load
 	routeRowsOff                                            bool                   // test seam: route the expert-major path's rows one launch pair a row
+	g4BatchOff                                              bool                   // test seam: run Gemma 4's dense branch, norm, and join per row (A/B reference)
 	prefillDMAOff                                           bool                   // test seam: the expert-major prefill uploads each miss and waits, as without the overlap resources
 	pfUse, pfLoad                                           []gpu.Event            // per cache slot: the last launch queued that reads it, and its queued copy (prefillDMAExpert)
 	pfUsed                                                  []bool                 // per cache slot: pfUse was recorded in this expert-major call
