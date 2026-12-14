@@ -664,10 +664,6 @@ func bpsRunSession(
 
 	memRec := mem.Finish()
 	swapStats := swap.Stop()
-	if why := swap.VoidReason(); why != "" {
-		sout.Err = why
-		return bpCellResult{Err: why, Counts: map[string]any{"swap": swapStats, "mem": memRec, "phases": phases}}, sout
-	}
 	for _, r := range sout.DecodeRecs {
 		c := r["counts"].(map[string]any)
 		c["mem"], c["swap"], c["phases"] = memRec, swapStats, phases
@@ -682,7 +678,30 @@ func bpsRunSession(
 			sout.Unmatched = cmp.Or(sout.Unmatched, u)
 		}
 	}
-	return bpCellResult{Counts: map[string]any{"swap": swapStats, "mem": memRec, "phases": phases}}, sout
+	counts := map[string]any{"swap": swapStats, "mem": memRec, "phases": phases}
+	if why := swap.VoidReason(); why != "" {
+		sout.Err = why
+		return bpCellResult{Err: why, Counts: counts}, sout
+	}
+	return bpCellResult{Counts: counts}, sout
+}
+
+// bpsStampSwap writes a session's final swap reading into every record it produced. Call it after bpGuardedCell: the
+// end-of-cell check replaces Counts["swap"] with a copy carrying its void, and bench-peer-grade reads a void only from
+// a decode record's counts.swap.swap_void and a first-token arm's swap.swap_void.
+func bpsStampSwap(res bpCellResult, sout bpsSessionOut) {
+	sw, ok := res.Counts["swap"].(map[string]any)
+	if !ok {
+		return
+	}
+	for _, r := range sout.DecodeRecs {
+		if c, ok := r["counts"].(map[string]any); ok {
+			c["swap"] = sw
+		}
+	}
+	for _, pa := range sout.PrefillArms {
+		pa.Rec["swap"] = sw
+	}
 }
 
 // bpsRunDryPreflight starts each (model, engine) once and sends a single 1-token request to verify loading, prompt
@@ -872,20 +891,27 @@ func bpsRun(cfg *bpConfig, active *bpActiveProc, opts bpsOpts, outDir string) (i
 				return cell
 			})
 			elapsed := math.Round(time.Since(t0).Seconds()*10) / 10
+			// recordFailed writes a session that produced no records of its own as an error record and an error arm at
+			// each prefill depth, so the grade shows it as MISSING and VOID instead of leaving the cell out.
+			recordFailed := func(msg string, prefillArms bool) {
+				errRec := map[string]any{
+					"phase": "A", "engine": entry.eng, "backend": opts.Backend, "model": mk,
+					"depth": 128, "config": "greedy", "error": msg, "swap_voids": swapVoids, "secs": elapsed,
+				}
+				if entry.block != nil {
+					errRec["block"] = *entry.block
+				}
+				decodeOut = append(decodeOut, errRec)
+				if prefillArms {
+					for _, d := range opts.PrefillDepths {
+						prefillCells[fmt.Sprintf("%s:%d", mk, d)][entry.eng] = map[string]any{"error": msg, "swap_voids": swapVoids}
+					}
+				}
+			}
 			if err != nil {
 				if cfg.ContinueOnVoid && strings.HasPrefix(err.Error(), "STOPPED:") {
 					fmt.Fprintf(os.Stderr, "# continuing after voided session %s/%s: %v\n", mk, entry.eng, err)
-					errRec := map[string]any{
-						"phase": "A", "engine": entry.eng, "backend": opts.Backend, "model": mk,
-						"depth": 128, "config": "greedy", "error": err.Error(), "swap_voids": swapVoids, "secs": elapsed,
-					}
-					if entry.block != nil {
-						errRec["block"] = *entry.block
-					}
-					decodeOut = append(decodeOut, errRec)
-					for _, d := range opts.PrefillDepths {
-						prefillCells[fmt.Sprintf("%s:%d", mk, d)][entry.eng] = map[string]any{"error": err.Error(), "swap_voids": swapVoids}
-					}
+					recordFailed(err.Error(), true)
 					_ = writeAll(nil, nil)
 					continue
 				}
@@ -894,6 +920,13 @@ func bpsRun(cfg *bpConfig, active *bpActiveProc, opts bpsOpts, outDir string) (i
 			}
 			if doCache {
 				cacheChecked[entry.eng] = true
+			}
+			bpsStampSwap(res.Cell, sout)
+			if res.Cell.Err != "" {
+				fmt.Fprintf(os.Stderr, "# session %s/%s void or failed: %s\n", mk, entry.eng, res.Cell.Err)
+				if len(sout.DecodeRecs) == 0 {
+					recordFailed(res.Cell.Err, len(sout.PrefillArms) == 0)
+				}
 			}
 			for _, r := range sout.DecodeRecs {
 				r["machine"] = res.Machine
