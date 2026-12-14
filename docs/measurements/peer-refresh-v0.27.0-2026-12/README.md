@@ -226,6 +226,45 @@ same calibrated prompt, 6 requests an engine, `-ollama-num-gpu 0` so that Ollama
 decode cell. The goinfer arm of the first `t-26b` is kept in its record and not graded, since its pair was never run.
 llama.cpp is not re-run: its arm stopped on the void rule, and only a void cell re-runs, which three in a row ends.
 
+### Fourth amendment, 2026-12-13 17:50 PST: the retry of this machine's four VOID cells, before it runs
+
+The maintainer asked at 17:17 PST for the four VOID cells to be retried once: phi3-mini's first token at 512 (llama.cpp),
+the 26B decode (llama.cpp), and the 26B first token (llama.cpp and Ollama). The photo server's two containers are
+**stopped**, not paused, for the retry and started again after it (the maintainer's decision, 2026-12-13 about 14:52 PST).
+In the first run, the largest swapped process was the paused photo server. Nothing else changes: the same pins, the
+same fit checks, eviction and settle, the same bands, the zero swap bar and `BENCH_SWAP_VOID_STOP=3`. A cell that voids
+three times in a row in the retry is reported VOID with its reason and is not retried again without the maintainer.
+
+**Why the 26B first token read no timings, on both peers.** Re-checked by hand on this machine, untimed, under the shared
+timing lock. The 26B thinks by default through Ollama v0.40.22's `gemma4` parser and through llama.cpp v1.1.1's
+reasoning parser. A one-token request therefore generates the thinking-channel opener, and both parsers drop it.
+Ollama's whole stream is one chunk:
+`"message":{"content":""},"done":true,"done_reason":"length",…,"eval_count":1`. llama.cpp's is `delta.content: null`,
+`finish_reason: "length"`, then `usage.completion_tokens: 1`, with no text. At four tokens, both stream the next token as
+thinking text. The harness at `50e68f1d8` marked a first token only on text, so every request read "no first token". In
+the first run, llama.cpp's arm stopped on swap voids before this showed; it would have voided on the token gate as well.
+
+**The harness for the 26B first-token step** is PR #1747 (commit `c63057654`). When no chunk carries text, it times the
+first chunk in which the engine counts a generated token, and it records how many requests were timed that way
+(`first_token_by_count`). A request with text is timed as before. It was built from a clean detached worktree at
+`c63057654` with go 1.27.5 (the registered harness was built with 1.27.2); `repotool-c63057654` sha256 `5ba176f2…`. The
+two other steps run the registered harness at `50e68f1d8`, which they do not exercise differently.
+
+**The cells** ([`run-cuda-retry.sh`](run-cuda-retry.sh), part `retry`, under the exclusive timing lock):
+- `r-t-phi3`: phi3-mini first token at 512, goinfer and llama.cpp, 6 requests an arm. Ollama's arm of that cell was valid,
+  is graded, and is not re-run. phi3-mini's 3,900-token first-token cells were not run when the step stopped, are not
+  among the four, and are not run here.
+- `r-d-26b`: the 26B decode at 128 tokens, context 2,048, goinfer and llama.cpp, 3 runs an arm. Ollama's arm is kept.
+- `r-t-26b`: the 26B first token at 512 (the calibrated prompt of the second amendment), goinfer, Ollama and llama.cpp in
+  one session, 6 requests an arm, Ollama placing the model itself (`-ollama-num-gpu 0`, the third amendment).
+
+**Photo server:** the script runs `podman stop immich_server immich_machine_learning` after the pins and before the fit
+checks, and `podman start immich_server immich_machine_learning` on any exit. It refuses to stop the containers while an
+`immich-go` import runs. Both commands and their times are written to the run log.
+
+**Estimated wall:** about 30 minutes (two fit checks, the load settling after the stop, then the three steps from the
+first run's step walls). Start about 17:55 PST, expected finish about 18:30 PST.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
