@@ -1,0 +1,2 @@
+start 2026-12-13T19:44:17-08:00 pid 2555206 swap_total_kb 1769912
+end 2026-12-13T19:45:41-08:00 rc 0 VmHWM_kb 25785736 peak_VmSwap_kb 4664 system_swap_used_kb 2387300

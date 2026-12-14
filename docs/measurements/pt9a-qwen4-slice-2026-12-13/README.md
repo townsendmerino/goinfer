@@ -1,7 +1,9 @@
 # PT9a: the Qwen4-35B-A3B four-layer slice check against the released weights (2026-12-13, nobara)
 
-**Status: STOPPED at goinfer's load, waiting on the maintainer.** The slice was cut and the Hugging Face reference
-ran. goinfer's fit guard refused to load the slice before its first forward (below), so nothing has been compared.
+**Status: AGREES.** On the released weights, goinfer's four-layer slice matches transformers' float32 forward: last-logit
+cosine 1.00000000, the same argmax, and the same 8-token greedy continuation (19:45 PST). The first run stopped at
+goinfer's fit guard ("Where it stopped", below). Francis chose to fix the estimate (PR #1750), and the run after it is
+"Result".
 
 **Why.** PT9a: a slice check against the released weights, before anything else is built on the Qwen 4 forward pass.
 `testdata/parity/qwen4_moe.json` validates the family on a tiny random golden only (`experimental`, `tiny-golden`). The
@@ -57,3 +59,35 @@ estimate would refuse the whole released model at any quant on a 62 GB machine, 
 Not tried, because each is the maintainer's: loading with `GOINFER_NO_FIT_GUARD=1` (a bypass flag), and changing the
 estimate (a guard's figure). The slice, the venv and the golden are in place, so the check is one test run once the
 maintainer has chosen.
+
+## Result, after the estimate fix (2026-12-13 19:44-19:45 PST)
+
+Francis's decision, relayed by the coordinator at 19:23 PST: fix the estimate, with no bypass run. PR #1750 prices a
+PLE n-gram table the loader pages at no resident bytes, using the loader's own predicate (`wbuild.Qwen4NgramPaged`). The slice's
+plan is now 16.55 GiB of weights plus 4.00 GiB of KV, against the same 38.48 GiB budget. This run is from a local merge
+of that branch into this one (`80da07dd6` merged as `22db1085c`), before #1750 reached `main`. The test binary was built with
+`go test -c -tags realckpt` and run from `decoder/` under the shared timing lock, with `GOINFER_HEAVY_TESTS=1`;
+[`sample_mem.sh`](sample_mem.sh) read the process's own `/proc/<pid>/status` every 0.2 s until it exited.
+
+| | |
+|---|---|
+| `TestQwen4Slice_realWeightOracle` | **PASS**, 82.8 s ([`logs/gotest-after-fix.log`](logs/gotest-after-fix.log)) |
+| last-logit cosine against transformers 5.27.1 f32 | 1.00000000 |
+| argmax | 68626 = 68626 |
+| greedy continuation, 8 tokens, each step recomputed | all 8 equal |
+| the process's VmHWM | 25,785,736 kB (24.6 GiB) |
+| the process's peak VmSwap | 4,664 kB |
+| system swap in use, start → end (context only) | 1,769,912 → 2,387,300 kB |
+
+Notes:
+
+- VmHWM is above the 20.55 GiB plan. The resident count includes the file-backed pages the load touched while reading the
+  mapped bf16 tensors into float32. The plan prices what the load keeps after reading.
+- The process swapped 4.6 MB at its peak, under the 512 MB per-process guard. The photo server was running and busy the
+  whole time, catching up after the PT17 stop and restart; the load average was 18.5 at the start. System swap grew
+  603 MB in the same 84 s, and this run does not own it.
+- Coverage: the test asserts the layer pattern (3 Gated DeltaNet, then 1 QSA with its indexer), the PLE on layer 1
+  only, its 128 blocks paged from disk, 256 experts top-8, and 4 streams. QSA's block selection is not exercised,
+  because the 21-token prompt is under `indexer_budget`.
+- The checkpoint directory `decoder/testdata/qwen4-moe-slice` is an untracked symlink to `~/models/qwen4-35b-a3b-slice4`.
+  Without it the test skips.

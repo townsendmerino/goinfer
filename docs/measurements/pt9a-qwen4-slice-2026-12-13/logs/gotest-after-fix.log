@@ -1,0 +1,4 @@
+=== RUN   TestQwen4Slice_realWeightOracle
+    qwen4_slice_test.go:104: qwen4_moe slice (released weights, 3 DeltaNet + 1 QSA, PLE on layer 1): argmax got=68626 want=68626 | cosine=1.00000000
+--- PASS: TestQwen4Slice_realWeightOracle (82.80s)
+PASS
