@@ -7,7 +7,6 @@ package sidecar
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -16,7 +15,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/townsendmerino/aikit/v2/gguf"
@@ -753,23 +751,6 @@ func tempName(name string) (stem string, pid int, ok bool) {
 		return "", 0, false
 	}
 	return mid[:i], pid, true
-}
-
-// processRunning reports whether pid names a running process in this PID namespace. An error other than "finished" (a
-// process of another user) counts as running.
-func processRunning(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	p, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-	defer p.Release()
-	if runtime.GOOS == "windows" {
-		return true // FindProcess opens a handle, and fails, only for a live process
-	}
-	return !errors.Is(p.Signal(syscall.Signal(0)), os.ErrProcessDone)
 }
 
 func fileExists(p string) bool {
