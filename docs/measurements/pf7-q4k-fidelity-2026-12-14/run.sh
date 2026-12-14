@@ -17,10 +17,22 @@ conditions() {
 	nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader
 }
 
+MODELS="phi3:$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf
+qwen15:$HOME/models/qwen15/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+qwen7:$HOME/models/qwen2.5-7b-instruct-q4_k_m.gguf"
+
+# Fit check first: load each model with the run's options and log its resident plan (or the refusal), no cells.
+{
+	for m in $MODELS; do
+		conditions "fit ${m%%:*}"
+		GOINFER_HEAVY_TESTS=1 GOINFER_Q4K_FIDELITY_GGUF=${m#*:} GOINFER_Q4K_FIDELITY_DEPTHS=plan \
+			"$BIN" -test.run 'TestQ4KFastPrefill_modelFidelity$' -test.v -test.count=1 -test.timeout 10m
+		echo "=== fit ${m%%:*} exit $?"
+	done
+} >"$OUT/fit-check.log" 2>&1
+
 rc=0
-for m in phi3:$HOME/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf \
-	qwen15:$HOME/models/qwen15/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf \
-	qwen7:$HOME/models/qwen2.5-7b-instruct-q4_k_m.gguf; do
+for m in $MODELS; do
 	name=${m%%:*} path=${m#*:}
 	(
 		conditions "fidelity $name"
