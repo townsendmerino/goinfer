@@ -219,6 +219,15 @@ backend does not count is listed in that operation's `unmeasured`, never reporte
   also pays the counting. On CUDA, for Qwen2.5-Coder-0.5B on an RTX 2070 SUPER, that cost was too small to measure: within
   ±0.6% of decode time, the spread of the instrument (`docs/measurements/sb11b-2026-10-31/`).
 
+**Request ids and `/v1/messages` KV cache facts (vendor extensions, experimental until v1.0).**
+- **`X-Request-Id`:** generation routes accept an `X-Request-Id` header matching `[A-Za-z0-9._-]{1,64}` (any other value is
+  silently ignored, never rejected or logged), echo it on the response header, and record `rid=<id>` alongside the minted
+  response id (`id=msg_…`, `id=chatcmpl-…`, `id=resp_…`) on the `-log-requests` line.
+- **`kv` block:** `/v1/messages` responses (both non-streamed and streamed `message_delta`) carry a `kv` object beside
+  `timings`: `{"reused": n, "slot": n, "match": n, "precision": "…"}` — the same four values the request log prints as
+  `reused`, `slot`, `div` (`match` when `match < slot`), and `kv`. `match < slot` means the prompt diverged from the
+  cached prefix at token `match`.
+
 **The server refuses new work before the machine swaps.** At startup it prints `swap guard: armed,
 threshold +512 MB over baseline` and the baseline swap-used it measured; if swap-used then grows past
 that threshold while serving, every generation route answers **503** with

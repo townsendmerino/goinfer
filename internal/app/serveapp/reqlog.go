@@ -41,12 +41,14 @@ import (
 type reqTrace struct {
 	start time.Time
 	route string
+	rid   string      // validated X-Request-Id from the caller, "" when absent or invalid
 	out   io.Writer   // -log-requests, nil when off
 	tl    *tokenIDLog // --log-token-ids, nil when off
 	mu    sync.Mutex
 	model string
 	// seen is whether any generation reported in; prompt is the first one's prompt, completion the sum of all of them.
 	seen               bool
+	respID             string // minted response id of the first generation (msg_..., chatcmpl-..., resp_..., cmpl-...)
 	prompt, completion int
 	first              time.Time
 	// the first generation's reuse (reuseKnown false when its path reports none), and canon over all of them
@@ -98,16 +100,14 @@ func (t *reqTrace) generated(lm *loadedModel, gr genRequest, rep *genReport, ids
 	canon := canonicalIDs(lm, ids)
 	t.mu.Lock()
 	if !t.seen {
-		t.seen, t.model, t.prompt, t.canon = true, lm.name, len(gr.promptIDs), true
+		t.seen, t.model, t.respID, t.prompt, t.canon = true, lm.name, gr.id, len(gr.promptIDs), true
 		t.fromModel = gr.fromModel
 		if rep != nil {
 			t.reuseKnown, t.reused, t.slot, t.match = true, rep.PrefillReused, rep.PrefillSlot, rep.PrefillMatch
 			t.snapRows = rep.KVSnapRestored
 			t.ckptSaved, t.ckptSave = rep.CheckpointSaved, rep.CheckpointSave
 			t.ckptRestored, t.ckptRestore, t.ckptDeclined = rep.CheckpointRestored, rep.CheckpointRestore, rep.CheckpointDeclined
-			if lm.model != nil {
-				t.kv = lm.model.KVDelivered()
-			}
+			t.kv = lm.kvPrecision()
 		}
 	}
 	t.completion += len(ids)
@@ -124,6 +124,9 @@ func (t *reqTrace) generated(lm *loadedModel, gr genRequest, rep *genReport, ids
 	if t.tl != nil {
 		line := map[string]any{"t": time.Now().UTC().Format(time.RFC3339Nano), "route": t.route, "id": gr.id,
 			"prompt_len": len(gr.promptIDs), "prompt_sha256": idsSHA256(gr.promptIDs), "gen": ids, "canon": b2i(canon)}
+		if t.rid != "" {
+			line["rid"] = t.rid
+		}
 		if rep != nil {
 			line["reused"], line["slot"] = rep.PrefillReused, rep.PrefillSlot
 		}
@@ -228,18 +231,50 @@ func logRequests(out io.Writer, h http.HandlerFunc) http.HandlerFunc {
 	return (&server{}).traceRequests(out, h)
 }
 
-// traceRequests is logRequests with the server's --log-token-ids file. With both off it only attaches a prefill report.
+// kvPrecision returns the KV precision held by lm's model cache, or "" when no model is attached (e.g. scripted seam).
+func (lm *loadedModel) kvPrecision() string {
+	if lm == nil || lm.model == nil {
+		return ""
+	}
+	return lm.model.KVDelivered()
+}
+
+// parseRequestID validates an incoming X-Request-Id header value. Only 1..64 bytes of [A-Za-z0-9._-] are accepted;
+// anything else is ignored so a caller cannot inject newlines, spaces, or control bytes into the request log.
+func parseRequestID(raw string) string {
+	if len(raw) == 0 || len(raw) > 64 {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		ok := (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
+		if !ok {
+			return ""
+		}
+	}
+	return raw
+}
+
+// traceRequests is logRequests with the server's --log-token-ids file. With both off it still echoes a valid
+// X-Request-Id header and attaches a prefill report.
 func (s *server) traceRequests(out io.Writer, h http.HandlerFunc) http.HandlerFunc {
 	if out == nil && s.tokenLog == nil {
 		// No log, but every generation still carries a prefill report: a backend announces its prefill fallback once per
-		// request off it (decoder.NotePrefillFallback).
+		// request off it (decoder.NotePrefillFallback). A valid X-Request-Id is still echoed on the response.
 		return func(w http.ResponseWriter, r *http.Request) {
+			if rid := parseRequestID(r.Header.Get("X-Request-Id")); rid != "" {
+				w.Header().Set("X-Request-Id", rid)
+			}
 			ctx, _ := decoder.WithPrefillReport(r.Context())
 			h(w, r.WithContext(ctx))
 		}
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		tr := &reqTrace{start: time.Now(), route: r.URL.Path, out: out, tl: s.tokenLog}
+		rid := parseRequestID(r.Header.Get("X-Request-Id"))
+		if rid != "" {
+			w.Header().Set("X-Request-Id", rid)
+		}
+		tr := &reqTrace{start: time.Now(), route: r.URL.Path, rid: rid, out: out, tl: s.tokenLog}
 		rec := &statusRecorder{ResponseWriter: w}
 		ctx, rep := decoder.WithPrefillReport(context.WithValue(r.Context(), reqTraceKey{}, tr))
 		tr.prefill = rep
@@ -282,6 +317,12 @@ func (t *reqTrace) line(route string, status int, end time.Time) string {
 		route, model, status, prompt, completion, ttft, end.Sub(t.start).Milliseconds(), reused, slot, div, canon, ids)
 	if t.kv != "" {
 		line += " kv=" + t.kv // the precision the request's KV cache holds; absent when the route reports no model
+	}
+	if t.respID != "" {
+		line += " id=" + t.respID // minted response id of the first generation, for joining with client logs
+	}
+	if t.rid != "" {
+		line += " rid=" + t.rid // validated X-Request-Id from the caller; absent when not sent or invalid
 	}
 	if t.specSeen {
 		line += fmt.Sprintf(" spec=%d/%d", t.specDrafted, t.specAccepted) // drafted/accepted, on a request that speculated
