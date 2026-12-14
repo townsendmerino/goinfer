@@ -1,6 +1,8 @@
 # PT14: an hd = 256 fused prefill attention on CUDA, timed on Qwen3.6-35B-A3B's appends (an RTX 2070 SUPER, 8 GB)
 
-**Status: registered 2026-12-14 13:28 PST, before the first timed cell, at the kernel commit `75690bb7a`. The result is the
+**Status: read 2026-12-14 13:34 PST. Fidelity FAIL by the registered rule (five of eight cells under cosine 0.99, argmax equal in
+all eight), so the opt-in does not merge and the timed cells were not run. Registered 13:28 PST, before the first timed cell, at
+the kernel commit `75690bb7a`. The result is the
 last section.**
 
 ## Why
@@ -104,3 +106,73 @@ B 5.885 s. A's last-row logits hash `e3433bfb39dd9c27`, the PT14-r3 record's for
 split-KV groups and no fused launch; B 20 fused launches (two passes of 1,024 rows, ten attention layers), no row-batched
 group, no tensor-core GEMM; peak live scratch 368.52 MiB in both. B's logits against A's on that cell's last row (random token
 ids, not graded): cosine 0.993260, argmax equal. Nothing in the rule or the kernel changed after it.
+
+## Result (read 2026-12-14 13:34 PST)
+
+**Fidelity FAIL by the registered rule: five of eight cells are under cosine 0.99. So the opt-in does not merge, and the timed
+cells were not run (the registered stopping rule).** The argmax is equal in all eight cells, and all 16 greedy decode tokens
+after the last piece agree on both prompts. Speed and the default question were never reached; the one smoke pair (above,
+1.58x on `r3`) is the only speed reading and is not graded.
+
+| prompt | depth | cosine vs the served path | worst logit difference | argmax equal | cell |
+|---|---:|---:|---:|---|---|
+| 4242 | 2,048 | 0.779864 | 7.86 | yes | FAIL |
+| 4242 | 8,192 | 0.983502 | 2.70 | yes | FAIL |
+| 4242 | 16,384 | 0.919144 | 5.29 | yes | FAIL |
+| 4242 | 24,576 | 0.976191 | 2.87 | yes | FAIL |
+| 9001 | 2,048 | 0.992547 | 1.59 | yes | PASS |
+| 9001 | 8,192 | 0.992685 | 1.67 | yes | PASS |
+| 9001 | 16,384 | 0.982846 | 2.26 | yes | FAIL |
+| 9001 | 24,576 | 0.992994 | 1.30 | yes | PASS |
+
+Greedy decode after 24,576 tokens: 16 of 16 agree (4242), 16 of 16 (9001). The opt-in arm launched the fused attention 240
+times per prompt (24 passes of 1,024 rows, ten attention layers) and no tensor-core GEMM; the served arm launched no fused
+attention.
+
+Prefill wall per piece, reported (not the registered speed instrument: one run per arm, cold expert cache at each `Reset`):
+
+| piece | served | opt-in | served / opt-in |
+|---|---:|---:|---:|
+| `[0, 2,048)` | 5.49 / 5.19 s | 5.12 / 5.12 s | 1.07 / 1.01 |
+| `[2,048, 8,192)` | 17.00 / 17.03 s | 15.84 / 15.82 s | 1.07 / 1.08 |
+| `[8,192, 16,384)` | 26.83 / 26.66 s | 22.22 / 22.07 s | 1.21 / 1.21 |
+| `[16,384, 24,576)` | 33.32 / 33.42 s | 23.47 / 23.63 s | 1.42 / 1.41 |
+
+(prompt 4242 / prompt 9001.)
+
+**What the failure is, and what it is not.**
+- The kernel's own error on synthetic inputs is the other head dims' (`vsexact.log`): worst delta 5.37e-4 of max |V| at
+  hd 256 against 4.86e-4 at hd 128, worst well-conditioned row cosine 0.99992859 against 0.99992928.
+- The failing cells do not grow with depth (0.78 at 2,048, 0.98 at 8,192, 0.92 at 16,384 on one prompt), the argmax holds
+  in every cell, and decode agrees token for token. A kernel reading the wrong keys or rows would not leave the argmax and
+  the continuation intact.
+- This model moved as far under a smaller perturbation before: the tensor-core GEMM probe, whose unit error is about 1e-6,
+  read cosine 0.8175 to 0.8645 in its failing cells (`docs/measurements/pf4-cuda-35b-gemm-probe-2026-12-09/README.md`).
+  The likeliest amplifier is MoE top-k routing flips downstream of the attention output.
+- **Not separated here:** no per-layer reading on real activations was taken, so a defect that shows only on real data
+  (for example, a precision loss in the f16 Q fragments on this model's query magnitudes) is not ruled out by measurement.
+  The registered verdict does not depend on it.
+
+**What would change the outcome.** Only a different gate, registered before its run. The bar used here, the cosine of the last
+row's logits against the served path, grades a path's distance from one exact sample. On this hybrid MoE it fails a
+perturbation the size of a tensor-core GEMM's rounding. A gate that scores both paths against a reference, as the int4
+`attn_fused` gate did (teacher-forced agreement, `internal/fidelity` non-inferiority with decode continued from the fast
+prefill's state), would ask whether the opt-in is further from the truth than the served path, not whether it differs. That
+choice is the maintainer's; this record makes no claim that such a gate would pass.
+
+## Provenance
+
+- **Machine:** an RTX 2070 SUPER, 8 GB (driver `620.70.06`), an AMD Ryzen 9 5900XT (16 cores), 64 GB DDR4 at 2,133 MT/s,
+  Linux `7.3.4`. 844 MiB in use on the card before the load (the desktop compositor's context included). GPU 51 °C at the
+  start, 63 °C at the end.
+- **Tree:** the kernel at `75690bb7a`, the registration at `2b471c6da` (`main` `df5826978` plus this work), Go 1.27.2. The test
+  binary was built once at `2b471c6da` and ran `run.sh`, beside this file.
+- **Checkpoint:** `/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw` on local NVMe, loaded as `serve` loads it
+  (`-moe-cache-experts -ctx 32768`), f16 KV.
+- **Lock and load:** the exclusive timing lock (label `pt14-hd256`) from 13:28:57 to 13:34:16 PST; the kernel checks and the
+  smoke pair under label `pt14-hd256-check`, 13:17:51 to 13:27:50 PST. 1-minute load average 1.04 to 2.24 at every stage start.
+  The photo server was not paused: no timed cell ran.
+- **Disclosure:** before the check job, while another session's fidelity run held the exclusive lock (12:38 to 13:17 PST),
+  this session ran `go vet` and CPU-only unit tests of a few seconds each without taking the shared lock.
+- **Raw:** `fidelity.log`, `run.log`, `check.log` (red and green kernel test, census, lint, digests, smoke), `smoke.log`,
+  `vsexact.log`.

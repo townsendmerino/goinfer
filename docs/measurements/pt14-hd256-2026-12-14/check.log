@@ -1,0 +1,45 @@
+=== start Mon Dec 14 13:17:51 PST 2026 load: 1.04 1.07 1.32 3/1377 2982834
+=== red build rc=0; RED run (base PTX, no hd256 entry): expect FAIL
+=== RUN   TestAttnFused_vsExact
+=== RUN   TestAttnFused_vsExact/hd256/M64/sp0/gqa
+    attn_fused_test.go:192: launch: attn_fused_hd256 did not load: a missing kernel is not a pass
+=== RUN   TestAttnFused_vsExact/hd256/M64/sp0/window+sinks+gqa
+    attn_fused_test.go:192: launch: attn_fused_hd256 did not load: a missing kernel is not a pass
+--- FAIL: TestAttnFused_vsExact (4.30s)
+    --- FAIL: TestAttnFused_vsExact/hd256/M64/sp0/gqa (0.00s)
+    --- FAIL: TestAttnFused_vsExact/hd256/M64/sp0/window+sinks+gqa (0.00s)
+FAIL
+=== GREEN: TestAttnFused_vsExact (all head dims) Mon Dec 14 13:18:06 PST 2026
+rc=0
+300
+--- PASS: TestAttnFused_vsExact (7.59s)
+    attn_fused_test.go:243: hd256/M7/sp1024/window: worst delta/|V|=9.016e-05 (m=5 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=7.55e-04 cos-eligible=0/28
+    attn_fused_test.go:243: hd256/M64/sp1024/window: worst delta/|V|=9.213e-05 (m=62 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=5.74e-04 cos-eligible=0/256
+    attn_fused_test.go:243: hd256/M65/sp1024/window: worst delta/|V|=9.213e-05 (m=62 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=5.74e-04 cos-eligible=0/260
+=== local memory census, pipeline lint Mon Dec 14 13:18:14 PST 2026
+    kernel_local_memory_test.go:171: EXAMINED: 74 of 75 module(s) in kernels.go's //go:embed list — gemv_fwd.ptx gemv_w8a8_batched.ptx prefill_batched.ptx decode_splitkv.ptx prefill_splitkv.ptx deltanet.ptx shortconv.ptx gptoss_act.ptx actgroup.ptx prefill_g32.ptx gemv_w4a8_rn.ptx glue.ptx argmax.ptx moe_fold.ptx moe_rows.ptx audio_encoder.ptx topk.ptx gumbel.ptx decode_fa.ptx lora.ptx attn_block.ptx attn_img_prefill.ptx attn_img_prefill_kv16.ptx rope_mrope_prefill.ptx rope_mrope_prefill_kv16.ptx rope_pairwise.ptx rope_pairwise_kv16.ptx layernorm_quant.ptx gelu_quant.ptx attn_fused.ptx attn_fused_bm.ptx attn_fused_vit.ptx tower_base.ptx gemm_w4a8_mma.ptx gemm_g32_mma.ptx moe.ptx router_f32.ptx w4perm.ptx gemv_w4f32.ptx fused_qkv.ptx fused_qkv_rows.ptx fused_gu_rows.ptx mla.ptx mla_kv16.ptx gemv_fwd_kv16.ptx glue_kv16.ptx prefill_batched_kv16.ptx decode_splitkv_kv16.ptx prefill_splitkv_kv16.ptx decode_fa_kv16.ptx attn_fused_kv16.ptx attn_fused_bm_kv16.ptx glue_cap.ptx glue_kv16_cap.ptx prefill_batched_cap.ptx prefill_batched_kv16_cap.ptx decode_splitkv_cap.ptx decode_splitkv_kv16_cap.ptx glue_kv8.ptx prefill_batched_kv8.ptx kv8_store.ptx prefill_splitkv_kv8.ptx decode_splitkv_kv8.ptx decode_fa_kv8.ptx decode_fa_cap.ptx decode_fa_kv16_cap.ptx attn_fused_kv8.ptx attn_fused_bm_kv8.ptx gemv_fwd_kv8.ptx mamba.ptx nongated_act.ptx inkling2.ptx inkling2_kv16.ptx native_moe.ptx
+--- PASS: TestKernelLocalMemoryCensus (3.07s)
+--- PASS: TestPipelineLint_boundKernelsAreLaunched (1.90s)
+PASS
+=== kernels: FMA lint, digests update Mon Dec 14 13:18:19 PST 2026
+--- PASS: TestKernelFMALint (0.04s)
+--- PASS: TestKernelFMALint_coversEmbeddedPTX (0.00s)
+PASS
+    attn_digest_test.go:772: recorded 2632 digests on {Device:NVIDIA GeForce RTX 2070 SUPER Compute:7.5 DriverAPI:13050 NvidiaModule:620.70.06}
+--- PASS: TestAttnKernelDigests (18.23s)
+PASS
+ backend/cuda/testdata/attn_digests.json | 64 +++++++++++++++++++++++++++++++++
+ 1 file changed, 64 insertions(+)
+0
+=== smoke: r3 one pair Mon Dec 14 13:18:37 PST 2026 load: 2.24 1.33 1.39 1/1394 2983998
+smoke rc=0
+    prefill_decomp_test.go:143: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/96/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=48 off="" splitkvForced=false VmHWM=36890.5MiB VmSwap=0.0MiB
+[ab] app 2048@24576 hd256: B against A on this cell's last row (reported, not graded here): cosine 0.993260, argmax equal true
+    prefill_decomp_test.go:644: app 2048@24576 on=false ops: launches=129880 fastAttn=0 exactAttn=0 splitAttnGroups=530 folded=530 fastGemm=0 moeHits=3825 moeMisses=10924 peakLive=368.52MiB logits=e3433bfb39dd9c27
+    prefill_decomp_test.go:644: app 2048@24576 on=true ops: launches=128256 fastAttn=20 exactAttn=0 splitAttnGroups=0 folded=0 fastGemm=0 moeHits=3820 moeMisses=10911 peakLive=368.52MiB logits=68b2c6fa4ce6ea81
+[ab] app 2048@24576 pair 1 on=false load=1.30 availGiB=39.9 wall=9.285
+[ab] app 2048@24576 pair 1 on=true load=1.36 availGiB=39.9 wall=5.885
+    prefill_decomp_test.go:173: pair  1: A 9.285 s B 5.885 s A/B 1.578
+    prefill_decomp_test.go:173: ab hd256, app 2048@24576: B faster in 1 of 1, median A/B 1.578 (min 1.578 max 1.578); logits A e3433bfb39dd9c27 B 68b2c6fa4ce6ea81 in every pass; peak live scratch A 368.52 MiB B 368.52 MiB
+=== end Mon Dec 14 13:27:50 PST 2026
+exit=0
