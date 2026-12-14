@@ -1,0 +1,40 @@
+=== RUN   TestPT14_hd256Fidelity
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6537 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.81 GiB free — capping to 48 (3.20 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 445 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+[pt14] seed 4242 on=false rows [    0,  2048): 5.49 s (2.68 ms/token); run 6 s
+[pt14] seed 4242 on=false rows [ 2048,  8192): 17.00 s (2.77 ms/token); run 23 s
+[pt14] seed 4242 on=false rows [ 8192, 16384): 26.83 s (3.27 ms/token); run 49 s
+[pt14] seed 4242 on=false rows [16384, 24576): 33.32 s (4.07 ms/token); run 83 s
+[pt14] seed 4242 on=true  rows [    0,  2048): 5.12 s (2.50 ms/token); run 89 s
+[pt14] seed 4242 on=true  rows [ 2048,  8192): 15.84 s (2.58 ms/token); run 104 s
+[pt14] seed 4242 on=true  rows [ 8192, 16384): 22.22 s (2.71 ms/token); run 127 s
+[pt14] seed 4242 on=true  rows [16384, 24576): 23.47 s (2.87 ms/token); run 150 s
+[pt14] seed 4242 depth  2048: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 7.86); cosine 0.779864, argmax equal true: FAIL
+[pt14] seed 4242 depth  8192: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 2.7); cosine 0.983502, argmax equal true: FAIL
+[pt14] seed 4242 depth 16384: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 5.29); cosine 0.919144, argmax equal true: FAIL
+[pt14] seed 4242 depth 24576: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 2.87); cosine 0.976191, argmax equal true: FAIL
+[pt14] seed 4242 decode after 24576: the first 16 of 16 greedy tokens agree (reported, not graded)
+[pt14] seed 9001 on=false rows [    0,  2048): 5.19 s (2.53 ms/token); run 156 s
+[pt14] seed 9001 on=false rows [ 2048,  8192): 17.03 s (2.77 ms/token); run 173 s
+[pt14] seed 9001 on=false rows [ 8192, 16384): 26.66 s (3.25 ms/token); run 200 s
+[pt14] seed 9001 on=false rows [16384, 24576): 33.42 s (4.08 ms/token); run 233 s
+[pt14] seed 9001 on=true  rows [    0,  2048): 5.12 s (2.50 ms/token); run 239 s
+[pt14] seed 9001 on=true  rows [ 2048,  8192): 15.82 s (2.57 ms/token); run 255 s
+[pt14] seed 9001 on=true  rows [ 8192, 16384): 22.07 s (2.69 ms/token); run 277 s
+[pt14] seed 9001 on=true  rows [16384, 24576): 23.63 s (2.89 ms/token); run 301 s
+[pt14] seed 9001 depth  2048: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 1.59); cosine 0.992547, argmax equal true: PASS
+[pt14] seed 9001 depth  8192: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 1.67); cosine 0.992685, argmax equal true: PASS
+[pt14] seed 9001 depth 16384: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 2.26); cosine 0.982846, argmax equal true: FAIL
+[pt14] seed 9001 depth 24576: 240 fused launches in the arm; logits differing 248320 of 248320 (worst 1.3); cosine 0.992994, argmax equal true: PASS
+[pt14] seed 9001 decode after 24576: the first 16 of 16 greedy tokens agree (reported, not graded)
+    prefill_decomp_test.go:793: PT14 hd256 fidelity: FAIL (a cell under cosine 0.99 or with a different argmax)
+--- PASS: TestPT14_hd256Fidelity (319.67s)
+PASS
+ledger: 7 device(s) released in this run
