@@ -16,7 +16,6 @@ decoder/testhooks.go:SetDeltaCapHook -- exported: the package's API to other pac
 demo/chat/main.go:main -- a command's main calls its app package
 embeddinggemma2/audio.go:DecodeWAV -- exported: the package's API to other packages and modules, kept as the entry point
 internal/runtime/prequant/prequant.go:DefaultToSidecar -- exported: the package's API to other packages and modules, kept as the entry point
-internal/runtime/prequant/prequant.go:EnsureCachedGIW -- exported: the package's API to other packages and modules, kept as the entry point
 internal/runtime/prequant/prequant.go:SidecarPath -- exported: the package's API to other packages and modules, kept as the entry point
 internal/runtime/prequant/prequant.go:SidecarPathIfCurrent -- exported: the package's API to other packages and modules, kept as the entry point
 internal/runtime/prequant/prequant.go:SidecarPathIfFresh -- exported: the package's API to other packages and modules, kept as the entry point
