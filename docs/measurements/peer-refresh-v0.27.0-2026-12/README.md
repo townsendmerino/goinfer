@@ -353,6 +353,13 @@ Engines goinfer, Ollama, llama.cpp, mlx-lm. A fit refusal exits 75 before any ce
 arms a cell, 3 runs) and the CUDA machine's first-token step: about 120 minutes, under the 3-hour budget. Queued
 not before 22:00 PST; expected to finish about 00:00 PST if it starts at 22:00.
 
+### Fifth amendment, 2026-12-14 13:00 PST: the Mac's 26B and gpt-oss 20B cells are dropped
+
+Maintainer decision, 2026-12-14: the 26B and gpt-oss 20B cells on the Apple M1 Pro are not run, and the void rule's start
+check is not changed for them. That check cannot pass for the 26B on a 16 GB machine (the Mac amendment's item 5), and
+gpt-oss 20B on this Mac would have had no goinfer arm to grade against. Both rows are published for this machine as not
+run, with this reason. The Mac's section is the `dense` part alone; nothing else in the registration changes.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
