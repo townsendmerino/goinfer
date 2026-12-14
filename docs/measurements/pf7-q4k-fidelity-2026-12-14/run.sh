@@ -18,14 +18,20 @@ conditions() {
 	nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader
 }
 
-{
+# The machine's photo server is paused for the run (it skews timings) unless an import is uploading; it resumes on exit.
+if [ -x "$HOME/bin/immich-pause" ] && ! pgrep -x immich-go >/dev/null; then
+	"$HOME/bin/immich-pause" >"$OUT/immich.log" 2>&1 && echo "paused $(date '+%F %T %Z')" >>"$OUT/immich.log"
+	trap '"$HOME/bin/immich-resume" >>"$OUT/immich.log" 2>&1; echo "resumed $(date "+%F %T %Z")" >>"$OUT/immich.log"' EXIT
+fi
+
+(
 	echo "=== build start $(date '+%F %T %Z') at $(git -C "$ROOT" rev-parse HEAD)"
 	cd "$ROOT" && go vet -tags 'cuda goinfer_testhooks' ./backend/cuda/ &&
 		go test -c -tags 'cuda goinfer_testhooks' -o "$BIN" ./backend/cuda/
 	s=$?
 	echo "=== build exit $s end $(date '+%F %T %Z')"
 	exit $s
-} >"$OUT/build.log" 2>&1 || exit 1
+) >"$OUT/build.log" 2>&1 || exit 1
 cd "$ROOT/backend/cuda"
 
 MODELS="phi3:$PHI3
@@ -65,7 +71,7 @@ dev() {
 	echo "=== device $label exit $s end $(date '+%F %T %Z')"
 	return $s
 }
-{
+(
 	s=0
 	dev pf7-selectors 'TestGemmG32MMA_|TestChoosePassKernels_g32OptIn|TestFastPrefillQ4K_optionReachesThePass|TestFusedAttnNote_namesOnlyLoadedG32Gemm|TestGemmMMA_selector|TestFastPrefillFloor_selector' 20m || s=1
 	dev pf7-census 'TestBackendMemoryCensus_cuda|TestBackendAdmissionCensus_cuda' 20m || s=1
@@ -74,5 +80,5 @@ dev() {
 		GOINFER_HEAVY_TESTS=1 GOINFER_PHI3_MINI_GGUF="$PHI3" || s=1
 	dev pf5b 'TestMoEExpertMajorGemma4CUDA_bitIdentical$|TestMoEExpertMajorCUDA_residualIdentical$' 20m || s=1
 	exit $s
-} >"$OUT/device-tests.log" 2>&1 || rc=1
+) >"$OUT/device-tests.log" 2>&1 || rc=1
 exit $rc
