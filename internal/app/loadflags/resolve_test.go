@@ -34,7 +34,7 @@ func resolveCases() []resolveCase {
 	}
 	for _, a := range [][]string{{"-backend", "cpu"}, {"-quant", "int8"}, {"-lora", "/x"}, {"-kv", "f16"}, {"-kv", "i8"},
 		{"-ctx", "8192"}, {"-stream-weights"}, {"-weight-cache", "2.5"}, {"-moe-cache-experts"}, {"-moe-cache-experts=false"}, {"-moe-cache-slots", "8"},
-		{"-moe-pager", "pool"}, {"-moe-pager", "mmap"}, {"-accept-slow"}, {"-embed-int4=false"}, {"-direct-load"}, {"-fit=off"}, {"-exact-prefill"},
+		{"-moe-pager", "pool"}, {"-moe-pager", "mmap"}, {"-accept-slow"}, {"-embed-int4=false"}, {"-direct-load"}, {"-fit=off"}, {"-exact-prefill"}, {"-fast-prefill-q4k"},
 		{"-cpu-exact-prefill"}, {"-windowed-kv=false"}, {"-moe-step=false"}, {"-recurrent-step"}, {"-gemma4-step"}, {"-flash-decode-softcap"}, {"-flash-decode-hd96"}} {
 		cs = append(cs, resolveCase{strings.Join(a, " "), a, cpu})
 	}

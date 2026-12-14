@@ -80,6 +80,7 @@ func TestOptions_everyFlagReachesOptions(t *testing.T) {
 		"exact-prefill": {"--exact-prefill", func(o decoder.Options, _ *Flags) bool {
 			return o.ExactPrefill && (*o.Knobs)["GOINFER_CPU_FAST_ATTENTION"] == "0"
 		}},
+		"fast-prefill-q4k":  {"--fast-prefill-q4k", func(o decoder.Options, _ *Flags) bool { return o.FastPrefillQ4K }},
 		"cpu-exact-prefill": {"--cpu-exact-prefill", func(o decoder.Options, _ *Flags) bool { return (*o.Knobs)["GOINFER_CPU_FAST_ATTENTION"] == "0" }},
 		// Default is true: the row probes the opt-out.
 		"windowed-kv": {"--windowed-kv=false", func(o decoder.Options, _ *Flags) bool { return !o.ResidentWindowedKV }},

@@ -572,7 +572,8 @@ func TestMoERows_gemma4RouterEqualsPerRow(t *testing.T) {
 	if err != nil {
 		t.Skipf("primary ctx: %v", err)
 	}
-	defer cx.Close()
+	// A cleanup, not a defer: the modules below close in t.Cleanup, which runs after deferred calls, so the context must outlive them.
+	t.Cleanup(func() { cx.Close() })
 	bg := context.Background()
 	fn := func(ptx []byte, name string) *gc.Function {
 		t.Helper()
