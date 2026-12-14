@@ -338,6 +338,7 @@ func (s *buildState) bindFastPrefill(r *cudaResident, m residentModel) {
 				}
 			}
 			loadF(&r.bAttnFused64, "attn_fused_hd64")
+			loadF(&r.bAttnFused96, "attn_fused_hd96")
 			loadF(&r.bAttnFused128, "attn_fused_hd128")
 			if bmod, eb := r.compileKV(r.kvPTX8(attnFusedBMPTX, attnFusedBMKV16PTX, attnFusedBMKV8PTX)); eb == nil {
 				loadF2 := func(dst *Pipeline, name string) {
@@ -393,6 +394,19 @@ func (s *buildState) bindFastPrefill(r *cudaResident, m residentModel) {
 						}
 					}
 					loadG(&r.bGemmMMA, "gemm_w4a8_mma")
+				}
+			}
+			// L3 for actG32: Q4_K / Q5_K / Q6_K tensor-core MMA GEMMs (gemm_g32_mma.cu).
+			if r.actG32 {
+				if gmod, e8 := r.dev.CompileLibrary(gemmG32MMAPTX); e8 == nil {
+					loadG32 := func(dst *Pipeline, name string) {
+						if pl, pe := r.dev.NewComputePipeline(gmod, name); pe == nil {
+							*dst = pl
+						}
+					}
+					loadG32(&r.bQ4KMMA, "gemm_q4k_g32_mma")
+					loadG32(&r.bQ5KMMA, "gemm_q5k_g32_mma")
+					loadG32(&r.bQ6KMMA, "gemm_q6k_g32_mma")
 				}
 			}
 		}

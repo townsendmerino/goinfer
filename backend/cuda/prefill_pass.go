@@ -558,6 +558,10 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 		// grouping starts at the block's first row, so a taller block is not bit-identical there.
 		// GOINFER_CUDA_ATTN_FUSED_TILE=64x64 forces 64x64.
 		tile := r.attnTile
+		if hd == 96 {
+			// attn_fused_bm only emits hd 64 and 128; hd 96 stays on the 64x64 tile (attn_fused_hd96).
+			tile = 0
+		}
 		if tile == 0 && hd == 128 && Ly.window <= 0 && r.bAttnBM128hd128 != (Pipeline{}) {
 			tile = 3
 		}
@@ -593,6 +597,9 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			}
 		} else if hd == 64 {
 			attnErr = r.launch(r.bAttnFused64, fcfg, r.kvScaled(l, attnArgs...)...)
+			r.fastAttnLaunches++
+		} else if hd == 96 {
+			attnErr = r.launch(r.bAttnFused96, fcfg, r.kvScaled(l, attnArgs...)...)
 			r.fastAttnLaunches++
 		} else {
 			attnErr = r.launch(r.bAttnFused128, fcfg, r.kvScaled(l, attnArgs...)...)
@@ -1032,7 +1039,7 @@ type prefillKernels struct {
 	// L2: the fused prefill attention, one instantiation per supported head
 	// dim. Zero-valued unless GOINFER_CUDA_FAST_PREFILL selected it AND the module loaded; every selection site
 	// treats the zero Pipeline as "use attn_batched".
-	bAttnFused64, bAttnFused128 Pipeline
+	bAttnFused64, bAttnFused96, bAttnFused128 Pipeline
 	// Tile-shape arms of attn_fused (attn_fused_bm.cu): 32x64 and 32x32 (query rows x keys), per head dim.
 	// attnTile: 0 = default (128x64 for hd128 layers without a window, else 64x64), -1 = 64x64 everywhere (GOINFER_CUDA_ATTN_FUSED_TILE=64x64), 1/2/3 = force 32x64 / 32x32 / 128x64 (experiment arms).
 	bAttnBM32x64hd64, bAttnBM32x64hd128, bAttnBM32x32hd64, bAttnBM32x32hd128 Pipeline
@@ -1041,6 +1048,9 @@ type prefillKernels struct {
 	// L3: the tensor-core int4 GEMM. Zero-valued unless selected AND loaded; bGemvB
 	// treats the zero Pipeline as "use gemv_w4a8_rn", which is the exact path.
 	bGemmMMA Pipeline
+	// L3 for actG32: tensor-core s8xs8->s32 MMA GEMMs for Q4_K, Q5_K and Q6_K (gemm_g32_mma.cu).
+	// Zero-valued unless fastGemm and actG32 and loaded; bGemvRowsG32 falls back to the exact rows kernels.
+	bQ4KMMA, bQ5KMMA, bQ6KMMA Pipeline
 	// gemm_w4a8_tc80's token tiles (launchgeom.GemmTC80Tile): sm_80 and newer only, the module does not compile below. Zero
 	// unless fastGemm and loaded; when they are, they take useGemmMMA's passes in place of bGemmMMA (bit-identical to it).
 	bGemmTC16, bGemmTC32, bGemmTC48, bGemmTC64 Pipeline

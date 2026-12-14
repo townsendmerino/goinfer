@@ -423,16 +423,13 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 		// real reading was clearly worse with them on), so such a pass runs the exact kernels, as the E-model does, until they
 		// have.
 		r.deepPlan != nil ||
-		// Per-32 activations (the q4k lane): the levers have no fidelity evidence on it, and on the exact kernels its pass is
-		// bit-identical to the sequential path (prefill_g32.cu).
-		r.actG32 ||
 		// a prompt with a layer on the row-batched attention past its bound (prefillPastBoundExact)
 		r.prefillPastBoundExact(r.passPromptLen)
 	if c := &r.stepChunk; rows != nil && c.rows > 0 {
 		// A step's prefill chunk: the floor is its prompt's, and its class is the one its own pass takes as a pass of an ordinary
 		// prompt (chunkOrdinary), so only the model-wide reasons above make it exact. The step's other rows stay exact.
 		r.passPromptLen = c.promptLen
-		c.exact = c.exact || r.recurrent() || r.eModel || r.deepPlan != nil || r.actG32 || r.prefillPastBoundExact(r.passPromptLen)
+		c.exact = c.exact || r.recurrent() || r.eModel || r.deepPlan != nil || r.prefillPastBoundExact(r.passPromptLen)
 	}
 }
 

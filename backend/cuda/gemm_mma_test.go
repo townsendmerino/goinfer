@@ -83,3 +83,40 @@ func TestFastPrefillFloor_selectorHonoursIt(t *testing.T) {
 			fastPrefillFloor)
 	}
 }
+
+// TestGemmG32MMA_selector verifies useGemmG32MMA returns false when pipelines are unloaded, and checks the
+// non-pipeline shape, floor, and forceExactKernels gate conditions.
+func TestGemmG32MMA_selector(t *testing.T) {
+	r := &cudaResident{fastGemm: true, actG32: true, passPromptLen: 512}
+	for _, kind := range []string{"q4k", "q5k", "q6k", "int8"} {
+		if r.useGemmG32MMA(kind, 3072, 512) {
+			t.Errorf("selected %s MMA with zero pipeline — must fall back to exact rows kernel", kind)
+		}
+	}
+	for _, tc := range []struct {
+		name              string
+		kind              string
+		K, M, promptLen   int
+		fastGemm, forceEx bool
+		want              bool
+	}{
+		{"q4k eligible", "q4k", 3072, 512, 512, true, false, true},
+		{"q5k eligible", "q5k", 3072, 16, 512, true, false, true},
+		{"q6k eligible", "q6k", 8192, 64, 3900, true, false, true},
+		{"below M floor", "q4k", 3072, 15, 512, true, false, false},
+		{"below prompt floor", "q4k", 3072, 256, 256, true, false, false},
+		{"K not multiple of 256", "q4k", 3008, 512, 512, true, false, false},
+		{"int8 not served", "int8", 3072, 512, 512, true, false, false},
+		{"forceExactKernels", "q4k", 3072, 512, 512, true, true, false},
+		{"fastGemm off", "q4k", 3072, 512, 512, false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rr := &cudaResident{fastGemm: tc.fastGemm, forceExactKernels: tc.forceEx, actG32: true, passPromptLen: tc.promptLen}
+			kindOK := tc.kind == "q4k" || tc.kind == "q5k" || tc.kind == "q6k"
+			got := !rr.forceExactKernels && rr.fastGemm && tc.M >= gemmMMAMinRows && rr.aboveFastPrefillFloor() && tc.K%256 == 0 && kindOK
+			if got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

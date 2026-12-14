@@ -69,7 +69,7 @@ func TestAttnFused_vsExact(t *testing.T) {
 	if !ok {
 		t.Fatal("resident did not engage")
 	}
-	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
+	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused96 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
 		t.Skip("attn_fused pipelines not loaded (set GOINFER_CUDA_FAST_PREFILL=1)")
 	}
 
@@ -85,7 +85,7 @@ func TestAttnFused_vsExact(t *testing.T) {
 	// M ∈ {1, 7, 64, 65, 512} crosses the 64-row tile boundary from both sides; startPos ∈ {0, 5,
 	// large} covers the fresh pass and the chunked pass (prefillChunked calls with startPos > 0).
 	var cases []seam
-	for _, hd := range []int{64, 128} {
+	for _, hd := range []int{64, 96, 128} {
 		for _, M := range []int{1, 7, 64, 65, 512} {
 			for _, sp := range []int{0, 5, 1024} {
 				cases = append(cases,
@@ -416,7 +416,7 @@ func TestAttnFused_vsF16Reference(t *testing.T) {
 	if !ok {
 		t.Fatal("resident did not engage")
 	}
-	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
+	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused96 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
 		t.Skip("attn_fused pipelines not loaded (set GOINFER_CUDA_FAST_PREFILL=1)")
 	}
 

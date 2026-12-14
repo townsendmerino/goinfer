@@ -260,11 +260,8 @@ func (r *cudaResident) aboveFastPrefillFloor() bool {
 // off, or neither kernel module loaded, in which case every selection site falls back to the exact path). GOINFER_CUDA_FAST_PREFILL_FLOOR=0 means "fast at any length", reported as 1: 0 is
 // the record's "never". The decoder uses it to decline reuse of a short prefix whose rows an exact-kernel request computed (decoder.declineShortLeadReuse).
 func (r *cudaResident) FastPrefillFloor() int {
-	if r.actG32 {
-		return 0 // choosePassKernels keeps every per-32 pass on the exact kernels
-	}
-	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
-	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}))
+	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused96 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
+	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}) || r.bQ4KMMA != (Pipeline{}) || r.bQ5KMMA != (Pipeline{}) || r.bQ6KMMA != (Pipeline{}))
 	if !attn && !gemm {
 		return 0
 	}
@@ -278,13 +275,15 @@ func attnFusedShmem(hd int) uint32 {
 	return uint32(2 * (attnFusedBM*(hd+attnFusedKPAD) + hd*(attnFusedBM+attnFusedKPAD)))
 }
 
-// attnFusedFor returns the fused pipeline serving this head dim, or the zero Pipeline. hd 64 and 128 are the two
+// attnFusedFor returns the fused pipeline serving this head dim, or the zero Pipeline. hd 64, 96 and 128 are the three
 // instantiations attn_fused.cu emits; any other hd, or a build where the module did not load, is served by attn_batched,
 // which handles every shape, so there is no special case to write.
 func (r *cudaResident) attnFusedFor(hd int) (Pipeline, uint32) {
 	switch hd {
 	case 64:
 		return r.bAttnFused64, attnFusedShmem(64)
+	case 96:
+		return r.bAttnFused96, attnFusedShmem(96)
 	case 128:
 		return r.bAttnFused128, attnFusedShmem(128)
 	}
@@ -297,7 +296,7 @@ func (r *cudaResident) attnFusedFor(hd int) (Pipeline, uint32) {
 // tailLastLogits, independent of M/K/position; the M/floor gates alone (attnFusedMinRows, aboveFastPrefillFloor) could
 // be met by verify's own M by coincidence of constants.
 //
-// It returns only the shared-memory size, NOT the pipeline: the launch site names r.bAttnFused64 / r.bAttnFused128
+// It returns only the shared-memory size, NOT the pipeline: the launch site names r.bAttnFused64 / r.bAttnFused96 / r.bAttnFused128
 // explicitly. Handing back a Pipeline in a local variable would hide WHICH kernel runs from every static reader,
 // including TestPipelineLint_boundKernelsAreLaunched, which flags a field bound at every model load and launched by
 // nothing.
@@ -430,11 +429,43 @@ const ppBlocksPerSM = 2
 // walks many units: on a smaller weight pf_r2m4's grid of one block per 16 rows does better (TestPrefillG32_q4kShapesSpeed).
 const ppMinWeights = 1 << 26
 
-// bGemvRowsG32 is bGemvRows under per-32 activations: prefill_g32.cu's rows GEMV for the weight's kind, each output bit for bit
-// its decode kernel's (doG). a and as hold M activation rows of K/4 ints and actScaleLen(K) floats.
+// useGemmG32MMA reports whether a per-32 K-quant GEMV takes the sm_75 s8 tensor-core MMA kernel (gemm_g32_mma.cu).
+func (r *cudaResident) useGemmG32MMA(kind string, K, M int) bool {
+	if r.forceExactKernels || !r.fastGemm || M < gemmMMAMinRows || !r.aboveFastPrefillFloor() || K%256 != 0 {
+		return false
+	}
+	switch kind {
+	case "q4k":
+		return r.bQ4KMMA != (Pipeline{})
+	case "q5k":
+		return r.bQ5KMMA != (Pipeline{})
+	case "q6k":
+		return r.bQ6KMMA != (Pipeline{})
+	}
+	return false
+}
+
+// bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it,
+// else prefill_g32.cu's exact rows GEMV for the weight's kind (bit for bit its decode kernel's). a and as hold M
+// activation rows of K/4 ints and actScaleLen(K) floats.
 func (r *cudaResident) bGemvRowsG32(wt cudaWQ, a, as Buffer, bias KernelArg, dst Buffer, M int, accum int32) error {
-	cfg := LaunchConfig{GridX: uint32(launchgeom.PrefillG32RowsGridX(wt.N)), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
 	nSB, n, m := gpu.ArgValue(int32(wt.K/256)), gpu.ArgValue(int32(wt.N)), gpu.ArgValue(int32(M))
+	if r.useGemmG32MMA(wt.kind, wt.K, M) {
+		gx, gy := launchgeom.GemmG32MMAGrid(wt.N, M)
+		mcfg := LaunchConfig{GridX: gx, GridY: gy, GridZ: 1,
+			BlockX: launchgeom.GemmG32MMAThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: launchgeom.GemmG32MMAShmem()}
+		args := []KernelArg{Arg(wt.W), Arg(a), Arg(as), bias, n, nSB, m, Arg(dst), gpu.ArgValue(accum)}
+		r.fastGemmLaunches++
+		switch wt.kind {
+		case "q4k":
+			return r.launch(r.bQ4KMMA, mcfg, args...)
+		case "q5k":
+			return r.launch(r.bQ5KMMA, mcfg, args...)
+		case "q6k":
+			return r.launch(r.bQ6KMMA, mcfg, args...)
+		}
+	}
+	cfg := LaunchConfig{GridX: uint32(launchgeom.PrefillG32RowsGridX(wt.N)), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
 	switch wt.kind {
 	case "q4k":
 		pl, rows, grid := r.q4kRowsShape(M, wt.N, wt.K)
