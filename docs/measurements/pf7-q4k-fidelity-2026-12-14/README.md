@@ -1,6 +1,6 @@
 # PF7 q4k fast prefill: fidelity on hd=128 Qwen models (registration, 2026-12-14)
 
-Registered 2026-12-14 at about 11:30 PST, before any cell has run. Rows: PF7, PF5b. Item: PF7-fidelity.
+Registered 2026-12-14 at 11:17 PST, before any cell had run. Amended at 11:33 PST, still before any cell, to test the final head of PR #1758 (c5d1ca2de, merged into this branch) and to add the coordinator's full device-test list. Rows: PF7, PF5b. Item: PF7-fidelity.
 
 **Question.** With the q4k fast prefill opted in (`GOINFER_CUDA_FAST_PREFILL=q4k`: `gemm_g32_mma` and fp16 `attn_fused`), does
 the last-row prefill output of two hd=128 Qwen models stay within the fidelity bar that the Phi-3-mini q4k test applies? The only
@@ -47,11 +47,15 @@ against the same exact arm. The record says which lever carries the miss. No ker
 re-run once if, at its start, the 1-minute load average is above 8.0 or `MemAvailable` is below the load's need plus 2 GB.
 
 **Run conditions.** RTX 2070 SUPER, 8 GB, driver 620.70.06. The whole sequence holds the exclusive timing lock (`repotool
-timing-lock run --label pf7-fidelity`). One test binary is built before the run and executed from `backend/cuda` with `-test.v`
+timing-lock run --label pf7-fidelity`). The run vets and builds one test binary inside the lock and executed from `backend/cuda` with `-test.v`
 and an explicit timeout. The desktop compositor's CUDA context (`kwin_wayland`, 157 MiB at registration) is noted.
 
-**Also owed, same lock.** The PR #1758 device tests: `TestGemmG32MMA_*`, `TestChoosePassKernels_g32OptIn`,
-`TestFusedAttnNote_namesOnlyLoadedG32Gemm`, `TestGemmMMA_selector` and `TestFastPrefillFloor_selector`. The PF5b (#1754) tests:
+**Also owed, same lock, after the cells.** The PR #1758 device tests: `TestGemmG32MMA_*`, `TestChoosePassKernels_g32OptIn`,
+`TestFastPrefillQ4K_optionReachesThePass`, `TestFusedAttnNote_namesOnlyLoadedG32Gemm`, `TestGemmMMA_selector`,
+`TestFastPrefillFloor_selector`; the CUDA memory and admission censuses (`TestBackendMemoryCensus_cuda`,
+`TestBackendAdmissionCensus_cuda`: #1758 restored the census blob from before #1756, which is right only if the device
+agrees); `TestMoERows_gemma4RouterEqualsPerRow` and `TestAttnFused_vsExact`; and on Phi-3,
+`TestQ4KFastPrefill_phi3FidelityAndSpeed`, `TestFastPrefillQ4K_phi3LoadOptIn` and `TestQ4K_phi3ResidentMatchesCPU`. The PF5b (#1754) tests:
 `TestMoEExpertMajorGemma4CUDA_bitIdentical` and `TestMoEExpertMajorCUDA_residualIdentical`, with the generated gemma4-moe-tiny
 fixtures present. A SKIP counts as not run.
 
