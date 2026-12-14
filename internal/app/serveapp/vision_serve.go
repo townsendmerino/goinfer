@@ -346,7 +346,7 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		th := streamframe.NewAnthropicThink(ss, wantThinking, nil)
 		s.routeThink(lm, &gr, tm, turns, ts, th.Push)
 		if wantThinking {
-			streamMessagesThinking(ss, th, gr, func(onText func(string)) (turnResult, error) {
+			streamMessagesThinking(ss, th, gr, lm.kvPrecision(), func(onText func(string)) (turnResult, error) {
 				return lm.driveVL(streamCtx, gr, vi, s.gens, s.jobs, onText)
 			})
 			return
@@ -371,7 +371,7 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		}
 		anthropicEvent(ss, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
 		reason, seq := anthropicStopReason(res.finish, res.stopHit)
-		anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
+		anthropicMessageEnd(ss, gr.clock, reason, seq, anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp), res.reused.KV(lm.kvPrecision()), res.cancelReason, emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp), false)
 		return
 	}
 	var sb, rb strings.Builder
@@ -399,6 +399,9 @@ func (s *server) serveVisionMessages(w http.ResponseWriter, r *http.Request, req
 		"stop_reason":   reason,
 		"stop_sequence": seq,
 		"usage":         anthropicUsage(len(gr.promptIDs), res.reused.Tokens, res.nComp),
+	}
+	if kv := res.reused.KV(lm.kvPrecision()); kv != nil {
+		vmsg["kv"] = kv
 	}
 	if e := emptyAnswerOf(gr, res.finish, res.stopHit, 0, res.nComp); e != nil {
 		vmsg["goinfer_empty_answer"] = e
