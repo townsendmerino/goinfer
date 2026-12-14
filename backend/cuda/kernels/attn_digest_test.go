@@ -621,7 +621,7 @@ func adCasesFlash() []adCase {
 	return cs
 }
 
-// attn_fused_hd{64,128} and the six attn_fused_bm* tile variants: the tensor-core prefill kernels, head dimensions 64 and 128 only.
+// attn_fused_hd{64,96,128} and the six attn_fused_bm* tile variants (hd 64 and 128 only): the tensor-core prefill kernels.
 func adCasesFused() []adCase {
 	type k struct {
 		name   string
@@ -636,6 +636,7 @@ func adCasesFused() []adCase {
 			k{fmt.Sprintf("attn_fused_bm32n32_hd%d", hd), adFusedBM, hd, 32, 32},
 			k{fmt.Sprintf("attn_fused_bm128_hd%d", hd), adFusedBM, hd, 128, 64})
 	}
+	ks = append(ks, k{"attn_fused_hd96", adFused, 96, attnFusedBM, attnFusedBM})
 	var cs []adCase
 	for _, kk := range ks {
 		for kvi, m := range kk.mods {
