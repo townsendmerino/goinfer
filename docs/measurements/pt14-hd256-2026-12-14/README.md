@@ -165,7 +165,8 @@ choice is the maintainer's; this record makes no claim that such a gate would pa
 - **Machine:** an RTX 2070 SUPER, 8 GB (driver `620.70.06`), an AMD Ryzen 9 5900XT (16 cores), 64 GB DDR4 at 2,133 MT/s,
   Linux `7.3.4`. 844 MiB in use on the card before the load (the desktop compositor's context included). GPU 51 °C at the
   start, 63 °C at the end.
-- **Tree:** the kernel at `75690bb7a`, the registration at `2b471c6da` (`main` `df5826978` plus this work), Go 1.27.2. The test
+- **Tree:** the kernel at `75690bb7a`, the registration at `2b471c6da` (`main` `df5826978` plus this work), Go 1.27.2. The kernel,
+  its opt-in, tests and instruments stay on the unmerged branch `pt14-hd256-attn`; only this record merges. The test
   binary was built once at `2b471c6da` and ran `run.sh`, beside this file.
 - **Checkpoint:** `/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw` on local NVMe, loaded as `serve` loads it
   (`-moe-cache-experts -ctx 32768`), f16 KV.
