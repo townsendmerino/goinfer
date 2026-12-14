@@ -76,6 +76,15 @@ the registered design.
   `512,1024,max:2:1`, 90-minute timeout per model). The stopped processes' logs are kept as `fidelity-qwen*.stopped.log`.
 - Expected wall time for the Qwen run: about 45–60 min.
 
+## Addendum, 12:39 PST: the registered max cell runs as first registered
+
+The amendment's cost estimate was wrong. Measured exact prefill at K=16352 took 28 s on Qwen 1.5B (projected 180–280 s)
+and 194 s on Qwen 7B (projected 400–630 s), because Qwen's grouped-query attention costs far less than Phi-3's full
+multi-head attention. The registered design (5 prompts, do-nothing arm on each) therefore fits in about 50 minutes, so it
+runs as a third locked run (`run-qwen-max.sh`, depth spec `max`). This was decided after the amended 2-prompt max cells had
+passed. Adding prompts can only add failures, so the verdict at the max depth is the 5-prompt cell. The 2-prompt cell is
+reported beside it.
+
 ## Results
 
 Not yet run.
