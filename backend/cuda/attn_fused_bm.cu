@@ -144,8 +144,11 @@ __device__ __forceinline__ void stage_tile_vec(const KV_T* __restrict__ kc, cons
     constexpr int DV = HD / KV_VW;          // vector loads a key row
     constexpr int NK = BN * DV;             // K loads a tile
     constexpr int NV = (BN / 2) * DV;       // V units (two loads each) a tile
-    constexpr int BK = (NK / NT) < 8 ? (NK / NT) : 8;
-    constexpr int BV = (NV / NT) < 4 ? (NV / NT) : 4;
+    // Loads in flight a batch. At hd 256, Q and O already hold 192 registers a thread, so the batch is halved to keep the
+    // kernel out of local memory (TestKernelLocalMemoryCensus).
+    constexpr int KCAP = HD >= 256 ? 4 : 8, VCAP = HD >= 256 ? 2 : 4;
+    constexpr int BK = (NK / NT) < KCAP ? (NK / NT) : KCAP;
+    constexpr int BV = (NV / NT) < VCAP ? (NV / NT) : VCAP;
     static_assert(NK % (NT * BK) == 0 && NV % (NT * BV) == 0, "a full tile divides into whole batches");
     const int tid = threadIdx.x;
 #pragma unroll 1
@@ -489,4 +492,16 @@ extern "C" __global__ void attn_fused_bm128_hd128(const float* __restrict__ q, c
                                            int startPos, float scale, int window, int M,
                                            float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
     attn_fused_impl<128, 128, 64>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
+}
+
+// attn_fused_hd256: head dim 256 on a 64-row query tile and a 32-key tile. A 64-key tile at hd 256 needs Ksh + Vtsh of
+// 70,656 bytes, over sm_75's 64 KiB a block; 32 keys need 37,376, under the 48 KiB default, so the launch needs no opt-in
+// attribute. The query tile stays at 64 rows because Q and O live in registers per warp (64 + 128 a thread at hd 256), so
+// the row count sets the register file's use, not shared memory. kStride (264 halves, 132 words) and vStride (40 halves,
+// 20 words) keep both mma-loop reads free of bank conflicts.
+extern "C" __global__ void attn_fused_hd256(const float* __restrict__ q, const KV_T* __restrict__ kc,
+                                            const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
+                                            int startPos, float scale, int window, int M,
+                                            float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
+    attn_fused_impl<256, 64, 32>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
 }

@@ -84,13 +84,19 @@ func TestAttnFused_vsExact(t *testing.T) {
 	}
 	// M ∈ {1, 7, 64, 65, 512} crosses the 64-row tile boundary from both sides; startPos ∈ {0, 5,
 	// large} covers the fresh pass and the chunked pass (prefillChunked calls with startPos > 0).
+	// hd 256 is attn_fused_hd256 (opt-in, useAttnFused256) on its 32-key tile; its gqa seam is Qwen3.6-35B-A3B's 16 query heads
+	// over 2 KV heads (8:1), and startPos 1024 puts its key tiles across a KV block boundary at an odd tile.
 	var cases []seam
-	for _, hd := range []int{64, 96, 128} {
+	for _, hd := range []int{64, 96, 128, 256} {
+		gq := 8
+		if hd == 256 {
+			gq = 16
+		}
 		for _, M := range []int{1, 7, 64, 65, 512} {
 			for _, sp := range []int{0, 5, 1024} {
 				cases = append(cases,
 					seam{fmt.Sprintf("hd%d/M%d/sp%d/mha", hd, M, sp), 4, 4, hd, 0, false, M, sp},
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/gqa", hd, M, sp), 8, 2, hd, 0, false, M, sp},
+					seam{fmt.Sprintf("hd%d/M%d/sp%d/gqa", hd, M, sp), gq, 2, hd, 0, false, M, sp},
 					seam{fmt.Sprintf("hd%d/M%d/sp%d/window", hd, M, sp), 4, 2, hd, 96, false, M, sp},
 					seam{fmt.Sprintf("hd%d/M%d/sp%d/sinks", hd, M, sp), 4, 2, hd, 0, true, M, sp},
 					seam{fmt.Sprintf("hd%d/M%d/sp%d/window+sinks+gqa", hd, M, sp), 8, 2, hd, 96, true, M, sp},
@@ -161,6 +167,12 @@ func TestAttnFused_vsExact(t *testing.T) {
 				}
 				// fused: one block per (head, 64-row query tile)
 				pipe, shmem := r.attnFusedFor(c.hd)
+				if c.hd == 256 {
+					if r.bAttnFused256 == (Pipeline{}) {
+						return fmt.Errorf("attn_fused_hd256 did not load: a missing kernel is not a pass")
+					}
+					pipe, shmem = r.bAttnFused256, attnFused256Shmem
+				}
 				fuCfg := LaunchConfig{GridX: uint32(c.nH), GridY: uint32((c.M + attnFusedBM - 1) / attnFusedBM),
 					GridZ: 1, BlockX: attnFusedThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: shmem}
 				if e := r.launch(pipe, fuCfg, args(outB)...); e != nil {

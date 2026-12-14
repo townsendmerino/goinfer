@@ -549,6 +549,12 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 				attnErr = r.launch(r.bAttnImg, imgCfg, imgArgs...)
 			}
 		}
+	} else if fsh, use := r.useAttnFused(hd, M); use && hd == 256 {
+		// attn_fused_hd256 (opt-in, useAttnFused256): the 64-row query tile on its own 32-key tile; no tile arms.
+		cfg := LaunchConfig{GridX: uint32(r.nH), GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1,
+			BlockX: attnFusedThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: fsh}
+		attnErr = r.launch(r.bAttnFused256, cfg, r.kvScaled(l, attnArgs...)...)
+		r.fastAttnLaunches++
 	} else if fsh, use := r.useAttnFused(hd, M); use {
 		fcfg := LaunchConfig{GridX: uint32(r.nH),
 			GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1,
@@ -1040,6 +1046,8 @@ type prefillKernels struct {
 	// dim. Zero-valued unless GOINFER_CUDA_FAST_PREFILL selected it AND the module loaded; every selection site
 	// treats the zero Pipeline as "use attn_batched".
 	bAttnFused64, bAttnFused96, bAttnFused128 Pipeline
+	// attn_fused_hd256 (attn_fused_bm.cu): bound with the tile module, launched only under fastAttn256 (useAttnFused256).
+	bAttnFused256 Pipeline
 	// Tile-shape arms of attn_fused (attn_fused_bm.cu): 32x64 and 32x32 (query rows x keys), per head dim.
 	// attnTile: 0 = default (128x64 for hd128 layers without a window, else 64x64), -1 = 64x64 everywhere (GOINFER_CUDA_ATTN_FUSED_TILE=64x64), 1/2/3 = force 32x64 / 32x32 / 128x64 (experiment arms).
 	bAttnBM32x64hd64, bAttnBM32x64hd128, bAttnBM32x32hd64, bAttnBM32x32hd128 Pipeline
@@ -1057,7 +1065,11 @@ type prefillKernels struct {
 	// Per-lever selection: fastAttn drives L2, fastGemm drives L3. fastG32 is the operator's opt-in for an actG32 model
 	// (GOINFER_CUDA_FAST_PREFILL=q4k); without it such a model's passes stay exact (g32Exact).
 	fastAttn, fastGemm, fastG32 bool
-	prefillReady                bool // batched kernels loaded; PrefillLast usable
+	// fastAttn256 is the operator's opt-in to the fused attention at head dim 256 (GOINFER_CUDA_FAST_PREFILL=hd256), and
+	// attn256Pass says this pass's class allows it (choosePassKernels). Unlike the other levers it also serves a recurrent model,
+	// whose GEMMs stay exact.
+	fastAttn256, attn256Pass bool
+	prefillReady             bool // batched kernels loaded; PrefillLast usable
 	// bRopeKVRagged and bAttnRagged are rope_kv_batched's and attn_batched's ragged twins (prefill_batched.cu); zero when not
 	// loaded, when a step's rows take decode's own gap.
 	bRopeKVRagged, bAttnRagged Pipeline

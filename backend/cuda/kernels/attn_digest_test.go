@@ -636,7 +636,7 @@ func adCasesFused() []adCase {
 			k{fmt.Sprintf("attn_fused_bm32n32_hd%d", hd), adFusedBM, hd, 32, 32},
 			k{fmt.Sprintf("attn_fused_bm128_hd%d", hd), adFusedBM, hd, 128, 64})
 	}
-	ks = append(ks, k{"attn_fused_hd96", adFused, 96, attnFusedBM, attnFusedBM})
+	ks = append(ks, k{"attn_fused_hd96", adFused, 96, attnFusedBM, attnFusedBM}, k{"attn_fused_hd256", adFusedBM, 256, attnFusedBM, 32})
 	var cs []adCase
 	for _, kk := range ks {
 		for kvi, m := range kk.mods {
@@ -647,6 +647,8 @@ func adCasesFused() []adCase {
 						nH, nKV := 4, 2
 						if hd == 128 {
 							nH = 8
+						} else if hd == 256 {
+							nH = 16 // Qwen3.6-35B-A3B's 8:1 grouping
 						}
 						name, bm, bn := kk.name, kk.bm, kk.bn
 						cs = append(cs, adCase{name, fmt.Sprintf("%s/%s/s%d_m%d/%s/%s", name, adKVNames[kvi], startPos, M, adWindowText(window), adSinkText(sink)),

@@ -31,6 +31,8 @@ var (
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
 	decompNoCold  = flag.Bool("decomp.nocold", false, "with -decomp.append: time only the append cell, not the cold prefill of the whole depth")
 	decompRounds  = flag.Int("decomp.rounds", 0, "with -decomp.append: time the append cell in this many interleaved rounds instead of runDecompCell's blocks (see runDecompRounds)")
+	decompAB      = flag.String("decomp.ab", "", "with -decomp.append: a non-exact lever timed against the served path on the append cell in ten A B B A pairs (hd256: the opt-in hd 256 fused attention), see runDecompAB")
+	decompABPairs = flag.Int("decomp.abpairs", 10, "with -decomp.ab: the number of pairs (the registered cells use ten; fewer is a smoke run)")
 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
 )
 
@@ -167,7 +169,9 @@ func TestPrefillDecomp(t *testing.T) {
 		if app > 0 && n > app {
 			prefix := n - app
 			label := fmt.Sprintf("app %d@%d", app, prefix)
-			if *decompRounds > 0 {
+			if *decompAB != "" {
+				runDecompAB(t, rf, *decompAB, label, embs[prefix:n], embs[:prefix], prefix)
+			} else if *decompRounds > 0 {
 				runDecompRounds(t, rf, label, embs[prefix:n], embs[:prefix], prefix, *decompRounds)
 			} else {
 				runDecompCell(t, rf, label, embs[prefix:n], embs[:prefix], prefix, runs)
@@ -566,4 +570,230 @@ func parseDecompKiB(line string) float64 {
 	}
 	v, _ := strconv.ParseFloat(fields[1], 64)
 	return v
+}
+
+// runDecompAB times one append cell with a non-exact lever off (A, the served path) and on (B) in ten pairs, A B then B A
+// alternately, after one untimed pass of each arm and one traced pass of each. Every pass prefills the prefix from Reset with
+// the lever off, so both arms enter the append with the same KV, recurrent state and expert cache, and only the append is
+// timed. Each arm's logits must hash alike in every pass. A pass started above load 8.0 or under 2 GiB MemAvailable is void,
+// printed and re-run in place up to three times. The lever's arm must launch the fused attention and, on a recurrent model,
+// no tensor-core GEMM; the served arm must launch neither.
+func runDecompAB(t *testing.T, rf *cudaResident, lever, label string, rows, prefix [][]float32, startPos int) {
+	t.Helper()
+	if lever != "hd256" {
+		t.Fatalf("unknown -decomp.ab lever %q", lever)
+	}
+	ctx := context.Background()
+	setArm := func(on bool) { rf.fastAttn256 = on }
+	defer setArm(false)
+	hostState := func() (load, availGiB float64) {
+		if b, e := os.ReadFile("/proc/loadavg"); e == nil {
+			fmt.Sscanf(string(b), "%f", &load)
+		}
+		if b, e := os.ReadFile("/proc/meminfo"); e == nil {
+			for line := range strings.SplitSeq(string(b), "\n") {
+				if strings.HasPrefix(line, "MemAvailable:") {
+					availGiB = parseDecompKiB(line) / (1 << 20)
+				}
+			}
+		}
+		return load, availGiB
+	}
+	prefill := func() {
+		setArm(false)
+		rf.Reset()
+		if _, e := rf.PrefillLast(ctx, prefix, 0); e != nil {
+			t.Fatalf("%s prefix (%d): %v", label, len(prefix), e)
+		}
+	}
+	pass := func(on bool) (time.Duration, []float32, float64, float64) {
+		load, avail := hostState()
+		prefill()
+		setArm(on)
+		t0 := time.Now()
+		logits, e := rf.PrefillLast(ctx, rows, startPos)
+		d := time.Since(t0)
+		setArm(false)
+		if e != nil {
+			t.Fatalf("%s on=%v: %v", label, on, e)
+		}
+		return d, slices.Clone(logits), load, avail
+	}
+	hash := func(logits []float32) uint64 {
+		h := fnv.New64a()
+		var b [4]byte
+		for _, v := range logits {
+			binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+			h.Write(b[:])
+		}
+		return h.Sum64()
+	}
+	_, la, _, _ := pass(false)
+	_, lb, _, _ := pass(true)
+	want := [2]uint64{hash(la), hash(lb)}
+	fmt.Fprintf(os.Stderr, "[ab] %s %s: B against A on this cell's last row (reported, not graded here): cosine %.6f, argmax equal %v\n",
+		label, lever, kv0Cosine(lb, la), kv0Argmax(lb) == kv0Argmax(la))
+	var peak [2]int64
+	for i, on := range []bool{false, true} {
+		t.Run(fmt.Sprintf("%s_trace_on=%v", strings.ReplaceAll(label, " ", "_"), on), func(t *testing.T) {
+			prefill()
+			setArm(on)
+			defer setArm(false)
+			tc := traceDecompPass(t, rf, rows, startPos)
+			peak[i] = tc.peakLiveB
+			t.Logf("%s on=%v ops: launches=%d fastAttn=%d exactAttn=%d splitAttnGroups=%d folded=%d fastGemm=%d moeHits=%d moeMisses=%d peakLive=%.2fMiB logits=%016x",
+				label, on, tc.launches, tc.fastAttn, tc.exactAttn, tc.splitAttn, tc.foldAttn, tc.fastGemm, tc.moeHits, tc.moeMisses, float64(tc.peakLiveB)/(1<<20), tc.logitsHash)
+			switch {
+			case on && tc.fastAttn == 0:
+				t.Fatalf("%s: the lever's arm launched no fused attention: it does not time the path it names", label)
+			case !on && tc.fastAttn != 0:
+				t.Fatalf("%s: the served arm launched %d fused attentions", label, tc.fastAttn)
+			case rf.recurrent() && tc.fastGemm != 0:
+				t.Fatalf("%s on=%v: %d tensor-core GEMMs on a recurrent model", label, on, tc.fastGemm)
+			}
+		})
+	}
+	pairs := max(1, *decompABPairs)
+	faster, ratios := 0, make([]float64, 0, pairs)
+	for i := range pairs {
+		var w [2]time.Duration
+		order := []bool{false, true}
+		if i%2 == 1 {
+			order = []bool{true, false}
+		}
+		for _, on := range order {
+			k := 0
+			if on {
+				k = 1
+			}
+			d, lg, load, avail := pass(on)
+			for try := 0; (load > 8.0 || avail < 2) && try < 3; try++ {
+				fmt.Fprintf(os.Stderr, "[ab] %s pair %d on=%v load=%.2f availGiB=%.1f wall=%.3f VOID (re-run in place)\n", label, i+1, on, load, avail, d.Seconds())
+				d, lg, load, avail = pass(on)
+			}
+			if h := hash(lg); h != want[k] {
+				t.Fatalf("%s pair %d on=%v: logits %016x, want %016x", label, i+1, on, h, want[k])
+			}
+			void := ""
+			if load > 8.0 || avail < 2 {
+				void = " VOID"
+			}
+			w[k] = d
+			fmt.Fprintf(os.Stderr, "[ab] %s pair %d on=%v load=%.2f availGiB=%.1f wall=%.3f%s\n", label, i+1, on, load, avail, d.Seconds(), void)
+		}
+		if w[1] < w[0] {
+			faster++
+		}
+		ratios = append(ratios, w[0].Seconds()/w[1].Seconds())
+		t.Logf("pair %2d: A %.3f s B %.3f s A/B %.3f", i+1, w[0].Seconds(), w[1].Seconds(), w[0].Seconds()/w[1].Seconds())
+	}
+	slices.Sort(ratios)
+	t.Logf("ab %s, %s: B faster in %d of %d, median A/B %.3f (min %.3f max %.3f); logits A %016x B %016x in every pass; peak live scratch A %.2f MiB B %.2f MiB",
+		lever, label, faster, pairs, (ratios[(pairs-1)/2]+ratios[pairs/2])/2, ratios[0], ratios[pairs-1], want[0], want[1],
+		float64(peak[0])/(1<<20), float64(peak[1])/(1<<20))
+}
+
+// pt14Depths are the fidelity cells' prompt lengths: each prompt is prefilled in pieces ending at these, so each piece after
+// the first continues the arm's own KV and recurrent state.
+var pt14Depths = []int{2048, 8192, 16384, 24576}
+
+// TestPT14_hd256Fidelity reads the opt-in hd 256 fused attention's fidelity on Qwen3.6-35B-A3B against the served path
+// (docs/measurements/pt14-hd256-2026-12-14/README.md): two real-text prompts, the last row's logits at each of pt14Depths,
+// cosine and argmax per cell by G46's bar, and 16 greedy decode tokens after the last piece, reported. The served arm must
+// launch no fused attention, the lever's arm must launch it and, the model being recurrent, no tensor-core GEMM.
+func TestPT14_hd256Fidelity(t *testing.T) {
+	testgate.RequireHeavy(t)
+	if os.Getenv("PT14_REAL") == "" {
+		t.Skip("set PT14_REAL=1")
+	}
+	path, gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw"), modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	requireDeviceAndFile(t, gguf)
+	nMax := pt14Depths[len(pt14Depths)-1]
+	mc, err := loadLikeServe(t, path, "-moe-cache-experts", "-ctx", "32768")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	if !rf.recurrent() || !rf.fastAttn || rf.bAttnFused256 == (Pipeline{}) || rf.kvI8 {
+		t.Fatalf("recurrent=%v fastAttn=%v hd256 loaded=%v kvI8=%v: the test reads the hd 256 fused attention on the served recurrent model",
+			rf.recurrent(), rf.fastAttn, rf.bAttnFused256 != (Pipeline{}), rf.kvI8)
+	}
+	_, _, _, _, _, _, vocab := mc.Dims()
+	tokens := kv0TextTokens(t, gguf)(vocab)
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Minute)
+	defer cancel()
+	start := time.Now()
+	const decodeN = 16
+	read := func(seed int, on bool, embs [][]float32) (logits [][]float32, toks []int, fa, fg int) {
+		rf.fastAttn256 = on
+		defer func() { rf.fastAttn256 = false }()
+		rf.Reset()
+		fa0, fg0, prev := rf.fastAttnLaunches, rf.fastGemmLaunches, 0
+		for _, d := range pt14Depths {
+			t0 := time.Now()
+			out, e := rf.PrefillLast(ctx, embs[prev:d], prev)
+			if e != nil {
+				t.Fatalf("seed %d on=%v rows [%d, %d): %v", seed, on, prev, d, e)
+			}
+			logits = append(logits, slices.Clone(out))
+			fmt.Fprintf(os.Stderr, "[pt14] seed %d on=%-5v rows [%5d, %5d): %.2f s (%.2f ms/token); run %.0f s\n",
+				seed, on, prev, d, time.Since(t0).Seconds(), 1000*time.Since(t0).Seconds()/float64(d-prev), time.Since(start).Seconds())
+			prev = d
+		}
+		fa, fg = rf.fastAttnLaunches-fa0, rf.fastGemmLaunches-fg0
+		tok := kv0Argmax(logits[len(logits)-1])
+		for k := range decodeN {
+			toks = append(toks, tok)
+			out, e := rf.Forward(mc.EmbedResidentForTest(tok), nMax+k)
+			if e != nil {
+				t.Fatalf("seed %d on=%v decode %d: %v", seed, on, k, e)
+			}
+			tok = kv0Argmax(out)
+		}
+		return logits, toks, fa, fg
+	}
+	pass, ambiguous := true, false
+	for _, seed := range []int{4242, 9001} {
+		ids := tokens(nMax, seed)
+		embs := make([][]float32, len(ids))
+		for i, id := range ids {
+			embs[i] = slices.Clone(mc.EmbedResidentForTest(id))
+		}
+		want, wantToks, fa0, _ := read(seed, false, embs)
+		if fa0 != 0 {
+			t.Fatalf("seed %d: the served arm launched %d fused attentions: it is not the reference", seed, fa0)
+		}
+		got, gotToks, fa, fg := read(seed, true, embs)
+		if fa == 0 || fg != 0 {
+			t.Fatalf("seed %d: the lever's arm launched %d fused attentions and %d tensor-core GEMMs; it must launch the first and none of the second", seed, fa, fg)
+		}
+		for i, d := range pt14Depths {
+			cos, same := kv0Cosine(got[i], want[i]), kv0Argmax(got[i]) == kv0Argmax(want[i])
+			ld, worst := kv0LogitsDiff(want[i], got[i])
+			verdict := "PASS"
+			switch {
+			case cos < 0.99 || !same:
+				verdict, pass = "FAIL", false
+			case cos < 0.992:
+				verdict, ambiguous = "AMBIGUOUS", true
+			}
+			fmt.Fprintf(os.Stderr, "[pt14] seed %d depth %5d: %d fused launches in the arm; logits differing %d of %d (worst %.3g); cosine %.6f, argmax equal %v: %s\n",
+				seed, d, fa, ld, len(got[i]), worst, cos, same, verdict)
+		}
+		agree := 0
+		for agree < decodeN && gotToks[agree] == wantToks[agree] {
+			agree++
+		}
+		fmt.Fprintf(os.Stderr, "[pt14] seed %d decode after %d: the first %d of %d greedy tokens agree (reported, not graded)\n", seed, nMax, agree, decodeN)
+	}
+	switch {
+	case !pass:
+		t.Logf("PT14 hd256 fidelity: FAIL (a cell under cosine 0.99 or with a different argmax)")
+	case ambiguous:
+		t.Logf("PT14 hd256 fidelity: AMBIGUOUS (no cell under 0.99, at least one under 0.992)")
+	default:
+		t.Logf("PT14 hd256 fidelity: PASS (every cell at cosine 0.992 or better with equal argmax)")
+	}
 }
