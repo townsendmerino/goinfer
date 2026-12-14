@@ -55,11 +55,13 @@ someone else's in-flight work: commit *your* hunks, leave theirs in the tree.
 ## Models and benchmarks
 
 **Every timed run reads its checkpoint from fast local disk on the machine doing the timing, never from an archive or a network
-share; a row measured from one is void.** `repotool bench-peer` refuses those paths; `docs/benchmarks.md` § "Model storage" is the authority.
+share; a row measured from one is void.** `repotool bench-peer*` refuses those paths; `docs/benchmarks.md` § "Model storage" is the authority.
 
 `docs/benchmarks.md` is provenance-gated: a number enters a table only with machine, checkpoint+quant, greedy/seed, pinned
-versions, date, thermal note and local-disk path; read its Methodology first. Peer comparisons go through
-`go run ./cmd/repotool bench-peer`, same-session interleaved; `scripts/bench_compare.sh` is for goinfer-vs-goinfer only (it times
+versions, date, thermal note and local-disk path; read its Methodology first. New peer comparisons go through
+`go run ./cmd/repotool bench-peer-suite` (unified single server lifecycle per `(model, engine)`, same-session interleaved,
+covering prefill, decode, sampled, concurrency, multi-turn cache reuse, cold start, E2E latency and peak memory, graded by
+`go run ./cmd/repotool bench-peer-grade`); `bench-peer` and `bench-peer-prefill` remain for single-phase runs. `scripts/bench_compare.sh` is for goinfer-vs-goinfer only (it times
 in-process kernels, so beside a peer it divides a kernel throughput by an end-to-end one). A cross-session ratio is not a
 ratio (`docs/measurements/noise-registry.md`, TE3). CUDA rows are anchored to an NVIDIA driver version; a driver change
 needs a deliberate re-anchor, not a carry-forward.
