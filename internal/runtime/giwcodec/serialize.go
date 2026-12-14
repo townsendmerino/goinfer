@@ -168,7 +168,7 @@ func SerializeWeightsTo(out io.Writer, w *darch.Weights, id string, f32Kind1, is
 // SerializeWeightsForTarget is SerializeWeights for a bundle promised to ONE consumer:
 // on a cpu-arm64 target, every eligible int4 tensor (see weightMat vs weightMatKind3Only) writes kind 5 (row4-only)
 // instead of kind 3; every other target, including GIWTargetNone, writes kind 3 for every int4 tensor exactly like
-// SerializeWeights. TranscodeGIW/EnsureCachedGIW (sidecar.go) and cmd/prequant drive this.
+// SerializeWeights. TranscodeGIW and ensureCachedGIW (decoder/sidecar.go) and cmd/prequant drive this.
 func SerializeWeightsForTarget(w *darch.Weights, id string, target Target, f32Kind1, islandsF32 bool) ([]byte, error) {
 	wr := &Writer{Target: target, F32Kind1: f32Kind1, IslandsF32: islandsF32}
 	if err := wr.WriteBundle(w, id); err != nil {

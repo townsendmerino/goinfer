@@ -82,7 +82,7 @@ func GIWAdapterLoRA(adapterDir, modelPath string) (string, error) {
 	return sidecar.AdapterLoRA(adapterDir, modelPath)
 }
 
-func EnsureCachedGIW(ctx context.Context, ggufPath, quant, backend string, embedInt4 bool) (string, error) {
+func ensureCachedGIW(ctx context.Context, ggufPath, quant, backend string, embedInt4 bool) (string, error) {
 	return sidecar.EnsureCached(sidecarOps(), ctx, ggufPath, quant, backend, embedInt4)
 }
 
@@ -138,7 +138,7 @@ func sidecarRoute(src string, opts Options) (string, error) {
 		return src, nil
 	case gguf && (opts.StreamWeights || DefaultToSidecar(false)):
 		p, err := ensure()
-		if refused, ok := errors.AsType[*SidecarRefusal](err); ok {
+		if refused, ok := errors.AsType[*sidecar.Refusal](err); ok {
 			return "", refused.Err
 		}
 		if err != nil {
@@ -147,7 +147,7 @@ func sidecarRoute(src string, opts Options) (string, error) {
 		return p, nil
 	case DirSidecarApplies(src, opts) && DefaultToSidecar(false):
 		p, err := ensure()
-		if refused, ok := errors.AsType[*SidecarRefusal](err); ok {
+		if refused, ok := errors.AsType[*sidecar.Refusal](err); ok {
 			return "", refused.Err // the load's own refusal: the direct load would hold more
 		}
 		if err != nil {

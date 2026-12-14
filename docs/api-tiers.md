@@ -142,10 +142,13 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   (why one generation ran on the CPU on a resident model).
 - **Serialization plumbing.** `SerializeWeights`, `SerializeWeightsTo`, `StreamTranscodeGGUF`,
   `TranscodeGIW`, `TranscodeGIWTimed`, `TranscodeGIWLoRA`, `TranscodeGIWLoRATimed`, `TranscodePhases`, `GIWAdapterLoRA`,
-  `EnsureCachedGIW`, `SidecarPath`, `SidecarPathIfFresh`, `SidecarPathIfCurrent`, `SidecarState`, `DefaultToSidecar`,
+  `SidecarPath`, `SidecarPathIfFresh`, `SidecarPathIfCurrent`, `SidecarState`, `DefaultToSidecar`,
   `DirSidecarApplies` (the sidecar cache `Load` uses by default; `Options.DirectLoad` itself is in the Hard field set),
   `SerializeError`, `SnapshotError`, `NewModel`, `CheckGiwQuantMatch`, `GiwPath`. (The `.giw`
   FORMAT promise is a separate line — see Open questions.)
+- **Load-path checks for the commands.** `SidecarPreflight`, `PreflightSidecarLoad`, `PreflightSidecarLoadAvailable` and
+  `EnsureSidecarForLoad`, the checks a sidecar load makes on a source's header before it writes the file. They are exported for
+  goinfer's own load path and `fit`, which need the guard state `decoder` keeps unexported; they are not meant for library use.
 - **Tuning knobs.** `SetDecodeParallelThreshold`, `DefaultDecodeParallelThreshold`,
   `ErrBlockSpecUnsupported`.
 - **`Options` fields that reach the above**: `Backend`, `KVPrecision`, `KVQuant`,

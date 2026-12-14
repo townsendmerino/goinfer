@@ -1780,6 +1780,7 @@
       "internal/runtime/logs",
       "internal/runtime/mem",
       "internal/runtime/prequant",
+      "internal/runtime/sidecar",
       "pull",
       "tokenizer"
     ],

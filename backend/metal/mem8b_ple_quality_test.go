@@ -41,9 +41,12 @@ func TestPLE_qualityE2BMetal(t *testing.T) {
 	logf := func(format string, a ...any) {
 		fmt.Fprintf(os.Stderr, "[PLE-G3 %6.1fs] %s\n", time.Since(t0).Seconds(), fmt.Sprintf(format, a...))
 	}
-	int4GIW, err := decoder.EnsureCachedGIW(context.Background(), gguf, "int4", "metal", false)
-	if err != nil {
-		t.Fatal(err)
+	int4GIW, fresh := decoder.SidecarPathIfFresh(gguf, "int4", "metal", false)
+	if !fresh {
+		int4GIW = decoder.SidecarPath(gguf, "int4", "metal", false)
+		if err := decoder.TranscodeGIW(context.Background(), gguf, int4GIW, "int4", false, decoder.GIWTargetForBackend("metal")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if !strings.Contains(filepath.Base(int4GIW), ".ple4.") {
 		t.Fatalf("the int4 arm's sidecar %s has no .ple4 segment: this build does not key the table off the pin", int4GIW)
