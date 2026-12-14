@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/townsendmerino/goinfer/decoder/config"
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 // loadReleasedSpelling runs a config.json through config.Load and Resolve, the path a released checkpoint takes.
@@ -135,5 +136,54 @@ func TestReleasedSpelling_glm4moeTopLevelRoPE(t *testing.T) {
 				t.Errorf("RoPEScaling = %+v, want scaled=%v", a.RoPEScaling, tc.scaled)
 			}
 		})
+	}
+}
+
+// Seed-OSS-36B ships rope_scaling {"rope_type":"default"} beside rope_theta 1e7. HF's SeedOssRotaryEmbedding computes
+// plain RoPE for rope_type "default", so it resolves with no scaling and the top-level base.
+func TestReleasedSpelling_seedOSSDefaultRopeType(t *testing.T) {
+	cfg, err := loadReleasedSpelling(t, `{"model_type":"seed_oss","architectures":["SeedOssForCausalLM"],
+		"vocab_size":128,"hidden_size":64,"num_hidden_layers":2,"num_attention_heads":4,"num_key_value_heads":2,
+		"head_dim":16,"intermediate_size":32,"rms_norm_eps":1e-6,"hidden_act":"silu","attention_bias":true,
+		"attention_out_bias":false,"mlp_bias":false,"tie_word_embeddings":false,
+		"rope_scaling":{"rope_type":"default"},"rope_theta":10000000.0}`)
+	if err != nil {
+		t.Fatalf("the released spelling is refused: %v", err)
+	}
+	a, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.RoPEScaling != nil {
+		t.Errorf("RoPEScaling = %+v, want nil (plain RoPE)", a.RoPEScaling)
+	}
+	if a.RoPEGlobalBase != 1e7 || a.RoPELocalBase != 1e7 {
+		t.Errorf("RoPE base global %v local %v, want 1e7", a.RoPEGlobalBase, a.RoPELocalBase)
+	}
+}
+
+// Llama 4 Scout's text config sets llama3 rope scaling with low_freq_factor == high_freq_factor (1.0), which HF's
+// _compute_llama3_parameters reads as two bands with no smooth band between them (rope.applyLlama3Scaling).
+func TestReleasedSpelling_llama4ScoutEqualFreqFactors(t *testing.T) {
+	cfg, err := loadReleasedSpelling(t, `{"model_type":"llama4_text",
+		"vocab_size":128,"hidden_size":64,"num_hidden_layers":2,"num_attention_heads":4,"num_key_value_heads":2,
+		"head_dim":16,"intermediate_size":32,"intermediate_size_mlp":64,"rms_norm_eps":1e-5,"hidden_act":"silu",
+		"num_local_experts":4,"num_experts_per_tok":1,"interleave_moe_layer_step":1,"moe_layers":[0,1],
+		"no_rope_layers":[1,0],"use_qk_norm":true,"attn_temperature_tuning":true,"floor_scale":8192,"attn_scale":0.1,
+		"attention_chunk_size":8192,"rope_theta":500000.0,
+		"rope_scaling":{"factor":16.0,"high_freq_factor":1.0,"low_freq_factor":1.0,"original_max_position_embeddings":8192,"rope_type":"llama3"}}`)
+	if err != nil {
+		t.Fatalf("the released spelling is refused: %v", err)
+	}
+	a, _, err := Resolve(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := a.RoPEScaling
+	if sc == nil || sc.Kind != rope.ScaleLlama3 || sc.Factor != 16 || sc.LowFreqFactor != 1 || sc.HighFreqFactor != 1 || sc.OrigMaxPosition != 8192 {
+		t.Fatalf("RoPEScaling = %+v, want llama3 factor 16, low and high 1, original 8192", sc)
+	}
+	if a.RoPEGlobalBase != 5e5 {
+		t.Errorf("RoPE base %v, want 5e5", a.RoPEGlobalBase)
 	}
 }

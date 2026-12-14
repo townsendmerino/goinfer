@@ -41,11 +41,6 @@ func AdapterLoRA(adapterDir, modelPath string) (string, error) {
 	return decoder.GIWAdapterLoRA(adapterDir, modelPath)
 }
 
-// EnsureCachedGIW is decoder.EnsureCachedGIW.
-func EnsureCachedGIW(ctx context.Context, ggufPath, quant, backend string, embedInt4 bool) (string, error) {
-	return decoder.EnsureCachedGIW(ctx, ggufPath, quant, backend, embedInt4)
-}
-
 // SidecarPathIfFresh is decoder.SidecarPathIfFresh.
 func SidecarPathIfFresh(ggufPath, quant, backend string, embedInt4 bool) (string, bool) {
 	return decoder.SidecarPathIfFresh(ggufPath, quant, backend, embedInt4)

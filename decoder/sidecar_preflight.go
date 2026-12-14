@@ -141,13 +141,9 @@ func giwFitAnswer(cfg *Config, opts Options, d giwFit, avail int64) FitAnswer {
 	return a
 }
 
-// SidecarRefusal is EnsureSidecarForLoad's error when the load was refused before its sidecar was built: Err is the load's
-// own refusal, and nothing was written.
-type SidecarRefusal = sidecar.Refusal
-
-// EnsureSidecarForLoad is EnsureCachedGIW for the load of src under opts, whose sidecar is built for backend. Where the
+// EnsureSidecarForLoad is ensureCachedGIW for the load of src under opts, whose sidecar is built for backend. Where the
 // sidecar has to be built, the load's own checks run first on the source's header (PreflightSidecarLoad): a load they
-// refuse is refused before the file is written (a *SidecarRefusal), and one whose mapped weights exceed available
+// refuse is refused before the file is written (a *sidecar.Refusal), and one whose mapped weights exceed available
 // memory says so before the build's first line. onBuild, when non-nil, is then called once, before the build starts: where
 // a caller arms what watches it. A safetensors directory is checked the same way, from its config.json.
 func EnsureSidecarForLoad(ctx context.Context, src, backend string, opts Options, onBuild func()) (string, error) {

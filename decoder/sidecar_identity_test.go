@@ -10,7 +10,7 @@ import (
 // TestSidecarLoad_matchesDirectLoad is task-never-swap-2026-09.md S1's own registered rule, the
 // "byte-identical" third of the three ("anonymous footprint ≤25%, swap-used delta=0, greedy
 // stream byte-identical... ALL THREE or the switch does not ship"). This is the third: a plain
-// .gguf loaded direct into the heap and the SAME source loaded through EnsureCachedGIW's sidecar
+// .gguf loaded direct into the heap and the SAME source loaded through ensureCachedGIW's sidecar
 // must produce the exact same greedy token stream — the two paths quantize the same tensors with
 // the same code, so a difference here is a defect in one of them, not a tolerance to widen (the
 // brief's own Decision).
@@ -32,9 +32,9 @@ func TestSidecarLoad_matchesDirectLoad(t *testing.T) {
 	}
 	defer direct.Close()
 
-	giwPath, err := EnsureCachedGIW(context.Background(), src, quant, "", false)
+	giwPath, err := ensureCachedGIW(context.Background(), src, quant, "", false)
 	if err != nil {
-		t.Fatalf("EnsureCachedGIW: %v", err)
+		t.Fatalf("ensureCachedGIW: %v", err)
 	}
 	sidecar, err := Load(giwPath, Options{})
 	if err != nil {

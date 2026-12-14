@@ -12,7 +12,7 @@ import (
 
 // task-never-swap-2026-09.md S1: sidecar .giw by default on darwin. These gates cover
 // SidecarPathIfFresh (fit's reuse-only-if-fresh path), DefaultToSidecar (the platform policy), and the
-// disk-space guard in EnsureCachedGIW, separate from stream_test.go's existing TranscodeGIW/cacheFresh
+// disk-space guard in ensureCachedGIW, separate from stream_test.go's existing TranscodeGIW/cacheFresh
 // coverage, which these build on rather than duplicate.
 
 func copyFixture(t *testing.T, src, dst string) {
@@ -128,7 +128,7 @@ func TestEnsureCachedGIW_refusesOnInsufficientDisk(t *testing.T) {
 	defer func() { freeDiskBytes = orig }()
 	freeDiskBytes = func(string) (int64, bool) { return 1, true } // 1 byte free: always less than any real source
 
-	_, err := EnsureCachedGIW(context.Background(), src, "int8int8", "", false)
+	_, err := ensureCachedGIW(context.Background(), src, "int8int8", "", false)
 	if err == nil {
 		t.Fatal("want a refusal when free disk is far below the projected sidecar size")
 	}
@@ -157,7 +157,7 @@ func TestEnsureCachedGIW_proceedsWhenDiskProbeUnknown(t *testing.T) {
 	defer func() { freeDiskBytes = orig }()
 	freeDiskBytes = func(string) (int64, bool) { return 0, false } // unknown — every unknown proceeds
 
-	cache, err := EnsureCachedGIW(context.Background(), src, "int8int8", "", false)
+	cache, err := ensureCachedGIW(context.Background(), src, "int8int8", "", false)
 	if err != nil {
 		t.Fatalf("an unknown disk probe must not block a load that would otherwise have worked: %v", err)
 	}

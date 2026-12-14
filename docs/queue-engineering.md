@@ -561,7 +561,7 @@ used, and the next 9B job's start check read 8.13 GB against an 8.7 GB need unti
 "The day checks"). **Not started; not for tonight** (the night's jobs purge first, on Francis's sudoers rule).
 - **How each backend reads the file today** (traced at `9a22d909`):
   - **serve loads a `.giw` by default:** on darwin and linux a `.gguf` goes through the sidecar (`internal/runtime/modelload/modelload.go:routeFor`,
-    `internal/runtime/prequant/prequant.go:EnsureCachedGIW`), so the cases below are the `.giw` ones; the direct GGUF path (`-direct-load`,
+    `internal/runtime/sidecar/sidecar.go:EnsureCached`), so the cases below are the `.giw` ones; the direct GGUF path (`-direct-load`,
     `--quant q4k`) copies every tensor to the heap and unmaps the file when loading returns.
   - **The `.giw` stays mapped until `decoder/model.go:Model.Close`** (`decoder/giwmap_darwin.go:mapGIW`: `MAP_SHARED` on darwin, aikit's
     `MAP_PRIVATE` elsewhere), and the host weights alias it: int8 and int4 codes and their scales are views into the mapping, not copies.
