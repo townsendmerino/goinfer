@@ -59,6 +59,23 @@ agrees); `TestMoERows_gemma4RouterEqualsPerRow` and `TestAttnFused_vsExact`; and
 `TestMoEExpertMajorGemma4CUDA_bitIdentical` and `TestMoEExpertMajorCUDA_residualIdentical`, with the generated gemma4-moe-tiny
 fixtures present. A SKIP counts as not run.
 
+## Amendment, 12:14 PST, before any Qwen cell ran
+
+This amendment was decided on cost alone. The fit check gave both Qwen models a 16384-position resident context, so their
+max cell is K=16352. Phi-3's exact prefill took 1.33 s at K=512, 3.85 s at 1024 and 39.5 s at 4064, growing as about
+K^1.7. Extrapolated, one Qwen 7B exact prefill at 16352 takes roughly 400–630 s. The registered max cell runs 10 exact
+prefills (5 prompts, exact plus do-nothing), which is 1.1–1.75 h for that cell alone: past the test's 60-minute timeout and
+the 2-hour run limit. No Qwen fidelity number had been produced. Phi-3's 512 and 1024 cells had passed; Phi-3's cells keep
+the registered design.
+
+- For both Qwen models, the max cell (K=16352) runs prompts 0 and 1 (2 prompts, as the Phi-3 test does at its deepest
+  depth). The do-nothing arm runs on prompt 0 only. The 512 and 1024 cells are unchanged: 5 prompts, do-nothing arm on each.
+- The bar, the void rule for the do-nothing arm, the lever split and the outcomes are unchanged.
+- Mechanics: the first run's loop was already parsed, so its two Qwen test processes were stopped as they started, before
+  any cell output, and its device tests ran next. The Qwen cells run in a second locked run (`run-qwen.sh`, depth spec
+  `512,1024,max:2:1`, 90-minute timeout per model). The stopped processes' logs are kept as `fidelity-qwen*.stopped.log`.
+- Expected wall time for the Qwen run: about 45–60 min.
+
 ## Results
 
 Not yet run.

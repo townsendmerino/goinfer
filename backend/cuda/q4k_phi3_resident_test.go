@@ -196,8 +196,9 @@ func TestQ4KFastPrefill_phi3FidelityAndSpeed(t *testing.T) {
 
 // TestQ4KFastPrefill_modelFidelity applies the Phi-3 test's fidelity bar to any q4k GGUF: GOINFER_Q4K_FIDELITY_GGUF names
 // the model and GOINFER_Q4K_FIDELITY_DEPTHS the prompt depths (comma-separated; "max" is the loaded resident context less
-// the decode steps; default "512,1024,max"; "plan" only loads and logs the resident plan). Each cell runs the first five
-// prompts of the prefill gate's set. Beside the bar it reports a do-nothing arm, the exact path repeated against itself, and
+// the decode steps; default "512,1024,max"; "plan" only loads and logs the resident plan). A depth may carry a prompt count
+// and a do-nothing-arm count, "K:prompts:null"; by default a cell runs the first five prompts of the prefill gate's set and
+// the do-nothing arm on each. Beside the bar it reports that do-nothing arm, the exact path repeated against itself, and
 // for a cell that misses the bar it re-runs every prompt with each lever alone so the record can say which lever carries it.
 func TestQ4KFastPrefill_modelFidelity(t *testing.T) {
 	testgate.RequireHeavy(t)
@@ -220,16 +221,28 @@ func TestQ4KFastPrefill_modelFidelity(t *testing.T) {
 	const decSteps = 32
 	var cells []q4kFidCell
 	for _, d := range strings.Split(depths, ",") {
-		k := g.rf.ctxCap - decSteps
-		if d = strings.TrimSpace(d); d != "max" {
-			if _, err := fmt.Sscan(d, &k); err != nil {
+		f := strings.Split(strings.TrimSpace(d), ":")
+		k, nP := g.rf.ctxCap-decSteps, min(5, len(g.promptFiles))
+		if f[0] != "max" {
+			if _, err := fmt.Sscan(f[0], &k); err != nil {
 				t.Fatalf("GOINFER_Q4K_FIDELITY_DEPTHS: %q: %v", d, err)
+			}
+		}
+		if len(f) > 1 {
+			if _, err := fmt.Sscan(f[1], &nP); err != nil || nP < 1 || nP > len(g.promptFiles) {
+				t.Fatalf("GOINFER_Q4K_FIDELITY_DEPTHS: %q: prompt count %q", d, f[1])
+			}
+		}
+		nNull := nP
+		if len(f) > 2 {
+			if _, err := fmt.Sscan(f[2], &nNull); err != nil || nNull < 0 || nNull > nP {
+				t.Fatalf("GOINFER_Q4K_FIDELITY_DEPTHS: %q: do-nothing count %q", d, f[2])
 			}
 		}
 		if k+decSteps > g.rf.ctxCap {
 			t.Fatalf("depth %d + %d decode steps exceeds the resident context %d", k, decSteps, g.rf.ctxCap)
 		}
-		cells = append(cells, q4kFidCell{K: k, nPrompts: min(5, len(g.promptFiles)), decSteps: decSteps})
+		cells = append(cells, q4kFidCell{K: k, nPrompts: nP, nNull: nNull, decSteps: decSteps})
 	}
 	g.fidelity(cells, true)
 }
@@ -310,8 +323,9 @@ func (g *q4kFastRig) run(ids []int, attn, gemm bool, decodeSteps int) ([]float32
 }
 
 // q4kFidCell is one fidelity cell: nPrompts prompts of the prefill gate's set at K tokens, decSteps greedy steps after.
+// With fidelity's extra arms, the first nNull prompts also run the do-nothing arm.
 type q4kFidCell struct {
-	K, nPrompts, decSteps int
+	K, nPrompts, nNull, decSteps int
 }
 
 // q4kFidArm is one arm's result on one prompt against the exact arm.
@@ -370,7 +384,7 @@ func (g *q4kFastRig) fidelity(cells []q4kFidCell, extra bool) {
 				t.Fatalf("exact arm launched fast kernels: fastAttn=%d fastGemm=%d", eFA, eFG)
 			}
 			exacts[pi], exactToks[pi] = eL, eT
-			if extra {
+			if extra && pi < cell.nNull {
 				z := g.compare(ids, false, false, cell.decSteps, eL, eT)
 				fmt.Printf("NULLARM K=%d prompt=%d: exact vs exact cos=%.8f maxAbs=%.4e argmax=%v decode=%d/%d (exact prefill %v)\n",
 					cell.K, pi, z.cos, z.maxAbs, z.argMatch, z.match, z.n, eDur)
