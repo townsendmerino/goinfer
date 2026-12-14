@@ -263,4 +263,46 @@ __global__ void moe_route_rows(const float* __restrict__ logitsAll, const float*
     if (scale != 0.f && scale != 1.f) for (int j = 0; j < k; j++) outWgt[j] *= scale;
 }
 
+// rmsnorm_nw_rows: rmsnorm_nw (router_f32.cu) for M rows in one launch, one block per row.
+// Each row keeps rmsnorm_nw's exact reduction order and explicit intrinsics so dst[m] is bit-identical.
+__global__ void rmsnorm_nw_rows(const float* __restrict__ src, float* __restrict__ dst, int H, float eps) {
+    int m = blockIdx.x;
+    const float* sr = src + (long)m * H;
+    float* dr = dst + (long)m * H;
+    extern __shared__ float red[];
+    int t = threadIdx.x, nt = blockDim.x;
+    float ss = 0.f;
+    for (int k = t; k < H; k += nt) ss = __fmaf_rn(sr[k], sr[k], ss);
+    red[t] = ss;
+    __syncthreads();
+    for (int o = nt >> 1; o > 0; o >>= 1) {
+        if (t < o) red[t] = __fadd_rn(red[t], red[t + o]);
+        __syncthreads();
+    }
+    float rnorm = rsqrtf(red[0] / H + eps);
+    for (int k = t; k < H; k += nt) dr[k] = __fmul_rn(sr[k], rnorm);
+}
+
+// gemv_f32_f32_rows: gemv_f32_f32 (router_f32.cu) for M activation rows in one launch.
+// One block per (output row n = blockIdx.x, activation row m = blockIdx.y), keeping gemv_f32_f32's
+// per-thread FMA accumulation and shared-memory reduction tree bit for bit.
+__global__ void gemv_f32_f32_rows(const float* __restrict__ W, const float* __restrict__ a,
+                                  int N, int K, float* __restrict__ dst) {
+    int n = blockIdx.x, m = blockIdx.y;
+    if (n >= N) return;
+    const float* wr = W + (long)n * K;
+    const float* ar = a + (long)m * K;
+    int t = threadIdx.x, nt = blockDim.x;
+    float acc = 0.f;
+    for (int k = t; k < K; k += nt) acc = __fmaf_rn(wr[k], ar[k], acc);
+    extern __shared__ float red[];
+    red[t] = acc;
+    __syncthreads();
+    for (int o = nt >> 1; o > 0; o >>= 1) {
+        if (t < o) red[t] = __fadd_rn(red[t], red[t + o]);
+        __syncthreads();
+    }
+    if (t == 0) dst[(long)m * N + n] = red[0];
+}
+
 } // extern "C"

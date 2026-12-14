@@ -411,6 +411,7 @@ func TestMoERows_routerEqualsPerRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { mod.Close() })
 		f, err := mod.Function(name)
 		if err != nil {
 			t.Fatal(err)
@@ -554,4 +555,173 @@ func TestMoERows_routerEqualsPerRow(t *testing.T) {
 		dLogits.Close()
 	}
 	t.Logf("batched router equals the per-row kernels on %d logits and %d routed (expert, weight) pairs", logitsChecked, routesChecked)
+}
+
+// TestMoERows_gemma4RouterEqualsPerRow holds Gemma 4's batched pure-f32 router kernels (rmsnorm_nw_rows,
+// gemv_f32_f32_rows, moe_route_rows, and flat scale_wgt_by_expert) to the per-row kernels (rmsnorm_nw, gemv_f32_f32,
+// moe_route, and per-row scale_wgt_by_expert), bit for bit.
+func TestMoERows_gemma4RouterEqualsPerRow(t *testing.T) {
+	if err := gc.Init(); err != nil {
+		t.Skipf("cuInit: %v", err)
+	}
+	dev, err := gc.GetDevice(0)
+	if err != nil {
+		t.Skipf("no device: %v", err)
+	}
+	cx, err := dev.Primary()
+	if err != nil {
+		t.Skipf("primary ctx: %v", err)
+	}
+	defer cx.Close()
+	bg := context.Background()
+	fn := func(ptx []byte, name string) *gc.Function {
+		t.Helper()
+		mod, err := cx.LoadModule(ptx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { mod.Close() })
+		f, err := mod.Function(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	fnRmsNW, fnGemv, fnScale := fn(routerF32PTX, "rmsnorm_nw"), fn(routerF32PTX, "gemv_f32_f32"), fn(routerF32PTX, "scale_wgt_by_expert")
+	fnRoute := fn(moePTX, "moe_route")
+	fnRmsNWRows, fnGemvRows, fnRouteRows := fn(moeRowsPTX, "rmsnorm_nw_rows"), fn(moeRowsPTX, "gemv_f32_f32_rows"), fn(moeRowsPTX, "moe_route_rows")
+	stream := mustStream(t, cx)
+	var rng uint32 = 20261214
+	next := func() uint32 { rng = rng*1664525 + 1013904223; return rng }
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	sync := func() { t.Helper(); must(stream.Synchronize(bg)); must(cx.Synchronize(bg)) }
+
+	const M = 37
+	const eps = float32(1e-6)
+	rnChecked, logitsChecked, routesChecked := 0, 0, 0
+	for _, g := range []struct{ nE, K, topK int }{{128, 2816, 8}, {16, 200, 3}} {
+		x := make([]float32, M*g.K)
+		for i := range x {
+			x[i] = float32(int32(next()>>8)%4000-2000) / 1000
+		}
+		w := make([]float32, g.nE*g.K)
+		for i := range w {
+			w[i] = float32(int32(next()>>8)%2000-1000) / 9000
+		}
+		bias := make([]float32, g.nE)
+		for i := range bias {
+			bias[i] = float32(int32(next()>>10)%200-100) / 10000
+		}
+		perExpScale := make([]float32, g.nE)
+		for i := range perExpScale {
+			perExpScale[i] = float32(next()>>10%1500+500) / 1000
+		}
+		dX := mustAlloc[float32](t, cx, len(x))
+		dW := mustAlloc[float32](t, cx, len(w))
+		dBias := mustAlloc[float32](t, cx, g.nE)
+		dScale := mustAlloc[float32](t, cx, g.nE)
+		must(gc.CopyHtoD(bg, dX, x))
+		must(gc.CopyHtoD(bg, dW, w))
+		must(gc.CopyHtoD(bg, dBias, bias))
+		must(gc.CopyHtoD(bg, dScale, perExpScale))
+
+		dRN := mustAlloc[float32](t, cx, M*g.K)
+		dLogits := mustAlloc[float32](t, cx, M*g.nE)
+		dIdx := mustAlloc[uint32](t, cx, M*g.topK)
+		dWgt := mustAlloc[float32](t, cx, M*g.topK)
+		sync()
+
+		must(fnRmsNWRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: M, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+			gc.Arg(dX), gc.Arg(dRN), gc.ArgValue(int32(g.K)), gc.ArgValue(eps)))
+		must(fnGemvRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32(g.nE), GridY: M, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+			gc.Arg(dW), gc.Arg(dRN), gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.K)), gc.Arg(dLogits)))
+		must(fnRouteRows.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32((M + moeRouteRowsBlock - 1) / moeRouteRowsBlock), GridY: 1, GridZ: 1, BlockX: moeRouteRowsBlock, BlockY: 1, BlockZ: 1},
+			gc.Arg(dLogits), gc.Arg(dBias), gc.Arg(dIdx), gc.Arg(dWgt),
+			gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.topK)), gc.ArgValue(int32(0)), gc.ArgValue(int32(1)),
+			gc.ArgValue(float32(1)), gc.ArgValue(int32(1)), gc.ArgValue(int32(1)), gc.ArgValue(int32(M))))
+		must(fnScale.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32((M*g.topK + 255) / 256), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1},
+			gc.Arg(dWgt), gc.Arg(dIdx), gc.Arg(dScale), gc.ArgValue(int32(M*g.topK))))
+		sync()
+
+		gotRN := make([]float32, M*g.K)
+		gotLogits := make([]float32, M*g.nE)
+		gotIdx := make([]uint32, M*g.topK)
+		gotWgt := make([]float32, M*g.topK)
+		must(gc.CopyDtoH(bg, gotRN, dRN))
+		must(gc.CopyDtoH(bg, gotLogits, dLogits))
+		must(gc.CopyDtoH(bg, gotIdx, dIdx))
+		must(gc.CopyDtoH(bg, gotWgt, dWgt))
+
+		experts := map[uint32]bool{}
+		for m := range M {
+			rX := mustAlloc[float32](t, cx, g.K)
+			rRN := mustAlloc[float32](t, cx, g.K)
+			rLogits := mustAlloc[float32](t, cx, g.nE)
+			rIdx := mustAlloc[uint32](t, cx, g.topK)
+			rWgt := mustAlloc[float32](t, cx, g.topK)
+			must(gc.CopyHtoD(bg, rX, x[m*g.K:(m+1)*g.K]))
+			sync()
+			must(fnRmsNW.LaunchOn(bg, stream, gc.LaunchConfig{GridX: 1, GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+				gc.Arg(rX), gc.Arg(rRN), gc.ArgValue(int32(g.K)), gc.ArgValue(eps)))
+			must(fnGemv.LaunchOn(bg, stream, gc.LaunchConfig{GridX: uint32(g.nE), GridY: 1, GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1, SharedMemBytes: 256 * 4},
+				gc.Arg(dW), gc.Arg(rRN), gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.K)), gc.Arg(rLogits)))
+			must(fnRoute.LaunchOn(bg, stream, gc.LaunchConfig{GridX: 1, GridY: 1, GridZ: 1, BlockX: 1, BlockY: 1, BlockZ: 1},
+				gc.Arg(rLogits), gc.Arg(dBias), gc.Arg(rIdx), gc.Arg(rWgt),
+				gc.ArgValue(int32(g.nE)), gc.ArgValue(int32(g.topK)), gc.ArgValue(int32(0)), gc.ArgValue(int32(1)),
+				gc.ArgValue(float32(1)), gc.ArgValue(int32(1)), gc.ArgValue(int32(1))))
+			must(fnScale.LaunchOn(bg, stream, gc.LaunchConfig{GridX: 1, GridY: 1, GridZ: 1, BlockX: uint32(g.topK), BlockY: 1, BlockZ: 1},
+				gc.Arg(rWgt), gc.Arg(rIdx), gc.Arg(dScale), gc.ArgValue(int32(g.topK))))
+			sync()
+
+			wantRN := make([]float32, g.K)
+			wantLogits := make([]float32, g.nE)
+			wantIdx := make([]uint32, g.topK)
+			wantWgt := make([]float32, g.topK)
+			must(gc.CopyDtoH(bg, wantRN, rRN))
+			must(gc.CopyDtoH(bg, wantLogits, rLogits))
+			must(gc.CopyDtoH(bg, wantIdx, rIdx))
+			must(gc.CopyDtoH(bg, wantWgt, rWgt))
+			for k := range g.K {
+				if math.Float32bits(gotRN[m*g.K+k]) != math.Float32bits(wantRN[k]) {
+					t.Fatalf("nE=%d K=%d row %d col %d: batched rn %v, per-row %v", g.nE, g.K, m, k, gotRN[m*g.K+k], wantRN[k])
+				}
+				rnChecked++
+			}
+			for n := range g.nE {
+				if math.Float32bits(gotLogits[m*g.nE+n]) != math.Float32bits(wantLogits[n]) {
+					t.Fatalf("nE=%d K=%d row %d expert %d: batched logit %v, per-row %v", g.nE, g.K, m, n, gotLogits[m*g.nE+n], wantLogits[n])
+				}
+				logitsChecked++
+			}
+			for j := range g.topK {
+				experts[wantIdx[j]] = true
+				if gotIdx[m*g.topK+j] != wantIdx[j] || math.Float32bits(gotWgt[m*g.topK+j]) != math.Float32bits(wantWgt[j]) {
+					t.Fatalf("nE=%d K=%d row %d rank %d: batched (%d, %v), per-row (%d, %v)", g.nE, g.K, m, j, gotIdx[m*g.topK+j], gotWgt[m*g.topK+j], wantIdx[j], wantWgt[j])
+				}
+				routesChecked++
+			}
+			rX.Close()
+			rRN.Close()
+			rLogits.Close()
+			rIdx.Close()
+			rWgt.Close()
+		}
+		if len(experts) < 8 {
+			t.Fatalf("VOID: nE=%d K=%d: rows routed to only %d distinct experts", g.nE, g.K, len(experts))
+		}
+		dX.Close()
+		dW.Close()
+		dBias.Close()
+		dScale.Close()
+		dRN.Close()
+		dLogits.Close()
+		dIdx.Close()
+		dWgt.Close()
+	}
+	t.Logf("gemma4 batched router equals per-row kernels on %d rn values, %d logits, and %d routed (expert, weight) pairs", rnChecked, logitsChecked, routesChecked)
 }
