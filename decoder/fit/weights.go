@@ -15,7 +15,8 @@ type Rates struct {
 	MambaProjInt8 bool
 	// MLAProjInt8: a quantized load holds the q-LoRA pair at int8 rather than f32.
 	MLAProjInt8 bool
-	// Kept (GGUF only, nil for none) prices a tensor the load keeps in its stored encoding, and reports false for any other.
+	// Kept (nil for none) prices a tensor the load keeps in its stored encoding, or leaves on the mapping at 0, and reports false
+	// for any other.
 	Kept func(name string, dims []int) (bytes float64, ok bool)
 	// MLXBits (safetensors only, 0 or 4 for 4-bit, 8 for 8-bit) gives the bit-width of MLX U32-packed weights when
 	// sibling .scales tensors are present. 0 defaults to 4-bit (8 elements per uint32 word).
@@ -128,6 +129,12 @@ func SafetensorsWeightBytes(names []string, shape func(name string) ([]int, bool
 		if F32PinnedTensorName(name) {
 			total += 4 * float64(n)
 			continue
+		}
+		if r.Kept != nil {
+			if kept, ok := r.Kept(name, s); ok {
+				total += kept
+				continue
+			}
 		}
 		// A GPTQ/AWQ qweight's on-disk shape is the packed [in/8, out] layout; the load unpacks it to the logical [in, out].
 		if strings.HasSuffix(name, ".qweight") {

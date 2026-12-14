@@ -2,7 +2,9 @@ package wbuild
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 	"github.com/townsendmerino/aikit/v2/safetensors"
@@ -218,7 +220,7 @@ func loadQwen4PLE(st *safetensors.SafetensorsFile, have map[string]bool, prefix 
 			return nil, fmt.Errorf("decoder(qwen4_moe): %s has %d rows, the hash heads index %d", monoName, t.Shape[0], need)
 		}
 		p.NgramRows = t.Shape[0]
-		if t.Elements() <= qwen4InMemoryNgramLimit {
+		if !Qwen4NgramPaged(monoName, t.Shape) {
 			if p.NgramTable, err = st.TensorF32(monoName, t.Shape[0], p.HeadDim); err != nil {
 				return nil, err
 			}
@@ -290,4 +292,40 @@ func qwen4NgramRowsIndexed(offsets, vocabSizes []int64, heads int) (int64, error
 var qwen4NgramShardNames = []string{
 	"%sple_embedding.ngram_embedding_parts.%d.weight",
 	"%sple_embedding.ngram_embedding.shard_%d.weight",
+}
+
+// qwen4NgramShardName matches any spelling in qwen4NgramShardNames, under any PLE prefix.
+var qwen4NgramShardName = func() *regexp.Regexp {
+	alts := make([]string, len(qwen4NgramShardNames))
+	for i, f := range qwen4NgramShardNames {
+		q := regexp.QuoteMeta(f)
+		alts[i] = strings.NewReplacer("%s", ".*", "%d", `\d+`).Replace(q)
+	}
+	return regexp.MustCompile("^(?:" + strings.Join(alts, "|") + ")$")
+}()
+
+// Qwen4NgramKept is the fit estimate's Kept pricer for a checkpoint of config cfg: a Qwen 4 PLE n-gram tensor the load
+// leaves on the mapping is priced at no resident bytes. It is nil for any other family.
+func Qwen4NgramKept(cfg *config.Config) func(name string, dims []int) (float64, bool) {
+	if cfg == nil || cfg.Qwen4 == nil {
+		return nil
+	}
+	return func(name string, dims []int) (float64, bool) { return 0, Qwen4NgramPaged(name, dims) }
+}
+
+// Qwen4NgramPaged reports whether the Qwen 4 loader leaves the safetensors tensor name, of the given shape, on the mapping
+// instead of copying it into RAM: every block of a sharded PLE n-gram table, and a single-tensor table over
+// qwen4InMemoryNgramLimit elements. The fit estimate prices such a tensor at no resident bytes, so the two must agree.
+func Qwen4NgramPaged(name string, shape []int) bool {
+	if qwen4NgramShardName.MatchString(name) {
+		return true
+	}
+	if !strings.HasSuffix(name, "ple_embedding.ngram_embedding.weight") {
+		return false
+	}
+	n := int64(1)
+	for _, d := range shape {
+		n *= int64(d)
+	}
+	return n > qwen4InMemoryNgramLimit
 }
