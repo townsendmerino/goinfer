@@ -226,7 +226,7 @@ same calibrated prompt, 6 requests an engine, `-ollama-num-gpu 0` so that Ollama
 decode cell. The goinfer arm of the first `t-26b` is kept in its record and not graded, since its pair was never run.
 llama.cpp is not re-run: its arm stopped on the void rule, and only a void cell re-runs, which three in a row ends.
 
-### Fourth amendment, 2026-12-13 17:50 PST: the retry of this machine's four VOID cells, before it runs
+### Fourth amendment, 2026-12-13 17:27 PST: the retry of this machine's four VOID cells, before it runs
 
 The maintainer asked at 17:17 PST for the four VOID cells to be retried once: phi3-mini's first token at 512 (llama.cpp),
 the 26B decode (llama.cpp), and the 26B first token (llama.cpp and Ollama). The photo server's two containers are
@@ -263,7 +263,8 @@ checks, and `podman start immich_server immich_machine_learning` on any exit. It
 `immich-go` import runs. Both commands and their times are written to the run log.
 
 **Estimated wall:** about 30 minutes (two fit checks, the load settling after the stop, then the three steps from the
-first run's step walls). Start about 17:55 PST, expected finish about 18:30 PST.
+first run's step walls). Start about 17:32 PST, expected finish about 18:05 PST (18:15 at the latest if the load is slow
+to settle after the photo server stops).
 
 ## Results
 
