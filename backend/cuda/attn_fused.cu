@@ -68,7 +68,7 @@
 //                     numerator, which is the definition attn_batched implements in two steps.
 //   attnScale       : applied to the QK^T accumulator before the max, as attn_batched does
 //
-// hd MUST be 64 or 128. The host declines to attn_batched for anything else rather than
+// hd MUST be 64, 96, or 128. The host declines to attn_batched for anything else rather than
 // special-casing it.
 //
 // AND hd IS A TEMPLATE PARAMETER, NOT AN ARGUMENT, for a reason the tree already has a test for.
@@ -325,13 +325,20 @@ __device__ __forceinline__ void attn_fused_impl(const float* __restrict__ q,
     }
 }
 
-// Two instantiations, two entry points. The host picks by hd and declines anything else to
+// Three instantiations, three entry points. The host picks by hd and declines anything else to
 // attn_batched; there is no runtime-hd variant on purpose (see the header note on local memory).
 extern "C" __global__ void attn_fused_hd64(const float* __restrict__ q, const KV_T* __restrict__ kc,
                                            const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
                                            int startPos, float scale, int window, int M,
                                            float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
     attn_fused_impl<64>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
+}
+
+extern "C" __global__ void attn_fused_hd96(const float* __restrict__ q, const KV_T* __restrict__ kc,
+                                           const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
+                                           int startPos, float scale, int window, int M,
+                                           float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
+    attn_fused_impl<96>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
 }
 
 extern "C" __global__ void attn_fused_hd128(const float* __restrict__ q, const KV_T* __restrict__ kc,

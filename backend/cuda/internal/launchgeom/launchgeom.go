@@ -146,6 +146,30 @@ func GemmMMAGrid(n, m int) (x, y uint32) {
 	return uint32((n + GemmMMABN - 1) / GemmMMABN), uint32((m + GemmMMABM - 1) / GemmMMABM)
 }
 
+// GemmG32MMA* equal G32BM, G32BN, G32WARPS*32, G32KSTEP, G32APAD and G32SPAD in gemm_g32_mma.cu: a block computes a
+// GemmG32MMABM x GemmG32MMABN output tile with GemmG32MMAThreads threads, staging one 256-element super-block of activations
+// and per-32 scales/sums per pass. TestGemmG32MMA_matchesCuDefines holds them to the .cu.
+const (
+	GemmG32MMABM      = 64
+	GemmG32MMABN      = 64
+	GemmG32MMAThreads = 128
+	GemmG32MMAKStep   = 256
+	GemmG32MMAAPad    = 4
+	GemmG32MMASPad    = 1
+)
+
+// GemmG32MMAShmem is gemm_g32_mma's shared memory in bytes: Ash[64][68] ints plus aSsh[64][9] and aUsh[64][9] floats.
+func GemmG32MMAShmem() uint32 {
+	aBytes := GemmG32MMABM * (GemmG32MMAKStep/4 + GemmG32MMAAPad) * 4
+	sBytes := 2 * GemmG32MMABM * (8 + GemmG32MMASPad) * 4
+	return uint32(aBytes + sBytes)
+}
+
+// GemmG32MMAGrid is gemm_g32_mma's grid for an n-column, m-row output: one block a GemmG32MMABN x GemmG32MMABM tile.
+func GemmG32MMAGrid(n, m int) (x, y uint32) {
+	return uint32((n + GemmG32MMABN - 1) / GemmG32MMABN), uint32((m + GemmG32MMABM - 1) / GemmG32MMABM)
+}
+
 // GemmTC80Threads is TC_WARPS*32 in gemm_w4a8_tc80.cu, and GemmTC80BN its 16*TC_WARPS weight rows a block. The kernel comes in
 // token tiles of 16, 32, 48 and 64 rows (gemm_w4a8_tc80_bm16 .. _bm64); TestGemmTC80_matchesCuDefines holds both to the .cu.
 const (
