@@ -129,10 +129,11 @@ func TestQ4K_phi3ResidentMatchesCPU(t *testing.T) {
 	}
 }
 
-// TestPF7_Phi3FastPrefillFidelityAndSpeed measures fidelity (logits cosine, argmax agreement,
-// 32-token greedy decode continuity) and matched A B B A prefill speed on Phi-3-mini q4k
-// (hd=96, Q4_K/Q5_K/Q6_K) for the fast prefill levers (attn_fused_hd96 + gemm_g32_mma) vs exact.
-func TestPF7_Phi3FastPrefillFidelityAndSpeed(t *testing.T) {
+// TestQ4KFastPrefill_phi3FidelityAndSpeed compares the fast prefill levers (attn_fused_hd96 and gemm_g32_mma) against the
+// exact path on Phi-3-mini at q4k (hd=96, Q4_K/Q5_K/Q6_K): last-row logits cosine (a NaN or Inf fails), argmax agreement
+// and 32-token greedy decode agreement (reported), then matched A B B A prefill timings. Speed is asserted at N=512 only
+// (9 of 10 pairs faster); N=3900 runs 2 pairs and is reported, not asserted.
+func TestQ4KFastPrefill_phi3FidelityAndSpeed(t *testing.T) {
 	testgate.RequireHeavy(t)
 	path := os.Getenv("GOINFER_PHI3_MINI_GGUF")
 	if path == "" {
@@ -141,7 +142,7 @@ func TestPF7_Phi3FastPrefillFidelityAndSpeed(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("no Phi-3 checkpoint at %s", path)
 	}
-	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "1")
+	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "q4k")
 	m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "q4k"})
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -245,6 +246,12 @@ func TestPF7_Phi3FastPrefillFidelityAndSpeed(t *testing.T) {
 				t.Fatalf("fast arm did not launch both levers at K=%d: fastAttn=%d fastGemm=%d", cell.K, fFA, fFG)
 			}
 			cos, maxAbs := cosSim(exactLogits, fastLogits)
+			if !finiteLogits(exactLogits) || !finiteLogits(fastLogits) || math.IsNaN(cos) || math.IsInf(cos, 0) {
+				// min(minCos, NaN) compares false against the bar, so a non-finite result is failed here, by name.
+				t.Errorf("K=%d prompt %d: non-finite logits or cosine (cos=%v): exact finite=%v fast finite=%v",
+					cell.K, pi, cos, finiteLogits(exactLogits), finiteLogits(fastLogits))
+				continue
+			}
 			minCos = min(minCos, cos)
 			worstMaxAbs = max(worstMaxAbs, maxAbs)
 			eArg, fArg := argmax(exactLogits), argmax(fastLogits)
@@ -275,11 +282,12 @@ func TestPF7_Phi3FastPrefillFidelityAndSpeed(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		K     int
-		pairs int
+		K      int
+		pairs  int
+		assert bool // false: timings are reported only (too few pairs for the 9-of-10 rule)
 	}{
-		{512, 10},
-		{3900, 2},
+		{512, 10, true},
+		{3900, 2, false},
 	} {
 		ids := decoder.PrefillGateProseIDsForTest(t, tk, promptFiles[0], tc.K)[:tc.K]
 		runPrefillAndDecode(ids, false, false, 0)
@@ -302,21 +310,69 @@ func TestPF7_Phi3FastPrefillFidelityAndSpeed(t *testing.T) {
 				faster++
 			}
 		}
-		sortDur := func(ds []time.Duration) time.Duration {
-			c := slices.Clone(ds)
-			slices.Sort(c)
-			return c[len(c)/2]
+		medDur := func(ds []time.Duration) time.Duration {
+			fs := make([]float64, len(ds))
+			for i, d := range ds {
+				fs[i] = float64(d)
+			}
+			return time.Duration(midMedian(fs))
 		}
-		sortF := func(fs []float64) float64 {
-			c := slices.Clone(fs)
-			slices.Sort(c)
-			return c[len(c)/2]
-		}
-		medE, medF, medR := sortDur(exactTimes), sortDur(fastTimes), sortF(ratios)
+		medE, medF, medR := medDur(exactTimes), medDur(fastTimes), midMedian(ratios)
 		t.Logf("ABBA K=%d (%d pairs): exact_med=%v fast_med=%v speedup_med=%.2fx faster=%d/%d (fast_tok_s=%.1f)",
 			tc.K, tc.pairs, medE, medF, medR, faster, tc.pairs, float64(tc.K)/medF.Seconds())
-		if tc.pairs >= 10 && faster < 9 {
+		if tc.assert && faster < 9*tc.pairs/10 {
 			t.Errorf("K=%d: only %d/%d pairs faster (want >= 9/10)", tc.K, faster, tc.pairs)
+		}
+	}
+}
+
+// finiteLogits reports whether every element of v is neither NaN nor ±Inf.
+func finiteLogits(v []float32) bool {
+	for _, x := range v {
+		if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// midMedian is the middle value of fs, or the mean of the two middle values for an even count. fs is not modified.
+func midMedian(fs []float64) float64 {
+	c := slices.Sorted(slices.Values(fs))
+	n := len(c)
+	if n%2 == 1 {
+		return c[n/2]
+	}
+	return (c[n/2-1] + c[n/2]) / 2
+}
+
+// TestFastPrefillQ4K_phi3LoadOptIn loads Phi-3 mini at q4k with and without decoder.Options.FastPrefillQ4K (the option
+// --fast-prefill-q4k sets) and checks the resident each load builds: without it the model's prefill is exact
+// (FastPrefillFloor 0, gemm_g32_mma not loaded); with it the fast levers serve above the floor.
+func TestFastPrefillQ4K_phi3LoadOptIn(t *testing.T) {
+	path := os.Getenv("GOINFER_PHI3_MINI_GGUF")
+	if path == "" {
+		t.Skip("set GOINFER_PHI3_MINI_GGUF")
+	}
+	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "")
+	for _, optIn := range []bool{false, true} {
+		m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "q4k", FastPrefillQ4K: optIn})
+		if err != nil {
+			t.Fatalf("load (FastPrefillQ4K=%v): %v", optIn, err)
+		}
+		r, ok := m.ResidentForwardForTest().(*cudaResident)
+		if !ok || !r.actG32 {
+			m.Close()
+			t.Fatalf("FastPrefillQ4K=%v: no actG32 CUDA resident", optIn)
+		}
+		floor, loaded, note := r.FastPrefillFloor(), r.gemmG32MMALoaded(), r.fusedAttnNote()
+		m.Close()
+		t.Logf("FastPrefillQ4K=%v: FastPrefillFloor=%d gemm_g32_mma loaded=%v note=%q", optIn, floor, loaded, note)
+		if optIn && (floor == 0 || !loaded) {
+			t.Errorf("--fast-prefill-q4k: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the fast levers", floor, loaded)
+		}
+		if !optIn && (floor != 0 || loaded) {
+			t.Errorf("flag omitted: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the exact path", floor, loaded)
 		}
 	}
 }

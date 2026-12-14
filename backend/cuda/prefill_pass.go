@@ -1054,9 +1054,10 @@ type prefillKernels struct {
 	// gemm_w4a8_tc80's token tiles (launchgeom.GemmTC80Tile): sm_80 and newer only, the module does not compile below. Zero
 	// unless fastGemm and loaded; when they are, they take useGemmMMA's passes in place of bGemmMMA (bit-identical to it).
 	bGemmTC16, bGemmTC32, bGemmTC48, bGemmTC64 Pipeline
-	// Per-lever selection: fastAttn drives L2, fastGemm drives L3.
-	fastAttn, fastGemm bool
-	prefillReady       bool // batched kernels loaded; PrefillLast usable
+	// Per-lever selection: fastAttn drives L2, fastGemm drives L3. fastG32 is the operator's opt-in for an actG32 model
+	// (GOINFER_CUDA_FAST_PREFILL=q4k); without it such a model's passes stay exact (g32Exact).
+	fastAttn, fastGemm, fastG32 bool
+	prefillReady                bool // batched kernels loaded; PrefillLast usable
 	// bRopeKVRagged and bAttnRagged are rope_kv_batched's and attn_batched's ragged twins (prefill_batched.cu); zero when not
 	// loaded, when a step's rows take decode's own gap.
 	bRopeKVRagged, bAttnRagged Pipeline

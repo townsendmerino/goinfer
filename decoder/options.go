@@ -149,6 +149,12 @@ type Options struct {
 	// --cpu-exact-prefill and --cpu-fast-attention, more granular than this bool, travel through Options.Knobs) is not
 	// overridden. This is the library-level chokepoint; --exact-prefill sets it.
 	ExactPrefill bool
+	// FastPrefillQ4K lets a q4k-lane model (per-32 activations) take CUDA's fast prefill levers (fused attention and the
+	// tensor-core K-quant GEMM) above their prompt floor, which such a model otherwise declines: its exact prefill is
+	// bit-identical to sequential decode, and the levers' outputs differ from it. The levers themselves still follow
+	// GOINFER_CUDA_FAST_PREFILL. ExactPrefill wins when both are set. No effect on other models or off CUDA.
+	// --fast-prefill-q4k sets it.
+	FastPrefillQ4K bool
 	// ResidentKVSlots asks a GPU-resident backend for this many independent KV caches ("slots"), so several interleaved
 	// conversations each keep their own prefix resident instead of evicting one another's.
 	// Still one generation at a time unless the batched decode is enabled (EnableResidentConcurrency): a slot is bound per generation. 0 or 1 = one slot. A backend clamps it

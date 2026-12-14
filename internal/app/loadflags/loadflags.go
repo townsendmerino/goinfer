@@ -53,6 +53,7 @@ type Flags struct {
 	DirectLoad         bool                // --direct-load
 	Fit                bool                // --fit
 	ExactPrefill       bool                // --exact-prefill
+	FastPrefillQ4K     bool                // --fast-prefill-q4k
 	CPUExactPrefill    bool                // --cpu-exact-prefill
 	WindowedKV         bool                // --windowed-kv
 	MoEStep            bool                // --moe-step
@@ -103,6 +104,7 @@ func register(fs *flag.FlagSet, app App, goos string, ggufDirect bool) *Flags {
 	fs.BoolVar(&f.DirectLoad, "direct-load", boolDef("direct-load") || ggufDirect, use("direct-load"))
 	fs.Var((*cliutil.OnOff)(&f.Fit), "fit", use("fit")) // lenient: --fit=off works
 	fs.BoolVar(&f.ExactPrefill, "exact-prefill", boolDef("exact-prefill"), use("exact-prefill"))
+	fs.BoolVar(&f.FastPrefillQ4K, "fast-prefill-q4k", boolDef("fast-prefill-q4k"), use("fast-prefill-q4k"))
 	fs.BoolVar(&f.CPUExactPrefill, "cpu-exact-prefill", boolDef("cpu-exact-prefill"), use("cpu-exact-prefill"))
 	fs.BoolVar(&f.WindowedKV, "windowed-kv", boolDef("windowed-kv"), use("windowed-kv"))
 	fs.BoolVar(&f.MoEStep, "moe-step", boolDef("moe-step"), use("moe-step"))
@@ -196,6 +198,7 @@ func Resolve(f Flags, m Machine, ov Overrides) decoder.Options {
 		EmbedInt4Default:       ov.EmbedInt4 == nil && !f.EmbedInt4Set,
 		DisableFit:             !f.Fit,
 		ExactPrefill:           f.ExactPrefill,
+		FastPrefillQ4K:         f.FastPrefillQ4K,
 		ResidentWindowedKV:     f.WindowedKV,
 		ResidentMoEStep:        f.MoEStep,
 		ResidentRecurrentStep:  f.RecurrentStep,
