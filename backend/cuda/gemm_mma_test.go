@@ -2,7 +2,10 @@
 
 package cuda
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestGemmMMA_selectorKeepsExactBelowFloor pins the M floor AT THE SELECTOR, not at the kernel.
 //
@@ -84,39 +87,52 @@ func TestFastPrefillFloor_selectorHonoursIt(t *testing.T) {
 	}
 }
 
-// TestGemmG32MMA_selector verifies useGemmG32MMA returns false when pipelines are unloaded, and checks the
-// non-pipeline shape, floor, and forceExactKernels gate conditions.
+// TestGemmG32MMA_selector pins useGemmG32MMA's rule by calling it: with no pipeline loaded it selects nothing, and
+// gemmG32MMAEligible (the same rule without the device-only pipeline handle) answers each shape, floor and lever case.
+// The forced-exact cases are set by choosePassKernels, the caller that decides a pass's class, not by hand.
 func TestGemmG32MMA_selector(t *testing.T) {
 	r := &cudaResident{fastGemm: true, actG32: true, passPromptLen: 512}
 	for _, kind := range []string{"q4k", "q5k", "q6k", "int8"} {
 		if r.useGemmG32MMA(kind, 3072, 512) {
-			t.Errorf("selected %s MMA with zero pipeline — must fall back to exact rows kernel", kind)
+			t.Errorf("selected %s MMA with no pipeline loaded: must fall back to the exact rows kernel", kind)
 		}
 	}
 	for _, tc := range []struct {
-		name              string
-		kind              string
-		K, M, promptLen   int
-		fastGemm, forceEx bool
-		want              bool
+		name            string
+		kind            string
+		K, M, promptLen int
+		tail            int
+		fastGemm        bool
+		want            bool
 	}{
-		{"q4k eligible", "q4k", 3072, 512, 512, true, false, true},
-		{"q5k eligible", "q5k", 3072, 16, 512, true, false, true},
-		{"q6k eligible", "q6k", 8192, 64, 3900, true, false, true},
-		{"below M floor", "q4k", 3072, 15, 512, true, false, false},
-		{"below prompt floor", "q4k", 3072, 256, 256, true, false, false},
-		{"K not multiple of 256", "q4k", 3008, 512, 512, true, false, false},
-		{"int8 not served", "int8", 3072, 512, 512, true, false, false},
-		{"forceExactKernels", "q4k", 3072, 512, 512, true, true, false},
-		{"fastGemm off", "q4k", 3072, 512, 512, false, false, false},
+		{"q4k eligible", "q4k", 3072, 512, 512, tailLastLogits, true, true},
+		{"q5k eligible", "q5k", 3072, 16, 512, tailLastLogits, true, true},
+		{"q6k eligible", "q6k", 8192, 64, 3900, tailLastLogits, true, true},
+		{"below M floor", "q4k", 3072, 15, 512, tailLastLogits, true, false},
+		{"below prompt floor", "q4k", 3072, 256, 256, tailLastLogits, true, false},
+		{"K not multiple of 256", "q4k", 3008, 512, 512, tailLastLogits, true, false},
+		{"int8 not served", "int8", 3072, 512, 512, tailLastLogits, true, false},
+		{"verify tail forces exact", "q4k", 3072, 512, 512, tailAllArgmax, true, false},
+		{"fastGemm off", "q4k", 3072, 512, 512, tailLastLogits, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rr := &cudaResident{fastGemm: tc.fastGemm, forceExactKernels: tc.forceEx, actG32: true, passPromptLen: tc.promptLen}
-			kindOK := tc.kind == "q4k" || tc.kind == "q5k" || tc.kind == "q6k"
-			got := !rr.forceExactKernels && rr.fastGemm && tc.M >= gemmMMAMinRows && rr.aboveFastPrefillFloor() && tc.K%256 == 0 && kindOK
-			if got != tc.want {
-				t.Errorf("got %v, want %v", got, tc.want)
+			rr := &cudaResident{fastGemm: tc.fastGemm, actG32: true}
+			rr.choosePassKernels(tc.promptLen-tc.M, tc.M, tc.tail, nil)
+			if got := rr.gemmG32MMAEligible(tc.kind, tc.K, tc.M); got != tc.want {
+				t.Errorf("gemmG32MMAEligible(%s, K=%d, M=%d) at prompt %d = %v, want %v", tc.kind, tc.K, tc.M, tc.promptLen, got, tc.want)
+			}
+			if rr.useGemmG32MMA(tc.kind, tc.K, tc.M) {
+				t.Error("useGemmG32MMA selected with no pipeline loaded")
 			}
 		})
+	}
+}
+
+// TestFusedAttnNote_namesOnlyLoadedG32Gemm checks that PrefillPath's note names gemm_g32_mma only when its module loaded.
+func TestFusedAttnNote_namesOnlyLoadedG32Gemm(t *testing.T) {
+	r := &cudaResident{fastGemm: true, actG32: true}
+	note := r.fusedAttnNote()
+	if strings.Contains(note, "gemm_g32_mma (L3)") || !strings.Contains(note, "did not load") {
+		t.Errorf("no gemm_g32_mma pipeline loaded, yet the note reads %q", note)
 	}
 }

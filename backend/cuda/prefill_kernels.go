@@ -261,7 +261,7 @@ func (r *cudaResident) aboveFastPrefillFloor() bool {
 // the record's "never". The decoder uses it to decline reuse of a short prefix whose rows an exact-kernel request computed (decoder.declineShortLeadReuse).
 func (r *cudaResident) FastPrefillFloor() int {
 	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused96 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
-	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}) || r.bQ4KMMA != (Pipeline{}) || r.bQ5KMMA != (Pipeline{}) || r.bQ6KMMA != (Pipeline{}))
+	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}) || r.gemmG32MMALoaded())
 	if !attn && !gemm {
 		return 0
 	}
@@ -429,20 +429,39 @@ const ppBlocksPerSM = 2
 // walks many units: on a smaller weight pf_r2m4's grid of one block per 16 rows does better (TestPrefillG32_q4kShapesSpeed).
 const ppMinWeights = 1 << 26
 
-// useGemmG32MMA reports whether a per-32 K-quant GEMV takes the sm_75 s8 tensor-core MMA kernel (gemm_g32_mma.cu).
+// useGemmG32MMA reports whether a per-32 K-quant GEMV takes the sm_75 s8 tensor-core MMA kernel (gemm_g32_mma.cu): the
+// pass and shape are eligible (gemmG32MMAEligible) and the kind's pipeline loaded. Every "no" is the exact rows GEMV.
 func (r *cudaResident) useGemmG32MMA(kind string, K, M int) bool {
+	return r.gemmG32MMAEligible(kind, K, M) && r.gemmG32MMAPipeline(kind) != (Pipeline{})
+}
+
+// gemmG32MMAEligible is useGemmG32MMA's rule without the pipeline handle, which a test cannot forge without a device:
+// the pass is not forced exact, L3 is selected, M reaches the MMA row floor, the prompt reaches the fast-prefill floor,
+// K is whole super-blocks and the kind is one gemm_g32_mma.cu emits.
+func (r *cudaResident) gemmG32MMAEligible(kind string, K, M int) bool {
 	if r.forceExactKernels || !r.fastGemm || M < gemmMMAMinRows || !r.aboveFastPrefillFloor() || K%256 != 0 {
 		return false
 	}
+	return kind == "q4k" || kind == "q5k" || kind == "q6k"
+}
+
+// gemmG32MMAPipeline returns the gemm_g32_mma pipeline for a weight kind, or the zero Pipeline when it did not load or the
+// kind has none.
+func (r *cudaResident) gemmG32MMAPipeline(kind string) Pipeline {
 	switch kind {
 	case "q4k":
-		return r.bQ4KMMA != (Pipeline{})
+		return r.bQ4KMMA
 	case "q5k":
-		return r.bQ5KMMA != (Pipeline{})
+		return r.bQ5KMMA
 	case "q6k":
-		return r.bQ6KMMA != (Pipeline{})
+		return r.bQ6KMMA
 	}
-	return false
+	return Pipeline{}
+}
+
+// gemmG32MMALoaded reports whether any gemm_g32_mma pipeline loaded.
+func (r *cudaResident) gemmG32MMALoaded() bool {
+	return r.bQ4KMMA != (Pipeline{}) || r.bQ5KMMA != (Pipeline{}) || r.bQ6KMMA != (Pipeline{})
 }
 
 // bGemvRowsG32 is bGemvRows under per-32 activations: gemm_g32_mma.cu's tensor-core MMA when useGemmG32MMA selects it,

@@ -233,7 +233,11 @@ func (r *cudaResident) fusedAttnNote() string {
 	if !r.fastAttn {
 		gemm := "gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
 		if r.actG32 {
-			gemm = "gemm_g32_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
+			// Name the kernel only if it loaded: bGemvRowsG32 falls back to the exact rows GEMV otherwise.
+			gemm = "the exact rows GEMV (gemm_g32_mma REQUESTED but its module did not load)"
+			if r.gemmG32MMALoaded() {
+				gemm = "gemm_g32_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
+			}
 		} else if r.bGemmTC64 != (Pipeline{}) {
 			gemm = "gemm_w4a8_tc80 (L3, sm_80+) where M>=" + strconv.Itoa(gemmMMAMinRows)
 		}
