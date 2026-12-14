@@ -177,7 +177,36 @@ func bpApplyCellEndCheck(cfg *bpConfig, res bpStartCleanResult, needMB float64, 
 	if sw, ok := res.Cell.Counts["swap"].(map[string]any); ok {
 		peak = sw["swap_peak_mb"]
 	}
-	why := bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
+	var why string
+	if cfg.SwapScope == "process" {
+		if memRec, ok := res.Cell.Counts["mem"].(map[string]any); ok {
+			if procSwap, hasProcSwap := vrNum(memRec["server_swap_peak_mib"]); hasProcSwap {
+				if procSwap > 0 {
+					why = fmt.Sprintf("server VmSwap grew to %.1f MiB", procSwap)
+				} else {
+					// Per-process swap is 0; still verify load and available memory remained readable.
+					noSwapStart := map[string]any{"ncores": res.Machine["ncores"], "need_mb": needMB}
+					noSwapEnd := map[string]any{"load1": bpExtractLoad1(end), "available_mb": end["available_mb"]}
+					if nc, ok := vrNum(noSwapStart["ncores"]); ok && nc > 0 {
+						if _, hasLoad := vrNum(noSwapEnd["load1"]); !hasLoad {
+							why = "load average unreadable at the cell's end"
+						}
+					}
+					if why == "" && needMB > 0 {
+						if _, hasAvail := vrNum(noSwapEnd["available_mb"]); !hasAvail && !cfg.FreeMemOverrideUsed {
+							why = "available memory unreadable at the cell's end"
+						}
+					}
+				}
+			} else {
+				why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
+			}
+		} else {
+			why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
+		}
+	} else {
+		why = bpCellEndVoid(cfg, res.Machine, end, needMB, peak, env, out)
+	}
 	if why != "" {
 		if res.Cell.Counts == nil {
 			res.Cell.Counts = map[string]any{}
@@ -660,6 +689,9 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 	}()
 
 	ngen, ncomp, nruns := bpGenParams(cfg.DeepCtx, cfg.NGen, os.Getenv("BENCH_RUNS"))
+	if cfg.NComp > 0 && cfg.DeepCtx == 0 {
+		ncomp = cfg.NComp
+	}
 	ctx := bpCellCtx(cfg.DeepCtx, cfg.CtxPin)
 	spec := bpCellSpec{Engine: engine, Model: modelKey, Backend: backend, Config: cfgName, Depth: depth, NGen: ngen, Ctx: ctx}
 	srv, startErr := bpStartCellServer(cfg, spec, promptNext)
@@ -706,12 +738,16 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 		return bpCellResult{Err: errMsg, Counts: map[string]any{"swap": stats}}
 	}
 	phases["warmup_s"] = math.Round(time.Since(tWarm).Seconds()*100) / 100
+	var coldStartMS any
+	if warm.HasFirst {
+		coldStartMS = math.Round(warm.TFirst.Sub(tCell).Seconds()*1000*10) / 10
+	}
 	pi = 0
 	mem.Measure()
 
 	tRuns := time.Now()
 	decodeS := 0.0
-	var runRates, compRates []float64
+	var runRates, compRates, e2eMS []float64
 	var compTokens []*int
 	tokTotal, chunkTotal := 0, 0
 	for r := 0; r < nruns; r++ {
@@ -737,6 +773,9 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 				tokTotal += *sr.Reported
 			}
 			rates = append(rates, float64(n)/dt)
+			if !sr.TSend.IsZero() {
+				e2eMS = append(e2eMS, math.Round(sr.TLast.Sub(sr.TSend).Seconds()*1000*10)/10)
+			}
 			decodeS += dt
 			compTokens = append(compTokens, sr.Reported)
 			chunkTotal += sr.Chunks
@@ -782,6 +821,10 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 			compTokOut[i] = *p
 		}
 	}
+	var e2eMed any
+	if len(e2eMS) > 0 {
+		e2eMed = math.Round(bppMedian(e2eMS)*10) / 10
+	}
 	return bpCellResult{
 		Rates: runRates,
 		Counts: map[string]any{
@@ -799,6 +842,9 @@ func bpRunCell(cfg *bpConfig, prompts map[string]bpPromptEntry, active *bpActive
 			"mem":               memRec,
 			"system_info":       bpSystemInfoOrNil(engine, srv),
 			"phases":            phases,
+			"cold_start_ms":     coldStartMS,
+			"e2e_ms_all":        e2eMS,
+			"e2e_ms_median":     e2eMed,
 		},
 	}
 }
@@ -1274,12 +1320,18 @@ func bpGuardedCell(cfg *bpConfig, fitModel string, run func() bpCellResult) (bpS
 	}
 	limitS := bpEnvFloat("BENCH_IDLE_WAIT", 600)
 	stepS := bpEnvFloat("BENCH_VOID_WAIT", 20)
+	sampleFn := bpMachineState
+	var endFn func() map[string]any
+	if cfg.Probes.Machine != nil {
+		sampleFn = cfg.Probes.Machine
+		endFn = cfg.Probes.Machine
+	}
 	res, swapVoids, err := bpRunWithSwapVoids(bpEnvInt("BENCH_SWAP_VOID_STOP", 0), func() (bpStartCleanResult, error) {
-		sc, err := bpStartClean(cfg, bpMachineState, float64(needMB), run, nil, limitS, stepS, os.Stdout)
+		sc, err := bpStartClean(cfg, sampleFn, float64(needMB), run, nil, limitS, stepS, os.Stdout)
 		if err != nil {
 			return bpStartCleanResult{}, err
 		}
-		return bpApplyCellEndCheck(cfg, sc, float64(needMB), nil, nil, os.Stdout), nil
+		return bpApplyCellEndCheck(cfg, sc, float64(needMB), endFn, nil, os.Stdout), nil
 	}, os.Stdout)
 	if err != nil {
 		return bpStartCleanResult{}, swapVoids, err
@@ -1419,8 +1471,13 @@ func runBenchPeer(args []string) int {
 			}
 		})
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
+			if cfg.ContinueOnVoid && strings.HasPrefix(err.Error(), "STOPPED:") {
+				fmt.Fprintf(os.Stderr, "# continuing after voided cell %+v: %v\n", item, err)
+				res = bpStartCleanResult{Cell: bpCellResult{Err: err.Error()}, Machine: bpMachineState()}
+			} else {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 
 		rec, unmatched := bpBuildCellRecord(cfg, prompts, engines, item, res, swapVoids, time.Since(t0))
