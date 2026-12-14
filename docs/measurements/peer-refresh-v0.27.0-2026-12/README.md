@@ -339,13 +339,15 @@ Engines goinfer, Ollama, llama.cpp, mlx-lm. A fit refusal exits 75 before any ce
 - **The 26B and gpt-oss, 12:16–12:37 PST: no cell started, for two reasons.**
   - **The 26B cannot pass the void rule's start check on this machine, at any hour.** A cell starts only when available
     memory is at least the model's fit need: goinfer's `fit:` banner once one has been read, else the checkpoint's file
-    size, with no margin. For the 26B that is 16,017 MB (the GGUF) before goinfer's banner and about 14,800 MB after it
-    (13.56 GiB of weights and 0.87 GiB of KV); the machine has 16,384 MB in all and showed 7,855 to 11,624 MB available
-    over the ten minutes. goinfer pages the 26B's experts, so its own fit check passes; the start check counts the whole
-    bundle. Changing the start check's need for this model is a guard threshold, which is the maintainer's.
-  - **gpt-oss's need is 12,109 MB (the GGUF),** at the edge of what this machine shows available with apps closed. Its
-    smoke cells voided on load instead: another job on the machine (a JavaScript test suite, not part of this run) held
-    the 1-minute load at 25 to 73 for the ten minutes.
+    size, with no margin; both in MiB. For the 26B that is 16,017 MiB (the GGUF). goinfer's banner would give
+    14,776 MiB (13.56 GiB of weights and 0.87 GiB of KV), but the harness reads a banner only once goinfer's server has
+    started, which its first cell never does, so the need stays at the file size. The machine has 16,384 MiB in all and
+    showed 7,855 to 11,624 MiB available over the ten minutes. goinfer pages the 26B's experts, so its own fit check
+    passes; the start check counts the whole checkpoint. Changing the start check's need for this model is a guard
+    threshold, which is the maintainer's.
+  - **gpt-oss's need is 11,548 MiB (the GGUF),** inside what this machine showed available at its best moment
+    (11,624 MiB) and more than it showed for most of those ten minutes. Its smoke cells voided on load instead: another
+    job on the machine (a JavaScript test suite, not part of this run) held the 1-minute load at 25 to 73 throughout.
 
 **6. Estimated wall:** the `dense` part, from the smoke's arm times (about 25 to 70 s an arm-run with server start, 4 or 5
 arms a cell, 3 runs) and the CUDA machine's first-token step: about 120 minutes, under the 3-hour budget. Queued
