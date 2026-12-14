@@ -797,3 +797,140 @@ func TestPT14_hd256Fidelity(t *testing.T) {
 		t.Logf("PT14 hd256 fidelity: PASS (every cell at cosine 0.992 or better with equal argmax)")
 	}
 }
+
+// TestPT14_hd256LayerDiff differences attn_fused_hd256 against the exact attention per layer on the inputs the fused pass
+// itself produced (PT14_REAL=1): after each fused launch it runs attn_batched (the exact path's bits) on the same query and
+// KV cache and compares the two contexts per (row, head), per half of the head, and per 64-row query tile. Same inputs, so
+// any difference is the kernel's and nothing upstream amplifies it. Prompt 4242 at 2,048 tokens, the record's worst cell.
+func TestPT14_hd256LayerDiff(t *testing.T) {
+	testgate.RequireHeavy(t)
+	if os.Getenv("PT14_REAL") == "" {
+		t.Skip("set PT14_REAL=1")
+	}
+	path, gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw"), modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	requireDeviceAndFile(t, gguf)
+	n := 2048
+	if v, err := strconv.Atoi(os.Getenv("PT14_DIFF_N")); err == nil && v > 0 {
+		n = v
+	}
+	mc, err := loadLikeServe(t, path, "-moe-cache-experts", "-ctx", "32768")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	_, _, _, _, _, _, vocab := mc.Dims()
+	ids := kv0TextTokens(t, gguf)(vocab)(n, 4242)
+	embs := make([][]float32, len(ids))
+	for i, id := range ids {
+		embs[i] = slices.Clone(mc.EmbedResidentForTest(id))
+	}
+	type halfStat struct{ maxRel, worstCos float64 }
+	calls := 0
+	worstAll := 1.0
+	testgate.SetForTest(t, &attnFused256DiffForTest, func(r *cudaResident, l, startPos, M int, qB, ctxB Buffer) error {
+		calls++
+		Ly := &r.layers[l]
+		nH, hd := r.nH, Ly.hd
+		qDim := nH * hd
+		exB := r.tf(M * qDim)
+		defer r.dev.ReleaseBuf(exB)
+		if e := pt14LaunchExact(r, l, startPos, M, qB, exB); e != nil {
+			return e
+		}
+		if e := r.stream.Sync(); e != nil {
+			return e
+		}
+		ex, fu, q := make([]float32, M*qDim), make([]float32, M*qDim), make([]float32, M*qDim)
+		if e := gpu.Download(exB, ex); e != nil {
+			return e
+		}
+		if e := gpu.Download(ctxB, fu); e != nil {
+			return e
+		}
+		if e := gpu.Download(qB, q); e != nil {
+			return e
+		}
+		var qmax float64
+		for _, v := range q {
+			qmax = math.Max(qmax, math.Abs(float64(v)))
+		}
+		var halves [2]halfStat
+		halves[0].worstCos, halves[1].worstCos = 1, 1
+		worstCos, worstAt, below := 1.0, "", 0
+		tileWorst := make([]float64, (M+63)/64)
+		for i := range tileWorst {
+			tileWorst[i] = 1
+		}
+		for m := range M {
+			for h := range nH {
+				off := m*qDim + h*hd
+				var dot, na, nb float64
+				var hs [2][3]float64 // per half: dot, |a|^2, |b|^2
+				var amax, dmax [2]float64
+				for d := range hd {
+					a, b := float64(ex[off+d]), float64(fu[off+d])
+					k := d * 2 / hd
+					dot += a * b
+					na += a * a
+					nb += b * b
+					hs[k][0] += a * b
+					hs[k][1] += a * a
+					hs[k][2] += b * b
+					amax[k] = math.Max(amax[k], math.Abs(a))
+					dmax[k] = math.Max(dmax[k], math.Abs(a-b))
+				}
+				if na == 0 || nb == 0 {
+					continue
+				}
+				c := dot / math.Sqrt(na*nb)
+				if c < worstCos {
+					worstCos, worstAt = c, fmt.Sprintf("m=%d h=%d", startPos+m, h)
+				}
+				if c < 0.9999 {
+					below++
+				}
+				tileWorst[m/64] = math.Min(tileWorst[m/64], c)
+				for k := range 2 {
+					if hs[k][1] > 0 && hs[k][2] > 0 {
+						halves[k].worstCos = math.Min(halves[k].worstCos, hs[k][0]/math.Sqrt(hs[k][1]*hs[k][2]))
+					}
+					if amax[k] > 0 {
+						halves[k].maxRel = math.Max(halves[k].maxRel, dmax[k]/amax[k])
+					}
+				}
+			}
+		}
+		worstAll = math.Min(worstAll, worstCos)
+		wt, wtc := 0, 1.0
+		for i, c := range tileWorst {
+			if c < wtc {
+				wt, wtc = i, c
+			}
+		}
+		fmt.Fprintf(os.Stderr, "[diff] layer %2d pass@%5d M=%d |q|max=%.1f: worst cosine %.6f (%s), rows*heads under 0.9999: %d of %d; half0 worst cos %.6f maxrel %.2e; half1 worst cos %.6f maxrel %.2e; worst tile %d (%.6f)\n",
+			l, startPos, M, qmax, worstCos, worstAt, below, M*nH, halves[0].worstCos, halves[0].maxRel, halves[1].worstCos, halves[1].maxRel, wt, wtc)
+		return nil
+	})
+	rf.fastAttn256 = true
+	defer func() { rf.fastAttn256 = false }()
+	rf.Reset()
+	if _, err := rf.PrefillLast(context.Background(), embs, 0); err != nil {
+		t.Fatalf("prefill: %v", err)
+	}
+	if calls == 0 {
+		t.Fatal("no hd 256 fused launch: the diff ran nothing")
+	}
+	t.Logf("PT14 layer diff: %d fused launches compared; worst per-(row, head) cosine against attn_batched on the same inputs %.6f", calls, worstAll)
+}
+
+// pt14LaunchExact runs attn_batched, the exact attention, on layer l's query buffer and KV cache into out.
+func pt14LaunchExact(r *cudaResident, l, startPos, M int, qB, out Buffer) error {
+	Ly := &r.layers[l]
+	args := []gpu.KernelArg{Arg(qB), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)),
+		gpu.ArgValue(int32(Ly.hd)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(r.attnScale), gpu.ArgValue(Ly.window), gpu.ArgValue(int32(M)),
+		Arg(out), r.sinkArg(l)}
+	return r.launch(r.bAttn, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(M), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1,
+		SharedMemBytes: uint32((startPos + M + 128) * 4)}, r.kvScaled(l, r.withCap(args...)...)...)
+}

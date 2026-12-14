@@ -555,6 +555,9 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			BlockX: attnFusedThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: fsh}
 		attnErr = r.launch(r.bAttnFused256, cfg, r.kvScaled(l, attnArgs...)...)
 		r.fastAttnLaunches++
+		if attnErr == nil && attnFused256DiffForTest != nil {
+			attnErr = attnFused256DiffForTest(r, l, startPos, M, qBb, cctxB)
+		}
 	} else if fsh, use := r.useAttnFused(hd, M); use {
 		fcfg := LaunchConfig{GridX: uint32(r.nH),
 			GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1,
