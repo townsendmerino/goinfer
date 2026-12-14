@@ -1,0 +1,11 @@
+=== RUN   TestQwen4Slice_realWeightOracle
+    qwen4_slice_test.go:63: Load(testdata/qwen4-moe-slice): decoder: qwen4-moe-slice needs ~92.84 GiB resident at quant f32 + 4.00 GiB KV = 96.84 GiB; this machine currently has 54.98 GiB of memory available (budget 38.48 GiB = 70% of that).
+          Loading it would page to swap rather than run, so it was NOT loaded.
+          This is a safetensors checkpoint — -stream-weights only helps a .gguf source. Build a .giw from it once with cmd/prequant (-quant <q> -o <name>.giw <dir>), which streams one layer at a time and does not need this load's memory, then load the .giw (goinfer-serve and goinfer-chat do this for you unless --direct-load). If you believe this machine can hold it as it is (this guard's 70% margin is deliberately conservative), GOINFER_NO_FIT_GUARD=1 loads it anyway.
+          Or run a smaller model, or --quant int4, which is smaller on this machine.
+          Set GOINFER_NO_FIT_GUARD=1 to load anyway if this machine really fits it
+--- FAIL: TestQwen4Slice_realWeightOracle (0.08s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	0.081s
+FAIL
+exit status 1
