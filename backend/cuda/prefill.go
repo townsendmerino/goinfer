@@ -423,7 +423,7 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 		// real reading was clearly worse with them on), so such a pass runs the exact kernels, as the E-model does, until they
 		// have.
 		r.deepPlan != nil ||
-		// Per-32 activations (the q4k lane) without the operator's opt-in (GOINFER_CUDA_FAST_PREFILL=q4k): the levers have one
+		// Per-32 activations (the q4k lane) without the operator's opt-in (selectFastPrefill): the levers have one
 		// checkpoint of fidelity evidence on it and no registered gate, and its exact pass is bit-identical to the sequential path.
 		r.g32Exact() ||
 		// a prompt with a layer on the row-batched attention past its bound (prefillPastBoundExact)

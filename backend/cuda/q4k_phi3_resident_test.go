@@ -442,3 +442,34 @@ func midMedian(fs []float64) float64 {
 	}
 	return (c[n/2-1] + c[n/2]) / 2
 }
+
+// TestFastPrefillQ4K_phi3LoadOptIn loads Phi-3 mini at q4k with and without decoder.Options.FastPrefillQ4K (the option
+// --fast-prefill-q4k sets) and checks the resident each load builds: without it the model's prefill is exact
+// (FastPrefillFloor 0, gemm_g32_mma not loaded); with it the fast levers serve above the floor.
+func TestFastPrefillQ4K_phi3LoadOptIn(t *testing.T) {
+	path := os.Getenv("GOINFER_PHI3_MINI_GGUF")
+	if path == "" {
+		t.Skip("set GOINFER_PHI3_MINI_GGUF")
+	}
+	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "")
+	for _, optIn := range []bool{false, true} {
+		m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "q4k", FastPrefillQ4K: optIn})
+		if err != nil {
+			t.Fatalf("load (FastPrefillQ4K=%v): %v", optIn, err)
+		}
+		r, ok := m.ResidentForwardForTest().(*cudaResident)
+		if !ok || !r.actG32 {
+			m.Close()
+			t.Fatalf("FastPrefillQ4K=%v: no actG32 CUDA resident", optIn)
+		}
+		floor, loaded, note := r.FastPrefillFloor(), r.gemmG32MMALoaded(), r.fusedAttnNote()
+		m.Close()
+		t.Logf("FastPrefillQ4K=%v: FastPrefillFloor=%d gemm_g32_mma loaded=%v note=%q", optIn, floor, loaded, note)
+		if optIn && (floor == 0 || !loaded) {
+			t.Errorf("--fast-prefill-q4k: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the fast levers", floor, loaded)
+		}
+		if !optIn && (floor != 0 || loaded) {
+			t.Errorf("flag omitted: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the exact path", floor, loaded)
+		}
+	}
+}

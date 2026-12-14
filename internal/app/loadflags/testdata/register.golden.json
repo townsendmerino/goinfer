@@ -38,7 +38,13 @@
     },
     {
       "Name": "exact-prefill",
-      "Usage": "force BIT-EXACT prompt ingestion on ALL backends — disables the CPU's default f32 prompt attention (above 512 prompt tokens), Metal's f16-MMA batched prefill (default-on since 2026-09-09, above 16 prompt tokens), AND CUDA's tensor-core batched prefill (GOINFER_CUDA_FAST_PREFILL, default-on above 512 prompt tokens). Use when diffing outputs across versions, reproducing a bug report, or whenever decode==prefill bit-identity matters more than time-to-first-token. CPU and Metal's fast paths are fidelity-gated before becoming the default (CPU: §3.1; Metal: §3.2, pooled form) — the exact path is a regression reference, not a correctness emergency",
+      "Usage": "force BIT-EXACT prompt ingestion on ALL backends — disables the CPU's default f32 prompt attention (above 512 prompt tokens), Metal's f16-MMA batched prefill (default-on since 2026-09-09, above 16 prompt tokens), AND CUDA's tensor-core batched prefill (GOINFER_CUDA_FAST_PREFILL, default-on above 512 prompt tokens except for q4k models; it also overrides --fast-prefill-q4k). Use when diffing outputs across versions, reproducing a bug report, or whenever decode==prefill bit-identity matters more than time-to-first-token. CPU and Metal's fast paths are fidelity-gated before becoming the default (CPU: §3.1; Metal: §3.2, pooled form) — the exact path is a regression reference, not a correctness emergency",
+      "DefValue": "false",
+      "Type": "*flag.boolValue"
+    },
+    {
+      "Name": "fast-prefill-q4k",
+      "Usage": "Off by default. CUDA only: let a q4k model (per-32 activations) prefill a prompt of 512 tokens or more on the fast tensor-core kernels (fused attention and the K-quant MMA GEMM), which it otherwise declines. Faster time-to-first-token, but its prompt logits differ from the exact path's, which is bit-identical to sequential decode; the fidelity evidence is one checkpoint (Phi-3 mini) and no registered gate. --exact-prefill wins when both are given. Same as GOINFER_CUDA_FAST_PREFILL=q4k. No effect on other models or off CUDA",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },
@@ -190,7 +196,13 @@
     },
     {
       "Name": "exact-prefill",
-      "Usage": "force BIT-EXACT prompt ingestion on ALL backends — disables the CPU's default f32 prompt attention (above 512 prompt tokens), Metal's f16-MMA batched prefill (default-on since 2026-09-09, above 16 prompt tokens), AND CUDA's tensor-core batched prefill (GOINFER_CUDA_FAST_PREFILL, default-on above 512 prompt tokens). Use when diffing outputs across versions, reproducing a bug report, or whenever decode==prefill bit-identity matters more than time-to-first-token. CPU and Metal's fast paths are fidelity-gated before becoming the default (CPU: §3.1; Metal: §3.2, pooled form) — the exact path is a regression reference, not a correctness emergency",
+      "Usage": "force BIT-EXACT prompt ingestion on ALL backends — disables the CPU's default f32 prompt attention (above 512 prompt tokens), Metal's f16-MMA batched prefill (default-on since 2026-09-09, above 16 prompt tokens), AND CUDA's tensor-core batched prefill (GOINFER_CUDA_FAST_PREFILL, default-on above 512 prompt tokens except for q4k models; it also overrides --fast-prefill-q4k). Use when diffing outputs across versions, reproducing a bug report, or whenever decode==prefill bit-identity matters more than time-to-first-token. CPU and Metal's fast paths are fidelity-gated before becoming the default (CPU: §3.1; Metal: §3.2, pooled form) — the exact path is a regression reference, not a correctness emergency",
+      "DefValue": "false",
+      "Type": "*flag.boolValue"
+    },
+    {
+      "Name": "fast-prefill-q4k",
+      "Usage": "Off by default. CUDA only: let a q4k model (per-32 activations) prefill a prompt of 512 tokens or more on the fast tensor-core kernels (fused attention and the K-quant MMA GEMM), which it otherwise declines. Faster time-to-first-token, but its prompt logits differ from the exact path's, which is bit-identical to sequential decode; the fidelity evidence is one checkpoint (Phi-3 mini) and no registered gate. --exact-prefill wins when both are given. Same as GOINFER_CUDA_FAST_PREFILL=q4k. No effect on other models or off CUDA",
       "DefValue": "false",
       "Type": "*flag.boolValue"
     },

@@ -51,8 +51,19 @@ func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	return true, true, false
 }
 
+// selectFastPrefill sets the fast prefill levers for model m: GOINFER_CUDA_FAST_PREFILL's selection (fastPrefillEnabled),
+// with Options.FastPrefillQ4K (--fast-prefill-q4k) opting an actG32 model in as the knob's q4k value does, and
+// Options.ExactPrefill (--exact-prefill) clearing every lever, so it wins over both.
+func (r *cudaResident) selectFastPrefill(m residentModel) {
+	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
+	r.fastG32 = r.fastG32 || m.FastPrefillQ4K()
+	if m.ExactPrefill() {
+		r.fastAttn, r.fastGemm, r.fastG32 = false, false, false
+	}
+}
+
 // g32Exact reports whether this is an actG32 model the operator has not opted in to the fast levers
-// (GOINFER_CUDA_FAST_PREFILL=q4k, fastPrefillEnabled): every one of its passes runs the exact kernels.
+// (GOINFER_CUDA_FAST_PREFILL=q4k or --fast-prefill-q4k, selectFastPrefill): every one of its passes runs the exact kernels.
 func (r *cudaResident) g32Exact() bool { return r.actG32 && !r.fastG32 }
 
 // batchedHeadArgmax is tailAllArgmax's tail: ONE batched final norm, ONE batched head GEMV over all M rows, M argmax
