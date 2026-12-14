@@ -16,6 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/loadflags"
+	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 	"github.com/townsendmerino/goinfer/pull"
 )
 
@@ -278,7 +281,7 @@ func runWithContext(baseCtx context.Context, args []string) int {
 	}
 	fmt.Printf("done in %s — %s\n%s\n", time.Since(start).Round(time.Second), verified, path)
 	if !*embed {
-		fmt.Printf("\nrun it:\n  %s --model %s\n", self(), path)
+		fmt.Print(modelHint(path))
 		return 0
 	}
 	return runEmbed(path, ref, *embedName, *embedGGUF, targets)
@@ -499,5 +502,36 @@ func runHint(p pull.Plan, path string) string {
 	if p.Family == pull.EncoderFamily {
 		return fmt.Sprintf("\nserve it as the embedding model:\n  serve --embed-model %s\n", path)
 	}
+	return modelHint(path)
+}
+
+// modelHint is what pull prints after fetching a model: the command that runs it, or, where that command's load is refused
+// on this machine before it writes anything (defaultLoadRefusal), the refusal and the fit command that shows what does fit.
+func modelHint(path string) string {
+	if refusal := defaultLoadRefusal(path); refusal != nil {
+		first, _, _ := strings.Cut(refusal.Error(), "\n")
+		return fmt.Sprintf("\n%s --model %s would be refused on this machine, before it writes anything:\n  %s\n"+
+			"see what fits, and with which flags:\n  %s fit %s\n", self(), path, strings.TrimSpace(first), self(), path)
+	}
 	return fmt.Sprintf("\nrun it:\n  %s --model %s\n", self(), path)
+}
+
+// defaultLoadRefusal is the refusal of the load --model path makes with every loading flag at its default, as that load
+// makes it before it writes the sidecar it opens (decoder.PreflightSidecarLoad on the options modelload.Plan resolves). It is
+// nil when the load goes on, when its sidecar is already built, and when the load opens path directly, which is priced only
+// as it loads.
+func defaultLoadRefusal(path string) error {
+	app := loadflags.Chat
+	if strings.Contains(self(), "serve") {
+		app = loadflags.Serve
+	}
+	f := loadflags.Register(flag.NewFlagSet("pull", flag.ContinueOnError), app)
+	if err := f.Validate(); err != nil {
+		return nil
+	}
+	pl, err := modelload.Plan(modelload.Request{Spec: path, Opts: f.Options(), DirectLoad: f.DirectLoad})
+	if err != nil || pl.Build == "" {
+		return nil
+	}
+	return decoder.PreflightSidecarLoad(path, pl.Opts).Refusal
 }

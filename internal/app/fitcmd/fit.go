@@ -68,8 +68,17 @@ const defaultCtx = decoder.MetalFitDefaultCtx
 // Run implements `fit`. args excludes the program name and the "fit" word. Returns an exit code.
 func Run(args []string) int {
 	fs := flag.NewFlagSet("fit", flag.ContinueOnError)
-	fs.Usage = func() { fmt.Fprintf(os.Stderr, fitUsage, self()) }
-	ctx := fs.Int("ctx", defaultCtx, "context to plan for (tasks/task-fit-to-hardware.md §8: 16384 is the size of a coding agent's turn — opencode's first request was 11,137 tokens — not the model's max; pass the model's own window explicitly if you want that priced instead)")
+	fs.SetOutput(os.Stderr)
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, fitUsage, self())
+		fmt.Fprintln(os.Stderr, "\nflags:")
+		fs.PrintDefaults()
+	}
+	ctx := fs.Int("ctx", defaultCtx, "context to plan for. Unset, a line plans 16384 positions, a coding agent's turn "+
+		"(opencode v2.5.1's first request was 7,169 tokens), not the model's window, and may plan fewer where that does not fit; "+
+		"the exception is the cpu line of a .gguf whose sidecar is not built yet, which prices the model's own window, capped where "+
+		"it does not fit, as a load without -ctx does. Set, it is a pin, as -ctx is for a load: refused rather than shrunk where it "+
+		"does not fit")
 	quant := fs.String("quant", "int4", "weight quant to plan at: int4 | int4mix | int8int8 | int8 | \"\" (f32)")
 	kvF16 := fs.Bool("kv-f16", false, "plan KV at f16 instead of f32 (halves KV bytes; a lossy precision choice, never chosen silently)")
 	kvI8 := fs.Bool("kv-i8", false, "plan KV at int8 instead of f32 (further shrinks KV bytes; lossy)")

@@ -35,16 +35,17 @@ func TestFitGuard_refusesBeforeAllocating(t *testing.T) {
 			"the allocation, which is the swap storm it exists to prevent", got)
 	}
 
-	// The message must carry the remedy and the arithmetic: the user reading it does not know -stream-weights exists.
+	// The message must carry the remedy and the arithmetic.
 	msg := err.Error()
 	for _, want := range []string{"-stream-weights", "memory available", "budget", "GOINFER_NO_FIT_GUARD"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("refusal does not mention %q:\n%s", want, msg)
 		}
 	}
-	// And it must say what the flag DOES, or "-stream-weights" is just another name to guess at.
-	if !strings.Contains(msg, ".giw") || !strings.Contains(msg, "pages weights") {
-		t.Errorf("refusal names the flag without saying what it does:\n%s", msg)
+	// gpt-oss is a mixture-of-experts model decoding on the CPU, which weight streaming does not help: the refusal says so
+	// rather than recommending the flag (TestFitGuard_cpuMoERefusalDoesNotOfferStreamWeights).
+	if !strings.Contains(msg, "-stream-weights will not help") || !strings.Contains(msg, "mixture-of-experts") {
+		t.Errorf("refusal does not say why -stream-weights will not help this CPU MoE:\n%s", msg)
 	}
 
 	// gptoss_tiny.gguf is gpt-oss (MoE, own-forward), so an automatic -stream-weights retry must NOT be offered: that CPU

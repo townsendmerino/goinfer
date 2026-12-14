@@ -242,6 +242,24 @@ func TestHostCheck_notOfferedStreamingWhereItCannotPage(t *testing.T) {
 	}
 }
 
+// A mixture-of-experts model decoding on the CPU is not told -stream-weights is the way out, by a refusal, a cap note or a
+// warning, at a quant weight paging reads; it is told why, and the warning still names a way down. A dense one still is.
+func TestHostCheck_cpuMoEIsNotOfferedStreaming(t *testing.T) {
+	for _, moe := range []bool{false, true} {
+		c := HostCheck{Name: "m", Quant: "int8", GGUF: true, MaxCtx: 4096, CPUMoE: moe}
+		if got := c.Remedy(); strings.Contains(got, "Re-run goinfer-serve with -stream-weights") == moe ||
+			moe && !strings.Contains(got, "mixture-of-experts") {
+			t.Errorf("CPUMoE %v remedy: %q", moe, got)
+		}
+		if got := c.CapNote(2048); strings.Contains(got, "-stream-weights to lift") == moe {
+			t.Errorf("CPUMoE %v cap note: %q", moe, got)
+		}
+		if got := c.Warning(); moe && (!strings.Contains(got, "smaller model") || !strings.Contains(got, "-ctx")) {
+			t.Errorf("CPUMoE warning names no way down: %q", got)
+		}
+	}
+}
+
 // TestUnpinnedExpertsHint_onlyWhenTheCopyIsWhatDoesNotFit: a refusal names --moe-experts-unpinned only when a pinned expert copy is in the need and
 // dropping it would bring the need within the budget: the .giw guard's pinned-context and floor refusals, and the .gguf build's decline.
 func TestUnpinnedExpertsHint_onlyWhenTheCopyIsWhatDoesNotFit(t *testing.T) {

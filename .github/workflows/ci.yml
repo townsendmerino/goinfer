@@ -245,12 +245,14 @@ jobs:
         run: staticcheck -tags 'goinfer_testhooks realckpt quality_scan' ./...
 
       # -tags embed and -tags prequant bake a model into the chat binary and are otherwise built only at release. The
-      # placeholders satisfy //go:embed so the files type-check.
-      - name: vet (embed, prequant)
+      # placeholders satisfy //go:embed so the files type-check, and the prequant build's tests run against them: those
+      # tests read no bundle bytes (the empty one fails to parse after what they check), and no other job sets the tag.
+      - name: vet (embed, prequant) and test (prequant)
         run: |
           touch internal/app/chatapp/model.gguf internal/app/chatapp/model.giw
           go vet -tags embed ./internal/app/chatapp
           go vet -tags prequant ./internal/app/chatapp
+          go test -count=1 -tags prequant ./internal/app/chatapp
           rm internal/app/chatapp/model.gguf internal/app/chatapp/model.giw
 
       # API compatibility against the SIGNED-OFF Hard tier (docs/api-tiers.md, v1.0 gate §3).

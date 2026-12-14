@@ -119,6 +119,8 @@ type fitCheck struct {
 	// Carried into declineErr()'s *FitDeclineError so a caller can decide whether an automatic
 	// retry is sound without re-deriving this from the arch registry itself.
 	denseStreamable bool
+	// cpuMoE is true for a mixture-of-experts model that decodes on the CPU: the refusal does not offer it -stream-weights.
+	cpuMoE bool
 
 	// isGGUF is true when the source that was priced is a .gguf FILE, false for a safetensors DIRECTORY; remedy() needs it because
 	// -stream-weights only has anything to do for a .gguf source.
@@ -142,7 +144,7 @@ func (f *fitCheck) ratio() float64 { return f.check().Ratio() }
 func (f *fitCheck) check() mem.HostCheck {
 	l := mem.HostLoad{Name: f.name, Quant: f.quant, WeightBytes: f.weightBytes, KVBytes: f.kvBytes, SourceBytes: f.srcFileBytes,
 		CUDABuildBytes: f.cudaBuildBytes, ExpertBytes: f.expertBytes, PackBytes: f.packBytes, DeviceKV: f.deviceKV, SnapshotBytes: f.snapshotBytes,
-		Ctx: f.effCtx, Pinned: f.pinned, NoGuard: f.noGuard, GGUF: f.isGGUF, DenseStreamable: f.denseStreamable}
+		Ctx: f.effCtx, Pinned: f.pinned, NoGuard: f.noGuard, GGUF: f.isGGUF, DenseStreamable: f.denseStreamable, CPUMoE: f.cpuMoE}
 	if f.quant != "int4" && f.quant != "int4mix" {
 		l.Int4Smaller = quantBytesPerElem(quantInt4) < quantBytesPerElem(quantInt8)
 	}
@@ -192,6 +194,12 @@ func denseStreamable(cfg *Config) bool {
 		return false
 	}
 	return arch.GenericKindsOnly()
+}
+
+// isMoE reports whether cfg resolves to a mixture-of-experts architecture; false when it does not resolve.
+func isMoE(cfg *Config) bool {
+	arch, _, err := resolveArchitecture(cfg)
+	return err == nil && arch != nil && arch.MoE != nil
 }
 
 // declineErr is the refusal. It is an error, not a warning, because the measured alternative is a
@@ -618,6 +626,7 @@ func (f *fitCheck) priceCtxAndKV(cfg *Config, opts Options) *fitCheck {
 	out.cfg = cfg
 	out.snapshotBytes = snapshotStoreBytes(cfg, opts)
 	out.denseStreamable = denseStreamable(cfg) && mem.QuantPages(out.quant) // TestStreamedGIW_pagesOnlyTheQuantsTheFitGuardOffers
+	out.cpuMoE = isMoE(cfg) && decodesOnCPUBeforeLoad(cfg, opts)
 	p, ok := kvPricingFor(cfg, opts)
 	out.pinned = p.pinned
 	if !ok {

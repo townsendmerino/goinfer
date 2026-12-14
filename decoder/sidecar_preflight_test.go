@@ -187,3 +187,158 @@ func TestSidecarRoute_slowMoEIsRefusedBeforeTheSidecarIsWritten(t *testing.T) {
 	}
 	m.Close()
 }
+
+// A direct CPU load of a mixture-of-experts .gguf that does not fit is refused without -stream-weights named as the way out
+// (its experts would be read from disk every token, and the loader does not retry it that way), and the refusal says why.
+func TestFitGuard_cpuMoERefusalDoesNotOfferStreamWeights(t *testing.T) {
+	src := moeTinyGGUF(t)
+	defer injectHostRAM(t, 128<<10)()
+	m, err := Load(src, Options{Backend: "cpu", Quant: "int4", DirectLoad: true})
+	if err == nil {
+		m.Close()
+		t.Fatal("a direct load with 128 KiB available succeeded: the guard did not fire")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "NOT loaded") {
+		t.Fatalf("the error is not the resident guard's refusal: %v", err)
+	}
+	if strings.Contains(msg, "Re-run goinfer-serve with -stream-weights") || strings.Contains(msg, "-stream-weights to lift") {
+		t.Errorf("the refusal of a CPU MoE recommends -stream-weights:\n%s", msg)
+	}
+	if !strings.Contains(msg, "mixture-of-experts") {
+		t.Errorf("the refusal does not say why -stream-weights will not help:\n%s", msg)
+	}
+}
+
+// llamaTinyDir copies the committed llama-tiny safetensors directory into a fresh one and returns the copy, alone in its
+// parent, where its sidecar would be written.
+func llamaTinyDir(t *testing.T) string {
+	t.Helper()
+	mem1NeedsSidecarPlatform(t)
+	src := filepath.Join(t.TempDir(), "llama-tiny")
+	if err := os.CopyFS(src, os.DirFS("../testdata/llama-tiny")); err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
+// What the .giw guard decides from a safetensors directory's config.json before its sidecar is written is what it decides
+// on the built sidecar, as for a .gguf's header: the same verdict, context, cap and bytes, where it fits and where it refuses.
+func TestPreflightSidecar_dirGIWGuardAgreesWithTheBuiltSidecar(t *testing.T) {
+	src := llamaTinyDir(t)
+	sidecarDefaultOn(t)
+	m, err := Load(src, Options{Backend: "cpu", Quant: "int8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	built := m.loadPath
+	m.Close()
+	if !strings.HasSuffix(built, ".giw") {
+		t.Fatalf("loaded %s, want the sidecar", built)
+	}
+	verdicts := map[bool]int{}
+	for _, c := range []struct {
+		avail int64
+		ctx   int
+	}{{8 << 30, 0}, {8 << 30, 64}, {512 << 20, 0}, {512 << 20, 64}, {0, 0}} {
+		opts := Options{Backend: "cpu", Quant: "int8", ResidentContext: c.ctx}
+		read := func() int64 { return c.avail }
+		pre := preflightSidecarAt(src, opts, read)
+		if pre.HeaderErr != nil {
+			t.Fatalf("the directory was not priced: %v", pre.HeaderErr)
+		}
+		want, err := fitQueryAt(built, opts, read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want.DecodePath, want.DecodeUnknown, want.ResidentCtx = "", "", 0
+		if pre.Fit != want {
+			t.Errorf("avail %d, ctx %d: before the write %+v, on the built sidecar %+v", c.avail, c.ctx, pre.Fit, want)
+		}
+		if (pre.Refusal != nil) != !want.Fits {
+			t.Errorf("avail %d, ctx %d: refusal %v before the write, Fits %v on the built sidecar", c.avail, c.ctx, pre.Refusal, want.Fits)
+		}
+		verdicts[want.Fits]++
+	}
+	if verdicts[true] == 0 || verdicts[false] == 0 {
+		t.Errorf("the cases reached %v: want both a fit and a refusal compared", verdicts)
+	}
+}
+
+// The library's default route refuses a safetensors directory the .giw guard will refuse before its sidecar is written,
+// with the guard's refusal, rather than building the sidecar or falling back to the direct load.
+func TestSidecarRoute_dirGIWGuardRefusesBeforeTheSidecarIsWritten(t *testing.T) {
+	src := llamaTinyDir(t)
+	sidecarDefaultOn(t)
+	injectHostRAMAvailable(t, 512<<20)
+	m, err := Load(src, Options{Backend: "cpu", Quant: "int8"})
+	if err == nil {
+		m.Close()
+		t.Fatal("a load with 512 MiB available succeeded")
+	}
+	if !strings.Contains(err.Error(), "currently-available memory") {
+		t.Errorf("the error is not the .giw guard's refusal: %v", err)
+	}
+	if names := dirNames(t, filepath.Dir(src)); len(names) != 1 {
+		t.Errorf("the refused load left %v beside the directory, want the directory alone", names)
+	}
+}
+
+// The working-set floor's band edges on moeTinyGGUF's file at a forced expert budget that holds the experts, with the floor
+// placed against the two rates themselves, so the verdicts do not depend on the machine: the header's rate (the check before the write) and the
+// built sidecar's (the load's). A floor just over the header's rate is refused before the sidecar is written; one just under
+// it passes the check before the write; one just under the load's rate loads. Between the two rates the check passes and
+// the load refuses after the write, the residual band, which stays within moeHeaderRateSlack.
+func TestPreflightSidecar_moeFloorBandEdges(t *testing.T) {
+	avail := func() int64 { return 8 << 30 }
+	src := moeTinyGGUF(t)
+	sidecarDefaultOn(t)
+	m, err := Load(src, Options{Backend: "cpu", Quant: "int4", AcceptSlowMoE: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	total, _, _ := paging.MappedExpertBytes(m.w, m.mmap)
+	cache := 4 * total // forced over the experts' bytes, so the machine's memory sets neither rate
+	load, ok := mappedMoEWorkingSetPrediction(m, cache)
+	m.Close()
+	opts := Options{Backend: "cpu", Quant: "int4", WeightCacheBytes: cache}
+	header := preflightSidecarAt(src, opts, avail).MoETokPerSec
+	if header <= 0 || !ok || load <= 0 {
+		t.Fatalf("VOID: header rate %v, load rate %v (ok %v): want both priced", header, load, ok)
+	}
+	if load > header || header > moeHeaderRateSlack*load {
+		t.Fatalf("the header's rate %.1f and the load's %.1f are not a band of at most %.1fx above the load's", header, load, moeHeaderRateSlack)
+	}
+
+	for _, c := range []struct {
+		name         string
+		floor        float64
+		refusedFirst bool // the check before the write refuses
+		loads        bool
+	}{
+		{"just over the header's rate", header * 1.01, true, false},
+		{"just under the header's rate", header * 0.99, false, header*0.99 <= load},
+		{"just under the load's rate", load * 0.99, false, true},
+	} {
+		o := opts
+		o.moeSlowFloor = c.floor
+		pre := preflightSidecarAt(src, o, avail)
+		if (pre.Refusal != nil) != c.refusedFirst {
+			t.Errorf("%s (floor %.1f): the check before the write refused %v, want %v", c.name, c.floor, pre.Refusal, c.refusedFirst)
+		}
+		fresh := moeTinyGGUF(t)
+		m, err := Load(fresh, o)
+		if err == nil {
+			m.Close()
+		}
+		if (err == nil) != c.loads {
+			t.Errorf("%s (floor %.1f): the load returned %v, want it to load %v", c.name, c.floor, err, c.loads)
+		}
+		if err != nil && !strings.Contains(err.Error(), "paged-MoE working set predicts") {
+			t.Errorf("%s: the load's error is not the working-set refusal: %v", c.name, err)
+		}
+		if names := dirNames(t, filepath.Dir(fresh)); c.refusedFirst && len(names) != 1 {
+			t.Errorf("%s: refused before the write, yet the directory holds %v", c.name, names)
+		}
+	}
+}

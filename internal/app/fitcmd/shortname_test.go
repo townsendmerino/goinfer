@@ -1,8 +1,6 @@
 package fitcmd
 
 import (
-	"bytes"
-	"os"
 	"strings"
 	"testing"
 
@@ -17,21 +15,12 @@ func TestRun_aShortNameNotDownloadedNamesThePull(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", "")
 	t.Setenv("LocalAppData", home)
 	name := pull.RecommendedNames()[0]
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
+	var code int
+	stderr := captureStderr(t, func() { code = Run([]string{name}) })
+	if code != 1 || !strings.Contains(stderr, "is not downloaded") || !strings.Contains(stderr, "pull "+name) {
+		t.Errorf("exit %d, stderr:\n%s", code, stderr)
 	}
-	orig := os.Stderr
-	os.Stderr = w
-	code := Run([]string{name})
-	w.Close()
-	os.Stderr = orig
-	var stderr bytes.Buffer
-	_, _ = stderr.ReadFrom(r)
-	if code != 1 || !strings.Contains(stderr.String(), "is not downloaded") || !strings.Contains(stderr.String(), "pull "+name) {
-		t.Errorf("exit %d, stderr:\n%s", code, stderr.String())
-	}
-	if strings.Contains(stderr.String(), "config.json") {
-		t.Errorf("the name was opened as a path:\n%s", stderr.String())
+	if strings.Contains(stderr, "config.json") {
+		t.Errorf("the name was opened as a path:\n%s", stderr)
 	}
 }
