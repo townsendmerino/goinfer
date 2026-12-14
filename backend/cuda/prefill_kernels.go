@@ -350,6 +350,10 @@ func (r *cudaResident) useAttnFused(hd, M int) (uint32, bool) {
 // attnFused256Shmem is attn_fused_hd256's dynamic shared memory: Ksh[32][256+KPAD] plus Vtsh[256][32+KPAD], in halves.
 const attnFused256Shmem = 2 * (32*(256+attnFusedKPAD) + 256*(32+attnFusedKPAD))
 
+// attnFused256DiffForTest, when set (tests only), runs after each attn_fused_hd256 launch with the layer, the pass's start and
+// rows, and its query and context buffers, so a test can run the exact kernel on the same inputs.
+var attnFused256DiffForTest func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error
+
 // useAttnFused256 is useAttnFused's rule at head dim 256, where the kernel is opt-in (fastAttn256). attn256Pass replaces
 // forceExactKernels: it holds the same tail and model classes except two. A recurrent model's attention may take it (its
 // GEMMs stay exact), and so may a prompt past the row-batched attention's bound (prefillPastBoundExact keeps the GEMM exact
