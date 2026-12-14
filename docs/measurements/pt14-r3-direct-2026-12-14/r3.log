@@ -1,0 +1,39 @@
+=== r3 start 2026-12-14T19:13:27Z load: 0.73 0.48 0.19 1/1333 2931871
+48.97, 844 MiB, 300 MHz
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6537 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.81 GiB free — capping to 48 (3.20 GiB)
+cuda: prefill width 1024 rows (297 MiB of scratch; 445 MiB free beyond the 173 MiB kept beside a pass); passes take up to 1024 rows
+    prefill_decomp_test.go:141: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 1024 rows); attention: attn_fused (L2, head dim 64/96/128, M>=16) else attn_batched (exact)" passRows=1024 fastFloor=512 cacheExperts=true cacheSlots=48 off="" splitkvForced=false VmHWM=36391.9MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:153: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+=== RUN   TestPrefillDecomp/app_2048@24576_trace
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:171: app 2048@24576 ops: launches=129880 (fastAttn=0 exactAttn=0 splitAttnGroups=530 folded=530) asyncUp=43696(18434.25MiB) moeHits=3825 moeMisses=10924 peakLive=368.52MiB logits=e3433bfb39dd9c27
+[round] app 2048@24576 round=1 kind=U load=1.32 availGiB=39.8 wall=9.237
+[round] app 2048@24576 round=1 kind=C load=1.32 availGiB=39.9 wall=9.249 gemv=1.357 attn=4.405 rec=0.142 glue=0.019 moe=3.298 catSum=9.222
+[round] app 2048@24576 round=1 kind=F load=1.49 availGiB=39.9 wall=10.303 gemv=1.364 attn=4.431 rec=0.143 glue=0.019 moe=4.318 catSum=10.276 route=0.354 admit=1.709 expert=1.446 fold=0.043 shared=0.729
+[round] app 2048@24576 round=2 kind=U load=1.39 availGiB=39.9 wall=9.277
+[round] app 2048@24576 round=2 kind=C load=1.21 availGiB=39.9 wall=9.298 gemv=1.365 attn=4.429 rec=0.143 glue=0.019 moe=3.315 catSum=9.271
+[round] app 2048@24576 round=3 kind=U load=1.20 availGiB=39.9 wall=9.281
+[round] app 2048@24576 round=3 kind=C load=1.19 availGiB=39.9 wall=9.301 gemv=1.366 attn=4.428 rec=0.143 glue=0.019 moe=3.317 catSum=9.274
+[round] app 2048@24576 round=3 kind=F load=1.70 availGiB=40.0 wall=10.318 gemv=1.364 attn=4.427 rec=0.143 glue=0.019 moe=4.337 catSum=10.291 route=0.355 admit=1.718 expert=1.452 fold=0.043 shared=0.730
+[round] app 2048@24576 round=4 kind=U load=1.65 availGiB=39.9 wall=9.279
+[round] app 2048@24576 round=4 kind=C load=1.80 availGiB=39.9 wall=9.296 gemv=1.364 attn=4.428 rec=0.143 glue=0.019 moe=3.314 catSum=9.269
+[round] app 2048@24576 round=5 kind=U load=1.90 availGiB=39.9 wall=9.282
+[round] app 2048@24576 round=5 kind=C load=2.64 availGiB=39.9 wall=9.297 gemv=1.365 attn=4.428 rec=0.143 glue=0.019 moe=3.314 catSum=9.269
+[round] app 2048@24576 round=5 kind=F load=2.42 availGiB=39.9 wall=10.305 gemv=1.365 attn=4.430 rec=0.143 glue=0.019 moe=4.321 catSum=10.278 route=0.355 admit=1.709 expert=1.447 fold=0.043 shared=0.729
+[round] app 2048@24576 round=6 kind=U load=2.12 availGiB=39.9 wall=9.282
+[round] app 2048@24576 round=6 kind=C load=1.36 availGiB=39.9 wall=9.295 gemv=1.365 attn=4.428 rec=0.143 glue=0.019 moe=3.312 catSum=9.268
+    prefill_decomp_test.go:171: app 2048@24576 rounds done: logits e3433bfb39dd9c27 in every pass; VmHWM=37201.2MiB VmSwap=0.0MiB
+--- PASS: TestPrefillDecomp (1535.78s)
+    --- PASS: TestPrefillDecomp/app_2048@24576_trace (88.80s)
+PASS
+ledger: 5 device(s) released in this run
+=== r3 end 2026-12-14T19:39:03Z rc=0
+62.88, 844 MiB, 1605 MHz

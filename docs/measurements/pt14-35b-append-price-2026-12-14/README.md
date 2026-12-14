@@ -2,6 +2,14 @@
 
 <!-- citations-at: d28ca43ff -->
 
+> **Note, 2026-12-14 (later the same day):** superseded for the `PT14` decision by
+> `docs/measurements/pt14-r3-direct-2026-12-14/README.md`. Two things below do not hold as read. The `r3` row was not
+> measured: it is the difference of two single-run cold cells. And the headline shares are of `catSum`, which counts the
+> MoE expert DMA twice, because the lapped profile serializes each expert copy that an unprofiled pass runs under the expert
+> launches. The new record measures `r3` directly, with a profile that counts that DMA once. On wall time, attention is the
+> largest part of `r3` (4.43 s against the MoE FFN's 3.31 s, of a 9.28 s wall). Read the same way, `r2` has the MoE FFN
+> ahead by 0.16 s (13.23 s against 13.07 s). The text below is left as it was read.
+
 **Status: read on 2026-12-14. A pricing run, not a gate: it prices the two append requests of the `PT17` long conversation
 (`r2`: 8,192 tokens appended at 16,384 keys, written `8,192@16,384`; `r3`: 2,048 tokens appended at 24,576 keys, written
 `2,048@24,576`) at `main` `d28ca43ff` (post-`v0.27.0`) to decide whether `hd = 256` fused attention is the largest remaining
