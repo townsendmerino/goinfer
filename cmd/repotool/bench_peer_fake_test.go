@@ -115,7 +115,16 @@ func bpFakeEngine(kind string, args []string) int {
 		w.(http.Flusher).Flush()
 		time.Sleep(time.Millisecond)
 	}
-	noText := os.Getenv("BP_FAKE_NO_TEXT") != ""
+	// BP_FAKE_NO_TEXT: a server that generates nothing (no text, and a reported count of 0). BP_FAKE_HIDDEN_FIRST: a
+	// server whose one token is a control token its parser drops, as Gemma 4's thinking-channel opener is: no text, and a
+	// reported count of the tokens asked for.
+	noText := os.Getenv("BP_FAKE_NO_TEXT") != "" || os.Getenv("BP_FAKE_HIDDEN_FIRST") != ""
+	reported := func(n int) int {
+		if os.Getenv("BP_FAKE_NO_TEXT") != "" {
+			return 0
+		}
+		return n
+	}
 	openAIField, ollamaField := "content", "content"
 	if os.Getenv("BP_FAKE_REASONING") != "" {
 		openAIField, ollamaField = "reasoning_content", "thinking"
@@ -132,7 +141,7 @@ func bpFakeEngine(kind string, args []string) int {
 			}
 		}
 		if so, _ := body["stream_options"].(map[string]any); so["include_usage"] == true {
-			emit(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d}}\n\n", promptTokens(body), int(n))
+			emit(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d}}\n\n", promptTokens(body), reported(int(n)))
 		}
 		emit(w, "data: [DONE]\n\n")
 	})
@@ -145,7 +154,7 @@ func bpFakeEngine(kind string, args []string) int {
 				emit(w, "{\"message\":{\"%s\":\"tok \"},\"done\":false}\n", ollamaField)
 			}
 		}
-		emit(w, "{\"done\":true,\"eval_count\":%d,\"prompt_eval_count\":%d,\"eval_duration\":1000}\n", int(n), promptTokens(body))
+		emit(w, "{\"done\":true,\"eval_count\":%d,\"prompt_eval_count\":%d,\"eval_duration\":1000}\n", reported(int(n)), promptTokens(body))
 	})
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -385,7 +394,7 @@ func TestBenchPeerPrefill_tokenGate(t *testing.T) {
 	cfg.Llamacpp = bpFakeBin(t, t.TempDir(), "llama-server", "llamacpp", "", "BP_FAKE_NO_TEXT=1")
 	res = bppRunArm(cfg, &bpActiveProc{}, bppArm{Engine: "llamacpp"}, o, "m", 512, bpFakeEntry)
 	if gate, _ := res.Counts["token_gate"].(map[string]any); len(res.Rates) != 0 || gate["verdict"] != "void" {
-		t.Errorf("a server streaming no text: %d timings, gate %v; want none and a void gate", len(res.Rates), gate)
+		t.Errorf("a server generating nothing: %d timings, gate %v; want none and a void gate", len(res.Rates), gate)
 	}
 	rec, _ := bppArmRecord(cfg, bppArm{Engine: "llamacpp"}, o, []string{"goinfer", "llamacpp"}, "m", bpFakeEntry, bpStartCleanResult{Cell: res}, nil, time.Second)
 	if rec["error"] != "no timings" || rec["quant_class"] != "4-bit" || rec["checkpoint"] != cfg.Models["m"][0] || rec["checkpoint_bytes"] == nil {
@@ -406,6 +415,25 @@ func TestBenchPeerPrefill_reasoningIsAFirstToken(t *testing.T) {
 		res := bppRunArm(cfg, &bpActiveProc{}, bppArm{Engine: engine}, o, "m", 512, bpFakeEntry)
 		if gate, _ := res.Counts["token_gate"].(map[string]any); res.Err != "" || len(res.Rates) != o.N || gate["verdict"] != "ok" {
 			t.Errorf("%s streaming reasoning text: err %q, %d timings, gate %v; want %d timings and an ok gate", engine, res.Err, len(res.Rates), gate, o.N)
+		}
+	}
+}
+
+// TestBenchPeerPrefill_aCountedTokenIsAFirstToken: a server whose first token streams no text but whose final chunk
+// counts it as generated (Gemma 4 through Ollama's gemma4 parser and llama.cpp's reasoning parser) is timed at that
+// chunk, and the record says how many requests were timed that way.
+func TestBenchPeerPrefill_aCountedTokenIsAFirstToken(t *testing.T) {
+	o := bppOpts{Backend: "cpu", N: 2, NGen: 1}
+	cfg := bpFakeConfig(t, "")
+	dir := t.TempDir()
+	cfg.Llamacpp = bpFakeBin(t, dir, "llama-server", "llamacpp", "", "BP_FAKE_HIDDEN_FIRST=1")
+	cfg.Ollama = bpFakeBin(t, dir, "ollama", "ollama", "", "BP_FAKE_HIDDEN_FIRST=1")
+	for _, engine := range []string{"llamacpp", "ollama"} {
+		res := bppRunArm(cfg, &bpActiveProc{}, bppArm{Engine: engine}, o, "m", 512, bpFakeEntry)
+		gate, _ := res.Counts["token_gate"].(map[string]any)
+		if res.Err != "" || len(res.Rates) != o.N || gate["verdict"] != "ok" || res.Counts["first_token_by_count"] != o.N {
+			t.Errorf("%s counting a token it streamed no text for: err %q, %d timings, gate %v, by count %v; want %d timings, an ok gate and %d by count",
+				engine, res.Err, len(res.Rates), gate, res.Counts["first_token_by_count"], o.N, o.N)
 		}
 	}
 }

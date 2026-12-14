@@ -25,32 +25,44 @@ func bppUniq(i int) string {
 	return fmt.Sprintf("Session %04d. ", i)
 }
 
-func bppParseOpenAI(line string) (string, *int) {
+// bppChunk is what the first-token mode reads from one streamed line: its text, the prompt-token count, and the count of
+// generated tokens when the engine reports one.
+type bppChunk struct {
+	Text      string
+	PromptTok *int
+	Generated int
+}
+
+func bppParseOpenAI(line string) bppChunk {
 	if !strings.HasPrefix(line, "data: ") {
-		return "", nil
+		return bppChunk{}
 	}
 	body := line[6:]
 	if body == "[DONE]" {
-		return "", nil
+		return bppChunk{}
 	}
 	var d map[string]any
 	if err := json.Unmarshal([]byte(body), &d); err != nil {
-		return "", nil
+		return bppChunk{}
 	}
-	var ptok *int
+	var c bppChunk
 	if u, ok := d["usage"].(map[string]any); ok {
 		if f, ok := vrNum(u["prompt_tokens"]); ok && f > 0 {
 			n := int(f)
-			ptok = &n
+			c.PromptTok = &n
+		}
+		if f, ok := vrNum(u["completion_tokens"]); ok && f > 0 {
+			c.Generated = int(f)
 		}
 	}
 	ch, _ := d["choices"].([]any)
 	if len(ch) == 0 {
-		return "", ptok
+		return c
 	}
 	c0, _ := ch[0].(map[string]any)
 	dl, _ := c0["delta"].(map[string]any)
-	return bppFirstText(dl, "content", "reasoning_content", "reasoning"), ptok
+	c.Text = bppFirstText(dl, "content", "reasoning_content", "reasoning")
+	return c
 }
 
 // bppFirstText is the first non-empty string among a streamed message's text fields. A model that reasons before it
@@ -64,39 +76,57 @@ func bppFirstText(msg map[string]any, fields ...string) string {
 	return ""
 }
 
-func bppParseOllama(line string) (string, *int) {
+func bppParseOllama(line string) bppChunk {
 	var d map[string]any
 	if err := json.Unmarshal([]byte(line), &d); err != nil {
-		return "", nil
+		return bppChunk{}
 	}
-	var ptok *int
+	var c bppChunk
 	if f, ok := vrNum(d["prompt_eval_count"]); ok && f > 0 {
 		n := int(f)
-		ptok = &n
+		c.PromptTok = &n
+	}
+	if done, _ := d["done"].(bool); done {
+		if f, ok := vrNum(d["eval_count"]); ok && f > 0 {
+			c.Generated = int(f)
+		}
 	}
 	msg, _ := d["message"].(map[string]any)
-	return bppFirstText(msg, "content", "thinking"), ptok
+	c.Text = bppFirstText(msg, "content", "thinking")
+	return c
 }
 
-func bppTTFT(url string, payload map[string]any, parse func(string) (string, *int)) (float64, bool, *int, error) {
+// bppReply is one timed request: seconds to its first token, whether it had one, the prompt-token count the engine
+// reported, and whether the first token was read from the engine's count of generated tokens rather than from text.
+type bppReply struct {
+	Secs      float64
+	HasFirst  bool
+	PromptTok *int
+	ByCount   bool
+}
+
+// bppTTFT times one streamed request to its first token: the first chunk with text or, when no chunk carries text, the
+// first chunk that counts a generated token. A one-token request whose token the engine's parser hides (a reasoning
+// model's channel opener) streams no text, but the engine has prefilled and sampled it when it reports the count.
+func bppTTFT(url string, payload map[string]any, parse func(string) bppChunk) (bppReply, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return 0, false, nil, err
+		return bppReply{}, err
 	}
 	client := &http.Client{Timeout: 900 * time.Second}
 	tSend := time.Now()
 	resp, err := client.Post(url, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return 0, false, nil, err
+		return bppReply{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return 0, false, nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		return bppReply{}, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
-	var first float64
-	hasFirst := false
-	var ptok *int
+	var r bppReply
+	var counted float64
+	hasCounted := false
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for sc.Scan() {
@@ -104,16 +134,21 @@ func bppTTFT(url string, payload map[string]any, parse func(string) (string, *in
 		if line == "" {
 			continue
 		}
-		txt, p := parse(line)
-		if p != nil {
-			ptok = p
+		c := parse(line)
+		if c.PromptTok != nil {
+			r.PromptTok = c.PromptTok
 		}
-		if txt != "" && !hasFirst {
-			first = time.Since(tSend).Seconds()
-			hasFirst = true
+		if c.Text != "" && !r.HasFirst {
+			r.Secs, r.HasFirst = time.Since(tSend).Seconds(), true
+		}
+		if c.Generated > 0 && !hasCounted {
+			counted, hasCounted = time.Since(tSend).Seconds(), true
 		}
 	}
-	return first, hasFirst, ptok, sc.Err()
+	if !r.HasFirst && hasCounted {
+		r.Secs, r.HasFirst, r.ByCount = counted, true, true
+	}
+	return r, sc.Err()
 }
 
 func bppMedian(xs []float64) float64 {
@@ -217,19 +252,19 @@ func bppTokenGate(promptTokens []*int, firsts, n, calibrated int) map[string]any
 
 // bppCacheCheck times a repeated prompt against fresh ones and returns repeat over fresh, or nil when a request failed.
 // Under the bar, the engine caches a repeated prompt and the unique prefix of each timed request is what defeats it.
-func bppCacheCheck(send func(i int) (float64, bool, *int, error)) *float64 {
+func bppCacheCheck(send func(i int) (bppReply, error)) *float64 {
 	med := func(idx func(i int) int) (float64, bool) {
 		var ts []float64
 		for i := range 2 {
-			if t, ok, _, err := send(idx(i)); err == nil && ok && t > 0 {
-				ts = append(ts, t)
+			if r, err := send(idx(i)); err == nil && r.HasFirst && r.Secs > 0 {
+				ts = append(ts, r.Secs)
 			}
 		}
 		return bppMedian(ts), len(ts) > 0
 	}
-	_, _, _, _ = send(8000)
+	_, _ = send(8000)
 	fresh, okFresh := med(func(i int) int { return 8100 + i })
-	_, _, _, _ = send(8200)
+	_, _ = send(8200)
 	rep, okRep := med(func(int) int { return 8200 })
 	if !okFresh || !okRep {
 		return nil
@@ -300,11 +335,11 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 	if arm.Engine == "ollama" || arm.Engine == "ollama_old" {
 		parse = bppParseOllama
 	}
-	send := func(i int) (float64, bool, *int, error) {
+	send := func(i int) (bppReply, error) {
 		prompt = bppUniq(i) + base
 		return bppTTFT(srv.url, srv.mkPayload(), parse)
 	}
-	if _, _, _, err := send(9000); err != nil {
+	if _, err := send(9000); err != nil {
 		return fail(fmt.Sprintf("warmup failed: %v", err))
 	}
 	if o.VerifyNoCache {
@@ -314,17 +349,21 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 	var ttfts []float64
 	var ptoks []*int
 	var lastErr error
+	byCount := 0
 	mem.Measure()
 	for i := range o.N {
-		t, ok, p, err := send(i)
+		r, err := send(i)
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		ptoks = append(ptoks, p)
-		if ok && t > 0 {
-			ttfts = append(ttfts, t)
+		ptoks = append(ptoks, r.PromptTok)
+		if r.HasFirst && r.Secs > 0 {
+			ttfts = append(ttfts, r.Secs)
 			mem.Mark()
+			if r.ByCount {
+				byCount++
+			}
 		}
 	}
 	memRec := mem.Finish()
@@ -339,6 +378,7 @@ func bppRunArm(cfg *bpConfig, active *bpActiveProc, arm bppArm, o bppOpts, model
 		}
 	}
 	counts["prompt_tokens_all"] = ptokOut
+	counts["first_token_by_count"] = byCount
 	counts["token_gate"] = bppTokenGate(ptoks, len(ttfts), o.N, pe.Tokens)
 	counts["mem"] = memRec
 	counts["system_info"] = bpSystemInfoOrNil(arm.Engine, srv)
