@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"strconv"
@@ -933,4 +934,136 @@ func pt14LaunchExact(r *cudaResident, l, startPos, M int, qB, out Buffer) error 
 		Arg(out), r.sinkArg(l)}
 	return r.launch(r.bAttn, LaunchConfig{GridX: uint32(r.nH), GridY: uint32(M), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1,
 		SharedMemBytes: uint32((startPos + M + 128) * 4)}, r.kvScaled(l, r.withCap(args...)...)...)
+}
+
+// TestPT14_sensitivity reads how far the 35B's last-row logits move under a known perturbation of attention alone
+// (PT14_REAL=1), beside the two fused kernels, at 2,048 tokens where the served exact path is attn_batched bit for bit. Each
+// perturbed arm overwrites every hd 256 fused launch's output: with attn_batched's output times (1 + eps*g), g a fixed-seed
+// standard normal per element; with attn_fused_hd256_x's output; or keeps attn_fused_hd256's. All are compared with the
+// served exact arm. A per-layer line reports attn_fused_hd256_x against attn_batched on the same inputs.
+func TestPT14_sensitivity(t *testing.T) {
+	testgate.RequireHeavy(t)
+	if os.Getenv("PT14_REAL") == "" {
+		t.Skip("set PT14_REAL=1")
+	}
+	path, gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw"), modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
+	requireDeviceAndFile(t, path)
+	requireDeviceAndFile(t, gguf)
+	mc, err := loadLikeServe(t, path, "-moe-cache-experts", "-ctx", "32768")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	defer mc.Close()
+	rf := mustResident(t, mc)
+	var pipeX Pipeline
+	if e := rf.do(func() error {
+		bmod, err := rf.compileKV(rf.kvPTX8(attnFusedBMPTX, attnFusedBMKV16PTX, attnFusedBMKV8PTX))
+		if err != nil {
+			return err
+		}
+		pipeX, err = rf.dev.NewComputePipeline(bmod, "attn_fused_hd256_x")
+		return err
+	}); e != nil {
+		t.Fatalf("attn_fused_hd256_x: %v", e)
+	}
+	_, _, _, _, _, _, vocab := mc.Dims()
+	tokens := kv0TextTokens(t, gguf)(vocab)
+	const n = 2048
+	for _, seed := range []int{4242, 9001} {
+		ids := tokens(n, seed)
+		embs := make([][]float32, len(ids))
+		for i, id := range ids {
+			embs[i] = slices.Clone(mc.EmbedResidentForTest(id))
+		}
+		run := func(fused bool, hook func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error) []float32 {
+			attnFused256DiffForTest = hook
+			rf.fastAttn256 = fused
+			defer func() { attnFused256DiffForTest, rf.fastAttn256 = nil, false }()
+			rf.Reset()
+			fa0 := rf.fastAttnLaunches
+			out, e := rf.PrefillLast(context.Background(), embs, 0)
+			if e != nil {
+				t.Fatalf("prefill: %v", e)
+			}
+			if fused && rf.fastAttnLaunches == fa0 {
+				t.Fatal("no fused launch: the arm perturbed nothing")
+			}
+			return slices.Clone(out)
+		}
+		served := run(false, nil)
+		rep := func(name string, got []float32) {
+			ld, worst := kv0LogitsDiff(served, got)
+			fmt.Fprintf(os.Stderr, "[sens] seed %d n %d %-32s cosine %.6f argmax equal %v; %d logits differ, worst |d| %.4f\n",
+				seed, n, name, kv0Cosine(got, served), kv0Argmax(got) == kv0Argmax(served), ld, worst)
+		}
+		rep("served repeat", run(false, nil))
+		rep("exact swap (eps 0)", run(true, func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error {
+			return pt14LaunchExact(r, l, startPos, M, q, ctx)
+		}))
+		for _, eps := range []float64{1e-7, 1e-6, 1e-5} {
+			rng := rand.New(rand.NewPCG(uint64(seed), 7))
+			rep(fmt.Sprintf("exact x (1 + %.0e g)", eps), run(true, func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error {
+				if e := pt14LaunchExact(r, l, startPos, M, q, ctx); e != nil {
+					return e
+				}
+				if e := r.stream.Sync(); e != nil {
+					return e
+				}
+				v := make([]float32, M*r.nH*r.layers[l].hd)
+				if e := gpu.Download(ctx, v); e != nil {
+					return e
+				}
+				for i := range v {
+					v[i] *= float32(1 + eps*rng.NormFloat64())
+				}
+				return gpu.Upload(ctx, v)
+			}))
+		}
+		rep("attn_fused_hd256", run(true, nil))
+		var worstX float64 = 1
+		rep("attn_fused_hd256_x", run(true, func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error {
+			Ly := &r.layers[l]
+			args := []gpu.KernelArg{Arg(q), Arg(r.kvK(l)), Arg(r.kvV(l)), Arg(r.kvT(l)), gpu.ArgValue(int32(r.nH)), gpu.ArgValue(int32(Ly.nKV)),
+				gpu.ArgValue(int32(Ly.hd)), gpu.ArgValue(int32(startPos)), gpu.ArgValue(r.attnScale), gpu.ArgValue(Ly.window), gpu.ArgValue(int32(M)),
+				Arg(ctx), r.sinkArg(l)}
+			if e := r.launch(pipeX, LaunchConfig{GridX: uint32(r.nH), GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1, BlockX: 256,
+				BlockY: 1, BlockZ: 1, SharedMemBytes: attnFused256Shmem}, r.kvScaled(l, args...)...); e != nil {
+				return e
+			}
+			qDim := r.nH * Ly.hd
+			exB := r.tf(M * qDim)
+			defer r.dev.ReleaseBuf(exB)
+			if e := pt14LaunchExact(r, l, startPos, M, q, exB); e != nil {
+				return e
+			}
+			if e := r.stream.Sync(); e != nil {
+				return e
+			}
+			ex, fu := make([]float32, M*qDim), make([]float32, M*qDim)
+			if e := gpu.Download(exB, ex); e != nil {
+				return e
+			}
+			if e := gpu.Download(ctx, fu); e != nil {
+				return e
+			}
+			w := 1.0
+			for m := range M {
+				for h := range r.nH {
+					off := m*qDim + h*Ly.hd
+					var dot, na, nb float64
+					for d := range Ly.hd {
+						a, b := float64(ex[off+d]), float64(fu[off+d])
+						dot, na, nb = dot+a*b, na+a*a, nb+b*b
+					}
+					if na > 0 && nb > 0 {
+						w = math.Min(w, dot/math.Sqrt(na*nb))
+					}
+				}
+			}
+			worstX = math.Min(worstX, w)
+			fmt.Fprintf(os.Stderr, "[sens-x] layer %2d pass@%5d: worst per-(row, head) cosine against attn_batched %.8f\n", l, startPos, w)
+			return nil
+		}))
+		fmt.Fprintf(os.Stderr, "[sens] seed %d: attn_fused_hd256_x worst per-layer cosine %.8f\n", seed, worstX)
+	}
 }
