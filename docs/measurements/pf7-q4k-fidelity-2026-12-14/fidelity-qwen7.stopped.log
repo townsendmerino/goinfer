@@ -1,0 +1,8 @@
+=== fidelity qwen7 start 2026-12-14 12:18:19 PST
+loadavg: 1.11 1.27 1.35
+MemAvailable:   60632304 kB
+620.70.06, 844 MiB, 65.94, 1905 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+Terminated                 GOINFER_HEAVY_TESTS=1 GOINFER_Q4K_FIDELITY_GGUF=$path GOINFER_Q4K_FIDELITY_DEPTHS=512,1024,max "$BIN" -test.run 'TestQ4KFastPrefill_modelFidelity$' -test.v -test.count=1 -test.timeout 60m
+=== fidelity qwen7 exit 143 end 2026-12-14 12:18:19 PST

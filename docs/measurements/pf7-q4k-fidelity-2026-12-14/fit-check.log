@@ -1,0 +1,39 @@
+=== fit phi3 start 2026-12-14 12:09:57 PST
+loadavg: 3.67 1.82 1.50
+MemAvailable:   60478316 kB
+620.70.06, 844 MiB, 54.47, 300 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (290 MiB of scratch; 1239 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:212: PLAN /home/francis/models/phi3-mini-4k-gguf/Phi-3-mini-4k-instruct-q4.gguf: resident context 4096 positions; 
+--- PASS: TestQ4KFastPrefill_modelFidelity (8.26s)
+PASS
+ledger: 2 device(s) released in this run
+=== fit phi3 exit 0
+=== fit qwen15 start 2026-12-14 12:10:06 PST
+loadavg: 3.41 1.82 1.51
+MemAvailable:   60530868 kB
+620.70.06, 844 MiB, 56.06, 1950 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (218 MiB of scratch; 4725 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:212: PLAN /home/francis/models/qwen15/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf: resident context 16384 positions; 
+--- PASS: TestQ4KFastPrefill_modelFidelity (2.68s)
+PASS
+ledger: 3 device(s) released in this run
+=== fit qwen15 exit 0
+=== fit qwen7 start 2026-12-14 12:10:09 PST
+loadavg: 3.22 1.81 1.51
+MemAvailable:   60349836 kB
+620.70.06, 844 MiB, 56.75, 1950 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestQ4KFastPrefill_modelFidelity
+cuda: prefill width 2048 rows (16 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (465 MiB of scratch; 593 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+    q4k_phi3_resident_test.go:212: PLAN /home/francis/models/qwen2.5-7b-instruct-q4_k_m.gguf: resident context 16384 positions; 
+--- PASS: TestQ4KFastPrefill_modelFidelity (6.83s)
+PASS
+ledger: 3 device(s) released in this run
+=== fit qwen7 exit 0
