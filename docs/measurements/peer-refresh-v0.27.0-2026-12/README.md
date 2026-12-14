@@ -353,12 +353,49 @@ Engines goinfer, Ollama, llama.cpp, mlx-lm. A fit refusal exits 75 before any ce
 arms a cell, 3 runs) and the CUDA machine's first-token step: about 120 minutes, under the 3-hour budget. Queued
 not before 22:00 PST; expected to finish about 00:00 PST if it starts at 22:00.
 
-### Fifth amendment, 2026-12-14 13:00 PST: the Mac's 26B and gpt-oss 20B cells are dropped
+### Amendment, 2026-12-14: the remaining cells (Apple M1 Pro, then x86 CPU) run `bench-peer-suite` at its defaults
+
+Decided by the maintainer on 2026-12-14, before any remaining cell: the Apple M1 Pro cells, then the Ryzen 9 5900XT CPU
+cells, run `go run ./cmd/repotool bench-peer-suite` (merged as `1faf53372`;
+`cmd/repotool/bench_peer_suite.go:runBenchPeerSuite`) and are graded with `bench-peer-grade`, at the suite's defaults. The
+reason: one server lifecycle a model and engine replaces a server start and model load for every cell, which shortens the
+remaining machines' runs and needs no hand-built run plan. The bands, the 5% spread cap, the token and decode-path gates, 3
+runs a decode cell, 6 requests a first-token cell and the quant-class refusal are unchanged. For the Apple M1 Pro this
+replaces the harness and run plan of the amendment above (its items 1 and 4, `run-mac.sh` with `bench-peer` and
+`bench-peer-prefill`); that amendment's pins, fit checks and its hold on the `moe` part stand.
+
+Each registered setting this replaces, and what replaces it:
+- **8 completions of 64 tokens a run** ("Inherited unchanged") → **4 completions** a run (`-ncomp 4`), still 64 tokens.
+- **Three voids in a row stop the step** (the cell validity rule, inherited, and `BENCH_SWAP_VOID_STOP=3` in the CUDA
+  amendments) → **continue on void** (`-continue-on-void`, default on): a voided session is recorded VOID with its reason
+  and the run goes on to the next model and engine.
+- **The load-average idle gate** (`BENCH_MAX_LOADAVG=1.0` and the settle under a 1-minute load of 0.8, the CUDA
+  amendment's item 4) → **the instant idle gate** (`-idle-gate instant`): a cell starts when at most 10% of all CPUs are
+  busy over a 3-second window and no other timed workload is using CPU, waiting up to 10 minutes. On macOS the harness
+  already defaulted to this gate.
+- **Voids on system-wide swap growth** (the inherited rule, kept by the maintainer on 2026-12-11; "the zero swap bar") →
+  **per-process swap on Linux** (`-swap-scope process`): a session voids when the server's own `VmSwap` rose above 0, and
+  system swap is recorded as context. On macOS the suite's default stays system-wide swap.
+- **Ollama `num_gpu` 99 on a GPU first-token cell** (the third amendment) → **0** (`-ollama-num-gpu 0`): no `num_gpu` is
+  sent on any GPU cell, so Ollama places the model itself. A CPU cell still sends `num_gpu` 0, as before.
+- **A server start for every cell** (the harness behind "servers restarted between engines" started one for each phase and
+  depth) → **one server lifecycle per (model, engine)**: a cold-start warm-up, the prompt-cache checks, the first-token
+  depths, then the decode depths, in that order (and on the first model, a sampled decode phase that is not a registered
+  cell), one engine after another. Engines are still restarted between each other, but they now alternate per model, not
+  per cell.
+
+**The CUDA rows and the new rows are not like-for-like.** The RTX 2070 SUPER rows under *Results* were read with the harness
+and settings the CUDA amendments name; the remaining rows are read with the suite's. A comparison across machines in this
+campaign is therefore across two protocols as well as two machines, and is not published as like-for-like. Re-running the
+CUDA cells under the suite would remove that difference; it is not planned (the maintainer's call).
+
+### Amendment, 2026-12-14 13:00 PST: the Mac's 26B and gpt-oss 20B cells are dropped
 
 Maintainer decision, 2026-12-14: the 26B and gpt-oss 20B cells on the Apple M1 Pro are not run, and the void rule's start
 check is not changed for them. That check cannot pass for the 26B on a 16 GB machine (the Mac amendment's item 5), and
 gpt-oss 20B on this Mac would have had no goinfer arm to grade against. Both rows are published for this machine as not
-run, with this reason. The Mac's section is the `dense` part alone; nothing else in the registration changes.
+run, with this reason. The Mac's section is the three small models alone, run as the amendment above says; nothing else
+changes.
 
 ## Results
 
