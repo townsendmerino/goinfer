@@ -1,0 +1,39 @@
+=== start 2026-12-14 13:27:52 PST at c5fd5deb6bd82696bf932c394d0b5cfb53e2c40e
+loadavg: 1.13 1.28 1.36
+620.70.06, 844 MiB, 59.75
+=== RUN   TestGemmG32MMA_vsExact
+=== RUN   TestGemmG32MMA_vsExact/q4k/N64_K256_M16_bfalse_a0
+    gemm_g32_mma_test.go:185: q4k N=64 K=256 M=16: maxAbs=2.441e-04 maxMag=1.631e+03 rel=1.497e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q4k/N130_K512_M65_btrue_a0
+    gemm_g32_mma_test.go:185: q4k N=130 K=512 M=65: maxAbs=4.883e-04 maxMag=2.691e+03 rel=1.815e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q4k/N192_K1024_M129_btrue_a1
+    gemm_g32_mma_test.go:185: q4k N=192 K=1024 M=129: maxAbs=9.766e-04 maxMag=3.704e+03 rel=2.636e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q5k/N64_K256_M16_bfalse_a0
+    gemm_g32_mma_test.go:185: q5k N=64 K=256 M=16: maxAbs=3.662e-04 maxMag=3.583e+03 rel=1.022e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q5k/N130_K512_M65_btrue_a0
+    gemm_g32_mma_test.go:185: q5k N=130 K=512 M=65: maxAbs=9.766e-04 maxMag=6.023e+03 rel=1.621e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q5k/N192_K1024_M129_btrue_a1
+    gemm_g32_mma_test.go:185: q5k N=192 K=1024 M=129: maxAbs=1.953e-03 maxMag=7.862e+03 rel=2.484e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q6k/N64_K256_M16_bfalse_a0
+    gemm_g32_mma_test.go:185: q6k N=64 K=256 M=16: maxAbs=1.465e-03 maxMag=7.297e+03 rel=2.008e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q6k/N130_K512_M65_btrue_a0
+    gemm_g32_mma_test.go:185: q6k N=130 K=512 M=65: maxAbs=1.953e-03 maxMag=1.324e+04 rel=1.475e-07 cos=1.00000000
+=== RUN   TestGemmG32MMA_vsExact/q6k/N192_K1024_M129_btrue_a1
+    gemm_g32_mma_test.go:185: q6k N=192 K=1024 M=129: maxAbs=4.883e-03 maxMag=1.437e+04 rel=3.399e-07 cos=1.00000000
+--- PASS: TestGemmG32MMA_vsExact (0.38s)
+    --- PASS: TestGemmG32MMA_vsExact/q4k/N64_K256_M16_bfalse_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q4k/N130_K512_M65_btrue_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q4k/N192_K1024_M129_btrue_a1 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q5k/N64_K256_M16_bfalse_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q5k/N130_K512_M65_btrue_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q5k/N192_K1024_M129_btrue_a1 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q6k/N64_K256_M16_bfalse_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q6k/N130_K512_M65_btrue_a0 (0.00s)
+    --- PASS: TestGemmG32MMA_vsExact/q6k/N192_K1024_M129_btrue_a1 (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/cuda/kernels	0.425s
+=== RUN   TestGemmG32MMA_matchesCuDefines
+--- PASS: TestGemmG32MMA_matchesCuDefines (0.00s)
+PASS
+ok  	github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom	0.002s
+=== exit kernels=0 launchgeom=0 end 2026-12-14 13:27:54 PST

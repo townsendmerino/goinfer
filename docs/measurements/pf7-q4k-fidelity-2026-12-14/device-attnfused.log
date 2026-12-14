@@ -1,0 +1,692 @@
+=== device attnfused-heavy start 2026-12-14 12:38:16 PST
+loadavg: 1.05 1.19 1.75
+MemAvailable:   60691564 kB
+620.70.06, 844 MiB, 70.50, 1905 MHz
+2110, /usr/bin/kwin_wayland, 157 MiB
+=== RUN   TestAttnFused_vsExact
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6669 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6671 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6537 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: prefill width 2048 rows (210 MiB of scratch; 4735 MiB free beyond the 173 MiB kept beside a pass); passes take up to 2048 rows
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp0/mha
+    attn_fused_test.go:231: hd64/M1/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=3) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.45e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp0/gqa
+    attn_fused_test.go:231: hd64/M1/sp0/gqa: worst delta/|V|=3.470e-04 (m=0 h=4) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.64e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp0/window
+    attn_fused_test.go:231: hd64/M1/sp0/window: worst delta/|V|=3.470e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.64e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp0/sinks
+    attn_fused_test.go:231: hd64/M1/sp0/sinks: worst delta/|V|=2.913e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.68e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M1/sp0/window+sinks+gqa: worst delta/|V|=2.922e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.51e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp5/mha
+    attn_fused_test.go:231: hd64/M1/sp5/mha: worst delta/|V|=2.318e-04 (m=0 h=1) worst cosine=0.99999893 (m=0 h=3) worst |ctx|/|V|=7.20e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp5/gqa
+    attn_fused_test.go:231: hd64/M1/sp5/gqa: worst delta/|V|=2.812e-04 (m=0 h=2) worst cosine=0.99999916 (m=0 h=7) worst |ctx|/|V|=8.68e-02 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp5/window
+    attn_fused_test.go:231: hd64/M1/sp5/window: worst delta/|V|=2.542e-04 (m=0 h=1) worst cosine=0.99999826 (m=0 h=3) worst |ctx|/|V|=5.68e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp5/sinks
+    attn_fused_test.go:231: hd64/M1/sp5/sinks: worst delta/|V|=2.411e-04 (m=0 h=2) worst cosine=0.99999863 (m=0 h=3) worst |ctx|/|V|=4.30e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M1/sp5/window+sinks+gqa: worst delta/|V|=2.746e-04 (m=0 h=2) worst cosine=0.99999923 (m=0 h=7) worst |ctx|/|V|=5.01e-02 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp1024/mha
+    attn_fused_test.go:231: hd64/M1/sp1024/mha: worst delta/|V|=2.079e-05 (m=0 h=2) worst cosine=1.00000000 () worst |ctx|/|V|=1.97e-04 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp1024/gqa
+    attn_fused_test.go:231: hd64/M1/sp1024/gqa: worst delta/|V|=2.017e-05 (m=0 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=1.64e-04 cos-eligible=0/8
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp1024/window
+    attn_fused_test.go:231: hd64/M1/sp1024/window: worst delta/|V|=5.630e-05 (m=0 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=8.08e-03 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp1024/sinks
+    attn_fused_test.go:231: hd64/M1/sp1024/sinks: worst delta/|V|=2.964e-05 (m=0 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.36e-04 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd64/M1/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M1/sp1024/window+sinks+gqa: worst delta/|V|=7.578e-05 (m=0 h=7) worst cosine=1.00000000 () worst |ctx|/|V|=7.78e-03 cos-eligible=0/8
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp0/mha
+    attn_fused_test.go:231: hd64/M7/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=3) worst cosine=0.99999206 (m=6 h=2) worst |ctx|/|V|=2.25e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp0/gqa
+    attn_fused_test.go:231: hd64/M7/sp0/gqa: worst delta/|V|=4.762e-04 (m=1 h=5) worst cosine=0.99999750 (m=4 h=4) worst |ctx|/|V|=5.04e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp0/window
+    attn_fused_test.go:231: hd64/M7/sp0/window: worst delta/|V|=3.677e-04 (m=1 h=2) worst cosine=0.99999553 (m=5 h=1) worst |ctx|/|V|=4.36e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp0/sinks
+    attn_fused_test.go:231: hd64/M7/sp0/sinks: worst delta/|V|=3.397e-04 (m=1 h=2) worst cosine=0.99999553 (m=5 h=1) worst |ctx|/|V|=2.68e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M7/sp0/window+sinks+gqa: worst delta/|V|=4.286e-04 (m=1 h=2) worst cosine=0.99999059 (m=4 h=4) worst |ctx|/|V|=2.29e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp5/mha
+    attn_fused_test.go:231: hd64/M7/sp5/mha: worst delta/|V|=2.542e-04 (m=1 h=2) worst cosine=0.99998801 (m=4 h=3) worst |ctx|/|V|=1.62e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp5/gqa
+    attn_fused_test.go:231: hd64/M7/sp5/gqa: worst delta/|V|=2.812e-04 (m=0 h=2) worst cosine=0.99999123 (m=5 h=6) worst |ctx|/|V|=9.53e-03 cos-eligible=55/56
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp5/window
+    attn_fused_test.go:231: hd64/M7/sp5/window: worst delta/|V|=2.542e-04 (m=0 h=1) worst cosine=0.99998462 (m=5 h=0) worst |ctx|/|V|=1.30e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp5/sinks
+    attn_fused_test.go:231: hd64/M7/sp5/sinks: worst delta/|V|=2.411e-04 (m=0 h=2) worst cosine=0.99999517 (m=1 h=3) worst |ctx|/|V|=7.88e-03 cos-eligible=27/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M7/sp5/window+sinks+gqa: worst delta/|V|=2.746e-04 (m=0 h=2) worst cosine=0.99999123 (m=5 h=6) worst |ctx|/|V|=9.41e-03 cos-eligible=55/56
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp1024/mha
+    attn_fused_test.go:231: hd64/M7/sp1024/mha: worst delta/|V|=2.485e-05 (m=2 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=1.76e-04 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp1024/gqa
+    attn_fused_test.go:231: hd64/M7/sp1024/gqa: worst delta/|V|=2.322e-05 (m=1 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=1.64e-04 cos-eligible=0/56
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp1024/window
+    attn_fused_test.go:231: hd64/M7/sp1024/window: worst delta/|V|=7.018e-05 (m=4 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=7.60e-03 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp1024/sinks
+    attn_fused_test.go:231: hd64/M7/sp1024/sinks: worst delta/|V|=2.964e-05 (m=0 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=6.30e-05 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd64/M7/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M7/sp1024/window+sinks+gqa: worst delta/|V|=8.892e-05 (m=6 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=7.18e-03 cos-eligible=0/56
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp0/mha
+    attn_fused_test.go:231: hd64/M64/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=3) worst cosine=0.99998804 (m=12 h=3) worst |ctx|/|V|=2.11e-04 cos-eligible=214/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp0/gqa
+    attn_fused_test.go:231: hd64/M64/sp0/gqa: worst delta/|V|=4.762e-04 (m=1 h=5) worst cosine=0.99998002 (m=10 h=1) worst |ctx|/|V|=6.21e-04 cos-eligible=449/512
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp0/window
+    attn_fused_test.go:231: hd64/M64/sp0/window: worst delta/|V|=3.677e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=9.23e-05 cos-eligible=226/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp0/sinks
+    attn_fused_test.go:231: hd64/M64/sp0/sinks: worst delta/|V|=3.397e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=9.21e-05 cos-eligible=225/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M64/sp0/window+sinks+gqa: worst delta/|V|=4.285e-04 (m=1 h=2) worst cosine=0.99995483 (m=16 h=7) worst |ctx|/|V|=5.99e-04 cos-eligible=446/512
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp5/mha
+    attn_fused_test.go:231: hd64/M64/sp5/mha: worst delta/|V|=2.542e-04 (m=1 h=2) worst cosine=0.99998747 (m=14 h=3) worst |ctx|/|V|=2.94e-04 cos-eligible=209/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp5/gqa
+    attn_fused_test.go:231: hd64/M64/sp5/gqa: worst delta/|V|=2.812e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=6.65e-04 cos-eligible=431/512
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp5/window
+    attn_fused_test.go:231: hd64/M64/sp5/window: worst delta/|V|=2.542e-04 (m=0 h=1) worst cosine=0.99998462 (m=5 h=0) worst |ctx|/|V|=8.11e-04 cos-eligible=217/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp5/sinks
+    attn_fused_test.go:231: hd64/M64/sp5/sinks: worst delta/|V|=2.411e-04 (m=0 h=2) worst cosine=0.99998484 (m=26 h=2) worst |ctx|/|V|=8.00e-04 cos-eligible=215/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M64/sp5/window+sinks+gqa: worst delta/|V|=2.746e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=5.87e-04 cos-eligible=425/512
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp1024/mha
+    attn_fused_test.go:231: hd64/M64/sp1024/mha: worst delta/|V|=2.954e-05 (m=49 h=2) worst cosine=1.00000000 () worst |ctx|/|V|=3.17e-05 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp1024/gqa
+    attn_fused_test.go:231: hd64/M64/sp1024/gqa: worst delta/|V|=3.001e-05 (m=19 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=3.72e-05 cos-eligible=0/512
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp1024/window
+    attn_fused_test.go:231: hd64/M64/sp1024/window: worst delta/|V|=8.727e-05 (m=12 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=7.58e-03 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp1024/sinks
+    attn_fused_test.go:231: hd64/M64/sp1024/sinks: worst delta/|V|=3.024e-05 (m=17 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.24e-05 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd64/M64/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M64/sp1024/window+sinks+gqa: worst delta/|V|=9.394e-05 (m=51 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=7.15e-03 cos-eligible=0/512
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp0/mha
+    attn_fused_test.go:231: hd64/M65/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=3) worst cosine=0.99998804 (m=12 h=3) worst |ctx|/|V|=2.11e-04 cos-eligible=218/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp0/gqa
+    attn_fused_test.go:231: hd64/M65/sp0/gqa: worst delta/|V|=4.762e-04 (m=1 h=5) worst cosine=0.99998002 (m=10 h=1) worst |ctx|/|V|=6.22e-04 cos-eligible=452/520
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp0/window
+    attn_fused_test.go:231: hd64/M65/sp0/window: worst delta/|V|=3.677e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=9.23e-05 cos-eligible=228/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp0/sinks
+    attn_fused_test.go:231: hd64/M65/sp0/sinks: worst delta/|V|=3.397e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=9.21e-05 cos-eligible=227/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M65/sp0/window+sinks+gqa: worst delta/|V|=4.285e-04 (m=1 h=2) worst cosine=0.99995483 (m=16 h=7) worst |ctx|/|V|=5.99e-04 cos-eligible=448/520
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp5/mha
+    attn_fused_test.go:231: hd64/M65/sp5/mha: worst delta/|V|=2.542e-04 (m=1 h=2) worst cosine=0.99998747 (m=14 h=3) worst |ctx|/|V|=2.94e-04 cos-eligible=212/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp5/gqa
+    attn_fused_test.go:231: hd64/M65/sp5/gqa: worst delta/|V|=2.812e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=6.65e-04 cos-eligible=439/520
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp5/window
+    attn_fused_test.go:231: hd64/M65/sp5/window: worst delta/|V|=2.542e-04 (m=0 h=1) worst cosine=0.99998462 (m=5 h=0) worst |ctx|/|V|=8.11e-04 cos-eligible=221/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp5/sinks
+    attn_fused_test.go:231: hd64/M65/sp5/sinks: worst delta/|V|=2.411e-04 (m=0 h=2) worst cosine=0.99998484 (m=26 h=2) worst |ctx|/|V|=8.00e-04 cos-eligible=218/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M65/sp5/window+sinks+gqa: worst delta/|V|=2.746e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=5.87e-04 cos-eligible=432/520
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp1024/mha
+    attn_fused_test.go:231: hd64/M65/sp1024/mha: worst delta/|V|=2.954e-05 (m=49 h=2) worst cosine=1.00000000 () worst |ctx|/|V|=3.17e-05 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp1024/gqa
+    attn_fused_test.go:231: hd64/M65/sp1024/gqa: worst delta/|V|=3.001e-05 (m=19 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=3.72e-05 cos-eligible=0/520
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp1024/window
+    attn_fused_test.go:231: hd64/M65/sp1024/window: worst delta/|V|=8.727e-05 (m=12 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=7.58e-03 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp1024/sinks
+    attn_fused_test.go:231: hd64/M65/sp1024/sinks: worst delta/|V|=3.024e-05 (m=17 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.24e-05 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd64/M65/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M65/sp1024/window+sinks+gqa: worst delta/|V|=9.394e-05 (m=51 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=7.15e-03 cos-eligible=0/520
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp0/mha
+    attn_fused_test.go:231: hd64/M512/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=3) worst cosine=0.99998804 (m=12 h=3) worst |ctx|/|V|=3.84e-05 cos-eligible=341/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp0/gqa
+    attn_fused_test.go:231: hd64/M512/sp0/gqa: worst delta/|V|=4.762e-04 (m=1 h=5) worst cosine=0.99998002 (m=10 h=1) worst |ctx|/|V|=4.38e-05 cos-eligible=684/4096
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp0/window
+    attn_fused_test.go:231: hd64/M512/sp0/window: worst delta/|V|=3.677e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=9.23e-05 cos-eligible=291/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp0/sinks
+    attn_fused_test.go:231: hd64/M512/sp0/sinks: worst delta/|V|=3.397e-04 (m=1 h=2) worst cosine=0.99998432 (m=22 h=2) worst |ctx|/|V|=7.32e-05 cos-eligible=336/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M512/sp0/window+sinks+gqa: worst delta/|V|=4.285e-04 (m=1 h=2) worst cosine=0.99995483 (m=16 h=7) worst |ctx|/|V|=4.81e-04 cos-eligible=568/4096
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp5/mha
+    attn_fused_test.go:231: hd64/M512/sp5/mha: worst delta/|V|=2.542e-04 (m=1 h=2) worst cosine=0.99998747 (m=14 h=3) worst |ctx|/|V|=2.07e-05 cos-eligible=317/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp5/gqa
+    attn_fused_test.go:231: hd64/M512/sp5/gqa: worst delta/|V|=2.812e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=6.87e-05 cos-eligible=642/4096
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp5/window
+    attn_fused_test.go:231: hd64/M512/sp5/window: worst delta/|V|=2.542e-04 (m=0 h=1) worst cosine=0.99998462 (m=5 h=0) worst |ctx|/|V|=8.11e-04 cos-eligible=271/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp5/sinks
+    attn_fused_test.go:231: hd64/M512/sp5/sinks: worst delta/|V|=2.411e-04 (m=0 h=2) worst cosine=0.99998484 (m=26 h=2) worst |ctx|/|V|=6.81e-05 cos-eligible=318/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M512/sp5/window+sinks+gqa: worst delta/|V|=2.746e-04 (m=0 h=2) worst cosine=0.99998464 (m=12 h=6) worst |ctx|/|V|=4.54e-04 cos-eligible=526/4096
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp1024/mha
+    attn_fused_test.go:231: hd64/M512/sp1024/mha: worst delta/|V|=3.130e-05 (m=93 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=6.33e-07 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp1024/gqa
+    attn_fused_test.go:231: hd64/M512/sp1024/gqa: worst delta/|V|=3.001e-05 (m=19 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=1.24e-05 cos-eligible=0/4096
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp1024/window
+    attn_fused_test.go:231: hd64/M512/sp1024/window: worst delta/|V|=1.019e-04 (m=126 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=7.58e-03 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp1024/sinks
+    attn_fused_test.go:231: hd64/M512/sp1024/sinks: worst delta/|V|=3.549e-05 (m=100 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=1.21e-05 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd64/M512/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd64/M512/sp1024/window+sinks+gqa: worst delta/|V|=1.016e-04 (m=66 h=7) worst cosine=1.00000000 () worst |ctx|/|V|=7.05e-03 cos-eligible=0/4096
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp0/mha
+    attn_fused_test.go:231: hd96/M1/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.00e+00 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp0/gqa
+    attn_fused_test.go:231: hd96/M1/sp0/gqa: worst delta/|V|=3.473e-04 (m=0 h=4) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.00e+00 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp0/window
+    attn_fused_test.go:231: hd96/M1/sp0/window: worst delta/|V|=3.473e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.00e+00 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp0/sinks
+    attn_fused_test.go:231: hd96/M1/sp0/sinks: worst delta/|V|=3.255e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.68e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M1/sp0/window+sinks+gqa: worst delta/|V|=2.983e-04 (m=0 h=5) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.25e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp5/mha
+    attn_fused_test.go:231: hd96/M1/sp5/mha: worst delta/|V|=2.577e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=0) worst |ctx|/|V|=8.16e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp5/gqa
+    attn_fused_test.go:231: hd96/M1/sp5/gqa: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=2) worst |ctx|/|V|=9.51e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp5/window
+    attn_fused_test.go:231: hd96/M1/sp5/window: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=1) worst |ctx|/|V|=9.51e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp5/sinks
+    attn_fused_test.go:231: hd96/M1/sp5/sinks: worst delta/|V|=2.378e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=1) worst |ctx|/|V|=4.51e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M1/sp5/window+sinks+gqa: worst delta/|V|=2.616e-04 (m=0 h=2) worst cosine=0.99999999 (m=0 h=3) worst |ctx|/|V|=4.51e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp1024/mha
+    attn_fused_test.go:231: hd96/M1/sp1024/mha: worst delta/|V|=1.744e-05 (m=0 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=4.97e-03 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp1024/gqa
+    attn_fused_test.go:231: hd96/M1/sp1024/gqa: worst delta/|V|=2.008e-05 (m=0 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=5.76e-03 cos-eligible=0/8
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp1024/window
+    attn_fused_test.go:231: hd96/M1/sp1024/window: worst delta/|V|=5.115e-05 (m=0 h=1) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.09e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp1024/sinks
+    attn_fused_test.go:231: hd96/M1/sp1024/sinks: worst delta/|V|=2.106e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=5.76e-03 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd96/M1/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M1/sp1024/window+sinks+gqa: worst delta/|V|=5.596e-05 (m=0 h=2) worst cosine=0.99999996 (m=0 h=0) worst |ctx|/|V|=1.02e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp0/mha
+    attn_fused_test.go:231: hd96/M7/sp0/mha: worst delta/|V|=3.651e-04 (m=3 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=7.32e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp0/gqa
+    attn_fused_test.go:231: hd96/M7/sp0/gqa: worst delta/|V|=4.582e-04 (m=1 h=6) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.41e-01 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp0/window
+    attn_fused_test.go:231: hd96/M7/sp0/window: worst delta/|V|=3.821e-04 (m=1 h=1) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.41e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp0/sinks
+    attn_fused_test.go:231: hd96/M7/sp0/sinks: worst delta/|V|=3.355e-04 (m=1 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.69e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M7/sp0/window+sinks+gqa: worst delta/|V|=4.079e-04 (m=1 h=6) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.25e-01 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp5/mha
+    attn_fused_test.go:231: hd96/M7/sp5/mha: worst delta/|V|=2.577e-04 (m=0 h=1) worst cosine=0.99999997 (m=6 h=0) worst |ctx|/|V|=4.07e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp5/gqa
+    attn_fused_test.go:231: hd96/M7/sp5/gqa: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99999999 (m=5 h=0) worst |ctx|/|V|=8.30e-01 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp5/window
+    attn_fused_test.go:231: hd96/M7/sp5/window: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=1) worst |ctx|/|V|=8.30e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp5/sinks
+    attn_fused_test.go:231: hd96/M7/sp5/sinks: worst delta/|V|=2.378e-04 (m=0 h=1) worst cosine=0.99999999 (m=0 h=1) worst |ctx|/|V|=4.52e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M7/sp5/window+sinks+gqa: worst delta/|V|=2.616e-04 (m=0 h=2) worst cosine=0.99999999 (m=0 h=3) worst |ctx|/|V|=4.52e-01 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp1024/mha
+    attn_fused_test.go:231: hd96/M7/sp1024/mha: worst delta/|V|=2.293e-05 (m=5 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=4.65e-03 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp1024/gqa
+    attn_fused_test.go:231: hd96/M7/sp1024/gqa: worst delta/|V|=2.316e-05 (m=1 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=5.76e-03 cos-eligible=0/56
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp1024/window
+    attn_fused_test.go:231: hd96/M7/sp1024/window: worst delta/|V|=7.462e-05 (m=3 h=0) worst cosine=0.99999992 (m=6 h=2) worst |ctx|/|V|=1.09e-01 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp1024/sinks
+    attn_fused_test.go:231: hd96/M7/sp1024/sinks: worst delta/|V|=2.523e-05 (m=5 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=5.76e-03 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd96/M7/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M7/sp1024/window+sinks+gqa: worst delta/|V|=8.690e-05 (m=6 h=2) worst cosine=0.99999990 (m=3 h=5) worst |ctx|/|V|=1.02e-01 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp0/mha
+    attn_fused_test.go:231: hd96/M64/sp0/mha: worst delta/|V|=3.651e-04 (m=3 h=2) worst cosine=0.99998711 (m=35 h=1) worst |ctx|/|V|=3.84e-03 cos-eligible=247/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp0/gqa
+    attn_fused_test.go:231: hd96/M64/sp0/gqa: worst delta/|V|=4.582e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=8.44e-03 cos-eligible=506/512
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp0/window
+    attn_fused_test.go:231: hd96/M64/sp0/window: worst delta/|V|=3.821e-04 (m=1 h=1) worst cosine=0.99999304 (m=35 h=0) worst |ctx|/|V|=1.06e-02 cos-eligible=256/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp0/sinks
+    attn_fused_test.go:231: hd96/M64/sp0/sinks: worst delta/|V|=3.355e-04 (m=1 h=2) worst cosine=0.99999153 (m=35 h=3) worst |ctx|/|V|=9.10e-03 cos-eligible=255/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M64/sp0/window+sinks+gqa: worst delta/|V|=4.079e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=7.34e-03 cos-eligible=504/512
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp5/mha
+    attn_fused_test.go:231: hd96/M64/sp5/mha: worst delta/|V|=2.577e-04 (m=0 h=1) worst cosine=0.99997561 (m=12 h=0) worst |ctx|/|V|=4.53e-03 cos-eligible=247/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp5/gqa
+    attn_fused_test.go:231: hd96/M64/sp5/gqa: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998004 (m=30 h=4) worst |ctx|/|V|=9.05e-03 cos-eligible=508/512
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp5/window
+    attn_fused_test.go:231: hd96/M64/sp5/window: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=9.24e-03 cos-eligible=255/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp5/sinks
+    attn_fused_test.go:231: hd96/M64/sp5/sinks: worst delta/|V|=2.378e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=9.04e-03 cos-eligible=254/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M64/sp5/window+sinks+gqa: worst delta/|V|=2.616e-04 (m=0 h=2) worst cosine=0.99998792 (m=31 h=4) worst |ctx|/|V|=8.18e-03 cos-eligible=506/512
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp1024/mha
+    attn_fused_test.go:231: hd96/M64/sp1024/mha: worst delta/|V|=2.496e-05 (m=56 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=6.27e-05 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp1024/gqa
+    attn_fused_test.go:231: hd96/M64/sp1024/gqa: worst delta/|V|=2.630e-05 (m=54 h=6) worst cosine=0.99999899 (m=14 h=1) worst |ctx|/|V|=1.03e-04 cos-eligible=153/512
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp1024/window
+    attn_fused_test.go:231: hd96/M64/sp1024/window: worst delta/|V|=9.452e-05 (m=54 h=1) worst cosine=0.99999991 (m=60 h=0) worst |ctx|/|V|=1.09e-01 cos-eligible=256/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp1024/sinks
+    attn_fused_test.go:231: hd96/M64/sp1024/sinks: worst delta/|V|=2.985e-05 (m=13 h=1) worst cosine=0.99999921 (m=12 h=3) worst |ctx|/|V|=1.12e-04 cos-eligible=76/256
+=== RUN   TestAttnFused_vsExact/hd96/M64/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M64/sp1024/window+sinks+gqa: worst delta/|V|=8.997e-05 (m=46 h=2) worst cosine=0.99999985 (m=35 h=3) worst |ctx|/|V|=1.01e-01 cos-eligible=512/512
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp0/mha
+    attn_fused_test.go:231: hd96/M65/sp0/mha: worst delta/|V|=3.651e-04 (m=3 h=2) worst cosine=0.99998711 (m=35 h=1) worst |ctx|/|V|=3.84e-03 cos-eligible=251/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp0/gqa
+    attn_fused_test.go:231: hd96/M65/sp0/gqa: worst delta/|V|=4.582e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=8.44e-03 cos-eligible=514/520
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp0/window
+    attn_fused_test.go:231: hd96/M65/sp0/window: worst delta/|V|=3.821e-04 (m=1 h=1) worst cosine=0.99999304 (m=35 h=0) worst |ctx|/|V|=1.06e-02 cos-eligible=260/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp0/sinks
+    attn_fused_test.go:231: hd96/M65/sp0/sinks: worst delta/|V|=3.355e-04 (m=1 h=2) worst cosine=0.99999153 (m=35 h=3) worst |ctx|/|V|=9.10e-03 cos-eligible=259/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M65/sp0/window+sinks+gqa: worst delta/|V|=4.079e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=7.34e-03 cos-eligible=512/520
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp5/mha
+    attn_fused_test.go:231: hd96/M65/sp5/mha: worst delta/|V|=2.577e-04 (m=0 h=1) worst cosine=0.99997561 (m=12 h=0) worst |ctx|/|V|=4.53e-03 cos-eligible=251/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp5/gqa
+    attn_fused_test.go:231: hd96/M65/sp5/gqa: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998004 (m=30 h=4) worst |ctx|/|V|=9.05e-03 cos-eligible=516/520
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp5/window
+    attn_fused_test.go:231: hd96/M65/sp5/window: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=9.24e-03 cos-eligible=259/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp5/sinks
+    attn_fused_test.go:231: hd96/M65/sp5/sinks: worst delta/|V|=2.378e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=9.04e-03 cos-eligible=258/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M65/sp5/window+sinks+gqa: worst delta/|V|=2.616e-04 (m=0 h=2) worst cosine=0.99998792 (m=31 h=4) worst |ctx|/|V|=8.18e-03 cos-eligible=514/520
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp1024/mha
+    attn_fused_test.go:231: hd96/M65/sp1024/mha: worst delta/|V|=2.496e-05 (m=56 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=6.27e-05 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp1024/gqa
+    attn_fused_test.go:231: hd96/M65/sp1024/gqa: worst delta/|V|=2.630e-05 (m=54 h=6) worst cosine=0.99999899 (m=14 h=1) worst |ctx|/|V|=1.03e-04 cos-eligible=153/520
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp1024/window
+    attn_fused_test.go:231: hd96/M65/sp1024/window: worst delta/|V|=9.452e-05 (m=54 h=1) worst cosine=0.99999991 (m=60 h=0) worst |ctx|/|V|=1.09e-01 cos-eligible=260/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp1024/sinks
+    attn_fused_test.go:231: hd96/M65/sp1024/sinks: worst delta/|V|=2.985e-05 (m=13 h=1) worst cosine=0.99999921 (m=12 h=3) worst |ctx|/|V|=1.12e-04 cos-eligible=76/260
+=== RUN   TestAttnFused_vsExact/hd96/M65/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M65/sp1024/window+sinks+gqa: worst delta/|V|=8.997e-05 (m=46 h=2) worst cosine=0.99999985 (m=35 h=3) worst |ctx|/|V|=1.01e-01 cos-eligible=520/520
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp0/mha
+    attn_fused_test.go:231: hd96/M512/sp0/mha: worst delta/|V|=3.651e-04 (m=3 h=2) worst cosine=0.99998711 (m=35 h=1) worst |ctx|/|V|=1.39e-04 cos-eligible=1410/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp0/gqa
+    attn_fused_test.go:231: hd96/M512/sp0/gqa: worst delta/|V|=4.582e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=1.09e-05 cos-eligible=3501/4096
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp0/window
+    attn_fused_test.go:231: hd96/M512/sp0/window: worst delta/|V|=3.821e-04 (m=1 h=1) worst cosine=0.99999156 (m=71 h=3) worst |ctx|/|V|=2.58e-03 cos-eligible=2044/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp0/sinks
+    attn_fused_test.go:231: hd96/M512/sp0/sinks: worst delta/|V|=3.355e-04 (m=1 h=2) worst cosine=0.99999153 (m=35 h=3) worst |ctx|/|V|=1.60e-05 cos-eligible=1750/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M512/sp0/window+sinks+gqa: worst delta/|V|=4.079e-04 (m=1 h=6) worst cosine=0.99999194 (m=36 h=6) worst |ctx|/|V|=8.24e-04 cos-eligible=4077/4096
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp5/mha
+    attn_fused_test.go:231: hd96/M512/sp5/mha: worst delta/|V|=2.577e-04 (m=0 h=1) worst cosine=0.99997561 (m=12 h=0) worst |ctx|/|V|=1.38e-04 cos-eligible=1399/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp5/gqa
+    attn_fused_test.go:231: hd96/M512/sp5/gqa: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998004 (m=30 h=4) worst |ctx|/|V|=1.45e-05 cos-eligible=3497/4096
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp5/window
+    attn_fused_test.go:231: hd96/M512/sp5/window: worst delta/|V|=2.721e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=6.78e-04 cos-eligible=2043/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp5/sinks
+    attn_fused_test.go:231: hd96/M512/sp5/sinks: worst delta/|V|=2.378e-04 (m=0 h=1) worst cosine=0.99998832 (m=30 h=1) worst |ctx|/|V|=1.64e-05 cos-eligible=1741/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M512/sp5/window+sinks+gqa: worst delta/|V|=2.616e-04 (m=0 h=2) worst cosine=0.99998792 (m=31 h=4) worst |ctx|/|V|=3.57e-04 cos-eligible=4079/4096
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp1024/mha
+    attn_fused_test.go:231: hd96/M512/sp1024/mha: worst delta/|V|=2.529e-05 (m=109 h=2) worst cosine=1.00000000 () worst |ctx|/|V|=2.13e-05 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp1024/gqa
+    attn_fused_test.go:231: hd96/M512/sp1024/gqa: worst delta/|V|=2.630e-05 (m=54 h=6) worst cosine=0.99999899 (m=14 h=1) worst |ctx|/|V|=6.55e-06 cos-eligible=229/4096
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp1024/window
+    attn_fused_test.go:231: hd96/M512/sp1024/window: worst delta/|V|=9.534e-05 (m=173 h=1) worst cosine=0.99999987 (m=142 h=3) worst |ctx|/|V|=1.09e-01 cos-eligible=2048/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp1024/sinks
+    attn_fused_test.go:231: hd96/M512/sp1024/sinks: worst delta/|V|=2.985e-05 (m=13 h=1) worst cosine=0.99999890 (m=121 h=0) worst |ctx|/|V|=3.37e-05 cos-eligible=111/2048
+=== RUN   TestAttnFused_vsExact/hd96/M512/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd96/M512/sp1024/window+sinks+gqa: worst delta/|V|=1.059e-04 (m=370 h=6) worst cosine=0.99999985 (m=202 h=3) worst |ctx|/|V|=1.01e-01 cos-eligible=4096/4096
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp0/mha
+    attn_fused_test.go:231: hd128/M1/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=1) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.79e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp0/gqa
+    attn_fused_test.go:231: hd128/M1/sp0/gqa: worst delta/|V|=3.485e-04 (m=0 h=4) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.81e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp0/window
+    attn_fused_test.go:231: hd128/M1/sp0/window: worst delta/|V|=3.485e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.81e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp0/sinks
+    attn_fused_test.go:231: hd128/M1/sp0/sinks: worst delta/|V|=3.076e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.44e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M1/sp0/window+sinks+gqa: worst delta/|V|=3.149e-04 (m=0 h=6) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=1.43e-01 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp5/mha
+    attn_fused_test.go:231: hd128/M1/sp5/mha: worst delta/|V|=2.164e-04 (m=0 h=1) worst cosine=0.99999950 (m=0 h=2) worst |ctx|/|V|=1.29e-01 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp5/gqa
+    attn_fused_test.go:231: hd128/M1/sp5/gqa: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99999853 (m=0 h=0) worst |ctx|/|V|=7.20e-02 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp5/window
+    attn_fused_test.go:231: hd128/M1/sp5/window: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99999853 (m=0 h=0) worst |ctx|/|V|=7.20e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp5/sinks
+    attn_fused_test.go:231: hd128/M1/sp5/sinks: worst delta/|V|=2.621e-04 (m=0 h=3) worst cosine=0.99999861 (m=0 h=0) worst |ctx|/|V|=3.35e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M1/sp5/window+sinks+gqa: worst delta/|V|=2.297e-04 (m=0 h=2) worst cosine=0.99999861 (m=0 h=0) worst |ctx|/|V|=3.35e-02 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp1024/mha
+    attn_fused_test.go:231: hd128/M1/sp1024/mha: worst delta/|V|=2.516e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=4.35e-04 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp1024/gqa
+    attn_fused_test.go:231: hd128/M1/sp1024/gqa: worst delta/|V|=2.564e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=2.23e-04 cos-eligible=0/8
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp1024/window
+    attn_fused_test.go:231: hd128/M1/sp1024/window: worst delta/|V|=7.127e-05 (m=0 h=2) worst cosine=0.99999606 (m=0 h=2) worst |ctx|/|V|=1.23e-02 cos-eligible=4/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp1024/sinks
+    attn_fused_test.go:231: hd128/M1/sp1024/sinks: worst delta/|V|=2.489e-05 (m=0 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=2.34e-04 cos-eligible=0/4
+=== RUN   TestAttnFused_vsExact/hd128/M1/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M1/sp1024/window+sinks+gqa: worst delta/|V|=6.950e-05 (m=0 h=4) worst cosine=0.99999557 (m=0 h=4) worst |ctx|/|V|=1.21e-02 cos-eligible=8/8
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp0/mha
+    attn_fused_test.go:231: hd128/M7/sp0/mha: worst delta/|V|=4.553e-04 (m=1 h=3) worst cosine=0.99997879 (m=4 h=3) worst |ctx|/|V|=1.36e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp0/gqa
+    attn_fused_test.go:231: hd128/M7/sp0/gqa: worst delta/|V|=4.042e-04 (m=1 h=3) worst cosine=0.99996581 (m=2 h=3) worst |ctx|/|V|=2.04e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp0/window
+    attn_fused_test.go:231: hd128/M7/sp0/window: worst delta/|V|=4.863e-04 (m=1 h=2) worst cosine=0.99998645 (m=2 h=2) worst |ctx|/|V|=2.54e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp0/sinks
+    attn_fused_test.go:231: hd128/M7/sp0/sinks: worst delta/|V|=4.546e-04 (m=1 h=2) worst cosine=0.99998645 (m=2 h=2) worst |ctx|/|V|=1.51e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M7/sp0/window+sinks+gqa: worst delta/|V|=3.654e-04 (m=1 h=2) worst cosine=0.99997673 (m=2 h=3) worst |ctx|/|V|=1.24e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp5/mha
+    attn_fused_test.go:231: hd128/M7/sp5/mha: worst delta/|V|=2.796e-04 (m=2 h=3) worst cosine=0.99998366 (m=4 h=0) worst |ctx|/|V|=1.81e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp5/gqa
+    attn_fused_test.go:231: hd128/M7/sp5/gqa: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998489 (m=1 h=5) worst |ctx|/|V|=1.39e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp5/window
+    attn_fused_test.go:231: hd128/M7/sp5/window: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998402 (m=4 h=3) worst |ctx|/|V|=1.21e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp5/sinks
+    attn_fused_test.go:231: hd128/M7/sp5/sinks: worst delta/|V|=2.621e-04 (m=0 h=3) worst cosine=0.99998777 (m=4 h=2) worst |ctx|/|V|=9.97e-03 cos-eligible=27/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M7/sp5/window+sinks+gqa: worst delta/|V|=2.685e-04 (m=1 h=5) worst cosine=0.99996812 (m=1 h=7) worst |ctx|/|V|=1.20e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp1024/mha
+    attn_fused_test.go:231: hd128/M7/sp1024/mha: worst delta/|V|=2.661e-05 (m=3 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=2.31e-04 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp1024/gqa
+    attn_fused_test.go:231: hd128/M7/sp1024/gqa: worst delta/|V|=2.784e-05 (m=4 h=7) worst cosine=1.00000000 () worst |ctx|/|V|=1.29e-04 cos-eligible=0/56
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp1024/window
+    attn_fused_test.go:231: hd128/M7/sp1024/window: worst delta/|V|=7.127e-05 (m=0 h=2) worst cosine=0.99999606 (m=0 h=2) worst |ctx|/|V|=1.22e-02 cos-eligible=28/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp1024/sinks
+    attn_fused_test.go:231: hd128/M7/sp1024/sinks: worst delta/|V|=2.716e-05 (m=3 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=1.30e-04 cos-eligible=0/28
+=== RUN   TestAttnFused_vsExact/hd128/M7/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M7/sp1024/window+sinks+gqa: worst delta/|V|=8.385e-05 (m=1 h=7) worst cosine=0.99999452 (m=1 h=7) worst |ctx|/|V|=1.16e-02 cos-eligible=56/56
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp0/mha
+    attn_fused_test.go:231: hd128/M64/sp0/mha: worst delta/|V|=4.553e-04 (m=1 h=3) worst cosine=0.99997732 (m=21 h=1) worst |ctx|/|V|=1.51e-03 cos-eligible=209/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp0/gqa
+    attn_fused_test.go:231: hd128/M64/sp0/gqa: worst delta/|V|=4.042e-04 (m=1 h=3) worst cosine=0.99992928 (m=9 h=3) worst |ctx|/|V|=2.03e-04 cos-eligible=430/512
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp0/window
+    attn_fused_test.go:231: hd128/M64/sp0/window: worst delta/|V|=4.862e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.56e-04 cos-eligible=215/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp0/sinks
+    attn_fused_test.go:231: hd128/M64/sp0/sinks: worst delta/|V|=4.546e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.22e-04 cos-eligible=212/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M64/sp0/window+sinks+gqa: worst delta/|V|=3.654e-04 (m=1 h=2) worst cosine=0.99997673 (m=2 h=3) worst |ctx|/|V|=2.02e-04 cos-eligible=427/512
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp5/mha
+    attn_fused_test.go:231: hd128/M64/sp5/mha: worst delta/|V|=2.796e-04 (m=2 h=3) worst cosine=0.99998366 (m=4 h=0) worst |ctx|/|V|=1.30e-03 cos-eligible=200/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp5/gqa
+    attn_fused_test.go:231: hd128/M64/sp5/gqa: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998074 (m=14 h=7) worst |ctx|/|V|=4.52e-04 cos-eligible=417/512
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp5/window
+    attn_fused_test.go:231: hd128/M64/sp5/window: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998346 (m=18 h=0) worst |ctx|/|V|=5.93e-04 cos-eligible=204/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp5/sinks
+    attn_fused_test.go:231: hd128/M64/sp5/sinks: worst delta/|V|=2.621e-04 (m=0 h=3) worst cosine=0.99998777 (m=4 h=2) worst |ctx|/|V|=5.85e-04 cos-eligible=199/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M64/sp5/window+sinks+gqa: worst delta/|V|=2.685e-04 (m=1 h=5) worst cosine=0.99996812 (m=1 h=7) worst |ctx|/|V|=4.50e-04 cos-eligible=409/512
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp1024/mha
+    attn_fused_test.go:231: hd128/M64/sp1024/mha: worst delta/|V|=3.116e-05 (m=62 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=5.14e-05 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp1024/gqa
+    attn_fused_test.go:231: hd128/M64/sp1024/gqa: worst delta/|V|=2.954e-05 (m=53 h=7) worst cosine=1.00000000 () worst |ctx|/|V|=2.19e-05 cos-eligible=0/512
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp1024/window
+    attn_fused_test.go:231: hd128/M64/sp1024/window: worst delta/|V|=9.344e-05 (m=38 h=3) worst cosine=0.99999229 (m=34 h=3) worst |ctx|/|V|=1.22e-02 cos-eligible=256/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp1024/sinks
+    attn_fused_test.go:231: hd128/M64/sp1024/sinks: worst delta/|V|=3.120e-05 (m=7 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.36e-05 cos-eligible=0/256
+=== RUN   TestAttnFused_vsExact/hd128/M64/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M64/sp1024/window+sinks+gqa: worst delta/|V|=9.971e-05 (m=47 h=1) worst cosine=0.99998917 (m=47 h=1) worst |ctx|/|V|=1.13e-02 cos-eligible=512/512
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp0/mha
+    attn_fused_test.go:231: hd128/M65/sp0/mha: worst delta/|V|=4.553e-04 (m=1 h=3) worst cosine=0.99997732 (m=21 h=1) worst |ctx|/|V|=1.51e-03 cos-eligible=213/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp0/gqa
+    attn_fused_test.go:231: hd128/M65/sp0/gqa: worst delta/|V|=4.042e-04 (m=1 h=3) worst cosine=0.99992928 (m=9 h=3) worst |ctx|/|V|=2.03e-04 cos-eligible=438/520
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp0/window
+    attn_fused_test.go:231: hd128/M65/sp0/window: worst delta/|V|=4.862e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.56e-04 cos-eligible=219/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp0/sinks
+    attn_fused_test.go:231: hd128/M65/sp0/sinks: worst delta/|V|=4.546e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.22e-04 cos-eligible=216/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M65/sp0/window+sinks+gqa: worst delta/|V|=3.654e-04 (m=1 h=2) worst cosine=0.99997673 (m=2 h=3) worst |ctx|/|V|=2.02e-04 cos-eligible=435/520
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp5/mha
+    attn_fused_test.go:231: hd128/M65/sp5/mha: worst delta/|V|=2.796e-04 (m=2 h=3) worst cosine=0.99998366 (m=4 h=0) worst |ctx|/|V|=1.30e-03 cos-eligible=204/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp5/gqa
+    attn_fused_test.go:231: hd128/M65/sp5/gqa: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998074 (m=14 h=7) worst |ctx|/|V|=4.52e-04 cos-eligible=425/520
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp5/window
+    attn_fused_test.go:231: hd128/M65/sp5/window: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998346 (m=18 h=0) worst |ctx|/|V|=5.93e-04 cos-eligible=207/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp5/sinks
+    attn_fused_test.go:231: hd128/M65/sp5/sinks: worst delta/|V|=2.621e-04 (m=0 h=3) worst cosine=0.99998777 (m=4 h=2) worst |ctx|/|V|=5.85e-04 cos-eligible=202/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M65/sp5/window+sinks+gqa: worst delta/|V|=2.685e-04 (m=1 h=5) worst cosine=0.99996812 (m=1 h=7) worst |ctx|/|V|=4.50e-04 cos-eligible=415/520
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp1024/mha
+    attn_fused_test.go:231: hd128/M65/sp1024/mha: worst delta/|V|=3.116e-05 (m=62 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=5.14e-05 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp1024/gqa
+    attn_fused_test.go:231: hd128/M65/sp1024/gqa: worst delta/|V|=2.954e-05 (m=53 h=7) worst cosine=1.00000000 () worst |ctx|/|V|=2.19e-05 cos-eligible=0/520
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp1024/window
+    attn_fused_test.go:231: hd128/M65/sp1024/window: worst delta/|V|=9.344e-05 (m=38 h=3) worst cosine=0.99999229 (m=34 h=3) worst |ctx|/|V|=1.22e-02 cos-eligible=260/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp1024/sinks
+    attn_fused_test.go:231: hd128/M65/sp1024/sinks: worst delta/|V|=3.120e-05 (m=7 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.36e-05 cos-eligible=0/260
+=== RUN   TestAttnFused_vsExact/hd128/M65/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M65/sp1024/window+sinks+gqa: worst delta/|V|=9.971e-05 (m=47 h=1) worst cosine=0.99998917 (m=47 h=1) worst |ctx|/|V|=1.13e-02 cos-eligible=520/520
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp0/mha
+    attn_fused_test.go:231: hd128/M512/sp0/mha: worst delta/|V|=4.553e-04 (m=1 h=3) worst cosine=0.99997732 (m=21 h=1) worst |ctx|/|V|=2.04e-05 cos-eligible=274/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp0/gqa
+    attn_fused_test.go:231: hd128/M512/sp0/gqa: worst delta/|V|=4.042e-04 (m=1 h=3) worst cosine=0.99992928 (m=9 h=3) worst |ctx|/|V|=2.04e-05 cos-eligible=678/4096
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp0/window
+    attn_fused_test.go:231: hd128/M512/sp0/window: worst delta/|V|=4.862e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.39e-04 cos-eligible=1957/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp0/sinks
+    attn_fused_test.go:231: hd128/M512/sp0/sinks: worst delta/|V|=4.546e-04 (m=1 h=2) worst cosine=0.99997857 (m=9 h=1) worst |ctx|/|V|=2.74e-05 cos-eligible=325/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp0/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M512/sp0/window+sinks+gqa: worst delta/|V|=3.654e-04 (m=1 h=2) worst cosine=0.99997673 (m=2 h=3) worst |ctx|/|V|=2.02e-04 cos-eligible=3908/4096
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp5/mha
+    attn_fused_test.go:231: hd128/M512/sp5/mha: worst delta/|V|=2.796e-04 (m=2 h=3) worst cosine=0.99998366 (m=4 h=0) worst |ctx|/|V|=4.26e-05 cos-eligible=254/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp5/gqa
+    attn_fused_test.go:231: hd128/M512/sp5/gqa: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998074 (m=14 h=7) worst |ctx|/|V|=2.62e-05 cos-eligible=626/4096
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp5/window
+    attn_fused_test.go:231: hd128/M512/sp5/window: worst delta/|V|=2.994e-04 (m=0 h=0) worst cosine=0.99998346 (m=18 h=0) worst |ctx|/|V|=4.99e-04 cos-eligible=1951/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp5/sinks
+    attn_fused_test.go:231: hd128/M512/sp5/sinks: worst delta/|V|=2.621e-04 (m=0 h=3) worst cosine=0.99998777 (m=4 h=2) worst |ctx|/|V|=5.57e-05 cos-eligible=303/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp5/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M512/sp5/window+sinks+gqa: worst delta/|V|=2.685e-04 (m=1 h=5) worst cosine=0.99996812 (m=1 h=7) worst |ctx|/|V|=1.71e-04 cos-eligible=3894/4096
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp1024/mha
+    attn_fused_test.go:231: hd128/M512/sp1024/mha: worst delta/|V|=3.116e-05 (m=62 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.42e-06 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp1024/gqa
+    attn_fused_test.go:231: hd128/M512/sp1024/gqa: worst delta/|V|=3.061e-05 (m=69 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=8.67e-07 cos-eligible=0/4096
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp1024/window
+    attn_fused_test.go:231: hd128/M512/sp1024/window: worst delta/|V|=1.062e-04 (m=457 h=0) worst cosine=0.99998801 (m=211 h=2) worst |ctx|/|V|=1.21e-02 cos-eligible=2048/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp1024/sinks
+    attn_fused_test.go:231: hd128/M512/sp1024/sinks: worst delta/|V|=3.163e-05 (m=103 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=1.50e-06 cos-eligible=0/2048
+=== RUN   TestAttnFused_vsExact/hd128/M512/sp1024/window+sinks+gqa
+    attn_fused_test.go:231: hd128/M512/sp1024/window+sinks+gqa: worst delta/|V|=1.108e-04 (m=355 h=3) worst cosine=0.99998793 (m=355 h=3) worst |ctx|/|V|=1.13e-02 cos-eligible=4096/4096
+--- PASS: TestAttnFused_vsExact (5.07s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp1024/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M1/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp1024/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M7/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp1024/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M64/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp1024/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M65/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp0/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp0/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp0/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp5/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp5/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp5/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd64/M512/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp1024/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M1/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp1024/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M7/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp1024/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M64/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M65/sp1024/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp0/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp0/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp0/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp0/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp0/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp5/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp5/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp5/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp5/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp5/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp1024/mha (0.02s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp1024/gqa (0.02s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd96/M512/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M1/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M7/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M64/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp0/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp0/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp0/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp0/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp0/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp5/mha (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp5/gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp5/window (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp5/sinks (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp5/window+sinks+gqa (0.00s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp1024/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp1024/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp1024/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M65/sp1024/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp0/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp0/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp0/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp0/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp0/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp5/mha (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp5/gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp5/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp5/sinks (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp5/window+sinks+gqa (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp1024/mha (0.02s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp1024/gqa (0.02s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp1024/window (0.01s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp1024/sinks (0.02s)
+    --- PASS: TestAttnFused_vsExact/hd128/M512/sp1024/window+sinks+gqa (0.02s)
+PASS
+ledger: 6 device(s) released in this run
+=== device attnfused-heavy exit 0 end 2026-12-14 12:38:21 PST

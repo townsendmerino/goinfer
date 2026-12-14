@@ -7,4 +7,4 @@ POST /v1/messages
 HTTP 200
 Content-Type: application/json
 
-{"content":[{"text":"aaaa","type":"text"}],"id":"msg_<1>","model":"tiny","role":"assistant","stop_reason":"max_tokens","stop_sequence":null,"timings":{"queue_wait_ms":"<ms>","prefill_ms":"<ms>","decode_ms":"<ms>","ttft_ms":"<ms>"},"type":"message","usage":{"cache_read_input_tokens":19,"input_tokens":1,"output_tokens":4}}
+{"content":[{"text":"aaaa","type":"text"}],"id":"msg_<1>","kv":{"reused":19,"slot":24,"match":20,"precision":"f16"},"model":"tiny","role":"assistant","stop_reason":"max_tokens","stop_sequence":null,"timings":{"queue_wait_ms":"<ms>","prefill_ms":"<ms>","decode_ms":"<ms>","ttft_ms":"<ms>"},"type":"message","usage":{"cache_read_input_tokens":19,"input_tokens":1,"output_tokens":4}}
