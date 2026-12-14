@@ -1,0 +1,9 @@
+# quant phi3-mini: the arms share a quant class (or goinfer's is chosen at load: checked per cell)
+# preflight OK: gate load · loadavg [0.73 7.35 9.87] · gpu map[driver:620.70.06 mem_total_mib:8192 mem_used_mib:844 name:NVIDIA GeForce RTX 2070 SUPER temp_c:<nil>] · compute apps [2110, 156 MiB]
+  [cache-check] goinfer       phi3-mini:512 repeat/fresh=0.01  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"goinfer","error":null,"model":"phi3-mini","token_gate":{"min":520,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[1251.5,1251.7,1247.3,1246.2,1246.3,1245.4]}
+# cell gate: loadavg 1.11 > 1.00, waiting (0/600s)
+  [cache-check] llamacpp      phi3-mini:512 repeat/fresh=0.05  caches; fresh prompts miss it (healthy)
+{"depth":512,"engine":"llamacpp","error":null,"model":"phi3-mini","token_gate":{"min":520,"rule":"void if any of 6 requests gave no first token or no prompt-token count, or under 256 of the 513 calibrated prompt tokens","threshold":256,"verdict":"ok"},"ttft_ms_all":[196.8,196.7,196.3,196.5,196.9,196.4]}
+
+wrote /home/francis/goinfer-bench/pt17-cuda-2026-12-13/results/retry/r-t-phi3.json

@@ -1,0 +1,61 @@
+part      retry
+started   2026-12-13 17:29:07 PST
+rev       3e61316ee (v0.27.0, /home/francis/goinfer-bench/pt17-cuda-2026-12-13/wt, clean)
+harness   50e68f1d8 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-50e68f1d8 sha256 f9ec32af712f1294f153a4412ca865300fae121b55e051d196485522dc02a2f8
+harness2  c63057654 (/home/francis/goinfer-bench/pt17-cuda-2026-12-13/harness-c63057654, clean) /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/repotool-c63057654 sha256 5ba176f2a44fddc912063babee28653d48e07c031224a2015857b059c2494e84 (the 26B first-token step only)
+serve     /home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0 sha256 14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390 (serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e)
+host      nobara-pc Linux 7.3.4-202.nobara.fc44.x86_64;  AMD Ryzen 9 5900XT 16-Core Processor; 62 GiB; booted 2026-12-12 19:39:58; boost 1
+memory    configured 2133 MT/s (the firmware memory profile off since the boot of 2026-12-12 19:39:58 PST)
+gpu       620.70.06, NVIDIA GeForce RTX 2070 SUPER, 8192 MiB
+aikit     v2.2.1
+ollama    Warning: client version is 0.40.22 sha256 7928c23f29a3e121de99d6d7eec1d1aad675284471cb2fa77e467fd89c593228 store /home/francis/goinfer-bench/peers/ollama-0.40.22-models
+ollama_old Warning: client version is 0.32.5 store /home/francis/ollama-0325/models
+llama     version: 1.1.1-dev (build 1, commit 1579b02) sha256 edbb63514e80ee324c8570d6671c5de7309ae5a973ba822db0091c5eb717336c
+desktop   /usr/bin/kwin_wayland, 156 MiB;
+steps     all
+state     load 11.73 12.97 11.86 MemAvailable 56266 MiB swap 1945 MiB VRAM 844 MiB
+== photo server: 2026-12-13 17:29:07 PST podman stop immich_server immich_machine_learning
+== photo server: immich_machine_learning Exited (143) 1 second ago
+== photo server: immich_server Exited (143) Less than a second ago
+== fit checks 2026-12-13 17:29:08 PST load 11.73 12.97 11.86 MemAvailable 60045 MiB swap 1320 MiB VRAM 844 MiB
+fit ttft-phi3-mini: cuda-resident (q4k) | fit: 2 KV slots at a 4096-token cap hold 3.13 GiB KV (weights 2.29 GiB, budget 41.09 GiB, 37.97 GiB left for a request's own prefill) | KV plan: 2 conversations x 4096 positions (4 asked for; --ctx 4096)
+fit M26-ctx2048: cuda-resident (int4) | fit: 2048-token cap needs 0.72 GiB KV (weights 13.56 GiB, budget 32.68 GiB, 31.96 GiB left for a request's own prefill) | KV plan: 1 conversation x 2048 positions (4 asked for; --ctx 2048)
+== fit checks done 2026-12-13 17:29:37 PST
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 7.20 11.70 11.47 MemAvailable 60538 MiB swap 1335 MiB VRAM 844 MiB
+=== settle: load 7.20 >= 0.8, waiting (0/600s)
+=== settle: load 5.24 >= 0.8, waiting (20/600s)
+=== settle: load 3.89 >= 0.8, waiting (40/600s)
+=== settle: load 2.79 >= 0.8, waiting (60/600s)
+=== settle: load 1.99 >= 0.8, waiting (80/600s)
+=== settle: load 1.43 >= 0.8, waiting (100/600s)
+=== settle: load 1.02 >= 0.8, waiting (120/600s)
+=== settle: load 0.73 < 0.8 after 140s
+=== 2026-12-13 17:32:00 PST START r-t-phi3 load 0.73 7.35 9.87 MemAvailable 60621 MiB swap 1335 MiB VRAM 844 MiB
+=== 2026-12-13 17:32:51 PST END r-t-phi3 rc=0 (51s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 0.90 6.38 9.41 MemAvailable 60609 MiB swap 1335 MiB VRAM 844 MiB
+=== settle: load 0.90 >= 0.8, waiting (0/600s)
+=== settle: load 0.64 < 0.8 after 20s
+=== 2026-12-13 17:33:11 PST START r-d-26b load 0.64 5.97 9.21 MemAvailable 60610 MiB swap 1335 MiB VRAM 844 MiB
+=== 2026-12-13 17:36:18 PST END r-d-26b rc=0 (187s)
+=== evict: fadvise DONTNEED over 2371.9 GB of files load 9.81 6.46 8.71 MemAvailable 60617 MiB swap 1335 MiB VRAM 844 MiB
+=== settle: load 9.81 >= 0.8, waiting (0/600s)
+=== settle: load 7.09 >= 0.8, waiting (20/600s)
+=== settle: load 5.08 >= 0.8, waiting (40/600s)
+=== settle: load 3.64 >= 0.8, waiting (60/600s)
+=== settle: load 2.60 >= 0.8, waiting (80/600s)
+=== settle: load 1.86 >= 0.8, waiting (100/600s)
+=== settle: load 1.33 >= 0.8, waiting (120/600s)
+=== settle: load 0.95 >= 0.8, waiting (140/600s)
+=== settle: load 0.68 < 0.8 after 160s
+=== 2026-12-13 17:38:59 PST START r-t-26b load 0.68 3.79 7.33 MemAvailable 60634 MiB swap 1335 MiB VRAM 844 MiB
+=== 2026-12-13 17:43:41 PST END r-t-26b rc=1 (282s)
+FAILED step r-t-26b rc=1
+# cell gate: loadavg 1.07 > 1.00, waiting (0/600s)
+# cell VOID: swap grew +146.9 MB during the cell (> 0 MB): void; 1 in a row
+# cell VOID: swap grew +87.4 MB during the cell (> 0 MB): void; 2 in a row
+# cell VOID: swap grew +47.0 MB during the cell (> 0 MB): void; 3 in a row
+STOPPED: 3 swap voids in a row (BENCH_SWAP_VOID_STOP=3); the last: swap grew +47.0 MB during the cell (> 0 MB): void
+finished  2026-12-13 17:43:41 PST rc=1 load 1.45 2.40 5.80 MemAvailable 60762 MiB swap 1615 MiB VRAM 844 MiB
+== photo server: 2026-12-13 17:43:41 PST podman start immich_server immich_machine_learning
+== photo server: immich_machine_learning Up Less than a second
+== photo server: immich_server Up Less than a second

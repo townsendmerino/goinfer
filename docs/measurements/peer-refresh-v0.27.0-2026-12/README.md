@@ -385,3 +385,47 @@ Under the decision rule, the BEHIND first-token rows and the three BEHIND long-c
 the speed work's ledger. Publishing to `docs/benchmarks.md` and the website waits for the other machines' sections.
 
 **Still owed:** the x86 CPU cells (boost off, the maintainer's step) and the Apple M1 Pro cells.
+
+### RTX 2070 SUPER, CUDA: the retry of the four VOID cells, 2026-12-13 17:29–17:43 PST
+
+Run as the fourth amendment registered it (`run-cuda-retry.sh retry`, under the exclusive timing lock), with the machine,
+pins and conditions of the section above. The 26B first-token step ran the harness built from PR #1747 at `c63057654`
+(merged as `abfa76b14`). The other two steps ran the registered harness at `50e68f1d8`. Raw records, the grader's output,
+the run log, the fit logs and the servers' logs are in [`results-cuda-2026-12-13/retry/`](results-cuda-2026-12-13/retry/).
+The peers' raw one-token streams behind the fix are in its `hidden-first-token-streams.txt`.
+
+**The photo server:** `podman stop immich_server immich_machine_learning` at 17:29:07 PST, before the fit checks (no
+`immich-go` import was running), and `podman start immich_server immich_machine_learning` at 17:43:41 PST, as the script
+exited. Both containers were up again a second later.
+
+**Each cell started** with the 1-minute load at 0.64 to 0.93 and between 60,550 and 60,634 MiB available. System swap was
+1,335 MiB when the first step started and 1,615 MiB when the run ended. Every swap void was on a llama.cpp load of the 26B
+GGUF for the first-token cell. The photo server was stopped for the whole run.
+
+| cell | peer | goinfer | peer | pairs | outcome | host MiB goinfer / peer | device MiB goinfer / peer |
+|---|---|---|---|---|---|---|---|
+| phi3-mini first token, 512 tokens (ms, median) | llamacpp | 1,246.8 | 196.6 | 0.157 to 0.158 (six) | BEHIND | 2549 / 2662.5 (LEVEL) | 5668 / 3976 (HIGHER) |
+| Gemma 4 26B-A4B decode, 128 tokens (tok/s) | llamacpp | 45.9 | 28.9 | 1.586, 1.577, 1.585 | AHEAD | 26639.1 / 16866.6 (HIGHER) | 6578 / 5930 (HIGHER) |
+| Gemma 4 26B-A4B first token, 514-token prompt (ms, median) | ollama | 4,629.6 | 1,217.4 | 0.263 to 0.265 (six) | BEHIND | 26655.3 / 19184.4 (HIGHER) | 6672 / 5850 (HIGHER) |
+| Gemma 4 26B-A4B first token, 514-token prompt | llamacpp | | | | VOID (three swap voids, +146.9, +87.4 and +47.0 MB) | | |
+
+- **Each valid cell was valid on its first attempt,** with both token gates `ok` and each server's own `VmSwap` at 0.
+- **The 26B first token against llama.cpp is VOID for the second time.** The rule stopped the step after three swap voids
+  in a row. It is not retried again without the maintainer. Its goinfer and Ollama arms ran first in the same session, as
+  the harness orders them, and that pair is graded above.
+- **Ollama's first token on the 26B was read from its count of generated tokens on all six requests**
+  (`first_token_by_count` 6). Its stream carries no text for the one token asked for, as the fourth amendment says.
+  goinfer's six requests all streamed text (`first_token_by_count` 0).
+- **The pinned-harness cells are unchanged in instrument.** The phi3-mini and 26B decode cells ran `50e68f1d8`. The fix is
+  in the first-token mode only, and it changes nothing for a request whose first token streams text.
+- goinfer's 26B expert cache held 37 slots a layer in both 26B cells, which is what its served cells held in the first
+  run (`moe/serve-logs` there). goinfer's 26B first token, 4,629.6 ms, matches the first run's 4,656 and 4,634 ms.
+  phi3-mini's, 1,246.8 ms, matches its 1,250.5. Ollama's 1,217.4 ms falls inside the 1,181–1,226 ms that its server log
+  gave in the first run for prompt evaluation alone.
+- Ollama's host peak rose request by request, from 18,100.6 to 19,184.4 MiB over the six. The figure in the table is the
+  peak, as registered.
+- **Not run:** phi3-mini's first token at 3,900 tokens. The first run's stop left it unrun. It is not among the four cells
+  and is still owed.
+
+Under the decision rule, the two new BEHIND first-token rows (phi3-mini against llama.cpp, the 26B against Ollama) become
+ranked rows in the speed work's ledger.
