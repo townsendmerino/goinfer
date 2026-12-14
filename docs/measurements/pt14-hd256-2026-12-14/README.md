@@ -3,7 +3,8 @@
 **Status: read 2026-12-14 13:34 PST. Fidelity FAIL by the registered rule (five of eight cells under cosine 0.99, argmax equal in
 all eight), so the opt-in does not merge and the timed cells were not run. Registered 13:28 PST, before the first timed cell, at
 the kernel commit `75690bb7a`. The result is the
-last section.**
+second-to-last section; an addendum after it (not part of the registered rule) separates the kernel's error from the model's
+amplification: the kernel has no defect, and relative noise of 1e-7 on the exact path's attention already fails this bar.**
 
 ## Why
 
@@ -149,9 +150,8 @@ Prefill wall per piece, reported (not the registered speed instrument: one run p
 - This model moved as far under a smaller perturbation before: the tensor-core GEMM probe, whose unit error is about 1e-6,
   read cosine 0.8175 to 0.8645 in its failing cells (`docs/measurements/pf4-cuda-35b-gemm-probe-2026-12-09/README.md`).
   The likeliest amplifier is MoE top-k routing flips downstream of the attention output.
-- **Not separated here:** no per-layer reading on real activations was taken, so a defect that shows only on real data
-  (for example, a precision loss in the f16 Q fragments on this model's query magnitudes) is not ruled out by measurement.
-  The registered verdict does not depend on it.
+- The per-layer reading on real activations that this section first listed as not taken was taken after the read; see the
+  addendum. The registered verdict does not depend on it.
 
 **What would change the outcome.** Only a different gate, registered before its run. The bar used here, the cosine of the last
 row's logits against the served path, grades a path's distance from one exact sample. On this hybrid MoE it fails a
@@ -159,6 +159,44 @@ perturbation the size of a tensor-core GEMM's rounding. A gate that scores both 
 `attn_fused` gate did (teacher-forced agreement, `internal/fidelity` non-inferiority with decode continued from the fast
 prefill's state), would ask whether the opt-in is further from the truth than the served path, not whether it differs. That
 choice is the maintainer's; this record makes no claim that such a gate would pass.
+
+## Addendum: the kernel against the model's own sensitivity (read 2026-12-14 14:08 to 14:18 PST, after the result)
+
+Not registered and not graded: diagnostics taken after the read, to answer whether the failure is the kernel's. The FAIL
+above stands.
+
+**Per layer, on the inputs the fused pass itself produced** (`layerdiff.log`, `TestPT14_hd256LayerDiff` at `30d7c588e`). On
+the worst cell (prompt 4242, 2,048 tokens, 4 passes of 512 rows), a test hook ran `attn_batched` on the query and KV cache
+each `attn_fused_hd256` launch had just read and compared the two contexts. Over all 10 attention layers and 4 passes, the
+worst per-(row, head) cosine was 0.999992, no (row, head) of 327,680 was under 0.9999, the largest relative error was 9.3e-3
+of the head's max |ctx|, and neither half of the head nor any 64-row tile stood out. The kernel reads the right keys and
+rows and is as accurate on this model's activations as on the synthetic test's.
+
+**The model's sensitivity to attention alone** (`sensitivity.log`, `TestPT14_sensitivity` at `985e42628`, on the unmerged
+branch `pt14-hd256-gemini`). At 2,048 tokens the served exact path is `attn_batched` bit for bit: swapping it in for each
+fused launch reproduces the served logits exactly (0 of 248,320 differ), and so does a repeat of the served arm. Each arm
+below replaces every attention layer's output and is compared with the served arm:
+
+| arm | prompt 4242 cosine | prompt 9001 cosine |
+|---|---:|---:|
+| exact, times (1 + 1e-7 g), g standard normal per element | 0.845821 | 0.994462 |
+| exact, times (1 + 1e-6 g) | 0.782569 | 0.991475 |
+| exact, times (1 + 1e-5 g) | 0.897221 | 0.986227 |
+| `attn_fused_hd256` | 0.779864 | 0.992547 |
+| `attn_fused_hd256_x` (below) | 0.770240 | 0.994301 |
+
+The argmax was equal in every arm. Noise of one part in ten million, about f32's own rounding, fails the registered bar on
+prompt 4242, and the response is not monotone in the noise's size. On this model the bar cannot separate a fused kernel
+from any change that is not bit-identical; both kernels sit inside the band the exact path spans under noise.
+
+**A higher-precision variant.** A Gemini agent reviewed the kernel from a brief and wrote `attn_fused_hd256_x` (commit
+`8a93e78e1`): Q and P each split into high and low f16 halves (two MMAs each), 8 warps a block (4 query strips x 2 halves of
+the head), 232 registers, no spill, 37,376 B of shared memory, every existing entry's PTX unchanged. Its review found no
+addressing, paging, staging, mask or partial-tile defect. All 380 subtests of `TestAttnFused_vsExact` pass
+(`gemini-vsexact.log.gz`, `gemini-check.log`). On synthetic outlier channels (30 to 100 times the rest) with sharp
+attention and an f16 cache, `attn_fused_hd256` reads worst cosine 0.814 and `attn_fused_hd256_x` 0.99999997; on the 35B's
+real activations its worst per-layer cosine is 0.99999802 against the current kernel's 0.999992, and end to end (table
+above) the two cannot be told apart. Not wired to any selector, and its digest cases are not in the digest table.
 
 ## Provenance
 
@@ -172,7 +210,9 @@ choice is the maintainer's; this record makes no claim that such a gate would pa
   (`-moe-cache-experts -ctx 32768`), f16 KV.
 - **Lock and load:** the exclusive timing lock (label `pt14-hd256`) from 13:28:57 to 13:34:16 PST; the kernel checks and the
   smoke pair under label `pt14-hd256-check`, 13:17:51 to 13:27:50 PST. 1-minute load average 1.04 to 2.24 at every stage start.
-  The photo server was not paused: no timed cell ran.
+  The photo server was not paused: no timed cell ran. The addendum's runs held the exclusive lock under labels
+  `pt14-hd256-diff` (14:07:54 to 14:08:27 PST), `pt14-hd256-check2` (14:10:03 to 14:14:53) and `pt14-hd256-sens`
+  (14:16:00 to 14:18:23); 1-minute load average 0.42 to 0.94 at their starts. None of them is timed.
 - **Disclosure:** before the check job, while another session's fidelity run held the exclusive lock (12:38 to 13:17 PST),
   this session ran `go vet` and CPU-only unit tests of a few seconds each without taking the shared lock.
 - **Raw:** `fidelity.log`, `run.log`, `check.log` (red and green kernel test, census, lint, digests, smoke), `smoke.log`,

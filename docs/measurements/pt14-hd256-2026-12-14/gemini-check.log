@@ -1,0 +1,73 @@
+=== check2 start Mon Dec 14 14:10:03 PST 2026 load: 0.42 0.56 0.52 3/1383 3031528
+               total        used        free      shared  buff/cache   available
+Mem:              62           5          21           0          36          57
+=== [gem] vet
+VET-OK
+=== [gem] kernels lints/digests
+    attn_digest_test.go:733: attn_fused_hd256_x is an attention kernel in the .cu sources that G1-K does not drive: add its cases to attn_digest_test.go (or, for a kernel that is not a text-path attention kernel, to adSourceKernels' exemptions with the reason)
+--- FAIL: TestAttnKernelDigests_tableCoversTheSource (0.00s)
+    attn_digest_test.go:822: 2632 digests equal base's on {Device:NVIDIA GeForce RTX 2070 SUPER Compute:7.5 DriverAPI:13050 NvidiaModule:620.70.06}
+--- PASS: TestAttnKernelDigests (21.24s)
+--- PASS: TestKernelFMALint (0.05s)
+--- PASS: TestKernelFMALint_coversEmbeddedPTX (0.00s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/backend/cuda/kernels	21.339s
+FAIL
+=== [gem] ptx/pipeline lints + census
+--- PASS: TestKernelLocalMemoryCensus (2.22s)
+--- PASS: TestPipelineLint_boundKernelsAreLaunched (1.84s)
+--- PASS: TestPTX_matchesSourcesAndBindings (0.06s)
+ok  	github.com/townsendmerino/goinfer/backend/cuda	4.189s
+=== [gem] vsExact
+rc=0
+380
+    attn_fused_test.go:403: hd256/M1/sp0/mha: worst delta/|V|=3.485e-04 (m=0 h=0) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.88e-01 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp0/gqa: worst delta/|V|=3.485e-04 (m=0 h=0) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.94e-01 cos-eligible=16/16
+    attn_fused_test.go:403: hd256/M1/sp0/window: worst delta/|V|=3.485e-04 (m=0 h=0) worst cosine=0.99999997 (m=0 h=0) worst |ctx|/|V|=9.94e-01 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp0/sinks: worst delta/|V|=3.110e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=1) worst |ctx|/|V|=1.82e-01 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp0/window+sinks+gqa: worst delta/|V|=3.176e-04 (m=0 h=2) worst cosine=0.99999997 (m=0 h=2) worst |ctx|/|V|=1.55e-01 cos-eligible=8/8
+    attn_fused_test.go:403: hd256/M1/sp5/mha: worst delta/|V|=2.339e-04 (m=0 h=2) worst cosine=0.99999800 (m=0 h=3) worst |ctx|/|V|=4.70e-02 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp5/gqa: worst delta/|V|=3.644e-04 (m=0 h=9) worst cosine=0.99999946 (m=0 h=4) worst |ctx|/|V|=1.16e-01 cos-eligible=16/16
+    attn_fused_test.go:403: hd256/M1/sp5/window: worst delta/|V|=2.759e-04 (m=0 h=1) worst cosine=0.99999968 (m=0 h=1) worst |ctx|/|V|=1.69e-01 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp5/sinks: worst delta/|V|=2.471e-04 (m=0 h=1) worst cosine=0.99999968 (m=0 h=1) worst |ctx|/|V|=8.89e-02 cos-eligible=4/4
+    attn_fused_test.go:403: hd256/M1/sp5/window+sinks+gqa: worst delta/|V|=2.844e-04 (m=0 h=5) worst cosine=0.99999968 (m=0 h=1) worst |ctx|/|V|=8.89e-02 cos-eligible=8/8
+    attn_fused_test.go:403: hd256/M1/sp1024/mha: worst delta/|V|=2.019e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=1.42e-03 cos-eligible=0/4
+    attn_fused_test.go:403: hd256/M1/sp1024/gqa: worst delta/|V|=3.103e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=3.17e-04 cos-eligible=0/16
+    attn_fused_test.go:403: hd256/M1/sp1024/window: worst delta/|V|=8.965e-05 (m=0 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=9.56e-04 cos-eligible=0/4
+    attn_fused_test.go:403: hd256/M1/sp1024/sinks: worst delta/|V|=2.891e-05 (m=0 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=3.84e-04 cos-eligible=0/4
+    attn_fused_test.go:403: hd256/M1/sp1024/window+sinks+gqa: worst delta/|V|=8.897e-05 (m=0 h=1) worst cosine=1.00000000 () worst |ctx|/|V|=1.06e-03 cos-eligible=0/8
+    attn_fused_test.go:403: hd256/M7/sp0/mha: worst delta/|V|=4.083e-04 (m=1 h=2) worst cosine=0.99999863 (m=5 h=2) worst |ctx|/|V|=8.55e-02 cos-eligible=28/28
+    attn_fused_test.go:403: hd256/M7/sp0/gqa: worst delta/|V|=5.368e-04 (m=1 h=9) worst cosine=0.99992859 (m=4 h=13) worst |ctx|/|V|=1.54e-02 cos-eligible=112/112
+    attn_fused_test.go:403: hd256/M7/sp0/window: worst delta/|V|=3.951e-04 (m=1 h=3) worst cosine=0.99996935 (m=4 h=0) worst |ctx|/|V|=2.02e-02 cos-eligible=28/28
+    attn_fused_test.go:403: hd256/M7/sp0/sinks: worst delta/|V|=3.612e-04 (m=2 h=2) worst cosine=0.99999235 (m=4 h=1) worst |ctx|/|V|=9.00e-03 cos-eligible=27/28
+    attn_fused_test.go:403: hd256/M7/sp0/window+sinks+gqa: worst delta/|V|=3.919e-04 (m=2 h=6) worst cosine=0.99996688 (m=4 h=5) worst |ctx|/|V|=1.29e-02 cos-eligible=56/56
+    attn_fused_test.go:403: hd256/M7/sp5/mha: worst delta/|V|=2.813e-04 (m=4 h=3) worst cosine=0.99999253 (m=3 h=2) worst |ctx|/|V|=2.05e-02 cos-eligible=28/28
+    attn_fused_test.go:403: hd256/M7/sp5/gqa: worst delta/|V|=3.644e-04 (m=0 h=9) worst cosine=0.99998808 (m=4 h=13) worst |ctx|/|V|=1.76e-02 cos-eligible=112/112
+    attn_fused_test.go:403: hd256/M7/sp5/window: worst delta/|V|=2.759e-04 (m=0 h=1) worst cosine=0.99999441 (m=4 h=1) worst |ctx|/|V|=2.29e-02 cos-eligible=28/28
+    attn_fused_test.go:403: hd256/M7/sp5/sinks: worst delta/|V|=2.471e-04 (m=0 h=1) worst cosine=0.99999441 (m=4 h=1) worst |ctx|/|V|=1.57e-02 cos-eligible=28/28
+    attn_fused_test.go:403: hd256/M7/sp5/window+sinks+gqa: worst delta/|V|=2.844e-04 (m=0 h=5) worst cosine=0.99997384 (m=4 h=7) worst |ctx|/|V|=9.47e-03 cos-eligible=55/56
+    attn_fused_test.go:403: hd256/M7/sp1024/mha: worst delta/|V|=2.147e-05 (m=2 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=2.45e-04 cos-eligible=0/28
+    attn_fused_test.go:403: hd256/M7/sp1024/gqa: worst delta/|V|=3.515e-05 (m=2 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=7.56e-05 cos-eligible=0/112
+    attn_fused_test.go:403: hd256/M7/sp1024/window: worst delta/|V|=9.016e-05 (m=5 h=0) worst cosine=1.00000000 () worst |ctx|/|V|=7.55e-04 cos-eligible=0/28
+    attn_fused_test.go:403: hd256/M7/sp1024/sinks: worst delta/|V|=3.494e-05 (m=6 h=3) worst cosine=1.00000000 () worst |ctx|/|V|=3.73e-04 cos-eligible=0/28
+    attn_fused_test.go:403: hd256/M7/sp1024/window+sinks+gqa: worst delta/|V|=1.018e-04 (m=3 h=6) worst cosine=1.00000000 () worst |ctx|/|V|=5.67e-04 cos-eligible=0/56
+=== [wt] control Mon Dec 14 14:10:46 PST 2026
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6834 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6702 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.97 GiB free — capping to 52 (3.52 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 290 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+[control] seed 4242 n  2048 served repeat (determinism)        cosine 1.000000 argmax equal true; 0 logits differ, worst |d| 0.0000
+[control] seed 4242 n  2048 exact attn_batched in place of fused cosine 1.000000 argmax equal true; 0 logits differ, worst |d| 0.0000
+[control] seed 4242 n  2048 hd256 fused                        cosine 0.779864 argmax equal true; 248320 logits differ, worst |d| 7.8563
+[control] seed 4242 n  2048 fused against exact attn_batched swap: cosine 0.779864
+    prefill_decomp_test.go:972: prefill: launch bAttn: cuda: direct launch (the calling thread must be locked and bound with BindCurrentThread): cuLaunchKernel: CUDA_ERROR_INVALID_VALUE (positions before 11776 are written)
+--- FAIL: TestPT14_exactControl (241.14s)
+FAIL
+ledger: 7 device(s) released in this run
+=== check2 end Mon Dec 14 14:14:53 PST 2026
+exit=0

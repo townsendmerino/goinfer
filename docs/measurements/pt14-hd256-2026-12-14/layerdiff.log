@@ -1,0 +1,57 @@
+=== diff start Mon Dec 14 14:07:54 PST 2026 load: 0.94 0.59 0.51 1/1401 3030052
+=== RUN   TestPT14_hd256LayerDiff
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6834 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6702 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.97 GiB free — capping to 52 (3.52 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 290 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+[diff] layer  3 pass@    0 M=512 |q|max=10.4: worst cosine 1.000000 (m=337 h=0), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 1.23e-03; half1 worst cos 1.000000 maxrel 7.94e-04; worst tile 5 (1.000000)
+[diff] layer  7 pass@    0 M=512 |q|max=13.8: worst cosine 0.999997 (m=198 h=8), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 2.47e-03; half1 worst cos 0.999996 maxrel 3.94e-03; worst tile 3 (0.999997)
+[diff] layer 11 pass@    0 M=512 |q|max=12.3: worst cosine 0.999998 (m=15 h=5), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999997 maxrel 4.35e-03; half1 worst cos 0.999997 maxrel 3.93e-03; worst tile 0 (0.999998)
+[diff] layer 15 pass@    0 M=512 |q|max=13.7: worst cosine 0.999995 (m=55 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999993 maxrel 9.33e-03; half1 worst cos 0.999996 maxrel 6.92e-03; worst tile 0 (0.999995)
+[diff] layer 19 pass@    0 M=512 |q|max=11.8: worst cosine 0.999996 (m=299 h=13), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999996 maxrel 4.83e-03; half1 worst cos 0.999997 maxrel 2.22e-03; worst tile 4 (0.999996)
+[diff] layer 23 pass@    0 M=512 |q|max=14.1: worst cosine 0.999997 (m=351 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999997 maxrel 4.04e-03; half1 worst cos 0.999997 maxrel 4.86e-03; worst tile 5 (0.999997)
+[diff] layer 27 pass@    0 M=512 |q|max=13.3: worst cosine 0.999999 (m=349 h=9), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.73e-03; half1 worst cos 0.999998 maxrel 4.23e-03; worst tile 5 (0.999999)
+[diff] layer 31 pass@    0 M=512 |q|max=12.7: worst cosine 0.999998 (m=371 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.79e-03; half1 worst cos 0.999999 maxrel 1.54e-03; worst tile 5 (0.999998)
+[diff] layer 35 pass@    0 M=512 |q|max=11.3: worst cosine 0.999999 (m=34 h=7), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 2.23e-03; half1 worst cos 0.999999 maxrel 1.71e-03; worst tile 0 (0.999999)
+[diff] layer 39 pass@    0 M=512 |q|max=11.9: worst cosine 1.000000 (m=120 h=6), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 5.15e-04; half1 worst cos 1.000000 maxrel 1.13e-03; worst tile 1 (1.000000)
+[diff] layer  3 pass@  512 M=512 |q|max=10.3: worst cosine 1.000000 (m=813 h=5), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 9.31e-04; half1 worst cos 1.000000 maxrel 1.43e-03; worst tile 4 (1.000000)
+[diff] layer  7 pass@  512 M=512 |q|max=13.6: worst cosine 0.999998 (m=745 h=8), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 1.68e-03; half1 worst cos 0.999998 maxrel 3.83e-03; worst tile 3 (0.999998)
+[diff] layer 11 pass@  512 M=512 |q|max=12.5: worst cosine 0.999998 (m=611 h=11), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.51e-03; half1 worst cos 0.999997 maxrel 4.31e-03; worst tile 1 (0.999998)
+[diff] layer 15 pass@  512 M=512 |q|max=14.5: worst cosine 0.999992 (m=839 h=1), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999994 maxrel 5.91e-03; half1 worst cos 0.999993 maxrel 7.55e-03; worst tile 5 (0.999992)
+[diff] layer 19 pass@  512 M=512 |q|max=11.5: worst cosine 0.999997 (m=980 h=9), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 4.74e-03; half1 worst cos 0.999998 maxrel 2.46e-03; worst tile 7 (0.999997)
+[diff] layer 23 pass@  512 M=512 |q|max=14.5: worst cosine 0.999998 (m=896 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.84e-03; half1 worst cos 0.999997 maxrel 3.80e-03; worst tile 6 (0.999998)
+[diff] layer 27 pass@  512 M=512 |q|max=13.2: worst cosine 0.999999 (m=623 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.55e-03; half1 worst cos 0.999999 maxrel 3.62e-03; worst tile 1 (0.999999)
+[diff] layer 31 pass@  512 M=512 |q|max=14.1: worst cosine 0.999998 (m=549 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.69e-03; half1 worst cos 0.999998 maxrel 1.14e-03; worst tile 0 (0.999998)
+[diff] layer 35 pass@  512 M=512 |q|max=11.4: worst cosine 0.999999 (m=632 h=2), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.70e-03; half1 worst cos 1.000000 maxrel 1.53e-03; worst tile 1 (0.999999)
+[diff] layer 39 pass@  512 M=512 |q|max=10.6: worst cosine 1.000000 (m=965 h=7), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 5.68e-04; half1 worst cos 1.000000 maxrel 5.71e-04; worst tile 7 (1.000000)
+[diff] layer  3 pass@ 1024 M=512 |q|max=10.7: worst cosine 1.000000 (m=1272 h=5), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 1.41e-03; half1 worst cos 1.000000 maxrel 9.75e-04; worst tile 3 (1.000000)
+[diff] layer  7 pass@ 1024 M=512 |q|max=14.0: worst cosine 0.999998 (m=1206 h=1), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.66e-03; half1 worst cos 0.999998 maxrel 3.72e-03; worst tile 2 (0.999998)
+[diff] layer 11 pass@ 1024 M=512 |q|max=12.6: worst cosine 0.999997 (m=1082 h=2), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999997 maxrel 4.28e-03; half1 worst cos 0.999997 maxrel 4.04e-03; worst tile 0 (0.999997)
+[diff] layer 15 pass@ 1024 M=512 |q|max=14.1: worst cosine 0.999993 (m=1430 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999994 maxrel 8.20e-03; half1 worst cos 0.999992 maxrel 8.96e-03; worst tile 6 (0.999993)
+[diff] layer 19 pass@ 1024 M=512 |q|max=12.0: worst cosine 0.999995 (m=1209 h=13), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999997 maxrel 5.19e-03; half1 worst cos 0.999998 maxrel 3.53e-03; worst tile 2 (0.999995)
+[diff] layer 23 pass@ 1024 M=512 |q|max=14.7: worst cosine 0.999998 (m=1380 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 4.90e-03; half1 worst cos 0.999998 maxrel 3.89e-03; worst tile 5 (0.999998)
+[diff] layer 27 pass@ 1024 M=512 |q|max=13.1: worst cosine 0.999999 (m=1212 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.45e-03; half1 worst cos 0.999999 maxrel 2.98e-03; worst tile 2 (0.999999)
+[diff] layer 31 pass@ 1024 M=512 |q|max=13.3: worst cosine 0.999998 (m=1349 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.55e-03; half1 worst cos 0.999999 maxrel 1.25e-03; worst tile 5 (0.999998)
+[diff] layer 35 pass@ 1024 M=512 |q|max=11.7: worst cosine 0.999999 (m=1189 h=2), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 2.63e-03; half1 worst cos 0.999999 maxrel 1.58e-03; worst tile 2 (0.999999)
+[diff] layer 39 pass@ 1024 M=512 |q|max=10.7: worst cosine 1.000000 (m=1192 h=7), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 1.07e-03; half1 worst cos 1.000000 maxrel 1.11e-03; worst tile 2 (1.000000)
+[diff] layer  3 pass@ 1536 M=512 |q|max=10.4: worst cosine 1.000000 (m=1536 h=5), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 8.60e-04; half1 worst cos 1.000000 maxrel 1.10e-03; worst tile 0 (1.000000)
+[diff] layer  7 pass@ 1536 M=512 |q|max=13.7: worst cosine 0.999998 (m=1756 h=1), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.49e-03; half1 worst cos 0.999999 maxrel 3.66e-03; worst tile 3 (0.999998)
+[diff] layer 11 pass@ 1536 M=512 |q|max=12.4: worst cosine 0.999997 (m=1663 h=8), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999997 maxrel 4.60e-03; half1 worst cos 0.999997 maxrel 4.33e-03; worst tile 1 (0.999997)
+[diff] layer 15 pass@ 1536 M=512 |q|max=14.0: worst cosine 0.999996 (m=1906 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999993 maxrel 7.86e-03; half1 worst cos 0.999996 maxrel 7.70e-03; worst tile 5 (0.999996)
+[diff] layer 19 pass@ 1536 M=512 |q|max=11.7: worst cosine 0.999995 (m=1931 h=13), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999995 maxrel 5.26e-03; half1 worst cos 0.999998 maxrel 2.41e-03; worst tile 6 (0.999995)
+[diff] layer 23 pass@ 1536 M=512 |q|max=13.8: worst cosine 0.999998 (m=1578 h=12), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.79e-03; half1 worst cos 0.999998 maxrel 3.83e-03; worst tile 0 (0.999998)
+[diff] layer 27 pass@ 1536 M=512 |q|max=13.9: worst cosine 0.999999 (m=2027 h=14), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.68e-03; half1 worst cos 0.999999 maxrel 3.70e-03; worst tile 7 (0.999999)
+[diff] layer 31 pass@ 1536 M=512 |q|max=12.9: worst cosine 0.999998 (m=1942 h=13), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999998 maxrel 3.98e-03; half1 worst cos 0.999999 maxrel 1.13e-03; worst tile 6 (0.999998)
+[diff] layer 35 pass@ 1536 M=512 |q|max=11.3: worst cosine 0.999999 (m=1580 h=3), rows*heads under 0.9999: 0 of 8192; half0 worst cos 0.999999 maxrel 1.57e-03; half1 worst cos 0.999999 maxrel 2.06e-03; worst tile 0 (0.999999)
+[diff] layer 39 pass@ 1536 M=512 |q|max=11.0: worst cosine 1.000000 (m=1817 h=7), rows*heads under 0.9999: 0 of 8192; half0 worst cos 1.000000 maxrel 6.60e-04; half1 worst cos 1.000000 maxrel 7.67e-04; worst tile 4 (1.000000)
+    prefill_decomp_test.go:930: PT14 layer diff: 40 fused launches compared; worst per-(row, head) cosine against attn_batched on the same inputs 0.999992
+--- PASS: TestPT14_hd256LayerDiff (27.25s)
+PASS
+ledger: 7 device(s) released in this run
+=== diff end rc=0 Mon Dec 14 14:08:27 PST 2026
+exit=0
