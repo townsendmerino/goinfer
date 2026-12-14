@@ -64,6 +64,9 @@ type prefillProf struct {
 	// moePart splits moe for a layer on prefillMoEExpertMajorRun, indexed by moeProfPart. The parts sum to that layer's moe
 	// time; a layer on another MoE path adds to moe only.
 	moePart [moeProfParts]time.Duration
+	// noParts skips the moePart laps and their stream syncs, so the expert-major MoE FFN runs its expert DMA under its
+	// launches as an unprofiled pass does and moe charges the overlapped copies once (moePart stays zero).
+	noParts bool
 }
 
 // moeProfPart names one part of prefillMoEExpertMajorRun's time in prefillProf.moePart.
@@ -79,9 +82,9 @@ const (
 )
 
 // profMoeLap syncs the stream, adds the time since t0 to the named part and returns the next part's start time (the zero
-// Time, with no sync, when profiling is off).
+// Time, with no sync, when profiling is off or noParts is set).
 func (r *cudaResident) profMoeLap(part moeProfPart, t0 time.Time) time.Time {
-	if r.prof == nil {
+	if r.prof == nil || r.prof.noParts {
 		return time.Time{}
 	}
 	_ = r.stream.Sync()
