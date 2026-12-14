@@ -207,10 +207,11 @@ phases, each with its tokens, its wall time where the backend measures it, its t
 (`calls`, `bytes_read`, `bytes_written`, `launches`, `submits`, `syncs`, `allocs`, `alloc_bytes`, `time_ns`). A field a
 backend does not count is listed in that operation's `unmeasured`, never reported as 0. `internal/cost` is the schema
 (`docs/completed/task-subsystems-2026-10.md` §8, "SB11b").
-- **Counted:** the CPU's program walker (operations by kind, with bytes and time), and CUDA's resident `Generate` (per
-  kernel launches, syncs and allocations, the prefill and the decode each as one span with its wall time).
-- **Not counted yet**, answering `"cost": {}`: speculative or drafted decode, image and audio turns, the WebGPU and Metal
-  residents, and MC3's shared resident. **MC3 is on by default for a dense model on CUDA** (`--max-concurrent` 4), so
+- **Counted:** the CPU's program walker (operations by kind, with bytes and time), and CUDA's and Metal's resident
+  `Generate` (per kernel/pipeline launches, submits/syncs and allocations, the prefill and the decode each as one span
+  with its wall time).
+- **Not counted yet**, answering `"cost": {}`: speculative or drafted decode, image and audio turns, the WebGPU
+  resident, and MC3's shared resident. **MC3 is on by default for a dense model on CUDA** (`--max-concurrent` 4), so
   a default CUDA server answers `{}`. Start it with `--max-concurrent 1` to count.
 - **What it costs:** a request that does not ask pays nothing (no counter reaches the model). One that asks decodes alone
   on the CPU (not batched with other generations), and on CUDA without the decode paths that queue a token's forward ahead

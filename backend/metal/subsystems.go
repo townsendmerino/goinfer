@@ -6,6 +6,7 @@ import (
 	"context"
 
 	dresident "github.com/townsendmerino/goinfer/decoder/resident"
+	"github.com/townsendmerino/goinfer/internal/cost"
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
 	"github.com/townsendmerino/goinfer/internal/runtime/residency"
 )
@@ -179,4 +180,8 @@ func (s metalRuntimeSub) VerifyCost() []float64      { return s.a.VerifyCost() }
 func (s metalRuntimeSub) LastNArgmaxAvailable() bool { return true }
 func (s metalRuntimeSub) PrefillLastNArgmax(embeddings [][]float32, startPos int) ([]int, error) {
 	return s.a.PrefillLastNArgmax(embeddings, startPos)
+}
+func (s metalRuntimeSub) CostAvailable() bool { return true }
+func (s metalRuntimeSub) CostSpan(c *cost.Counter, p cost.Phase, work func() (int, error)) error {
+	return s.a.r.CostSpan(c, p, work)
 }
