@@ -43,4 +43,15 @@ for m in qwen15:$HOME/models/qwen15/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf qwen
 		exit $s
 	) >"$OUT/fidelity-$name.log" 2>&1 || rc=1
 done
+
+# TestAttnFused_vsExact skipped in the first run's device group (it needs GOINFER_HEAVY_TESTS=1, which #1758's command
+# line did not set); run it here with its heavy opt-in and its model named.
+(
+	conditions "device attnfused-heavy"
+	GOINFER_HEAVY_TESTS=1 GOINFER_CUDA_MODEL=$HOME/models/qwen15/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf \
+		"$BIN" -test.run 'TestAttnFused_vsExact$' -test.v -test.count=1 -test.timeout 20m
+	s=$?
+	echo "=== device attnfused-heavy exit $s end $(date '+%F %T %Z')"
+	exit $s
+) >"$OUT/device-attnfused.log" 2>&1 || rc=1
 exit $rc
