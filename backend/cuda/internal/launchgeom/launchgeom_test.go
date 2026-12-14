@@ -81,6 +81,26 @@ func TestGemmMMA_matchesCuDefines(t *testing.T) {
 	}
 }
 
+// TestGemmG32MMA_matchesCuDefines holds GemmG32MMA* to gemm_g32_mma.cu's defines.
+func TestGemmG32MMA_matchesCuDefines(t *testing.T) {
+	b, err := os.ReadFile("../../gemm_g32_mma.cu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]struct{ value, unit int }{
+		"G32BM": {GemmG32MMABM, 1}, "G32BN": {GemmG32MMABN, 1}, "G32WARPS": {GemmG32MMAThreads, 32},
+		"G32KSTEP": {GemmG32MMAKStep, 1}, "G32APAD": {GemmG32MMAAPad, 1}, "G32SPAD": {GemmG32MMASPad, 1},
+	} {
+		m := regexp.MustCompile(`(?m)^#define ` + name + ` (\d+)\b`).FindSubmatch(b)
+		if m == nil {
+			t.Fatalf("gemm_g32_mma.cu has no #define %s", name)
+		}
+		if got, _ := strconv.Atoi(string(m[1])); got*want.unit != want.value {
+			t.Errorf("gemm_g32_mma.cu defines %s %d (x%d = %d); launchgeom has %d", name, got, want.unit, got*want.unit, want.value)
+		}
+	}
+}
+
 // TestGemmTC80_matchesCuDefines holds GemmTC80Threads and GemmTC80BN to gemm_w4a8_tc80.cu's TC_WARPS (32 threads and 16
 // weight rows a warp), and GemmTC80Tile's tiles to the kernel's entry points.
 func TestGemmTC80_matchesCuDefines(t *testing.T) {

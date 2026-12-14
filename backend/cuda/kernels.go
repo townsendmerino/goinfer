@@ -225,7 +225,7 @@ var layernormQuantPTX []byte
 //go:embed testdata/gelu_quant.ptx
 var geluQuantPTX []byte
 
-// attnFusedPTX: attn_fused_hd64 / attn_fused_hd128, the L2 FlashAttention-style fused prefill attention.
+// attnFusedPTX: attn_fused_hd64 / attn_fused_hd96 / attn_fused_hd128, the L2 FlashAttention-style fused prefill attention.
 // See cuda/attn_fused.cu.
 //
 //go:embed testdata/attn_fused.ptx
@@ -255,6 +255,12 @@ var towerBasePTX []byte
 //
 //go:embed testdata/gemm_w4a8_mma.ptx
 var gemmMMAPTX []byte
+
+// gemmG32MMAPTX: gemm_q4k_g32_mma / gemm_q5k_g32_mma / gemm_q6k_g32_mma, the L3 tensor-core s8xs8->s32 MMA GEMMs
+// for GGUF K-quant weights with per-32 activation quantization (actG32).
+//
+//go:embed testdata/gemm_g32_mma.ptx
+var gemmG32MMAPTX []byte
 
 // gemmTC80PTX: gemm_w4a8_tc80, gemm_w4a8_mma's sm_80 successor (m16n8k32, staged weights, ldmatrix), in token tiles of 16, 32,
 // 48 and 64 rows. compute_80 PTX, unlike the rest of this directory: an older device fails to load it and keeps gemm_w4a8_mma.

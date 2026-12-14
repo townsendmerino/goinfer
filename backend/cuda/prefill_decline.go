@@ -230,21 +230,20 @@ func (r *cudaResident) fusedAttnNote() string {
 		// prefillCore forces the exact kernels for an E-model at every length; saying "fused" here would be the untestable promise this note avoids.
 		return "; exact kernels (the fast levers are not fidelity-gated on Gemma 4 E-models)"
 	}
-	if r.actG32 {
-		return "; exact kernels (the fast levers are not fidelity-gated on per-32 activations)"
-	}
 	if !r.fastAttn {
 		gemm := "gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
-		if r.bGemmTC64 != (Pipeline{}) {
+		if r.actG32 {
+			gemm = "gemm_g32_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
+		} else if r.bGemmTC64 != (Pipeline{}) {
 			gemm = "gemm_w4a8_tc80 (L3, sm_80+) where M>=" + strconv.Itoa(gemmMMAMinRows)
 		}
 		return "; weight term: " + gemm + "; attention: attn_batched (exact)"
 	}
-	if r.bAttnFused64 == (Pipeline{}) && r.bAttnFused128 == (Pipeline{}) {
+	if r.bAttnFused64 == (Pipeline{}) && r.bAttnFused96 == (Pipeline{}) && r.bAttnFused128 == (Pipeline{}) {
 		return "; fused attention REQUESTED but its module did not load — attn_batched (exact) throughout"
 	}
 	var served []string
-	for _, hd := range []int{64, 128} {
+	for _, hd := range []int{64, 96, 128} {
 		if p, _ := r.attnFusedFor(hd); p != (Pipeline{}) {
 			served = append(served, strconv.Itoa(hd))
 		}
