@@ -140,6 +140,9 @@ type bpConfig struct {
 	BusyCap             float64
 	BusyWindowS         float64
 	NGen                int
+	NComp               int
+	SwapScope           string
+	ContinueOnVoid      bool
 	EmbedModelPath      string
 	EmbedOllamaTag      string
 	VisionImagePath     string
@@ -176,8 +179,9 @@ func (c *bpConfig) ports() bpPorts {
 
 // bpProbes are the machine readings a cell takes. A nil field reads the machine the harness runs on.
 type bpProbes struct {
-	Swap func() *bpSwapWatch
-	Mem  func(backend string) bpMemSource
+	Swap    func() *bpSwapWatch
+	Mem     func(backend string) bpMemSource
+	Machine func() map[string]any
 }
 
 func (c *bpConfig) swapWatch() *bpSwapWatch {
@@ -364,6 +368,10 @@ func bpLoadConfig(outPath string) (*bpConfig, error) {
 	if idleGate != "load" && idleGate != "instant" {
 		return nil, fmt.Errorf("BENCH_IDLE_GATE: %q is not load|instant", idleGate)
 	}
+	swapScope := bpEnvOr("BENCH_SWAP_SCOPE", "system")
+	if swapScope != "system" && swapScope != "process" {
+		return nil, fmt.Errorf("BENCH_SWAP_SCOPE: %q is not system|process", swapScope)
+	}
 	swm := map[string]bool{}
 	for _, m := range strings.Split(os.Getenv("BENCH_STREAM_WEIGHTS"), ",") {
 		if t := strings.TrimSpace(m); t != "" {
@@ -431,6 +439,9 @@ func bpLoadConfig(outPath string) (*bpConfig, error) {
 		BusyCap:             bpEnvFloat("BENCH_MAX_BUSY", 10),
 		BusyWindowS:         bpEnvFloat("BENCH_BUSY_WINDOW_S", 3),
 		NGen:                bpEnvInt("BENCH_NGEN", 64),
+		NComp:               bpEnvInt("BENCH_NCOMP", 0),
+		SwapScope:           swapScope,
+		ContinueOnVoid:      os.Getenv("BENCH_CONTINUE_ON_VOID") == "1",
 		EmbedModelPath:      eh(bpEnvOr("GOINFER_EMBED_MODEL", "~/models/coderankembed")),
 		EmbedOllamaTag:      bpEnvOr("BENCH_EMBED_OLLAMA_TAG", "nomic-embed-text"),
 		VisionImagePath:     filepath.Join(root, "testdata", "gemma3_preprocess_image.png"),

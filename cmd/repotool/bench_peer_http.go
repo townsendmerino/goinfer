@@ -134,6 +134,7 @@ func bpParseOllama(line string) *bpStreamEvent {
 
 type bpStreamResult struct {
 	Intervals int
+	TSend     time.Time
 	TFirst    time.Time
 	TLast     time.Time
 	HasFirst  bool
@@ -148,6 +149,7 @@ func bpPostStream(url string, payload map[string]any, parse func(string) *bpStre
 		return bpStreamResult{}, err
 	}
 	client := &http.Client{Timeout: 600 * time.Second}
+	tSend := time.Now()
 	resp, err := client.Post(url, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return bpStreamResult{}, err
@@ -157,7 +159,7 @@ func bpPostStream(url string, payload map[string]any, parse func(string) *bpStre
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return bpStreamResult{}, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
-	var res bpStreamResult
+	res := bpStreamResult{TSend: tSend}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for sc.Scan() {

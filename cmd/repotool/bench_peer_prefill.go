@@ -210,10 +210,11 @@ func bppArmNames(arms []bppArm) []string {
 // request (NGen), the num_gpu an Ollama request carries on a GPU cell (zero sends none) and whether each arm's prompt
 // cache is checked first.
 type bppOpts struct {
-	Backend       string
-	N, NGen       int
-	OllamaNumGPU  int
-	VerifyNoCache bool
+	Backend           string
+	N, NGen           int
+	OllamaNumGPU      int
+	VerifyNoCache     bool
+	VerifyNoCacheOnce bool
 }
 
 // bppTokenGate is the first-token mode's token gate. A request is timed to its first token, so the count an engine can
@@ -510,8 +511,11 @@ func runBenchPeerPrefill(args []string) int {
 	numGPUFlag := fs.Int("ollama-num-gpu", 99, "num_gpu sent to Ollama on a GPU cell (99 offloads every layer); 0 sends none and leaves the offload to Ollama")
 	enginesFlag := fs.String("engines", "", "comma-separated engines in run order: goinfer, goinfer_exact, ollama, ollama_old, llamacpp, mlx (default: goinfer,ollama; on metal goinfer_exact,goinfer,ollama)")
 	verifyNoCache := fs.Bool("verify-nocache", true, "run repeat-vs-fresh cache check")
+	verifyNoCacheOnce := fs.Bool("verify-nocache-once", false, "run repeat-vs-fresh cache check only once per engine (on its first model and depth)")
 	cacheBar := fs.Float64("cache-bar", 0.80, "repeat/fresh threshold")
 	requireScaling := fs.Bool("require-scaling", true, "refuse if TTFT does not rise with depth")
+	swapScopeFlag := fs.String("swap-scope", "", "swap void scope: system|process (default: BENCH_SWAP_SCOPE or system)")
+	continueOnVoid := fs.Bool("continue-on-void", false, "record a cell VOID and continue remaining cells instead of stopping the sweep")
 	flags := bpRegisterFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -543,12 +547,25 @@ func runBenchPeerPrefill(args []string) int {
 		return 1
 	}
 	flags.apply(cfg)
+	if *swapScopeFlag != "" {
+		if *swapScopeFlag != "system" && *swapScopeFlag != "process" {
+			fmt.Fprintf(os.Stderr, "-swap-scope: %q is not system|process\n", *swapScopeFlag)
+			return 2
+		}
+		cfg.SwapScope = *swapScopeFlag
+	}
+	if *continueOnVoid {
+		cfg.ContinueOnVoid = true
+	}
 	arms, err := bppPlanArms(*enginesFlag, *backendFlag)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
-	opts := bppOpts{Backend: *backendFlag, N: *nFlag, NGen: *ngenFlag, OllamaNumGPU: *numGPUFlag, VerifyNoCache: *verifyNoCache}
+	opts := bppOpts{
+		Backend: *backendFlag, N: *nFlag, NGen: *ngenFlag, OllamaNumGPU: *numGPUFlag,
+		VerifyNoCache: *verifyNoCache, VerifyNoCacheOnce: *verifyNoCacheOnce,
+	}
 	var depths []int
 	for s := range strings.SplitSeq(*depthsFlag, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(s))
@@ -620,21 +637,35 @@ func bppRun(cfg *bpConfig, active *bpActiveProc, arms []bppArm, o bppOpts, model
 		b, _ := json.MarshalIndent(payload, "", "  ")
 		return os.WriteFile(outPath, append(b, '\n'), 0o644)
 	}
+	cacheChecked := map[string]bool{}
 	for _, item := range plan {
 		key := fmt.Sprintf("%s:%d", item.Model, item.Depth)
 		pe := prompts[key]
 		cell := map[string]any{"model": item.Model, "depth": item.Depth, "calibrated_tokens": pe.Tokens}
 		results = append(results, cell)
 		for _, arm := range arms {
+			armOpts := o
+			if o.VerifyNoCacheOnce && cacheChecked[arm.Engine] {
+				armOpts.VerifyNoCache = false
+			}
 			t0 := time.Now()
 			res, swapVoids, err := bpGuardedCell(cfg, item.Model, func() bpCellResult {
-				return bppRunArm(cfg, active, arm, o, item.Model, item.Depth, pe)
+				return bppRunArm(cfg, active, arm, armOpts, item.Model, item.Depth, pe)
 			})
 			if err != nil {
+				if cfg.ContinueOnVoid && strings.HasPrefix(err.Error(), "STOPPED:") {
+					fmt.Fprintf(os.Stderr, "# continuing after voided prefill arm %s %s: %v\n", arm.Engine, key, err)
+					cell[arm.Engine] = map[string]any{"error": err.Error(), "swap_voids": swapVoids}
+					_ = write()
+					continue
+				}
 				_ = write()
 				return 1, err
 			}
-			rec, unmatched := bppArmRecord(cfg, arm, o, engines, item.Model, pe, res, swapVoids, time.Since(t0))
+			if armOpts.VerifyNoCache {
+				cacheChecked[arm.Engine] = true
+			}
+			rec, unmatched := bppArmRecord(cfg, arm, armOpts, engines, item.Model, pe, res, swapVoids, time.Since(t0))
 			cell[arm.Engine] = rec
 			if r, ok := rec["cache_repeat_over_new"]; ok {
 				cacheChk = append(cacheChk, map[string]any{"model": item.Model, "depth": item.Depth, "engine": arm.Engine, "repeat_over_new": r})

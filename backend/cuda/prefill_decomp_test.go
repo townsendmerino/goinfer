@@ -29,6 +29,8 @@ var (
 	decompPairs   = flag.String("decomp.pairs", "", "one exact lever to A/B in this process: ten interleaved pairs (off on on off) of a cold prefill of the first depth, read by the bit-identical speed rule")
 	decompPeakOK  = flag.Bool("decomp.peakok", false, "with -decomp.pairs: a higher peak live scratch with the lever on is logged, not failed (the owner accepted it; the record cites where)")
 	decompSlots   = flag.Int("decomp.slots", 0, "optional -moe-cache-slots passed to loadLikeServe: fewer expert slots leave room for a wider pass")
+	decompNoCold  = flag.Bool("decomp.nocold", false, "with -decomp.append: time only the append cell, not the cold prefill of the whole depth")
+	decompRounds  = flag.Int("decomp.rounds", 0, "with -decomp.append: time the append cell in this many interleaved rounds instead of runDecompCell's blocks (see runDecompRounds)")
 	decompOff     = flag.String("decomp.off", "", "comma list of exact levers to switch off for an A/B in one binary: fold (query-head-folded split-KV attention), depth (the folded kernels below attn_batched's bound), route (the batched MoE router), dma (the expert copies queued under the launches)")
 )
 
@@ -158,12 +160,129 @@ func TestPrefillDecomp(t *testing.T) {
 		return
 	}
 	for _, n := range depths {
-		runDecompCell(t, rf, fmt.Sprintf("cold N=%d", n), embs[:n], nil, 0, runs)
-		if app := *decompAppend; app > 0 && n > app {
+		app := *decompAppend
+		if !*decompNoCold || app <= 0 || n <= app {
+			runDecompCell(t, rf, fmt.Sprintf("cold N=%d", n), embs[:n], nil, 0, runs)
+		}
+		if app > 0 && n > app {
 			prefix := n - app
-			runDecompCell(t, rf, fmt.Sprintf("app %d@%d", app, prefix), embs[prefix:n], embs[:prefix], prefix, runs)
+			label := fmt.Sprintf("app %d@%d", app, prefix)
+			if *decompRounds > 0 {
+				runDecompRounds(t, rf, label, embs[prefix:n], embs[:prefix], prefix, *decompRounds)
+			} else {
+				runDecompCell(t, rf, label, embs[prefix:n], embs[:prefix], prefix, runs)
+			}
 		}
 	}
+}
+
+// runDecompRounds times one append cell in interleaved rounds, each on a freshly prefilled prefix: an unprofiled pass (U),
+// a category-only profiled pass (C: stream syncs at category boundaries and none inside the MoE FFN, so the expert DMA
+// overlaps the expert launches as in U and moeFFN counts it once), and, in odd rounds, the fully lapped profiled pass (F:
+// MoE sub-parts, with every expert miss serialized). It prints one [round] line per pass, with the 1-minute load average
+// and MemAvailable read before the pass's prefix prefill and the FNV-64a of its last-row logits, which must agree across
+// every pass. A pass started above load 8.0 or under 2 GiB available is void: it is printed as such and re-run in place, up
+// to three times. One untimed pass and one traced pass come first.
+func runDecompRounds(t *testing.T, rf *cudaResident, label string, rows, prefix [][]float32, startPos, rounds int) {
+	t.Helper()
+	ctx := context.Background()
+	hostState := func() (load, availGiB float64) {
+		if b, e := os.ReadFile("/proc/loadavg"); e == nil {
+			fmt.Sscanf(string(b), "%f", &load)
+		}
+		if b, e := os.ReadFile("/proc/meminfo"); e == nil {
+			for line := range strings.SplitSeq(string(b), "\n") {
+				if strings.HasPrefix(line, "MemAvailable:") {
+					availGiB = parseDecompKiB(line) / (1 << 20)
+				}
+			}
+		}
+		return load, availGiB
+	}
+	hash := func(logits []float32) uint64 {
+		h := fnv.New64a()
+		var b [4]byte
+		for _, v := range logits {
+			binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+			h.Write(b[:])
+		}
+		return h.Sum64()
+	}
+	pass := func(prof *prefillProf) (time.Duration, uint64, float64, float64) {
+		load, avail := hostState()
+		rf.Reset()
+		if len(prefix) > 0 {
+			if _, e := rf.PrefillLast(ctx, prefix, 0); e != nil {
+				t.Fatalf("%s prefix (%d): %v", label, len(prefix), e)
+			}
+		}
+		rf.prof = prof
+		t0 := time.Now()
+		logits, e := rf.PrefillLast(ctx, rows, startPos)
+		d := time.Since(t0)
+		rf.prof = nil
+		if e != nil {
+			t.Fatalf("%s: %v", label, e)
+		}
+		return d, hash(logits), load, avail
+	}
+	_, want, _, _ := pass(nil)
+	var tc decompTraceCounts
+	t.Run(strings.ReplaceAll(label, " ", "_")+"_trace", func(t *testing.T) {
+		rf.Reset()
+		if len(prefix) > 0 {
+			if _, e := rf.PrefillLast(ctx, prefix, 0); e != nil {
+				t.Fatalf("%s prefix: %v", label, e)
+			}
+		}
+		tc = traceDecompPass(t, rf, rows, startPos)
+	})
+	t.Logf("%s ops: launches=%d (fastAttn=%d exactAttn=%d splitAttnGroups=%d folded=%d) asyncUp=%d(%.2fMiB) moeHits=%d moeMisses=%d peakLive=%.2fMiB logits=%016x",
+		label, tc.launches, tc.fastAttn, tc.exactAttn, tc.splitAttn, tc.foldAttn, tc.asyncUploads, float64(tc.asyncUploadB)/(1<<20),
+		tc.moeHits, tc.moeMisses, float64(tc.peakLiveB)/(1<<20), tc.logitsHash)
+	sec := func(d time.Duration) float64 { return d.Seconds() }
+	for i := 1; i <= rounds; i++ {
+		kinds := []string{"U", "C"}
+		if i%2 == 1 {
+			kinds = append(kinds, "F")
+		}
+		for _, k := range kinds {
+			var p *prefillProf
+			switch k {
+			case "C":
+				p = &prefillProf{noParts: true}
+			case "F":
+				p = &prefillProf{}
+			}
+			d, h, load, avail := pass(p)
+			for try := 0; (load > 8.0 || avail < 2) && try < 3; try++ {
+				fmt.Fprintf(os.Stderr, "[round] %s round=%d kind=%s load=%.2f availGiB=%.1f wall=%.3f VOID (re-run in place)\n", label, i, k, load, avail, sec(d))
+				if p != nil {
+					*p = prefillProf{noParts: p.noParts}
+				}
+				d, h, load, avail = pass(p)
+			}
+			if h != want {
+				t.Fatalf("%s round %d %s: logits %016x, want %016x", label, i, k, h, want)
+			}
+			line := fmt.Sprintf("[round] %s round=%d kind=%s load=%.2f availGiB=%.1f wall=%.3f", label, i, k, load, avail, sec(d))
+			if p != nil {
+				line += fmt.Sprintf(" gemv=%.3f attn=%.3f rec=%.3f glue=%.3f moe=%.3f catSum=%.3f",
+					sec(p.gemv), sec(p.attn), sec(p.rec), sec(p.glue), sec(p.moe), sec(p.gemv+p.attn+p.rec+p.glue+p.moe))
+			}
+			if k == "F" {
+				mp := p.moePart
+				line += fmt.Sprintf(" route=%.3f admit=%.3f expert=%.3f fold=%.3f shared=%.3f",
+					sec(mp[moeRoutePart]), sec(mp[moeAdmitPart]), sec(mp[moeExpertPart]), sec(mp[moeFoldPart]), sec(mp[moeSharedPart]))
+			}
+			if load > 8.0 || avail < 2 {
+				line += " VOID"
+			}
+			fmt.Fprintln(os.Stderr, line)
+		}
+	}
+	hwm, swap := readDecompProcMemMiB()
+	t.Logf("%s rounds done: logits %016x in every pass; VmHWM=%.1fMiB VmSwap=%.1fMiB", label, want, hwm, swap)
 }
 
 // decompSetLever switches one exact lever off (or back on) on a loaded resident.

@@ -551,6 +551,28 @@ func bpgDecode(name string, recs []map[string]any) []*bpgRow {
 				row.set("why", why)
 			}
 			bpgMemRows(row, g.mems(), p.mems(), !ok)
+			if eg, okG := vrNum(g.counts(0)["e2e_ms_median"]); okG && eg > 0 {
+				if ep, okP := vrNum(p.counts(0)["e2e_ms_median"]); okP && ep > 0 {
+					row.set("e2e_ms_g", bpgRound(eg, 1))
+					row.set("e2e_ms_p", bpgRound(ep, 1))
+					row.set("e2e_ratio", bpgRound(ep/eg, 3))
+				}
+			}
+			if csg, okG := vrNum(g.counts(0)["cold_start_ms"]); okG && csg > 0 {
+				if csp, okP := vrNum(p.counts(0)["cold_start_ms"]); okP && csp > 0 {
+					row.set("cold_start_ms_g", bpgRound(csg, 1))
+					row.set("cold_start_ms_p", bpgRound(csp, 1))
+				}
+			}
+			if conc, okC := vrNum(g.counts(0)["concurrency"]); okC && conc > 1 {
+				row.set("concurrency", int(conc))
+				if p95g, okG := vrNum(g.counts(0)["p95_ms"]); okG {
+					row.set("p95_ms_g", bpgRound(p95g, 1))
+				}
+				if p95p, okP := vrNum(p.counts(0)["p95_ms"]); okP {
+					row.set("p95_ms_p", bpgRound(p95p, 1))
+				}
+			}
 			rows = append(rows, row)
 		}
 	}
@@ -647,6 +669,18 @@ func bpgFirstToken(name string, doc map[string]any) []*bpgRow {
 					return nil
 				}
 				bpgMemRows(row, mems(g), mems(p), !ok)
+			}
+			if csg, okG := vrNum(g["cold_start_ms"]); okG && csg > 0 {
+				if csp, okP := vrNum(p["cold_start_ms"]); okP && csp > 0 {
+					row.set("cold_start_ms_g", bpgRound(csg, 1))
+					row.set("cold_start_ms_p", bpgRound(csp, 1))
+				}
+			}
+			if cug, okG := vrNum(g["cache_speedup"]); okG && cug > 0 {
+				if cup, okP := vrNum(p["cache_speedup"]); okP && cup > 0 {
+					row.set("cache_speedup_g", bpgRound(cug, 2))
+					row.set("cache_speedup_p", bpgRound(cup, 2))
+				}
 			}
 			rows = append(rows, row)
 		}

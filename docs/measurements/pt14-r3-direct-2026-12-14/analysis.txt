@@ -1,0 +1,50 @@
+== r3.log: U=6 C=6 F=3 voids=0
+  U wall median 9.280 range (9.237, 9.282)
+  C wall   median 9.296 range 9.249-9.301  share-of-Usum 100.2%
+  C gemv   median 1.365 range 1.357-1.366  share-of-Usum 14.7%
+  C attn   median 4.428 range 4.405-4.429  share-of-Usum 47.7%
+  C rec    median 0.143 range 0.142-0.143  share-of-Usum 1.5%
+  C glue   median 0.019 range 0.019-0.019  share-of-Usum 0.2%
+  C moe    median 3.314 range 3.298-3.317  share-of-Usum 35.7%
+  C catSum median 9.269 range 9.222-9.274  share-of-Usum 99.9%
+  validity: median C catSum / median U wall = 0.9988
+  D per round [1.107, 1.114, 1.111, 1.114, 1.114, 1.116] median 1.114 S 0.009
+  verdict: MET (attention largest)
+  F wall   median 10.305 range 10.303-10.318
+  F gemv   median 1.364 range 1.364-1.365
+  F attn   median 4.430 range 4.427-4.431
+  F rec    median 0.143 range 0.143-0.143
+  F glue   median 0.019 range 0.019-0.019
+  F moe    median 4.321 range 4.318-4.337
+  F catSum median 10.278 range 10.276-10.291
+  F route  median 0.355 range 0.354-0.355
+  F admit  median 1.709 range 1.709-1.718
+  F expert median 1.447 range 1.446-1.452
+  F fold   median 0.043 range 0.043-0.043
+  F shared median 0.729 range 0.729-0.730
+  F moe - C moe (median): 1.007
+== r2.log: U=6 C=6 F=3 voids=0
+  U wall median 32.451 range (32.44, 32.456)
+  C wall   median 32.517 range 32.515-32.522  share-of-Usum 100.2%
+  C gemv   median 5.461 range 5.459-5.462  share-of-Usum 16.8%
+  C attn   median 13.073 range 13.071-13.075  share-of-Usum 40.3%
+  C rec    median 0.573 range 0.573-0.573  share-of-Usum 1.8%
+  C glue   median 0.077 range 0.077-0.078  share-of-Usum 0.2%
+  C moe    median 13.229 range 13.227-13.231  share-of-Usum 40.8%
+  C catSum median 32.412 range 32.410-32.417  share-of-Usum 99.9%
+  validity: median C catSum / median U wall = 0.9988
+  D per round [-0.157, -0.157, -0.154, -0.153, -0.158, -0.156] median -0.157 S 0.005
+  verdict: NOT MET (MoE FFN largest)
+  F wall   median 36.642 range 36.639-36.644
+  F gemv   median 5.459 range 5.459-5.461
+  F attn   median 13.073 range 13.073-13.074
+  F rec    median 0.573 range 0.573-0.573
+  F glue   median 0.077 range 0.077-0.077
+  F moe    median 17.351 range 17.351-17.357
+  F catSum median 36.536 range 36.534-36.540
+  F route  median 1.416 range 1.415-1.417
+  F admit  median 6.913 range 6.910-6.915
+  F expert median 5.786 range 5.785-5.788
+  F fold   median 0.174 range 0.173-0.174
+  F shared median 2.919 range 2.919-2.920
+  F moe - C moe (median): 4.122
