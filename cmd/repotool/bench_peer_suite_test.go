@@ -236,3 +236,183 @@ func TestBenchPeerSuite_PreflightOnly(t *testing.T) {
 		t.Fatalf("preflight-only should not write decode.json")
 	}
 }
+
+// TestBenchPeerSuite_voidedSessionGradesVoid runs the suite at its defaults (no BENCH_SWAP_VOID_STOP, so a void is
+// recorded rather than re-run) against fake engines, voids each session through an injected probe, and grades what the
+// suite wrote: every decode and first-token record must carry the void, and every graded row must read VOID. The clean
+// case is the control: the same session with no void grades rows that are not VOID. A peer whose server cannot start
+// must still appear, as an error record and an error arm that grade VOID, rather than drop out of the files.
+func TestBenchPeerSuite_voidedSessionGradesVoid(t *testing.T) {
+	for _, k := range []string{"BENCH_SWAP_VOID_STOP", "BENCH_SWAP_VOID_MB", "BENCH_SWAPIN_VOID_MB", "BENCH_SWAPOUT_VOID_MB", "BENCH_SWAP_KILL_MB"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("BENCH_MAX_LOADAVG", "999")
+	machine := func(swapMB float64) map[string]any {
+		return map[string]any{
+			"loadavg": []float64{0.2, 0.2, 0.2}, "available_mb": 32000.0, "ncores": 8,
+			"swap_mb": swapMB, "swapin_mb": 0.0, "swapout_mb": 0.0,
+		}
+	}
+	cleanMachine := func() map[string]any { return machine(0) }
+	zero := 0.0
+	cleanSwap := func() *bpSwapWatch {
+		return newBPSwapWatch(func() *float64 { return &zero }, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
+	}
+	// growingSwap reads 0 MB at the session's start and 500 MB at every later reading: the in-session swap watch voids.
+	growingSwap := func() *bpSwapWatch {
+		reads := 0
+		return newBPSwapWatch(func() *float64 {
+			reads++
+			v := 0.0
+			if reads > 1 {
+				v = 500
+			}
+			return &v
+		}, func() (*float64, *float64) { return &zero, &zero }, map[string]string{})
+	}
+	// endSwap reads 0 MB of system swap at each cell's start and 500 MB at its end: the end-of-cell check voids.
+	endSwap := func() func() map[string]any {
+		calls := 0
+		return func() map[string]any {
+			calls++
+			if calls%2 == 0 {
+				return machine(500)
+			}
+			return machine(0)
+		}
+	}
+
+	cases := []struct {
+		name     string
+		swap     func() *bpSwapWatch
+		machine  func() map[string]any
+		wantVoid string
+		// peerFails replaces the peer's server with one that cannot start: its session writes no records of its own.
+		peerFails bool
+	}{
+		{"clean", cleanSwap, cleanMachine, "", false},
+		{"swapDuringSession", growingSwap, cleanMachine, "swap grew +500.0 MB", false},
+		{"endOfCellCheck", cleanSwap, endSwap(), "swap grew +500.0 MB", false},
+		{"peerServerFails", cleanSwap, cleanMachine, "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			cfg := bpFakeConfig(t, filepath.Join(dir, "fake.jsonl"), "BP_FAKE_PROMPT_TOKENS=128")
+			cfg.IdleGate = "load"
+			cfg.SwapScope = "system"
+			cfg.ContinueOnVoid = true
+			cfg.AllowNoIdentity = true
+			cfg.StopSettle = 0
+			cfg.Probes.Swap = tc.swap
+			cfg.Probes.Machine = tc.machine
+			if tc.peerFails {
+				cfg.Llamacpp = filepath.Join(dir, "no-such-llama-server")
+			}
+
+			promptsFile := filepath.Join(dir, "prompts.json")
+			pb, _ := json.Marshal(map[string]bpPromptEntry{
+				"m:128": {Text: strings.Repeat("word ", 128), Tokens: 128, Format: "essay-v2"},
+				"m:512": {Text: strings.Repeat("word ", 128), Tokens: 128, Format: "essay-v2"},
+			})
+			if err := os.WriteFile(promptsFile, pb, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg.PromptsPath = promptsFile
+
+			outDir := filepath.Join(dir, "out")
+			rc, err := bpsRun(cfg, &bpActiveProc{}, bpsOpts{
+				Backend: "metal", Models: []string{"m"}, Engines: []string{"goinfer", "llamacpp"},
+				PrefillDepths: []int{512}, DecodeDepths: []int{128},
+				Ctx: 4096, Runs: 2, NComp: 2, NGen: 6, PrefillN: 2,
+			}, outDir)
+			if rc != 0 || err != nil {
+				t.Fatalf("bpsRun rc=%d err=%v; a void is recorded and the run continues", rc, err)
+			}
+
+			var decode []map[string]any
+			db, err := os.ReadFile(filepath.Join(outDir, "decode.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(db, &decode); err != nil {
+				t.Fatal(err)
+			}
+			engines := map[string]bool{}
+			for _, r := range decode[1:] {
+				engines[r["engine"].(string)] = true
+				if tc.peerFails && r["engine"] == "llamacpp" {
+					if e, _ := r["error"].(string); e == "" {
+						t.Errorf("failed peer session's decode record has no error: %v", r)
+					}
+					continue
+				}
+				sv, _ := bpgObj(bpgObj(r["counts"])["swap"])["swap_void"].(string)
+				if tc.wantVoid == "" && sv != "" {
+					t.Errorf("decode record %v/%v: swap_void %q on a clean session", r["engine"], r["depth"], sv)
+				}
+				if tc.wantVoid != "" && !strings.Contains(sv, tc.wantVoid) {
+					t.Errorf("decode record %v/%v: counts.swap.swap_void = %q, want it to contain %q", r["engine"], r["depth"], sv, tc.wantVoid)
+				}
+			}
+			if !engines["goinfer"] || !engines["llamacpp"] {
+				t.Fatalf("decode records for engines %v, want goinfer and llamacpp", engines)
+			}
+
+			var prefill map[string]any
+			fb, err := os.ReadFile(filepath.Join(outDir, "prefill.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(fb, &prefill); err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range prefill["cells"].([]any) {
+				for _, eng := range []string{"goinfer", "llamacpp"} {
+					arm := bpgObj(bpgObj(c)[eng])
+					if tc.peerFails && eng == "llamacpp" {
+						if e, _ := arm["error"].(string); e == "" {
+							t.Errorf("failed peer session's first-token arm has no error: %v", arm)
+						}
+						continue
+					}
+					sv, _ := bpgObj(arm["swap"])["swap_void"].(string)
+					if tc.wantVoid == "" && sv != "" {
+						t.Errorf("first-token arm %s: swap_void %q on a clean session", eng, sv)
+					}
+					if tc.wantVoid != "" && !strings.Contains(sv, tc.wantVoid) {
+						t.Errorf("first-token arm %s: swap.swap_void = %q, want it to contain %q", eng, sv, tc.wantVoid)
+					}
+				}
+			}
+
+			var gradeBuf bytes.Buffer
+			if err := bpgGrade([]string{outDir}, &gradeBuf); err != nil {
+				t.Fatalf("bpgGrade: %v", err)
+			}
+			graded := map[string]int{}
+			file := ""
+			for line := range strings.SplitSeq(strings.TrimSpace(gradeBuf.String()), "\n") {
+				if f, ok := strings.CutPrefix(line, "## "); ok {
+					file = f
+					continue
+				}
+				var row map[string]any
+				if err := json.Unmarshal([]byte(line), &row); err != nil {
+					t.Fatalf("grade line %q: %v", line, err)
+				}
+				outcome, _ := row["outcome"].(string)
+				if outcome == "" {
+					continue
+				}
+				graded[file]++
+				if wantVoid := tc.wantVoid != "" || tc.peerFails; (outcome == "VOID") != wantVoid {
+					t.Errorf("%s: graded outcome %s, want VOID=%v: %s", file, outcome, wantVoid, line)
+				}
+			}
+			if graded["out/decode.json"] == 0 || graded["out/prefill.json"] == 0 {
+				t.Fatalf("graded rows per file %v, want decode and first-token rows\n%s", graded, gradeBuf.String())
+			}
+		})
+	}
+}
