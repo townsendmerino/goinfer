@@ -75,6 +75,70 @@ func TestComputeInvFreq_llama3(t *testing.T) {
 	}
 }
 
+// With low_freq_factor == high_freq_factor (Llama 4 Scout) HF's _compute_llama3_parameters has an empty smooth band: a
+// wavelength above original_max_position_embeddings/low_freq_factor is divided by factor (strictly greater, as HF's
+// torch.where(wavelen > low_freq_wavelen, ...)), every other one is unchanged, and none is NaN.
+func TestComputeInvFreq_llama3EqualBandFactors(t *testing.T) {
+	sc, err := ParseScaling([]byte(`{"factor":16.0,"high_freq_factor":1.0,"low_freq_factor":1.0,"original_max_position_embeddings":8192,"rope_type":"llama3"}`))
+	if err != nil {
+		t.Fatalf("Llama 4 Scout's rope_scaling is refused: %v", err)
+	}
+	const base, dim = 500000.0, 128 // Scout's rope_theta and head_dim
+	plain := ComputeInvFreq(base, dim, nil)
+	got := ComputeInvFreq(base, dim, sc)
+	sawKept, sawDivided := false, false
+	for d, f := range plain {
+		want := f
+		if 2*math.Pi/f > 8192 {
+			want, sawDivided = f/16, true
+		} else {
+			sawKept = true
+		}
+		if got[d] != want {
+			t.Errorf("invFreq[%d] = %v, want %v (wavelen %.1f)", d, got[d], want, 2*math.Pi/f)
+		}
+	}
+	if !sawKept || !sawDivided {
+		t.Errorf("Scout's params did not reach both bands (kept=%v divided=%v)", sawKept, sawDivided)
+	}
+
+	// A wavelength exactly on the boundary is not above it, so it is kept, not the smooth formula's 0/0.
+	boundary := []float64{1} // wavelength 2π
+	applyLlama3Scaling(boundary, &Scaling{Kind: ScaleLlama3, Factor: 16, LowFreqFactor: 1, HighFreqFactor: 1, OrigMaxPosition: 2 * math.Pi})
+	if boundary[0] != 1 {
+		t.Errorf("boundary wavelength: invFreq = %v, want 1 (unchanged)", boundary[0])
+	}
+}
+
+// ParseScaling refuses llama3 parameters the band split cannot use: high_freq_factor below low_freq_factor, and a
+// non-positive low_freq_factor (the low-frequency wavelength divides by it).
+func TestParseScaling_llama3RefusesUnusableBands(t *testing.T) {
+	for _, js := range []string{
+		`{"rope_type":"llama3","factor":8,"low_freq_factor":4,"high_freq_factor":1,"original_max_position_embeddings":8192}`,
+		`{"rope_type":"llama3","factor":8,"low_freq_factor":0,"high_freq_factor":4,"original_max_position_embeddings":8192}`,
+		`{"rope_type":"llama3","factor":8,"low_freq_factor":0,"high_freq_factor":0,"original_max_position_embeddings":8192}`,
+	} {
+		if sc, err := ParseScaling([]byte(js)); err == nil {
+			t.Errorf("%s: accepted as %+v; want a refusal", js, sc)
+		}
+	}
+}
+
+// rope_type "default" is plain RoPE in HF (the rotary embedding calls compute_default_rope_parameters for it), so a
+// rope_scaling object naming it, as Seed-OSS's does, is no scaling.
+func TestParseScaling_defaultIsPlainRoPE(t *testing.T) {
+	for _, js := range []string{`{"rope_type":"default"}`, `{"type":"default"}`, `{"rope_type":"default","factor":4.0}`} {
+		sc, err := ParseScaling([]byte(js))
+		if err != nil {
+			t.Errorf("%s: refused: %v", js, err)
+			continue
+		}
+		if sc != nil {
+			t.Errorf("%s: scaling %+v, want nil (plain RoPE)", js, sc)
+		}
+	}
+}
+
 // TestApplyRoPE_partialRotary: with rotaryDim < headDim the trailing dims are
 // passed through unrotated, and the rotated block matches a full-rotary call on
 // just that block.
