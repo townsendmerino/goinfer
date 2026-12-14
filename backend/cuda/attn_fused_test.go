@@ -72,22 +72,46 @@ func TestAttnFused_vsExact(t *testing.T) {
 	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused96 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) {
 		t.Skip("attn_fused pipelines not loaded (set GOINFER_CUDA_FAST_PREFILL=1)")
 	}
+	var pipe256X Pipeline
+	var pipe256XErr error
+	if e := r.do(func() error {
+		bmod, err := r.compileKV(r.kvPTX8(attnFusedBMPTX, attnFusedBMKV16PTX, attnFusedBMKV8PTX))
+		if err != nil {
+			pipe256XErr = err
+			return nil
+		}
+		p, err := r.dev.NewComputePipeline(bmod, "attn_fused_hd256_x")
+		if err != nil {
+			pipe256XErr = err
+			return nil
+		}
+		pipe256X = p
+		return nil
+	}); e != nil && pipe256XErr == nil {
+		pipe256XErr = e
+	}
 
 	type seam struct {
-		name     string
-		nH, nKV  int
-		hd       int
-		window   int32
-		sinks    bool
-		M        int
-		startPos int
+		name         string
+		nH, nKV      int
+		hd           int
+		window       int32
+		sinks        bool
+		M            int
+		startPos     int
+		hd256x       bool
+		outlierSharp bool
+		f16KV        bool
+		paged        bool
+		reportOnly   bool
 	}
 	// M ∈ {1, 7, 64, 65, 512} crosses the 64-row tile boundary from both sides; startPos ∈ {0, 5,
 	// large} covers the fresh pass and the chunked pass (prefillChunked calls with startPos > 0).
-	// hd 256 is attn_fused_hd256 (opt-in, useAttnFused256) on its 32-key tile; its gqa seam is Qwen3.6-35B-A3B's 16 query heads
-	// over 2 KV heads (8:1), and startPos 1024 puts its key tiles across a KV block boundary at an odd tile.
+	// hd 256 is attn_fused_hd256 (opt-in, useAttnFused256) on its 32-key tile; hd256x is attn_fused_hd256_x
+	// (split-f16 Q and P, 8 warps on the same tile). Their gqa seam is 16 query heads over 2 KV heads (8:1),
+	// and startPos 1024 puts their key tiles across a KV block boundary at an odd tile.
 	var cases []seam
-	for _, hd := range []int{64, 96, 128, 256} {
+	addSeams := func(prefix string, hd int, hd256x bool) {
 		gq := 8
 		if hd == 256 {
 			gq = 16
@@ -95,14 +119,55 @@ func TestAttnFused_vsExact(t *testing.T) {
 		for _, M := range []int{1, 7, 64, 65, 512} {
 			for _, sp := range []int{0, 5, 1024} {
 				cases = append(cases,
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/mha", hd, M, sp), 4, 4, hd, 0, false, M, sp},
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/gqa", hd, M, sp), gq, 2, hd, 0, false, M, sp},
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/window", hd, M, sp), 4, 2, hd, 96, false, M, sp},
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/sinks", hd, M, sp), 4, 2, hd, 0, true, M, sp},
-					seam{fmt.Sprintf("hd%d/M%d/sp%d/window+sinks+gqa", hd, M, sp), 8, 2, hd, 96, true, M, sp},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/mha", prefix, M, sp), nH: 4, nKV: 4, hd: hd, M: M, startPos: sp, hd256x: hd256x},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/gqa", prefix, M, sp), nH: gq, nKV: 2, hd: hd, M: M, startPos: sp, hd256x: hd256x},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/window", prefix, M, sp), nH: 4, nKV: 2, hd: hd, window: 96, M: M, startPos: sp, hd256x: hd256x},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/sinks", prefix, M, sp), nH: 4, nKV: 2, hd: hd, sinks: true, M: M, startPos: sp, hd256x: hd256x},
+					seam{name: fmt.Sprintf("%s/M%d/sp%d/window+sinks+gqa", prefix, M, sp), nH: 8, nKV: 2, hd: hd, window: 96, sinks: true, M: M, startPos: sp, hd256x: hd256x},
 				)
 			}
 		}
+	}
+	for _, hd := range []int{64, 96, 128, 256} {
+		addSeams(fmt.Sprintf("hd%d", hd), hd, false)
+	}
+	addSeams("hd256x", 256, true)
+
+	// Outlier Q/K channels (30-100x the base dims in both 128-dim halves) + sharp attention + non-identity
+	// paged KV, for both hd 256 entries. f16kv rounds K/V through f16rne so both paths see identical f16 cache
+	// values; f32kv leaves K/V raw f32. Errors are reported rather than held to a tighter bar.
+	for _, f16KV := range []bool{true, false} {
+		kvTag := "f32kv"
+		if f16KV {
+			kvTag = "f16kv"
+		}
+		cases = append(cases,
+			seam{
+				name:         fmt.Sprintf("hd256/outlier+sharp/%s", kvTag),
+				nH:           16,
+				nKV:          2,
+				hd:           256,
+				M:            65,
+				startPos:     100,
+				outlierSharp: true,
+				f16KV:        f16KV,
+				paged:        true,
+				reportOnly:   true,
+			},
+			seam{
+				name:         fmt.Sprintf("hd256x/outlier+sharp/%s", kvTag),
+				nH:           16,
+				nKV:          2,
+				hd:           256,
+				M:            65,
+				startPos:     100,
+				hd256x:       true,
+				outlierSharp: true,
+				f16KV:        f16KV,
+				paged:        true,
+				reportOnly:   true,
+			},
+		)
 	}
 
 	for _, c := range cases {
@@ -119,6 +184,85 @@ func TestAttnFused_vsExact(t *testing.T) {
 				kc[i] = float32(math.Cos(float64(i) * 0.21))
 				vc[i] = float32(math.Sin(float64(i)*0.13)) * 0.7
 			}
+			scale := float32(0.125)
+			if c.outlierSharp {
+				scale = float32(1.0 / math.Sqrt(float64(c.hd)))
+				// Base scale is 0.5; four channels (two cancelling pairs, one in each 128-dim half) carry
+				// 30-100x magnitudes with key-alternating signs so Q rounding shifts relative logits.
+				for i := range kc {
+					kc[i] *= 0.5
+				}
+				for m := range c.M {
+					for h := range c.nH {
+						off := m*qDim + h*c.hd
+						mag0 := 40.0 + 10.0*math.Sin(float64(m*17+h*13)*0.29)
+						mag1 := 35.0 + 15.0*math.Cos(float64(m*11+h*19)*0.31)
+						q[off+3] = float32(mag0)
+						q[off+47] = float32(-mag0 + 0.35*math.Cos(float64(m*7+h*5)*0.41))
+						q[off+131] = float32(mag1)
+						q[off+219] = float32(-mag1 + 0.35*math.Sin(float64(m*13+h*3)*0.37))
+						// Sharp attention channels driving high-mass peaks at selected keys.
+						q[off+8] = 12.0
+						q[off+9] = float32(12.0 * math.Cos(float64(m*3+h)*0.17))
+						q[off+136] = 12.0
+						q[off+137] = float32(12.0 * math.Sin(float64(m*5+h)*0.19))
+					}
+				}
+				for s := range nKeys {
+					for kvh := range c.nKV {
+						koff := s*kvDim + kvh*c.hd
+						sgn0 := 1.0
+						if (s+kvh)%2 != 0 {
+							sgn0 = -1.0
+						}
+						km0 := 36.0 + 8.0*math.Cos(float64(s*5+kvh*7)*0.23)
+						kc[koff+3] = float32(sgn0 * km0)
+						kc[koff+47] = float32(sgn0 * (km0 + 0.25*math.Sin(float64(s*3+kvh)*0.53)))
+						sgn1 := 1.0
+						if (s/3+kvh)%2 != 0 {
+							sgn1 = -1.0
+						}
+						km1 := 32.0 + 12.0*math.Sin(float64(s*9+kvh*11)*0.19)
+						kc[koff+131] = float32(sgn1 * km1)
+						kc[koff+219] = float32(sgn1 * (km1 + 0.25*math.Cos(float64(s*7+kvh)*0.47)))
+						// Sharp peaks: an early sink-like key (0), a competing mid-sequence key (73) in another
+						// block, and a key (161) in the partial last tile.
+						switch s {
+						case 0:
+							kc[koff+8], kc[koff+136] = 8.0, 8.0
+						case 73:
+							kc[koff+8], kc[koff+9], kc[koff+136], kc[koff+137] = 7.5, 4.0, 7.5, 4.0
+						case 161:
+							kc[koff+8], kc[koff+136] = 8.5, 8.0
+						}
+					}
+				}
+			}
+			if c.f16KV {
+				for i, x := range kc {
+					kc[i] = f16rne(x)
+				}
+				for i, x := range vc {
+					vc[i] = f16rne(x)
+				}
+			}
+			kcUpload, vcUpload := kc, vc
+			var tabIDs []int32
+			if c.paged {
+				nBlocks := kvBlocksFor(nKeys)
+				poolRows := (nBlocks + 1) * 64 // physical block 0 is the zeroed null block
+				kcUpload = make([]float32, poolRows*kvDim)
+				vcUpload = make([]float32, poolRows*kvDim)
+				tabIDs = make([]int32, nBlocks)
+				for b := range nBlocks {
+					tabIDs[b] = int32(nBlocks - b)
+				}
+				for s := range nKeys {
+					phys := int(tabIDs[s>>6])*64 + (s & 63)
+					copy(kcUpload[phys*kvDim:(phys+1)*kvDim], kc[s*kvDim:(s+1)*kvDim])
+					copy(vcUpload[phys*kvDim:(phys+1)*kvDim], vc[s*kvDim:(s+1)*kvDim])
+				}
+			}
 			var sinkVals []float32
 			if c.sinks {
 				sinkVals = make([]float32, c.nH)
@@ -126,11 +270,10 @@ func TestAttnFused_vsExact(t *testing.T) {
 					sinkVals[i] = float32(math.Cos(float64(i)*1.7)) * 2
 				}
 			}
-			const scale = 0.125
 
 			var exact, fused []float32
 			err := r.do(func() error {
-				qb, kb, vb := r.tf(len(q)), r.tf(len(kc)), r.tf(len(vc))
+				qb, kb, vb := r.tf(len(q)), r.tf(len(kcUpload)), r.tf(len(vcUpload))
 				outA, outB := r.tf(c.M*qDim), r.tf(c.M*qDim)
 				sinkArg := ArgNull()
 				if c.sinks {
@@ -140,16 +283,24 @@ func TestAttnFused_vsExact(t *testing.T) {
 					}
 					sinkArg = Arg(sb)
 				}
-				for b, src := range map[Buffer][]float32{qb: q, kb: kc, vb: vc} {
+				for b, src := range map[Buffer][]float32{qb: q, kb: kcUpload, vb: vcUpload} {
 					if e := gpu.Upload(b, src); e != nil {
 						return e
 					}
 				}
-				kvt := r.kvIdentityTab(t, nKeys)
+				var kvt Buffer
+				if c.paged {
+					kvt = r.ti(len(tabIDs))
+					if e := gpu.Upload(kvt, tabIDs); e != nil {
+						return e
+					}
+				} else {
+					kvt = r.kvIdentityTab(t, nKeys)
+				}
 				args := func(dst Buffer) []gpu.KernelArg {
 					return []gpu.KernelArg{Arg(qb), Arg(kb), Arg(vb), Arg(kvt),
 						gpu.ArgValue(int32(c.nH)), gpu.ArgValue(int32(c.nKV)), gpu.ArgValue(int32(c.hd)),
-						gpu.ArgValue(int32(c.startPos)), gpu.ArgValue(float32(scale)),
+						gpu.ArgValue(int32(c.startPos)), gpu.ArgValue(scale),
 						gpu.ArgValue(c.window), gpu.ArgValue(int32(c.M)), Arg(dst), sinkArg}
 				}
 				// exact: attn_batched, one block per (head, query row)
@@ -167,14 +318,20 @@ func TestAttnFused_vsExact(t *testing.T) {
 				}
 				// fused: one block per (head, 64-row query tile)
 				pipe, shmem := r.attnFusedFor(c.hd)
-				if c.hd == 256 {
+				blockX := uint32(attnFusedThreads)
+				if c.hd256x {
+					if pipe256X == (Pipeline{}) {
+						return fmt.Errorf("attn_fused_hd256_x did not load: a missing kernel is not a pass (%v)", pipe256XErr)
+					}
+					pipe, shmem, blockX = pipe256X, attnFused256Shmem, 256
+				} else if c.hd == 256 {
 					if r.bAttnFused256 == (Pipeline{}) {
 						return fmt.Errorf("attn_fused_hd256 did not load: a missing kernel is not a pass")
 					}
 					pipe, shmem = r.bAttnFused256, attnFused256Shmem
 				}
 				fuCfg := LaunchConfig{GridX: uint32(c.nH), GridY: uint32((c.M + attnFusedBM - 1) / attnFusedBM),
-					GridZ: 1, BlockX: attnFusedThreads, BlockY: 1, BlockZ: 1, SharedMemBytes: shmem}
+					GridZ: 1, BlockX: blockX, BlockY: 1, BlockZ: 1, SharedMemBytes: shmem}
 				if e := r.launch(pipe, fuCfg, args(outB)...); e != nil {
 					return fmt.Errorf("attn_fused: %w", e)
 				}
@@ -215,6 +372,9 @@ func TestAttnFused_vsExact(t *testing.T) {
 					var dot, na, nb, maxDiff, ctxSq float64
 					for d := 0; d < c.hd; d++ {
 						a, b := float64(exact[off+d]), float64(fused[off+d])
+						if math.IsNaN(b) || math.IsInf(b, 0) {
+							t.Fatalf("%s: non-finite fused output %v at m=%d h=%d d=%d", c.name, b, m, h, d)
+						}
 						dot += a * b
 						na += a * a
 						nb += b * b
@@ -243,6 +403,9 @@ func TestAttnFused_vsExact(t *testing.T) {
 			t.Logf("%s: worst delta/|V|=%.3e (%s) worst cosine=%.8f (%s) worst |ctx|/|V|=%.2e "+
 				"cos-eligible=%d/%d", c.name, worstDelta, worstAt, worstCos, worstCosAt, worstCond,
 				c.M*c.nH-skippedCos, c.M*c.nH)
+			if c.reportOnly {
+				return
+			}
 			if worstDelta > attnFusedMaxDeltaVsV {
 				t.Errorf("max-delta %.3e of |V| at %s exceeds the bar %.0e",
 					worstDelta, worstAt, attnFusedMaxDeltaVsV)
