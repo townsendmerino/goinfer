@@ -502,6 +502,7 @@ func estimateSafetensorsWeightBytesWith(dir string, q quantMode, seams *loadSeam
 		if qc, qerr := wbuild.ParseCheckpointQuantConfig(cfg); qerr == nil && qc != nil && qc.Method == "mlx" {
 			r.MLXBits = qc.Bits
 		}
+		r.Kept = wbuild.Qwen4NgramKept(cfg)
 	}
 	return fit.SafetensorsWeightBytes(st.Names(), func(name string) ([]int, bool) {
 		t, err := st.Tensor(name)
