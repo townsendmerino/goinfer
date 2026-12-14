@@ -1,0 +1,9 @@
+[    0.0s] config qwen4_moe_text layers 4 ['linear_attention', 'linear_attention', 'linear_attention', 'indexed_attention'] ple_layer_ids [2]
+[    0.1s] n-gram table model.language_model.layers.1.ple.ple_embedding.ngram_embedding. 128 blocks, 160003584 rows
+[    7.0s] loaded 110 tensors; n-gram buffers stored == computed: {'model.layers.1.ple.ple_embedding.layer_multipliers': True, 'model.layers.1.ple.ple_embedding.ngram_heads_vocab_sizes': True, 'model.layers.1.ple.ple_embedding.ngram_heads_offsets': True}
+[    7.7s] prompt 21 tokens [760, 14367, 8213, 3162, 279, 2235, 2463, 11, 321, 1396, 10151, 279, 2748, 314, 279, 13721, 9283, 383, 1141, 13558, 310]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[   11.4s] argmax 68626 'AAF' hidden states 5 x 8192
+[   26.1s] continuation [68626, 105461, 83455, 76145, 185310, 9882, 105119, 184973] 'AAF牛皮xCAclcedelaped前沿 Welche'
+[   26.7s] wrote /home/francis/goinfer-work/pt9a/qwen4_moe_slice_golden.json.gz

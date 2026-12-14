@@ -1,0 +1,5 @@
+2026-12-13 17:48:14 PST start; free  186G
+Hint: A new version of huggingface_hub (2.7.0) is available! You are using version 1.17.0.
+To update, run: hf update
+path=/home/francis/models/qwen4-35b-a3b
+2026-12-13 17:55:39 PST exit 0; free  144G

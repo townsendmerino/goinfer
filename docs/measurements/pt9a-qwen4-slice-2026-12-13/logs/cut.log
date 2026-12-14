@@ -1,0 +1,6 @@
+  1/238 tensors, 1.0 GB
+  51/238 tensors, 5.4 GB
+  101/238 tensors, 18.9 GB
+  151/238 tensors, 34.9 GB
+  201/238 tensors, 46.5 GB
+wrote /home/francis/models/qwen4-35b-a3b-slice4/model.safetensors: 238 tensors, 49.84 GB of data; layers [0,4)
