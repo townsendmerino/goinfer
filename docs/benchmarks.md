@@ -235,8 +235,15 @@ A measurement enters a table **only if it satisfies all of**:
   CPUs busy (≤ `BENCH_MAX_BUSY`, 10%) and checks that no other timed workload is running. TE1
   attempt 5 passed its pre-registration (`docs/completed/task-test-efficiency-2026-09.md`): the A/A
   spread matched the load gate's (RMS ratio 1.04), and the gate held through an all-core hog and
-  released within 10 s. Linux keeps the load gate at 1.0. A Mac row records which gate admitted
+  released within 10 s. Linux keeps the load gate at 1.0 for `bench-peer`. A Mac row records which gate admitted
   it, and rows from before this date were admitted by the load average as described above.
+
+  **Update 2026-12-14: `BENCH_IDLE_GATE=instant` validated on Linux.** On an RTX 2070 SUPER / Ryzen 9
+  5900XT box (`serve-cuda` v0.27.0 A/A, 1.5B @ 128, 4 ABBA blocks / 12 pairs per gate), `instant`
+  matched and beat the load gate's A/A spread (RMS `ln(A/A)` 0.074% vs 0.188%, ratio 0.39), held
+  through a 32-thread CPU hog at 100.0% busy, and released 6.4 s after the hog stopped
+  ([`measurements/te1-linux-instant-2026-12-14/README.md`](measurements/te1-linux-instant-2026-12-14/README.md)).
+  `repotool bench-peer-suite` defaults to `-idle-gate instant` on both Linux and macOS.
 
 Anything not matching all of these is `—` and a re-measure, never a guess. This page
 exists *because* a sloppy comparison is worse than none: `docs/completed/gpu-assessment.md`
