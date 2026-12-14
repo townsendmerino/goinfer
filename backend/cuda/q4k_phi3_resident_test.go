@@ -142,7 +142,7 @@ func TestQ4KFastPrefill_phi3FidelityAndSpeed(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("no Phi-3 checkpoint at %s", path)
 	}
-	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "1")
+	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "q4k")
 	m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "q4k"})
 	if err != nil {
 		t.Fatalf("load: %v", err)

@@ -3,6 +3,7 @@
 package cuda
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -117,6 +118,7 @@ func TestGemmG32MMA_selector(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := &cudaResident{fastGemm: tc.fastGemm, actG32: true}
+			rr.fastG32 = true // the operator's opt-in; without it choosePassKernels keeps an actG32 pass exact (TestChoosePassKernels_g32OptIn)
 			rr.choosePassKernels(tc.promptLen-tc.M, tc.M, tc.tail, nil)
 			if got := rr.gemmG32MMAEligible(tc.kind, tc.K, tc.M); got != tc.want {
 				t.Errorf("gemmG32MMAEligible(%s, K=%d, M=%d) at prompt %d = %v, want %v", tc.kind, tc.K, tc.M, tc.promptLen, got, tc.want)
@@ -130,9 +132,55 @@ func TestGemmG32MMA_selector(t *testing.T) {
 
 // TestFusedAttnNote_namesOnlyLoadedG32Gemm checks that PrefillPath's note names gemm_g32_mma only when its module loaded.
 func TestFusedAttnNote_namesOnlyLoadedG32Gemm(t *testing.T) {
-	r := &cudaResident{fastGemm: true, actG32: true}
+	r := &cudaResident{fastGemm: true, actG32: true, fastG32: true}
 	note := r.fusedAttnNote()
 	if strings.Contains(note, "gemm_g32_mma (L3)") || !strings.Contains(note, "did not load") {
 		t.Errorf("no gemm_g32_mma pipeline loaded, yet the note reads %q", note)
+	}
+}
+
+// TestChoosePassKernels_g32OptIn holds an actG32 (q4k lane) model on the exact kernels unless the operator opts in with
+// GOINFER_CUDA_FAST_PREFILL=q4k, and an int4 model to its default (both levers) either way. It reads the knob through
+// fastPrefillEnabled and the decision through choosePassKernels and the selectors, as a load and a pass do.
+func TestChoosePassKernels_g32OptIn(t *testing.T) {
+	const M, hd = 1024, 96
+	for _, tc := range []struct {
+		knob     string
+		actG32   bool
+		wantFast bool
+	}{
+		{"", true, false},
+		{"1", true, false},
+		{"true", true, false},
+		{"attn", true, false},
+		{"gemm", true, false},
+		{"bogus", true, false},
+		{"q4k", true, true},
+		{"Q4K", true, true},
+		{"0", true, false},
+		{"", false, true},
+		{"1", false, true},
+		{"q4k", false, true},
+		{"0", false, false},
+	} {
+		t.Run(fmt.Sprintf("knob=%q/actG32=%v", tc.knob, tc.actG32), func(t *testing.T) {
+			r := &cudaResident{actG32: tc.actG32}
+			r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(tc.knob)
+			r.choosePassKernels(0, M, tailLastLogits, nil)
+			if got := !r.forceExactKernels && r.fastAttn; got != tc.wantFast {
+				t.Errorf("pass class fast=%v (forceExactKernels=%v fastAttn=%v), want fast=%v", got, r.forceExactKernels, r.fastAttn, tc.wantFast)
+			}
+			if tc.actG32 {
+				if got := r.gemmG32MMAEligible("q4k", 3072, M); got != tc.wantFast {
+					t.Errorf("gemmG32MMAEligible = %v, want %v", got, tc.wantFast)
+				}
+				if got := r.fusedMayServe(hd); got != (tc.wantFast && r.fastAttn) {
+					t.Errorf("fusedMayServe(%d) = %v, want %v", hd, got, tc.wantFast)
+				}
+				if (r.fastAttn || r.fastGemm) && tc.wantFast == strings.Contains(r.fusedAttnNote(), "exact kernels") {
+					t.Errorf("PrefillPath note %q disagrees with the pass class (fast=%v)", r.fusedAttnNote(), tc.wantFast)
+				}
+			}
+		})
 	}
 }

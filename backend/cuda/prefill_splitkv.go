@@ -161,7 +161,7 @@ func (r *cudaResident) foldEveryDepth(Ly *cudaLayer) bool {
 // with no attention cap, a head dim attn_fused.cu emits, and none of the model-wide classes choosePassKernels keeps exact.
 // It reads nothing a module load decides, so the plan and the loaded build answer alike.
 func (r *cudaResident) fusedMayServe(hd int) bool {
-	return r.fastAttn && r.attnCap == 0 && (hd == 64 || hd == 96 || hd == 128) && !r.recurrent() && !r.eModel
+	return r.fastAttn && r.attnCap == 0 && (hd == 64 || hd == 96 || hd == 128) && !r.recurrent() && !r.eModel && !r.g32Exact()
 }
 
 // anyFoldEveryDepth reports whether any layer takes the folded kernels at every depth.

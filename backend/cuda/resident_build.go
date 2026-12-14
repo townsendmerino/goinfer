@@ -477,9 +477,9 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 	for l := range r.layers {
 		r.eModel = r.eModel || r.layers[l].kvShared
 	}
-	r.fastAttn, r.fastGemm = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
+	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
 	if m.ExactPrefill() {
-		r.fastAttn, r.fastGemm = false, false
+		r.fastAttn, r.fastGemm, r.fastG32 = false, false, false
 	}
 	r.planning = true
 	// A MoE build whose context is planned opens its device and pays moe_route's local-memory pool (payRoutePool) before the plan

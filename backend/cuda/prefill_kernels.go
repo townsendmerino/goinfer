@@ -15,33 +15,45 @@ import (
 )
 
 // fastPrefillEnabled reports which fast prefill kernels are selected, per lever: L2 (fused attention) and L3
-// (tensor-core GEMM). They are separately selectable so each can be measured against the exact path alone, and so a
-// fidelity failure of the combined path can be attributed to a kernel.
+// (tensor-core GEMM), and g32, whether they also serve a model with per-32 activations (actG32, the q4k lane). The levers
+// are separately selectable so each can be measured against the exact path alone, and so a fidelity failure of the
+// combined path can be attributed to a kernel.
 //
 // Default on above fastPrefillFloor, and `=0` is a complete undo. The default rests on the fidelity gate passing at
 // every cell at or above that floor on both bench models and failing below it, which is why the floor is 512 and not
 // lower; that failure stands on the record (docs/code-notes/cuda.md#fastPrefillEnabled,
 // ). The exact path (attn_batched, gemv_w4a8_rn) stays bit-identical to the M=1
 // decode kernels, is what spec-decode verify and the parity gates run, and serves every shape the fast kernels decline
-// (hd not in {64,128}, M below the mma row floors, int8 bundles, K%32 != 0, every prompt below the floor).
+// (hd not in {64,96,128}, M below the mma row floors, int8 bundles, K%32 != 0, every prompt below the floor).
 //
-//	GOINFER_CUDA_FAST_PREFILL  unset | 1 | true   both levers — THE DEFAULT, above the floor
+// An actG32 model takes the levers only on the explicit q4k value: their fidelity evidence on that lane is one checkpoint,
+// with no registered gate, and its exact pass is bit-identical to the sequential path (prefill_g32.cu). Every other value
+// leaves it exact (choosePassKernels), so a setting of 1 written before the q4k lane had fast kernels keeps its meaning.
+//
+//	GOINFER_CUDA_FAST_PREFILL  unset | 1 | true   both levers — THE DEFAULT, above the floor; actG32 models stay exact
+//	                           q4k                 both levers, actG32 models included (attn_fused, gemm_g32_mma)
 //	                           0 | false | off    neither: the exact path everywhere (complete undo)
-//	                           attn                L2 only (fused attention; exact GEMV)
-//	                           gemm                L3 only (tensor-core GEMM; exact attention)
-func fastPrefillEnabled(v string) (attn, gemm bool) {
+//	                           attn                L2 only (fused attention; exact GEMV); actG32 models stay exact
+//	                           gemm                L3 only (tensor-core GEMM; exact attention); actG32 models stay exact
+func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "0", "false", "off":
-		return false, false
+		return false, false, false
 	case "attn":
-		return true, false
+		return true, false, false
 	case "gemm":
-		return false, true
+		return false, true, false
+	case "q4k":
+		return true, true, true
 	}
 	// Unset, "1", "true" or anything else: both levers. An unrecognised value takes the default, not off: a typo'd knob must
 	// not silently change which kernels serve production, and PrefillPath reports what is in use.
-	return true, true
+	return true, true, false
 }
+
+// g32Exact reports whether this is an actG32 model the operator has not opted in to the fast levers
+// (GOINFER_CUDA_FAST_PREFILL=q4k, fastPrefillEnabled): every one of its passes runs the exact kernels.
+func (r *cudaResident) g32Exact() bool { return r.actG32 && !r.fastG32 }
 
 // batchedHeadArgmax is tailAllArgmax's tail: ONE batched final norm, ONE batched head GEMV over all M rows, M argmax
 // reductions, then a 4-bytes-per-row readback. The per-row tail issues the head as an M=1 GEMV per row, re-reading the
@@ -260,6 +272,9 @@ func (r *cudaResident) aboveFastPrefillFloor() bool {
 // off, or neither kernel module loaded, in which case every selection site falls back to the exact path). GOINFER_CUDA_FAST_PREFILL_FLOOR=0 means "fast at any length", reported as 1: 0 is
 // the record's "never". The decoder uses it to decline reuse of a short prefix whose rows an exact-kernel request computed (decoder.declineShortLeadReuse).
 func (r *cudaResident) FastPrefillFloor() int {
+	if r.g32Exact() {
+		return 0 // choosePassKernels keeps every pass of a per-32 model that did not opt in on the exact kernels
+	}
 	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused96 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
 	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}) || r.gemmG32MMALoaded())
 	if !attn && !gemm {
