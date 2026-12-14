@@ -442,12 +442,12 @@ func TestSidecar_copiedF32BundleIsRebuilt(t *testing.T) {
 			if !bundleHeadIsCopied(t, cache) {
 				t.Fatal("the fixture is not a copied-f32 bundle")
 			}
-			got, err := EnsureCachedGIW(context.Background(), src, "f32", "cpu", embedInt4)
+			got, err := ensureCachedGIW(context.Background(), src, "f32", "cpu", embedInt4)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != cache {
-				t.Errorf("EnsureCachedGIW = %s, want %s", got, cache)
+				t.Errorf("ensureCachedGIW = %s, want %s", got, cache)
 			}
 			if bundleHeadIsCopied(t, got) {
 				t.Error("the sidecar was taken as fresh, and still copies its f32 weights")
@@ -670,7 +670,7 @@ func TestSidecar_copiedRouterStaysFresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := EnsureCachedGIW(context.Background(), src, "int8", "cpu", false)
+	got, err := ensureCachedGIW(context.Background(), src, "int8", "cpu", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -765,7 +765,7 @@ func TestSidecar_rewriteWhileLoaded(t *testing.T) {
 		t.Run(fmt.Sprintf("replacement refused=%v", refused), func(t *testing.T) {
 			dir := t.TempDir()
 			src := q4kGGUF(t, dir, 2)
-			cache, err := EnsureCachedGIW(context.Background(), src, "int8", "cpu", false)
+			cache, err := ensureCachedGIW(context.Background(), src, "int8", "cpu", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -797,12 +797,12 @@ func TestSidecar_rewriteWhileLoaded(t *testing.T) {
 					return prev(from, to)
 				}
 			}
-			got, err := EnsureCachedGIW(context.Background(), src, "int8", "cpu", false)
+			got, err := ensureCachedGIW(context.Background(), src, "int8", "cpu", false)
 			if err != nil {
 				t.Fatalf("rebuilding a sidecar a model holds mapped: %v", err)
 			}
 			if got != cache {
-				t.Errorf("EnsureCachedGIW = %s, want %s", got, cache)
+				t.Errorf("ensureCachedGIW = %s, want %s", got, cache)
 			}
 			newBytes, err := os.ReadFile(cache)
 			if err != nil {

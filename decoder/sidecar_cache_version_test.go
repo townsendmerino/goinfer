@@ -44,7 +44,7 @@ func stampWeightsVersion(t *testing.T, path string, v uint32) {
 }
 
 // TestEnsureCachedGIW_olderFormatIsRebuiltOnce: a sidecar in a format this build does not read is newer than its
-// source, so mtime alone would keep it forever. EnsureCachedGIW must refuse it for its version, rebuild it, and then
+// source, so mtime alone would keep it forever. ensureCachedGIW must refuse it for its version, rebuild it, and then
 // find the rebuilt file fresh, or every load would transcode.
 func TestEnsureCachedGIW_olderFormatIsRebuiltOnce(t *testing.T) {
 	// A tracked tiny checkpoint directory that transcodes without a tokenizer-bearing GGUF, copied so the sidecar is
@@ -65,9 +65,9 @@ func TestEnsureCachedGIW_olderFormatIsRebuiltOnce(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	cache, err := EnsureCachedGIW(ctx, src, "int4", "", false)
+	cache, err := ensureCachedGIW(ctx, src, "int4", "", false)
 	if err != nil {
-		t.Fatalf("first EnsureCachedGIW: %v", err)
+		t.Fatalf("first ensureCachedGIW: %v", err)
 	}
 	cur, err := giw.WeightsVersionFile(cache)
 	if err != nil {
@@ -79,9 +79,9 @@ func TestEnsureCachedGIW_olderFormatIsRebuiltOnce(t *testing.T) {
 	}
 
 	var again string
-	msg := captureStderr(t, func() { again, err = EnsureCachedGIW(ctx, src, "int4", "", false) })
+	msg := captureStderr(t, func() { again, err = ensureCachedGIW(ctx, src, "int4", "", false) })
 	if err != nil {
-		t.Fatalf("EnsureCachedGIW over a v%d sidecar: %v", cur-1, err)
+		t.Fatalf("ensureCachedGIW over a v%d sidecar: %v", cur-1, err)
 	}
 	if again != cache {
 		t.Errorf("rebuilt into %s, want the same sidecar %s", again, cache)
@@ -99,7 +99,7 @@ func TestEnsureCachedGIW_olderFormatIsRebuiltOnce(t *testing.T) {
 	m.Close()
 
 	// Once: the rebuilt sidecar is fresh, so a third call transcodes nothing.
-	msg = captureStderr(t, func() { _, err = EnsureCachedGIW(ctx, src, "int4", "", false) })
+	msg = captureStderr(t, func() { _, err = ensureCachedGIW(ctx, src, "int4", "", false) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func tinySource(t *testing.T) string {
 // The name carries the format version: "<base>.<quant>.<target>.v<N>.giw".
 func TestSidecarName_carriesTheFormatVersion(t *testing.T) {
 	src := tinySource(t)
-	cache, err := EnsureCachedGIW(context.Background(), src, "int4", "", false)
+	cache, err := ensureCachedGIW(context.Background(), src, "int4", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestSidecarName_carriesTheFormatVersion(t *testing.T) {
 func TestEnsureCachedGIW_adoptsAnUnversionedSidecarInThisFormat(t *testing.T) {
 	src := tinySource(t)
 	ctx := context.Background()
-	cache, err := EnsureCachedGIW(ctx, src, "int4", "", false)
+	cache, err := ensureCachedGIW(ctx, src, "int4", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestEnsureCachedGIW_adoptsAnUnversionedSidecarInThisFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got string
-	msg := captureStderr(t, func() { got, err = EnsureCachedGIW(ctx, src, "int4", "", false) })
+	msg := captureStderr(t, func() { got, err = ensureCachedGIW(ctx, src, "int4", "", false) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestEnsureCachedGIW_adoptsAnUnversionedSidecarInThisFormat(t *testing.T) {
 func TestEnsureCachedGIW_buildsAtDifferentFormatsKeepSeparateSidecars(t *testing.T) {
 	src := tinySource(t)
 	ctx := context.Background()
-	cache, err := EnsureCachedGIW(ctx, src, "int4", "", false)
+	cache, err := ensureCachedGIW(ctx, src, "int4", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,9 +190,9 @@ func TestEnsureCachedGIW_buildsAtDifferentFormatsKeepSeparateSidecars(t *testing
 		t.Fatal(err)
 	}
 	var again string
-	msg := captureStderr(t, func() { again, err = EnsureCachedGIW(ctx, src, "int4", "", false) })
+	msg := captureStderr(t, func() { again, err = ensureCachedGIW(ctx, src, "int4", "", false) })
 	if err != nil || again != cache {
-		t.Fatalf("EnsureCachedGIW = %q, %v; want %q", again, err, cache)
+		t.Fatalf("ensureCachedGIW = %q, %v; want %q", again, err, cache)
 	}
 	if strings.Contains(msg, "transcoding") {
 		t.Errorf("this build transcoded because the other build's file sits beside its own (stderr %q)", msg)
@@ -208,7 +208,7 @@ func TestEnsureCachedGIW_buildsAtDifferentFormatsKeepSeparateSidecars(t *testing
 func TestEnsureCachedGIW_leavesAnUnversionedSidecarOfAnotherFormat(t *testing.T) {
 	src := tinySource(t)
 	ctx := context.Background()
-	cache, err := EnsureCachedGIW(ctx, src, "int4", "", false)
+	cache, err := ensureCachedGIW(ctx, src, "int4", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,9 +218,9 @@ func TestEnsureCachedGIW_leavesAnUnversionedSidecarOfAnotherFormat(t *testing.T)
 	}
 	stampWeightsVersion(t, legacy, GIWFormatVersion-1)
 	var got string
-	msg := captureStderr(t, func() { got, err = EnsureCachedGIW(ctx, src, "int4", "", false) })
+	msg := captureStderr(t, func() { got, err = ensureCachedGIW(ctx, src, "int4", "", false) })
 	if err != nil || got != cache {
-		t.Fatalf("EnsureCachedGIW = %q, %v; want %q", got, err, cache)
+		t.Fatalf("ensureCachedGIW = %q, %v; want %q", got, err, cache)
 	}
 	if !strings.Contains(msg, "transcoding") || !strings.Contains(msg, "unversioned") {
 		t.Errorf("expected one transcode and a note about the old name (stderr %q)", msg)

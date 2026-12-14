@@ -24,6 +24,7 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/prequant"
+	"github.com/townsendmerino/goinfer/internal/runtime/sidecar"
 	"github.com/townsendmerino/goinfer/pull"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
@@ -168,7 +169,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 	switch route {
 	case routeStreamSidecar, routeSidecar:
 		if loadPath, err = ensureGIW(); err != nil {
-			if refused, ok := errors.AsType[*decoder.SidecarRefusal](err); ok {
+			if refused, ok := errors.AsType[*sidecar.Refusal](err); ok {
 				return nil, fmt.Errorf("load model (%s): %w", src, refused.Err)
 			}
 			if errors.Is(err, decoder.ErrLoadAborted) {
@@ -178,7 +179,7 @@ func Load(ctx context.Context, req Request) (*Result, error) {
 		}
 	case routeDirSidecar:
 		p, gerr := ensureGIW()
-		refused, isRefusal := errors.AsType[*decoder.SidecarRefusal](gerr)
+		refused, isRefusal := errors.AsType[*sidecar.Refusal](gerr)
 		switch {
 		case gerr == nil:
 			loadPath = p

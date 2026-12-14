@@ -47,7 +47,7 @@ const metaPrefixCap = 64 << 20
 // split-half, 4-row-interleaved layout) instead of kind 3
 // (decoder/serialize.go's weightMat vs weightMatKind3Only decides which tensors are eligible); every
 // other target, including giwcodec.TargetNone, writes kind 3 for every int4 tensor.
-// giwcodec.TargetForBackend derives a target from a backend name (EnsureCachedGIW);
+// giwcodec.TargetForBackend derives a target from a backend name (EnsureCached);
 // Parsegiwcodec.Target parses cmd/prequant's own -target flag. A cpu-arm64 target needs an arm64
 // box (the repack functions are NEON-only in aikit); a shape the repack rejects, or a non-arm64
 // build, falls back to kind 3 for that tensor, so any target is always safe to pass.
@@ -391,7 +391,7 @@ func PathIfCurrent(ops Ops, src, quant, backend string, embedInt4 bool) (string,
 }
 
 // Path is the sidecar .giw a load of ggufPath (a .gguf or a safetensors directory) at quant/backend's target and
-// embedInt4 setting opens, or builds first when it is not there or not fresh (EnsureCachedGIW). It reads nothing.
+// embedInt4 setting opens, or builds first when it is not there or not fresh (EnsureCached). It reads nothing.
 func Path(ops Ops, ggufPath, quant, backend string, embedInt4 bool) string {
 	return StreamCachePath(ops, ggufPath, quant, embedInt4, ops.TargetForBackend(backend))
 }

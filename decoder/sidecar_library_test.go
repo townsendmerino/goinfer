@@ -131,7 +131,7 @@ func mem1NeedsSidecarPlatform(t *testing.T) {
 }
 
 // G1: the library default opens the sidecar the app path builds, builds it once, and computes what the app path's two
-// steps (EnsureCachedGIW, then Load of the .giw) compute.
+// steps (ensureCachedGIW, then Load of the .giw) compute.
 func TestLoad_libraryDefaultOpensTheSidecar(t *testing.T) {
 	mem1NeedsSidecarPlatform(t)
 	src := tokenizerTinyGGUF(t, t.TempDir())
@@ -160,9 +160,9 @@ func TestLoad_libraryDefaultOpensTheSidecar(t *testing.T) {
 		t.Fatalf("the second Load rewrote the sidecar (mtime %v, then %v, err %v)", fi1.ModTime(), fi2.ModTime(), err)
 	}
 
-	p, err := EnsureCachedGIW(context.Background(), src, mem1Quant, "cpu", false)
+	p, err := ensureCachedGIW(context.Background(), src, mem1Quant, "cpu", false)
 	if err != nil || p != want {
-		t.Fatalf("EnsureCachedGIW = %q, %v; want %q", p, err, want)
+		t.Fatalf("ensureCachedGIW = %q, %v; want %q", p, err, want)
 	}
 	app, err := Load(p, Options{Quant: mem1Quant})
 	if err != nil {
@@ -170,7 +170,7 @@ func TestLoad_libraryDefaultOpensTheSidecar(t *testing.T) {
 	}
 	defer app.Close()
 	if got, ref := mem1Logits(t, m), mem1Logits(t, app); !slices.Equal(got, ref) {
-		t.Fatal("the library default's logits differ from the app path's (EnsureCachedGIW, then Load of the .giw)")
+		t.Fatal("the library default's logits differ from the app path's (ensureCachedGIW, then Load of the .giw)")
 	}
 }
 
