@@ -266,14 +266,101 @@ checks, and `podman start immich_server immich_machine_learning` on any exit. It
 first run's step walls). Start about 17:32 PST, expected finish about 18:05 PST (18:15 at the latest if the load is slow
 to settle after the photo server stops).
 
-### Fifth amendment, 2026-12-14: the remaining cells run `bench-peer-suite` at its defaults
+### Amendment, 2026-12-14 12:45 PST: the Apple M1 Pro machine (the Metal cells), before its first timed cell
+
+Filled in before any timed cell on this machine; nothing below changes a band, a bar or a guard. **Only the `dense` part
+is run from this amendment.** The `moe` part (the 26B and gpt-oss 20B) is held for the maintainer: the start check of
+the void rule cannot pass on this machine for either model (item 5). Its cells are not run until a dated amendment
+settles that.
+
+**The machine.** A MacBook Pro, Apple M1 Pro (8 cores), 16 GB of unified memory, macOS 26.7.3 (25G342), on mains power;
+every checkpoint on the internal SSD. Desktop apps stay open, so by day the 1-minute load sits at about 3 to 5 and other
+work on the machine raises it further; the job runs at night (case (a)).
+
+**What differs from the CUDA machine, and why.**
+- **No page-cache drop before a step.** macOS has no unprivileged per-file eviction (`posix_fadvise` does not exist there;
+  `purge` needs root). Each step instead waits for the 1-minute load to fall under 4.0, the harness's own void-at-start
+  threshold (half of 8 cores), and each cell runs behind the harness's darwin instant idle gate, as every Mac peer run
+  since 2026-10-02 has. The void rule is unchanged.
+- **mlx-lm is a fourth engine** on every small-model cell, as the Cells table registers.
+- **Memory is host only:** the peak physical footprint summed over each engine's process tree; unified memory has no
+  separate device figure.
+- **goinfer's gpt-oss 20B arm will not run here.** Maintainer decision of 2026-09: gpt-oss 20B is off-limits to goinfer on
+  this Mac by any path, after a decode on it drove system swap to 22.6 GB of a 23.5 GB swap file. Its peers' cells are
+  reported, not graded, when the `moe` part runs.
+- **No mlx-lm arm on the 26B or gpt-oss 20B.** Their MLX 4-bit checkpoints are about 15 and 12 GB. The 26B's is over the
+  Metal working set this machine recommends to a process (12,713 MB, as llama.cpp's log reads it), and gpt-oss's is at
+  its edge; with the GGUFs, goinfer's bundle and system swap on the same disk there was not room for both. mlx-lm on
+  these two is recorded as not attempted, for that reason, not as a load failure.
+
+**1. Harness.** The registered harness at `50e68f1d8` (`repotool` sha256 `8cb76979…`) for every step, and PR #1747's at
+`c63057654` (sha256 `04f52026…`) for the 26B and gpt-oss first-token steps, whose replies stream no text for a one-token
+request (the CUDA machine's fourth amendment). Each built with go 1.27.2 from a clean detached worktree and run from it.
+
+**2. Pins.**
+- **goinfer:** the `v0.27.0` tag (`3e61316ee`) from a clean detached worktree; the Metal server built there with
+  `CGO_ENABLED=0 go build ./cmd/serve` in `backend/metal` (go 1.27.2), sha256 `2c240c52…`. aikit v2.2.1.
+- **Ollama v0.40.22:** the release's `ollama-darwin.tgz`, its published sha256 (`52d17a0e…`) checked, unpacked under
+  `~/goinfer-bench/peers/`; the binary's sha256 `b8323008…`. Its own model store, made of APFS clones: the `q05`, `q15`
+  and `p3m-local` tags from the 0.32.5 store, and the `m26q4km` and `g20` tags with the CUDA machine's manifests and
+  small blobs and clones of the two GGUFs below. Every digest equals the CUDA machine's; the old store is untouched.
+- **Ollama 0.32.5** (Homebrew, its default store) as `ollama_old`: the bridge arm only.
+- **llama.cpp v1.1.1** (commit `1579b025`), built here: Release, `GGML_METAL=ON` with the library embedded, AppleClang 21,
+  CMake 4.5.1, the `llama-server` target; sha256 `9c2c81eb…`; the options are in its `CMakeCache.txt`.
+- **mlx-lm 0.32.2** with mlx 0.32.5, in its own venv (Python 3.13.12), the older install untouched;
+  `mlx_lm.server` sha256 `7c9271ec…`. mlx-community checkpoints: Qwen2.5-Coder-0.5B-Instruct-4bit at `6b16732e` and
+  Phi-3-mini-4k-instruct-4bit at `5b3819ed` (both new), and the Qwen2.5-Coder-1.5B-Instruct-4bit already on the machine.
+- **Checkpoints,** all under `~/models` on the internal SSD (the script refuses an archive path): the 0.5B and 1.5B
+  `Q4_K_M` GGUFs and Phi-3 mini's `q4` GGUF, the same files to every engine except mlx-lm, goinfer at `int4` (Phi-3 mini
+  at `q4k`). For the held `moe` part: the 26B as goinfer's `int4` bundle (sha256 `b8ab035c…`) against the `Q4_K_M` GGUF
+  (`f55fc9ef…`), both the CUDA machine's files; gpt-oss 20B as ggml-org's `MXFP4` GGUF (`27cd6c43…`).
+- **Prompts for the held part:** the 26B's at 512 tokens is the CUDA machine's calibrated file (`4f07c0bf…`). gpt-oss had
+  no 512-token prompt; `G20:512` was calibrated the same way, by the harness's own tool with the v0.27.0 CUDA server on
+  the CUDA machine (goinfer does not load gpt-oss on this Mac), into a copy of the harness's prompt file: 514 tokens,
+  every other entry equal to the harness's own, the file's sha256 `bcba0f30…`.
+
+**3. Fit checks** (2026-12-14 11:49–11:50 and 12:16 PST, the server and the flags each load starts with):
+- 0.5B and 1.5B at context 4,096: `metal-resident (int4)`, 2 KV slots each (4 asked for); Phi-3 mini (`q4k`):
+  `metal-resident (q4k)`, 2 KV slots, 0.78 GiB left for a request's own prefill. The `dense` part checks the same three
+  again with `-require-backend` for the first-token cells.
+- The 26B at context 2,048 with `-moe-cache-experts -require-backend`: `metal-resident (int4)`, weights 13.56 GiB, 2 KV
+  slots (0.87 GiB), 0.69 GiB left for a request's own prefill. It loaded by day with the desktop apps open.
+
+**4. How the `dense` cells run** ([`run-mac.sh`](run-mac.sh), part `dense`, one night job under the exclusive timing
+lock; the harness's defaults: 3 runs a decode cell, 6 requests a first-token cell, the zero swap bar,
+`BENCH_SWAP_VOID_STOP=3`, and `BENCH_SWAP_KILL_MB=1024`): decode at 128 for 0.5B and Phi-3 mini; the same for 1.5B with
+`ollama_old` as a fifth arm (the bridge); decode at 3,900 for all three; first token at 512 and 3,900 for all three.
+Engines goinfer, Ollama, llama.cpp, mlx-lm. A fit refusal exits 75 before any cell, and the night queue retries the job.
+
+**5. Smoke checks** (untimed, not graded; 2026-12-14):
+- **The small models, 11:50–11:56 PST:** the 0.5B decode with goinfer (`metal-resident (int4)`), Ollama v0.40.22,
+  llama.cpp v1.1.1, mlx-lm 0.32.2 and Ollama 0.32.5, and the 0.5B first token at 512 with the four engines: every arm
+  loaded and answered, token gates `ok`, whole memory readings, no swap growth.
+- **The 26B and gpt-oss, 12:16–12:37 PST: no cell started, for two reasons.**
+  - **The 26B cannot pass the void rule's start check on this machine, at any hour.** A cell starts only when available
+    memory is at least the model's fit need: goinfer's `fit:` banner once one has been read, else the checkpoint's file
+    size, with no margin. For the 26B that is 16,017 MB (the GGUF) before goinfer's banner and about 14,800 MB after it
+    (13.56 GiB of weights and 0.87 GiB of KV); the machine has 16,384 MB in all and showed 7,855 to 11,624 MB available
+    over the ten minutes. goinfer pages the 26B's experts, so its own fit check passes; the start check counts the whole
+    bundle. Changing the start check's need for this model is a guard threshold, which is the maintainer's.
+  - **gpt-oss's need is 12,109 MB (the GGUF),** at the edge of what this machine shows available with apps closed. Its
+    smoke cells voided on load instead: another job on the machine (a JavaScript test suite, not part of this run) held
+    the 1-minute load at 25 to 73 for the ten minutes.
+
+**6. Estimated wall:** the `dense` part, from the smoke's arm times (about 25 to 70 s an arm-run with server start, 4 or 5
+arms a cell, 3 runs) and the CUDA machine's first-token step: about 120 minutes, under the 3-hour budget. Queued
+not before 22:00 PST; expected to finish about 00:00 PST if it starts at 22:00.
+
+### Amendment, 2026-12-14: the remaining cells (Apple M1 Pro, then x86 CPU) run `bench-peer-suite` at its defaults
 
 Decided by the maintainer on 2026-12-14, before any remaining cell: the Apple M1 Pro cells, then the Ryzen 9 5900XT CPU
 cells, run `go run ./cmd/repotool bench-peer-suite` (merged as `1faf53372`;
 `cmd/repotool/bench_peer_suite.go:runBenchPeerSuite`) and are graded with `bench-peer-grade`, at the suite's defaults. The
 reason: one server lifecycle a model and engine replaces a server start and model load for every cell, which shortens the
 remaining machines' runs and needs no hand-built run plan. The bands, the 5% spread cap, the token and decode-path gates, 3
-runs a decode cell, 6 requests a first-token cell and the quant-class refusal are unchanged.
+runs a decode cell, 6 requests a first-token cell and the quant-class refusal are unchanged. For the Apple M1 Pro this
+replaces the harness and run plan of the amendment above (its items 1 and 4, `run-mac.sh` with `bench-peer` and
+`bench-peer-prefill`); that amendment's pins, fit checks and its hold on the `moe` part stand.
 
 Each registered setting this replaces, and what replaces it:
 - **8 completions of 64 tokens a run** ("Inherited unchanged") → **4 completions** a run (`-ncomp 4`), still 64 tokens.
