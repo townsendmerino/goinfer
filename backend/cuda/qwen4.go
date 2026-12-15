@@ -638,6 +638,8 @@ func (s *buildState) uploadQwen4Layer(r *cudaResident, l int, h *hlayer, L *cuda
 		if h.shGate.N > 0 {
 			L.shGateW = r.upW(h.shGate)
 		}
+		L.walk.FFN.FFN.MoE.SharedIntermediateDim = r.q4.params.sharedInter
+		L.walk.FFN.FFN.MoE.SharedUngated = false
 	}
 	L.q4 = ql
 	return nil
