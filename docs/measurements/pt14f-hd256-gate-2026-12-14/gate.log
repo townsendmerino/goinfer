@@ -1,0 +1,42 @@
+=== RUN   TestPT14_gate
+[gate] mode gate, cells [8192 24576], 12 prompts a cell, 32 positions a prompt, prompt-set hash 8d80ebdd7760f9bad9109a5b823ccba5d926223197b939b149167a7a9c34e282
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6834 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6702 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.97 GiB free — capping to 52 (3.52 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 290 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+[gate] 1/24 k8192/go0: agree exact 32 candidate 32 of 32; mean NLL exact 0.0868 candidate 0.0433; arms' argmax equal 32 of 32; 60 s elapsed, ~1371 s left
+[gate] 2/24 k8192/md0: agree exact 15 candidate 14 of 32; mean NLL exact 2.2150 candidate 2.2986; arms' argmax equal 30 of 32; 112 s elapsed, ~1230 s left
+[gate] 3/24 k8192/go1: agree exact 15 candidate 15 of 32; mean NLL exact 2.5135 candidate 2.4425; arms' argmax equal 27 of 32; 170 s elapsed, ~1188 s left
+[gate] 4/24 k8192/md1: agree exact 12 candidate 12 of 32; mean NLL exact 2.1699 candidate 2.1091; arms' argmax equal 31 of 32; 222 s elapsed, ~1109 s left
+[gate] 5/24 k8192/go2: agree exact 31 candidate 31 of 32; mean NLL exact 0.1096 candidate 0.0984; arms' argmax equal 32 of 32; 281 s elapsed, ~1066 s left
+[gate] 6/24 k8192/md2: agree exact 27 candidate 26 of 32; mean NLL exact 0.7026 candidate 0.6945; arms' argmax equal 31 of 32; 334 s elapsed, ~1001 s left
+[gate] 7/24 k8192/go3: agree exact 30 candidate 30 of 32; mean NLL exact 0.1545 candidate 0.1460; arms' argmax equal 32 of 32; 392 s elapsed, ~953 s left
+[gate] 8/24 k8192/md3: agree exact 24 candidate 23 of 32; mean NLL exact 1.5500 candidate 1.5448; arms' argmax equal 29 of 32; 447 s elapsed, ~895 s left
+[gate] 9/24 k8192/go4: agree exact 17 candidate 17 of 32; mean NLL exact 2.1917 candidate 2.3248; arms' argmax equal 30 of 32; 504 s elapsed, ~840 s left
+[gate] 10/24 k8192/md4: agree exact 19 candidate 19 of 32; mean NLL exact 2.3242 candidate 2.3010; arms' argmax equal 29 of 32; 557 s elapsed, ~780 s left
+[gate] 11/24 k8192/go5: agree exact 24 candidate 23 of 32; mean NLL exact 1.1663 candidate 1.1874; arms' argmax equal 31 of 32; 614 s elapsed, ~725 s left
+[gate] 12/24 k8192/md5: agree exact 24 candidate 24 of 32; mean NLL exact 0.6373 candidate 0.6397; arms' argmax equal 32 of 32; 668 s elapsed, ~668 s left
+[gate] 13/24 k24576/go0: agree exact 10 candidate 10 of 32; mean NLL exact 3.6793 candidate 3.8445; arms' argmax equal 30 of 32; 859 s elapsed, ~727 s left
+[gate] 14/24 k24576/md0: agree exact 8 candidate 7 of 32; mean NLL exact 4.0343 candidate 3.9732; arms' argmax equal 26 of 32; 1038 s elapsed, ~741 s left
+[gate] 15/24 k24576/go1: agree exact 31 candidate 31 of 32; mean NLL exact 0.1549 candidate 0.1446; arms' argmax equal 32 of 32; 1228 s elapsed, ~737 s left
+[gate] 16/24 k24576/md1: agree exact 18 candidate 16 of 32; mean NLL exact 2.7290 candidate 2.8353; arms' argmax equal 29 of 32; 1406 s elapsed, ~703 s left
+[gate] 17/24 k24576/go2: agree exact 32 candidate 32 of 32; mean NLL exact 0.0127 candidate 0.0595; arms' argmax equal 32 of 32; 1596 s elapsed, ~657 s left
+[gate] 18/24 k24576/md2: agree exact 23 candidate 24 of 32; mean NLL exact 0.9963 candidate 0.9311; arms' argmax equal 29 of 32; 1777 s elapsed, ~592 s left
+[gate] 19/24 k24576/go3: agree exact 30 candidate 31 of 32; mean NLL exact 0.2277 candidate 0.1920; arms' argmax equal 30 of 32; 1968 s elapsed, ~518 s left
+[gate] 20/24 k24576/md3: agree exact 14 candidate 15 of 32; mean NLL exact 2.7336 candidate 2.7864; arms' argmax equal 27 of 32; 2149 s elapsed, ~430 s left
+[gate] 21/24 k24576/go4: agree exact 14 candidate 13 of 32; mean NLL exact 2.2102 candidate 2.2406; arms' argmax equal 28 of 32; 2343 s elapsed, ~335 s left
+[gate] 22/24 k24576/md4: agree exact 24 candidate 24 of 32; mean NLL exact 0.8778 candidate 0.8793; arms' argmax equal 31 of 32; 2525 s elapsed, ~230 s left
+[gate] 23/24 k24576/go5: agree exact 23 candidate 23 of 32; mean NLL exact 0.8311 candidate 0.8960; arms' argmax equal 28 of 32; 2713 s elapsed, ~118 s left
+[gate] 24/24 k24576/md5: agree exact 15 candidate 14 of 32; mean NLL exact 1.9355 candidate 1.8648; arms' argmax equal 28 of 32; 2896 s elapsed, ~0 s left
+[gate] cell k8192: 12 prompts, agreement candidate 69.27% exact 70.31% (difference -1.04, lower bound -1.77); mean NLL candidate 1.31917 exact 1.31845 (ratio 1.00055, upper bound 1.02128)
+[gate] cell k24576: 12 prompts, agreement candidate 62.50% exact 63.02% (difference -0.52, lower bound -1.91); mean NLL candidate 1.72060 exact 1.70187 (ratio 1.01101, upper bound 1.03061)
+[gate] pooled: 24 prompts, 768 positions, agreement difference -0.781 (lower bound -1.555), NLL ratio 1.00644 (upper bound 1.02055), discordant positions 22
+[gate] VERDICT FAIL [agreement lower bound -1.55 pts < −1.00 KL ratio upper bound 1.021 > 1.010]
+--- PASS: TestPT14_gate (2914.93s)
+PASS
+ledger: 7 device(s) released in this run

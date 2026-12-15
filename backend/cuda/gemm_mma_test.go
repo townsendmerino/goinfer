@@ -228,3 +228,58 @@ func TestFastPrefillQ4K_optionReachesThePass(t *testing.T) {
 		})
 	}
 }
+
+// TestChoosePassKernels_hd256Default holds the hd 256 fused attention's pass class (attn256Pass, read by useAttnFused256)
+// to its contract: it is on wherever L2 is (the default, 1, attn, hd256, q4k), off under 0 and gemm, --exact-prefill clears
+// it, a recurrent model's pass takes it while its GEMMs stay exact (forceExactKernels), and a tail that needs
+// decode-identical numerics never does. The other levers' selection is the knob's own.
+func TestChoosePassKernels_hd256Default(t *testing.T) {
+	for _, tc := range []struct {
+		knob             string
+		exact, recurrent bool
+		tail             int
+		want256          bool
+	}{
+		{"", false, false, tailLastLogits, true},
+		{"", false, true, tailLastLogits, true},
+		{"1", false, true, tailLastLogits, true},
+		{"attn", false, true, tailLastLogits, true},
+		{"q4k", false, true, tailLastLogits, true},
+		{"hd256", false, false, tailLastLogits, true},
+		{"HD256", false, true, tailLastLogits, true},
+		{"gemm", false, true, tailLastLogits, false},
+		{"off", false, true, tailLastLogits, false},
+		{"0", false, true, tailLastLogits, false},
+		{"", true, true, tailLastLogits, false},
+		{"", false, true, tailAllLogits, false},
+		{"", false, true, tailHiddenLast, false},
+		{"", false, true, tailKVOnly, false},
+	} {
+		t.Run(fmt.Sprintf("knob=%q/exact=%v/recurrent=%v/tail=%d", tc.knob, tc.exact, tc.recurrent, tc.tail), func(t *testing.T) {
+			t.Setenv("GOINFER_CUDA_FAST_PREFILL", tc.knob)
+			r := &cudaResident{}
+			if tc.recurrent {
+				r.dnet = &dnetParams{}
+			}
+			r.selectFastPrefill(fastPrefillOptsModel{exact: tc.exact})
+			r.choosePassKernels(0, 1024, tc.tail, nil)
+			if r.attn256Pass != tc.want256 {
+				t.Errorf("attn256Pass = %v, want %v (fastAttn256=%v fastAttn=%v)", r.attn256Pass, tc.want256, r.fastAttn256, r.fastAttn)
+			}
+			wantAttn, wantGemm, _ := fastPrefillEnabled(tc.knob)
+			if tc.exact {
+				wantAttn, wantGemm = false, false
+			}
+			if r.fastAttn != wantAttn || r.fastGemm != wantGemm {
+				t.Errorf("levers attn=%v gemm=%v, want %v %v: the knob sets the other levers as fastPrefillEnabled does", r.fastAttn, r.fastGemm, wantAttn, wantGemm)
+			}
+			if tc.recurrent && !r.forceExactKernels {
+				t.Error("a recurrent model's pass left forceExactKernels clear: its GEMMs must stay exact")
+			}
+			r.kvI8 = true
+			if _, ok := r.useAttnFused256(1024); ok {
+				t.Error("useAttnFused256 served an int8 cache")
+			}
+		})
+	}
+}

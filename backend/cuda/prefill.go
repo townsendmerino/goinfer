@@ -414,7 +414,11 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 	// bit-identity contract, speculative verify's "verify == sequential greedy"), so the fast L2/L3 levers, cosine-close but
 	// not proven bit-identical, must not engage. forceExactKernels is a field, not a parameter, to avoid threading it
 	// through bGemvB's call sites (see its comment in resident.go).
-	r.forceExactKernels = tail != tailLastLogits && !(tail == tailKVOnly && r.chunkOrdinary) ||
+	exactTail := tail != tailLastLogits && !(tail == tailKVOnly && r.chunkOrdinary)
+	// The hd 256 fused attention (useAttnFused256) keeps the tail and the model classes below, except the recurrent
+	// model's and the row-batched bound's, which are about the GEMMs.
+	r.attn256Pass = r.fastAttn256 && r.fastAttn && !exactTail && !r.eModel && r.deepPlan == nil && !r.g32Exact()
+	r.forceExactKernels = exactTail ||
 		// Gated-DeltaNet: the fast levers' projection error feeds the recurrent state and compounds token after token, so they
 		// stay off.
 		r.recurrent() ||

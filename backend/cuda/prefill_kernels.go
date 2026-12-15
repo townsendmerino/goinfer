@@ -35,6 +35,12 @@ import (
 //	                           0 | false | off    neither: the exact path everywhere (complete undo)
 //	                           attn                L2 only (fused attention; exact GEMV); actG32 models stay exact
 //	                           gemm                L3 only (tensor-core GEMM; exact attention); actG32 models stay exact
+//	                           hd256               the default (kept so a setting written when head dim 256 was opt-in still reads)
+//
+// L2 includes the fused attention at head dim 256 (attn_fused_hd256, fastAttn256), which unlike the other levers also serves
+// a recurrent model's attention layers while its GEMMs stay exact. Its fidelity evidence is one model, ambiguous by its
+// registered gate, and it is on by the maintainer's decision (docs/measurements/pt14f-hd256-gate-2026-12-14/README.md); 0,
+// off, gemm and --exact-prefill turn it off.
 func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "0", "false", "off":
@@ -46,8 +52,8 @@ func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	case "q4k":
 		return true, true, true
 	}
-	// Unset, "1", "true" or anything else: both levers. An unrecognised value takes the default, not off: a typo'd knob must
-	// not silently change which kernels serve production, and PrefillPath reports what is in use.
+	// Unset, "1", "true", "hd256" or anything else: both levers. An unrecognised value takes the default, not off: a typo'd
+	// knob must not silently change which kernels serve production, and PrefillPath reports what is in use.
 	return true, true, false
 }
 
@@ -56,9 +62,10 @@ func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 // Options.ExactPrefill (--exact-prefill) clearing every lever, so it wins over both.
 func (r *cudaResident) selectFastPrefill(m residentModel) {
 	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
+	r.fastAttn256 = r.fastAttn
 	r.fastG32 = r.fastG32 || m.FastPrefillQ4K()
 	if m.ExactPrefill() {
-		r.fastAttn, r.fastGemm, r.fastG32 = false, false, false
+		r.fastAttn, r.fastGemm, r.fastG32, r.fastAttn256 = false, false, false, false
 	}
 }
 
@@ -327,6 +334,9 @@ func (r *cudaResident) attnFusedFor(hd int) (Pipeline, uint32) {
 // including TestPipelineLint_boundKernelsAreLaunched, which flags a field bound at every model load and launched by
 // nothing.
 func (r *cudaResident) useAttnFused(hd, M int) (uint32, bool) {
+	if hd == 256 {
+		return r.useAttnFused256(M)
+	}
 	if r.forceExactKernels || !r.fastAttn || r.attnCap != 0 || M < attnFusedMinRows || !r.aboveFastPrefillFloor() {
 		return 0, false
 	}
@@ -335,6 +345,25 @@ func (r *cudaResident) useAttnFused(hd, M int) (uint32, bool) {
 		return 0, false
 	}
 	return sh, true
+}
+
+// attnFused256Threads is attn_fused_hd256's block: 8 warps, 4 query strips of 16 rows times 2 halves of the head.
+const attnFused256Threads = 256
+
+// attnFused256Shmem is attn_fused_hd256's dynamic shared memory: Ksh[32][256+KPAD] plus Vtsh[256][32+KPAD], in halves.
+const attnFused256Shmem = 2 * (32*(256+attnFusedKPAD) + 256*(32+attnFusedKPAD))
+
+// useAttnFused256 is useAttnFused's rule at head dim 256, on wherever L2 is (fastAttn256, set with fastAttn by
+// selectFastPrefill, so GOINFER_CUDA_FAST_PREFILL=0 or =gemm and Options.ExactPrefill turn it off). attn256Pass replaces
+// forceExactKernels: it holds the same tail and model classes except two. A recurrent model's attention may take it (its
+// GEMMs stay exact), and so may a prompt past the row-batched attention's bound (prefillPastBoundExact keeps the GEMM exact
+// there, not the attention). The 64-row tile and the M and prompt floors are the other head dims'. An int8 cache keeps the
+// exact attention: the _kv8 build of the kernel has no fidelity reading.
+func (r *cudaResident) useAttnFused256(M int) (uint32, bool) {
+	if !r.attn256Pass || r.kvI8 || r.bAttnFused256 == (Pipeline{}) || r.attnCap != 0 || M < attnFusedMinRows || !r.aboveFastPrefillFloor() {
+		return 0, false
+	}
+	return attnFused256Shmem, true
 }
 
 // gemmMMAMinRows: tensor cores lose below a warp's worth of rows, so M<16 takes gemv_w4a8_rn, the exact path. 16 is two
