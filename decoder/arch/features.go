@@ -112,6 +112,9 @@ const (
 	// FeatQwen4 covers a Qwen4-MoE layer (opQwen4): 4-stream gated residual hyper-connections,
 	// QSA block-sparse attention indexer, and PLE n-gram embedding. CPU-only for now.
 	FeatQwen4 ResidentFeature = "qwen4"
+	// FeatPostNormEps marks a sandwich-norm family whose post-attention and post-MLP norms use a
+	// distinct epsilon from NormEps (Muse Glimmer: post_norm_eps=1e-8 vs rms_norm_eps=1e-5).
+	FeatPostNormEps ResidentFeature = "post-norm-eps"
 	// FeatLoopedLayers marks a looped decoder that re-runs its physical layer stack across multiple
 	// loops (Nanbeige: optional FinalNorm between loops). CPU-only until GPU residency is verified.
 	FeatLoopedLayers ResidentFeature = "looped-layers"
@@ -153,6 +156,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	// Gate on the SPECIFIC placement, not "anything but Pre2" — NormParallel is a
 	// third placement whose kernel is FeatParallelBlock, not sandwich norms.
 	add(a.NormPlacement == NormSandwich4, FeatSandwichNorm)
+	add(a.PostNormEps > 0 && a.PostNormEps != a.NormEps, FeatPostNormEps)
 	add(a.NormPlacement == NormPostOnly, FeatPostOnlyNorm)
 	add(a.QKNormWhole, FeatQKNormWhole)
 	add(a.QKNorm && a.QKNormPostRoPE, FeatQKNormPostRoPE)
@@ -269,6 +273,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 		switch {
 		case f == FeatPerLayerQueryHeads:
 		case f == FeatNSA:
+		case f == FeatPostNormEps:
 		case f == FeatLoopedLayers:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:

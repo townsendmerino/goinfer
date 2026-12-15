@@ -688,6 +688,35 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		c.Qwen4 = q4
 	}
 	switch c.ModelType {
+	case "muse_glimmer", "muse_glimmer_text":
+		src := b
+		if len(nest.TextConfig) > 0 {
+			src = nest.TextConfig
+		}
+		var extra struct {
+			PostNormEps      float64   `json:"post_norm_eps"`
+			QKScaleFactor    float64   `json:"qk_scale_factor"`
+			OutputMultiplier float64   `json:"output_multiplier"`
+			LayerRoPETheta   []float64 `json:"layer_rope_theta"`
+		}
+		_ = json.Unmarshal(src, &extra)
+		if extra.PostNormEps > 0 {
+			c.NormEps = extra.PostNormEps
+		}
+		if extra.QKScaleFactor > 0 {
+			c.AttentionMultiplier = extra.QKScaleFactor
+		}
+		if extra.OutputMultiplier > 0 {
+			c.LogitScale = extra.OutputMultiplier
+		}
+		if len(extra.LayerRoPETheta) > 0 {
+			c.NoRopeLayers = make([]int, len(extra.LayerRoPETheta))
+			for i, th := range extra.LayerRoPETheta {
+				if th != 0 {
+					c.NoRopeLayers[i] = 1
+				}
+			}
+		}
 	case "nanbeige":
 		var extra struct {
 			NumLoops          int  `json:"num_loops"`

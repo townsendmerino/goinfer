@@ -203,6 +203,11 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 				}
 				l.QNorm, l.KNorm = qn, kn
 			}
+			if arch.AttnGate == darch.GateSigmoid && g.Has(p+"attn_gate.weight") {
+				if l.GProj, err = mat(p+"attn_gate.weight", qDim, hidden); err != nil {
+					return err
+				}
+			}
 			if arch.HasAttnSinks() {
 				if l.AttnSinks, err = vec(p+"attn_sinks.weight", arch.NumHeads); err != nil {
 					return err

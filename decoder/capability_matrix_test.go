@@ -316,6 +316,18 @@ func representativeConfig(modelType string) *Config {
 			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
 			RopeParameters: json.RawMessage(`{"rope_theta":null}`),
 		}
+	case "muse_glimmer", "muse_glimmer_text":
+		return &Config{
+			ModelType: modelType, VocabSize: 128, HiddenDim: 32, NumLayers: 4, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5, NormEps: 1e-8,
+			RoPEGlobalBase: 500000, RoPELocalBase: 500000, SlidingWindow: 4,
+			LayerTypes:          []string{"sliding_attention", "sliding_attention", "sliding_attention", "full_attention"},
+			NoRopeLayers:        []int{1, 1, 1, 0},
+			AttentionMultiplier: 3.87,
+			LogitScale:          0.19611613513818404,
+			FinalLogitSoftcap:   20,
+			HiddenActivation:    "silu",
+		}
 	case "nanbeige":
 		return &Config{
 			ModelType: "nanbeige", VocabSize: 128, HiddenDim: 32, NumLayers: 2, NumHeads: 4,
@@ -766,6 +778,8 @@ var familyDocs = map[string]familyDoc{
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
+	"muse_glimmer":        {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
+	"muse_glimmer_text":   {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
 	"nanbeige":            {"Nanbeige", "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops", "safetensors, GGUF", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
@@ -830,6 +844,7 @@ var siteTasks = map[string]bool{"chat": true, "code": true, "vision": true, "aud
 var siteDocs = map[string]siteDoc{
 	"olmo_hybrid":      {"Ai2's 7B hybrid: mostly linear-attention layers, a few full-attention ones, no position encoding at all.", []string{"chat"}},
 	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
+	"muse_glimmer":     {"Meta's Muse-Glimmer-30B text decoder: 52-layer dense hybrid sliding/NoPE attention with gated attention and logit softcapping.", []string{"chat", "code"}},
 	"nanbeige":         {"Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.", []string{"chat", "code"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
 	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},

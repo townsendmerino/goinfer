@@ -424,6 +424,11 @@ func loadModelNorms(st *safetensors.SafetensorsFile, mp func(string) string, s *
 		if arch.EmbedNorm, err = st.TensorF32(mp(s.EmbedNorm), hd); err != nil {
 			return err
 		}
+	} else if arch.EmbedNormEps > 0 {
+		arch.EmbedNorm = make([]float32, hd)
+		for i := range arch.EmbedNorm {
+			arch.EmbedNorm[i] = 1
+		}
 	}
 	return nil
 }

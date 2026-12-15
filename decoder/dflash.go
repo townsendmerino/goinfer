@@ -113,14 +113,14 @@ func (m *Model) DrafterHeadLogits(h []float32) []float32 {
 	} else {
 		cpuengine.Matmul(m.be, &m.w.LMHead, h, logits, 1)
 	}
-	if arch.FinalLogitSoftcap > 0 {
-		cpuengine.SoftcapParallel(logits, float32(arch.FinalLogitSoftcap))
-	}
 	if arch.LogitScale != 0 && arch.LogitScale != 1 {
 		inv := float32(1 / arch.LogitScale)
 		for i := range logits {
 			logits[i] *= inv
 		}
+	}
+	if arch.FinalLogitSoftcap > 0 {
+		cpuengine.SoftcapParallel(logits, float32(arch.FinalLogitSoftcap))
 	}
 	return logits
 }

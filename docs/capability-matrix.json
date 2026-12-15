@@ -1057,6 +1057,32 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "muse_glimmer",
+    "model_types": [
+      "muse_glimmer",
+      "muse_glimmer_text"
+    ],
+    "display_name": "Muse Glimmer",
+    "description": "Meta Muse-Glimmer-30B text decoder: weightless embed \u0026 QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap",
+    "summary": "Meta's Muse-Glimmer-30B text decoder: 52-layer dense hybrid sliding/NoPE attention with gated attention and logit softcapping.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "interleave",
+    "qk_norm": true,
+    "rope_style": "full",
+    "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
     "name": "nanbeige",
     "model_types": [
       "nanbeige"
