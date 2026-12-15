@@ -46,10 +46,12 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Llama 4 | ✅ | CPU | CPU | CPU |
 | Llama-NSA / MoBA | ✅ | CPU | CPU | CPU |
 | Mellum2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| MiniCPM5-MoE | ✅ | CPU | ✅ resident | ✅ resident |
 | Ministral 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Muse Glimmer | ✅ | CPU | CPU | CPU |
+| Nanbeige | ✅ | CPU | CPU | CPU |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -144,8 +146,12 @@ admission runs.
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
 | Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
+| MiniCPM5-MoE | WebGPU | missing: `attn-output-gate-sigmoid` |
 | Muse Glimmer | WebGPU | missing: `attn-output-gate-sigmoid`, `post-norm-eps` |
 | Muse Glimmer | CUDA, Metal | missing: `post-norm-eps` |
+| Nanbeige | WebGPU | missing: `looped-layers` |
+| Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
+| Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Olmicro | WebGPU | missing: `attn-output-gate-sigmoid` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Qwen4-MoE | WebGPU | missing: `qwen4` |

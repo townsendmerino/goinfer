@@ -717,6 +717,20 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 				}
 			}
 		}
+	case "nanbeige":
+		var extra struct {
+			NumLoops          int  `json:"num_loops"`
+			SkipLoopFinalNorm bool `json:"skip_loop_final_norm"`
+		}
+		_ = json.Unmarshal(b, &extra)
+		if extra.NumLoops < 1 {
+			extra.NumLoops = 1
+		}
+		if extra.SkipLoopFinalNorm {
+			c.FullAttentionInterval = -extra.NumLoops
+		} else {
+			c.FullAttentionInterval = extra.NumLoops
+		}
 	case "starcoder2":
 		var extra struct {
 			NormEpsilon float64 `json:"norm_epsilon"`

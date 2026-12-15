@@ -983,6 +983,30 @@
     "parity": "real-oracle 100.0%/0.99969"
   },
   {
+    "name": "minicpm5_moe",
+    "model_types": [
+      "minicpm5_moe"
+    ],
+    "display_name": "MiniCPM5-MoE",
+    "description": "OpenBMB MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE (sigmoid routing + dense prefix)",
+    "summary": "OpenBMB's MiniCPM5-15B-A2.5B mixture-of-experts with gated attention.",
+    "tasks": [
+      "chat"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "sparse +shared",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": true,
+    "parity": "experimental: tiny-oracle 100.0%/1.00000"
+  },
+  {
     "name": "mistral3",
     "model_types": [
       "ministral3",
@@ -1075,6 +1099,31 @@
     "qk_norm": true,
     "rope_style": "full",
     "norm": "RMSNorm, sandwich",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
+    "name": "nanbeige",
+    "model_types": [
+      "nanbeige"
+    ],
+    "display_name": "Nanbeige",
+    "description": "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops",
+    "summary": "Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
     "activation": "SwiGLU",
     "tied_lm_head": false,
     "loaders": "safetensors, GGUF",

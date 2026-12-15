@@ -115,6 +115,9 @@ const (
 	// FeatPostNormEps marks a sandwich-norm family whose post-attention and post-MLP norms use a
 	// distinct epsilon from NormEps (Muse Glimmer: post_norm_eps=1e-8 vs rms_norm_eps=1e-5).
 	FeatPostNormEps ResidentFeature = "post-norm-eps"
+	// FeatLoopedLayers marks a looped decoder that re-runs its physical layer stack across multiple
+	// loops (Nanbeige: optional FinalNorm between loops). CPU-only until GPU residency is verified.
+	FeatLoopedLayers ResidentFeature = "looped-layers"
 )
 
 // ResidentFeatures derives the features this architecture actually needs from its own flags.
@@ -206,6 +209,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.KDA != nil, FeatKDA)
 	add(a.Inkling2 != nil, FeatInkling2)
 	add(a.Qwen4 != nil, FeatQwen4)
+	add(a.LoopLayers > 0, FeatLoopedLayers)
 	// Pairwise rotation (Cohere/Cohere2/Aya/GLM-OCR) and, on top of it, pairwise m-RoPE sections
 	// (GLM-OCR). pairwiseRoPE is the one predicate the resident accessor reads too, so the feature
 	// and the kernel selection cannot drift.
@@ -270,6 +274,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 		case f == FeatPerLayerQueryHeads:
 		case f == FeatNSA:
 		case f == FeatPostNormEps:
+		case f == FeatLoopedLayers:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue

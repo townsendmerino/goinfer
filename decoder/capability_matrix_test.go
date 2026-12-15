@@ -328,6 +328,12 @@ func representativeConfig(modelType string) *Config {
 			FinalLogitSoftcap:   20,
 			HiddenActivation:    "silu",
 		}
+	case "nanbeige":
+		return &Config{
+			ModelType: "nanbeige", VocabSize: 128, HiddenDim: 32, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5,
+			RoPEGlobalBase: 120000000, FullAttentionInterval: 2, HiddenAct: "silu",
+		}
 	case "olmicro":
 		return &Config{
 			ModelType: "olmicro", VocabSize: 128, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
@@ -493,6 +499,13 @@ func representativeConfig(modelType string) *Config {
 			NRoutedExperts: 8, NumExpertsPerTok: 2, NSharedExperts: 1, MoeIntermediateSize: 32,
 			FirstKDenseReplace: 1, RoutedScalingFactor: 1.0, UseQKNorm: true, PartialRotaryFactor: 0.5,
 			RopeParameters: json.RawMessage(`{"rope_type":"default","rope_theta":10000.0,"partial_rotary_factor":0.5}`),
+		}
+	case "minicpm5_moe":
+		return &Config{
+			ModelType: "minicpm5_moe", HiddenDim: 64, NumLayers: 3, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, RMSNormEps: 1e-6,
+			NRoutedExperts: 8, NumExpertsPerTok: 2, NSharedExperts: 1, MoeIntermediateSize: 32,
+			FirstKDenseReplace: 1, RoutedScalingFactor: 3.66, RoPEGlobalBase: 5_000_000,
 		}
 	case "laguna":
 		// Mirrors the real XS shape in miniature: a 4-layer full/sliding interleave with
@@ -774,6 +787,7 @@ var familyDocs = map[string]familyDoc{
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
 	"muse_glimmer":        {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
 	"muse_glimmer_text":   {"Muse Glimmer", "Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap", "safetensors, GGUF", "text"},
+	"nanbeige":            {"Nanbeige", "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops", "safetensors, GGUF", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
 	// "Llama: llama, internlm3" rather than open a second row that competes for the same
@@ -797,6 +811,7 @@ var familyDocs = map[string]familyDoc{
 	"qwen3_5_text":     {"Qwen3.8", "Qwen3.8 dense: the same Gated DeltaNet + softmax 3:1 hybrid as Qwen3.5-MoE, with a plain SwiGLU in place of the router", "safetensors, GGUF", "text"},
 	"qwen3_next":       {"Qwen3-Next", "Qwen3-Next 80B-A3B: same DeltaNet/softmax/MoE hybrid shape as Qwen3.5, computed (not stated) layer pattern", "safetensors", "text"},
 	"glm4_moe":         {"GLM-4.5/4.6", "Zhipu GLM-4.5/4.6 DeepSeek-style MoE (sigmoid routing + dense prefix)", "safetensors, GGUF", "text"},
+	"minicpm5_moe":     {"MiniCPM5-MoE", "OpenBMB MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE (sigmoid routing + dense prefix)", "safetensors, GGUF", "text"},
 	"laguna":           {"Laguna", "poolside Laguna XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + softplus attention output gating + per-layer query heads", "safetensors, GGUF", "text"},
 	"flint":            {"Flint", "Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert", "safetensors, GGUF", "text"},
 	"inkling2_loop":    {"Inkling 2 Mini", "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal", "GGUF", "text"},
@@ -838,6 +853,7 @@ var siteDocs = map[string]siteDoc{
 	"olmo_hybrid":      {"Ai2's 7B hybrid: mostly linear-attention layers, a few full-attention ones, no position encoding at all.", []string{"chat"}},
 	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
 	"muse_glimmer":     {"Meta's Muse-Glimmer-30B text decoder: 52-layer dense hybrid sliding/NoPE attention with gated attention and logit softcapping.", []string{"chat", "code"}},
+	"nanbeige":         {"Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.", []string{"chat", "code"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
 	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},
 	"qwen3_5_moe":      {"Qwen3.5 and 3.6 mixture-of-experts on hybrid attention.", []string{"chat"}},
@@ -849,6 +865,7 @@ var siteDocs = map[string]siteDoc{
 	"cohere":           {"Cohere's Command-R and Aya.", []string{"chat"}},
 	"cohere2":          {"Cohere's Command-R7B and Command-A.", []string{"chat"}},
 	"glm4_moe":         {"Zhipu's GLM-4.5 and 4.6 mixture-of-experts.", []string{"chat"}},
+	"minicpm5_moe":     {"OpenBMB's MiniCPM5-15B-A2.5B mixture-of-experts with gated attention.", []string{"chat"}},
 	"gpt2":             {"GPT-2 and GPT-NeoX. Old and small, kept as a reference.", []string{"chat"}},
 	"gemma":            {"Google's first Gemma, 2B and 7B, and CodeGemma.", []string{"chat", "code"}},
 	"gemma2":           {"Google's Gemma 2, 2B to 27B.", []string{"chat"}},

@@ -66,6 +66,7 @@ var Registry = map[string]Adapter{
 	"olmicro":             olmicroArchitecture,        // Olmicro (Ai2, 275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
 	"muse_glimmer":        museGlimmerArchitecture,    // Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap
 	"muse_glimmer_text":   museGlimmerArchitecture,    // standalone text_config form of muse_glimmer
+	"nanbeige":            nanbeigeArchitecture,       // Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,
 	// input_layernorm/post_attention_layernorm, embed_tokens/lm_head, no biases, no QK-norm. Its only
 	// config departure is rope_scaling type "dynamic", which is exactly identity within the trained
@@ -92,6 +93,7 @@ var Registry = map[string]Adapter{
 	"qwen3_5_text":     qwen35DenseArchitecture,   // the text_config's own model_type, for text-only checkpoints
 	"qwen3_next":       qwen3NextArchitecture,     // Qwen3-Next: same DeltaNet/softmax/MoE hybrid shape as qwen3_5_moe, but layer_types is COMPUTED (full_attention_interval) and partial_rotary_factor is a top-level field, not nested
 	"glm4_moe":         glm4moeArchitecture,       // GLM-4.5/4.6: DeepSeek-style MoE (sigmoid routing + bias) + dense prefix + QK-norm + partial RoPE
+	"minicpm5_moe":     minicpm5MoeArchitecture,   // MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE + dense prefix
 	"laguna":           LagunaArchitecture,        // Laguna (poolside) XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + shared expert + softplus attention output gating + per-layer query heads
 	"inkling2_loop":    inkling2Architecture,      // Inkling-2-Mini (thinkingmachines): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, SITU MoE, a core of layers visited three times; GGUF only
 	"flint":            flintArchitecture,         // Flint (Cognichip): hybrid sliding-window + NoPE full attention with per-head attention sinks + dense prefix + sigmoid-routed MoE + ungated shared expert
