@@ -65,6 +65,28 @@ func TestBPMemWatch_linuxSumsVmHWMOverTheTree(t *testing.T) {
 	}
 }
 
+// TestBPMemWatch_linuxTinyPeakRoundsToZero reads a child just past exec, whose VmHWM is a few kB: it is listed with a
+// peak_mib of 0.0 at the record's 0.1 MiB resolution, and its kB still count in the tree's total.
+func TestBPMemWatch_linuxTinyPeakRoundsToZero(t *testing.T) {
+	root := t.TempDir()
+	bpFakeProc(t, root, 100, 1, "sh", 1536, 0)
+	bpFakeProc(t, root, 101, 100, "sleep", 8, 0)
+	src := bpMemSource{
+		HostKind: bpMemHostLinux,
+		Tree:     func(pid int) []bpProc { return bpLinuxTree(root, pid) },
+		HostPeak: func(pid int) (int64, int64, bool) { return bpLinuxHostPeak(root, pid) },
+		HasSwap:  true,
+	}
+	rec := newBPMemWatch(src, 100).Finish()
+	procs, _ := rec["host_procs"].([]map[string]any)
+	if len(procs) != 2 || procs[1]["name"] != "sleep" || procs[1]["peak_mib"] != 0.0 {
+		t.Errorf("host_procs = %v, want the sleep listed at 0.0 MiB", procs)
+	}
+	if want := bpKBToMiB(1536 + 8); rec["host_peak_mib"] != want || rec["host_error"] != nil {
+		t.Errorf("mem = %v, want host_peak_mib %v", rec, want)
+	}
+}
+
 // TestBPParseNvidiaApps reads nvidia-smi's per-process list as an RTX 2070 SUPER's driver printed it. A process the
 // driver could not attribute reads -1, and a line that is not a pid and a number is refused.
 func TestBPParseNvidiaApps(t *testing.T) {
