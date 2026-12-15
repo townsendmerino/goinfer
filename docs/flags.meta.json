@@ -205,7 +205,7 @@
   {
    "name": "fast-prefill-q4k",
    "group": "Backend, precision and context",
-   "summary": "CUDA only, off by default: let a q4k model prefill prompts of 512 tokens or more on the fast tensor-core kernels, which it otherwise declines to keep prefill bit-identical to decode. Faster time-to-first-token; its prompt logits differ from the exact path's. `--exact-prefill` wins when both are given. Same as `GOINFER_CUDA_FAST_PREFILL=q4k`."
+   "summary": "No effect; accepted so a setting written while it was opt-in still reads. On CUDA a q4k model now prefills prompts of 512 tokens or more on the fast tensor-core kernels by default, as other models do; `--exact-prefill` turns that off."
   },
   {
    "name": "cpu-exact-prefill",

@@ -26,16 +26,14 @@ import (
 // decode kernels, is what spec-decode verify and the parity gates run, and serves every shape the fast kernels decline
 // (hd not in {64,96,128}, M below the mma row floors, int8 bundles, K%32 != 0, every prompt below the floor).
 //
-// An actG32 model takes the levers only on the explicit q4k value: their fidelity evidence on that lane is one checkpoint,
-// with no registered gate, and its exact pass is bit-identical to the sequential path (prefill_g32.cu). Every other value
-// leaves it exact (choosePassKernels), so a setting of 1 written before the q4k lane had fast kernels keeps its meaning.
+// An actG32 model takes whichever levers are selected, as every other model does (attn_fused, gemm_g32_mma); it is on by
+// the maintainer's decision on the q4k fidelity record (docs/measurements/pf7-q4k-fidelity-2026-12-14/README.md).
 //
-//	GOINFER_CUDA_FAST_PREFILL  unset | 1 | true   both levers — THE DEFAULT, above the floor; actG32 models stay exact
-//	                           q4k                 both levers, actG32 models included (attn_fused, gemm_g32_mma)
+//	GOINFER_CUDA_FAST_PREFILL  unset | 1 | true   both levers — THE DEFAULT, above the floor
 //	                           0 | false | off    neither: the exact path everywhere (complete undo)
-//	                           attn                L2 only (fused attention; exact GEMV); actG32 models stay exact
-//	                           gemm                L3 only (tensor-core GEMM; exact attention); actG32 models stay exact
-//	                           hd256               the default (kept so a setting written when head dim 256 was opt-in still reads)
+//	                           attn                L2 only (fused attention; exact GEMV)
+//	                           gemm                L3 only (tensor-core GEMM; exact attention)
+//	                           q4k | hd256         the default (kept so a setting written while either was opt-in still reads)
 //
 // L2 includes the fused attention at head dim 256 (attn_fused_hd256, fastAttn256), which unlike the other levers also serves
 // a recurrent model's attention layers while its GEMMs stay exact. Its fidelity evidence is one model, ambiguous by its
@@ -46,31 +44,27 @@ func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	case "0", "false", "off":
 		return false, false, false
 	case "attn":
-		return true, false, false
+		return true, false, true
 	case "gemm":
-		return false, true, false
-	case "q4k":
-		return true, true, true
+		return false, true, true
 	}
-	// Unset, "1", "true", "hd256" or anything else: both levers. An unrecognised value takes the default, not off: a typo'd
-	// knob must not silently change which kernels serve production, and PrefillPath reports what is in use.
-	return true, true, false
+	// Unset, "1", "true", "q4k", "hd256" or anything else: both levers. An unrecognised value takes the default, not off: a
+	// typo'd knob must not silently change which kernels serve production, and PrefillPath reports what is in use.
+	return true, true, true
 }
 
 // selectFastPrefill sets the fast prefill levers for model m: GOINFER_CUDA_FAST_PREFILL's selection (fastPrefillEnabled),
-// with Options.FastPrefillQ4K (--fast-prefill-q4k) opting an actG32 model in as the knob's q4k value does, and
-// Options.ExactPrefill (--exact-prefill) clearing every lever, so it wins over both.
+// with Options.ExactPrefill (--exact-prefill) clearing every lever, so it wins over the knob.
 func (r *cudaResident) selectFastPrefill(m residentModel) {
 	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
 	r.fastAttn256 = r.fastAttn
-	r.fastG32 = r.fastG32 || m.FastPrefillQ4K()
 	if m.ExactPrefill() {
 		r.fastAttn, r.fastGemm, r.fastG32, r.fastAttn256 = false, false, false, false
 	}
 }
 
-// g32Exact reports whether this is an actG32 model the operator has not opted in to the fast levers
-// (GOINFER_CUDA_FAST_PREFILL=q4k or --fast-prefill-q4k, selectFastPrefill): every one of its passes runs the exact kernels.
+// g32Exact reports whether this is an actG32 model with the fast levers turned off (GOINFER_CUDA_FAST_PREFILL=0 or
+// --exact-prefill, selectFastPrefill): every one of its passes runs the exact kernels.
 func (r *cudaResident) g32Exact() bool { return r.actG32 && !r.fastG32 }
 
 // batchedHeadArgmax is tailAllArgmax's tail: ONE batched final norm, ONE batched head GEMV over all M rows, M argmax
@@ -291,7 +285,7 @@ func (r *cudaResident) aboveFastPrefillFloor() bool {
 // the record's "never". The decoder uses it to decline reuse of a short prefix whose rows an exact-kernel request computed (decoder.declineShortLeadReuse).
 func (r *cudaResident) FastPrefillFloor() int {
 	if r.g32Exact() {
-		return 0 // choosePassKernels keeps every pass of a per-32 model that did not opt in on the exact kernels
+		return 0 // choosePassKernels keeps every pass of a per-32 model with the levers off on the exact kernels
 	}
 	attn := r.fastAttn && (r.bAttnFused64 != (Pipeline{}) || r.bAttnFused96 != (Pipeline{}) || r.bAttnFused128 != (Pipeline{}))
 	gemm := r.fastGemm && (r.bGemmMMA != (Pipeline{}) || r.bGemmTC64 != (Pipeline{}) || r.gemmG32MMALoaded())

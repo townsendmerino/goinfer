@@ -236,7 +236,7 @@ func (r *cudaResident) fusedAttnNote() string {
 		return "; exact kernels (the fast levers are not fidelity-gated on Gemma 4 E-models)"
 	}
 	if r.g32Exact() {
-		return "; exact kernels (the fast levers serve per-32 activations only on GOINFER_CUDA_FAST_PREFILL=q4k)"
+		return "; exact kernels (the fast levers are off for per-32 activations)"
 	}
 	if !r.fastAttn {
 		gemm := "gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
