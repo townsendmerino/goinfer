@@ -1,6 +1,7 @@
 # PT3: the CPU f16 KV cache's fidelity on more families (registered 2026-12-12, before any run)
 
 **Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B AMBIGUOUS → PARKED (criterion (c) at 1.087×, inside the 1.05 to 1.10 band; run 2026-12-15 on the machine that built the references).**
+Command R7B keeps `auto` = f16, decided 2026-12-15 (dated section).
 The Gemma 3 4B miss is one ill-conditioned row that f32-size noise also flips; `auto` stays f16 for it, decided 2026-12-13 (dated section). The registration is unchanged from the commit
 that added it, before any run.
 
@@ -155,6 +156,11 @@ without a mechanism. Hard flips: f16 has one more than f32 on prompts 4, 6, 7 an
 **What this means, per the registration.** AMBIGUOUS → PARKED is the maintainer's call, as DOES NOT PASS is: keep `auto`
 at f16 for this family and disclose, or take it out of the default. No default was changed here. The gate's own failure
 text ("auto stays f32 for this family") predates goinfer #1610; `auto` is f16 for this family today.
+
+**Decision, 2026-12-15 (the maintainer): keep the f16 default for Command R7B and disclose the parked reading.** The reason:
+its KL ratio, 1.087×, is inside the parked band rather than over the 1.10 fail line, and hard flips and agreement both pass.
+The registered verdict stays AMBIGUOUS → PARKED. The disclosure is in `docs/kv-precision-matrix.md` § "Measured cost of
+the lossy cells" and the changelog.
 
 **Host bytes**, from the caches at depth 3,963: f32 259,719,168 B of K/V, f16 129,859,584 B (exactly half). The
 process's peak resident memory (`VmHWM`) was 30.8 GB, reached while the bf16 safetensors were quantized at load (11.8 GB
