@@ -12,6 +12,7 @@ import (
 	"github.com/townsendmerino/aikit/v2/linalg"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/adapter"
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
@@ -927,11 +928,7 @@ func (m *Model) PrefillPath() (batched bool, reason string) {
 		if !m.canBatchN(2) {
 			return false, "sequential — this arch has its own per-token forward (no batched CPU prefill)"
 		}
-		// "batched" names the SHAPE (weights stream once per prompt at M=K instead of once per token), not a throughput
-		// claim: the CPU prefill path is single-threaded and runs at about the model's decode rate. Say what it is and
-		// what it is not.
-		return true, "batched shape (CPU forwardLayersN, one weight stream for the whole prompt) — " +
-			"describes weight streaming, not throughput; this path is single-threaded"
+		return true, cpuengine.BatchedPrefillReason
 	}
 	if m.knobs.get(knobBatchedPrefill) == "0" {
 		return false, "sequential — GOINFER_BATCHED_PREFILL=0 forces the per-token loop"

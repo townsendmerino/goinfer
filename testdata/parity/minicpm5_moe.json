@@ -11,7 +11,7 @@
     "internal/runtime/families/arch_minicpm5.go",
     "internal/runtime/ggufconfig/minicpm5.go"
   ],
-  "deps_hash": "sha256:b4d2dc7c4ee498c9059b97b500b96fa20880bf0cbb69b2777dd4cabb3eaa6d0f",
+  "deps_hash": "sha256:1f1312d1c50c868d22bda0e85158a91ef0771698e6976222e571e4ade10a203c",
   "status": "experimental",
   "validated_at": "63d9a64ad",
   "date": "2026-12-14",

@@ -289,6 +289,15 @@ func PrefillAttnWorkerCap() int {
 	return max(min(runtime.GOMAXPROCS(0), prefillAttnWorkersMax), attnWorkerCap)
 }
 
+// BatchedPrefillReason is the reason Model.PrefillPath reports for the CPU batched prefill. "batched" names the shape (each
+// weight streams once per prompt at M=K, not once per token), not a throughput: the weight matmuls fan out over linalg's width
+// (GOMAXPROCS; goinfer sets no lower linalg.SetParallelWidth), attention heads over PrefillAttnWorkerCap workers, and a prompt's
+// tokens/s is its own figure, not the decode rate. The text is the same on every host and architecture, because the admission
+// census and serve's wire goldens pin it; decoder's TestPrefillPath_cpuBatchedNamesWorkers pins it too.
+const BatchedPrefillReason = "batched shape (CPU forwardLayersN, one weight stream for the whole prompt) — multi-threaded: " +
+	"weight matmuls fan out over GOMAXPROCS workers, attention heads over a capped worker pool; " +
+	"prompt tokens/s is not the decode rate"
+
 // AttnScoreTileBytes is the per-slot budget for the `scores` buffer, which sets the query-row tile. scores is tile*nKeys floats,
 // so pinning its bytes makes a slot's cost linear in nKeys rather than quadratic in prompt length, which is what lets the pool
 // keep fanning out on a long prompt. 8 MiB is comfortably L2/SLC-resident on the machines this runs on and leaves the tile large

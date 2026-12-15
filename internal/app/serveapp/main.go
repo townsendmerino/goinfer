@@ -356,7 +356,12 @@ All %[2]d flags, with the trade-offs each one makes, follow.
 // resolved API key and the listen flags; versionOnly reports that --version was printed and Main is done.
 func parseServeFlags() (config, string, *string, *string, *string, bool) {
 	sf := registerFlags(flag.CommandLine)
+	short := cliutil.RegisterShortHelp(flag.CommandLine)
 	flag.Parse()
+	if *short {
+		shortHelp.Write(flag.CommandLine.Output(), filepath.Base(os.Args[0]))
+		os.Exit(0)
+	}
 	markGivenFlags(flag.CommandLine, &sf.cfg)
 	cfg, addr, apiKey, tlsCert, tlsKey, showVersion, lf := sf.cfg, sf.addr, sf.apiKey, sf.tlsCert, sf.tlsKey, sf.showVersion, sf.lf
 	if *showVersion {
