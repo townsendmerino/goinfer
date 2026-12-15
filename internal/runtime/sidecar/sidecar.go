@@ -486,8 +486,29 @@ func HasPerLayerTable(ops Ops, src string) bool {
 		return false
 	}
 	defer g.Close()
+	if arch, _ := g.Str("general.architecture"); arch == "qwen4exp" {
+		return false // Qwen4's per_layer_token_embd.weight is a hashed n-gram table, not Gemma 4's PLE
+	}
 	_, ok := g.Dims("per_layer_token_embd.weight")
 	return ok
+}
+
+// GGUFNeedsDirectLoad reports whether a .gguf must be loaded directly rather than transcoded to a .giw sidecar
+// (for example, a qwen4exp checkpoint whose large PLE n-gram table stays demand-paged from the .gguf mapping).
+func GGUFNeedsDirectLoad(ops Ops, src string) bool {
+	if !strings.HasSuffix(src, ".gguf") {
+		return false
+	}
+	g, err := ops.OpenGGUFMmap(src)
+	if err != nil {
+		return false
+	}
+	defer g.Close()
+	if arch, _ := g.Str("general.architecture"); arch != "qwen4exp" {
+		return false
+	}
+	dims, ok := g.Dims("per_layer_token_embd.weight")
+	return ok && wbuild.Qwen4NgramPaged("per_layer_token_embd.weight", dims)
 }
 
 // FreshCache reports whether the sidecar at cache is fresh for src, adopting the legacy-named file first when this

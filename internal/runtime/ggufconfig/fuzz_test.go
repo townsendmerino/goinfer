@@ -120,7 +120,7 @@ func ggufSeeds() [][]byte {
 	// mutates from there.
 	for _, a := range []string{
 		"llama", "qwen2", "qwen3", "gemma3", "phi3",
-		"deepseek2", "glm4moe", "granitehybrid", "nemotron_h", "qwen35moe", "llama4",
+		"deepseek2", "glm4moe", "granitehybrid", "nemotron_h", "qwen35moe", "qwen4exp", "llama4",
 	} {
 		seeds = append(seeds, dense(a))
 	}

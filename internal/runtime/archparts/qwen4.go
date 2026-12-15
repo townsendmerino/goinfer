@@ -55,10 +55,13 @@ type Qwen4QSAIndexerWeights struct {
 }
 
 // Qwen4NgramShard describes one contiguous row range of a disk-paged PLE n-gram embedding table
-// backed by a memory-mapped safetensors tensor so multi-GB n-gram tables are demand-paged via
-// Tensor.SubF32 without loading the table into RAM.
+// backed either by a memory-mapped safetensors tensor (Tensor.SubF32) or by a memory-mapped GGUF
+// RowDequantizer closure (RowInto, with optional Scale for FP8 tables) so multi-GB n-gram tables
+// are demand-paged without loading the table into RAM.
 type Qwen4NgramShard struct {
 	Tensor   safetensors.Tensor
+	RowInto  func(start int, dst []float32) error
+	Scale    float32
 	RowStart int64
 	Rows     int64
 	Cols     int

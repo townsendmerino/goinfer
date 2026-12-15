@@ -55,6 +55,9 @@ func GGUFWeightBytes(names []string, dims func(name string) ([]int, bool), arch 
 			sum += 4 * float64(n)
 			continue
 		}
+		if Qwen4GGUFNgramPaged(arch, name, d) {
+			continue // demand-paged from the .gguf mapping, 0 resident bytes
+		}
 		if nemoInt8 && (strings.HasSuffix(name, ".ssm_in.weight") || strings.HasSuffix(name, ".ssm_out.weight")) {
 			sum += r.Int8 * float64(n)
 			continue
@@ -257,6 +260,30 @@ func embeddingTensorName(name string) bool {
 		}
 	}
 	return false
+}
+
+// Qwen4GGUFNgramPaged reports whether a qwen4exp GGUF tensor is the large PLE n-gram table
+// that the loader leaves demand-paged on the .gguf mapping (0 resident bytes, not bulk-read).
+func Qwen4GGUFNgramPaged(arch, name string, dims []int) bool {
+	return arch == "qwen4exp" && name == "per_layer_token_embd.weight" && elems(dims) > 4*1024*1024
+}
+
+// GGUFInFlightSourceBytes is what a direct build of a GGUF holds of its source at once: at most
+// workers of the largest bulk-read tensor (excluding demand-paged tensors like Qwen4's PLE table).
+// A tensor whose stored size is unknown makes it unbounded (math.MaxInt64).
+func GGUFInFlightSourceBytes(names []string, dims func(string) ([]int, bool), tensorBytes func(string) (int, bool), arch string, workers int) int64 {
+	var largest int64
+	for _, name := range names {
+		if d, ok := dims(name); ok && Qwen4GGUFNgramPaged(arch, name, d) {
+			continue
+		}
+		n, ok := tensorBytes(name)
+		if !ok {
+			return 1<<63 - 1
+		}
+		largest = max(largest, int64(n))
+	}
+	return int64(max(workers, 1)) * largest
 }
 
 // inkling2F32Tensor reports whether an Inkling 2 GGUF tensor of two or more dimensions loads as f32 (the conv taps, the clip

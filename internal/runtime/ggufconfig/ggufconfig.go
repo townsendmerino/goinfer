@@ -66,6 +66,7 @@ var ggufRegistry = map[string]ggufConfigAdapter{
 	"mellum":         ggufMellumConfig,
 	"qwen35moe":      ggufQwen35Config,
 	"qwen35":         ggufQwen35DenseConfig,
+	"qwen4exp":       ggufQwen4Config,
 	"qwen3moe":       ggufQwen3MoeConfig,
 	"laguna":         ggufLagunaConfig,
 	"flint":          ggufFlintConfig,
