@@ -143,6 +143,11 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			if l.OProj, err = mat(p+"attn_output.weight", hidden, qDim); err != nil {
 				return err
 			}
+			if arch.AttnGate != darch.GateNone && g.Has(p+"attn_gate.weight") {
+				if l.GProj, err = mat(p+"attn_gate.weight", qDim, hidden); err != nil {
+					return err
+				}
+			}
 			if arch.OutBias && g.Has(p+"attn_output.bias") {
 				if l.OBias, err = vec(p+"attn_output.bias", hidden); err != nil {
 					return err
@@ -160,6 +165,11 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 			}
 			if l.OProj, err = mat(p+"attn_output.weight", hidden, qDim); err != nil {
 				return err
+			}
+			if arch.AttnGate != darch.GateNone && g.Has(p+"attn_gate.weight") {
+				if l.GProj, err = mat(p+"attn_gate.weight", qDim, hidden); err != nil {
+					return err
+				}
 			}
 			if arch.OutBias && g.Has(p+"attn_output.bias") {
 				if l.OBias, err = vec(p+"attn_output.bias", hidden); err != nil {

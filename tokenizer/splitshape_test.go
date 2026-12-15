@@ -112,7 +112,7 @@ func TestClassifySplit_partialO200kIsNotO200k(t *testing.T) {
 // would mean claiming the walker handles o200k, and it does not.
 func TestByteLevelKnobs_unknownPreIsReportedNotAssumed(t *testing.T) {
 	for _, pre := range []string{"llama-bpe", "llama3", "llama-v3", "qwen2", "qwen2.5", "qwen",
-		"qwen35", "qwen4", "llama4", "mellum2", "gpt-2", "default", "", "gpt-4o", "flint"} {
+		"qwen35", "qwen4", "minicpm5", "llama4", "mellum2", "gpt-2", "default", "", "gpt-4o", "flint"} {
 		if _, known := byteLevelKnobs(pre); !known {
 			t.Errorf("pre=%q is not recognised; it was, before this change or after it", pre)
 		}

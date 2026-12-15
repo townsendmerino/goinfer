@@ -346,7 +346,7 @@ func TestRecurrentSlots_expertCacheKeepsOne(t *testing.T) {
 	requireCUDADevice(t)
 	const fixture = "../../decoder/testdata/qwen3_5_moe-tiny"
 	if _, err := os.Stat(filepath.Join(fixture, "model.safetensors")); err != nil {
-		t.Skipf("no weights at %s (gitignored; scripts/worktree_fixtures.sh places them)", fixture)
+		t.Skipf("no weights at %s (committed with the repository: a checkout without them is incomplete)", fixture)
 	}
 	_, c := recurrentSlotsLoad(t, fixture, decoder.Options{ResidentKVSlots: 2, MoECacheExperts: true})
 	if !c.cacheExperts {

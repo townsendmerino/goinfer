@@ -500,6 +500,13 @@ func representativeConfig(modelType string) *Config {
 			FirstKDenseReplace: 1, RoutedScalingFactor: 1.0, UseQKNorm: true, PartialRotaryFactor: 0.5,
 			RopeParameters: json.RawMessage(`{"rope_type":"default","rope_theta":10000.0,"partial_rotary_factor":0.5}`),
 		}
+	case "minicpm5_moe":
+		return &Config{
+			ModelType: "minicpm5_moe", HiddenDim: 64, NumLayers: 3, NumHeads: 4, NumKVHeads: 2,
+			HeadDim: 16, VocabSize: 256, IntermediateDim: 128, RMSNormEps: 1e-6,
+			NRoutedExperts: 8, NumExpertsPerTok: 2, NSharedExperts: 1, MoeIntermediateSize: 32,
+			FirstKDenseReplace: 1, RoutedScalingFactor: 3.66, RoPEGlobalBase: 5_000_000,
+		}
 	case "laguna":
 		// Mirrors the real XS shape in miniature: a 4-layer full/sliding interleave with
 		// PER-LAYER query heads (4 on full, 8 on sliding), sigmoid routing + an ungated
@@ -804,6 +811,7 @@ var familyDocs = map[string]familyDoc{
 	"qwen3_5_text":     {"Qwen3.8", "Qwen3.8 dense: the same Gated DeltaNet + softmax 3:1 hybrid as Qwen3.5-MoE, with a plain SwiGLU in place of the router", "safetensors, GGUF", "text"},
 	"qwen3_next":       {"Qwen3-Next", "Qwen3-Next 80B-A3B: same DeltaNet/softmax/MoE hybrid shape as Qwen3.5, computed (not stated) layer pattern", "safetensors", "text"},
 	"glm4_moe":         {"GLM-4.5/4.6", "Zhipu GLM-4.5/4.6 DeepSeek-style MoE (sigmoid routing + dense prefix)", "safetensors, GGUF", "text"},
+	"minicpm5_moe":     {"MiniCPM5-MoE", "OpenBMB MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE (sigmoid routing + dense prefix)", "safetensors, GGUF", "text"},
 	"laguna":           {"Laguna", "poolside Laguna XS-2.1 / XS.2 / M.1: sigmoid-routed MoE + softplus attention output gating + per-layer query heads", "safetensors, GGUF", "text"},
 	"flint":            {"Flint", "Cognichip Flint (36B-A3B): hybrid sliding-window + NoPE full attention with per-head attention sinks, dense prefix + sigmoid-routed MoE + ungated shared expert", "safetensors, GGUF", "text"},
 	"inkling2_loop":    {"Inkling 2 Mini", "thinkingmachines Inkling-2-Mini (26B-A1.8B): attention-residual blocks, relative-bias attention with per-token sinks and short convolutions, sigmoid-routed SITU MoE, a core of layers run three passes; resident on CUDA and Metal", "GGUF", "text"},
@@ -857,6 +865,7 @@ var siteDocs = map[string]siteDoc{
 	"cohere":           {"Cohere's Command-R and Aya.", []string{"chat"}},
 	"cohere2":          {"Cohere's Command-R7B and Command-A.", []string{"chat"}},
 	"glm4_moe":         {"Zhipu's GLM-4.5 and 4.6 mixture-of-experts.", []string{"chat"}},
+	"minicpm5_moe":     {"OpenBMB's MiniCPM5-15B-A2.5B mixture-of-experts with gated attention.", []string{"chat"}},
 	"gpt2":             {"GPT-2 and GPT-NeoX. Old and small, kept as a reference.", []string{"chat"}},
 	"gemma":            {"Google's first Gemma, 2B and 7B, and CodeGemma.", []string{"chat", "code"}},
 	"gemma2":           {"Google's Gemma 2, 2B to 27B.", []string{"chat"}},

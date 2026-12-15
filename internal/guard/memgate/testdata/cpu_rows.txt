@@ -358,6 +358,14 @@ testdata/llama4-tiny int4
 testdata/llama4-tiny int4/g32
 testdata/llama4-tiny int8int8
 testdata/llama4-tiny int8int8/g32
+testdata/minicpm5-moe-tiny f32
+testdata/minicpm5-moe-tiny f32/g32
+testdata/minicpm5-moe-tiny int4
+testdata/minicpm5-moe-tiny int4/g32
+testdata/minicpm5-moe-tiny int4/kv-i8
+testdata/minicpm5-moe-tiny int4/kvquant-f16
+testdata/minicpm5-moe-tiny int8int8
+testdata/minicpm5-moe-tiny int8int8/g32
 testdata/ministral3-tiny f32
 testdata/ministral3-tiny f32/g32
 testdata/ministral3-tiny int4

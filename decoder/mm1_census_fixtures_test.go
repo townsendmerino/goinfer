@@ -101,6 +101,7 @@ var censusFixtures = []string{
 	"testdata/laguna-xs2-tiny",
 	"testdata/laguna-xs21-tiny",
 	"testdata/lfm3-tiny",
+	"testdata/minicpm5-moe-tiny",
 	"testdata/muse-glimmer-tiny",
 	"testdata/nanbeige-tiny",
 	"testdata/olmicro-tiny",
