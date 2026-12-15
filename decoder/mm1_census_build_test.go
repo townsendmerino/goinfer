@@ -56,23 +56,43 @@ type censusBackend struct {
 	linked      bool
 }
 
-var censusLoaded sync.Map // path+"\x00"+quant -> *Model or error: a family is loaded once per process
+// loadedModels caches the tests' CPU loads, so a fixture is loaded once per process and reading. The key holds the probe reading
+// the load ran under, beside the path, quant and KV precision: Load's fit guard can auto-pin a smaller context from that reading,
+// and the pin stays on the model (FitBudgetSummary and MetalFitCtx read it), so a model loaded under one reading never serves a
+// caller that prices under another.
+var loadedModels sync.Map // key -> *Model or error
 
-func censusLoad(path, quant string) (*Model, error) {
-	key := path + "\x00" + quant
-	if v, ok := censusLoaded.Load(key); ok {
+// cachedLoad is Load on the CPU at quant and KV precision kv, under r, which the caller has installed behind the decoder's
+// machine readings (probe.Host when it installed none).
+func cachedLoad(r probe.Reader, path, quant, kv string) (*Model, error) {
+	key := loadKey(r, path, quant, kv)
+	if v, ok := loadedModels.Load(key); ok {
 		if m, ok := v.(*Model); ok {
 			return m, nil
 		}
 		return nil, v.(error)
 	}
-	m, err := Load(path, Options{Backend: "cpu", Quant: quant})
+	m, err := Load(path, Options{Backend: "cpu", Quant: quant, KVPrecision: kv})
 	if err != nil {
-		censusLoaded.Store(key, err)
+		loadedModels.Store(key, err)
 		return nil, err
 	}
-	censusLoaded.Store(key, m)
+	loadedModels.Store(key, m)
 	return m, nil
+}
+
+// loadKey is loadedModels' key for a load under r.
+func loadKey(r probe.Reader, path, quant, kv string) string {
+	under := "host"
+	if r != probe.Host {
+		under = fmt.Sprintf("physical %d available %d workers %d reclaims %v", r.Physical(), r.Available(), r.BuildWorkers(), r.ReclaimsReleasedPages())
+	}
+	return strings.Join([]string{under, path, quant, kv}, "\x00")
+}
+
+// censusLoad is the census's load of path at quant, under its own probe fake.
+func censusLoad(fake *probe.Fake, path, quant string) (*Model, error) {
+	return cachedLoad(fake, path, quant, "")
 }
 
 // censusVariant is a family at one window: its own, or the long copy.
@@ -361,7 +381,7 @@ func censusLoadAll(t *testing.T, c *census, fake *probe.Fake, variants []censusV
 	var failed []string
 	for _, v := range variants {
 		for _, q := range []string{"f32", "int4"} {
-			m, err := censusLoad(v.path, q)
+			m, err := censusLoad(fake, v.path, q)
 			if err != nil {
 				failed = append(failed, v.name+" at "+q)
 				continue
@@ -571,5 +591,77 @@ func censusD7(c *census, variants []censusVariant) {
 			c.reached("D7", be)
 			c.add(fmt.Sprintf("D7 %s | %s", v.name, be), lines)
 		}
+	}
+}
+
+// TestDecisionCensus_neverReadsAnotherTestsLoad: the census's groups for a model do not depend on which test loaded it first. The
+// host-KV tests (hostKVFixtures) load census fixtures under the host's own probe, and on a machine whose reading makes Load's fit
+// guard auto-pin, the pin stays on the model (resCtxReq, which FitBudgetSummary and MetalFitCtx read). A small-runner reading is
+// installed for that load here; the census's D4 and D5 groups for the same fixture must still match the golden.
+func TestDecisionCensus_neverReadsAnotherTestsLoad(t *testing.T) {
+	want, recorded, found := readCensusGoldenDir(t, censusGoldenPath())
+	if skip, err := checkCensusGoldenClass(found, recorded, censusHostClass(), censusGoldenPath()); err != nil || skip {
+		t.Skipf("no census golden for this host class (%v)", err)
+	}
+	const fixture = "testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	var path string
+	for _, f := range censusFamilies(t) {
+		if f.name == fixture {
+			path = f.path
+		}
+	}
+	if path == "" {
+		t.Fatalf("%s is not a census fixture", fixture)
+	}
+
+	// The other test's load, on a 7 GiB runner with 3 GiB available. Its cache entry is set aside and put back, so this test
+	// neither reads an earlier load nor leaves its pinned model for a later one.
+	hostKey := loadKey(probe.Host, path, "f32", "")
+	prev, had := loadedModels.LoadAndDelete(hostKey)
+	t.Cleanup(func() {
+		loadedModels.Delete(hostKey)
+		if had {
+			loadedModels.Store(hostKey, prev)
+		}
+	})
+	small := &probe.Fake{PhysicalBytes: 7 * censusGiB, AvailableBytes: 3 * censusGiB, Workers: 4, ReclaimsReleased: true}
+	useProbe(t, small)
+	other, err := hostKVLoad(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.ResidentContextRequest() == 0 {
+		t.Fatal("VOID: the small reading did not auto-pin the other test's load, so there is nothing for the census to read wrongly")
+	}
+
+	fake := &probe.Fake{Workers: 4, ReclaimsReleased: true}
+	useProbe(t, fake)
+	for _, b := range []string{"cuda", "metal", "webgpu"} {
+		defer setCompiled(b, false)()
+	}
+	censusSetAvail(fake, censusTop, censusTop)
+	m, err := censusLoad(fake, path, "f32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &census{groups: map[string]string{}, outcomes: map[string]map[string]bool{}}
+	zoo := censusMachines(t)
+	models := []censusModel{{name: fixture + " q=f32", m: m}}
+	censusD4(c, zoo, models)
+	censusD5(c, fake, zoo, models)
+	var differ []string
+	for k, h := range c.hashes() {
+		w, ok := want[k]
+		if !ok {
+			t.Fatalf("group %q is not in the golden: the key format moved", k)
+		}
+		if w != h {
+			differ = append(differ, k)
+		}
+	}
+	slices.Sort(differ)
+	if len(differ) > 0 {
+		t.Errorf("%d of %d groups for %s differ from the golden after another test loaded it under a pinning reading:\n  %s",
+			len(differ), len(c.groups), fixture, strings.Join(differ, "\n  "))
 	}
 }

@@ -456,6 +456,16 @@ jobs:
             grep -E '"Action":"(build-output|build-fail|fail)"' test-census.json | head -300
             exit 1
           }
+      # TestDecisionCensus writes the full census text when it differs from the golden (the golden holds only hashes, and a red
+      # that is order-dependent does not reproduce in a re-run): keep it, so the changed lines can be read.
+      - name: keep the census text of a red run
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: census-text-decoder-a
+          path: decoder/census-failure-dump.txt.gz
+          if-no-files-found: ignore
+          retention-days: 14
       # The in-process determinism check builds the census twice in one process, so under -race it alone took most of a 25-minute
       # step. It runs without -race: the step above covers the census's goroutines under the detector with the same code, and
       # race-weekly.yml runs this test under -race.
@@ -1077,6 +1087,16 @@ jobs:
           bash scripts/ci_skip_count.sh test.json
           # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
           bash scripts/ci_fail_summary.sh test.json
+      # TestDecisionCensus writes the full census text when it differs from the golden (the golden holds only hashes, and a red
+      # that is order-dependent does not reproduce in a re-run): keep it, so the changed lines can be read.
+      - name: keep the census text of a red run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: census-text-darwin
+          path: decoder/census-failure-dump.txt.gz
+          if-no-files-found: ignore
+          retention-days: 14
       # MM10: when anything above is red, take this host class's decision census golden as the job's artifact, so a class can be
       # taken from CI instead of from a person's machine. The file is rewritten only in this runner's checkout and only the changed
       # one is uploaded; nothing is committed. Download it into testdata/census/ and review the diff.
@@ -1181,6 +1201,16 @@ jobs:
           name: root-windows-test-json
           path: test.json
           retention-days: 14
+      # TestDecisionCensus writes the full census text when it differs from the golden (the golden holds only hashes, and a red
+      # that is order-dependent does not reproduce in a re-run): keep it, so the changed lines can be read.
+      - name: keep the census text of a red run
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: census-text-windows
+          path: decoder/census-failure-dump.txt.gz
+          if-no-files-found: ignore
+          retention-days: 14
 
   # H1.1's missing half (docs/completed/task-hardware-coverage-2026-10.md): the release ships windows-arm64 binaries, and until this job nothing had built or run one. GitHub's windows-11-arm runner is free and unlimited
   # for public repositories (Azure Cobalt 100, 4 CPUs, 16 GB). aikit cannot detect DotProd on a non-Linux, non-Darwin arm64 OS (dotprod_arm64_other.go assumes none), so this job runs the base SMULL/SADALP kernels
@@ -1237,6 +1267,16 @@ jobs:
           name: root-windows-arm64-test-json
           path: test.json
           retention-days: 14
+      # TestDecisionCensus writes the full census text when it differs from the golden (the golden holds only hashes, and a red
+      # that is order-dependent does not reproduce in a re-run): keep it, so the changed lines can be read.
+      - name: keep the census text of a red run
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: census-text-windows-arm64
+          path: decoder/census-failure-dump.txt.gz
+          if-no-files-found: ignore
+          retention-days: 14
       - name: save the build and test cache (pushes to main only)
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -1286,6 +1326,16 @@ jobs:
           bash scripts/ci_skip_count.sh test.json
           # -json hides go test's plain output: print what a red lane needs, the failed tests' names first
           bash scripts/ci_fail_summary.sh test.json
+      # TestDecisionCensus writes the full census text when it differs from the golden (the golden holds only hashes, and a red
+      # that is order-dependent does not reproduce in a re-run): keep it, so the changed lines can be read.
+      - name: keep the census text of a red run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: census-text-linux-arm64
+          path: decoder/census-failure-dump.txt.gz
+          if-no-files-found: ignore
+          retention-days: 14
       # MM10: when anything above is red, take this host class's decision census golden as the job's artifact, so a class can be
       # taken from CI instead of from a person's machine. The file is rewritten only in this runner's checkout and only the changed
       # one is uploaded; nothing is committed. Download it into testdata/census/ and review the diff.

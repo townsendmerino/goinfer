@@ -267,6 +267,8 @@ testdata/*_full.json
 !testdata/gemma2-hd_forward_full.json
 testdata/*_trace.json
 testdata/parity.jsonl
+# the full decision census TestDecisionCensus writes when it differs from the golden (CI uploads it from a red lane)
+decoder/census-failure-dump.txt.gz
 
 # Go
 *.test
