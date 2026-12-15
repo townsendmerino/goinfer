@@ -1,0 +1,76 @@
+{
+  "architectures": [
+    "MuseGlimmerForConditionalGeneration"
+  ],
+  "model_type": "muse_glimmer",
+  "image_token_id": 126,
+  "video_token_id": 125,
+  "out_hidden_size": 32,
+  "projector_hidden_act": "gelu",
+  "projector_hidden_size": 32,
+  "text_config": {
+    "attention_bias": false,
+    "attention_dropout": 0.0,
+    "bos_token_id": 0,
+    "eos_token_id": 1,
+    "final_logit_softcapping": 20.0,
+    "head_dim": 16,
+    "hidden_activation": "silu",
+    "hidden_size": 32,
+    "initializer_range": 0.02,
+    "intermediate_size": 64,
+    "layer_rope_theta": [
+      500000.0,
+      500000.0,
+      500000.0,
+      0
+    ],
+    "layer_types": [
+      "sliding_attention",
+      "sliding_attention",
+      "sliding_attention",
+      "full_attention"
+    ],
+    "max_position_embeddings": 256,
+    "model_type": "muse_glimmer_text",
+    "num_attention_heads": 4,
+    "num_hidden_layers": 4,
+    "num_key_value_heads": 2,
+    "output_multiplier": 0.19611613513818404,
+    "pad_token_id": null,
+    "post_norm_eps": 1e-08,
+    "qk_scale_factor": 3.87,
+    "rms_norm_eps": 1e-05,
+    "rope_parameters": {
+      "rope_theta": 500000.0,
+      "rope_type": "default"
+    },
+    "sliding_window": 4,
+    "tie_word_embeddings": false,
+    "use_cache": true,
+    "vocab_size": 128
+  },
+  "vision_config": {
+    "hidden_act": "gelu",
+    "hidden_size": 16,
+    "intermediate_size": 32,
+    "layer_norm_eps": 1e-05,
+    "layer_types": [
+      "window_attention",
+      "full_attention"
+    ],
+    "max_position_embeddings": 16,
+    "merge_size": 2,
+    "model_type": "muse_glimmer_vision",
+    "num_attention_heads": 2,
+    "num_hidden_layers": 2,
+    "patch_size": 14,
+    "patch_temporal": 2,
+    "pos_emb_height": 4,
+    "pos_emb_width": 4,
+    "rope_parameters": {
+      "rope_theta": 10000.0,
+      "rope_type": "default"
+    }
+  }
+}

@@ -283,10 +283,7 @@ func (m *Engine) LogitsFromNormed(h []float32, cache *Cache) []float32 {
 	} else {
 		MatmulInto(cache.Scr.WS, m.Be, &m.W.LMHead, h, logits, 1) // separate output projection
 	}
-	if hp.Softcap > 0 {
-		SoftcapParallel(logits, float32(hp.Softcap))
-	}
-	if hp.LogitScale != 0 && hp.LogitScale != 1 { // Granite logits_scaling: logits /= scale
+	if hp.LogitScale != 0 && hp.LogitScale != 1 { // Granite logits_scaling / Cohere / Muse Glimmer: logits /= scale
 		inv := float32(1 / hp.LogitScale)
 		n := len(logits)
 		if n > 0 {
@@ -303,6 +300,9 @@ func (m *Engine) LogitsFromNormed(h []float32, cache *Cache) []float32 {
 				logits[i] *= inv
 			}
 		}
+	}
+	if hp.Softcap > 0 {
+		SoftcapParallel(logits, float32(hp.Softcap))
 	}
 	return logits
 }

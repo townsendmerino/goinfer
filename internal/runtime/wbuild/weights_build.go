@@ -180,6 +180,13 @@ func (b *stBuild) loadLayer(i int) error {
 			if l.KNorm, err = st.TensorF32(tn(i, s.KNorm), kNormLen); err != nil {
 				return err
 			}
+		} else if arch.QKNorm && arch.Name == "muse_glimmer" {
+			l.QNorm = make([]float32, headDim)
+			l.KNorm = make([]float32, headDim)
+			for j := range headDim {
+				l.QNorm[j] = 1
+				l.KNorm[j] = 1
+			}
 		}
 		// Per-head attention sink logit (Flint: self_attn.softmax_offset, or
 		// self_attn.sinks on older builds).
@@ -456,6 +463,20 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 	}
 	if l.PostMLPNorm, err = b.optNorm(i, postMLP); err != nil {
 		return err
+	}
+	if arch.Name == "muse_glimmer" {
+		// MuseGlimmerTextCenteredRMSNorm multiplies by (1+w); copy out of mmap and fold +1 so FinalNorm stays standard w.
+		addOne := func(src []float32) []float32 {
+			dst := make([]float32, len(src))
+			for j, v := range src {
+				dst[j] = v + 1
+			}
+			return dst
+		}
+		l.PreAttnNorm = addOne(l.PreAttnNorm)
+		l.PostAttnNorm = addOne(l.PostAttnNorm)
+		l.PreMLPNorm = addOne(l.PreMLPNorm)
+		l.PostMLPNorm = addOne(l.PostMLPNorm)
 	}
 	if arch.Name == "stablelm" {
 		if l.PreAttnNormBias, err = b.st.TensorF32(b.tn(i, "input_layernorm.bias"), hd); err != nil {
