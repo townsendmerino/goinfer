@@ -32,6 +32,7 @@ type KVQuery struct {
 	MLA        bool // a latent KV cache
 	OwnLoop    bool // the family runs its own forward loop
 	CPUF16OK   bool // the family's CPU attention reads an f16 cache
+	CPUAutoF32 bool // auto keeps the host cache at f32 though CPUF16OK holds: f16 is delivered only on request
 	CPUI8OK    bool // the family's CPU attention reads an int8 cache
 	CUDAPolicy KVPolicy
 }
@@ -139,6 +140,9 @@ func resolveCPUKV(q KVQuery) (string, string) {
 	case KVF32:
 		return KVF32, ""
 	case KVAuto:
+		if q.HasArch && q.CPUF16OK && q.CPUAutoF32 {
+			return KVF32, "auto is f32 on the CPU for this family; --kv f16 delivers f16"
+		}
 		if q.HasArch && q.CPUF16OK {
 			return KVF16, "auto is f16 on the CPU for this family"
 		}

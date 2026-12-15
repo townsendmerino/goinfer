@@ -26,6 +26,8 @@ func TestResolveKV_eachBranch(t *testing.T) {
 		{"cpu i8 own loop", KVQuery{Backend: "cpu", CPURequest: KVI8, HasArch: true, OwnLoop: true}, KVF32, "this family's own forward loop keeps an f32 CPU cache until phase 4"},
 		{"cpu i8 no arch", KVQuery{Backend: "cpu", CPURequest: KVI8}, KVF32, "no architecture"},
 		{"cpu auto", KVQuery{Backend: "cpu", CPURequest: KVAuto}, KVF32, "auto is f32 on the CPU"},
+		{"cpu auto, f16 on request only", KVQuery{Backend: "cpu", CPURequest: KVAuto, HasArch: true, CPUF16OK: true, CPUAutoF32: true}, KVF32, "auto is f32 on the CPU for this family; --kv f16 delivers f16"},
+		{"cpu f16 on request only", KVQuery{Backend: "cpu", CPURequest: KVF16, HasArch: true, CPUF16OK: true, CPUAutoF32: true}, KVF16, ""},
 		{"metal MLA", KVQuery{Backend: "metal", Request: KVF16, HasArch: true, MLA: true}, KVF32, "an MLA model keeps its latent cache in f32 on Metal"},
 		{"metal auto", KVQuery{Backend: "metal", Request: KVAuto, HasArch: true}, KVF16, "auto is f16 on Metal"},
 		{"metal i8", KVQuery{Backend: "metal", Request: KVI8, HasArch: true}, KVI8, ""},
