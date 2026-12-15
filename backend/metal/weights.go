@@ -51,7 +51,9 @@ func q4kPartKind(kq *decoder.KQuantReader, w *linalg.WeightMat) string {
 // q4kLaneProj uploads a projection, or a fused group with its parts' rows in order, as runs of consecutive parts of one
 // kind: a GGUF q4_k_m file mixes them inside a group (Qwen2.5's attn_v is Q6_K in half the layers, beside Q4_K
 // attn_q/attn_k). kq serves the file's Q5_K and Q6_K blocks; nil keeps those parts on their int8 copies.
-func q4kLaneProjOn(line string, d *Device, kq *decoder.KQuantReader, wms ...*linalg.WeightMat) []q4kSeg {
+// When a is non-nil (a .giw mapping with aliasing on), Q4_K super-blocks and int8 codes in the mapping are bound in place
+// via NewBufferNoCopyOn instead of copied into anonymous Metal buffers.
+func q4kLaneProjOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantReader, wms ...*linalg.WeightMat) []q4kSeg {
 	var segs []q4kSeg
 	off := 0
 	for i := 0; i < len(wms); {
@@ -59,11 +61,77 @@ func q4kLaneProjOn(line string, d *Device, kq *decoder.KQuantReader, wms ...*lin
 		for j < len(wms) && q4kPartKind(kq, wms[j]) == kind {
 			j++
 		}
+		group := wms[i:j]
+		if kind == "q4k" && a != nil {
+			if buf, ok := a.concatQ4KOn(line, d, group); ok {
+				rows := 0
+				for _, w := range group {
+					rows += w.Rows()
+				}
+				segs = append(segs, q4kSeg{kind: kind, w: buf, rows: rows, off: off})
+				off += rows
+				i = j
+				continue
+			}
+			allAlias := true
+			for _, w := range group {
+				if !a.canAliasQ4K(w) {
+					allAlias = false
+					break
+				}
+			}
+			if allAlias {
+				for _, w := range group {
+					buf, _ := a.q4kSingleOn(line, d, w)
+					segs = append(segs, q4kSeg{kind: kind, w: buf, rows: w.Rows(), off: off})
+					off += w.Rows()
+				}
+				i = j
+				continue
+			}
+		}
+		if kind == "int8" && a != nil {
+			if codes, ok := a.concatInt8CodesOn(line, d, group); ok {
+				rows := 0
+				for _, w := range group {
+					rows += w.Rows()
+				}
+				scales := make([]float32, 0, rows)
+				for _, w := range group {
+					_, s8, _, _ := w.Int8()
+					scales = append(scales, s8...)
+				}
+				a.addCopy(int64(4 * len(scales)))
+				segs = append(segs, q4kSeg{kind: kind, w: codes, s: NewBufferFloatsOn(line, d, scales), rows: rows, off: off})
+				off += rows
+				i = j
+				continue
+			}
+			allAlias := true
+			for _, w := range group {
+				if !a.canAliasInt8(w) {
+					allAlias = false
+					break
+				}
+			}
+			if allAlias {
+				for _, w := range group {
+					codes, sc, err := int8BufAOn(line, d, a, w)
+					if err != nil {
+						panic(err)
+					}
+					segs = append(segs, q4kSeg{kind: kind, w: codes, s: sc, rows: w.Rows(), off: off})
+					off += w.Rows()
+				}
+				i = j
+				continue
+			}
+		}
 		rows := 0
-		for _, w := range wms[i:j] {
+		for _, w := range group {
 			rows += w.Rows()
 		}
-		w, s := q4kLaneBufOn(line, d, kq, kind, wms[i:j]...)
+		w, s := q4kLaneBufOn(line, d, a, kq, kind, group...)
 		segs = append(segs, q4kSeg{kind: kind, w: w, s: s, rows: rows, off: off}) // uN: the decode list's, once the layer holds the slice
 		off += rows
 		i = j
@@ -77,7 +145,7 @@ func q4kLaneProjOn(line string, d *Device, kq *decoder.KQuantReader, wms ...*lin
 // buildResident recovers that into a decline. Each part is copied straight into the device buffer at its offset, with no
 // host-side concatenation: a staging slice per projection is garbage the build does not collect, and on a 16 GB Mac it
 // pushed phi3's load into swap.
-func q4kLaneBufOn(line string, d *Device, kq *decoder.KQuantReader, kind string, wms ...*linalg.WeightMat) (Buffer, Buffer) {
+func q4kLaneBufOn(line string, d *Device, a *weightAlias, kq *decoder.KQuantReader, kind string, wms ...*linalg.WeightMat) (Buffer, Buffer) {
 	switch kind {
 	case "q4k":
 		n := 0
@@ -88,6 +156,7 @@ func q4kLaneBufOn(line string, d *Device, kq *decoder.KQuantReader, kind string,
 			}
 			n += len(raw)
 		}
+		a.addCopy(int64(n))
 		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
 		off := 0
 		for _, w := range wms {
@@ -102,6 +171,7 @@ func q4kLaneBufOn(line string, d *Device, kq *decoder.KQuantReader, kind string,
 		for _, w := range wms {
 			n += w.Rows() * (w.Cols() / 256) * bb
 		}
+		a.addCopy(int64(n))
 		buf := gpu.NewBufferLenOfOn[int8](d, line, n)
 		iv := buf.Int8s() // the shared contents, fetched once: Upload per row costs an objc call and heap each time
 		dst := unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(iv))), len(iv))
@@ -131,6 +201,7 @@ func q4kLaneBufOn(line string, d *Device, kq *decoder.KQuantReader, kind string,
 		}
 		nq, ns = nq+len(q8), ns+len(s8)
 	}
+	a.addCopy(int64(nq + 4*ns))
 	q, sc := gpu.NewBufferLenOfOn[int8](d, line, nq), gpu.NewBufferLenOfOn[float32](d, line, ns)
 	offQ, offS := 0, 0
 	for _, w := range wms {
@@ -144,7 +215,7 @@ func q4kLaneBufOn(line string, d *Device, kq *decoder.KQuantReader, kind string,
 
 // q4kLaneBuf is q4kLaneBufOn on gpu.UnlinedLine: tests call it; production code names its plan line.
 func q4kLaneBuf(d *Device, kq *decoder.KQuantReader, kind string, wms ...*linalg.WeightMat) (Buffer, Buffer) {
-	return q4kLaneBufOn(gpu.UnlinedLine, d, kq, kind, wms...)
+	return q4kLaneBufOn(gpu.UnlinedLine, d, nil, kq, kind, wms...)
 }
 
 // q6kPlanarRow writes one row of GGUF Q6_K blocks (ql[128], qh[64], scales[16], d; 210 bytes each, not word-aligned) into a
@@ -414,6 +485,19 @@ func w8PreciseMath(m residentModel, plan metalCtxPlan) bool {
 // computes exactly what the separate ones would. Slice 1 copies them even from a .giw mapping (the single tensors
 // alias through int8BufA); the copy is counted in the alias stats.
 func int8ConcatOn(line string, d *Device, a *weightAlias, wms ...*linalg.WeightMat) (Buffer, Buffer) {
+	if codes, ok := a.concatInt8CodesOn(line, d, wms); ok {
+		nRows := 0
+		for _, w := range wms {
+			nRows += w.Rows()
+		}
+		scales := make([]float32, 0, nRows)
+		for _, w := range wms {
+			_, s8, _, _ := w.Int8()
+			scales = append(scales, s8...)
+		}
+		a.addCopy(int64(4 * len(scales)))
+		return codes, NewBufferFloatsOn(line, d, scales)
+	}
 	var nCodes, nRows int
 	for _, w := range wms {
 		nCodes += w.Rows() * w.Cols()

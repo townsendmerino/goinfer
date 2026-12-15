@@ -21,8 +21,9 @@ func TestDecodeVMStats64_sample(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, ok := decodeVMStats64(b)
-	want := vmStats64{free: 10569, active: 234184, inactive: 227028, wire: 122346, purgeable: 66, speculative: 6077, compressor: 414878,
-		external: 152820, internal: 314469}
+	want := vmStats64{free: 10569, active: 234184, inactive: 227028, wire: 122346, purgeable: 66, speculative: 6077,
+		swapins: 906166, swapouts: 1491909,
+		compressor: 414878, external: 152820, internal: 314469}
 	if !ok || s != want {
 		t.Fatalf("decoded %+v, want %+v", s, want)
 	}
@@ -254,14 +255,35 @@ const (
 	rateLimitWindow              = 1100 * time.Millisecond
 )
 
-func TestFromLevel(t *testing.T) {
-	const phys = 17179869184 // 16 GiB
-	for _, c := range []struct {
-		level int
-		want  int64
-	}{{83, 13735003422}, {100, 16655581184}, {3, 0}, {0, 0}} { // 16 GiB × level / 100, less 524,288,000 bytes
-		if got := fromLevel(c.level, phys); got != c.want {
-			t.Errorf("level %d: got %d, want %d", c.level, got, c.want)
-		}
+func TestMacAvailable(t *testing.T) {
+	const (
+		ps   = 16384
+		phys = 16 << 30
+	)
+	b, _ := hex.DecodeString(sampleVMStats64)
+	s, ok := decodeVMStats64(b)
+	if !ok {
+		t.Fatal("decode sampleVMStats64")
+	}
+	r := fromVMStats64(s, ps, phys)
+	got := macAvailable(s, ps, phys)
+	// Sample has reclaimable 2.40 GiB, inactive 227028 pages, external 152820 pages -> inactiveAnon = 74208 pages (~1.13 GiB),
+	// so Available = reclaimable + inactiveAnon/2 = 2,578,481,152 + (74208*16384)/2 = 3,186,393,088.
+	want := r.Reclaimable + (int64(s.inactive-s.external)*ps)/2
+	if got != want {
+		t.Fatalf("macAvailable(sample) = %d, want %d", got, want)
+	}
+	// Adding active app memory must never raise Available (the bug in kern.memorystatus_level).
+	moreActive := s
+	moreActive.active += 65536
+	moreActive.internal += 65536
+	if a := macAvailable(moreActive, ps, phys); a != got {
+		t.Errorf("1 GiB more active app memory moved Available from %d to %d; want unchanged", got, a)
+	}
+	// Heavy wired + compressed clamps Available under physical - wired - compressed - PressureBuffer.
+	tight := s
+	tight.wire = uint32((14 << 30) / ps)
+	if a := macAvailable(tight, ps, phys); a != 0 {
+		t.Errorf("14 GiB wired + 6.3 GiB compressed: Available = %d, want 0", a)
 	}
 }

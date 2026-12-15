@@ -6,9 +6,7 @@ import (
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"os/signal"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -25,12 +23,6 @@ const (
 	vrWaitFailRC = 77
 )
 
-var (
-	vrVMStatPageRe    = regexp.MustCompile(`page size of (\d+) bytes`)
-	vrVMStatSwapinRe  = regexp.MustCompile(`(?m)^Swapins:\s+(\d+)\.`)
-	vrVMStatSwapoutRe = regexp.MustCompile(`(?m)^Swapouts:\s+(\d+)\.`)
-)
-
 func vrSwapUsedMB() *float64 {
 	used, ok := probe.SwapUsed()
 	if !ok {
@@ -41,59 +33,13 @@ func vrSwapUsedMB() *float64 {
 }
 
 func vrSwapIOMB() (*float64, *float64) {
-	switch runtime.GOOS {
-	case "darwin":
-		out, err := exec.Command("vm_stat").Output()
-		if err != nil {
-			return nil, nil
-		}
-		text := string(out)
-		pm := vrVMStatPageRe.FindStringSubmatch(text)
-		if pm == nil {
-			return nil, nil
-		}
-		pageBytes, err := strconv.ParseFloat(pm[1], 64)
-		if err != nil {
-			return nil, nil
-		}
-		readField := func(re *regexp.Regexp) *float64 {
-			m := re.FindStringSubmatch(text)
-			if m == nil {
-				return nil
-			}
-			n, err := strconv.ParseFloat(m[1], 64)
-			if err != nil {
-				return nil
-			}
-			v := n * pageBytes / (1 << 20)
-			return &v
-		}
-		return readField(vrVMStatSwapinRe), readField(vrVMStatSwapoutRe)
-	case "linux":
-		raw, err := os.ReadFile("/proc/vmstat")
-		if err != nil {
-			return nil, nil
-		}
-		counts := map[string]float64{}
-		for _, line := range strings.Split(string(raw), "\n") {
-			f := strings.Fields(line)
-			if len(f) == 2 {
-				if n, err := strconv.ParseFloat(f[1], 64); err == nil {
-					counts[f[0]] = n * 4096 / (1 << 20)
-				}
-			}
-		}
-		var inP, outP *float64
-		if v, ok := counts["pswpin"]; ok {
-			inP = &v
-		}
-		if v, ok := counts["pswpout"]; ok {
-			outP = &v
-		}
-		return inP, outP
-	default:
+	inB, outB, ok := probe.SwapIOBytes()
+	if !ok {
 		return nil, nil
 	}
+	inMB := float64(inB) / (1 << 20)
+	outMB := float64(outB) / (1 << 20)
+	return &inMB, &outMB
 }
 
 func vrHostmemMB() (availMB, reclMB *float64) {
@@ -115,7 +61,7 @@ func vrSnapshot() map[string]any {
 	if l, ok := vrReadLoad1(); ok {
 		load1 = l
 	}
-	return map[string]any{
+	snap := map[string]any{
 		"t":              time.Now().Format("2006-01-02 15:04:05"),
 		"t_epoch":        tEpoch,
 		"load1":          load1,
@@ -126,6 +72,16 @@ func vrSnapshot() map[string]any {
 		"swapin_mb":      vrFloatOrNil(swapin),
 		"swapout_mb":     vrFloatOrNil(swapout),
 	}
+	if p, ok := probe.ReadPressure(); ok {
+		if p.Level != probe.PressureUnknown {
+			snap["pressure_level"] = p.Level.String()
+		}
+		if p.PSIKnown {
+			snap["psi_some_total_us"] = float64(p.PSISomeTotalUS)
+			snap["psi_full_total_us"] = float64(p.PSIFullTotalUS)
+		}
+	}
+	return snap
 }
 
 func vrFloatOrNil(p *float64) any {
@@ -233,6 +189,9 @@ func vrStartVoid(snap map[string]any, needMB float64, capPtr *float64, allowUnre
 			return fmt.Sprintf("available memory %g MB below the fit need %.0f MB", avail, needMB)
 		}
 	}
+	if lvl, _ := snap["pressure_level"].(string); lvl == "critical" {
+		return "kernel memory pressure is critical"
+	}
 	return ""
 }
 
@@ -312,6 +271,14 @@ func vrSwapVoid(start, end map[string]any, peakVal any, env map[string]string, p
 func vrEndVoid(start, end map[string]any, peakVal any, peakRequired bool, env map[string]string, allowUnreadableMem *bool, say func(string)) string {
 	if why := vrSwapVoid(start, end, peakVal, env, peakRequired); why != "" {
 		return why
+	}
+	if lvl, _ := end["pressure_level"].(string); lvl == "critical" {
+		return "kernel memory pressure reached critical during the cell: void"
+	}
+	if sFull, sOK := vrNum(start["psi_full_total_us"]); sOK {
+		if eFull, eOK := vrNum(end["psi_full_total_us"]); eOK && eFull-sFull > 10_000 {
+			return fmt.Sprintf("Linux memory PSI full stall grew +%.1f ms during the cell (> 10 ms): void", (eFull-sFull)/1000)
+		}
 	}
 	if nc, ok := vrNum(start["ncores"]); ok && nc > 0 {
 		if _, hasLoad := vrNum(end["load1"]); !hasLoad {

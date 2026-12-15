@@ -82,7 +82,7 @@ func buildMamba(m residentModel) (*mambaParams, error) {
 }
 
 // buildMambaLayer uploads layer l's Mamba-2 weights and allocates its state, zeroed.
-func buildMambaLayer(d *Device, m residentModel, l, hidden int, p *mambaParams) (*mambaLayer, error) {
+func buildMambaLayer(d *Device, m residentModel, alias *weightAlias, l, hidden int, p *mambaParams) (*mambaLayer, error) {
 	inProj, convW, convB, aLog, dW, dtBias, normW, outProj := m.BackendView().Layer(l).GraniteMambaWeights()
 	// The projections as the load holds them: int8 already on a quantized load, else quantized here from the f32, the same
 	// codes either way.
@@ -110,10 +110,10 @@ func buildMambaLayer(d *Device, m residentModel, l, hidden int, p *mambaParams) 
 	}
 	L := &mambaLayer{}
 	var err error
-	if L.inW, L.inS, err = int8BufOn(mem.LineDense, d, &inWM); err != nil {
+	if L.inW, L.inS, err = int8BufAOn(mem.LineDense, d, alias, &inWM); err != nil {
 		return nil, err
 	}
-	if L.outW, L.outS, err = int8BufOn(mem.LineDense, d, &outWM); err != nil {
+	if L.outW, L.outS, err = int8BufAOn(mem.LineDense, d, alias, &outWM); err != nil {
 		return nil, err
 	}
 	headP := make([]float32, p.nHeads*3)
