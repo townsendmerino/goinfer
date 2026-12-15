@@ -12,7 +12,7 @@
     "testdata/llama-attnfa-tiny",
     "testdata/llama-tiny"
   ],
-  "deps_hash": "sha256:f8463023723b8135c5faa45f7f74c8db4f7a0c88bfa51000f3e48312ba1332c7",
+  "deps_hash": "sha256:26d98fc676c2343db6fef3c63e93f555b5025e8280d952e39ece51ab15370dce",
   "status": "validated",
   "validated_at": "47e6915f0",
   "date": "2026-12-04",
