@@ -52,9 +52,16 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 	var spans []SublayerSpan
 	for i := 0; i < len(ops); {
 		switch ops[i].Kind {
-		case OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4:
+		case OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2:
 			spans = append(spans, SublayerSpan{Kind: map[OpKind]Sublayer{OpGemma4MoE: SublayerGemma4MoE, OpPLE: SublayerPLE,
-				OpLayerScale: SublayerLayerScale, OpInkling2: SublayerInkling2, OpQwen4: SublayerQwen4}[ops[i].Kind], From: i, To: i + 1})
+				OpLayerScale: SublayerLayerScale, OpInkling2: SublayerInkling2}[ops[i].Kind], From: i, To: i + 1})
+			i++
+			continue
+		case OpQwen4:
+			if backend != "CUDA" {
+				return nil, fmt.Errorf("operation %d (%v) has no step on %s", i, ops[i].Kind, backend)
+			}
+			spans = append(spans, SublayerSpan{Kind: SublayerQwen4, From: i, To: i + 1})
 			i++
 			continue
 		}
