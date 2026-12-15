@@ -38,9 +38,11 @@ type weightAlias struct {
 	tensors int   // int4 tensors wrapped in place
 	aliased int64 // int4 nibble bytes served from the mapping
 
-	int8Tensors int   // int8 matrices (the LM head) whose codes are wrapped in place
+	int8Tensors int   // int8 matrices (the LM head, mixed-int8 layers) whose codes are wrapped in place
 	scaleBytes  int64 // f16 group-scale bytes served from the mapping
 	int8Bytes   int64 // int8 code bytes served from the mapping
+	q4kTensors  int   // Q4_K tensors/runs whose super-blocks are wrapped in place
+	q4kBytes    int64 // Q4_K super-block bytes served from the mapping
 	copied      int   // eligible int4 tensors that were not in the mapping (heap-backed) and took the copy path
 	copiedB     int64
 	declined    int // in the mapping but not 16-byte-aligned, so copied
@@ -133,6 +135,154 @@ func (a *weightAlias) windowOn(line string, d *Device, b []byte) (Buffer, bool) 
 	a.tensors++
 	a.aliased += int64(len(b))
 	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
+// q4kSingleOn binds one Q4_K WeightMat's raw super-blocks in place from the .giw mapping (16-byte aligned since
+// giwcodec kind 8 uses AlignArray). ok=false when not in the mapping or not 16-byte aligned.
+func (a *weightAlias) q4kSingleOn(line string, d *Device, w *linalg.WeightMat) (Buffer, bool) {
+	if a == nil {
+		return Buffer{}, false
+	}
+	raw, ok := w.Q4K()
+	if !ok || len(raw) == 0 {
+		return Buffer{}, false
+	}
+	base, n, off, in := a.m.MmapAliasWindow(raw, a.page)
+	if !in {
+		a.copied++
+		a.copiedB += int64(len(raw))
+		return Buffer{}, false
+	}
+	if off%16 != 0 {
+		a.declined++
+		return Buffer{}, false
+	}
+	a.q4kTensors++
+	a.q4kBytes += int64(len(raw))
+	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
+// canAliasQ4K reports whether w's Q4_K bytes sit in the .giw mapping at a 16-byte aligned offset, without recording stats.
+func (a *weightAlias) canAliasQ4K(w *linalg.WeightMat) bool {
+	if a == nil {
+		return false
+	}
+	raw, ok := w.Q4K()
+	if !ok || len(raw) == 0 {
+		return false
+	}
+	_, _, off, in := a.m.MmapAliasWindow(raw, a.page)
+	return in && off%16 == 0
+}
+
+// canAliasInt8 reports whether w's int8 codes sit in the .giw mapping at a 16-byte aligned offset, without recording stats.
+func (a *weightAlias) canAliasInt8(w *linalg.WeightMat) bool {
+	if a == nil {
+		return false
+	}
+	q8, _, _, ok := w.Int8()
+	if !ok || len(q8) == 0 {
+		return false
+	}
+	_, _, off, in := a.m.MmapAliasWindow(unsafe.Slice((*byte)(unsafe.Pointer(&q8[0])), len(q8)), a.page)
+	return in && off%16 == 0
+}
+
+// concatQ4KOn binds wms's Q4_K super-blocks as ONE no-copy buffer when they form a single contiguous, 16-byte-aligned run
+// in the .giw mapping (always true for a single tensor in a .giw file).
+func (a *weightAlias) concatQ4KOn(line string, d *Device, wms []*linalg.WeightMat) (Buffer, bool) {
+	if a == nil || len(wms) == 0 {
+		return Buffer{}, false
+	}
+	if len(wms) == 1 {
+		return a.q4kSingleOn(line, d, wms[0])
+	}
+	parts := make([][]byte, len(wms))
+	total := 0
+	for i, w := range wms {
+		raw, ok := w.Q4K()
+		if !ok || len(raw) == 0 {
+			return Buffer{}, false
+		}
+		if _, in := a.m.MmapByteOffset(raw); !in {
+			return Buffer{}, false
+		}
+		if i > 0 {
+			prev := parts[i-1]
+			if uintptr(unsafe.Pointer(&prev[0]))+uintptr(len(prev)) != uintptr(unsafe.Pointer(&raw[0])) {
+				return Buffer{}, false
+			}
+		}
+		parts[i] = raw
+		total += len(raw)
+	}
+	run := unsafe.Slice(&parts[0][0], total)
+	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	if !ok || off%16 != 0 {
+		return Buffer{}, false
+	}
+	a.q4kTensors += len(wms)
+	a.q4kBytes += int64(total)
+	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
+// concatInt8CodesOn binds wms's int8 codes as ONE no-copy buffer when they form a single contiguous, 16-byte-aligned run
+// in the .giw mapping.
+func (a *weightAlias) concatInt8CodesOn(line string, d *Device, wms []*linalg.WeightMat) (Buffer, bool) {
+	if a == nil || len(wms) == 0 {
+		return Buffer{}, false
+	}
+	if len(wms) == 1 {
+		return a.int8CodesOn(line, d, wms[0])
+	}
+	parts := make([][]byte, len(wms))
+	total := 0
+	for i, w := range wms {
+		q8, _, _, ok := w.Int8()
+		if !ok || len(q8) == 0 {
+			return Buffer{}, false
+		}
+		raw := unsafe.Slice((*byte)(unsafe.Pointer(&q8[0])), len(q8))
+		if _, in := a.m.MmapByteOffset(raw); !in {
+			return Buffer{}, false
+		}
+		if i > 0 {
+			prev := parts[i-1]
+			if uintptr(unsafe.Pointer(&prev[0]))+uintptr(len(prev)) != uintptr(unsafe.Pointer(&raw[0])) {
+				return Buffer{}, false
+			}
+		}
+		parts[i] = raw
+		total += len(raw)
+	}
+	run := unsafe.Slice(&parts[0][0], total)
+	base, n, off, ok := a.m.MmapAliasWindow(run, a.page)
+	if !ok || off%16 != 0 {
+		return Buffer{}, false
+	}
+	a.int8Tensors += len(wms)
+	a.int8Bytes += int64(total)
+	return d.NewBufferNoCopyOn(line, base, n).At(off), true
+}
+
+// int4BufWritableScalesOn aliases w's int4 nibbles in place when backed by the .giw mapping, while always returning a
+// freshly allocated writable f16 scales buffer (for callers that fold a residual multiplier into the scales).
+func int4BufWritableScalesOn(line string, d *Device, a *weightAlias, w *linalg.WeightMat) (Buffer, Buffer, error) {
+	if nib, ok := a.nibblesOn(line, d, w); ok {
+		if q4s16 := w.Int4ScalesF16(); len(q4s16) > 0 {
+			a.addCopy(int64(2 * len(q4s16)))
+			return nib, NewBufferU16sOn(line, d, q4s16), nil
+		}
+		_, q4s, _, _ := decoder.Int4F32(w)
+		scales := make([]uint16, len(q4s))
+		for i, s := range q4s {
+			scales[i] = f32ToF16(s)
+		}
+		a.addCopy(int64(2 * len(scales)))
+		a.f16Converted++
+		return nib, NewBufferU16sOn(line, d, scales), nil
+	}
+	return int4BufAOn(line, d, nil, w)
 }
 
 // int8BufA is int8Buf with the alias: the int8 codes bound in place when they are in the mapping, the
@@ -275,12 +425,16 @@ func (a *weightAlias) summary() string {
 	if a == nil {
 		return ""
 	}
+	q4kPart := ""
+	if a.q4kBytes > 0 {
+		q4kPart = fmt.Sprintf(" + %.0f MB q4k (%d tensors)", float64(a.q4kBytes)/(1<<20), a.q4kTensors)
+	}
 	line := fmt.Sprintf("[metal] weights aliased from %s (GOINFER_METAL_ALIAS=0 to copy instead): %.0f MB bound in place, %.0f MB copied (anonymous) — "+
-		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales; "+
+		"%.0f MB int4 nibbles (%d single tensors + %d fused groups = %.0f MB) + %.0f MB int8 codes (%d matrices) + %.0f MB f16 scales%s; "+
 		"copied: %d heap-backed, %d unaligned, %d fused groups not adjacent, %d scale sets converted\n",
-		filepath.Base(a.m.GiwPath()), float64(a.aliased+a.int8Bytes+a.scaleBytes)/(1<<20), float64(a.copyB)/(1<<20),
+		filepath.Base(a.m.GiwPath()), float64(a.aliased+a.int8Bytes+a.scaleBytes+a.q4kBytes)/(1<<20), float64(a.copyB)/(1<<20),
 		float64(a.aliased)/(1<<20), a.tensors, a.groups, float64(a.groupBytes)/(1<<20), float64(a.int8Bytes)/(1<<20), a.int8Tensors,
-		float64(a.scaleBytes)/(1<<20), a.copied, a.declined, a.nonAdjacent, a.f16Converted)
+		float64(a.scaleBytes)/(1<<20), q4kPart, a.copied, a.declined, a.nonAdjacent, a.f16Converted)
 	if a.groups == 0 && a.nonAdjacent > 0 {
 		line += fmt.Sprintf("[metal] note: %s's fused weight groups are not in the layout Metal binds (a file not written with "+
 			"-target metal), so they were copied at load — rebuild it with prequant -target metal to alias them too\n",

@@ -58,7 +58,7 @@ func quantizeShortConvMat(wm *linalg.WeightMat) (linalg.WeightMat, error) {
 	return linalg.QuantizeInt8(f32, rows, cols, false), nil
 }
 
-func buildShortConvLayer(d *Device, m residentModel, l, hidden int, p *shortConvParams) (*shortConvLayer, error) {
+func buildShortConvLayer(d *Device, m residentModel, alias *weightAlias, l, hidden int, p *shortConvParams) (*shortConvLayer, error) {
 	sc := m.Weights().Layers[l].ShortConv
 	if sc == nil {
 		return nil, fmt.Errorf("metal: layer %d: short-conv weights are nil", l)
@@ -80,11 +80,11 @@ func buildShortConvLayer(d *Device, m residentModel, l, hidden int, p *shortConv
 	if err != nil {
 		return nil, fmt.Errorf("metal: layer %d out_proj: %w", l, err)
 	}
-	inW, inS, err := int8BufOn(mem.LineDense, d, &inWM)
+	inW, inS, err := int8BufAOn(mem.LineDense, d, alias, &inWM)
 	if err != nil {
 		return nil, fmt.Errorf("metal: layer %d in_proj: %w", l, err)
 	}
-	outW, outS, err := int8BufOn(mem.LineDense, d, &outWM)
+	outW, outS, err := int8BufAOn(mem.LineDense, d, alias, &outWM)
 	if err != nil {
 		return nil, fmt.Errorf("metal: layer %d out_proj: %w", l, err)
 	}
