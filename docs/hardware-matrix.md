@@ -147,7 +147,9 @@ admission runs.
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
 | Muse Glimmer | WebGPU | missing: `attn-output-gate-sigmoid`, `post-norm-eps` |
 | Muse Glimmer | CUDA, Metal | missing: `post-norm-eps` |
-| Nanbeige | WebGPU, CUDA, Metal | missing: `looped-layers` |
+| Nanbeige | WebGPU | missing: `looped-layers` |
+| Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
+| Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Olmicro | WebGPU | missing: `attn-output-gate-sigmoid` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Qwen4-MoE | WebGPU | missing: `qwen4` |

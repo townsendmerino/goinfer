@@ -108,6 +108,9 @@ func (s *Support) HasStep(o *Op) bool {
 	if !slices.Contains(s.Kinds, o.Kind) {
 		return false
 	}
+	if o.Kind == OpNorm && o.Norm.Slot == SlotFinal {
+		return false
+	}
 	_, ok := s.FFN[o.FFN.Form]
 	return o.Kind != OpFFN || ok
 }
