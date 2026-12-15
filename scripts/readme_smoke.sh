@@ -34,6 +34,23 @@ mkdir -p "$GOBIN"
 # works in a directory the reader does not have is the same defect class as the missing binary.
 ( cd "$WORK" && go mod init readmesmoke >/dev/null 2>&1 ) || true
 
+# run_with_timeout SECS CMD...: CMD's exit status, or 124 when it is killed after SECS (timeout(1)'s
+# convention). Uses timeout or gtimeout when present; a stock macOS has neither.
+run_with_timeout() {
+	local secs="$1"; shift
+	if command -v timeout >/dev/null 2>&1; then timeout "$secs" "$@"; return; fi
+	if command -v gtimeout >/dev/null 2>&1; then gtimeout "$secs" "$@"; return; fi
+	local mark="$WORK/timed-out.$$.$RANDOM" pid dog rc
+	"$@" &
+	pid=$!
+	( sleep "$secs" && { pkill -TERM -P "$pid"; kill -TERM "$pid" && : >"$mark"; } ) </dev/null >/dev/null 2>&1 &
+	dog=$!
+	wait "$pid"; rc=$?
+	kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+	if [ -e "$mark" ]; then rm -f "$mark"; return 124; fi
+	return "$rc"
+}
+
 fail=0
 ran=0
 # Pull the line AFTER each marker out of the fenced blocks.
@@ -86,7 +103,7 @@ if [ "${#HELPCMDS[@]}" -gt 0 ]; then
 		for c in "${HELPCMDS[@]}"; do
 			echo "==> (flags only) $c"
 			for f in $(echo "$c" | grep -oE '(^| )-[a-zA-Z][-a-zA-Z0-9]*' | tr -d ' '); do
-				if ! grep -q -- "  $f\b\|^ *$f " "$HELPTEXT"; then
+				if ! grep -qE -- "  $f([^[:alnum:]_]|\$)|^ *$f " "$HELPTEXT"; then
 					echo "    FLAG NOT IN --help: $f"; fail=1
 				fi
 			done
@@ -97,7 +114,7 @@ if [ "${#HELPCMDS[@]}" -gt 0 ]; then
 			# somehow runs anyway from hanging the gate.
 			read -r -a tok <<<"$c"
 			if [[ "${tok[0]}" == *serve ]]; then
-				out=$(timeout 20 "$GOBIN/serve" "${tok[@]:1}" -h 2>&1)
+				out=$(run_with_timeout 20 "$GOBIN/serve" "${tok[@]:1}" -h 2>&1)
 				if echo "$out" | grep -q "invalid value"; then
 					echo "    VALUE DOES NOT PARSE: $(echo "$out" | grep -m1 'invalid value')"; fail=1
 				fi
