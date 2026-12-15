@@ -49,6 +49,7 @@ func eachOperationShape() LayerShape {
 	s.MLA.QLoRA, s.MLA.Rank, s.MLA.QKHead, s.MLA.VHead = 12, 16, 10, 6
 	s.PerLayerEmbed = 5
 	s.Gemma4MoE.Experts, s.Gemma4MoE.TopK, s.Gemma4MoE.ExpertFFN = 8, 2, 40
+	s.Qwen4.IdxHeadDim, s.Qwen4.IdxCompressRatio, s.Qwen4.PLEConvHist = 16, 4, 90
 	return s
 }
 
@@ -112,6 +113,8 @@ func TestBuffers_eachOperation(t *testing.T) {
 		{"gemma 4 moe", Op{Kind: OpGemma4MoE}, rows("gate", 48, "up", 48, "g4moe-router", 8, "g4moe-experts", 2, "g4moe-weights", 2,
 			"g4moe-dense-out", 36, "g4moe-moe-out", 36, "g4moe-router-in", 36)},
 		{"ple", Op{Kind: OpPLE}, rows("ple-gate", 5)},
+		{"qwen4 linear", Op{Kind: OpQwen4, Attn: AttentionParams{Window: -1}}, cat([]Buf{st("window", 3*(2*8+15), false), st("state", 3*4*5, false), st("ple-conv", 90, false)}, rows("qwen4-hc", 4*36))},
+		{"qwen4 qsa", Op{Kind: OpQwen4}, cat(kv(0), []Buf{{"qsa-comp-keys", PerPosition, PrecF32, 4, 0, 0, false}, st("qsa-tail", 64, false), st("ple-conv", 90, false)}, rows("qwen4-hc", 4*36))},
 	}
 	for _, c := range cases {
 		if got := Buffers(c.op, s); !reflect.DeepEqual(got, c.want) {

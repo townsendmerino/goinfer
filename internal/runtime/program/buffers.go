@@ -45,10 +45,11 @@ type LayerShape struct {
 	ShortConv        struct{ Dim, LCache int }
 	// The per-row activations' widths: the residual width, the query heads, and the dense FFN's width (its up rows).
 	Hidden, Heads, FFN int
-	MLA                struct{ QLoRA, Rank, QKHead, VHead int } // the q LoRA rank (0 for none), the KV LoRA rank, a q·k head, a value head
-	Gemma4MoE          struct{ Experts, TopK, ExpertFFN int }   // Gemma 4's MoE block: its routed experts, top k, and an expert's FFN width
-	Inkling2           struct{ DRel, MaxStates, MaxBank int }   // Inkling 2's relative-bias width and depth-mix state capacities
-	PerLayerEmbed      int                                      // Gemma 4's per-layer-embedding width
+	MLA                struct{ QLoRA, Rank, QKHead, VHead int }                // the q LoRA rank (0 for none), the KV LoRA rank, a q·k head, a value head
+	Gemma4MoE          struct{ Experts, TopK, ExpertFFN int }                  // Gemma 4's MoE block: its routed experts, top k, and an expert's FFN width
+	Inkling2           struct{ DRel, MaxStates, MaxBank int }                  // Inkling 2's relative-bias width and depth-mix state capacities
+	Qwen4              struct{ IdxHeadDim, IdxCompressRatio, PLEConvHist int } // Qwen4-MoE's QSA indexer dims and per-layer PLE conv history length
+	PerLayerEmbed      int                                                     // Gemma 4's per-layer-embedding width
 }
 
 // HeadShape is the widths of what no layer owns: the residual stream, the vocabulary, and the embedding stage's per-layer inputs.
@@ -126,10 +127,29 @@ func Buffers(op Op, s LayerShape) []Buf {
 		}
 		return out
 	case OpQwen4:
+		var out []Buf
 		if op.Attn.Window < 0 {
-			return rows(nil, "qwen4-hc", 4*s.Hidden)
+			d := s.DeltaNet
+			keys, vals := d.KeyHeads*d.KeyHeadDim, d.ValueHeads*d.ValueHeadDim
+			if d.ConvKernel > 1 && 2*keys+vals > 0 {
+				out = append(out, state("window", (d.ConvKernel-1)*(2*keys+vals), false))
+			}
+			if st := d.ValueHeads * d.KeyHeadDim * d.ValueHeadDim; st > 0 {
+				out = append(out, state("state", st, false))
+			}
+		} else {
+			out = append(out, kv(0)...)
+			q4 := s.Qwen4
+			if q4.IdxCompressRatio > 0 && q4.IdxHeadDim > 0 {
+				perPos := (q4.IdxHeadDim + q4.IdxCompressRatio - 1) / q4.IdxCompressRatio
+				out = append(out, Buf{Name: "qsa-comp-keys", Unit: PerPosition, Prec: PrecF32, Elems: perPos})
+				out = append(out, state("qsa-tail", q4.IdxCompressRatio*q4.IdxHeadDim, false))
+			}
 		}
-		return rows(kv(0), "qwen4-hc", 4*s.Hidden)
+		if s.Qwen4.PLEConvHist > 0 {
+			out = append(out, state("ple-conv", s.Qwen4.PLEConvHist, false))
+		}
+		return rows(out, "qwen4-hc", 4*s.Hidden)
 	case OpMLA:
 		m := s.MLA
 		return rows([]Buf{{Name: "latent", Unit: PerPosition, Prec: PrecF32, Elems: s.MLALatent}},

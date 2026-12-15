@@ -106,7 +106,8 @@ type qwen4Layer struct {
 	idxQK          cudaWQ
 	idxQNorm, idxK Buffer
 	idxTail        Buffer // [idxCR * idxHD]
-	idxCompKeys    Buffer // [maxGroups * idxHD]
+	idxCompKeys    Buffer // [maxGroups * idxHD] on mem.LineKV
+	idxPerPos      int    // ceil(idxHD / idxCR): declared PerPosition width for kvCheckDeclared
 	idxTailLen     int
 	idxCompCount   int
 
@@ -623,7 +624,9 @@ func (s *buildState) uploadQwen4Layer(r *cudaResident, l int, h *hlayer, L *cuda
 		ql.idxQNorm = r.up32(hq.idxQNorm)
 		ql.idxK = r.up32(hq.idxK)
 		ql.idxTail = r.upOn(mem.LineState, make([]float32, p.idxCR*p.idxHD))
-		ql.idxCompKeys = r.upOn(mem.LineState, make([]float32, r.q4.maxGroups*p.idxHD))
+		// Context-scaled compressed key index (declared as PerPosition "qsa-comp-keys" in program.Buffers).
+		ql.idxCompKeys = r.upOn(mem.LineKV, make([]float32, r.q4.maxGroups*p.idxHD))
+		ql.idxPerPos = (p.idxHD + p.idxCR - 1) / p.idxCR
 	}
 
 	L.isMoE = true
