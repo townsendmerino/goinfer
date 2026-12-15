@@ -412,17 +412,21 @@ func TestNVFP4_reconstructAndEndToEndFlint(t *testing.T) {
 	}
 	defer st.Close()
 	qName := "model.layers.0.self_attn.q_proj.weight"
-	goodW, err := quant.NVFP4Reconstruct(st, qName, 64, 64)
+	wT, err := st.Tensor(qName)
+	if err != nil {
+		t.Fatalf("tensor %s: %v", qName, err)
+	}
+	qRows := wT.Shape[0] // num_attention_heads * head_dim; the fixture decouples head_dim from hidden_size/heads
+	goodW, err := quant.NVFP4Reconstruct(st, qName, 64, qRows)
 	if err != nil {
 		t.Fatalf("quant.NVFP4Reconstruct: %v", err)
 	}
-	wT, _ := st.Tensor(qName)
 	rawW, _ := wT.Uint8s()
 	swapped := make([]byte, len(rawW))
 	for i, b := range rawW {
 		swapped[i] = (b << 4) | (b >> 4)
 	}
-	scales, _ := quant.NVFP4ScaleTensorF32(st, "model.layers.0.self_attn.q_proj.weight_scale", 64, 4)
+	scales, _ := quant.NVFP4ScaleTensorF32(st, "model.layers.0.self_attn.q_proj.weight_scale", qRows, 4)
 	gs, _ := quant.NVFP4GlobalScale(st, "model.layers.0.self_attn.q_proj")
 	badRow := make([]float32, 64)
 	_ = quant.NVFP4DequantRow(swapped[:32], scales[:4], gs, 64, badRow)

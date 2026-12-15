@@ -1814,8 +1814,8 @@ func webgpuScratchHand(h, l, v, qW, kvW, ffn int, qkNorm, post bool, kv, bias st
 
 // webgpuScratchHandMoE is the figure for an f32-KV model with no bias or post norms, layer by layer: each layer's attention, then its FFN, dense
 // (ffn[l] > 0, that width) or routed (ffn[l] == 0, with nE experts of width inter, top k, and a shared expert of width shared, 0 for none,
-// sigmoid-gated when gated).
-func webgpuScratchHandMoE(h, v, qW, kvW int, ffn []int, nE, k, inter, shared int, gated, qkNorm bool) map[string]int64 {
+// sigmoid-gated when gated), and the q/k/v bias an int4 or int8 weight carries (bias "" for none).
+func webgpuScratchHandMoE(h, v, qW, kvW int, ffn []int, nE, k, inter, shared int, gated, qkNorm bool, bias string) map[string]int64 {
 	pk := func(n int) int64 { return int64((n + 31) &^ 31) }
 	H, V := int64(h), int64(v)
 	want := map[string]int64{"build": 4 + 4*256, "residual": 4 * H, "logitsStaging": 4 * V, "geomFor": 16 + 32, "qkvFinUniFor": 32,
@@ -1824,7 +1824,15 @@ func webgpuScratchHandMoE(h, v, qW, kvW int, ffn []int, nE, k, inter, shared int
 	anyMoE := false
 	for _, f := range ffn {
 		add("rmsQuant", 2*(pk(h)+20))
-		add("gemv", 4*int64(qW+2*kvW)+3*16)
+		switch qkv := 4*int64(qW+2*kvW) + 3*16; bias { // as in webgpuScratchHand: a separate add on int4, folded into the projection on int8
+		case "int4":
+			add("gemv", qkv)
+			add("biasAdd", 3*16)
+		case "int8":
+			add("gemvBias", qkv)
+		default:
+			add("gemv", qkv)
+		}
 		add("quant", pk(qW)+20)
 		add("attnLayer", 4*int64(qW)+16)
 		add("gemvAdd", 16) // the output projection
@@ -2069,9 +2077,10 @@ func TestWebGPUDecodeScratch_handTable(t *testing.T) {
 		{"qwen25vl int8 (bias)", "qwen25vl-tiny", decoder.Options{Quant: "int8int8"}, webgpuScratchHand(64, 2, 300, 64, 32, 128, false, false, "f32", "int8", false, false)},
 		{"olmo3 (window, qk-norm, post-only norms)", "olmo3-tiny", decoder.Options{}, withTerm(webgpuScratchHand(64, 4, 512, 64, 64, 128, true, true, "f32", "", true, true), "qkvFinUniFor", 2*32)}, // two rope scales: the sliding layers' and the full ones'
 		{"mistral window", "mistral-tiny-window", decoder.Options{}, webgpuScratchHand(128, 3, 128, 128, 64, 256, false, false, "f32", "", true, false)},
-		{"mixtral (routed FFN)", "mixtral-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 512, 64, 64, []int{0, 0, 0, 0}, 8, 2, 128, 0, false, false)},
-		{"qwen3moe (routed FFN, qk-norm)", "qwen3moe-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 512, 64, 16, []int{0, 0, 0, 0}, 8, 2, 32, 0, false, true)},
-		{"glm (dense prefix, ungated shared expert, qk-norm)", "glm-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 256, 64, 32, []int{128, 0, 0}, 8, 2, 32, 32, false, true)},
+		{"mixtral (routed FFN)", "mixtral-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 512, 64, 16, []int{0, 0, 0, 0}, 8, 2, 128, 0, false, false, "")}, // 8 query heads of 8 over 2 KV heads
+		{"qwen3moe (routed FFN, qk-norm)", "qwen3moe-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 512, 64, 16, []int{0, 0, 0, 0}, 8, 2, 32, 0, false, true, "")},
+		// glm-tiny: 4 query heads over 2 KV heads at head_dim 32 (decoupled from hidden/heads = 16), q/k/v bias folded into the int8 projection.
+		{"glm (dense prefix, ungated shared expert, qk-norm, bias)", "glm-tiny", decoder.Options{}, webgpuScratchHandMoE(64, 256, 128, 64, []int{128, 0, 0}, 8, 2, 32, 32, false, true, "int8")},
 		{"qwen35 (delta-net, gated attention, routed FFN)", "qwen35-tiny", decoder.Options{}, webgpuScratchHandQwen35Tiny()},
 		{"smollm3 (a layer with no rope operation)", "smollm3-tiny", decoder.Options{}, webgpuScratchHand(64, 4, 512, 64, 16, 128, false, false, "f32", "", false, false)},
 		{"deepseek (latent attention, dense then routed FFN)", "deepseek-tiny", decoder.Options{}, webgpuScratchHandDeepseekTiny()},

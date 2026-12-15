@@ -15,7 +15,7 @@ func TestCUDADerivedTables_matchTheDeviceRead(t *testing.T) {
 		dir  string
 		want int64
 	}{
-		{"../testdata/flint-tiny", 320}, {"../testdata/nemotron-tiny", 64},
+		{"../testdata/flint-tiny", 512}, {"../testdata/nemotron-tiny", 64},
 		{"testdata/hunyuan-dense-tiny", 128}, {"testdata/hunyuan-moe-tiny", 160},
 	} {
 		m, err := Load(c.dir, Options{Backend: "cpu", Quant: "int4"})

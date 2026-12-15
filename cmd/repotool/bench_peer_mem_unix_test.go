@@ -12,7 +12,10 @@ import (
 )
 
 // TestBPHostMemSource_liveTree reads this machine's own per-process peak (peak physical footprint on macOS, VmHWM on
-// Linux) for a short-lived shell and its child, through the source a timed cell uses.
+// Linux) for a short-lived shell and its child, through the source a timed cell uses. The tree's total must be above
+// zero; each process only needs a reading. The read comes as soon as the child's comm says sleep, which is set at exec,
+// before the loader has faulted in its pages, so Linux can report a VmHWM of a few kB that rounds to 0.0 MiB
+// (TestBPMemWatch_linuxTinyPeakRoundsToZero).
 func TestBPHostMemSource_liveTree(t *testing.T) {
 	cmd := exec.Command("/bin/sh", "-c", "sleep 30 & wait")
 	bpSetProcGroup(cmd)
@@ -38,7 +41,7 @@ func TestBPHostMemSource_liveTree(t *testing.T) {
 		t.Errorf("mem = %v, want a peak over two processes, above zero and far under 200 MiB", rec)
 	}
 	for _, p := range procs {
-		if mib, _ := p["peak_mib"].(float64); mib <= 0 {
+		if mib, ok := p["peak_mib"].(float64); !ok || mib < 0 {
 			t.Errorf("process %v has no peak", p)
 		}
 	}

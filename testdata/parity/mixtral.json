@@ -15,14 +15,14 @@
   ],
   "deps_hash": "sha256:674c4d95d9f6956c58ece0c6ba7cca455034e63a863811292d7a9eb2d1e87341",
   "status": "experimental",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (mixtral-tiny seeded fixture, 8x top-2)",
-  "machine": "linux-amd64",
+  "validated_at": "b9453ffa4",
+  "date": "2026-12-15",
+  "reference": "refforward v0.6.0 f64, checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py (mixtral-tiny seeded fixture, 8x top-2, grouped KV heads 8/2); refforward's anchor is the HF f32 golden",
+  "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

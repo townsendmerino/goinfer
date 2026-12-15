@@ -12,9 +12,9 @@
   ],
   "deps_hash": "sha256:cbf009ba6943491d5555d6f07261f0452ca7d6dd1d8f19c6b1269e4ed62200e7",
   "status": "experimental",
-  "validated_at": "cf57c156f",
-  "date": "2026-12-08",
-  "reference": "refforward v0.23.0 f64, anchored to the transformers 5.15.0 float64 golden, re-derived under 5.16.1 (Dots1ForCausalLM, tiny random)",
+  "validated_at": "b9453ffa4",
+  "date": "2026-12-15",
+  "reference": "refforward v0.23.0 f64, checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py (Dots1ForCausalLM, tiny random, non-zero e_score_correction_bias); refforward's anchor is the transformers 5.15.0 float64 golden",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
