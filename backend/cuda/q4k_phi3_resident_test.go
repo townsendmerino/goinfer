@@ -247,7 +247,7 @@ func TestQ4KFastPrefill_modelFidelity(t *testing.T) {
 	g.fidelity(cells, true)
 }
 
-// q4kFastRig is a q4k GGUF loaded resident on CUDA with the q4k fast-prefill opt-in, shared by the fast-prefill fidelity
+// q4kFastRig is a q4k GGUF loaded resident on CUDA with the fast prefill levers on, shared by the fast-prefill fidelity
 // tests.
 type q4kFastRig struct {
 	t           *testing.T
@@ -457,33 +457,43 @@ func midMedian(fs []float64) float64 {
 	return (c[n/2-1] + c[n/2]) / 2
 }
 
-// TestFastPrefillQ4K_phi3LoadOptIn loads Phi-3 mini at q4k with and without decoder.Options.FastPrefillQ4K (the option
-// --fast-prefill-q4k sets) and checks the resident each load builds: without it the model's prefill is exact
-// (FastPrefillFloor 0, gemm_g32_mma not loaded); with it the fast levers serve above the floor.
-func TestFastPrefillQ4K_phi3LoadOptIn(t *testing.T) {
+// TestFastPrefillQ4K_phi3LoadDefault loads Phi-3 mini at q4k and checks the resident each load builds: by default, and
+// with decoder.Options.FastPrefillQ4K (--fast-prefill-q4k, accepted and inert), the fast levers serve above the floor;
+// with decoder.Options.ExactPrefill (--exact-prefill) the model's prefill is exact (FastPrefillFloor 0, gemm_g32_mma not
+// loaded).
+func TestFastPrefillQ4K_phi3LoadDefault(t *testing.T) {
 	path := os.Getenv("GOINFER_PHI3_MINI_GGUF")
 	if path == "" {
 		t.Skip("set GOINFER_PHI3_MINI_GGUF")
 	}
 	t.Setenv("GOINFER_CUDA_FAST_PREFILL", "")
-	for _, optIn := range []bool{false, true} {
-		m, err := decoder.Load(path, decoder.Options{Backend: "cuda", Quant: "q4k", FastPrefillQ4K: optIn})
+	for _, tc := range []struct {
+		name     string
+		opts     decoder.Options
+		wantFast bool
+	}{
+		{"default", decoder.Options{}, true},
+		{"--fast-prefill-q4k", decoder.Options{FastPrefillQ4K: true}, true},
+		{"--exact-prefill", decoder.Options{ExactPrefill: true}, false},
+	} {
+		tc.opts.Backend, tc.opts.Quant = "cuda", "q4k"
+		m, err := decoder.Load(path, tc.opts)
 		if err != nil {
-			t.Fatalf("load (FastPrefillQ4K=%v): %v", optIn, err)
+			t.Fatalf("%s: load: %v", tc.name, err)
 		}
 		r, ok := m.ResidentForwardForTest().(*cudaResident)
 		if !ok || !r.actG32 {
 			m.Close()
-			t.Fatalf("FastPrefillQ4K=%v: no actG32 CUDA resident", optIn)
+			t.Fatalf("%s: no actG32 CUDA resident", tc.name)
 		}
 		floor, loaded, note := r.FastPrefillFloor(), r.gemmG32MMALoaded(), r.fusedAttnNote()
 		m.Close()
-		t.Logf("FastPrefillQ4K=%v: FastPrefillFloor=%d gemm_g32_mma loaded=%v note=%q", optIn, floor, loaded, note)
-		if optIn && (floor == 0 || !loaded) {
-			t.Errorf("--fast-prefill-q4k: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the fast levers", floor, loaded)
+		t.Logf("%s: FastPrefillFloor=%d gemm_g32_mma loaded=%v note=%q", tc.name, floor, loaded, note)
+		if tc.wantFast && (floor == 0 || !loaded) {
+			t.Errorf("%s: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the fast levers", tc.name, floor, loaded)
 		}
-		if !optIn && (floor != 0 || loaded) {
-			t.Errorf("flag omitted: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the exact path", floor, loaded)
+		if !tc.wantFast && (floor != 0 || loaded) {
+			t.Errorf("%s: FastPrefillFloor=%d, gemm_g32_mma loaded=%v; want the exact path", tc.name, floor, loaded)
 		}
 	}
 }

@@ -9,9 +9,6 @@ import (
 // ExactPrefill reports whether this model runs its prefill with bit-exact f64-accumulated attention.
 func (m *Model) ExactPrefill() bool { return m.opts.ExactPrefill }
 
-// FastPrefillQ4K reports Options.FastPrefillQ4K: a q4k-lane model may take CUDA's fast prefill levers. Off by default.
-func (m *Model) FastPrefillQ4K() bool { return m.opts.FastPrefillQ4K }
-
 func (m *Model) canBatchN(K int) bool {
 	e := m.cpuEngine()
 	return e.CanBatchN(K)
