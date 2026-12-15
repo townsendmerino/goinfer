@@ -44,7 +44,7 @@
     "testdata/cohere-tiny": "sha256:4af3969c0522ac33c2c2f57b0efaa99d55c68ba3c1586764a1b5192202dedef5",
     "testdata/cohere2-tiny": "sha256:d3bca00b2ef622596db0c930491e155f18ecef670f3b19f8281594740ea4f428",
     "testdata/deepseek-tiny": "sha256:303042db4f084f001c1f7607a8ead4b8ec470568eb2e7f88f914b55ec5f95014",
-    "testdata/flint-tiny": "sha256:a7cb7aad03026a86438bb8f4d3bd7fd3d14cd6d5ada9bb89444334614c7594c7",
+    "testdata/flint-tiny": "sha256:a2e3a964eaed87ff8796744425ecbb0f312a477b2774bf9f4a74b0d74bf214f4",
     "testdata/gemma1-tiny": "sha256:cc59ba45fedcd4db1858011b84f0b928990215436e4b5784ab5f59142aab949b",
     "testdata/gemma2-hd-tiny": "sha256:050716997649a577249b1bc7c2eac94acdbf804907dde71dd8d469adf4754e5b",
     "testdata/gemma2-tiny": "sha256:81a692986f4762578b5b275e4a3c03246beb4deb1862ed5222b66a223eab147e",
@@ -52,8 +52,8 @@
     "testdata/gemma4-moe-kv-tiny": "sha256:dd457ab2b53ab7088dfb70e8b972d3233b6bd37c08431d844c89e4cd322d8bfe",
     "testdata/gemma4-moe-kv-tiny32": "sha256:dd457ab2b53ab7088dfb70e8b972d3233b6bd37c08431d844c89e4cd322d8bfe",
     "testdata/glm-ocr-tiny": "sha256:2c8c52188184e761f4b7ee3eef8e42a367f140aebbe3e9e710f78d0720c3473c",
-    "testdata/glm-tiny": "sha256:cf982819ce5cc6faf5d47e7ca521a8ba10763c3b84c1cffdbbf6b47df3b62705",
-    "testdata/glm-tiny-bias": "sha256:09191699d9e14fc8c53f09a445e671565cda566a826c9e2bd08fa4541e0243d5",
+    "testdata/glm-tiny": "sha256:a37335a571e3da37649bd791a19951b51656eb635c9184efb40f038c75e764cc",
+    "testdata/glm-tiny-bias": "sha256:3491f6c82aa03579745225101fa6cb99faf12897963a4d0c05adca9a98cd7d28",
     "testdata/granite-dense-tiny": "sha256:69bcfae2d4255ac6146f1bb9a25d5eec237d5cf9e19aaecc0b3022b54a30e8b2",
     "testdata/lfm2-tiny": "sha256:1676d61e4923ccb2072b6afe6bec7d9a1a67c6203bdb91c423b450e11fd14271",
     "testdata/llama-attnfa-tiny": "sha256:abd38253611ad1c1d238cb4a3a515906971bb54757d6bd4a2897089e4e8b0481",
@@ -75,7 +75,7 @@
     "testdata/qwen3moe-tiny": "sha256:8eed3f2001bb7f5803b74aae9819894b1a858a4fe3f7dc5c5f7ee530b5c2072e",
     "testdata/qwen3moe-tiny-k3": "sha256:ceeec39cbc0383af219f1c3e8a1ff53ff84de6d4cf7b63c7e52e383522a28b63",
     "testdata/qwen3next-tiny": "sha256:e68b6e0f8ea714aa87f9d92f057753f9eb02eb06dfdc2dfe5668bc998302225e",
-    "testdata/qwen3vlmoe-tiny": "sha256:270c8278e1b11e0f1421a97c93c41b5af02e93e60558a7c1496a856baf56035d",
+    "testdata/qwen3vlmoe-tiny": "sha256:b63966dbd4b59a1905d0bf1ae015838e9628aba8457ae2692ba2c5fd4c5ac821",
     "testdata/smollm3-tiny": "sha256:8000345fd2574ebf92f25a3ca1dc42faa7b174cea6c6b68f065a2eac544fbb8b",
     "testdata/voxtral-tiny": "sha256:f90a73b479c80724e168cbf345d76a91a4bd4919b7666b45403c1155b6ed2cd2"
   }
