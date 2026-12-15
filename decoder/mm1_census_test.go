@@ -30,12 +30,17 @@ import (
 
 var (
 	censusUpdate = flag.Bool("census.update", false, "rewrite this host class's sharded golden under testdata/census/<class>/")
-	censusDump   = flag.String("census.dump", "", "write the full census, one group per line, to this file")
+	censusDump   = flag.String("census.dump", "", "write the full census, one group per line, to this file (gzipped when it ends .gz)")
 )
 
 // censusGoldenDir holds one subdirectory per host class (censusGoldenPath), sharded per fixture so a PR touching one family
 // changes only that fixture's shard.
 const censusGoldenDir = "../testdata/census"
+
+// censusFailureDump is where TestDecisionCensus writes the full census, gzipped, when it differs from the golden: the golden holds
+// only hashes, and the run that differed may not reproduce alone, so CI uploads this file as the red lane's artifact (ci.yml).
+// The path is relative to the package directory, where go test runs the binary; .gitignore lists it.
+const censusFailureDump = "census-failure-dump.txt.gz"
 
 // censusMachine is one testdata/machines entry.
 type censusMachine struct {
@@ -356,8 +361,9 @@ func TestDecisionCensus(t *testing.T) {
 		return
 	}
 	slices.Sort(diffs)
-	t.Errorf("the census differs from the golden in %d group(s); -census.dump writes the full text to diff against the base:\n  %s",
-		len(diffs), strings.Join(diffs[:min(len(diffs), 40)], "\n  "))
+	t.Errorf("the census differs from the golden in %d group(s); the full text is in decoder/%s, to diff against the base's -census.dump:\n  %s",
+		len(diffs), censusFailureDump, strings.Join(diffs[:min(len(diffs), 40)], "\n  "))
+	writeCensusDump(t, c1, censusFailureDump)
 }
 
 // censusTotalHere is the total of the census TestDecisionCensus built in this process, once it has. A whole-package run has all three
@@ -612,7 +618,19 @@ func writeCensusDump(t *testing.T, c *census, path string) {
 	for _, k := range keys {
 		sb.WriteString("## " + k + "\n" + c.groups[k] + "\n")
 	}
-	if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
+	out := []byte(sb.String())
+	if strings.HasSuffix(path, ".gz") {
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		if _, err := zw.Write(out); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		out = buf.Bytes()
+	}
+	if err := os.WriteFile(path, out, 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -688,5 +706,29 @@ func TestCensusGolden_roundTripAndClassGuard(t *testing.T) {
 	skip, err := checkCensusGoldenClass(true, "amd64 f32=4", "amd64 f32=4 int4=1.125", dir)
 	if skip || err == nil || !strings.Contains(err.Error(), "amd64 f32=4 int4=1.125") || !strings.Contains(err.Error(), `"amd64 f32=4"`) {
 		t.Errorf("a dir for another class string: skip %v, err %v; want an error naming both", skip, err)
+	}
+}
+
+// TestCensusDump_gzipRoundTrip: the dump TestDecisionCensus leaves for CI (censusFailureDump) is gzip that reads back as every group's
+// full text, key by key.
+func TestCensusDump_gzipRoundTrip(t *testing.T) {
+	c := &census{groups: map[string]string{"D1 testdata/a-tiny | cpu": "avail 1: fits\navail 2: fits", "loads": "2 loaded"}}
+	path := filepath.Join(t.TempDir(), censusFailureDump)
+	writeCensusDump(t, c, path)
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatalf("the dump is not gzip: %v", err)
+	}
+	got, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "## D1 testdata/a-tiny | cpu\navail 1: fits\navail 2: fits\n## loads\n2 loaded\n"; string(got) != want {
+		t.Errorf("dump reads back as %q, want %q", got, want)
 	}
 }
