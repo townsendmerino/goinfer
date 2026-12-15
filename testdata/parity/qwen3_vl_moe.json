@@ -16,14 +16,14 @@
   ],
   "deps_hash": "sha256:1dd06d66963e598fec585a9be2e131071dfd280e29b09e626bfe0fd856b9a44c",
   "status": "experimental",
-  "validated_at": "936d2f49",
-  "date": "2026-10-09",
-  "reference": "refforward float64 (tiny random Qwen3VLMoeForConditionalGeneration, its experts on disk in the released 4.57 layout; G-S10q-a): a text prompt and an image prompt with three DeepStack sets, every position at cosine 1.000000000, argmax 100%; four planted defects red. The real 30B's full model against a layer-streaming HF reference is G-S10q-c (queued)",
+  "validated_at": "b9453ffa4",
+  "date": "2026-12-15",
+  "reference": "refforward v0.20.0 float64 (tiny random Qwen3VLMoeForConditionalGeneration, its experts on disk in the released 4.57 layout, text head_dim decoupled): a text prompt and an image prompt with three DeepStack sets, every position at cosine 1.000000000, argmax 100%; the text section checked against the transformers 5.16.1 float64 golden of scripts/pin_tiny_released_values.py; four planted defects red. The real 30B's full model against a layer-streaming HF reference is G-S10q-c (queued)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }
