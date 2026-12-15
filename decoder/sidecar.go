@@ -134,7 +134,7 @@ func sidecarRoute(src string, opts Options) (string, error) {
 	}
 	gguf := strings.HasSuffix(src, ".gguf")
 	switch {
-	case gguf && opts.Quant == "q4k" && opts.StreamWeights:
+	case gguf && (opts.Quant == "q4k" && opts.StreamWeights || sidecar.GGUFNeedsDirectLoad(sidecarOps(), src)):
 		return src, nil
 	case gguf && (opts.StreamWeights || DefaultToSidecar(false)):
 		p, err := ensure()

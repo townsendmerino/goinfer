@@ -3,7 +3,6 @@ package decoder
 import (
 	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/wbuild"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -764,13 +763,6 @@ var loadCalls atomic.Int64
 // tensor each and release it before the next (wbuild's release), so at most workers of the largest tensors. A tensor whose
 // stored size is unknown makes it unbounded (math.MaxInt64), which leaves the whole file priced.
 func ggufInFlightSourceBytes(g *gguf.GGUFFile, workers int) int64 {
-	var largest int64
-	for _, name := range g.Names() {
-		n, ok := g.TensorBytes(name)
-		if !ok {
-			return math.MaxInt64
-		}
-		largest = max(largest, int64(n))
-	}
-	return int64(max(workers, 1)) * largest
+	arch, _ := g.Str("general.architecture")
+	return fit.GGUFInFlightSourceBytes(g.Names(), g.Dims, g.TensorBytes, arch, workers)
 }
