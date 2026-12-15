@@ -278,6 +278,7 @@ func writeModels(w io.Writer, bin string) {
 // nil when --version was printed and Main is done.
 func parseFlags() *chatFlags {
 	cf := registerFlags(flag.CommandLine)
+	short := cliutil.RegisterShortHelp(flag.CommandLine)
 	if serveOnly := serveOnlyInvocation(os.Args[1:], flag.CommandLine); serveOnly != "" {
 		fmt.Fprintf(os.Stderr, `%s: %q belongs to goinfer-serve, not this binary.
 
@@ -324,6 +325,10 @@ All flags:
 	}
 
 	flag.Parse()
+	if *short {
+		shortHelp.Write(flag.CommandLine.Output(), filepath.Base(os.Args[0]))
+		os.Exit(0)
+	}
 	if *cf.showVersion {
 		fmt.Print(versionReport(filepath.Base(os.Args[0])))
 		return nil
