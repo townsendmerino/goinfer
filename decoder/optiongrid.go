@@ -427,8 +427,8 @@ var ogGrid = map[string]map[ogPath]ogCell{
 		pathSpecVerify:       ogTestedBy("TestOptionPath_specVerify"),
 		pathSessionLifecycle: ogNACell("selects prefill numerics; a session's reuse rules do not depend on them"),
 	},
-	// A q4k-lane model's CUDA prefill on the fast levers; the option changes only whether choosePassKernels lets such a model's
-	// ordinary prefill take them.
+	// Accepted and inert: a q4k-lane model's CUDA prefill takes the fast levers by default; the test holds that the option
+	// changes no pass's class.
 	"FastPrefillQ4K": ogMerge(
 		ogCPUNA("a CUDA prefill option; the CPU has no q4k fast prefill"),
 		map[ogPath]ogCell{

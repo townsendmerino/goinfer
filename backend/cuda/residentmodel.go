@@ -19,7 +19,6 @@ type residentModel interface {
 	CUDAKVSlotBytes(ctx int, kvF16, kvI8 bool) int64
 	Config() *decoder.Config
 	ExactPrefill() bool
-	FastPrefillQ4K() bool
 	ExtraResidentBytes() int64
 	ExtraResidentKVPerPosition() int64
 	FeaturesOutsideProgram() []darch.ResidentFeature
