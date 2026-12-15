@@ -353,7 +353,8 @@ const attnFused256Threads = 256
 // attnFused256Shmem is attn_fused_hd256's dynamic shared memory: Ksh[32][256+KPAD] plus Vtsh[256][32+KPAD], in halves.
 const attnFused256Shmem = 2 * (32*(256+attnFusedKPAD) + 256*(32+attnFusedKPAD))
 
-// useAttnFused256 is useAttnFused's rule at head dim 256, where the kernel is opt-in (fastAttn256). attn256Pass replaces
+// useAttnFused256 is useAttnFused's rule at head dim 256, on wherever L2 is (fastAttn256, set with fastAttn by
+// selectFastPrefill, so GOINFER_CUDA_FAST_PREFILL=0 or =gemm and Options.ExactPrefill turn it off). attn256Pass replaces
 // forceExactKernels: it holds the same tail and model classes except two. A recurrent model's attention may take it (its
 // GEMMs stay exact), and so may a prompt past the row-batched attention's bound (prefillPastBoundExact keeps the GEMM exact
 // there, not the attention). The 64-row tile and the M and prompt floors are the other head dims'. An int8 cache keeps the

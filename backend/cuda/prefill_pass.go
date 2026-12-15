@@ -550,7 +550,7 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			}
 		}
 	} else if fsh, use := r.useAttnFused(hd, M); use && hd == 256 {
-		// attn_fused_hd256 (opt-in, useAttnFused256): the 64-row query tile on its own 32-key tile; no tile arms.
+		// attn_fused_hd256 (useAttnFused256): the 64-row query tile on its own 32-key tile; no tile arms.
 		cfg := LaunchConfig{GridX: uint32(r.nH), GridY: uint32((M + attnFusedBM - 1) / attnFusedBM), GridZ: 1,
 			BlockX: attnFused256Threads, BlockY: 1, BlockZ: 1, SharedMemBytes: fsh}
 		attnErr = r.launch(r.bAttnFused256, cfg, r.kvScaled(l, attnArgs...)...)
