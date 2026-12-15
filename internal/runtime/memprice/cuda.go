@@ -129,7 +129,9 @@ func CUDAKVParts(a *darch.Architecture, ctx int, prec string, windowedKV bool, b
 				continue
 			}
 			block := kvmgr.BlockRows * CUDAKVRowBytes(b, prec)
-			null += block
+			if !b.Index {
+				null += block
+			}
 			if held := b.Window + WindowedKVSlack; b.Window > 0 && windowedKV && ctx > held {
 				windowed += block * int64((held+kvmgr.BlockRows-1)/kvmgr.BlockRows+1)
 				continue

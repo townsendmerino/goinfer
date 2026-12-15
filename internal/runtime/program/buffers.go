@@ -24,7 +24,8 @@ const (
 
 // Buf is one buffer an operation needs beyond its weights: Elems elements per Unit. Heads is a KV row's head count, which int8's
 // per-head scales count by; Window, when not 0, is the most recent positions a windowed layer reads; Checkpointed marks state a rewind
-// checkpoint copies.
+// checkpoint copies; Index marks a position-indexed auxiliary table outside the K/V cache (priced on CUDA's KV line without a paged
+// null block, and not part of CPU, Metal, or WebGPU K/V caches).
 type Buf struct {
 	Name         string
 	Unit         Unit
@@ -32,6 +33,7 @@ type Buf struct {
 	Elems, Heads int
 	Window       int
 	Checkpointed bool
+	Index        bool
 }
 
 // LayerShape is one layer's widths as the weights fix them, which its operations' buffers are sized by. Only the fields of the
@@ -142,7 +144,7 @@ func Buffers(op Op, s LayerShape) []Buf {
 			q4 := s.Qwen4
 			if q4.IdxCompressRatio > 0 && q4.IdxHeadDim > 0 {
 				perPos := (q4.IdxHeadDim + q4.IdxCompressRatio - 1) / q4.IdxCompressRatio
-				out = append(out, Buf{Name: "qsa-comp-keys", Unit: PerPosition, Prec: PrecF32, Elems: perPos})
+				out = append(out, Buf{Name: "qsa-comp-keys", Unit: PerPosition, Prec: PrecF32, Elems: perPos, Index: true})
 				out = append(out, state("qsa-tail", q4.IdxCompressRatio*q4.IdxHeadDim, false))
 			}
 		}
