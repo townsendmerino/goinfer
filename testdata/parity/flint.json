@@ -16,14 +16,14 @@
   ],
   "deps_hash": "sha256:d4ffc5e924946517cb5a0ff9efb1fbd6b7a1a827a3dd371dad126010b69b5780",
   "status": "experimental",
-  "validated_at": "d29d1ba4",
-  "date": "2026-11-11",
-  "reference": "HF f32 (FlintForCausalLM tiny + window-513 boundary golden from transformers PR #49824 @ 0ea108daf169)",
+  "validated_at": "9982a0e8b",
+  "date": "2026-12-15",
+  "reference": "HF f32 (FlintForCausalLM tiny + window-513 boundary golden from transformers 0ea108daf169 (PR #49824), installed from GitHub at that commit (5.21.0.dev0) with torch 2.14.0; head_dim 32 decoupled from hidden/heads 16 by scripts/pin_tiny_head_dim.py)",
   "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }

@@ -18,14 +18,14 @@
   ],
   "deps_hash": "sha256:6976e388202b317fd8ea4ce56d84afdf0b410a4d82bc9541d88782ae1354a006",
   "status": "experimental",
-  "validated_at": "3d272d8c",
-  "date": "2026-11-26",
-  "reference": "HF f32 (transformers Inkling2LoopForCausalLM tiny at 8e094f8970, converted by llama.cpp's convert_hf_to_gguf at 9fa7a33cbb; every visit and the logits of a 12-token prompt)",
-  "machine": "linux-amd64",
+  "validated_at": "9982a0e8b",
+  "date": "2026-12-15",
+  "reference": "HF f32 (transformers Inkling2LoopForCausalLM tiny at 8e094f8970 (5.25.0.dev0, torch 2.14.0), converted by llama.cpp's convert_hf_to_gguf at 9fa7a33cbb; head_dim and swa_head_dim 32 decoupled from hidden/heads 16 by scripts/pin_tiny_head_dim.py; every visit and the logits of a 12-token prompt)",
+  "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }
