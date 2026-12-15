@@ -313,14 +313,15 @@ func Qwen4NgramKept(cfg *config.Config) func(name string, dims []int) (float64, 
 	return func(name string, dims []int) (float64, bool) { return 0, Qwen4NgramPaged(name, dims) }
 }
 
-// Qwen4NgramPaged reports whether the Qwen 4 loader leaves the safetensors tensor name, of the given shape, on the mapping
-// instead of copying it into RAM: every block of a sharded PLE n-gram table, and a single-tensor table over
+// Qwen4NgramPaged reports whether the Qwen 4 loader leaves the tensor name (safetensors or GGUF), of the given shape,
+// on the mapping instead of copying it into RAM: every block of a sharded safetensors PLE n-gram table, and a
+// single-tensor table (safetensors ple_embedding.ngram_embedding.weight or GGUF per_layer_token_embd.weight) over
 // qwen4InMemoryNgramLimit elements. The fit estimate prices such a tensor at no resident bytes, so the two must agree.
 func Qwen4NgramPaged(name string, shape []int) bool {
 	if qwen4NgramShardName.MatchString(name) {
 		return true
 	}
-	if !strings.HasSuffix(name, "ple_embedding.ngram_embedding.weight") {
+	if !strings.HasSuffix(name, "ple_embedding.ngram_embedding.weight") && name != "per_layer_token_embd.weight" {
 		return false
 	}
 	n := int64(1)
@@ -328,4 +329,23 @@ func Qwen4NgramPaged(name string, shape []int) bool {
 		n *= int64(d)
 	}
 	return n > qwen4InMemoryNgramLimit
+}
+
+// HasPagedGGUFTensors reports whether w holds any demand-paged GGUF tensor readers (such as Qwen4's
+// per_layer_token_embd.weight RowDequantizer) that require the underlying GGUFFile mmap to stay open.
+func HasPagedGGUFTensors(w *darch.Weights) bool {
+	if w == nil || w.Arch == nil || w.Arch.Qwen4Head == nil {
+		return false
+	}
+	for _, ql := range w.Arch.Qwen4Head.Layers {
+		if ql == nil || ql.PLE == nil {
+			continue
+		}
+		for _, sh := range ql.PLE.DiskShards {
+			if sh.RowInto != nil {
+				return true
+			}
+		}
+	}
+	return false
 }

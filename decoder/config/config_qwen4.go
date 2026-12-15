@@ -11,6 +11,7 @@ type Qwen4Config struct {
 	PLELayerIDs                   []int  `json:"ple_layer_ids,omitempty"`
 	PLEEmbedDim                   int    `json:"ple_embed_dim,omitempty"`
 	PLEConvKernelSize             int    `json:"ple_conv_kernel_size,omitempty"`
+	PLEEOSTokenID                 int    `json:"ple_eos_token_id,omitempty"`
 	NgramSize                     int    `json:"ngram_size,omitempty"`
 	HeadsPerNgram                 int    `json:"heads_per_ngram,omitempty"`
 	NgramVocabSizeBase            int    `json:"ngram_vocab_size_base,omitempty"`

@@ -81,6 +81,7 @@ func loadGGUFWeights(path string, quant quantMode, embedInt4, needCanonical, ski
 	if len(w.KQuant) > 0 {
 		w.KQuantFile, w.GGUFPath, keep = g, path, true
 	}
+	keep = keep || w.GGUF != nil
 	return w, nil
 }
 

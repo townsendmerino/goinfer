@@ -112,7 +112,7 @@ func TestClassifySplit_partialO200kIsNotO200k(t *testing.T) {
 // would mean claiming the walker handles o200k, and it does not.
 func TestByteLevelKnobs_unknownPreIsReportedNotAssumed(t *testing.T) {
 	for _, pre := range []string{"llama-bpe", "llama3", "llama-v3", "qwen2", "qwen2.5", "qwen",
-		"qwen35", "minicpm5", "mellum2", "gpt-2", "default", "", "gpt-4o", "flint"} {
+		"qwen35", "qwen4", "minicpm5", "mellum2", "gpt-2", "default", "", "gpt-4o", "flint"} {
 		if _, known := byteLevelKnobs(pre); !known {
 			t.Errorf("pre=%q is not recognised; it was, before this change or after it", pre)
 		}
@@ -134,6 +134,12 @@ func TestByteLevelKnobs_unknownPreIsReportedNotAssumed(t *testing.T) {
 	if def, _ := byteLevelKnobs("unrecognised"); def.normOn == q35.normOn {
 		t.Error("the premise broke: the default's NFC setting now equals qwen35's, so falling " +
 			"through would have been harmless and this test no longer describes the defect")
+	}
+
+	// qwen4 specifically: cl100k 1-digit split, null normalizer (normOn false), ignore_merges true.
+	q4, ok := byteLevelKnobs("qwen4")
+	if !ok || q4.maxDigits != 1 || q4.normOn || !q4.ignoreMerges || q4.shape != shapeCl100k {
+		t.Errorf("qwen4 knobs = %+v (known=%v), want maxDigits=1 normOn=false ignoreMerges=true shape=shapeCl100k", q4, ok)
 	}
 }
 

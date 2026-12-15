@@ -307,6 +307,10 @@ func byteLevelKnobs(pre string) (k byteLevel, known bool) {
 		// Qwen3.5's GGUFs: the same pipeline as qwen2 (NFC on, one digit). The unknown-pre default differs
 		// only in NFC being off, so omitting this case diverges only on inputs that need normalisation.
 		return byteLevel{maxDigits: 1, form: norm.NFC, normOn: true, shape: shapeCl100k}, true
+	case "qwen4":
+		// Qwen4's GGUFs (llama.cpp LLAMA_VOCAB_PRE_TYPE_QWEN35 with ignore_merges): the release's
+		// tokenizer.json declares the cl100k-style 1-digit Split regex, a null normalizer, and ignore_merges true.
+		return byteLevel{maxDigits: 1, form: norm.NFC, ignoreMerges: true, shape: shapeCl100k}, true
 	case "mellum2":
 		return byteLevel{maxDigits: 1, form: norm.NFC, splitDigits: true, shape: shapeCl100k}, true
 	case "dbrx", "minicpm5":

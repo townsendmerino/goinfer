@@ -293,12 +293,25 @@ func routeFor(src string, opts decoder.Options, directLoad bool) (sourceRoute, e
 		return routeDirect, nil
 	case opts.NativeExperts:
 		return routeDirect, nil
+	case gguf && ggufNeedsDirectLoad(src):
+		return routeDirect, nil
 	case gguf && prequant.DefaultToSidecar(directLoad):
 		return routeSidecar, nil
 	case decoder.DirSidecarApplies(src, opts) && prequant.DefaultToSidecar(directLoad):
 		return routeDirSidecar, nil
 	}
 	return routeDirect, nil
+}
+
+func ggufNeedsDirectLoad(src string) bool {
+	g, err := decoder.OpenGGUFMmap(src)
+	if err != nil {
+		return false
+	}
+	defer g.Close()
+	arch, _ := g.Str("general.architecture")
+	dims, ok := g.Dims("per_layer_token_embd.weight")
+	return ok && fit.Qwen4GGUFNgramPaged(arch, "per_layer_token_embd.weight", dims)
 }
 
 // Planned is the file a Load of a Request would open and the options it would open it with, resolved without fetching a

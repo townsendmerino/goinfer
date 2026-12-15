@@ -52,9 +52,11 @@ func qwen4Architecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchem
 		rotaryDim = int(partial * float64(hd))
 	}
 
-	eosID := 0
-	if ids := cfg.EOSIDs(); len(ids) > 0 {
-		eosID = ids[0]
+	eosID := q4.PLEEOSTokenID
+	if eosID == 0 {
+		if ids := cfg.EOSIDs(); len(ids) > 0 {
+			eosID = ids[0]
+		}
 	}
 
 	normTopK := true

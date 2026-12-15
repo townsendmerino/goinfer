@@ -59,6 +59,9 @@ func (b *ggufBuild) load() (*darch.Weights, error) {
 
 // loadFamily runs the family's own layer loader, or the shared loadLayers for a family without one.
 func (b *ggufBuild) loadFamily() (*darch.Weights, error) {
+	if q4 := b.arch.Qwen4; q4 != nil {
+		return b.loadQwen4(q4)
+	}
 	if q := b.arch.Qwen35; q != nil {
 		return b.loadQwen35(q)
 	}
