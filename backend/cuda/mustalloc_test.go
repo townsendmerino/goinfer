@@ -24,10 +24,10 @@ func requireDeviceAndFixture(t *testing.T, dir string) {
 	if _, err := gc.GetDevice(0); err != nil {
 		t.Skipf("no device: %v", err)
 	}
-	// A GPU box that lacks the (uncommitted) fixture should also skip, not Fatal. config.json is
+	// A GPU box that lacks the fixture (some are gitignored) should also skip, not Fatal. config.json is
 	// the one file present whenever the fixture is; the weights sit beside it.
 	if _, err := os.Stat(dir + "/config.json"); err != nil {
-		t.Skipf("no fixture at %s (uncommitted; regenerate with the matching scripts/pin_*.py)", dir)
+		t.Skipf("no fixture at %s (a fresh clone lacks the gitignored tiny checkpoints, and their skips are expected: docs/measurements/cuda-device-suite-2026-10-18/README.md, \"On a fresh clone\")", dir)
 	}
 }
 

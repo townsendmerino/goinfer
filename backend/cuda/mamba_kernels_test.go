@@ -39,7 +39,7 @@ func loadMambaFixture(t *testing.T, dir string) mambaFixture {
 	t.Helper()
 	path := filepath.Join("../../testdata", dir)
 	if _, err := os.Stat(filepath.Join(path, "config.json")); err != nil {
-		t.Skipf("no fixture at %s (a gitignored local fixture: copy it from the main checkout, scripts/worktree_fixtures.sh)", path)
+		t.Skipf("no fixture at %s (a fresh clone lacks the gitignored tiny checkpoints, and their skips are expected: docs/measurements/cuda-device-suite-2026-10-18/README.md, \"On a fresh clone\")", path)
 	}
 	m, err := decoder.Load(path, decoder.Options{Backend: "cpu"})
 	if err != nil {

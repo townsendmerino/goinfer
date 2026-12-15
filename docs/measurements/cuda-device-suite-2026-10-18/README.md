@@ -10,6 +10,15 @@ in `cuda/` through `scripts/cuda_device_suite.py`, under `night.py` (which holds
 **skip whose reason says there is no device** (a skip counts as a failure for a test that needs the device). Skips for an asset or `GOINFER_HEAVY_TESTS` are counted and named, not failures.
 `FAILED TESTS (n):` and `DEVICE SKIPS (n):` list the names.
 
+**On a fresh clone.** Some tiny fixtures the suite reads are gitignored, so a fresh clone lacks them and the tests that need them skip. Those skips are expected:
+the verdict counts and names them and stays green. The fixtures a fresh clone lacks: `gemma4-moe-tiny`, `gemma4-emodel-tiny`, `gemma4-dense-twogeom-tiny`,
+`gemma4-vl-bidir-tiny`, `granite-tiny`, `kimi-tiny` and `qwen3vl-tiny` (11 MB or less each), and four that stay on the maintainer's machines and are not
+committed: `gemma4-dense-scaled` (449 MB), `gemma4-moe-scaled`, `gemma4-vl-bidir-scaled` and `gemma4-moe-tiny-k3`. For these, about 45 top-level tests in
+`backend/cuda` skip whole (all but one need a Gemma 4 fixture; `TestS10DeepstackPrefillCUDA_tiny` needs `qwen3vl-tiny`) and about 17 more skip some cases. The
+counts are a static estimate from the source over the roughly 1,000 top-level tests the `cuda goinfer_testhooks` build compiles; the verdict counts subtests, so its numbers
+differ. The skip reads `no fixture at <path>` (or `no fixture (<name>)`). Skips for a checkpoint under `~/models` or for `GOINFER_HEAVY_TESTS` are
+expected too; a fixture skip that names a path under `testdata/` outside this list is worth reporting.
+
 **Expected wall time.** About 5 min warm, 8 cold; queue it with `--est 10`. Basis: the same suite measured 12 s + 159 s in `docs/measurements/gate-gpu-noheavy-2026-10-06/gate-gpu-noheavy.log`.
 
 **Recurrence.** `goinfer-cuda-device-suite-queue.timer` (a systemd user timer, installed in `~/.config/systemd/user/`, linger on) fires at 18:00 PDT each evening and runs `queue-cuda-device-suite.sh`, which runs
