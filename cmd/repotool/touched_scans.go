@@ -291,6 +291,7 @@ func tsBuildExtraScans() []tsScan {
 		tsScan{"internal/guard/movedpaths", "TestNoMovedAikitPath", tsJoin(tsTreeGo, tsF("go.mod", "*/go.mod", "go.sum", "*/go.sum"))},
 		tsScan{"internal/guard/modzip", "TestModuleZip_shipsNoTestModels", tsF("*go.mod", "*.safetensors*", "*.gguf*", "*.bin")},
 		tsScan{"pull", "TestResolve_callsResolveOfflineBeforeCheckAccess", tsF("pull/resolve.go")},
+		tsScan{"internal/app/loadflags", "TestDefaults_matchUseFromGo", tsF("docs/use-from-go.md", "internal/config/config.go")},
 		tsScan{"apps/examples/structured", "TestUseFromGoDoc_codeIsFromExamples", tsF("apps/examples/*/main.go", "docs/use-from-go.md")},
 		tsScan{"internal/guard/gatehygiene", "TestServeRoutes_findsTheRealOnes", tsNT("internal/app/serveapp")},
 		tsScan{"decoder", "TestPolicyTests_loadedRatchet", tsF("decoder/spec_*_test.go", "decoder/speculative*_test.go", "decoder/session*_test.go", "testdata/sb5/loaded_policy_tests.txt")},
