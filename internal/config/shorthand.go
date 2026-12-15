@@ -6,7 +6,7 @@ import (
 )
 
 // Shorthand returns the internal shorthand in text that a reader without the project's working notes cannot
-// follow: a task or finding id (PT5, KS-B3, G-S10k, R-10, M35), a commit id, a phase name or a machine's
+// follow: a task or finding id (upper-case letters, perhaps hyphen-joined, then a number), a commit id, a phase name or a machine's
 // nickname. Flag help and the `models` listing are read by strangers and carry none of these; a box is
 // described by its hardware instead. Hardware, format and standard names that share an id's shape (AVX2,
 // MXFP4, SHA-256, LFM2, an L2 norm, an M1 Pro, GLM-4.5) are not reported.
