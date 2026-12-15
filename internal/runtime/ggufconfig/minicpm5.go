@@ -27,7 +27,6 @@ func ggufMiniCPM5MoeConfig(g *gguf.GGUFFile) (*Config, error) {
 	if base == 0 {
 		base = 5_000_000
 	}
-	gated := true
 	cfg := &Config{
 		ModelType:           "minicpm5_moe",
 		MaxPositions:        u("context_length"),
@@ -44,7 +43,6 @@ func ggufMiniCPM5MoeConfig(g *gguf.GGUFFile) (*Config, error) {
 		FirstKDenseReplace:  u("leading_dense_block_count"),
 		RoutedScalingFactor: scale,
 		NormTopKProb:        &normTopK,
-		UseGatedAttention:   &gated,
 		HiddenAct:           "silu",
 		VocabSize:           ggufVocabSize(g),
 		RMSNormEps:          gf("attention.layer_norm_rms_epsilon"),

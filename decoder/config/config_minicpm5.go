@@ -5,9 +5,6 @@ import "fmt"
 // ValidateMiniCPM5 checks MiniCPM5-MoE's (model_type minicpm5_moe) core, gated-attention, and
 // DeepSeek-style MoE dimensions.
 func (c *Config) ValidateMiniCPM5() error {
-	if c.UseGatedAttention != nil && !*c.UseGatedAttention {
-		return fmt.Errorf("decoder(minicpm5_moe): use_gated_attention=false is not supported")
-	}
 	switch {
 	case c.HiddenDim <= 0 || c.NumLayers <= 0 || c.NumHeads <= 0 || c.VocabSize <= 0:
 		return fmt.Errorf("decoder(minicpm5_moe): missing core dims (hidden=%d layers=%d heads=%d vocab=%d)",

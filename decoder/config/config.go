@@ -71,7 +71,6 @@ type Config struct {
 	NSharedExperts      int     `json:"n_shared_experts"`
 	FirstKDenseReplace  int     `json:"first_k_dense_replace"`
 	RoutedScalingFactor float64 `json:"routed_scaling_factor"`
-	UseGatedAttention   *bool   `json:"use_gated_attention"`
 
 	// Laguna (poolside). MoeRoutedScalingFactor is its spelling of routed_scaling_factor.
 	//
