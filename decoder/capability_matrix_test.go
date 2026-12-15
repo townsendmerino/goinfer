@@ -321,12 +321,12 @@ func representativeConfig(modelType string) *Config {
 			ModelType: modelType, VocabSize: 128, HiddenDim: 32, NumLayers: 4, NumHeads: 4,
 			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5, NormEps: 1e-8,
 			RoPEGlobalBase: 500000, RoPELocalBase: 500000, SlidingWindow: 4,
-			LayerTypes:        []string{"sliding_attention", "sliding_attention", "sliding_attention", "full_attention"},
-			NoRopeLayers:      []int{1, 1, 1, 0},
+			LayerTypes:          []string{"sliding_attention", "sliding_attention", "sliding_attention", "full_attention"},
+			NoRopeLayers:        []int{1, 1, 1, 0},
 			AttentionMultiplier: 3.87,
-			LogitScale:        0.19611613513818404,
-			FinalLogitSoftcap: 20,
-			HiddenActivation:  "silu",
+			LogitScale:          0.19611613513818404,
+			FinalLogitSoftcap:   20,
+			HiddenActivation:    "silu",
 		}
 	case "olmicro":
 		return &Config{

@@ -269,6 +269,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 		switch {
 		case f == FeatPerLayerQueryHeads:
 		case f == FeatNSA:
+		case f == FeatPostNormEps:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue

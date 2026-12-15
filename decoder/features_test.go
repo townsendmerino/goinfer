@@ -63,7 +63,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
 	// projection, not qwen3.5's double-width q-gate (Architecture.qwen35.AttnGate).
-	"olmo_hybrid": {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmo_hybrid":       {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
 	"olmicro":           {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
 	"muse_glimmer":      {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
 	"muse_glimmer_text": {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
@@ -253,9 +253,9 @@ var admissionGolden = map[string][]string{
 	// spark2_5: same reasoning as laguna directly above — its sigmoid attention output gate is
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
-	"spark2_5": {"cuda", "metal"},
-	"olmicro":  {"cuda", "metal"},
-	"muse_glimmer": {},
+	"spark2_5":          {"cuda", "metal"},
+	"olmicro":           {"cuda", "metal"},
+	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.

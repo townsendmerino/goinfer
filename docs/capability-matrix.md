@@ -200,7 +200,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Ministral 3 | `ministral3`, `mistral3` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
 | Mistral | `mistral` | dense | all-layer | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Mixtral | `mixtral` | sparse, no-shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
-| Muse Glimmer | `muse_glimmer`, `muse_glimmer_text` | dense | interleave | yes | full | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
+| Muse Glimmer | `muse_glimmer`, `muse_glimmer_text` | dense | interleave | yes | full | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
 | OLMo 1 | `olmo` | dense | none | no | full | LayerNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | OLMoE | `olmoe` | sparse, no-shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Olmo 2 | `olmo2` | dense | none | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |

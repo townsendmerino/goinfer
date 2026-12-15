@@ -382,6 +382,14 @@ testdata/mixtral-tiny int4/kv-i8
 testdata/mixtral-tiny int4/kvquant-f16
 testdata/mixtral-tiny int8int8
 testdata/mixtral-tiny int8int8/g32
+testdata/muse-glimmer-tiny f32
+testdata/muse-glimmer-tiny f32/g32
+testdata/muse-glimmer-tiny int4
+testdata/muse-glimmer-tiny int4/g32
+testdata/muse-glimmer-tiny int4/kv-i8
+testdata/muse-glimmer-tiny int4/kvquant-f16
+testdata/muse-glimmer-tiny int8int8
+testdata/muse-glimmer-tiny int8int8/g32
 testdata/nemotron-tiny f32
 testdata/nemotron-tiny f32/g32
 testdata/nemotron-tiny int4

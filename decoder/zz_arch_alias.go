@@ -51,7 +51,6 @@ const (
 	FeatAttnLogitSoftcap       = darch.FeatAttnLogitSoftcap
 	FeatFinalLogitSoftcap      = darch.FeatFinalLogitSoftcap
 	FeatSandwichNorm           = darch.FeatSandwichNorm
-	FeatPostNormEps            = darch.FeatPostNormEps
 	FeatLayerNorm              = darch.FeatLayerNorm
 	FeatParallelBlock          = darch.FeatParallelBlock
 	FeatNoPE                   = darch.FeatNoPE
