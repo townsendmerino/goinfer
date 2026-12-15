@@ -294,8 +294,8 @@ func byteLevelKnobs(pre string) (k byteLevel, known bool) {
 		// the family's own tokenizer.json. gpt-oss's HF tokenizer.json declares a Split regex byte-identical
 		// to the o200k pattern splitO200k implements. Digits cap at 3, no normalizer.
 		return byteLevel{maxDigits: 3, form: norm.NFC, shape: shapeO200k}, true
-	case "inkling2":
-		// Inkling 2 (llama.cpp LLAMA_VOCAB_PRE_TYPE_GPT4O with ignore_merges): the release's tokenizer.json declares the o200k
+	case "inkling2", "llama4":
+		// Inkling 2 and Muse-Glimmer-30B (tokenizer.ggml.pre="llama4") both declare the o200k
 		// Split regex byte for byte, a null normalizer, and ignore_merges true.
 		return byteLevel{maxDigits: 3, form: norm.NFC, ignoreMerges: true, shape: shapeO200k}, true
 	case "flint":
@@ -307,13 +307,16 @@ func byteLevelKnobs(pre string) (k byteLevel, known bool) {
 		// Qwen3.5's GGUFs: the same pipeline as qwen2 (NFC on, one digit). The unknown-pre default differs
 		// only in NFC being off, so omitting this case diverges only on inputs that need normalisation.
 		return byteLevel{maxDigits: 1, form: norm.NFC, normOn: true, shape: shapeCl100k}, true
+	case "qwen4":
+		// Qwen4's GGUFs (llama.cpp LLAMA_VOCAB_PRE_TYPE_QWEN35 with ignore_merges): the release's
+		// tokenizer.json declares the cl100k-style 1-digit Split regex, a null normalizer, and ignore_merges true.
+		return byteLevel{maxDigits: 1, form: norm.NFC, ignoreMerges: true, shape: shapeCl100k}, true
 	case "mellum2":
 		return byteLevel{maxDigits: 1, form: norm.NFC, splitDigits: true, shape: shapeCl100k}, true
-	case "dbrx":
-		// dbrx is granite-4.0-h-tiny's pre name. Its HF tokenizer.json declares the cl100k Split regex with
-		// \p{N}{1,3} digit runs (Llama-3's cap, not Qwen's single digit), a null normalizer, and
-		// ignore_merges false. That last knob is what differs from llama-bpe (ignoreMerges=true), which is
-		// otherwise the same shape and digit cap, so this is its own case rather than an alias for it.
+	case "dbrx", "minicpm5":
+		// dbrx (granite-4.0-h-tiny) and minicpm5 (MiniCPM5-15B-A2.5B): cl100k Split regex with
+		// \p{N}{1,3} digit runs, null normalizer, and ignore_merges false. That last knob is what
+		// differs from llama-bpe (ignoreMerges=true), which is otherwise the same shape and digit cap.
 		return byteLevel{maxDigits: 3, form: norm.NFC, shape: shapeCl100k}, true
 	case "gpt-2", "default", "":
 		// GPT-2's OWN alternation is not the cl100k one (no contraction clause, ` ?\p{N}+` rather than a

@@ -22,7 +22,7 @@ const (
 // CarriesKQuant56 reports whether a q4k .giw written for target holds the file Q5_K and Q6_K
 // tensors natively (kinds 11 and 12).
 func CarriesKQuant56(target Target) bool {
-	return target == TargetCPUAmd64 || target == TargetCUDA
+	return target == TargetCPUAmd64 || target == TargetCPUArm64 || target == TargetCUDA
 }
 
 // TargetForBackend derives the Target for a caller naming backendName as the target consumer.

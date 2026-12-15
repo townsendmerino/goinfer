@@ -198,6 +198,9 @@ func validateQwen4Head(arch *darch.Architecture) *SerializeError {
 			if ql.PLE == nil {
 				return &SerializeError{fmt.Sprintf("Qwen4Head.Layers[%d].PLE: absent", i)}
 			}
+			if len(ql.PLE.DiskShards) > 0 && len(ql.PLE.NgramTable) == 0 {
+				return &SerializeError{fmt.Sprintf("Qwen4Head.Layers[%d].PLE: disk-paged n-gram table cannot be serialized into a .giw bundle", i)}
+			}
 			if e := shapeMat(fmt.Sprintf("Qwen4Head.Layers[%d].PLE.KeyProj", i), &ql.PLE.KeyProj, hcDim, q4.PLEEmbedDim, true); e != nil {
 				return e
 			}

@@ -39,8 +39,12 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		}
 		return op{Kind: opNorm, In: regH, Out: regX, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true}}
 	}
+	postEps := a.PostNormEps
+	if postEps == 0 {
+		postEps = a.NormEps
+	}
 	post := func(slot normSlot) op {
-		return op{Kind: opNorm, In: regA, Out: regA, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne}}
+		return op{Kind: opNorm, In: regA, Out: regA, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: postEps, AddOne: a.RMSAddOne}}
 	}
 	ffn := func(out opReg) op {
 		f := ffnParams{Form: ffnGated, Act: a.Act}
@@ -108,7 +112,11 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 	if postNorm {
 		ops = append(ops, post(slotPostMLP))
 	}
-	return append(ops, op{Kind: opResidual})
+	ops = append(ops, op{Kind: opResidual})
+	if a.LoopLayers > 0 && (l+1)%a.LoopLayers == 0 && l+1 < a.NumLayers && !a.SkipLoopFinalNorm {
+		ops = append(ops, op{Kind: opNorm, In: regH, Out: regH, Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true}})
+	}
+	return ops
 }
 
 // mixerOps is a generic-placement layer's first sublayer, regX → regA: qwen3.5's family puts a Gated DeltaNet on its linear

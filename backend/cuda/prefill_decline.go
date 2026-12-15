@@ -231,7 +231,7 @@ func (r *cudaResident) fusedAttnNote() string {
 		return "; exact kernels (the fast levers are not fidelity-gated on Gemma 4 E-models)"
 	}
 	if r.g32Exact() {
-		return "; exact kernels (the fast levers serve per-32 activations only on GOINFER_CUDA_FAST_PREFILL=q4k)"
+		return "; exact kernels (the fast levers are off for per-32 activations)"
 	}
 	if !r.fastAttn {
 		gemm := "gemm_w4a8_mma (L3) where M>=" + strconv.Itoa(gemmMMAMinRows)
@@ -254,6 +254,9 @@ func (r *cudaResident) fusedAttnNote() string {
 		if p, _ := r.attnFusedFor(hd); p != (Pipeline{}) {
 			served = append(served, strconv.Itoa(hd))
 		}
+	}
+	if r.fastAttn256 && !r.kvI8 && r.bAttnFused256 != (Pipeline{}) {
+		served = append(served, "256")
 	}
 	return fmt.Sprintf("; attention: attn_fused (L2, head dim %s, M>=%d) else attn_batched (exact)",
 		strings.Join(served, "/"), attnFusedMinRows)

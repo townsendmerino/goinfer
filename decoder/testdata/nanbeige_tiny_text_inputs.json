@@ -1,0 +1,15 @@
+{
+ "meta": {
+  "note": "tiny-random NanbeigeForCausalLM built with Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (num_loops=2, skip_loop_final_norm=false). float64 reference logits from refforward v0.28.0 (go generate -run refforward ./decoder/). Anchored in refforward docs/anchors.md (Nanbeige).",
+  "prompt_ids": [1, 7, 42, 100, 5, 19, 2, 13, 88, 3]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [47, 5, 55, 75, 55, 55]
+}

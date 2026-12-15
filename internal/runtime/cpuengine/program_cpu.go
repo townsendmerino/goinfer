@@ -67,7 +67,12 @@ func (m *Engine) WalkToken(prog *layerProgram, h []float32, pleID int, cache *Ca
 				if cache.Seams.SeamPlant == PlantSubPrePostNorm && cache.SubCapture && o.Norm.Slot == slotPostAttn {
 					planted = append(planted[:0], src...)
 				}
-				w, b := lw.NormWeights(o.Norm)
+				var w, b []float32
+				if o.Norm.Slot == slotFinal {
+					w, b = m.W.FinalNorm, m.W.FinalNormBias
+				} else {
+					w, b = lw.NormWeights(o.Norm)
+				}
 				ApplyNorm(o.Norm, dst, src, w, b, arch.HiddenDim)
 			case opProjQKV:
 				t.start()

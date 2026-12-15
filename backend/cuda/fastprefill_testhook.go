@@ -64,7 +64,7 @@ func (r *cudaResident) SetFastPrefillForTest(attn, gemm bool) error {
 		r.bQ4KMMA, r.bQ5KMMA, r.bQ6KMMA = p4, p5, p6
 	}
 	r.fastAttn, r.fastGemm = attn, gemm
-	r.fastG32 = true // a test's explicit choice of levers is the opt-in an actG32 model needs (g32Exact)
+	r.fastG32 = true // an actG32 model takes the test's levers, as selectFastPrefill lets it take the knob's (g32Exact)
 	return nil
 }
 

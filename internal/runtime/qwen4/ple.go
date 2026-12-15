@@ -19,6 +19,17 @@ func gatherNgramRow(dst []float32, p *archparts.Qwen4PLEWeights, row int64) erro
 		sh := &p.DiskShards[i]
 		if row >= sh.RowStart && row < sh.RowStart+sh.Rows {
 			local := int(row - sh.RowStart)
+			if sh.RowInto != nil {
+				if err := sh.RowInto(local*hd, dst); err != nil {
+					return fmt.Errorf("qwen4: ple gguf shard read row %d: %w", row, err)
+				}
+				if sh.Scale != 0 && sh.Scale != 1 {
+					for j := range dst {
+						dst[j] *= sh.Scale
+					}
+				}
+				return nil
+			}
 			vals, err := sh.Tensor.SubF32(local*hd, hd)
 			if err != nil {
 				return fmt.Errorf("qwen4: ple shard read row %d: %w", row, err)

@@ -414,7 +414,11 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 	// bit-identity contract, speculative verify's "verify == sequential greedy"), so the fast L2/L3 levers, cosine-close but
 	// not proven bit-identical, must not engage. forceExactKernels is a field, not a parameter, to avoid threading it
 	// through bGemvB's call sites (see its comment in resident.go).
-	r.forceExactKernels = tail != tailLastLogits && !(tail == tailKVOnly && r.chunkOrdinary) ||
+	exactTail := tail != tailLastLogits && !(tail == tailKVOnly && r.chunkOrdinary)
+	// The hd 256 fused attention (useAttnFused256) keeps the tail and the model classes below, except the recurrent
+	// model's and the row-batched bound's, which are about the GEMMs.
+	r.attn256Pass = r.fastAttn256 && r.fastAttn && !exactTail && !r.eModel && r.deepPlan == nil && !r.g32Exact()
+	r.forceExactKernels = exactTail ||
 		// Gated-DeltaNet: the fast levers' projection error feeds the recurrent state and compounds token after token, so they
 		// stay off.
 		r.recurrent() ||
@@ -426,8 +430,7 @@ func (r *cudaResident) choosePassKernels(startPos, M, tail int, rows []stepRow) 
 		// real reading was clearly worse with them on), so such a pass runs the exact kernels, as the E-model does, until they
 		// have.
 		r.deepPlan != nil ||
-		// Per-32 activations (the q4k lane) without the operator's opt-in (selectFastPrefill): the levers have one
-		// checkpoint of fidelity evidence on it and no registered gate, and its exact pass is bit-identical to the sequential path.
+		// Per-32 activations (the q4k lane) with the levers turned off (g32Exact).
 		r.g32Exact() ||
 		// a prompt with a layer on the row-batched attention past its bound (prefillPastBoundExact)
 		r.prefillPastBoundExact(r.passPromptLen)

@@ -1,0 +1,14 @@
+=== refprobe start Mon Dec 14 14:23:28 PST 2026 load: 9.24 10.45 5.18 1/1377 3045073
+Mem:              62           5          20           0          37          57
+Swap:             77           3          73
+decoder: context capped at 166196 (model allows 262144) so that KV fits: weights 34.01 GiB + KV 6.34 GiB of budget 40.35 GiB — pass -ctx to choose
+[ref] load 102.6 s; VmHWM: 58952392 kB, VmRSS: 48519724 kB, VmSwap: 6818812 kB
+[ref] prefill   512 tokens: 86.2 s (5.9 tokens/s), argmax 578; VmHWM: 58952392 kB, VmRSS: 44942968 kB, VmSwap: 2699312 kB
+[ref] prefill  2048 tokens: 352.1 s (5.8 tokens/s), argmax 85; VmHWM: 58952392 kB, VmRSS: 41006440 kB, VmSwap: 204312 kB
+--- PASS: TestPT14_refProbe (540.97s)
+PASS
+ledger: 0 device(s) released in this run
+=== refprobe end Mon Dec 14 14:32:36 PST 2026
+Mem:              62           4          53           0           5          58
+Swap:             77           4          72
+exit=0

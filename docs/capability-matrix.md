@@ -112,11 +112,17 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Mellum2** — JetBrains Mellum2 code model (MoE + sliding/full interleave + YaRN)
 
+> **MiniCPM5-MoE** — OpenBMB MiniCPM5-15B-A2.5B: gated GQA (sigmoid output gate) + DeepSeek-style MoE (sigmoid routing + dense prefix)
+
 > **Ministral 3** — Ministral 3 (3B/8B/14B): Mistral GQA + YaRN + Llama4-style attention-temperature tuning, no sliding window
 
 > **Mistral** — Mistral dense (all-layer sliding window)
 
 > **Mixtral** — Mistral + sparse MoE FFN (router + top-k experts)
+
+> **Muse Glimmer** — Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap
+
+> **Nanbeige** — Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops
 
 > **OLMo 1** — Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP
 
@@ -195,9 +201,12 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Llama 4 | `llama4_text` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | experimental: tiny-oracle 100.0%/1.00000 +coherent |
 | Llama-NSA / MoBA | `llama-nsa`, `llama_nsa` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | no | experimental: tiny-oracle 100.0%/1.00000 |
 | Mellum2 | `mellum` | sparse, no-shared | interleave | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | real-oracle 100.0%/0.99969 |
+| MiniCPM5-MoE | `minicpm5_moe` | sparse +shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Ministral 3 | `ministral3`, `mistral3` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text (+ vision tower) | yes | full-oracle 100.0%/1.00000 |
 | Mistral | `mistral` | dense | all-layer | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Mixtral | `mixtral` | sparse, no-shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
+| Muse Glimmer | `muse_glimmer`, `muse_glimmer_text` | dense | interleave | yes | full | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
+| Nanbeige | `nanbeige` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
 | OLMo 1 | `olmo` | dense | none | no | full | LayerNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | OLMoE | `olmoe` | sparse, no-shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Olmo 2 | `olmo2` | dense | none | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |

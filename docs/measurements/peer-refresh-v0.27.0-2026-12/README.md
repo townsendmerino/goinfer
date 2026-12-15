@@ -397,6 +397,33 @@ gpt-oss 20B on this Mac would have had no goinfer arm to grade against. Both row
 run, with this reason. The Mac's section is the three small models alone, run as the amendment above says; nothing else
 changes.
 
+### Amendment, 2026-12-15: the Apple M1 Pro's instant idle gate cap is 20% of all CPUs
+
+Maintainer decision, 2026-12-15: on the Apple M1 Pro the suite's instant idle gate
+starts a cell when at most **20%** of all CPUs are busy over its 3-second window (`BENCH_MAX_BUSY=20` in `run-mac-suite.sh`),
+not 10% as the suite amendment above has it. The reason: with its apps quit, this machine read 15-36% busy for the whole
+10-minute wait and never passed 10%, so its dense cells could not start. Nothing else changes, and the harness default
+(10%) and every other machine's cap stay as they were.
+
+What it means for the numbers: the Mac's cells under this amendment run with up to a fifth of the CPUs busy in the
+background, so they are not comparable with a run under the 10% cap, and are published with the cap they ran under.
+
+The night of 2026-12-14 (`run-mac-suite.sh` at `caf479c2d`, started 22:01 PST): the dense step was refused by the gate
+before any cell ("16.6% of all CPUs busy over 3 s (cap 10%) after waiting 601s"), so no dense cell exists from that night.
+The bridge step then passed the 10% gate after about 7.7 minutes and ran its one cell: 1.5B decode at 128 tokens on Ollama
+0.32.5, 85.1 tok/s greedy. That reading was taken under the 10% cap and is kept in the record as such; the job under this
+amendment runs the bridge again in the same session as the dense cells, under the 20% cap, and that reading is the one
+reported beside them.
+
+One run started under the 20% cap before this amendment was committed: at the maintainer's word, the job ran as a day
+test from `caf479c2d` with `BENCH_MAX_BUSY=20` set in its environment, passed the gate and started its dense cells at
+06:09 PST on 2026-12-15. It ran by day with the owner at the machine, so its cells are labelled a test until graded. Every
+other cell under this cap comes after this amendment.
+
+The job script also now exits 75 (the night queue retries) when the gate refuses the dense step before any cell, instead of
+going on to the bridge, and logs the busiest processes before the dense step and after a refusal, so a refusal names its
+cause.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)

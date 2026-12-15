@@ -421,9 +421,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 		// for the resident path (it sets wr.Arch = w.arch); a streaming writer built without it would
 		// silently drop both.
 		sink.Arch = arch
-		// gemma4's and inkling2's heads carry model-level extras loaded in their own branches below — so
+		// gemma4's, inkling2's and qwen4's heads carry model-level extras loaded in their own branches below — so
 		// they write the head there, once those tensors exist. Every other family's head is complete here.
-		if arch.Gemma4 == nil && arch.Inkling2 == nil {
+		if arch.Gemma4 == nil && arch.Inkling2 == nil && arch.Qwen4 == nil {
 			if err := sink.WriteHeadGlobals(w, id); err != nil {
 				return nil, err
 			}
@@ -437,6 +437,9 @@ func BuildWeightsFromGGUF(cfg *config.Config, arch *darch.Architecture, g *gguf.
 }
 
 func loadFinalNormGGUF(g *gguf.GGUFFile, arch *darch.Architecture, hidden int, w *darch.Weights, vnorm, vec func(string, int) ([]float32, error)) error {
+	if arch.Qwen4 != nil {
+		return nil // Qwen4 has no output_norm; its final hyper-connection mixer carries output_hc_norm.
+	}
 	var err error
 	if arch.Name == "olmo" && !g.Has("output_norm.weight") {
 		w.FinalNorm = make([]float32, hidden)
@@ -449,6 +452,12 @@ func loadFinalNormGGUF(g *gguf.GGUFFile, arch *darch.Architecture, hidden int, w
 	if arch.Norm == darch.NormLayer && g.Has("output_norm.bias") {
 		if w.FinalNormBias, err = vec("output_norm.bias", hidden); err != nil {
 			return err
+		}
+	}
+	if arch.EmbedNormEps > 0 && len(arch.EmbedNorm) == 0 {
+		arch.EmbedNorm = make([]float32, hidden)
+		for i := range arch.EmbedNorm {
+			arch.EmbedNorm[i] = 1
 		}
 	}
 	return nil

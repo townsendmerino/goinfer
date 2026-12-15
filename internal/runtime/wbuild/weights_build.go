@@ -128,7 +128,11 @@ func (b *stBuild) loadLayer(i int) error {
 		// layer type, so q_proj differs between layers. headsAt collapses to NumHeads for every other family, leaving
 		// lqDim == qDim.
 		lqDim := arch.HeadsAt(i) * headDim
-		if l.QProj, err = loadProj(tn(i, s.QProj), lqDim, hd, true); err != nil {
+		if arch.Name == "minicpm5_moe" {
+			if l.QProj, l.GProj, err = b.loadInterleavedQGate(i, arch.HeadsAt(i), headDim, hd); err != nil {
+				return err
+			}
+		} else if l.QProj, err = loadProj(tn(i, s.QProj), lqDim, hd, true); err != nil {
 			return err
 		}
 		if l.KProj, err = loadProj(tn(i, s.KProj), kvDim, hd, true); err != nil {
@@ -179,6 +183,13 @@ func (b *stBuild) loadLayer(i int) error {
 			}
 			if l.KNorm, err = st.TensorF32(tn(i, s.KNorm), kNormLen); err != nil {
 				return err
+			}
+		} else if arch.QKNorm && arch.Name == "muse_glimmer" {
+			l.QNorm = make([]float32, headDim)
+			l.KNorm = make([]float32, headDim)
+			for j := range headDim {
+				l.QNorm[j] = 1
+				l.KNorm[j] = 1
 			}
 		}
 		// Per-head attention sink logit (Flint: self_attn.softmax_offset, or
@@ -397,6 +408,37 @@ func (b *stBuild) finish() (*darch.Weights, error) {
 	return finishLayers(w, arch, loadLayer, sink, id, b.abort)
 }
 
+// loadInterleavedQGate reads a [2*nHead*headDim, hidden] per-head [q|gate] projection
+// (MiniCPM5-MoE's self_attn.q_proj.weight or transformers' q_gate_proj.weight) and splits it
+// into separate QProj and GProj matrices of shape [nHead*headDim, hidden].
+func (b *stBuild) loadInterleavedQGate(i, nHead, headDim, hidden int) (qMat, gMat linalg.WeightMat, err error) {
+	name := b.tn(i, b.s.QProj)
+	if !b.have[name] {
+		alt := b.tn(i, "self_attn.q_gate_proj.weight")
+		if b.have[alt] {
+			name = alt
+		}
+	}
+	raw, err := b.st.TensorF32(name, 2*nHead*headDim, hidden)
+	if err != nil {
+		return linalg.WeightMat{}, linalg.WeightMat{}, err
+	}
+	qDim := nHead * headDim
+	qData := make([]float32, qDim*hidden)
+	gData := make([]float32, qDim*hidden)
+	headBlock := headDim * hidden
+	for h := range nHead {
+		src := h * 2 * headBlock
+		dst := h * headBlock
+		copy(qData[dst:dst+headBlock], raw[src:src+headBlock])
+		copy(gData[dst:dst+headBlock], raw[src+headBlock:src+2*headBlock])
+	}
+	qQuant := MatmulQuant(b.quant, name)
+	qMat = b.h.QuantizeLayerWM(linalg.WrapF32(qData, qDim, hidden), qQuant, b.needCanonical, b.skipRow4)
+	gMat = b.h.QuantizeLayerWM(linalg.WrapF32(gData, qDim, hidden), qQuant, b.needCanonical, b.skipRow4)
+	return qMat, gMat, nil
+}
+
 func (b *stBuild) loadGProj(i, lqDim int) (linalg.WeightMat, error) {
 	name := b.tn(i, b.s.GProj)
 	if b.arch.NSA != nil {
@@ -456,6 +498,20 @@ func (b *stBuild) loadBlockNorms(i int, l *darch.LayerWeights) error {
 	}
 	if l.PostMLPNorm, err = b.optNorm(i, postMLP); err != nil {
 		return err
+	}
+	if arch.Name == "muse_glimmer" {
+		// MuseGlimmerTextCenteredRMSNorm multiplies by (1+w); copy out of mmap and fold +1 so FinalNorm stays standard w.
+		addOne := func(src []float32) []float32 {
+			dst := make([]float32, len(src))
+			for j, v := range src {
+				dst[j] = v + 1
+			}
+			return dst
+		}
+		l.PreAttnNorm = addOne(l.PreAttnNorm)
+		l.PostAttnNorm = addOne(l.PostAttnNorm)
+		l.PreMLPNorm = addOne(l.PreMLPNorm)
+		l.PostMLPNorm = addOne(l.PostMLPNorm)
 	}
 	if arch.Name == "stablelm" {
 		if l.PreAttnNormBias, err = b.st.TensorF32(b.tn(i, "input_layernorm.bias"), hd); err != nil {

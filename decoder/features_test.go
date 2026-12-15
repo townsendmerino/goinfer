@@ -63,8 +63,11 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// full-attention layers only, but the arch-level check reads NormPlacement/QKNormWhole model-wide, not per-layer) and
 	// FeatNoPE (layerNoPE set unconditionally: the release has no RoPE at all). Its full-attention layer uses a plain q
 	// projection, not qwen3.5's double-width q-gate (Architecture.qwen35.AttnGate).
-	"olmo_hybrid": {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
-	"olmicro":     {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
+	"olmo_hybrid":       {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
+	"olmicro":           {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
+	"muse_glimmer":      {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
+	"muse_glimmer_text": {darch.FeatAttnOutputGateSigmoid, darch.FeatFinalLogitSoftcap, darch.FeatLogitScale, darch.FeatNoPE, darch.FeatPostNormEps, darch.FeatQKNorm, darch.FeatSandwichNorm, darch.FeatSlidingWindow},
+	"nanbeige":          {darch.FeatLoopedLayers},
 	// InternLM3 is a llama alias: same descriptor, so the same (empty) feature profile.
 	// Its dynamic-NTK rope resolves to no scaling at all in-window, so it does not even
 	// need FeatRopeMscale.
@@ -118,6 +121,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"qwen3_moe":    {darch.FeatMoE, darch.FeatQKNorm},
 	"qwen3_vl_moe": {darch.FeatMoE, darch.FeatQKNorm}, // qwen3_moe's needs; m-RoPE is the qwen3_vl image path's, as for qwen3_vl
 	"glm4_moe":     {darch.FeatMoE, darch.FeatPartialRotary, darch.FeatQKNorm},
+	"minicpm5_moe": {darch.FeatAttnOutputGateSigmoid, darch.FeatMoE},
 	// Laguna: sigmoid-routed MoE with an UNGATED shared expert (so FeatMoE, not
 	// FeatMoEGatedShared), QK-norm, partial rotary on the full-attention layers, a
 	// sliding/full interleave with per-layer RoPE bases, YaRN mscale on the full
@@ -243,6 +247,7 @@ var admissionGolden = map[string][]string{
 	"gemma4_text":         {"cuda", "metal", "webgpu"},
 	"gemma4_unified_text": {"cuda", "metal", "webgpu"},
 	"glm4_moe":            {"cuda", "metal", "webgpu"},
+	"minicpm5_moe":        {"cuda", "metal"},
 	// Laguna: NO resident backend. Its softplus attention output gate and per-layer
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
@@ -251,8 +256,11 @@ var admissionGolden = map[string][]string{
 	// spark2_5: same reasoning as laguna directly above — its sigmoid attention output gate is
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
-	"spark2_5": {"cuda", "metal"},
-	"olmicro":  {"cuda", "metal"},
+	"spark2_5":          {"cuda", "metal"},
+	"olmicro":           {"cuda", "metal"},
+	"muse_glimmer":      {},
+	"muse_glimmer_text": {},
+	"nanbeige":          {},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {"cuda", "metal"},
@@ -557,6 +565,8 @@ func TestResidentFeatures_derivation(t *testing.T) {
 		{"final-softcap", func(a *darch.Architecture) { a.FinalLogitSoftcap = 30 }, darch.FeatFinalLogitSoftcap},
 		{"attn-softcap", func(a *darch.Architecture) { a.AttnLogitSoftcap = 30 }, darch.FeatAttnLogitSoftcap},
 		{"sandwich", func(a *darch.Architecture) { a.NormPlacement = darch.NormSandwich4 }, darch.FeatSandwichNorm},
+		{"post-norm-eps", func(a *darch.Architecture) { a.NormEps = 1e-5; a.PostNormEps = 1e-8 }, darch.FeatPostNormEps},
+		{"looped-layers", func(a *darch.Architecture) { a.LoopLayers = 2 }, darch.FeatLoopedLayers},
 		{"layer-norm", func(a *darch.Architecture) { a.Norm = darch.NormLayer }, darch.FeatLayerNorm},
 		{"parallel-block", func(a *darch.Architecture) { a.NormPlacement = darch.NormParallel }, darch.FeatParallelBlock},
 		{"nope", func(a *darch.Architecture) { a.LayerNoPE = func(int) bool { return true } }, darch.FeatNoPE},

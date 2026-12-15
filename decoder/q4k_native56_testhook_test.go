@@ -130,8 +130,8 @@ func TestQ4K_native56CUDATarget(t *testing.T) {
 		quant  string
 		target GIWTarget
 		want   bool
-	}{{"q4k", GIWTargetCPUAmd64, true}, {"q4k", GIWTargetCUDA, true}, {"q4k", GIWTargetMetal, false}, {"q4k", GIWTargetWebGPU, false},
-		{"q4k", GIWTargetCPUArm64, false}, {"q4k", GIWTargetNone, false}, {"int8", GIWTargetCUDA, false}, {"int4", GIWTargetCPUAmd64, false}} {
+	}{{"q4k", GIWTargetCPUAmd64, true}, {"q4k", GIWTargetCPUArm64, true}, {"q4k", GIWTargetCUDA, true}, {"q4k", GIWTargetMetal, false}, {"q4k", GIWTargetWebGPU, false},
+		{"q4k", GIWTargetNone, false}, {"int8", GIWTargetCUDA, false}, {"int4", GIWTargetCPUAmd64, false}} {
 		want := ""
 		if c.want && linalg.KQuantNative() {
 			want = ".k56"
@@ -169,7 +169,7 @@ func TestQ4K_native56CUDATarget(t *testing.T) {
 			t.Errorf("layer %d from the cuda .giw: q %q, down %q; want q5k, q6k", i, l.QProj.Kind(), l.DownProj.Kind())
 		}
 	}
-	for _, tgt := range []GIWTarget{GIWTargetMetal, GIWTargetWebGPU, GIWTargetCPUArm64} {
+	for _, tgt := range []GIWTarget{GIWTargetMetal, GIWTargetWebGPU} {
 		if _, err := SerializeWeightsForTarget(m.w, "kmix", tgt); err == nil || !strings.Contains(err.Error(), "native") {
 			t.Errorf("serializing native Q5_K/Q6_K for %q: err %v, want a refusal naming the native kind", tgt, err)
 		}

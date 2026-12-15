@@ -15,6 +15,8 @@ type Architecture struct {
 
 	// Dims (mirrors config.json; the loader also reads these for tensor shapes).
 	HiddenDim, NumLayers, NumHeads, NumKVHeads, HeadDim int
+	LoopLayers                                          int  // >0 ⇒ physical layer count for a looped decoder (nanbeige: NumLayers = LoopLayers * numLoops)
+	SkipLoopFinalNorm                                   bool // nanbeige: when false, apply FinalNorm between loops as well as before LMHead
 	IntermediateDim, VocabSize                          int
 	MaxPositions                                        int // learned-position table size (GPT-2 wpe); 0 for RoPE families
 
@@ -22,6 +24,7 @@ type Architecture struct {
 	Norm          NormKind
 	RMSAddOne     bool // Gemma's (1+w) scaling; false for Llama/Qwen
 	NormEps       float64
+	PostNormEps   float64       // optional epsilon for post-attention / post-MLP norms (muse_glimmer); 0 = NormEps
 	NormPlacement NormPlacement // Pre2 (Llama) | Sandwich4 (Gemma)
 	// NormPlacementLinear, when non-nil, overrides NormPlacement on layers where isLinearLayer(i) is true: Olmo Hybrid's
 	// DeltaNet layers use NormPre2 while its full-attention layers use NormPostOnly, two placements in one model. nil means

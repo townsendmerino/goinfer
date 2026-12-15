@@ -494,35 +494,73 @@ func TestMEM6_cudaPrefillAllocatesNoRowCopy(t *testing.T) {
 	}
 }
 
-// TestKV10_fusedPrefillRule is KV10-a's rule test (docs/measurements/kv10-2026-11/README.md): on a resident whose fused attention module loaded, useAttnFused answers
-// yes for exactly the head dims 64 and 128 of every width from 1 to 512, and no under an attention softcap. docs/measurements/kv10-2026-11/fused_census.py applies the
-// same rule to the checkpoints' configs.
+// TestKV10_fusedPrefillRule holds useAttnFused (and useAttnFused256, which it delegates head dim 256 to) to the fused
+// prefill rule on a resident whose fused attention modules loaded, read through choosePassKernels as a pass reads it: yes
+// for exactly the head dims 64, 96, 128 and 256 of every width from 1 to 512; no under an attention softcap or under
+// attnFusedMinRows; and at head dim 256 no on an int8 cache and under each of the default's off switches
+// (GOINFER_CUDA_FAST_PREFILL=0 and =gemm, Options.ExactPrefill). docs/measurements/kv10-2026-11/ is the dated record of the
+// rule when it served 64 and 128 only.
 func TestKV10_fusedPrefillRule(t *testing.T) {
 	const base = "../../testdata/llama-tiny"
 	requireDeviceAndFixture(t, base)
 	g := kv0LoadCtx(t, base, "f16", 128, kv0RandomTokens)
 	r := g.r
-	if r.bAttnFused64 == (Pipeline{}) || r.bAttnFused128 == (Pipeline{}) || !r.fastAttn {
-		t.Fatalf("VOID: the fused modules did not load (64 %v, 128 %v, fastAttn %v), so every answer would be no", r.bAttnFused64 != (Pipeline{}), r.bAttnFused128 != (Pipeline{}), r.fastAttn)
+	loaded := map[int]bool{64: r.bAttnFused64 != (Pipeline{}), 96: r.bAttnFused96 != (Pipeline{}), 128: r.bAttnFused128 != (Pipeline{}),
+		256: r.bAttnFused256 != (Pipeline{})}
+	if !loaded[64] || !loaded[96] || !loaded[128] || !loaded[256] || !r.fastAttn || !r.fastAttn256 {
+		t.Fatalf("VOID: the fused modules did not load (%v, fastAttn %v, fastAttn256 %v), so every answer would be no", loaded, r.fastAttn, r.fastAttn256)
 	}
 	g.floorKnob("0") // fast kernels at any prompt length, so the floor does not answer for the head dim
-	r.passPromptLen = 4096
-	var served []int
-	for hd := 1; hd <= 512; hd++ {
-		if _, ok := r.useAttnFused(hd, attnFusedMinRows); ok {
-			served = append(served, hd)
+	pass := func() { r.choosePassKernels(0, 1024, tailLastLogits, nil) }
+	served := func() []int {
+		var hds []int
+		for hd := 1; hd <= 512; hd++ {
+			if _, ok := r.useAttnFused(hd, attnFusedMinRows); ok {
+				hds = append(hds, hd)
+			}
 		}
+		return hds
 	}
-	if !slices.Equal(served, []int{64, 128}) {
-		t.Errorf("the fused kernel serves head dims %v, want exactly [64 128]", served)
+	pass()
+	if got := served(); !slices.Equal(got, []int{64, 96, 128, 256}) {
+		t.Errorf("the fused kernel serves head dims %v, want exactly [64 96 128 256]", got)
 	}
 	r.attnCap = 30
-	if _, ok := r.useAttnFused(128, attnFusedMinRows); ok {
-		t.Errorf("the fused kernel serves head dim 128 under an attention softcap")
+	for _, hd := range []int{128, 256} {
+		if _, ok := r.useAttnFused(hd, attnFusedMinRows); ok {
+			t.Errorf("the fused kernel serves head dim %d under an attention softcap", hd)
+		}
 	}
 	r.attnCap = 0
-	if _, ok := r.useAttnFused(128, attnFusedMinRows-1); ok {
-		t.Errorf("the fused kernel serves a pass of %d rows, under attnFusedMinRows", attnFusedMinRows-1)
+	for _, hd := range []int{128, 256} {
+		if _, ok := r.useAttnFused(hd, attnFusedMinRows-1); ok {
+			t.Errorf("the fused kernel serves head dim %d on a pass of %d rows, under attnFusedMinRows", hd, attnFusedMinRows-1)
+		}
+	}
+	r.kvI8 = true
+	if _, ok := r.useAttnFused(256, attnFusedMinRows); ok {
+		t.Error("the fused kernel serves head dim 256 on an int8 cache")
+	}
+	r.kvI8 = false
+	for _, off := range []struct {
+		knob  string
+		exact bool
+	}{{"0", false}, {"gemm", false}, {"", true}} {
+		decoder.SetKnobEnvForTest(t, g.m, "GOINFER_CUDA_FAST_PREFILL", off.knob)
+		r.selectFastPrefill(fastPrefillOptsModel{exact: off.exact})
+		pass()
+		if _, ok := r.useAttnFused(256, attnFusedMinRows); ok {
+			t.Errorf("GOINFER_CUDA_FAST_PREFILL=%q exact-prefill=%v: the fused kernel serves head dim 256", off.knob, off.exact)
+		}
+		if _, ok := r.useAttnFused(128, attnFusedMinRows); ok {
+			t.Errorf("GOINFER_CUDA_FAST_PREFILL=%q exact-prefill=%v: the fused kernel serves head dim 128", off.knob, off.exact)
+		}
+	}
+	decoder.UnsetKnobEnvForTest(t, g.m, "GOINFER_CUDA_FAST_PREFILL")
+	r.selectFastPrefill(fastPrefillOptsModel{})
+	pass()
+	if got := served(); !slices.Equal(got, []int{64, 96, 128, 256}) {
+		t.Errorf("with the knob unset again the fused kernel serves head dims %v, want exactly [64 96 128 256]", got)
 	}
 }
 

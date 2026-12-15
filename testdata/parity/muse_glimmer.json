@@ -1,0 +1,25 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/muse_glimmer_test.go",
+    "decoder/config/config_muse_glimmer.go",
+    "internal/runtime/families/arch_muse_glimmer.go",
+    "internal/runtime/ggufconfig/muse_glimmer.go"
+  ],
+  "deps_hash": "sha256:fb55d5b71dd243ac89001825fcadd099f915efca9fc1f4cdf5d04df15bf21601",
+  "status": "validated",
+  "validated_at": "HEAD",
+  "date": "2026-12-14",
+  "reference": "refforward v0.27.0 f64 (MuseGlimmerForConditionalGeneration, tiny random), anchored to transformers 5.27.1 modeling_muse_glimmer.py (float64 eager); real-weight CPU Q4_K_M coherence on meta-models/Muse-Glimmer-30B-GGUF",
+  "machine": "darwin-arm64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

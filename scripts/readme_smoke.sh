@@ -34,11 +34,28 @@ mkdir -p "$GOBIN"
 # works in a directory the reader does not have is the same defect class as the missing binary.
 ( cd "$WORK" && go mod init readmesmoke >/dev/null 2>&1 ) || true
 
+# run_with_timeout SECS CMD...: CMD's exit status, or 124 when it is killed after SECS (timeout(1)'s
+# convention). Uses timeout or gtimeout when present; a stock macOS has neither.
+run_with_timeout() {
+	local secs="$1"; shift
+	if command -v timeout >/dev/null 2>&1; then timeout "$secs" "$@"; return; fi
+	if command -v gtimeout >/dev/null 2>&1; then gtimeout "$secs" "$@"; return; fi
+	local mark="$WORK/timed-out.$$.$RANDOM" pid dog rc
+	"$@" &
+	pid=$!
+	( sleep "$secs" && { pkill -TERM -P "$pid"; kill -TERM "$pid" && : >"$mark"; } ) </dev/null >/dev/null 2>&1 &
+	dog=$!
+	wait "$pid"; rc=$?
+	kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+	if [ -e "$mark" ]; then rm -f "$mark"; return 124; fi
+	return "$rc"
+}
+
 fail=0
 ran=0
 # Pull the line AFTER each marker out of the fenced blocks.
-mapfile -t CMDS < <(grep -A 1 -- '<!-- smoke -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
-mapfile -t HELPCMDS < <(grep -A 1 -- '<!-- smoke-help -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
+CMDS=(); while IFS= read -r l; do CMDS+=("$l"); done < <(grep -A 1 -- '<!-- smoke -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
+HELPCMDS=(); while IFS= read -r l; do HELPCMDS+=("$l"); done < <(grep -A 1 -- '<!-- smoke-help -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
 
 if [ "${#CMDS[@]}" -eq 0 ]; then
 	echo "readme-smoke: NO <!-- smoke --> commands found — this gate would pass having checked"
@@ -86,7 +103,7 @@ if [ "${#HELPCMDS[@]}" -gt 0 ]; then
 		for c in "${HELPCMDS[@]}"; do
 			echo "==> (flags only) $c"
 			for f in $(echo "$c" | grep -oE '(^| )-[a-zA-Z][-a-zA-Z0-9]*' | tr -d ' '); do
-				if ! grep -q -- "  $f\b\|^ *$f " "$HELPTEXT"; then
+				if ! grep -qE -- "  $f([^[:alnum:]_]|\$)|^ *$f " "$HELPTEXT"; then
 					echo "    FLAG NOT IN --help: $f"; fail=1
 				fi
 			done
@@ -97,7 +114,7 @@ if [ "${#HELPCMDS[@]}" -gt 0 ]; then
 			# somehow runs anyway from hanging the gate.
 			read -r -a tok <<<"$c"
 			if [[ "${tok[0]}" == *serve ]]; then
-				out=$(timeout 20 "$GOBIN/serve" "${tok[@]:1}" -h 2>&1)
+				out=$(run_with_timeout 20 "$GOBIN/serve" "${tok[@]:1}" -h 2>&1)
 				if echo "$out" | grep -q "invalid value"; then
 					echo "    VALUE DOES NOT PARSE: $(echo "$out" | grep -m1 'invalid value')"; fail=1
 				fi
@@ -120,7 +137,7 @@ fi
 # not something any smoke-marked line does, because the README never told anyone to run it — the
 # defect was the ABSENCE of a working example, which only a check that tries to RESOLVE what the
 # prose names would catch.
-mapfile -t MODELCMDS < <(grep -A 1 -- '<!-- smoke-model -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
+MODELCMDS=(); while IFS= read -r l; do MODELCMDS+=("$l"); done < <(grep -A 1 -- '<!-- smoke-model -->' "$README" | grep -vE '^(--|.*<!-- smoke)' | sed '/^$/d')
 if [ "${#MODELCMDS[@]}" -gt 0 ]; then
 	echo "==> installing goinfer-chat, for registry short-name resolution"
 	( cd "$WORK" && GOFLAGS= go install github.com/townsendmerino/goinfer/demo/chat@latest ) \
@@ -143,7 +160,7 @@ if [ "${#MODELCMDS[@]}" -gt 0 ]; then
 		echo "==> (resolve only) $c"
 		# Pull the reference argument off a `pull <ref>` or `--model <ref>` invocation — the token
 		# after either, stripped of any trailing shell comment.
-		ref=$(echo "$c" | sed -E 's/^.*\b(pull|--model)[[:space:]]+//' | sed -E 's/[[:space:]]+#.*$//' | awk '{print $1}')
+		ref=$(echo "$c" | sed -E 's/^(.*[^[:alnum:]_])?(pull|--model)[[:space:]]+//' | sed -E 's/[[:space:]]+#.*$//' | awk '{print $1}')
 		if [ -z "$ref" ]; then
 			echo "    could not extract a model reference from this line"; fail=1
 			ran=$((ran + 1)); continue
@@ -188,7 +205,7 @@ fi
 # this script itself was invoked from — not the empty $WORK dir, since these are repo docs, not
 # something a `go get` installs.
 echo "==> every docs/ link the README cites exists"
-mapfile -t CITED < <(grep -oE '\]\(docs/[^)]+\)' "$README" | sed -E 's/^\]\(//; s/\)$//; s/#.*$//' | sort -u)
+CITED=(); while IFS= read -r l; do CITED+=("$l"); done < <(grep -oE '\]\(docs/[^)]+\)' "$README" | sed -E 's/^\]\(//; s/\)$//; s/#.*$//' | sort -u)
 if [ "${#CITED[@]}" -eq 0 ]; then
 	echo "    no docs/ citations found — this check would pass having verified nothing"; fail=1
 else
