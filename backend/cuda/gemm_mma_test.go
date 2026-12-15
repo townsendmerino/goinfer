@@ -229,27 +229,31 @@ func TestFastPrefillQ4K_optionReachesThePass(t *testing.T) {
 	}
 }
 
-// TestChoosePassKernels_hd256OptIn holds the hd 256 fused attention's pass class (attn256Pass, read by useAttnFused256) to
-// its contract: only GOINFER_CUDA_FAST_PREFILL=hd256 selects it, --exact-prefill clears it, a recurrent model's pass takes it
-// while its GEMMs stay exact (forceExactKernels), and a tail that needs decode-identical numerics never does. The other
-// levers' selection is the default's under hd256.
-func TestChoosePassKernels_hd256OptIn(t *testing.T) {
+// TestChoosePassKernels_hd256Default holds the hd 256 fused attention's pass class (attn256Pass, read by useAttnFused256)
+// to its contract: it is on wherever L2 is (the default, 1, attn, hd256, q4k), off under 0 and gemm, --exact-prefill clears
+// it, a recurrent model's pass takes it while its GEMMs stay exact (forceExactKernels), and a tail that needs
+// decode-identical numerics never does. The other levers' selection is the knob's own.
+func TestChoosePassKernels_hd256Default(t *testing.T) {
 	for _, tc := range []struct {
 		knob             string
 		exact, recurrent bool
 		tail             int
 		want256          bool
 	}{
-		{"", false, false, tailLastLogits, false},
-		{"1", false, true, tailLastLogits, false},
-		{"q4k", false, true, tailLastLogits, false},
+		{"", false, false, tailLastLogits, true},
+		{"", false, true, tailLastLogits, true},
+		{"1", false, true, tailLastLogits, true},
+		{"attn", false, true, tailLastLogits, true},
+		{"q4k", false, true, tailLastLogits, true},
 		{"hd256", false, false, tailLastLogits, true},
 		{"HD256", false, true, tailLastLogits, true},
-		{"hd256", true, true, tailLastLogits, false},
-		{"hd256", false, true, tailAllLogits, false},
-		{"hd256", false, true, tailHiddenLast, false},
-		{"hd256", false, true, tailKVOnly, false},
+		{"gemm", false, true, tailLastLogits, false},
+		{"off", false, true, tailLastLogits, false},
 		{"0", false, true, tailLastLogits, false},
+		{"", true, true, tailLastLogits, false},
+		{"", false, true, tailAllLogits, false},
+		{"", false, true, tailHiddenLast, false},
+		{"", false, true, tailKVOnly, false},
 	} {
 		t.Run(fmt.Sprintf("knob=%q/exact=%v/recurrent=%v/tail=%d", tc.knob, tc.exact, tc.recurrent, tc.tail), func(t *testing.T) {
 			t.Setenv("GOINFER_CUDA_FAST_PREFILL", tc.knob)
@@ -267,10 +271,10 @@ func TestChoosePassKernels_hd256OptIn(t *testing.T) {
 				wantAttn, wantGemm = false, false
 			}
 			if r.fastAttn != wantAttn || r.fastGemm != wantGemm {
-				t.Errorf("levers attn=%v gemm=%v, want %v %v: hd256 must leave the other levers as the default sets them", r.fastAttn, r.fastGemm, wantAttn, wantGemm)
+				t.Errorf("levers attn=%v gemm=%v, want %v %v: the knob sets the other levers as fastPrefillEnabled does", r.fastAttn, r.fastGemm, wantAttn, wantGemm)
 			}
 			if tc.recurrent && !r.forceExactKernels {
-				t.Error("a recurrent model's pass left forceExactKernels clear: its GEMMs must stay exact under hd256")
+				t.Error("a recurrent model's pass left forceExactKernels clear: its GEMMs must stay exact")
 			}
 			r.kvI8 = true
 			if _, ok := r.useAttnFused256(1024); ok {

@@ -35,7 +35,12 @@ import (
 //	                           0 | false | off    neither: the exact path everywhere (complete undo)
 //	                           attn                L2 only (fused attention; exact GEMV); actG32 models stay exact
 //	                           gemm                L3 only (tensor-core GEMM; exact attention); actG32 models stay exact
-//	                           hd256               both levers, plus the fused attention at head dim 256 (fastAttn256Enabled)
+//	                           hd256               the default (kept so a setting written when head dim 256 was opt-in still reads)
+//
+// L2 includes the fused attention at head dim 256 (attn_fused_hd256, fastAttn256), which unlike the other levers also serves
+// a recurrent model's attention layers while its GEMMs stay exact. Its fidelity evidence is one model, ambiguous by its
+// registered gate, and it is on by the maintainer's decision (docs/measurements/pt14f-hd256-gate-2026-12-14/README.md); 0,
+// off, gemm and --exact-prefill turn it off.
 func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "0", "false", "off":
@@ -52,17 +57,12 @@ func fastPrefillEnabled(v string) (attn, gemm, g32 bool) {
 	return true, true, false
 }
 
-// fastAttn256Enabled reports whether GOINFER_CUDA_FAST_PREFILL opts in to the fused attention at head dim 256
-// (attn_fused_hd256). It is opt-in, not part of the default: its fidelity evidence is one model
-// (docs/measurements/pt14-hd256-2026-12-14/README.md).
-func fastAttn256Enabled(v string) bool { return strings.ToLower(strings.TrimSpace(v)) == "hd256" }
-
 // selectFastPrefill sets the fast prefill levers for model m: GOINFER_CUDA_FAST_PREFILL's selection (fastPrefillEnabled),
 // with Options.FastPrefillQ4K (--fast-prefill-q4k) opting an actG32 model in as the knob's q4k value does, and
 // Options.ExactPrefill (--exact-prefill) clearing every lever, so it wins over both.
 func (r *cudaResident) selectFastPrefill(m residentModel) {
 	r.fastAttn, r.fastGemm, r.fastG32 = fastPrefillEnabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
-	r.fastAttn256 = fastAttn256Enabled(r.knobValue("GOINFER_CUDA_FAST_PREFILL"))
+	r.fastAttn256 = r.fastAttn
 	r.fastG32 = r.fastG32 || m.FastPrefillQ4K()
 	if m.ExactPrefill() {
 		r.fastAttn, r.fastGemm, r.fastG32, r.fastAttn256 = false, false, false, false

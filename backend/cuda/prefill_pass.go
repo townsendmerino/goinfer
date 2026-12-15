@@ -1068,8 +1068,8 @@ type prefillKernels struct {
 	// Per-lever selection: fastAttn drives L2, fastGemm drives L3. fastG32 is the operator's opt-in for an actG32 model
 	// (GOINFER_CUDA_FAST_PREFILL=q4k); without it such a model's passes stay exact (g32Exact).
 	fastAttn, fastGemm, fastG32 bool
-	// fastAttn256 is the operator's opt-in to the fused attention at head dim 256 (GOINFER_CUDA_FAST_PREFILL=hd256), and
-	// attn256Pass says this pass's class allows it (choosePassKernels). Unlike the other levers it also serves a recurrent model,
+	// fastAttn256 is L2 at head dim 256 (on with fastAttn, selectFastPrefill), and attn256Pass says this pass's class allows
+	// it (choosePassKernels). Unlike the other levers it also serves a recurrent model,
 	// whose GEMMs stay exact.
 	fastAttn256, attn256Pass bool
 	prefillReady             bool // batched kernels loaded; PrefillLast usable
