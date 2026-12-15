@@ -264,9 +264,10 @@ func renderKVMatrix(cells map[[3]string]kvMatrixCell) []byte {
 	w("  (1.125x f32's, one ill-conditioned row) and stays f16 by a maintainer decision of 2026-12-13; Command R7B stays f16 by a maintainer\n")
 	w("  decision of 2026-12-15: mean KL 1.087x f32's on ten prompts at 3,900 tokens, inside the 1.05x to 1.10x band where the default is kept,\n")
 	w("  with hard flips and agreement passing.\n")
-	w("- **f16 on the CPU for `inkling2_loop`**: delivered on an explicit `--kv f16` (2026-12-15; gate F1, `TestKVF16_F1Exactness`); `auto` keeps\n")
-	w("  f32, the default being a maintainer decision not yet taken. At the released Inkling-2-Mini geometry (48 visits, 8 KV heads of 128) the CPU\n")
-	w("  cache holds 384 KiB a position at f32 and 192 KiB at f16 (1.5 against 0.75 GiB at 4,096 positions). No quality reading yet.\n")
+	w("- **f16 on the CPU for `inkling2_loop`** is `auto` by a maintainer decision of 2026-12-15: half the CPU cache, exact against the\n")
+	w("  f16-rounded reference (gate F1, `TestKVF16_F1Exactness`). At the released Inkling-2-Mini geometry (48 visits, 8 KV heads of 128) the CPU\n")
+	w("  cache holds 384 KiB a position at f32 and 192 KiB at f16 (1.5 against 0.75 GiB at 4,096 positions). The evidence is the tiny fixture\n")
+	w("  (|logit delta| against an unrounded f32 cache at most 0.006, argmax 24 of 24); no real-checkpoint reading yet. `--kv f32` keeps f32.\n")
 	for _, p := range kvMatrixPaths {
 		w("\n## %s\n\n| family (fixture) |", p.name)
 		for _, v := range kvMatrixValues {
