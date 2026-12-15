@@ -1,0 +1,11 @@
+Preparing worktree (detached HEAD 6be3e1bbb)
+HEAD is now at 6be3e1bbb PT14-F: registration before the gate's first prompt (the hd 256 fused prefill against the served path, both scored against the text's next tokens; fidelity.NonInferior agreement 1 pt, NLL ratio 2%, 12 prompts a cell at K 8,192 and 24,576; then PT14's speed rule)
+=== gate-start 2026-12-14 14:58:18 PST load: 1.03 1.33 2.44 1/1399 3065380 MemAvailable: 60882192 kB
+50.50, 680 MiB, 300 MHz
+=== gate-end rc=0 2026-12-14 15:46:53 PST load: 1.21 1.25 1.38 1/1376 3071575 MemAvailable: 60878840 kB
+63.47, 680 MiB, 1935 MHz
+[gate] cell k8192: 12 prompts, agreement candidate 69.27% exact 70.31% (difference -1.04, lower bound -1.77); mean NLL candidate 1.31917 exact 1.31845 (ratio 1.00055, upper bound 1.02128)
+[gate] cell k24576: 12 prompts, agreement candidate 62.50% exact 63.02% (difference -0.52, lower bound -1.91); mean NLL candidate 1.72060 exact 1.70187 (ratio 1.01101, upper bound 1.03061)
+[gate] pooled: 24 prompts, 768 positions, agreement difference -0.781 (lower bound -1.555), NLL ratio 1.00644 (upper bound 1.02055), discordant positions 22
+[gate] VERDICT FAIL [agreement lower bound -1.55 pts < −1.00 KL ratio upper bound 1.021 > 1.010]
+exit=0
