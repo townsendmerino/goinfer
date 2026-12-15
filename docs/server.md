@@ -207,16 +207,26 @@ phases, each with its tokens, its wall time where the backend measures it, its t
 (`calls`, `bytes_read`, `bytes_written`, `launches`, `submits`, `syncs`, `allocs`, `alloc_bytes`, `time_ns`). A field a
 backend does not count is listed in that operation's `unmeasured`, never reported as 0. `internal/cost` is the schema
 (`docs/completed/task-subsystems-2026-10.md` §8, "SB11b").
-- **Counted:** the CPU's program walker (operations by kind, with bytes and time), and CUDA's resident `Generate` (per
-  kernel launches, syncs and allocations, the prefill and the decode each as one span with its wall time).
-- **Not counted yet**, answering `"cost": {}`: speculative or drafted decode, image and audio turns, the WebGPU and Metal
-  residents, and MC3's shared resident. **MC3 is on by default for a dense model on CUDA** (`--max-concurrent` 4), so
+- **Counted:** the CPU's program walker (operations by kind, with bytes and time), and CUDA's and Metal's resident
+  `Generate` (per kernel/pipeline launches, submits/syncs and allocations, the prefill and the decode each as one span
+  with its wall time).
+- **Not counted yet**, answering `"cost": {}`: speculative or drafted decode, image and audio turns, the WebGPU
+  resident, and MC3's shared resident. **MC3 is on by default for a dense model on CUDA** (`--max-concurrent` 4), so
   a default CUDA server answers `{}`. Start it with `--max-concurrent 1` to count.
 - **What it costs:** a request that does not ask pays nothing (no counter reaches the model). One that asks decodes alone
   on the CPU (not batched with other generations), and on CUDA without the decode paths that queue a token's forward ahead
   of the host (the greedy and sampled chains, the optimistic forward), so its counts are exactly its emitted tokens'. It
   also pays the counting. On CUDA, for Qwen2.5-Coder-0.5B on an RTX 2070 SUPER, that cost was too small to measure: within
   ±0.6% of decode time, the spread of the instrument (`docs/measurements/sb11b-2026-10-31/`).
+
+**Request ids and `/v1/messages` KV cache facts (vendor extensions, experimental until v1.0).**
+- **`X-Request-Id`:** generation routes accept an `X-Request-Id` header matching `[A-Za-z0-9._-]{1,64}` (any other value is
+  silently ignored, never rejected or logged), echo it on the response header, and record `rid=<id>` alongside the minted
+  response id (`id=msg_…`, `id=chatcmpl-…`, `id=resp_…`) on the `-log-requests` line.
+- **`kv` block:** `/v1/messages` responses (both non-streamed and streamed `message_delta`) carry a `kv` object beside
+  `timings`: `{"reused": n, "slot": n, "match": n, "precision": "…"}` — the same four values the request log prints as
+  `reused`, `slot`, `div` (`match` when `match < slot`), and `kv`. `match < slot` means the prompt diverged from the
+  cached prefix at token `match`.
 
 **The server refuses new work before the machine swaps.** At startup it prints `swap guard: armed,
 threshold +512 MB over baseline` and the baseline swap-used it measured; if swap-used then grows past

@@ -7,6 +7,7 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/jobs"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/streamframe"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/wirecore"
 )
 
 // SSEStart initializes SSE headers for an Anthropic /v1/messages stream.
@@ -58,12 +59,15 @@ func EmitStreamedToolCalls(ss *streamframe.SSEWriter, idx int, calls []chat.Tool
 }
 
 // MessageEnd emits message_delta, optional goinfer_cancelled, and message_stop at the end of an Anthropic stream.
-func MessageEnd(ss *streamframe.SSEWriter, clock *jobs.TurnClock, reason string, seq any, usage map[string]any, cancelReason string, empty *streamframe.EmptyAnswer, fromReasoning bool) {
+func MessageEnd(ss *streamframe.SSEWriter, clock *jobs.TurnClock, reason string, seq any, usage map[string]any, kv *wirecore.KVBlock, cancelReason string, empty *streamframe.EmptyAnswer, fromReasoning bool) {
 	md := clock.AddTurn(map[string]any{
 		"type":  "message_delta",
 		"delta": map[string]any{"stop_reason": reason, "stop_sequence": seq},
 		"usage": usage,
 	})
+	if kv != nil {
+		md["kv"] = kv
+	}
 	if empty != nil {
 		md["goinfer_empty_answer"] = empty
 	}

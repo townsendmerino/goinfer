@@ -1,0 +1,1576 @@
+[
+ {
+  "cpu_count": 32,
+  "ctx_pin": 0,
+  "deep_ctx": 0,
+  "distro": "Nobara Linux 44",
+  "fit_need": "goinfer's fit: banner when one has been read, else BENCH_FIT_NEED_GB, else the checkpoint's file size, which is a lower bound (no KV or scratch) and is flagged per cell (machine.fit_need_lower_bound); the start check has no margin",
+  "free_mem_override": false,
+  "goinfer_commit": "50e68f1d8",
+  "goinfer_tree_dirty": false,
+  "gpu": {
+   "driver": "620.70.06",
+   "mem_total_mib": 8192,
+   "mem_used_mib": 680,
+   "name": "NVIDIA GeForce RTX 2070 SUPER",
+   "temp_c": null
+  },
+  "gpu_compute_apps_at_start": [
+   "2110, 125 MiB"
+  ],
+  "host": "nobara-pc",
+  "kind": "provenance",
+  "loadavg_at_start": [
+   0,
+   0.03,
+   0.35
+  ],
+  "peer": {
+   "libs_sha256": {
+    "cuda_v12/libggml-cuda.so": "f94380ae9c202b47be52574b4737c91b39d528f36515e85ca7b9fab3072fbf3e",
+    "cuda_v13/libggml-cuda.so": "64c6b1dfd1d31f06d32140770ca3937a20310174da3a71cbf5e91b985abcc97e",
+    "libggml-base.so": "6abebb8b5182b3cf04eaa4f40e2951fee0b5b2a28aab2490ecd4d366a1ec9a9a",
+    "libggml-cpu-alderlake.so": "7468ddb3de86bb3d15b70f89862a6b47a98a25ddef702f862e7b254701b122f8",
+    "libggml-cpu-cannonlake.so": "3551fade9a5d18fcde51df2dc7d87b52e501cfde1079801abfd8371be558f2b4",
+    "libggml-cpu-cascadelake.so": "bb23b6d3a4a5358de8aac18d8b04a4d759335a145e2996987ca0c48172ce258f",
+    "libggml-cpu-cooperlake.so": "2590b262917facf918a8ff38cb071044f8a6c5385b82ce97979da0a2c6c44def",
+    "libggml-cpu-haswell.so": "95a7a601507f31a8794cc33230849e0278b9a9aedbc839be9fffec95661ceb4c",
+    "libggml-cpu-icelake.so": "93f4eeea8088712cee3e44cfeeb85409f4ad2905e2bf195f12b69af73d2a8a9b",
+    "libggml-cpu-ivybridge.so": "c45695026029163c8956451d3bab8b4dcc15a7129783178038b5f3033d66b014",
+    "libggml-cpu-piledriver.so": "39a8aba5a7bb1eb3874699c54c61a8a092209169c103da3128e309b288b4396d",
+    "libggml-cpu-sandybridge.so": "e785acf28dad153e556ee4ac02cccb96236846316fcf7d3066df17fa71a4733c",
+    "libggml-cpu-sapphirerapids.so": "f6606dceaf5408ee181f8d45ac6d9d4f2fd701e98d9ef363d7c89150acf4a8e0",
+    "libggml-cpu-skylakex.so": "803ec638c95971d92574ce48d1730731bb0cd99ea979892ed66cca50939f4ec4",
+    "libggml-cpu-sse42.so": "e58140d0f6af3c2f87166b9dd6f11f7c44c1b19ef1b58bf1e9f56c5898fc6883",
+    "libggml-cpu-x64.so": "55063ae7060c95e5925d74e3b23d35ab5230faa0a62069e12e7f76eb8081fd9c",
+    "libggml-cpu-zen4.so": "6374e1b58d2b2868864d7fd4d9fdcc62c69e7ab39560e11dafb740d187526505",
+    "libggml.so": "959e2fe38c212fec3596c56947ce2ab09c9ed8ed14e9fa667f25b5a409b86804",
+    "libllama-common.so": "717819b90f67269333d7a1d4662f982106a2c0917235748fca08d48269161bfc",
+    "libllama-quantize-impl.so": "baf33c16dc960a7e18883bfb26b1b18a9a406b44f0d12a1fb440210e91df4410",
+    "libllama-server-impl.so": "0f0a8b0ded4bcda55232672669f4bd19f2903767dda1e95eee93d0c7f4d9fd7d",
+    "libllama.so": "80201a8ffd705b7e5dae51862f638b1e56f97c90bcb7213d2d0fdd5ee6844283",
+    "libmtmd.so": "cbc6d0753d2c94c6fbf25454aadc10e9f02d34936f134590d90da6e3911f7b1b",
+    "vulkan/libggml-vulkan.so": "5cf6b90d2441c011b4e59bbf2a6dcb614c11461b9e361d41794bc435887d3679"
+   },
+   "ollama_bin": "/home/francis/ollama-0325/bin/ollama",
+   "sha256": "83b45dfdaa750e7ca00fc4ecb90c6bca4e1cdb3ce177e6622cec49cb68fa6c3e",
+   "version": "0.32.5"
+  },
+  "peer_llamacpp": {
+   "bin": "llama-server",
+   "build_flags": null,
+   "cmake_cache": null,
+   "libs_sha256": null,
+   "sha256": null,
+   "version": null,
+   "version_text": null
+  },
+  "peer_mlx": {
+   "bin": "mlx_lm.server",
+   "sha256": null,
+   "version": null
+  },
+  "peer_old": null,
+  "sampling": "sent explicitly per cell; see each record's `sent`",
+  "serve_binaries": {
+   "cpu": {
+    "mtime": "2026-08-22T18:18:03Z",
+    "path": "/home/francis/bench-v0.15.0/serve-cpu",
+    "sha256": "ff85a4454260c21bfdf2386fccd82b6c66f0e13ff5096e1df0ac10bc637c3977",
+    "version": null
+   },
+   "cuda": {
+    "mtime": "2026-12-13T19:04:19Z",
+    "path": "/home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0",
+    "sha256": "14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390",
+    "version": "serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e\nbackends: cpu cuda\ngo: go1.27.2 linux/amd64"
+   },
+   "metal": {
+    "mtime": null,
+    "path": "/nonexistent/serve-metal",
+    "sha256": null,
+    "version": null
+   },
+   "webgpu": {
+    "mtime": "2026-08-22T18:17:55Z",
+    "path": "/home/francis/bench-v0.15.0/serve-webgpu",
+    "sha256": "82c4f448846f5536d84dc9dae044c67e49936816f56a782c8eac4800f2ea4286",
+    "version": null
+   }
+  },
+  "serve_binaries_old": {
+   "cuda": {
+    "mtime": "2026-12-13T19:04:19Z",
+    "path": "/home/francis/goinfer-bench/pt17-cuda-2026-12-13/bin/serve-cuda-v0.27.0",
+    "sha256": "14b0c8ccec77704e85aeaeea1ec703dad47cb1e7bef830ff889f494635505390",
+    "version": "serve-cuda-v0.27.0 v0.26.1-0.20261212034315-3e61316ee63e\nbackends: cpu cuda\ngo: go1.27.2 linux/amd64"
+   }
+  },
+  "uname": "Linux 7.3.4-202.nobara.fc44.x86_64 x86_64",
+  "utc": "2026-12-14T22:03:46Z"
+ },
+ {
+  "backend": "cuda",
+  "block": 0,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.42181643973186,
+    265.43372616597895,
+    265.8715615843784,
+    265.17940251570144,
+    264.9496427036313,
+    264.2382284291419,
+    264.08486460182456,
+    264.4678768207365,
+    264.8325513171394,
+    265.1966488084506,
+    265.0260248825615,
+    264.6799648462994,
+    264.995234880924,
+    265.02807631718196,
+    265.2964981245454,
+    264.67126935605586,
+    264.5428261578737,
+    265.1338362147847,
+    265.1510542618459,
+    264.89678166556365,
+    264.7055764956574,
+    264.70961386871653,
+    265.2375577240602,
+    264.9465450999957
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1610,
+    "device_peak_mib_runs": [
+     1610,
+     1610,
+     1610
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1316.5,
+    "host_peak_mib_runs": [
+     1316.5,
+     1316.5,
+     1316.5
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1316.5,
+      "pid": 3026431
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.71,
+    "prefill_and_request_s": 0.32,
+    "runs_wall_s": 6.02,
+    "start_to_listening_s": 4.51,
+    "teardown_s": 3.11,
+    "warmup_s": 0.43
+   },
+   "rss_peak_kb": 1332200,
+   "swap": {
+    "swap_base_mb": 3412.42578125,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.42578125,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 58842,
+   "end": {
+    "available_mb": 58657,
+    "loadavg": [
+     0.28,
+     0.09,
+     0.37
+    ],
+    "reclaimable_mb": 58657,
+    "swap_mb": 3412.42578125,
+    "swapin_mb": 881.0078125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0,
+    0.03,
+    0.35
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58842,
+   "swap_mb": 3412.42578125,
+   "swapin_mb": 881.0078125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 264.9,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   264.9558899076406,
+   264.9657835666448,
+   264.91547393606226
+  ],
+  "secs": 14.1,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "cuda",
+  "block": 0,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.86049886064006,
+    265.59387986710743,
+    265.1676272097392,
+    265.5775670692855,
+    265.7252401017348,
+    265.86985723662235,
+    266.0829634262758,
+    265.14479390953824,
+    265.55994657287954,
+    265.5676258664402,
+    265.6081790050386,
+    265.60820140113725,
+    265.46951769017653,
+    265.5344603225575,
+    265.37687104594784,
+    265.7324346611079,
+    265.4233819765356,
+    265.52787856855457,
+    266.0078915083352,
+    265.66765395654556,
+    265.3699405241095,
+    265.6709364948164,
+    265.62458515922305,
+    265.57187989367566
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1314.9,
+    "host_peak_mib_runs": [
+     1314.9,
+     1314.9,
+     1314.9
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1314.9,
+      "pid": 3026679
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.69,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6.01,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.11,
+    "warmup_s": 0.36
+   },
+   "rss_peak_kb": 1328932,
+   "swap": {
+    "swap_base_mb": 3412.42578125,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.42578125,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer_old",
+  "error": null,
+  "machine": {
+   "available_mb": 58657,
+   "end": {
+    "available_mb": 58747,
+    "loadavg": [
+     0.36,
+     0.12,
+     0.37
+    ],
+    "reclaimable_mb": 58747,
+    "swap_mb": 3412.421875,
+    "swapin_mb": 881.01171875,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.28,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.28,
+    0.09,
+    0.37
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58657,
+   "swap_mb": 3412.42578125,
+   "swapin_mb": 881.0078125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.6,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.62780346011795,
+   265.55715457066066,
+   265.60801851022444
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "cuda",
+  "block": 1,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.50189496288203,
+    265.6474115626139,
+    265.6206777349538,
+    265.68542432471514,
+    265.6762256972672,
+    265.40889028448095,
+    265.7295765171922,
+    265.70168201943704,
+    265.88785441162815,
+    265.74822953678523,
+    265.03329423966034,
+    264.7848338476218,
+    265.0198596207472,
+    264.93277389736306,
+    265.03820128114165,
+    264.94994355388644,
+    264.8481269404461,
+    265.03628237325637,
+    265.22033960639357,
+    265.11252598065937,
+    264.9666473863475,
+    264.93856743275717,
+    264.73899141209824,
+    264.8302257075711
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1320.3,
+    "host_peak_mib_runs": [
+     1320.3,
+     1320.3,
+     1320.3
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1320.3,
+      "pid": 3026833
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.7,
+    "prefill_and_request_s": 0.32,
+    "runs_wall_s": 6.02,
+    "start_to_listening_s": 4,
+    "teardown_s": 3.11,
+    "warmup_s": 0.36
+   },
+   "rss_peak_kb": 1334840,
+   "swap": {
+    "swap_base_mb": 3412.421875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.421875,
+    "swap_void": null,
+    "swapin_mb": 0.1,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer_old",
+  "error": null,
+  "machine": {
+   "available_mb": 58747,
+   "end": {
+    "available_mb": 58727,
+    "loadavg": [
+     0.69,
+     0.2,
+     0.39
+    ],
+    "reclaimable_mb": 58727,
+    "swap_mb": 3412.09375,
+    "swapin_mb": 881.14453125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.36,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.36,
+    0.12,
+    0.37
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58747,
+   "swap_mb": 3412.421875,
+   "swapin_mb": 881.01171875,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.3,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.6214728879428,
+   265.1743737986043,
+   264.9614633549412
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.7
+ },
+ {
+  "backend": "cuda",
+  "block": 1,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.38126428999124,
+    265.54831541586117,
+    265.6878770261215,
+    265.74715227355273,
+    265.7590250710315,
+    266.1200667506851,
+    265.42672557769305,
+    265.6781292342847,
+    265.7129220466486,
+    265.6147524221125,
+    265.83332841049395,
+    265.7730392741679,
+    265.6698161654694,
+    265.7973254637749,
+    265.5918420573712,
+    265.7522640268485,
+    265.5293121790654,
+    265.4222972812137,
+    265.74559524566786,
+    265.61960150558417,
+    265.7827491808196,
+    265.79192154565004,
+    265.58163220569344,
+    265.77630199275274
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1292.8,
+    "host_peak_mib_runs": [
+     1292.8,
+     1292.8,
+     1292.8
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1292.8,
+      "pid": 3026996
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.69,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.13,
+    "warmup_s": 0.36
+   },
+   "rss_peak_kb": 1305652,
+   "swap": {
+    "swap_base_mb": 3412.09375,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.09375,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 58727,
+   "end": {
+    "available_mb": 58736,
+    "loadavg": [
+     0.75,
+     0.24,
+     0.4
+    ],
+    "reclaimable_mb": 58736,
+    "swap_mb": 3412.08984375,
+    "swapin_mb": 881.14453125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.69,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.69,
+    0.2,
+    0.39
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58727,
+   "swap_mb": 3412.09375,
+   "swapin_mb": 881.14453125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.7,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.66856945490264,
+   265.7181612333609,
+   265.65617639205584
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "cuda",
+  "block": 2,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.70150384520684,
+    265.62567150854903,
+    265.3599366189055,
+    265.6485205015574,
+    265.55053276792205,
+    265.8143281011229,
+    265.61070978808476,
+    265.7727926114151,
+    265.44705738074657,
+    265.34451308106753,
+    265.59049846366224,
+    265.2391657557982,
+    265.1379647714385,
+    264.6778075997779,
+    264.85732510060353,
+    264.7930482191419,
+    264.9057481746922,
+    264.9145481961855,
+    264.97704516475693,
+    264.7555017611599,
+    264.60578243016346,
+    265.281618144434,
+    264.99248174266995,
+    264.87061963643566
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1318.7,
+    "host_peak_mib_runs": [
+     1318.7,
+     1318.7,
+     1318.7
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1318.7,
+      "pid": 3027131
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.7,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6.01,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.11,
+    "warmup_s": 0.37
+   },
+   "rss_peak_kb": 1331544,
+   "swap": {
+    "swap_base_mb": 3412.08984375,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.08984375,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 58736,
+   "end": {
+    "available_mb": 58843,
+    "loadavg": [
+     0.73,
+     0.26,
+     0.41
+    ],
+    "reclaimable_mb": 58843,
+    "swap_mb": 3412.08984375,
+    "swapin_mb": 881.14453125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.75,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.75,
+    0.24,
+    0.4
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58736,
+   "swap_mb": 3412.08984375,
+   "swapin_mb": 881.14453125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.2,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.6354994678454,
+   265.1359225465295,
+   264.9129181563122
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.7
+ },
+ {
+  "backend": "cuda",
+  "block": 2,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.68780979752137,
+    265.7313250214628,
+    265.50136907677404,
+    265.7018837264011,
+    265.7226499764049,
+    265.9987817255797,
+    266.07143361683075,
+    265.89135561035823,
+    265.8340014346597,
+    265.6981746084139,
+    265.6638785776749,
+    265.55938575557667,
+    265.64668347642333,
+    265.4902811972762,
+    265.5460891465787,
+    265.9159002555367,
+    265.6851654995701,
+    265.9491948388126,
+    265.70793507773294,
+    265.74037053597146,
+    265.8561009544234,
+    265.6318201892166,
+    265.4773931208874,
+    265.39832442326565
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1317.2,
+    "host_peak_mib_runs": [
+     1317.2,
+     1317.2,
+     1317.2
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1317.2,
+      "pid": 3027264
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.69,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.12,
+    "warmup_s": 0.36
+   },
+   "rss_peak_kb": 1331484,
+   "swap": {
+    "swap_base_mb": 3412.08984375,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.08984375,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer_old",
+  "error": null,
+  "machine": {
+   "available_mb": 58843,
+   "end": {
+    "available_mb": 58847,
+    "loadavg": [
+     0.77,
+     0.29,
+     0.41
+    ],
+    "reclaimable_mb": 58847,
+    "swap_mb": 3412.08984375,
+    "swapin_mb": 881.14453125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.73,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.73,
+    0.26,
+    0.41
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58843,
+   "swap_mb": 3412.08984375,
+   "swapin_mb": 881.14453125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.7,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.7883260689166,
+   265.6692993065175,
+   265.68078807998506
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "cuda",
+  "block": 3,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    266.1031710970022,
+    265.6954864030335,
+    265.45072593652725,
+    265.75147931510077,
+    265.3687333089385,
+    265.26159089679146,
+    265.53976535751445,
+    265.46677706039384,
+    265.45000004655907,
+    265.739821286427,
+    265.5742532523077,
+    265.0718106462971,
+    265.1886783982518,
+    265.5918084673628,
+    265.6515348460178,
+    265.68039245093036,
+    265.7610654470793,
+    265.7440023656109,
+    265.63999647145755,
+    265.2770159660509,
+    265.8921748143978,
+    265.51309683177084,
+    265.53577984625747,
+    265.6967750315884
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1316.3,
+    "host_peak_mib_runs": [
+     1316.3,
+     1316.3,
+     1316.3
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1316.3,
+      "pid": 3027456
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.69,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6.01,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.12,
+    "warmup_s": 0.37
+   },
+   "rss_peak_kb": 1327920,
+   "swap": {
+    "swap_base_mb": 3412.08984375,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3412.08984375,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer_old",
+  "error": null,
+  "machine": {
+   "available_mb": 58846,
+   "end": {
+    "available_mb": 58816,
+    "loadavg": [
+     0.82,
+     0.32,
+     0.42
+    ],
+    "reclaimable_mb": 58816,
+    "swap_mb": 3411.7421875,
+    "swapin_mb": 881.3828125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.77,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.77,
+    0.29,
+    0.41
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58846,
+   "swap_mb": 3412.08984375,
+   "swapin_mb": 881.14453125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.6,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.57971617191276,
+   265.4935374242692,
+   265.63248834677665
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ },
+ {
+  "backend": "cuda",
+  "block": 3,
+  "checkpoint": "/home/francis/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "checkpoint_bytes": 1117320768,
+  "config": "greedy",
+  "counts": {
+   "chunks": 1536,
+   "completion_rates": [
+    265.0166834522485,
+    265.69610158154086,
+    265.79315504153504,
+    265.5872179128073,
+    265.80041047177673,
+    265.4307402468991,
+    265.3497870586912,
+    265.4269838995489,
+    265.38129782676475,
+    265.4999380057645,
+    265.4699315861232,
+    265.928943195425,
+    265.3594224720899,
+    265.52565152281994,
+    265.5953578585689,
+    265.29985081894614,
+    265.17391096326304,
+    265.86780284779866,
+    265.69201165041756,
+    265.9886068213412,
+    265.38534354172737,
+    265.0031490786909,
+    264.83792965445537,
+    265.73128130857555
+   ],
+   "completion_tokens": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+   ],
+   "decode_path": "cuda-resident (int4)",
+   "mem": {
+    "device_failed_samples": 0,
+    "device_kind": "nvidia-smi --query-compute-apps used_memory, summed over the server's process tree, sampled every 1 s",
+    "device_peak_mib": 1628,
+    "device_peak_mib_runs": [
+     1628,
+     1628,
+     1628
+    ],
+    "device_samples": 16,
+    "host_kind": "linux: VmHWM summed over the server's process tree",
+    "host_peak_mib": 1306.4,
+    "host_peak_mib_runs": [
+     1306.4,
+     1306.4,
+     1306.4
+    ],
+    "host_procs": [
+     {
+      "name": "serve-cuda-v0.2",
+      "peak_mib": 1306.4,
+      "pid": 3027685
+     }
+    ],
+    "server_swap_peak_mib": 0
+   },
+   "ngen": 64,
+   "phases": {
+    "decode_timed_s": 5.7,
+    "prefill_and_request_s": 0.31,
+    "runs_wall_s": 6.01,
+    "start_to_listening_s": 4.01,
+    "teardown_s": 3.12,
+    "warmup_s": 0.36
+   },
+   "rss_peak_kb": 1319192,
+   "swap": {
+    "swap_base_mb": 3411.7421875,
+    "swap_growth_mb": 0,
+    "swap_killed": null,
+    "swap_peak_mb": 3411.7421875,
+    "swap_void": null,
+    "swapin_mb": 0,
+    "swapout_mb": 0
+   },
+   "system_info": null,
+   "token_gate": {
+    "min": 64,
+    "rule": "void if any completion \u003c 32 of 64 tokens or unreported",
+    "threshold": 32,
+    "verdict": "ok"
+   },
+   "tokens": 1536,
+   "tokens_per_chunk": 1,
+   "warmup_tokens": 64
+  },
+  "ctx": 4096,
+  "depth": 128,
+  "engine": "goinfer",
+  "error": null,
+  "machine": {
+   "available_mb": 58815,
+   "end": {
+    "available_mb": 58769,
+    "loadavg": [
+     0.78,
+     0.34,
+     0.43
+    ],
+    "reclaimable_mb": 58769,
+    "swap_mb": 3411.7421875,
+    "swapin_mb": 881.3828125,
+    "swapout_mb": 9336.5078125
+   },
+   "fit_need_lower_bound": true,
+   "fit_need_mb": 1065,
+   "fit_need_source": "file size",
+   "gate": {
+    "kind": "load",
+    "loadavg": 0.82,
+    "wait_s": 0
+   },
+   "gpu": {
+    "driver": "620.70.06",
+    "mem_total_mib": 8192,
+    "mem_used_mib": 680,
+    "name": "NVIDIA GeForce RTX 2070 SUPER",
+    "temp_c": null
+   },
+   "loadavg": [
+    0.82,
+    0.32,
+    0.42
+   ],
+   "ncores": 32,
+   "reclaimable_mb": 58815,
+   "swap_mb": 3411.7421875,
+   "swapin_mb": 881.3828125,
+   "swapout_mb": 9336.5078125
+  },
+  "mean": 265.5,
+  "mlx_path": null,
+  "model": "1.5B",
+  "note": "temperature=0 both sides (deterministic)",
+  "phase": "A",
+  "prompt_format": "essay-v2",
+  "prompt_tokens": 129,
+  "quant": "int4",
+  "quant_class": "4-bit",
+  "quant_matched": true,
+  "runs": [
+   265.51263495813095,
+   265.5075491608128,
+   265.4600044832837
+  ],
+  "secs": 13.6,
+  "sent": {
+   "seed": 1,
+   "temperature": 0
+  },
+  "spread": 0.1
+ }
+]
