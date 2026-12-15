@@ -1,0 +1,118 @@
+
+## 1.5B, first token at 128, generations 0-2: plain 1660.9 ms to the first token (passes 1656.0, 1665.8: 0.6% apart), traced 1694.5: traced/plain 1.020 ok
+   clocks (median GHz of busy ticks, phase windows): 1.5B-128-plain1 3.21, 1.5B-128-plain2 3.2, 1.5B-128-trace1 3.2, 1.5B-128-trace2 3.21
+   Go trace, 2 traced cells: 1710.2 ms to the first token, mean running goroutines 7.39, sample scale 1.003, 1.009
+   | operation | share of wall | ms to the first token |
+   |---|---:|---:|
+   | matmul: int4 weights | 89.9% | 1537.88 |
+   | attn: K.Q product (reads K) | 3.1% | 53.13 |
+   | attn: P.V product (reads V) | 1.6% | 26.82 |
+   | activation | 1.5% | 25.76 |
+   | everything under 1% | 4.0% | 69.14 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 10.62 (82%), proj_qkv 0.86 (7%), attention 0.69 (5%), proj_o 0.58 (5%), lm_head 0.08 (1%), norm 0.05 (0%), rope 0.05 (0%), residual 0.04 (0%)
+
+## 1.5B, decode at 128, generations 0-2: plain 50.3 ms a token (passes 49.9, 50.7: 1.7% apart), traced 50.4: traced/plain 1.002 ok
+   clocks (median GHz of busy ticks, phase windows): 1.5B-128-plain1 3.6, 1.5B-128-plain2 3.44, 1.5B-128-trace1 3.6, 1.5B-128-trace2 3.61
+   Go trace, 2 traced cells: 52.2 ms a token, mean running goroutines 6.40, sample scale 0.974, 0.973
+   | operation | share of wall | ms a token |
+   |---|---:|---:|
+   | matmul: int4 weights | 70.2% | 36.65 |
+   | matmul: int8 weights (LM head table) | 18.2% | 9.52 |
+   | fan-out start and stop | 6.9% | 3.62 |
+   | attn: P.V product (reads V) | 2.1% | 1.10 |
+   | attn: rest | 1.3% | 0.67 |
+   | the trace itself | 1.0% | 0.52 |
+   | everything under 1% | 3.6% | 1.90 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 31.07 (63%), lm_head 9.45 (19%), proj_qkv 3.33 (7%), proj_o 3.04 (6%), attention 1.82 (4%), rope 0.18 (0%), norm 0.15 (0%), residual 0.08 (0%)
+   DECODE SPLIT (split cell, 49.5 ms a token): fwd 48.74, qkv 3.27, core 2.03, o 2.99, gate+up 20.42, act 0.00, down 10.13, head 9.43
+
+## 1.5B, first token at 128, generation 3, power-limited: plain 2431.8 ms to the first token (passes 2343.6, 2519.9: 7.5% apart), traced 2394.3: traced/plain 0.985 ok
+   clocks (median GHz of busy ticks, phase windows): 1.5B-128-plain1 3.21, 1.5B-128-plain2 3.2, 1.5B-128-trace1 3.2, 1.5B-128-trace2 3.21
+   Go trace, 2 traced cells: 2394.3 ms to the first token, mean running goroutines 7.50, sample scale 1.012, 1.002
+   | operation | share of wall | ms to the first token |
+   |---|---:|---:|
+   | matmul: int4 weights | 89.7% | 2146.73 |
+   | attn: K.Q product (reads K) | 3.8% | 91.05 |
+   | fan-out start and stop | 1.2% | 28.13 |
+   | activation | 1.2% | 28.10 |
+   | attn: P.V product (reads V) | 1.1% | 25.71 |
+   | everything under 1% | 3.5% | 84.26 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 15.78 (83%), proj_qkv 1.16 (6%), attention 0.96 (5%), proj_o 0.78 (4%), lm_head 0.13 (1%), norm 0.07 (0%), rope 0.06 (0%), residual 0.05 (0%)
+
+## 1.5B, decode at 128, generation 3, power-limited: plain 72.7 ms a token (passes 74.1, 71.3: 3.9% apart), traced 78.7: traced/plain 1.083 OUTSIDE 5%
+   clocks (median GHz of busy ticks, phase windows): 1.5B-128-plain1 3.6, 1.5B-128-plain2 3.44, 1.5B-128-trace1 3.6, 1.5B-128-trace2 3.61
+   Go trace, 2 traced cells: 78.7 ms a token, mean running goroutines 5.98, sample scale 0.977, 0.964
+   | operation | share of wall | ms a token |
+   |---|---:|---:|
+   | matmul: int4 weights | 72.1% | 56.79 |
+   | matmul: int8 weights (LM head table) | 14.4% | 11.36 |
+   | fan-out start and stop | 9.6% | 7.52 |
+   | attn: P.V product (reads V) | 1.6% | 1.29 |
+   | the trace itself | 1.1% | 0.90 |
+   | attn: rest | 1.1% | 0.83 |
+   | everything under 1% | 4.2% | 3.31 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 46.34 (65%), lm_head 11.22 (16%), proj_qkv 5.42 (8%), proj_o 4.48 (6%), attention 2.95 (4%), rope 0.30 (0%), norm 0.23 (0%), residual 0.12 (0%)
+   DECODE SPLIT (split cell, 79.0 ms a token): fwd 77.74, qkv 5.94, core 3.71, o 4.87, gate+up 33.66, act 0.00, down 16.71, head 11.96
+
+## 1.5B, decode at 3,900: plain 107.0 ms a token (passes 107.5, 106.4: 1.0% apart), traced 107.8: traced/plain 1.008 ok
+   clocks (median GHz of busy ticks, phase windows): 1.5B-3900-plain1 3.6, 1.5B-3900-plain2 3.5, 1.5B-3900-trace1 3.56, 1.5B-3900-trace2 3.53
+   Go trace, 2 traced cells: 107.8 ms a token, mean running goroutines 6.54, sample scale 0.981, 0.978
+   | operation | share of wall | ms a token |
+   |---|---:|---:|
+   | matmul: int4 weights | 52.6% | 56.72 |
+   | attn: P.V product (reads V) | 13.1% | 14.17 |
+   | matmul: int8 weights (LM head table) | 11.4% | 12.25 |
+   | attn: K.Q product (reads K) | 9.8% | 10.60 |
+   | fan-out start and stop | 7.8% | 8.38 |
+   | attn: rest | 4.4% | 4.76 |
+   | attn: softmax exp | 1.1% | 1.23 |
+   | everything under 1% | 4.2% | 4.56 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 49.98 (48%), attention 31.54 (30%), lm_head 11.91 (11%), proj_qkv 5.83 (6%), proj_o 4.67 (4%), rope 0.34 (0%), norm 0.25 (0%), residual 0.14 (0%), final_norm 0.01 (0%)
+   DECODE SPLIT (split cell, 113.2 ms a token): fwd 111.40, qkv 6.14, core 33.95, o 5.04, gate+up 35.44, act 0.00, down 17.50, head 12.34
+
+## 0.5B, first token at 128, all generations: plain 510.8 ms to the first token (passes 510.3, 510.8: 0.1% apart), traced 516.7: traced/plain 1.012 ok
+   clocks (median GHz of busy ticks, phase windows): 0.5B-128-plain1 3.3, 0.5B-128-plain2 3.58, 0.5B-128-trace1 3.35, 0.5B-128-trace2 3.3
+   Go trace, 2 traced cells: 529.5 ms to the first token, mean running goroutines 6.82, sample scale 0.997, 0.997
+   | operation | share of wall | ms to the first token |
+   |---|---:|---:|
+   | matmul: int4 weights | 81.0% | 429.18 |
+   | attn: K.Q product (reads K) | 4.5% | 23.97 |
+   | fan-out start and stop | 2.6% | 13.88 |
+   | attn: P.V product (reads V) | 2.4% | 12.52 |
+   | activation | 2.2% | 11.68 |
+   | matmul: quantize the activations | 1.6% | 8.39 |
+   | norm | 1.2% | 6.18 |
+   | everything under 1% | 4.1% | 21.68 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 3.05 (77%), attention 0.32 (8%), proj_qkv 0.28 (7%), proj_o 0.20 (5%), lm_head 0.04 (1%), norm 0.03 (1%), rope 0.03 (1%), residual 0.02 (1%)
+
+## 0.5B, decode at 128, all generations: plain 20.6 ms a token (passes 20.6, 20.6: 0.2% apart), traced 21.0: traced/plain 1.019 ok
+   clocks (median GHz of busy ticks, phase windows): 0.5B-128-plain1 3.7, 0.5B-128-plain2 3.7, 0.5B-128-trace1 3.7, 0.5B-128-trace2 3.7
+   Go trace, 2 traced cells: 20.9 ms a token, mean running goroutines 5.38, sample scale 0.942, 0.943
+   | operation | share of wall | ms a token |
+   |---|---:|---:|
+   | matmul: int4 weights | 54.2% | 11.31 |
+   | matmul: int8 weights (LM head table) | 25.6% | 5.36 |
+   | fan-out start and stop | 17.4% | 3.64 |
+   | attn: P.V product (reads V) | 3.7% | 0.77 |
+   | attn: rest | 2.1% | 0.45 |
+   | the trace itself | 1.9% | 0.39 |
+   | everything under 1% | 5.2% | 1.09 |
+   cost counter (plain cells, ms/token of the phase, median): ffn 9.93 (50%), lm_head 5.53 (28%), proj_qkv 1.59 (8%), proj_o 1.49 (7%), attention 1.24 (6%), rope 0.09 (0%), norm 0.08 (0%), residual 0.04 (0%)
+   DECODE SPLIT (split cell, 20.7 ms a token): fwd 20.37, qkv 1.54, core 1.40, o 1.50, gate+up 6.83, act 0.00, down 3.23, head 5.53
+
+## 0.5B, decode at 3,900: plain 37.8 ms a token (passes 42.5, 33.0: 29.0% apart), traced 43.2: traced/plain 1.143 OUTSIDE 5%
+   clocks (median GHz of busy ticks, phase windows): 0.5B-3900-plain1 3.33, 0.5B-3900-plain2 3.31, 0.5B-3900-trace1 3.35, 0.5B-3900-trace2 3.31
+   Go trace, 2 traced cells: 43.2 ms a token, mean running goroutines 6.02, sample scale 0.952, 0.955
+   | operation | share of wall | ms a token |
+   |---|---:|---:|
+   | matmul: int4 weights | 43.2% | 18.65 |
+   | attn: P.V product (reads V) | 16.7% | 7.22 |
+   | fan-out start and stop | 15.1% | 6.52 |
+   | matmul: int8 weights (LM head table) | 14.0% | 6.06 |
+   | attn: K.Q product (reads K) | 10.2% | 4.40 |
+   | attn: rest | 7.4% | 3.20 |
+   | attn: softmax exp | 2.5% | 1.09 |
+   | the trace itself | 1.4% | 0.59 |
+   | everything under 1% | 4.3% | 1.85 |
+   cost counter (plain cells, ms/token of the phase, median): attention 14.34 (39%), ffn 12.47 (34%), lm_head 6.00 (16%), proj_qkv 2.06 (6%), proj_o 1.59 (4%), rope 0.13 (0%), norm 0.11 (0%), residual 0.06 (0%)
+   DECODE SPLIT (split cell, 42.3 ms a token): fwd 41.64, qkv 2.31, core 16.42, o 1.82, gate+up 9.59, act 0.00, down 4.65, head 6.26

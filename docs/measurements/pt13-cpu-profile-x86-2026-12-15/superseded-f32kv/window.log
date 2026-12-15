@@ -1,0 +1,251 @@
+CELL 1.5B-128-plain1 start 2026-12-15T09:13:34-0800 idle 99.1 load1 0.7 MemAvailable 10536 MiB ac 1
+  1.5B-128-plain1 128 rep=0: ttft 1644.1 ms, decode wall 49.34 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=1: ttft 1649.2 ms, decode wall 49.45 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=2: ttft 1662.3 ms, decode wall 51.98 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=3: ttft 1676.2 ms, decode wall 76.44 ms/tok over 64 tokens
+DONE 1.5B-128-plain1 rc 0 ok clock {'prefill': {'ticks': 25, 'ghz': 3.24, 'min': 3.2, 'busy': 7.5}, 'decode': {'ticks': 58, 'ghz': 3.7, 'min': 0.4, 'busy': 6.6}} VmHWM 1247 MiB
+CELL 1.5B-128-trace1 start 2026-12-15T09:13:58-0800 idle 99.6 load1 3.27 MemAvailable 10591 MiB ac 1
+  1.5B-128-trace1 128 rep=0: ttft 1706.1 ms, decode wall 76.46 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=1: ttft 2238.6 ms, decode wall 75.39 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=2: ttft 2275.7 ms, decode wall 76.92 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=3: ttft 2821.7 ms, decode wall 78.05 ms/tok over 64 tokens
+DONE 1.5B-128-trace1 rc 0 ok clock {'prefill': {'ticks': 36, 'ghz': 3.2, 'min': 0.4, 'busy': 7.4}, 'decode': {'ticks': 76, 'ghz': 3.54, 'min': 0.4, 'busy': 6.4}} VmHWM 1247 MiB
+CELL 1.5B-128-trace2 start 2026-12-15T09:14:38-0800 idle 99.0 load1 3.98 MemAvailable 10519 MiB ac 1
+  1.5B-128-trace2 128 rep=0: ttft 1702.9 ms, decode wall 51.39 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=1: ttft 1706.3 ms, decode wall 52.13 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=2: ttft 1752.2 ms, decode wall 54.28 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=3: ttft 3078.9 ms, decode wall 74.39 ms/tok over 64 tokens
+DONE 1.5B-128-trace2 rc 0 ok clock {'prefill': {'ticks': 33, 'ghz': 3.18, 'min': 0.4, 'busy': 7.4}, 'decode': {'ticks': 58, 'ghz': 3.58, 'min': 0.4, 'busy': 6.5}} VmHWM 1248 MiB
+CELL 1.5B-128-plain2 start 2026-12-15T09:15:25-0800 idle 98.9 load1 3.79 MemAvailable 10564 MiB ac 1
+  1.5B-128-plain2 128 rep=0: ttft 1664.7 ms, decode wall 49.53 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=1: ttft 1666.8 ms, decode wall 49.90 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=2: ttft 1675.0 ms, decode wall 51.03 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=3: ttft 3048.6 ms, decode wall 81.09 ms/tok over 64 tokens
+DONE 1.5B-128-plain2 rc 0 ok clock {'prefill': {'ticks': 33, 'ghz': 3.2, 'min': 0.4, 'busy': 7.6}, 'decode': {'ticks': 57, 'ghz': 3.7, 'min': 0.4, 'busy': 6.6}} VmHWM 1248 MiB
+CELL 1.5B-128-split1 start 2026-12-15T09:16:03-0800 idle 99.1 load1 3.9 MemAvailable 10321 MiB ac 1
+Traceback (most recent call last):
+  File "/home/francist/goinfer-work/pt13/scripts/run.py", line 77, in <module>
+    elif " SPLIT " in line: print(f"  {tag} {line.split('rep=')[1].strip()}", flush=True)
+                                             ~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+CELL 1.5B-3900-plain1 start 2026-12-15T09:16:12-0800 idle 99.6 load1 3.89 MemAvailable 10253 MiB ac 1
+  1.5B-3900-plain1 3900 rep=0: ttft 72772.6 ms, decode wall 107.50 ms/tok over 64 tokens
+DONE 1.5B-3900-plain1 rc 0 ok clock {'prefill': {'ticks': 288, 'ghz': 3.17, 'min': 0.4, 'busy': 7.9}, 'decode': {'ticks': 27, 'ghz': 3.6, 'min': 0.4, 'busy': 6.8}} VmHWM 1641 MiB
+CELL 1.5B-3900-trace1 start 2026-12-15T09:18:07-0800 idle 99.3 load1 3.83 MemAvailable 10422 MiB ac 1
+  1.5B-3900-trace1 3900 rep=0: ttft 71295.7 ms, decode wall 109.08 ms/tok over 64 tokens
+DONE 1.5B-3900-trace1 rc 0 ok clock {'prefill': {'ticks': 282, 'ghz': 3.2, 'min': 0.4, 'busy': 7.8}, 'decode': {'ticks': 28, 'ghz': 3.56, 'min': 0.4, 'busy': 6.8}} VmHWM 1650 MiB
+CELL 1.5B-3900-trace2 start 2026-12-15T09:20:10-0800 idle 97.4 load1 3.79 package 57 C MemAvailable 10258 MiB ac 1
+  1.5B-3900-trace2 3900 rep=0: ttft 70886.2 ms, decode wall 106.47 ms/tok over 64 tokens
+DONE 1.5B-3900-trace2 rc 0 ok clock {'prefill': {'ticks': 281, 'ghz': 3.2, 'min': 0.4, 'busy': 7.8}, 'decode': {'ticks': 26, 'ghz': 3.53, 'min': 0.4, 'busy': 6.8}} VmHWM 1651 MiB
+CELL 1.5B-3900-plain2 start 2026-12-15T09:22:04-0800 idle 99.4 load1 3.74 package 58 C MemAvailable 10584 MiB ac 1
+  1.5B-3900-plain2 3900 rep=0: ttft 69544.0 ms, decode wall 106.42 ms/tok over 64 tokens
+DONE 1.5B-3900-plain2 rc 0 ok clock {'prefill': {'ticks': 275, 'ghz': 3.2, 'min': 0.4, 'busy': 7.9}, 'decode': {'ticks': 27, 'ghz': 3.5, 'min': 0.4, 'busy': 6.9}} VmHWM 1641 MiB
+CELL 1.5B-3900-split1 start 2026-12-15T09:23:53-0800 idle 99.8 load1 3.89 package 59 C MemAvailable 10595 MiB ac 1
+  1.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 19.78 ms | activation 0.00 ms | down cpuengine.Matmul 9.85 ms /token
+  1.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 3.13 ms | rope+KV+scores/softmax/AV core 1.22 ms | o cpuengine.Matmul 2.44 ms /token
+  1.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 35.44 ms | activation 0.00 ms | down cpuengine.Matmul 17.50 ms /token
+  1.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 6.14 ms | rope+KV+scores/softmax/AV core 33.95 ms | o cpuengine.Matmul 5.04 ms /token
+  1.5B-3900-split1 3900 rep=0: ttft 70651.7 ms, decode wall 113.17 ms/tok over 64 tokens
+  1.5B-3900-split1 KS0    79.5s 1.5B depth=3900 rep=0 SPLIT fwd 111.40 | qkv 6.14 core 33.95 o 5.04 | gate+up 35.44 act 0.00 down 17.50 | head 12.34 ms/tok
+DONE 1.5B-3900-split1 rc 0 ok clock {'prefill': {'ticks': 280, 'ghz': 3.2, 'min': 0.4, 'busy': 7.9}, 'decode': {'ticks': 28, 'ghz': 3.5, 'min': 0.4, 'busy': 6.8}} VmHWM 1644 MiB
+CELL 0.5B-128-plain1 start 2026-12-15T09:25:53-0800 idle 99.9 load1 3.7 package 57 C MemAvailable 10582 MiB ac 1
+  0.5B-128-plain1 128 rep=0: ttft 503.4 ms, decode wall 20.35 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=1: ttft 513.0 ms, decode wall 20.62 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=2: ttft 507.6 ms, decode wall 20.54 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=3: ttft 513.2 ms, decode wall 20.94 ms/tok over 64 tokens
+DONE 0.5B-128-plain1 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.3, 'min': 3.2, 'busy': 6.9}, 'decode': {'ticks': 20, 'ghz': 3.7, 'min': 3.61, 'busy': 5.7}} VmHWM 544 MiB
+CELL 0.5B-128-trace1 start 2026-12-15T09:26:18-0800 idle 99.4 load1 3.28 package 59 C MemAvailable 10581 MiB ac 1
+  0.5B-128-trace1 128 rep=0: ttft 512.4 ms, decode wall 20.46 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=1: ttft 522.2 ms, decode wall 21.10 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=2: ttft 516.7 ms, decode wall 20.96 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=3: ttft 516.7 ms, decode wall 20.98 ms/tok over 64 tokens
+DONE 0.5B-128-trace1 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.35, 'min': 3.2, 'busy': 6.8}, 'decode': {'ticks': 20, 'ghz': 3.7, 'min': 3.33, 'busy': 5.7}} VmHWM 559 MiB
+CELL 0.5B-128-trace2 start 2026-12-15T09:26:45-0800 idle 99.6 load1 3.12 package 60 C MemAvailable 10583 MiB ac 1
+  0.5B-128-trace2 128 rep=0: ttft 514.5 ms, decode wall 20.50 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=1: ttft 516.8 ms, decode wall 20.99 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=2: ttft 512.9 ms, decode wall 21.07 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=3: ttft 624.2 ms, decode wall 20.99 ms/tok over 64 tokens
+DONE 0.5B-128-trace2 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.3, 'min': 3.23, 'busy': 6.9}, 'decode': {'ticks': 21, 'ghz': 3.7, 'min': 3.24, 'busy': 5.7}} VmHWM 559 MiB
+CELL 0.5B-128-plain2 start 2026-12-15T09:27:22-0800 idle 99.8 load1 2.05 package 60 C MemAvailable 10584 MiB ac 1
+  0.5B-128-plain2 128 rep=0: ttft 506.5 ms, decode wall 20.15 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=1: ttft 511.2 ms, decode wall 20.68 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=2: ttft 510.4 ms, decode wall 20.78 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=3: ttft 511.9 ms, decode wall 20.55 ms/tok over 64 tokens
+DONE 0.5B-128-plain2 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.58, 'min': 3.2, 'busy': 7.0}, 'decode': {'ticks': 20, 'ghz': 3.7, 'min': 3.3, 'busy': 5.7}} VmHWM 556 MiB
+CELL 0.5B-128-split1 start 2026-12-15T09:27:58-0800 idle 98.4 load1 1.53 package 60 C MemAvailable 10582 MiB ac 1
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 7.07 ms | activation 0.00 ms | down cpuengine.Matmul 3.39 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.56 ms | rope+KV+scores/softmax/AV core 0.89 ms | o cpuengine.Matmul 1.32 ms /token
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 7.25 ms | activation 0.00 ms | down cpuengine.Matmul 3.40 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.59 ms | rope+KV+scores/softmax/AV core 1.64 ms | o cpuengine.Matmul 1.56 ms /token
+  0.5B-128-split1 128 rep=0: ttft 508.2 ms, decode wall 21.76 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     2.8s 0.5B depth=128 rep=0 SPLIT fwd 21.42 | qkv 1.59 core 1.64 o 1.56 | gate+up 7.25 act 0.00 down 3.40 | head 5.55 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.93 ms | activation 0.00 ms | down cpuengine.Matmul 3.24 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.56 ms | rope+KV+scores/softmax/AV core 1.41 ms | o cpuengine.Matmul 1.50 ms /token
+  0.5B-128-split1 128 rep=1: ttft 556.6 ms, decode wall 20.78 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     4.6s 0.5B depth=128 rep=1 SPLIT fwd 20.46 | qkv 1.56 core 1.41 o 1.50 | gate+up 6.93 act 0.00 down 3.24 | head 5.45 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.68 ms | activation 0.00 ms | down cpuengine.Matmul 3.22 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.52 ms | rope+KV+scores/softmax/AV core 1.38 ms | o cpuengine.Matmul 1.49 ms /token
+  0.5B-128-split1 128 rep=2: ttft 511.9 ms, decode wall 20.52 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     6.4s 0.5B depth=128 rep=2 SPLIT fwd 20.20 | qkv 1.52 core 1.38 o 1.49 | gate+up 6.68 act 0.00 down 3.22 | head 5.53 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.74 ms | activation 0.00 ms | down cpuengine.Matmul 3.21 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.52 ms | rope+KV+scores/softmax/AV core 1.40 ms | o cpuengine.Matmul 1.49 ms /token
+  0.5B-128-split1 128 rep=3: ttft 515.1 ms, decode wall 20.60 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     8.3s 0.5B depth=128 rep=3 SPLIT fwd 20.28 | qkv 1.52 core 1.40 o 1.49 | gate+up 6.74 act 0.00 down 3.21 | head 5.53 ms/tok
+DONE 0.5B-128-split1 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.7, 'min': 3.17, 'busy': 6.8}, 'decode': {'ticks': 21, 'ghz': 3.7, 'min': 3.23, 'busy': 5.7}} VmHWM 555 MiB
+CELL 0.5B-3900-plain1 start 2026-12-15T09:28:37-0800 idle 99.5 load1 1.49 package 60 C MemAvailable 10597 MiB ac 1
+  0.5B-3900-plain1 3900 rep=0: ttft 19195.8 ms, decode wall 42.53 ms/tok over 64 tokens
+DONE 0.5B-3900-plain1 rc 0 ok clock {'prefill': {'ticks': 76, 'ghz': 3.26, 'min': 3.0, 'busy': 7.6}, 'decode': {'ticks': 10, 'ghz': 3.33, 'min': 0.4, 'busy': 6.3}} VmHWM 716 MiB
+CELL 0.5B-3900-trace1 start 2026-12-15T09:29:43-0800 idle 99.6 load1 1.57 package 60 C MemAvailable 10596 MiB ac 1
+  0.5B-3900-trace1 3900 rep=0: ttft 19472.5 ms, decode wall 42.10 ms/tok over 64 tokens
+DONE 0.5B-3900-trace1 rc 0 ok clock {'prefill': {'ticks': 77, 'ghz': 3.22, 'min': 3.0, 'busy': 7.5}, 'decode': {'ticks': 10, 'ghz': 3.35, 'min': 0.4, 'busy': 6.2}} VmHWM 720 MiB
+CELL 0.5B-3900-trace2 start 2026-12-15T09:31:01-0800 idle 98.3 load1 1.69 package 59 C MemAvailable 10565 MiB ac 1
+  0.5B-3900-trace2 3900 rep=0: ttft 19414.4 ms, decode wall 44.23 ms/tok over 64 tokens
+DONE 0.5B-3900-trace2 rc 0 ok clock {'prefill': {'ticks': 77, 'ghz': 3.27, 'min': 3.0, 'busy': 7.5}, 'decode': {'ticks': 11, 'ghz': 3.31, 'min': 0.4, 'busy': 6.4}} VmHWM 720 MiB
+CELL 0.5B-3900-plain2 start 2026-12-15T09:32:08-0800 idle 99.5 load1 1.65 package 60 C MemAvailable 10583 MiB ac 1
+  0.5B-3900-plain2 3900 rep=0: ttft 19256.0 ms, decode wall 32.97 ms/tok over 64 tokens
+DONE 0.5B-3900-plain2 rc 0 ok clock {'prefill': {'ticks': 76, 'ghz': 3.23, 'min': 2.92, 'busy': 7.6}, 'decode': {'ticks': 8, 'ghz': 3.31, 'min': 3.2, 'busy': 6.5}} VmHWM 716 MiB
+CELL 0.5B-3900-split1 start 2026-12-15T09:33:16-0800 idle 99.5 load1 1.51 package 60 C MemAvailable 10576 MiB ac 1
+  0.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 7.07 ms | activation 0.00 ms | down cpuengine.Matmul 3.33 ms /token
+  0.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.59 ms | rope+KV+scores/softmax/AV core 0.85 ms | o cpuengine.Matmul 1.25 ms /token
+  0.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 9.59 ms | activation 0.00 ms | down cpuengine.Matmul 4.65 ms /token
+  0.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 2.31 ms | rope+KV+scores/softmax/AV core 16.42 ms | o cpuengine.Matmul 1.82 ms /token
+  0.5B-3900-split1 3900 rep=0: ttft 19166.9 ms, decode wall 42.30 ms/tok over 64 tokens
+  0.5B-3900-split1 KS0    22.8s 0.5B depth=3900 rep=0 SPLIT fwd 41.64 | qkv 2.31 core 16.42 o 1.82 | gate+up 9.59 act 0.00 down 4.65 | head 6.26 ms/tok
+DONE 0.5B-3900-split1 rc 0 ok clock {'prefill': {'ticks': 76, 'ghz': 3.25, 'min': 3.0, 'busy': 7.5}, 'decode': {'ticks': 10, 'ghz': 3.39, 'min': 0.4, 'busy': 6.4}} VmHWM 716 MiB
+WINDOW DONE 2026-12-15T09:33:39-08:00
+CELL 1.5B-128-plain1 start 2026-12-15T09:34:25-0800 idle 98.0 load1 1.65 package 60 C MemAvailable 10575 MiB ac 1
+  1.5B-128-plain1 128 rep=0: ttft 1655.6 ms, decode wall 49.62 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=1: ttft 1656.0 ms, decode wall 49.87 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=2: ttft 1673.9 ms, decode wall 50.74 ms/tok over 64 tokens
+  1.5B-128-plain1 128 rep=3: ttft 2343.6 ms, decode wall 74.10 ms/tok over 64 tokens
+DONE 1.5B-128-plain1 rc 0 ok clock {'prefill': {'ticks': 29, 'ghz': 3.21, 'min': 0.4, 'busy': 7.6}, 'decode': {'ticks': 57, 'ghz': 3.6, 'min': 0.4, 'busy': 6.6}} VmHWM 1247 MiB
+CELL 1.5B-128-trace1 start 2026-12-15T09:35:38-0800 idle 99.4 load1 1.49 package 60 C MemAvailable 10575 MiB ac 1
+  1.5B-128-trace1 128 rep=0: ttft 1673.7 ms, decode wall 50.23 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=1: ttft 1686.4 ms, decode wall 50.41 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=2: ttft 1705.1 ms, decode wall 51.11 ms/tok over 64 tokens
+  1.5B-128-trace1 128 rep=3: ttft 2389.2 ms, decode wall 74.14 ms/tok over 64 tokens
+DONE 1.5B-128-trace1 rc 0 ok clock {'prefill': {'ticks': 30, 'ghz': 3.2, 'min': 0.4, 'busy': 7.4}, 'decode': {'ticks': 56, 'ghz': 3.6, 'min': 0.4, 'busy': 6.6}} VmHWM 1249 MiB
+CELL 1.5B-128-trace2 start 2026-12-15T09:36:54-0800 idle 99.4 load1 1.4 package 60 C MemAvailable 10544 MiB ac 1
+  1.5B-128-trace2 128 rep=0: ttft 1682.3 ms, decode wall 50.32 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=1: ttft 1702.6 ms, decode wall 50.37 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=2: ttft 1811.3 ms, decode wall 60.72 ms/tok over 64 tokens
+  1.5B-128-trace2 128 rep=3: ttft 2399.4 ms, decode wall 83.33 ms/tok over 64 tokens
+DONE 1.5B-128-trace2 rc 0 ok clock {'prefill': {'ticks': 30, 'ghz': 3.21, 'min': 0.4, 'busy': 7.4}, 'decode': {'ticks': 62, 'ghz': 3.61, 'min': 0.4, 'busy': 6.6}} VmHWM 1250 MiB
+CELL 1.5B-128-plain2 start 2026-12-15T09:38:11-0800 idle 99.4 load1 1.95 package 60 C MemAvailable 10575 MiB ac 1
+  1.5B-128-plain2 128 rep=0: ttft 1647.2 ms, decode wall 52.16 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=1: ttft 1665.8 ms, decode wall 49.76 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=2: ttft 1678.9 ms, decode wall 50.71 ms/tok over 64 tokens
+  1.5B-128-plain2 128 rep=3: ttft 2519.9 ms, decode wall 71.33 ms/tok over 64 tokens
+DONE 1.5B-128-plain2 rc 0 ok clock {'prefill': {'ticks': 29, 'ghz': 3.2, 'min': 0.4, 'busy': 7.6}, 'decode': {'ticks': 57, 'ghz': 3.44, 'min': 0.4, 'busy': 6.6}} VmHWM 1248 MiB
+CELL 1.5B-128-split1 start 2026-12-15T09:39:29-0800 idle 99.5 load1 1.63 package 60 C MemAvailable 10571 MiB ac 1
+  1.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 20.40 ms | activation 0.00 ms | down cpuengine.Matmul 10.03 ms /token
+  1.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 3.22 ms | rope+KV+scores/softmax/AV core 1.24 ms | o cpuengine.Matmul 2.48 ms /token
+  1.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 20.42 ms | activation 0.00 ms | down cpuengine.Matmul 10.12 ms /token
+  1.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 3.27 ms | rope+KV+scores/softmax/AV core 2.02 ms | o cpuengine.Matmul 2.98 ms /token
+  1.5B-128-split1 128 rep=0: ttft 1651.1 ms, decode wall 49.51 ms/tok over 64 tokens
+  1.5B-128-split1 KS0     6.5s 1.5B depth=128 rep=0 SPLIT fwd 48.74 | qkv 3.27 core 2.02 o 2.98 | gate+up 20.42 act 0.00 down 10.12 | head 9.42 ms/tok
+  1.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 20.34 ms | activation 0.00 ms | down cpuengine.Matmul 10.13 ms /token
+  1.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 3.27 ms | rope+KV+scores/softmax/AV core 2.03 ms | o cpuengine.Matmul 2.99 ms /token
+  1.5B-128-split1 128 rep=1: ttft 1668.1 ms, decode wall 49.50 ms/tok over 64 tokens
+  1.5B-128-split1 KS0    11.3s 1.5B depth=128 rep=1 SPLIT fwd 48.73 | qkv 3.27 core 2.03 o 2.99 | gate+up 20.34 act 0.00 down 10.13 | head 9.43 ms/tok
+  1.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 21.48 ms | activation 0.00 ms | down cpuengine.Matmul 10.53 ms /token
+  1.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 3.43 ms | rope+KV+scores/softmax/AV core 2.18 ms | o cpuengine.Matmul 3.13 ms /token
+  1.5B-128-split1 128 rep=2: ttft 1673.6 ms, decode wall 51.71 ms/tok over 64 tokens
+  1.5B-128-split1 KS0    16.2s 1.5B depth=128 rep=2 SPLIT fwd 50.91 | qkv 3.43 core 2.18 o 3.13 | gate+up 21.48 act 0.00 down 10.53 | head 9.61 ms/tok
+  1.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 33.66 ms | activation 0.00 ms | down cpuengine.Matmul 16.71 ms /token
+  1.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 5.94 ms | rope+KV+scores/softmax/AV core 3.71 ms | o cpuengine.Matmul 4.87 ms /token
+  1.5B-128-split1 128 rep=3: ttft 2562.1 ms, decode wall 78.97 ms/tok over 64 tokens
+  1.5B-128-split1 KS0    23.8s 1.5B depth=128 rep=3 SPLIT fwd 77.74 | qkv 5.94 core 3.71 o 4.87 | gate+up 33.66 act 0.00 down 16.71 | head 11.96 ms/tok
+DONE 1.5B-128-split1 rc 0 ok clock {'prefill': {'ticks': 31, 'ghz': 3.2, 'min': 0.4, 'busy': 7.5}, 'decode': {'ticks': 56, 'ghz': 3.64, 'min': 0.4, 'busy': 6.6}} VmHWM 1247 MiB
+WINDOW DONE 2026-12-15T09:39:53-08:00
+CELL 0.5B-3900-plain3 start 2026-12-15T09:43:58-0800 idle 98.8 load1 1.31 package 59 C MemAvailable 10389 MiB ac 1
+  0.5B-3900-plain3 3900 rep=0: ttft 19001.2 ms, decode wall 31.55 ms/tok over 64 tokens
+DONE 0.5B-3900-plain3 rc 0 ok clock {'prefill': {'ticks': 76, 'ghz': 3.3, 'min': 3.13, 'busy': 7.6}, 'decode': {'ticks': 7, 'ghz': 3.5, 'min': 3.4, 'busy': 6.7}} VmHWM 717 MiB
+CELL 0.5B-3900-plain4 start 2026-12-15T09:44:51-0800 idle 99.3 load1 2.0 package 60 C MemAvailable 10409 MiB ac 1
+  0.5B-3900-plain4 3900 rep=0: ttft 19185.4 ms, decode wall 42.01 ms/tok over 64 tokens
+DONE 0.5B-3900-plain4 rc 0 ok clock {'prefill': {'ticks': 76, 'ghz': 3.29, 'min': 3.1, 'busy': 7.5}, 'decode': {'ticks': 10, 'ghz': 3.4, 'min': 0.4, 'busy': 6.4}} VmHWM 717 MiB
+CELL 0.5B-128-plain1 start 2026-12-15T09:48:42-0800 idle 99.7 load1 1.09 package 60 C MemAvailable 10692 MiB ac 1
+  0.5B-128-plain1 128 rep=0: ttft 503.7 ms, decode wall 17.70 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=1: ttft 509.8 ms, decode wall 18.34 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=2: ttft 510.5 ms, decode wall 18.01 ms/tok over 64 tokens
+  0.5B-128-plain1 128 rep=3: ttft 514.9 ms, decode wall 18.11 ms/tok over 64 tokens
+DONE 0.5B-128-plain1 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.32, 'min': 3.2, 'busy': 7.0}, 'decode': {'ticks': 18, 'ghz': 3.6, 'min': 3.3, 'busy': 5.4}} VmHWM 439 MiB
+CELL 0.5B-128-trace1 start 2026-12-15T09:49:21-0800 idle 99.4 load1 0.85 package 60 C MemAvailable 10681 MiB ac 1
+  0.5B-128-trace1 128 rep=0: ttft 515.5 ms, decode wall 17.99 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=1: ttft 514.8 ms, decode wall 18.38 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=2: ttft 511.6 ms, decode wall 18.35 ms/tok over 64 tokens
+  0.5B-128-trace1 128 rep=3: ttft 517.6 ms, decode wall 18.26 ms/tok over 64 tokens
+DONE 0.5B-128-trace1 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.3, 'min': 3.2, 'busy': 6.9}, 'decode': {'ticks': 18, 'ghz': 3.6, 'min': 3.1, 'busy': 5.4}} VmHWM 443 MiB
+CELL 0.5B-128-trace2 start 2026-12-15T09:50:06-0800 idle 99.2 load1 0.77 package 60 C MemAvailable 10685 MiB ac 1
+  0.5B-128-trace2 128 rep=0: ttft 516.9 ms, decode wall 18.18 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=1: ttft 514.0 ms, decode wall 18.48 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=2: ttft 514.7 ms, decode wall 18.39 ms/tok over 64 tokens
+  0.5B-128-trace2 128 rep=3: ttft 515.9 ms, decode wall 18.66 ms/tok over 64 tokens
+DONE 0.5B-128-trace2 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.56, 'min': 3.25, 'busy': 6.9}, 'decode': {'ticks': 18, 'ghz': 3.5, 'min': 3.5, 'busy': 5.4}} VmHWM 443 MiB
+CELL 0.5B-128-plain2 start 2026-12-15T09:50:48-0800 idle 99.9 load1 0.74 package 60 C MemAvailable 10693 MiB ac 1
+  0.5B-128-plain2 128 rep=0: ttft 504.5 ms, decode wall 17.64 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=1: ttft 513.0 ms, decode wall 18.15 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=2: ttft 510.1 ms, decode wall 17.99 ms/tok over 64 tokens
+  0.5B-128-plain2 128 rep=3: ttft 511.0 ms, decode wall 18.00 ms/tok over 64 tokens
+DONE 0.5B-128-plain2 rc 0 ok clock {'prefill': {'ticks': 8, 'ghz': 3.27, 'min': 3.2, 'busy': 6.9}, 'decode': {'ticks': 18, 'ghz': 3.6, 'min': 3.2, 'busy': 5.5}} VmHWM 440 MiB
+CELL 0.5B-128-split1 start 2026-12-15T09:51:29-0800 idle 98.7 load1 0.73 package 60 C MemAvailable 10683 MiB ac 1
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 11.16 ms | activation 0.00 ms | down cpuengine.Matmul 4.94 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 2.85 ms | rope+KV+scores/softmax/AV core 2.72 ms | o cpuengine.Matmul 1.95 ms /token
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.51 ms | activation 0.00 ms | down cpuengine.Matmul 3.07 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.41 ms | rope+KV+scores/softmax/AV core 1.41 ms | o cpuengine.Matmul 1.42 ms /token
+  0.5B-128-split1 128 rep=0: ttft 543.7 ms, decode wall 17.66 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     2.7s 0.5B depth=128 rep=0 SPLIT fwd 17.38 | qkv 1.41 core 1.41 o 1.42 | gate+up 6.51 act 0.00 down 3.07 | head 3.22 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.59 ms | activation 0.00 ms | down cpuengine.Matmul 3.10 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.58 ms | rope+KV+scores/softmax/AV core 1.39 ms | o cpuengine.Matmul 1.49 ms /token
+  0.5B-128-split1 128 rep=1: ttft 508.1 ms, decode wall 17.98 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     4.4s 0.5B depth=128 rep=1 SPLIT fwd 17.70 | qkv 1.58 core 1.39 o 1.49 | gate+up 6.59 act 0.00 down 3.10 | head 3.22 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.69 ms | activation 0.00 ms | down cpuengine.Matmul 3.16 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.61 ms | rope+KV+scores/softmax/AV core 1.41 ms | o cpuengine.Matmul 1.50 ms /token
+  0.5B-128-split1 128 rep=2: ttft 511.2 ms, decode wall 18.27 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     6.0s 0.5B depth=128 rep=2 SPLIT fwd 17.99 | qkv 1.61 core 1.41 o 1.50 | gate+up 6.69 act 0.00 down 3.16 | head 3.27 ms/tok
+  0.5B-128-split1 DECODE SPLIT MLP: gate+up matmuls 6.74 ms | activation 0.00 ms | down cpuengine.Matmul 3.16 ms /token
+  0.5B-128-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.60 ms | rope+KV+scores/softmax/AV core 1.45 ms | o cpuengine.Matmul 1.49 ms /token
+  0.5B-128-split1 128 rep=3: ttft 512.8 ms, decode wall 18.33 ms/tok over 64 tokens
+  0.5B-128-split1 KS0     7.7s 0.5B depth=128 rep=3 SPLIT fwd 18.04 | qkv 1.60 core 1.45 o 1.49 | gate+up 6.74 act 0.00 down 3.16 | head 3.26 ms/tok
+DONE 0.5B-128-split1 rc 0 ok clock {'prefill': {'ticks': 10, 'ghz': 3.27, 'min': 3.2, 'busy': 6.9}, 'decode': {'ticks': 16, 'ghz': 3.6, 'min': 3.3, 'busy': 5.4}} VmHWM 439 MiB
+CELL 0.5B-3900-plain1 start 2026-12-15T09:52:11-0800 idle 99.5 load1 0.66 package 60 C MemAvailable 10675 MiB ac 1
+  0.5B-3900-plain1 3900 rep=0: ttft 19246.3 ms, decode wall 42.02 ms/tok over 64 tokens
+DONE 0.5B-3900-plain1 rc 0 ok clock {'prefill': {'ticks': 77, 'ghz': 3.27, 'min': 3.0, 'busy': 7.5}, 'decode': {'ticks': 10, 'ghz': 3.26, 'min': 0.4, 'busy': 6.3}} VmHWM 599 MiB
+CELL 0.5B-3900-trace1 start 2026-12-15T09:53:26-0800 idle 99.7 load1 1.48 package 60 C MemAvailable 10684 MiB ac 1
+  0.5B-3900-trace1 3900 rep=0: ttft 19765.5 ms, decode wall 40.73 ms/tok over 64 tokens
+DONE 0.5B-3900-trace1 rc 0 ok clock {'prefill': {'ticks': 78, 'ghz': 3.22, 'min': 2.92, 'busy': 7.5}, 'decode': {'ticks': 10, 'ghz': 3.24, 'min': 0.4, 'busy': 6.2}} VmHWM 600 MiB
+CELL 0.5B-3900-trace2 start 2026-12-15T09:54:44-0800 idle 99.5 load1 1.59 package 60 C MemAvailable 10521 MiB ac 1
+  0.5B-3900-trace2 3900 rep=0: ttft 19607.0 ms, decode wall 31.88 ms/tok over 64 tokens
+DONE 0.5B-3900-trace2 rc 0 ok clock {'prefill': {'ticks': 78, 'ghz': 3.24, 'min': 2.9, 'busy': 7.5}, 'decode': {'ticks': 8, 'ghz': 3.19, 'min': 3.1, 'busy': 6.4}} VmHWM 601 MiB
+CELL 0.5B-3900-plain2 start 2026-12-15T09:55:56-0800 idle 98.8 load1 1.88 package 60 C MemAvailable 10523 MiB ac 1
+  0.5B-3900-plain2 3900 rep=0: ttft 19227.3 ms, decode wall 31.01 ms/tok over 64 tokens
+DONE 0.5B-3900-plain2 rc 0 ok clock {'prefill': {'ticks': 77, 'ghz': 3.24, 'min': 3.0, 'busy': 7.5}, 'decode': {'ticks': 7, 'ghz': 3.3, 'min': 3.2, 'busy': 6.3}} VmHWM 600 MiB
+CELL 0.5B-3900-split1 start 2026-12-15T09:57:01-0800 idle 97.1 load1 1.46 package 60 C MemAvailable 10515 MiB ac 1
+  0.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 7.22 ms | activation 0.00 ms | down cpuengine.Matmul 3.39 ms /token
+  0.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 1.55 ms | rope+KV+scores/softmax/AV core 0.93 ms | o cpuengine.Matmul 1.26 ms /token
+  0.5B-3900-split1 DECODE SPLIT MLP: gate+up matmuls 10.06 ms | activation 0.00 ms | down cpuengine.Matmul 4.57 ms /token
+  0.5B-3900-split1 DECODE SPLIT ATTN: q/k/v matmuls 2.34 ms | rope+KV+scores/softmax/AV core 17.22 ms | o cpuengine.Matmul 1.81 ms /token
+  0.5B-3900-split1 3900 rep=0: ttft 19478.7 ms, decode wall 41.59 ms/tok over 64 tokens
+  0.5B-3900-split1 KS0    23.1s 0.5B depth=3900 rep=0 SPLIT fwd 40.94 | qkv 2.34 core 17.22 o 1.81 | gate+up 10.06 act 0.00 down 4.57 | head 4.36 ms/tok
+DONE 0.5B-3900-split1 rc 0 ok clock {'prefill': {'ticks': 77, 'ghz': 3.27, 'min': 3.1, 'busy': 7.6}, 'decode': {'ticks': 10, 'ghz': 3.41, 'min': 0.4, 'busy': 6.3}} VmHWM 597 MiB
+CELL 7B-128-plain1 start 2026-12-15T09:57:59-0800 idle 97.0 load1 2.18 package 59 C MemAvailable 10690 MiB ac 1
+DONE 7B-128-plain1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 1 MiB
+CELL 7B-128-trace1 start 2026-12-15T09:58:00-0800 idle 98.4 load1 2.18 package 59 C MemAvailable 10666 MiB ac 1
+DONE 7B-128-trace1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-128-trace2 start 2026-12-15T09:58:04-0800 idle 99.0 load1 2.01 package 59 C MemAvailable 10668 MiB ac 1
+DONE 7B-128-trace2 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-128-plain2 start 2026-12-15T09:58:05-0800 idle 99.1 load1 2.01 package 59 C MemAvailable 10668 MiB ac 1
+DONE 7B-128-plain2 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-128-split1 start 2026-12-15T09:58:06-0800 idle 97.1 load1 2.17 package 60 C MemAvailable 10662 MiB ac 1
+DONE 7B-128-split1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-3900-plain1 start 2026-12-15T09:58:08-0800 idle 97.6 load1 2.17 package 59 C MemAvailable 10647 MiB ac 1
+DONE 7B-3900-plain1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-3900-trace1 start 2026-12-15T09:58:12-0800 idle 98.9 load1 1.99 package 58 C MemAvailable 10652 MiB ac 1
+DONE 7B-3900-trace1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-3900-trace2 start 2026-12-15T09:58:19-0800 idle 99.1 load1 1.83 package 56 C MemAvailable 10676 MiB ac 1
+DONE 7B-3900-trace2 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-3900-plain2 start 2026-12-15T09:58:20-0800 idle 98.6 load1 1.83 package 56 C MemAvailable 10686 MiB ac 1
+DONE 7B-3900-plain2 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+CELL 7B-3900-split1 start 2026-12-15T09:58:25-0800 idle 98.6 load1 1.69 package 56 C MemAvailable 10666 MiB ac 1
+DONE 7B-3900-split1 rc 1 VOID rc 1, no generation clock {'prefill': None, 'decode': None} VmHWM 2 MiB
+WINDOW DONE 2026-12-15T09:58:25-08:00

@@ -1,0 +1,30 @@
+1739100395504035 === RUN   TestKS0_attribution
+1739100395525436 KS0     0.0s GOMAXPROCS=8 GOARCH=amd64 depths=[3900] decode=64 reps=1 decodeTiming=false
+1739100395532345 KS0     0.0s model 1/1 1.5B: loading /home/francist/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf at int4
+1739100641055139 KS0     0.2s 1.5B: kv [{Cache:cpu Requested:auto Delivered:f16 Reason:auto is f16 on the CPU for this family}]
+1739177373201144 KS0    77.0s 1.5B int4 depth=3900 rep=0: ttft 69876.1 ms, decode wall 97.93 ms/tok over 64 tokens
+1739177373275960 KS0    77.0s 1.5B depth=3900 rep=0 prefill: tokens 3900, counted 17.91 ms/tok, read 58.3 MB/tok, 3.3 GB/s overall
+1739177373278392 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=ffn          calls     56    13.203 ms/tok      0.51 MB/tok     0.0 GB/s   73.7%
+1739177373279848 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=attention    calls     56     2.622 ms/tok     56.10 MB/tok    21.4 GB/s   14.6%
+1739177373281052 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=proj_qkv     calls     56     1.146 ms/tok      0.20 MB/tok     0.2 GB/s    6.4%
+1739177373282603 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=proj_o       calls     56     0.807 ms/tok      0.19 MB/tok     0.2 GB/s    4.5%
+1739177373283642 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=norm         calls    112     0.046 ms/tok      0.34 MB/tok     7.5 GB/s    0.3%
+1739177373284932 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=rope         calls     56     0.045 ms/tok      0.20 MB/tok     4.4 GB/s    0.3%
+1739177373286409 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=residual     calls    112     0.037 ms/tok      0.69 MB/tok    18.4 GB/s    0.2%
+1739177373287949 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=lm_head      calls      1     0.002 ms/tok      0.06 MB/tok    24.1 GB/s    0.0%
+1739177373289410 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=embed        calls      2     0.002 ms/tok      0.00 MB/tok     1.0 GB/s    0.0%
+1739177373290780 KS0    77.0s 1.5B depth=3900 rep=0 prefill op=final_norm   calls      2     0.001 ms/tok      0.01 MB/tok    10.8 GB/s    0.0%
+1739177373292168 KS0    77.0s 1.5B depth=3900 rep=0 decode: tokens 64, counted 95.89 ms/tok, read 1086.2 MB/tok, 11.3 GB/s overall
+1739177373293616 KS0    77.0s 1.5B depth=3900 rep=0 decode op=ffn          calls   1792    47.371 ms/tok    650.45 MB/tok    13.7 GB/s   49.4%
+1739177373294569 KS0    77.0s 1.5B depth=3900 rep=0 decode op=attention    calls   1792    27.145 ms/tok    112.92 MB/tok     4.2 GB/s   28.3%
+1739177373295399 KS0    77.0s 1.5B depth=3900 rep=0 decode op=lm_head      calls     64    10.772 ms/tok    233.99 MB/tok    21.7 GB/s   11.2%
+1739177373296240 KS0    77.0s 1.5B depth=3900 rep=0 decode op=proj_qkv     calls   1792     5.528 ms/tok     49.95 MB/tok     9.0 GB/s    5.8%
+1739177373296997 KS0    77.0s 1.5B depth=3900 rep=0 decode op=proj_o       calls   1792     4.399 ms/tok     37.33 MB/tok     8.5 GB/s    4.6%
+1739177373297692 KS0    77.0s 1.5B depth=3900 rep=0 decode op=rope         calls   1792     0.322 ms/tok      0.20 MB/tok     0.6 GB/s    0.3%
+1739177373303234 KS0    77.0s 1.5B depth=3900 rep=0 decode op=norm         calls   3584     0.222 ms/tok      0.69 MB/tok     3.1 GB/s    0.2%
+1739177373304846 KS0    77.0s 1.5B depth=3900 rep=0 decode op=residual     calls   3584     0.126 ms/tok      0.69 MB/tok     5.4 GB/s    0.1%
+1739177373306517 KS0    77.0s 1.5B depth=3900 rep=0 decode op=final_norm   calls     64     0.004 ms/tok      0.01 MB/tok     3.4 GB/s    0.0%
+1739177373307977 KS0    77.0s 1.5B depth=3900 rep=0 decode op=embed        calls     64     0.003 ms/tok      0.00 MB/tok     0.5 GB/s    0.0%
+1739177383581032 KS0    77.0s done
+1739177383586531 --- PASS: TestKS0_attribution (76.99s)
+1739177383725728 PASS

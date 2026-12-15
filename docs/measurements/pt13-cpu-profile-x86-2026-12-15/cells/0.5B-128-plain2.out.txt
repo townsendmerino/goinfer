@@ -1,0 +1,99 @@
+1739510630148537 === RUN   TestKS0_attribution
+1739510630159642 KS0     0.0s GOMAXPROCS=8 GOARCH=amd64 depths=[128] decode=64 reps=4 decodeTiming=false
+1739510630162165 KS0     0.0s model 1/1 0.5B: loading /home/francist/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf at int4
+1739510792894187 KS0     0.2s 0.5B: kv [{Cache:cpu Requested:auto Delivered:f16 Reason:auto is f16 on the CPU for this family}]
+1739512715031895 KS0     2.1s 0.5B int4 depth=128 rep=0: ttft 511.3 ms, decode wall 18.04 ms/tok over 64 tokens
+1739512715093992 KS0     2.1s 0.5B depth=128 rep=0 prefill: tokens 128, counted 3.99 ms/tok, read 3.9 MB/tok, 1.0 GB/s overall
+1739512715095958 KS0     2.1s 0.5B depth=128 rep=0 prefill op=ffn          calls     24     3.072 ms/tok      1.46 MB/tok     0.5 GB/s   77.1%
+1739512715097020 KS0     2.1s 0.5B depth=128 rep=0 prefill op=attention    calls     24     0.332 ms/tok      0.88 MB/tok     2.6 GB/s    8.3%
+1739512715097879 KS0     2.1s 0.5B depth=128 rep=0 prefill op=proj_qkv     calls     24     0.282 ms/tok      0.20 MB/tok     0.7 GB/s    7.1%
+1739512715098809 KS0     2.1s 0.5B depth=128 rep=0 prefill op=proj_o       calls     24     0.198 ms/tok      0.17 MB/tok     0.9 GB/s    5.0%
+1739512715099395 KS0     2.1s 0.5B depth=128 rep=0 prefill op=norm         calls     48     0.030 ms/tok      0.17 MB/tok     5.9 GB/s    0.7%
+1739512715100099 KS0     2.1s 0.5B depth=128 rep=0 prefill op=lm_head      calls      1     0.027 ms/tok      0.60 MB/tok    22.4 GB/s    0.7%
+1739512715100827 KS0     2.1s 0.5B depth=128 rep=0 prefill op=rope         calls     24     0.025 ms/tok      0.10 MB/tok     3.9 GB/s    0.6%
+1739512715101392 KS0     2.1s 0.5B depth=128 rep=0 prefill op=residual     calls     48     0.020 ms/tok      0.34 MB/tok    17.3 GB/s    0.5%
+1739512715101957 KS0     2.1s 0.5B depth=128 rep=0 prefill op=embed        calls      1     0.001 ms/tok      0.00 MB/tok     0.4 GB/s    0.0%
+1739512715102493 KS0     2.1s 0.5B depth=128 rep=0 prefill op=final_norm   calls      1     0.001 ms/tok      0.00 MB/tok     5.9 GB/s    0.0%
+1739512715103195 KS0     2.1s 0.5B depth=128 rep=0 decode: tokens 64, counted 17.51 ms/tok, read 281.1 MB/tok, 16.1 GB/s overall
+1739512715103935 KS0     2.1s 0.5B depth=128 rep=0 decode op=ffn          calls   1536     9.685 ms/tok    176.59 MB/tok    18.2 GB/s   55.3%
+1739512715104711 KS0     2.1s 0.5B depth=128 rep=0 decode op=lm_head      calls     64     3.227 ms/tok     76.58 MB/tok    23.7 GB/s   18.4%
+1739512715105741 KS0     2.1s 0.5B depth=128 rep=0 decode op=proj_qkv     calls   1536     1.570 ms/tok     14.13 MB/tok     9.0 GB/s    9.0%
+1739512715112443 KS0     2.1s 0.5B depth=128 rep=0 decode op=proj_o       calls   1536     1.507 ms/tok     10.92 MB/tok     7.3 GB/s    8.6%
+1739512715113780 KS0     2.1s 0.5B depth=128 rep=0 decode op=attention    calls   1536     1.306 ms/tok      2.06 MB/tok     1.6 GB/s    7.5%
+1739512715114558 KS0     2.1s 0.5B depth=128 rep=0 decode op=rope         calls   1536     0.091 ms/tok      0.10 MB/tok     1.1 GB/s    0.5%
+1739512715115285 KS0     2.1s 0.5B depth=128 rep=0 decode op=norm         calls   3072     0.076 ms/tok      0.34 MB/tok     4.5 GB/s    0.4%
+1739512715116145 KS0     2.1s 0.5B depth=128 rep=0 decode op=residual     calls   3072     0.038 ms/tok      0.34 MB/tok     9.0 GB/s    0.2%
+1739512715117444 KS0     2.1s 0.5B depth=128 rep=0 decode op=embed        calls     64     0.004 ms/tok      0.00 MB/tok     0.1 GB/s    0.0%
+1739512715121444 KS0     2.1s 0.5B depth=128 rep=0 decode op=final_norm   calls     64     0.002 ms/tok      0.01 MB/tok     4.5 GB/s    0.0%
+1739514362075487 KS0     3.7s 0.5B int4 depth=128 rep=1: ttft 507.2 ms, decode wall 18.09 ms/tok over 64 tokens
+1739514362149464 KS0     3.7s 0.5B depth=128 rep=1 prefill: tokens 128, counted 3.94 ms/tok, read 3.9 MB/tok, 1.0 GB/s overall
+1739514362152496 KS0     3.7s 0.5B depth=128 rep=1 prefill op=ffn          calls     24     3.027 ms/tok      1.46 MB/tok     0.5 GB/s   76.8%
+1739514362153941 KS0     3.7s 0.5B depth=128 rep=1 prefill op=attention    calls     24     0.332 ms/tok      0.88 MB/tok     2.6 GB/s    8.4%
+1739514362155273 KS0     3.7s 0.5B depth=128 rep=1 prefill op=proj_qkv     calls     24     0.285 ms/tok      0.20 MB/tok     0.7 GB/s    7.2%
+1739514362156579 KS0     3.7s 0.5B depth=128 rep=1 prefill op=proj_o       calls     24     0.196 ms/tok      0.17 MB/tok     0.9 GB/s    5.0%
+1739514362158276 KS0     3.7s 0.5B depth=128 rep=1 prefill op=norm         calls     48     0.029 ms/tok      0.17 MB/tok     5.9 GB/s    0.7%
+1739514362159344 KS0     3.7s 0.5B depth=128 rep=1 prefill op=lm_head      calls      1     0.026 ms/tok      0.60 MB/tok    23.0 GB/s    0.7%
+1739514362160402 KS0     3.7s 0.5B depth=128 rep=1 prefill op=rope         calls     24     0.025 ms/tok      0.10 MB/tok     3.9 GB/s    0.6%
+1739514362161803 KS0     3.7s 0.5B depth=128 rep=1 prefill op=residual     calls     48     0.019 ms/tok      0.34 MB/tok    17.7 GB/s    0.5%
+1739514362163341 KS0     3.7s 0.5B depth=128 rep=1 prefill op=embed        calls      1     0.001 ms/tok      0.00 MB/tok     0.5 GB/s    0.0%
+1739514362164753 KS0     3.7s 0.5B depth=128 rep=1 prefill op=final_norm   calls      1     0.001 ms/tok      0.00 MB/tok     5.8 GB/s    0.0%
+1739514362171847 KS0     3.7s 0.5B depth=128 rep=1 decode: tokens 64, counted 17.56 ms/tok, read 281.1 MB/tok, 16.0 GB/s overall
+1739514362172917 KS0     3.7s 0.5B depth=128 rep=1 decode op=ffn          calls   1536     9.761 ms/tok    176.59 MB/tok    18.1 GB/s   55.6%
+1739514362174525 KS0     3.7s 0.5B depth=128 rep=1 decode op=lm_head      calls     64     3.231 ms/tok     76.58 MB/tok    23.7 GB/s   18.4%
+1739514362176124 KS0     3.7s 0.5B depth=128 rep=1 decode op=proj_qkv     calls   1536     1.536 ms/tok     14.13 MB/tok     9.2 GB/s    8.7%
+1739514362177896 KS0     3.7s 0.5B depth=128 rep=1 decode op=proj_o       calls   1536     1.514 ms/tok     10.92 MB/tok     7.2 GB/s    8.6%
+1739514362179498 KS0     3.7s 0.5B depth=128 rep=1 decode op=attention    calls   1536     1.303 ms/tok      2.06 MB/tok     1.6 GB/s    7.4%
+1739514362181284 KS0     3.7s 0.5B depth=128 rep=1 decode op=rope         calls   1536     0.091 ms/tok      0.10 MB/tok     1.1 GB/s    0.5%
+1739514362183052 KS0     3.7s 0.5B depth=128 rep=1 decode op=norm         calls   3072     0.077 ms/tok      0.34 MB/tok     4.5 GB/s    0.4%
+1739514362184682 KS0     3.7s 0.5B depth=128 rep=1 decode op=residual     calls   3072     0.040 ms/tok      0.34 MB/tok     8.6 GB/s    0.2%
+1739514362186196 KS0     3.7s 0.5B depth=128 rep=1 decode op=embed        calls     64     0.004 ms/tok      0.00 MB/tok     0.1 GB/s    0.0%
+1739514362188035 KS0     3.7s 0.5B depth=128 rep=1 decode op=final_norm   calls     64     0.002 ms/tok      0.01 MB/tok     4.5 GB/s    0.0%
+1739516022176304 KS0     5.4s 0.5B int4 depth=128 rep=2: ttft 514.1 ms, decode wall 18.19 ms/tok over 64 tokens
+1739516022238011 KS0     5.4s 0.5B depth=128 rep=2 prefill: tokens 128, counted 4.00 ms/tok, read 3.9 MB/tok, 1.0 GB/s overall
+1739516022239830 KS0     5.4s 0.5B depth=128 rep=2 prefill op=ffn          calls     24     3.070 ms/tok      1.46 MB/tok     0.5 GB/s   76.8%
+1739516022241156 KS0     5.4s 0.5B depth=128 rep=2 prefill op=attention    calls     24     0.344 ms/tok      0.88 MB/tok     2.6 GB/s    8.6%
+1739516022241948 KS0     5.4s 0.5B depth=128 rep=2 prefill op=proj_qkv     calls     24     0.283 ms/tok      0.20 MB/tok     0.7 GB/s    7.1%
+1739516022242750 KS0     5.4s 0.5B depth=128 rep=2 prefill op=proj_o       calls     24     0.198 ms/tok      0.17 MB/tok     0.9 GB/s    4.9%
+1739516022243424 KS0     5.4s 0.5B depth=128 rep=2 prefill op=norm         calls     48     0.029 ms/tok      0.17 MB/tok     6.0 GB/s    0.7%
+1739516022244205 KS0     5.4s 0.5B depth=128 rep=2 prefill op=lm_head      calls      1     0.027 ms/tok      0.60 MB/tok    22.4 GB/s    0.7%
+1739516022245497 KS0     5.4s 0.5B depth=128 rep=2 prefill op=rope         calls     24     0.025 ms/tok      0.10 MB/tok     3.9 GB/s    0.6%
+1739516022246212 KS0     5.4s 0.5B depth=128 rep=2 prefill op=residual     calls     48     0.020 ms/tok      0.34 MB/tok    17.4 GB/s    0.5%
+1739516022262454 KS0     5.4s 0.5B depth=128 rep=2 prefill op=embed        calls      1     0.001 ms/tok      0.00 MB/tok     0.5 GB/s    0.0%
+1739516022263335 KS0     5.4s 0.5B depth=128 rep=2 prefill op=final_norm   calls      1     0.001 ms/tok      0.00 MB/tok     5.7 GB/s    0.0%
+1739516022264069 KS0     5.4s 0.5B depth=128 rep=2 decode: tokens 64, counted 17.65 ms/tok, read 281.1 MB/tok, 15.9 GB/s overall
+1739516022264857 KS0     5.4s 0.5B depth=128 rep=2 decode op=ffn          calls   1536     9.770 ms/tok    176.59 MB/tok    18.1 GB/s   55.3%
+1739516022265578 KS0     5.4s 0.5B depth=128 rep=2 decode op=lm_head      calls     64     3.243 ms/tok     76.58 MB/tok    23.6 GB/s   18.4%
+1739516022266227 KS0     5.4s 0.5B depth=128 rep=2 decode op=proj_qkv     calls   1536     1.584 ms/tok     14.13 MB/tok     8.9 GB/s    9.0%
+1739516022266832 KS0     5.4s 0.5B depth=128 rep=2 decode op=proj_o       calls   1536     1.510 ms/tok     10.92 MB/tok     7.2 GB/s    8.6%
+1739516022267377 KS0     5.4s 0.5B depth=128 rep=2 decode op=attention    calls   1536     1.335 ms/tok      2.06 MB/tok     1.5 GB/s    7.6%
+1739516022267997 KS0     5.4s 0.5B depth=128 rep=2 decode op=rope         calls   1536     0.091 ms/tok      0.10 MB/tok     1.1 GB/s    0.5%
+1739516022268670 KS0     5.4s 0.5B depth=128 rep=2 decode op=norm         calls   3072     0.077 ms/tok      0.34 MB/tok     4.5 GB/s    0.4%
+1739516022269303 KS0     5.4s 0.5B depth=128 rep=2 decode op=residual     calls   3072     0.039 ms/tok      0.34 MB/tok     8.9 GB/s    0.2%
+1739516022273847 KS0     5.4s 0.5B depth=128 rep=2 decode op=embed        calls     64     0.004 ms/tok      0.00 MB/tok     0.1 GB/s    0.0%
+1739516022274542 KS0     5.4s 0.5B depth=128 rep=2 decode op=final_norm   calls     64     0.002 ms/tok      0.01 MB/tok     4.7 GB/s    0.0%
+1739517692314718 KS0     7.1s 0.5B int4 depth=128 rep=3: ttft 515.6 ms, decode wall 18.32 ms/tok over 64 tokens
+1739517692382846 KS0     7.1s 0.5B depth=128 rep=3 prefill: tokens 128, counted 4.01 ms/tok, read 3.9 MB/tok, 1.0 GB/s overall
+1739517692384922 KS0     7.1s 0.5B depth=128 rep=3 prefill op=ffn          calls     24     3.085 ms/tok      1.46 MB/tok     0.5 GB/s   76.9%
+1739517692386305 KS0     7.1s 0.5B depth=128 rep=3 prefill op=attention    calls     24     0.342 ms/tok      0.88 MB/tok     2.6 GB/s    8.5%
+1739517692387804 KS0     7.1s 0.5B depth=128 rep=3 prefill op=proj_qkv     calls     24     0.282 ms/tok      0.20 MB/tok     0.7 GB/s    7.0%
+1739517692389077 KS0     7.1s 0.5B depth=128 rep=3 prefill op=proj_o       calls     24     0.196 ms/tok      0.17 MB/tok     0.9 GB/s    4.9%
+1739517692390199 KS0     7.1s 0.5B depth=128 rep=3 prefill op=norm         calls     48     0.030 ms/tok      0.17 MB/tok     5.7 GB/s    0.8%
+1739517692391231 KS0     7.1s 0.5B depth=128 rep=3 prefill op=lm_head      calls      1     0.027 ms/tok      0.60 MB/tok    22.3 GB/s    0.7%
+1739517692392254 KS0     7.1s 0.5B depth=128 rep=3 prefill op=rope         calls     24     0.026 ms/tok      0.10 MB/tok     3.8 GB/s    0.7%
+1739517692393274 KS0     7.1s 0.5B depth=128 rep=3 prefill op=residual     calls     48     0.020 ms/tok      0.34 MB/tok    16.9 GB/s    0.5%
+1739517692394387 KS0     7.1s 0.5B depth=128 rep=3 prefill op=embed        calls      1     0.005 ms/tok      0.00 MB/tok     0.1 GB/s    0.1%
+1739517692395418 KS0     7.1s 0.5B depth=128 rep=3 prefill op=final_norm   calls      1     0.001 ms/tok      0.00 MB/tok     6.5 GB/s    0.0%
+1739517692396824 KS0     7.1s 0.5B depth=128 rep=3 decode: tokens 64, counted 17.78 ms/tok, read 281.1 MB/tok, 15.8 GB/s overall
+1739517692397980 KS0     7.1s 0.5B depth=128 rep=3 decode op=ffn          calls   1536     9.879 ms/tok    176.59 MB/tok    17.9 GB/s   55.5%
+1739517692399125 KS0     7.1s 0.5B depth=128 rep=3 decode op=lm_head      calls     64     3.266 ms/tok     76.58 MB/tok    23.4 GB/s   18.4%
+1739517692400264 KS0     7.1s 0.5B depth=128 rep=3 decode op=proj_qkv     calls   1536     1.575 ms/tok     14.13 MB/tok     9.0 GB/s    8.9%
+1739517692401376 KS0     7.1s 0.5B depth=128 rep=3 decode op=proj_o       calls   1536     1.512 ms/tok     10.92 MB/tok     7.2 GB/s    8.5%
+1739517692402471 KS0     7.1s 0.5B depth=128 rep=3 decode op=attention    calls   1536     1.337 ms/tok      2.06 MB/tok     1.5 GB/s    7.5%
+1739517692407440 KS0     7.1s 0.5B depth=128 rep=3 decode op=rope         calls   1536     0.091 ms/tok      0.10 MB/tok     1.1 GB/s    0.5%
+1739517692408626 KS0     7.1s 0.5B depth=128 rep=3 decode op=norm         calls   3072     0.078 ms/tok      0.34 MB/tok     4.4 GB/s    0.4%
+1739517692410213 KS0     7.1s 0.5B depth=128 rep=3 decode op=residual     calls   3072     0.039 ms/tok      0.34 MB/tok     8.8 GB/s    0.2%
+1739517692411257 KS0     7.1s 0.5B depth=128 rep=3 decode op=embed        calls     64     0.005 ms/tok      0.00 MB/tok     0.1 GB/s    0.0%
+1739517692412369 KS0     7.1s 0.5B depth=128 rep=3 decode op=final_norm   calls     64     0.002 ms/tok      0.01 MB/tok     4.6 GB/s    0.0%
+1739517701334452 KS0     7.1s done
+1739517701339461 --- PASS: TestKS0_attribution (7.07s)
+1739517701475516 PASS
