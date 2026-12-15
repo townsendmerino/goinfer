@@ -493,7 +493,7 @@ type layerBuild struct {
 // uploadScaledOProj uploads OProj with a non-alias writable scale buffer and folds residMul into its scales in place.
 func (b *residentBuild) uploadScaledOProj(wm *linalg.WeightMat, residMul float32) (Buffer, Buffer, error) {
 	if _, _, _, isI8 := wm.Int8(); isI8 && (b.r.w8 || b.r.w8Attn) {
-		w, s, err := int8BufAOn(mem.LineDense, b.d, nil, wm)
+		w, s, err := int8BufAOn(mem.LineDense, b.d, b.alias, wm)
 		if err != nil {
 			return Buffer{}, Buffer{}, err
 		}
@@ -503,7 +503,7 @@ func (b *residentBuild) uploadScaledOProj(wm *linalg.WeightMat, residMul float32
 		}
 		return w, s, nil
 	}
-	w, s, err := int4BufAOn(mem.LineDense, b.d, nil, wm)
+	w, s, err := int4BufWritableScalesOn(mem.LineDense, b.d, b.alias, wm)
 	if err != nil {
 		return Buffer{}, Buffer{}, err
 	}
@@ -536,7 +536,7 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		if r.sconv == nil {
 			return fmt.Errorf("metal: layer %d is a short-conv layer but the model gives no LFM2 geometry", l)
 		}
-		SL, e := buildShortConvLayer(d, m, l, H, r.sconv)
+		SL, e := buildShortConvLayer(d, m, b.alias, l, H, r.sconv)
 		if e != nil {
 			return e
 		}
@@ -546,7 +546,7 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		if r.mamba == nil {
 			return fmt.Errorf("metal: layer %d is a Mamba-2 layer but the model gives no Mamba geometry", l)
 		}
-		ML, e := buildMambaLayer(d, m, l, H, r.mamba)
+		ML, e := buildMambaLayer(d, m, b.alias, l, H, r.mamba)
 		if e != nil {
 			return e
 		}
@@ -556,7 +556,7 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 		if r.mla == nil {
 			return fmt.Errorf("metal: layer %d is an MLA layer but the model gives no MLA geometry", l)
 		}
-		ML, e := buildMLALayer(d, m, l, H, r.mla)
+		ML, e := buildMLALayer(d, m, b.alias, l, H, r.mla)
 		if e != nil {
 			return e
 		}
@@ -740,9 +740,9 @@ func (b *residentBuild) buildFFN(lb *layerBuild) error {
 		if !isAttn || !hasFFN || L.moe != nil || L.g4moe != nil || L.qGate || L.kvShared || kEqV || r.nonGatedMLP {
 			return fmt.Errorf("metal: --quant q4k runs on Metal for dense attention+SwiGLU layers only (layer %d is not)", l)
 		}
-		L.qkvSegs = q4kLaneProjOn(mem.LineDense, d, kq, &lw.QProj, &lw.KProj, &lw.VProj)
-		L.oSegs, L.dSegs = q4kLaneProjOn(mem.LineDense, d, kq, &lw.OProj), q4kLaneProjOn(mem.LineDense, d, kq, &lw.DownProj)
-		L.guSegs = q4kLaneProjOn(mem.LineDense, d, kq, &lw.GateProj, &lw.UpProj)
+		L.qkvSegs = q4kLaneProjOn(mem.LineDense, d, b.alias, kq, &lw.QProj, &lw.KProj, &lw.VProj)
+		L.oSegs, L.dSegs = q4kLaneProjOn(mem.LineDense, d, b.alias, kq, &lw.OProj), q4kLaneProjOn(mem.LineDense, d, b.alias, kq, &lw.DownProj)
+		L.guSegs = q4kLaneProjOn(mem.LineDense, d, b.alias, kq, &lw.GateProj, &lw.UpProj)
 	}
 	return nil
 }

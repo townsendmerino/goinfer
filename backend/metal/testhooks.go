@@ -18,7 +18,7 @@ import (
 // q4kLaneProj is q4kLaneProjOn on gpu.UnlinedLine with each segment's row-count uniform, which a build's decode list allocates:
 // tests call it; production code names its plan line.
 func q4kLaneProj(d *Device, kq *decoder.KQuantReader, wms ...*linalg.WeightMat) []q4kSeg {
-	segs := q4kLaneProjOn(gpu.UnlinedLine, d, kq, wms...)
+	segs := q4kLaneProjOn(gpu.UnlinedLine, d, nil, kq, wms...)
 	for i := range segs {
 		segs[i].uN = NewBufferU32On(gpu.UnlinedLine, d, uint32(segs[i].rows))
 	}
