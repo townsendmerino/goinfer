@@ -11,9 +11,10 @@
 #   CHECK_ONLY=1 bash run-mac-suite.sh   pins, the build and the suite's flag parse; loads no model, times nothing
 #
 # It builds repotool once from this worktree's HEAD into a fixed path and runs that binary, so a tree that moves after the
-# job is queued does not change what runs. Exit 75 (the night queue retries) when the start check of the void rule or a fit
-# check refuses before any cell; exit 2 on a pin that does not match; otherwise the first non-zero exit of the two suite
-# invocations (a 75 after cells have run becomes 1, so the queue does not re-run them), or 0.
+# job is queued does not change what runs. Exit 75 (the night queue retries) when the start check of the void rule, a fit
+# check, or the suite's idle gate on the dense step refuses before any cell; exit 2 on a pin that does not match; otherwise
+# the first non-zero exit of the two suite invocations (a 75 after cells have run becomes 1, so the queue does not re-run
+# them), or 0.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(git -C "$HERE" rev-parse --show-toplevel) || { echo "FATAL: $HERE is not in a git tree"; exit 2; }
@@ -76,6 +77,8 @@ fi
 export GOINFER_SERVE_METAL=$SMETAL GOINFER_SERVE=$SMETAL
 export OLLAMA_BIN=$OLLAMA_NEW OLLAMA_MODELS=$OLLAMA_NEW_MODELS
 export LLAMACPP_BIN=$LLAMA MLX_SERVER_BIN=$MLXSRV
+# The instant idle gate's cap on this machine is 20% of all CPUs (README.md here, "Amendment, 2026-12-15").
+export BENCH_MAX_BUSY=20
 MLX=(-mlx-model "0.5B=$MLX05" -mlx-model "1.5B=$MLX15" -mlx-model "phi3-mini=$MLXPHI")
 OLD=(-ollama-old-bin "$OLLAMA_OLD" -ollama-old-models "$OLLAMA_OLD_MODELS")
 DENSE=(-models 0.5B,1.5B,phi3-mini -engines goinfer,ollama,llamacpp,mlx -backend metal "${MLX[@]}")
@@ -137,12 +140,21 @@ fit phi3-mini -model bench="$PPHI" -backend metal -ctx 4096 -quant q4k -require-
 [ $fok = 0 ] || { echo "== a fit check refused or resolved the wrong path: nothing timed; exit 75 $(ts)"; exit 75; }
 
 # --- the suite ---------------------------------------------------------------------------------------------------------
+busiest() { echo "== busiest processes $(ts) ($1)"; ps -Ao pcpu,pmem,comm -r | head -15; }
+busiest "before dense"
 echo "== $(ts) START dense"
 "$RT" bench-peer-suite "${DENSE[@]}" "$OUT/dense" 2>&1 | tee "$LOG/dense-$STAMP.log"
 rc_dense=${PIPESTATUS[0]}
 echo "== $(ts) END dense rc=$rc_dense"
+grep -q '^REFUSED' "$LOG/dense-$STAMP.log" && busiest "dense refused"
 if [ "$rc_dense" = 75 ] && [ ! -e "$OUT/dense/suite-summary.json" ]; then
   echo "== the suite could not take the timing lock: nothing timed; exit 75"; exit 75
+fi
+# The idle gate at the suite's start (not "REFUSED mid-sweep") refused before any session ran: let the queue retry it.
+if [ "$rc_dense" != 0 ] && [ ! -e "$OUT/dense/suite-summary.json" ] \
+   && ! grep -qE '^# (suite session|session|continuing after voided session) ' "$LOG/dense-$STAMP.log" \
+   && grep -qE '^REFUSED: .*(CPUs busy|load average)' "$LOG/dense-$STAMP.log"; then
+  echo "== $(ts) the idle gate refused the dense step before any cell: nothing timed; exit 75"; exit 75
 fi
 echo "== $(ts) START bridge"
 "$RT" bench-peer-suite "${BRIDGE[@]}" "$OUT/bridge" 2>&1 | tee "$LOG/bridge-$STAMP.log"
