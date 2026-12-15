@@ -219,7 +219,7 @@ and docs: do not rename or move them. By prefix:
 | `webui*`, `webui-gate/` | browser gates for the web UI |
 | `aikit_surface/` | the rules for the aikit API-surface check |
 | `layout/` | the scripts that made the Tier 2 layout moves |
-| `*.py` (`chatml_tiny_fixture.py`, `mk_phi3_synth.py`, `gptoss_hf_oracle.py`, `pin_hunyuan_tiny_rope_alpha.py`, `pin_tiny_released_values.py`, `inkling2/`, ...) | fixture and input generators kept for a committed fixture; new goldens come from refforward (`CLAUDE.md` § Tests) |
+| `*.py` (`chatml_tiny_fixture.py`, `mk_phi3_synth.py`, `gptoss_hf_oracle.py`, `pin_hunyuan_tiny_rope_alpha.py`, `pin_tiny_released_values.py`, `pin_tiny_head_dim.py`, `inkling2/`, ...) | fixture and input generators kept for a committed fixture; new goldens come from refforward (`CLAUDE.md` § Tests) |
 | `s10j_served_reference.sh` and other task-named files | one-off graders and probes from a named task |
 
 ## Release files
