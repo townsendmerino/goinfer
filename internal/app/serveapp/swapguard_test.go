@@ -327,3 +327,74 @@ func TestSwapGuard_publishLoadedRebaselines(t *testing.T) {
 	}
 	waitUntil(t, 10*time.Second, func() bool { return !s.swapGuardTripped.Load() })
 }
+
+func TestPressureGuard_tripsAndAutoRecoversThroughHaltGate(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	oldPoll, oldResume := swapguard.PollInterval, swapguard.ResumeAfter
+	swapguard.PollInterval = 5 * time.Millisecond
+	swapguard.ResumeAfter = 20 * time.Millisecond
+	t.Cleanup(func() { swapguard.PollInterval, swapguard.ResumeAfter = oldPoll, oldResume })
+
+	var state atomic.Int32 // 0=normal, 1=critical
+	read := func() (swapguard.PressureSample, bool) {
+		lvl := swapguard.PressureNormal
+		if state.Load() == 1 {
+			lvl = swapguard.PressureCritical
+		}
+		return swapguard.PressureSample{Level: lvl, SwapIOKnown: true, SwapKnown: true}, true
+	}
+	s := &server{}
+	s.armPressureGuard(read)
+	defer s.swapWatch.Stop()
+
+	ts := httptest.NewServer(http.HandlerFunc(s.haltGate(passthroughOK)))
+	defer ts.Close()
+	getCode := func() int {
+		resp, err := http.Get(ts.URL)
+		if err != nil {
+			t.Fatalf("GET: %v", err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	if got := getCode(); got != http.StatusOK {
+		t.Fatalf("initial status %d, want 200", got)
+	}
+	state.Store(1)
+	waitUntil(t, 5*time.Second, func() bool { return s.swapGuardTripped.Load() })
+	if got := getCode(); got != http.StatusServiceUnavailable {
+		t.Fatalf("tripped status %d, want 503", got)
+	}
+	// Pressure returns to normal: server must auto-recover to 200 without rebaseline.
+	state.Store(0)
+	waitUntil(t, 5*time.Second, func() bool { return !s.swapGuardTripped.Load() })
+	if got := getCode(); got != http.StatusOK {
+		t.Fatalf("recovered status %d, want 200", got)
+	}
+}
+
+func TestPressureGuard_transientWarnWithoutSwapIODoesNotTrip(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	oldPoll := swapguard.PollInterval
+	swapguard.PollInterval = 5 * time.Millisecond
+	t.Cleanup(func() { swapguard.PollInterval = oldPoll })
+
+	var ticks atomic.Int64
+	read := func() (swapguard.PressureSample, bool) {
+		n := ticks.Add(1)
+		lvl := swapguard.PressureNormal
+		if n == 2 || n == 3 {
+			lvl = swapguard.PressureWarn
+		}
+		return swapguard.PressureSample{Level: lvl, SwapIOKnown: true, SwapInBytes: 100 << 20, SwapOutBytes: 200 << 20, SwapKnown: true}, true
+	}
+	s := &server{}
+	s.armPressureGuard(read)
+	defer s.swapWatch.Stop()
+
+	waitUntil(t, 5*time.Second, func() bool { return ticks.Load() >= 20 })
+	if s.swapGuardTripped.Load() {
+		t.Fatal("WARN with zero disk swap IO tripped the serving guard")
+	}
+}

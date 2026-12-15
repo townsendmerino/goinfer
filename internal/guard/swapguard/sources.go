@@ -16,10 +16,12 @@ import (
 // the per-process threshold, so the backstop is never the lower of the two.
 const BackstopMB = 4096
 
-// PollInterval and ResumeAfter are the watch's sampling period and the serving half's resume hysteresis; variables so a test can shorten them.
+// PollInterval, LoadPollInterval and ResumeAfter are the watch's sampling periods and the serving half's resume hysteresis;
+// variables so a test can shorten them. LoadPollInterval is faster than PollInterval so sub-second .giw loads are observed.
 var (
-	PollInterval = 2 * time.Second
-	ResumeAfter  = 30 * time.Second
+	PollInterval     = 2 * time.Second
+	LoadPollInterval = 500 * time.Millisecond
+	ResumeAfter      = 30 * time.Second
 )
 
 // Source is one swap figure the guard watches and the growth over its baseline that trips it.
@@ -69,13 +71,20 @@ func Select(own decoder.SwapReader, ownWhy string, sys decoder.SwapReader) (srcs
 		fmt.Sprintf("%s (%s) +%d MB over baseline, system swap +%d MB as a backstop", probe.SelfSwapName, probe.SelfSwapWhat, mb, back), true
 }
 
-// Watch is the running samplers of a guard, one per Source.
-type Watch struct{ ws []*decoder.SwapWatch }
+// Watch is the running samplers of a guard, either one SwapWatch per Source or a PressureWatch.
+type Watch struct {
+	ws           []*decoder.SwapWatch
+	stopFn       func()
+	rebaselineFn func()
+}
 
 // Stop ends every sampler and blocks until each has exited. Safe on a nil receiver.
 func (w *Watch) Stop() {
 	if w == nil {
 		return
+	}
+	if w.stopFn != nil {
+		w.stopFn()
 	}
 	for _, x := range w.ws {
 		x.Stop()
@@ -86,6 +95,9 @@ func (w *Watch) Stop() {
 func (w *Watch) Rebaseline() {
 	if w == nil {
 		return
+	}
+	if w.rebaselineFn != nil {
+		w.rebaselineFn()
 	}
 	for _, x := range w.ws {
 		x.Rebaseline()

@@ -38,6 +38,9 @@ func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
 	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 1.0, "available_mb": nil}, 8000, nil, true); why != "" {
 		t.Fatalf("allow_unreadable_memory should pass: %q", why)
 	}
+	if why := vrStartVoid(map[string]any{"ncores": 8, "load1": 1.0, "available_mb": 10000.0, "pressure_level": "critical"}, 8000, nil, false); !strings.Contains(why, "critical") {
+		t.Fatalf("critical pressure start: %q", why)
+	}
 
 	// Swap verdict & swap_void.
 	if why := vrSwapVerdict(fPtr(0), nil, nil, map[string]string{}); why != "" {
@@ -68,6 +71,14 @@ func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
 	said := ""
 	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": nil, "swap_mb": 100.0}, nil, false, map[string]string{}, bPtr(true), func(m string) { said = m }); why != "" || !strings.Contains(said, "BENCH_ALLOW_NO_FREE_MEM=1") {
 		t.Fatalf("end allow unreadable mem: why=%q said=%q", why, said)
+	}
+	if why := vrEndVoid(start, map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "pressure_level": "critical"}, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "critical") {
+		t.Fatalf("end critical pressure not voided: %q", why)
+	}
+	psiStart := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0}
+	psiEnd := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "psi_full_total_us": 25000.0}
+	if why := vrEndVoid(psiStart, psiEnd, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "PSI full stall") {
+		t.Fatalf("end PSI full stall not voided: %q", why)
 	}
 
 	// peak_since & peak_file_is_final.

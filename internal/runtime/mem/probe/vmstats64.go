@@ -8,16 +8,20 @@ const vmStats64Size = 152
 // vmStats64 is the part of struct vm_statistics64 the formula reads, in pages.
 type vmStats64 struct {
 	free, active, inactive, wire, purgeable, speculative, compressor, external, internal uint32
+	swapins, swapouts                                                                    uint64
 }
 
 // decodeVMStats64 decodes the struct host_statistics64(HOST_VM_INFO64) fills, little-endian as on every Mac: four natural_t
-// counts, nine uint64s, purgeable and speculative, four uint64s, then compressor, throttled, external and internal page counts.
+// counts, nine uint64s, purgeable and speculative, four uint64s (decompressions, compressions, swapins, swapouts), then
+// compressor, throttled, external and internal page counts.
 func decodeVMStats64(b []byte) (vmStats64, bool) {
 	if len(b) != vmStats64Size {
 		return vmStats64{}, false
 	}
 	u := func(off int) uint32 { return binary.LittleEndian.Uint32(b[off:]) }
+	u64 := func(off int) uint64 { return binary.LittleEndian.Uint64(b[off:]) }
 	return vmStats64{free: u(0), active: u(4), inactive: u(8), wire: u(12), purgeable: u(88), speculative: u(92),
+		swapins: u64(112), swapouts: u64(120),
 		compressor: u(128), external: u(136), internal: u(140)}, true
 }
 
@@ -37,9 +41,19 @@ func fromVMStats64(s vmStats64, pageSize, physical int64) Reading {
 		App: app, Wired: pg(s.wire), Compressed: pg(s.compressor)}
 }
 
-// fromLevel is the macOS Available: level percent of physical, less PressureBuffer, and never below 0.
-func fromLevel(level int, physical int64) int64 {
-	return max(physical*int64(level)/100-PressureBuffer, 0)
+// macAvailable computes macOS available memory for load-time fit decisions: reclaimable pages (free + file-backed +
+// purgeable) plus half of inactive anonymous pages (cold app pages XNU can compress in RAM at ~2x without disturbing
+// active working sets), capped at physical less wired, compressed, and PressureBuffer. Unlike kern.memorystatus_level,
+// active app pages are never counted as available.
+func macAvailable(s vmStats64, pageSize, physical int64) int64 {
+	pg := func(n uint32) int64 { return int64(n) * pageSize }
+	free := max(pg(s.free)-pg(s.speculative), 0)
+	reclaimable := free + pg(s.external) + pg(s.purgeable)
+	app := max(pg(s.internal)-pg(s.purgeable), 0)
+	inactiveAnon := min(max(pg(s.inactive)-pg(s.external), 0), app)
+	headroom := reclaimable + inactiveAnon/2
+	ceiling := max(physical-pg(s.wire)-pg(s.compressor)-PressureBuffer, 0)
+	return min(headroom, ceiling)
 }
 
 // taskVMInfoRev3Bytes covers struct task_vm_info through ledger_phys_footprint_peak, which revision 3 of the struct added.
