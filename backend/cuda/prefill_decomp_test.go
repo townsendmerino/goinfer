@@ -20,7 +20,6 @@ import (
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
-	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/fidelity"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -834,7 +833,7 @@ func TestPT14_hd256LayerDiff(t *testing.T) {
 	type halfStat struct{ maxRel, worstCos float64 }
 	calls := 0
 	worstAll := 1.0
-	testgate.SetForTest(t, &attnFused256DiffForTest, func(r *cudaResident, l, startPos, M int, qB, ctxB Buffer) error {
+	rf.attn256DiffForTest = func(r *cudaResident, l, startPos, M int, qB, ctxB Buffer) error {
 		calls++
 		Ly := &r.layers[l]
 		nH, hd := r.nH, Ly.hd
@@ -917,7 +916,8 @@ func TestPT14_hd256LayerDiff(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "[diff] layer %2d pass@%5d M=%d |q|max=%.1f: worst cosine %.6f (%s), rows*heads under 0.9999: %d of %d; half0 worst cos %.6f maxrel %.2e; half1 worst cos %.6f maxrel %.2e; worst tile %d (%.6f)\n",
 			l, startPos, M, qmax, worstCos, worstAt, below, M*nH, halves[0].worstCos, halves[0].maxRel, halves[1].worstCos, halves[1].maxRel, wt, wtc)
 		return nil
-	})
+	}
+	defer func() { rf.attn256DiffForTest = nil }()
 	rf.fastAttn256 = true
 	defer func() { rf.fastAttn256 = false }()
 	rf.Reset()
@@ -968,9 +968,9 @@ func TestPT14_sensitivity(t *testing.T) {
 			embs[i] = slices.Clone(mc.EmbedResidentForTest(id))
 		}
 		run := func(fused bool, hook func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error) []float32 {
-			attnFused256DiffForTest = hook
+			rf.attn256DiffForTest = hook
 			rf.fastAttn256 = fused
-			defer func() { attnFused256DiffForTest, rf.fastAttn256 = nil, false }()
+			defer func() { rf.attn256DiffForTest, rf.fastAttn256 = nil, false }()
 			rf.Reset()
 			fa0 := rf.fastAttnLaunches
 			out, e := rf.PrefillLast(context.Background(), embs, 0)
@@ -1013,62 +1013,6 @@ func TestPT14_sensitivity(t *testing.T) {
 		}
 		rep("attn_fused_hd256", run(true, nil))
 	}
-}
-
-// TestPT14_refProbe prices a CPU reference for a PT14 fidelity gate (PT14_REF=<safetensors dir>): the checkpoint loaded
-// weight-only int8 with f32 activations and the exact attention (GOINFER_CPU_FAST_ATTENTION=0 in the environment), then one
-// batched prefill of each length in PT14_REF_N (default 512,2048), timed, with the process's peak resident memory.
-func TestPT14_refProbe(t *testing.T) {
-	testgate.RequireHeavy(t)
-	dir := os.Getenv("PT14_REF")
-	if dir == "" {
-		t.Skip("set PT14_REF")
-	}
-	gguf := modelPath("qwen3.6-35b-a3b-q4_k_m.gguf")
-	t0 := time.Now()
-	m, err := decoder.Load(dir, decoder.Options{Backend: "cpu", Quant: "int8", DirectLoad: true})
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	defer m.Close()
-	fmt.Fprintf(os.Stderr, "[ref] load %.1f s; %s\n", time.Since(t0).Seconds(), pt14VmHWM())
-	_, _, _, _, _, _, vocab := m.Dims()
-	tokens := kv0TextTokens(t, gguf)(vocab)
-	ns := []int{512, 2048}
-	if v := os.Getenv("PT14_REF_N"); v != "" {
-		ns = ns[:0]
-		for _, f := range strings.Split(v, ",") {
-			n, err := strconv.Atoi(f)
-			if err != nil {
-				t.Fatalf("PT14_REF_N: %v", err)
-			}
-			ns = append(ns, n)
-		}
-	}
-	for _, n := range ns {
-		ids := tokens(n, 4242)
-		t1 := time.Now()
-		out, err := m.PrefillLogitsForTest(context.Background(), ids, m.NewCache(n+64))
-		if err != nil {
-			t.Fatalf("prefill %d: %v", n, err)
-		}
-		s := time.Since(t1).Seconds()
-		fmt.Fprintf(os.Stderr, "[ref] prefill %5d tokens: %.1f s (%.1f tokens/s), argmax %d; %s\n", n, s, float64(n)/s, kv0Argmax(out), pt14VmHWM())
-	}
-}
-
-func pt14VmHWM() string {
-	b, err := os.ReadFile("/proc/self/status")
-	if err != nil {
-		return err.Error()
-	}
-	var parts []string
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(l, "VmHWM:") || strings.HasPrefix(l, "VmRSS:") || strings.HasPrefix(l, "VmSwap:") {
-			parts = append(parts, strings.Join(strings.Fields(l), " "))
-		}
-	}
-	return strings.Join(parts, ", ")
 }
 
 // pt14Corpora returns two token streams, the repository's non-test Go source and its docs' Markdown, each its files in path

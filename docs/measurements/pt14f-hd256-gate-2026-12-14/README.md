@@ -16,7 +16,8 @@ differs from one exact sample.
 
 An f32 or int8-weight reference of this model does not fit this box: a CPU reference (the bf16 checkpoint loaded weight-only
 int8, f32 activations, exact attention) prefilled 5.8 tokens/s and peaked at 58.9 GB resident with 6.8 GB of the process in
-swap, so one 24,576-token prompt would take over an hour. The reference used here is the text itself: the next tokens of a
+swap, so one 24,576-token prompt would take over an hour (`cpu-reference-probe.log`, 14:23 to 14:32 PST, `TestPT14_refProbe` at
+`1013292b1`, under the exclusive lock; the 1-minute load was 9.2 at its start, so the rate is a cost estimate only). The reference used here is the text itself: the next tokens of a
 real document.
 
 ## What is graded

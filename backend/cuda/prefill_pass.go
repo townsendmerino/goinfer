@@ -555,8 +555,8 @@ func (p *prefillPass) ordAttn(l int, Ly *cudaLayer, g *prefillLayerGeom, startPo
 			BlockX: attnFused256Threads, BlockY: 1, BlockZ: 1, SharedMemBytes: fsh}
 		attnErr = r.launch(r.bAttnFused256, cfg, r.kvScaled(l, attnArgs...)...)
 		r.fastAttnLaunches++
-		if attnErr == nil && attnFused256DiffForTest != nil {
-			attnErr = attnFused256DiffForTest(r, l, startPos, M, qBb, cctxB)
+		if attnErr == nil && r.attn256DiffForTest != nil {
+			attnErr = r.attn256DiffForTest(r, l, startPos, M, qBb, cctxB)
 		}
 	} else if fsh, use := r.useAttnFused(hd, M); use {
 		fcfg := LaunchConfig{GridX: uint32(r.nH),
@@ -1072,7 +1072,10 @@ type prefillKernels struct {
 	// it (choosePassKernels). Unlike the other levers it also serves a recurrent model,
 	// whose GEMMs stay exact.
 	fastAttn256, attn256Pass bool
-	prefillReady             bool // batched kernels loaded; PrefillLast usable
+	// attn256DiffForTest, when set (tests only), runs after each attn_fused_hd256 launch with the layer, the pass's start and
+	// rows, and its query and context buffers, so a test can run the exact kernel on the same inputs.
+	attn256DiffForTest func(r *cudaResident, l, startPos, M int, q, ctx Buffer) error
+	prefillReady       bool // batched kernels loaded; PrefillLast usable
 	// bRopeKVRagged and bAttnRagged are rope_kv_batched's and attn_batched's ragged twins (prefill_batched.cu); zero when not
 	// loaded, when a step's rows take decode's own gap.
 	bRopeKVRagged, bAttnRagged Pipeline
