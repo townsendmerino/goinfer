@@ -47,6 +47,10 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 		if s.inkP == nil {
 			return decline(fmt.Errorf("layer %d: the %v mixer requires Inkling 2 parameters", l, hl.mixer))
 		}
+	case decoder.MixerQwen4:
+		if s.q4P == nil {
+			return decline(fmt.Errorf("layer %d: the %v mixer requires Qwen4 parameters", l, hl.mixer))
+		}
 	default:
 		return decline(fmt.Errorf("layer %d: the %v mixer is not built on CUDA", l, hl.mixer))
 	}
@@ -59,6 +63,13 @@ func (s *buildState) planLayer(l int, hls []hlayer, loadAbort <-chan struct{}, e
 	hl.steps = progSteps
 	if hl.mixer == decoder.MixerInkling2 {
 		if e := s.planInkling2Layer(l, &hl, inkSeen, planExperts); e != nil {
+			return e
+		}
+		hls[l] = hl
+		return nil
+	}
+	if hl.mixer == decoder.MixerQwen4 {
+		if e := s.planQwen4Layer(l, &hl, sharedStack, sharedOne, planExperts); e != nil {
 			return e
 		}
 		hls[l] = hl

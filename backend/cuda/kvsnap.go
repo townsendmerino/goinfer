@@ -110,6 +110,8 @@ func (s *cudaKVSnapshot) Release() {
 // snapshotDecline is the refusal that needs no slot: the same ones CopyKV makes.
 func (r *cudaResident) snapshotDecline(end int) *residency.KVCopyDecline {
 	switch {
+	case r.q4 != nil:
+		return &residency.KVCopyDecline{Reason: "Qwen4-MoE prefix snapshots are not implemented"}
 	case end > r.ctxCap:
 		return &residency.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, r.ctxCap)}
 	}
@@ -117,7 +119,7 @@ func (r *cudaResident) snapshotDecline(end int) *residency.KVCopyDecline {
 }
 
 // KVSnapshotRecurrent is decoder.ResidentKVSubsystem's: a recurrent model's snapshots carry its state.
-func (r *cudaResident) KVSnapshotRecurrent() bool { return r.recurrent() }
+func (r *cudaResident) KVSnapshotRecurrent() bool { return r.recurrent() && r.q4 == nil }
 
 // snapshotRecurrentLayout places every recurrent layer's conv ring and state after words, and returns them and the words in all.
 func (r *cudaResident) snapshotRecurrentLayout(words int) ([]snapRecurrent, int) {

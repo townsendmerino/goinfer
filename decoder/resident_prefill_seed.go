@@ -79,6 +79,7 @@ func (m *Model) prefillSeedFrom(prompt []int, from int) int {
 	if from == 0 {
 		m.resHost().WritesFromZero()
 	}
+	m.qwen4PLE.ResetPrefix(prompt[:from])
 	return from
 }
 

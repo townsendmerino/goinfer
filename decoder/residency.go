@@ -953,10 +953,11 @@ func (m *Model) PrefillPath() (batched bool, reason string) {
 func (m *Model) embedResident(id int) []float32 { return m.embedResidentInto(id, nil) }
 
 // embedIsTableRow reports whether embedResidentInto is exactly m.w.Embed.Row: no embedding multiplier of either kind is
-// applied. A resident that gathers the next token's embedding itself (GreedyChainAvailable) is exact only then.
+// applied and no per-layer embedding tail is appended. A resident that gathers the next token's embedding itself
+// (GreedyChainAvailable) is exact only then.
 func (m *Model) embedIsTableRow() bool {
 	sc := m.w.Arch.EffectiveEmbedScale()
-	return (sc == 0 || sc == 1) && len(m.w.Arch.EmbedNorm) == 0
+	return (sc == 0 || sc == 1) && len(m.w.Arch.EmbedNorm) == 0 && m.BackendView().EmbedLen() == m.w.Arch.HiddenDim
 }
 
 // embedResidentInto is embedResident with a caller-owned destination: dst is reused when its
@@ -989,15 +990,21 @@ func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float3
 	m.w.Arch.ApplyEmbedScaleNorm(h, normact.RMS)
 	if n > hidden {
 		tail := row[hidden:]
-		e := m.cpuEngine()
-		e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
-		if m.seams.gemma4PLEDropToken {
-			// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
-			tok := make([]float32, len(tail))
-			m.w.PerLayerTokenEmbed.Row(id, tok)
-			sc := float32(math.Sqrt(float64(m.w.Arch.Gemma4.HiddenSizePerLayerInput)) / math.Sqrt2)
-			for i := range tail {
-				tail[i] -= tok[i] * sc
+		if m.w.Arch.Qwen4 != nil {
+			if err := m.qwen4PLE.GatherInto(id, m.w.Arch.Qwen4Head, m.w.Arch.Qwen4, tail); err != nil {
+				logs.Warnf("decoder: qwen4 PLE gather for token %d: %v", id, err)
+			}
+		} else {
+			e := m.cpuEngine()
+			e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
+			if m.seams.gemma4PLEDropToken {
+				// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
+				tok := make([]float32, len(tail))
+				m.w.PerLayerTokenEmbed.Row(id, tok)
+				sc := float32(math.Sqrt(float64(m.w.Arch.Gemma4.HiddenSizePerLayerInput)) / math.Sqrt2)
+				for i := range tail {
+					tail[i] -= tok[i] * sc
+				}
 			}
 		}
 	}
@@ -1015,11 +1022,12 @@ const (
 	MixerMLA                            // multi-head latent attention over a latent cache (DeepSeek-V2/V3, Kimi K2)
 	MixerInkling2                       // Inkling 2 layer visit (relative-bias attention, short convs, SITU MoE)
 	MixerShortConv                      // LFM2/LFM3 gated short-convolution mixer
+	MixerQwen4                          // Qwen4-MoE 4-stream gated residual layer (PLE, GDN/QSA, SparseMoE)
 )
 
 // Recurrent reports whether the mixer keeps per-sequence recurrent state instead of a KV cache.
 func (x ResidentMixer) Recurrent() bool {
-	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv
+	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
 }
 
 // BackendReport renders the load banner's backend field with int4LayoutSummary when non-empty.

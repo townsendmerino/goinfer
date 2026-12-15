@@ -134,7 +134,7 @@ func (L *cudaLayer) isMLA() bool      { return L.mixer == decoder.MixerMLA }
 
 // noKV reports whether the layer holds no attention K/V: the recurrent mixers and a feed-forward-only block.
 func (L *cudaLayer) noKV() bool {
-	return L.isDeltaNet() || L.mixer == decoder.MixerShortConv || L.mixer == decoder.MixerMamba || L.mixer == decoder.MixerNone
+	return L.isDeltaNet() || L.mixer == decoder.MixerShortConv || L.mixer == decoder.MixerMamba || L.mixer == decoder.MixerNone || L.q4Linear
 }
 
 // loadMambaKernels compiles mamba.ptx and nongated_act.ptx and binds the pipelines, and allocates the mixer's per-token scratch. needNonGated is true when
@@ -314,7 +314,7 @@ func (r *cudaResident) recurrent() bool { return r.dnet != nil || r.mamba != nil
 
 // batchedVerifyOK reports whether ForwardN may run its rows as one weight-stationary pass: batched kernels exist and no recurrent state would have to
 // advance token by token. VerifyPath reports the same answer.
-func (r *cudaResident) batchedVerifyOK() bool { return r.prefillReady && !r.recurrent() }
+func (r *cudaResident) batchedVerifyOK() bool { return r.prefillReady && !r.recurrent() && r.q4 == nil }
 
 // mambaState is cudaResident's Mamba-2 mixer and non-gated MLP: parameters, kernels and per-token scratch.
 type mambaState struct {

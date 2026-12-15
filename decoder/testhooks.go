@@ -115,6 +115,9 @@ func (m *Model) FinalNormForTest(h []float32) []float32 {
 // resident parity gates.
 func (m *Model) EmbedResidentForTest(id int) []float32 { return m.embedResident(id) }
 
+// ResetQwen4PLEForTest resets the host-side Qwen4 n-gram history tracker for a fresh resident sequence in tests.
+func ResetQwen4PLEForTest(m *Model) { m.qwen4PLE.ResetPrefix(nil) }
+
 // Gemma4ResidentMediaRowForTest exposes vlprep.Gemma4MediaRow for resident parity gates.
 func (m *Model) Gemma4ResidentMediaRowForTest(feature []float32) []float32 {
 	e := m.cpuEngine()

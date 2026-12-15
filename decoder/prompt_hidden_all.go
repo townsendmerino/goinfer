@@ -84,6 +84,7 @@ func (m *Model) promptHiddenAll(ctx context.Context, prompt []int) ([][]float32,
 func (m *Model) residualAllResident(ctx context.Context, ids []int) ([][]float32, error) {
 	a := m.w.Arch
 	m.resHost().ForgetScratch()
+	m.qwen4PLE.ResetPrefix(nil)
 	embs := make([][]float32, len(ids))
 	for i, id := range ids {
 		embs[i] = m.embedResident(id)

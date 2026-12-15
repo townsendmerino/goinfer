@@ -115,6 +115,9 @@ func (v BackendModelView) EmbedLen() int {
 	if g4 := v.m.w.Arch.Gemma4; g4 != nil {
 		n += v.m.w.Arch.NumLayers * g4.HiddenSizePerLayerInput
 	}
+	if q4 := v.m.w.Arch.Qwen4; q4 != nil && len(q4.PLELayerIDs) > 0 {
+		n += len(q4.PLELayerIDs) * q4.PLEEmbedDim
+	}
 	return n
 }
 
@@ -221,6 +224,8 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 		default: // nemoMLP, nemoMoE
 			return MixerNone, true
 		}
+	case a.Qwen4 != nil:
+		return MixerQwen4, true
 	case a.Qwen35 != nil && a.IsLinearLayer(i):
 		return MixerDeltaNet, true
 	case a.Granite != nil && a.IsMambaLayer(i):

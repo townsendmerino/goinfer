@@ -251,7 +251,7 @@ func (f FFNForm) String() string {
 var CUDA = &Support{
 	Backend: "cuda",
 	Kinds: []OpKind{OpNorm, OpProjQKV, OpQKNorm, OpRope, OpAttnTemp, OpAttention, OpOutGate, OpProjO, OpFFN, OpResidual, OpMLA, OpMamba2,
-		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2},
+		OpDeltaNet, OpShortConv, OpGatedAttn, OpGemma4Attn, OpGemma4MoE, OpPLE, OpLayerScale, OpInkling2, OpQwen4},
 	FFN: map[FFNForm][]ActKind{
 		FfnGated:       {ActSiLU, ActGeluTanh, ActGelu},
 		FfnNonGated:    {ActReLU2, ActGeluTanh},
@@ -276,7 +276,7 @@ var CUDAStep = func() *Support {
 	s := *CUDA
 	s.Backend = "cuda's batched step"
 	s.Kinds = slices.DeleteFunc(slices.Clone(CUDA.Kinds), func(k OpKind) bool {
-		return k == OpMLA || k == OpMamba2 || k == OpDeltaNet || k == OpShortConv || k == OpGemma4MoE || k == OpInkling2 || k == OpOutGate
+		return k == OpMLA || k == OpMamba2 || k == OpDeltaNet || k == OpShortConv || k == OpGemma4MoE || k == OpInkling2 || k == OpQwen4 || k == OpOutGate
 	})
 	s.FFN = map[FFNForm][]ActKind{}
 	for f, acts := range CUDA.FFN {

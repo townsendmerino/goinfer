@@ -3,6 +3,8 @@
 package cuda
 
 import (
+	"encoding/json"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -377,4 +379,201 @@ func TestOlmoHybridResident_kvOptions(t *testing.T) {
 		}
 		m.Close()
 	}
+}
+
+func runQwen4Parity(t *testing.T, ckpt, quant string, cacheExperts bool, cacheSlots int, seq []int, minCos float64) ([][]float32, *decoder.Model) {
+	t.Helper()
+	opts := decoder.Options{
+		Backend:         "cuda",
+		Quant:           quant,
+		MoECacheExperts: cacheExperts,
+		MoECacheSlots:   cacheSlots,
+	}
+	mRes, err := decoder.Load(ckpt, opts)
+	if err != nil {
+		t.Fatalf("load cuda (%s, cache=%v): %v", quant, cacheExperts, err)
+	}
+	rf := mRes.ResidentForwardForTest()
+	if rf == nil {
+		mRes.Close()
+		t.Fatalf("qwen4 did not go resident (%s, cache=%v) — path=%q decline=%s", quant, cacheExperts, mRes.DecodePath(), mRes.ResidentDecline())
+	}
+	t.Logf("resident decode path (%s, cache=%v): %s", quant, cacheExperts, mRes.DecodePath())
+
+	mCPU, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+	if err != nil {
+		mRes.Close()
+		t.Fatalf("load cpu (%s): %v", quant, err)
+	}
+	defer mCPU.Close()
+
+	cache := mCPU.NewCache(len(seq) + 1)
+	rf.Reset()
+	decoder.ResetQwen4PLEForTest(mRes)
+
+	var cudaLogits [][]float32
+	worst, first, agree := 1.0, 1.0, 0
+	for i, tok := range seq {
+		lc, err := mCPU.ForwardForTest(tok, cache)
+		if err != nil {
+			mRes.Close()
+			t.Fatalf("cpu forward[%d]: %v", i, err)
+		}
+		lr, err := rf.Forward(mRes.EmbedResidentForTest(tok), i)
+		if err != nil {
+			mRes.Close()
+			t.Fatalf("cuda forward[%d]: %v", i, err)
+		}
+		cudaLogits = append(cudaLogits, slices.Clone(lr))
+		if argmaxF32(lc) == argmaxF32(lr) {
+			agree++
+		}
+		cos, maxAbs := cosF32(lc, lr)
+		if i == 0 {
+			first = cos
+		}
+		if cos < worst {
+			worst = cos
+		}
+		if i == 0 || i == 7 || i == 11 || i == len(seq)-1 {
+			t.Logf("  pos %2d (tok %3d): cos=%.6f maxAbs=%.4g argmax=%d/%d", i, tok, cos, maxAbs, argmaxF32(lr), argmaxF32(lc))
+		}
+	}
+	t.Logf("  summary (%s, cache=%v): worst=%.6f first=%.6f drift=%.4f argmax=%d/%d",
+		quant, cacheExperts, worst, first, first-worst, agree, len(seq))
+	if worst < minCos {
+		t.Errorf("cosine too low (%s, cache=%v): worst %.6f < %.6f", quant, cacheExperts, worst, minCos)
+	}
+	if first-worst > 0.02 {
+		t.Errorf("cosine drifted (%s, cache=%v): tok0 %.6f -> worst %.6f", quant, cacheExperts, first, worst)
+	}
+	return cudaLogits, mRes
+}
+
+// TestQwen4_cudaResidentParity verifies CUDA GPU-resident Qwen4-MoE against the CPU path and the HF golden
+// across int8int8, int4, C' expert caching, Reset() second-sequence bit-identity, EOS PLE boundaries,
+// sparse QSA block selection past indexer_budget=8 (pos >= 11), and explicit named declines.
+func TestQwen4_cudaResidentParity(t *testing.T) {
+	requireCUDADevice(t)
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+
+	rawGold, err := os.ReadFile("../../decoder/testdata/qwen4_moe_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var gold struct {
+		PromptIDs  []int     `json:"prompt_ids"`
+		Argmax     int       `json:"argmax"`
+		LastLogits []float32 `json:"last_logits"`
+	}
+	if err := json.Unmarshal(rawGold, &gold); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+
+	seq := append(slices.Clone(gold.PromptIDs), 17, 29, 2, 41, 53, 67, 89, 101, 123, 145, 167, 189, 211, 233, 19, 31)
+
+	t.Run("int8int8", func(t *testing.T) {
+		logits, mRes := runQwen4Parity(t, ckpt, "int8int8", false, 0, seq, 0.995)
+		defer mRes.Close()
+		pLast := logits[len(gold.PromptIDs)-1]
+		cosG, _ := cosF32(gold.LastLogits, pLast)
+		t.Logf("  vs HF f32 golden: cos=%.6f argmax=%d (golden=%d)", cosG, argmaxF32(pLast), gold.Argmax)
+		if cosG < 0.99 {
+			t.Errorf("int8int8 vs HF golden cosine %.6f < 0.99", cosG)
+		}
+		if argmaxF32(pLast) != gold.Argmax {
+			t.Errorf("int8int8 argmax = %d, want golden %d", argmaxF32(pLast), gold.Argmax)
+		}
+
+		rf := mRes.ResidentForwardForTest()
+		rf.Reset()
+		decoder.ResetQwen4PLEForTest(mRes)
+		for i, tok := range seq[:16] {
+			lr, err := rf.Forward(mRes.EmbedResidentForTest(tok), i)
+			if err != nil {
+				t.Fatalf("replay forward[%d]: %v", i, err)
+			}
+			for j := range lr {
+				if math.Float32bits(lr[j]) != math.Float32bits(logits[i][j]) {
+					t.Fatalf("Reset replay diverged at pos %d vocab %d: got %g, want %g", i, j, lr[j], logits[i][j])
+				}
+			}
+		}
+	})
+
+	var int4Logits [][]float32
+	t.Run("int4", func(t *testing.T) {
+		var mRes *decoder.Model
+		int4Logits, mRes = runQwen4Parity(t, ckpt, "int4", false, 0, seq, 0.98)
+		defer mRes.Close()
+	})
+
+	t.Run("int4_cache_experts", func(t *testing.T) {
+		cachedLogits, mRes := runQwen4Parity(t, ckpt, "int4", true, 2, seq, 0.98)
+		defer mRes.Close()
+		rf := mRes.ResidentForwardForTest()
+		cr, ok := rf.(*cudaResident)
+		if !ok {
+			t.Fatalf("expected *cudaResident, got %T", rf)
+		}
+		st, enabled := cr.ExpertCacheStats()
+		if !enabled || st.Hits+st.Misses == 0 {
+			t.Fatalf("C' expert cache did not run: enabled=%v stats=%+v", enabled, st)
+		}
+		t.Logf("  C' expert cache stats: slots=%d hits=%d misses=%d", st.Slots, st.Hits, st.Misses)
+		if len(int4Logits) == len(cachedLogits) {
+			for i := range cachedLogits {
+				for j := range cachedLogits[i] {
+					if math.Float32bits(cachedLogits[i][j]) != math.Float32bits(int4Logits[i][j]) {
+						t.Fatalf("C' cached int4 diverged from uncached int4 at pos %d vocab %d: %g vs %g",
+							i, j, cachedLogits[i][j], int4Logits[i][j])
+					}
+				}
+			}
+		}
+	})
+
+	t.Run("declines", func(t *testing.T) {
+		mG32, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8", ActQuantGroup: 32})
+		if err != nil {
+			t.Fatalf("load actG32: %v", err)
+		}
+		defer mG32.Close()
+		if mG32.ResidentForwardForTest() != nil {
+			t.Errorf("actG32 should decline for Qwen4-MoE, got resident")
+		}
+		if !strings.Contains(mG32.ResidentDecline(), "Qwen4-MoE") {
+			t.Errorf("actG32 decline %q should name Qwen4-MoE", mG32.ResidentDecline())
+		}
+
+		if mI8, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int4", KVPrecision: "i8"}); err == nil {
+			mI8.Close()
+			t.Errorf("expected error for explicit KVPrecision=i8 on qwen4_moe")
+		} else if !strings.Contains(err.Error(), "qwen4_moe") {
+			t.Errorf("kv i8 error %q should name qwen4_moe", err.Error())
+		}
+
+		mRes, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int4"})
+		if err != nil {
+			t.Fatalf("load default int4: %v", err)
+		}
+		defer mRes.Close()
+		rf := mRes.ResidentForwardForTest()
+		if rf == nil {
+			t.Fatalf("default int4 load should stay resident; decline=%s", mRes.ResidentDecline())
+		}
+		cr := rf.(*cudaResident)
+		if cr.kvI8 || cr.kvF16 {
+			t.Errorf("Qwen4-MoE default KV must stay f32, got kvF16=%v kvI8=%v", cr.kvF16, cr.kvI8)
+		}
+		if batched, why := cr.PrefillPath(); batched || !strings.Contains(why, "Qwen4-MoE") {
+			t.Errorf("PrefillPath() = (%v, %q), want sequential naming Qwen4-MoE", batched, why)
+		}
+		if batched, _ := cr.VerifyPath(); batched {
+			t.Errorf("VerifyPath() = batched, want sequential for Qwen4-MoE")
+		}
+	})
 }

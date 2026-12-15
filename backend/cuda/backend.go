@@ -131,6 +131,9 @@ type hlayer struct {
 
 	// Inkling 2: non-nil only on the first visit of each physical layer.
 	ink *hostInkling2Phys
+
+	// Qwen4-MoE: non-nil on every layer of a qwen4_moe model.
+	q4 *hostQwen4Layer
 }
 
 // BuildResident builds a resident CUDA decoder from a loaded Model: host-packs the int4/int8/f32 projections, spawns a
@@ -401,6 +404,8 @@ func cudaMixerOf(ops []program.Op) (mixer decoder.ResidentMixer, ffn, ok bool) {
 		return decoder.MixerMLA, ffn, true
 	case program.MixerInkling2:
 		return decoder.MixerInkling2, false, true
+	case program.MixerQwen4:
+		return decoder.MixerQwen4, false, true
 	}
 	return 0, ffn, false
 }

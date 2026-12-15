@@ -258,7 +258,9 @@ type cudaLayer struct {
 	// per token flows through unchanged. nil unless r.graphs.
 	gSegA, gSegB, gSegC *gpu.Graph
 
-	ink *inkling2VisitLayer
+	ink      *inkling2VisitLayer
+	q4Linear bool // Qwen4-MoE linear_attention (GDN) layer: owns no KV cache (noKV)
+	q4       *qwen4Layer
 }
 
 // lookupKnob reads one operator knob from the model's snapshot. A resident built by hand in a test, with no
@@ -336,6 +338,7 @@ type cudaResident struct {
 	shortConvState
 	mambaState
 	ink *inkling2Resident
+	q4  *qwen4Resident
 	nat *nativeKernelSet // native_moe.ptx, loaded with the first native expert stack
 	ckptState
 	loraBind
@@ -803,7 +806,7 @@ func (r *cudaResident) VerifyPath() (bool, string) {
 // *Model decodes from the previous one's state. The state buffers are allocated zeroed, so the FIRST generation is
 // correct either way, which is exactly what makes the omission invisible to a single-sequence test.
 func (r *cudaResident) Reset() {
-	if r.dnet == nil && r.sconv == nil && r.mamba == nil && r.ink == nil {
+	if r.dnet == nil && r.sconv == nil && r.mamba == nil && r.ink == nil && r.q4 == nil {
 		return
 	}
 	// Reset satisfies the cross-backend ResidentForward interface and returns nothing, so a failed re-zero cannot be
@@ -828,6 +831,9 @@ func (r *cudaResident) resetState() error {
 		return e
 	}
 	if e := r.resetInkling2State(); e != nil {
+		return e
+	}
+	if e := r.resetQwen4State(); e != nil {
 		return e
 	}
 	if recurrentResetEverySlotForTest {
@@ -1239,6 +1245,9 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 		// row (what every other model passes) would silently read the previous token's inputs: refuse by length, here, for every entry point.
 		return fmt.Errorf("cuda: Gemma 4 E-model embedding row has %d floats, want %d (hidden %d + %d layers x PLE width %d)", len(emb), r.embLen, r.hidden, r.nLayers, r.pleP)
 	}
+	if r.q4 != nil && len(emb) != r.embLen {
+		return fmt.Errorf("cuda: Qwen4-MoE embedding row has %d floats, want %d (hidden %d + %d PLE floats)", len(emb), r.embLen, r.hidden, r.q4.params.pleEmbTotal)
+	}
 	if e := r.uploadEmb(emb, pos); e != nil {
 		return e
 	}
@@ -1268,11 +1277,17 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 	// their K/V in the cache, and the head is a big-vocab matmul + ~1 MB readback + softcap. The layer
 	// loop above already wrote this position's K/V identically, so decode stays byte-identical.
 	if head {
-		if e := r.inkling2Final(); e != nil {
-			return e
-		}
-		if e := r.normBias(r.x, r.finalNorm, r.finalNormBias, r.aq, r.aSc); e != nil {
-			return e
+		if r.q4 != nil {
+			if e := r.qwen4Final(); e != nil {
+				return e
+			}
+		} else {
+			if e := r.inkling2Final(); e != nil {
+				return e
+			}
+			if e := r.normBias(r.x, r.finalNorm, r.finalNormBias, r.aq, r.aSc); e != nil {
+				return e
+			}
 		}
 		if e := r.doG(r.lmW, r.aq, r.aSc, nullBias, r.logits, 0); e != nil {
 			return e
@@ -1432,45 +1447,6 @@ func (r *cudaResident) actScaleLen(k int) int {
 		return 2 * k / 32 // scales, then aS·Σaq per group (quantG32; read by gemv_q4k_g32)
 	}
 	return 1
-}
-
-// wkCode is actgroup.cu's WK_* code for a per-32 weight kind (fused_rms_qkv_g32 / fused_rms_gu_g32).
-func wkCode(kind string) int32 {
-	switch kind {
-	case "q6k":
-		return 4
-	case "q5k":
-		return 3
-	case "q4k":
-		return 2
-	case "int4":
-		return 1
-	default:
-		return 0 // int8
-	}
-}
-
-// g32Fusable reports whether every listed projection has a kind the fused per-32 kernels read.
-func g32Fusable(kinds ...string) bool {
-	for _, k := range kinds {
-		if k != "int8" && k != "int4" && k != "q4k" && k != "q5k" && k != "q6k" {
-			return false
-		}
-	}
-	return true
-}
-
-// wkScale is a projection's scale argument for the fused per-32 kernels: the int8 row scales, the
-// int4 f16 group scales, or null for the block kinds (their scales live in the super-blocks).
-func wkScale(w cudaWQ) KernelArg {
-	switch w.kind {
-	case "q4k", "q5k", "q6k":
-		return ArgNull()
-	case "int4":
-		return Arg(w.ws16)
-	default:
-		return Arg(w.ws)
-	}
 }
 
 // fusedG32MaxHidden is the widest hidden size the fused per-32 kernels are used at: the largest size measured to

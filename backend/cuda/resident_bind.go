@@ -565,3 +565,42 @@ func (s *buildState) bindMoEKernels(r *cudaResident, nLayers int) error {
 	}
 	return nil
 }
+
+// wkCode is actgroup.cu's WK_* code for a per-32 weight kind (fused_rms_qkv_g32 / fused_rms_gu_g32).
+func wkCode(kind string) int32 {
+	switch kind {
+	case "q6k":
+		return 4
+	case "q5k":
+		return 3
+	case "q4k":
+		return 2
+	case "int4":
+		return 1
+	default:
+		return 0 // int8
+	}
+}
+
+// g32Fusable reports whether every listed projection has a kind the fused per-32 kernels read.
+func g32Fusable(kinds ...string) bool {
+	for _, k := range kinds {
+		if k != "int8" && k != "int4" && k != "q4k" && k != "q5k" && k != "q6k" {
+			return false
+		}
+	}
+	return true
+}
+
+// wkScale is a projection's scale argument for the fused per-32 kernels: the int8 row scales, the
+// int4 f16 group scales, or null for the block kinds (their scales live in the super-blocks).
+func wkScale(w cudaWQ) KernelArg {
+	switch w.kind {
+	case "q4k", "q5k", "q6k":
+		return ArgNull()
+	case "int4":
+		return Arg(w.ws16)
+	default:
+		return Arg(w.ws)
+	}
+}
