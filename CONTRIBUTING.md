@@ -44,7 +44,9 @@ Run the smallest check that can answer the question; the day loop is seconds, no
   variable production code reads and a test fails on one not listed. A new setting is a `decoder.Options` field.
 
 **CI runs no CUDA or Metal device test.** A green CI run, or goldens run on another architecture, does not verify a change to a
-GPU backend. Say in the pull request which device tests ran, on what hardware, or say that none did.
+GPU backend. Say in the pull request which device tests ran, on what hardware, or say that none did. To run the CUDA device suite on
+your own card, read `docs/measurements/cuda-device-suite-2026-10-18/README.md`: a fresh clone lacks some gitignored tiny fixtures, and
+the tests that need them skip, as expected (its "On a fresh clone" paragraph lists them).
 
 ## Numbers
 
