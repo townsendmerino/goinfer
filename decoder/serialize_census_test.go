@@ -123,6 +123,8 @@ var censusList = []string{
 	"testdata/minicpm5-moe-tiny",
 	// muse-glimmer-tiny: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/NoPE full, sigmoid attn gate, output_multiplier + final softcap.
 	"testdata/muse-glimmer-tiny",
+	// nanbeige-tiny: looped Llama (2 physical layers x 2 loops = 4 visits, FinalNorm between loops).
+	"testdata/nanbeige-tiny",
 	// glm4-tiny: Sandwich4 RMSNorm, fused gate_up, QKV bias, 50% partial pairwise RoPE.
 	"testdata/glm4-tiny",
 	// exaone4-tiny: NormPostOnly, per-head QK-norm, 3:1 sliding + NoPE full attention.

@@ -1,0 +1,25 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant"
+  ],
+  "own": [
+    "decoder/nanbeige_test.go",
+    "decoder/config/config_nanbeige.go",
+    "internal/runtime/families/arch_nanbeige.go",
+    "internal/runtime/ggufconfig/nanbeige.go"
+  ],
+  "deps_hash": "sha256:585539c90e5199eb45018f4f169ceb2670fa33e2d8735b1b9aa6f277d370e5a7",
+  "status": "validated",
+  "validated_at": "HEAD",
+  "date": "2026-12-14",
+  "reference": "refforward v0.28.0 f64 (NanbeigeForCausalLM, tiny random, num_loops=2), anchored to Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (float64 eager); real-weight CPU Q4_K_M coherence on Nanbeige/Nanbeige4.3-3B-GGUF",
+  "machine": "darwin-arm64",
+  "method": "full-forward-oracle",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

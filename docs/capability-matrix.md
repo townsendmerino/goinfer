@@ -122,6 +122,8 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 
 > **Muse Glimmer** — Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, 3:1 sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap
 
+> **Nanbeige** — Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops
+
 > **OLMo 1** — Ai2 OLMo 1 (1B/7B): parameter-free LayerNorm, MHA/GQA, NeoX RoPE, SwiGLU MLP
 
 > **OLMoE** — Ai2 OLMoE (1B-7B): Pre2 RMSNorm, GQA, whole-vector QK-norm, top-k SwiGLU MoE
@@ -204,6 +206,7 @@ with `go test ./decoder -run CapabilityMatrix -update`.
 | Mistral | `mistral` | dense | all-layer | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | Mixtral | `mixtral` | sparse, no-shared | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Muse Glimmer | `muse_glimmer`, `muse_glimmer_text` | dense | interleave | yes | full | RMSNorm, sandwich | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
+| Nanbeige | `nanbeige` | dense | none | no | full | RMSNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | no | full-oracle 100.0%/1.00000 |
 | OLMo 1 | `olmo` | dense | none | no | full | LayerNorm, pre-norm | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
 | OLMoE | `olmoe` | sparse, no-shared | none | yes | full | RMSNorm, pre-norm | SwiGLU | no | safetensors | text | yes | experimental: tiny-oracle 100.0%/1.00000 |
 | Olmo 2 | `olmo2` | dense | none | yes | full | RMSNorm, post-only | SwiGLU | no | safetensors, GGUF | text | yes | full-oracle 100.0%/1.00000 |
