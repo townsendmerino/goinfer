@@ -75,8 +75,15 @@ func loadEmbedTable(st *safetensors.SafetensorsFile, name string, rows, cols int
 func finishLayers(w *darch.Weights, arch *darch.Architecture, loadLayer func(i int) error, sink *StreamWriter, id string, abort <-chan struct{}) (*darch.Weights, error) {
 	n := len(w.Layers)
 	if sink == nil {
-		if err := ParallelLayers(n, abort, loadLayer); err != nil {
+		loadN := n
+		if arch.LoopLayers > 0 && arch.LoopLayers < n {
+			loadN = arch.LoopLayers
+		}
+		if err := ParallelLayers(loadN, abort, loadLayer); err != nil {
 			return nil, err
+		}
+		for i := loadN; i < n; i++ {
+			w.Layers[i] = w.Layers[i%loadN]
 		}
 		return w, nil
 	}
@@ -163,7 +170,7 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 	qDim := cfg.NumHeads * headDim    // query projection rows
 	kvDim := cfg.NumKVHeads * headDim // key/value projection rows (narrower under GQA)
 
-	w := &darch.Weights{Cfg: *cfg, Arch: arch, ST: st, Schema: s, Layers: make([]darch.LayerWeights, cfg.NumLayers)}
+	w := &darch.Weights{Cfg: *cfg, Arch: arch, ST: st, Schema: s, Layers: make([]darch.LayerWeights, arch.NumLayers)}
 
 	// The released qwen3_5_moe ships as a VL model: its TEXT DECODER lives under
 	// model.language_model.* with the MoE experts stored as fused+stacked tensors
@@ -211,6 +218,9 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		return topPrefix + n
 	}
 	tn := func(i int, suf string) string {
+		if arch.LoopLayers > 0 {
+			i %= arch.LoopLayers
+		}
 		if stripModel {
 			return topPrefix + fmt.Sprintf("%slayers.%d.%s", modelPrefix, i, suf)
 		}

@@ -316,6 +316,12 @@ func representativeConfig(modelType string) *Config {
 			LinearNumKeyHeads: 4, LinearNumValueHeads: 4, LinearAllowNegEigval: true,
 			RopeParameters: json.RawMessage(`{"rope_theta":null}`),
 		}
+	case "nanbeige":
+		return &Config{
+			ModelType: "nanbeige", VocabSize: 128, HiddenDim: 32, NumLayers: 2, NumHeads: 4,
+			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5,
+			RoPEGlobalBase: 120000000, FullAttentionInterval: 2, HiddenAct: "silu",
+		}
 	case "olmicro":
 		return &Config{
 			ModelType: "olmicro", VocabSize: 128, HiddenDim: 64, NumLayers: 4, NumHeads: 4,
@@ -760,6 +766,7 @@ var familyDocs = map[string]familyDoc{
 	"aion_instruct":       {"Aion 1.0 Instruct", "Microsoft Aion 1.0 Instruct (2.3B): pre-norm GQA with per-head QK-norm, tied head, irregular sliding/full schedule, YaRN on full layers only", "safetensors", "text"},
 	"olmo_hybrid":         {"Olmo Hybrid", "Ai2 Olmo Hybrid (7B): qwen3.5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, MIXED norm placement per layer kind, no RoPE at all", "safetensors", "text"},
 	"olmicro":             {"Olmicro", "Ai2 Olmicro (275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm", "safetensors", "text"},
+	"nanbeige":            {"Nanbeige", "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops", "safetensors, GGUF", "text"},
 	// InternLM3 shares Llama's ROW deliberately. It is not a family riding llama's code with
 	// its own shape — it IS a llama, down to the tensor names, so the matrix should say
 	// "Llama: llama, internlm3" rather than open a second row that competes for the same
@@ -823,6 +830,7 @@ var siteTasks = map[string]bool{"chat": true, "code": true, "vision": true, "aud
 var siteDocs = map[string]siteDoc{
 	"olmo_hybrid":      {"Ai2's 7B hybrid: mostly linear-attention layers, a few full-attention ones, no position encoding at all.", []string{"chat"}},
 	"olmicro":          {"Ai2's compact hybrid (275M-2.7B): Gated DeltaNet with NoPE gated full attention and embedding RMSNorm.", []string{"chat"}},
+	"nanbeige":         {"Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.", []string{"chat", "code"}},
 	"qwen3_next":       {"Qwen's 80B mixture-of-experts with about 3B active per token, on hybrid attention.", []string{"chat"}},
 	"qwen4_moe":        {"Alibaba's Qwen4 mixture-of-experts (35B-A3B): 4-stream gated residual, Gated DeltaNet + QSA block-sparse attention, and PLE n-gram embedding.", []string{"chat", "code"}},
 	"qwen3_5_moe":      {"Qwen3.5 and 3.6 mixture-of-experts on hybrid attention.", []string{"chat"}},

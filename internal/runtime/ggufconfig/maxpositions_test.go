@@ -107,6 +107,7 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 		{"qwen35moe", dense("qwen35moe")},
 		{"qwen35", dense("qwen35")},
 		{"qwen4exp", dense("qwen4exp")},
+		{"nanbeige", dense("nanbeige")},
 		{"qwen3moe", dense("qwen3moe")},
 		{"laguna", dense("laguna")},
 		{"glm4moe", dense("glm4moe")},

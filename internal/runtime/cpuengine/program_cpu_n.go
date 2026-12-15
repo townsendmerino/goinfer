@@ -132,7 +132,12 @@ func (m *Engine) WalkBatch(reqCtx context.Context, prog *layerProgram, h []float
 					copy(dst, src)
 					break
 				}
-				w, b := lw.NormWeights(o.Norm)
+				var w, b []float32
+				if o.Norm.Slot == slotFinal {
+					w, b = m.W.FinalNorm, m.W.FinalNormBias
+				} else {
+					w, b = lw.NormWeights(o.Norm)
+				}
 				parallelRows(K, hidden, func(lo, hi int) {
 					for i := lo; i < hi; i++ {
 						ApplyNorm(o.Norm, row(dst, i, hidden), row(src, i, hidden), w, b, hidden)
@@ -458,7 +463,12 @@ func (m *Engine) WalkMulti(prog *layerProgram, h []float32, caches []*Cache) ([]
 			switch o.Kind {
 			case opNorm:
 				src, dst := reg(o.In), reg(o.Out)
-				w, bias := lw.NormWeights(o.Norm)
+				var w, bias []float32
+				if o.Norm.Slot == slotFinal {
+					w, bias = m.W.FinalNorm, m.W.FinalNormBias
+				} else {
+					w, bias = lw.NormWeights(o.Norm)
+				}
 				for b := range B {
 					ApplyNorm(o.Norm, row(dst, b, hidden), row(src, b, hidden), w, bias, hidden)
 				}

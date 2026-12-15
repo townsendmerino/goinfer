@@ -112,6 +112,9 @@ const (
 	// FeatQwen4 covers a Qwen4-MoE layer (opQwen4): 4-stream gated residual hyper-connections,
 	// QSA block-sparse attention indexer, and PLE n-gram embedding. CPU-only for now.
 	FeatQwen4 ResidentFeature = "qwen4"
+	// FeatLoopedLayers marks a looped decoder that re-runs its physical layer stack across multiple
+	// loops (Nanbeige: optional FinalNorm between loops). CPU-only until GPU residency is verified.
+	FeatLoopedLayers ResidentFeature = "looped-layers"
 )
 
 // ResidentFeatures derives the features this architecture actually needs from its own flags.
@@ -202,6 +205,7 @@ func (a *Architecture) ResidentFeatures() []ResidentFeature {
 	add(a.KDA != nil, FeatKDA)
 	add(a.Inkling2 != nil, FeatInkling2)
 	add(a.Qwen4 != nil, FeatQwen4)
+	add(a.LoopLayers > 0, FeatLoopedLayers)
 	// Pairwise rotation (Cohere/Cohere2/Aya/GLM-OCR) and, on top of it, pairwise m-RoPE sections
 	// (GLM-OCR). pairwiseRoPE is the one predicate the resident accessor reads too, so the feature
 	// and the kernel selection cannot drift.
@@ -265,6 +269,7 @@ func (a *Architecture) FeaturesOutsideProgram() []ResidentFeature {
 		switch {
 		case f == FeatPerLayerQueryHeads:
 		case f == FeatNSA:
+		case f == FeatLoopedLayers:
 		case (f == FeatGatedGELUErf || f == FeatGatedActUnknown) && a.Gemma4 != nil && a.MoE != nil:
 		default:
 			continue

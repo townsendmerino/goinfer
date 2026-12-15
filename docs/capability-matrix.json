@@ -1057,6 +1057,31 @@
     "parity": "experimental: tiny-oracle 100.0%/1.00000"
   },
   {
+    "name": "nanbeige",
+    "model_types": [
+      "nanbeige"
+    ],
+    "display_name": "Nanbeige",
+    "description": "Nanbeige4.3-3B: looped Llama (Pre2 RMSNorm + GQA + NeoX RoPE + SwiGLU) repeated num_loops times with FinalNorm between loops",
+    "summary": "Nanbeige4.3-3B: a compact 3B looped transformer that reuses its 22 layers across two passes.",
+    "tasks": [
+      "chat",
+      "code"
+    ],
+    "coverage_axis": "softmax-GQA",
+    "moe": "dense",
+    "sliding_window": "none",
+    "qk_norm": false,
+    "rope_style": "full",
+    "norm": "RMSNorm, pre-norm",
+    "activation": "SwiGLU",
+    "tied_lm_head": false,
+    "loaders": "safetensors, GGUF",
+    "modality": "text",
+    "gpu_residency_eligible": false,
+    "parity": "full-oracle 100.0%/1.00000"
+  },
+  {
     "name": "olmo",
     "model_types": [
       "olmo"

@@ -65,6 +65,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// projection, not qwen3.5's double-width q-gate (Architecture.qwen35.AttnGate).
 	"olmo_hybrid": {darch.FeatDeltaNet, darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole},
 	"olmicro":     {darch.FeatAttnOutputGateSigmoid, darch.FeatDeltaNet, darch.FeatEmbedScale, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSandwichNorm},
+	"nanbeige":    {darch.FeatLoopedLayers},
 	// InternLM3 is a llama alias: same descriptor, so the same (empty) feature profile.
 	// Its dynamic-NTK rope resolves to no scaling at all in-window, so it does not even
 	// need FeatRopeMscale.
@@ -253,6 +254,7 @@ var admissionGolden = map[string][]string{
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
 	"spark2_5": {"cuda", "metal"},
 	"olmicro":  {"cuda", "metal"},
+	"nanbeige": {},
 	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
 	// rolling window, so every one declines. CPU-only until a bridge lands.
 	"lfm2":          {"cuda", "metal"},
@@ -557,6 +559,7 @@ func TestResidentFeatures_derivation(t *testing.T) {
 		{"final-softcap", func(a *darch.Architecture) { a.FinalLogitSoftcap = 30 }, darch.FeatFinalLogitSoftcap},
 		{"attn-softcap", func(a *darch.Architecture) { a.AttnLogitSoftcap = 30 }, darch.FeatAttnLogitSoftcap},
 		{"sandwich", func(a *darch.Architecture) { a.NormPlacement = darch.NormSandwich4 }, darch.FeatSandwichNorm},
+		{"looped-layers", func(a *darch.Architecture) { a.LoopLayers = 2 }, darch.FeatLoopedLayers},
 		{"layer-norm", func(a *darch.Architecture) { a.Norm = darch.NormLayer }, darch.FeatLayerNorm},
 		{"parallel-block", func(a *darch.Architecture) { a.NormPlacement = darch.NormParallel }, darch.FeatParallelBlock},
 		{"nope", func(a *darch.Architecture) { a.LayerNoPE = func(int) bool { return true } }, darch.FeatNoPE},
