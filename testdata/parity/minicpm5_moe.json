@@ -11,9 +11,9 @@
     "internal/runtime/families/arch_minicpm5.go",
     "internal/runtime/ggufconfig/minicpm5.go"
   ],
-  "deps_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "deps_hash": "sha256:1b57177493dd96dd3b8e9d0bdca25d3c2f30fe9b311ada7d5eaaec29a239d9a4",
   "status": "experimental",
-  "validated_at": "HEAD",
+  "validated_at": "63d9a64ad",
   "date": "2026-12-14",
   "reference": "refforward v0.26.0 f64, anchored to transformers 5.27.1 MiniCPM5MoeForCausalLM (testdata/anchor_minicpm5_moe.py, tiny random)",
   "machine": "darwin-arm64",
