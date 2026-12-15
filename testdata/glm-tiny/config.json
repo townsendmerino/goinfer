@@ -2,13 +2,13 @@
   "architectures": [
     "Glm4MoeForCausalLM"
   ],
-  "attention_bias": false,
+  "attention_bias": true,
   "attention_dropout": 0.0,
   "bos_token_id": null,
   "dtype": "float32",
   "eos_token_id": null,
   "first_k_dense_replace": 1,
-  "head_dim": 16,
+  "head_dim": 32,
   "hidden_act": "silu",
   "hidden_size": 64,
   "initializer_range": 0.02,
@@ -33,7 +33,7 @@
     "rope_theta": 10000.0,
     "rope_type": "default"
   },
-  "routed_scaling_factor": 1.0,
+  "routed_scaling_factor": 2.5,
   "tie_word_embeddings": false,
   "topk_group": 1,
   "transformers_version": "5.12.0",

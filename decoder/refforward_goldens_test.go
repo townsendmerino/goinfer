@@ -13,7 +13,9 @@ package decoder
 // expect_continuation_ids, the first golden's greedy continuation, so a regeneration that moves a token fails instead
 // of writing. The two Hunyuan-V1 families are pinned at v0.25.0: their weights are of that group, and their configs
 // carry the released rotary scaling, set by scripts/pin_hunyuan_tiny_rope_alpha.py, which also wrote the Hugging Face
-// goldens refforward anchors on (anchors.md, "HunYuan V1 rope alpha").
+// goldens refforward anchors on (anchors.md, "HunYuan V1 rope alpha"). The olmoe, dots1, mixtral, glm-tiny, glm-tiny-bias,
+// seed-oss and qwen3vlmoe fixtures carry the config values their released checkpoints set, written by
+// scripts/pin_tiny_released_values.py, whose float64 transformers goldens those lines' output was checked against.
 //
 // llama-nsa's line is a shell command, so it needs sh and gunzip: its weights are committed as
 // testdata/llama_nsa_tiny.safetensors.gz and its config as testdata/llama_nsa_tiny_config.json, the same two files

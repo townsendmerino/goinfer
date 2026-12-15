@@ -13,16 +13,16 @@
     "testdata/glm-tiny",
     "testdata/glm-tiny-bias"
   ],
-  "deps_hash": "sha256:b262ea8762e07d2b3a45d87bb941a04c3aded1abbc26df1a2dd34ace74376f60",
+  "deps_hash": "sha256:289e1fa7ec6f4421229c5d2ea60c7d200b60be3ebdfd5d283919343196369db6",
   "status": "experimental",
-  "validated_at": "7b50947a",
-  "date": "2026-10-05",
-  "reference": "HF f32 (glm-tiny seeded fixture)",
-  "machine": "linux-amd64",
+  "validated_at": "b9453ffa4",
+  "date": "2026-12-15",
+  "reference": "refforward v0.6.0 f64, checked against the transformers 5.16.1 float64 goldens of scripts/pin_tiny_released_values.py (glm-tiny: the GLM-4.5/4.6/4.7 shape; glm-tiny-bias: the GLM-4.5-Air shape; head_dim decoupled, non-zero e_score_correction_bias); refforward's anchor is the HF f32 golden",
+  "machine": "darwin-arm64",
   "method": "tiny-golden",
   "metrics": {
     "argmax_pct": 100.0,
-    "cosine_min": 1.00000,
-    "cosine_mean": 1.00000
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
   }
 }
