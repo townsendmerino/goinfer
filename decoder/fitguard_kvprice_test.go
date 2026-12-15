@@ -2,8 +2,10 @@ package decoder
 
 import (
 	"fmt"
-	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"testing"
+
+	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem/probe"
 )
 
 // hostKVFixture is a census fixture the guard prices and the CPU loads: its config as the guard reads it, and the loaded model.
@@ -24,7 +26,7 @@ func hostKVFixtures(t *testing.T) []hostKVFixture {
 			t.Logf("%s: no config (%v), passed over", fam.name, err)
 			continue
 		}
-		m, err := censusLoad(fam.path, "f32")
+		m, err := hostKVLoad(fam.path, "")
 		if err != nil {
 			t.Logf("%s: does not load (%v), passed over", fam.name, err)
 			continue
@@ -102,7 +104,7 @@ func TestHostFitKV_isMetalsPrice(t *testing.T) {
 				}
 				var price int64
 				if p.metalSizing {
-					m, err := censusLoadKV(fx.path, kv)
+					m, err := hostKVLoad(fx.path, kv)
 					if err != nil {
 						t.Fatalf("%s: %v", where, err)
 					}
@@ -117,7 +119,7 @@ func TestHostFitKV_isMetalsPrice(t *testing.T) {
 					moved++
 				}
 				if half := p.ctx / 2; half > 0 && p.metalSizing {
-					m, _ := censusLoadKV(fx.path, kv)
+					m, _ := hostKVLoad(fx.path, kv)
 					if got, held := f.kvAt(half), m.ResidentKVBytes("metal", half, false, false); got != held {
 						t.Errorf("%s: re-priced at %d positions, the guard says %d, Metal allocates %d", where, half, got, held)
 					}
@@ -131,27 +133,9 @@ func TestHostFitKV_isMetalsPrice(t *testing.T) {
 	t.Logf("%d Metal-resident and %d CPU-fallback prices checked, %d differ", metal, cpu, moved)
 }
 
-// censusLoadKV is censusLoad's f32 model loaded with KVPrecision kv, which ResidentKVBytes("metal") reads for the precision Metal
-// delivers; "" is censusLoad's own.
-func censusLoadKV(path, kv string) (*Model, error) {
-	if kv == "" {
-		return censusLoad(path, "f32")
-	}
-	key := path + "\x00f32\x00kv=" + kv
-	if v, ok := censusLoaded.Load(key); ok {
-		if m, ok := v.(*Model); ok {
-			return m, nil
-		}
-		return nil, v.(error)
-	}
-	m, err := Load(path, Options{Backend: "cpu", Quant: "f32", KVPrecision: kv})
-	if err != nil {
-		censusLoaded.Store(key, err)
-		return nil, err
-	}
-	censusLoaded.Store(key, m)
-	return m, nil
-}
+// hostKVLoad is a census fixture's f32 model loaded under the host's own probe with KVPrecision kv, which ResidentKVBytes("metal")
+// reads for the precision Metal delivers.
+func hostKVLoad(path, kv string) (*Model, error) { return cachedLoad(probe.Host, path, "f32", kv) }
 
 // TestHostFitKV_cudaFallbackIsTheCPUCachesPrice: a -backend cuda load whose KV is not on the device (CUDA not compiled in, weights
 // streamed, or an architecture outside CUDA's gate) runs on the CPU cache, so both host guards price it as the CPU cache holds it, at
