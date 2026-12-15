@@ -74,6 +74,8 @@ func (r *cudaResident) allocRecurrentSpec(rows int) error {
 		return fmt.Errorf("a Mamba-2 layer: the fold path covers Gated DeltaNet only")
 	case r.ink != nil:
 		return fmt.Errorf("an Inkling 2 layer: the fold path covers Gated DeltaNet only")
+	case r.q4 != nil:
+		return fmt.Errorf("a Qwen4-MoE layer: the fold path covers Gated DeltaNet only")
 	case dp.hk > 128 || dp.hv > 128:
 		return fmt.Errorf("head dims %d/%d past the scan twins' 128", dp.hk, dp.hv)
 	case r.dnConvRowsSpec == (Pipeline{}) || r.dnRuleRowsSpec == (Pipeline{}) || r.dnRuleRows128Spec == (Pipeline{}):

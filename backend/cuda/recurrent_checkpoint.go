@@ -74,7 +74,7 @@ func (r *cudaResident) allocRecurrentCheckpoint() {
 // ckptCovers reports whether the model has recurrent state and the checkpoint copies all of it. It copies Gated-DeltaNet and Mamba-2
 // state only: memprice.RecurrentCheckpointBuffers prices no short-conv window, so a model with a short-conv layer keeps none.
 func (r *cudaResident) ckptCovers() bool {
-	return r.recurrent() && !slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv })
+	return r.recurrent() && r.q4 == nil && !slices.ContainsFunc(r.layers, func(L cudaLayer) bool { return L.mixer == decoder.MixerShortConv })
 }
 
 // recurrentLiveBytes is every recurrent layer's live state and conv window in bytes: the buffers the checkpoint copies, sized as the

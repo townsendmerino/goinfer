@@ -466,6 +466,17 @@ var inkling2PTX []byte
 //go:embed testdata/inkling2_kv16.ptx
 var inkling2KV16PTX []byte
 
+// qwen4PTX and qwen4KV16PTX: self-contained Qwen4-MoE decode kernels (4-stream gated residual hyper-connections,
+// GDN configurable output-gate norm, QSA partial RoPE + paged KV store + indexer compression/scoring + sparse
+// online-softmax attention, PLE signed-sqrt gate + dilated causal conv1d, and indexed W8A8 MoE). Includes
+// kvtype.cuh so build_ptx.sh produces both f32 and f16 KV modules.
+//
+//go:embed testdata/qwen4.ptx
+var qwen4PTX []byte
+
+//go:embed testdata/qwen4_kv16.ptx
+var qwen4KV16PTX []byte
+
 // nativeMoEPTX: the slot-indexed expert GEMVs over GGUF native low-bit blocks (Q2_0, MXFP4, NVFP4, IQ1_S, IQ2_XXS/XS/S), with f32
 // activations and the per-expert output scale; their lookup tables are a blob internal/nativetab builds from aikit (native_experts.go).
 //

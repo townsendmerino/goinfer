@@ -56,6 +56,9 @@ func (r *cudaResident) checkCUDALayerWalk(Ly *cudaLayer, ops []program.Op) error
 	if Ly.ink != nil {
 		return r.checkInkling2Walk(Ly, ops)
 	}
+	if Ly.q4 != nil {
+		return r.checkQwen4Walk(Ly, ops)
+	}
 	lw, err := program.DecodeLayerWalk(ops, "CUDA")
 	if err != nil {
 		return err

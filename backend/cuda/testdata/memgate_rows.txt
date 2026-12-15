@@ -684,6 +684,16 @@ testdata/qwen3next-tiny int4/slots4
 testdata/qwen3next-tiny int4/ssm
 testdata/qwen3next-tiny int4/windowed
 testdata/qwen3next-tiny int4/windowed+expert-cache
+testdata/qwen4-moe-tiny f32
+testdata/qwen4-moe-tiny int4
+testdata/qwen4-moe-tiny int4/expert-cache
+testdata/qwen4-moe-tiny int4/kv-i8
+testdata/qwen4-moe-tiny int4/slots2
+testdata/qwen4-moe-tiny int4/slots4
+testdata/qwen4-moe-tiny int4/ssm
+testdata/qwen4-moe-tiny int4/windowed
+testdata/qwen4-moe-tiny int4/windowed+expert-cache
+testdata/qwen4-moe-tiny int8int8
 testdata/seed-oss-tiny f32
 testdata/seed-oss-tiny f32/g32
 testdata/seed-oss-tiny int4

@@ -27,6 +27,8 @@ func (r *cudaResident) kv8Unsupported() string {
 		return "an attention softcap"
 	case r.eModel:
 		return "a Gemma 4 E-model"
+	case r.q4 != nil:
+		return "Qwen4-MoE"
 	}
 	for l := range r.layers {
 		Ly := &r.layers[l]

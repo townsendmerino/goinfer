@@ -11,6 +11,9 @@ import (
 // legacyLayer is launchToken's layer loop body as it was before the walk (OP4cu-b2), kept for B2-1's comparison and B2-6's A/B
 // only: it dispatches on the layer's mixer where the walk runs its steps.
 func legacyLayer(r *cudaResident, Ly *cudaLayer, l, pos, ropePos int, qTempScale float32, gA, gB, gC bool) error {
+	if Ly.mixer == decoder.MixerQwen4 {
+		return r.qwen4Step(Ly, l, pos, ropePos)
+	}
 	if Ly.mixer == decoder.MixerDeltaNet {
 		// Gated-DeltaNet mixer: replaces segA + rope + attention + o-proj (no KV cache, nothing positional: the state IS
 		// the history). The FFN sub-block and the router-readback gap below are the ordinary ones, so this rejoins the

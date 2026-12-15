@@ -140,7 +140,7 @@ func WebGPUKVBuffersOf(declared []program.Buf, ctx int, kvF16, kvI8 bool) []int6
 	}
 	var bufs, scales []int64
 	for _, b := range declared {
-		if b.Unit != program.PerPosition {
+		if b.Unit != program.PerPosition || b.Index {
 			continue
 		}
 		row, scale := WebGPUKVRowBytes(b, kvF16, kvI8)
@@ -157,7 +157,7 @@ func WebGPUKVBytesPerPos(nLayers int, bufsOf func(int) []program.Buf, f16, i8 bo
 	var perPos int64
 	for l := range nLayers {
 		for _, b := range bufsOf(l) {
-			if b.Unit != program.PerPosition {
+			if b.Unit != program.PerPosition || b.Index {
 				continue
 			}
 			row, scale := WebGPUKVRowBytes(b, f16, i8)

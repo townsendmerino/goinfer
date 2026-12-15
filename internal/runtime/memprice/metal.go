@@ -83,7 +83,7 @@ func MetalKVPartsFor(a *darch.Architecture, ctx int, delivered string, bufs func
 	var perBlock, perBlockWin int64
 	for l := range a.NumLayers {
 		for _, b := range bufs(l) {
-			if b.Unit != program.PerPosition {
+			if b.Unit != program.PerPosition || b.Index {
 				continue
 			}
 			if win[l] {

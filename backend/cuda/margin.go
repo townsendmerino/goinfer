@@ -198,6 +198,15 @@ func planLayerGeometry(m residentModel, hls []hlayer, nH int, r *cudaResident) [
 		case decoder.MixerDeltaNet, decoder.MixerMamba, decoder.MixerNone:
 		case decoder.MixerMLA:
 			L.hd, L.nKV, L.qDim, L.kvDim = r.mlaQKHead, 1, nH*r.mlaVHead, r.mlaLatDim
+		case decoder.MixerQwen4:
+			v := m.BackendView()
+			if v.Weights().Arch.IsLinearLayer(l) {
+				L.q4Linear = true
+			} else {
+				lv := v.Layer(l)
+				L.hd, L.nKV = lv.HeadDim(), lv.KVHeads()
+				L.qDim, L.kvDim = nH*L.hd, L.nKV*L.hd
+			}
 		default:
 			v := m.BackendView()
 			lv := v.Layer(l)

@@ -50,6 +50,7 @@ var heavyFamilies = []heavyFamily{
 	{Group: heavySmallGroup, Rank: 0, re: regexp.MustCompile(`(?i)qwen3\.6-35b-a3b-vision`)},
 	{Group: "gemma4-26b", Large: true, Rank: 100, re: regexp.MustCompile(`(?i)gemma-?4-26b`)},
 	{Group: "qwen3.6-35b", Large: true, Rank: 99, re: regexp.MustCompile(`(?i)qwen3?\.?6-35b`)},
+	{Group: "qwen4-35b", Large: true, Rank: 99, re: regexp.MustCompile(`(?i)qwen4-35b`)},
 	{Group: "gpt-oss-20b", Large: true, Rank: 98, re: regexp.MustCompile(`(?i)gpt-oss-20b`)},
 	{Group: "qwen1.5-moe", Large: true, Rank: 97, re: regexp.MustCompile(`(?i)qwen15-moe-a27b|qwen1\.5-moe`)},
 	{Group: "deepseek-v2-lite", Large: true, Rank: 96, re: regexp.MustCompile(`(?i)deepseek-v2-lite`)},

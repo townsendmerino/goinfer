@@ -109,9 +109,23 @@ func (r *cudaResident) UploadKV(layer, base int, keys, vals []float32) error {
 	})
 }
 
-// TruncateTo is a no-op: KV is positional and Forward sets nKeys=pos+1, so entries past pos
-// are never read and get overwritten (matches the WebGPU path).
-func (r *cudaResident) TruncateTo(pos int) {}
+// TruncateTo trims per-sequence state past pos. For non-Qwen4 models KV is positional and Forward sets
+// nKeys=pos+1 so this is a no-op; for Qwen4-MoE it trims the per-sequence PLE token history (and resets
+// Qwen4 state when pos <= 0) so the history stays in step with the cache.
+func (r *cudaResident) TruncateTo(pos int) {
+	if r.q4 == nil {
+		return
+	}
+	_ = r.do(func() error {
+		if pos <= 0 {
+			return r.resetQwen4State()
+		}
+		if pos < len(r.q4.pleTokens) {
+			r.q4.pleTokens = r.q4.pleTokens[:pos]
+		}
+		return nil
+	})
+}
 
 // KVSlots / UseKVSlot implement decoder.ResidentKVSubsystem: how many
 // resident KV slots the build allocated, and binding one.
