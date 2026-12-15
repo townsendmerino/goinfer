@@ -70,6 +70,7 @@ var ggufRegistry = map[string]ggufConfigAdapter{
 	"laguna":         ggufLagunaConfig,
 	"flint":          ggufFlintConfig,
 	"glm4moe":        ggufGlm4MoeConfig,
+	"minicpm5_moe":   ggufMiniCPM5MoeConfig,
 	"granitehybrid":  ggufGraniteConfig,
 	"granite":        ggufGraniteDenseConfig,
 	"nemotron_h":     ggufNemotronConfig,

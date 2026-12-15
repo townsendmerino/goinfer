@@ -109,6 +109,7 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 		{"qwen3moe", dense("qwen3moe")},
 		{"laguna", dense("laguna")},
 		{"glm4moe", dense("glm4moe")},
+		{"minicpm5_moe", dense("minicpm5_moe")},
 		{"granitehybrid", dense("granitehybrid")},
 		{"granite", dense("granite")},
 		{"nemotron_h", dense("nemotron_h")},

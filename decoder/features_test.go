@@ -118,6 +118,7 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	"qwen3_moe":    {darch.FeatMoE, darch.FeatQKNorm},
 	"qwen3_vl_moe": {darch.FeatMoE, darch.FeatQKNorm}, // qwen3_moe's needs; m-RoPE is the qwen3_vl image path's, as for qwen3_vl
 	"glm4_moe":     {darch.FeatMoE, darch.FeatPartialRotary, darch.FeatQKNorm},
+	"minicpm5_moe": {darch.FeatAttnOutputGateSigmoid, darch.FeatMoE},
 	// Laguna: sigmoid-routed MoE with an UNGATED shared expert (so FeatMoE, not
 	// FeatMoEGatedShared), QK-norm, partial rotary on the full-attention layers, a
 	// sliding/full interleave with per-layer RoPE bases, YaRN mscale on the full
@@ -243,6 +244,7 @@ var admissionGolden = map[string][]string{
 	"gemma4_text":         {"cuda", "metal", "webgpu"},
 	"gemma4_unified_text": {"cuda", "metal", "webgpu"},
 	"glm4_moe":            {"cuda", "metal", "webgpu"},
+	"minicpm5_moe":        {"cuda", "metal"},
 	// Laguna: NO resident backend. Its softplus attention output gate and per-layer
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
