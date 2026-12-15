@@ -13,13 +13,11 @@ import (
 // a pinned refforward version; none joins it. docs/parity-coverage-policy.md, "Derived references".
 var directReferenceFamilies = []string{
 	"flint",
-	"glm4_moe",
 	"gpt-oss",
 	"gpt2",
 	"inkling2_loop",
 	"llama4_text",
 	"mellum",
-	"mixtral",
 	"qwen2",
 	"qwen2_5_vl",
 	"qwen3",
@@ -31,7 +29,7 @@ var directReferenceFamilies = []string{
 
 // directReferenceCeiling is the most entries directReferenceFamilies may hold. It only goes down, with the list; raising
 // it is the maintainer's decision.
-const directReferenceCeiling = 15
+const directReferenceCeiling = 13
 
 // referenceProblems returns one line for each way refs (family to its record's `reference`) and the direct list disagree
 // with the rule that a parity reference names refforward: a family off the list whose reference does not, and a listed
