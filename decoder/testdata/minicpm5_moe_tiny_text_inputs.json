@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "note": "tiny-random MiniCPM5MoeForCausalLM built with transformers 5.27.1 modeling_minicpm5_moe.py (refforward testdata/anchor_minicpm5_moe.py). float64 reference logits from refforward v0.26.0.",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   19,
+   2,
+   13,
+   88,
+   3
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  78,
+  99,
+  72,
+  126,
+  54,
+  106
+ ]
+}

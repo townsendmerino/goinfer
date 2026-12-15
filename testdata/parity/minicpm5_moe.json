@@ -1,0 +1,26 @@
+{
+  "uses": [
+    "core",
+    "loaders",
+    "quant",
+    "moe"
+  ],
+  "own": [
+    "decoder/config/config_minicpm5.go",
+    "decoder/minicpm5_test.go",
+    "internal/runtime/families/arch_minicpm5.go",
+    "internal/runtime/ggufconfig/minicpm5.go"
+  ],
+  "deps_hash": "sha256:85526bfd34fe0265ab81436bb8cf9bef12bca78b0ccc8802a07eb10ec176395b",
+  "status": "experimental",
+  "validated_at": "63d9a64ad",
+  "date": "2026-12-14",
+  "reference": "refforward v0.26.0 f64, anchored to transformers 5.27.1 MiniCPM5MoeForCausalLM (testdata/anchor_minicpm5_moe.py, tiny random)",
+  "machine": "darwin-arm64",
+  "method": "tiny-golden",
+  "metrics": {
+    "argmax_pct": 100.0,
+    "cosine_min": 1.0,
+    "cosine_mean": 1.0
+  }
+}

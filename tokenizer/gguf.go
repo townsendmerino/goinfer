@@ -313,11 +313,10 @@ func byteLevelKnobs(pre string) (k byteLevel, known bool) {
 		return byteLevel{maxDigits: 1, form: norm.NFC, ignoreMerges: true, shape: shapeCl100k}, true
 	case "mellum2":
 		return byteLevel{maxDigits: 1, form: norm.NFC, splitDigits: true, shape: shapeCl100k}, true
-	case "dbrx":
-		// dbrx is granite-4.0-h-tiny's pre name. Its HF tokenizer.json declares the cl100k Split regex with
-		// \p{N}{1,3} digit runs (Llama-3's cap, not Qwen's single digit), a null normalizer, and
-		// ignore_merges false. That last knob is what differs from llama-bpe (ignoreMerges=true), which is
-		// otherwise the same shape and digit cap, so this is its own case rather than an alias for it.
+	case "dbrx", "minicpm5":
+		// dbrx (granite-4.0-h-tiny) and minicpm5 (MiniCPM5-15B-A2.5B): cl100k Split regex with
+		// \p{N}{1,3} digit runs, null normalizer, and ignore_merges false. That last knob is what
+		// differs from llama-bpe (ignoreMerges=true), which is otherwise the same shape and digit cap.
 		return byteLevel{maxDigits: 3, form: norm.NFC, shape: shapeCl100k}, true
 	case "gpt-2", "default", "":
 		// GPT-2's OWN alternation is not the cl100k one (no contraction clause, ` ?\p{N}+` rather than a
