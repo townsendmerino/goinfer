@@ -235,16 +235,7 @@ func dispatchSubcommand() bool {
 	// has an answer that is not "go read Hugging Face". Every row derives from a
 	// docs/capability-matrix.json family with a parity status (pull/registry.go).
 	if len(os.Args) > 1 && (os.Args[1] == "models" || os.Args[1] == "list") {
-		all := pull.RecommendedAll()
-		fmt.Printf("Checkpoints goinfer has run, smallest first. Fetch one with `%s pull <name>`.\n\n", filepath.Base(os.Args[0]))
-		for _, c := range all {
-			fmt.Printf("  %s\n", c.Describe())
-			fmt.Printf("  %-22s %s\n", "", c.Needs)
-			fmt.Printf("  %-22s %s · %s · parity %s\n", "", c.Repo, c.Family, c.Parity)
-			fmt.Printf("  %-22s tools: %s\n\n", "", c.DescribeTools())
-		}
-		fmt.Printf("Downloads come from Hugging Face and are sha256-verified against a digest this\n" +
-			"build pins; goinfer hosts no weights. Any other GGUF works too — pass owner/repo:quant.\n")
+		writeModels(os.Stdout, filepath.Base(os.Args[0]))
 		os.Exit(0)
 	}
 	// POINT AT THE OTHER BINARY INSTEAD OF SWALLOWING THE ARGUMENT.
@@ -268,6 +259,19 @@ func dispatchSubcommand() bool {
 		return true
 	}
 	return false
+}
+
+// writeModels prints the `models` listing: every registry checkpoint, smallest first, for the binary named bin.
+func writeModels(w io.Writer, bin string) {
+	fmt.Fprintf(w, "Checkpoints goinfer has run, smallest first. Fetch one with `%s pull <name>`.\n\n", bin)
+	for _, c := range pull.RecommendedAll() {
+		fmt.Fprintf(w, "  %s\n", c.Describe())
+		fmt.Fprintf(w, "  %-22s %s\n", "", c.Needs)
+		fmt.Fprintf(w, "  %-22s %s · %s · parity %s\n", "", c.Repo, c.Family, c.Parity)
+		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", c.DescribeTools())
+	}
+	fmt.Fprint(w, "Downloads come from Hugging Face and are sha256-verified against a digest this\n"+
+		"build pins; goinfer hosts no weights. Any other GGUF works too — pass owner/repo:quant.\n")
 }
 
 // parseFlags parses chat's command line onto flag.CommandLine, exiting 2 on an argument it cannot take. It returns
