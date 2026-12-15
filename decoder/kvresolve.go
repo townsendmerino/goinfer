@@ -59,7 +59,7 @@ func ResolveKV(backend string, arch *darch.Architecture, opts Options) (delivere
 		Drafter: o.Drafter, HasArch: arch != nil}
 	if arch != nil {
 		q.NoKV, q.MLA, q.OwnLoop = arch.KeepsNoKV(), arch.MLA != nil, arch.OwnLoopFamily()
-		q.CPUF16OK, q.CPUI8OK = arch.KVF16OK(), arch.KVInt8OK()
+		q.CPUF16OK, q.CPUI8OK, q.CPUAutoF32 = arch.KVF16OK(), arch.KVInt8OK(), !arch.KVF16Auto()
 		p := kvPolicies["cuda"]
 		q.CUDAPolicy = mem.KVPolicy{Decline: func() string { return p.Decline(arch.KVFacts(), o) }, Auto: p.Auto}
 		if p.AutoDecline != nil {

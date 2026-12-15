@@ -132,8 +132,9 @@ func f1Cells(t *testing.T, m *Model, n int, setup func(*KVCache)) map[string]int
 
 // TestKVF16_F1Exactness is gate F1's tiny-fixture cells: decode, batched prefill under 512 rows, the GPU-upload bridge and
 // rewind, on llama-tiny (dense), gemma2-tiny (a sliding window, so the ring), qwen25vl-tiny (m-RoPE positions and an image
-// block), and the MoE families of the generic loop (mixtral-tiny, qwen3moe-tiny, glm-tiny; Laguna, one with a sliding window). Every cell must
-// show zero differing bits.
+// block), the MoE families of the generic loop (mixtral-tiny, qwen3moe-tiny, glm-tiny; Laguna, one with a sliding window), and
+// Inkling 2's looped visits (inkling2-loop-tiny), whose attention reads the cache through inkling2Host. Every cell must show zero
+// differing bits.
 func TestKVF16_F1Exactness(t *testing.T) {
 	vlSetup := func(c *KVCache) {
 		c.SetImageBlocks([][2]int{{4, 12}})
@@ -160,6 +161,8 @@ func TestKVF16_F1Exactness(t *testing.T) {
 		{"decoder/testdata/laguna-m1-tiny", 32, nil},
 		{"decoder/testdata/laguna-xs2-tiny", 32, nil}, // MoE with a sliding window, so the ring
 		{"flint-tiny", 32, nil},                       // attention sinks, MoE and a sliding window
+		// Inkling 2: its own visit attention over a looped core.
+		{"decoder/" + inkling2TinyGGUF, 24, nil},
 	} {
 		path := filepath.Join("..", "testdata", fx.dir)
 		if rel, ok := strings.CutPrefix(fx.dir, "decoder/"); ok {
