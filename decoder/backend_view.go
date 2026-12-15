@@ -110,16 +110,7 @@ func (v BackendModelView) AttnTempParams() (beta, origMaxPos float64) {
 	return v.m.w.Arch.AttnTempBeta, v.m.w.Arch.AttnTempOrigMaxPos
 }
 
-func (v BackendModelView) EmbedLen() int {
-	n := v.m.w.Arch.HiddenDim
-	if g4 := v.m.w.Arch.Gemma4; g4 != nil {
-		n += v.m.w.Arch.NumLayers * g4.HiddenSizePerLayerInput
-	}
-	if q4 := v.m.w.Arch.Qwen4; q4 != nil && len(q4.PLELayerIDs) > 0 {
-		n += len(q4.PLELayerIDs) * q4.PLEEmbedDim
-	}
-	return n
-}
+func (v BackendModelView) EmbedLen() int { return v.m.w.Arch.ResidentEmbedLen() }
 
 func (v BackendModelView) PartialRotary() bool {
 	return v.m.w.Arch.RotaryDim != 0 && v.m.w.Arch.RotaryDim < v.m.w.Arch.HeadDim

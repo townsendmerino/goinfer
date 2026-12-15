@@ -80,7 +80,6 @@ func (m *Model) hiddenLast(ctx context.Context, ids []int) ([]float32, error) {
 // previous resident KV (each call is a fresh sequence), unlike Generate's prefix reuse.
 func (m *Model) hiddenLastResident(ctx context.Context, ids []int) ([]float32, error) {
 	m.resHost().ForgetScratch()
-	m.qwen4PLE.ResetPrefix(nil)
 	embs := make([][]float32, len(ids))
 	for i, id := range ids {
 		embs[i] = m.embedResident(id)

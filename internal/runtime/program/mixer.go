@@ -51,8 +51,8 @@ func MixerOf(ops []Op) (mixer Mixer, ffn bool) {
 	return mixer, ffn
 }
 
-// Resident reports whether some resident runs the mixer. KDA's and the short
-// convolution's families are declined by every backend before it reads a layer's mixer (short-conv is resident on CUDA/Metal).
+// Resident reports whether MixerOf's legacy resident-mixer set includes x (MixerAttention through MixerInkling2,
+// plus MixerQwen4). KDA has no resident backend; short-convolution admission is governed by program.CUDA and program.Metal.
 func (x Mixer) Resident() bool { return x <= MixerInkling2 || x == MixerQwen4 }
 
 // String names the mixer, as a decline prints it.

@@ -49,92 +49,42 @@ func modEuclidean(a, m int64) int64 {
 	return r
 }
 
-// PLETracker tracks the per-sequence token history and EOS-relative segment position needed to
-// hash and gather Qwen4 PLE n-gram embeddings on the host for a GPU-resident backend (whose
-// resident embedding row carries [h || pleEmb_0 || ... || pleEmb_last]).
-type PLETracker struct {
-	ngramSize  int
-	eosTokenID int
-	tokHist    []int
-	segPos     int
-}
-
-// NewPLETracker returns a reset PLETracker for q4.
-func NewPLETracker(q4 *archparts.Qwen4Params) *PLETracker {
-	return &PLETracker{
-		ngramSize:  q4.NgramSize,
-		eosTokenID: q4.EOSTokenID,
-		tokHist:    make([]int, q4.NgramSize),
+// GatherPLEForTokens hashes bigrams..n-grams for the last token in tokens (applying
+// _shift_right_ignore_eos across preceding tokens) and writes each PLE layer's gathered
+// embedding into dst[pi*PLEEmbedDim : (pi+1)*PLEEmbedDim] in PLELayerIDs order.
+// On error, dst is cleared and the underlying shard read error is returned.
+func GatherPLEForTokens(tokens []int, head *archparts.Qwen4HeadWeights, q4 *archparts.Qwen4Params, dst []float32) error {
+	if len(tokens) == 0 {
+		clear(dst)
+		return fmt.Errorf("qwen4: empty token history for PLE gather")
 	}
-}
-
-// Reset clears the token history and segment position for a fresh sequence.
-func (t *PLETracker) Reset() {
-	clear(t.tokHist)
-	t.segPos = 0
-}
-
-// step updates token history and segPos for id and fills shifted[0..n-1] matching _shift_right_ignore_eos.
-func (t *PLETracker) step(id int, shifted *[8]int64) {
-	n := t.ngramSize
-	copy(t.tokHist[:n-1], t.tokHist[1:])
-	t.tokHist[n-1] = id
-	shifted[0] = int64(id)
+	n := q4.NgramSize
+	var shifted [8]int64
+	cur := len(tokens) - 1
+	shifted[0] = int64(tokens[cur])
+	eosHit := false
 	for shift := 1; shift < n; shift++ {
-		if t.segPos >= shift {
-			shifted[shift] = int64(t.tokHist[n-1-shift])
+		if !eosHit && cur-shift >= 0 {
+			prev := tokens[cur-shift]
+			if prev == q4.EOSTokenID {
+				eosHit = true
+				shifted[shift] = int64(q4.EOSTokenID)
+			} else {
+				shifted[shift] = int64(prev)
+			}
 		} else {
-			shifted[shift] = int64(t.eosTokenID)
+			shifted[shift] = int64(q4.EOSTokenID)
 		}
 	}
-	if id == t.eosTokenID {
-		t.segPos = 0
-	} else {
-		t.segPos++
-	}
-}
-
-// Advance updates the tracker for id without reading n-gram rows (for seeding a reused prefix).
-func (t *PLETracker) Advance(id int) {
-	var shifted [8]int64
-	t.step(id, &shifted)
-}
-
-// ResetPrefix resets t and advances through prefix (a nil-safe no-op when t is nil).
-func (t *PLETracker) ResetPrefix(prefix []int) {
-	if t == nil {
-		return
-	}
-	t.Reset()
-	for _, id := range prefix {
-		t.Advance(id)
-	}
-}
-
-// GatherInto gathers each PLE layer's n-gram embedding into dst, clearing dst on error (nil-safe).
-func (t *PLETracker) GatherInto(id int, head *archparts.Qwen4HeadWeights, q4 *archparts.Qwen4Params, dst []float32) error {
-	if t == nil {
-		return nil
-	}
-	if err := t.Gather(id, head, q4, dst); err != nil {
-		clear(dst)
-		return err
-	}
-	return nil
-}
-
-// Gather advances the tracker for id and writes each PLE layer's gathered n-gram embedding into
-// dst[pi*PLEEmbedDim : (pi+1)*PLEEmbedDim] in PLELayerIDs order.
-func (t *PLETracker) Gather(id int, head *archparts.Qwen4HeadWeights, q4 *archparts.Qwen4Params, dst []float32) error {
-	var shifted [8]int64
-	t.step(id, &shifted)
 	pleDim := q4.PLEEmbedDim
 	for pi, lid := range q4.PLELayerIDs {
 		l := lid - 1
 		if l < 0 || l >= len(head.Layers) || head.Layers[l] == nil || head.Layers[l].PLE == nil {
+			clear(dst)
 			return fmt.Errorf("qwen4: missing PLE weights for layer %d", l)
 		}
-		if err := gatherPLELayer(dst[pi*pleDim:(pi+1)*pleDim], shifted[:q4.NgramSize], head.Layers[l].PLE, q4); err != nil {
+		if err := gatherPLELayer(dst[pi*pleDim:(pi+1)*pleDim], shifted[:n], head.Layers[l].PLE, q4); err != nil {
+			clear(dst)
 			return err
 		}
 	}

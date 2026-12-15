@@ -13,10 +13,13 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
+	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 )
 
 // qwen4Params holds the model-level Qwen4-MoE geometry resolved during admit.
 type qwen4Params struct {
+	head                             *archparts.Qwen4HeadWeights
+	archQ4                           *archparts.Qwen4Params
 	hcCount, hcLowrank, hcDim        int
 	pleDim, pleConvK, ngramSize      int
 	pleHistLen, pleEmbTotal          int
@@ -155,6 +158,8 @@ type qwen4Resident struct {
 	scoresHost    []float32
 	selPosHost    []int32
 	scoredScratch []qwen4ScoredGroup
+	pleTokens     []int     // per-sequence token history for host-side PLE n-gram hashing
+	embHost       []float32 // [hidden + pleEmbTotal] assembled per token before uploading into r.x
 }
 
 // buildQwen4Params validates a Qwen4-MoE model against CUDA's kernels and returns its resolved parameters,
@@ -189,8 +194,8 @@ func buildQwen4Params(m residentModel, capE int) (*qwen4Params, error) {
 	if mo.SharedIntermediateDim > 0 && mo.SharedIntermediateDim%32 != 0 {
 		return nil, fmt.Errorf("cuda qwen4: sharedInter (%d) must be a multiple of 32", mo.SharedIntermediateDim)
 	}
-	if p.HCCount <= 0 || p.HCLowrank <= 0 || p.HCLowrank%4 != 0 {
-		return nil, fmt.Errorf("cuda qwen4: invalid HC geometry count=%d lowrank=%d", p.HCCount, p.HCLowrank)
+	if p.HCCount <= 0 || p.HCCount > 32 || p.HCLowrank <= 0 || p.HCLowrank%4 != 0 {
+		return nil, fmt.Errorf("cuda qwen4: invalid HC geometry count=%d (must be 1..32) lowrank=%d", p.HCCount, p.HCLowrank)
 	}
 	if hd <= 0 || hd > 512 || nKV <= 0 || nH%nKV != 0 {
 		return nil, fmt.Errorf("cuda qwen4: invalid attention geometry nH=%d nKV=%d hd=%d", nH, nKV, hd)
@@ -206,9 +211,12 @@ func buildQwen4Params(m residentModel, capE int) (*qwen4Params, error) {
 	}
 
 	pleEmbTotal := len(p.PLELayerIDs) * p.PLEEmbedDim
-	if want := H + pleEmbTotal; bv.EmbedLen() != want {
-		return nil, fmt.Errorf("cuda qwen4: resident embedding row is %d floats, want %d (hidden %d + %d PLE x %d)",
-			bv.EmbedLen(), want, H, len(p.PLELayerIDs), p.PLEEmbedDim)
+	wantEmb := H
+	if pleEmbTotal > 0 {
+		wantEmb = H + 1
+	}
+	if bv.EmbedLen() != wantEmb {
+		return nil, fmt.Errorf("cuda qwen4: resident embedding row is %d floats, want %d", bv.EmbedLen(), wantEmb)
 	}
 	if pleEmbTotal > 0 && p.PLEEmbedDim%4 != 0 {
 		return nil, fmt.Errorf("cuda qwen4: PLE embed dim %d must be a multiple of 4", p.PLEEmbedDim)
@@ -238,6 +246,7 @@ func buildQwen4Params(m residentModel, capE int) (*qwen4Params, error) {
 	}
 
 	return &qwen4Params{
+		head: head, archQ4: p,
 		hcCount: p.HCCount, hcLowrank: p.HCLowrank, hcDim: p.HCCount * H,
 		pleDim: p.PLEEmbedDim, pleConvK: p.PLEConvKernelSize, ngramSize: p.NgramSize,
 		pleHistLen: pleHistLen, pleEmbTotal: pleEmbTotal, pleSlotOfLayer: pleSlot,
@@ -537,6 +546,7 @@ func (r *cudaResident) loadQwen4Kernels(p *qwen4Params) error {
 	q4.scores = r.af(maxGroups)
 	q4.selPos = r.ai(maxSel)
 	if p.pleEmbTotal > 0 {
+		q4.embHost = make([]float32, H+p.pleEmbTotal)
 		q4.pleEmbQ = r.ai(p.pleDim / 4)
 		q4.pleEmbSc = r.af(1)
 		q4.pleKey = r.af(p.hcDim)
@@ -635,6 +645,7 @@ func (r *cudaResident) resetQwen4State() error {
 	if r.q4 == nil {
 		return nil
 	}
+	r.q4.pleTokens = r.q4.pleTokens[:0]
 	zero := zeroFloats()
 	for i := range r.layers {
 		ql := r.layers[i].q4
@@ -684,6 +695,33 @@ func (r *cudaResident) checkQwen4Walk(Ly *cudaLayer, ops []program.Op) error {
 	Ly.walk.FFN.FFN.MoE.SharedIntermediateDim = r.q4.params.sharedInter
 	Ly.walk.FFN.FFN.MoE.SharedUngated = false
 	return nil
+}
+
+// qwen4PrepareEmb gathers Qwen4's per-sequence PLE n-gram embeddings on the host from the token ID
+// trailer in emb[r.hidden] (maintaining pleTokens alongside Qwen4's GPU recurrent state) and uploads
+// [emb[:H] || pleEmb] into r.x. Any PLE shard read error returns immediately before GPU work runs.
+func (r *cudaResident) qwen4PrepareEmb(emb []float32, pos int) error {
+	q4 := r.q4
+	p := q4.params
+	if p.pleEmbTotal == 0 {
+		return gpu.UploadPageableAsync(r.stream, r.x, emb[:r.hidden])
+	}
+	if pos == 0 && len(q4.pleTokens) > 0 {
+		if e := r.resetQwen4State(); e != nil {
+			return e
+		}
+	}
+	if pos != len(q4.pleTokens) {
+		return fmt.Errorf("cuda qwen4: PLE token history len %d != pos %d", len(q4.pleTokens), pos)
+	}
+	tokID := int(math.Float32bits(emb[r.hidden]))
+	q4.pleTokens = append(q4.pleTokens, tokID)
+	if err := qwen4.GatherPLEForTokens(q4.pleTokens, p.head, p.archQ4, q4.embHost[r.hidden:]); err != nil {
+		q4.pleTokens = q4.pleTokens[:pos]
+		return fmt.Errorf("cuda qwen4: PLE gather at pos %d (token %d): %w", pos, tokID, err)
+	}
+	copy(q4.embHost[:r.hidden], emb[:r.hidden])
+	return gpu.UploadPageableAsync(r.stream, r.x, q4.embHost)
 }
 
 // qwen4UploadRoPE precomputes cos/sin in float64 on the host (matching CPU fillRoPECosSin) for both ropePos
@@ -934,7 +972,7 @@ func (r *cudaResident) qwen4QSA(Ly *cudaLayer, l, pos int) error {
 	}
 
 	// Block selection: attend all 0..pos when nGroups <= groupBudget, else score on GPU and run
-	// host-side sort.SliceStable matching CPU qsa.go tie-breaking bit-for-bit.
+	// a host-side stable sort (sort.SliceStable) on the GPU's group scores.
 	nGroups := ql.idxCompCount
 	selArg := ArgNull()
 	nSel := pos + 1

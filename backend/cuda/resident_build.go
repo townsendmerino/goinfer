@@ -785,6 +785,9 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	r.lmW = r.upW(hlm)
 	r.closeWeightArena() // the final norm is not in the walk that sized it
 	r.uploadNoRotation()
+	if len(hFinal) == 0 && s.q4P == nil {
+		return fmt.Errorf("cuda: final norm weight is empty")
+	}
 	if len(hFinal) > 0 {
 		r.finalNorm = r.up32(hFinal)
 	}
@@ -821,19 +824,14 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 	if l == prefillStepsEmptyLayerForTest {
 		L.prefillSteps = nil
 	}
-	if h.mixer == decoder.MixerInkling2 {
-		if e := s.uploadInkling2Layer(r, l, h, &L); e != nil {
-			return e
+	if h.mixer == decoder.MixerInkling2 || h.mixer == decoder.MixerQwen4 {
+		var e error
+		if h.mixer == decoder.MixerInkling2 {
+			e = s.uploadInkling2Layer(r, l, h, &L)
+		} else {
+			e = s.uploadQwen4Layer(r, l, h, &L)
 		}
-		L.window = h.window
-		if e := s.layerGeometry(r, l, h, &L); e != nil {
-			return e
-		}
-		r.layers[l] = L
-		return nil
-	}
-	if h.mixer == decoder.MixerQwen4 {
-		if e := s.uploadQwen4Layer(r, l, h, &L); e != nil {
+		if e != nil {
 			return e
 		}
 		L.window = h.window
@@ -1158,16 +1156,19 @@ func (s *buildState) sizeAttnScratch(r *cudaResident) error {
 		return fmt.Errorf("cuda: scratch maxQDim=%d != nH*maxHd=%d*%d=%d — per-layer geometry inconsistent with the accessors", maxQDim, nH, maxHd, nH*maxHd)
 	}
 	// r.x carries the embedding row: for an E-model that is [hidden ‖ nLayers*P PLE inputs], uploaded in ONE copy, and each layer's
-	// PLE branch reads its slice with an element offset (glu_quant's uOff), so no buffer view is needed. Every other model: hidden floats.
+	// PLE branch reads its slice with an element offset (glu_quant's uOff), so no buffer view is needed. For Qwen4-MoE with PLE,
+	// callers hand in [hidden ‖ tokenID] (r.embLen = H+1) and qwen4PrepareEmb gathers [hidden ‖ pleEmbTotal] into r.x on the host.
 	r.pleP, r.embLen = pleP, H+nLayers*pleP
-	if r.q4 != nil {
-		r.embLen = H + r.q4.params.pleEmbTotal
+	xLen := r.embLen
+	if r.q4 != nil && r.q4.params.pleEmbTotal > 0 {
+		r.embLen = H + 1
+		xLen = H + r.q4.params.pleEmbTotal
 	}
 	r.eModel = pleP > 0
 	for l := range r.layers {
 		r.eModel = r.eModel || r.layers[l].kvShared
 	}
-	r.x, r.aSc, r.aq = r.af(r.embLen), r.af(r.actScaleLen(H)), r.ai(H/4)
+	r.x, r.aSc, r.aq = r.af(xLen), r.af(r.actScaleLen(H)), r.ai(H/4)
 	if pleP > 0 {
 		r.pleG = r.af(pleP)
 	}

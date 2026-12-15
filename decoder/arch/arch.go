@@ -616,3 +616,16 @@ func (a *Architecture) WeightLayerOf(i int) int {
 	}
 	return v[i].Phys
 }
+
+// ResidentEmbedLen returns the width of one resident embedding row: HiddenDim, plus Gemma 4's per-layer input tail or
+// Qwen 4's 1-float token-ID trailer (math.Float32frombits(uint32(id))) when PLE layers are present.
+func (a *Architecture) ResidentEmbedLen() int {
+	n := a.HiddenDim
+	if g4 := a.Gemma4; g4 != nil {
+		n += a.NumLayers * g4.HiddenSizePerLayerInput
+	}
+	if q4 := a.Qwen4; q4 != nil && len(q4.PLELayerIDs) > 0 {
+		n++
+	}
+	return n
+}

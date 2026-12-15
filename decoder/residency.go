@@ -977,35 +977,31 @@ func (m *Model) embedResidentInto(id int, dst []float32) []float32 {
 // embedResidentScratch is embedResidentInto with a Gemma 4 E-model's per-layer-input scratch (gemma4PLEInputsScratch) supplied,
 // so embedding row after row allocates nothing per row.
 func (m *Model) embedResidentScratch(id int, dst, pleScratch []float32) []float32 {
-	hidden := m.w.Arch.HiddenDim
-	n := m.BackendView().EmbedLen()
-	var row []float32
-	if cap(dst) >= n {
-		row = dst[:n]
-	} else {
-		row = make([]float32, n)
+	hidden, n := m.w.Arch.HiddenDim, m.w.Arch.ResidentEmbedLen()
+	if cap(dst) < n {
+		dst = make([]float32, n)
 	}
+	row := dst[:n]
 	h := row[:hidden]
 	m.w.Embed.Row(id, h)
 	m.w.Arch.ApplyEmbedScaleNorm(h, normact.RMS)
-	if n > hidden {
-		tail := row[hidden:]
-		if m.w.Arch.Qwen4 != nil {
-			if err := m.qwen4PLE.GatherInto(id, m.w.Arch.Qwen4Head, m.w.Arch.Qwen4, tail); err != nil {
-				logs.Warnf("decoder: qwen4 PLE gather for token %d: %v", id, err)
-			}
-		} else {
-			e := m.cpuEngine()
-			e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
-			if m.seams.gemma4PLEDropToken {
-				// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
-				tok := make([]float32, len(tail))
-				m.w.PerLayerTokenEmbed.Row(id, tok)
-				sc := float32(math.Sqrt(float64(m.w.Arch.Gemma4.HiddenSizePerLayerInput)) / math.Sqrt2)
-				for i := range tail {
-					tail[i] -= tok[i] * sc
-				}
-			}
+	if n == hidden {
+		return row
+	}
+	if m.w.Arch.Qwen4 != nil {
+		row[hidden] = math.Float32frombits(uint32(id))
+		return row
+	}
+	tail := row[hidden:]
+	e := m.cpuEngine()
+	e.Gemma4PLEInputsScratch(h, id, tail, pleScratch)
+	if m.seams.gemma4PLEDropToken {
+		// Planted defect (2), resident row only: take the token-identity term back out, leaving context_aware/√2.
+		tok := make([]float32, len(tail))
+		m.w.PerLayerTokenEmbed.Row(id, tok)
+		sc := float32(math.Sqrt(float64(m.w.Arch.Gemma4.HiddenSizePerLayerInput)) / math.Sqrt2)
+		for i := range tail {
+			tail[i] -= tok[i] * sc
 		}
 	}
 	return row
@@ -1025,7 +1021,7 @@ const (
 	MixerQwen4                          // Qwen4-MoE 4-stream gated residual layer (PLE, GDN/QSA, SparseMoE)
 )
 
-// Recurrent reports whether the mixer keeps per-sequence recurrent state instead of a KV cache.
+// Recurrent reports whether the mixer keeps per-sequence recurrent state (with or without a KV cache).
 func (x ResidentMixer) Recurrent() bool {
 	return x == MixerDeltaNet || x == MixerMamba || x == MixerShortConv || x == MixerQwen4
 }

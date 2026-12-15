@@ -205,6 +205,12 @@ func TestQwen4Real_35BA3B_CUDA(t *testing.T) {
 	t.Logf("loaded real Qwen4-35B-A3B resident in %s", time.Since(t0).Round(time.Second))
 	t.Logf("DecodePath: %s", m.DecodePath())
 	t.Logf("ResidentContextCap: %d", m.ResidentContextCap())
+	if got := m.DecodePath(); got != "cuda-resident (int4)" {
+		t.Fatalf("DecodePath = %q, want %q", got, "cuda-resident (int4)")
+	}
+	if batched, why := m.PrefillPath(); batched || !strings.Contains(why, "Qwen4-MoE") {
+		t.Fatalf("PrefillPath = (%v, %q), want sequential decline naming Qwen4-MoE", batched, why)
+	}
 
 	tk, err := tokenizer.LoadGGUF(modelPath)
 	if err != nil {
@@ -222,10 +228,13 @@ func TestQwen4Real_35BA3B_CUDA(t *testing.T) {
 	t.Logf("prompt: %d tokens via %q template", len(ids), tmpl.Name())
 
 	t1 := time.Now()
-	ch, _ := m.Generate(context.Background(), ids, 48, decoder.SamplingParams{Temperature: 0})
+	ch, g := m.Generate(context.Background(), ids, 48, decoder.SamplingParams{Temperature: 0})
 	var out []int
 	for tok := range ch {
 		out = append(out, tok)
+	}
+	if err := g.Err(); err != nil {
+		t.Fatalf("Generate: %v", err)
 	}
 	genDur := time.Since(t1)
 	txt, _ := tk.Decode(out)

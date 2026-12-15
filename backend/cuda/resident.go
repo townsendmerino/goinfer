@@ -1245,10 +1245,14 @@ func (r *cudaResident) launchToken(emb []float32, pos, ropePos int, head bool) e
 		// row (what every other model passes) would silently read the previous token's inputs: refuse by length, here, for every entry point.
 		return fmt.Errorf("cuda: Gemma 4 E-model embedding row has %d floats, want %d (hidden %d + %d layers x PLE width %d)", len(emb), r.embLen, r.hidden, r.nLayers, r.pleP)
 	}
-	if r.q4 != nil && len(emb) != r.embLen {
-		return fmt.Errorf("cuda: Qwen4-MoE embedding row has %d floats, want %d (hidden %d + %d PLE floats)", len(emb), r.embLen, r.hidden, r.q4.params.pleEmbTotal)
-	}
-	if e := r.uploadEmb(emb, pos); e != nil {
+	if r.q4 != nil {
+		if len(emb) != r.embLen {
+			return fmt.Errorf("cuda: Qwen4-MoE embedding row has %d floats, want %d", len(emb), r.embLen)
+		}
+		if e := r.qwen4PrepareEmb(emb, pos); e != nil {
+			return e
+		}
+	} else if e := r.uploadEmb(emb, pos); e != nil {
 		return e
 	}
 	if r.cacheProf {

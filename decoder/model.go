@@ -24,7 +24,6 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/kvsnap"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
 	"github.com/townsendmerino/goinfer/internal/runtime/normact"
-	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 )
@@ -129,8 +128,6 @@ type Model struct {
 	// kvi8 test seam does `mm := *m`, and a sync.Mutex field would make `go vet` reject the copy (resBusy is a raw int32 for the
 	// same reason). Allocated with the Model (modelFromOptions) and never reassigned; its mutex guards LoadAdapter/UseAdapter.
 	adapters *adapterRegistry
-	// qwen4PLE tracks per-sequence n-gram token history for Qwen4-MoE resident PLE embedding rows (behind a pointer so Model stays copyable).
-	qwen4PLE *qwen4.PLETracker
 	seams    modelSeams // planted-defect test seams; zero in production
 }
 
@@ -464,14 +461,10 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 			}
 		}
 	}
-	var q4PLE *qwen4.PLETracker
-	if w.Arch.Qwen4 != nil && len(w.Arch.Qwen4.PLELayerIDs) > 0 {
-		q4PLE = qwen4.NewPLETracker(w.Arch.Qwen4)
-	}
 	return &Model{planSlackOf: &planSlackMemo{}, fitOf: &fitMemo{}, w: w, be: be, eosIDs: w.Cfg.EOSIDs(), kvF16Decline: kvDecline, prog: buildProgram(w.Arch, w.HasExperts), opts: opts,
 		kvF16: kvF16, kvPrecI8: opts.KVPrecision == "i8", kvI8: opts.KVQuant == "i8", kvH: func() bool { p, _ := ResolveKV("cpu", w.Arch, opts); return p == kvPrecF16 }(),
 		resCtxReq: opts.ResidentContext, resCtxPinned: opts.ResidentContext > 0, // Load overrides after its fit guard
-		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), adapters: newAdapterRegistry(), qwen4PLE: q4PLE, extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
+		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), adapters: newAdapterRegistry(), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
 }
 
 // Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a.
