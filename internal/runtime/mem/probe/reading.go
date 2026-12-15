@@ -3,12 +3,12 @@ package probe
 // Reading is one sample of the machine's memory, in bytes, in two figures for two uses. Available decides loads (the fit guard
 // reads it through Available). Reclaimable decides whether a timed run's machine state is valid: the start checks of
 // `repotool night`, `repotool bench-peer` and the void rule read it through cmd/hostmem -reclaimable
-// (docs/measurements/hostmem-available-2026-10/README.md). On macOS Available is the kernel's own free percentage (kern.memorystatus_level, the figure
-// memory_pressure prints, as Level) times physical memory, less PressureBuffer: it counts app memory as available, since the kernel
-// can compress it, so a load it admits may compress or swap other apps. Reclaimable is what the kernel can hand back without
-// compressing or swapping anything (Free + FileBacked + Purgeable): the figure a timed run needs, since compression under a timed run
-// changes what it measures. Speculative (part of FileBacked) and App, Wired and Compressed, Activity Monitor's terms, are context. On
-// Linux both Available and Reclaimable are the kernel's MemAvailable and the macOS fields are 0.
+// (docs/measurements/hostmem-available-2026-10/README.md). On macOS Available is Reclaimable (Free + FileBacked + Purgeable)
+// plus half of inactive anonymous pages (cold app pages XNU can compress in RAM without touching active working sets),
+// capped at Physical - Wired - Compressed - PressureBuffer; Level still carries kern.memorystatus_level as context.
+// Reclaimable is what the kernel can hand back without compressing or swapping anything. Speculative (part of FileBacked)
+// and App, Wired and Compressed, Activity Monitor's terms, are context. On Linux both Available and Reclaimable are the
+// tighter of /proc/meminfo MemAvailable and any finite cgroup v2 memory limit, and the macOS fields are 0.
 type Reading struct {
 	Physical, Available                      int64
 	Level                                    int

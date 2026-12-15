@@ -2,6 +2,7 @@ package probe
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -46,8 +47,14 @@ func TestHost_matchesFrozenReaders(t *testing.T) {
 		}
 	}
 	if f.available != nil {
-		ref := func() (int64, bool) { return f.available(), true }
-		live("Available", ref, func() (int64, bool) { return Available(), true }, func() (int64, bool) { return Host.Available(), true })
+		if r, ok := Read(); ok && runtime.GOOS == "linux" && strings.Contains(r.Source, "cgroup") {
+			if got, host := Available(), f.available(); got > host {
+				t.Errorf("cgroup-constrained Available = %d > host MemAvailable %d", got, host)
+			}
+		} else {
+			ref := func() (int64, bool) { return f.available(), true }
+			live("Available", ref, func() (int64, bool) { return Available(), true }, func() (int64, bool) { return Host.Available(), true })
+		}
 	}
 	if f.swapUsed != nil {
 		live("SwapUsed", f.swapUsed, SwapUsed, Host.SwapUsed)

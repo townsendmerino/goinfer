@@ -43,8 +43,58 @@ func (s *server) startSwapGuard() {
 	if testing.Testing() && os.Getenv("GOINFER_SWAP_GUARD") == "" {
 		return
 	}
+	w, banner, supported, disabled := swapguard.StartServing("swap guard",
+		func(why string) {
+			s.swapGuardTripped.Store(true)
+			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s; refusing new requests until pressure clears\n", why)
+		},
+		func(prev string) {
+			s.swapGuardTripped.Store(false)
+			fmt.Fprintf(os.Stderr, "swap guard: recovered — memory pressure cleared (%s); admitting new requests again\n", prev)
+		})
+	if supported {
+		if disabled {
+			fmt.Fprintln(os.Stderr, "swap guard: disabled (GOINFER_SWAP_GUARD=off)")
+			return
+		}
+		fmt.Fprintf(os.Stderr, "swap guard: armed — %s\n", banner)
+		s.swapWatch = w
+		return
+	}
 	own, why := decoder.SelfSwapReader()
 	s.armSwapGuardSources(own, why, decoder.SwapUsedBytes)
+}
+
+// armPressureGuard arms the active pressure + disk swap I/O rate guard (macOS and Linux).
+// Unlike cumulative compressed-page or zram VmSwap stock watches, it ignores harmless in-RAM compression and
+// automatically re-opens admission once kernel pressure and swap I/O return to normal for ResumeAfter.
+func (s *server) armPressureGuard(read func() (swapguard.PressureSample, bool)) {
+	thresholdBytes, thresholdMB, on := swapguard.ThresholdBytes()
+	if !on {
+		fmt.Fprintln(os.Stderr, "swap guard: disabled (GOINFER_SWAP_GUARD=off)")
+		return
+	}
+	cfg := swapguard.DefaultServingPressureConfig(thresholdBytes, thresholdMB)
+	first, firstOK := read()
+	fmt.Fprintf(os.Stderr, "swap guard: armed — %s\n", swapguard.PressureBanner(cfg, first))
+	var once sync.Once
+	wrappedRead := func() (swapguard.PressureSample, bool) {
+		handed := false
+		once.Do(func() { handed = true })
+		if handed {
+			return first, firstOK
+		}
+		return read()
+	}
+	s.swapWatch = swapguard.StartPressure("swap guard", wrappedRead, cfg, swapguard.PollInterval,
+		func(why string) {
+			s.swapGuardTripped.Store(true)
+			fmt.Fprintf(os.Stderr, "swap guard: TRIPPED — %s; refusing new requests until pressure clears\n", why)
+		},
+		func(prev string) {
+			s.swapGuardTripped.Store(false)
+			fmt.Fprintf(os.Stderr, "swap guard: recovered — memory pressure cleared (%s); admitting new requests again\n", prev)
+		})
 }
 
 // armSwapGuard is armSwapGuardSources with no per-process reader: the system-wide figure alone at GOINFER_SWAP_GUARD, the guard as it was before the
