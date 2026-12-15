@@ -22,6 +22,7 @@ type Architecture struct {
 	Norm          NormKind
 	RMSAddOne     bool // Gemma's (1+w) scaling; false for Llama/Qwen
 	NormEps       float64
+	PostNormEps   float64       // optional epsilon for post-attention / post-MLP norms (muse_glimmer); 0 = NormEps
 	NormPlacement NormPlacement // Pre2 (Llama) | Sandwich4 (Gemma)
 	// NormPlacementLinear, when non-nil, overrides NormPlacement on layers where isLinearLayer(i) is true: Olmo Hybrid's
 	// DeltaNet layers use NormPre2 while its full-attention layers use NormPostOnly, two placements in one model. nil means

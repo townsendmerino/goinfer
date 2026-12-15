@@ -13,6 +13,7 @@ import (
 
 	"github.com/townsendmerino/aikit/v2/linalg/attn"
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
+	"github.com/townsendmerino/goinfer/internal/runtime/normact"
 )
 
 // CPUFastAttention reports whether the live environment enables f32 prefill attention (GOINFER_CPU_FAST_ATTENTION; on unless
@@ -140,6 +141,9 @@ func (m *Engine) EmbedNInto(h []float32, ids []int) []float32 {
 		for i := range h {
 			h[i] *= s
 		}
+	}
+	if len(m.W.Arch.EmbedNorm) > 0 {
+		normact.RMS(h, m.W.Arch.EmbedNorm, len(ids), hidden, m.W.Arch.EmbedNormEps, false)
 	}
 	return h
 }
@@ -919,18 +923,18 @@ func (m *Engine) LMHeadNInto(h []float32, M int, dst []float32) []float32 {
 	} else {
 		Matmul(m.Be, &m.W.LMHead, h, logits, M)
 	}
-	if hp.Softcap > 0 {
-		sc := float32(hp.Softcap)
-		for j, val := range logits {
-			logits[j] = sc * float32(math.Tanh(float64(val/sc)))
-		}
-	}
-	// logit_scale (Cohere multiplier stored as goinfer's reciprocal; Granite logits_scaling divisor): mirrors logitsFromHidden's tail.
-	// The sequential path applies it, so batched prefill/verify must too or forwardN diverges for any LogitScale family.
+	// logit_scale (Cohere / Muse Glimmer multiplier stored as goinfer's reciprocal; Granite logits_scaling divisor): mirrors logitsFromHidden's tail.
+	// Applied before softcap so T*tanh(logits*mult/T) matches MuseGlimmer and GPU's BuildResident order.
 	if hp.LogitScale != 0 && hp.LogitScale != 1 {
 		inv := float32(1 / hp.LogitScale)
 		for j := range logits {
 			logits[j] *= inv
+		}
+	}
+	if hp.Softcap > 0 {
+		sc := float32(hp.Softcap)
+		for j, val := range logits {
+			logits[j] = sc * float32(math.Tanh(float64(val/sc)))
 		}
 	}
 	return logits

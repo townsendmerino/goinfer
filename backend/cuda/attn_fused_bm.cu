@@ -490,3 +490,392 @@ extern "C" __global__ void attn_fused_bm128_hd128(const float* __restrict__ q, c
                                            float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
     attn_fused_impl<128, 128, 64>(q, kc, vc, kvt, nH, nKV, startPos, scale, window, M, ctx, sinks KV_SCALE_ARGS);
 }
+
+// split_f32_to_half2 represents two finite float32 values as hi + lo / loScale, each packed as a half2.
+// loScale is a power of two that lifts the exact f32 residual (x - float(f16(x))) into normal f16 range without
+// overflowing f16 for the caller's input bound.
+__device__ __forceinline__ void split_f32_to_half2(float x0, float x1, float loScale,
+                                                   unsigned int &hiOut, unsigned int &loOut) {
+    __half2 h = __floats2half2_rn(x0, x1);
+    float2 hf = __half22float2(h);
+    __half2 l = __floats2half2_rn(__fmul_rn(__fsub_rn(x0, hf.x), loScale),
+                                  __fmul_rn(__fsub_rn(x1, hf.y), loScale));
+    hiOut = *reinterpret_cast<unsigned int*>(&h);
+    loOut = *reinterpret_cast<unsigned int*>(&l);
+}
+
+// q_pow2_scale returns an exact power-of-two factor (and its exact reciprocal) so qMax * invQScale < 16384.
+// For qMax <= 32768 both outputs are 1; above that, scaling keeps both qHi and (q - qHi) * 2048 inside finite f16.
+__device__ __forceinline__ void q_pow2_scale(float qMax, float &qScale, float &invQScale) {
+    qScale = 1.f;
+    invQScale = 1.f;
+    if (qMax > 32768.f && qMax < 1e38f) {
+        const unsigned int exp = (__float_as_uint(qMax) >> 23) & 0xffu;
+        qScale = __uint_as_float((exp - 13u) << 23);
+        invQScale = __uint_as_float((267u - exp) << 23);
+    }
+}
+
+// stage_tile_vec_nt is stage_tile_vec with an explicit block thread count NT, for warp layouts that split both query
+// rows and head dimensions across warps.
+template <int HD, int BN, int NT, int kStride, int vStride, typename RowOf>
+__device__ __forceinline__ void stage_tile_vec_nt(const KV_T* __restrict__ kc, const KV_T* __restrict__ vc, long colOff,
+                                                  __half* Ksh, __half* Vtsh, RowOf rowOf, int kvDim KV_SCALE_PARAMS) {
+    constexpr int DV = HD / KV_VW;
+    constexpr int NK = BN * DV;
+    constexpr int NV = (BN / 2) * DV;
+    constexpr int KCAP = 4, VCAP = 2;
+    constexpr int BK = (NK / NT) < KCAP ? (NK / NT) : KCAP;
+    constexpr int BV = (NV / NT) < VCAP ? (NV / NT) : VCAP;
+    static_assert(NK % (NT * BK) == 0 && NV % (NT * BV) == 0, "a full tile divides into whole batches");
+    const int tid = threadIdx.x;
+#pragma unroll 1
+    for (int base = 0; base < NK; base += NT * BK) {
+        kv_vec16 r[BK];
+#pragma unroll
+        for (int i = 0; i < BK; i++) {
+            const int v = base + i * NT + tid, kk = v / DV, dv = v - kk * DV;
+            const KV_T* src = kc + rowOf(kk) * kvDim + colOff + dv * KV_VW;
+            r[i].u = *reinterpret_cast<const KV_VEC_T*>(src);
+        }
+#pragma unroll
+        for (int i = 0; i < BK; i++) {
+            const int v = base + i * NT + tid, kk = v / DV, dv = v - kk * DV;
+            __half* dst = &Ksh[kk * kStride + dv * KV_VW];
+#ifdef KV_F16
+            *reinterpret_cast<uint4*>(dst) = r[i].u;
+#elif defined(KV_I8)
+            const float sk = kscl[rowOf(kk) * (kvDim / HD) + colOff / HD];
+            __half2 a = __floats2half2_rn((float)r[i].c[0] * sk, (float)r[i].c[1] * sk);
+            __half2 b = __floats2half2_rn((float)r[i].c[2] * sk, (float)r[i].c[3] * sk);
+            __half2 c = __floats2half2_rn((float)r[i].c[4] * sk, (float)r[i].c[5] * sk);
+            __half2 e = __floats2half2_rn((float)r[i].c[6] * sk, (float)r[i].c[7] * sk);
+            uint4 w;
+            w.x = *reinterpret_cast<unsigned int*>(&a);
+            w.y = *reinterpret_cast<unsigned int*>(&b);
+            w.z = *reinterpret_cast<unsigned int*>(&c);
+            w.w = *reinterpret_cast<unsigned int*>(&e);
+            *reinterpret_cast<uint4*>(dst) = w;
+#else
+            __half2 a = __floats2half2_rn(r[i].f[0], r[i].f[1]);
+            __half2 b = __floats2half2_rn(r[i].f[2], r[i].f[3]);
+            uint2 w;
+            w.x = *reinterpret_cast<unsigned int*>(&a);
+            w.y = *reinterpret_cast<unsigned int*>(&b);
+            *reinterpret_cast<uint2*>(dst) = w;
+#endif
+        }
+    }
+#pragma unroll 1
+    for (int base = 0; base < NV; base += NT * BV) {
+        kv_vec16 r0[BV], r1[BV];
+#pragma unroll
+        for (int i = 0; i < BV; i++) {
+            const int u = base + i * NT + tid, kp = u % (BN / 2), dv = u / (BN / 2);
+            const KV_T* src0 = vc + rowOf(2 * kp) * kvDim + colOff + dv * KV_VW;
+            const KV_T* src1 = vc + rowOf(2 * kp + 1) * kvDim + colOff + dv * KV_VW;
+            r0[i].u = *reinterpret_cast<const KV_VEC_T*>(src0);
+            r1[i].u = *reinterpret_cast<const KV_VEC_T*>(src1);
+        }
+#pragma unroll
+        for (int i = 0; i < BV; i++) {
+            const int u = base + i * NT + tid, kp = u % (BN / 2), dv = u / (BN / 2);
+#ifdef KV_I8
+            const float sv0 = vscl[rowOf(2 * kp) * (kvDim / HD) + colOff / HD], sv1 = vscl[rowOf(2 * kp + 1) * (kvDim / HD) + colOff / HD];
+#endif
+#pragma unroll
+            for (int j = 0; j < KV_VW; j++) {
+                __half2 p = __halves2half2(KV_VEC_HALF(r0[i], j, sv0), KV_VEC_HALF(r1[i], j, sv1));
+                *reinterpret_cast<__half2*>(&Vtsh[(dv * KV_VW + j) * vStride + 2 * kp]) = p;
+            }
+        }
+    }
+}
+
+// attn_fused_hd256: head dim 256 on a 64-row query tile and a 32-key tile, with Q and P each carried as two f16 halves
+// (hi + lo) through their MMAs, so neither is rounded to f16 against the exact path's f32. A 64-key tile at hd 256 would need
+// 70,656 B of Ksh + Vtsh, over sm_75's 64 KiB a block; 32 keys need 37,376 B (Ksh[32][264] + Vtsh[256][40] halves), under
+// the 48 KiB default, so the launch needs no opt-in attribute.
+// Launch contract: GridX = nH, GridY = ceil(M / 64), BlockX = 256 (8 warps: 4 query strips x 2 halves of the head),
+// SharedMemBytes = 37,376.
+//
+// Splitting the head across two warps halves each thread's O accumulators (64 registers) and Q fragments (32 hi + 32 lo),
+// which keeps the kernel out of local memory. Q is split as qScale * (qHi + qLo / 2048), with an exact power-of-two qScale
+// when max|q| > 32768; P is split as pHi + pLo / 2^25, so normal weights keep about 22 bits and small tail weights stay
+// representable down to about 1e-12. After QK^T, Ksh's buffer holds the partial-score exchange between the two halves.
+extern "C" __global__ void __launch_bounds__(256, 1) attn_fused_hd256(
+    const float* __restrict__ q, const KV_T* __restrict__ kc,
+    const KV_T* __restrict__ vc, const int* __restrict__ kvt, int nH, int nKV, int hd,
+    int startPos, float scale, int window, int M,
+    float* __restrict__ ctx, const float* __restrict__ sinks KV_SCALE_PARAMS) {
+    constexpr int HD = 256;
+    constexpr int BM = 64;
+    constexpr int BN = 32;
+    constexpr int NT = 256;
+    constexpr int HD_HALF = HD / 2;
+    constexpr int OT_HALF = HD_HALF / 8; // 16 output/Q 8-wide slices per warp
+    constexpr int NG = BN / 8;           // 4 key 8-wide groups per tile
+    constexpr int kStride = HD + KPAD;   // 264 halves (132 words): conflict-free Ksh mma reads
+    constexpr int vStride = BN + KPAD;   // 40 halves (20 words): conflict-free Vtsh mma reads
+    constexpr float Q_LO_SCALE = 2048.f;
+    constexpr float Q_LO_INV = 1.f / 2048.f;
+    constexpr float P_LO_SCALE = 33554432.f; // 2^25
+    constexpr float P_LO_INV = 1.f / 33554432.f;
+    static_assert((size_t)(BM / 16) * 2 * NG * 4 * 32 * sizeof(float) <= (size_t)BN * kStride * sizeof(__half),
+                  "partial-S exchange buffer must fit inside Ksh");
+
+    const int h = blockIdx.x;
+    if (h >= nH) return;
+    const int qTile = blockIdx.y * BM;
+    if (qTile >= M) return;
+
+    const int warp = threadIdx.x >> 5;
+    const int lane = threadIdx.x & 31;
+    const int warpM = warp >> 1;         // 0..3: 16-row query strip
+    const int warpD = warp & 1;          // 0..1: 128-dim half of HD
+    const int dBase = warpD * HD_HALF;
+    const int qRow0 = lane >> 2;
+    const int qRow1 = qRow0 + 8;
+    const int colBase = (lane & 3) * 2;
+
+    const int kvDim = nKV * HD, group = nH / nKV, kvh = h / group;
+    const int qDim = nH * HD;
+
+    extern __shared__ __half sh[];
+    __half* Ksh = sh;
+    __half* Vtsh = sh + (size_t)BN * kStride;
+
+    const int mBase = qTile + warpM * 16;
+    const int m0abs = mBase + qRow0, m1abs = mBase + qRow1;
+    const bool has0 = m0abs < M, has1 = m1abs < M;
+
+    // ---- Q into registers as split-f16 A fragments for this warp's 128-dim half ----
+    float qMax0 = 0.f, qMax1 = 0.f;
+    if (has0) {
+        const float* qh = q + (long)m0abs * qDim + h * HD + dBase;
+#pragma unroll
+        for (int c = 0; c < OT_HALF; c++) {
+            const int k0 = c * 8 + colBase;
+            qMax0 = fmaxf(qMax0, fmaxf(fabsf(qh[k0]), fabsf(qh[k0 + 1])));
+        }
+    }
+    if (has1) {
+        const float* qh = q + (long)m1abs * qDim + h * HD + dBase;
+#pragma unroll
+        for (int c = 0; c < OT_HALF; c++) {
+            const int k0 = c * 8 + colBase;
+            qMax1 = fmaxf(qMax1, fmaxf(fabsf(qh[k0]), fabsf(qh[k0 + 1])));
+        }
+    }
+#pragma unroll
+    for (int off = 1; off <= 2; off <<= 1) {
+        qMax0 = fmaxf(qMax0, __shfl_xor_sync(0xffffffffu, qMax0, off));
+        qMax1 = fmaxf(qMax1, __shfl_xor_sync(0xffffffffu, qMax1, off));
+    }
+    float qS0, invQS0, qS1, invQS1;
+    q_pow2_scale(qMax0, qS0, invQS0);
+    q_pow2_scale(qMax1, qS1, invQS1);
+
+    unsigned int qHi[OT_HALF][2], qLo[OT_HALF][2];
+#pragma unroll
+    for (int c = 0; c < OT_HALF; c++) {
+        const int k0 = dBase + c * 8;
+        float v00 = 0.f, v01 = 0.f, v10 = 0.f, v11 = 0.f;
+        if (has0) {
+            const float* qh = q + (long)m0abs * qDim + h * HD;
+            v00 = __fmul_rn(qh[k0 + colBase], invQS0);
+            v01 = __fmul_rn(qh[k0 + colBase + 1], invQS0);
+        }
+        if (has1) {
+            const float* qh = q + (long)m1abs * qDim + h * HD;
+            v10 = __fmul_rn(qh[k0 + colBase], invQS1);
+            v11 = __fmul_rn(qh[k0 + colBase + 1], invQS1);
+        }
+        split_f32_to_half2(v00, v01, Q_LO_SCALE, qHi[c][0], qLo[c][0]);
+        split_f32_to_half2(v10, v11, Q_LO_SCALE, qHi[c][1], qLo[c][1]);
+    }
+
+    // ---- online softmax state ----
+    const bool hasSink = (sinks != nullptr);
+    const float sinkV = hasSink ? sinks[h] : 0.f;
+    float mRun0 = hasSink ? sinkV : -1e30f, mRun1 = mRun0;
+    float lRun0 = hasSink ? 1.f : 0.f, lRun1 = lRun0;
+    float acc[OT_HALF][4];
+#pragma unroll
+    for (int t = 0; t < OT_HALF; t++) {
+        acc[t][0] = 0.f; acc[t][1] = 0.f; acc[t][2] = 0.f; acc[t][3] = 0.f;
+    }
+
+    const int nKeys0 = startPos + (has0 ? m0abs : 0) + 1;
+    const int nKeys1 = startPos + (has1 ? m1abs : 0) + 1;
+    const int winStart0 = (window > 0 && nKeys0 > window) ? nKeys0 - window : 0;
+    const int winStart1 = (window > 0 && nKeys1 > window) ? nKeys1 - window : 0;
+    const int tileLastRow = (qTile + BM - 1 < M) ? qTile + BM - 1 : M - 1;
+    const int blockMaxKeys = startPos + tileLastRow + 1;
+    int blockMinWinStart = 0;
+    if (window > 0) {
+        const int firstRowKeys = startPos + qTile + 1;
+        blockMinWinStart = (firstRowKeys > window) ? firstRowKeys - window : 0;
+    }
+
+    const bool vecOK = ((reinterpret_cast<unsigned long long>(kc) | reinterpret_cast<unsigned long long>(vc)) & 15) == 0;
+    for (int s0 = blockMinWinStart; s0 < blockMaxKeys; s0 += BN) {
+        const int nk = (blockMaxKeys - s0 < BN) ? blockMaxKeys - s0 : BN;
+        __syncthreads();
+        // ---- stage K [nk][HD] and V^T [HD][nk] ----
+        const int split = 64 - (s0 & 63);
+        const long row0 = KV_ROW(kvt, s0), row1 = (split < nk) ? (long)kvt[(s0 >> 6) + 1] * 64 - split : 0;
+        if (nk == BN && vecOK) {
+            stage_tile_vec_nt<HD, BN, NT, kStride, vStride>(
+                kc, vc, (long)kvh * HD, Ksh, Vtsh, [&](int kk) { return (kk < split ? row0 : row1) + kk; }, kvDim KV_SCALE_ARGS);
+        } else {
+            for (int idx = threadIdx.x; idx < nk * HD; idx += NT) {
+                const int kk = idx / HD, dd = idx - kk * HD;
+                const long r = (kk < split ? row0 : row1) + kk;
+                const KV_T* src = kc + r * kvDim + kvh * HD;
+                Ksh[kk * kStride + dd] = KV_LDHS(src + dd, kscl[r * nKV + kvh]);
+            }
+            for (int idx = threadIdx.x; idx < nk * HD; idx += NT) {
+                const int kk = idx / HD, dd = idx - kk * HD;
+                const long r = (kk < split ? row0 : row1) + kk;
+                const KV_T* src = vc + r * kvDim + kvh * HD;
+                Vtsh[dd * vStride + kk] = KV_LDHS(src + dd, vscl[r * nKV + kvh]);
+            }
+        }
+        __syncthreads();
+
+        // ---- partial S = (qHi + qLo / 2048) . K^T for this warp's 128-dim half ----
+        float s[NG][4];
+#pragma unroll
+        for (int g = 0; g < NG; g++) {
+            const int kIdx = g * 8 + (lane >> 2);
+            float sh0 = 0.f, sh1 = 0.f, sh2 = 0.f, sh3 = 0.f;
+            float sl0 = 0.f, sl1 = 0.f, sl2 = 0.f, sl3 = 0.f;
+#pragma unroll
+            for (int c = 0; c < OT_HALF; c++) {
+                unsigned int b0 = 0;
+                if (kIdx < nk) b0 = *reinterpret_cast<const unsigned int*>(&Ksh[kIdx * kStride + dBase + c * 8 + colBase]);
+                mma_m16n8k8_f32(sh0, sh1, sh2, sh3, qHi[c][0], qHi[c][1], b0, sh0, sh1, sh2, sh3);
+                mma_m16n8k8_f32(sl0, sl1, sl2, sl3, qLo[c][0], qLo[c][1], b0, sl0, sl1, sl2, sl3);
+            }
+            s[g][0] = __fmul_rn(__fmaf_rn(sl0, Q_LO_INV, sh0), qS0);
+            s[g][1] = __fmul_rn(__fmaf_rn(sl1, Q_LO_INV, sh1), qS0);
+            s[g][2] = __fmul_rn(__fmaf_rn(sl2, Q_LO_INV, sh2), qS1);
+            s[g][3] = __fmul_rn(__fmaf_rn(sl3, Q_LO_INV, sh3), qS1);
+        }
+
+        // ---- sum the two 128-dim halves of S through Ksh (now dead for this tile; Vtsh is untouched) ----
+        __syncthreads();
+        float* sExch = reinterpret_cast<float*>(Ksh);
+        const int mySlot = (warpM * 2 + warpD) * (NG * 4 * 32);
+        const int peerSlot = (warpM * 2 + (warpD ^ 1)) * (NG * 4 * 32);
+#pragma unroll
+        for (int g = 0; g < NG; g++) {
+            const int off = g * (4 * 32) + lane;
+            sExch[mySlot + off] = s[g][0];
+            sExch[mySlot + off + 32] = s[g][1];
+            sExch[mySlot + off + 64] = s[g][2];
+            sExch[mySlot + off + 96] = s[g][3];
+        }
+        __syncthreads();
+#pragma unroll
+        for (int g = 0; g < NG; g++) {
+            const int off = g * (4 * 32) + lane;
+            s[g][0] = __fadd_rn(s[g][0], sExch[peerSlot + off]);
+            s[g][1] = __fadd_rn(s[g][1], sExch[peerSlot + off + 32]);
+            s[g][2] = __fadd_rn(s[g][2], sExch[peerSlot + off + 64]);
+            s[g][3] = __fadd_rn(s[g][3], sExch[peerSlot + off + 96]);
+        }
+
+        // ---- mask + online softmax + split-f16 P ----
+        float tileMax0 = -1e30f, tileMax1 = -1e30f;
+#pragma unroll
+        for (int g = 0; g < NG; g++) {
+            const int kA = s0 + g * 8 + colBase, kB = kA + 1;
+            const int lim = s0 + nk;
+            const float a0 = (kA >= winStart0 && kA < nKeys0 && kA < lim) ? attn_score_rn(s[g][0], scale) : -1e30f;
+            const float a1 = (kB >= winStart0 && kB < nKeys0 && kB < lim) ? attn_score_rn(s[g][1], scale) : -1e30f;
+            const float b0 = (kA >= winStart1 && kA < nKeys1 && kA < lim) ? attn_score_rn(s[g][2], scale) : -1e30f;
+            const float b1 = (kB >= winStart1 && kB < nKeys1 && kB < lim) ? attn_score_rn(s[g][3], scale) : -1e30f;
+            s[g][0] = a0; s[g][1] = a1; s[g][2] = b0; s[g][3] = b1;
+            tileMax0 = fmaxf(tileMax0, fmaxf(a0, a1));
+            tileMax1 = fmaxf(tileMax1, fmaxf(b0, b1));
+        }
+#pragma unroll
+        for (int off = 1; off <= 2; off <<= 1) {
+            tileMax0 = fmaxf(tileMax0, __shfl_xor_sync(0xffffffffu, tileMax0, off));
+            tileMax1 = fmaxf(tileMax1, __shfl_xor_sync(0xffffffffu, tileMax1, off));
+        }
+        const float mNew0 = fmaxf(mRun0, tileMax0), mNew1 = fmaxf(mRun1, tileMax1);
+        const float alpha0 = __expf(__fsub_rn(mRun0, mNew0)), alpha1 = __expf(__fsub_rn(mRun1, mNew1));
+
+        const bool live0 = mNew0 > -1e29f, live1 = mNew1 > -1e29f;
+        float sum0 = 0.f, sum1 = 0.f;
+        unsigned int pHi[NG][2], pLo[NG][2];
+#pragma unroll
+        for (int g = 0; g < NG; g++) {
+            const float p0 = live0 ? __expf(__fsub_rn(s[g][0], mNew0)) : 0.f;
+            const float p1 = live0 ? __expf(__fsub_rn(s[g][1], mNew0)) : 0.f;
+            const float p2 = live1 ? __expf(__fsub_rn(s[g][2], mNew1)) : 0.f;
+            const float p3 = live1 ? __expf(__fsub_rn(s[g][3], mNew1)) : 0.f;
+            sum0 = __fadd_rn(sum0, __fadd_rn(p0, p1));
+            sum1 = __fadd_rn(sum1, __fadd_rn(p2, p3));
+            split_f32_to_half2(p0, p1, P_LO_SCALE, pHi[g][0], pLo[g][0]);
+            split_f32_to_half2(p2, p3, P_LO_SCALE, pHi[g][1], pLo[g][1]);
+        }
+#pragma unroll
+        for (int off = 1; off <= 2; off <<= 1) {
+            sum0 = __fadd_rn(sum0, __shfl_xor_sync(0xffffffffu, sum0, off));
+            sum1 = __fadd_rn(sum1, __shfl_xor_sync(0xffffffffu, sum1, off));
+        }
+        lRun0 = __fmaf_rn(alpha0, lRun0, sum0);
+        lRun1 = __fmaf_rn(alpha1, lRun1, sum1);
+        mRun0 = mNew0; mRun1 = mNew1;
+
+        // ---- O = alpha * O + (pHi + pLo / 2^25) . V for this warp's 128-dim half ----
+#pragma unroll
+        for (int t = 0; t < OT_HALF; t++) {
+            float a0 = __fmul_rn(acc[t][0], alpha0);
+            float a1 = __fmul_rn(acc[t][1], alpha0);
+            float a2 = __fmul_rn(acc[t][2], alpha1);
+            float a3 = __fmul_rn(acc[t][3], alpha1);
+            float lo0 = 0.f, lo1 = 0.f, lo2 = 0.f, lo3 = 0.f;
+            const int dIdx = dBase + t * 8 + (lane >> 2);
+#pragma unroll
+            for (int g = 0; g < NG; g++) {
+                const int kIdx = g * 8 + colBase;
+                unsigned int b0 = 0;
+                if (kIdx + 1 < nk) {
+                    b0 = *reinterpret_cast<const unsigned int*>(&Vtsh[dIdx * vStride + kIdx]);
+                } else if (kIdx < nk) {
+                    __half2 hv = __halves2half2(Vtsh[dIdx * vStride + kIdx], __float2half_rn(0.f));
+                    b0 = *reinterpret_cast<unsigned int*>(&hv);
+                }
+                mma_m16n8k8_f32(a0, a1, a2, a3, pHi[g][0], pHi[g][1], b0, a0, a1, a2, a3);
+                mma_m16n8k8_f32(lo0, lo1, lo2, lo3, pLo[g][0], pLo[g][1], b0, lo0, lo1, lo2, lo3);
+            }
+            acc[t][0] = __fmaf_rn(lo0, P_LO_INV, a0);
+            acc[t][1] = __fmaf_rn(lo1, P_LO_INV, a1);
+            acc[t][2] = __fmaf_rn(lo2, P_LO_INV, a2);
+            acc[t][3] = __fmaf_rn(lo3, P_LO_INV, a3);
+        }
+    }
+
+    // ---- normalise and store this warp's 128-dim half ----
+    const float inv0 = (lRun0 > 0.f) ? 1.f / lRun0 : 0.f;
+    const float inv1 = (lRun1 > 0.f) ? 1.f / lRun1 : 0.f;
+#pragma unroll
+    for (int t = 0; t < OT_HALF; t++) {
+        const int dcol = dBase + t * 8 + colBase;
+        if (has0) {
+            float* o = ctx + (long)m0abs * qDim + h * HD;
+            o[dcol]     = __fmul_rn(acc[t][0], inv0);
+            o[dcol + 1] = __fmul_rn(acc[t][1], inv0);
+        }
+        if (has1) {
+            float* o = ctx + (long)m1abs * qDim + h * HD;
+            o[dcol]     = __fmul_rn(acc[t][2], inv1);
+            o[dcol + 1] = __fmul_rn(acc[t][3], inv1);
+        }
+    }
+}

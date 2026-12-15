@@ -39,8 +39,12 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 		}
 		return op{Kind: opNorm, In: regH, Out: regX, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true}}
 	}
+	postEps := a.PostNormEps
+	if postEps == 0 {
+		postEps = a.NormEps
+	}
 	post := func(slot normSlot) op {
-		return op{Kind: opNorm, In: regA, Out: regA, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne}}
+		return op{Kind: opNorm, In: regA, Out: regA, Norm: normParams{Slot: slot, Form: a.NormForm(), Eps: postEps, AddOne: a.RMSAddOne}}
 	}
 	ffn := func(out opReg) op {
 		f := ffnParams{Form: ffnGated, Act: a.Act}

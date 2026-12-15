@@ -454,6 +454,12 @@ func loadFinalNormGGUF(g *gguf.GGUFFile, arch *darch.Architecture, hidden int, w
 			return err
 		}
 	}
+	if arch.EmbedNormEps > 0 && len(arch.EmbedNorm) == 0 {
+		arch.EmbedNorm = make([]float32, hidden)
+		for i := range arch.EmbedNorm {
+			arch.EmbedNorm[i] = 1
+		}
+	}
 	return nil
 }
 

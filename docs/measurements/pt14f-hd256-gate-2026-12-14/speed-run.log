@@ -1,0 +1,22 @@
+immich_server
+immich_machine_learning
+immich_redis Up 30 hours (healthy)
+immich_postgres Up 30 hours
+photo server paused 2026-12-14T23:47:16Z
+=== r3-start 2026-12-14 15:47:16 PST load: 0.79 1.15 1.34 2/1385 3071828 MemAvailable: 60835952 kB
+54.06, 680 MiB, 300 MHz
+=== r3-end rc=0 2026-12-14 16:27:02 PST load: 1.74 1.63 1.46 1/1383 3076974 MemAvailable: 60924612 kB
+64.31, 680 MiB, 1920 MHz
+=== r2-start 2026-12-14 16:27:02 PST load: 1.74 1.63 1.46 1/1383 3076981 MemAvailable: 60925016 kB
+64.31, 680 MiB, 1920 MHz
+=== r2-end rc=0 2026-12-14 17:01:29 PST load: 2.30 1.64 1.46 1/1392 3081510 MemAvailable: 60711120 kB
+64.62, 680 MiB, 1920 MHz
+r3=0 r2=0
+immich_server
+immich_machine_learning
+immich_machine_learning Up 23 hours
+immich_redis Up 31 hours (healthy)
+immich_postgres Up 31 hours
+immich_server Up 23 hours
+photo server resumed 2026-12-15T01:01:30Z
+exit=0
