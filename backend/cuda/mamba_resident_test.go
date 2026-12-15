@@ -489,22 +489,20 @@ func TestInkling2_cudaResidentParity(t *testing.T) {
 			}
 
 			got := runSeq(t, m, golden.InputIDs)
-			var sumCPU, sumGPU float64
+			// The bar grades the GPU against the CPU at the same quant, not against the f32 golden: on this random-init fixture,
+			// top-2-of-8 routing has near-ties that quantization flips, so f32 measures the ties, not the kernel (the diagnosis
+			// under row PT5d, PR #1788). The f32 cosines are logged only.
+			var sumPair float64
 			for i := range golden.InputIDs {
-				cCPU := cos(cpuLogits[i], golden.Logits[i])
-				cGPU := cos(got[i], golden.Logits[i])
 				cPair := cos(got[i], cpuLogits[i])
-				sumCPU += cCPU
-				sumGPU += cGPU
-				t.Logf("pos %d: cos(gpu,cpu)=%.6f cos(gpu,f32)=%.6f cos(cpu,f32)=%.6f", i, cPair, cGPU, cCPU)
+				sumPair += cPair
+				t.Logf("pos %d: cos(gpu,cpu)=%.6f cos(gpu,f32)=%.6f cos(cpu,f32)=%.6f", i, cPair, cos(got[i], golden.Logits[i]), cos(cpuLogits[i], golden.Logits[i]))
 				if i == 0 && tc.quant == "int8int8" && cPair < 0.99 {
 					t.Errorf("pos 0 cos(gpu,cpu) = %.6f < 0.99", cPair)
 				}
 			}
-			meanCPU := sumCPU / float64(len(golden.InputIDs))
-			meanGPU := sumGPU / float64(len(golden.InputIDs))
-			if meanGPU < 0.5 || meanGPU < meanCPU-0.1 {
-				t.Errorf("mean cos(gpu,f32)=%.4f vs cpu=%.4f", meanGPU, meanCPU)
+			if meanPair := sumPair / float64(len(golden.InputIDs)); meanPair < 0.5 {
+				t.Errorf("mean cos(gpu,cpu)=%.4f < 0.5", meanPair)
 			}
 
 			// Reset + determinism check.
