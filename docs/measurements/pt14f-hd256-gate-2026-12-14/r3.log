@@ -1,0 +1,54 @@
+=== RUN   TestPrefillDecomp
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (30 MiB of scratch; 6834 MiB free beyond the 173 MiB kept beside a pass); passes take up to 280 rows
+cuda: prefill width 2048 rows (9 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 116 rows
+cuda: prefill width 2048 rows (7 MiB of scratch; 6836 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 0.0 MiB on the device (6 buffers, KV8a)
+cuda: prefill width 2048 rows (10 MiB of scratch; 6702 MiB free beyond the 173 MiB kept beside a pass); passes take up to 64 rows
+cuda: recurrent checkpoint: 62.8 MiB on the device (60 buffers, KV8a)
+[cuda] C′ cache: 64 slots/layer would need 4.22 GiB VRAM but only 3.97 GiB free — capping to 52 (3.52 GiB)
+cuda: prefill width 512 rows (180 MiB of scratch; 290 MiB free beyond the 173 MiB kept beside a pass); passes take up to 512 rows
+    prefill_decomp_test.go:148: model=/home/francis/models/qwen3.6-35b-a3b-q4_k_m.int4.cuda.v19.giw decode="cuda-resident (int4)" batched=true path="batched (weight-stationary CUDA passes of up to 512 rows); attention: attn_fused (L2, head dim 64/96/128, M>=16) else attn_batched (exact)" passRows=512 fastFloor=512 cacheExperts=true cacheSlots=52 off="" splitkvForced=false VmHWM=36395.8MiB VmSwap=0.0MiB
+    prefill_decomp_test.go:160: cell                   gemv       attn        rec       glue     moeFFN     catSum  moeFFN%
+[ab] app 2048@24576 hd256: B against A on this cell's last row (reported, not graded here): cosine 0.993788, argmax equal true
+=== RUN   TestPrefillDecomp/app_2048@24576_trace_on=false
+    prefill_decomp_test.go:649: app 2048@24576 on=false ops: launches=167025 fastAttn=0 exactAttn=0 splitAttnGroups=530 folded=530 fastGemm=0 moeHits=8024 moeMisses=18400 peakLive=216.32MiB logits=e3433bfb39dd9c27
+=== RUN   TestPrefillDecomp/app_2048@24576_trace_on=true
+    prefill_decomp_test.go:649: app 2048@24576 on=true ops: launches=165514 fastAttn=40 exactAttn=0 splitAttnGroups=0 folded=0 fastGemm=0 moeHits=8034 moeMisses=18403 peakLive=216.32MiB logits=5d548ace4a34b678
+[ab] app 2048@24576 pair 1 on=false load=1.18 availGiB=40.2 wall=10.149
+[ab] app 2048@24576 pair 1 on=true load=1.52 availGiB=40.2 wall=6.931
+=== NAME  TestPrefillDecomp
+    prefill_decomp_test.go:178: pair  1: A 10.149 s B 6.931 s A/B 1.464
+[ab] app 2048@24576 pair 2 on=true load=1.25 availGiB=40.2 wall=6.933
+[ab] app 2048@24576 pair 2 on=false load=1.37 availGiB=40.2 wall=10.149
+    prefill_decomp_test.go:178: pair  2: A 10.149 s B 6.933 s A/B 1.464
+[ab] app 2048@24576 pair 3 on=false load=1.07 availGiB=40.2 wall=10.151
+[ab] app 2048@24576 pair 3 on=true load=1.55 availGiB=40.2 wall=6.926
+    prefill_decomp_test.go:178: pair  3: A 10.151 s B 6.926 s A/B 1.466
+[ab] app 2048@24576 pair 4 on=true load=1.26 availGiB=40.2 wall=6.927
+[ab] app 2048@24576 pair 4 on=false load=1.58 availGiB=40.2 wall=10.148
+    prefill_decomp_test.go:178: pair  4: A 10.148 s B 6.927 s A/B 1.465
+[ab] app 2048@24576 pair 5 on=false load=1.27 availGiB=40.2 wall=10.140
+[ab] app 2048@24576 pair 5 on=true load=1.07 availGiB=40.2 wall=6.932
+    prefill_decomp_test.go:178: pair  5: A 10.140 s B 6.932 s A/B 1.463
+[ab] app 2048@24576 pair 6 on=true load=1.21 availGiB=40.2 wall=6.929
+[ab] app 2048@24576 pair 6 on=false load=1.24 availGiB=40.2 wall=10.146
+    prefill_decomp_test.go:178: pair  6: A 10.146 s B 6.929 s A/B 1.464
+[ab] app 2048@24576 pair 7 on=false load=1.69 availGiB=40.2 wall=10.149
+[ab] app 2048@24576 pair 7 on=true load=1.28 availGiB=40.2 wall=6.930
+    prefill_decomp_test.go:178: pair  7: A 10.149 s B 6.930 s A/B 1.465
+[ab] app 2048@24576 pair 8 on=true load=1.16 availGiB=40.2 wall=6.929
+[ab] app 2048@24576 pair 8 on=false load=1.53 availGiB=40.2 wall=10.144
+    prefill_decomp_test.go:178: pair  8: A 10.144 s B 6.929 s A/B 1.464
+[ab] app 2048@24576 pair 9 on=false load=1.88 availGiB=40.2 wall=10.142
+[ab] app 2048@24576 pair 9 on=true load=1.40 availGiB=40.2 wall=6.929
+    prefill_decomp_test.go:178: pair  9: A 10.142 s B 6.929 s A/B 1.464
+[ab] app 2048@24576 pair 10 on=true load=1.61 availGiB=40.2 wall=6.931
+[ab] app 2048@24576 pair 10 on=false load=1.48 availGiB=40.2 wall=10.143
+    prefill_decomp_test.go:178: pair 10: A 10.143 s B 6.931 s A/B 1.464
+    prefill_decomp_test.go:178: ab hd256, app 2048@24576: B faster in 10 of 10, median A/B 1.464 (min 1.463 max 1.466); logits A e3433bfb39dd9c27 B 5d548ace4a34b678 in every pass; peak live scratch A 216.32 MiB B 216.32 MiB
+--- PASS: TestPrefillDecomp (2386.60s)
+    --- PASS: TestPrefillDecomp/app_2048@24576_trace_on=false (100.33s)
+    --- PASS: TestPrefillDecomp/app_2048@24576_trace_on=true (97.09s)
+PASS
+ledger: 5 device(s) released in this run

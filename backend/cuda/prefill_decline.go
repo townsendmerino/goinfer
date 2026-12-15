@@ -255,6 +255,9 @@ func (r *cudaResident) fusedAttnNote() string {
 			served = append(served, strconv.Itoa(hd))
 		}
 	}
+	if r.fastAttn256 && !r.kvI8 && r.bAttnFused256 != (Pipeline{}) {
+		served = append(served, "256")
+	}
 	return fmt.Sprintf("; attention: attn_fused (L2, head dim %s, M>=%d) else attn_batched (exact)",
 		strings.Join(served, "/"), attnFusedMinRows)
 }
