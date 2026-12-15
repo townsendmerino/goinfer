@@ -13,7 +13,7 @@
     "testdata/qwen3moe-tiny",
     "testdata/qwen3moe-tiny-k3"
   ],
-  "deps_hash": "sha256:7f6c48e4700812f2e9af50fd5460dd7e059c09c48b9542cbf8e93f2fe6c3d823",
+  "deps_hash": "sha256:2157679d8ebed915efdfd3697ec92ca7a2d1018b62f46d841e393b9222366746",
   "status": "validated",
   "validated_at": "b419e7519",
   "date": "2026-12-05",
