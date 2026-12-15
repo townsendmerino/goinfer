@@ -1,6 +1,6 @@
 # PT3: the CPU f16 KV cache's fidelity on more families (registered 2026-12-12, before any run)
 
-**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B not run (its two loads do not fit).**
+**Status: Gemma 2 2B PASSES; Gemma 3 4B DOES NOT PASS (criterion (c)); Command R7B AMBIGUOUS → PARKED (criterion (c) at 1.087×, inside the 1.05 to 1.10 band; run 2026-12-15 on the machine that built the references).**
 The Gemma 3 4B miss is one ill-conditioned row that f32-size noise also flips; `auto` stays f16 for it, decided 2026-12-13 (dated section). The registration is unchanged from the commit
 that added it, before any run.
 
@@ -103,7 +103,7 @@ predates goinfer #1610; `auto` is f16 for this family today.
 process's peak resident memory was 10.70 GB with both models loaded (lowest `MemAvailable` 2.76 GB); it used no swap.
 The fit plan above does not price the 8.6 GB checkpoint being mapped while the weights are quantized.
 
-## Command R7B (`CR7B:3900`): not run, the gate's two loads do not fit this machine
+## Command R7B (`CR7B:3900`) on the laptop, 2026-12-12: not run, the gate's two loads do not fit
 
 `goinfer-chat fit -quant int4 -ctx 3964 -backend cpu` on the copied checkpoint (2026-12-12 19:35 PST, 10.66 GiB
 available): one load is 4.65 GiB resident + 0.99 GiB KV = 5.64 GiB, "fit is tight", 76% of the 7.46 GiB budget. The gate
@@ -119,15 +119,56 @@ The checkpoint copy itself (16 GB, 19:30 to 19:34 PST) could not be checksum-com
 connection as the comparison started and stopped answering. The copy was used only for the fit plan above and has been
 deleted.
 
+## Command R7B (`CR7B:3900`), read 2026-12-15 10:20 PST: AMBIGUOUS → PARKED, on criterion (c)
+
+**Machine, changed from the registration by the maintainer's choice of 2026-12-14:** the desktop that built the set-B
+references, an AMD Ryzen 9 5900XT (16 cores, 32 threads), 62 GB, RTX 2070 SUPER (not used: CPU only). The instrument,
+criteria, cell and stopping rule are the registered ones; only the machine differs, because the laptop could not hold
+the two loads.
+
+`command-r7b` (safetensors, read from local NVMe) at int4, set B (10 prompts × 64 positions), binary at `abdc5eebe`
+(`TestCPUKVF16GateVsReference` is unchanged since `5f4a73aac`, which ran the other two cells), 07:43 to 10:20 PST under
+the exclusive timing lock, one process. Fit plan before the run (`goinfer-chat fit -quant int4 -ctx 3964 -backend cpu`,
+build `50e68f1d8`): 4.63 GiB dense + 0.99 GiB KV a load, two loads against 55.33 GiB free. Log: `cr7b-fidelity.log`.
+
+**References.** Read in place, not copied: the ten files the 2026-12-12 copy was taken from, unchanged (66,560,264 bytes
+each, dated 2026-10-25; `cr7b-inputs.sha256-prefix.txt`). Their key's checkpoint hash (`dir:914cc2bf…c968b`) was
+recomputed from the checkpoint directory before the run and is equal, so the references are for this checkpoint.
+
+Preconditions held: the caches are f16 and f32; f16's rows differ from f32's on 10 of 10 prompts; A/A bit-identical over
+64 rows. The f32 arm against the reference reads 91.56% mean agreement and KL 0.0317, above the level of the families
+already gated (86.72% and 0.16 on the 0.5B, 87.97% and 0.099 on Gemma 2 2B), so the reference is not suspect. The cell is
+scored.
+
+| | f32 | f16 | bar | |
+|---|---|---|---|---|
+| (a) hard flips | 7 | 11 | ≤ 7 + 2√7 = 12.3 | pass (not strict) |
+| (b) mean agreement | 91.56% | 91.56% (+0.00 pt) | ≥ f32 − 1.0 pt, f16 ≥ f32 on ≥ half | pass, 7 of 10 prompts (3 above, 4 equal) |
+| (c) mean KL | 0.031726 | 0.034498 | ≤ 1.10×; 1.05 to 1.10× parks | **in the parked band, 1.087×** |
+
+**Where the KL gap sits.** It is spread, not one prompt: f16's KL is the higher on 6 of the 10 prompts (prompts 2, 3, 5,
+6, 7 and 10), and the largest, prompt 2 (0.0564 against 0.0451), is 41% of the summed gap. Without prompt 2 the ratio
+over the other nine is 1.060, still in the band. This is a description of the registered run, not a second reading: the
+registered criterion is the ten-prompt mean. No per-row breakdown was taken and no re-run was made; none is proposed
+without a mechanism. Hard flips: f16 has one more than f32 on prompts 4, 6, 7 and 9, and the same on the other six.
+
+**What this means, per the registration.** AMBIGUOUS → PARKED is the maintainer's call, as DOES NOT PASS is: keep `auto`
+at f16 for this family and disclose, or take it out of the default. No default was changed here. The gate's own failure
+text ("auto stays f32 for this family") predates goinfer #1610; `auto` is f16 for this family today.
+
+**Host bytes**, from the caches at depth 3,963: f32 259,719,168 B of K/V, f16 129,859,584 B (exactly half). The
+process's peak resident memory (`VmHWM`) was 30.8 GB, reached while the bf16 safetensors were quantized at load (11.8 GB
+resident while scoring); it used no swap. Nothing was timed; the run took 2 h 36 min, about 14 to 20 minutes a prompt.
+
 ## Summary
 
 | family | cell | (a) hard flips, f16 / f32 | (b) mean agreement, f16 / f32, prompts | (c) KL ratio | verdict |
 |---|---|---|---|---|---|
 | Gemma 2 2B | `G22B:3900` | 14 / 13 | 88.12% / 87.97%, 5 of 10 | 1.022 | PASSES |
 | Gemma 3 4B | `G34B:3900` | 40 / 38 | 81.41% / 81.88%, 6 of 10 | 1.125 | DOES NOT PASS (c) |
-| Command R7B | `CR7B:3900` | | | | not run: does not fit |
+| Command R7B | `CR7B:3900` | 11 / 7 | 91.56% / 91.56%, 7 of 10 | 1.087 | AMBIGUOUS → PARKED (c) |
 
-Two things this run does not show: any speed (nothing was timed), and Gemma 3 4B at another depth or prompt set.
+Two things these runs do not show: any speed (nothing was timed), and any family at another depth or prompt set.
 
 ## Gemma 3 4B: where the KL miss comes from (2026-12-13)
 

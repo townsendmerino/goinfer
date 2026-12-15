@@ -1,0 +1,23 @@
+start 2026-12-15T07:43:53-08:00 head abdc5eebe608d0e0bb51310a4b6860b4721d57e5 load 2.96 4.25 5.51 MemAvailable MemAvailable:   61044856 kB
+=== RUN   TestCPUKVF16GateVsReference
+=== RUN   TestCPUKVF16GateVsReference/CR7B-K3900
+[cpu-kv-gate] CR7B K=3900: A/A bit-identical over 64 rows; KV bytes at depth 3963: f32 259719168, f16 129859584
+[cpu-kv-gate] CR7B K=3900 prompt  1/10 f32(agree=95.3% HF=1 KL=0.02744) f16(agree=96.9% HF=1 KL=0.02624) diff(agree=+1.56pt KL=-0.00119) differ=true elapsed=20m13s
+[cpu-kv-gate] CR7B K=3900 prompt  2/10 f32(agree=90.6% HF=1 KL=0.04510) f16(agree=87.5% HF=1 KL=0.05642) diff(agree=-3.12pt KL=+0.01132) differ=true elapsed=34m9s
+[cpu-kv-gate] CR7B K=3900 prompt  3/10 f32(agree=87.5% HF=0 KL=0.03001) f16(agree=90.6% HF=0 KL=0.03028) diff(agree=+3.12pt KL=+0.00027) differ=true elapsed=48m45s
+[cpu-kv-gate] CR7B K=3900 prompt  4/10 f32(agree=93.8% HF=0 KL=0.02752) f16(agree=93.8% HF=1 KL=0.02617) diff(agree=+0.00pt KL=-0.00134) differ=true elapsed=1h2m51s
+[cpu-kv-gate] CR7B K=3900 prompt  5/10 f32(agree=89.1% HF=0 KL=0.03234) f16(agree=92.2% HF=0 KL=0.03746) diff(agree=+3.12pt KL=+0.00512) differ=true elapsed=1h16m49s
+[cpu-kv-gate] CR7B K=3900 prompt  6/10 f32(agree=89.1% HF=2 KL=0.03991) f16(agree=87.5% HF=3 KL=0.04709) diff(agree=-1.56pt KL=+0.00717) differ=true elapsed=1h30m33s
+[cpu-kv-gate] CR7B K=3900 prompt  7/10 f32(agree=92.2% HF=2 KL=0.02107) f16(agree=92.2% HF=3 KL=0.02293) diff(agree=+0.00pt KL=+0.00185) differ=true elapsed=1h50m10s
+[cpu-kv-gate] CR7B K=3900 prompt  8/10 f32(agree=93.8% HF=0 KL=0.02612) f16(agree=93.8% HF=0 KL=0.02591) diff(agree=+0.00pt KL=-0.00022) differ=true elapsed=2h6m28s
+[cpu-kv-gate] CR7B K=3900 prompt  9/10 f32(agree=89.1% HF=0 KL=0.04416) f16(agree=85.9% HF=1 KL=0.04409) diff(agree=-3.12pt KL=-0.00007) differ=true elapsed=2h21m9s
+[cpu-kv-gate] CR7B K=3900 prompt 10/10 f32(agree=95.3% HF=1 KL=0.02359) f16(agree=95.3% HF=1 KL=0.02840) diff(agree=+0.00pt KL=+0.00480) differ=true elapsed=2h35m34s
+=== CPU KV F16 GATE CR7B K=3900 (set b, n=10): f32(meanAgree=91.56% HF=7 meanKL=0.031726) f16(meanAgree=91.56% HF=11 meanKL=0.034498) pairedWins=7/10 critA=true [strict false] critB=true critC=true KLratio=1.0874 — AMBIGUOUS — PARKED ===
+    cpu_kv_f16_gate_test.go:78: CR7B K=3900: AMBIGUOUS — PARKED — auto stays f32 for this family, which is a RESULT
+--- FAIL: TestCPUKVF16GateVsReference (9349.77s)
+    --- FAIL: TestCPUKVF16GateVsReference/CR7B-K3900 (9349.77s)
+FAIL
+FAIL	github.com/townsendmerino/goinfer/decoder	9349.800s
+FAIL
+end 2026-12-15T10:19:57-08:00 rc=1
+2026-12-15T10:19:46-08:00 pid=4129117 VmHWM_kB=30790416 peakVmSwap_kB=0

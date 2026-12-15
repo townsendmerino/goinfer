@@ -1,0 +1,11 @@
+914cc2bf96a2  command-r7b (directory key, dir: prefix dropped)
+aaf850e693b3  CR7B-K3900-p0.bin
+5f39dc8537e8  CR7B-K3900-p1.bin
+82d25de32d4a  CR7B-K3900-p2.bin
+c4f21c603624  CR7B-K3900-p3.bin
+571be71cc04b  CR7B-K3900-p4.bin
+06ee9c3f63db  CR7B-K3900-p5.bin
+a7b760c42265  CR7B-K3900-p6.bin
+52cf101e5ca3  CR7B-K3900-p7.bin
+617b05fca009  CR7B-K3900-p8.bin
+c89580bc22b5  CR7B-K3900-p9.bin
