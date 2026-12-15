@@ -1000,7 +1000,7 @@ var recommendedCheckpoints = map[string]recommendedCheckpoint{
 		Needs: "4.3 GB download (bf16, quantized to int4 on load: about 1.2 GB resident, an estimate) plus the vision tower: about 1.2 GB of float32 weights on the CPU, " +
 			"about 1.6 GB reserved on a CUDA card. Measured on an RTX 2070 SUPER (2026-10-09, serve's defaults, the median of three timed requests): a new 896-pixel image's first token took " +
 			"2.2 s with the DeepStack prefill on the GPU (it was 10.8 s on 2026-10-08, when that prefill ran on the CPU); on the CPU the tower alone takes 12-18 s. The family is checked against " +
-			"Hugging Face on the real 2B, text and one image prompt; the GPU image prefill reads within a small margin of the CPU one overall and slightly farther in logits cosine on that 896-pixel image (G-S10k)",
+			"Hugging Face on the real 2B, text and one image prompt; the GPU image prefill reads within a small margin of the CPU one overall and slightly farther in logits cosine on that 896-pixel image",
 		Tools: "not yet measured",
 	},
 	"qwen2": {
@@ -1012,7 +1012,7 @@ var recommendedCheckpoints = map[string]recommendedCheckpoint{
 		// R11 (docs/measurements/cold-user-2026-09-06-nobara-pc.md): measured via `serve check` against this exact
 		// checkpoint: "tools, OpenAI" passed (call get_weather({"city":"Paris"}) → result → answer in 2 turns), "tools,
 		// harness-scale" (12-tool schema) SKIPPED ("model answered without calling the tool").
-		Tools: "minimal schema: ok; harness-scale (12 tools): skip — too small (measured 2026-09-07, nobara-pc)",
+		Tools: "minimal schema: ok; harness-scale (12 tools): skip — too small (measured 2026-09-07 on an RTX 2070 SUPER, 8 GB)",
 	},
 	"phi3": {
 		Name: "phi3-mini-4k", Label: "Phi-3 mini 4k", Repo: "microsoft/Phi-3-mini-4k-instruct-gguf",
@@ -1048,7 +1048,7 @@ var recommendedCheckpoints = map[string]recommendedCheckpoint{
 		Name: "gemma-4-26b-a4b", Label: "Gemma 4 26B-A4B", Repo: "google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
 		File: "gemma-4-26B_q4_0-it.gguf", Quant: "q4_0",
 		Bytes: 14439363584, SHA256: "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
-		GoodFor: "the 20-35B-class MoE this project has the most measurements on (docs/benchmarks.md §B4/§B4.1): a 26B-A4B that does not fit an 8 GB card, kept fully GPU-resident via host↔VRAM expert streaming (the C′ cache, -moe-cache-experts) rather than CPU-offloaded",
+		GoodFor: "the 20-35B-class MoE this project has the most measurements on (docs/benchmarks.md): a 26B-A4B that does not fit an 8 GB card, kept fully GPU-resident via host↔VRAM expert streaming (the expert cache, -moe-cache-experts) rather than CPU-offloaded",
 		Needs:   "~11.4 GB of int4 experts; does not fit an 8 GB card resident. Measured on an RTX 2070 SUPER (driver 595.91.07): 39.3 tok/s at ctx 2048 (median of three runs, 37.3–39.4), every expert kept on the GPU through host→VRAM streaming with the DMA overlap (docs/measurements/peer-sweep-2026-09-29.md cell c), at ~20.0 GiB peak host RSS — capacity-bound (PCIe host→VRAM streaming), not a kernel or MoE deficiency",
 		// Not yet measured against `serve check`'s tools rows (R11 gate: never guessed). The checkpoint is multimodal and its
 		// tool template is complete (chat/gemma4_tools.go), so the reason to run it is only that it is unmeasured.

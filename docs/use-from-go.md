@@ -55,6 +55,43 @@ that cannot be written to is refused with an error that says so; set `Options{Di
 to load it into memory without the `.giw`. Go test binaries load directly unless a test asks
 otherwise, so a test suite does not write files beside its fixtures.
 
+### Answering as the server does
+
+`goinfer-serve` and `goinfer-chat` do not load with a zero `decoder.Options`, so the same model
+and prompt can give a different answer at temperature 0 from your program and from the server.
+The KV cache alone is enough: the binaries' `KVQuant: "auto"` keeps an f16 cache on the CPU for
+most families, where the zero value keeps f32, and on the Qwen2.5-Coder 1.5B the two caches name
+the function in "Write a Go function that reverses a string" differently. These are the fields
+the binaries set when no flag is given (`internal/app/loadflags`), and what each does:
+
+<!-- binary-defaults:start -->
+| field | the binaries' value | the zero value, and what it changes |
+|---|---|---|
+| `Quant` | `"int4"` | f32 weights; int4 takes about a quarter of the memory |
+| `KVQuant` | `"auto"` | an f32 CPU KV cache; `"auto"` is f16 where the family allows it (`decoder.ResolveKV`), else f32 |
+| `KVPrecision` | `"auto"` | the same as `"auto"`; it sets a GPU-resident KV cache |
+| `EmbedInt4` | `true` | an int8 embedding and output head; with `EmbedInt4Default` it is int4 below 1B parameters. Off on Metal |
+| `EmbedInt4Default` | `true` | marks `EmbedInt4` as a default, so a model of 1B parameters or more keeps the int8 head |
+| `Backend` | `"auto"` | `"cpu"`; `"auto"` takes a GPU backend the binary links and a device answers for |
+| `Knobs` | `GOINFER_AMD64_ROW4=1, GOINFER_CPU_FAST_ATTENTION=1` | the environment's values. The binaries set the row4 int4 layout on amd64 only when the backend is the CPU, and fast attention explicitly so an inherited variable cannot turn it off |
+| `NativeExperts` | `true` | a GGUF's low-bit MoE experts re-quantized to `Quant` rather than kept as the file's blocks |
+| `NativeExpertsDefault` | `true` | marks `NativeExperts` as a default, so a file with no native experts is not refused |
+| `MoECacheExpertsDefault` | `true` | a Metal MoE whose experts do not fit declines to the CPU rather than taking the expert cache |
+| `FlashDecodeHD96` | `true` | the exact attention path for head dimension 96 on CUDA and Metal |
+| `FlashDecodeHD96Default` | `true` | marks `FlashDecodeHD96` as a default, which CUDA applies only at a context of 4096 or less |
+| `ResidentMoEStep` | `true` | Metal decodes each MoE generation alone rather than in a batched step |
+| `ResidentWindowedKV` | `true` | CUDA keeps the whole context's K/V for a sliding-window layer |
+<!-- binary-defaults:end -->
+
+`MoEPager` is left at the platform default either way. `goinfer-serve` also sets the fields that
+run several conversations at once (`ResidentKVSlots`, `CPUBatchDecode`, the KV-sharing fields);
+they are its `-kv-sessions`, `-cpu-batch` and `-kv-*` flags. On a CPU-only machine, a program
+that loads with `Backend: "cpu"` and the rest of the table loads the model as the server does.
+Two more things can differ outside `Options`: the server encodes a chat with `EncodeSegments`, as
+this example does, and a request that sends no sampling fields is sampled with the model's
+recommended settings, or at temperature 1.0 when it has none, where a zero
+`decoder.SamplingParams` is greedy.
+
 The tokenizer comes from the same file. `PreTokenizerDecline` names a pre-tokenizer the
 checkpoint declares and goinfer does not implement. Text can then split into different tokens
 than the reference tokenizer would produce, and the example says so rather than staying quiet:

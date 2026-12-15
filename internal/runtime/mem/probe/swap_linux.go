@@ -76,10 +76,32 @@ func SelfSwapReader() (r func() (usedBytes int64, ok bool), unavailable string) 
 func SelfSwap() (usedBytes int64, ok bool) { return selfSwapBytes("/proc", os.Getpid()) }
 
 // selfSwapBytes is SelfSwap over a /proc tree rooted at root, so a test can build a machine in a temp dir.
+// When /proc/<pid>/task/*/children is available (CONFIG_PROC_CHILDREN, standard on modern Linux), it walks only the
+// process's own descendants in O(descendants) instead of scanning every PID in /proc. Otherwise it falls back to a full
+// /proc parent scan.
 func selfSwapBytes(root string, pid int) (usedBytes int64, ok bool) {
 	self, haveSelf := procVmSwap(filepath.Join(root, strconv.Itoa(pid), "status"))
 	if !haveSelf {
 		return 0, false
+	}
+	if kids, hasChildrenFile := procDirectChildren(root, pid); hasChildrenFile {
+		total := self
+		seen := map[int]bool{pid: true}
+		for stack := kids; len(stack) > 0; {
+			p := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if seen[p] {
+				continue
+			}
+			seen[p] = true
+			if v, ok := procVmSwap(filepath.Join(root, strconv.Itoa(p), "status")); ok {
+				total += v
+			}
+			if sub, ok := procDirectChildren(root, p); ok {
+				stack = append(stack, sub...)
+			}
+		}
+		return total, true
 	}
 	ents, err := os.ReadDir(root)
 	if err != nil {
@@ -105,6 +127,30 @@ func selfSwapBytes(root string, pid int) (usedBytes int64, ok bool) {
 		stack = append(stack, children[p]...)
 	}
 	return total, true
+}
+
+// procDirectChildren reads /proc/<pid>/task/*/children to obtain pid's direct child PIDs without scanning all of /proc.
+// ok is false when the task directory or children files do not exist.
+func procDirectChildren(root string, pid int) (kids []int, ok bool) {
+	taskDir := filepath.Join(root, strconv.Itoa(pid), "task")
+	tids, err := os.ReadDir(taskDir)
+	if err != nil || len(tids) == 0 {
+		return nil, false
+	}
+	foundAny := false
+	for _, tid := range tids {
+		b, err := os.ReadFile(filepath.Join(taskDir, tid.Name(), "children"))
+		if err != nil {
+			continue
+		}
+		foundAny = true
+		for f := range strings.FieldsSeq(string(b)) {
+			if c, err := strconv.Atoi(f); err == nil && c > 0 {
+				kids = append(kids, c)
+			}
+		}
+	}
+	return kids, foundAny
 }
 
 // procVmSwap reads the VmSwap line of a /proc/<pid>/status file as bytes.

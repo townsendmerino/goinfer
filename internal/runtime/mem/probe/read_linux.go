@@ -4,6 +4,7 @@ package probe
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -17,7 +18,27 @@ func read() (Reading, bool) {
 	if avail <= 0 {
 		return Reading{}, false
 	}
-	return Reading{Physical: total * 1024, Available: avail * 1024, Reclaimable: avail * 1024, Source: "Linux /proc/meminfo MemAvailable"}, true
+	availBytes := avail * 1024
+	source := "Linux /proc/meminfo MemAvailable"
+	if cgAvail, limited := cgroupAvailable(); limited && cgAvail < availBytes {
+		availBytes = cgAvail
+		source = "Linux cgroup v2 memory limit (tighter than /proc/meminfo MemAvailable)"
+	}
+	return Reading{Physical: total * 1024, Available: availBytes, Reclaimable: availBytes, Source: source}, true
+}
+
+func cgroupAvailable() (int64, bool) {
+	b, err := os.ReadFile("/proc/self/cgroup")
+	if err != nil {
+		return 0, false
+	}
+	return parseCgroupAvailable(string(b), func(rel string) (string, error) {
+		raw, err := os.ReadFile(filepath.Join("/sys/fs/cgroup", rel))
+		if err != nil {
+			return "", err
+		}
+		return string(raw), nil
+	})
 }
 
 // meminfoKB is a /proc/meminfo field's value in kB, or 0 when it is missing.

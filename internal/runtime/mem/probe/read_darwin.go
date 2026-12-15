@@ -89,8 +89,8 @@ func (h *machHost) reading(buf [vmStats64Size]byte) (Reading, bool) {
 		return Reading{}, false
 	}
 	r := fromVMStats64(s, int64(ps), int64(phys))
-	r.Level, r.Available = int(level), fromLevel(int(level), int64(phys))
-	r.Source = "macOS kern.memorystatus_level × physical, less PressureBuffer"
+	r.Level, r.Available = int(level), macAvailable(s, int64(ps), int64(phys))
+	r.Source = "macOS reclaimable + half inactive app, capped under physical - wired - compressed - PressureBuffer"
 	return r, true
 }
 

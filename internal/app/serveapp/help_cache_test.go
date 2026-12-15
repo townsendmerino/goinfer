@@ -22,14 +22,14 @@ func TestHelp_namesTheModelCache(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"goinfer-serve -h", []string{"run", "../../../cmd/serve", "-h"}},
-		{"goinfer-chat -h", []string{"run", "../../../demo/chat", "-h"}},
+		{"goinfer-serve --help", []string{"run", "../../../cmd/serve", "--help"}},
+		{"goinfer-chat --help", []string{"run", "../../../demo/chat", "--help"}},
 		{"goinfer-serve pull -h", []string{"run", "../../../cmd/serve", "pull", "-h"}},
 		{"goinfer-chat pull -h", []string{"run", "../../../demo/chat", "pull", "-h"}},
 	} {
 		cmd := exec.Command("go", c.args...)
 		cmd.Env = append(os.Environ(), "XDG_CACHE_HOME="+cache)
-		out, _ := cmd.CombinedOutput() // -h exits 0 or 2 depending on the front end; the text is what is asserted
+		out, _ := cmd.CombinedOutput() // the text is what is asserted
 		got := string(out)
 		for _, want := range []string{cache + "/goinfer/models", "XDG_CACHE_HOME"} {
 			if !strings.Contains(got, want) {
