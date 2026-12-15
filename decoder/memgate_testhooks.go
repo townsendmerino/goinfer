@@ -53,8 +53,8 @@ func (m *Model) CPUHoldsForTest(l *mem.Ledger, c *KVCache) (release func()) {
 				strings.HasSuffix(path, ".tq") || strings.HasSuffix(path, ".tsc") || strings.HasSuffix(path, ".th") {
 				return mem.LineScratch // rewritten every step
 			}
-			if cpuRingBookkeeping[path] {
-				return mem.LineScratch // a ring's counters, as the cache's own are
+			if ov, ok := cpuCachePathLines[path]; ok {
+				return ov
 			}
 			return ln
 		}, name, cv.FieldByIndex(f.Index))
@@ -245,9 +245,9 @@ var cpuCacheLines = map[string]mem.LineID{"KeysBuf": mem.LineKV, "ValsBuf": mem.
 	"ManualPos": mem.LineScratch, "RecurrentResets": mem.LineScratch, "LatentDim": mem.LineScratch, "SubCapture": mem.LineScratch,
 	"RowPad": mem.LineScratch, "F16InPlaceReads": mem.LineScratch}
 
-// cpuRingBookkeeping is a ring's scalar fields: its geometry and counters, which lease on scratch beside the cache's own (kvDim, window, pos),
-// so its K/V line is the arrays alone.
-var cpuRingBookkeeping = map[string]bool{"Rings.W": true, "Rings.Stride": true, "Rings.Count": true, "Rings.Quant": true, "Rings.HeadDim": true}
+// cpuCachePathLines overrides a nested field's plan line: ring scalar bookkeeping leases on scratch, and Qwen4's four fixed per-slot state slices lease on state.
+var cpuCachePathLines = map[string]mem.LineID{"Rings.W": mem.LineScratch, "Rings.Stride": mem.LineScratch, "Rings.Count": mem.LineScratch, "Rings.Quant": mem.LineScratch, "Rings.HeadDim": mem.LineScratch,
+	"Qwen4.Layers.convBuf": mem.LineState, "Qwen4.Layers.ssm": mem.LineState, "Qwen4.Layers.idxTail": mem.LineState, "Qwen4.Layers.pleConvBuf": mem.LineState}
 
 // cpuCacheIgnored is what KVCache points at and does not own: a request's counter, the adapter the model holds, a predicate, and the model's test seams.
 var cpuCacheIgnored = map[string]bool{"Cost": true, "CostPhase": true, "LoRALayers": true, "SkipAppend": true, "Knobs": true, "Seams": true}

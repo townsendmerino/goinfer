@@ -1,0 +1,26 @@
+diff --git a/decoder/ks0_attribution_test.go b/decoder/ks0_attribution_test.go
+index 3209e1bc3..6db9c7913 100644
+--- a/decoder/ks0_attribution_test.go
++++ b/decoder/ks0_attribution_test.go
+@@ -38,6 +38,7 @@ import (
+ //	GOINFER_MEASURE_TESTS=1 GOINFER_DECODE_TIMING=1 go test -tags goinfer_testhooks ./decoder/ -run TestKS0_attribution -v -timeout 40m
+ func TestKS0_attribution(t *testing.T) {
+ 	testgate.RequireMeasure(t)
++	sidecarInTests = true // load from the v19 sidecar .giw, as serve does
+ 	type mcase struct{ name, path, quant string }
+ 	models := []mcase{
+ 		{"0.5B", "$HOME/models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", "int4"},
+@@ -89,11 +90,12 @@ func TestKS0_attribution(t *testing.T) {
+ 			continue
+ 		}
+ 		say("model %d/%d %s: loading %s at %s", mi+1, len(models), mc.name, path, mc.quant)
+-		m, err := Load(path, Options{Backend: "cpu", Quant: mc.quant})
++		m, err := Load(path, Options{Backend: "cpu", Quant: mc.quant, KVPrecision: "auto", KVQuant: "auto", ResidentContext: 4096, EmbedInt4: true, EmbedInt4Default: true})
+ 		if err != nil {
+ 			t.Errorf("%s: load: %v", mc.name, err)
+ 			continue
+ 		}
++		say("%s: kv %+v", mc.name, m.KVPrecisionReports())
+ 		tk, err := tokenizer.LoadGGUF(path)
+ 		if err != nil {
+ 			m.Close()

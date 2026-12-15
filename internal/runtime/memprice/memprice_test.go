@@ -140,4 +140,23 @@ func TestMemprice(t *testing.T) {
 	if got := CPUKVBytesForCtx(nil, 1024, false, false); got != 0 {
 		t.Fatalf("CPUKVBytesForCtx(nil) = %d, want 0", got)
 	}
+
+	idx := program.Buf{Name: "qsa-comp-keys", Unit: program.PerPosition, Prec: program.PrecF32, Elems: 4, Index: true}
+	bufs := func(int) []program.Buf { return []program.Buf{b, idx} }
+	a1 := &darch.Architecture{NumLayers: 1}
+	if got, want := CPUKVBytesForRows(a1, 64, CPUKVF32, bufs), int64(64*64*4); got != want {
+		t.Fatalf("CPUKVBytesForRows(with Index buf) = %d, want %d", got, want)
+	}
+	if got := WebGPUKVBuffersOf(bufs(0), 64, false, false); len(got) != 1 || got[0] != 64*64*4 {
+		t.Fatalf("WebGPUKVBuffersOf(with Index buf) = %v, want [%d]", got, 64*64*4)
+	}
+	if got, want := WebGPUKVBytesPerPos(1, bufs, false, false), int64(64*4); got != want {
+		t.Fatalf("WebGPUKVBytesPerPos(with Index buf) = %d, want %d", got, want)
+	}
+	if slot, null := MetalKVPartsFor(a1, 64, mem.KVF32, bufs, 0); slot != 64*64*4+4 || null != 64*64*4 {
+		t.Fatalf("MetalKVPartsFor(with Index buf) = (%d, %d), want (%d, %d)", slot, null, 64*64*4+4, 64*64*4)
+	}
+	if slot, null := CUDAKVParts(a1, 64, mem.KVF32, false, bufs); slot != 64*(64+4)*4+8 || null != 64*64*4 {
+		t.Fatalf("CUDAKVParts(with Index buf) = (%d, %d), want (%d, %d)", slot, null, 64*(64+4)*4+8, 64*64*4)
+	}
 }

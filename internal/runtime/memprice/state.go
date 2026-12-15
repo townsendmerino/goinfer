@@ -39,6 +39,17 @@ func LayerShapeOf(a *darch.Architecture, l int, ops []program.Op) program.LayerS
 			if p.LoopPasses > 1 {
 				ik.MaxBank = p.LoopEnd - p.LoopStart + 1
 			}
+		case program.OpQwen4:
+			if p := a.Qwen35; p != nil {
+				d := &s.DeltaNet
+				d.KeyHeads, d.KeyHeadDim, d.ValueHeads, d.ValueHeadDim, d.ConvKernel = p.NumKeyHeads, p.KeyHeadDim, p.NumValueHeads, p.ValueHeadDim, p.ConvKernel
+			}
+			if q4 := a.Qwen4; q4 != nil {
+				s.Qwen4.IdxHeadDim, s.Qwen4.IdxCompressRatio = q4.IndexerHeadDim, q4.IndexerCompressRatio
+				if q4.PLEIndexOf(l) >= 0 && q4.PLEConvKernelSize > 1 {
+					s.Qwen4.PLEConvHist = (q4.PLEConvKernelSize - 1) * q4.NgramSize * q4.HCCount * a.HiddenDim
+				}
+			}
 		}
 	}
 	return s

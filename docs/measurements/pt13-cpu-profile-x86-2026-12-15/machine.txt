@@ -1,0 +1,16 @@
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i5-8257U CPU @ 1.40GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      33%
+CPU max MHz:                             3900.0000
+CPU min MHz:                             400.0000
+L2 cache:                                1 MiB (4 instances)
+L3 cache:                                6 MiB (1 instance)
+7.3.3-2-t2-resolute
+always [madvise] never
+MemTotal:       16213100 kB
+intel_pstate
+powersave
+no_turbo 0
+microcode	: 0xf6

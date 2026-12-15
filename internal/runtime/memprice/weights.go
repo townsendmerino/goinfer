@@ -178,6 +178,13 @@ func HostSideBytes(backend string, w *darch.Weights) int64 {
 	if w.LMHead.Rows() != 0 {
 		n += WMBytes(&w.Embed)
 	}
+	if w.Arch != nil && w.Arch.Qwen4Head != nil {
+		for _, ql := range w.Arch.Qwen4Head.Layers {
+			if ql != nil && ql.PLE != nil {
+				n += F32SliceBytes(ql.PLE.NgramTable)
+			}
+		}
+	}
 	return n
 }
 

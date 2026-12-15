@@ -49,6 +49,69 @@ func modEuclidean(a, m int64) int64 {
 	return r
 }
 
+// GatherPLEForTokens hashes bigrams..n-grams for the last token in tokens (applying
+// _shift_right_ignore_eos across preceding tokens) and writes each PLE layer's gathered
+// embedding into dst[pi*PLEEmbedDim : (pi+1)*PLEEmbedDim] in PLELayerIDs order.
+// On error, dst is cleared and the underlying shard read error is returned.
+func GatherPLEForTokens(tokens []int, head *archparts.Qwen4HeadWeights, q4 *archparts.Qwen4Params, dst []float32) error {
+	if len(tokens) == 0 {
+		clear(dst)
+		return fmt.Errorf("qwen4: empty token history for PLE gather")
+	}
+	n := q4.NgramSize
+	var shifted [8]int64
+	cur := len(tokens) - 1
+	shifted[0] = int64(tokens[cur])
+	eosHit := false
+	for shift := 1; shift < n; shift++ {
+		if !eosHit && cur-shift >= 0 {
+			prev := tokens[cur-shift]
+			if prev == q4.EOSTokenID {
+				eosHit = true
+				shifted[shift] = int64(q4.EOSTokenID)
+			} else {
+				shifted[shift] = int64(prev)
+			}
+		} else {
+			shifted[shift] = int64(q4.EOSTokenID)
+		}
+	}
+	pleDim := q4.PLEEmbedDim
+	for pi, lid := range q4.PLELayerIDs {
+		l := lid - 1
+		if l < 0 || l >= len(head.Layers) || head.Layers[l] == nil || head.Layers[l].PLE == nil {
+			clear(dst)
+			return fmt.Errorf("qwen4: missing PLE weights for layer %d", l)
+		}
+		if err := gatherPLELayer(dst[pi*pleDim:(pi+1)*pleDim], shifted[:n], head.Layers[l].PLE, q4); err != nil {
+			clear(dst)
+			return err
+		}
+	}
+	return nil
+}
+
+// gatherPLELayer hashes bigrams..n-grams from shifted and gathers per-head rows into dst.
+func gatherPLELayer(dst []float32, shifted []int64, p *archparts.Qwen4PLEWeights, q4 *archparts.Qwen4Params) error {
+	n := q4.NgramSize
+	hd := p.HeadDim
+	for ngram := 2; ngram <= n; ngram++ {
+		startIdx := (ngram - 2) * q4.HeadsPerNgram
+		mixed := shifted[0] * p.LayerMultipliers[0]
+		for pos := 1; pos < ngram; pos++ {
+			mixed ^= shifted[pos] * p.LayerMultipliers[pos]
+		}
+		for h := range q4.HeadsPerNgram {
+			hi := startIdx + h
+			row := modEuclidean(mixed, p.HeadVocabSizes[hi]) + p.HeadOffsets[hi]
+			if err := gatherNgramRow(dst[hi*hd:(hi+1)*hd], p, row); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // pleForward computes Qwen4MoeTextPLELayer for one token and adds its output into s.hyper.
 func pleForward(id int, s *State, ls *layerState, p *archparts.Qwen4PLEWeights, q4 *archparts.Qwen4Params, hidden int, eps float64) error {
 	// Shift token history left and append current token id at the end.
@@ -73,20 +136,8 @@ func pleForward(id int, s *State, ls *layerState, p *archparts.Qwen4PLEWeights, 
 	}
 
 	// Hash bigrams..n-grams and gather per-head embeddings into s.pleEmb.
-	hd := p.HeadDim
-	for ngram := 2; ngram <= n; ngram++ {
-		startIdx := (ngram - 2) * q4.HeadsPerNgram
-		mixed := shifted[0] * p.LayerMultipliers[0]
-		for pos := 1; pos < ngram; pos++ {
-			mixed ^= shifted[pos] * p.LayerMultipliers[pos]
-		}
-		for h := range q4.HeadsPerNgram {
-			hi := startIdx + h
-			row := modEuclidean(mixed, p.HeadVocabSizes[hi]) + p.HeadOffsets[hi]
-			if err := gatherNgramRow(s.pleEmb[hi*hd:(hi+1)*hd], p, row); err != nil {
-				return err
-			}
-		}
+	if err := gatherPLELayer(s.pleEmb, shifted[:n], p, q4); err != nil {
+		return err
 	}
 
 	hcCount := q4.HCCount

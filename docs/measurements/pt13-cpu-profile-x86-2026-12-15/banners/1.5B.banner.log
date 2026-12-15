@@ -1,0 +1,13 @@
+loaded "qwen2.5-coder-1.5b-instruct-q4_k_m": 28-layer model (vocab 151936) in 12ms [chat: chatml, thinking: unmanaged]
+  decode path: cpu (int4) [int4 layout: canonical (down, gate/up, qkv)]
+  prefill path: batched shape (CPU forwardLayersN, one weight stream for the whole prompt) — multi-threaded: weight matmuls fan out over GOMAXPROCS workers, attention heads over a capped worker pool; prompt tokens/s is not the decode rate
+  head table: int8
+  sampling: the model recommends none; a request that sends no sampling fields gets temperature 1.0 over the whole vocabulary
+  context: 32768 tokens (model maximum) · KV f16 (requested auto: auto is f16 on the CPU for this family) — the CPU path has no --ctx cap: KV is allocated per request, so this is a ceiling, not memory held
+  fit: 4096-token cap needs 0.11 GiB KV (weights 1.12 GiB, budget 7.06 GiB, 6.95 GiB left for a request's own prefill)
+  session reuse: on (4 conversations kept prefilled)
+  features: tools (constrainable call form) · structured output
+"qwen2.5-coder-1.5b-instruct-q4_k_m" concurrency: 4 generations at once, each on its own session KV (-max-concurrent); decode runs as independent workers (-cpu-batch auto batches models with 2 GiB or more of weights)
+goinfer serving on http://127.0.0.1:18431 [chat:[qwen2.5-coder-1.5b-instruct-q4_k_m]]
+
+shutting down…

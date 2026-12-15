@@ -25,11 +25,12 @@ const (
 	stepMamba                         // static: mambaMixer
 	stepFFNOnly                       // static: nonGatedMLP
 	stepInkling2                      // dynamic: inkling2Visit
+	stepQwen4                         // dynamic: qwen4Step
 	stepTail                          // dynamic, then static: layerTail, the router readback and expert DMA, then segC
 )
 
 var cudaStepNames = [...]string{stepQKV: "qkv", stepAttnGap: "attnGap", stepMLA: "mla", stepOutFFN: "outFFN",
-	stepDeltaNet: "deltaNet", stepShortConv: "shortConv", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepTail: "tail"}
+	stepDeltaNet: "deltaNet", stepShortConv: "shortConv", stepMamba: "mamba", stepFFNOnly: "ffnOnly", stepInkling2: "inkling2", stepQwen4: "qwen4", stepTail: "tail"}
 
 func (s cudaStep) String() string {
 	if int(s) < len(cudaStepNames) && cudaStepNames[s] != "" {
@@ -62,6 +63,7 @@ var cudaSublayerSteps = []struct {
 	{[]program.Sublayer{program.SublayerMamba}, false, mambaSteps},         // Nemotron-H's Mamba-2 block
 	{[]program.Sublayer{program.SublayerNonGatedFFN}, false, ffnOnlySteps}, // Nemotron-H's MLP block
 	{[]program.Sublayer{program.SublayerInkling2}, false, inkling2Steps},   // Inkling 2 visit
+	{[]program.Sublayer{program.SublayerQwen4}, false, qwen4Steps},         // Qwen4-MoE layer
 }
 
 var (
@@ -72,6 +74,7 @@ var (
 	mambaSteps     = []cudaStep{stepMamba, stepTail}
 	ffnOnlySteps   = []cudaStep{stepFFNOnly, stepTail}
 	inkling2Steps  = []cudaStep{stepInkling2}
+	qwen4Steps     = []cudaStep{stepQwen4}
 )
 
 // cudaSublayersOf is a layer's sublayer pattern, program.SublayersOf's kinds checked by program.CheckSublayerClaims, and whether
@@ -117,6 +120,9 @@ func cudaStepsOf(ops []program.Op) ([]cudaStep, error) {
 func loadedSublayers(L *cudaLayer) []program.Sublayer {
 	if L.ink != nil {
 		return []program.Sublayer{program.SublayerInkling2}
+	}
+	if L.q4 != nil {
+		return []program.Sublayer{program.SublayerQwen4}
 	}
 	var s []program.Sublayer
 	switch {
@@ -243,6 +249,8 @@ func (r *cudaResident) runStep(st cudaStep, Ly *cudaLayer, l, pos, ropePos int, 
 		return r.nonGatedMLP(Ly)
 	case stepInkling2:
 		return r.inkling2Visit(Ly, l, pos)
+	case stepQwen4:
+		return r.qwen4Step(Ly, l, pos, ropePos)
 	case stepTail:
 		return r.layerTail(Ly, l, gC, r.x)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -169,5 +170,88 @@ func TestQwen36_35B_cache(t *testing.T) {
 	if !strings.Contains(strings.ToLower(txt), "paris") {
 		t.Errorf("continuation does not name Paris — fluent but wrong is the OTHER failure mode of a "+
 			"streaming bug, and the trigram ratio cannot see it: %q", txt)
+	}
+}
+
+// TestQwen4Real_35BA3B_CUDA verifies the real Qwen4-35B-A3B Q4_K_M GGUF checkpoint resident on CUDA
+// with the C' expert cache and disk-paged PLE n-gram table.
+func TestQwen4Real_35BA3B_CUDA(t *testing.T) {
+	testgate.RequireHeavy(t)
+	requireCUDADevice(t)
+	modelPath := os.Getenv("GOINFER_QWEN4_35B")
+	if modelPath == "" {
+		modelPath = testgate.ModelPath(filepath.Join("qwen4-35b-a3b-q4_k_m-gguf", "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"))
+	}
+	if _, err := os.Stat(modelPath); err != nil {
+		t.Skipf("%s Qwen4-35B-A3B Q4_K_M GGUF not present at %s: %v", testgate.SkipAsset, modelPath, err)
+	}
+
+	t0 := time.Now()
+	m, err := decoder.Load(modelPath, decoder.Options{
+		Backend:            "cuda",
+		Quant:              "int4",
+		MoECacheExperts:    true,
+		MoEExpertsUnpinned: true,
+	})
+	if err != nil {
+		t.Fatalf("Load real Qwen4-35B-A3B: %v", err)
+	}
+	defer m.Close()
+
+	rf := m.ResidentForwardForTest()
+	if rf == nil {
+		t.Fatalf("real Qwen4-35B-A3B did not go resident: path=%q decline=%s", m.DecodePath(), m.ResidentDecline())
+	}
+	t.Logf("loaded real Qwen4-35B-A3B resident in %s", time.Since(t0).Round(time.Second))
+	t.Logf("DecodePath: %s", m.DecodePath())
+	t.Logf("ResidentContextCap: %d", m.ResidentContextCap())
+	if got := m.DecodePath(); got != "cuda-resident (int4)" {
+		t.Fatalf("DecodePath = %q, want %q", got, "cuda-resident (int4)")
+	}
+	if batched, why := m.PrefillPath(); batched || !strings.Contains(why, "Qwen4-MoE") {
+		t.Fatalf("PrefillPath = (%v, %q), want sequential decline naming Qwen4-MoE", batched, why)
+	}
+
+	tk, err := tokenizer.LoadGGUF(modelPath)
+	if err != nil {
+		t.Fatalf("tokenizer.LoadGGUF: %v", err)
+	}
+	tmpl, err := chat.Detect(chat.Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	if err != nil {
+		t.Fatalf("chat.Detect: %v", err)
+	}
+	turns := []chat.Turn{{Role: "user", Content: "What is the capital of France, and what is it famous for?"}}
+	ids, err := tk.EncodeSegments(tmpl.RenderSegments("", turns), false)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	t.Logf("prompt: %d tokens via %q template", len(ids), tmpl.Name())
+
+	t1 := time.Now()
+	ch, g := m.Generate(context.Background(), ids, 48, decoder.SamplingParams{Temperature: 0})
+	var out []int
+	for tok := range ch {
+		out = append(out, tok)
+	}
+	if err := g.Err(); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	genDur := time.Since(t1)
+	txt, _ := tk.Decode(out)
+	t.Logf("generated %d tokens in %s (%.2f tok/s)", len(out), genDur.Round(time.Millisecond), float64(len(out))/genDur.Seconds())
+	if cr, ok := rf.(*cudaResident); ok {
+		if st, enabled := cr.ExpertCacheStats(); enabled {
+			t.Logf("ExpertCacheStats: slots=%d hits=%d misses=%d", st.Slots, st.Hits, st.Misses)
+		}
+	}
+	t.Logf("continuation: %q", txt)
+	if len(out) == 0 {
+		t.Fatal("no tokens generated")
+	}
+	if ratio := distinctTrigramRatio(txt); ratio < 0.70 {
+		t.Errorf("degenerate output: distinct-trigram ratio %.3f < 0.70: %q", ratio, txt)
+	}
+	if !strings.Contains(strings.ToLower(txt), "paris") {
+		t.Errorf("continuation does not name Paris: %q", txt)
 	}
 }

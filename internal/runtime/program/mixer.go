@@ -15,7 +15,7 @@ const (
 	MixerInkling2               // an Inkling 2 layer visit, attention and MoE in one operation
 	MixerKDA                    // Kimi Delta Attention, which no resident runs
 	MixerShortConv              // LFM2's gated short convolution, which no resident runs
-	MixerQwen4                  // Qwen4-MoE 4-stream gated residual layer, which no resident runs yet
+	MixerQwen4                  // Qwen4-MoE 4-stream gated residual layer
 )
 
 // MixerOf is a layer's mixer and whether a feed-forward block follows it, read from the layer's operations: the program's form
@@ -51,9 +51,9 @@ func MixerOf(ops []Op) (mixer Mixer, ffn bool) {
 	return mixer, ffn
 }
 
-// Resident reports whether some resident runs the mixer: the six that mirror decoder.ResidentMixer. KDA's and the short
-// convolution's families are declined by every backend before it reads a layer's mixer.
-func (x Mixer) Resident() bool { return x <= MixerInkling2 }
+// Resident reports whether MixerOf's legacy resident-mixer set includes x (MixerAttention through MixerInkling2,
+// plus MixerQwen4). KDA has no resident backend; short-convolution admission is governed by program.CUDA and program.Metal.
+func (x Mixer) Resident() bool { return x <= MixerInkling2 || x == MixerQwen4 }
 
 // String names the mixer, as a decline prints it.
 func (x Mixer) String() string {

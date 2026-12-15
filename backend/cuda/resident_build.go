@@ -56,6 +56,7 @@ type buildState struct {
 	sconvP                          *shortConvParams
 	mambaP                          *mambaParams
 	inkP                            *inkling2Params
+	q4P                             *qwen4Params
 
 	sandwich, postOnly, qkNormWhole, layerNorm, parallelBlock bool
 	logitScale                                                float32
@@ -168,7 +169,11 @@ func (s *buildState) admit() error {
 	if inkErr != nil {
 		return decline(inkErr)
 	}
-	if isMoE && !isG4MoE && inkP == nil {
+	q4P, q4Err := buildQwen4Params(m, capE)
+	if q4Err != nil {
+		return decline(q4Err)
+	}
+	if isMoE && !isG4MoE && inkP == nil && q4P == nil {
 		// Decline anything the dispatch does not implement loudly rather than dropping it; FeatMoE is one flag and cannot
 		// express these sub-shapes. The gated shared expert (Qwen-MoE) is a derived feature (FeatMoEGatedShared,
 		// decoder/features.go) that CUDA does not declare, so the admission check above declines it before this switch; a copy
@@ -257,6 +262,8 @@ func (s *buildState) admit() error {
 		switch {
 		case inkP != nil:
 			return decline(fmt.Errorf("per-32 activations: the Inkling 2 path is not implemented"))
+		case q4P != nil:
+			return decline(fmt.Errorf("per-32 activations: the Qwen4-MoE path is not implemented"))
 		case isMoE && !moeActG32DeclineOffForTest:
 			return decline(fmt.Errorf("per-32 activations: the MoE expert/router kernels read per-vector activation scales"))
 		case mlaOK:
@@ -285,6 +292,7 @@ func (s *buildState) admit() error {
 	s.sconvP = sconvP
 	s.mambaP = mambaP
 	s.inkP = inkP
+	s.q4P = q4P
 	s.sandwich, s.postOnly, s.qkNormWhole, s.layerNorm, s.parallelBlock = sandwich, postOnly, qkNormWhole, layerNorm, parallelBlock
 	s.logitScale, s.actG32 = logitScale, actG32
 	return nil
@@ -716,6 +724,11 @@ func (s *buildState) bindFamilyState(r *cudaResident) error {
 			return e
 		}
 	}
+	if s.q4P != nil {
+		if e := r.loadQwen4Kernels(s.q4P); e != nil {
+			return e
+		}
+	}
 	if r.isMLA {
 		mlamod, me := r.compileKV(r.kvPTX(mlaPTX, mlaKV16PTX))
 		if me != nil {
@@ -772,7 +785,12 @@ func (s *buildState) uploadLayers(r *cudaResident) error {
 	r.lmW = r.upW(hlm)
 	r.closeWeightArena() // the final norm is not in the walk that sized it
 	r.uploadNoRotation()
-	r.finalNorm = r.up32(hFinal)
+	if len(hFinal) == 0 && s.q4P == nil {
+		return fmt.Errorf("cuda: final norm weight is empty")
+	}
+	if len(hFinal) > 0 {
+		r.finalNorm = r.up32(hFinal)
+	}
 	if len(s.w.FinalNormBias) > 0 {
 		r.finalNormBias = r.up32(s.w.FinalNormBias)
 	}
@@ -806,8 +824,14 @@ func (s *buildState) uploadLayer(r *cudaResident, l int) error {
 	if l == prefillStepsEmptyLayerForTest {
 		L.prefillSteps = nil
 	}
-	if h.mixer == decoder.MixerInkling2 {
-		if e := s.uploadInkling2Layer(r, l, h, &L); e != nil {
+	if h.mixer == decoder.MixerInkling2 || h.mixer == decoder.MixerQwen4 {
+		var e error
+		if h.mixer == decoder.MixerInkling2 {
+			e = s.uploadInkling2Layer(r, l, h, &L)
+		} else {
+			e = s.uploadQwen4Layer(r, l, h, &L)
+		}
+		if e != nil {
 			return e
 		}
 		L.window = h.window
@@ -1000,6 +1024,13 @@ func (s *buildState) layerGeometry(r *cudaResident, l int, h *hlayer, L *cudaLay
 	if h.mixer == decoder.MixerInkling2 {
 		return nil
 	}
+	if h.mixer == decoder.MixerQwen4 {
+		if h.q4.isLinear {
+			L.q4Linear = true
+			L.hd, L.nKV, L.rhalf, L.qDim, L.kvDim = 0, 0, 0, 0, 0
+		}
+		return nil
+	}
 	if src := bv.Layer(l).KVSrc(); src != l {
 		if g4KVSrcOffForTest {
 			// Test defect: the source one OWNING layer of the same attention type earlier (when there is one).
@@ -1125,13 +1156,19 @@ func (s *buildState) sizeAttnScratch(r *cudaResident) error {
 		return fmt.Errorf("cuda: scratch maxQDim=%d != nH*maxHd=%d*%d=%d — per-layer geometry inconsistent with the accessors", maxQDim, nH, maxHd, nH*maxHd)
 	}
 	// r.x carries the embedding row: for an E-model that is [hidden ‖ nLayers*P PLE inputs], uploaded in ONE copy, and each layer's
-	// PLE branch reads its slice with an element offset (glu_quant's uOff), so no buffer view is needed. Every other model: hidden floats.
+	// PLE branch reads its slice with an element offset (glu_quant's uOff), so no buffer view is needed. For Qwen4-MoE with PLE,
+	// callers hand in [hidden ‖ tokenID] (r.embLen = H+1) and qwen4PrepareEmb gathers [hidden ‖ pleEmbTotal] into r.x on the host.
 	r.pleP, r.embLen = pleP, H+nLayers*pleP
+	xLen := r.embLen
+	if r.q4 != nil && r.q4.params.pleEmbTotal > 0 {
+		r.embLen = H + 1
+		xLen = H + r.q4.params.pleEmbTotal
+	}
 	r.eModel = pleP > 0
 	for l := range r.layers {
 		r.eModel = r.eModel || r.layers[l].kvShared
 	}
-	r.x, r.aSc, r.aq = r.af(r.embLen), r.af(r.actScaleLen(H)), r.ai(H/4)
+	r.x, r.aSc, r.aq = r.af(xLen), r.af(r.actScaleLen(H)), r.ai(H/4)
 	if pleP > 0 {
 		r.pleG = r.af(pleP)
 	}
@@ -1373,7 +1410,7 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 		// reuses as its own input (FeatParallelBlock: segA's r.aq/r.aSc); the fused path has nowhere to hand it back.
 		r.fuseQKV = false
 	}
-	if r.layerNorm || r.isMLA || r.ink != nil {
+	if r.layerNorm || r.isMLA || r.ink != nil || r.q4 != nil {
 		r.fuseQKV = false
 	}
 	if r.actG32 {
@@ -1399,7 +1436,7 @@ func (s *buildState) selectFusion(r *cudaResident) error {
 	// EXCLUSIVE_PROCESS tenancy or MPS, so a shared-GPU box under DEFAULT declines to the live path
 	// (docs/cuda-graphs-investigation.md).
 	// A windowed layer's K/V pointer moves with its base, so a captured graph would replay a stale one: graphs decline under windowed KV.
-	r.graphs = os.Getenv("GOINFER_CUDA_GRAPHS") != "" && !r.g4cap && !r.isMLA && !r.kvWin && r.mamba == nil && r.ink == nil &&
+	r.graphs = os.Getenv("GOINFER_CUDA_GRAPHS") != "" && !r.g4cap && !r.isMLA && !r.kvWin && r.mamba == nil && r.ink == nil && r.q4 == nil &&
 		!(r.dnet != nil && r.KVSlots() > 1) // a captured segment holds one slot's window and state
 	r.graphsSync = os.Getenv("GOINFER_CUDA_GRAPHS_SYNC") != "" // debug: serialize replays (bisect ordering hazards)
 	r.graphMask = os.Getenv("GOINFER_CUDA_GRAPHS_ONLY")        // debug: replay only these segments (A/B/C), rest live

@@ -9,7 +9,7 @@
     "internal/runtime/families/arch_qwen3.go",
     "decoder/config/config_qwen3.go"
   ],
-  "deps_hash": "sha256:6d376e06aade3aab0d8e6e3ba4dd58db27f67eb1d58c08853d51fa4dd451aca3",
+  "deps_hash": "sha256:a3d8ce954285b56fd08275da8639fcd3e8cff36e730e02ea61295fbfb109614e",
   "status": "validated",
   "validated_at": "7ee05f0a",
   "date": "2026-10-08",

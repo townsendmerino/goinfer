@@ -37,6 +37,9 @@ func (r *cudaResident) prefillFlagsDecline() error {
 	if r.ink != nil {
 		return fmt.Errorf("cuda prefill: Inkling 2 visits run sequentially: %w", errPrefillDeclined)
 	}
+	if r.q4 != nil {
+		return fmt.Errorf("cuda prefill: Qwen4-MoE layers run sequentially: %w", errPrefillDeclined)
+	}
 	if r.actG32 && !r.prefillG32Ready {
 		// The per-vector batched quantizers would write one scale a row where the per-32 GEMVs read 2·K/32.
 		return fmt.Errorf("cuda prefill: the per-32 batched kernels did not load: %w", errPrefillDeclined)
@@ -147,6 +150,8 @@ func nonBatchableKind(Ly *cudaLayer, actG32 bool) string {
 		return "feed-forward-only block"
 	case decoder.MixerInkling2:
 		return "Inkling 2 visit"
+	case decoder.MixerQwen4:
+		return "Qwen4-MoE layer"
 	}
 	// Check exactly the projections this layer's batched path binds, and no others. An absent weight has kind "", which the
 	// caller reads as "no problem", so checking an absent weight passes vacuously and tightening the sentinel would turn

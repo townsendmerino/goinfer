@@ -1,0 +1,25 @@
+## 1.5B-3900-trace1 decode all
+  matmul: int4 weights: linalg.dotW4A8FoldF16RowAVX2 91%, linalg.w4a8SpanF16 4%, linalg.dotW4A8F16Row 2%, linalg.parallelSpawnCols 1%
+  matmul: int8 weights (LM head table): linalg.dotI8AVX2 95%, linalg.w8a8SpanRows 3%, linalg.dotI8 2%
+  attn: P.V product (reads V): attn.avAcc64Group6AVX8F16 99%, attn.checkMatmulAVAcc64Group 0%, attn.avAcc64GroupBlocksF16 0%, shape.Mul 0%
+  attn: K.Q product (reads K): attn.qkAcc64Group6AVX4F16 98%, attn.MatmulQKAcc64F16 1%, shape.Mul 0%, half.ToF32 0%
+  fan-out start and stop: runtime.futex 25%, runtime.procyieldAsm 12%, sync.(*WaitGroup).Go 9%, runtime.(*timers).wakeTime 6%
+  attn: rest: cpuengine.(*kvAttend).softmaxRow 42%, atomic.(*Int32).Load 37%, cpuengine.(*kvAttend).groupedLayer.func1 11%, cpuengine.softcapScore 7%
+  the trace itself: _.goready.func1 34%, runtime.nanotime 21%, runtime.readvarint 13%, runtime.step 7%
+  attn: softmax exp: attn.softmaxExpAVX2 100%
+## 0.5B-3900-trace1 decode all
+  matmul: int4 weights: linalg.dotW4A8FoldF16RowAVX2 85%, linalg.w4a8SpanF16 8%, linalg.dotW4A8F16Row 4%, linalg.matmulBTW4A8F16Q 1%
+  attn: P.V product (reads V): attn.avAcc64Group7AVX8F16 100%
+  fan-out start and stop: runtime.futex 32%, runtime.procyieldAsm 10%, runtime.stealWork 7%, _.goready.func1 7%
+  attn: rest: cpuengine.(*kvAttend).softmaxRow 45%, cpuengine.(*kvAttend).groupedLayer.func1 22%, atomic.(*Int32).Load 14%, cpuengine.softcapScore 10%
+  attn: K.Q product (reads K): attn.qkAcc64Group7AVX4F16 100%
+  attn: softmax exp: attn.softmaxExpAVX2 100%
+  activation: elem.swigluAcc64AVX2 100%
+## 1.5B-128-trace1 prefill 0,1,2
+  matmul: int4 weights: linalg.dotW4A8Tile4RowW16AVX2 92%, linalg.unpackW4A8RowI16AVX2 5%, linalg.w4a8TileRowsPanel 2%, linalg.w4a8SpanF16 0%
+  attn: K.Q product (reads K): attn.qkAcc64AVX16 100%
+  activation: elem.swigluAcc64AVX2 100%
+  attn: P.V product (reads V): attn.avAcc64AVX32 100%
+## 7B-128-trace1 prefill 0
+  matmul: int4 weights: linalg.dotW4A8Tile4RowW16AVX2 86%, linalg.unpackW4A8RowI16AVX2 12%, linalg.w4a8TileRowsPanel 2%, sync.(*Pool).Put 0%
+  attn: K.Q product (reads K): attn.qkAcc64AVX16 99%, attn.qkAcc64KeysSplit 1%

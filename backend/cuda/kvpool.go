@@ -348,6 +348,9 @@ func kvCheckDeclared(l int, bufs []program.Buf, Ly *cudaLayer) error {
 	default:
 		kv := program.Buf{Prec: program.PrecKV, Elems: Ly.kvDim, Heads: Ly.nKV, Window: int(Ly.window)}
 		need["k"], need["v"] = kv, kv
+		if Ly.q4 != nil && Ly.q4.idxCompKeys.Len() > 0 {
+			need["qsa-comp-keys"] = program.Buf{Prec: program.PrecF32, Elems: Ly.q4.idxPerPos}
+		}
 	}
 	for name, b := range rows {
 		w, ok := need[name]

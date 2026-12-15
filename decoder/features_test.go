@@ -355,8 +355,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
-	"qwen4_moe":        {},
-	"qwen4_moe_text":   {},
+	"qwen4_moe":        {"cuda"}, // CUDA implements OpQwen4; Metal and WebGPU decline it
+	"qwen4_moe_text":   {"cuda"}, // same as qwen4_moe
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one

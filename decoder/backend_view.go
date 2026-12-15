@@ -110,13 +110,7 @@ func (v BackendModelView) AttnTempParams() (beta, origMaxPos float64) {
 	return v.m.w.Arch.AttnTempBeta, v.m.w.Arch.AttnTempOrigMaxPos
 }
 
-func (v BackendModelView) EmbedLen() int {
-	n := v.m.w.Arch.HiddenDim
-	if g4 := v.m.w.Arch.Gemma4; g4 != nil {
-		n += v.m.w.Arch.NumLayers * g4.HiddenSizePerLayerInput
-	}
-	return n
-}
+func (v BackendModelView) EmbedLen() int { return v.m.w.Arch.ResidentEmbedLen() }
 
 func (v BackendModelView) PartialRotary() bool {
 	return v.m.w.Arch.RotaryDim != 0 && v.m.w.Arch.RotaryDim < v.m.w.Arch.HeadDim
@@ -221,6 +215,8 @@ func (lv ResidentLayerView) Ops() (mixer ResidentMixer, ffn bool) {
 		default: // nemoMLP, nemoMoE
 			return MixerNone, true
 		}
+	case a.Qwen4 != nil:
+		return MixerQwen4, true
 	case a.Qwen35 != nil && a.IsLinearLayer(i):
 		return MixerDeltaNet, true
 	case a.Granite != nil && a.IsMambaLayer(i):

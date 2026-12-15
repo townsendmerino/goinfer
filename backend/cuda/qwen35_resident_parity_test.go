@@ -3,6 +3,10 @@
 package cuda
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -11,6 +15,7 @@ import (
 
 	gc "github.com/eitamring/gocudrv/cuda"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/archparts"
 )
 
 // Whole-model parity for the Gated-DeltaNet hybrid ON CUDA: the resident runner vs the
@@ -376,5 +381,444 @@ func TestOlmoHybridResident_kvOptions(t *testing.T) {
 			t.Logf("%s: resident, path %s", c.name, m.DecodePath())
 		}
 		m.Close()
+	}
+}
+
+func runQwen4Parity(t *testing.T, ckpt, quant string, cacheExperts bool, cacheSlots int, seq []int, minCos float64, minAgree int) ([][]float32, *decoder.Model) {
+	t.Helper()
+	opts := decoder.Options{
+		Backend:         "cuda",
+		Quant:           quant,
+		MoECacheExperts: cacheExperts,
+		MoECacheSlots:   cacheSlots,
+	}
+	mRes, err := decoder.Load(ckpt, opts)
+	if err != nil {
+		t.Fatalf("load cuda (%s, cache=%v): %v", quant, cacheExperts, err)
+	}
+	rf := mRes.ResidentForwardForTest()
+	if rf == nil {
+		mRes.Close()
+		t.Fatalf("qwen4 did not go resident (%s, cache=%v) — path=%q decline=%s", quant, cacheExperts, mRes.DecodePath(), mRes.ResidentDecline())
+	}
+	t.Logf("resident decode path (%s, cache=%v): %s", quant, cacheExperts, mRes.DecodePath())
+
+	mCPU, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+	if err != nil {
+		mRes.Close()
+		t.Fatalf("load cpu (%s): %v", quant, err)
+	}
+	defer mCPU.Close()
+
+	cache := mCPU.NewCache(len(seq) + 1)
+	rf.Reset()
+
+	var cudaLogits [][]float32
+	worst, first, agree := 1.0, 1.0, 0
+	for i, tok := range seq {
+		lc, err := mCPU.ForwardForTest(tok, cache)
+		if err != nil {
+			mRes.Close()
+			t.Fatalf("cpu forward[%d]: %v", i, err)
+		}
+		lr, err := rf.Forward(mRes.EmbedResidentForTest(tok), i)
+		if err != nil {
+			mRes.Close()
+			t.Fatalf("cuda forward[%d]: %v", i, err)
+		}
+		cudaLogits = append(cudaLogits, slices.Clone(lr))
+		if argmaxF32(lc) == argmaxF32(lr) {
+			agree++
+		}
+		cos, maxAbs := cosF32(lc, lr)
+		if i == 0 {
+			first = cos
+		}
+		if cos < worst {
+			worst = cos
+		}
+		if i == 0 || i == 7 || i == 11 || i == len(seq)-1 {
+			t.Logf("  pos %2d (tok %3d): cos=%.6f maxAbs=%.4g argmax=%d/%d", i, tok, cos, maxAbs, argmaxF32(lr), argmaxF32(lc))
+		}
+	}
+	t.Logf("  summary (%s, cache=%v): worst=%.6f first=%.6f drift=%.4f argmax=%d/%d",
+		quant, cacheExperts, worst, first, first-worst, agree, len(seq))
+	if worst < minCos {
+		t.Errorf("cosine too low (%s, cache=%v): worst %.6f < %.6f", quant, cacheExperts, worst, minCos)
+	}
+	if first-worst > 0.02 {
+		t.Errorf("cosine drifted (%s, cache=%v): tok0 %.6f -> worst %.6f", quant, cacheExperts, first, worst)
+	}
+	if agree < minAgree {
+		t.Errorf("argmax agreement too low (%s, cache=%v): %d/%d < %d/%d", quant, cacheExperts, agree, len(seq), minAgree, len(seq))
+	}
+	return cudaLogits, mRes
+}
+
+// TestQwen4_cudaResidentParity verifies CUDA GPU-resident Qwen4-MoE against the CPU path and the HF golden
+// across int8int8, int4, C' expert caching, Reset() second-sequence bit-identity, EOS PLE boundaries,
+// sparse QSA block selection past indexer_budget=8 (pos >= 11), and explicit named declines.
+func TestQwen4_cudaResidentParity(t *testing.T) {
+	requireCUDADevice(t)
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+
+	rawGold, err := os.ReadFile("../../decoder/testdata/qwen4_moe_tiny_text_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var gold struct {
+		PromptIDs  []int     `json:"prompt_ids"`
+		Argmax     int       `json:"argmax"`
+		LastLogits []float32 `json:"last_logits"`
+	}
+	if err := json.Unmarshal(rawGold, &gold); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+
+	seq := append(slices.Clone(gold.PromptIDs), 17, 29, 2, 41, 53, 67, 89, 101, 123, 145, 167, 189, 211, 233, 19, 31)
+
+	t.Run("int8int8", func(t *testing.T) {
+		logits, mRes := runQwen4Parity(t, ckpt, "int8int8", false, 0, seq, 0.995, 28)
+		defer mRes.Close()
+		pLast := logits[len(gold.PromptIDs)-1]
+		cosG, _ := cosF32(gold.LastLogits, pLast)
+		t.Logf("  vs HF f32 golden: cos=%.6f argmax=%d (golden=%d)", cosG, argmaxF32(pLast), gold.Argmax)
+		if cosG < 0.99 {
+			t.Errorf("int8int8 vs HF golden cosine %.6f < 0.99", cosG)
+		}
+		if argmaxF32(pLast) != gold.Argmax {
+			t.Errorf("int8int8 argmax = %d, want golden %d", argmaxF32(pLast), gold.Argmax)
+		}
+
+		rf := mRes.ResidentForwardForTest()
+		rf.Reset()
+		for i, tok := range seq[:16] {
+			lr, err := rf.Forward(mRes.EmbedResidentForTest(tok), i)
+			if err != nil {
+				t.Fatalf("replay forward[%d]: %v", i, err)
+			}
+			for j := range lr {
+				if math.Float32bits(lr[j]) != math.Float32bits(logits[i][j]) {
+					t.Fatalf("Reset replay diverged at pos %d vocab %d: got %g, want %g", i, j, lr[j], logits[i][j])
+				}
+			}
+		}
+	})
+
+	var int4Logits [][]float32
+	t.Run("int4", func(t *testing.T) {
+		var mRes *decoder.Model
+		int4Logits, mRes = runQwen4Parity(t, ckpt, "int4", false, 0, seq, 0.98, 27)
+		defer mRes.Close()
+	})
+
+	t.Run("int4_cache_experts", func(t *testing.T) {
+		cachedLogits, mRes := runQwen4Parity(t, ckpt, "int4", true, 2, seq, 0.98, 27)
+		defer mRes.Close()
+		rf := mRes.ResidentForwardForTest()
+		cr, ok := rf.(*cudaResident)
+		if !ok {
+			t.Fatalf("expected *cudaResident, got %T", rf)
+		}
+		st, enabled := cr.ExpertCacheStats()
+		if !enabled || st.Hits+st.Misses == 0 {
+			t.Fatalf("C' expert cache did not run: enabled=%v stats=%+v", enabled, st)
+		}
+		t.Logf("  C' expert cache stats: slots=%d hits=%d misses=%d", st.Slots, st.Hits, st.Misses)
+		if len(int4Logits) != len(cachedLogits) {
+			t.Fatalf("int4 reference logits missing (%d vs %d) — cannot verify C' cache bit-identity", len(int4Logits), len(cachedLogits))
+		}
+		for i := range cachedLogits {
+			for j := range cachedLogits[i] {
+				if math.Float32bits(cachedLogits[i][j]) != math.Float32bits(int4Logits[i][j]) {
+					t.Fatalf("C' cached int4 diverged from uncached int4 at pos %d vocab %d: %g vs %g",
+						i, j, cachedLogits[i][j], int4Logits[i][j])
+				}
+			}
+		}
+	})
+
+	t.Run("declines", func(t *testing.T) {
+		mG32, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8", ActQuantGroup: 32})
+		if err != nil {
+			t.Fatalf("load actG32: %v", err)
+		}
+		defer mG32.Close()
+		if mG32.ResidentForwardForTest() != nil {
+			t.Errorf("actG32 should decline for Qwen4-MoE, got resident")
+		}
+		if !strings.Contains(mG32.ResidentDecline(), "Qwen4-MoE") {
+			t.Errorf("actG32 decline %q should name Qwen4-MoE", mG32.ResidentDecline())
+		}
+
+		if mI8, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int4", KVPrecision: "i8"}); err == nil {
+			mI8.Close()
+			t.Errorf("expected error for explicit KVPrecision=i8 on qwen4_moe")
+		} else if !strings.Contains(err.Error(), "qwen4_moe") {
+			t.Errorf("kv i8 error %q should name qwen4_moe", err.Error())
+		}
+
+		mRes, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int4"})
+		if err != nil {
+			t.Fatalf("load default int4: %v", err)
+		}
+		defer mRes.Close()
+		rf := mRes.ResidentForwardForTest()
+		if rf == nil {
+			t.Fatalf("default int4 load should stay resident; decline=%s", mRes.ResidentDecline())
+		}
+		cr := rf.(*cudaResident)
+		if cr.kvI8 || cr.kvF16 {
+			t.Errorf("Qwen4-MoE default KV must stay f32, got kvF16=%v kvI8=%v", cr.kvF16, cr.kvI8)
+		}
+		if batched, why := cr.PrefillPath(); batched || !strings.Contains(why, "Qwen4-MoE") {
+			t.Errorf("PrefillPath() = (%v, %q), want sequential naming Qwen4-MoE", batched, why)
+		}
+		if batched, _ := cr.VerifyPath(); batched {
+			t.Errorf("VerifyPath() = batched, want sequential for Qwen4-MoE")
+		}
+	})
+}
+
+// TestQwen4_cudaPrefixReuseMatchesFresh exercises decoder.Model's Generate reset and prefix-reuse
+// wiring on the GPU: two Generate calls on the same CUDA-resident model where the second reuses
+// the first call's prefix (PrefillReused > 0), followed by a divergent third call (PrefillReused == 0),
+// asserting bit-identical generated tokens against fresh CUDA loads for the same prompts.
+func TestQwen4_cudaPrefixReuseMatchesFresh(t *testing.T) {
+	requireCUDADevice(t)
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+
+	genGreedy := func(t *testing.T, m *decoder.Model, prompt []int, n int) ([]int, *decoder.Generation) {
+		t.Helper()
+		ch, g := m.Generate(context.Background(), prompt, n, decoder.SamplingParams{Temperature: 0})
+		var out []int
+		for tok := range ch {
+			out = append(out, tok)
+		}
+		if err := g.Err(); err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		if g.ResidentDeclined != "" {
+			t.Fatalf("Generate declined resident path: %q", g.ResidentDeclined)
+		}
+		return out, g
+	}
+
+	mShared, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8"})
+	if err != nil {
+		t.Fatalf("Load shared: %v", err)
+	}
+	defer mShared.Close()
+	if mShared.ResidentForwardForTest() == nil {
+		t.Fatalf("shared load did not go resident: %s", mShared.ResidentDecline())
+	}
+
+	// Turn 1: prompt crossing EOS=2 so PLE segment-relative history resets mid-prompt.
+	prompt1 := []int{1, 10, 20, 30, 2, 40, 50}
+	gen1, g1 := genGreedy(t, mShared, prompt1, 4)
+	t.Logf("turn 1: prompt=%d reused=%d gen=%v", len(prompt1), g1.PrefillReused, gen1)
+
+	// Turn 2: strict extension of turn 1's committed sequence so prefix reuse fires (from > 0).
+	prompt2 := append(append(slices.Clone(prompt1), gen1...), 60, 70, 80, 90)
+	gen2, g2 := genGreedy(t, mShared, prompt2, 6)
+	t.Logf("turn 2 (reuse): prompt=%d reused=%d gen=%v", len(prompt2), g2.PrefillReused, gen2)
+	if g2.PrefillReused <= 0 {
+		t.Fatalf("turn 2 did not reuse prefix: PrefillReused = %d, want > 0", g2.PrefillReused)
+	}
+
+	// Fresh CUDA load for prompt2 must produce identical tokens.
+	mFresh2, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8"})
+	if err != nil {
+		t.Fatalf("Load fresh2: %v", err)
+	}
+	fresh2, gf2 := genGreedy(t, mFresh2, prompt2, 6)
+	mFresh2.Close()
+	t.Logf("fresh 2: prompt=%d reused=%d gen=%v", len(prompt2), gf2.PrefillReused, fresh2)
+	if !slices.Equal(gen2, fresh2) {
+		t.Fatalf("reused turn 2 tokens %v != fresh load tokens %v (PrefillReused=%d)", gen2, fresh2, g2.PrefillReused)
+	}
+
+	// Turn 3: divergent prompt triggers a full reset (from == 0) through Generate and must match a fresh load.
+	prompt3 := []int{5, 15, 25, 35, 2, 45, 55}
+	gen3, g3 := genGreedy(t, mShared, prompt3, 6)
+	t.Logf("turn 3 (reset): prompt=%d reused=%d gen=%v", len(prompt3), g3.PrefillReused, gen3)
+	if g3.PrefillReused != 0 {
+		t.Fatalf("turn 3 should not reuse prefix on divergent prompt: PrefillReused = %d", g3.PrefillReused)
+	}
+	mFresh3, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8"})
+	if err != nil {
+		t.Fatalf("Load fresh3: %v", err)
+	}
+	fresh3, _ := genGreedy(t, mFresh3, prompt3, 6)
+	mFresh3.Close()
+	if !slices.Equal(gen3, fresh3) {
+		t.Fatalf("reset turn 3 tokens %v != fresh load tokens %v", gen3, fresh3)
+	}
+
+	// TruncateTo keeps per-sequence PLE token history in step with the cache: TruncateTo(k) trims
+	// pleTokens to k, and TruncateTo(0) resets Qwen4 state directly (without calling Reset()) so
+	// forwarding prompt3 from position 0 produces bit-identical logits to a Reset() run.
+	rf := mShared.ResidentForwardForTest()
+	cr := rf.(*cudaResident)
+	rf.Reset()
+	var resetLogits []float32
+	for i, tok := range prompt3 {
+		l, err := rf.Forward(mShared.EmbedResidentForTest(tok), i)
+		if err != nil {
+			t.Fatalf("reset forward[%d]: %v", i, err)
+		}
+		if i == len(prompt3)-1 {
+			resetLogits = slices.Clone(l)
+		}
+	}
+	rf.TruncateTo(3)
+	var trimmedLen int
+	if err := cr.do(func() error {
+		trimmedLen = len(cr.q4.pleTokens)
+		return nil
+	}); err != nil {
+		t.Fatalf("inspect pleTokens after TruncateTo(3): %v", err)
+	}
+	if trimmedLen != 3 {
+		t.Fatalf("pleTokens len after TruncateTo(3) = %d, want 3", trimmedLen)
+	}
+	rf.TruncateTo(0)
+	var truncLogits []float32
+	for i, tok := range prompt3 {
+		l, err := rf.Forward(mShared.EmbedResidentForTest(tok), i)
+		if err != nil {
+			t.Fatalf("post-TruncateTo(0) forward[%d]: %v", i, err)
+		}
+		if i == len(prompt3)-1 {
+			truncLogits = slices.Clone(l)
+		}
+	}
+	for j := range resetLogits {
+		if math.Float32bits(truncLogits[j]) != math.Float32bits(resetLogits[j]) {
+			t.Fatalf("post-TruncateTo(0) logits diverged at vocab %d: got %g, want %g", j, truncLogits[j], resetLogits[j])
+		}
+	}
+}
+
+// TestCUDAUploadLayers_emptyFinalNormRefusedForNonQwen4 verifies that uploadLayers only skips
+// finalNorm upload for Qwen4-MoE (which uses finalMixer instead of a final norm) and fails loudly
+// when any other family has an empty FinalNorm tensor.
+func TestCUDAUploadLayers_emptyFinalNormRefusedForNonQwen4(t *testing.T) {
+	requireCUDADevice(t)
+	const ckpt = "../../decoder/testdata/seed-oss-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("seed-oss-tiny fixture missing: %v", err)
+	}
+	m, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: "int4"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+
+	m.BackendView().Weights().FinalNorm = nil
+	be := &cudaBackend{}
+	rf, ok, err := be.BuildResident(m)
+	if rf != nil {
+		_ = rf.Close()
+	}
+	if ok || err == nil {
+		t.Fatalf("BuildResident on non-Qwen4 model with empty FinalNorm: ok=%v err=%v, want failure", ok, err)
+	}
+	t.Logf("non-Qwen4 empty FinalNorm refused as expected: %v", err)
+}
+
+// TestQwen4BuildParams_refusesHCCountOver32 verifies that buildQwen4Params refuses HCCount > 32
+// because qwen4_hc_inject_gate launches a single 32-thread block.
+func TestQwen4BuildParams_refusesHCCountOver32(t *testing.T) {
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+	m, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+
+	m.BackendView().Weights().Arch.Qwen4.HCCount = 33
+	if _, err := buildQwen4Params(m, 512); err == nil {
+		t.Fatalf("buildQwen4Params accepted HCCount=33, want refusal (> 32 threads in qwen4_hc_inject_gate)")
+	}
+}
+
+// TestQwen4_cudaPLEReadErrorPropagates verifies that a failing disk-backed PLE n-gram row read
+// returns an error from Model.Generate (both during prefill and during decode) rather than
+// logging a warning and continuing with zeroed PLE inputs.
+func TestQwen4_cudaPLEReadErrorPropagates(t *testing.T) {
+	requireCUDADevice(t)
+	const ckpt = "../../decoder/testdata/qwen4-moe-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("qwen4-moe-tiny fixture missing: %v", err)
+	}
+	m, err := decoder.Load(ckpt, decoder.Options{Backend: "cuda", Quant: "int8int8"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	if m.ResidentForwardForTest() == nil {
+		t.Fatalf("expected resident CUDA load, decline=%s", m.ResidentDecline())
+	}
+
+	a := m.BackendView().Weights().Arch
+	q4 := a.Qwen4
+	if q4 == nil || len(q4.PLELayerIDs) == 0 {
+		t.Fatalf("expected Qwen4 arch with PLE layers")
+	}
+	pleLayer := a.Qwen4Head.Layers[q4.PLELayerIDs[0]-1].PLE
+	origTable := pleLayer.NgramTable
+	origShards := pleLayer.DiskShards
+	t.Cleanup(func() {
+		pleLayer.NgramTable = origTable
+		pleLayer.DiskShards = origShards
+	})
+
+	injected := errors.New("injected ple disk read failure")
+
+	// 1. Fail on the first prefill token.
+	pleLayer.NgramTable = nil
+	pleLayer.DiskShards = []archparts.Qwen4NgramShard{{
+		RowStart: 0,
+		Rows:     1 << 30,
+		RowInto:  func(int, []float32) error { return injected },
+	}}
+	ch, g := m.Generate(context.Background(), []int{1, 10}, 4, decoder.SamplingParams{Temperature: 0})
+	for range ch {
+	}
+	if err := g.Err(); err == nil || !strings.Contains(err.Error(), injected.Error()) {
+		t.Fatalf("prefill PLE read failure: Generate.Err() = %v, want error containing %q", err, injected.Error())
+	}
+
+	// 2. Succeed on 2-token prefill, then fail on the first decode token.
+	readsPerToken := (q4.NgramSize - 1) * q4.HeadsPerNgram
+	failAfter := 2 * readsPerToken
+	reads := 0
+	pleLayer.DiskShards = []archparts.Qwen4NgramShard{{
+		RowStart: 0,
+		Rows:     1 << 30,
+		RowInto: func(off int, dst []float32) error {
+			reads++
+			if reads > failAfter {
+				return injected
+			}
+			copy(dst, origTable[off:off+len(dst)])
+			return nil
+		},
+	}}
+	ch2, g2 := m.Generate(context.Background(), []int{1, 10}, 4, decoder.SamplingParams{Temperature: 0})
+	for range ch2 {
+	}
+	if err := g2.Err(); err == nil || !strings.Contains(err.Error(), injected.Error()) {
+		t.Fatalf("decode PLE read failure: Generate.Err() = %v, want error containing %q", err, injected.Error())
 	}
 }

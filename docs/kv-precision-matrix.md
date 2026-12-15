@@ -33,7 +33,11 @@ The `auto` cells are what `goinfer-serve` and `goinfer-chat` build with `--kv au
 - **f16 on the CPU** (`auto` for the families whose CPU attention reads an f16 cache): a maintainer decision of 2026-12-06, to halve the
   KV bytes at long context and to match Metal and CUDA. Its quality gate against an f32 cache passed at 3,900 keys on Qwen2.5-Coder-0.5B
   (`int4`) and Phi-3 mini (`q4k`), teacher-forced on held-out prompt set B (2026-11-23): `docs/measurements/cpu-kv-f16-2026-11-23/README.md`
-  and `docs/measurements/cpu-kv-f16-read-2026-11-23/README.md`. Those are the two models the gate has run on. `--kv f32` keeps the f32 cache.
+  and `docs/measurements/cpu-kv-f16-read-2026-11-23/README.md`. `--kv f32` keeps the f32 cache. Three more families, at `int4`, 2026-12-12 to
+  2026-12-15 (`docs/measurements/cpu-kv-f16-more-families-2026-12-12/README.md`): Gemma 2 2B passes; Gemma 3 4B misses on mean KL
+  (1.125x f32's, one ill-conditioned row) and stays f16 by a maintainer decision of 2026-12-13; Command R7B stays f16 by a maintainer
+  decision of 2026-12-15: mean KL 1.087x f32's on ten prompts at 3,900 tokens, inside the 1.05x to 1.10x band where the default is kept,
+  with hard flips and agreement passing.
 
 ## CUDA resident
 
