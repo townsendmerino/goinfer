@@ -35,7 +35,8 @@ func (k OpKind) String() string {
 func (p *Program) SubCaptureUncovered() bool {
 	for _, ops := range p.Layers {
 		for i := range ops {
-			if ops[i].Kind == OpPLE || ops[i].Kind == OpGemma4MoE || ops[i].Kind == OpQwen4 {
+			if ops[i].Kind == OpPLE || ops[i].Kind == OpGemma4MoE || ops[i].Kind == OpQwen4 ||
+				(ops[i].Kind == OpNorm && ops[i].Norm.Slot == SlotFinal) {
 				return true
 			}
 		}

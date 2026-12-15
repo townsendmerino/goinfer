@@ -112,7 +112,11 @@ func (a *Architecture) LayerOps(l int, hasExperts bool) []op {
 	if postNorm {
 		ops = append(ops, post(slotPostMLP))
 	}
-	return append(ops, op{Kind: opResidual})
+	ops = append(ops, op{Kind: opResidual})
+	if a.LoopLayers > 0 && (l+1)%a.LoopLayers == 0 && l+1 < a.NumLayers && !a.SkipLoopFinalNorm {
+		ops = append(ops, op{Kind: opNorm, In: regH, Out: regH, Norm: normParams{Slot: slotFinal, Form: a.NormForm(), Eps: a.NormEps, AddOne: a.RMSAddOne, Bias: true}})
+	}
+	return ops
 }
 
 // mixerOps is a generic-placement layer's first sublayer, regX → regA: qwen3.5's family puts a Gated DeltaNet on its linear

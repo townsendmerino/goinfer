@@ -15,6 +15,8 @@ type Architecture struct {
 
 	// Dims (mirrors config.json; the loader also reads these for tensor shapes).
 	HiddenDim, NumLayers, NumHeads, NumKVHeads, HeadDim int
+	LoopLayers                                          int  // >0 ⇒ physical layer count for a looped decoder (nanbeige: NumLayers = LoopLayers * numLoops)
+	SkipLoopFinalNorm                                   bool // nanbeige: when false, apply FinalNorm between loops as well as before LMHead
 	IntermediateDim, VocabSize                          int
 	MaxPositions                                        int // learned-position table size (GPT-2 wpe); 0 for RoPE families
 
