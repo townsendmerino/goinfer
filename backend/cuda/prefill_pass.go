@@ -1065,8 +1065,8 @@ type prefillKernels struct {
 	// gemm_w4a8_tc80's token tiles (launchgeom.GemmTC80Tile): sm_80 and newer only, the module does not compile below. Zero
 	// unless fastGemm and loaded; when they are, they take useGemmMMA's passes in place of bGemmMMA (bit-identical to it).
 	bGemmTC16, bGemmTC32, bGemmTC48, bGemmTC64 Pipeline
-	// Per-lever selection: fastAttn drives L2, fastGemm drives L3. fastG32 is the operator's opt-in for an actG32 model
-	// (GOINFER_CUDA_FAST_PREFILL=q4k); without it such a model's passes stay exact (g32Exact).
+	// Per-lever selection: fastAttn drives L2, fastGemm drives L3. fastG32 lets an actG32 model take them; it is on with
+	// either lever (selectFastPrefill), and without it such a model's passes stay exact (g32Exact).
 	fastAttn, fastGemm, fastG32 bool
 	// fastAttn256 is L2 at head dim 256 (on with fastAttn, selectFastPrefill), and attn256Pass says this pass's class allows
 	// it (choosePassKernels). Unlike the other levers it also serves a recurrent model,
