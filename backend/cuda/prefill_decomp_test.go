@@ -1292,7 +1292,7 @@ func TestPT14_gate(t *testing.T) {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	crit := fidelity.Criteria{AgreeMarginPts: 1, KLMargin: 0.01, Alpha: 0.05}
+	crit := fidelity.Criteria{AgreeMarginPts: 1, KLMargin: 0.02, Alpha: 0.05} // the registration's margins
 	v, err := fidelity.NonInferior(cells, crit)
 	if err != nil {
 		t.Fatalf("grade: %v", err)
