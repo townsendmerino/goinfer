@@ -659,7 +659,7 @@
       "quant": "q4_0",
       "bytes": 14439363584,
       "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
-      "good_for": "the 20-35B-class MoE this project has the most measurements on (docs/benchmarks.md §B4/§B4.1): a 26B-A4B that does not fit an 8 GB card, kept fully GPU-resident via host↔VRAM expert streaming (the C′ cache, -moe-cache-experts) rather than CPU-offloaded",
+      "good_for": "the 20-35B-class MoE this project has the most measurements on (docs/benchmarks.md): a 26B-A4B that does not fit an 8 GB card, kept fully GPU-resident via host↔VRAM expert streaming (the expert cache, -moe-cache-experts) rather than CPU-offloaded",
       "needs": "~11.4 GB of int4 experts; does not fit an 8 GB card resident. Measured on an RTX 2070 SUPER (driver 595.91.07): 39.3 tok/s at ctx 2048 (median of three runs, 37.3–39.4), every expert kept on the GPU through host→VRAM streaming with the DMA overlap (docs/measurements/peer-sweep-2026-09-29.md cell c), at ~20.0 GiB peak host RSS — capacity-bound (PCIe host→VRAM streaming), not a kernel or MoE deficiency",
       "tools": "not yet measured"
     }
@@ -1321,7 +1321,7 @@
       "sha256": "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32",
       "good_for": "code completion and small edits; the smallest checkpoint here that writes usable Go",
       "needs": "~1 GB resident at --quant int4; runs on any laptop",
-      "tools": "minimal schema: ok; harness-scale (12 tools): skip — too small (measured 2026-09-07, nobara-pc)"
+      "tools": "minimal schema: ok; harness-scale (12 tools): skip — too small (measured 2026-09-07 on an RTX 2070 SUPER, 8 GB)"
     }
   },
   {
@@ -1480,7 +1480,7 @@
       "sha256": "63addcbf5897c00f3e11df9a9fe64d90bdb4d3114c2fe25b9039aff09bbd56cc",
       "kind": "directory",
       "good_for": "box class M: reading screenshots, tables and documents on an 8 GB GPU box or a 16-32 GB Mac. Apache-2.0",
-      "needs": "4.3 GB download (bf16, quantized to int4 on load: about 1.2 GB resident, an estimate) plus the vision tower: about 1.2 GB of float32 weights on the CPU, about 1.6 GB reserved on a CUDA card. Measured on an RTX 2070 SUPER (2026-10-09, serve's defaults, the median of three timed requests): a new 896-pixel image's first token took 2.2 s with the DeepStack prefill on the GPU (it was 10.8 s on 2026-10-08, when that prefill ran on the CPU); on the CPU the tower alone takes 12-18 s. The family is checked against Hugging Face on the real 2B, text and one image prompt; the GPU image prefill reads within a small margin of the CPU one overall and slightly farther in logits cosine on that 896-pixel image (G-S10k)",
+      "needs": "4.3 GB download (bf16, quantized to int4 on load: about 1.2 GB resident, an estimate) plus the vision tower: about 1.2 GB of float32 weights on the CPU, about 1.6 GB reserved on a CUDA card. Measured on an RTX 2070 SUPER (2026-10-09, serve's defaults, the median of three timed requests): a new 896-pixel image's first token took 2.2 s with the DeepStack prefill on the GPU (it was 10.8 s on 2026-10-08, when that prefill ran on the CPU); on the CPU the tower alone takes 12-18 s. The family is checked against Hugging Face on the real 2B, text and one image prompt; the GPU image prefill reads within a small margin of the CPU one overall and slightly farther in logits cosine on that 896-pixel image",
       "tools": "not yet measured"
     }
   },
