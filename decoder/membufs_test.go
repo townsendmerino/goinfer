@@ -112,7 +112,28 @@ func stateSpecsByFamily(a *darch.Architecture, l int) []StateSpec {
 		return []StateSpec{{Name: "window", Floats: (p.DConv - 1) * p.Mixer().ConvDim()}, {Name: "state", Floats: p.NHeads * p.HeadDim * p.DState}}
 	}
 	switch {
-	case a.Qwen35 != nil && a.Qwen4 == nil && a.IsLinearLayer(l):
+	case a.Qwen4 != nil:
+		var out []StateSpec
+		if a.IsLinearLayer(l) {
+			if p := a.Qwen35; p != nil {
+				keyDim, valueDim := p.NumKeyHeads*p.KeyHeadDim, p.NumValueHeads*p.ValueHeadDim
+				if p.ConvKernel > 1 && 2*keyDim+valueDim > 0 {
+					out = append(out, StateSpec{Name: "window", Floats: (p.ConvKernel - 1) * (2*keyDim + valueDim)})
+				}
+				if st := p.NumValueHeads * p.KeyHeadDim * p.ValueHeadDim; st > 0 {
+					out = append(out, StateSpec{Name: "state", Floats: st})
+				}
+			}
+		} else if q4 := a.Qwen4; q4.IndexerCompressRatio > 0 && q4.IndexerHeadDim > 0 {
+			out = append(out, StateSpec{Name: "qsa-tail", Floats: q4.IndexerCompressRatio * q4.IndexerHeadDim})
+		}
+		if q4 := a.Qwen4; q4.PLEIndexOf(l) >= 0 && q4.PLEConvKernelSize > 1 {
+			if hist := (q4.PLEConvKernelSize - 1) * q4.NgramSize * q4.HCCount * a.HiddenDim; hist > 0 {
+				out = append(out, StateSpec{Name: "ple-conv", Floats: hist})
+			}
+		}
+		return out
+	case a.Qwen35 != nil && a.IsLinearLayer(l):
 		p := a.Qwen35
 		keyDim, valueDim := p.NumKeyHeads*p.KeyHeadDim, p.NumValueHeads*p.ValueHeadDim
 		return []StateSpec{{Name: "window", Floats: (p.ConvKernel - 1) * (2*keyDim + valueDim)}, {Name: "state", Floats: p.NumValueHeads * p.KeyHeadDim * p.ValueHeadDim}}
@@ -135,10 +156,10 @@ func stateSpecsByFamily(a *darch.Architecture, l int) []StateSpec {
 	return nil
 }
 
-// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA, short-conv or Inkling 2 model, which
-// keeps none.
+// checkpointByFamily is the family-keyed checkpoint list: every state buffer, except on a KDA, short-conv, Inkling 2 or Qwen4 model,
+// which keeps none (CUDA's ckptCovers declines Qwen4 via r.q4 == nil and CPU keeps no recurrent checkpoint).
 func checkpointByFamily(a *darch.Architecture) []int64 {
-	if a.KDA != nil || a.LFM2 != nil || a.Inkling2 != nil {
+	if a.KDA != nil || a.LFM2 != nil || a.Inkling2 != nil || a.Qwen4 != nil {
 		return nil
 	}
 	var out []int64
@@ -177,7 +198,7 @@ func TestStateSpecs_fromTheOperations(t *testing.T) {
 			return
 		}
 		for fam, on := range map[string]bool{"DeltaNet": a.Qwen35 != nil, "short conv": a.LFM2 != nil, "KDA": a.KDA != nil, "Granite Mamba-2": a.Granite != nil,
-			"Nemotron-H Mamba-2": a.Nemotron != nil, "Inkling 2": a.Inkling2 != nil} {
+			"Nemotron-H Mamba-2": a.Nemotron != nil, "Inkling 2": a.Inkling2 != nil, "Qwen4": a.Qwen4 != nil} {
 			if on {
 				families[fam] = true
 			}
