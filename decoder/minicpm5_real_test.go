@@ -1,6 +1,6 @@
 //go:build realckpt
 
-// REAL-WEIGHT check for MiniCPM5-15B-A2.5B (openbmb/MiniCPM5-15B-A2.5B-GGUF Q4_K_M, 9.12 GB):
+// REAL-WEIGHT check for MiniCPM5-15B-A2.5B (openbmb/MiniCPM5-15B-A2.5B-GGUF Q4_K_M):
 // loads the full 28-layer model at int4 on CPU (no bypass flags), verifies architecture and MoE
 // geometry, and runs a greedy factual prompt checking coherent output.
 //
