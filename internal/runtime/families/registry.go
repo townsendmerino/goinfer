@@ -64,6 +64,8 @@ var Registry = map[string]Adapter{
 	"glm":                 glmArchitecture,            // THUDM GLM-4-9B-Chat: Pre2 RMSNorm + GQA with QKV biases + 50% partial pairwise RoPE + fused gate_up_proj SwiGLU
 	"olmo_hybrid":         olmoHybridArchitecture,     // Olmo Hybrid (7B): qwen3_5's Gated DeltaNet (3:1) + olmo3's own full-attention shape, mixed NormPlacement per layer kind, NoPE (rope_theta null)
 	"olmicro":             olmicroArchitecture,        // Olmicro (Ai2, 275M-2.7B): Gated DeltaNet + NoPE full attention with per-head QK-norm, elementwise sigmoid attention gate, peri-norm on both layer kinds, and post-scale embedding RMSNorm
+	"muse_glimmer":        museGlimmerArchitecture,    // Meta Muse-Glimmer-30B text decoder: weightless embed & QK RMSNorm, 4-norm centered sandwich with post_norm_eps, sliding/full NoPE hybrid, sigmoid attention output gate, output_multiplier + final softcap
+	"muse_glimmer_text":   museGlimmerArchitecture,    // standalone text_config form of muse_glimmer
 	// InternLM3 is llama-shaped to the tensor name: self_attn.{q,k,v,o}_proj, mlp.{gate,up,down}_proj,
 	// input_layernorm/post_attention_layernorm, embed_tokens/lm_head, no biases, no QK-norm. Its only
 	// config departure is rope_scaling type "dynamic", which is exactly identity within the trained
