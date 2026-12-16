@@ -33,9 +33,9 @@ func TestSpark25ResidentParityWebGPU(t *testing.T) {
 		medCosBar float64
 		relBar    float64
 	}{
-		{"int8int8", "int8int8", 0, 0.9995, 0.9997, 0.03},
-		{"int4", "int4", 0, 0.9995, 0.9997, 0.03},
-		{"int8int8_g32", "int8int8", 32, 0.9995, 0.9997, 0.03},
+		{"int8int8", "int8int8", 0, 0.9998, 0.99985, 0.020},
+		{"int4", "int4", 0, 0.9998, 0.99985, 0.020},
+		{"int8int8_g32", "int8int8", 32, 0.9998, 0.99985, 0.020},
 	}
 
 	for _, tc := range cases {
