@@ -66,6 +66,7 @@ func (t *Tokenizer) initByteLevel(tj *tokenizerJSON, dir string) error {
 	t.special.StartOfTurn = lookup("<|im_start|>")
 	t.special.EndOfTurn = lookup("<|im_end|>")
 	t.chatTemplate = cfg.ChatTemplate // for chat.Detect; "" if absent
+	t.tokenizerClass = cfg.TokenizerClass
 	return nil
 }
 
@@ -179,7 +180,7 @@ func (t *Tokenizer) appendByteLevel(out []int32, piece string, sc *mergeScratch)
 		for i := range len(piece) {
 			enc = utf8.AppendRune(enc, t.byteEncoder[piece[i]])
 		}
-		if id, ok := t.vocab[string(enc)]; ok {
+		if id, ok := t.vocab[string(enc)]; ok && !t.IsAdded(int(id)) {
 			return append(out, id), nil
 		}
 	}
@@ -236,6 +237,8 @@ func (t *Tokenizer) decodeByteLevel(ids []int) (string, error) {
 // works imperfectly would be a worse trade than reporting it.
 func (t *Tokenizer) splitPre(seg string) []string {
 	switch t.preShape {
+	case shapeCl100kMarks:
+		return splitCl100k(seg, t.maxDigits, true)
 	case shapeO200k:
 		return splitO200k(seg)
 	case shapeGPT2Original:
@@ -277,15 +280,25 @@ func runeOffsets(s string) ([]rune, []int, string) {
 // `\p{N}{1,3}` (runs of up to three) for Llama-3 — read from the tokenizer's
 // pretokenizer regex.
 func splitGPT2(s string, maxDigits int) []string {
+	return splitCl100k(s, maxDigits, false)
+}
+
+// splitCl100k implements the cl100k alternation; when includeMarks is true, combining marks
+// (\p{M}) belong to the word run ([\p{L}\p{M}]+) and are excluded from punctuation
+// ([^\s\p{L}\p{M}\p{N}]+), matching Qwen 4's pre-tokenizer regex.
+func splitCl100k(s string, maxDigits int, includeMarks bool) []string {
 	rs, off, s := runeOffsets(s)
 	n := len(rs)
 	out := make([]string, 0, n/3+1)
 	emit := func(a, b int) { out = append(out, s[off[a]:off[b]]) }
 
 	isNL := func(r rune) bool { return r == '\r' || r == '\n' }
-	// The [^\s\p{L}\p{N}] class: not whitespace, letter, or number.
+	isWord := func(r rune) bool {
+		return unicode.IsLetter(r) || (includeMarks && unicode.IsMark(r))
+	}
+	// The [^\s\p{L}\p{N}] (or [^\s\p{L}\p{M}\p{N}]) class: not whitespace, word char, or number.
 	isPunct := func(r rune) bool {
-		return !unicode.IsSpace(r) && !unicode.IsLetter(r) && !unicode.IsNumber(r)
+		return !unicode.IsSpace(r) && !isWord(r) && !unicode.IsNumber(r)
 	}
 
 	for i := 0; i < n; {
@@ -310,17 +323,17 @@ func splitGPT2(s string, maxDigits int) []string {
 			}
 		}
 
-		// Alt 2: [^\r\n\p{L}\p{N}]? \p{L}+ — an optional leading non-(CRLF/
-		// letter/number) char, then one or more letters (this is how a leading
-		// space attaches to the following word).
+		// Alt 2: [^\r\n\p{L}\p{N}]? \p{L}+ (or [\p{L}\p{M}]+) — an optional leading non-(CRLF/
+		// letter/number) char, then one or more word runes (this is how a leading space attaches to
+		// the following word).
 		{
 			j := i
-			if !isNL(r) && !unicode.IsLetter(r) && !unicode.IsNumber(r) && i+1 < n && unicode.IsLetter(rs[i+1]) {
+			if !isNL(r) && !unicode.IsLetter(r) && !unicode.IsNumber(r) && i+1 < n && isWord(rs[i+1]) {
 				j = i + 1
 			}
-			if unicode.IsLetter(rs[j]) {
+			if isWord(rs[j]) {
 				k := j
-				for k < n && unicode.IsLetter(rs[k]) {
+				for k < n && isWord(rs[k]) {
 					k++
 				}
 				emit(i, k)
@@ -562,10 +575,11 @@ func digitRunCap(pattern string) int {
 // tokenizerConfig is the subset of tokenizer_config.json we read for special
 // tokens (the byte-level families don't hardcode them in tokenizer.json).
 type tokenizerConfig struct {
-	BosToken     string
-	EosToken     string
-	PadToken     string
-	ChatTemplate string
+	BosToken       string
+	EosToken       string
+	PadToken       string
+	ChatTemplate   string
+	TokenizerClass string
 }
 
 func readTokenizerConfig(dir string) tokenizerConfig {
@@ -590,10 +604,11 @@ func readTokenizerConfigJSON(dir string) tokenizerConfig {
 		return cfg
 	}
 	var m struct {
-		BosToken     json.RawMessage `json:"bos_token"`
-		EosToken     json.RawMessage `json:"eos_token"`
-		PadToken     json.RawMessage `json:"pad_token"`
-		ChatTemplate json.RawMessage `json:"chat_template"`
+		BosToken       json.RawMessage `json:"bos_token"`
+		EosToken       json.RawMessage `json:"eos_token"`
+		PadToken       json.RawMessage `json:"pad_token"`
+		ChatTemplate   json.RawMessage `json:"chat_template"`
+		TokenizerClass string          `json:"tokenizer_class"`
 	}
 	if json.Unmarshal(raw, &m) != nil {
 		return cfg
@@ -601,6 +616,7 @@ func readTokenizerConfigJSON(dir string) tokenizerConfig {
 	cfg.BosToken = tokenContent(m.BosToken)
 	cfg.EosToken = tokenContent(m.EosToken)
 	cfg.PadToken = tokenContent(m.PadToken)
+	cfg.TokenizerClass = m.TokenizerClass
 	// chat_template is usually a JSON string; ignore the rarer list form.
 	_ = json.Unmarshal(m.ChatTemplate, &cfg.ChatTemplate)
 	return cfg

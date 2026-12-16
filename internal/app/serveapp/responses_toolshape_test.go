@@ -25,6 +25,12 @@ func TestToolSpec_decodesBothWireShapes(t *testing.T) {
 	if nested.Function.Name != "get_weather" || string(nested.Function.Parameters) != params {
 		t.Fatalf("nested shape changed: %+v", nested)
 	}
+	// Definition is the nested function object as sent (chat.Tool.Definition, which Qwen 4 prints verbatim); the flat shape
+	// has none. Everything else decodes the same.
+	if want := `{"name":"get_weather","description":"Weather.","parameters":` + params + `}`; string(nested.Definition) != want || flat.Definition != nil {
+		t.Errorf("Definition: nested %s (want %s), flat %s (want nil)", nested.Definition, want, flat.Definition)
+	}
+	nested.Definition = nil
 	if !reflect.DeepEqual(nested, flat) {
 		t.Errorf("flat (Responses) shape decodes differently from nested:\n nested %+v\n flat   %+v", nested, flat)
 	}

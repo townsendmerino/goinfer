@@ -25,17 +25,18 @@ type (
 )
 
 var (
-	rawStr                 = wirecore.RawStr
-	functionTools          = wirecore.FunctionTools
-	dropUnrunnableTools    = wirecore.DropUnrunnableTools
-	reuseOf                = wirecore.ReuseOf
-	newUsage               = wirecore.NewUsage
-	validateN              = wirecore.ValidateN
-	grammarFor             = wirecore.GrammarFor
-	messagesToTurns        = wirecore.MessagesToTurns
-	messagesToTurnsCarried = wirecore.MessagesToTurnsCarried
-	rawPrompt              = wirecore.RawPrompt
-	parseLogitBias         = wirecore.ParseLogitBias
+	rawStr              = wirecore.RawStr
+	functionTools       = wirecore.FunctionTools
+	dropUnrunnableTools = wirecore.DropUnrunnableTools
+	reuseOf             = wirecore.ReuseOf
+	newUsage            = wirecore.NewUsage
+	validateN           = wirecore.ValidateN
+	grammarFor          = wirecore.GrammarFor
+	messagesToTurns     = wirecore.MessagesToTurns
+	messagesToTurnsFor  = wirecore.MessagesToTurnsFor
+	carriedTurnsFor     = wirecore.MessagesToTurnsCarriedFor
+	rawPrompt           = wirecore.RawPrompt
+	parseLogitBias      = wirecore.ParseLogitBias
 )
 
 // turnResult reports a finished generation's finish reason, token count, logprobs, stop hit, KV reuse, and cancel reason.

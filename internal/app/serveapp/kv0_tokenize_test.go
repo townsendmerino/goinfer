@@ -125,16 +125,16 @@ func kv0RenderIDs(s *server, lm *loadedModel, route string, body []byte, useIDs 
 			return nil, idsOutcome{}, err
 		}
 		req.Tools, _ = functionTools(req.Tools)
-		ts, err := s.resolveThink(req.Think())
+		ts, err := s.resolveThinkFor(lm, req.Think())
 		if err != nil {
 			return nil, idsOutcome{}, err
 		}
 		tm := lm.templateFor(ts)
-		system, turns := messagesToTurns(req.Messages)
+		system, turns := messagesToTurnsFor(lm.tmpl, req.Messages)
 		if len(req.Tools) > 0 && toolChoiceMode(req.ToolChoice) != "none" {
 			tools := make([]chat.Tool, len(req.Tools))
 			for i, t := range req.Tools {
-				tools[i] = chat.Tool{Name: t.Function.Name, Description: t.Function.Description, Parameters: t.Function.Parameters}
+				tools[i] = t.ChatTool()
 			}
 			if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
 				tm = lm.constrainedTemplate(ts)
@@ -165,12 +165,12 @@ func kv0RenderIDs(s *server, lm *loadedModel, route string, body []byte, useIDs 
 			return nil, idsOutcome{}, err
 		}
 		messages = append(messages, in...)
-		ts, err := s.resolveThink(req.ThinkRequest())
+		ts, err := s.resolveThinkFor(lm, req.ThinkRequest())
 		if err != nil {
 			return nil, idsOutcome{}, err
 		}
 		tm := lm.templateFor(ts)
-		system, turns, carriers := messagesToTurnsCarried(messages)
+		system, turns, carriers := carriedTurnsFor(lm.tmpl, messages)
 		ck := s.idsCheckFor(lm, nil, carriers)
 		if !useIDs {
 			ck = nil
@@ -178,7 +178,7 @@ func kv0RenderIDs(s *server, lm *loadedModel, route string, body []byte, useIDs 
 		if len(req.Tools) > 0 && toolChoiceMode(req.ToolChoice) != "none" {
 			tools := make([]chat.Tool, len(req.Tools))
 			for i, t := range req.Tools {
-				tools[i] = chat.Tool{Name: t.Function.Name, Description: t.Function.Description, Parameters: t.Function.Parameters}
+				tools[i] = t.ChatTool()
 			}
 			if toolsConstrainedFromStart(forcedTool(req.ToolChoice, tools, endsWithToolResult(turns)), toolChoiceMode(req.ToolChoice) == "function", openAIUnionMode(req.ToolChoice), tools) {
 				tm = lm.constrainedTemplate(ts)
@@ -199,7 +199,7 @@ func kv0RenderIDs(s *server, lm *loadedModel, route string, body []byte, useIDs 
 		if !useIDs {
 			ck = nil
 		}
-		ts, err := s.resolveThink(req.ThinkRequest())
+		ts, err := s.resolveThinkFor(lm, req.ThinkRequest())
 		if err != nil {
 			return nil, idsOutcome{}, err
 		}
