@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/townsendmerino/aikit/v2/linalg"
 )
 
 // ggmlType is one GGUF tensor type the suite dequantizes: its id, the elements and bytes of one block, and the byte
@@ -33,6 +35,22 @@ var ggmlTypes = []ggmlType{
 	{"IQ4_XS", 23, 256, 136, []int{0}, -1},
 	{"IQ2_S", 22, 256, 82, []int{0}, -1},
 	{"IQ3_S", 21, 256, 110, []int{0}, -1},
+}
+
+// nativeKinds are the native low-bit GGUF kinds goinfer's expert loader wraps without re-quantizing (wbuild's
+// nativeExperts, through linalg.WrapGGML), with their block layouts; id is unused. NVFP4's ue4m3 sub-block scales decode
+// finite from any byte, so it sets none.
+var nativeKinds = []struct {
+	kind linalg.Kind
+	t    ggmlType
+}{
+	{linalg.KindQ2_0, ggmlType{"Q2_0", 0, 64, 18, []int{0}, -1}},
+	{linalg.KindMXFP4, ggmlType{"MXFP4", 0, 32, 17, nil, 0}},
+	{linalg.KindNVFP4, ggmlType{"NVFP4", 0, 64, 36, nil, -1}},
+	{linalg.KindIQ1S, ggmlType{"IQ1_S", 0, 256, 50, []int{0}, -1}},
+	{linalg.KindIQ2XXS, ggmlType{"IQ2_XXS", 0, 256, 66, []int{0}, -1}},
+	{linalg.KindIQ2XS, ggmlType{"IQ2_XS", 0, 256, 74, []int{0}, -1}},
+	{linalg.KindIQ2S, ggmlType{"IQ2_S", 0, 256, 82, []int{0}, -1}},
 }
 
 // blocks returns nBlocks random blocks of t with their scales set to binary16 values in [2^-10, 2^-3).
