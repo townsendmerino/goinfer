@@ -23,6 +23,10 @@ const (
 	// shapeCl100k is the GPT-2/cl100k/Llama-3/Qwen alternation splitGPT2 implements: contractions
 	// stand alone, letters group without case transitions, digits run up to the cap.
 	shapeCl100k
+	// shapeCl100kMarks is the cl100k alternation with Unicode combining marks (\p{M}) included in
+	// word runs ([\p{L}\p{M}]+) and excluded from punctuation ([^\s\p{L}\p{M}\p{N}]+), as Qwen 4
+	// declares.
+	shapeCl100kMarks
 	// shapeO200k is the gpt-4o / o200k family: contractions ATTACH to the preceding word, case
 	// transitions split, combining marks are word content, and the punctuation run swallows `/`.
 	shapeO200k
@@ -43,6 +47,8 @@ func (s splitShape) String() string {
 	switch s {
 	case shapeCl100k:
 		return "cl100k"
+	case shapeCl100kMarks:
+		return "cl100k-marks"
 	case shapeO200k:
 		return "o200k"
 	case shapeGPT2Original:
@@ -71,6 +77,8 @@ var (
 	// The cl100k contraction clause stands alone at the head of the alternation, wrapped
 	// case-INSENSITIVE.
 	cl100kLeadContraction = regexp.MustCompile(`^\(\?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d\)\|`)
+	// cl100kMarks distinguishes the [\p{L}\p{M}]+ variant (Qwen 4) from plain \p{L}+ cl100k.
+	cl100kMarks = regexp.MustCompile(`\[\\p\{L\}\\p\{M\}\]\+`)
 	// GPT-2's own: a ` ?\p{L}+` letters clause.
 	gpt2Letters = regexp.MustCompile(` \?\\p\{L\}\+`)
 	// GPT-2's own contraction clause stands alone at the head too, but UNWRAPPED and case-SENSITIVE: no
@@ -102,6 +110,9 @@ func classifySplit(re string) splitShape {
 	case o200kCaseSplit.MatchString(c) && !o200kAttached.MatchString(c) && tekkenDigitTail.MatchString(c):
 		return shapeTekken
 	case cl100kLeadContraction.MatchString(c):
+		if cl100kMarks.MatchString(c) {
+			return shapeCl100kMarks
+		}
 		return shapeCl100k
 	case gpt2Letters.MatchString(c) && gpt2LeadContraction.MatchString(c):
 		return shapeGPT2Original
@@ -115,5 +126,5 @@ func classifySplit(re string) splitShape {
 // PreTokenizerDecline, because a wrong split that SAYS SO is better than one that does not, and
 // refusing to load a model that works today would be the worse trade.
 func walkerImplements(s splitShape) bool {
-	return s == shapeCl100k || s == shapeO200k || s == shapeGPT2Original || s == shapeTekken || s == shapeFlint
+	return s == shapeCl100k || s == shapeCl100kMarks || s == shapeO200k || s == shapeGPT2Original || s == shapeTekken || s == shapeFlint
 }
