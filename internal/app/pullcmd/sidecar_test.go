@@ -60,18 +60,20 @@ func TestRun_notesTheSidecarBeforeFetching(t *testing.T) {
 func TestSidecarFitNote(t *testing.T) {
 	const gb = int64(1e9)
 	for _, tc := range []struct {
-		name               string
-		projected, after   int64
-		exact, known, warn bool
+		name             string
+		projected, after int64
+		estimate         string
+		known, warn      bool
 	}{
-		{"fits", 14 * gb, 20 * gb, true, true, false},
-		{"exactly fits", 14 * gb, 14 * gb, true, true, false},
-		{"short after the download", 14 * gb, 2 * gb, true, true, true},
-		{"free space unknown", 14 * gb, 0, true, false, false},
-		{"estimated and short", 14 * gb, 2 * gb, false, true, true},
+		{"fits", 14 * gb, 20 * gb, "", true, false},
+		{"exactly fits", 14 * gb, 14 * gb, "", true, false},
+		{"short after the download", 14 * gb, 2 * gb, "", true, true},
+		{"free space unknown", 14 * gb, 0, "", false, false},
+		{"estimated and short", 14 * gb, 2 * gb, estimateNoHeader, true, true},
+		{"split set", 14 * gb, 20 * gb, estimateSplit, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := sidecarFitNote(tc.projected, tc.exact, "int4", tc.after, tc.known)
+			got := sidecarFitNote(tc.projected, tc.estimate, "int4", tc.after, tc.known)
 			if !strings.Contains(got, "writes a sidecar .giw of ~") {
 				t.Errorf("no projection in %q", got)
 			}
@@ -81,9 +83,24 @@ func TestSidecarFitNote(t *testing.T) {
 			if tc.warn && !strings.Contains(got, "-direct-load") {
 				t.Errorf("warning names no way out:\n%s", got)
 			}
-			if estimated := strings.Contains(got, "estimated"); estimated == tc.exact {
-				t.Errorf("estimated=%v with exact=%v:\n%s", estimated, tc.exact, got)
+			if estimated := strings.Contains(got, "(estimated: "+tc.estimate+")"); estimated != (tc.estimate != "") {
+				t.Errorf("estimated=%v with estimate %q:\n%s", estimated, tc.estimate, got)
+			}
+			if !strings.Contains(got, "one sidecar per backend") || !strings.Contains(got, "cache prune-sidecars") {
+				t.Errorf("the note does not say sidecars are per backend, or how to reclaim them:\n%s", got)
 			}
 		})
+	}
+}
+
+// A split set is estimated without a header read (a shard's header lists only its own tensors), and says so.
+func TestSidecarProjection_splitSetSaysSo(t *testing.T) {
+	set := []pull.File{{Path: "m-00001-of-00002.gguf", Size: 5}, {Path: "m-00002-of-00002.gguf", Size: 7}}
+	b, estimate := sidecarProjection(t.Context(), "o/r", set, "int4")
+	if b != 12 || estimate != estimateSplit {
+		t.Errorf("sidecarProjection = %d, %q; want 12, %q", b, estimate, estimateSplit)
+	}
+	if got := sidecarFitNote(b, estimate, "int4", 0, false); !strings.Contains(got, "(estimated: split set)") || strings.Contains(got, "header could not be read") {
+		t.Errorf("split-set note: %q", got)
 	}
 }

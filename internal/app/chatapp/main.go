@@ -745,6 +745,7 @@ func (s *session) generate() string {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
+	start := time.Now()
 	var stream <-chan int
 	var gen *decoder.Generation
 	if s.img != nil {
@@ -761,8 +762,8 @@ func (s *session) generate() string {
 	// follows in cyan; the two never mix, and only the answer goes into the conversation history.
 	rs := codec.NewReplySplitter(tm, turns) // nil for a model with no recognised thinking control: everything is the answer
 	rp := &replyPrinter{s: s}
-	start := time.Now()
-	text, _, nTok, truncated := s.streamReply(stream, rs, rp.reasoning, rp.chunk)
+	var first time.Time
+	text, _, nTok, truncated := s.streamReply(stampFirst(stream, &first), rs, rp.reasoning, rp.chunk)
 	rp.end()
 	if truncated {
 		fmt.Fprintln(os.Stderr, s.sgr("\033[2m")+"(no answer: the reply ended while the model was still thinking — raise /max)"+s.sgr("\033[0m"))
@@ -771,18 +772,40 @@ func (s *session) generate() string {
 	if err := gen.Err(); err != nil && ctx.Err() == nil {
 		fmt.Fprintf(os.Stderr, "(generation error: %v)\n", err)
 	}
-	elapsed := time.Since(start)
-	if s.img != nil {
-		elapsed -= s.img.towerTime // the tower runs inside the generation call; tok/s is the model's, not the tower's
-	}
-	if elapsed > 0 && nTok > 0 {
-		fmt.Fprintf(os.Stderr, "%s[%d tok, %.1f tok/s]%s", s.sgr("\033[2m"), nTok, float64(nTok)/elapsed.Seconds(), s.sgr("\033[0m"))
+	if nTok > 0 {
+		fmt.Fprintf(os.Stderr, "%s%s%s", s.sgr("\033[2m"), turnStats(nTok, first.Sub(start), time.Since(first)), s.sgr("\033[0m"))
 		if gen.Spec != nil {
 			fmt.Fprintf(os.Stderr, "%s [spec: %.0f%% accepted, %.1f tok/pass]%s", s.sgr("\033[2m"), gen.Spec.AcceptanceRate()*100, gen.Spec.TokensPerRound(), s.sgr("\033[0m"))
 		}
 		fmt.Fprintln(os.Stderr)
 	}
 	return strings.TrimSpace(text)
+}
+
+// turnStats is a reply's timing line: the token count, the time to the first token (prefill, and an image's tower, included),
+// and the rate over the tokens after the first, which is the decode rate alone. With one token, or none timed after it, there
+// is no rate.
+func turnStats(nTok int, ttft, after time.Duration) string {
+	if nTok < 2 || after <= 0 {
+		return fmt.Sprintf("[%d tok, first token %.2fs]", nTok, ttft.Seconds())
+	}
+	return fmt.Sprintf("[%d tok, first token %.2fs, %.1f tok/s decode]", nTok, ttft.Seconds(), float64(nTok-1)/after.Seconds())
+}
+
+// stampFirst forwards tokens unchanged and sets *first when the first one arrives. *first may be read once the returned
+// channel is drained: the write happens before the channel closes.
+func stampFirst(in <-chan int, first *time.Time) <-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for id := range in {
+			if first.IsZero() {
+				*first = time.Now()
+			}
+			out <- id
+		}
+	}()
+	return out
 }
 
 // startGen starts one generation: speculative when a draft model is loaded and the turn is greedy with no masking (output is

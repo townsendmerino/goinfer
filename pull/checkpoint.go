@@ -165,7 +165,7 @@ func fetchSmall(ctx context.Context, repo, p string, max int64) ([]byte, error) 
 	return b, nil
 }
 
-// matrixFamily is the subset of a capability-matrix row FamilyForModelType reads.
+// matrixFamily is the subset of a capability-matrix row FamilyForModelType and FamilyReadsImages read.
 type matrixFamily struct {
 	Name       string   `json:"name"`
 	ModelTypes []string `json:"model_types"`
@@ -188,6 +188,20 @@ func FamilyForModelType(mt string) (family string, ok bool) {
 		}
 	}
 	return "", false
+}
+
+// FamilyReadsImages reports whether the capability-matrix family takes images: its modality names a vision tower.
+func FamilyReadsImages(family string) bool {
+	var rows []matrixFamily
+	if json.Unmarshal(capabilityMatrixJSON, &rows) != nil {
+		return false
+	}
+	for _, r := range rows {
+		if r.Name == family {
+			return strings.Contains(r.Modality, "vision")
+		}
+	}
+	return false
 }
 
 // PlanCheckpoint decides what a safetensors checkpoint pull of repo would fetch, before any weight moves. It reads the
