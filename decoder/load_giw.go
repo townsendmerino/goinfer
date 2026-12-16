@@ -9,6 +9,7 @@ import (
 	darch "github.com/townsendmerino/goinfer/decoder/arch"
 	"github.com/townsendmerino/goinfer/internal/runtime/giw"
 	"github.com/townsendmerino/goinfer/internal/runtime/logs"
+	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
 
 // loadGIW is Load for a prequant bundle (.giw): the weights are already quantized and serialized, so
@@ -115,7 +116,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 				// Predict the working-set rate and require an explicit acknowledgement below the registered floor, rather than let a long
 				// run discover it.
 				if predicted, ok := moeWorkingSetPrediction(m); ok {
-					logs.Infof("%s", moeCeilingLine("paged", predicted))
+					logs.Infof("%s", mem.MoECeilingLine("paged", predicted))
 					if rerr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); rerr != nil {
 						m.Close()
 						return nil, rerr
@@ -139,7 +140,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 	// budget a pager would take here.
 	if !opts.StreamWeights && !opts.selfCheck && w.Arch.MoE != nil && !m.ResidentActive() {
 		if predicted, ok := mappedMoEWorkingSetPrediction(m, resolveWeightCacheBudget(opts.WeightCacheBytes)); ok {
-			logs.Infof("%s", moeCeilingLine("mapped", predicted))
+			logs.Infof("%s", mem.MoECeilingLine("mapped", predicted))
 			if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); serr != nil {
 				m.Close()
 				return nil, serr
@@ -147,11 +148,4 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 		}
 	}
 	return m, nil
-}
-
-// moeCeilingLine words a MoE working-set prediction (mem.PredictedMoETokPerSec) as what it is: the rate the expert reads
-// alone would allow, compute not counted, so decode runs below it.
-func moeCeilingLine(kind string, tokPerSec float64) string {
-	return fmt.Sprintf("decoder: %s-MoE I/O ceiling ~%.2f tok/s: expert reads alone, compute not counted, so decode runs slower "+
-		"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", kind, tokPerSec)
 }

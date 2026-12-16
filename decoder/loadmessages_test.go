@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
 // captureLogs sends what the package writes to a records handler for the rest of the test.
@@ -72,13 +74,10 @@ func TestEnsureCached_transcodeLineHasNoFixedDuration(t *testing.T) {
 func TestPlanResidentLoad_printsNoHostFitLine(t *testing.T) {
 	dir := filepath.Join("..", "testdata", "llama-tiny")
 	h := captureLogs(t)
-	prev := hostRAMAvailable
-	t.Cleanup(func() {
-		hostRAMAvailable = prev
-		resetAvailProbeCache()
-	})
-	for avail := int64(64 << 30); avail > 1<<20; avail = avail * 19 / 20 {
-		hostRAMAvailable = func() int64 { return avail }
+	var avail int64
+	t.Cleanup(resetAvailProbeCache) // runs after SetForTest restores the probe
+	testgate.SetForTest(t, &hostRAMAvailable, func() int64 { return avail })
+	for avail = 64 << 30; avail > 1<<20; avail = avail * 19 / 20 {
 		resetAvailProbeCache()
 		h.records = nil
 		m, err := Load(dir, Options{Backend: "cpu", DirectLoad: true})

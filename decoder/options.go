@@ -257,8 +257,7 @@ type Options struct {
 	// planResidency is set only by FitQuery's open of a .giw and by PlanResidentLoad: withResidency builds nothing, so the caller
 	// can ask the backend what its build would decide (ResidencyPricer).
 	planResidency bool
-	// selfCheck is set only by the sidecar's self-check load (selfCheck), which serves no request: it predicts no decode rate.
-	selfCheck bool
+	selfCheck     bool // set only by the sidecar's self-check load (selfCheck), which serves no request: it predicts no decode rate
 
 	// seams are the weight build's test seams (loadSeams), nil in every production load.
 	seams *loadSeams
