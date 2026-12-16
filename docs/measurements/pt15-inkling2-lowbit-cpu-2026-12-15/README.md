@@ -158,3 +158,15 @@ Interleaved `A B B A`, 10 pairs, `Inkling-2-Mini-UD-Q2_K_XL.gguf`, `Options{Quan
 | **Median** | | | **1632.24 ms (0.613 tok/s)** | | | **516.16 ms (1.937 tok/s)** | **3.174× (10/10)** |
 
 Peak resident memory (`VmHWM` median across 20 runs per arm): scalar `4,289.6 MiB` vs AVX2 `4,288.3 MiB`.
+
+## Note added 2026-12-16: the whole-token figure ran under the test binary's memory cap
+
+The whole-token A B B A above (1,632.24 → 516.16 ms/tok, 3.174×) ran inside the `decoder` test binary, whose `TestMain`
+sets a soft 8 GiB `GOMEMLIMIT` and forces `debug.FreeOSMemory()` every 3 s (`boundSuiteMemory` and `startMemReclaimer` in
+the decoder package's suite main). No CLI runs with those settings, and they distort the timing, so do not quote 3.174× as
+a whole-token speedup. The kernel-only figures, the bit-identity checks and the memory reading are not affected.
+
+PT8's re-measure (`docs/measurements/pt8-inkling2-native-experts-cpu-2026-12-16`, results at commit `f70c19dbb`) ran with
+the cap off and one model per process, on the same Ryzen 9 5900XT: native-expert CPU decode reads 1,634.4 ms/token at
+v0.27.0 and 220.2 ms/token on `main` at `cdba13507` (aikit v2.2.4), about 7.4× between the two code points (timed in turn,
+not interleaved), and 1.051× the re-packed load's 209.6 ms/token.
