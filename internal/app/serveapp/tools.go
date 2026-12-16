@@ -44,10 +44,10 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	}
 	tools := make([]chat.Tool, len(req.Tools))
 	for i, t := range req.Tools {
-		tools[i] = chat.Tool{Name: t.Function.Name, Description: t.Function.Description, Parameters: t.Function.Parameters}
+		tools[i] = t.ChatTool()
 	}
-	system, turns := messagesToTurns(req.Messages)
-	ts, terr := s.resolveThink(req.Think())
+	system, turns := messagesToTurnsFor(lm.tmpl, req.Messages)
+	ts, terr := s.resolveThinkFor(lm, req.Think())
 	if terr != nil {
 		writeErr(w, http.StatusBadRequest, terr.Error())
 		return
@@ -59,7 +59,7 @@ func (s *server) serveChatToolsWith(w http.ResponseWriter, r *http.Request, req 
 	ns := requestNamespace(r)
 	enc, err := lm.encodePromptIn(tm, system, turns, tools, nil, ns)
 	if err != nil {
-		writeServerErr(w, "encode: "+err.Error())
+		writeEncodeErr(w, err)
 		return
 	}
 	gr, err := lm.prepareTurn(req.Sampling, tm, system, turns, tools, enc, nil, ns)

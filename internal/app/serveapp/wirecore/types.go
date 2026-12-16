@@ -197,6 +197,13 @@ type ToolSpec struct {
 		Description string          `json:"description"`
 		Parameters  json.RawMessage `json:"parameters"`
 	} `json:"function"`
+	// Definition is the nested shape's function object exactly as sent (nil for the flat shape): chat.Tool.Definition.
+	Definition json.RawMessage `json:"-"`
+}
+
+// ChatTool is t as the chat package's tool declaration.
+func (t ToolSpec) ChatTool() chat.Tool {
+	return chat.Tool{Name: t.Function.Name, Description: t.Function.Description, Parameters: t.Function.Parameters, Definition: t.Definition}
 }
 
 // UnmarshalJSON accepts both nested {"type":"function","function":{...}} and flat {"type":"function","name":...} tool shapes.
@@ -212,6 +219,12 @@ func (t *ToolSpec) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*t = ToolSpec(w.nested)
+	var raw struct {
+		Function json.RawMessage `json:"function"`
+	}
+	if err := json.Unmarshal(b, &raw); err == nil && len(raw.Function) > 0 && raw.Function[0] == '{' {
+		t.Definition = raw.Function
+	}
 	if t.Function.Name == "" && w.Name != "" {
 		t.Function.Name, t.Function.Description, t.Function.Parameters = w.Name, w.Description, w.Parameters
 	}
@@ -349,8 +362,25 @@ func MessagesToTurns(msgs []ChatMessage) (string, []chat.Turn) {
 	return system, turns
 }
 
+// MessagesToTurnsFor is MessagesToTurns for a model rendered with tm: when tm.SystemTurnsInPlace,
+// every system or developer message is a Role "system" turn where it stands (system prompt "").
+func MessagesToTurnsFor(tm *chat.Template, msgs []ChatMessage) (string, []chat.Turn) {
+	system, turns, _ := MessagesToTurnsCarriedFor(tm, msgs)
+	return system, turns
+}
+
 // MessagesToTurnsCarried converts OpenAI wire messages into a system prompt, chat.Turn slice, and per-turn carried-id map.
+// Leading system and developer messages join the system prompt; a later one becomes a user turn.
 func MessagesToTurnsCarried(msgs []ChatMessage) (string, []chat.Turn, map[int]*carriedids.Carrier) {
+	return messagesToTurns(msgs, false)
+}
+
+// MessagesToTurnsCarriedFor is MessagesToTurnsCarried for a model rendered with tm (see MessagesToTurnsFor).
+func MessagesToTurnsCarriedFor(tm *chat.Template, msgs []ChatMessage) (string, []chat.Turn, map[int]*carriedids.Carrier) {
+	return messagesToTurns(msgs, tm.SystemTurnsInPlace())
+}
+
+func messagesToTurns(msgs []ChatMessage, systemInPlace bool) (string, []chat.Turn, map[int]*carriedids.Carrier) {
 	var system string
 	var carriers map[int]*carriedids.Carrier
 	var turns []chat.Turn
@@ -359,6 +389,8 @@ func MessagesToTurnsCarried(msgs []ChatMessage) (string, []chat.Turn, map[int]*c
 		case "system", "developer":
 			text := m.Text()
 			switch {
+			case systemInPlace:
+				turns = append(turns, chat.Turn{Role: "system", Content: text})
 			case text == "":
 			case len(turns) > 0:
 				turns = append(turns, chat.Turn{Role: "user", Content: text, ToolLoop: true})

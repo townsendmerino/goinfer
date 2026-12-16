@@ -66,6 +66,7 @@ func (t *Tokenizer) initByteLevel(tj *tokenizerJSON, dir string) error {
 	t.special.StartOfTurn = lookup("<|im_start|>")
 	t.special.EndOfTurn = lookup("<|im_end|>")
 	t.chatTemplate = cfg.ChatTemplate // for chat.Detect; "" if absent
+	t.tokenizerClass = cfg.TokenizerClass
 	return nil
 }
 
@@ -574,10 +575,11 @@ func digitRunCap(pattern string) int {
 // tokenizerConfig is the subset of tokenizer_config.json we read for special
 // tokens (the byte-level families don't hardcode them in tokenizer.json).
 type tokenizerConfig struct {
-	BosToken     string
-	EosToken     string
-	PadToken     string
-	ChatTemplate string
+	BosToken       string
+	EosToken       string
+	PadToken       string
+	ChatTemplate   string
+	TokenizerClass string
 }
 
 func readTokenizerConfig(dir string) tokenizerConfig {
@@ -602,10 +604,11 @@ func readTokenizerConfigJSON(dir string) tokenizerConfig {
 		return cfg
 	}
 	var m struct {
-		BosToken     json.RawMessage `json:"bos_token"`
-		EosToken     json.RawMessage `json:"eos_token"`
-		PadToken     json.RawMessage `json:"pad_token"`
-		ChatTemplate json.RawMessage `json:"chat_template"`
+		BosToken       json.RawMessage `json:"bos_token"`
+		EosToken       json.RawMessage `json:"eos_token"`
+		PadToken       json.RawMessage `json:"pad_token"`
+		ChatTemplate   json.RawMessage `json:"chat_template"`
+		TokenizerClass string          `json:"tokenizer_class"`
 	}
 	if json.Unmarshal(raw, &m) != nil {
 		return cfg
@@ -613,6 +616,7 @@ func readTokenizerConfigJSON(dir string) tokenizerConfig {
 	cfg.BosToken = tokenContent(m.BosToken)
 	cfg.EosToken = tokenContent(m.EosToken)
 	cfg.PadToken = tokenContent(m.PadToken)
+	cfg.TokenizerClass = m.TokenizerClass
 	// chat_template is usually a JSON string; ignore the rarer list form.
 	_ = json.Unmarshal(m.ChatTemplate, &cfg.ChatTemplate)
 	return cfg

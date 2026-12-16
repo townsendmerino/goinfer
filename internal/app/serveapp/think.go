@@ -52,6 +52,19 @@ func (s *server) resolveThink(tr thinkRequest) (thinkSettings, error) {
 	return streamframe.ResolveThink(s.cfg.thinkDefault(), s.cfg.reasoningFormat(), tr)
 }
 
+// resolveThinkFor is resolveThink, then a refusal of a reasoning effort lm's template declares it
+// does not take (chat.Template.CheckReasoningEffort).
+func (s *server) resolveThinkFor(lm *loadedModel, tr thinkRequest) (thinkSettings, error) {
+	ts, err := s.resolveThink(tr)
+	if err != nil {
+		return ts, err
+	}
+	if lm != nil {
+		err = lm.tmpl.CheckReasoningEffort(ts.Effort)
+	}
+	return ts, err
+}
+
 func (lm *loadedModel) templateFor(ts thinkSettings) *chat.Template {
 	t := lm.tmpl.WithReasoningEffort(ts.Effort)
 	if t == nil || !ts.Explicit {

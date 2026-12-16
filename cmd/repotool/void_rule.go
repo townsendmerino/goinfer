@@ -80,6 +80,9 @@ func vrSnapshot() map[string]any {
 			snap["psi_some_total_us"] = float64(p.PSISomeTotalUS)
 			snap["psi_full_total_us"] = float64(p.PSIFullTotalUS)
 		}
+		if p.CgroupPSIKnown {
+			snap["cgroup_psi_full_total_us"] = float64(p.CgroupPSIFullTotalUS)
+		}
 	}
 	return snap
 }
@@ -275,9 +278,10 @@ func vrEndVoid(start, end map[string]any, peakVal any, peakRequired bool, env ma
 	if lvl, _ := end["pressure_level"].(string); lvl == "critical" {
 		return "kernel memory pressure reached critical during the cell: void"
 	}
-	if sFull, sOK := vrNum(start["psi_full_total_us"]); sOK {
-		if eFull, eOK := vrNum(end["psi_full_total_us"]); eOK && eFull-sFull > 10_000 {
-			return fmt.Sprintf("Linux memory PSI full stall grew +%.1f ms during the cell (> 10 ms): void", (eFull-sFull)/1000)
+	for _, c := range []struct{ key, what string }{{"psi_full_total_us", "memory"}, {"cgroup_psi_full_total_us", "cgroup memory"}} {
+		sFull, sOK := vrNum(start[c.key])
+		if eFull, eOK := vrNum(end[c.key]); sOK && eOK && eFull-sFull > 10_000 {
+			return fmt.Sprintf("Linux %s PSI full stall grew +%.1f ms during the cell (> 10 ms): void", c.what, (eFull-sFull)/1000)
 		}
 	}
 	if nc, ok := vrNum(start["ncores"]); ok && nc > 0 {

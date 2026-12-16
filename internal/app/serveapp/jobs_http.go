@@ -54,7 +54,7 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ts, terr := s.resolveThink(req.Think())
+	ts, terr := s.resolveThinkFor(lm, req.Think())
 	if terr != nil {
 		release()
 		writeErr(w, http.StatusBadRequest, terr.Error())
@@ -64,11 +64,11 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	if req.Sampling.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	jsys, jturns := messagesToTurns(req.Messages)
+	jsys, jturns := messagesToTurnsFor(lm.tmpl, req.Messages)
 	ids, err := lm.promptForT(tm, jsys, jturns)
 	if err != nil {
 		release()
-		writeServerErr(w, "encode: "+err.Error())
+		writeEncodeErr(w, err)
 		return
 	}
 	gr, err := lm.prepare(req.Sampling, ids, lm.residentPath())

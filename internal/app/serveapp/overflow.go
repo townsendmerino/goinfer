@@ -42,6 +42,24 @@ func (lm *loadedModel) fixedPromptTokens(tm *chat.Template, system string, tools
 	return wirecore.FixedPromptTokens(lm.tk, tm, system, tools, lm.encode)
 }
 
+// encodeErrStatus is 400 for a conversation the template refuses (chat.ErrRefused) and 500 for any
+// other failure to render or tokenize a prompt.
+func encodeErrStatus(err error) int {
+	if errors.Is(err, chat.ErrRefused) {
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
+}
+
+// writeEncodeErr writes a prompt-encoding failure with encodeErrStatus.
+func writeEncodeErr(w http.ResponseWriter, err error) {
+	if encodeErrStatus(err) == http.StatusBadRequest {
+		writeErr(w, http.StatusBadRequest, "encode: "+err.Error())
+		return
+	}
+	writeServerErr(w, "encode: "+err.Error())
+}
+
 func writePrepareErr(w http.ResponseWriter, err error) {
 	if e, ok := errors.AsType[*contextOverflowError](err); ok {
 		body := map[string]any{"message": e.message("openai"), "type": "invalid_request_error", "param": nil, "code": nil}
@@ -52,6 +70,15 @@ func writePrepareErr(w http.ResponseWriter, err error) {
 		return
 	}
 	writeErr(w, prepareErrStatus(err), err.Error())
+}
+
+// writeAnthropicEncodeErr is writeEncodeErr in the Anthropic error shape.
+func writeAnthropicEncodeErr(w http.ResponseWriter, err error) {
+	if encodeErrStatus(err) == http.StatusBadRequest {
+		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", "encode: "+err.Error())
+		return
+	}
+	writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "encode: "+err.Error())
 }
 
 func writeAnthropicPrepareErr(w http.ResponseWriter, err error) {

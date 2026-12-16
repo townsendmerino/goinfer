@@ -1,0 +1,69 @@
+# The memory guards: what they read, and how to change one
+
+Read this before changing the fit guard's available-memory reading, the swap guard, or the void rule's memory terms. A
+threshold change also needs the maintainer's word (`CLAUDE.md`, "A change to any guard threshold").
+
+## Four rules
+
+The swap guard was redesigned several times between September and December 2026, and most redesigns fixed one direction
+by breaking the other. These are what those rounds had in common.
+
+1. **Trip on harm happening now, not on how much has built up.** Compressed bytes and swap-used stay high for hours after
+   the cause is gone. A figure like that may trip on its *growth*; it may not trip on its level.
+2. **Anything that can trip must be able to clear while the server is idle.** A serving guard refuses requests while
+   tripped, so nothing touches the pages that tripped it. If clearing needs those pages to move, the 503 is permanent.
+   The same rule from the other side: a state that does not trip by itself (macOS WARN) must not hold a trip.
+3. **Unknown is not healthy.** A failed probe, a signal that answered before and does not now, and the time between two
+   polls that were far apart are none of them calm.
+4. **Every guard change needs a case where it must not trip and a case where it must.** A new serving incident is closed
+   by adding its row to `internal/guard/swapguard/incidents_test.go:TestServingGuardIncidents`; a load-time one, to
+   `internal/guard/swapguard/pressure_test.go:TestLoadPressure_perOS`.
+
+## What each signal measures
+
+| signal | what it is | the trap |
+|---|---|---|
+| macOS `kern.memorystatus_level` | free percentage, counting **active** app memory as available | read 13 GiB available on a 16 GiB Mac with 4 GiB reclaimable. Context only, never a budget |
+| macOS `task_vm_info.compressed` | a process's pages in the compressor, at their **uncompressed** size, in RAM or on disk | reached 4.3 GiB with zero disk swap and normal pressure. Never a tripwire |
+| macOS `kern.memorystatus_vm_pressure_level` | 1 normal, 2 warn, 4 critical | WARN can last for hours because of other apps |
+| macOS `vm.compressor.swapper.swap{in,out}s_pressure` | disk swap I/O attributed to memory pressure, system-wide | narrower than all swap I/O: fine for the guard, wrong for voiding a benchmark |
+| macOS `vm_statistics64` swapins/swapouts | all disk swap I/O, system-wide | what the void rule reads |
+| Linux `VmSwap` | a process's swapped pages | includes zram at **uncompressed** size, so on a zram-only box it is compressed RAM, not disk |
+| Linux `SwapTotal - SwapFree` | swap in use, system-wide | a level, and other processes move it. systemd-oomd kills at 90%, so a nearly full device that is still filling matters; a nearly full idle one does not |
+| Linux PSI `memory.pressure` | share of time tasks stalled on memory | a stall confined to one cgroup need not show in `/proc/pressure/memory`; read the cgroup and its ancestors too |
+
+## What trips
+
+Serving, both systems: critical pressure (on Linux, PSI some >= 25% or full >= 10%); disk swap-in over 32 MiB or swap-out
+over 128 MiB in 10 s; WARN with over 64 MiB of swap I/O; a swap device at least 85% full that has grown by more than
+64 MiB; system disk swap up 4,096 MB over its baseline, or `GOINFER_SWAP_GUARD` MB when that is set. It clears after 30 s
+with none of it happening, and the swap then in use becomes the new baseline.
+
+Loading (the load itself and the sidecar build before it), polled every 500 ms, no recovery:
+
+- **macOS:** the same pressure and I/O-rate trips, and the same system disk swap limit. There is no per-process disk-swap
+  figure on macOS, and `task_vm_info.compressed` is not a substitute.
+- **Linux with disk swap:** the process's own `VmSwap` (with descendants) up 512 MB, or `GOINFER_SWAP_GUARD` MB; critical
+  PSI; system swap up 4,096 MB as a backstop. No system-wide I/O-rate trip: other processes drive those counters. Where
+  `VmSwap` cannot be read, system swap at the 512 MB threshold.
+- **Linux with zram only:** critical PSI, and the full-and-filling trip.
+
+## What has not been shown
+
+As of 2026-12-15:
+
+- No real disk thrash has been run against the pressure guard on macOS. The records show it does not false-trip; that it
+  trips, and that the `_pressure` counters move when it should, rests on constructed and reconstructed readings.
+- None of the Linux readers has been exercised under load on Linux hardware.
+- The Metal working-set reserve proposed in the redesign record is not implemented.
+
+## History
+
+| date | change | record |
+|---|---|---|
+| 2026-09-22 | tripwire on system swap-used | `docs/measurements/swap-tripwire-2026-09-22.md` |
+| 2026-10-17 | Linux: the server's own `VmSwap`, system swap as a 4,096 MB backstop, because other processes' swap tripped it | `docs/env-vars.md` |
+| 2026-10-18 | re-baseline after a runtime load, because the load's swap held the gate shut | `docs/measurements/c3-logs-reading-2026-10-18.md` |
+| 2026-11-18 | macOS: the server's compressed pages, because other apps' swap tripped it | `docs/measurements/hostmem-available-2026-10/README.md` |
+| 2026-12-15 | pressure and I/O rates, because compressed pages and zram `VmSwap` tripped with no disk swap and never cleared | `docs/measurements/memory-guard-redesign-2026-12/README.md` |
+| 2026-12-15 | Linux loads back on per-process `VmSwap`; level-based trips made growth-based; unknown readings stop clearing a trip | this page |

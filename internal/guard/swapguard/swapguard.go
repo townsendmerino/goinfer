@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"sync"
 	"testing"
@@ -47,6 +48,30 @@ func ThresholdBytes() (thresholdBytes, thresholdMB int64, ok bool) {
 	return mb * 1024 * 1024, mb, true
 }
 
+// explicitThresholdMB is GOINFER_SWAP_GUARD when it is set to a valid positive number of MB.
+func explicitThresholdMB() (mb int64, set bool) {
+	v, err := strconv.ParseInt(os.Getenv("GOINFER_SWAP_GUARD"), 10, 64)
+	return v, err == nil && v > 0
+}
+
+// loadPressure is the load-time guard's reader and configuration on goos, over pressure and self (the per-process swap
+// reader, nil where there is none), with the reader's first sample.
+func loadPressure(goos string, pressure func() (probe.PressureSample, bool), self func() (int64, bool)) (read func() (probe.PressureSample, bool), cfg PressureConfig, first probe.PressureSample, ok bool) {
+	read = pressure
+	selfReadable := false
+	if goos == "linux" && self != nil {
+		if _, selfReadable = self(); selfReadable {
+			read = func() (probe.PressureSample, bool) {
+				s, ok := pressure()
+				s.SelfSwapBytes, s.SelfSwapKnown = self()
+				return s, ok
+			}
+		}
+	}
+	first, ok = read()
+	return read, loadPressureConfig(goos, selfReadable), first, ok
+}
+
 // StartLoad is ArmLoad with the same `go test` suppression serveapp's startSwapGuard applies to its
 // serving half: the real background watch is not started under `go test` unless a
 // test explicitly opts in via GOINFER_SWAP_GUARD (model loads are exercised by many tests that
@@ -56,14 +81,13 @@ func StartLoad(loadPath string, opts decoder.Options, advice string) (abort <-ch
 	if testing.Testing() && os.Getenv("GOINFER_SWAP_GUARD") == "" {
 		return nil, func(err error) error { return err }, func() {}
 	}
-	threshold, _, on := ThresholdBytes()
-	if !on {
+	if _, _, on := ThresholdBytes(); !on {
 		return nil, func(err error) error { return err }, func() {}
 	}
-	if first, ok := probe.ReadPressure(); ok {
-		return armPressureLoad(loadPath, opts, advice, probe.ReadPressure, DefaultLoadPressureConfig(threshold), first)
-	}
 	own, why := probe.SelfSwapReader()
+	if read, cfg, first, ok := loadPressure(runtime.GOOS, probe.ReadPressure, own); ok {
+		return armPressureLoad(loadPath, opts, advice, read, cfg, first)
+	}
 	srcs, banner, on := Select(own, why, probe.SwapUsed)
 	if !on {
 		return nil, func(err error) error { return err }, func() {}
@@ -218,14 +242,13 @@ func StartBuild(src string, cancel func()) (wrapErr func(error) error, stop func
 	if testing.Testing() && os.Getenv("GOINFER_SWAP_GUARD") == "" {
 		return func(err error) error { return err }, func() {}
 	}
-	threshold, _, on := ThresholdBytes()
-	if !on {
+	if _, _, on := ThresholdBytes(); !on {
 		return func(err error) error { return err }, func() {}
 	}
-	if first, ok := probe.ReadPressure(); ok {
-		return armPressureBuild(src, cancel, probe.ReadPressure, DefaultLoadPressureConfig(threshold), first)
-	}
 	own, why := probe.SelfSwapReader()
+	if read, cfg, first, ok := loadPressure(runtime.GOOS, probe.ReadPressure, own); ok {
+		return armPressureBuild(src, cancel, read, cfg, first)
+	}
 	srcs, banner, on := Select(own, why, probe.SwapUsed)
 	if !on {
 		return func(err error) error { return err }, func() {}
