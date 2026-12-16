@@ -47,3 +47,48 @@ is re-run in place and listed. The harness waits up to 10 min for the load avera
 | above 1.04 with fewer than 9 of 10 pairs slower | ambiguous: parked, reported |
 
 Right after PT20, in the same lock hold, the PT8 re-measure runs, registered in PT8's record.
+
+---
+
+# Results (run 2026-12-16 07:44–07:57 PST)
+
+Appended after the run. The registration was pushed at 07:44 PST (`925dd3f3c`), before the first cell at 07:44:12,
+although its text says 07:45.
+
+**Reading: no regression. Close the row.** main ÷ v0.27.0, median of 10 pairs **0.998** (main slower in 4 of 10, range
+0.984–1.013), under the registered 1.02. Medians: v0.27.0 **210.6 ms/token** (4.75 tok/s, 10 cells), main **211.3 ms/token**
+(4.73 tok/s, 10 cells). No bisect.
+
+PT8's 6.4% was not a property of the code. It came from the test binary's 8 GiB memory limit, which made the collector run
+continuously over a re-packed model's heap (registration, "Instrument correction"), in two separate processes.
+
+| block | A1 | B1 | B2 | A2 | load1 at cell starts |
+|---:|---:|---:|---:|---:|---|
+| 1 | 217.6 | 214.2 | 216.3 | 214.5 | 6.97 6.46 6.95 6.36 |
+| 2 | 213.4 | 213.1 | 213.3 | 210.5 | 6.46 6.98 6.11 6.51 |
+| 3 | 210.9 | 211.2 | 209.7 | 210.5 | 6.38 6.97 6.93 6.98 |
+| 4 | 209.9 | 211.3 | 209.4 | 210.7 | 6.49 6.30 6.19 6.28 |
+| 5 | 209.8 | 208.6 | 208.9 | 210.0 | 6.46 6.48 6.50 6.49 |
+
+- median ms/token: t0 **210.6** (10 cells), main **211.3** (10 cells)
+- pair ratios main ÷ t0: 0.984 1.008 0.999 1.013 1.001 0.997 1.007 0.994 0.994 0.994
+- **median 0.998**, 4/10 pairs main slower, range 0.984–1.013
+- t0: final-logits hash `e721f4e2bff77708` in every cell
+- main: final-logits hash `159ec09461acd0ca` in every cell
+- void cells: 0
+- load1 at timed-cell starts 6.11–6.98; MemAvailable 43.8–44.3 GiB; process VmSwap max 0 MiB; gate waits max 15 s
+
+- Every process logged `GOGC 100, memory limit 9223372036854775807` after its load (no limit).
+- The logits hashes differ between the two code points (as in PT8's first run), and each is the same in every cell of its
+  code point. So main computes this model slightly differently from v0.27.0, at the same speed. Not investigated here.
+- Immich's server and machine-learning containers were paused from 07:44:12 until `run20.sh` exited at 08:38:43,
+  after the PT8 re-measure; no `immich-go` upload was running. This session runs at nice 10, both arms alike. RAM at
+  2,133 MT/s. Binaries: Go 1.27.5, `GOAMD64=v1`; v0.27.0 links aikit v2.2.1, main aikit v2.2.4.
+
+## Files
+
+- `pt8_bench_test.go.txt` (the harness), `build.sh`, `pairs.sh`, `run20.sh`; `analyze2.py` (prints the section above:
+  `python3 analyze2.py pairs raw/run t0 main`).
+- `raw/run/cell-<block>-<slot>-<label>.jsonl` (one per cell) and `raw/run/cells.log`; `raw/run20.log` (the whole lock hold,
+  PT8's re-measure included); `raw/diag/`: the untimed runs that found the memory limit (`fit-*`, `diag*`: limit on;
+  `fix-*`: limit off, `diag2.log.gz` carries the 15,082-line `gctrace`).
