@@ -264,7 +264,7 @@ type RunLayer struct {
 	// weight stays fused because it is quantized; the split happens on the activation.
 	QGate bool
 
-	// LFM2/LFM3 gated short-convolution mixer. When IsShortConv, this layer's sequence-mixer
+	// Gated short-convolution mixer. When IsShortConv, this layer's sequence-mixer
 	// runs the gated depthwise causal conv step (shortconv.go) instead of attention. ScWin is
 	// the [(ConvK-1)*ConvDim] rolling window (oldest first), updated in place per token and
 	// reset per generation.
@@ -902,7 +902,7 @@ type DnetRunParams struct {
 	BetaScale  float32 // write-gate scale in {1, 2} (2 for Olmo Hybrid's allow_neg_eigval); 0 defaults to 1
 }
 
-// ShortConvRunParams carries the model-level LFM2/LFM3 gated short-convolution geometry
+// ShortConvRunParams carries the model-level gated short-convolution geometry
 // (uniform across every short-conv layer).
 type ShortConvRunParams struct {
 	ConvDim int // channel width (hidden_size)

@@ -580,7 +580,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `
 
-// ShortConvStepShaderWGSL — LFM2/LFM3 gated depthwise causal short convolution (no activation, no bias).
+// ShortConvStepShaderWGSL — gated depthwise causal short convolution (no activation, no bias).
 // proj is [3*convDim] = [B | C | x]; convW is [convDim, convK]; win is [(convK-1)*convDim] (oldest first).
 // One thread per channel owns column c of win exclusively, so the in-place shift is race-free.
 const ShortConvStepShaderWGSL = `

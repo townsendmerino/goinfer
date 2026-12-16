@@ -496,6 +496,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
 			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
 			darch.FeatQKNormPostRoPE, // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
+			darch.FeatShortConv,      // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -533,7 +534,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {

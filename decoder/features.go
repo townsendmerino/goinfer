@@ -311,9 +311,8 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		darch.FeatPairwiseMRoPE:    true,
 		darch.FeatLayerNorm:        true, // LayerNormQuantWGSL / LayerNormBiasQuantWGSL
 		darch.FeatParallelBlock:    true,
-		darch.FeatNonGatedGELUTanh: true, // GeluTanhQuantWGSL + optional UpBias/DownBias
-		darch.FeatLearnedPos:       true, // host-side PosEmbed[pos] add
-		darch.FeatQKNormPostRoPE:   true, // per-head QK-norm after RoPE (TestHunyuanResidentParityWebGPU)
-		darch.FeatShortConv:        true, // LFM2/LFM3 gated depthwise causal short-conv mixer (TestLFM2ResidentParityWebGPU)
+		darch.FeatNonGatedGELUTanh: true,                            // GeluTanhQuantWGSL + optional UpBias/DownBias
+		darch.FeatLearnedPos:       true,                            // host-side PosEmbed[pos] add
+		darch.FeatQKNormPostRoPE:   true, darch.FeatShortConv: true, // post-RoPE QK-norm; gated short-conv mixer
 	},
 }
