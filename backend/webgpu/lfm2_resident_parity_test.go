@@ -109,8 +109,8 @@ func TestLFM2ResidentParityWebGPU(t *testing.T) {
 			if firstCos-worst.cos > 0.02 {
 				t.Errorf("cosine drifts over the run: pos0 %.6f -> worst %.6f (delta %.4f)", firstCos, worst.cos, firstCos-worst.cos)
 			}
-			if !(worst.cos >= 0.995 && worst.rel <= 0.15) {
-				t.Errorf("LFM2 (%s) diverges from CPU: worst cos=%.6f (want >= 0.995), worst relL2=%.4f (want <= 0.15)",
+			if !(worst.cos >= 0.9999 && worst.rel <= 0.015) {
+				t.Errorf("LFM2 (%s) diverges from CPU: worst cos=%.6f (want >= 0.9999), worst relL2=%.4f (want <= 0.015)",
 					quant, worst.cos, worst.rel)
 			}
 			if worstReplay < 0.9999999 {
