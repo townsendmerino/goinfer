@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -318,5 +319,27 @@ func TestOptionPath_moePagingDeclinesCPUBatch(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestStreamWeights_noCUDAResident holds residencyGate's StreamWeights rule: a load whose weights a pager owns is not
+// built resident on CUDA, whose fit guard prices no resident under StreamWeights (the cuda BuildDemand), and the decline names
+// the flag; the same model without the pager is admitted, so the decline is the pager's.
+func TestStreamWeights_noCUDAResident(t *testing.T) {
+	giwPath := ogGIW(t, ogMoEFixture(t), "int4")
+	cuda := &fakeNamedResidency{name: "cuda"}
+	paged := ogLoadPaged(t, giwPath, ogPagingCase{opts: Options{StreamWeights: true, AcceptSlowMoE: true}})
+	cuda.Backend = paged.be
+	saved := paged.be
+	paged.be = cuda
+	defer func() { paged.be = saved }()
+	if rb, why := paged.residencyGate(); rb != nil || !strings.Contains(why, "--stream-weights") {
+		t.Errorf("a paged load on cuda: backend %v, decline %q; want no resident build, the decline naming --stream-weights", rb, why)
+	}
+	pager := paged.pager
+	paged.pager = nil
+	defer func() { paged.pager = pager }()
+	if rb, why := paged.residencyGate(); rb == nil || why != "" {
+		t.Errorf("the same load without its pager: backend %v, decline %q; want it admitted", rb, why)
 	}
 }

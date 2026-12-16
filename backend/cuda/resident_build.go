@@ -417,6 +417,7 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		modelCtx:   m.Config().MaxPositions,
 		kvSlotsReq: kvSlotsReq,
 	}
+	r.priceResidentExperts(hls, mp)
 	if moeSig {
 		r.moeSigmoid = 1
 	}
@@ -496,7 +497,7 @@ func (s *buildState) newResident(planOnly bool, mp *memPlanRun) (*cudaResident, 
 		r.ctxMarginBytes = r.ctxMarginFor(floor)
 		if mp != nil {
 			mp.out.Margin, mp.out.ExtraBytes, mp.out.KVSlotsReq = r.ctxMargin(), m.ExtraResidentBytes(), r.kvSlotsReq
-			if e := mp.weightsCheck(m, "weightsOpen", r.ctxMargin()); e != nil {
+			if e := mp.weightsCheck(m, r, "weightsOpen", r.ctxMargin()); e != nil {
 				return nil, e
 			}
 			mp.out.PoolPaid = true // openForPlan pays the pool only after this check passes

@@ -809,7 +809,7 @@ func minAdmittingFree(t *testing.T, b *cudaBackend, m residentModel, hi int64) i
 	return hi
 }
 
-// TestPlanMemory_residentExpertsPriced is PT1m's red: with the expert cache off, the build uploads every routed expert
+// TestPlanMemory_residentExpertsPriced: with the expert cache off, the build uploads every routed expert
 // (upExperts), so the plan must not admit a free figure that holds the dense weights, the KV and the margin but not the experts.
 // The experts' device bytes are counted here from the config at int4's 9/16 of a byte a weight, independently of the plan.
 func TestPlanMemory_residentExpertsPriced(t *testing.T) {
@@ -833,5 +833,74 @@ func TestPlanMemory_residentExpertsPriced(t *testing.T) {
 	if need > p {
 		t.Errorf("glm-tiny, every expert resident: admitted at %d B free, but dense %d + slack %d + experts %d + KV %d + margin %d = %d",
 			p, m.ResidentDenseWeightBytesFor("cuda"), m.PlanSlack("cuda"), experts, plan.KVBytes, plan.Margin, need)
+	}
+}
+
+// TestExpertCacheChoice holds expertCacheChoice on glm-tiny, its experts padded (cudaBackend.planExpertsPad), over derived free
+// figures: where every expert resident does not fit but the expert cache does, a load with --moe-cache-experts at its default builds with the cache, and one that asked against
+// the cache, or whose experts the cache does not take, is refused at the weights by an error that names what to change. Where
+// every expert fits, nothing changes.
+func TestExpertCacheChoice(t *testing.T) {
+	load := func(o decoder.Options) *decoder.Model {
+		t.Helper()
+		o.Backend = "cpu"
+		if o.Quant == "" {
+			o.Quant = "int4"
+		}
+		m, err := decoder.Load("../../testdata/glm-tiny", o)
+		if err != nil {
+			t.Fatalf("fixture: %v", err)
+		}
+		t.Cleanup(func() { m.Close() })
+		return m
+	}
+	// glm-tiny's experts are 54 KiB, far under the cache's own reserve: padded, they stand for a MoE whose experts are not.
+	b := &cudaBackend{planExpertsPad: 1 << 30}
+	def := load(decoder.Options{MoECacheExpertsDefault: true})
+	pOff := minAdmittingFree(t, b, def, 8<<30)
+	pCache := minAdmittingFree(t, b, cacheOnModel{def}, 8<<30)
+	if pCache >= pOff {
+		t.Fatalf("glm-tiny: the cache needs %d B free and every expert resident %d B; the case below needs the cache to need less", pCache, pOff)
+	}
+	// At the least figure the cache admits, the experts alone do not fit beside the dense weights.
+	p := pCache
+
+	chosen, auto, plan, err := b.expertCacheChoice(def, p, true)
+	if err != nil || !auto || !chosen.MoECacheExperts() || plan.Decline != "" || plan.CacheSlots < 2 {
+		t.Errorf("default flag at %d B: auto %v cache %v decline %q slots %d err %v; want the cache, admitted", p, auto,
+			chosen.MoECacheExperts(), plan.Decline, plan.CacheSlots, err)
+	}
+	if chosen, auto, plan, err := b.expertCacheChoice(def, pOff, true); err != nil || auto || chosen.MoECacheExperts() || plan.Decline != "" {
+		t.Errorf("default flag at %d B, where every expert fits: auto %v decline %q err %v; want every expert resident", pOff, auto, plan.Decline, err)
+	}
+	if _, auto, _, err := b.expertCacheChoice(def, p, false); err != nil || auto {
+		t.Errorf("no free-VRAM reading: auto %v err %v; want no choice made", auto, err)
+	}
+
+	refused := func(name string, m residentModel, hint string) {
+		t.Helper()
+		chosen, auto, plan, err := b.expertCacheChoice(m, p, true)
+		var e *expertsWontFitError
+		if err != nil || auto || chosen.MoECacheExperts() || plan.DeclineAt != "weights" || !errors.As(plan.declineErr, &e) {
+			t.Fatalf("%s at %d B: auto %v cache %v decline at %q (%v) err %v; want the experts refused at the weights", name, p, auto,
+				chosen.MoECacheExperts(), plan.DeclineAt, plan.declineErr, err)
+		}
+		if !strings.Contains(e.Error(), hint) {
+			t.Errorf("%s: %q does not name %q", name, e.Error(), hint)
+		}
+	}
+	refused("--moe-cache-experts=false", load(decoder.Options{}), "-moe-cache-experts=false")
+
+	// Stacks the cache does not take (int8, which only Qwen4's resident MoE runs): priced whole with the cache on too, and the
+	// refusal names the quant, not the flag.
+	hls := []hlayer{{}, {expGU: hostW{kind: "int8", N: 64, K: 64, nWpk: 64 * 16, nWs: 64}, expDown: hostW{kind: "int4", N: 64, K: 64, nWpk: 64 * 8, nWs16: 128}}}
+	if n, cacheable := residentExpertBytes(hls, true); cacheable || n != 64*16*4+64*4 {
+		t.Errorf("an int8 stack beside an int4 one, cache on: %d B resident, cacheable %v; want the int8 stack's %d B, not cacheable", n, cacheable, 64*16*4+64*4)
+	}
+	if n, cacheable := residentExpertBytes(hls, false); cacheable || n != 64*16*4+64*4+64*8*4+128*2 {
+		t.Errorf("cache off: %d B resident; want both stacks", n)
+	}
+	if h := expertsHint(def, false); !strings.Contains(h, "-quant int4") {
+		t.Errorf("uncacheable experts: hint %q does not name -quant int4", h)
 	}
 }

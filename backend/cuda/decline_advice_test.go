@@ -8,7 +8,8 @@ import (
 	"testing"
 )
 
-// R20's gate: a resident decline's reason names a remedy, and a recovered executor panic's stack is not part of it. The two inputs
+// R20's gate: a resident decline's reason names a remedy, a recovered executor panic's stack is not part of it, and a device
+// out-of-memory failure prints no stack at all. The two inputs
 // are the errors the real 26B q4_0 produced on the 8 GB RTX 2070 SUPER (device OOM through runJob's panic boundary)
 // and the cold-user run's (an empty weight), not strings written to suit the function.
 func TestDeclineAdvice(t *testing.T) {
@@ -23,8 +24,14 @@ func TestDeclineAdvice(t *testing.T) {
 	if strings.Contains(reason, "goroutine") || strings.Contains(reason, "\n") {
 		t.Errorf("the stack leaked into the reason: %q", reason)
 	}
-	if !strings.HasPrefix(detail, "goroutine 789") {
-		t.Errorf("the stack was dropped instead of kept for stderr: %q", detail)
+	if detail != "" {
+		t.Errorf("an out-of-memory decline kept its stack for stderr: %q", detail)
+	}
+	// Any other recovered panic keeps its stack for stderr.
+	nilDeref := "cuda: executor job panicked: runtime error: invalid memory address or nil pointer dereference\n" +
+		"goroutine 789 [running, locked to thread]:\nruntime/debug.Stack()\n\t/x/stack.go:26 +0x5e\n"
+	if _, detail := declineAdvice(nilDeref, false); !strings.HasPrefix(detail, "goroutine 789") {
+		t.Errorf("a non-memory panic's stack was dropped instead of kept for stderr: %q", detail)
 	}
 
 	// With the expert cache already on, offering it again is wrong advice; the next lever is its slot count.
