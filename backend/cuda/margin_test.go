@@ -782,3 +782,56 @@ func TestDeriveMemory_poolInSetup(t *testing.T) {
 		t.Errorf("glm-tiny with the expert cache: pool paid before the plan %v, KV reading %d, want %d (the pool paid in the setup job)", plan.PoolPaid, in.KV, want)
 	}
 }
+
+// minAdmittingFree is the least free-VRAM figure at which deriveMemory plans m without a refusal, by bisection over [0, hi]; it
+// fails the test when hi itself is refused.
+func minAdmittingFree(t *testing.T, b *cudaBackend, m residentModel, hi int64) int64 {
+	t.Helper()
+	admits := func(p int64) bool {
+		plan, _, err := b.deriveMemory(m, p, 0)
+		if err != nil {
+			t.Fatalf("deriveMemory at %d: %v", p, err)
+		}
+		return plan.Decline == ""
+	}
+	if !admits(hi) {
+		t.Fatalf("refused at %d B free", hi)
+	}
+	lo := int64(0)
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if admits(mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
+}
+
+// TestPlanMemory_residentExpertsPriced is PT1m's red: with the expert cache off, the build uploads every routed expert
+// (upExperts), so the plan must not admit a free figure that holds the dense weights, the KV and the margin but not the experts.
+// The experts' device bytes are counted here from the config at int4's 9/16 of a byte a weight, independently of the plan.
+func TestPlanMemory_residentExpertsPriced(t *testing.T) {
+	m, err := decoder.Load("../../testdata/glm-tiny", decoder.Options{Backend: "cpu", Quant: "int4"})
+	if err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	defer m.Close()
+	q := decoder.BuildQueryFor(m.Config(), decoder.Options{Backend: "cuda"}, 0, 0, false)
+	experts := int64(q.MoELayers) * int64(q.NumExperts) * 3 * int64(q.ExpertIntermediate) * int64(q.Hidden) * 9 / 16
+	if experts <= 0 {
+		t.Fatalf("glm-tiny: no routed experts counted (%+v)", q)
+	}
+	b := &cudaBackend{}
+	p := minAdmittingFree(t, b, m, 8<<30)
+	plan, _, err := b.deriveMemory(m, p, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	need := m.ResidentDenseWeightBytesFor("cuda") + m.PlanSlack("cuda") + experts + plan.KVBytes + plan.Margin
+	if need > p {
+		t.Errorf("glm-tiny, every expert resident: admitted at %d B free, but dense %d + slack %d + experts %d + KV %d + margin %d = %d",
+			p, m.ResidentDenseWeightBytesFor("cuda"), m.PlanSlack("cuda"), experts, plan.KVBytes, plan.Margin, need)
+	}
+}
