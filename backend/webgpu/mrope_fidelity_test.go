@@ -738,7 +738,11 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 	}
 
 	const nPos = 24
-	const cosBar, relBar = 0.995, 0.15
+	// cosBar/relBar is the shared bar; tightRel is this family's own. Each fixture reads relL2 about 3e-7 on the
+	// WebGPU-over-Metal and the Vulkan adapter, so 1e-3 leaves ample room and still sees a dropped LayerNorm bias (the plant below).
+	const cosBar, relBar, tightRel = 0.995, 0.15, 1e-3
+	// plantFactor is how many tight bars over a plant must read.
+	const plantFactor = 10.0
 
 	for _, tc := range cases {
 		for _, quant := range []string{"int8int8", "int4"} {
@@ -798,6 +802,9 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 					t.Errorf("%s (%s) seq diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
 						tc.name, quant, cosW, cosBar, relW, relBar)
 				}
+				if relW > tightRel {
+					t.Errorf("%s (%s) seq relL2=%.4g, over the tight bar %g", tc.name, quant, relW, tightRel)
+				}
 
 				// Multi-token ForwardN prompt from startPos=0 and startPos>0 (exercising learnedPos batching at non-zero offset).
 				const nBatch = 6
@@ -815,6 +822,9 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 				if !(cosB >= cosBar && relB <= relBar) {
 					t.Errorf("%s (%s) ForwardN(0) diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
 						tc.name, quant, cosB, cosBar, relB, relBar)
+				}
+				if relB > tightRel {
+					t.Errorf("%s (%s) ForwardN(0) relL2=%.4g, over the tight bar %g", tc.name, quant, relB, tightRel)
 				}
 
 				const splitAt = 3
@@ -838,6 +848,9 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 					t.Errorf("%s (%s) ForwardN(%d) diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
 						tc.name, quant, splitAt, cosBO, cosBar, relBO, relBar)
 				}
+				if relBO > tightRel {
+					t.Errorf("%s (%s) ForwardN(%d) relL2=%.4g, over the tight bar %g", tc.name, quant, splitAt, relBO, tightRel)
+				}
 
 				// Learned-pos out-of-range position must return an error rather than silently skipping PosEmbed.
 				if tc.wantLearnedPos {
@@ -859,6 +872,56 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 				}
 			})
 		}
+	}
+
+	// The plant: the runner rebuilt without the LayerNorm biases (the final, attention and MLP norms) runs the bias-free
+	// LayerNormQuantWGSL where LayerNormBiasQuantWGSL belongs. It must clear the tight bar by far; on starcoder2-tiny it
+	// stays inside the shared one.
+	for _, tc := range cases {
+		t.Run("planted: LayerNorm bias dropped/"+tc.name, func(t *testing.T) {
+			const quant = "int8int8"
+			cpu, err := decoder.Load(tc.dir, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cpu.Close()
+			m, err := decoder.Load(tc.dir, decoder.Options{Backend: "webgpu", Quant: quant})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			rd, ok := m.ResidentForwardForTest().(*residentDecoder)
+			if !ok {
+				t.Fatalf("%s did not load resident: %s", tc.name, m.ResidentDecline())
+			}
+			plantRunner(t, rd, func(rm *kernels.RunModel) {
+				rm.FinalNormBias = nil
+				for i := range rm.Layers {
+					rm.Layers[i].AttnNormBias, rm.Layers[i].MlpNormBias = nil, nil
+				}
+			})
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			cache := cpu.NewCache(nPos)
+			cosW, relW := 1.0, 0.0
+			for i := range nPos {
+				tok := (i*17 + 3) % vocab
+				want, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := rd.Forward(m.EmbedResidentForTest(tok), i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				c, r := ngLogitCosRel(got, want)
+				cosW, relW = math.Min(cosW, c), math.Max(relW, r)
+			}
+			t.Logf("planted %s (%s) seq(%d): worst cos=%.6f relL2=%.4g", tc.name, quant, nPos, cosW, relW)
+			if relW <= plantFactor*tightRel {
+				t.Errorf("with the LayerNorm biases dropped, %s reads relL2 %.4g, not over %g x the tight bar %g: the gate does not see the bias",
+					tc.name, relW, plantFactor, tightRel)
+			}
+		})
 	}
 }
 
