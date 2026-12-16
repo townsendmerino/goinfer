@@ -292,11 +292,12 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 	}
 	pp.lmHead = lmHead
 	return ModelW{
-		Layers:    layers,
-		FinalNorm: view(rm.FinalNorm),
-		LMHead:    lmHead.w8,
-		GatedGELU: rm.GatedGELU,
-		KVF16:     rm.KvF16,
+		Layers:         layers,
+		FinalNorm:      view(rm.FinalNorm),
+		LMHead:         lmHead.w8,
+		GatedGELU:      rm.GatedGELU,
+		KVF16:          rm.KvF16,
+		QKNormPostRoPE: rm.QKNormPostRoPE,
 	}, pp, true
 }
 
@@ -533,7 +534,7 @@ func (pa *prefillPass) layerQKV(l prefillLayer) (q, k, v, aGate *wgpu.Buffer) {
 // layerRopeKV norms and rotates q and k, then writes every row's k and v into the cache (not on a KV-shared layer).
 func (pa *prefillPass) layerRopeKV(l prefillLayer, q, k, v *wgpu.Buffer) {
 	c, m, M, positions, nH, lw, lp, lhd, lnKV, lkvDim, kCache, vCache := pa.c, pa.m, pa.M, pa.positions, pa.nH, l.lw, l.lp, l.lhd, l.lnKV, l.lkvDim, l.kCache, l.vCache
-	if lw.Attn.QNorm != nil {
+	if lw.Attn.QNorm != nil && !m.QKNormPostRoPE {
 		pa.qkNormB(q, lw.Attn.QNorm.buf, nH, lhd)
 		if !lp.kvShared {
 			pa.qkNormB(k, lw.Attn.KNorm.buf, lnKV, lhd)
@@ -542,6 +543,12 @@ func (pa *prefillPass) layerRopeKV(l prefillLayer, q, k, v *wgpu.Buffer) {
 	pa.ropeB(q, lw.Attn.InvFreq.buf, nH, lhd)
 	if !lp.kvShared {
 		pa.ropeB(k, lw.Attn.InvFreq.buf, lnKV, lhd)
+	}
+	if lw.Attn.QNorm != nil && m.QKNormPostRoPE {
+		pa.qkNormB(q, lw.Attn.QNorm.buf, nH, lhd)
+		if !lp.kvShared {
+			pa.qkNormB(k, lw.Attn.KNorm.buf, lnKV, lhd)
+		}
 	}
 	pa.profBoundary(profNormsRope)
 	if !lp.kvShared {

@@ -258,7 +258,6 @@ func ResidentBackendFeatures(backend string) map[darch.ResidentFeature]bool {
 // A backend adds an entry only when it ships the kernel that implements it, and only with an end-to-end gate on the real path:
 // overclaiming here is exactly the lie the gate exists to catch. Per-entry history: docs/code-notes/decoder.md#residentBackendFeatures and the sections named after it.
 var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
-
 	// WebGPU (gpu/): the richest runner — the levers in docs/gpu-residency-coverage.md.
 	"webgpu": {
 		darch.FeatQKNorm:         true, // per-head QK-norm before RoPE
@@ -314,8 +313,7 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		darch.FeatParallelBlock:    true,
 		darch.FeatNonGatedGELUTanh: true, // GeluTanhQuantWGSL + optional UpBias/DownBias
 		darch.FeatLearnedPos:       true, // host-side PosEmbed[pos] add
-		// FeatShortConv: LFM2/LFM3 gated depthwise causal short-convolution mixer with per-layer rolling window
-		// (ShortConvStepShaderWGSL, TestLFM2ResidentParityWebGPU).
-		darch.FeatShortConv: true,
+		darch.FeatQKNormPostRoPE:   true, // per-head QK-norm after RoPE (TestHunyuanResidentParityWebGPU)
+		darch.FeatShortConv:        true, // LFM2/LFM3 gated depthwise causal short-conv mixer (TestLFM2ResidentParityWebGPU)
 	},
 }
