@@ -268,7 +268,7 @@ var admissionGolden = map[string][]string{
 	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
 	"lfm3":          {"cuda", "metal"},
 	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
-	"gpt2":          {"cuda", "metal"},
+	"gpt2":          {"cuda", "metal", "webgpu"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
 	// evidence of the two; webgpu with the sink threaded through every attention kernel plus gpu/moe.go's MoE kernels
@@ -296,7 +296,7 @@ var admissionGolden = map[string][]string{
 	"olmo3":            {"cuda", "metal", "webgpu"},
 	"exaone4":          {"cuda", "metal", "webgpu"},
 	"glm4":             {"cuda", "metal", "webgpu"},
-	"starcoder2":       {"cuda", "metal"},           // CUDA & Metal implement LayerNorm bias, OutBias, and non-gated GELU-tanh; webgpu lacks them
+	"starcoder2":       {"cuda", "metal", "webgpu"}, // LayerNorm bias, OutBias, and non-gated GELU-tanh on all three GPU backends
 	"granitemoe":       {"cuda", "metal", "webgpu"}, // Granite's residual_multiplier (0.22) is folded in OProj scales + MoE routedScale on all three backends
 	"arcee":            {"cuda", "metal", "webgpu"},
 	"seed_oss":         {"cuda", "metal", "webgpu"},
@@ -309,7 +309,7 @@ var admissionGolden = map[string][]string{
 	"olmoe":            {"cuda", "metal", "webgpu"},
 	"dots1":            {"cuda", "metal", "webgpu"},
 	"glm":              {"cuda", "metal", "webgpu"},
-	"gpt_bigcode":      {"cuda", "metal"}, // same as gpt2: CUDA & Metal implement LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh
+	"gpt_bigcode":      {"cuda", "metal", "webgpu"}, // LearnedPos, LayerNorm bias, OutBias, and non-gated GELU-tanh on all three GPU backends
 	"qwen":             {"cuda", "metal", "webgpu"},
 	"aion_instruct":    {"cuda", "metal", "webgpu"},
 	"olmo_hybrid":      {"cuda", "metal", "webgpu"}, // each claims DeltaNet's widened write gate (NegEigval) and its own output-norm epsilon
@@ -495,7 +495,8 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, // Olmo Hybrid / Olmo 3 / SmolLM3 (gpu.TestOlmoHybridResidentParityWebGPU)
 			darch.FeatAttnTemp,                              // folded into the attention score scale (gpu.TestMinistral3ResidentParityWebGPU)
 			darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE, // the pairwise rope twins (gpu.TestGlmOcrResidentParityWebGPU, kernels.TestPairwiseTwins_matchGPTJ)
-			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL and the shared MLP input (gpu.TestCohereResidentParityWebGPU)
+			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
+			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
 			darch.FeatQKNormPostRoPE, // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
 		},
 	}

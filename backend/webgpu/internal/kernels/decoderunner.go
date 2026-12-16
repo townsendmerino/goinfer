@@ -172,9 +172,11 @@ type attnGeom struct {
 // ModelW / ModelW4 into this; the builder below works the same for either.
 type RunLayer struct {
 	AttnNorm, InvFreq, KCache, VCache, MlpNorm *wgpu.Buffer
+	AttnNormBias, MlpNormBias                  *wgpu.Buffer // optional LayerNorm additive biases [hidden]; nil ⇒ bias-free
 	KScale, VScale                             *wgpu.Buffer // int8-KV per-(pos,head) scales; nil unless kvI8
 	Q, K, V, O, Gate, Up, Down                 DecodeWeight
 	QBias, KBias, VBias                        *wgpu.Buffer // optional (Qwen2); nil ⇒ no bias
+	UpBias, MlpDownBias                        *wgpu.Buffer // optional dense MLP biases ([inter], [hidden]); nil ⇒ no bias
 	QNorm, KNorm                               *wgpu.Buffer // optional per-head QK-norm weights [hd] (Qwen3/GLM); nil ⇒ none
 
 	// gpt-oss's o-proj bias (FeatOutBias) and Gemma's sandwich post-sublayer norms (FeatSandwichNorm); nil ⇒ off. Both
@@ -266,6 +268,7 @@ type RunLayer struct {
 type RunModel struct {
 	Layers        []RunLayer
 	FinalNorm     *wgpu.Buffer
+	FinalNormBias *wgpu.Buffer // optional LayerNorm additive bias [hidden]; nil ⇒ bias-free
 	LmHead        DecodeWeight
 	KvF16         bool            // KCache/VCache are f16-packed (NewKVCacheF16) → use the f16 kernels
 	KvI8          bool            // KCache/VCache are int8-packed (NewKVCacheI8) + scales → int8 kernels
@@ -304,10 +307,13 @@ type RunModel struct {
 	// Pairwise (decoder.FeatPairwiseRoPE) binds the pairwise twins of the decode rope kernels (pairwise.go) in place of the
 	// NeoX ones; the batched prefill declines (RunModelToPrefill).
 	Pairwise bool
-	// LayerNorm (decoder.FeatLayerNorm, bias-free) runs every pre-norm and the final norm as LayerNorm
-	// (LayerNormQuantWGSL); Parallel (decoder.FeatParallelBlock) feeds the MLP the attention's normed input, so a layer
-	// carries no MlpNorm. The batched prefill declines both (RunModelToPrefill).
-	LayerNorm, Parallel bool
+	// LayerNorm (decoder.FeatLayerNorm) runs every pre-norm and the final norm as LayerNorm (LayerNormQuantWGSL, or
+	// LayerNormBiasQuantWGSL when a bias buffer is present); Parallel (decoder.FeatParallelBlock) feeds the MLP the
+	// attention's normed input, so a layer carries no MlpNorm. NonGatedMLP (decoder.FeatNonGatedMLP) runs a dense
+	// up→act→down FFN with no gate projection, selecting gelu_tanh when NonGatedGELUTanh is set. The batched prefill
+	// declines all of these (RunModelToPrefill).
+	LayerNorm, Parallel           bool
+	NonGatedMLP, NonGatedGELUTanh bool
 }
 
 // The plants of the Cohere gates, read at newDecodeRunner: LayerNormAsRMSForTest binds RMSNorm for a LayerNorm model, and
