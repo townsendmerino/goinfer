@@ -71,8 +71,7 @@ type Decoder struct {
 	// mapping's only release (aikit safetensors.SafetensorsFile.Close).
 	st     *safetensors.SafetensorsFile
 	closed bool
-	dev    DecoderDevice // nil: the CPU
-	devRun int           // counts the requests begun on dev; a State steps only while its own is the last
+	dev    *deviceSlot // nil: the CPU
 }
 
 // errDecoderClosed is what the decoder returns after Close.
@@ -91,7 +90,7 @@ func (d *Decoder) Close() error {
 	*d = Decoder{Cfg: d.Cfg, closed: true} // drop every view into the mapping before unmapping it
 	var err error
 	if dev != nil {
-		err = dev.Close()
+		err = dev.close()
 	}
 	if st != nil {
 		err = errors.Join(err, st.Close())
@@ -172,7 +171,8 @@ type State struct {
 	crossVt        [][][]float32 // per layer, per head, [hd][nSrc]: the cross values, transposed, so the weighted sum is the same product
 	selfK, selfV   [][]float32   // per layer, [pos][D], grown as tokens arrive
 	pos            int
-	devRun         int // the device request this state steps; 0 on the CPU
+	dev            *deviceSlot // the device this state steps on; nil on the CPU
+	devRun         int         // its request there
 }
 
 // NewState starts a request over the encoder's last hidden state enc ([nSrc][D], aikit's WhisperEncoder.Forward output).
@@ -186,11 +186,11 @@ func (d *Decoder) NewState(enc []float32) (*State, error) {
 	}
 	nSrc := len(enc) / D
 	if d.dev != nil && d.defect == defectNone {
-		d.devRun++
-		if err := d.dev.Begin(enc); err != nil {
+		run, err := d.dev.begin(enc)
+		if err != nil {
 			return nil, err
 		}
-		return &State{d: d, nSrc: nSrc, devRun: d.devRun}, nil
+		return &State{d: d, nSrc: nSrc, dev: d.dev, devRun: run}, nil
 	}
 	s := &State{d: d, nSrc: nSrc, selfK: make([][]float32, len(d.layers)), selfV: make([][]float32, len(d.layers))}
 	for i := range d.layers {
@@ -214,9 +214,7 @@ func (s *State) Pos() int { return s.pos }
 // Clone copies the state so a caller can branch (language detection runs over one token and the prompt then starts from scratch, so a fresh State is the usual choice; this exists for a test). A state on a device has no copy: its clone returns an error when stepped.
 func (s *State) Clone() *State {
 	c := *s
-	if s.devRun != 0 {
-		c.devRun = -1
-	}
+	c.devRun = -1 // no request of a device's
 	c.selfK, c.selfV = make([][]float32, len(s.selfK)), make([][]float32, len(s.selfV))
 	for i := range s.selfK {
 		c.selfK[i], c.selfV[i] = slices.Clone(s.selfK[i]), slices.Clone(s.selfV[i])
@@ -253,11 +251,8 @@ func (s *State) Forward(tokens []int, all bool) ([][]float32, error) {
 			x[i*D+j] = e[j] + pe[j]
 		}
 	}
-	if s.devRun != 0 {
-		if d.dev == nil || s.devRun != d.devRun {
-			return nil, errStateReplaced
-		}
-		flat, err := d.dev.Forward(x, s.pos, all)
+	if s.dev != nil {
+		flat, err := s.dev.forward(s.devRun, x, s.pos, all)
 		if err != nil {
 			return nil, err
 		}

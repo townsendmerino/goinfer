@@ -152,7 +152,7 @@ func loadSpeech(spec modelSpec, cfg config) (*speechModel, error) {
 	}
 	_, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
 	decOn := attachWhisperDecoder(tr.Dec, cfg.towerBackend(), os.Stderr)
-	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32, encoder on %s, decoder on %s; POST /v1/audio/transcriptions) in %s\n",
+	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions) in %s\n",
 		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, time.Since(t0).Round(time.Millisecond))
 	return &speechModel{name: name, dir: spec.path, eng: tr}, nil
 }
@@ -165,6 +165,9 @@ func attachWhisperDecoder(dec *whisper.Decoder, backend string, warn io.Writer) 
 	}
 	if !ok {
 		return "CPU"
+	}
+	if p := dec.DevicePlacement(); p != "" {
+		return backend + " (" + p + ")"
 	}
 	return backend
 }

@@ -32,11 +32,14 @@ func whisperDecoderPair(t *testing.T, dir string) (cpu, dev *whisper.Decoder) {
 		return d
 	}
 	cpu, dev = load(), load()
+	newTestTower(t, 16) // skips without a device; past it, a decoder that does not start is a failure
 	dd, err := NewWhisperDecoder(dev, testPTX())
 	if err != nil {
-		t.Skipf("no CUDA device for the Whisper decoder: %v", err)
+		t.Fatalf("the Whisper decoder on this device: %v", err)
 	}
-	dev.SetDevice(dd)
+	if err := dev.SetDevice(dd); err != nil {
+		t.Fatal(err)
+	}
 	return cpu, dev
 }
 
@@ -106,7 +109,7 @@ func TestWhisperDecoder_tinyMatchesCPU(t *testing.T) {
 		if sc.Pos() != sd.Pos() {
 			t.Fatalf("%d source positions: the device state is at %d, the CPU's at %d", nSrc, sd.Pos(), sc.Pos())
 		}
-		if worst > whisperDecTinyBar {
+		if !(worst <= whisperDecTinyBar) { // NaN fails
 			t.Errorf("%d source positions: the logits differ by up to %g", nSrc, worst)
 		}
 		t.Logf("%d source positions: max difference %.2g over %d tokens", nSrc, worst, sc.Pos())
@@ -217,7 +220,7 @@ func TestWhisperAttn_matchesHostLoop(t *testing.T) {
 					slip = math.Min(slip, math.Abs(more[c]-want[c]))
 				}
 			}
-			if bar := slip / 20; worst > bar {
+			if bar := slip / 20; !(worst <= bar) {
 				t.Errorf("%d keys, causal %v: off by up to %.3g, where one key too many moves an output by at least %.3g", n, causal, worst, slip)
 			}
 			if n == whisperDecMaxKeys {
@@ -298,7 +301,7 @@ func TestWhisperDecoder_halfSameBits(t *testing.T) {
 		if c.exact && worst != 0 {
 			t.Errorf("%d source positions: the f16 decoder's logits differ from the f32 one's by up to %g, want the same bits", c.nSrc, worst)
 		}
-		if worst > 3*nudged {
+		if !(worst <= 3*nudged) {
 			t.Errorf("%d source positions: the logits differ by up to %g, over three times the %g a nudged input moves them", c.nSrc, worst, nudged)
 		}
 	}

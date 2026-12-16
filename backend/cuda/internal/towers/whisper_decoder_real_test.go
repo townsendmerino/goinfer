@@ -14,7 +14,8 @@ import (
 )
 
 // TestWhisperDecoder_realMatchesCPU transcribes GOINFER_SPEED_WAV whole with the decoder on the CPU and then on the device, the same encoder (on the
-// device) before both: the tokens must be equal, and every segment's times with them. GOINFER_WHISPER_DIR names the checkpoint.
+// device) before both: the tokens must be equal, and every segment's times with them. It also logs whether they are those of a run wholly on the CPU, which
+// f16 weights do not promise. GOINFER_WHISPER_DIR names the checkpoint.
 func TestWhisperDecoder_realMatchesCPU(t *testing.T) {
 	testgate.RequireHeavy(t)
 	dir, wav := os.Getenv("GOINFER_WHISPER_DIR"), os.Getenv("GOINFER_SPEED_WAV")
@@ -34,12 +35,7 @@ func TestWhisperDecoder_realMatchesCPU(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tr.Close()
-	enc, err := newAudioTower(tr.Enc)
-	if err != nil {
-		t.Skipf("no CUDA device: %v", err)
-	}
-	defer enc.Close()
-	tr.Enc.SetDevice(enc)
+	newTestTower(t, 16) // skips without a device
 	run := func(where string) *whisper.LongResult {
 		t0 := time.Now()
 		res, err := tr.TranscribeWith(samples, whisper.TranscribeOptions{Language: "en"})
@@ -49,13 +45,22 @@ func TestWhisperDecoder_realMatchesCPU(t *testing.T) {
 		t.Logf("decoder on the %s: %d tokens, %d segments, %d windows in %v", where, len(res.Tokens), len(res.Segments), len(res.Windows), time.Since(t0).Round(time.Millisecond))
 		return res
 	}
+	host := run("CPU, the encoder too")
+	enc, err := newAudioTower(tr.Enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer enc.Close()
+	tr.Enc.SetDevice(enc)
 	want := run("CPU")
 	before := gpuMemUsedMiB()
 	dev, err := NewWhisperDecoder(tr.Dec, testPTX())
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr.Dec.SetDevice(dev)
+	if err := tr.Dec.SetDevice(dev); err != nil {
+		t.Fatal(err)
+	}
 	t.Logf("the decoder holds %d MiB", gpuMemUsedMiB()-before)
 	run("device, first run")
 	got := run("device")
@@ -70,6 +75,12 @@ func TestWhisperDecoder_realMatchesCPU(t *testing.T) {
 		if got.Segments[i].Start != want.Segments[i].Start || got.Segments[i].End != want.Segments[i].End {
 			t.Errorf("segment %d: %v-%v on the device, %v-%v on the CPU", i, got.Segments[i].Start, got.Segments[i].End, want.Segments[i].Start, want.Segments[i].End)
 		}
+	}
+	t.Logf("encoder on the device: %s; decoder: %s", enc.Placement(), dev.Placement())
+	if slices.Equal(got.Tokens, host.Tokens) {
+		t.Log("the tokens are the all-CPU run's")
+	} else {
+		t.Logf("the tokens are not the all-CPU run's:\nCPU    %s\ndevice %s", tr.TimestampText(host), tr.TimestampText(got))
 	}
 	ids := []int{50258, 50259, 50360, 50365}
 	st, err := tr.Dec.NewState(randEnc(tr.Dec.Cfg.MaxSource*tr.Dec.Cfg.D, 2))

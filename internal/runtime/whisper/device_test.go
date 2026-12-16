@@ -3,6 +3,7 @@ package whisper
 import (
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 )
 
@@ -42,7 +43,9 @@ func TestDecoderDevice_hook(t *testing.T) {
 	ids, _, _ := tinyCases(t)
 	plain, host, d := loadTiny(t, defectNone), loadTiny(t, defectNone), loadTiny(t, defectNone)
 	dev := &cpuDevice{d: host}
-	d.SetDevice(dev)
+	if err := d.SetDevice(dev); err != nil {
+		t.Fatal(err)
+	}
 	ps, err := plain.NewState(enc)
 	if err != nil {
 		t.Fatal(err)
@@ -94,5 +97,79 @@ func TestDecoderDevice_hook(t *testing.T) {
 	_, _ = d.Close(), d.Close()
 	if dev.closed != 1 {
 		t.Errorf("two Closes closed the device %d times, want 1", dev.closed)
+	}
+}
+
+// TestDecoderDevice_concurrentStates: States of several goroutines on one device each get their own request's logits or errStateReplaced.
+func TestDecoderDevice_concurrentStates(t *testing.T) {
+	ids, _, cases := tinyCases(t)
+	plain, host, d := loadTiny(t, defectNone), loadTiny(t, defectNone), loadTiny(t, defectNone)
+	if err := d.SetDevice(&cpuDevice{d: host}); err != nil {
+		t.Fatal(err)
+	}
+	const workers, rounds = 4, 30
+	encs, want := make([][]float32, workers), make([][]float32, workers)
+	for w := range encs {
+		encs[w] = slices.Clone(cases[0].enc)
+		for i := range encs[w] {
+			encs[w][i] *= 1 + float32(w)
+		}
+		s, err := plain.NewState(encs[w])
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := s.Forward(ids[:2], false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[w] = l[0]
+	}
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			for range rounds {
+				s, err := d.NewState(encs[w])
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				l, err := s.Forward(ids[:2], false)
+				if errors.Is(err, errStateReplaced) {
+					continue
+				}
+				if err != nil || !slices.Equal(l[0], want[w]) {
+					t.Errorf("worker %d: another request's logits (%v)", w, err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// TestDecoderDevice_replaced: SetDevice closes the device it replaces, whose State then returns an error, and a closed decoder keeps no device.
+func TestDecoderDevice_replaced(t *testing.T) {
+	ids, _, cases := tinyCases(t)
+	d := loadTiny(t, defectNone)
+	a, b, c := &cpuDevice{d: loadTiny(t, defectNone)}, &cpuDevice{d: loadTiny(t, defectNone)}, &cpuDevice{}
+	if err := d.SetDevice(a); err != nil {
+		t.Fatal(err)
+	}
+	s, err := d.NewState(cases[0].enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetDevice(b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Forward(ids[:1], false); !errors.Is(err, errStateReplaced) {
+		t.Errorf("a state of the replaced device: %v, want %v", err, errStateReplaced)
+	}
+	if err := d.SetDevice(nil); err != nil || a.closed != 1 || b.closed != 1 {
+		t.Errorf("closed %d and %d times (%v), want once each", a.closed, b.closed, err)
+	}
+	_ = d.Close()
+	if err := d.SetDevice(c); !errors.Is(err, errDecoderClosed) || c.closed != 1 {
+		t.Errorf("a device for a closed decoder: %v, closed %d times", err, c.closed)
 	}
 }

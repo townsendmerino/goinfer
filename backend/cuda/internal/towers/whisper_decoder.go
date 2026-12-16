@@ -49,9 +49,33 @@ type WhisperDecoder struct {
 	mu                       sync.Mutex
 }
 
-// NewWhisperDecoder uploads the weights and allocates the caches.
+// NewWhisperDecoder uploads the weights, allocates the caches and runs one request of the largest size a transcription makes, so a card with no room for its
+// scratch buffers fails here, where the caller can keep the CPU, and not at the first clip.
 func NewWhisperDecoder(dec *whisper.Decoder, ptx PTX) (*WhisperDecoder, error) {
-	return whisperDecoderFrom(dec.Weights(), ptx)
+	t, err := whisperDecoderFrom(dec.Weights(), ptx)
+	if err != nil {
+		return nil, err
+	}
+	c := t.cfg
+	err = t.Begin(make([]float32, c.MaxSource*c.D))
+	if err == nil {
+		// a conditioned prompt: half the target positions and the task's tokens
+		_, err = t.Forward(make([]float32, min(c.MaxTarget/2+4, c.MaxTarget)*c.D), 0, true)
+	}
+	if err != nil {
+		_ = t.Close()
+		return nil, err
+	}
+	t.nSrc = 0
+	return t, nil
+}
+
+// Placement says how the weights are held, for the line serve prints.
+func (t *WhisperDecoder) Placement() string {
+	if t.half {
+		return "weights resident, f16"
+	}
+	return "weights resident"
 }
 
 func whisperDecHalfHolds(w whisper.DecoderWeights) bool {

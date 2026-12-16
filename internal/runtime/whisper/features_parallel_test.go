@@ -2,12 +2,14 @@ package whisper
 
 import (
 	"math/rand"
+	"runtime"
 	"slices"
 	"testing"
 )
 
 // TestLogMel_sameOnOneWorker: the frames come out the same bits whichever worker computes them.
 func TestLogMel_sameOnOneWorker(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
 	rng := rand.New(rand.NewSource(1))
 	x := make([]float64, nfft+hop*37+11)
 	for i := range x {

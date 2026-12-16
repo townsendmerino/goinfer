@@ -1,6 +1,9 @@
 package whisper
 
-import "sync"
+import (
+	"errors"
+	"sync"
+)
 
 // DecoderDevice runs the decoder's layer stack and head on another device, from the weights the decoder exports. It holds one request's caches: Begin
 // starts the next request over them, so a decoder with a device steps one State at a time (a State that another has replaced returns an error).
@@ -46,9 +49,73 @@ func (d *Decoder) Weights() DecoderWeights {
 	return w
 }
 
-// SetDevice moves every State started afterwards to dev (nil returns to the CPU). The decoder owns dev: Close closes it. A planted defect always runs on
-// the CPU: the defects are the CPU computation's.
-func (d *Decoder) SetDevice(dev DecoderDevice) { d.dev = dev }
+// deviceSlot is a device and the one request it holds. Its lock makes a step's check that the device still holds the State's request, and the step, one act:
+// States of several goroutines take the device from each other with errStateReplaced, never with another request's logits.
+type deviceSlot struct {
+	mu  sync.Mutex
+	dev DecoderDevice // nil once closed
+	run int           // counts the requests begun; the device holds the last
+}
+
+func (s *deviceSlot) begin(enc []float32) (run int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dev == nil {
+		return 0, errDecoderClosed
+	}
+	s.run++ // also when Begin fails: the request before it is gone
+	return s.run, s.dev.Begin(enc)
+}
+
+func (s *deviceSlot) forward(run int, x []float32, pos int, all bool) ([]float32, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dev == nil || run != s.run {
+		return nil, errStateReplaced
+	}
+	return s.dev.Forward(x, pos, all)
+}
+
+func (s *deviceSlot) close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dev := s.dev
+	s.dev = nil
+	if dev == nil {
+		return nil
+	}
+	return dev.Close()
+}
+
+// SetDevice moves every State started afterwards to dev (nil returns to the CPU) and closes the device it replaces, whose States then return an error. The
+// decoder owns dev: Close closes it, and a closed decoder closes it at once. Call it before the decoder is shared. A planted defect always runs on the CPU:
+// the defects are the CPU computation's.
+func (d *Decoder) SetDevice(dev DecoderDevice) error {
+	var err error
+	if d.dev != nil {
+		err = d.dev.close()
+	}
+	d.dev = nil
+	if dev == nil {
+		return err
+	}
+	if d.closed {
+		return errors.Join(errDecoderClosed, dev.Close())
+	}
+	d.dev = &deviceSlot{dev: dev}
+	return err
+}
+
+// DevicePlacement says how the device holds the weights, when there is one and it says.
+func (d *Decoder) DevicePlacement() string {
+	if d.dev == nil {
+		return ""
+	}
+	if p, ok := d.dev.dev.(interface{ Placement() string }); ok {
+		return p.Placement()
+	}
+	return ""
+}
 
 var (
 	devicesMu sync.Mutex
@@ -75,6 +142,8 @@ func (d *Decoder) UseDevice(name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	d.SetDevice(dev)
+	if err := d.SetDevice(dev); err != nil {
+		return false, err
+	}
 	return true, nil
 }

@@ -5,6 +5,7 @@ package towers
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
@@ -50,7 +51,8 @@ type AudioTower struct {
 	layers          []audioLayer // every layer's weights on the device; streamed: one slot, refilled per layer from host
 	host            []audio.WhisperLayerWeights
 	streamed        bool
-	half            bool // the layers' projection weights are f16
+	half            bool     // the layers' projection weights are f16
+	halfBuf         []uint16 // fillLayer's, one projection at a time
 	lnW, lnB        Buffer
 	geluErf, im2col Pipeline
 	planted         audioDefect
@@ -176,7 +178,9 @@ func (t *AudioTower) fillLayer(dst *audioLayer, h *audio.WhisperLayerWeights) er
 	}{{&dst.q, h.QW}, {&dst.k, h.KW}, {&dst.v, h.VW}, {&dst.o, h.OW}, {&dst.fc1, h.FC1W}, {&dst.fc2, h.FC2W}} {
 		var err error
 		if u.p.half {
-			err = gpu.Upload(u.p.w, toHalf(u.x))
+			t.halfBuf = slices.Grow(t.halfBuf[:0], len(u.x))[:len(u.x)]
+			linalg.F32ToF16Slice(t.halfBuf, u.x)
+			err = gpu.Upload(u.p.w, t.halfBuf)
 		} else {
 			err = gpu.Upload(u.p.w, u.x)
 		}
@@ -205,12 +209,16 @@ func halfHolds(layers []audio.WhisperLayerWeights) bool {
 
 // halfExact reports whether f16 holds every value of ws exactly.
 func halfExact(ws ...[]float32) bool {
+	var h [1024]uint16
+	var back [1024]float32
 	for _, w := range ws {
-		back := make([]float32, len(w))
-		linalg.F16ToF32Slice(back, toHalf(w))
-		for i, v := range w {
-			if math.Float32bits(v) != math.Float32bits(back[i]) {
-				return false
+		for c := range slices.Chunk(w, len(h)) {
+			linalg.F32ToF16Slice(h[:len(c)], c)
+			linalg.F16ToF32Slice(back[:len(c)], h[:len(c)])
+			for i, v := range c {
+				if math.Float32bits(v) != math.Float32bits(back[i]) {
+					return false
+				}
 			}
 		}
 	}

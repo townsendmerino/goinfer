@@ -36,14 +36,20 @@ func halfEven(x []float32) []float32 {
 	return out
 }
 
-// audioCosines is the 100th lowest per-position cosine between two [positions][d] outputs, and the median.
-func audioCosines(a, b []float32, d int) (low, mid float64) {
+// audioCosines is the lowest per-position cosine between two [positions][d] outputs but for a fifteenth of them (the 100th of 1500), and the median. A value
+// that is no number fails the test.
+func audioCosines(t *testing.T, a, b []float32, d int) (low, mid float64) {
+	t.Helper()
+	isNaN := func(v float32) bool { return v != v }
+	if slices.ContainsFunc(a, isNaN) || slices.ContainsFunc(b, isNaN) {
+		t.Fatal("the encoder's output holds NaN")
+	}
 	var cs []float64
 	for r := 0; r+d <= len(a); r += d {
 		cs = append(cs, audioMinCosine(a[r:r+d], b[r:r+d], d))
 	}
 	slices.Sort(cs)
-	return cs[min(99, len(cs)-1)], cs[len(cs)/2]
+	return cs[len(cs)/15], cs[len(cs)/2]
 }
 
 func halfTestOps(t *testing.T) *towerOps {
@@ -151,7 +157,7 @@ func TestAttnHalf_matchesFloat64(t *testing.T) {
 		}
 		clean := worst(t)
 		t.Logf("%d keys, %d heads: max error %.2e", c.T, c.nH, clean)
-		if clean > 1e-3 { // the probabilities' rounding to f16: at most 2^-11 of the largest value
+		if !(clean <= 1e-3) { // the probabilities' rounding to f16: at most 2^-11 of the largest value
 			t.Errorf("%d keys, %d heads: max error %.3e against float64, want <= 1e-3", c.T, c.nH, clean)
 		}
 		if c.defect != 0 {
@@ -159,7 +165,7 @@ func TestAttnHalf_matchesFloat64(t *testing.T) {
 				testgate.SetForTest(t, &towerAttnDefect, c.defect)
 				bad := worst(t)
 				t.Logf("max error %.2e", bad)
-				if bad < 1e-2 {
+				if !(bad >= 1e-2) {
 					t.Errorf("the planted defect leaves the error at %.3e: the test cannot see it", bad)
 				}
 			})
@@ -212,10 +218,10 @@ func TestAudioEncoder_halfMatchesF32(t *testing.T) {
 	for i := range nudged {
 		nudged[i] *= 1 + float32((i*7919)%3-1)/2048
 	}
-	f16Low, f16Mid := audioCosines(got, want, enc.Cfg.DModel)
-	low, mid := audioCosines(run(false, f32only, false, nudged), want, enc.Cfg.DModel)
+	f16Low, f16Mid := audioCosines(t, got, want, enc.Cfg.DModel)
+	low, mid := audioCosines(t, run(false, f32only, false, nudged), want, enc.Cfg.DModel)
 	t.Logf("f16: 100th worst %.8f, median %.8f; f32 on a nudged input: %.8f, %.8f", f16Low, f16Mid, low, mid)
-	if 1-f16Low > 2*(1-low) || 1-f16Mid > 2*(1-mid) {
+	if !(1-f16Low <= 2*(1-low) && 1-f16Mid <= 2*(1-mid)) {
 		t.Errorf("the f16 tower is further from the f32 one (%.8f, median %.8f) than twice what a nudged input moves it (%.8f, median %.8f)", f16Low, f16Mid, low, mid)
 	}
 	if slices.Equal(got, want) {
