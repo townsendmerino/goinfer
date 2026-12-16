@@ -174,6 +174,60 @@ fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
 }
 `
 
+// GegluErfQuantWGSL is GegluQuantWGSL's exact-erf GELU twin (decoder.FeatGatedGELUErf: Spark-X2.5). Same bindings and
+// fused quantize shape; erf uses the Abramowitz & Stegun 7.1.26 rational approximation (max error < 1.5e-7, float32
+// precision, with -ax*ax <= 0 so exp() never overflows for any finite input).
+const GegluErfQuantWGSL = `
+struct P { n: u32, np: u32, _b: u32, _c: u32 };
+@group(0) @binding(0) var<storage, read>       gate:   array<f32>;  // [n]
+@group(0) @binding(1) var<storage, read>       up:     array<f32>;  // [n]
+@group(0) @binding(2) var<storage, read_write> qout:   array<u32>;  // [np/4] packed int8
+@group(0) @binding(3) var<storage, read_write> scales: array<f32>;  // [1]
+@group(0) @binding(4) var<uniform>             p:      P;
+var<workgroup> sh: array<f32, 64>;
+fn erf_approx(x: f32) -> f32 {
+    let ax = abs(x);
+    let t = 1.0 / (1.0 + 0.3275911 * ax);
+    let q = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    let r = 1.0 - q * exp(-ax * ax);
+    return select(r, -r, x < 0.0);
+}
+fn geglu_erf_up(g: f32, u: f32) -> f32 { return 0.5 * g * (1.0 + erf_approx(g * 0.7071067811865475)) * u; }
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
+    let t = lid.x;
+    var mx: f32 = 0.0;
+    for (var i: u32 = t; i < p.n; i = i + 64u) { mx = max(mx, abs(geglu_erf_up(gate[i], up[i]))); }
+    sh[t] = mx;
+    workgroupBarrier();
+    var stride: u32 = 32u;
+    loop {
+        if (stride == 0u) { break; }
+        if (t < stride) { sh[t] = max(sh[t], sh[t + stride]); }
+        workgroupBarrier();
+        stride = stride / 2u;
+    }
+    var s: f32 = sh[0] / 127.0;
+    if (s == 0.0) { s = 1.0; }
+    if (t == 0u) { scales[0] = s; }
+    let invs = 1.0 / s;
+    let nw = p.np / 4u;
+    for (var wi: u32 = t; wi < nw; wi = wi + 64u) {
+        var word: u32 = 0u;
+        for (var j: u32 = 0u; j < 4u; j = j + 1u) {
+            let k = wi * 4u + j;
+            var q: i32 = 0;
+            if (k < p.n) {
+                q = i32(round(geglu_erf_up(gate[k], up[k]) * invs));
+                if (q > 127) { q = 127; } else if (q < -127) { q = -127; }
+            }
+            word = word | ((u32(q) & 0xffu) << (8u * j));
+        }
+        qout[wi] = word;
+    }
+}
+`
+
 // LayerNormQuantWGSL fuses a bias-free LayerNorm (decoder.FeatLayerNorm: Cohere, Command-R7B) into the int8 activation
 // quantize: xn = (x - mean)·inv·weight with inv = 1/sqrt(var + eps), max-abs'd and packed in one dispatch. Its bindings
 // and uniform are RmsnormQuantWGSL's (p.addone is unused), so the runner binds it in that kernel's place

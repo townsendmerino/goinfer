@@ -299,6 +299,9 @@ type RunModel struct {
 	// does not go through BuildResident) leaves it at its Go zero value, and that must stay the SiLU behavior those tests
 	// assume. BuildResident sets it to `m.BackendView().GatedAct() == 0`. Why: docs/code-notes/gpu.md#runModel.gatedGELU.
 	GatedGELU bool
+	// GatedGELUErf (FeatGatedGELUErf, Spark-X2.5) selects exact-erf gelu(gate)·up over SiLU/GELU-tanh in the gated MLP.
+	// Mutually exclusive with GatedGELU; batched prefill declines it (RunModelToPrefill).
+	GatedGELUErf bool
 	// pleDim is a Gemma 4 E-model's per-layer input width; 0 for every other model. With it the resident row is
 	// [hidden ‖ layers·pleDim] and each dense layer runs the per-layer-embedding branch.
 	PleDim int
