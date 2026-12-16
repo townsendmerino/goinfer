@@ -40,11 +40,15 @@ const (
 	DefaultWarnPolls                 = 2
 )
 
-// PressureConfig holds the thresholds for PressureEvaluator. Zero fields take defaults where appropriate.
+// PressureConfig holds the thresholds for PressureEvaluator. Zero rate fields take their defaults.
 type PressureConfig struct {
-	Mode                PressureMode
-	SwapGrowthLimit     int64 // load-time disk swap growth over baseline (default 512 MiB from GOINFER_SWAP_GUARD)
-	BackstopLimit       int64 // serving-time system disk swap growth backstop (default 4096 MiB)
+	Mode PressureMode
+	// BackstopLimit is the growth of system-wide disk swap over its baseline that trips; 0 disables it.
+	BackstopLimit int64
+	// SelfSwapLimit is the growth of the process's own swap (PressureSample.SelfSwapBytes) that trips; 0 disables it.
+	SelfSwapLimit int64
+	// NoIORateTrips disables the trips on system-wide disk swap I/O rates.
+	NoIORateTrips       bool
 	SwapInRateLimit     int64
 	SwapOutRateLimit    int64
 	WarnSwapIORateLimit int64
@@ -72,24 +76,41 @@ func (c PressureConfig) withDefaults() PressureConfig {
 	return c
 }
 
-// DefaultServingPressureConfig builds serving defaults honoring GOINFER_SWAP_GUARD (ThresholdBytes).
-func DefaultServingPressureConfig(thresholdBytes, thresholdMB int64) PressureConfig {
-	back := max(int64(BackstopMB), thresholdMB) * (1 << 20)
+// systemLimitBytes is the system-wide disk swap growth that trips where no per-process figure is the primary trip: a valid
+// GOINFER_SWAP_GUARD in MB when one is set, else BackstopMB.
+func systemLimitBytes() int64 {
+	if mb, set := explicitThresholdMB(); set {
+		return mb << 20
+	}
+	return BackstopMB << 20
+}
+
+// DefaultServingPressureConfig is the serving guard's configuration under the current GOINFER_SWAP_GUARD.
+func DefaultServingPressureConfig() PressureConfig {
 	return PressureConfig{
-		Mode:            PressureModeServing,
-		SwapGrowthLimit: thresholdBytes,
-		BackstopLimit:   back,
-		ResumeAfter:     ResumeAfter,
+		Mode:          PressureModeServing,
+		BackstopLimit: systemLimitBytes(),
+		ResumeAfter:   ResumeAfter,
 	}.withDefaults()
 }
 
-// DefaultLoadPressureConfig builds load-time defaults honoring GOINFER_SWAP_GUARD (ThresholdBytes).
-func DefaultLoadPressureConfig(thresholdBytes int64) PressureConfig {
-	return PressureConfig{
-		Mode:            PressureModeLoad,
-		SwapGrowthLimit: thresholdBytes,
-		BackstopLimit:   thresholdBytes,
-	}.withDefaults()
+// loadPressureConfig is the load-time guard's configuration on goos. On macOS it trips on kernel pressure and disk swap I/O
+// rates; macOS has no per-process disk-swap figure (task_vm_info.compressed counts pages compressed in RAM). On Linux it
+// trips on the process's own VmSwap at the GOINFER_SWAP_GUARD threshold and on PSI, never on system-wide I/O rates, which
+// other processes drive; selfReadable false falls back to system-wide growth at that threshold.
+func loadPressureConfig(goos string, selfReadable bool) PressureConfig {
+	threshold, mb, _ := ThresholdBytes()
+	c := PressureConfig{Mode: PressureModeLoad, BackstopLimit: systemLimitBytes()}
+	if goos == "linux" {
+		c.NoIORateTrips = true
+		if selfReadable {
+			c.SelfSwapLimit = threshold
+			c.BackstopLimit = max(int64(BackstopMB), mb) << 20
+		} else {
+			c.BackstopLimit = threshold
+		}
+	}
+	return c.withDefaults()
 }
 
 // PressureEvent is the state transition PressureEvaluator.Observe returns.
@@ -101,25 +122,58 @@ const (
 	EventResume
 )
 
-type ioPoint struct {
-	t       time.Time
-	in, out int64
+// A full swap device trips only while it is still filling: at or over swapFullTrip of capacity, with more than
+// swapGrowthActive added since its low-water mark. swapFullWarn counts as WARN for the warn-plus-I/O trip.
+const (
+	swapFullTrip           = 0.85
+	swapFullWarn           = 0.75
+	swapGrowthActive int64 = 64 << 20
+)
+
+// swapPoint is one reading of a pair of swap figures: the I/O counters (a in, b out) or bytes used (a).
+type swapPoint struct {
+	t    time.Time
+	a, b int64
 }
 
-// PressureEvaluator is the pure, deterministic state machine behind StartPressure.
-// It separates active memory distress (kernel pressure level, Linux PSI, swap saturation, and disk swap I/O rate)
-// from cold pages compressed in RAM (macOS compressor / Linux zram), and auto-recovers once pressure subsides.
+// swapWindow holds the readings of the last RateWindow and, always, the one before the newest, so a poll that arrives
+// late is still differenced against what preceded it.
+type swapWindow []swapPoint
+
+// add records p and returns how far a and b have risen since the oldest reading held.
+func (w *swapWindow) add(p swapPoint, window time.Duration) (da, db int64) {
+	pts := append(*w, p)
+	keep, cutoff := 0, p.t.Add(-window)
+	for keep < len(pts)-2 && pts[keep].t.Before(cutoff) {
+		keep++
+	}
+	pts = append(pts[:0], pts[keep:]...)
+	*w = pts
+	return max(p.a-pts[0].a, 0), max(p.b-pts[0].b, 0)
+}
+
+// PressureEvaluator is the pure, deterministic state machine behind StartPressure. Conditions on how much swap is in use
+// (the backstop, a full swap device) trip on growth and never hold a trip: clearing is decided only by what is happening
+// now. The rules and their reasons: docs/code-notes/guards.md.
 type PressureEvaluator struct {
 	cfg PressureConfig
 
-	hasBase      bool
-	swapBase     int64
-	warnStreak   int
-	ioWin        []ioPoint
+	hasBase    bool
+	swapBase   int64 // backstop baseline
+	swapLow    int64 // low-water mark for the full-swap trip
+	hasSelf    bool
+	selfBase   int64
+	warnStreak int
+	io, used   swapWindow
+
+	// Which signals have ever answered: one that has and now does not blocks recovery.
+	seenLevel, seenIO, seenPSI, seenSwap bool
+
 	tripped      bool
 	tripReason   string
 	hasCalmSince bool
 	calmSince    time.Time
+	last         time.Time
 }
 
 // NewPressureEvaluator constructs a PressureEvaluator with cfg's defaults applied.
@@ -127,132 +181,140 @@ func NewPressureEvaluator(cfg PressureConfig) *PressureEvaluator {
 	return &PressureEvaluator{cfg: cfg.withDefaults()}
 }
 
-// Rebaseline resets the swap-used baseline to the next observed sample and clears any active trip.
+// Rebaseline resets the swap baselines to the next observed sample and clears any active trip.
 // Returns true if the evaluator was tripped (so the caller should fire OnResume once).
 func (e *PressureEvaluator) Rebaseline() bool {
 	was := e.tripped
-	e.hasBase = false
-	e.warnStreak = 0
-	e.ioWin = e.ioWin[:0]
-	e.tripped = false
-	e.tripReason = ""
-	e.hasCalmSince = false
+	*e = PressureEvaluator{cfg: e.cfg, seenLevel: e.seenLevel, seenIO: e.seenIO, seenPSI: e.seenPSI, seenSwap: e.seenSwap}
 	return was
 }
 
+// Miss records a poll whose probe failed. Time without a reading is not calm time.
+func (e *PressureEvaluator) Miss() { e.hasCalmSince = false }
+
 // Observe evaluates one sample taken at now and returns any state transition plus a human-readable reason.
 func (e *PressureEvaluator) Observe(now time.Time, s probe.PressureSample) (PressureEvent, string) {
-	if s.SwapKnown && !e.hasBase {
-		e.swapBase = s.SwapUsedBytes
-		e.hasBase = true
+	if !e.last.IsZero() && now.Sub(e.last) > e.cfg.RateWindow {
+		e.hasCalmSince = false
 	}
+	e.last = now
+	e.seenLevel = e.seenLevel || s.Level != probe.PressureUnknown
+	e.seenIO = e.seenIO || s.SwapIOKnown
+	e.seenPSI = e.seenPSI || s.PSIKnown
+	e.seenSwap = e.seenSwap || s.SwapKnown
 
-	var deltaIn, deltaOut int64
+	var deltaIn, deltaOut, deltaUsed int64
 	if s.SwapIOKnown {
-		e.ioWin = append(e.ioWin, ioPoint{t: now, in: s.SwapInBytes, out: s.SwapOutBytes})
-		cutoff := now.Add(-e.cfg.RateWindow)
-		keep := 0
-		for keep < len(e.ioWin)-1 && e.ioWin[keep].t.Before(cutoff) {
-			keep++
-		}
-		if keep > 0 {
-			e.ioWin = append(e.ioWin[:0], e.ioWin[keep:]...)
-		}
-		oldest := e.ioWin[0]
-		if s.SwapInBytes > oldest.in {
-			deltaIn = s.SwapInBytes - oldest.in
-		}
-		if s.SwapOutBytes > oldest.out {
-			deltaOut = s.SwapOutBytes - oldest.out
-		}
+		deltaIn, deltaOut = e.io.add(swapPoint{t: now, a: s.SwapInBytes, b: s.SwapOutBytes}, e.cfg.RateWindow)
 	}
-
-	if s.Level >= probe.PressureWarn {
+	if s.SwapKnown {
+		deltaUsed, _ = e.used.add(swapPoint{t: now, a: s.SwapUsedBytes}, e.cfg.RateWindow)
+		if !e.hasBase {
+			e.swapBase, e.swapLow, e.hasBase = s.SwapUsedBytes, s.SwapUsedBytes, true
+		}
+		e.swapLow = min(e.swapLow, s.SwapUsedBytes)
+	}
+	if s.SelfSwapKnown && !e.hasSelf {
+		e.selfBase, e.hasSelf = s.SelfSwapBytes, true
+	}
+	if s.Level == probe.PressureWarn || swapFullness(s) >= swapFullWarn {
 		e.warnStreak++
 	} else {
 		e.warnStreak = 0
 	}
 
-	tripWhy := e.checkTrip(s, deltaIn, deltaOut)
-	if tripWhy != "" {
-		e.hasCalmSince = false
-		if !e.tripped {
-			e.tripped = true
-			e.tripReason = tripWhy
-			return EventTrip, tripWhy
+	if !e.tripped {
+		why := e.checkTrip(s, deltaIn, deltaOut)
+		if why == "" {
+			return EventNone, ""
 		}
-		return EventNone, ""
+		e.tripped, e.tripReason, e.hasCalmSince = true, why, false
+		return EventTrip, why
 	}
 
-	if !e.tripped || e.cfg.ResumeAfter <= 0 {
+	if e.cfg.ResumeAfter <= 0 || !e.isCalm(s, deltaIn, deltaOut, deltaUsed) {
+		e.hasCalmSince = false
 		return EventNone, ""
 	}
-	if e.isCalm(s, deltaIn, deltaOut) {
-		if !e.hasCalmSince {
-			e.calmSince = now
-			e.hasCalmSince = true
-		} else if now.Sub(e.calmSince) >= e.cfg.ResumeAfter {
-			prev := e.tripReason
-			e.tripped = false
-			e.tripReason = ""
-			e.hasCalmSince = false
-			return EventResume, prev
-		}
-	} else {
-		e.hasCalmSince = false
+	if !e.hasCalmSince {
+		e.calmSince, e.hasCalmSince = now, true
+		return EventNone, ""
 	}
-	return EventNone, ""
+	if now.Sub(e.calmSince) < e.cfg.ResumeAfter {
+		return EventNone, ""
+	}
+	prev := e.tripReason
+	e.tripped, e.tripReason, e.hasCalmSince = false, "", false
+	// What is in swap now is the new zero: the next trip needs new growth.
+	if s.SwapKnown {
+		e.swapBase, e.swapLow = s.SwapUsedBytes, s.SwapUsedBytes
+	}
+	if s.SelfSwapKnown {
+		e.selfBase = s.SelfSwapBytes
+	}
+	return EventResume, prev
 }
 
+func swapFullness(s probe.PressureSample) float64 {
+	if !s.SwapKnown || s.SwapTotalBytes <= 0 {
+		return 0
+	}
+	return float64(s.SwapUsedBytes) / float64(s.SwapTotalBytes)
+}
+
+// checkTrip says why s trips an untripped guard, or "".
 func (e *PressureEvaluator) checkTrip(s probe.PressureSample, deltaIn, deltaOut int64) string {
 	if s.Level == probe.PressureCritical {
-		if s.PSIKnown && (s.PSIFullAvg10 >= 10.0 || s.PSISomeAvg10 >= 25.0) {
+		if s.PSIKnown {
 			return fmt.Sprintf("kernel memory pressure critical (PSI some avg10=%.1f%%, full avg10=%.1f%%)", s.PSISomeAvg10, s.PSIFullAvg10)
-		}
-		if s.SwapKnown && s.SwapTotalBytes > 0 && float64(s.SwapUsedBytes)/float64(s.SwapTotalBytes) >= 0.85 {
-			pct := 100 * float64(s.SwapUsedBytes) / float64(s.SwapTotalBytes)
-			return fmt.Sprintf("swap saturation critical (%.0f%% of %.1f MiB swap used)", pct, float64(s.SwapTotalBytes)/(1<<20))
 		}
 		return "kernel memory pressure critical"
 	}
-
-	diskSwap := !s.ZramOnly
-	if diskSwap && s.SwapIOKnown {
+	if f := swapFullness(s); f >= swapFullTrip && s.SwapUsedBytes-e.swapLow > swapGrowthActive {
+		return fmt.Sprintf("swap saturation critical (%.0f%% of %.1f MiB swap used, and filling)", 100*f, float64(s.SwapTotalBytes)/(1<<20))
+	}
+	if s.ZramOnly {
+		return ""
+	}
+	if !e.cfg.NoIORateTrips && s.SwapIOKnown {
 		if deltaIn > e.cfg.SwapInRateLimit {
 			return fmt.Sprintf("active disk swap-in thrashing (+%.1f MiB in %s)", float64(deltaIn)/(1<<20), e.cfg.RateWindow)
 		}
 		if deltaOut > e.cfg.SwapOutRateLimit {
 			return fmt.Sprintf("active disk swap-out burst (+%.1f MiB in %s)", float64(deltaOut)/(1<<20), e.cfg.RateWindow)
 		}
-		if s.Level == probe.PressureWarn && e.warnStreak >= e.cfg.WarnPolls && deltaIn+deltaOut > e.cfg.WarnSwapIORateLimit {
+		if e.warnStreak >= e.cfg.WarnPolls && deltaIn+deltaOut > e.cfg.WarnSwapIORateLimit {
 			return fmt.Sprintf("sustained kernel memory warning with active disk swap I/O (+%.1f MiB in %s)", float64(deltaIn+deltaOut)/(1<<20), e.cfg.RateWindow)
 		}
 	}
-
-	if diskSwap && s.SwapKnown && e.hasBase {
-		growth := s.SwapUsedBytes - e.swapBase
-		limit := e.cfg.BackstopLimit
-		if e.cfg.Mode == PressureModeLoad {
-			limit = e.cfg.SwapGrowthLimit
+	if e.cfg.SelfSwapLimit > 0 && s.SelfSwapKnown && e.hasSelf {
+		if growth := s.SelfSwapBytes - e.selfBase; growth > e.cfg.SelfSwapLimit {
+			return fmt.Sprintf("this process's swap (VmSwap, with descendants) grew +%.1f MiB over baseline", float64(growth)/(1<<20))
 		}
-		if limit > 0 && growth > limit {
+	}
+	if s.SwapKnown && e.hasBase && e.cfg.BackstopLimit > 0 {
+		if growth := s.SwapUsedBytes - e.swapBase; growth > e.cfg.BackstopLimit {
 			return fmt.Sprintf("system disk swap grew +%.1f MiB over baseline (%.1f MiB used now)", float64(growth)/(1<<20), float64(s.SwapUsedBytes)/(1<<20))
 		}
 	}
 	return ""
 }
 
-func (e *PressureEvaluator) isCalm(s probe.PressureSample, deltaIn, deltaOut int64) bool {
-	if s.Level >= probe.PressureWarn {
+// isCalm reports whether nothing is going wrong at this poll. WARN by itself is calm, as it does not trip by itself.
+func (e *PressureEvaluator) isCalm(s probe.PressureSample, deltaIn, deltaOut, deltaUsed int64) bool {
+	switch {
+	case e.seenLevel && s.Level == probe.PressureUnknown,
+		e.seenIO && !s.SwapIOKnown,
+		e.seenPSI && !s.PSIKnown,
+		e.seenSwap && !s.SwapKnown:
 		return false
-	}
-	if s.PSIKnown && (s.PSISomeAvg10 >= 5.0 || s.PSIFullAvg10 >= 1.0) {
+	case s.Level == probe.PressureCritical:
 		return false
-	}
-	if s.SwapKnown && s.SwapTotalBytes > 0 && float64(s.SwapUsedBytes)/float64(s.SwapTotalBytes) >= 0.80 {
+	case s.PSIKnown && (s.PSISomeAvg10 >= 5.0 || s.PSIFullAvg10 >= 1.0):
 		return false
-	}
-	if !s.ZramOnly && s.SwapIOKnown && (deltaIn > 0 || deltaOut > 0) {
+	case !s.ZramOnly && (deltaIn > 0 || deltaOut > 0):
+		return false
+	case deltaUsed > swapGrowthActive:
 		return false
 	}
 	return true
@@ -260,16 +322,24 @@ func (e *PressureEvaluator) isCalm(s probe.PressureSample, deltaIn, deltaOut int
 
 // PressureBanner describes the active pressure guard configuration for startup logs.
 func PressureBanner(cfg PressureConfig, first probe.PressureSample) string {
+	trips := "kernel pressure critical"
+	if first.PSIKnown {
+		trips = "PSI some>=25% or full>=10%"
+	}
+	switch {
+	case first.ZramOnly:
+		trips += fmt.Sprintf(", or zram swap >= %d%% and filling", int(100*swapFullTrip))
+	case cfg.SelfSwapLimit > 0:
+		trips += fmt.Sprintf(", server swap +%d MiB over baseline, system swap +%d MiB as a backstop", cfg.SelfSwapLimit>>20, cfg.BackstopLimit>>20)
+	case cfg.NoIORateTrips:
+		trips += fmt.Sprintf(", or system swap +%d MiB over baseline (no per-process swap reading)", cfg.BackstopLimit>>20)
+	default:
+		trips += fmt.Sprintf(", active disk swap I/O, or system disk swap +%d MiB", cfg.BackstopLimit>>20)
+	}
 	if cfg.Mode == PressureModeLoad {
-		if first.ZramOnly {
-			return fmt.Sprintf("kernel pressure / PSI critical or swap >= 85%% (zram-only swap, poll %s)", LoadPollInterval)
-		}
-		return fmt.Sprintf("kernel pressure critical, disk swap I/O thrash, or system disk swap +%d MiB (poll %s)", cfg.SwapGrowthLimit/(1<<20), LoadPollInterval)
+		return fmt.Sprintf("%s (poll %s)", trips, LoadPollInterval)
 	}
-	if first.ZramOnly {
-		return fmt.Sprintf("kernel pressure / PSI (some>=25%%, full>=10%%) or zram swap >= 85%% (auto-recovers after %s calm)", cfg.ResumeAfter)
-	}
-	return fmt.Sprintf("kernel pressure + active disk swap I/O rate, system disk swap +%d MiB backstop (auto-recovers after %s calm)", cfg.BackstopLimit/(1<<20), cfg.ResumeAfter)
+	return fmt.Sprintf("%s (auto-recovers after %s calm)", trips, cfg.ResumeAfter)
 }
 
 // StartServing arms the live OS pressure+rate guard for serving when probe.ReadPressure is supported on this platform.
@@ -280,11 +350,10 @@ func StartServing(label string, onTrip func(reason string), onResume func(reason
 	if !ok {
 		return nil, "", false, false
 	}
-	thresholdBytes, thresholdMB, on := ThresholdBytes()
-	if !on {
+	if _, _, on := ThresholdBytes(); !on {
 		return nil, "", true, true
 	}
-	cfg := DefaultServingPressureConfig(thresholdBytes, thresholdMB)
+	cfg := DefaultServingPressureConfig()
 	banner = PressureBanner(cfg, first)
 	var once sync.Once
 	wrappedRead := func() (probe.PressureSample, bool) {
@@ -339,6 +408,7 @@ func StartPressure(label string, read func() (probe.PressureSample, bool), cfg P
 			case now := <-tk.C:
 				s, ok := read()
 				if !ok {
+					ev.Miss()
 					continue
 				}
 				switch event, why := ev.Observe(now, s); event {

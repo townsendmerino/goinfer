@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"io/fs"
 	"runtime"
 	"testing"
 )
@@ -43,24 +44,21 @@ func TestParseLinuxSwapsZramOnly(t *testing.T) {
 }
 
 func TestClassifyLinuxPressure(t *testing.T) {
-	const gb = int64(1 << 30)
 	for _, tc := range []struct {
-		name                string
-		some, full          float64
-		psiOK               bool
-		swapUsed, swapTotal int64
-		swapOK              bool
-		want                PressureLevel
+		name       string
+		some, full float64
+		psiOK      bool
+		swapOK     bool
+		want       PressureLevel
 	}{
-		{"calm", 0.5, 0.0, true, 1 * gb, 8 * gb, true, PressureNormal},
-		{"psi some warn", 12.0, 0.5, true, 0, 8 * gb, true, PressureWarn},
-		{"psi full critical", 15.0, 11.0, true, 0, 0, true, PressureCritical},
-		{"psi some critical swapless", 26.0, 0.0, true, 0, 0, true, PressureCritical},
-		{"swap 80% warn", 0, 0, true, 8 * gb, 10 * gb, true, PressureWarn},
-		{"swap 88% critical before oomd 90%", 0, 0, true, 88 * gb / 10, 10 * gb, true, PressureCritical},
-		{"both unknown", 0, 0, false, 0, 0, false, PressureUnknown},
+		{"calm", 0.5, 0.0, true, true, PressureNormal},
+		{"psi some warn", 12.0, 0.5, true, true, PressureWarn},
+		{"psi full critical", 15.0, 11.0, true, true, PressureCritical},
+		{"psi some critical swapless", 26.0, 0.0, true, true, PressureCritical},
+		{"a full swap device is not a pressure level", 0, 0, true, true, PressureNormal},
+		{"both unknown", 0, 0, false, false, PressureUnknown},
 	} {
-		if got := classifyLinuxPressure(tc.some, tc.full, tc.psiOK, tc.swapUsed, tc.swapTotal, tc.swapOK); got != tc.want {
+		if got := classifyLinuxPressure(tc.some, tc.full, tc.psiOK, tc.swapOK); got != tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -91,4 +89,42 @@ func TestReadPressure_live(t *testing.T) {
 		t.Errorf("SwapIOBytes = (%d, %d, %v)", inB, outB, ioOK)
 	}
 	t.Logf("live pressure: %+v", s)
+}
+
+func TestMergeCgroupPSI(t *testing.T) {
+	psi := func(some, full string, total string) string {
+		return "some avg10=" + some + " avg60=0.00 avg300=0.00 total=1\nfull avg10=" + full + " avg60=0.00 avg300=0.00 total=" + total + "\n"
+	}
+	for _, tc := range []struct {
+		name, cgroup       string
+		files              map[string]string
+		wantSome, wantFull float64
+		wantTotal          uint64
+	}{
+		{"container: the namespaced root is the container's cgroup", "0::/\n",
+			map[string]string{"memory.pressure": psi("40.00", "15.00", "777")}, 40, 15, 777},
+		{"a stalled leaf", "0::/user.slice/app.scope\n",
+			map[string]string{"user.slice/app.scope/memory.pressure": psi("30.00", "12.00", "555")}, 30, 12, 555},
+		{"a stalled ancestor over a quiet leaf", "0::/user.slice/app.scope\n",
+			map[string]string{"user.slice/app.scope/memory.pressure": psi("1.00", "0.00", "5"), "user.slice/memory.pressure": psi("50.00", "20.00", "999")}, 50, 20, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := PressureSample{PSIKnown: true, PSISomeAvg10: 0.5, PSIFullTotalUS: 123456}
+			mergeCgroupPSI(&s, tc.cgroup, func(rel string) (string, error) {
+				if v, ok := tc.files[rel]; ok {
+					return v, nil
+				}
+				return "", fs.ErrNotExist
+			})
+			if s.PSISomeAvg10 != tc.wantSome || s.PSIFullAvg10 != tc.wantFull {
+				t.Errorf("avg10 some/full = %v/%v, want %v/%v", s.PSISomeAvg10, s.PSIFullAvg10, tc.wantSome, tc.wantFull)
+			}
+			if !s.CgroupPSIKnown || s.CgroupPSIFullTotalUS != tc.wantTotal {
+				t.Errorf("cgroup full total = %d (known %v), want %d", s.CgroupPSIFullTotalUS, s.CgroupPSIKnown, tc.wantTotal)
+			}
+			if s.PSIFullTotalUS != 123456 {
+				t.Errorf("system full total became %d; want it untouched", s.PSIFullTotalUS)
+			}
+		})
+	}
 }

@@ -5,7 +5,7 @@ package probe
 // `repotool night`, `repotool bench-peer` and the void rule read it through cmd/hostmem -reclaimable
 // (docs/measurements/hostmem-available-2026-10/README.md). On macOS Available is Reclaimable (Free + FileBacked + Purgeable)
 // plus half of inactive anonymous pages (cold app pages XNU can compress in RAM without touching active working sets),
-// capped at Physical - Wired - Compressed - PressureBuffer; Level still carries kern.memorystatus_level as context.
+// less PressureBuffer and capped at Physical - Wired - Compressed - PressureBuffer; Level still carries kern.memorystatus_level as context.
 // Reclaimable is what the kernel can hand back without compressing or swapping anything. Speculative (part of FileBacked)
 // and App, Wired and Compressed, Activity Monitor's terms, are context. On Linux both Available and Reclaimable are the
 // tighter of /proc/meminfo MemAvailable and any finite cgroup v2 memory limit, and the macOS fields are 0.
@@ -18,7 +18,7 @@ type Reading struct {
 	Source                                   string
 }
 
-// PressureBuffer is held back from the macOS percentage's figure; the owner's choice (docs/measurements/noise-registry.md §8).
+// PressureBuffer is held back from macOS's Available; the owner's choice (docs/measurements/noise-registry.md §8).
 const PressureBuffer = 500 << 20
 
 // TaskVM is another process's memory as task_info(TASK_VM_INFO) reports it, in bytes. Compressed is its pages in the compressor, held

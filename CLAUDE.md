@@ -40,8 +40,11 @@ a darwin host cannot exec, and the shell still reports exit 0.
 `TestEnvVars_docAndCodeAgree` fails on one not listed. A new operator choice is a `decoder.Options` field with a per-model
 accessor; a new diagnostic is a test hook. The list only shrinks (`docs/env-vars.md` § "Policy — where a new setting goes").
 
-**A change to any guard threshold (swap, fit, memory) needs the maintainer's word, the same as a bypass flag.** The swap guard's
-default is 512 MB. A night plan that pins another value records who approved it and when (`swap_guard_approved_by` and
+**Before changing a memory or swap guard, read `docs/code-notes/guards.md`,** and close a guard incident by adding its row to the
+incident test that page names.
+
+**A change to any guard threshold (swap, fit, memory) needs the maintainer's word, the same as a bypass flag.** What trips, and at
+what, is in that page; a Linux load's per-process threshold is 512 MB. A night plan that pins another value records who approved it and when (`swap_guard_approved_by` and
 `swap_guard_approved_on`, which `repotool night add` enforces); only the maintainer writes `swap_guard_approved_by`, and an agent that
 writes it has made the slip a bypass flag is (the timed-run skill, § "Guard thresholds").
 
