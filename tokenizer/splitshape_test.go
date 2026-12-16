@@ -136,10 +136,10 @@ func TestByteLevelKnobs_unknownPreIsReportedNotAssumed(t *testing.T) {
 			"through would have been harmless and this test no longer describes the defect")
 	}
 
-	// qwen4 specifically: cl100k 1-digit split, null normalizer (normOn false), ignore_merges true.
+	// qwen4 specifically: cl100k-marks 1-digit split, null normalizer (normOn false), ignore_merges true.
 	q4, ok := byteLevelKnobs("qwen4")
-	if !ok || q4.maxDigits != 1 || q4.normOn || !q4.ignoreMerges || q4.shape != shapeCl100k {
-		t.Errorf("qwen4 knobs = %+v (known=%v), want maxDigits=1 normOn=false ignoreMerges=true shape=shapeCl100k", q4, ok)
+	if !ok || q4.maxDigits != 1 || q4.normOn || !q4.ignoreMerges || q4.shape != shapeCl100kMarks {
+		t.Errorf("qwen4 knobs = %+v (known=%v), want maxDigits=1 normOn=false ignoreMerges=true shape=shapeCl100kMarks", q4, ok)
 	}
 }
 
