@@ -310,13 +310,9 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		// (TestGlmOcrResidentParityWebGPU).
 		darch.FeatPairwiseRoPE:  true,
 		darch.FeatPairwiseMRoPE: true,
-		// FeatLayerNorm (LayerNormQuantWGSL for bias-free, LayerNormBiasQuantWGSL with bias) and FeatParallelBlock
-		// (the MLP reading the attention's quantized input).
-		darch.FeatLayerNorm:     true,
-		darch.FeatParallelBlock: true,
-		// FeatNonGatedGELUTanh (GeluTanhQuantWGSL, plus optional UpBias/DownBias) and FeatLearnedPos (host-side
-		// PosEmbed[pos] add on every resident entry point): StarCoder2, StarCoder / GPTBigCode, and GPT-2.
-		darch.FeatNonGatedGELUTanh: true,
-		darch.FeatLearnedPos:       true,
+		darch.FeatLayerNorm:        true, // LayerNormQuantWGSL / LayerNormBiasQuantWGSL
+		darch.FeatParallelBlock:    true,
+		darch.FeatNonGatedGELUTanh: true, // GeluTanhQuantWGSL + optional UpBias/DownBias
+		darch.FeatLearnedPos:       true, // host-side PosEmbed[pos] add
 	},
 }
