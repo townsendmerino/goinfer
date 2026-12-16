@@ -250,3 +250,11 @@ pushed at 07:44 PST (`925dd3f3c`), before its first cell, although its text says
 - `raw-remeasure/t0/`, `raw-remeasure/t1/`: one `cell-<block>-<slot>-<label>.jsonl` per cell and `cells.log`. The harness,
   binaries' build, `pairs.sh`, `run20.sh` and `analyze2.py` are in PT20's folder
   (`python3 analyze2.py blocks <this folder>/raw-remeasure/t0 native repacked`).
+
+## The v0.27.0 release notes, corrected 2026-12-16 08:42 PST
+
+At Francis's word ("yeah correct it", 2026-12-16), the v0.27.0 GitHub Release body now says, under "Known gaps", that an
+Inkling 2 file with low-bit experts decodes about 7.8 times slower per token on the CPU with `--native-experts` on than
+re-quantized (1,634 against 209 ms a token, four interleaved pairs, 7.75 to 8.12), linking this record, in place of "about
+three times slower per position in our one reading". A dated "Corrected 2026-12-16" note heads the body, as the 2026-12-13
+correction's does. No CHANGELOG entry carried the figure. The body before and after the edit is in `release-body/`.
