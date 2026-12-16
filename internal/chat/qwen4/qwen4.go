@@ -2,6 +2,7 @@ package qwen4
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -288,32 +289,68 @@ func reorderToolResults(turns []chatcore.Turn) []chatcore.Turn {
 	return out
 }
 
-// ParseTools extracts complete Qwen 4 XML tool calls and leading prose from an assistant reply body
-// (after reasoning has been split off). Truncated blocks missing </tool_call> or </function> are
-// ignored rather than returned with partial arguments. When tools are provided, parameter values
-// follow the declared JSON schema (so string parameters like "75001" stay strings); with nil tools
-// values are parsed as JSON with raw-string fallback.
-// A complete block holding a JSON call ({"name", "arguments"}, the ChatML form) is read too.
+// ParseTools extracts the complete tool calls and leading prose from an assistant reply body (after reasoning has been split
+// off). A block holds Qwen 4's XML form or a JSON call ({"name", "arguments"}, the ChatML form). It ends where its call does,
+// so a </tool_call> or a whole call quoted inside an argument stays that argument's text. A malformed block gives no call, and
+// one whose call never closes ends the scan: what follows may be its own text.
+//
+// With tools, an XML parameter follows its declared JSON schema (a string parameter's 75001 stays a string); with nil tools it
+// is parsed as JSON with raw-string fallback. JSON arguments keep the types they were written with and must be an object.
 func ParseTools(out string, tools []chatcore.Tool) ([]chatcore.ToolCall, string) {
 	lead, rest, ok := strings.Cut(out, ToolCallOpen)
-	if !ok {
-		return nil, strings.TrimSpace(out)
-	}
 	var calls []chatcore.ToolCall
-	for {
-		body, next, hasEnd := strings.Cut(rest, ToolCallClose)
-		if !hasEnd {
+	for ok {
+		n := callEnd(rest)
+		if n < 0 {
 			break
 		}
-		if c, ok := chatcore.CallFromJSON(strings.TrimSpace(body), "arguments"); ok {
-			calls = append(calls, c)
+		body, next, closed := strings.Cut(rest[n:], ToolCallClose)
+		if !closed {
+			break
+		}
+		body = rest[:n] + body
+		if strings.HasPrefix(strings.TrimSpace(body), "{") {
+			if c, ok := jsonCall(body); ok {
+				calls = append(calls, c)
+			}
 		} else if c, ok := toolwire.ParseQwenXMLCall(body, tools); ok {
 			calls = append(calls, c)
 		}
 		_, rest, ok = strings.Cut(next, ToolCallOpen)
-		if !ok {
-			break
-		}
 	}
 	return calls, strings.TrimSpace(lead)
+}
+
+// callEnd is the offset in s, the text after a <tool_call>, past the call it holds: 0 when it holds neither form, -1 when the
+// call does not close.
+func callEnd(s string) int {
+	if strings.HasPrefix(strings.TrimSpace(s), "{") {
+		dec := json.NewDecoder(strings.NewReader(s))
+		var obj json.RawMessage
+		if dec.Decode(&obj) != nil {
+			return -1
+		}
+		return int(dec.InputOffset())
+	}
+	fn := strings.Index(s, "<function=")
+	if end := strings.Index(s, ToolCallClose); fn < 0 || end >= 0 && end < fn {
+		return 0
+	}
+	n := toolwire.QwenXMLCallLen(s[fn:])
+	if n < 0 {
+		return -1
+	}
+	return fn + n
+}
+
+// jsonCall reads a block that is one JSON call and nothing else, with an object for its arguments.
+func jsonCall(body string) (chatcore.ToolCall, bool) {
+	if !json.Valid([]byte(body)) {
+		return chatcore.ToolCall{}, false
+	}
+	c, ok := chatcore.CallFromJSON(body, "arguments")
+	if !ok || !strings.HasPrefix(strings.TrimSpace(string(c.Arguments)), "{") {
+		return chatcore.ToolCall{}, false
+	}
+	return c, true
 }
