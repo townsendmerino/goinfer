@@ -67,8 +67,9 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 				t.Run(cl.name, func(t *testing.T) {
 					p := residentParityWebGPU(t, fam.dir, cl.o)
 					t.Logf("%s %s: worst %.9f, drift %.4f, replay %.9f", fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
-					if p.failsBar() {
-						t.Errorf("%s at %s is outside the bar: worst %.6f, drift %.4f, replay %.9f",
+					// 0.995 matches TestCohereResidentParityWebGPU and catches a pre-RoPE QK-norm defect on both fixtures.
+					if p.worst < 0.995 || p.first-p.worst > 0.01 || p.replay < 0.9999999 {
+						t.Errorf("%s at %s is outside the bar: worst %.6f (want >= 0.995), drift %.4f (want <= 0.01), replay %.9f",
 							fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
 					}
 				})
@@ -156,8 +157,8 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 						if cosSeq < 0.9999 {
 							t.Errorf("PrefillLast diverges from sequential decode: cosine %.9f < 0.9999", cosSeq)
 						}
-						if cosCPU < 0.95 {
-							t.Errorf("PrefillLast diverges from CPU: cosine %.6f < 0.95", cosCPU)
+						if cosCPU < 0.995 {
+							t.Errorf("PrefillLast diverges from CPU: cosine %.6f < 0.995", cosCPU)
 						}
 
 						// Continue decoding after batched prefill to verify cached K/V from prefill.
@@ -179,8 +180,8 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 						if worstSeq < 0.9999 {
 							t.Errorf("post-prefill decode diverges from sequential decode: worst cosine %.9f < 0.9999", worstSeq)
 						}
-						if worstCPU < 0.95 {
-							t.Errorf("post-prefill decode diverges from CPU: worst cosine %.6f < 0.95", worstCPU)
+						if worstCPU < 0.995 {
+							t.Errorf("post-prefill decode diverges from CPU: worst cosine %.6f < 0.995", worstCPU)
 						}
 					})
 				}
