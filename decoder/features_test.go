@@ -304,8 +304,8 @@ var admissionGolden = map[string][]string{
 	"helium":           {"cuda", "metal", "webgpu"},
 	"stablelm":         {"cuda", "metal", "webgpu"},
 	"olmo":             {"cuda", "metal", "webgpu"},
-	"hunyuan_v1_dense": {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
-	"hunyuan_v1_moe":   {"cuda", "metal"}, // WebGPU's WGSL QK-norm runs pre-RoPE only
+	"hunyuan_v1_dense": {"cuda", "metal", "webgpu"},
+	"hunyuan_v1_moe":   {"cuda", "metal", "webgpu"},
 	"olmoe":            {"cuda", "metal", "webgpu"},
 	"dots1":            {"cuda", "metal", "webgpu"},
 	"glm":              {"cuda", "metal", "webgpu"},
@@ -496,6 +496,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatAttnTemp,                              // folded into the attention score scale (gpu.TestMinistral3ResidentParityWebGPU)
 			darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE, // the pairwise rope twins (gpu.TestGlmOcrResidentParityWebGPU, kernels.TestPairwiseTwins_matchGPTJ)
 			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL and the shared MLP input (gpu.TestCohereResidentParityWebGPU)
+			darch.FeatQKNormPostRoPE, // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -528,7 +529,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatMLA: true, darch.FeatSSM: true, darch.FeatLayerNorm: true, darch.FeatParallelBlock: true, darch.FeatNoPE: true,
 		darch.FeatAttnSink: true, darch.FeatGemma4EModel: true, darch.FeatDeltaNet: true, // N-12: were omitted, so declaring either failed with a misleading "unknown feature"
 		// Every feature added to the taxonomy must be added here too, or this test goes red on the declaring backend (N-12).
-		darch.FeatAttnTemp: true, darch.FeatPostOnlyNorm: true, darch.FeatQKNormWhole: true,
+		darch.FeatAttnTemp: true, darch.FeatPostOnlyNorm: true, darch.FeatQKNormWhole: true, darch.FeatQKNormPostRoPE: true,
 		darch.FeatPairwiseRoPE: true, darch.FeatPairwiseMRoPE: true,
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise

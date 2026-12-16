@@ -314,5 +314,7 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		// and the MLP reading the attention's quantized input (TestCohereResidentParityWebGPU).
 		darch.FeatLayerNorm:     true,
 		darch.FeatParallelBlock: true,
+		// FeatQKNormPostRoPE: per-head QK-norm applied after RoPE in decode and batched prefill (TestHunyuanResidentParityWebGPU).
+		darch.FeatQKNormPostRoPE: true,
 	},
 }
