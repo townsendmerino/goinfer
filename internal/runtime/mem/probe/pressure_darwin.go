@@ -40,8 +40,13 @@ func swapIOBytes() (inBytes, outBytes int64, ok bool) {
 	if err1 == nil && err2 == nil {
 		return int64(inP) * ps, int64(outP) * ps, true
 	}
-	h := machOnce()
-	buf, vOK := h.vmStats()
+	return swapIOTotalBytes()
+}
+
+// swapIOTotalBytes reads host_statistics64's swapins and swapouts: all disk swap I/O.
+func swapIOTotalBytes() (inBytes, outBytes int64, ok bool) {
+	ps := int64(os.Getpagesize())
+	buf, vOK := machOnce().vmStats()
 	if !vOK {
 		return 0, 0, false
 	}
