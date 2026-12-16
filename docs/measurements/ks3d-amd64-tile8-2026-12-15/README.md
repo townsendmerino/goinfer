@@ -1,6 +1,6 @@
 # KS3d: the 8-row amd64 W4A8 prompt tile and the 8-row panel rule (2026-12-15)
 
-Evidence for aikit PR townsendmerino/aikit#147 (branch `ks3d-tile8`, head `e34e09b`). On amd64 AVX2 cores without AVX-512 VNNI, the canonical int4 prompt-tile driver `w4a8TileRowsPanel` now runs eight activation rows per weight-row unpack (`dotW4A8Tile8RowW16AVX2`), then one 4-row tile when M%8 >= 4. Its activation panel is the old row count rounded up to a multiple of 8. Outputs are bit-identical at every M. The maintainer's decision (2026-12-15, relayed by the coordinator) was to ship the tile together with the panel rule, (T), with the PR held for an i5-8257U re-timing at its default width before merge.
+Evidence for aikit PR townsendmerino/aikit#147 (branch `ks3d-tile8`, head `be68a3f`; the driver code is unchanged since `384f438`, and later commits touch only the changelog and the test-only harness). On amd64 AVX2 cores without AVX-512 VNNI, the canonical int4 prompt-tile driver `w4a8TileRowsPanel` now runs eight activation rows per weight-row unpack (`dotW4A8Tile8RowW16AVX2`), then one 4-row tile when M%8 >= 4. Its activation panel is the old row count rounded up to a multiple of 8. Outputs are bit-identical at every M. The maintainer's decision (2026-12-15, relayed by the coordinator) was to ship the tile together with the panel rule, (T), with the PR held for an i5-8257U re-timing at its default width before merge. That re-timing is in (below): at the i5's default 8 workers the new driver is slower in no cell (cell medians 1.011-1.045).
 
 **Read for the shipped code:** amendment 4's confirmation of aikit `384f438`, the code in the PR. Every cell is faster than the replaced driver: Qwen2.5 1.5B gate 1.056-1.117 and down 1.075-1.242, at M 32/512 and 1/8/16 workers, with 9/10 or 10/10 pairs faster in every cell. **Read for the decision:** run 3 (the benchmark-only arm), which adds the 7B's down at 1.199-1.287.
 
@@ -286,7 +286,25 @@ Down lost because rounding the panel down to 8 rows gave the 8-row driver 1.5x t
 | down (control) | 512 | 1 | tile4m | 1.042 | 10/10 |
 | down (control) | 512 | 8 | tile4m | 1.012 | 10/10 |
 
-At the i5's default 8 workers nothing cleared 1.05x. The tile alone (against tile4m) was worth 3-4% at one worker and 0-1% at eight. The Ryzen's T/P column is the same comparison at 16 workers: 1.04-1.13 in confirmation 4. The i5 re-timing of the shipped code at its default width is owed before merge.
+At the i5's default 8 workers nothing cleared 1.05x. The tile alone (against tile4m) was worth 3-4% at one worker and 0-1% at eight. The Ryzen's T/P column is the same comparison at 16 workers: 1.04-1.13 in confirmation 4. 
+**Re-timing of the PR's code (aikit `e34e09b`, 18:05-18:14 PST): today's driver (tile4 = `w4a8TileRowsPanelRef`) against the PR's `w4a8TileRowsPanel` (tile8).** Raw CSV: `i5/retime-e34e09b-20261215-1805.csv`, with one row per arm and ns per call. This record recomputed every cell from it.
+- Method: tile-only timing, a separate process per arm, A B B A, 10 pairs per cell, on real 1.5B layer-14 gate and down.
+- Conditions: every pair started at package <= 60 C; a pair was void if other processes used more than 1.0 CPU in its quiet second (none was; the maximum was 0.58); exclusive lock, on AC.
+- Why not `TestW4A8Tile8ABBA`: that harness reads temperature only from an AMD k10temp sensor and has no start-temperature gate. So the i5 used the benchmark's tile4 and tile8 arms with an outer per-pair temperature gate and the same void rule.
+- Before timing, the identity tests and `TestW4A8TileRowsPanel_allocsNotAboveRef` passed at `e34e09b` on the i5. The test-only reference driver's body is identical to `w4a8TileRowsPanel` as it stood on aikit main before the PR.
+
+| matrix | M | workers | median ratio (today / new) | pairs new faster |
+|---|---|---|---|---|
+| gate | 32 | 8 (default) | 1.014 | 9/10 |
+| gate | 512 | 8 (default) | 1.011 | 8/10 |
+| down | 32 | 8 (default) | 1.045 | 8/10 |
+| down | 512 | 8 (default) | 1.036 | 10/10 |
+| gate | 32 | 1 | 1.045 | 10/10 |
+| gate | 512 | 1 | 1.059 | 10/10 |
+| down | 32 | 1 | 1.100 | 10/10 |
+| down | 512 | 1 | 1.076 | 10/10 |
+
+At the default width no cell median is below 1.00. The single pairs below 1.00 at 8 workers were gate M 32 (0.967), gate M 512 (0.974, 0.995) and down M 32 (0.992, 0.951). The over-L2 panel shows no loss there: at K 8960 two SMT siblings hold about 322 KB of panel plus unpacked row against a 256 KB L2, and down is the matrix that gains most at 8 workers. The gain at the default width is small (gate about 1%, down about 4%); at one worker it is 4.5-10%.
 
 ## Not measured
 
