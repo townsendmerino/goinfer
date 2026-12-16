@@ -961,6 +961,30 @@ func init() {
 			}
 		}},
 	)
+	// The native low-bit GGUF expert kinds, as cpuengine runs them: WrapGGML with the expert's output scale, then
+	// MatmulBTInto. M=1 takes the fused row-dot kernel where the configuration has one, M>1 the dequantize-and-dot path.
+	for _, nk := range nativeKinds {
+		suite = append(suite, kernel{"linalg.WeightMat(" + string(nk.kind) + ").MatmulBTInto", func(s *sink, g *gen) {
+			for _, thr := range thresholds {
+				for _, K := range []int{256, 768} {
+					for _, M := range mLarge {
+						for _, N := range []int{1, 2, 3, 8, 17} {
+							for _, scale := range []float32{1, 0.5} {
+								wm, err := linalg.WrapGGML(nk.kind, g.blocks(nk.t, N*K/nk.t.elems), N, K, scale)
+								if err != nil {
+									panic(err)
+								}
+								a, dst := g.vec(M*K, 1), make([]float32, M*N)
+								wm.MatmulBTInto(workspace(thr, 0), a, dst, M)
+								s.tag("mm", thr, M, K, N, int(math.Float32bits(scale)))
+								s.f32(dst)
+							}
+						}
+					}
+				}
+			}
+		}})
+	}
 	for _, dtype := range []string{"F32", "F16", "BF16"} {
 		suite = append(suite,
 			kernel{"safetensors.SafetensorsFile(" + dtype + ").TensorF32", func(s *sink, g *gen) { safetensorsRead(s, g, dtype, false) }},
