@@ -580,11 +580,12 @@ type LayerW struct {
 
 // ModelW is a decode-resident model: layers + final norm + LM head.
 type ModelW struct {
-	Layers    []LayerW
-	FinalNorm *DeviceBuffer
-	LMHead    *ResidentW8A8
-	GatedGELU bool
-	KVF16     bool
+	Layers         []LayerW
+	FinalNorm      *DeviceBuffer
+	LMHead         *ResidentW8A8
+	GatedGELU      bool
+	KVF16          bool
+	QKNormPostRoPE bool
 }
 
 // hasQKNorm reports whether any layer carries QK-norm weights (Qwen3/GLM).

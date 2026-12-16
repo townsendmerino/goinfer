@@ -749,6 +749,13 @@ func (b *decodeRunnerBuild) rope(g *attnGeom, vec, invFreq *wgpu.Buffer, ropeSca
 	b.add(b.rp.rope.pl, b.bind(b.rp.rope.ly, vec, invFreq, b.ropeQUniFor(g, ropeScale)), uint32(b.nH*g.half+63)/64, 1)
 }
 
+func (b *decodeRunnerBuild) ropeK(g *attnGeom, vec, invFreq *wgpu.Buffer, ropeScale float32) {
+	if ropeScale == 0 {
+		ropeScale = 1
+	}
+	b.add(b.rp.rope.pl, b.bind(b.rp.rope.ly, vec, invFreq, b.ropeKUniFor(g, ropeScale)), uint32(g.nKV*g.half+63)/64, 1)
+}
+
 func (b *decodeRunnerBuild) ropeStore(g *attnGeom, src, invFreq, cache, scale *wgpu.Buffer, ropeScale float32) {
 	if ropeScale == 0 {
 		ropeScale = 1
@@ -1029,7 +1036,7 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 	if lw.KvShared {
 		q = b.gemv(aq, as, lw.Q)
 		b.r.loraHooks = append(b.r.loraHooks, loraHook{afterIdx: len(b.r.steps) - 1, layer: i, kind: loraQ, aq: aq, ascale: as, dst: q, k: b.hidden})
-		if lw.QNorm != nil {
+		if lw.QNorm != nil && !b.m.QKNormPostRoPE {
 			if b.m.QKNormWhole {
 				b.qkNorm(q, lw.QNorm, 1, b.nH*g.hd)
 			} else {
@@ -1037,6 +1044,13 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 			}
 		}
 		b.rope(g, q, lw.InvFreq, lw.RopeScale)
+		if lw.QNorm != nil && b.m.QKNormPostRoPE {
+			if b.m.QKNormWhole {
+				b.qkNorm(q, lw.QNorm, 1, b.nH*g.hd)
+			} else {
+				b.qkNorm(q, lw.QNorm, b.nH, g.hd)
+			}
+		}
 	} else if lw.QBias != nil && w8 {
 		q = b.gemvBias(aq, as, lw.Q, lw.QBias)
 		k = b.gemvBias(aq, as, lw.K, lw.KBias)
@@ -1082,7 +1096,7 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 	if lw.QGate {
 		q, aGate = b.qSplit(q, b.nH*g.hd, g.hd)
 	}
-	if lw.QNorm != nil && !lw.KvShared {
+	applyQKNorm := func() {
 		if b.m.QKNormWhole {
 			b.qkNorm(q, lw.QNorm, 1, b.nH*g.hd)
 			b.qkNorm(k, lw.KNorm, 1, g.nKV*g.hd)
@@ -1091,8 +1105,19 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 			b.qkNorm(k, lw.KNorm, g.nKV, g.hd)
 		}
 	}
+	if lw.QNorm != nil && !lw.KvShared && !b.m.QKNormPostRoPE {
+		applyQKNorm()
+	}
 	if lw.KvShared {
 		// Q is already normed and rotated above; nothing is stored.
+	} else if lw.QNorm != nil && b.m.QKNormPostRoPE {
+		// Post-RoPE QK-norm runs after K is rotated and before K is written to the KV cache, so K takes separate
+		// in-place RoPE, QK-norm, and KV-store dispatches rather than the fused ropeStore / qkvFinalize path.
+		b.rope(g, q, lw.InvFreq, lw.RopeScale)
+		b.ropeK(g, k, lw.InvFreq, lw.RopeScale)
+		applyQKNorm()
+		b.vStore(g, k, lw.KCache, lw.KScale)
+		b.vStore(g, v, lw.VCache, lw.VScale)
 	} else if b.m.KvF16 || b.m.KvI8 {
 		b.rope(g, q, lw.InvFreq, lw.RopeScale)
 		b.ropeStore(g, k, lw.InvFreq, lw.KCache, lw.KScale, lw.RopeScale)
