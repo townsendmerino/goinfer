@@ -101,3 +101,45 @@ func TestShortConvStep_cpuParity(t *testing.T) {
 		})
 	}
 }
+
+// TestShortConv_decodeAndPrefillGuards verifies validateDecodeModel and RunModelToPrefill
+// refuse unsupported ShortConv combinations (invalid geometry, LayerNorm, Parallel, ActG32,
+// and batched prefill).
+func TestShortConv_decodeAndPrefillGuards(t *testing.T) {
+	validSC := &ShortConvRunParams{ConvDim: 64, ConvK: 3}
+	if err := validateDecodeModel(RunModel{ShortConv: validSC}, 32); err != nil {
+		t.Fatalf("valid ShortConv rejected: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		rm   RunModel
+	}{
+		{"zero_dim", RunModel{ShortConv: &ShortConvRunParams{ConvDim: 0, ConvK: 3}}},
+		{"zero_K", RunModel{ShortConv: &ShortConvRunParams{ConvDim: 64, ConvK: 0}}},
+		{"layernorm", RunModel{ShortConv: validSC, LayerNorm: true}},
+		{"parallel", RunModel{ShortConv: validSC, Parallel: true}},
+		{"act_g32", RunModel{ShortConv: validSC, ActG32: true}},
+	} {
+		t.Run("validate/"+tc.name, func(t *testing.T) {
+			if err := validateDecodeModel(tc.rm, 32); err == nil {
+				t.Errorf("validateDecodeModel accepted %s, want error", tc.name)
+			}
+		})
+	}
+
+	// Baseline plain dense RunModel must be accepted by RunModelToPrefill, proving the
+	// ShortConv / IsShortConv declines below are caused by the guards rather than missing weights.
+	dummyW := &ResidentW8A8{}
+	baseLayer := RunLayer{Q: dummyW, K: dummyW, V: dummyW, O: dummyW, Gate: dummyW, Up: dummyW, Down: dummyW}
+	if _, _, ok := RunModelToPrefill(&RunModel{LmHead: dummyW, Layers: []RunLayer{baseLayer}}, 32); !ok {
+		t.Fatal("baseline dense RunModel declined by RunModelToPrefill; guard checks below would be vacuous")
+	}
+	if _, _, ok := RunModelToPrefill(&RunModel{LmHead: dummyW, ShortConv: validSC, Layers: []RunLayer{baseLayer}}, 32); ok {
+		t.Error("RunModelToPrefill accepted ShortConv model, want decline")
+	}
+	scLayer := baseLayer
+	scLayer.IsShortConv = true
+	if _, _, ok := RunModelToPrefill(&RunModel{LmHead: dummyW, Layers: []RunLayer{scLayer}}, 32); ok {
+		t.Error("RunModelToPrefill accepted IsShortConv layer, want decline")
+	}
+}
