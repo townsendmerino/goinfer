@@ -1,0 +1,259 @@
+//go:build pt8
+
+package decoder
+
+// PT8 instrument: in-process, interleaved A B B A per-token CPU decode timing of one Inkling 2 GGUF loaded twice in one
+// process, with its low-bit experts kept native (arm A, NativeExperts on) and re-packed to int4 (arm B, NativeExperts
+// off). Every other option is the same in both arms. Dropped into decoder/ at each code point and built with
+// `go test -c -tags pt8`; not product code. Registration: docs/measurements/pt8-inkling2-native-experts-cpu-2026-12-16.
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"runtime"
+	"runtime/debug"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/tokenizer"
+)
+
+const pt8Prompt = "Once upon a time, there was"
+
+func pt8EnvInt(k string, d int) int {
+	if v, err := strconv.Atoi(os.Getenv(k)); err == nil {
+		return v
+	}
+	return d
+}
+
+func pt8EnvFloat(k string, d float64) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(k), 64); err == nil {
+		return v
+	}
+	return d
+}
+
+func pt8Load1() float64 {
+	b, _ := os.ReadFile("/proc/loadavg")
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return math.NaN()
+	}
+	v, _ := strconv.ParseFloat(f[0], 64)
+	return v
+}
+
+func pt8Meminfo(key string) float64 { // GiB
+	f, err := os.Open("/proc/meminfo")
+	if err != nil {
+		return math.NaN()
+	}
+	defer f.Close()
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		if strings.HasPrefix(s.Text(), key+":") {
+			kb, _ := strconv.ParseFloat(strings.Fields(s.Text())[1], 64)
+			return kb / (1 << 20)
+		}
+	}
+	return math.NaN()
+}
+
+func pt8Status(key string) float64 { // MiB
+	b, _ := os.ReadFile("/proc/self/status")
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(l, key+":") {
+			kb, _ := strconv.ParseFloat(strings.Fields(l)[1], 64)
+			return kb / 1024
+		}
+	}
+	return math.NaN()
+}
+
+type pt8Cell struct {
+	Label      string    `json:"label"`
+	Block      int       `json:"block"`
+	Slot       int       `json:"slot"` // 1..4 within A B B A
+	Arm        string    `json:"arm"`
+	Warmup     bool      `json:"warmup,omitempty"`
+	Start      string    `json:"start"`
+	GateWaitS  float64   `json:"gate_wait_s"`
+	Load1      float64   `json:"load1_at_start"`
+	MemAvailG  float64   `json:"memavailable_gib_at_start"`
+	SwapUsedG  float64   `json:"system_swap_used_gib_at_start"`
+	VmSwapMiB  float64   `json:"proc_vmswap_mib_at_end"`
+	Void       bool      `json:"void"`
+	VoidWhy    string    `json:"void_reason,omitempty"`
+	PrefillMs  float64   `json:"prefill_ms"`
+	DecodeMs   []float64 `json:"decode_step_ms"`
+	MsPerTok   float64   `json:"ms_per_token"`
+	MedianStep float64   `json:"median_step_ms"`
+	Tokens     []int     `json:"greedy_ids"`
+	LogitsSHA  string    `json:"final_logits_sha256_16"`
+}
+
+func pt8Run(m *Model, prompt []int, nDecode int) (prefill time.Duration, steps []float64, ids []int, sha string, err error) {
+	cache := m.NewCache(len(prompt) + nDecode + 1)
+	var logits []float32
+	t0 := time.Now()
+	for _, id := range prompt {
+		if logits, err = m.forward(id, cache); err != nil {
+			return
+		}
+	}
+	prefill = time.Since(t0)
+	for range nDecode {
+		next := sampling.Argmax(logits)
+		ids = append(ids, next)
+		ts := time.Now()
+		if logits, err = m.forward(next, cache); err != nil {
+			return
+		}
+		steps = append(steps, float64(time.Since(ts).Microseconds())/1000)
+	}
+	h := sha256.New()
+	binary.Write(h, binary.LittleEndian, logits)
+	sha = hex.EncodeToString(h.Sum(nil))[:16]
+	return
+}
+
+func TestPT8(t *testing.T) {
+	path := os.Getenv("PT8_GGUF")
+	if path == "" {
+		t.Skip("PT8_GGUF unset")
+	}
+	label := os.Getenv("PT8_LABEL")
+	blocks := pt8EnvInt("PT8_BLOCKS", 4)
+	nDecode := pt8EnvInt("PT8_DECODE", 16)
+	gate := pt8EnvFloat("PT8_GATE_LOAD1", 7.0)
+	voidLoad := pt8EnvFloat("PT8_VOID_LOAD1", 8.0)
+	voidMem := pt8EnvFloat("PT8_VOID_MEMAVAIL_GIB", 2.5)
+	maxWait := time.Duration(pt8EnvInt("PT8_GATE_MAX_S", 600)) * time.Second
+	out, err := os.Create(os.Getenv("PT8_OUT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	enc := json.NewEncoder(out)
+	t0 := time.Now()
+	logf := func(format string, a ...any) {
+		fmt.Fprintf(os.Stderr, "[pt8 %s +%s] %s\n", time.Now().Format("15:04:05"), time.Since(t0).Round(time.Second), fmt.Sprintf(format, a...))
+	}
+	logf("label=%s GOMAXPROCS=%d NumCPU=%d blocks=%d decode=%d gate_load1<=%.1f void_load1>%.1f", label, runtime.GOMAXPROCS(0), runtime.NumCPU(), blocks, nDecode, gate, voidLoad)
+
+	tk, err := tokenizer.LoadGGUF(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt, err := tk.Encode(pt8Prompt, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logf("prompt %d tokens: %v", len(prompt), prompt)
+	enc.Encode(map[string]any{"meta": true, "label": label, "gomaxprocs": runtime.GOMAXPROCS(0), "prompt": pt8Prompt, "prompt_ids": prompt, "decode": nDecode})
+
+	base := Options{Quant: "int4", DirectLoad: true, Backend: "cpu", KVQuant: "auto"}
+	models := map[string]*Model{}
+	arms := []string{"B", "A"}    // re-packed first: its load is the larger peak
+	only := os.Getenv("PT8_ONLY") // PT20: one arm per process, one warmup and one timed cell, for a cross-binary A B B A
+	if only != "" {
+		arms = []string{only}
+	}
+	for _, arm := range arms {
+		o := base
+		o.NativeExperts = arm == "A"
+		lt := time.Now()
+		m, err := Load(path, o)
+		if err != nil {
+			t.Fatalf("Load arm %s (NativeExperts=%v): %v", arm, o.NativeExperts, err)
+		}
+		dur := time.Since(lt)
+		hwm := pt8Status("VmHWM")
+		runtime.GC()
+		debug.FreeOSMemory()
+		models[arm] = m
+		gcp := debug.SetGCPercent(-1)
+		debug.SetGCPercent(gcp)
+		logf("runtime: GOGC %d, memory limit %d", gcp, debug.SetMemoryLimit(-1))
+		logf("loaded arm %s NativeExperts=%v in %v; VmHWM %.0f MiB VmRSS %.0f MiB VmSwap %.0f MiB MemAvailable %.1f GiB", arm, o.NativeExperts, dur.Round(time.Second), hwm, pt8Status("VmRSS"), pt8Status("VmSwap"), pt8Meminfo("MemAvailable"))
+		enc.Encode(map[string]any{"load": arm, "native_experts": o.NativeExperts, "load_s": dur.Seconds(), "vmhwm_mib_after": hwm, "vmrss_mib_after_gc": pt8Status("VmRSS")})
+	}
+
+	cell := func(b, slot int, arm string, warm bool) pt8Cell {
+		c := pt8Cell{Label: label, Block: b, Slot: slot, Arm: arm, Warmup: warm}
+		ws := time.Now()
+		for pt8Load1() > gate && time.Since(ws) < maxWait {
+			time.Sleep(5 * time.Second)
+		}
+		c.GateWaitS = time.Since(ws).Seconds()
+		c.Start = time.Now().Format(time.RFC3339)
+		c.Load1 = pt8Load1()
+		c.MemAvailG = pt8Meminfo("MemAvailable")
+		c.SwapUsedG = pt8Meminfo("SwapTotal") - pt8Meminfo("SwapFree")
+		if c.Load1 > voidLoad {
+			c.Void, c.VoidWhy = true, fmt.Sprintf("load1 %.2f > %.1f", c.Load1, voidLoad)
+		} else if c.MemAvailG < voidMem {
+			c.Void, c.VoidWhy = true, fmt.Sprintf("MemAvailable %.1f GiB < %.1f", c.MemAvailG, voidMem)
+		}
+		pre, steps, ids, sha, err := pt8Run(models[arm], prompt, nDecode)
+		if err != nil {
+			t.Fatalf("block %d arm %s: %v", b, arm, err)
+		}
+		c.PrefillMs = float64(pre.Microseconds()) / 1000
+		c.DecodeMs, c.Tokens, c.LogitsSHA = steps, ids, sha
+		var sum float64
+		for _, s := range steps {
+			sum += s
+		}
+		c.MsPerTok = sum / float64(len(steps))
+		ss := append([]float64(nil), steps...)
+		sort.Float64s(ss)
+		c.MedianStep = ss[len(ss)/2]
+		c.VmSwapMiB = pt8Status("VmSwap")
+		enc.Encode(c)
+		void := ""
+		if c.Void {
+			void = " VOID(" + c.VoidWhy + ")"
+		}
+		logf("block %d/%d slot %d arm %s%s: %.1f ms/tok (median step %.1f), prefill %.0f ms, waited %.0f s, load1 %.2f, MemAvail %.1f GiB, sha %s%s",
+			b, blocks, slot, arm, map[bool]string{true: " [warmup]"}[warm], c.MsPerTok, c.MedianStep, c.PrefillMs, c.GateWaitS, c.Load1, c.MemAvailG, sha, void)
+		return c
+	}
+
+	if only != "" {
+		cell(0, 0, only, true)
+		c := cell(pt8EnvInt("PT8_BLOCK", 0), pt8EnvInt("PT8_SLOT", 0), only, false)
+		for c.Void { // a void cell is re-run in place, and the void one stays in the record
+			c = cell(c.Block, c.Slot, only, false)
+		}
+		logf("done; VmHWM %.0f MiB, VmSwap %.0f MiB", pt8Status("VmHWM"), pt8Status("VmSwap"))
+		return
+	}
+	cell(0, 1, "A", true)
+	cell(0, 2, "B", true)
+	order := []string{"A", "B", "B", "A"}
+	for b := 1; b <= blocks; b++ {
+		var r [4]pt8Cell
+		for i, arm := range order {
+			r[i] = cell(b, i+1, arm, false)
+			for r[i].Void { // a void cell is re-run in place, and the void one stays in the record
+				r[i] = cell(b, i+1, arm, false)
+			}
+		}
+		a := (r[0].MsPerTok + r[3].MsPerTok) / 2
+		bb := (r[1].MsPerTok + r[2].MsPerTok) / 2
+		logf("block %d: A(native) %.1f ms/tok, B(re-packed) %.1f ms/tok, A/B %.3f", b, a, bb, a/bb)
+	}
+	logf("done; VmHWM %.0f MiB, VmSwap %.0f MiB", pt8Status("VmHWM"), pt8Status("VmSwap"))
+}

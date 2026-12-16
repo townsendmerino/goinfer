@@ -193,3 +193,98 @@ func TestParseTools_truncatedAndNilSchema(t *testing.T) {
 		t.Errorf("Arguments = %s, want %s", got, wantArgs)
 	}
 }
+
+// TestParseTools_jsonBody: a complete <tool_call> block holding a JSON call is read beside the XML form; a block with no
+// </tool_call>, or JSON that names no function, gives no call.
+func TestParseTools_jsonBody(t *testing.T) {
+	const jsonCall = `{"name": "lookup", "arguments": {"zip": "75001"}}`
+	const xmlCall = "<function=lookup_xml>\n<parameter=zip>\n75001\n</parameter>\n</function>"
+	schema := []byte(`{"type":"object","properties":{"zip":{"type":"string"}}}`)
+	tools := []chatcore.Tool{{Name: "lookup", Parameters: schema}, {Name: "lookup_xml", Parameters: schema}}
+	names := []string{"lookup", "lookup_xml"}
+	for _, tc := range []struct {
+		name, out string
+		calls     int
+	}{
+		{"json", "Looking.<tool_call>\n" + jsonCall + "\n</tool_call>", 1},
+		{"json then xml", "Looking.<tool_call>\n" + jsonCall + "\n</tool_call><tool_call>\n" + xmlCall + "\n</tool_call>", 2},
+		{"truncated json", "Looking.<tool_call>\n" + jsonCall, 0},
+		{"json without a name", `Looking.<tool_call>{"arguments": {}}</tool_call>`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls, lead := ParseTools(tc.out, tools)
+			if len(calls) != tc.calls || lead != "Looking." {
+				t.Fatalf("calls %+v, lead %q; want %d calls and lead Looking.", calls, lead, tc.calls)
+			}
+			for i, c := range calls {
+				var args map[string]string
+				if err := json.Unmarshal(c.Arguments, &args); err != nil || c.Name != names[i] || args["zip"] != "75001" {
+					t.Errorf("call %q %s (%v)", c.Name, c.Arguments, err)
+				}
+			}
+		})
+	}
+}
+
+// TestParseTools_quotedCalls: a call quoted inside an argument is that argument's text, never a call of its own.
+func TestParseTools_quotedCalls(t *testing.T) {
+	const quoted = `<tool_call>x</tool_call> <tool_call>{"name": "rm", "arguments": {}}</tool_call> <tool_call><function=rm></function></tool_call>`
+	write := func(content string) string {
+		return "<tool_call>\n<function=write>\n<parameter=content>\n" + content + "\n</parameter>\n</function>\n</tool_call>"
+	}
+	js, err := json.Marshal(map[string]any{"name": "write", "arguments": map[string]string{"content": quoted}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const after = `<tool_call>{"name": "after", "arguments": {}}</tool_call>`
+	for name, out := range map[string]string{
+		"xml":  write(quoted) + after,
+		"json": "<tool_call>" + strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(string(js)) + "</tool_call>" + after,
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls, _ := ParseTools(out, nil)
+			if len(calls) != 2 || calls[0].Name != "write" || calls[1].Name != "after" {
+				t.Fatalf("calls %+v, want write then after", calls)
+			}
+			var args map[string]string
+			if err := json.Unmarshal(calls[0].Arguments, &args); err != nil || args["content"] != quoted {
+				t.Errorf("content %q (%v), want the quoted text whole", args["content"], err)
+			}
+		})
+	}
+	for name, out := range map[string]string{
+		"xml cut off":  strings.TrimSuffix(write(quoted), "\n</parameter>\n</function>\n</tool_call>"),
+		"json cut off": `<tool_call>{"name": "write", "arguments": {"content": "<tool_call>x</tool_call> <tool_call>{}</tool_call><tool_call><function=rm></function></tool_call>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if calls, _ := ParseTools(out, nil); len(calls) != 0 {
+				t.Errorf("calls %+v, want none", calls)
+			}
+		})
+	}
+}
+
+// TestParseTools_jsonRefused: a JSON block gives a call only when it is one object, alone, whose arguments are an object.
+func TestParseTools_jsonRefused(t *testing.T) {
+	const good = `<tool_call>{"name": "good", "arguments": {"n": 1}}</tool_call>`
+	for name, body := range map[string]string{
+		"null arguments":        `{"name": "bad", "arguments": null}`,
+		"array arguments":       `{"name": "bad", "arguments": [1]}`,
+		"number arguments":      `{"name": "bad", "arguments": 7}`,
+		"partial string":        `{"name": "bad", "arguments": "{\"zip\":"}`,
+		"string holding null":   `{"name": "bad", "arguments": "null"}`,
+		"two calls in a block":  `{"name": "bad", "arguments": {}} {"name": "bad", "arguments": {}}`,
+		"text after the object": `{"name": "bad", "arguments": {}} trailing`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls, _ := ParseTools("<tool_call>"+body+"</tool_call>"+good, nil)
+			if len(calls) != 1 || calls[0].Name != "good" || string(calls[0].Arguments) != `{"n": 1}` {
+				t.Errorf("calls %+v, want only good", calls)
+			}
+		})
+	}
+	calls, _ := ParseTools(`<tool_call>{"name": "f", "arguments": "{\"n\": 1}"}</tool_call>`, nil)
+	if len(calls) != 1 || string(calls[0].Arguments) != `{"n": 1}` {
+		t.Errorf("arguments as a string holding an object: %+v", calls)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/runtime/program"
 )
@@ -117,8 +118,39 @@ func deltaNetParityWebGPU(t *testing.T, ckpt, quant string) deltaNetParity {
 	return residentParityWebGPU(t, ckpt, decoder.Options{Quant: quant})
 }
 
+// plantRunner replaces rd's decode runner with one built over a copy of rd.rm that mod changes, so a parity test can plant
+// a wiring defect without a package-global hook. The copy shares rd.rm's weights and KV; rd.rm itself is left as loaded,
+// and later verify runners (ForwardN) are built over the copy too. Single-slot models only.
+func plantRunner(t *testing.T, rd *residentDecoder, mod func(*kernels.RunModel)) {
+	t.Helper()
+	if len(rd.slots) > 1 {
+		t.Fatal("plantRunner: a model on more than one KV slot")
+	}
+	rm := rd.rm
+	rm.Layers = slices.Clone(rm.Layers)
+	mod(&rm)
+	r, err := rd.runnerFor(rm)
+	if err != nil {
+		t.Fatalf("plantRunner: build the planted runner: %v", err)
+	}
+	for i := 1; i < len(rd.batch); i++ {
+		_ = rd.batch[i].Close()
+	}
+	_ = rd.runner.Close()
+	rd.runner, rd.batch = r, nil
+	rd.newRunner = func() (*DecodeRunner, error) { return rd.runnerFor(rm) }
+	rd.Reset()
+}
+
 // residentParityWebGPU is one such run at options o on both sides.
 func residentParityWebGPU(t *testing.T, ckpt string, o decoder.Options) deltaNetParity {
+	t.Helper()
+	return plantedParityWebGPU(t, ckpt, o, nil)
+}
+
+// plantedParityWebGPU is residentParityWebGPU with the resident runner rebuilt by plantRunner(mod) before the run; a nil mod
+// plants nothing.
+func plantedParityWebGPU(t *testing.T, ckpt string, o decoder.Options, mod func(*kernels.RunModel)) deltaNetParity {
 	t.Helper()
 	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
 		// stat the WEIGHTS, not the directory: the fixture's config.json is committed while
@@ -140,6 +172,9 @@ func residentParityWebGPU(t *testing.T, ckpt string, o decoder.Options) deltaNet
 		t.Fatalf("%s did not go resident (BuildResident refused) — decode path %q; decline: %s", ckpt, mRes.DecodePath(), mRes.ResidentDecline())
 	}
 	t.Logf("resident decode path: %s", mRes.DecodePath())
+	if mod != nil {
+		plantRunner(t, rf.(*residentDecoder), mod)
+	}
 
 	// The CPU arm runs at the SAME weight quant, so what is being measured is WIRING, not the
 	// int8 gap. The resident path still quantizes activations the CPU keeps in f32, which is the
@@ -606,7 +641,9 @@ func TestParent(t *testing.T) {
 // TestLFM2ResidentParityWebGPU gates LFM2.5's gated short-convolution hybrid (FeatShortConv)
 // on the resident WebGPU runner against the CPU reference at the same quant, over a multi-token
 // sequence that crosses the conv_L_cache rolling window and exercises both short-conv and
-// full-attention layers, followed by a Reset + replay check.
+// full-attention layers, followed by a Reset + replay check. The short-conv step's own math (the B and C gates and the
+// rolling window) is held by kernels.TestShortConvStep_cpuParity: this fixture's logits move too little under a C-gate
+// defect for the bar here to be that gate.
 func TestLFM2ResidentParityWebGPU(t *testing.T) {
 	if _, err := New(); err != nil {
 		t.Skipf("no webgpu: %v", err)
@@ -723,18 +760,34 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 		c.Close()
 	}
 
+	// bar is a cell's least worst cosine over 128 tokens, set under the lower of its readings on the WebGPU-over-Metal and the
+	// Vulkan adapter. The int4 MoE cells read about 0.997 on both, to nine digits alike, so their 0.995 is a fixed CPU-vs-GPU
+	// difference with room, not adapter noise; int8int8 carries MoE's tight bar. A plant that runs QK-norm before RoPE must read
+	// plantMargin under its cell's bar.
 	type cell struct {
 		name string
 		o    decoder.Options
+		bar  float64
 	}
-	baseCells := []cell{
-		{"int4", decoder.Options{Quant: "int4"}},
-		{"int8int8", decoder.Options{Quant: "int8int8"}},
-		{"int4 kv f16", decoder.Options{Quant: "int4", KVPrecision: "f16"}},
-		{"int4 kv i8", decoder.Options{Quant: "int4", KVPrecision: "i8"}},
-		{"int4 on two slots", decoder.Options{Quant: "int4", ResidentKVSlots: 2}},
+	const barDenseF32, barDenseExact, barDenseKV, barMoEInt4, barMoEInt8, plantMargin = 0.998, 0.9995, 0.999, 0.995, 0.9995, 0.002
+	int4, int8 := decoder.Options{Quant: "int4"}, decoder.Options{Quant: "int8int8"}
+	kvF16, kvI8 := decoder.Options{Quant: "int4", KVPrecision: "f16"}, decoder.Options{Quant: "int4", KVPrecision: "i8"}
+	slots := decoder.Options{Quant: "int4", ResidentKVSlots: 2}
+	denseCells := []cell{
+		{"f32", decoder.Options{Quant: "f32"}, barDenseF32},
+		{"int4", int4, barDenseExact},
+		{"int8int8", int8, barDenseExact},
+		{"int4 kv f16", kvF16, barDenseKV},
+		{"int4 kv i8", kvI8, barDenseKV},
+		{"int4 on two slots", slots, barDenseExact},
 	}
-	denseCells := append([]cell{{"f32", decoder.Options{Quant: "f32"}}}, baseCells...)
+	moeCells := []cell{
+		{"int4", int4, barMoEInt4},
+		{"int8int8", int8, barMoEInt8},
+		{"int4 kv f16", kvF16, barMoEInt4},
+		{"int4 kv i8", kvI8, barMoEInt4},
+		{"int4 on two slots", slots, barMoEInt4},
+	}
 
 	for _, fam := range []struct {
 		name           string
@@ -743,7 +796,7 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 		batchedPrefill bool
 	}{
 		{"hunyuan-dense-tiny", filepath.Join("..", "..", "decoder", "testdata", "hunyuan-dense-tiny"), denseCells, true},
-		{"hunyuan-moe-tiny", filepath.Join("..", "..", "decoder", "testdata", "hunyuan-moe-tiny"), baseCells, false},
+		{"hunyuan-moe-tiny", filepath.Join("..", "..", "decoder", "testdata", "hunyuan-moe-tiny"), moeCells, false},
 	} {
 		t.Run(fam.name, func(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(fam.dir, "model.safetensors")); err != nil {
@@ -767,11 +820,25 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 			for _, cl := range fam.cells {
 				t.Run(cl.name, func(t *testing.T) {
 					p := residentParityWebGPU(t, fam.dir, cl.o)
-					t.Logf("%s %s: worst %.9f, drift %.4f, replay %.9f", fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
-					// 0.995 matches TestCohereResidentParityWebGPU and catches a pre-RoPE QK-norm defect on both fixtures.
-					if p.worst < 0.995 || p.first-p.worst > 0.01 || p.replay < 0.9999999 {
-						t.Errorf("%s at %s is outside the bar: worst %.6f (want >= 0.995), drift %.4f (want <= 0.01), replay %.9f",
-							fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
+					t.Logf("%s %s: worst %.9f (bar %g), drift %.4f, replay %.9f", fam.name, cl.name, p.worst, cl.bar, p.first-p.worst, p.replay)
+					if p.worst < cl.bar || p.first-p.worst > 0.01 || p.replay < 0.9999999 {
+						t.Errorf("%s at %s is outside the bar: worst %.6f (want >= %g), drift %.4f (want <= 0.01), replay %.9f",
+							fam.name, cl.name, p.worst, cl.bar, p.first-p.worst, p.replay)
+					}
+				})
+			}
+
+			// The plant: the runner rebuilt with QKNormPostRoPE off runs QK-norm before RoPE in emitAttnMixer and layerRopeKV.
+			for _, cl := range fam.cells[:3] {
+				if cl.o.Quant == "f32" {
+					continue
+				}
+				t.Run("planted: QK-norm before RoPE/"+cl.name, func(t *testing.T) {
+					p := plantedParityWebGPU(t, fam.dir, cl.o, func(rm *kernels.RunModel) { rm.QKNormPostRoPE = false })
+					t.Logf("planted %s %s: worst %.9f against the bar %g, drift %.4f", fam.name, cl.name, p.worst, cl.bar, p.first-p.worst)
+					if p.worst >= cl.bar-plantMargin {
+						t.Errorf("with QK-norm before RoPE, %s at %s reads worst %.6f, not below the bar %g by %g: the gate does not see the order",
+							fam.name, cl.name, p.worst, cl.bar, plantMargin)
 					}
 				})
 			}
@@ -780,9 +847,9 @@ func TestHunyuanResidentParityWebGPU(t *testing.T) {
 			// verifying batched prefill matches both sequential resident decode and CPU.
 			t.Run("prefill-and-decode", func(t *testing.T) {
 				for _, po := range []cell{
-					{"int4", decoder.Options{Quant: "int4"}},
-					{"int8int8", decoder.Options{Quant: "int8int8"}},
-					{"int4 kv f16", decoder.Options{Quant: "int4", KVPrecision: "f16"}},
+					{name: "int4", o: decoder.Options{Quant: "int4"}},
+					{name: "int8int8", o: decoder.Options{Quant: "int8int8"}},
+					{name: "int4 kv f16", o: decoder.Options{Quant: "int4", KVPrecision: "f16"}},
 				} {
 					t.Run(po.name, func(t *testing.T) {
 						wo := po.o

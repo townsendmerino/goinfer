@@ -2373,7 +2373,8 @@
     ],
     "internal/runtime/whisper": [
       "internal/audio",
-      "multimodal"
+      "multimodal",
+      "tokenizer"
     ],
     "internal/vision": [
       "internal/vision/imgproc"

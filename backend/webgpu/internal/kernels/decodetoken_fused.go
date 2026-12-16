@@ -15,6 +15,9 @@ import (
 // copies between passes — then ONE Submit + ONE Poll, where the per-op-submit DecodeToken
 // issues hundreds. Bit-exact-identical to DecodeToken (TestDecodeTokenFused_parity).
 func (c *Context) DecodeTokenFused(x []float32, m ModelW, hidden, nH, nKV, hd, inter, pos, start int, eps, scale float32, addOne bool) ([]float32, error) {
+	if err := m.refusePostRoPEQKNorm("DecodeTokenFused"); err != nil {
+		return nil, err
+	}
 	if err := c.ensureGEMV(); err != nil {
 		return nil, err
 	}
