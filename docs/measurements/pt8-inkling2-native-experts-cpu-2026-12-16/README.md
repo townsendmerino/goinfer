@@ -16,6 +16,8 @@ ratio, native ÷ re-packed, at the release and at the tree carrying aikit v2.2.4
 - **T0:** tag `v0.27.0` (`3e61316ee`), aikit v2.2.1 (scalar native kernels), built from source.
 - **T1:** goinfer #1800's head `0b913769d` (aikit v2.2.4; #1800 was still open at registration, all checks green), i.e.
   `origin/main` `412854613` plus the pin bump.
+  **Note added 06:20 PST, before the first timed cell:** #1800 merged as `da08b3bd7` while this registration was being
+  pushed; `git diff 0b913769d da08b3bd7` is empty, so T1 is `main` at `da08b3bd7` and the binary built from `0b913769d` is it.
 
 ## Instrument
 
