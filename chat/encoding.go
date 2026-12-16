@@ -1,5 +1,10 @@
 package chat
 
+import (
+	"errors"
+	"fmt"
+)
+
 // encodingOpts carries the per-request knobs a custom chat encoding reads when
 // rendering a prompt or reporting its thinking state.
 type encodingOpts struct {
@@ -35,6 +40,18 @@ type thinkingEncoding interface {
 
 type effortEncoding interface {
 	NormalizeEffort(effort string) (string, bool)
+	EffortNames() string // the accepted efforts, for an error message
+}
+
+// turnCheckEncoding is an encoding whose reference encoder refuses some conversations outright.
+type turnCheckEncoding interface {
+	CheckTurns(turns []Turn) error
+}
+
+// systemTurnsEncoding is an encoding that renders every system message as its own turn where it
+// stands, so callers must not merge or relabel them.
+type systemTurnsEncoding interface {
+	SystemTurnsInPlace() bool
 }
 
 type replySplitterEncoding interface {
@@ -83,4 +100,53 @@ func templateFromEncoding(enc chatEncoding) *Template {
 
 func (t *Template) encOpts() encodingOpts {
 	return encodingOpts{think: t.think, effort: t.effort}
+}
+
+// ErrRefused is wrapped by the errors CheckTurns and CheckReasoningEffort return: the request, not
+// the server, is at fault.
+var ErrRefused = errors.New("chat: the template refuses this request")
+
+// CheckTurns reports a conversation t's reference encoder refuses (Qwen 4: tool-call arguments
+// that are not a JSON object or a list of objects). It is nil for every family without one. A
+// refused conversation still renders, so the encode path checks before rendering.
+func (t *Template) CheckTurns(turns []Turn) error {
+	if t == nil || t.enc == nil {
+		return nil
+	}
+	tc, ok := t.enc.(turnCheckEncoding)
+	if !ok {
+		return nil
+	}
+	if err := tc.CheckTurns(turns); err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrRefused, t.Name(), err)
+	}
+	return nil
+}
+
+// CheckReasoningEffort reports an effort t's family does not take when the family declares a fixed
+// set (Qwen 4: xhigh, high, low, off). "" and every other family's input are nil: those families
+// ignore an effort they do not know (WithReasoningEffort).
+func (t *Template) CheckReasoningEffort(effort string) error {
+	if t == nil || t.enc == nil || effort == "" {
+		return nil
+	}
+	ee, ok := t.enc.(effortEncoding)
+	if !ok {
+		return nil
+	}
+	if _, ok := ee.NormalizeEffort(effort); !ok {
+		return fmt.Errorf("%w: reasoning effort %q: %s takes %s", ErrRefused, effort, t.Name(), ee.EffortNames())
+	}
+	return nil
+}
+
+// SystemTurnsInPlace reports whether t renders each system (or developer) message as its own turn
+// where it stands. Callers converting wire messages then pass them as Role "system" turns instead
+// of merging the leading ones into the system prompt and turning a later one into a user turn.
+func (t *Template) SystemTurnsInPlace() bool {
+	if t == nil || t.enc == nil {
+		return false
+	}
+	st, ok := t.enc.(systemTurnsEncoding)
+	return ok && st.SystemTurnsInPlace()
 }

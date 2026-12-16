@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -148,13 +150,77 @@ func PyStr(v JV) string {
 }
 
 // PyDumps formats v like Python's json.dumps(..., ensure_ascii=False) with ", " and ": " separators.
+// Numbers keep their source text.
 func PyDumps(v JV) string {
 	var b strings.Builder
-	writePy(&b, v)
+	writePy(&b, v, false)
 	return b.String()
 }
 
-func writePy(b *strings.Builder, v JV) {
+// PyLoadsDumps is PyDumps of the value Python's json.loads would build: each number is written as
+// Python prints the int or float it parses to (2.50 → 2.5, 1e3 → 1000.0, -0 → 0, 1e400 → Infinity).
+func PyLoadsDumps(v JV) string {
+	var b strings.Builder
+	writePy(&b, v, true)
+	return b.String()
+}
+
+// PyNumber formats a JSON number literal as Python's json.dumps(json.loads(lit)) does. A literal
+// without '.', 'e' or 'E' is a Python int; any other is a float printed with repr.
+func PyNumber(lit string) string {
+	if !strings.ContainsAny(lit, ".eE") {
+		if lit == "-0" {
+			return "0"
+		}
+		return lit
+	}
+	f, err := strconv.ParseFloat(lit, 64)
+	if err != nil && !math.IsInf(f, 0) {
+		return lit
+	}
+	return pyFloatRepr(f)
+}
+
+// pyFloatRepr is Python's repr(float) as json.dumps writes it: the shortest round-trip digits, in
+// positional form for decimal exponents -4..15 and scientific form otherwise.
+func pyFloatRepr(f float64) string {
+	switch {
+	case math.IsInf(f, 1):
+		return "Infinity"
+	case math.IsInf(f, -1):
+		return "-Infinity"
+	case math.IsNaN(f):
+		return "NaN"
+	case f == 0:
+		if math.Signbit(f) {
+			return "-0.0"
+		}
+		return "0.0"
+	}
+	mant, expS, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
+	exp, _ := strconv.Atoi(expS)
+	sign := ""
+	if m, ok := strings.CutPrefix(mant, "-"); ok {
+		sign, mant = "-", m
+	}
+	digits := strings.Replace(mant, ".", "", 1)
+	switch {
+	case exp < -4 || exp >= 16:
+		m := digits[:1]
+		if len(digits) > 1 {
+			m += "." + digits[1:]
+		}
+		return fmt.Sprintf("%s%se%+03d", sign, m, exp)
+	case exp < 0:
+		return sign + "0." + strings.Repeat("0", -exp-1) + digits
+	case len(digits) <= exp+1:
+		return sign + digits + strings.Repeat("0", exp+1-len(digits)) + ".0"
+	default:
+		return sign + digits[:exp+1] + "." + digits[exp+1:]
+	}
+}
+
+func writePy(b *strings.Builder, v JV, loaded bool) {
 	switch v.Kind {
 	case JNull:
 		b.WriteString("null")
@@ -165,7 +231,11 @@ func writePy(b *strings.Builder, v JV) {
 			b.WriteString("false")
 		}
 	case JNum:
-		b.WriteString(v.S)
+		if loaded {
+			b.WriteString(PyNumber(v.S))
+		} else {
+			b.WriteString(v.S)
+		}
 	case JStr:
 		b.WriteString(PyQuote(v.S))
 	case JArr:
@@ -174,7 +244,7 @@ func writePy(b *strings.Builder, v JV) {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			writePy(b, el)
+			writePy(b, el, loaded)
 		}
 		b.WriteByte(']')
 	case JObj:
@@ -185,7 +255,7 @@ func writePy(b *strings.Builder, v JV) {
 			}
 			b.WriteString(PyQuote(k))
 			b.WriteString(": ")
-			writePy(b, v.Vals[k])
+			writePy(b, v.Vals[k], loaded)
 		}
 		b.WriteByte('}')
 	}

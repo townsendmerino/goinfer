@@ -34,6 +34,8 @@ var (
 	grammarFor             = wirecore.GrammarFor
 	messagesToTurns        = wirecore.MessagesToTurns
 	messagesToTurnsCarried = wirecore.MessagesToTurnsCarried
+	messagesToTurnsFor     = wirecore.MessagesToTurnsFor
+	carriedTurnsFor        = wirecore.MessagesToTurnsCarriedFor
 	rawPrompt              = wirecore.RawPrompt
 	parseLogitBias         = wirecore.ParseLogitBias
 )

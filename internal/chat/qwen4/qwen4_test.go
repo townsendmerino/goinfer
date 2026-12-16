@@ -132,6 +132,49 @@ func TestToolCallBody_singleDataSegmentAndJSONTypes(t *testing.T) {
 	}
 }
 
+// TestToolCallBody_argumentsAsReference pins toolCallBody and CheckTurns to encoding_qwen4.py's
+// _normalize_arguments and _as_text: list-form arguments, numbers as json.dumps(json.loads(...))
+// writes them, and a refusal wherever the reference raises.
+func TestToolCallBody_argumentsAsReference(t *testing.T) {
+	param := func(k, v string) string { return "<parameter=" + k + ">\n" + v + "\n</parameter>\n" }
+	for _, c := range []struct{ name, args, params string }{
+		{"list_form", `[{"city":"P"},{"days":1,"city":"Q"}]`, param("city", "P") + param("days", "1") + param("city", "Q")},
+		{"numbers", `{"a":2.50,"b":1e3,"c":[1,1E3,-0],"d":12345678901234567890}`,
+			param("a", "2.5") + param("b", "1000.0") + param("c", "[1, 1000.0, 0]") + param("d", "12345678901234567890")},
+		{"empty", "  ", ""},
+		{"duplicate_key_last_value_first_place", `{"a":1,"b":2,"a":3}`, param("a", "3") + param("b", "2")},
+	} {
+		tc := chatcore.ToolCall{Name: "f", Arguments: json.RawMessage(c.args)}
+		if got, want := toolCallBody(tc), "<function=f>\n"+c.params+"</function>\n"; got != want {
+			t.Errorf("%s: toolCallBody = %q, want %q", c.name, got, want)
+		}
+		if err := CheckTurns([]chatcore.Turn{{Role: "assistant", ToolCalls: []chatcore.ToolCall{tc}}}); err != nil {
+			t.Errorf("%s: CheckTurns = %v, want nil", c.name, err)
+		}
+	}
+	for _, args := range []string{`city=Paris`, `[{"a":1},2]`, `"text"`, `5`, `null`, `{"a":1} x`} {
+		turns := []chatcore.Turn{{Role: "user"}, {Role: "assistant", ToolCalls: []chatcore.ToolCall{{Name: "f", Arguments: json.RawMessage(args)}}}}
+		if err := CheckTurns(turns); err == nil {
+			t.Errorf("CheckTurns(arguments %s) = nil, want the refusal encoding_qwen4.py raises", args)
+		}
+	}
+}
+
+// TestToolSchemaJSON_dumpsClientDefinition pins toolSchemaJSON to json.dumps of the tool as the
+// client sent it: key order, an empty description and extra fields such as "strict" kept.
+func TestToolSchemaJSON_dumpsClientDefinition(t *testing.T) {
+	def := json.RawMessage(`{"name":"t","description":"","parameters":{"type":"object","properties":{"x":{"type":"number","maximum":1e2}}},"strict":true}`)
+	got := toolSchemaJSON(chatcore.Tool{Name: "t", Parameters: json.RawMessage(`{}`), Definition: def})
+	want := `{"type": "function", "function": {"name": "t", "description": "", "parameters": {"type": "object", "properties": {"x": {"type": "number", "maximum": 100.0}}}, "strict": true}}`
+	if got != want {
+		t.Errorf("toolSchemaJSON = %s\nwant %s", got, want)
+	}
+	got = toolSchemaJSON(chatcore.Tool{Name: "t", Description: "d", Parameters: json.RawMessage(`{"default":1.50}`)})
+	if want := `{"type": "function", "function": {"name": "t", "description": "d", "parameters": {"default": 1.5}}}`; got != want {
+		t.Errorf("toolSchemaJSON without a definition = %s\nwant %s", got, want)
+	}
+}
+
 func TestParseTools_truncatedAndNilSchema(t *testing.T) {
 	// Truncated block missing </tool_call> is ignored.
 	trunc := "prose\n<tool_call>\n<function=f>\n<parameter=a>\n1\n</parameter>\n</function>\n"

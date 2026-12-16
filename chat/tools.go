@@ -14,6 +14,11 @@ type Tool struct {
 	Name        string
 	Description string
 	Parameters  json.RawMessage
+	// Definition is the client's function object exactly as sent ({"name": ..., "parameters": ...,
+	// and any other field), or nil. Only an encoding that prints the definition verbatim reads it
+	// (Qwen 4); every other family renders Name, Description and Parameters. Omitted from JSON when nil, so a
+	// marshalled Tool without one reads as before the field existed.
+	Definition json.RawMessage `json:",omitempty"`
 }
 
 // ToolCall is one call the model emitted or that is replayed into history.

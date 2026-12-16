@@ -2,6 +2,7 @@ package qwen4
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -117,31 +118,86 @@ func pyStrip(s string) string {
 
 // toolCallBody builds the single contiguous data segment between <tool_call>\n and </tool_call>.
 // Keeping the inner XML in one segment prevents artificial BPE boundaries across <function=name>.
+// Arguments CheckTurns refuses render no parameters.
 func toolCallBody(tc chatcore.ToolCall) string {
 	var sb strings.Builder
 	sb.WriteString("<function=")
 	sb.WriteString(tc.Name)
 	sb.WriteString(">\n")
-	if args, err := chatcore.ParseJV(tc.Arguments); err == nil && args.Kind == chatcore.JObj {
-		for _, k := range args.Keys {
-			sb.WriteString("<parameter=")
-			sb.WriteString(k)
-			sb.WriteString(">\n")
-			sb.WriteString(asText(args.Vals[k]))
-			sb.WriteString("\n</parameter>\n")
-		}
+	pairs, _ := normalizeArguments(tc.Arguments)
+	for _, p := range pairs {
+		sb.WriteString("<parameter=")
+		sb.WriteString(p.key)
+		sb.WriteString(">\n")
+		sb.WriteString(asText(p.val))
+		sb.WriteString("\n</parameter>\n")
 	}
 	sb.WriteString("</function>\n")
 	return sb.String()
 }
 
+type argPair struct {
+	key string
+	val chatcore.JV
+}
+
+// normalizeArguments mirrors encoding_qwen4.py's _normalize_arguments with strict_arguments on:
+// empty arguments have no parameters, an object gives its keys in order, and a list of objects gives
+// every object's keys in order (repeats kept). Anything else is an error, as the reference raises.
+func normalizeArguments(raw []byte) ([]argPair, error) {
+	s := pyStrip(string(raw))
+	if s == "" {
+		return nil, nil
+	}
+	v, err := chatcore.ParseJV([]byte(s))
+	if err != nil {
+		return nil, fmt.Errorf("tool arguments are not valid JSON: %q", string(raw))
+	}
+	var pairs []argPair
+	addObj := func(o chatcore.JV) {
+		for _, k := range o.Keys {
+			pairs = append(pairs, argPair{k, o.Vals[k]})
+		}
+	}
+	switch v.Kind {
+	case chatcore.JObj:
+		addObj(v)
+	case chatcore.JArr:
+		for _, el := range v.Arr {
+			if el.Kind != chatcore.JObj {
+				return nil, fmt.Errorf("tool arguments list element must be an object, got %s", chatcore.PyLoadsDumps(el))
+			}
+			addObj(el)
+		}
+	default:
+		return nil, fmt.Errorf("tool arguments must be a JSON object or a list of objects, got %s", chatcore.PyLoadsDumps(v))
+	}
+	return pairs, nil
+}
+
+// CheckTurns reports the first assistant tool call whose arguments encoding_qwen4.py refuses to
+// render; Segments renders such a call without parameters, so callers check first.
+func CheckTurns(turns []chatcore.Turn) error {
+	for i, m := range turns {
+		if m.Role != "assistant" {
+			continue
+		}
+		for j, tc := range m.ToolCalls {
+			if _, err := normalizeArguments(tc.Arguments); err != nil {
+				return fmt.Errorf("turn %d, tool call %d (%s): %w", i, j, tc.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
 // asText mirrors encoding_qwen4.py's _as_text: strings verbatim, other JSON values via Python's
-// json.dumps(..., ensure_ascii=False).
+// json.dumps(..., ensure_ascii=False) of the json.loads value.
 func asText(v chatcore.JV) string {
 	if v.Kind == chatcore.JStr {
 		return v.S
 	}
-	return chatcore.PyDumps(v)
+	return chatcore.PyLoadsDumps(v)
 }
 
 func renderToolsBlock(b *chatcore.SegBuf, tools []chatcore.Tool) {
@@ -163,14 +219,25 @@ func renderToolsBlock(b *chatcore.SegBuf, tools []chatcore.Tool) {
 	b.Sp(ToolCallClose)
 }
 
+// toolSchemaJSON is json.dumps of the tool as encoding_qwen4.py's _normalize_tools passes it on:
+// {"type": "function", "function": <definition>}. The client's own function object, when the tool
+// carries one, is dumped as sent (key order, an empty description and fields such as "strict" kept);
+// otherwise the definition is built from the name, a non-empty description and the parameters.
 func toolSchemaJSON(t chatcore.Tool) string {
+	if def, err := chatcore.ParseJV(t.Definition); err == nil && def.Kind == chatcore.JObj {
+		return `{"type": "function", "function": ` + chatcore.PyLoadsDumps(def) + "}"
+	}
 	var sb strings.Builder
 	sb.WriteString(`{"type": "function", "function": {"name": ` + chatcore.PyQuote(t.Name))
 	if t.Description != "" {
 		sb.WriteString(`, "description": ` + chatcore.PyQuote(t.Description))
 	}
 	if len(bytes.TrimSpace(t.Parameters)) > 0 {
-		sb.WriteString(`, "parameters": ` + chatcore.PyArgs(t.Parameters))
+		params := string(t.Parameters)
+		if v, err := chatcore.ParseJV(t.Parameters); err == nil {
+			params = chatcore.PyLoadsDumps(v)
+		}
+		sb.WriteString(`, "parameters": ` + params)
 	}
 	sb.WriteString("}}")
 	return sb.String()

@@ -69,6 +69,12 @@ func (q qwen4Encoding) NormalizeEffort(effort string) (string, bool) {
 	return qwen4.NormalizeEffort(effort)
 }
 
+func (q qwen4Encoding) EffortNames() string { return "xhigh, high, low or off" }
+
+func (q qwen4Encoding) CheckTurns(turns []Turn) error { return qwen4.CheckTurns(toCoreTurns(turns)) }
+
+func (q qwen4Encoding) SystemTurnsInPlace() bool { return true }
+
 // isQwen4Meta recognizes Qwen 4 on both load paths:
 //   - Safetensors (tiktoken.model): tokenizer_config.json declares tokenizer_class "Qwen4Tokenizer".
 //   - GGUF / compat Jinja: chat_template contains ChatML markers and Qwen 4's reasoning-effort header.

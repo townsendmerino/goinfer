@@ -40,7 +40,7 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", err.Error()))
 		return
 	}
-	ts, terr := s.resolveThink(req.Think())
+	ts, terr := s.resolveThinkFor(lm, req.Think())
 	if terr != nil {
 		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", terr.Error()))
 		return
@@ -49,10 +49,10 @@ func runBatchChatLine(s *server, batch *stores.BatchRecord, i int, req chatReq) 
 	if req.Sampling.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	bsys, bturns := messagesToTurns(req.Messages)
+	bsys, bturns := messagesToTurnsFor(lm.tmpl, req.Messages)
 	ids, err := lm.promptForT(tm, bsys, bturns)
 	if err != nil {
-		batch.SetResult(i, stores.LineError(customID, 500, "api_error", "encode: "+err.Error()))
+		batch.SetResult(i, encodeLineError(customID, err))
 		return
 	}
 	gr, err := lm.prepare(req.Sampling, ids, lm.residentPath())
@@ -126,7 +126,7 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", err.Error()))
 		return
 	}
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		batch.SetResult(i, stores.LineError(customID, 400, "invalid_request_error", terr.Error()))
 		return
@@ -142,7 +142,7 @@ func runBatchMessageLine(s *server, batch *stores.BatchRecord, i int, req anthro
 	}
 	ids, err := lm.promptForT(tm, system, turns)
 	if err != nil {
-		batch.SetResult(i, stores.LineError(customID, 500, "api_error", "encode: "+err.Error()))
+		batch.SetResult(i, encodeLineError(customID, err))
 		return
 	}
 	gr, err := lm.prepare(sm, ids, lm.residentPath())
@@ -229,4 +229,12 @@ func (s *server) enterBatchLine(ctx context.Context, lm *loadedModel, rec admiss
 
 func driveLineError(bgCtx context.Context, customID string, gerr error, cancelReason string) (r stores.BatchLineResult, failed bool) {
 	return batchapi.ClassifyDriveError(bgCtx, errServerShutdown, statusCancelled, customID, gerr, cancelReason)
+}
+
+// encodeLineError is a batch line's prompt-encoding failure, with encodeErrStatus.
+func encodeLineError(customID string, err error) stores.BatchLineResult {
+	if encodeErrStatus(err) == http.StatusBadRequest {
+		return stores.LineError(customID, http.StatusBadRequest, "invalid_request_error", "encode: "+err.Error())
+	}
+	return stores.LineError(customID, http.StatusInternalServerError, "api_error", "encode: "+err.Error())
 }

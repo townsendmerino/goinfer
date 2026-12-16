@@ -189,6 +189,18 @@ func NormalizeReasoningEffort(s string) (string, bool) {
 	return "", false
 }
 
+// RequestEffort reports whether s is a reasoning effort a request may name for some family — low,
+// medium, high, xhigh or off, any case — and returns it lower-cased. Each family takes its own
+// subset (WithReasoningEffort); CheckReasoningEffort refuses one a family declares it does not take.
+// "none" is not an effort: it is the thinking-off switch.
+func RequestEffort(s string) (string, bool) {
+	switch e := strings.ToLower(strings.TrimSpace(s)); e {
+	case "low", "medium", "high", "xhigh", "off":
+		return e, true
+	}
+	return "", false
+}
+
 // WithReasoningEffort returns a copy of t with the requested reasoning effort when t's family
 // supports one (Harmony: low/medium/high; Inkling 2: none..max; Qwen 4: xhigh/high/low/off/none).
 // For any other template or an effort the family does not recognize, it returns t unchanged so a

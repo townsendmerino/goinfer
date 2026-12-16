@@ -66,8 +66,7 @@ func ResolveThink(defaultMode chat.ThinkMode, defaultFormat ReasoningFormat, tr 
 		return ts, fmt.Errorf("the thinking token budget must be positive, got %d", tr.Budget)
 	}
 	ts.Budget = tr.Budget
-	switch e := strings.ToLower(strings.TrimSpace(tr.ReasoningEffort)); e {
-	case "low", "medium", "high", "xhigh", "off":
+	if e, ok := chat.RequestEffort(tr.ReasoningEffort); ok {
 		ts.Effort = e
 	}
 	set := func(on bool) {

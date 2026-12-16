@@ -2,8 +2,11 @@ package wirecore
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/chat"
 )
 
 func TestWireCore(t *testing.T) {
@@ -47,5 +50,35 @@ func TestWireCore(t *testing.T) {
 	helpless := &Overflow{Prompt: 500, Ctx: 400, ModelWindow: 400, Fixed: 350, Reserved: 100}
 	if !helpless.Helpless() || strings.Contains(helpless.Message("openai"), "context_length_exceeded") {
 		t.Fatalf("helpless overflow: helpless=%v msg=%q", helpless.Helpless(), helpless.Message("openai"))
+	}
+}
+
+// TestMessagesToTurnsFor_systemTurnsInPlace: for Qwen 4 every system or developer message is its own system turn where it
+// stands, as encoding_qwen4.py renders it; for every other family the conversion is MessagesToTurnsCarried's, byte for byte.
+func TestMessagesToTurnsFor_systemTurnsInPlace(t *testing.T) {
+	msgs := []ChatMessage{
+		{Role: "system", Content: RawStr("S1")},
+		{Role: "developer", Content: RawStr("S2")},
+		{Role: "user", Content: RawStr("q")},
+		{Role: "assistant", Content: RawStr("a")},
+		{Role: "system", Content: RawStr("late")},
+		{Role: "system", Content: RawStr("")},
+		{Role: "user", Content: RawStr("q2")},
+	}
+	sys, turns := MessagesToTurnsFor(chat.Qwen4(), msgs)
+	want := []chat.Turn{
+		{Role: "system", Content: "S1"}, {Role: "system", Content: "S2"}, {Role: "user", Content: "q"},
+		{Role: "assistant", Content: "a"}, {Role: "system", Content: "late"}, {Role: "system"}, {Role: "user", Content: "q2"},
+	}
+	if sys != "" || !reflect.DeepEqual(turns, want) {
+		t.Errorf("Qwen 4: (%q, %+v), want (\"\", %+v)", sys, turns, want)
+	}
+	for i, tm := range []*chat.Template{nil, chat.ChatML(), chat.Gemma3(), chat.Gemma4(), chat.Harmony(), chat.Phi3(), chat.Llama3(),
+		chat.Mistral(), chat.Ministral(), chat.Flint(), chat.Inkling2(), chat.NemotronH(), chat.GlmOCR(), chat.Mellum2()} {
+		gotSys, gotTurns, _ := MessagesToTurnsCarriedFor(tm, msgs)
+		wantSys, wantTurns, _ := MessagesToTurnsCarried(msgs)
+		if gotSys != wantSys || !reflect.DeepEqual(gotTurns, wantTurns) {
+			t.Errorf("template %d: MessagesToTurnsCarriedFor differs from MessagesToTurnsCarried", i)
+		}
 	}
 }

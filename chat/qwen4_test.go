@@ -30,17 +30,18 @@ type qwen4ChatGolden struct {
 			} `json:"tool_calls"`
 		} `json:"turns"`
 		Tools []struct {
-			Function struct {
-				Name        string          `json:"name"`
-				Description string          `json:"description"`
-				Parameters  json.RawMessage `json:"parameters"`
-			} `json:"function"`
+			Function json.RawMessage `json:"function"`
 		} `json:"tools"`
+		// Error is the reference's refusal; such a case has no rendering.
+		Error    string    `json:"error"`
 		Rendered string    `json:"rendered"`
 		Segments []Segment `json:"segments"`
 		IDs      []int     `json:"ids"`
 	} `json:"cases"`
 }
+
+// The golden and chat/testdata/qwen4_tokenizer_subset are written by chat/testdata/qwen4_chat_golden_gen.py from the
+// checkpoint's encoding_qwen4.py and tiktoken.model; its docstring has the command. A new case goes in its CASES list.
 
 func loadQwen4ChatGolden(t *testing.T) qwen4ChatGolden {
 	t.Helper()
@@ -84,13 +85,43 @@ func (g qwen4ChatGolden) caseInputs(i int) (tmpl *Template, system string, turns
 		turns = append(turns, turn)
 	}
 	for _, tl := range c.Tools {
-		tools = append(tools, Tool{
-			Name:        tl.Function.Name,
-			Description: tl.Function.Description,
-			Parameters:  tl.Function.Parameters,
-		})
+		var f struct {
+			Name        string          `json:"name"`
+			Description string          `json:"description"`
+			Parameters  json.RawMessage `json:"parameters"`
+		}
+		if err := json.Unmarshal(tl.Function, &f); err != nil {
+			panic(err)
+		}
+		tools = append(tools, Tool{Name: f.Name, Description: f.Description, Parameters: f.Parameters, Definition: tl.Function})
 	}
 	return tmpl, c.System, turns, tools
+}
+
+// render is what the encode path does with a golden case: CheckTurns, then the segments.
+func (g qwen4ChatGolden) render(tm *Template, i int) ([]Segment, error) {
+	_, sys, turns, tools := g.caseInputs(i)
+	if err := tm.CheckTurns(turns); err != nil {
+		return nil, err
+	}
+	if len(tools) > 0 {
+		return tm.RenderToolsSegments(sys, turns, tools), nil
+	}
+	return tm.RenderSegments(sys, turns), nil
+}
+
+// checkRefusal reports whether case c is one the reference refuses, failing t unless err agrees.
+func checkRefusal(t *testing.T, wantErr string, err error) bool {
+	t.Helper()
+	switch {
+	case wantErr != "" && err == nil:
+		t.Errorf("rendered a conversation the reference refuses (%s)", wantErr)
+	case wantErr == "" && err != nil:
+		t.Errorf("CheckTurns: %v", err)
+	case err != nil && !errors.Is(err, ErrRefused):
+		t.Errorf("CheckTurns error %v does not wrap ErrRefused", err)
+	}
+	return wantErr != "" || err != nil
 }
 
 // coalesceSpecial merges adjacent Special:true segments (which tokenize identically under
@@ -117,12 +148,10 @@ func TestQwen4Chat_matchesReferenceSegments(t *testing.T) {
 	g := loadQwen4ChatGolden(t)
 	for i, c := range g.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			tmpl, sys, turns, tools := g.caseInputs(i)
-			var gotSegs []Segment
-			if len(tools) > 0 {
-				gotSegs = tmpl.RenderToolsSegments(sys, turns, tools)
-			} else {
-				gotSegs = tmpl.RenderSegments(sys, turns)
+			tmpl, _, _, _ := g.caseInputs(i)
+			gotSegs, err := g.render(tmpl, i)
+			if checkRefusal(t, c.Error, err) {
+				return
 			}
 			var rendered strings.Builder
 			for _, s := range gotSegs {
@@ -292,21 +321,25 @@ func testQwen4ChatTokenIDs(t *testing.T, label, path string) {
 		t.Fatalf("DetectFor(%s).Name() = %q, want qwen4", label, detected.Name())
 	}
 	g := loadQwen4ChatGolden(t)
+	checkQwen4GoldenIDs(t, tk, detected, g)
+}
+
+// checkQwen4GoldenIDs encodes every golden case rendered from base (with the case's effort and thinking mode) with tk and
+// compares the token ids to encoding_qwen4.py's.
+func checkQwen4GoldenIDs(t *testing.T, tk *tokenizer.Tokenizer, base *Template, g qwen4ChatGolden) {
+	t.Helper()
 	for i, c := range g.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			_, sys, turns, tools := g.caseInputs(i)
-			tm := detected
+			tm := base
 			if c.Effort != "" {
 				tm = tm.WithReasoningEffort(c.Effort)
 			}
 			if c.ThinkOff {
 				tm = tm.WithThinking(ThinkOff)
 			}
-			var segs []Segment
-			if len(tools) > 0 {
-				segs = tm.RenderToolsSegments(sys, turns, tools)
-			} else {
-				segs = tm.RenderSegments(sys, turns)
+			segs, err := g.render(tm, i)
+			if checkRefusal(t, c.Error, err) {
+				return
 			}
 			got, err := tk.EncodeSegments(segs, false)
 			if err != nil {
@@ -318,6 +351,20 @@ func testQwen4ChatTokenIDs(t *testing.T, label, path string) {
 			}
 		})
 	}
+}
+
+// TestQwen4Chat_subsetTokenIDs checks the golden's token ids in CI, with no model: the tokenizer is the checkpoint's
+// tiktoken.model cut to the ranks the golden's text can reach (qwen4_chat_golden_gen.py), loaded through tokenizer.Load
+// and prepared by Qwen4() as DetectFor prepares a full one. The cut drops tokenizer_class, so detection is
+// TestQwen4Chat_detect's and the real-model tests' to check.
+func TestQwen4Chat_subsetTokenIDs(t *testing.T) {
+	tk, err := tokenizer.Load("testdata/qwen4_tokenizer_subset")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm := Qwen4()
+	tm.PrepareTokenizer(tk)
+	checkQwen4GoldenIDs(t, tk, tm, loadQwen4ChatGolden(t))
 }
 
 // TestQwen4Chat_realGGUF_tokenIDs verifies DetectFor on Qwen 4 GGUF shard 1 produces token IDs
