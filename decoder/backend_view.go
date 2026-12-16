@@ -43,7 +43,6 @@ func (v BackendModelView) EmbedScale() float64         { return v.m.w.Arch.Embed
 func (v BackendModelView) SlidingWindow() int          { return v.m.w.Arch.SlidingWindow }
 func (v BackendModelView) HasQKNorm() bool             { return v.m.w.Arch.QKNorm }
 func (v BackendModelView) QKNormWhole() bool           { return v.m.w.Arch.QKNormWhole }
-func (v BackendModelView) QKNormPostRoPE() bool        { return v.m.w.Arch.QKNormPostRoPE }
 func (v BackendModelView) PairwiseRoPE() bool          { return v.m.w.Arch.PairwiseRoPE() }
 func (v BackendModelView) MRopeSection() []int         { return v.m.w.Arch.MRopeSection }
 func (v BackendModelView) MRopeInterleaved() bool      { return v.m.w.Arch.MRopeInterleaved }
