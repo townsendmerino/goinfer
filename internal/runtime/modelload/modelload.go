@@ -409,20 +409,19 @@ func activationSafeQuant(src, quant string, group int, explicitQuant, backend st
 }
 
 // loadGuarded is decoder.Load under the load-time swap tripwire (internal/guard/swapguard).
-// A .gguf direct build and a .giw load observe Options.LoadAbort (the .giw loader's CRC pass and layer walk, and the resident build through
-// Model.LoadAbort), so both arm the watch; an HF-dir or streamed load arms nothing.
+// A .giw load, streamed or not, and a .gguf direct build observe Options.LoadAbort (the .giw loader's CRC pass and layer walk, the
+// GGUF build's layer loop, and the resident build through Model.LoadAbort), so they arm the watch; an HF directory or a streamed
+// .gguf arms nothing, and says so, so an operator can tell a guarded, quiet load from an unguarded one.
 func loadGuarded(path string, opts decoder.Options, advice string) (*decoder.Model, error) {
 	loadOpts := opts
 	loadOpts.DirectLoad = true // the route is chosen (routeFor): path is what it opens
 	wrapLoadErr := func(err error) error { return err }
 	stopLoadGuard := func() {}
-	if !opts.StreamWeights && (strings.HasSuffix(path, ".gguf") || strings.HasSuffix(path, ".giw")) {
+	if strings.HasSuffix(path, ".giw") || (!opts.StreamWeights && strings.HasSuffix(path, ".gguf")) {
 		loadOpts.LoadAbort, wrapLoadErr, stopLoadGuard = startLoadGuard(path, opts, advice)
 	} else {
-		// Say so: a cold-user run (2026-10-05, gemma-4-26b-a4b) loaded a non-.gguf source for 20 s with an
-		// empty log, and its operator could not tell "guarded and quiet" from "not guarded at all".
-		fmt.Fprintf(loadNoticeOut, "swap guard (load): not armed for %s — only a direct .gguf or a .giw build is watched, "+
-			"so a swap-growing load is not stopped here; the serving watch arms once the server is up\n", path)
+		fmt.Fprintf(loadNoticeOut, "swap guard (load): not armed for %s — the tripwire watches a .giw load and a direct .gguf build, "+
+			"and this load is neither, so a swap-growing load is not stopped here\n", path)
 	}
 	model, err := decoder.Load(path, loadOpts)
 	stopLoadGuard() // done with this attempt either way — never left running through a retry

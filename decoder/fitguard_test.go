@@ -167,13 +167,13 @@ func TestFitGuard_pricesTheCUDAExpertCacheBuildPeak(t *testing.T) {
 	}
 	// The peak has no KV in it, so shrinking the context cannot fix it; guardFit must refuse
 	// instead of auto-pinning a smaller context and letting the load through.
-	if ctx, err := guardFit(f); err == nil {
+	if ctx, err := guardFit(f, true); err == nil {
 		t.Fatalf("guardFit passed (pinned ctx %d) although the CUDA expert-cache build peak exceeds the budget", ctx)
 	}
 	// And with headroom above the peak it is silent.
 	budgetGB = 80.0
 	f.availBytes = int64(budgetGB * fitGB / fitMemFraction)
-	if _, err := guardFit(f); err != nil {
+	if _, err := guardFit(f, true); err != nil {
 		t.Errorf("guardFit refused a machine with ample headroom: %v", err)
 	}
 }
@@ -281,7 +281,7 @@ func TestFitGuard_unknownRAMProceeds(t *testing.T) {
 	if !f.fits() {
 		t.Error("an unknown RAM figure produced a refusal — unknown must always proceed")
 	}
-	if _, err := guardFit(f); err != nil {
+	if _, err := guardFit(f, true); err != nil {
 		t.Errorf("guardFit refused on unknown RAM: %v", err)
 	}
 }
@@ -509,7 +509,7 @@ func TestFitGuard_remedyNamesPrequantNotStreamWeightsForDirectory(t *testing.T) 
 		t.Fatal("Load succeeded on a machine too small to hold the model — the guard did not fire")
 	}
 	msg := err.Error()
-	if strings.Contains(msg, "Re-run goinfer-serve with -stream-weights") {
+	if strings.Contains(msg, "with -stream-weights") {
 		t.Errorf("refusal for a safetensors DIRECTORY still RECOMMENDS -stream-weights (a no-op for it):\n%s", msg)
 	}
 	for _, want := range []string{"GOINFER_NO_FIT_GUARD", "cmd/prequant", "safetensors"} {

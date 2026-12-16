@@ -202,7 +202,7 @@ func TestFitGuard_cpuMoERefusalDoesNotOfferStreamWeights(t *testing.T) {
 	if !strings.Contains(msg, "NOT loaded") {
 		t.Fatalf("the error is not the resident guard's refusal: %v", err)
 	}
-	if strings.Contains(msg, "Re-run goinfer-serve with -stream-weights") || strings.Contains(msg, "-stream-weights to lift") {
+	if strings.Contains(msg, "with -stream-weights") || strings.Contains(msg, "-stream-weights to lift") {
 		t.Errorf("the refusal of a CPU MoE recommends -stream-weights:\n%s", msg)
 	}
 	if !strings.Contains(msg, "mixture-of-experts") {

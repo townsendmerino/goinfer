@@ -185,7 +185,7 @@ func DirSidecarApplies(src string, opts Options) bool {
 // belonging to no real load, and under tight memory can refuse the check outright. AcceptSlowMoE for the same reason: the
 // working-set refusal is about a decode rate, and is the real load's to make. It loads under the transcode's seams.
 func selfCheck(ctx context.Context, path string) error {
-	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1, AcceptSlowMoE: true, seams: wbuild.LoadSeamsOf(ctx)})
+	m, err := Load(path, Options{Backend: "cpu", ResidentContext: 1, AcceptSlowMoE: true, selfCheck: true, seams: wbuild.LoadSeamsOf(ctx)})
 	if err != nil {
 		return err
 	}

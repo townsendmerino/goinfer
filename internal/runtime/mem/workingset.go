@@ -99,8 +99,8 @@ func MoEWorkingSetRefusal(modelName string, predicted, floor float64, acceptSlow
 		return nil
 	}
 	return fmt.Errorf(
-		"decoder: %s's paged-MoE working set predicts ~%.2f tok/s (a prior, not a measurement — "+
-			"see moeHitRatePrior's own doc comment) below the %.1f tok/s floor. Pass --accept-slow "+
+		"decoder: %s's paged-MoE working set predicts ~%.2f tok/s at most (an I/O ceiling from a prior, not a measurement — "+
+			"see moeHitRatePrior's own doc comment), below the %.1f tok/s floor. Pass --accept-slow "+
 			"(decoder.Options.AcceptSlowMoE) to load it anyway, or raise -weight-cache to shrink "+
 			"the miss rate this prediction assumes",
 		modelName, predicted, floor)

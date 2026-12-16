@@ -115,8 +115,7 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 				// Predict the working-set rate and require an explicit acknowledgement below the registered floor, rather than let a long
 				// run discover it.
 				if predicted, ok := moeWorkingSetPrediction(m); ok {
-					logs.Infof("decoder: predicted paged-MoE decode rate ~%.2f tok/s "+
-						"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
+					logs.Infof("%s", moeCeilingLine("paged", predicted))
 					if rerr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); rerr != nil {
 						m.Close()
 						return nil, rerr
@@ -138,10 +137,9 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 	// A MoE load that decodes from its mapping on the CPU (no -stream-weights, no resident runner) pages its experts through
 	// the page cache, so it takes the paged load's working-set refusal at the
 	// budget a pager would take here.
-	if !opts.StreamWeights && w.Arch.MoE != nil && !m.ResidentActive() {
+	if !opts.StreamWeights && !opts.selfCheck && w.Arch.MoE != nil && !m.ResidentActive() {
 		if predicted, ok := mappedMoEWorkingSetPrediction(m, resolveWeightCacheBudget(opts.WeightCacheBytes)); ok {
-			logs.Infof("decoder: predicted mapped-MoE decode rate ~%.2f tok/s "+
-				"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", predicted)
+			logs.Infof("%s", moeCeilingLine("mapped", predicted))
 			if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); serr != nil {
 				m.Close()
 				return nil, serr
@@ -149,4 +147,11 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 		}
 	}
 	return m, nil
+}
+
+// moeCeilingLine words a MoE working-set prediction (mem.PredictedMoETokPerSec) as what it is: the rate the expert reads
+// alone would allow, compute not counted, so decode runs below it.
+func moeCeilingLine(kind string, tokPerSec float64) string {
+	return fmt.Sprintf("decoder: %s-MoE I/O ceiling ~%.2f tok/s: expert reads alone, compute not counted, so decode runs slower "+
+		"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", kind, tokPerSec)
 }

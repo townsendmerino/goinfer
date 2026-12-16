@@ -541,7 +541,7 @@ func Load(dir string, opts Options) (*Model, error) {
 	// The guard may return a smaller context to pin than requested (0 = unrequested, the common case); it is applied to opts here,
 	// before opts.ResidentContext is read again below (resCtxReq) and by the banner, so the user gets a working server with a
 	// visible, honest limit instead of swap on the first big request.
-	pinnedCtx, err := guardFit(fitCheckFor(dir, opts.Quant, quant, opts))
+	pinnedCtx, err := guardFit(fitCheckFor(dir, opts.Quant, quant, opts), !opts.planResidency)
 	if err != nil {
 		closeBackend(be)
 		return nil, err

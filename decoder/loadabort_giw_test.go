@@ -97,3 +97,21 @@ func TestLoad_aResidentBuildAbortIsTheLoadsError(t *testing.T) {
 		t.Errorf("a model of an unguarded load reports a non-nil LoadAbort")
 	}
 }
+
+// A streamed .giw load reads the bundle through the same CRC pass and layer walk, so the load-time tripwire can stop it too:
+// modelload arms the watch for it on that basis (TestLoadGuarded_armsForAGiw).
+func TestLoad_aStreamedGIWObservesLoadAbort(t *testing.T) {
+	giwPath := int8GIWFixture(t, "../testdata/llama-tiny")
+	m, err := Load(giwPath, Options{Backend: "cpu", StreamWeights: true, LoadAbort: closedAbort()})
+	if m != nil {
+		_ = m.Close()
+	}
+	if !errors.Is(err, ErrLoadAborted) {
+		t.Errorf("a streamed .giw load with a closed abort: %v, want ErrLoadAborted", err)
+	}
+	m, err = Load(giwPath, Options{Backend: "cpu", StreamWeights: true})
+	if err != nil {
+		t.Fatalf("control: the same streamed load with no abort: %v", err)
+	}
+	_ = m.Close()
+}
