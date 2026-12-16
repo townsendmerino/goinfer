@@ -4,10 +4,13 @@ package kernels
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
+
+	"github.com/townsendmerino/goinfer/backend/webgpu/internal/wgsl"
 )
 
 func geluErfRef(x float64) float64 {
@@ -310,5 +313,111 @@ func TestValidateDecodeModel_gatedGELUErfAndInvFreq(t *testing.T) {
 				t.Errorf("validateDecodeModel error = %q, want substring %q", err.Error(), tc.want)
 			}
 		})
+	}
+}
+
+// gegluErfUpProbeWGSL wraps GegluErfQuantWGSL's own erf_approx and geglu_erf_up (cut from its source, so the probe runs the
+// shipped text) in a kernel that writes geglu_erf_up(gate[i], 1) as f32, with no int8 quantize between it and the reference.
+func gegluErfUpProbeWGSL(t *testing.T) string {
+	t.Helper()
+	src := wgsl.GegluErfQuantWGSL
+	i, j := strings.Index(src, "fn erf_approx"), strings.Index(src, "@compute")
+	if i < 0 || j < i || !strings.Contains(src[i:j], "fn geglu_erf_up") {
+		t.Fatal("GegluErfQuantWGSL no longer defines erf_approx and geglu_erf_up before its entry point")
+	}
+	return `
+@group(0) @binding(0) var<storage, read>       gate: array<f32>;
+@group(0) @binding(1) var<storage, read_write> outv: array<f32>;
+` + src[i:j] + `@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x < arrayLength(&gate)) { outv[gid.x] = geglu_erf_up(gate[gid.x], 1.0); }
+}
+`
+}
+
+// runF32Map compiles src (bindings: 0 = read input, 1 = read_write output of the same length) and returns its output on in.
+func runF32Map(t *testing.T, ctx *Context, label, src string, in []float32) []float32 {
+	t.Helper()
+	_, pl, ly, err := ctx.mkPipeline(label, src)
+	mustOK(t, err)
+	dev, n := ctx.device, uint64(len(in)*4)
+	mb := mustVal[*wgpu.Buffer](t)
+	iB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(in), Usage: wgpu.BufferUsageStorage}))
+	oB := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: n, Usage: wgpu.BufferUsageStorage | wgpu.BufferUsageCopySrc}))
+	stag := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: n, Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst}))
+	defer func() {
+		for _, b := range []*wgpu.Buffer{iB, oB, stag} {
+			b.Release()
+		}
+	}()
+	bg := mustVal[*wgpu.BindGroup](t)(dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
+		Layout:  ly,
+		Entries: []wgpu.BindGroupEntry{{Binding: 0, Buffer: iB, Size: n}, {Binding: 1, Buffer: oB, Size: n}},
+	}))
+	defer bg.Release()
+	enc := mustVal[*wgpu.CommandEncoder](t)(dev.TryCreateCommandEncoder(nil))
+	pass := enc.BeginComputePass(nil)
+	pass.SetPipeline(pl)
+	pass.SetBindGroup(0, bg, nil)
+	pass.DispatchWorkgroups(uint32((len(in)+63)/64), 1, 1)
+	mustOK(t, pass.TryEnd())
+	pass.Release()
+	mustOK(t, enc.TryCopyBufferToBuffer(oB, 0, stag, 0, n))
+	cmd := mustVal[*wgpu.CommandBuffer](t)(enc.TryFinish(nil))
+	ctx.queue.Submit(cmd)
+	cmd.Release()
+	enc.Release()
+	var st wgpu.MapAsyncStatus
+	mustOK(t, stag.TryMapAsync(wgpu.MapModeRead, 0, n, func(s wgpu.MapAsyncStatus) { st = s }))
+	dev.Poll(true, nil)
+	if st != wgpu.MapAsyncStatusSuccess {
+		t.Fatalf("map failed: %v", st)
+	}
+	out := slices.Clone(wgpu.FromBytes[float32](stag.GetMappedRange(0, uint(n))))
+	mustOK(t, stag.TryUnmap())
+	return out
+}
+
+// TestGegluErfUp_matchesErf reads geglu_erf_up's f32 output directly against 0.5·x·(1+erf(x/√2)) over |x| in [0.5, 4], the
+// range where erf and tanh GELU part by up to about 5e-4 (TestGegluErfQuant's int8 codes are one step in 127 of the row
+// maximum, too coarse to tell them apart). The bound erfUpTol covers the A&S 7.1.26 erf's 1.5e-7 error times |x|/2 plus f32
+// rounding. A tanh-GELU geglu_erf_up is planted and must exceed the bound by tanhMargin.
+func TestGegluErfUp_matchesErf(t *testing.T) {
+	ctx := newOrSkip(t)
+	defer ctx.Close()
+	const (
+		erfUpTol   = 2e-6
+		tanhMargin = 50 // the planted tanh's worst error must be at least tanhMargin × erfUpTol
+	)
+	var xs []float32
+	for k := range 701 { // 0.5, 0.505, …, 4.0 on each side of zero
+		x := float32(0.5 + 3.5*float64(k)/700)
+		xs = append(xs, x, -x)
+	}
+	worst := func(out []float32) (e float64, at float32) {
+		for i, x := range xs {
+			if d := math.Abs(float64(out[i]) - geluErfRef(float64(x))); d > e {
+				e, at = d, x
+			}
+		}
+		return e, at
+	}
+
+	src := gegluErfUpProbeWGSL(t)
+	e, at := worst(runF32Map(t, ctx, "geglu-erf-up-probe", src, xs))
+	t.Logf("geglu_erf_up vs math.Erf over |x| in [0.5, 4]: worst abs error %.3g at x=%g (bound %g)", e, at, erfUpTol)
+	if e > erfUpTol {
+		t.Errorf("geglu_erf_up is off the exact erf GELU by %.3g at x=%g, over the bound %g", e, at, erfUpTol)
+	}
+
+	const erfLine = "fn geglu_erf_up(g: f32, u: f32) -> f32 { return 0.5 * g * (1.0 + erf_approx(g * 0.7071067811865475)) * u; }"
+	const tanhLine = "fn geglu_erf_up(g: f32, u: f32) -> f32 { return 0.5 * g * (1.0 + tanh(0.7978845608028654 * (g + 0.044715 * g * g * g))) * u; }"
+	if strings.Count(src, erfLine) != 1 {
+		t.Fatalf("the planted text no longer matches geglu_erf_up in GegluErfQuantWGSL exactly once")
+	}
+	e, at = worst(runF32Map(t, ctx, "geglu-erf-up-probe-tanh", strings.Replace(src, erfLine, tanhLine, 1), xs))
+	t.Logf("planted tanh GELU: worst abs error %.3g at x=%g", e, at)
+	if e < tanhMargin*erfUpTol {
+		t.Errorf("a tanh-GELU geglu_erf_up reads worst error %.3g, under %g×%g: the check does not tell erf from tanh", e, float64(tanhMargin), erfUpTol)
 	}
 }
