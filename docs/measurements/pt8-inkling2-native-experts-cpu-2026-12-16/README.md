@@ -1,5 +1,13 @@
 # PT8: Inkling 2's native low-bit experts against re-packed int4, CPU decode (nobara, 2026-12-16)
 
+> **RESULTS OF THE FIRST RUN ARE VOID (2026-12-16 07:45 PST).** The harness ran inside the `decoder` test binary, whose
+> `TestMain` sets a soft 8 GiB `GOMEMLIMIT` and forces `debug.FreeOSMemory()` every 3 s (`decoder/suite_main_test.go`:
+> `boundSuiteMemory`, `startMemReclaimer`). With a re-packed model's ~14.5 GB of live heap in the process (every cell of
+> this run, since both models were loaded in one process) the collector ran without pause, so every figure below,
+> both arms at both code points, timed the garbage collector, not the decoder. No CLI has those settings. Found by PT20
+> (`docs/measurements/pt20-repacked-int4-cpu-regression-2026-12-16`). Do not quote 2.43, 1.000, 1,866.5, 763.8, 815.2 or
+> 813.0 ms/token; the re-measure is registered at the end of this file and its results follow it.
+
 **Registered 2026-12-16 06:18 PST, before the first timed cell.** Results are appended below this registration, which is not
 edited after the run starts. Approved by Francis 2026-12-14 about 20:20 PST ("Run it on the CUDA box"); row PT8 in the
 notes repo's v0.27.0 follow-up task list; goinfer #1583.
@@ -65,7 +73,7 @@ whether each arm's final-logits hash is the same in every cell of its process.
 
 ---
 
-# Results (run 2026-12-16 06:18–06:39 PST)
+# Results (run 2026-12-16 06:18–06:39 PST) — VOID, see the banner at the top
 
 Appended after the run; the registration above is unchanged apart from the T1 note, which was pushed (`518ab1b51`) at
 06:18 PST, before the first timed cell at 06:18:11, although its text says 06:20.
@@ -159,3 +167,19 @@ Appended after the run; the registration above is unchanged apart from the T1 no
   (`python3 analyze.py "T0 (v0.27.0)" raw/cells-t0.jsonl "T1 (main da08b3bd7)" raw/cells-t1.jsonl`).
 - `raw/cells-t0.jsonl`, `raw/cells-t1.jsonl`: one line per cell (per-step decode times, load average, memory, hashes, ids).
 - `raw/run.log`: the run's log, Immich pause and resume included; `raw/fit-*.log` and `raw/fit-*.jsonl`: the untimed fit check.
+
+---
+
+# Re-measure, registered 2026-12-16 07:45 PST before its first cell
+
+The question, model, prompt, 16-token decode, metric, `GOMAXPROCS=32`, void rule and outcome bands of the registration
+above are unchanged. What changes:
+
+- **`GOINFER_TEST_MEMLIMIT=off`** on every cell, which turns off the test binary's 8 GiB soft limit and its 3 s reclaimer.
+  Every process logs the runtime's GOGC and memory limit after its load.
+- **One model per process**, as a CLI holds: each cell is its own process (load, one warmup cell, one timed cell), driven by
+  PT20's `pairs.sh`, with PT20's binaries (`docs/measurements/pt20-repacked-int4-cpu-regression-2026-12-16`).
+- **T1 is `main` at `cdba13507`** (aikit v2.2.4, #1800 merged), the code point PT20 measures; the first run's `da08b3bd7`
+  is not rebuilt. T0 is `v0.27.0` as before.
+- Order: at each code point, 4 blocks of A B B A (A native, B re-packed) in one session, run straight after PT20 in the same
+  hold of the exclusive timing lock, T0 first. A block is one pair, as before: ratio = mean(A1, A2) ÷ mean(B1, B2).
