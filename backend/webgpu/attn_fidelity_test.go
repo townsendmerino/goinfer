@@ -878,9 +878,9 @@ func TestMuseGlimmerResidentParityWebGPU(t *testing.T) {
 		medCosBar float64
 		relBar    float64
 	}{
-		{"int8int8", "int8int8", 0, 0.999, 0.9995, 0.05},
-		{"int4", "int4", 0, 0.999, 0.9995, 0.05},
-		{"int8int8_g32", "int8int8", 32, 0.999, 0.9995, 0.05},
+		{"int8int8", "int8int8", 0, 0.9998, 0.9999, 0.020},
+		{"int4", "int4", 0, 0.9999, 0.99995, 0.015},
+		{"int8int8_g32", "int8int8", 32, 0.9999, 0.99995, 0.015},
 	}
 
 	for _, tc := range cases {
