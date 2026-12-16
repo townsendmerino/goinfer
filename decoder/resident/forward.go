@@ -114,6 +114,11 @@ type PrefillTailExact interface {
 	PrefillTailExact() bool
 }
 
+// CUDAFastPrefillFloor is the whole-prompt length from which CUDA's batched prefill runs its fast kernels (fused attention
+// and the tensor-core projections) by default. backend/cuda's fastPrefillFloor is this constant and carries its evidence;
+// it is declared here so CPU-built code can name it: the decoder's GPU self-test holds its longest probe at or above it.
+const CUDAFastPrefillFloor = 512
+
 // Caps is what a resident reports about itself (Caps), read at each use. The zero value is what a
 // resident that reports nothing gives, and each field's zero means "none".
 type Caps struct {

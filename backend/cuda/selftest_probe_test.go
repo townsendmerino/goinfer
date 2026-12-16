@@ -4,11 +4,13 @@ package cuda
 
 import (
 	"bytes"
+	"context"
 	"regexp"
 	"testing"
 	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
 // H2: the resident self-test on a real device. A green probe on healthy code, and the same probe going RED when the resident's inputs are
@@ -92,5 +94,44 @@ func TestResidentSelfTest_q4kIsProbedOnCUDA(t *testing.T) {
 	t.Logf("q4k: %s", r.Summary())
 	if r.Status != decoder.SelfTestPass {
 		t.Errorf("q4k: status %s on healthy code: %s", r.Status, r.Summary())
+	}
+}
+
+// TestResidentSelfTest_longProbeTakesTheFastKernels: the self-test's llama-fastprefill-tiny probe, loaded and prefilled
+// as probeFixture does (int4, its context plus 16, one KV slot, PrefillLast from position 0 over the floor's length),
+// launches both fast prefill kernels, fused attention and the tensor-core GEMM. Without them the probe would check the
+// exact kernels only, which a real prompt above the floor does not run.
+func TestResidentSelfTest_longProbeTakesTheFastKernels(t *testing.T) {
+	skipWithoutCUDA(t)
+	n := resident.CUDAFastPrefillFloor
+	dir := t.TempDir()
+	if err := decoder.WriteSelfTestFixtureForTest(dir, "llama-fastprefill-tiny"); err != nil {
+		t.Fatal(err)
+	}
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: n + 16, ResidentKVSlots: 1, DirectLoad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	r, ok := m.ResidentForwardForTest().(*cudaResident)
+	if !ok {
+		t.Fatalf("llama-fastprefill-tiny did not go resident on CUDA: %s", m.DecodePath())
+	}
+	if !r.fastAttn || !r.fastGemm {
+		t.Skip("a fast prefill lever is off on this resident (GOINFER_CUDA_FAST_PREFILL or --exact-prefill): nothing to count")
+	}
+	rows := make([][]float32, n)
+	for i := range rows {
+		rows[i] = m.EmbedResidentForTest((i*37 + 3) % m.Shape().Vocab)
+	}
+	r.Reset()
+	attn0, gemm0 := r.fastAttnLaunches, r.fastGemmLaunches
+	if _, err := r.PrefillLast(context.Background(), rows, 0); err != nil {
+		t.Fatalf("PrefillLast: %v", err)
+	}
+	attn, gemm := r.fastAttnLaunches-attn0, r.fastGemmLaunches-gemm0
+	t.Logf("%d rows: %d fused-attention and %d tensor-core GEMM launches", n, attn, gemm)
+	if attn == 0 || gemm == 0 {
+		t.Errorf("the self-test's long probe launched %d fused-attention and %d tensor-core GEMM kernels; it must launch both", attn, gemm)
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/townsendmerino/goinfer/decoder/resident"
 )
 
 // The resident self-test: for a GPU backend, run tiny committed checkpoints through the RESIDENT path and through the CPU path already in this
@@ -18,10 +20,12 @@ import (
 // fixture builds take is released (on CUDA the context goes with the last fixture, and its pool with it) or already held when the real build plans and fit-checks. On a mismatch the real
 // model's resident is not built and the model continues on the CPU path with the reason on its decode path, instead of producing wrong numbers silently.
 //
-// The fixtures are four tiny random-weight checkpoints, chosen for the kernels they reach: qwen35vl-tiny (a 512-position
+// The fixtures are five tiny random-weight checkpoints, chosen for the kernels they reach: qwen35vl-tiny (a 512-position
 // window, so attention runs past 256 keys, beyond both softmax reduction widths, beside DeltaNet layers), llama-tiny (the
-// plain dense path), gemma3-vl-tiny (GELU-tanh and QK-norm: the sink-token GELU NaN class) and qwen35-tiny (the DeltaNet
-// hybrid with a MoE FFN). A fixture that declines to go resident on a backend checks nothing there, so it is not
+// plain dense path), gemma3-vl-tiny (GELU-tanh and QK-norm: the sink-token GELU NaN class), qwen35-tiny (the DeltaNet
+// hybrid with a MoE FFN) and llama-fastprefill-tiny (a dense head-dim-64 prompt at CUDA's fast prefill floor, so the
+// batched prefill takes the fused attention and the tensor-core projections a long real prompt takes; synthetic, with no
+// testdata original). A fixture that declines to go resident on a backend checks nothing there, so it is not
 // chosen for that backend. They are embedded copies of testdata/ ones, and a test asserts they stay byte-identical.
 //
 // A q4k load is probed with its own fixture, llama-q4k-tiny, a GGUF holding synthetic Q4_K blocks (q4k is GGUF-only, so
@@ -47,6 +51,7 @@ var selfTestFixtures = []selfTestFixture{
 	{"llama-tiny", 100},    // plain dense: RoPE, GQA, SwiGLU, the most common family
 	{"gemma3-vl-tiny", 48}, // GELU-tanh and QK-norm
 	{"qwen35-tiny", 48},    // DeltaNet + MoE FFN
+	{"llama-fastprefill-tiny", resident.CUDAFastPrefillFloor}, // CUDA's fast prefill levers, at their floor
 }
 
 // selfTestQ4KFixtures is what a q4k load is probed with. Its bytes are writeQ4KTinyGGUF's (a test asserts it).
@@ -315,8 +320,8 @@ func writeSelfTestFixture(dir, name string, mutate func(string, []byte) []byte) 
 		if mutate != nil && e.Name() == "config.json" {
 			b = mutate(name, b)
 		}
-		// A GGUF is embedded as <name>.gguf.fixture: a committed .gguf is a census fixture (mm1_census_fixtures_test.go) and
-		// ignored by .gitignore, and this one is synthetic.
+		// A synthetic checkpoint's weights are embedded as <file>.fixture: a committed .gguf, or a .safetensors beside a
+		// config.json, is a census fixture (mm1_census_fixtures_test.go).
 		if err := os.WriteFile(filepath.Join(dir, strings.TrimSuffix(e.Name(), ".fixture")), b, 0o600); err != nil {
 			return err
 		}
