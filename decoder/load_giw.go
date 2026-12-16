@@ -138,9 +138,11 @@ func loadGIW(dir string, opts Options, be Backend, beErr error, ctxFromCaller bo
 	// A MoE load that decodes from its mapping on the CPU (no -stream-weights, no resident runner) pages its experts through
 	// the page cache, so it takes the paged load's working-set refusal at the
 	// budget a pager would take here.
-	if !opts.StreamWeights && !opts.selfCheck && w.Arch.MoE != nil && !m.ResidentActive() {
+	if !opts.StreamWeights && w.Arch.MoE != nil && !m.ResidentActive() {
 		if predicted, ok := mappedMoEWorkingSetPrediction(m, resolveWeightCacheBudget(opts.WeightCacheBytes)); ok {
-			logs.Infof("%s", mem.MoECeilingLine("mapped", predicted))
+			if !opts.planResidency {
+				logs.Infof("%s", mem.MoECeilingLine("mapped", predicted))
+			}
 			if serr := moeWorkingSetRefusal(filepath.Base(dir), predicted, opts); serr != nil {
 				m.Close()
 				return nil, serr
