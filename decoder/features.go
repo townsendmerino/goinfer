@@ -258,7 +258,6 @@ func ResidentBackendFeatures(backend string) map[darch.ResidentFeature]bool {
 // A backend adds an entry only when it ships the kernel that implements it, and only with an end-to-end gate on the real path:
 // overclaiming here is exactly the lie the gate exists to catch. Per-entry history: docs/code-notes/decoder.md#residentBackendFeatures and the sections named after it.
 var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
-
 	// WebGPU (gpu/): the richest runner — the levers in docs/gpu-residency-coverage.md.
 	"webgpu": {
 		darch.FeatQKNorm:         true, // per-head QK-norm before RoPE
@@ -312,10 +311,8 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		darch.FeatPairwiseMRoPE: true,
 		// FeatLayerNorm (bias-free; a bias declines at the build) and FeatParallelBlock: LayerNormQuantWGSL in RMSNorm's place,
 		// and the MLP reading the attention's quantized input (TestCohereResidentParityWebGPU).
-		darch.FeatLayerNorm:     true,
-		darch.FeatParallelBlock: true,
-		// FeatAttnOutputGateSigmoid: separate g_proj projection (per-element [nH*hd] or per-head [nH]) applied as
-		// ctx *= sigmoid(gate) before o_proj; batched prefill declines to row-by-row decode (TestAttnOutputGateResidentParityWebGPU).
-		darch.FeatAttnOutputGateSigmoid: true,
+		darch.FeatLayerNorm:             true,
+		darch.FeatParallelBlock:         true,
+		darch.FeatAttnOutputGateSigmoid: true, // separate sigmoid g_proj before o_proj (TestAttnOutputGateResidentParityWebGPU)
 	},
 }
