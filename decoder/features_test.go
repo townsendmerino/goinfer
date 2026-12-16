@@ -495,7 +495,8 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatNoPE, darch.FeatPostOnlyNorm, darch.FeatQKNormWhole, // Olmo Hybrid / Olmo 3 / SmolLM3 (gpu.TestOlmoHybridResidentParityWebGPU)
 			darch.FeatAttnTemp,                              // folded into the attention score scale (gpu.TestMinistral3ResidentParityWebGPU)
 			darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE, // the pairwise rope twins (gpu.TestGlmOcrResidentParityWebGPU, kernels.TestPairwiseTwins_matchGPTJ)
-			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL and the shared MLP input (gpu.TestCohereResidentParityWebGPU)
+			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
+			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
