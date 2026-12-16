@@ -5,7 +5,7 @@ import "github.com/townsendmerino/goinfer/tokenizer"
 // DetectFor is Detect over tk's own chat template, with tk.Has as the vocabulary probe, then t.PrepareTokenizer(tk).
 // It is how a caller holding a tokenizer gets the template that tokenizes a prompt as goinfer's server does.
 func DetectFor(tk *tokenizer.Tokenizer) (*Template, error) {
-	t, err := Detect(Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has})
+	t, err := Detect(Meta{ChatTemplate: tk.ChatTemplate(), HasToken: tk.Has, TokenizerClass: tk.TokenizerClass()})
 	if err != nil {
 		return nil, err
 	}

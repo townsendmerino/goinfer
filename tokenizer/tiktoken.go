@@ -210,5 +210,6 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		EndOfTurn:   lookup("<|im_end|>"),
 	}
 	t.chatTemplate = tcfg.ChatTemplate
+	t.tokenizerClass = cfg.Class
 	return t, nil
 }

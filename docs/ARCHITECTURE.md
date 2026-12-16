@@ -1207,7 +1207,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `backend/webgpu/internal/kernels` | `backend/webgpu/internal/wgsl`, `internal/cost`, `internal/runtime/adapter`, `internal/runtime/mem` | `internal/runtime/hybridattn`, `internal/runtime/sampling`, `internal/testgate` |
 | `backend/webgpu/internal/kvdecl` | `internal/runtime/program` |  |
 | `backend/webgpu/internal/towers` | `backend/webgpu/internal/kernels`, `internal/runtime/mem`, `internal/vision`, `multimodal` | `internal/testgate` |
-| `chat` | `constrain`, `internal/chat/chatcore`, `internal/chat/gemma4tools`, `internal/chat/harmony`, `internal/chat/inkling2`, `internal/chat/reasoning`, `internal/chat/toolwire`, `tokenizer` | `internal/codec`, `multimodal` |
+| `chat` | `constrain`, `internal/chat/chatcore`, `internal/chat/gemma4tools`, `internal/chat/harmony`, `internal/chat/inkling2`, `internal/chat/qwen4`, `internal/chat/reasoning`, `internal/chat/toolwire`, `tokenizer` | `internal/codec`, `multimodal` |
 | `cmd/gate` | `internal/guard/gatecore`, `internal/guard/gatehygiene`, `internal/guard/gateidentity`, `internal/guard/gatequick`, `internal/guard/gaterelease` | `internal/guard/paritykey` |
 | `cmd/hostmem` | `internal/runtime/mem/probe` |  |
 | `cmd/prequant` | `decoder`, `internal/runtime/prequant` |  |
@@ -1252,6 +1252,7 @@ Every import from one goinfer package to another, by repository-relative directo
 | `internal/chat/gemma4tools` | `internal/chat/chatcore` |  |
 | `internal/chat/harmony` | `internal/chat/chatcore` |  |
 | `internal/chat/inkling2` | `internal/chat/chatcore` |  |
+| `internal/chat/qwen4` | `internal/chat/chatcore`, `internal/chat/toolwire` |  |
 | `internal/chat/reasoning` | `internal/chat/chatcore`, `tokenizer` |  |
 | `internal/chat/toolwire` | `internal/chat/chatcore` |  |
 | `internal/clef` | `decoder`, `tokenizer` | `internal/runtime/modelload` |
