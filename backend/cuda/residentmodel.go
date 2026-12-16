@@ -33,6 +33,7 @@ type residentModel interface {
 	LayerBuffers(l int) []program.Buf
 	MLALayerInt8(l int) (qA, qB, q, kvA, o *linalg.WeightMat)
 	MoECacheExperts() bool
+	MoECacheExpertsDefault() bool
 	MoECPUMisses() bool
 	MoECacheSlotsRequest() int
 	MoEExpertsUnpinned() bool

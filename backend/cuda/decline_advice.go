@@ -10,7 +10,8 @@ import "strings"
 // `unsupported projection kind ""`), and the CPU fallback it caused said nothing about how to stay on the GPU.
 //
 // reason is one line: the cause, then what to try. detail is whatever was cut (the panic's stack, kept because it
-// localized a real bug once; see runJob), for stderr only. moeCache says -moe-cache-experts is already on, so it is not
+// localized a real bug once; see runJob), for stderr only, and empty for a device out-of-memory failure, whose stack names an
+// allocation the reason already names. moeCache says -moe-cache-experts is already on, so it is not
 // offered again. An error that is neither a memory failure nor an unpackable weight is a feature decline with its own
 // explicit text and is returned as it came.
 func declineAdvice(msg string, moeCache bool) (reason, detail string) {
@@ -22,6 +23,7 @@ func declineAdvice(msg string, moeCache bool) (reason, detail string) {
 	emptyWeight := strings.Contains(reason, `unsupported projection kind ""`)
 	switch {
 	case oom:
+		detail = ""
 		if moeCache {
 			return reason + "; the model does not fit this GPU's memory even with -moe-cache-experts: lower -moe-cache-slots or -ctx, " +
 				"use a smaller -quant, or run on the CPU on purpose with -backend cpu", detail

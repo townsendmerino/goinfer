@@ -613,12 +613,22 @@ func planCUDA(src fitSource, a Args) (CUDALine, error) {
 	p.Placement, p.Ctx, p.DenseBytes, p.AllocSlackBytes, p.KVBytes, p.ExtraBytes, p.FreeBytes =
 		fit.PlacementResident, price.Ctx, rm.DenseBytes, rm.SlackBytes, rm.KVBytes, rm.ExtraBytes, rm.FreeBytes
 	extra := ""
+	if rm.ResidentExpertBytes > 0 {
+		extra += fmt.Sprintf(" + routed experts %s", mem.GiB(rm.ResidentExpertBytes))
+	}
 	if rm.ExtraBytes > 0 {
-		extra = fmt.Sprintf(" + companion %s", mem.GiB(rm.ExtraBytes))
+		extra += fmt.Sprintf(" + companion %s", mem.GiB(rm.ExtraBytes))
 	}
 	p.Reason = fmt.Sprintf("dense %s + allocation rounding %s + KV %s (%d slot(s) x %d positions, %s, as the device "+
 		"charges it)%s + margin %s fits %s free — the CUDA build's own plan", mem.GiB(rm.DenseBytes), mem.GiB(rm.SlackBytes),
 		mem.GiB(rm.KVBytes), rm.KVSlots, price.Ctx, rm.KVPrecision, extra, mem.GiB(rm.MarginBytes), mem.GiB(rm.FreeBytes))
+	if rm.ExpertCacheSlots > 0 {
+		p.Placement = fit.PlacementExpertCached
+		p.Reason += fmt.Sprintf("; the routed experts stay in host memory, %d a layer cached on the GPU", rm.ExpertCacheSlots)
+		if rm.ExpertCacheWhy != "" {
+			p.Reason += " (" + rm.ExpertCacheWhy + ")"
+		}
+	}
 	if rm.KVSlots < rm.KVSlotsAsked {
 		p.Reason += fmt.Sprintf("; keeps %d of the %d KV slots a serve load asks for (--kv-sessions)", rm.KVSlots, rm.KVSlotsAsked)
 	}
