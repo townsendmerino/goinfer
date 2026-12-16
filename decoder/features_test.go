@@ -247,7 +247,7 @@ var admissionGolden = map[string][]string{
 	"gemma4_text":         {"cuda", "metal", "webgpu"},
 	"gemma4_unified_text": {"cuda", "metal", "webgpu"},
 	"glm4_moe":            {"cuda", "metal", "webgpu"},
-	"minicpm5_moe":        {"cuda", "metal"},
+	"minicpm5_moe":        {"cuda", "metal", "webgpu"},
 	// Laguna: NO resident backend. Its softplus attention output gate and per-layer
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
@@ -257,7 +257,7 @@ var admissionGolden = map[string][]string{
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
 	"spark2_5":          {"cuda", "metal"},
-	"olmicro":           {"cuda", "metal"},
+	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
 	"nanbeige":          {},

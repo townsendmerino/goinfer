@@ -209,8 +209,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 `
 
 // DeltaAttnGateShaderWGSL — deltaAttnGate: ctx *= sigmoid(gate), in place, after attention and before o_proj.
+// When hd == 0, gate is per-element [n]; when hd > 0, gate is per-head [n/hd] broadcast across each head's hd elements.
 const DeltaAttnGateShaderWGSL = `
-struct P { n: u32, _a: u32, _b: u32, _c: u32 };
+struct P { n: u32, hd: u32, _b: u32, _c: u32 };
 @group(0) @binding(0) var<storage, read_write> ctx:  array<f32>;
 @group(0) @binding(1) var<storage, read>       gate: array<f32>;
 @group(0) @binding(2) var<uniform>             p:    P;
@@ -219,7 +220,11 @@ struct P { n: u32, _a: u32, _b: u32, _c: u32 };
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let t = gid.x;
     if (t >= p.n) { return; }
-    ctx[t] = ctx[t] / (1.0 + exp(-gate[t]));
+    var gi = t;
+    if (p.hd > 0u) {
+        gi = t / p.hd;
+    }
+    ctx[t] = ctx[t] / (1.0 + exp(-gate[gi]));
 }
 `
 

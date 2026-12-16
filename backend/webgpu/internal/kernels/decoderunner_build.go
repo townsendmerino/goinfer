@@ -53,6 +53,9 @@ func validateDecodeModel(m RunModel, hd int) error {
 	if m.Pairwise && m.Mla != nil {
 		return fmt.Errorf("gpu: newDecodeRunner: pairwise RoPE on the MLA path is not implemented")
 	}
+	if slices.ContainsFunc(m.Layers, func(l RunLayer) bool { return l.QGate && l.AttnGate != nil }) {
+		return fmt.Errorf("gpu: newDecodeRunner: a layer cannot set both QGate and AttnGate")
+	}
 	return nil
 }
 
@@ -94,6 +97,8 @@ func (c *Context) ensureDecodePipelines(m RunModel, hd int) error {
 		// layers, which are part of the same admission and so are compiled unconditionally with it.
 		ensures = append(ensures, c.ensureMambaConv, c.ensureDeltaRule, c.ensureDeltaNorm,
 			c.ensureDeltaGates, c.ensureDeltaGNorm, c.ensureDeltaQSplit, c.ensureDeltaAttnGate)
+	} else if slices.ContainsFunc(m.Layers, func(l RunLayer) bool { return l.AttnGate != nil || l.QGate }) {
+		ensures = append(ensures, c.ensureDeltaAttnGate)
 	}
 	if m.LayerNorm {
 		ensures = append(ensures, c.ensureLayerNorm)
@@ -379,9 +384,9 @@ func (b *decodeRunnerBuild) qSplit(qg *wgpu.Buffer, n, headDim int) (*wgpu.Buffe
 	return q, gate
 }
 
-func (b *decodeRunnerBuild) attnGate(ctxv, gate *wgpu.Buffer, n int) {
+func (b *decodeRunnerBuild) attnGate(ctxv, gate *wgpu.Buffer, n, hd int) {
 	defer b.inRole("attnGate")()
-	p := b.uni([]uint32{uint32(n), 0, 0, 0})
+	p := b.uni([]uint32{uint32(n), uint32(hd), 0, 0})
 	b.add(b.c.deltaAttnGatePipeline, b.bind(b.c.deltaAttnGateLayout, ctxv, gate, p), uint32(n+63)/64, 1)
 }
 
@@ -919,7 +924,13 @@ func (b *decodeRunnerBuild) emitDeltaNetMixer(lw *RunLayer) {
 	gated := b.storF(dp.ValueDim)
 	b.add(b.c.deltaGNormPipeline, b.bind(b.c.deltaGNormLayout, core, b.gemv(aq, as, lw.DnZ), lw.DnNormW, gated, b.dnDGN), uint32(dp.Nv+63)/64, 1)
 	gq, gs := b.quant(gated, dp.ValueDim)
-	b.gemvAdd(gq, gs, lw.DnOut, b.r.xd)
+	if lw.PostAttnNorm != nil {
+		out := b.gemv(gq, gs, lw.DnOut)
+		out = b.rmsnormF32(out, lw.PostAttnNorm, b.hidden)
+		b.biasAdd(b.r.xd, out, b.hidden)
+	} else {
+		b.gemvAdd(gq, gs, lw.DnOut, b.r.xd)
+	}
 }
 
 func (b *decodeRunnerBuild) emitMLAMixer(lw *RunLayer) {
@@ -1035,6 +1046,8 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 	}
 	if lw.QGate {
 		q, aGate = b.qSplit(q, b.nH*g.hd, g.hd)
+	} else if lw.AttnGate != nil {
+		aGate = b.gemv(aq, as, lw.AttnGate)
 	}
 	if lw.QNorm != nil && !lw.KvShared {
 		if b.m.QKNormWhole {
@@ -1078,7 +1091,11 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 		b.add(attnPl, b.bind(attnLy, q, lw.KCache, lw.VCache, ctxv, attnSinks, aUni, hasSinkUni), uint32(b.nH), 1)
 	}
 	if aGate != nil {
-		b.attnGate(ctxv, aGate, b.nH*g.hd)
+		gateHD := 0
+		if lw.AttnGate != nil && lw.AttnGate.nRows() == b.nH && g.hd > 1 {
+			gateHD = g.hd
+		}
+		b.attnGate(ctxv, aGate, b.nH*g.hd, gateHD)
 	}
 	if b.captureOn {
 		b.r.capCtx = append(b.r.capCtx, b.capStep(ctxv, b.nH*g.hd))

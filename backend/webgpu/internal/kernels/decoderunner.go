@@ -261,6 +261,11 @@ type RunLayer struct {
 	// head — with the context scaled by sigmoid(gate) before o_proj (attn_output_gate). The
 	// weight stays fused because it is quantized; the split happens on the activation.
 	QGate bool
+
+	// AttnGate is a separate sigmoid attention output gate projection [nH*hd, hidden]
+	// (per-element) or [nH, hidden] (per-head), applied as ctx *= sigmoid(gate) before o_proj
+	// (FeatAttnOutputGateSigmoid). Nil when absent; mutually exclusive with QGate.
+	AttnGate DecodeWeight
 }
 
 type RunModel struct {
