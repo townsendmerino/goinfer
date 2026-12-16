@@ -25,7 +25,7 @@ var probeQuants = []string{"int4", "int8int8"}
 var notResident = map[string][]string{"int8int8": {"qwen35vl-tiny", "qwen35-tiny"}}
 
 // probeFixtures are the decoder's self-test fixtures (decoder/selftestdata, byte-identical copies of these).
-var probeFixtures = []string{"qwen35vl-tiny", "llama-tiny", "gemma3-vl-tiny", "qwen35-tiny"}
+var probeFixtures = []string{"qwen35vl-tiny", "llama-tiny", "gemma3-vl-tiny", "qwen35-tiny", "llama-fastprefill-tiny"}
 
 func requireMetal(t *testing.T) {
 	t.Helper()

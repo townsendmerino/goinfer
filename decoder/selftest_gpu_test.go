@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/testgate"
 )
 
@@ -527,6 +528,46 @@ func TestSelfTestQ4KFixtures_loadAndFitTheirWindow(t *testing.T) {
 			if err != nil || nonFinite(l) {
 				t.Fatalf("%s: position %d: %v, non-finite %v", fx.name, i, err, nonFinite(l))
 			}
+		}
+	}
+}
+
+// The longest probe of an ordinary load reaches CUDA's fast prefill floor, on a fixture shaped for both levers, so the
+// self-test runs the kernels a real prompt above the floor runs: a dense model (a recurrent one keeps its GEMMs on the
+// exact kernels), a head dim attn_fused serves (64, 96, 128), and every projection's K a multiple of 32 (the tensor-core
+// GEMM's group). The q4k list is not held to it: its probe is report-only.
+func TestSelfTestFixtures_longestProbeReachesCUDAFastPrefill(t *testing.T) {
+	longest := slices.MaxFunc(selfTestFixtures, func(a, b selfTestFixture) int { return a.positions - b.positions })
+	if longest.positions < resident.CUDAFastPrefillFloor {
+		t.Fatalf("the longest self-test probe is %s at %d positions, below CUDA's fast prefill floor (%d): the self-test never runs the fast kernels",
+			longest.name, longest.positions, resident.CUDAFastPrefillFloor)
+	}
+	b, err := selfTestFS.ReadFile("selftestdata/" + longest.name + "/config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		HeadDim    int      `json:"head_dim"`
+		Hidden     int      `json:"hidden_size"`
+		Heads      int      `json:"num_attention_heads"`
+		Inter      int      `json:"intermediate_size"`
+		LayerTypes []string `json:"layer_types"`
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains([]int{64, 96, 128}, c.HeadDim) {
+		t.Errorf("%s: head_dim %d; CUDA's fused attention serves 64, 96 and 128", longest.name, c.HeadDim)
+	}
+	for _, k := range []int{c.Hidden, c.Heads * c.HeadDim, c.Inter} {
+		if k == 0 || k%32 != 0 {
+			t.Errorf("%s: a projection's K is %d; the tensor-core GEMM takes multiples of 32", longest.name, k)
+		}
+	}
+	for _, lt := range c.LayerTypes {
+		if lt != "full_attention" {
+			t.Errorf("%s: a %q layer; the fast GEMMs stay off for a recurrent or windowed model", longest.name, lt)
+			break
 		}
 	}
 }
