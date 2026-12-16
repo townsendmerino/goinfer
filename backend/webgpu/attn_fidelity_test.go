@@ -536,6 +536,8 @@ func TestAttnOutputGateResidentParityWebGPU(t *testing.T) {
 		// bars (0.994 / 0.998 / 0.105) that still fail if AttnGate is dropped.
 		{"olmicro/int8int8", "../../decoder/testdata/olmicro-tiny", "int8int8", 0.994, 0.998, 0.105},
 		{"olmicro/int4", "../../decoder/testdata/olmicro-tiny", "int4", 0.99, 0.99, 0.15},
+		{"lfm3/int8int8", "../../decoder/testdata/lfm3-tiny", "int8int8", 0.995, 0.995, 0.15},
+		{"lfm3/int4", "../../decoder/testdata/lfm3-tiny", "int4", 0.99, 0.995, 0.15},
 	}
 
 	for _, tc := range cases {
