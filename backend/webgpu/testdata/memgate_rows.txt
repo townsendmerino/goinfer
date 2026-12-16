@@ -233,6 +233,13 @@ testdata/internlm3-tiny int4/slots2
 testdata/internlm3-tiny int4/ssm
 testdata/internlm3-tiny int8int8
 testdata/internlm3-tiny int8int8/g32
+testdata/lfm2-tiny f32
+testdata/lfm2-tiny int4
+testdata/lfm2-tiny int4/kv-f16
+testdata/lfm2-tiny int4/kvprecision-i8
+testdata/lfm2-tiny int4/slots2
+testdata/lfm2-tiny int4/ssm
+testdata/lfm2-tiny int8int8
 testdata/llama-attnfa-tiny f32
 testdata/llama-attnfa-tiny int4
 testdata/llama-attnfa-tiny int4/kv-f16

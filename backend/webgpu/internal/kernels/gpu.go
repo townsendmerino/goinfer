@@ -103,6 +103,7 @@ type Context struct {
 	attnPipes
 	mambaPipes
 	deltaPipes
+	shortConvPipes
 	moePipes
 	mlaPipes
 }

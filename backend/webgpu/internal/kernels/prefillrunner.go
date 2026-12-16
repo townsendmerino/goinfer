@@ -215,7 +215,7 @@ func runModelToModelW(rm *RunModel, hd int) (ModelW, bool) {
 // hd is the model's head dimension, used to tell genuine partial RoPE (declined) from a half set explicitly to hd/2.
 func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 	none := func() (ModelW, prefillProjs, bool) { return ModelW{}, prefillProjs{}, false }
-	if rm.Moe != nil || rm.G4moe || rm.Mla != nil || rm.Mamba != nil || rm.Dnet != nil || rm.KvI8 || rm.QKNormWhole || rm.PostOnlyNorm || rm.ActG32 || rm.AttnTemp != nil || rm.Pairwise || rm.LayerNorm || rm.Parallel || rm.NonGatedMLP {
+	if rm.Moe != nil || rm.G4moe || rm.Mla != nil || rm.Mamba != nil || rm.Dnet != nil || rm.ShortConv != nil || rm.KvI8 || rm.QKNormWhole || rm.PostOnlyNorm || rm.ActG32 || rm.AttnTemp != nil || rm.Pairwise || rm.LayerNorm || rm.Parallel || rm.NonGatedMLP {
 		return none()
 	}
 	view := func(b *wgpu.Buffer) *DeviceBuffer {
@@ -235,7 +235,7 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 		if l.OBias != nil || l.HasSink || (l.RopeScale != 0 && l.RopeScale != 1) ||
 			l.IsMoE || l.G4moe != nil || l.ShGate != nil ||
 			l.MlaQA != nil || l.MlaQB != nil || l.MlaQ != nil || l.MlaKVA != nil || l.MlaO != nil ||
-			l.IsMamba || l.NemoKind != nemoNone || l.IsDeltaNet {
+			l.IsMamba || l.NemoKind != nemoNone || l.IsDeltaNet || l.IsShortConv {
 			return none()
 		}
 		if l.Ghd != 0 && l.Ghalf*2 != l.Ghd {

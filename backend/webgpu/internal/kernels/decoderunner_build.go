@@ -27,7 +27,10 @@ func validateDecodeModel(m RunModel, hd int) error {
 	if m.Mamba != nil && (m.Mamba.DConv > 8 || m.Mamba.DConv < 1) {
 		return fmt.Errorf("gpu: newDecodeRunner: mamba conv_kernel %d out of range [1,8] for the resident conv kernel; declining to CPU", m.Mamba.DConv)
 	}
-	if (m.LayerNorm || m.Parallel) && (m.Moe != nil || m.G4moe || m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.PleDim > 0 || m.PostOnlyNorm) {
+	if m.ShortConv != nil && (m.ShortConv.ConvDim <= 0 || m.ShortConv.ConvK <= 0) {
+		return fmt.Errorf("gpu: newDecodeRunner: short-conv invalid geometry dim=%d K=%d; declining to CPU", m.ShortConv.ConvDim, m.ShortConv.ConvK)
+	}
+	if (m.LayerNorm || m.Parallel) && (m.Moe != nil || m.G4moe || m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.ShortConv != nil || m.PleDim > 0 || m.PostOnlyNorm) {
 		return fmt.Errorf("gpu: newDecodeRunner: LayerNorm and the parallel block are implemented on the dense attention path only")
 	}
 	if !m.LayerNorm && (m.FinalNormBias != nil || slices.ContainsFunc(m.Layers, func(l RunLayer) bool {
@@ -61,8 +64,8 @@ func validateDecodeModel(m RunModel, hd int) error {
 			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: LayerNorm has no per-32 quantize twin")
 		case m.NonGatedMLP:
 			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: non-gated MLP has no per-32 quantize twin")
-		case m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.PleDim > 0:
-			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: the MLA, SSM, DeltaNet and per-layer-embedding paths are not implemented")
+		case m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.ShortConv != nil || m.PleDim > 0:
+			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: the MLA, SSM, DeltaNet, short-conv and per-layer-embedding paths are not implemented")
 		}
 	}
 	if m.Pairwise && m.Mla != nil {
@@ -109,6 +112,9 @@ func (c *Context) ensureDecodePipelines(m RunModel, hd int) error {
 		// layers, which are part of the same admission and so are compiled unconditionally with it.
 		ensures = append(ensures, c.ensureMambaConv, c.ensureDeltaRule, c.ensureDeltaNorm,
 			c.ensureDeltaGates, c.ensureDeltaGNorm, c.ensureDeltaQSplit, c.ensureDeltaAttnGate)
+	}
+	if m.ShortConv != nil {
+		ensures = append(ensures, c.ensureShortConv)
 	}
 	if m.LayerNorm {
 		ensures = append(ensures, c.ensureLayerNorm)
@@ -164,6 +170,8 @@ type decodeRunnerBuild struct {
 	mambaDC, mambaDS, mambaDG *wgpu.Buffer
 	// DeltaNet shared uniforms (pos-independent).
 	dnDC, dnDGate, dnDNorm, dnDRule, dnDGN *wgpu.Buffer
+	// Short-conv shared uniform (pos-independent).
+	scUni *wgpu.Buffer
 	// MLA shared uniforms (pos-dependent; registered on r.posUnis in initMLA).
 	mlaStoreUni, mlaQRopeUni, mlaAttnUni *wgpu.Buffer
 }
@@ -499,6 +507,15 @@ func (b *decodeRunnerBuild) initDeltaNet() {
 	b.dnDNorm = b.uni([]uint32{uint32(dp.Nk), uint32(dp.Hk), uint32(dp.KeyDim), 0, F32bits(float32(1 / math.Sqrt(float64(dp.Hk)))), 0, 0, 0})
 	b.dnDRule = b.uni([]uint32{uint32(dp.Nv), uint32(dp.Nk), uint32(dp.Hk), uint32(dp.Hv), uint32(dp.Rep), uint32(2 * dp.KeyDim), 0, 0})
 	b.dnDGN = b.uni([]uint32{uint32(dp.Nv), uint32(dp.Hv), 0, 0, F32bits(dp.Eps), 0, 0, 0})
+}
+
+func (b *decodeRunnerBuild) initShortConv() {
+	if b.m.ShortConv == nil {
+		return
+	}
+	sp := b.m.ShortConv
+	b.role = "shortConvSetup"
+	b.scUni = b.uni([]uint32{uint32(sp.ConvDim), uint32(sp.ConvK), 0, 0})
 }
 
 func (b *decodeRunnerBuild) initRoPE() {
@@ -870,6 +887,8 @@ func (b *decodeRunnerBuild) emitLayer(i int, lw *RunLayer) {
 		b.emitMambaMixer(lw)
 	case lw.IsDeltaNet:
 		b.emitDeltaNetMixer(lw)
+	case lw.IsShortConv:
+		b.emitShortConvMixer(lw)
 	case b.m.Mla != nil:
 		b.emitMLAMixer(lw)
 	default:
@@ -973,6 +992,23 @@ func (b *decodeRunnerBuild) emitDeltaNetMixer(lw *RunLayer) {
 	b.add(b.c.deltaGNormPipeline, b.bind(b.c.deltaGNormLayout, core, b.gemv(aq, as, lw.DnZ), lw.DnNormW, gated, b.dnDGN), uint32(dp.Nv+63)/64, 1)
 	gq, gs := b.quant(gated, dp.ValueDim)
 	b.gemvAdd(gq, gs, lw.DnOut, b.r.xd)
+}
+
+func (b *decodeRunnerBuild) emitShortConvMixer(lw *RunLayer) {
+	sp := b.m.ShortConv
+	aq, as := b.rmsQuant(b.r.xd, lw.AttnNorm, b.hidden)
+	proj := b.gemv(aq, as, lw.ScInProj)
+	b.role = "shortConvLayer"
+	y := b.storF(sp.ConvDim)
+	b.add(b.c.shortConvPipeline, b.bind(b.c.shortConvLayout, proj, lw.ScConvW, lw.ScWin, y, b.scUni), uint32(sp.ConvDim+63)/64, 1)
+	yq, ys := b.quant(y, sp.ConvDim)
+	if lw.PostAttnNorm != nil {
+		out := b.gemv(yq, ys, lw.ScOutProj)
+		out = b.rmsnormF32(out, lw.PostAttnNorm, b.hidden)
+		b.biasAdd(b.r.xd, out, b.hidden)
+	} else {
+		b.gemvAdd(yq, ys, lw.ScOutProj, b.r.xd)
+	}
 }
 
 func (b *decodeRunnerBuild) emitMLAMixer(lw *RunLayer) {

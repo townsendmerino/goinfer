@@ -101,8 +101,7 @@ func TestResolveArchitecture_guardFiresRed(t *testing.T) {
 // TestLFM2_residentEligibility pins LFM2's resident-runner eligibility:
 //
 //   - decodeRunnerEligible is true (short-convolution layers are bridged via OpShortConv).
-//   - FeatShortConv is declared in ResidentFeatures(); CUDA and Metal implement it, while
-//     WebGPU still declines it.
+//   - FeatShortConv is declared in ResidentFeatures(); CUDA, Metal and WebGPU all implement it.
 func TestLFM2_residentEligibility(t *testing.T) {
 	arch, _, err := resolveArchitecture(representativeConfig("lfm2"))
 	if err != nil {
@@ -121,7 +120,7 @@ func TestLFM2_residentEligibility(t *testing.T) {
 	}{
 		{"cuda", true},
 		{"metal", true},
-		{"webgpu", false},
+		{"webgpu", true},
 	} {
 		why := Admit(AdmitFacts{Arch: arch, Backend: be.name, Residency: true}).Why
 		if (why == "") != be.want {

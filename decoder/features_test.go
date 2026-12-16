@@ -261,14 +261,12 @@ var admissionGolden = map[string][]string{
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
 	"nanbeige":          {},
-	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
-	// rolling window, so every one declines. CPU-only until a bridge lands.
-	"lfm2":          {"cuda", "metal"},
-	"inkling2_loop": {"cuda", "metal"}, // CUDA and Metal implement OpInkling2; WebGPU declines it
-	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
-	"lfm3":          {"cuda", "metal"},
-	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
-	"gpt2":          {"cuda", "metal", "webgpu"},
+	"lfm2":              {"cuda", "metal", "webgpu"},
+	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
+	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
+	"lfm3":              {"cuda", "metal"},
+	"lfm3_vl":           {"cuda", "metal"}, // the same lfm3 decoder
+	"gpt2":              {"cuda", "metal", "webgpu"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
 	// evidence of the two; webgpu with the sink threaded through every attention kernel plus gpu/moe.go's MoE kernels
@@ -498,6 +496,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
 			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
 			darch.FeatQKNormPostRoPE, // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
+			darch.FeatShortConv,      // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -535,7 +534,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {
