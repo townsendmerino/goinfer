@@ -293,6 +293,7 @@ func reorderToolResults(turns []chatcore.Turn) []chatcore.Turn {
 // ignored rather than returned with partial arguments. When tools are provided, parameter values
 // follow the declared JSON schema (so string parameters like "75001" stay strings); with nil tools
 // values are parsed as JSON with raw-string fallback.
+// A complete block holding a JSON call ({"name", "arguments"}, the ChatML form) is read too.
 func ParseTools(out string, tools []chatcore.Tool) ([]chatcore.ToolCall, string) {
 	lead, rest, ok := strings.Cut(out, ToolCallOpen)
 	if !ok {
@@ -304,7 +305,9 @@ func ParseTools(out string, tools []chatcore.Tool) ([]chatcore.ToolCall, string)
 		if !hasEnd {
 			break
 		}
-		if c, ok := toolwire.ParseQwenXMLCall(body, tools); ok {
+		if c, ok := chatcore.CallFromJSON(strings.TrimSpace(body), "arguments"); ok {
+			calls = append(calls, c)
+		} else if c, ok := toolwire.ParseQwenXMLCall(body, tools); ok {
 			calls = append(calls, c)
 		}
 		_, rest, ok = strings.Cut(next, ToolCallOpen)

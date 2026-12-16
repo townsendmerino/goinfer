@@ -193,3 +193,33 @@ func TestParseTools_truncatedAndNilSchema(t *testing.T) {
 		t.Errorf("Arguments = %s, want %s", got, wantArgs)
 	}
 }
+
+// TestParseTools_jsonBody: a complete <tool_call> block holding a JSON call is read beside the XML form; a block with no
+// </tool_call>, or JSON that names no function, gives no call.
+func TestParseTools_jsonBody(t *testing.T) {
+	const jsonCall = `{"name": "lookup", "arguments": {"zip": "75001"}}`
+	const xmlCall = "<function=lookup>\n<parameter=zip>\n75001\n</parameter>\n</function>"
+	tools := []chatcore.Tool{{Name: "lookup", Parameters: []byte(`{"type":"object","properties":{"zip":{"type":"string"}}}`)}}
+	for _, tc := range []struct {
+		name, out string
+		calls     int
+	}{
+		{"json", "Looking.<tool_call>\n" + jsonCall + "\n</tool_call>", 1},
+		{"json then xml", "Looking.<tool_call>\n" + jsonCall + "\n</tool_call><tool_call>\n" + xmlCall + "\n</tool_call>", 2},
+		{"truncated json", "Looking.<tool_call>\n" + jsonCall, 0},
+		{"json without a name", `Looking.<tool_call>{"arguments": {}}</tool_call>`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls, lead := ParseTools(tc.out, tools)
+			if len(calls) != tc.calls || lead != "Looking." {
+				t.Fatalf("calls %+v, lead %q; want %d calls and lead Looking.", calls, lead, tc.calls)
+			}
+			for _, c := range calls {
+				var args map[string]string
+				if err := json.Unmarshal(c.Arguments, &args); err != nil || c.Name != "lookup" || args["zip"] != "75001" {
+					t.Errorf("call %q %s (%v)", c.Name, c.Arguments, err)
+				}
+			}
+		})
+	}
+}
