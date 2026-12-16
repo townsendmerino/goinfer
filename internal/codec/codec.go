@@ -33,11 +33,17 @@ func Segments(tm *chat.Template, system string, turns []chat.Turn, tools []chat.
 // block as its own Special segment. It fails, rather than encode the block's sentinels as text, when the rendered prompt
 // does not contain it.
 func ImageSegments(tm *chat.Template, system string, turns []chat.Turn, block string) ([]chat.Segment, error) {
+	if err := tm.CheckTurns(turns); err != nil {
+		return nil, err
+	}
 	return multimodal.SpliceImageBlock(tm.RenderSegments(system, turns), block)
 }
 
 // ImagesSegments is ImageSegments for several blocks, in prompt order.
 func ImagesSegments(tm *chat.Template, system string, turns []chat.Turn, blocks []string) ([]chat.Segment, error) {
+	if err := tm.CheckTurns(turns); err != nil {
+		return nil, err
+	}
 	return multimodal.SpliceImageBlocks(tm.RenderSegments(system, turns), blocks)
 }
 
@@ -46,7 +52,11 @@ func Encode(tk *tokenizer.Tokenizer, segs []chat.Segment) ([]int, error) {
 	return tk.EncodeSegments(segs, false)
 }
 
-// EncodePrompt is Encode of Segments.
+// EncodePrompt is Encode of Segments, after tm.CheckTurns: a conversation the template refuses is
+// an error wrapping chat.ErrRefused.
 func EncodePrompt(tk *tokenizer.Tokenizer, tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool) ([]int, error) {
+	if err := tm.CheckTurns(turns); err != nil {
+		return nil, err
+	}
 	return Encode(tk, Segments(tm, system, turns, tools))
 }

@@ -231,6 +231,39 @@ func (bs *webgpuBuild) deltaNetMixer(i int, rl *kernels.RunLayer) error {
 	return nil
 }
 
+// shortConvMixer uploads layer i's LFM2/LFM3 gated short-convolution mixer into rl.
+func (bs *webgpuBuild) shortConvMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
+	sp := bs.rd.rm.ShortConv
+	sc := lw.ShortConv
+	if sc == nil {
+		return fmt.Errorf("gpu: layer %d: short-conv weights are nil", i)
+	}
+	if sc.InProj.Rows() != 3*sp.ConvDim || sc.InProj.Cols() != bs.hidden ||
+		sc.OutProj.Rows() != bs.hidden || sc.OutProj.Cols() != sp.ConvDim {
+		return fmt.Errorf("gpu: layer %d: short-conv projections %dx%d and %dx%d, want %dx%d and %dx%d",
+			i, sc.InProj.Rows(), sc.InProj.Cols(), sc.OutProj.Rows(), sc.OutProj.Cols(),
+			3*sp.ConvDim, bs.hidden, bs.hidden, sp.ConvDim)
+	}
+	if len(sc.ConvW) != sp.ConvDim*sp.ConvK {
+		return fmt.Errorf("gpu: layer %d: short-conv conv_w len %d, want %d", i, len(sc.ConvW), sp.ConvDim*sp.ConvK)
+	}
+	var e error
+	rl.IsShortConv = true
+	if rl.ScInProj, e = bs.proj(&sc.InProj); e != nil {
+		return e
+	}
+	if rl.ScOutProj, e = bs.proj(&sc.OutProj); e != nil {
+		return e
+	}
+	if rl.ScConvW, e = bs.up32(sc.ConvW); e != nil {
+		return e
+	}
+	if rl.ScWin, e = bs.stateBuf(max((sp.ConvK-1)*sp.ConvDim, 1)); e != nil {
+		return e
+	}
+	return nil
+}
+
 // gatedAttnMixer uploads layer i's gated softmax attention (qwen3_5, qwen3_5_moe, qwen3_next) into rl.
 func (bs *webgpuBuild) gatedAttnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
@@ -602,18 +635,31 @@ func (bs *webgpuBuild) sparseMoEFFN(i int, lw *darch.LayerWeights, rl *kernels.R
 	return nil
 }
 
-// denseFFN uploads a dense gate/up/down feed-forward, and a Gemma 4 E-model's per-layer-embedding branch, into rl.
+// denseFFN uploads a dense gate/up/down (or non-gated up/down) feed-forward, its optional MLP biases, and a Gemma 4
+// E-model's per-layer-embedding branch, into rl.
 func (bs *webgpuBuild) denseFFN(lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	rd := bs.rd
 	var e error
-	if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
-		return e
+	if !bs.m.BackendView().NonGatedMLP() {
+		if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
+			return e
+		}
 	}
 	if rl.Up, e = bs.proj(&lw.UpProj); e != nil {
 		return e
 	}
+	if len(lw.UpBias) > 0 {
+		if rl.UpBias, e = bs.up32(lw.UpBias); e != nil {
+			return e
+		}
+	}
 	if rl.Down, e = bs.projMul(&lw.DownProj, bs.rmul); e != nil {
 		return e
+	}
+	if len(lw.DownBias) > 0 {
+		if rl.MlpDownBias, e = bs.up32(lw.DownBias); e != nil {
+			return e
+		}
 	}
 	// Gemma 4 E-model: the per-layer-embedding branch's two projections and its norm.
 	if rd.rm.PleDim > 0 {
@@ -728,8 +774,10 @@ func (bs *webgpuBuild) uploadLayers() error {
 			if rl.AttnNorm, e = bs.up32(lw.PreAttnNorm); e != nil {
 				return e
 			}
-			if len(lw.PreAttnNormBias) > 0 || len(lw.PreMLPNormBias) > 0 {
-				return fmt.Errorf("gpu: layer %d: a LayerNorm bias is not implemented on webgpu", i)
+			if len(lw.PreAttnNormBias) > 0 {
+				if rl.AttnNormBias, e = bs.up32(lw.PreAttnNormBias); e != nil {
+					return e
+				}
 			}
 			if m.BackendView().ParallelBlock() && len(lw.PreMLPNorm) > 0 {
 				return fmt.Errorf("gpu: layer %d: a parallel block with its own MLP norm is not implemented on webgpu (its MLP reads the attention norm's output)", i)
@@ -737,6 +785,11 @@ func (bs *webgpuBuild) uploadLayers() error {
 			if !isG4MoE && !m.BackendView().ParallelBlock() { // a Gemma 4 MoE layer's feed-forward norms are its block's own; a parallel block has none
 				if rl.MlpNorm, e = bs.up32(lw.PreMLPNorm); e != nil {
 					return e
+				}
+				if len(lw.PreMLPNormBias) > 0 {
+					if rl.MlpNormBias, e = bs.up32(lw.PreMLPNormBias); e != nil {
+						return e
+					}
 				}
 			}
 		}
@@ -747,6 +800,8 @@ func (bs *webgpuBuild) uploadLayers() error {
 			e = bs.deltaNetMixer(i, &rl)
 		} else if bs.dnetOK && bs.dnAttnGate {
 			e = bs.gatedAttnMixer(i, lw, &rl)
+		} else if bs.sconvOK && lw.ShortConv != nil {
+			e = bs.shortConvMixer(i, lw, &rl)
 		} else if bs.granOK && m.BackendView().Layer(i).GraniteMamba() {
 			e = bs.graniteMambaMixer(i, &rl)
 		} else if bs.mlaOK {

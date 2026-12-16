@@ -27,6 +27,7 @@ type Tool struct {
 	Name        string
 	Description string
 	Parameters  json.RawMessage
+	Definition  json.RawMessage `json:",omitempty"` // the client's function object as sent, or nil; see chat.Tool.Definition
 }
 
 // ToolCall is one structured function call emitted by or replayed to a model.

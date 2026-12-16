@@ -99,7 +99,7 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 		return
 	}
 
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		writeErr(w, http.StatusBadRequest, terr.Error())
 		return
@@ -108,12 +108,12 @@ func (s *server) serveResponsesWith(w http.ResponseWriter, r *http.Request, req 
 	if sm.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	system, turns, carriers := messagesToTurnsCarried(messages)
+	system, turns, carriers := carriedTurnsFor(lm.tmpl, messages)
 	ns := requestNamespace(r)
 	ck := s.idsCheckFor(lm, r, carriers)
 	enc, err := lm.encodePromptIn(tm, system, turns, nil, ck, ns)
 	if err != nil {
-		writeServerErr(w, "encode: "+err.Error())
+		writeEncodeErr(w, err)
 		return
 	}
 	s.noteIDs(r, enc.Outcome)
@@ -206,7 +206,7 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 		writeErr(w, http.StatusBadRequest, tooManyImages(len(imgs)))
 		return
 	}
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		writeErr(w, http.StatusBadRequest, terr.Error())
 		return
@@ -215,7 +215,7 @@ func (s *server) serveVisionResponses(w http.ResponseWriter, r *http.Request, lm
 	if sm.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	system, turns := messagesToTurns(messages)
+	system, turns := messagesToTurnsFor(lm.tmpl, messages)
 	msgText, ordered := chatMediaText(messages)
 	vi, err := lm.visionPromptN(tm, system, turns, imgs, ordered, msgText)
 	if err != nil {
@@ -291,10 +291,10 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	}
 	tools := make([]chat.Tool, len(req.Tools))
 	for i, t := range req.Tools {
-		tools[i] = chat.Tool{Name: t.Function.Name, Description: t.Function.Description, Parameters: t.Function.Parameters}
+		tools[i] = t.ChatTool()
 	}
-	system, turns, carriers := messagesToTurnsCarried(messages)
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	system, turns, carriers := carriedTurnsFor(lm.tmpl, messages)
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		writeErr(w, http.StatusBadRequest, terr.Error())
 		return
@@ -307,7 +307,7 @@ func (s *server) respondTools(w http.ResponseWriter, r *http.Request, lm *loaded
 	ck := s.idsCheckFor(lm, r, carriers)
 	enc, err := lm.encodePromptIn(tm, system, turns, tools, ck, ns)
 	if err != nil {
-		writeServerErr(w, "encode: "+err.Error())
+		writeEncodeErr(w, err)
 		return
 	}
 	s.noteIDs(r, enc.Outcome)

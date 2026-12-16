@@ -460,6 +460,51 @@ func TestBatchTemplate_reasoningEffort(t *testing.T) {
 	}
 }
 
+// Qwen 4 takes xhigh, high, low and off from --reasoning-effort, /effort and a batch line, as serve takes them from
+// reasoning_effort; medium, which encoding_qwen4.py refuses, is refused everywhere rather than rendered as the default high.
+func TestEffort_qwen4(t *testing.T) {
+	turns := []chat.Turn{{Role: "user", Content: "Hi"}}
+	header := func(tm *chat.Template) string {
+		p := tm.Render("", turns)
+		_, rest, _ := strings.Cut(p, "Reasoning effort is set to ")
+		e, _, _ := strings.Cut(rest, ".")
+		return e
+	}
+	q := &session{tmpl: chat.Qwen4(), history: []msg{{"user", "Hi"}}}
+	for _, e := range []string{"xhigh", "high", "low", "off", "XHIGH"} {
+		got, err := sessionEffort(q.tmpl, e)
+		if err != nil || got != strings.ToLower(e) {
+			t.Errorf("sessionEffort(qwen4, %q) = %q, %v", e, got, err)
+		}
+	}
+	for _, e := range []string{"medium", "bogus", "none"} {
+		if got, err := sessionEffort(q.tmpl, e); err == nil {
+			t.Errorf("sessionEffort(qwen4, %q) = %q, want an error", e, got)
+		}
+	}
+	if _, err := sessionEffort(chat.Harmony(), "medium"); err != nil {
+		t.Errorf("sessionEffort(harmony, medium): %v", err)
+	}
+	q.command("/effort xhigh")
+	if prompt, _, _ := q.buildPrompt(); !strings.Contains(prompt, "Reasoning effort is set to xhigh.") {
+		t.Errorf("/effort xhigh: prompt\n%s", prompt)
+	}
+	q.command("/effort medium")
+	if q.effort != "xhigh" {
+		t.Errorf("/effort medium changed the setting to %q", q.effort)
+	}
+	q.effort = "low"
+	for line, want := range map[string]string{"": "low", "xhigh": "xhigh", "off": "off", "bogus": "low"} {
+		if got := header(q.batchTemplate(chat.ThinkTemplate, false, line, false)); got != want {
+			t.Errorf("session low, line %q: effort %q, want %q", line, got, want)
+		}
+	}
+	bt := &batchTurn{req: batchChatReq{ReasoningEffort: "medium"}}
+	if r := q.batchThinking(bt); r.status != 400 {
+		t.Errorf("batch line reasoning_effort medium: status %d, want 400", r.status)
+	}
+}
+
 // The REPL: /effort sets it and buildPrompt writes it into gpt-oss's system block; a bad value changes nothing.
 func TestEffort_replAndBuildPrompt(t *testing.T) {
 	s := &session{tmpl: chat.Harmony(), history: []msg{{"user", "Hi"}}}

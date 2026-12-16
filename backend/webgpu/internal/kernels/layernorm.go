@@ -20,7 +20,33 @@ func (c *Context) ensureLayerNorm() error {
 	return nil
 }
 
-// layerNormPipe is the compiled LayerNormQuantWGSL and its bind-group layout.
+// ensureLayerNormBias compiles LayerNormBiasQuantWGSL once per Context.
+func (c *Context) ensureLayerNormBias() error {
+	if c.layerNormBiasQuant.pl != nil {
+		return nil
+	}
+	_, pl, ly, err := c.mkPipeline("layerNormBiasQuant", wgsl.LayerNormBiasQuantWGSL)
+	if err != nil {
+		return err
+	}
+	c.layerNormBiasQuant = layerNormPipe{pl, ly}
+	return nil
+}
+
+// ensureGeluTanhQuant compiles GeluTanhQuantWGSL once per Context.
+func (c *Context) ensureGeluTanhQuant() error {
+	if c.geluTanhQuant.pl != nil {
+		return nil
+	}
+	_, pl, ly, err := c.mkPipeline("geluTanhQuant", wgsl.GeluTanhQuantWGSL)
+	if err != nil {
+		return err
+	}
+	c.geluTanhQuant = layerNormPipe{pl, ly}
+	return nil
+}
+
+// layerNormPipe is a compiled compute pipeline and its bind-group layout.
 type layerNormPipe struct {
 	pl *wgpu.ComputePipeline
 	ly *wgpu.BindGroupLayout

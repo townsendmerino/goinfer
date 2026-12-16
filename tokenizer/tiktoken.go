@@ -58,7 +58,6 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		Added            map[string]struct {
 			Content string `json:"content"`
 			RStrip  bool   `json:"rstrip"`
-			Special bool   `json:"special"`
 		} `json:"added_tokens_decoder"`
 	}
 	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
@@ -118,7 +117,6 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		id      int32
 		content string
 		rstrip  bool
-		special bool
 	}
 	added := make([]addedEntry, 0, len(cfg.Added))
 	knownAdded := make(map[int32]bool, len(cfg.Added))
@@ -131,7 +129,7 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		if id > maxID {
 			maxID = id
 		}
-		added = append(added, addedEntry{id: id, content: a.Content, rstrip: a.RStrip, special: a.Special})
+		added = append(added, addedEntry{id: id, content: a.Content, rstrip: a.RStrip})
 		knownAdded[id] = true
 	}
 	if cfg.Class == "Qwen4Tokenizer" {
@@ -145,7 +143,6 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 				added = append(added, addedEntry{
 					id:      id,
 					content: fmt.Sprintf("<|reserved_token_%d|>", id),
-					special: true,
 				})
 			}
 		}
@@ -190,9 +187,8 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		if a.rstrip {
 			t.setRstrip(a.id, true)
 		}
-		if !a.special {
-			t.content.plain = append(t.content.plain, addedToken{a.content, a.id})
-		}
+		// No added token joins content.plain: tiktoken matches one only where special tokens are
+		// allowed, so "special": false in tokenizer_config.json does not make it matchable in content.
 	}
 
 	tcfg := readTokenizerConfig(dir)
@@ -210,5 +206,6 @@ func LoadTiktoken(dir string) (*Tokenizer, error) {
 		EndOfTurn:   lookup("<|im_end|>"),
 	}
 	t.chatTemplate = tcfg.ChatTemplate
+	t.tokenizerClass = cfg.Class
 	return t, nil
 }

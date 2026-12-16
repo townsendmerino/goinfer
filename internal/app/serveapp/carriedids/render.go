@@ -101,6 +101,9 @@ func EncodePromptCached(tk *tokenizer.Tokenizer, tm *chat.Template, system strin
 		res.IDs = ids
 		return res, err
 	}
+	if err := tm.CheckTurns(turns); err != nil {
+		return res, err
+	}
 	render := func(turns []chat.Turn) []chat.Segment { return codec.Segments(tm, system, turns, tools) }
 	segs := render(turns)
 	if ck == nil && cache.Empty() {

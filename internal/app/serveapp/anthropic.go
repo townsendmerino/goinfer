@@ -115,7 +115,7 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 		serr.Write(w)
 		return
 	}
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", terr.Error())
 		return
@@ -138,7 +138,7 @@ func (s *server) serveMessagesWith(w http.ResponseWriter, r *http.Request, req a
 	ck := s.idsCheckFor(lm, r, carriers)
 	enc, err := lm.encodePromptIn(tm, system, turns, tools, ck, ns)
 	if err != nil {
-		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "encode: "+err.Error())
+		writeAnthropicEncodeErr(w, err)
 		return
 	}
 	s.noteIDs(r, enc.Outcome)
@@ -255,7 +255,7 @@ func (s *server) serveCountTokensWith(w http.ResponseWriter, req anthropicReq, l
 		return
 	}
 	var tools []chat.Tool
-	ts, terr := s.resolveThink(req.ThinkRequest())
+	ts, terr := s.resolveThinkFor(lm, req.ThinkRequest())
 	if terr != nil {
 		writeAnthropicErr(w, http.StatusBadRequest, "invalid_request_error", terr.Error())
 		return
@@ -277,7 +277,7 @@ func (s *server) serveCountTokensWith(w http.ResponseWriter, req anthropicReq, l
 	}
 	ids, _, err := lm.encodePrompt(tm, system, turns, tools, s.idsCheckFor(lm, nil, carriers))
 	if err != nil {
-		writeAnthropicErr(w, http.StatusInternalServerError, "api_error", "encode: "+err.Error())
+		writeAnthropicEncodeErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"input_tokens": len(ids)})

@@ -215,7 +215,7 @@ func runModelToModelW(rm *RunModel, hd int) (ModelW, bool) {
 // hd is the model's head dimension, used to tell genuine partial RoPE (declined) from a half set explicitly to hd/2.
 func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 	none := func() (ModelW, prefillProjs, bool) { return ModelW{}, prefillProjs{}, false }
-	if rm.Moe != nil || rm.G4moe || rm.Mla != nil || rm.Mamba != nil || rm.Dnet != nil || rm.KvI8 || rm.QKNormWhole || rm.PostOnlyNorm || rm.ActG32 || rm.AttnTemp != nil || rm.Pairwise || rm.LayerNorm || rm.Parallel {
+	if rm.Moe != nil || rm.G4moe || rm.Mla != nil || rm.Mamba != nil || rm.Dnet != nil || rm.ShortConv != nil || rm.KvI8 || rm.QKNormWhole || rm.PostOnlyNorm || rm.ActG32 || rm.AttnTemp != nil || rm.Pairwise || rm.LayerNorm || rm.Parallel || rm.NonGatedMLP {
 		return none()
 	}
 	view := func(b *wgpu.Buffer) *DeviceBuffer {
@@ -235,7 +235,7 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 		if l.OBias != nil || l.HasSink || (l.RopeScale != 0 && l.RopeScale != 1) ||
 			l.IsMoE || l.G4moe != nil || l.ShGate != nil ||
 			l.MlaQA != nil || l.MlaQB != nil || l.MlaQ != nil || l.MlaKVA != nil || l.MlaO != nil ||
-			l.IsMamba || l.NemoKind != nemoNone || l.IsDeltaNet {
+			l.IsMamba || l.NemoKind != nemoNone || l.IsDeltaNet || l.IsShortConv {
 			return none()
 		}
 		if l.Ghd != 0 && l.Ghalf*2 != l.Ghd {
@@ -292,11 +292,12 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 	}
 	pp.lmHead = lmHead
 	return ModelW{
-		Layers:    layers,
-		FinalNorm: view(rm.FinalNorm),
-		LMHead:    lmHead.w8,
-		GatedGELU: rm.GatedGELU,
-		KVF16:     rm.KvF16,
+		Layers:         layers,
+		FinalNorm:      view(rm.FinalNorm),
+		LMHead:         lmHead.w8,
+		GatedGELU:      rm.GatedGELU,
+		KVF16:          rm.KvF16,
+		QKNormPostRoPE: rm.QKNormPostRoPE,
 	}, pp, true
 }
 
@@ -533,7 +534,7 @@ func (pa *prefillPass) layerQKV(l prefillLayer) (q, k, v, aGate *wgpu.Buffer) {
 // layerRopeKV norms and rotates q and k, then writes every row's k and v into the cache (not on a KV-shared layer).
 func (pa *prefillPass) layerRopeKV(l prefillLayer, q, k, v *wgpu.Buffer) {
 	c, m, M, positions, nH, lw, lp, lhd, lnKV, lkvDim, kCache, vCache := pa.c, pa.m, pa.M, pa.positions, pa.nH, l.lw, l.lp, l.lhd, l.lnKV, l.lkvDim, l.kCache, l.vCache
-	if lw.Attn.QNorm != nil {
+	if lw.Attn.QNorm != nil && !m.QKNormPostRoPE {
 		pa.qkNormB(q, lw.Attn.QNorm.buf, nH, lhd)
 		if !lp.kvShared {
 			pa.qkNormB(k, lw.Attn.KNorm.buf, lnKV, lhd)
@@ -542,6 +543,12 @@ func (pa *prefillPass) layerRopeKV(l prefillLayer, q, k, v *wgpu.Buffer) {
 	pa.ropeB(q, lw.Attn.InvFreq.buf, nH, lhd)
 	if !lp.kvShared {
 		pa.ropeB(k, lw.Attn.InvFreq.buf, lnKV, lhd)
+	}
+	if lw.Attn.QNorm != nil && m.QKNormPostRoPE {
+		pa.qkNormB(q, lw.Attn.QNorm.buf, nH, lhd)
+		if !lp.kvShared {
+			pa.qkNormB(k, lw.Attn.KNorm.buf, lnKV, lhd)
+		}
 	}
 	pa.profBoundary(profNormsRope)
 	if !lp.kvShared {

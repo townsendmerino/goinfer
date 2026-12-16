@@ -143,7 +143,7 @@ func kvBytesPerSlot(rm *kernels.RunModel) int64 {
 // mutated in place and is not part of a slot — the same refusal cudaKVSlotsRequest makes, held here as well so the
 // runner never depends on the decoder's check alone.
 func kvSlotsRequest(m residentModel, rm *kernels.RunModel) int {
-	if rm.Mamba != nil || rm.Dnet != nil {
+	if rm.Mamba != nil || rm.Dnet != nil || rm.ShortConv != nil {
 		return 1
 	}
 	return m.ResidentKVSlotsRequest()

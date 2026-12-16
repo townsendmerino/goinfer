@@ -24,7 +24,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | GLM-4 Chat | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-4.5/4.6 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | GLM-OCR | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| GPT-2 | ✅ | CPU | ✅ resident | ✅ resident |
+| GPT-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Gemma 2 | ✅ | CPU | ✅ resident | ✅ resident |
 | Gemma 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -33,12 +33,12 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
 | Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Hunyuan-V1 Dense | ✅ | CPU | ✅ resident | ✅ resident |
-| Hunyuan-V1 MoE | ✅ | CPU | ✅ resident | ✅ resident |
+| Hunyuan-V1 Dense | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Hunyuan-V1 MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| LFM2.5 | ✅ | CPU | ✅ resident | ✅ resident |
+| LFM2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | LFM3 | ✅ | CPU | ✅ resident | ✅ resident |
 | Laguna | ✅ | CPU | CPU | CPU |
 | Ling 3.0 | ✅ | CPU | CPU | CPU |
@@ -77,8 +77,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
 | StableLM-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| StarCoder / GPTBigCode | ✅ | CPU | ✅ resident | ✅ resident |
-| StarCoder2 | ✅ | CPU | ✅ resident | ✅ resident |
+| StarCoder / GPTBigCode | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| StarCoder2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Voxtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | dots.llm1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | gpt-oss | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -128,14 +128,10 @@ admission runs.
 
 | Family | CPU on | Why |
 |---|---|---|
-| GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Hunyuan-V1 Dense | WebGPU | missing: `qk-norm-post-rope` |
-| Hunyuan-V1 MoE | WebGPU | missing: `qk-norm-post-rope` |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
-| LFM2.5 | WebGPU | missing: `short-conv` |
-| LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |
+| LFM3 | WebGPU | missing: `attn-output-gate-sigmoid` |
 | Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
@@ -157,8 +153,6 @@ admission runs.
 | Qwen4-MoE | WebGPU | missing: `qwen4` |
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 | Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-sigmoid`, `gated-gelu-erf` |
-| StarCoder / GPTBigCode | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
-| StarCoder2 | WebGPU | missing: `non-gated-gelu-tanh` |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

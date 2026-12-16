@@ -172,9 +172,11 @@ type attnGeom struct {
 // ModelW / ModelW4 into this; the builder below works the same for either.
 type RunLayer struct {
 	AttnNorm, InvFreq, KCache, VCache, MlpNorm *wgpu.Buffer
+	AttnNormBias, MlpNormBias                  *wgpu.Buffer // optional LayerNorm additive biases [hidden]; nil ⇒ bias-free
 	KScale, VScale                             *wgpu.Buffer // int8-KV per-(pos,head) scales; nil unless kvI8
 	Q, K, V, O, Gate, Up, Down                 DecodeWeight
 	QBias, KBias, VBias                        *wgpu.Buffer // optional (Qwen2); nil ⇒ no bias
+	UpBias, MlpDownBias                        *wgpu.Buffer // optional dense MLP biases ([inter], [hidden]); nil ⇒ no bias
 	QNorm, KNorm                               *wgpu.Buffer // optional per-head QK-norm weights [hd] (Qwen3/GLM); nil ⇒ none
 
 	// gpt-oss's o-proj bias (FeatOutBias) and Gemma's sandwich post-sublayer norms (FeatSandwichNorm); nil ⇒ off. Both
@@ -261,21 +263,31 @@ type RunLayer struct {
 	// head — with the context scaled by sigmoid(gate) before o_proj (attn_output_gate). The
 	// weight stays fused because it is quantized; the split happens on the activation.
 	QGate bool
+
+	// Gated short-convolution mixer. When IsShortConv, this layer's sequence-mixer
+	// runs the gated depthwise causal conv step (shortconv.go) instead of attention. ScWin is
+	// the [(ConvK-1)*ConvDim] rolling window (oldest first), updated in place per token and
+	// reset per generation.
+	IsShortConv         bool
+	ScInProj, ScOutProj DecodeWeight
+	ScConvW, ScWin      *wgpu.Buffer
 }
 
 type RunModel struct {
 	Layers        []RunLayer
 	FinalNorm     *wgpu.Buffer
+	FinalNormBias *wgpu.Buffer // optional LayerNorm additive bias [hidden]; nil ⇒ bias-free
 	LmHead        DecodeWeight
-	KvF16         bool            // KCache/VCache are f16-packed (NewKVCacheF16) → use the f16 kernels
-	KvI8          bool            // KCache/VCache are int8-packed (NewKVCacheI8) + scales → int8 kernels
-	Moe           *MoeRunParams   // non-nil ⇒ the model has MoE layers (runLayer.isMoE picks which)
-	G4moe         bool            // some layer's feed-forward is Gemma 4's parallel dense and MoE block (runLayer.g4moe)
-	Mla           *MlaRunParams   // non-nil ⇒ MLA latent attention replaces the q/k/v/o block
-	Mamba         *MambaRunParams // non-nil ⇒ hybrid: some layers (runLayer.isMamba) are SSM mixers
-	Dnet          *DnetRunParams  // non-nil ⇒ hybrid: some layers (runLayer.isDeltaNet) are DeltaNet mixers
-	RopeHalf      int             // rotated pairs per head = rotaryDim/2 (partial RoPE); 0 ⇒ HeadDim/2
-	SlidingWindow int             // >0 ⇒ local layers attend only the last N positions
+	KvF16         bool                // KCache/VCache are f16-packed (NewKVCacheF16) → use the f16 kernels
+	KvI8          bool                // KCache/VCache are int8-packed (NewKVCacheI8) + scales → int8 kernels
+	Moe           *MoeRunParams       // non-nil ⇒ the model has MoE layers (runLayer.isMoE picks which)
+	G4moe         bool                // some layer's feed-forward is Gemma 4's parallel dense and MoE block (runLayer.g4moe)
+	Mla           *MlaRunParams       // non-nil ⇒ MLA latent attention replaces the q/k/v/o block
+	Mamba         *MambaRunParams     // non-nil ⇒ hybrid: some layers (runLayer.isMamba) are SSM mixers
+	Dnet          *DnetRunParams      // non-nil ⇒ hybrid: some layers (runLayer.isDeltaNet) are DeltaNet mixers
+	ShortConv     *ShortConvRunParams // non-nil ⇒ hybrid: some layers (runLayer.IsShortConv) are gated short-conv mixers
+	RopeHalf      int                 // rotated pairs per head = rotaryDim/2 (partial RoPE); 0 ⇒ HeadDim/2
+	SlidingWindow int                 // >0 ⇒ local layers attend only the last N positions
 	// gatedGELU (FeatGatedGELU) selects gelu_tanh(gate)·up over the default SiLU in the gated MLP; model-level like
 	// ropeHalf/slidingWindow, since every gated-MLP family shares one activation. It is deliberately a bool with SiLU as the
 	// zero value, NOT decoder.ActKind's ordinal (where 0 = GELU-tanh): a runModel built by hand (every gpu/*_test.go that
@@ -288,6 +300,8 @@ type RunModel struct {
 	// QKNormWhole (FeatQKNormWhole, Olmo 3 / Olmo Hybrid) reduces QK-norm over the whole projected Q/K vector
 	// (1 block of width nH*hd for Q and 1 block of width nKV*hd for K) instead of per head.
 	QKNormWhole bool
+	// QKNormPostRoPE (FeatQKNormPostRoPE, Hunyuan-V1 Dense / MoE) applies QK-norm after RoPE instead of before.
+	QKNormPostRoPE bool
 	// PostOnlyNorm (FeatPostOnlyNorm) is a model whose attention and FFN layers carry no pre-norm: AttnNorm and MlpNorm are nil there,
 	// and the sublayer's input is quantized as it is.
 	PostOnlyNorm bool
@@ -302,10 +316,13 @@ type RunModel struct {
 	// Pairwise (decoder.FeatPairwiseRoPE) binds the pairwise twins of the decode rope kernels (pairwise.go) in place of the
 	// NeoX ones; the batched prefill declines (RunModelToPrefill).
 	Pairwise bool
-	// LayerNorm (decoder.FeatLayerNorm, bias-free) runs every pre-norm and the final norm as LayerNorm
-	// (LayerNormQuantWGSL); Parallel (decoder.FeatParallelBlock) feeds the MLP the attention's normed input, so a layer
-	// carries no MlpNorm. The batched prefill declines both (RunModelToPrefill).
-	LayerNorm, Parallel bool
+	// LayerNorm (decoder.FeatLayerNorm) runs every pre-norm and the final norm as LayerNorm (LayerNormQuantWGSL, or
+	// LayerNormBiasQuantWGSL when a bias buffer is present); Parallel (decoder.FeatParallelBlock) feeds the MLP the
+	// attention's normed input, so a layer carries no MlpNorm. NonGatedMLP (decoder.FeatNonGatedMLP) runs a dense
+	// up→act→down FFN with no gate projection, selecting gelu_tanh when NonGatedGELUTanh is set. The batched prefill
+	// declines all of these (RunModelToPrefill).
+	LayerNorm, Parallel           bool
+	NonGatedMLP, NonGatedGELUTanh bool
 }
 
 // The plants of the Cohere gates, read at newDecodeRunner: LayerNormAsRMSForTest binds RMSNorm for a LayerNorm model, and
@@ -433,6 +450,7 @@ func (c *Context) newDecodeRunner(m RunModel, hidden, nH, nKV, hd, inter, start 
 	r.loraT = b.storF(loraRMax)
 	b.initMamba()
 	b.initDeltaNet()
+	b.initShortConv()
 	b.initRoPE()
 	b.initMLA()
 	b.allocResidualAndPLE()
@@ -882,6 +900,13 @@ type DnetRunParams struct {
 	StateElems int // nv*hv*hk, the per-layer recurrent state
 	Eps        float32
 	BetaScale  float32 // write-gate scale in {1, 2} (2 for Olmo Hybrid's allow_neg_eigval); 0 defaults to 1
+}
+
+// ShortConvRunParams carries the model-level gated short-convolution geometry
+// (uniform across every short-conv layer).
+type ShortConvRunParams struct {
+	ConvDim int // channel width (hidden_size)
+	ConvK   int // depthwise causal conv kernel length (L_cache)
 }
 
 // G4DropVNormForTest turns off the v_norm that Gemma 4 layers with their own v_proj apply (runLayer.vNorm), so a test can

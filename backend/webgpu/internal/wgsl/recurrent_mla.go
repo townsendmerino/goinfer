@@ -579,3 +579,38 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     qAbs[obase + half + i] = b * c + a * s;
 }
 `
+
+// ShortConvStepShaderWGSL — gated depthwise causal short convolution (no activation, no bias).
+// proj is [3*convDim] = [B | C | x]; convW is [convDim, convK]; win is [(convK-1)*convDim] (oldest first).
+// One thread per channel owns column c of win exclusively, so the in-place shift is race-free.
+const ShortConvStepShaderWGSL = `
+struct P { convDim: u32, convK: u32, _a: u32, _b: u32 };
+@group(0) @binding(0) var<storage, read>       proj:  array<f32>;  // [3*convDim] = [B | C | x]
+@group(0) @binding(1) var<storage, read>       convW: array<f32>;  // [convDim, convK]
+@group(0) @binding(2) var<storage, read_write> win:   array<f32>;  // [(convK-1)*convDim], oldest first
+@group(0) @binding(3) var<storage, read_write> out:   array<f32>;  // [convDim]
+@group(0) @binding(4) var<uniform>             p:     P;
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let c = gid.x;
+    if (c >= p.convDim) { return; }
+    let B = proj[c];
+    let C = proj[p.convDim + c];
+    let x = proj[2u * p.convDim + c];
+    let bx = B * x;
+    var acc = 0.0;
+    let wbase = c * p.convK;
+    for (var j = 0u; j + 1u < p.convK; j = j + 1u) {
+        acc = acc + win[j * p.convDim + c] * convW[wbase + j];
+    }
+    acc = acc + bx * convW[wbase + (p.convK - 1u)];
+    if (p.convK > 1u) {
+        for (var j = 0u; j + 2u < p.convK; j = j + 1u) {
+            win[j * p.convDim + c] = win[(j + 1u) * p.convDim + c];
+        }
+        win[(p.convK - 2u) * p.convDim + c] = bx;
+    }
+    out[c] = C * acc;
+}
+`

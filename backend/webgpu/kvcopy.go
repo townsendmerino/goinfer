@@ -25,7 +25,7 @@ func (rd *residentDecoder) CopyKV(src, dst, start, end int) error {
 		return &residency.KVCopyDecline{Reason: fmt.Sprintf("rows up to %d are past the %d-position cache", end, rd.ctxCap)}
 	case len(rd.slots) < 2:
 		return &residency.KVCopyDecline{Reason: "one KV slot"}
-	case rd.rm.Mamba != nil || rd.rm.Dnet != nil:
+	case rd.rm.Mamba != nil || rd.rm.Dnet != nil || rd.rm.ShortConv != nil:
 		return &residency.KVCopyDecline{Reason: "recurrent state is not part of a KV slot"}
 	}
 	if start == end {

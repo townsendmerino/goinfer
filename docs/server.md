@@ -1135,8 +1135,10 @@ to ignore.**
   reasoning still arrives in `reasoning_content` (the load log says so). What it does take is an effort:
   **`reasoning_effort: "low" | "medium" | "high"`** (chat completions, and `reasoning.effort` on `/v1/responses`, jobs and batches)
   is written on the template's own `Reasoning:` line — medium when the request says nothing — and a lower effort spends fewer tokens
-  before the answer. It acts for gpt-oss only: on every other model `reasoning_effort` still means just `"none"`, so a client that
-  sends a bare `"high"` to every endpoint (dsh does) changes no other prompt; an unrecognised value is ignored, never a 400.
+  before the answer. Two other families take an effort too: Inkling 2 maps low, medium, high and `"xhigh"` to its numeric effort
+  level, and Qwen 4 takes `"xhigh"`, `"high"`, `"low"` and `"off"` and answers `"medium"` with a 400, as its reference encoder
+  refuses it. On every other model `reasoning_effort` still means just `"none"`, so a client that sends a bare `"high"` to every
+  endpoint (dsh does) changes no other prompt; an unrecognised value is ignored, never a 400.
   `goinfer-chat` has `--reasoning-effort` and `/effort`, and a `--batch` line's own `reasoning_effort` overrides the flag. **The reasoning budget applies to it** (`-reasoning-budget`,
   `thinking_token_budget`, on by default): once the analysis has used its share, serve forces `<|end|><|start|>assistant<|channel|>
   final<|message|>` — the whole sequence, not one token, or the model could open another channel and still never answer — so a
