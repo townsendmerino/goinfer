@@ -527,11 +527,14 @@ func TestAttnOutputGateResidentParityWebGPU(t *testing.T) {
 		relBar    float64 // 0 = no worst-position relL2 cap (sparse MoE single-token router tie)
 	}{
 		// minicpm5-moe-tiny has an f32 router quantized to int8 on WebGPU; a single near-tie token
-		// can flip one routed expert (routed_scaling_factor=3.66), so int8int8 uses the established
-		// 0.95 MoE resident floor (nemotron_moe_resident_test.go) paired with median >= 0.995.
+		// (pos 9) flips one routed expert (routed_scaling_factor=3.66), so int8int8 uses the
+		// established 0.95 MoE resident floor (backend/webgpu/nemotron_moe_resident_test.go)
+		// paired with median >= 0.995.
 		{"minicpm5_moe/int8int8", "../../decoder/testdata/minicpm5-moe-tiny", "int8int8", 0.95, 0.995, 0},
 		{"minicpm5_moe/int4", "../../decoder/testdata/minicpm5-moe-tiny", "int4", 0.995, 0.995, 0.15},
-		{"olmicro/int8int8", "../../decoder/testdata/olmicro-tiny", "int8int8", 0.99, 0.99, 0.15},
+		// olmicro-tiny has 1 gated attention layer out of 5 (4 DeltaNet), so int8int8 uses tighter
+		// bars (0.994 / 0.998 / 0.105) that still fail if AttnGate is dropped.
+		{"olmicro/int8int8", "../../decoder/testdata/olmicro-tiny", "int8int8", 0.994, 0.998, 0.105},
 		{"olmicro/int4", "../../decoder/testdata/olmicro-tiny", "int4", 0.99, 0.99, 0.15},
 	}
 
@@ -633,10 +636,11 @@ func TestAttnOutputGateResidentParityWebGPU(t *testing.T) {
 				t.Errorf("replay after Reset drifted: worst self-cosine %.9f < 0.9999999", worstReplay)
 			}
 
-			// Batched prefill must decline rather than dropping AttnGate.
+			// Batched prefill declines on these fixtures (MoE / DeltaNet as well as AttnGate;
+			// the AttnGate-only decline is gated by kernels.TestRunModelToPrefill_declinesAttnGate).
 			rd.Reset()
 			if _, err := rd.PrefillLast(context.Background(), embs[:4], 0); err == nil {
-				t.Error("PrefillLast succeeded on a model with AttnGate; want decline")
+				t.Error("PrefillLast succeeded on a gated fixture; want decline")
 			}
 		})
 	}
