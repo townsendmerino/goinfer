@@ -17,8 +17,8 @@ func plainGatedArch(act ActKind) *darch.Architecture {
 	return &darch.Architecture{NumLayers: 1, HeadDim: 128, NormPlacement: darch.NormPre2, Act: act}
 }
 
-// TestGatedAct_onlyTanhAndSiLUAdmitted pins what GatedAct may hand a resident kernel for a gated MLP: 0 (GELU-tanh) and 1
-// (SiLU) everywhere, plus 3 (exact-erf GELU) on cuda and metal. Every other ordinal, including one past the last ActKind,
+// TestGatedAct_onlyTanhAndSiLUAdmitted pins what GatedAct may hand a resident kernel for a gated MLP: 0 (GELU-tanh), 1
+// (SiLU), and 3 (exact-erf GELU) on cuda, metal and webgpu. Every other ordinal, including one past the last ActKind,
 // must fail the feature check (or a table backend's operation table) on every backend, and the check each backend's
 // BuildResident runs itself.
 func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
@@ -38,7 +38,7 @@ func TestGatedAct_onlyTanhAndSiLUAdmitted(t *testing.T) {
 			} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); admitted != (len(missing) == 0) {
 				t.Errorf("act %d on %s: ResidentEligible=%v but MissingResidentFeatures=%v", act, be, admitted, missing)
 			}
-			kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU || (act == darch.ActGelu && (be == "cuda" || be == "metal"))
+			kernelKnows := act == darch.ActGeluTanh || act == darch.ActSiLU || act == darch.ActGelu
 			if admitted != kernelKnows {
 				t.Errorf("act %d (%v) on %s: admitted=%v, want %v (GatedAct=%d)",
 					act, act, be, admitted, kernelKnows, m.BackendView().GatedAct())
@@ -95,38 +95,22 @@ func TestGatedAct_metalModelPathAndGemma4MoE(t *testing.T) {
 	}
 }
 
-// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch is admitted on cuda and metal (which implement ActGelu
-// in their gated kernels) and refused by webgpu, whose decline names the feature.
+// TestGatedGELUErf_declinesByName: a gated exact-erf GELU arch derives FeatGatedGELUErf and is admitted on cuda, metal
+// and webgpu (all three implement ActGelu in their gated kernels).
 func TestGatedGELUErf_declinesByName(t *testing.T) {
 	a := plainGatedArch(darch.ActGelu)
 	if got := a.ResidentFeatures(); !slices.Equal(got, []darch.ResidentFeature{darch.FeatGatedGELUErf}) {
 		t.Fatalf("gated ActGelu derives %v, want only %q", got, darch.FeatGatedGELUErf)
 	}
 	for _, be := range gatedActBackends {
-		if be == "cuda" || be == "metal" {
-			if !ResidentEligible(a, be) {
-				t.Errorf("%s declines a gated exact-erf GELU arch: %q", be, residentGateReason(a, be))
-			}
-			continue
-		}
-		if ResidentEligible(a, be) {
-			t.Errorf("%s admits a gated exact-erf GELU arch; its gated kernel would run tanh-GELU or SiLU", be)
-		}
-		want := string(darch.FeatGatedGELUErf)
-		if residentBackendTables[be] != nil {
-			want = tableGatedGELUGap // a table names the operation's parameter
-		}
-		if why := residentGateReason(a, be); !strings.Contains(why, want) {
-			t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, want)
+		if !ResidentEligible(a, be) {
+			t.Errorf("%s declines a gated exact-erf GELU arch: %q", be, residentGateReason(a, be))
 		}
 	}
 }
 
-// tableGatedGELUGap is how an operation table names a gated FFN whose exact-erf GELU it lacks.
-const tableGatedGELUGap = "no GELU activation in its gated block"
-
-// TestGatedGELUErf_sparkNamesIt: Spark-X2.5 fails the runner shape and lacks the attention output gate, and neither may hide that
-// its activation is also missing. Read on the registry's representative config and on the tiny checkpoint's loaded Model.
+// TestGatedGELUErf_sparkNamesIt: Spark-X2.5 is admitted on cuda, metal and webgpu (all three implement differing
+// local/global RoPE lengths, sigmoid attention output gate, and exact-erf gated GELU).
 func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 	a, _, err := resolveArchitecture(representativeConfig("spark2_5"))
 	if err != nil {
@@ -140,26 +124,18 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 		t.Fatalf("load spark2-5-tiny: %v", err)
 	}
 	for _, be := range gatedActBackends {
+		if !ResidentEligible(a, be) {
+			t.Errorf("%s declines spark2_5: %q", be, residentGateReason(a, be))
+		}
+		if why := residentGateReason(a, be); why != "" {
+			t.Errorf("%s: residentGateReason = %q, want admitted", be, why)
+		}
 		if tb := residentBackendTables[be]; tb != nil {
-			// Metal and CUDA implement both sigmoid OpOutGate and exact-erf ActGelu in FfnGated.
-			if why := residentGateReason(a, be); why != "" {
-				t.Errorf("%s: residentGateReason = %q, want admitted", be, why)
-			}
 			if gaps := tb.Gaps(m.Program()); len(gaps) != 0 {
 				t.Errorf("%s: the loaded spark2-5-tiny's gaps %v, want none", be, gaps)
 			}
-			continue
-		}
-		if ResidentEligible(a, be) {
-			t.Errorf("%s admits spark2_5", be)
-		}
-		why := residentGateReason(a, be)
-		if !strings.Contains(why, string(darch.FeatGatedGELUErf)) {
-			t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, darch.FeatGatedGELUErf)
-		}
-		missing := m.MissingResidentFeatures(ResidentBackendFeatures(be))
-		if !slices.Contains(missing, darch.FeatGatedGELUErf) {
-			t.Errorf("%s: the loaded spark2-5-tiny is missing %v, want it to include %q", be, missing, darch.FeatGatedGELUErf)
+		} else if missing := m.MissingResidentFeatures(ResidentBackendFeatures(be)); len(missing) != 0 {
+			t.Errorf("%s: the loaded spark2-5-tiny is missing %v, want none", be, missing)
 		}
 	}
 }

@@ -133,9 +133,8 @@ var archFeatureProfile = map[string][]darch.ResidentFeature{
 	// attention sinks (FeatAttnSink), and a sliding/full attention schedule where the full-attention layers are NoPE
 	// (FeatNoPE, FeatSlidingWindow).
 	"flint": {darch.FeatAttnSink, darch.FeatMoE, darch.FeatNoPE, darch.FeatQKNorm, darch.FeatSlidingWindow},
-	// spark2_5: an attention output gate as Laguna has, through sigmoid here (FeatAttnOutputGateSigmoid) where Laguna's is
-	// softplus; no resident backend implements either, and a gated MLP with exact-erf GELU (FeatGatedGELUErf), which no backend
-	// implements either: every gated kernel has GELU-tanh and SiLU only.
+	// spark2_5: head-wise sigmoid attention output gate (FeatAttnOutputGateSigmoid), exact-erf gated GELU
+	// (FeatGatedGELUErf), sliding/full attention interleave, and per-layer-type partial RoPE.
 	"spark2_5":    {darch.FeatAttnOutputGateSigmoid, darch.FeatGatedGELUErf, darch.FeatPartialRotary, darch.FeatPerLayerRoPE, darch.FeatSlidingWindow},
 	"deepseek_v2": {darch.FeatMLA, darch.FeatMoE},
 	"deepseek_v3": {darch.FeatMLA, darch.FeatMoE},
@@ -253,10 +252,8 @@ var admissionGolden = map[string][]string{
 	// skipped (the gate multiplies the whole attention context; a wrong head count
 	// mis-shapes q/o). CPU-only until a bridge lands.
 	"laguna": {},
-	// spark2_5: same reasoning as laguna directly above — its sigmoid attention output gate is
-	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
-	// (unmodified) context into o_proj. CPU-only until a bridge lands.
-	"spark2_5":          {"cuda", "metal"},
+	// spark2_5: admitted on cuda, metal, and webgpu (sigmoid attention output gate, exact-erf gated GELU, and mixed-length RoPE).
+	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
@@ -498,6 +495,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatQKNormPostRoPE,        // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
 			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
+			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP (gpu.TestSpark25ResidentParityWebGPU, kernels.TestGegluErfQuant)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each

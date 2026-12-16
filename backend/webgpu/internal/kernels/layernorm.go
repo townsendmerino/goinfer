@@ -46,6 +46,19 @@ func (c *Context) ensureGeluTanhQuant() error {
 	return nil
 }
 
+// ensureGegluErfQuant compiles GegluErfQuantWGSL once per Context.
+func (c *Context) ensureGegluErfQuant() error {
+	if c.gegluErfQuant.pl != nil {
+		return nil
+	}
+	_, pl, ly, err := c.mkPipeline("gegluErfQuant", wgsl.GegluErfQuantWGSL)
+	if err != nil {
+		return err
+	}
+	c.gegluErfQuant = layerNormPipe{pl, ly}
+	return nil
+}
+
 // layerNormPipe is a compiled compute pipeline and its bind-group layout.
 type layerNormPipe struct {
 	pl *wgpu.ComputePipeline

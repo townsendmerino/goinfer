@@ -16,12 +16,21 @@ import (
 // first, and a large vocabulary needs the second.
 var headReads = []int64{16 << 20, 128 << 20}
 
+// The reasons sidecarProjection gives for an estimate.
+const (
+	estimateSplit    = "split set"
+	estimateNoHeader = "the header could not be read"
+)
+
 // sidecarProjection is the size of the sidecar .giw that the first --model load of set writes beside it at quant, priced
 // by the same projection that load's own disk check uses (sidecar.ProjectedGGUFSidecarBytes) over the header of the first
-// file, fetched before the transfer. exact is false when the header could not be read or the set is split (a shard's
-// header lists only its own tensors); the projection is then the set's size, the proxy the load falls back to. It prices
-// the default quant: a load that picks another (activationSafeQuant's q4k) or skips the sidecar (native experts) differs.
-func sidecarProjection(ctx context.Context, repo string, set []pull.File, quant string) (bytes int64, exact bool) {
+// file, fetched before the transfer. estimate is "" for that exact projection, or why the set's size stands in for it
+// (the proxy the load falls back to): estimateSplit (a shard's header lists only its own tensors) or estimateNoHeader. It
+// prices the default quant: a load that picks another (activationSafeQuant's q4k) or skips the sidecar (native experts) differs.
+func sidecarProjection(ctx context.Context, repo string, set []pull.File, quant string) (bytes int64, estimate string) {
+	if len(set) > 1 {
+		return pull.SetBytes(set), estimateSplit
+	}
 	if len(set) == 1 {
 		for _, n := range headReads {
 			head, err := pull.Head(ctx, repo, set[0], n)
@@ -30,7 +39,7 @@ func sidecarProjection(ctx context.Context, repo string, set []pull.File, quant 
 			}
 			if g, err := gguf.OpenGGUFBytes(head); err == nil {
 				if b, ok := sidecar.ProjectedGGUFSidecarBytes(g, quant); ok {
-					return b, true
+					return b, ""
 				}
 				break
 			}
@@ -39,7 +48,7 @@ func sidecarProjection(ctx context.Context, repo string, set []pull.File, quant 
 			}
 		}
 	}
-	return pull.SetBytes(set), false
+	return pull.SetBytes(set), estimateNoHeader
 }
 
 // sidecarNote is what pull prints before fetching a .gguf set about the sidecar its first load writes: the projected size,
@@ -55,18 +64,19 @@ func sidecarNote(ctx context.Context, repo string, set []pull.File, dir string) 
 		return ""
 	}
 	quant := config.Lookup("quant").DefaultFor(runtime.GOOS)
-	projected, exact := sidecarProjection(ctx, repo, set, quant)
-	return sidecarFitNote(projected, exact, quant, free-need, known)
+	projected, estimate := sidecarProjection(ctx, repo, set, quant)
+	return sidecarFitNote(projected, estimate, quant, free-need, known)
 }
 
-// sidecarFitNote words sidecarNote: projected is the sidecar's size at quant (exact false: the download's size standing in
-// for it), freeAfter what the disk has left once the download lands, known whether free space could be read.
-func sidecarFitNote(projected int64, exact bool, quant string, freeAfter int64, known bool) string {
+// sidecarFitNote words sidecarNote: projected is the sidecar's size at quant, estimate why the download's size stands in
+// for it ("" when it does not), freeAfter what the disk has left once the download lands, known whether free space could be read.
+func sidecarFitNote(projected int64, estimate string, quant string, freeAfter int64, known bool) string {
 	size := fmt.Sprintf("~%s", pull.HumanBytes(projected))
-	if !exact {
-		size += " (estimated from the download's size; the header could not be read)"
+	if estimate != "" {
+		size += " (estimated: " + estimate + ")"
 	}
-	note := fmt.Sprintf("  the first --model load writes a sidecar .giw of %s beside it (at the default --quant %s)\n", size, quant)
+	note := fmt.Sprintf("  the first --model load writes a sidecar .giw of %s beside it (at the default --quant %s)\n", size, quant) +
+		fmt.Sprintf("  one sidecar per backend: a load on another backend writes its own; %s cache lists them, %s cache prune-sidecars reclaims old-format ones\n", self(), self())
 	if !known || freeAfter >= projected {
 		return note
 	}
