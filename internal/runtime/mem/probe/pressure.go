@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"path"
 	"strconv"
 	"strings"
 )
@@ -45,18 +46,28 @@ type PressureSample struct {
 	SwapKnown                     bool
 	ZramOnly                      bool
 
+	// SelfSwapBytes is the swap this process and its descendants hold. ReadPressure does not fill it; a caller that trips on
+	// it does, from SelfSwapReader.
+	SelfSwapBytes int64
+	SelfSwapKnown bool
+
 	// Linux PSI (/proc/pressure/memory, merged with any constrained cgroup v2 memory.pressure).
 	PSISomeAvg10, PSIFullAvg10     float64
 	PSISomeTotalUS, PSIFullTotalUS uint64
 	PSIKnown                       bool
+	// CgroupPSIFullTotalUS is the full-stall total of this process's own cgroup. It is separate from PSIFullTotalUS because
+	// a stall confined to one cgroup need not move the system-wide counter.
+	CgroupPSIFullTotalUS uint64
+	CgroupPSIKnown       bool
 }
 
 // ReadPressure samples active memory pressure and swap I/O counters. ok is false where the platform
 // exposes no pressure or swap-IO reading.
 func ReadPressure() (PressureSample, bool) { return readPressure() }
 
-// SwapIOBytes returns cumulative OS disk swap-in and swap-out byte counters without forking.
-func SwapIOBytes() (inBytes, outBytes int64, ok bool) { return swapIOBytes() }
+// SwapIOBytes returns the OS's cumulative count of all disk swap-in and swap-out, in bytes, without forking. It is what
+// voids a timed run; ReadPressure's counters are narrower on macOS (pressure-attributed swap I/O only).
+func SwapIOBytes() (inBytes, outBytes int64, ok bool) { return swapIOTotalBytes() }
 
 // darwinPressureLevel maps XNU kern.memorystatus_vm_pressure_level (1=normal, 2=warn, 4=critical) to PressureLevel.
 func darwinPressureLevel(v uint32) PressureLevel {
@@ -118,6 +129,34 @@ func parseLinuxPSI(text string) (someAvg10, fullAvg10 float64, someTotalUS, full
 	return someAvg10, fullAvg10, someTotalUS, fullTotalUS, haveSome || haveFull
 }
 
+// mergeCgroupPSI folds cgroup v2 memory.pressure into s and reports whether it read any. It reads the process's cgroup and
+// every ancestor up to the root of the mounted hierarchy (inside a cgroup namespace that root is the container's own
+// cgroup), raising s's averages to the highest it finds. The nearest cgroup's full-stall total goes to
+// CgroupPSIFullTotalUS; the system-wide totals are left alone.
+func mergeCgroupPSI(s *PressureSample, cgroupText string, readFile func(relPath string) (string, error)) bool {
+	cur, ok := parseCgroupPath(cgroupText)
+	if !ok {
+		return false
+	}
+	found := false
+	for {
+		if raw, err := readFile(path.Join(strings.TrimPrefix(cur, "/"), "memory.pressure")); err == nil {
+			if sa, fa, _, ft, ok := parseLinuxPSI(raw); ok {
+				s.PSISomeAvg10, s.PSIFullAvg10 = max(s.PSISomeAvg10, sa), max(s.PSIFullAvg10, fa)
+				s.PSIKnown = true
+				if !s.CgroupPSIKnown {
+					s.CgroupPSIFullTotalUS, s.CgroupPSIKnown = ft, true
+				}
+				found = true
+			}
+		}
+		if cur == "/" {
+			return found
+		}
+		cur = path.Dir(cur)
+	}
+}
+
 // parseLinuxVMStatSwapIO parses pswpin and pswpout page counts from /proc/vmstat into bytes.
 func parseLinuxVMStatSwapIO(text string, pageSize int64) (inBytes, outBytes int64, ok bool) {
 	if pageSize <= 0 {
@@ -170,20 +209,16 @@ func parseLinuxSwapsZramOnly(text string) (zramOnly, hasSwap bool) {
 	return n > 0 && allZram, n > 0
 }
 
-// classifyLinuxPressure derives a coarse PressureLevel from Linux PSI avg10 percentages and swap saturation.
-// Thresholds sit well below systemd-oomd's kill lines (80% PSI / 90% swap) so the server sheds load before OOM kill.
-func classifyLinuxPressure(someAvg10, fullAvg10 float64, psiOK bool, swapUsed, swapTotal int64, swapOK bool) PressureLevel {
-	if !psiOK && !swapOK {
-		return PressureUnknown
-	}
-	swapSat := 0.0
-	if swapOK && swapTotal > 0 && swapUsed > 0 {
-		swapSat = float64(swapUsed) / float64(swapTotal)
-	}
+// classifyLinuxPressure derives a PressureLevel from Linux PSI avg10 percentages; the thresholds sit well below
+// systemd-oomd's 80% PSI kill line. How full swap is does not enter: a full device can be idle. swapOK with no PSI reads as
+// normal, so a kernel without PSI still has a level.
+func classifyLinuxPressure(someAvg10, fullAvg10 float64, psiOK, swapOK bool) PressureLevel {
 	switch {
-	case (psiOK && (fullAvg10 >= 10.0 || someAvg10 >= 25.0)) || swapSat >= 0.85:
+	case !psiOK && !swapOK:
+		return PressureUnknown
+	case psiOK && (fullAvg10 >= 10.0 || someAvg10 >= 25.0):
 		return PressureCritical
-	case (psiOK && (fullAvg10 >= 2.0 || someAvg10 >= 10.0)) || swapSat >= 0.75:
+	case psiOK && (fullAvg10 >= 2.0 || someAvg10 >= 10.0):
 		return PressureWarn
 	default:
 		return PressureNormal
