@@ -13,6 +13,11 @@ type ReplySplitter struct {
 
 // NewReplySplitter returns a stream splitter for replies to prompts rendered by t, or nil when unmanaged.
 func (t *Template) NewReplySplitter(turns []Turn) *ReplySplitter {
+	if t != nil && t.enc != nil {
+		if rse, ok := t.enc.(replySplitterEncoding); ok {
+			return rse.NewReplySplitter(t.encOpts(), turns)
+		}
+	}
 	if t != nil && t.name == "harmony" {
 		return &ReplySplitter{ReplySplitter: reasoning.NewReplySplitter(harmony.NewSplitter())}
 	}

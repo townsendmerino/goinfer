@@ -136,8 +136,9 @@ func (t *Template) renderFlintTools(system string, turns []Turn, tools []Tool) [
 
 // SupportsTools reports whether this family has a tool-calling template.
 func (t *Template) SupportsTools() bool {
-	if t.enc != nil {
-		return true
+	if t != nil && t.enc != nil {
+		_, ok := t.enc.(toolEncoding)
+		return ok
 	}
 	switch t.name {
 	case "chatml", "mellum2", "mistral", "llama3", "gemma4", "harmony", "flint", "inkling2":
@@ -171,8 +172,11 @@ func (t *Template) ToolCallWrapper() (prefix, suffix, argsKey string, array, ok 
 
 // ParseToolCalls extracts structured tool calls and leading prose from the model's reply.
 func (t *Template) ParseToolCalls(out string) ([]ToolCall, string) {
-	if t.enc != nil {
-		return t.enc.ParseTools(out, nil)
+	if t != nil && t.enc != nil {
+		if te, ok := t.enc.(toolEncoding); ok {
+			return te.ParseTools(out, nil)
+		}
+		return nil, out
 	}
 	switch t.name {
 	case "chatml", "mellum2":
@@ -204,7 +208,10 @@ func (t *Template) ParseToolCallsFor(out string, tools []Tool) ([]ToolCall, stri
 	var lead string
 	switch {
 	case t != nil && t.enc != nil:
-		return t.enc.ParseTools(out, tools)
+		if te, ok := t.enc.(toolEncoding); ok {
+			return te.ParseTools(out, tools)
+		}
+		return nil, out
 	case t != nil && (t.name == "chatml" || t.name == "mellum2"):
 		cs, l := toolwire.ParseChatML(out, coreTools)
 		calls, lead = fromCoreCalls(cs), l
@@ -239,8 +246,11 @@ func (t *Template) AcceptsBareToolCall() bool {
 
 // ToolCallOpener reports the literal bounding the prose lead and whether prose may be streamed incrementally.
 func (t *Template) ToolCallOpener() (string, bool) {
-	if t.enc != nil {
-		return t.enc.ToolCallOpener()
+	if t != nil && t.enc != nil {
+		if te, ok := t.enc.(toolEncoding); ok {
+			return te.ToolCallOpener()
+		}
+		return "", false
 	}
 	switch t.name {
 	case "chatml", "mellum2", "flint":

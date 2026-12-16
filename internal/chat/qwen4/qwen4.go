@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/townsendmerino/goinfer/internal/chat/chatcore"
 	"github.com/townsendmerino/goinfer/internal/chat/toolwire"
@@ -11,12 +12,12 @@ import (
 
 // Qwen 4 protocol control tokens.
 const (
-	ImStart   = "<|im_start|>"
-	ImEnd     = "<|im_end|>"
-	ToolCallO = "<tool_call>"
-	ToolCallC = "</tool_call>"
-	ThinkO    = "<think>"
-	ThinkC    = "</think>"
+	ImStart       = "<|im_start|>"
+	ImEnd         = "<|im_end|>"
+	ToolCallOpen  = "<tool_call>"
+	ToolCallClose = "</tool_call>"
+	ThinkOpen     = "<think>"
+	ThinkClose    = "</think>"
 )
 
 // NormalizeEffort maps a caller's reasoning-effort string to Qwen 4's canonical spelling
@@ -61,6 +62,10 @@ func Segments(effort, system string, turns []chatcore.Turn, tools []chatcore.Too
 	reordered := reorderToolResults(turns)
 	for _, m := range reordered {
 		switch m.Role {
+		case "system", "developer":
+			b.Sp(ImStart + "system\n")
+			b.Ct(m.Content)
+			b.Sp(ImEnd + "\n")
 		case "assistant":
 			renderAssistant(&b, m)
 		case "tool":
@@ -76,30 +81,38 @@ func Segments(effort, system string, turns []chatcore.Turn, tools []chatcore.Too
 
 	// Generation prompt: open <think> (adaptive mode) or prefill empty <think></think> when off.
 	b.Sp(ImStart + "assistant\n")
-	b.Sp(ThinkO)
+	b.Sp(ThinkOpen)
 	if effort == "off" {
-		b.Sp(ThinkC)
+		b.Sp(ThinkClose)
 	}
 	return b.Segs
 }
 
 func renderAssistant(b *chatcore.SegBuf, m chatcore.Turn) {
 	b.Sp(ImStart + "assistant\n")
-	b.Sp(ThinkO)
-	if r := strings.TrimSpace(m.Reasoning); r != "" {
+	b.Sp(ThinkOpen)
+	if r := pyStrip(m.Reasoning); r != "" {
 		b.Ct(r)
 	}
-	b.Sp(ThinkC)
-	if c := strings.TrimSpace(m.Content); c != "" {
+	b.Sp(ThinkClose)
+	if c := pyStrip(m.Content); c != "" {
 		b.Ct(c)
 	}
 	for _, tc := range m.ToolCalls {
-		b.Sp(ToolCallO + "\n")
+		b.Sp(ToolCallOpen + "\n")
 		b.Ct(toolCallBody(tc))
-		b.Sp(ToolCallC)
+		b.Sp(ToolCallClose)
 	}
 	b.Sp(ImEnd)
 	b.Sp("\n")
+}
+
+// pyStrip matches Python's str.strip(), which trims Unicode whitespace plus the ASCII file/group/
+// record/unit separators U+001C..U+001F that unicode.IsSpace leaves alone.
+func pyStrip(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
+	})
 }
 
 // toolCallBody builds the single contiguous data segment between <tool_call>\n and </tool_call>.
@@ -141,13 +154,13 @@ func renderToolsBlock(b *chatcore.SegBuf, tools []chatcore.Tool) {
 		b.Sp("\n")
 	}
 	b.Sp("</tools>\n\nIf you choose to call a function, use exactly this format:\n")
-	b.Sp(ToolCallO + "\n")
+	b.Sp(ToolCallOpen + "\n")
 	b.Ct("<function={function-name}>\n" +
 		"<parameter={parameter-name}>\n" +
 		"{parameter-value}\n" +
 		"</parameter>\n" +
 		"</function>\n")
-	b.Sp(ToolCallC)
+	b.Sp(ToolCallClose)
 }
 
 func toolSchemaJSON(t chatcore.Tool) string {
@@ -208,25 +221,27 @@ func reorderToolResults(turns []chatcore.Turn) []chatcore.Turn {
 	return out
 }
 
-// ParseTools extracts Qwen 4 XML tool calls and leading prose from an assistant reply body
-// (after reasoning has been split off).
+// ParseTools extracts complete Qwen 4 XML tool calls and leading prose from an assistant reply body
+// (after reasoning has been split off). Truncated blocks missing </tool_call> or </function> are
+// ignored rather than returned with partial arguments. When tools are provided, parameter values
+// follow the declared JSON schema (so string parameters like "75001" stay strings); with nil tools
+// values are parsed as JSON with raw-string fallback.
 func ParseTools(out string, tools []chatcore.Tool) ([]chatcore.ToolCall, string) {
-	lead := out
-	if before, _, ok := strings.Cut(out, ToolCallO); ok {
-		lead = before
+	lead, rest, ok := strings.Cut(out, ToolCallOpen)
+	if !ok {
+		return nil, strings.TrimSpace(out)
 	}
 	var calls []chatcore.ToolCall
-	for rest := out; ; {
-		_, after, ok := strings.Cut(rest, ToolCallO)
-		if !ok {
+	for {
+		body, next, hasEnd := strings.Cut(rest, ToolCallClose)
+		if !hasEnd {
 			break
 		}
-		body, next, hasEnd := strings.Cut(after, ToolCallC)
-		rest = next
 		if c, ok := toolwire.ParseQwenXMLCall(body, tools); ok {
 			calls = append(calls, c)
 		}
-		if !hasEnd {
+		_, rest, ok = strings.Cut(next, ToolCallOpen)
+		if !ok {
 			break
 		}
 	}

@@ -1,30 +1,44 @@
 package chat
 
-// EncodingOpts carries the per-request knobs a custom chat encoding reads when
+// encodingOpts carries the per-request knobs a custom chat encoding reads when
 // rendering a prompt or reporting its thinking state.
-type EncodingOpts struct {
-	Think  ThinkMode
-	Effort string
+type encodingOpts struct {
+	think  ThinkMode
+	effort string
 }
 
-// chatEncoding is the contract for a model-specific chat protocol whose prompt
-// rendering, thinking controls, tool syntax, and response parsing are defined
-// by a reference encoder rather than a Jinja template.
+// chatEncoding is the narrow core contract for a model-specific chat protocol
+// whose prompt rendering is defined by a reference encoder rather than a Jinja
+// template. Tool calling, thinking controls, reasoning-effort knobs, and custom
+// reply splitters are opt-in via toolEncoding, thinkingEncoding, effortEncoding,
+// and replySplitterEncoding.
 //
-// Adding a new custom-encoded family requires implementing chatEncoding (backed
-// by internal/chat/<family>) and registering a detector in customEncodings;
-// Template dispatches rendering, reasoning, tool calling, and detection through
-// this interface without per-family switches.
+// Adding a new custom-encoded family requires implementing chatEncoding (plus
+// whichever optional capability interfaces the protocol supports) and
+// registering a detector in customEncodings.
 type chatEncoding interface {
 	Name() string
 	Stops() []string
-	Render(opts EncodingOpts, system string, turns []Turn, tools []Tool) []Segment
+	Render(opts encodingOpts, system string, turns []Turn, tools []Tool) []Segment
+}
+
+type toolEncoding interface {
 	ParseTools(out string, tools []Tool) ([]ToolCall, string)
 	ToolCallOpener() (string, bool)
-	Reasoning(opts EncodingOpts) *Reasoning
-	ThinkingPossible(opts EncodingOpts) bool
-	PromptOpensThink(opts EncodingOpts) bool
+}
+
+type thinkingEncoding interface {
+	Reasoning(opts encodingOpts) *Reasoning
+	ThinkingPossible(opts encodingOpts) bool
+	PromptOpensThink(opts encodingOpts) bool
+}
+
+type effortEncoding interface {
 	NormalizeEffort(effort string) (string, bool)
+}
+
+type replySplitterEncoding interface {
+	NewReplySplitter(opts encodingOpts, turns []Turn) *ReplySplitter
 }
 
 type encodingDetector struct {
@@ -49,21 +63,24 @@ func detectCustomEncoding(meta Meta) *Template {
 }
 
 func templateFromEncoding(enc chatEncoding) *Template {
+	_, hasTools := enc.(toolEncoding)
 	t := &Template{
 		templateCore: templateCore{
 			name:  enc.Name(),
 			stops: enc.Stops(),
 		},
 		templateTools: templateTools{
-			nativeTools:     true,
-			nativeByDefault: true,
+			nativeTools:     hasTools,
+			nativeByDefault: hasTools,
 		},
 		enc: enc,
 	}
-	t.reason = enc.Reasoning(t.encOpts())
+	if te, ok := enc.(thinkingEncoding); ok {
+		t.reason = te.Reasoning(t.encOpts())
+	}
 	return t
 }
 
-func (t *Template) encOpts() EncodingOpts {
-	return EncodingOpts{Think: t.think, Effort: t.effort}
+func (t *Template) encOpts() encodingOpts {
+	return encodingOpts{think: t.think, effort: t.effort}
 }

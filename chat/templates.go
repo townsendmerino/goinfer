@@ -189,15 +189,22 @@ func NormalizeReasoningEffort(s string) (string, bool) {
 	return "", false
 }
 
-// WithReasoningEffort returns a copy of a Harmony (gpt-oss) template that writes effort on its `Reasoning:` line — the only family
-// whose own template takes the knob. For every other template, or an effort that is not low/medium/high, it returns t unchanged,
-// which is what keeps a client that sends a bare reasoning_effort to every endpoint (dsh does) from changing any other model's prompt.
+// WithReasoningEffort returns a copy of t with the requested reasoning effort when t's family
+// supports one (Harmony: low/medium/high; Inkling 2: none..max; Qwen 4: xhigh/high/low/off/none).
+// For any other template or an effort the family does not recognize, it returns t unchanged so a
+// client sending reasoning_effort to every endpoint does not alter other models' prompts.
 func (t *Template) WithReasoningEffort(effort string) *Template {
 	if t != nil && t.enc != nil {
-		if e, ok := t.enc.NormalizeEffort(effort); ok {
+		ee, ok := t.enc.(effortEncoding)
+		if !ok {
+			return t
+		}
+		if e, ok := ee.NormalizeEffort(effort); ok {
 			c := *t
 			c.effort = e
-			c.reason = t.enc.Reasoning(c.encOpts())
+			if te, ok := t.enc.(thinkingEncoding); ok {
+				c.reason = te.Reasoning(c.encOpts())
+			}
 			return &c
 		}
 		return t
