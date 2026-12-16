@@ -71,8 +71,32 @@ func validateDecodeModel(m RunModel, hd int) error {
 	if m.Pairwise && m.Mla != nil {
 		return fmt.Errorf("gpu: newDecodeRunner: pairwise RoPE on the MLA path is not implemented")
 	}
+	if m.GatedGELU && m.GatedGELUErf {
+		return fmt.Errorf("gpu: newDecodeRunner: GatedGELU and GatedGELUErf cannot both be set")
+	}
+	if m.NonGatedMLP && m.GatedGELUErf {
+		return fmt.Errorf("gpu: newDecodeRunner: GatedGELUErf is invalid on a non-gated MLP")
+	}
 	if slices.ContainsFunc(m.Layers, func(l RunLayer) bool { return l.QGate && l.AttnGate != nil }) {
 		return fmt.Errorf("gpu: newDecodeRunner: a layer cannot set both QGate and AttnGate")
+	}
+	if m.Mla == nil {
+		baseHalf := hd / 2
+		if m.RopeHalf > 0 {
+			baseHalf = m.RopeHalf
+		}
+		for i, l := range m.Layers {
+			if l.InvFreq == nil || l.IsMamba || l.IsDeltaNet || l.IsShortConv || l.NemoKind != nemoNone {
+				continue
+			}
+			ghalf := baseHalf
+			if l.Ghd != 0 {
+				ghalf = l.Ghalf
+			}
+			if ghalf <= 0 || l.InvFreq.GetSize() < uint64(ghalf*4) {
+				return fmt.Errorf("gpu: newDecodeRunner: layer %d invFreq buffer (%d B) smaller than rotary half %d", i, l.InvFreq.GetSize(), ghalf)
+			}
+		}
 	}
 	return nil
 }
@@ -131,6 +155,9 @@ func (c *Context) ensureDecodePipelines(m RunModel, hd int) error {
 	}
 	if m.NonGatedMLP && m.NonGatedGELUTanh {
 		ensures = append(ensures, c.ensureGeluTanhQuant)
+	}
+	if m.GatedGELUErf {
+		ensures = append(ensures, c.ensureGegluErfQuant)
 	}
 	if m.ActG32 {
 		ensures = append(ensures, c.ensureActG32)
@@ -306,13 +333,17 @@ func (b *decodeRunnerBuild) rmsQuant(in, w *wgpu.Buffer, K int) (*wgpu.Buffer, *
 	return q, s
 }
 
-func (b *decodeRunnerBuild) gatedQuantPipe(gelu bool) (*wgpu.ComputePipeline, *wgpu.BindGroupLayout) {
+func (b *decodeRunnerBuild) gatedQuantPipe() (*wgpu.ComputePipeline, *wgpu.BindGroupLayout) {
 	switch {
-	case b.m.ActG32 && gelu:
+	case b.m.ActG32 && b.m.GatedGELUErf:
+		return b.c.actG32.gegluErfQuant.pl, b.c.actG32.gegluErfQuant.ly
+	case b.m.ActG32 && b.m.GatedGELU:
 		return b.c.actG32.gegluQuant.pl, b.c.actG32.gegluQuant.ly
 	case b.m.ActG32:
 		return b.c.actG32.swigluQuant.pl, b.c.actG32.swigluQuant.ly
-	case gelu:
+	case b.m.GatedGELUErf:
+		return b.c.gegluErfQuant.pl, b.c.gegluErfQuant.ly
+	case b.m.GatedGELU:
 		return b.c.gegluQuantPipeline, b.c.gegluQuantLayout
 	}
 	return b.c.swigluQuantPipeline, b.c.swigluQuantLayout
@@ -322,7 +353,7 @@ func (b *decodeRunnerBuild) actQuantPad(gate, up *wgpu.Buffer, K, kp int) (*wgpu
 	defer b.inRole("actQuantPad")()
 	q, s := b.storF(kp/4), b.scaleBuf(kp)
 	p := b.uni([]uint32{uint32(K), uint32(kp), 0, 0})
-	pl, ly := b.gatedQuantPipe(b.m.GatedGELU)
+	pl, ly := b.gatedQuantPipe()
 	b.add(pl, b.bind(ly, gate, up, q, s, p), 1, 1)
 	return q, s
 }
@@ -332,7 +363,7 @@ func (b *decodeRunnerBuild) swigluQuant(gate, up *wgpu.Buffer, K int) (*wgpu.Buf
 	kp := PadK32(K)
 	q, s := b.storF(kp/4), b.scaleBuf(kp)
 	p := b.uni([]uint32{uint32(K), uint32(kp), 0, 0})
-	pl, ly := b.gatedQuantPipe(b.m.GatedGELU)
+	pl, ly := b.gatedQuantPipe()
 	b.add(pl, b.bind(ly, gate, up, q, s, p), 1, 1)
 	return q, s
 }
