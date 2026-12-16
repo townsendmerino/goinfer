@@ -28,8 +28,8 @@ github.com/segmentio/encoding v0.5.4 h1:OW1VRern8Nw6ITAtwSZ7Idrl3MXCFwXHPgqESYfv
 github.com/segmentio/encoding v0.5.4/go.mod h1:HS1ZKa3kSN32ZHVZ7ZLPLXWvOVIiZtyJnO1gPH1sKt0=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/townsendmerino/aikit/v2 v2.2.3 h1:TfRoGjSYDeXFZVtL3KevqP/iAqD2A8uwtjZXXTg2d70=
-github.com/townsendmerino/aikit/v2 v2.2.3/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
+github.com/townsendmerino/aikit/v2 v2.2.4 h1:Tfx4VXSeNo7I9qdfYWbTruGNw+mWhfNcOQDfojb8SiY=
+github.com/townsendmerino/aikit/v2 v2.2.4/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
 github.com/townsendmerino/goinfer v0.27.0 h1:fcgzf5rISe0DfE8DJYEZtdJSxN46vmqHzQHCJ3m2sfA=
 github.com/townsendmerino/goinfer v0.27.0/go.mod h1:trqN5lfVBR03o9yCXtM9CCCz6RLyRmHuvlS5bPuk/2o=
 github.com/townsendmerino/goinfer/backend/webgpu v0.27.0 h1:fOSRuQUQB8n8n8japKYoKjUNVU3j8GJqVlEaK4/j1UM=
