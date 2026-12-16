@@ -461,3 +461,13 @@ func TestPlan_verifyPin(t *testing.T) {
 		t.Errorf("the refusal does not say that nothing was downloaded and how to take the new files: %v", err)
 	}
 }
+
+// FamilyReadsImages answers from the matrix's modality column: a family with a vision tower reads images, a text-only or
+// audio family does not, and an unknown name reads none.
+func TestFamilyReadsImages(t *testing.T) {
+	for fam, want := range map[string]bool{"qwen3_vl": true, "gemma4": true, "glm_ocr": true, "olmicro": false, "voxtral": false, "no-such-family": false} {
+		if got := FamilyReadsImages(fam); got != want {
+			t.Errorf("FamilyReadsImages(%q) = %v, want %v", fam, got, want)
+		}
+	}
+}

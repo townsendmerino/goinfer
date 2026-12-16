@@ -473,7 +473,8 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 // available when their module is imported: github.com/townsendmerino/goinfer/backend/cuda (built with -tags cuda),
 // ../backend/metal (on darwin) and .../backend/webgpu (built with -tags gpu). As Options.Backend says, a name not compiled
 // into the binary falls back to cpu. A model that would not fit this machine's memory is refused with an
-// error wrapping ErrWontFitResident.
+// error wrapping ErrWontFitResident. On darwin and linux it writes a sidecar .giw beside a .gguf or safetensors source by
+// default, about the model's size, and maps that; Options.DirectLoad turns that off.
 func Load(dir string, opts Options) (*Model, error) {
 	loadCalls.Add(1)
 	ensureCPUSelfTest() // once per process, before any kernel runs concurrently: a CPU kernel tier that disagrees with its reference is stepped down, not trusted
