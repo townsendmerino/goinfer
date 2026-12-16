@@ -261,3 +261,156 @@ func TestValidateDecodeModel_rejectsQGateAndAttnGate(t *testing.T) {
 		t.Fatal("validateDecodeModel accepted a layer with both QGate and AttnGate; want error")
 	}
 }
+
+// TestPostNormEps_decodeAndPrefill verifies that RunModel.PostNormEps (FeatPostNormEps)
+// controls PostAttnNorm and PostMLPNorm in both DecodeRunner and batched prefill
+// (RunModelToPrefill -> prefillLastRows): with small sublayer outputs and eps=1e-1 vs
+// postEps=1e-8, DecodeRunner and batched prefill agree to <=1e-5 relL2 and both diverge
+// sharply from the PostNormEps=0 (fallback to eps) baseline.
+func TestPostNormEps_decodeAndPrefill(t *testing.T) {
+	c, err := New()
+	if err != nil {
+		t.Skipf("no GPU adapter: %v", err)
+	}
+	defer c.Close()
+
+	const hidden, nH, nKV, hd, inter, vocab = 64, 4, 2, 16, 64, 32
+	const qDim, kvDim = nH * hd, nKV * hd
+	const eps, postEps, scale = float32(1e-1), float32(1e-8), float32(0.25)
+
+	rng := rand.New(rand.NewPCG(29, 31))
+	randF32 := func(n int, mag float64) []float32 {
+		out := make([]float32, n)
+		for i := range out {
+			out[i] = float32((rng.Float64()*2 - 1) * mag)
+		}
+		return out
+	}
+	upF32 := func(v []float32) *DeviceBuffer {
+		b, err := c.UploadF32(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	upW8 := func(rows, cols int, scVal float32) *ResidentW8A8 {
+		q := make([]int8, rows*cols)
+		for i := range q {
+			q[i] = int8(rng.IntN(201) - 100)
+		}
+		sc := make([]float32, rows)
+		for i := range sc {
+			sc[i] = scVal
+		}
+		w, err := c.UploadW8A8(q, sc, rows, cols)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+
+	invFreq := make([]float32, hd/2)
+	for d := range invFreq {
+		invFreq[d] = float32(1.0 / math.Pow(10000, float64(2*d)/float64(hd)))
+	}
+	kc, err := c.NewKVCache(nil, 4*kvDim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vc, err := c.NewKVCache(nil, 4*kvDim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postAttn := upF32(randF32(hidden, 1.0))
+	defer postAttn.Close()
+	postMLP := upF32(randF32(hidden, 1.0))
+	defer postMLP.Close()
+	// Small O/Down weight scales keep pre-post-norm activations around 1e-3 so eps=1e-1 vs postEps=1e-8 is unmistakable.
+	mw := ModelW{
+		FinalNorm: upF32(randF32(hidden, 1.0)),
+		LMHead:    upW8(vocab, hidden, 0.01),
+		Layers: []LayerW{{
+			Attn: AttnWeights{
+				Norm:    upF32(randF32(hidden, 1.0)),
+				QProj:   upW8(qDim, hidden, 0.01),
+				KProj:   upW8(kvDim, hidden, 0.01),
+				VProj:   upW8(kvDim, hidden, 0.01),
+				OProj:   upW8(hidden, qDim, 1e-4),
+				InvFreq: upF32(invFreq),
+				KCache:  kc,
+				VCache:  vc,
+			},
+			MLPNorm: upF32(randF32(hidden, 1.0)),
+			Gate:    upW8(inter, hidden, 0.01),
+			Up:      upW8(inter, hidden, 0.01),
+			Down:    upW8(hidden, inter, 1e-4),
+		}},
+	}
+	defer mw.Release()
+
+	inputs := [][]float32{randF32(hidden, 1.0), randF32(hidden, 1.0), randF32(hidden, 1.0)}
+	buildRM := func(pEps float32) RunModel {
+		rm := w8Model(mw)
+		rm.PostNormEps = pEps
+		rm.Layers[0].PostAttnNorm = postAttn.buf
+		rm.Layers[0].PostMLPNorm = postMLP.buf
+		return rm
+	}
+	runDecode := func(pEps float32) []float32 {
+		rm := buildRM(pEps)
+		r, err := c.newDecodeRunner(rm, hidden, nH, nKV, hd, inter, 0, eps, scale, false)
+		if err != nil {
+			t.Fatalf("newDecodeRunner(postEps=%g): %v", pEps, err)
+		}
+		defer r.Release()
+		var last []float32
+		for pos, x := range inputs {
+			last, err = r.Run(x, pos, pos)
+			if err != nil {
+				t.Fatalf("Run(pos=%d): %v", pos, err)
+			}
+		}
+		return last
+	}
+	runPrefill := func(pEps float32) []float32 {
+		rm := buildRM(pEps)
+		pm, pp, ok := RunModelToPrefill(&rm, hd)
+		if !ok {
+			t.Fatalf("RunModelToPrefill declined sandwich-norm dense layer (postEps=%g)", pEps)
+		}
+		if pm.PostNormEps != pEps {
+			t.Fatalf("RunModelToPrefill PostNormEps = %g, want %g", pm.PostNormEps, pEps)
+		}
+		got, err := c.prefillLastRows(inputs, pm, pp, nil, hidden, nH, nKV, hd, inter, []int{0, 1, 2}, 0, eps, scale, false)
+		if err != nil {
+			t.Fatalf("prefillLastRows(postEps=%g): %v", pEps, err)
+		}
+		return got
+	}
+
+	decPost := runDecode(postEps)
+	decBase := runDecode(0)
+	prePost := runPrefill(postEps)
+	preBase := runPrefill(0)
+
+	relL2 := func(a, b []float32) float64 {
+		var dd, bb float64
+		for i := range a {
+			d := float64(a[i]) - float64(b[i])
+			dd += d * d
+			bb += float64(b[i]) * float64(b[i])
+		}
+		return math.Sqrt(dd / bb)
+	}
+	t.Logf("relL2(decPost, prePost)=%.4g relL2(decBase, preBase)=%.4g relL2(decPost, decBase)=%.4g relL2(prePost, preBase)=%.4g",
+		relL2(decPost, prePost), relL2(decBase, preBase), relL2(decPost, decBase), relL2(prePost, preBase))
+	if r := relL2(decPost, prePost); !(r <= 1e-5) {
+		t.Errorf("decode vs prefill with PostNormEps=%g: relL2=%.3g, want <= 1e-5", postEps, r)
+	}
+	if r := relL2(decPost, decBase); !(r > 0.1) {
+		t.Errorf("decode PostNormEps=%g vs fallback eps=%g: relL2=%.3g, want > 0.1", postEps, eps, r)
+	}
+	if r := relL2(prePost, preBase); !(r > 0.1) {
+		t.Errorf("prefill PostNormEps=%g vs fallback eps=%g: relL2=%.3g, want > 0.1", postEps, eps, r)
+	}
+}

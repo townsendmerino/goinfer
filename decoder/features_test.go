@@ -255,8 +255,8 @@ var admissionGolden = map[string][]string{
 	// spark2_5: admitted on cuda, metal, and webgpu (sigmoid attention output gate, exact-erf gated GELU, and mixed-length RoPE).
 	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
-	"muse_glimmer":      {},
-	"muse_glimmer_text": {},
+	"muse_glimmer":      {"webgpu"},
+	"muse_glimmer_text": {"webgpu"},
 	"nanbeige":          {},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it

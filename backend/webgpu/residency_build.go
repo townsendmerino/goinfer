@@ -459,7 +459,7 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	sandwichOK := m.BackendView().SandwichNorm()
 	postOnlyOK := m.BackendView().PostOnlyNorm()
 	qkNormWhole := m.BackendView().QKNormWhole() && !qkNormWholeOffForTest
-	rd.rm.QKNormWhole, rd.rm.QKNormPostRoPE, rd.rm.PostOnlyNorm = qkNormWhole, w.Arch.QKNormPostRoPE, postOnlyOK
+	rd.rm.QKNormWhole, rd.rm.QKNormPostRoPE, rd.rm.PostOnlyNorm, rd.rm.PostNormEps = qkNormWhole, w.Arch.QKNormPostRoPE, postOnlyOK, float32(w.Arch.PostNormEps)
 	g4MoE := m.BackendView().HasGemma4MoE() // some layers' feed-forward is Gemma 4's parallel dense and MoE block, which carries its own norms
 	if sandwichOK {
 		for i := range w.Layers {
