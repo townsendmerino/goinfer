@@ -134,9 +134,9 @@ func plantRunner(t *testing.T, rd *residentDecoder, mod func(*kernels.RunModel))
 		t.Fatalf("plantRunner: build the planted runner: %v", err)
 	}
 	for i := 1; i < len(rd.batch); i++ {
-		rd.batch[i].Release()
+		_ = rd.batch[i].Close()
 	}
-	rd.runner.Release()
+	_ = rd.runner.Close()
 	rd.runner, rd.batch = r, nil
 	rd.newRunner = func() (*DecodeRunner, error) { return rd.runnerFor(rm) }
 	rd.Reset()
