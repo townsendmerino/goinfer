@@ -261,11 +261,9 @@ var admissionGolden = map[string][]string{
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
 	"nanbeige":          {},
-	// lfm2: no resident backend implements the gated short conv (FeatShortConv) or its
-	// rolling window, so every one declines. CPU-only until a bridge lands.
-	"lfm2":          {"cuda", "metal"},
+	"lfm2":          {"cuda", "metal", "webgpu"},
 	"inkling2_loop": {"cuda", "metal"}, // CUDA and Metal implement OpInkling2; WebGPU declines it
-	"lfm2_vl":       {"cuda", "metal"}, // the same lfm2 decoder
+	"lfm2_vl":       {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
 	"lfm3":          {"cuda", "metal"},
 	"lfm3_vl":       {"cuda", "metal"}, // the same lfm3 decoder
 	"gpt2":          {"cuda", "metal"},

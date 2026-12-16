@@ -314,5 +314,8 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		// and the MLP reading the attention's quantized input (TestCohereResidentParityWebGPU).
 		darch.FeatLayerNorm:     true,
 		darch.FeatParallelBlock: true,
+		// FeatShortConv: LFM2/LFM3 gated depthwise causal short-convolution mixer with per-layer rolling window
+		// (ShortConvStepShaderWGSL, TestLFM2ResidentParityWebGPU).
+		darch.FeatShortConv: true,
 	},
 }

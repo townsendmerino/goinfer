@@ -231,6 +231,39 @@ func (bs *webgpuBuild) deltaNetMixer(i int, rl *kernels.RunLayer) error {
 	return nil
 }
 
+// shortConvMixer uploads layer i's LFM2/LFM3 gated short-convolution mixer into rl.
+func (bs *webgpuBuild) shortConvMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
+	sp := bs.rd.rm.ShortConv
+	sc := lw.ShortConv
+	if sc == nil {
+		return fmt.Errorf("gpu: layer %d: short-conv weights are nil", i)
+	}
+	if sc.InProj.Rows() != 3*sp.ConvDim || sc.InProj.Cols() != bs.hidden ||
+		sc.OutProj.Rows() != bs.hidden || sc.OutProj.Cols() != sp.ConvDim {
+		return fmt.Errorf("gpu: layer %d: short-conv projections %dx%d and %dx%d, want %dx%d and %dx%d",
+			i, sc.InProj.Rows(), sc.InProj.Cols(), sc.OutProj.Rows(), sc.OutProj.Cols(),
+			3*sp.ConvDim, bs.hidden, bs.hidden, sp.ConvDim)
+	}
+	if len(sc.ConvW) != sp.ConvDim*sp.ConvK {
+		return fmt.Errorf("gpu: layer %d: short-conv conv_w len %d, want %d", i, len(sc.ConvW), sp.ConvDim*sp.ConvK)
+	}
+	var e error
+	rl.IsShortConv = true
+	if rl.ScInProj, e = bs.proj(&sc.InProj); e != nil {
+		return e
+	}
+	if rl.ScOutProj, e = bs.proj(&sc.OutProj); e != nil {
+		return e
+	}
+	if rl.ScConvW, e = bs.up32(sc.ConvW); e != nil {
+		return e
+	}
+	if rl.ScWin, e = bs.stateBuf(max((sp.ConvK-1)*sp.ConvDim, 1)); e != nil {
+		return e
+	}
+	return nil
+}
+
 // gatedAttnMixer uploads layer i's gated softmax attention (qwen3_5, qwen3_5_moe, qwen3_next) into rl.
 func (bs *webgpuBuild) gatedAttnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	m := bs.m
@@ -747,6 +780,8 @@ func (bs *webgpuBuild) uploadLayers() error {
 			e = bs.deltaNetMixer(i, &rl)
 		} else if bs.dnetOK && bs.dnAttnGate {
 			e = bs.gatedAttnMixer(i, lw, &rl)
+		} else if bs.sconvOK && lw.ShortConv != nil {
+			e = bs.shortConvMixer(i, lw, &rl)
 		} else if bs.granOK && m.BackendView().Layer(i).GraniteMamba() {
 			e = bs.graniteMambaMixer(i, &rl)
 		} else if bs.mlaOK {

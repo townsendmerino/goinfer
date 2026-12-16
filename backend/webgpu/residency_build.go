@@ -44,6 +44,7 @@ type webgpuBuild struct {
 	vHead                         int
 	mlaAttnScale                  float64
 	dnetOK, dnAttnGate            bool
+	sconvOK                       bool
 	sandwichOK, postOnlyOK        bool
 	qkNormWhole                   bool
 
@@ -435,6 +436,16 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 			return ze
 		}
 	}
+	// LFM2/LFM3 gated short-convolution hybrid: per-layer rolling conv window (IsShortConv layers)
+	// alongside full-attention layers.
+	sconvOK := false
+	if lfm2 := w.Arch.LFM2; lfm2 != nil {
+		if lfm2.ConvDim <= 0 || lfm2.ConvLCache <= 0 {
+			return fmt.Errorf("gpu: short-conv invalid geometry dim=%d K=%d", lfm2.ConvDim, lfm2.ConvLCache)
+		}
+		rd.rm.ShortConv = &kernels.ShortConvRunParams{ConvDim: lfm2.ConvDim, ConvK: lfm2.ConvLCache}
+		sconvOK = true
+	}
 	// Gemma's NormSandwich4 (FeatSandwichNorm) and Olmo 3 / Olmo Hybrid's NormPostOnly (FeatPostOnlyNorm): norms on each
 	// sublayer OUTPUT, applied before the residual add.
 	sandwichOK := m.BackendView().SandwichNorm()
@@ -465,6 +476,7 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	bs.moeOK, bs.shInter, bs.shUngated = moeOK, shInter, shUngated
 	bs.mlaOK, bs.qLoRA, bs.kvLoRA, bs.qkNope, bs.qkRope, bs.vHead, bs.mlaAttnScale = mlaOK, qLoRA, kvLoRA, qkNope, qkRope, vHead, mlaAttnScale
 	bs.dnetOK, bs.dnAttnGate, bs.dnZeroConvB = dnetOK, dnAttnGate, dnZeroConvB
+	bs.sconvOK = sconvOK
 	bs.sandwichOK, bs.postOnlyOK, bs.qkNormWhole = sandwichOK, postOnlyOK, qkNormWhole
 	return nil
 }

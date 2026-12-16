@@ -209,8 +209,8 @@ func actG32Decline(m residentModel, ssm bool) string {
 	switch {
 	case moeOK || m.BackendView().HasGemma4MoE():
 		return "the MoE kernels read per-vector activation scales"
-	case mlaOK || ssm || dnetOK:
-		return "the MLA, SSM and DeltaNet paths are not implemented"
+	case mlaOK || ssm || dnetOK || m.Weights().Arch.LFM2 != nil:
+		return "the MLA, SSM, DeltaNet and short-conv paths are not implemented"
 	case m.BackendView().LayerNorm():
 		return "LayerNorm has no per-32 quantize twin"
 	}
@@ -407,7 +407,7 @@ func (rd *residentDecoder) ForwardN(embeddings [][]float32, startPos int) ([][]f
 	// would decode from over-advanced state, silently wrong. decoder.specRollbackSafe already refuses the recurrent families;
 	// the guard is also HERE because the invariant is a property of this runner's own state, and the other check could be
 	// relaxed without anyone reading this function. Decline (the callers fall back to plain decode); n==1 stays allowed.
-	if n > 1 && (rd.rm.Mamba != nil || rd.rm.Dnet != nil) {
+	if n > 1 && (rd.rm.Mamba != nil || rd.rm.Dnet != nil || rd.rm.ShortConv != nil) {
 		return nil, fmt.Errorf("gpu: batched ForwardN (K=%d) declines on a recurrent model — its mixer state is not positional and cannot be rolled back after a partial accept", n)
 	}
 	if startPos == 0 {
@@ -671,6 +671,14 @@ func (rd *residentDecoder) Reset() {
 			if lw := &rd.rm.Layers[i]; lw.IsDeltaNet {
 				wr(lw.MambaWin, wgpu.ToBytes(winZ))
 				wr(lw.DnState, wgpu.ToBytes(stZ))
+			}
+		}
+	}
+	if sp := rd.rm.ShortConv; sp != nil {
+		winZ := make([]float32, max((sp.ConvK-1)*sp.ConvDim, 1))
+		for i := range rd.rm.Layers {
+			if lw := &rd.rm.Layers[i]; lw.IsShortConv {
+				wr(lw.ScWin, wgpu.ToBytes(winZ))
 			}
 		}
 	}
