@@ -102,11 +102,17 @@ func (t *Transcriber) Text(ids []int) string {
 	return s
 }
 
+// promptBytes is the most of a prompt's text that is tokenized, its end: far more than the few hundred tokens a window takes can spell.
+const promptBytes = 64 << 10
+
 // PromptTokens is text as TranscribeOptions.Prompt takes it: transformers' get_prompt_ids, a space and the trimmed text, without <|startofprev|>. Text that
-// spells a special token stays text (transformers refuses it).
+// spells a special token stays text (transformers refuses it). Of text over promptBytes only the end is read.
 func (t *Transcriber) PromptTokens(text string) ([]int, error) {
 	if text = strings.TrimSpace(text); text == "" {
 		return nil, nil
+	}
+	if len(text) > promptBytes {
+		text = strings.TrimSpace(strings.ToValidUTF8(text[len(text)-promptBytes:], ""))
 	}
 	return t.Tok.EncodeSegments([]tokenizer.Segment{{Text: " " + text}}, false)
 }

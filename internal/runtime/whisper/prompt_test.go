@@ -63,6 +63,7 @@ func promptDiffs(t *testing.T, tr *Transcriber) (diffs []string) {
 // cases see the cut and <|startofprev|>.
 func TestPrompt_matchesTransformers(t *testing.T) {
 	tr, _ := tinyTS(t)
+	defer func() { tr.Dec.condDefect = condNone }()
 	if d := promptDiffs(t, tr); len(d) != 0 {
 		t.Errorf("differs from transformers in: %v", d)
 	}
@@ -72,7 +73,6 @@ func TestPrompt_matchesTransformers(t *testing.T) {
 			t.Errorf("defect %q left every result equal to transformers'", name)
 		}
 	}
-	tr.Dec.condDefect = condNone
 }
 
 // TestPrompt_needsStartOfPrev: a checkpoint that names no <|startofprev|> refuses a prompt rather than dropping it.

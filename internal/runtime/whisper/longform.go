@@ -221,9 +221,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			return nil, err
 		}
 		num := min(T-seek, WindowFrames)
-		if sound.silent(seek, num) {
+		if n := sound.silent(seek, num); n > 0 {
 			res.Windows = append(res.Windows, WindowInfo{Seek: seek, Skipped: true})
-			seek += num
+			seek += n
 			continue
 		}
 		enc, err := t.Enc.Forward(Window(feats, t.Mels, T, seek, num)) // a short clip's padded 3000 frames are stepped through by seek like any other: the loop is the same

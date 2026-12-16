@@ -272,14 +272,14 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		}
 		temperature = v
 	}
-	prompt, err := sm.eng.PromptTokens(val("prompt"))
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, "prompt: "+err.Error())
-		return
-	}
 	files := form.File["file"]
 	if len(files) == 0 {
 		writeErr(w, http.StatusBadRequest, "file is required")
+		return
+	}
+	prompt, err := sm.eng.PromptTokens(val("prompt"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "prompt: "+err.Error())
 		return
 	}
 	// Admission comes after the whole upload is parsed: the model it queues on is named by a form field, which multipart

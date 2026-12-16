@@ -32,6 +32,13 @@ func TestSoundMap_silent(t *testing.T) {
 	}
 	syllable := noise(5*sec, -62, 3)
 	copy(syllable[2*sec:], noise(sec/5, -45, 4))
+	far, swell := noise(5*sec, -72, 10), noise(5*sec, -62, 12)
+	for i := range far { // syllables of 200 ms, every 400 ms
+		if i/(sec/5)%2 == 1 {
+			far[i] *= 5.6
+		}
+		swell[i] *= float32(math.Pow(10, 0.2*math.Sin(2*math.Pi*float64(i)/(2*sec))))
+	}
 	offset := make([]float32, 5*sec)
 	for i := range offset {
 		offset[i] = 0.25
@@ -47,20 +54,38 @@ func TestSoundMap_silent(t *testing.T) {
 		{"a constant offset", with(offset), true},
 		{"a quiet syllable in the room noise", with(syllable), false},
 		{"a second speaker 25 dB under the first", with(noise(5*sec, -45, 6)), false},
+		{"a second speaker 37 dB under the first, in a quiet room", with(far), false},
+		{"a hum that swells, 42 dB under the speech", with(swell), true},
 		{"speech", with(noise(5*sec, -20, 7)), false},
 		{"nothing but zeros", make([]float32, 15*sec), true},
 		{"nothing but a quiet room", noise(15*sec, -65, 8), true},
 		{"a quiet recording throughout", noise(15*sec, -50, 9), false},
 	} {
-		if got := newSoundMap(c.x).silent(1000, 500); got != c.want {
+		if got := newSoundMap(c.x).silent(1000, 500) > 0; got != c.want {
 			t.Errorf("%s: silent = %v, want %v", c.name, got, c.want)
 		}
 	}
-	if m := newSoundMap(speech); !m.silent(1000, 2000) {
+	if m := newSoundMap(speech); m.silent(1000, 2000) == 0 {
 		t.Error("the padding after a short clip's end is not silent")
 	}
-	if !newSoundMap(nil).silent(0, WindowFrames) || (*soundMap)(nil).silent(0, WindowFrames) {
+	if newSoundMap(nil).silent(0, WindowFrames) == 0 || (*soundMap)(nil).silent(0, WindowFrames) != 0 {
 		t.Error("an empty clip is silent, and the guard off calls nothing silent")
+	}
+}
+
+// TestSoundMap_silentEndsAtSound: sound that starts too near a silent window's end to count begins the next window.
+func TestSoundMap_silentEndsAtSound(t *testing.T) {
+	x := make([]float32, 20*SampleRate)
+	copy(x, noise(10*SampleRate, -20, 1))
+	from := 15*SampleRate - 2*soundFrame
+	copy(x[from:], noise(len(x)-from, -20, 2))
+	m := newSoundMap(x)
+	n := m.silent(1000, 500)
+	if want := from/hop - 1000; n != want {
+		t.Fatalf("passed over %d frames, want %d: up to the sound", n, want)
+	}
+	if m.silent(1000+n, 500) != 0 {
+		t.Error("the window that starts at the sound is silent")
 	}
 }
 
@@ -132,6 +157,11 @@ func TestTranscribe_skipSilence(t *testing.T) {
 	}
 	if on, err = tr.TranscribeWith(clip, TranscribeOptions{SkipSilence: true}); err != nil {
 		t.Fatal(err)
+	}
+	for _, w := range on.Windows {
+		if w.Skipped && w.Seek < len(clip)/hop {
+			t.Errorf("a clip with sound throughout: the window at %d was skipped", w.Seek)
+		}
 	}
 	if n := len(on.Tokens); n == 0 || n > len(off.Tokens) || !slices.Equal(on.Tokens, off.Tokens[:n]) {
 		t.Errorf("a clip with sound throughout: %d tokens with the guard, %d without, want the same ones up to the clip's end", n, len(off.Tokens))

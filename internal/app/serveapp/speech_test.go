@@ -201,7 +201,8 @@ func TestTranscriptions_refusals(t *testing.T) {
 	}
 }
 
-// TestTranscriptions_prompt: the prompt field reaches the engine as its tokens, trimmed, and a request without one carries none.
+// TestTranscriptions_prompt: the prompt field reaches the engine as its tokens, trimmed, and a request without one carries none. Every
+// request runs with the silence guard.
 func TestTranscriptions_prompt(t *testing.T) {
 	s, st := speechServer(t)
 	wav := wavBytes(16000, 16000)
@@ -211,6 +212,9 @@ func TestTranscriptions_prompt(t *testing.T) {
 		}
 		if !slices.Equal(st.got.Prompt, want) {
 			t.Errorf("prompt %q reached the engine as %v, want %v", text, st.got.Prompt, want)
+		}
+		if !st.got.SkipSilence {
+			t.Error("the server left the silence guard off")
 		}
 	}
 	if rec := post(t, s, map[string]string{"prompt": "unencodable"}, nil, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "prompt") {
