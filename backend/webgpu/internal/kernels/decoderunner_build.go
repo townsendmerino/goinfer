@@ -33,6 +33,19 @@ func validateDecodeModel(m RunModel, hd int) error {
 	if (m.LayerNorm || m.Parallel) && (m.Moe != nil || m.G4moe || m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.ShortConv != nil || m.PleDim > 0 || m.PostOnlyNorm) {
 		return fmt.Errorf("gpu: newDecodeRunner: LayerNorm and the parallel block are implemented on the dense attention path only")
 	}
+	if !m.LayerNorm && (m.FinalNormBias != nil || slices.ContainsFunc(m.Layers, func(l RunLayer) bool {
+		return l.AttnNormBias != nil || l.MlpNormBias != nil
+	})) {
+		return fmt.Errorf("gpu: newDecodeRunner: norm bias is only supported on LayerNorm models")
+	}
+	if m.NonGatedMLP {
+		if !m.NonGatedGELUTanh {
+			return fmt.Errorf("gpu: newDecodeRunner: dense non-gated MLP supports GELU-tanh only")
+		}
+		if m.Moe != nil || m.G4moe || m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.PleDim > 0 {
+			return fmt.Errorf("gpu: newDecodeRunner: dense non-gated MLP is implemented on the dense attention path only")
+		}
+	}
 	// LayerNorm reaches only the norms rmsQuant builds (every pre-norm and the final norm). The unfused ones (QK-norm, V-norm,
 	// the post-sublayer norms) bind RMSNorm kernels, so a LayerNorm model carrying any of them is refused.
 	if m.LayerNorm && (m.QKNormWhole || slices.ContainsFunc(m.Layers, func(l RunLayer) bool {
@@ -49,6 +62,8 @@ func validateDecodeModel(m RunModel, hd int) error {
 			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: the MoE kernels read per-vector activation scales")
 		case m.LayerNorm:
 			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: LayerNorm has no per-32 quantize twin")
+		case m.NonGatedMLP:
+			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: non-gated MLP has no per-32 quantize twin")
 		case m.Mla != nil || m.Mamba != nil || m.Dnet != nil || m.ShortConv != nil || m.PleDim > 0:
 			return fmt.Errorf("gpu: newDecodeRunner: per-32 activations: the MLA, SSM, DeltaNet, short-conv and per-layer-embedding paths are not implemented")
 		}
@@ -103,6 +118,14 @@ func (c *Context) ensureDecodePipelines(m RunModel, hd int) error {
 	}
 	if m.LayerNorm {
 		ensures = append(ensures, c.ensureLayerNorm)
+		if m.FinalNormBias != nil || slices.ContainsFunc(m.Layers, func(l RunLayer) bool {
+			return l.AttnNormBias != nil || l.MlpNormBias != nil
+		}) {
+			ensures = append(ensures, c.ensureLayerNormBias)
+		}
+	}
+	if m.NonGatedMLP && m.NonGatedGELUTanh {
+		ensures = append(ensures, c.ensureGeluTanhQuant)
 	}
 	if m.ActG32 {
 		ensures = append(ensures, c.ensureActG32)
@@ -306,6 +329,29 @@ func (b *decodeRunnerBuild) swigluQuant(gate, up *wgpu.Buffer, K int) (*wgpu.Buf
 	p := b.uni([]uint32{uint32(K), uint32(kp), 0, 0})
 	pl, ly := b.gatedQuantPipe(b.m.GatedGELU)
 	b.add(pl, b.bind(ly, gate, up, q, s, p), 1, 1)
+	return q, s
+}
+
+// normQuant runs RMSNorm/LayerNorm→quantize, binding LayerNormBiasQuantWGSL when LayerNorm has an additive bias.
+func (b *decodeRunnerBuild) normQuant(in, w, bias *wgpu.Buffer, K int) (*wgpu.Buffer, *wgpu.Buffer) {
+	if bias == nil || !b.m.LayerNorm || LayerNormAsRMSForTest {
+		return b.rmsQuant(in, w, K)
+	}
+	defer b.inRole("rmsQuant")()
+	kp := PadK32(K)
+	q, s := b.storF(kp/4), b.scaleBuf(kp)
+	p := b.uni([]uint32{uint32(K), F32bits(b.eps), BoolU32(b.addOne), uint32(kp)})
+	b.add(b.c.layerNormBiasQuant.pl, b.bind(b.c.layerNormBiasQuant.ly, in, w, q, s, p, bias), 1, 1)
+	return q, s
+}
+
+// geluTanhQuant fuses non-gated gelu_tanh(up)→int8 (StarCoder2, GPTBigCode, GPT-2).
+func (b *decodeRunnerBuild) geluTanhQuant(up *wgpu.Buffer, K int) (*wgpu.Buffer, *wgpu.Buffer) {
+	defer b.inRole("geluTanhQuant")()
+	kp := PadK32(K)
+	q, s := b.storF(kp/4), b.storF(1)
+	p := b.uni([]uint32{uint32(K), uint32(kp), 0, 0})
+	b.add(b.c.geluTanhQuant.pl, b.bind(b.c.geluTanhQuant.ly, up, q, s, p), 1, 1)
 	return q, s
 }
 
@@ -851,13 +897,13 @@ func (b *decodeRunnerBuild) emitLayer(i int, lw *RunLayer) {
 	}
 	var mq, ms *wgpu.Buffer
 	if b.m.Parallel && ParallelFromResidualForTest {
-		mq, ms = b.rmsQuant(b.r.xd, lw.AttnNorm, b.hidden)
+		mq, ms = b.normQuant(b.r.xd, lw.AttnNorm, lw.AttnNormBias, b.hidden)
 	} else if b.m.Parallel {
 		mq, ms = parAq, parAs
 	} else if lw.MlpNorm == nil {
 		mq, ms = b.quant(b.r.xd, b.hidden)
 	} else {
-		mq, ms = b.rmsQuant(b.r.xd, lw.MlpNorm, b.hidden)
+		mq, ms = b.normQuant(b.r.xd, lw.MlpNorm, lw.MlpNormBias, b.hidden)
 	}
 	if lw.IsMoE {
 		b.emitSparseMoE(lw, mq, ms)
@@ -1005,7 +1051,7 @@ func (b *decodeRunnerBuild) emitAttnMixer(i int, lw *RunLayer) (parAq, parAs *wg
 	if lw.AttnNorm == nil {
 		aq, as = b.quant(b.r.xd, b.hidden)
 	} else {
-		aq, as = b.rmsQuant(b.r.xd, lw.AttnNorm, b.hidden)
+		aq, as = b.normQuant(b.r.xd, lw.AttnNorm, lw.AttnNormBias, b.hidden)
 	}
 	parAq, parAs = aq, as
 
@@ -1237,6 +1283,34 @@ func (b *decodeRunnerBuild) emitSparseMoE(lw *RunLayer, mq, ms *wgpu.Buffer) {
 }
 
 func (b *decodeRunnerBuild) emitDenseFFN(i int, lw *RunLayer, mq, ms *wgpu.Buffer) {
+	if b.m.NonGatedMLP {
+		up := b.gemv(mq, ms, lw.Up)
+		if lw.UpBias != nil {
+			b.biasAdd(up, lw.UpBias, lw.Up.nRows())
+		}
+		b.r.loraHooks = append(b.r.loraHooks,
+			loraHook{afterIdx: len(b.r.steps) - 1, layer: i, kind: loraUp, aq: mq, ascale: ms, dst: up, k: b.hidden},
+		)
+		ffn := lw.Up.nRows()
+		dq, ds := b.geluTanhQuant(up, ffn)
+		if lw.MlpDownBias != nil || lw.PostMLPNorm != nil {
+			downOut := b.gemv(dq, ds, lw.Down)
+			b.r.loraHooks = append(b.r.loraHooks,
+				loraHook{afterIdx: len(b.r.steps) - 1, layer: i, kind: loraDown, aq: dq, ascale: ds, dst: downOut, k: ffn})
+			if lw.MlpDownBias != nil {
+				b.biasAdd(downOut, lw.MlpDownBias, b.hidden)
+			}
+			if lw.PostMLPNorm != nil {
+				downOut = b.rmsnormF32(downOut, lw.PostMLPNorm, b.hidden)
+			}
+			b.biasAdd(b.r.xd, downOut, b.hidden)
+		} else {
+			b.gemvAdd(dq, ds, lw.Down, b.r.xd)
+			b.r.loraHooks = append(b.r.loraHooks,
+				loraHook{afterIdx: len(b.r.steps) - 1, layer: i, kind: loraDown, aq: dq, ascale: ds, dst: b.r.xd, k: ffn})
+		}
+		return
+	}
 	gate, up := b.gemv(mq, ms, lw.Gate), b.gemv(mq, ms, lw.Up)
 	b.r.loraHooks = append(b.r.loraHooks,
 		loraHook{afterIdx: len(b.r.steps) - 1, layer: i, kind: loraGate, aq: mq, ascale: ms, dst: gate, k: b.hidden},
@@ -1275,7 +1349,7 @@ func (b *decodeRunnerBuild) emitDenseFFN(i int, lw *RunLayer, mq, ms *wgpu.Buffe
 
 func (b *decodeRunnerBuild) finish() (*DecodeRunner, error) {
 	b.r.geomVariants = len(b.geomCache)
-	fq, fs := b.rmsQuant(b.r.xd, b.m.FinalNorm, b.hidden)
+	fq, fs := b.normQuant(b.r.xd, b.m.FinalNorm, b.m.FinalNormBias, b.hidden)
 	b.r.lastLogits = b.gemv(fq, fs, b.m.LmHead)
 	if b.buildErr == nil {
 		stag, e := b.c.tryCreateBuffer(mem.LineScratch, &wgpu.BufferDescriptor{Size: uint64(b.r.vocab * 4), Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst})

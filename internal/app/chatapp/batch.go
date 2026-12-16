@@ -630,6 +630,11 @@ func (s *session) batchThinking(t *batchTurn) lineResult {
 	} else if strings.EqualFold(strings.TrimSpace(req.ReasoningEffort), "none") {
 		mode, explicitMode = chat.ThinkOff, true
 	}
+	if e, ok := chat.RequestEffort(req.ReasoningEffort); ok {
+		if err := s.tmpl.CheckReasoningEffort(e); err != nil {
+			return lineErr(400, "invalid_request_error", err.Error())
+		}
+	}
 	if req.ThinkingTokenBudget != nil && *req.ThinkingTokenBudget < 0 {
 		return lineErr(400, "invalid_request_error", fmt.Sprintf("the thinking token budget must be positive, got %d", *req.ThinkingTokenBudget))
 	}
@@ -746,6 +751,9 @@ func (s *session) batchPrompt(t *batchTurn) lineResult {
 		ids, err = s.tk.Encode(rawPrompt(system, turns), true)
 	}
 	if err != nil {
+		if errors.Is(err, chat.ErrRefused) {
+			return lineErr(400, "invalid_request_error", "encode: "+err.Error())
+		}
 		return lineErr(500, "api_error", "encode: "+err.Error())
 	}
 	modelWindow := s.model.Config().MaxPositions
@@ -816,19 +824,19 @@ func (b batchSummary) report(plan *batchPlan) string {
 }
 
 // batchTemplate is the chat template one batch line is rendered with: the session's thinking mode (--thinking), moved by the line's
-// own enable_thinking / reasoning_effort "none" (explicitMode), the line's reasoning_effort (low | medium | high) over the session's
-// (--reasoning-effort) for gpt-oss, and thinking-off when a grammar governs the first token and the prompt would otherwise end
+// own enable_thinking / reasoning_effort "none" (explicitMode), the line's reasoning_effort (chat.RequestEffort) over the session's
+// (--reasoning-effort), and thinking-off when a grammar governs the first token and the prompt would otherwise end
 // inside an open think block. A pure function of the session's template, so it is tested without a model.
 func (s *session) batchTemplate(mode chat.ThinkMode, explicitMode bool, lineEffort string, constrained bool) *chat.Template {
 	tm := s.tmpl.WithThinking(s.think)
 	if explicitMode {
 		tm = s.tmpl.WithThinking(mode)
 	}
-	effort := s.effort
-	if e, ok := chat.NormalizeReasoningEffort(lineEffort); ok {
-		effort = e
+	// The session's effort, then the line's: an effort the family does not take is a no-op, so the session's then stands.
+	tm = tm.WithReasoningEffort(s.effort)
+	if e, ok := chat.RequestEffort(lineEffort); ok {
+		tm = tm.WithReasoningEffort(e)
 	}
-	tm = tm.WithReasoningEffort(effort)
 	if constrained && tm.PromptOpensThink() {
 		tm = tm.WithThinking(chat.ThinkOff)
 	}

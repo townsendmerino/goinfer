@@ -183,7 +183,8 @@ type Tokenizer struct {
 
 	content contentVocab // the added tokens a content segment matches (EncodeSegments)
 
-	chatTemplate string // raw GGUF/HF tokenizer.chat_template (Jinja); "" if absent. For chat.Detect.
+	chatTemplate   string // raw GGUF/HF tokenizer.chat_template (Jinja); "" if absent. For chat.Detect.
+	tokenizerClass string // HF tokenizer_config.json tokenizer_class; "" if absent. For chat.Detect.
 }
 
 // ChatTemplate returns the model's raw chat-template string (GGUF
@@ -191,6 +192,10 @@ type Tokenizer struct {
 // the checkpoint carries none. The chat package fingerprints it to pick a
 // native renderer.
 func (t *Tokenizer) ChatTemplate() string { return t.chatTemplate }
+
+// TokenizerClass returns the Hugging Face tokenizer_class declared in tokenizer_config.json
+// (for example "Qwen4Tokenizer"), or "" when absent.
+func (t *Tokenizer) TokenizerClass() string { return t.tokenizerClass }
 
 // Has reports whether the surface form exists as a token in the vocab — the
 // probe chat.Detect uses to recognize a bare checkpoint with no chat template.
@@ -327,6 +332,12 @@ func Load(path string) (*Tokenizer, error) {
 			// A Mistral-format repo (Voxtral) ships tekken.json and no tokenizer.json.
 			if raw, terr := os.ReadFile(filepath.Join(path, "tekken.json")); terr == nil {
 				return LoadTekken(raw)
+			}
+			// A tiktoken-format repo (Qwen 4) ships tiktoken.model + tokenizer_config.json and no root tokenizer.json.
+			if t, terr := LoadTiktoken(path); terr == nil {
+				return t, nil
+			} else if !errors.Is(terr, ErrNoTiktoken) {
+				return nil, terr
 			}
 		}
 		return nil, fmt.Errorf("tokenizer.Load: %w", err)
@@ -991,7 +1002,7 @@ func (t *Tokenizer) mergeSymbols(syms []string, sc *mergeScratch) []string {
 // CONCATENATED token both (left+right), so the highest-scoring merge fires first — the SentencePiece order.
 func (t *Tokenizer) mergeRank(li, ri int32, left, right, both string) (int32, bool) {
 	if t.scoreRank != nil {
-		if id, ok := t.vocab[both]; ok {
+		if id, ok := t.vocab[both]; ok && int(id) < len(t.scoreRank) && t.scoreRank[id] >= 0 {
 			return t.scoreRank[id], true
 		}
 		return 0, false

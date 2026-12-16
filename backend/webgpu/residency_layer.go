@@ -635,18 +635,31 @@ func (bs *webgpuBuild) sparseMoEFFN(i int, lw *darch.LayerWeights, rl *kernels.R
 	return nil
 }
 
-// denseFFN uploads a dense gate/up/down feed-forward, and a Gemma 4 E-model's per-layer-embedding branch, into rl.
+// denseFFN uploads a dense gate/up/down (or non-gated up/down) feed-forward, its optional MLP biases, and a Gemma 4
+// E-model's per-layer-embedding branch, into rl.
 func (bs *webgpuBuild) denseFFN(lw *darch.LayerWeights, rl *kernels.RunLayer) error {
 	rd := bs.rd
 	var e error
-	if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
-		return e
+	if !bs.m.BackendView().NonGatedMLP() {
+		if rl.Gate, e = bs.proj(&lw.GateProj); e != nil {
+			return e
+		}
 	}
 	if rl.Up, e = bs.proj(&lw.UpProj); e != nil {
 		return e
 	}
+	if len(lw.UpBias) > 0 {
+		if rl.UpBias, e = bs.up32(lw.UpBias); e != nil {
+			return e
+		}
+	}
 	if rl.Down, e = bs.projMul(&lw.DownProj, bs.rmul); e != nil {
 		return e
+	}
+	if len(lw.DownBias) > 0 {
+		if rl.MlpDownBias, e = bs.up32(lw.DownBias); e != nil {
+			return e
+		}
 	}
 	// Gemma 4 E-model: the per-layer-embedding branch's two projections and its norm.
 	if rd.rm.PleDim > 0 {
@@ -761,8 +774,10 @@ func (bs *webgpuBuild) uploadLayers() error {
 			if rl.AttnNorm, e = bs.up32(lw.PreAttnNorm); e != nil {
 				return e
 			}
-			if len(lw.PreAttnNormBias) > 0 || len(lw.PreMLPNormBias) > 0 {
-				return fmt.Errorf("gpu: layer %d: a LayerNorm bias is not implemented on webgpu", i)
+			if len(lw.PreAttnNormBias) > 0 {
+				if rl.AttnNormBias, e = bs.up32(lw.PreAttnNormBias); e != nil {
+					return e
+				}
 			}
 			if m.BackendView().ParallelBlock() && len(lw.PreMLPNorm) > 0 {
 				return fmt.Errorf("gpu: layer %d: a parallel block with its own MLP norm is not implemented on webgpu (its MLP reads the attention norm's output)", i)
@@ -770,6 +785,11 @@ func (bs *webgpuBuild) uploadLayers() error {
 			if !isG4MoE && !m.BackendView().ParallelBlock() { // a Gemma 4 MoE layer's feed-forward norms are its block's own; a parallel block has none
 				if rl.MlpNorm, e = bs.up32(lw.PreMLPNorm); e != nil {
 					return e
+				}
+				if len(lw.PreMLPNormBias) > 0 {
+					if rl.MlpNormBias, e = bs.up32(lw.PreMLPNormBias); e != nil {
+						return e
+					}
 				}
 			}
 		}

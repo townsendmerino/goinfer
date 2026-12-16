@@ -244,6 +244,75 @@ fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
 }
 `
 
+// LayerNormBiasQuantWGSL fuses LayerNorm with an additive bias (decoder.FeatLayerNorm: StarCoder2, GPTBigCode, GPT-2)
+// into the int8 activation quantize: xn = (x - mean)·inv·weight + bias with inv = 1/sqrt(var + eps), max-abs'd and
+// packed in one dispatch. Bias-free LayerNorm models keep LayerNormQuantWGSL unchanged.
+const LayerNormBiasQuantWGSL = `
+struct P { h: u32, eps: f32, addone: u32, np: u32 };
+@group(0) @binding(0) var<storage, read>       src:    array<f32>;  // [h]
+@group(0) @binding(1) var<storage, read>       weight: array<f32>;  // [h]
+@group(0) @binding(2) var<storage, read_write> qout:   array<u32>;  // [np/4] packed int8
+@group(0) @binding(3) var<storage, read_write> scales: array<f32>;  // [1]
+@group(0) @binding(4) var<uniform>             p:      P;
+@group(0) @binding(5) var<storage, read>       bias:   array<f32>;  // [h]
+var<workgroup> sh: array<f32, 64>;
+fn treeSum(t: u32) -> f32 {
+    var stride: u32 = 32u;
+    loop {
+        if (stride == 0u) { break; }
+        if (t < stride) { sh[t] = sh[t] + sh[t + stride]; }
+        workgroupBarrier();
+        stride = stride / 2u;
+    }
+    let r = sh[0];
+    workgroupBarrier();
+    return r;
+}
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
+    let t = lid.x;
+    var acc: f32 = 0.0;
+    for (var i: u32 = t; i < p.h; i = i + 64u) { acc = acc + src[i]; }
+    sh[t] = acc;
+    workgroupBarrier();
+    let mean = treeSum(t) / f32(p.h);
+    acc = 0.0;
+    for (var i: u32 = t; i < p.h; i = i + 64u) { let d = src[i] - mean; acc = acc + d * d; }
+    sh[t] = acc;
+    workgroupBarrier();
+    let inv = 1.0 / sqrt(treeSum(t) / f32(p.h) + p.eps);
+    var mx: f32 = 0.0;
+    for (var i: u32 = t; i < p.h; i = i + 64u) { mx = max(mx, abs((src[i] - mean) * inv * weight[i] + bias[i])); }
+    sh[t] = mx;
+    workgroupBarrier();
+    var stride: u32 = 32u;
+    loop {
+        if (stride == 0u) { break; }
+        if (t < stride) { sh[t] = max(sh[t], sh[t + stride]); }
+        workgroupBarrier();
+        stride = stride / 2u;
+    }
+    var s: f32 = sh[0] / 127.0;
+    if (s == 0.0) { s = 1.0; }
+    if (t == 0u) { scales[0] = s; }
+    let invs = 1.0 / s;
+    let nw = p.np / 4u;
+    for (var wi: u32 = t; wi < nw; wi = wi + 64u) {
+        var word: u32 = 0u;
+        for (var j: u32 = 0u; j < 4u; j = j + 1u) {
+            let k = wi * 4u + j;
+            var q: i32 = 0;
+            if (k < p.h) {
+                q = i32(round(((src[k] - mean) * inv * weight[k] + bias[k]) * invs));
+                if (q > 127) { q = 127; } else if (q < -127) { q = -127; }
+            }
+            word = word | ((u32(q) & 0xffu) << (8u * j));
+        }
+        qout[wi] = word;
+    }
+}
+`
+
 // Relu2QuantWGSL serves the Nemotron-H squared-ReLU FFN (port from the granite SSM work). Nemotron-H's MLP block is
 // NON-gated: down(relu²(up(x))) — no gate projection, unlike every SwiGLU family. relu2Quant
 // is the fused activation+quant for it: relu²(up) → max-abs → int8, one dispatch (mirrors
@@ -284,6 +353,55 @@ fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
             var q: i32 = 0;
             if (k < p.n) {
                 q = i32(round(relu2(up[k]) * invs));
+                if (q > 127) { q = 127; } else if (q < -127) { q = -127; }
+            }
+            word = word | ((u32(q) & 0xffu) << (8u * j));
+        }
+        qout[wi] = word;
+    }
+}
+`
+
+// GeluTanhQuantWGSL fuses the non-gated GELU-tanh MLP activation (decoder.FeatNonGatedGELUTanh: StarCoder2, GPTBigCode,
+// GPT-2) into the int8 activation quantize: gelu_tanh(up) -> max-abs -> packed int8 + scale in one dispatch. Clamps the
+// tanh argument to ±15 before tanh, matching GegluQuantWGSL.
+const GeluTanhQuantWGSL = `
+struct P { n: u32, np: u32, _b: u32, _c: u32 };
+@group(0) @binding(0) var<storage, read>       up:     array<f32>;  // [n]
+@group(0) @binding(1) var<storage, read_write> qout:   array<u32>;  // [np/4] packed int8
+@group(0) @binding(2) var<storage, read_write> scales: array<f32>;  // [1]
+@group(0) @binding(3) var<uniform>             p:      P;
+var<workgroup> sh: array<f32, 64>;
+fn gelu_tanh(x: f32) -> f32 {
+    let a = 0.7978845608028654 * (x + 0.044715 * x * x * x);
+    return 0.5 * x * (1.0 + tanh(clamp(a, -15.0, 15.0)));
+}
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
+    let t = lid.x;
+    var mx: f32 = 0.0;
+    for (var i: u32 = t; i < p.n; i = i + 64u) { mx = max(mx, abs(gelu_tanh(up[i]))); }
+    sh[t] = mx;
+    workgroupBarrier();
+    var stride: u32 = 32u;
+    loop {
+        if (stride == 0u) { break; }
+        if (t < stride) { sh[t] = max(sh[t], sh[t + stride]); }
+        workgroupBarrier();
+        stride = stride / 2u;
+    }
+    var s: f32 = sh[0] / 127.0;
+    if (s == 0.0) { s = 1.0; }
+    if (t == 0u) { scales[0] = s; }
+    let invs = 1.0 / s;
+    let nw = p.np / 4u;
+    for (var wi: u32 = t; wi < nw; wi = wi + 64u) {
+        var word: u32 = 0u;
+        for (var j: u32 = 0u; j < 4u; j = j + 1u) {
+            let k = wi * 4u + j;
+            var q: i32 = 0;
+            if (k < p.n) {
+                q = i32(round(gelu_tanh(up[k]) * invs));
                 if (q > 127) { q = 127; } else if (q < -127) { q = -127; }
             }
             word = word | ((u32(q) & 0xffu) << (8u * j));

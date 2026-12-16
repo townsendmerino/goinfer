@@ -37,6 +37,8 @@ type normPipes struct {
 	residualPipeline       *wgpu.ComputePipeline
 	residualLayout         *wgpu.BindGroupLayout
 	layerNormQuant         layerNormPipe
+	layerNormBiasQuant     layerNormPipe
+	geluTanhQuant          layerNormPipe
 	actG32                 *actG32Pipes
 	rmsQuantShader         *wgpu.ShaderModule
 	rmsQuantPipeline       *wgpu.ComputePipeline

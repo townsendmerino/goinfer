@@ -81,6 +81,12 @@ func TestVoidRule_StartSwapEndAndPeak(t *testing.T) {
 		t.Fatalf("end PSI full stall not voided: %q", why)
 	}
 
+	cgStart := map[string]any{"ncores": 8, "need_mb": 4000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0, "cgroup_psi_full_total_us": 5000.0}
+	cgEnd := map[string]any{"load1": 1.0, "available_mb": 8000.0, "swap_mb": 100.0, "psi_full_total_us": 5000.0, "cgroup_psi_full_total_us": 25000.0}
+	if why := vrEndVoid(cgStart, cgEnd, nil, false, map[string]string{}, nil, nil); !strings.Contains(why, "cgroup") {
+		t.Fatalf("end cgroup-local PSI full stall not voided: %q", why)
+	}
+
 	// peak_since & peak_file_is_final.
 	samples := []any{[]any{990.0, 500.0}, []any{1000.0, 100.0}, []any{1010.0, 120.0}}
 	if pk, ok := vrPeakSince(samples, 1000.0); !ok || pk != 120.0 {
