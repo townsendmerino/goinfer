@@ -2215,6 +2215,9 @@
       "internal/app/serveapp/media",
       "internal/vision"
     ],
+    "internal/app/serveapp/wirecore": [
+      "chat"
+    ],
     "internal/audio": [
       "internal/vision"
     ],
