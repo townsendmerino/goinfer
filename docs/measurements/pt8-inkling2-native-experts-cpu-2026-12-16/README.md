@@ -62,3 +62,100 @@ T0 grades the release's sentence. T1 says whether aikit v2.2.4 changes it: T1 "c
 in a different row from T0's. Either way the wording of CHANGELOG or release text is Francis's, not this record's.
 Also reported, not graded: T1 native ÷ T0 native (two processes in one session, not interleaved), peak `VmHWM`, and
 whether each arm's final-logits hash is the same in every cell of its process.
+
+---
+
+# Results (run 2026-12-16 06:18–06:39 PST)
+
+Appended after the run; the registration above is unchanged apart from the T1 note, which was pushed (`518ab1b51`) at
+06:18 PST, before the first timed cell at 06:18:11, although its text says 06:20.
+
+## Summary
+
+| code point | native ms/token (median, 8 cells) | re-packed ms/token (median, 8 cells) | native ÷ re-packed, median of 4 blocks | blocks native slower | reading |
+|---|---:|---:|---:|---:|---|
+| **T0** v0.27.0 (aikit v2.2.1) | **1,866.5** (0.536 tok/s) | **763.8** (1.309 tok/s) | **2.432** (2.406–2.502) | 4/4 | **ambiguous, parked** (2.3 ≤ R < 2.5) |
+| **T1** main `da08b3bd7` (aikit v2.2.4) | **815.2** (1.227 tok/s) | **813.0** (1.230 tok/s) | **1.000** (0.989–1.025) | 2/4 | **differs: no measurable per-token cost** |
+
+- **T0 against the notes.** At the release, native experts decode about **2.4 times** slower per token than re-packed int4, not
+  "about three times": 2.41–2.50 in every block, with 0.05 of spread between blocks, so the reading sits below the "holds" band
+  and in the registered ambiguous band. Per the registration that is a number for Francis, not a verdict on the wording.
+  Context, not graded: the 7-token prompt, fed one token at a time, took 2.63× as long native as re-packed at T0 (13.6 s
+  against 5.2 s), which is nearer three; the notes say "per position", which a prompt pass also measures.
+- **T1 changes the picture.** With aikit v2.2.4 the native experts cost nothing measurable per token on this CPU: 1.000,
+  blocks either side of 1 (0.989–1.025). The prompt pass is also level (0.99×). The notes' "Inkling 2's low-bit experts are
+  slow on the CPU" gap no longer holds on `main` for this file on this machine; the next release's text is Francis's call.
+- **Not graded, two processes in one session (not interleaved):** T1's native arm is 2.29× as fast as T0's (1,866.5 →
+  815.2 ms/token), against PT15's 3.17× for the scalar-to-AVX2 change alone (whole-token, in-process, one tree, 8 tokens after a 4-token prompt); this
+  run's T0-to-T1 span also carries every other change between the release and `main`. **T1's re-packed arm is 6.4% slower than
+  T0's** (763.8 → 813.0 ms/token, every T1 re-packed cell above every T0 one). That is larger than the cross-session drift
+  recorded on this box (about 0.7% RMS for peers; 3.6% for goinfer in one sampled cell), but it is a cross-process comparison this run was not designed to settle, so it is an open
+  question, not a finding: a goinfer-vs-goinfer A B B A of v0.27.0 against `main` on the re-packed load would answer it.
+- Each arm's final logits had the same hash in every cell of its process, warmups included (T0 native `4bd87b80871af9fb`,
+  re-packed `e721f4e2bff77708`; T1 native `2eaaa8fd851dd33f`, re-packed `159ec09461acd0ca`). Both arms' hashes changed between
+  T0 and T1, so something between the release and `main` changed this model's CPU numerics in both loads; PT15 found the SIMD
+  native kernels bit-identical to the scalar ones, so that change is elsewhere. Not investigated here.
+- Memory: the re-packed load's own peak was 16.0 GiB `VmHWM` at T0 and 16.1 GiB at T1 (the notes say 16.1 GiB); with both
+  models resident the process peaked at 19.2 GiB. No swap in the process at any point.
+
+## Conditions
+
+- 0 void cells. 1-minute load average at cell starts 3.58–7.00 (void above 8.0); gate waits 0–40 s. `MemAvailable` 42.9–43.1
+  GiB at every cell start (void below 2.5 GiB). System swap in use 4.1 GiB from before the run, unchanged; process `VmSwap` 0.
+- Immich's server and machine-learning containers were paused for the whole run (06:18:11) and resumed by `run.sh`'s exit
+  trap (06:38:58); no `immich-go` upload was running.
+- This session's processes run at nice 10 (scheduling priority 30); both code points ran under it alike on an otherwise idle
+  box. RAM at 2,133 MT/s (DOCP off since 2026-12-12), as for PT15.
+- Prompt: 7 tokens `[30774 152102 149878 150038 11 150102 149933]`. Binaries: `GOWORK=off go test -c -tags pt8`, Go 1.27.5,
+  `GOAMD64=v1`; T0 links aikit v2.2.1, T1 aikit v2.2.4 (`go version -m`).
+
+## Per block
+
+### T0 (v0.27.0)
+
+- load arm B (NativeExperts=False): 7.1 s, VmHWM after 16021 MiB
+- load arm A (NativeExperts=True): 2.7 s, VmHWM after 16021 MiB
+
+| block | A1 native | B1 re-packed | B2 re-packed | A2 native | A mean | B mean | A/B | load1 at cell starts |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 1889.2 | 767.6 | 767.7 | 1875.9 | 1882.5 | 767.7 | **2.452** | 6.74 6.91 5.82 6.96 |
+| 2 | 1918.6 | 763.8 | 758.9 | 1891.1 | 1904.8 | 761.4 | **2.502** | 7.00 6.76 5.71 6.62 |
+| 3 | 1847.9 | 768.5 | 759.1 | 1837.7 | 1842.8 | 763.8 | **2.413** | 6.62 6.74 6.68 6.37 |
+| 4 | 1814.8 | 763.8 | 762.6 | 1857.2 | 1836.0 | 763.2 | **2.406** | 6.94 6.87 6.70 6.74 |
+
+- median block ratio native ÷ re-packed: **2.432** (4/4 blocks native slower; range 2.406–2.502) → **ambiguous, parked**
+- median ms/token over cells: native **1866.5** (0.536 tok/s, 8 cells), re-packed **763.8** (1.309 tok/s, 8 cells)
+- arm A: final-logits hash the same in every cell: `4bd87b80871af9fb`; greedy ids identical across cells
+- arm B: final-logits hash the same in every cell: `e721f4e2bff77708`; greedy ids identical across cells
+- native and re-packed greedy ids differ (expected to differ: different expert weights)
+- void cells: 0
+- gate waits before cells: median 13 s, max 40 s; MemAvailable at cell starts 42.9–43.1 GiB; process VmSwap at cell ends max 0 MiB
+
+### T1 (main da08b3bd7)
+
+- load arm B (NativeExperts=False): 7.1 s, VmHWM after 16101 MiB
+- load arm A (NativeExperts=True): 2.6 s, VmHWM after 16101 MiB
+
+| block | A1 native | B1 re-packed | B2 re-packed | A2 native | A mean | B mean | A/B | load1 at cell starts |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 821.0 | 808.4 | 816.7 | 804.4 | 812.7 | 812.5 | **1.000** | 6.65 5.33 5.10 5.09 |
+| 2 | 814.7 | 789.5 | 802.2 | 817.4 | 816.0 | 795.9 | **1.025** | 4.21 3.58 5.40 4.29 |
+| 3 | 816.8 | 820.8 | 816.5 | 802.0 | 809.4 | 818.6 | **0.989** | 5.16 4.46 5.12 6.28 |
+| 4 | 809.4 | 811.8 | 814.1 | 815.8 | 812.6 | 813.0 | **1.000** | 6.87 6.26 6.55 6.63 |
+
+- median block ratio native ÷ re-packed: **1.000** (2/4 blocks native slower; range 0.989–1.025) → **differs: no measurable per-token cost**
+- median ms/token over cells: native **815.2** (1.227 tok/s, 8 cells), re-packed **813.0** (1.230 tok/s, 8 cells)
+- arm A: final-logits hash the same in every cell: `2eaaa8fd851dd33f`; greedy ids identical across cells
+- arm B: final-logits hash the same in every cell: `159ec09461acd0ca`; greedy ids identical across cells
+- native and re-packed greedy ids differ (expected to differ: different expert weights)
+- void cells: 0
+- gate waits before cells: median 0 s, max 15 s; MemAvailable at cell starts 43.1–43.1 GiB; process VmSwap at cell ends max 0 MiB
+
+- not graded: T1 (main da08b3bd7) native ÷ T0 (v0.27.0) native median ms/token = 0.437 (2.29× as fast); T1 (main da08b3bd7) re-packed ÷ T0 (v0.27.0) re-packed = 1.064
+
+## Files
+
+- `pt8_bench_test.go.txt`: the harness; `run.sh`: the timed run; `analyze.py`: produces the per-block section above
+  (`python3 analyze.py "T0 (v0.27.0)" raw/cells-t0.jsonl "T1 (main da08b3bd7)" raw/cells-t1.jsonl`).
+- `raw/cells-t0.jsonl`, `raw/cells-t1.jsonl`: one line per cell (per-step decode times, load average, memory, hashes, ids).
+- `raw/run.log`: the run's log, Immich pause and resume included; `raw/fit-*.log` and `raw/fit-*.jsonl`: the untimed fit check.
