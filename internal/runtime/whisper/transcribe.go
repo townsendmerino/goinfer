@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/tokenizer"
@@ -99,6 +100,15 @@ func (t *Transcriber) Text(ids []int) string {
 	}
 	s, _ := t.Tok.Decode(keep)
 	return s
+}
+
+// PromptTokens is text as TranscribeOptions.Prompt takes it: transformers' get_prompt_ids, a space and the trimmed text, without <|startofprev|>. Text that
+// spells a special token stays text (transformers refuses it).
+func (t *Transcriber) PromptTokens(text string) ([]int, error) {
+	if text = strings.TrimSpace(text); text == "" {
+		return nil, nil
+	}
+	return t.Tok.EncodeSegments([]tokenizer.Segment{{Text: " " + text}}, false)
 }
 
 // HasLanguage reports whether the checkpoint can be told this language (a code such as "en"): its generation_config.json carries the token.

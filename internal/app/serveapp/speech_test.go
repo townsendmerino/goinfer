@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -42,6 +44,16 @@ func (s *stubSpeech) Text(ids []int) string {
 	return b.String()
 }
 func (s *stubSpeech) HasLanguage(c string) bool { return c == "en" || c == "fr" }
+func (s *stubSpeech) PromptTokens(text string) ([]int, error) {
+	if text == "unencodable" {
+		return nil, errors.New("no tokens")
+	}
+	ids := make([]int, len(text))
+	for i, b := range []byte(text) {
+		ids[i] = int(b)
+	}
+	return ids, nil
+}
 
 func speechServer(t *testing.T) (*server, *stubSpeech) {
 	t.Helper()
@@ -164,7 +176,6 @@ func TestTranscriptions_refusals(t *testing.T) {
 		"unknown language":      {map[string]string{"language": "klingon"}, nil, wav, 400, "language"},
 		"language not in model": {map[string]string{"language": "de"}, nil, wav, 400, "language"},
 		"unknown model":         {map[string]string{"model": "nope"}, nil, wav, 404, "not found"},
-		"prompt":                {map[string]string{"prompt": "hello"}, nil, wav, 400, "prompt"},
 		"stream":                {map[string]string{"stream": "true"}, nil, wav, 400, "stream"},
 		"word granularity":      {map[string]string{}, map[string][]string{"timestamp_granularities[]": {"word"}}, wav, 400, "timestamp_granularities"},
 		"bad response format":   {map[string]string{"response_format": "docx"}, nil, wav, 400, "response_format"},
@@ -187,6 +198,23 @@ func TestTranscriptions_refusals(t *testing.T) {
 	s.handleTranscriptions(rec, req)
 	if rec.Code != 400 {
 		t.Errorf("a JSON body: %d", rec.Code)
+	}
+}
+
+// TestTranscriptions_prompt: the prompt field reaches the engine as its tokens, trimmed, and a request without one carries none.
+func TestTranscriptions_prompt(t *testing.T) {
+	s, st := speechServer(t)
+	wav := wavBytes(16000, 16000)
+	for text, want := range map[string][]int{" hi ": {'h', 'i'}, "": {}} {
+		if rec := post(t, s, map[string]string{"prompt": text}, nil, wav); rec.Code != 200 {
+			t.Fatalf("prompt %q: %d %q", text, rec.Code, rec.Body.String())
+		}
+		if !slices.Equal(st.got.Prompt, want) {
+			t.Errorf("prompt %q reached the engine as %v, want %v", text, st.got.Prompt, want)
+		}
+	}
+	if rec := post(t, s, map[string]string{"prompt": "unencodable"}, nil, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "prompt") {
+		t.Errorf("a prompt the tokenizer refuses: %d %q", rec.Code, rec.Body.String())
 	}
 }
 
@@ -243,9 +271,10 @@ func (b *blockSpeech) TranscribeWithContext(ctx context.Context, x []float32, o 
 func (b *blockSpeech) TranscribeWith(x []float32, o whisper.TranscribeOptions) (*whisper.LongResult, error) {
 	return b.TranscribeWithContext(context.Background(), x, o)
 }
-func (b *blockSpeech) Text([]int) string       { return "" }
-func (b *blockSpeech) HasLanguage(string) bool { return true }
-func (b *blockSpeech) Close() error            { b.closed.Store(true); return nil }
+func (b *blockSpeech) Text([]int) string                  { return "" }
+func (b *blockSpeech) HasLanguage(string) bool            { return true }
+func (b *blockSpeech) PromptTokens(string) ([]int, error) { return nil, nil }
+func (b *blockSpeech) Close() error                       { b.closed.Store(true); return nil }
 
 // speechReq builds a one-second transcription request carrying ctx.
 func speechReq(ctx context.Context) *http.Request {

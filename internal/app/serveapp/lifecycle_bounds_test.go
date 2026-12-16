@@ -301,8 +301,9 @@ type fakeSpeech struct{}
 func (fakeSpeech) TranscribeWith([]float32, whisper.TranscribeOptions) (*whisper.LongResult, error) {
 	return &whisper.LongResult{}, nil
 }
-func (fakeSpeech) Text([]int) string       { return "" }
-func (fakeSpeech) HasLanguage(string) bool { return true }
+func (fakeSpeech) Text([]int) string                  { return "" }
+func (fakeSpeech) HasLanguage(string) bool            { return true }
+func (fakeSpeech) PromptTokens(string) ([]int, error) { return nil, nil }
 
 func TestSpeech_rejectsNaNTemperature(t *testing.T) {
 	s := &server{
