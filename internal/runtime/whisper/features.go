@@ -3,6 +3,7 @@ package whisper
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
 )
 
@@ -111,12 +112,23 @@ func logMel(x []float64, mels int) ([]float32, int) {
 	window := hann()
 	bank := melBank(mels)
 	frames := 1 + (len(x)-nfft)/hop
-	spec := make([]float64, bins)
 	logmel := make([]float32, mels*frames)
+	workers := min(runtime.GOMAXPROCS(0), frames)
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() { logMelFrames(x, window, bank, mels, frames, w*frames/workers, (w+1)*frames/workers, logmel) })
+	}
+	wg.Wait()
+	return logmel, frames
+}
+
+// logMelFrames fills frames [f0, f1) of logmel ([mels][frames]): a frame reads only its own samples.
+func logMelFrames(x, window, bank []float64, mels, frames, f0, f1 int, logmel []float32) {
+	spec := make([]float64, bins)
 	buf := make([]complex128, nfft)
 	out := make([]complex128, nfft)
 	tmp := make([]complex128, nfft)
-	for f := range frames {
+	for f := f0; f < f1; f++ {
 		fr := x[f*hop : f*hop+nfft]
 		for i := range buf {
 			buf[i] = complex(fr[i]*window[i], 0)
@@ -139,7 +151,6 @@ func logMel(x []float64, mels int) ([]float32, int) {
 			logmel[m*frames+f] = float32(math.Log10(s))
 		}
 	}
-	return logmel, frames
 }
 
 // hann is np.hanning(401)[:-1], the periodic Hann window the extractor uses.

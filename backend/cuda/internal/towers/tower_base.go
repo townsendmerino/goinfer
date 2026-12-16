@@ -28,6 +28,11 @@ type towerOps struct {
 
 	posAdd, clamp, clampCopy, ropeAxial, ropeHalf, mul, scale Pipeline
 
+	gemmHalf Pipeline // gemm_f16_tc80.cu's, when loadHalf found the device runs it: the projections whose weights are f16
+	attnHalf Pipeline // the same module's attention at head dim 64, taken once half is set
+	rowsHalf Pipeline // the same module's one-row projection over f16 weights, for the Whisper decoder
+	half     bool
+
 	zeroBias Buffer // zeros, as long as the widest bias-free projection: lets gemm run the register-blocked bias kernel at any M
 
 	scratch []Buffer         // per-call buffers, released by releaseScratch
@@ -207,6 +212,42 @@ func (t *towerOps) gemmBiasAdd(a, w, bias, resid, tmp Buffer, M, N, K int) {
 	t.addVec(resid, tmp, M*N)
 }
 
+// loadHalf binds the f16 module's kernels and reports whether this device runs it (its PTX targets compute_80, which an older device's JIT refuses).
+func (t *towerOps) loadHalf(ptx []byte) bool {
+	if len(ptx) == 0 {
+		return false
+	}
+	lib, err := t.dev.CompileLibrary(ptx)
+	if err != nil {
+		return false
+	}
+	if t.gemmHalf, err = t.dev.NewComputePipeline(lib, "gemm_f16f32_tc80"); err != nil {
+		return false
+	}
+	if t.rowsHalf, err = t.dev.NewComputePipeline(lib, "linear_f16_rows"); err != nil {
+		return false
+	}
+	t.attnHalf, err = t.dev.NewComputePipeline(lib, "attn_f16_hd64_tc80")
+	t.half = err == nil
+	return t.half
+}
+
+// gemmHalfTo is out[M,N] = a[M,K] · w[N,K]ᵀ + bias[N] over f16 weights, each activation rounded to f16 and every product accumulated in f32; with add set it
+// adds to out instead. A zero bias Buffer is no bias.
+func (t *towerOps) gemmHalfTo(a, w, bias, out Buffer, M, N, K int, add bool) {
+	t.cls(clsGEMM)
+	t.profGEMM(M, N, K)
+	b, acc := ArgNull(), int32(0)
+	if bias != (Buffer{}) {
+		b = Arg(bias)
+	}
+	if add {
+		acc = 1
+	}
+	cfg := LaunchConfig{GridX: uint32((N + 127) / 128), GridY: uint32((M + 127) / 128), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
+	t.launch(t.gemmHalf, cfg, Arg(w), Arg(a), b, i32(int32(N)), i32(int32(K)), i32(int32(M)), Arg(out), i32(acc))
+}
+
 // rms is out = rmsnorm(x) * w over rows of dim (in place when out is x), eps as given.
 func (t *towerOps) rms(x, w, out Buffer, rows, dim int, eps float32) {
 	t.cls(clsNorm)
@@ -279,6 +320,11 @@ func (t *towerOps) ropeHalfTo(x, cs, sn Buffer, T, heads, hd int) {
 func (t *towerOps) attention(q, k, v, out Buffer, np, nH, hd int, scale float32) error {
 	t.cls(clsAttn)
 	t.profAttn(np, nH, hd)
+	if t.half && hd == 64 && !towerAttnAikit {
+		cfg := LaunchConfig{GridX: uint32((np + 63) / 64), GridY: uint32(nH), GridZ: 1, BlockX: 128, BlockY: 1, BlockZ: 1}
+		t.launch(t.attnHalf, cfg, Arg(q), Arg(k), Arg(v), Arg(out), i32(int32(np)), i32(int32(nH)), f32v(scale*1.4426950408889634), i32(int32(towerAttnDefect)))
+		return nil
+	}
 	if p, ok := t.ownAttn[hd]; ok && !towerAttnAikit {
 		// The tower's own fused float32 kernel (tower_base.cu). No score row in shared memory, so no np ceiling; 64 queries per block, one block per head.
 		cfg := LaunchConfig{GridX: uint32((np + 63) / 64), GridY: uint32(nH), GridZ: 1, BlockX: 256, BlockY: 1, BlockZ: 1}
