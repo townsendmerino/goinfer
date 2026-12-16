@@ -496,6 +496,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
 			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP (gpu.TestSpark25ResidentParityWebGPU, kernels.TestGegluErfQuant)
+			darch.FeatPostNormEps,           // separate epsilon on post-attention / post-MLP sandwich norms (gpu.TestMuseGlimmerResidentParityWebGPU, kernels.TestPostNormEps_decodeAndPrefill)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
@@ -533,7 +534,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 		darch.FeatGatedGELUErf: true, darch.FeatNonGatedGELUErf: true, // FeatGatedActUnknown is left out on purpose: it names no kernel
 		darch.FeatNonGatedGELUTanh: true, darch.FeatNonGatedSiLU: true, darch.FeatNonGatedReLU2: true, // FeatNonGatedActUnknown likewise
 		darch.FeatAttnOutputGateSoftplus: true, darch.FeatAttnOutputGateSigmoid: true, darch.FeatPerLayerQueryHeads: true,
-		darch.FeatInkling2: true, darch.FeatShortConv: true,
+		darch.FeatInkling2: true, darch.FeatShortConv: true, darch.FeatPostNormEps: true,
 	}
 	for be, set := range residentBackendFeatures {
 		for f := range set {
