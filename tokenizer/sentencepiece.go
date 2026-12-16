@@ -328,6 +328,12 @@ func Load(path string) (*Tokenizer, error) {
 			if raw, terr := os.ReadFile(filepath.Join(path, "tekken.json")); terr == nil {
 				return LoadTekken(raw)
 			}
+			// A tiktoken-format repo (Qwen 4) ships tiktoken.model + tokenizer_config.json and no root tokenizer.json.
+			if t, terr := LoadTiktoken(path); terr == nil {
+				return t, nil
+			} else if !errors.Is(terr, ErrNoTiktoken) {
+				return nil, terr
+			}
 		}
 		return nil, fmt.Errorf("tokenizer.Load: %w", err)
 	}
@@ -991,7 +997,7 @@ func (t *Tokenizer) mergeSymbols(syms []string, sc *mergeScratch) []string {
 // CONCATENATED token both (left+right), so the highest-scoring merge fires first — the SentencePiece order.
 func (t *Tokenizer) mergeRank(li, ri int32, left, right, both string) (int32, bool) {
 	if t.scoreRank != nil {
-		if id, ok := t.vocab[both]; ok {
+		if id, ok := t.vocab[both]; ok && int(id) < len(t.scoreRank) && t.scoreRank[id] >= 0 {
 			return t.scoreRank[id], true
 		}
 		return 0, false
