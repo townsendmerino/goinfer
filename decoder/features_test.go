@@ -256,7 +256,7 @@ var admissionGolden = map[string][]string{
 	// spark2_5: same reasoning as laguna directly above — its sigmoid attention output gate is
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
-	"spark2_5":          {"cuda", "metal"},
+	"spark2_5":          {"cuda", "metal", "webgpu"},
 	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
@@ -498,6 +498,7 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatQKNormPostRoPE,        // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
 			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
 			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
+			darch.FeatGatedGELUErf,          // exact-erf gated GELU MLP (gpu.TestSpark25ResidentParityWebGPU, kernels.TestGegluErfQuant)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each
