@@ -1,0 +1,165 @@
+=== RUN   TestDotW4A8Tile8RowW16_bitIdenticalToTile4
+--- PASS: TestDotW4A8Tile8RowW16_bitIdenticalToTile4 (0.00s)
+=== RUN   TestW4A8TileRowsPanel_tile8BitIdenticalRandom
+--- PASS: TestW4A8TileRowsPanel_tile8BitIdenticalRandom (0.02s)
+=== RUN   TestW4A8TileRowsPanel_tile8BitIdenticalReal
+--- PASS: TestW4A8TileRowsPanel_tile8BitIdenticalReal (2.01s)
+=== RUN   TestDotW4A8Tile4RowW16_bitIdenticalToFold
+--- PASS: TestDotW4A8Tile4RowW16_bitIdenticalToFold (0.00s)
+=== RUN   TestW4A8TileRowsVNNI_bitIdenticalToPerRow
+    dot_w4a8_tile_avx512vnni_amd64_test.go:153: no AVX-512 VNNI+VL
+--- SKIP: TestW4A8TileRowsVNNI_bitIdenticalToPerRow (0.00s)
+=== RUN   TestW4A8F16_everyPathMatchesF32
+    f16scale_test.go:184: fused amd64 row kernel active: true; row4 usable: true; split-half usable: true
+--- PASS: TestW4A8F16_everyPathMatchesF32 (0.01s)
+=== RUN   TestKernelRegistry_complete
+    kernels_test.go:32: 81 rows; 38 adapters on amd64
+--- PASS: TestKernelRegistry_complete (0.07s)
+=== RUN   TestOverRead_everyKernel
+=== RUN   TestOverRead_everyKernel/dotFMA
+=== RUN   TestOverRead_everyKernel/dotFMA4
+=== RUN   TestOverRead_everyKernel/dotFMA8
+=== RUN   TestOverRead_everyKernel/dotI8AVX2
+=== RUN   TestOverRead_everyKernel/dotQ4KAVX2
+=== RUN   TestOverRead_everyKernel/dotQ5KAVX2
+=== RUN   TestOverRead_everyKernel/dotQ6KAVX2
+=== RUN   TestOverRead_everyKernel/q4kTile4AVX2
+=== RUN   TestOverRead_everyKernel/q5kTile4AVX2
+=== RUN   TestOverRead_everyKernel/q6kTile4AVX2
+=== RUN   TestOverRead_everyKernel/cvtBF16ToF32x8AVX2
+=== RUN   TestOverRead_everyKernel/dotI8AVX512VNNI
+    kernreg.go:117: dotI8AVX512VNNI: this CPU (or a forced-fallback tag) does not provide the kernel's instructions
+=== RUN   TestOverRead_everyKernel/dotI8Scaled32AVX2
+=== RUN   TestOverRead_everyKernel/dotI8Scaled32x2AVX2
+=== RUN   TestOverRead_everyKernel/dotI8Tile4x1AVX2
+=== RUN   TestOverRead_everyKernel/dotI8x8AVX2
+=== RUN   TestOverRead_everyKernel/dequantI8AVX2
+=== RUN   TestOverRead_everyKernel/dotFMA3x4
+=== RUN   TestOverRead_everyKernel/dotFMA3x4Fold
+=== RUN   TestOverRead_everyKernel/maxAbsF32AVX2
+=== RUN   TestOverRead_everyKernel/quantizeF32AVX2
+=== RUN   TestOverRead_everyKernel/quantizeInt4F32AVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8FoldAVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8Fold2AccAVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8SplitHalfAVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8FoldAVX512VNNI
+    kernreg.go:117: dotW4A8FoldAVX512VNNI: this CPU (or a forced-fallback tag) does not provide the kernel's instructions
+=== RUN   TestOverRead_everyKernel/dotW4A8SplitHalfScaledAVX2
+=== RUN   TestOverRead_everyKernel/cvtF16ToF32x8F16C
+=== RUN   TestOverRead_everyKernel/dotW4A8FoldF16RowAVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8SplitHalfTile4RowAVX2
+=== RUN   TestOverRead_everyKernel/unpackW4A8RowI16AVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8Tile4RowW16AVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8Tile8RowW16AVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8Tile8RowVNNI
+    kernreg.go:117: dotW4A8Tile8RowVNNI: this CPU (or a forced-fallback tag) does not provide the kernel's instructions
+=== RUN   TestOverRead_everyKernel/dotW4A8Tile16PairVNNI
+    kernreg.go:117: dotW4A8Tile16PairVNNI: this CPU (or a forced-fallback tag) does not provide the kernel's instructions
+=== RUN   TestOverRead_everyKernel/dotW4A8Row4FoldAVX2
+=== RUN   TestOverRead_everyKernel/dotW4A8Row4FoldF16AVX2
+=== RUN   TestOverRead_everyKernel/unpackW4A8Row4QuadI16AVX2
+--- PASS: TestOverRead_everyKernel (0.15s)
+    --- PASS: TestOverRead_everyKernel/dotFMA (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotFMA4 (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotFMA8 (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotI8AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotQ4KAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotQ5KAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotQ6KAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/q4kTile4AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/q5kTile4AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/q6kTile4AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/cvtBF16ToF32x8AVX2 (0.00s)
+    --- SKIP: TestOverRead_everyKernel/dotI8AVX512VNNI (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotI8Scaled32AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotI8Scaled32x2AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotI8Tile4x1AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotI8x8AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dequantI8AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotFMA3x4 (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotFMA3x4Fold (0.00s)
+    --- PASS: TestOverRead_everyKernel/maxAbsF32AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/quantizeF32AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/quantizeInt4F32AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8FoldAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8Fold2AccAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8SplitHalfAVX2 (0.00s)
+    --- SKIP: TestOverRead_everyKernel/dotW4A8FoldAVX512VNNI (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8SplitHalfScaledAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/cvtF16ToF32x8F16C (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8FoldF16RowAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8SplitHalfTile4RowAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/unpackW4A8RowI16AVX2 (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8Tile4RowW16AVX2 (0.01s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8Tile8RowW16AVX2 (0.01s)
+    --- SKIP: TestOverRead_everyKernel/dotW4A8Tile8RowVNNI (0.00s)
+    --- SKIP: TestOverRead_everyKernel/dotW4A8Tile16PairVNNI (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8Row4FoldAVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/dotW4A8Row4FoldF16AVX2 (0.00s)
+    --- PASS: TestOverRead_everyKernel/unpackW4A8Row4QuadI16AVX2 (0.03s)
+=== RUN   TestMatmulBTW4A8_MConsistent
+=== RUN   TestMatmulBTW4A8_MConsistent/prod_qkv_gate_up
+=== RUN   TestMatmulBTW4A8_MConsistent/prod_down_proj
+=== RUN   TestMatmulBTW4A8_MConsistent/n_tail_not_mul4
+=== RUN   TestMatmulBTW4A8_MConsistent/k_ragged
+=== RUN   TestMatmulBTW4A8_MConsistent/small_serial
+--- PASS: TestMatmulBTW4A8_MConsistent (0.24s)
+    --- PASS: TestMatmulBTW4A8_MConsistent/prod_qkv_gate_up (0.12s)
+    --- PASS: TestMatmulBTW4A8_MConsistent/prod_down_proj (0.12s)
+    --- PASS: TestMatmulBTW4A8_MConsistent/n_tail_not_mul4 (0.00s)
+    --- PASS: TestMatmulBTW4A8_MConsistent/k_ragged (0.00s)
+    --- PASS: TestMatmulBTW4A8_MConsistent/small_serial (0.00s)
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/prod_qkv_gate_up
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/prod_down_proj
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/n_tail_not_mul4
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/k_ragged
+=== RUN   TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/small_serial
+--- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch (0.28s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/prod_qkv_gate_up (0.11s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/prod_down_proj (0.17s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/n_tail_not_mul4 (0.00s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/k_ragged (0.00s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossRow4Dispatch/small_serial (0.00s)
+=== RUN   TestMatmulBTW4A8SplitHalfTile_bitIdenticalToCanonical
+--- PASS: TestMatmulBTW4A8SplitHalfTile_bitIdenticalToCanonical (0.97s)
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/prod_qkv_gate_up
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/prod_down_proj
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/n_tail_not_mul4
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/k_ragged
+    matmul_w4a8_splithalf_tile_amd64_test.go:122: split-half not usable for K=100 group=32 on this core
+=== RUN   TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/small_serial
+--- PASS: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch (0.40s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/prod_qkv_gate_up (0.23s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/prod_down_proj (0.17s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/n_tail_not_mul4 (0.00s)
+    --- SKIP: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/k_ragged (0.00s)
+    --- PASS: TestWeightMatW4A8_MConsistentAcrossSplitHalfDispatch/small_serial (0.00s)
+=== RUN   TestMatmulBTW4A8_closeToF32
+    quant_w4a8_test.go:79: shape {M:1 K:640 N:1024 group:32}: W4A8 relL2 = 0.0081
+    quant_w4a8_test.go:79: shape {M:1 K:2048 N:640 group:32}: W4A8 relL2 = 0.0076
+    quant_w4a8_test.go:79: shape {M:64 K:256 N:320 group:32}: W4A8 relL2 = 0.0068
+    quant_w4a8_test.go:79: shape {M:1 K:300 N:128 group:32}: W4A8 relL2 = 0.0067
+    quant_w4a8_test.go:79: shape {M:1 K:512 N:256 group:64}: W4A8 relL2 = 0.0093
+    quant_w4a8_test.go:79: shape {M:4 K:384 N:192 group:128}: W4A8 relL2 = 0.0068
+--- PASS: TestMatmulBTW4A8_closeToF32 (0.02s)
+=== RUN   TestW4A8TileRowsIndexHoisted_isBitIdentical
+--- PASS: TestW4A8TileRowsIndexHoisted_isBitIdentical (0.00s)
+=== RUN   TestW4A8TileRowsPanel_bitIdenticalToRefEveryM
+--- PASS: TestW4A8TileRowsPanel_bitIdenticalToRefEveryM (0.98s)
+=== RUN   TestW4A8Row4TileRowsPanel_bitIdenticalToRefEveryM
+--- PASS: TestW4A8Row4TileRowsPanel_bitIdenticalToRefEveryM (0.40s)
+=== RUN   TestW4A8TileRowsPanel_allocsNotAboveRef
+    quant_w4a8_tile_driver_amd64_test.go:184: M=36 K=1536: allocs per call 0.00, replaced driver 0.00
+    quant_w4a8_tile_driver_amd64_test.go:184: M=48 K=8960: allocs per call 0.00, replaced driver 0.00
+    quant_w4a8_tile_driver_amd64_test.go:184: M=44 K=4881: allocs per call 0.00, replaced driver 0.00
+--- PASS: TestW4A8TileRowsPanel_allocsNotAboveRef (0.09s)
+=== RUN   TestW4A8TileRowsPanel_bitIdenticalAcrossPanels
+--- PASS: TestW4A8TileRowsPanel_bitIdenticalAcrossPanels (0.00s)
+=== RUN   TestMatmulBTW4A8Batch_splitHalfOnlyMatchesCanonical
+--- PASS: TestMatmulBTW4A8Batch_splitHalfOnlyMatchesCanonical (0.01s)
+=== RUN   TestMatmulBTW4A8Batch_splitHalfOnlyM2Panics
+    w4a8_batch_splithalf_amd64_test.go:82: panicked as expected: linalg: w4a8BatchOp: repacked-only op (N=8) needs the canonical fallback for columns [0,8) at M=2 — the fused int4 batch only serves row4/split-half at M=1 (row4 additionally needs whole-quad boundaries); a repacked-only WeightMat cannot be used in a batch whose shard boundaries split one of its row4 quads, or at M>1
+--- PASS: TestMatmulBTW4A8Batch_splitHalfOnlyM2Panics (0.00s)
+PASS

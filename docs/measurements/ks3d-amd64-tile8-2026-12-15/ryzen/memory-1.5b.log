@@ -1,0 +1,15 @@
+=== RUN   TestW4A8Tile8Memory
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M32 arm 4: panel 32 rows = 49152 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M32 arm -4: panel 32 rows = 49152 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M32 arm 8: panel 32 rows = 49152 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M512 arm 4: panel 84 rows = 129024 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M512 arm -4: panel 88 rows = 135168 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: gate K1536 N8960 M512 arm 8: panel 88 rows = 135168 B, w16 scratch 3072 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M32 arm 4: panel 12 rows = 107520 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M32 arm -4: panel 16 rows = 143360 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M32 arm 8: panel 16 rows = 143360 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M512 arm 4: panel 12 rows = 107520 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M512 arm -4: panel 16 rows = 143360 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+    dot_w4a8_tile8_abba_linux_amd64_test.go:134: down K8960 N1536 M512 arm 8: panel 16 rows = 143360 B, w16 scratch 17920 B, allocs/call 1.0, bytes/call 192.0
+--- PASS: TestW4A8Tile8Memory (30.10s)
+PASS
