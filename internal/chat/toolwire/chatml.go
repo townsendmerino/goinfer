@@ -256,6 +256,28 @@ func ParseQwenXMLCall(body string, tools []chatcore.Tool) (chatcore.ToolCall, bo
 	return chatcore.ToolCall{Name: name, Arguments: json.RawMessage(buf.Bytes())}, true
 }
 
+// QwenXMLCallLen is the length of the <function=...>...</function> call s starts with, or -1 when it does not close. Tags inside a
+// parameter's value are text, by the rule closeQwenParam ends a value with.
+func QwenXMLCallLen(s string) int {
+	const param, end = "<parameter=", "</function>"
+	for at := 0; ; {
+		e := strings.Index(s[at:], end)
+		p := strings.Index(s[at:], param)
+		if e >= 0 && (p < 0 || e < p) {
+			return at + e + len(end)
+		}
+		if p < 0 {
+			return -1
+		}
+		at += p + len(param)
+		c := closeQwenParam(s[at:])
+		if c < 0 {
+			return -1
+		}
+		at += c + len("</parameter>")
+	}
+}
+
 func closeQwenParam(s string) int {
 	const tag = "</parameter>"
 	for from := 0; ; {
