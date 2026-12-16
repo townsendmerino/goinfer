@@ -593,6 +593,15 @@ type ModelW struct {
 	QKNormPostRoPE bool
 }
 
+// refusePostRoPEQKNorm is the ModelW decode entry points' refusal of QKNormPostRoPE: attnBlockInto applies QK-norm before
+// RoPE and fusedLayer applies none, so only DecodeRunner and the prefill runner run that order.
+func (m *ModelW) refusePostRoPEQKNorm(entry string) error {
+	if m.QKNormPostRoPE {
+		return fmt.Errorf("gpu: %s does not implement QKNormPostRoPE (QK-norm after RoPE); use DecodeRunner", entry)
+	}
+	return nil
+}
+
 // hasQKNorm reports whether any layer carries QK-norm weights (Qwen3/GLM).
 func (m *ModelW) hasQKNorm() bool {
 	for i := range m.Layers {
@@ -618,6 +627,9 @@ func (m *ModelW) hasQGate() bool {
 // stream with ONE fence (the logits readback). x is the token's input embedding;
 // returns the logits. This is the one-command-buffer-per-token forward.
 func (c *Context) DecodeToken(x []float32, m ModelW, hidden, nH, nKV, hd, inter, pos, start int, eps, scale float32, addOne bool) ([]float32, error) {
+	if err := m.refusePostRoPEQKNorm("DecodeToken"); err != nil {
+		return nil, err
+	}
 	xd, err := c.UploadF32(x)
 	if err != nil {
 		return nil, err

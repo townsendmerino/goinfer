@@ -26,6 +26,9 @@ import (
 // The weight-stream-once win is across M rows within a layer, not across the whole block.
 // History: docs/code-notes/gpu.md#DecodeTokenFusedBatched.
 func (c *Context) DecodeTokenFusedBatched(xs [][]float32, m ModelW, hidden, nH, nKV, hd, inter int, positions []int, start int, eps, scale float32, addOne bool) ([][]float32, error) {
+	if err := m.refusePostRoPEQKNorm("DecodeTokenFusedBatched"); err != nil {
+		return nil, err
+	}
 	M := len(xs)
 	if M == 0 {
 		return nil, nil
