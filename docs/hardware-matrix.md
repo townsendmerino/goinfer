@@ -33,8 +33,8 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Granite-4.0-H | ✅ | CPU | CPU | CPU |
 | Granite-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Helium 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Hunyuan-V1 Dense | ✅ | CPU | ✅ resident | ✅ resident |
-| Hunyuan-V1 MoE | ✅ | CPU | ✅ resident | ✅ resident |
+| Hunyuan-V1 Dense | ✅ | ✅ resident | ✅ resident | ✅ resident |
+| Hunyuan-V1 MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Inkling 2 Mini | ✅ | CPU | ✅ resident | ✅ resident |
 | InternLM2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Kimi K2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -131,8 +131,6 @@ admission runs.
 | GPT-2 | WebGPU | missing: `learned-pos`, `non-gated-gelu-tanh` |
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
-| Hunyuan-V1 Dense | WebGPU | missing: `qk-norm-post-rope` |
-| Hunyuan-V1 MoE | WebGPU | missing: `qk-norm-post-rope` |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
 | LFM2.5 | WebGPU | missing: `short-conv` |
 | LFM3 | WebGPU | missing: `attn-output-gate-sigmoid`, `short-conv` |
