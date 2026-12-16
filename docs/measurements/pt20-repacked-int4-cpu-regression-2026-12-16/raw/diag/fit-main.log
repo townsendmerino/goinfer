@@ -1,0 +1,10 @@
+=== RUN   TestPT8
+[pt8 07:26:49 +0s] label=fit-main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=2 gate_load1<=100.0 void_load1>8.0
+[pt8 07:26:49 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 104587 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.15 GiB of budget 40.81 GiB — pass -ctx to choose
+[pt8 07:26:56 +7s] loaded arm B NativeExperts=false in 6s; VmHWM 16294 MiB VmRSS 14575 MiB VmSwap 0 MiB MemAvailable 44.2 GiB
+[pt8 07:27:12 +23s] block 0/4 slot 0 arm B [warmup]: 1776.8 ms/tok (median step 1789.4), prefill 12444 ms, waited 0 s, load1 3.07, MemAvail 44.2 GiB, sha 65e1bbd33a5c6c32
+[pt8 07:27:28 +38s] block 0/4 slot 0 arm B: 1743.4 ms/tok (median step 1790.3), prefill 12395 ms, waited 0 s, load1 3.05, MemAvail 44.2 GiB, sha 65e1bbd33a5c6c32
+[pt8 07:27:28 +38s] done; VmHWM 16294 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (38.41s)
+PASS

@@ -1,0 +1,220 @@
+=== RUN   TestPT8
+[pt8 07:44:12 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:44:12 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 52221 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.12 GiB of budget 40.78 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:44:43 +31s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:44:43 +31s] loaded arm B NativeExperts=false in 31s; VmHWM 15866 MiB VmRSS 14595 MiB VmSwap 0 MiB MemAvailable 44.0 GiB
+[pt8 07:45:13 +1m1s] block 0/4 slot 0 arm B [warmup]: 217.1 ms/tok (median step 216.5), prefill 1495 ms, waited 25 s, load1 6.94, MemAvail 44.0 GiB, sha e721f4e2bff77708
+[pt8 07:45:33 +1m21s] block 1/4 slot 1 arm B: 217.6 ms/tok (median step 217.4), prefill 1469 ms, waited 15 s, load1 6.97, MemAvail 43.8 GiB, sha e721f4e2bff77708
+[pt8 07:45:33 +1m21s] done; VmHWM 15866 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (81.14s)
+PASS
+=== RUN   TestPT8
+[pt8 07:45:33 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:45:34 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 105910 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.39 GiB of budget 41.05 GiB — pass -ctx to choose
+[pt8 07:45:57 +23s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:45:57 +23s] loaded arm B NativeExperts=false in 23s; VmHWM 16063 MiB VmRSS 14588 MiB VmSwap 0 MiB MemAvailable 44.4 GiB
+[pt8 07:46:42 +1m9s] block 0/4 slot 0 arm B [warmup]: 219.4 ms/tok (median step 219.0), prefill 1526 ms, waited 40 s, load1 6.93, MemAvail 44.4 GiB, sha 159ec09461acd0ca
+[pt8 07:46:52 +1m18s] block 1/4 slot 2 arm B: 214.2 ms/tok (median step 214.3), prefill 1479 ms, waited 5 s, load1 6.46, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:46:52 +1m18s] done; VmHWM 16063 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (78.47s)
+PASS
+=== RUN   TestPT8
+[pt8 07:46:52 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:46:52 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106545 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.51 GiB of budget 41.16 GiB — pass -ctx to choose
+[pt8 07:47:15 +23s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:47:15 +23s] loaded arm B NativeExperts=false in 23s; VmHWM 16115 MiB VmRSS 14591 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:48:00 +1m8s] block 0/4 slot 0 arm B [warmup]: 214.3 ms/tok (median step 214.3), prefill 1481 ms, waited 40 s, load1 6.58, MemAvail 44.5 GiB, sha 159ec09461acd0ca
+[pt8 07:48:20 +1m28s] block 1/4 slot 3 arm B: 216.3 ms/tok (median step 216.5), prefill 1517 ms, waited 15 s, load1 6.95, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:48:20 +1m28s] done; VmHWM 16115 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (88.41s)
+PASS
+=== RUN   TestPT8
+[pt8 07:48:21 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:48:21 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53511 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.60 GiB of budget 41.25 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:48:27 +7s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:48:27 +7s] loaded arm B NativeExperts=false in 7s; VmHWM 15780 MiB VmRSS 14594 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:48:42 +22s] block 0/4 slot 0 arm B [warmup]: 212.4 ms/tok (median step 212.4), prefill 1466 ms, waited 10 s, load1 6.74, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:48:47 +26s] block 1/4 slot 4 arm B: 214.5 ms/tok (median step 215.5), prefill 1474 ms, waited 0 s, load1 6.36, MemAvail 44.3 GiB, sha e721f4e2bff77708
+[pt8 07:48:47 +26s] done; VmHWM 15780 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (26.50s)
+PASS
+=== RUN   TestPT8
+[pt8 07:48:47 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:48:47 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53552 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.61 GiB of budget 41.27 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:48:54 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:48:54 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16120 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:49:08 +21s] block 0/4 slot 0 arm B [warmup]: 209.8 ms/tok (median step 209.4), prefill 1466 ms, waited 10 s, load1 6.76, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:49:13 +26s] block 2/4 slot 1 arm B: 213.4 ms/tok (median step 213.9), prefill 1487 ms, waited 0 s, load1 6.46, MemAvail 44.3 GiB, sha e721f4e2bff77708
+[pt8 07:49:13 +26s] done; VmHWM 16120 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (26.17s)
+PASS
+=== RUN   TestPT8
+[pt8 07:49:13 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:49:13 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 107029 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.60 GiB of budget 41.25 GiB — pass -ctx to choose
+[pt8 07:49:20 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:49:20 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16132 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:49:30 +16s] block 0/4 slot 0 arm B [warmup]: 209.0 ms/tok (median step 209.5), prefill 1472 ms, waited 5 s, load1 6.79, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:49:50 +36s] block 2/4 slot 2 arm B: 213.1 ms/tok (median step 213.5), prefill 1451 ms, waited 15 s, load1 6.98, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:49:50 +36s] done; VmHWM 16132 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (36.12s)
+PASS
+=== RUN   TestPT8
+[pt8 07:49:50 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:49:50 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106989 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.59 GiB of budget 41.25 GiB — pass -ctx to choose
+[pt8 07:49:57 +7s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:49:57 +7s] loaded arm B NativeExperts=false in 7s; VmHWM 16036 MiB VmRSS 14594 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:50:16 +27s] block 0/4 slot 0 arm B [warmup]: 209.8 ms/tok (median step 209.8), prefill 1467 ms, waited 15 s, load1 6.56, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:50:21 +32s] block 2/4 slot 3 arm B: 213.3 ms/tok (median step 214.9), prefill 1451 ms, waited 0 s, load1 6.11, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:50:21 +32s] done; VmHWM 16036 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (31.70s)
+PASS
+=== RUN   TestPT8
+[pt8 07:50:21 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:50:21 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53438 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.57 GiB of budget 41.22 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:50:28 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:50:28 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16125 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:50:43 +21s] block 0/4 slot 0 arm B [warmup]: 209.4 ms/tok (median step 209.9), prefill 1472 ms, waited 10 s, load1 6.82, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:50:52 +31s] block 2/4 slot 4 arm B: 210.5 ms/tok (median step 209.9), prefill 1444 ms, waited 5 s, load1 6.51, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:50:52 +31s] done; VmHWM 16125 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (31.05s)
+PASS
+=== RUN   TestPT8
+[pt8 07:50:52 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:50:53 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53445 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.57 GiB of budget 41.23 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:51:06 +13s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:51:06 +13s] loaded arm B NativeExperts=false in 13s; VmHWM 16104 MiB VmRSS 14594 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:51:30 +38s] block 0/4 slot 0 arm B [warmup]: 209.3 ms/tok (median step 208.6), prefill 1463 ms, waited 20 s, load1 6.85, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:51:35 +43s] block 3/4 slot 1 arm B: 210.9 ms/tok (median step 211.1), prefill 1463 ms, waited 0 s, load1 6.38, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:51:35 +43s] done; VmHWM 16104 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (42.75s)
+PASS
+=== RUN   TestPT8
+[pt8 07:51:35 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:51:35 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106840 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.56 GiB of budget 41.22 GiB — pass -ctx to choose
+[pt8 07:51:41 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:51:41 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16307 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:51:51 +16s] block 0/4 slot 0 arm B [warmup]: 208.8 ms/tok (median step 207.8), prefill 1470 ms, waited 5 s, load1 6.95, MemAvail 44.5 GiB, sha 159ec09461acd0ca
+[pt8 07:52:11 +36s] block 3/4 slot 2 arm B: 211.2 ms/tok (median step 211.5), prefill 1442 ms, waited 15 s, load1 6.97, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:52:11 +36s] done; VmHWM 16307 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (35.90s)
+PASS
+=== RUN   TestPT8
+[pt8 07:52:11 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:52:11 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106809 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.56 GiB of budget 41.21 GiB — pass -ctx to choose
+[pt8 07:52:17 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:52:17 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16329 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:52:32 +21s] block 0/4 slot 0 arm B [warmup]: 209.8 ms/tok (median step 210.7), prefill 1473 ms, waited 10 s, load1 6.75, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:52:37 +26s] block 3/4 slot 3 arm B: 209.7 ms/tok (median step 209.4), prefill 1449 ms, waited 0 s, load1 6.93, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:52:37 +26s] done; VmHWM 16329 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (25.94s)
+PASS
+=== RUN   TestPT8
+[pt8 07:52:37 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:52:37 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53430 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.57 GiB of budget 41.22 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:52:52 +14s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:52:52 +14s] loaded arm B NativeExperts=false in 14s; VmHWM 16354 MiB VmRSS 14595 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:53:31 +54s] block 0/4 slot 0 arm B [warmup]: 209.8 ms/tok (median step 210.5), prefill 1458 ms, waited 35 s, load1 6.89, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:53:36 +59s] block 3/4 slot 4 arm B: 210.5 ms/tok (median step 211.1), prefill 1460 ms, waited 0 s, load1 6.98, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:53:36 +59s] done; VmHWM 16354 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (59.07s)
+PASS
+=== RUN   TestPT8
+[pt8 07:53:36 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:53:36 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53400 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.56 GiB of budget 41.21 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:53:45 +8s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:53:45 +8s] loaded arm B NativeExperts=false in 8s; VmHWM 16167 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:54:04 +28s] block 0/4 slot 0 arm B [warmup]: 210.8 ms/tok (median step 211.2), prefill 1464 ms, waited 15 s, load1 6.71, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:54:09 +33s] block 4/4 slot 1 arm B: 209.9 ms/tok (median step 209.4), prefill 1448 ms, waited 0 s, load1 6.49, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:54:09 +33s] done; VmHWM 16167 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (32.91s)
+PASS
+=== RUN   TestPT8
+[pt8 07:54:09 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:54:09 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106827 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.56 GiB of budget 41.22 GiB — pass -ctx to choose
+[pt8 07:54:16 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:54:16 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16172 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:54:30 +21s] block 0/4 slot 0 arm B [warmup]: 209.6 ms/tok (median step 209.9), prefill 1462 ms, waited 10 s, load1 6.76, MemAvail 44.5 GiB, sha 159ec09461acd0ca
+[pt8 07:54:35 +26s] block 4/4 slot 2 arm B: 211.3 ms/tok (median step 210.0), prefill 1449 ms, waited 0 s, load1 6.30, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:54:35 +26s] done; VmHWM 16172 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (25.98s)
+PASS
+=== RUN   TestPT8
+[pt8 07:54:35 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:54:35 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106766 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.55 GiB of budget 41.20 GiB — pass -ctx to choose
+[pt8 07:54:42 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:54:42 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16281 MiB VmRSS 14592 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:54:57 +21s] block 0/4 slot 0 arm B [warmup]: 208.4 ms/tok (median step 208.7), prefill 1469 ms, waited 10 s, load1 6.64, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:55:01 +26s] block 4/4 slot 3 arm B: 209.4 ms/tok (median step 209.7), prefill 1433 ms, waited 0 s, load1 6.19, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:55:01 +26s] done; VmHWM 16281 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (25.98s)
+PASS
+=== RUN   TestPT8
+[pt8 07:55:01 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:55:01 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53368 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.54 GiB of budget 41.20 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:55:08 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:55:08 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16292 MiB VmRSS 14596 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:55:23 +21s] block 0/4 slot 0 arm B [warmup]: 208.8 ms/tok (median step 209.5), prefill 1457 ms, waited 10 s, load1 6.74, MemAvail 44.5 GiB, sha e721f4e2bff77708
+[pt8 07:55:27 +26s] block 4/4 slot 4 arm B: 210.7 ms/tok (median step 210.6), prefill 1459 ms, waited 0 s, load1 6.28, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:55:27 +26s] done; VmHWM 16292 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (26.03s)
+PASS
+=== RUN   TestPT8
+[pt8 07:55:27 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:55:28 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53388 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.55 GiB of budget 41.21 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:55:34 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:55:34 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16041 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.6 GiB
+[pt8 07:55:49 +21s] block 0/4 slot 0 arm B [warmup]: 210.3 ms/tok (median step 210.6), prefill 1477 ms, waited 10 s, load1 6.50, MemAvail 44.6 GiB, sha e721f4e2bff77708
+[pt8 07:55:54 +26s] block 5/4 slot 1 arm B: 209.8 ms/tok (median step 209.3), prefill 1445 ms, waited 0 s, load1 6.46, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:55:54 +26s] done; VmHWM 16041 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (26.04s)
+PASS
+=== RUN   TestPT8
+[pt8 07:55:54 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:55:54 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106808 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.56 GiB of budget 41.21 GiB — pass -ctx to choose
+[pt8 07:56:01 +7s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:56:01 +7s] loaded arm B NativeExperts=false in 7s; VmHWM 16208 MiB VmRSS 14593 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:56:21 +27s] block 0/4 slot 0 arm B [warmup]: 210.2 ms/tok (median step 210.2), prefill 1468 ms, waited 15 s, load1 6.79, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:56:31 +37s] block 5/4 slot 2 arm B: 208.6 ms/tok (median step 209.3), prefill 1446 ms, waited 5 s, load1 6.48, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:56:31 +37s] done; VmHWM 16208 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (36.97s)
+PASS
+=== RUN   TestPT8
+[pt8 07:56:31 +0s] label=main GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:56:31 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 106742 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.55 GiB of budget 41.20 GiB — pass -ctx to choose
+[pt8 07:56:37 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:56:37 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16269 MiB VmRSS 14595 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:56:57 +26s] block 0/4 slot 0 arm B [warmup]: 209.7 ms/tok (median step 210.5), prefill 1461 ms, waited 15 s, load1 6.46, MemAvail 44.6 GiB, sha 159ec09461acd0ca
+[pt8 07:57:02 +31s] block 5/4 slot 3 arm B: 208.9 ms/tok (median step 209.0), prefill 1459 ms, waited 0 s, load1 6.50, MemAvail 44.2 GiB, sha 159ec09461acd0ca
+[pt8 07:57:02 +31s] done; VmHWM 16269 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (30.96s)
+PASS
+=== RUN   TestPT8
+[pt8 07:57:02 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 07:57:02 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 53339 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.53 GiB of budget 41.19 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 07:57:08 +6s] runtime: GOGC 100, memory limit 9223372036854775807
+[pt8 07:57:08 +6s] loaded arm B NativeExperts=false in 6s; VmHWM 16125 MiB VmRSS 14595 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+[pt8 07:57:18 +16s] block 0/4 slot 0 arm B [warmup]: 210.2 ms/tok (median step 210.8), prefill 1464 ms, waited 5 s, load1 6.97, MemAvail 44.5 GiB, sha e721f4e2bff77708
+[pt8 07:57:23 +21s] block 5/4 slot 4 arm B: 210.0 ms/tok (median step 210.7), prefill 1450 ms, waited 0 s, load1 6.49, MemAvail 44.2 GiB, sha e721f4e2bff77708
+[pt8 07:57:23 +21s] done; VmHWM 16125 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (20.90s)
+PASS

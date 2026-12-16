@@ -183,3 +183,70 @@ above are unchanged. What changes:
   is not rebuilt. T0 is `v0.27.0` as before.
 - Order: at each code point, 4 blocks of A B B A (A native, B re-packed) in one session, run straight after PT20 in the same
   hold of the exclusive timing lock, T0 first. A block is one pair, as before: ratio = mean(A1, A2) ÷ mean(B1, B2).
+
+# Re-measure results (run 2026-12-16 07:57–08:38 PST)
+
+Appended after the run, in the same hold of the timing lock as PT20, straight after it. The re-measure's registration was
+pushed at 07:44 PST (`925dd3f3c`), before its first cell, although its text says 07:45. Every process logged
+`GOGC 100, memory limit 9223372036854775807` (no limit) after its load; 0 void cells.
+
+## Summary
+
+| code point | native ms/token (median, 8 cells) | re-packed ms/token (median, 8 cells) | native ÷ re-packed, median of 4 blocks | blocks native slower | reading |
+|---|---:|---:|---:|---:|---|
+| **T0** v0.27.0 (aikit v2.2.1) | **1,634.4** (0.612 tok/s) | **209.4** (4.78 tok/s) | **7.810** (7.751–8.116) | 4/4 | **differs** (R > 3.7) |
+| **T1** main `cdba13507` (aikit v2.2.4) | **220.2** (4.54 tok/s) | **209.6** (4.77 tok/s) | **1.051** (1.050–1.054) | 4/4 | **differs** (R < 2.3; just outside the 0.95–1.05 "no measurable cost" sub-band) |
+
+- **T0 against the notes.** At the release, on this CPU, an Inkling 2 GGUF with low-bit experts decodes about **7.8 times**
+  slower per token with `--native-experts` on (the default) than re-packed, not "about three times". The per-token cost of
+  the default was understated by more than half. The figure goes to Francis; this record does not change any public text.
+- **T1 changes the picture.** On `main`, with aikit v2.2.4, native experts decode **7.4× as fast** as at the release
+  (1,634.4 → 220.2 ms/token, two processes, not interleaved), and are about **5% slower** than re-packed, the same in all
+  four blocks. The re-packed arm did not move between the two code points (209.4 and 209.6 here; PT20, interleaved: 0.998).
+- Each arm's final-logits hash matches the first run's for the same binary (T0 `4bd87b80871af9fb` / `e721f4e2bff77708`;
+  T1 `2eaaa8fd851dd33f` / `159ec09461acd0ca`, the same as `da08b3bd7`'s): the void first run computed the same numbers, slowly.
+- Memory, one model per process (`VmHWM`): native 1.4 GiB right after its load and 4.9–5.3 GiB by the end of a cell (its
+  experts are mapped from the file, and the pages a decode touches count once touched); re-packed 15.4–15.6 GiB after its
+  load and up to 15.9 GiB by the end of a cell, near the notes' 16.1 GiB.
+
+## Per block
+
+### T0 (v0.27.0): A native, B re-packed
+
+| block | A1 | B1 | B2 | A2 | load1 at cell starts |
+|---:|---:|---:|---:|---:|---|
+| 1 | 1745.0 | 209.9 | 209.6 | 1543.0 | 6.74 6.65 6.66 6.84 |
+| 2 | 1674.0 | 209.3 | 210.4 | 1579.2 | 6.82 6.97 6.27 6.79 |
+| 3 | 1658.0 | 207.7 | 209.9 | 1591.4 | 6.90 6.41 6.58 6.84 |
+| 4 | 1610.8 | 208.7 | 208.7 | 1776.7 | 7.00 6.83 6.19 6.63 |
+
+- median ms/token: native **1634.4** (8 cells), repacked **209.4** (8 cells)
+- block ratios native ÷ repacked: 7.839 7.751 7.781 8.116
+- **median 7.810**, 4/4 blocks native slower, range 7.751–8.116
+- native: final-logits hash `4bd87b80871af9fb` in every cell
+- repacked: final-logits hash `e721f4e2bff77708` in every cell
+- void cells: 0
+- load1 at timed-cell starts 6.19–7.00; MemAvailable 44.1–57.1 GiB; process VmSwap max 0 MiB; gate waits max 55 s
+
+### T1 (main cdba13507): A native, B re-packed
+
+| block | A1 | B1 | B2 | A2 | load1 at cell starts |
+|---:|---:|---:|---:|---:|---|
+| 1 | 219.8 | 209.6 | 210.2 | 220.9 | 6.81 6.40 6.35 6.65 |
+| 2 | 220.1 | 209.9 | 209.1 | 220.3 | 6.85 6.83 6.66 6.69 |
+| 3 | 219.9 | 208.2 | 209.6 | 220.4 | 6.92 6.92 6.67 6.75 |
+| 4 | 220.8 | 210.1 | 209.3 | 219.9 | 6.54 6.21 6.18 6.67 |
+
+- median ms/token: native **220.2** (8 cells), repacked **209.6** (8 cells)
+- block ratios native ÷ repacked: 1.050 1.051 1.054 1.051
+- **median 1.051**, 4/4 blocks native slower, range 1.050–1.054
+- native: final-logits hash `2eaaa8fd851dd33f` in every cell
+- repacked: final-logits hash `159ec09461acd0ca` in every cell
+- void cells: 0
+- load1 at timed-cell starts 6.18–6.92; MemAvailable 44.1–57.1 GiB; process VmSwap max 0 MiB; gate waits max 40 s
+
+## Files (re-measure)
+
+- `raw-remeasure/t0/`, `raw-remeasure/t1/`: one `cell-<block>-<slot>-<label>.jsonl` per cell and `cells.log`. The harness,
+  binaries' build, `pairs.sh`, `run20.sh` and `analyze2.py` are in PT20's folder
+  (`python3 analyze2.py blocks <this folder>/raw-remeasure/t0 native repacked`).
