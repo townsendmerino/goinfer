@@ -349,7 +349,7 @@ func TestHardwareMatrix_declineReasonsNotHidden(t *testing.T) {
 		want               []string
 		exact              string
 	}{
-		{modelType: "lfm3", backend: "webgpu", want: []string{"`attn-output-gate-sigmoid`"}},
+		{modelType: "muse_glimmer", backend: "webgpu", want: []string{"`post-norm-eps`"}},
 		{modelType: "laguna", backend: "metal", want: []string{"(out-gate): metal does not implement this attention output gate", "`per-layer-query-heads`"}},
 		{modelType: "spark2_5", backend: "webgpu", want: []string{"runner shape: local and global RoPE tables differ in length", "`gated-gelu-erf`"}},
 		{modelType: "granitemoehybrid", backend: "cuda", exact: "runner shape: " + archparts.RunnerShapeBringUp},
