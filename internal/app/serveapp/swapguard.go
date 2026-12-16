@@ -12,9 +12,8 @@ import (
 
 // Both halves of the swap tripwire.
 //
-// The SERVING half (armSwapGuard, armed once for the process's life): the callback flips the admission gate to refuse new
-// requests, lets in-flight generations finish, logs once, and re-opens when swap-used is back within threshold of the baseline
-// for 30 s (hysteresis, so it does not flap). It reuses haltGate's chokepoint (right before inf, on every generation route)
+// The SERVING half (startSwapGuard, armed once for the process's life): the callback flips the admission gate to refuse new
+// requests, lets in-flight generations finish, logs once, and re-opens after 30 s with nothing going wrong (hysteresis, so it does not flap). It reuses haltGate's chokepoint (right before inf, on every generation route)
 // rather than adding another wrapper: swapGuardTripped is a second condition haltGate checks next to the halted pointer
 // (halt.go). Unlike halt(), tripping the guard does NOT cancel anything already running; it only refuses new admissions.
 //
@@ -69,12 +68,11 @@ func (s *server) startSwapGuard() {
 // Unlike cumulative compressed-page or zram VmSwap stock watches, it ignores harmless in-RAM compression and
 // automatically re-opens admission once kernel pressure and swap I/O return to normal for ResumeAfter.
 func (s *server) armPressureGuard(read func() (swapguard.PressureSample, bool)) {
-	thresholdBytes, thresholdMB, on := swapguard.ThresholdBytes()
-	if !on {
+	if _, _, on := swapguard.ThresholdBytes(); !on {
 		fmt.Fprintln(os.Stderr, "swap guard: disabled (GOINFER_SWAP_GUARD=off)")
 		return
 	}
-	cfg := swapguard.DefaultServingPressureConfig(thresholdBytes, thresholdMB)
+	cfg := swapguard.DefaultServingPressureConfig()
 	first, firstOK := read()
 	fmt.Fprintf(os.Stderr, "swap guard: armed — %s\n", swapguard.PressureBanner(cfg, first))
 	var once sync.Once

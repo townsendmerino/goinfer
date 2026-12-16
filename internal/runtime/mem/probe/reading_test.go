@@ -267,9 +267,8 @@ func TestMacAvailable(t *testing.T) {
 	}
 	r := fromVMStats64(s, ps, phys)
 	got := macAvailable(s, ps, phys)
-	// Sample has reclaimable 2.40 GiB, inactive 227028 pages, external 152820 pages -> inactiveAnon = 74208 pages (~1.13 GiB),
-	// so Available = reclaimable + inactiveAnon/2 = 2,578,481,152 + (74208*16384)/2 = 3,186,393,088.
-	want := r.Reclaimable + (int64(s.inactive-s.external)*ps)/2
+	// The reserve comes off the headroom itself, so it holds when the physical ceiling is far away.
+	want := r.Reclaimable + (int64(s.inactive-s.external)*ps)/2 - PressureBuffer
 	if got != want {
 		t.Fatalf("macAvailable(sample) = %d, want %d", got, want)
 	}
