@@ -467,14 +467,13 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), adapters: newAdapterRegistry(), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
 }
 
-// Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a.
-// gguf file, or a prequantized .giw bundle, for any supported family. opts chooses the backend, the
-// weight quantization and the rest. "cpu" is always available. "cuda", "metal" and "webgpu" become
-// available when their module is imported: github.com/townsendmerino/goinfer/backend/cuda (built with -tags cuda),
-// ../backend/metal (on darwin) and .../backend/webgpu (built with -tags gpu). As Options.Backend says, a name not compiled
-// into the binary falls back to cpu. A model that would not fit this machine's memory is refused with an
-// error wrapping ErrWontFitResident. On darwin and linux it writes a sidecar .giw beside a .gguf or safetensors source by
-// default, about the model's size, and maps that; Options.DirectLoad turns that off.
+// Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a .gguf file, or a
+// prequantized .giw bundle, for any supported family. opts chooses the backend, the weight quantization and the rest. "cpu"
+// is always available. "cuda", "metal" and "webgpu" become available when their module is imported:
+// github.com/townsendmerino/goinfer/backend/cuda (built with -tags cuda), ../backend/metal (on darwin) and .../backend/webgpu
+// (built with -tags gpu). As Options.Backend says, a name not compiled into the binary falls back to cpu. A model that would
+// not fit this machine's memory is refused with an error wrapping ErrWontFitResident. On darwin and linux it writes a
+// sidecar .giw about the model's size beside a .gguf or safetensors source by default, and maps it; Options.DirectLoad skips it.
 func Load(dir string, opts Options) (*Model, error) {
 	loadCalls.Add(1)
 	ensureCPUSelfTest() // once per process, before any kernel runs concurrently: a CPU kernel tier that disagrees with its reference is stepped down, not trusted
