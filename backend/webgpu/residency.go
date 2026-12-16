@@ -93,6 +93,12 @@ type residentDecoder struct {
 	// Forward and ForwardN are this backend's only readback sites (it has no argmax fast path), so both apply it.
 	finalSoftcap float32
 
+	// learnedPos (FeatLearnedPos: GPT-2, GPTBigCode): adds posEmbed[pos] host-side to each input embedding before
+	// uploading to the device, matching CUDA/Metal. posBuf/posRow are reused scratch for single-token calls.
+	learnedPos     bool
+	posEmbed       *linalg.WeightMat
+	posBuf, posRow []float32
+
 	// Batched verify (ForwardN): extra DecodeRunner instances sharing rm (the same
 	// resident weights + KV caches) with their own scratch/uniforms, built lazily up
 	// to the largest K seen. batch[0] aliases runner. newRunner builds one more.
@@ -213,6 +219,8 @@ func actG32Decline(m residentModel, ssm bool) string {
 		return "the MLA, SSM and DeltaNet paths are not implemented"
 	case m.BackendView().LayerNorm():
 		return "LayerNorm has no per-32 quantize twin"
+	case m.BackendView().NonGatedMLP():
+		return "non-gated MLP has no per-32 quantize twin"
 	}
 	d := m.BackendView().Dims()
 	if d.Hidden%32 != 0 || d.Inter%32 != 0 || d.Heads*d.HeadDim%32 != 0 {
@@ -331,6 +339,49 @@ func (rd *residentDecoder) checkCap(pos, n int) error {
 	return nil
 }
 
+// applyLearnedPos adds posEmbed[pos] to emb host-side for FeatLearnedPos families (GPT-2, GPTBigCode); no-op otherwise.
+func (rd *residentDecoder) applyLearnedPos(emb []float32, pos int) []float32 {
+	if !rd.learnedPos || rd.posEmbed == nil || pos < 0 || pos >= rd.posEmbed.Rows() {
+		return emb
+	}
+	if len(rd.posBuf) != len(emb) {
+		rd.posBuf = make([]float32, len(emb))
+		rd.posRow = make([]float32, len(emb))
+	}
+	copy(rd.posBuf, emb)
+	rd.posEmbed.Row(pos, rd.posRow)
+	for i := range rd.posBuf {
+		rd.posBuf[i] += rd.posRow[i]
+	}
+	return rd.posBuf
+}
+
+// applyLearnedPosBatch adds posEmbed[startPos+i] to each row of embs for FeatLearnedPos families without mutating embs.
+func (rd *residentDecoder) applyLearnedPosBatch(embs [][]float32, startPos int) [][]float32 {
+	if !rd.learnedPos || rd.posEmbed == nil {
+		return embs
+	}
+	out := make([][]float32, len(embs))
+	for i, emb := range embs {
+		pos := startPos + i
+		if pos < 0 || pos >= rd.posEmbed.Rows() {
+			out[i] = emb
+			continue
+		}
+		row := make([]float32, len(emb))
+		copy(row, emb)
+		if len(rd.posRow) != len(emb) {
+			rd.posRow = make([]float32, len(emb))
+		}
+		rd.posEmbed.Row(pos, rd.posRow)
+		for j := range row {
+			row[j] += rd.posRow[j]
+		}
+		out[i] = row
+	}
+	return out
+}
+
 func (rd *residentDecoder) Forward(embedding []float32, pos int) ([]float32, error) {
 	if err := rd.checkCap(pos, 1); err != nil {
 		return nil, err
@@ -344,7 +395,7 @@ func (rd *residentDecoder) Forward(embedding []float32, pos int) ([]float32, err
 			return nil, rd.resetErr
 		}
 	}
-	logits, err := rd.runner.Run(embedding, pos, pos)
+	logits, err := rd.runner.Run(rd.applyLearnedPos(embedding, pos), pos, pos)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +417,7 @@ func (rd *residentDecoder) ForwardMRoPE(embedding []float32, pos, ropePos int) (
 			return nil, rd.resetErr
 		}
 	}
-	logits, err := rd.runner.Run(embedding, pos, ropePos)
+	logits, err := rd.runner.Run(rd.applyLearnedPos(embedding, pos), pos, ropePos)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +437,7 @@ func (rd *residentDecoder) ForwardNoLogits(embedding []float32, pos int) error {
 			return rd.resetErr
 		}
 	}
-	return rd.runner.RunNoLogits(embedding, pos, pos)
+	return rd.runner.RunNoLogits(rd.applyLearnedPos(embedding, pos), pos, pos)
 }
 
 // ForwardN runs K tokens at startPos..startPos+K-1 in one command buffer. It lazily
@@ -426,7 +477,7 @@ func (rd *residentDecoder) ForwardN(embeddings [][]float32, startPos int) ([][]f
 		}
 		rd.batch = append(rd.batch, r)
 	}
-	out, err := kernels.RunBatch(rd.c, rd.batch, embeddings, startPos)
+	out, err := kernels.RunBatch(rd.c, rd.batch, rd.applyLearnedPosBatch(embeddings, startPos), startPos)
 	if err != nil {
 		return nil, err
 	}

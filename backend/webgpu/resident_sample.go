@@ -20,6 +20,7 @@ func (rd *residentDecoder) ForwardSample(embedding []float32, pos int, temperatu
 			return 0, rd.resetErr
 		}
 	}
+	embedding = rd.applyLearnedPos(embedding, pos)
 	invT := float32(1 / temperature)
 	if math.IsInf(float64(invT), 0) { // absurdly small temperature: greedy, as the host does
 		logits, err := rd.runner.Run(embedding, pos, pos)

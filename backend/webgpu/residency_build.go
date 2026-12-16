@@ -339,6 +339,11 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	if err != nil {
 		return err
 	}
+	if len(w.FinalNormBias) > 0 {
+		if rd.rm.FinalNormBias, err = bs.up32(w.FinalNormBias); err != nil {
+			return err
+		}
+	}
 	// Granite-4.0-H, the Mamba/attention hybrid: rmul folds ResidMul into every residual-add weight; lmMult folds
 	// 1/LogitScale into the head. mambaP carries the model-level SSM geometry (per-layer mixer kind from m.GraniteMambaLayer).
 	gNH, gHd, gDS, gNG, gK, _, gResidMul, gLogitScale, _, granOK := graniteParams(m.BackendView().Spec())
@@ -480,13 +485,16 @@ func (bs *webgpuBuild) bindRunner() error {
 	if beta, _ := m.BackendView().AttnTempParams(); beta != 0 {
 		rd.rm.AttnTemp = m.BackendView().AttnTempScale
 	}
-	rd.rm.ActG32 = m.ActQuantGroup() == 32          // per-32 activation scales (staticResidentDecline admitted the shape)
-	rd.rm.Pairwise = m.BackendView().PairwiseRoPE() // FeatPairwiseRoPE — the pairwise rope twins
-	rd.rm.LayerNorm = m.BackendView().LayerNorm()   // FeatLayerNorm — LayerNormQuantWGSL for every norm
-	if rd.rm.LayerNorm && len(m.Weights().FinalNormBias) > 0 {
-		return fmt.Errorf("gpu: a LayerNorm bias is not implemented on webgpu")
-	}
+	rd.rm.ActG32 = m.ActQuantGroup() == 32           // per-32 activation scales (staticResidentDecline admitted the shape)
+	rd.rm.Pairwise = m.BackendView().PairwiseRoPE()  // FeatPairwiseRoPE — the pairwise rope twins
+	rd.rm.LayerNorm = m.BackendView().LayerNorm()    // FeatLayerNorm — LayerNormQuantWGSL / LayerNormBiasQuantWGSL
 	rd.rm.Parallel = m.BackendView().ParallelBlock() // FeatParallelBlock — the MLP reads the attention's input
+	rd.rm.NonGatedMLP = m.BackendView().NonGatedMLP() && !bs.nemoOK
+	rd.rm.NonGatedGELUTanh = rd.rm.NonGatedMLP && m.BackendView().GatedAct() == 0
+	if m.BackendView().LearnedPos() {
+		rd.learnedPos = true
+		rd.posEmbed = m.BackendView().PosEmbed()
+	}
 	scale, addOne := m.AttnScale(), m.BackendView().RMSAddOne()
 	if bs.mlaOK { // MLA scores over qk_head_dim, not HeadDim — use the resolved score scale
 		scale = float32(bs.mlaAttnScale)
