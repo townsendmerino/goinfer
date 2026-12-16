@@ -1885,6 +1885,7 @@
       "chat",
       "decoder",
       "decoder/fit",
+      "decoder/resident",
       "embeddinggemma2",
       "internal/app/fitcmd",
       "internal/app/loadflags",

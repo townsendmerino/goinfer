@@ -24,8 +24,8 @@ var probeQuants = []string{"int4", "int8int8"}
 // notResident are the fixtures Metal does not run resident at each quant, which the probe must name as not probed.
 var notResident = map[string][]string{"int8int8": {"qwen35vl-tiny", "qwen35-tiny"}}
 
-// probeFixtures are the decoder's self-test fixtures (decoder/selftestdata, byte-identical copies of these).
-var probeFixtures = []string{"qwen35vl-tiny", "llama-tiny", "gemma3-vl-tiny", "qwen35-tiny"}
+// probeFixtures are the decoder's self-test fixtures (decoder/selftestdata), loaded as the probe writes them.
+var probeFixtures = []string{"qwen35vl-tiny", "llama-tiny", "gemma3-vl-tiny", "qwen35-tiny", "llama-fastprefill-tiny"}
 
 func requireMetal(t *testing.T) {
 	t.Helper()
@@ -42,7 +42,11 @@ func TestResidentSelfTest_fixturePathsOnMetal(t *testing.T) {
 	requireMetal(t)
 	for _, quant := range []string{"int4", "int8int8", "int4mix"} {
 		for _, fx := range probeFixtures {
-			m, err := decoder.Load("../../testdata/"+fx, decoder.Options{Backend: "metal", Quant: quant})
+			dir := t.TempDir()
+			if err := decoder.WriteSelfTestFixtureForTest(dir, fx); err != nil {
+				t.Fatal(err)
+			}
+			m, err := decoder.Load(dir, decoder.Options{Backend: "metal", Quant: quant})
 			if err != nil {
 				t.Logf("%-8s %-15s load: %v", quant, fx, err)
 				continue

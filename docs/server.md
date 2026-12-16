@@ -1306,16 +1306,16 @@ again, so a bad tier degrades to the next one instead of producing wrong numbers
 `GET /health` under `selftest` (always an array: `backend`, `status` of `pass`, `repaired`, `declined` or `skipped`, `elapsed_ms`, and `mismatches` and `stepped_down` when there are any). `-no-selftest` skips it (on `goinfer-chat`
 too) for a machine it misjudges; `check --hardware` says what it found.
 
-A GPU backend gets the same treatment at model level: once per process and quant, right after the first resident is built (so the device context is already held), four tiny committed checkpoints (a dense Llama,
-Gemma 3's GELU-tanh and QK-norm, and two Qwen3.5 hybrids with DeltaNet layers, one a MoE; one reaches past 256 keys) run through the resident path and through the CPU path in the same binary. Every position's logits
+A GPU backend gets the same treatment at model level: once per process and quant, right after the first resident is built (so the device context is already held), five tiny committed checkpoints (a dense Llama,
+Gemma 3's GELU-tanh and QK-norm, two Qwen3.5 hybrids with DeltaNet layers, one a MoE, one reaching past 256 keys, and a dense head-dim-64 Llama over a 512-position prompt) run through the resident path and through the CPU path in the same binary. Every position's logits
 must agree with the CPU's to cosine 0.995 and relative L2 0.10 (the bars the resident-versus-CPU parity gates already hold), and a batched prefill is held to the same. **On a mismatch or non-finite logits that model's
 resident is dropped and it continues on the CPU path**, with the reason on its decode path and one `WARN: self-test:` line; nothing crashes. A checkpoint that cannot go resident on that backend at that quant (Phi-3 on CUDA, a
 MoE at int8 on CUDA) is named in the result and counts as unchecked, never as passed. **Cost: about 0.9 s once per process and quant** on an RTX 2070 SUPER (0.6 s of it the 264-position Qwen3.5 fixture), and about 1.8 s
 when `check --hardware` runs it cold, because the device context is then created for it; the first figure is far over the 5 ms the plan hoped for, and `-no-selftest` skips it. On that card the margins are cosine 0.9994
-and relative L2 0.035 (int4), and 0.9999 and 0.017 (int8int8): the report prints the observed worst figures beside the bars. **CUDA, WebGPU and Metal are covered,
-up to the fixtures' length.** The longest fixture prompt is 264 positions, and CUDA's fast prefill starts at a prompt of 512, so the kernels a prompt that long
-takes (the fused attention, and the tensor-core GEMMs `gemm_w4a8_mma` and, on compute capability 8.0 and newer, `gemm_w4a8_tc80`) are not checked at start;
-`gemm_w4a8_tc80` has never run on a machine of this project's (`docs/hardware-matrix.md`). On Metal the same four checkpoints take about 0.5 s at int4 and 0.2 s at int8int8 once per process and quant (about 1.4 s cold in `check --hardware`), with margins on an
+and relative L2 0.035 (int4), and 0.9999 and 0.017 (int8int8): the report prints the observed worst figures beside the bars. **CUDA, WebGPU and Metal are covered.** The fifth checkpoint's prompt is 512 positions, CUDA's fast prefill floor, so its batched prefill takes the kernels a
+prompt that long takes (the fused attention, and the tensor-core GEMMs `gemm_w4a8_mma` and, on compute capability 8.0 and newer, `gemm_w4a8_tc80`); a test holds
+the longest probe at that floor. The cost and margin figures in this paragraph were measured with the first four checkpoints; on the CPU side the fifth adds about
+0.1 s to about 0.2 s (an Intel MacBook Pro running Linux). `gemm_w4a8_tc80` has never run on a machine of this project's (`docs/hardware-matrix.md`). On Metal the same four checkpoints take about 0.5 s at int4 and 0.2 s at int8int8 once per process and quant (about 1.4 s cold in `check --hardware`), with margins on an
 M1 Pro of cosine 0.99937 and relative L2 0.0358 (int4, all four checkpoints) and 0.99971 and 0.0243 (int8int8). At int8int8 Metal re-quantizes the two Qwen3.5 hybrids to int4 (it has no native int8 path
 for DeltaNet), so those two are named as re-quantized and not compared: judging an int4 resident against the CPU at int8int8 would decline a healthy Mac. int4mix is not probed (it is GGUF-only and the
 checkpoints are not). **Those bars were measured on that one Mac**; other Apple GPUs (M2, M3, M4) are held to them unmeasured, with the same risk of a false decline as below. On WebGPU the same four checkpoints take 1.2-1.4 s once per process and quant,

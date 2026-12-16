@@ -10,6 +10,7 @@ import (
 
 	gpu "github.com/townsendmerino/goinfer/backend/cuda/internal/gpudev"
 	"github.com/townsendmerino/goinfer/backend/cuda/internal/launchgeom"
+	"github.com/townsendmerino/goinfer/decoder/resident"
 	"github.com/townsendmerino/goinfer/internal/runtime/batchplan"
 	"github.com/townsendmerino/goinfer/internal/runtime/mem"
 )
@@ -260,7 +261,7 @@ const (
 // fails at K=256 for the two levers combined. Moving it DOWN requires a passing fidelity-gate cell at the new depth, not
 // an argument that the curve looks smooth (docs/code-notes/cuda.md#fastPrefillFloor,
 // docs/measurements/prefill-l2l3-phase3-2026-09-05.md).
-const fastPrefillFloor = 512
+const fastPrefillFloor = resident.CUDAFastPrefillFloor
 
 // fastPrefillFloorFor returns the floor, allowing an experiment to move it. Set
 // GOINFER_CUDA_FAST_PREFILL_FLOOR to override; 0 disables the floor entirely (both levers engage
