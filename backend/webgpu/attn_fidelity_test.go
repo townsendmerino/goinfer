@@ -5,6 +5,7 @@ package webgpu
 import (
 	"bufio"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"github.com/townsendmerino/goinfer/backend/webgpu/internal/kernels"
@@ -711,146 +712,256 @@ func logitCosRelL2(got, want []float32) (cos, relL2 float64) {
 	return cos, relL2
 }
 
-// TestSpark25ResidentParityWebGPU checks that Spark-X2.5 loads resident on WebGPU (mixed local/global
-// RoPE table lengths, head-wise sigmoid attention output gate, and exact-erf gated GELU) and matches
-// CPU forward logits across multiple positions (including pos > 0 and beyond the sliding window of 8),
-// at int8int8, int4, and int8int8/g32, plus Reset replay invariance and batched-prefill decline.
+// TestSpark25ResidentParityWebGPU holds Spark-X2.5 resident on WebGPU (mixed local/global RoPE table lengths, the head-wise
+// sigmoid attention output gate, exact-erf gated GELU, sliding window 8) to the CPU at the same options over 24 positions,
+// at int8int8, int4 and int8int8/g32, then replays its own logits after Reset and is refused a batched prefill.
+//
+// It runs on sparkScaledFixture, not spark2-5-tiny as committed: at the tiny fixture's 0.02 weight scale the MLP gate sits in
+// GELU's linear region and attention is near uniform, so erf, tanh and SiLU agree and a wrong RoPE table cannot be seen.
+// Each cell's bars (worst cosine, median cosine, worst relL2) sit just under the lower of its readings on the
+// WebGPU-over-Metal and the Vulkan adapter, and each plant must read plantMargin under the cell's worst-cosine bar.
+// tanh-for-erf is too close to see here; kernels.TestGegluErfUp_matchesErf tells those two apart.
 func TestSpark25ResidentParityWebGPU(t *testing.T) {
 	if c, err := kernels.New(); err != nil {
 		t.Skipf("no WebGPU adapter: %v", err)
 	} else {
 		c.Close()
 	}
+	fixture := sparkScaledFixture(t, "../../decoder/testdata/spark2-5-tiny")
 
-	const fixture = "../../decoder/testdata/spark2-5-tiny"
-	const n = 12 // > sliding_window (8) so both local windowed and global partial-RoPE layers are exercised
-
-	cases := []struct {
-		name      string
-		quant     string
-		actGroup  int
-		cosBar    float64
-		medCosBar float64
-		relBar    float64
-	}{
-		{"int8int8", "int8int8", 0, 0.9998, 0.99985, 0.020},
-		{"int4", "int4", 0, 0.9998, 0.99985, 0.020},
-		{"int8int8_g32", "int8int8", 32, 0.9998, 0.99985, 0.020},
+	const plantMargin = 0.002
+	type plant struct {
+		name string
+		mod  func(*kernels.RunModel)
+	}
+	// The fixture's last layer is its one global layer: head_dim 32 at partial_rotary_factor 0.25 (Ghalf 4, theta 5e6);
+	// the three local layers rotate all 16 pairs of the theta-1e4 table.
+	global := func(rm *kernels.RunModel) *kernels.RunLayer { return &rm.Layers[len(rm.Layers)-1] }
+	plants := []plant{
+		{"erf GELU replaced by SiLU", func(rm *kernels.RunModel) { rm.GatedGELUErf = false }},
+		{"AttnGate dropped", func(rm *kernels.RunModel) {
+			for i := range rm.Layers {
+				rm.Layers[i].AttnGate = nil
+			}
+		}},
+		{"global layer on the local table at the local half", func(rm *kernels.RunModel) {
+			g := global(rm)
+			g.InvFreq, g.Ghalf = rm.Layers[0].InvFreq, rm.RopeHalf
+		}},
+		{"global layer on the local table at its own half", func(rm *kernels.RunModel) { global(rm).InvFreq = rm.Layers[0].InvFreq }},
+		{"local layers at the global half", func(rm *kernels.RunModel) { rm.RopeHalf = global(rm).Ghalf }},
 	}
 
+	cases := []struct {
+		name                   string
+		quant                  string
+		actGroup               int
+		cosBar, medBar, relBar float64
+	}{
+		{"int8int8", "int8int8", 0, 0.9985, 0.9995, 0.05},
+		{"int4", "int4", 0, 0.9985, 0.9995, 0.05},
+		{"int8int8_g32", "int8int8", 32, 0.9992, 0.9997, 0.035},
+	}
 	for _, tc := range cases {
+		o := decoder.Options{Quant: tc.quant, ActQuantGroup: tc.actGroup}
 		t.Run(tc.name, func(t *testing.T) {
-			cpuOpts := decoder.Options{Quant: tc.quant, ActQuantGroup: tc.actGroup, Backend: "cpu"}
-			cpu, err := decoder.Load(fixture, cpuOpts)
-			if err != nil {
-				t.Fatalf("load CPU (%s): %v", tc.name, err)
+			r := sparkParityWebGPU(t, fixture, o, nil)
+			t.Logf("%s: path=%s worst cos=%.6f median cos=%.6f worst relL2=%.4g (bars %g, %g, %g)",
+				tc.name, r.path, r.worstCos, r.medCos, r.worstRel, tc.cosBar, tc.medBar, tc.relBar)
+			if r.worstCos < tc.cosBar || r.medCos < tc.medBar || r.worstRel > tc.relBar {
+				t.Errorf("%s is outside the bars: worst cos %.6f (want >= %g), median cos %.6f (want >= %g), relL2 %.4g (want <= %g)",
+					tc.name, r.worstCos, tc.cosBar, r.medCos, tc.medBar, r.worstRel, tc.relBar)
 			}
-			defer cpu.Close()
-
-			gpuOpts := decoder.Options{Quant: tc.quant, ActQuantGroup: tc.actGroup, Backend: "webgpu"}
-			m, err := decoder.Load(fixture, gpuOpts)
-			if err != nil {
-				t.Fatalf("load WebGPU (%s): %v", tc.name, err)
+			if r.replay < 0.9999999 {
+				t.Errorf("replay after Reset drifted: worst self-cosine %.9f < 0.9999999", r.replay)
 			}
-			defer m.Close()
-
-			rd, ok := m.ResidentForwardForTest().(*residentDecoder)
-			if !ok || rd == nil {
-				t.Fatalf("spark2-5-tiny (%s) did not load resident on webgpu: %s", tc.name, m.ResidentDecline())
-			}
-			if !rd.rm.GatedGELUErf || rd.rm.GatedGELU {
-				t.Fatalf("unexpected gated GELU flags: GatedGELUErf=%v GatedGELU=%v", rd.rm.GatedGELUErf, rd.rm.GatedGELU)
-			}
-			var hasLocalFull, hasGlobalPartial, hasGate bool
-			for _, l := range rd.rm.Layers {
-				if l.AttnGate != nil {
-					hasGate = true
-				}
-				if l.IsLocal && l.Ghd == 0 && rd.rm.RopeHalf == 16 {
-					hasLocalFull = true
-				}
-				if !l.IsLocal && l.Ghd == 32 && l.Ghalf == 4 {
-					hasGlobalPartial = true
-				}
-			}
-			if !hasGate || !hasLocalFull || !hasGlobalPartial {
-				t.Fatalf("unexpected Spark-X2.5 resident layout: hasGate=%v hasLocalFull=%v hasGlobalPartial=%v ropeHalf=%d",
-					hasGate, hasLocalFull, hasGlobalPartial, rd.rm.RopeHalf)
-			}
-
-			_, _, _, _, _, _, vocab := cpu.Dims()
-			toks := make([]int, n)
-			for i := range toks {
-				toks[i] = (i*37 + 3) % vocab
-			}
-
-			cache := cpu.NewCache(n)
-			want := make([][]float32, n)
-			for i, tok := range toks {
-				l, err := cpu.ForwardForTest(tok, cache)
-				if err != nil {
-					t.Fatalf("cpu forward[%d]: %v", i, err)
-				}
-				want[i] = slices.Clone(l)
-			}
-
-			rd.Reset()
-			embs := make([][]float32, n)
-			firstRun := make([][]float32, n)
-			cosines := make([]float64, n)
-			worstCos, worstRel := 1.0, 0.0
-			for i, tok := range toks {
-				embs[i] = m.EmbedResidentForTest(tok)
-				got, err := rd.Forward(embs[i], i)
-				if err != nil {
-					t.Fatalf("webgpu forward[%d]: %v", i, err)
-				}
-				firstRun[i] = slices.Clone(got)
-				c, r := logitCosRelL2(got, want[i])
-				cosines[i] = c
-				if c < worstCos {
-					worstCos = c
-				}
-				if r > worstRel {
-					worstRel = r
-				}
-			}
-			slices.Sort(cosines)
-			medCos := cosines[len(cosines)/2]
-			t.Logf("%s: path=%s worstCos=%.6f medCos=%.6f worstRelL2=%.4g (bars: cos>=%.4f med>=%.4f relL2<=%.3g)",
-				tc.name, m.DecodePath(), worstCos, medCos, worstRel, tc.cosBar, tc.medCosBar, tc.relBar)
-			if worstCos < tc.cosBar {
-				t.Errorf("worst cosine %.6f < %.4f", worstCos, tc.cosBar)
-			}
-			if medCos < tc.medCosBar {
-				t.Errorf("median cosine %.6f < %.4f", medCos, tc.medCosBar)
-			}
-			if worstRel > tc.relBar {
-				t.Errorf("worst relL2 %.4g > %.3g", worstRel, tc.relBar)
-			}
-
-			// Replay invariance after Reset.
-			rd.Reset()
-			worstReplay := 1.0
-			for i := range toks {
-				got, err := rd.Forward(embs[i], i)
-				if err != nil {
-					t.Fatalf("webgpu replay[%d]: %v", i, err)
-				}
-				c, _ := logitCosRelL2(got, firstRun[i])
-				if c < worstReplay {
-					worstReplay = c
-				}
-			}
-			if worstReplay < 0.9999999 {
-				t.Errorf("replay after Reset drifted: worst self-cosine %.9f < 0.9999999", worstReplay)
-			}
-
-			// Batched prefill declines on Spark-X2.5 (GatedGELUErf + AttnGate + partial RoPE).
-			rd.Reset()
-			if _, err := rd.PrefillLast(context.Background(), embs[:4], 0); err == nil {
+			if r.prefillRan {
 				t.Error("PrefillLast succeeded on Spark-X2.5; want decline")
 			}
 		})
+		for _, p := range plants {
+			t.Run("planted: "+p.name+"/"+tc.name, func(t *testing.T) {
+				r := sparkParityWebGPU(t, fixture, o, p.mod)
+				t.Logf("planted %s, %s: worst cos=%.6f median cos=%.6f relL2=%.4g against the bar %g",
+					p.name, tc.name, r.worstCos, r.medCos, r.worstRel, tc.cosBar)
+				if r.worstCos >= tc.cosBar-plantMargin {
+					t.Errorf("with %s, %s reads worst cos %.6f, not below the bar %g by %g: the test does not see it",
+						p.name, tc.name, r.worstCos, tc.cosBar, plantMargin)
+				}
+			})
+		}
 	}
+}
+
+// sparkScaledFixture writes a copy of the Spark-X2.5 checkpoint at src into a test temp dir with every gate_proj scaled by
+// 12 and the q and k rows of every q_k_v_proj by 8, and returns its path. The scale moves the MLP gate's pre-activation out
+// of GELU's linear region and sharpens attention, so the activation and the RoPE tables reach the logits. It skips when the
+// weights are absent.
+func sparkScaledFixture(t *testing.T, src string) string {
+	t.Helper()
+	const gateScale, qkScale = 12, 8
+	raw, err := os.ReadFile(filepath.Join(src, "model.safetensors"))
+	if err != nil {
+		t.Skipf("no fixture at %s: %v", src, err)
+	}
+	var cfg struct {
+		HeadDim int `json:"head_dim"`
+		NHeads  int `json:"num_attention_heads"`
+		NKV     int `json:"num_key_value_heads"`
+	}
+	cfgRaw, err := os.ReadFile(filepath.Join(src, "config.json"))
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
+		t.Fatalf("parse config: %v", err)
+	}
+	qkRows := (cfg.NHeads + cfg.NKV) * cfg.HeadDim
+
+	if len(raw) < 8 {
+		t.Fatalf("%s: truncated safetensors", src)
+	}
+	hlen := binary.LittleEndian.Uint64(raw[:8])
+	var hdr map[string]json.RawMessage
+	if err := json.Unmarshal(raw[8:8+hlen], &hdr); err != nil {
+		t.Fatalf("parse safetensors header: %v", err)
+	}
+	data := raw[8+hlen:]
+	var nGate, nQKV int
+	for name, msg := range hdr {
+		var ti struct {
+			Dtype   string `json:"dtype"`
+			Shape   []int  `json:"shape"`
+			Offsets [2]int `json:"data_offsets"`
+		}
+		if name == "__metadata__" || json.Unmarshal(msg, &ti) != nil {
+			continue
+		}
+		var s float32
+		end := ti.Offsets[1]
+		switch {
+		case strings.HasSuffix(name, ".mlp.gate_proj.weight"):
+			s, nGate = gateScale, nGate+1
+		case strings.HasSuffix(name, ".self_attn.q_k_v_proj.weight"):
+			if len(ti.Shape) != 2 || ti.Shape[0] <= qkRows {
+				t.Fatalf("%s: shape %v has no v rows after %d q and k rows", name, ti.Shape, qkRows)
+			}
+			s, nQKV, end = qkScale, nQKV+1, ti.Offsets[0]+qkRows*ti.Shape[1]*4
+		default:
+			continue
+		}
+		if ti.Dtype != "F32" {
+			t.Fatalf("%s: dtype %s, want F32", name, ti.Dtype)
+		}
+		for off := ti.Offsets[0]; off < end; off += 4 {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(data[off:])) * s
+			binary.LittleEndian.PutUint32(data[off:], math.Float32bits(v))
+		}
+	}
+	if nGate == 0 || nGate != nQKV {
+		t.Fatalf("%s: scaled %d gate_proj and %d q_k_v_proj tensors; want one of each per layer", src, nGate, nQKV)
+	}
+
+	dir := t.TempDir()
+	for _, f := range []string{"config.json", "generation_config.json"} {
+		b, err := os.ReadFile(filepath.Join(src, f))
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "model.safetensors"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// sparkParity is one run of sparkParityWebGPU.
+type sparkParity struct {
+	path                       string
+	worstCos, medCos, worstRel float64
+	replay                     float64
+	prefillRan                 bool
+}
+
+// sparkParityWebGPU decodes 24 positions of the Spark-X2.5 checkpoint at ckpt resident on WebGPU against the CPU at options
+// o, its runner rebuilt by plantRunner(mod) when mod is non-nil. It fails unless the build went resident with the
+// Spark-X2.5 layout: exact-erf gated GELU, an AttnGate, full-rotation local layers and a partial-rotation global layer.
+func sparkParityWebGPU(t *testing.T, ckpt string, o decoder.Options, mod func(*kernels.RunModel)) sparkParity {
+	t.Helper()
+	const n = 24 // three times the sliding window of 8
+	o.Backend = "cpu"
+	cpu, err := decoder.Load(ckpt, o)
+	if err != nil {
+		t.Fatalf("load cpu: %v", err)
+	}
+	defer cpu.Close()
+	o.Backend = "webgpu"
+	m, err := decoder.Load(ckpt, o)
+	if err != nil {
+		t.Fatalf("load webgpu: %v", err)
+	}
+	defer m.Close()
+	rd, ok := m.ResidentForwardForTest().(*residentDecoder)
+	if !ok || rd == nil {
+		t.Fatalf("did not load resident on webgpu: %s", m.ResidentDecline())
+	}
+	if !rd.rm.GatedGELUErf || rd.rm.GatedGELU {
+		t.Fatalf("unexpected gated GELU flags: GatedGELUErf=%v GatedGELU=%v", rd.rm.GatedGELUErf, rd.rm.GatedGELU)
+	}
+	var hasLocalFull, hasGlobalPartial, hasGate bool
+	for _, l := range rd.rm.Layers {
+		hasGate = hasGate || l.AttnGate != nil
+		hasLocalFull = hasLocalFull || (l.IsLocal && l.Ghd == 0 && rd.rm.RopeHalf == 16)
+		hasGlobalPartial = hasGlobalPartial || (!l.IsLocal && l.Ghd == 32 && l.Ghalf == 4)
+	}
+	if !hasGate || !hasLocalFull || !hasGlobalPartial || rd.rm.Layers[len(rd.rm.Layers)-1].IsLocal {
+		t.Fatalf("unexpected Spark-X2.5 resident layout: hasGate=%v hasLocalFull=%v hasGlobalPartial=%v ropeHalf=%d",
+			hasGate, hasLocalFull, hasGlobalPartial, rd.rm.RopeHalf)
+	}
+	if mod != nil {
+		plantRunner(t, rd, mod)
+	}
+
+	_, _, _, _, _, _, vocab := cpu.Dims()
+	cache := cpu.NewCache(n)
+	rd.Reset()
+	p := sparkParity{path: m.DecodePath(), worstCos: 1}
+	embs, firstRun, cosines := make([][]float32, n), make([][]float32, n), make([]float64, n)
+	for i := range n {
+		tok := (i*37 + 3) % vocab
+		want, err := cpu.ForwardForTest(tok, cache)
+		if err != nil {
+			t.Fatalf("cpu forward[%d]: %v", i, err)
+		}
+		embs[i] = m.EmbedResidentForTest(tok)
+		got, err := rd.Forward(embs[i], i)
+		if err != nil {
+			t.Fatalf("webgpu forward[%d]: %v", i, err)
+		}
+		firstRun[i] = slices.Clone(got)
+		c, r := logitCosRelL2(got, want)
+		cosines[i] = c
+		p.worstCos, p.worstRel = math.Min(p.worstCos, c), math.Max(p.worstRel, r)
+	}
+	slices.Sort(cosines)
+	p.medCos = cosines[n/2]
+
+	rd.Reset()
+	p.replay = 1
+	for i := range n {
+		got, err := rd.Forward(embs[i], i)
+		if err != nil {
+			t.Fatalf("webgpu replay[%d]: %v", i, err)
+		}
+		c, _ := logitCosRelL2(got, firstRun[i])
+		p.replay = math.Min(p.replay, c)
+	}
+
+	rd.Reset()
+	_, err = rd.PrefillLast(context.Background(), embs[:4], 0)
+	p.prefillRan = err == nil
+	return p
 }
