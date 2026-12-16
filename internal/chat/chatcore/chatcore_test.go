@@ -39,6 +39,33 @@ func TestParseJV_preservesKeyOrderAndNumbers(t *testing.T) {
 	}
 }
 
+// TestPyNumber_matchesPythonLoadsDumps pins PyNumber and PyLoadsDumps to Python's
+// json.dumps(json.loads(lit)); the want column was printed by CPython 3.12.
+func TestPyNumber_matchesPythonLoadsDumps(t *testing.T) {
+	for _, c := range []struct{ lit, want string }{
+		{"0", "0"}, {"-0", "0"}, {"2.50", "2.5"}, {"1e3", "1000.0"}, {"1E3", "1000.0"}, {"-1e3", "-1000.0"},
+		{"1.0", "1.0"}, {"1e2", "100.0"}, {"0.0", "0.0"}, {"-0.0", "-0.0"},
+		{"12345678901234567890", "12345678901234567890"}, {"1e16", "1e+16"}, {"1e15", "1000000000000000.0"},
+		{"9999999999999998.0", "9999999999999998.0"}, {"1234567890123456.7", "1234567890123456.8"},
+		{"0.0001", "0.0001"}, {"0.00001", "1e-05"}, {"1e-05", "1e-05"}, {"1.5e-7", "1.5e-07"}, {"123e-2", "1.23"},
+		{"1e400", "Infinity"}, {"-1e400", "-Infinity"}, {"1e-400", "0.0"}, {"5e-324", "5e-324"},
+		{"1.7976931348623157e308", "1.7976931348623157e+308"}, {"0.1", "0.1"}, {"100.0e0", "100.0"},
+		{"3.14159265358979323846", "3.141592653589793"}, {"2.5E+10", "25000000000.0"}, {"1e22", "1e+22"},
+		{"-2.5e-5", "-2.5e-05"},
+	} {
+		if got := PyNumber(c.lit); got != c.want {
+			t.Errorf("PyNumber(%s) = %s, want %s", c.lit, got, c.want)
+		}
+	}
+	v, err := ParseJV([]byte(`{"z":2.50,"o":{"b":[1,1e3,"\u00e9"]},"n":null}`))
+	if err != nil {
+		t.Fatalf("ParseJV: %v", err)
+	}
+	if got, want := PyLoadsDumps(v), `{"z": 2.5, "o": {"b": [1, 1000.0, "é"]}, "n": null}`; got != want {
+		t.Errorf("PyLoadsDumps = %q, want %q", got, want)
+	}
+}
+
 func TestQwenAssistant_andStripChannels(t *testing.T) {
 	turns := []Turn{
 		{Role: "user", Content: "q1"},

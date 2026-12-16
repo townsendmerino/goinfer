@@ -93,6 +93,7 @@ type Template struct {
 	templateThinking
 	templateTools
 	templateVocab
+	enc chatEncoding
 }
 
 func newTemplate(name string, stops []string, render func(system string, turns []Turn) []Segment) *Template {
@@ -120,6 +121,9 @@ func (t *Template) Render(system string, turns []Turn) string {
 // EncodeSegments. On legitimate input the token stream equals Encode(Render(...)).
 func (t *Template) RenderSegments(system string, turns []Turn) []Segment {
 	system = t.systemOr(system)
+	if t.enc != nil {
+		return t.enc.Render(t.encOpts(), system, turns, nil)
+	}
 	var segs []Segment
 	if t.reason != nil && t.think != ThinkAsIs {
 		segs = t.renderThinking(system, turns)
@@ -174,8 +178,9 @@ func (t *Template) StopIDs(tok *tokenizer.Tokenizer) []int {
 // GGUF/HF tokenizer metadata, possibly empty) and a vocab-membership probe used
 // only for the bare-checkpoint fallback.
 type Meta struct {
-	ChatTemplate string
-	HasToken     func(string) bool
+	ChatTemplate   string
+	HasToken       func(string) bool
+	TokenizerClass string
 }
 
 // ErrUnknownTemplate means neither the chat-template string nor the vocab
@@ -195,6 +200,9 @@ func Detect(meta Meta) (*Template, error) {
 }
 
 func detect(meta Meta) (*Template, error) {
+	if t := detectCustomEncoding(meta); t != nil {
+		return t, nil
+	}
 	if t := meta.ChatTemplate; t != "" {
 		switch {
 		// Order matters: the more specific fingerprint is tested before its generic sibling. Harmony before Gemma 4 (both

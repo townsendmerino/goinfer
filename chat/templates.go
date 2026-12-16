@@ -189,10 +189,38 @@ func NormalizeReasoningEffort(s string) (string, bool) {
 	return "", false
 }
 
-// WithReasoningEffort returns a copy of a Harmony (gpt-oss) template that writes effort on its `Reasoning:` line — the only family
-// whose own template takes the knob. For every other template, or an effort that is not low/medium/high, it returns t unchanged,
-// which is what keeps a client that sends a bare reasoning_effort to every endpoint (dsh does) from changing any other model's prompt.
+// RequestEffort reports whether s is a reasoning effort a request may name for some family — low,
+// medium, high, xhigh or off, any case — and returns it lower-cased. Each family takes its own
+// subset (WithReasoningEffort); CheckReasoningEffort refuses one a family declares it does not take.
+// "none" is not an effort: it is the thinking-off switch.
+func RequestEffort(s string) (string, bool) {
+	switch e := strings.ToLower(strings.TrimSpace(s)); e {
+	case "low", "medium", "high", "xhigh", "off":
+		return e, true
+	}
+	return "", false
+}
+
+// WithReasoningEffort returns a copy of t with the requested reasoning effort when t's family
+// supports one (Harmony: low/medium/high; Inkling 2: none..max; Qwen 4: xhigh/high/low/off/none).
+// For any other template or an effort the family does not recognize, it returns t unchanged so a
+// client sending reasoning_effort to every endpoint does not alter other models' prompts.
 func (t *Template) WithReasoningEffort(effort string) *Template {
+	if t != nil && t.enc != nil {
+		ee, ok := t.enc.(effortEncoding)
+		if !ok {
+			return t
+		}
+		if e, ok := ee.NormalizeEffort(effort); ok {
+			c := *t
+			c.effort = e
+			if te, ok := t.enc.(thinkingEncoding); ok {
+				c.reason = te.Reasoning(c.encOpts())
+			}
+			return &c
+		}
+		return t
+	}
 	if t != nil && t.name == "inkling2" {
 		if lv, ok := inklingEfforts[strings.ToLower(strings.TrimSpace(effort))]; ok {
 			return t.inklingWith(strconv.FormatFloat(lv, 'g', -1, 64), t.think)

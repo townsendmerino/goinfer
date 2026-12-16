@@ -76,3 +76,21 @@ func TestResolveThink(t *testing.T) {
 		t.Error("expected error on negative budget")
 	}
 }
+
+// TestResolveThink_effortNames pins the efforts a request may name (chat.RequestEffort): xhigh and off pass through for the
+// families that take them (Qwen 4, Inkling 2); "none" is the thinking-off switch, not an effort; anything else is dropped.
+func TestResolveThink_effortNames(t *testing.T) {
+	for in, want := range map[string]string{"xhigh": "xhigh", " XHigh ": "xhigh", "off": "off", "low": "low", "medium": "medium", "high": "high",
+		"none": "", "minimal": "", "max": "", "": ""} {
+		ts, err := ResolveThink(chat.ThinkTemplate, FormatSplit, ThinkRequest{ReasoningEffort: in})
+		if err != nil {
+			t.Fatalf("ResolveThink(%q): %v", in, err)
+		}
+		if ts.Effort != want {
+			t.Errorf("ResolveThink(%q).Effort = %q, want %q", in, ts.Effort, want)
+		}
+		if off := in == "none"; ts.Explicit != off || (off && ts.Mode != chat.ThinkOff) {
+			t.Errorf("ResolveThink(%q): Explicit=%v Mode=%v", in, ts.Explicit, ts.Mode)
+		}
+	}
+}
