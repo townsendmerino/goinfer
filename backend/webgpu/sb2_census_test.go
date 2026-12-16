@@ -760,9 +760,11 @@ var webgpuMemGaps = func() []memgate.Gap {
 			Item: "MM8 WebGPU, stacked experts", Bytes: func(map[string]int64) int64 { return over }})
 	}
 	stacked("testdata/qwen3vlmoe-tiny int8int8", 16384)
+	stacked("testdata/minicpm5-moe-tiny int8int8", 1536)
 	if runtime.GOARCH != "arm64" { // gpu-darwin's run fires none of these int4 rows: not diagnosed, and not shown to be the architecture rather than the adapter
 		stacked("testdata/gemma4-moe-kv-tiny int4*", 8192)
 		stacked("testdata/qwen3vlmoe-tiny int4*", 8192)
+		stacked("testdata/minicpm5-moe-tiny int4*", 768)
 	}
 	return out
 }()
@@ -772,8 +774,8 @@ const webgpuGateRowsPath = "testdata/memgate_rows.txt"
 
 var webgpuGateRowsUpdate = flag.Bool("memgate.rows.update", false, "have TestMemGate_webgpu rewrite testdata/memgate_rows.txt")
 
-// webgpuMemGapsPin is len(webgpuMemGaps) on this platform: 1 row everywhere and two more off arm64.
-var webgpuMemGapsPin = 1 + map[bool]int{true: 2}[runtime.GOARCH != "arm64"]
+// webgpuMemGapsPin is len(webgpuMemGaps) on this platform: 2 rows everywhere and three more off arm64.
+var webgpuMemGapsPin = 2 + map[bool]int{true: 3}[runtime.GOARCH != "arm64"]
 
 // webgpuGatePlantForTest, when set, runs on a row's resident after its generation and before the ledger is read; the function it returns
 // runs after that read, so the plant is released before Close and the package's own ledger check stays clean.

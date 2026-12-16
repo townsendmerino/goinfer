@@ -247,7 +247,7 @@ var admissionGolden = map[string][]string{
 	"gemma4_text":         {"cuda", "metal", "webgpu"},
 	"gemma4_unified_text": {"cuda", "metal", "webgpu"},
 	"glm4_moe":            {"cuda", "metal", "webgpu"},
-	"minicpm5_moe":        {"cuda", "metal"},
+	"minicpm5_moe":        {"cuda", "metal", "webgpu"},
 	// Laguna: NO resident backend. Its softplus attention output gate and per-layer
 	// query-head count are unimplemented everywhere, and both are silent failures if
 	// skipped (the gate multiplies the whole attention context; a wrong head count
@@ -257,15 +257,15 @@ var admissionGolden = map[string][]string{
 	// unimplemented on every resident backend, and skipping it silently would multiply the wrong
 	// (unmodified) context into o_proj. CPU-only until a bridge lands.
 	"spark2_5":          {"cuda", "metal"},
-	"olmicro":           {"cuda", "metal"},
+	"olmicro":           {"cuda", "metal", "webgpu"},
 	"muse_glimmer":      {},
 	"muse_glimmer_text": {},
 	"nanbeige":          {},
 	"lfm2":              {"cuda", "metal", "webgpu"},
 	"inkling2_loop":     {"cuda", "metal"},           // CUDA and Metal implement OpInkling2; WebGPU declines it
 	"lfm2_vl":           {"cuda", "metal", "webgpu"}, // the same lfm2 decoder
-	"lfm3":              {"cuda", "metal"},
-	"lfm3_vl":           {"cuda", "metal"}, // the same lfm3 decoder
+	"lfm3":              {"cuda", "metal", "webgpu"},
+	"lfm3_vl":           {"cuda", "metal", "webgpu"}, // the same lfm3 decoder
 	"gpt2":              {"cuda", "metal", "webgpu"},
 	// gpt_oss reaches ALL THREE backends, each on end-to-end evidence: metal on the tiny fixture (TestGptOssResidentParity);
 	// cuda on the real 20B, resident on an 8 GB card through --moe-cache-experts (TestGptOssResidentParityCUDA), the stronger
@@ -495,8 +495,9 @@ func TestResidentBackendFeatures_noOverclaim(t *testing.T) {
 			darch.FeatPairwiseRoPE, darch.FeatPairwiseMRoPE, // the pairwise rope twins (gpu.TestGlmOcrResidentParityWebGPU, kernels.TestPairwiseTwins_matchGPTJ)
 			darch.FeatLayerNorm, darch.FeatParallelBlock, // LayerNormQuantWGSL/LayerNormBiasQuantWGSL and shared MLP input (gpu.TestCohereResidentParityWebGPU)
 			darch.FeatNonGatedGELUTanh, darch.FeatLearnedPos, // GeluTanhQuantWGSL, MLP biases, and host-side PosEmbed[pos] (gpu.TestNonGatedGeluResidentParityWebGPU)
-			darch.FeatQKNormPostRoPE, // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
-			darch.FeatShortConv,      // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
+			darch.FeatQKNormPostRoPE,        // per-head QK-norm after RoPE (gpu.TestHunyuanResidentParityWebGPU)
+			darch.FeatShortConv,             // gated depthwise causal short-conv mixer (gpu.TestLFM2ResidentParityWebGPU)
+			darch.FeatAttnOutputGateSigmoid, // separate sigmoid g_proj before o_proj (gpu.TestAttnOutputGateResidentParityWebGPU, kernels.TestAttnGateInPlace_perElementAndPerHead)
 		},
 	}
 	// CUDA's admission reads its operation table; the evidence each

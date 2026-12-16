@@ -311,8 +311,8 @@ var residentBackendFeatures = map[string]map[darch.ResidentFeature]bool{
 		darch.FeatPairwiseMRoPE:    true,
 		darch.FeatLayerNorm:        true, // LayerNormQuantWGSL / LayerNormBiasQuantWGSL
 		darch.FeatParallelBlock:    true,
-		darch.FeatNonGatedGELUTanh: true,                            // GeluTanhQuantWGSL + optional UpBias/DownBias
-		darch.FeatLearnedPos:       true,                            // host-side PosEmbed[pos] add
-		darch.FeatQKNormPostRoPE:   true, darch.FeatShortConv: true, // post-RoPE QK-norm; gated short-conv mixer
+		darch.FeatNonGatedGELUTanh: true,                                                                   // GeluTanhQuantWGSL + optional UpBias/DownBias
+		darch.FeatLearnedPos:       true,                                                                   // host-side PosEmbed[pos] add
+		darch.FeatQKNormPostRoPE:   true, darch.FeatShortConv: true, darch.FeatAttnOutputGateSigmoid: true, // post-RoPE QK-norm; short-conv; sigmoid g_proj gate
 	},
 }

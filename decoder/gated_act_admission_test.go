@@ -154,10 +154,8 @@ func TestGatedGELUErf_sparkNamesIt(t *testing.T) {
 			t.Errorf("%s admits spark2_5", be)
 		}
 		why := residentGateReason(a, be)
-		for _, f := range []darch.ResidentFeature{darch.FeatGatedGELUErf, darch.FeatAttnOutputGateSigmoid} {
-			if !strings.Contains(why, string(f)) {
-				t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, f)
-			}
+		if !strings.Contains(why, string(darch.FeatGatedGELUErf)) {
+			t.Errorf("%s: residentGateReason = %q, want it to name %q", be, why, darch.FeatGatedGELUErf)
 		}
 		missing := m.MissingResidentFeatures(ResidentBackendFeatures(be))
 		if !slices.Contains(missing, darch.FeatGatedGELUErf) {

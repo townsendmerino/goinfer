@@ -264,6 +264,11 @@ type RunLayer struct {
 	// weight stays fused because it is quantized; the split happens on the activation.
 	QGate bool
 
+	// AttnGate is a separate sigmoid attention output gate projection [nH*hd, hidden]
+	// (per-element) or [nH, hidden] (per-head), applied as ctx *= sigmoid(gate) before o_proj
+	// (FeatAttnOutputGateSigmoid). Nil when absent; mutually exclusive with QGate.
+	AttnGate DecodeWeight
+
 	// Gated short-convolution mixer. When IsShortConv, this layer's sequence-mixer
 	// runs the gated depthwise causal conv step (shortconv.go) instead of attention. ScWin is
 	// the [(ConvK-1)*ConvDim] rolling window (oldest first), updated in place per token and

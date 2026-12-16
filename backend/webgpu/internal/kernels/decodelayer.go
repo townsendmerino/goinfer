@@ -320,11 +320,16 @@ func (c *Context) qSplitDevice(qg *DeviceBuffer, n, headDim int) (*DeviceBuffer,
 }
 
 // attnGateInPlace applies ctx *= sigmoid(gate) in place (submit, no poll).
-func (c *Context) attnGateInPlace(ctxv, gate *DeviceBuffer, n int) ([]func(), error) {
+// When hd == 0, gate is per-element [n]; when hd > 0, gate is per-head [n/hd].
+func (c *Context) attnGateInPlace(ctxv, gate *DeviceBuffer, n, hd int) ([]func(), error) {
 	if err := c.ensureDeltaAttnGate(); err != nil {
 		return nil, err
 	}
-	pbuf, err := c.dims4("attngate-p", uint32(n), 0)
+	pbuf, err := c.tryCreateBufferInit(mem.LineScratch, &wgpu.BufferInitDescriptor{
+		Label:    "attngate-p",
+		Contents: wgpu.ToBytes([]uint32{uint32(n), uint32(hd), 0, 0}),
+		Usage:    wgpu.BufferUsageUniform,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("gpu: attnGateInPlace: attngate-p: %w", err)
 	}
@@ -423,7 +428,7 @@ func (c *Context) attnBlockInto(xd *DeviceBuffer, w AttnWeights, hidden, nH, nKV
 		return nil, err
 	}
 	if aGate != nil {
-		if err := keep(c.attnGateInPlace(ctxv, aGate, nH*hd)); err != nil {
+		if err := keep(c.attnGateInPlace(ctxv, aGate, nH*hd, 0)); err != nil {
 			return nil, err
 		}
 	}

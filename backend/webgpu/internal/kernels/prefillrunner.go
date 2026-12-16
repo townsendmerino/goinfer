@@ -232,7 +232,7 @@ func RunModelToPrefill(rm *RunModel, hd int) (ModelW, prefillProjs, bool) {
 	}
 	for i := range rm.Layers {
 		l := &rm.Layers[i]
-		if l.OBias != nil || l.HasSink || (l.RopeScale != 0 && l.RopeScale != 1) ||
+		if l.OBias != nil || l.HasSink || l.AttnGate != nil || (l.RopeScale != 0 && l.RopeScale != 1) ||
 			l.IsMoE || l.G4moe != nil || l.ShGate != nil ||
 			l.MlaQA != nil || l.MlaQB != nil || l.MlaQ != nil || l.MlaKVA != nil || l.MlaO != nil ||
 			l.IsMamba || l.NemoKind != nemoNone || l.IsDeltaNet || l.IsShortConv {

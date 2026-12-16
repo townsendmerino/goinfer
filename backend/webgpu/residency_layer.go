@@ -506,6 +506,15 @@ func (bs *webgpuBuild) attnMixer(i int, lw *darch.LayerWeights, rl *kernels.RunL
 	if rl.O, e = bs.projMul(&lw.OProj, bs.rmul); e != nil {
 		return e
 	}
+	if lw.GProj.Rows() > 0 {
+		qDim := bs.nH * lhd
+		if lw.GProj.Rows() != qDim && lw.GProj.Rows() != bs.nH {
+			return fmt.Errorf("gpu: layer %d: attention output gate has %d rows, want %d (per-element) or %d (per-head)", i, lw.GProj.Rows(), qDim, bs.nH)
+		}
+		if rl.AttnGate, e = bs.proj(&lw.GProj); e != nil {
+			return e
+		}
+	}
 	return nil
 }
 
