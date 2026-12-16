@@ -8,7 +8,7 @@ measured: 2026-09-24
 reviewed: 2026-09-29
 facts:
   - {label: "before loading", value: "says what it needs and what is free"}
-  - {label: "during loading", value: "swap tripwire, +512 MB over its baseline"}
+  - {label: "during loading", value: "tripwire on memory pressure and swap activity"}
   - {label: "dense model too big", value: "one automatic retry with weight streaming"}
   - {label: "measured on", value: "one 16 GB MacBook"}
 doesnt:
@@ -38,7 +38,6 @@ figures:
   - {text: "16–21%", source: "docs/measurements/sidecar-default-2026-09-22.md"}
   - {text: "0.944", source: "docs/completed/task-gpu-paths-2026-09.md"}
   - {text: "5.6%", source: "docs/completed/task-gpu-paths-2026-09.md"}
-  - {text: "+512 MB", source: "docs/server.md"}
 sources:
   - "docs/completed/task-never-swap-2026-09.md"
   - "docs/completed/task-first-hour.md"
@@ -83,7 +82,7 @@ Two things have changed since that run. First, a plain .gguf on macOS and Linux 
 
 **Estimate.** The guard prices the weights held in memory at the chosen quant, the KV cache at the chosen context length, and, for a plain .gguf, the source file, which stays mapped during the load. It compares the sum with 70% of the memory available now, read live rather than taken from the machine's total RAM. That last part came from a live re-run on the Mac before v0.17.2, where a budget based on total RAM let a load swap.
 
-**Tripwire.** The server samples swap used every two seconds and keeps its first reading as the baseline. If swap grows by more than 512 MB over that baseline during a load, the load aborts with a message naming the growth and the priced terms. That covers a .gguf copied into memory and any .giw load, the sidecar included, but not a streamed load. While serving, new requests get a 503 until swap stays back within the threshold for 30 seconds. It watches swap, not the process's own memory figure, because macOS reports what survived its reclaiming, not what was asked for.
+**Tripwire.** The server samples the operating system's memory-pressure signal and its swap counters. A load aborts if pressure turns critical or swapping takes off (on macOS, the rate of swapping to disk; on Linux, the process's own swapped memory), with a message naming the reason and the priced terms. That covers a .gguf copied into memory and any .giw load, the sidecar included, but not a streamed load. While serving, new requests get a 503 until 30 seconds have passed with nothing going wrong. The measurements below are of the earlier tripwire, which watched how much swap was in use.
 
 **Retry.** A dense model uses every weight for every token. A dense .gguf that is refused is converted once to a sidecar .giw, and its weights are then paged in from disk instead of held whole in memory. A mixture-of-experts (MoE) model uses only a few of its "expert" blocks of weights for each token; it does not get this retry (see the limits below).
 
@@ -112,5 +111,5 @@ goinfer-serve -model local=~/models/qwen2.5-7b-instruct-q4_k_m.gguf # loads, or 
 - `goinfer-chat fit <file.gguf>` prints the plan per backend. It loads the checkpoint, so it is not free. [Find out before your agent does](/different/19-find-out-before-your-agent-does/) covers it.
 - `-stream-weights` pages weights from a sidecar, and `-weight-cache` sets their memory budget in GB. `-ctx` sets a smaller context, which shrinks the KV cache.
 - `--fit=off` keeps the refusal instead of retrying. `GOINFER_NO_FIT_GUARD=1` skips the guard, and then the tripwire is the last defence.
-- `GOINFER_SWAP_GUARD` takes a threshold in MB, or `off`. The startup line `swap guard: armed, threshold +512 MB over baseline` says it is on.
+- `GOINFER_SWAP_GUARD` takes a threshold in MB, or `off`. A startup line beginning `swap guard: armed` says it is on and what it watches.
 - `-direct-load` loads a .gguf the old way, copied into memory. The load-time tripwire watches that load as it does a sidecar load.

@@ -86,10 +86,38 @@ func TestRead_matchesMemoryPressure(t *testing.T) {
 		t.Errorf("level %d%% outside memory_pressure's %d%%..%d%% (±1)", r.Level, before, after)
 	}
 	ceiling := max(r.Physical-r.Wired-r.Compressed-PressureBuffer, 0)
-	if r.Available < min(r.Reclaimable, ceiling) || r.Available > ceiling {
+	if r.Available < min(max(r.Reclaimable-PressureBuffer, 0), ceiling) || r.Available > ceiling {
 		t.Errorf("available %d outside [%d, %d]", r.Available, min(r.Reclaimable, ceiling), ceiling)
 	}
 	if r.Reclaimable <= 0 || r.Reclaimable > r.Physical*int64(r.Level+5)/100 {
 		t.Errorf("reclaimable %d outside (0, level+5%% of physical]", r.Reclaimable)
+	}
+}
+
+// TestSwapIOBytes_countsAllSwapIO holds SwapIOBytes, which voids a timed cell, to vm_statistics64's totals: the
+// pressure-attributed counters the guard reads leave out background swap I/O.
+func TestSwapIOBytes_countsAllSwapIO(t *testing.T) {
+	totals := func() vmStats64 {
+		buf, ok := machOnce().vmStats()
+		if !ok {
+			t.Fatal("no vm_statistics64")
+		}
+		s, ok := decodeVMStats64(buf[:])
+		if !ok {
+			t.Fatal("decode")
+		}
+		return s
+	}
+	ps := int64(os.Getpagesize())
+	before := totals()
+	in, out, ok := SwapIOBytes()
+	after := totals()
+	if !ok {
+		t.Fatal("no reading")
+	}
+	t.Logf("SwapIOBytes %d/%d; vm_statistics64 %d/%d", in, out, int64(after.swapins)*ps, int64(after.swapouts)*ps)
+	if in < int64(before.swapins)*ps || in > int64(after.swapins)*ps || out < int64(before.swapouts)*ps || out > int64(after.swapouts)*ps {
+		t.Errorf("SwapIOBytes = %d/%d, outside vm_statistics64's %d..%d / %d..%d", in, out,
+			int64(before.swapins)*ps, int64(after.swapins)*ps, int64(before.swapouts)*ps, int64(after.swapouts)*ps)
 	}
 }

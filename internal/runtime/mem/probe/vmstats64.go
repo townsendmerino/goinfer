@@ -43,15 +43,15 @@ func fromVMStats64(s vmStats64, pageSize, physical int64) Reading {
 
 // macAvailable computes macOS available memory for load-time fit decisions: reclaimable pages (free + file-backed +
 // purgeable) plus half of inactive anonymous pages (cold app pages XNU can compress in RAM at ~2x without disturbing
-// active working sets), capped at physical less wired, compressed, and PressureBuffer. Unlike kern.memorystatus_level,
-// active app pages are never counted as available.
+// active working sets), less PressureBuffer, and never more than physical less wired, compressed and PressureBuffer.
+// Unlike kern.memorystatus_level, active app pages are never counted as available.
 func macAvailable(s vmStats64, pageSize, physical int64) int64 {
 	pg := func(n uint32) int64 { return int64(n) * pageSize }
 	free := max(pg(s.free)-pg(s.speculative), 0)
 	reclaimable := free + pg(s.external) + pg(s.purgeable)
 	app := max(pg(s.internal)-pg(s.purgeable), 0)
 	inactiveAnon := min(max(pg(s.inactive)-pg(s.external), 0), app)
-	headroom := reclaimable + inactiveAnon/2
+	headroom := max(reclaimable+inactiveAnon/2-PressureBuffer, 0)
 	ceiling := max(physical-pg(s.wire)-pg(s.compressor)-PressureBuffer, 0)
 	return min(headroom, ceiling)
 }
