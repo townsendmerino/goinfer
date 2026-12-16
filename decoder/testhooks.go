@@ -459,6 +459,10 @@ func SetMemoryProbeForTest(name string, freeBytes int64, ok bool) (restore func(
 // ProbeBackendForTest runs the resident self-test (selftest_gpu.go) for backend and quant, uncached and unrecorded, and returns its result.
 func ProbeBackendForTest(backend, quant string) SelfTestResult { return probeBackend(backend, quant) }
 
+// WriteSelfTestFixtureForTest writes the embedded self-test fixture name into dir, as the probe does, so a backend test loads
+// the checkpoint the probe runs (some have no testdata original).
+func WriteSelfTestFixtureForTest(dir, name string) error { return writeSelfTestFixture(dir, name, nil) }
+
 // SetProbeGPUConfigMutatorForTest makes the resident self-test hand each fixture's GPU model a config.json rewritten by mutate while the CPU reference keeps the true one, and returns
 // the restore. It is the mutation proof that the probe can go red: a wrong rope base or norm epsilon in the resident path looks exactly like this from the outside.
 func SetProbeGPUConfigMutatorForTest(mutate func(name string, cfg []byte) []byte) (restore func()) {

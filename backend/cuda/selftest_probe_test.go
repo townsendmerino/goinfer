@@ -104,7 +104,11 @@ func TestResidentSelfTest_q4kIsProbedOnCUDA(t *testing.T) {
 func TestResidentSelfTest_longProbeTakesTheFastKernels(t *testing.T) {
 	skipWithoutCUDA(t)
 	n := resident.CUDAFastPrefillFloor
-	m, err := decoder.Load("../../testdata/llama-fastprefill-tiny", decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: n + 16, ResidentKVSlots: 1, DirectLoad: true})
+	dir := t.TempDir()
+	if err := decoder.WriteSelfTestFixtureForTest(dir, "llama-fastprefill-tiny"); err != nil {
+		t.Fatal(err)
+	}
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda", Quant: "int4", ResidentContext: n + 16, ResidentKVSlots: 1, DirectLoad: true})
 	if err != nil {
 		t.Fatal(err)
 	}

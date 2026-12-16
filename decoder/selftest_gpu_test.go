@@ -43,8 +43,10 @@ func TestCompareLogits_judgment(t *testing.T) {
 }
 
 // The embedded fixtures are copies of testdata/ ones; the copy exists only so a released binary can carry them, and must not drift from the originals the parity gates use.
+// llama-fastprefill-tiny has no testdata original: TestSelfTestFastPrefillFixture_matchesItsWriter pins it.
 func TestSelfTestFixtures_matchTestdataAndFitTheirWindow(t *testing.T) {
 	for _, fx := range selfTestFixtures { // the q4k fixture has no testdata original: TestSelfTestQ4KFixture_matchesItsWriter pins it
+		written := fx.name == "llama-fastprefill-tiny"
 		ents, err := selfTestFS.ReadDir("selftestdata/" + fx.name)
 		if err != nil || len(ents) == 0 {
 			t.Fatalf("%s: no embedded files (%v)", fx.name, err)
@@ -55,14 +57,16 @@ func TestSelfTestFixtures_matchTestdataAndFitTheirWindow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			orig, err := os.ReadFile(filepath.Join("..", "testdata", fx.name, e.Name()))
-			if err != nil {
-				t.Skipf("no testdata original for %s/%s: %v", fx.name, e.Name(), err)
+			if !written {
+				orig, err := os.ReadFile(filepath.Join("..", "testdata", fx.name, e.Name()))
+				if err != nil {
+					t.Skipf("no testdata original for %s/%s: %v", fx.name, e.Name(), err)
+				}
+				if !bytes.Equal(emb, orig) {
+					t.Errorf("%s/%s drifted from testdata/%s/%s; re-copy it", fx.name, e.Name(), fx.name, e.Name())
+				}
 			}
-			if !bytes.Equal(emb, orig) {
-				t.Errorf("%s/%s drifted from testdata/%s/%s; re-copy it", fx.name, e.Name(), fx.name, e.Name())
-			}
-			if e.Name() == "model.safetensors" {
+			if e.Name() == "model.safetensors" || written && e.Name() == "model.safetensors.fixture" {
 				hasWeights = true
 			}
 			if e.Name() == "config.json" {

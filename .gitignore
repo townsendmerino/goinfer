@@ -116,10 +116,6 @@ demo/chat/dist/
 # a pre-existing separate gap — see that fixture's own history, not fixed here).
 !testdata/llama-attnfa-tiny/
 !testdata/llama-attnfa-tiny/model.safetensors
-# llama-fastprefill-tiny (1.4 MB, scripts/pin_llama_fastprefill_tiny.py): the GPU self-test's long probe, a dense head_dim=64
-# Llama that takes both of CUDA's fast prefill levers; decoder/selftestdata embeds a byte-identical copy.
-!testdata/llama-fastprefill-tiny/
-!testdata/llama-fastprefill-tiny/model.safetensors
 # EXCEPTION: sixteen more tiny fixtures (0.1-1.6 MB each, ~12 MB total), committed 2026-09-24:
 # siglip, gemma4-vision, gemma3-vl, qwen25vl, qwen35, glm, glm-bias, nemotron, nemotron3nano,
 # qwen3next, olmo3, bailing_hybrid, deepseek, phi3, llama4 and gemma4-moe-kv. Same rationale as

@@ -403,26 +403,6 @@
       "int8int8/canonical": "sha256:051268d48b2db9a50b1fee7bc2779ebb45e5d806084b8949c7b7743ddeae53be",
       "int8int8/canonical/norow4": "sha256:051268d48b2db9a50b1fee7bc2779ebb45e5d806084b8949c7b7743ddeae53be"
     },
-    "testdata/llama-fastprefill-tiny": {
-      "bf16": "sha256:4e7ffbb77aca5953cf8a520ed314a1ec08c1f16775fbb2544c3122fe41642c00",
-      "bf16/canonical": "sha256:4e7ffbb77aca5953cf8a520ed314a1ec08c1f16775fbb2544c3122fe41642c00",
-      "bf16/canonical/norow4": "sha256:4e7ffbb77aca5953cf8a520ed314a1ec08c1f16775fbb2544c3122fe41642c00",
-      "f16": "sha256:05ec28969f3453ad65fd7c332afc5077693bea00140e09d63f3b3ded6e9da3ee",
-      "f16/canonical": "sha256:05ec28969f3453ad65fd7c332afc5077693bea00140e09d63f3b3ded6e9da3ee",
-      "f16/canonical/norow4": "sha256:05ec28969f3453ad65fd7c332afc5077693bea00140e09d63f3b3ded6e9da3ee",
-      "f32": "sha256:8f377a709801f79561e802a45f205668812a8d73bf3f6374036aeb2e832661f2",
-      "f32/canonical": "sha256:8f377a709801f79561e802a45f205668812a8d73bf3f6374036aeb2e832661f2",
-      "f32/canonical/norow4": "sha256:8f377a709801f79561e802a45f205668812a8d73bf3f6374036aeb2e832661f2",
-      "int4": "sha256:ad42544e2a02f4e5887432741372be5e84ad7496b77da65dc5fee56815376793",
-      "int4/canonical": "sha256:ad42544e2a02f4e5887432741372be5e84ad7496b77da65dc5fee56815376793",
-      "int4/canonical/norow4": "sha256:ad42544e2a02f4e5887432741372be5e84ad7496b77da65dc5fee56815376793",
-      "int8": "sha256:4bba6576d36b3c12c7b112685cb87eb9734424059d2efdf4bd37adbbba2c8cba",
-      "int8/canonical": "sha256:4bba6576d36b3c12c7b112685cb87eb9734424059d2efdf4bd37adbbba2c8cba",
-      "int8/canonical/norow4": "sha256:4bba6576d36b3c12c7b112685cb87eb9734424059d2efdf4bd37adbbba2c8cba",
-      "int8int8": "sha256:97e4685e373d9aa04bf46ebf31755c9cbe487c5471a3df58cfb4119041e68ccc",
-      "int8int8/canonical": "sha256:97e4685e373d9aa04bf46ebf31755c9cbe487c5471a3df58cfb4119041e68ccc",
-      "int8int8/canonical/norow4": "sha256:97e4685e373d9aa04bf46ebf31755c9cbe487c5471a3df58cfb4119041e68ccc"
-    },
     "testdata/llama-tiny": {
       "bf16": "sha256:5316fe824d2331a659df459af725931b4bcf02ee3fe547ae2bcf1c048df51ffa",
       "bf16/canonical": "sha256:5316fe824d2331a659df459af725931b4bcf02ee3fe547ae2bcf1c048df51ffa",

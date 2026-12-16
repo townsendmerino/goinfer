@@ -24,7 +24,8 @@ import (
 // window, so attention runs past 256 keys, beyond both softmax reduction widths, beside DeltaNet layers), llama-tiny (the
 // plain dense path), gemma3-vl-tiny (GELU-tanh and QK-norm: the sink-token GELU NaN class), qwen35-tiny (the DeltaNet
 // hybrid with a MoE FFN) and llama-fastprefill-tiny (a dense head-dim-64 prompt at CUDA's fast prefill floor, so the
-// batched prefill takes the fused attention and the tensor-core projections a long real prompt takes). A fixture that declines to go resident on a backend checks nothing there, so it is not
+// batched prefill takes the fused attention and the tensor-core projections a long real prompt takes; synthetic, with no
+// testdata original). A fixture that declines to go resident on a backend checks nothing there, so it is not
 // chosen for that backend. They are embedded copies of testdata/ ones, and a test asserts they stay byte-identical.
 //
 // A q4k load is probed with its own fixture, llama-q4k-tiny, a GGUF holding synthetic Q4_K blocks (q4k is GGUF-only, so
@@ -319,8 +320,8 @@ func writeSelfTestFixture(dir, name string, mutate func(string, []byte) []byte) 
 		if mutate != nil && e.Name() == "config.json" {
 			b = mutate(name, b)
 		}
-		// A GGUF is embedded as <name>.gguf.fixture: a committed .gguf is a census fixture (mm1_census_fixtures_test.go) and
-		// ignored by .gitignore, and this one is synthetic.
+		// A synthetic checkpoint's weights are embedded as <file>.fixture: a committed .gguf, or a .safetensors beside a
+		// config.json, is a census fixture (mm1_census_fixtures_test.go).
 		if err := os.WriteFile(filepath.Join(dir, strings.TrimSuffix(e.Name(), ".fixture")), b, 0o600); err != nil {
 			return err
 		}
