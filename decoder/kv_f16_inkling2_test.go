@@ -2,8 +2,9 @@ package decoder
 
 import (
 	"math"
-	"strings"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 )
 
 const inkling2TinyGGUF = inkling2TinyDir + "/inkling2-loop-tiny.gguf"
@@ -71,19 +72,24 @@ func TestKVF16_inkling2Delivered(t *testing.T) {
 	t.Logf("argmax agrees with the f32 cache at %d of %d positions", agree, len(f16))
 }
 
-// TestKVF16_inkling2AutoStaysF32: under auto (Options.KVQuant "auto", what serve and goinfer-chat pass with no --kv), Inkling 2's CPU
-// cache stays f32 though an explicit f16 request is delivered (Architecture.KVF16Auto), and the reason names the request that delivers f16.
-func TestKVF16_inkling2AutoStaysF32(t *testing.T) {
-	m, err := Load(inkling2TinyGGUF, Options{Quant: "f32", Backend: "cpu", KVQuant: "auto"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { m.Close() })
-	got, why := ResolveKV("cpu", m.w.Arch, m.opts)
-	if got != "f32" || !strings.Contains(why, "--kv f16") {
-		t.Errorf("ResolveKV under auto = %q (%q), want f32 with a reason naming --kv f16", got, why)
-	}
-	if c := m.NewCache(8); c.c.Quant != kvqF32 || m.CPUKVPrecision() != "f32" {
-		t.Errorf("KVQuant=auto built a %d cache (CPUKVPrecision %q), want f32", c.c.Quant, m.CPUKVPrecision())
+// TestKVF16_inkling2AutoIsF16: under auto (Options.KVQuant "auto", what serve and goinfer-chat pass with no --kv), Inkling 2's CPU
+// cache is f16, and an explicit f32 request (--kv f32) still builds an f32 cache.
+func TestKVF16_inkling2AutoIsF16(t *testing.T) {
+	for _, c := range []struct {
+		kv   string
+		want string
+		q    cpuengine.KVQuant
+	}{{"auto", "f16", kvqF16}, {"f32", "f32", kvqF32}} {
+		m, err := Load(inkling2TinyGGUF, Options{Quant: "f32", Backend: "cpu", KVQuant: c.kv})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { m.Close() })
+		if got, why := ResolveKV("cpu", m.w.Arch, m.opts); got != c.want {
+			t.Errorf("KVQuant=%s: ResolveKV = %q (%q), want %s", c.kv, got, why, c.want)
+		}
+		if kc := m.NewCache(8); kc.c.Quant != c.q || m.CPUKVPrecision() != c.want {
+			t.Errorf("KVQuant=%s built a %d cache (CPUKVPrecision %q), want %s", c.kv, kc.c.Quant, m.CPUKVPrecision(), c.want)
+		}
 	}
 }

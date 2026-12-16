@@ -564,13 +564,6 @@ func (a *Architecture) KVF16OK() bool {
 	return a.Inkling2 != nil || !a.OwnLoopFamily() && a.AttnOrder() == attnBatchedAcc64
 }
 
-// KVF16Auto reports whether auto (Options.KVQuant "auto") picks an f16 CPU cache for this architecture: every KVF16OK family
-// but Inkling 2, whose f16 cache is delivered on an explicit request while its default stays f32, a default being the
-// maintainer's call (TestKVF16_inkling2AutoStaysF32).
-func (a *Architecture) KVF16Auto() bool {
-	return a.KVF16OK() && a.Inkling2 == nil
-}
-
 // RingLayerAt reports whether NewCache stores layer i as a ring: a sliding-window (local) layer of a family kvRingsOK admits.
 // It decides both which layers enableRings makes rings and which reserve no append-forever capacity.
 func (a *Architecture) RingLayerAt(i int) bool {
