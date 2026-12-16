@@ -93,7 +93,7 @@ func kv0Load(t *testing.T, path string, tokens func(vocab int) func(n, off int) 
 	if rd.rm.KvF16 || rd.rm.KvI8 {
 		t.Fatalf("%s: KV is not f32; this gate reads f32 rows", path)
 	}
-	if rd.rm.SlidingWindow > 0 || rd.rm.Mla != nil || rd.rm.Dnet != nil || rd.rm.Mamba != nil {
+	if rd.rm.SlidingWindow > 0 || rd.rm.Mla != nil || rd.rm.Dnet != nil || rd.rm.Mamba != nil || rd.rm.ShortConv != nil {
 		t.Fatalf("%s: windowed, latent or recurrent layers; this gate reads whole-context K/V rows", path)
 	}
 	_, _, _, _, _, _, vocab := m.Dims()

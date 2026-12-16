@@ -1,0 +1,77 @@
+immich_server
+immich_machine_learning
+immich_redis Up 2 days (healthy)
+immich_postgres Up 2 days
+start Wed Dec 16 06:18:11 PST 2026 3.43 5.58 2.72 1/1334 634078
+=== RUN   TestPT8
+[pt8 06:18:11 +0s] label=t0 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 06:18:11 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 51953 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.03 GiB of budget 40.68 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 06:18:18 +7s] loaded arm B NativeExperts=false in 7s; VmHWM 16021 MiB VmRSS 14570 MiB VmSwap 0 MiB MemAvailable 44.1 GiB
+decoder: context capped at 40278 (model allows 1048576) so that KV fits: weights 8.29 GiB + KV 14.75 GiB of budget 30.88 GiB — pass -ctx to choose, or -stream-weights to lift
+[pt8 06:18:21 +10s] loaded arm A NativeExperts=true in 3s; VmHWM 16021 MiB VmRSS 15988 MiB VmSwap 0 MiB MemAvailable 42.9 GiB
+[pt8 06:19:19 +1m8s] block 0/4 slot 1 arm A [warmup]: 2098.3 ms/tok (median step 2076.0), prefill 24724 ms, waited 0 s, load1 5.70, MemAvail 42.9 GiB, sha 4bd87b80871af9fb
+[pt8 06:20:07 +1m55s] block 0/4 slot 2 arm B [warmup]: 758.9 ms/tok (median step 754.1), prefill 5147 ms, waited 30 s, load1 6.52, MemAvail 42.9 GiB, sha e721f4e2bff77708
+[pt8 06:20:50 +2m39s] block 1/4 slot 1 arm A: 1889.2 ms/tok (median step 1899.3), prefill 13550 ms, waited 0 s, load1 6.74, MemAvail 42.9 GiB, sha 4bd87b80871af9fb
+[pt8 06:21:18 +3m7s] block 1/4 slot 2 arm B: 767.6 ms/tok (median step 762.0), prefill 5162 ms, waited 10 s, load1 6.91, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:21:35 +3m24s] block 1/4 slot 3 arm B: 767.7 ms/tok (median step 762.9), prefill 5225 ms, waited 0 s, load1 5.82, MemAvail 42.9 GiB, sha e721f4e2bff77708
+[pt8 06:22:35 +4m23s] block 1/4 slot 4 arm A: 1875.9 ms/tok (median step 1866.1), prefill 14234 ms, waited 15 s, load1 6.96, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:22:35 +4m23s] block 1: A(native) 1882.5 ms/tok, B(re-packed) 767.7 ms/tok, A/B 2.452
+[pt8 06:23:49 +5m38s] block 2/4 slot 1 arm A: 1918.6 ms/tok (median step 1931.9), prefill 13612 ms, waited 30 s, load1 7.00, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:24:36 +6m25s] block 2/4 slot 2 arm B: 763.8 ms/tok (median step 768.3), prefill 5201 ms, waited 30 s, load1 6.76, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:24:54 +6m43s] block 2/4 slot 3 arm B: 758.9 ms/tok (median step 761.7), prefill 5223 ms, waited 0 s, load1 5.71, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:25:58 +7m47s] block 2/4 slot 4 arm A: 1891.1 ms/tok (median step 1896.7), prefill 13859 ms, waited 20 s, load1 6.62, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:25:58 +7m47s] block 2: A(native) 1904.8 ms/tok, B(re-packed) 761.4 ms/tok, A/B 2.502
+[pt8 06:26:56 +8m45s] block 3/4 slot 1 arm A: 1847.9 ms/tok (median step 1875.7), prefill 13621 ms, waited 15 s, load1 6.62, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:27:34 +9m22s] block 3/4 slot 2 arm B: 768.5 ms/tok (median step 771.5), prefill 5111 ms, waited 20 s, load1 6.74, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:28:01 +9m50s] block 3/4 slot 3 arm B: 759.1 ms/tok (median step 760.7), prefill 5250 ms, waited 10 s, load1 6.68, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:28:44 +10m32s] block 3/4 slot 4 arm A: 1837.7 ms/tok (median step 1857.9), prefill 13198 ms, waited 0 s, load1 6.37, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:28:44 +10m32s] block 3: A(native) 1842.8 ms/tok, B(re-packed) 763.8 ms/tok, A/B 2.413
+[pt8 06:29:31 +11m20s] block 4/4 slot 1 arm A: 1814.8 ms/tok (median step 1825.2), prefill 13645 ms, waited 5 s, load1 6.94, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:30:29 +12m17s] block 4/4 slot 2 arm B: 763.8 ms/tok (median step 764.8), prefill 5174 ms, waited 40 s, load1 6.87, MemAvail 43.1 GiB, sha e721f4e2bff77708
+[pt8 06:31:01 +12m50s] block 4/4 slot 3 arm B: 762.6 ms/tok (median step 764.5), prefill 5094 ms, waited 15 s, load1 6.70, MemAvail 43.0 GiB, sha e721f4e2bff77708
+[pt8 06:31:54 +13m43s] block 4/4 slot 4 arm A: 1857.2 ms/tok (median step 1849.6), prefill 13572 ms, waited 10 s, load1 6.74, MemAvail 43.0 GiB, sha 4bd87b80871af9fb
+[pt8 06:31:54 +13m43s] block 4: A(native) 1836.0 ms/tok, B(re-packed) 763.2 ms/tok, A/B 2.406
+[pt8 06:31:54 +13m43s] done; VmHWM 19181 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (823.03s)
+PASS
+=== RUN   TestPT8
+[pt8 06:31:55 +0s] label=t1 GOMAXPROCS=32 NumCPU=32 blocks=4 decode=16 gate_load1<=7.0 void_load1>8.0
+[pt8 06:31:55 +0s] prompt 7 tokens: [30774 152102 149878 150038 11 150102 149933]
+decoder: context capped at 105842 (model allows 1048576) so that KV fits: weights 13.75 GiB + KV 19.38 GiB of budget 41.04 GiB — pass -ctx to choose
+[pt8 06:32:02 +7s] loaded arm B NativeExperts=false in 7s; VmHWM 16101 MiB VmRSS 14576 MiB VmSwap 0 MiB MemAvailable 44.5 GiB
+decoder: context capped at 82066 (model allows 1048576) so that KV fits: weights 8.29 GiB + KV 15.03 GiB of budget 31.16 GiB — pass -ctx to choose
+[pt8 06:32:05 +10s] loaded arm A NativeExperts=true in 3s; VmHWM 16101 MiB VmRSS 15993 MiB VmSwap 0 MiB MemAvailable 43.1 GiB
+[pt8 06:33:13 +1m18s] block 0/4 slot 1 arm A [warmup]: 1007.8 ms/tok (median step 995.2), prefill 16607 ms, waited 35 s, load1 6.82, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:33:31 +1m36s] block 0/4 slot 2 arm B [warmup]: 810.2 ms/tok (median step 812.2), prefill 5685 ms, waited 0 s, load1 6.71, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:34:05 +2m10s] block 1/4 slot 1 arm A: 821.0 ms/tok (median step 825.0), prefill 5523 ms, waited 15 s, load1 6.65, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:34:24 +2m28s] block 1/4 slot 2 arm B: 808.4 ms/tok (median step 808.0), prefill 5603 ms, waited 0 s, load1 5.33, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:34:42 +2m47s] block 1/4 slot 3 arm B: 816.7 ms/tok (median step 815.7), prefill 5600 ms, waited 0 s, load1 5.10, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:35:01 +3m6s] block 1/4 slot 4 arm A: 804.4 ms/tok (median step 805.3), prefill 5514 ms, waited 0 s, load1 5.09, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:35:01 +3m6s] block 1: A(native) 812.7 ms/tok, B(re-packed) 812.5 ms/tok, A/B 1.000
+[pt8 06:35:19 +3m24s] block 2/4 slot 1 arm A: 814.7 ms/tok (median step 819.1), prefill 5500 ms, waited 0 s, load1 4.21, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:35:37 +3m42s] block 2/4 slot 2 arm B: 789.5 ms/tok (median step 787.5), prefill 5479 ms, waited 0 s, load1 3.58, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:35:56 +4m1s] block 2/4 slot 3 arm B: 802.2 ms/tok (median step 802.5), prefill 5559 ms, waited 0 s, load1 5.40, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:36:14 +4m19s] block 2/4 slot 4 arm A: 817.4 ms/tok (median step 821.0), prefill 5437 ms, waited 0 s, load1 4.29, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:36:14 +4m19s] block 2: A(native) 816.0 ms/tok, B(re-packed) 795.9 ms/tok, A/B 1.025
+[pt8 06:36:33 +4m38s] block 3/4 slot 1 arm A: 816.8 ms/tok (median step 821.6), prefill 5561 ms, waited 0 s, load1 5.16, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:36:52 +4m57s] block 3/4 slot 2 arm B: 820.8 ms/tok (median step 822.0), prefill 5610 ms, waited 0 s, load1 4.46, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:37:10 +5m15s] block 3/4 slot 3 arm B: 816.5 ms/tok (median step 818.4), prefill 5456 ms, waited 0 s, load1 5.12, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:37:28 +5m33s] block 3/4 slot 4 arm A: 802.0 ms/tok (median step 798.8), prefill 5507 ms, waited 0 s, load1 6.28, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:37:28 +5m33s] block 3: A(native) 809.4 ms/tok, B(re-packed) 818.6 ms/tok, A/B 0.989
+[pt8 06:37:47 +5m52s] block 4/4 slot 1 arm A: 809.4 ms/tok (median step 807.2), prefill 5487 ms, waited 0 s, load1 6.87, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:38:06 +6m10s] block 4/4 slot 2 arm B: 811.8 ms/tok (median step 806.1), prefill 5641 ms, waited 0 s, load1 6.26, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:38:24 +6m29s] block 4/4 slot 3 arm B: 814.1 ms/tok (median step 824.7), prefill 5466 ms, waited 0 s, load1 6.55, MemAvail 43.1 GiB, sha 159ec09461acd0ca
+[pt8 06:38:58 +7m2s] block 4/4 slot 4 arm A: 815.8 ms/tok (median step 807.8), prefill 5461 ms, waited 15 s, load1 6.63, MemAvail 43.1 GiB, sha 2eaaa8fd851dd33f
+[pt8 06:38:58 +7m2s] block 4: A(native) 812.6 ms/tok, B(re-packed) 813.0 ms/tok, A/B 1.000
+[pt8 06:38:58 +7m2s] done; VmHWM 19172 MiB, VmSwap 0 MiB
+--- PASS: TestPT8 (422.46s)
+PASS
+end Wed Dec 16 06:38:58 PST 2026 rc=0
+immich_server
+immich_machine_learning
+immich_machine_learning Up 2 days
+immich_redis Up 2 days (healthy)
+immich_postgres Up 2 days
+immich_server Up 2 days
+immich resumed Wed Dec 16 06:38:58 PST 2026

@@ -3,6 +3,7 @@
 package webgpu
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"os"
@@ -600,4 +601,292 @@ func TestParent(t *testing.T) {
 		}
 	}
 	t.Fatalf("never saw a terminal action for TestParent — this guard is watching nothing; the child go test printed:\n%s", out)
+}
+
+// TestLFM2ResidentParityWebGPU gates LFM2.5's gated short-convolution hybrid (FeatShortConv)
+// on the resident WebGPU runner against the CPU reference at the same quant, over a multi-token
+// sequence that crosses the conv_L_cache rolling window and exercises both short-conv and
+// full-attention layers, followed by a Reset + replay check.
+func TestLFM2ResidentParityWebGPU(t *testing.T) {
+	if _, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	}
+	const ckpt = "../../testdata/lfm2-tiny"
+	if _, err := os.Stat(ckpt + "/model.safetensors"); err != nil {
+		t.Skipf("no lfm2-tiny fixture at %s: %v", ckpt, err)
+	}
+
+	for _, quant := range []string{"int8int8", "int4"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(ckpt, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("cpu load: %v", err)
+			}
+			defer cpu.Close()
+
+			gpuM, err := decoder.Load(ckpt, decoder.Options{Backend: "webgpu", Quant: quant})
+			if err != nil {
+				t.Fatalf("webgpu load: %v", err)
+			}
+			defer gpuM.Close()
+
+			rd, ok := gpuM.ResidentForwardForTest().(*residentDecoder)
+			if !ok {
+				t.Fatalf("lfm2-tiny (%s) did not load resident on webgpu: %s", quant, gpuM.ResidentDecline())
+			}
+			if rd.rm.ShortConv == nil {
+				t.Fatal("resident RunModel.ShortConv is nil on lfm2-tiny")
+			}
+
+			_, _, _, _, _, _, vocab := gpuM.Dims()
+			const nTok = 24
+			toks := make([]int, nTok)
+			for i := range toks {
+				toks[i] = (i*17 + 5) % vocab
+			}
+
+			cache := cpu.NewCache(nTok)
+			cpuLogits := make([][]float32, nTok)
+			for i, tok := range toks {
+				l, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatalf("cpu forward pos %d: %v", i, err)
+				}
+				cpuLogits[i] = slices.Clone(l)
+			}
+
+			rd.Reset()
+			firstCos := 1.0
+			worst := pwWorst{cos: 1}
+			gpuFirst := make([][]float32, nTok)
+			for i, tok := range toks {
+				l, err := rd.Forward(gpuM.EmbedResidentForTest(tok), i)
+				if err != nil {
+					t.Fatalf("webgpu forward pos %d: %v", i, err)
+				}
+				gpuFirst[i] = slices.Clone(l)
+				var step pwWorst
+				step.cos = 1
+				step.add(l, cpuLogits[i])
+				if i == 0 {
+					firstCos = step.cos
+				}
+				worst.add(l, cpuLogits[i])
+			}
+
+			// Replay after Reset must reproduce the first run, proving Reset zeroes every
+			// short-conv layer's rolling window.
+			const replay = 8
+			rd.Reset()
+			worstReplay := 1.0
+			for i := range replay {
+				l, err := rd.Forward(gpuM.EmbedResidentForTest(toks[i]), i)
+				if err != nil {
+					t.Fatalf("webgpu replay pos %d: %v", i, err)
+				}
+				cos, _ := cosSim(l, gpuFirst[i])
+				if cos < worstReplay {
+					worstReplay = cos
+				}
+			}
+
+			// ForwardN (K > 1) must decline on a recurrent short-conv model.
+			embs := [][]float32{gpuM.EmbedResidentForTest(toks[0]), gpuM.EmbedResidentForTest(toks[1])}
+			if _, err := rd.ForwardN(embs, 0); err == nil {
+				t.Error("ForwardN(K=2) succeeded on a recurrent short-conv model; want decline")
+			}
+
+			t.Logf("LFM2 (%s): %d positions, first cos=%.6f worst cos=%.6f worst relL2=%.4f replay=%.9f",
+				quant, nTok, firstCos, worst.cos, worst.rel, worstReplay)
+
+			if firstCos-worst.cos > 0.02 {
+				t.Errorf("cosine drifts over the run: pos0 %.6f -> worst %.6f (delta %.4f)", firstCos, worst.cos, firstCos-worst.cos)
+			}
+			if !(worst.cos >= 0.9999 && worst.rel <= 0.015) {
+				t.Errorf("LFM2 (%s) diverges from CPU: worst cos=%.6f (want >= 0.9999), worst relL2=%.4f (want <= 0.015)",
+					quant, worst.cos, worst.rel)
+			}
+			if worstReplay < 0.9999999 {
+				t.Errorf("replay after Reset drifted: worst self-cosine %.9f (want >= 0.9999999)", worstReplay)
+			}
+		})
+	}
+}
+
+// TestHunyuanResidentParityWebGPU holds both post-RoPE QK-norm families (Hunyuan-V1 Dense and Hunyuan-V1 MoE)
+// resident on WebGPU against the CPU at the same quant across multiple positions (including pos > 0), KV precisions,
+// multi-slot KV caches, and (for dense) batched multi-token prefill plus subsequent decode.
+func TestHunyuanResidentParityWebGPU(t *testing.T) {
+	if c, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	} else {
+		c.Close()
+	}
+
+	type cell struct {
+		name string
+		o    decoder.Options
+	}
+	baseCells := []cell{
+		{"int4", decoder.Options{Quant: "int4"}},
+		{"int8int8", decoder.Options{Quant: "int8int8"}},
+		{"int4 kv f16", decoder.Options{Quant: "int4", KVPrecision: "f16"}},
+		{"int4 kv i8", decoder.Options{Quant: "int4", KVPrecision: "i8"}},
+		{"int4 on two slots", decoder.Options{Quant: "int4", ResidentKVSlots: 2}},
+	}
+	denseCells := append([]cell{{"f32", decoder.Options{Quant: "f32"}}}, baseCells...)
+
+	for _, fam := range []struct {
+		name           string
+		dir            string
+		cells          []cell
+		batchedPrefill bool
+	}{
+		{"hunyuan-dense-tiny", filepath.Join("..", "..", "decoder", "testdata", "hunyuan-dense-tiny"), denseCells, true},
+		{"hunyuan-moe-tiny", filepath.Join("..", "..", "decoder", "testdata", "hunyuan-moe-tiny"), baseCells, false},
+	} {
+		t.Run(fam.name, func(t *testing.T) {
+			if _, err := os.Stat(filepath.Join(fam.dir, "model.safetensors")); err != nil {
+				t.Skipf("no %s weights: %v", fam.name, err)
+			}
+
+			// Verify resident placement and QKNormPostRoPE flag on WebGPU.
+			mRes, err := decoder.Load(fam.dir, decoder.Options{Backend: "webgpu", Quant: "int4"})
+			if err != nil {
+				t.Fatalf("load webgpu: %v", err)
+			}
+			rd, ok := mRes.ResidentForwardForTest().(*residentDecoder)
+			if !ok || !rd.rm.QKNormPostRoPE {
+				mRes.Close()
+				t.Fatalf("%s did not go resident with QKNormPostRoPE (decodePath=%q, decline=%s)",
+					fam.name, mRes.DecodePath(), mRes.ResidentDecline())
+			}
+			t.Logf("%s resident decode path: %s", fam.name, mRes.DecodePath())
+			mRes.Close()
+
+			for _, cl := range fam.cells {
+				t.Run(cl.name, func(t *testing.T) {
+					p := residentParityWebGPU(t, fam.dir, cl.o)
+					t.Logf("%s %s: worst %.9f, drift %.4f, replay %.9f", fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
+					// 0.995 matches TestCohereResidentParityWebGPU and catches a pre-RoPE QK-norm defect on both fixtures.
+					if p.worst < 0.995 || p.first-p.worst > 0.01 || p.replay < 0.9999999 {
+						t.Errorf("%s at %s is outside the bar: worst %.6f (want >= 0.995), drift %.4f (want <= 0.01), replay %.9f",
+							fam.name, cl.name, p.worst, p.first-p.worst, p.replay)
+					}
+				})
+			}
+
+			// Multi-token prompt (>1 token) followed by decode at pos > 0, testing batched prefill on dense and
+			// verifying batched prefill matches both sequential resident decode and CPU.
+			t.Run("prefill-and-decode", func(t *testing.T) {
+				for _, po := range []cell{
+					{"int4", decoder.Options{Quant: "int4"}},
+					{"int8int8", decoder.Options{Quant: "int8int8"}},
+					{"int4 kv f16", decoder.Options{Quant: "int4", KVPrecision: "f16"}},
+				} {
+					t.Run(po.name, func(t *testing.T) {
+						wo := po.o
+						wo.Backend = "webgpu"
+						mW, err := decoder.Load(fam.dir, wo)
+						if err != nil {
+							t.Fatalf("load webgpu: %v", err)
+						}
+						defer mW.Close()
+						rd, ok := mW.ResidentForwardForTest().(*residentDecoder)
+						if !ok {
+							t.Fatalf("not resident: %s", mW.ResidentDecline())
+						}
+
+						co := po.o
+						co.Backend = "cpu"
+						mC, err := decoder.Load(fam.dir, co)
+						if err != nil {
+							t.Fatalf("load cpu: %v", err)
+						}
+						defer mC.Close()
+
+						_, _, _, _, _, _, vocab := mC.Dims()
+						const (
+							nPrompt = 12
+							nDecode = 8
+						)
+						toks := make([]int, nPrompt+nDecode)
+						for i := range toks {
+							toks[i] = (i*37 + 5) % vocab
+						}
+						embs := make([][]float32, len(toks))
+						for i, tok := range toks {
+							embs[i] = mW.EmbedResidentForTest(tok)
+						}
+
+						// CPU reference over prompt + decode.
+						cache := mC.NewCache(len(toks) + 1)
+						cpuLogits := make([][]float32, len(toks))
+						for i, tok := range toks {
+							l, err := mC.ForwardForTest(tok, cache)
+							if err != nil {
+								t.Fatalf("cpu forward[%d]: %v", i, err)
+							}
+							cpuLogits[i] = slices.Clone(l)
+						}
+
+						// Sequential resident decode over prompt + decode.
+						rd.Reset()
+						seqLogits := make([][]float32, len(toks))
+						for i := range toks {
+							l, err := rd.Forward(embs[i], i)
+							if err != nil {
+								t.Fatalf("resident forward[%d]: %v", i, err)
+							}
+							seqLogits[i] = slices.Clone(l)
+						}
+
+						rd.Reset()
+						gotPrefill, err := rd.PrefillLast(context.Background(), embs[:nPrompt], 0)
+						if !fam.batchedPrefill {
+							if err == nil {
+								t.Fatal("expected batched prefill to decline on MoE")
+							}
+							return
+						}
+						if err != nil {
+							t.Fatalf("PrefillLast: %v", err)
+						}
+						cosSeq, _ := cosSim(seqLogits[nPrompt-1], gotPrefill)
+						cosCPU, _ := cosSim(cpuLogits[nPrompt-1], gotPrefill)
+						t.Logf("prefill last (pos %d): cos vs seq=%.9f, cos vs cpu=%.6f", nPrompt-1, cosSeq, cosCPU)
+						if cosSeq < 0.9999 {
+							t.Errorf("PrefillLast diverges from sequential decode: cosine %.9f < 0.9999", cosSeq)
+						}
+						if cosCPU < 0.995 {
+							t.Errorf("PrefillLast diverges from CPU: cosine %.6f < 0.995", cosCPU)
+						}
+
+						// Continue decoding after batched prefill to verify cached K/V from prefill.
+						worstSeq, worstCPU := 1.0, 1.0
+						for k := range nDecode {
+							pos := nPrompt + k
+							l, err := rd.Forward(embs[pos], pos)
+							if err != nil {
+								t.Fatalf("post-prefill forward[%d]: %v", pos, err)
+							}
+							if c, _ := cosSim(seqLogits[pos], l); c < worstSeq {
+								worstSeq = c
+							}
+							if c, _ := cosSim(cpuLogits[pos], l); c < worstCPU {
+								worstCPU = c
+							}
+						}
+						t.Logf("post-prefill decode (%d tokens): worst cos vs seq=%.9f, vs cpu=%.6f", nDecode, worstSeq, worstCPU)
+						if worstSeq < 0.9999 {
+							t.Errorf("post-prefill decode diverges from sequential decode: worst cosine %.9f < 0.9999", worstSeq)
+						}
+						if worstCPU < 0.995 {
+							t.Errorf("post-prefill decode diverges from CPU: worst cosine %.6f < 0.995", worstCPU)
+						}
+					})
+				}
+			})
+		})
+	}
 }

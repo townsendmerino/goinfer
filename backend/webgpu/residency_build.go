@@ -44,6 +44,7 @@ type webgpuBuild struct {
 	vHead                         int
 	mlaAttnScale                  float64
 	dnetOK, dnAttnGate            bool
+	sconvOK                       bool
 	sandwichOK, postOnlyOK        bool
 	qkNormWhole                   bool
 
@@ -339,6 +340,11 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	if err != nil {
 		return err
 	}
+	if len(w.FinalNormBias) > 0 {
+		if rd.rm.FinalNormBias, err = bs.up32(w.FinalNormBias); err != nil {
+			return err
+		}
+	}
 	// Granite-4.0-H, the Mamba/attention hybrid: rmul folds ResidMul into every residual-add weight; lmMult folds
 	// 1/LogitScale into the head. mambaP carries the model-level SSM geometry (per-layer mixer kind from m.GraniteMambaLayer).
 	gNH, gHd, gDS, gNG, gK, _, gResidMul, gLogitScale, _, granOK := graniteParams(m.BackendView().Spec())
@@ -435,12 +441,22 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 			return ze
 		}
 	}
+	// LFM2/LFM3 gated short-convolution hybrid: per-layer rolling conv window (IsShortConv layers)
+	// alongside full-attention layers.
+	sconvOK := false
+	if lfm2 := w.Arch.LFM2; lfm2 != nil {
+		if lfm2.ConvDim <= 0 || lfm2.ConvLCache <= 0 {
+			return fmt.Errorf("gpu: short-conv invalid geometry dim=%d K=%d", lfm2.ConvDim, lfm2.ConvLCache)
+		}
+		rd.rm.ShortConv = &kernels.ShortConvRunParams{ConvDim: lfm2.ConvDim, ConvK: lfm2.ConvLCache}
+		sconvOK = true
+	}
 	// Gemma's NormSandwich4 (FeatSandwichNorm) and Olmo 3 / Olmo Hybrid's NormPostOnly (FeatPostOnlyNorm): norms on each
 	// sublayer OUTPUT, applied before the residual add.
 	sandwichOK := m.BackendView().SandwichNorm()
 	postOnlyOK := m.BackendView().PostOnlyNorm()
 	qkNormWhole := m.BackendView().QKNormWhole() && !qkNormWholeOffForTest
-	rd.rm.QKNormWhole, rd.rm.PostOnlyNorm = qkNormWhole, postOnlyOK
+	rd.rm.QKNormWhole, rd.rm.QKNormPostRoPE, rd.rm.PostOnlyNorm = qkNormWhole, w.Arch.QKNormPostRoPE, postOnlyOK
 	g4MoE := m.BackendView().HasGemma4MoE() // some layers' feed-forward is Gemma 4's parallel dense and MoE block, which carries its own norms
 	if sandwichOK {
 		for i := range w.Layers {
@@ -465,6 +481,7 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	bs.moeOK, bs.shInter, bs.shUngated = moeOK, shInter, shUngated
 	bs.mlaOK, bs.qLoRA, bs.kvLoRA, bs.qkNope, bs.qkRope, bs.vHead, bs.mlaAttnScale = mlaOK, qLoRA, kvLoRA, qkNope, qkRope, vHead, mlaAttnScale
 	bs.dnetOK, bs.dnAttnGate, bs.dnZeroConvB = dnetOK, dnAttnGate, dnZeroConvB
+	bs.sconvOK = sconvOK
 	bs.sandwichOK, bs.postOnlyOK, bs.qkNormWhole = sandwichOK, postOnlyOK, qkNormWhole
 	return nil
 }
@@ -480,13 +497,23 @@ func (bs *webgpuBuild) bindRunner() error {
 	if beta, _ := m.BackendView().AttnTempParams(); beta != 0 {
 		rd.rm.AttnTemp = m.BackendView().AttnTempScale
 	}
-	rd.rm.ActG32 = m.ActQuantGroup() == 32          // per-32 activation scales (staticResidentDecline admitted the shape)
-	rd.rm.Pairwise = m.BackendView().PairwiseRoPE() // FeatPairwiseRoPE — the pairwise rope twins
-	rd.rm.LayerNorm = m.BackendView().LayerNorm()   // FeatLayerNorm — LayerNormQuantWGSL for every norm
-	if rd.rm.LayerNorm && len(m.Weights().FinalNormBias) > 0 {
-		return fmt.Errorf("gpu: a LayerNorm bias is not implemented on webgpu")
-	}
+	rd.rm.ActG32 = m.ActQuantGroup() == 32           // per-32 activation scales (staticResidentDecline admitted the shape)
+	rd.rm.Pairwise = m.BackendView().PairwiseRoPE()  // FeatPairwiseRoPE — the pairwise rope twins
+	rd.rm.LayerNorm = m.BackendView().LayerNorm()    // FeatLayerNorm — LayerNormQuantWGSL / LayerNormBiasQuantWGSL
 	rd.rm.Parallel = m.BackendView().ParallelBlock() // FeatParallelBlock — the MLP reads the attention's input
+	rd.rm.NonGatedMLP = m.BackendView().NonGatedMLP() && !bs.nemoOK
+	rd.rm.NonGatedGELUTanh = rd.rm.NonGatedMLP && m.BackendView().GatedAct() == 0
+	if m.BackendView().LearnedPos() {
+		posEmbed := m.BackendView().PosEmbed()
+		if posEmbed == nil || posEmbed.Rows() == 0 {
+			return fmt.Errorf("gpu: arch declares learned-pos but PosEmbed is empty")
+		}
+		if rd.ctxCap > posEmbed.Rows() {
+			rd.ctxCap = posEmbed.Rows()
+		}
+		rd.learnedPos = true
+		rd.posEmbed = posEmbed
+	}
 	scale, addOne := m.AttnScale(), m.BackendView().RMSAddOne()
 	if bs.mlaOK { // MLA scores over qk_head_dim, not HeadDim — use the resolved score scale
 		scale = float32(bs.mlaAttnScale)
