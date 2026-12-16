@@ -5,10 +5,28 @@ package kernels
 import (
 	"math"
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/oliverbestmann/webgpu/wgpu"
 )
+
+func mustVal[T any](t *testing.T) func(T, error) T {
+	return func(v T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+}
+
+func mustOK(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 // TestLayerNormBiasQuant_parity verifies LayerNormBiasQuantWGSL against a float32 CPU reference on an odd width
 // (non-multiple of 32) with non-zero weights and biases, and checks that a non-zero bias shifts the output relative to
@@ -16,12 +34,8 @@ import (
 func TestLayerNormBiasQuant_parity(t *testing.T) {
 	ctx := newOrSkipHW(t)
 	defer ctx.Close()
-	if err := ctx.ensureLayerNorm(); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.ensureLayerNormBias(); err != nil {
-		t.Fatal(err)
-	}
+	mustOK(t, ctx.ensureLayerNorm())
+	mustOK(t, ctx.ensureLayerNormBias())
 	const H = 500 // non-multiple of 32 exercises padding
 	const eps = float32(1e-5)
 	kp := PadK32(H)
@@ -38,23 +52,27 @@ func TestLayerNormBiasQuant_parity(t *testing.T) {
 	run := func(bias []float32) ([]float32, float32) {
 		dev := ctx.device
 		stor := wgpu.BufferUsageStorage
-		srcB, _ := dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(x), Usage: stor})
-		wB, _ := dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(w), Usage: stor})
-		qB, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: stor | wgpu.BufferUsageCopySrc})
-		sB, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: stor | wgpu.BufferUsageCopySrc})
-		pB, _ := dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{
+		mb := mustVal[*wgpu.Buffer](t)
+		mbg := mustVal[*wgpu.BindGroup](t)
+		menc := mustVal[*wgpu.CommandEncoder](t)
+		mcmd := mustVal[*wgpu.CommandBuffer](t)
+		srcB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(x), Usage: stor}))
+		wB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(w), Usage: stor}))
+		qB := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: stor | wgpu.BufferUsageCopySrc}))
+		sB := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: stor | wgpu.BufferUsageCopySrc}))
+		pB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{
 			Contents: wgpu.ToBytes([]uint32{uint32(H), F32bits(eps), 0, uint32(kp)}),
 			Usage:    wgpu.BufferUsageUniform,
-		})
-		qStag, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst})
-		sStag, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst})
+		}))
+		qStag := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst}))
+		sStag := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst}))
 		var bB *wgpu.Buffer
 		var pl *wgpu.ComputePipeline
 		var bg *wgpu.BindGroup
 		if bias != nil {
-			bB, _ = dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(bias), Usage: stor})
+			bB = mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(bias), Usage: stor}))
 			pl = ctx.layerNormBiasQuant.pl
-			bg, _ = dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
+			bg = mbg(dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
 				Layout: ctx.layerNormBiasQuant.ly,
 				Entries: []wgpu.BindGroupEntry{
 					{Binding: 0, Buffer: srcB, Size: srcB.GetSize()},
@@ -64,10 +82,10 @@ func TestLayerNormBiasQuant_parity(t *testing.T) {
 					{Binding: 4, Buffer: pB, Size: pB.GetSize()},
 					{Binding: 5, Buffer: bB, Size: bB.GetSize()},
 				},
-			})
+			}))
 		} else {
 			pl = ctx.layerNormQuant.pl
-			bg, _ = dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
+			bg = mbg(dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
 				Layout: ctx.layerNormQuant.ly,
 				Entries: []wgpu.BindGroupEntry{
 					{Binding: 0, Buffer: srcB, Size: srcB.GetSize()},
@@ -76,34 +94,34 @@ func TestLayerNormBiasQuant_parity(t *testing.T) {
 					{Binding: 3, Buffer: sB, Size: sB.GetSize()},
 					{Binding: 4, Buffer: pB, Size: pB.GetSize()},
 				},
-			})
+			}))
 		}
-		enc, _ := dev.TryCreateCommandEncoder(nil)
+		enc := menc(dev.TryCreateCommandEncoder(nil))
 		pass := enc.BeginComputePass(nil)
 		pass.SetPipeline(pl)
 		pass.SetBindGroup(0, bg, nil)
 		pass.DispatchWorkgroups(1, 1, 1)
-		pass.TryEnd()
+		mustOK(t, pass.TryEnd())
 		pass.Release()
-		enc.TryCopyBufferToBuffer(qB, 0, qStag, 0, uint64(kp))
-		enc.TryCopyBufferToBuffer(sB, 0, sStag, 0, 4)
-		cmd, _ := enc.TryFinish(nil)
+		mustOK(t, enc.TryCopyBufferToBuffer(qB, 0, qStag, 0, uint64(kp)))
+		mustOK(t, enc.TryCopyBufferToBuffer(sB, 0, sStag, 0, 4))
+		cmd := mcmd(enc.TryFinish(nil))
 		ctx.queue.Submit(cmd)
 		cmd.Release()
 		enc.Release()
 		bg.Release()
 
 		var stQ, stS wgpu.MapAsyncStatus
-		qStag.TryMapAsync(wgpu.MapModeRead, 0, uint64(kp), func(s wgpu.MapAsyncStatus) { stQ = s })
-		sStag.TryMapAsync(wgpu.MapModeRead, 0, 4, func(s wgpu.MapAsyncStatus) { stS = s })
+		mustOK(t, qStag.TryMapAsync(wgpu.MapModeRead, 0, uint64(kp), func(s wgpu.MapAsyncStatus) { stQ = s }))
+		mustOK(t, sStag.TryMapAsync(wgpu.MapModeRead, 0, 4, func(s wgpu.MapAsyncStatus) { stS = s }))
 		dev.Poll(true, nil)
 		if stQ != wgpu.MapAsyncStatusSuccess || stS != wgpu.MapAsyncStatusSuccess {
 			t.Fatalf("map failed: q=%v s=%v", stQ, stS)
 		}
 		qBytes := append([]byte(nil), qStag.GetMappedRange(0, uint(kp))...)
 		scale := wgpu.FromBytes[float32](sStag.GetMappedRange(0, 4))[0]
-		qStag.TryUnmap()
-		sStag.TryUnmap()
+		mustOK(t, qStag.TryUnmap())
+		mustOK(t, sStag.TryUnmap())
 		for _, buf := range []*wgpu.Buffer{srcB, wB, qB, sB, pB, qStag, sStag, bB} {
 			if buf != nil {
 				buf.Release()
@@ -172,9 +190,7 @@ func TestLayerNormBiasQuant_parity(t *testing.T) {
 func TestGeluTanhQuant_parity(t *testing.T) {
 	ctx := newOrSkipHW(t)
 	defer ctx.Close()
-	if err := ctx.ensureGeluTanhQuant(); err != nil {
-		t.Fatal(err)
-	}
+	mustOK(t, ctx.ensureGeluTanhQuant())
 	const N = 1400 // non-multiple of 32
 	kp := PadK32(N)
 	rng := rand.New(rand.NewPCG(31, 37))
@@ -187,16 +203,20 @@ func TestGeluTanhQuant_parity(t *testing.T) {
 
 	dev := ctx.device
 	stor := wgpu.BufferUsageStorage
-	upB, _ := dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(up), Usage: stor})
-	qB, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: stor | wgpu.BufferUsageCopySrc})
-	sB, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: stor | wgpu.BufferUsageCopySrc})
-	pB, _ := dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{
+	mb := mustVal[*wgpu.Buffer](t)
+	mbg := mustVal[*wgpu.BindGroup](t)
+	menc := mustVal[*wgpu.CommandEncoder](t)
+	mcmd := mustVal[*wgpu.CommandBuffer](t)
+	upB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{Contents: wgpu.ToBytes(up), Usage: stor}))
+	qB := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: stor | wgpu.BufferUsageCopySrc}))
+	sB := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: stor | wgpu.BufferUsageCopySrc}))
+	pB := mb(dev.TryCreateBufferInit(&wgpu.BufferInitDescriptor{
 		Contents: wgpu.ToBytes([]uint32{uint32(N), uint32(kp), 0, 0}),
 		Usage:    wgpu.BufferUsageUniform,
-	})
-	qStag, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst})
-	sStag, _ := dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst})
-	bg, _ := dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
+	}))
+	qStag := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: uint64(kp), Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst}))
+	sStag := mb(dev.TryCreateBuffer(&wgpu.BufferDescriptor{Size: 4, Usage: wgpu.BufferUsageMapRead | wgpu.BufferUsageCopyDst}))
+	bg := mbg(dev.TryCreateBindGroup(&wgpu.BindGroupDescriptor{
 		Layout: ctx.geluTanhQuant.ly,
 		Entries: []wgpu.BindGroupEntry{
 			{Binding: 0, Buffer: upB, Size: upB.GetSize()},
@@ -204,33 +224,33 @@ func TestGeluTanhQuant_parity(t *testing.T) {
 			{Binding: 2, Buffer: sB, Size: sB.GetSize()},
 			{Binding: 3, Buffer: pB, Size: pB.GetSize()},
 		},
-	})
-	enc, _ := dev.TryCreateCommandEncoder(nil)
+	}))
+	enc := menc(dev.TryCreateCommandEncoder(nil))
 	pass := enc.BeginComputePass(nil)
 	pass.SetPipeline(ctx.geluTanhQuant.pl)
 	pass.SetBindGroup(0, bg, nil)
 	pass.DispatchWorkgroups(1, 1, 1)
-	pass.TryEnd()
+	mustOK(t, pass.TryEnd())
 	pass.Release()
-	enc.TryCopyBufferToBuffer(qB, 0, qStag, 0, uint64(kp))
-	enc.TryCopyBufferToBuffer(sB, 0, sStag, 0, 4)
-	cmd, _ := enc.TryFinish(nil)
+	mustOK(t, enc.TryCopyBufferToBuffer(qB, 0, qStag, 0, uint64(kp)))
+	mustOK(t, enc.TryCopyBufferToBuffer(sB, 0, sStag, 0, 4))
+	cmd := mcmd(enc.TryFinish(nil))
 	ctx.queue.Submit(cmd)
 	cmd.Release()
 	enc.Release()
 	bg.Release()
 
 	var stQ, stS wgpu.MapAsyncStatus
-	qStag.TryMapAsync(wgpu.MapModeRead, 0, uint64(kp), func(s wgpu.MapAsyncStatus) { stQ = s })
-	sStag.TryMapAsync(wgpu.MapModeRead, 0, 4, func(s wgpu.MapAsyncStatus) { stS = s })
+	mustOK(t, qStag.TryMapAsync(wgpu.MapModeRead, 0, uint64(kp), func(s wgpu.MapAsyncStatus) { stQ = s }))
+	mustOK(t, sStag.TryMapAsync(wgpu.MapModeRead, 0, 4, func(s wgpu.MapAsyncStatus) { stS = s }))
 	dev.Poll(true, nil)
 	if stQ != wgpu.MapAsyncStatusSuccess || stS != wgpu.MapAsyncStatusSuccess {
 		t.Fatalf("map failed: q=%v s=%v", stQ, stS)
 	}
 	qBytes := append([]byte(nil), qStag.GetMappedRange(0, uint(kp))...)
 	scale := wgpu.FromBytes[float32](sStag.GetMappedRange(0, 4))[0]
-	qStag.TryUnmap()
-	sStag.TryUnmap()
+	mustOK(t, qStag.TryUnmap())
+	mustOK(t, sStag.TryUnmap())
 	for _, buf := range []*wgpu.Buffer{upB, qB, sB, pB, qStag, sStag} {
 		buf.Release()
 	}
@@ -278,5 +298,46 @@ func TestRunModelToPrefill_declinesNonGatedMLP(t *testing.T) {
 	ng.NonGatedGELUTanh = true
 	if _, _, ok := RunModelToPrefill(&ng, 64); ok {
 		t.Error("RunModelToPrefill admitted a non-gated MLP model")
+	}
+}
+
+// TestNewDecodeRunner_refusesInvalidNormBiasAndNonGated covers validateDecodeModel's refusals for norm biases on
+// non-LayerNorm models, non-gated MLP without GELU-tanh, and non-gated MLP combined with unsupported paths or ActG32.
+func TestNewDecodeRunner_refusesInvalidNormBiasAndNonGated(t *testing.T) {
+	c, err := New()
+	if err != nil {
+		t.Skipf("no GPU adapter: %v", err)
+	}
+	defer c.Close()
+	w := c.zbuf(64)
+	base := RunModel{LmHead: &ResidentW8A8{}, Layers: []RunLayer{{}}}
+	cases := []struct {
+		name string
+		mod  func(*RunModel)
+		want string
+	}{
+		{"FinalNormBias without LayerNorm", func(m *RunModel) { m.FinalNormBias = w }, "norm bias is only supported on LayerNorm"},
+		{"AttnNormBias without LayerNorm", func(m *RunModel) { m.Layers[0].AttnNormBias = w }, "norm bias is only supported on LayerNorm"},
+		{"MlpNormBias without LayerNorm", func(m *RunModel) { m.Layers[0].MlpNormBias = w }, "norm bias is only supported on LayerNorm"},
+		{"NonGatedMLP without GELU-tanh", func(m *RunModel) { m.NonGatedMLP = true }, "supports GELU-tanh only"},
+		{"NonGatedMLP with MoE", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.Moe = true, true, &MoeRunParams{} }, "dense attention path only"},
+		{"NonGatedMLP with G4moe", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.G4moe = true, true, true }, "dense attention path only"},
+		{"NonGatedMLP with MLA", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.Mla = true, true, &MlaRunParams{} }, "dense attention path only"},
+		{"NonGatedMLP with Mamba", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.Mamba = true, true, &MambaRunParams{DConv: 4} }, "dense attention path only"},
+		{"NonGatedMLP with DeltaNet", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.Dnet = true, true, &DnetRunParams{} }, "dense attention path only"},
+		{"NonGatedMLP with PleDim", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.PleDim = true, true, 16 }, "dense attention path only"},
+		{"NonGatedMLP with ActG32", func(m *RunModel) { m.NonGatedMLP, m.NonGatedGELUTanh, m.ActG32 = true, true, true }, "non-gated MLP has no per-32"},
+	}
+	for _, tc := range cases {
+		m := base
+		m.Layers = []RunLayer{{}}
+		tc.mod(&m)
+		r, err := c.newDecodeRunner(m, 64, 2, 2, 32, 128, 0, 1e-5, 1, false)
+		if err == nil {
+			r.release()
+		}
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err=%v, want containing %q", tc.name, err, tc.want)
+		}
 	}
 }

@@ -492,8 +492,15 @@ func (bs *webgpuBuild) bindRunner() error {
 	rd.rm.NonGatedMLP = m.BackendView().NonGatedMLP() && !bs.nemoOK
 	rd.rm.NonGatedGELUTanh = rd.rm.NonGatedMLP && m.BackendView().GatedAct() == 0
 	if m.BackendView().LearnedPos() {
+		posEmbed := m.BackendView().PosEmbed()
+		if posEmbed == nil || posEmbed.Rows() == 0 {
+			return fmt.Errorf("gpu: arch declares learned-pos but PosEmbed is empty")
+		}
+		if rd.ctxCap > posEmbed.Rows() {
+			rd.ctxCap = posEmbed.Rows()
+		}
 		rd.learnedPos = true
-		rd.posEmbed = m.BackendView().PosEmbed()
+		rd.posEmbed = posEmbed
 	}
 	scale, addOne := m.AttnScale(), m.BackendView().RMSAddOne()
 	if bs.mlaOK { // MLA scores over qk_head_dim, not HeadDim — use the resolved score scale

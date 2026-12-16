@@ -799,22 +799,57 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 						tc.name, quant, cosW, cosBar, relW, relBar)
 				}
 
-				// Multi-token ForwardN prompt (prompt length > 1, exercising learnedPos batching and multi-token KV).
+				// Multi-token ForwardN prompt from startPos=0 and startPos>0 (exercising learnedPos batching at non-zero offset).
 				const nBatch = 6
 				rd.Reset()
 				batchOut, err := rd.ForwardN(embs[:nBatch], 0)
 				if err != nil {
-					t.Fatalf("ForwardN: %v", err)
+					t.Fatalf("ForwardN(0): %v", err)
 				}
 				cosB, relB := 1.0, 0.0
 				for i := range nBatch {
 					c, r := ngLogitCosRel(batchOut[i], want[i])
 					cosB, relB = math.Min(cosB, c), math.Max(relB, r)
 				}
-				t.Logf("%s (%s) ForwardN(%d): worst cos=%.6f relL2=%.4g", tc.name, quant, nBatch, cosB, relB)
+				t.Logf("%s (%s) ForwardN(0..%d): worst cos=%.6f relL2=%.4g", tc.name, quant, nBatch, cosB, relB)
 				if !(cosB >= cosBar && relB <= relBar) {
-					t.Errorf("%s (%s) ForwardN diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
+					t.Errorf("%s (%s) ForwardN(0) diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
 						tc.name, quant, cosB, cosBar, relB, relBar)
+				}
+
+				const splitAt = 3
+				rd.Reset()
+				for i := range splitAt {
+					if _, err := rd.Forward(embs[i], i); err != nil {
+						t.Fatalf("Forward(%d): %v", i, err)
+					}
+				}
+				batchOff, err := rd.ForwardN(embs[splitAt:splitAt+nBatch], splitAt)
+				if err != nil {
+					t.Fatalf("ForwardN(%d): %v", splitAt, err)
+				}
+				cosBO, relBO := 1.0, 0.0
+				for i := range nBatch {
+					c, r := ngLogitCosRel(batchOff[i], want[splitAt+i])
+					cosBO, relBO = math.Min(cosBO, c), math.Max(relBO, r)
+				}
+				t.Logf("%s (%s) ForwardN(%d..%d): worst cos=%.6f relL2=%.4g", tc.name, quant, splitAt, splitAt+nBatch, cosBO, relBO)
+				if !(cosBO >= cosBar && relBO <= relBar) {
+					t.Errorf("%s (%s) ForwardN(%d) diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)",
+						tc.name, quant, splitAt, cosBO, cosBar, relBO, relBar)
+				}
+
+				// Learned-pos out-of-range position must return an error rather than silently skipping PosEmbed.
+				if tc.wantLearnedPos {
+					if _, err := rd.applyLearnedPos(embs[0], rd.posEmbed.Rows()); err == nil {
+						t.Errorf("%s (%s): applyLearnedPos accepted out-of-range pos=%d", tc.name, quant, rd.posEmbed.Rows())
+					}
+					if _, err := rd.applyLearnedPos(embs[0], -1); err == nil {
+						t.Errorf("%s (%s): applyLearnedPos accepted negative pos=-1", tc.name, quant)
+					}
+					if _, err := rd.applyLearnedPosBatch(embs[:2], rd.posEmbed.Rows()-1); err == nil {
+						t.Errorf("%s (%s): applyLearnedPosBatch accepted batch crossing posEmbed.Rows()=%d", tc.name, quant, rd.posEmbed.Rows())
+					}
 				}
 
 				// Batched prefill must decline LayerNorm / non-gated MLP models.
@@ -827,10 +862,93 @@ func TestNonGatedGeluResidentParityWebGPU(t *testing.T) {
 	}
 }
 
+// TestStableLMResidentParityWebGPU verifies StableLM-2 (stablelm-tiny: LayerNorm with additive bias, partial RoPE,
+// gated SwiGLU) loads resident on WebGPU and matches CPU at int8int8 and int4 across multiple positions (pos > 0) and
+// multi-token ForwardN prompts.
+func TestStableLMResidentParityWebGPU(t *testing.T) {
+	if c, err := New(); err != nil {
+		t.Skipf("no webgpu: %v", err)
+	} else {
+		c.Close()
+	}
+	dir := filepath.Join("../../decoder/testdata/stablelm-tiny")
+	const nPos, nBatch = 24, 6
+	const cosBar, relBar = 0.995, 0.15
+	for _, quant := range []string{"int8int8", "int4"} {
+		t.Run(quant, func(t *testing.T) {
+			cpu, err := decoder.Load(dir, decoder.Options{Backend: "cpu", Quant: quant})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cpu.Close()
+			_, _, _, _, _, _, vocab := cpu.Dims()
+			toks := make([]int, nPos)
+			for i := range toks {
+				toks[i] = (i*17 + 3) % vocab
+			}
+			cache := cpu.NewCache(nPos)
+			want := make([][]float32, nPos)
+			for i, tok := range toks {
+				l, err := cpu.ForwardForTest(tok, cache)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want[i] = append([]float32(nil), l...)
+			}
+
+			m, err := decoder.Load(dir, decoder.Options{Backend: "webgpu", Quant: quant})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			if !strings.Contains(m.DecodePath(), "resident") {
+				t.Fatalf("stablelm-tiny (%s) did not load resident: path=%q decline=%q", quant, m.DecodePath(), m.ResidentDecline())
+			}
+			rd, ok := m.ResidentForwardForTest().(*residentDecoder)
+			if !ok || !rd.rm.LayerNorm || rd.rm.NonGatedMLP {
+				t.Fatalf("stablelm-tiny (%s) unexpected flags (LayerNorm=%v NonGatedMLP=%v)", quant, ok && rd.rm.LayerNorm, ok && rd.rm.NonGatedMLP)
+			}
+
+			rd.Reset()
+			cosW, relW := 1.0, 0.0
+			embs := make([][]float32, nPos)
+			for i, tok := range toks {
+				embs[i] = m.EmbedResidentForTest(tok)
+				got, err := rd.Forward(embs[i], i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				c, r := ngLogitCosRel(got, want[i])
+				cosW, relW = math.Min(cosW, c), math.Max(relW, r)
+			}
+			t.Logf("stablelm-tiny (%s) seq(%d): worst cos=%.6f relL2=%.4g", quant, nPos, cosW, relW)
+			if !(cosW >= cosBar && relW <= relBar) {
+				t.Errorf("stablelm-tiny (%s) seq diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)", quant, cosW, cosBar, relW, relBar)
+			}
+
+			rd.Reset()
+			batchOut, err := rd.ForwardN(embs[:nBatch], 0)
+			if err != nil {
+				t.Fatalf("ForwardN: %v", err)
+			}
+			cosB, relB := 1.0, 0.0
+			for i := range nBatch {
+				c, r := ngLogitCosRel(batchOut[i], want[i])
+				cosB, relB = math.Min(cosB, c), math.Max(relB, r)
+			}
+			t.Logf("stablelm-tiny (%s) ForwardN(%d): worst cos=%.6f relL2=%.4g", quant, nBatch, cosB, relB)
+			if !(cosB >= cosBar && relB <= relBar) {
+				t.Errorf("stablelm-tiny (%s) ForwardN diverges from CPU: worst cos=%.6f (want >= %g), relL2=%.4g (want <= %g)", quant, cosB, cosBar, relB, relBar)
+			}
+		})
+	}
+}
+
 // TestGPT2RealCheckpointWebGPU runs the local ~/models/gpt2 checkpoint (when present) resident on WebGPU against CPU at
 // int8int8: it logs both greedy continuations and gates teacher-forced logits across the prompt + CPU continuation
 // (mean cosine >= 0.99, worst >= 0.95, every argmax diff a near-tie within 3% of the CPU logit range) plus Reset replay.
 func TestGPT2RealCheckpointWebGPU(t *testing.T) {
+	testgate.RequireHeavy(t)
 	if c, err := New(); err != nil {
 		t.Skipf("no webgpu: %v", err)
 	} else {
