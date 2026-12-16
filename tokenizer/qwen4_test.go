@@ -253,3 +253,47 @@ func TestQwen4Tokenizer_realSafetensors(t *testing.T) {
 		}
 	}
 }
+
+// TestLoadTiktoken_contentMatchesNoAddedToken pins tiktoken's rule that an added token is matched
+// only where special tokens are allowed: Qwen 4's tokenizer_config marks <|fim_prefix|> and five
+// others "special": false, yet encoding_qwen4.py tokenizes them in a data segment as plain text, so
+// content keeps them literal even after SetContentMarkers lets other loaders' content match them.
+func TestLoadTiktoken_contentMatchesNoAddedToken(t *testing.T) {
+	dir := t.TempDir()
+	var lines []string
+	for b := range 256 {
+		lines = append(lines, fmt.Sprintf("%s %d", base64.StdEncoding.EncodeToString([]byte{byte(b)}), b))
+	}
+	if err := os.WriteFile(filepath.Join(dir, "tiktoken.model"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := json.Marshal(map[string]any{
+		"tokenizer_class":   "Qwen4Tokenizer",
+		"pretokenize_regex": qwen4SplitRegex,
+		"added_tokens_decoder": map[string]any{
+			"256": map[string]any{"content": "<|im_start|>", "special": true},
+			"257": map[string]any{"content": "<|fim_prefix|>", "special": false},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "tokenizer_config.json"), cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tk, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.SetContentMarkers("<|im_start|>")
+	got, err := tk.EncodeSegments([]Segment{{Text: "a<|fim_prefix|>b"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(got, 257) {
+		t.Errorf("content <|fim_prefix|> encoded as added token 257: %v", got)
+	}
+	if got, err := tk.Encode("<|fim_prefix|>", false); err != nil || !slices.Equal(got, []int{257}) {
+		t.Errorf("Encode(<|fim_prefix|>) = %v, %v; want [257] where special tokens are allowed", got, err)
+	}
+}

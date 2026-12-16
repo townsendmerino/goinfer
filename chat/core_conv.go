@@ -38,7 +38,7 @@ func toCoreTools(tools []Tool) []chatcore.Tool {
 	}
 	out := make([]chatcore.Tool, len(tools))
 	for i, t := range tools {
-		out[i] = chatcore.Tool{Name: t.Name, Description: t.Description, Parameters: t.Parameters}
+		out[i] = chatcore.Tool{Name: t.Name, Description: t.Description, Parameters: t.Parameters, Definition: t.Definition}
 	}
 	return out
 }

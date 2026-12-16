@@ -367,7 +367,7 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ts, terr := s.resolveThink(req.Think())
+	ts, terr := s.resolveThinkFor(lm, req.Think())
 	if terr != nil {
 		writeErr(w, http.StatusBadRequest, terr.Error())
 		return
@@ -376,11 +376,11 @@ func (s *server) serveChatText(w http.ResponseWriter, r *http.Request, req chatR
 	if req.Sampling.ConstrainsOutput() {
 		tm = lm.constrainedTemplate(ts)
 	}
-	system, turns := messagesToTurns(req.Messages)
+	system, turns := messagesToTurnsFor(lm.tmpl, req.Messages)
 	ns := requestNamespace(r)
 	enc, err := lm.encodePromptIn(tm, system, turns, nil, nil, ns)
 	if err != nil {
-		writeServerErr(w, "encode: "+err.Error())
+		writeEncodeErr(w, err)
 		return
 	}
 	req.Sampling.ConfidenceOK = true // written back below
