@@ -1,7 +1,7 @@
 github.com/ebitengine/purego v0.10.1 h1:dewVBCBT2GaMu1SrNTYxQhgQBethzfhiwvZiLGP/qyY=
 github.com/ebitengine/purego v0.10.1/go.mod h1:iIjxzd6CiRiOG0UyXP+V1+jWqUXVjPKLAI0mRfJZTmQ=
-github.com/townsendmerino/aikit/v2 v2.2.3 h1:TfRoGjSYDeXFZVtL3KevqP/iAqD2A8uwtjZXXTg2d70=
-github.com/townsendmerino/aikit/v2 v2.2.3/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
+github.com/townsendmerino/aikit/v2 v2.2.4 h1:Tfx4VXSeNo7I9qdfYWbTruGNw+mWhfNcOQDfojb8SiY=
+github.com/townsendmerino/aikit/v2 v2.2.4/go.mod h1:PULJvoYsaHSKVQ6eKXiHpeNzgN5oFwnQkvGlES/Y38s=
 github.com/townsendmerino/goinfer v0.27.0 h1:fcgzf5rISe0DfE8DJYEZtdJSxN46vmqHzQHCJ3m2sfA=
 github.com/townsendmerino/goinfer v0.27.0/go.mod h1:trqN5lfVBR03o9yCXtM9CCCz6RLyRmHuvlS5bPuk/2o=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
