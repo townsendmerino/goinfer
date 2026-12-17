@@ -19,7 +19,7 @@ for the night of 2026-12-17, and grading it and writing the record is the next r
 | | |
 |---|---|
 | box | RTX 2070 SUPER 8 GB, AMD Ryzen 9 5900XT (16 cores, 32 threads), 62 GB RAM, NVIDIA driver 620.70.06 |
-| goinfer | `1e7eb2e20`, built once into `serve-cpu-1e7eb2e20` (`CGO_ENABLED=0 go build ./cmd/serve`) and `serve-cuda-1e7eb2e20` (`go build -tags cuda ./cmd/serve` in `backend/cuda`) |
+| goinfer | `1e7eb2e20`, built once into serve-cpu-1e7eb2e20 (`CGO_ENABLED=0 go build ./cmd/serve`) and serve-cuda-1e7eb2e20 (`go build -tags cuda ./cmd/serve` in `backend/cuda`) |
 | whisper.cpp | v1.9.6, `96ec4d9823e9d0211944172da35f9f29134af990`, `whisper-server` |
 | llama.cpp | v1.2.0, `7b923e60af99239b876f33c192b736623ab573cf`, `llama-server` |
 | peer builds | from source, Release, static; CUDA builds `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75`, nvcc 12.6.85 with a gcc 13.4 host compiler; plus a CPU-only build of each (`-DGGML_CUDA=OFF`) for the CPU arms |
@@ -32,12 +32,12 @@ The llama.cpp CUDA build needed `nvml.h`, which ggml-cuda includes at v1.2.0 (it
 
 | model | goinfer reads | the peer reads, converted by the peer's own converter |
 |---|---|---|
-| Whisper small | `~/models/whisper-small` (HF) | `whisper-small-ggml/ggml-model.bin`, f16: whisper.cpp's `models/convert-h5-to-ggml.py` with openai/whisper's mel filters (`86098128c0b4f24f0e2aa2994de830614b474227`) |
-| Whisper large-v3-turbo | `~/models/whisper-large-v3-turbo` | the same converter, f16. **In the run only if IS-B3 has gated it when the job is queued** (registration) |
-| Qwen3-ASR 0.6B | `~/models/qwen3-asr-0.6b` | `qwen3-asr-0.6b.gguf` + `mmproj-qwen3-asr-0.6b.gguf`: llama.cpp's `convert_hf_to_gguf.py`, default `--outtype auto` (BF16 here) |
-| Voxtral Mini 3B | `~/models/voxtral-mini-3b-2507` | `voxtral-mini-3b-2507.gguf` (8.0 GB, BF16) + `mmproj-voxtral-mini-3b-2507.gguf`, the same converter |
+| Whisper small | ~/models/whisper-small (HF) | whisper-small-ggml/ggml-model.bin, f16: whisper.cpp's `models/convert-h5-to-ggml.py` with openai/whisper's mel filters (`86098128c0b4f24f0e2aa2994de830614b474227`) |
+| Whisper large-v3-turbo | ~/models/whisper-large-v3-turbo | the same converter (whisper-large-v3-turbo-ggml), f16. **In the run only if IS-B3 has gated it when the job is queued** (registration) |
+| Qwen3-ASR 0.6B | ~/models/qwen3-asr-0.6b | qwen3-asr-0.6b.gguf + mmproj-qwen3-asr-0.6b.gguf: llama.cpp's `convert_hf_to_gguf.py`, default `--outtype auto` (BF16 here) |
+| Voxtral Mini 3B | ~/models/voxtral-mini-3b-2507 | voxtral-mini-3b-2507.gguf (8.0 GB, BF16) + mmproj-voxtral-mini-3b-2507.gguf, the same converter |
 
-The converted files are under `~/models/is-b6-peers/`, each with its converter's log. The converters ran in a venv with
+The converted files are under ~/models/is-b6-peers/, each with its converter's log. The converters ran in a venv with
 torch 2.11.0+cpu, transformers 4.57.6, numpy 2.5.5, mistral-common 1.13.1 and gguf-py from the llama.cpp checkout. The first
 Voxtral attempt failed on a missing `mistral-common` (llama.cpp's converter asks for it by name); installing it was the whole fix.
 
