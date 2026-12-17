@@ -135,7 +135,7 @@ func TestRequestLog_wiredIntoTheGenerationRoutes(t *testing.T) {
 		on := len(args) > 0
 		var log bytes.Buffer
 		mux, _ := srv.routes(sf.cfg, "a key this request does not send", &log)
-		for _, route := range []string{"/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/audio/transcriptions"} {
+		for _, route := range []string{"/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/audio/transcriptions", "/v1/audio/translations"} {
 			log.Reset()
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, route, strings.NewReader(`{}`)))

@@ -1,0 +1,71 @@
+immich_server
+immich_machine_learning
+immich_redis Up 3 days (healthy)
+immich_postgres Up 3 days
+START ks5b-0.5B 2026-12-17T06:51:03-08:00 waited 46s load 0.99 0.54 0.21 MemAvailable 59182 MiB boost 1 swap 2800 MiB
+END ks5b-0.5B rc 0 2026-12-17T06:56:17-08:00, 6 min in
+KS5B    27.8s PAIR 0.5B prefill@512 0: W12 496.6 | W32 4267.7 ms | W12 is 8.594x faster
+KS5B    42.0s PAIR 0.5B prefill@512 1: W12 501.2 | W32 4269.9 ms | W12 is 8.519x faster
+KS5B    55.7s PAIR 0.5B prefill@512 2: W12 496.0 | W32 4230.3 ms | W12 is 8.529x faster
+KS5B    69.4s PAIR 0.5B prefill@512 3: W12 508.6 | W32 4141.4 ms | W12 is 8.143x faster
+KS5B    82.9s PAIR 0.5B prefill@512 4: W12 496.3 | W32 4232.4 ms | W12 is 8.527x faster
+KS5B    82.9s RESULT 0.5B prefill@512: paired median 8.527x (min 8.143 max 8.594, n=5) ratios [8.594465925567906 8.519130741866167 8.528869785061785 8.14344649121427 8.52731225344224]
+KS5B    82.9s CLOCK 0.5B prefill@512 W12: busy GHz median 3.65 over 15 busy ticks; others' CPUs busy median 0.00 max 0.42
+KS5B    82.9s CLOCK 0.5B prefill@512 W32: busy GHz median 0.75 over 124 busy ticks; others' CPUs busy median 0.78 max 2.34
+    ks5b_shiprule_local_test.go:280: 0.5B decode@128: mean ON 14.82 OFF 15.90 ms/tok | paired median 1.084x (min 1.016 max 1.110, n=5)
+KS5B    96.0s RESULT 0.5B decode@128: paired median 1.084x
+KS5B    96.0s CLOCK 0.5B decode@128 W12: busy GHz median 3.57 over 5 busy ticks; others' CPUs busy median 0.00 max 0.00
+KS5B    96.0s CLOCK 0.5B decode@128 W32: busy GHz median 0.75 over 18 busy ticks; others' CPUs busy median 0.07 max 1.71
+    ks5b_shiprule_local_test.go:280: 0.5B decode@3900: mean ON 21.62 OFF 22.55 ms/tok | paired median 1.040x (min 1.036 max 1.056, n=5)
+KS5B   314.2s RESULT 0.5B decode@3900: paired median 1.040x
+KS5B   314.2s CLOCK 0.5B decode@3900 W12: busy GHz median 3.63 over 50 busy ticks; others' CPUs busy median 0.00 max 0.66
+KS5B   314.2s CLOCK 0.5B decode@3900 W32: busy GHz median 0.73 over 327 busy ticks; others' CPUs busy median 1.01 max 3.36
+KS5B   314.2s DONE 0.5B
+--- PASS: TestKS5b_shipRule (314.21s)
+START ks5b-1.5B 2026-12-17T06:59:41-08:00 waited 204s load 0.96 9.04 6.39 MemAvailable 59171 MiB boost 1 swap 2800 MiB
+END ks5b-1.5B rc 0 2026-12-17T07:17:14-08:00, 26 min in
+KS5B    92.5s PAIR 1.5B prefill@512 0: W12 1539.3 | W32 14598.6 ms | W12 is 9.484x faster
+KS5B   139.8s PAIR 1.5B prefill@512 1: W12 1517.1 | W32 14298.9 ms | W12 is 9.425x faster
+KS5B   186.0s PAIR 1.5B prefill@512 2: W12 1516.2 | W32 13896.6 ms | W12 is 9.165x faster
+KS5B   233.9s PAIR 1.5B prefill@512 3: W12 1497.7 | W32 14538.2 ms | W12 is 9.707x faster
+KS5B   280.5s PAIR 1.5B prefill@512 4: W12 1531.7 | W32 13771.6 ms | W12 is 8.991x faster
+KS5B   280.5s RESULT 1.5B prefill@512: paired median 9.425x (min 8.991 max 9.707, n=5) ratios [9.484103503608853 9.425272529045817 9.165304283822358 9.706831752382108 8.991042655761166]
+KS5B   280.5s CLOCK 1.5B prefill@512 W12: busy GHz median 3.63 over 46 busy ticks; others' CPUs busy median 0.00 max 0.86
+KS5B   280.5s CLOCK 1.5B prefill@512 W32: busy GHz median 0.72 over 427 busy ticks; others' CPUs busy median 1.07 max 2.84
+    ks5b_shiprule_local_test.go:280: 1.5B decode@128: mean ON 37.73 OFF 39.88 ms/tok | paired median 1.056x (min 1.050 max 1.068, n=5)
+KS5B   318.8s RESULT 1.5B decode@128: paired median 1.056x
+KS5B   318.8s CLOCK 1.5B decode@128 W12: busy GHz median 3.66 over 14 busy ticks; others' CPUs busy median 0.00 max 0.00
+KS5B   318.8s CLOCK 1.5B decode@128 W32: busy GHz median 0.81 over 53 busy ticks; others' CPUs busy median 0.55 max 3.27
+    ks5b_shiprule_local_test.go:280: 1.5B decode@3900: mean ON 49.34 OFF 51.88 ms/tok | paired median 1.047x (min 1.046 max 1.065, n=5)
+KS5B  1052.3s RESULT 1.5B decode@3900: paired median 1.047x
+KS5B  1052.3s CLOCK 1.5B decode@3900 W12: busy GHz median 3.45 over 133 busy ticks; others' CPUs busy median 0.00 max 1.99
+KS5B  1052.3s CLOCK 1.5B decode@3900 W32: busy GHz median 0.72 over 1141 busy ticks; others' CPUs busy median 1.24 max 4.45
+KS5B  1052.3s DONE 1.5B
+--- PASS: TestKS5b_shipRule (1052.27s)
+START ks5b-phi3-mini 2026-12-17T07:20:42-08:00 waited 208s load 0.92 14.66 18.17 MemAvailable 59143 MiB boost 1 swap 2800 MiB
+END ks5b-phi3-mini rc 0 2026-12-17T08:06:16-08:00, 76 min in
+KS5B   236.7s PAIR phi3-mini prefill@512 0: W12 4260.3 | W32 36905.5 ms | W12 is 8.663x faster
+KS5B   358.7s PAIR phi3-mini prefill@512 1: W12 4232.8 | W32 36416.7 ms | W12 is 8.603x faster
+KS5B   479.3s PAIR phi3-mini prefill@512 2: W12 4270.4 | W32 36453.5 ms | W12 is 8.536x faster
+KS5B   599.5s PAIR phi3-mini prefill@512 3: W12 4219.0 | W32 35695.8 ms | W12 is 8.461x faster
+KS5B   724.5s PAIR phi3-mini prefill@512 4: W12 4318.9 | W32 37278.1 ms | W12 is 8.631x faster
+KS5B   724.5s RESULT phi3-mini prefill@512: paired median 8.603x (min 8.461 max 8.663, n=5) ratios [8.662670146867937 8.603430345326155 8.536266622455642 8.460619552088529 8.631351587896974]
+KS5B   724.5s CLOCK phi3-mini prefill@512 W12: busy GHz median 3.47 over 129 busy ticks; others' CPUs busy median 0.00 max 2.55
+KS5B   724.5s CLOCK phi3-mini prefill@512 W32: busy GHz median 0.72 over 1095 busy ticks; others' CPUs busy median 1.22 max 3.69
+    ks5b_shiprule_local_test.go:280: phi3-mini decode@128: mean ON 93.06 OFF 96.19 ms/tok | paired median 1.035x (min 1.016 max 1.046, n=5)
+KS5B   822.6s RESULT phi3-mini decode@128: paired median 1.035x
+KS5B   822.6s CLOCK phi3-mini decode@128 W12: busy GHz median 3.95 over 33 busy ticks; others' CPUs busy median 0.00 max 0.00
+KS5B   822.6s CLOCK phi3-mini decode@128 W32: busy GHz median 0.76 over 140 busy ticks; others' CPUs busy median 1.08 max 4.25
+    ks5b_shiprule_local_test.go:280: phi3-mini decode@3900: mean ON 217.76 OFF 220.26 ms/tok | paired median 1.014x (min 0.998 max 1.030, n=5)
+KS5B  2733.9s RESULT phi3-mini decode@3900: paired median 1.014x
+KS5B  2733.9s CLOCK phi3-mini decode@3900 W12: busy GHz median 3.35 over 391 busy ticks; others' CPUs busy median 0.00 max 0.21
+KS5B  2733.9s CLOCK phi3-mini decode@3900 W32: busy GHz median 0.72 over 2933 busy ticks; others' CPUs busy median 1.22 max 3.98
+KS5B  2733.9s DONE phi3-mini
+--- PASS: TestKS5b_shipRule (2733.86s)
+CHAIN END 2026-12-17T08:06:16-08:00 76 min
+immich_server
+immich_machine_learning
+immich_machine_learning Up 3 days
+immich_redis Up 3 days (healthy)
+immich_postgres Up 3 days
+immich_server Up 3 days
