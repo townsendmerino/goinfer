@@ -12,7 +12,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 |---|---|---|---|---|---|
 | Gemma 3 (`gemma3`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | CUDA: float32 tower by default, int8 when the card cannot hold it (2026-10-08). WebGPU: the float32 tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; its speed gate read 0.43 of the CPU tower's time); `--vision-quant int8` puts the int8 one there and `--vision-device cpu` keeps it on the CPU. Metal: resident by default on a 16 GB Mac (G-S18a, 2026-10-08). |
 | Gemma 4 E2B, E4B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | E4B validated on CUDA (2026-10-08) and on Metal (2026-10-11), on the quantization-aware checkpoint. WebGPU: the tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; speed gate 0.37 of the CPU tower's time); `--vision-device cpu` keeps it on the CPU. |
-| Gemma 4 E2B, E4B audio (`gemma4`) | CPU / CPU | CPU / GPU | GPU / GPU | CPU / GPU | One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17). |
+| Gemma 4 E2B, E4B audio (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | CPU / GPU | One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17). CUDA: the conformer blocks on the GPU in float32 (1.16 GB of weights, loaded on the first clip; the CPU tower when the card cannot hold them), 2026-12-17. |
 | Gemma 4 26B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | Tower checked on E2B (2026-10-07). CUDA: the image prefill runs on the GPU too (S19, 2026-10-23). WebGPU: the decoder is checked on tiny fixtures only; no real 26B has run there (2026-10-11). |
 | Gemma 4 31B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | Validation in flight on nobara (2026-10-09); too large for a 16 GB Mac. |
 | Qwen2.5-VL (`qwen2_5_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
@@ -25,6 +25,21 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
 
 <!-- END images-and-audio support table -->
+
+**Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL and Qwen3.5+ take video, as a client-sent frame list (a `video` content part:
+frame data URIs and an fps, the shape of Alibaba's OpenAI-compatible Qwen-VL API) or as an animated GIF in an image
+part (composited, sampled to 2 fps by its delays). goinfer decodes no video container (no pure-Go H.264 decoder; S15's
+option (c) stays out). The frames are preprocessed as transformers' video processors do with every frame used, and run
+through the family's own tower at t > 1 (the CPU one and the CUDA one, each frame pair its own attention segment).
+Qwen2.5-VL positions them by transformers 5.15's `get_rope_index` for a video, including its two quirks the S15 desk map
+records (`int()` truncation of the time step, and the text after a video resuming at max(h, w)/2). Qwen3-VL and Qwen3.5+
+count the frames in the processor's pixel budget, write each frame pair as its own `<t seconds>` block, and position
+each pair as a one-frame grid; Qwen3-VL's DeepStack sets are added to the video rows. Gates G-S15a to c passed on the
+tiny fixtures and on Qwen2.5-VL-3B, Qwen3-VL-2B and Qwen3.5-0.8B; the served check G-S15d passed on the 3B and the 2B,
+and on the 0.8B for the frame list but not for the GIF, where the device-tower arm shifts the first-token distribution
+as it already does for a still image (the record says what was measured):
+`docs/measurements/is-c2-video-2026-12/README.md`. Gemma 4 refuses a video part and keeps a GIF's first frame, as
+every other family does; its video is S15's remaining work.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**

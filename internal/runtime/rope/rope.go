@@ -361,3 +361,51 @@ func MRoPEPositions(ids []int, imageToken int, grids [][3]int, merge int) ([][3]
 	}
 	return pos, nil
 }
+
+// MRoPESpan is one placeholder run for MRoPESpanPositions: its place in the prompt, its grid (t, h, w in patch units),
+// and, for a video, the temporal step between its frame groups.
+type MRoPESpan struct {
+	Pos, Len int
+	Grid     [3]int
+	Video    bool
+	TimeStep int
+}
+
+// MRoPESpanPositions is MRoPEPositions for a prompt whose placeholder runs are given by position rather than found by
+// token, so images and videos can share it. An image span is laid out as MRoPEPositions lays one out. A video span
+// follows transformers' get_rope_index for a video: frame group tt takes temporal position base + tt*TimeStep, and the
+// text after it resumes at base + max(h, w)/merge, whatever the temporal extent (so a video's temporal positions can run
+// past the text that follows it, as in transformers). Spans must be in order, disjoint, and each Len must equal its
+// grid's merged token count.
+func MRoPESpanPositions(n int, spans []MRoPESpan, merge int) ([][3]int, error) {
+	pos := make([][3]int, n)
+	st, i := 0, 0
+	for k, s := range spans {
+		t, hm, wm := s.Grid[0], s.Grid[1]/merge, s.Grid[2]/merge
+		if s.Pos < i || s.Len != t*hm*wm || s.Pos+s.Len > n || t <= 0 || hm <= 0 || wm <= 0 {
+			return nil, fmt.Errorf("decoder(mrope): span %d at %d (%d tokens, grid %v) does not fit a %d-token prompt after %d", k, s.Pos, s.Len, s.Grid, n, i)
+		}
+		for ; i < s.Pos; i++ {
+			pos[i] = [3]int{st, st, st}
+			st++
+		}
+		step, next := 1, st+max(t, hm, wm)
+		if s.Video {
+			step, next = s.TimeStep, st+max(hm, wm)
+		}
+		for tt := range t {
+			for hh := range hm {
+				for ww := range wm {
+					pos[i] = [3]int{st + tt*step, st + hh, st + ww}
+					i++
+				}
+			}
+		}
+		st = next
+	}
+	for ; i < n; i++ {
+		pos[i] = [3]int{st, st, st}
+		st++
+	}
+	return pos, nil
+}
