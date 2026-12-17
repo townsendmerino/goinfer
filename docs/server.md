@@ -1200,8 +1200,9 @@ the replies are identical, line for line.
   slow one. The exit status is 0 when every line produced a response, 1 when some failed, 130 when interrupted.
 
 **Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; a 128-mel
-checkpoint such as large-v3 loads the same way, but only whisper-small is checked) and the server answers OpenAI's `POST /v1/audio/transcriptions`. It is a pure-Go Whisper in float32 on the CPU, held to transformers' own generation token for
+checkpoint such as large-v3 loads the same way, but only whisper-small is checked) and the server answers OpenAI's `POST /v1/audio/transcriptions`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
 token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions"]`, and has no chat route.
+Under `--backend cuda` the encoder and the decoder both run on the GPU, also in float32, except that weights float16 holds exactly (large-v3-turbo's) are kept in float16 where the card has the tensor cores for it; each falls back to the CPU on its own if the card has no room, and the load line says where each one is. `--vision-device cpu` keeps both on the CPU.
 
 ```bash
 go run ./cmd/serve --model ~/models/whisper-small
@@ -1212,7 +1213,8 @@ curl http://127.0.0.1:8080/v1/audio/transcriptions -F file=@clip.wav -F response
 segment, as Whisper does. Fields: `model` (optional when one speech model is served), `language` (a code such as `en` or the English name; absent means detected), `response_format` (`json`, `text`, `srt`, `vtt`, `verbose_json`),
 `temperature`. With `temperature` absent or 0 the request runs OpenAI's decode policy: the temperature ladder 0 to 1.0, a window falling back when its compression ratio is over 2.4 or its average log-probability under -1.0, a silent
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
-clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
+clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
+nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
 `avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: `stream`, word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
 greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB; one transcription runs at a time per model.
 

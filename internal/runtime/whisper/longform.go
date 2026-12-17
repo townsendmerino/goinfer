@@ -221,9 +221,10 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			return nil, err
 		}
 		num := min(T-seek, WindowFrames)
-		if n := sound.silent(seek, num); n > 0 {
+		heard := sound.window(seek, num)
+		if heard.skip > 0 {
 			res.Windows = append(res.Windows, WindowInfo{Seek: seek, Skipped: true})
-			seek += n
+			seek += heard.skip
 			continue
 		}
 		enc, err := t.Enc.Forward(Window(feats, t.Mels, T, seek, num)) // a short clip's padded 3000 frames are stepped through by seek like any other: the loop is the same
@@ -237,8 +238,10 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 		}
 		prompt, sotAt := init, 0
 		before := earlier
-		if !doCond {
-			before = given // without the earlier windows' text the caller's still goes first, as in transformers
+		if !doCond || heard.apart {
+			// Without the earlier windows' text the caller's still goes first, as in transformers. A window far quieter than the rest goes
+			// without it because the model, hearing little, repeats it.
+			before = given
 		}
 		if len(before) > 0 && prevSOT >= 0 {
 			prompt, sotAt = d.conditionedPrompt(before, init, prevSOT, tsBegin)
@@ -268,6 +271,13 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			}
 		}
 		doCond = o.ConditionOnPrev && lastTemp < 0.5
+		words := 0
+		for _, id := range kept.ids {
+			if id < g.EOS {
+				words++
+			}
+		}
+		skip = skip || heard.tooFewWords(words)
 		if skip {
 			info.Skipped = true
 			res.Windows = append(res.Windows, info)
