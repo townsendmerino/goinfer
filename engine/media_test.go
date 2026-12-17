@@ -235,7 +235,7 @@ func TestLocal_cpuQwenImageTurnTakesASession(t *testing.T) {
 func TestLocal_cpuImageTurnTakesASession(t *testing.T) {
 	m, err := decoder.Load("../testdata/gemma3-vl-tiny", decoder.Options{})
 	if err != nil {
-		t.Skipf("no fixture: %v", err)
+		t.Fatalf("load the committed fixture: %v", err)
 	}
 	defer m.Close()
 	ids := []int{2, 5, 6, 7, 30, 30, 30, 30, 8, 9, 10, 11}

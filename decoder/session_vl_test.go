@@ -4,7 +4,6 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
-	"os"
 	"slices"
 	"testing"
 )
@@ -289,9 +288,6 @@ func TestSessionVLSpans_reuse(t *testing.T) {
 		{"lfm2 causal, recurrent", "../testdata/lfm2-tiny", true, []int{1, 3, 5, 7, 10, 10, 10, 10, 20, 21, 22}, []ImageSpan{{Pos: 4, Len: 4, Hash: 0xfeed}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := os.Stat(c.dir); err != nil {
-				t.Skipf("no fixture: %v", err)
-			}
 			m, err := Load(c.dir, Options{})
 			if err != nil {
 				t.Fatal(err)
