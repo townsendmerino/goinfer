@@ -733,7 +733,7 @@
       "kind": "dir",
       "members": ["config.json", "preprocessor_config.json", "model.safetensors.index.json"],
       "candidates": ["$MODELS/qwen3.5-0.8b"],
-      "used_by": ["TestQwen35VLReal_G2"],
+      "used_by": ["TestQwen35VLReal_G2", "TestSessionQwenVLReal_resend"],
       "note": "Qwen/Qwen3.5-0.8B (Qwen3_5ForConditionalGeneration, bf16, 24 layers, tower 12x768->1024). P8a's dev checkpoint for the image path: G0 (aikit tower), G2 (greedy tokens vs HF), G4 (serve). members names preprocessor_config.json because the loader must read size.* from it (LoadQwen3PreprocessConfig) \u2014 a text-only copy without it is not this asset."
     },
     {
