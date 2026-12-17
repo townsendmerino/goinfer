@@ -46,6 +46,9 @@ var (
 // cudaBackend implements decoder.Backend + decoder.ResidencyBackend.
 type cudaBackend struct {
 	resident *cudaResident // set by BuildResident; shut down in Close
+	// planExpertsPad (tests only) is added to a memory plan's resident experts (memPlanRun.expertsPad), so a tiny fixture can stand
+	// for a MoE whose experts outweigh the expert cache's own reserve. A build never reads it.
+	planExpertsPad int64
 }
 
 func (b *cudaBackend) Name() string { return "cuda" }
@@ -139,9 +142,17 @@ type hlayer struct {
 // BuildResident builds a resident CUDA decoder from a loaded Model: host-packs the int4/int8/f32 projections, spawns a
 // LockOSThread-pinned CUDA executor, and uploads weights and KV scratch once, returning a *cudaResident. It declines
 // (ok=false, no crash) when the driver is absent or a projection shape is not residency-compatible; the decoder then
-// uses the staged/CPU path.
+// uses the staged/CPU path. A MoE is built as residentModelFor chooses: with the expert cache on when every expert resident does
+// not fit and nothing asked against the cache, and declined before any upload when its routed experts do not fit resident.
 func (b *cudaBackend) BuildResident(m *decoder.Model) (rf resident.Forward, ok bool, err error) {
-	return b.buildResident(m, false)
+	rm, line, err := b.residentModelFor(m)
+	if err != nil {
+		return nil, false, err
+	}
+	if line != "" {
+		logs.InfoText(line)
+	}
+	return b.buildResident(rm, false)
 }
 
 // moeActG32DeclineOffForTest lets a MoE model with per-32 activations past its decline (the planted defect of

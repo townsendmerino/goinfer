@@ -633,10 +633,8 @@ func packedAllocSlack(v any) int64 {
 // not fit ran the whole compile+upload sequence and failed on whichever allocation first did not fit: a raw
 // driver error, not a decline naming the numbers (checkKVFits' point, but it only runs after the weights are up).
 //
-// `need` is decoder.Model.ResidentDenseWeightBytesFor, deliberately NOT ResidentWeightBytesPaged(0): routed MoE
-// experts have their own elastic sizing (capSlots), a bisection against LIVE free VRAM that runs after the dense
-// weights are uploaded. Pricing experts at their full unpaged size here would decline a model whose experts are
-// about to be capped down to something that fits.
+// It prices the dense weights (decoder.Model.ResidentDenseWeightBytesFor) and the routed experts the build uploads whole
+// (r.residentExperts): every expert without the cache, none the cache takes, whose slots are sized later against live free VRAM.
 func (r *cudaResident) checkWeightsFit(m residentModel) error {
 	free, _, err := r.dev.Context().MemInfo()
 	site := "weights"
@@ -646,7 +644,7 @@ func (r *cudaResident) checkWeightsFit(m residentModel) error {
 	if memReadSeenForTest != nil {
 		memReadSeenForTest(site, int64(free), err == nil)
 	}
-	return fitdecide.WeightsFitDecision(m.ResidentDenseWeightBytesFor("cuda"), m.ExtraResidentBytes(), int64(free), err == nil, plantedMargin(site, r.ctxMargin()))
+	return residentWeightsDecision(m, r.residentExperts, int64(free), err == nil, plantedMargin(site, r.ctxMargin()), r.expertsCacheable)
 }
 
 // checkCap guards the resident KV allocation. Every layer's cache is sized r.ctxCap*kvDim, so a write for

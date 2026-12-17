@@ -61,18 +61,23 @@ type memPlan struct {
 	PrefillWidth int
 	Logs         []string
 	declineErr   error // the error behind Decline, as the build returns it
+	// ResidentExperts is the routed experts' device bytes the build uploads whole (residentExpertBytes), priced in the weights
+	// check; ExpertsCacheable is whether the expert cache takes every routed stack.
+	ResidentExperts  int64
+	ExpertsCacheable bool
 }
 
 // memPlanRun carries a memory plan through buildResidentMode: the readings in, the record out. With derive set, only in.WeightsOpen
 // is given and each later reading is derived from it as the plan goes (cudaBackend.deriveMemory); pool is moe_route's pool, taken
 // off the plan's reading when the build pays it first, and skew is added to the derived KV reading, which every later one follows.
 type memPlanRun struct {
-	in     memReadings
-	out    memPlan
-	done   bool
-	derive bool
-	pool   int64
-	skew   int64
+	in         memReadings
+	out        memPlan
+	done       bool
+	derive     bool
+	pool       int64
+	skew       int64
+	expertsPad int64 // cudaBackend.planExpertsPad
 }
 
 // deriveMemory plans m's memory from one figure, p, the free VRAM before the load (what a machine profile records), deriving each
@@ -87,7 +92,7 @@ func (b *cudaBackend) deriveMemory(m residentModel, p, pool int64) (memPlan, mem
 // deriveMemoryAt is deriveMemory with skew added to every derived reading from the KV fit on: the census derives each line again at
 // the model's error bound either way, to mark the decisions that bound cannot settle.
 func (b *cudaBackend) deriveMemoryAt(m residentModel, p, pool, skew int64) (memPlan, memReadings, error) {
-	mp := &memPlanRun{derive: true, pool: pool, skew: skew}
+	mp := &memPlanRun{derive: true, pool: pool, skew: skew, expertsPad: b.planExpertsPad}
 	// Each reading is marked read where the build would take it, so a site the plan does not reach stays unread.
 	mp.in = memReadings{WeightsOpen: p, Plan: p, Weights: p}
 	_, _, err := b.buildResidentMode(m, false, mp)
@@ -118,9 +123,9 @@ func (b *cudaBackend) planMemory(m residentModel, in memReadings) (memPlan, erro
 	return memPlan{}, err
 }
 
-// weightsCheck is the weights decision at site ("weightsOpen" or "weights") over that site's reading. A refusal ends the
-// plan: it is recorded and errMemPlanned returned.
-func (mp *memPlanRun) weightsCheck(m residentModel, site string, margin int64) error {
+// weightsCheck is the weights decision at site ("weightsOpen" or "weights") over that site's reading, with r's resident experts
+// (residentWeightsDecision). A refusal ends the plan: it is recorded and errMemPlanned returned.
+func (mp *memPlanRun) weightsCheck(m residentModel, r *cudaResident, site string, margin int64) error {
 	if mp.derive { // the figure is derived; the site is read now
 		if site == "weightsOpen" {
 			mp.in.WeightsOpenOK = true
@@ -132,7 +137,7 @@ func (mp *memPlanRun) weightsCheck(m residentModel, site string, margin int64) e
 	if site == "weightsOpen" {
 		free, ok = mp.in.WeightsOpen, mp.in.WeightsOpenOK
 	}
-	if e := fitdecide.WeightsFitDecision(m.ResidentDenseWeightBytesFor("cuda"), m.ExtraResidentBytes(), free, ok, plantedMargin(site, margin)); e != nil {
+	if e := residentWeightsDecision(m, r.residentExperts, free, ok, plantedMargin(site, margin), r.expertsCacheable); e != nil {
 		mp.out.Decline, mp.out.DeclineAt, mp.out.declineErr, mp.done = e.Error(), site, e, true
 		return errMemPlanned
 	}
@@ -144,13 +149,13 @@ func (mp *memPlanRun) weightsCheck(m residentModel, site string, margin int64) e
 // built layers carry the same KV dimensions, precision and sharing (planLayerGeometry).
 func (r *cudaResident) finishMemPlan(m residentModel, hls []hlayer, planned []cudaLayer, mp *memPlanRun) error {
 	mp.out.CtxPlanned, mp.out.Margin, mp.out.ExtraBytes, mp.out.KVSlotsReq = r.ctxPlanned, r.ctxMarginBytes, r.extraBytes, r.kvSlotsReq
-	if e := mp.weightsCheck(m, "weights", r.ctxMargin()); e != nil {
+	if e := mp.weightsCheck(m, r, "weights", r.ctxMargin()); e != nil {
 		return e
 	}
 	r.layers = planned
 	r.kvWindowSetup(m)
 	if mp.derive {
-		mp.in.KV, mp.in.KVOK = mp.in.Weights-m.ResidentDenseWeightBytesFor("cuda")-r.allocSlackBytes-r.recurrentStateCharged(), true
+		mp.in.KV, mp.in.KVOK = mp.in.Weights-m.ResidentDenseWeightBytesFor("cuda")-r.residentExperts-r.allocSlackBytes-r.recurrentStateCharged(), true
 		if (r.moe || r.gemma4Moe) && !mp.out.PoolPaid {
 			mp.in.KV -= mp.pool // payRoutePool pays it in the setup job, before checkKVFits, when the plan did not
 		}

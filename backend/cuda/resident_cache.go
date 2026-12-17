@@ -397,6 +397,10 @@ type dbgState struct {
 // the experts are cached.
 type expertStream struct {
 	cacheExperts bool // C′: routed experts DMA'd host→VRAM slots per token (device read; correct)
+	// residentExperts is the device bytes of the routed stacks uploaded whole (residentExpertBytes), which the weights check prices;
+	// expertsCacheable is whether the cache takes every routed stack.
+	residentExperts  int64
+	expertsCacheable bool
 	// unpinnedExperts (MoEExpertsUnpinned) packs each expert stack into an unlinked, read-only file mapping under unpinnedDir instead of pinned
 	// host memory, so the slots upload from pageable pages; pageableStacks counts the stacks it built that way.
 	unpinnedExperts bool
