@@ -100,6 +100,9 @@ type session struct {
 	genFn func() string
 
 	img *imageInput // --image: one preprocessed image attached to this one-shot run (nil = text only)
+	// media is the image (a family other than GLM-OCR) or clip a --image or --audio run attaches, with the tower
+	// serve's loader attached for it (nil = none).
+	media *mediaInput
 
 	draft *decoder.Model // optional speculative-decoding draft model (--draft)
 	specK int            // speculative draft length per verify pass
@@ -117,7 +120,7 @@ type chatFlags struct {
 	seed                                       *int64
 	modelTmp, showVersion, showThinking        *bool
 	thinking, batch, out, effort, prompt       *string
-	image                                      *string
+	image, audio                               *string
 	visionMaxPixels                            *int
 	noSelfTest                                 *bool
 }
@@ -149,7 +152,8 @@ func registerFlags(fs *flag.FlagSet) *chatFlags {
 	c.batch = fs.String("batch", "", "run a batch file instead of chatting: an OpenAI-style JSONL of chat requests (the same file goinfer-serve's POST /v1/batches reads), one reply each, written to -o. No server; resumable — rerun the same command after an interruption and finished lines are skipped. A line that states no sampling settings gets the API's defaults (temperature 1, 512 tokens, random seed), not this binary's interactive ones, unless you pass the flag")
 	c.out = fs.String("o", "", "with --batch: the output file. Finished lines are appended as they land and already-finished custom_ids are skipped on a rerun; lines that failed go to a sibling <name>.errors.jsonl")
 	c.prompt = fs.String("p", "", "answer this one prompt and exit: only the answer is printed to stdout, with no banner, colours or prompt label (the reasoning of a thinking model, if shown, goes to stderr). Piped input and redirected output get the same plain output without -p")
-	c.image = fs.String("image", "", "answer about this image file (PNG or JPEG) and exit, like -p: one image, one answer, printed to stdout. GLM-OCR only (--model <the zai-org/GLM-OCR directory>); the image goes through its vision tower on the CPU (about a minute per megapixel). With no -p the task is text recognition; with --schema it is EXTRACTION: the prompt is the schema's JSON template and the reply is constrained to the schema (goinfer-chat --model ~/models/glm-ocr --image invoice.png --schema invoice.schema.json). Unless given, --temp defaults to 0 and --max to 2048 for an image run, and the REPL's coding system prompt is not sent")
+	c.image = fs.String("image", "", "answer about this image file (PNG, JPEG, WebP or GIF) and exit, like -p: one image, one answer, printed to stdout. --model is the checkpoint directory of a family goinfer-serve takes images for: Gemma 3, Gemma 4, Qwen2.5-VL, Qwen3.5/3.6, Qwen3-VL, GLM-OCR, Pixtral (Mistral 3) or LFM2-VL; the image goes through the same vision tower serve loads for it. With no -p the prompt is \"Describe this image.\", except on GLM-OCR, where it is text recognition, and where --schema makes it EXTRACTION: the prompt is the schema's JSON template and the reply is constrained to the schema (goinfer-chat --model ~/models/glm-ocr --image invoice.png --schema invoice.schema.json). Unless given, --temp defaults to 0 and --max to 2048 for an image run, and the REPL's coding system prompt is not sent")
+	c.audio = fs.String("audio", "", "answer about this audio clip (a WAV file) and exit, like -p: one clip, one answer, printed to stdout. --model is a Gemma 4 E2B/E4B, Qwen3-ASR or Voxtral checkpoint directory; the clip goes through the same audio tower goinfer-serve loads for it. With no -p the prompt is \"Transcribe this audio.\" Unless given, --temp defaults to 0 and --max to 2048, and the REPL's coding system prompt is not sent")
 	c.visionMaxPixels = fs.Int("vision-max-pixels", 0, "with --image: lower the image pixel budget to this many pixels (0 = the model's own ceiling, 4.82 MP; it is never raised). The CPU vision tower costs about 29 s at 1 MP, 92 s at 2 MP and 7 min at 4.8 MP on an M1 Pro.")
 	c.noSelfTest = fs.Bool("no-selftest", false, "skip the startup self-tests (a kernel check against a reference that steps a CPU kernel tier down, or declines a GPU backend, when its output disagrees); `check --hardware` prints what they found")
 	c.showVersion = fs.Bool("version", false, "print version, the backends compiled into this binary, and (embed builds) the baked-in tier and quant, then exit")
@@ -164,12 +168,19 @@ func Main() {
 	if cf == nil {
 		return
 	}
-	img, plan, done := preflight(cf)
+	img, med, plan, done := preflight(cf)
 	if done {
 		return
 	}
 	s, opts := loadSession(cf)
 	configureSession(s, cf, img, opts)
+	if med != nil {
+		s.media = med
+		if err := s.attachMediaTower(opts.Backend, *cf.visionMaxPixels); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
+	}
 	configureSpeculation(s, cf, opts)
 
 	if plan != nil {
@@ -187,8 +198,8 @@ func Main() {
 		os.Exit(s.runBatch(plan, bd, modelNameOf(*cf.model)))
 	}
 	// Plain one-shot mode: one prompt, plain output, exit — or the REPL, plain when it is being scripted (stdin or stdout is not a terminal).
-	s.plain = *cf.prompt != "" || img != nil || !isTerminal(os.Stdin) || !isTerminal(os.Stdout)
-	if *cf.prompt != "" || img != nil { // --image is one image, one answer: it never opens the REPL
+	s.plain = *cf.prompt != "" || img != nil || med != nil || !isTerminal(os.Stdin) || !isTerminal(os.Stdout)
+	if *cf.prompt != "" || img != nil || med != nil { // --image and --audio are one file, one answer: they never open the REPL
 		if img != nil && *cf.prompt != "" && *cf.schema != "" {
 			fmt.Fprintln(os.Stderr, "note: -p text with --schema is kept as your own prompt unless it is empty or a bare task prompt (Text Recognition: and the like); include the JSON template yourself, or omit -p to send the schema's")
 		}
@@ -358,24 +369,33 @@ All flags:
 	return cf
 }
 
-// preflight checks --image and --batch before a model loads. done reports that a batch has nothing left to run.
-func preflight(cf *chatFlags) (*imageInput, *batchPlan, bool) {
+// preflight checks --image, --audio and --batch before a model loads. It returns GLM-OCR's preprocessed image, or the
+// file another --image or --audio run attaches; done reports that a batch has nothing left to run.
+func preflight(cf *chatFlags) (*imageInput, *mediaInput, *batchPlan, bool) {
 	// --image: check the flags and read + preprocess the image BEFORE loading a model, like --batch below: a bad path or a
 	// non-GLM-OCR directory costs a second, not a load.
 	if *cf.noSelfTest {
 		decoder.SkipSelfTests()
 	}
-	if err := checkImageFlags(*cf.image, *cf.model, *cf.batch); err != nil {
+	kind, err := planMedia(*cf.model, *cf.image, *cf.audio, *cf.batch)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
 	}
 	var img *imageInput
-	if *cf.image != "" {
-		var ierr error
-		if img, ierr = loadImageInput(*cf.model, *cf.image, *cf.visionMaxPixels); ierr != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", ierr)
-			os.Exit(1)
-		}
+	var med *mediaInput
+	var ierr error
+	switch kind {
+	case mediaGlmOcr:
+		img, ierr = loadImageInput(*cf.model, *cf.image, *cf.visionMaxPixels)
+	case mediaImage:
+		med, ierr = loadMediaInput(*cf.model, *cf.image, false)
+	case mediaAudio:
+		med, ierr = loadMediaInput(*cf.model, *cf.audio, true)
+	}
+	if ierr != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", ierr)
+		os.Exit(1)
 	}
 
 	// --batch: read and check the input and the existing output BEFORE loading a model — a bad file costs a second, not a load,
@@ -395,10 +415,10 @@ func preflight(cf *chatFlags) (*imageInput, *batchPlan, bool) {
 			plan.in, len(plan.lines), len(plan.lines)-len(plan.todo), plan.out, len(plan.todo))
 		if len(plan.todo) == 0 {
 			fmt.Fprintln(os.Stderr, "nothing to do")
-			return nil, nil, true
+			return nil, nil, nil, true
 		}
 	}
-	return img, plan, false
+	return img, med, plan, false
 }
 
 // loadSession validates the load flags and loads the model into a session, exiting on an error.
@@ -482,10 +502,12 @@ func configureSession(s *session, cf *chatFlags, img *imageInput, opts decoder.O
 		RepeatPenalty: *cf.repPen, PresencePenalty: *cf.presPen, FrequencyPenalty: *cf.freqPen, RepeatLastN: *cf.repLastN,
 	}
 	if img != nil {
-		explicit := map[string]bool{}
-		flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 		s.img = img
 		img.useBackend(opts.Backend)
+	}
+	if img != nil || *cf.image != "" || *cf.audio != "" {
+		explicit := map[string]bool{}
+		flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 		if !explicit["temp"] {
 			s.sp.Temperature = imageDefaultTemp
 		}
@@ -736,7 +758,7 @@ func (s *session) generate() string {
 	var ids []int
 	var turns []chat.Turn
 	var tm *chat.Template
-	if s.img == nil { // an image request builds its own prompt below (startImageGen)
+	if s.img == nil && s.media == nil { // a media request builds its own prompt below (startImageGen, startMediaGen)
 		var err error
 		ids, turns, tm, err = s.encodePrompt()
 		if err != nil {
@@ -760,13 +782,21 @@ func (s *session) generate() string {
 	start := time.Now()
 	var stream <-chan int
 	var gen *decoder.Generation
-	if s.img != nil {
+	var replyPrefix string
+	switch {
+	case s.img != nil:
 		var ierr error
 		if stream, gen, ierr = s.startImageGen(ctx, turns, s.maxTok, sp); ierr != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", ierr)
 			return ""
 		}
-	} else {
+	case s.media != nil:
+		var merr error
+		if stream, gen, replyPrefix, merr = s.startMediaGen(ctx, tm, turns, s.maxTok, sp); merr != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", merr)
+			return ""
+		}
+	default:
 		stream, gen = s.startGen(ctx, ids, s.maxTok, sp)
 	}
 
@@ -774,8 +804,12 @@ func (s *session) generate() string {
 	// follows in cyan; the two never mix, and only the answer goes into the conversation history.
 	rs := codec.NewReplySplitter(tm, turns) // nil for a model with no recognised thinking control: everything is the answer
 	rp := &replyPrinter{s: s}
+	if replyPrefix != "" { // the start of the reply a family's prompt already holds, sent first as serve sends it
+		rp.chunk(replyPrefix)
+	}
 	var first time.Time
 	text, _, nTok, truncated := s.streamReply(stampFirst(stream, &first), rs, rp.reasoning, rp.chunk)
+	text = replyPrefix + text
 	rp.end()
 	if truncated {
 		fmt.Fprintln(os.Stderr, s.sgr("\033[2m")+"(no answer: the reply ended while the model was still thinking — raise /max)"+s.sgr("\033[0m"))

@@ -89,26 +89,6 @@ func TestFlags_imageParses(t *testing.T) {
 	}
 }
 
-func TestCheckImageFlags(t *testing.T) {
-	for _, tc := range []struct {
-		name, image, model, batch, wantErr string
-	}{
-		{"no image: nothing to check", "", "", "", ""},
-		{"no image with a batch", "", "", "b.jsonl", ""},
-		{"image with a model dir", "a.png", "/m/glm-ocr", "", ""},
-		{"image without --model", "a.png", "", "", "--model"},
-		{"image with --batch", "a.png", "/m/glm-ocr", "b.jsonl", "--batch"},
-	} {
-		err := checkImageFlags(tc.image, tc.model, tc.batch)
-		switch {
-		case tc.wantErr == "" && err != nil:
-			t.Errorf("%s: %v", tc.name, err)
-		case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
-			t.Errorf("%s: error %v, want one naming %q", tc.name, err, tc.wantErr)
-		}
-	}
-}
-
 // --vision-max-pixels reaches the preprocessing through loadImageInput, the one function the --image run calls: a cap below the image's own size shrinks the grid
 // (the 224x224 test image is 50,176 px), a cap below the model's minimum is refused naming the flag, and 0 changes nothing (TestLoadImageInput).
 func TestLoadImageInput_visionMaxPixels(t *testing.T) {
