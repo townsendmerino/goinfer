@@ -249,7 +249,7 @@ func adSourceKernels(t *testing.T) []string {
 			t.Fatal(err)
 		}
 		for _, m := range decl.FindAllSubmatch(b, -1) {
-			if k := string(m[1]); name.MatchString(k) && !strings.HasPrefix(k, "attn_vit_") {
+			if k := string(m[1]); name.MatchString(k) && !strings.HasPrefix(k, "attn_vit_") && k != "attn_f16_hd64_tc80" { // the audio and vision towers' (gemm_f16_tc80.cu)
 				seen[k] = true
 			}
 		}
