@@ -10,8 +10,8 @@ import (
 )
 
 // llama.cpp's converter writes a linear rope_scaling as rope.scaling.type + rope.scaling.factor; the config carries it as
-// rope_scaling. Any other scaling type is refused by name: HF's Nanbeige reads only linear and dynamic, and a dynamic config
-// converts with no scaling keys.
+// rope_scaling. Any other scaling type is refused by name (HF's Nanbeige reads only linear and dynamic, and a dynamic config
+// converts with no scaling keys), and so is a factor with no type, rather than loading unscaled.
 func TestGGUFNanbeigeConfig_ropeScaling(t *testing.T) {
 	base := map[string]any{
 		"nanbeige.block_count":                      uint32(2),
@@ -52,7 +52,12 @@ func TestGGUFNanbeigeConfig_ropeScaling(t *testing.T) {
 		}
 	}
 
-	if _, err := ggufNanbeigeConfig(with(map[string]any{"nanbeige.rope.scaling.type": "yarn", "nanbeige.rope.scaling.factor": float32(4)})); err == nil || !strings.Contains(err.Error(), "yarn") {
-		t.Errorf("yarn: err = %v, want a refusal naming it", err)
+	for _, kind := range []string{"yarn", "dynamic"} {
+		if _, err := ggufNanbeigeConfig(with(map[string]any{"nanbeige.rope.scaling.type": kind, "nanbeige.rope.scaling.factor": float32(4)})); err == nil || !strings.Contains(err.Error(), kind) {
+			t.Errorf("%s: err = %v, want a refusal naming it", kind, err)
+		}
+	}
+	if _, err := ggufNanbeigeConfig(with(map[string]any{"nanbeige.rope.scaling.factor": float32(4)})); err == nil || !strings.Contains(err.Error(), "rope.scaling.factor") {
+		t.Errorf("a factor with no type: err = %v, want a refusal", err)
 	}
 }

@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "note": "decoder/testdata/nanbeige-tiny with rope_theta 1e4 and rope_scaling {\"type\": \"linear\", \"factor\": 4.0}. float64 reference logits from refforward v0.28.0 decode on a copy of the checkpoint with those config values; they agree with Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (NanbeigeLinearScalingRotaryEmbedding) in float64 eager to 1e-7 (argmax 43).",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   19,
+   2,
+   13,
+   88,
+   3
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  43,
+  5,
+  5,
+  5,
+  5,
+  5
+ ]
+}

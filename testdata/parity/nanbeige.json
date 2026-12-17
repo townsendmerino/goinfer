@@ -10,11 +10,11 @@
     "internal/runtime/families/arch_nanbeige.go",
     "internal/runtime/ggufconfig/nanbeige.go"
   ],
-  "deps_hash": "sha256:2c126af3ac8ca2a7041aee8ec625acede8e933a28faa29632ea6b0241f1b27d2",
+  "deps_hash": "sha256:12eccf5168a1e8a15038eaa8b2503134947cab56132ad4ee9416d0408814c27c",
   "status": "validated",
-  "validated_at": "f874d4af2",
+  "validated_at": "099bb4dbb",
   "date": "2026-12-16",
-  "reference": "refforward v0.28.0 f64 (NanbeigeForCausalLM, tiny random, num_loops=2), anchored to Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (float64 eager); real-weight CPU check: Nanbeige/Nanbeige4.3-3B-GGUF Q8_0 (dequantized to f32, linux-amd64) against the Nanbeige/Nanbeige4.3-3B safetensors at bf16, teacher-forced over 326 tokens: top-1 95.7%, mean cosine 0.99981 (TestNanbeigeReal_GGUFMatchesSafetensors)",
+  "reference": "refforward v0.28.0 f64 (NanbeigeForCausalLM, tiny random, num_loops=2, skip_loop_final_norm false and true), anchored to Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py (float64 eager); real-weight CPU check: Nanbeige/Nanbeige4.3-3B-GGUF Q8_0 (dequantized to f32, linux-amd64) against the Nanbeige/Nanbeige4.3-3B safetensors at bf16, teacher-forced over 326 tokens: top-1 95.7%, mean cosine 0.99981 (TestNanbeigeReal_GGUFMatchesSafetensors)",
   "machine": "darwin-arm64",
   "method": "full-forward-oracle",
   "metrics": {

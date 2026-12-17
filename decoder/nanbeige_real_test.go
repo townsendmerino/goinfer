@@ -12,7 +12,6 @@ package decoder
 
 import (
 	"context"
-	"math"
 	"os"
 	"testing"
 
@@ -35,27 +34,21 @@ const nanbeigeRealText = `The lighthouse stood at the end of a long breakwater, 
 	`the small kitchen below the stairs, and on the last evening asked to read the ledger. He turned the pages for an hour ` +
 	`without speaking, and when he closed it he said that he had never understood before how much of the sea was routine.`
 
-// The bar: over every teacher-forced position, the final logits' argmax agrees on at least 95% of positions and their mean
-// cosine is at least 0.99. The GGUF is loaded at f32 so the comparison sees only Q8_0's own rounding: goinfer's per-row int8
-// re-quantization moves the safetensors load against itself by as much as the bar allows, so an int8 load cannot isolate
-// the GGUF layout.
-const (
-	nanbeigeRealMinTop1     = 0.95
-	nanbeigeRealMinMeanCos  = 0.99
-	nanbeigeRealMinPrompted = 250 // positions; fewer means the tokenizer or the text changed, not the model
-)
+// The bar (nanbeigeRealBarMiss, with its floors beside it in nanbeige_test.go): over every teacher-forced position, the
+// final logits' argmax agrees on at least 95% of positions and their mean cosine is at least 0.99. The GGUF is loaded at f32
+// so the comparison sees only Q8_0's own rounding: goinfer's per-row int8 re-quantization moves the safetensors load
+// against itself by as much as the bar allows, so an int8 load cannot isolate the GGUF layout.
+const nanbeigeRealMinPrompted = 250 // positions; fewer means the tokenizer or the text changed, not the model
 
 func TestNanbeigeReal_GGUFMatchesSafetensors(t *testing.T) {
-	ggufPath := os.Getenv("GOINFER_NANBEIGE_GGUF")
-	hfDir := os.Getenv("GOINFER_NANBEIGE_HF")
-	if ggufPath == "" || hfDir == "" {
+	paths, skip, err := nanbeigeRealPaths(os.Getenv, []string{"GOINFER_NANBEIGE_GGUF", "GOINFER_NANBEIGE_HF"}, []string{"GOINFER_NANBEIGE_GGUF_Q4"})
+	if err != nil {
+		t.Fatalf("Nanbeige4.3-3B checkpoint: %v", err)
+	}
+	if skip {
 		t.Skip("set GOINFER_NANBEIGE_GGUF (the Q8_0 .gguf) and GOINFER_NANBEIGE_HF (the safetensors directory)")
 	}
-	for _, p := range []string{ggufPath, hfDir} {
-		if _, err := os.Stat(p); err != nil {
-			t.Skipf("Nanbeige4.3-3B checkpoint not present: %v", err)
-		}
-	}
+	ggufPath, hfDir := paths["GOINFER_NANBEIGE_GGUF"], paths["GOINFER_NANBEIGE_HF"]
 
 	tok, err := tokenizer.LoadGGUF(ggufPath)
 	if err != nil {
@@ -76,11 +69,11 @@ func TestNanbeigeReal_GGUFMatchesSafetensors(t *testing.T) {
 	top1, meanCos, minCos := nanbeigeAgreement(nanbeigeRealLogits(t, ggufPath, "", ids), want)
 	t.Logf("Nanbeige4.3-3B Q8_0 GGUF vs safetensors over %d positions: top-1 %.4f, mean cosine %.6f, min cosine %.6f",
 		len(ids), top1, meanCos, minCos)
-	if top1 < nanbeigeRealMinTop1 || meanCos < nanbeigeRealMinMeanCos {
+	if nanbeigeRealBarMiss(top1, meanCos) {
 		t.Errorf("below the bar (top-1 >= %.2f, mean cosine >= %.2f)", nanbeigeRealMinTop1, nanbeigeRealMinMeanCos)
 	}
 
-	if q4 := os.Getenv("GOINFER_NANBEIGE_GGUF_Q4"); q4 != "" {
+	if q4 := paths["GOINFER_NANBEIGE_GGUF_Q4"]; q4 != "" {
 		top1, meanCos, minCos := nanbeigeAgreement(nanbeigeRealLogits(t, q4, "int4", ids), want)
 		t.Logf("Nanbeige4.3-3B Q4_K_M GGUF (int4) vs safetensors, not gated: top-1 %.4f, mean cosine %.6f, min cosine %.6f",
 			top1, meanCos, minCos)
@@ -95,26 +88,12 @@ func nanbeigeRealLogits(t *testing.T, path, quant string, ids []int) [][]float32
 		t.Fatalf("Load(%s, %s): %v", path, quant, err)
 	}
 	defer m.Close()
-	if m.w.Arch.Name != "nanbeige" || m.w.Arch.LoopLayers != 22 || m.w.Arch.NumLayers != 44 {
-		t.Fatalf("%s: arch %q LoopLayers=%d NumLayers=%d, want nanbeige, 22 and 44", path, m.w.Arch.Name, m.w.Arch.LoopLayers, m.w.Arch.NumLayers)
+	if a := m.w.Arch; a.Name != "nanbeige" || a.Loop == nil || a.Loop.PhysLayers != 22 || a.NumLayers != 44 {
+		t.Fatalf("%s: arch %q Loop=%+v NumLayers=%d, want nanbeige, 22 physical layers and 44", path, a.Name, a.Loop, a.NumLayers)
 	}
 	rows, err := m.forwardN(context.Background(), ids, m.NewCache(0))
 	if err != nil {
 		t.Fatalf("%s: ForwardN: %v", path, err)
 	}
 	return rows
-}
-
-func nanbeigeAgreement(got, want [][]float32) (top1, meanCos, minCos float64) {
-	minCos = math.Inf(1)
-	for i := range want {
-		if argmaxF32(got[i]) == argmaxF32(want[i]) {
-			top1++
-		}
-		c := cosine(got[i], want[i])
-		meanCos += c
-		minCos = min(minCos, c)
-	}
-	n := float64(len(want))
-	return top1 / n, meanCos / n, minCos
 }

@@ -13,7 +13,7 @@
   "programs": [
     "testdata/qwen25vl-tiny"
   ],
-  "deps_hash": "sha256:14b1b8659b20cd121b02db597d32e25112916866f71bb7053dc634592a4de90e",
+  "deps_hash": "sha256:56573da2093d3c8ffe569034e3bd4bf6f3067337aaeabd19b1de8e6b3a4cb8d2",
   "status": "validated",
   "validated_at": "41149ef76",
   "date": "2026-12-05",
