@@ -10,6 +10,8 @@
 # Example (an 8 GB RTX 2070 SUPER box): run-gs15d-served.sh /tmp/serve-cuda ~/goinfer-logs/is-c2/gs15d \
 #   ~/models/qwen2.5-vl-3b ~/goinfer-logs/is-c2/real/frames ~/goinfer-work/is-c2-venv/bin/python
 # The frames are written by scripts/s15_video_hf_reference.py real. Checkpoints come from ~/models, never the archive.
+# GS15D_ARMS replaces the two arms (default "cpu auto": the reference first); "cpu cpu" is the run-to-run control, its
+# second arm's files suffixed 2.
 set -euo pipefail
 BIN=$1 OUT=$2 MODEL=$3 FRAMES=$4 PY=$5
 case "$MODEL" in /Volumes/*|/srv/models*) echo "$MODEL is the archive (CLAUDE.md)" >&2; exit 2;; esac
@@ -22,9 +24,14 @@ from PIL import Image
 fr = [Image.open(p).convert("RGB") for p in sorted(glob.glob(sys.argv[1] + "/*.png"))]
 fr[0].save(sys.argv[2], save_all=True, append_images=fr[1:], duration=500, loop=0)
 PYEOF
-for arm in cpu auto; do
-  echo "[$(date '+%H:%M:%S')] arm tower=$arm (--backend cuda -vision-device $arm)"
-  "$BIN" --model "$MODEL" --backend cuda -vision-device "$arm" --addr 127.0.0.1:$PORT >"$OUT/gs15d-$arm.log" 2>&1 </dev/null &
+read -r -a ARMS <<<"${GS15D_ARMS:-cpu auto}"
+[ "${#ARMS[@]}" -eq 2 ] || { echo "GS15D_ARMS needs two arms: ${GS15D_ARMS:-}" >&2; exit 2; }
+LABELS=("${ARMS[0]}" "${ARMS[1]}")
+[ "${ARMS[0]}" = "${ARMS[1]}" ] && LABELS[1]="${ARMS[1]}2"
+for i in 0 1; do
+  dev=${ARMS[$i]} arm=${LABELS[$i]}
+  echo "[$(date '+%H:%M:%S')] arm $arm (--backend cuda -vision-device $dev)"
+  "$BIN" --model "$MODEL" --backend cuda -vision-device "$dev" --addr 127.0.0.1:$PORT >"$OUT/gs15d-$arm.log" 2>&1 </dev/null &
   pid=$!
   trap 'kill $pid 2>/dev/null' ERR EXIT
   for _ in $(seq 1 600); do
@@ -56,13 +63,14 @@ PYEOF
   trap - ERR EXIT
   kill $pid; wait $pid 2>/dev/null || true; sleep 5
 done
-python3 - "$OUT" <<'PYEOF'
+python3 - "$OUT" "${LABELS[0]}" "${LABELS[1]}" <<'PYEOF'
 import json, math, sys
-out, fail = sys.argv[1], 0
+out, ra, da = sys.argv[1:4]
+fail = 0
 for name in ["video", "gif"]:
-    ref = json.load(open(f"{out}/gs15d-logprobs-{name}-cpu.json"))
-    dev = json.load(open(f"{out}/gs15d-logprobs-{name}-auto.json"))
-    same = open(f"{out}/gs15d-reply-{name}-cpu.txt").read() == open(f"{out}/gs15d-reply-{name}-auto.txt").read()
+    ref = json.load(open(f"{out}/gs15d-logprobs-{name}-{ra}.json"))
+    dev = json.load(open(f"{out}/gs15d-logprobs-{name}-{da}.json"))
+    same = open(f"{out}/gs15d-reply-{name}-{ra}.txt").read() == open(f"{out}/gs15d-reply-{name}-{da}.txt").read()
     if same:
         print(f"G-S15d {name}: identical replies ({len(ref)} tokens): PASS")
         continue

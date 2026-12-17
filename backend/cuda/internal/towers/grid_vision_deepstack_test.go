@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
@@ -179,5 +180,67 @@ func TestGridVisionCUDA_deepstackReal(t *testing.T) {
 				t.Errorf("planted taps one block late: worst %.9f, err %v (must be red with a number)", wd, err)
 			}
 		}
+	}
+}
+
+// TestQwen3CUDA_video is G-S15b's device half for the Qwen3 towers: Qwen3-VL-2B (merged rows and DeepStack sets) and
+// Qwen3.5-0.8B on CUDA against the CPU tower, on the 8 frames scripts/s15_video_hf_reference.py real writes (grid
+// t = 4, each frame group its own attention segment), at G-S10f's bar. The CPU tower is graded against transformers by
+// decoder's TestQwen3VideoReal.
+func TestQwen3CUDA_video(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	var frames [][]byte
+	for f := 0; ; f++ {
+		b, err := os.ReadFile(filepath.Join(home, "goinfer-logs", "is-c2", "real", "frames", fmt.Sprintf("%02d.png", f)))
+		if err != nil {
+			break
+		}
+		frames = append(frames, b)
+	}
+	if len(frames) < 2 {
+		t.Skip("no frames (scripts/s15_video_hf_reference.py real)")
+	}
+	for _, name := range []string{"qwen3-vl-2b-instruct", "qwen3.5-0.8b"} {
+		dir := filepath.Join(home, "models", name)
+		if _, err := os.Stat(dir); err != nil {
+			t.Logf("no %s", dir)
+			continue
+		}
+		vpp, err := multimodal.LoadQwen3VideoPreprocessConfig(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		px, grid, err := multimodal.QwenVideoPreprocess(frames, vpp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enc, err := vision.LoadQwen3VisionEncoder(dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		acc, err := newQwen3Tower(enc)
+		if err != nil {
+			t.Skipf("no CUDA device: %v", err)
+		}
+		w, err := dsCompare(t, fmt.Sprintf("%s video grid %v", name, grid), enc, acc, px, [][3]int{grid})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dsGrade(t, name+" video", w)
+		if len(enc.Cfg.DeepstackVisualIndexes) == 0 { // serve's path for a tower without DeepStack: Hidden, then the host tail
+			want, err := enc.Forward(px, [][3]int{grid})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := multimodal.Qwen3TowerFeatures(enc, acc, px, [][3]int{grid})
+			if err != nil {
+				t.Fatal(err)
+			}
+			hw := gridWorst(t, got, want, enc.Cfg.OutHiddenSize)
+			fmt.Fprintf(os.Stderr, "[G-S15b] %s video grid %v through Hidden: worst token cosine %.9f\n", name, grid, hw)
+			dsGrade(t, name+" video (Hidden)", hw)
+		}
+		_ = acc.Close()
 	}
 }

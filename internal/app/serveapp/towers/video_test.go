@@ -71,3 +71,21 @@ func TestAssemble_videoRefusedByAnImageOnlyTower(t *testing.T) {
 		}
 	}
 }
+
+// TestImageSpans_qwen3Video: a Qwen3-VL video prep is one span per frame group, each marked video and given a t = 1
+// grid of the clip's size, beside an image's single span.
+func TestImageSpans_qwen3Video(t *testing.T) {
+	preps := []ImagePrep{{N: 2, Grid: [3]int{1, 2, 4}}, {N: 12, RunLens: []int{6, 6}, Grid: [3]int{2, 4, 6}, Video: true}}
+	spans, grids, err := ImageSpans([][2]int{{1, 2}, {6, 6}, {15, 6}}, preps, "qwen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(spans) != 3 || len(grids) != 3 {
+		t.Fatalf("%d spans and %d grids, want 3 and 3", len(spans), len(grids))
+	}
+	for i, want := range [][3]int{{1, 2, 4}, {1, 4, 6}, {1, 4, 6}} {
+		if grids[i] != want || spans[i].Video != (i > 0) {
+			t.Errorf("span %d: %+v grid %v, want video %v grid %v", i, spans[i], grids[i], i > 0, want)
+		}
+	}
+}
