@@ -103,12 +103,14 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
 - **Jinja chat templates.** `chat.CompileJinja` and `JinjaConfig`: a `Template` interpreted from a checkpoint's own Jinja
   chat template, for one no named constructor matches.
+- **DeepSeek-V3 and GLM-4.5 templates.** `chat.DeepSeekV3` and `chat.Glm45`, the native renderers `Detect` picks for
+  those checkpoints' released templates.
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,
-  `ToolCallOpener`, `ParseToolCallsFor` and `SplitThink`, and
-  `constrain.ToolCallsGrammar`, `ToolSpec`, `NewLazyMasker` and `LazyMasker`: the parts a caller assembles a constrained
-  tool call from (`ParseToolCalls` itself is Hard, above).
+  `CallsGrammar`, `ToolCallOpener`, `ParseToolCallsFor` and `SplitThink`, and
+  `constrain.ToolCallsGrammar`, `NamedToolCallsGrammar`, `ToolSpec`, `NewLazyMasker` and `LazyMasker`: the parts a
+  caller assembles a constrained tool call from (`ParseToolCalls` itself is Hard, above).
 - **Fit and placement reports.** `decoder.FitDeclineError`, `ErrWontFitResident` and `ResidentDeclineError`, and
   `Model.EffectiveBackend`, `BackendReport` and `CPUConcurrentSafe`: what a load or a backend decided, and why.
 - **Embeddings.** The `embeddinggemma2` package (EmbeddingGemma 2's text, image and audio encoders).

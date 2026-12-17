@@ -1,7 +1,8 @@
 // Package chat renders a conversation into the exact prompt string a model's chat template expects, with no Jinja engine, and
 // parses a reply back into reasoning, answer and tool calls. Each family (Gemma 3/4, ChatML/Qwen, Llama-3, Mistral, Ministral 3,
-// Phi-3, Harmony/gpt-oss, GLM-OCR) has a small native Go renderer, checked against HuggingFace's apply_chat_template
-// (testdata/chat_goldens, testdata/chat_think_goldens).
+// Phi-3, Harmony/gpt-oss, GLM-OCR, DeepSeek-V3, GLM-4.5) has a small native Go renderer, checked against HuggingFace's
+// apply_chat_template (testdata/chat_goldens, testdata/chat_think_goldens) or, for the last two, against the released
+// template under CompileJinja.
 //
 // What "byte-exact" covers, precisely:
 //

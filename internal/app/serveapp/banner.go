@@ -44,6 +44,9 @@ func factsOf(lm *loadedModel) bannerFacts {
 	}
 	if lm.tmpl != nil {
 		_, _, _, _, f.ToolCallForm = lm.tmpl.ToolCallWrapper()
+		if _, own, _ := lm.tmpl.CallsGrammar(nil); own {
+			f.ToolCallForm = true
+		}
 	}
 	f.FitCtx, f.FitKVBytes, f.FitWeightBytes, f.FitBudgetBytes, f.FitKnown = lm.model.FitBudgetSummary()
 	f.CtxWindow = lm.contextWindow(lm.adapter == "")

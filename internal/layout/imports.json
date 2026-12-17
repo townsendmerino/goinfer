@@ -1343,7 +1343,9 @@
     "chat": [
       "constrain",
       "internal/chat/chatcore",
+      "internal/chat/deepseek",
       "internal/chat/gemma4tools",
+      "internal/chat/glm4",
       "internal/chat/harmony",
       "internal/chat/inkling2",
       "internal/chat/jinja",
@@ -1673,7 +1675,13 @@
     "internal/chat/chatcore": [
       "tokenizer"
     ],
+    "internal/chat/deepseek": [
+      "internal/chat/chatcore"
+    ],
     "internal/chat/gemma4tools": [
+      "internal/chat/chatcore"
+    ],
+    "internal/chat/glm4": [
       "internal/chat/chatcore"
     ],
     "internal/chat/harmony": [
@@ -2096,6 +2104,7 @@
       "multimodal"
     ],
     "chat": [
+      "internal/chat/jinja",
       "internal/codec",
       "multimodal",
       "tokenizer"
