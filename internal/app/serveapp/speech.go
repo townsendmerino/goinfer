@@ -20,13 +20,15 @@ import (
 )
 
 // A Whisper model is served as a speech model: it is not a decoder.Model, so it lives in server.speech and not in server.models, which everything
-// (sessions, KV slots, templates, adapters, the resident path) assumes holds decoders. It answers POST /v1/audio/transcriptions and is listed by GET /v1/models.
+// (sessions, KV slots, templates, adapters, the resident path) assumes holds decoders. It answers POST /v1/audio/transcriptions and
+// POST /v1/audio/translations and is listed by GET /v1/models.
 
 // speechEngine is what the route needs of a Whisper model; *whisper.Transcriber is the real one, a stub stands in for the handler tests.
 type speechEngine interface {
 	TranscribeWith(samples []float32, o whisper.TranscribeOptions) (*whisper.LongResult, error)
 	Text(ids []int) string
 	HasLanguage(code string) bool
+	HasTask(task string) bool
 	PromptTokens(text string) ([]int, error)
 }
 
@@ -153,7 +155,7 @@ func loadSpeech(spec modelSpec, cfg config) (*speechModel, error) {
 	}
 	_, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
 	decOn := attachWhisperDecoder(tr.Dec, cfg.towerBackend(), os.Stderr)
-	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions) in %s\n",
+	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions, translations) in %s\n",
 		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, time.Since(t0).Round(time.Millisecond))
 	return &speechModel{name: name, dir: spec.path, eng: tr}, nil
 }
@@ -232,6 +234,18 @@ func clock(sec float64, sep string) string {
 
 // handleTranscriptions is POST /v1/audio/transcriptions (OpenAI's route, multipart/form-data); the accepted fields and what is refused are in docs/completed/task-multimodal-support-2026-10.md (the transcriptions route's gate).
 func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
+	s.handleSpeech(w, r, "transcribe")
+}
+
+// handleTranslations is POST /v1/audio/translations: OpenAI's route, English text from speech in any language the model knows.
+// Its form is the transcriptions route's without language, stream and timestamp_granularities, which OpenAI does not document
+// for it and which are refused by name.
+func (s *server) handleTranslations(w http.ResponseWriter, r *http.Request) {
+	s.handleSpeech(w, r, "translate")
+}
+
+// handleSpeech answers both speech routes; task is Whisper's task token, "transcribe" or "translate".
+func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task string) {
 	form, ok := parseUpload(w, r, "the request must be multipart/form-data with a file part")
 	if !ok {
 		return
@@ -242,6 +256,14 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 			return strings.TrimSpace(v[0])
 		}
 		return ""
+	}
+	if task == "translate" {
+		for _, k := range []string{"language", "timestamp_granularities[]", "timestamp_granularities"} {
+			if len(form.Value[k]) > 0 {
+				writeErr(w, http.StatusBadRequest, k+" is not a field of /v1/audio/translations: the text is English, and the language spoken is detected")
+				return
+			}
+		}
 	}
 	if v := val("stream"); v != "" && v != "false" {
 		writeErr(w, http.StatusBadRequest, "stream is not supported by this server")
@@ -270,6 +292,10 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.modelNotFound(w, val("model"))
 		}
+		return
+	}
+	if task == "translate" && !sm.eng.HasTask(task) {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot translate: its checkpoint has no translate task (an English-only Whisper)", sm.name))
 		return
 	}
 	language := ""
@@ -329,7 +355,7 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 	}
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
-	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, "transcribe", uint64(time.Now().UnixNano()), prompt
+	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, task, uint64(time.Now().UnixNano()), prompt
 	res, err := sm.transcribe(r.Context(), samples, opts)
 	switch {
 	case err == nil:
@@ -373,7 +399,7 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		}
 		io.WriteString(w, b.String())
 	case "verbose_json":
-		writeJSON(w, http.StatusOK, map[string]any{"task": "transcribe", "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
+		writeJSON(w, http.StatusOK, map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	}

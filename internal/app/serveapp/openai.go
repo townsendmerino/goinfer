@@ -271,8 +271,12 @@ func (s *server) handleModels(w http.ResponseWriter, _ *http.Request) {
 			// Vendor extension, same convention: the alias connect points an agent's small-model setting at (fast_alias.go).
 			e["fast_model"] = alias
 		}
-		if s.speechByName(name) != nil {
-			e["capabilities"] = []string{"audio.transcriptions"} // a speech model: no decoder paths, one route
+		if sm := s.speechByName(name); sm != nil {
+			caps := []string{"audio.transcriptions"} // a speech model: no decoder paths, the audio routes
+			if sm.eng.HasTask("translate") {
+				caps = append(caps, "audio.translations")
+			}
+			e["capabilities"] = caps
 		}
 		if d := s.decisionsField(name); d != nil {
 			e["decisions"] = d // vendor extension, same convention: POST /v1/systemone's support for this entry

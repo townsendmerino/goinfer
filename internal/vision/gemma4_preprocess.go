@@ -1,10 +1,9 @@
 package vision
 
 import (
-	"bytes"
 	"fmt"
-	"image"
 
+	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
@@ -63,7 +62,7 @@ func Gemma4PreprocessResize(data []byte, maxSoftTokens int, resize Gemma4Resize)
 	if !gemma4SupportedSoftTokens[maxSoftTokens] {
 		return nil, nil, fmt.Errorf("vision: max_soft_tokens %d not one of {70,140,280,560,1120}", maxSoftTokens)
 	}
-	ic, _, err := image.DecodeConfig(bytes.NewReader(data))
+	ic, _, err := imgdecode.Config(data)
 	if err != nil {
 		return nil, nil, fmt.Errorf("vision: decode header: %w", err)
 	}
@@ -73,7 +72,7 @@ func Gemma4PreprocessResize(data []byte, maxSoftTokens int, resize Gemma4Resize)
 	if int64(ic.Width)*int64(ic.Height) > maxPixels {
 		return nil, nil, fmt.Errorf("vision: image %dx%d exceeds %d-pixel limit (decompression bomb?)", ic.Width, ic.Height, maxPixels)
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return nil, nil, fmt.Errorf("vision: decode: %w", err)
 	}

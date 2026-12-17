@@ -17,13 +17,9 @@
 package vision
 
 import (
-	"bytes"
 	"fmt"
-	"image"
 
-	_ "image/jpeg" // register JPEG decoder
-	_ "image/png"  // register PNG decoder
-
+	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
 )
 
@@ -75,7 +71,7 @@ type PixelValues struct {
 }
 
 // Preprocess decodes image bytes and produces normalized pixel_values. It reads
-// the header first (image.DecodeConfig) and rejects an oversized image before
+// the header first (imgdecode.Config) and rejects an oversized image before
 // decoding — a decompression bomb (tiny file, huge declared dimensions) errors
 // here, it never allocates the full bitmap.
 func Preprocess(data []byte, cfg Config) (*PixelValues, error) {
@@ -91,7 +87,7 @@ func Preprocess(data []byte, cfg Config) (*PixelValues, error) {
 			return nil, fmt.Errorf("vision: Std[%d] is 0 (would produce Inf/NaN pixels)", c)
 		}
 	}
-	ic, _, err := image.DecodeConfig(bytes.NewReader(data))
+	ic, _, err := imgdecode.Config(data)
 	if err != nil {
 		return nil, fmt.Errorf("vision: decode header: %w", err)
 	}
@@ -106,7 +102,7 @@ func Preprocess(data []byte, cfg Config) (*PixelValues, error) {
 		return nil, fmt.Errorf("vision: image %dx%d exceeds %d-pixel limit (decompression bomb?)", ic.Width, ic.Height, maxPix)
 	}
 
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return nil, fmt.Errorf("vision: decode: %w", err)
 	}

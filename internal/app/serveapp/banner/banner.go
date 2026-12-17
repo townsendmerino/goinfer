@@ -237,7 +237,7 @@ func ServerLines(cfg ServerConfig) []string {
 	}
 	routes := []string{gen, "/v1/embeddings"}
 	if cfg.HasSpeech {
-		routes = append(routes, "/v1/audio/transcriptions")
+		routes = append(routes, "/v1/audio/transcriptions", "/v1/audio/translations")
 	}
 	if cfg.Web {
 		routes = append(routes, "/ (web UI)")
