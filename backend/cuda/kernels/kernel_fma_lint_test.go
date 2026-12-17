@@ -26,7 +26,7 @@ var lintedKernels = []string{
 	"router_f32.cu", "gemv_w4f32.cu", "argmax.cu", "attn_block.cu", "gptoss_act.cu", "deltanet.cu",
 	"attn_fused.cu", "attn_fused_bm.cu", "attn_fused_vit.cu", "gemm_w4a8_mma.cu", "gemm_w4a8_tc80.cu", "lora.cu", "attn_img_prefill.cu", "rope_mrope_prefill.cu", "rope_pairwise.cu",
 	"layernorm_quant.cu", "gelu_quant.cu", "mla.cu", "topk.cu", "gumbel.cu", "decode_fa.cu", "fused_qkv_rows.cu", "fused_gu_rows.cu",
-	"actgroup.cu", "tower_base.cu", "moe_fold.cu", "moe_rows.cu", "audio_encoder.cu", "gemm_f16_tc80.cu", "whisper_decoder.cu", "mamba.cu", "nongated_act.cu", "prefill_splitkv.cu", "kv8_store.cu",
+	"actgroup.cu", "tower_base.cu", "moe_fold.cu", "moe_rows.cu", "audio_encoder.cu", "gemma4_audio.cu", "gemm_f16_tc80.cu", "whisper_decoder.cu", "mamba.cu", "nongated_act.cu", "prefill_splitkv.cu", "kv8_store.cu",
 	"prefill_g32.cu", "gemm_g32_mma.cu", "inkling2.cu", "qwen4.cu", "w4perm.cu", "native_moe.cu", "shortconv.cu",
 }
 

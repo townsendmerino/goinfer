@@ -239,6 +239,9 @@ func (b *residentBuild) buildMixers() error {
 	if r.ink, err = buildInkling2(d, m, b.plan, pipe, H, nL, r.preciseMath); err != nil { // Inkling 2; nil otherwise; error ⇒ decline
 		return err
 	}
+	if r.q4, err = buildQwen4(d, m, b.plan, pipe, H, nL, r.preciseMath); err != nil { // Qwen4-MoE; nil otherwise; error ⇒ decline
+		return err
+	}
 	if r.dnet, err = buildDeltaNet(d, m, pipe); err != nil { // Gated-DeltaNet mixer; nil otherwise; error ⇒ decline
 		return err
 	}
@@ -393,6 +396,9 @@ func (b *residentBuild) uploadLayers() error {
 	if r.ink != nil {
 		r.ink.alias = alias
 	}
+	if r.q4 != nil {
+		r.q4.alias = alias
+	}
 	// The native int8 path uploads int8 weights as int8: every projection on r.w8, the attention ones on r.w8Attn
 	// (int4mix, whose FFN stays int4). Anything else re-quantizes an int8 weight to int4.
 	upload := func(d *Device, a *weightAlias, wm *linalg.WeightMat) (Buffer, Buffer, error) {
@@ -437,6 +443,11 @@ func (b *residentBuild) uploadLayers() error {
 	b.w, b.alias, b.mk, b.fuse, b.geomCache, b.attnGate, b.dnetOK = w, alias, mk, fuse, geomCache, attnGate, dnetOK
 	if r.ink != nil {
 		if err := r.ink.uploadPhysLayers(d, m, w); err != nil {
+			return err
+		}
+	}
+	if r.q4 != nil {
+		if err := r.q4.uploadFinalMixer(d); err != nil {
 			return err
 		}
 	}
@@ -596,6 +607,10 @@ func (b *residentBuild) buildMixer(lb *layerBuild) error {
 			r.ks[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 			r.vs[l] = d.NewBufferLenOn(mem.LineKV, scaleFloats)
 		}
+	} else if mixer == decoder.MixerQwen4 {
+		if err := b.buildQwen4Mixer(lb); err != nil {
+			return err
+		}
 	} else if mixer == decoder.MixerNone {
 		// A feed-forward-only block (Nemotron-H's MLP): no mixer to build.
 	} else if b.dnetOK && b.attnGate {
@@ -719,6 +734,7 @@ func (b *residentBuild) buildFFN(lb *layerBuild) error {
 	switch {
 	case !hasFFN: // the layer is its mixer alone (Nemotron-H's Mamba and attention blocks)
 	case lb.mixer == decoder.MixerInkling2: // Inkling 2 visit: SITU MoE experts live on r.ink.phys
+	case lb.mixer == decoder.MixerQwen4: // Qwen4-MoE: sparse MoE + shared expert live on L.q4
 	case isG4MoE: // Gemma-4 enable_moe_block: parallel dense‖MoE FFN (its own norms/router/experts)
 		L.g4moe = buildGemma4MoELayer(d, m, &g4b, r.g4moe)
 	case r.moe != nil && len(lw.Experts) > 0: // generic MoE layer: stacked experts instead of a dense FFN
@@ -753,7 +769,7 @@ func (b *residentBuild) buildNorms(lb *layerBuild) error {
 	d, r, bv := b.d, b.r, b.bv
 	H, mk := r.H, b.mk
 	l, lw, lv, L, mixer, hasFFN, isAttn := lb.l, lb.lw, lb.lv, &lb.L, lb.mixer, lb.hasFFN, lb.isAttn
-	if mixer == decoder.MixerInkling2 {
+	if mixer == decoder.MixerInkling2 || mixer == decoder.MixerQwen4 {
 		return nil
 	}
 	// postOnly (Olmo 3, Olmo Hybrid) is a model-level flag, but Olmo Hybrid's DeltaNet layers reach NormPre2
@@ -1012,7 +1028,12 @@ func (b *residentBuild) allocKVTables() error {
 func (b *residentBuild) uploadHead() error {
 	d, r, w, alias := b.d, b.r, b.w, b.alias
 	var err error
-	r.finalNorm = NewBufferFloatsOn(mem.LineDense, d, w.FinalNorm)
+	if r.q4 == nil {
+		if len(w.FinalNorm) == 0 {
+			return fmt.Errorf("metal: FinalNorm is empty")
+		}
+		r.finalNorm = NewBufferFloatsOn(mem.LineDense, d, w.FinalNorm)
+	}
 	if r.layerNorm && r.layerNormBias {
 		r.finalNormBias = NewBufferFloatsOn(mem.LineDense, d, w.FinalNormBias)
 	}
@@ -1098,6 +1119,9 @@ func (b *residentBuild) checkWidths() error {
 	if r.g4moe != nil {
 		widthChecks = append(widthChecks, bad8("gemma-4 dense intermediate", r.g4moe.denseInter), bad8("gemma-4 MoE intermediate", r.g4moe.moeInter))
 	}
+	if r.q4 != nil {
+		widthChecks = append(widthChecks, bad8("Qwen4 MoE expert intermediate", r.q4.moeInter))
+	}
 	for _, e := range widthChecks {
 		if e != nil {
 			return e
@@ -1125,6 +1149,9 @@ func (b *residentBuild) checkWidths() error {
 		if !r.ink.narrowDown {
 			moeInter = max(moeInter, r.ink.moeInter)
 		}
+	}
+	if r.q4 != nil {
+		moeInter = max(moeInter, r.q4.moeInter)
 	}
 	if tg, lim := maxThreadgroupStageBytes(H, stageQ, moeInter, g4Inter, dnValueDim), d.MaxThreadgroupMemoryLength(); tg > lim {
 		return fmt.Errorf("metal: threadgroup staging needs %d B (2×K) > device tile-memory max %d B — declining to CPU", tg, lim)
@@ -1305,6 +1332,9 @@ func (b *residentBuild) sizeDecodeScratch() error {
 	if r.ink != nil {
 		r.decode.families = append(r.decode.families, r.ink.scratch...)
 	}
+	if r.q4 != nil {
+		r.decode.families = append(r.decode.families, r.q4.scratch...)
+	}
 	rows := m.MetalDecodeRowWidths()
 	if decodeRowsPlantForTest != nil {
 		decodeRowsPlantForTest(rows)
@@ -1360,7 +1390,7 @@ func (b *residentBuild) pinResidencySet() {
 	// or the box is under other load. Capability-gated (macOS 15+); older OSes keep the correct, slower per-submit
 	// path. It gates on any paged MoE, generic (moe.go) or Gemma 4 (g4moe): both have pread-invalidated slot
 	// buffers.
-	paged := (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged)
+	paged := (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) || (r.q4 != nil && r.q4.paged)
 	if paged && modelKnob(m, "GOINFER_MOE_RESIDENCY") != "0" && ResidencySetsSupported() {
 		rs, rerr := d.NewResidencySet()
 		if rerr != nil {

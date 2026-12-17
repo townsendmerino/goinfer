@@ -19,6 +19,7 @@ decoder/config Config.*
 # --- decoder: load and generate -------------------------------------------------------------
 decoder Load
 decoder LoadGGUFBytes
+decoder DefaultOptions
 decoder Options
 decoder Options.Quant
 decoder Options.LoRA
@@ -102,3 +103,4 @@ constrain TokenBytes
 constrain SchemaFromStruct
 constrain GrammarFromStruct
 constrain TemplateFromStruct
+constrain JSONSchema

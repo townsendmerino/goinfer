@@ -80,23 +80,28 @@ func MetalKVPartsFor(a *darch.Architecture, ctx int, delivered string, bufs func
 			}
 		}
 	}
-	var perBlock, perBlockWin int64
+	var perBlock, perBlockWin, perBlockIdx int64
 	for l := range a.NumLayers {
 		for _, b := range bufs(l) {
-			if b.Unit != program.PerPosition || b.Index {
+			if b.Unit != program.PerPosition {
+				continue
+			}
+			row := kvmgr.BlockRows * MetalRowBytesFor(b, delivered)
+			if b.Index {
+				perBlockIdx += row
 				continue
 			}
 			if win[l] {
-				perBlockWin += kvmgr.BlockRows * MetalRowBytesFor(b, delivered)
+				perBlockWin += row
 			} else {
-				perBlock += kvmgr.BlockRows * MetalRowBytesFor(b, delivered)
+				perBlock += row
 			}
 		}
 	}
-	if perBlock+perBlockWin == 0 {
+	if perBlock+perBlockWin+perBlockIdx == 0 {
 		return 0, 0
 	}
-	return blocks*perBlock + min(blocks, int64(winBlocks))*perBlockWin + int64(MetalKVTables(a))*blocks*4, perBlock + perBlockWin
+	return blocks*(perBlock+perBlockIdx) + min(blocks, int64(winBlocks))*perBlockWin + int64(MetalKVTables(a))*blocks*4, perBlock + perBlockWin
 }
 
 // MetalKVBytesFor prices ResidentKVBytes("metal") from the architecture alone (before any model or window-pool registration exists).
@@ -348,6 +353,12 @@ func MetalDecodeScratchBytes(w *darch.Weights, p *program.Program, quant string,
 		u32s += 2
 	}
 	u32s += int64(7*len(geoms) + 2*attn + layerFFN)
+	if a.Qwen4 != nil {
+		af, ab, au := metalQwen4ScratchTerms(a, slots)
+		f32 += af - int64(W["qwen4-hc"])
+		bytes += ab
+		u32s += au
+	}
 	f32 += int64(MetalScratchBatchRows * (H + V))
 	u32s += 3 * MetalScratchBatchRows
 	u32s += 12 + 7
@@ -437,7 +448,78 @@ func MetalDerivedDenseBytes(w *darch.Weights, p *program.Program) int64 {
 	if firstHalf > 0 {
 		floats += int64(len(MRoPEAxis(a, firstHalf)))
 	}
+	bytes += qwen4WidenInt4Bytes(w)
 	return 4*floats + bytes
+}
+
+// metalQwen4ScratchTerms returns the exact (f32, bytes, u32s) elements declared by
+// backend/metal/qwen4.go:declareScratch (plus paged slotIdx when paging is active).
+func metalQwen4ScratchTerms(a *darch.Architecture, slots int) (f32, bytes, u32s int64) {
+	p := a.Qwen4
+	g := a.Qwen35
+	mo := a.MoE
+	if p == nil || g == nil || mo == nil {
+		return 0, 0, 0
+	}
+	H := a.HiddenDim
+	hcDim := p.HCCount * H
+	firstQSA, nQSA := -1, 0
+	for l := range a.NumLayers {
+		if !a.IsLinearLayer(l) {
+			if firstQSA < 0 {
+				firstQSA = l
+			}
+			nQSA++
+		}
+	}
+	if firstQSA < 0 || p.IndexerCompressRatio <= 0 || p.IndexerBudget <= 0 {
+		return 0, 0, 0
+	}
+	ropeHalf := len(a.RoPEInvFreq(firstQSA))
+	maxCtx := MetalCtxCeiling
+	if a.MaxPositions > 0 {
+		maxCtx = min(maxCtx, a.MaxPositions)
+	}
+	scoresCap := max(1, (maxCtx+p.IndexerCompressRatio-1)/p.IndexerCompressRatio)
+	idxGroupBudget := p.IndexerBudget / p.IndexerCompressRatio
+	maxSel := max(1, idxGroupBudget*p.IndexerCompressRatio+p.IndexerCompressRatio)
+	dnKeyDim := g.NumKeyHeads * g.KeyHeadDim
+	dnValDim := g.NumValueHeads * g.ValueHeadDim
+	dnConvDim := 2*dnKeyDim + dnValDim
+	qDim := a.NumHeads * a.HeadDim
+	kvDim := a.NumKVHeads * a.HeadDim
+	moeMaxInter := max(mo.IntermediateDim, mo.SharedIntermediateDim)
+	pleEmbTotal := len(p.PLELayerIDs) * p.PLEEmbedDim
+
+	// Float32 scratch + 6 scalar f32 uniforms.
+	f32 = int64(
+		hcDim + hcDim + 1 + p.HCLowrank + 1 + hcDim + p.HCCount + H + H + max(1, 4*ropeHalf) +
+			2*dnConvDim + 4*g.NumValueHeads + 2*dnKeyDim + 3*dnValDim + 1 +
+			2*qDim + (qDim + 2*kvDim) + 2*qDim + 1 +
+			(p.IndexerNHeads+p.IndexerKVHeads)*p.IndexerHeadDim + scoresCap +
+			mo.NumExperts + mo.TopK + 2*moeMaxInter + 1 + 1 + 6)
+	if mo.SharedIntermediateDim > 0 {
+		f32 += int64(1 + H)
+	}
+	if pleEmbTotal > 0 {
+		f32 += int64(pleEmbTotal + 1 + 4*hcDim + H)
+	}
+
+	// Int8 activation scratch.
+	bytes = int64(hcDim + p.HCLowrank + dnValDim + qDim + moeMaxInter)
+	if pleEmbTotal > 0 {
+		bytes += int64(p.PLEEmbedDim)
+	}
+
+	// Uint32 index arrays + 31 scalar u32 uniforms + uSlot[topK] + per-PLE/per-QSA uniforms + paged slotIdx.
+	u32s = int64(maxSel + mo.TopK + 31 + mo.TopK + 6*nQSA)
+	if pleEmbTotal > 0 {
+		u32s += int64(4 + len(p.PLELayerIDs))
+	}
+	if MetalMoEPaged(slots, mo.NumExperts) {
+		u32s += int64(mo.TopK)
+	}
+	return f32, bytes, u32s
 }
 
 func metalW4A8Bytes(rows, cols int) int64 {

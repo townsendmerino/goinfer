@@ -153,8 +153,8 @@ func TestMemprice(t *testing.T) {
 	if got, want := WebGPUKVBytesPerPos(1, bufs, false, false), int64(64*4); got != want {
 		t.Fatalf("WebGPUKVBytesPerPos(with Index buf) = %d, want %d", got, want)
 	}
-	if slot, null := MetalKVPartsFor(a1, 64, mem.KVF32, bufs, 0); slot != 64*64*4+4 || null != 64*64*4 {
-		t.Fatalf("MetalKVPartsFor(with Index buf) = (%d, %d), want (%d, %d)", slot, null, 64*64*4+4, 64*64*4)
+	if slot, null := MetalKVPartsFor(a1, 64, mem.KVF32, bufs, 0); slot != 64*(64+4)*4+4 || null != 64*64*4 {
+		t.Fatalf("MetalKVPartsFor(with Index buf) = (%d, %d), want (%d, %d)", slot, null, 64*(64+4)*4+4, 64*64*4)
 	}
 	if slot, null := CUDAKVParts(a1, 64, mem.KVF32, false, bufs); slot != 64*(64+4)*4+8 || null != 64*64*4 {
 		t.Fatalf("CUDAKVParts(with Index buf) = (%d, %d), want (%d, %d)", slot, null, 64*(64+4)*4+8, 64*64*4)

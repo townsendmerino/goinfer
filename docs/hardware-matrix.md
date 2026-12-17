@@ -72,7 +72,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen3-VL MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.5-MoE | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Qwen3.8 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Qwen4-MoE | ✅ | CPU | ✅ resident | CPU |
+| Qwen4-MoE | ✅ | CPU | ✅ resident | ✅ resident |
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Spark-X2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -147,7 +147,6 @@ admission runs.
 | Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Qwen4-MoE | WebGPU | missing: `qwen4` |
-| Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

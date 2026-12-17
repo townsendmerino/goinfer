@@ -157,6 +157,9 @@ func (a *metalResident) embLen() int {
 	if a.r == nil {
 		return a.hidden
 	}
+	if a.r.q4 != nil && a.r.q4.pleEmbTotal > 0 {
+		return a.r.H + 1
+	}
 	return a.r.H + a.r.nL*a.r.pleP
 }
 
@@ -204,7 +207,7 @@ func (a *metalResident) ForwardN(embeddings [][]float32, startPos int) ([][]floa
 	}
 	// Fall back to sequential loop for paged MoE where per-layer host interaction is required, and for a Gemma 4
 	// E-model, whose PLE inputs ForwardBatch's layer-major encode has no per-row buffer for.
-	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || a.r.pleP > 0 || a.r.ink != nil {
+	if (a.r.g4moe != nil && a.r.g4moe.paged) || (a.r.moe != nil && a.r.moe.paged) || a.r.pleP > 0 || a.r.ink != nil || a.r.q4 != nil {
 		out := make([][]float32, len(embeddings))
 		for i, emb := range embeddings {
 			l, err := a.Forward(emb, startPos+i)
@@ -236,6 +239,9 @@ func (a *metalResident) VerifyPath() (bool, string) {
 	}
 	if a.r.ink != nil {
 		return false, "sequential — Inkling 2 carries cross-visit depth-residual state"
+	}
+	if a.r.q4 != nil {
+		return false, "sequential — Qwen4-MoE carries per-sequence PLE/GDN/QSA state"
 	}
 	return true, "batched layer-major single-command-buffer"
 }
@@ -356,9 +362,13 @@ func (a *metalResident) UploadKV(layer, base int, keys, vals []float32) error {
 func (a *metalResident) KVSlots() int          { return a.r.kvSlotCount() }
 func (a *metalResident) UseKVSlot(i int) error { return a.r.useKVSlot(i) }
 
-// TruncateTo is a no-op: KV positions are overwritten on write, and attention reads only keys[0..pos], so stale positions past
-// the current one are never observed.
-func (a *metalResident) TruncateTo(pos int) {}
+// TruncateTo rewinds per-sequence Qwen4 PLE token history when the model has Qwen4 PLE layers;
+// for all other families KV positions are overwritten on write and attention reads only keys[0..pos].
+func (a *metalResident) TruncateTo(pos int) {
+	if a.r != nil && a.r.q4 != nil {
+		a.r.truncateQwen4(pos)
+	}
+}
 
 // Reset zeroes every Gated-DeltaNet layer's causal-conv ring and recurrent matrix state (no-op for every other family; a.r.dnet is
 // nil). Unlike KV positions this state compounds, so a fresh sequence on the same resident must reset it or it keeps decaying the

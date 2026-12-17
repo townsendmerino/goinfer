@@ -1212,6 +1212,7 @@
       "decoder/arch",
       "decoder/fit",
       "decoder/resident",
+      "embeddinggemma2",
       "internal/audio",
       "internal/cost",
       "internal/runtime/adapter",
@@ -1275,6 +1276,7 @@
       "internal/runtime/nativetab",
       "internal/runtime/normact",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/specdecode",
       "internal/vision",
@@ -1901,6 +1903,10 @@
       "internal/audio",
       "tokenizer"
     ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "multimodal"
+    ],
     "internal/vision": [
       "internal/vision/imgdecode",
       "internal/vision/imgproc"
@@ -1924,6 +1930,11 @@
     ]
   },
   "test_arrows": {
+    ".": [
+      "chat",
+      "decoder",
+      "tokenizer"
+    ],
     "apps/examples/embed": [
       "chat",
       "tokenizer"
@@ -1946,6 +1957,8 @@
       "embeddinggemma2",
       "internal/app/fitcmd",
       "internal/app/loadflags",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/towers",
       "internal/audio",
       "internal/clef",
       "internal/cost",
@@ -1961,6 +1974,8 @@
       "internal/runtime/moecache",
       "internal/runtime/program",
       "internal/runtime/sampling",
+      "internal/runtime/whisper",
+      "internal/runtime/whisper/whisperclips",
       "internal/testassets",
       "internal/testgate",
       "internal/vision",
@@ -2272,8 +2287,11 @@
       "multimodal"
     ],
     "internal/app/serveapp/towerload": [
+      "decoder",
+      "embeddinggemma2",
       "engine",
-      "internal/app/serveapp/towers"
+      "internal/app/serveapp/towers",
+      "tokenizer"
     ],
     "internal/app/serveapp/towers": [
       "internal/app/serveapp/media",
@@ -2439,6 +2457,11 @@
       "internal/audio",
       "multimodal",
       "tokenizer"
+    ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "internal/testassets",
+      "internal/testgate"
     ],
     "internal/vision": [
       "internal/vision/imgproc"

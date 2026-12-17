@@ -783,6 +783,46 @@
       "candidates": ["$MODELS/glm-ocr-e2e"],
       "used_by": ["TestGlmOcrE2E_f32", "TestGlmOcrE2E_f32_hfPixels"],
       "note": "HF's OWN pixel_values for the three O3 documents (raw little-endian f32, [n_patches,1176], 26-31 MB each), dumped by scripts/pin_glm_ocr_e2e.py. NOT committed. TestGlmOcrE2E_f32_hfPixels feeds them to goinfer's tower to tell a preprocessing divergence from a model-path one; TestGlmOcrE2E_f32 uses them (when present) only to REPORT the pixel difference. The goldens themselves are committed: testdata/glm_ocr/golden_*.json.gz."
+    },
+    {
+      "env": "GOINFER_WHISPER_SMALL",
+      "kind": "dir",
+      "members": ["config.json", "generation_config.json", "tokenizer.json", "model.safetensors"],
+      "candidates": ["$MODELS/whisper-small"],
+      "used_by": ["TestWhisperCheckpoints_clips"],
+      "note": "openai/whisper-small (float32, 80 mels, 12+12 layers). The golden is G-S14f3's transformers 5.15.0 float32 arm: internal/runtime/whisper/whisperclips/testdata/whisper-small.json."
+    },
+    {
+      "env": "GOINFER_WHISPER_LARGE_V3_TURBO",
+      "kind": "dir",
+      "members": ["config.json", "generation_config.json", "tokenizer.json", "model.safetensors"],
+      "candidates": ["$MODELS/whisper-large-v3-turbo"],
+      "used_by": ["TestWhisperCheckpoints_clips", "TestWhisperCheckpoints_clipsOnDevice"],
+      "note": "openai/whisper-large-v3-turbo (published float16, 128 mels, 32 encoder + 4 decoder layers, adds yue). Golden: transformers 5.15.0 float32, docs/measurements/is-b3-whisper-2026-12/."
+    },
+    {
+      "env": "GOINFER_WHISPER_LARGE_V3",
+      "kind": "dir",
+      "members": ["config.json", "generation_config.json", "tokenizer.json", "model.safetensors"],
+      "candidates": ["$MODELS/whisper-large-v3"],
+      "used_by": ["TestWhisperCheckpoints_clips"],
+      "note": "openai/whisper-large-v3 (published float16, 128 mels, 32+32 layers). Golden: transformers 5.15.0 float32, docs/measurements/is-b3-whisper-2026-12/."
+    },
+    {
+      "env": "GOINFER_DISTIL_LARGE_V3",
+      "kind": "dir",
+      "members": ["config.json", "generation_config.json", "tokenizer.json", "model.safetensors"],
+      "candidates": ["$MODELS/distil-large-v3"],
+      "used_by": ["TestWhisperCheckpoints_clips"],
+      "note": "distil-whisper/distil-large-v3 (published float16, 128 mels, 32 encoder + 2 decoder layers). Golden: transformers 5.15.0 float32, docs/measurements/is-b3-whisper-2026-12/."
+    },
+    {
+      "env": "GOINFER_WHISPER_CLIPS",
+      "kind": "dir",
+      "members": ["refs.json", "1272-128104-0000.wav", "1272-141231-0032.wav"],
+      "candidates": ["$MODELS/librispeech-dummy"],
+      "used_by": ["TestWhisperCheckpoints_clips", "TestWhisperCheckpoints_clipsOnDevice"],
+      "note": "G-S14c4's 73 clips: hf-internal-testing/librispeech_asr_dummy clean validation (CC BY 4.0) as 16 kHz mono 16-bit WAV, <id>.wav, plus refs.json {id: transcript}. Built by the removed scripts/s14c4_data.py (git history): the parquet's FLAC through ffmpeg -ar 16000 -ac 1 -c:a pcm_s16le. The first and last clip ids are members, so a partial copy is not this asset."
     }
   ]
 }

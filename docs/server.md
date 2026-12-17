@@ -1202,9 +1202,11 @@ the replies are identical, line for line.
   the estimate appears after ten lines and is a mean — lines differ in cost) and a `… still running` line each minute inside a
   slow one. The exit status is 0 when every line produced a response, 1 when some failed, 130 when interrupted.
 
-**Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; a 128-mel
-checkpoint such as large-v3 loads the same way, but only whisper-small is checked) and the server answers OpenAI's `POST /v1/audio/transcriptions` and `POST /v1/audio/translations`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
-token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions", "audio.translations"]` (an English-only checkpoint, which has no translate task, lists only the first), and has no chat route.
+**Speech to text.** Point `--model` at an OpenAI Whisper checkpoint in Hugging Face's layout (`config.json` with `model_type: whisper`, `tokenizer.json`, `generation_config.json`, the safetensors: `openai/whisper-small` and its siblings; the 128-mel
+large ones load the same way) and the server answers OpenAI's `POST /v1/audio/transcriptions` and `POST /v1/audio/translations`. It is a pure-Go Whisper in float32, held on the CPU to transformers' own generation token for
+token (docs/completed/task-multimodal-support-2026-10.md, G-S14f to G-S14i). Checked against transformers on 73 LibriSpeech clips, texts byte-equal on all 73: `whisper-small`,
+`whisper-large-v3-turbo`, `whisper-large-v3` and `distil-large-v3` on the CPU, and turbo with both halves on CUDA (docs/measurements/is-b3-whisper-2026-12/RESULTS.md); other checkpoints load but are not checked.
+When a request names no `language`, the checkpoint's `generation_config.json` `language` is used if it sets one (distil-large-v3 sets English), as transformers does, and the language is detected otherwise. A Whisper model is served beside decoders, listed in `GET /v1/models` with `"capabilities": ["audio.transcriptions", "audio.translations"]` (an English-only checkpoint, which has no translate task, lists only the first), and has no chat route.
 Under `--backend cuda` the encoder and the decoder both run on the GPU, also in float32, except that weights float16 holds exactly (large-v3-turbo's) are kept in float16 where the card has the tensor cores for it; each falls back to the CPU on its own if the card has no room, and the load line says where each one is. `--vision-device cpu` keeps both on the CPU.
 
 ```bash
@@ -1212,14 +1214,14 @@ go run ./cmd/serve --model ~/models/whisper-small
 curl http://127.0.0.1:8080/v1/audio/transcriptions -F file=@clip.wav -F response_format=verbose_json
 ```
 
-`file` is a 16-bit PCM WAV at any sample rate and channel count (other formats are a 400; mp3 and m4a are not decoded here), at most 600 s. Longer than 30 s is transcribed window by window, each window from the end of the last
+`file` is a 16-bit PCM WAV, an MP3 or a FLAC (16- or 24-bit) at any sample rate and channel count, at most 600 s; the length is read from the headers before anything is decoded. M4A/AAC, Ogg (Opus, Vorbis) and WebM are a 400 that names the format and gives an `ffmpeg` line to convert it; other bytes are a 400. Longer than 30 s is transcribed window by window, each window from the end of the last
 segment, as Whisper does. Fields: `model` (optional when one speech model is served), `language` (a code such as `en` or the English name; absent means detected), `response_format` (`json`, `text`, `srt`, `vtt`, `verbose_json`),
 `temperature`. With `temperature` absent or 0 the request runs OpenAI's decode policy: the temperature ladder 0 to 1.0, a window falling back when its compression ratio is over 2.4 or its average log-probability under -1.0, a silent
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
 clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
 nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
 `avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
-greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB; one transcription runs at a time per model.
+greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB. One transcription runs at a time per model unless `--speech-concurrent N` says more (CPU only: a Whisper on a GPU runs one); four more requests wait, and past that a request gets a 429.
 
 `stream=true` answers with OpenAI's server-sent events (https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create): one `data: {"type":"transcript.text.delta","delta":"..."}` as each window's
 segments are decoded, then `data: {"type":"transcript.text.done","text":"..."}`, whose text is the deltas joined and the non-stream response's. There is no `event:` line and no `[DONE]`; the optional `logprobs`, `usage` and `languages` are
@@ -1227,8 +1229,8 @@ not sent. It takes `response_format` `json` or `text` (other formats are a 400).
 
 `POST /v1/audio/translations` is OpenAI's translation route: English text from speech in any language the checkpoint knows, by Whisper's own translate task. It takes the transcription route's form and decode policy, and answers in
 the same five formats (`verbose_json` says `"task": "translate"`, and its `language` is the language detected in the clip), with the fields OpenAI documents for it: `file`, `model`, `prompt` (English text, as OpenAI asks), `response_format`
-and `temperature`. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue,
-one request at a time per model. On whisper-small, a French clip's greedy translation is transformers' `generate(task="translate")` token for token (`TestWhisperSmall_translate`).
+and `temperature`. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue
+and `--speech-concurrent` bound. On whisper-small, a French clip's greedy translation is transformers' `generate(task="translate")` token for token (`TestWhisperSmall_translate`).
 
 **Embeddings.** Point `--embed-model` at a [CodeRankEmbed](https://huggingface.co/nomic-ai/CodeRankEmbed)
 HF snapshot to serve `/v1/embeddings` (`--embed-quant f32|q8`). `--model` and
@@ -1295,14 +1297,14 @@ the gate's 12 cases (`docs/completed/task-embeddinggemma2.md`, Phase V). `--embe
 bilinear resize instead (0.9992 to 0.9999 from the reference); `bicubic` is the default.
 
 **Audio.** EmbeddingGemma 2 embeds audio into the same space too. An `input` element may be `{"audio": "<data:
-URI or bare base64 of a WAV>", "text": "optional text after it"}`, or the OpenAI part
-`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "wav"}}` (alone, or before a text part):
+URI or bare base64 of a WAV, MP3 or FLAC>", "text": "optional text after it"}`, or the OpenAI part
+`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "wav"}}` (`format` `wav`, `mp3` or `flac`; the bytes decide) (alone, or before a text part):
 
 ```json
 {"input": [{"audio": "data:audio/wav;base64,UklGR..."}, "a dog barking"]}
 ```
 
-The WAV must be 16-bit PCM, mono, at 16 kHz, and at most 30 s. Anything else is a 400; nothing is resampled or cut.
+The clip is a 16-bit PCM WAV, an MP3 or a FLAC, at most 30 s; it is averaged to mono and resampled to 16 kHz. Anything else is a 400; nothing is cut.
 One image or one audio clip per input, at most 16 clips per request. `usage` counts the clip's soft tokens, 25 a
 second. The audio tower loads on the first audio request, and runs on Metal with the encoder when the encoder is on Metal, on the CPU otherwise. On the gate's nine cases the embeddings
 match sentence-transformers' to cosine 1.000000000 (`docs/completed/task-embeddinggemma2.md`, Phase A).

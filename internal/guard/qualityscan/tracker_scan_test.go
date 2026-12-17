@@ -17,7 +17,7 @@ var trackerID = regexp.MustCompile(`(?:^|[^\w-])([A-Z]{1,2}-\d{1,3}[a-z]?|[A-Z]{
 var notTrackers = map[string]bool{
 	"F16": true, "F32": true, "BF16": true, "FP8": true, "FP16": true, "U8": true, "U32": true, "I8": true, "Q8": true,
 	"AVX2": true, "AVX512": true, "SSE4": true, "LFM2": true, "M1": true, "M2": true, "M3": true, "M4": true, "L2": true,
-	"UTF8": true, "SHA256": true, "H100": true, "A100": true, "RTX2070": true, "MXFP4": true, "NVFP4": true, "Q4": true,
+	"UTF8": true, "SHA256": true, "MP3": true, "H100": true, "A100": true, "RTX2070": true, "MXFP4": true, "NVFP4": true, "Q4": true,
 }
 
 // userCall reports whether a call's string arguments reach a user: an error, a panic, a log line, or a flag's help.

@@ -16,6 +16,8 @@ Draft: `site/different/21-transcripts-that-match-the-reference.md` (body about 8
 | Over HTTP the segments equal the references | task doc, "G-S14i3, served on whisper-small: PASS"; `scripts/s14i_served.py` |
 | Six planted decoder defects, each red (positions shifted, no final norm among them) | task doc, "G-S14t1, exactness: PASS" and "G-S14f1, tiny: PASS on the first build" |
 | Qwen3-ASR first read 71 of 73, a stop-token bug; then 73 of 73 | task doc, "G-S14c4a: PASS" |
+| whisper-large-v3-turbo: 73/73 transcripts byte-equal to transformers, WER 3.91% on both sides, on the CPU and with the encoder and decoder on CUDA (float32: the RTX 2070 SUPER lacks the compute 8.0 the float16 path needs) | `docs/measurements/is-b3-whisper-2026-12/RESULTS.md`, "whisper-large-v3-turbo" (2026-12-17) |
+| whisper-large-v3 73/73 byte-equal, WER 4.00% on both sides; distil-large-v3 73/73, WER 5.57% on both sides; both on the CPU only | `docs/measurements/is-b3-whisper-2026-12/RESULTS.md`, "whisper-large-v3" and "distil-large-v3" (2026-12-17) |
 | 225 s for the 73 clips, 3.1 s a clip | task doc, "G-S14t2, end to end: PASS" |
 | Encoder on CUDA: 1.74 s to 0.13 s for a 30 s window, the 73 transcripts unchanged; CUDA only | `CHANGELOG.md`, "Whisper and Voxtral's audio encoder on the GPU under `--backend cuda`"; `backend/cuda/audio_encoder.go` is the only device registration |
 | Qwen3-ASR at int4 5.13% WER against float32's 4.09%; Voxtral Mini compared on a 5.9 s and a 36 s clip | `CHANGELOG.md`, "speech to text" entry |

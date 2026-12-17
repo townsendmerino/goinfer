@@ -4,11 +4,24 @@ package cuda
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/decoder"
 	"github.com/townsendmerino/goinfer/internal/audio"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper/whisperclips"
+	"github.com/townsendmerino/goinfer/internal/testassets"
+	"github.com/townsendmerino/goinfer/internal/testgate"
+	"github.com/townsendmerino/goinfer/multimodal"
+	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
 // TestAudioTowerClose_leavesTheOtherModelsServing: closing Voxtral's device tower, as serve's unload does, releases that tower
@@ -74,5 +87,189 @@ func TestAudioTowerClose_leavesTheOtherModelsServing(t *testing.T) {
 	}
 	if after := generate(); !slices.Equal(after, before) {
 		t.Errorf("the resident decoder after Voxtral's tower closed: %v, before %v", after, before)
+	}
+}
+
+// TestQwenASR_cudaLayersMatchTheCPU holds Qwen3-ASR-0.6B's encoder (~/models/qwen3-asr-0.6b; never the archive) with its layer
+// stack on CUDA to the CPU encoder, at the Gemma 4 audio tower's bar: every audio token at cosine >= 0.9999 (0.999-0.9999
+// parked), on the three EmbeddingGemma 2 clips, the LibriSpeech clip and the three spliced into one 16 s clip so the attention
+// windows bind. Then the LibriSpeech clip's greedy transcription through the decoder is the same token for token with either
+// encoder, and transcribes the clip. Times are exploratory. Heavy (testgate.RequireHeavy).
+func TestQwenASR_cudaLayersMatchTheCPU(t *testing.T) {
+	testgate.RequireHeavy(t)
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, "models", "qwen3-asr-0.6b")
+	enc, err := audio.LoadQwenASREncoder(dir)
+	if err != nil {
+		t.Skipf("no Qwen3-ASR checkpoint: %v", err)
+	}
+	defer enc.Close()
+	wav := func(name string) []float32 {
+		raw, err := os.ReadFile(filepath.Join("../../testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := multimodal.DecodeWAV(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	names := []string{"embeddinggemma2-audio/short.wav", "embeddinggemma2-audio/mid.wav", "embeddinggemma2-audio/long.wav", "speech/librispeech-1272-128104-0000.wav"}
+	clips := map[string][]float32{}
+	for _, n := range names {
+		clips[n] = wav(n)
+	}
+	const spliced = "long + librispeech + mid, spliced"
+	clips[spliced] = slices.Concat(clips[names[2]], clips[names[3]], clips[names[1]])
+	names = append(names, spliced)
+	type run struct {
+		emb []float32
+		n   int
+		dt  time.Duration
+	}
+	forward := func(s []float32) run {
+		f, err := audio.QwenASRFeatures(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t0 := time.Now()
+		emb, n, err := enc.Forward(f.Data, f.T, f.Valid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return run{emb, n, time.Since(t0)}
+	}
+	cpu := map[string]run{}
+	for _, n := range names {
+		cpu[n] = forward(clips[n])
+	}
+	dev, err := multimodal.UseQwenASRDevice("cuda", enc)
+	if err != nil {
+		t.Fatalf("the CUDA layers: %v", err)
+	}
+	defer dev.Close()
+	fmt.Fprintf(os.Stderr, "[IS-B5] qwen3-asr-0.6b: layer weights on the device %d bytes\n", dev.(interface{ WeightBytes() int64 }).WeightBytes())
+	gpuRuns := map[string]run{}
+	for _, n := range names {
+		g, c := forward(clips[n]), cpu[n]
+		gpuRuns[n] = g
+		if g.n != c.n {
+			t.Fatalf("%s: %d audio tokens on the device, %d on the CPU", n, g.n, c.n)
+		}
+		d := enc.Cfg.OutputDim
+		worst := 1.0
+		for r := range c.n {
+			a, b := g.emb[r*d:(r+1)*d], c.emb[r*d:(r+1)*d]
+			var dot, na, nb float64
+			for i := range a {
+				dot += float64(a[i]) * float64(b[i])
+				na += float64(a[i]) * float64(a[i])
+				nb += float64(b[i]) * float64(b[i])
+			}
+			worst = min(worst, dot/math.Sqrt(na*nb))
+		}
+		fmt.Fprintf(os.Stderr, "[IS-B5] qwen3-asr-0.6b %-42s %3d audio tokens: worst cosine %.9f; encoder with CUDA layers %s, CPU %s (exploratory)\n",
+			n, c.n, worst, g.dt.Round(time.Millisecond), c.dt.Round(time.Millisecond))
+		switch {
+		case worst < 0.999:
+			t.Errorf("%s: worst cosine %.9f under 0.999 (FAIL)", n, worst)
+		case worst < 0.9999:
+			t.Errorf("%s: worst cosine %.9f in 0.999-0.9999 (parked)", n, worst)
+		}
+	}
+
+	m, err := decoder.Load(dir, decoder.Options{Backend: "cuda"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	tk, err := tokenizer.Load(filepath.Join(dir, "tokenizer.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	transcribe := func(r run) ([]int, string) {
+		ids, pos, err := multimodal.QwenASRPrompt(tk, "", r.n, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch, g := m.GenerateAudio(context.Background(), ids, pos, r.n, func() ([]float32, error) { return r.emb, nil }, 64, decoder.SamplingParams{})
+		var got []int
+		for id := range ch {
+			got = append(got, id)
+		}
+		if err := g.Err(); err != nil {
+			t.Fatal(err)
+		}
+		text, _ := tk.Decode(got)
+		return got, text
+	}
+	libri := names[3]
+	ci, ct := transcribe(cpu[libri])
+	gi, gt := transcribe(gpuRuns[libri])
+	fmt.Fprintf(os.Stderr, "[IS-B5] qwen3-asr-0.6b transcription, CPU encoder  (%d tokens): %q\n", len(ci), ct)
+	fmt.Fprintf(os.Stderr, "[IS-B5] qwen3-asr-0.6b transcription, CUDA layers (%d tokens): %q\n", len(gi), gt)
+	if !slices.Equal(gi, ci) {
+		t.Errorf("the transcription with the CUDA layers differs from the CPU encoder's")
+	}
+	if l := strings.ToLower(gt); !strings.Contains(l, "quilter") || !strings.Contains(l, "apostle") {
+		t.Errorf("the transcription %q does not transcribe the clip", gt)
+	}
+}
+
+// TestWhisperCheckpoints_clipsOnDevice is G-S14t5's gate with the decoder on the device too (IS-B3's G-B3b): large-v3-turbo's
+// encoder and decoder attached to CUDA the way serve attaches them, over the 73 LibriSpeech clips, against the committed
+// transformers float32 arm and the bars of whisperclips' CPU test. The weights are f16 where the device runs gemm_f16_tc80
+// (compute 8.0 or newer) and float32 otherwise; the log's placement line says which ran.
+//
+//	GOINFER_HEAVY_TESTS=1 go test -tags 'cuda goinfer_testhooks' . -run TestWhisperCheckpoints_clipsOnDevice -v -timeout 60m
+func TestWhisperCheckpoints_clipsOnDevice(t *testing.T) {
+	testgate.RequireHeavy(t)
+	lookup := func(env string) string {
+		p, err := testassets.Lookup(env)
+		if errors.Is(err, testassets.ErrRegistryUnreadable) {
+			t.Fatalf("asset %s: %v", env, err)
+		}
+		if err != nil {
+			t.Skipf("%s asset %s: %v: nothing was compared (a skip, not a pass)", testgate.SkipAsset, env, err)
+		}
+		return p
+	}
+	const name = "whisper-large-v3-turbo"
+	ref, err := whisperclips.Load("../../internal/runtime/whisper/whisperclips/testdata/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, data := lookup("GOINFER_WHISPER_LARGE_V3_TURBO"), lookup("GOINFER_WHISPER_CLIPS")
+	refs, err := whisperclips.Refs(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := whisper.LoadTranscriber(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	enc, err := multimodal.UseWhisperDevice("cuda", tr.Enc)
+	if err != nil {
+		t.Skipf("%s the CUDA Whisper encoder declined: %v: nothing was compared (a skip, not a pass)", testgate.SkipDevice, err)
+	}
+	defer enc.Close() // a device attached to the encoder stays the caller's to close (Transcriber.Close)
+	if ok, err := tr.Dec.UseDevice("cuda"); !ok || err != nil {
+		t.Fatalf("the encoder is on the device but the decoder is not (registered %v): %v", ok, err)
+	}
+	encOn := "?"
+	if p, ok := enc.(interface{ Placement() string }); ok {
+		encOn = p.Placement()
+	}
+	t.Logf("encoder on the device: %s; decoder: %s", encOn, tr.Dec.DevicePlacement())
+	got, err := whisperclips.Transcribe(tr, data, refs, name+" cuda", os.Stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := whisperclips.Compare(refs, ref, got)
+	t.Logf("%s on CUDA: %s", name, g)
+	if !g.Pass() {
+		t.Errorf("%s on CUDA fails G-S14f3's bars", name)
 	}
 }
