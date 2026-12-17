@@ -1,0 +1,55 @@
+package serveapp
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/vad"
+)
+
+func TestParseChunking(t *testing.T) {
+	for in, want := range map[string]*vad.Params{
+		"":                      {},
+		"auto":                  &vad.Defaults,
+		`{"type":"server_vad"}`: {Threshold: 0.5, SpeechPadMs: 300, MinSilenceMs: 200, MinSpeechMs: 250},
+		`{"type":"server_vad","threshold":0.7,"prefix_padding_ms":100,"silence_duration_ms":500}`: {Threshold: 0.7, SpeechPadMs: 100, MinSilenceMs: 500, MinSpeechMs: 250},
+	} {
+		got, err := parseChunking(in)
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+		if in == "" {
+			if got != nil {
+				t.Errorf("empty: %+v, want none", got)
+			}
+			continue
+		}
+		if *got != *want {
+			t.Errorf("%q: %+v, want %+v", in, *got, *want)
+		}
+	}
+	for _, in := range []string{"manual", `{"type":"semantic_vad"}`, `{"type":"server_vad","threshold":1.5}`, `{"type":"server_vad","prefix_padding_ms":-1}`, `{`} {
+		if _, err := parseChunking(in); err == nil || !strings.Contains(err.Error(), "chunking_strategy") {
+			t.Errorf("%q: %v, want a refusal naming chunking_strategy", in, err)
+		}
+	}
+}
+
+// TestTranscriptions_chunking: chunking_strategy reaches the engine as speech spans (none found in a silent clip: empty,
+// not nil), its absence leaves the whole clip, a bad value is a 400, and the translations route refuses the field.
+func TestTranscriptions_chunking(t *testing.T) {
+	s, st := speechServer(t)
+	wav := wavBytes(16000, 16000)
+	if rec := post(t, s, map[string]string{}, nil, wav); rec.Code != 200 || st.got.Speech != nil {
+		t.Fatalf("no chunking_strategy: %d, speech %v", rec.Code, st.got.Speech)
+	}
+	if rec := post(t, s, map[string]string{"chunking_strategy": "auto"}, nil, wav); rec.Code != 200 || st.got.Speech == nil || len(st.got.Speech) != 0 {
+		t.Fatalf("auto on silence: %d, speech %v (want empty, not nil)", rec.Code, st.got.Speech)
+	}
+	if rec := post(t, s, map[string]string{"chunking_strategy": "nope"}, nil, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "chunking_strategy") {
+		t.Errorf("bad chunking_strategy: %d %q", rec.Code, rec.Body.String())
+	}
+	if rec := postTranslation(t, s, map[string]string{"chunking_strategy": "auto"}, wav); rec.Code != 400 || !strings.Contains(rec.Body.String(), "chunking_strategy") {
+		t.Errorf("translations with chunking_strategy: %d %q", rec.Code, rec.Body.String())
+	}
+}
