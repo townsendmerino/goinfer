@@ -255,7 +255,7 @@
   {
    "name": "speech-concurrent",
    "group": "Concurrency and queues",
-   "summary": "How many transcriptions and translations one Whisper model runs at once on the CPU (default 1). Each one past the first holds its own encoder activations and decoder caches; a Whisper on a GPU runs one. Four more requests may wait; past that they get a 429."
+   "summary": "How many transcriptions and translations one Whisper model runs at once on the CPU (default 1). Each one past the first holds its own encoder activations and decoder caches, about 240 MB for whisper-small; a single transcription already uses every core, so more at once mostly trades memory for latency. A Whisper on a GPU runs one. Four more requests may wait; past that they get a 429."
   },
   {
    "name": "max-concurrent",

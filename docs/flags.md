@@ -100,7 +100,7 @@ How many requests run at once, and what happens to the rest.
 
 | Flag | Type | Default | What it does |
 |---|---|---|---|
-| `--speech-concurrent` | `int` | `1` | How many transcriptions and translations one Whisper model runs at once on the CPU (default 1). Each one past the first holds its own encoder activations and decoder caches; a Whisper on a GPU runs one. Four more requests may wait; past that they get a 429. |
+| `--speech-concurrent` | `int` | `1` | How many transcriptions and translations one Whisper model runs at once on the CPU (default 1). Each one past the first holds its own encoder activations and decoder caches, about 240 MB for whisper-small; a single transcription already uses every core, so more at once mostly trades memory for latency. A Whisper on a GPU runs one. Four more requests may wait; past that they get a 429. |
 | `--max-concurrent` | `int` | `4` | How many generations of one model run at once, capped by `--kv-sessions`. GPU-resident models run several only where the backend can batch their decode; vision models, and `--spec` without `--spec-adaptive`, run one. |
 | `--max-queue` | `int` | `8` | Requests that may wait per model before new ones get a 429. 0 = unbounded. |
 | `--max-inflight` | `int` | `128` | Global cap on concurrent inference requests, applied before the per-model queue. A full cap returns 503 with `Retry-After`. 0 = unbounded. |
