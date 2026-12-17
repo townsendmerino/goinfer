@@ -224,8 +224,8 @@ func parseEmbedParts(parts []map[string]json.RawMessage) (EmbedItem, error) {
 			if err := json.Unmarshal(p["input_audio"], &ia); err != nil || ia.Data == "" {
 				return EmbedItem{}, fmt.Errorf("part %d: input_audio needs data", i)
 			}
-			if ia.Format != "" && ia.Format != "wav" {
-				return EmbedItem{}, fmt.Errorf("part %d: input_audio format %q (only wav)", i, ia.Format)
+			if !audioFormat(ia.Format) {
+				return EmbedItem{}, fmt.Errorf("part %d: input_audio format %q (send wav, mp3 or flac)", i, ia.Format)
 			}
 			raw, err := DecodeEmbedImage(ia.Data, true)
 			if err != nil {
@@ -266,17 +266,12 @@ func DecodeEmbedImage(s string, allowBare bool) ([]byte, error) {
 	return data, nil
 }
 
-// DecodeEmbedAudio decodes a 16 kHz mono 16-bit PCM WAV bounded by embeddinggemma2.MaxAudioSeconds.
-func DecodeEmbedAudio(raw []byte) ([]float32, error) {
-	s, err := embeddinggemma2.DecodeWAV(raw)
-	if err != nil {
-		return nil, err
-	}
-	if len(s) > embeddinggemma2.MaxAudioSeconds*16000 {
-		return nil, fmt.Errorf("audio is %.1f s, over the %d s the model reads", float64(len(s))/16000, embeddinggemma2.MaxAudioSeconds)
-	}
-	return s, nil
-}
+// DecodeEmbedAudio decodes a WAV, MP3 or FLAC to 16 kHz mono, bounded by embeddinggemma2.MaxAudioSeconds.
+func DecodeEmbedAudio(raw []byte) ([]float32, error) { return embeddinggemma2.DecodeAudio(raw) }
+
+// audioFormat reports an input_audio format field this server takes. The bytes are sniffed whatever it says; it is
+// checked so a format named but never accepted is refused by name.
+func audioFormat(f string) bool { return f == "" || f == "wav" || f == "mp3" || f == "flac" }
 
 // EmbedMedia counts the items carrying an image and an audio clip.
 func EmbedMedia(items []EmbedItem) (images, audio int) {
