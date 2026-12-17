@@ -107,6 +107,9 @@ func (a *metalResident) PrefillPath() (bool, string) {
 	if a.r.attnSink {
 		return false, "sequential — the batched prefill kernels implement neither gpt-oss's attention sink nor its clamped SwiGLU with biases"
 	}
+	if a.r.q4 != nil {
+		return false, "sequential — Qwen4-MoE runs per-token decode kernels"
+	}
 	if !a.r.prefillOK {
 		if a.fastPrefill() && a.stepPrefill() && !a.r.promptStepOff { // promptStepOK takes every prompt
 			return true, "decode rows on the batched step kernels at every length (bit-identical to sequential; the f16 MMA pass does not take this model)"

@@ -175,6 +175,9 @@ func stateBuffersOn(d *Device, m residentModel, l int) (win, state Buffer, err e
 // (nil, nil) for a dense model (no qwen35 family) — the same "ok=false -> not this family" shape
 // buildMoE uses, so buildResident's caller can no-op it uniformly.
 func buildDeltaNet(d *Device, m residentModel, pipe func(string) Pipeline) (*dnetParams, error) {
+	if m.Weights().Arch.Qwen4 != nil {
+		return nil, nil
+	}
 	q, ok := m.BackendView().Qwen35()
 	convKernel, keyHeadDim, valueHeadDim, numKeyHeads, numValueHeads := q.ConvKernel, q.KeyHeadDim, q.ValueHeadDim, q.NumKeyHeads, q.NumValueHeads
 	if !ok {

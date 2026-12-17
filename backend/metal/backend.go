@@ -83,7 +83,7 @@ func (b *metalBackend) BuildResident(m *decoder.Model) (rf dresident.Forward, ok
 		b.resident = nil
 		return nil, false, decoder.DeclineResident("metal: resident takes %d-float embedding rows, the decoder builds %d", got, want)
 	}
-	if res.w8 || res.w8Attn || (res.ink != nil && res.ink.w8) {
+	if res.w8 || res.w8Attn || (res.ink != nil && res.ink.w8) || (res.q4 != nil && res.q4.w8) {
 		b.resident.quant = m.Quant()
 	}
 	if ctx, _ := resolveMetalCtxCap(m, plan); ctx < from || m.ExtraResidentBytes() > 0 {
@@ -162,6 +162,8 @@ func expertCacheLine(m residentModel, plan metalCtxPlan, r *resident) string {
 		slots = r.g4moe.slots
 	case r.ink != nil && r.ink.paged:
 		slots = r.ink.slots
+	case r.q4 != nil && r.q4.paged:
+		slots = r.q4.slots
 	default:
 		return ""
 	}

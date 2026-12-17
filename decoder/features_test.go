@@ -350,8 +350,8 @@ var admissionGolden = map[string][]string{
 	// TestQwen35ResidentParityMetal.
 	"qwen3_5":          {"cuda", "metal", "webgpu"},
 	"qwen3_5_text":     {"cuda", "metal", "webgpu"},
-	"qwen4_moe":        {"cuda"}, // CUDA implements OpQwen4; Metal and WebGPU decline it
-	"qwen4_moe_text":   {"cuda"}, // same as qwen4_moe
+	"qwen4_moe":        {"cuda", "metal"}, // CUDA and Metal implement OpQwen4; WebGPU declines it
+	"qwen4_moe_text":   {"cuda", "metal"}, // same as qwen4_moe
 	"qwen3_5_moe":      {"cuda", "metal", "webgpu"},
 	"qwen3_5_moe_text": {"cuda", "metal", "webgpu"},
 	"qwen3_next":       {"cuda", "metal", "webgpu"}, // same arch.qwen35 != nil bridge qwen3_5_moe uses — reused directly, not a new one
@@ -418,7 +418,7 @@ func TestMetalTable_noOverclaim(t *testing.T) {
 	m := program.Metal
 	kinds := []program.OpKind{program.OpNorm, program.OpProjQKV, program.OpQKNorm, program.OpRope, program.OpAttnTemp,
 		program.OpAttention, program.OpOutGate, program.OpProjO, program.OpFFN, program.OpResidual, program.OpMLA, program.OpMamba2, program.OpDeltaNet,
-		program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2}
+		program.OpShortConv, program.OpGatedAttn, program.OpGemma4Attn, program.OpGemma4MoE, program.OpPLE, program.OpLayerScale, program.OpInkling2, program.OpQwen4}
 	if !slices.Equal(m.Kinds, kinds) {
 		t.Errorf("metal's kinds are %v, want %v", m.Kinds, kinds)
 	}

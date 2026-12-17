@@ -1235,6 +1235,7 @@
       "internal/runtime/nativetab",
       "internal/runtime/normact",
       "internal/runtime/program",
+      "internal/runtime/qwen4",
       "internal/runtime/residency",
       "internal/runtime/specdecode",
       "internal/vision",
