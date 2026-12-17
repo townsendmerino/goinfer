@@ -229,3 +229,37 @@ func TestLocal_cpuQwenImageTurnTakesASession(t *testing.T) {
 		t.Errorf("%d tower calls, %d checkouts, %d check-ins; want 1, 2, 2", towers, pool.out, pool.checks)
 	}
 }
+
+// TestLocal_cpuImageTurnTakesASession: with no resident, a MediaImage turn (Gemma 3's bidirectional blocks) runs on a pool
+// session too, so a resend reuses all but the prompt's last row and runs no tower.
+func TestLocal_cpuImageTurnTakesASession(t *testing.T) {
+	m, err := decoder.Load("../testdata/gemma3-vl-tiny", decoder.Options{})
+	if err != nil {
+		t.Skipf("no fixture: %v", err)
+	}
+	defer m.Close()
+	ids := []int{2, 5, 6, 7, 30, 30, 30, 30, 8, 9, 10, 11}
+	feats := make([]float32, 4*m.Config().HiddenDim)
+	for i := range feats {
+		feats[i] = float32(i%7) * 0.1
+	}
+	pool := &onePoolCounting{s: m.NewSession(0)}
+	towers := 0
+	md := &Media{Kind: MediaImage, Spans: []decoder.ImageSpan{{Pos: 4, Len: 4, Hash: 0xfeed}},
+		Features: func() ([]float32, error) { towers++; return feats, nil }}
+	var reused []int
+	for range 2 {
+		st := Local{Model: m, Pool: pool}.Start(context.Background(), Request{PromptIDs: ids, MaxTokens: 3, Media: md})
+		for range st.Tokens() {
+		}
+		r := st.Report()
+		st.Close()
+		if r == nil || r.Err != nil {
+			t.Fatalf("image turn: report %+v", r)
+		}
+		reused = append(reused, r.PrefillReused)
+	}
+	if reused[0] != 0 || reused[1] != len(ids)-1 || towers != 1 || pool.out != 2 || pool.checks != 2 {
+		t.Errorf("reused %v, %d tower calls, %d checkouts, %d check-ins; want [0 %d], 1, 2, 2", reused, towers, pool.out, pool.checks, len(ids)-1)
+	}
+}
