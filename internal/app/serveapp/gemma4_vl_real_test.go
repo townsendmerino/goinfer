@@ -13,6 +13,7 @@ import (
 
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
 	"github.com/townsendmerino/goinfer/internal/runtime/modelload"
 
 	"github.com/townsendmerino/goinfer/internal/testgate"
@@ -88,8 +89,8 @@ func loadGemma4VLReal(t *testing.T, modelPath, visionDir string, opts decoder.Op
 		}
 	}
 	s := &server{modelRegistry: modelRegistry{models: map[string]*loadedModel{lm.name: lm}}}
-	if err := s.loadGemma4VisionTower(visionDir, false, "", false); err != nil {
-		t.Fatalf("loadGemma4VisionTower(%s): %v", visionDir, err)
+	if err := towerload.LoadGemma4Vision(s.towerTargets(), visionDir, false, "", false); err != nil {
+		t.Fatalf("LoadGemma4Vision(%s): %v", visionDir, err)
 	}
 	return lm
 }

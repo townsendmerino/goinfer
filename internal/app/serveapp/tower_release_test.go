@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/internal/app/serveapp/towerload"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/towers"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
@@ -146,14 +147,14 @@ func TestTowerRelease_startupTowers(t *testing.T) {
 		want    int
 	}{{"metal", 1}, {"", 0}} {
 		before := got["Gemma 4"]
-		if err := s.loadGemma4VisionTower("../../../testdata/gemma4-vision-tiny", false, c.backend, false); err != nil {
+		if err := towerload.LoadGemma4Vision(s.towerTargets(), "../../../testdata/gemma4-vision-tiny", false, c.backend, false); err != nil {
 			t.Fatal(err)
 		}
 		if n := got["Gemma 4"] - before; n != c.want {
 			t.Errorf("Gemma 4 on %q: %d releases, want %d", c.backend, n, c.want)
 		}
 		before = got["Qwen2.5-VL"]
-		if err := s.loadQwenVisionTower("../../../testdata/qwen25vl-tiny", false, c.backend, false); err != nil {
+		if err := towerload.LoadQwen25Vision(s.towerTargets(), "../../../testdata/qwen25vl-tiny", false, c.backend, false); err != nil {
 			t.Fatal(err)
 		}
 		if n := got["Qwen2.5-VL"] - before; n != c.want {

@@ -41,21 +41,3 @@ func TestImageSpans_pixtralRows(t *testing.T) {
 		t.Error("an image whose rows are broken by [IMG_BREAK] was accepted as one run")
 	}
 }
-
-// TestDecoderSpans_keepsEverySpan: the spans the vision generators receive are the shell's, field for field (the hash
-// is the image's prefix-reuse key), and none stays none.
-func TestDecoderSpans_keepsEverySpan(t *testing.T) {
-	if got := decoderSpans(nil); got != nil {
-		t.Fatalf("decoderSpans(nil) = %v, want nil", got)
-	}
-	in := []imageSpan{{Pos: 2, Len: 3, Hash: 7}, {Pos: 11, Len: 4, Hash: 1 << 40}}
-	got := decoderSpans(in)
-	if len(got) != len(in) {
-		t.Fatalf("decoderSpans gave %d spans, want %d", len(got), len(in))
-	}
-	for i := range in {
-		if got[i].Pos != in[i].Pos || got[i].Len != in[i].Len || got[i].Hash != in[i].Hash {
-			t.Errorf("span %d = %+v, want %+v", i, got[i], in[i])
-		}
-	}
-}

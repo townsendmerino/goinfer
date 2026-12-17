@@ -613,9 +613,10 @@ Compatible, not full-spec (llama.cpp's bar): `thinking` / `cache_control` /
 (≥32k).
 
 **Vision (image→text), pure Go.** With a vision-capable checkpoint loaded behind
-`--vision <dir>` (auto-discovered when `--model` is a VL directory: `internal/app/serveapp/main.go`'s
-`loadVisionTower` detects Gemma 3's SigLIP projector, Qwen2.5-VL's own ViT, Gemma 4's vision
-tower, a Qwen3.5+ checkpoint and a GLM-OCR checkpoint, and routes each to its own loader),
+`--vision <dir>` (auto-discovered when `--model` is a VL directory: `internal/app/serveapp/towerload/towerload.go:Discover`
+detects Gemma 3's SigLIP projector, Qwen2.5-VL's own ViT, Gemma 4's vision
+tower, a Qwen3.5+ checkpoint and a GLM-OCR checkpoint, and `internal/app/serveapp/towerload/towerload.go:Attach` routes each
+to its own loader; goinfer-chat's `--image` and `--audio` load through the same two),
 `cmd/serve` accepts images on both surfaces — OpenAI `image_url` content parts and Anthropic
 `image` blocks — **base64 / `data:` URIs only** (a remote URL is never fetched: an SSRF guard,
 returns 400). Images in the newest message are taken, up to 8, each its own block where its part sat among the text
