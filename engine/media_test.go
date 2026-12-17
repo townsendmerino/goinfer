@@ -2,7 +2,9 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"reflect"
 	"slices"
 	"testing"
@@ -166,5 +168,64 @@ func TestReport_carriesTheImageFields(t *testing.T) {
 	r := reportOf(&decoder.Generation{ImgPrefillResident: true, ImgPrefillDecline: "no slot", DecodeResident: true})
 	if !r.ImgPrefillResident || r.ImgPrefillDecline != "no slot" || !r.DecodeResident {
 		t.Errorf("reportOf = %+v, want the three image fields copied", r)
+	}
+}
+
+// onePoolCounting hands out one session and counts its checkouts and check-ins.
+type onePoolCounting struct {
+	s           *decoder.Session
+	out, checks int
+}
+
+func (p *onePoolCounting) Acquire([]int) *decoder.Session { p.out++; return p.s }
+func (p *onePoolCounting) Checkin(*decoder.Session)       { p.checks++ }
+
+// TestLocal_cpuQwenImageTurnTakesASession: with no resident, a Qwen image turn runs on a pool session, so a resend reuses the
+// first turn's rows (on the hybrid fixture, its whole prompt from the checkpoint) and runs no tower; the session goes back to
+// the pool at Close.
+func TestLocal_cpuQwenImageTurnTakesASession(t *testing.T) {
+	raw, err := os.ReadFile("../testdata/qwen35vl_tiny_image_golden.json")
+	if err != nil {
+		t.Skipf("no golden: %v", err)
+	}
+	var g struct {
+		InputIDs      []int     `json:"input_ids"`
+		ImageToken    int       `json:"image_token_id"`
+		ImageStart    int       `json:"image_token_start"`
+		NImageTokens  int       `json:"n_image_tokens"`
+		GridTHW       [][3]int  `json:"grid_thw"`
+		ImageFeatures []float32 `json:"image_features"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	m, err := decoder.Load("../testdata/qwen35vl-tiny", decoder.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pool := &onePoolCounting{s: m.NewSession(0)}
+	towers := 0
+	md := &Media{Kind: MediaQwen, Spans: []decoder.ImageSpan{{Pos: g.ImageStart, Len: g.NImageTokens, Hash: 0xfeed}},
+		Features: func() ([]float32, error) { towers++; return g.ImageFeatures, nil }, Grids: g.GridTHW, Merge: 2, ImageToken: g.ImageToken}
+	turn := func() *Report {
+		st := Local{Model: m, Pool: pool}.Start(context.Background(), Request{PromptIDs: g.InputIDs, MaxTokens: 3, Media: md})
+		for range st.Tokens() {
+		}
+		r := st.Report()
+		st.Close()
+		if r == nil || r.Err != nil {
+			t.Fatalf("image turn: report %+v", r)
+		}
+		return r
+	}
+	if r := turn(); r.PrefillReused != 0 || !r.CheckpointSaved {
+		t.Fatalf("first turn: reused %d, saved %v; want 0 and a saved checkpoint", r.PrefillReused, r.CheckpointSaved)
+	}
+	if r := turn(); r.PrefillReused != len(g.InputIDs) || r.CheckpointRestored != len(g.InputIDs) {
+		t.Fatalf("resend: reused %d, restored at %d; want %d", r.PrefillReused, r.CheckpointRestored, len(g.InputIDs))
+	}
+	if towers != 1 || pool.out != 2 || pool.checks != 2 {
+		t.Errorf("%d tower calls, %d checkouts, %d check-ins; want 1, 2, 2", towers, pool.out, pool.checks)
 	}
 }

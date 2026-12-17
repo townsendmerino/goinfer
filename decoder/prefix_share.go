@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 )
 
@@ -75,19 +76,25 @@ func (c *KVCache) copyStateFrom(src *KVCache) error {
 		c.c.KeysBuf[l] = append(c.c.KeysBuf[l][:0], src.c.KeysBuf[l]...)
 		c.c.ValsBuf[l] = append(c.c.ValsBuf[l][:0], src.c.ValsBuf[l]...)
 	}
-	for l, st := range src.c.Delta {
+	return copyDeltaStates(c.c.Delta, src.c.Delta)
+}
+
+// copyDeltaStates copies every Gated DeltaNet state of src (conv window and matrix state) into dst's state for the same layer,
+// deep, so neither can reach the other's memory. A layer with a state in src and none in dst is an error.
+func copyDeltaStates(dst, src []*cpuengine.DeltaState) error {
+	for l, st := range src {
 		if st == nil {
 			continue
 		}
-		dst := c.c.Delta[l]
-		if dst == nil {
+		if l >= len(dst) || dst[l] == nil {
 			return fmt.Errorf("decoder: layer %d has a recurrent state in the checkpoint and none in the target", l)
 		}
-		dst.ConvWin = make([][]float32, len(st.ConvWin))
+		d := dst[l]
+		d.ConvWin = make([][]float32, len(st.ConvWin))
 		for i, row := range st.ConvWin {
-			dst.ConvWin[i] = slices.Clone(row)
+			d.ConvWin[i] = slices.Clone(row)
 		}
-		dst.S = append(dst.S[:0], st.S...)
+		d.S = append(d.S[:0], st.S...)
 	}
 	return nil
 }

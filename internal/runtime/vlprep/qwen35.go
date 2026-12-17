@@ -25,20 +25,70 @@ func PrefillQwen35VL(ctx context.Context, eng *cpuengine.Engine, forcePerToken b
 	}
 	cache.MRopePos = mropePos
 	cache.MRopeDelta = rope.MRoPEDelta(mropePos, len(ids))
-	if !forcePerToken && eng.Qwen35BatchNAnyPos(len(ids), cache) {
-		return PrefillQwen35VLBatched(ctx, eng, ids, imageFeats, spans, cache)
+	return PrefillQwenVLAt(ctx, eng, forcePerToken, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
+}
+
+// QwenFill is the row source of a Qwen VL prefill over the prompt ids: it writes rows [lo, hi) into dst, embedded and with
+// the image spans' features spliced in (spans absolute in ids, feats every span's rows in order). A Qwen3.5 hybrid's rows are
+// the raw embedding rows; another family's take EmbedNInto's scale and norm.
+func QwenFill(eng *cpuengine.Engine, ids []int, spans []ImageSpan, feats []float32) func(dst []float32, lo, hi int) {
+	hidden := eng.W.Arch.HiddenDim
+	raw := eng.W.Arch.Qwen35 != nil
+	return func(dst []float32, lo, hi int) {
+		if raw {
+			for r, id := range ids[lo:hi] {
+				eng.W.Embed.Row(id, dst[r*hidden:(r+1)*hidden])
+			}
+		} else {
+			eng.EmbedNInto(dst, ids[lo:hi])
+		}
+		SpliceRange(dst, spans, feats, hidden, lo, hi)
 	}
-	return PrefillQwen35VLPerToken(ctx, eng, ids, imageFeats, spans, cache)
+}
+
+// PrefillQwenVLAt prefills n rows of a Qwen VL prompt at the cache's position and returns the last row's logits. fill writes
+// rows [lo, hi) of the n (QwenFill). The rotary positions are cache.MRopePos, indexed by absolute position, so a prefill that
+// resumes past rows the cache holds sees the whole prompt's positions. A Qwen3.5 hybrid takes the batched chunked path when
+// eligible and !forcePerToken, else the per-token recurrence; another Qwen VL takes the batched passes, or the per-token walker
+// for a single row.
+func PrefillQwenVLAt(ctx context.Context, eng *cpuengine.Engine, forcePerToken bool, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
+	if eng.W.Arch.Qwen35 != nil {
+		if !forcePerToken && eng.Qwen35BatchNAnyPos(n, cache) {
+			return prefillQwen35Batched(ctx, eng, n, fill, cache)
+		}
+		return prefillPerToken(ctx, eng, n, fill, cache)
+	}
+	if n == 1 {
+		return prefillPerToken(ctx, eng, n, fill, cache)
+	}
+	if !eng.CanBatchN(n) {
+		return nil, fmt.Errorf("decoder: Qwen2.5-VL prefill needs the batched path (canBatchN false)")
+	}
+	hidden := eng.W.Arch.HiddenDim
+	hN, err := eng.PrefillPassesN(ctx, n, cache, fill, nil)
+	if err != nil {
+		return nil, err
+	}
+	return eng.LMHeadNInto(hN[len(hN)-hidden:], 1, cache.HeadLogits(eng.W.Arch.VocabSize)), nil
 }
 
 // PrefillQwen35VLBatched runs a Qwen3.5 multimodal prefill in passes of cpuengine.PrefillChunkRows rows, splicing raw
 // image features into each pass while preserving sequential Gated-DeltaNet recurrence inside RunLayersQwen35N.
 func PrefillQwen35VLBatched(ctx context.Context, eng *cpuengine.Engine, ids []int, imageFeats []float32, spans []ImageSpan, cache *cpuengine.Cache) ([]float32, error) {
+	return prefillQwen35Batched(ctx, eng, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
+}
+
+// PrefillQwen35VLPerToken runs a Qwen3.5 multimodal prefill one token at a time through RunLayersFromEmbed.
+func PrefillQwen35VLPerToken(ctx context.Context, eng *cpuengine.Engine, ids []int, imageFeats []float32, spans []ImageSpan, cache *cpuengine.Cache) ([]float32, error) {
+	return prefillPerToken(ctx, eng, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
+}
+
+func prefillQwen35Batched(ctx context.Context, eng *cpuengine.Engine, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
 	hidden := eng.W.Arch.HiddenDim
 	if cache.Scr == nil {
 		cache.Knobs, cache.Scr = eng.Knobs, cpuengine.NewDecodeScratch(eng.W.Arch, eng.Knobs)
 	}
-	n, C := len(ids), len(ids)
+	C := n
 	if cache.CaptureLayers == nil && !cache.SubCapture && cache.TreeRowPos == nil && cache.TreeMask == nil {
 		C = cpuengine.PrefillChunkRows
 	}
@@ -53,10 +103,7 @@ func PrefillQwen35VLBatched(ctx context.Context, eng *cpuengine.Engine, ids []in
 			}
 		}
 		h := make([]float32, (c1-c0)*hidden)
-		for r, id := range ids[c0:c1] {
-			eng.W.Embed.Row(id, h[r*hidden:(r+1)*hidden])
-		}
-		SpliceRange(h, spans, imageFeats, hidden, c0, c1)
+		fill(h, c0, c1)
 		atomic.AddInt64(&cpuengine.PrefillPasses, 1)
 		var err error
 		if hn, err = eng.RunLayersQwen35N(ctx, h, cache); err != nil {
@@ -70,20 +117,16 @@ func PrefillQwen35VLBatched(ctx context.Context, eng *cpuengine.Engine, ids []in
 	return eng.LogitsFromNormed(hn[len(hn)-hidden:], cache), nil
 }
 
-// PrefillQwen35VLPerToken runs a Qwen3.5 multimodal prefill one token at a time through RunLayersFromEmbed.
-func PrefillQwen35VLPerToken(ctx context.Context, eng *cpuengine.Engine, ids []int, imageFeats []float32, spans []ImageSpan, cache *cpuengine.Cache) ([]float32, error) {
+// prefillPerToken runs n rows one at a time through RunLayersFromEmbed, checking ctx before each.
+func prefillPerToken(ctx context.Context, eng *cpuengine.Engine, n int, fill func(dst []float32, lo, hi int), cache *cpuengine.Cache) ([]float32, error) {
 	hidden := eng.W.Arch.HiddenDim
-	all := make([]float32, len(ids)*hidden)
-	for i := range ids {
-		eng.W.Embed.Row(ids[i], all[i*hidden:(i+1)*hidden])
-	}
-	Splice(all, spans, imageFeats, hidden)
 	var last []float32
-	for i := range ids {
+	for i := range n {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		h := all[i*hidden : (i+1)*hidden]
+		h := make([]float32, hidden)
+		fill(h, i, i+1)
 		var err error
 		if last, err = eng.RunLayersFromEmbed(h, cache); err != nil {
 			return nil, err

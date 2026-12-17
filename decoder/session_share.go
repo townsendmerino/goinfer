@@ -100,6 +100,7 @@ func (s *Session) CopyPrefixFrom(donor *Session, n int) error {
 	}
 	s.tokens = append(s.tokens[:0], donor.tokens[:n]...)
 	s.classes = kvmgr.ClipClassRuns(donor.classes, n)
+	s.vl = sessionImages{} // SharedHit offers no image rows (an image turn leaves no classes)
 	s.kvAdapter, s.cleanCache = donor.kvAdapter, false
 	s.shared, s.copyDur = n, time.Since(t0)
 	return nil
@@ -118,4 +119,5 @@ func (s *Session) KeepPrefix(n int) {
 	}
 	s.tokens = s.tokens[:n]
 	s.classes = kvmgr.ClipClassRuns(s.classes, n)
+	s.vl.clip(n)
 }

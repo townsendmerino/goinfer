@@ -107,11 +107,7 @@ func PrefillLogitsQwenVLSpans(ctx context.Context, eng *cpuengine.Engine, forceP
 	}
 	cache.MRopePos = mropePos
 	cache.MRopeDelta = rope.MRoPEDelta(mropePos, len(ids))
-	hN, err := PrefillSpliced(ctx, eng, ids, spans, imageFeats, cache, false)
-	if err != nil {
-		return nil, err
-	}
-	return eng.LMHeadNInto(hN[len(hN)-hidden:], 1, cache.HeadLogits(eng.W.Arch.VocabSize)), nil
+	return PrefillQwenVLAt(ctx, eng, false, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
 }
 
 // PrefillLogitsAudio prefills a causal soft-token audio prompt (ids[pos : pos+n] replaced by raw feats) and returns the
