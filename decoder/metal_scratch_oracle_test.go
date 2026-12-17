@@ -30,7 +30,8 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 	nE, k, inter, sharedInter := mo.NumExperts, mo.TopK, mo.IntermediateDim, mo.SharedIntermediateDim
 	g4 := m.BackendView().HasGemma4MoE()
 	ink := m.Weights().Arch.Inkling2 != nil
-	moeOK = moeOK && !g4 && !ink
+	q4 := m.Weights().Arch.Qwen4 != nil
+	moeOK = moeOK && !g4 && !ink && !q4
 	q4k := m.Quant() == "q4k"
 	for l := range nL {
 		mixer, hasFFN := m.BackendView().Layer(l).Ops()
@@ -47,7 +48,7 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 		}
 		lw := &w.Layers[l]
 		_, isG4 := m.BackendView().Layer(l).Gemma4MoEBundle()
-		denseFFN := hasFFN && !isG4 && !(moeOK && len(lw.Experts) > 0) && !m.BackendView().NonGatedMLP()
+		denseFFN := hasFFN && !isG4 && !q4 && !(moeOK && len(lw.Experts) > 0) && !m.BackendView().NonGatedMLP()
 		if denseFFN {
 			if fi := lw.GateProj.Rows(); fi != 0 {
 				maxFFNI = max(maxFFNI, fi)
@@ -107,17 +108,19 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 		bytes += int64(P)
 		u32s++
 	}
-	if q, ok := m.BackendView().Qwen35(); ok {
-		hk, hv, nk, nv, attnGate := q.KeyHeadDim, q.ValueHeadDim, q.NumKeyHeads, q.NumValueHeads, q.AttnGate // the Gated DeltaNet mixer and gated attention's [query ‖ gate]
-		keyDim, valueDim := nk*hk, nv*hv
-		f32 += int64(2*(2*keyDim+valueDim) + 2*nv + 2*nv + 2*keyDim + 3*valueDim + 1)
-		if attnGate {
-			f32 += int64(2*nHhd + nHhd)
-		}
-		bytes += int64(valueDim)
-		u32s += 12
-		if eps, oEps := m.metalDeltaNetEpsByFamily(); oEps != 0 && oEps != eps {
-			u32s++
+	if !q4 {
+		if q, ok := m.BackendView().Qwen35(); ok {
+			hk, hv, nk, nv, attnGate := q.KeyHeadDim, q.ValueHeadDim, q.NumKeyHeads, q.NumValueHeads, q.AttnGate // the Gated DeltaNet mixer and gated attention's [query ‖ gate]
+			keyDim, valueDim := nk*hk, nv*hv
+			f32 += int64(2*(2*keyDim+valueDim) + 2*nv + 2*nv + 2*keyDim + 3*valueDim + 1)
+			if attnGate {
+				f32 += int64(2*nHhd + nHhd)
+			}
+			bytes += int64(valueDim)
+			u32s += 12
+			if eps, oEps := m.metalDeltaNetEpsByFamily(); oEps != 0 && oEps != eps {
+				u32s++
+			}
 		}
 	}
 	if q, qOK := m.BackendView().Qwen35(); !qOK || !q.AttnGate {
@@ -195,6 +198,61 @@ func (m *Model) metalDecodeScratchByFamily(slots int) int64 {
 			bytes += int64(4 * k)
 		}
 		u32s += int64(27 + max(4, k, maxStates, maxBank))
+	}
+	if q4 { // Qwen4-MoE's 4-stream HC, GDN/QSA, sparse MoE, and PLE scratch buffers and uniforms
+		a := w.Arch
+		p, g := a.Qwen4, a.Qwen35
+		hcDim := p.HCCount * H
+		firstQSA, nQSA := -1, 0
+		for l := range nL {
+			if !a.IsLinearLayer(l) {
+				if firstQSA < 0 {
+					firstQSA = l
+				}
+				nQSA++
+			}
+		}
+		if g != nil && firstQSA >= 0 && p.IndexerCompressRatio > 0 && p.IndexerBudget > 0 {
+			ropeHalf := len(a.RoPEInvFreq(firstQSA))
+			maxCtx := memprice.MetalCtxCeiling
+			if a.MaxPositions > 0 {
+				maxCtx = min(maxCtx, a.MaxPositions)
+			}
+			scoresCap := max(1, (maxCtx+p.IndexerCompressRatio-1)/p.IndexerCompressRatio)
+			idxGroupBudget := p.IndexerBudget / p.IndexerCompressRatio
+			maxSel := max(1, idxGroupBudget*p.IndexerCompressRatio+p.IndexerCompressRatio)
+			dnKeyDim := g.NumKeyHeads * g.KeyHeadDim
+			dnValDim := g.NumValueHeads * g.ValueHeadDim
+			dnConvDim := 2*dnKeyDim + dnValDim
+			qDim := a.NumHeads * a.HeadDim
+			q4KV := a.NumKVHeads * a.HeadDim
+			moeMaxInter := max(inter, sharedInter)
+			pleEmbTotal := len(p.PLELayerIDs) * p.PLEEmbedDim
+
+			f32 += int64(
+				hcDim + hcDim + 1 + p.HCLowrank + 1 + hcDim + p.HCCount + H + H + max(1, 4*ropeHalf) +
+					2*dnConvDim + 4*g.NumValueHeads + 2*dnKeyDim + 3*dnValDim + 1 +
+					2*qDim + (qDim + 2*q4KV) + 2*qDim + 1 +
+					(p.IndexerNHeads+p.IndexerKVHeads)*p.IndexerHeadDim + scoresCap +
+					nE + k + 2*moeMaxInter + 1 + 1 + 6)
+			if sharedInter > 0 {
+				f32 += int64(1 + H)
+			}
+			if pleEmbTotal > 0 {
+				f32 += int64(pleEmbTotal + 1 + 4*hcDim + H)
+			}
+			bytes += int64(hcDim + p.HCLowrank + dnValDim + qDim + moeMaxInter)
+			if pleEmbTotal > 0 {
+				bytes += int64(p.PLEEmbedDim)
+			}
+			u32s += int64(maxSel + k + 31 + k + 6*nQSA)
+			if pleEmbTotal > 0 {
+				u32s += int64(4 + len(p.PLELayerIDs))
+			}
+			if memprice.MetalMoEPaged(slots, nE) {
+				u32s += int64(k)
+			}
+		}
 	}
 	f32 += int64(memprice.MetalScratchBatchRows * (H + V)) // batchX, batchLogits
 	u32s += 3 * memprice.MetalScratchBatchRows             // each batch row's position uniforms

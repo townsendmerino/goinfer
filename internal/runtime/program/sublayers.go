@@ -58,7 +58,7 @@ func SublayersOf(ops []Op, backend string) ([]SublayerSpan, error) {
 			i++
 			continue
 		case OpQwen4:
-			if backend != "CUDA" {
+			if backend != "CUDA" && backend != "Metal" {
 				return nil, fmt.Errorf("operation %d (%v) has no step on %s", i, ops[i].Kind, backend)
 			}
 			spans = append(spans, SublayerSpan{Kind: SublayerQwen4, From: i, To: i + 1})
