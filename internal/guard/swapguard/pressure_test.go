@@ -295,28 +295,31 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 	t.Run("full stall of a tenth of the window after arming trips", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		if e, why := ev.Observe(at(5), psi(s*9/10, s*9/10)); e != EventNone {
-			t.Fatalf("0.9 s of full stall in the window tripped: %q", why)
+		if e, why := ev.Observe(at(5), psi(s*29/10, s*29/10)); e != EventNone {
+			t.Fatalf("2.9 s of full stall in the window tripped: %q", why)
 		}
-		e, why := ev.Observe(at(6), psi(s+s/10, s+s/10))
+		e, why := ev.Observe(at(6), psi(s*31/10, s*31/10))
 		if e != EventTrip || !strings.Contains(why, "PSI") || !strings.Contains(why, "since the guard armed") {
-			t.Fatalf("1.1 s of full stall in 10 s: got (%v, %q), want a PSI trip judged since arming", e, why)
+			t.Fatalf("3.1 s of full stall in 30 s: got (%v, %q), want a PSI trip judged since arming", e, why)
 		}
 	})
 	t.Run("some stall of a quarter of the window after arming trips", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		if e, why := ev.Observe(at(10), psi(s*26/10, 0)); e != EventTrip || !strings.Contains(why, "some") {
-			t.Fatalf("2.6 s of some stall in 10 s: got (%v, %q), want a trip", e, why)
+		if e, why := ev.Observe(at(10), psi(s*74/10, 0)); e != EventNone {
+			t.Fatalf("7.4 s of some stall in 30 s tripped: %q", why)
+		}
+		if e, why := ev.Observe(at(11), psi(s*76/10, 0)); e != EventTrip || !strings.Contains(why, "some") {
+			t.Fatalf("7.6 s of some stall in 30 s: got (%v, %q), want a trip", e, why)
 		}
 	})
 	t.Run("stall older than the window has aged out", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		ev.Observe(at(1), psi(s*9/10, s*9/10))
-		for i := 2; i <= 30; i++ {
-			if e, why := ev.Observe(at(float64(i)), psi(s*9/10+uint64(i-1)*s/100, s*9/10+uint64(i-1)*s/100)); e != EventNone {
-				t.Fatalf("t=%ds: 0.9 s of old stall plus 1%% a second tripped: %q", i, why)
+		ev.Observe(at(1), psi(s*25/10, s*25/10))
+		for i := 2; i <= 90; i++ {
+			if e, why := ev.Observe(at(float64(i)), psi(s*25/10+uint64(i-1)*s/100, s*25/10+uint64(i-1)*s/100)); e != EventNone {
+				t.Fatalf("t=%ds: 2.5 s of old stall plus 1%% a second tripped: %q", i, why)
 			}
 		}
 	})
@@ -328,8 +331,8 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 			return p
 		}
 		ev.Observe(at(0), cg(0))
-		if e, why := ev.Observe(at(4), cg(2*s)); e != EventTrip {
-			t.Fatalf("2 s of cgroup full stall: got (%v, %q), want a trip", e, why)
+		if e, why := ev.Observe(at(4), cg(4*s)); e != EventTrip {
+			t.Fatalf("4 s of cgroup full stall: got (%v, %q), want a trip", e, why)
 		}
 	})
 	t.Run("swap still trips with PSI quiet", func(t *testing.T) {
@@ -363,5 +366,49 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 		if e, _ := ev.Observe(at(0), p); e != EventTrip {
 			t.Fatalf("no totals: got %v on critical avg10, want EventTrip", e)
 		}
+	})
+}
+
+// A load's PSI trip needs sustained stall: a burst like the one recorded during the 26B's pinned allocation (1.8 s of full
+// stall within 3.5 s, then quiet) does not abort it, while stall that continues still does, and within the window.
+// docs/measurements/pt21-pressure-guard-26b-load-2026-12-16/README.md, "Follow-up, same day".
+func TestLoadPressure_PSIStallMustBeSustained(t *testing.T) {
+	t.Setenv("GOINFER_SWAP_GUARD", "")
+	t0 := time.Date(2026, 12, 16, 19, 0, 0, 0, time.UTC)
+	const s = uint64(time.Second / time.Microsecond)
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	psi := func(stallUS uint64) probe.PressureSample {
+		return probe.PressureSample{Level: probe.PressureNormal, PSIKnown: true,
+			PSISomeTotalUS: 900*s + stallUS, PSIFullTotalUS: 800*s + stallUS, SwapKnown: true, SwapUsedBytes: 4 << 30}
+	}
+	load := func() *PressureEvaluator { return NewPressureEvaluator(loadPressureConfig("linux", true)) }
+
+	t.Run("a 1.8 s burst after arming does not trip", func(t *testing.T) {
+		ev := load()
+		var stall uint64
+		for i := 0; i <= 120; i++ { // 60 s at the load guard's 0.5 s poll
+			if sec := float64(i) * 0.5; sec >= 12 && sec < 15.5 {
+				stall += s * 26 / 100 // 0.26 s per 0.5 s poll for seven polls: 1.82 s
+			}
+			if e, why := ev.Observe(at(float64(i)*0.5), psi(stall)); e != EventNone {
+				t.Fatalf("t=%.1fs: a 1.8 s burst tripped: %q", float64(i)*0.5, why)
+			}
+		}
+	})
+	t.Run("stall that continues trips within the window", func(t *testing.T) {
+		ev := load()
+		for i := 0; i <= 60; i++ { // full stall half of every second, from arming
+			e, why := ev.Observe(at(float64(i)*0.5), psi(uint64(i)*s/4))
+			if e == EventTrip {
+				if !strings.Contains(why, "since the guard armed") {
+					t.Fatalf("tripped with %q, want the since-arming PSI trip", why)
+				}
+				if sec := float64(i) * 0.5; sec > 30 {
+					t.Fatalf("50%% full stall took %.1f s to trip, want within the 30 s window", sec)
+				}
+				return
+			}
+		}
+		t.Fatal("50% full stall for 30 s never tripped")
 	})
 }
