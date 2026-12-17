@@ -142,6 +142,9 @@ func (r *resident) encodeLayerStep(e *Encoder, st layerStep, i, l int, L *residL
 		r.encodeInkling2Visit(e, l, L, x, uPos, uNKeys)
 		return
 	}
+	if st == stepQwen4 {
+		panic("metal: Qwen4-MoE runs through forwardQwen4, not encodeLayerStep")
+	}
 	if mixerWalks(st) {
 		r.encodeMixerWalk(e, l, L, L.stepOps[i], x, uPos, uNKeys, uQTempScale, rp, rec)
 		return

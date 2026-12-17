@@ -32,8 +32,8 @@ func (s *Session) snapshot(id string, f16ByteAsF32 bool) []byte {
 	// returns nil (the caller skips and cold-prefills). The grid is read, not a list re-typed here: a hand-listed set once missed
 	// LFM2 and a session was restored warm with empty conv windows. All other families serialize fully (giwkv.Encode refuses a
 	// cache with non-uniform global-layer widths), including ring (windowed) and int8 caches.
-	if c.holdsStateHandled(lcSnapshot, hRefused) {
-		return nil
+	if c.holdsStateHandled(lcSnapshot, hRefused) || len(s.vl.spans) > 0 {
+		return nil // nor image spans: their rows are features, and a restored session would match their placeholder ids
 	}
 	// The snapshot records the adapter bound now. Rows built under another adapter (kvAdapter) are not reusable under it, so
 	// such a session is written holding no rows: it restores bound, and its next turn prefills cold, as it does in memory.

@@ -45,26 +45,28 @@ var errSpeechClosed = errors.New("speech model is closed")
 type speechModel struct {
 	name, dir string
 	eng       speechEngine
-	slots     speechSlots // bounds the requests running and waiting (transcribe)
-	mu        sync.Mutex  // one transcription at a time: a window is a whole encoder pass, and two at once only slow each other
-	closed    bool        // set under mu by handlerCloser.Close before closing eng
+	slots     speechSlots  // bounds the requests running and waiting (transcribe)
+	mu        sync.RWMutex // a transcription holds it to read, handlerCloser.Close to write
+	closed    bool         // set under mu by handlerCloser.Close before closing eng
 }
 
-// speechMaxWaiting is how many transcription requests may wait behind the running one; a request past it is refused with 429.
+// speechMaxWaiting is how many transcription requests may wait behind the running ones; a request past it is refused with 429.
 const speechMaxWaiting = 4
 
-// speechSlots admits a speech model's transcriptions: one runs, speechMaxWaiting wait, and the rest are refused. The zero value is
-// ready to use.
+// speechSlots admits a speech model's transcriptions: n run, speechMaxWaiting wait, and the rest are refused. The zero value runs
+// one at a time; n is set before first use.
 type speechSlots struct {
+	n     int // transcriptions running at once; 0 means 1
 	once  sync.Once
 	admit chan struct{} // one token per request from tryAdmit to leave: running and waiting together
-	run   chan struct{} // the running transcription's token
+	run   chan struct{} // one token per running transcription
 }
 
 func (q *speechSlots) init() {
 	q.once.Do(func() {
-		q.admit = make(chan struct{}, 1+speechMaxWaiting)
-		q.run = make(chan struct{}, 1)
+		n := max(1, q.n)
+		q.admit = make(chan struct{}, n+speechMaxWaiting)
+		q.run = make(chan struct{}, n)
 	})
 }
 
@@ -101,16 +103,17 @@ func (q *speechSlots) acquire(ctx context.Context) error {
 
 func (q *speechSlots) release() { <-q.run }
 
-// transcribe runs one transcription once the run token is free. It holds sm.mu for the transcription, which handlerCloser.Close
-// also takes, so Close waits for a running transcription and one that starts after Close sees closed and returns errSpeechClosed.
+// transcribe runs one transcription once a run token is free. It holds sm.mu to read for the transcription and handlerCloser.Close
+// takes it to write, so Close waits for the running transcriptions and one that starts after Close sees closed and returns
+// errSpeechClosed. Transcriptions running together share eng: the CPU Whisper keeps each request's state in its own buffers.
 // An engine with TranscribeWithContext gets ctx, so a request whose client leaves stops at its next window or token.
 func (sm *speechModel) transcribe(ctx context.Context, samples []float32, opts whisper.TranscribeOptions) (*whisper.LongResult, error) {
 	if err := sm.slots.acquire(ctx); err != nil {
 		return nil, err
 	}
 	defer sm.slots.release()
-	sm.mu.Lock()
-	defer sm.mu.Unlock()
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
 	if sm.closed {
 		return nil, errSpeechClosed
 	}
@@ -154,11 +157,23 @@ func loadSpeech(spec modelSpec, cfg config) (*speechModel, error) {
 			name = filepath.Base(strings.TrimRight(spec.path, "/"))
 		}
 	}
-	_, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
+	encDev, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
 	decOn := attachWhisperDecoder(tr.Dec, cfg.towerBackend(), os.Stderr)
-	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions, translations) in %s\n",
-		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, time.Since(t0).Round(time.Millisecond))
-	return &speechModel{name: name, dir: spec.path, eng: tr}, nil
+	n := speechConcurrency(cfg.speechConcurrent, encDev != nil || decOn != "CPU", os.Stderr)
+	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s, %d at once; POST /v1/audio/transcriptions, translations) in %s\n",
+		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, n, time.Since(t0).Round(time.Millisecond))
+	return &speechModel{name: name, dir: spec.path, eng: tr, slots: speechSlots{n: n}}, nil
+}
+
+// speechConcurrency is how many transcriptions a Whisper model runs at once: --speech-concurrent on the CPU, and one when the
+// encoder or the decoder is on a device, whose buffers one request holds at a time.
+func speechConcurrency(asked int, onDevice bool, warn io.Writer) int {
+	n := max(1, asked)
+	if onDevice && n > 1 {
+		fmt.Fprintf(warn, "audio: --speech-concurrent %d needs the Whisper on the CPU; it runs one transcription at a time on the device\n", n)
+		n = 1
+	}
+	return n
 }
 
 // attachWhisperDecoder attaches a Whisper decoder to backend's device when one is registered, returning a human-readable placement label.
@@ -342,7 +357,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	// carries anywhere in the body. The route's body cap (maxBytes) bounds what a refused request costs.
 	if !sm.slots.tryAdmit() {
 		w.Header().Set("Retry-After", "1")
-		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("speech model %q is busy: one transcription runs and %d wait; retry later", sm.name, speechMaxWaiting))
+		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("speech model %q is busy: %d transcriptions run and %d wait; retry later", sm.name, max(1, sm.slots.n), speechMaxWaiting))
 		return
 	}
 	defer sm.slots.leave()
@@ -358,9 +373,9 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		writeErr(w, http.StatusBadRequest, "reading file: "+err.Error())
 		return
 	}
-	wav, err := multimodal.ParseWAV(raw)
+	wav, err := multimodal.ParseAudio(raw)
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "file: only 16-bit PCM WAV is supported ("+err.Error()+")")
+		writeErr(w, http.StatusBadRequest, "file: "+err.Error())
 		return
 	}
 	if n := wav.Samples(); n > speechMaxSeconds*audio.WhisperSampleRate {

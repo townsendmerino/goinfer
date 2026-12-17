@@ -33,6 +33,7 @@ type PTX struct {
 	AttnFusedVit   []byte
 	AttnImgPrefill []byte
 	AudioEncoder   []byte
+	Gemma4Audio    []byte
 	WhisperDecoder []byte
 	GeluQuant      []byte
 	GemmF16TC80    []byte // compute_80: absent or refused by the device, the towers stay f32

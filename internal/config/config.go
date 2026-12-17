@@ -131,6 +131,7 @@ var Settings = []Setting{
 	{Name: "require-backend", Flag: "require-backend", Apps: Serve, Default: "false", Doc: "docs/flags.md"},
 	{Name: "kv-quant", Flag: "kv-quant", Apps: Serve, Option: "KVQuant", Doc: "docs/flags.md"},
 	{Name: "max-concurrent", Flag: "max-concurrent", Apps: Serve, Default: "4", Doc: "docs/flags.md"},
+	{Name: "speech-concurrent", Flag: "speech-concurrent", Apps: Serve, Default: "1", Doc: "docs/flags.md"},
 	{Name: "max-queue", Flag: "max-queue", Apps: Serve, Default: "8", Doc: "docs/flags.md"},
 	{Name: "max-inflight", Flag: "max-inflight", Apps: Serve, Default: "128", Doc: "docs/flags.md"},
 	{Name: "cpu-batch", Flag: "cpu-batch", Apps: Serve, Option: "CPUBatchDecode", Doc: "docs/flags.md"},

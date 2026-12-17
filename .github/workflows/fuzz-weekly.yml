@@ -51,6 +51,7 @@ jobs:
           - { pkg: internal/vision, fn: FuzzPreprocess }
           - { pkg: internal/vision/imgdecode, fn: FuzzDecode }
           - { pkg: multimodal, fn: FuzzParseWAV }
+          - { pkg: multimodal, fn: FuzzParseAudio }
           - { pkg: internal/batchio, fn: FuzzParseInput }
           - { pkg: internal/clef, fn: FuzzParse }
           - { pkg: tokenizer, fn: FuzzEncode }

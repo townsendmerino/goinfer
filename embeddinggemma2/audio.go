@@ -226,3 +226,16 @@ func (e *Encoder) embedSpliced(ids []int, pos int, feats []float32, n int) ([]fl
 // DecodeWAV reads a RIFF WAV of 16-bit PCM, mono, at 16 kHz into samples in [-1, 1]; it is multimodal.DecodeWAV, kept
 // here for this package's callers.
 func DecodeWAV(data []byte) ([]float32, error) { return multimodal.DecodeWAV(data) }
+
+// DecodeAudio decodes a WAV, MP3 or FLAC (multimodal.ParseAudio) to 16 kHz mono, refusing a clip over MaxAudioSeconds
+// from its headers before decoding.
+func DecodeAudio(data []byte) ([]float32, error) {
+	clip, err := multimodal.ParseAudio(data)
+	if err != nil {
+		return nil, err
+	}
+	if n := clip.Samples(); n > MaxAudioSeconds*16000 {
+		return nil, fmt.Errorf("audio is %.1f s, over the %d s the model reads", float64(n)/16000, MaxAudioSeconds)
+	}
+	return clip.Decode(), nil
+}

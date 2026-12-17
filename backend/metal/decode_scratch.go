@@ -103,6 +103,7 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		case L.ink != nil:
 			at("gate", r.ink.moeInter)
 			at("up", r.ink.moeInter)
+		case L.q4 != nil:
 		case !L.ffn:
 		case r.nonGatedMLP:
 			at("up", s.I)
@@ -158,6 +159,9 @@ func (r *resident) decodeRowsCheck(declared map[string]int) error {
 		if ik.maxBank > 0 {
 			want["ink-prelude"], want["ink-bank"], want["ink-msgs"] = s.H, ik.maxBank*s.H, 4*s.H
 		}
+	}
+	if r.q4 != nil {
+		want["qwen4-hc"] = 4 * s.H
 	}
 	for _, n := range slices.Sorted(maps.Keys(declared)) {
 		w, ok := want[n]
