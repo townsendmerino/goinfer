@@ -707,15 +707,19 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 		// MuseGlimmerTextConfig rotates every RoPE layer at rope_parameters.rope_theta, 10000 when absent.
 		theta := cmp.Or(extra.RopeParameters.RopeTheta, c.RoPEGlobalBase, 10000)
 		c.RoPEGlobalBase, c.RoPELocalBase = theta, theta
-		if extra.PostNormEps > 0 {
-			c.NormEps = extra.PostNormEps
+		// A key the file omits takes MuseGlimmerTextConfig's default (transformers 5.27.1); an explicit null
+		// final_logit_softcapping or sliding_window is None there and stays off here.
+		var keys map[string]json.RawMessage
+		_ = json.Unmarshal(src, &keys)
+		if _, ok := keys["final_logit_softcapping"]; !ok {
+			c.FinalLogitSoftcap = 20
 		}
-		if extra.QKScaleFactor > 0 {
-			c.AttentionMultiplier = extra.QKScaleFactor
+		if _, ok := keys["sliding_window"]; !ok {
+			c.SlidingWindow = 2048
 		}
-		if extra.OutputMultiplier > 0 {
-			c.LogitScale = extra.OutputMultiplier
-		}
+		c.NormEps = cmp.Or(extra.PostNormEps, 1e-8)
+		c.AttentionMultiplier = cmp.Or(extra.QKScaleFactor, 3.87)
+		c.LogitScale = cmp.Or(extra.OutputMultiplier, 0.19611613513818404)
 		if len(extra.LayerRoPETheta) > 0 {
 			c.NoRopeLayers = make([]int, len(extra.LayerRoPETheta))
 			for i, th := range extra.LayerRoPETheta {
