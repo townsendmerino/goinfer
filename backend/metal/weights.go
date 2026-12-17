@@ -436,6 +436,20 @@ func w8AttnWeights(m residentModel) bool {
 // int8). A model's router and other f32-kept tensors are not body projections and do not count.
 func f32Projection(m residentModel) string {
 	w := m.Weights()
+	if qh := w.Arch.Qwen4Head; qh != nil {
+		if qh.FinalMixer.InputMixDown.Rows() > 0 && qh.FinalMixer.InputMixDown.Kind() == "f32" {
+			return "final_mixer.input_mix_down"
+		}
+		for l := range w.Layers {
+			lw := &w.Layers[l]
+			if lw.Delta != nil && lw.Delta.InProjQKV.Rows() > 0 && lw.Delta.InProjQKV.Kind() == "f32" {
+				return fmt.Sprintf("layer %d delta.in_proj_qkv", l)
+			}
+			if lw.QAttn != nil && lw.QAttn.QProj.Rows() > 0 && lw.QAttn.QProj.Kind() == "f32" {
+				return fmt.Sprintf("layer %d qattn.q_proj", l)
+			}
+		}
+	}
 	for l := range w.Layers {
 		lw := &w.Layers[l]
 		for _, c := range []struct {
@@ -469,6 +483,13 @@ func w8PreciseMath(m residentModel, plan metalCtxPlan) bool {
 		}
 		w := m.Weights()
 		return len(w.Layers) > 0 && w.Layers[0].QProj.Kind() == "int8"
+	}
+	if m.Weights().Arch.Qwen4 != nil {
+		if metalMoESlotsRequest(m, plan) != "" {
+			return false
+		}
+		qh := m.Weights().Arch.Qwen4Head
+		return qh != nil && qh.FinalMixer.InputMixDown.Kind() == "int8"
 	}
 	if _, moe := m.BackendView().MoE(); moe {
 		// slice 4's MoE, as w8Eligible will admit it: not gpt-oss, not paged

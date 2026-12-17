@@ -24,8 +24,8 @@ const (
 
 // Buf is one buffer an operation needs beyond its weights: Elems elements per Unit. Heads is a KV row's head count, which int8's
 // per-head scales count by; Window, when not 0, is the most recent positions a windowed layer reads; Checkpointed marks state a rewind
-// checkpoint copies; Index marks a position-indexed auxiliary table outside the K/V cache (priced on CUDA's KV line without a paged
-// null block, and not part of CPU, Metal, or WebGPU K/V caches).
+// checkpoint copies; Index marks a position-indexed auxiliary table outside the K/V cache (priced on CUDA's and Metal's KV lines without a paged
+// null block, and not part of CPU or WebGPU K/V caches).
 type Buf struct {
 	Name         string
 	Unit         Unit

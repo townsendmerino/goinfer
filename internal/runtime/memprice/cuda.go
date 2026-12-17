@@ -182,46 +182,55 @@ func CUDADerivedTableBytes(w *darch.Weights, prog *program.Program) int64 {
 	}
 	// Qwen4-MoE dense projections whose int4 input width is not a multiple of 32 (e.g. narrow HC low-rank
 	// projections) are widened to per-row int8 at CUDA upload (backend/cuda/qwen4.go:planQwen4Weight).
-	if w.Arch.Qwen4Head != nil {
-		widen := func(m *linalg.WeightMat) {
-			if m.Kind() == "int4" && m.Cols() > 0 && m.Cols()%32 != 0 {
-				n += int64(m.Rows()*m.Cols()) + 4*int64(m.Rows()) - WMBytes(m)
-			}
+	n += qwen4WidenInt4Bytes(w)
+	return n
+}
+
+// qwen4WidenInt4Bytes returns the extra dense-line bytes CUDA and Metal incur when widening narrow
+// Qwen4-MoE int4 matrices (K%32 != 0, such as HC low-rank and PLE projections) to per-row int8.
+func qwen4WidenInt4Bytes(w *darch.Weights) int64 {
+	if w == nil || w.Arch == nil || w.Arch.Qwen4Head == nil {
+		return 0
+	}
+	var n int64
+	widen := func(m *linalg.WeightMat) {
+		if m.Kind() == "int4" && m.Cols() > 0 && m.Cols()%32 != 0 {
+			n += int64(m.Rows()*m.Cols()) + 4*int64(m.Rows()) - WMBytes(m)
 		}
-		qh := w.Arch.Qwen4Head
-		widen(&qh.FinalMixer.InputMixDown)
-		widen(&qh.FinalMixer.InputMixUp)
-		for _, ql := range qh.Layers {
-			if ql == nil {
-				continue
-			}
-			for _, m := range []*linalg.WeightMat{
-				&ql.AttnHC.InputMixDown, &ql.AttnHC.InputMixUp, &ql.AttnHC.BlockInject,
-				&ql.MLPHC.InputMixDown, &ql.MLPHC.InputMixUp, &ql.MLPHC.BlockInject,
-			} {
-				widen(m)
-			}
-			if ql.Indexer != nil {
-				widen(&ql.Indexer.IndexQKProj)
-			}
-			if ql.PLE != nil {
-				widen(&ql.PLE.KeyProj)
-				widen(&ql.PLE.ValueProj)
-			}
+	}
+	qh := w.Arch.Qwen4Head
+	widen(&qh.FinalMixer.InputMixDown)
+	widen(&qh.FinalMixer.InputMixUp)
+	for _, ql := range qh.Layers {
+		if ql == nil {
+			continue
 		}
-		for i := range w.Layers {
-			lw := &w.Layers[i]
-			if d := lw.Delta; d != nil {
-				widen(&d.InProjQKV)
-				widen(&d.InProjZ)
-				widen(&d.OutProj)
-			}
-			if q := lw.QAttn; q != nil {
-				widen(&q.QProj)
-				widen(&q.KProj)
-				widen(&q.VProj)
-				widen(&q.OProj)
-			}
+		for _, m := range []*linalg.WeightMat{
+			&ql.AttnHC.InputMixDown, &ql.AttnHC.InputMixUp, &ql.AttnHC.BlockInject,
+			&ql.MLPHC.InputMixDown, &ql.MLPHC.InputMixUp, &ql.MLPHC.BlockInject,
+		} {
+			widen(m)
+		}
+		if ql.Indexer != nil {
+			widen(&ql.Indexer.IndexQKProj)
+		}
+		if ql.PLE != nil {
+			widen(&ql.PLE.KeyProj)
+			widen(&ql.PLE.ValueProj)
+		}
+	}
+	for i := range w.Layers {
+		lw := &w.Layers[i]
+		if d := lw.Delta; d != nil {
+			widen(&d.InProjQKV)
+			widen(&d.InProjZ)
+			widen(&d.OutProj)
+		}
+		if q := lw.QAttn; q != nil {
+			widen(&q.QProj)
+			widen(&q.KProj)
+			widen(&q.VProj)
+			widen(&q.OProj)
 		}
 	}
 	return n
