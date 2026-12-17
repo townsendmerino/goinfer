@@ -121,6 +121,7 @@ func TestWhisperCheckpoints_clipsOnDevice(t *testing.T) {
 	if err != nil {
 		t.Skipf("%s the CUDA Whisper encoder declined: %v: nothing was compared (a skip, not a pass)", testgate.SkipDevice, err)
 	}
+	defer enc.Close() // a device attached to the encoder stays the caller's to close (Transcriber.Close)
 	if ok, err := tr.Dec.UseDevice("cuda"); !ok || err != nil {
 		t.Fatalf("the encoder is on the device but the decoder is not (registered %v): %v", ok, err)
 	}
