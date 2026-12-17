@@ -116,6 +116,10 @@ type TranscribeOptions struct {
 	Prompt                    []int  // text before the clip, as PromptTokens gives it: transformers' prompt_ids, "first-segment", without <|startofprev|>
 	SkipSilence               bool   // skip a window whose audio holds no sound, and keep no text timed after the clip's end (silence.go): not transformers'
 	Seed                      uint64 // the sampling stream of an attempt above temperature 0
+	// Speech, when not nil, is the only audio transcribed: these sample spans of the clip (a VAD's speech segments, in
+	// order, not overlapping) laid end to end, every time mapped back to the clip's. An empty, non-nil Speech is a clip
+	// with no speech: the result has no segments.
+	Speech []Span
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -177,6 +181,12 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	g, d := t.Gen, t.Dec
 	if o.NoSpeechThreshold != nil && o.LogprobThreshold == nil {
 		return nil, fmt.Errorf("whisper: no_speech_threshold needs logprob_threshold (a window is skipped only when its logprob is under it too)")
+	}
+	var speech *speechMap
+	if o.Speech != nil {
+		if samples, speech = joinSpeech(samples, o.Speech); len(samples) == 0 {
+			return &LongResult{}, nil
+		}
 	}
 	temps := o.Temperatures
 	if len(temps) == 0 {
@@ -312,7 +322,7 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			segs[i].Seek, segs[i].Temperature, segs[i].AvgLogprob, segs[i].CompressionRatio, segs[i].NoSpeechProb = seek, lastTemp, info.AvgLogprob, info.CompressionRatio, info.NoSpeechProb
 		}
 		seek += adv
-		segs = sound.within(segs)
+		segs = speech.mapped(sound.within(segs))
 		if o.OnSegments != nil && len(segs) > 0 {
 			o.OnSegments(slices.Clone(segs))
 		}
