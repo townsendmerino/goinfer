@@ -52,6 +52,18 @@ Third-party Go dependencies
     Copyright (c) The Go Authors.
     Licensed under the BSD 3-Clause License.
 
+    github.com/hajimehoshi/go-mp3   (the MP3 decoder)
+    Copyright 2017 Hajime Hoshi and the go-mp3 authors.
+    Licensed under the Apache License, Version 2.0.
+
+    github.com/icza/bitio   (a bit reader; used by github.com/mewkiz/flac)
+    Copyright 2016 Andras Belicza.
+    Licensed under the Apache License, Version 2.0.
+
+    github.com/mewkiz/flac   (the FLAC decoder), with github.com/mewkiz/pkg and
+    github.com/mewpkg/term
+    Released into the public domain under the Unlicense.
+
     github.com/townsendmerino/aikit   (embedding + tensor primitives)
     Copyright (c) 2026 Francis Townsend-Merino
     Licensed under the MIT License.

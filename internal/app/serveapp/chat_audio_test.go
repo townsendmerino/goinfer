@@ -49,7 +49,7 @@ func TestContentPartsImages_inputAudio(t *testing.T) {
 		}
 	}
 	for name, part := range map[string]string{
-		"mp3":     audioPart(b64, "mp3"),
+		"ogg":     audioPart(b64, "ogg"),
 		"no data": audioPart("", "wav"),
 		"garbage": audioPart("!!not base64!!", "wav"),
 	} {
