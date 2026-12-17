@@ -159,5 +159,5 @@ func OmitChatHistoryImages(msgs []ChatMessage) int {
 	for i := range msgs {
 		cs[i] = &msgs[i].Content
 	}
-	return media.OmitHistoryMedia(cs, map[string]string{"image_url": media.OlderImageNote, "input_audio": media.OlderAudioNote})
+	return media.OmitHistoryMedia(cs, map[string]string{"image_url": media.OlderImageNote, "input_audio": media.OlderAudioNote, "video": media.OlderVideoNote})
 }

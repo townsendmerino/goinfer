@@ -48,6 +48,7 @@ type QwenEncoderConfig struct {
 	WindowSize          int    `json:"window_size"`
 	FullattBlockIndexes []int  `json:"fullatt_block_indexes"`
 	HiddenAct           string `json:"hidden_act"`
+	TokensPerSecond     int    `json:"tokens_per_second"` // the m-RoPE time scale for video; the tower itself does not read it
 }
 
 // validate rejects a config whose dimensions would divide-by-zero or
@@ -328,7 +329,7 @@ func (e *QwenVisionEncoder) computeViTHidden(pixelValues []float32, gridTHW [][3
 
 	// 3. window reorder (at merge-unit granularity) + the two cu_seqlens.
 	winIdx, cuWin := e.windowIndex(gridTHW)
-	cuFull := cuSeqlensFull(gridTHW)
+	cuFull := qwenFullSegments(gridTHW)
 	groups := nPatches / mergeUnit
 
 	// reorder hidden + freqs into window order, grouping merge_unit patches.
@@ -721,6 +722,10 @@ func (e *QwenVisionEncoder) windowIndex(gridTHW [][3]int) (winIdx, cuWin []int) 
 	}
 	return winIdx, cuWin
 }
+
+// qwenFullSegments is the Qwen CPU towers' full-attention boundaries (Qwen2.5-VL's and Qwen3's), a variable so a planted-defect test can
+// merge a video's frame groups into one segment (G-S15b).
+var qwenFullSegments = cuSeqlensFull
 
 // cuSeqlensFull builds the full-attention boundaries: per image, t segments of h*w
 // patches each (HF repeat_interleave(h*w, t).cumsum, padded with a leading 0).

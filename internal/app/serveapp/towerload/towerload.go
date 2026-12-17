@@ -98,7 +98,7 @@ func Attach(dir string, o Options, targets []Target) error {
 	case "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe":
 		return loadQwen35VisionTower(targets, dir, int8Tower, vbe, o.Require)
 	case "qwen3_asr":
-		return loadQwenASR(targets, dir)
+		return loadQwenASR(targets, dir, o.Tower.TowerBackend())
 	case "voxtral":
 		return LoadVoxtral(targets, dir, o.Tower.TowerBackend())
 	case "glm_ocr":
@@ -175,7 +175,14 @@ func LoadQwen25Vision(targets []Target, dir string, int8Tower bool, backend stri
 		if q.ImgTok < 0 {
 			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.QwenImagePad)
 		}
-		fmt.Fprintf(os.Stderr, "loaded Qwen2.5-VL vision tower for %q (merge %d, image-pad id %d, tower on %s) from %s\n", t.TowerName(), q.Merge, q.ImgTok, where, dir)
+		if id, ok := t.TowerTokenizer().TokenID(multimodal.QwenVideoPad); ok && id > 0 {
+			q.VideoPad = id
+		}
+		q.TokensPerSecond = enc.Cfg.TokensPerSecond
+		if q.TokensPerSecond <= 0 {
+			q.TokensPerSecond = 4 // Qwen2_5_VLVisionConfig's default
+		}
+		fmt.Fprintf(os.Stderr, "loaded Qwen2.5-VL vision tower for %q (merge %d, image-pad id %d, video-pad id %d, tower on %s) from %s\n", t.TowerName(), q.Merge, q.ImgTok, q.VideoPad, where, dir)
 	}
 	return nil
 }
@@ -224,24 +231,32 @@ func LoadGemma4Vision(targets []Target, dir string, int8Tower bool, backend stri
 			}
 			at := &towers.Gemma4Audio{Dir: dir, Tok: id}
 			t.SetAudio(at)
-			where := "CPU"
-			if backend == "metal" && slices.Contains(embeddinggemma2.AudioAccelerators(), "metal") {
-				at.Device, where = "metal", "Metal (the conformer blocks; subsample and tail on the CPU)"
-			}
+			var where string
+			at.Device, where = gemma4AudioDevice(backend)
 			fmt.Fprintf(os.Stderr, "Gemma 4 audio input on for %q (audio-token id %d; the tower loads on the first clip, %s) from %s\n", t.TowerName(), id, where, dir)
 		}
 	}
 	return nil
 }
 
-func loadQwenASR(targets []Target, dir string) error {
+// gemma4AudioDevice is the audio accelerator Gemma 4's conformer blocks run on for a vision tower on backend, and how serve
+// names the placement: the backend's own when this binary registers one for it (Metal, CUDA), else the CPU ("").
+func gemma4AudioDevice(backend string) (device, where string) {
+	names := map[string]string{"metal": "Metal", "cuda": "CUDA"}
+	if n, ok := names[backend]; ok && slices.Contains(embeddinggemma2.AudioAccelerators(), backend) {
+		return backend, n + " (the conformer blocks; subsample and tail on the CPU)"
+	}
+	return "", "CPU"
+}
+
+func loadQwenASR(targets []Target, dir, backend string) error {
 	for _, t := range targets {
 		id, ok := t.TowerTokenizer().TokenID("<|audio_pad|>")
 		if !ok {
 			return fmt.Errorf("audio: %s is a Qwen3-ASR checkpoint but its tokenizer has no <|audio_pad|> token", dir)
 		}
-		t.SetAudio(&towers.QwenASRAudio{Dir: dir})
-		fmt.Fprintf(os.Stderr, "Qwen3-ASR audio input on for %q (audio-pad id %d; the encoder loads on the first clip, CPU float32) from %s\n", t.TowerName(), id, dir)
+		t.SetAudio(&towers.QwenASRAudio{Dir: dir, Backend: backend})
+		fmt.Fprintf(os.Stderr, "Qwen3-ASR audio input on for %q (audio-pad id %d; the encoder loads on the first clip, float32, its layers on %s when this binary has a device encoder for it, else the CPU) from %s\n", t.TowerName(), id, backend, dir)
 	}
 	return nil
 }
@@ -320,6 +335,13 @@ func attachQwen35Tower(targets []Target, tower *towers.Qwen3Tower, pp multimodal
 		}
 		if q.ImgTok < 0 {
 			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.QwenImagePad)
+		}
+		if id, ok := t.TowerTokenizer().TokenID(multimodal.QwenVideoPad); ok && id > 0 {
+			vpp, err := multimodal.LoadQwen3VideoPreprocessConfig(dir)
+			if err != nil {
+				return err
+			}
+			q.VideoPad, q.VideoPP = id, vpp
 		}
 		family := "Qwen3.5"
 		if tower.Deep > 0 {

@@ -223,10 +223,14 @@ func activeHooks() *Hooks {
 	return &defaultHooks
 }
 
-// ImageSpan names a contiguous multimodal image range [Pos, Pos+Len) in a prompt.
+// ImageSpan names a contiguous multimodal image range [Pos, Pos+Len) in a prompt. Video marks a Qwen-VL video's run,
+// whose frame groups take m-RoPE temporal positions TimeStep apart (rope.MRoPESpanPositions); Hash then covers the frames
+// and the step, so a reuse claim never matches the same frames at another rate.
 type ImageSpan struct {
 	Pos, Len int
 	Hash     uint64
+	Video    bool
+	TimeStep int
 }
 
 func imageSpanRow(spans []ImageSpan, pos int) (int, bool) {

@@ -5,9 +5,9 @@ import (
 	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
 )
 
-// ImageSpan is one image's placeholder run in a prompt: ids[Pos, Pos+Len)
-// are replaced by that image's projected features. Hash identifies the image for resident prefix reuse; 0 makes no claim
-// and never matches.
+// ImageSpan is one image's or video's placeholder run in a prompt: ids[Pos, Pos+Len)
+// are replaced by its projected features. Hash identifies the media for resident prefix reuse; 0 makes no claim
+// and never matches. Video and TimeStep apply to the Qwen-VL m-RoPE generators only.
 type ImageSpan = cpuengine.ImageSpan
 
 var (

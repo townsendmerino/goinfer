@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/townsendmerino/goinfer/internal/testgate"
 	"github.com/townsendmerino/goinfer/internal/vision"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
@@ -183,5 +184,64 @@ func TestQwen25CUDA_real(t *testing.T) {
 		case w < 0.9999:
 			t.Errorf("%s: worst token cosine %.9f in 0.999-0.9999 (G-S3a ambiguous, parked)", img, w)
 		}
+	}
+}
+
+// TestQwen25CUDA_video is G-S15b's device half: the real Qwen2.5-VL-3B tower on CUDA against the CPU tower on a video,
+// the 8 frames scripts/s15_video_hf_reference.py real writes (grid t = 4, each frame group its own attention segment),
+// at G-S3a's bar. The CPU tower is graded against transformers by TestQwenVideoTower_real.
+func TestQwen25CUDA_video(t *testing.T) {
+	testgate.RequireHeavy(t)
+	newTestTower(t, 64)
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, "models", "qwen2.5-vl-3b")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skipf("no %s: %v", dir, err)
+	}
+	var frames [][]byte
+	for f := 0; ; f++ {
+		b, err := os.ReadFile(filepath.Join(home, "goinfer-logs", "is-c2", "real", "frames", fmt.Sprintf("%02d.png", f)))
+		if err != nil {
+			break
+		}
+		frames = append(frames, b)
+	}
+	if len(frames) < 2 {
+		t.Skip("no frames (scripts/s15_video_hf_reference.py real)")
+	}
+	cpu, err := vision.LoadQwenVisionEncoder(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := vision.LoadQwenVisionEncoder(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dev.EnableResident(); err != nil || !dev.ResidentEnabled() {
+		t.Fatalf("the CUDA Qwen2.5-VL tower did not attach: %v", err)
+	}
+	t.Cleanup(dev.Close)
+	pp, err := multimodal.LoadQwenPreprocessConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	px, grid, err := multimodal.QwenVideoPreprocess(frames, pp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := [][3]int{grid}
+	want, err := cpu.Forward(px, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	got, err := dev.Forward(px, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := gridWorst(t, got, want, cpu.Cfg.OutHiddenSize)
+	fmt.Fprintf(os.Stderr, "[S15 CUDA G-S15b] %d frames, grid %v: worst token cosine %.9f; tower CUDA %s (exploratory)\n", len(frames), grid, w, time.Since(t0).Round(time.Millisecond))
+	if w < 0.9999 {
+		t.Errorf("worst token cosine %.9f under 0.9999", w)
 	}
 }

@@ -73,7 +73,7 @@ var supportRows = []supportRow{
 	{"Gemma 4 E2B, E4B", "gemma4", multimodal.TowerGemma4, jsonConfig(eModelConfig),
 		"E4B validated on CUDA (2026-10-08) and on Metal (2026-10-11), on the quantization-aware checkpoint. WebGPU: the tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; speed gate 0.37 of the CPU tower's time); `--vision-device cpu` keeps it on the CPU."},
 	{"Gemma 4 E2B, E4B audio", "gemma4", multimodal.TowerGemma4Audio, jsonConfig(eModelConfig),
-		"One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17)."},
+		"One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17). CUDA: the conformer blocks on the GPU in float32 (1.16 GB of weights, loaded on the first clip; the CPU tower when the card cannot hold them), 2026-12-17."},
 	{"Gemma 4 26B", "gemma4", multimodal.TowerGemma4, rep("gemma4_unified_text", bidirectional),
 		"Tower checked on E2B (2026-10-07). CUDA: the image prefill runs on the GPU too (S19, 2026-10-23). WebGPU: the decoder is checked on tiny fixtures only; no real 26B has run there (2026-10-11)."},
 	{"Gemma 4 31B", "gemma4", multimodal.TowerGemma4, rep("gemma4", bidirectional),

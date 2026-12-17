@@ -636,6 +636,19 @@ decoder's embed-by-vector seam; image tokens count in `usage`. `demo/agent`'s we
 dropped/pasted image too, for Gemma 3 only. Qwen3-VL is its text decoder only (no tower), and a
 `mistral3` checkpoint's tower is ignored: an image on either is a 400 "this model has no vision tower".
 
+**Video (Qwen2.5-VL, Qwen3-VL, Qwen3.5+), as frames.** A clip is sent as its frames, in the shape Alibaba Model Studio's OpenAI-compatible
+API documents for Qwen-VL: `{"type": "video", "video": ["data:image/jpeg;base64,...", ...], "fps": 2}` on
+`/v1/chat/completions`. Every frame is a base64 `data:` URI and all share one size; at most 64 frames; `fps` (default 2,
+above 0 and at most 60) is the rate they were taken at, and sets the video's time positions (Qwen2.5-VL) or the
+timestamps written before each frame pair (Qwen3-VL, Qwen3.5+). Every frame sent is used, as transformers' video
+processors do by default, so sample the clip before sending it; on Qwen3-VL and Qwen3.5+ the frames share the
+processor's pixel budget, so a longer clip is seen at a lower resolution, and take at least 2 frames. An animated GIF in an
+`image_url` part is taken as a video on the same models: its frames composited as a viewer shows them, sampled to 2 fps
+by their delays (at least 4, at most 64). goinfer decodes no video file: a `video_url` part, or a `"video"` holding one
+data URI, is a 400 that names the frames shape (vLLM's and SGLang's `video_url` carry an encoded file). A model whose
+tower takes no video refuses the part with a 400, and keeps a GIF's first frame. A video counts as one of the 8 media
+parts, and earlier messages' videos are replaced by a note as images are.
+
 **GGUF `mmproj` (Qwen3.5+).** `--vision` also takes a llama.cpp vision projector file beside a Qwen3.5 or 3.6 GGUF
 model: one of unsloth's mmproj files (F32, F16 or BF16), or the `projector` layer Ollama ships with every `qwen3.5` and `qwen3.6`
 tag (a blob under `~/.ollama/models/blobs/`). For example, `go run ./cmd/serve --model Qwen3.5-0.8B-Q8_0.gguf --vision
@@ -1228,7 +1241,7 @@ window skipped, each window conditioned on the earlier text. Whisper also writes
 clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
 nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
 `avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
-greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB; one transcription runs at a time per model.
+greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB. One transcription runs at a time per model unless `--speech-concurrent N` says more (CPU only: a Whisper on a GPU runs one); four more requests wait, and past that a request gets a 429.
 
 `stream=true` answers with OpenAI's server-sent events (https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create): one `data: {"type":"transcript.text.delta","delta":"..."}` as each window's
 segments are decoded, then `data: {"type":"transcript.text.done","text":"..."}`, whose text is the deltas joined and the non-stream response's. There is no `event:` line and no `[DONE]`; the optional `logprobs`, `usage` and `languages` are
@@ -1236,8 +1249,8 @@ not sent. It takes `response_format` `json` or `text` (other formats are a 400).
 
 `POST /v1/audio/translations` is OpenAI's translation route: English text from speech in any language the checkpoint knows, by Whisper's own translate task. It takes the transcription route's form and decode policy, and answers in
 the same five formats (`verbose_json` says `"task": "translate"`, and its `language` is the language detected in the clip), with the fields OpenAI documents for it: `file`, `model`, `prompt` (English text, as OpenAI asks), `response_format`
-and `temperature`. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue,
-one request at a time per model. On whisper-small, a French clip's greedy translation is transformers' `generate(task="translate")` token for token (`TestWhisperSmall_translate`).
+and `temperature`. `language`, `stream` and `timestamp_granularities[]` are refused by name; so is an English-only checkpoint (`whisper-small.en` and the like), which has no translate task. It shares the transcription route's queue
+and `--speech-concurrent` bound. On whisper-small, a French clip's greedy translation is transformers' `generate(task="translate")` token for token (`TestWhisperSmall_translate`).
 
 **Embeddings.** Point `--embed-model` at a [CodeRankEmbed](https://huggingface.co/nomic-ai/CodeRankEmbed)
 HF snapshot to serve `/v1/embeddings` (`--embed-quant f32|q8`). `--model` and
