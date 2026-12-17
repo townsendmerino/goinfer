@@ -101,6 +101,8 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
 - **The library's logger.** `decoder.SetLogger`.
 - **Load's error kinds.** `decoder.ErrUnsupportedModel`, `ErrUnknownQuant`, `ErrUnknownBackend`, for `errors.Is`, and
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
+- **Jinja chat templates.** `chat.CompileJinja` and `JinjaConfig`: a `Template` interpreted from a checkpoint's own Jinja
+  chat template, for one no named constructor matches.
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,

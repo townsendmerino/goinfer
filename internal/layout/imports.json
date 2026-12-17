@@ -1346,6 +1346,7 @@
       "internal/chat/gemma4tools",
       "internal/chat/harmony",
       "internal/chat/inkling2",
+      "internal/chat/jinja",
       "internal/chat/qwen4",
       "internal/chat/reasoning",
       "internal/chat/toolwire",
