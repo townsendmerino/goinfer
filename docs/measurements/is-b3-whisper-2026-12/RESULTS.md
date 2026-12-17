@@ -42,6 +42,21 @@ and its buffers held about 3.9 GB.
 
 **Predictions.** G-B3a at 73/73 (0.7) and G-B3b at 72/73 or better (0.75) held.
 
+## The CPU test itself, on whisper-small
+
+`TestWhisperCheckpoints_clips/whisper-small` (at `ec39180f7`; its golden is G-S14f3's transformers arm, which kept texts
+only) read the same verdict whisper-small has carried since G-S14f3, through the new test rather than the old arm:
+
+```
+whisper-small on the CPU: byte-equal texts 73/73 (bar >= 70.0), |WER diff| 0.00 pts (transformers 6.70%, goinfer 6.70%;
+bar <= 0.30), ids equal 0/73, language differs 0/73: PASS
+```
+
+The "ids equal 0/73" was a reporting fault (a golden without ids counted against 73); the grade now counts ids only over
+the clips whose reference kept them, and would print 0/0. It was run on whisper-small, the cheapest checkpoint, because
+turbo's CPU arm had already passed through the same `Transcriber` path, and re-running an arm that has read is not done
+here.
+
 ## A loader difference the gate could not see: distil-large-v3's configured language
 
 distil-large-v3's `generation_config.json` sets `"language": "<|en|>"`, and transformers' `generate` uses it instead
