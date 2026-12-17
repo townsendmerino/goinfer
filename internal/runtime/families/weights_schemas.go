@@ -381,6 +381,9 @@ var museGlimmerTensorSchema = archparts.TensorSchema{
 	DownProj:     "mlp.down_proj.weight",
 	PreMLPNorm:   "pre_feedforward_layernorm.weight",
 	PostMLPNorm:  "post_feedforward_layernorm.weight",
+
+	WeightlessQKNorm:   true,
+	CenteredLayerNorms: true,
 }
 
 // qwen2MoeTensorSchema: qwen2 attention (q/k/v bias) with the FFN replaced by a sparse MoE (router mlp.gate + per-expert
