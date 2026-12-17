@@ -141,12 +141,15 @@ func (g *Gemma4Audio) ClipPrompt(m AudioModel, tm *chat.Template, system string,
 	return VisionInput{IDs: ids, Features: features, ImgHash: multimodal.HashImageBytes(clip.Data), ImgPos: pos, ImgLen: ln, Gemma4: true}, nil
 }
 
-// QwenASRAudio lazily loads and runs a Qwen3-ASR audio encoder and projector.
+// QwenASRAudio lazily loads and runs a Qwen3-ASR audio encoder and projector, its layer stack on Backend's device when this
+// binary registers one there.
 type QwenASRAudio struct {
-	Dir  string
-	once sync.Once
-	Enc  *audio.QwenASREncoder
-	err  error
+	Dir     string
+	Backend string
+	once    sync.Once
+	Device  audio.QwenASRDevice
+	Enc     *audio.QwenASREncoder
+	err     error
 }
 
 func (q *QwenASRAudio) Family() string { return "Qwen3-ASR audio" }
@@ -156,15 +159,26 @@ func (q *QwenASRAudio) Prompt(m AudioModel, _ *chat.Template, system string, _ [
 }
 
 func (q *QwenASRAudio) Close() {
+	if q.Device != nil {
+		_ = q.Device.Close()
+		q.Device = nil
+	}
 	if q.Enc != nil {
 		_ = CloseAudioEncoder("qwenASR", q.Enc)
 		q.Enc = nil
 	}
 }
 
-// Encoder lazily loads the Qwen3-ASR audio encoder.
+// Encoder lazily loads the Qwen3-ASR audio encoder and attaches any available device for its layers.
 func (q *QwenASRAudio) Encoder() (*audio.QwenASREncoder, error) {
-	q.once.Do(func() { q.Enc, q.err = audio.LoadQwenASREncoder(q.Dir) })
+	q.once.Do(func() {
+		q.Enc, q.err = audio.LoadQwenASREncoder(q.Dir)
+		if q.err == nil {
+			var where string
+			q.Device, where = towerfit.AttachQwenASRDevice(q.Enc, q.Backend, os.Stderr)
+			fmt.Fprintf(os.Stderr, "audio: loaded the Qwen3-ASR audio encoder (layers on %s)\n", where)
+		}
+	})
 	return q.Enc, q.err
 }
 

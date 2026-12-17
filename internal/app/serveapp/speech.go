@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,26 +46,28 @@ var errSpeechClosed = errors.New("speech model is closed")
 type speechModel struct {
 	name, dir string
 	eng       speechEngine
-	slots     speechSlots // bounds the requests running and waiting (transcribe)
-	mu        sync.Mutex  // one transcription at a time: a window is a whole encoder pass, and two at once only slow each other
-	closed    bool        // set under mu by handlerCloser.Close before closing eng
+	slots     speechSlots  // bounds the requests running and waiting (transcribe)
+	mu        sync.RWMutex // a transcription holds it to read, handlerCloser.Close to write
+	closed    bool         // set under mu by handlerCloser.Close before closing eng
 }
 
-// speechMaxWaiting is how many transcription requests may wait behind the running one; a request past it is refused with 429.
+// speechMaxWaiting is how many transcription requests may wait behind the running ones; a request past it is refused with 429.
 const speechMaxWaiting = 4
 
-// speechSlots admits a speech model's transcriptions: one runs, speechMaxWaiting wait, and the rest are refused. The zero value is
-// ready to use.
+// speechSlots admits a speech model's transcriptions: n run, speechMaxWaiting wait, and the rest are refused. The zero value runs
+// one at a time; n is set before first use.
 type speechSlots struct {
+	n     int // transcriptions running at once; 0 means 1
 	once  sync.Once
 	admit chan struct{} // one token per request from tryAdmit to leave: running and waiting together
-	run   chan struct{} // the running transcription's token
+	run   chan struct{} // one token per running transcription
 }
 
 func (q *speechSlots) init() {
 	q.once.Do(func() {
-		q.admit = make(chan struct{}, 1+speechMaxWaiting)
-		q.run = make(chan struct{}, 1)
+		n := max(1, q.n)
+		q.admit = make(chan struct{}, n+speechMaxWaiting)
+		q.run = make(chan struct{}, n)
 	})
 }
 
@@ -101,16 +104,17 @@ func (q *speechSlots) acquire(ctx context.Context) error {
 
 func (q *speechSlots) release() { <-q.run }
 
-// transcribe runs one transcription once the run token is free. It holds sm.mu for the transcription, which handlerCloser.Close
-// also takes, so Close waits for a running transcription and one that starts after Close sees closed and returns errSpeechClosed.
+// transcribe runs one transcription once a run token is free. It holds sm.mu to read for the transcription and handlerCloser.Close
+// takes it to write, so Close waits for the running transcriptions and one that starts after Close sees closed and returns
+// errSpeechClosed. Transcriptions running together share eng: the CPU Whisper keeps each request's state in its own buffers.
 // An engine with TranscribeWithContext gets ctx, so a request whose client leaves stops at its next window or token.
 func (sm *speechModel) transcribe(ctx context.Context, samples []float32, opts whisper.TranscribeOptions) (*whisper.LongResult, error) {
 	if err := sm.slots.acquire(ctx); err != nil {
 		return nil, err
 	}
 	defer sm.slots.release()
-	sm.mu.Lock()
-	defer sm.mu.Unlock()
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
 	if sm.closed {
 		return nil, errSpeechClosed
 	}
@@ -154,11 +158,23 @@ func loadSpeech(spec modelSpec, cfg config) (*speechModel, error) {
 			name = filepath.Base(strings.TrimRight(spec.path, "/"))
 		}
 	}
-	_, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
+	encDev, encOn := attachWhisperDevice(tr.Enc, cfg.towerBackend(), os.Stderr)
 	decOn := attachWhisperDecoder(tr.Dec, cfg.towerBackend(), os.Stderr)
-	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s; POST /v1/audio/transcriptions, translations) in %s\n",
-		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, time.Since(t0).Round(time.Millisecond))
-	return &speechModel{name: name, dir: spec.path, eng: tr}, nil
+	n := speechConcurrency(cfg.speechConcurrent, encDev != nil || decOn != "CPU", os.Stderr)
+	fmt.Fprintf(os.Stderr, "loaded Whisper %q (%d mels, d_model %d, %d+%d layers, %d languages; float32 unless it says f16, encoder on %s, decoder on %s, %d at once; POST /v1/audio/transcriptions, translations) in %s\n",
+		name, tr.Mels, tr.Dec.Cfg.D, tr.Enc.Cfg.Layers, tr.Dec.Cfg.Layers, len(tr.Gen.LangToID), encOn, decOn, n, time.Since(t0).Round(time.Millisecond))
+	return &speechModel{name: name, dir: spec.path, eng: tr, slots: speechSlots{n: n}}, nil
+}
+
+// speechConcurrency is how many transcriptions a Whisper model runs at once: --speech-concurrent on the CPU, and one when the
+// encoder or the decoder is on a device, whose buffers one request holds at a time.
+func speechConcurrency(asked int, onDevice bool, warn io.Writer) int {
+	n := max(1, asked)
+	if onDevice && n > 1 {
+		fmt.Fprintf(warn, "audio: --speech-concurrent %d needs the Whisper on the CPU; it runs one transcription at a time on the device\n", n)
+		n = 1
+	}
+	return n
 }
 
 // attachWhisperDecoder attaches a Whisper decoder to backend's device when one is registered, returning a human-readable placement label.
@@ -225,6 +241,56 @@ type transcriptionSegment struct {
 	NoSpeechProb     float64 `json:"no_speech_prob"`
 }
 
+// transcriptionWord is one entry of verbose_json's words: OpenAI's TranscriptionWord.
+type transcriptionWord struct {
+	Word  string  `json:"word"`
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+}
+
+// granularities reads timestamp_granularities[] (or the bare name): whether words and segments were asked for.
+func granularities(form map[string][]string) (words, segments bool, err error) {
+	for _, g := range append(form["timestamp_granularities[]"], form["timestamp_granularities"]...) {
+		switch g {
+		case "segment":
+			segments = true
+		case "word":
+			words = true
+		default:
+			return false, false, fmt.Errorf("timestamp_granularities %q is not supported: \"segment\" or \"word\"", g)
+		}
+	}
+	return words, segments, nil
+}
+
+// responseFormat checks response_format (empty is json) against stream, which needs json or text, and word timestamps,
+// which need verbose_json, as OpenAI's do.
+func responseFormat(format string, stream, words bool) (string, error) {
+	if format == "" {
+		format = "json"
+	}
+	switch {
+	case !slices.Contains([]string{"json", "text", "srt", "vtt", "verbose_json"}, format):
+		return "", fmt.Errorf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format)
+	case words && format != "verbose_json":
+		return "", fmt.Errorf("timestamp_granularities word needs response_format verbose_json, as OpenAI's does, not %q", format)
+	case stream && format != "json" && format != "text":
+		return "", fmt.Errorf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format)
+	}
+	return format, nil
+}
+
+// verboseWords is verbose_json's words: every segment's, in order, each without its leading space.
+func verboseWords(segs []whisper.Segment) []transcriptionWord {
+	ws := []transcriptionWord{}
+	for _, sg := range segs {
+		for _, wd := range sg.Words {
+			ws = append(ws, transcriptionWord{Word: strings.TrimSpace(wd.Text), Start: wd.Start, End: wd.End})
+		}
+	}
+	return ws
+}
+
 // srtTime and vttTime format seconds as HH:MM:SS,mmm and HH:MM:SS.mmm (hours always present).
 func clock(sec float64, sep string) string {
 	ms := int64(sec*1000 + 0.5)
@@ -279,24 +345,14 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
 		return
 	}
-	for _, g := range append(form.Value["timestamp_granularities[]"], form.Value["timestamp_granularities"]...) {
-		if g != "segment" {
-			writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities %q is not supported: only \"segment\"", g))
-			return
-		}
-	}
-	format := val("response_format")
-	if format == "" {
-		format = "json"
-	}
-	switch format {
-	case "json", "text", "srt", "vtt", "verbose_json":
-	default:
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format))
+	words, segmentsAsked, err := granularities(form.Value)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if stream && format != "json" && format != "text" {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format))
+	format, err := responseFormat(val("response_format"), stream, words)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	sm, ok := s.speechFor(val("model"))
@@ -342,7 +398,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	// carries anywhere in the body. The route's body cap (maxBytes) bounds what a refused request costs.
 	if !sm.slots.tryAdmit() {
 		w.Header().Set("Retry-After", "1")
-		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("speech model %q is busy: one transcription runs and %d wait; retry later", sm.name, speechMaxWaiting))
+		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("speech model %q is busy: %d transcriptions run and %d wait; retry later", sm.name, max(1, sm.slots.n), speechMaxWaiting))
 		return
 	}
 	defer sm.slots.leave()
@@ -369,7 +425,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	}
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
-	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, task, uint64(time.Now().UnixNano()), prompt
+	opts.Language, opts.Task, opts.Seed, opts.Prompt, opts.Words = language, task, uint64(time.Now().UnixNano()), prompt, words
 	ctx := r.Context()
 	var ts *transcriptStream
 	if stream {
@@ -397,6 +453,9 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	}
 	switch {
 	case err == nil:
+	case errors.Is(err, whisper.ErrNoAlignmentHeads):
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("speech model %q cannot time words: its generation_config.json has no alignment_heads", sm.name))
+		return
 	case errors.Is(err, errSpeechClosed):
 		writeErr(w, http.StatusServiceUnavailable, "transcription: "+err.Error())
 		return
@@ -441,7 +500,14 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		}
 		io.WriteString(w, b.String())
 	case "verbose_json":
-		writeJSON(w, http.StatusOK, map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text, "segments": segs})
+		out := map[string]any{"task": task, "language": whisper.LanguageName(res.Language), "duration": float64(len(samples)) / audio.WhisperSampleRate, "text": text}
+		if !words || segmentsAsked {
+			out["segments"] = segs
+		}
+		if words {
+			out["words"] = verboseWords(res.Segments)
+		}
+		writeJSON(w, http.StatusOK, out)
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	}

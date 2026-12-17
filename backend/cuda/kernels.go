@@ -127,6 +127,12 @@ var moeRowsPTX []byte
 //go:embed testdata/audio_encoder.ptx
 var audioEncoderPTX []byte
 
+// gemma4AudioPTX: the Gemma 4 audio tower's own kernels (SiLU, the scaled residual add, the GLU, the causal depthwise conv, the q/k scales
+// and the local attention with relative-position keys). See cuda/gemma4_audio.cu.
+//
+//go:embed testdata/gemma4_audio.ptx
+var gemma4AudioPTX []byte
+
 // whisperDecoderPTX: whisper_linear and whisper_attn, the Whisper decoder's projections and attention at a decode step's one query row. See
 // cuda/whisper_decoder.cu.
 //

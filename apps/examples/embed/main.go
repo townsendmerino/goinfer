@@ -27,13 +27,12 @@ func main() {
 	}
 	path, prompt := os.Args[1], os.Args[2]
 
-	// The zero Options loads f32 weights and an f32 KV cache. goinfer-serve and goinfer-chat default to int4 weights, an f16
-	// CPU KV cache and more, so at temperature 0 they can answer differently: docs/use-from-go.md § "Answering as the
-	// server does" lists the Options that reproduce them.
+	// DefaultOptions is what goinfer-serve and goinfer-chat load with (int4 weights, an f16 CPU KV cache for most
+	// families, and more), so at temperature 0 this answers as they do. A zero Options loads f32 weights and an f32 cache.
 	//
 	// Load takes the PATH TO THE .gguf FILE (or a directory of safetensors) — not a directory
 	// containing one, which is the guess a cold reader makes from the parameter name.
-	m, err := decoder.Load(path, decoder.Options{})
+	m, err := decoder.Load(path, decoder.DefaultOptions())
 	check(err, "load")
 	defer m.Close()
 
