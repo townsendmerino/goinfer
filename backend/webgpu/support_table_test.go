@@ -3,9 +3,11 @@
 package webgpu
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/decoder"
+	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
 	"github.com/townsendmerino/goinfer/multimodal"
 )
 
@@ -19,5 +21,8 @@ func TestSupportTable_webgpuDeclarations(t *testing.T) {
 	_, hybrid := any((*residentDecoder)(nil)).(decoder.ResidentHybridMRoPEPrefill)
 	if hybrid != decoder.HybridImagePrefillDeclared("webgpu", false) {
 		t.Errorf("WebGPU implements ResidentHybridMRoPEPrefill: %v; decoder declares it: %v", hybrid, decoder.HybridImagePrefillDeclared("webgpu", false))
+	}
+	if reg := slices.Contains(whisper.Devices(), "webgpu"); reg != multimodal.WhisperDecoderDeclared("webgpu") {
+		t.Errorf("WebGPU registers a Whisper decoder device: %v; multimodal declares one: %v", reg, multimodal.WhisperDecoderDeclared("webgpu"))
 	}
 }
