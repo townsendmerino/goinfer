@@ -127,7 +127,7 @@ func (s *server) loadVisionTower(cfg config) error {
 		return s.loadQwen35VisionTower(dir, int8Tower, vbe, cfg.requireBE)
 	}
 	if mt == "qwen3_asr" {
-		return s.loadQwenASR(dir)
+		return s.loadQwenASR(dir, cfg.towerBackend())
 	}
 	if mt == "voxtral" {
 		return s.loadVoxtral(dir, cfg.towerBackend())
@@ -281,14 +281,14 @@ func gemma4AudioDevice(backend string) (device, where string) {
 	return "", "CPU"
 }
 
-func (s *server) loadQwenASR(dir string) error {
+func (s *server) loadQwenASR(dir, backend string) error {
 	for _, lm := range s.models {
 		id, ok := lm.tk.TokenID("<|audio_pad|>")
 		if !ok {
 			return fmt.Errorf("audio: %s is a Qwen3-ASR checkpoint but its tokenizer has no <|audio_pad|> token", dir)
 		}
-		lm.audio = &qwenASRAudio{Dir: dir}
-		fmt.Fprintf(os.Stderr, "Qwen3-ASR audio input on for %q (audio-pad id %d; the encoder loads on the first clip, CPU float32) from %s\n", lm.name, id, dir)
+		lm.audio = &qwenASRAudio{Dir: dir, Backend: backend}
+		fmt.Fprintf(os.Stderr, "Qwen3-ASR audio input on for %q (audio-pad id %d; the encoder loads on the first clip, float32, its layers on %s when this binary has a device encoder for it, else the CPU) from %s\n", lm.name, id, backend, dir)
 	}
 	return nil
 }
