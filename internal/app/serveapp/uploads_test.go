@@ -113,8 +113,8 @@ func TestUploads_leaveNoTempFiles(t *testing.T) {
 		"library over a listener": overListener(library),
 		"library in process":      inProcess(library),
 	} {
-		// /v1/files stores the upload; /v1/audio/transcriptions refuses it, with no speech model to serve it.
-		for path, want := range map[string]int{"/v1/files": http.StatusOK, "/v1/audio/transcriptions": http.StatusBadRequest} {
+		// /v1/files stores the upload; the audio routes refuse it, with no speech model to serve it.
+		for path, want := range map[string]int{"/v1/files": http.StatusOK, "/v1/audio/transcriptions": http.StatusBadRequest, "/v1/audio/translations": http.StatusBadRequest} {
 			if got := post(path); got != want {
 				t.Errorf("%s %s: status %d, want %d", name, path, got, want)
 			}
@@ -139,6 +139,7 @@ func TestUploads_chunkedBodyOverTheCapIs413(t *testing.T) {
 		body        []byte
 	}{
 		{"/v1/audio/transcriptions", ctype, form},
+		{"/v1/audio/translations", ctype, form},
 		{"/v1/files", ctype, form},
 		{"/v1/systemone", "application/json", []byte(`{"state":"` + strings.Repeat("a", 2<<20) + `"}`)},
 	} {

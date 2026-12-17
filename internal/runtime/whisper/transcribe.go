@@ -117,6 +117,13 @@ func (t *Transcriber) PromptTokens(text string) ([]int, error) {
 	return t.Tok.EncodeSegments([]tokenizer.Segment{{Text: " " + text}}, false)
 }
 
+// HasTask reports whether the checkpoint knows this task ("transcribe", "translate"): its generation_config.json's task_to_id
+// carries it. An English-only checkpoint has neither.
+func (t *Transcriber) HasTask(task string) bool {
+	_, ok := t.Gen.TaskToID[task]
+	return ok
+}
+
 // HasLanguage reports whether the checkpoint can be told this language (a code such as "en"): its generation_config.json carries the token.
 func (t *Transcriber) HasLanguage(code string) bool {
 	_, ok := t.Gen.LangToID[LanguageToken(code)]

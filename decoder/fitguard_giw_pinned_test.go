@@ -48,12 +48,26 @@ func TestGiwPinnedExpertBytes_onlyWhereTheCopyIsBuilt(t *testing.T) {
 	if got := giwPinnedExpertBytes(m35(), Options{Backend: "cuda", MoECacheExperts: true}); got == 0 {
 		t.Errorf("VOID: the control (cuda, cache requested, MoE) priced nothing, so the cases above prove nothing")
 	}
-	// A dense prefix is not MoE: DeepSeek-style first_k_dense layers carry no routed experts.
-	dense := m35()
-	dense.FirstKDenseReplace = 10
-	full := giwPinnedExpertBytes(m35(), Options{Backend: "cuda", MoECacheExperts: true})
-	if got := giwPinnedExpertBytes(dense, Options{Backend: "cuda", MoECacheExperts: true}); got != full*30/40 {
-		t.Errorf("10 dense-prefix layers: %d bytes, want 30/40 of %d", got, full)
+	// A dense prefix is not MoE: its layers carry no routed experts. The prefix is the one the family resolves: glm4_moe
+	// reads first_k_dense_replace, and qwen3_moe does not, so a qwen3_moe config carrying the field still loads, and is
+	// priced, with every layer routed.
+	opts := Options{Backend: "cuda", MoECacheExperts: true}
+	prefix := func(k int) *Config {
+		c := a3Config("glm4_moe")
+		c.NumLayers, c.FirstKDenseReplace = 40, k
+		return c
+	}
+	full := giwPinnedExpertBytes(prefix(0), opts)
+	if full == 0 {
+		t.Fatal("VOID: glm4_moe with no dense prefix priced nothing")
+	}
+	if got := giwPinnedExpertBytes(prefix(10), opts); got != full*30/40 {
+		t.Errorf("glm4_moe, 10 dense-prefix layers: %d bytes, want 30/40 of %d", got, full)
+	}
+	ignored := m35()
+	ignored.FirstKDenseReplace = 10
+	if got, want := giwPinnedExpertBytes(ignored, opts), giwPinnedExpertBytes(m35(), opts); got != want {
+		t.Errorf("qwen3_moe with first_k_dense_replace 10: %d bytes, want all 40 layers' %d (the family has no dense prefix)", got, want)
 	}
 }
 
