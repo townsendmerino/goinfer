@@ -307,6 +307,30 @@ func (s *Session) vlSpans(ctx context.Context, ids []int, spans []ImageSpan, fea
 	})
 }
 
+// GenerateGemma4VLSpans is Model.GenerateGemma4VLSpans on the session's CPU cache (imageTurn): an E-model's prompt runs
+// one row at a time, a bidirectional checkpoint's in chunk passes that keep each image whole. Decode stays on the CPU.
+func (s *Session) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []ImageSpan, features func() ([]float32, error), maxTokens int, sp SamplingParams) (<-chan int, *Generation) {
+	bidirectional := s.m.w.Cfg.UseBidirectionalAttention != ""
+	unread := spans // the causal path never looks a media position's id up; the bidirectional one embeds every id
+	if bidirectional {
+		unread = nil
+	}
+	return s.imageTurn(ctx, ids, spans, noDeepstack(features), maxTokens, sp, sessionImageFamily{
+		name:   "GenerateGemma4VL",
+		unread: unread,
+		check: func() error {
+			if s.m.w.Arch.Gemma4 == nil {
+				return fmt.Errorf("decoder: GenerateGemma4VL on a non-gemma4 model")
+			}
+			return nil
+		},
+		prepare: func(*cpuengine.Cache) error { return nil },
+		at: func(ctx context.Context, eng *cpuengine.Engine, cache *cpuengine.Cache, feats []float32, a, b int) ([]float32, error) {
+			return vlprep.PrefillGemma4At(ctx, eng, bidirectional, ids, feats, spans, a, b, cache)
+		},
+	})
+}
+
 // noDeepstack is a tower closure that returns no DeepStack sets.
 func noDeepstack(features func() ([]float32, error)) func() ([]float32, [][]float32, error) {
 	return func() ([]float32, [][]float32, error) {

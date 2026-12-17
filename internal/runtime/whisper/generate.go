@@ -27,6 +27,8 @@ type GenConfig struct {
 	Language      string         `json:"language"` // the language when the caller names none ("<|en|>", "en" or "english"); empty: detected
 	Suppress      []int          `json:"suppress_tokens"`
 	BeginSuppress []int          `json:"begin_suppress_tokens"`
+	// AlignmentHeads are the (decoder layer, head) pairs whose cross-attention follows the audio, which word timestamps read; empty: the checkpoint has none.
+	AlignmentHeads [][2]int `json:"alignment_heads"`
 }
 
 // LoadGenConfig reads dir/generation_config.json.

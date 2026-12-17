@@ -44,9 +44,9 @@ func ToolCallGrammar(prefix, suffix, argsKey, toolName string, array bool, param
 		depth = 2
 	}
 	args := toolArgsNode(paramSchema, depth)
-	props := []propNode{{name: "name", schema: &node{kind: kEnum, enum: [][]byte{name}}}, {name: argsKey, schema: args}}
+	props := []propNode{{name: "name", schema: enumNode([][]byte{name})}, {name: argsKey, schema: args}}
 	slices.SortFunc(props, func(a, b propNode) int { return cmp.Compare(a.name, b.name) })
-	n := &node{kind: kObject, props: props, requiredMask: 0b11}
+	n := &node{kind: kObject, props: props, requiredMask: firstN(2)}
 	if array {
 		n = &node{kind: kArray, items: n, minItems: 1, maxItems: 1}
 	}
