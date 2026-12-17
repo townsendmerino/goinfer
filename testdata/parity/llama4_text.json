@@ -13,7 +13,7 @@
   "programs": [
     "testdata/llama4-tiny"
   ],
-  "deps_hash": "sha256:6542aaca3a07bb71464393c9ee3136338681fc163074db499909223fcbcd034e",
+  "deps_hash": "sha256:c4319893399d014ac0743f32136cbad93ba3038b66c3015d675298d24935e47a",
   "status": "experimental",
   "validated_at": "3f23c96",
   "date": "2026-06-16",
