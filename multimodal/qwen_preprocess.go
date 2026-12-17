@@ -1,17 +1,16 @@
 package multimodal
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
-	_ "image/jpeg" // decode JPEG inputs
-	_ "image/png"  // decode PNG inputs
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 )
 
 // Qwen2.5-VL image preprocessing: image bytes -> pre-flattened pixel_values [n_patches, channels*temporal*patch*patch] + grid_thw
@@ -182,7 +181,7 @@ func ParseQwen3PreprocessConfig(raw []byte) (QwenPreprocessConfig, error) {
 // caps only the resized output). ~33.5 MP: above any real camera image, below the memory a decompression bomb would demand.
 const qwenMaxInputPixels = 32 * 1024 * 1024
 
-// visionMaxInputPixels is the shared raw-pixel decompression-bomb cap enforced before image.Decode across Qwen, LFM2-VL, and Pixtral.
+// visionMaxInputPixels is the shared raw-pixel decompression-bomb cap enforced before imgdecode.Decode across Qwen, LFM2-VL, and Pixtral.
 const visionMaxInputPixels = qwenMaxInputPixels
 
 // The largest values a released Qwen VL processor config sets: patch_size*merge_size 32, temporal_patch_size 2, and a 2^24-pixel
@@ -240,10 +239,10 @@ func qwenResizeGrid(h, w int, cfg QwenPreprocessConfig) (hb, wb int, err error) 
 // QwenPreprocess turns image bytes into the Qwen2.5-VL vision input. Returns the
 // flattened pixel_values and grid_thw = (1, grid_h, grid_w) for a single image.
 func QwenPreprocess(data []byte, cfg QwenPreprocessConfig) ([]float32, [3]int, error) {
-	// Peek the declared dimensions from the header BEFORE decoding pixels. image.DecodeConfig only parses the header (PNG's IHDR chunk /
-	// JPEG's SOF marker); image.Decode allocates the full pixel buffer (~1.2 GB for a 10000×10000 PNG) before any check on
+	// Peek the declared dimensions from the header BEFORE decoding pixels. imgdecode.Config only parses the header (PNG's IHDR chunk,
+	// JPEG's SOF marker, WebP's VP8X/VP8/VP8L header, GIF's logical screen); imgdecode.Decode allocates the full pixel buffer (~1.2 GB for a 10000×10000 PNG) before any check on
 	// img.Bounds() could run. A decompression bomb (a few KB of highly-compressible data declaring a huge canvas) must be rejected here.
-	ic, _, err := image.DecodeConfig(bytes.NewReader(data))
+	ic, _, err := imgdecode.Config(data)
 	if err != nil {
 		return nil, [3]int{}, fmt.Errorf("multimodal(qwen): decode image header: %w", err)
 	}
@@ -254,7 +253,7 @@ func QwenPreprocess(data []byte, cfg QwenPreprocessConfig) ([]float32, [3]int, e
 		return nil, [3]int{}, fmt.Errorf("multimodal(qwen): image %dx%d exceeds %d-pixel input limit", ic.Width, ic.Height, qwenMaxInputPixels)
 	}
 
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return nil, [3]int{}, fmt.Errorf("multimodal(qwen): decode image: %w", err)
 	}
