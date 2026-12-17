@@ -63,7 +63,7 @@ even a K·Q product that took no time would give at most 1.118× (0.5B) and 1.07
 - CPU boost **on** throughout, governor `powersave`, EPP `balance_performance`, power profile `balanced`. With boost on, the 3,900-token
   prefill took 25 s (0.5B) and 90 s (1.5B) at the default 32 workers (the clock collapse `docs/measurements/ks9-ffn-ipc-2026-12-16`
   reads). Decode at depth is not that path, and A and B prefill identically (the switch acts on decode rows only).
-- goinfer `origin/main` `1a29efdd6`, aikit v2.2.4, Go 1.27.2, `GOMAXPROCS` 32, `GOINFER_TEST_MEMLIMIT=off`, one model a process,
+- AMD Ryzen 9 5900XT, 64 GB at 2,133 MT/s (the memory profile is off since 2026-12-12; KS2 D's 2026-12-01 estimate ran at 3,600). goinfer `origin/main` `1a29efdd6`, aikit v2.2.4, Go 1.27.2, `GOMAXPROCS` 32, `GOINFER_TEST_MEMLIMIT=off`, one model a process,
   exclusive timing lock. A desktop session was logged in; the photo server's containers were running.
 
 ## Files

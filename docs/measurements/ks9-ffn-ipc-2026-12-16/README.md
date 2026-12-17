@@ -84,7 +84,8 @@ To the first token, width 32 takes 1.31× the time of a single worker, and width
 
 ## Setup and files
 
-- AMD Ryzen 9 5900XT (16 cores, 32 threads), 64 GB, Linux 7.3.4; Qwen2.5-Coder-1.5B-Instruct Q4_K_M at `int4` from local NVMe.
+- AMD Ryzen 9 5900XT (16 cores, 32 threads), 64 GB at 2,133 MT/s (the memory profile has been off since 2026-12-12; the 2026-12-03 KS9 records
+  ran at 3,600), Linux 7.3.4; Qwen2.5-Coder-1.5B-Instruct Q4_K_M at `int4` from local NVMe.
   goinfer `origin/main` `1a29efdd6`, aikit v2.2.4, Go 1.27.2, `GOMAXPROCS` 32. Exclusive timing lock for the cells.
 - `window.sh` ran the cells through `cell.py`. `analysis.txt` is KS11's `analyse.py`
   (`docs/measurements/ks11-x86-prefill-idle-2026-12-03`, unchanged) over the traced cells, and `ipc.txt` is `ipc.py` over the perf cells.

@@ -73,7 +73,7 @@ different weights, no decay, exact replay) is the one the WebGPU test registers 
 activations the CPU keeps in f32, and that flips one routed expert. The positions were found with a local log line, not committed.
 This was not confirmed by reading the router's margins.
 
-## Decision for the coordinator
+## Open: a CUDA fixture for this family
 
 The CUDA row of `docs/hardware-matrix.md` for MiniCPM5-MoE has no committed device test that reaches it. A widened tiny fixture
 (as the widened copy here) with a CUDA cell and a near-tie allowance like the WebGPU test's would give it one. That touches the family's
