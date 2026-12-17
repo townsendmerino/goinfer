@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"unsafe"
 
 	"github.com/townsendmerino/aikit/v2/linalg"
 
@@ -169,5 +170,55 @@ func TestExpertStackPack_abortAndMisuse(t *testing.T) {
 	r2.upExperts(plan)
 	if r2.setupErr == nil {
 		t.Errorf("a planned stack reached the uncached upload without an error")
+	}
+}
+
+// The fill reads each member from the .giw file (giwReads.readAt), not through the mapping. The weights' own bytes, which
+// stand for the mapping, are poisoned after planning while the stand-in file keeps the true bytes, and the pinned copy
+// must be the clean stack's.
+func TestExpertStackPack_fillReadsTheFileNotTheMapping(t *testing.T) {
+	const nE, rows, k = 8, 48, 256
+	ws := expertStackWeights(2*nE, rows, k)
+	eager, err := packWeightStack(ws...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := planWeightStack(ws...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := expertRig(t, nE)
+	want := r.cacheWQ(eager)
+	addr := func(b []byte) uintptr { return uintptr(unsafe.Pointer(&b[0])) }
+	file := map[uintptr][]byte{}
+	for _, w := range ws {
+		q4, s16, _, ok := w.Int4F16()
+		if !ok {
+			t.Fatal("expertStackWeights made a weight without int4 bytes")
+		}
+		for _, b := range [][]byte{q4, u16bytes(s16)} {
+			file[addr(b)] = slices.Clone(b)
+			for i := range b {
+				b[i] = 0x5a
+			}
+		}
+	}
+	r.giw.readAt = func(dst, src []byte) bool {
+		b, ok := file[addr(src)]
+		if !ok || len(b) != len(dst) {
+			return false
+		}
+		copy(dst, b)
+		return true
+	}
+	got := r.cacheWQ(plan)
+	if r.setupErr != nil {
+		t.Fatalf("upload error: %v", r.setupErr)
+	}
+	if !bytes.Equal(got.srcW.Bytes(), want.srcW.Bytes()) || !bytes.Equal(got.srcS.Bytes(), want.srcS.Bytes()) {
+		t.Errorf("the pinned copy is not the clean stack's: the fill read the poisoned mapping")
+	}
+	if n, m := r.giw.readBytes.Load(), r.giw.mapped.Load(); n == 0 || m != 0 {
+		t.Errorf("read %d bytes from the file and %d members from the mapping; want every member from the file", n, m)
 	}
 }
