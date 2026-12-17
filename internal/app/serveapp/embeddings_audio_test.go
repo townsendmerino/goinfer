@@ -67,27 +67,26 @@ func TestEmbeddings_audioShapes(t *testing.T) {
 	}
 }
 
-// TestEmbeddings_audioRefusals: a WAV at another rate, stereo, not a WAV, over 30 s, an image and audio in one input,
-// a non-wav input_audio format, text before the audio, too many clips, and audio sent to a model without audio input
-// are 400s naming the problem, and the embedder never runs.
+// TestEmbeddings_audioRefusals: an M4A, bytes in no audio format, over 30 s, an image and audio in one input, an
+// input_audio format other than wav, mp3 or flac, text before the audio, too many clips, and audio sent to a model
+// without audio input are 400s naming the problem, and the embedder never runs.
 func TestEmbeddings_audioRefusals(t *testing.T) {
 	cases := []struct{ body, want string }{
-		{`{"input":[{"audio":"` + wavB64(1600, 44100, 1) + `"}]}`, "16000 Hz"},
-		{`{"input":[{"audio":"` + wavB64(1600, 16000, 2) + `"}]}`, "mono"},
-		{`{"input":[{"audio":"` + base64.StdEncoding.EncodeToString([]byte("not a wav at all")) + `"}]}`, "RIFF"},
+		{`{"input":[{"audio":"` + base64.StdEncoding.EncodeToString([]byte("\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00")) + `"}]}`, "M4A/AAC audio is not supported"},
+		{`{"input":[{"audio":"` + base64.StdEncoding.EncodeToString([]byte("not a wav at all")) + `"}]}`, "send WAV, MP3 or FLAC"},
 		{`{"input":[{"audio":"` + wavB64(31*16000, 16000, 1) + `"}]}`, "over the 30 s"},
 		{`{"input":[{"audio":"` + wavB64(1600, 16000, 1) + `","image":"` + embedDataURI("A") + `"}]}`, "not both"},
-		{`{"input":[{"type":"input_audio","input_audio":{"data":"` + wavB64(1600, 16000, 1) + `","format":"mp3"}}]}`, "only wav"},
+		{`{"input":[{"type":"input_audio","input_audio":{"data":"` + wavB64(1600, 16000, 1) + `","format":"ogg"}}]}`, "send wav, mp3 or flac"},
 		{`{"input":[[{"type":"text","text":"x"},{"type":"input_audio","input_audio":{"data":"` + wavB64(1600, 16000, 1) + `"}}]]}`, "text before the audio"},
 	}
 	for _, c := range cases {
 		s, calls := newMediaTestServer()
 		rr := postEmbed(t, s, c.body)
 		if rr.Code != 400 || !strings.Contains(rr.Body.String(), c.want) {
-			t.Errorf("%s: status %d, body %s (want 400 with %q)", c.body[:50], rr.Code, rr.Body.String(), c.want)
+			t.Errorf("%s: status %d, body %s (want 400 with %q)", c.body[:min(50, len(c.body))], rr.Code, rr.Body.String(), c.want)
 		}
 		if len(*calls) != 0 {
-			t.Errorf("%s: the embedder ran on a refused request", c.body[:50])
+			t.Errorf("%s: the embedder ran on a refused request", c.body[:min(50, len(c.body))])
 		}
 	}
 	var many []string

@@ -105,8 +105,8 @@ func decodeInputAudio(ia *struct {
 	if ia == nil || ia.Data == "" {
 		return ImageRef{}, fmt.Errorf("input_audio needs data")
 	}
-	if ia.Format != "" && ia.Format != "wav" {
-		return ImageRef{}, fmt.Errorf("input_audio format %q: only wav (16-bit PCM) is taken", ia.Format)
+	if !audioFormat(ia.Format) {
+		return ImageRef{}, fmt.Errorf("input_audio format %q: send wav, mp3 or flac", ia.Format)
 	}
 	var data []byte
 	if strings.HasPrefix(ia.Data, "data:") {
