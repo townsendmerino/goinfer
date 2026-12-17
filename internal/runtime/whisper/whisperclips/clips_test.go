@@ -49,8 +49,17 @@ func TestCompare_bars(t *testing.T) {
 	}
 	ref := clips(73, func(i int) string { return refs[fmt.Sprintf("c%02d", i)] })
 	same := Compare(refs, ref, ref)
-	if !same.Pass() || same.TextEqual != 73 || same.IDsEqual != 73 || same.N != 73 {
+	if !same.Pass() || same.TextEqual != 73 || same.IDsEqual != 73 || same.IDsKept != 73 || same.N != 73 {
 		t.Fatalf("an arm against itself: %s", same)
+	}
+	// a reference without ids (an arm that kept only texts) compares no ids and says so
+	noIDs := clips(73, func(i int) string { return refs[fmt.Sprintf("c%02d", i)] })
+	for id, c := range noIDs {
+		c.IDs = nil
+		noIDs[id] = c
+	}
+	if g := Compare(refs, noIDs, ref); !g.Pass() || g.IDsKept != 0 || !strings.Contains(g.String(), "ids equal 0/0") {
+		t.Fatalf("a reference without ids: %s", g)
 	}
 	// three clips differ in punctuation only: byte-unequal, WER unchanged; 70 of 73 is the bar, so it passes
 	three := clips(73, func(i int) string {

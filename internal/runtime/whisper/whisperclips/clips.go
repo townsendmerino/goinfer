@@ -88,7 +88,8 @@ func Transcribe(tr *whisper.Transcriber, dir string, refs map[string]string, lab
 type Grade struct {
 	N          int     // clips in refs
 	TextEqual  int     // texts byte-equal to the reference's
-	IDsEqual   int     // generated ids equal to the reference's (counted only where the reference kept them)
+	IDsKept    int     // clips whose reference kept its generated ids
+	IDsEqual   int     // of those, the clips whose generated ids equal the reference's
 	LangDiffer int     // clips where the detected language differs
 	WERRef     float64 // corpus WER of the reference arm, in percent
 	WERGot     float64 // corpus WER of the arm under test, in percent
@@ -108,7 +109,7 @@ func (g Grade) String() string {
 		v = "PASS"
 	}
 	s := fmt.Sprintf("byte-equal texts %d/%d (bar >= %.1f), |WER diff| %.2f pts (transformers %.2f%%, goinfer %.2f%%; bar <= 0.30), ids equal %d/%d, language differs %d/%d: %s",
-		g.TextEqual, g.N, 70*float64(g.N)/73, math.Abs(g.WERGot-g.WERRef), g.WERRef, g.WERGot, g.IDsEqual, g.N, g.LangDiffer, g.N, v)
+		g.TextEqual, g.N, 70*float64(g.N)/73, math.Abs(g.WERGot-g.WERRef), g.WERRef, g.WERGot, g.IDsEqual, g.IDsKept, g.LangDiffer, g.N, v)
 	if len(g.Missing) > 0 {
 		s += fmt.Sprintf("; not transcribed: %v", g.Missing)
 	}
@@ -141,8 +142,11 @@ func Compare(refs map[string]string, ref, got map[string]Clip) Grade {
 			}
 			g.Diffs = append(g.Diffs, fmt.Sprintf("%s: first differing word %d: transformers %v goinfer %v", id, k, a[k:min(k+3, len(a))], b[k:min(k+3, len(b))]))
 		}
-		if len(r.IDs) > 0 && slices.Equal(r.IDs, o.IDs) {
-			g.IDsEqual++
+		if len(r.IDs) > 0 {
+			g.IDsKept++
+			if slices.Equal(r.IDs, o.IDs) {
+				g.IDsEqual++
+			}
 		}
 		if r.Lang != o.Lang {
 			g.LangDiffer++
