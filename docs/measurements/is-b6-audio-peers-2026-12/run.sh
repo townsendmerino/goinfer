@@ -3,14 +3,20 @@
 # Pinned: goinfer's serve binaries at 1e7eb2e20 and the peers' builds under ~/goinfer-work/is-b6 (README.md lists them); the
 # checkpoints under ~/models. Writes everything under ~/goinfer-logs/is-b6-audio-peers-2026-12/<stamp>/. Exits 75 (the queue
 # retries) when Immich is mid-upload or goinfer's fit guard refuses a load, 1 on any other failure.
-# MODELS may name the models; whisper-large-v3-turbo is added only if IS-B3 has gated it by the time the job is queued.
+# The run is two night jobs, each under the queue's 3-hour rule, run back to back on the same night: part a is every CUDA cell
+# and the two cheap CPU cells, part b the two long CPU cells. Each cell's four passes run inside one part.
 set -u
 cd "$(dirname "$0")"
-MODELS=${MODELS:-whisper-small,qwen3-asr-0.6b,voxtral-mini-3b}
-OUT=$HOME/goinfer-logs/is-b6-audio-peers-2026-12/$(date +%Y%m%dT%H%M)
+PART=${1:?usage: run.sh a|b}
+case "$PART" in
+  a) CELLS=cuda:whisper-small,cuda:whisper-large-v3-turbo,cuda:qwen3-asr-0.6b,cuda:voxtral-mini-3b,cpu:whisper-small,cpu:qwen3-asr-0.6b ;;
+  b) CELLS=cpu:voxtral-mini-3b,cpu:whisper-large-v3-turbo ;;
+  *) echo "usage: run.sh a|b"; exit 2 ;;
+esac
+OUT=$HOME/goinfer-logs/is-b6-audio-peers-2026-12/$(date +%Y%m%dT%H%M)-$PART
 mkdir -p "$OUT"
 exec > >(tee -a "$OUT/run.log") 2>&1
-echo "IS-B6 start $(date '+%F %T %Z') loadavg $(cat /proc/loadavg) models $MODELS out $OUT"
+echo "IS-B6 part $PART start $(date '+%F %T %Z') loadavg $(cat /proc/loadavg) cells $CELLS out $OUT"
 
 if pgrep -x immich-go >/dev/null; then echo "immich-go is uploading; not pausing Immich, retry later"; exit 75; fi
 ~/bin/immich-pause
@@ -34,12 +40,12 @@ for b in "$W"/bin/serve-cuda-1e7eb2e20 "$W"/bin/serve-cpu-1e7eb2e20 "$W"/peers/w
   [ -x "$b" ] || { echo "FAILED: missing $b"; exit 1; }
 done
 
-python3 audio_peers.py preflight "$OUT/preflight" --models "$MODELS"
+python3 audio_peers.py preflight "$OUT/preflight" --cells "$CELLS"
 rc=$?
 if [ $rc -eq 75 ]; then echo "fit guard refused a load; retry later"; exit 75; fi
 if [ $rc -ne 0 ]; then echo "FAILED: preflight rc=$rc"; exit 1; fi
 
-python3 audio_peers.py run "$OUT" --models "$MODELS"
+python3 audio_peers.py run "$OUT" --cells "$CELLS"
 rc=$?
-echo "IS-B6 end $(date '+%F %T %Z') rc=$rc; cells: $OUT/cells.jsonl"
+echo "IS-B6 part $PART end $(date '+%F %T %Z') rc=$rc; cells: $OUT/cells.jsonl"
 exit $rc

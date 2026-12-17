@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IS-B6's harness (REGISTRATION.md beside this file): goinfer against whisper.cpp (Whisper) and llama.cpp (Voxtral Mini, Qwen3-ASR), served, on CUDA and on the CPU.
 
-Usage: audio_peers.py MODE OUTDIR [--clips N] [--models a,b] [--backends cuda,cpu] [--peer-extra 'model=flag,flag;model2=flag']
+Usage: audio_peers.py MODE OUTDIR [--clips N] [--models a,b] [--backends cuda,cpu] [--cells cuda:model,cpu:model] [--peer-extra 'model=flag,flag;model2=flag']
   MODE preflight  start each goinfer load once and send one clip (the fit check); exit 75 if goinfer's fit guard refuses one
   MODE smoke      one pass per arm on N clips (default 2); the output is labelled SMOKE and is never graded
   MODE run        the registered run: per (backend, model) the passes G P P G over all 73 clips, one warm-up clip each
@@ -29,7 +29,7 @@ M = HOME + "/models"
 MODELS = {
     "whisper-small": dict(kind="whisper", goinfer=f"{M}/whisper-small", peer="whisper.cpp", peer_model=f"{M}/is-b6-peers/whisper-small-ggml/ggml-model.bin"),
     "whisper-large-v3-turbo": dict(kind="whisper", goinfer=f"{M}/whisper-large-v3-turbo", peer="whisper.cpp",
-                                   peer_model=f"{M}/is-b6-peers/whisper-large-v3-turbo-ggml/ggml-model.bin"),  # run only if IS-B3 has gated it (run.sh)
+                                   peer_model=f"{M}/is-b6-peers/whisper-large-v3-turbo-ggml/ggml-model.bin"),  # IS-B3 gated it on 2026-12-17
     "qwen3-asr-0.6b": dict(kind="chat", goinfer=f"{M}/qwen3-asr-0.6b", peer="llama.cpp", peer_model=f"{M}/is-b6-peers/qwen3-asr-0.6b-gguf/qwen3-asr-0.6b.gguf",
                            mmproj=f"{M}/is-b6-peers/qwen3-asr-0.6b-gguf/mmproj-qwen3-asr-0.6b.gguf", asr_text=""),
     "voxtral-mini-3b": dict(kind="chat", goinfer=f"{M}/voxtral-mini-3b-2507", peer="llama.cpp", peer_model=f"{M}/is-b6-peers/voxtral-mini-3b-2507-gguf/voxtral-mini-3b-2507.gguf",
@@ -43,8 +43,7 @@ PORT = {"goinfer": 18180, "whisper.cpp": 18181, "llama.cpp": 18182}
 CTX = 4096
 MAX_TOKENS = 448
 # The fit need per (model, backend), GB of host memory: the larger of the two engines' peak RSS in the smoke, rounded up (README.md).
-# Turbo's CPU figure was not smoked: its float32 weights (3.2 GB) plus the CUDA arm's overhead.
-FIT_NEED_GB = {("whisper-small", "cuda"): 2, ("whisper-small", "cpu"): 2, ("whisper-large-v3-turbo", "cuda"): 5, ("whisper-large-v3-turbo", "cpu"): 6,
+FIT_NEED_GB = {("whisper-small", "cuda"): 2, ("whisper-small", "cpu"): 2, ("whisper-large-v3-turbo", "cuda"): 5, ("whisper-large-v3-turbo", "cpu"): 8,
                ("qwen3-asr-0.6b", "cuda"): 3, ("qwen3-asr-0.6b", "cpu"): 3, ("voxtral-mini-3b", "cuda"): 9, ("voxtral-mini-3b", "cpu"): 10}
 LOAD_MAX = 8.0
 QUIET_WAIT_S = 600
@@ -354,6 +353,10 @@ def main():
         k, v = kv.split("=", 1); PEER_EXTRA[k] = v.split(",")
     if PEER_EXTRA:
         print("peer extra flags (not the registered run's):", PEER_EXTRA, flush=True)
+    cells = [(be, m) for be in backends for m in models]  # every CUDA cell, then every CPU cell, unless --cells names them in order
+    if "--cells" in opt:
+        cells = [tuple(c.split(":", 1)) for c in opt["--cells"].split(",")]
+    assert all(be in ("cuda", "cpu") and m in MODELS for be, m in cells), cells
     os.makedirs(out, exist_ok=True)
     ids, _ = clip_list()
     assert len(ids) == 73, f"{len(ids)} clips, want 73"
@@ -363,12 +366,11 @@ def main():
     print("gpu compute apps at start:", gpu_apps(), flush=True)
     if mode == "preflight":
         bad = 0
-        for model in models:
-            for be in backends:
-                r = run_pass(out, f"pre-{model}-{be}-G", "PREFLIGHT", "goinfer", model, be, ids[:1], True)
-                if is_fit_refusal(r, out):
-                    print(f"FIT REFUSED {model} {be}", flush=True); sys.exit(75)
-                bad += bool(r.get("error"))
+        for be, model in cells:
+            r = run_pass(out, f"pre-{model}-{be}-G", "PREFLIGHT", "goinfer", model, be, ids[:1], True)
+            if is_fit_refusal(r, out):
+                print(f"FIT REFUSED {model} {be}", flush=True); sys.exit(75)
+            bad += bool(r.get("error"))
         print(f"PREFLIGHT END {el()} errors {bad}", flush=True)
         sys.exit(1 if bad else 0)
     if mode == "smoke":
@@ -384,22 +386,21 @@ def main():
     if dry:
         ids = ids[:int(opt["--clips"])]
     failed = 0
-    for be in backends:  # every CUDA cell, then every CPU cell; each cell's four passes back to back
-        for model in models:
-            peer = MODELS[model]["peer"]
-            print(f"CELL {model} {be}: G P P G, {el()}", flush=True)
-            redo = []
-            for k, eng in enumerate(("goinfer", peer, peer, "goinfer")):
-                tag = f"{model}-{be}-{'G' if eng == 'goinfer' else 'P'}{k + 1}"
-                r = run_pass(out, tag, "SMOKE" if dry else "RUN", eng, model, be, ids, dry)
-                if is_fit_refusal(r, out):
-                    print(f"FIT REFUSED {model} {be}: the cell stops here (registered: recorded, not retried with other settings)", flush=True)
-                    failed += 1; break
-                if r["void"] and not r.get("error"):
-                    redo.append((tag, eng))
-                failed += bool(r.get("error")) and eng == "goinfer"
-            for tag, eng in redo:  # a void pass is run once more, after the cell's four, and listed
-                run_pass(out, tag + "r", "SMOKE" if dry else "RUN", eng, model, be, ids, dry)
+    for be, model in cells:  # each cell's four passes back to back
+        peer = MODELS[model]["peer"]
+        print(f"CELL {model} {be}: G P P G, {el()}", flush=True)
+        redo = []
+        for k, eng in enumerate(("goinfer", peer, peer, "goinfer")):
+            tag = f"{model}-{be}-{'G' if eng == 'goinfer' else 'P'}{k + 1}"
+            r = run_pass(out, tag, "SMOKE" if dry else "RUN", eng, model, be, ids, dry)
+            if is_fit_refusal(r, out):
+                print(f"FIT REFUSED {model} {be}: the cell stops here (registered: recorded, not retried with other settings)", flush=True)
+                failed += 1; break
+            if r["void"] and not r.get("error"):
+                redo.append((tag, eng))
+            failed += bool(r.get("error")) and eng == "goinfer"
+        for tag, eng in redo:  # a void pass is run once more, after the cell's four, and listed
+            run_pass(out, tag + "r", "SMOKE" if dry else "RUN", eng, model, be, ids, dry)
     print(f"RUN END {el()}; goinfer passes with an error: {failed}", flush=True)
     sys.exit(1 if failed else 0)
 

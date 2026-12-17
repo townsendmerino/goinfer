@@ -6,12 +6,12 @@ for the night of 2026-12-17, and grading it and writing the record is the next r
 
 ## Files
 
-- `run.sh`: the night job. Pauses Immich (exits 75 if an Immich upload is running, so the queue retries), checks the NVIDIA driver is
+- `run.sh a|b`: the night job, in two parts (below). Pauses Immich (exits 75 if an Immich upload is running, so the queue retries), checks the NVIDIA driver is
   the registered 620.70.06, writes `provenance.txt` (binary hashes, peer commits, model files), runs `audio_peers.py preflight` (one
   goinfer load per cell and one clip: the fit check; exit 75 on a fit-guard refusal) and then `audio_peers.py run`. Output goes to
-  `~/goinfer-logs/is-b6-audio-peers-2026-12/<stamp>/`: `run.log`, `cells.jsonl`, one server log per pass.
+  `~/goinfer-logs/is-b6-audio-peers-2026-12/<stamp>-<part>/`: `run.log`, `cells.jsonl`, one server log per pass.
 - `audio_peers.py`: starts each server, drives the clips, applies the void rule, appends one line per pass to `cells.jsonl`.
-- `grade.py <cells.jsonl>`: the registration's bands and WER. The normaliser and edit distance are copied unchanged from
+- `grade.py <cells.jsonl>...`: the registration's bands and WER, over both parts' files. The normaliser and edit distance are copied unchanged from
   [`../s14-whisper/s14f_grade.py`](../s14-whisper/s14f_grade.py).
 
 ## What is pinned
@@ -33,7 +33,7 @@ The llama.cpp CUDA build needed `nvml.h`, which ggml-cuda includes at v1.2.0 (it
 | model | goinfer reads | the peer reads, converted by the peer's own converter |
 |---|---|---|
 | Whisper small | ~/models/whisper-small (HF) | whisper-small-ggml/ggml-model.bin, f16: whisper.cpp's `models/convert-h5-to-ggml.py` with openai/whisper's mel filters (`86098128c0b4f24f0e2aa2994de830614b474227`) |
-| Whisper large-v3-turbo | ~/models/whisper-large-v3-turbo | the same converter (whisper-large-v3-turbo-ggml), f16. **In the run only if IS-B3 has gated it when the job is queued** (registration) |
+| Whisper large-v3-turbo | ~/models/whisper-large-v3-turbo | the same converter (whisper-large-v3-turbo-ggml), f16. In the run: IS-B3 gated goinfer's turbo on 2026-12-17 (73/73 texts equal to transformers' on the CPU and on CUDA, PR #1841). That PR's one serving change applies only to a request that names no language, and every request here names English, so the pinned binary serves turbo as the gated one does |
 | Qwen3-ASR 0.6B | ~/models/qwen3-asr-0.6b | qwen3-asr-0.6b.gguf + mmproj-qwen3-asr-0.6b.gguf: llama.cpp's `convert_hf_to_gguf.py`, default `--outtype auto` (BF16 here) |
 | Voxtral Mini 3B | ~/models/voxtral-mini-3b-2507 | voxtral-mini-3b-2507.gguf (8.0 GB, BF16) + mmproj-voxtral-mini-3b-2507.gguf, the same converter |
 
@@ -80,9 +80,17 @@ goinfer pass with an error makes the run exit 1.
 
 ## Queued
 
-As one night job, CUDA cells first (Whisper small, Qwen3-ASR, Voxtral), then the CPU cells in the same order, estimated at 150
-minutes with the queue's default timeout of twice that. goinfer's Voxtral passes are most of it. The estimate comes from the smoke on
-two clips per arm, taken by day with the box at a load of 30 to 60 from other work, with the CPU-bound parts scaled for a quiet box.
+Two night jobs on 2026-12-17, back to back from 22:00, because the whole run is over the queue's 3-hour limit for one job. Each cell's
+four passes run inside one job, so every ratio is still same-session.
+
+- **Part a** (estimated 120 minutes): the CUDA cells (Whisper small, large-v3-turbo, Qwen3-ASR, Voxtral), then Whisper small and
+  Qwen3-ASR on the CPU.
+- **Part b** (estimated 145 minutes): Voxtral and large-v3-turbo on the CPU. goinfer's Voxtral passes and whisper.cpp's turbo passes
+  (4 threads, its default) are most of it.
+
+The estimates come from the smoke on two clips per arm, taken by day with the box at a load of 30 to 60 from other work, with the
+CPU-bound parts scaled for a quiet box. Unscaled, the same smoke gives about 160 and 236 minutes, inside the queue's default timeout
+of twice the estimate.
 
 ## Found while building it
 

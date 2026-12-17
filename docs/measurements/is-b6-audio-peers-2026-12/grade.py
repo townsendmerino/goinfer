@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IS-B6's grader (REGISTRATION.md beside this file). Usage: grade.py <cells.jsonl> [refs.json]
+"""IS-B6's grader (REGISTRATION.md beside this file). Usage: grade.py <cells.jsonl>... (both parts' files; refs from --refs, else S14's clip set)
 
 Per (model, backend), from the RUN passes G1 P2 P3 G4 (a void pass replaced by its re-run, tag suffix "r", when that is valid):
   RTF of a pass = sum of audio seconds / sum of wall seconds over the 73 clips.
@@ -11,8 +11,11 @@ Per (model, backend), from the RUN passes G1 P2 P3 G4 (a void pass replaced by i
 A pass with an error (the peer cannot run the model, an out-of-memory, a crash) is listed with its error and its cell is not graded."""
 import json, os, re, statistics as st, sys
 
-cells_p = sys.argv[1]
-refs = json.load(open(sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/goinfer-bench/librispeech-dummy/refs.json")))
+args = sys.argv[1:]
+refs_p = os.path.expanduser("~/goinfer-bench/librispeech-dummy/refs.json")
+if "--refs" in args:
+    i = args.index("--refs"); refs_p = args[i + 1]; del args[i:i + 2]
+refs = json.load(open(refs_p))
 
 # --- copied unchanged from docs/measurements/s14-whisper/s14f_grade.py ---
 TITLES = {"mr": "mister", "mrs": "missus", "dr": "doctor"}
@@ -43,10 +46,10 @@ def wer(clips):
     return 100.0 * sum(dist(norm(refs[i]), norm(clean(c["text"]))) for i, c in zip(ids, clips)) / sum(len(norm(refs[i])) for i in ids)
 
 
-recs = [json.loads(l) for l in open(cells_p) if l.strip()]
+recs = [json.loads(l) for p in args for l in open(p) if l.strip()]
 runs = [r for r in recs if r.get("label") == "RUN"]
 if not runs:
-    sys.exit("no RUN passes in " + cells_p + " (SMOKE and PREFLIGHT lines are never graded)")
+    sys.exit(f"no RUN passes in {args} (SMOKE and PREFLIGHT lines are never graded)")
 by = {}
 for r in runs:
     by.setdefault((r["model"], r["backend"]), {})[r["tag"].rsplit("-", 1)[1]] = r
