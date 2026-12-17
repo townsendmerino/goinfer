@@ -3,6 +3,8 @@ package decoder
 import (
 	"context"
 	"math"
+	"math/rand/v2"
+	"os"
 	"slices"
 	"testing"
 )
@@ -234,4 +236,108 @@ func TestSessionQwenVL_attentionResend(t *testing.T) {
 	}
 	eq, _ := bitEqual(resend.logits, cold.logits)
 	t.Logf("resend logits bit-identical to the cold turn's: %v (cosine %.9f)", eq, logitCosine(resend.logits, cold.logits))
+}
+
+// vlSpansCase is a GenerateVLSpans prompt on a tiny checkpoint: text around image spans whose rows are synthetic features.
+type vlSpansCase struct {
+	name   string
+	dir    string
+	causal bool
+	ids    []int
+	spans  []ImageSpan
+}
+
+// runVLSpans runs one GenerateVLSpans / GenerateVLCausalSpans turn on s (or, with s nil, on the model's whole-prompt path).
+func runVLSpans(t *testing.T, m *Model, s *Session, c vlSpansCase, ids []int, spans []ImageSpan, feats []float32, maxTokens int) vlTurn {
+	t.Helper()
+	var r vlTurn
+	features := func() ([]float32, error) { r.towers++; return feats, nil }
+	sp := SamplingParams{Temperature: 0, LogitProcessor: func(prev []int, logits []float32) {
+		if len(prev) == 0 {
+			r.logits = slices.Clone(logits)
+		}
+	}}
+	var stream <-chan int
+	switch {
+	case s == nil && c.causal:
+		stream, r.gen = m.GenerateVLCausalSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	case s == nil:
+		stream, r.gen = m.GenerateVLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	case c.causal:
+		stream, r.gen = s.GenerateVLCausalSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	default:
+		stream, r.gen = s.GenerateVLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	}
+	for id := range stream {
+		r.tokens = append(r.tokens, id)
+	}
+	if err := r.gen.Err(); err != nil {
+		t.Fatalf("image turn: %v", err)
+	}
+	return r
+}
+
+// TestSessionVLSpans_reuse is IS-B1's gate for the 1-D image generators on a CPU session, on Gemma 3 (bidirectional blocks),
+// Ministral 3 (Pixtral's causal spans) and LFM2 (causal, with conv windows, a recurrent kind the session keeps no checkpoint
+// of). A cold session turn matches the whole-prompt path bit for bit; a resend reuses all but the last row on an attention
+// family, and on LFM2 nothing (no checkpoint), with the same tokens; a text turn extending prompt and reply reuses all of it
+// with no tower call; the same ids under another image's hash reuse nothing past that image's start.
+func TestSessionVLSpans_reuse(t *testing.T) {
+	for _, c := range []vlSpansCase{
+		{"gemma3 bidirectional", "../testdata/gemma3-vl-tiny", false, []int{2, 5, 6, 7, 30, 30, 30, 30, 8, 9, 10, 11}, []ImageSpan{{Pos: 4, Len: 4, Hash: 0xfeed}}},
+		{"ministral3 causal", "../testdata/ministral3-tiny", true, []int{1, 3, 5, 7, 10, 10, 10, 12, 10, 10, 10, 13, 20, 21, 22}, []ImageSpan{{Pos: 4, Len: 3, Hash: 0xfeed}, {Pos: 8, Len: 3, Hash: 0xfeed}}},
+		{"lfm2 causal, recurrent", "../testdata/lfm2-tiny", true, []int{1, 3, 5, 7, 10, 10, 10, 10, 20, 21, 22}, []ImageSpan{{Pos: 4, Len: 4, Hash: 0xfeed}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := os.Stat(c.dir); err != nil {
+				t.Skipf("no fixture: %v", err)
+			}
+			m, err := Load(c.dir, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = m.Close() })
+			hidden, n := m.w.Arch.HiddenDim, imageSpansTotal(c.spans)
+			r := rand.New(rand.NewPCG(7, 11))
+			feats := make([]float32, n*hidden)
+			for i := range feats {
+				feats[i] = float32(r.NormFloat64()) * 0.5
+			}
+			recurrent := m.hasRecurrentState()
+			const maxTokens = 4
+			whole := runVLSpans(t, m, nil, c, c.ids, c.spans, feats, maxTokens)
+			s := m.NewSession(0)
+			cold := runVLSpans(t, m, s, c, c.ids, c.spans, feats, maxTokens)
+			checkBitEqual(t, "a cold session turn against the whole-prompt path", cold.logits, whole.logits)
+			checkReuse(t, "cold", cold, 0, 0, 1)
+
+			resend := runVLSpans(t, m, s, c, c.ids, c.spans, feats, maxTokens)
+			wantReuse, wantTowers := len(c.ids)-1, 0
+			if recurrent {
+				wantReuse, wantTowers = 0, 1
+			}
+			checkReuse(t, "resend", resend, wantReuse, 0, wantTowers)
+			if !slices.Equal(resend.tokens, cold.tokens) {
+				t.Errorf("resend streamed %v, the cold turn %v", resend.tokens, cold.tokens)
+			}
+			eq, _ := bitEqual(resend.logits, cold.logits)
+			t.Logf("resend logits bit-identical to the cold turn's: %v (cosine %.9f)", eq, logitCosine(resend.logits, cold.logits))
+
+			ext := slices.Concat(c.ids, resend.tokens, []int{11, 12})
+			got := runVLSpans(t, m, s, c, ext, c.spans, feats, maxTokens)
+			checkReuse(t, "strict extension", got, len(c.ids)+len(resend.tokens), 0, 0)
+			if want := runVLSpans(t, m, m.NewSession(0), c, ext, c.spans, feats, maxTokens); !slices.Equal(got.tokens, want.tokens) {
+				t.Errorf("strict extension streamed %v, a cold session %v", got.tokens, want.tokens)
+			}
+
+			// At most the text before the image: a windowed ring may not rewind that far exactly, and then goes cold.
+			other := slices.Clone(c.spans)
+			other[0].Hash = 0xbeef
+			got = runVLSpans(t, m, s, c, c.ids, other, feats, maxTokens)
+			t.Logf("another image: reused %d, %d tower calls", got.gen.PrefillReused, got.towers)
+			if got.gen.PrefillReused > c.spans[0].Pos || (recurrent && got.gen.PrefillReused != 0) || got.towers != 1 {
+				t.Errorf("another image: reused %d with %d tower calls; want at most %d (0 when recurrent) and 1", got.gen.PrefillReused, got.towers, c.spans[0].Pos)
+			}
+		})
+	}
 }

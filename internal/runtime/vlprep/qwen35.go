@@ -28,20 +28,27 @@ func PrefillQwen35VL(ctx context.Context, eng *cpuengine.Engine, forcePerToken b
 	return PrefillQwenVLAt(ctx, eng, forcePerToken, len(ids), QwenFill(eng, ids, spans, imageFeats), cache)
 }
 
-// QwenFill is the row source of a Qwen VL prefill over the prompt ids: it writes rows [lo, hi) into dst, embedded and with
-// the image spans' features spliced in (spans absolute in ids, feats every span's rows in order). A Qwen3.5 hybrid's rows are
-// the raw embedding rows; another family's take EmbedNInto's scale and norm.
+// QwenFill is the row source of a Qwen VL prefill over the prompt ids (SplicedFill), except that a Qwen3.5 hybrid's rows are
+// the raw embedding rows.
 func QwenFill(eng *cpuengine.Engine, ids []int, spans []ImageSpan, feats []float32) func(dst []float32, lo, hi int) {
+	if eng.W.Arch.Qwen35 == nil {
+		return SplicedFill(eng, ids, spans, feats)
+	}
 	hidden := eng.W.Arch.HiddenDim
-	raw := eng.W.Arch.Qwen35 != nil
 	return func(dst []float32, lo, hi int) {
-		if raw {
-			for r, id := range ids[lo:hi] {
-				eng.W.Embed.Row(id, dst[r*hidden:(r+1)*hidden])
-			}
-		} else {
-			eng.EmbedNInto(dst, ids[lo:hi])
+		for r, id := range ids[lo:hi] {
+			eng.W.Embed.Row(id, dst[r*hidden:(r+1)*hidden])
 		}
+		SpliceRange(dst, spans, feats, hidden, lo, hi)
+	}
+}
+
+// SplicedFill is the row source of a multimodal prefill over the prompt ids: it writes rows [lo, hi) into dst, embedded
+// (EmbedNInto) and with the image spans' features spliced in (spans absolute in ids, feats every span's rows in order).
+func SplicedFill(eng *cpuengine.Engine, ids []int, spans []ImageSpan, feats []float32) func(dst []float32, lo, hi int) {
+	hidden := eng.W.Arch.HiddenDim
+	return func(dst []float32, lo, hi int) {
+		eng.EmbedNInto(dst, ids[lo:hi])
 		SpliceRange(dst, spans, feats, hidden, lo, hi)
 	}
 }

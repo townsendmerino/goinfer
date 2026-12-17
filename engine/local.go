@@ -106,11 +106,10 @@ func (d Local) lazyConstrained(ctx context.Context, prompt []int, max int, sp de
 func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, gen *decoder.Generation, done func()) {
 	if req.Media != nil {
 		mctx := cost.Off(decoder.WithKVScope(ctx, req.Scope))
-		if md := req.Media; md.Kind == MediaQwen && d.media == nil && d.Pool != nil && !d.Model.ResidentActive() && !d.AdapterBound {
-			// A CPU Qwen image turn takes a session, whose prefix reuse knows images and keeps a hybrid's recurrent checkpoint.
+		if k := req.Media.Kind; k != MediaAudio && k != MediaGemma4 && d.media == nil && d.Pool != nil && !d.Model.ResidentActive() && !d.AdapterBound {
+			// A CPU image turn takes a session, whose prefix reuse knows images and keeps a hybrid's recurrent checkpoint.
 			sess := acquireSession(d.Pool, req.PromptIDs, req.Scope.ReadOnly)
-			stream, gen = sess.GenerateQwenVLDeepstackSpans(mctx, req.PromptIDs, md.Spans, qwenFeatures(md, d.Model.Config().HiddenDim),
-				md.Grids, md.Merge, md.ImageToken, req.MaxTokens, req.Sampling)
+			stream, gen = generateMedia(mctx, sessionMedia{sess, d.Model}, req)
 			return stream, gen, func() { d.Pool.Checkin(sess) }
 		}
 		var m mediaModel = d.Model

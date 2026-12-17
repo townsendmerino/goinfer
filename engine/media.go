@@ -46,8 +46,25 @@ type mediaModel interface {
 
 var _ mediaModel = (*decoder.Model)(nil)
 
-// generateMedia starts req, whose Media is set, on the generator its Kind names, on the model with no session: the resident
-// paths, and on the CPU every kind but MediaQwen (Local.generate gives a CPU Qwen image turn a session).
+// sessionMedia is a CPU session as a mediaModel: its image generators reuse the session's prefix; audio, Gemma 4 images and the
+// config are the model's.
+type sessionMedia struct {
+	*decoder.Session
+	m *decoder.Model
+}
+
+func (s sessionMedia) Config() *decoder.Config { return s.m.Config() }
+
+func (s sessionMedia) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []decoder.ImageSpan, features func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
+	return s.m.GenerateGemma4VLSpans(ctx, ids, spans, features, max, sp)
+}
+
+func (s sessionMedia) GenerateAudio(ctx context.Context, ids []int, pos, n int, features func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
+	return s.m.GenerateAudio(ctx, ids, pos, n, features, max, sp)
+}
+
+// generateMedia starts req, whose Media is set, on the generator its Kind names: the model's, or a CPU session's
+// (sessionMedia).
 func generateMedia(ctx context.Context, m mediaModel, req Request) (<-chan int, *decoder.Generation) {
 	md := req.Media
 	switch md.Kind {
