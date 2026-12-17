@@ -328,7 +328,7 @@ func (e *QwenVisionEncoder) computeViTHidden(pixelValues []float32, gridTHW [][3
 
 	// 3. window reorder (at merge-unit granularity) + the two cu_seqlens.
 	winIdx, cuWin := e.windowIndex(gridTHW)
-	cuFull := cuSeqlensFull(gridTHW)
+	cuFull := qwenFullSegments(gridTHW)
 	groups := nPatches / mergeUnit
 
 	// reorder hidden + freqs into window order, grouping merge_unit patches.
@@ -721,6 +721,10 @@ func (e *QwenVisionEncoder) windowIndex(gridTHW [][3]int) (winIdx, cuWin []int) 
 	}
 	return winIdx, cuWin
 }
+
+// qwenFullSegments is the Qwen2.5-VL CPU tower's full-attention boundaries, a variable so a planted-defect test can
+// merge a video's frame groups into one segment (G-S15b).
+var qwenFullSegments = cuSeqlensFull
 
 // cuSeqlensFull builds the full-attention boundaries: per image, t segments of h*w
 // patches each (HF repeat_interleave(h*w, t).cumsum, padded with a leading 0).

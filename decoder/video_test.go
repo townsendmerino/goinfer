@@ -1,0 +1,158 @@
+package decoder
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/rope"
+	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
+	"github.com/townsendmerino/goinfer/internal/runtime/vlprep"
+	"github.com/townsendmerino/goinfer/multimodal"
+)
+
+// videoTinyGolden is testdata/qwen25vl_video_tiny_golden.json.gz, written by scripts/s15_video_hf_reference.py.
+type videoTinyGolden struct {
+	Meta struct {
+		VideoToken      int `json:"video_token_id"`
+		ImageToken      int `json:"image_token_id"`
+		TokensPerSecond int `json:"tokens_per_second"`
+	} `json:"meta"`
+	Video, Image struct {
+		Grid        [3]int `json:"grid"`
+		PixelValues string `json:"pixel_values"`
+		Features    string `json:"features"`
+	}
+	Layouts map[string]struct {
+		FPS          float64  `json:"fps"`
+		InputIDs     []int    `json:"input_ids"`
+		Spans        [][3]int `json:"spans"` // [pos, len, is video]
+		PositionIDs  [][]int  `json:"position_ids"`
+		RopeDelta    int      `json:"rope_delta"`
+		TimeInterval int      `json:"time_interval"`
+		Logits       string   `json:"logits"`
+		Vocab        int      `json:"vocab"`
+	}
+}
+
+func goldenF32(t *testing.T, s string) []float32 {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make([]float32, len(raw)/4)
+	for i := range out {
+		out[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i:]))
+	}
+	return out
+}
+
+// TestQwen25VLVideo_tiny is G-S15c on the sharpened tiny fixture (norms and biases randomised): a Qwen2.5-VL prompt
+// holding a 3-frame video (grid t = 2), alone and after a still image, at 1, 2 and 4 frames per second, against
+// transformers given the same tower features. The bar, as registered: the m-RoPE positions equal, the last position at
+// cosine >= 0.9999 with an equal argmax, and an equal argmax at every text position after the video. The planted
+// defect, which must miss it: the video's time step ignored (every frame group one position apart, as an image's would
+// be). It is not visible at 4 fps, where transformers' step is 0, so it is graded on the other rates only.
+func TestQwen25VLVideo_tiny(t *testing.T) {
+	const ckpt = "../testdata/qwen25vl-video-tiny"
+	var g videoTinyGolden
+	raw, err := readTwoImageGolden("../testdata/qwen25vl_video_tiny_golden.json.gz")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(ckpt, Options{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	const merge, bar = 2, 0.9999
+	ctx := context.Background()
+	vfeat, ifeat := goldenF32(t, g.Video.Features), goldenF32(t, g.Image.Features)
+	allLogits := func(ids []int, spans []ImageSpan, feats []float32, pos [][3]int) [][]float32 {
+		c := m.NewCache(len(ids))
+		cc := m.cpuCache(c)
+		cc.MRopePos, cc.MRopeDelta = pos, rope.MRoPEDelta(pos, len(ids))
+		e := m.cpuEngine()
+		hN, err := vlprep.PrefillSpliced(ctx, &e, ids, spans, feats, cc, false)
+		if err != nil {
+			t.Fatalf("prefill: %v", err)
+		}
+		return rowsOf(m.lmHeadN(hN, len(ids)), len(ids))
+	}
+	for name, l := range g.Layouts {
+		step := multimodal.QwenVideoTimeStep(g.Meta.TokensPerSecond, 2, l.FPS)
+		if step != l.TimeInterval {
+			t.Errorf("%s: time step %d, transformers %d", name, step, l.TimeInterval)
+		}
+		var spans []ImageSpan
+		var grids [][3]int
+		var feats []float32
+		for _, s := range l.Spans {
+			if s[2] == 1 {
+				spans = append(spans, ImageSpan{Pos: s[0], Len: s[1], Video: true, TimeStep: step})
+				grids, feats = append(grids, g.Video.Grid), append(feats, vfeat...)
+			} else {
+				spans = append(spans, ImageSpan{Pos: s[0], Len: s[1]})
+				grids, feats = append(grids, g.Image.Grid), append(feats, ifeat...)
+			}
+		}
+		pos, err := qwenMRoPEPositions(l.InputIDs, spans, grids, merge, g.Meta.ImageToken)
+		if err != nil {
+			t.Fatalf("%s: positions: %v", name, err)
+		}
+		samePos := true
+		for i := range pos {
+			for a := range 3 {
+				samePos = samePos && pos[i][a] == l.PositionIDs[a][i]
+			}
+		}
+		if !samePos || rope.MRoPEDelta(pos, len(l.InputIDs)) != l.RopeDelta {
+			t.Errorf("%s: m-RoPE positions (or delta %d, transformers %d) differ from transformers'", name, rope.MRoPEDelta(pos, len(l.InputIDs)), l.RopeDelta)
+		}
+		want := rowsOf(goldenF32(t, l.Logits), len(l.InputIDs))
+		videoEnd := 0
+		for _, s := range spans {
+			if s.Video {
+				videoEnd = s.Pos + s.Len
+			}
+		}
+		grade := func(got [][]float32) (cos float64, pass bool) {
+			n := len(want) - 1
+			cos = logitCosine(got[n], want[n])
+			pass = cos >= bar
+			for i := videoEnd; i <= n; i++ {
+				pass = pass && sampling.Argmax(got[i]) == sampling.Argmax(want[i])
+			}
+			return cos, pass
+		}
+		cos, pass := grade(allLogits(l.InputIDs, spans, feats, pos))
+		t.Logf("%s: step %d, last cosine %.7f, pass %v", name, step, cos, pass)
+		if !pass {
+			t.Errorf("%s: misses the bar (last cosine %.7f >= %.4f, argmax equal after the video)", name, cos, bar)
+		}
+		if step == 1 || step == 0 {
+			continue
+		}
+		flat := make([]ImageSpan, len(spans))
+		for i, s := range spans {
+			flat[i] = s
+			flat[i].TimeStep = 1
+		}
+		bad, err := qwenMRoPEPositions(l.InputIDs, flat, grids, merge, g.Meta.ImageToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bcos, bpass := grade(allLogits(l.InputIDs, spans, feats, bad))
+		t.Logf("%s: planted defect, time step ignored: last cosine %.7f, pass %v", name, bcos, bpass)
+		if bpass {
+			t.Errorf("%s: BLIND: the video's time step ignored still clears the bar (cosine %.7f)", name, bcos)
+		}
+	}
+}

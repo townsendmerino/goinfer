@@ -21,10 +21,12 @@ type ImagePrep struct {
 	DeepSets int
 }
 
-// ImageSpan locates one image placeholder run in an encoded prompt.
+// ImageSpan locates one image or video placeholder run in an encoded prompt; Video and TimeStep as decoder.ImageSpan's.
 type ImageSpan struct {
 	Pos, Len int
 	Hash     uint64
+	Video    bool
+	TimeStep int
 }
 
 // VisionInput is an assembled multimodal prompt ready for generation.

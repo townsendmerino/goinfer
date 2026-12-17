@@ -542,7 +542,7 @@ func (m *Model) QwenVLTeacherForcedLogitsForTest(ctx context.Context, ids, path 
 	if len(path) == 0 {
 		return nil, fmt.Errorf("decoder: an empty path")
 	}
-	mropePos, err := rope.MRoPEPositions(ids, imageToken, gridTHW, merge)
+	mropePos, err := qwenMRoPEPositions(ids, spans, gridTHW, merge, imageToken)
 	if err != nil {
 		return nil, err
 	}

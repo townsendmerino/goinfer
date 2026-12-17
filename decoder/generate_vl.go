@@ -306,7 +306,7 @@ func (m *Model) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, spa
 			return
 		}
 		lastEnd := spans[len(spans)-1].Pos + spans[len(spans)-1].Len
-		mropePos, err := rope.MRoPEPositions(ids, imageToken, gridTHW, merge)
+		mropePos, err := qwenMRoPEPositions(ids, spans, gridTHW, merge, imageToken)
 		if err != nil {
 			g.err = err
 			return
