@@ -67,7 +67,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 > - **Release binaries.** `goinfer-serve-linux-{amd64,arm64}` is built from `cuda/cmd/serve` with `CGO_ENABLED=0 -tags cuda`: **CUDA is cgo-free, so a downloaded Linux
 >   binary on an NVIDIA box does Gemma 3 images with the resident tower** (run: `encoder int8/cuda-resident`, 4.9 s for a cold image). The darwin binaries carry Metal (no tower,
 >   see above) and the Windows binaries are CPU. WebGPU is in **no** release binary: it is the one cgo build (`-tags gpu`, `gpu/cmd/serve`), and its resident tower needs
->   `--ctx` small enough to leave VRAM for it (on an 8 GB card the default aborts startup). `goinfer-chat --image` is GLM-OCR only; `demo/agent` images are Gemma 3 only (tower
+>   `--ctx` small enough to leave VRAM for it (on an 8 GB card the default aborts startup). `goinfer-chat --image` takes every family serve takes images for, and `--audio` the audio-in families, through serve's own loader (`internal/app/serveapp/towerload/towerload.go:Attach`); `demo/agent` images are Gemma 3 only (tower
 >   `cpu` or `webgpu`).
 > - **Numbers, each with its record.** CPU SigLIP tower **31.3 s/image**, recorded 2026-09-08 (`docs/benchmarks.md` §A "Vision tower CPU prefill"), not re-measured. CUDA Gemma 3
 >   tower **26.0 s -> 4.1 s/image (6.4x)**, recorded 2026-09-21 (`docs/measurements/vision-tower-mma-2026-09-21.md`; the fused kernel is the default by the owner's override,
