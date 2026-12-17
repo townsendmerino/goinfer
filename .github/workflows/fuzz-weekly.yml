@@ -40,6 +40,7 @@ jobs:
           - { pkg: tokenizer, fn: FuzzLoadTekken }
           - { pkg: tokenizer, fn: FuzzLoadPack }
           - { pkg: multimodal, fn: FuzzParseQwen3PreprocessConfig }
+          - { pkg: internal/chat/jinja, fn: FuzzJinjaEval }
           # serving request parsers (a panic here is a remote DoS on the server)
           - { pkg: internal/app/serveapp, fn: FuzzServeChatRequest }
           - { pkg: internal/app/serveapp, fn: FuzzServeMessagesRequest }

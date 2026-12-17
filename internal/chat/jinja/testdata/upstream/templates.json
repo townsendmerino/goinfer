@@ -1,0 +1,26 @@
+{
+ "smollm3": {
+  "repo": "HuggingFaceTB/SmolLM3-3B",
+  "bos_token": "",
+  "eos_token": "<|im_end|>",
+  "revision": "fcdab600285a1a9288ed2b08a38e2499bb9cca79"
+ },
+ "olmo3": {
+  "repo": "allenai/Olmo-3-7B-Instruct",
+  "bos_token": "<|endoftext|>",
+  "eos_token": "<|endoftext|>",
+  "revision": "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
+ },
+ "deepseek_v3": {
+  "repo": "deepseek-ai/DeepSeek-V3",
+  "bos_token": "<｜begin▁of▁sentence｜>",
+  "eos_token": "<｜end▁of▁sentence｜>",
+  "revision": "e815299b0bcbac849fa540c768ef21845365c9eb"
+ },
+ "glm45": {
+  "repo": "zai-org/GLM-4.5",
+  "bos_token": "",
+  "eos_token": "<|endoftext|>",
+  "revision": "cbb2c7cfb52fa128a9660cb1a7a78e017899e115"
+ }
+}

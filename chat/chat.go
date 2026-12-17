@@ -15,7 +15,8 @@
 //     checked structurally (TestRenderTools_declarations).
 //
 // Detect picks the renderer from the GGUF/HF tokenizer.chat_template string, falling back to a special-token heuristic for a bare
-// checkpoint with no template. An unrecognized template is an explicit error; the caller then does a raw completion.
+// checkpoint with no template. An unrecognized template is an explicit error; the caller then does a raw completion, or
+// interprets the checkpoint's own template with CompileJinja.
 package chat
 
 import (
