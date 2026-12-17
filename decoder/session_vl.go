@@ -198,10 +198,13 @@ func (s *Session) GenerateQwenVLDeepstackSpans(ctx context.Context, ids []int, s
 		if from == len(ids) { // an exact repeat restored with its prompt's last logits
 			logits = slices.Clone(s.vl.ckpt.seed)
 		} else {
-			saving := s.cache.c.HasRecurrentState() && !kvScopeOf(ctx).ReadOnly
+			// A turn resumed at the checkpoint Keep's row asks for (a resend parting where its last turn did) keeps it there.
+			sc := kvScopeOf(ctx)
+			held := s.vl.ckpt != nil && s.vl.ckpt.n == from && vlprep.CheckpointRow(sc.Keep, 0, len(ids), spans) == from
+			saving := s.cache.c.HasRecurrentState() && !sc.ReadOnly && !held
 			q := len(ids)
 			if saving && deep == nil {
-				q = vlprep.CheckpointRow(kvScopeOf(ctx).Keep, from, len(ids), spans)
+				q = vlprep.CheckpointRow(sc.Keep, from, len(ids), spans)
 			}
 			var save func(q int, logits []float32)
 			if saving {

@@ -3,6 +3,7 @@
 package decoder
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -95,6 +96,32 @@ func TestSessionQwenVLReal_resend(t *testing.T) {
 			resend1 := f.run(t, s, scope, ids, spans, 1)
 			resendDur := time.Since(t0)
 			resend := f.run(t, s, scope, ids, spans, 8)
+			ttft := func(s *Session) time.Duration { // the prefill alone: start to the first logits decode samples from
+				t0 := time.Now()
+				var d time.Duration
+				sp := SamplingParams{LogitProcessor: func(prev []int, _ []float32) {
+					if len(prev) == 0 {
+						d = time.Since(t0)
+					}
+				}}
+				var st <-chan int
+				var g *Generation
+				features := func() ([]float32, [][]float32, error) { return feats, nil, nil }
+				ctx := WithKVScope(context.Background(), scope)
+				if s == nil {
+					st, g = m.GenerateQwenVLDeepstackSpans(ctx, ids, spans, features, [][3]int{grid}, qwen35VLMerge, cfg.ImageToken, 1, sp)
+				} else {
+					st, g = s.GenerateQwenVLDeepstackSpans(ctx, ids, spans, features, [][3]int{grid}, qwen35VLMerge, cfg.ImageToken, 1, sp)
+				}
+				for range st {
+				}
+				if err := g.Err(); err != nil {
+					t.Fatal(err)
+				}
+				return d
+			}
+			t.Logf("exploratory, one pair: to the first logits, whole-prompt path %v (tower rows given), session resend %v",
+				ttft(nil).Round(time.Millisecond), ttft(s).Round(time.Millisecond))
 			want := len(ids)
 			if tc.keep > 0 {
 				want = tc.keep
