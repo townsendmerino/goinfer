@@ -64,6 +64,22 @@ of detecting a language when the caller names none. goinfer ignored the field an
 come to `<|en|>`, so the 73-clip gate cannot tell them apart. `TestGenerate_configLanguage` (red on all three spellings
 before the change) holds the transformers behaviour in `promptFor`, which short-form and long-form share.
 
+## whisper-large-v3
+
+**G-B3a, CPU: PASS.** The same two arms; the goinfer arm's test binary was built at `3d07a40a7` (the configured-language
+change, which does not touch a checkpoint whose config names no language, as large-v3's does not):
+
+```
+73 clips, 1150 reference words
+  transformers float32 WER 4.00%   goinfer float32 WER 4.00%
+G-S14f3: byte-equal texts on 73/73 (bar >= 70.0); |WER diff| = 0.00 pts (bar <= 0.30): PASS
+record: language detected differently on 0/73 clips
+```
+
+2,846 s for the goinfer arm and 2,996 s for the transformers arm, again side by side on a loaded box. The prediction that
+large-v3 was the likeliest to lose a clip (32 decoder layers) did not come true: it lost none. Not run on CUDA: the
+device gate is scoped to turbo, so large-v3 on CUDA is unchecked (not measured either way, including whether it fits).
+
 ## Not yet read
 
-whisper-large-v3 and distil-large-v3: their arms are running; they are graded here when they finish.
+distil-large-v3: its arms are running; it is graded here when they finish.
