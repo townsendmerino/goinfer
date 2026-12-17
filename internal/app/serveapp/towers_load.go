@@ -263,14 +263,22 @@ func (s *server) loadGemma4VisionTower(dir string, int8Tower bool, backend strin
 			}
 			at := &gemma4Audio{Dir: dir, Tok: id}
 			lm.audio = at
-			where := "CPU"
-			if backend == "metal" && slices.Contains(embeddinggemma2.AudioAccelerators(), "metal") {
-				at.Device, where = "metal", "Metal (the conformer blocks; subsample and tail on the CPU)"
-			}
+			var where string
+			at.Device, where = gemma4AudioDevice(backend)
 			fmt.Fprintf(os.Stderr, "Gemma 4 audio input on for %q (audio-token id %d; the tower loads on the first clip, %s) from %s\n", lm.name, id, where, dir)
 		}
 	}
 	return nil
+}
+
+// gemma4AudioDevice is the audio accelerator Gemma 4's conformer blocks run on for a vision tower on backend, and how serve
+// names the placement: the backend's own when this binary registers one for it (Metal, CUDA), else the CPU ("").
+func gemma4AudioDevice(backend string) (device, where string) {
+	names := map[string]string{"metal": "Metal", "cuda": "CUDA"}
+	if n, ok := names[backend]; ok && slices.Contains(embeddinggemma2.AudioAccelerators(), backend) {
+		return backend, n + " (the conformer blocks; subsample and tail on the CPU)"
+	}
+	return "", "CPU"
 }
 
 func (s *server) loadQwenASR(dir string) error {

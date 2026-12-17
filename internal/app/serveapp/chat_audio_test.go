@@ -4,10 +4,13 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/chat"
+	"github.com/townsendmerino/goinfer/embeddinggemma2"
+	"github.com/townsendmerino/goinfer/internal/audio"
 )
 
 // wavBytes is a RIFF WAV of n silent 16-bit mono samples at rate Hz.
@@ -104,5 +107,18 @@ func TestGemma4AudioPrompt_refusals(t *testing.T) {
 	binary.LittleEndian.PutUint16(b24[34:], 24)
 	if _, err := at.ClipPrompt(lm.audioModel(), tmpl, "", turns(), 0, imageRef{Data: b24, Audio: true}); err == nil || !strings.Contains(err.Error(), "24-bit") {
 		t.Errorf("24-bit clip: %v", err)
+	}
+}
+
+// TestGemma4AudioDevice_takesTheBackendsTower: Gemma 4's audio blocks go to the serving backend's audio accelerator when the
+// binary registers one for it, CUDA as well as Metal, and stay on the CPU for a backend with none or no backend at all.
+func TestGemma4AudioDevice_takesTheBackendsTower(t *testing.T) {
+	embeddinggemma2.RegisterAudioAccelerator("cuda", func(*audio.Gemma4AudioEncoder) (embeddinggemma2.AudioAccelerator, error) {
+		return nil, fmt.Errorf("a test registration; never built")
+	})
+	for _, c := range []struct{ backend, want string }{{"cuda", "cuda"}, {"webgpu", ""}, {"", ""}} {
+		if got, where := gemma4AudioDevice(c.backend); got != c.want || (got == "") != (where == "CPU") {
+			t.Errorf("backend %q: device %q (%s), want %q", c.backend, got, where, c.want)
+		}
 	}
 }
