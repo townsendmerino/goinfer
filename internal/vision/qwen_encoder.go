@@ -48,6 +48,7 @@ type QwenEncoderConfig struct {
 	WindowSize          int    `json:"window_size"`
 	FullattBlockIndexes []int  `json:"fullatt_block_indexes"`
 	HiddenAct           string `json:"hidden_act"`
+	TokensPerSecond     int    `json:"tokens_per_second"` // the m-RoPE time scale for video; the tower itself does not read it
 }
 
 // validate rejects a config whose dimensions would divide-by-zero or

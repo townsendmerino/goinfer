@@ -175,7 +175,14 @@ func LoadQwen25Vision(targets []Target, dir string, int8Tower bool, backend stri
 		if q.ImgTok < 0 {
 			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.QwenImagePad)
 		}
-		fmt.Fprintf(os.Stderr, "loaded Qwen2.5-VL vision tower for %q (merge %d, image-pad id %d, tower on %s) from %s\n", t.TowerName(), q.Merge, q.ImgTok, where, dir)
+		if id, ok := t.TowerTokenizer().TokenID(multimodal.QwenVideoPad); ok && id > 0 {
+			q.VideoPad = id
+		}
+		q.TokensPerSecond = enc.Cfg.TokensPerSecond
+		if q.TokensPerSecond <= 0 {
+			q.TokensPerSecond = 4 // Qwen2_5_VLVisionConfig's default
+		}
+		fmt.Fprintf(os.Stderr, "loaded Qwen2.5-VL vision tower for %q (merge %d, image-pad id %d, video-pad id %d, tower on %s) from %s\n", t.TowerName(), q.Merge, q.ImgTok, q.VideoPad, where, dir)
 	}
 	return nil
 }

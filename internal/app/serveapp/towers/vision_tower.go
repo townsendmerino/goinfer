@@ -49,12 +49,16 @@ func (g *Gemma3Vision) Prep(hiddenDim int, img media.ImageRef) (ImagePrep, error
 	return p, nil
 }
 
-// Qwen25Vision holds Qwen2.5-VL's ViT encoder and preprocessing grid.
+// Qwen25Vision holds Qwen2.5-VL's ViT encoder and preprocessing grid. It takes video (VideoTower): VideoPad is the
+// <|video_pad|> id (0 when the tokenizer has none, and then no video) and TokensPerSecond the vision config's
+// tokens_per_second, which scales a video's m-RoPE time step.
 type Qwen25Vision struct {
 	QwenGrid
-	Enc     *vision.QwenVisionEncoder
-	devMu   sync.Mutex
-	Require bool
+	Enc             *vision.QwenVisionEncoder
+	devMu           sync.Mutex
+	Require         bool
+	VideoPad        int
+	TokensPerSecond int
 }
 
 func (q *Qwen25Vision) Family() string  { return "Qwen2.5-VL" }
@@ -64,7 +68,13 @@ func (q *Qwen25Vision) Grid() *QwenGrid { return &q.QwenGrid }
 func (q *Qwen25Vision) DeepSets() int   { return 0 }
 func (q *Qwen25Vision) Close()          { q.Enc.Close() }
 
+// Prep preprocesses one image; an animated GIF becomes a video (gifVideo) when the tokenizer has the video token.
 func (q *Qwen25Vision) Prep(hiddenDim int, img media.ImageRef) (ImagePrep, error) {
+	if q.VideoPad > 0 {
+		if p, ok, err := q.gifVideo(hiddenDim, img); ok || err != nil {
+			return p, err
+		}
+	}
 	return qwenPrep(hiddenDim, q, img)
 }
 

@@ -186,6 +186,15 @@ def real():
                                                 video_grid_thw=inp["video_grid_thw"], second_per_grid_ts=inp["second_per_grid_ts"])
         logits = model(**inp).logits[0].numpy()
         gen = model.generate(**inp, max_new_tokens=24, do_sample=False)
+        # Greedy through the model's own forward with its KV cache. transformers 5.15's generate() leaves this path at
+        # token 8 on this clip, where the forward itself prefers the other token by 0.92 nats; both are recorded.
+        first = model(**inp, use_cache=True)
+        past, lg, fwd = first.past_key_values, first.logits[0, -1], []
+        for _ in range(24):
+            fwd.append(int(lg.argmax()))
+            nxt = torch.tensor([[fwd[-1]]])
+            o = model(input_ids=nxt, past_key_values=past, use_cache=True, mm_token_type_ids=torch.zeros_like(nxt))
+            past, lg = o.past_key_values, o.logits[0, -1]
     ids = inp["input_ids"][0].tolist()
     write_gz(os.path.join(out, "golden.json.gz"), {
         "meta": {"note": "S15 G-S15b/c real: Qwen2.5-VL-3B, 8 frames panned across testdata/gemma3_preprocess_image.png, fps 2; transformers 5.15.0, float32, CPU",
@@ -195,7 +204,7 @@ def real():
         "pixel_values": b64f32(inp["pixel_values_videos"].numpy()), "features": b64f32(feat),
         "position_ids": pos[:, 0].tolist(), "rope_delta": int(delta[0, 0]),
         "logits_last": b64f32(logits[-1]), "argmax": logits.argmax(-1).tolist(),
-        "continuation": gen[0, len(ids):].tolist(),
+        "continuation": gen[0, len(ids):].tolist(), "continuation_forward": fwd,
         "reply": proc.decode(gen[0, len(ids):], skip_special_tokens=True),
     })
 

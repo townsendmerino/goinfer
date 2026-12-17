@@ -7,7 +7,6 @@ import (
 	"github.com/townsendmerino/goinfer/chat"
 	"github.com/townsendmerino/goinfer/internal/app/serveapp/media"
 	"github.com/townsendmerino/goinfer/internal/codec"
-	"github.com/townsendmerino/goinfer/multimodal"
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
@@ -61,7 +60,7 @@ func ImageSpans(runs [][2]int, preps []ImagePrep, kind string) ([]ImageSpan, [][
 			unit := map[string]string{"qwen": "pads", "gemma4": "soft tokens", "gemma3": "soft tokens", "pixtral": "tokens", "lfm2vl": "tokens"}[kind]
 			return nil, nil, fmt.Errorf("image placeholder run = %d %s, want %d (tokenizer/template mismatch)", runs[r][1], unit, p.N)
 		}
-		spans = append(spans, ImageSpan{Pos: runs[r][0], Len: p.N, Hash: p.Hash})
+		spans = append(spans, ImageSpan{Pos: runs[r][0], Len: p.N, Hash: p.Hash, Video: p.Video, TimeStep: p.TimeStep})
 		grids = append(grids, p.Grid)
 		r++
 	}
@@ -111,13 +110,23 @@ type ImagesPromptArgs struct {
 	WrapCache func(tower func() ([]float32, error), raw []byte) func() ([]float32, error)
 }
 
-// AssembleImagesPrompt prepares imgs on a.Vision, splices their blocks into a.Turns[a.Idx], encodes segments, and locates spans.
+// AssembleImagesPrompt prepares imgs (images, or videos on a VideoTower) on a.Vision, splices their blocks into a.Turns[a.Idx], encodes segments, and locates spans.
 func AssembleImagesPrompt(a ImagesPromptArgs) (VisionInput, error) {
 	kind := a.Vision.Kind()
 	preps := make([]ImagePrep, len(a.Imgs))
 	blocks := make([]string, len(a.Imgs))
 	for k, img := range a.Imgs {
-		p, err := a.Vision.Prep(a.HiddenDim, img)
+		var p ImagePrep
+		var err error
+		if img.Video != nil {
+			vt, ok := a.Vision.(VideoTower)
+			if !ok || vt.VideoTok() <= 0 {
+				return VisionInput{}, fmt.Errorf("%s does not take video; send the frames you need as images", a.Vision.Family())
+			}
+			p, err = vt.PrepVideo(a.HiddenDim, *img.Video)
+		} else {
+			p, err = a.Vision.Prep(a.HiddenDim, img)
+		}
 		if err != nil {
 			if len(a.Imgs) > 1 {
 				return VisionInput{}, fmt.Errorf("image %d of %d: %w", k+1, len(a.Imgs), err)
@@ -142,7 +151,7 @@ func AssembleImagesPrompt(a ImagesPromptArgs) (VisionInput, error) {
 	if err != nil {
 		return VisionInput{}, fmt.Errorf("encode: %w", err)
 	}
-	runs := multimodal.FindImageRuns(ids, a.Vision.ImageTok())
+	runs := mediaRuns(ids, a.Vision)
 	spans, grids, err := ImageSpans(runs, preps, kind)
 	if err != nil {
 		return VisionInput{}, err

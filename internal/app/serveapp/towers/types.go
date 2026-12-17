@@ -10,7 +10,8 @@ import (
 	"github.com/townsendmerino/goinfer/tokenizer"
 )
 
-// ImagePrep holds one preprocessed image's block text, placeholder count, and lazy tower runner.
+// ImagePrep holds one preprocessed image's or video's block text, placeholder count, and lazy tower runner. Video and
+// TimeStep mark a Qwen-VL video's run (ImageSpan's).
 type ImagePrep struct {
 	N        int
 	RunLens  []int
@@ -19,6 +20,8 @@ type ImagePrep struct {
 	Hash     uint64
 	Grid     [3]int
 	DeepSets int
+	Video    bool
+	TimeStep int
 }
 
 // ImageSpan locates one image or video placeholder run in an encoded prompt; Video and TimeStep as decoder.ImageSpan's.
