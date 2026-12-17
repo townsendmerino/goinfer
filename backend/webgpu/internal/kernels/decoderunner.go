@@ -299,6 +299,9 @@ type RunModel struct {
 	// does not go through BuildResident) leaves it at its Go zero value, and that must stay the SiLU behavior those tests
 	// assume. BuildResident sets it to `m.BackendView().GatedAct() == 0`. Why: docs/code-notes/gpu.md#runModel.gatedGELU.
 	GatedGELU bool
+	// GatedGELUErf (FeatGatedGELUErf, Spark-X2.5) selects exact-erf gelu(gate)·up over SiLU/GELU-tanh in the gated MLP.
+	// Mutually exclusive with GatedGELU; batched prefill declines it (RunModelToPrefill).
+	GatedGELUErf bool
 	// pleDim is a Gemma 4 E-model's per-layer input width; 0 for every other model. With it the resident row is
 	// [hidden ‖ layers·pleDim] and each dense layer runs the per-layer-embedding branch.
 	PleDim int
@@ -310,6 +313,8 @@ type RunModel struct {
 	// PostOnlyNorm (FeatPostOnlyNorm) is a model whose attention and FFN layers carry no pre-norm: AttnNorm and MlpNorm are nil there,
 	// and the sublayer's input is quantized as it is.
 	PostOnlyNorm bool
+	// PostNormEps (FeatPostNormEps, Muse Glimmer) is the epsilon for post-attention and post-MLP sandwich norms; 0 falls back to NormEps.
+	PostNormEps float32
 	// AttnTemp (decoder.FeatAttnTemp, Ministral 3) is the query's attention temperature at a token's position, applied after
 	// RoPE; nil is off. Scaling q scales each score q·k by the same factor, so the runner multiplies it into the attention
 	// uniform's score scale per token instead of touching q. The batched prefill applies none and declines (RunModelToPrefill).
@@ -443,10 +448,14 @@ func (c *Context) newDecodeRunner(m RunModel, hidden, nH, nKV, hd, inter, start 
 		c: c, vocab: m.LmHead.nRows(), logitsHost: make([]float32, m.LmHead.nRows()),
 		nLayers: len(m.Layers), lmHead: m.LmHead, hidden: hidden, pleDim: m.PleDim, actG32: m.ActG32,
 	}
+	postEps := m.PostNormEps
+	if postEps == 0 {
+		postEps = eps
+	}
 	b := &decodeRunnerBuild{
 		c: c, m: m, r: r,
 		hidden: hidden, nH: nH, nKV: nKV, hd: hd, inter: inter, start: start,
-		eps: eps, scale: scale, addOne: addOne, half: half,
+		eps: eps, postEps: postEps, scale: scale, addOne: addOne, half: half,
 		tempOff:   AttnTempOffForTest,
 		geomCache: map[[4]int]*attnGeom{},
 	}

@@ -497,10 +497,15 @@ func listingLine(f pull.Listed) string {
 }
 
 // runHint is what pull prints after fetching a checkpoint: how to open it. An embedding encoder opens as serve's
-// embedding model, not as a --model.
+// embedding model, not as a --model. A vision family opens in goinfer-serve, which takes images as image_url parts:
+// goinfer-chat's --image is GLM-OCR's alone, so GLM-OCR keeps the --model hint.
 func runHint(p pull.Plan, path string) string {
 	if p.Family == pull.EncoderFamily {
 		return fmt.Sprintf("\nserve it as the embedding model:\n  serve --embed-model %s\n", path)
+	}
+	if p.Family != "glm_ocr" && pull.FamilyReadsImages(p.Family) {
+		return fmt.Sprintf("\nserve it (it reads images):\n  goinfer-serve -model %s\n"+
+			"  then send an image as an image_url content part (a data: URI) to /v1/chat/completions; docs/multimodal.md\n", path)
 	}
 	return modelHint(path)
 }

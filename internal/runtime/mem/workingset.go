@@ -67,6 +67,13 @@ func PredictedMoETokPerSec(activeBytesPerToken int64, hitRate float64) float64 {
 	return 1 / ioSeconds
 }
 
+// MoECeilingLine is the load line for a kind ("paged", "mapped") of MoE working-set prediction: an I/O ceiling, since
+// PredictedMoETokPerSec counts the expert reads alone and decode runs below it.
+func MoECeilingLine(kind string, tokPerSec float64) string {
+	return fmt.Sprintf("decoder: %s-MoE I/O ceiling ~%.2f tok/s: expert reads alone, compute not counted, so decode runs slower "+
+		"(a prior, not a measurement — see moeHitRatePrior's own doc comment)", kind, tokPerSec)
+}
+
 // PredictMoEWorkingSet predicts a model's decode rate from its routed experts (totalBytes mapped across nExperts
 // experts, budgetBytes of them held resident, nLayers * topK active expert touches per token plus denseCoreBytes read
 // every token). ok is false whenever any input is unknown or non-positive, following the guard contract that every
@@ -99,8 +106,8 @@ func MoEWorkingSetRefusal(modelName string, predicted, floor float64, acceptSlow
 		return nil
 	}
 	return fmt.Errorf(
-		"decoder: %s's paged-MoE working set predicts ~%.2f tok/s (a prior, not a measurement — "+
-			"see moeHitRatePrior's own doc comment) below the %.1f tok/s floor. Pass --accept-slow "+
+		"decoder: %s's paged-MoE working set predicts ~%.2f tok/s at most (an I/O ceiling from a prior, not a measurement — "+
+			"see moeHitRatePrior's own doc comment), below the %.1f tok/s floor. Pass --accept-slow "+
 			"(decoder.Options.AcceptSlowMoE) to load it anyway, or raise -weight-cache to shrink "+
 			"the miss rate this prediction assumes",
 		modelName, predicted, floor)

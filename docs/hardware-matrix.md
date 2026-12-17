@@ -50,7 +50,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Ministral 3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mistral | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | Mixtral | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Muse Glimmer | ✅ | CPU | CPU | CPU |
+| Muse Glimmer | ✅ | ✅ resident | CPU | CPU |
 | Nanbeige | ✅ | CPU | CPU | CPU |
 | Nemotron-H | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | OLMo 1 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -75,7 +75,7 @@ Regenerate with `go test ./decoder -run HardwareMatrix -update`.
 | Qwen4-MoE | ✅ | CPU | ✅ resident | CPU |
 | Seed-OSS | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | SmolLM3 | ✅ | ✅ resident | ✅ resident | ✅ resident |
-| Spark-X2.5 | ✅ | CPU | ✅ resident | ✅ resident |
+| Spark-X2.5 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | StableLM-2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | StarCoder / GPTBigCode | ✅ | ✅ resident | ✅ resident | ✅ resident |
 | StarCoder2 | ✅ | ✅ resident | ✅ resident | ✅ resident |
@@ -131,7 +131,7 @@ admission runs.
 | Gemma 2 | WebGPU | missing: `attn-logit-softcap` |
 | Granite-4.0-H | WebGPU, CUDA, Metal | runner shape: bring-up gate (GOINFER_SSM_RESIDENT unset) |
 | Inkling 2 Mini | WebGPU | missing: `inkling2` |
-| Laguna | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
+| Laguna | WebGPU | missing: `attn-output-gate-softplus`, `per-layer-query-heads` |
 | Laguna | CUDA | layer 0: operation 5 (out-gate): cuda does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Laguna | Metal | layer 0: operation 5 (out-gate): metal does not implement this attention output gate; missing: `per-layer-query-heads` |
 | Ling 3.0 | WebGPU | missing: `kda` |
@@ -141,14 +141,13 @@ admission runs.
 | Llama 4 | CUDA | runner shape: own forward, not bridged; layer 0: operation 2 (rope): cuda does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): cuda does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): cuda has no block for the FFN form Llama 4 MoE |
 | Llama 4 | Metal | runner shape: own forward, not bridged; layer 0: operation 2 (rope): metal does not implement the de-interleaving (mlaRope) rotation; layer 0: operation 3 (qk-norm): metal does not implement the parameter-free L2 QK-norm; layer 1: operation 8 (ffn): metal has no block for the FFN form Llama 4 MoE |
 | Llama-NSA / MoBA | WebGPU, CUDA, Metal | runner shape: own forward, not bridged; missing: `nsa` |
-| Muse Glimmer | WebGPU, CUDA, Metal | missing: `post-norm-eps` |
+| Muse Glimmer | CUDA, Metal | missing: `post-norm-eps` |
 | Nanbeige | WebGPU | missing: `looped-layers` |
 | Nanbeige | CUDA | layer 1: operation 9 (norm): cuda has no step for it; missing: `looped-layers` |
 | Nanbeige | Metal | layer 1: operation 9 (norm): metal has no step for it; missing: `looped-layers` |
 | Phi-3 / Phi-4 | WebGPU, CUDA, Metal | activation hazard: int8 activations, per row (see the note) |
 | Qwen4-MoE | WebGPU | missing: `qwen4` |
 | Qwen4-MoE | Metal | layer 0: operation 0 (qwen4): metal has no step for it |
-| Spark-X2.5 | WebGPU | runner shape: local and global RoPE tables differ in length; missing: `gated-gelu-erf` |
 
 The runner-shape reasons: **own forward, not bridged** is a family whose layers run its own loop on the CPU, which no
 GPU runner reproduces. **Local and global RoPE tables differ in length** is

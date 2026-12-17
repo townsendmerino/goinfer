@@ -133,6 +133,26 @@ fn val(k: u32) -> f32 {
 	n: "p.n",
 })
 
+// GegluErfQuantG32WGSL is GegluErfQuantWGSL with per-32 scales (exact-erf GELU gated MLP).
+var GegluErfQuantG32WGSL = actG32Quant(actG32Value{
+	structP:  "struct P { n: u32, np: u32, _b: u32, _c: u32 };\n",
+	bindings: actG32GatedBindings,
+	helpers: `
+fn erf_approx(x: f32) -> f32 {
+    let ax = abs(x);
+    let t = 1.0 / (1.0 + 0.3275911 * ax);
+    let q = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    let r = 1.0 - q * exp(-ax * ax);
+    return select(r, -r, x < 0.0);
+}
+fn val(k: u32) -> f32 {
+    let x = gate[k];
+    return 0.5 * x * (1.0 + erf_approx(x * 0.7071067811865475)) * up[k];
+}
+`,
+	n: "p.n",
+})
+
 // QuantizeG32WGSL is QuantizeShaderWGSL with per-32 scales, for the single row (d.m == 1) decode quantizes.
 var QuantizeG32WGSL = actG32Quant(actG32Value{
 	structP: "struct QDims { m: u32, n: u32, np: u32, _p: u32 };\n",
@@ -216,7 +236,7 @@ var ActG32PerVectorScaleForTest bool
 
 // actG32Pipes are the per-32 twins a Context compiles on first use (ensureActG32).
 type actG32Pipes struct {
-	rmsQuant, swigluQuant, gegluQuant, quantize, gemv, gemvBias g32Pipe
+	rmsQuant, swigluQuant, gegluQuant, gegluErfQuant, quantize, gemv, gemvBias g32Pipe
 }
 
 // g32Pipe is one compiled pipeline and its bind-group layout.
@@ -244,6 +264,7 @@ func (c *Context) ensureActG32() error {
 		{&p.rmsQuant, "rmsnormQuantG32", RmsnormQuantG32WGSL},
 		{&p.swigluQuant, "swigluQuantG32", SwigluQuantG32WGSL},
 		{&p.gegluQuant, "gegluQuantG32", GegluQuantG32WGSL},
+		{&p.gegluErfQuant, "gegluErfQuantG32", GegluErfQuantG32WGSL},
 		{&p.quantize, "quantizeG32", QuantizeG32WGSL},
 		{&p.gemv, "gemvW8A8G32", gemvSrc(GemvW8A8G32WGSL)},
 		{&p.gemvBias, "gemvW8A8BiasG32", gemvSrc(GemvW8A8BiasG32WGSL)},

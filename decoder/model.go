@@ -467,13 +467,13 @@ func modelFromOptions(w *darch.Weights, be Backend, opts Options) *Model {
 		kvSnaps: kvsnap.NewStore(opts.KVHostBytes), adapters: newAdapterRegistry(), extraBytes: opts.ExtraResidentBytes + recurrentSpecReserve(w.Arch, opts.Drafter)}
 }
 
-// Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a.
-// gguf file, or a prequantized .giw bundle, for any supported family. opts chooses the backend, the
-// weight quantization and the rest. "cpu" is always available. "cuda", "metal" and "webgpu" become
-// available when their module is imported: github.com/townsendmerino/goinfer/backend/cuda (built with -tags cuda),
-// ../backend/metal (on darwin) and .../backend/webgpu (built with -tags gpu). As Options.Backend says, a name not compiled
-// into the binary falls back to cpu. A model that would not fit this machine's memory is refused with an
-// error wrapping ErrWontFitResident.
+// Load loads a model from dir, which is a checkpoint directory (config.json and its safetensors shards), a .gguf file, or a
+// prequantized .giw bundle, for any supported family. opts chooses the backend, the weight quantization and the rest. "cpu"
+// is always available. "cuda", "metal" and "webgpu" become available when their module is imported:
+// github.com/townsendmerino/goinfer/backend/cuda (built with -tags cuda), ../backend/metal (on darwin) and .../backend/webgpu
+// (built with -tags gpu). As Options.Backend says, a name not compiled into the binary falls back to cpu. A model that would
+// not fit this machine's memory is refused with an error wrapping ErrWontFitResident. On darwin and linux it writes a
+// sidecar .giw about the model's size beside a .gguf or safetensors source by default, and maps it; Options.DirectLoad skips it.
 func Load(dir string, opts Options) (*Model, error) {
 	loadCalls.Add(1)
 	ensureCPUSelfTest() // once per process, before any kernel runs concurrently: a CPU kernel tier that disagrees with its reference is stepped down, not trusted
@@ -541,7 +541,7 @@ func Load(dir string, opts Options) (*Model, error) {
 	// The guard may return a smaller context to pin than requested (0 = unrequested, the common case); it is applied to opts here,
 	// before opts.ResidentContext is read again below (resCtxReq) and by the banner, so the user gets a working server with a
 	// visible, honest limit instead of swap on the first big request.
-	pinnedCtx, err := guardFit(fitCheckFor(dir, opts.Quant, quant, opts))
+	pinnedCtx, err := guardFit(fitCheckFor(dir, opts.Quant, quant, opts), !opts.planResidency)
 	if err != nil {
 		closeBackend(be)
 		return nil, err

@@ -159,7 +159,7 @@ func TestFitGuard_fakeProbeReachesEveryOutcome(t *testing.T) {
 		dir := longContextFixture(t, maxCtx)
 		run := func(avail int64, opts Options) (int, error) {
 			setAvail(avail)
-			return guardFit(fitCheckFor(dir, "int4", quantInt4, opts))
+			return guardFit(fitCheckFor(dir, "int4", quantInt4, opts), true)
 		}
 		fitsAt := lowestAvail(t, func(a int64) bool { ctx, err := run(a, Options{}); return err == nil && ctx == 0 })
 		loadsAt := lowestAvail(t, func(a int64) bool { _, err := run(a, Options{}); return err == nil })

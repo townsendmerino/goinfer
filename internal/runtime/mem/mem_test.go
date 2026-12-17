@@ -227,7 +227,7 @@ func TestHostCheck_notOfferedStreamingWhereItCannotPage(t *testing.T) {
 		if got := check(quant).CapNote(2048); strings.Contains(got, flag) != pages {
 			t.Errorf("%s cap note: %q", quant, got)
 		}
-		if got := check(quant).Remedy(); strings.Contains(got, "Re-run goinfer-serve with -stream-weights") != pages {
+		if got := check(quant).Remedy(); strings.Contains(got, "with -stream-weights") != pages {
 			t.Errorf("%s remedy: %q", quant, got)
 		}
 		if got := QuantPages(quant); got != pages {
@@ -247,7 +247,7 @@ func TestHostCheck_notOfferedStreamingWhereItCannotPage(t *testing.T) {
 func TestHostCheck_cpuMoEIsNotOfferedStreaming(t *testing.T) {
 	for _, moe := range []bool{false, true} {
 		c := HostCheck{Name: "m", Quant: "int8", GGUF: true, MaxCtx: 4096, CPUMoE: moe}
-		if got := c.Remedy(); strings.Contains(got, "Re-run goinfer-serve with -stream-weights") == moe ||
+		if got := c.Remedy(); strings.Contains(got, "with -stream-weights") == moe ||
 			moe && !strings.Contains(got, "mixture-of-experts") {
 			t.Errorf("CPUMoE %v remedy: %q", moe, got)
 		}

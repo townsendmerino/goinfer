@@ -591,6 +591,7 @@ type ModelW struct {
 	GatedGELU      bool
 	KVF16          bool
 	QKNormPostRoPE bool
+	PostNormEps    float32
 }
 
 // refusePostRoPEQKNorm is the ModelW decode entry points' refusal of QKNormPostRoPE: attnBlockInto applies QK-norm before

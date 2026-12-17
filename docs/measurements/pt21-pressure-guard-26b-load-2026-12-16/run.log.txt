@@ -1,0 +1,22 @@
+== warm 15:50:32
+   RES  PAGES  SIZE FILE
+  2.8G 737706 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+402.7M 103090 13.4G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.gguf
+settled: some avg10=0.00 after 0 s
+load 2.02 2.13 3.42 MemAvailable 58911 MB
+exit 1; /home/francis/goinfer-logs/pt21/warm.csv
+  128.88 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+  128.88 swap guard (load): baseline pressure=normal, system swap 4260.4 MiB (zram_only=false)
+  131.04 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  143.89 swap guard (load): TRIPPED — kernel memory pressure critical (PSI some avg10=15.4%, full avg10=15.2%); aborting the load of /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+== cold 15:57:24
+RES PAGES  SIZE FILE
+ 0B     0 13.6G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw
+ 0B     0 13.4G /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.gguf
+settled: some avg10=0.89 after 16 s
+load 2.70 2.32 3.25 MemAvailable 59020 MB
+exit 0; /home/francis/goinfer-logs/pt21/cold.csv
+  201.57 swap guard (load): armed for /home/francis/models/gemma4-26b-gguf/gemma-4-26B_q4_0-it.int4.cuda.v19.giw: PSI some>=25% or full>=10%, server swap +512 MiB over baseline, system swap +4096 MiB as a backstop (poll 500ms)
+  201.57 swap guard (load): baseline pressure=normal, system swap 4543.9 MiB (zram_only=false)
+  203.76 cuda: expert cache on: every expert resident does not fit; --moe-cache-experts=false declines to the CPU instead
+  221.40 loaded 30-layer model (hidden 2816, vocab 262144) in 19.83s [backend=cuda [int4 layout: canonical (down, gate/up, qkv)] decode=cuda-resident (int4)]

@@ -235,8 +235,8 @@ route answers **503** with `{"error":"halted","reason":"swap guard tripped: …"
 requests already running are left to finish. It reopens by itself after 30 s with none of it happening. Memory that is
 merely compressed, or swap left full from earlier, does not keep it shut. A load is guarded too, for a `.gguf` built
 directly and for every `.giw` load, the default sidecar included: it aborts with a message naming the reason and the
-model's priced memory terms. A `-stream-weights` load and a safetensors directory loaded without a sidecar are not watched
-while they load, and the server prints `swap guard (load): not armed for <path>` for them. After a model loaded through
+model's priced memory terms; a `-stream-weights` load of a `.giw` is watched like any other. A streamed `.gguf` and a
+safetensors directory loaded without a sidecar are not watched while they load, and the server prints `swap guard (load): not armed for <path>` for them. After a model loaded through
 the admin endpoint or the web UI finishes loading, the serving watch takes a new baseline. `GOINFER_SWAP_GUARD` sets the
 swap limit in MB or `off` (`docs/env-vars.md`); `goinfer-chat` has the load-time half only.
 

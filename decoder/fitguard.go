@@ -214,20 +214,20 @@ func fitDecline(d *mem.Decline) *FitDeclineError {
 }
 
 // guardFit runs the check. It returns the context to PIN (0 meaning leave the caller's request alone, nonzero meaning the guard chose this
-// smaller one, apply it) and the refusal, or (0, nil) to proceed unchanged. It prints the arithmetic to stderr when the load is within
-// fitWarnRatio of refusing, or when it auto-pins.
+// smaller one, apply it) and the refusal, or (0, nil) to proceed unchanged. With report, it prints the arithmetic when the load is within
+// fitWarnRatio of refusing, or when it auto-pins; a load that only prices residency (planResidency) does not, as its caller reports its own plan.
 //
 // Three outcomes, in order: an explicit pin that does not fit is refused (an explicit request that cannot be honoured is refused, not
 // silently downgraded); an unpinned load that does not fit at the model's maximum but does fit at some smaller context >= ctxFloor is
 // auto-pinned to it, reported, and proceeds; an unpinned load that does not fit even at ctxFloor is refused. KV is always priced, at the
 // model's own maximum when nothing is pinned, because nothing else bounds the CPU cache's growth.
-func guardFit(f *fitCheck) (int, error) {
+func guardFit(f *fitCheck, report bool) (int, error) {
 	c := f.check()
 	fit := mem.SolveHost(c.HostLoad, mem.HostMachine(c.Available), c.Policy)
 	if fit.Decline != nil {
 		return 0, fitDecline(fit.Decline)
 	}
-	if fit.Line != "" {
+	if report && fit.Line != "" {
 		logs.Infof("%s", fit.Line)
 	}
 	return fit.PinCtx, nil

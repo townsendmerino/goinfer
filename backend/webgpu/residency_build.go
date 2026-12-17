@@ -64,7 +64,10 @@ func (b *webgpuBackend) newBuild(m residentModel, avail0 int64) *webgpuBuild {
 	w := m.Weights()
 	dims := m.BackendView().Dims() // arch-backed (Cfg may be zero for GGUF/.giw)
 	hidden, nH, nKV, hd, inter, vocab := dims.Hidden, dims.Heads, dims.KVHeads, dims.HeadDim, dims.Inter, dims.Vocab
-	half := m.BackendView().RotaryDim() / 2
+	half := len(m.BackendView().Layer(0).RopeInvFreq())
+	if half == 0 {
+		half = m.BackendView().RotaryDim() / 2
+	}
 	eps := m.NormEps()
 	kvDelivered := m.KVDeliveredFor("webgpu") // the resolver's answer, not the raw request (decoder.ResolveKV)
 	kvF16, kvI8 := kvDelivered == "f16", kvDelivered == "i8"
@@ -456,7 +459,7 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 	sandwichOK := m.BackendView().SandwichNorm()
 	postOnlyOK := m.BackendView().PostOnlyNorm()
 	qkNormWhole := m.BackendView().QKNormWhole() && !qkNormWholeOffForTest
-	rd.rm.QKNormWhole, rd.rm.QKNormPostRoPE, rd.rm.PostOnlyNorm = qkNormWhole, w.Arch.QKNormPostRoPE, postOnlyOK
+	rd.rm.QKNormWhole, rd.rm.QKNormPostRoPE, rd.rm.PostOnlyNorm, rd.rm.PostNormEps = qkNormWhole, w.Arch.QKNormPostRoPE, postOnlyOK, float32(w.Arch.PostNormEps)
 	g4MoE := m.BackendView().HasGemma4MoE() // some layers' feed-forward is Gemma 4's parallel dense and MoE block, which carries its own norms
 	if sandwichOK {
 		for i := range w.Layers {
@@ -490,9 +493,10 @@ func (bs *webgpuBuild) uploadModelLevel() error {
 // prefill over rd.rm, and creates the first runner. The caller releases the partly built decoder on its error.
 func (bs *webgpuBuild) bindRunner() error {
 	m, rd := bs.m, bs.rd
-	rd.rm.KvF16 = bs.kvF16                            // the runner picks the f16 attn/store kernels off this
-	rd.rm.KvI8 = bs.kvI8                              // …or the int8 kernels + scale binds
-	rd.rm.GatedGELU = m.BackendView().GatedAct() == 0 // FeatGatedGELU — decoder's ActKind 0=GELU-tanh (Gemma)
+	rd.rm.KvF16 = bs.kvF16                               // the runner picks the f16 attn/store kernels off this
+	rd.rm.KvI8 = bs.kvI8                                 // …or the int8 kernels + scale binds
+	rd.rm.GatedGELU = m.BackendView().GatedAct() == 0    // FeatGatedGELU — decoder's ActKind 0=GELU-tanh (Gemma)
+	rd.rm.GatedGELUErf = m.BackendView().GatedAct() == 3 // FeatGatedGELUErf — decoder's ActKind 3=exact-erf GELU (Spark-X2.5)
 	// FeatAttnTemp: folded into the attention score scale per token.
 	if beta, _ := m.BackendView().AttnTempParams(); beta != 0 {
 		rd.rm.AttnTemp = m.BackendView().AttnTempScale
