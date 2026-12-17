@@ -1,0 +1,129 @@
+(1) clean set: the LibriSpeech dummy clips
+  1150 reference words; WER off 6.52%  on 7.22%  difference +0.70 pts (bar <= +0.10)
+  texts byte-identical between arms: 27/73
+  clips losing a first or last reference word with VAD on only: 2 ['1272-135031-0020', '1272-141231-0023']
+    1272-128104-0000: off 'Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel.'
+                      on  'Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel.'
+    1272-128104-0003: off "He has grave doubts whether Sir Frederick Layton's work is really Greek after all and can discover in it but little of rocky Ithaca."
+                      on  "He has grave doubts whether Sir Frederick Layton's work is really Greek after all, and can discover in it but little of rocky Ithaca."
+    1272-128104-0004: off "Linnell's pictures are a sort of up-guards-and-atom paintings, and Mason's exquisite idylls are as national as a jingle poem. Mr. Birkut Foster's landscapes smile at one much in the same way that Mr. Carker used to flash his teeth. And Mr. John Collier gives his sitter a cheerful slap on the back, before he says, like a shampoo or a Turkish bath. Next man!"
+                      on  "Linnell's pictures are a sort of Up Guards and Adam paintings, and Mason's exquisite idles are as national as a jingle poem. Mr. Birkut Foster's landscapes smile at one much in the same way that Mr. Karker used to flash his teeth, and Mr. John Collier gives his sitter a cheerful slap on the back. Before he says, like a shampoo or a Turkish bath, next man,"
+    1272-128104-0005: off 'It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate an expression.'
+                      on  'It is obviously unnecessary for us to point out how luminous these criticisms are, how delicate in expression.'
+    1272-128104-0006: off 'Under general principles of art, Mr. Quilter writes with equal lucidity.'
+                      on  'On the general principles of art, Mr. Quilter writes with equal lucidity.'
+    1272-128104-0007: off 'Painting, he tells us, is of a different quality to mathematics, and finish in art is adding more factor.'
+                      on  'Painting, he tells us, is of a different quality to mathematics and finish in art is adding more fact.'
+    1272-128104-0009: off 'He laments most bitterly the divorce that has been made between decorative art and what we usually call pictures, makes a customary appeal to the last judgment and reminds us that in the great days of art Michelangelo was the furnishing upholsterer.'
+                      on  'he laments most bitterly the divorce that has been made between decorative art and what we usually call pictures, makes a customary appeal to the last judgment and reminds us that in the great days of art Michelangelo was the furnishing upholsterer.'
+    1272-128104-0011: off 'In fact, he is quite severe on Mr. Ruskin for not recognizing that a picture should denote the frailty of man, and remarks with pleasing courtesy and felicitous grace that, many phases of feeling,'
+                      on  'In fact, he is quite severe on Mr. Ruskin for not recognizing that a picture should denote the frailty of man, and remarks with pleasing courtesy and felicitous grace that many phases of feeling'
+    1272-128104-0013: off 'Mr. Quilter has missed his chance, for he has failed even to make himself the tupper of painting.'
+                      on  'Mr. Quilder has missed his chance, for he has failed even to make himself the tupper of painting.'
+    1272-128104-0014: off 'by Harry Quilter, M.A.'
+                      on  'by Harry Quilter MA.'
+    1272-135031-0000: off 'Because you were sleeping instead of conquering, the lovely rose princess has become a fiddle without a bow. All poor shaggy sits there, accuing dove.'
+                      on  'Because you were sleeping instead of conquering, the lovely rose princess has become a fiddle without a bow. Oh poor Shaggy sits there accuing dove.'
+    1272-135031-0002: off 'I have remained a prisoner only because I wished to be one." And with this he stepped forward and burst the stout chains as easily as if they had been threads.'
+                      on  'I have remained a prisoner only because I wished to be one. And with this, he stepped forward and burst the stout chains as easily as if they had been threads.'
+    1272-135031-0004: off 'The king has fled to disgrace and your friends are asking for you.'
+                      on  'The king has fled the disgrace and your friends are asking for you.'
+    1272-135031-0005: off 'I begged Ruggedo a long ago to send him away, but he would not do so.'
+                      on  'I begged Ruggedo long ago to send him away, but he would not do so.'
+    1272-135031-0008: off "I hope it doesn't work too hard, since shaggy."
+                      on  "I hope it doesn't work too hard, said Shaggy."
+    1272-135031-0009: off "he doesn't work at all."
+                      on  "He doesn't work at all."
+    1272-135031-0010: off 'In fact, there is nothing he can do in these dominions as well as our gnomes, whose numbers are so great that it worries us to keep them all busy.'
+                      on  "In fact, there's nothing he can do in these dominions as well as our gnomes, whose numbers are so great that it worries us to keep them all busy."
+    1272-135031-0011: off "Not exactly, we've turned calico."
+                      on  'not exactly return calico'
+    1272-135031-0013: off 'inquired Shaggy in the metal forest.'
+                      on  'Inquired Shaggy in the Middle Forest.'
+    1272-135031-0015: off 'The middle forest is in the great domed cavern, the largest in all our dominions," replied Calico.'
+                      on  'The middle forest is in the great domed cavern, the largest in all our dominions, replied Calico.'
+    1272-135031-0019: off "That's funny, remarked Betsy thoughtfully."
+                      on  "That's funny remarked Betsy thoughtfully."
+    1272-135031-0020: off "I don't believe Ann knew any magic or she'd have worked it before."
+                      on  "Don't believe AND knew any magic, or she'd have worked it before."
+    1272-135031-0022: off 'True, agreed Calico.'
+                      on  'true, agreed Calico.'
+    1272-135031-0023: off 'Calico went to the big gong and pounded on it just as Virgato used to do, but no one answered the summons.'
+                      on  'Calico went to the big gong and pounded on it just as Vergado used to do, but no one answered the summons.'
+    1272-135031-0024: off "Having returned to the Royal Cavern, Calico first pounded the gong and then sat into the throne, wearing Regato's discarded ruby crown and holding in his hand the scepter which Regato had so often thrown at his head."
+                      on  "Having returned to the Royal Cavern, Calico first pounded the gong and then sat in the throne, wearing Regato's discarded ruby crown and holding in his hand the scepter which Regato had so often thrown at his head."
+    1272-141231-0001: off "Sweat covered Brion's body, trickling into the tight-loin cloth that was the only garment he wore."
+                      on  "sweat-covered Brion's body, trickling into the tight-loin cloth that was the only garment he wore."
+    1272-141231-0002: off 'The cut on his chest still dripping blood. The ache of his overstrained eyes. Even the soaring arena around him with the thousands of spectators, retrievalities not worth thinking about.'
+                      on  'The cut on his chest still dripping blood, the ache of his overstrained eyes, even the soaring arena around him with the thousands of spectators, retrievalities not worth thinking about.'
+    1272-141231-0004: off 'One minute, a voice said, and a time buzzer sounded.'
+                      on  'One minute a voice said and a time buzzer sounded.'
+    1272-141231-0006: off 'The buzzers were triggered his muscles into complete relaxation.'
+                      on  'The buzzers were triggered as muscles into complete relaxation.'
+    1272-141231-0007: off 'Only his heart and lungs worked on at a strong, measured rate.'
+                      on  'only his heart and lungs worked on at a strong measured rate.'
+    1272-141231-0010: off 'Particularly so, on this last night, when only two of the little cubicles were occupied, the thousands of others standing with dark, empty doors.'
+                      on  'And particularly so, on this last night when only two of the little cubicles were occupied, the thousands of others standing with dark, empty doors.'
+    1272-141231-0011: off 'The other voice snapped with a harsh urgency, clearly used to command.'
+                      on  'the other voice snapped with a harsh urgency, clearly used to command.'
+    1272-141231-0012: off "I'm here because the matter is of utmost importance, and brand is the one I must see. Now stand aside."
+                      on  "I'm here because the matter is of utmost importance and brand is the one I must see. Now stand aside."
+    1272-141231-0013: off 'The 20s.'
+                      on  'to 20s.'
+    1272-141231-0014: off "He must have drawn his gun because the intruder said quickly, But that away you're being a fool. Out."
+                      on  "He must have drawn his gun because the intruder said quickly, But that away, you're being a fool. Out."
+    1272-141231-0015: off 'There was silence then, and, still wondering, Brienne was once more asleep.'
+                      on  'After a silence then, and still wondering, Brienne was once more asleep.'
+    1272-141231-0018: off 'A red-haired mountain of a man with an apparently inexhaustible store of energy.'
+                      on  'a red-haired mountain of a man with an apparently inexhaustible store of energy.'
+    1272-141231-0020: off 'Just thrust and parry and victory to the stronger.'
+                      on  'just thrust and parry and victory to the stronger.'
+    1272-141231-0022: off 'There appeared to be an immediate association with the death trauma, as if the two were inextricably linked into one.'
+                      on  'there appeared to be an immediate association with the death trauma, as if the two were inextricably linked into one.'
+    1272-141231-0023: off 'The strength that enables someone in a trance to hold his body stiff and unsupported except at two points, the head and heels.'
+                      on  'strength that enables someone in a trance to hold his body stiff and unsupported except at two points, the head and heels.'
+    1272-141231-0025: off 'Others had died before during the 20s, and death during the last round was in some ways easier than defeat.'
+                      on  'Others had died before during the 20s and death during the last round was in some ways easier than defeat.'
+    1272-141231-0026: off 'Breathing deeply, Breon softly spoke the auto-hypnotic phrases that triggered the process.'
+                      on  'Breathing deeply, Briana softly spoke the auto-hypnotic phrases that triggered the process.'
+    1272-141231-0028: off 'I rolled, clicked the maze at the sudden fury of the attack, then smiled.'
+                      on  'I rolled to look amazed at the sudden fury of the attack, then smiled.'
+    1272-141231-0030: off "Brion saw something close to panic on his opponent's face when the man finally recognized his error."
+                      on  "Brienne saw something close to panic on his opponent's face when the man finally recognized his error."
+    1272-141231-0031: off 'A wave of despair rolled out from Irogg, re-insensed it, and knew the fifth point was his.'
+                      on  'A wave of despair rolled out from Irolog, re-insensed it, and knew the fifth point was his.'
+    1272-141231-0032: off "Then the powerful twist that's rest of the side, in and under the guard."
+                      on  "then the powerful twist that's rest of the side, in and under the guard."
+  (1): FAIL
+
+(2) quiet set
+  clip                                          off: run ins lost   on: run ins lost
+  q00-1272-128104-0000+1272-128104-0001-30s-zeros        0    0    0        0    0    0
+  q01-1272-128104-0002+1272-128104-0003-30s-noise0.003        0    0    0        0    0    0
+  q02-1272-128104-0004+1272-128104-0005-30s-noise0.01        0    0    1        0    0    2
+  q03-1272-128104-0006+1272-128104-0007-30s-noise0.03        0    0    1        0    0    0
+  q04-1272-128104-0008+1272-128104-0009-60s-zeros        0    0    1        0    0    1
+  q05-1272-128104-0010+1272-128104-0011-60s-noise0.003        0    0    0        0    0    0
+  q06-1272-128104-0012+1272-128104-0013-60s-noise0.01        0    0    0        0    0    0
+  q07-1272-128104-0014+1272-135031-0000-60s-noise0.03        3    3    0        0    0   27
+  q08-1272-135031-0001+1272-135031-0002-120s-zeros        0    0    0        0    0    0
+  q09-1272-135031-0003+1272-135031-0004-120s-noise0.003        0    0    0        0    0    0
+  q10-1272-135031-0005+1272-135031-0006-120s-noise0.01        1    1    0        0    0    0
+  q11-1272-135031-0007+1272-135031-0008-120s-noise0.03        0    0    0        0    0    2
+  q12-1272-135031-0009-30s-zeros                      0    0    0        0    0    0
+  q13-1272-135031-0011-30s-noise0.003                 1    1    0        0    0    0
+  q14-1272-135031-0013-30s-noise0.01                  0    0    0        0    0    0
+  q15-1272-135031-0015-30s-noise0.03                  0    0    0        0    0    0
+  q16-1272-135031-0017-60s-zeros                      0    0    0        0    0    0
+  q17-1272-135031-0019-60s-noise0.003                 0    0    0        0    0    0
+  q18-1272-135031-0021-60s-noise0.01                  2    2    0        0    0    0
+  q19-1272-135031-0023-60s-noise0.03                  0    0    0        0    0    0
+  q20-1272-141231-0000-120s-zeros                     0    0    0        0    0    0
+  q21-1272-141231-0002-120s-noise0.003                0    0    1        0    0    1
+  q22-1272-141231-0004-120s-noise0.01                20   32    0        0    0    0
+  q23-1272-141231-0006-120s-noise0.03                36   36    0        0    0    0
+  clips with an insertion run >= 3: off 3  on 0
+  inserted words: off 75  on 0;  lost reference words: off 4  on 33
+  quiet clips worse with VAD on (more inserted or more lost words): 3 ['q02-1272-128104-0004+1272-128104-0005-30s-noise0.01', 'q07-1272-128104-0014+1272-135031-0000-60s-noise0.03', 'q11-1272-135031-0007+1272-135031-0008-120s-noise0.03']
+
+VERDICT (whisper-small, CPU, greedy): KEEP OFF: (1) fails
