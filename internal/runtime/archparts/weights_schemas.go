@@ -19,6 +19,9 @@ type TensorSchema struct {
 	QProj, KProj, VProj, OProj string
 	// GProj is Laguna's attention output gate (g_proj). "" = the family has none.
 	GProj string
+	// QGateInterleaved: QProj holds each head's query rows followed by its gate rows ([q_h ‖ gate_h] per head, 2*qDim rows,
+	// MiniCPM5-MoE's q_proj, or self_attn.q_gate_proj), which the loader splits into QProj and GProj.
+	QGateInterleaved bool
 	// AttnSinks is Flint's per-query-head attention sink logit (self_attn.softmax_offset,
 	// with AttnSinksAlt = self_attn.sinks for older checkpoints). "" = none.
 	AttnSinks, AttnSinksAlt    string
