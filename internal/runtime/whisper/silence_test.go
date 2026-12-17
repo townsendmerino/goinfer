@@ -19,7 +19,7 @@ func noise(n int, db float64, seed uint64) []float32 {
 	return x
 }
 
-func TestSoundMap_silent(t *testing.T) {
+func TestSoundMap_skip(t *testing.T) {
 	const sec = SampleRate
 	speech := noise(10*sec, -20, 1)
 	with := func(tail []float32) []float32 { return slices.Concat(speech, tail) }
@@ -61,30 +61,30 @@ func TestSoundMap_silent(t *testing.T) {
 		{"nothing but a quiet room", noise(15*sec, -65, 8), true},
 		{"a quiet recording throughout", noise(15*sec, -50, 9), false},
 	} {
-		if got := newSoundMap(c.x).silent(1000, 500) > 0; got != c.want {
+		if got := newSoundMap(c.x).window(1000, 500).skip > 0; got != c.want {
 			t.Errorf("%s: silent = %v, want %v", c.name, got, c.want)
 		}
 	}
-	if m := newSoundMap(speech); m.silent(1000, 2000) == 0 {
+	if m := newSoundMap(speech); m.window(1000, 2000).skip == 0 {
 		t.Error("the padding after a short clip's end is not silent")
 	}
-	if newSoundMap(nil).silent(0, WindowFrames) == 0 || (*soundMap)(nil).silent(0, WindowFrames) != 0 {
+	if newSoundMap(nil).window(0, WindowFrames).skip == 0 || (*soundMap)(nil).window(0, WindowFrames).skip != 0 {
 		t.Error("an empty clip is silent, and the guard off calls nothing silent")
 	}
 }
 
-// TestSoundMap_silentEndsAtSound: sound that starts too near a silent window's end to count begins the next window.
-func TestSoundMap_silentEndsAtSound(t *testing.T) {
+// TestSoundMap_skipEndsAtSound: sound that starts too near a silent window's end to count begins the next window.
+func TestSoundMap_skipEndsAtSound(t *testing.T) {
 	x := make([]float32, 20*SampleRate)
 	copy(x, noise(10*SampleRate, -20, 1))
 	from := 15*SampleRate - 2*soundFrame
 	copy(x[from:], noise(len(x)-from, -20, 2))
 	m := newSoundMap(x)
-	n := m.silent(1000, 500)
+	n := m.window(1000, 500).skip
 	if want := from/hop - 1000; n != want {
 		t.Fatalf("passed over %d frames, want %d: up to the sound", n, want)
 	}
-	if m.silent(1000+n, 500) != 0 {
+	if m.window(1000+n, 500).skip != 0 {
 		t.Error("the window that starts at the sound is silent")
 	}
 }
@@ -165,5 +165,104 @@ func TestTranscribe_skipSilence(t *testing.T) {
 	}
 	if n := len(on.Tokens); n == 0 || n > len(off.Tokens) || !slices.Equal(on.Tokens, off.Tokens[:n]) {
 		t.Errorf("a clip with sound throughout: %d tokens with the guard, %d without, want the same ones up to the clip's end", n, len(off.Tokens))
+	}
+}
+
+// swelling is sec seconds of noise at db whose level swings by 10 dB either way over 2 s, as breathing does.
+func swelling(sec int, db float64, seed uint64) []float32 {
+	x := noise(sec*SampleRate, db, seed)
+	for i := range x {
+		x[i] *= float32(math.Pow(10, 0.5*math.Sin(2*math.Pi*float64(i)/(2*SampleRate))))
+	}
+	return x
+}
+
+func TestSoundMap_window(t *testing.T) {
+	speech := noise(10*SampleRate, -20, 1)
+	blip := noise(10*SampleRate, -80, 2)
+	copy(blip[4*SampleRate:], noise(SampleRate/5, -57, 3))
+	for _, c := range []struct {
+		name         string
+		tail         []float32
+		apart, quiet bool
+	}{
+		{"as loud", noise(10*SampleRate, -20, 4), false, false},
+		{"15 dB under", noise(10*SampleRate, -35, 5), false, false},
+		{"28 dB under", noise(10*SampleRate, -48, 6), true, false},
+		{"breathing, under the clip's floor", swelling(10, -66, 7), true, true},
+	} {
+		w := newSoundMap(slices.Concat(speech, c.tail)).window(1000, 1000)
+		if w.skip != 0 || w.apart != c.apart || w.quiet != c.quiet {
+			t.Errorf("%s: %+v, want apart %v and quiet %v", c.name, w, c.apart, c.quiet)
+		}
+		if few := w.tooFewWords(0); few != c.quiet {
+			t.Errorf("%s: no text is too little = %v, want %v", c.name, few, c.quiet)
+		}
+		if w.tooFewWords(int(w.seconds) + 1) {
+			t.Errorf("%s: a token a second is too little", c.name)
+		}
+	}
+	m := newSoundMap(slices.Concat(speech, blip)) // 0.2 s of quiet sound: passed over up to it, and then with it
+	if n := m.window(1000, 1000).skip; n < 395 || n > 405 {
+		t.Errorf("passed over %d frames, want about 400: up to the blip", n)
+	} else if rest := 1000 - n; m.window(1000+n, rest).skip != rest {
+		t.Errorf("the window that starts at the blip: %+v, want it passed over", m.window(1000+n, rest))
+	}
+}
+
+// TestTranscribe_quietWindow: a window far under the clip's loud part is decoded without the earlier text, and the guard off leaves it in.
+func TestTranscribe_quietWindow(t *testing.T) {
+	tr, _ := tinyTS(t)
+	clip := slices.Concat(noise(40*SampleRate, -20, 1), noise(60*SampleRate, -48, 2))
+	for _, guard := range []bool{true, false} {
+		r, err := tr.TranscribeWith(clip, TranscribeOptions{ConditionOnPrev: true, SkipSilence: guard})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, quiet := r.Windows[0].PromptLen, 0
+		for _, w := range r.Windows {
+			if w.Seek < 4100 || w.Skipped {
+				continue
+			}
+			quiet++
+			if without := w.PromptLen == first; without != guard {
+				t.Errorf("guard %v: the quiet window at %d has a prompt of %d tokens, the first window's has %d", guard, w.Seek, w.PromptLen, first)
+			}
+		}
+		if quiet == 0 {
+			t.Errorf("guard %v: no quiet window was decoded: the test shows nothing", guard)
+		}
+	}
+}
+
+// TestTranscribe_tooFewWords: a quiet window whose text is too little for its sound is decoded and dropped; the guard off keeps its text.
+func TestTranscribe_tooFewWords(t *testing.T) {
+	tr, _ := tinyTS(t)
+	tr.Gen.MaxLength = 8 // three tokens of prompt, so at most five a window
+	clip := slices.Concat(noise(30*SampleRate, -20, 1), swelling(60, -66, 2))
+	sound := newSoundMap(clip)
+	for _, guard := range []bool{true, false} {
+		r, err := tr.TranscribeWith(clip, TranscribeOptions{SkipSilence: guard})
+		if err != nil {
+			t.Fatal(err)
+		}
+		windows := 0
+		for _, w := range r.Windows {
+			heard := sound.window(w.Seek, min(len(clip)/hop-w.Seek, WindowFrames))
+			if len(w.Attempts) == 0 || !heard.quiet || heard.seconds < 5 { // five tokens are enough for less
+				continue
+			}
+			windows++
+			text := slices.ContainsFunc(r.Segments, func(s Segment) bool { return s.Seek == w.Seek })
+			if w.Skipped != guard || text == guard {
+				t.Errorf("guard %v: the quiet window at %d: skipped %v, its text kept %v", guard, w.Seek, w.Skipped, text)
+			}
+		}
+		if windows == 0 {
+			t.Errorf("guard %v: no quiet window was decoded: the test shows nothing", guard)
+		}
+		if len(r.Segments) == 0 {
+			t.Errorf("guard %v: the loud part gave no text", guard)
+		}
 	}
 }

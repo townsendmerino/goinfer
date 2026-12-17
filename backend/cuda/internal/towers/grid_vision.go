@@ -34,6 +34,7 @@ const (
 type gridProj struct {
 	w, b    Buffer // [out, in]; bias [out] (zero Buffer when none)
 	out, in int
+	half    bool // w is f16: the projection runs on the tensor cores (towerOps.gemmHalfTo)
 }
 
 type gridBlock struct {
@@ -180,6 +181,10 @@ func NewGlmOcrTower(enc *vision.GlmOcrVisionEncoder, ptx PTX) (*GridTower, error
 
 // linear runs out = x * Wt (+ bias) over rows.
 func (a *GridTower) linear(x Buffer, p *gridProj, out Buffer, rows int) {
+	if p.half {
+		a.ops.gemmHalfTo(x, p.w, p.b, out, rows, p.out, p.in, false)
+		return
+	}
 	if p.b != (Buffer{}) {
 		a.ops.gemmBias(x, p.w, p.b, out, rows, p.out, p.in)
 		return
@@ -189,6 +194,10 @@ func (a *GridTower) linear(x Buffer, p *gridProj, out Buffer, rows int) {
 
 // linearAdd runs resid += x * Wt (+ bias) over rows (tmp is [rows, out] scratch for the paths with no fused epilogue).
 func (a *GridTower) linearAdd(x Buffer, p *gridProj, resid, tmp Buffer, rows int) {
+	if p.half {
+		a.ops.gemmHalfTo(x, p.w, p.b, resid, rows, p.out, p.in, true)
+		return
+	}
 	if p.b != (Buffer{}) {
 		a.ops.gemmBiasAdd(x, p.w, p.b, resid, tmp, rows, p.out, p.in)
 		return

@@ -19,6 +19,10 @@ const (
 	soundOverDB  = 10                     // or this far over the window's background (its 10th percentile), if that is lower
 	soundMinDB   = -60                    // and never under this level (0 dB is full scale)
 	soundNoneDB  = -90                    // a frame under this is digital silence, which says nothing of the background
+
+	soundApartDB    = 20  // a window with no sound this near the clip's loud frames is decoded without the earlier text
+	soundMinSeconds = 0.5 // a quiet window with less sound than this is passed over
+	soundMinTokens  = 1   // and one with less text than this a second of its sound is dropped: speech has three or more
 )
 
 // soundMap says which parts of a clip hold sound.
@@ -46,33 +50,66 @@ func newSoundMap(samples []float32) *soundMap {
 	return m
 }
 
-// silent returns how many of the num feature frames at seek to pass over because the window holds no sound, 0 when it holds some. Only
-// frames wholly in the window count, so the last few milliseconds of speech before a pause do not make the pause sound; sound that
-// starts too near the window's end to count is left for the next window. A nil map (the guard off) calls nothing silent.
-func (m *soundMap) silent(seek, num int) int {
+// windowSound is what the guard finds in one window.
+type windowSound struct {
+	skip    int     // the feature frames to pass over because the window holds no sound to speak of; 0 when it holds some
+	apart   bool    // it is far quieter than the clip's loud frames: decoded without the earlier text, which the model repeats when it hears little
+	quiet   bool    // all its sound is under the clip's own floor: a quiet voice beside a loud one, or only breathing or a fan
+	seconds float64 // how much of it is sound
+}
+
+// tooFewWords reports whether a quiet window's text (n tokens) is too little to be what its sound says.
+func (w windowSound) tooFewWords(n int) bool { return w.quiet && float64(n) < soundMinTokens*w.seconds }
+
+// window measures the num feature frames at seek. Only frames wholly in the window count, so the last few milliseconds of speech before a
+// pause do not make the pause sound; sound that starts too near the window's end to count is left for the next window. A nil map (the guard
+// off) finds nothing to act on.
+func (m *soundMap) window(seek, num int) windowSound {
 	if m == nil {
-		return 0
+		return windowSound{}
 	}
 	first := min((seek*hop+soundFrame-1)/soundFrame, len(m.level))
 	w := m.level[first:max(first, min((seek+num)*hop/soundFrame, len(m.level)))]
-	floor := m.loud - soundBelowDB
+	clip := max(m.loud-soundBelowDB, soundMinDB)
+	floor := clip
 	background := slices.DeleteFunc(slices.Sorted(slices.Values(w)), func(v float64) bool { return v < soundNoneDB })
 	if len(background) > 0 {
-		floor = min(floor, background[len(background)/10]+soundOverDB)
+		floor = max(min(floor, background[len(background)/10]+soundOverDB), soundMinDB)
 	}
-	floor = max(floor, soundMinDB)
+	frames, last := soundFrames(w, floor)
+	inClip, _ := soundFrames(w, clip)
+	quiet := inClip == 0
+	seconds := float64(frames) * soundFrame / SampleRate
+	if quiet && seconds < soundMinSeconds {
+		if at := (first+last)*soundFrame/hop - seek; last >= 0 && at > 0 {
+			return windowSound{skip: at}
+		}
+		return windowSound{skip: num}
+	}
+	apart, _ := soundFrames(w, m.loud-soundApartDB)
+	return windowSound{apart: apart == 0, quiet: quiet, seconds: seconds}
+}
+
+// soundFrames counts w's frames over floor in runs of soundRun or more, and says where the last such run starts, or the shorter one w ends on
+// (-1: neither).
+func soundFrames(w []float64, floor float64) (n, last int) {
+	last = -1
 	run := 0
-	for _, v := range w {
+	for i, v := range w {
 		if v <= floor {
 			run = 0
-		} else if run++; run == soundRun {
-			return 0
+			continue
+		}
+		if run++; run == soundRun {
+			n, last = n+soundRun, i+1-run
+		} else if run > soundRun {
+			n++
 		}
 	}
-	if at := (first+len(w)-run)*soundFrame/hop - seek; run > 0 && at > 0 {
-		return at
+	if run > 0 {
+		last = len(w) - run
 	}
-	return num
+	return n, last
 }
 
 // within drops the segments that start at or after the clip's end and ends the others there at the latest. A nil map changes nothing.
