@@ -22,14 +22,16 @@ record: language detected differently on 0/73 clips
 The CPU arm keeps texts and languages, not ids (it is G-S14f3's arm as it was); the ids are compared on the CUDA run
 below. 2,221 s for the goinfer arm and 2,550 s for the transformers arm, the two running at once on a box at load 19 to 42.
 
-**G-B3b, CUDA: PASS, at float32.** `TestWhisperCheckpoints_clipsOnDevice` at `ec39180f7`, the encoder and the decoder
-attached to CUDA as serve attaches them:
+**G-B3b, CUDA: PASS, at float32.** `TestWhisperCheckpoints_clipsOnDevice` (`backend/cuda`, tags `cuda goinfer_testhooks`)
+at `f9544a910`, the encoder and the decoder attached to CUDA as serve attaches them; the package's device ledger released
+both devices. The same verdict, texts and ids read at `ec39180f7` (111 s), before the test moved file and closed its encoder
+device:
 
 ```
 encoder on the device: weights resident; decoder: weights resident
 whisper-large-v3-turbo on CUDA: byte-equal texts 73/73 (bar >= 70.0), |WER diff| 0.00 pts (transformers 3.91%, goinfer 3.91%;
 bar <= 0.30), ids equal 73/73, language differs 0/73: PASS
---- PASS: TestWhisperCheckpoints_clipsOnDevice (111.32s)
+--- PASS: TestWhisperCheckpoints_clipsOnDevice (137.18s)
 ```
 
 The placement line carries no "f16": on this card (compute 7.5) `gemm_f16_tc80` does not load, so both halves ran their
