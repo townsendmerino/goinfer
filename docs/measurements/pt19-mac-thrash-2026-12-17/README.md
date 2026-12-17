@@ -85,3 +85,25 @@ Written with the scripts, before any hog step has run. Where the registration le
 - **The smoke** (`PT19_SMOKE=1`): the control step alone, for 2 minutes, with no hog. It passes when every sampler field
   was read in every sample, at least one request returned 200, and nothing tripped. It does not enforce the AC and apps
   checks; it records them.
+
+## Smoke, 2026-12-17 07:28–07:30 PST (no hog; by day; not part of any result)
+
+The smoke ran at `673831339` with the server built there. Conditions: on battery, the Claude app and Xcode open, 9,411
+MiB reclaimable before the load, swap 1,785 MiB used. Logs: `~/goinfer-logs/pt19-mac-thrash/20261217-072829-smoke/`.
+
+- **The sampler read every field in all 121 samples**: the level, both `_pressure` counters, `vm_stat`, swap, disk,
+  reclaimable, the server's footprint and `/health`. The client's prompt was 3,696 tokens, and a request took about 31 s.
+- **The guard tripped in the no-hog control** at 07:29:10, with the log line "swap guard: TRIPPED — active disk swap-in
+  thrashing (+64.6 MiB in 10s)". The `_pressure` swap-in counter jumped 3,272 pages (51 MiB) between two samples at
+  07:29:09, and its largest 10 s delta in the step was 68.9 MiB. The level was normal at the trip.
+- **It had not cleared at the step's end**, 85 s later, and every request after the trip got a 503. The guard never saw
+  30 s of calm: the 10 s swap-in delta went past 32 MiB again at 07:29:53 (33.8) and 07:30:23 (38.0), and WARN with
+  more than 64 MiB of combined I/O read at 07:29:33. That is the guard's rule working, not a failure to clear.
+- **Smoke grade: FAIL on "nothing tripped"; the fields check passed.** The first grader read only `halted`, which
+  `/health` leaves false on a swap-guard trip (`status` reads "halted" and `swap_guard_tripped` reads true), so it
+  printed PASS. The smoke check now reads both fields. The run's grade already did.
+- **What this says.** On this Mac by day, with apps open and the machine on battery, other processes' swap-in is enough
+  to trip the serving guard while Phi-3 serves. The night run's start checks refuse open apps, and its control step will
+  show whether the trip happens with them closed. A trip there grades red-false-trip.
+- **Also seen:** a 503's reason says "swap guard tripped: swap grew past the guard threshold", which is older wording
+  than the server log's "active disk swap-in thrashing".

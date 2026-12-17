@@ -18,7 +18,10 @@ if smoke:
     ok200 = sum(1 for r in R if r["status"] == "200")
     print(f"smoke: {len(S)} samples, unread per field {bad}, requests 200: {ok200} of {len(R)}, "
           f"prompt_tokens {sorted({r['prompt_tokens'] for r in R if r['prompt_tokens']})}")
-    good = len(S) >= 100 and all(v == 0 for v in bad.values()) and ok200 >= 1 and all(r["halted"] == "false" for r in S)
+    trips = [r["t"] for r in S if r["halted"] == "true" or r["swap_guard_tripped"] == "true"]
+    fields = len(S) >= 100 and all(v == 0 for v in bad.values()) and ok200 >= 1
+    print(f"smoke: fields read in every sample: {fields}; samples tripped: {len(trips)}" + (f" (first {trips[0]})" if trips else ""))
+    good = fields and not trips
     print(f"PT19 SMOKE: {'PASS' if good else 'FAIL'}"); sys.exit(0 if good else 1)
 steps = list(csv.DictReader(open(f"{d}/steps.tsv"), delimiter="\t"))
 # 10-s deltas of the _pressure counters, in bytes, at each sample (the guard's own rate window)
