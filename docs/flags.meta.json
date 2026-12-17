@@ -44,7 +44,7 @@
   {
    "name": "vision-device",
    "group": "Choosing models",
-   "summary": "Where the vision towers, the Whisper-style audio encoder (Whisper, Voxtral) and the Whisper decoder run: `auto` (on the `--backend` GPU when this binary has a tower there; under `--backend webgpu` a discrete GPU and a Qwen3.5+ `.gguf` mmproj tower keep the CPU), `cpu` (the model keeps its own backend) or `gpu` (as `auto`, and it also puts those on the device).",
+   "summary": "Where the vision towers, the audio towers (Gemma 4's conformer blocks, Qwen3-ASR's encoder layers, the Whisper and Voxtral encoders) and the Whisper decoder run: `auto` (on the `--backend` GPU when this binary has a tower there; under `--backend webgpu` a discrete GPU and a Qwen3.5+ `.gguf` mmproj tower keep the CPU), `cpu` (the model keeps its own backend) or `gpu` (as `auto`, and it also puts those on the device).",
    "type": "auto | cpu | gpu"
   },
   {
@@ -251,6 +251,11 @@
    "summary": "Metal only: a Gemma 4 dense model batches concurrent requests in one decode step. Bit-identical output. In serve, on with 2 or more KV sessions, the default included, for about 10 MB; off in `goinfer-chat`. Not with a vision tower attached.",
    "type": "bool",
    "see": "docs/completed/task-forward-architecture-2026-10.md"
+  },
+  {
+   "name": "speech-concurrent",
+   "group": "Concurrency and queues",
+   "summary": "How many transcriptions and translations one Whisper model runs at once on the CPU (default 1). Each one past the first holds its own encoder activations and decoder caches, about 240 MB for whisper-small; a single transcription already uses every core, so more at once mostly trades memory for latency. A Whisper on a GPU runs one. Four more requests may wait; past that they get a 429."
   },
   {
    "name": "max-concurrent",
