@@ -43,7 +43,7 @@ The one case that hallucinated is the one the energy guard cannot catch: noise l
 removes it. On the first two clips the VAD arm also differs in timing. Without it, the second sentence is timed from 30 s,
 inside the quiet. With it, the first sentence's segment ends at 46.45 s: its end, 0.5 s past the first span in the joined
 audio, maps into the second span. faster-whisper's map has the same property. Word times (`timestamp_granularities[]=word`)
-are mapped one by one and do not have it.
+are mapped one by one, so there it touches at most a word that straddles a boundary.
 
 Whether the VAD should be on by default is the maintainer's call: it changes timing and text on every request, and costs
 about 0.36 ms of CPU per 32 ms of audio on this machine.
