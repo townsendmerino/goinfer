@@ -247,7 +247,7 @@ func tsBuildScans() []tsScan {
 		tsScan{"internal/app/serveapp", "TestRespondTools_callsMaybeStoreWithTheToolCalls", tsF("internal/app/serveapp/responses.go")},
 		tsScan{"internal/app/serveapp", "TestSSE_everyStreamingDriveSiteHeartbeats", tsF("internal/app/serveapp/openai.go", "internal/app/serveapp/anthropic_stream.go", "internal/app/serveapp/vision_serve.go", "internal/app/serveapp/responses.go")},
 		tsScan{"internal/app/serveapp", "TestSSE_everyBufferedStreamSiteHeartbeats", tsNT("internal/app/serveapp")},
-		tsScan{"internal/app/serveapp", "TestSupportTable_everyFamilyHasALoader", tsF("internal/app/serveapp/towers_load.go", "docs/multimodal.md")},
+		tsScan{"internal/app/serveapp", "TestSupportTable_everyFamilyHasALoader", tsF("internal/app/serveapp/towerload/towerload.go", "docs/multimodal.md")},
 		tsScan{"internal/app/serveapp", "TestServe_noRouteEncodesARenderedPrompt", tsNT("internal/app/serveapp")},
 		tsScan{"internal/app/serveapp", "TestVision_imageBlockNewlinesMatchTheRealProcessors", tsF("internal/app/serveapp/towers/vision_tower.go", "internal/app/serveapp/vision_multi.go", "internal/app/serveapp/vision_serve.go")},
 		tsScan{"internal/app/serveapp", "TestWebUI_rootRouteIsUnauthenticated", tsF("internal/app/serveapp/main.go")},
