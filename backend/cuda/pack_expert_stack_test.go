@@ -234,7 +234,7 @@ func TestExpertStackPack_giwLoadReadsTheFile(t *testing.T) {
 		dev.ReleaseObjects()
 	}
 	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
-	giwPath := filepath.Join(t.TempDir(), "inkling2-cuda-int4.giw")
+	giwPath := filepath.Join(t.TempDir(), "inkling2-cuda-int4"+".giw") // a temp bundle of the tiny fixture
 	if err := decoder.TranscodeGIW(t.Context(), gguf, giwPath, "int4", false, decoder.GIWTargetForBackend("cuda")); err != nil {
 		t.Fatalf("TranscodeGIW: %v", err)
 	}
