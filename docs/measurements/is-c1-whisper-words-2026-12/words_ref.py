@@ -50,13 +50,19 @@ def main(ckpt, clip_dir, out, *ids):
                          **({"truncation": False, "padding": "longest"} if long else {}))
             g = model.generate(feats.input_features, attention_mask=feats.attention_mask, task="transcribe", return_timestamps=True,
                                return_token_timestamps=True, return_segments=True)
-        text, chunks = _decode_asr(proc.tokenizer, [{"tokens": g["sequences"], "token_timestamps": g["token_timestamps"]}],
+        # g["token_timestamps"] is each window's own times without the window's start (transformers 5.11's
+        # _pad_to_max_length joins result["token_timestamps"], not the segments' offset copies); the segments carry the
+        # times _retrieve_segment offset, so they are joined here. On one window the two are the same.
+        segs = g["segments"][0]
+        tt = torch.cat([s["token_timestamps"] for s in segs])[None] if segs else g["token_timestamps"]
+        assert tt.shape[-1] == g["sequences"].shape[-1], (tt.shape, g["sequences"].shape)
+        text, chunks = _decode_asr(proc.tokenizer, [{"tokens": g["sequences"], "token_timestamps": tt}],
                                    return_timestamps="word", return_language=False, time_precision=0.02)
         rec["clips"][cid] = {
             "text": text,
             "words": [[c["text"], c["timestamp"][0], c["timestamp"][1]] for c in chunks["chunks"]],
             "tokens": g["sequences"][0].tolist(),
-            "token_timestamps": [round(float(v), 6) for v in g["token_timestamps"][0].tolist()],
+            "token_timestamps": [round(float(v), 6) for v in tt[0].tolist()],
         }
         print(cid, len(rec["clips"][cid]["words"]), "words", flush=True)
     with open(out, "w") as f:
