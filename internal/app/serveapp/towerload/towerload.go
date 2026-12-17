@@ -220,6 +220,9 @@ func LoadGemma4Vision(targets []Target, dir string, int8Tower bool, backend stri
 		if id, ok := tk.TokenID(multimodal.Gemma4ImageSoftToken); ok {
 			g.ImgTok = id
 		}
+		if id, ok := tk.TokenID(multimodal.Gemma4VideoSoftToken); ok && id > 0 {
+			g.VideoSoft = id
+		}
 		if g.ImgTok < 0 {
 			return fmt.Errorf("vision: tokenizer has no %q token (needed to place image embeddings)", multimodal.Gemma4ImageSoftToken)
 		}
