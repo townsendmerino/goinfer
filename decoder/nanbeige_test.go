@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -8,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
 )
 
 //go:generate go run github.com/townsendmerino/refforward/cmd/refforward@v0.28.0 decode -ckpt testdata/nanbeige-tiny -inputs testdata/nanbeige_tiny_text_inputs.json -out testdata/nanbeige_tiny_text_golden.json -emit argmax=argmax,last_logits=last_logits,n_new=n_new,continuation_ids=continuation_ids -n-new 6
@@ -36,8 +39,8 @@ func TestNanbeigeTiny_textParity(t *testing.T) {
 	if m.w.Arch.Name != "nanbeige" {
 		t.Fatalf("arch.Name = %q, want nanbeige", m.w.Arch.Name)
 	}
-	if m.w.Arch.LoopLayers != 2 || m.w.Arch.NumLayers != 4 {
-		t.Fatalf("LoopLayers=%d NumLayers=%d, want 2 and 4", m.w.Arch.LoopLayers, m.w.Arch.NumLayers)
+	if a := m.w.Arch; a.Loop == nil || a.Loop.PhysLayers != 2 || a.NumLayers != 4 {
+		t.Fatalf("Loop=%+v NumLayers=%d, want 2 physical layers and 4", a.Loop, a.NumLayers)
 	}
 
 	c := m.NewCache(0)
@@ -103,7 +106,7 @@ func TestNanbeigeGGUF_tinyParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := "testdata/nanbeige-tiny"
 			if tc.theta != 0 {
-				dir = nanbeigeTinyWithTheta(t, tc.theta)
+				dir = nanbeigeTinyWith(t, "rope_theta", tc.theta)
 			}
 			ref, err := Load(dir, Options{Backend: "cpu"})
 			if err != nil {
@@ -145,8 +148,8 @@ func TestNanbeigeGGUF_tinyParity(t *testing.T) {
 	}
 }
 
-// nanbeigeTinyWithTheta copies the tiny checkpoint into a temporary directory with rope_theta replaced.
-func nanbeigeTinyWithTheta(t *testing.T, theta float64) string {
+// nanbeigeTinyWith copies the tiny checkpoint into a temporary directory with one config.json value replaced.
+func nanbeigeTinyWith(t *testing.T, key string, v any) string {
 	t.Helper()
 	dir := t.TempDir()
 	raw, err := os.ReadFile("testdata/nanbeige-tiny/config.json")
@@ -157,7 +160,7 @@ func nanbeigeTinyWithTheta(t *testing.T, theta float64) string {
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg["rope_theta"] = theta
+	cfg[key] = v
 	if raw, err = json.Marshal(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -174,12 +177,69 @@ func nanbeigeTinyWithTheta(t *testing.T, theta float64) string {
 	return dir
 }
 
+// With skip_loop_final_norm true, model.norm runs only before the LM head, not between loops. The golden is refforward's
+// decode of the tiny checkpoint with that one config value changed (nanbeige_tiny_skipnorm_inputs.json says how it was
+// anchored); regenerate it by running the //go:generate line above with -ckpt set to such a copy and the skipnorm inputs
+// and golden paths.
+func TestNanbeigeTiny_skipLoopFinalNormParity(t *testing.T) {
+	raw, err := os.ReadFile("testdata/nanbeige_tiny_skipnorm_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var g struct {
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float32 `json:"last_logits"`
+		ContinuationIDs []int     `json:"continuation_ids"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+
+	m, err := Load(nanbeigeTinyWith(t, "skip_loop_final_norm", true), Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer m.Close()
+	if a := m.w.Arch; a.Loop == nil || !a.Loop.SkipFinalNorm || a.Loop.PhysLayers != 2 || a.NumLayers != 4 {
+		t.Fatalf("Loop=%+v NumLayers=%d, want 2 physical layers, 4 visits and SkipFinalNorm", a.Loop, a.NumLayers)
+	}
+
+	c := m.NewCache(0)
+	var logits []float32
+	for _, id := range g.PromptIDs {
+		if logits, err = m.forward(id, c); err != nil {
+			t.Fatalf("Forward(%d): %v", id, err)
+		}
+	}
+	cos := cosine(logits, g.LastLogits)
+	var maxAbs float64
+	for i := range logits {
+		maxAbs = max(maxAbs, math.Abs(float64(logits[i]-g.LastLogits[i])))
+	}
+	if argmaxF32(logits) != g.Argmax || cos < 0.99999 || maxAbs > 1e-4 {
+		t.Fatalf("parity miss: argmax=%d (want %d) cosine=%.8f maxAbs=%.3e", argmaxF32(logits), g.Argmax, cos, maxAbs)
+	}
+	next := g.Argmax
+	for i, want := range g.ContinuationIDs {
+		if next != want {
+			t.Fatalf("continuation[%d] = %d, want %d", i, next, want)
+		}
+		if i+1 < len(g.ContinuationIDs) {
+			if logits, err = m.forward(next, c); err != nil {
+				t.Fatalf("Forward(cont[%d]=%d): %v", i, next, err)
+			}
+			next = argmaxF32(logits)
+		}
+	}
+}
+
 // writeNanbeigeTinyGGUF writes ref's weights as a nanbeige GGUF, with q/k permuted (llamaCppPermute) the way llama.cpp's
 // converter writes them, and returns its path.
 func writeNanbeigeTinyGGUF(t *testing.T, ref *Model) string {
 	t.Helper()
 	a := ref.w.Arch
-	hidden, inter, physLayers := a.HiddenDim, a.IntermediateDim, a.LoopLayers
+	hidden, inter, physLayers := a.HiddenDim, a.IntermediateDim, a.Loop.PhysLayers
 	heads, kvH, hd, vocab := a.NumHeads, a.NumKVHeads, a.HeadDim, a.VocabSize
 
 	kvs := []ggufKV{
@@ -232,4 +292,95 @@ func writeNanbeigeTinyGGUF(t *testing.T, ref *Model) string {
 		t.Fatalf("write gguf: %v", err)
 	}
 	return path
+}
+
+// A looped decoder's .giw stores each physical layer once: a streamed transcode (GGUF and safetensors directory) writes the
+// same body as serializing the resident load, the loaded weights' later visits alias their physical layer's tensors, and a
+// bundle from the directory decodes bit-identically to the direct load.
+func TestNanbeige_giwStoresPhysicalLayers(t *testing.T) {
+	ref, err := Load("testdata/nanbeige-tiny", Options{Backend: "cpu"})
+	if err != nil {
+		t.Fatalf("Load safetensors ref: %v", err)
+	}
+	ggufPath := writeNanbeigeTinyGGUF(t, ref)
+	ref.Close()
+
+	for _, src := range []string{ggufPath, "testdata/nanbeige-tiny"} {
+		for _, quant := range []string{"f32", "int8", "int4"} {
+			t.Run(filepath.Base(src)+"/"+quant, func(t *testing.T) {
+				direct, err := Load(src, Options{Quant: quant, DirectLoad: true})
+				if err != nil {
+					t.Fatalf("direct load: %v", err)
+				}
+				defer direct.Close()
+
+				resBlob, err := SerializeWeightsForTarget(direct.w, "nanbeige", giwcodec.TargetNone)
+				if err != nil {
+					t.Fatalf("SerializeWeightsForTarget: %v", err)
+				}
+				var streamBuf bytes.Buffer
+				if filepath.Ext(src) == ".gguf" {
+					_, err = StreamTranscodeGGUF(context.Background(), src, &streamBuf, quant, false, giwcodec.TargetNone, "nanbeige")
+				} else {
+					_, err = StreamTranscodeDir(context.Background(), src, &streamBuf, quant, false, giwcodec.TargetNone, "nanbeige")
+				}
+				if err != nil {
+					t.Fatalf("stream transcode: %v", err)
+				}
+				rRes, _, _, err := giwcodec.ReadHeadReader(resBlob)
+				if err != nil {
+					t.Fatalf("ReadHeadReader(res): %v", err)
+				}
+				rStr, _, _, err := giwcodec.ReadHeadReader(streamBuf.Bytes())
+				if err != nil {
+					t.Fatalf("ReadHeadReader(stream): %v", err)
+				}
+				if res, str := resBlob[rRes.Off:len(resBlob)-4], streamBuf.Bytes()[rStr.Off:streamBuf.Len()-4]; !bytes.Equal(res, str) {
+					t.Fatalf("streamed .giw body (%d bytes) differs from resident .giw body (%d bytes)", len(str), len(res))
+				}
+
+				w, err := LoadSerializedWeights(resBlob)
+				if err != nil {
+					t.Fatalf("LoadSerializedWeights: %v", err)
+				}
+				if len(w.Layers) != 4 {
+					t.Fatalf("loaded %d visits, want 4", len(w.Layers))
+				}
+				for i := 2; i < 4; i++ {
+					if &w.Layers[i].PreAttnNorm[0] != &w.Layers[i-2].PreAttnNorm[0] {
+						t.Fatalf("visit %d does not alias physical layer %d's tensors", i, i-2)
+					}
+				}
+
+				if filepath.Ext(src) == ".gguf" {
+					return // a .giw bundle from a GGUF carries its tokenizer, which the synthetic file has none of
+				}
+				giwPath := filepath.Join(t.TempDir(), "nanbeige."+quant+".giw")
+				if err := TranscodeGIW(context.Background(), src, giwPath, quant, false, giwcodec.TargetNone); err != nil {
+					t.Fatalf("TranscodeGIW: %v", err)
+				}
+				loaded, err := Load(giwPath, Options{Backend: "cpu"})
+				if err != nil {
+					t.Fatalf("Load(.giw): %v", err)
+				}
+				defer loaded.Close()
+				dc, lc := direct.NewCache(0), loaded.NewCache(0)
+				for pos, id := range []int{3, 17, 42, 5, 88, 23} {
+					want, err := direct.forward(id, dc)
+					if err != nil {
+						t.Fatalf("direct forward: %v", err)
+					}
+					got, err := loaded.forward(id, lc)
+					if err != nil {
+						t.Fatalf(".giw forward: %v", err)
+					}
+					for v := range got {
+						if math.Float32bits(got[v]) != math.Float32bits(want[v]) {
+							t.Fatalf("pos %d vocab %d: .giw %g, direct %g", pos, v, got[v], want[v])
+						}
+					}
+				}
+			})
+		}
+	}
 }

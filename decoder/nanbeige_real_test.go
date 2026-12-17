@@ -95,8 +95,8 @@ func nanbeigeRealLogits(t *testing.T, path, quant string, ids []int) [][]float32
 		t.Fatalf("Load(%s, %s): %v", path, quant, err)
 	}
 	defer m.Close()
-	if m.w.Arch.Name != "nanbeige" || m.w.Arch.LoopLayers != 22 || m.w.Arch.NumLayers != 44 {
-		t.Fatalf("%s: arch %q LoopLayers=%d NumLayers=%d, want nanbeige, 22 and 44", path, m.w.Arch.Name, m.w.Arch.LoopLayers, m.w.Arch.NumLayers)
+	if a := m.w.Arch; a.Name != "nanbeige" || a.Loop == nil || a.Loop.PhysLayers != 22 || a.NumLayers != 44 {
+		t.Fatalf("%s: arch %q Loop=%+v NumLayers=%d, want nanbeige, 22 physical layers and 44", path, a.Name, a.Loop, a.NumLayers)
 	}
 	rows, err := m.forwardN(context.Background(), ids, m.NewCache(0))
 	if err != nil {

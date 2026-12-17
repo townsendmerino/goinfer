@@ -232,6 +232,7 @@ type Config struct {
 	// linear_attention. NormalizeQwen3NextLayerTypes turns this into the LayerTypes list every other consumer reads, so it is the
 	// only place that knows this family computes rather than states.
 	FullAttentionInterval int `json:"full_attention_interval"`
+	LoopConfig                // Nanbeige's looped layer stack (num_loops, skip_loop_final_norm, loop_loss_weights)
 
 	// RopeScaling is HF's rope_scaling object (llama3 / linear / yarn / ...); plain Llama-3.0 and Qwen3 leave it null. Kept raw
 	// and decoded by rope.ParseScaling. omitempty: a nil RawMessage marshals to the literal `null`, which on a .giw round-trip
@@ -717,20 +718,6 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 				}
 			}
 		}
-	case "nanbeige":
-		var extra struct {
-			NumLoops          int  `json:"num_loops"`
-			SkipLoopFinalNorm bool `json:"skip_loop_final_norm"`
-		}
-		_ = json.Unmarshal(b, &extra)
-		if extra.NumLoops < 1 {
-			extra.NumLoops = 1
-		}
-		if extra.SkipLoopFinalNorm {
-			c.FullAttentionInterval = -extra.NumLoops
-		} else {
-			c.FullAttentionInterval = extra.NumLoops
-		}
 	case "starcoder2":
 		var extra struct {
 			NormEpsilon float64 `json:"norm_epsilon"`
@@ -803,4 +790,21 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
 	return &c, nil
+}
+
+// LoopConfig is a looped decoder's stack (Nanbeige4.3: the physical layers run Loops() times, each visit with its own
+// KV slot, sharing the physical layers' weights). Embedded in Config, so its fields read and write as config.json's flat keys.
+type LoopConfig struct {
+	NumLoops          int       `json:"num_loops,omitempty"`
+	SkipLoopFinalNorm bool      `json:"skip_loop_final_norm,omitempty"` // false: model.norm also runs at the end of every loop but the last
+	LoopLossWeights   []float64 `json:"loop_loss_weights,omitempty"`
+}
+
+// Loops is the number of passes over the physical layers, as HF's Nanbeige counts them (modeling_nanbeige.py:_get_num_loops):
+// one per loop_loss_weights entry plus one when that list is non-empty, else num_loops, and 1 when neither is set.
+func (l LoopConfig) Loops() int {
+	if len(l.LoopLossWeights) > 0 {
+		return len(l.LoopLossWeights) + 1
+	}
+	return max(l.NumLoops, 1)
 }

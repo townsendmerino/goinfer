@@ -15,10 +15,9 @@ type Architecture struct {
 
 	// Dims (mirrors config.json; the loader also reads these for tensor shapes).
 	HiddenDim, NumLayers, NumHeads, NumKVHeads, HeadDim int
-	LoopLayers                                          int  // >0 ⇒ physical layer count for a looped decoder (nanbeige: NumLayers = LoopLayers * numLoops)
-	SkipLoopFinalNorm                                   bool // nanbeige: when false, apply FinalNorm between loops as well as before LMHead
 	IntermediateDim, VocabSize                          int
-	MaxPositions                                        int // learned-position table size (GPT-2 wpe); 0 for RoPE families
+	MaxPositions                                        int   // learned-position table size (GPT-2 wpe); 0 for RoPE families
+	Loop                                                *Loop // non-nil ⇒ a looped decoder (nanbeige): NumLayers visits of Loop.PhysLayers layers
 
 	// Norm.
 	Norm          NormKind
@@ -603,10 +602,13 @@ func (a *Architecture) KVRowPad(elemBytes int) int {
 	return archparts.KVRowPadElems(kvDim, elemBytes, a.KVRowPadAlign)
 }
 
-// WeightLayerOf is the first layer whose weights layer i shares: i itself, except on an Inkling 2 loop model, where a later
-// visit of a core layer holds a copy of its first visit's LayerWeights. A sum over the weights counts only layers it returns
+// WeightLayerOf is the first layer whose weights layer i shares: i itself, except on a looped decoder (Loop: i mod
+// PhysLayers) and an Inkling 2 loop model, where a later visit of a layer holds a copy of its first visit's LayerWeights. A sum over the weights counts only layers it returns
 // themselves for.
 func (a *Architecture) WeightLayerOf(i int) int {
+	if l := a.Loop; l != nil {
+		return i % l.PhysLayers
+	}
 	p := a.Inkling2
 	if p == nil || p.LoopPasses <= 1 {
 		return i

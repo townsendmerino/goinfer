@@ -69,21 +69,13 @@ func loadEmbedTable(st *safetensors.SafetensorsFile, name string, rows, cols int
 	})
 }
 
-// finishLayers runs a builder's per-layer loads. Resident (sink nil): in parallel. Streaming: the bundle head (every
-// global exists by now), then the layers through streamLayers, a window at a time, so the model is never resident at
-// once; the head records no quant label, as StreamTranscodeGGUF's does.
+// finishLayers runs a builder's per-layer loads. Resident (sink nil): in parallel (loadResidentLayers). Streaming: the bundle
+// head (every global exists by now), then the stored layers through streamLayers, a window at a time, so the model is never
+// resident at once; the head records no quant label, as StreamTranscodeGGUF's does.
 func finishLayers(w *darch.Weights, arch *darch.Architecture, loadLayer func(i int) error, sink *StreamWriter, id string, abort <-chan struct{}) (*darch.Weights, error) {
-	n := len(w.Layers)
 	if sink == nil {
-		loadN := n
-		if arch.LoopLayers > 0 && arch.LoopLayers < n {
-			loadN = arch.LoopLayers
-		}
-		if err := ParallelLayers(loadN, abort, loadLayer); err != nil {
+		if err := loadResidentLayers(w, arch, abort, loadLayer); err != nil {
 			return nil, err
-		}
-		for i := loadN; i < n; i++ {
-			w.Layers[i] = w.Layers[i%loadN]
 		}
 		return w, nil
 	}
@@ -93,6 +85,7 @@ func finishLayers(w *darch.Weights, arch *darch.Architecture, loadLayer func(i i
 	}
 	// The logit tables and Gemma 4's per-layer token table are written; nothing after the head reads them.
 	w.Embed, w.LMHead, w.PerLayerTokenEmbed = linalg.WeightMat{}, linalg.WeightMat{}, linalg.WeightMat{}
+	w.Layers = storedLayers(w, arch)
 	if err := StreamLayers(w, arch, sink, loadLayer); err != nil {
 		return nil, err
 	}
@@ -218,8 +211,8 @@ func BuildWeightsFromSafetensorsTo(cfg *config.Config, arch *darch.Architecture,
 		return topPrefix + n
 	}
 	tn := func(i int, suf string) string {
-		if arch.LoopLayers > 0 {
-			i %= arch.LoopLayers
+		if arch.Loop != nil {
+			i = arch.WeightLayerOf(i)
 		}
 		if stripModel {
 			return topPrefix + fmt.Sprintf("%slayers.%d.%s", modelPrefix, i, suf)

@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/townsendmerino/goinfer/decoder/config"
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 )
 
 func nanbeigeTestConfig() *Config {
 	return &Config{
 		ModelType: "nanbeige", VocabSize: 128, HiddenDim: 32, NumLayers: 2, NumHeads: 4, NumKVHeads: 2, HeadDim: 8,
-		IntermediateDim: 64, RMSNormEps: 1e-5, RoPEGlobalBase: 1.2e8, FullAttentionInterval: 2, HiddenAct: "silu",
+		IntermediateDim: 64, RMSNormEps: 1e-5, RoPEGlobalBase: 1.2e8, LoopConfig: config.LoopConfig{NumLoops: 2}, HiddenAct: "silu",
 	}
 }
 

@@ -109,11 +109,7 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 	// per-tensor dequant and re-quant is the load's cost.
 	loadLayer := func(i int) error {
 		l := &w.Layers[i]
-		phys := i
-		if arch.LoopLayers > 0 {
-			phys = i % arch.LoopLayers
-		}
-		p := fmt.Sprintf("blk.%d.", phys)
+		p := fmt.Sprintf("blk.%d.", i)
 		var err error
 		if err = b.loadPreAttnNormGGUF(p, l); err != nil {
 			return err
@@ -280,20 +276,14 @@ func (b *ggufBuild) loadLayers() (*darch.Weights, error) {
 	}
 	if sink != nil {
 		// Build, write and free a window of layers at a time (streamLayers): peak RAM is one window, not the model.
+		w.Layers = storedLayers(w, arch)
 		if err := StreamLayers(w, arch, sink, loadLayer); err != nil {
 			return nil, err
 		}
 		return w, nil
 	}
-	loadN := arch.NumLayers
-	if arch.LoopLayers > 0 && arch.LoopLayers < loadN {
-		loadN = arch.LoopLayers
-	}
-	if err := ParallelLayers(loadN, abort, loadLayer); err != nil {
+	if err := loadResidentLayers(w, arch, abort, loadLayer); err != nil {
 		return nil, err
-	}
-	for i := loadN; i < arch.NumLayers; i++ {
-		w.Layers[i] = w.Layers[i%loadN]
 	}
 	return w, nil
 }
