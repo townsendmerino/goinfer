@@ -66,3 +66,32 @@ func TestMiniCPM5_schemaInterleavesQGate(t *testing.T) {
 		t.Errorf("QGateInterleaved: minicpm5_moe %v, glm4_moe %v; want true, false", s.QGateInterleaved, Glm4MoETensorSchema.QGateInterleaved)
 	}
 }
+
+// TestGroupRouting_refusesTooFewEligibleExperts: group-limited routing keeps topk_group groups of n_routed_experts/n_group
+// experts each, so a top_k larger than that leaves torch.topk without enough candidates; minicpm5_moe and deepseek_v3 refuse
+// the config instead of routing to masked experts.
+func TestGroupRouting_refusesTooFewEligibleExperts(t *testing.T) {
+	mc := miniCPM5Cfg()
+	mc.NGroup, mc.TopkGroup, mc.NumExpertsPerTok = 4, 1, 2 // 1 group of 2 experts: exactly enough
+	if _, _, err := Resolve(mc); err != nil {
+		t.Errorf("minicpm5_moe, 2 eligible experts for top_k 2: %v", err)
+	}
+	mc.NumExpertsPerTok = 3
+	if _, _, err := Resolve(mc); err == nil || !strings.Contains(err.Error(), "topk_group") {
+		t.Errorf("minicpm5_moe, 2 eligible experts for top_k 3: err = %v, want a topk_group refusal", err)
+	}
+	ds := &Config{
+		ModelType: "deepseek_v3", HiddenDim: 64, NumLayers: 4, NumHeads: 4, NumKVHeads: 4,
+		VocabSize: 128, IntermediateDim: 128, MoeIntermediateSize: 32, RMSNormEps: 1e-6,
+		QLoRARank: 24, KVLoRARank: 16, QKNopeHeadDim: 16, QKRopeHeadDim: 8, VHeadDim: 16,
+		NRoutedExperts: 8, NSharedExperts: 1, NumExpertsPerTok: 4, NGroup: 2, TopkGroup: 1,
+		FirstKDenseReplace: 1, RoutedScalingFactor: 2.5,
+	}
+	if _, _, err := Resolve(ds); err != nil {
+		t.Errorf("deepseek_v3, 4 eligible experts for top_k 4: %v", err)
+	}
+	ds.NumExpertsPerTok = 5
+	if _, _, err := Resolve(ds); err == nil || !strings.Contains(err.Error(), "topk_group") {
+		t.Errorf("deepseek_v3, 4 eligible experts for top_k 5: err = %v, want a topk_group refusal", err)
+	}
+}
