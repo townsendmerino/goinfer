@@ -19,7 +19,7 @@
     "internal/runtime/wbuild/gguf_build_qwen4.go",
     "internal/runtime/wbuild/weights_qwen4.go"
   ],
-  "deps_hash": "sha256:d933240e6355e0f758c0c9cea2f4f96bc16590b198450b428633d41765342c0f",
+  "deps_hash": "sha256:ff3de74b796a44843bebd04e8544392980f246aa87806a9f13d0dbadbe6febb9",
   "status": "experimental",
   "validated_at": "68e430f68",
   "date": "2026-12-07",
