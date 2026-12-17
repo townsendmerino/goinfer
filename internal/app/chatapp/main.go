@@ -26,6 +26,7 @@ package chatapp
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -269,6 +270,17 @@ func writeModels(w io.Writer, bin string) {
 		fmt.Fprintf(w, "  %-22s %s\n", "", c.Needs)
 		fmt.Fprintf(w, "  %-22s %s · %s · parity %s\n", "", c.Repo, c.Family, c.Parity)
 		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", c.DescribeTools())
+	}
+	fmt.Fprintf(w, "Demo tiers: the checkpoints the release binaries embed, also `-model demo:<tier>`.\n\n")
+	tiers := pull.Curated()
+	for _, name := range pull.CuratedNames() {
+		t := tiers[name]
+		fmt.Fprintf(w, "  %s\n", t.Describe(name))
+		if c, ok := t.RegistryTwin(); ok {
+			fmt.Fprintf(w, "  %-22s same file as %s above\n\n", "", c.Name)
+			continue
+		}
+		fmt.Fprintf(w, "  %-22s tools: %s\n\n", "", cmp.Or(t.Tools, "not yet measured"))
 	}
 	fmt.Fprint(w, "Downloads come from Hugging Face and are sha256-verified against a digest this\n"+
 		"build pins; goinfer hosts no weights. Any other GGUF works too — pass owner/repo:quant.\n")

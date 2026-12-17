@@ -100,6 +100,20 @@ type CuratedTier struct {
 	File   string `json:"file"`
 	SHA256 string `json:"sha256"`
 	Bytes  int64  `json:"bytes"`
+	// Tools is what `serve check`'s tools rows, and any agent run, recorded for this checkpoint, as Checkpoint.Tools
+	// is. A tier that shares its file with a registry entry leaves it empty and is described by that entry
+	// (TestCurated_toolsLineForEveryTier).
+	Tools string `json:"tools,omitempty"`
+}
+
+// RegistryTwin is the registry entry that names the same repo and file as the tier, if one does.
+func (t CuratedTier) RegistryTwin() (Checkpoint, bool) {
+	for _, c := range RecommendedAll() {
+		if c.Repo == t.Repo && c.File == t.File {
+			return c, true
+		}
+	}
+	return Checkpoint{}, false
 }
 
 // Curated returns the vetted demo tiers keyed by short name ("0.5b").

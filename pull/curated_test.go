@@ -107,3 +107,18 @@ func TestCurated_pinRefusesReupload(t *testing.T) {
 		t.Errorf("the pinned file must still select: %v", err)
 	}
 }
+
+// TestCurated_toolsLineForEveryTier: `models` prints a tools line for every demo tier, its own or its registry twin's, and a
+// tier's own line comes from a recorded run as a registry entry's does (TestRegistry_toolsColumnIsNonEmpty).
+func TestCurated_toolsLineForEveryTier(t *testing.T) {
+	for _, name := range CuratedNames() {
+		tier := Curated()[name]
+		twin, ok := tier.RegistryTwin()
+		switch {
+		case ok && tier.Tools != "":
+			t.Errorf("demo:%s shares its file with %s, which carries the tools line; a second copy would drift", name, twin.Name)
+		case !ok && tier.Tools == "":
+			t.Errorf("demo:%s has no registry entry and no tools line of its own", name)
+		}
+	}
+}
