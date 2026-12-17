@@ -1,6 +1,6 @@
 {
  "meta": {
-  "note": "tiny-random MuseGlimmerForConditionalGeneration built with transformers 5.27.1 modeling_muse_glimmer.py. float64 reference logits from refforward v0.27.0 (go generate -run refforward ./decoder/). Anchored in refforward docs/anchors.md (Muse Glimmer).",
+  "note": "tiny-random MuseGlimmerForConditionalGeneration built with transformers 5.27.1 modeling_muse_glimmer.py. float64 reference logits from refforward v0.28.1 (go generate -run refforward ./decoder/). Anchored in refforward docs/anchors.md (Muse Glimmer).",
   "prompt_ids": [1, 7, 42, 100, 5, 19, 2, 13, 88, 3]
  },
  "key_order": [

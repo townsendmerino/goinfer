@@ -2368,6 +2368,7 @@
       "internal/runtime/kvmgr"
     ],
     "internal/runtime/wbuild": [
+      "decoder/arch",
       "decoder/config",
       "internal/runtime/families"
     ],

@@ -12,9 +12,9 @@
   ],
   "deps_hash": "sha256:7b9a243c6a22a941a68880dac33bff47177b68b8360cc7fd5fff348a45b31b09",
   "status": "validated",
-  "validated_at": "HEAD",
-  "date": "2026-12-14",
-  "reference": "refforward v0.27.0 f64 (MuseGlimmerForConditionalGeneration, tiny random), anchored to transformers 5.27.1 modeling_muse_glimmer.py (float64 eager); real-weight CPU Q4_K_M coherence on meta-models/Muse-Glimmer-30B-GGUF",
+  "validated_at": "5ed7efbdb",
+  "date": "2026-12-16",
+  "reference": "refforward v0.28.1 f64 (MuseGlimmerForConditionalGeneration, tiny random, final_logit_softcapping=1.0), anchored to transformers 5.27.1 modeling_muse_glimmer.py (float64 eager); real-weight CPU Q4_K_M coherence on meta-models/Muse-Glimmer-30B-GGUF",
   "machine": "darwin-arm64",
   "method": "full-forward-oracle",
   "metrics": {

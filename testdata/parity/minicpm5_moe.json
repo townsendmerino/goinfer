@@ -9,7 +9,8 @@
     "decoder/config/config_minicpm5.go",
     "decoder/minicpm5_test.go",
     "internal/runtime/families/arch_minicpm5.go",
-    "internal/runtime/ggufconfig/minicpm5.go"
+    "internal/runtime/ggufconfig/minicpm5.go",
+    "decoder/config/mlp_layer_types.go"
   ],
   "deps_hash": "sha256:5940dc171c034daff5ec0d56cd00c3f8aed02d224eedfc5a662b7fe77bcf8a5e",
   "status": "experimental",

@@ -9,7 +9,8 @@
     "internal/runtime/families/arch_flint.go",
     "decoder/flint_parity_test.go",
     "decoder/config/config_flint.go",
-    "decoder/config/config_laguna.go"
+    "decoder/config/config_laguna.go",
+    "decoder/config/mlp_layer_types.go"
   ],
   "programs": [
     "testdata/flint-tiny"
