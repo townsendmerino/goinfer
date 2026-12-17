@@ -209,6 +209,14 @@ func parseLinuxSwapsZramOnly(text string) (zramOnly, hasSwap bool) {
 	return n > 0 && allZram, n > 0
 }
 
+// PSICriticalFullPct and PSICriticalSomePct are the shares of time stalled on memory (full: every runnable task; some: at
+// least one) at which Linux pressure is critical: classifyLinuxPressure applies them to avg10, the load guard to the stall
+// counted since it armed.
+const (
+	PSICriticalFullPct = 10.0
+	PSICriticalSomePct = 25.0
+)
+
 // classifyLinuxPressure derives a PressureLevel from Linux PSI avg10 percentages; the thresholds sit well below
 // systemd-oomd's 80% PSI kill line. How full swap is does not enter: a full device can be idle. swapOK with no PSI reads as
 // normal, so a kernel without PSI still has a level.
@@ -216,7 +224,7 @@ func classifyLinuxPressure(someAvg10, fullAvg10 float64, psiOK, swapOK bool) Pre
 	switch {
 	case !psiOK && !swapOK:
 		return PressureUnknown
-	case psiOK && (fullAvg10 >= 10.0 || someAvg10 >= 25.0):
+	case psiOK && (fullAvg10 >= PSICriticalFullPct || someAvg10 >= PSICriticalSomePct):
 		return PressureCritical
 	case psiOK && (fullAvg10 >= 2.0 || someAvg10 >= 10.0):
 		return PressureWarn

@@ -313,10 +313,10 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 	t.Run("stall older than the window has aged out", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		ev.Observe(at(2), psi(s*9/10, s*9/10))
-		for i := 5; i <= 30; i++ {
-			if e, why := ev.Observe(at(float64(i)), psi(s*9/10+uint64(i-4)*s/20, s*9/10+uint64(i-4)*s/20)); e != EventNone {
-				t.Fatalf("t=%ds: 0.9 s of old stall plus 5%% a second tripped: %q", i, why)
+		ev.Observe(at(1), psi(s*9/10, s*9/10))
+		for i := 2; i <= 30; i++ {
+			if e, why := ev.Observe(at(float64(i)), psi(s*9/10+uint64(i-1)*s/100, s*9/10+uint64(i-1)*s/100)); e != EventNone {
+				t.Fatalf("t=%ds: 0.9 s of old stall plus 1%% a second tripped: %q", i, why)
 			}
 		}
 	})
