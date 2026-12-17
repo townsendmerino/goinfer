@@ -223,6 +223,7 @@ type config struct {
 	kvDemotedMax      int           // -kv-demoted-max: cap on the on-disk cold tier
 	maxQueue          int           // -max-queue: bounded per-model queue depth (0 = unbounded)
 	maxConcurrent     int           // -max-concurrent: generations one CPU model may run at once (1 = serialized)
+	speechConcurrent  int           // -speech-concurrent: transcriptions one Whisper model on the CPU may run at once
 	cpuBatch          int           // -cpu-batch: decoder.CPUBatchAuto (default) / CPUBatchOn / CPUBatchOff
 	prefillChunk      int           // -prefill-chunk: under concurrent generation, a long prompt arriving while others decode prefills in chunks of this many tokens (default 512); 0 = off
 	kvShare           string        // -kv-share: "on" (default) or "off"
@@ -371,6 +372,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 	fs.DurationVar(&cfg.kvIdleDemote, "kv-idle-demote", 0, "tiered KV: demote a warm session's KV to -session-dir once it's been idle this long, faulting it back on the next matching request (e.g. 10m; 0 = off). Lets a small-RAM box serve many intermittent chats. Needs -session-dir and -kv-sessions > 0")
 	fs.IntVar(&cfg.kvDemotedMax, "kv-demoted-max", 64, "tiered KV: max demoted (on-disk) sessions to keep; older ones are dropped (only with -kv-idle-demote)")
 	fs.IntVar(&cfg.maxQueue, "max-queue", 8, "per-model backpressure: max queued requests before 429 (0 = unbounded)")
+	fs.IntVar(&cfg.speechConcurrent, "speech-concurrent", 1, "transcriptions and translations one Whisper model may run at once on the CPU, each with its own encoder activations and decoder caches (a Whisper on a GPU runs one; requests past it wait, four at most)")
 	fs.IntVar(&cfg.maxConcurrent, "max-concurrent", 4, "generations one CPU model may run at once, each on its own session KV (capped by -kv-sessions; GPU-resident and vision models always run one; 1 = serialized)")
 	fs.Func("cpu-batch", "auto|on|off: whether concurrent CPU generations of one model join their decode tokens into one batched forward (replies are bit-identical either way). auto (the default) batches models with at least 2 GiB of dense weights, where batching beats independent workers, and keeps smaller models on the workers", func(v string) error {
 		switch v {
