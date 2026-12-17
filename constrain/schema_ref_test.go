@@ -204,7 +204,7 @@ func TestSchema_refErrors(t *testing.T) {
 		{`{"$ref":"#"}`, "refers to itself"},
 		{`{"$defs":{"T":{"type":"object","properties":{"l":{"$ref":"#/$defs/T"}},"required":["l"]}},"$ref":"#/$defs/T"}`, "levels of nesting"},
 		{`{"$defs":{"L":{"type":"array","items":{"$ref":"#/$defs/L"},"minItems":1}},"$ref":"#/$defs/L"}`, "levels of nesting"},
-		{`{"$defs":{"A":{"type":"string","pattern":"x"}},"$ref":"#/$defs/A"}`, `"pattern"`},
+		{`{"$defs":{"A":{"type":"integer","multipleOf":3}},"$ref":"#/$defs/A"}`, `"multipleOf"`},
 		{`{"$dynamicRef":"#x"}`, `"$dynamicRef"`},
 		{`{"$defs":{"A":{"$id":"https://example.com/a","type":"string"}},"$ref":"#/$defs/A"}`, "$id"},
 	} {
@@ -216,7 +216,7 @@ func TestSchema_refErrors(t *testing.T) {
 		}
 	}
 	// A definition nothing refers to constrains nothing, so what it holds is not compiled.
-	if _, err := JSONSchema([]byte(`{"$defs":{"Unused":{"type":"string","pattern":"x"}},"definitions":{"Old":5},"type":"string"}`)); err != nil {
+	if _, err := JSONSchema([]byte(`{"$defs":{"Unused":{"type":"integer","multipleOf":3}},"definitions":{"Old":5},"type":"string"}`)); err != nil {
 		t.Errorf("a definition nothing refers to failed the compile: %v", err)
 	}
 }
@@ -365,7 +365,7 @@ func TestSchema_refNestingOutOfReach(t *testing.T) {
 	beside := func(prop string) string { return `{"type":"object","properties":{"a":` + back + `,"s":` + prop + `}}` }
 	for _, c := range []struct{ name, schema string }{
 		{"the reference back to the first", mutual(half, half, back)},
-		{"a keyword the grammar does not enforce", mutual(half, half, beside(`{"type":"string","pattern":"x"}`))},
+		{"a keyword the grammar does not enforce", mutual(half, half, beside(`{"type":"integer","multipleOf":3}`))},
 		{"a reference that names nothing", mutual(half, half, beside(`{"$ref":"#/$defs/Missing"}`))},
 		{"a nested $id", mutual(half, half, beside(`{"$id":"https://example.com/s","type":"string"}`))},
 		{"required values all the way down", `{"$ref":"#/$defs/A","$defs":{"A":` + objectsOf(half, `{"$ref":"#/$defs/B"}`) +

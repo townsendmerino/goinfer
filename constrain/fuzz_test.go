@@ -30,6 +30,10 @@ var seedSchemas = []string{
 	`{"type":"null"}`,
 	`{"const":"x"}`,
 	`{"enum":[1,2,3]}`,
+	`{"type":"integer","minimum":-12,"exclusiveMaximum":300}`,
+	`{"type":"string","pattern":"^[a-c]+( [0-9]{2})?$","maxLength":6}`,
+	`{"type":"string","minLength":2,"maxLength":4}`,
+	`{"type":"string","pattern":"\\d"}`,
 }
 
 // unionSeedSchemas plant references and unions: a recursive definition, an Optional, a type list, a oneOf the
@@ -159,7 +163,7 @@ func topFrameInLiteral(g Grammar) bool {
 		return false
 	}
 	switch sg.stack[len(sg.stack)-1].state {
-	case fsStr, fsStrEsc, fsStrU, fsObjKeyStr, fsEnum, fsVarKeyStr, fsTagEnum:
+	case fsStr, fsStrEsc, fsStrU, fsObjKeyStr, fsEnum, fsVarKeyStr, fsTagEnum, fsFmt, fsCStr, fsCStrEsc:
 		return true
 	}
 	return false

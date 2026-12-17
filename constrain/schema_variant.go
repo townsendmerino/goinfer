@@ -87,7 +87,7 @@ func (c compiler) variant(what string, objs []unionAlt) (*node, error) {
 			}
 			info.declares[p] |= 1 << uint(i)
 			info.keys[i] |= 1 << uint(p)
-			if o.n.requiredMask&(1<<uint(j)) != 0 {
+			if o.n.requiredMask.has(j) {
 				info.required[i] |= 1 << uint(p)
 			}
 			groups = c.unions.group(groups, tagGroup{o.n.props[j].schema, 1 << uint(i), o.src})
