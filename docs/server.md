@@ -1209,7 +1209,7 @@ go run ./cmd/serve --model ~/models/whisper-small
 curl http://127.0.0.1:8080/v1/audio/transcriptions -F file=@clip.wav -F response_format=verbose_json
 ```
 
-`file` is a 16-bit PCM WAV at any sample rate and channel count (other formats are a 400; mp3 and m4a are not decoded here), at most 600 s. Longer than 30 s is transcribed window by window, each window from the end of the last
+`file` is a 16-bit PCM WAV, an MP3 or a FLAC (16- or 24-bit) at any sample rate and channel count, at most 600 s; the length is read from the headers before anything is decoded. M4A/AAC, Ogg (Opus, Vorbis) and WebM are a 400 that names the format and gives an `ffmpeg` line to convert it; other bytes are a 400. Longer than 30 s is transcribed window by window, each window from the end of the last
 segment, as Whisper does. Fields: `model` (optional when one speech model is served), `language` (a code such as `en` or the English name; absent means detected), `response_format` (`json`, `text`, `srt`, `vtt`, `verbose_json`),
 `temperature`. With `temperature` absent or 0 the request runs OpenAI's decode policy: the temperature ladder 0 to 1.0, a window falling back when its compression ratio is over 2.4 or its average log-probability under -1.0, a silent
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
@@ -1283,14 +1283,14 @@ the gate's 12 cases (`docs/completed/task-embeddinggemma2.md`, Phase V). `--embe
 bilinear resize instead (0.9992 to 0.9999 from the reference); `bicubic` is the default.
 
 **Audio.** EmbeddingGemma 2 embeds audio into the same space too. An `input` element may be `{"audio": "<data:
-URI or bare base64 of a WAV>", "text": "optional text after it"}`, or the OpenAI part
-`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "wav"}}` (alone, or before a text part):
+URI or bare base64 of a WAV, MP3 or FLAC>", "text": "optional text after it"}`, or the OpenAI part
+`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "wav"}}` (`format` `wav`, `mp3` or `flac`; the bytes decide) (alone, or before a text part):
 
 ```json
 {"input": [{"audio": "data:audio/wav;base64,UklGR..."}, "a dog barking"]}
 ```
 
-The WAV must be 16-bit PCM, mono, at 16 kHz, and at most 30 s. Anything else is a 400; nothing is resampled or cut.
+The clip is a 16-bit PCM WAV, an MP3 or a FLAC, at most 30 s; it is averaged to mono and resampled to 16 kHz. Anything else is a 400; nothing is cut.
 One image or one audio clip per input, at most 16 clips per request. `usage` counts the clip's soft tokens, 25 a
 second. The audio tower loads on the first audio request, and runs on Metal with the encoder when the encoder is on Metal, on the CPU otherwise. On the gate's nine cases the embeddings
 match sentence-transformers' to cosine 1.000000000 (`docs/completed/task-embeddinggemma2.md`, Phase A).

@@ -318,9 +318,9 @@ func (s *server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "reading file: "+err.Error())
 		return
 	}
-	wav, err := multimodal.ParseWAV(raw)
+	wav, err := multimodal.ParseAudio(raw)
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "file: only 16-bit PCM WAV is supported ("+err.Error()+")")
+		writeErr(w, http.StatusBadRequest, "file: "+err.Error())
 		return
 	}
 	if n := wav.Samples(); n > speechMaxSeconds*audio.WhisperSampleRate {
