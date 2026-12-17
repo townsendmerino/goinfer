@@ -233,7 +233,7 @@ func TestSchema_unionErrors(t *testing.T) {
 		{`{"oneOf":[{"type":"string"},{"type":"null"}],"enum":["a",null]}`, `"enum" beside oneOf`},
 		{`{"anyOf":[{"type":"string"}],"oneOf":[{"type":"string"}]}`, "beside"},
 		{`{"type":"object","properties":{"p":{"type":"string"}},"discriminator":{"propertyName":"p"}}`, `"discriminator"`},
-		{`{"anyOf":[{"type":"string","pattern":"x"},{"type":"null"}]}`, `anyOf alternative 0: constrain: unsupported schema keyword "pattern"`},
+		{`{"anyOf":[{"type":"integer","multipleOf":3},{"type":"null"}]}`, `anyOf alternative 0: constrain: unsupported schema keyword "multipleOf"`},
 		{`{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"array","items":{"type":"integer"}}]}`, "anyOf alternatives 0 and 1 are both arrays"},
 		{`{"anyOf":[{"type":"string","format":"date"},{"type":"string","format":"uuid"}]}`, "anyOf alternatives 0 and 1 are both strings"},
 		{`{"anyOf":[{"type":"integer"},{"type":"number","minimum":0}]}`, "anyOf alternatives 0 and 1 are both numbers"},

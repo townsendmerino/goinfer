@@ -2297,7 +2297,8 @@
     ],
     "internal/app/serveapp/towers": [
       "internal/app/serveapp/media",
-      "internal/vision"
+      "internal/vision",
+      "multimodal"
     ],
     "internal/app/serveapp/wirecore": [
       "chat"

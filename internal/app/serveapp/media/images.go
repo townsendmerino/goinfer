@@ -8,12 +8,14 @@ import (
 )
 
 // ImageRef is one decoded inline media item from a request content part: an
-// image, or (when Audio is true) a WAV clip. Only inline base64 inputs are
-// accepted; remote URLs are refused as an SSRF guard.
+// image, (when Audio is true) a WAV clip, or (when Video is set) a clip's frames,
+// with Data then the clip's Key. Only inline base64 inputs are accepted; remote
+// URLs are refused as an SSRF guard.
 type ImageRef struct {
 	MediaType string
 	Data      []byte
 	Audio     bool
+	Video     *Video
 	At        int // byte offset in the message's joined text parts where this item appeared
 }
 
@@ -28,6 +30,8 @@ type ContentPart struct {
 		Data   string `json:"data"`
 		Format string `json:"format"`
 	} `json:"input_audio"`
+	Video json.RawMessage `json:"video"`
+	FPS   *float64        `json:"fps"`
 }
 
 // ContentPartsText returns a chat message's text: the plain-string content, or
@@ -54,9 +58,9 @@ func ContentPartsText(raw json.RawMessage) string {
 	return b.String()
 }
 
-// ContentPartsImages extracts inline images and audio clips from an OpenAI
-// content array. A plain-string content yields nil. Any non-data image URL
-// returns an error.
+// ContentPartsImages extracts inline images, audio clips and videos (as frames)
+// from an OpenAI content array. A plain-string content yields nil. Any non-data
+// image URL, and a video_url part, returns an error.
 func ContentPartsImages(raw json.RawMessage) ([]ImageRef, error) {
 	if len(raw) == 0 {
 		return nil, nil
@@ -84,6 +88,18 @@ func ContentPartsImages(raw json.RawMessage) ([]ImageRef, error) {
 			ref.At = at
 			out = append(out, ref)
 			continue
+		}
+		if p.Type == "video" {
+			ref, err := decodeVideoPart(p.Video, p.FPS)
+			if err != nil {
+				return nil, err
+			}
+			ref.At = at
+			out = append(out, ref)
+			continue
+		}
+		if p.Type == "video_url" {
+			return nil, fmt.Errorf("a video_url part carries a video file, which this server does not decode; send the clip as frames: {\"type\": \"video\", \"video\": [\"data:image/jpeg;base64,...\", ...], \"fps\": 2}")
 		}
 		if p.Type != "image_url" || p.ImageURL == nil {
 			continue

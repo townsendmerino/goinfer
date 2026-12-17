@@ -10,6 +10,7 @@ import "strings"
 // placeholder is assembled identically wherever a Qwen image turn is built.
 const (
 	QwenImagePad    = "<|image_pad|>"
+	QwenVideoPad    = "<|video_pad|>"
 	QwenVisionStart = "<|vision_start|>"
 	QwenVisionEnd   = "<|vision_end|>"
 )
@@ -26,4 +27,17 @@ func QwenImageBlock(n int) string {
 // a grid (t,h,w in patch units) at the given spatial_merge_size — t*h*w / merge².
 func QwenMergedTokens(grid [3]int, merge int) int {
 	return grid[0] * (grid[1] / merge) * (grid[2] / merge)
+}
+
+// QwenVideoBlock is QwenImageBlock for a video: n video-pad placeholders (n = the video's merged-patch count over all
+// its frame groups) inside one pair of vision sentinels, as Qwen2.5-VL's chat template and processor write a video.
+func QwenVideoBlock(n int) string {
+	return QwenVisionStart + strings.Repeat(QwenVideoPad, n) + QwenVisionEnd
+}
+
+// QwenVideoTimeStep is the m-RoPE temporal step between a Qwen2.5-VL video's frame groups, as transformers computes it:
+// tokens_per_second × int(temporal_patch_size / fps). The int truncates, as transformers' does, so above
+// temporal_patch_size frames per second every group shares one temporal position.
+func QwenVideoTimeStep(tokensPerSecond, temporalPatch int, fps float64) int {
+	return tokensPerSecond * int(float64(temporalPatch)/fps)
 }
