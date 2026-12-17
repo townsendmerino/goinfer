@@ -13,42 +13,56 @@ import (
 
 // S8: every family docs/multimodal.md's support
 // table lists has a serve loader. loadVisionTower dispatches on the checkpoint's model_type (`mt == "..."` branches),
-// and every other model_type falls through to Gemma 3's SigLIP tower; a listed model_type must be one of the branches or
-// gemma3 itself.
+// and every other model_type falls through to Gemma 3's SigLIP tower; a speech model is served by its own loader
+// (isWhisperDir: `visionModelType(path) == "..."`). A listed model_type must be one of those branches or gemma3 itself.
 
-// visionDispatchTypes returns the model_type literals loadVisionTower compares mt against.
+// visionDispatchTypes returns the model_type literals loadVisionTower compares mt against, and those isWhisperDir
+// compares visionModelType's result against.
 func visionDispatchTypes(t *testing.T) map[string]bool {
 	t.Helper()
-	fset := token.NewFileSet()
-	af, err := parser.ParseFile(fset, "towers_load.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
 	types := map[string]bool{}
-	ast.Inspect(af, func(n ast.Node) bool {
-		fn, ok := n.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "loadVisionTower" {
-			return true
+	scan := func(file, fnName string, subject func(ast.Expr) bool) {
+		fset := token.NewFileSet()
+		af, err := parser.ParseFile(fset, file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
 		}
-		ast.Inspect(fn, func(n ast.Node) bool {
-			be, ok := n.(*ast.BinaryExpr)
-			if !ok || be.Op != token.EQL {
+		found := false
+		ast.Inspect(af, func(n ast.Node) bool {
+			fn, ok := n.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != fnName {
 				return true
 			}
-			if id, ok := be.X.(*ast.Ident); ok && id.Name == "mt" {
+			ast.Inspect(fn, func(n ast.Node) bool {
+				be, ok := n.(*ast.BinaryExpr)
+				if !ok || be.Op != token.EQL || !subject(be.X) {
+					return true
+				}
 				if lit, ok := be.Y.(*ast.BasicLit); ok && lit.Kind == token.STRING {
 					if s, err := strconv.Unquote(lit.Value); err == nil {
-						types[s] = true
+						types[s], found = true, true
 					}
 				}
-			}
-			return true
+				return true
+			})
+			return false
 		})
-		return false
-	})
-	if len(types) == 0 {
-		t.Fatal("loadVisionTower compares mt against no literal: this check is watching nothing")
+		if !found {
+			t.Fatalf("%s's %s compares no model_type against a literal: this check is watching nothing", file, fnName)
+		}
 	}
+	scan("towers_load.go", "loadVisionTower", func(x ast.Expr) bool {
+		id, ok := x.(*ast.Ident)
+		return ok && id.Name == "mt"
+	})
+	scan("speech.go", "isWhisperDir", func(x ast.Expr) bool {
+		c, ok := x.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		id, ok := c.Fun.(*ast.Ident)
+		return ok && id.Name == "visionModelType"
+	})
 	return types
 }
 
@@ -93,7 +107,7 @@ func TestSupportTable_everyFamilyHasALoader(t *testing.T) {
 	dispatch := visionDispatchTypes(t)
 	types := tableModelTypes(t)
 	if miss := unloaded(types, dispatch); len(miss) > 0 {
-		t.Errorf("the support table lists model_types serve has no vision loader for: %v (loadVisionTower dispatches on %v, gemma3 by fallback)", miss, dispatch)
+		t.Errorf("the support table lists model_types serve has no loader for: %v (loadVisionTower and isWhisperDir dispatch on %v, gemma3 by fallback)", miss, dispatch)
 	}
 	// Planted: a family the table might grow before serve does (LLaVA-NeXT, which Ollama's llava tag needs) must be reported.
 	if miss := unloaded(append(types, "llava_next"), dispatch); len(miss) != 1 || miss[0] != "llava_next" {

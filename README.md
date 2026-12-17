@@ -467,6 +467,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / CPU | CPU / CPU |
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU |
+| Whisper (`whisper`) | CPU / CPU | GPU / GPU | CPU / CPU | CPU / CPU |
 
 <!-- END images-and-audio support table -->
 

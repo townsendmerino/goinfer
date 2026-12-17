@@ -23,8 +23,15 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / CPU | CPU / CPU | SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09). |
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
+| Whisper (`whisper`) | CPU / CPU | GPU / GPU | CPU / CPU | CPU / CPU | Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU. |
 
 <!-- END images-and-audio support table -->
+
+**Inputs and routes, today.** Images are PNG, JPEG, WebP or a GIF's first frame, sent inline as a base64 `data:` URI (never
+a URL the server fetches) on chat's `image_url`, Anthropic's `image` and Responses' `input_image`. Audio is a 16-bit PCM
+WAV at any rate: chat's and Responses' `input_audio` (`"format": "wav"`) for Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral; for
+Whisper, `POST /v1/audio/transcriptions` (`stream=true` answers with server-sent events) and `POST /v1/audio/translations`.
+Fields and limits are in `docs/server.md`.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**

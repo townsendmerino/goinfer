@@ -21,13 +21,23 @@ const (
 	TowerSiglip2NaFlex   = "siglip2-naflex"  // LFM2-VL's SigLIP2 NaFlex tower (CPU only, no backend declares it)
 	TowerGemma4Audio     = "gemma4-audio"    // Gemma 4's audio tower (embeddinggemma2.RegisterAudioAccelerator)
 	TowerEmbeddingGemma2 = "embeddinggemma2" // EmbeddingGemma 2's text accelerator (embeddinggemma2.RegisterAccelerator)
+	TowerWhisper         = "whisper"         // the Whisper-style audio encoder, Whisper's and Voxtral's (RegisterWhisperDevice)
 )
 
 // declaredTowers is, per backend (decoder's backend names), the tower families its build registers a GPU tower for.
 var declaredTowers = map[string][]string{
 	"metal":  {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerGemma4Audio, TowerEmbeddingGemma2},
-	"cuda":   {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4},
+	"cuda":   {TowerSigLIP, TowerQwen25VL, TowerQwen3, TowerGlmOcr, TowerGemma4, TowerWhisper},
 	"webgpu": {TowerSigLIP, TowerQwen25VL, TowerGemma4, TowerQwen3, TowerGlmOcr},
+}
+
+// declaredWhisperDecoders is the backends whose build registers a Whisper decoder device (whisper.RegisterDevice); the
+// decoder half of the support table's Whisper row. Each backend module's test proves its live registrations equal it.
+var declaredWhisperDecoders = []string{"cuda"}
+
+// WhisperDecoderDeclared reports whether backend's build declares a device for Whisper's decoder.
+func WhisperDecoderDeclared(backend string) bool {
+	return slices.Contains(declaredWhisperDecoders, backend)
 }
 
 // DeclaredTowers returns the tower families backend's build declares, sorted.
@@ -74,7 +84,7 @@ func ResidentTowers(family string) []string {
 }
 
 // LiveTowers is the tower families a build has registered for device, from the live registries: the named ones
-// (Gemma4Towers, Qwen3Towers, GlmOcrTowers) and the resident marks (MarkResidentTower), plus extra (the embeddinggemma2
+// (Gemma4Towers, Qwen3Towers, GlmOcrTowers, WhisperDevices) and the resident marks (MarkResidentTower), plus extra (the embeddinggemma2
 // accelerators, which this package cannot import, passed by the caller), sorted. Each backend module's tower-declaration test compares it
 // with DeclaredTowers.
 func LiveTowers(device string, extra ...string) []string {
@@ -89,6 +99,7 @@ func LiveTowers(device string, extra ...string) []string {
 	add(TowerQwen3, Qwen3Towers())
 	add(TowerGlmOcr, GlmOcrTowers())
 	add(TowerGemma4, Gemma4Towers())
+	add(TowerWhisper, WhisperDevices())
 	t = append(t, extra...)
 	slices.Sort(t)
 	return t

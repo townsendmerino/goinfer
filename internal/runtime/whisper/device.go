@@ -2,6 +2,8 @@ package whisper
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 )
 
@@ -127,6 +129,13 @@ func RegisterDevice(name string, factory func(*Decoder) (DecoderDevice, error)) 
 	devicesMu.Lock()
 	defer devicesMu.Unlock()
 	devices[name] = factory
+}
+
+// Devices lists the registered decoder device names, sorted.
+func Devices() []string {
+	devicesMu.Lock()
+	defer devicesMu.Unlock()
+	return slices.Sorted(maps.Keys(devices))
 }
 
 // UseDevice builds the named device over the loaded decoder and sets it. It reports false when the binary has no decoder device by that name; an error (the

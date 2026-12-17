@@ -16,8 +16,9 @@
   **cgo-free Metal** (purego `objc`). Every tag ships release binaries — six platform targets each
   for `goinfer-chat` and `goinfer-serve`, plus model-embedded chat builds at 0.5B and 1.5B.
 - **Coverage.** 36 families; five sequence mixers — softmax GQA, Gated DeltaNet, Mamba-2, MLA,
-  KDA (Ling 3.0) — plus dense and sparse MoE; vision-in for Gemma 3 and the Qwen VL pair, no
-  audio. Resident on 26 / 28 / 23 families (Metal / CUDA / WebGPU; `hardware-matrix.md`, 2026-09-25 — Phi-3 / Phi-4 now decline every GPU backend, queue-engineering.md H2). Loaders: safetensors, GGUF,
+  KDA (Ling 3.0) — plus dense and sparse MoE; image input on Gemma 3 and 4, Qwen2.5-VL, Qwen3.5+, Qwen3-VL,
+  GLM-OCR, LFM2.5-VL and Ministral 3, audio input through Whisper, Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral
+  (`multimodal.md`). Resident on 26 / 28 / 23 families (Metal / CUDA / WebGPU; `hardware-matrix.md`, 2026-09-25 — Phi-3 / Phi-4 now decline every GPU backend, queue-engineering.md H2). Loaders: safetensors, GGUF,
   GPTQ, AWQ, `.giw`; fp8 e4m3 reads (blockwise f32 scales).
 - **Standings vs Ollama** (nobara re-anchored 2026-11-19/20 at `e29da447`, driver 595.112.07,
   `measurements/peer-reanchor-2026-11-19/README.md`; dated rows in `benchmarks.md`'s TL;DR): CUDA greedy decode **AHEAD in 10 of 11

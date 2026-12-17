@@ -19,6 +19,10 @@ import (
 //   - decoder: GPU when an image turn decodes on the backend's resident (imageTurnDecodesResident: ResidentEligible, the
 //     hybrid image prefill declaration, Gemma 4's rule).
 //
+// Whisper's row is a speech model, not a decoder family: its cells are its encoder's tower declaration
+// (multimodal.TowerWhisper) and its decoder's (multimodal.WhisperDecoderDeclared), each proven against the live
+// registrations by the backend modules' tests.
+//
 // The notes are what the code cannot answer (validation, memory, speed), each with a date. Regenerate with
 // `go test ./decoder -run SupportTable -update`; the test fails when either file's block differs from the generated one.
 
@@ -31,11 +35,23 @@ const (
 var supportBackends = []struct{ name, label string }{{"cpu", "CPU"}, {"cuda", "CUDA"}, {"metal", "Metal"}, {"webgpu", "WebGPU"}}
 
 // supportRow is one family of the table: its label, the model_type serve dispatches on, its tower family, the config its
-// decoder cells are computed from, and the notes.
+// decoder cells are computed from (or, for a speech model, speech), and the notes.
 type supportRow struct {
 	label, modelType, tower string
 	cfg                     func(t *testing.T) *Config
 	notes                   string
+	speech                  *speechPlacement
+}
+
+// speechPlacement computes a speech model's cells: whether backend runs its encoder, and its decoder, on the device.
+type speechPlacement struct {
+	encoder, decoder func(backend string) bool
+}
+
+// whisperPlacement is Whisper's: its encoder's and its decoder's device declarations.
+var whisperPlacement = &speechPlacement{
+	encoder: func(be string) bool { return multimodal.DefaultTowerOnDevice(be, multimodal.TowerWhisper) },
+	decoder: multimodal.WhisperDecoderDeclared,
 }
 
 func rep(mt string, edit func(*Config)) func(t *testing.T) *Config {
@@ -69,31 +85,33 @@ func bidirectional(c *Config) { c.UseBidirectionalAttention = "vision" }
 
 var supportRows = []supportRow{
 	{"Gemma 3", "gemma3", multimodal.TowerSigLIP, rep("gemma3", nil),
-		"CUDA: float32 tower by default, int8 when the card cannot hold it (2026-10-08). WebGPU: the float32 tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; its speed gate read 0.43 of the CPU tower's time); `--vision-quant int8` puts the int8 one there and `--vision-device cpu` keeps it on the CPU. Metal: resident by default on a 16 GB Mac (G-S18a, 2026-10-08)."},
+		"CUDA: float32 tower by default, int8 when the card cannot hold it (2026-10-08). WebGPU: the float32 tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; its speed gate read 0.43 of the CPU tower's time); `--vision-quant int8` puts the int8 one there and `--vision-device cpu` keeps it on the CPU. Metal: resident by default on a 16 GB Mac (G-S18a, 2026-10-08).", nil},
 	{"Gemma 4 E2B, E4B", "gemma4", multimodal.TowerGemma4, jsonConfig(eModelConfig),
-		"E4B validated on CUDA (2026-10-08) and on Metal (2026-10-11), on the quantization-aware checkpoint. WebGPU: the tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; speed gate 0.37 of the CPU tower's time); `--vision-device cpu` keeps it on the CPU."},
+		"E4B validated on CUDA (2026-10-08) and on Metal (2026-10-11), on the quantization-aware checkpoint. WebGPU: the tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; speed gate 0.37 of the CPU tower's time); `--vision-device cpu` keeps it on the CPU.", nil},
 	{"Gemma 4 E2B, E4B audio", "gemma4", multimodal.TowerGemma4Audio, jsonConfig(eModelConfig),
-		"One clip per request; 16-bit WAV, any rate (2026-10-09)."},
+		"One clip per request; 16-bit WAV, any rate (2026-10-09).", nil},
 	{"Gemma 4 26B", "gemma4", multimodal.TowerGemma4, rep("gemma4_unified_text", bidirectional),
-		"Tower checked on E2B (2026-10-07). CUDA: the image prefill runs on the GPU too (S19, 2026-10-23). WebGPU: the decoder is checked on tiny fixtures only; no real 26B has run there (2026-10-11)."},
+		"Tower checked on E2B (2026-10-07). CUDA: the image prefill runs on the GPU too (S19, 2026-10-23). WebGPU: the decoder is checked on tiny fixtures only; no real 26B has run there (2026-10-11).", nil},
 	{"Gemma 4 31B", "gemma4", multimodal.TowerGemma4, rep("gemma4", bidirectional),
-		"Validation in flight on nobara (2026-10-09); too large for a 16 GB Mac."},
+		"Validation in flight on nobara (2026-10-09); too large for a 16 GB Mac.", nil},
 	{"Qwen2.5-VL", "qwen2_5_vl", multimodal.TowerQwen25VL, rep("qwen2_5_vl", nil),
-		"WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU)."},
+		"WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3.5+ dense", "qwen3_5", multimodal.TowerQwen3, rep("qwen3_5", nil),
-		"A hybrid's image turn decodes resident only where the backend builds its recurrent state (CUDA); text turns are resident where the decoder column of docs/hardware-matrix.md says (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU)."},
+		"A hybrid's image turn decodes resident only where the backend builds its recurrent state (CUDA); text turns are resident where the decoder column of docs/hardware-matrix.md says (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3.5+ MoE", "qwen3_5_moe", multimodal.TowerQwen3, rep("qwen3_5_moe", nil),
-		"Served on CUDA (S6, 2026-10-09)."},
+		"Served on CUDA (S6, 2026-10-09).", nil},
 	{"Qwen3-VL", "qwen3_vl", multimodal.TowerQwen3, rep("qwen3_vl", nil),
-		"DeepStack. Several images in one message take the CPU prefill and upload (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU)."},
+		"DeepStack. Several images in one message take the CPU prefill and upload (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"Qwen3-VL MoE", "qwen3_vl_moe", multimodal.TowerQwen3, rep("qwen3_vl_moe", nil),
-		"Qwen3-VL-30B-A3B: too large for a 16 GB Mac or an 8 GB card at once. Decoder, tower and the full model (CPU, int8int8 and int4) checked against HF (G-S10q-a, b, c); the served check is pending (S10, 2026-10-10)."},
+		"Qwen3-VL-30B-A3B: too large for a 16 GB Mac or an 8 GB card at once. Decoder, tower and the full model (CPU, int8int8 and int4) checked against HF (G-S10q-a, b, c); the served check is pending (S10, 2026-10-10).", nil},
 	{"GLM-OCR", "glm_ocr", multimodal.TowerGlmOcr, rep("glm_ocr", nil),
-		"One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU)."},
+		"One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU).", nil},
 	{"LFM2.5-VL", "lfm2_vl", multimodal.TowerSiglip2NaFlex, rep("lfm2_vl", nil),
-		"SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09)."},
+		"SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09).", nil},
 	{"Ministral 3", "mistral3", multimodal.TowerPixtral, rep("mistral3", nil),
-		"Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU."},
+		"Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU.", nil},
+	{label: "Whisper", modelType: "whisper", tower: multimodal.TowerWhisper, speech: whisperPlacement,
+		notes: "Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU."},
 }
 
 // supportCell computes one tower / decoder cell.
@@ -104,6 +122,16 @@ func supportCell(t *testing.T, row supportRow, backend string) string {
 	tower := "CPU"
 	if multimodal.DefaultTowerOnDevice(backend, row.tower) {
 		tower = "GPU"
+	}
+	if row.speech != nil {
+		tower, dec := "CPU", "CPU"
+		if row.speech.encoder(backend) {
+			tower = "GPU"
+		}
+		if row.speech.decoder(backend) {
+			dec = "GPU"
+		}
+		return tower + " / " + dec
 	}
 	cfg := row.cfg(t)
 	a, _, err := resolveArchitecture(cfg)
@@ -218,6 +246,26 @@ func TestSupportTable_plantedDefects(t *testing.T) {
 	causal := supportRow{label: "causal Gemma 4", tower: multimodal.TowerGemma4, cfg: rep("gemma4", nil)}
 	if got := supportCell(t, causal, "cuda"); strings.HasSuffix(got, "/ GPU") {
 		t.Errorf("a causal, non-E Gemma 4 on CUDA: %q, want a CPU decoder after an image", got)
+	}
+	// Whisper's cells follow its two device declarations: CUDA runs both, no other backend either; a declaration that drops
+	// the CUDA decoder (or encoder) turns that half of the cell.
+	whisperRow := byLabel["Whisper"]
+	for be, want := range map[string]string{"cuda": "GPU / GPU", "metal": "CPU / CPU", "webgpu": "CPU / CPU"} {
+		if got := supportCell(t, whisperRow, be); got != want {
+			t.Errorf("Whisper on %s: %q, want %q", be, got, want)
+		}
+	}
+	noCUDA := func(f func(string) bool) func(string) bool {
+		return func(be string) bool { return be != "cuda" && f(be) }
+	}
+	planted := whisperRow
+	planted.speech = &speechPlacement{encoder: whisperPlacement.encoder, decoder: noCUDA(whisperPlacement.decoder)}
+	if got := supportCell(t, planted, "cuda"); got != "GPU / CPU" {
+		t.Errorf("Whisper with no CUDA decoder declared: %q, want GPU / CPU", got)
+	}
+	planted.speech = &speechPlacement{encoder: noCUDA(whisperPlacement.encoder), decoder: whisperPlacement.decoder}
+	if got := supportCell(t, planted, "cuda"); got != "CPU / GPU" {
+		t.Errorf("Whisper with no CUDA encoder declared: %q, want CPU / GPU", got)
 	}
 	// A README cell that differs from the doc's: the two blocks share every cell, so one edited cell differs.
 	doc, readme := generateSupportTable(t, true), generateSupportTable(t, false)
