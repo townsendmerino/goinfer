@@ -23,6 +23,8 @@ type Segment struct {
 	AvgLogprob       float64
 	CompressionRatio float64
 	NoSpeechProb     float64
+	// Words are the segment's words with their times, when TranscribeOptions.Words asked for them.
+	Words []Word
 }
 
 const (
@@ -116,6 +118,10 @@ type TranscribeOptions struct {
 	Prompt                    []int  // text before the clip, as PromptTokens gives it: transformers' prompt_ids, "first-segment", without <|startofprev|>
 	SkipSilence               bool   // skip a window whose audio holds no sound, and keep no text timed after the clip's end (silence.go): not transformers'
 	Seed                      uint64 // the sampling stream of an attempt above temperature 0
+	// Words times each segment's words (Segment.Words) from the checkpoint's alignment heads (words.go): after each window
+	// a second decoder pass on the CPU over the window's tokens, as transformers' return_token_timestamps. A checkpoint
+	// with no alignment_heads is refused.
+	Words bool
 	// OnSegments, when set, is called on the decoding goroutine with each window's kept segments as that window finishes,
 	// before the next one starts; a window that keeps none makes no call. The calls together carry the result's Segments, in
 	// order. segs is the caller's to keep. A run that ends in an error may already have made calls.
@@ -177,6 +183,9 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 	g, d := t.Gen, t.Dec
 	if o.NoSpeechThreshold != nil && o.LogprobThreshold == nil {
 		return nil, fmt.Errorf("whisper: no_speech_threshold needs logprob_threshold (a window is skipped only when its logprob is under it too)")
+	}
+	if o.Words && len(g.AlignmentHeads) == 0 {
+		return nil, ErrNoAlignmentHeads
 	}
 	temps := o.Temperatures
 	if len(temps) == 0 {
@@ -308,6 +317,11 @@ func (t *Transcriber) TranscribeWithContext(ctx context.Context, samples []float
 			return nil, fmt.Errorf("whisper: window at frame %d did not advance", seek)
 		}
 		res.Windows = append(res.Windows, info)
+		if o.Words {
+			if err := t.timeWords(segs, enc, prompt, kept.ids, clipFrames(len(samples))-seek, offset, res.Language); err != nil {
+				return nil, err
+			}
+		}
 		for i := range segs {
 			segs[i].Seek, segs[i].Temperature, segs[i].AvgLogprob, segs[i].CompressionRatio, segs[i].NoSpeechProb = seek, lastTemp, info.AvgLogprob, info.CompressionRatio, info.NoSpeechProb
 		}

@@ -26,7 +26,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 
 <!-- END images-and-audio support table -->
 
-**Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL and Qwen3.5+ take video, as a client-sent frame list (a `video` content part:
+**Video, today (IS-C2, 2026-12-17):** Qwen2.5-VL, Qwen3-VL, Qwen3.5+ and Gemma 4 take video, as a client-sent frame list (a `video` content part:
 frame data URIs and an fps, the shape of Alibaba's OpenAI-compatible Qwen-VL API) or as an animated GIF in an image
 part (composited, sampled to 2 fps by its delays). goinfer decodes no video container (no pure-Go H.264 decoder; S15's
 option (c) stays out). The frames are preprocessed as transformers' video processors do with every frame used, and run
@@ -34,12 +34,14 @@ through the family's own tower at t > 1 (the CPU one and the CUDA one, each fram
 Qwen2.5-VL positions them by transformers 5.15's `get_rope_index` for a video, including its two quirks the S15 desk map
 records (`int()` truncation of the time step, and the text after a video resuming at max(h, w)/2). Qwen3-VL and Qwen3.5+
 count the frames in the processor's pixel budget, write each frame pair as its own `<t seconds>` block, and position
-each pair as a one-frame grid; Qwen3-VL's DeepStack sets are added to the video rows. Gates G-S15a to c passed on the
-tiny fixtures and on Qwen2.5-VL-3B, Qwen3-VL-2B and Qwen3.5-0.8B; the served check G-S15d passed on the 3B and the 2B,
+each pair as a one-frame grid; Qwen3-VL's DeepStack sets are added to the video rows. Gemma 4 runs each frame through
+its image tower at 70 soft tokens and writes each as `MM:SS <|image>…<image|>`. Gates G-S15a to c passed on the
+tiny fixtures and on Qwen2.5-VL-3B, Qwen3-VL-2B, Qwen3.5-0.8B and Gemma 4 E2B; the served check G-S15d passed on the 3B,
+the 2B and E2B,
 and on the 0.8B for the frame list but not for the GIF, where the device-tower arm shifts the first-token distribution
 as it already does for a still image (the record says what was measured):
-`docs/measurements/is-c2-video-2026-12/README.md`. Gemma 4 refuses a video part and keeps a GIF's first frame, as
-every other family does; its video is S15's remaining work.
+`docs/measurements/is-c2-video-2026-12/README.md`. Every other family refuses a video part and keeps a GIF's first
+frame.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**

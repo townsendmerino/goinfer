@@ -141,3 +141,69 @@ func (q *Qwen3Vision) videoPrep(hiddenDim int, pv []float32, grid [3]int, times 
 	}
 	return p
 }
+
+// gemma4GIFSampleFPS is the rate an animated GIF is sampled at for Gemma 4, as for the Qwen families: Gemma4VideoProcessor
+// samples a fixed 32 frames, which a short GIF does not hold.
+const gemma4GIFSampleFPS = 2.0
+
+// VideoTok is the <|video|> id.
+func (g *Gemma4Vision) VideoTok() int { return g.VideoSoft }
+
+// PrepVideo preprocesses a client's frames as Gemma4VideoProcessor does with do_sample_frames=False (every frame used),
+// each frame at index/fps seconds.
+func (g *Gemma4Vision) PrepVideo(hiddenDim int, v media.Video) (ImagePrep, error) {
+	fr, err := multimodal.Gemma4VideoPreprocess(v.Frames)
+	if err != nil {
+		return ImagePrep{}, err
+	}
+	times := make([]float64, len(v.Frames))
+	for i := range times {
+		times[i] = float64(i) / v.FPS
+	}
+	return g.videoPrep(hiddenDim, fr, times, v.Key()), nil
+}
+
+// gifVideo is an animated GIF as a video prep, sampled at gemma4GIFSampleFPS, each frame at its start time; ok is false
+// for any other image.
+func (g *Gemma4Vision) gifVideo(hiddenDim int, img media.ImageRef) (p ImagePrep, ok bool, err error) {
+	a, err := multimodal.DecodeAnimatedGIF(img.Data)
+	if a == nil || err != nil {
+		return ImagePrep{}, false, err
+	}
+	idx, _ := a.SampleIndices(gemma4GIFSampleFPS, 4, multimodal.MaxVideoFrames, 1)
+	fr, err := multimodal.Gemma4VideoPreprocessImages(a.Composite(idx))
+	if err != nil {
+		return ImagePrep{}, false, err
+	}
+	times := make([]float64, len(idx))
+	for i, k := range idx {
+		times[i] = a.Starts[k]
+	}
+	return g.videoPrep(hiddenDim, fr, times, img.Data), true, nil
+}
+
+// videoPrep is one video's prep: one placeholder run per frame inside its "MM:SS <|image>…<image|>" text, each frame
+// through the image tower on its own, the rows in frame order.
+func (g *Gemma4Vision) videoPrep(hiddenDim int, fr multimodal.Gemma4VideoFrames, times []float64, key []byte) ImagePrep {
+	runs := make([]int, len(fr.Patches))
+	for i := range runs {
+		runs[i] = fr.Soft
+	}
+	n := fr.Soft * len(runs)
+	p := ImagePrep{N: n, RunLens: runs, Hash: multimodal.HashImageBytes(key), Block: multimodal.Gemma4VideoBlock(fr.Soft, times)}
+	p.Features = func() ([]float32, error) {
+		out := make([]float32, 0, n*hiddenDim)
+		for f := range fr.Patches {
+			feats, err := g.features(fr.Patches[f], fr.Positions[f])
+			if err != nil {
+				return nil, fmt.Errorf("gemma4 vision encoder (video frame %d): %w", f, err)
+			}
+			out = append(out, feats...)
+		}
+		if len(out) != n*hiddenDim {
+			return nil, fmt.Errorf("gemma4 encoder emitted %d features for a video, want %d (%d rows x %d)", len(out), n*hiddenDim, n, hiddenDim)
+		}
+		return out, nil
+	}
+	return p
+}

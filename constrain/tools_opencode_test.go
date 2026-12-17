@@ -7,8 +7,7 @@ import (
 )
 
 // opencodeKenTools is the tool list a real agent sends: opencode 1.19.0's built-in tools and ken-mcp v1.9.0's, as tack's
-// E1 pilot captured them. Several use keywords the strict compiler refuses (maximum, exclusiveMinimum, an untyped
-// property), which used to fail the whole union and leave every call unconstrained.
+// E1 pilot captured them.
 func opencodeKenTools(t *testing.T) []ToolSpec {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/opencode-ken-tools.json")
@@ -34,11 +33,13 @@ func opencodeKenTools(t *testing.T) []ToolSpec {
 }
 
 // TestToolCallsGrammar_opencodeTools: the union compiles over opencode's and ken-mcp's tools, so a call to them is
-// constrained. It accepts well-formed calls, including to a tool whose schema the strict compiler refuses, and refuses
+// constrained. It accepts well-formed calls, including to a tool whose schema the strict compiler refuses (one is
+// added, a number with a maximum), and refuses
 // the two malformed calls tack's E1 pilot received: a raw newline inside a string argument, and "function" where the
 // call's key is "name".
 func TestToolCallsGrammar_opencodeTools(t *testing.T) {
-	specs := opencodeKenTools(t)
+	specs := append(opencodeKenTools(t), ToolSpec{Name: "strict_refused",
+		Parameters: json.RawMessage(`{"type":"object","properties":{"n":{"type":"number","maximum":5}},"required":["n"]}`)})
 	strictFails := 0
 	for _, s := range specs {
 		if _, err := JSONSchema(s.Parameters); err != nil {
@@ -58,15 +59,17 @@ func TestToolCallsGrammar_opencodeTools(t *testing.T) {
 		`{"name": "bash", "arguments": {"command": "go test ./...", "timeout": 120000, "workdir": "/repo"}}`,
 		`{"name": "task", "arguments": {"description": "d", "prompt": "line one\nline two", "subagent_type": "general"}}`,
 		`{"name": "ken_search", "arguments": {"query": "prepare", "languages": ["go"]}}`,
+		`{"name": "strict_refused", "arguments": {"n": 7.5}}`,
 	} {
 		if !accepts(u, call(ok)) {
 			t.Errorf("a well-formed call was refused: %s", ok)
 		}
 	}
 	for what, bad := range map[string]string{
-		"a raw newline inside a string": "{\"name\": \"task\", \"arguments\": {\"description\": \"d\", \"prompt\": \"line one\nline two\", \"subagent_type\": \"general\"}}",
-		`"function" for "name"`:         `{"function": "task", "arguments": {"description": "d", "prompt": "p", "subagent_type": "general"}}`,
-		"an undeclared tool":            `{"name": "rm_rf", "arguments": {}}`,
+		"a raw newline inside a string":                         "{\"name\": \"task\", \"arguments\": {\"description\": \"d\", \"prompt\": \"line one\nline two\", \"subagent_type\": \"general\"}}",
+		`"function" for "name"`:                                 `{"function": "task", "arguments": {"description": "d", "prompt": "p", "subagent_type": "general"}}`,
+		"an undeclared tool":                                    `{"name": "rm_rf", "arguments": {}}`,
+		"a timeout of 0, which bash's exclusiveMinimum refuses": `{"name": "bash", "arguments": {"command": "ls", "timeout": 0}}`,
 	} {
 		if accepts(u, call(bad)) {
 			t.Errorf("%s was accepted", what)

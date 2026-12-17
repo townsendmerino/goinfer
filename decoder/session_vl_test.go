@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -333,6 +335,119 @@ func TestSessionVLSpans_reuse(t *testing.T) {
 			t.Logf("another image: reused %d, %d tower calls", got.gen.PrefillReused, got.towers)
 			if got.gen.PrefillReused > c.spans[0].Pos || (recurrent && got.gen.PrefillReused != 0) || got.towers != 1 {
 				t.Errorf("another image: reused %d with %d tower calls; want at most %d (0 when recurrent) and 1", got.gen.PrefillReused, got.towers, c.spans[0].Pos)
+			}
+		})
+	}
+}
+
+// runGemma4VL runs one GenerateGemma4VLSpans turn on s (or, with s nil, on the model's path).
+func runGemma4VL(t *testing.T, m *Model, s *Session, ids []int, spans []ImageSpan, feats []float32, maxTokens int) vlTurn {
+	t.Helper()
+	var r vlTurn
+	features := func() ([]float32, error) { r.towers++; return feats, nil }
+	sp := SamplingParams{Temperature: 0, LogitProcessor: func(prev []int, logits []float32) {
+		if len(prev) == 0 {
+			r.logits = slices.Clone(logits)
+		}
+	}}
+	var stream <-chan int
+	if s == nil {
+		stream, r.gen = m.GenerateGemma4VLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	} else {
+		stream, r.gen = s.GenerateGemma4VLSpans(context.Background(), ids, spans, features, maxTokens, sp)
+	}
+	for id := range stream {
+		r.tokens = append(r.tokens, id)
+	}
+	if err := r.gen.Err(); err != nil {
+		t.Fatalf("image turn: %v", err)
+	}
+	return r
+}
+
+// TestSessionGemma4VL_reuse is IS-B1's gate for Gemma 4 image turns on a CPU session, on synthetic GGUFs: the E2B shape
+// (PLE, a shared-KV tail; causal, a media row run with PadTokenID for PLE) and the 26B shape with bidirectional image
+// attention set (chunk passes that keep the image whole). A cold session turn matches the model's path bit for bit; a resend
+// reuses all but the last row with logits bit-identical to the cold turn's and no tower call; a text turn extending prompt and
+// reply reuses all of it; a turn adding a second image reuses everything before it and prefills the image bit-identically to a
+// cold session; another image's hash reuses nothing past that image's start.
+func TestSessionGemma4VL_reuse(t *testing.T) {
+	for _, c := range []struct {
+		v     g4Variant
+		bidir bool
+	}{
+		{g4Variant{name: "e2b", ple: true, sharedKV: 1, layers: 4, ffnGlobal: 256, noisy: true}, false},
+		{g4Variant{name: "26b", moe: true, kEqV: true, layers: 4, ffnGlobal: 128, noisy: true}, true},
+	} {
+		t.Run(c.v.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "gemma4-"+c.v.name+".gguf")
+			if err := os.WriteFile(path, tinyGemma4GGUF(c.v), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			m, err := Load(path, Options{Backend: "cpu", Quant: "f32"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = m.Close() })
+			if c.bidir {
+				m.w.Cfg.UseBidirectionalAttention = "vision"
+			}
+			if got := gemma4IsEModel(m.w.Arch); got == c.bidir {
+				t.Fatalf("gemma4IsEModel = %v on the %s shape", got, c.v.name)
+			}
+			ids := []int{2, 5, 6, 7, 40, 40, 40, 40, 40, 8, 9, 10, 11}
+			spans := []ImageSpan{{Pos: 4, Len: 5, Hash: 0xfeed}}
+			hidden := m.w.Arch.HiddenDim
+			r := rand.New(rand.NewPCG(3, 5))
+			feats := make([]float32, imageSpansTotal(spans)*hidden)
+			for i := range feats {
+				feats[i] = float32(r.NormFloat64()) * 0.5
+			}
+			const maxTokens = 3
+			whole := runGemma4VL(t, m, nil, ids, spans, feats, maxTokens)
+			// The bit-identity checks below see a wrong resume only if the last row's logits depend on the image rows.
+			moved := slices.Clone(feats)
+			for i := range hidden {
+				moved[i] += 1
+			}
+			if eq, _ := bitEqual(runGemma4VL(t, m, nil, ids, spans, moved, maxTokens).logits, whole.logits); eq {
+				t.Fatal("the last row's logits do not depend on the image rows: the fixture cannot see a wrong resume")
+			}
+			s := m.NewSession(0)
+			cold := runGemma4VL(t, m, s, ids, spans, feats, maxTokens)
+			checkBitEqual(t, "a cold session turn against the model's path", cold.logits, whole.logits)
+			checkReuse(t, "cold", cold, 0, 0, 1)
+
+			resend := runGemma4VL(t, m, s, ids, spans, feats, maxTokens)
+			checkReuse(t, "resend", resend, len(ids)-1, 0, 0)
+			checkBitEqual(t, "a resend against the cold turn", resend.logits, cold.logits)
+			if !slices.Equal(resend.tokens, cold.tokens) {
+				t.Errorf("resend streamed %v, the cold turn %v", resend.tokens, cold.tokens)
+			}
+
+			ext := slices.Concat(ids, resend.tokens, []int{12, 13})
+			got := runGemma4VL(t, m, s, ext, spans, feats, maxTokens)
+			checkReuse(t, "strict extension", got, len(ids)+len(resend.tokens), 0, 0)
+			want := runGemma4VL(t, m, m.NewSession(0), ext, spans, feats, maxTokens)
+			checkBitEqual(t, "a strict extension against a cold session", got.logits, want.logits)
+
+			// A second image past the reused rows: the resume prefills it at its prompt positions.
+			ext2 := slices.Concat(ext, got.tokens, []int{3, 40, 40, 40, 40, 4})
+			spans2 := append(slices.Clone(spans), ImageSpan{Pos: len(ext) + len(got.tokens) + 1, Len: 4, Hash: 0xcafe})
+			feats2 := slices.Clone(feats)
+			for range 4 * hidden {
+				feats2 = append(feats2, float32(r.NormFloat64())*0.5)
+			}
+			got = runGemma4VL(t, m, s, ext2, spans2, feats2, maxTokens)
+			checkReuse(t, "second image", got, len(ext)+maxTokens, 0, 1)
+			want = runGemma4VL(t, m, m.NewSession(0), ext2, spans2, feats2, maxTokens)
+			checkBitEqual(t, "a second image's turn against a cold session", got.logits, want.logits)
+
+			other := slices.Clone(spans)
+			other[0].Hash = 0xbeef
+			got = runGemma4VL(t, m, s, ids, other, feats, maxTokens)
+			if got.gen.PrefillReused > spans[0].Pos || got.towers != 1 {
+				t.Errorf("another image: reused %d with %d tower calls; want at most %d and 1", got.gen.PrefillReused, got.towers, spans[0].Pos)
 			}
 		})
 	}

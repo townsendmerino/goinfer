@@ -2463,7 +2463,8 @@
     "internal/runtime/whisper/whisperclips": [
       "internal/runtime/whisper",
       "internal/testassets",
-      "internal/testgate"
+      "internal/testgate",
+      "multimodal"
     ],
     "internal/vision": [
       "internal/vision/imgproc"
