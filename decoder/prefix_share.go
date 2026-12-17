@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/townsendmerino/goinfer/internal/runtime/cpuengine"
 	"github.com/townsendmerino/goinfer/internal/runtime/kvmgr"
 )
 
@@ -75,21 +76,7 @@ func (c *KVCache) copyStateFrom(src *KVCache) error {
 		c.c.KeysBuf[l] = append(c.c.KeysBuf[l][:0], src.c.KeysBuf[l]...)
 		c.c.ValsBuf[l] = append(c.c.ValsBuf[l][:0], src.c.ValsBuf[l]...)
 	}
-	for l, st := range src.c.Delta {
-		if st == nil {
-			continue
-		}
-		dst := c.c.Delta[l]
-		if dst == nil {
-			return fmt.Errorf("decoder: layer %d has a recurrent state in the checkpoint and none in the target", l)
-		}
-		dst.ConvWin = make([][]float32, len(st.ConvWin))
-		for i, row := range st.ConvWin {
-			dst.ConvWin[i] = slices.Clone(row)
-		}
-		dst.S = append(dst.S[:0], st.S...)
-	}
-	return nil
+	return cpuengine.CopyDeltaStates(c.c.Delta, src.c.Delta)
 }
 
 // checkpointPrefix prefills prefix on the CPU in a fresh cache and keeps the cache as a checkpoint.

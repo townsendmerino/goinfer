@@ -1,6 +1,9 @@
 package cpuengine
 
 import (
+	"fmt"
+	"slices"
+
 	"github.com/townsendmerino/goinfer/internal/runtime/inkling2"
 	"github.com/townsendmerino/goinfer/internal/runtime/qwen4"
 )
@@ -111,4 +114,73 @@ func (r *CacheRecurrent) ResetRecurrent() {
 			st.Reset()
 		}
 	}
+}
+
+// DeltaCheckpoint is a copy of a cache's Gated DeltaNet states (conv windows and matrix states), taken by SaveDelta. It is
+// never run forward, so one copy serves any number of RestoreDelta calls.
+type DeltaCheckpoint struct{ delta []*DeltaState }
+
+// DeltaOnly reports whether r's recurrent state is only Gated DeltaNet states, the one kind SaveDelta copies.
+func (r *CacheRecurrent) DeltaOnly() bool {
+	return r.Delta != nil && r.Conv == nil && r.Mamba == nil && r.KDA == nil && r.Ink == nil && r.Qwen4 == nil && r.MLALatent == nil
+}
+
+// SaveDelta copies r's Gated DeltaNet states; nil when r holds no such state or another recurrent kind too (DeltaOnly).
+func (r *CacheRecurrent) SaveDelta() *DeltaCheckpoint {
+	if !r.DeltaOnly() {
+		return nil
+	}
+	cp := &DeltaCheckpoint{delta: make([]*DeltaState, len(r.Delta))}
+	for l, st := range r.Delta {
+		if st != nil {
+			cp.delta[l] = &DeltaState{}
+		}
+	}
+	if CopyDeltaStates(cp.delta, r.Delta) != nil {
+		return nil
+	}
+	return cp
+}
+
+// RestoreDelta makes r's Gated DeltaNet states cp's, by copy.
+func (r *CacheRecurrent) RestoreDelta(cp *DeltaCheckpoint) error {
+	if cp == nil || !r.DeltaOnly() {
+		return fmt.Errorf("decoder: no Gated DeltaNet checkpoint to restore into this cache")
+	}
+	return CopyDeltaStates(r.Delta, cp.delta)
+}
+
+// Bytes is the host memory cp holds: every layer's matrix state and conv window.
+func (cp *DeltaCheckpoint) Bytes() int64 {
+	var n int64
+	for _, st := range cp.delta {
+		if st == nil {
+			continue
+		}
+		n += int64(len(st.S)) * 4
+		for _, row := range st.ConvWin {
+			n += int64(len(row)) * 4
+		}
+	}
+	return n
+}
+
+// CopyDeltaStates copies every Gated DeltaNet state of src (conv window and matrix state) into dst's state for the same layer,
+// deep, so neither can reach the other's memory. A layer with a state in src and none in dst is an error.
+func CopyDeltaStates(dst, src []*DeltaState) error {
+	for l, st := range src {
+		if st == nil {
+			continue
+		}
+		if l >= len(dst) || dst[l] == nil {
+			return fmt.Errorf("decoder: layer %d has a recurrent state in the checkpoint and none in the target", l)
+		}
+		d := dst[l]
+		d.ConvWin = make([][]float32, len(st.ConvWin))
+		for i, row := range st.ConvWin {
+			d.ConvWin[i] = slices.Clone(row)
+		}
+		d.S = append(d.S[:0], st.S...)
+	}
+	return nil
 }

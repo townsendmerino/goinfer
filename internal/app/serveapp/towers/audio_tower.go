@@ -92,9 +92,9 @@ func (g *Gemma4Audio) forward(enc *audio.Gemma4AudioEncoder, mel []float32, T in
 	return enc.FinishBlocks(hb, n)
 }
 
-// ClipPrompt decodes WAV audio, extracts Gemma 4 mel features, and splices the <|audio|> block into turns[idx].
+// ClipPrompt decodes WAV, MP3 or FLAC audio, extracts Gemma 4 mel features, and splices the <|audio|> block into turns[idx].
 func (g *Gemma4Audio) ClipPrompt(m AudioModel, tm *chat.Template, system string, turns []chat.Turn, idx int, clip media.ImageRef) (VisionInput, error) {
-	wav, err := multimodal.ParseWAV(clip.Data)
+	wav, err := multimodal.ParseAudio(clip.Data)
 	if err != nil {
 		return VisionInput{}, err
 	}
@@ -182,9 +182,9 @@ func (q *QwenASRAudio) Encoder() (*audio.QwenASREncoder, error) {
 	return q.Enc, q.err
 }
 
-// ClipPrompt decodes WAV audio and builds a Qwen3-ASR transcription prompt.
+// ClipPrompt decodes WAV, MP3 or FLAC audio and builds a Qwen3-ASR transcription prompt.
 func (q *QwenASRAudio) ClipPrompt(m AudioModel, system string, clip media.ImageRef) (VisionInput, error) {
-	wav, err := multimodal.ParseWAV(clip.Data)
+	wav, err := multimodal.ParseAudio(clip.Data)
 	if err != nil {
 		return VisionInput{}, err
 	}
@@ -259,9 +259,9 @@ func (v *VoxtralAudio) Encoder(name string) (*audio.VoxtralAudio, error) {
 	return v.Enc, v.err
 }
 
-// ClipPrompt decodes WAV audio and builds a Voxtral transcription prompt.
+// ClipPrompt decodes WAV, MP3 or FLAC audio and builds a Voxtral transcription prompt.
 func (v *VoxtralAudio) ClipPrompt(m AudioModel, clip media.ImageRef) (VisionInput, error) {
-	wav, err := multimodal.ParseWAV(clip.Data)
+	wav, err := multimodal.ParseAudio(clip.Data)
 	if err != nil {
 		return VisionInput{}, err
 	}
