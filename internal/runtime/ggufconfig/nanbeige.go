@@ -1,6 +1,7 @@
 package ggufconfig
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/townsendmerino/aikit/v2/gguf"
@@ -66,6 +67,19 @@ func ggufNanbeigeConfig(g *gguf.GGUFFile) (*Config, error) {
 		RoPEGlobalBase:        ropeBase,
 		FullAttentionInterval: loopField,
 		HiddenAct:             "silu",
+	}
+	// llama.cpp's converter writes a linear rope_scaling as these keys and a dynamic one (identity inside the trained window)
+	// as none; HF's Nanbeige reads no other type.
+	switch kind, _ := g.Str(p + "rope.scaling.type"); kind {
+	case "", "none":
+	case "linear":
+		f := gf("rope.scaling.factor")
+		if f <= 0 {
+			return nil, fmt.Errorf("decoder(gguf/nanbeige): rope.scaling.factor %v must be >0 for linear scaling", f)
+		}
+		cfg.RopeScaling = json.RawMessage(fmt.Sprintf(`{"rope_type":"linear","factor":%g}`, f))
+	default:
+		return nil, fmt.Errorf("decoder(gguf/nanbeige): rope.scaling.type %q is not read by this family (want linear or none)", kind)
 	}
 	ggufEOS(g, cfg)
 	return cfg, nil
