@@ -11,7 +11,8 @@
       "repo": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
       "file": "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
       "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
-      "bytes": 1117320768
+      "bytes": 1117320768,
+      "tools": "minimal schema: ok; harness-scale (12 tools): ok on v0.27.0 (2026-12-12), skip on 2026-12-17; agent request: no tool call, from opencode v2.5.1 in 2 tries and from serve check's agent-request row (Intel Core i5-8257U, CPU)"
     }
   }
 }

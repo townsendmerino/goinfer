@@ -140,8 +140,16 @@ func (c Checkpoint) Describe() string {
 	if c.IsDirectory() {
 		quant += " dir" // a safetensors directory, quantized on load: the size is the full-precision download
 	}
-	return fmt.Sprintf("%-22s %6.2f GB  %-8s %s", c.Name, float64(c.Bytes)/1e9, quant, c.GoodFor)
+	return fmt.Sprintf("%-22s %s  %-8s %s", c.Name, downloadGB(c.Bytes), quant, c.GoodFor)
 }
+
+// Describe is the tier's listing line: its demo: name, download size and exact reference.
+func (t CuratedTier) Describe(name string) string {
+	return fmt.Sprintf("%-22s %s  %s:%s", "demo:"+name, downloadGB(t.Bytes), t.Repo, t.File)
+}
+
+// downloadGB is a download size in SI gigabytes, the unit Hugging Face lists.
+func downloadGB(b int64) string { return fmt.Sprintf("%6.2f GB", float64(b)/1e9) }
 
 // DescribeTools reports what `serve check`'s two tools rows measured for this checkpoint: whether it
 // calls a tool at all, and separately whether it still does under a real agent's full tool schema.
