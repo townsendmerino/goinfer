@@ -127,3 +127,96 @@ func TestFormat_align(t *testing.T) {
 		}
 	}
 }
+
+// alignBefore is Align as it was when it allocated at in full on every call: the reference the new one is held to.
+func (f Format) alignBefore(d, t string) (end int, at []int, differs, ok bool) {
+	at = make([]int, len(d)+1)
+	i, j := 0, 0
+	inCall, inStr, esc := false, false, false
+	for i < len(d) {
+		if j < len(t) && d[i] == t[j] {
+			at[i] = j
+			if c := d[i]; inStr {
+				switch {
+				case esc:
+					esc = false
+				case c == '\\':
+					esc = true
+				case c == '"':
+					inStr = false
+				}
+			} else if inCall && c == '"' {
+				inStr = true
+			}
+			i, j = i+1, j+1
+			if !inStr && f.COpen != "" {
+				if strings.HasSuffix(d[:i], f.COpen) {
+					inCall = true
+				} else if inCall && strings.HasSuffix(d[:i], f.CClose) {
+					inCall = false
+				}
+			}
+			continue
+		}
+		if i == 0 {
+			return 0, nil, false, false
+		}
+		var wd, wt int
+		switch {
+		case inCall && !inStr:
+			wd, wt = wsRun(d, i, " \t\r\n"), wsRun(t, j, " \t\r\n")
+			if (wd == 0 && wt == 0) || !(jsonStructural(prevNonWS(d, i)) || jsonStructural(nextByte(d, i+wd))) {
+				return 0, nil, false, false
+			}
+		case !inStr && f.ROpen != "":
+			wd, wt = wsRun(d, i, "\n"), wsRun(t, j, "\n")
+			if (wd == 0 && wt == 0) || !f.nearReasoningTag(d, i, wd) || !f.nearReasoningTag(t, j, wt) {
+				return 0, nil, false, false
+			}
+		default:
+			return 0, nil, false, false
+		}
+		for k := i; k < i+wd; k++ {
+			at[k] = j
+		}
+		i, j, differs = i+wd, j+wt, true
+	}
+	at[len(d)] = j
+	return j, at, differs, true
+}
+
+// TestAlign_sameAsBeforeAndCheapToFail: Align gives what it gave when it allocated at in full, on every start of texts built from the
+// closed list's differences, and a start that fails on its first byte allocates nothing.
+func TestAlign_sameAsBeforeAndCheapToFail(t *testing.T) {
+	f := Format{ROpen: "<think>", RClose: "</think>", COpen: "<tool_call>", CClose: "</tool_call>"}
+	d := "<think>\nplan it</think>\nok <tool_call>{\"name\": \"w\", \"arguments\": {\"p\": \"a b\"}}</tool_call>"
+	texts := []string{
+		"<|im_start|>assistant\n" + d + "<|im_end|>",
+		"x<think>\n\nplan it\n</think>\n\nok <tool_call>{\"name\":\"w\",\"arguments\":{\"p\":\"a b\"}}</tool_call>",
+		"<think>plan it</think>ok <tool_call>\n{ \"name\" : \"w\" }</tool_call>",
+		"<think>\nplan  it</think>\nok",
+	}
+	n := 0
+	for _, tx := range texts {
+		for _, dd := range []string{d, d[:20], "\n" + d, "ok"} {
+			for a := range len(tx) + 1 {
+				e1, at1, df1, ok1 := f.Align(dd, tx[a:])
+				e0, at0, df0, ok0 := f.alignBefore(dd, tx[a:])
+				if e1 != e0 || df1 != df0 || ok1 != ok0 || !slices.Equal(at1, at0) {
+					t.Fatalf("d %q at %d of %q: got (%d %v %v %v), before (%d %v %v %v)", dd, a, tx, e1, at1, df1, ok1, e0, at0, df0, ok0)
+				}
+				if ok1 {
+					n++
+				}
+			}
+		}
+	}
+	if n < 3 {
+		t.Fatalf("only %d starts aligned: the test shows little", n)
+	}
+	long := strings.Repeat("reply text ", 2000)
+	other := "z" + long
+	if a := testing.AllocsPerRun(20, func() { f.Align(long, other) }); a != 0 {
+		t.Errorf("a start that fails on its first byte allocated %v times", a)
+	}
+}

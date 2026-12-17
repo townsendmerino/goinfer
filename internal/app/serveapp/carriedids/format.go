@@ -36,14 +36,14 @@ func NewFormat(tm *chat.Template) Format {
 // Align walks d (the reply's bytes) against t from t's start. ok reports that d is consumed with every difference on the closed
 // list; end is where d ends in t, at[i] is the byte of t that d[i] stands for (at[len(d)] == end), and differs reports that
 // some difference was skipped. The first bytes must match: a difference before them would take in the template's bytes
-// ahead of the reply (the newline after the assistant header, next to an opening delimiter).
+// ahead of the reply (the newline after the assistant header, next to an opening delimiter). at grows with the walk, so a start that
+// fails early costs little: a caller tries every start of a long text against every cached reply.
 func (f Format) Align(d, t string) (end int, at []int, differs, ok bool) {
-	at = make([]int, len(d)+1)
 	i, j := 0, 0
 	inCall, inStr, esc := false, false, false
 	for i < len(d) {
 		if j < len(t) && d[i] == t[j] {
-			at[i] = j
+			at = append(at, j)
 			if c := d[i]; inStr {
 				switch {
 				case esc:
@@ -84,13 +84,12 @@ func (f Format) Align(d, t string) (end int, at []int, differs, ok bool) {
 		default:
 			return 0, nil, false, false
 		}
-		for k := i; k < i+wd; k++ {
-			at[k] = j
+		for range wd {
+			at = append(at, j)
 		}
 		i, j, differs = i+wd, j+wt, true
 	}
-	at[len(d)] = j
-	return j, at, differs, true
+	return j, append(at, j), differs, true
 }
 
 // nearReasoningTag reports whether the newline run s[i:i+w], with the newlines just before it, touches a reasoning delimiter.
