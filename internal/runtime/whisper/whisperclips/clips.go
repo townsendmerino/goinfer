@@ -9,6 +9,7 @@ package whisperclips
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"os"
@@ -56,9 +57,9 @@ func Refs(dir string) (map[string]string, error) {
 	return m, nil
 }
 
-// Transcribe runs every clip of refs through tr from dir/<id>.wav, short-form greedy with the language detected, and prints a
-// line a clip to stderr (label first) so a long run shows its progress under go test -v.
-func Transcribe(tr *whisper.Transcriber, dir string, refs map[string]string, label string) (map[string]Clip, error) {
+// Transcribe runs every clip of refs through tr from dir/<id>.wav, short-form greedy with the language detected, and writes a
+// line a clip to progress (label first), so a test passing os.Stderr shows a long run's progress under go test -v as it happens.
+func Transcribe(tr *whisper.Transcriber, dir string, refs map[string]string, label string, progress io.Writer) (map[string]Clip, error) {
 	ids := slices.Sorted(maps.Keys(refs))
 	out := make(map[string]Clip, len(ids))
 	t0 := time.Now()
@@ -77,7 +78,7 @@ func Transcribe(tr *whisper.Transcriber, dir string, refs map[string]string, lab
 		}
 		out[id] = Clip{Text: text, Lang: r.Language, IDs: r.IDs}
 		el := time.Since(t0)
-		fmt.Fprintf(os.Stderr, "[%s %5.0fs, ~%.0fs left] %d/%d %s: %s %q\n", label, el.Seconds(),
+		fmt.Fprintf(progress, "[%s %5.0fs, ~%.0fs left] %d/%d %s: %s %q\n", label, el.Seconds(),
 			el.Seconds()/float64(i+1)*float64(len(ids)-i-1), i+1, len(ids), id, r.Language, text)
 	}
 	return out, nil

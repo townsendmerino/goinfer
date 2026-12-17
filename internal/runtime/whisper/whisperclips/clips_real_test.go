@@ -4,6 +4,7 @@ package whisperclips
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
@@ -57,7 +58,7 @@ func TestWhisperCheckpoints_clips(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tr.Close()
-			got, err := Transcribe(tr, data, refs, c.Name+" cpu")
+			got, err := Transcribe(tr, data, refs, c.Name+" cpu", os.Stderr)
 			if err != nil {
 				t.Fatal(err)
 			}
