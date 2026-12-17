@@ -12,7 +12,7 @@
   "programs": [
     "testdata/qwen3asr-tiny"
   ],
-  "deps_hash": "sha256:ad2b599a967eab9dde2853ba282f4533be6356be47b29f801c2a976bee511a4a",
+  "deps_hash": "sha256:5eb4bffba87d05866d6b5ea9e35be5a7a8cafc31863419fa07c8fe2d30be7b71",
   "status": "validated",
   "validated_at": "4f84f2c1",
   "date": "2026-10-08",
