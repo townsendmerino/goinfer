@@ -21,6 +21,12 @@ import (
 // means the caller falls back to a raw completion. Call it once per tokenizer, at load.
 func Template(tk *tokenizer.Tokenizer) (*chat.Template, error) { return chat.DetectFor(tk) }
 
+// TemplateFor is Template under a chat template mode (chat.ResolveTemplate): a flag's choice of native renderer,
+// the checkpoint's own Jinja template, a file, or none.
+func TemplateFor(tk *tokenizer.Tokenizer, mode string) (*chat.Template, error) {
+	return chat.ResolveTemplate(tk, mode)
+}
+
 // Segments renders system and turns through tm, with the tool declarations when tools is non-empty.
 func Segments(tm *chat.Template, system string, turns []chat.Turn, tools []chat.Tool) []chat.Segment {
 	if len(tools) > 0 {

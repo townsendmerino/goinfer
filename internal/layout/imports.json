@@ -1560,6 +1560,7 @@
       "internal/runtime/prequant",
       "internal/runtime/sampling",
       "internal/runtime/scheduler",
+      "internal/runtime/vad",
       "internal/runtime/whisper",
       "multimodal",
       "pull",
@@ -2039,6 +2040,7 @@
       "internal/runtime/moecache",
       "internal/runtime/prequant",
       "internal/runtime/program",
+      "internal/runtime/whisper",
       "internal/testassets",
       "internal/testgate",
       "internal/vision",
@@ -2080,6 +2082,7 @@
       "internal/runtime/mem",
       "internal/runtime/mem/probe",
       "internal/runtime/program",
+      "internal/runtime/whisper",
       "internal/testgate",
       "internal/vision",
       "internal/wrappedupload",
@@ -2257,6 +2260,7 @@
       "internal/runtime/prequant",
       "internal/runtime/scheduler",
       "internal/runtime/sidecar",
+      "internal/runtime/vad",
       "internal/runtime/whisper",
       "internal/testassets",
       "internal/testgate",
@@ -2452,6 +2456,12 @@
     ],
     "internal/runtime/specdecode": [
       "constrain"
+    ],
+    "internal/runtime/vad": [
+      "internal/runtime/whisper",
+      "internal/testassets",
+      "internal/testgate",
+      "multimodal"
     ],
     "internal/runtime/vlprep": [
       "decoder/arch",

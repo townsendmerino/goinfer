@@ -1,7 +1,8 @@
 goinfer
 Copyright (c) 2026 Francis Townsend-Merino
 
-goinfer is a pure-Go LLM runtime. The SOURCE tree embeds no model weights, and
+goinfer is a pure-Go LLM runtime. The SOURCE tree embeds no language-model weights (a
+1 MB voice activity detector is the one model it carries, below), and
 the plain `goinfer-chat-<os>-<arch>` binaries embed none either — you supply your
 own open-weight checkpoint (safetensors, GGUF, GPTQ, or AWQ) at runtime, under
 whatever license it carries.
@@ -33,6 +34,18 @@ Embedded model (release assets `goinfer-chat-0.5b-*` and `goinfer-chat-1.5b-*`)
     exact upstream artifact and not a re-quantization of it.
 
     NOT embedded in: the plain binaries, the source tree, or any library module.
+
+ONE MORE SET OF WEIGHTS IS EMBEDDED, IN THE SOURCE TREE ITSELF: Silero VAD v5's
+16 kHz weights (about 1 MB, internal/runtime/vad/silero_vad_v5_16k.f32.gz), in
+every build of the root module, so a speech request can ask for voice activity
+detection with nothing to download.
+
+    Silero VAD v5.1.2  (https://github.com/snakers4/silero-vad)
+    Copyright (c) 2020-present Silero Team
+    Licensed under the MIT License (its text is in THIRD_PARTY_LICENSES.md).
+
+    The tensors are the project's silero_vad.onnx (sha256 2623a295...788f),
+    16 kHz branch, unmodified float32 values; the STFT basis is rebuilt in code.
 
 ──────────────────────────────────────────────────────────────────────────────
 Third-party Go dependencies

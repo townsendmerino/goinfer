@@ -36,6 +36,7 @@ type modelSpec struct {
 	embedInt4   *bool    // embed-int4 (bare) or embed-int4=true|false
 	ctxSize     *int     // ctx= (resident KV positions)
 	head        *string  // head= (a trained decision head dir: POST /v1/systemone answers by Route B)
+	chatTmpl    *string  // chat-template= (chat.ResolveTemplate's mode)
 }
 
 // modelFlag collects repeated --model flags. Each value is
@@ -113,6 +114,14 @@ func (s *modelSpec) setOverride(key, val string, hasVal bool) error {
 			return fmt.Errorf("weight-cache=%q: %w", val, perr)
 		}
 		s.weightCache = &gb
+	case "chat-template":
+		if val == "" {
+			return errors.New("chat-template= needs a mode (auto, native, jinja, raw, a family or @FILE)")
+		}
+		if verr := chat.ValidTemplateMode(val); verr != nil {
+			return fmt.Errorf("chat-template=%q: %w", val, verr)
+		}
+		s.chatTmpl = &val
 	case "stream":
 		s.stream, err = pbool()
 	case "embed-int4":
@@ -277,6 +286,9 @@ type config struct {
 	// toolFormat is -tool-format (auto | hermes | template): how a family whose own template declares a native tool form (Qwen3.5, Gemma 4's canonical
 	// template) has its tools put in the prompt (chat/qwen_xml_tools.go, chat/gemma4_tools.go). Applied to the model's template at load, like -thinking.
 	toolFormat string
+	// chatTemplate is -chat-template, chat.ResolveTemplate's mode: which renderer a model's prompts go through. A
+	// model's own chat-template= wins.
+	chatTemplate string
 	// lenientToolCalls is -lenient-tool-calls: also read ONE fenced JSON call at the end of a reply as a tool call, on the <tool_call> families.
 	// Off by default. Applied to the model's template at load.
 	lenientToolCalls bool
@@ -337,6 +349,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 	fs.StringVar(&cfg.decisionsTemplate, "decisions-template", "chat-v1", "POST /v1/systemone's prompt template: chat-v1 (the model's chat template; for instruct models) or bare-v1 (JEV's own, no chat template)")
 	fs.StringVar(&cfg.decisionsCal, "decisions-calibration", "", "calibration.json with per-kind temperatures for /v1/systemone (from goinfer-chat decisions-calibrate, fitted under the same template); none: every answer is uncalibrated")
 	fs.StringVar(&cfg.thinking, "thinking", "template", "default thinking mode for a model whose chat template has a recognised thinking control (Qwen3, Qwen3.5, Gemma 4): template (what the checkpoint's own template renders — Qwen3.5-0.8B: off, Qwen3.5-9B: on), asis (the prompt bytes serve rendered before thinking was modelled: nothing written, the model decides), on, or off. A request overrides it with chat_template_kwargs.enable_thinking, reasoning_effort, or Anthropic's thinking. A model whose template control is not recognised ignores this.")
+	fs.StringVar(&cfg.chatTemplate, "chat-template", "auto", "which renderer turns a conversation into the model's prompt: auto (the default: goinfer's native renderer when it recognizes the checkpoint's chat template, else the checkpoint's own Jinja template through goinfer's Jinja engine, else raw completion), native (native renderers only), jinja (the checkpoint's own template through the Jinja engine, even when a native renderer matches; -thinking on|off sets its enable_thinking), a family (chatml, gemma3, gemma4, harmony, llama3, mellum2, ministral, mistral, phi3, qwen4: that native renderer, whatever the checkpoint says), @FILE (a Jinja template from FILE) or raw (no chat template: raw completion). Tool calls are parsed and constrained only on a native renderer. A --model entry's chat-template= overrides it for that model")
 	fs.StringVar(&cfg.toolFormat, "tool-format", "auto", "how tools are put in the prompt for a model whose own chat template declares a tool form goinfer can render byte for byte — Qwen3.5 (its <function=…><parameter=…> XML) and Gemma 4's canonical template: auto (the default: each family's measured default — the model's own template form for Gemma 4, goinfer's own prompt for Qwen3.5), hermes (goinfer's own prompt: for Qwen a JSON call that tool_choice can constrain, for Gemma 4 its earlier order, text before a call) or template (the model's own chat template; tool_choice naming a function is then a 400, as for any form with no JSON wrapper). The Qwen reply parser reads both call forms whichever is chosen. No effect on a model with no such form.")
 	fs.BoolVar(&cfg.lenientToolCalls, "lenient-tool-calls", false, "also read a tool call a model writes as ONE fenced JSON block at the end of its reply (```json {\"name\": ..., \"arguments\": {...}} ```) as a call, for the Qwen-style <tool_call> families (Qwen2.5-Coder under an agent writes its calls this way and otherwise makes none). Narrow on purpose: exactly one fence, last in the reply, tag json or none, only name/arguments/id keys, a supplied tool name, arguments that validate against that tool's schema. Off by default because a demonstration that ends on one valid call looks the same as a meant call, so a model asked to show an example can have it executed; turn it on for an agent whose client confirms before it acts")
 	fs.StringVar(&cfg.reasoningBudget, "reasoning-budget", "auto", "ceiling on how long a thinking reply may think before serve forces the block closed so the reply can answer: auto (the default: thinking takes at most three quarters of the request's max_tokens), unlimited (no ceiling of serve's own), or N (cap every thinking reply at N tokens, still leaving room to answer). A request's own budget (thinking_token_budget, or Anthropic's thinking.budget_tokens) applies too, clamped so a quarter of max_tokens is left to answer. Not applied under -spec or -drafter, or to a model with no recognised thinking control.")
@@ -349,7 +362,7 @@ func registerFlags(fs *flag.FlagSet) *serveFlags {
 		"as `name=path` to serve a model zoo from one process; requests route on the\n"+
 		"OpenAI `model` field. Append comma-separated per-model overrides of the global\n"+
 		"defaults below: `--model big=moe.giw,stream,weight-cache=16 --model fast=small.giw`\n"+
-		"streams only the big MoE. Keys: quant,lora,kv,kv-quant,ctx,stream,weight-cache,embed-int4,head.\n"+
+		"streams only the big MoE. Keys: quant,lora,kv,kv-quant,ctx,stream,weight-cache,embed-int4,head,chat-template.\n"+
 		"head=DIR attaches a trained decision head (autotrust's JEV layout): POST /v1/systemone on that model\n"+
 		"answers with it (Route B), and an unmerged head's adapter is merged into the model at load. The model loads\n"+
 		"at "+decoder.DecisionHeadQuant+" unless quant= or -quant chooses otherwise (the default for decision models).\n"+
@@ -443,6 +456,9 @@ func (cfg *config) validate() error {
 	}
 	if _, ok := chat.ParseToolFormat(cfg.toolFormat); !ok {
 		return fmt.Errorf("-tool-format %q: want hermes or template", cfg.toolFormat)
+	}
+	if err := chat.ValidTemplateMode(cfg.chatTemplate); err != nil {
+		return fmt.Errorf("-chat-template: %w", err)
 	}
 	if _, err := parseBudgetFlag(cfg.reasoningBudget); err != nil {
 		return fmt.Errorf("-reasoning-budget %q: %w", cfg.reasoningBudget, err)

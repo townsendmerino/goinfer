@@ -2,6 +2,7 @@ package vision
 
 import (
 	"fmt"
+	"image"
 
 	"github.com/townsendmerino/goinfer/internal/vision/imgdecode"
 	"github.com/townsendmerino/goinfer/internal/vision/imgproc"
@@ -53,8 +54,6 @@ func Gemma4Preprocess(data []byte, maxSoftTokens int) ([]float32, [][2]int, erro
 
 // Gemma4PreprocessResize is Gemma4Preprocess with the resampler chosen.
 func Gemma4PreprocessResize(data []byte, maxSoftTokens int, resize Gemma4Resize) ([]float32, [][2]int, error) {
-	const patchSize = 16
-	const poolingKernelSize = 3
 	const maxPixels = 16 << 20 // decompression-bomb guard, same bound as Gemma3()
 	if maxSoftTokens == 0 {
 		maxSoftTokens = 280
@@ -75,6 +74,29 @@ func Gemma4PreprocessResize(data []byte, maxSoftTokens int, resize Gemma4Resize)
 	img, err := imgdecode.Decode(data, ic)
 	if err != nil {
 		return nil, nil, fmt.Errorf("vision: decode: %w", err)
+	}
+	return gemma4PreprocessDecoded(img, maxSoftTokens, resize)
+}
+
+// Gemma4PreprocessImage is Gemma4Preprocess on a decoded image (an animated GIF's composited frame, say); the caller
+// bounds its size.
+func Gemma4PreprocessImage(img image.Image, maxSoftTokens int) ([]float32, [][2]int, error) {
+	if maxSoftTokens == 0 {
+		maxSoftTokens = 280
+	}
+	if !gemma4SupportedSoftTokens[maxSoftTokens] {
+		return nil, nil, fmt.Errorf("vision: max_soft_tokens %d not one of {70,140,280,560,1120}", maxSoftTokens)
+	}
+	return gemma4PreprocessDecoded(img, maxSoftTokens, Gemma4Bicubic)
+}
+
+func gemma4PreprocessDecoded(img image.Image, maxSoftTokens int, resize Gemma4Resize) ([]float32, [][2]int, error) {
+	const patchSize = 16
+	const poolingKernelSize = 3
+	b := img.Bounds()
+	ic := image.Config{Width: b.Dx(), Height: b.Dy()}
+	if ic.Width <= 0 || ic.Height <= 0 {
+		return nil, nil, fmt.Errorf("vision: non-positive image dims %dx%d", ic.Width, ic.Height)
 	}
 	targetH, targetW := Gemma4AspectRatioSize(ic.Height, ic.Width, maxSoftTokens, patchSize, poolingKernelSize)
 	if targetH < patchSize || targetW < patchSize {

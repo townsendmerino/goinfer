@@ -1,0 +1,16 @@
+=== RUN   TestVAD_whisperOnLongQuiet
+    whisper_real_test.go:112: zeros, no guard (26 s; quiet 5.9-45.9 s): ["[0.00-5.48] Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel." "[30.00-52.00] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: zeros, energy guard (23 s; quiet 5.9-45.9 s): ["[0.00-5.48] Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel." "[30.00-50.67] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: zeros, energy guard + VAD (12 s; quiet 5.9-45.9 s): ["[0.55-46.45] Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel." "[46.45-50.25] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: noise, no guard (27 s; quiet 5.9-45.9 s): ["[0.00-7.00] Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel." "[30.00-51.00] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: noise, energy guard (23 s; quiet 5.9-45.9 s): ["[0.00-7.00] Mr. Quilter is the apostle of the Middle Classes, and we are glad to welcome his Gospel." "[30.00-50.67] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: noise, energy guard + VAD (17 s; quiet 5.9-45.9 s): ["[0.55-46.45] Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel." "[46.45-50.25] Nor is Mr. Quilter's manner less interesting than his matter."]
+    whisper_real_test.go:112: noise only (60 s, amplitude 0.03), no guard (22 s; quiet 0.0-60.0 s): []
+    whisper_real_test.go:112: noise only (60 s, amplitude 0.03), energy guard (31 s; quiet 0.0-60.0 s): []
+    whisper_real_test.go:112: noise only (60 s, amplitude 0.03), energy guard + VAD (0 s; quiet 0.0-60.0 s): []
+    whisper_real_test.go:112: speech then 60 s of noise (amplitude 0.03), no guard (44 s; quiet 5.9-65.9 s): ["[0.00-7.00] Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel." "[30.00-37.00] The gospel is a very important part of the gospel." "[37.00-43.00] The gospel is a very important part of the gospel." "[43.00-50.00] The gospel is a very important part of the gospel." "[50.00-56.00] The gospel is a very important part of the gospel." "[56.00-66.00] The gospel is a very important part of the gospel."]
+    whisper_real_test.go:112: speech then 60 s of noise (amplitude 0.03), energy guard (54 s; quiet 5.9-65.9 s): ["[0.00-7.00] Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel." "[30.00-37.00] The gospel is a very important part of the gospel." "[37.00-43.00] The gospel is a very important part of the gospel." "[43.00-50.00] The gospel is a very important part of the gospel." "[50.00-56.00] The gospel is a very important part of the gospel." "[56.00-65.86] The gospel is a very important part of the gospel."]
+    whisper_real_test.go:112: speech then 60 s of noise (amplitude 0.03), energy guard + VAD (20 s; quiet 5.9-65.9 s): ["[0.55-5.47] Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."]
+--- PASS: TestVAD_whisperOnLongQuiet (302.44s)
+PASS
+ok  	github.com/townsendmerino/goinfer/internal/runtime/vad	302.497s

@@ -7,6 +7,8 @@ Run from the repo root with a venv holding transformers 5.15, torch, torchvision
     python3 -I scripts/s15_video_hf_reference.py real      # the 3B golden, under ~/goinfer-logs/is-c2/real (not committed)
     python3 -I scripts/s15_video_hf_reference.py qwen3     # Qwen3-VL / Qwen3.5: the preprocess and tiny goldens
     python3 -I scripts/s15_video_hf_reference.py qwen3real # Qwen3-VL-2B and Qwen3.5-0.8B on real's frames (not committed)
+    python3 -I scripts/s15_video_hf_reference.py gemma4    # Gemma 4: the preprocess and block golden
+    python3 -I scripts/s15_video_hf_reference.py gemma4real # Gemma 4 E2B on real's frames (not committed)
 
 The frames are synthesised (synth_frame, mirrored in Go by multimodal's synthVideoFrame) or cropped from a committed test
 image, so no third-party clip is involved.
@@ -358,5 +360,96 @@ def qwen3real():
         del model
 
 
+GEMMA4_PROC = os.path.expanduser("~/models/gemma-4-E4B-it")  # its processor and chat template; E2B ships neither, and shares the tokenizer
+GEMMA4_E2B = os.path.expanduser("~/models/gemma-4-E2B-unq")
+
+
+def gemma4_inputs(proc, frames, fps, text):
+    from transformers.video_utils import VideoMetadata
+    n = len(frames)
+    meta = VideoMetadata(total_num_frames=n, fps=fps, frames_indices=list(range(n)))
+    return proc(text=[text], videos=[np.stack(frames)], video_metadata=[meta], return_tensors="pt", do_sample_frames=False)
+
+
+def gemma4_levels(pv, pos):
+    """One frame's unpadded patches as 8-bit levels (the processor rescales a uint8 resize, so each value is k/255)."""
+    keep = (pos != -1).all(-1)
+    lv = np.rint(pv[keep].numpy() * 255.0)
+    assert np.abs(lv / 255.0 - pv[keep].numpy()).max() < 1e-6, "a value that is not k/255"
+    return base64.b64encode(lv.astype(np.uint8).tobytes()).decode(), pos[keep].tolist()
+
+
+def gemma4():
+    from transformers import AutoProcessor
+    from transformers.video_utils import VideoMetadata
+
+    proc = AutoProcessor.from_pretrained(GEMMA4_PROC)
+    cases = []
+    for name, n, h, w, fps in [("small", 2, 30, 40, 2.0), ("wide", 3, 36, 100, 1.0), ("square", 2, 64, 64, 4.0)]:
+        frames = [synth_frame(f, h, w) for f in range(n)]
+        inp = gemma4_inputs(proc, frames, fps, "<|video|>")
+        pv, pos = inp["pixel_values_videos"][0], inp["video_position_ids"][0]
+        lv = [gemma4_levels(pv[f], pos[f]) for f in range(n)]
+        block = proc.tokenizer.decode(inp["input_ids"][0].tolist())
+        cases.append({"name": name, "frames": n, "h": h, "w": w, "fps": fps,
+                      "levels": [x[0] for x in lv], "positions": [x[1] for x in lv],
+                      "block": block[len("<bos>"):] if block.startswith("<bos>") else block})
+    # The timestamp format: frame k of a 10 fps clip is at k/10 seconds.
+    idx = [0, 5, 599, 600, 615, 35999, 36002]
+    meta = VideoMetadata(total_num_frames=max(idx) + 1, fps=10.0, frames_indices=idx)
+    stamps = {"times": [k / 10.0 for k in idx], "soft": 2,
+              "block": proc.replace_video_token({"num_soft_tokens_per_video": [2], "video_metadata": [meta]}, 0)}
+    write_gz(os.path.join(TD, "gemma4_video_preprocess_golden.json.gz"), {
+        "meta": {"note": "S15 G-S15a: Gemma4VideoProcessor (do_sample_frames=False, max_soft_tokens 70) and Gemma4Processor's video "
+                         "expansion, transformers 5.15.0; scripts/s15_video_hf_reference.py gemma4"},
+        "cases": cases, "stamps": stamps})
+
+
+def gemma4real():
+    from PIL import Image
+    from transformers import AutoModelForImageTextToText, AutoProcessor
+    import glob
+
+    out = os.path.expanduser("~/goinfer-logs/is-c2/real")
+    frames = [np.asarray(Image.open(p).convert("RGB")) for p in sorted(glob.glob(os.path.join(out, "frames", "*.png")))]
+    assert len(frames) == 8, "run the real mode first: it writes the frames"
+    fps = 2.0
+    proc = AutoProcessor.from_pretrained(GEMMA4_PROC)
+    msgs = [{"role": "user", "content": [{"type": "video"}, {"type": "text", "text": "Describe what happens in this video."}]}]
+    text = proc.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+    inp = gemma4_inputs(proc, frames, fps, text)
+    model = AutoModelForImageTextToText.from_pretrained(GEMMA4_E2B, torch_dtype=torch.float32).eval()
+    # transformers 5.15's Gemma4Model.forward calls .to on get_video_features' pooler_output, a tuple of per-video
+    # tensors, and fails; its image branch concatenates that tuple first. The patch applies the image branch's cat.
+    get_video_features = model.model.get_video_features
+
+    def cat_video_features(*a, **k):
+        o = get_video_features(*a, **k)
+        o.pooler_output = torch.cat(list(o.pooler_output), 0)
+        return o
+
+    model.model.get_video_features = cat_video_features
+    with torch.no_grad():
+        feats = model.model.get_video_features(inp["pixel_values_videos"], inp["video_position_ids"]).pooler_output.numpy()
+        first = model(**inp, use_cache=True)
+        logits = first.logits[0].numpy()
+        past, lg, fwd = first.past_key_values, first.logits[0, -1], []
+        for _ in range(24):
+            fwd.append(int(lg.argmax()))
+            nxt = torch.tensor([[fwd[-1]]])
+            o = model(input_ids=nxt, past_key_values=past, use_cache=True, mm_token_type_ids=torch.zeros_like(nxt))
+            past, lg = o.past_key_values, o.logits[0, -1]
+    pv, pos = inp["pixel_values_videos"][0], inp["video_position_ids"][0]
+    keep = (pos != -1).all(-1)
+    write_gz(os.path.join(out, "gemma4-e2b.json.gz"), {
+        "meta": {"note": "S15 G-S15b/c real: Gemma 4 E2B, real's 8 frames at fps 2; transformers 5.15.0, float32, CPU", "text": text},
+        "fps": fps, "input_ids": inp["input_ids"][0].tolist(),
+        "pixel_values": [b64f32(pv[f][keep[f]].numpy()) for f in range(len(frames))],
+        "positions": [pos[f][keep[f]].tolist() for f in range(len(frames))],
+        "features": b64f32(feats), "logits_last": b64f32(logits[-1]), "argmax": logits.argmax(-1).tolist(),
+        "continuation_forward": fwd, "reply": proc.decode(fwd, skip_special_tokens=True),
+    })
+
+
 if __name__ == "__main__":
-    {"tiny": tiny, "real": real, "qwen3": qwen3, "qwen3real": qwen3real}[sys.argv[1]]()
+    {"tiny": tiny, "real": real, "qwen3": qwen3, "qwen3real": qwen3real, "gemma4": gemma4, "gemma4real": gemma4real}[sys.argv[1]]()

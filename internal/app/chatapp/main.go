@@ -28,6 +28,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -120,6 +121,7 @@ type chatFlags struct {
 	seed                                       *int64
 	modelTmp, showVersion, showThinking        *bool
 	thinking, batch, out, effort, prompt       *string
+	chatTemplate                               *string
 	image, audio                               *string
 	visionMaxPixels                            *int
 	noSelfTest                                 *bool
@@ -147,6 +149,7 @@ func registerFlags(fs *flag.FlagSet) *chatFlags {
 	c.spec = fs.String("spec", "", "speculative decoding without a second model: \"\" (off) | ngram — lossless n-gram (prompt-lookup) drafting with adaptive depth, as goinfer-serve's --spec. Wins on copy-heavy turns (code edits, quoting the conversation back); output is identical to plain decode (greedy bit-exact, sampled in-distribution). Falls back to plain decode per turn when it cannot apply (e.g. with --schema). Not combinable with --draft")
 	c.specK = fs.Int("spec-k", 4, "speculative decoding: draft tokens proposed per verify pass (with --draft)")
 	c.thinking = fs.String("thinking", "template", "thinking mode for a model whose chat template has a recognised thinking control (Qwen3, Qwen3.5, Gemma 4): template (what the model's own template renders — the default), asis (the prompt as goinfer rendered it before thinking was modelled), on, or off. /think changes it mid-session")
+	c.chatTemplate = fs.String("chat-template", "auto", "which renderer turns the conversation into the model's prompt: auto (the default: goinfer's native renderer when it recognizes the checkpoint's chat template, else the checkpoint's own Jinja template through goinfer's Jinja engine, else raw completion), native, jinja (the checkpoint's own template through the Jinja engine; --thinking on|off sets its enable_thinking), a family (chatml, gemma3, gemma4, harmony, llama3, mellum2, ministral, mistral, phi3, qwen4), @FILE (a Jinja template from FILE) or raw")
 	c.effort = fs.String("reasoning-effort", "", "gpt-oss, Inkling 2 and Qwen 4: how hard the model reasons — low | medium | high | xhigh | off, each family taking its own subset (gpt-oss: low, medium, high; Qwen 4: xhigh, high, low, off). Default: the template's own. Lower is faster and spends fewer tokens before the answer. Ignored by every other model. /effort changes it mid-session; a --batch line's own reasoning_effort overrides it")
 	c.showThinking = fs.Bool("show-thinking", true, "print the model's reasoning, dimmed, before its answer (false: show only a \"thinking…\" marker). The reasoning is never kept in the conversation history either way")
 	c.batch = fs.String("batch", "", "run a batch file instead of chatting: an OpenAI-style JSONL of chat requests (the same file goinfer-serve's POST /v1/batches reads), one reply each, written to -o. No server; resumable — rerun the same command after an interruption and finished lines are skipped. A line that states no sampling settings gets the API's defaults (temperature 1, 512 tokens, random seed), not this binary's interactive ones, unless you pass the flag")
@@ -427,6 +430,10 @@ func loadSession(cf *chatFlags) (*session, decoder.Options) {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(2)
 	}
+	if err := chat.ValidTemplateMode(*cf.chatTemplate); err != nil {
+		fmt.Fprintf(os.Stderr, "error: --chat-template: %v\n", err)
+		os.Exit(2)
+	}
 	if l := cf.load.BackendLine(); l != "" {
 		fmt.Fprintln(os.Stderr, l)
 	}
@@ -475,6 +482,12 @@ func loadSession(cf *chatFlags) (*session, decoder.Options) {
 	if qerr := s.model.CheckGiwQuantMatch(explicitQuant); qerr != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", qerr)
 		os.Exit(1)
+	}
+	if mode := *cf.chatTemplate; mode != "auto" { // newSession resolved auto
+		if terr := s.useTemplate(mode); terr != nil {
+			fmt.Fprintf(os.Stderr, "error: --chat-template: %v\n", terr)
+			os.Exit(1)
+		}
 	}
 	return s, opts
 }
@@ -680,19 +693,29 @@ func newSession(tk *tokenizer.Tokenizer, model *decoder.Model, opts decoder.Opti
 	}
 	s := &session{tk: tk, model: model, special: tk.Special(), vocab: cfg.VocabSize}
 	s.tokenBytes = constrain.TokenBytes(s.vocab, tk.TokenText)
-	tmpl, err := codec.Template(tk)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "note: no recognized chat template; replies may be raw completions")
-	} else {
-		s.tmpl = tmpl
-		for _, str := range tmpl.Stops().Strings {
-			if id, ok := tk.TokenID(str); ok {
-				s.stopIDs = append(s.stopIDs, id)
-			}
-		}
-		fmt.Fprintf(os.Stderr, "chat template: %s\n", tmpl.Name())
-	}
+	_ = s.useTemplate("auto") // auto has no error but the raw fallback, which useTemplate notes
 	return s
+}
+
+// useTemplate resolves s's chat template under mode (chat.ResolveTemplate) and the stop ids it names. A template that
+// resolves to none leaves raw completions, with a note; a mode that cannot be honored is the error.
+func (s *session) useTemplate(mode string) error {
+	tmpl, err := codec.TemplateFor(s.tk, mode)
+	if errors.Is(err, chat.ErrUnknownTemplate) {
+		fmt.Fprintln(os.Stderr, "note: no chat template; replies may be raw completions")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	s.tmpl, s.stopIDs = tmpl, nil
+	for _, str := range tmpl.Stops().Strings {
+		if id, ok := s.tk.TokenID(str); ok {
+			s.stopIDs = append(s.stopIDs, id)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "chat template: %s\n", tmpl.Name())
+	return nil
 }
 
 // progress prints a one-line status to stderr (stdout stays clean for piping).

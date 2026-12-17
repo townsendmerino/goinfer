@@ -14,9 +14,11 @@ import (
 // S8: every family docs/multimodal.md's support
 // table lists has a tower loader. towerload.Attach (the loader serve and goinfer-chat share) dispatches on the
 // checkpoint's model_type (`case "..."` clauses of its switch on mt), and every other model_type falls through to Gemma 3's
-// SigLIP tower; a listed model_type must be one of the cases or gemma3 itself.
+// SigLIP tower. A speech model has its own loader: serve's isWhisperDir (`visionModelType(path) == "..."`). A listed
+// model_type must be one of those or gemma3 itself.
 
-// visionDispatchTypes returns the model_type literals towerload.Attach dispatches on.
+// visionDispatchTypes returns the model_type literals towerload.Attach dispatches on, and those isWhisperDir compares
+// visionModelType's result against.
 func visionDispatchTypes(t *testing.T) map[string]bool {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -59,6 +61,31 @@ func visionDispatchTypes(t *testing.T) map[string]bool {
 	})
 	if len(types) == 0 {
 		t.Fatal("towerload.Attach dispatches mt on no literal: this check is watching nothing")
+	}
+	speech, err := parser.ParseFile(fset, "speech.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(types)
+	ast.Inspect(speech, func(n ast.Node) bool {
+		fn, ok := n.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "isWhisperDir" {
+			return true
+		}
+		ast.Inspect(fn, func(n ast.Node) bool {
+			if be, ok := n.(*ast.BinaryExpr); ok && be.Op == token.EQL {
+				if c, ok := be.X.(*ast.CallExpr); ok {
+					if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "visionModelType" {
+						add(be.Y)
+					}
+				}
+			}
+			return true
+		})
+		return false
+	})
+	if len(types) == before {
+		t.Fatal("isWhisperDir compares visionModelType against no literal: this check is watching nothing")
 	}
 	return types
 }
@@ -104,7 +131,7 @@ func TestSupportTable_everyFamilyHasALoader(t *testing.T) {
 	dispatch := visionDispatchTypes(t)
 	types := tableModelTypes(t)
 	if miss := unloaded(types, dispatch); len(miss) > 0 {
-		t.Errorf("the support table lists model_types have no tower loader for: %v (towerload.Attach dispatches on %v, gemma3 by fallback)", miss, dispatch)
+		t.Errorf("the support table lists model_types with no loader: %v (towerload.Attach and isWhisperDir dispatch on %v, gemma3 by fallback)", miss, dispatch)
 	}
 	// Planted: a family the table might grow before serve does (LLaVA-NeXT, which Ollama's llava tag needs) must be reported.
 	if miss := unloaded(append(types, "llava_next"), dispatch); len(miss) != 1 || miss[0] != "llava_next" {
