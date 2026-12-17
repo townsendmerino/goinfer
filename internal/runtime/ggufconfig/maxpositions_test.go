@@ -76,6 +76,14 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 		kvBoolArr("mellum.attention.sliding_window_pattern", []bool{true, false}),
 	}, emb)
 
+	museGlimmerKVs := museGlimmerReleasedKVs()
+	for i, kv := range museGlimmerKVs {
+		if kv.key == "muse-glimmer.context_length" {
+			museGlimmerKVs[i] = kvU32(kv.key, wantCtx)
+		}
+	}
+	museGlimmer := buildGGUF(museGlimmerKVs, emb)
+
 	inkling := func(arch string) []byte {
 		return buildGGUF([]ggufKV{
 			kvStr("general.architecture", arch),
@@ -107,7 +115,7 @@ func TestGGUFConfig_everyArchitectureReadsMaxPositions(t *testing.T) {
 		{"qwen35moe", dense("qwen35moe")},
 		{"qwen35", dense("qwen35")},
 		{"qwen4exp", dense("qwen4exp")},
-		{"muse-glimmer", dense("muse-glimmer")},
+		{"muse-glimmer", museGlimmer},
 		{"nanbeige", dense("nanbeige")},
 		{"qwen3moe", dense("qwen3moe")},
 		{"laguna", dense("laguna")},

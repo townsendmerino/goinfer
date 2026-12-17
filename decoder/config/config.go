@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -698,8 +699,14 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 			QKScaleFactor    float64   `json:"qk_scale_factor"`
 			OutputMultiplier float64   `json:"output_multiplier"`
 			LayerRoPETheta   []float64 `json:"layer_rope_theta"`
+			RopeParameters   struct {
+				RopeTheta float64 `json:"rope_theta"`
+			} `json:"rope_parameters"`
 		}
 		_ = json.Unmarshal(src, &extra)
+		// MuseGlimmerTextConfig rotates every RoPE layer at rope_parameters.rope_theta, 10000 when absent.
+		theta := cmp.Or(extra.RopeParameters.RopeTheta, c.RoPEGlobalBase, 10000)
+		c.RoPEGlobalBase, c.RoPELocalBase = theta, theta
 		if extra.PostNormEps > 0 {
 			c.NormEps = extra.PostNormEps
 		}
