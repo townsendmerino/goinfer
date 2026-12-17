@@ -13,6 +13,8 @@ func (c *Config) ValidateMuseGlimmer() error {
 		return fmt.Errorf("decoder(muse_glimmer): num_heads %d not a multiple of num_kv_heads %d", c.NumHeads, c.NumKVHeads)
 	case c.RMSNormEps <= 0:
 		return fmt.Errorf("decoder(muse_glimmer): rms_norm_eps must be >0, got %v", c.RMSNormEps)
+	case c.RoPEGlobalBase <= 0:
+		return fmt.Errorf("decoder(muse_glimmer): rope theta must be >0, got %v", c.RoPEGlobalBase)
 	case c.FinalLogitSoftcap < 0:
 		return fmt.Errorf("decoder(muse_glimmer): final_logit_softcapping must be >=0, got %v", c.FinalLogitSoftcap)
 	case c.HiddenActivation != "" && c.HiddenActivation != "silu":

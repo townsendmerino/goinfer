@@ -19,9 +19,6 @@ func museGlimmerArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tenso
 	}
 	hd := cfg.EffectiveHeadDim()
 	ropeBase := cfg.RoPEGlobalBase
-	if ropeBase == 0 {
-		ropeBase = 500000
-	}
 	attnScale := math.Pow(float64(hd), -0.5)
 	if cfg.AttentionMultiplier > 0 {
 		attnScale *= cfg.AttentionMultiplier
@@ -35,11 +32,12 @@ func museGlimmerArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tenso
 		postNormEps = cfg.RMSNormEps
 	}
 
+	// Without layer_types, MuseGlimmerTextConfig makes every 4th layer counted back from the last full attention.
 	isGlobal := func(i int) bool {
 		if i >= 0 && i < len(cfg.LayerTypes) {
 			return cfg.LayerTypes[i] == "full_attention"
 		}
-		return (i+1)%4 == 0
+		return (cfg.NumLayers-1-i)%4 == 0
 	}
 	isNoPE := func(i int) bool {
 		if i >= 0 && i < len(cfg.NoRopeLayers) {
