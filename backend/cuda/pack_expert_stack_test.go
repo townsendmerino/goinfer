@@ -5,6 +5,8 @@ package cuda
 import (
 	"bytes"
 	"errors"
+	"math"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"testing"
@@ -220,5 +222,59 @@ func TestExpertStackPack_fillReadsTheFileNotTheMapping(t *testing.T) {
 	}
 	if n, m := r.giw.readBytes.Load(), r.giw.mapped.Load(); n == 0 || m != 0 {
 		t.Errorf("read %d bytes from the file and %d members from the mapping; want every member from the file", n, m)
+	}
+}
+
+// A .giw load through the C' expert cache fills the pinned copy from the .giw file (openGIWReads), every member read that
+// way, and decodes bit-identically to the direct .gguf load, which reads its weights as before.
+func TestExpertStackPack_giwLoadReadsTheFile(t *testing.T) {
+	if dev, err := CreateSystemDefaultDevice(); err != nil {
+		t.Skipf("no cuda device: %v", err)
+	} else {
+		dev.ReleaseObjects()
+	}
+	const gguf = "../../decoder/testdata/inkling2-loop-tiny/inkling2-loop-tiny.gguf"
+	giwPath := filepath.Join(t.TempDir(), "inkling2-cuda-int4.giw")
+	if err := decoder.TranscodeGIW(t.Context(), gguf, giwPath, "int4", false, decoder.GIWTargetForBackend("cuda")); err != nil {
+		t.Fatalf("TranscodeGIW: %v", err)
+	}
+	ids := []int{3, 17, 42, 5, 88, 23, 7, 61}
+	run := func(path string, opts decoder.Options) (out [][]float32, read, mapped int64) {
+		m, err := decoder.Load(path, opts)
+		if err != nil {
+			t.Fatalf("Load(%s): %v", filepath.Base(path), err)
+		}
+		defer m.Close()
+		r, ok := m.ResidentForwardForTest().(*cudaResident)
+		if !ok || !r.cacheExperts {
+			t.Fatalf("Load(%s): want a cuda resident with the expert cache, got %s", filepath.Base(path), m.DecodePath())
+		}
+		for i, id := range ids {
+			h := make([]float32, m.Weights().Arch.HiddenDim)
+			m.Weights().Embed.Row(id, h)
+			lg, err := r.Forward(h, i)
+			if err != nil {
+				t.Fatalf("Load(%s): Forward pos %d: %v", filepath.Base(path), i, err)
+			}
+			out = append(out, slices.Clone(lg))
+		}
+		return out, r.giw.readBytes.Load(), r.giw.mapped.Load()
+	}
+	opts := decoder.Options{Backend: "cuda", Quant: "int4", DirectLoad: true, MoECacheExperts: true, MoECacheSlots: 2}
+	want, read, _ := run(gguf, opts)
+	if read != 0 {
+		t.Errorf("the direct .gguf load read %d bytes through giwReads; it has no .giw file", read)
+	}
+	opts.Quant = ""
+	got, read, mapped := run(giwPath, opts)
+	if read == 0 || mapped != 0 {
+		t.Errorf("the .giw load read %d bytes from the file and %d members from the mapping; want every member from the file", read, mapped)
+	}
+	for i := range want {
+		for v := range want[i] {
+			if math.Float32bits(got[i][v]) != math.Float32bits(want[i][v]) {
+				t.Fatalf("pos %d vocab %d: .giw %g, direct %g", i, v, got[i][v], want[i][v])
+			}
+		}
 	}
 }

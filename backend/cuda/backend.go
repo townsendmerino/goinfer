@@ -216,6 +216,9 @@ func (b *cudaBackend) buildResidentMode(m residentModel, planOnly bool, mp *memP
 	if err != nil {
 		return stopped(err)
 	}
+	if !plans {
+		defer r.openGIWReads(m)()
+	}
 
 	// setup job: create the context on the pinned thread, JIT kernels, upload everything.
 	setupErr := r.do(func() error {

@@ -465,13 +465,14 @@ func planWeightStack(ws ...*linalg.WeightMat) (hostW, error) {
 	return out, nil
 }
 
-// packStackWorkers bounds the goroutines that pack one expert stack: the sources are mapped files, so more than a few readers only adds page-fault traffic.
+// packStackWorkers bounds the goroutines that pack one expert stack: the sources are files, so more than a few readers only adds I/O traffic.
 const packStackWorkers = 8
 
 // packStackPinned allocates the pinned host copy of a planned int4 stack (outside the Go heap) and packs every member weight into its row range of it, in
 // parallel, so the host holds the pinned copy and nothing else: the stack is never built in Go memory first. Each member's bytes are the bytes
 // packWeight produces for it, at the offset packWeightStack puts it. An abort, a lost canonical payload or a malformed member is recorded as an upload
-// error and leaves the copy partly filled, which the failed build discards.
+// error and leaves the copy partly filled, which the failed build discards. Each member is read from the .giw file when the build opened one
+// (giwReads), else from its weight.
 func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 	if r.giwExperts && r.fillFromGIW(w, h) {
 		return
@@ -513,6 +514,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 	var wg sync.WaitGroup
 	for range min(packStackWorkers, runtime.GOMAXPROCS(0), n) {
 		wg.Go(func() {
+			var sc packScratch
 			for {
 				i := int(next.Add(1)) - 1
 				if i >= n {
@@ -528,6 +530,7 @@ func (r *cudaResident) packStackPinned(w *cudaWQ, h hostW) {
 					bad.Store(true)
 					return
 				}
+				q4, s16 = r.giw.stage(&sc, q4, s16)
 				wpack.PackInt4Into(dw, ds, q4, s16)
 			}
 		})
