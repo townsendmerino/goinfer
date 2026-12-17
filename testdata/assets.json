@@ -737,6 +737,14 @@
       "note": "Qwen/Qwen3.5-0.8B (Qwen3_5ForConditionalGeneration, bf16, 24 layers, tower 12x768->1024). P8a's dev checkpoint for the image path: G0 (aikit tower), G2 (greedy tokens vs HF), G4 (serve). members names preprocessor_config.json because the loader must read size.* from it (LoadQwen3PreprocessConfig) \u2014 a text-only copy without it is not this asset."
     },
     {
+      "env": "GOINFER_GEMMA4_E2B_UNQ",
+      "kind": "dir",
+      "members": ["config.json", "model.safetensors"],
+      "candidates": ["$MODELS/gemma-4-E2B-unq"],
+      "used_by": ["TestSessionGemma4VLReal_resend"],
+      "note": "Gemma 4 E2B, unquantized safetensors (Gemma4ForConditionalGeneration: the E-model language model, vision and audio towers). IS-B1's tier-1 gate for a Gemma 4 image turn on a CPU session."
+    },
+    {
       "env": "GOINFER_QWEN35VL_G2",
       "kind": "dir",
       "members": ["images.json", "golden_A.json", "golden_B.json", "golden_C.json", "img_A.png", "img_B.png", "img_C.png", "img_A.pv.f32", "img_B.pv.f32", "img_C.pv.f32"],
