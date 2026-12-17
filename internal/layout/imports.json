@@ -663,6 +663,29 @@
       "why": "internal/app/serveapp/towers holds per-family vision and audio tower implementations, device placement fallbacks, and multi-image block splicing and span assembly below serveapp (SA6). It never imports serveapp or decoder."
     },
     {
+      "name": "serveapp-towerload-leaf",
+      "from": [
+        "internal/app/serveapp/towerload"
+      ],
+      "tests": true,
+      "forbid_goinfer": [
+        "*"
+      ],
+      "allow_goinfer": {
+        "internal/app/serveapp/towerload": [
+          "decoder",
+          "embeddinggemma2",
+          "engine",
+          "internal/app/serveapp/towerfit",
+          "internal/app/serveapp/towers",
+          "internal/vision",
+          "multimodal",
+          "tokenizer"
+        ]
+      },
+      "why": "internal/app/serveapp/towerload attaches a checkpoint's vision or audio tower to the models that take its input, for goinfer-serve and goinfer-chat alike (IS-A6). It never imports serveapp or chatapp, so both binaries load towers through one loader."
+    },
+    {
       "name": "serveapp-wirecore-leaf",
       "from": [
         "internal/app/serveapp/wirecore"
@@ -1441,11 +1464,16 @@
       "chat",
       "constrain",
       "decoder",
+      "engine",
       "internal/app/cliutil",
       "internal/app/decidecmd",
       "internal/app/fitcmd",
       "internal/app/loadflags",
       "internal/app/pullcmd",
+      "internal/app/serveapp/media",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
+      "internal/app/serveapp/towers",
       "internal/batchio",
       "internal/codec",
       "internal/diag/hwreport",
@@ -1512,6 +1540,7 @@
       "internal/app/serveapp/streamframe",
       "internal/app/serveapp/systemone",
       "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
       "internal/app/serveapp/wirecore",
       "internal/audio",
@@ -1527,7 +1556,6 @@
       "internal/runtime/sampling",
       "internal/runtime/scheduler",
       "internal/runtime/whisper",
-      "internal/vision",
       "multimodal",
       "pull",
       "tokenizer"
@@ -1600,6 +1628,16 @@
       "internal/runtime/mem",
       "internal/vision",
       "multimodal"
+    ],
+    "internal/app/serveapp/towerload": [
+      "decoder",
+      "embeddinggemma2",
+      "engine",
+      "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towers",
+      "internal/vision",
+      "multimodal",
+      "tokenizer"
     ],
     "internal/app/serveapp/towers": [
       "chat",
@@ -1863,6 +1901,10 @@
       "internal/audio",
       "tokenizer"
     ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "multimodal"
+    ],
     "internal/vision": [
       "internal/vision/imgdecode",
       "internal/vision/imgproc"
@@ -1923,6 +1965,8 @@
       "internal/runtime/moecache",
       "internal/runtime/program",
       "internal/runtime/sampling",
+      "internal/runtime/whisper",
+      "internal/runtime/whisper/whisperclips",
       "internal/testassets",
       "internal/testgate",
       "internal/vision",
@@ -2136,6 +2180,7 @@
       "internal/runtime/prequant",
       "internal/runtime/sidecar",
       "internal/testassets",
+      "internal/testgate",
       "internal/vision",
       "multimodal",
       "pull",
@@ -2177,6 +2222,7 @@
       "internal/app/serveapp/stores",
       "internal/app/serveapp/streamframe",
       "internal/app/serveapp/towerfit",
+      "internal/app/serveapp/towerload",
       "internal/app/serveapp/towers",
       "internal/audio",
       "internal/clef",
@@ -2230,6 +2276,10 @@
     ],
     "internal/app/serveapp/towerfit": [
       "multimodal"
+    ],
+    "internal/app/serveapp/towerload": [
+      "engine",
+      "internal/app/serveapp/towers"
     ],
     "internal/app/serveapp/towers": [
       "internal/app/serveapp/media",
@@ -2395,6 +2445,11 @@
       "internal/audio",
       "multimodal",
       "tokenizer"
+    ],
+    "internal/runtime/whisper/whisperclips": [
+      "internal/runtime/whisper",
+      "internal/testassets",
+      "internal/testgate"
     ],
     "internal/vision": [
       "internal/vision/imgproc"
