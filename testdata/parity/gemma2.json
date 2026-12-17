@@ -12,7 +12,7 @@
     "testdata/gemma2-hd-tiny",
     "testdata/gemma2-tiny"
   ],
-  "deps_hash": "sha256:d782a82c3b38e166cafc9154dcb4299aac6b7bcadc54f634011395d3bbe737dc",
+  "deps_hash": "sha256:d2b6601ee74efb2b1e244460a60eaf5ab1381bdbd9eae1c3d811ddd5696a5a40",
   "status": "validated",
   "validated_at": "9369452a6",
   "date": "2026-12-05",

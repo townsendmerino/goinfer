@@ -332,7 +332,7 @@ func representativeConfig(modelType string) *Config {
 		return &Config{
 			ModelType: "nanbeige", VocabSize: 128, HiddenDim: 32, NumLayers: 2, NumHeads: 4,
 			NumKVHeads: 2, HeadDim: 16, IntermediateDim: 64, RMSNormEps: 1e-5,
-			RoPEGlobalBase: 120000000, FullAttentionInterval: 2, HiddenAct: "silu",
+			RoPEGlobalBase: 120000000, LoopConfig: dconfig.LoopConfig{NumLoops: 2}, HiddenAct: "silu",
 		}
 	case "olmicro":
 		return &Config{

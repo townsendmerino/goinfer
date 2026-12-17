@@ -13,11 +13,15 @@ import (
 // minicpm5MoeArchitecture expresses OpenBMB MiniCPM5-MoE (model_type minicpm5_moe, e.g.
 // MiniCPM5-15B-A2.5B): standard RMSNorm, full NEOX RoPE, GQA with a per-element sigmoid
 // attention output gate (AttnGate: GateSigmoid), leading dense SwiGLU layers
-// (FirstKDenseReplace), and DeepSeek/GLM-4-style MoE (sigmoid router with
+// (FirstKDenseReplace or mlp_layer_types), and DeepSeek/GLM-4-style MoE (sigmoid router with
 // e_score_correction_bias, top-k renormalization with routed_scaling_factor, and an
 // ungated shared expert).
 func minicpm5MoeArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
 	if err := cfg.ValidateMiniCPM5(); err != nil {
+		return nil, nil, err
+	}
+	firstK, err := cfg.MiniCPM5FirstKDense()
+	if err != nil {
 		return nil, nil, err
 	}
 	hd := cfg.EffectiveHeadDim()
@@ -56,7 +60,7 @@ func minicpm5MoeArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tenso
 		NormPlacement:   darch.NormPre2,
 		Act:             darch.ActSiLU,
 		AttnGate:        darch.GateSigmoid,
-		FirstKDense:     cfg.FirstKDenseReplace,
+		FirstKDense:     firstK,
 		MoE: &MoEConfig{
 			NumExperts:            cfg.NRoutedExperts,
 			TopK:                  cfg.NumExpertsPerTok,
@@ -66,11 +70,13 @@ func minicpm5MoeArchitecture(cfg *Config) (*darch.Architecture, *archparts.Tenso
 			RouterSigmoid:         true,
 			RoutedScale:           scale,
 			SharedUngated:         true,
+			NGroup:                cfg.NGroup, // scored by a group's two best experts, as DeepSeek-V3's noaux_tc
+			TopkGroup:             cfg.TopkGroup,
 		},
 		AttnScale:      math.Pow(float64(hd), -0.5),
 		RoPELocalBase:  base,
 		RoPEGlobalBase: base,
 		RoPEScaling:    scaling,
 		TiedLMHead:     false,
-	}, &Glm4MoETensorSchema, nil
+	}, &MiniCPM5MoeTensorSchema, nil
 }

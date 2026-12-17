@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "note": "decoder/testdata/nanbeige-tiny with skip_loop_final_norm=true (model.norm runs only before lm_head). float64 reference logits from refforward v0.28.0 decode on a copy of the checkpoint with that config value; they agree with Nanbeige/Nanbeige4.3-3B modeling_nanbeige.py in float64 eager to 1e-7 (argmax 75).",
+  "prompt_ids": [
+   1,
+   7,
+   42,
+   100,
+   5,
+   19,
+   2,
+   13,
+   88,
+   3
+  ]
+ },
+ "key_order": [
+  "note",
+  "prompt_ids",
+  "argmax",
+  "last_logits",
+  "n_new",
+  "continuation_ids"
+ ],
+ "expect_continuation_ids": [
+  75,
+  75,
+  75,
+  75,
+  75,
+  123
+ ]
+}

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -232,6 +233,7 @@ type Config struct {
 	// linear_attention. NormalizeQwen3NextLayerTypes turns this into the LayerTypes list every other consumer reads, so it is the
 	// only place that knows this family computes rather than states.
 	FullAttentionInterval int `json:"full_attention_interval"`
+	LoopConfig                // Nanbeige's looped layer stack (num_loops, skip_loop_final_norm, loop_loss_weights)
 
 	// RopeScaling is HF's rope_scaling object (llama3 / linear / yarn / ...); plain Llama-3.0 and Qwen3 leave it null. Kept raw
 	// and decoded by rope.ParseScaling. omitempty: a nil RawMessage marshals to the literal `null`, which on a .giw round-trip
@@ -698,17 +700,27 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 			QKScaleFactor    float64   `json:"qk_scale_factor"`
 			OutputMultiplier float64   `json:"output_multiplier"`
 			LayerRoPETheta   []float64 `json:"layer_rope_theta"`
+			RopeParameters   struct {
+				RopeTheta float64 `json:"rope_theta"`
+			} `json:"rope_parameters"`
 		}
 		_ = json.Unmarshal(src, &extra)
-		if extra.PostNormEps > 0 {
-			c.NormEps = extra.PostNormEps
+		// MuseGlimmerTextConfig rotates every RoPE layer at rope_parameters.rope_theta, 10000 when absent.
+		theta := cmp.Or(extra.RopeParameters.RopeTheta, c.RoPEGlobalBase, 10000)
+		c.RoPEGlobalBase, c.RoPELocalBase = theta, theta
+		// A key the file omits takes MuseGlimmerTextConfig's default (transformers 5.27.1); an explicit null
+		// final_logit_softcapping or sliding_window is None there and stays off here.
+		var keys map[string]json.RawMessage
+		_ = json.Unmarshal(src, &keys)
+		if _, ok := keys["final_logit_softcapping"]; !ok {
+			c.FinalLogitSoftcap = 20
 		}
-		if extra.QKScaleFactor > 0 {
-			c.AttentionMultiplier = extra.QKScaleFactor
+		if _, ok := keys["sliding_window"]; !ok {
+			c.SlidingWindow = 2048
 		}
-		if extra.OutputMultiplier > 0 {
-			c.LogitScale = extra.OutputMultiplier
-		}
+		c.NormEps = cmp.Or(extra.PostNormEps, 1e-8)
+		c.AttentionMultiplier = cmp.Or(extra.QKScaleFactor, 3.87)
+		c.LogitScale = cmp.Or(extra.OutputMultiplier, 0.19611613513818404)
 		if len(extra.LayerRoPETheta) > 0 {
 			c.NoRopeLayers = make([]int, len(extra.LayerRoPETheta))
 			for i, th := range extra.LayerRoPETheta {
@@ -716,20 +728,6 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 					c.NoRopeLayers[i] = 1
 				}
 			}
-		}
-	case "nanbeige":
-		var extra struct {
-			NumLoops          int  `json:"num_loops"`
-			SkipLoopFinalNorm bool `json:"skip_loop_final_norm"`
-		}
-		_ = json.Unmarshal(b, &extra)
-		if extra.NumLoops < 1 {
-			extra.NumLoops = 1
-		}
-		if extra.SkipLoopFinalNorm {
-			c.FullAttentionInterval = -extra.NumLoops
-		} else {
-			c.FullAttentionInterval = extra.NumLoops
 		}
 	case "starcoder2":
 		var extra struct {
@@ -803,4 +801,21 @@ func Load(fsys fs.FS, name string) (*Config, error) {
 	}
 	c.Sampling = samplingFromGenerationConfig(fsys, path.Join(path.Dir(name), "generation_config.json"))
 	return &c, nil
+}
+
+// LoopConfig is a looped decoder's stack (Nanbeige4.3: the physical layers run Loops() times, each visit with its own
+// KV slot, sharing the physical layers' weights). Embedded in Config, so its fields read and write as config.json's flat keys.
+type LoopConfig struct {
+	NumLoops          int       `json:"num_loops,omitempty"`
+	SkipLoopFinalNorm bool      `json:"skip_loop_final_norm,omitempty"` // false: model.norm also runs at the end of every loop but the last
+	LoopLossWeights   []float64 `json:"loop_loss_weights,omitempty"`
+}
+
+// Loops is the number of passes over the physical layers, as HF's Nanbeige counts them (modeling_nanbeige.py:_get_num_loops):
+// one per loop_loss_weights entry plus one when that list is non-empty, else num_loops, and 1 when neither is set.
+func (l LoopConfig) Loops() int {
+	if len(l.LoopLossWeights) > 0 {
+		return len(l.LoopLossWeights) + 1
+	}
+	return max(l.NumLoops, 1)
 }
