@@ -225,3 +225,17 @@ puts the read inside the guard's window, which is the opposite of what this chan
 
 The pinned cache cannot be allocated before a read that happens in an earlier, separate load. Whether the freshness
 check needs a whole CPU load of a 14.6 GB bundle is a separate question, and is not taken up here.
+
+## Second follow-up, same day: option 2, a sustained stall
+
+The first fix left the mid-build trips (kind B) in place. The maintainer then chose option 2 on 2026-12-16: the load
+guard's PSI window goes from 10 s to 30 s, at the same percentages. A trip now needs 3 s of full stall, or 7.5 s of some
+stall, within 30 s after arming.
+
+Replayed through the rule (`fix/summ2.py --window 30`), PT21's tripped warm load peaks at 62% of the line, and does not
+trip. It peaked at 183% under the 10 s rule. That load was aborted at 143.9 s, so the samples stop there: a stall later in
+its build is unobserved. The other 21 loads recorded today peak at 2% or less under the 30 s rule.
+
+What it costs: stall that continues is caught later. 50% full stall from arming trips after 6 s, where the 10 s rule
+tripped after 2 s; `TestLoadPressure_PSIStallMustBeSustained` holds it inside the window. The swap trips are unchanged and
+still catch swap directly: server VmSwap +512 MiB, and system swap +4096 MiB.

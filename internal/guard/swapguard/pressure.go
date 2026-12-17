@@ -152,8 +152,10 @@ func (w *swapWindow) add(p swapPoint, window time.Duration) (da, db int64) {
 	return max(p.a-pts[0].a, 0), max(p.b-pts[0].b, 0)
 }
 
-// psiWindow is the span the load guard judges PSI stall over: the horizon of the kernel's avg10, whose thresholds it applies.
-const psiWindow = 10 * time.Second
+// psiWindow is the span the load guard judges PSI stall over, at avg10's thresholds: 30 s, so a trip needs sustained stall
+// (full 10% is 3 s of it) and a burst of a second or two during the build does not abort the load, while continuing stall
+// still trips within the window. docs/code-notes/guards.md has the rule and its evidence.
+const psiWindow = 30 * time.Second
 
 // psiPoint is one reading of the PSI stall totals, in microseconds: the system's, and the process's cgroup's when cg.
 type psiPoint struct {

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """One line per load: the pre-read and guarded-load times from the program's output, and from the 0.5 s samples
 (psi_sample.py) the guarded window's PSI avg10 peak, the fixed guard's own reading (stall accumulated since arming over
-the last 10 s, as a percentage of its critical line: full 10% or some 25%, system or cgroup, whichever is worse; 100% or
+the last --window seconds, as a percentage of its critical line: full 10% or some 25%, system or cgroup, whichever is worse; 100% or
 more trips), file refaults, kswapd steals, swap pages in/out, and the process's peak VmSwap.
 
-Usage: summ2.py <file.out[.txt]>...   (the samples are the matching .csv or .csv.gz beside each)"""
+Usage: summ2.py [--window SECONDS] <file.out[.txt]>...   (the samples are the matching .csv or .csv.gz beside each)
+--window is the guard's window: 10 for the rule of 2026-12-16's first fix, 30 (the default) for the sustained-stall rule."""
 import csv, gzip, os, re, sys
 
 
@@ -16,15 +17,21 @@ def samples(out):
     raise SystemExit(f"no samples beside {out}")
 
 
+WINDOW = 30.0
+if len(sys.argv) > 2 and sys.argv[1] == "--window":
+    WINDOW = float(sys.argv[2])
+    del sys.argv[1:3]
+
+
 def since_arming_worst(g):
     worst = 0.0
     for i, r in enumerate(g):
         t = float(r["t"])
         base = g[0]
         for b in g[: i + 1]:
-            if float(b["t"]) <= t - 10:
+            if float(b["t"]) <= t - WINDOW:
                 base = b
-        span = max(t - float(base["t"]), 10.0)
+        span = max(t - float(base["t"]), WINDOW)
         for k, line in (("sys_some_total_us", 25.0), ("sys_full_total_us", 10.0),
                         ("cg_some_total_us", 25.0), ("cg_full_total_us", 10.0)):
             try:

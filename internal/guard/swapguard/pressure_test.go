@@ -295,28 +295,31 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 	t.Run("full stall of a tenth of the window after arming trips", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		if e, why := ev.Observe(at(5), psi(s*9/10, s*9/10)); e != EventNone {
-			t.Fatalf("0.9 s of full stall in the window tripped: %q", why)
+		if e, why := ev.Observe(at(5), psi(s*29/10, s*29/10)); e != EventNone {
+			t.Fatalf("2.9 s of full stall in the window tripped: %q", why)
 		}
-		e, why := ev.Observe(at(6), psi(s+s/10, s+s/10))
+		e, why := ev.Observe(at(6), psi(s*31/10, s*31/10))
 		if e != EventTrip || !strings.Contains(why, "PSI") || !strings.Contains(why, "since the guard armed") {
-			t.Fatalf("1.1 s of full stall in 10 s: got (%v, %q), want a PSI trip judged since arming", e, why)
+			t.Fatalf("3.1 s of full stall in 30 s: got (%v, %q), want a PSI trip judged since arming", e, why)
 		}
 	})
 	t.Run("some stall of a quarter of the window after arming trips", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		if e, why := ev.Observe(at(10), psi(s*26/10, 0)); e != EventTrip || !strings.Contains(why, "some") {
-			t.Fatalf("2.6 s of some stall in 10 s: got (%v, %q), want a trip", e, why)
+		if e, why := ev.Observe(at(10), psi(s*74/10, 0)); e != EventNone {
+			t.Fatalf("7.4 s of some stall in 30 s tripped: %q", why)
+		}
+		if e, why := ev.Observe(at(11), psi(s*76/10, 0)); e != EventTrip || !strings.Contains(why, "some") {
+			t.Fatalf("7.6 s of some stall in 30 s: got (%v, %q), want a trip", e, why)
 		}
 	})
 	t.Run("stall older than the window has aged out", func(t *testing.T) {
 		ev := load()
 		ev.Observe(at(0), psi(0, 0))
-		ev.Observe(at(1), psi(s*9/10, s*9/10))
-		for i := 2; i <= 30; i++ {
-			if e, why := ev.Observe(at(float64(i)), psi(s*9/10+uint64(i-1)*s/100, s*9/10+uint64(i-1)*s/100)); e != EventNone {
-				t.Fatalf("t=%ds: 0.9 s of old stall plus 1%% a second tripped: %q", i, why)
+		ev.Observe(at(1), psi(s*25/10, s*25/10))
+		for i := 2; i <= 90; i++ {
+			if e, why := ev.Observe(at(float64(i)), psi(s*25/10+uint64(i-1)*s/100, s*25/10+uint64(i-1)*s/100)); e != EventNone {
+				t.Fatalf("t=%ds: 2.5 s of old stall plus 1%% a second tripped: %q", i, why)
 			}
 		}
 	})
@@ -328,8 +331,8 @@ func TestLoadPressure_PSIJudgedSinceArming(t *testing.T) {
 			return p
 		}
 		ev.Observe(at(0), cg(0))
-		if e, why := ev.Observe(at(4), cg(2*s)); e != EventTrip {
-			t.Fatalf("2 s of cgroup full stall: got (%v, %q), want a trip", e, why)
+		if e, why := ev.Observe(at(4), cg(4*s)); e != EventTrip {
+			t.Fatalf("4 s of cgroup full stall: got (%v, %q), want a trip", e, why)
 		}
 	})
 	t.Run("swap still trips with PSI quiet", func(t *testing.T) {

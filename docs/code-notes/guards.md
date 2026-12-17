@@ -49,10 +49,13 @@ Loading (the load itself and the sidecar build before it), polled every 500 ms, 
 - **Linux with zram only:** critical PSI (judged as above), and the full-and-filling trip.
 
 On Linux the load guard does not read the kernel's avg10. It differences the PSI `total` counters (system-wide and the
-process's cgroup) over the last 10 s, never reaching back past the reading taken when it armed, and applies avg10's
-critical thresholds (some 25%, full 10%) to that share. Stall from before the guard armed, such as the load's own page-cache
-pre-read, cannot trip it (`docs/measurements/pt21-pressure-guard-26b-load-2026-12-16/README.md`). Without totals it falls
-back to avg10. The serving guard reads avg10.
+process's cgroup) over the last 30 s, never reaching back past the reading taken when it armed, and applies avg10's
+critical thresholds (some 25%, full 10%) to that share, so a trip needs 3 s of full stall (or 7.5 s of some) within 30 s.
+Stall from before the guard armed, such as the load's own page-cache pre-read, cannot trip it, and neither can a burst of
+a second or two during the build: the 26B's pinned allocation stalled 1.8 s with nothing swapped. Stall that continues
+still trips within the window, and the swap trips are the guard's direct measure of swap
+(`docs/measurements/pt21-pressure-guard-26b-load-2026-12-16/README.md`). Without totals it falls back to avg10. The serving
+guard reads avg10.
 
 ## What has not been shown
 
