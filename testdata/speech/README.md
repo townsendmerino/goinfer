@@ -19,3 +19,18 @@ Made from `librispeech-1272-128104-0000.wav` by `scripts/make_resample_clips.py`
   for the stereo file). Float32, little-endian.
 
 They are LibriSpeech derivatives under the same CC BY 4.0 license.
+
+## A French clip, for translation
+
+`mls-french-1649-1902-000115.wav`: Multilingual LibriSpeech (MLS), French, the `1_hours` split, utterance `1649_1902_000115`
+(speaker 1649, chapter 1902), 10.16 s. Taken from `facebook/multilingual_librispeech` on the Hugging Face hub
+(`french/1_hours-00000-of-00001.parquet`), where it is Opus at 16 kHz, and written as 16 kHz mono 16-bit PCM WAV by soundfile.
+Its source is George Sand, *Les maîtres sonneurs*, read for LibriVox (public domain). Transcript: "oui oui dit le moine gardez
+bien la fiole et usez-en deux fois par jour lavez bien la plaie à l'eau courante aussi souvent que faire se pourra".
+
+MLS is licensed CC BY 4.0: V. Pratap, Q. Xu, A. Sriram, G. Synnaeve and R. Collobert, "MLS: A Large-Scale Multilingual
+Dataset for Speech Research", Interspeech 2020 (https://www.openslr.org/94).
+
+`mls-french-1649-1902-000115.whisper-small.json`: transformers' greedy `generate(task="translate")` and
+`generate(task="transcribe")` of that clip on `openai/whisper-small`, written by `scripts/pin_whisper_translate.py`, which
+records the versions.

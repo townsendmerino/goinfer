@@ -148,6 +148,7 @@ func (srv *server) routes(cfg config, authKey string, stderr io.Writer) (*http.S
 		audioCap = 256 << 20
 	}
 	mux.HandleFunc("POST /v1/audio/transcriptions", rl(auth(srv.haltGate(inf(maxBytes(audioCap, srv.handleTranscriptions))))))
+	mux.HandleFunc("POST /v1/audio/translations", rl(auth(srv.haltGate(inf(maxBytes(audioCap, srv.handleTranslations))))))
 	mux.HandleFunc("POST /v1/messages/count_tokens", auth(srv.haltGate(inf(maxBytes(textCap, srv.handleCountTokens)))))
 	// POST /v1/systemone is TypeSafe's wire shape, served by label scoring (internal/decide), so jevx and the TypeSafe SDKs
 	// work against goinfer through their base-URL override.
