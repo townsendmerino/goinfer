@@ -46,7 +46,9 @@ echo "PT19 start $(date '+%F %T %Z') / $(date -u '+%T UTC') smoke=$SMOKE log=$L"
 echo "tree $REPO HEAD $HEAD_SHA; serve $SMETAL sha256 $(shasum -a 256 "$SMETAL" | cut -c1-64); GOINFER_SWAP_GUARD unset"
 
 # --- start checks (README.md, "Void") -----------------------------------------------------------------------------------
-others=$(ps -Ao pid=,args= | grep -E '/(serve[^ /]*|goinfer[^ /]*|ollama|llama-server)( |$)|mlx_lm\.server|\.test -test\.' | grep -v grep)
+# Matched on the executable's own name (another server, a Go test binary), and on mlx_lm.server among a Python's arguments.
+others=$( { ps -Ao pid=,comm= | awk '{n=split($2,a,"/"); if (a[n] ~ /^(serve.*|goinfer.*|ollama|llama-server|.*\.test)$/) print}';
+            ps -Ao pid=,args= | awk '$2 ~ /[Pp]ython/ && /mlx_lm[.]server/'; } )
 [ -z "$others" ] || refuse "another server or timed test is running: $(echo "$others" | cut -c1-160 | tr '\n' ';')"
 apps=$(ps -Ao comm= | grep '^/Applications/' | sed -E 's|^/Applications/([^/]*)\.app/.*|\1|' | grep -vxE 'Tailscale|Terminal|iTerm' | sort | uniq -c | awk '{c=$1; $1=""; printf "%s%s x%d", (NR>1?", ":""), substr($0,2), c}')
 ac=$(pmset -g batt | grep -q "AC Power" && echo yes || echo no)
