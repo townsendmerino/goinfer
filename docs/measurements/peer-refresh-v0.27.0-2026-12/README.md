@@ -424,6 +424,24 @@ The job script also now exits 75 (the night queue retries) when the gate refuses
 going on to the bridge, and logs the busiest processes before the dense step and after a refusal, so a refusal names its
 cause.
 
+### Amendment, 2026-12-17: the Apple M1 Pro's Phi-3 mini cells, re-run on the memory guard of 2026-12-15
+
+Written before the run. On 2026-12-15 the v0.27.0 Metal server refused Phi-3 mini on this machine at the suite's defaults
+(2 KV slots x 4,096) through its swap guard's compressed-memory rule ("swap guard tripped: swap grew past the guard
+threshold"), with system swap at 0. The maintainer recorded that refusal as the v0.27.0 result, and it stays so. The guard was
+then rewritten (`docs/code-notes/guards.md`: kernel pressure and disk swap I/O rates instead of a process's compressed
+pages), and the maintainer asked for the Phi-3 mini cells to be run again on it.
+
+- **Cells:** Phi-3 mini only, all four engines, the suite's default depths, `run-mac-suite.sh` with `PHI3_NEWGUARD=1`, at
+  night with the apps closed, under the 20% cap. No bridge step.
+- **goinfer's arm is not v0.27.0:** the Metal server is built from the queued tree's HEAD (on `main` after this amendment),
+  the same way as v0.27.0's (`CGO_ENABLED=0 go build ./cmd/serve` in `backend/metal`), and its sha256 goes in the provenance
+  file. Its rows are reported as that build, beside the v0.27.0 refusal, not in place of it. The peers' pins are unchanged.
+- **Fit check, 2026-12-17 07:05 PST** (a server built at `7c5f60928`, the flags the job uses, apps open): served, metal-resident
+  q4k, 2 KV slots x 4,096 (3.02 GiB KV, weights 2.62 GiB, budget 4.90 GiB).
+- **If goinfer refuses again**, that is the result: the record quotes the guard's own message from the server log.
+- Nothing else changes: bands, void rule, idle gate, guard thresholds. Estimated wall about 30 minutes.
+
 ## Results
 
 ### RTX 2070 SUPER (8 GB), CUDA, 2026-12-13 (driver 620.70.06, Ryzen 9 5900XT, memory at 2,133 MT/s, boost on)
