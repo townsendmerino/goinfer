@@ -168,6 +168,25 @@ func (r *resident) Forward(id, pos int) []float32 {
 	// the CUDA backend's LockOSThread executor uses.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	if r.q4 != nil {
+		embLen := r.H
+		if r.q4.pleEmbTotal > 0 {
+			embLen = r.H + 1
+		}
+		emb := make([]float32, embLen)
+		r.embed.Row(id, emb[:r.H])
+		if r.embedScale > 1 {
+			for i := range r.H {
+				emb[i] *= r.embedScale
+			}
+		}
+		if r.q4.pleEmbTotal > 0 {
+			emb[r.H] = math.Float32frombits(uint32(id))
+		}
+		logits, err := r.forwardQwen4(emb, pos, pos, false, true)
+		r.recordExecErr(err)
+		return logits
+	}
 	r.loadEmbedRow(id, pos)
 	return r.forwardLogits(pos)
 }
@@ -184,6 +203,11 @@ func (r *resident) ForwardEmb(emb []float32, pos int) []float32 {
 func (r *resident) ForwardEmbMRoPE(emb []float32, pos, ropePos int) []float32 {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	if r.q4 != nil {
+		logits, err := r.forwardQwen4(emb, pos, ropePos, false, true)
+		r.recordExecErr(err)
+		return logits
+	}
 	r.loadEmb(emb)
 	r.addLearnedPos(pos)
 	if r.g4moe != nil && r.g4moe.paged { // synchronous expert paging: per-layer submit+wait, staged experts
@@ -209,6 +233,21 @@ func (r *resident) ForwardEmbMRoPE(emb []float32, pos, ropePos int) []float32 {
 func (r *resident) forwardHiddenNoHead(emb []float32, pos int, want bool) ([]float32, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	if r.q4 != nil {
+		if _, err := r.forwardQwen4(emb, pos, pos, true, true); err != nil {
+			r.recordExecErr(err)
+			return nil, err
+		}
+		if !want {
+			return nil, nil
+		}
+		q, sc := r.aq.Int8s(), r.aSc.Floats()[0]
+		out := make([]float32, r.H)
+		for i := range out {
+			out[i] = float32(q[i]) * sc
+		}
+		return out, nil
+	}
 	r.loadEmb(emb)
 	r.addLearnedPos(pos)
 	r.setPos(pos)
@@ -332,6 +371,9 @@ func (r *resident) ForwardEmbMRoPEPipe(emb []float32, pos, ropePos int) []float3
 	if r.ink != nil && r.ink.paged {
 		return r.ForwardEmbMRoPE(emb, pos, ropePos)
 	}
+	if r.q4 != nil {
+		return r.ForwardEmbMRoPE(emb, pos, ropePos)
+	}
 	r.ensureExec()
 	r.execReq <- execJob{emb: emb, pos: pos, ropePos: ropePos, noHead: false}
 	return <-r.execAck
@@ -341,6 +383,13 @@ func (r *resident) ForwardEmbMRoPEPipe(emb []float32, pos, ropePos int) []float3
 // overlapping token t+1's trunk encode with token t's GPU execution while skipping the LM head
 // dispatch and logits readback.
 func (r *resident) ForwardEmbNoLogitsPipe(emb []float32, pos int) {
+	if r.q4 != nil {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		_, err := r.forwardQwen4(emb, pos, pos, true, false)
+		r.recordExecErr(err)
+		return
+	}
 	if (r.g4moe != nil && r.g4moe.paged) || (r.moe != nil && r.moe.paged) || (r.ink != nil && r.ink.paged) {
 		// The synchronous paged path (no executor, ForwardEmbMRoPEPipe's reason), with the final norm and LM head
 		// skipped: a prompt token's logits are discarded, and on the Gemma 4 26B the head reads ~0.74 GB of int8 a token
@@ -505,6 +554,9 @@ func (r *resident) slotBuffers() []Buffer {
 		if p := r.layers[l].moe; p != nil && p.pool != nil {
 			out = append(out, p.pool.guW, p.pool.guS, p.pool.dW, p.pool.dS)
 		}
+		if p := r.layers[l].q4; p != nil && p.pool != nil {
+			out = append(out, p.pool.guW, p.pool.guS, p.pool.dW, p.pool.dS)
+		}
 	}
 	if r.ink != nil {
 		for i := range r.ink.phys {
@@ -550,6 +602,22 @@ func (r *resident) scratchBuffers() []Buffer {
 			out = append(out, ik.slotIdx)
 		}
 	}
+	if q4 := r.q4; q4 != nil {
+		out = append(out, q4.hyper, q4.hcNorm, q4.hcNormSc, q4.hcNormQ, q4.hcDown, q4.hcDownQ, q4.hcDownSc,
+			q4.hcUp, q4.hcInj, q4.mixed, q4.subOut, q4.ropeCosSin, q4.dnMixed, q4.dnConvOut, q4.dnBt, q4.dnAt,
+			q4.dnHeadP, q4.dnQn, q4.dnKn, q4.dnCore, q4.dnZOut, q4.dnGated, q4.dnGq, q4.dnGSc, q4.qsaQG,
+			q4.qsaQKV, q4.qsaGate, q4.qsaCtx, q4.qsaCtxQ, q4.qsaCtxSc, q4.idxQK, q4.scores, q4.selPos,
+			q4.rLogits, q4.rIdx, q4.rWgt, q4.moeGU, q4.moeQ, q4.moeSc)
+		if q4.sharedInter > 0 {
+			out = append(out, q4.shGl, q4.shDown)
+		}
+		if q4.pleEmbTotal > 0 {
+			out = append(out, q4.pleIn, q4.pleEmbQ, q4.pleEmbSc, q4.pleKey, q4.pleVal, q4.pleQuery, q4.pleGated, q4.pleGNorm)
+		}
+		if q4.paged {
+			out = append(out, q4.slotIdx)
+		}
+	}
 	return out
 }
 
@@ -586,8 +654,8 @@ func (r *resident) kvHostRow(l, pos int) int {
 // layer's K and V rows (kvDim elements in nKV heads, at the KV precision), or none, for a layer that reads another's KV (shared) or holds no
 // pool.
 type kvLayerWant struct {
-	latent, kvDim, nKV int
-	shared             bool
+	latent, kvDim, nKV, idxPerPos int
+	shared                        bool
 }
 
 // kvCheckRows checks layer l's declared per-position rows (decoder.Model.LayerBuffers) against want, and returns the width the layer's
@@ -612,6 +680,9 @@ func kvCheckRows(l int, bufs []program.Buf, want kvLayerWant) (int, error) {
 		need = map[string]program.Buf{"latent": {Prec: program.PrecF32, Elems: want.latent}}
 	default:
 		need = map[string]program.Buf{"k": {Prec: program.PrecKV, Elems: want.kvDim, Heads: want.nKV}, "v": {Prec: program.PrecKV, Elems: want.kvDim, Heads: want.nKV}}
+		if want.idxPerPos > 0 {
+			need["qsa-comp-keys"] = program.Buf{Prec: program.PrecF32, Elems: want.idxPerPos}
+		}
 	}
 	for name, b := range rows {
 		w, ok := need[name]
@@ -684,6 +755,9 @@ func (r *resident) drainMoEPrefetch() {
 		if m := r.layers[l].moe; m != nil && m.pool != nil {
 			m.pool.drainPrefetch()
 		}
+		if q := r.layers[l].q4; q != nil && q.pool != nil {
+			q.pool.drainPrefetch()
+		}
 	}
 	if r.ink != nil {
 		for i := range r.ink.phys {
@@ -718,6 +792,10 @@ func (r *resident) Close() error {
 		_ = r.ink.giwFile.Close()
 		r.ink.giwFile = nil
 	}
+	if r.q4 != nil && r.q4.giwFile != nil {
+		_ = r.q4.giwFile.Close()
+		r.q4.giwFile = nil
+	}
 	if r.d != nil {
 		r.d.ReleaseAll()     // every MTLBuffer
 		r.d.ReleaseObjects() // command queue, ~40 pipelines, 1-2 libraries, and the MTLDevice
@@ -739,6 +817,13 @@ func (r *resident) LastGPUTimes() (gpuBusy, kernTotal float64) {
 // it is available and otherwise through the full-logits ForwardEmbPipe with a host argmax. Only tests and gates call
 // this.
 func (r *resident) ForwardArgmax(id, pos int) uint32 {
+	if r.q4 != nil {
+		logits := r.Forward(id, pos)
+		if len(logits) == 0 {
+			return 0
+		}
+		return uint32(argmaxF32(logits))
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	r.loadEmbedRow(id, pos) // includes the arch embed scale — see loadEmbedRow

@@ -64,6 +64,7 @@ type QwenASREncoder struct {
 	proj1W, proj1B, proj2W, proj2B []float32
 	hf                             int // frequency rows after the three convs
 	defect                         int
+	device                         QwenASRDevice                // the layer stack's device (SetDevice); nil is the CPU
 	st                             *safetensors.SafetensorsFile // held until Close: F32 weights are views into its mapping (see WhisperEncoder.st)
 	closed                         bool
 }
@@ -277,6 +278,13 @@ func (e *QwenASREncoder) Tower(feats []float32, T, valid int) ([]float32, int, e
 	window := maxLen * (c.NWindowInfer / chunk)
 	if e.defect == qwenASREncDefectFullAttention || window <= 0 {
 		window = n
+	}
+	if e.device != nil && e.defect == qwenASREncDefectNone {
+		h, err := e.device.Layers(packed, n, window)
+		if err != nil {
+			return nil, 0, err
+		}
+		return h, n, nil
 	}
 	h := packed
 	prog := QwenASRProgram(c)

@@ -193,6 +193,8 @@ type residLayer struct {
 	mla *mlaLayer
 	// ink non-nil marks an Inkling 2 visit (inkling2.go): its physical weights live on r.ink.phys, its KV cache in kc/vc, and its conv windows in ink.win.
 	ink *inkling2VisitLayer
+	// q4 non-nil marks a Qwen4-MoE layer (qwen4.go): 4-stream gated residual, GDN or QSA mixer, sparse MoE, optional PLE.
+	q4 *qwen4Layer
 	// ffn is whether a feed-forward block follows the mixer (decoder.Model.ResidentLayerOps); false on Nemotron-H's
 	// Mamba and attention blocks.
 	ffn bool
@@ -206,13 +208,13 @@ type residLayer struct {
 // recurrent reports whether the layer's mixer keeps per-sequence state instead of a KV cache: every path that cannot
 // carry that state (a batched step, a KV copy, a layer-major prefill) declines on it.
 func (L *residLayer) recurrent() bool {
-	return L.delta != nil || L.sconv != nil || L.mamba != nil || L.ink != nil
+	return L.delta != nil || L.sconv != nil || L.mamba != nil || L.ink != nil || L.q4 != nil
 }
 
-// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet, ShortConv, Mamba-2 or Inkling 2): the model-level form of
+// recurrentModel reports whether any layer has a recurrent mixer (DeltaNet, ShortConv, Mamba-2, Inkling 2, or Qwen4-MoE): the model-level form of
 // residLayer.recurrent, for the paths that decline such a model whole.
 func (r *resident) recurrentModel() bool {
-	return r.dnet != nil || r.sconv != nil || r.mamba != nil || r.ink != nil
+	return r.dnet != nil || r.sconv != nil || r.mamba != nil || r.ink != nil || r.q4 != nil
 }
 
 // recurrentPrefillOK reports whether the batched prefill implements this resident's recurrent mixers: none, DeltaNet in the
@@ -220,7 +222,7 @@ func (r *resident) recurrentModel() bool {
 // sequential), or Mamba-2 in the shape prefill_mamba.go covers (mambaPrefillOn, the widths below, pre-norm layers).
 func (r *resident) recurrentPrefillOK() bool {
 	switch {
-	case r.sconv != nil:
+	case r.sconv != nil || r.q4 != nil:
 		return false
 	case r.mamba != nil:
 		// The batched Mamba-2 prefill (prefill_mamba.go): the int8 GEMMs read K in 32-wide slabs, and mamba_conv_seq holds the window in 8 registers.
@@ -369,6 +371,7 @@ type resident struct {
 	moe                      *moeResident
 	g4moe                    *gemma4MoeResident
 	ink                      *inkling2Resident
+	q4                       *qwen4Resident
 	batch                    *batchState
 	pf                       *prefillState
 	pfErr                    error

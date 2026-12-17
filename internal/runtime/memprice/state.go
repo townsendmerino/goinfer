@@ -204,6 +204,8 @@ func LayerOps(a *darch.Architecture, i int) (mixer program.Mixer, ffn bool) {
 		return program.MixerMLA, true
 	case a.Inkling2 != nil:
 		return program.MixerInkling2, true
+	case a.Qwen4 != nil:
+		return program.MixerQwen4, true
 	}
 	return program.MixerAttention, true
 }

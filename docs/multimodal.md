@@ -12,7 +12,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 |---|---|---|---|---|---|
 | Gemma 3 (`gemma3`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | CUDA: float32 tower by default, int8 when the card cannot hold it (2026-10-08). WebGPU: the float32 tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; its speed gate read 0.43 of the CPU tower's time); `--vision-quant int8` puts the int8 one there and `--vision-device cpu` keeps it on the CPU. Metal: resident by default on a 16 GB Mac (G-S18a, 2026-10-08). |
 | Gemma 4 E2B, E4B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | E4B validated on CUDA (2026-10-08) and on Metal (2026-10-11), on the quantization-aware checkpoint. WebGPU: the tower on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; speed gate 0.37 of the CPU tower's time); `--vision-device cpu` keeps it on the CPU. |
-| Gemma 4 E2B, E4B audio (`gemma4`) | CPU / CPU | CPU / GPU | GPU / GPU | CPU / GPU | One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17). |
+| Gemma 4 E2B, E4B audio (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | CPU / GPU | One clip per request; 16-bit WAV, MP3 or FLAC, any rate (WAV 2026-10-09; MP3 and FLAC 2026-12-17). CUDA: the conformer blocks on the GPU in float32 (1.16 GB of weights, loaded on the first clip; the CPU tower when the card cannot hold them), 2026-12-17. |
 | Gemma 4 26B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | Tower checked on E2B (2026-10-07). CUDA: the image prefill runs on the GPU too (S19, 2026-10-23). WebGPU: the decoder is checked on tiny fixtures only; no real 26B has run there (2026-10-11). |
 | Gemma 4 31B (`gemma4`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | Validation in flight on nobara (2026-10-09); too large for a 16 GB Mac. |
 | Qwen2.5-VL (`qwen2_5_vl`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
@@ -23,7 +23,7 @@ Each cell: where the image or audio **tower** runs / where the **decoder** runs 
 | GLM-OCR (`glm_ocr`) | CPU / CPU | GPU / GPU | GPU / GPU | GPU / GPU | One image per request (2026-10-09). WebGPU: the tower runs on the GPU by default on a unified-memory Mac (since 2026-11-07; a discrete GPU keeps the CPU tower unless `--vision-device gpu` asks; `--vision-device cpu` keeps it on the CPU). |
 | LFM2.5-VL (`lfm2_vl`) | CPU / CPU | CPU / GPU | CPU / CPU | CPU / CPU | SigLIP2 NaFlex tower, CPU float32; the lfm2 decoder runs on the CPU only (no backend implements its short convolution) (S10, 2026-10-09). |
 | Ministral 3 (`mistral3`) | CPU / CPU | CPU / GPU | CPU / GPU | CPU / GPU | Pixtral tower, CPU float32. Served CPU and Metal agree (G-S10m-d, 2026-10-09); on Metal the image turn's prefill runs on the CPU and is uploaded (the resident prefill declines for this FFN shape), then decodes on the GPU. |
-| Whisper (`whisper`) | CPU / CPU | GPU / GPU | CPU / CPU | CPU / CPU | Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU. |
+| Whisper (`whisper`) | CPU / CPU | GPU / GPU | CPU / CPU | CPU / CPU | Speech to text, not chat: `/v1/audio/transcriptions` (with `stream`) and `/v1/audio/translations`. CUDA: encoder and decoder on the GPU, in float16 where that is exact (2026-12-16); `--vision-device cpu` keeps both on the CPU. `--speech-concurrent N` runs N requests at once on the CPU (default 1); a Whisper on a GPU runs one (2026-12-17). |
 
 <!-- END images-and-audio support table -->
 
@@ -33,7 +33,9 @@ WAV, an MP3 or a FLAC at any rate (M4A, Ogg and WebM are refused by name): chat'
 (`"format"` `wav`, `mp3` or `flac`) for Gemma 4 E2B/E4B, Qwen3-ASR and Voxtral; for
 Whisper, `POST /v1/audio/transcriptions` (`stream=true` answers with server-sent events) and `POST /v1/audio/translations`.
 In the terminal, `goinfer-chat --image` takes every image family in the table and `--audio` a clip for the chat audio
-families. Fields and limits are in `docs/server.md`.
+families. Under `--backend cuda` the audio encoders run on the GPU as well: Gemma 4's conformer, Qwen3-ASR's layer
+stack, and the Whisper encoder (Whisper's and Voxtral's), each kept on the CPU when the card cannot hold it or
+`--vision-device cpu` asks. Fields and limits are in `docs/server.md`.
 
 > **Status (2026-10-02, audited: `docs/measurements/multimodal-audit-2026-10-02.md`; table and bullets brought up to date 2026-10-06, see "2026-10-06" notes): five families read images, and the GPU story differs by family and by backend.
 > Everything below §"2026-09 update" is the June plan kept as the design record; it describes an earlier, narrower state than this block.**

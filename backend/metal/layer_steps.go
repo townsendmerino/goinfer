@@ -28,6 +28,7 @@ const (
 	stepPLE         = program.SublayerPLE
 	stepLayerScale  = program.SublayerLayerScale
 	stepInkling2    = program.SublayerInkling2
+	stepQwen4       = program.SublayerQwen4
 )
 
 // layerStepsOf and checkStepClaims are program.SublayersOf and program.CheckSublayerClaims, whose declines name Metal.
@@ -68,6 +69,9 @@ func (r *resident) buildLayerSteps(p *program.Program) error {
 			if err := r.checkInkling2Walk(l, L, s.Kind, stepOps[i]); err != nil {
 				return fmt.Errorf("layer %d: %w", l, err)
 			}
+			if err := r.checkQwen4Walk(l, L, s.Kind, stepOps[i]); err != nil {
+				return fmt.Errorf("layer %d: %w", l, err)
+			}
 		}
 		if want := r.loadedSteps(L); !slices.Equal(steps, want) {
 			return fmt.Errorf("layer %d: the program's steps are %v and the layer's build loaded %v", l, steps, want)
@@ -85,6 +89,9 @@ func (r *resident) buildLayerSteps(p *program.Program) error {
 func (r *resident) loadedSteps(L *residLayer) []layerStep {
 	if L.ink != nil {
 		return []layerStep{stepInkling2}
+	}
+	if L.q4 != nil {
+		return []layerStep{stepQwen4}
 	}
 	var s []layerStep
 	switch {
