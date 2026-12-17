@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/townsendmerino/goinfer/internal/audio"
 	"github.com/townsendmerino/goinfer/internal/runtime/whisper"
@@ -265,8 +266,17 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 			}
 		}
 	}
-	if v := val("stream"); v != "" && v != "false" {
-		writeErr(w, http.StatusBadRequest, "stream is not supported by this server")
+	stream := false
+	switch v := val("stream"); v {
+	case "", "false":
+	case "true":
+		stream = true
+	default:
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream %q must be true or false", v))
+		return
+	}
+	if stream && task == "translate" {
+		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
 		return
 	}
 	for _, g := range append(form.Value["timestamp_granularities[]"], form.Value["timestamp_granularities"]...) {
@@ -283,6 +293,10 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	case "json", "text", "srt", "vtt", "verbose_json":
 	default:
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format))
+		return
+	}
+	if stream && format != "json" && format != "text" {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format))
 		return
 	}
 	sm, ok := s.speechFor(val("model"))
@@ -356,7 +370,31 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	samples := wav.Decode()
 	opts := transcriptionPolicy(temperature)
 	opts.Language, opts.Task, opts.Seed, opts.Prompt = language, task, uint64(time.Now().UnixNano()), prompt
-	res, err := sm.transcribe(r.Context(), samples, opts)
+	ctx := r.Context()
+	var ts *transcriptStream
+	if stream {
+		f, ok := w.(http.Flusher)
+		if !ok {
+			writeErr(w, http.StatusInternalServerError, "streaming unsupported")
+			return
+		}
+		ts = &transcriptStream{w: w, ss: newSSEWriter(w, f), text: sm.eng.Text}
+		var cancel context.CancelFunc
+		ctx, cancel = ts.ss.CancelOnFail(ctx)
+		defer cancel()
+		opts.OnSegments = ts.segments
+	}
+	res, err := sm.transcribe(ctx, samples, opts)
+	if ts != nil && ts.started {
+		// The status line is sent: an error can only be a frame, and a client that left reads nothing.
+		switch {
+		case err == nil:
+			ts.done(strings.TrimSpace(sm.eng.Text(res.Tokens)))
+		case ctx.Err() == nil:
+			sseErr(ts.ss, "transcription: "+err.Error())
+		}
+		return
+	}
 	switch {
 	case err == nil:
 	case errors.Is(err, errSpeechClosed):
@@ -375,6 +413,10 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 			Temperature: sg.Temperature, AvgLogprob: sg.AvgLogprob, CompressionRatio: sg.CompressionRatio, NoSpeechProb: sg.NoSpeechProb}
 	}
 	text := strings.TrimSpace(sm.eng.Text(res.Tokens))
+	if ts != nil { // a clip with no text sends no delta
+		ts.done(text)
+		return
+	}
 	switch format {
 	case "text":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -403,4 +445,56 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	}
+}
+
+// transcriptStream writes stream=true's server-sent events: a transcript.text.delta as each window's segments are decoded and one
+// transcript.text.done, OpenAI's shapes (docs/server.md, the speech section). Its status line goes with the first event, so an
+// error before any text is still a plain JSON error.
+type transcriptStream struct {
+	w       http.ResponseWriter
+	ss      *sseWriter
+	text    func(ids []int) string
+	ids     []int  // every token delivered so far
+	sent    string // the text the deltas carried
+	started bool
+}
+
+// segments is TranscribeOptions.OnSegments: the delta is the decoded text so far past what was sent. The text so far is the
+// whole response's prefix as the final TrimSpace gives it, so trailing space and a trailing U+FFFD (a character split across
+// segments) wait for the next delta.
+func (t *transcriptStream) segments(segs []whisper.Segment) {
+	for _, sg := range segs {
+		t.ids = append(t.ids, sg.Tokens...)
+	}
+	cur := strings.TrimLeftFunc(t.text(t.ids), unicode.IsSpace)
+	for {
+		trimmed := strings.TrimSuffix(strings.TrimRightFunc(cur, unicode.IsSpace), "\uFFFD")
+		if trimmed == cur {
+			break
+		}
+		cur = trimmed
+	}
+	if len(cur) > len(t.sent) && strings.HasPrefix(cur, t.sent) {
+		t.send(map[string]string{"type": "transcript.text.delta", "delta": cur[len(t.sent):]})
+		t.sent = cur
+	}
+}
+
+// done sends the rest of text as a last delta, when the deltas so far are its prefix, then transcript.text.done.
+func (t *transcriptStream) done(text string) {
+	if len(text) > len(t.sent) && strings.HasPrefix(text, t.sent) {
+		t.send(map[string]string{"type": "transcript.text.delta", "delta": text[len(t.sent):]})
+	}
+	t.send(map[string]string{"type": "transcript.text.done", "text": text})
+}
+
+func (t *transcriptStream) send(v any) {
+	if !t.started {
+		t.started = true
+		h := t.w.Header()
+		h.Set("Content-Type", "text/event-stream")
+		h.Set("Cache-Control", "no-cache")
+		h.Set("Connection", "keep-alive")
+	}
+	sseSend(t.ss, v)
 }

@@ -42,6 +42,9 @@ func (c *Config) ValidateMiniCPM5() error {
 		return fmt.Errorf("decoder(minicpm5_moe): topk_group %d out of range (1..%d)", c.TopkGroup, c.NGroup)
 	case c.NGroup > 1 && c.NRoutedExperts%c.NGroup != 0:
 		return fmt.Errorf("decoder(minicpm5_moe): n_routed_experts %d not divisible by n_group %d", c.NRoutedExperts, c.NGroup)
+	case c.NGroup > 1 && c.TopkGroup*(c.NRoutedExperts/c.NGroup) < c.NumExpertsPerTok:
+		return fmt.Errorf("decoder(minicpm5_moe): topk_group %d of %d experts each leaves %d eligible, fewer than num_experts_per_tok %d",
+			c.TopkGroup, c.NRoutedExperts/c.NGroup, c.TopkGroup*(c.NRoutedExperts/c.NGroup), c.NumExpertsPerTok)
 	}
 	return nil
 }
