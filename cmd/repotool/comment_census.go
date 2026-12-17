@@ -38,7 +38,7 @@ var (
 		"KVF16": true, "KVF32": true, "KVI8": true, "UNP8": true, "MXFP4": true, "NVFP4": true,
 		"AVX2": true, "AVX512": true, "SSE4": true, "LFM2": true,
 		"M1": true, "M2": true, "M3": true, "M4": true, "L1": true, "L2": true, "L3": true, "X1": true,
-		"UTF8": true, "SHA1": true, "SHA256": true, "H100": true, "A100": true, "RTX2070": true,
+		"UTF8": true, "SHA1": true, "SHA256": true, "MP3": true, "H100": true, "A100": true, "RTX2070": true,
 		"SM75": true, "SM80": true, "SM86": true, "SM89": true, "SM90": true,
 		"SHA-1": true, "SHA-2": true, "UTF-8": true, "X-1": true, "K-1": true, "AES-128": true, "AES-256": true,
 		"V2": true, "V3": true, "V4": true, "W8": true, "E2": true, "E4": true,
