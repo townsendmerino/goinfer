@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -247,6 +248,49 @@ type transcriptionWord struct {
 	End   float64 `json:"end"`
 }
 
+// granularities reads timestamp_granularities[] (or the bare name): whether words and segments were asked for.
+func granularities(form map[string][]string) (words, segments bool, err error) {
+	for _, g := range append(form["timestamp_granularities[]"], form["timestamp_granularities"]...) {
+		switch g {
+		case "segment":
+			segments = true
+		case "word":
+			words = true
+		default:
+			return false, false, fmt.Errorf("timestamp_granularities %q is not supported: \"segment\" or \"word\"", g)
+		}
+	}
+	return words, segments, nil
+}
+
+// responseFormat checks response_format (empty is json) against stream, which needs json or text, and word timestamps,
+// which need verbose_json, as OpenAI's do.
+func responseFormat(format string, stream, words bool) (string, error) {
+	if format == "" {
+		format = "json"
+	}
+	switch {
+	case !slices.Contains([]string{"json", "text", "srt", "vtt", "verbose_json"}, format):
+		return "", fmt.Errorf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format)
+	case words && format != "verbose_json":
+		return "", fmt.Errorf("timestamp_granularities word needs response_format verbose_json, as OpenAI's does, not %q", format)
+	case stream && format != "json" && format != "text":
+		return "", fmt.Errorf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format)
+	}
+	return format, nil
+}
+
+// verboseWords is verbose_json's words: every segment's, in order, each without its leading space.
+func verboseWords(segs []whisper.Segment) []transcriptionWord {
+	ws := []transcriptionWord{}
+	for _, sg := range segs {
+		for _, wd := range sg.Words {
+			ws = append(ws, transcriptionWord{Word: strings.TrimSpace(wd.Text), Start: wd.Start, End: wd.End})
+		}
+	}
+	return ws
+}
+
 // srtTime and vttTime format seconds as HH:MM:SS,mmm and HH:MM:SS.mmm (hours always present).
 func clock(sec float64, sep string) string {
 	ms := int64(sec*1000 + 0.5)
@@ -301,34 +345,14 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 		writeErr(w, http.StatusBadRequest, "stream is not supported on /v1/audio/translations (OpenAI documents it only for transcriptions)")
 		return
 	}
-	words, segmentsAsked := false, false
-	for _, g := range append(form.Value["timestamp_granularities[]"], form.Value["timestamp_granularities"]...) {
-		switch g {
-		case "segment":
-			segmentsAsked = true
-		case "word":
-			words = true
-		default:
-			writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities %q is not supported: \"segment\" or \"word\"", g))
-			return
-		}
-	}
-	format := val("response_format")
-	if format == "" {
-		format = "json"
-	}
-	switch format {
-	case "json", "text", "srt", "vtt", "verbose_json":
-	default:
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("response_format %q is not supported: json, text, srt, vtt or verbose_json", format))
+	words, segmentsAsked, err := granularities(form.Value)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if words && format != "verbose_json" {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("timestamp_granularities word needs response_format verbose_json, as OpenAI's does, not %q", format))
-		return
-	}
-	if stream && format != "json" && format != "text" {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("stream needs response_format json or text, as OpenAI's does; %q does not stream", format))
+	format, err := responseFormat(val("response_format"), stream, words)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	sm, ok := s.speechFor(val("model"))
@@ -481,13 +505,7 @@ func (s *server) handleSpeech(w http.ResponseWriter, r *http.Request, task strin
 			out["segments"] = segs
 		}
 		if words {
-			ws := []transcriptionWord{}
-			for _, sg := range res.Segments {
-				for _, wd := range sg.Words {
-					ws = append(ws, transcriptionWord{Word: strings.TrimSpace(wd.Text), Start: wd.Start, End: wd.End})
-				}
-			}
-			out["words"] = ws
+			out["words"] = verboseWords(res.Segments)
 		}
 		writeJSON(w, http.StatusOK, out)
 	default:

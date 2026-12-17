@@ -57,7 +57,7 @@ func gradeWords(got []whisper.Word, ref [][3]any) wordsGrade {
 //	GOINFER_HEAVY_TESTS=1 go test -tags realckpt ./internal/runtime/whisper/whisperclips/ -run TestWhisperSmall_words -v -timeout 120m
 func TestWhisperSmall_words(t *testing.T) {
 	testgate.RequireHeavy(t)
-	raw, err := os.ReadFile("testdata/words-whisper-small.json")
+	raw, err := os.ReadFile("testdata/words/whisper-small.json")
 	if err != nil {
 		t.Fatal(err)
 	}
