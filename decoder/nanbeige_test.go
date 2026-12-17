@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/giwcodec"
@@ -60,7 +62,7 @@ func TestNanbeigeTiny_textParity(t *testing.T) {
 		}
 	}
 	t.Logf("nanbeige tiny (safetensors): argmax=%d cosine=%.8f maxAbs=%.3e", gotArgmax, cos, maxAbs)
-	if gotArgmax != g.Argmax || cos < 0.99999 || maxAbs > 1e-4 {
+	if gotArgmax != g.Argmax || nanbeigeBelow(cos, 0.99999) || nanbeigeAbove(maxAbs, 1e-4) {
 		t.Fatalf("parity miss: argmax=%d (want %d) cosine=%.8f maxAbs=%.3e", gotArgmax, g.Argmax, cos, maxAbs)
 	}
 
@@ -88,7 +90,7 @@ func TestNanbeigeTiny_textParity(t *testing.T) {
 	bLast := rows[len(rows)-1]
 	bArgmax := argmaxF32(bLast)
 	bCos := cosine(bLast, g.LastLogits)
-	if bArgmax != g.Argmax || bCos < 0.99999 {
+	if bArgmax != g.Argmax || nanbeigeBelow(bCos, 0.99999) {
 		t.Fatalf("ForwardN parity miss: argmax=%d (want %d) cosine=%.8f", bArgmax, g.Argmax, bCos)
 	}
 }
@@ -97,16 +99,21 @@ func TestNanbeigeTiny_textParity(t *testing.T) {
 // LlamaModel's undo_permute, so q/k rows are stored in interleaved-pair order) and checks the GGUF load against the
 // safetensors load of the same weights at every position. The checkpoint's rope_theta (1.2e8) leaves all but the first
 // rotary pairs near the identity, and q and k share one row permutation, so a missing un-permutation barely moves the
-// logits there; the "rotating" case reruns at theta 1e4 over 32 positions, where it cannot hide.
+// logits there; the "rotating" case reruns at theta 1e4 over 32 positions, where it cannot hide. "linear_scaling" adds a
+// linear rope_scaling, which the GGUF carries as rope.scaling.type and rope.scaling.factor.
 func TestNanbeigeGGUF_tinyParity(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		theta float64 // 0 keeps the checkpoint's own
-	}{{"checkpoint_theta", 0}, {"rotating", 10000}} {
+		name string
+		cfg  map[string]any // config.json values replaced; nil keeps the checkpoint
+	}{
+		{"checkpoint_theta", nil},
+		{"rotating", map[string]any{"rope_theta": 10000.0}},
+		{"linear_scaling", map[string]any{"rope_theta": 10000.0, "rope_scaling": map[string]any{"type": "linear", "factor": 4.0}}},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := "testdata/nanbeige-tiny"
-			if tc.theta != 0 {
-				dir = nanbeigeTinyWith(t, "rope_theta", tc.theta)
+			if tc.cfg != nil {
+				dir = nanbeigeTinyWith(t, tc.cfg)
 			}
 			ref, err := Load(dir, Options{Backend: "cpu"})
 			if err != nil {
@@ -139,7 +146,7 @@ func TestNanbeigeGGUF_tinyParity(t *testing.T) {
 				for i := range got {
 					maxAbs = max(maxAbs, math.Abs(float64(got[i]-want[i])))
 				}
-				if argmaxF32(got) != argmaxF32(want) || cos < 0.99999 || maxAbs > 1e-4 {
+				if argmaxF32(got) != argmaxF32(want) || nanbeigeBelow(cos, 0.99999) || nanbeigeAbove(maxAbs, 1e-4) {
 					t.Fatalf("GGUF parity miss at position %d: argmax=%d (want %d) cosine=%.8f maxAbs=%.3e",
 						pos, argmaxF32(got), argmaxF32(want), cos, maxAbs)
 				}
@@ -148,8 +155,8 @@ func TestNanbeigeGGUF_tinyParity(t *testing.T) {
 	}
 }
 
-// nanbeigeTinyWith copies the tiny checkpoint into a temporary directory with one config.json value replaced.
-func nanbeigeTinyWith(t *testing.T, key string, v any) string {
+// nanbeigeTinyWith copies the tiny checkpoint into a temporary directory with config.json values replaced.
+func nanbeigeTinyWith(t *testing.T, set map[string]any) string {
 	t.Helper()
 	dir := t.TempDir()
 	raw, err := os.ReadFile("testdata/nanbeige-tiny/config.json")
@@ -160,7 +167,7 @@ func nanbeigeTinyWith(t *testing.T, key string, v any) string {
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg[key] = v
+	maps.Copy(cfg, set)
 	if raw, err = json.Marshal(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +203,7 @@ func TestNanbeigeTiny_skipLoopFinalNormParity(t *testing.T) {
 		t.Fatalf("parse golden: %v", err)
 	}
 
-	m, err := Load(nanbeigeTinyWith(t, "skip_loop_final_norm", true), Options{Backend: "cpu"})
+	m, err := Load(nanbeigeTinyWith(t, map[string]any{"skip_loop_final_norm": true}), Options{Backend: "cpu"})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -217,7 +224,7 @@ func TestNanbeigeTiny_skipLoopFinalNormParity(t *testing.T) {
 	for i := range logits {
 		maxAbs = max(maxAbs, math.Abs(float64(logits[i]-g.LastLogits[i])))
 	}
-	if argmaxF32(logits) != g.Argmax || cos < 0.99999 || maxAbs > 1e-4 {
+	if argmaxF32(logits) != g.Argmax || nanbeigeBelow(cos, 0.99999) || nanbeigeAbove(maxAbs, 1e-4) {
 		t.Fatalf("parity miss: argmax=%d (want %d) cosine=%.8f maxAbs=%.3e", argmaxF32(logits), g.Argmax, cos, maxAbs)
 	}
 	next := g.Argmax
@@ -255,6 +262,9 @@ func writeNanbeigeTinyGGUF(t *testing.T, ref *Model) string {
 		kvF32("nanbeige.rope.freq_base", float32(a.RoPEGlobalBase)),
 		kvF32("nanbeige.attention.layer_norm_rms_epsilon", 1e-5),
 		kvU32("nanbeige.num_loops", uint32(a.NumLayers/physLayers)),
+	}
+	if sc := a.RoPEScaling; sc != nil {
+		kvs = append(kvs, kvStr("nanbeige.rope.scaling.type", "linear"), kvF32("nanbeige.rope.scaling.factor", float32(sc.Factor)))
 	}
 
 	u := func(ds ...int) []uint64 {
@@ -383,4 +393,149 @@ func TestNanbeige_giwStoresPhysicalLayers(t *testing.T) {
 			})
 		}
 	}
+}
+
+// nanbeigeBelow reports whether v misses the floor: a NaN misses every bar, where v < floor would let it pass.
+func nanbeigeBelow(v, floor float64) bool { return !(v >= floor) }
+
+// nanbeigeAbove reports whether v exceeds the ceiling, a NaN included.
+func nanbeigeAbove(v, ceil float64) bool { return !(v <= ceil) }
+
+// nanbeigeRealBarMiss is the real-weight check's bar (nanbeige_real_test.go): top-1 agreement and mean cosine over every
+// teacher-forced position, each at its floor.
+func nanbeigeRealBarMiss(top1, meanCos float64) bool {
+	return nanbeigeBelow(top1, nanbeigeRealMinTop1) || nanbeigeBelow(meanCos, nanbeigeRealMinMeanCos)
+}
+
+// The bar's floors, here rather than in the realckpt file so the bar's own test runs untagged.
+const (
+	nanbeigeRealMinTop1    = 0.95
+	nanbeigeRealMinMeanCos = 0.99
+)
+
+// nanbeigeRealPaths reads the real-weight check's checkpoint paths from the environment. It skips (skip true) only when a
+// required variable is unset; a variable that is set to a path that does not exist is an error, so a typo fails the run
+// instead of passing it as a skip. An optional variable that is unset comes back "".
+func nanbeigeRealPaths(getenv func(string) string, required, optional []string) (paths map[string]string, skip bool, err error) {
+	paths = map[string]string{}
+	for _, k := range required {
+		if getenv(k) == "" {
+			return nil, true, nil
+		}
+	}
+	for _, k := range append(slices.Clone(required), optional...) {
+		p := getenv(k)
+		if p == "" {
+			continue
+		}
+		if _, err := os.Stat(p); err != nil {
+			return nil, false, fmt.Errorf("%s=%s: %w", k, p, err)
+		}
+		paths[k] = p
+	}
+	return paths, false, nil
+}
+
+// A NaN cosine or agreement fails the real-weight bar and the tiny gates; it must not compare its way past them.
+func TestNanbeigeBar_nanFails(t *testing.T) {
+	nan := math.NaN()
+	if !nanbeigeRealBarMiss(nan, 1) || !nanbeigeRealBarMiss(1, nan) {
+		t.Error("a NaN top-1 or mean cosine passed the real-weight bar")
+	}
+	if nanbeigeRealBarMiss(nanbeigeRealMinTop1, nanbeigeRealMinMeanCos) {
+		t.Error("values at the floors missed the bar")
+	}
+	if !nanbeigeBelow(nan, 0.99999) || !nanbeigeAbove(nan, 1e-4) {
+		t.Error("a NaN cosine or max difference passed a tiny gate")
+	}
+	row := []float32{1, 2, 3}
+	_, meanCos, _ := nanbeigeAgreement([][]float32{{float32(nan), 2, 3}, row}, [][]float32{row, row})
+	if !nanbeigeRealBarMiss(1, meanCos) {
+		t.Errorf("a NaN logit row gave mean cosine %v, which passed the bar", meanCos)
+	}
+}
+
+// Unset required variables skip the real-weight check; a set variable naming a missing path fails it.
+func TestNanbeigeRealPaths_missingPathFails(t *testing.T) {
+	dir := t.TempDir()
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	req, opt := []string{"A", "B"}, []string{"C"}
+	if _, skip, err := nanbeigeRealPaths(env(map[string]string{"A": dir}), req, opt); !skip || err != nil {
+		t.Errorf("one required variable unset: skip=%v err=%v, want a skip", skip, err)
+	}
+	for _, m := range []map[string]string{
+		{"A": dir, "B": filepath.Join(dir, "absent")},
+		{"A": dir, "B": dir, "C": filepath.Join(dir, "absent")},
+	} {
+		if _, skip, err := nanbeigeRealPaths(env(m), req, opt); skip || err == nil {
+			t.Errorf("%v: skip=%v err=%v, want an error", m, skip, err)
+		}
+	}
+	paths, skip, err := nanbeigeRealPaths(env(map[string]string{"A": dir, "B": dir}), req, opt)
+	if skip || err != nil || paths["A"] != dir || paths["C"] != "" {
+		t.Errorf("all present: paths=%v skip=%v err=%v", paths, skip, err)
+	}
+}
+
+// Linear rope_scaling (positions divided by the factor) against a refforward golden for the tiny checkpoint at rope_theta 1e4
+// and factor 4 (nanbeige_tiny_linear_inputs.json says how it was anchored). The same checkpoint unscaled misses the golden, so
+// the test sees the scaling, not just a load that accepts it.
+func TestNanbeigeTiny_linearRopeScalingParity(t *testing.T) {
+	raw, err := os.ReadFile("testdata/nanbeige_tiny_linear_golden.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	var g struct {
+		PromptIDs       []int     `json:"prompt_ids"`
+		Argmax          int       `json:"argmax"`
+		LastLogits      []float32 `json:"last_logits"`
+		ContinuationIDs []int     `json:"continuation_ids"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatalf("parse golden: %v", err)
+	}
+	last := func(cfg map[string]any) []float32 {
+		m, err := Load(nanbeigeTinyWith(t, cfg), Options{Backend: "cpu"})
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		defer m.Close()
+		c := m.NewCache(0)
+		var logits []float32
+		for _, id := range g.PromptIDs {
+			if logits, err = m.forward(id, c); err != nil {
+				t.Fatalf("Forward(%d): %v", id, err)
+			}
+		}
+		return logits
+	}
+	diff := func(a, b []float32) (cos, maxAbs float64) {
+		for i := range a {
+			maxAbs = max(maxAbs, math.Abs(float64(a[i]-b[i])))
+		}
+		return cosine(a, b), maxAbs
+	}
+
+	got := last(map[string]any{"rope_theta": 10000.0, "rope_scaling": map[string]any{"type": "linear", "factor": 4.0}})
+	if cos, maxAbs := diff(got, g.LastLogits); argmaxF32(got) != g.Argmax || nanbeigeBelow(cos, 0.99999) || nanbeigeAbove(maxAbs, 1e-4) {
+		t.Fatalf("parity miss: argmax=%d (want %d) cosine=%.8f maxAbs=%.3e", argmaxF32(got), g.Argmax, cos, maxAbs)
+	}
+	if _, maxAbs := diff(last(map[string]any{"rope_theta": 10000.0}), g.LastLogits); maxAbs < 1e-2 {
+		t.Fatalf("the unscaled checkpoint is within %.3e of the scaled golden: the scaling is not visible at this length", maxAbs)
+	}
+}
+
+// nanbeigeAgreement is the fraction of positions whose argmax agrees, and the mean and minimum cosine, of got against want.
+func nanbeigeAgreement(got, want [][]float32) (top1, meanCos, minCos float64) {
+	minCos = math.Inf(1)
+	for i := range want {
+		if argmaxF32(got[i]) == argmaxF32(want[i]) {
+			top1++
+		}
+		c := cosine(got[i], want[i])
+		meanCos += c
+		minCos = min(minCos, c)
+	}
+	n := float64(len(want))
+	return top1 / n, meanCos / n, minCos
 }

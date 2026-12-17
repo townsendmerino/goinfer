@@ -14,6 +14,7 @@ var ropeTypesReadBy = map[string][]string{
 	// dynamic NTK is identity inside max_position_embeddings, so rope.ParseScaling's no-scaling is exact there.
 	"internlm2": {"dynamic"},
 	"internlm3": {"dynamic"},
+	"nanbeige":  {"dynamic"},
 	// applyHunyuanRoPEAlpha rescales the base by the object's alpha.
 	"hunyuan_v1_dense": {"dynamic"},
 	"hunyuan_v1_moe":   {"dynamic"},

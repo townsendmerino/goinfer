@@ -17,7 +17,8 @@ func nanbeigeTestConfig() *Config {
 }
 
 // Nanbeige's rotary embedding reads linear rope_scaling (positions divided by factor), in the flat rope_scaling object or in
-// transformers' rope_parameters; a resolved architecture carries it rather than dropping it. dynamic is refused by name.
+// transformers' rope_parameters; a resolved architecture carries it rather than dropping it. dynamic resolves to no scaling,
+// and the types HF's Nanbeige does not read (yarn, llama3) are refused by name.
 func TestNanbeigeArchitecture_ropeScaling(t *testing.T) {
 	flat := nanbeigeTestConfig()
 	flat.RopeScaling = json.RawMessage(`{"type":"linear","factor":4.0}`)
@@ -51,7 +52,22 @@ func TestNanbeigeArchitecture_ropeScaling(t *testing.T) {
 
 	dyn := nanbeigeTestConfig()
 	dyn.RopeScaling = json.RawMessage(`{"type":"dynamic","factor":2.0}`)
-	if _, _, err := Resolve(dyn); err == nil || !strings.Contains(err.Error(), `rope type "dynamic"`) {
-		t.Errorf("dynamic rope_scaling: err = %v, want a refusal naming it", err)
+	if a, _, err := Resolve(dyn); err != nil || a.RoPEScaling != nil {
+		t.Errorf("dynamic rope_scaling: RoPEScaling %+v, err %v; want no scaling (identity inside the trained window)", a, err)
+	}
+
+	for _, raw := range []string{
+		`{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":4096}`,
+		`{"rope_type":"llama3","factor":8.0,"low_freq_factor":1.0,"high_freq_factor":4.0,"original_max_position_embeddings":8192}`,
+	} {
+		cfg := nanbeigeTestConfig()
+		cfg.RopeScaling = json.RawMessage(raw)
+		var obj struct {
+			RopeType string `json:"rope_type"`
+		}
+		_ = json.Unmarshal(cfg.RopeScaling, &obj)
+		if _, _, err := Resolve(cfg); err == nil || !strings.Contains(err.Error(), `rope type "`+obj.RopeType+`"`) {
+			t.Errorf("%s: err = %v, want a refusal naming it", obj.RopeType, err)
+		}
 	}
 }

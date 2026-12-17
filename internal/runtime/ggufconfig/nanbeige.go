@@ -62,6 +62,9 @@ func ggufNanbeigeConfig(g *gguf.GGUFFile) (*Config, error) {
 	// as none; HF's Nanbeige reads no other type.
 	switch kind, _ := g.Str(p + "rope.scaling.type"); kind {
 	case "", "none":
+		if f := gf("rope.scaling.factor"); f != 0 && f != 1 {
+			return nil, fmt.Errorf("decoder(gguf/nanbeige): rope.scaling.factor %v with no rope.scaling.type: refusing to load it unscaled", f)
+		}
 	case "linear":
 		f := gf("rope.scaling.factor")
 		if f <= 0 {

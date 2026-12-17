@@ -12,16 +12,25 @@ import (
 // nanbeigeArchitecture expresses Nanbeige4.3-3B (model_type nanbeige): a standard Llama Pre2 RMSNorm
 // + GQA + NeoX RoPE + SwiGLU decoder whose physical layer stack runs cfg.Loops() times (darch.Loop), each visit
 // with its own KV cache slot and sharing the physical layer weights. When skip_loop_final_norm is false,
-// model.norm runs at the end of every loop. Linear rope_scaling is
-// applied; dynamic is refused by checkRopeTypes (it is not listed in ropeTypesReadBy).
+// model.norm runs at the end of every loop. HF's Nanbeige reads two rope_scaling types: linear, applied here, and dynamic
+// NTK, which is the identity inside max_position_embeddings (ropeTypesReadBy); any other type is refused by name.
 func nanbeigeArchitecture(cfg *Config) (*darch.Architecture, *archparts.TensorSchema, error) {
+	types, err := rope.Types(cfg.RopeScaling, cfg.RopeParameters)
+	if err != nil {
+		return nil, nil, fmt.Errorf("decoder(nanbeige): %w", err)
+	}
+	for _, t := range types {
+		if t != "" && t != "default" && t != "linear" && t != "dynamic" {
+			return nil, nil, fmt.Errorf("decoder(nanbeige): rope type %q is not read by Nanbeige (it reads linear and dynamic)", t)
+		}
+	}
 	if err := backfillFlatRope(cfg, "nanbeige"); err != nil {
 		return nil, nil, err
 	}
 	if err := cfg.ValidateNanbeige(); err != nil {
 		return nil, nil, err
 	}
-	scaling, err := rope.ParseScaling(cfg.RopeScaling)
+	scaling, err := rope.ParseScaling(cfg.RopeScaling) // dynamic resolves to nil: no scaling inside the trained window
 	if err != nil {
 		return nil, nil, fmt.Errorf("decoder(nanbeige): %w", err)
 	}
