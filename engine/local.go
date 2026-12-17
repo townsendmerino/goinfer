@@ -106,7 +106,7 @@ func (d Local) lazyConstrained(ctx context.Context, prompt []int, max int, sp de
 func (d Local) generate(ctx context.Context, req Request) (stream <-chan int, gen *decoder.Generation, done func()) {
 	if req.Media != nil {
 		mctx := cost.Off(decoder.WithKVScope(ctx, req.Scope))
-		if k := req.Media.Kind; k != MediaAudio && k != MediaGemma4 && d.media == nil && d.Pool != nil && !d.Model.ResidentActive() && !d.AdapterBound {
+		if req.Media.Kind != MediaAudio && d.media == nil && d.Pool != nil && !d.Model.ResidentActive() && !d.AdapterBound {
 			// A CPU image turn takes a session, whose prefix reuse knows images and keeps a hybrid's recurrent checkpoint.
 			sess := acquireSession(d.Pool, req.PromptIDs, req.Scope.ReadOnly)
 			stream, gen = generateMedia(mctx, sessionMedia{sess, d.Model}, req)

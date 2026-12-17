@@ -1,12 +1,16 @@
 package constrain
 
-import "slices"
+import (
+	"math/bits"
+	"slices"
+	"sort"
+)
 
 // schemaGrammar is the incremental byte-level acceptor for a compiled schema. It
 // is a pushdown automaton: a stack of frames, each one a position inside the
 // value of some schema node. The top frame consumes bytes; when a value
 // completes it pops and the parent advances. Frames are plain value structs
-// (state in ints + ≤64-bit masks, the node pointer is immutable), so snapshot is
+// (state in ints and fixed-width masks, the node pointer is immutable), so snapshot is
 // a slice copy — TryBytes snapshots, steps the candidate bytes, and restores.
 
 // frame sub-states.
@@ -35,6 +39,8 @@ const (
 	fsVarColon               // after a key
 	fsVarComma               // after a value
 	fsTagEnum                // matching a tagged enum's literals (cand mask, pos)
+	fsCStr                   // inside a string held to a strRule (schema_pattern.go): DFA state in num, runes in count
+	fsCStrEsc                // a held string, after '\'
 )
 
 // number sub-states (held in frame.num while state == fsNum).
@@ -54,18 +60,28 @@ func snTerminal(n int) bool { return n == snZero || n == snInt || n == snFrac ||
 type frame struct {
 	n     *node
 	state int
-	seen  uint64 // object: properties already parsed (bit per props index)
-	cand  uint64 // enum: candidate literals; object-key: candidate property names
+	seen  uint64 // object: properties already parsed (bit per props index); see objMasks
+	cand  uint64 // tagged enum: candidate literals; object-key: candidate property names
 	pos   int    // enum/key: bytes matched so far
-	count int    // array: items parsed; variant: the live alternatives, low half (frame.live)
-	sel   int    // object: the property index selected by the current key
-	num   int    // number sub-state; string: \u hex digits remaining; variant: the live alternatives, high half
+	count int    // array: items parsed; variant: the live alternatives, low half (frame.live); enum: candidates' end
+	sel   int    // object: the property index selected by the current key; enum: candidates' start
+	num   int    // number sub-state; string: \u hex digits remaining; variant: the live alternatives, high half;
+	// object with more than 64 properties: its slot in schemaGrammar.wide, plus one
 }
+
+// objMasks is an object's seen and candidate-key sets. An object of at most 64 properties keeps them in its frame's
+// seen and cand; a larger one in a slot of schemaGrammar.wide, so a frame stays 64 bytes for the stack copy every
+// mask step makes per candidate token.
+type objMasks struct{ seen, cand bits256 }
+
+// wideObject reports that n's frames keep their masks in schemaGrammar.wide.
+func (n *node) wideObject() bool { return n.kind == kObject && len(n.props) > 64 }
 
 type schemaGrammar struct {
 	root  *node
 	stack []frame
-	done  bool // the root value is complete (closing delimiter consumed)
+	wide  []objMasks // the masks of the open objects with more than 64 properties, outermost first
+	done  bool       // the root value is complete (closing delimiter consumed)
 
 	// ws counts the consecutive structural whitespace bytes just committed (see maxStructuralWS);
 	// any other byte resets it. String content is not structural, so a string's own spaces never count.
@@ -73,12 +89,14 @@ type schemaGrammar struct {
 
 	// snapshot buffers reused by TryBytes (no per-trial allocation).
 	sStack []frame
+	sWide  []objMasks
 	sDone  bool
 	sWS    int
 }
 
 func (g *schemaGrammar) Reset() {
 	g.stack = append(g.stack[:0], frame{n: g.root, state: fsValue})
+	g.wide = g.wide[:0]
 	g.done = false
 	g.ws = 0
 }
@@ -89,7 +107,8 @@ func (g *schemaGrammar) Reset() {
 func (g *schemaGrammar) Clone() Grammar {
 	c := *g
 	c.stack = slices.Clone(g.stack)
-	c.sStack = nil
+	c.wide = slices.Clone(g.wide)
+	c.sStack, c.sWide = nil, nil
 	return &c
 }
 
@@ -110,7 +129,7 @@ func (g *schemaGrammar) CanEnd() bool {
 	}
 	f := &g.stack[0]
 	switch {
-	case f.state == fsNum && snTerminal(f.num):
+	case f.state == fsNum && numDone(f):
 		return true
 	case f.state == fsEnum && g.enumTerminal(f):
 		return true
@@ -146,12 +165,14 @@ func (g *schemaGrammar) Commit(bs []byte) {
 
 func (g *schemaGrammar) snapshot() {
 	g.sStack = append(g.sStack[:0], g.stack...)
+	g.sWide = append(g.sWide[:0], g.wide...)
 	g.sDone = g.done
 	g.sWS = g.ws
 }
 
 func (g *schemaGrammar) restore() {
 	g.stack = append(g.stack[:0], g.sStack...)
+	g.wide = append(g.wide[:0], g.sWide...)
 	g.done = g.sDone
 	g.ws = g.sWS
 }
@@ -215,11 +236,14 @@ func (g *schemaGrammar) step(b byte) bool {
 		case fsFmt, fsStrEsc, fsStrU:
 			return g.strStep(f, b)
 
+		case fsCStr, fsCStrEsc:
+			return g.cstrStep(f, b)
+
 		case fsNum:
 			if numStepSchema(f, b) {
 				return true
 			}
-			if !snTerminal(f.num) {
+			if !numDone(f) {
 				return false
 			}
 			g.complete()
@@ -384,6 +408,10 @@ func (g *schemaGrammar) dispatch(f *frame, b byte) bool {
 	switch f.n.kind {
 	case kObject:
 		if b == '{' {
+			if f.n.wideObject() {
+				g.wide = append(g.wide, objMasks{})
+				f.num = len(g.wide)
+			}
 			f.state = fsObjKeyOrClose
 			return true
 		}
@@ -395,6 +423,11 @@ func (g *schemaGrammar) dispatch(f *frame, b byte) bool {
 	case kString:
 		if b == '"' {
 			f.state = fsStr
+			if f.n.str != nil {
+				f.state = fsCStr
+				cstr{st: dfaStart}.store(f)
+				return true
+			}
 			if f.n.format != fmtNone {
 				f.state = fsFmt
 				fmtStart(f)
@@ -424,14 +457,8 @@ func (g *schemaGrammar) dispatch(f *frame, b byte) bool {
 		}
 		return g.dispatch(f, b)
 	case kEnum:
-		var cand uint64
-		for i, e := range f.n.enum {
-			if len(e) > 0 && e[0] == b {
-				cand |= 1 << uint(i)
-			}
-		}
-		if cand != 0 {
-			f.cand, f.pos, f.state = cand, 1, fsEnum
+		if lo, hi := narrowEnum(f.n.enum, 0, len(f.n.enum), 0, b); lo < hi {
+			f.sel, f.count, f.pos, f.state = lo, hi, 1, fsEnum
 			return true
 		}
 	case kUnion: // no two alternatives begin with the same byte, and the frame continues as the one b begins
@@ -461,6 +488,9 @@ func (g *schemaGrammar) dispatch(f *frame, b byte) bool {
 // document is done. Parent frames were advanced to their post-value state before
 // their child was pushed, so the parent resumes correctly.
 func (g *schemaGrammar) complete() {
+	if f := &g.stack[len(g.stack)-1]; f.n.wideObject() {
+		g.wide = g.wide[:f.num-1]
+	}
 	g.stack = g.stack[:len(g.stack)-1]
 	if len(g.stack) == 0 {
 		g.done = true
@@ -471,21 +501,30 @@ func (g *schemaGrammar) push(n *node) {
 	g.stack = append(g.stack, frame{n: n, state: fsValue})
 }
 
+// masks is f's object masks, wherever the frame keeps them.
+func (g *schemaGrammar) masks(f *frame) objMasks {
+	if f.n.wideObject() {
+		return g.wide[f.num-1]
+	}
+	return objMasks{bits256{f.seen}, bits256{f.cand}}
+}
+
+func (g *schemaGrammar) setMasks(f *frame, m objMasks) {
+	if f.n.wideObject() {
+		g.wide[f.num-1] = m
+		return
+	}
+	f.seen, f.cand = m.seen[0], m.cand[0]
+}
+
 func (g *schemaGrammar) objCanClose(f *frame) bool {
-	return f.seen&f.n.requiredMask == f.n.requiredMask
+	return f.n.requiredMask.andNot(g.masks(f).seen).isZero()
 }
 
 // objHasUnseen reports whether any declared property hasn't been parsed yet — so
 // a key (or the comma before one) is only allowed while there's room for it.
 func (g *schemaGrammar) objHasUnseen(f *frame) bool {
-	n := len(f.n.props)
-	var all uint64
-	if n >= 64 {
-		all = ^uint64(0)
-	} else {
-		all = (uint64(1) << uint(n)) - 1
-	}
-	return all&^f.seen != 0
+	return !firstN(len(f.n.props)).andNot(g.masks(f).seen).isZero()
 }
 
 // enterKey begins matching an object key against the property names not yet seen.
@@ -494,13 +533,9 @@ func (g *schemaGrammar) enterKey(f *frame) {
 		f.state = fsFreeKey
 		return
 	}
-	all := uint64(0)
-	if len(f.n.props) < 64 {
-		all = (uint64(1) << uint(len(f.n.props))) - 1
-	} else {
-		all = ^uint64(0)
-	}
-	f.cand = all &^ f.seen
+	m := g.masks(f)
+	m.cand = firstN(len(f.n.props)).andNot(m.seen)
+	g.setMasks(f, m)
 	f.pos = 0
 	f.state = fsObjKeyStr
 }
@@ -508,12 +543,17 @@ func (g *schemaGrammar) enterKey(f *frame) {
 // keyStep matches one byte of an object key against the candidate property
 // names; on the closing quote it selects a fully-matched, unseen property.
 func (g *schemaGrammar) keyStep(f *frame, b byte) bool {
+	if f.n.kind == kVariant {
+		return keyStep64(f, b)
+	}
+	m := g.masks(f)
 	switch {
 	case b == '"':
 		for i := range f.n.props {
-			if f.cand&(1<<uint(i)) != 0 && len(f.n.props[i].name) == f.pos {
+			if m.cand.has(i) && len(f.n.props[i].name) == f.pos {
 				f.sel = i
-				f.seen |= 1 << uint(i)
+				m.seen = m.seen.with(i)
+				g.setMasks(f, m)
 				f.state = fsObjColon
 				return true
 			}
@@ -522,32 +562,31 @@ func (g *schemaGrammar) keyStep(f *frame, b byte) bool {
 	case b == '\\' || b < 0x20:
 		return false // simple key names only (no escapes) — the supported subset
 	default:
-		var next uint64
-		for i := range f.n.props {
-			if f.cand&(1<<uint(i)) == 0 {
-				continue
+		var next bits256
+		m.cand.each(func(i int) {
+			if name := f.n.props[i].name; len(name) > f.pos && name[f.pos] == b {
+				next = next.with(i)
 			}
-			name := f.n.props[i].name
-			if len(name) > f.pos && name[f.pos] == b {
-				next |= 1 << uint(i)
-			}
-		}
-		if next == 0 {
+		})
+		if next.isZero() {
 			return false
 		}
-		f.cand, f.pos = next, f.pos+1
+		m.cand, f.pos = next, f.pos+1
+		g.setMasks(f, m)
 		return true
 	}
 }
 
-// enumStep advances the candidate set by one byte; false if none extend.
-func (g *schemaGrammar) enumStep(f *frame, b byte) bool {
+// keyStep64 narrows a variant's candidate keys, which its frame's cand holds (a variant declares at most 64), by one
+// byte of a key.
+func keyStep64(f *frame, b byte) bool {
+	if b == '\\' || b < 0x20 {
+		return false
+	}
 	var next uint64
-	for i, e := range f.n.enum {
-		if f.cand&(1<<uint(i)) == 0 {
-			continue
-		}
-		if len(e) > f.pos && e[f.pos] == b {
+	for c := f.cand; c != 0; c &= c - 1 {
+		i := bits.TrailingZeros64(c)
+		if name := f.n.props[i].name; len(name) > f.pos && name[f.pos] == b {
 			next |= 1 << uint(i)
 		}
 	}
@@ -558,11 +597,52 @@ func (g *schemaGrammar) enumStep(f *frame, b byte) bool {
 	return true
 }
 
+// enumStep advances the candidate literals by one byte; false if none extend. A kEnum's candidates are the range
+// enum[sel:count] of its sorted literals, a tagged enum's the set cand.
+func (g *schemaGrammar) enumStep(f *frame, b byte) bool {
+	if f.n.kind == kEnum {
+		lo, hi := narrowEnum(f.n.enum, f.sel, f.count, f.pos, b)
+		if lo == hi {
+			return false
+		}
+		f.sel, f.count, f.pos = lo, hi, f.pos+1
+		return true
+	}
+	var next uint64
+	for c := f.cand; c != 0; c &= c - 1 {
+		i := bits.TrailingZeros64(c)
+		if e := f.n.enum[i]; len(e) > f.pos && e[f.pos] == b {
+			next |= 1 << uint(i)
+		}
+	}
+	if next == 0 {
+		return false
+	}
+	f.cand, f.pos = next, f.pos+1
+	return true
+}
+
+// narrowEnum is the range of sorted literals in lits[lo:hi], all sharing their first pos bytes, whose next byte is b.
+func narrowEnum(lits [][]byte, lo, hi, pos int, b byte) (int, int) {
+	key := func(i int) int { // a literal that ends at pos sorts first, as -1
+		if len(lits[i]) <= pos {
+			return -1
+		}
+		return int(lits[i][pos])
+	}
+	first := lo + sort.Search(hi-lo, func(i int) bool { return key(lo+i) >= int(b) })
+	last := first + sort.Search(hi-first, func(i int) bool { return key(first+i) > int(b) })
+	return first, last
+}
+
 // enumTerminal reports whether a candidate literal is exactly matched (so the
-// value is complete).
+// value is complete). A kEnum's range starts with such a literal when it holds one.
 func (g *schemaGrammar) enumTerminal(f *frame) bool {
-	for i, e := range f.n.enum {
-		if f.cand&(1<<uint(i)) != 0 && len(e) == f.pos {
+	if f.n.kind == kEnum {
+		return f.sel < f.count && len(f.n.enum[f.sel]) == f.pos
+	}
+	for c := f.cand; c != 0; c &= c - 1 {
+		if len(f.n.enum[bits.TrailingZeros64(c)]) == f.pos {
 			return true
 		}
 	}
@@ -584,12 +664,26 @@ func numStartSchema(f *frame, b byte) bool {
 	default:
 		return false
 	}
+	return f.n.bounds == nil || boundStart(f, b)
+}
+
+// numStepSchema advances the number sub-state if b continues it, and a bounded integer only while a value inside its
+// range is still ahead. Refused, the frame is as it was.
+func numStepSchema(f *frame, b byte) bool {
+	was := f.num
+	if !numStepPlain(f, b) {
+		return false
+	}
+	if f.n.bounds != nil && !boundDigit(f, b) {
+		f.num = was
+		return false
+	}
 	return true
 }
 
-// numStepSchema advances the number sub-state if b continues it. intOnly nodes
+// numStepPlain advances the number sub-state if b continues it. intOnly nodes
 // reject the fraction/exponent transitions, so only integers are accepted.
-func numStepSchema(f *frame, b byte) bool {
+func numStepPlain(f *frame, b byte) bool {
 	d := b >= '0' && b <= '9'
 	frac := !f.n.intOnly
 	switch f.num {

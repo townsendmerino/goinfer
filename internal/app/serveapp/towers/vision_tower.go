@@ -167,13 +167,15 @@ func qwenPrep(hiddenDim int, t QwenGridTower, img media.ImageRef) (ImagePrep, er
 	return p, nil
 }
 
-// Gemma4Vision holds Gemma 4's vision encoder and optional device accelerator or swapper.
+// Gemma4Vision holds Gemma 4's vision encoder and optional device accelerator or swapper. VideoSoft is the <|video|>
+// id, or 0 when the tokenizer has none: then the tower takes no video, and an animated GIF is its first frame.
 type Gemma4Vision struct {
-	Enc     *vision.Gemma4Encoder
-	Tower   multimodal.Gemma4TowerAccelerator
-	Swap    *towerfit.TowerSwap
-	MaxSoft int
-	ImgTok  int
+	Enc       *vision.Gemma4Encoder
+	Tower     multimodal.Gemma4TowerAccelerator
+	Swap      *towerfit.TowerSwap
+	MaxSoft   int
+	ImgTok    int
+	VideoSoft int
 }
 
 func (g *Gemma4Vision) Family() string { return "Gemma 4 vision" }
@@ -190,6 +192,11 @@ func (g *Gemma4Vision) Close() {
 }
 
 func (g *Gemma4Vision) Prep(hiddenDim int, img media.ImageRef) (ImagePrep, error) {
+	if g.VideoSoft > 0 {
+		if p, ok, err := g.gifVideo(hiddenDim, img); ok || err != nil {
+			return p, err
+		}
+	}
 	p := ImagePrep{Hash: multimodal.HashImageBytes(img.Data)}
 	patches, positionIDs, err := vision.Gemma4Preprocess(img.Data, g.MaxSoft)
 	if err != nil {
@@ -198,13 +205,7 @@ func (g *Gemma4Vision) Prep(hiddenDim int, img media.ImageRef) (ImagePrep, error
 	n := multimodal.Gemma4PooledTokens(positionIDs, g.Enc.Cfg.PoolingKernelSize)
 	p.N = n
 	p.Features = func() ([]float32, error) {
-		var feats []float32
-		var err error
-		if g.Swap != nil {
-			feats, err = g.Swap.Features(patches, positionIDs)
-		} else {
-			feats, err = multimodal.Gemma4TowerFeatures(g.Enc, g.Tower, patches, positionIDs)
-		}
+		feats, err := g.features(patches, positionIDs)
 		if err != nil {
 			return nil, fmt.Errorf("gemma4 vision encoder: %w", err)
 		}
@@ -215,4 +216,12 @@ func (g *Gemma4Vision) Prep(hiddenDim int, img media.ImageRef) (ImagePrep, error
 	}
 	p.Block = multimodal.Gemma4ImageBlock(n)
 	return p, nil
+}
+
+// features runs one image's patches through the swapper, else the encoder and its accelerator.
+func (g *Gemma4Vision) features(patches []float32, positionIDs [][2]int) ([]float32, error) {
+	if g.Swap != nil {
+		return g.Swap.Features(patches, positionIDs)
+	}
+	return multimodal.Gemma4TowerFeatures(g.Enc, g.Tower, patches, positionIDs)
 }

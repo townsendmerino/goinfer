@@ -26,12 +26,13 @@ import (
 //	_ = json.Unmarshal(out, &p) // the SHAPE is guaranteed; see below
 //
 // WHAT IS GUARANTEED is the shape: the object's keys, which are required, and each
-// value's JSON type. Embedded structs are promoted as encoding/json promotes them, and
-// an unsigned field cannot be handed a negative number.
+// value's JSON type. Embedded structs are promoted as encoding/json promotes them, an
+// unsigned field cannot be handed a negative number, and an int8/16/32 or uint8/16/32 field
+// is bounded to its range.
 //
-// WHAT IS NOT is MAGNITUDE. JSON Schema integer has no width, so a uint8 field can be
-// given 99999 and json.Unmarshal will return an error for it; nor is the CONTENT of a number
-// field tagged `,string`, which is any string. Cases that would make the schema silently wrong
+// WHAT IS NOT is the magnitude of an int, int64, uint or uint64 field: a 20-digit number
+// makes json.Unmarshal return an error for it. Nor is the CONTENT of a number field tagged
+// `,string`, which is any string. Cases that would make the schema silently wrong
 // are compile errors instead: a type of any kind with its own UnmarshalJSON is refused (its kind
 // and fields do not describe the JSON it accepts), except time.Time and json.RawMessage, which
 // map to "string"; a string field tagged `,string`; and a struct with no exported fields,
@@ -239,11 +240,17 @@ func typeSchema(t reflect.Type, visited map[reflect.Type]bool) (map[string]any, 
 		return map[string]any{"type": "string"}, nil
 	case reflect.Bool:
 		return map[string]any{"type": "boolean"}, nil
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+	case reflect.Int8, reflect.Int16, reflect.Int32:
+		// The field's own range, so json.Unmarshal cannot fail on an overflow. int and int64 are left unbounded: past
+		// 10^18 the grammar takes no bound, and a model that writes 19 digits is rare enough to leave to the decoder.
+		bits := t.Bits()
+		return map[string]any{"type": "integer", "minimum": -(1 << (bits - 1)), "maximum": 1<<(bits-1) - 1}, nil
+	case reflect.Int, reflect.Int64:
 		return map[string]any{"type": "integer"}, nil
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		// minimum:0 so an unsigned field cannot be handed a negative number. This does NOT bound
-		// magnitude; see GrammarFromStruct.
+	case reflect.Uint8, reflect.Uint16, reflect.Uint32:
+		return map[string]any{"type": "integer", "minimum": 0, "maximum": 1<<t.Bits() - 1}, nil
+	case reflect.Uint, reflect.Uint64:
+		// minimum:0 so an unsigned field cannot be handed a negative number; the magnitude is unbounded, as int's is.
 		return map[string]any{"type": "integer", "minimum": 0}, nil
 	case reflect.Float32, reflect.Float64:
 		return map[string]any{"type": "number"}, nil

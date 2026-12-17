@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,6 +37,9 @@ type g4Variant struct {
 	moe, ple, kEqV    bool
 	sharedKV          int
 	layers, ffnGlobal int
+	// noisy fills every tensor with small seeded normal values instead of distinct's large positive ramp, so the logits
+	// depend on the input (the ramp saturates them at the softcap); for a test that compares outputs.
+	noisy bool
 }
 
 func tinyGemma4GGUF(v g4Variant) []byte {
@@ -78,6 +82,16 @@ func tinyGemma4GGUF(v g4Variant) []byte {
 	}
 	seed := 10
 	next := func(n int) []float32 { seed++; return distinct(n, seed) }
+	if v.noisy {
+		r := rand.New(rand.NewPCG(1, 2))
+		next = func(n int) []float32 {
+			x := make([]float32, n)
+			for i := range x {
+				x[i] = float32(r.NormFloat64()) * 0.2
+			}
+			return x
+		}
+	}
 	u := func(xs ...int) []uint64 {
 		o := make([]uint64, len(xs))
 		for i, x := range xs {

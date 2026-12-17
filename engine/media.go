@@ -46,18 +46,14 @@ type mediaModel interface {
 
 var _ mediaModel = (*decoder.Model)(nil)
 
-// sessionMedia is a CPU session as a mediaModel: its image generators reuse the session's prefix; audio, Gemma 4 images and the
-// config are the model's.
+// sessionMedia is a CPU session as a mediaModel: its image generators reuse the session's prefix; audio and the config are the
+// model's.
 type sessionMedia struct {
 	*decoder.Session
 	m *decoder.Model
 }
 
 func (s sessionMedia) Config() *decoder.Config { return s.m.Config() }
-
-func (s sessionMedia) GenerateGemma4VLSpans(ctx context.Context, ids []int, spans []decoder.ImageSpan, features func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
-	return s.m.GenerateGemma4VLSpans(ctx, ids, spans, features, max, sp)
-}
 
 func (s sessionMedia) GenerateAudio(ctx context.Context, ids []int, pos, n int, features func() ([]float32, error), max int, sp decoder.SamplingParams) (<-chan int, *decoder.Generation) {
 	return s.m.GenerateAudio(ctx, ids, pos, n, features, max, sp)

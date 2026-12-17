@@ -115,9 +115,15 @@ explicit flag (`--temp`, `--top-p`, …) wins over the model.
 (`response_format`, `/v1/responses`' `text.format` and `/v1/messages`' `output_config.format`). A keyword or shape outside
 the subset is a 400 that names it, never a constraint dropped in silence:
 
-- **Values:** objects (`properties` and `required`, held to the keys they declare, up to 64 of them), arrays (`items`,
-  `minItems`, `maxItems`), `string`, `number`, `integer`, `boolean`, `null`, `enum` and `const` (up to 64 values),
-  `minimum` for the value 0 only, and a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`.
+- **Values:** objects (`properties` and `required`, held to the keys they declare, up to 256 of them), arrays (`items`,
+  `minItems`, `maxItems`), `string`, `number`, `integer`, `boolean`, `null`, `enum` and `const` (up to 1,024 values),
+  and a string's `format` for `date`, `time`, `date-time`, `uuid`, `ipv4` and `email`.
+- **Bounds:** an integer's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` (each within ±10^18; a
+  `number` takes `minimum: 0` only), and a string's `minLength` and `maxLength`, counted in characters, and `pattern`: a
+  regular expression in the RE2 syntax, matching anywhere in the string unless anchored with `^` and `$`. A string held
+  to one of these is written as valid UTF-8 with the short escapes only (`\n`, `\"`, …, never `\u`). A `pattern` is
+  refused when RE2 cannot parse it (lookaround, a backreference), when it uses `\b` or a multi-line anchor, when its
+  automaton passes 1,024 states, and beside a `format`.
 - **References:** `$defs` or `definitions` with a `$ref` into the same document (`#/$defs/Name`), which is how Pydantic
   writes a nested model. A reference may be recursive (a tree, a linked list): the grammar follows it down to its nesting
   limit, 64 levels, so a reply nests no deeper than that. Only the recursion is cut there: a schema whose own nesting
@@ -131,7 +137,7 @@ the subset is a 400 that names it, never a constraint dropped in silence:
 
 Still refused:
 
-- `allOf`, `not`, `if`/`then`/`else`, `pattern`, `minLength`/`maxLength`, `maximum` and the other numeric bounds, and
+- `allOf`, `not`, `if`/`then`/`else`, `multipleOf`, a `number`'s bounds other than `minimum: 0`, and
   `additionalProperties` as anything but `false`;
 - a `$ref` out of the document or to an anchor, and an assertion written beside a `$ref`, `anyOf` or `oneOf` instead of
   inside it;
@@ -535,7 +541,8 @@ The field is absent for a model whose template takes no tools.
 opener), its form, the tool's name and the argument keys a tool declares always are; an unwrapped call under `auto` is parsed
 and not constrained (below). Within the arguments, a value is held to the type the schema gives it, and what the grammar cannot
 check is the tool's to validate:
-- numeric bounds other than `minimum: 0`, string length and pattern, and similar assertions are not enforced;
+- an integer's bounds and a string's length and `pattern` are enforced as they are for `response_format` (above); a
+  `number`'s bounds other than `minimum: 0`, a pattern the grammar refuses, `multipleOf` and similar assertions are not;
 - a value with no type, or under a composite keyword the grammar does not follow (`allOf`, `not`, `if`, …), may be any
   JSON value;
 - a `type` list, `anyOf`, `oneOf` and a `$ref` into the tool's own schema are followed as they are for `response_format`
@@ -629,13 +636,14 @@ decoder's embed-by-vector seam; image tokens count in `usage`. `demo/agent`'s we
 dropped/pasted image too, for Gemma 3 only. Qwen3-VL is its text decoder only (no tower), and a
 `mistral3` checkpoint's tower is ignored: an image on either is a 400 "this model has no vision tower".
 
-**Video (Qwen2.5-VL, Qwen3-VL, Qwen3.5+), as frames.** A clip is sent as its frames, in the shape Alibaba Model Studio's OpenAI-compatible
+**Video (Qwen2.5-VL, Qwen3-VL, Qwen3.5+, Gemma 4), as frames.** A clip is sent as its frames, in the shape Alibaba Model Studio's OpenAI-compatible
 API documents for Qwen-VL: `{"type": "video", "video": ["data:image/jpeg;base64,...", ...], "fps": 2}` on
 `/v1/chat/completions`. Every frame is a base64 `data:` URI and all share one size; at most 64 frames; `fps` (default 2,
 above 0 and at most 60) is the rate they were taken at, and sets the video's time positions (Qwen2.5-VL) or the
-timestamps written before each frame pair (Qwen3-VL, Qwen3.5+). Every frame sent is used, as transformers' video
+timestamps written before each frame pair (Qwen3-VL, Qwen3.5+) or each frame (Gemma 4, as `MM:SS`). Every frame sent is used, as transformers' video
 processors do by default, so sample the clip before sending it; on Qwen3-VL and Qwen3.5+ the frames share the
-processor's pixel budget, so a longer clip is seen at a lower resolution, and take at least 2 frames. An animated GIF in an
+processor's pixel budget, so a longer clip is seen at a lower resolution, and take at least 2 frames; on Gemma 4 each
+frame is at most 70 soft tokens. An animated GIF in an
 `image_url` part is taken as a video on the same models: its frames composited as a viewer shows them, sampled to 2 fps
 by their delays (at least 4, at most 64). goinfer decodes no video file: a `video_url` part, or a `"video"` holding one
 data URI, is a 400 that names the frames shape (vLLM's and SGLang's `video_url` carry an encoded file). A model whose
@@ -1233,7 +1241,7 @@ segment, as Whisper does. Fields: `model` (optional when one speech model is ser
 window skipped, each window conditioned on the earlier text. Whisper also writes text for silence that those thresholds let through, so the server skips a window whose audio holds no sound (no 90 ms that is over -60 dBFS and over the lower of two levels: 35 dB under the
 clip's loud parts, and 10 dB over the window's own background) and keeps no text timed after the clip's end. A window with nothing within 20 dB of the clip's loud parts is decoded without the earlier text, which Whisper otherwise repeats there; one with
 nothing within 35 dB is also skipped when it holds under half a second of sound, and dropped when its text has under one token a second of sound; a `temperature` above 0 is one attempt at that temperature. `verbose_json` carries each segment's `seek`, `start`, `end`, `text`, `tokens`, `temperature`,
-`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. Not supported, and refused by name: word-level `timestamp_granularities[]`. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
+`avg_logprob`, `compression_ratio` and `no_speech_prob`. `prompt` is text the clip follows, its last 223 tokens at most for a released checkpoint: Whisper keeps its spellings and names. `timestamp_granularities[]=word` (with `verbose_json` only, as OpenAI's) adds `words`, each `{word, start, end}`, timed from the checkpoint's alignment heads as transformers' `return_token_timestamps` does, at one extra decoder pass on the CPU a 30 s window; `word` alone leaves `segments` out, `word` and `segment` return both, and a checkpoint with no `alignment_heads` refuses it. Sampling above temperature 0 draws from a seeded stream of this server's, not transformers';
 greedy decoding is what the checks compare. The request body is capped by `--max-body-bytes`, else 256 MiB. One transcription runs at a time per model unless `--speech-concurrent N` says more (CPU only: a Whisper on a GPU runs one); four more requests wait, and past that a request gets a 429.
 
 `stream=true` answers with OpenAI's server-sent events (https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create): one `data: {"type":"transcript.text.delta","delta":"..."}` as each window's

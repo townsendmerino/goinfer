@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/townsendmerino/goinfer/internal/runtime/rope"
 	"github.com/townsendmerino/goinfer/internal/runtime/sampling"
@@ -220,9 +221,10 @@ func qwen3VideoReal(t *testing.T, ckpt string, frames [][]byte, raw []byte) {
 			t.Fatal(err)
 		}
 	}
-	end := spans[len(spans)-1].Pos + spans[len(spans)-1].Len
+	end, t0 := spans[len(spans)-1].Pos+spans[len(spans)-1].Len, time.Now()
 	agree := 0
-	for i := end; i < len(ids); i++ { // each position after the video, by its own prefix
+	for i := end; i < len(ids); i++ {
+		fmt.Fprintf(os.Stderr, "[G-S15c] prefix %d of %d after the video (%d tokens), %s elapsed\n", i-end+1, len(ids)-end, i+1, time.Since(t0).Round(time.Second)) // each position after the video, by its own prefix
 		if sampling.Argmax(prefill(ids[:i+1], spans, pos[:i+1], deep, m.NewCache(i+1))) == g.Argmax[i] {
 			agree++
 		}

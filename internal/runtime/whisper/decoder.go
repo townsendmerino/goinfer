@@ -27,6 +27,8 @@ type Config struct {
 	Vocab     int `json:"vocab_size"`
 	MaxTarget int `json:"max_target_positions"`
 	MaxSource int `json:"max_source_positions"`
+	// MedianFilter is the width of the median filter word timestamps smooth the alignment heads with; 0 reads as 7, transformers' default.
+	MedianFilter int `json:"median_filter_width"`
 }
 
 func (c Config) validate() error {
@@ -292,7 +294,7 @@ func (s *State) forwardEmbedded(x []float32, all bool) ([][]float32, error) {
 		if d.defect == defectCrossFromX {
 			att = attend(q, linear(h, l.ckW, nil, m, D, D), linear(h, l.cvW, l.cvB, m, D, D), m, m, c.Heads, hd, 0, false)
 		} else {
-			att = attendCross(q, s.crossKh[li], s.crossVt[li], m, s.nSrc, c.Heads, hd)
+			att = attendCross(q, s.crossKh[li], s.crossVt[li], m, s.nSrc, c.Heads, hd, nil)
 		}
 		add(x, linear(att, l.coW, l.coB, m, D, D))
 		// feed-forward
@@ -351,7 +353,8 @@ func headLayouts(k, v []float32, n, heads, hd int) (kh, vt [][]float32) {
 
 // attendCross is attend over the fixed cross keys and values in headLayouts' form, with no mask: per head one product for the scores, aikit's contract softmax per row, one product for the weighted sum, the heads on
 // separate goroutines (each head's products are far under MatmulBT's own fan-out threshold at one query row). q arrives already multiplied by head_dim^-0.5, as in attend.
-func attendCross(q []float32, kh, vt [][]float32, m, n, heads, hd int) []float32 {
+// probs, when not nil, has an entry per head: a non-nil entry ([m][n]) receives that head's attention probabilities.
+func attendCross(q []float32, kh, vt [][]float32, m, n, heads, hd int, probs [][]float32) []float32 {
 	D := heads * hd
 	out := make([]float32, m*D)
 	var wg sync.WaitGroup
@@ -370,6 +373,9 @@ func attendCross(q []float32, kh, vt [][]float32, m, n, heads, hd int) []float32
 			for i := range m {
 				row := sc[i*n : (i+1)*n]
 				elem.SoftmaxRowContractInto(row, row)
+			}
+			if probs != nil && probs[h] != nil {
+				copy(probs[h], sc)
 			}
 			ctx := make([]float32, m*hd)
 			linalg.MatmulBT(sc, vt[h], ctx, m, n, hd)
