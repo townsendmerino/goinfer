@@ -393,3 +393,22 @@ func TestFitMemo_aNilConfigDoesNotLatch(t *testing.T) {
 		}
 	}
 }
+
+// TestConfigFacts_moeLayersFollowTheResolvedDensePrefix: the fit plan's MoE layer count is the layers after the resolved
+// architecture's dense prefix, so a config that declares that prefix only through mlp_layer_types (a transformers 5 re-save
+// of MiniCPM5-MoE) prices its dense layers as dense, not as expert layers.
+func TestConfigFacts_moeLayersFollowTheResolvedDensePrefix(t *testing.T) {
+	cfg := &Config{
+		ModelType: "minicpm5_moe", HiddenDim: 32, NumLayers: 4, NumHeads: 4, NumKVHeads: 2, HeadDim: 8,
+		VocabSize: 128, IntermediateDim: 64, MoeIntermediateSize: 16, RMSNormEps: 1e-6,
+		NRoutedExperts: 8, NSharedExperts: 1, NumExpertsPerTok: 2,
+		MlpLayerTypes: []string{"dense", "dense", "sparse", "sparse"},
+	}
+	arch, _, err := resolveArchitecture(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := configFacts(cfg, arch).moeLayers; got != 2 {
+		t.Errorf("moeLayers = %d, want 2 (4 layers, the first 2 dense by mlp_layer_types)", got)
+	}
+}
