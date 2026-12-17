@@ -22,6 +22,8 @@ From v1.0 these follow semver: no breaking change before a v2.0.
 ### `decoder` — load and generate
 
 - `decoder.Load`, `decoder.LoadGGUFBytes`
+- `decoder.DefaultOptions`: the binaries' load settings. The function is Hard; the values it returns are the binaries'
+  defaults and change with them, as release notes record
 - `decoder.Options` — the field SET is Hard, and specifically **`Options.Quant`** (with its
   values `""`, `int8`, `int8int8`, `int4`; new values may be ADDED) and **`Options.LoRA`** (the
   load-time adapter path). **Individual fields that name an Experimental subsystem are
@@ -64,6 +66,9 @@ for a given input IS, because callers pin prompts against it.
   `ForcedBytesRun`, `GrammarClone`
 - `constrain.TokenBytes`, `constrain.SchemaFromStruct`, `constrain.GrammarFromStruct`, `constrain.TemplateFromStruct` (the
   README's structured-output API)
+- `constrain.JSONSchema`, the grammar for a JSON Schema document. It holds a string's `format` for `date`, `time`,
+  `date-time`, `uuid`, `ipv4` and `email` (any other format is an annotation). Supporting a keyword it refuses today is
+  not a breaking change; accepting fewer outputs for a schema it compiles is
 
 ### `cmd/serve` — the operator surface
 
@@ -96,9 +101,6 @@ patch. Pin a version if you depend on them. Each graduates when it settles.
 - **The library's logger.** `decoder.SetLogger`.
 - **Load's error kinds.** `decoder.ErrUnsupportedModel`, `ErrUnknownQuant`, `ErrUnknownBackend`, for `errors.Is`, and
   `ErrBackendDeclined` with the `Options.RequireBackend` that asks for it (a named backend's decline becomes Load's error).
-- **Structured output from JSON Schema.** `constrain.JSONSchema`, which holds a string's `format` for `date`, `time`,
-  `date-time`, `uuid`, `ipv4` and `email` (any other format is an annotation). `GrammarFromStruct` and
-  `TemplateFromStruct`, its Go-type twins, are Hard (above).
 - **Per-field confidence.** `constrain.Masker`'s `CaptureConfidence` and `FieldConfidence`, with `ConfidenceOptions` and
   `FieldConfidence`.
 - **Tool-call wiring.** `chat.Template`'s `ToolGrammar` (the masker for a turn that may call a tool), `ToolCallWrapper`,

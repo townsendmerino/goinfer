@@ -1184,6 +1184,7 @@ Every import from one goinfer package to another, by repository-relative directo
 
 | package | imports | its tests also import |
 |---|---|---|
+| `.` |  | `chat`, `decoder`, `tokenizer` |
 | `apps/examples/confidence` | `chat`, `constrain`, `decoder`, `tokenizer` |  |
 | `apps/examples/embed` | `chat`, `decoder`, `tokenizer` |  |
 | `apps/examples/invoice` | `chat`, `constrain`, `decoder`, `multimodal`, `tokenizer` |  |
