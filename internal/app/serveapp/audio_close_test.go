@@ -172,3 +172,62 @@ func TestUnload_closesOnlyItsOwnAudioDevice(t *testing.T) {
 		t.Errorf("the other entry, after the first one's unload: %v", err)
 	}
 }
+
+type fakeQwenASRDevice struct {
+	calls  int
+	closed bool
+}
+
+func (d *fakeQwenASRDevice) Layers(h []float32, n, window int) ([]float32, error) {
+	if d.closed {
+		return nil, errors.New("fake device: used after Close")
+	}
+	d.calls++
+	return make([]float32, len(h)), nil
+}
+
+func (d *fakeQwenASRDevice) Close() error { d.closed = true; return nil }
+
+// TestQwenASRAudio_layersOnTheBackendsDevice: Qwen3-ASR's encoder takes the serving backend's device for its layer stack when the
+// binary registers one there (a clip's layers then run on it), keeps the CPU for a backend with none, and the entry's Close
+// closes the device.
+func TestQwenASRAudio_layersOnTheBackendsDevice(t *testing.T) {
+	qasr, err := filepath.Abs(filepath.Join("../../../testdata/qwen3asr-tiny"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const backend = "test-asr-device"
+	var dev *fakeQwenASRDevice
+	multimodal.RegisterQwenASRDevice(backend, func(*audio.QwenASREncoder) (audio.QwenASRDevice, error) {
+		dev = &fakeQwenASRDevice{}
+		return dev, nil
+	})
+	clip, _ := multimodal.DecodeWAVAnyRate(sineWAV(32000, 16000))
+	f, err := audio.QwenASRFeatures(clip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		backend string
+		device  bool
+	}{{backend, true}, {"", false}, {"webgpu", false}} {
+		dev = nil
+		q := &towers.QwenASRAudio{Dir: qasr, Backend: c.backend}
+		enc, err := q.Encoder()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (q.Device != nil) != c.device {
+			t.Errorf("backend %q: device attached %v, want %v", c.backend, q.Device != nil, c.device)
+		}
+		if _, _, err := enc.Forward(f.Data, f.T, f.Valid); err != nil {
+			t.Fatal(err)
+		}
+		q.Close()
+		if c.device && dev == nil {
+			t.Errorf("backend %q: the factory was not called", c.backend)
+		} else if c.device && (dev.calls != 1 || !dev.closed) {
+			t.Errorf("backend %q: the device ran %d clip(s) and closed %v, want 1 and true", c.backend, dev.calls, dev.closed)
+		}
+	}
+}
